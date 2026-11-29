@@ -518,7 +518,7 @@ Scope approved as written in `docs/HR_H4_PLAN.md`.
 9. **Findings of the study that touch settings, none applied:** no official number of days was found for `hr.gov.*` (the likely GOSI rule is «by the end of the month», which would need a second form of the setting); the GOSI rate table in use matches the official figures; since 15 April 2026 Nitaqat counts contracts documented on Qiwa only. The settings stay blank until the HR team confirms.
 10. **Not built, by plan:** no integration code, no wage-file export (proposed in the study as the first step after the Finance module, with the owner's decision on IBANs).
 
-Test counts after H4: API 301 → see the slice report; `hr-h4.test.ts` 7 tests (dashboard, export, API document, four integration chains), `core/org/org.test.ts` 2 → 4.
+Test counts after H4: API 301 → **310** (`hr-h4.test.ts` 7 tests: dashboard, export, API document, four integration chains; `core/org/org.test.ts` 2 → 4), web 76 → **78** (`hr-dashboard.test.ts`).
 
 ---
 
