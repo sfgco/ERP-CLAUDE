@@ -537,5 +537,35 @@ Owner decision: the whole repository uses **pnpm** instead of npm. Built on `inf
 
 ---
 
+## 25. Marketing module — plan approval (2026-11-29)
+`docs/MARKETING_PLAN.md` was approved on 2026-11-29 **as written**, with the recommendation on each of its eighteen questions (§10) and its §11 items 1–5. Coverage: `docs/MARKETING_COVERAGE.md`; demo script: `docs/MARKETING.md`; prompt: `docs/prompts/marketing.md`. Built on `marketing-m1` in the worktree `erp-1-marketing`; merged into `main` only after the owner approves M1.
+
+### Answers (plan §10)
+| # | Decision |
+|---|---|
+| Q1 | **Social account passwords are never stored in the ERP** [MKT §7.1, §15.11]. A platform account keeps the handle, the responsible employee, who holds the second factor and `credentialLocation` — free text saying *where* the login is kept. No password field exists in the model, the schemas or the API. Direct linking by OAuth comes in M4. **The name of the password manager was left blank in the approval message**; the field stays free text until it is named, and the name is entered on the account screen, never committed to the repository (public repo rule). |
+| Q2 | **Option (a):** the ERP side is built now (UTM links, promo codes, numbers typed in or imported from a file with their source, adapter seam). MKT-02 and MKT-05 wait for the app. **Whether the customer app exists and which tool measures installs were left blank in the approval message** — the owner said to keep (a) either way; the customer-app item stays in "Still open". |
+| Q3 | **Finance-stage state labels — settled for every module:** each department sees the labels of its own spec, mapped in one shared table onto the FIN §5 codes; Finance sees the FIN §5 labels. Marketing sees «جديد / بانتظار اعتماد المالية / معتمد / مرفوض / قيد الصرف / تم الصرف / ملغي» plus «يحتاج استكمال بيانات» (table in plan §4.3). Removed from "Still open". |
+| Q4 | Expenses and procurement tickets are Marketing-owned records with thin Finance / Procurement stages, numbered with the reserved prefixes `FRQ` and `PRQ` so the number never changes when FIN / PRC arrive (M2). |
+| Q5 | Every campaign belongs to one project; department-wide work goes in a standing project the manager creates. |
+| Q6 | Staff create a request «جديد»; the Marketing manager reviews and sends it to Finance / Procurement (M2). |
+| Q7 | Marketing refers leads straight to Sales on the same `leads` record, with the campaign on it (M3, touches `modules/crm`). |
+| Q8 | Operating plan = the uploaded file plus plan items; adherence = items done ÷ items due to date. |
+| Q9 | The manager enters a **planned** budget per project / campaign, labelled «ميزانية مخططة», approved inside the plan; replaced by Finance's approved budget when it exists. Spent amounts come only from the Finance stage. |
+| Q10 | Lists are settings in the group «التسويق», editable by the manager. Seeded from the specs: platforms Instagram / X / TikTok / Snapchat; campaign kinds رقمية / ميدانية / توعوية; content types منشور / صورة / فيديو / ريلز; contract kinds مؤثر / مشهور / جهة متعاونة. **Provisional until the owner confirms** (`provisional: true`): preparation status لم يبدأ / قيد التجهيز / جاهز; event kinds معرض / مؤتمر / فعالية بيئية / حملة مشتركة / مناسبة. Campaign states مخططة / قيد التنفيذ / منتهية / ملغاة are provisional labels in the shared package. Expense types start empty (M2). |
+| Q11 | The Marketing manager approves material before publishing; the manager's own items publish without a second approver (M3 flow). In M1 a content item is marked «منشور» only by a holder of `marketing.content:approve`. |
+| Q12 | Procurement tickets keep both «قيد التنفيذ» and «قيد المعالجة» (M2). |
+| Q13 | Every Marketing member sees the list and the basic card of all projects; documents, contracts, platform accounts, campaigns' detail and analysis open only for the owner, the members and the manager (the executive reads everything except platform accounts). |
+| Q14 | «التنمية» = the department «التنمية المستدامة والشراكات» (code `sustainability`), implemented as the setting `marketing.sharedCalendarDepartments` = marketing, sales, sustainability. Members of the three may add an event or a reminder; only the responsible department edits the preparation fields. |
+| Q15 | Campaign report within 7 **calendar** days (setting `marketing.campaignReportDays`); a task for the campaign owner at the end date; owner and manager told once when it passes. |
+| Q16 | Any holder of the `executive` role approves plans, never the author or the submitter. |
+| Q17 | Revenue per project is a read-only card fed by Finance; empty until Finance phase 2. No input exists on the Marketing side. |
+| Q18 | Brand guide and asset library (MKT-03) come in M3 with content approval. |
+
+### Plan §11 items accepted
+1. Marketing's documents are `docs/MARKETING*.md` (the `docs/WORKTREES.md` row and `scripts/wt.mjs` now say so). 2. The thin Finance and Procurement stages are M2. 3. Content items exist in M1 as counted records; their approval flow is M3. 4. M1 changes shared code, each file listed in the slice report. 5. The §11 task statuses and colours already live in core; §11 is a calendar view and three link types.
+
+---
+
 ## Still open (ask before building)
-Everything in the "Open decisions" section of `CLAUDE.md` that is not settled above, notably: accounting depth / general ledger, ZATCA route and wave, financial authority matrix and monthly cut-off, customer app and company portal, offline support for field staff, discount limits, points and rewards policy, certificate weight criterion, impact factors, organization-type list (SAL §4.1 vs CS §6.8), Finance-stage state labels in other modules (FIN §5 vs PRC §4 and MKT §8).
+Everything in the "Open decisions" section of `CLAUDE.md` that is not settled above, notably: accounting depth / general ledger, ZATCA route and wave, financial authority matrix and monthly cut-off, customer app and company portal, offline support for field staff, discount limits, points and rewards policy, certificate weight criterion, impact factors, organization-type list (SAL §4.1 vs CS §6.8). Finance-stage state labels are settled (§25 Q3).

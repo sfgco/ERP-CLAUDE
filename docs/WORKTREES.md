@@ -15,7 +15,7 @@ code stays one repository and one `main`; the worktrees are checkouts of departm
 | Customer Service | `erp-1-cs` | `cs-<slice>` | 4400 | 5240 | `eayni_cs` | `modules/cs/`, `pages/cs/`, `schemas/cs*.ts`, `docs/CS*.md` |
 | Operations | `erp-1-ops` | `ops-<slice>` | 4500 | 5250 | `eayni_ops` | `modules/ops/`, `pages/ops/`, `schemas/ops*.ts`, `docs/OPS*.md` |
 | Procurement | `erp-1-procurement` | `procurement-<slice>` | 4600 | 5260 | `eayni_procurement` | `modules/procurement/`, `pages/procurement/`, `schemas/procurement*.ts`, `docs/PRC*.md` |
-| Marketing | `erp-1-marketing` | `marketing-<slice>` | 4700 | 5270 | `eayni_marketing` | `modules/marketing/`, `pages/marketing/`, `schemas/marketing*.ts`, `docs/MKT*.md` |
+| Marketing | `erp-1-marketing` | `marketing-<slice>` | 4700 | 5270 | `eayni_marketing` | `modules/marketing/`, `pages/marketing/`, `schemas/marketing*.ts`, `docs/MARKETING*.md` |
 | Sustainability (الاستدامة) | `erp-1-sustainability` | `sustainability-<slice>` | 4800 | 5280 | `eayni_sustainability` | `modules/sustainability/`, `pages/sustainability/`, `schemas/sustainability*.ts`, `docs/SUS*.md` |
 | IT | `erp-1-it` | `it-<slice>` | 4900 | 5290 | `eayni_it` | `modules/it/`, `pages/it/`, `schemas/it*.ts`, `docs/IT*.md` |
 

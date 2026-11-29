@@ -381,5 +381,5 @@ Settled items live in `docs/DECISIONS.md`. Still open:
 - Branches and operating sites; employee import from ERPNext (DECISIONS §3)
 - Offline support for field staff
 - Policies with no numbers in the specs: discount limits (SAL §7.2), points/rewards (CS §6.2), certificate weight criterion (SUS §6.2 wording is unclear), impact factors and method (SUS §11), payroll deductions (HR §3.6). Geofence radius, lateness tolerance and overtime are decided in phase 2 as settings (DECISIONS §7)
-- Lists that differ between specs: organization types (SAL §4.1 vs CS §6.8), Finance-stage states (FIN §5 vs PRC §4 and MKT §8). Employee status and ticket states are settled (DECISIONS §6, §8)
+- Lists that differ between specs: organization types (SAL §4.1 vs CS §6.8). Employee status, ticket states and Finance-stage state labels are settled (DECISIONS §6, §8, §25 Q3)
 - Migrating existing leads and customers from the current ERPNext
