@@ -59,10 +59,11 @@ export function openApiRouter(app: Express): Router {
                     ).join('، '),
                   )
                 : '';
-              return `<tr><td dir="ltr"><b>${escapeHtml(method.toUpperCase())}</b></td><td dir="ltr"><code>${escapeHtml(path)}</code></td><td dir="ltr"><code>${escapeHtml(String(op['x-permission'] ?? ''))}</code></td><td>${params}</td><td dir="ltr">${body}</td></tr>`;
+              return `<tr><td dir="ltr"><b>${escapeHtml(method.toUpperCase())}</b></td><td dir="ltr"><code>${escapeHtml(path)}</code></td><td>${op['x-permission'] ? `<code dir="ltr">${escapeHtml(String(op['x-permission']))}</code>` : escapeHtml(String(op.description ?? ''))}</td><td>${params}</td><td dir="ltr">${body}</td></tr>`;
             })
             .join('');
-          return `<h2 dir="ltr">${escapeHtml(tag)}</h2><table><thead><tr><th>الطريقة</th><th>المسار</th><th>الصلاحية</th><th>المعاملات</th><th>حقول الطلب</th></tr></thead><tbody>${rows}</tbody></table>`;
+          const tagAr = (d.tags as { name: string; description?: string }[]).find((x) => x.name === tag)?.description;
+          return `<h2><span dir="ltr">${escapeHtml(tag)}</span>${tagAr ? ` — ${escapeHtml(tagAr)}` : ''}</h2><table><thead><tr><th>الطريقة</th><th>المسار</th><th>الصلاحية</th><th>المعاملات</th><th>حقول الطلب</th></tr></thead><tbody>${rows}</tbody></table>`;
         })
         .join('');
       const count = Object.values(d.paths).reduce((a, ops) => a + Object.keys(ops).length, 0);

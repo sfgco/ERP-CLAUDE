@@ -155,7 +155,22 @@ export function zodToJsonSchema(schema: ZodTypeAny): JsonSchema {
   }
 }
 
+/**
+ * Routes that need a session but no permission because they only ever touch the caller's own record (self-service)
+ * or return a lookup every employee may read. A module registers the rule in words, so the document states it
+ * instead of the generic sentence [HR §9.14]. Key: `method path` as mounted, e.g. `get /api/v1/hr/me`.
+ */
+const accessNotes = new Map<string, string>();
+export function registerAccessNotes(notes: Record<string, string>): void {
+  for (const [k, v] of Object.entries(notes)) accessNotes.set(k.toLowerCase(), v);
+}
+
 const TAG_AR: Record<string, string> = {
+  hr: 'الموارد البشرية',
+  me: 'خدماتي (الموظف)',
+  it: 'التقنية',
+  org: 'الهيكل التنظيمي',
+  holidays: 'العطل الرسمية',
   crm: 'إدارة العملاء (CRM)',
   sales: 'المبيعات',
   finance: 'المالية',
@@ -178,7 +193,7 @@ function tagOf(path: string): string {
     .filter(Boolean);
   if (!parts.length) return 'root';
   if (
-    (parts[0] === 'sales' || parts[0] === 'crm' || parts[0] === 'finance') &&
+    (parts[0] === 'sales' || parts[0] === 'crm' || parts[0] === 'finance' || parts[0] === 'hr' || parts[0] === 'me' || parts[0] === 'it') &&
     parts[1] &&
     !parts[1].startsWith(':')
   )
@@ -232,7 +247,9 @@ export function buildOpenApi(app: Express, opts: { prefix?: string } = {}) {
       ...(r.authRequired ? { security: [{ session: [] }, { bearer: [] }] } : { security: [] }),
       ...(r.permission ? { 'x-permission': `${r.permission.resource}:${r.permission.action}` } : {}),
       ...(r.authRequired && !r.permission
-        ? { description: 'الصلاحية تُتحقق داخل الخدمة حسب السجل وقسم المستخدم.' }
+        ? accessNotes.has(`${method} ${r.path}`.toLowerCase())
+          ? { 'x-access': 'self', description: accessNotes.get(`${method} ${r.path}`.toLowerCase()) }
+          : { description: 'الصلاحية تُتحقق داخل الخدمة حسب السجل وقسم المستخدم.' }
         : {}),
     };
   }

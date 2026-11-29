@@ -75,6 +75,8 @@ export const CORE_ROLES: RoleDefinition[] = [
     departmentScoped: false,
     grants: [
       { resource: 'org.departments', actions: ['view'], scope: 'all' },
+      // H4: units are as public as departments (names only); the lookup every screen loads was answering 403.
+      { resource: 'org.units', actions: ['view'], scope: 'all' },
       { resource: 'org.branches', actions: ['view'], scope: 'all' },
       { resource: 'org.sites', actions: ['view'], scope: 'all' },
       { resource: 'org.positions', actions: ['view'], scope: 'all' },

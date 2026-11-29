@@ -51,6 +51,7 @@ import {
   runProbationAlerts,
   runSecondmentReportReminders,
 } from './jobs';
+import { registerHrApiAccess } from './apiAccess';
 
 let registered = false;
 /** Wire the HR module into the platform core (scopes, documents, jobs, exports). Idempotent. */
@@ -59,6 +60,7 @@ export function registerHrModule(): void {
   registered = true;
 
   registerTeamResolver(teamUserIdsOf);
+  registerHrApiAccess();
   registerRequestHandlers();
   // Tasks: who may be assigned work comes from the employee file (EP §16); requests can be a task's source.
   registerAssigneeDirectory({
