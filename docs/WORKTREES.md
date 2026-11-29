@@ -46,6 +46,13 @@ DEV_DB_NAME=eayni_hr
   `apps/api/.data/mongo` whichever worktree starts it. Every worktree uses its own database name on that server, so
   the departments' demos never see each other's data and a reseed of one never touches another. Start it alone with
   `npm run mongo` (any worktree), or let the first `npm run dev` / `npm run seed` start it.
+- **The folder's `.env` always wins over the shell for `API_PORT`, `WEB_PORT` and `DEV_DB_NAME`** (owner rule 2026-11-29,
+  `apps/api/src/worktreeEnv.ts`, `apps/web/vite.config.ts`, `wt:dev`). A terminal can carry another checkout's values: VS
+  Code's Python extension injects the first workspace folder's `.env` into every terminal when
+  `python.terminal.useEnvFile` is on, and on 2026-11-29 a seed in `erp-1-hr` wrote into `eayni_main` that way. A
+  differing shell value is ignored with a `[worktree-env]` warning. A department worktree **refuses to run** (seed, API,
+  local MongoDB) without a `.env` that sets the three, or when its database would be `eayni_main` (by `DEV_DB_NAME` or
+  by `MONGODB_URI`). Never turn `python.terminal.useEnvFile` on in this workspace.
 - `MONGODB_URI` in `.env` replaces all of that (another server); leave it empty locally.
 
 ## 3. Commands (run from any worktree; the script finds the main checkout by itself)
