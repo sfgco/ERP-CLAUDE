@@ -506,7 +506,7 @@ Scope approved as written in `docs/HR_H4_PLAN.md`.
 - **Public repository:** no account detail of the cooperative in the repository (establishment numbers, unified number, user names, bank or IBAN data). Access is described in general terms only. Applies to every document, seed and test.
 - **Branch:** `hr-h4` pushed from the first commit so CI runs on each push.
 
-### Implementation notes from H4 (built 2026-11-29 on `hr-h4`) — confirm or correct
+### Implementation notes from H4 (built 2026-11-29 on `hr-h4`) — **confirmed by the owner 2026-11-29, all ten as written**
 1. **One drill-down definition per dashboard card** (`packages/shared/src/schemas/hrDashboard.ts`), used by the page and by the test that asserts card = list for every card in the three periods. List screens forward the allow-listed query keys to the API unchanged.
 2. **Counting rules made explicit where the card and its list disagreed:** «حسب نوع العقد» counts employees (one per employee and type), not contracts; expiring documents and «انتدابات بلا تقرير» leave out resigned and terminated files; «المعتمدة / المرفوضة» are counted and listed by decision date; «الترقيات» counts every promotion of the last 30 days (it was capped at the latest 20 events); the dashboard computes the attendance days of its period first, as the attendance list does.
 3. **The attendance days list covers 92 days** (was 62) so the dashboard's «آخر 90 يومًا» links open; longer periods still go through the export.
