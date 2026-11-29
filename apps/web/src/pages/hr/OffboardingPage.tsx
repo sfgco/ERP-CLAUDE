@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { OFFBOARDING_STATES } from '@eayni/shared';
@@ -21,7 +21,9 @@ export function OffboardingPage() {
   const qc = useQueryClient();
   const { formatDate } = usePrefs();
   const lk = useHrLookups();
-  const [state, setState] = useState('');
+  // The HR home cards open this list on one state (`?state=`) [HR §9.1].
+  const [search] = useSearchParams();
+  const [state, setState] = useState(search.get('state') ?? '');
   const [open, setOpen] = useState(false);
   const q = useQuery({ queryKey: ['offboarding', 'list', state], queryFn: () => get<{ items: OffboardingRow[]; total: number }>(`/hr/offboarding?limit=100${state ? `&state=${state}` : ''}`) });
   const policy = useQuery({ queryKey: ['offboarding', 'policy'], queryFn: () => get<EosPolicyView>('/hr/offboarding/policy'), enabled: can('hr.offboarding', 'create') });
