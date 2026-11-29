@@ -2,13 +2,13 @@
 /**
  * Department worktrees — docs/WORKTREES.md.
  *
- *   npm run wt:list                      every department: folder, branch, ports, database
- *   npm run wt:new   <dept> <slice>      ../erp-1-<dept> on branch <dept>-<slice> from the latest origin/main (or an existing branch), .env, npm install, seed
- *   npm run wt:env   <dept>              (re)write that worktree's .env from the table
- *   npm run wt:dev   <dept>              start its API + web on its own ports and database (main = the erp-1 checkout)
- *   npm run wt:sync  <dept> [--rebase]   bring origin/main into the branch (merge by default; --rebase needs the owner's OK to force-push)
- *   npm run wt:check <dept>              lint + typecheck + FULL test suite + web build, the shared files it touched, ff-mergeable?
- *   npm run wt:rm    <dept>              remove the worktree folder when clean and pushed; the branch is always kept
+ *   pnpm wt:list                      every department: folder, branch, ports, database
+ *   pnpm wt:new   <dept> <slice>      ../erp-1-<dept> on branch <dept>-<slice> from the latest origin/main (or an existing branch), .env, pnpm install, seed
+ *   pnpm wt:env   <dept>              (re)write that worktree's .env from the table
+ *   pnpm wt:dev   <dept>              start its API + web on its own ports and database (main = the erp-1 checkout)
+ *   pnpm wt:sync  <dept> [--rebase]   bring origin/main into the branch (merge by default; --rebase needs the owner's OK to force-push)
+ *   pnpm wt:check <dept>              lint + typecheck + FULL test suite + web build, the shared files it touched, ff-mergeable?
+ *   pnpm wt:rm    <dept>              remove the worktree folder when clean and pushed; the branch is always kept
  *
  * wt:new also adds the folder to ../eayni-erp.code-workspace (the VS Code multi-root workspace beside the worktrees, outside
  * every repo, never committed) under the department's Arabic name, and wt:rm removes it — so each department is its own
@@ -109,7 +109,7 @@ function isDirty(folder) {
   return git(['status', '--porcelain'], { cwd: folder }).length > 0;
 }
 function envText(d) {
-  return `# ${d.nameAr} — written by \`npm run wt:env ${d.code}\` (docs/WORKTREES.md). Gitignored; edit freely.\nAPI_PORT=${d.api}\nWEB_PORT=${d.web}\nDEV_DB_NAME=${d.db}\n`;
+  return `# ${d.nameAr} — written by \`pnpm wt:env ${d.code}\` (docs/WORKTREES.md). Gitignored; edit freely.\nAPI_PORT=${d.api}\nWEB_PORT=${d.web}\nDEV_DB_NAME=${d.db}\n`;
 }
 /** process.env with API_PORT / WEB_PORT / DEV_DB_NAME forced to the folder's own .env (docs/WORKTREES.md §3). */
 export function worktreeEnvFor(d, shellEnv = process.env) {
@@ -117,7 +117,7 @@ export function worktreeEnvFor(d, shellEnv = process.env) {
   const text = readFileSync(join(d.folder, '.env'), 'utf8');
   for (const key of ['API_PORT', 'WEB_PORT', 'DEV_DB_NAME']) {
     const value = new RegExp(`^\\s*${key}\\s*=\\s*["']?([^"'\\s#]+)`, 'm').exec(text)?.[1];
-    if (!value) fail(`${d.folder}/.env does not set ${key} — npm run wt:env <department>`);
+    if (!value) fail(`${d.folder}/.env does not set ${key} — pnpm wt:env <department>`);
     if (env[key] !== undefined && env[key] !== value) console.log(`  ${key}=${env[key]} from the shell ignored — ${basename(d.folder)}/.env says ${value}`);
     env[key] = value;
   }
@@ -184,12 +184,12 @@ function list() {
     return { department: code, folder: basename(d.folder), present: exists ? '✓' : '', branch, head, api: d.api, web: d.web, db: d.db, env, workspace: inWorkspace };
   });
   console.table(rows);
-  console.log(`main checkout: ${mainRoot} (always on main)\nVS Code workspace: ${WORKSPACE_FILE}${existsSync(WORKSPACE_FILE) ? '' : ' (missing — wt:new creates it)'}\nshared MongoDB: 127.0.0.1:27117 · data ${join(mainRoot, 'apps/api/.data/mongo')} · start it alone with: npm run mongo`);
+  console.log(`main checkout: ${mainRoot} (always on main)\nVS Code workspace: ${WORKSPACE_FILE}${existsSync(WORKSPACE_FILE) ? '' : ' (missing — wt:new creates it)'}\nshared MongoDB: 127.0.0.1:27117 · data ${join(mainRoot, 'apps/api/.data/mongo')} · start it alone with: pnpm mongo`);
 }
 
 function envCmd(code) {
   const d = dept(code);
-  if (!existsSync(d.folder)) fail(`${d.folder} does not exist — create it with: npm run wt:new ${code} <slice>`);
+  if (!existsSync(d.folder)) fail(`${d.folder} does not exist — create it with: pnpm wt:new ${code} <slice>`);
   writeEnv(d);
   if (code !== 'main') workspaceAdd(d);
 }
@@ -198,9 +198,9 @@ function newWorktree(code, slice) {
   assertMainStaysOnMain();
   const d = dept(code);
   if (code === 'main') fail('main is the erp-1 checkout itself');
-  if (!slice || !/^[a-z0-9][a-z0-9-]*$/.test(slice)) fail(`give the slice name: npm run wt:new ${code} <slice>  (branch ${code}-<slice>, e.g. ${code}-s6 or ${code}-h3b)`);
+  if (!slice || !/^[a-z0-9][a-z0-9-]*$/.test(slice)) fail(`give the slice name: pnpm wt:new ${code} <slice>  (branch ${code}-<slice>, e.g. ${code}-s6 or ${code}-h3b)`);
   const branch = `${code}-${slice}`;
-  if (existsSync(d.folder)) fail(`${d.folder} already exists (one worktree per department). Remove it first: npm run wt:rm ${code}`);
+  if (existsSync(d.folder)) fail(`${d.folder} already exists (one worktree per department). Remove it first: pnpm wt:rm ${code}`);
   console.log(`▸ fetching origin`);
   git(['fetch', '--quiet', 'origin'], { cwd: mainRoot });
   const localExists = git(['branch', '--list', branch], { cwd: mainRoot }) !== '';
@@ -217,21 +217,21 @@ function newWorktree(code, slice) {
   }
   writeEnv(d);
   workspaceAdd(d);
-  console.log('▸ npm install');
-  sh('npm', ['install', '--no-fund', '--no-audit'], { cwd: d.folder, inherit: true });
+  console.log('▸ pnpm install');
+  sh('pnpm', ['install'], { cwd: d.folder, inherit: true });
   console.log(`▸ seed → ${d.db} (every department's sample data; starts the shared MongoDB if it is not running)`);
-  sh('npm', ['run', 'seed'], { cwd: d.folder, inherit: true });
-  console.log(`\n✓ ${d.nameAr}: ${d.folder} on ${branch}\n  start:  npm run wt:dev ${code}     → API http://localhost:${d.api} · web http://localhost:${d.web} · DB ${d.db}\n  sync:   npm run wt:sync ${code}\n  check:  npm run wt:check ${code}\n  push:   git -C ${d.folder} push -u origin ${branch}`);
+  sh('pnpm', ['seed'], { cwd: d.folder, inherit: true });
+  console.log(`\n✓ ${d.nameAr}: ${d.folder} on ${branch}\n  start:  pnpm wt:dev ${code}     → API http://localhost:${d.api} · web http://localhost:${d.web} · DB ${d.db}\n  sync:   pnpm wt:sync ${code}\n  check:  pnpm wt:check ${code}\n  push:   git -C ${d.folder} push -u origin ${branch}`);
 }
 
 function dev(code) {
   const d = dept(code);
-  if (!existsSync(d.folder)) fail(`${d.folder} does not exist — npm run wt:new ${code} <slice>`);
+  if (!existsSync(d.folder)) fail(`${d.folder} does not exist — pnpm wt:new ${code} <slice>`);
   if (code === 'main') assertMainStaysOnMain();
   if (!existsSync(join(d.folder, '.env'))) writeEnv(d);
   console.log(`▸ ${d.nameAr} (${branchOf(d.folder)}): API http://localhost:${d.api} · web http://localhost:${d.web} · DB ${d.db}`);
   // The folder's own .env always wins over whatever this shell carries (another checkout's ports / database).
-  const r = spawnSync('npm', ['run', 'dev'], { cwd: d.folder, stdio: 'inherit', env: worktreeEnvFor(d) });
+  const r = spawnSync('pnpm', ['dev'], { cwd: d.folder, stdio: 'inherit', env: worktreeEnvFor(d) });
   process.exit(r.status ?? 0);
 }
 
@@ -254,7 +254,7 @@ function sync(code, flags) {
     console.log(`▸ merging origin/main into ${branch} (${behind} new commits on main) — no history rewritten, a plain push follows`);
     git(['merge', '--no-edit', 'origin/main'], { cwd: d.folder, inherit: true });
   }
-  console.log(`✓ ${branch} now contains origin/main. Rerun the full checks: npm run wt:check ${code}`);
+  console.log(`✓ ${branch} now contains origin/main. Rerun the full checks: pnpm wt:check ${code}`);
 }
 
 /** Files changed on the branch outside the department's own folders — the report must list each with its reason. */
@@ -269,13 +269,13 @@ function check(code) {
   const branch = branchOf(d.folder);
   git(['fetch', '--quiet', 'origin'], { cwd: d.folder });
   console.log(`▸ ${d.nameAr} · ${branch} · full checks (every department's tests run, not only ${code}'s)`);
-  for (const step of [['run', 'lint'], ['run', 'typecheck'], ['run', 'test'], ['run', 'build', '-w', 'apps/web']]) sh('npm', step, { cwd: d.folder, inherit: true });
+  for (const step of [['lint'], ['typecheck'], ['test'], ['build']]) sh('pnpm', step, { cwd: d.folder, inherit: true });
   const shared = code === 'main' ? [] : sharedFilesChanged(d);
   const behind = code === 'main' ? '0' : git(['rev-list', '--count', `${branch}..origin/main`], { cwd: d.folder });
   console.log('\n──────── summary ────────');
   console.log(`checks: lint ✓ typecheck ✓ tests ✓ web build ✓`);
   if (code !== 'main') {
-    console.log(behind === '0' ? `fast-forward: ✓ ${branch} contains origin/main — \`git merge --ff-only ${branch}\` on main is possible` : `fast-forward: ✗ origin/main has ${behind} commits not in ${branch} — run: npm run wt:sync ${code}`);
+    console.log(behind === '0' ? `fast-forward: ✓ ${branch} contains origin/main — \`git merge --ff-only ${branch}\` on main is possible` : `fast-forward: ✗ origin/main has ${behind} commits not in ${branch} — run: pnpm wt:sync ${code}`);
     console.log(shared.length ? `shared files changed (list each with its reason in the report):\n  ${shared.join('\n  ')}` : 'shared files changed: none — the branch stays inside its own folders');
   }
 }
@@ -292,7 +292,7 @@ function rm(code) {
   if (unpushed !== '0') fail(`${branch} has ${unpushed} commits not on origin — push first: git -C ${d.folder} push -u origin ${branch}`);
   git(['worktree', 'remove', d.folder], { cwd: mainRoot, inherit: true });
   workspaceRemove(d);
-  console.log(`✓ removed ${d.folder}. Branch ${branch} is kept (local and origin); recreate the worktree any time with: npm run wt:new ${code} ${branch.replace(`${code}-`, '')}`);
+  console.log(`✓ removed ${d.folder}. Branch ${branch} is kept (local and origin); recreate the worktree any time with: pnpm wt:new ${code} ${branch.replace(`${code}-`, '')}`);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

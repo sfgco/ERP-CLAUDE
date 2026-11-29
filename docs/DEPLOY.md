@@ -64,7 +64,7 @@ The API accepts `ORIGIN_SECRET` **and** `ORIGIN_SECRET_PREVIOUS`, so a rotation 
 CloudFront propagates the new header:
 
 1. `origin-secret-previous` ← current value; `origin-secret` ← new value.
-2. `npx serverless deploy --stage staging` (Lambda now accepts both; CloudFront starts sending the new one;
+2. `pnpm dlx serverless deploy --stage staging` (Lambda now accepts both; CloudFront starts sending the new one;
    propagation takes several minutes).
 3. Wait until `aws cloudfront get-distribution --id <id>` shows `Status: Deployed`, then run the smoke check.
 4. `origin-secret-previous` ← `""` and deploy again. Old value is now refused.
@@ -110,7 +110,7 @@ All under `/eayni/<stage>/`. `first-deploy.sh` checks the first three and create
 `scripts/first-deploy.sh <stage> [email]` resolves that:
 
 1. verifies the SSM parameters above, writes `https://placeholder.invalid` to `app-url` when it is missing;
-2. `npx serverless deploy --stage <stage>`;
+2. `pnpm dlx serverless deploy --stage <stage>`;
 3. reads `WebDistributionDomain` and `HttpApiUrl` from the stack outputs;
 4. writes `https://<domain>` to `app-url` and **redeploys** (CORS, cookie origin, files-bucket CORS now point at it);
 5. `scripts/deploy-web.sh <stage>` then `scripts/smoke-staging.sh …`.
@@ -118,7 +118,7 @@ All under `/eayni/<stage>/`. `first-deploy.sh` checks the first three and create
 Then create the first admin (item 1):
 
 ```bash
-npx serverless invoke -f bootstrap --stage staging --data '{"adminEmail":"you@eayni.local"}'
+pnpm dlx serverless invoke -f bootstrap --stage staging --data '{"adminEmail":"you@eayni.local"}'
 ```
 
 It creates the ten official departments (DECISIONS §3; idempotent, no sample branches, sites, positions or
@@ -136,8 +136,8 @@ peering (Lambdas inside a VPC with NAT) before go-live — DECISIONS §1.
 ## Staging demo data (item 3, staging only)
 
 ```bash
-npx serverless invoke -f seedStagingDemo --stage staging   # sample people, tasks, tickets, news, reports
-npx serverless invoke -f purgeDemo --stage staging         # remove exactly what the demo seed created
+pnpm dlx serverless invoke -f seedStagingDemo --stage staging   # sample people, tasks, tickets, news, reports
+pnpm dlx serverless invoke -f purgeDemo --stage staging         # remove exactly what the demo seed created
 ```
 
 `seedStagingDemo` is **refused unless `STAGE=staging`** (so never prod/production, never an unnamed production
@@ -173,7 +173,7 @@ Prune stops and deletes nothing when `_deploy/files.txt` is missing (a bucket la
 ## Deploy steps (staging)
 
 ```bash
-npx serverless deploy --stage staging
+pnpm dlx serverless deploy --stage staging
 scripts/deploy-web.sh staging          # build, upload with the right cache headers, invalidate index.html
 scripts/smoke-staging.sh https://<distribution> https://<id>.execute-api.<region>.amazonaws.com you@eayni.local
 ```

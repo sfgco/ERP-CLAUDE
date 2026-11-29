@@ -7,7 +7,7 @@ import { WorktreeEnvError, applyWorktreeEnv, dbNameOfUri, isLinkedWorktree, pars
 /**
  * The per-worktree guard (docs/WORKTREES.md §3): the folder's .env wins over the shell for the ports and the database,
  * and a department worktree never runs on the main checkout's database. Regression for 2026-11-29: a terminal carrying
- * main's DEV_DB_NAME made `npm run seed` in erp-1-hr write into eayni_main.
+ * main's DEV_DB_NAME made `pnpm seed` in erp-1-hr write into eayni_main.
  */
 const dirs: string[] = [];
 function folder(name: string, opts: { linked: boolean; env?: string }): string {

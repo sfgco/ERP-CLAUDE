@@ -3,22 +3,21 @@
   "version": "0.1.0",
   "private": true,
   "description": "Eayni Recycling Cooperative ERP — modular monolith (React + Express + MongoDB)",
-  "workspaces": [
-    "apps/*",
-    "packages/*"
-  ],
+  "packageManager": "pnpm@11.9.0",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13",
+    "pnpm": ">=11"
   },
   "scripts": {
-    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w apps/api\" \"npm run dev -w apps/web\"",
-    "seed": "npm run seed -w apps/api",
-    "test": "npm run test --workspaces --if-present",
+    "dev": "concurrently -n api,web -c blue,green \"pnpm --filter @eayni/api dev\" \"pnpm --filter @eayni/web dev\"",
+    "seed": "pnpm --filter @eayni/api seed",
+    "test": "pnpm -r --workspace-concurrency=1 --if-present test",
     "lint": "eslint .",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "pnpm -r --workspace-concurrency=1 --if-present typecheck",
+    "build": "pnpm --filter @eayni/web build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "mongo": "npm run mongo -w apps/api",
+    "mongo": "pnpm --filter @eayni/api mongo",
     "wt:list": "node scripts/wt.mjs list",
     "wt:new": "node scripts/wt.mjs new",
     "wt:dev": "node scripts/wt.mjs dev",

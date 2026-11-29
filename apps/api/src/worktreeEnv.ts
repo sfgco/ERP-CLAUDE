@@ -60,13 +60,13 @@ export function applyWorktreeEnv(rootDir: string, env: NodeJS.ProcessEnv): { ove
   const folder = basename(rootDir);
   const overridden: WorktreeEnvOverride[] = [];
   if (!hasFile) {
-    if (linked) throw new WorktreeEnvError(`${folder}: no .env in this worktree — refusing to run on another checkout's ports and database. Write it with: npm run wt:env <department>  (docs/WORKTREES.md)`);
+    if (linked) throw new WorktreeEnvError(`${folder}: no .env in this worktree — refusing to run on another checkout's ports and database. Write it with: pnpm wt:env <department>  (docs/WORKTREES.md)`);
     return { overridden, linked, hasFile };
   }
   const values = parseEnvText(readFileSync(file, 'utf8'));
   if (linked) {
     const missing = WORKTREE_ENV_KEYS.filter((k) => !values[k]);
-    if (missing.length) throw new WorktreeEnvError(`${folder}/.env does not set ${missing.join(', ')} — rewrite it with: npm run wt:env <department>  (docs/WORKTREES.md)`);
+    if (missing.length) throw new WorktreeEnvError(`${folder}/.env does not set ${missing.join(', ')} — rewrite it with: pnpm wt:env <department>  (docs/WORKTREES.md)`);
   }
   for (const [key, value] of Object.entries(values)) {
     if ((WORKTREE_ENV_KEYS as readonly string[]).includes(key)) {
@@ -75,7 +75,7 @@ export function applyWorktreeEnv(rootDir: string, env: NodeJS.ProcessEnv): { ove
     } else if (env[key] === undefined) env[key] = value;
   }
   if (linked) {
-    if (env.DEV_DB_NAME === MAIN_DB_NAME) throw new WorktreeEnvError(`${folder}/.env sets DEV_DB_NAME=${MAIN_DB_NAME} — that database belongs to the main checkout only. Rewrite it with: npm run wt:env <department>`);
+    if (env.DEV_DB_NAME === MAIN_DB_NAME) throw new WorktreeEnvError(`${folder}/.env sets DEV_DB_NAME=${MAIN_DB_NAME} — that database belongs to the main checkout only. Rewrite it with: pnpm wt:env <department>`);
     if (dbNameOfUri(env.MONGODB_URI) === MAIN_DB_NAME) throw new WorktreeEnvError(`${folder}: MONGODB_URI points at ${MAIN_DB_NAME} — that database belongs to the main checkout only. Unset MONGODB_URI or fix it.`);
   }
   return { overridden, linked, hasFile };

@@ -2,7 +2,7 @@ import { logger } from './logger';
 import { startDevMongo } from './devMongo';
 
 /**
- * `npm run mongo` (root) — keep the shared local MongoDB running on its own, so several worktrees' API servers and
+ * `pnpm mongo` (root) — keep the shared local MongoDB running on its own, so several worktrees' API servers and
  * seeds come and go without one of them owning the database process (docs/WORKTREES.md). Ctrl-C stops it.
  */
 async function main() {

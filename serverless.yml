@@ -52,9 +52,9 @@ functions:
     events:
       - schedule: rate(1 minute)
   # One-off operations (staging readiness 1 and 3). Invoke by hand, never scheduled:
-  #   npx serverless invoke -f bootstrap --stage staging --data '{"adminEmail":"you@eayni.local"}'
-  #   npx serverless invoke -f seedStagingDemo --stage staging      (refused unless STAGE=staging)
-  #   npx serverless invoke -f purgeDemo --stage staging
+  #   pnpm dlx serverless invoke -f bootstrap --stage staging --data '{"adminEmail":"you@eayni.local"}'
+  #   pnpm dlx serverless invoke -f seedStagingDemo --stage staging      (refused unless STAGE=staging)
+  #   pnpm dlx serverless invoke -f purgeDemo --stage staging
   bootstrap:
     handler: apps/api/src/handlers/bootstrap.handler
     timeout: 120

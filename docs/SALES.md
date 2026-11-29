@@ -1,6 +1,6 @@
 # Sales module — demo script per slice
 
-Local: `npm run seed` then `npm run dev`; sample accounts use `Sample12345!` (see README). Staging: `seedStagingDemo` returns the passwords once.
+Local: `pnpm seed` then `pnpm dev`; sample accounts use `Sample12345!` (see README). Staging: `seedStagingDemo` returns the passwords once.
 
 ## S1 — قاعدة بيانات المبيعات [SAL §17 المرحلة الأولى] (built 2026-11-12)
 

@@ -45,7 +45,7 @@ DEV_DB_NAME=eayni_hr
 - **One local MongoDB for all worktrees**: `127.0.0.1:27117`, replica set `eayni-dev`, data under the main checkout's
   `apps/api/.data/mongo` whichever worktree starts it. Every worktree uses its own database name on that server, so
   the departments' demos never see each other's data and a reseed of one never touches another. Start it alone with
-  `npm run mongo` (any worktree), or let the first `npm run dev` / `npm run seed` start it.
+  `pnpm mongo` (any worktree), or let the first `pnpm dev` / `pnpm seed` start it.
 - **The folder's `.env` always wins over the shell for `API_PORT`, `WEB_PORT` and `DEV_DB_NAME`** (owner rule 2026-11-29,
   `apps/api/src/worktreeEnv.ts`, `apps/web/vite.config.ts`, `wt:dev`). A terminal can carry another checkout's values: VS
   Code's Python extension injects the first workspace folder's `.env` into every terminal when
@@ -54,29 +54,33 @@ DEV_DB_NAME=eayni_hr
   local MongoDB) without a `.env` that sets the three, or when its database would be `eayni_main` (by `DEV_DB_NAME` or
   by `MONGODB_URI`). Never turn `python.terminal.useEnvFile` on in this workspace.
 - `MONGODB_URI` in `.env` replaces all of that (another server); leave it empty locally.
+- **pnpm** (DECISIONS §24): every worktree has its own `node_modules`, linked from pnpm's one content-addressed store on
+  the machine, so a second worktree installs in seconds and costs almost no disk. After a `wt:sync` that changes
+  `pnpm-lock.yaml`, run `pnpm install` in that worktree before `pnpm dev`. Never run `npm install` in any worktree: it
+  would write a `package-lock.json` and a hoisted `node_modules` that hides undeclared imports.
 
 ## 3. Commands (run from any worktree; the script finds the main checkout by itself)
 
 | Command | What it does |
 |---|---|
-| `npm run wt:list` | the table above with what exists: folder, branch, HEAD, `.env` |
-| `npm run wt:new <dept> <slice>` | `git fetch`; worktree `../erp-1-<dept>` on branch `<dept>-<slice>` **from the latest `origin/main`** (an existing local or remote branch of that name is checked out instead, so in-progress work moves without losing a commit); writes `.env`; `npm install`; `npm run seed` into the department's database |
-| `npm run wt:dev <dept>` | `npm run dev` in that worktree → its API and web ports, its database (`main` = the `erp-1` checkout) |
-| `npm run wt:sync <dept>` | `git fetch`, then **merges `origin/main` into the branch** (no history rewritten, a plain push follows). `--rebase` rebases instead and prints the `--force-with-lease` command for the owner — the script never force-pushes |
-| `npm run wt:check <dept>` | lint, typecheck, the **full test suite** (every department), web build; then: is the branch fast-forwardable onto `origin/main`, and which **shared files** it changed |
-| `npm run wt:rm <dept>` | removes the worktree folder only when it is clean and fully pushed; **the branch is always kept** (local and origin) |
-| `npm run wt:env <dept>` | rewrites `.env` from the table |
-| `npm run mongo` | the shared local MongoDB on its own, for all worktrees |
-| `npm run seed` | **one seed with every department's sample data** (org, users, HR, attendance, requests, tasks, tickets, news, reports, Sales/CRM, payroll/performance/training) into this worktree's database — every demo shows the whole app |
+| `pnpm wt:list` | the table above with what exists: folder, branch, HEAD, `.env` |
+| `pnpm wt:new <dept> <slice>` | `git fetch`; worktree `../erp-1-<dept>` on branch `<dept>-<slice>` **from the latest `origin/main`** (an existing local or remote branch of that name is checked out instead, so in-progress work moves without losing a commit); writes `.env`; `pnpm install`; `pnpm seed` into the department's database |
+| `pnpm wt:dev <dept>` | `pnpm dev` in that worktree → its API and web ports, its database (`main` = the `erp-1` checkout) |
+| `pnpm wt:sync <dept>` | `git fetch`, then **merges `origin/main` into the branch** (no history rewritten, a plain push follows). `--rebase` rebases instead and prints the `--force-with-lease` command for the owner — the script never force-pushes |
+| `pnpm wt:check <dept>` | lint, typecheck, the **full test suite** (every department), web build; then: is the branch fast-forwardable onto `origin/main`, and which **shared files** it changed |
+| `pnpm wt:rm <dept>` | removes the worktree folder only when it is clean and fully pushed; **the branch is always kept** (local and origin) |
+| `pnpm wt:env <dept>` | rewrites `.env` from the table |
+| `pnpm mongo` | the shared local MongoDB on its own, for all worktrees |
+| `pnpm seed` | **one seed with every department's sample data** (org, users, HR, attendance, requests, tasks, tickets, news, reports, Sales/CRM, payroll/performance/training) into this worktree's database — every demo shows the whole app |
 
 Typical day on HR:
 
 ```bash
-npm run wt:dev hr                 # http://localhost:5220 (API 4200, DB eayni_hr)
+pnpm wt:dev hr                 # http://localhost:5220 (API 4200, DB eayni_hr)
 # … work on erp-1-hr, commit with the spec citation …
 git -C ../erp-1-hr push -u origin hr-h3b
-npm run wt:sync hr                # pick up what landed on main
-npm run wt:check hr               # full checks + shared-files list + ff-mergeable?
+pnpm wt:sync hr                # pick up what landed on main
+pnpm wt:check hr               # full checks + shared-files list + ff-mergeable?
 ```
 
 ## 4. Rules that protect each department
@@ -86,8 +90,8 @@ npm run wt:check hr               # full checks + shared-files list + ff-mergeab
    `../eayni-erp.code-workspace` (beside the worktrees, outside every repo, never committed) under its Arabic name:
    المبيعات، الموارد البشرية، المالية، خدمة العملاء، التشغيل، المشتريات، التسويق، الاستدامة، التقنية; `erp-1` appears as
    «main — لا تعدّل هنا».
-2. A new department always starts with `npm run wt:new <dept> <slice>`: the folder from the latest `main`, its `.env`,
-   `npm install`, the seed, and the workspace entry (the file is created with the main entry when missing). `wt:rm` removes
+2. A new department always starts with `pnpm wt:new <dept> <slice>`: the folder from the latest `main`, its `.env`,
+   `pnpm install`, the seed, and the workspace entry (the file is created with the main entry when missing). `wt:rm` removes
    the folder and its workspace entry; the branch stays.
 3. Work on a department only inside its own folder — never in `erp-1`, never in another department's folder.
 4. `erp-1` always stays on `main`: no edits, no commits, no branch switches there.
@@ -105,8 +109,8 @@ npm run wt:check hr               # full checks + shared-files list + ff-mergeab
    `apps/web/src/test/departments.test.ts` (routes in the router, navigation entries and their Arabic labels, API
    mounts, module registration). If any department disappears, CI fails before the branch can merge. Add a row for a
    new department in the same slice that creates it.
-5. **Before merging a department branch into `main`:** `npm run wt:sync <dept>` so the branch contains `origin/main`;
-   `npm run wt:check <dept>` (full suite green locally, shared files listed); push; GitHub Actions green on the branch;
+5. **Before merging a department branch into `main`:** `pnpm wt:sync <dept>` so the branch contains `origin/main`;
+   `pnpm wt:check <dept>` (full suite green locally, shared files listed); push; GitHub Actions green on the branch;
    the owner's explicit approval; then on `erp-1`: `git pull --ff-only && git merge --ff-only <branch> && git push`.
    Never a merge commit on `main`, never a force-push, never a merge without the owner's word.
 6. **Sync often.** Run `wt:sync` after every merge into `main` so departments do not drift. The default is a merge of

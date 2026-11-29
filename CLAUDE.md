@@ -29,7 +29,7 @@ All ten department specs are in **one file: `docs/SPECS.md`** (Arabic, transcrib
 
 ## Departments and folders (owner rule 2026-11-26 — docs/WORKTREES.md)
 1. **Every department has its own worktree folder:** `../erp-1-<dept>` beside the repo (`erp-1-sales`, `erp-1-hr`, `erp-1-finance`, …), with its own branch prefix, ports, local database and `.env`.
-2. **A new department always starts with** `npm run wt:new <dept> <slice>` — it creates the folder from the latest `main`, writes the `.env`, installs, seeds, and adds the folder to the VS Code workspace `../eayni-erp.code-workspace` under the department's Arabic name (`wt:rm` removes it). Never create a department folder or branch by hand.
+2. **A new department always starts with** `pnpm wt:new <dept> <slice>` — it creates the folder from the latest `main`, writes the `.env`, installs, seeds, and adds the folder to the VS Code workspace `../eayni-erp.code-workspace` under the department's Arabic name (`wt:rm` removes it). Never create a department folder or branch by hand.
 3. **Work on a department only inside its own folder.** Never in `erp-1` and never in another department's folder. A session that was started in `erp-1-hr` works on HR only.
 4. **`erp-1` always stays on `main`.** Never edit files, create commits or switch branches there; it is the demo of everything merged. Merges into `main` are fast-forward only, after the owner's approval.
 
@@ -58,6 +58,7 @@ All ten department specs are in **one file: `docs/SPECS.md`** (Arabic, transcrib
 | Layer | Choice |
 |---|---|
 | Language | TypeScript everywhere |
+| Package manager | pnpm workspaces (`pnpm-workspace.yaml`, committed `pnpm-lock.yaml`); never npm or yarn (DECISIONS §24) |
 | Frontend | React + Vite, React Router, TanStack Query, react-hook-form + zod, Tailwind, react-i18next, Recharts |
 | Backend | Express, Mongoose, zod validation |
 | Runtime | AWS Lambda + API Gateway via Serverless Framework; Express wrapped with `serverless-http` |
@@ -100,20 +101,21 @@ Inside a module: `model.ts`, `schema.ts` (zod), `service.ts` (business logic), `
 
 ## Commands
 ```bash
-npm install
-npm run dev          # this worktree's api + web on the ports in its .env (main: localhost:4000 / localhost:5200)
-npm run seed         # every department's sample data into this worktree's database
-npm run test
-npm run lint
-npm run typecheck
-npm run wt:list      # department worktrees: wt:new / wt:dev / wt:sync / wt:check / wt:rm (docs/WORKTREES.md)
-npx serverless deploy --stage staging
+pnpm install
+pnpm dev          # this worktree's api + web on the ports in its .env (main: localhost:4000 / localhost:5200)
+pnpm seed         # every department's sample data into this worktree's database
+pnpm test
+pnpm lint
+pnpm typecheck
+pnpm build        # web build
+pnpm wt:list      # department worktrees: wt:new / wt:dev / wt:sync / wt:check / wt:rm (docs/WORKTREES.md)
+pnpm dlx serverless deploy --stage staging
 ```
 Never deploy to `prod` from a local machine.
 
 ## Worktrees and branches (docs/WORKTREES.md — read it before creating a branch)
 - **`erp-1` ALWAYS stays on `main`.** Never check out another branch in the main checkout; it is the demo of everything merged (API 4000, web 5200, DB `eayni_main`).
-- One worktree per department beside the repo (`erp-1-sales`, `erp-1-hr`, `erp-1-finance`, …), one branch prefix per department (`sales-*`, `hr-*`, `finance-*`, …), always created from the latest `origin/main` with `npm run wt:new <dept> <slice>`. Each has its own ports and local database from its gitignored `.env`.
+- One worktree per department beside the repo (`erp-1-sales`, `erp-1-hr`, `erp-1-finance`, …), one branch prefix per department (`sales-*`, `hr-*`, `finance-*`, …), always created from the latest `origin/main` with `pnpm wt:new <dept> <slice>`. Each has its own ports and local database from its gitignored `.env`.
 - A department branch changes only its own folders; every shared file it touches is listed in the slice report with the reason.
 - Department smoke tests (`apps/api/src/departments.smoke.test.ts`, `apps/web/src/test/departments.test.ts`) fail CI when any department's routes, navigation, labels or modules disappear. Add the new department's row in the slice that creates it.
 - Merge into `main` only after `wt:sync`, `wt:check` (full suite), CI green and the owner's explicit approval, and only fast-forward. Never rebase or force-push a pushed branch without the owner's OK; never delete a branch, a worktree with changes, the `local-s4-attempt-2026-11-12` stash or anything on `deploy-aws`.

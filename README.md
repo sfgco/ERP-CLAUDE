@@ -9,14 +9,14 @@ Web ERP for **جمعية عيني لإعادة التدوير التعاونية
 
 ## Run locally (no external services needed)
 
-Requirements: Node.js 20+ (tested on 22 and 26). MongoDB is **not** required: the API starts an in-process
+Requirements: Node.js 22.13+ (tested on 22 and 26) and pnpm 11 (`npm install -g pnpm@11`; the exact version is `packageManager` in `package.json`). The repository uses pnpm workspaces only: no `npm install`, no `package-lock.json` (DECISIONS §24). MongoDB is **not** required: the API starts an in-process
 MongoDB (single-node replica set, data persisted under `apps/api/.data/mongo`). The first run downloads
 the MongoDB binary (~100 MB).
 
 ```bash
-npm install
-npm run seed      # departments, sample branch/site, holidays, admin user (idempotent)
-npm run dev       # API http://localhost:4000 + web http://localhost:5200
+pnpm install
+pnpm seed      # departments, sample branch/site, holidays, admin user (idempotent)
+pnpm dev       # API http://localhost:4000 + web http://localhost:5200
 ```
 
 Sign in at <http://localhost:5200> with `admin@eayni.local` / `Admin12345!`
@@ -25,7 +25,7 @@ TOTP: scan the QR code with an authenticator app on first login, then change the
 
 ### Sample accounts (local seed only)
 
-`npm run seed` also creates 25 sample employees with a real manager chain (CEO → department managers → staff),
+`pnpm seed` also creates 25 sample employees with a real manager chain (CEO → department managers → staff),
 contracts (some close to expiry), identity documents close to expiry, custody items, a pending bank-change request, and eight
 HR requests in different states (awaiting manager, awaiting HR, returned for completion, approved with an issued certificate,
 rejected, and an advance waiting for Finance). All sample accounts
@@ -42,7 +42,7 @@ use the password `Sample12345!` (override with `SEED_SAMPLE_PASSWORD`). Useful l
 | omar@eayni.local | موظف ميداني في التشغيل (employee) |
 
 The seed is idempotent and skips employees once they exist; to get a fresh sample set (e.g. after a new slice adds
-sample records) stop the dev server, delete `apps/api/.data/mongo` and run `npm run seed` again.
+sample records) stop the dev server, delete `apps/api/.data/mongo` and run `pnpm seed` again.
 
 The seed refuses to run against anything that is not a loopback database (`assertLocalDatabase`), so these
 passwords can never reach staging or production.
@@ -51,10 +51,10 @@ Password-reset emails are not sent locally (email channel off, DECISIONS §9); t
 on the forgot-password page in development.
 
 ```bash
-npm run test        # API tests (Vitest + Supertest + in-memory MongoDB replica set)
-npm run lint
-npm run typecheck
-npm run build -w apps/web
+pnpm test        # API tests (Vitest + Supertest + in-memory MongoDB replica set)
+pnpm lint
+pnpm typecheck
+pnpm build
 ```
 
 Environment variables (all optional locally): `MONGODB_URI` (use a real cluster instead of the embedded
@@ -74,18 +74,18 @@ serverless.yml  AWS Lambda deployment (written; not run until DECISIONS §1 is c
 ## Deploying the web app (written, not run — DECISIONS §1)
 
 `serverless.yml` hosts the web build in a private S3 bucket behind CloudFront; `/api/*` on the same
-distribution goes to the HTTP API, so web and API share one origin (review F2). After `npx serverless deploy --stage staging`:
+distribution goes to the HTTP API, so web and API share one origin (review F2). After `pnpm dlx serverless deploy --stage staging`:
 
 ```bash
 scripts/deploy-web.sh staging      # build, upload (assets immutable, index.html no-cache), invalidate
 scripts/smoke-staging.sh https://<distribution> https://<id>.execute-api.<region>.amazonaws.com you@eayni.local
 ```
 
-First deploy of a stage: `scripts/first-deploy.sh staging`, then `npx serverless invoke -f bootstrap --stage staging --data '{"adminEmail":"you@eayni.local"}'` for the first admin (`docs/DEPLOY.md`).
+First deploy of a stage: `scripts/first-deploy.sh staging`, then `pnpm dlx serverless invoke -f bootstrap --stage staging --data '{"adminEmail":"you@eayni.local"}'` for the first admin (`docs/DEPLOY.md`).
 
 Set the SSM parameters `/eayni/staging/app-url` (distribution URL or custom domain; drives CORS and the cookie origin)
 and `/eayni/staging/origin-secret` (CloudFront → API origin header; the API refuses direct calls to the gateway) before the
 first API deploy. SPA routing is a CloudFront Function on the web behaviour only, so `/api/*` keeps its real status codes.
 Details, topology and the client-IP rule: `docs/DEPLOY.md`. Scheduled jobs run every 5 minutes (`cadence: frequent`) and
-daily at 06:00 Riyadh (`cadence: daily`); locally `npm run dev` runs the same schedule in-process.
+daily at 06:00 Riyadh (`cadence: daily`); locally `pnpm dev` runs the same schedule in-process.
 

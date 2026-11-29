@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - packages/*
+
+# pnpm runs dependency install scripts only for the packages named here.
+# esbuild installs its platform binary; mongodb-memory-server downloads the MongoDB binary used by dev and tests.
+allowBuilds:
+  esbuild: true
+  mongodb-memory-server: true

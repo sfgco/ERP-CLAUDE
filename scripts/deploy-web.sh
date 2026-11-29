@@ -11,7 +11,7 @@ DIST_ID="${2:-$(aws cloudformation describe-stacks --stack-name "eayni-erp-${STA
   --query "Stacks[0].Outputs[?OutputKey=='WebDistributionId'].OutputValue" --output text)}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
-npm run build -w apps/web
+pnpm build
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 "$HERE/web-file-list.sh" apps/web/dist > "$tmp/files.txt"
 # 1. everything except index.html: content-hashed → long-lived, immutable; no --delete (see header)

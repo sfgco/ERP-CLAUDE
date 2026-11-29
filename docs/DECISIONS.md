@@ -23,7 +23,7 @@ Last updated: 2026-11-25 (H3a second review).
 | 9 | Advance limit and approver | HR request matrix (§5 below) |
 | 10 | Secrets moved to SSM Parameter Store (no `.env` on servers) | all |
 | 11 | PDF renderer function (headless Chromium in its own Lambda) | certificates, letters, PDF exports — HTML output works meanwhile [HR §3.5, EP §14.3] |
-| 12 | Serverless Framework v4 license/account for `npx serverless deploy` | deploy pipeline |
+| 12 | Serverless Framework v4 license/account for `pnpm dlx serverless deploy` | deploy pipeline |
 
 ## 2. Login and identity [EP §3, HR §6]
 - **Username = work email.** The employee number is shown in the profile but is not a login identifier. [EP §3.2, EP §7]
@@ -519,6 +519,21 @@ Scope approved as written in `docs/HR_H4_PLAN.md`.
 10. **Not built, by plan:** no integration code, no wage-file export (proposed in the study as the first step after the Finance module, with the owner's decision on IBANs).
 
 Test counts after H4: API 301 → **310** (`hr-h4.test.ts` 7 tests: dashboard, export, API document, four integration chains; `core/org/org.test.ts` 2 → 4), web 76 → **78** (`hr-dashboard.test.ts`).
+
+---
+
+## 24. Package manager: pnpm (2026-11-29)
+
+Owner decision: the whole repository uses **pnpm** instead of npm. Built on `infra-pnpm` (shared infrastructure, temporary worktree `erp-1-infra`).
+
+- **Workspaces** in `pnpm-workspace.yaml` (`apps/*`, `packages/*`); the `workspaces` field left `package.json`. `@eayni/shared` is referenced as `workspace:*`.
+- **`pnpm-lock.yaml` is committed** (it was ignored since Sales S1) and `package-lock.json` is deleted. The lock file was produced with `pnpm import` from `package-lock.json`, so every locked version is the one npm had installed; no dependency was upgraded by the switch.
+- **Version pinned** by `"packageManager": "pnpm@11.9.0"` in `package.json`; CI reads it through `pnpm/action-setup`. pnpm 11 needs Node 22.13 or later, so `engines.node` moved from `>=20` to `>=22.13` (CI and Lambda already run Node 22).
+- **Commands:** `pnpm install`, `pnpm dev`, `pnpm seed`, `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm build` (new root script: the web build), `pnpm wt:*`, `pnpm dlx serverless …` in place of `npx serverless …`. CI installs with `pnpm install --frozen-lockfile`.
+- **Strict `node_modules`:** a package may import only what its own `package.json` declares. Two imports had worked only because npm hoists everything to the root, and are now declared in `apps/api`: `mongodb` (the local dev MongoDB helper) and `js-yaml` (the `serverless.yml` structure test). Both at the versions already locked.
+- **Install scripts** run only for the packages listed under `allowBuilds` in `pnpm-workspace.yaml`: `esbuild` and `mongodb-memory-server`. A new dependency that needs an install script must be added there on purpose.
+- **Serverless packaging:** `node-linker=hoisted` is **not** needed and there is no `.npmrc`. `serverless.yml` bundles each handler with esbuild (`bundle: true`), so nothing is copied from `node_modules` into the zip. The four handlers were bundled with the same esbuild options under both layouts: same 245 packages at the same versions, same externals. `serverless package` itself could not be run: Serverless v4 asks for the sign-in or licence key that §1 item 12 still lists as pending.
+- **Tests and the root `test`/`typecheck` scripts** run the workspaces one after the other (`--workspace-concurrency=1`), as npm did.
 
 ---
 

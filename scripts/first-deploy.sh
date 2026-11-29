@@ -13,7 +13,7 @@ if ! aws ssm get-parameter --name "${P}/app-url" >/dev/null 2>&1; then
   echo "app-url missing → placeholder until the distribution exists"
   aws ssm put-parameter --name "${P}/app-url" --type String --value "https://placeholder.invalid" >/dev/null
 fi
-npx serverless deploy --stage "${STAGE}"
+pnpm dlx serverless deploy --stage "${STAGE}"
 DOMAIN=$(aws cloudformation describe-stacks --stack-name "eayni-erp-${STAGE}" \
   --query "Stacks[0].Outputs[?OutputKey=='WebDistributionDomain'].OutputValue" --output text)
 GW=$(aws cloudformation describe-stacks --stack-name "eayni-erp-${STAGE}" \
@@ -23,8 +23,8 @@ CURRENT=$(aws ssm get-parameter --name "${P}/app-url" --query Parameter.Value --
 if [ "${CURRENT}" != "https://${DOMAIN}" ]; then
   aws ssm put-parameter --name "${P}/app-url" --type String --value "https://${DOMAIN}" --overwrite >/dev/null
   echo "app-url set → redeploy so CORS, cookies and the files-bucket CORS use it"
-  npx serverless deploy --stage "${STAGE}"
+  pnpm dlx serverless deploy --stage "${STAGE}"
 fi
 scripts/deploy-web.sh "${STAGE}"
 scripts/smoke-staging.sh "https://${DOMAIN}" "${GW}" ${SMOKE_EMAIL:+"${SMOKE_EMAIL}"}
-echo "next: npx serverless invoke -f bootstrap --stage ${STAGE} --data '{\"adminEmail\":\"you@eayni.local\"}'"
+echo "next: pnpm dlx serverless invoke -f bootstrap --stage ${STAGE} --data '{\"adminEmail\":\"you@eayni.local\"}'"
