@@ -66,3 +66,22 @@ Fresh database (`npm run seed`): an approved and posted requisition for «عام
 11. **sara** → **«استرداد العهد»** (returned with a condition, or «لم تُرجَع» with an approved value), **«مقابلة الخروج»** (the Q13 template), **«إصدار شهادة الخدمة»** (art. 64, once), **«التأمينات وقوى والخروج النهائي»** by hand. When the four steps are done and the last day passed, **«إقفال — منتهي الخدمة»** appears (the daily job does it too): status «منتهي الخدمة», the contract «منتهٍ بإنهاء الخدمة», the file readable with «محفوظ للقراءة حتى …» (10 years).
 12. **noura** → «الواجهة الرئيسية للموارد البشرية»: the new cards — requisitions awaiting approval, accepted offers, pending resignations, endings under review / in progress, settlements due within three days, the Saudization rate, «إعدادات نظامية غير مكتملة». «تصدير البيانات» → **«طلبات التوظيف»**, **«المرشحون»**, **«العروض الوظيفية»**, **«إنهاء الخدمة»** (amount columns sensitive). **Admin** → «الإعدادات → الموارد البشرية»: `hr.recruitment`, `hr.saudization`, `hr.gov`, `hr.retirement.rules`, `hr.eos`, `hr.exitInterview.template`, `hr.offboarding.warnNoticeDuringLeave`; «العطل الرسمية» gained the «النوع» used by the probation rule.
 
+
+## H4 — التقارير والتكامل: dashboard drill-downs, export scope, API document, integration [HR §8 المرحلة الرابعة] (built 2026-11-29, branch `hr-h4`)
+
+Run `npm run seed` once more on an existing database: it adds only the H4 samples (majed on approved sick leave today, reem's promotion, fahad's finished secondment with no report, omar's expired «رخصة قيادة», yousef's certificate expiring in 45 days). Nothing else is touched.
+
+1. **noura** (HR manager) → **«لوحة الموارد البشرية»** (`/hr/dashboard`): the five groups of HR §5. Press any tile and compare the number with the list it opens:
+   - «إجمالي الموظفين» → the directory without resigned and terminated files; «بحسب الفرع / الجنسية / نوع التوظيف / نوع العقد / الحالة» → the same directory narrowed, with a blue line «تصفية من لوحة التحكم» and «إزالة التصفية».
+   - «عدد الموظفين في إجازة اليوم» → «كل الطلبات» showing the approved leave that covers today (majed), not the employees by status.
+   - «الطلبات المعتمدة» → the requests **decided** in the period (a request filed last month and approved this month is in); switch the period to «الشهر الماضي» and «آخر 90 يومًا» and repeat.
+   - «حالات عدم تسجيل الحضور أو الانصراف» → the attendance log on closed days with a missing punch only; «آخر 90 يومًا» now opens (the list window is 92 days).
+   - «مستندات تحتاج إلى تحديث» → `/hr/expiring` on the new tab «تحتاج إلى تحديث» (omar's licence, «منتهية منذ … يومًا»).
+   - «نسبة اكتمال تقييمات الموظفين» → «تقييم الأداء» on the appraisals of the open cycles; «عدد الموظفين الذين لديهم أهداف وظيفية» → the directory of those employees; «الدورات التدريبية المنفذة» → the courses completed in the period.
+   - «الترقيات والتغييرات الوظيفية» and «عرض الكل» on the «نقل وترقيات» card → the new screen `/hr/changes` (type and 30 / 90 / 365 days).
+   - Under «الطلبات المفتوحة بحسب النوع»: «بانتظار» and «العمر بالأيام» are links now.
+2. **noura** → **«تصدير البيانات»** (`/hr/export`): the seven steps of HR §4 on any report — pick «العروض الوظيفية» and a department (the filter was ignored before H4), or «إنهاء الخدمة» and one employee (also ignored before). **khalid** sees his department's rows only whatever department he asks for; **omar** has no export.
+3. **Admin** → `/api/v1/docs?prefix=/api/v1/hr`: every HR route under its Arabic section, with its permission; the self-service routes show their rule in words («خدمة ذاتية: سجل الموظف صاحب الجلسة فقط»).
+4. **The chains across departments** (each is also a test in `hr-h4.test.ts`): rashed files an advance → khalid → sara → abdulaziz (same number throughout) → sara prepares next month's run and the instalment is a line on rashed's payslip → noura approves → abdulaziz approves → shahad records the payment → rashed sees the payslip. An approved end of service sits in the IT queue (`/it/offboarding`) as a task; the IT employee confirms and the step turns done on the HR record.
+5. **Phone width (375 px):** omar → «الحضور والانصراف», «طلباتي», «قسيمة الراتب», «المهام» — no sideways page scroll; wide tables scroll inside their card.
+6. **`docs/HR_GOV_INTEGRATIONS.md`**: the study of Qiwa, GOSI and Mudad with its sources, what stayed «غير مؤكد», the adapter seam and the questions for the HR team.

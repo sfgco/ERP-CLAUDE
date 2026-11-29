@@ -8,15 +8,15 @@ Status legend: ✅ built · 🔜 planned slice · ⏸ waits for an owner answer 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §1 | إدارة جميع العمليات المتعلقة بالموظفين من التخطيط والاستقطاب والتوظيف، مروراً بالحضور والانصراف والطلبات والإجازات وتقييم الأداء، وصولاً إلى إنهاء الخدمة | `apps/api/src/modules/hr/` (one module, owns every HR collection); phase 1 covers the file, requests, contracts; H2–H3b the rest | per section below | ✅ H1 (audit) · 🔜 H2–H4 |
+| §1 | إدارة جميع العمليات المتعلقة بالموظفين من التخطيط والاستقطاب والتوظيف، مروراً بالحضور والانصراف والطلبات والإجازات وتقييم الأداء، وصولاً إلى إنهاء الخدمة | `apps/api/src/modules/hr/` (one module, owns every HR collection); phase 1 covers the file, requests, contracts; H2 attendance and leave, H3a payroll / performance / training, H3b recruitment / end of service, H4 dashboard / export / API document / integration | per section below | ✅ (H1–H4) |
 | §1 | قابلاً للتوسع والتطوير والربط مع بقية أقسام النظام | modular monolith (CLAUDE.md), outbox events `hr.*` (`modules/hr/events.ts`), core/kpi, core/tasks, core/calendar reused | `core/outbox/outbox.test.ts` «B11b: events nobody handles stay "unhandled" and are replayed…» | ✅ |
 | §2 | أتمتة إجراءات الموارد البشرية وتقليل المعاملات الورقية | self-service requests (§3.5), certificates generated from templates (`modules/hr/certificates.ts`) | `requests.test.ts` «salary and experience certificates are generated…» | ✅ (phase 1 scope) |
 | §2 | قاعدة بيانات موحدة وشاملة لجميع الموظفين | `employees` collection, one record per employee, blind-index duplicate check | `hr.test.ts` «HR creates an employee…»; `core/golive-g.test.ts` «G12: the blind index…» | ✅ |
 | §2 | تنظيم الهيكل الإداري والوظيفي | `core/org` (departments, units, branches, sites, positions) + org-chart view `/hr/org-chart` (`GET /hr/org-chart`, H1) | `core/org/org.test.ts`; `hr-h1.test.ts` «§9.2 org chart…» | ✅ |
-| §2 | تسهيل متابعة الحضور والانصراف والرواتب والإجازات | attendance + leave ledger H2; payroll H3a | — | 🔜 H2 / H3a |
+| §2 | تسهيل متابعة الحضور والانصراف والرواتب والإجازات | attendance + leave ledger H2; payroll H3a | `hr-h2.test.ts`, `hr-h3a.test.ts` | ✅ H2 / H3a |
 | §2 | توحيد إجراءات رفع الطلبات واعتمادها | one request form, one workflow `hr_request`, routes as setting `hr.requestRoutes` | `requests.test.ts` | ✅ |
-| §2 | تحسين متابعة أداء الموظفين وقياس إنتاجيتهم | goals, appraisals, improvement plans | — | 🔜 H3a |
-| §2 | توفير تقارير دقيقة تساعد الإدارة في اتخاذ القرارات | HR dashboard (§5) + field-picker export (§4); full scope H4 | `dashboard.test.ts`, `core/export/export.test.ts` | ✅ partial → 🔜 H4 |
+| §2 | تحسين متابعة أداء الموظفين وقياس إنتاجيتهم | goals, appraisals, improvement plans | `hr-h3a.test.ts` §3.7 | ✅ H3a |
+| §2 | توفير تقارير دقيقة تساعد الإدارة في اتخاذ القرارات | HR dashboard (§5) + field-picker export (§4); every card drills down, every resource passes the seven steps (H4) | `hr-h4.test.ts` «every card opens the records it counts», «the seven steps on every HR resource» | ✅ H4 |
 | §2 | ربط بيانات الموظفين مع الأقسام الأخرى داخل نظام ERP | portal reads `/hr/me` (EP §20.1); Finance hand-off of advances; Sales reads employees for owners/assignees | `portal.test.ts`, `requests.test.ts` «advance: … hands off to Finance with the same number» | ✅ |
 
 ## §3.1 الهيكل التنظيمي وإدارة الموظفين
@@ -48,7 +48,7 @@ Status legend: ✅ built · 🔜 planned slice · ⏸ waits for an owner answer 
 | §3.2 م7 | إصدار العرض الوظيفي | `offers` `OFR-YYYY-#####`, workflow `hr_offer`; creation runs T2 (age), T6 (art. 37), T7 (art. 53 ≤ 180), T9 (renewal clause), T10 (art. 57), E9 (art. 83), E13 (art. 86 clause ref); the creator never approves; above the salary range → executive | `hr-h3b.test.ts` «T2/T4/T5/T6/T7/T9/T10/T13/T14 + Q10…» | ✅ H3b |
 | §3.2 م8 | موافقة المرشح على العرض الوظيفي | `send` → `accept` (date + signed file) / `decline` (reason) / `expire` (job) / `withdraw` | `hr-h3b.test.ts` «T2/T4/T5…», «T13 deadlines…» (expiry job) | ✅ H3b |
 | §3.2 م9 | استكمال إجراءات التعاقد | `contract`: employee file + contract (through `createContract`, T6–T8) + portal account from the offer and the applicant — only identity, e-mail, gender, bank and insurance policy (T14) are typed; a refused contract withdraws the file (nothing half-hired); applicant `hired`, requisition `hiredCount` (+ auto-close), event `hr.employee.hired`, the direct manager notified | `hr-h3b.test.ts` «T2/T4/T5…» | ✅ H3b |
-| §3.2 م10 | تسجيل الموظف في الأنظمة ذات العلاقة، مثل قوى والتأمينات الاجتماعية وفق الإجراءات المعتمدة | `record_gov_registration` {qiwaRef, qiwaAt, gosiRef, gosiAt} by hand (the GOSI date lands on the file); overdue alerts once `hr.gov` is filled (blank by owner decision O2); integration = study (§7.12, H4) | `hr-h3b.test.ts` «T2/T4/T5…», «T13 deadlines…» | ✅ H3b (integration ⏸ Q15) |
+| §3.2 م10 | تسجيل الموظف في الأنظمة ذات العلاقة، مثل قوى والتأمينات الاجتماعية وفق الإجراءات المعتمدة | `record_gov_registration` {qiwaRef, qiwaAt, gosiRef, gosiAt} by hand (the GOSI date lands on the file); overdue alerts once `hr.gov` is filled (blank by owner decision O2); integration = study (§7.12, H4) | `hr-h3b.test.ts` «T2/T4/T5…», «T13 deadlines…» | ✅ H3b · study ✅ H4 (`docs/HR_GOV_INTEGRATIONS.md`; real accounts ⏸ Q15) |
 | §3.2 إضافية | إمكانية حفظ طلب التوظيف كمسودة واستكماله لاحقاً | `draft: true` keeps the requisition in «مسودة»; `PATCH` while draft / needs_completion | `hr-h3b.test.ts` «T1/T3/T12…» | ✅ H3b |
 | §3.2 إضافية | متابعة حالة كل مرشح | `applicants.stage` + append-only `applicantEvents` (stage moves, notes, interviews, offers) | `hr-h3b.test.ts` | ✅ H3b |
 | §3.2 إضافية | توثيق مراحل التوظيف والموافقات | stage log on `hr_requisition` and `hr_offer` (shown on both screens) | `hr-h3b.test.ts` | ✅ H3b |
@@ -145,7 +145,7 @@ Built in **H2** (2026-11-24, branch `hr-h2`): `apps/api/src/modules/hr/attendanc
 | §3.5.3 | طلب عمل عن بُعد: التاريخ، المدة، السبب، المرفقات | `remote_work` {startDate, days, reason}; approval writes an `attendanceExceptions` row (scope remote) so the days compute as «عمل عن بُعد» and punches are accepted from anywhere (HR_PLAN §10.5) | `requests.test.ts`; `hr-h2.test.ts` («approved remote work marks them remote») | ✅ |
 | §3.5.4 | طلب تعريف بالراتب: جهة التوجيه، الغرض من الخطاب، نوع التعريف (تفصيلي أو غير تفصيلي)، تحديد الحاجة إلى التصديق من الغرفة التجارية | `salary_certificate` {addressedTo, purpose, detailed, chamberAttestation}; certificate `CRT-YYYY-#####` from template on HR approval | «salary and experience certificates are generated from the employee file on approval…» | ✅ (PDF renderer ⏸ DECISIONS §1.11 — HTML now) |
 | §3.5.5 | طلب شهادة خبرة: تاريخ الطلب، الغرض من الشهادة، إنشاء الشهادة من قالب موحد مع تعبئة البيانات الوظيفية والتواريخ تلقائياً | `experience_certificate` {purpose}; `createdAt` = request date; `certificates.ts` fills name, position, department, hire date, contract type | same | ✅ |
-| §3.5.6 | طلب سلفة: المبلغ المطلوب، سبب الطلب، ملاحظات إضافية؛ يوجّه إلى الموارد البشرية مع تطبيق صلاحيات الاعتماد | `advance` {amountHalalas, reason, notes}; route `hr_then_finance`; flag `advance_limit_unset` until `hr.advanceLimitHalalas`; Finance decides the final step on the same number | «advance: flagged while the limit is unset, HR approval hands off to Finance with the same number, Finance decides»; «A7: only a finance manager or the executive decides the final step» | ✅ (limit ⏸ DECISIONS §1.9; disbursement ⏸ Finance module; instalments 🔜 H3a) |
+| §3.5.6 | طلب سلفة: المبلغ المطلوب، سبب الطلب، ملاحظات إضافية؛ يوجّه إلى الموارد البشرية مع تطبيق صلاحيات الاعتماد | `advance` {amountHalalas, reason, notes}; route `hr_then_finance`; flag `advance_limit_unset` until `hr.advanceLimitHalalas`; Finance decides the final step on the same number | «advance: flagged while the limit is unset, HR approval hands off to Finance with the same number, Finance decides»; «A7: only a finance manager or the executive decides the final step» | ✅ (limit ⏸ DECISIONS §1.9; disbursement ⏸ Finance module; instalments ✅ H3a — `hr-h4.test.ts` «advance → payroll → Finance») |
 | §3.5.7 | طلب تحديث بيانات: تحديد البيانات المطلوب تعديلها، إدخال البيانات الجديدة، إرفاق المستندات المؤيدة | `data_update` {changes[] {field, currentValue, newValue}, reason} | «validates per-type fields…» | ✅ |
 | §3.5.8 | طلب خطاب رسمي: نوع الخطاب، الجهة الموجه إليها، الغرض من الخطاب، المرفقات | `official_letter` {letterType, addressedTo, purpose} | same | ✅ (letter template ⏸ DECISIONS §13 — written by HR outside the system) |
 | §3.5 بيانات 1 | رقم الطلب (يُنشأ تلقائياً) | `hrRequests.number` `HRQ-YYYY-#####` (`core/numbering`) | «validates…»; `core/numbering/numbering.test.ts` | ✅ |
@@ -260,13 +260,15 @@ Built in **H3a** (2026-11-24, branch `hr-h3a`; owner reviews of 2026-11-24 and 2
 | §4.6 | تصدير النتائج إلى Excel | `toXlsx` (RTL sheet) | `core/export/export.test.ts` | ✅ |
 | §4.7 | الالتزام بصلاحيات المستخدم عند استخراج البيانات | `exports:create` + resource `export` action + field rules; sensitive export audited with the field list | `dashboard.test.ts`; `core/export/export.test.ts` | ✅ |
 | §4 نطاق | بيانات الموظفين | resource `employees` | `dashboard.test.ts` | ✅ |
-| §4 نطاق | الحضور والغياب | `hr.attendance_log`, `hr.absence_log`, … | — | 🔜 H2 |
-| §4 نطاق | الإجازات | `hr.leave_balances`, `hr.leave_taken` | — | 🔜 H2 |
+| §4 نطاق | الحضور والغياب | `hr.attendance_log`, `hr.lateness_log`, `hr.absence_log`, `hr.hours_overtime`, `hr.corrections`, `hr.attendance_monthly_employee`, `hr.attendance_totals` (H2) | `hr-h4.test.ts` «the seven steps on every HR resource» | ✅ |
+| §4 نطاق | الإجازات | `hr.leave_balances`, `hr.leave_taken` (H2) | `hr-h4.test.ts` «the seven steps on every HR resource» | ✅ |
 | §4 نطاق | الطلبات | export resource `hr.requests` (number, type, employee, department, dates, state, pending party, decision, reason, notes; filters type / state / department / period / employees; permission `hr.requests:export`) (H1) | `hr-h1.test.ts` «§4 step 2 … §4 «الطلبات» export» | ✅ |
-| §4 نطاق | الرواتب | `hr.payroll_register` | — | 🔜 H3a |
-| §4 نطاق | التقييمات | `hr.appraisals`, `hr.goals` | — | 🔜 H3a |
-| §4 نطاق | التدريب | `hr.trainings`, `hr.training_participants` | — | 🔜 H3a |
+| §4 نطاق | الرواتب | `hr.payroll_register` (sensitive columns, H3a) | `hr-h4.test.ts` «the seven steps on every HR resource» | ✅ |
+| §4 نطاق | التقييمات | `hr.appraisals`, `hr.goals`, `hr.discipline` (H3a) | `hr-h4.test.ts` «the seven steps on every HR resource» | ✅ |
+| §4 نطاق | التدريب | `hr.trainings`, `hr.training_participants` (H3a) | `hr-h4.test.ts` «the seven steps on every HR resource» | ✅ |
 | §4 نطاق | العقود والوثائق | contract type / end on `employees`; `hr.documents_expiring` (contracts, identities, documents) (H1) | `hr-h1.test.ts` «§4 step 2…» | ✅ |
+| §4 نطاق | (beyond the list) التوظيف وإنهاء الخدمة، تقارير الموظفين | `hr.requisitions`, `hr.applicants`, `hr.offers`, `hr.offboardings` (H3b), `employee_reports` | same | ✅ |
+| §4 الخطوات السبع | على كل مورد تصدير للموارد البشرية (23 مورداً) | one table in the test names every HR resource; a new resource fails the test until it is added and passes: department and branch narrow per-employee resources, `employeeIds` narrows them, only chosen fields come back, an unknown field is refused, preview ≤ 50 rows with the total, xlsx, and for five other roles: resource outside their list → 403, hidden field → 400, department scope never widened. **H4 fixes:** `hr.offers` ignored `departmentId`; `hr.offboardings` ignored `employeeIds` and `branchId` | `hr-h4.test.ts` «the seven steps on every HR resource» | ✅ H4 |
 
 ## §5 لوحة التحكم الرئيسية للموارد البشرية
 
@@ -276,7 +278,7 @@ Built in **H3a** (2026-11-24, branch `hr-h3a`; owner reviews of 2026-11-24 and 2
 | §5 أولاً | عدد الموظفين على رأس العمل | `headcount.byStatus` (active) → `/hr/employees?status=active` | ✓ | ✅ |
 | §5 أولاً | عدد الموظفين في إجازة | `attendance.onLeaveToday` = approved leave covering today (card «عدد الموظفين في إجازة اليوم»); `byStatus` (on_leave) kept for the status bar | `hr-h2.test.ts` (`onLeaveToday`) | ✅ |
 | §5 أولاً | عدد الموظفين حسب الإدارات والأقسام | `byDepartment` with drill-down `/hr/employees?departmentId=` | ✓ | ✅ |
-| §5 أولاً | عدد الموظفين حسب الفروع | `byBranch` — **no drill-down link** | ✓ | ✅ (see audit) |
+| §5 أولاً | عدد الموظفين حسب الفروع | `byBranch` with `branchId` → `/hr/employees?onStaff=1&branchId=`; files with no branch → `noBranch=1` (H4) | `hr-h4.test.ts` «every card opens the records it counts» | ✅ |
 | §5 أولاً | توزيع الموظفين حسب الجنسية ونوع التوظيف | `headcount.byNationality` → `/hr/employees?nationality=`, `headcount.byEmploymentType` → `/hr/employees?employmentType=` (card «بحسب نوع التوظيف», H1); contract type kept as its own card | `hr-h1.test.ts` «§5 رابعاً: the dashboard counts…» (byEmploymentType) | ✅ |
 | §5 ثانياً | عدد حالات الغياب | `attendance.absent` over the dashboard period → `/hr/attendance?from&to&status=absent` | `hr-h2.test.ts` «…the dashboard counts the period» | ✅ |
 | §5 ثانياً | عدد حالات التأخير | `attendance.late` → `?status=late` | same | ✅ |
@@ -293,8 +295,8 @@ Built in **H3a** (2026-11-24, branch `hr-h3a`; owner reviews of 2026-11-24 and 2
 | §5 خامساً | نسبة اكتمال تقييمات الموظفين | `performance.appraisalCompletionBp` of the open cycles (approved + acknowledged ÷ total) → `/hr/performance` | `hr-h3a.test.ts` (dashboard 2 of 10 = 20 %) | ✅ |
 | §5 خامساً | عدد الموظفين الذين لديهم أهداف وظيفية | `performance.employeesWithGoals` (active or achieved goals) | same | ✅ |
 | §5 خامساً | الدورات التدريبية المنفذة | `performance.trainingsCompleted` in the dashboard period → `/hr/training` | same | ✅ |
-| §5 خامساً | الترقيات والتغييرات الوظيفية | `recentChanges` (transfer / promotion, last 30 days) | ✓ | ✅ |
-| §5 | الانتقال من المؤشر الإجمالي إلى التفاصيل، مثل عرض الموظفين المتأخرين أو الطلبات المعلقة أو العقود المنتهية | every KPI tile and every bar links to a filtered list (department / branch / nationality / employment type / status / request state and period / expiring kind); the late employees open `/hr/attendance?status=late` for the period (H2) | `golive-h.test.ts` H5; `hr-h1.test.ts`; `hr-h2.test.ts` (`/days?status=late`) | ✅ |
+| §5 خامساً | الترقيات والتغييرات الوظيفية | `performance.promotions` (last 30 days, no longer capped at the latest 20 events) → `/hr/changes?type=promotion`; the card «نقل وترقيات» lists the latest 20 with «عرض الكل» → `/hr/changes` (`GET /hr/dashboard/changes`, H4) | `hr-h4.test.ts` «every card opens the records it counts» | ✅ |
+| §5 | الانتقال من المؤشر الإجمالي إلى التفاصيل، مثل عرض الموظفين المتأخرين أو الطلبات المعلقة أو العقود المنتهية | **H4:** one definition per card in `packages/shared/src/schemas/hrDashboard.ts` (`hrDashboardDrills`: web route + API list + query); the page builds every link from it and each list screen forwards the same query to the API, so a card and its list cannot drift. Lists gained the filters the cards needed (`onStaff`, `noBranch`, `contractType`, `withGoals`, `activeOn`, `decidedFrom/To`, `pendingWith`, `minAgeDays/maxAgeDays`, `missingPunch`, `openCycles`/`done`, `endFrom/To`, `kind=expired`). Fixed on the way: `/hr/requests?view=all` opened the HR queue only; «في إجازة اليوم» opened employees by status; «تحتاج إلى تحديث» opened documents expiring in 30 days; performance cards opened unfiltered screens; contract-type, pending-party and age figures had no link; «آخر 90 يوماً» attendance links exceeded the 62-day list window (now 92) | `hr-h4.test.ts` «every card opens the records it counts» — 40+ figures × three periods on the sample data, each asserted non-zero at least once | ✅ H4 |
 
 ## §6 الصلاحيات وإدارة المستخدمين (Access Control)
 
@@ -302,8 +304,8 @@ Built in **H3a** (2026-11-24, branch `hr-h3a`; owner reviews of 2026-11-24 and 2
 |---|---|---|---|---|
 | §6 | صلاحيات مختلفة حسب الدور الوظيفي | RBAC resource × action × scope + field rules (`packages/shared/permissions.ts`, `core/rbac`), system roles in `core/rbac/defaults.ts` | `core/rbac/rbac.test.ts` «enforces on the server: forbidden action returns 403…» | ✅ |
 | §6.1 | الموظف: الاطلاع على ملفه الشخصي وتقديم الطلبات ومتابعتها | role `employee`: `hr.employees:view` own, `hr.requests:view/create` own | `hr.test.ts` first test; `requests.test.ts` | ✅ |
-| §6.2 | المدير المباشر: الاطلاع على بيانات موظفيه ومراجعة الطلبات وتقييم الأداء | derived `TEAM_LEAD_GRANTS` (team scope: employees view, requests view, tasks, reports) from `directManagerId`; inbox decisions; **appraisal rights 🔜 H3a** | `requests.test.ts` «…scope hides others' requests»; `golive-access.test.ts` E1 (lead sees no sensitive field) | ✅ (performance 🔜 H3a) |
-| §6.3 | مسؤول الموارد البشرية: إدارة ملفات الموظفين والطلبات والحضور والعقود والتقارير | role `hr_officer` grants (`hr.employees / hr.contracts / hr.custody / hr.requests:approve / hr.reports / exports`); attendance resources 🔜 H2 | `core/auth/users.test.ts` «HR officer creates a user…»; `requests.test.ts` | ✅ (attendance 🔜 H2) |
+| §6.2 | المدير المباشر: الاطلاع على بيانات موظفيه ومراجعة الطلبات وتقييم الأداء | derived `TEAM_LEAD_GRANTS` (team scope: employees view, requests view, tasks, reports) from `directManagerId`; inbox decisions; appraisal of the team via `/manager/appraisals` (H3a) | `requests.test.ts` «…scope hides others' requests»; `golive-access.test.ts` E1 (lead sees no sensitive field) | ✅ |
+| §6.3 | مسؤول الموارد البشرية: إدارة ملفات الموظفين والطلبات والحضور والعقود والتقارير | role `hr_officer` grants (`hr.employees / hr.contracts / hr.custody / hr.requests:approve / hr.reports / exports`); attendance, shifts and leave resources (H2) | `core/auth/users.test.ts` «HR officer creates a user…»; `requests.test.ts` | ✅ |
 | §6.4 | مدير الموارد البشرية: مراجعة واعتماد الإجراءات وفق الصلاحيات | role `hr_manager` (all HR actions + `workflows:edit`) | `requests.test.ts` «A6: nobody decides their own request, even with an HR or Finance role» | ✅ |
 | §6.5 | الإدارة التنفيذية: الاطلاع على المؤشرات والتقارير المعتمدة | role `executive`: `hr.employees:view all` (dashboard), `hr.reports:view`, `hr.requests:view/approve`, no sensitive fields | `golive-access.test.ts` E1, E3 | ✅ |
 | §6.6 | مدير النظام: إدارة إعدادات النظام والمستخدمين والصلاحيات التقنية | role `system_admin`: users, roles (grantable matrix), settings, workflows, audit, outbox; **no `hr.employees:export`, no financial approval** | `core/rbac/rbac.test.ts` «the system admin has no financial approval right»; `dashboard.test.ts` | ✅ |
@@ -313,46 +315,46 @@ Built in **H3a** (2026-11-24, branch `hr-h3a`; owner reviews of 2026-11-24 and 2
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §7.1 | التكامل مع بقية وحدات ERP | outbox events `hr.employee.*`, `hr.request.*`, `hr.request.handoff.finance`; shared employee lookups for Sales / tasks | `core/outbox/outbox.test.ts`; `requests.test.ts` advance test | ✅ |
-| §7.2 | واجهات برمجية (APIs) تسمح بربط النظام بتطبيق للهواتف الذكية مستقبلاً | REST `/api/v1/hr/*` with cookie session; generated API document `/api/v1/docs` (`core/openapi`) lists every mounted route and its permission | `modules/sales/sales-s5.test.ts` «API document: every Sales, CRM, invoice and discussion route is listed…» (HR routes not asserted) | ✅ · 🔜 H4 HR assertion |
-| §7.3 | دعم تعدد الفروع ومواقع التشغيل | `branches`, `sites` (per branch), employee `branchId / siteId`, dashboard by branch | `core/org/org.test.ts` | ✅ |
+| §7.1 | التكامل مع بقية وحدات ERP | outbox events `hr.employee.*`, `hr.request.*`, `hr.payroll.sent_to_finance` / `paid`, `hr.offboarding.it_requested` / `it_confirmed` / `settlement_to_finance`; thin Finance and IT stages on the HR record; goals read the shared KPI registry; tasks, calendar and notifications from the core stores | `hr-h4.test.ts` «integration with the other modules» (advance → payroll → Finance; end of service → IT; goals ↔ KPIs; tasks, calendar, notifications); `core/outbox/outbox.test.ts` | ✅ H4 |
+| §7.2 | واجهات برمجية (APIs) تسمح بربط النظام بتطبيق للهواتف الذكية مستقبلاً | REST `/api/v1/hr/*` with cookie session; generated API document `/api/v1/docs` (`core/openapi`) lists every mounted route and its permission | `hr-h4.test.ts` «API document: every HR route with its permission» — 196 routes, each with `x-permission` or its self-service rule (`modules/hr/apiAccess.ts`) | ✅ H4 |
+| §7.3 | دعم تعدد الفروع ومواقع التشغيل | `branches`, `sites` (per branch), employee `branchId / siteId`, dashboard by branch | `core/org/org.test.ts` (units, branches, sites, positions CRUD and roles — H4) | ✅ |
 | §7.4 | دعم الموظفين العاملين في المواقع الميدانية | status «عمل ميداني» counts as on duty (`ON_DUTY_STATUSES`); field shift with several sites and GPS punching (H2) | `core/tasks/distribution.test.ts`; `hr-h2.test.ts` | ✅ |
-| §7.5 | حفظ الطلبات والمعاملات كمسودات واستكمالها لاحقاً | `core/drafts` (`PUT /drafts` per `formKey`); HR request form wired (H1); recruitment requisition draft 🔜 H3b | `hr-h1.test.ts` «§7.5 drafts…» | ✅ requests · 🔜 H3b (requisition) |
+| §7.5 | حفظ الطلبات والمعاملات كمسودات واستكمالها لاحقاً | `core/drafts` (`PUT /drafts` per `formKey`); HR request form wired (H1); recruitment requisition saved as a draft (H3b) | `hr-h1.test.ts` «§7.5 drafts…» | ✅ |
 | §7.6 | سجل تدقيق (Audit Log) لجميع العمليات والتعديلات | `core/audit` on every write, sensitive views / exports flagged; `/admin/audit` | `core/org/org.test.ts` (before/after); `dashboard.test.ts` (sensitive export audited) | ✅ |
 | §7.7 | نظام إشعارات داخلي للموظفين والمديرين | `core/notifications` + center `/notifications`; HR types `contract.expiring`, `probation.ending`, `employee.birthday`, `secondment.report_reminder`, `employee.manager_or_department_changed`, `employee.promotion`, `employee.data_updated`, `document.expiring`, `request.decided`, `attendance.missed_punch` (H2) | `core/notifications/notifications.test.ts`; `apps/web/src/test/source-hygiene.test.ts` «every notification type has a badge label» | ✅ |
 | §7.8 | حماية البيانات الشخصية والوظيفية وتقييد الوصول إليها | AES-256-GCM identity / IBAN, HKDF per-purpose keys, default-deny sensitive fields, scrypt passwords, TOTP for HR / Finance / admin | `core/auth/hardening.test.ts`, `security.test.ts`; `golive-access.test.ts` E1 | ✅ |
 | §7.9 | توفير نسخ احتياطية للبيانات | configuration, not code: `docs/DEPLOY.md` «Backups» (Atlas cloud backup checklist) | — | ✅ (documented; ⏸ DECISIONS §1 infrastructure) |
-| §7.10 | واجهات سهلة الاستخدام ومتوافقة مع الأجهزة المختلفة | Tailwind RTL, tables → cards at 375 px; attendance / payslips phone-first | `source-hygiene.test.ts` (copy, keys); 375 px pass 🔜 H4 | ✅ · 🔜 H4 check |
+| §7.10 | واجهات سهلة الاستخدام ومتوافقة مع الأجهزة المختلفة | Tailwind RTL; attendance / payslips phone-first; wide tables scroll inside their card | `source-hygiene.test.ts` (copy, keys). **375 px pass (H4, 2026-11-29):** headless Chrome at 375 × 812 on the sample data — `/me/attendance`, `/me/requests`, `/me/payslips`, `/tasks`, `/`, `/me/performance`, `/me/training` as an employee and `/hr`, `/hr/dashboard`, the nine drill-down lists, `/hr/export`, `/hr/recruitment` as the HR manager: no horizontal page scroll, no element outside the viewport except inside scrolling tables, no failed API call (manual run, not in CI) | ✅ H4 |
 | §7.11 | دعم التوسع وإضافة وظائف جديدة دون إعادة بناء النظام | module registration (`registerHrModule`), settings registry, workflow definitions editable | `core/settings/settings.test.ts`; `core/workflow/workflow.test.ts` | ✅ |
-| §7.12 | دراسة إمكانية التكامل مع المنصات الحكومية (قوى، التأمينات الاجتماعية) | `docs/HR_GOV_INTEGRATIONS.md` | — | 🔜 H4 (⏸ Q15) |
+| §7.12 | دراسة إمكانية التكامل مع المنصات الحكومية (قوى، التأمينات الاجتماعية) | `docs/HR_GOV_INTEGRATIONS.md` — Qiwa, GOSI, Mudad, appendix Muqeem and health insurance; sources with the date read; adapter seam; no code | — (document) | ✅ H4 (real accounts ⏸ Q15) |
 
 ## §8 متطلبات أساسية قبل بدء التنفيذ (ترتيب المراحل)
 
 | § | Bullet | Implementation | Status |
 |---|---|---|---|
 | §8 الأولى | بناء الهيكل التنظيمي؛ تعريف الإدارات والأقسام والفروع؛ إعداد بيانات الموظفين؛ إنشاء ملفات الموظفين الإلكترونية؛ تحديد المستخدمين والصلاحيات | phase 1 (`docs/PHASE1.md`) + H1 audit | ✅ → H1 |
-| §8 الثانية | إعداد جداول وفترات العمل؛ بناء نظام الحضور والانصراف؛ تفعيل الموقع الجغرافي؛ بناء طلبات الموظفين ومسارات الاعتماد؛ تفعيل الإشعارات | requests + notifications exist; schedules / attendance / GPS H2 | ✅ partial → 🔜 H2 |
-| §8 الثالثة | إدارة العقود والوثائق؛ إدارة الرواتب والمزايا؛ متابعة الأداء والتقييم؛ إدارة التدريب والتطوير؛ إنهاء الخدمة | contracts exist; payroll / performance / training H3a; end of service H3b | ✅ partial → 🔜 H3a / H3b |
-| §8 الرابعة | بناء لوحة تحكم الموارد البشرية؛ تفعيل التقارير والتصدير المرن؛ تجهيز واجهات الربط البرمجية (APIs)؛ اختبار التكامل مع بقية وحدات ERP؛ تهيئة النظام للتطبيق المستقبلي | dashboard / export / API document exist in part; completion H4 | ✅ partial → 🔜 H4 |
+| §8 الثانية | إعداد جداول وفترات العمل؛ بناء نظام الحضور والانصراف؛ تفعيل الموقع الجغرافي؛ بناء طلبات الموظفين ومسارات الاعتماد؛ تفعيل الإشعارات | H2: schedules, GPS attendance with geofence, the request types and routes, notifications | ✅ |
+| §8 الثالثة | إدارة العقود والوثائق؛ إدارة الرواتب والمزايا؛ متابعة الأداء والتقييم؛ إدارة التدريب والتطوير؛ إنهاء الخدمة | contracts (phase 1 + H3b legal rules), payroll / performance / training (H3a), end of service (H3b) | ✅ |
+| §8 الرابعة | بناء لوحة تحكم الموارد البشرية؛ تفعيل التقارير والتصدير المرن؛ تجهيز واجهات الربط البرمجية (APIs)؛ اختبار التكامل مع بقية وحدات ERP؛ تهيئة النظام للتطبيق المستقبلي | H4: every dashboard card drills down, the seven export steps on every resource, every HR route in the API document, integration tests with Finance / IT / KPIs / tasks / calendar / notifications, 375 px pass, government study | ✅ |
 
-## §9 مخرجات التنفيذ المطلوبة (acceptance walk — completed in H4)
+## §9 مخرجات التنفيذ المطلوبة (acceptance walk — completed in H4, 2026-11-29)
 
 | # | Output | Screen | API | Test | Status |
 |---|---|---|---|---|---|
 | 1 | واجهة رئيسية لقسم الموارد البشرية | `/hr` landing (`HrHomePage`): queues (requests awaiting HR, needs completion, pending profile changes, secondments without report), alerts (expiring within 30 days, probation, headcount), shortcuts; later queues arrive with H2–H3 | `/hr/dashboard/hr`, `/hr/requests?view=queue`, `/hr/profile-changes` | `hr-h1.test.ts` (dashboard counts), web hygiene tests (routes, keys) | ✅ |
-| 2 | واجهة الهيكل التنظيمي | `/admin/departments|units|branches|positions` + org-chart tree `/hr/org-chart` (collapsible, search, scope-limited) | `/org/*`, `GET /hr/org-chart` | `core/org/org.test.ts`; `hr-h1.test.ts` «§9.2 org chart…» | ✅ |
-| 3 | واجهة ملف الموظف الإلكتروني | `/hr/employees/:id` (8 tabs: + الحضور, الإجازات in H2), `/me/profile` | `/hr/employees/*`, `/hr/me`, `/hr/attendance/days`, `/hr/leave/*` | `hr.test.ts`, `portal.test.ts`, `hr-h2.test.ts` | ✅ (payroll / performance / offboarding tabs H3) |
-| 4 | واجهة التوظيف وإجراءات مباشرة الموظف | `/hr/recruitment/*`, `/manager/requisitions` | `/hr/recruitment/*` | — | 🔜 H3b |
+| 2 | واجهة الهيكل التنظيمي | `/admin/departments|units| `core/org/org.test.ts` (4 tests, H4 adds units / branches / sites / positions); `hr-h1.test.ts` «§9.2 org chart…» | ✅ | `/org/*`, `GET /hr/org-chart` | `core/org/org.test.ts`; `hr-h1.test.ts` «§9.2 org chart…» | ✅ |
+| 3 | واجهة ملف الموظف الإلكتروني | `/hr/employees/:id` (8 tabs: + الحضور, الإجازات in H2), `/me/profile` | `/hr/employees/*`, `/hr/me`, `/hr/attendance/days`, `/hr/leave/*` | `hr.test.ts`, `portal.test.ts`, `hr-h2.test.ts` | ✅ |
+| 4 | واجهة التوظيف وإجراءات مباشرة الموظف | `/hr/recruitment`, `/hr/recruitment/requisitions/:id` (requisition, applicants, interviews), `/hr/recruitment/offers/:id` (offer → hire → government references) | `/hr/recruitment/*` | `hr-h3b.test.ts` §3.2 (4 tests) | ✅ |
 | 5 | واجهة الحضور والانصراف | `/me/attendance` (phone-first), `/manager/attendance`, `/hr/attendance`, `/hr/shifts`, `/hr/leave` | `/hr/attendance/*`, `/hr/shifts/*`, `/hr/leave/*` | `hr-h2.test.ts` (10 tests); web hygiene and label-parity tests | ✅ |
 | 6 | واجهة طلبات الموظفين والخدمات الذاتية | `/me/requests`, `/manager/requests`, `/hr/requests`, detail page; eleven types since H2 | `/hr/requests/*` | `requests.test.ts`; `hr-h1.test.ts` (drafts, archive); `hr-h2.test.ts` | ✅ |
 | 7 | واجهة العقود والوثائق | employee tabs العقود / الوثائق, `/hr/expiring` | `/hr/employees/:id/contracts*`, `/documents` | `hr.test.ts`, `golive-h.test.ts` H5; `hr-h1.test.ts` (`hr.documents_expiring`) | ✅ |
 | 8 | واجهة الرواتب والمزايا | `/hr/payroll`, `/hr/payroll/:id`, `/finance/payroll` (thin stage), `/me/payslips` (phone-first), employee tab «الرواتب» | `/hr/payroll/*`, `/hr/payslips/*`, `/finance/payroll/*` | `hr-h3a.test.ts` | ✅ |
 | 9 | واجهة تقييم الأداء والتدريب | `/hr/performance` (cycles, appraisals, goals, plans, template), `/hr/performance/appraisals/:id`, `/hr/performance/plans/:id`, `/manager/appraisals`, `/me/performance`, `/hr/discipline`, `/hr/training`, `/hr/training/:id`, `/me/training`, employee tabs | `/hr/performance/*`, `/hr/discipline/*`, `/hr/training/*` | `hr-h3a.test.ts` | ✅ |
-| 10 | واجهة إنهاء الخدمة | `/hr/offboarding/*`, `/it/offboarding` | `/hr/offboarding/*` | — | 🔜 H3b |
-| 11 | لوحة تحكم الموارد البشرية | `/hr/dashboard` (headcount, expiries, requests, attendance since H2) | `/hr/dashboard/hr`, `/hr/dashboard/expiring` | `dashboard.test.ts`, `hr-h1.test.ts`, `hr-h2.test.ts` | ✅ (performance cards H3a / H4) |
-| 12 | نظام التقارير والتصدير إلى Excel | `/hr/export` | `/export/resources`, `/export` | `core/export/export.test.ts`, `dashboard.test.ts` | ✅ (scope grows per slice) |
+| 10 | واجهة إنهاء الخدمة | `/hr/offboarding`, `/hr/offboarding/:id` (eight steps), `/me/offboarding` (resignation), `/it/offboarding`, `/finance/settlements` | `/hr/offboarding/*`, `/me/offboarding/*`, `/it/offboarding/*`, `/finance/settlements/*` | `hr-h3b.test.ts` §3.10; `hr-h4.test.ts` «end of service → IT» | ✅ |
+| 11 | لوحة تحكم الموارد البشرية | `/hr/dashboard` — the five §5 groups, every tile and bar a link; `/hr/changes`, `/hr/expiring` | `/hr/dashboard/hr`, `/hr/dashboard/expiring`, `/hr/dashboard/changes` | `hr-h4.test.ts` «every card opens the records it counts»; `dashboard.test.ts`, `hr-h1.test.ts`, `hr-h2.test.ts`, `hr-h3a.test.ts` | ✅ |
+| 12 | نظام التقارير والتصدير إلى Excel | `/hr/export` | `/export/resources`, `/export` | `hr-h4.test.ts` «the seven steps on every HR resource»; `core/export/export.test.ts` | ✅ |
 | 13 | نظام الصلاحيات والإشعارات | `/admin/roles`, `/notifications` | `/roles`, `/notifications` | `core/rbac/rbac.test.ts`, `core/notifications/notifications.test.ts` | ✅ |
-| 14 | توثيق واجهات الربط البرمجية وإمكانية التوسع مستقبلاً | `/api/v1/docs` | generated | `sales-s5.test.ts` (Sales routes) | ✅ · 🔜 H4 HR assertion + `docs/HR_GOV_INTEGRATIONS.md` |
+| 14 | توثيق واجهات الربط البرمجية وإمكانية التوسع مستقبلاً | `/api/v1/docs` | generated | `hr-h4.test.ts` «API document: every HR route with its permission»; `docs/HR_GOV_INTEGRATIONS.md` | ✅ |
 
 ## H3b — docs/HR_H3B_LEGAL.md rules → tests (built 2026-11-25, branch `hr-h3b`)
 
@@ -413,7 +415,7 @@ Every rule of the approved legal list has a test in `apps/api/src/modules/hr/hr-
 | 6 | job description not shown on the file / profile | ✅ read-only rows |
 | 7 | «تأمين طبي» vs «وجود تأمين طبي» | ✅ relabelled (export + file) |
 | 8 | site shown as «المواقع التشغيلية» | ✅ «موقع العمل» on file and profile |
-| 9 | built bullets without tests | ✅ drafts, HR routes in the API document, GOSI date, org chart; units / branches / positions CRUD tests stay a 🔜 H4 item (`core/org`) |
+| 9 | built bullets without tests | ✅ drafts, HR routes in the API document, GOSI date, org chart; units / branches / sites / positions CRUD and role tests added in H4 (`core/org/org.test.ts`) |
 | 10 | «المستندات التي تحتاج إلى تحديث» had no meaning | ✅ `expiring.needsUpdate` (already expired) + card |
 | 11 | drafts unused by the web | ✅ wired |
 | 12 | no parity test between shared labels and the locale | ✅ `apps/web/src/test/hr-labels.test.ts` |

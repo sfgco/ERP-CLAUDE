@@ -495,5 +495,32 @@ The end-of-service reasons list in `HR_H3B_LEGAL.md` E1 supersedes the short Q9 
 
 Test counts after H3b: API 262 → **290** (`hr-h3b.test.ts` 28 tests, one per rule group of `docs/HR_H3B_LEGAL.md`), web 63 → **76** (label parity for 14 new enums, department rows for `/hr/recruitment`, `/hr/offboarding`, `/finance/settlements`).
 
+## 23. HR H4 — reports and integration (2026-11-29)
+
+Scope approved as written in `docs/HR_H4_PLAN.md`.
+
+### Owner answers
+- **Q15 government accounts:** option (a) — keep the approved assumption (an establishment account on Qiwa, GOSI and Mudad, no API access); the owner confirms the real accounts with the HR team later.
+- **Q19 source of the study:** official sources, a link and the date read for each statement, anything unverified marked «غير مؤكد».
+- **Q20 breadth:** a short appendix on Muqeem and the Council of Health Insurance; no adapter seam, no settings.
+- **Public repository:** no account detail of the cooperative in the repository (establishment numbers, unified number, user names, bank or IBAN data). Access is described in general terms only. Applies to every document, seed and test.
+- **Branch:** `hr-h4` pushed from the first commit so CI runs on each push.
+
+### Implementation notes from H4 (built 2026-11-29 on `hr-h4`) — confirm or correct
+1. **One drill-down definition per dashboard card** (`packages/shared/src/schemas/hrDashboard.ts`), used by the page and by the test that asserts card = list for every card in the three periods. List screens forward the allow-listed query keys to the API unchanged.
+2. **Counting rules made explicit where the card and its list disagreed:** «حسب نوع العقد» counts employees (one per employee and type), not contracts; expiring documents and «انتدابات بلا تقرير» leave out resigned and terminated files; «المعتمدة / المرفوضة» are counted and listed by decision date; «الترقيات» counts every promotion of the last 30 days (it was capped at the latest 20 events); the dashboard computes the attendance days of its period first, as the attendance list does.
+3. **The attendance days list covers 92 days** (was 62) so the dashboard's «آخر 90 يومًا» links open; longer periods still go through the export.
+4. **`/hr/requests?view=all`** shows every request the caller may see on the HR screen. Before H4 the dashboard's request cards opened the HR queue only, so «المعتمدة» opened an empty list.
+5. **Export fixes found by the seven-step test:** «العروض الوظيفية» ignored the department filter; «إنهاء الخدمة» ignored the chosen employees and the branch.
+6. **API document:** the 19 HR routes that need a session but no permission (own record, or a lookup) state their rule in words (`modules/hr/apiAccess.ts`); a new HR route with neither fails the test.
+7. **Every employee may read unit names** (`org.units` view on the `employee` role, like departments, branches, sites and positions). The units lookup that screens load answered 403 outside HR. Shared file `core/rbac/defaults.ts`; existing databases receive the grant at the next start (never-seeded grants are added).
+8. **375 px pass** was run by hand with headless Chrome on the sample data (list in `HR_COVERAGE.md` §7.10); it is not a CI test.
+9. **Findings of the study that touch settings, none applied:** no official number of days was found for `hr.gov.*` (the likely GOSI rule is «by the end of the month», which would need a second form of the setting); the GOSI rate table in use matches the official figures; since 15 April 2026 Nitaqat counts contracts documented on Qiwa only. The settings stay blank until the HR team confirms.
+10. **Not built, by plan:** no integration code, no wage-file export (proposed in the study as the first step after the Finance module, with the owner's decision on IBANs).
+
+Test counts after H4: API 301 → see the slice report; `hr-h4.test.ts` 7 tests (dashboard, export, API document, four integration chains), `core/org/org.test.ts` 2 → 4.
+
+---
+
 ## Still open (ask before building)
 Everything in the "Open decisions" section of `CLAUDE.md` that is not settled above, notably: accounting depth / general ledger, ZATCA route and wave, financial authority matrix and monthly cut-off, customer app and company portal, offline support for field staff, discount limits, points and rewards policy, certificate weight criterion, impact factors, organization-type list (SAL §4.1 vs CS §6.8), Finance-stage state labels in other modules (FIN §5 vs PRC §4 and MKT §8).
