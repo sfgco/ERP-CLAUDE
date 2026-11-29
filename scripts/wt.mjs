@@ -111,6 +111,18 @@ function isDirty(folder) {
 function envText(d) {
   return `# ${d.nameAr} — written by \`npm run wt:env ${d.code}\` (docs/WORKTREES.md). Gitignored; edit freely.\nAPI_PORT=${d.api}\nWEB_PORT=${d.web}\nDEV_DB_NAME=${d.db}\n`;
 }
+/** process.env with API_PORT / WEB_PORT / DEV_DB_NAME forced to the folder's own .env (docs/WORKTREES.md §3). */
+export function worktreeEnvFor(d, shellEnv = process.env) {
+  const env = { ...shellEnv };
+  const text = readFileSync(join(d.folder, '.env'), 'utf8');
+  for (const key of ['API_PORT', 'WEB_PORT', 'DEV_DB_NAME']) {
+    const value = new RegExp(`^\\s*${key}\\s*=\\s*["']?([^"'\\s#]+)`, 'm').exec(text)?.[1];
+    if (!value) fail(`${d.folder}/.env does not set ${key} — npm run wt:env <department>`);
+    if (env[key] !== undefined && env[key] !== value) console.log(`  ${key}=${env[key]} from the shell ignored — ${basename(d.folder)}/.env says ${value}`);
+    env[key] = value;
+  }
+  return env;
+}
 function writeEnv(d) {
   writeFileSync(join(d.folder, '.env'), envText(d));
   console.log(`  .env → API ${d.api} · web ${d.web} · DB ${d.db}`);
@@ -218,7 +230,8 @@ function dev(code) {
   if (code === 'main') assertMainStaysOnMain();
   if (!existsSync(join(d.folder, '.env'))) writeEnv(d);
   console.log(`▸ ${d.nameAr} (${branchOf(d.folder)}): API http://localhost:${d.api} · web http://localhost:${d.web} · DB ${d.db}`);
-  const r = spawnSync('npm', ['run', 'dev'], { cwd: d.folder, stdio: 'inherit' });
+  // The folder's own .env always wins over whatever this shell carries (another checkout's ports / database).
+  const r = spawnSync('npm', ['run', 'dev'], { cwd: d.folder, stdio: 'inherit', env: worktreeEnvFor(d) });
   process.exit(r.status ?? 0);
 }
 

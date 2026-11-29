@@ -1,18 +1,22 @@
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { WorktreeEnvError, applyWorktreeEnv } from './worktreeEnv';
 
 /**
  * Per-worktree settings (docs/WORKTREES.md): the repo root's `.env` (gitignored, see `.env.example`) sets the API
  * port, the web port and the local database name so every department worktree runs beside the others.
- * Loaded once, development only, never in tests or deployed stages; variables already in the shell win.
+ * Loaded once, development only, never in tests or deployed stages. **For those three the folder's `.env` always wins
+ * over the shell**, and a department worktree refuses to run without it or on `eayni_main` (`worktreeEnv.ts`).
  */
-const worktreeEnvFile = fileURLToPath(new URL('../../../.env', import.meta.url));
-if (!process.env.VITEST && process.env.NODE_ENV !== 'test' && process.env.NODE_ENV !== 'production' && existsSync(worktreeEnvFile)) {
+const worktreeRoot = fileURLToPath(new URL('../../..', import.meta.url));
+if (!process.env.VITEST && process.env.NODE_ENV !== 'test' && process.env.NODE_ENV !== 'production') {
   try {
-    process.loadEnvFile(worktreeEnvFile);
-  } catch {
-    // an unreadable .env is ignored; the defaults below apply
+    const { overridden } = applyWorktreeEnv(worktreeRoot, process.env);
+    for (const o of overridden) console.warn(`[worktree-env] ${o.key}=${o.shell} from the shell ignored — this folder's .env says ${o.file}`);
+  } catch (err) {
+    if (!(err instanceof WorktreeEnvError)) throw err;
+    console.error(`[worktree-env] ${err.message}`);
+    process.exit(1);
   }
 }
 const apiPort = Number(process.env.API_PORT) || 4000;
