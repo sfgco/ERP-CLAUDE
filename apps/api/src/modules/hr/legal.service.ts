@@ -3,7 +3,7 @@ import type { EosPolicy, EosReason, HolidayKind, RetirementRule, WagePeriod } fr
 import { ART80_ABSENCE, EOS_INITIATED_BY_EMPLOYEE, EOS_INITIATED_BY_EMPLOYER, EOS_NO_AWARD_REASONS, EOS_RESIGNATION_FRACTION_REASONS } from '@eayni/shared';
 import { Holiday } from '../../core/dates/model';
 import { riyadhDate, riyadhDayEndOf, riyadhDayStartOf } from '../../core/dates/businessDays';
-import { addDays } from './attendance.service';
+import { addDays, scheduleFor } from './attendance.service';
 import { AttendanceDay } from './attendance.model';
 import { HrRequest } from './requests.model';
 import { DisciplinaryAction } from './performance.model';
@@ -17,6 +17,26 @@ import type { EmployeeDoc } from './model';
 const DAY = 86_400_000;
 export const daysDiff = (fromDay: string, toDay: string): number => Math.round((riyadhDayStartOf(toDay).getTime() - riyadhDayStartOf(fromDay).getTime()) / DAY);
 const round = (n: number) => Math.round(n);
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const isLeapYear = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+const daysInMonth = (y: number, m: number) => (m === 2 ? (isLeapYear(y) ? 29 : 28) : [4, 6, 9, 11].includes(m) ? 30 : 31);
+/**
+ * The anniversary of a Riyadh day `years` later. A 29 February date falls on 1 March in a non-leap year — the same
+ * convention as `ageOn` (the year is completed once 28 February has passed).
+ */
+export function addYearsDay(day: string, years: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  if (m === 2 && d === 29 && !isLeapYear(y + years)) return `${y + years}-03-01`;
+  return `${y + years}-${pad2(m)}-${pad2(d)}`;
+}
+/** The same day-of-month `months` calendar months later, clamped to the month's last day (31 Aug + 6 months → 28/29 Feb). */
+export function addMonthsDay(day: string, months: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const total = y * 12 + (m - 1) + months;
+  const ny = Math.floor(total / 12);
+  const nm = (total % 12) + 1;
+  return `${ny}-${pad2(nm)}-${pad2(Math.min(d, daysInMonth(ny, nm)))}`;
+}
 
 // ---------- nationality, age ----------
 /** T3 / T6 / T9: a Saudi national — the nationality is free text on the file (DECISIONS §3 import). */
@@ -147,24 +167,49 @@ export function eosAwardHalalas(awardWage: number, serviceDays: number): { amoun
   const amount = round(awardWage * (firstFive * 0.5 + beyond));
   return { amountHalalas: amount, years, basisAr: `نصف أجر شهر × ${firstFive.toFixed(2)} سنة + أجر شهر × ${beyond.toFixed(2)} سنة على الأجر الفعلي الأخير — المادة 84` };
 }
-/** Art. 85 fractions for a resignation (bp): none before 2 years, ⅓ 2–5, ⅔ 5–10, full after 10. */
-export function resignationFractionBp(years: number): number {
+/**
+ * Art. 85 for a resignation, in thirds of the award: nothing below 2 years; ⅓ for service «لا تقل عن سنتين متتاليتين ولا
+ * تزيد على خمس سنوات» (2 ≤ years ≤ 5); ⅔ when it exceeds 5 and has not reached 10; the full award from 10 years.
+ */
+export type AwardThirds = 0 | 1 | 2 | 3;
+export function resignationFractionThirds(years: number): AwardThirds {
   if (years < 2) return 0;
-  if (years < 5) return 3334;
-  if (years < 10) return 6667;
-  return 10_000;
+  if (years <= 5) return 1;
+  if (years < 10) return 2;
+  return 3;
 }
-export function awardFractionBp(reason: EosReason, years: number): { bp: number; articleAr: string } {
-  if (EOS_NO_AWARD_REASONS.includes(reason)) return { bp: 0, articleAr: 'المادة 80: لا مكافأة' };
-  if (EOS_RESIGNATION_FRACTION_REASONS.includes(reason)) return { bp: resignationFractionBp(years), articleAr: 'المادة 85' };
-  if (reason === 'probation') return { bp: resignationFractionBp(years), articleAr: 'المادتان 53 و85 (الخدمة أقل من سنتين عادةً)' };
+/**
+ * The same tiers from the dates, on calendar anniversaries (so «exactly five years» is not pushed over the limit by the
+ * leap days a `days / 365` figure carries). Service runs from `startDay` to `lastDay` inclusive.
+ */
+export function resignationFractionThirdsForService(startDay: string, lastDay: string): AwardThirds {
+  const end = addDays(lastDay, 1); // the first day after the service
+  if (end < addYearsDay(startDay, 2)) return 0;
+  if (end <= addYearsDay(startDay, 5)) return 1;
+  if (end < addYearsDay(startDay, 10)) return 2;
+  return 3;
+}
+/** Display only (the stored `awardFraction`): the amount is always computed from the exact thirds. */
+export const thirdsToBp = (thirds: AwardThirds): number => [0, 3333, 6667, 10_000][thirds];
+export const resignationFractionBp = (years: number): number => thirdsToBp(resignationFractionThirds(years));
+/** The exact fraction of an award: award ÷ 3, award × 2 ÷ 3 (rounded to the halala once, at the end). */
+export const applyAwardThirds = (awardHalalas: number, thirds: AwardThirds): number => round((awardHalalas * thirds) / 3);
+export const AWARD_THIRDS_AR: Record<AwardThirds, string> = { 0: 'لا مكافأة (الخدمة أقل من سنتين)', 1: 'ثلث المكافأة', 2: 'ثلثا المكافأة', 3: 'المكافأة كاملة' };
+/** `resignationThirds` is the art. 85 tier of this service (used only when the reason is a resignation-type ending). */
+export function awardFractionBp(reason: EosReason, resignationThirds: AwardThirds): { thirds: AwardThirds; bp: number; articleAr: string } {
+  const of = (thirds: AwardThirds, articleAr: string) => ({ thirds, bp: thirdsToBp(thirds), articleAr });
+  if (EOS_NO_AWARD_REASONS.includes(reason)) return of(0, 'المادة 80: لا مكافأة');
+  if (EOS_RESIGNATION_FRACTION_REASONS.includes(reason)) return of(resignationThirds, 'المادة 85');
+  if (reason === 'probation') return of(resignationThirds, 'المادتان 53 و85 (الخدمة أقل من سنتين عادةً)');
   // arts. 81, 87, force majeure, expiry, employer-initiated endings, death, retirement: the full award.
-  return { bp: 10_000, articleAr: reason === 'leaving_art81' ? 'المادة 81: المكافأة كاملة' : reason === 'marriage_or_birth_art87' || reason === 'force_majeure' ? 'المادة 87: المكافأة كاملة' : 'المادة 84' };
+  return of(3, reason === 'leaving_art81' ? 'المادة 81: المكافأة كاملة' : reason === 'marriage_or_birth_art87' || reason === 'force_majeure' ? 'المادة 87: المكافأة كاملة' : 'المادة 84');
 }
-/** Art. 87 time limits: resignation within 6 months of marriage or 3 months of childbirth. */
+/**
+ * Art. 87 time limits in calendar months: the contract ends within 6 months of the marriage contract or 3 months of
+ * the birth. The limit day itself (the same day-of-month 6 / 3 months later) is inside the limit.
+ */
 export function art87WithinLimit(event: 'marriage' | 'birth', eventDay: string, endDay: string): boolean {
-  const d = daysDiff(eventDay, endDay);
-  return d >= 0 && d <= (event === 'marriage' ? 180 : 90);
+  return endDay >= eventDay && endDay <= addMonthsDay(eventDay, event === 'marriage' ? 6 : 3);
 }
 /** E11: the award wage per art. 2 — basic + all allowances; commissions in unless the contract excludes them (art. 86, E13). */
 export function awardWageOf(
@@ -223,9 +268,9 @@ export function retirementAgeFor(e: { gender?: string | null; gosiJoinDate?: Dat
   matching.sort((a, b) => (b.gender ? 1 : 0) - (a.gender ? 1 : 0) || (b.gosiJoinedFrom ?? '').localeCompare(a.gosiJoinedFrom ?? ''));
   return matching[0].ageYears;
 }
+/** The day the age is reached (a 29 February birthday → 1 March in a non-leap year, as `ageOn` counts it). */
 export function retirementDay(birthDay: string, ageYears: number): string {
-  const [y, m, d] = birthDay.split('-');
-  return `${Number(y) + ageYears}-${m}-${d}`;
+  return addYearsDay(birthDay, ageYears);
 }
 
 // ---------- T3: Saudization ----------
@@ -247,36 +292,66 @@ export interface AbsenceCheck {
 }
 /** The contract year that contains `onDay`, counted from the anniversary of the (original) start. */
 export function contractYearWindow(startDay: string, onDay: string): { from: string; to: string } {
-  const [sy, sm, sd] = startDay.split('-');
-  let year = Number(onDay.slice(0, 4));
-  let from = `${year}-${sm}-${sd}`;
-  if (from > onDay) {
-    year--;
-    from = `${year}-${sm}-${sd}`;
+  let n = Math.max(0, Number(onDay.slice(0, 4)) - Number(startDay.slice(0, 4)));
+  if (n > 0 && addYearsDay(startDay, n) > onDay) n--;
+  return { from: addYearsDay(startDay, n), to: addDays(addYearsDay(startDay, n + 1), -1) };
+}
+/** Statuses of a computed day that are not working days for the employee: weekly rest per the schedule, an official holiday. */
+const NON_WORKING_STATUSES: readonly string[] = ['weekend', 'holiday'];
+export interface AbsenceRuns {
+  longest: number;
+  /** The first run longer than `consecutiveDays` (the one that qualifies), with the day its `warningAfter`-th absence fell on. */
+  qualifying: { days: number; warningAfterDay: string } | null;
+}
+/**
+ * Art. 80(7) «متتالية»: runs of absent working days. Only a non-working day (weekly rest per the employee's schedule,
+ * an official holiday) may sit between two absences of the same run; a day the employee attended, was on approved
+ * leave or worked remotely — or any working day not recorded as an absence — breaks it. Non-working days bridge a run
+ * but are not counted in it.
+ */
+export async function absenceRuns(absentDays: string[], isNonWorkingDay: (day: string) => boolean | Promise<boolean>, limits: { consecutiveDays: number; warningAfter: number }): Promise<AbsenceRuns> {
+  let longest = 0;
+  let qualifying: AbsenceRuns['qualifying'] = null;
+  let run: string[] = [];
+  const close = () => {
+    longest = Math.max(longest, run.length);
+    if (!qualifying && run.length > limits.consecutiveDays) qualifying = { days: run.length, warningAfterDay: run[limits.warningAfter - 1] };
+  };
+  for (const d of absentDays) {
+    let continues = run.length > 0;
+    for (let g = continues ? addDays(run[run.length - 1], 1) : d; continues && g < d; g = addDays(g, 1)) if (!(await isNonWorkingDay(g))) continues = false;
+    if (!continues) {
+      close();
+      run = [];
+    }
+    run.push(d);
   }
-  if (from < startDay) from = startDay;
-  void sy;
-  return { from, to: addDays(`${year + 1}-${sm}-${sd}`, -1) };
+  close();
+  return { longest, qualifying };
 }
 export async function art80AbsenceCheck(employee: EmployeeDoc, contractStart: Date, onDay: string): Promise<AbsenceCheck> {
   const win = contractYearWindow(riyadhDate(contractStart), onDay);
   const to = win.to < onDay ? win.to : onDay;
-  const days = await AttendanceDay.find({ employeeId: employee._id, day: { $gte: win.from, $lte: to }, status: 'absent' }).select('day').sort({ day: 1 }).lean();
-  const absentDays = days.map((d) => d.day);
-  // Consecutive absence counts calendar-adjacent scheduled absences; a weekend between two absent days does not break the run (the article says «متتالية» of the worker's absence).
-  let longest = 0;
-  let run = 0;
-  let prev: string | null = null;
-  let warningAfterDayConsecutive: string | null = null;
-  for (const d of absentDays) {
-    run = prev && daysDiff(prev, d) <= 3 ? run + 1 : 1;
-    if (run === ART80_ABSENCE.warningAfterConsecutive && !warningAfterDayConsecutive) warningAfterDayConsecutive = d;
-    longest = Math.max(longest, run);
-    prev = d;
-  }
+  const rows = await AttendanceDay.find({ employeeId: employee._id, day: { $gte: win.from, $lte: to } }).select('day status').sort({ day: 1 }).lean();
+  const statusOf = new Map(rows.map((r) => [r.day, r.status as string]));
+  const absentDays = rows.filter((r) => r.status === 'absent').map((r) => r.day);
+  // A day between two absences: its computed status decides; a day not computed yet is read from the holidays and the
+  // employee's schedule. An uncomputed working day is not a proven absence, so it breaks the run.
+  let holidays: Set<string> | null = null;
+  const isNonWorkingDay = async (day: string): Promise<boolean> => {
+    const status = statusOf.get(day);
+    if (status) return NON_WORKING_STATUSES.includes(status);
+    holidays ??= new Set((await Holiday.find({ date: { $gte: win.from, $lte: to } }).select('date').lean()).map((h) => h.date));
+    if (holidays.has(day)) return true;
+    const schedule = await scheduleFor(employee, day);
+    return !!schedule.shift && !schedule.isWorkDay; // no shift at all → nothing proves a rest day
+  };
+  const runs = await absenceRuns(absentDays, isNonWorkingDay, { consecutiveDays: ART80_ABSENCE.consecutiveDays, warningAfter: ART80_ABSENCE.warningAfterConsecutive });
+  const longest = runs.longest;
   const intermittent = absentDays.length;
-  const qualifies = intermittent > ART80_ABSENCE.intermittentDays ? 'intermittent' : longest > ART80_ABSENCE.consecutiveDays ? 'consecutive' : null;
-  const warningAfterDay = qualifies === 'intermittent' ? absentDays[ART80_ABSENCE.warningAfterIntermittent - 1] ?? null : qualifies === 'consecutive' ? warningAfterDayConsecutive : null;
+  const qualifies = intermittent > ART80_ABSENCE.intermittentDays ? 'intermittent' : runs.qualifying ? 'consecutive' : null;
+  const warningAfterDay = qualifies === 'intermittent' ? absentDays[ART80_ABSENCE.warningAfterIntermittent - 1] ?? null : qualifies === 'consecutive' ? runs.qualifying!.warningAfterDay : null;
+  const consecutiveDays = runs.qualifying?.days ?? longest;
   let warningFound = false;
   if (warningAfterDay) {
     warningFound = !!(await DisciplinaryAction.exists({
@@ -290,8 +365,8 @@ export async function art80AbsenceCheck(employee: EmployeeDoc, contractStart: Da
   const messageAr = !qualifies
     ? `الغياب في السنة العقدية (${win.from} – ${to}): ${intermittent} يوماً متفرقاً، أطول انقطاع ${longest} يوماً — لا يبلغ حد المادة 80(7) (أكثر من 30 متفرقة أو 15 متصلة)`
     : !warningFound
-      ? `الغياب يبلغ الحد (${qualifies === 'intermittent' ? `${intermittent} يوماً متفرقاً` : `${longest} يوماً متصلاً`}) لكن لا إنذار كتابي مسجَّل بعد ${warningAfterDay} (بعد ${qualifies === 'intermittent' ? ART80_ABSENCE.warningAfterIntermittent : ART80_ABSENCE.warningAfterConsecutive} يوماً) — المادة 80(7)`
-      : `تحققت شروط المادة 80(7): ${qualifies === 'intermittent' ? `${intermittent} يوماً متفرقاً` : `${longest} يوماً متصلاً`} مع إنذار كتابي بعد ${warningAfterDay}`;
+      ? `الغياب يبلغ الحد (${qualifies === 'intermittent' ? `${intermittent} يوماً متفرقاً` : `${consecutiveDays} يوماً متصلاً`}) لكن لا إنذار كتابي مسجَّل بعد ${warningAfterDay} (بعد ${qualifies === 'intermittent' ? ART80_ABSENCE.warningAfterIntermittent : ART80_ABSENCE.warningAfterConsecutive} يوماً) — المادة 80(7)`
+      : `تحققت شروط المادة 80(7): ${qualifies === 'intermittent' ? `${intermittent} يوماً متفرقاً` : `${consecutiveDays} يوماً متصلاً`} مع إنذار كتابي بعد ${warningAfterDay}`;
   return { contractYearFrom: win.from, contractYearTo: win.to, intermittentDays: intermittent, longestConsecutiveDays: longest, qualifies, warningRequiredAfterDay: warningAfterDay, warningFound, ok, messageAr };
 }
 

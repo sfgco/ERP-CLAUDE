@@ -41,6 +41,8 @@ import { issueCertificate } from './certificates';
 import {
   ART155_MESSAGE,
   art77CompensationHalalas,
+  AWARD_THIRDS_AR,
+  applyAwardThirds,
   art80AbsenceCheck,
   art87WithinLimit,
   awardFractionBp,
@@ -58,6 +60,7 @@ import {
   resignationDeadlines,
   resignationEndDay,
   retirementAgeFor,
+  resignationFractionThirdsForService,
   retirementDay,
   settlementDueDay,
   sickLeaveProtection,
@@ -529,9 +532,10 @@ export async function computeSettlement(o: OffboardingDoc, user: UserDoc, actor:
   const wage = awardWageOf(basic, employee.allowances ?? [], { commissionTypes: policy.commissionAllowanceTypes, excludeCommissions, commissionAverageHalalas: commissionAvg });
   if (!excludeCommissions && wage.commissionsHalalas) flags.push('commission_average_to_confirm'); // O3: «يُؤكَّد من الموارد البشرية»
   const award = eosAwardHalalas(wage.totalHalalas, serviceDays);
-  const fraction = awardFractionBp(reason, award.years);
-  const awardAmount = round((award.amountHalalas * fraction.bp) / 10_000);
-  lines.push({ code: 'eos_award', labelAr: SETTLEMENT_LINE_AR.eos_award, kind: 'earning', amountHalalas: awardAmount, basisAr: `${award.basisAr}؛ الخدمة ${serviceDays} يوماً من ${serviceStart}${fraction.bp < 10_000 ? `؛ النسبة ${fraction.bp / 100}%` : ''}`, articleAr: fraction.articleAr, computed: true });
+  // E12 (art. 85): the tier from calendar anniversaries, the amount from exact thirds.
+  const fraction = awardFractionBp(reason, resignationFractionThirdsForService(serviceStart, lastDay));
+  const awardAmount = applyAwardThirds(award.amountHalalas, fraction.thirds);
+  lines.push({ code: 'eos_award', labelAr: SETTLEMENT_LINE_AR.eos_award, kind: 'earning', amountHalalas: awardAmount, basisAr: `${award.basisAr}؛ الخدمة ${serviceDays} يوماً من ${serviceStart}${fraction.thirds < 3 ? `؛ ${AWARD_THIRDS_AR[fraction.thirds]}` : ''}`, articleAr: fraction.articleAr, computed: true });
   // E16 (art. 111) + overtime leave (DECISIONS §21 Q5).
   const year = Number(lastDay.slice(0, 4));
   const annual = await balance(employee._id, 'annual', year);

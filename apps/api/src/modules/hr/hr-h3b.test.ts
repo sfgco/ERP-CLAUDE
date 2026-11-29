@@ -27,6 +27,9 @@ import { runOffboardingJobs } from './offboarding.service';
 import {
   ageOn,
   art77CompensationHalalas,
+  absenceRuns,
+  addMonthsDay,
+  applyAwardThirds,
   art87WithinLimit,
   awardFractionBp,
   awardWageOf,
@@ -39,6 +42,9 @@ import {
   probationEndDay,
   resignationEndDay,
   resignationFractionBp,
+  resignationFractionThirds,
+  resignationFractionThirdsForService,
+  retirementDay,
   retirementAgeFor,
 } from './legal.service';
 import { DEFAULT_EOS_POLICY } from '@eayni/shared';
@@ -158,23 +164,85 @@ describe('H3b legal rules — pure functions (docs/HR_H3B_LEGAL.md)', () => {
   it('E11 art. 84 / E12 art. 85 / E13 art. 2 and 86 / E14 art. 87', () => {
     expect(eosAwardHalalas(100_000, 365 * 3).amountHalalas).toBe(150_000);
     expect(eosAwardHalalas(100_000, 365 * 7).amountHalalas).toBe(450_000); // 2.5 + 2 months
-    expect(resignationFractionBp(1.9)).toBe(0);
-    expect(resignationFractionBp(2)).toBe(3334);
-    expect(resignationFractionBp(7)).toBe(6667);
-    expect(resignationFractionBp(10)).toBe(10_000);
-    expect(awardFractionBp('resignation', 3).bp).toBe(3334);
-    expect(awardFractionBp('leaving_art81', 3).bp).toBe(10_000);
-    expect(awardFractionBp('marriage_or_birth_art87', 3).bp).toBe(10_000);
-    expect(awardFractionBp('force_majeure', 1).bp).toBe(10_000);
-    expect(awardFractionBp('dismissal_art80', 9).bp).toBe(0);
-    expect(awardFractionBp('employer_notice', 1).bp).toBe(10_000);
+    // Art. 85 boundaries: ⅓ for «not less than 2 and not more than 5 years», ⅔ above 5 and below 10, full from 10.
+    expect(resignationFractionThirds(1.99)).toBe(0);
+    expect(resignationFractionThirds(2)).toBe(1);
+    expect(resignationFractionThirds(5)).toBe(1); // exactly 5 years is still ⅓
+    expect(resignationFractionThirds(5.01)).toBe(2);
+    expect(resignationFractionThirds(9.99)).toBe(2);
+    expect(resignationFractionThirds(10)).toBe(3);
+    expect(resignationFractionBp(5)).toBe(3333); // display only
+    // The same boundaries on calendar anniversaries (service 2020-03-01 → last day inclusive; two leap days inside).
+    expect(resignationFractionThirdsForService('2020-03-01', '2022-02-27')).toBe(0); // one day short of 2 years
+    expect(resignationFractionThirdsForService('2020-03-01', '2022-02-28')).toBe(1); // exactly 2 years
+    expect(resignationFractionThirdsForService('2020-03-01', '2025-02-28')).toBe(1); // exactly 5 years → ⅓, not ⅔
+    expect(resignationFractionThirdsForService('2020-03-01', '2025-03-01')).toBe(2); // 5 years and a day
+    expect(resignationFractionThirdsForService('2020-03-01', '2030-02-27')).toBe(2); // one day short of 10 years
+    expect(resignationFractionThirdsForService('2020-03-01', '2030-02-28')).toBe(3); // exactly 10 years
+    // Exact thirds, not 3334 / 6667 bp: 100,000 ÷ 3 and × 2 ÷ 3, rounded once.
+    expect(applyAwardThirds(100_000, 1)).toBe(33_333);
+    expect(applyAwardThirds(100_000, 2)).toBe(66_667);
+    expect(applyAwardThirds(300_000, 1)).toBe(100_000);
+    expect(applyAwardThirds(300_000, 2)).toBe(200_000);
+    expect(applyAwardThirds(123_457, 3)).toBe(123_457);
+    expect(applyAwardThirds(123_457, 0)).toBe(0);
+    expect(awardFractionBp('resignation', 1)).toMatchObject({ thirds: 1, bp: 3333 });
+    expect(awardFractionBp('leaving_art81', 1).thirds).toBe(3);
+    expect(awardFractionBp('marriage_or_birth_art87', 1).bp).toBe(10_000);
+    expect(awardFractionBp('force_majeure', 0).bp).toBe(10_000);
+    expect(awardFractionBp('dismissal_art80', 2).bp).toBe(0);
+    expect(awardFractionBp('employer_notice', 0).bp).toBe(10_000);
     const w = awardWageOf(600_000, [{ type: 'سكن', amountHalalas: 150_000 }, { type: 'عمولة', amountHalalas: 50_000 }], { commissionTypes: ['عمولة'], excludeCommissions: false, commissionAverageHalalas: 70_000 });
     expect(w).toMatchObject({ basicHalalas: 600_000, allowancesHalalas: 150_000, commissionsHalalas: 70_000, totalHalalas: 820_000 });
     expect(awardWageOf(600_000, [{ type: 'عمولة', amountHalalas: 50_000 }], { commissionTypes: ['عمولة'], excludeCommissions: true }).totalHalalas).toBe(600_000);
-    expect(art87WithinLimit('marriage', '2026-01-01', '2026-06-30')).toBe(true);
-    expect(art87WithinLimit('marriage', '2026-01-01', '2026-07-01')).toBe(false);
+    // Art. 87: calendar months, not 180 / 90 days.
+    expect(art87WithinLimit('marriage', '2026-03-01', '2026-08-31')).toBe(true); // 183 days, inside 6 months
+    expect(art87WithinLimit('marriage', '2026-03-01', '2026-09-01')).toBe(true); // the limit day itself
+    expect(art87WithinLimit('marriage', '2026-03-01', '2026-09-02')).toBe(false);
+    expect(art87WithinLimit('marriage', '2026-03-01', '2026-02-28')).toBe(false); // before the event
     expect(art87WithinLimit('birth', '2026-01-01', '2026-04-01')).toBe(true);
     expect(art87WithinLimit('birth', '2026-01-01', '2026-04-02')).toBe(false);
+    expect(art87WithinLimit('birth', '2025-11-30', '2026-02-28')).toBe(true); // 30 Nov + 3 months clamps to 28 Feb
+    expect(art87WithinLimit('birth', '2025-11-30', '2026-03-01')).toBe(false);
+    expect(addMonthsDay('2026-08-31', 6)).toBe('2027-02-28');
+    expect(addMonthsDay('2027-08-31', 6)).toBe('2028-02-29');
+    expect(addMonthsDay('2026-10-15', 3)).toBe('2027-01-15');
+  });
+  it('E1 retirementDay and the contract year: a 29 February date is a real day in every year', () => {
+    expect(retirementDay('1968-02-29', 60)).toBe('2028-02-29'); // leap year
+    expect(retirementDay('1968-02-29', 59)).toBe('2027-03-01'); // non-leap: the age is reached on 1 March (as ageOn counts it)
+    expect(ageOn('1968-02-29', '2027-02-28')).toBe(58);
+    expect(ageOn('1968-02-29', '2027-03-01')).toBe(59);
+    expect(retirementDay('1966-07-09', 60)).toBe('2026-07-09');
+    expect(Number.isNaN(new Date(`${retirementDay('1968-02-29', 59)}T00:00:00+03:00`).getTime())).toBe(false);
+    expect(contractYearWindow('2024-02-29', '2026-06-01')).toEqual({ from: '2026-03-01', to: '2027-02-28' });
+    expect(contractYearWindow('2024-02-29', '2026-02-28')).toEqual({ from: '2025-03-01', to: '2026-02-28' });
+    expect(contractYearWindow('2025-05-10', '2025-06-01')).toEqual({ from: '2025-05-10', to: '2026-05-09' });
+    expect(contractYearWindow('2025-05-10', '2026-05-09')).toEqual({ from: '2025-05-10', to: '2026-05-09' });
+    expect(contractYearWindow('2025-05-10', '2026-05-10')).toEqual({ from: '2026-05-10', to: '2027-05-09' });
+  });
+  it('E6 art. 80(7) runs: only a non-working day bridges two absences; the warning day comes from the run that qualifies', async () => {
+    const limits = { consecutiveDays: 15, warningAfter: 10 };
+    const weekend = (day: string) => [5, 6].includes(new Date(`${day}T12:00:00+03:00`).getUTCDay()); // Fri, Sat
+    // 2026-11-01 is a Sunday. Absent Sun, present Mon, absent Tue → two runs of one.
+    expect((await absenceRuns(['2026-11-01', '2026-11-03'], weekend, limits)).longest).toBe(1);
+    // Absent Thu, weekend, absent Sun → one run of two (the weekend bridges but is not counted).
+    expect((await absenceRuns(['2026-11-05', '2026-11-08'], weekend, limits)).longest).toBe(2);
+    // A run of 10 working days, one attended day, then a run of 16: only the second qualifies, and the warning day is ITS 10th absence.
+    const workdays = (from: string, n: number) => {
+      const out: string[] = [];
+      for (let d = from; out.length < n; d = addDays(d, 1)) if (!weekend(d)) out.push(d);
+      return out;
+    };
+    const first = workdays('2026-03-01', 10); // Sun 1 Mar … Thu 12 Mar
+    const second = workdays('2026-03-16', 16); // Sun 15 Mar attended; Mon 16 Mar …
+    const r = await absenceRuns([...first, ...second], weekend, limits);
+    expect(r.longest).toBe(16);
+    expect(r.qualifying).toEqual({ days: 16, warningAfterDay: second[9] });
+    expect(r.qualifying!.warningAfterDay).not.toBe(first[9]);
+    expect((await absenceRuns(first, weekend, limits)).qualifying).toBeNull(); // 10 in a row do not qualify
+    expect((await absenceRuns(workdays('2026-03-01', 15), weekend, limits)).qualifying).toBeNull(); // «أكثر من خمسة عشر»
+    expect((await absenceRuns([], weekend, limits)).longest).toBe(0);
   });
   it('E25 art. 79 bis: the end date is the earliest of acceptance, 30 days, the postponement', () => {
     const deemed = new Date('2026-02-01T23:59:59+03:00');
@@ -562,7 +630,8 @@ describe('H3b §3.10 — end of service: reasons, gates, notice, resignation, se
   });
 
   it('E6 (art. 80): nine cases from a list, the hearing record, the absence case from H2 attendance and the H3a written warning; no award', async () => {
-    const { hr, hro, a, contractFor } = await setup();
+    const ctx = await setup();
+    const { hr, hro, a, contractFor } = ctx;
     const emp = (await Employee.findById(a.employeeId))!;
     const contract = await contractFor(a.employeeId, { type: 'open_ended', startDate: addDays(today(), -200) });
     const base = { employeeId: a.employeeId, reason: 'dismissal_art80', lastWorkingDay: today() };
@@ -579,6 +648,20 @@ describe('H3b §3.10 — end of service: reasons, gates, notice, resignation, se
     expect(noWarning.status).toBe(400);
     expect(JSON.stringify(noWarning.body)).toContain('إنذار كتابي');
     expect((await api(hro).get(`/hr/offboarding/art80-absence/${a.employeeId}`)).body).toMatchObject({ intermittentDays: 31, qualifies: 'intermittent', warningFound: false, ok: false });
+    // Consecutive runs read the H2 attendance rows: an attended or approved-leave day breaks a run; a weekly rest day
+    // (from the row, or from the employee's schedule when the day is not computed) or a holiday bridges it. 2026-06-07 is a Sunday.
+    const { c } = ctx;
+    const other = (await Employee.findById(c.employeeId))!;
+    const row = (day: string, status: string) => ({ employeeId: other._id, day, departmentId: other.departmentId, scheduled: !['weekend', 'holiday'].includes(status), status, final: true, computedAt: new Date() });
+    const runCheck = async () => (await api(hro).get(`/hr/offboarding/art80-absence/${c.employeeId}?day=2026-06-30`)).body;
+    await AttendanceDay.insertMany([row('2026-06-07', 'absent'), row('2026-06-08', 'present'), row('2026-06-09', 'absent')]); // Sun / Mon / Tue
+    expect(await runCheck()).toMatchObject({ intermittentDays: 2, longestConsecutiveDays: 1, qualifies: null });
+    await AttendanceDay.insertMany([row('2026-06-11', 'absent'), row('2026-06-14', 'absent')]); // Thu / (Fri, Sat: no rows — the shift's weekly rest) / Sun
+    expect(await runCheck()).toMatchObject({ intermittentDays: 4, longestConsecutiveDays: 2, qualifies: null });
+    await AttendanceDay.insertMany([row('2026-06-15', 'holiday'), row('2026-06-16', 'absent'), row('2026-06-17', 'on_leave'), row('2026-06-18', 'absent')]);
+    expect(await runCheck()).toMatchObject({ intermittentDays: 6, longestConsecutiveDays: 3, qualifies: null }); // Thu + Sun + Tue; the leave day ends the run
+    await AttendanceDay.insertMany([row('2026-06-21', 'absent'), row('2026-06-23', 'absent')]); // Mon 22 is a working day with no record → not a proven absence, breaks
+    expect(await runCheck()).toMatchObject({ intermittentDays: 8, longestConsecutiveDays: 3 });
     // A written warning delivered after the 20th absence (H3a ladder) → the case stands; the award is zero (art. 80).
     await DisciplinaryAction.create({ number: 'DIS-T-00001', employeeId: emp._id, departmentId: emp.departmentId, kind: 'warning_1', kindLabelAr: 'إنذار أول', payrollEffect: 'none', violationDate: days[19], discoveryDate: days[19], investigationEndDate: days[20], investigationMode: 'written', description: 'غياب متكرر', issuedBy: emp.userId, issuedByRelation: 'hr', state: 'delivered', stateEnteredAt: new Date(), deliveredAt: new Date(`${days[21]}T10:00:00+03:00`) });
     const ok = await create(hro, { ...base, art80Case: 'absence', hearing, lastWorkingDay: today() });
@@ -843,9 +926,9 @@ describe('H3b §3.10 — end of service: reasons, gates, notice, resignation, se
     expect(acc.body.state).toBe('approved');
     expect(riyadhDate(new Date(acc.body.settlement.dueAt))).toBe(addDays(acc.body.lastWorkingDay, 14)); // E15: two weeks when the employee ends
     const s = (await api(hro).post(`/hr/offboarding/${r.body._id}/settlement`, { action: 'compute' })).body.settlement;
-    expect(s.awardFraction).toBe(3334);
+    expect(s.awardFraction).toBe(3333); // display; the amount below is the exact third
     expect(s.awardWage.commissionsHalalas).toBe(30_000); // no payslips → the amount on the file
-    expect(s.lines.find((l: { code: string }) => l.code === 'eos_award').amountHalalas).toBe(Math.round((Math.round(780_000 * 0.5 * (s.serviceDays / 365)) * 3334) / 10_000));
+    expect(s.lines.find((l: { code: string }) => l.code === 'eos_award').amountHalalas).toBe(Math.round(Math.round(780_000 * 0.5 * (s.serviceDays / 365)) / 3)); // award ÷ 3
     // E13 with the clause: commissions excluded. E5: an unlawful termination on an open-ended contract after ~7.9 years.
     await contractFor(a.employeeId, { type: 'open_ended', startDate: '2019-01-01', awardExcludesVariableWage: true, awardExclusionClauseRef: 'البند 11 من العقد' });
     await Employee.updateOne({ _id: a.employeeId }, { $set: { allowances: [{ type: 'سكن', amountHalalas: 150_000 }, { type: 'عمولة', amountHalalas: 30_000 }] } });
