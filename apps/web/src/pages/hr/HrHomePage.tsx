@@ -4,6 +4,8 @@ import { Link } from 'react-router';
 import { get, type Paged } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { Card, PageHeader, QueryError, Spinner } from '@/shared/ui';
+import { hrDashboardDrills, hrDrillHref } from '@eayni/shared';
+import { riyadhToday } from '@/lib/dates';
 import { Kpi } from '../dashboards/_ui';
 
 interface Dash {
@@ -52,6 +54,9 @@ export function HrHomePage() {
   if (dash.isError) return <QueryError error={dash.error} onRetry={() => dash.refetch()} />;
   if (!dash.data) return <Spinner />;
   const d = dash.data;
+  // The cards shared with the dashboard open the same lists [HR §5]; the dashboard's default period is this month.
+  const today = riyadhToday();
+  const drill = hrDashboardDrills({ from: `${today.slice(0, 7)}-01`, to: today }, today);
   const expiring30 = d.expiring.contracts.d30 + d.expiring.identities.d30 + d.expiring.documents.d30;
   return (
     <>
@@ -67,7 +72,7 @@ export function HrHomePage() {
           />
         )}
         <Kpi
-          to="/hr/requests?view=all&state=needs_completion"
+          to={hrDrillHref(drill.reqNeedsCompletion)}
           label={t('dash.hr.reqNeedsCompletion')}
           value={d.requestsByState.needsCompletion}
           tone={d.requestsByState.needsCompletion ? 'amber' : 'slate'}
@@ -81,7 +86,7 @@ export function HrHomePage() {
           />
         )}
         <Kpi
-          to="/hr/secondments"
+          to={hrDrillHref(drill.secondments)}
           label={t('hr.home.secondmentsNoReport')}
           value={d.secondmentsWithoutReport}
           tone={d.secondmentsWithoutReport ? 'red' : 'green'}
@@ -115,8 +120,8 @@ export function HrHomePage() {
           value={expiring30}
           tone={expiring30 ? 'amber' : 'green'}
         />
-        <Kpi to="/hr/employees?probation=30" label={t('hr.home.probation')} value={d.probationEnding30} tone="blue" />
-        <Kpi to="/hr/employees" label={t('dash.hr.headcount')} value={d.headcount.total} />
+        <Kpi to={hrDrillHref(drill.probation)} label={t('hr.home.probation')} value={d.probationEnding30} tone="blue" />
+        <Kpi to={hrDrillHref(drill.headcount)} label={t('dash.hr.headcount')} value={d.headcount.total} />
       </div>
       <h2 className="mb-2 mt-4 text-sm font-semibold text-slate-700">{t('hr.home.shortcuts')}</h2>
       <Card>

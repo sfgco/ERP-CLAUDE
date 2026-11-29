@@ -120,6 +120,10 @@ export const listAppraisalsQuerySchema = z.object({
   state: z.enum(APPRAISAL_STATES).optional(),
   /** mine = my own; team = the ones I score as direct manager; all = everything I may see. */
   view: z.enum(['mine', 'team', 'all']).default('all'),
+  /** H4 dashboard drill-down [HR §5 خامساً]: appraisals of the open cycles (cancelled ones left out)… */
+  openCycles: z.coerce.boolean().optional(),
+  /** …and, of those, the completed ones (approved or acknowledged). */
+  done: z.coerce.boolean().optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(500).default(100),
 });

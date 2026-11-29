@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { TRAINING_KINDS, TRAINING_NEED_STATES } from '@eayni/shared';
+import { HR_DRILL_PARAMS, TRAINING_KINDS, TRAINING_NEED_STATES } from '@eayni/shared';
 import { get, patch, post, put } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useHrLookups } from './_data';
+import { DrillNotice, drillParams } from './_drill';
 import { riyals, trainingTone, type NeedRow, type TrainingPlanRow, type TrainingRow } from './_h3a';
 
 type Tab = 'courses' | 'needs' | 'plan';
@@ -26,7 +27,11 @@ export function TrainingPage() {
   const [tab, setTab] = useState<Tab>('courses');
   const year = Number(riyadhToday().slice(0, 4));
   const [planYear, setPlanYear] = useState(year);
-  const courses = useQuery({ queryKey: ['training', 'courses'], queryFn: () => get<{ items: TrainingRow[] }>('/hr/training/trainings') });
+  // The dashboard's «الدورات التدريبية المنفذة» opens the courses completed in its period [HR §5 خامساً].
+  const [search] = useSearchParams();
+  const drill = drillParams(search, HR_DRILL_PARAMS.trainings);
+  const drillQs = new URLSearchParams(drill).toString();
+  const courses = useQuery({ queryKey: ['training', 'courses', drillQs], queryFn: () => get<{ items: TrainingRow[] }>(`/hr/training/trainings${drillQs ? `?${drillQs}` : ''}`) });
   const needs = useQuery({ queryKey: ['training', 'needs', planYear], queryFn: () => get<{ items: NeedRow[] }>(`/hr/training/needs?year=${planYear}`) });
   const plans = useQuery({ queryKey: ['training', 'plans'], queryFn: () => get<{ items: TrainingPlanRow[] }>('/hr/training/plans') });
   const isHr = can('hr.training', 'edit');
@@ -98,6 +103,7 @@ export function TrainingPage() {
         ))}
       </div>
 
+      {tab === 'courses' && <DrillNotice active={!!drillQs} label={drill.endFrom ? t('hr.drill.trainingsCompleted', { from: drill.endFrom, to: drill.endTo ?? '…' }) : undefined} clearTo="/hr/training" />}
       {tab === 'courses' && (
         <Card>
           {courses.isError ? (

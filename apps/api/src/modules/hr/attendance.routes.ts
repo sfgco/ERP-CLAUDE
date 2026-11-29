@@ -245,11 +245,11 @@ attendanceRouter.get(
     const today = riyadhDate(new Date());
     const from = q.from ?? today;
     const to = q.to ?? from;
-    if (att.daysBetween(from, to, 70).length > 62) throw badRequest('الفترة أطول من 62 يوماً؛ استخدم التصدير للفترات الأطول');
+    if (att.daysBetween(from, to, att.MAX_DAYS_WINDOW + 8).length > att.MAX_DAYS_WINDOW) throw badRequest(`الفترة أطول من ${att.MAX_DAYS_WINDOW} يوماً؛ استخدم التصدير للفترات الأطول`);
     // Rows for employees who never opened their screen are computed on demand (the punches stay the truth).
     const targets = ids ?? (await Employee.find({ deletedAt: null, status: { $nin: ['resigned', 'terminated'] }, ...(q.departmentId ? { departmentId: q.departmentId } : {}), ...(q.branchId ? { branchId: q.branchId } : {}) }).select('_id').lean()).map((r) => r._id);
     await att.ensureDaysComputed(targets, from, to);
-    const filter = att.daysQuery({ employeeIds: targets, from, to, status: q.status, exceptionsOnly: q.exceptionsOnly, departmentId: q.departmentId, branchId: q.branchId });
+    const filter = att.daysQuery({ employeeIds: targets, from, to, status: q.status, exceptionsOnly: q.exceptionsOnly, missingPunch: q.missingPunch, departmentId: q.departmentId, branchId: q.branchId });
     const [items, total] = await Promise.all([
       AttendanceDay.find(filter).sort({ day: -1, employeeId: 1 }).skip((q.page - 1) * q.limit).limit(q.limit).lean(),
       AttendanceDay.countDocuments(filter),

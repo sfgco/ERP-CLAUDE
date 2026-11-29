@@ -187,6 +187,14 @@ export const listEmployeesQuerySchema = z.object({
   employmentType: z.enum(EMPLOYMENT_TYPES).optional(),
   /** Employees whose probation ends within N days (go-live review H5, HR dashboard drill-down). */
   probationWithinDays: z.coerce.number().int().min(1).max(365).optional(),
+  /** H4 dashboard drill-downs [HR §5]: the dashboard's population (not resigned / terminated). */
+  onStaff: z.coerce.boolean().optional(),
+  /** Employees with no branch on their file (the «—» bar of «حسب الفروع»). */
+  noBranch: z.coerce.boolean().optional(),
+  /** Employees holding an active contract of this type («حسب نوع العقد»). */
+  contractType: z.string().trim().max(40).optional(),
+  /** Employees with an active or achieved goal («عدد الموظفين الذين لديهم أهداف وظيفية»). */
+  withGoals: z.coerce.boolean().optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(200).default(25),
 });

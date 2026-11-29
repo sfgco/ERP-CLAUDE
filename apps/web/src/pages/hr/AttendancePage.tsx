@@ -8,6 +8,7 @@ import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
+import { DrillNotice } from './_drill';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useHrLookups } from './_data';
@@ -40,6 +41,9 @@ export function HrAttendancePage() {
   if (branchId) params.set('branchId', branchId);
   if (employeeId) params.set('employeeId', employeeId);
   if (exceptionsOnly) params.set('exceptionsOnly', 'true');
+  // «حالات عدم تسجيل الحضور أو الانصراف» from the dashboard [HR §5 ثانياً]: closed days with a missing punch.
+  const missingPunch = search.get('missingPunch') === '1';
+  if (missingPunch) params.set('missingPunch', '1');
   const q = useQuery({
     queryKey: ['attendance', 'days', params.toString()],
     queryFn: () => get<{ items: AttendanceDayRow[]; summary: DaysSummary; total: number }>(`/hr/attendance/days?${params}`),
@@ -99,6 +103,7 @@ export function HrAttendancePage() {
           {policy.data?.rules.latenessCounting && ` · ${t('attendance.latenessRule')}: ${t(`attendance.latenessCounting.${policy.data.rules.latenessCounting}`)}`}
         </Alert>
       )}
+      <DrillNotice active={missingPunch} label={t('hr.drill.missingPunch')} clearTo={`/hr/attendance?from=${from}&to=${to}`} />
       <Card className="mt-3">
         <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
           <Field label={t('attendance.from')}>

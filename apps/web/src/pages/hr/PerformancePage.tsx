@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { APPRAISAL_CYCLE_KINDS, DEFAULT_APPRAISAL_TEMPLATE, GOAL_STATES } from '@eayni/shared';
+import { APPRAISAL_CYCLE_KINDS, DEFAULT_APPRAISAL_TEMPLATE, GOAL_STATES, HR_DRILL_PARAMS } from '@eayni/shared';
 import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
@@ -13,6 +13,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { useHrLookups } from './_data';
 import { appraisalTone, goalTone, pct, type AppraisalRow, type CycleRow, type GoalRow, type PlanRow, type TemplateShape } from './_h3a';
 import { GoalDialog } from './GoalDialog';
+import { DrillNotice, drillParams } from './_drill';
 
 type Tab = 'cycles' | 'appraisals' | 'goals' | 'plans' | 'templates';
 
@@ -24,13 +25,17 @@ export function PerformancePage() {
   const qc = useQueryClient();
   const { formatDate } = usePrefs();
   const lk = useHrLookups();
-  const [tab, setTab] = useState<Tab>('cycles');
+  // The dashboard's «نسبة اكتمال تقييمات الموظفين» opens the appraisals of the open cycles [HR §5 خامساً].
+  const [search] = useSearchParams();
+  const drill = drillParams(search, HR_DRILL_PARAMS.appraisals, ['cycleId', 'state']);
+  const drillQs = new URLSearchParams(drill).toString();
+  const [tab, setTab] = useState<Tab>(drill.openCycles ? 'appraisals' : 'cycles');
   const cycles = useQuery({ queryKey: ['perf', 'cycles'], queryFn: () => get<{ items: CycleRow[]; provisional: boolean }>('/hr/performance/cycles') });
   const templates = useQuery({ queryKey: ['perf', 'templates'], queryFn: () => get<{ items: TemplateShape[] }>('/hr/performance/templates') });
   const [cycleFilter, setCycleFilter] = useState('');
   const appraisals = useQuery({
-    queryKey: ['perf', 'appraisals', cycleFilter],
-    queryFn: () => get<{ items: AppraisalRow[] }>(`/hr/performance/appraisals?view=all&limit=500${cycleFilter ? `&cycleId=${cycleFilter}` : ''}`),
+    queryKey: ['perf', 'appraisals', cycleFilter, drillQs],
+    queryFn: () => get<{ items: AppraisalRow[] }>(`/hr/performance/appraisals?view=all&limit=500${cycleFilter ? `&cycleId=${cycleFilter}` : drillQs ? `&${drillQs}` : ''}`),
     enabled: tab === 'appraisals',
   });
   const goals = useQuery({ queryKey: ['perf', 'goals', 'all'], queryFn: () => get<{ items: GoalRow[] }>('/hr/performance/goals'), enabled: tab === 'goals' });
@@ -135,6 +140,7 @@ export function PerformancePage() {
         </Card>
       )}
 
+      {tab === 'appraisals' && <DrillNotice active={!!drill.openCycles && !cycleFilter} label={t(drill.done ? 'hr.drill.appraisalsDone' : 'hr.drill.appraisalsOpen')} clearTo="/hr/performance" />}
       {tab === 'appraisals' && (
         <Card
           actions={

@@ -86,6 +86,8 @@ export function registerH3bExports(): void {
         const f: Filters = { deletedAt: null };
         if (authz.scope === 'department') f.departmentId = { $in: authz.departmentIds };
         if (typeof filters.state === 'string' && filters.state) f.state = filters.state;
+        // [HR §4.1] «اختيار القسم»: the offer's department.
+        if (typeof filters.departmentId === 'string' && filters.departmentId) f.departmentId = filters.departmentId;
         const rows = await Offer.find(f).sort({ createdAt: -1 }).limit(limit).lean();
         const [depts, apps] = await Promise.all([Department.find().select('nameAr').lean(), Applicant.find({ _id: { $in: rows.map((o) => o.applicantId) } }).select('fullNameAr').lean()]);
         const dn = new Map(depts.map((d) => [String(d._id), d.nameAr]));
@@ -118,6 +120,13 @@ export function registerH3bExports(): void {
         const f: Filters = { deletedAt: null, ...visibilityFilter(user, authz, me?._id) };
         if (typeof filters.state === 'string' && filters.state) f.state = filters.state;
         if (typeof filters.departmentId === 'string' && filters.departmentId) f.departmentId = filters.departmentId;
+        // [HR §4.1, §4.2] «اختيار الفرع» and «تحديد الموظفين المستهدفين»: narrowed inside what the caller may see.
+        const and: Filters[] = [];
+        const picked = (Array.isArray(filters.employeeIds) ? filters.employeeIds : typeof filters.employeeIds === 'string' && filters.employeeIds ? filters.employeeIds.split(',') : []).map(String).filter((x) => /^[0-9a-f]{24}$/i.test(x));
+        if (picked.length) and.push({ employeeId: { $in: picked } });
+        if (typeof filters.branchId === 'string' && /^[0-9a-f]{24}$/i.test(filters.branchId))
+          and.push({ employeeId: { $in: await Employee.find({ branchId: filters.branchId }).distinct('_id') } });
+        if (and.length) f.$and = [...((f.$and as Filters[] | undefined) ?? []), ...and];
         const rows = await Offboarding.find(f).sort({ createdAt: -1 }).limit(limit).lean();
         const [depts, emps] = await Promise.all([Department.find().select('nameAr').lean(), Employee.find({ _id: { $in: rows.map((o) => o.employeeId) } }).select('fullNameAr employeeNumber').lean()]);
         const dn = new Map(depts.map((d) => [String(d._id), d.nameAr]));

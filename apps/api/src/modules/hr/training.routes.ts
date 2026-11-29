@@ -17,6 +17,7 @@ import { badRequest, forbidden, notFound } from '../../core/http/errors';
 import { requireAuth } from '../../core/auth/middleware';
 import { authorize } from '../../core/rbac/authorize';
 import { Attachment } from '../../core/files/model';
+import { riyadhDayRange } from '../../core/dates/businessDays';
 import { Employee } from './model';
 import { employeeOfUser } from './service';
 import { allInScope, scopedEmployeeIds } from './scope';
@@ -123,6 +124,10 @@ trainingRouter.get(
     const f: Record<string, unknown> = { deletedAt: null };
     if (typeof req.query.year === 'string') f.startAt = { $gte: new Date(`${req.query.year}-01-01T00:00:00+03:00`), $lte: new Date(`${req.query.year}-12-31T23:59:59+03:00`) };
     if (typeof req.query.state === 'string') f.state = req.query.state;
+    // H4 dashboard drill-down [HR §5 خامساً «الدورات التدريبية المنفذة»]: courses that ended in a window of Riyadh days.
+    const dayOf = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+    const ended = riyadhDayRange(dayOf(req.query.endFrom), dayOf(req.query.endTo));
+    if (ended) f.endAt = ended;
     if (req.authz!.scope === 'department') f.$or = [{ departmentIds: { $in: req.authz!.departmentIds } }, { departmentIds: { $size: 0 } }];
     const items = await Training.find(f).sort({ startAt: -1 }).limit(500).lean();
     const counts = await TrainingParticipant.aggregate<{ _id: unknown; n: number; completed: number }>([

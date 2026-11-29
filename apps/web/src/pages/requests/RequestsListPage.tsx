@@ -18,15 +18,20 @@ import {
   Td,
   QueryError,
 } from '@/shared/ui';
+import { HR_DRILL_PARAMS } from '@eayni/shared';
+import { drillParams } from '../hr/_drill';
 import { NewRequestDialog } from './NewRequestDialog';
 import { stateTone, type HrRequestRow } from './_data';
 
 type View = 'mine' | 'inbox' | 'queue' | 'all';
 
 /** Requests list in three guises: my requests [HR §3.5], the direct manager's inbox, the HR/Finance queue. */
-export function RequestsListPage({ view }: { view: View }) {
+export function RequestsListPage({ view: routeView }: { view: View }) {
   const { t } = useTranslation();
   const [search] = useSearchParams();
+  // The HR dashboard opens «كل الطلبات» on the HR screen (`/hr/requests?view=all…`) [HR §5]: its cards count every
+  // request, not only the ones waiting on HR. The API still limits the rows to what the caller may see.
+  const view: View = routeView === 'queue' && search.get('view') === 'all' ? 'all' : routeView;
   const { formatDate } = usePrefs();
   const [type, setType] = useState(search.get('type') ?? '');
   const [state, setState] = useState(search.get('state') ?? '');
@@ -36,19 +41,17 @@ export function RequestsListPage({ view }: { view: View }) {
   const to = search.get('to') ?? '';
   const outcome = search.get('outcome') ?? '';
   const pending = search.get('pending') ?? '';
+  const drill = drillParams(search, HR_DRILL_PARAMS.requests, ['view', 'type', 'state']);
   const params = new URLSearchParams({
-    view,
     limit: '100',
+    ...drill,
+    view,
     ...(type ? { type } : {}),
     ...(state ? { state } : {}),
-    ...(from ? { from } : {}),
-    ...(to ? { to } : {}),
-    ...(outcome ? { outcome } : {}),
-    ...(pending ? { pending: 'true' } : {}),
   });
-  const extraFilters = from || to || outcome || pending;
+  const extraFilters = Object.keys(drill).length > 0;
   const q = useQuery({
-    queryKey: ['hr-requests', view, type, state, from, to, outcome, pending],
+    queryKey: ['hr-requests', view, type, state, JSON.stringify(drill)],
     queryFn: () => get<Paged<HrRequestRow>>(`/hr/requests?${params}`),
   });
   const titles: Record<View, string> = {
@@ -80,7 +83,12 @@ export function RequestsListPage({ view }: { view: View }) {
             {(from || to) && <Badge tone="blue">{t('requests.filterPeriod', { from, to })}</Badge>}
             {outcome && <Badge tone="blue">{t('requests.filterOutcome', { outcome: t(`requests.states.${outcome}`) })}</Badge>}
             {pending && <Badge tone="blue">{t('requests.filterPending')}</Badge>}
-            <Link to={view === 'queue' ? '/hr/requests' : view === 'inbox' ? '/manager/requests' : '/me/requests'} className="text-brand-700 hover:underline">
+            {(drill.decidedFrom || drill.decidedTo) && <Badge tone="blue">{t('requests.filterDecided', { from: drill.decidedFrom ?? '…', to: drill.decidedTo ?? '…' })}</Badge>}
+            {drill.activeOn && <Badge tone="blue">{t('requests.filterActiveOn', { day: drill.activeOn })}</Badge>}
+            {drill.open && <Badge tone="blue">{t('requests.filterOpen')}</Badge>}
+            {drill.pendingWith && <Badge tone="blue">{t('requests.filterPendingWith', { who: t(`requests.pendingWith.${drill.pendingWith}`, drill.pendingWith) })}</Badge>}
+            {(drill.minAgeDays || drill.maxAgeDays) && <Badge tone="blue">{t('requests.filterAge', { range: drill.maxAgeDays ? `${drill.minAgeDays ?? 0}–${drill.maxAgeDays}` : `${drill.minAgeDays}+` })}</Badge>}
+            <Link to={routeView === 'queue' ? '/hr/requests' : routeView === 'inbox' ? '/manager/requests' : '/me/requests'} className="text-brand-700 hover:underline">
               {t('requests.clearFilters')}
             </Link>
           </div>

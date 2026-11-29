@@ -15,6 +15,7 @@ export * from './schemas/misc';
 export * from './schemas/hr';
 export * from './schemas/portal';
 export * from './schemas/hrRequests';
+export * from './schemas/hrDashboard';
 export * from './schemas/attendance';
 export * from './schemas/payroll';
 export * from './schemas/performance';

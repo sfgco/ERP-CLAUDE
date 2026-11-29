@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { hrDashboardDrills, hrDrillHref, type HrRequestAgeBucket } from '@eayni/shared';
 import { get } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
@@ -13,6 +14,7 @@ interface Count {
   key: string;
   count: number;
   departmentId?: string;
+  branchId?: string | null;
 }
 interface Buckets {
   d30: number;
@@ -48,10 +50,14 @@ interface Data {
   performance: { appraisalCompletionBp: number | null; appraisalsTotal: number; appraisalsDone: number; employeesWithGoals: number; trainingsCompleted: number; promotions: number };
   secondmentsWithoutReport: number;
   probationEnding30: number;
+  recentChangesTotal: number;
   recentChanges: { _id: string; employeeId: string; type: string; at: string; effectiveDate?: string }[];
 }
 
-/** HR dashboard [HR §5]: only cards whose data exists in phase 1; attendance, appraisals and training come with their modules. */
+/**
+ * HR dashboard [HR §5]: the five groups of indicators. Every tile and every bar opens the records it counted — the
+ * links come from `hrDashboardDrills` (shared package), the same definitions the API test checks card by card.
+ */
 export function HrDashboardPage() {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
@@ -65,54 +71,56 @@ export function HrDashboardPage() {
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   if (!q.data) return <Spinner />;
   const d = q.data;
+  const drill = hrDashboardDrills(range, riyadhToday());
+  const to = hrDrillHref;
   const b = (x: Buckets) => `${x.d30} / ${x.d60} / ${x.d90}`;
   return (
     <>
       <PageHeader title={t('dash.hr.title')} subtitle={t('dash.hr.hint')} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi to="/hr/employees" label={t('dash.hr.headcount')} value={d.headcount.total} />
+        <Kpi to={to(drill.headcount)} label={t('dash.hr.headcount')} value={d.headcount.total} />
         <Kpi
-          to="/hr/requests"
+          to={to(drill.reqOpen)}
           label={t('dash.hr.openRequests')}
           value={d.requests.open}
           tone={d.requests.open ? 'amber' : 'slate'}
           hint={`${t('dash.hr.age8')}: ${d.requests.byAge.d8plus}`}
         />
         <Kpi
-          to="/hr/secondments"
+          to={to(drill.secondments)}
           label={t('dash.hr.secondmentsNoReport')}
           value={d.secondmentsWithoutReport}
           tone={d.secondmentsWithoutReport ? 'red' : 'green'}
         />
         <Kpi
-          to="/hr/employees?probation=30"
+          to={to(drill.probation)}
           label={t('dash.hr.probation30')}
           value={d.probationEnding30}
           tone="blue"
         />
         <Kpi
-          to="/hr/expiring?kind=contracts&within=90"
+          to={to(drill.contractsExpiring)}
           label={t('dash.hr.contractsExpiring')}
           value={b(d.expiring.contracts)}
           hint={t('dash.hr.bucketsHint')}
           tone="amber"
         />
         <Kpi
-          to="/hr/expiring?kind=identities&within=90"
+          to={to(drill.identitiesExpiring)}
           label={t('dash.hr.identitiesExpiring')}
           value={b(d.expiring.identities)}
           hint={t('dash.hr.bucketsHint')}
           tone="amber"
         />
         <Kpi
-          to="/hr/expiring?kind=documents&within=90"
+          to={to(drill.documentsExpiring)}
           label={t('dash.hr.documentsExpiring')}
           value={b(d.expiring.documents)}
           hint={t('dash.hr.bucketsHint')}
           tone="amber"
         />
         <Kpi
-          to="/hr/expiring?kind=documents&within=30"
+          to={to(drill.needsUpdate)}
           label={t('dash.hr.needsUpdate')}
           value={d.expiring.needsUpdate}
           hint={t('dash.hr.needsUpdateHint')}
@@ -138,32 +146,32 @@ export function HrDashboardPage() {
       </div>
       <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Kpi
-          to={`/hr/requests?view=all&from=${range.from}&to=${range.to}`}
+          to={to(drill.reqNew)}
           label={t('dash.hr.reqNew')}
           value={d.requestsByState.new}
           tone="blue"
         />
         <Kpi
-          to="/hr/requests?view=all&pending=1"
+          to={to(drill.reqPending)}
           label={t('dash.hr.reqPending')}
           value={d.requestsByState.pending}
           tone={d.requestsByState.pending ? 'amber' : 'slate'}
           hint={t('dash.hr.reqPendingHint')}
         />
         <Kpi
-          to={`/hr/requests?view=all&outcome=approved&from=${range.from}&to=${range.to}`}
+          to={to(drill.reqApproved)}
           label={t('dash.hr.reqApproved')}
           value={d.requestsByState.approved}
           tone="green"
         />
         <Kpi
-          to={`/hr/requests?view=all&outcome=rejected&from=${range.from}&to=${range.to}`}
+          to={to(drill.reqRejected)}
           label={t('dash.hr.reqRejected')}
           value={d.requestsByState.rejected}
           tone={d.requestsByState.rejected ? 'red' : 'slate'}
         />
         <Kpi
-          to="/hr/requests?view=all&state=needs_completion"
+          to={to(drill.reqNeedsCompletion)}
           label={t('dash.hr.reqNeedsCompletion')}
           value={d.requestsByState.needsCompletion}
           tone={d.requestsByState.needsCompletion ? 'amber' : 'slate'}
@@ -173,19 +181,19 @@ export function HrDashboardPage() {
       {/* Attendance cards [HR §5 second group]: absences, lateness, worked hours, missing punches, on leave today */}
       <h2 className="mt-4 text-sm font-semibold text-slate-700">{t('dash.hr.attendance')}</h2>
       <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Kpi to={`/hr/attendance?from=${range.from}&to=${range.to}&status=absent`} label={t('dash.hr.attAbsent')} value={d.attendance.absent} tone={d.attendance.absent ? 'red' : 'slate'} />
-        <Kpi to={`/hr/attendance?from=${range.from}&to=${range.to}&status=late`} label={t('dash.hr.attLate')} value={d.attendance.late} tone={d.attendance.late ? 'amber' : 'slate'} />
-        <Kpi to={`/hr/attendance?from=${range.from}&to=${range.to}`} label={t('dash.hr.attHours')} value={Math.round(d.attendance.workedMinutes / 60)} hint={`${t('attendance.overtimeApproved')}: ${Math.round(d.attendance.overtimeApprovedMinutes / 60)}`} />
-        <Kpi to={`/hr/attendance?from=${range.from}&to=${range.to}&exceptionsOnly=1`} label={t('dash.hr.attMissing')} value={d.attendance.missingPunches} tone={d.attendance.missingPunches ? 'amber' : 'slate'} />
-        <Kpi to="/hr/employees?status=on_leave" label={t('dash.hr.attOnLeave')} value={d.attendance.onLeaveToday} tone="blue" />
+        <Kpi to={to(drill.attAbsent)} label={t('dash.hr.attAbsent')} value={d.attendance.absent} tone={d.attendance.absent ? 'red' : 'slate'} />
+        <Kpi to={to(drill.attLate)} label={t('dash.hr.attLate')} value={d.attendance.late} tone={d.attendance.late ? 'amber' : 'slate'} />
+        <Kpi to={to(drill.attHours)} label={t('dash.hr.attHours')} value={Math.round(d.attendance.workedMinutes / 60)} hint={`${t('attendance.overtimeApproved')}: ${Math.round(d.attendance.overtimeApprovedMinutes / 60)}`} />
+        <Kpi to={to(drill.attMissing)} label={t('dash.hr.attMissing')} value={d.attendance.missingPunches} tone={d.attendance.missingPunches ? 'amber' : 'slate'} />
+        <Kpi to={to(drill.onLeaveToday)} label={t('dash.hr.attOnLeave')} value={d.attendance.onLeaveToday} tone="blue" />
       </div>
       {/* Performance cards [HR §5 fifth group] */}
       <h2 className="mt-4 text-sm font-semibold text-slate-700">{t('dash.hr.performance')}</h2>
       <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi to="/hr/performance" label={t('dash.hr.perfCompletion')} value={d.performance.appraisalCompletionBp === null ? '—' : `${Math.round(d.performance.appraisalCompletionBp / 100)}%`} hint={`${d.performance.appraisalsDone} / ${d.performance.appraisalsTotal}`} tone="blue" />
-        <Kpi to="/hr/performance" label={t('dash.hr.perfWithGoals')} value={d.performance.employeesWithGoals} hint={t('dash.hr.perfOf', { n: d.headcount.total })} />
-        <Kpi to="/hr/training" label={t('dash.hr.perfTrainings')} value={d.performance.trainingsCompleted} tone="green" />
-        <Kpi to="/hr/employees" label={t('dash.hr.perfPromotions')} value={d.performance.promotions} hint={t('dash.hr.recentChanges')} />
+        <Kpi to={to(drill.perfAppraisals)} label={t('dash.hr.perfCompletion')} value={d.performance.appraisalCompletionBp === null ? '—' : `${Math.round(d.performance.appraisalCompletionBp / 100)}%`} hint={`${d.performance.appraisalsDone} / ${d.performance.appraisalsTotal}`} tone="blue" />
+        <Kpi to={to(drill.perfWithGoals)} label={t('dash.hr.perfWithGoals')} value={d.performance.employeesWithGoals} hint={t('dash.hr.perfOf', { n: d.headcount.total })} />
+        <Kpi to={to(drill.perfTrainings)} label={t('dash.hr.perfTrainings')} value={d.performance.trainingsCompleted} tone="green" />
+        <Kpi to={to(drill.perfPromotions)} label={t('dash.hr.perfPromotions')} value={d.performance.promotions} hint={t('dash.hr.recentChanges')} />
       </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card title={t('dash.hr.byDepartment')}>
@@ -193,24 +201,24 @@ export function HrDashboardPage() {
             items={d.headcount.byDepartment}
             linkFor={(k) => {
               const id = d.headcount.byDepartment.find((x) => x.key === k.key)?.departmentId;
-              return id ? `/hr/employees?departmentId=${id}` : undefined;
+              return id ? to(drill.byDepartment(id)) : undefined;
             }}
           />
         </Card>
         <Card title={t('dash.hr.byBranch')}>
           <Bars
-            items={d.headcount.byBranch}
-            linkFor={(k) => {
-              const id = lk.branches.find((b) => b.nameAr === k.key)?._id;
-              return id ? `/hr/employees?branchId=${id}` : undefined;
-            }}
+            items={d.headcount.byBranch.map((x) => ({
+              key: x.branchId ? x.key : t('hr.drill.noBranch'),
+              count: x.count,
+              to: to(drill.byBranch(x.branchId ?? null)),
+            }))}
           />
         </Card>
         <Card title={t('dash.hr.byNationality')}>
           <Bars
             items={d.headcount.byNationality.map((x) => ({
               ...x,
-              to: `/hr/employees?nationality=${encodeURIComponent(x.key)}`,
+              to: to(drill.byNationality(x.key)),
             }))}
           />
         </Card>
@@ -219,15 +227,16 @@ export function HrDashboardPage() {
             items={d.headcount.byEmploymentType.map((x) => ({
               key: t(`hr.employmentTypes.${x.key}`, x.key),
               count: x.count,
-              to: `/hr/employees?employmentType=${x.key}`,
+              to: to(drill.byEmploymentType(x.key)),
             }))}
           />
         </Card>
         <Card title={t('dash.hr.byContractType')}>
           <Bars
             items={d.headcount.byContractType.map((x) => ({
-              ...x,
               key: t(`hr.contractTypes.${x.key}`, x.key),
+              count: x.count,
+              to: to(drill.byContractType(x.key)),
             }))}
           />
         </Card>
@@ -236,7 +245,7 @@ export function HrDashboardPage() {
             items={d.headcount.byStatus.map((x) => ({
               key: t(`hr.status.${x.key}`, x.key),
               count: x.count,
-              to: `/hr/employees?status=${x.key}`,
+              to: to(drill.byStatus(x.key)),
             }))}
           />
         </Card>
@@ -245,20 +254,42 @@ export function HrDashboardPage() {
             items={d.requests.byType.map((x) => ({
               key: t(`requests.types.${x.key}`, x.key),
               count: x.count,
-              to: `/hr/requests?type=${x.key}`,
+              to: to(drill.reqByType(x.key)),
             }))}
           />
-          <div className="mt-3 text-xs text-slate-500">
-            {t('dash.hr.pendingWith')}:{' '}
-            {d.requests.byPendingWith
-              .map((x) => `${t(`requests.pendingWith.${x.key}`, x.key)} ${x.count}`)
-              .join(' · ') || '—'}
-            <br />
-            {t('dash.hr.age')}: 0–2: {d.requests.byAge.d0_2} · 3–7: {d.requests.byAge.d3_7} · 8+:{' '}
-            {d.requests.byAge.d8plus}
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+            <span>{t('dash.hr.pendingWith')}:</span>
+            {d.requests.byPendingWith.length
+              ? d.requests.byPendingWith.map((x) => (
+                  <Link key={x.key} to={to(drill.reqByPendingWith(x.key === '—' ? 'none' : x.key))} className="text-brand-800 hover:underline">
+                    {t(`requests.pendingWith.${x.key}`, x.key)} <span className="tabular">{x.count}</span>
+                  </Link>
+                ))
+              : '—'}
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+            <span>{t('dash.hr.age')}:</span>
+            {(
+              [
+                ['d0_2', '0–2'],
+                ['d3_7', '3–7'],
+                ['d8plus', '8+'],
+              ] as [HrRequestAgeBucket, string][]
+            ).map(([k, label]) => (
+              <Link key={k} to={to(drill.reqByAge(k))} className="text-brand-800 hover:underline">
+                <span dir="ltr">{label}</span>: <span className="tabular">{d.requests.byAge[k]}</span>
+              </Link>
+            ))}
           </div>
         </Card>
-        <Card title={t('dash.hr.recentChanges')}>
+        <Card
+          title={t('dash.hr.recentChanges')}
+          actions={
+            <Link to={to(drill.recentChanges)} className="text-xs text-brand-700 hover:underline">
+              {t('dash.hr.allChanges', { n: d.recentChangesTotal })}
+            </Link>
+          }
+        >
           {d.recentChanges.length ? (
             <ul className="divide-y divide-slate-100 text-sm">
               {d.recentChanges.map((c) => (

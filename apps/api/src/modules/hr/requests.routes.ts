@@ -25,6 +25,7 @@ import { HrRequest } from './requests.model';
 import * as svc from './requests.service';
 
 /** States in which a request waits for someone's decision [HR §3.5 «حالات الطلب»]. */
+import { ON_STAFF, leaveActiveOnFilter, requestAgeFilter } from './dashboard.queries';
 export const PENDING_STATES = ['new', 'under_review', 'awaiting_manager', 'awaiting_hr', 'awaiting_final'];
 
 export const requestsRouter = Router();
@@ -104,6 +105,18 @@ requestsRouter.get(
     const created = riyadhDayRange(q.from, q.to);
     if (created) filter.createdAt = created;
     if (q.employeeId) filter.employeeId = q.employeeId;
+    // H4 dashboard drill-downs [HR §5]: decided in a window, on leave on a day, waiting on a party, age buckets.
+    const and: unknown[] = [...((filter.$and as unknown[] | undefined) ?? [])];
+    const decided = riyadhDayRange(q.decidedFrom, q.decidedTo);
+    if (decided) and.push({ 'decision.at': decided });
+    if (q.activeOn) {
+      const onStaff = await Employee.find({ deletedAt: null, ...ON_STAFF }).distinct('_id');
+      and.push(leaveActiveOnFilter(q.activeOn), { employeeId: { $in: onStaff } });
+    }
+    if (q.pendingWith) and.push({ pendingWith: q.pendingWith === 'none' ? null : q.pendingWith });
+    const age = requestAgeFilter(q.minAgeDays, q.maxAgeDays);
+    if (age) and.push(age);
+    if (and.length) filter.$and = and;
     const [items, total] = await Promise.all([
       HrRequest.find(filter)
         .sort({ createdAt: -1 })

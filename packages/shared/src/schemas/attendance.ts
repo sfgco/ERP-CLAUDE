@@ -149,6 +149,8 @@ export const listAttendanceDaysQuerySchema = z.object({
   status: z.enum(ATTENDANCE_DAY_STATUSES).optional(),
   /** Only days with a lateness / absence / missing punch / early leave (the dashboard's exceptions). */
   exceptionsOnly: z.coerce.boolean().optional(),
+  /** Only closed days with a missing check-in or check-out — «حالات عدم تسجيل الحضور أو الانصراف» [HR §5 ثانياً]. */
+  missingPunch: z.coerce.boolean().optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(500).default(50),
 });

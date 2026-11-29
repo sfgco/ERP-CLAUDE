@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
+import { HR_DRILL_PARAMS } from '@eayni/shared';
+import { DrillNotice, drillParams } from './_drill';
 import {
   EMPLOYEE_STATUSES,
   EMPLOYMENT_TYPES,
@@ -77,11 +79,20 @@ export function EmployeesPage() {
   const [q, setQ] = useState('');
   const [dept, setDept] = useState(search.get('departmentId') ?? '');
   const [status, setStatus] = useState(search.get('status') ?? '');
-  const probation = search.get('probation'); // review H5: HR dashboard drill-down
-  // HR §5 أولاً drill-downs: «بحسب الفرع / الجنسية / نوع التوظيف» arrive as URL filters.
-  const branchId = search.get('branchId') ?? '';
-  const nationality = search.get('nationality') ?? '';
-  const employmentType = search.get('employmentType') ?? '';
+  const probation = search.get('probation') ?? search.get('probationWithinDays'); // review H5: HR dashboard drill-down
+  // HR §5 drill-downs arrive as URL filters and go to the API unchanged (branch, nationality, employment or contract
+  // type, with goals, on staff…); department and status stay editable in the two selects.
+  const drill = drillParams(search, HR_DRILL_PARAMS.employees, ['departmentId', 'status', 'probationWithinDays']);
+  const drillLabel = [
+    drill.branchId && lk.branches.find((b) => b._id === drill.branchId)?.nameAr,
+    drill.noBranch && t('hr.drill.noBranch'),
+    drill.nationality,
+    drill.employmentType && t(`hr.employmentTypes.${drill.employmentType}`, drill.employmentType),
+    drill.contractType && t(`hr.contractTypes.${drill.contractType}`, drill.contractType),
+    drill.withGoals && t('hr.drill.withGoals'),
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
   const [temp, setTemp] = useState<{ email: string; password: string }>();
@@ -91,12 +102,10 @@ export function EmployeesPage() {
     ...(dept ? { departmentId: dept } : {}),
     ...(status ? { status } : {}),
     ...(probation ? { probationWithinDays: probation } : {}),
-    ...(branchId ? { branchId } : {}),
-    ...(nationality ? { nationality } : {}),
-    ...(employmentType ? { employmentType } : {}),
+    ...drill,
   });
   const list = useQuery({
-    queryKey: ['employees', q, dept, status, probation, branchId, nationality, employmentType],
+    queryKey: ['employees', q, dept, status, probation, JSON.stringify(drill)],
     queryFn: () => get<Paged<EmployeeRow>>(`/hr/employees?${params}`),
   });
   const form = useForm<NewEmployee>({
@@ -162,6 +171,7 @@ export function EmployeesPage() {
             </Link>
           </Alert>
         )}
+        <DrillNotice active={!!drillLabel} label={drillLabel} clearTo="/hr/employees" />
         <div className="mb-3 grid gap-2 sm:grid-cols-3">
           <Input placeholder={t('hr.searchHint')} value={q} onChange={(e) => setQ(e.target.value)} />
           <Select value={dept} onChange={(e) => setDept(e.target.value)}>

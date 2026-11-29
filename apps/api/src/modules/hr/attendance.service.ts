@@ -811,6 +811,8 @@ export interface DaysFilter {
   to?: string;
   status?: string;
   exceptionsOnly?: boolean;
+  /** Closed days with a missing check-in or check-out (what `summarizeDays().missingPunchDays` counts). */
+  missingPunch?: boolean;
   departmentId?: string;
   branchId?: string;
 }
@@ -821,6 +823,7 @@ export function daysQuery(f: DaysFilter): FilterQuery<unknown> {
   if (f.status) q.status = f.status;
   if (f.departmentId) q.departmentId = f.departmentId;
   if (f.branchId) q.branchId = f.branchId;
+  if (f.missingPunch) Object.assign(q, { status: { $in: ['missing_in', 'missing_out'] }, final: true });
   if (f.exceptionsOnly)
     q.$or = [
       { status: { $in: ['late', 'absent', 'missing_in', 'missing_out'] } },
@@ -863,11 +866,13 @@ export function summarizeDays(days: Pick<AttendanceDayDoc, 'status' | 'scheduled
 }
 
 /** Make sure every on-duty employee has computed rows for a window (reports over days nobody opened yet). */
+/** Longest window the days list and the dashboard cover (the dashboard's «آخر 90 يوماً» plus the month edges). */
+export const MAX_DAYS_WINDOW = 92;
 export async function ensureDaysComputed(employeeIds: unknown[], from: string, to: string, now = new Date()): Promise<void> {
   const ctx = await computeCtx();
   const today = riyadhDate(now);
   const end = to > today ? today : to;
-  const days = daysBetween(from, end, 62);
+  const days = daysBetween(from, end, MAX_DAYS_WINDOW);
   const employees = await Employee.find({ _id: { $in: employeeIds }, deletedAt: null });
   for (const e of employees) {
     const have = new Set(

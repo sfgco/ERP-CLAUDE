@@ -18,6 +18,7 @@ import { seedEmployeeReports } from './seedEmployeeReports';
 import { seedSales } from './seedSales';
 import { seedH3a } from './seedH3a';
 import { seedH3b } from './seedH3b';
+import { seedH4 } from './seedH4';
 
 /**
  * The seed carries a default admin password and sample data. It may only ever run against the local
@@ -126,8 +127,10 @@ export async function seed(): Promise<{
   const h3a = await seedH3a();
   // Recruitment and end of service samples (H3b): they read the departments, the employees and the H3a payroll.
   const h3b = await seedH3b();
+  // Dashboard samples (H4): the cards the earlier seeds leave at zero [HR §5].
+  const h4 = await seedH4();
   logger.info(
-    { attendance, requests, tasks, tickets, news, reports, salesData, h3a, h3b },
+    { attendance, requests, tasks, tickets, news, reports, salesData, h3a, h3b, h4 },
     'sample HR requests, tasks, tickets, news, reports and sales data',
   );
   return { adminEmail, adminPassword, sampleEmployees: hr.created, sampleLogins: hr.logins, samplePassword };

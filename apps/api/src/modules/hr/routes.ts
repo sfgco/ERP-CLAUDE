@@ -26,6 +26,7 @@ import { recordAudit } from '../../core/audit/service';
 import { Department, Position, Unit } from '../../core/org/model';
 import { Contract, Custody, Employee } from './model';
 import * as hr from './service';
+import { ON_STAFF, contractTypeEmployeeIds, goalEmployeeIds, probationEndingEmployeeIds } from './dashboard.queries';
 
 export const hrRouter = Router();
 
@@ -121,24 +122,26 @@ hrRouter.get(
     if (q.managerId) filter.directManagerId = q.managerId;
     if (q.nationality) filter.nationality = q.nationality;
     if (q.employmentType) filter.employmentType = q.employmentType;
-    if (q.probationWithinDays) {
-      const now = new Date();
-      const ids = await Contract.find({
-        status: { $in: ['active', 'renewing'] },
-        probationEndDate: { $gte: now, $lte: new Date(now.getTime() + q.probationWithinDays * 86_400_000) },
-      }).distinct('employeeId');
-      filter._id = { $in: ids };
-    }
-    if (q.q)
-      filter.$and = [
-        {
-          $or: [
-            { fullNameAr: new RegExp(q.q, 'i') },
-            { employeeNumber: new RegExp(q.q, 'i') },
-            { workEmail: new RegExp(q.q, 'i') },
-          ],
-        },
-      ];
+    // H4 dashboard drill-downs [HR §5]: the same queries the dashboard counts with (dashboard.queries.ts).
+    if (q.onStaff && !q.status) Object.assign(filter, ON_STAFF);
+    if (q.noBranch) filter.branchId = null;
+    const idSets: unknown[][] = [];
+    if (q.probationWithinDays) idSets.push(await probationEndingEmployeeIds(q.probationWithinDays));
+    if (q.contractType) idSets.push(await contractTypeEmployeeIds(q.contractType));
+    if (q.withGoals) idSets.push(await goalEmployeeIds());
+    const idClauses = idSets.map((ids) => ({ _id: { $in: ids } }));
+    const searchClause = q.q
+      ? [
+          {
+            $or: [
+              { fullNameAr: new RegExp(q.q, 'i') },
+              { employeeNumber: new RegExp(q.q, 'i') },
+              { workEmail: new RegExp(q.q, 'i') },
+            ],
+          },
+        ]
+      : [];
+    if (idClauses.length || searchClause.length) filter.$and = [...idClauses, ...searchClause];
     const [docs, total] = await Promise.all([
       Employee.find(filter)
         .sort({ fullNameAr: 1 })
@@ -279,7 +282,8 @@ hrRouter.get(
       'secondment.destination': { $ne: null },
       ...(await hr.employeeScopeFilter(req.authz!, req.auth.user)),
     };
-    if (req.query.missingReport === 'true') filter['secondment.reportedAt'] = null;
+    // «انتدابات بلا تقرير» is the dashboard card's list: files still on staff, the same population it counts [HR §5].
+    if (req.query.missingReport === 'true') Object.assign(filter, { 'secondment.reportedAt': null, ...ON_STAFF });
     const docs = await Employee.find(filter)
       .select('employeeNumber fullNameAr departmentId status secondment secondmentHistory')
       .sort({ 'secondment.endDate': -1 })

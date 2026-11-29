@@ -6,17 +6,19 @@ import { usePrefs } from '@/lib/preferences';
 import { Badge, Card, EmptyState, PageHeader, QueryError, Spinner, Table, Td } from '@/shared/ui';
 import { useHrLookups } from './_data';
 
-type Kind = 'contracts' | 'identities' | 'documents';
+type Kind = 'contracts' | 'identities' | 'documents' | 'expired';
 interface Row {
   employeeId: string;
   fullNameAr: string;
   employeeNumber: string;
   departmentId?: string;
+  kind?: Kind;
   titleAr: string;
   expiryDate: string;
   daysLeft: number;
 }
-const KINDS: Kind[] = ['contracts', 'identities', 'documents'];
+/** `expired` = «المستندات التي تحتاج إلى تحديث» [HR §5 ثالثاً]: identities and documents already past their expiry. */
+const KINDS: Kind[] = ['contracts', 'identities', 'documents', 'expired'];
 const WINDOWS = [30, 60, 90];
 
 /** Drill-down behind the HR expiry cards (go-live review H5): what expires, for whom, and when. */
@@ -52,7 +54,7 @@ export function ExpiringPage() {
                 </button>
               ))}
             </div>
-            <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs">
+            <div className={`flex rounded-lg border border-slate-200 p-0.5 text-xs ${kind === 'expired' ? 'hidden' : ''}`}>
               {WINDOWS.map((w) => (
                 <button
                   key={w}
@@ -72,7 +74,7 @@ export function ExpiringPage() {
         ) : q.isLoading ? (
           <Spinner />
         ) : !q.data?.items.length ? (
-          <EmptyState title={t('hr.expiring.empty')} />
+          <EmptyState title={t(kind === 'expired' ? 'hr.expiring.emptyExpired' : 'hr.expiring.empty')} />
         ) : (
           <Table
             head={[
@@ -96,12 +98,12 @@ export function ExpiringPage() {
                 </Td>
                 <Td className="text-xs">{lk.deptName(r.departmentId)}</Td>
                 <Td dir="auto" className="text-xs">
-                  {kind === 'identities' ? t(`hr.identityTypes.${r.titleAr}`, r.titleAr) : r.titleAr}
+                  {(r.kind ?? kind) === 'identities' ? t(`hr.identityTypes.${r.titleAr}`, r.titleAr) : r.titleAr}
                 </Td>
                 <Td className="tabular text-xs">{formatDate(r.expiryDate)}</Td>
                 <Td>
                   <Badge tone={tone(r.daysLeft)}>
-                    {t('hr.expiring.inDays', { days: Math.max(r.daysLeft, 0) })}
+                    {r.daysLeft < 0 ? t('hr.expiring.expiredDays', { days: -r.daysLeft }) : t('hr.expiring.inDays', { days: r.daysLeft })}
                   </Badge>
                 </Td>
               </tr>

@@ -221,6 +221,11 @@ performanceRouter.get(
     const f: Record<string, unknown> = {};
     if (q.cycleId) f.cycleId = q.cycleId;
     if (q.state) f.state = q.state;
+    // H4 dashboard drill-down [HR §5 خامساً]: the open cycles' appraisals, and the completed ones among them.
+    if (q.openCycles) {
+      f.cycleId = { $in: (await AppraisalCycle.find({ state: 'open' }).select('_id').lean()).map((c) => c._id) };
+      if (!q.state) f.state = q.done ? { $in: ['approved', 'acknowledged'] } : { $ne: 'cancelled' };
+    }
     if (q.view === 'team') f.managerUserId = user._id;
     else {
       const ids = await scopedEmployeeIds(req, q.employeeId);

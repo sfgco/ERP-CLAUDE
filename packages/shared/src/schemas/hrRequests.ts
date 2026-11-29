@@ -236,6 +236,16 @@ export const listHrRequestsQuerySchema = z.object({
   from: riyadhDaySchema.optional(),
   to: riyadhDaySchema.optional(),
   employeeId: objectIdSchema.optional(),
+  /** Decision date window (Riyadh days) — «المعتمدة» / «المرفوضة» are counted by the day they were decided [HR §5]. */
+  decidedFrom: riyadhDaySchema.optional(),
+  decidedTo: riyadhDaySchema.optional(),
+  /** Approved leave covering this Riyadh day — «عدد الموظفين في إجازة» [HR §5 أولاً]. */
+  activeOn: riyadhDaySchema.optional(),
+  /** Who the request waits on now — the dashboard's «بانتظار» breakdown. */
+  pendingWith: z.string().trim().max(30).optional(),
+  /** Whole days since submission — the dashboard's age buckets. */
+  minAgeDays: z.coerce.number().int().min(0).max(3650).optional(),
+  maxAgeDays: z.coerce.number().int().min(0).max(3650).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(200).default(25),
 });

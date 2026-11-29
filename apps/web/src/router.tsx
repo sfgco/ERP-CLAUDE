@@ -43,6 +43,7 @@ import { ManagerDashboardPage } from './pages/dashboards/ManagerDashboardPage';
 import { HrDashboardPage } from './pages/dashboards/HrDashboardPage';
 import { ExportPage } from './pages/hr/ExportPage';
 import { ExpiringPage } from './pages/hr/ExpiringPage';
+import { JobChangesPage } from './pages/hr/JobChangesPage';
 import { RouteError } from './shared/layout/RouteError';
 import { SalesHomePage } from './pages/sales/SalesHomePage';
 import { CustomersPage } from './pages/sales/CustomersPage';
@@ -194,6 +195,7 @@ export const router = createBrowserRouter([
                   { path: '/hr/dashboard', element: <HrDashboardPage /> },
                   { path: '/hr/export', element: <ExportPage /> },
                   { path: '/hr/expiring', element: <ExpiringPage /> },
+                  { path: '/hr/changes', element: <JobChangesPage /> },
                   { path: '/hr/employees', element: <EmployeesPage /> },
                   { path: '/hr/employees/:id', element: <EmployeePage /> },
                   { path: '/hr/secondments', element: <SecondmentsPage /> },
