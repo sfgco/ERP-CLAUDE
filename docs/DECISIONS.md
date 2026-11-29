@@ -491,6 +491,7 @@ The end-of-service reasons list in `HR_H3B_LEGAL.md` E1 supersedes the short Q9 
 8. **The pregnancy record** is a sensitive field of the employee file (`EMPLOYEE_SENSITIVE_FIELDS` gained `pregnancy`): HR edits it on the file's «إنهاء الخدمة» tab; department managers and Finance never see it; the employee sees her own. A maternity leave approved for a later day counts as a known pregnancy.
 9. **CSV import of applicants** is parsed in the browser (header row = the API field names) and validated row by row on the server; the result names the rejected rows and why.
 10. **Offer salary data** is stripped for department managers and the executive sees it (approver above the thresholds); applicant identity numbers are encrypted, shown to HR through a separate audited endpoint.
+11. **Owner review 2026-11-29 of `legal.service.ts`:** art. 80(7) consecutive absence is bridged only by non-working days (weekly rest per the employee's schedule, official holidays) and the warning day comes from the run that qualifies; art. 87 limits are calendar months (6 / 3), and **the limit day itself counts as inside the limit** (owner confirmed 2026-11-29); art. 85 gives ⅓ at exactly 5 years, in exact thirds on calendar anniversaries; 29 February dates fall on 1 March in non-leap years.
 
 Test counts after H3b: API 262 → **290** (`hr-h3b.test.ts` 28 tests, one per rule group of `docs/HR_H3B_LEGAL.md`), web 63 → **76** (label parity for 14 new enums, department rows for `/hr/recruitment`, `/hr/offboarding`, `/finance/settlements`).
 
