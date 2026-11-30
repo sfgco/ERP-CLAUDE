@@ -583,11 +583,27 @@ Owner decision: the whole repository uses **pnpm** instead of npm. Built on `inf
 - **A plan file is claimed only when it changes (owner walk 2026-11-30):** a new version keeps reading the file of the version it came from, and any Marketing manager may edit a draft whose file a colleague uploaded. The edit dialog sends a file id only after a new upload.
 - **Status of a shared event (owner walk 2026-11-30, narrows §17 for shared events):** every member of the three departments sees a shared event, so the rule "participants may set status" does not apply to it. Its status is changed only by its organizer, a manager of the responsible department or an all-scope user; others get 403. Plain events keep §17.
 - **«إضافة مهمة» on a shared event (owner walk 2026-11-30):** shown only to users who can open the Marketing task calendar. Sales and «التنمية» members see the linked tasks but add theirs from their own task screens.
-- **Open — video files [MKT §15.6]:** the platform file store accepts PDF, images, Excel, Word and CSV up to 25 MB. Videos are not accepted. Accepting them is a platform decision (size limit, storage cost, preview); say the limit you want and it is added in M3 with the asset library.
+- **Video files [MKT §15.6] — settled provisionally 2026-11-30, see «Owner instruction 2026-11-30» below.**
 - **Visual check by the owner:** the owner walked every screen of `docs/MARKETING.md` with the four sample logins on 2026-11-30; the findings are fixed in `73af46d`. «إلغاء المناسبة» on a shared event is shown to its organizer, a manager of the responsible department and an all-scope user, as the API allows.
 - **M1 approved by the owner on 2026-11-30** and merged into `main` fast-forward. M2 (expenses, procurement tickets, thin Finance and Procurement stages) starts only after the owner approves its scope checklist.
 
 ---
+
+### Owner instruction 2026-11-30 — finish Marketing without stopping
+After M1 was merged the owner asked for M2, M3 and M4 one after another, each on its own branch (`marketing-m2` from `main`, `marketing-m3` from m2, `marketing-m4` from m3), pushed with CI green and reported, **not merged** until the owner walks all three. Open questions take the recommendation of `docs/MARKETING_PLAN.md` §10 and are **«مؤقت حتى اعتماد المالك»** (provisional until the owner approves). Standing answers:
+- **Password manager name (Q1) — مؤقت:** stays free text typed on the account screen; no list, nothing in the repository.
+- **Customer app and install tracking (Q2) — مؤقت:** only the ERP side is built, behind the adapter seam (option a). What needs the app itself — targeted notifications (MKT-02), the in-app referral program (MKT-05), targeted push — stays a seam and is not built.
+- **Video files [MKT §15.6] — مؤقت:** videos are accepted with a size limit kept in settings; the default is chosen in M3 to fit the file store and is marked provisional.
+
+### M2 implementation notes (branch `marketing-m2`) — مؤقت حتى اعتماد المالك
+- **One record, reserved numbers (Q4a):** an expense is `FRQ-YYYY-#####`, a procurement ticket `PRQ-YYYY-#####`; both are Marketing records that Finance and Procurement act on in thin stages (the Sales method). The number never changes.
+- **Who sends (Q6a):** staff create «جديد»; only the Marketing manager sends to Finance / Procurement. A manager's own request still needs the Finance manager, who is never the requester or the sender (FIN §12).
+- **Labels (Q3a):** Marketing sees MKT §8.2 / §10.2 labels; Finance sees the FIN §5 label of the same state. «يحتاج استكمال بيانات» is added to the expense states (FIN §5 has it, MKT §8.2 does not).
+- **Amounts (golden rule 5):** Marketing types the requested amount only. The approved amount and the paid amount are Finance's; «المصروف الفعلي» counts «تم الصرف» only. A ticket's amount is the quote Finance approved and counts as «ملتزم به», not as spent (the supplier invoice is PRC §6 / FIN, not built here).
+- **Ticket receipt:** «تم التسليم» is the last state of MKT §10.2; Marketing's confirmation is recorded on the ticket (who, when, note) and closes it without a tenth state.
+- **Finance return on a ticket** goes back to Procurement («قيد المراجعة») with the reason, since the quotes are Procurement's.
+- **Lists — provisional:** `marketing.expenseTypes` and `marketing.procurementTypes` (the spec says «نوع الطلب» without values); the Marketing manager edits them.
+- **CAC until M3:** paid expenses ÷ «عدد العملاء من الترويج» typed or imported in the analysis form for the same month and scope; shown as «لا توجد بيانات» when either side is missing.
 
 ## Still open (ask before building)
 Everything in the "Open decisions" section of `CLAUDE.md` that is not settled above, notably: accounting depth / general ledger, ZATCA route and wave, financial authority matrix and monthly cut-off, customer app and company portal, offline support for field staff, discount limits, points and rewards policy, certificate weight criterion, impact factors, organization-type list (SAL §4.1 vs CS §6.8). Finance-stage state labels are settled (§25 Q3).
