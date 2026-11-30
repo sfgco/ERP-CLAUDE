@@ -33,7 +33,7 @@ import { logEvent } from './service';
 
 const COMPUTED_CONTENT: Record<string, string | null> = { 'content.all': null, 'content.photo': 'photo', 'content.video': 'video', 'content.reel': 'reel' };
 /** Metrics whose figures need a later slice; the card says so instead of showing a zero. */
-const PENDING_SLICE: Record<string, string> = { 'leads.to_sales': 'M3', 'expenses.paid': 'M2', cac: 'M3' };
+const PENDING_SLICE: Record<string, string> = { 'leads.to_sales': 'M3' };
 
 // ------------------------------------------------------------------------------------------------
 // Metric definitions [MKT §4, §12.2, §15.9]
@@ -291,6 +291,8 @@ function cardLink(m: Metric, period: string, scope: Scope): string | null {
   if (m.computeKey === 'campaigns.executed') return `/marketing/campaigns${qs({ period, projectId })}`;
   if (m.computeKey === 'plan.operating_adherence') return `/marketing/plans${qs({ kind: 'operating', year: period.slice(0, 4) })}`;
   if (m.computeKey === 'plan.content_adherence') return `/marketing/plans${qs({ kind: 'content_month', year: period.slice(0, 4), month: String(Number(period.slice(5))) })}`;
+  // «المصروفات التسويقية» and CAC open the expenses Finance paid in that month — the same total as the card.
+  if (m.computeKey === 'expenses.paid' || m.computeKey === 'cac') return `/marketing/expenses${qs({ paidPeriod: period, state: 'paid', projectId, campaignId: scope.campaignId })}`;
   if (m.computeKey && PENDING_SLICE[m.computeKey]) return null;
   if (projectId) return `/marketing/projects/${projectId}${qs({ tab: 'analysis', period })}`;
   return `/marketing/reports${qs({ report: 'marketing.report.target_vs_actual', from: period, to: period })}`;

@@ -1,6 +1,6 @@
 # MKT coverage — every bullet of `docs/SPECS.md` `# MKT — التسويق` → where it lives → the test that proves it
 
-**Status after M1 (2026-11-30):** ✅ built and tested · 🟡 built in part, the row says what is missing · 🔜 a later slice. The owner walked every screen of `docs/MARKETING.md` with the four sample logins on 2026-11-30 and approved M1 (DECISIONS §25); a 🟡 row now only means the part named in the row is still missing.
+**Status after M2 (2026-11-30, branch `marketing-m2`, not merged — M2 screens not yet walked by the owner):** ✅ built and tested · 🟡 built in part, the row says what is missing · 🔜 a later slice. The owner walked every screen of `docs/MARKETING.md` with the four sample logins on 2026-11-30 and approved M1 (DECISIONS §25); a 🟡 row now only means the part named in the row is still missing.
 
 Rule: nothing is dropped silently. A row that is not built yet names its slice or what it waits for. Spec text is verbatim. Slices (MKT §16, `docs/MARKETING_PLAN.md` §9): M1 projects, plans, tasks, shared calendar, reports, KPIs · M2 expenses, procurement tickets, approvals · M3 campaign tracking, leads, content analysis · M4 content scheduling, social integration, referral. Questions Q1–Q18 are in `docs/MARKETING_PLAN.md` §10.
 
@@ -12,8 +12,8 @@ Status legend: ✅ built · 🔜 planned slice · ⏸ waits for an owner answer 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §1 | بناء الوعي بإعادة التدوير وتعزيز العلامة التجارية «عيني»، وزيادة تحميلات التطبيق وطلبات الجمع وعقود الشركات، من خلال تنفيذ أنشطة وحملات تسويقية قابلة للقياس، مع متابعة تكاليف الاستقطاب وقياس العائد من الأنشطة التسويقية. | Purpose statement; measurable activities = campaigns with KPIs and the dashboard (`/marketing/dashboard`). Acquisition cost and return need M2 / M3 | `marketing-m1.test.ts` «the example of MKT §13» | 🟡 M1 — CAC and return with M2 / M3 |
-| §1 | يهدف النظام إلى تنظيم أعمال قسم التسويق وربطها بالمبيعات والتنمية والمشتريات والمالية، وتوفير لوحة متابعة موحدة للمشاريع والحملات والميزانيات ومؤشرات الأداء. | Projects, campaigns, plans and KPIs in one module with one dashboard; links to Sales and «التنمية» through the shared calendar, to Finance and Procurement in M2 | `marketing-m1.test.ts` «a shared event is visible to the three departments only» | 🟡 M1 — Finance / Procurement links M2 |
+| §1 | بناء الوعي بإعادة التدوير وتعزيز العلامة التجارية «عيني»، وزيادة تحميلات التطبيق وطلبات الجمع وعقود الشركات، من خلال تنفيذ أنشطة وحملات تسويقية قابلة للقياس، مع متابعة تكاليف الاستقطاب وقياس العائد من الأنشطة التسويقية. | Purpose statement; measurable activities = campaigns with KPIs and the dashboard (`/marketing/dashboard`). Acquisition cost and return need M2 / M3 | `marketing-m1.test.ts` «the example of MKT §13» | 🟡 M2 — spend and CAC built; attribution and return M3 |
+| §1 | يهدف النظام إلى تنظيم أعمال قسم التسويق وربطها بالمبيعات والتنمية والمشتريات والمالية، وتوفير لوحة متابعة موحدة للمشاريع والحملات والميزانيات ومؤشرات الأداء. | Projects, campaigns, plans and KPIs in one module with one dashboard; links to Sales and «التنمية» through the shared calendar, to Finance and Procurement in M2 | `marketing-m1.test.ts` «a shared event is visible to the three departments only» | ✅ M1 + M2 |
 
 ## §2 آلية العمل (Workflow)
 
@@ -31,7 +31,7 @@ Status legend: ✅ built · 🔜 planned slice · ⏸ waits for an owner answer 
 | §2.5 | إدارة حسابات التواصل الاجتماعي والرد على التعليقات والاستفسارات بالتنسيق مع قسم خدمة العملاء. | — | — | 🔜 M4 — replies need the CS unified inbox (CS §6.4) |
 | §2.6 | متابعة أداء كل حملة، وإعداد تقرير تحليلي خلال 7 أيام من تاريخ انتهائها. | `reportDueAt` = end + `marketing.campaignReportDays` (7 calendar days, Q15); job `marketing.campaigns.reports` raises the task and the overdue notice; `modules/marketing/service.ts` `submitCampaignReport`; per-campaign results in the project analysis tab | `marketing-m1.test.ts` «when a campaign ends the owner gets a report task once» | ✅ M1 |
 | §2.7 | اعتماد المواد التسويقية قبل النشر، والتحقق من توافقها مع الهوية البصرية المعتمدة. | — | — | 🔜 M3 — Q11 |
-| §2.8 | متابعة الميزانية والمصاريف التسويقية وربطها بالمشاريع والحملات ذات العلاقة. | — | — | 🔜 M2 |
+| §2.8 | متابعة الميزانية والمصاريف التسويقية وربطها بالمشاريع والحملات ذات العلاقة. | Expenses linked to a project and optionally a campaign (`MktExpense`), budget report per project, spend card on the dashboard | `marketing-m2.test.ts` «the whole cycle on one record and one number», «rejection needs a reason…», «monthly report against the budget» | ✅ M2 |
 
 ## §3 المتطلبات الوظيفية (Functional Requirements)
 
@@ -40,7 +40,7 @@ Status legend: ✅ built · 🔜 planned slice · ⏸ waits for an owner answer 
 | §3 | MKT-01 — تتبع مصدر تحميل التطبيق والتسجيل باستخدام UTM أو رمز ترويجي — عالية | — | — | 🔜 M3 — Q2 |
 | §3 | MKT-02 — إرسال إشعارات ورسائل مستهدفة حسب شريحة العميل — عالية | — | — | 🔜 M4 — waits for the customer app decision (Q2) |
 | §3 | MKT-03 — توفير دليل الهوية البصرية ومكتبة للمواد التسويقية المعتمدة — متوسطة | — | — | 🔜 M3 — Q18 |
-| §3 | MKT-04 — توفير لوحة متابعة لأداء الحملات والميزانية المصروفة — متوسطة | `/marketing/dashboard` (campaign and content cards, per-project lines); «الميزانية المصروفة» card shows «لا توجد بيانات» until expenses exist | `marketing-m1.test.ts` «the example of MKT §13» | 🟡 M1 — budget spent M2 |
+| §3 | MKT-04 — توفير لوحة متابعة لأداء الحملات والميزانية المصروفة — متوسطة | `/marketing/dashboard` (campaign and content cards, per-project lines); «الميزانية المصروفة» = card «المصروفات التسويقية» (paid by Finance) and the budget report | `marketing-m2.test.ts` «monthly report against the budget» | ✅ M2 |
 | §3 | MKT-05 — توفير برنامج إحالة داخل التطبيق (ادعُ صديقاً) — متوسطة | — | — | 🔜 M4 — waits for the customer app decision (Q2) |
 | §3 | MKT-06 — توفير أداة لجدولة ونشر المحتوى — منخفضة | — | — | 🔜 M4 |
 
@@ -49,7 +49,7 @@ Status legend: ✅ built · 🔜 planned slice · ⏸ waits for an owner answer 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
 | §4 | يجب أن يتيح النظام إضافة المؤشرات وتحديد مستهدفاتها من مدير القسم، مع إمكانية تعديلها حسب الخطة التسويقية المعتمدة. | `mktMetricDefinitions` + `mktTargets` (append-only versions); `modules/marketing/analysis.service.ts` `createMetric`, `setTarget`, `withdrawTarget`; `/marketing/kpi` | `marketing-m1.test.ts` «targets are append-only versions»; `marketing-m1.test.ts` «the manager designs the analysis form per project» | ✅ M1 |
-| §4 | تكلفة اكتساب العميل (CAC) — تكلفة الحملات ÷ عدد العملاء الجدد الناتجين عنها — يُحدد حسب الميزانية — شهري | — | — | 🔜 M2 — customers from attribution M3 |
+| §4 | تكلفة اكتساب العميل (CAC) — تكلفة الحملات ÷ عدد العملاء الجدد الناتجين عنها — يُحدد حسب الميزانية — شهري | `computedMetric` `cac` = paid expenses ÷ «عدد العملاء من الترويج» of the same month and scope; «لا توجد بيانات» when either is missing | `marketing-m2.test.ts` «monthly report against the budget» | 🟡 M2 — customers are typed / imported until attribution (M3) |
 | §4 | التحميلات الجديدة — عدد التحميلات الجديدة من المتاجر — يُحدد في الخطة السنوية — شهري | — | — | 🔜 M3 — manual / imported until the app is connected (Q2) |
 | §4 | التحويل من تحميل إلى أول طلب — عدد المستخدمين الذين نفذوا أول طلب ÷ التحميلات المؤهلة للقياس × 100 — 30% فأعلى — شهري | — | — | 🔜 M3 — manual / imported until the app is connected (Q2) |
 | §4 | معدل التفاعل — إجمالي التفاعلات ÷ المشاهدات × 100 — 3% فأعلى — شهري | Formula metric `engagement_rate` = (likes + comments + shares + saves) ÷ views; spec target 3% as default; `modules/marketing/analysis.service.ts` `buildCards` | `marketing-m1.test.ts` «actuals: typed and imported numbers are never mixed»; `marketing-m1.test.ts` «staff add content, only the manager marks it published» | ✅ M1 |
@@ -65,12 +65,12 @@ Status legend: ✅ built · 🔜 planned slice · ⏸ waits for an owner answer 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §5 | يتيح النظام إنشاء التقارير التالية: | `modules/marketing/reports.ts`: export resources `marketing.report.*` on the core export builder; `/marketing/reports` | `marketing-m1.test.ts` «reports run on the export builder» | 🟡 M1 — six of nine; expenses M2, campaign results and leads M3 |
+| §5 | يتيح النظام إنشاء التقارير التالية: | `modules/marketing/reports.ts`: export resources `marketing.report.*` on the core export builder; `/marketing/reports` | `marketing-m1.test.ts` «reports run on the export builder» | 🟡 M2 — seven of nine; campaign results and leads M3 |
 | §5 | الخطة التسويقية السنوية. | `modules/marketing/reports.ts` `marketing.report.annual_plan` | `marketing-m1.test.ts` «reports run on the export builder»; `marketing-notifications.test.ts` «the nine reports of MKT §5» | ✅ M1 |
 | §5 | تقويم المحتوى الشهري. | `modules/marketing/reports.ts` `marketing.report.content_calendar` | `marketing-m1.test.ts` «reports run on the export builder»; `marketing-notifications.test.ts` «the nine reports of MKT §5» | ✅ M1 |
 | §5 | تقرير أداء شهري لكل حملة. | `modules/marketing/reports.ts` `marketing.report.campaign_monthly` | `marketing-m1.test.ts` «reports run on the export builder»; `marketing-notifications.test.ts` «the nine reports of MKT §5» | ✅ M1 |
 | §5 | تقرير أداء لكل منصة تسويقية. | `modules/marketing/reports.ts` `marketing.report.platform` | `marketing-m1.test.ts` «reports run on the export builder»; `marketing-notifications.test.ts` «the nine reports of MKT §5» | ✅ M1 |
-| §5 | تقرير المصروفات والميزانية. | — | — | 🔜 M2 — Q9 |
+| §5 | تقرير المصروفات والميزانية. | Export resource `marketing.report.expenses_budget` (`reports.ts`) + the on-screen report | `marketing-m2.test.ts` «monthly report against the budget» | ✅ M2 |
 | §5 | تقرير التحميلات والعملاء الجدد والطلبات الناتجة عن الحملات. | — | — | 🔜 M3 |
 | §5 | تقرير المحتوى المنشور حسب النوع والمنصة. | `modules/marketing/reports.ts` `marketing.report.content_by_type_platform` | `marketing-m1.test.ts` «reports run on the export builder»; `marketing-notifications.test.ts` «the nine reports of MKT §5» | ✅ M1 |
 | §5 | تقرير مقارنة المستهدف بالنتائج الفعلية. | `modules/marketing/reports.ts` `marketing.report.target_vs_actual` | `marketing-m1.test.ts` «reports run on the export builder»; `marketing-notifications.test.ts` «the nine reports of MKT §5» | ✅ M1 |
@@ -121,23 +121,23 @@ Status legend: ✅ built · 🔜 planned slice · ⏸ waits for an owner answer 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §8 | إنشاء صفحة باسم «المصروفات» تحتوي على بوكس لإضافة طلب مصروف جديد، وربطه بالمشروع أو الحملة التسويقية. | — | — | 🔜 M2 |
-| §8.1 | رقم الطلب (تلقائي). | — | — | 🔜 M2 |
-| §8.1 | اسم المشروع أو الحملة. | — | — | 🔜 M2 |
-| §8.1 | نوع الطلب. | — | — | 🔜 M2 |
-| §8.1 | وصف المحتوى أو الغرض من المصروف. | — | — | 🔜 M2 |
-| §8.1 | المبلغ المطلوب. | — | — | 🔜 M2 |
-| §8.1 | المرفقات وعروض الأسعار إن وجدت. | — | — | 🔜 M2 |
-| §8.1 | اسم مقدم الطلب. | — | — | 🔜 M2 |
-| §8.1 | تاريخ الطلب. | — | — | 🔜 M2 |
-| §8.1 | حالة الطلب. | — | — | 🔜 M2 |
-| §8.2.1 | يقوم موظف التسويق بإضافة طلب المصروف وإرفاق المستندات. | — | — | 🔜 M2 |
-| §8.2.2 | يُرسل إشعار إلى قسم المالية لمراجعة الطلب. | — | — | 🔜 M2 |
-| §8.2.3 | يقوم قسم المالية بالموافقة أو الرفض مع توضيح السبب. | — | — | 🔜 M2 |
-| §8.2.4 | تظهر حالة الطلب في حساب قسم التسويق. | — | — | 🔜 M2 |
-| §8.2.5 | يتم تسجيل جميع إجراءات الاعتماد والتعديل في سجل الطلب. | — | — | 🔜 M2 |
-| §8.2 الحالات المقترحة | جديد، بانتظار اعتماد المالية، معتمد، مرفوض، قيد الصرف، تم الصرف، ملغي. | — | — | 🔜 M2 |
-| §8.2 التقارير | استخراج تقرير شهري للمصروفات، مع إمكانية الفرز حسب المشروع والحملة ونوع المصروف وحالة الطلب، ومقارنة المصروف الفعلي بالميزانية المعتمدة. | — | — | 🔜 M2 |
+| §8 | إنشاء صفحة باسم «المصروفات» تحتوي على بوكس لإضافة طلب مصروف جديد، وربطه بالمشروع أو الحملة التسويقية. | `/marketing/expenses` with «طلب مصروف جديد» (`RequestsPages.tsx` `ExpenseDialog`); `requests.service.ts` `createExpense` — project required, campaign optional | `marketing-m2.test.ts` «the whole cycle on one record and one number», «rejection needs a reason…», «monthly report against the budget» | ✅ M2 |
+| §8.1 | رقم الطلب (تلقائي). | `MktExpense` (`model.ts`), `createMktExpenseSchema`; number `FRQ-YYYY-#####` (reserved Finance prefix, Q4); type from `marketing.expenseTypes` (provisional list) | `marketing-m2.test.ts` «the whole cycle on one record and one number», «rejection needs a reason…», «monthly report against the budget» | ✅ M2 |
+| §8.1 | اسم المشروع أو الحملة. | `MktExpense` (`model.ts`), `createMktExpenseSchema`; number `FRQ-YYYY-#####` (reserved Finance prefix, Q4); type from `marketing.expenseTypes` (provisional list) | `marketing-m2.test.ts` «the whole cycle on one record and one number», «rejection needs a reason…», «monthly report against the budget» | ✅ M2 |
+| §8.1 | نوع الطلب. | `MktExpense` (`model.ts`), `createMktExpenseSchema`; number `FRQ-YYYY-#####` (reserved Finance prefix, Q4); type from `marketing.expenseTypes` (provisional list) | `marketing-m2.test.ts` «the whole cycle on one record and one number», «rejection needs a reason…», «monthly report against the budget» | ✅ M2 |
+| §8.1 | وصف المحتوى أو الغرض من المصروف. | `MktExpense` (`model.ts`), `createMktExpenseSchema`; number `FRQ-YYYY-#####` (reserved Finance prefix, Q4); type from `marketing.expenseTypes` (provisional list) | `marketing-m2.test.ts` «the whole cycle on one record and one number», «rejection needs a reason…», «monthly report against the budget» | ✅ M2 |
+| §8.1 | المبلغ المطلوب. | `MktExpense` (`model.ts`), `createMktExpenseSchema`; number `FRQ-YYYY-#####` (reserved Finance prefix, Q4); type from `marketing.expenseTypes` (provisional list) | `marketing-m2.test.ts` «the whole cycle on one record and one number», «rejection needs a reason…», «monthly report against the budget» | ✅ M2 |
+| §8.1 | المرفقات وعروض الأسعار إن وجدت. | `MktExpense` (`model.ts`), `createMktExpenseSchema`; number `FRQ-YYYY-#####` (reserved Finance prefix, Q4); type from `marketing.expenseTypes` (provisional list) | `marketing-m2.test.ts` «the whole cycle on one record and one number», «rejection needs a reason…», «monthly report against the budget» | ✅ M2 |
+| §8.1 | اسم مقدم الطلب. | `MktExpense` (`model.ts`), `createMktExpenseSchema`; number `FRQ-YYYY-#####` (reserved Finance prefix, Q4); type from `marketing.expenseTypes` (provisional list) | `marketing-m2.test.ts` «the whole cycle on one record and one number», «rejection needs a reason…», «monthly report against the budget» | ✅ M2 |
+| §8.1 | تاريخ الطلب. | `MktExpense` (`model.ts`), `createMktExpenseSchema`; number `FRQ-YYYY-#####` (reserved Finance prefix, Q4); type from `marketing.expenseTypes` (provisional list) | `marketing-m2.test.ts` «the whole cycle on one record and one number», «rejection needs a reason…», «monthly report against the budget» | ✅ M2 |
+| §8.1 | حالة الطلب. | `MktExpense` (`model.ts`), `createMktExpenseSchema`; number `FRQ-YYYY-#####` (reserved Finance prefix, Q4); type from `marketing.expenseTypes` (provisional list) | `marketing-m2.test.ts` «the whole cycle on one record and one number», «rejection needs a reason…», «monthly report against the budget» | ✅ M2 |
+| §8.2.1 | يقوم موظف التسويق بإضافة طلب المصروف وإرفاق المستندات. | `createExpense` by staff on their projects, attachments claimed on the request; the manager is told and sends it (Q6) | `marketing-m2.test.ts` «the whole cycle on one record and one number», «rejection needs a reason…», «monthly report against the budget» | ✅ M2 |
+| §8.2.2 | يُرسل إشعار إلى قسم المالية لمراجعة الطلب. | `expenseAction` `submit` → notification `marketing.expense.awaiting_finance` to Finance members; outbox `marketing.expense.sent_to_finance` | `marketing-m2.test.ts` «the whole cycle on one record and one number», «rejection needs a reason…», «monthly report against the budget» | ✅ M2 |
+| §8.2.3 | يقوم قسم المالية بالموافقة أو الرفض مع توضيح السبب. | workflow `marketing_expense`: `finance_approve` / `finance_reject` (reason required) by the Finance manager only, never the requester or sender; `finance_return` for completion | `marketing-m2.test.ts` «the whole cycle on one record and one number», «rejection needs a reason…», «monthly report against the budget» | ✅ M2 |
+| §8.2.4 | تظهر حالة الطلب في حساب قسم التسويق. | expense page and list show state, holder, Finance decision, amounts and payment proof; notification `marketing.expense.updated` | `marketing-m2.test.ts` «the whole cycle on one record and one number», «rejection needs a reason…», «monthly report against the budget» | ✅ M2 |
+| §8.2.5 | يتم تسجيل جميع إجراءات الاعتماد والتعديل في سجل الطلب. | `MktEvent` rows (`expense`) + core stage log + audit for every create, edit and transition; shown as «سجل الطلب» | `marketing-m2.test.ts` «the whole cycle on one record and one number», «rejection needs a reason…», «monthly report against the budget» | ✅ M2 |
+| §8.2 الحالات المقترحة | جديد، بانتظار اعتماد المالية، معتمد، مرفوض، قيد الصرف، تم الصرف، ملغي. | `MKT_EXPENSE_STATES` + «يحتاج استكمال بيانات» (DECISIONS §25 Q3); Finance queue shows the FIN §5 label of the same state | `marketing-m2.test.ts` «the whole cycle on one record and one number», «rejection needs a reason…», «monthly report against the budget» | ✅ M2 |
+| §8.2 التقارير | استخراج تقرير شهري للمصروفات، مع إمكانية الفرز حسب المشروع والحملة ونوع المصروف وحالة الطلب، ومقارنة المصروف الفعلي بالميزانية المعتمدة. | `expenseReport` (`/marketing/expenses/report`, tab «التقرير الشهري والميزانية») and export resource `marketing.report.expenses_budget`; spent = «تم الصرف» only, budget = planned (Q9) | `marketing-m2.test.ts` «the whole cycle on one record and one number», «rejection needs a reason…», «monthly report against the budget» | ✅ M2 |
 
 ## §9 التقويم المشترك (Shared Calendar)
 
@@ -170,25 +170,25 @@ Status legend: ✅ built · 🔜 planned slice · ⏸ waits for an owner answer 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §10 | إنشاء خاصية «رفع تذكرة إلى قسم المشتريات» لطلب المواد أو الخدمات اللازمة للأنشطة التسويقية. | — | — | 🔜 M2 |
-| §10.1 | رقم التذكرة (تلقائي). | — | — | 🔜 M2 |
-| §10.1 | اسم المشروع أو المناسبة. | — | — | 🔜 M2 |
-| §10.1 | نوع الطلب. | — | — | 🔜 M2 |
-| §10.1 | وصف المواد أو الخدمات المطلوبة. | — | — | 🔜 M2 |
-| §10.1 | الكمية والمواصفات. | — | — | 🔜 M2 |
-| §10.1 | تاريخ الاحتياج. | — | — | 🔜 M2 |
-| §10.1 | المرفقات أو الصور التوضيحية. | — | — | 🔜 M2 |
-| §10.1 | الموظف مقدم الطلب. | — | — | 🔜 M2 |
-| §10.1 | ملاحظات إضافية. | — | — | 🔜 M2 |
-| §10.2.1 | يقوم قسم التسويق برفع التذكرة إلى قسم المشتريات. | — | — | 🔜 M2 |
-| §10.2.2 | يقوم قسم المشتريات بمراجعة الطلب وتوفير عروض الأسعار. | — | — | 🔜 M2 |
-| §10.2.3 | يتم تحويل عروض الأسعار إلى قسم المالية للمراجعة والاعتماد. | — | — | 🔜 M2 |
-| §10.2.4 | عند الموافقة المالية، يصل إشعار إلى قسم المشتريات للبدء في التنفيذ. | — | — | 🔜 M2 |
-| §10.2.5 | يتم تحديث حالة الطلب إلى «قيد المعالجة». | — | — | 🔜 M2 |
-| §10.2.6 | عند الانتهاء، يتم تحديث الحالة إلى «تم التسليم لقسم التسويق». | — | — | 🔜 M2 |
-| §10.2.7 | يتم إشعار مقدم الطلب بإتمام التسليم. | — | — | 🔜 M2 |
-| §10.2 الحالات | جديد، قيد المراجعة، بانتظار اعتماد المالية، معتمد، قيد التنفيذ، قيد المعالجة، تم التسليم، مرفوض، ملغي. | — | — | 🔜 M2 |
-| §10.2 صلاحيات قسم التسويق | متابعة الطلب والاطلاع على حالته وملاحظاته وتأكيد استلام المواد، دون صلاحية تعديل عروض الأسعار أو اعتمادها مالياً. | — | — | 🔜 M2 |
+| §10 | إنشاء خاصية «رفع تذكرة إلى قسم المشتريات» لطلب المواد أو الخدمات اللازمة للأنشطة التسويقية. | `/marketing/procurement` with «رفع تذكرة إلى قسم المشتريات» (`TicketDialog`); `createTicket` | `marketing-m2.test.ts` «the whole route on one ticket and one number», «a ticket may hang on a shared event…» | ✅ M2 |
+| §10.1 | رقم التذكرة (تلقائي). | `MktTicket` (`model.ts`), `createMktTicketSchema`; number `PRQ-YYYY-#####`; project or shared-calendar event; type from `marketing.procurementTypes` (provisional list) | `marketing-m2.test.ts` «the whole route on one ticket and one number», «a ticket may hang on a shared event…» | ✅ M2 |
+| §10.1 | اسم المشروع أو المناسبة. | `MktTicket` (`model.ts`), `createMktTicketSchema`; number `PRQ-YYYY-#####`; project or shared-calendar event; type from `marketing.procurementTypes` (provisional list) | `marketing-m2.test.ts` «the whole route on one ticket and one number», «a ticket may hang on a shared event…» | ✅ M2 |
+| §10.1 | نوع الطلب. | `MktTicket` (`model.ts`), `createMktTicketSchema`; number `PRQ-YYYY-#####`; project or shared-calendar event; type from `marketing.procurementTypes` (provisional list) | `marketing-m2.test.ts` «the whole route on one ticket and one number», «a ticket may hang on a shared event…» | ✅ M2 |
+| §10.1 | وصف المواد أو الخدمات المطلوبة. | `MktTicket` (`model.ts`), `createMktTicketSchema`; number `PRQ-YYYY-#####`; project or shared-calendar event; type from `marketing.procurementTypes` (provisional list) | `marketing-m2.test.ts` «the whole route on one ticket and one number», «a ticket may hang on a shared event…» | ✅ M2 |
+| §10.1 | الكمية والمواصفات. | `MktTicket` (`model.ts`), `createMktTicketSchema`; number `PRQ-YYYY-#####`; project or shared-calendar event; type from `marketing.procurementTypes` (provisional list) | `marketing-m2.test.ts` «the whole route on one ticket and one number», «a ticket may hang on a shared event…» | ✅ M2 |
+| §10.1 | تاريخ الاحتياج. | `MktTicket` (`model.ts`), `createMktTicketSchema`; number `PRQ-YYYY-#####`; project or shared-calendar event; type from `marketing.procurementTypes` (provisional list) | `marketing-m2.test.ts` «the whole route on one ticket and one number», «a ticket may hang on a shared event…» | ✅ M2 |
+| §10.1 | المرفقات أو الصور التوضيحية. | `MktTicket` (`model.ts`), `createMktTicketSchema`; number `PRQ-YYYY-#####`; project or shared-calendar event; type from `marketing.procurementTypes` (provisional list) | `marketing-m2.test.ts` «the whole route on one ticket and one number», «a ticket may hang on a shared event…» | ✅ M2 |
+| §10.1 | الموظف مقدم الطلب. | `MktTicket` (`model.ts`), `createMktTicketSchema`; number `PRQ-YYYY-#####`; project or shared-calendar event; type from `marketing.procurementTypes` (provisional list) | `marketing-m2.test.ts` «the whole route on one ticket and one number», «a ticket may hang on a shared event…» | ✅ M2 |
+| §10.1 | ملاحظات إضافية. | `MktTicket` (`model.ts`), `createMktTicketSchema`; number `PRQ-YYYY-#####`; project or shared-calendar event; type from `marketing.procurementTypes` (provisional list) | `marketing-m2.test.ts` «the whole route on one ticket and one number», «a ticket may hang on a shared event…» | ✅ M2 |
+| §10.2.1 | يقوم قسم التسويق برفع التذكرة إلى قسم المشتريات. | `ticketAction` `submit` by the Marketing manager (Q6) → Procurement queue `/incoming/marketing-procurement`, notification `marketing.procurement.incoming` | `marketing-m2.test.ts` «the whole route on one ticket and one number», «a ticket may hang on a shared event…» | ✅ M2 |
+| §10.2.2 | يقوم قسم المشتريات بمراجعة الطلب وتوفير عروض الأسعار. | `addTicketQuote` (Procurement only, while «قيد المراجعة»): supplier, amount, file, delivery days; quotes append-only | `marketing-m2.test.ts` «the whole route on one ticket and one number», «a ticket may hang on a shared event…» | ✅ M2 |
+| §10.2.3 | يتم تحويل عروض الأسعار إلى قسم المالية للمراجعة والاعتماد. | `send_to_finance` with the recommended quote → Finance queue, notification `marketing.procurement.awaiting_finance` | `marketing-m2.test.ts` «the whole route on one ticket and one number», «a ticket may hang on a shared event…» | ✅ M2 |
+| §10.2.4 | عند الموافقة المالية، يصل إشعار إلى قسم المشتريات للبدء في التنفيذ. | `finance_approve` (Finance manager, one quote) → notification `marketing.procurement.updated` to Procurement and Marketing | `marketing-m2.test.ts` «the whole route on one ticket and one number», «a ticket may hang on a shared event…» | ✅ M2 |
+| §10.2.5 | يتم تحديث حالة الطلب إلى «قيد المعالجة». | `start_execution` «قيد التنفيذ» and `mark_processing` «قيد المعالجة» by Procurement (both kept, Q12) | `marketing-m2.test.ts` «the whole route on one ticket and one number», «a ticket may hang on a shared event…» | ✅ M2 |
+| §10.2.6 | عند الانتهاء، يتم تحديث الحالة إلى «تم التسليم لقسم التسويق». | `deliver` → «تم التسليم», delivery date and note on the ticket | `marketing-m2.test.ts` «the whole route on one ticket and one number», «a ticket may hang on a shared event…» | ✅ M2 |
+| §10.2.7 | يتم إشعار مقدم الطلب بإتمام التسليم. | notification `marketing.procurement.delivered` to the requester and the Marketing managers; outbox `marketing.procurement.delivered` | `marketing-m2.test.ts` «the whole route on one ticket and one number», «a ticket may hang on a shared event…» | ✅ M2 |
+| §10.2 الحالات | جديد، قيد المراجعة، بانتظار اعتماد المالية، معتمد، قيد التنفيذ، قيد المعالجة، تم التسليم، مرفوض، ملغي. | `MKT_TICKET_STATES`, workflow `marketing_procurement` (editable in `/admin/workflows`) | `marketing-m2.test.ts` «the whole route on one ticket and one number», «a ticket may hang on a shared event…» | ✅ M2 |
+| §10.2 صلاحيات قسم التسويق | متابعة الطلب والاطلاع على حالته وملاحظاته وتأكيد استلام المواد، دون صلاحية تعديل عروض الأسعار أو اعتمادها مالياً. | Marketing reads state, notes and quotes and confirms receipt (`confirmTicketReceipt`); quotes and the financial decision answer 403 to Marketing roles | `marketing-m2.test.ts` «the whole route on one ticket and one number», «a ticket may hang on a shared event…» | ✅ M2 |
 
 ## §11 تقويم المهام (Tasks Calendar)
 
@@ -258,8 +258,8 @@ Status legend: ✅ built · 🔜 planned slice · ⏸ waits for an owner answer 
 | §13 المؤشرات المعروضة | عدد تحميلات التطبيق الناتجة عن الحملات. | — | — | 🔜 M3 — Q2 |
 | §13 المؤشرات المعروضة | عدد الطلبات الناتجة عن الحملات. | — | — | 🔜 M3 — Q2 |
 | §13 المؤشرات المعروضة | نسبة التحويل من التحميل إلى أول طلب. | — | — | 🔜 M3 — Q2 |
-| §13 المؤشرات المعروضة | المصروفات التسويقية. | — | — | 🔜 M2 |
-| §13 المؤشرات المعروضة | تكلفة اكتساب العميل. | — | — | 🔜 M2 |
+| §13 المؤشرات المعروضة | المصروفات التسويقية. | Card `spend` = paid by Finance in the month; opens `/marketing/expenses?paidPeriod=…&state=paid` | `marketing-m2.test.ts` «monthly report against the budget» | ✅ M2 |
+| §13 المؤشرات المعروضة | تكلفة اكتساب العميل. | Card `cac` = paid ÷ «عدد العملاء من الترويج» | `marketing-m2.test.ts` «monthly report against the budget» | 🟡 M2 — customers typed / imported until attribution (M3) |
 | §13 المؤشرات المعروضة | مقارنة النتائج الفعلية بالمستهدف الشهري. | Dashboard card (`DASHBOARD_CODES`, spec order) | `marketing-m1.test.ts` «the example of MKT §13» | ✅ M1 |
 | §13 طريقة العرض | عرض نسبة الإنجاز لكل مؤشر. | `KpiCardView`: target, actual, ratio, remaining | `marketing-m1.test.ts` «the example of MKT §13» | ✅ M1 |
 | §13 طريقة العرض | عرض المستهدف والنتيجة الفعلية بالأرقام. | `KpiCardView`: target, actual, ratio, remaining | `marketing-m1.test.ts` «the example of MKT §13» | ✅ M1 |
@@ -278,11 +278,11 @@ Status legend: ✅ built · 🔜 planned slice · ⏸ waits for an owner answer 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §14 | موظف التسويق — إضافة المهام والتقارير والمحتوى والطلبات ومتابعة المشاريع المسندة إليه | Role `marketing_staff` (implied by membership): tasks, documents, content, actuals on assigned projects | `marketing-m1.test.ts` «roles are implied by the department»; `marketing-m1.test.ts` «Q13: every member sees the basic card» | 🟡 M1 — «الطلبات» (expenses, tickets) M2 |
-| §14 | مدير التسويق — إنشاء المشاريع، تحديد المؤشرات والمستهدفات، توزيع المهام، مراجعة التقارير، متابعة المصروفات | Role `marketing_manager` (implied for the department manager): projects, metrics and targets, tasks, lists | `marketing-m1.test.ts` «roles are implied by the department»; `marketing-m1.test.ts` «only the manager creates a project»; `marketing-m1.test.ts` «targets are append-only versions» | 🟡 M1 — «متابعة المصروفات» M2 |
+| §14 | موظف التسويق — إضافة المهام والتقارير والمحتوى والطلبات ومتابعة المشاريع المسندة إليه | Role `marketing_staff` (implied by membership): tasks, documents, content, actuals on assigned projects | `marketing-m1.test.ts` «roles are implied by the department»; `marketing-m1.test.ts` «Q13: every member sees the basic card» | ✅ M1 + M2 (requests: `marketing-m2.test.ts`) |
+| §14 | مدير التسويق — إنشاء المشاريع، تحديد المؤشرات والمستهدفات، توزيع المهام، مراجعة التقارير، متابعة المصروفات | Role `marketing_manager` (implied for the department manager): projects, metrics and targets, tasks, lists | `marketing-m1.test.ts` «roles are implied by the department»; `marketing-m1.test.ts` «only the manager creates a project»; `marketing-m1.test.ts` «targets are append-only versions» | ✅ M1 + M2 (expenses and their report: `marketing-m2.test.ts`) |
 | §14 | الإدارة العليا — الاطلاع على الخطط والتقارير ومؤشرات الأداء واعتماد الخطط وفق الصلاحيات | `MARKETING_EXECUTIVE_GRANTS`: reads projects, plans, reports and KPIs; approves plans | `marketing-m1.test.ts` «the manager prepares and submits; the author never decides»; `marketing-m1.test.ts` «segregation of duties» | ✅ M1 |
-| §14 | المالية — مراجعة المصروفات واعتمادها أو رفضها وتحديث حالة الصرف | — | — | 🔜 M2 — thin stage |
-| §14 | المشتريات — استلام طلبات التجهيز وتوفير عروض الأسعار وتنفيذ الطلبات | — | — | 🔜 M2 — thin stage |
+| §14 | المالية — مراجعة المصروفات واعتمادها أو رفضها وتحديث حالة الصرف | Thin Finance stage on the Marketing record: queue `/incoming/marketing-expenses`, `finance_return` / `finance_approve` / `finance_reject` / `start_payment` / `mark_paid` (relations `finance_staff`, `finance_manager`) | `marketing-m2.test.ts` «the whole cycle on one record and one number»; «who sees which queue» | ✅ M2 — thin stage until the Finance module takes it over |
+| §14 | المشتريات — استلام طلبات التجهيز وتوفير عروض الأسعار وتنفيذ الطلبات | Thin Procurement stage: queue `/incoming/marketing-procurement`, quotes, `send_to_finance`, `start_execution`, `mark_processing`, `deliver` (members of the department `procurement`) | `marketing-m2.test.ts` «the whole route on one ticket and one number» | ✅ M2 — thin stage until the Procurement module takes it over |
 | §14 | المبيعات — الاطلاع على المناسبات المشتركة والعملاء المحتملين المحولين إليه | Sales members see and add shared events | `marketing-m1.test.ts` «a shared event is visible to the three departments only» | 🟡 M1 — referred leads M3 (Q7) |
 | §14 | التنمية — الاطلاع على المناسبات والفعاليات المشتركة | Members of «التنمية المستدامة والشراكات» see and add shared events | `marketing-m1.test.ts` «a shared event is visible to the three departments only» | ✅ M1 |
 | §14 | التقنية — إدارة الصلاحيات والربط التقني والدعم والصيانة | Existing admin screens: roles and grants (`/admin/roles`), settings group «التسويق», workflows; no approval right | `marketing-m1.test.ts` «roles are implied by the department» | 🟡 M1 — integrations M4 |
@@ -291,11 +291,11 @@ Status legend: ✅ built · 🔜 planned slice · ⏸ waits for an owner answer 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §15.1 | ربط المشاريع والحملات والمهام والتقارير والمصروفات ببعضها. | Project ↔ campaigns, plans, content, tasks (sources), documents, targets and actuals | `marketing-m1.test.ts` «task calendar: the manager assigns a task»; `marketing-m1.test.ts` «a campaign always belongs to a project» | 🟡 M1 — expenses M2 |
-| §15.2 | توفير نظام إشعارات للطلبات والاعتمادات والمواعيد والمهام. | Eight Marketing / shared-calendar types + task, meeting and document types | `marketing-notifications.test.ts` | 🟡 M1 — requests and their approvals M2 |
+| §15.1 | ربط المشاريع والحملات والمهام والتقارير والمصروفات ببعضها. | Project ↔ campaigns, plans, content, tasks (sources), documents, targets and actuals | `marketing-m1.test.ts` «task calendar: the manager assigns a task»; `marketing-m1.test.ts` «a campaign always belongs to a project» | ✅ M1 + M2 |
+| §15.2 | توفير نظام إشعارات للطلبات والاعتمادات والمواعيد والمهام. | Eight Marketing / shared-calendar types + task, meeting and document types | `marketing-notifications.test.ts` | ✅ M1 + M2 (seven request types) |
 | §15.3 | دعم اللغة العربية واتجاه العرض من اليمين إلى اليسار (RTL). | All copy in `locales/ar` (`mkt.*`), logical Tailwind utilities | web `source-hygiene.test.ts` | 🟡 M1 — not checked in a browser |
 | §15.4 | إمكانية استخدام النظام عبر الكمبيوتر والجوال. | Responsive layouts (phone-first cards, dialogs as bottom sheets) | — | 🟡 M1 — not checked at 375 px in a browser |
-| §15.5 | حفظ سجل العمليات والتعديلات لكل مشروع وطلب. | `mktEvents` (append-only) per project, campaign, plan; stage log; audit | `marketing-m1.test.ts` «project states are the five of MKT §7.1»; `marketing-m1.test.ts` «the manager prepares and submits; the author never decides» | 🟡 M1 — requests M2 |
+| §15.5 | حفظ سجل العمليات والتعديلات لكل مشروع وطلب. | `mktEvents` (append-only) per project, campaign, plan; stage log; audit | `marketing-m1.test.ts` «project states are the five of MKT §7.1»; `marketing-m1.test.ts` «the manager prepares and submits; the author never decides» | ✅ M1 + M2 (`mktEvents` for expenses and tickets) |
 | §15.6 | إمكانية رفع الصور والفيديوهات والملفات والمستندات. | Presigned uploads: PDF, images, Excel, Word, CSV up to 25 MB | `marketing-m1.test.ts` «documents and contracts are kept in the project file» | 🟡 M1 — video files are not accepted by the file store (owner question in DECISIONS §25) |
 | §15.7 | دعم تصدير التقارير إلى Excel وPDF. | Core export: Excel and printable HTML | `marketing-m1.test.ts` «reports run on the export builder» | 🟡 M1 — PDF renderer pending (DECISIONS §1) |
 | §15.8 | توفير صلاحيات منفصلة للاطلاع والإضافة والتعديل والاعتماد والحذف. | Resources `marketing.*` × view / create / edit / approve / delete / export | `marketing-m1.test.ts` «roles are implied by the department» | ✅ M1 |
@@ -309,7 +309,7 @@ Status legend: ✅ built · 🔜 planned slice · ⏸ waits for an owner answer 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
 | §16 | المرحلة الأولى — المشاريع، الخطط التشغيلية، المهام، التقويم المشترك، التقارير، مؤشرات الأداء | This slice | all M1 tests | ✅ M1 |
-| §16 | المرحلة الثانية — المصروفات، طلبات المشتريات، مسارات الموافقة والإشعارات | — | — | 🔜 M2 |
+| §16 | المرحلة الثانية — المصروفات، طلبات المشتريات، مسارات الموافقة والإشعارات | Slice M2 on `marketing-m2`: `requests.service.ts`, workflows `marketing_expense` and `marketing_procurement`, seven notification types | `marketing-m2.test.ts`; `marketing-notifications.test.ts` | ✅ M2 |
 | §16 | المرحلة الثالثة — تتبع الحملات والتحميلات والعملاء المحتملين وتحليل المحتوى | — | — | 🔜 M3 |
 | §16 | المرحلة الرابعة — جدولة المحتوى والربط الآلي بمنصات التواصل وبرنامج الإحالة | — | — | 🔜 M4 |
 
@@ -319,13 +319,13 @@ Status legend: ✅ built · 🔜 planned slice · ⏸ waits for an owner answer 
 |---|---|---|---|---|
 | §17 | صفحة رئيسية لقسم التسويق. | `/marketing` (`MarketingHomePage`) | `marketing-m1.test.ts` «task calendar: the manager assigns a task»; web `departments.test.ts` | 🟡 M1 — API tested; screen not checked in a browser |
 | §17 | صفحة لإدارة المشاريع والحملات. | `/marketing/projects`, `/marketing/projects/:id`, `/marketing/campaigns`, `/marketing/plans` | `marketing-m1.test.ts` «Q13: every member sees the basic card»; web `departments.test.ts` | 🟡 M1 — API tested; screen not checked in a browser |
-| §17 | صفحة لإدارة المصروفات. | — | — | 🔜 M2 |
-| §17 | صفحة لطلبات المشتريات والتجهيزات. | — | — | 🔜 M2 |
+| §17 | صفحة لإدارة المصروفات. | `/marketing/expenses`, `/marketing/expenses/:id`, report tab, project tab «المصروفات» | `marketing-m2.test.ts`; `departments.test.ts` | 🟡 M2 — API tested; screen to be walked by the owner |
+| §17 | صفحة لطلبات المشتريات والتجهيزات. | `/marketing/procurement`, `/marketing/procurement/:id`, project tab «طلبات المشتريات» | `marketing-m2.test.ts`; `departments.test.ts` | 🟡 M2 — API tested; screen to be walked by the owner |
 | §17 | تقويم مشترك مع المبيعات والتنمية. | `/calendar/shared` | `marketing-m1.test.ts` «a shared event is visible to the three departments only»; web `departments.test.ts` | 🟡 M1 — API tested; screen not checked in a browser |
 | §17 | تقويم خاص بمهام قسم التسويق. | `/marketing/tasks` | `marketing-m1.test.ts` «task calendar: the manager assigns a task»; web `departments.test.ts` | 🟡 M1 — API tested; screen not checked in a browser |
 | §17 | صفحة للتقارير والتحليل. | Project tab «التقارير والتحليل», `/marketing/reports` | `marketing-m1.test.ts` «reports run on the export builder»; web `departments.test.ts` | 🟡 M1 — API tested; screen not checked in a browser |
 | §17 | لوحة مؤشرات أداء تفاعلية. | `/marketing/dashboard`, `/marketing/kpi` | `marketing-m1.test.ts` «the example of MKT §13»; web `departments.test.ts` | 🟡 M1 — API tested; screen not checked in a browser |
-| §17 | نظام إشعارات واعتمادات. | Notification center group «التسويق»; plan approval queue for the executive | `marketing-notifications.test.ts`; `marketing-m1.test.ts` «the manager prepares and submits; the author never decides» | 🟡 M1 — Finance / Procurement queues M2 |
+| §17 | نظام إشعارات واعتمادات. | Notification center group «التسويق»; plan approval queue for the executive | `marketing-notifications.test.ts`; `marketing-m1.test.ts` «the manager prepares and submits; the author never decides» | ✅ M1 + M2 (queues «الوارد من التسويق») |
 | §17 | صلاحيات مستخدمين وسجل عمليات. | Roles, field rules, «السجل» tabs, audit | `marketing-m1.test.ts` «roles are implied by the department»; web `departments.test.ts` | 🟡 M1 — API tested; screen not checked in a browser |
 | §17 | إمكانية تطوير وربط أدوات التحليل التسويقي مستقبلاً. | — | — | 🔜 M3 — first adapters M4 |
-| §17 ملاحظة ختامية | يجب تصميم قسم التسويق بحيث تكون المشاريع هي الوحدة الأساسية للتنظيم؛ بحيث ترتبط بكل مشروع خطته التشغيلية، وحملاته، ومنصاته، وميزانيته، ومهامه، وطلبات المشتريات، وعقوده، وتقاريره، ومؤشرات أدائه. ويتيح ذلك للإدارة معرفة أداء كل مشروع بصورة مستقلة، ومقارنة نتائجه بالتكاليف والمستهدفات المعتمدة. | `mktProjects` ties plan, campaigns, platforms, planned budget, tasks, contracts, reports and KPIs | `marketing-m1.test.ts` «Q13: every member sees the basic card»; `marketing-m1.test.ts` «staff see the figures of their own projects only» | 🟡 M1 — procurement tickets and spend M2 |
+| §17 ملاحظة ختامية | يجب تصميم قسم التسويق بحيث تكون المشاريع هي الوحدة الأساسية للتنظيم؛ بحيث ترتبط بكل مشروع خطته التشغيلية، وحملاته، ومنصاته، وميزانيته، ومهامه، وطلبات المشتريات، وعقوده، وتقاريره، ومؤشرات أدائه. ويتيح ذلك للإدارة معرفة أداء كل مشروع بصورة مستقلة، ومقارنة نتائجه بالتكاليف والمستهدفات المعتمدة. | `mktProjects` ties plan, campaigns, platforms, planned budget, tasks, contracts, reports and KPIs | `marketing-m1.test.ts` «Q13: every member sees the basic card»; `marketing-m1.test.ts` «staff see the figures of their own projects only» | ✅ M1 + M2 |

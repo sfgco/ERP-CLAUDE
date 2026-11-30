@@ -238,19 +238,19 @@ Each slice ends with commits citing `[MKT §x.y]`, API tests for every validatio
 ## 13. Slice checklists (owner instruction 2026-11-30: M2 → M3 → M4 without stopping; open questions take the §10 recommendation, recorded in DECISIONS §25 as «مؤقت حتى اعتماد المالك»; M2–M4 are not merged until the owner walks all three)
 
 ### 13.1 M2 — expenses, procurement tickets, thin Finance and Procurement stages (branch `marketing-m2`)
-- [ ] **Expense request [MKT §8.1]:** number `FRQ-YYYY-#####` (Q4a), project or campaign (one required), type from the list `marketing.expenseTypes`, purpose, amount, attachments and quotes, requester, date, state.
-- [ ] **Expense cycle [MKT §8.2]:** workflow `marketing_expense` (plan §4.3): staff create «جديد»; the Marketing manager sends it (Q6); Finance staff may ask for completion; the Finance manager approves or rejects with a reason, never his own request (FIN §12); «قيد الصرف» then «تم الصرف» with the payment proof; cancel only before approval, with a reason. Every step in the request log and the stage log.
-- [ ] **Labels (Q3a):** Marketing sees the §8.2 labels; the Finance queue shows the FIN §5 label of the same state.
-- [ ] **Procurement ticket [MKT §10.1]:** number `PRQ-YYYY-#####`, project or shared event, type from `marketing.procurementTypes`, description, quantity and specifications, need date, attachments, requester, notes.
-- [ ] **Ticket route [MKT §10.2]:** workflow `marketing_procurement` (plan §4.4): Marketing manager sends → Procurement reviews and adds quotes → Finance approves the recommended quote or rejects / returns → Procurement «قيد التنفيذ» → «قيد المعالجة» → «تم التسليم» → Marketing confirms receipt. Both «قيد التنفيذ» and «قيد المعالجة» kept (Q12a).
-- [ ] **Marketing's limits [MKT §10.2 صلاحيات]:** Marketing reads state, notes and quotes, confirms receipt; no write path to quotes or to the financial decision (403).
-- [ ] **Thin stages:** Finance and Procurement work on the same Marketing record with the same number (golden rule 6); their queues «الوارد من التسويق» open for members of those departments; no Finance or Procurement module is created.
-- [ ] **Notifications [MKT §8.2.2, §10.2.4, §10.2.7, §15.2]:** manager on a new request; Finance / Procurement when it reaches them; requester and manager on every decision, payment and delivery; Procurement on the financial approval.
-- [ ] **Outbox events** of plan §4.5 for expenses and tickets (parked until FIN / PRC subscribe).
-- [ ] **Budget [Q9a, golden rule 5]:** planned budget stays the manager's figure; «المصروف الفعلي» is only what Finance marked «تم الصرف»; approved-but-unpaid and approved ticket quotes are shown as «ملتزم به».
-- [ ] **Monthly expense report [MKT §8.2 التقارير, §5]:** filter by project, campaign, type and state; actual vs planned budget per project; export resource `marketing.report.expenses_budget`.
-- [ ] **KPIs and dashboard [MKT §4, §13, MKT-04]:** «المصروفات التسويقية» = paid in the month; CAC = paid ÷ «عدد العملاء من الترويج» of the same scope (attribution arrives in M3).
-- [ ] **Screens [MKT §17.3–4]:** `/marketing/expenses`, `/marketing/expenses/:id`, `/marketing/procurement`, `/marketing/procurement/:id`, the two incoming queues, tabs «المصروفات» and «طلبات المشتريات» in the project file, menu entries.
-- [ ] **Tests:** every transition and its log; Finance approver ≠ requester; Marketing 403 on quotes and decisions; rejection needs a reason; same number end to end; receipt only by Marketing; visibility per Q13; report totals = list totals.
-- [ ] Seed samples, smoke-test rows, coverage rows, `docs/MARKETING.md` walk, DECISIONS notes.
+- [x] **Expense request [MKT §8.1]:** number `FRQ-YYYY-#####` (Q4a), project or campaign (one required), type from the list `marketing.expenseTypes`, purpose, amount, attachments and quotes, requester, date, state.
+- [x] **Expense cycle [MKT §8.2]:** workflow `marketing_expense` (plan §4.3): staff create «جديد»; the Marketing manager sends it (Q6); Finance staff may ask for completion; the Finance manager approves or rejects with a reason, never his own request (FIN §12); «قيد الصرف» then «تم الصرف» with the payment proof; cancel only before approval, with a reason. Every step in the request log and the stage log.
+- [x] **Labels (Q3a):** Marketing sees the §8.2 labels; the Finance queue shows the FIN §5 label of the same state.
+- [x] **Procurement ticket [MKT §10.1]:** number `PRQ-YYYY-#####`, project or shared event, type from `marketing.procurementTypes`, description, quantity and specifications, need date, attachments, requester, notes.
+- [x] **Ticket route [MKT §10.2]:** workflow `marketing_procurement` (plan §4.4): Marketing manager sends → Procurement reviews and adds quotes → Finance approves the recommended quote or rejects / returns → Procurement «قيد التنفيذ» → «قيد المعالجة» → «تم التسليم» → Marketing confirms receipt. Both «قيد التنفيذ» and «قيد المعالجة» kept (Q12a).
+- [x] **Marketing's limits [MKT §10.2 صلاحيات]:** Marketing reads state, notes and quotes, confirms receipt; no write path to quotes or to the financial decision (403).
+- [x] **Thin stages:** Finance and Procurement work on the same Marketing record with the same number (golden rule 6); their queues «الوارد من التسويق» open for members of those departments; no Finance or Procurement module is created.
+- [x] **Notifications [MKT §8.2.2, §10.2.4, §10.2.7, §15.2]:** manager on a new request; Finance / Procurement when it reaches them; requester and manager on every decision, payment and delivery; Procurement on the financial approval.
+- [x] **Outbox events** of plan §4.5 for expenses and tickets (parked until FIN / PRC subscribe).
+- [x] **Budget [Q9a, golden rule 5]:** planned budget stays the manager's figure; «المصروف الفعلي» is only what Finance marked «تم الصرف»; approved-but-unpaid and approved ticket quotes are shown as «ملتزم به».
+- [x] **Monthly expense report [MKT §8.2 التقارير, §5]:** filter by project, campaign, type and state; actual vs planned budget per project; export resource `marketing.report.expenses_budget`.
+- [x] **KPIs and dashboard [MKT §4, §13, MKT-04]:** «المصروفات التسويقية» = paid in the month; CAC = paid ÷ «عدد العملاء من الترويج» of the same scope (attribution arrives in M3).
+- [x] **Screens [MKT §17.3–4]:** `/marketing/expenses`, `/marketing/expenses/:id`, `/marketing/procurement`, `/marketing/procurement/:id`, the two incoming queues, tabs «المصروفات» and «طلبات المشتريات» in the project file, menu entries.
+- [x] **Tests:** every transition and its log; Finance approver ≠ requester; Marketing 403 on quotes and decisions; rejection needs a reason; same number end to end; receipt only by Marketing; visibility per Q13; report totals = list totals.
+- [x] Seed samples, smoke-test rows, coverage rows, `docs/MARKETING.md` walk, DECISIONS notes.
 

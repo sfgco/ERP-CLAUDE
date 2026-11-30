@@ -666,11 +666,14 @@ const requestListBase = {
   state: z.string().trim().max(40).optional(),
   /** Month of the request date. */
   period: periodSchema.optional(),
+  /** Month in which Finance paid it (expenses) — the drill-down of the spend card. */
+  paidPeriod: periodSchema.optional(),
   includeHistory: z.coerce.boolean().optional(),
 };
 export const listMktExpensesQuerySchema = z.object(requestListBase);
 export const mktExpenseReportQuerySchema = z.object({
   period: periodSchema.optional(),
+  paidPeriod: periodSchema.optional(),
   projectId: objectIdSchema.optional(),
   campaignId: objectIdSchema.optional(),
   requestType: z.string().trim().max(60).optional(),

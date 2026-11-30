@@ -1,4 +1,4 @@
-import type { RoleAssignment } from '@eayni/shared';
+import type { MktExpenseAction, MktTicketAction, RoleAssignment } from '@eayni/shared';
 import { User } from './core/auth/model';
 import { Department } from './core/org/model';
 import { Attachment } from './core/files/model';
@@ -22,13 +22,15 @@ import {
   submitCampaignReport,
 } from './modules/marketing/service';
 import { createContent, createPlan, getPlan, publishContent, setPlanItemStatus, transitionPlan } from './modules/marketing/plans.service';
+import { addTicketQuote, createExpense, createTicket, expenseAction, ticketAction } from './modules/marketing/requests.service';
 import { importActuals, recordActual, saveAnalysisForm, saveAnalysisNote, setTarget } from './modules/marketing/analysis.service';
 
 /**
  * Sample Marketing data for local testing [MKT §16 المرحلة الأولى]: a project in every state, platform accounts (no
  * logins — only where they are kept), contracts and documents, campaigns in every state with a report due and one
  * overdue, the three plans in every approval state, content published this month per platform and type, targets,
- * typed and imported actuals, a shared-calendar event in preparation and Marketing tasks. Idempotent; everything goes
+ * typed and imported actuals, a shared-calendar event in preparation, Marketing tasks, and (M2) expenses in every
+ * state and procurement tickets along their route. Idempotent; everything goes
  * through the module's services, so the sample obeys the same rules as real data. People come from seedHr.
  */
 export async function seedMarketing(): Promise<{ projects: number; campaigns: number; plans: number; content: number }> {
@@ -188,5 +190,59 @@ export async function seedMarketing(): Promise<{ projects: number; campaigns: nu
   await createTask(tasksReq, { title: 'طباعة الرول أب والمطبوعات للملتقى', assigneeId: String(lama._id), priority: 'high', startAt: now, dueAt: new Date(now.getTime() + 6 * 86_400_000), source: { type: 'calendar_event', id: String(ev._id) }, attachmentIds: [] });
   await createTask(tasksReq, { title: 'مراجعة نصوص حملة «حمّل التطبيق»', assigneeId: String(lama._id), priority: 'medium', startAt: now, dueAt: new Date(now.getTime() + 3 * 86_400_000), source: { type: 'marketing_campaign', id: running }, attachmentIds: [] });
   await createTask(tasksReq, { title: 'تحديث الملف التعريفي للمشروع', assigneeId: String(hind._id), priority: 'low', dueAt: new Date(now.getTime() + 9 * 86_400_000), source: { type: 'marketing_project', id: appId }, attachmentIds: [] });
+
+  // ---- M2: expenses in every state and procurement tickets along their route [MKT §8, §10] ----------------
+  const [fin, finStaff, proc] = await Promise.all(['abdulaziz', 'shahad', 'nasser'].map((n) => find(`${n}@eayni.local`)));
+  if (fin && finStaff && proc) {
+    const asFin = await reqOf(fin);
+    const asFinStaff = await reqOf(finStaff);
+    const asProc = await reqOf(proc);
+    const spend = async (who: AuthedRequest, body: { requestType: string; purpose: string; amountHalalas: number; campaignId?: string }) =>
+      (await createExpense(who, { projectId: appId, attachmentIds: [], ...body }))._id;
+    const step = (who: AuthedRequest, id: string, action: MktExpenseAction, extra: Record<string, unknown> = {}) => expenseAction(who, id, { action, ...extra });
+    // «تم الصرف» twice (one on the running campaign), so the spend card, CAC and the budget report have figures.
+    for (const [requestType, purpose, amountHalalas, campaignId] of [['إعلانات ممولة', 'إعلانات ممولة لحملة «حمّل التطبيق» على Instagram و TikTok', 12_000_00, running], ['إنتاج محتوى', 'تصوير ومونتاج ثلاثة مقاطع ريلز', 4_500_00, undefined]] as const) {
+      const id = await spend(asLama, { requestType, purpose, amountHalalas, campaignId });
+      await step(asHind, id, 'submit');
+      await step(asFin, id, 'finance_approve', { notes: 'ضمن الميزانية المخططة للمشروع' });
+      await step(asFinStaff, id, 'start_payment');
+      await step(asFinStaff, id, 'mark_paid', { paymentProofAttachmentId: await file(finStaff, 'إثبات تحويل') });
+    }
+    await spend(asLama, { requestType: 'مطبوعات', purpose: 'بروشورات تعريفية 1000 نسخة', amountHalalas: 1_800_00 }); // جديد
+    await step(asHind, await spend(asLama, { requestType: 'مؤثرون ومشاهير', purpose: 'تعاون مع مؤثر لمدة أسبوع', amountHalalas: 9_000_00 }), 'submit'); // بانتظار اعتماد المالية
+    const needsInfo = await spend(asLama, { requestType: 'اشتراكات وأدوات', purpose: 'اشتراك سنوي في أداة جدولة المحتوى', amountHalalas: 2_400_00 });
+    await step(asHind, needsInfo, 'submit');
+    await step(asFinStaff, needsInfo, 'finance_return', { reason: 'أرفقوا عرض السعر من المزوّد' }); // يحتاج استكمال بيانات
+    const approvedOnly = await spend(asHind, { requestType: 'فعاليات ومعارض', purpose: 'رسوم المشاركة في ملتقى الاستدامة', amountHalalas: 6_000_00 });
+    await step(asHind, approvedOnly, 'submit');
+    await step(asFin, approvedOnly, 'finance_approve', { approvedAmountHalalas: 5_500_00 }); // معتمد — ملتزم به
+    const rejected = await spend(asLama, { requestType: 'أخرى', purpose: 'هدايا إضافية خارج الخطة', amountHalalas: 3_000_00 });
+    await step(asHind, rejected, 'submit');
+    await step(asFin, rejected, 'finance_reject', { reason: 'خارج بنود الميزانية المخططة' });
+    await step(asLama, await spend(asLama, { requestType: 'مطبوعات', purpose: 'لوحات إضافية — أُلغيت', amountHalalas: 700_00 }), 'cancel', { reason: 'تغيّرت خطة الحملة' });
+
+    const raise = async (who: AuthedRequest, body: Record<string, unknown>) =>
+      (await createTicket(who, { requestType: 'مطبوعات', quantity: 1, neededBy: day(14), attachmentIds: [], description: '', ...body } as never))._id;
+    const move = (who: AuthedRequest, id: string, action: MktTicketAction, extra: Record<string, unknown> = {}) => ticketAction(who, id, { action, ...extra });
+    const quote = async (id: string, supplierName: string, amountHalalas: number, deliveryDays: number) =>
+      (await addTicketQuote(asProc, id, { supplierName, amountHalalas, attachmentId: await file(proc, `عرض سعر ${supplierName}`), deliveryDays })).quotes.at(-1)!._id;
+    await raise(asLama, { projectId: appId, description: 'ملصقات للحاويات بشعار التطبيق', quantity: 300, unit: 'ملصق' }); // جديد
+    const reviewing = await raise(asLama, { eventId: String(ev._id), requestType: 'هدايا دعائية', description: 'هدايا للزوار في ملتقى الاستدامة', quantity: 500, unit: 'قطعة', specifications: 'حقيبة قماشية بشعار عيني' });
+    await move(asHind, reviewing, 'submit');
+    await quote(reviewing, 'مورد الهدايا (عيّنة)', 7_500_00, 10); // قيد المراجعة مع عرض واحد
+    const atFinance = await raise(asHind, { eventId: String(ev._id), requestType: 'تجهيزات فعاليات', description: 'شاشة عرض وتجهيز الجناح', quantity: 1, unit: 'جناح' });
+    await move(asHind, atFinance, 'submit');
+    await quote(atFinance, 'مؤسسة التجهيزات (عيّنة)', 14_000_00, 7);
+    const cheaper = await quote(atFinance, 'شركة المعارض (عيّنة)', 12_500_00, 9);
+    await move(asProc, atFinance, 'send_to_finance', { quoteId: cheaper, notes: 'الأقل سعراً والمدة مناسبة' }); // بانتظار اعتماد المالية
+    const delivered = await raise(asLama, { projectId: appId, description: 'رول أب عدد 2 ومطبوعات تعريفية 500 نسخة', quantity: 502, unit: 'قطعة', specifications: 'رول أب 85×200، بروشور A5' });
+    await move(asHind, delivered, 'submit');
+    const q = await quote(delivered, 'مطبعة العيّنة', 3_200_00, 4);
+    await move(asProc, delivered, 'send_to_finance', { quoteId: q });
+    await move(asFin, delivered, 'finance_approve', { quoteId: q });
+    await move(asProc, delivered, 'start_execution');
+    await move(asProc, delivered, 'mark_processing');
+    await move(asProc, delivered, 'deliver', { notes: 'سُلّمت في المقر الرئيسي' }); // تم التسليم — بانتظار تأكيد الاستلام
+  }
   return { projects: 6, campaigns: 6, plans: 5, content: published + 2 };
 }

@@ -198,6 +198,11 @@ describe('Marketing M2 — expense requests [MKT §8]', () => {
     const typed = await api(fx.t.lama).post('/marketing/actuals', { projectId: fx.projectId, period, metricCode: 'promo_customers', value: 60 });
     expect(typed.status, JSON.stringify(typed.body)).toBe(201);
     expect((await buildCards(['cac'], period, scope))[0]).toMatchObject({ actual: 250_00 });
+    // Card value = list total: the spend card opens the expenses paid in that month.
+    const spendCard = (await api(fx.t.hind).get(`/marketing/dashboard?period=${period}`)).body.cards.find((c: { code: string }) => c.code === 'spend');
+    expect(spendCard).toMatchObject({ actual: 15_000_00, pendingSlice: null, link: `/marketing/expenses?paidPeriod=${period}&state=paid` });
+    const behind = await api(fx.t.hind).get(`/marketing/expenses?paidPeriod=${period}&state=paid`);
+    expect(behind.body).toMatchObject({ total: 2, totalPaidHalalas: spendCard.actual });
     expect((await buildCards(['spend'], period, { projectIds: null, campaignId: campaign.body._id } as never))[0]).toMatchObject({ actual: 10_000_00 });
     // The export report carries the same rows.
     const exported = await api(fx.t.hind).post('/export', { resource: 'marketing.report.expenses_budget', fields: ['number', 'project', 'state', 'amount', 'paid', 'remaining'], filters: { from: period, to: period }, format: 'preview' });

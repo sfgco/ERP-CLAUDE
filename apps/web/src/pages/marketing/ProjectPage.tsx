@@ -18,7 +18,8 @@ import { AnalysisTab } from './ProjectAnalysisTab';
 import { CampaignDialog } from './CampaignsPage';
 import { ContentList } from './ContentPage';
 
-const TABS = ['data', 'accounts', 'campaigns', 'plan', 'documents', 'content', 'tasks', 'analysis', 'history'] as const;
+import { ProjectExpensesTab, ProjectTicketsTab } from './RequestsPages';
+const TABS = ['data', 'accounts', 'campaigns', 'plan', 'documents', 'content', 'tasks', 'expenses', 'procurement', 'analysis', 'history'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -100,6 +101,8 @@ export function ProjectPage() {
       )}
       {tab === 'content' && <ContentList projectId={p._id} canAdd={!!p.can?.addContent} platforms={p.platforms} />}
       {tab === 'tasks' && <TasksTab projectId={p._id} />}
+      {tab === 'expenses' && <ProjectExpensesTab projectId={p._id} />}
+      {tab === 'procurement' && <ProjectTicketsTab projectId={p._id} />}
       {tab === 'analysis' && <AnalysisTab projectId={p._id} />}
       {tab === 'history' && <HistoryTab projectId={p._id} />}
       {editing && meta.data && <EditDialog p={p} meta={meta.data} onClose={() => setEditing(false)} />}

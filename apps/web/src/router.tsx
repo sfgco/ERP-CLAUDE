@@ -76,6 +76,7 @@ import { MarketingDashboardPage } from './pages/marketing/MarketingDashboardPage
 import { MarketingKpiPage } from './pages/marketing/MarketingKpiPage';
 import { MarketingReportsPage } from './pages/marketing/MarketingReportsPage';
 import { MarketingTasksPage } from './pages/marketing/MarketingTasksPage';
+import { ExpensePage, ExpensesPage, ProcurementPage, TicketPage } from './pages/marketing/RequestsPages';
 import { SharedCalendarPage } from './pages/marketing/SharedCalendarPage';
 import { DiscussionPage, DiscussionsPage } from './pages/discussions/DiscussionsPage';
 import { AttendancePage } from './pages/me/AttendancePage';
@@ -348,6 +349,14 @@ export const router = createBrowserRouter([
                 element: <RequirePermission resource="sales.reports" action="export" />,
                 children: [{ path: '/sales/reports', element: <SalesReportsPage /> }],
               },
+              // Marketing M2 [MKT §8, §10]: expenses and procurement tickets are opened by Marketing and by the
+              // receiving departments (Finance, Procurement); the API decides per record.
+              { path: '/marketing/expenses', element: <ExpensesPage /> },
+              { path: '/marketing/expenses/:id', element: <ExpensePage /> },
+              { path: '/marketing/procurement', element: <ProcurementPage /> },
+              { path: '/marketing/procurement/:id', element: <TicketPage /> },
+              { path: '/incoming/marketing-expenses', element: <ExpensesPage incoming /> },
+              { path: '/incoming/marketing-procurement', element: <ProcurementPage incoming /> },
               // Marketing M1 [MKT §17 المخرجات المطلوبة]
               {
                 element: <RequirePermission resource="marketing.projects" action="view" />,

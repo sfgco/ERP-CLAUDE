@@ -41,8 +41,8 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
   },
   {
     code: 'marketing',
-    routes: ['/marketing', '/marketing/projects', '/marketing/projects/:id', '/marketing/campaigns', '/marketing/campaigns/:id', '/marketing/plans', '/marketing/plans/:id', '/marketing/content', '/marketing/tasks', '/marketing/dashboard', '/marketing/kpi', '/marketing/reports', '/calendar/shared'],
-    nav: ['/marketing', '/marketing/dashboard', '/marketing/projects', '/marketing/campaigns', '/marketing/plans', '/marketing/content', '/marketing/tasks', '/marketing/kpi', '/marketing/reports', '/calendar/shared'],
+    routes: ['/marketing', '/marketing/projects', '/marketing/projects/:id', '/marketing/campaigns', '/marketing/campaigns/:id', '/marketing/plans', '/marketing/plans/:id', '/marketing/content', '/marketing/tasks', '/marketing/expenses', '/marketing/expenses/:id', '/marketing/procurement', '/marketing/procurement/:id', '/incoming/marketing-expenses', '/incoming/marketing-procurement', '/marketing/dashboard', '/marketing/kpi', '/marketing/reports', '/calendar/shared'],
+    nav: ['/marketing', '/marketing/dashboard', '/marketing/projects', '/marketing/campaigns', '/marketing/plans', '/marketing/content', '/marketing/tasks', '/marketing/expenses', '/marketing/procurement', '/incoming/marketing-expenses', '/incoming/marketing-procurement', '/marketing/kpi', '/marketing/reports', '/calendar/shared'],
     apiMounts: ['/marketing', '/calendar'],
     modules: ['registerMarketingModule'],
   },

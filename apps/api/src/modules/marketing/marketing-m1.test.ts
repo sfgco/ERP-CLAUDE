@@ -603,7 +603,7 @@ describe('Marketing M1 — content, analysis builder, targets and KPIs [MKT §4,
     expect(posts).toMatchObject({ target: 20, actual: 15, link: `/marketing/content?period=${period}` });
     expect(dash.body.cards.map((c: { code: string }) => c.code)).toEqual(['operating_plan_adherence', 'content_adherence', 'campaigns_executed', 'posts', 'photos', 'videos', 'reels', 'views', 'interactions', 'leads', 'promo_customers', 'downloads', 'orders', 'download_to_first_order', 'spend', 'cac']);
     // Spend and CAC wait for M2 / M3 and say so instead of showing a zero.
-    expect(dash.body.cards.find((c: { code: string }) => c.code === 'spend')).toMatchObject({ actual: null, status: 'no_data', pendingSlice: 'M2' });
+    expect(dash.body.cards.find((c: { code: string }) => c.code === 'spend')).toMatchObject({ actual: 0, pendingSlice: null });
     // Campaigns executed: the card equals the list it links to.
     await api(fx.t.lama).post('/marketing/campaigns', { projectId: pid, nameAr: 'حملة الشهر', kind: 'رقمية', startDate: `${period}-02`, endDate: `${period}-25` });
     const dash2 = await api(fx.t.hind).get(`/marketing/dashboard?period=${period}`);
@@ -711,7 +711,7 @@ describe('Marketing M1 — content, analysis builder, targets and KPIs [MKT §4,
     expect(after.body.can).toMatchObject({ design: false, record: true, setTargets: false });
     const metrics = await api(fx.t.lama).get('/marketing/metrics');
     expect(metrics.body.items.find((m: { code: string }) => m.code === 'engagement_rate')).toMatchObject({ entry: 'formula', kpi: true });
-    expect(metrics.body.items.find((m: { code: string }) => m.code === 'cac')).toMatchObject({ entry: 'computed', pendingSlice: 'M3' });
+    expect(metrics.body.items.find((m: { code: string }) => m.code === 'cac')).toMatchObject({ entry: 'computed', pendingSlice: null });
   });
 
   it('staff see the figures of their own projects only; content-plan adherence = published ÷ planned in the approved calendar', async () => {

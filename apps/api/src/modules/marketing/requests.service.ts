@@ -35,7 +35,7 @@ import { User } from '../../core/auth/model';
 import { Department } from '../../core/org/model';
 import { withTransaction } from '../../db';
 import { canOnProject, isWide, marketingDepartmentId, marketingManagerUserIds, perm, reachableProjectIds, wide } from './access';
-import { MktCampaign, MktEvent, MktExpense, MktProject, MktTicket } from './model';
+import { MktCampaign, MktEvent, MktExpense, MktProject, MktTicket, type MktExpenseDoc, type MktTicketDoc } from './model';
 import { logEvent } from './service';
 import { MARKETING_EXPENSE_WORKFLOW, MARKETING_PROCUREMENT_WORKFLOW } from './workflows';
 
@@ -200,7 +200,7 @@ async function resolveProject(req: AuthedRequest, kind: Kind, input: { projectId
   return { project, campaign };
 }
 
-async function expenseCards(rows: Record<string, any>[], opts: { finance: boolean }) {
+async function expenseCards(rows: (MktExpenseDoc & { _id: unknown })[], opts: { finance: boolean }) {
   const [projects, campaigns] = await Promise.all([
     MktProject.find({ _id: { $in: rows.map((r) => r.projectId) } }).select('nameAr number').lean(),
     MktCampaign.find({ _id: { $in: rows.map((r) => r.campaignId).filter(Boolean) } }).select('nameAr number').lean(),
@@ -252,6 +252,7 @@ interface ListQuery {
   requestType?: string;
   state?: string;
   period?: string;
+  paidPeriod?: string;
   includeHistory?: boolean;
 }
 function narrow(q: Omit<ListQuery, 'view'>): Record<string, unknown> {
@@ -261,11 +262,13 @@ function narrow(q: Omit<ListQuery, 'view'>): Record<string, unknown> {
   if (q.eventId) f.eventId = q.eventId;
   if (q.requestType) f.requestType = q.requestType;
   if (q.state) f.state = q.state;
-  if (q.period) {
-    const [y, m] = q.period.split('-').map(Number);
-    // Riyadh month: UTC+3 with no daylight saving.
-    f.requestedAt = { $gte: new Date(Date.UTC(y, m - 1, 1, -3)), $lt: new Date(Date.UTC(y, m, 1, -3)) };
-  }
+  // Riyadh month: UTC+3 with no daylight saving.
+  const month = (p: string) => {
+    const [y, m] = p.split('-').map(Number);
+    return { $gte: new Date(Date.UTC(y, m - 1, 1, -3)), $lt: new Date(Date.UTC(y, m, 1, -3)) };
+  };
+  if (q.period) f.requestedAt = month(q.period);
+  if (q.paidPeriod) f['finance.paidAt'] = month(q.paidPeriod);
   return f;
 }
 
@@ -274,7 +277,7 @@ export async function listExpenses(req: AuthedRequest, q: ListQuery) {
   if (!vis) throw forbidden(q.view === 'incoming' ? 'لا تنتمي إلى قسم يستلم طلبات التسويق' : undefined);
   const rows = await MktExpense.find({ deletedAt: null, ...narrow(q), ...vis }).sort({ requestedAt: -1 }).limit(500).lean();
   const items = await expenseCards(rows, { finance: q.view === 'incoming' });
-  return { items, total: items.length, totalRequestedHalalas: items.reduce((s, i) => s + i.amountHalalas, 0) };
+  return { items, total: items.length, totalRequestedHalalas: items.reduce((s, i) => s + i.amountHalalas, 0), totalPaidHalalas: items.reduce((s, i) => s + (i.state === 'paid' ? (i.paidAmountHalalas ?? 0) : 0), 0) };
 }
 
 async function loadExpense(req: AuthedRequest, id: string) {
@@ -470,7 +473,7 @@ export async function paidSpend(from: Date, to: Date, scope: SpendScope): Promis
   return rows.reduce((s, r) => s + (r.finance?.paidAmountHalalas ?? 0), 0);
 }
 
-export async function expenseReport(req: AuthedRequest, q: { period?: string; projectId?: string; campaignId?: string; requestType?: string; state?: string }) {
+export async function expenseReport(req: AuthedRequest, q: { period?: string; paidPeriod?: string; projectId?: string; campaignId?: string; requestType?: string; state?: string }) {
   const vis = await visibility(req, 'expense', 'marketing');
   if (!vis) throw forbidden();
   const rows = await MktExpense.find({ deletedAt: null, ...narrow(q), ...vis }).sort({ requestedAt: 1 }).limit(2000).lean();
@@ -533,7 +536,7 @@ export async function expenseReport(req: AuthedRequest, q: { period?: string; pr
 // ------------------------------------------------------------------------------------------------
 // Procurement tickets [MKT §10]
 // ------------------------------------------------------------------------------------------------
-function ticketCard(t: Record<string, any>, projects: Map<string, string>) {
+function ticketCard(t: MktTicketDoc & { _id: unknown }, projects: Map<string, string>) {
   const state = t.state as MktTicketState;
   return {
     _id: String(t._id),

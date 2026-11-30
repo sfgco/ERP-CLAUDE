@@ -183,6 +183,13 @@ export function AppShell() {
     staleTime: 5 * 60_000,
   });
   // Marketing M1 [MKT §17]: landing page, projects and campaigns, plans, content, task calendar, dashboard, KPIs, reports.
+  // «الوارد من التسويق»: members of Finance and Procurement act on Marketing's expenses and tickets [MKT §8.2, §10.2].
+  const mktRequests = useQuery({
+    queryKey: ['mkt', 'requests', 'meta'],
+    queryFn: () => get<{ incomingHolders: string[] }>('/marketing/requests/meta'),
+    staleTime: 5 * 60_000,
+  });
+  const mktIncoming = mktRequests.data?.incomingHolders ?? [];
   const marketingItems = [
     { to: '/marketing', label: t('nav.mktHome'), icon: Megaphone, show: can('marketing.projects', 'view') },
     {
@@ -206,6 +213,10 @@ export function AppShell() {
     { to: '/marketing/plans', label: t('nav.mktPlans'), icon: ScrollText, show: can('marketing.plans', 'view') },
     { to: '/marketing/content', label: t('nav.mktContent'), icon: Images, show: can('marketing.content', 'view') },
     { to: '/marketing/tasks', label: t('nav.mktTasks'), icon: ListChecks, show: can('marketing.projects', 'view') },
+    { to: '/marketing/expenses', label: t('nav.mktExpenses'), icon: Wallet, show: can('marketing.expenses', 'view') },
+    { to: '/marketing/procurement', label: t('nav.mktProcurement'), icon: Inbox, show: can('marketing.procurement', 'view') },
+    { to: '/incoming/marketing-expenses', label: t('nav.mktIncomingExpenses'), icon: Wallet, show: mktIncoming.includes('finance') },
+    { to: '/incoming/marketing-procurement', label: t('nav.mktIncomingProcurement'), icon: Inbox, show: mktIncoming.length > 0 },
     { to: '/marketing/kpi', label: t('nav.mktKpi'), icon: Gauge, show: can('marketing.kpi', 'view') },
     {
       to: '/marketing/reports',

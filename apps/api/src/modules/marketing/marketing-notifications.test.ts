@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MKT_BUILTIN_METRICS, MKT_REPORTS, NOTIFICATION_TITLES_AR, NOTIFICATION_TYPES, NUMBER_PREFIXES, SETTING_DEFINITIONS } from '@eayni/shared';
+import { MKT_BUILTIN_METRICS, MKT_EXPENSE_STATE_AR, MKT_REPORTS, MKT_TICKET_STATE_AR, NOTIFICATION_TITLES_AR, NOTIFICATION_TYPES, NUMBER_PREFIXES, SETTING_DEFINITIONS } from '@eayni/shared';
 
 /**
  * MKT §15.2 hygiene «نظام إشعارات للطلبات والاعتمادات والمواعيد والمهام» [MKT §17 «نظام إشعارات واعتمادات»]: every
@@ -24,6 +24,14 @@ const M1: [string, string][] = [
   ['task.overdue', 'إشعار عند التأخير [MKT §11]'],
   ['document.expiring', 'اقتراب انتهاء عقد تعاون [MKT §7.1]'],
   ['sales.marketing_notice', 'فعالية مبيعات تحتاج التسويق [SAL §9]'],
+  // M2 [MKT §8.2, §10.2, §15.2]
+  ['marketing.request.review', 'طلب موظف بانتظار مدير التسويق (DECISIONS §25 Q6)'],
+  ['marketing.expense.awaiting_finance', 'إشعار إلى قسم المالية لمراجعة الطلب [MKT §8.2.2]'],
+  ['marketing.expense.updated', 'ظهور حالة الطلب لقسم التسويق [MKT §8.2.4]'],
+  ['marketing.procurement.incoming', 'رفع التذكرة إلى قسم المشتريات [MKT §10.2.1]'],
+  ['marketing.procurement.awaiting_finance', 'تحويل عروض الأسعار إلى المالية [MKT §10.2.3]'],
+  ['marketing.procurement.updated', 'إشعار المشتريات بالموافقة المالية [MKT §10.2.4]'],
+  ['marketing.procurement.delivered', 'إشعار مقدم الطلب بإتمام التسليم [MKT §10.2.7]'],
 ];
 
 const API_SRC = join(__dirname, '..', '..');
@@ -63,7 +71,7 @@ describe('Marketing M1 notifications and verbatim lists [MKT §4, §5, §12.1, �
 
   it('the nine reports of MKT §5 are listed; the M1 ones are registered as export resources', () => {
     expect(MKT_REPORTS.map((r) => r.labelAr)).toEqual(['الخطة التسويقية السنوية', 'تقويم المحتوى الشهري', 'تقرير أداء شهري لكل حملة', 'تقرير أداء لكل منصة تسويقية', 'تقرير المصروفات والميزانية', 'تقرير التحميلات والعملاء الجدد والطلبات الناتجة عن الحملات', 'تقرير المحتوى المنشور حسب النوع والمنصة', 'تقرير مقارنة المستهدف بالنتائج الفعلية', 'تقرير العملاء المحتملين المحولين إلى قسم المبيعات']);
-    for (const r of MKT_REPORTS.filter((x) => x.slice === 'M1')) expect(code.includes(`'${r.resource}'`), r.resource).toBe(true);
+    for (const r of MKT_REPORTS.filter((x) => x.slice === 'M1' || x.slice === 'M2')) expect(code.includes(`'${r.resource}'`), r.resource).toBe(true);
   });
 
   it('the lists and labels the spec gives verbatim', () => {
@@ -73,5 +81,11 @@ describe('Marketing M1 notifications and verbatim lists [MKT §4, §5, §12.1, �
     expect(Object.values(locale.mkt.projectStates)).toEqual(['مخطط', 'قيد التنفيذ', 'متوقف', 'مكتمل', 'ملغي']);
     expect(Object.values(locale.mkt.segments)).toEqual(['الأسر والأفراد', 'المجمعات السكنية', 'المدارس والجامعات', 'المطاعم', 'الشركات والمصانع']);
     expect([NUMBER_PREFIXES.mktProject, NUMBER_PREFIXES.mktCampaign, NUMBER_PREFIXES.mktPlan]).toEqual(['MKP', 'CMP', 'MPL']);
+    // MKT §8.2 «الحالات المقترحة» (+ «يحتاج استكمال بيانات», DECISIONS §25 Q3) and MKT §10.2 «الحالات», in the spec's words.
+    expect(Object.values(locale.mkt.expenseStates)).toEqual(['جديد', 'بانتظار اعتماد المالية', 'يحتاج استكمال بيانات', 'معتمد', 'مرفوض', 'قيد الصرف', 'تم الصرف', 'ملغي']);
+    expect(Object.values(locale.mkt.ticketStates)).toEqual(['جديد', 'قيد المراجعة', 'بانتظار اعتماد المالية', 'معتمد', 'قيد التنفيذ', 'قيد المعالجة', 'تم التسليم', 'مرفوض', 'ملغي']);
+    expect(Object.values(MKT_EXPENSE_STATE_AR)).toEqual(Object.values(locale.mkt.expenseStates));
+    expect(Object.values(MKT_TICKET_STATE_AR)).toEqual(Object.values(locale.mkt.ticketStates));
+    expect([NUMBER_PREFIXES.financialRequest, NUMBER_PREFIXES.purchaseRequest]).toEqual(['FRQ', 'PRQ']);
   });
 });
