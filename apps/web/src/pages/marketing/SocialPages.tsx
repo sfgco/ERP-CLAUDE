@@ -24,6 +24,7 @@ interface Provider {
 export interface AccountConnection {
   state: 'none' | 'connected' | 'expired';
   provider?: string | null;
+  providerName?: string | null;
   connectedAt?: string | null;
   lastSyncAt?: string | null;
 }
@@ -40,7 +41,7 @@ export function ConnectionControls({ projectId, account }: { projectId: string; 
   const usable = (providers.data?.items ?? []).filter((p) => p.platforms.includes('*') || p.platforms.includes(account.platform));
   const done = { onSuccess: () => qc.invalidateQueries({ queryKey: ['mkt'] }), onError: (e: unknown) => toast(errorMessage(e), 'error') };
   const start = useMutation({
-    mutationFn: () => post<{ authUrl: string }>(`/marketing/projects/${projectId}/accounts/${account._id}/connect`, { provider: provider || usable[0]?.code, redirectUri: `${window.location.origin}/marketing/oauth/callback` }),
+    mutationFn: () => post<{ authUrl: string }>(`/marketing/projects/${projectId}/accounts/${account._id}/connect`, { provider: provider || usable[0]?.code }),
     // The platform's own page asks for the permission; it sends the manager back to the callback route below.
     onSuccess: (r) => window.location.assign(r.authUrl),
     onError: done.onError,
@@ -59,7 +60,7 @@ export function ConnectionControls({ projectId, account }: { projectId: string; 
     <div className="mt-2 border-t border-slate-100 pt-2 text-xs text-slate-600">
       {connected && (
         <p className="tabular">
-          {t('mkt.social.connectedVia', { provider: account.connection.provider ?? '' })}
+          {t('mkt.social.connectedVia', { provider: account.connection.providerName ?? account.connection.provider ?? '' })}
           {account.connection.lastSyncAt && ` — ${t('mkt.social.lastSync')} ${formatDateTime(account.connection.lastSyncAt)}`}
         </p>
       )}

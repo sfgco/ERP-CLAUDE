@@ -624,5 +624,10 @@ After M1 was merged the owner asked for M2, M3 and M4 one after another, each on
 - **Referral program (MKT-05) and targeted notifications (MKT-02):** not built, per the owner's instruction; they need the customer app. A metric «الإحالات (ادعُ صديقاً)» accepts typed or imported figures meanwhile.
 - **Replies to comments with Customer Service [MKT §2.5]:** not in Marketing; they belong to the Customer Service unified inbox (CS §6.4) when that module is built.
 
-## Still open (ask before building)
+### M2, M3 and M4 approved by the owner on 2026-11-30
+The owner walked M2, M3 and M4 on localhost with the Marketing manager, a Marketing employee, the executive and a Sales employee, and approved the three slices after six fixes (below); they were merged into `main` fast-forward the same day. Finance and Procurement users were not walked in the browser (two-factor enrollment); their steps rest on the API tests. **The provisional answers above stay provisional** («مؤقت حتى اعتماد المالك»): the lists of request types, the video limit, the publish attempts, the reading of «تحليل المحتوى», the lead KPI without a company filter, and Q1 / Q2.
+- **OAuth redirect address:** built on the server from the configured web origin (`APP_URL`) and the fixed path `/marketing/oauth/callback`; a different address sent by a client is refused (400) and none is carried in the state.
+- **Closed records have no holder:** a paid, rejected or cancelled expense and a rejected, cancelled or received ticket show «—» under «لدى».
+- A linked account shows the provider's Arabic name; the accounts note describes the OAuth link; the Sales lead history names the person instead of the login; `docs/MARKETING.md` says the Finance and Procurement sample users enroll two-factor authentication first.
+
 Everything in the "Open decisions" section of `CLAUDE.md` that is not settled above, notably: accounting depth / general ledger, ZATCA route and wave, financial authority matrix and monthly cut-off, customer app and company portal, offline support for field staff, discount limits, points and rewards policy, certificate weight criterion, impact factors, organization-type list (SAL §4.1 vs CS §6.8). Finance-stage state labels are settled (§25 Q3).

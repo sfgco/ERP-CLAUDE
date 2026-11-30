@@ -1,6 +1,6 @@
 # Marketing [MKT] — demo script
 
-Slices **M1** (MKT §16 «المرحلة الأولى»: المشاريع، الخطط التشغيلية، المهام، التقويم المشترك، التقارير، مؤشرات الأداء — merged into `main` 2026-11-30) **M2** («المرحلة الثانية»: المصروفات، طلبات المشتريات، مسارات الموافقة والإشعارات — branch `marketing-m2`, not merged) **M3** («المرحلة الثالثة»: تتبع الحملات والتحميلات والعملاء المحتملين وتحليل المحتوى — branch `marketing-m3`, not merged) and **M4** («المرحلة الرابعة»: جدولة المحتوى والربط الآلي بمنصات التواصل — branch `marketing-m4`, not merged; the referral program is a seam only). Plan and decisions: `docs/MARKETING_PLAN.md`, `docs/DECISIONS.md` §25. Coverage: `docs/MARKETING_COVERAGE.md`.
+Slices **M1** (MKT §16 «المرحلة الأولى»: المشاريع، الخطط التشغيلية، المهام، التقويم المشترك، التقارير، مؤشرات الأداء — merged into `main` 2026-11-30) **M2** («المرحلة الثانية»: المصروفات، طلبات المشتريات، مسارات الموافقة والإشعارات) **M3** («المرحلة الثالثة»: تتبع الحملات والتحميلات والعملاء المحتملين وتحليل المحتوى) and **M4** («المرحلة الرابعة»: جدولة المحتوى والربط الآلي بمنصات التواصل — the referral program is a seam only) — all merged into `main` 2026-11-30. Plan and decisions: `docs/MARKETING_PLAN.md`, `docs/DECISIONS.md` §25. Coverage: `docs/MARKETING_COVERAGE.md`.
 
 ## Run it
 ```bash
@@ -19,7 +19,9 @@ Sample logins (password `Sample12345!`, sample data only):
 | `shahad@eayni.local` | موظفة المالية | M2: reviews, asks for completion, «بدء الصرف», «تم الصرف»; cannot approve |
 | `nasser@eayni.local` | مدير المشتريات | M2: «تذاكر التسويق الواردة»; adds quotes, executes, delivers |
 
-The owner walked the M1 screens on 2026-11-30 and approved them. **The M2, M3 and M4 screens (steps 16–31) were not opened in a browser while building**; their API is tested and they are to be walked by the owner.
+**Finance and Procurement sample users must enroll two-factor authentication on their first login** (their roles require it — DECISIONS §2): the login asks to scan a code with an authenticator app before the menu opens. Enroll once per user, then walk steps 17 and 19 with them.
+
+The owner walked M1, then M2, M3 and M4 on 2026-11-30 (hind, lama, the executive and reem) and approved them; the Finance and Procurement steps were not walked in the browser (two-factor enrollment) and rest on the API tests.
 
 ## Walk (about 15 minutes)
 

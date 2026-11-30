@@ -1,6 +1,6 @@
 # MKT coverage — every bullet of `docs/SPECS.md` `# MKT — التسويق` → where it lives → the test that proves it
 
-**Status after M4 (2026-11-30, branches `marketing-m2`, `marketing-m3`, `marketing-m4`, not merged — M2–M4 screens not yet walked by the owner):** ⏸ waits for an owner decision or another module · ✅ built and tested · 🟡 built in part, the row says what is missing · 🔜 a later slice. The owner walked every screen of `docs/MARKETING.md` with the four sample logins on 2026-11-30 and approved M1 (DECISIONS §25); a 🟡 row now only means the part named in the row is still missing.
+**Status after M4 (2026-11-30 — M1–M4 walked and approved by the owner and merged into `main`; Finance and Procurement steps rest on the API tests):** ⏸ waits for an owner decision or another module · ✅ built and tested · 🟡 built in part, the row says what is missing · 🔜 a later slice. The owner walked every screen of `docs/MARKETING.md` with the four sample logins on 2026-11-30 and approved M1 (DECISIONS §25); a 🟡 row now only means the part named in the row is still missing.
 
 Rule: nothing is dropped silently. A row that is not built yet names its slice or what it waits for. Spec text is verbatim. Slices (MKT §16, `docs/MARKETING_PLAN.md` §9): M1 projects, plans, tasks, shared calendar, reports, KPIs · M2 expenses, procurement tickets, approvals · M3 campaign tracking, leads, content analysis · M4 content scheduling, social integration, referral. Questions Q1–Q18 are in `docs/MARKETING_PLAN.md` §10.
 
@@ -319,8 +319,8 @@ Status legend: ✅ built · 🔜 planned slice · ⏸ waits for an owner answer 
 |---|---|---|---|---|
 | §17 | صفحة رئيسية لقسم التسويق. | `/marketing` (`MarketingHomePage`) | `marketing-m1.test.ts` «task calendar: the manager assigns a task»; web `departments.test.ts` | 🟡 M1 — API tested; screen not checked in a browser |
 | §17 | صفحة لإدارة المشاريع والحملات. | `/marketing/projects`, `/marketing/projects/:id`, `/marketing/campaigns`, `/marketing/plans` | `marketing-m1.test.ts` «Q13: every member sees the basic card»; web `departments.test.ts` | 🟡 M1 — API tested; screen not checked in a browser |
-| §17 | صفحة لإدارة المصروفات. | `/marketing/expenses`, `/marketing/expenses/:id`, report tab, project tab «المصروفات» | `marketing-m2.test.ts`; `departments.test.ts` | 🟡 M2 — API tested; screen to be walked by the owner |
-| §17 | صفحة لطلبات المشتريات والتجهيزات. | `/marketing/procurement`, `/marketing/procurement/:id`, project tab «طلبات المشتريات» | `marketing-m2.test.ts`; `departments.test.ts` | 🟡 M2 — API tested; screen to be walked by the owner |
+| §17 | صفحة لإدارة المصروفات. | `/marketing/expenses`, `/marketing/expenses/:id`, report tab, project tab «المصروفات» | `marketing-m2.test.ts`; `departments.test.ts` | ✅ M2 |
+| §17 | صفحة لطلبات المشتريات والتجهيزات. | `/marketing/procurement`, `/marketing/procurement/:id`, project tab «طلبات المشتريات» | `marketing-m2.test.ts`; `departments.test.ts` | ✅ M2 |
 | §17 | تقويم مشترك مع المبيعات والتنمية. | `/calendar/shared` | `marketing-m1.test.ts` «a shared event is visible to the three departments only»; web `departments.test.ts` | 🟡 M1 — API tested; screen not checked in a browser |
 | §17 | تقويم خاص بمهام قسم التسويق. | `/marketing/tasks` | `marketing-m1.test.ts` «task calendar: the manager assigns a task»; web `departments.test.ts` | 🟡 M1 — API tested; screen not checked in a browser |
 | §17 | صفحة للتقارير والتحليل. | Project tab «التقارير والتحليل», `/marketing/reports` | `marketing-m1.test.ts` «reports run on the export builder»; web `departments.test.ts` | 🟡 M1 — API tested; screen not checked in a browser |

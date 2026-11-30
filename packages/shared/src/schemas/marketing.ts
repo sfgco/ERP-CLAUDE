@@ -839,6 +839,7 @@ export const scheduleMktContentSchema = z
   })
   .strict();
 export type ScheduleMktContentInput = z.infer<typeof scheduleMktContentSchema>;
-export const startMktConnectionSchema = z.object({ provider: z.string().trim().min(2).max(40), redirectUri: z.string().trim().url().max(500) }).strict();
+/** `redirectUri` is optional and only checked: the server builds the callback address itself and refuses any other. */
+export const startMktConnectionSchema = z.object({ provider: z.string().trim().min(2).max(40), redirectUri: z.string().trim().max(500).optional() }).strict();
 export const completeMktConnectionSchema = z.object({ state: z.string().trim().min(10).max(2000), code: z.string().trim().min(1).max(2000) }).strict();
 

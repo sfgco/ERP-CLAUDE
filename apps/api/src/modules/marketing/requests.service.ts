@@ -228,7 +228,9 @@ async function expenseCards(rows: (MktExpenseDoc & { _id: unknown })[], opts: { 
     stateAr: opts.finance ? MKT_EXPENSE_FINANCE_AR[e.state as MktExpenseState] : MKT_EXPENSE_STATE_AR[e.state as MktExpenseState],
     marketingStateAr: MKT_EXPENSE_STATE_AR[e.state as MktExpenseState],
     holder: e.holder as MktRequestHolder,
-    holderAr: MKT_REQUEST_HOLDER_AR[e.holder as MktRequestHolder],
+    // A closed request (paid, rejected, cancelled) is with nobody.
+    closed: ['paid', 'rejected', 'cancelled'].includes(e.state),
+    holderAr: ['paid', 'rejected', 'cancelled'].includes(e.state) ? '—' : MKT_REQUEST_HOLDER_AR[e.holder as MktRequestHolder],
   }));
 }
 const financeOnly = async (req: AuthedRequest, kind: Kind) => !(await perm(req, RESOURCE[kind], 'view')) && (await incomingHolders(req)).includes('finance');
@@ -555,7 +557,9 @@ function ticketCard(t: MktTicketDoc & { _id: unknown }, projects: Map<string, st
     state,
     stateAr: MKT_TICKET_STATE_AR[state],
     holder: t.holder as MktRequestHolder,
-    holderAr: MKT_REQUEST_HOLDER_AR[t.holder as MktRequestHolder],
+    // Closed: rejected, cancelled, or delivered with the receipt confirmed. Delivered and unconfirmed is still Marketing's.
+    closed: ['rejected', 'cancelled'].includes(state) || (state === 'delivered' && !!t.receipt?.confirmedAt),
+    holderAr: ['rejected', 'cancelled'].includes(state) || (state === 'delivered' && !!t.receipt?.confirmedAt) ? '—' : MKT_REQUEST_HOLDER_AR[t.holder as MktRequestHolder],
     quotesCount: (t.quotes ?? []).length as number,
     approvedAmountHalalas: (t.finance?.approvedAmountHalalas ?? null) as number | null,
     receiptConfirmedAt: (t.receipt?.confirmedAt ?? null) as Date | null,

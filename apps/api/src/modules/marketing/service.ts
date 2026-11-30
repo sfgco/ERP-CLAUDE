@@ -50,6 +50,7 @@ import {
   wide,
 } from './access';
 import { MktCampaign, MktContract, MktEvent, MktPlan, MktPlatformAccount, MktProject } from './model';
+import { socialAdapter } from './adapters';
 
 /**
  * Marketing M1 — projects as the core unit [MKT §7, closing note], their platform accounts, contracts and documents,
@@ -412,7 +413,7 @@ export async function listAccounts(req: AuthedRequest, projectId: string) {
           recoveryOwner: r.recoveryOwner ?? null,
           lastRotatedAt: r.lastRotatedAt ?? null,
           // Only the state of the link is served — tokens live encrypted in their own collection and are never returned.
-          connection: { state: r.connection?.state ?? 'none', provider: r.connection?.provider ?? null, connectedAt: r.connection?.connectedAt ?? null, lastSyncAt: r.connection?.lastSyncAt ?? null },
+          connection: { state: r.connection?.state ?? 'none', provider: r.connection?.provider ?? null, providerName: r.connection?.provider ? (socialAdapter(r.connection.provider)?.nameAr ?? r.connection.provider) : null, connectedAt: r.connection?.connectedAt ?? null, lastSyncAt: r.connection?.lastSyncAt ?? null },
           updatedAt: r.updatedAt,
         },
         hidden,

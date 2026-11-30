@@ -209,6 +209,7 @@ export function LeadDialog({ id, onClose }: { id: string | null; onClose: () => 
           from?: string;
           to?: string;
           byEmail?: string;
+          byName?: string;
           note?: string;
           at: string;
         }[];
@@ -365,7 +366,7 @@ export function LeadDialog({ id, onClose }: { id: string | null; onClose: () => 
                     {e.note && <span className="text-slate-500"> ({e.note})</span>}
                   </span>
                   <span className="shrink-0 text-slate-500 tabular">
-                    {e.byEmail} · {formatDateTime(e.at)}
+                    {e.byName ?? e.byEmail} · {formatDateTime(e.at)}
                   </span>
                 </li>
               ))}

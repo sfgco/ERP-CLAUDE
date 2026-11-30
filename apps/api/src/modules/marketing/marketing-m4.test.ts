@@ -7,10 +7,11 @@ import { Notification } from '../../core/notifications/model';
 import { AuditLog } from '../../core/audit/model';
 import { jobNames } from '../../core/jobs/registry';
 import { decrypt } from '../../core/auth/crypto';
+import { env } from '../../config';
 import { riyadhPeriod } from '../../core/kpi/service';
 import { SANDBOX_ADAPTER, marketingIntegrations, registerSocialAdapter, unregisterSocialAdapter, type SocialAdapter } from './adapters';
 import { MktActual, MktConnection, MktContentItem } from './model';
-import { runMetricsSync, runPublishJob } from './social.service';
+import { oauthRedirectUri, runMetricsSync, runPublishJob } from './social.service';
 
 const app = () => testApp();
 const api = (token: string) => ({
@@ -18,7 +19,7 @@ const api = (token: string) => ({
   post: (path: string, body?: object) => request(app()).post(`/api/v1${path}`).set(auth(token)).send(body ?? {}),
   del: (path: string) => request(app()).delete(`/api/v1${path}`).set(auth(token)),
 });
-const REDIRECT = 'http://localhost:5270/marketing/oauth/callback';
+const REDIRECT = oauthRedirectUri();
 const period = riyadhPeriod();
 
 async function setup() {
@@ -71,8 +72,18 @@ describe('Marketing M4 — platform connections without passwords [MKT §7.1, §
     expect((await api(fx.t.lama).post(`/marketing/projects/${fx.projectId}/accounts/${fx.accountId}/connect`, { provider: 'sandbox', redirectUri: REDIRECT })).status).toBe(403);
     expect((await api(fx.t.ceo).post(`/marketing/projects/${fx.projectId}/accounts/${fx.accountId}/connect`, { provider: 'sandbox', redirectUri: REDIRECT })).status).toBe(403);
     expect((await api(fx.t.hind).post(`/marketing/projects/${fx.projectId}/accounts/${fx.accountId}/connect`, { provider: 'nope', redirectUri: REDIRECT })).status).toBe(400);
+    // The callback address is the server's: the configured web origin and a fixed path. A foreign one is refused,
+    // and none needs to be sent at all.
+    const connectUrl = `/marketing/projects/${fx.projectId}/accounts/${fx.accountId}/connect`;
+    for (const redirectUri of ['https://evil.example/marketing/oauth/callback', `${REDIRECT}/../x`, 'http://localhost:1/cb'])
+      expect((await api(fx.t.hind).post(connectUrl, { provider: 'sandbox', redirectUri })).status).toBe(400);
+    const bare = await api(fx.t.hind).post(connectUrl, { provider: 'sandbox' });
+    expect(bare.status, JSON.stringify(bare.body)).toBe(200);
+    expect(new URL(bare.body.authUrl as string).origin).toBe(new URL(env().APP_URL).origin);
     const { state, code, url } = await connect(fx);
     expect(url.origin + url.pathname).toBe(REDIRECT);
+    expect(url.pathname).toBe('/marketing/oauth/callback');
+    expect(JSON.parse(Buffer.from(state.split('.')[0], 'base64url').toString('utf8'))).not.toHaveProperty('redirectUri');
     // The state is signed and bound to the user who started: tampering, another user, a wrong code.
     expect((await api(fx.t.hind).post('/marketing/connections/complete', { state: `${state}x`, code })).status).toBe(400);
     expect((await api(fx.t.mona).post('/marketing/connections/complete', { state, code })).status).toBe(403);
@@ -100,7 +111,7 @@ describe('Marketing M4 — platform connections without passwords [MKT §7.1, §
     ].join('\n');
     for (const secret of [token, refresh, conn.accessTokenEnc, 'accessToken', 'refreshToken']) expect(seen).not.toContain(secret);
     const listed = (await api(fx.t.lama).get(`/marketing/projects/${fx.projectId}/accounts`)).body.items[0];
-    expect(listed.connection).toMatchObject({ state: 'connected', provider: 'sandbox' });
+    expect(listed.connection).toMatchObject({ state: 'connected', provider: 'sandbox', providerName: 'ربط تجريبي (للعرض فقط — لا يتصل بأي منصة)' });
     expect(await AuditLog.exists({ resource: 'marketing.accounts', 'after.connection': 'connected' })).toBeTruthy();
     // Still no password field anywhere (M1 rule holds).
     expect(seen).not.toMatch(/"password"/i);

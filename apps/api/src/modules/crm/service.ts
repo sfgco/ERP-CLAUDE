@@ -1116,11 +1116,13 @@ export async function getLead(req: AuthedRequest, id: string) {
     LeadEvent.find({ leadId: lead._id }).sort({ at: 1 }).lean(),
     userNames([lead.assigneeUserId, lead.referredByUserId]),
   ]);
+  const actors = await userNames(events.map((e) => e.byUserId));
   return {
     ...lead.toObject(),
     assigneeName: lead.assigneeUserId ? names.get(String(lead.assigneeUserId)) : undefined,
     referredByName: names.get(String(lead.referredByUserId)),
-    events,
+    // «سجل الإحالة» names the person, not the login.
+    events: events.map((e) => ({ ...e, byName: e.byUserId ? actors.get(String(e.byUserId)) : undefined })),
     canManage: manager,
   };
 }

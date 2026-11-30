@@ -140,6 +140,9 @@ describe('Marketing M3 — leads referred to Sales [MKT §4, §5, §14; Q7]', ()
     // Sales sees them in its own inbox and moves them; Marketing reads the state and the outcome.
     const inbox = await api(fx.t.sami).get('/crm/leads?page=1&limit=50');
     expect(inbox.body.items.map((l: { customerName: string }) => l.customerName).sort()).toEqual(['مجمع سكني', 'مصنع الورق']);
+    // «سجل الإحالة» in the Sales screen names the referrer, not the login.
+    const history = (await api(fx.t.sami).get(`/crm/leads/${made.body._id}`)).body.events as { type: string; byName?: string }[];
+    expect(history.find((e) => e.type === 'referred')).toMatchObject({ byName: fx.u.lama.displayNameAr });
     const moved = await api(fx.t.sami).post(`/crm/leads/${made.body._id}/state`, { state: 'not_interested', outcome: 'لديهم متعهد حالي' });
     expect(moved.status, JSON.stringify(moved.body)).toBeLessThan(300);
     const mine = await api(fx.t.lama).get(`/marketing/leads?period=${period}`);

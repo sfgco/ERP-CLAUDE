@@ -8,6 +8,7 @@ import { getSetting } from '../../core/settings/service';
 import { decrypt, deriveKey, encrypt } from '../../core/auth/crypto';
 import { riyadhPeriod } from '../../core/kpi/service';
 import { logger } from '../../logger';
+import { env } from '../../config';
 import { canOnProject, loadProjectFor, marketingManagerUserIds } from './access';
 import { socialAdapter, socialAdapters_, type SocialAdapter, type SocialContext } from './adapters';
 import { systemImportActuals } from './analysis.service';
@@ -42,8 +43,15 @@ export async function listProviders(req: AuthedRequest, projectId: string) {
   };
 }
 
+/**
+ * The only address a platform may send the manager back to: the configured web origin plus a fixed path. It is never
+ * taken from the client — a redirect address chosen by the caller would let an authorization code be sent elsewhere.
+ */
+export const OAUTH_CALLBACK_PATH = '/marketing/oauth/callback';
+export const oauthRedirectUri = (): string => `${env().APP_URL.replace(/\/+$/, '')}${OAUTH_CALLBACK_PATH}`;
+
 const sign = (payload: string) => createHmac('sha256', deriveKey('sign')).update(`mkt-oauth|${payload}`).digest('base64url');
-function packState(data: { accountId: string; userId: string; provider: string; redirectUri: string; exp: number }): string {
+function packState(data: { accountId: string; userId: string; provider: string; exp: number }): string {
   const payload = Buffer.from(JSON.stringify(data)).toString('base64url');
   return `${payload}.${sign(payload)}`;
 }
@@ -51,7 +59,7 @@ function openState(state: string) {
   const [payload, sig] = state.split('.');
   const expected = payload ? sign(payload) : '';
   if (!payload || !sig || sig.length !== expected.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) throw badRequest('طلب الربط غير صالح');
-  const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { accountId: string; userId: string; provider: string; redirectUri: string; exp: number };
+  const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { accountId: string; userId: string; provider: string; exp: number };
   if (data.exp < Date.now()) throw badRequest('انتهت صلاحية طلب الربط؛ ابدأ من جديد');
   return data;
 }
@@ -64,13 +72,15 @@ async function loadAccount(req: AuthedRequest, projectId: string, accountId: str
 }
 
 /** Step 1: where to send the manager to authorize. The state ties the answer to this account, this user and ten minutes. */
-export async function startConnection(req: AuthedRequest, projectId: string, accountId: string, input: { provider: string; redirectUri: string }) {
+export async function startConnection(req: AuthedRequest, projectId: string, accountId: string, input: { provider: string; redirectUri?: string }) {
   const { acc } = await loadAccount(req, projectId, accountId);
+  const redirectUri = oauthRedirectUri();
+  if (input.redirectUri !== undefined && input.redirectUri !== redirectUri) throw badRequest('عنوان العودة غير مسموح', [{ path: 'redirectUri', message: 'يحدده النظام' }]);
   const adapter = socialAdapter(input.provider);
   if (!adapter || !adapterFor(adapter, acc.platform)) throw badRequest('لا يوجد ربط لهذه المنصة', [{ path: 'provider', message: 'اختر من القائمة' }]);
   if (!adapter.configured()) throw badRequest('الربط بهذه المنصة غير مهيأ بعد');
-  const state = packState({ accountId: String(acc._id), userId: String(req.auth.user._id), provider: adapter.code, redirectUri: input.redirectUri, exp: Date.now() + STATE_TTL_MS });
-  return { authUrl: adapter.authUrl(state, input.redirectUri) };
+  const state = packState({ accountId: String(acc._id), userId: String(req.auth.user._id), provider: adapter.code, exp: Date.now() + STATE_TTL_MS });
+  return { authUrl: adapter.authUrl(state, redirectUri) };
 }
 
 /** Step 2: the platform sent the manager back with a code; exchange it and keep the tokens encrypted. */
@@ -84,7 +94,7 @@ export async function completeConnection(req: AuthedRequest, input: { state: str
   if (!adapter?.configured()) throw badRequest('الربط بهذه المنصة غير مهيأ بعد');
   let tokens;
   try {
-    tokens = await adapter.exchange(input.code, st.redirectUri);
+    tokens = await adapter.exchange(input.code, oauthRedirectUri());
   } catch (err) {
     throw badRequest(`تعذّر إتمام الربط: ${err instanceof Error ? err.message : 'خطأ من المنصة'}`);
   }
@@ -99,7 +109,7 @@ export async function completeConnection(req: AuthedRequest, input: { state: str
   // The audit entry says who linked what and through which provider — never the tokens.
   await recordAudit(actorFrom(req), { action: 'update', resource: 'marketing.accounts', resourceId: String(acc._id), after: { connection: 'connected', provider: adapter.code }, sensitive: true });
   await logEvent(req, { recordType: 'project', recordId: p._id, projectId: p._id, type: 'account_connected', to: acc.platform, note: `${acc.handle} — ${adapter.nameAr}` });
-  return { accountId: String(acc._id), projectId: String(p._id), connection: { state: 'connected' as const, provider: adapter.code, connectedAt: now } };
+  return { accountId: String(acc._id), projectId: String(p._id), connection: { state: 'connected' as const, provider: adapter.code, providerName: adapter.nameAr, connectedAt: now } };
 }
 
 export async function disconnectAccount(req: AuthedRequest, projectId: string, accountId: string) {

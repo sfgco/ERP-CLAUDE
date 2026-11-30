@@ -117,7 +117,7 @@ describe('Marketing M2 — expense requests [MKT §8]', () => {
     expect(paid.body).toMatchObject({ number, state: 'paid', holder: 'marketing', finance: { paidAmountHalalas: 7_500_00, paymentProofAttachmentId: proof } });
     // Marketing sees the state, the decision and the proof [MKT §8.2.4].
     const mine = await api(fx.t.lama).get(`/marketing/expenses/${id}`);
-    expect(mine.body).toMatchObject({ number, stateAr: 'تم الصرف', actions: [] });
+    expect(mine.body).toMatchObject({ number, stateAr: 'تم الصرف', actions: [], closed: true, holderAr: '—' });
     expect((await api(fx.t.lama).get(`/files/${proof}/url`)).status).toBe(200);
     expect(mine.body.log.map((l: { type: string }) => l.type)).toEqual(['created', 'submit', 'finance_return', 'updated', 'submit', 'finance_approve', 'start_payment', 'mark_paid']);
     expect(await StageLog.countDocuments({ recordType: 'marketing_expense', recordId: id })).toBe(6);
@@ -133,7 +133,7 @@ describe('Marketing M2 — expense requests [MKT §8]', () => {
     await act(fx.t.hind, 'expenses', a, { action: 'submit' });
     expect((await act(fx.t.fahad, 'expenses', a, { action: 'finance_reject' })).status).toBe(400);
     const rejected = await act(fx.t.fahad, 'expenses', a, { action: 'finance_reject', reason: 'خارج الميزانية' });
-    expect(rejected.body).toMatchObject({ state: 'rejected', finance: { decision: 'rejected', rejectionReason: 'خارج الميزانية' } });
+    expect(rejected.body).toMatchObject({ state: 'rejected', closed: true, holderAr: '—', finance: { decision: 'rejected', rejectionReason: 'خارج الميزانية' } });
     expect((await api(fx.t.lama).get(`/marketing/expenses/${a}`)).body.finance.rejectionReason).toBe('خارج الميزانية');
     // Cancel: reason required; another staff member cannot; the requester can while it is with Finance.
     const b = (await api(fx.t.lama).post('/marketing/expenses', expense(fx))).body._id as string;
@@ -266,14 +266,14 @@ describe('Marketing M2 — procurement tickets [MKT §10]', () => {
     // Receipt cannot be confirmed before delivery.
     expect((await api(fx.t.lama).post(`/marketing/procurement/${id}/receipt`, {})).status).toBe(400);
     const delivered = await act(fx.t.salem, 'procurement', id, { action: 'deliver', notes: 'سُلّمت في المقر' });
-    expect(delivered.body).toMatchObject({ number, state: 'delivered', stateAr: 'تم التسليم', holder: 'marketing', awaitingReceipt: true });
+    expect(delivered.body).toMatchObject({ number, state: 'delivered', stateAr: 'تم التسليم', holder: 'marketing', awaitingReceipt: true, closed: false, holderAr: 'التسويق' });
     expect(await Notification.exists({ userId: fx.u.lama._id, type: 'marketing.procurement.delivered' })).toBeTruthy();
     // «تأكيد استلام المواد»: Marketing only, once.
     for (const token of [fx.t.salem, fx.t.fahad]) expect((await api(token).post(`/marketing/procurement/${id}/receipt`, {})).status).toBe(403);
     expect((await api(fx.t.noura).post(`/marketing/procurement/${id}/receipt`, {})).status).toBe(404);
     const received = await api(fx.t.lama).post(`/marketing/procurement/${id}/receipt`, { note: 'الكمية كاملة' });
     expect(received.status, JSON.stringify(received.body)).toBe(200);
-    expect(received.body).toMatchObject({ awaitingReceipt: false, receipt: { confirmedByName: fx.u.lama.displayNameAr, note: 'الكمية كاملة' } });
+    expect(received.body).toMatchObject({ awaitingReceipt: false, closed: true, holderAr: '—', receipt: { confirmedByName: fx.u.lama.displayNameAr, note: 'الكمية كاملة' } });
     expect((await api(fx.t.hind).post(`/marketing/procurement/${id}/receipt`, {})).status).toBe(400);
     expect(received.body.log.map((l: { type: string }) => l.type)).toEqual(['created', 'submit', 'quote_added', 'quote_added', 'send_to_finance', 'finance_return', 'send_to_finance', 'finance_approve', 'start_execution', 'mark_processing', 'deliver', 'receipt_confirmed']);
     expect(await StageLog.countDocuments({ recordType: 'marketing_ticket', recordId: id })).toBe(8);
