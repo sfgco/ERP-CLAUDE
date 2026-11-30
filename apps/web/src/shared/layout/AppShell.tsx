@@ -57,6 +57,7 @@ import {
   Trash2,
   BarChart3,
   Scale,
+  Handshake,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
@@ -243,6 +244,10 @@ export function AppShell() {
     { to: '/sustainability', label: t('nav.susHome'), icon: Leaf, show: can('sustainability.initiatives', 'view') },
     { to: '/sustainability/initiatives', label: t('nav.susInitiatives'), icon: Sprout, show: can('sustainability.initiatives', 'view') },
     { to: '/sustainability/destruction', label: t('nav.susDestruction'), icon: Trash2, show: can('sustainability.destruction', 'view') },
+    { to: '/sustainability/partnerships', label: t('nav.susPartnerships'), icon: Handshake, show: can('sustainability.partnerships', 'view') },
+    { to: '/sustainability/agreements', label: can('sustainability.agreements', 'approve') ? t('nav.susAgreementApprovals') : t('nav.susAgreements'), icon: ScrollText, show: can('sustainability.agreements', 'view') },
+    { to: '/sustainability/grants', label: t('nav.susGrants'), icon: HandCoins, show: can('sustainability.grants', 'view') },
+    { to: '/sustainability/leads', label: t('nav.susLeads'), icon: Send, show: can('sustainability.leads', 'view') },
     { to: '/sustainability/partners', label: t('nav.susEntities'), icon: Building2, show: can('sustainability.entities', 'view') },
     { to: '/sustainability/dashboard', label: t('nav.susDashboard'), icon: Gauge, show: can('sustainability.dashboard', 'view') },
     { to: '/sustainability/reports', label: t('nav.susReports'), icon: BarChart3, show: can('sustainability.receipts', 'view') },

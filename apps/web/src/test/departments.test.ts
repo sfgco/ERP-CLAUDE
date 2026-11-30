@@ -48,8 +48,8 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
   },
   {
     code: 'sustainability',
-    routes: ['/sustainability', '/sustainability/initiatives', '/sustainability/initiatives/:id', '/sustainability/destruction', '/sustainability/destruction/:id', '/sustainability/partners', '/sustainability/partners/:id', '/ops/sustainability', '/ops/weights', '/ops/weights/new', '/sustainability/reports', '/sustainability/impact', '/sustainability/dashboard', '/sustainability/targets', '/sustainability/certificates', '/sustainability/revenue', '/finance/sustainability-revenue'],
-    nav: ['/sustainability', '/sustainability/initiatives', '/sustainability/destruction', '/sustainability/partners', '/ops/sustainability', '/sustainability/dashboard', '/sustainability/reports', '/sustainability/impact', '/sustainability/certificates', '/sustainability/revenue', '/ops/weights/new', '/ops/weights', '/finance/sustainability-revenue'],
+    routes: ['/sustainability', '/sustainability/initiatives', '/sustainability/initiatives/:id', '/sustainability/destruction', '/sustainability/destruction/:id', '/sustainability/partners', '/sustainability/partners/:id', '/ops/sustainability', '/ops/weights', '/ops/weights/new', '/sustainability/reports', '/sustainability/impact', '/sustainability/dashboard', '/sustainability/targets', '/sustainability/certificates', '/sustainability/revenue', '/finance/sustainability-revenue', '/sustainability/partnerships', '/sustainability/partnerships/:id', '/sustainability/agreements', '/sustainability/grants', '/sustainability/grants/:id', '/sustainability/leads'],
+    nav: ['/sustainability', '/sustainability/initiatives', '/sustainability/destruction', '/sustainability/partners', '/ops/sustainability', '/sustainability/dashboard', '/sustainability/reports', '/sustainability/impact', '/sustainability/certificates', '/sustainability/revenue', '/ops/weights/new', '/ops/weights', '/finance/sustainability-revenue', '/sustainability/partnerships', '/sustainability/grants', '/sustainability/leads'],
     apiMounts: ['/sustainability'],
     modules: ['registerSustainabilityModule'],
   },

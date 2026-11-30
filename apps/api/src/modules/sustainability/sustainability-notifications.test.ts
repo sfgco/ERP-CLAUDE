@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SUS_INDICATORS, DEFAULT_SUS_MATERIALS, SUS_KPIS, SUS_REPORTS, susWeightsFormTitle, NOTIFICATION_TITLES_AR, NOTIFICATION_TYPES, NUMBER_PREFIXES, SETTING_DEFINITIONS, SUS_LANDING_OPTIONS, SUS_REQUEST_STATE_AR } from '@eayni/shared';
+import { SUS_AGREEMENT_KIND_AR, SUS_GRANT_STATE_AR, SUS_PARTNERSHIP_STATE_AR, DEFAULT_SUS_INDICATORS, DEFAULT_SUS_MATERIALS, SUS_KPIS, SUS_REPORTS, susWeightsFormTitle, NOTIFICATION_TITLES_AR, NOTIFICATION_TYPES, NUMBER_PREFIXES, SETTING_DEFINITIONS, SUS_LANDING_OPTIONS, SUS_REQUEST_STATE_AR } from '@eayni/shared';
 
 /**
  * SUS §13 hygiene «إشعارات تلقائية عند تحويل الطلبات وتحديث حالتها»: every notification the module relies on has a type
@@ -18,6 +18,15 @@ const TYPES: [string, string][] = [
   ['sustainability.certificate.issued', 'إصدار شهادة للجهة [SUS §6.2]'],
   ['sustainability.revenue.awaiting_approval', 'إيراد مبادرة بانتظار اعتماد المالية [SUS §13, FIN §12]'],
   ['sustainability.revenue.approved', 'تظهر الإيرادات المرتبطة بالمبادرة لقسم التنمية [SUS §6.2.5]'],
+  ['sustainability.partnership.assigned', 'تحديد مسؤول متابعة لكل شراكة [SUS §2.2]'],
+  ['sustainability.partnership.review_due', 'تقييم الشراكات كل 6 أشهر [SUS §2.2]'],
+  ['sustainability.partnership.review_overdue', 'تأخر التقييم نصف السنوي [SUS §2.2]'],
+  ['sustainability.agreement.awaiting_approval', 'رفع مذكرات التفاهم والاتفاقيات للاعتماد [SUS §2.2]'],
+  ['sustainability.agreement.decided', 'اعتماد الإدارة العليا [SUS §13]'],
+  ['sustainability.agreement.expiring', 'اقتراب انتهاء اتفاقية [SUS §2.2]'],
+  ['sustainability.grant.deadline', 'متابعة طلبات التقديم [SUS §2.2]'],
+  ['sustainability.grant.decided', 'نتيجة طلب المنحة [SUS §2.2]'],
+  ['sustainability.lead.assigned', 'الجهات المهتمة المحالة من خدمة العملاء [CS §6.8]'],
   ['crm.lead.referred', 'تحويل طلب متابعة إلى قسم المبيعات [SUS §6.2]'],
 ];
 
@@ -72,6 +81,19 @@ describe('Sustainability notifications and verbatim lists [SUS §5, §6.2, §9, 
     expect(code).not.toMatch(/SusImpactFactor\.(create|insertMany)\(\[?\{\s*materialCode: '/);
     expect(SETTING_DEFINITIONS['sustainability.certificateMinWeightKg'].default).toBeNull();
     for (const r of SUS_REPORTS.filter((x) => x.slice === 'SU2')) expect(code.includes(`'${r.resource}'`), r.resource).toBe(true);
+  });
+
+  it('SU3: provisional lists are flagged, the review period is the spec\'s six months, CSR requests are not built', () => {
+    expect(Object.values(SUS_PARTNERSHIP_STATE_AR)).toEqual(['محتملة', 'قيد الدراسة', 'بانتظار الاعتماد', 'فعالة', 'متوقفة', 'منتهية']);
+    expect(Object.values(SUS_GRANT_STATE_AR)).toEqual(['فرصة', 'قيد الإعداد', 'تم التقديم', 'مقبولة', 'مرفوضة']);
+    expect(Object.values(SUS_AGREEMENT_KIND_AR)).toEqual(['مذكرة تفاهم', 'اتفاقية']);
+    expect(SETTING_DEFINITIONS['sustainability.reviewRecommendations']).toMatchObject({ default: ['استمرار', 'تطوير', 'إنهاء'], provisional: true });
+    expect(SETTING_DEFINITIONS['sustainability.partnershipKinds']).toMatchObject({ default: [], provisional: true });
+    expect(SETTING_DEFINITIONS['sustainability.partnershipReviewMonths'].default).toBe(6);
+    expect([NUMBER_PREFIXES.susPartnership, NUMBER_PREFIXES.susAgreement, NUMBER_PREFIXES.susGrant]).toEqual(['PSH', 'MOU', 'GRN']);
+    // §7 «غير مفعلة حالياً» (DECISIONS §26 Q6): no CSR model, route or screen exists.
+    expect(code).not.toMatch(/SusCsr|csr-requests|csrRequests/);
+    for (const r of SUS_REPORTS.filter((x) => x.slice === 'SU3')) expect(code.includes(`'${r.resource}'`), r.resource).toBe(true);
   });
 
   it('prefixes, seeded materials and settings: only what the spec names; provisional lists are flagged', () => {

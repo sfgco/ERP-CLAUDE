@@ -8,6 +8,10 @@ import type { AuthedRequest } from './core/http/context';
 import { SusCertificate, SusEntity, SusInitiative, SusReceipt } from './modules/sustainability/model';
 import { correctReceipt, createReceipt } from './modules/sustainability/weights.service';
 import { decideRevenue, enterRevenue, issueCertificate } from './modules/sustainability/outcomes.service';
+import { addReview, agreementAction, createAgreement, createPartnership, saveFeasibility, setPartnershipState } from './modules/sustainability/partnerships.service';
+import { createGrant, setGrantState } from './modules/sustainability/grants.service';
+import { SusPartnership } from './modules/sustainability/model';
+import { createLead } from './modules/crm/service';
 import { createEntity } from './modules/sustainability/service';
 import { createDestruction, createInitiative, requestAction, requestContainer } from './modules/sustainability/requests.service';
 
@@ -18,9 +22,9 @@ import { createDestruction, createInitiative, requestAction, requestContainer } 
  * real data. **Every name is invented** (public repository rule): no real partner, donor or government entity.
  * People come from seedHr: the manager and a member of «التنمية المستدامة والشراكات», the manager and a member of «التشغيل».
  */
-export async function seedSustainability(): Promise<{ entities: number; initiatives: number; destruction: number; su2: number }> {
+export async function seedSustainability(): Promise<{ entities: number; initiatives: number; destruction: number; su2: number; su3: number }> {
   const base = await seedSu1();
-  return { ...base, su2: await seedSu2() };
+  return { ...base, su2: await seedSu2(), su3: await seedSu3() };
 }
 
 async function seedSu1(): Promise<{ entities: number; initiatives: number; destruction: number }> {
@@ -147,4 +151,73 @@ async function seedSu2(): Promise<number> {
     n += 2;
   }
   return n;
+}
+
+/**
+ * SU3 samples [SUS §2.2]: partnerships in every state (one with a review due, one waiting for the executive's approval
+ * of its MoU), grants along their route (one accepted with its award letter), and a lead Customer Service referred to
+ * the department. Invented names and amounts only.
+ */
+async function seedSu3(): Promise<number> {
+  if (await SusPartnership.countDocuments()) return 0;
+  const [sus, cs] = await Promise.all([Department.findOne({ code: 'sustainability' }), Department.findOne({ code: 'cs' })]);
+  const entities = await SusEntity.find({ deletedAt: null }).sort({ createdAt: 1 }).limit(4);
+  if (!sus || entities.length < 4) return 0;
+  const members = await User.find({ departmentId: sus._id, status: 'active', deletedAt: null }).sort({ createdAt: 1 });
+  const manager = members.find((u) => (u.roles as RoleAssignment[]).some((r) => r.role === 'department_manager'));
+  const staff = members.find((u) => u !== manager);
+  const executive = await User.findOne({ 'roles.role': 'executive', status: 'active' });
+  if (!manager || !staff || !executive) return 0;
+  const reqOf = async (u: InstanceType<typeof User>): Promise<AuthedRequest> => {
+    const deptId = u.departmentId ? String(u.departmentId) : undefined;
+    return { auth: { user: u, roleCodes: await roleCodesOf(u.roles as RoleAssignment[], deptId), ip: '', userAgent: 'seed', requestId: 'seed', session: {} as never }, authz: { resource: 'sustainability.partnerships', action: 'view', scope: 'all', departmentIds: [] }, ip: '127.0.0.1', headers: {} } as unknown as AuthedRequest;
+  };
+  const [asManager, asStaff, asExecutive] = await Promise.all([reqOf(manager), reqOf(staff), reqOf(executive)]);
+  let n = 0;
+  const file = async (u: InstanceType<typeof User>, name: string) =>
+    String((await Attachment.create({ key: `seed/sustainability-doc-${Date.now()}-${++n}.pdf`, originalName: `${name}.pdf`, mimeType: 'application/pdf', size: 2048, status: 'uploaded', uploadedBy: u._id, uploadedAt: new Date() }))._id);
+  const day = (offset: number) => riyadhDate(new Date(Date.now() + offset * 86_400_000));
+  const [charity, school, agency, company] = entities.map((e) => String(e._id));
+  const make = async (entityId: string, titleAr: string, owner: InstanceType<typeof User>) => (await createPartnership(asManager, { entityId, titleAr, ownerUserId: String(owner._id), attachmentIds: [] }))._id;
+  const study = (id: string) => saveFeasibility(asStaff, id, { summary: 'نقاط تجميع في مرافق الجهة وحملات توعوية مشتركة (بيانات تجريبية).', addedValue: 'زيادة الكميات المستلمة وتوسيع الوصول المجتمعي.', attachmentIds: [] });
+  const sign = async (id: string, kind: 'mou' | 'agreement', title: string, start: number, end: number, as = asStaff) => {
+    const a = await createAgreement(as, id, { kind, title, fileAttachmentId: await file(as.auth.user as InstanceType<typeof User>, title), endDate: day(end) });
+    await agreementAction(asManager, a._id, { action: 'submit' });
+    await agreementAction(asExecutive, a._id, { action: 'approve' });
+    await agreementAction(as, a._id, { action: 'sign', signedAttachmentId: await file(as.auth.user as InstanceType<typeof User>, `${title} — موقعة`), startDate: day(start) });
+  };
+
+  await make(company, 'شراكة مع قطاع التجزئة (محتملة)', staff); // محتملة
+  await study(await make(school, 'برنامج المدارس الخضراء', staff)); // قيد الدراسة
+  const waiting = await make(agency, 'تعاون في إدارة النفايات الورقية', staff);
+  await study(waiting);
+  const mou = await createAgreement(asStaff, waiting, { kind: 'mou', title: 'مذكرة تفاهم لإعادة تدوير الورق', fileAttachmentId: await file(staff, 'مذكرة تفاهم'), endDate: day(365) });
+  await agreementAction(asManager, mou._id, { action: 'submit' }); // بانتظار الاعتماد — for the executive's queue
+  const active = await make(charity, 'شراكة جمع الملابس', staff);
+  await study(active);
+  await sign(active, 'agreement', 'اتفاقية تعاون لجمع الملابس', -200, 165); // فعالة منذ 200 يوم → التقييم مستحق
+  const reviewed = await make(school, 'شراكة التوعية البيئية', manager);
+  await sign(reviewed, 'mou', 'مذكرة تفاهم للتوعية', -400, 330, asManager);
+  await addReview(asManager, reviewed, { periodFrom: day(-400), periodTo: day(-1), summary: 'نُفذت الفعاليات المتفق عليها (بيانات تجريبية).', achievements: 'ثلاث فعاليات توعوية', obstacles: 'تأخر بعض التصاريح', recommendation: 'استمرار', attachmentIds: [] });
+  const paused = await make(company, 'شراكة متوقفة مؤقتاً', staff);
+  await setPartnershipState(asManager, paused, { state: 'active', note: 'تعاون قائم دون اتفاقية مكتوبة', startDate: day(-90) });
+  await setPartnershipState(asStaff, paused, { state: 'paused', note: 'بطلب الجهة حتى إشعار آخر' });
+
+  // Grants: opportunity (deadline in five days), submitted, accepted with its award letter, rejected.
+  const grant = async (programName: string, deadline: number | undefined, requestedHalalas: number) =>
+    (await createGrant(asStaff, { funderEntityId: agency, programName, deadline: deadline === undefined ? undefined : day(deadline), ownerUserId: String(staff._id), requestedHalalas, attachmentIds: [] }))._id;
+  await grant('برنامج دعم تجريبي ١', 5, 250_000_00);
+  const submitted = await grant('برنامج دعم تجريبي ٢', 20, 400_000_00);
+  await setGrantState(asStaff, submitted, { state: 'submitted', applicationReference: 'REF-DEMO-2' });
+  const accepted = await grant('منحة تجريبية ٣', undefined, 300_000_00);
+  await setGrantState(asStaff, accepted, { state: 'submitted', applicationReference: 'REF-DEMO-3' });
+  await setGrantState(asStaff, accepted, { state: 'accepted', awardedHalalas: 180_000_00, awardDocumentId: await file(staff, 'خطاب منحة تجريبي') });
+  const rejected = await grant('منحة تجريبية ٤', undefined, 100_000_00);
+  await setGrantState(asStaff, rejected, { state: 'submitted' });
+  await setGrantState(asStaff, rejected, { state: 'rejected', note: 'لم تُستوفَ شروط البرنامج (تجريبي)' });
+
+  // A lead Customer Service referred to the department [CS §6.8].
+  const agent = cs ? await User.findOne({ departmentId: cs._id, status: 'active', deletedAt: null }) : null;
+  if (agent) await createLead(await reqOf(agent), { customerName: 'جهة مهتمة تجريبية ٥', contactName: 'مسؤول تجريبي ٥', phone: '0500000005', interest: 'مبادرة لجمع الملابس في مقر الجهة', channel: 'الهاتف الموحد', targetDepartment: 'sustainability', attachmentIds: [] });
+  return 6;
 }

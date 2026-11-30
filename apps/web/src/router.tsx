@@ -85,6 +85,8 @@ import { EntitiesPage, EntityPage } from './pages/sustainability/EntitiesPage';
 import { DailyWeightsPage, WeightsFormPage } from './pages/sustainability/WeightsPages';
 import { ImpactPage, SustainabilityDashboardPage, SustainabilityReportsPage, SustainabilityTargetsPage } from './pages/sustainability/ImpactPages';
 import { CertificatesPage, RevenuePage } from './pages/sustainability/OutcomesPages';
+import { AgreementsPage, PartnershipPage, PartnershipsPage } from './pages/sustainability/PartnershipsPages';
+import { GrantPage, GrantsPage, SustainabilityLeadsPage } from './pages/sustainability/GrantsPages';
 import { DestructionRequestPage, DestructionRequestsPage, InitiativePage, InitiativesPage, OpsSustainabilityPage } from './pages/sustainability/RequestsPages';
 import { DiscussionPage, DiscussionsPage } from './pages/discussions/DiscussionsPage';
 import { AttendancePage } from './pages/me/AttendancePage';
@@ -384,6 +386,29 @@ export const router = createBrowserRouter([
               {
                 element: <RequirePermission resource="sustainability.certificates" action="view" />,
                 children: [{ path: '/sustainability/certificates', element: <CertificatesPage /> }],
+              },
+              // SU3 [SUS §2.2]: partnerships, agreements (the executive approves), grants, leads from Customer Service.
+              {
+                element: <RequirePermission resource="sustainability.partnerships" action="view" />,
+                children: [
+                  { path: '/sustainability/partnerships', element: <PartnershipsPage /> },
+                  { path: '/sustainability/partnerships/:id', element: <PartnershipPage /> },
+                ],
+              },
+              {
+                element: <RequirePermission resource="sustainability.agreements" action="view" />,
+                children: [{ path: '/sustainability/agreements', element: <AgreementsPage /> }],
+              },
+              {
+                element: <RequirePermission resource="sustainability.grants" action="view" />,
+                children: [
+                  { path: '/sustainability/grants', element: <GrantsPage /> },
+                  { path: '/sustainability/grants/:id', element: <GrantPage /> },
+                ],
+              },
+              {
+                element: <RequirePermission resource="sustainability.leads" action="view" />,
+                children: [{ path: '/sustainability/leads', element: <SustainabilityLeadsPage /> }],
               },
               {
                 element: <RequirePermission resource="sustainability.revenue" action="view" />,

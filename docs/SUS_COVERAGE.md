@@ -4,6 +4,8 @@ Rule: nothing is dropped silently. A row that is not built yet names its slice o
 
 Status legend: ✅ built · 🟡 built in part, the row says what is missing · 🔜 planned slice · ⏸ waits for an owner answer or another module.
 
+**Status after SU3 (2026-11-30, branch `sustainability-su3`, not merged):** partnerships with feasibility, owner and action plan, MoUs and agreements approved by the executive, six-month reviews, grants, the leads inbox, their registers and KPIs are built and tested by the API suite. §7 (CSR free containers) is ⏸ by decision.
+
 **Status after SU2 (2026-11-30, branch `sustainability-su2`, not merged):** the weights form and daily report, totals, impact indicators and factors (no value shipped), KPI targets and dashboard, certificates and the Finance stage for initiative revenue are built and tested by the API suite.
 
 **Status after SU1 (2026-11-30, branch `sustainability-su1`, not merged):** initiatives, free destruction requests, the thin Operations stage, the weights store, entities and the landing page are built and tested by the API suite; the screens were **not** checked in a browser (the owner walks them at the end).
@@ -29,12 +31,12 @@ Skeleton written 2026-11-30 before any code. The Implementation and Test columns
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §2.2.1 | تسجيل الجهات والشركاء المحتملين. | — | — | 🔜 SU3 |
-| §2.2.2 | دراسة جدوى الشراكة والقيمة المضافة. | — | — | 🔜 SU3 |
-| §2.2.3 | رفع مذكرات التفاهم والاتفاقيات للاعتماد حسب الصلاحيات. | — | — | 🔜 SU3 |
-| §2.2.4 | تحديد مسؤول متابعة وخطة عمل لكل شراكة. | — | — | 🔜 SU3 |
-| §2.2.5 | تقييم الشراكات كل 6 أشهر. | — | — | 🔜 SU3 |
-| §2.2.6 | تسجيل فرص المنح والدعم ومتابعة طلبات التقديم. | — | — | 🔜 SU3 |
+| §2.2.1 | تسجيل الجهات والشركاء المحتملين. | Partner = an entity on the party master (`SusEntity`, role `partner`); a prospect is a `SusPartnership` in the state «محتملة» (`POST /sustainability/partnerships`); `/sustainability/partnerships`. Leads Customer Service refers arrive in `/sustainability/leads` with «تسجيل كجهة» | `sustainability-su3.test.ts` «a prospect is registered with its follow-up owner…»; «the department sees its inbox…» | ✅ SU3 |
+| §2.2.2 | دراسة جدوى الشراكة والقيمة المضافة. | `PUT /sustainability/partnerships/:id/feasibility` — «ملخص دراسة جدوى الشراكة» and «القيمة المضافة» with attachments; saving moves a prospect to «قيد الدراسة» | «…the feasibility study moves it to study…» | ✅ SU3 |
+| §2.2.3 | رفع مذكرات التفاهم والاتفاقيات للاعتماد حسب الصلاحيات. | `SusAgreement` (`MOU-…`, مذكرة تفاهم / اتفاقية) on the workflow `sustainability_agreement`: the manager sends, any holder of `executive` approves or returns with a reason — never the author or the sender; approved is read-only, a change is a new version; signing activates the partnership; `/sustainability/agreements` | «an MoU is prepared, sent by the manager, decided by the executive — never by its author or sender; approved is read-only; signing activates the partnership; a change is a new version» | ✅ SU3 — approver per Q7 until the authority matrix is decided |
+| §2.2.4 | تحديد مسؤول متابعة وخطة عمل لكل شراكة. | `ownerUserId` («مسؤول متابعة», assigned by the manager, notified); action plan = tasks with `source.type = sustainability_partnership` in the core tasks store, listed on the partnership page | «a prospect is registered with its follow-up owner…; the action plan is its tasks…» | ✅ SU3 |
+| §2.2.5 | تقييم الشراكات كل 6 أشهر. | `sustainability.partnershipReviewMonths` = 6; job `sustainability.partnerships.reviews` raises one task and one notice for the owner when due and tells the managers once when two weeks late; `SusPartnershipReview` append-only (`POST …/reviews`) | «every six months: one task and one notice for the owner when a review is due, the managers once when it is late; a review restarts the clock» | ✅ SU3 |
+| §2.2.6 | تسجيل فرص المنح والدعم ومتابعة طلبات التقديم. | `SusGrant` (`GRN-…`): funder (entity), program, deadline, owner, requested amount; states فرصة → قيد الإعداد → تم التقديم → مقبولة / مرفوضة; deadline reminder job; `/sustainability/grants` | «an opportunity is followed to its result; the awarded value comes from the award letter; the KPI adds accepted grants of the year» | ✅ SU3 — state labels provisional (Q13) |
 
 ## §3 مؤشرات الأداء (KPIs)
 
@@ -42,8 +44,8 @@ Skeleton written 2026-11-30 before any code. The Implementation and Test columns
 |---|---|---|---|---|
 | §3.1 | المواد المحولة عن المرادم (طن) — حسب الخطة — شهري | KPI `sus.tons_diverted`, monthly, computed from the receipts; target «حسب الخطة» as versions (`SusTarget`); card on `/sustainability/dashboard` | «tons diverted and CO₂e avoided are computed; targets are versions; card value = report total; status and pace» | ✅ SU2 — counts this module's receipts only (Q18) |
 | §3.2 | الانبعاثات المتجنبة (طن CO₂e) — حسب الخطة — ربع سنوي | KPI `sus.co2e_avoided`, quarterly: the quarter's tons × the factor of the indicator «الانبعاثات المتجنبة», in the factor's unit; «لم يُعتمد معامل الأثر» without one | same | ✅ SU2 — empty until factors are entered (Q4) |
-| §3.3 | عدد الشراكات الفعالة — حسب الخطة — ربع سنوي | — | — | 🔜 SU3 |
-| §3.4 | قيمة المنح والدعم المستقطب — حسب الخطة — سنوي | — | — | 🔜 SU3 |
+| §3.3 | عدد الشراكات الفعالة — حسب الخطة — ربع سنوي | KPI `sus.active_partnerships`, quarterly: partnerships «فعالة» at the end of the quarter (`activeFrom` / `activeTo`); dashboard card opens the list | «state by hand: active without a signed agreement is the manager's…stop the active count» (card = list total) | ✅ SU3 |
+| §3.4 | قيمة المنح والدعم المستقطب — حسب الخطة — سنوي | KPI `sus.grants_value`, yearly: accepted grants decided in the year, by their award letters («حسب خطابات المنح»); target as versions | «an opportunity is followed to its result…» (card, target, achievement) | ✅ SU3 — collected amounts come from Finance later (Q11) |
 | §3.5 | عدد المستفيدين من برامج التوعية — حسب الخطة — ربع سنوي | — | — | 🔜 SU4 |
 
 ## §4 المخرجات والتقارير
@@ -51,8 +53,8 @@ Skeleton written 2026-11-30 before any code. The Implementation and Test columns
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
 | §4.1 | تقرير الاستدامة السنوي. | — | — | 🔜 SU4 |
-| §4.2 | سجل الشراكات والاتفاقيات. | — | — | 🔜 SU3 |
-| §4.3 | تقارير تقييم الشراكات نصف السنوية. | — | — | 🔜 SU3 |
+| §4.2 | سجل الشراكات والاتفاقيات. | Export resource `sustainability.report.partnerships` (one row per agreement) and the screens `/sustainability/partnerships`, `/sustainability/agreements` | «every six months…» (register rows) | ✅ SU3 |
+| §4.3 | تقارير تقييم الشراكات نصف السنوية. | Export resource `sustainability.report.partnership_reviews`; reviews on the partnership page | «every six months…» (report rows) | ✅ SU3 |
 | §4.4 | تقارير المبادرات والكميات والأثر البيئي. | Export resources `sustainability.report.initiatives`, `.receipts_daily`, `.weights_monthly`, `.weights_yearly`, `.impact`, `.destruction`, `.certificates` (`reports.ts`); `/sustainability/reports` | «reports on the export builder: daily, monthly, yearly, impact, initiatives; Excel and a printable page…» | ✅ SU2 |
 | §4.5 | تقارير التطوع والمستفيدين. | — | — | 🔜 SU4 |
 
@@ -62,7 +64,7 @@ Skeleton written 2026-11-30 before any code. The Implementation and Test columns
 |---|---|---|---|---|
 | §5.1 | إنشاء صفحة باسم «التنمية المستدامة والشراكات»، تتضمن الخيارات التالية: | `/sustainability` (`SustainabilityHomePage.tsx`), `GET /sustainability/home` (`service.ts` `sustainabilityHome`); title and the six options from `SUS_LANDING_OPTIONS` | `sustainability-su1.test.ts` «the landing page carries the six options of §5 in the spec order»; `sustainability-notifications.test.ts` «the landing page options of SUS §5» | ✅ SU1 |
 | §5.2 | المبادرات. | Option 1 → `/sustainability/initiatives` (+ free destruction requests and entities as quick links) | same | ✅ SU1 |
-| §5.3 | الشراكات والمسؤولية المجتمعية. | — | — | 🔜 SU3 |
+| §5.3 | الشراكات والمسؤولية المجتمعية. | Option 2 → `/sustainability/partnerships` with tabs الشراكات · مذكرات التفاهم والاتفاقيات · المنح والدعم · الوارد من خدمة العملاء · الجهات. The CSR part of the name (§7) is noted on the page as not active | SU3 tests; `apps/web/src/test/departments.test.ts` | ✅ SU3 — CSR requests deferred (Q6) |
 | §5.4 | التطوع. | — | — | 🔜 SU4 |
 | §5.5 | التقارير ومؤشرات الأداء. | Option 4 → `/sustainability/reports` (totals with grouping and export), `/sustainability/dashboard`, `/sustainability/impact`, `/sustainability/targets` | SU2 report and dashboard tests | 🟡 SU2 — partnership, grant and volunteering figures SU3–SU4 |
 | §5.6 | الخطة التشغيلية والاستراتيجية. | — | — | 🔜 SU4 |
@@ -99,19 +101,19 @@ Skeleton written 2026-11-30 before any code. The Implementation and Test columns
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §7.1 | توفير خيار لرفع طلب شراكة مجتمعية يتضمن توفير حاويات مجانية للجهات. | — | — | 🔜 SU3 — per Q6 (deferred, «غير مفعلة حالياً») |
-| §7.2 | اسم الجهة. | — | — | 🔜 SU3 — per Q6 (deferred, «غير مفعلة حالياً») |
-| §7.3 | نوع الحاوية: ملابس، ورق، أو أنواع أخرى معتمدة. | — | — | 🔜 SU3 — per Q6 (deferred, «غير مفعلة حالياً») |
-| §7.4 | عدد الحاويات. | — | — | 🔜 SU3 — per Q6 (deferred, «غير مفعلة حالياً») |
-| §7.5 | موقع التسليم. | — | — | 🔜 SU3 — per Q6 (deferred, «غير مفعلة حالياً») |
-| §7.6 | مستند الاتفاق بين الجمعية والجهة. | — | — | 🔜 SU3 — per Q6 (deferred, «غير مفعلة حالياً») |
-| §7.7 | مستند عهدة تسليم الحاويات المعتمد من التشغيل والجهة. | — | — | 🔜 SU3 — per Q6 (deferred, «غير مفعلة حالياً») |
-| §7.8 | مستند استعادة الحاويات عند انتهاء التعاون. | — | — | 🔜 SU3 — per Q6 (deferred, «غير مفعلة حالياً») |
-| §7.9 | تسجيل الطلب من قسم التنمية. | — | — | 🔜 SU3 — per Q6 (deferred, «غير مفعلة حالياً») |
-| §7.10 | تحويله إلى التشغيل لتجهيز الحاويات والتسليم. | — | — | 🔜 SU3 — per Q6 (deferred, «غير مفعلة حالياً») |
-| §7.11 | رفع مستند التسليم وإثبات العهدة. | — | — | 🔜 SU3 — per Q6 (deferred, «غير مفعلة حالياً») |
-| §7.12 | عند الاستعادة، رفع مستند الاستلام وإغلاق الطلب. | — | — | 🔜 SU3 — per Q6 (deferred, «غير مفعلة حالياً») |
-| §7.13 | **ملاحظة:** خاصية المسؤولية المجتمعية غير مفعلة حالياً، وتُدرج كمتطلب للتطوير المستقبلي دون اعتبارها خدمة مفعلة. | — | — | 🔜 SU3 — per Q6 (deferred, «غير مفعلة حالياً») |
+| §7.1 | توفير خيار لرفع طلب شراكة مجتمعية يتضمن توفير حاويات مجانية للجهات. | Not built (DECISIONS §26 Q6). Model reserved in `docs/SUS_PLAN.md` §3.2; needs the container registry of OPS §2.3 | `sustainability-notifications.test.ts` «…CSR requests are not built» | ⏸ deferred — «غير مفعلة حالياً»; waits for the OPS container registry and the owner's go-ahead |
+| §7.2 | اسم الجهة. | Not built (DECISIONS §26 Q6). Model reserved in `docs/SUS_PLAN.md` §3.2; needs the container registry of OPS §2.3 | `sustainability-notifications.test.ts` «…CSR requests are not built» | ⏸ deferred — «غير مفعلة حالياً»; waits for the OPS container registry and the owner's go-ahead |
+| §7.3 | نوع الحاوية: ملابس، ورق، أو أنواع أخرى معتمدة. | Not built (DECISIONS §26 Q6). Model reserved in `docs/SUS_PLAN.md` §3.2; needs the container registry of OPS §2.3 | `sustainability-notifications.test.ts` «…CSR requests are not built» | ⏸ deferred — «غير مفعلة حالياً»; waits for the OPS container registry and the owner's go-ahead |
+| §7.4 | عدد الحاويات. | Not built (DECISIONS §26 Q6). Model reserved in `docs/SUS_PLAN.md` §3.2; needs the container registry of OPS §2.3 | `sustainability-notifications.test.ts` «…CSR requests are not built» | ⏸ deferred — «غير مفعلة حالياً»; waits for the OPS container registry and the owner's go-ahead |
+| §7.5 | موقع التسليم. | Not built (DECISIONS §26 Q6). Model reserved in `docs/SUS_PLAN.md` §3.2; needs the container registry of OPS §2.3 | `sustainability-notifications.test.ts` «…CSR requests are not built» | ⏸ deferred — «غير مفعلة حالياً»; waits for the OPS container registry and the owner's go-ahead |
+| §7.6 | مستند الاتفاق بين الجمعية والجهة. | Not built (DECISIONS §26 Q6). Model reserved in `docs/SUS_PLAN.md` §3.2; needs the container registry of OPS §2.3 | `sustainability-notifications.test.ts` «…CSR requests are not built» | ⏸ deferred — «غير مفعلة حالياً»; waits for the OPS container registry and the owner's go-ahead |
+| §7.7 | مستند عهدة تسليم الحاويات المعتمد من التشغيل والجهة. | Not built (DECISIONS §26 Q6). Model reserved in `docs/SUS_PLAN.md` §3.2; needs the container registry of OPS §2.3 | `sustainability-notifications.test.ts` «…CSR requests are not built» | ⏸ deferred — «غير مفعلة حالياً»; waits for the OPS container registry and the owner's go-ahead |
+| §7.8 | مستند استعادة الحاويات عند انتهاء التعاون. | Not built (DECISIONS §26 Q6). Model reserved in `docs/SUS_PLAN.md` §3.2; needs the container registry of OPS §2.3 | `sustainability-notifications.test.ts` «…CSR requests are not built» | ⏸ deferred — «غير مفعلة حالياً»; waits for the OPS container registry and the owner's go-ahead |
+| §7.9 | تسجيل الطلب من قسم التنمية. | Not built (DECISIONS §26 Q6). Model reserved in `docs/SUS_PLAN.md` §3.2; needs the container registry of OPS §2.3 | `sustainability-notifications.test.ts` «…CSR requests are not built» | ⏸ deferred — «غير مفعلة حالياً»; waits for the OPS container registry and the owner's go-ahead |
+| §7.10 | تحويله إلى التشغيل لتجهيز الحاويات والتسليم. | Not built (DECISIONS §26 Q6). Model reserved in `docs/SUS_PLAN.md` §3.2; needs the container registry of OPS §2.3 | `sustainability-notifications.test.ts` «…CSR requests are not built» | ⏸ deferred — «غير مفعلة حالياً»; waits for the OPS container registry and the owner's go-ahead |
+| §7.11 | رفع مستند التسليم وإثبات العهدة. | Not built (DECISIONS §26 Q6). Model reserved in `docs/SUS_PLAN.md` §3.2; needs the container registry of OPS §2.3 | `sustainability-notifications.test.ts` «…CSR requests are not built» | ⏸ deferred — «غير مفعلة حالياً»; waits for the OPS container registry and the owner's go-ahead |
+| §7.12 | عند الاستعادة، رفع مستند الاستلام وإغلاق الطلب. | Not built (DECISIONS §26 Q6). Model reserved in `docs/SUS_PLAN.md` §3.2; needs the container registry of OPS §2.3 | `sustainability-notifications.test.ts` «…CSR requests are not built» | ⏸ deferred — «غير مفعلة حالياً»; waits for the OPS container registry and the owner's go-ahead |
+| §7.13 | **ملاحظة:** خاصية المسؤولية المجتمعية غير مفعلة حالياً، وتُدرج كمتطلب للتطوير المستقبلي دون اعتبارها خدمة مفعلة. | The note is honoured: no CSR model, route or screen; the partnerships page says the feature is not active | same | ✅ (nothing to build) |
 
 ## §8 التقويم المشترك
 
@@ -194,10 +196,10 @@ Skeleton written 2026-11-30 before any code. The Implementation and Test columns
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §13.1 | قسم التنمية: إضافة المبادرات والشراكات والفرص التطوعية ومتابعتها. | Roles `sustainability_staff` / `sustainability_manager` (implied by the department): entities, initiatives, destruction requests. Partnerships SU3, volunteering SU4 | `sustainability-su1.test.ts` role assertions; `departments.smoke.test.ts` row `sustainability` | 🟡 SU1 — partnerships SU3, volunteering SU4 |
+| §13.1 | قسم التنمية: إضافة المبادرات والشراكات والفرص التطوعية ومتابعتها. | Roles `sustainability_staff` / `sustainability_manager`: entities, initiatives, destruction requests, partnerships, agreements, grants, leads. Volunteering SU4 | role assertions in `sustainability-su1.test.ts` and `sustainability-su3.test.ts`; smoke row | 🟡 SU3 — volunteering SU4 |
 | §13.2 | قسم التشغيل: تحديث مواعيد الزيارات ورفع صور الاستلام والأوزان ومستندات التسليم والاستعادة. | Operations (`ops_staff`, `ops_manager` by department) act only through the stage: visit dates, receipt photos, weights; 403 on the request's own data, on resend and cancel. Handover / recovery documents belong to §7 (deferred) | «the whole route…» (Sustainability 403 on dates, photos, weights); «postpone and reject need a reason…» (Operations 403 on the data) | ✅ SU1 — handover documents with §7 (Q6) |
 | §13.3 | قسم المبيعات: استقبال طلبات الجهات الراغبة في الحاويات أو التعاون التجاري. | Container requests reach Sales as leads (`crm.leads`), handled with Sales' existing screens | «a container request becomes a follow-up for Sales…» | ✅ SU1 |
-| §13.4 | الإدارة العليا: الاطلاع والاعتماد حسب مصفوفة الصلاحيات. | — | — | 🔜 SU3 — Q7 |
+| §13.4 | الإدارة العليا: الاطلاع والاعتماد حسب مصفوفة الصلاحيات. | `executive`: view on every Sustainability resource, export of reports, and `sustainability.agreements:approve` (workflow `sustainability_agreement`, editable when the authority matrix is decided) | «an MoU is prepared, sent by the manager, decided by the executive…» | ✅ SU3 (Q7) |
 | §13.5 | المالية: مراجعة واعتماد الإيرادات والمصروفات المرتبطة بالقسم. | Revenue: entered by `finance_staff`, approved by `finance_manager` (FIN §12). Expenses: no amount is typed by Sustainability; they come from Finance when Finance phase 1 exists (Q19) | «Finance staff enter, the Finance manager approves…» | 🟡 SU2 — revenue built; expenses wait for Finance phase 1 (Q19) |
 | §13.6 | ربط المبادرات بطلبات التشغيل والأوزان والتقارير. | Initiative ↔ Operations stage ↔ weights ↔ reports on one record and one store | SU1 route test; SU2 summary and report tests | ✅ SU1 + SU2 |
 | §13.7 | إشعارات تلقائية عند تحويل الطلبات وتحديث حالتها. | Notifications on every transfer and state change (six types) + the lead notification to Sales | `sustainability-notifications.test.ts`; assertions in `sustainability-su1.test.ts` | ✅ SU1 (later slices add theirs) |
@@ -210,10 +212,10 @@ Skeleton written 2026-11-30 before any code. The Implementation and Test columns
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
 | §14.1 | صفحة إدارة المبادرات. | `/sustainability/initiatives`, `/sustainability/initiatives/:id` (`RequestsPages.tsx`), Operations queue `/ops/sustainability` | API tests above; `apps/web/src/test/departments.test.ts` row `sustainability` | ✅ SU1 |
-| §14.2 | صفحة الشراكات والمسؤولية المجتمعية. | — | — | 🔜 SU3 |
+| §14.2 | صفحة الشراكات والمسؤولية المجتمعية. | `/sustainability/partnerships`, `/sustainability/partnerships/:id`, `/sustainability/agreements`, `/sustainability/grants`, `/sustainability/leads` | SU3 API tests; web smoke row | ✅ SU3 — CSR part deferred (Q6) |
 | §14.3 | صفحة التطوع. | — | — | 🔜 SU4 |
 | §14.4 | نموذج إلكتروني لطلبات إتلاف المواد. | `/sustainability/destruction`, `/sustainability/destruction/:id` | «the §9 form without a serial-number field…» | ✅ SU1 |
 | §14.5 | نموذج إلكتروني لبيانات الأوزان يعبئه التشغيل. | `/ops/weights/new` | «Operations fill the form after login…» | ✅ SU2 |
 | §14.6 | ربط تقارير التشغيل بقسم التنمية. | `SusReceipt` + `/ops/weights` + summaries read by Sustainability | same | ✅ SU2 |
 | §14.7 | تقارير شهرية وسنوية للأوزان والأثر البيئي. | `/sustainability/reports` (monthly and yearly weights) and `/sustainability/impact` (monthly impact), with export | SU2 report and impact tests | ✅ SU2 |
-| §14.8 | لوحة مؤشرات أداء للقسم. | `/sustainability/dashboard`: the five KPI cards of §3 (two live, three marked «قريباً»), target, achievement, remaining, status and pace, monthly weights, by material, initiative queues; every card opens its records | «tons diverted and CO₂e avoided are computed…» | 🟡 SU2 — partnerships and grants SU3, awareness SU4 |
+| §14.8 | لوحة مؤشرات أداء للقسم. | `/sustainability/dashboard`: tons, CO₂e, active partnerships and grants value live; awareness beneficiaries «قريباً» | SU2 and SU3 card tests | 🟡 SU3 — awareness SU4 |

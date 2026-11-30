@@ -68,13 +68,13 @@ export function EntitiesPage() {
   );
 }
 
-export function EntityDialog({ entity, onClose, onCreated }: { entity?: EntityFull | EntityCard; onClose: () => void; onCreated?: (e: EntityCard) => void }) {
+export function EntityDialog({ entity, onClose, onCreated, prefill }: { entity?: EntityFull | EntityCard; onClose: () => void; onCreated?: (e: EntityCard) => void; prefill?: { legalNameAr?: string; contactName?: string; mobile?: string } }) {
   const { t } = useTranslation();
   const toast = useToast();
   const qc = useQueryClient();
   const meta = useSusMeta();
-  const [f, setF] = useState({ legalNameAr: entity?.nameAr ?? '', crNumber: '', unifiedNumber: '', sector: entity?.sector ?? '', region: entity?.region ?? '', city: entity?.city ?? '', notes: entity?.notes ?? '' });
-  const [contacts, setContacts] = useState<Contact[]>(entity?.contacts.length ? entity.contacts : [emptyContact()]);
+  const [f, setF] = useState({ legalNameAr: entity?.nameAr ?? prefill?.legalNameAr ?? '', crNumber: '', unifiedNumber: '', sector: entity?.sector ?? '', region: entity?.region ?? '', city: entity?.city ?? '', notes: entity?.notes ?? '' });
+  const [contacts, setContacts] = useState<Contact[]>(entity?.contacts.length ? entity.contacts : [{ name: prefill?.contactName ?? '', mobile: prefill?.mobile ?? '' }]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [same, setSame] = useState<{ partyId: string; legalNameAr: string }[] | null>(null);
   const body = (extra: Record<string, unknown> = {}) => {
