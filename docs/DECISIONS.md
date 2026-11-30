@@ -584,7 +584,8 @@ Owner decision: the whole repository uses **pnpm** instead of npm. Built on `inf
 - **Status of a shared event (owner walk 2026-11-30, narrows §17 for shared events):** every member of the three departments sees a shared event, so the rule "participants may set status" does not apply to it. Its status is changed only by its organizer, a manager of the responsible department or an all-scope user; others get 403. Plain events keep §17.
 - **«إضافة مهمة» on a shared event (owner walk 2026-11-30):** shown only to users who can open the Marketing task calendar. Sales and «التنمية» members see the linked tasks but add theirs from their own task screens.
 - **Open — video files [MKT §15.6]:** the platform file store accepts PDF, images, Excel, Word and CSV up to 25 MB. Videos are not accepted. Accepting them is a platform decision (size limit, storage cost, preview); say the limit you want and it is added in M3 with the asset library.
-- **No visual check:** no headless screenshot tool exists in the repository and the owner's browser was not used; the screens are to be walked with `docs/MARKETING.md`.
+- **Visual check by the owner:** the owner walked every screen of `docs/MARKETING.md` with the four sample logins on 2026-11-30; the findings are fixed in `73af46d`. «إلغاء المناسبة» on a shared event is shown to its organizer, a manager of the responsible department and an all-scope user, as the API allows.
+- **M1 approved by the owner on 2026-11-30** and merged into `main` fast-forward. M2 (expenses, procurement tickets, thin Finance and Procurement stages) starts only after the owner approves its scope checklist.
 
 ---
 

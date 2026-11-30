@@ -1,6 +1,6 @@
 # MKT coverage — every bullet of `docs/SPECS.md` `# MKT — التسويق` → where it lives → the test that proves it
 
-**Status after M1 (2026-11-30):** ✅ built and tested · 🟡 built in part, the row says what is missing · 🔜 a later slice. No screen was opened in a browser in the M1 session, so screen rows are 🟡 until the owner's walk-through (`docs/MARKETING.md`).
+**Status after M1 (2026-11-30):** ✅ built and tested · 🟡 built in part, the row says what is missing · 🔜 a later slice. The owner walked every screen of `docs/MARKETING.md` with the four sample logins on 2026-11-30 and approved M1 (DECISIONS §25); a 🟡 row now only means the part named in the row is still missing.
 
 Rule: nothing is dropped silently. A row that is not built yet names its slice or what it waits for. Spec text is verbatim. Slices (MKT §16, `docs/MARKETING_PLAN.md` §9): M1 projects, plans, tasks, shared calendar, reports, KPIs · M2 expenses, procurement tickets, approvals · M3 campaign tracking, leads, content analysis · M4 content scheduling, social integration, referral. Questions Q1–Q18 are in `docs/MARKETING_PLAN.md` §10.
 

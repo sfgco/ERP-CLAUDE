@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { get, patch, post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { canSetSharedEventStatus } from './_data';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { isoToLocalInput, localInputToIso } from '@/lib/dates';
 import { useDepartments, lookupName } from '@/lib/lookups';
@@ -275,7 +276,7 @@ function EventView({ ev, meta, onClose }: { ev: SharedEvent; meta: SharedMeta; o
   };
   const savePrep = useMutation({ mutationFn: () => patch(`/calendar/events/${ev._id}`, { prepStatus, prepRequirements, prepStartAt: localInputToIso(prepStartAt) ?? null }), ...done });
   const cancel = useMutation({ mutationFn: () => patch(`/calendar/events/${ev._id}`, { status: 'cancelled' }), ...done });
-  const mine = ev.ownerId === user?.id;
+  const mayCancel = canSetSharedEventStatus(ev, user);
   return (
     <Dialog open onClose={onClose} title={ev.title}>
       <div className="space-y-3 text-sm">
@@ -379,7 +380,7 @@ function EventView({ ev, meta, onClose }: { ev: SharedEvent; meta: SharedMeta; o
           )}
         </div>
         <div className="flex justify-end gap-2 pt-1">
-          {mine && ev.status !== 'cancelled' && (
+          {mayCancel && ev.status !== 'cancelled' && (
             <Button variant="secondary" onClick={() => window.confirm(t('mkt.shared.cancelConfirm')) && cancel.mutate()}>
               {t('mkt.shared.cancel')}
             </Button>

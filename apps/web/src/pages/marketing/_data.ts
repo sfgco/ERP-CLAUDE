@@ -307,3 +307,18 @@ export const projectTone: Record<string, 'slate' | 'green' | 'red' | 'amber' | '
   published: 'green',
 };
 export const sourceTone: Record<MktActualSource, 'slate' | 'blue' | 'brand'> = { manual: 'slate', imported: 'blue', computed: 'brand' };
+
+/**
+ * Who may change the status of a shared event (cancel it): its organizer, a manager of the responsible department or
+ * an all-scope user [MKT §9; DECISIONS §25]. Mirrors the API rule to hide the button; the API still enforces it.
+ */
+export function canSetSharedEventStatus(
+  ev: { ownerId: string; responsibleDepartmentId?: string | null },
+  user: { id: string; departmentId?: string | null; permissions: { resource: string; actions: string[]; scope: string }[] } | null | undefined,
+): boolean {
+  if (!user) return false;
+  const grant = user.permissions.find((p) => p.resource === 'calendar');
+  if (!grant?.actions.includes('edit')) return false;
+  if (ev.ownerId === user.id || grant.scope === 'all') return true;
+  return grant.scope === 'department' && !!ev.responsibleDepartmentId && ev.responsibleDepartmentId === user.departmentId;
+}
