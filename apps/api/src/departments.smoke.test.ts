@@ -32,6 +32,12 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
     permissions: ['finance.payroll', 'finance.invoices'],
   },
   {
+    code: 'marketing',
+    roles: ['employee', 'department_manager'],
+    endpoints: ['/marketing/home', '/marketing/meta', '/marketing/projects', '/marketing/campaigns', '/marketing/plans', '/marketing/content', '/marketing/metrics', '/marketing/targets', '/marketing/kpi', '/marketing/dashboard', '/marketing/reports', '/calendar/shared/meta'],
+    permissions: ['marketing.projects', 'marketing.projects.file', 'marketing.accounts', 'marketing.contracts', 'marketing.campaigns', 'marketing.content', 'marketing.plans', 'marketing.analysis', 'marketing.kpi', 'marketing.dashboard', 'marketing.reports', 'marketing.lists'],
+  },
+  {
     code: 'portal',
     roles: ['employee'],
     endpoints: ['/hr/requests/types', '/hr/requests', '/hr/attendance/policy', '/tickets/targets', '/tickets', '/news', '/tasks', '/calendar/events?from=2026-01-01&to=2026-01-31', '/notifications'],

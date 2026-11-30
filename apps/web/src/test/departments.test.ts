@@ -40,6 +40,13 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
     modules: ['registerFinanceModule'],
   },
   {
+    code: 'marketing',
+    routes: ['/marketing', '/marketing/projects', '/marketing/projects/:id', '/marketing/campaigns', '/marketing/campaigns/:id', '/marketing/plans', '/marketing/plans/:id', '/marketing/content', '/marketing/tasks', '/marketing/dashboard', '/marketing/kpi', '/marketing/reports', '/calendar/shared'],
+    nav: ['/marketing', '/marketing/dashboard', '/marketing/projects', '/marketing/campaigns', '/marketing/plans', '/marketing/content', '/marketing/tasks', '/marketing/kpi', '/marketing/reports', '/calendar/shared'],
+    apiMounts: ['/marketing', '/calendar'],
+    modules: ['registerMarketingModule'],
+  },
+  {
     code: 'portal',
     routes: ['/', '/me/profile', '/me/requests', '/me/attendance', '/me/payslips', '/me/performance', '/me/training', '/me/tickets', '/tickets', '/news', '/tasks', '/tasks/board', '/calendar', '/notifications'],
     nav: ['/', '/me/profile', '/me/requests', '/me/attendance', '/me/payslips', '/me/tickets', '/tasks', '/calendar', '/news', '/notifications'],
@@ -67,6 +74,6 @@ describe('department smoke — routes, navigation, labels, API mounts and module
   }
   it('the departments table of scripts/wt.mjs names every module that exists in the API', () => {
     const wt = read('scripts/wt.mjs');
-    for (const m of ['sales', 'hr', 'finance']) expect(wt).toContain(`apps/api/src/modules/${m}/`);
+    for (const m of ['sales', 'hr', 'finance', 'marketing']) expect(wt).toContain(`apps/api/src/modules/${m}/`);
   });
 });

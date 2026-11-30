@@ -1,0 +1,192 @@
+import type { RoleAssignment } from '@eayni/shared';
+import { User } from './core/auth/model';
+import { Department } from './core/org/model';
+import { Attachment } from './core/files/model';
+import { CalendarEvent } from './core/calendar/model';
+import { nextNumber } from './core/numbering/service';
+import { createTask } from './core/tasks/service';
+import { effectivePermission, roleCodesOf } from './core/rbac/service';
+import { periodBounds, riyadhPeriod } from './core/kpi/service';
+import { riyadhDate } from './core/dates/businessDays';
+import type { AuthedRequest } from './core/http/context';
+import { MktProject } from './modules/marketing/model';
+import {
+  addContract,
+  addProjectDocument,
+  createCampaign,
+  createProject,
+  runCampaignReportJob,
+  saveAccount,
+  setCampaignState,
+  setProjectState,
+  submitCampaignReport,
+} from './modules/marketing/service';
+import { createContent, createPlan, getPlan, publishContent, setPlanItemStatus, transitionPlan } from './modules/marketing/plans.service';
+import { importActuals, recordActual, saveAnalysisForm, saveAnalysisNote, setTarget } from './modules/marketing/analysis.service';
+
+/**
+ * Sample Marketing data for local testing [MKT §16 المرحلة الأولى]: a project in every state, platform accounts (no
+ * logins — only where they are kept), contracts and documents, campaigns in every state with a report due and one
+ * overdue, the three plans in every approval state, content published this month per platform and type, targets,
+ * typed and imported actuals, a shared-calendar event in preparation and Marketing tasks. Idempotent; everything goes
+ * through the module's services, so the sample obeys the same rules as real data. People come from seedHr.
+ */
+export async function seedMarketing(): Promise<{ projects: number; campaigns: number; plans: number; content: number }> {
+  const none = { projects: 0, campaigns: 0, plans: 0, content: 0 };
+  if (await MktProject.countDocuments()) return none;
+  const marketing = await Department.findOne({ code: 'marketing' });
+  const find = (email: string) => User.findOne({ email });
+  const [hind, lama, ceo, reem] = await Promise.all(['hind', 'lama', 'abdullah', 'reem'].map((n) => find(`${n}@eayni.local`)));
+  if (!marketing || !hind || !lama || !ceo) return none;
+
+  const reqOf = async (u: InstanceType<typeof User>, resource = 'marketing.projects', action: 'view' | 'create' | 'edit' | 'approve' = 'view'): Promise<AuthedRequest> => {
+    const deptId = u.departmentId ? String(u.departmentId) : undefined;
+    const eff = await effectivePermission(u.roles as RoleAssignment[], deptId, resource, action, String(u._id));
+    return {
+      auth: { user: u, roleCodes: await roleCodesOf(u.roles as RoleAssignment[], deptId), ip: '', userAgent: 'seed', requestId: 'seed', session: {} as never },
+      authz: { resource, action, scope: eff?.scope ?? 'own', departmentIds: eff?.departmentIds ?? [] },
+      ip: '127.0.0.1',
+      headers: {},
+    } as unknown as AuthedRequest;
+  };
+  const asHind = await reqOf(hind);
+  const asLama = await reqOf(lama);
+  const asCeo = await reqOf(ceo);
+  let fileNo = 0;
+  const file = async (u: InstanceType<typeof User>, name: string) =>
+    String((await Attachment.create({ key: `seed/marketing-${++fileNo}.pdf`, originalName: `${name}.pdf`, mimeType: 'application/pdf', size: 2048, status: 'uploaded', uploadedBy: u._id, uploadedAt: new Date() }))._id);
+
+  const now = new Date();
+  const period = riyadhPeriod(now);
+  const year = Number(period.slice(0, 4));
+  const month = Number(period.slice(5));
+  const today = riyadhDate(now);
+  const day = (offset: number) => riyadhDate(new Date(now.getTime() + offset * 86_400_000));
+  const members = { ownerUserId: String(lama._id), memberUserIds: [] as string[] };
+
+  // ---- Projects: one in every state [MKT §7.1] ---------------------------------------------------------
+  const app = await createProject(asHind, { nameAr: 'تطبيق عيني — زيادة التحميلات', strategy: 'رفع تحميلات التطبيق وطلبات الجمع لدى الأسر والمجمعات السكنية عبر محتوى توعوي قصير وحملات رقمية قابلة للقياس.', segments: ['families', 'compounds'], platforms: ['Instagram', 'X', 'TikTok'], state: 'planned', startDate: `${year}-01-01`, endDate: `${year}-12-31`, plannedBudgetHalalas: 120_000_00, ...members });
+  const schools = await createProject(asHind, { nameAr: 'برنامج المدارس الخضراء', strategy: 'حملات توعوية ميدانية في المدارس والجامعات مع مسابقة لإعادة التدوير.', segments: ['schools'], platforms: ['Instagram', 'Snapchat'], state: 'planned', startDate: `${year}-02-01`, endDate: `${year}-11-30`, plannedBudgetHalalas: 60_000_00, ownerUserId: String(hind._id), memberUserIds: [String(lama._id)] });
+  const b2b = await createProject(asHind, { nameAr: 'عقود الشركات والمصانع', strategy: 'استقطاب عملاء محتملين من الشركات وتحويلهم إلى قسم المبيعات.', segments: ['companies', 'restaurants'], platforms: ['X'], state: 'planned', startDate: `${year}-03-01`, plannedBudgetHalalas: 40_000_00, ownerUserId: String(hind._id), memberUserIds: [] });
+  const nationalDay = await createProject(asHind, { nameAr: 'حملة اليوم الوطني', segments: ['families'], platforms: ['Instagram'], state: 'planned', startDate: `${year}-09-01`, endDate: `${year}-09-30`, ...members });
+  const expo = await createProject(asHind, { nameAr: 'معرض إعادة التدوير الدولي', segments: ['companies'], platforms: ['X'], state: 'planned', startDate: `${year}-05-01`, endDate: `${year}-05-15`, ownerUserId: String(hind._id), memberUserIds: [] });
+  // A sixth project stays «مخطط».
+  await createProject(asHind, { nameAr: 'برنامج الإحالة «ادعُ صديقًا»', strategy: 'يُفعَّل مع تطبيق العملاء.', segments: ['families'], platforms: ['Instagram'], state: 'planned', startDate: day(60), ownerUserId: String(hind._id), memberUserIds: [String(lama._id)] });
+  await setProjectState(asHind, String(app._id), { state: 'in_progress' });
+  await setProjectState(asHind, String(schools._id), { state: 'in_progress' });
+  await setProjectState(asHind, String(b2b._id), { state: 'paused', reason: 'بانتظار اعتماد الميزانية المخططة' });
+  await setProjectState(asHind, String(nationalDay._id), { state: 'completed' });
+  await setProjectState(asHind, String(expo._id), { state: 'cancelled', reason: 'تأجيل المعرض إلى العام القادم' });
+  const appId = String(app._id);
+  const schoolsId = String(schools._id);
+
+  // ---- Accounts (where the login is kept, never the login), documents, contracts [MKT §7.1] ---------------
+  for (const [platform, handle] of [['Instagram', '@eayni.sample'], ['X', '@eayni_sample'], ['TikTok', '@eayni.sample.tt']] as const)
+    await saveAccount(asHind, appId, { platform, handle, responsibleUserId: String(lama._id), credentialLocation: 'خزنة «حسابات التسويق» في مدير كلمات المرور المعتمد', twoFactorHolderUserId: String(hind._id), recoveryOwner: 'بريد قسم التسويق', lastRotatedAt: day(-40) });
+  await addProjectDocument(asLama, appId, { type: 'profile', titleAr: 'الملف التعريفي للمشروع', attachmentId: await file(lama, 'الملف-التعريفي') });
+  await addProjectDocument(asLama, appId, { type: 'profile', titleAr: 'الملف التعريفي للمشروع', attachmentId: await file(lama, 'الملف-التعريفي-محدث') });
+  await addProjectDocument(asHind, appId, { type: 'official', titleAr: 'ترخيص الحملات الإعلانية', attachmentId: await file(hind, 'ترخيص'), expiryDate: new Date(now.getTime() + 25 * 86_400_000) });
+  await addProjectDocument(asLama, appId, { type: 'performance_report', titleAr: 'تقرير المتابعة الشهري', attachmentId: await file(lama, 'تقرير-المتابعة') });
+  await addProjectDocument(asHind, schoolsId, { type: 'event_report', titleAr: 'تقرير المشاركة في ملتقى التعليم البيئي', attachmentId: await file(hind, 'تقرير-الملتقى') });
+  await addProjectDocument(asHind, schoolsId, { type: 'financial', titleAr: 'فاتورة مطبوعات المدارس', attachmentId: await file(hind, 'فاتورة-مطبوعات') });
+  await addContract(asLama, appId, { kind: 'مؤثر', counterpartyName: 'مؤثر تجريبي (بيانات عيّنة)', startDate: day(-60), endDate: day(20), attachmentId: await file(lama, 'عقد-مؤثر'), notes: 'ثلاثة مقاطع قصيرة شهريًا' });
+  await addContract(asHind, appId, { kind: 'جهة متعاونة', counterpartyName: 'جمعية أهلية متعاونة (بيانات عيّنة)', startDate: day(-200), endDate: day(160), attachmentId: await file(hind, 'عقد-تعاون') });
+
+  // ---- Campaigns: planned, running, ended with report, ended with a report due, overdue, cancelled [MKT §2.3, §2.6] --
+  const campaign = async (req: AuthedRequest, projectId: string, nameAr: string, kind: string, start: number, end: number, extra: Record<string, unknown> = {}) =>
+    (await createCampaign(req, { projectId, nameAr, kind, segments: [], platforms: ['Instagram'], startDate: day(start), endDate: day(end), ...extra } as never))._id;
+  const running = await campaign(asLama, appId, 'حمّل التطبيق واطلب أول جمع', 'رقمية', -12, 12, { platforms: ['Instagram', 'X', 'TikTok'] });
+  await setCampaignState(asLama, running, { state: 'running' });
+  await campaign(asHind, schoolsId, 'مسابقة المدرسة الأنظف', 'توعوية', 20, 50, { platforms: ['Snapchat'] });
+  const reported = await campaign(asLama, appId, 'أسبوع إعادة التدوير', 'رقمية', -60, -40);
+  const due = await campaign(asLama, appId, 'عروض نهاية الشهر', 'رقمية', -20, -3);
+  const overdue = await campaign(asHind, schoolsId, 'زيارات الأحياء', 'ميدانية', -45, -15, { platforms: ['Snapchat'] });
+  const cancelled = await campaign(asHind, schoolsId, 'حملة اللوحات الطرقية', 'ميدانية', 10, 30);
+  await setCampaignState(asHind, cancelled, { state: 'cancelled', reason: 'خارج الميزانية المخططة' });
+  for (const id of [reported, due, overdue]) await setCampaignState(id === overdue ? asHind : asLama, id, { state: 'running' });
+  // The daily job ends the campaigns whose date passed, raises the report tasks and flags the overdue one.
+  // (the first campaign already has its report, so only «زيارات الأحياء» is overdue)
+  await submitCampaignReport(asLama, reported, { attachmentId: await file(lama, 'تقرير-أسبوع-إعادة-التدوير'), summary: 'تفاعل أعلى مع المقاطع القصيرة؛ يوصى بزيادة الريلز.' });
+  await runCampaignReportJob(now);
+
+  // ---- Plans: annual (approved), content calendar (approved), operating (approved + a new draft version), one awaiting, one returned [MKT §2.1, §6.5] --
+  const approve = async (id: string) => {
+    await transitionPlan(asHind, id, 'submit');
+    await transitionPlan(asCeo, id, 'approve');
+  };
+  const annual = await createPlan(asHind, { kind: 'annual', year, title: `الخطة التسويقية السنوية ${year}`, items: [1, 3, 6, 9, 11].map((m, i) => ({ title: ['حملة بداية العام', 'حملة شهر رمضان', 'اليوم العالمي للبيئة', 'اليوم الوطني', 'حملة نهاية العام'][i], date: `${year}-${String(m).padStart(2, '0')}-01`, projectId: i === 2 ? schoolsId : appId, ownerUserId: String(lama._id) })) });
+  await approve(annual._id);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const calItems = [
+    ['صورة: كيف تفرز منزلك', 2, 'Instagram', 'photo'], ['فيديو: رحلة الكرتون', 4, 'Instagram', 'video'], ['ريلز: ثلاث خطوات للتدوير', 6, 'Instagram', 'reel'], ['منشور: مواعيد الجمع', 8, 'X', 'post'],
+    ['ريلز: تحدي الأسبوع', 10, 'TikTok', 'reel'], ['صورة: قبل وبعد', 12, 'Instagram', 'photo'], ['فيديو: شهادة عميل', 14, 'X', 'video'], ['صورة: نقاط المكافآت', 16, 'Instagram', 'photo'],
+    ['ريلز: يوم في المستودع', 18, 'TikTok', 'reel'], ['منشور: شكرًا لشركائنا', 20, 'X', 'post'], ['صورة: حاويات الملابس', 22, 'Instagram', 'photo'], ['فيديو: ملخص الشهر', 26, 'Instagram', 'video'],
+  ] as const;
+  const calendar = await createPlan(asHind, { kind: 'content_month', year, month, title: `تقويم المحتوى — ${period}`, items: calItems.map(([title, d, platform, contentType]) => ({ title, date: `${period}-${pad(d)}`, platform, contentType, projectId: appId, campaignId: running, ownerUserId: String(lama._id) })) });
+  await approve(calendar._id);
+  const operating = await createPlan(asHind, { kind: 'operating', year, title: `الخطة التشغيلية لقسم التسويق ${year}`, attachmentId: await file(hind, 'الخطة-التشغيلية'), items: [['اعتماد دليل الهوية البصرية', -90], ['تجهيز مكتبة الصور', -45], ['تدريب الفريق على أدوات التحليل', -20], ['تحديث حسابات المنصات', -5], ['مراجعة نصف سنوية للخطة', 30], ['تقرير نهاية العام', 120]].filter(([, off]) => day(off as number).startsWith(String(year))).map(([title, off]) => ({ title: title as string, date: day(off as number), ownerUserId: String((off as number) % 2 ? lama._id : hind._id) })) });
+  await approve(operating._id);
+  const opItems = (await getPlan(asHind, operating._id)).items.filter((i) => i.date <= today);
+  for (const it of opItems.slice(0, Math.max(opItems.length - 1, 0))) await setPlanItemStatus(asHind, operating._id, it._id, { status: 'done' });
+  const projectPlan = await createPlan(asHind, { kind: 'operating', year, projectId: schoolsId, title: 'الخطة التشغيلية لبرنامج المدارس الخضراء', items: [{ title: 'حصر المدارس المستهدفة', date: day(15).startsWith(String(year)) ? day(15) : today, ownerUserId: String(lama._id) }] });
+  await transitionPlan(asHind, projectPlan._id, 'submit'); // waits for the executive
+  const nextMonth = month === 12 ? { y: year + 1, m: 1 } : { y: year, m: month + 1 };
+  const nextCal = await createPlan(asHind, { kind: 'content_month', year: nextMonth.y, month: nextMonth.m, title: `تقويم المحتوى — ${nextMonth.y}-${pad(nextMonth.m)}`, items: [{ title: 'صورة افتتاحية للشهر', date: `${nextMonth.y}-${pad(nextMonth.m)}-03`, platform: 'Instagram', contentType: 'photo', projectId: appId }] });
+  await transitionPlan(asHind, nextCal._id, 'submit');
+  await transitionPlan(asCeo, nextCal._id, 'return', 'أضيفوا محتوى للمدارس والجامعات');
+
+  // ---- Content: published this month per platform and type, plus drafts [MKT §4 ملاحظة تقنية] ---------------
+  const calendarItems = (await getPlan(asHind, calendar._id)).items;
+  const from = periodBounds(period).from.getTime();
+  let published = 0;
+  for (const it of calendarItems.filter((i) => i.date <= today).slice(0, 9)) {
+    const c = await createContent(asLama, { projectId: appId, campaignId: running, platform: it.platform!, contentType: it.contentType!, title: it.title, attachmentIds: [], planId: calendar._id, planItemId: it._id });
+    const at = new Date(Math.min(new Date(`${it.date}T12:00:00+03:00`).getTime(), now.getTime() - 60_000));
+    await publishContent(asHind, c._id, { publishedAt: at.getTime() < from ? new Date(from + 60_000) : at });
+    published++;
+  }
+  await createContent(asLama, { projectId: appId, platform: 'Instagram', contentType: 'photo', title: 'مسودة: صورة يوم التطوع', attachmentIds: [] });
+  await createContent(asLama, { projectId: schoolsId, platform: 'Snapchat', contentType: 'video', title: 'مسودة: فيديو المدرسة الفائزة', attachmentIds: [] });
+
+  // ---- Targets and actuals: typed, imported, and a change with its reason [MKT §4, §12] -----------------
+  await saveAnalysisForm(asHind, appId, ['posts', 'photos', 'videos', 'reels', 'views', 'likes', 'comments', 'shares', 'saves', 'visits', 'additions', 'leads', 'promo_customers']);
+  await setTarget(asHind, { metricCode: 'posts', period, scope: 'department', value: 20 });
+  await setTarget(asHind, { metricCode: 'posts', period, scope: 'project', scopeId: appId, value: 12 });
+  await setTarget(asHind, { metricCode: 'views', period, scope: 'project', scopeId: appId, value: 40_000 });
+  await setTarget(asHind, { metricCode: 'views', period, scope: 'project', scopeId: appId, value: 50_000, reason: 'إضافة حملة «حمّل التطبيق»' });
+  await setTarget(asHind, { metricCode: 'leads', period, scope: 'project', scopeId: appId, value: 30 });
+  await setTarget(asHind, { metricCode: 'downloads', period, scope: 'department', value: 1_500 });
+  for (const [metricCode, platform, value] of [['views', 'Instagram', 18_500], ['likes', 'Instagram', 940], ['comments', 'Instagram', 120], ['shares', 'Instagram', 85], ['saves', 'Instagram', 210], ['views', 'X', 6_200], ['likes', 'X', 180], ['leads', 'Instagram', 14], ['promo_customers', 'Instagram', 6], ['visits', 'Instagram', 1_300], ['additions', 'Instagram', 420]] as const)
+    await recordActual(asLama, { metricCode, period, projectId: appId, campaignId: running, platform, value, source: 'manual' });
+  await importActuals(asLama, { projectId: appId, period, sourceDetail: 'ملف تصدير TikTok Analytics (بيانات عيّنة)', rows: [{ metricCode: 'views', campaignId: running, platform: 'TikTok', value: 21_400 }, { metricCode: 'likes', campaignId: running, platform: 'TikTok', value: 1_650 }, { metricCode: 'shares', campaignId: running, platform: 'TikTok', value: 240 }] });
+  for (const [metricCode, value] of [['downloads', 980], ['eligible_downloads', 900], ['first_orders', 245], ['orders', 310]] as const)
+    await recordActual(asLama, { metricCode, period, projectId: appId, campaignId: running, value, source: 'manual', note: 'من لوحة المتجر — إدخال يدوي' });
+  await saveAnalysisNote(asLama, appId, { period, topRegions: ['المنطقة الشرقية', 'الرياض'], notes: 'المقاطع القصيرة على TikTok تحقق أعلى مشاهدة؛ يوصى بزيادة الريلز وتقليل المنشورات النصية.' });
+
+  // ---- Shared calendar and tasks [MKT §9, §11] -----------------------------------------------------------
+  const sharing = await Department.find({ code: { $in: ['marketing', 'sales', 'sustainability'] } }).select('_id').lean();
+  const ev = await CalendarEvent.create({
+    number: await nextNumber('event'),
+    title: 'ملتقى الاستدامة السنوي',
+    type: 'event',
+    startAt: new Date(now.getTime() + 12 * 86_400_000),
+    endAt: new Date(now.getTime() + 12 * 86_400_000 + 6 * 3_600_000),
+    location: 'مركز المعارض — الدمام',
+    description: 'جناح مشترك لعيني: عرض الحاويات، تسجيل الشركات المهتمة، مسابقة للزوار.',
+    ownerId: (reem ?? hind)._id,
+    participantIds: [lama._id],
+    departmentIds: sharing.map((d) => d._id),
+    shared: true,
+    eventKind: 'مؤتمر',
+    responsibleDepartmentId: marketing._id,
+    prepRequirements: 'رول أب عدد 2، مطبوعات تعريفية 500 نسخة، هدايا للزوار، شاشة عرض.',
+    prepStartAt: new Date(now.getTime() + 2 * 86_400_000),
+    prepStatus: 'قيد التجهيز',
+    reminderMinutes: [1440, 60],
+  });
+  const tasksReq = await reqOf(hind, 'tasks', 'create');
+  await createTask(tasksReq, { title: 'طباعة الرول أب والمطبوعات للملتقى', assigneeId: String(lama._id), priority: 'high', startAt: now, dueAt: new Date(now.getTime() + 6 * 86_400_000), source: { type: 'calendar_event', id: String(ev._id) }, attachmentIds: [] });
+  await createTask(tasksReq, { title: 'مراجعة نصوص حملة «حمّل التطبيق»', assigneeId: String(lama._id), priority: 'medium', startAt: now, dueAt: new Date(now.getTime() + 3 * 86_400_000), source: { type: 'marketing_campaign', id: running }, attachmentIds: [] });
+  await createTask(tasksReq, { title: 'تحديث الملف التعريفي للمشروع', assigneeId: String(hind._id), priority: 'low', dueAt: new Date(now.getTime() + 9 * 86_400_000), source: { type: 'marketing_project', id: appId }, attachmentIds: [] });
+  return { projects: 6, campaigns: 6, plans: 5, content: published + 2 };
+}

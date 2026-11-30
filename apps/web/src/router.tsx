@@ -66,6 +66,17 @@ import { SalesLibraryPage } from './pages/sales/management/SalesLibraryPage';
 import { SalesTasksPage } from './pages/sales/management/SalesTasksPage';
 import { SalesReportsPage } from './pages/sales/management/SalesReportsPage';
 import { DiscountMatrixPage } from './pages/sales/pricing/DiscountMatrixPage';
+import { MarketingHomePage } from './pages/marketing/MarketingHomePage';
+import { ProjectsPage } from './pages/marketing/ProjectsPage';
+import { ProjectPage } from './pages/marketing/ProjectPage';
+import { CampaignPage, CampaignsPage } from './pages/marketing/CampaignsPage';
+import { PlanPage, PlansPage } from './pages/marketing/PlansPage';
+import { ContentPage } from './pages/marketing/ContentPage';
+import { MarketingDashboardPage } from './pages/marketing/MarketingDashboardPage';
+import { MarketingKpiPage } from './pages/marketing/MarketingKpiPage';
+import { MarketingReportsPage } from './pages/marketing/MarketingReportsPage';
+import { MarketingTasksPage } from './pages/marketing/MarketingTasksPage';
+import { SharedCalendarPage } from './pages/marketing/SharedCalendarPage';
 import { DiscussionPage, DiscussionsPage } from './pages/discussions/DiscussionsPage';
 import { AttendancePage } from './pages/me/AttendancePage';
 import { TeamAttendancePage } from './pages/manager/TeamAttendancePage';
@@ -157,7 +168,11 @@ export const router = createBrowserRouter([
               },
               {
                 element: <RequirePermission resource="calendar" action="view" />,
-                children: [{ path: '/calendar', element: <CalendarPage /> }],
+                children: [
+                  { path: '/calendar', element: <CalendarPage /> },
+                  // «التقويم المشترك» of Marketing, Sales and «التنمية» [MKT §9]; the API decides who sees which event.
+                  { path: '/calendar/shared', element: <SharedCalendarPage /> },
+                ],
               },
               {
                 element: <RequirePermission resource="users" action="view" />,
@@ -332,6 +347,46 @@ export const router = createBrowserRouter([
               {
                 element: <RequirePermission resource="sales.reports" action="export" />,
                 children: [{ path: '/sales/reports', element: <SalesReportsPage /> }],
+              },
+              // Marketing M1 [MKT §17 المخرجات المطلوبة]
+              {
+                element: <RequirePermission resource="marketing.projects" action="view" />,
+                children: [
+                  { path: '/marketing', element: <MarketingHomePage /> },
+                  { path: '/marketing/projects', element: <ProjectsPage /> },
+                  { path: '/marketing/projects/:id', element: <ProjectPage /> },
+                  { path: '/marketing/tasks', element: <MarketingTasksPage /> },
+                ],
+              },
+              {
+                element: <RequirePermission resource="marketing.campaigns" action="view" />,
+                children: [
+                  { path: '/marketing/campaigns', element: <CampaignsPage /> },
+                  { path: '/marketing/campaigns/:id', element: <CampaignPage /> },
+                ],
+              },
+              {
+                element: <RequirePermission resource="marketing.plans" action="view" />,
+                children: [
+                  { path: '/marketing/plans', element: <PlansPage /> },
+                  { path: '/marketing/plans/:id', element: <PlanPage /> },
+                ],
+              },
+              {
+                element: <RequirePermission resource="marketing.content" action="view" />,
+                children: [{ path: '/marketing/content', element: <ContentPage /> }],
+              },
+              {
+                element: <RequirePermission resource="marketing.dashboard" action="view" />,
+                children: [{ path: '/marketing/dashboard', element: <MarketingDashboardPage /> }],
+              },
+              {
+                element: <RequirePermission resource="marketing.kpi" action="view" />,
+                children: [{ path: '/marketing/kpi', element: <MarketingKpiPage /> }],
+              },
+              {
+                element: <RequirePermission resource="marketing.reports" action="export" />,
+                children: [{ path: '/marketing/reports', element: <MarketingReportsPage /> }],
               },
               {
                 element: <RequirePermission resource="discussions" action="view" />,

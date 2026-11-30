@@ -1,0 +1,391 @@
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { get, patch, post } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
+import { isoToLocalInput, localInputToIso } from '@/lib/dates';
+import { useDepartments, lookupName } from '@/lib/lookups';
+import { usePrefs } from '@/lib/preferences';
+import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
+import { PeoplePicker } from '@/shared/ui/PeoplePicker';
+import { Alert, Badge, Button, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx } from '@/shared/ui';
+import { useToast } from '@/shared/ui/Toast';
+import { CalendarGrid, CalendarToolbar, useCalendarRange } from './CalendarGrid';
+import { CheckList } from './ProjectsPage';
+
+interface SharedMeta {
+  departments: { _id: string; code: string; nameAr: string }[];
+  member: boolean;
+  myDepartmentId: string | null;
+  eventKinds: string[];
+  prepStatuses: string[];
+}
+interface SharedEvent {
+  _id: string;
+  number: string;
+  title: string;
+  status: string;
+  startAt: string;
+  endAt: string;
+  allDay: boolean;
+  location?: string;
+  description?: string;
+  ownerId: string;
+  participantIds: string[];
+  departmentIds: string[];
+  eventKind?: string;
+  responsibleDepartmentId?: string;
+  prepRequirements?: string;
+  prepStartAt?: string;
+  prepStatus?: string;
+  attachmentIds: string[];
+  startHijri?: string;
+  tasks?: { _id: string; number: string; title: string; status: string; dueAt?: string }[];
+}
+const prepTone = (status: string | undefined, list: string[]) => (!status ? 'slate' : status === list[list.length - 1] ? 'green' : status === list[0] ? 'slate' : 'amber') as 'slate' | 'green' | 'amber';
+
+/**
+ * التقويم المشترك [MKT §9] between Marketing, Sales and «التنمية» (التنمية المستدامة والشراكات): events, exhibitions,
+ * conferences, environmental events and joint campaigns with their preparation — requirements, the date preparation
+ * starts and its status — so every department is ready before the day. Day, week and month views.
+ */
+export function SharedCalendarPage() {
+  const { t } = useTranslation();
+  const { formatDate } = usePrefs();
+  const [params, setParams] = useSearchParams();
+  const cal = useCalendarRange('month');
+  const meta = useQuery({ queryKey: ['calendar', 'shared', 'meta'], queryFn: () => get<SharedMeta>('/calendar/shared/meta'), staleTime: 60_000 });
+  const from = new Date(cal.range.start.getTime() - 7 * 86_400_000);
+  const to = new Date(cal.range.end.getTime() + 7 * 86_400_000);
+  const q = useQuery({
+    queryKey: ['calendar', 'shared', cal.view, cal.range.start.toISOString()],
+    queryFn: () => get<{ items: SharedEvent[] }>(`/calendar/events?shared=true&from=${from.toISOString()}&to=${to.toISOString()}`),
+  });
+  const [creating, setCreating] = useState(false);
+  const selected = params.get('event');
+  const select = (id: string | null) => {
+    const next = new URLSearchParams(params);
+    if (id) next.set('event', id);
+    else next.delete('event');
+    setParams(next, { replace: true });
+  };
+  const deep = useQuery({ queryKey: ['calendar', 'event', selected], queryFn: () => get<SharedEvent>(`/calendar/events/${selected}`), enabled: !!selected });
+  const [jumped, setJumped] = useState<string | null>(null);
+  useEffect(() => {
+    // A link from a notification opens the event on its own date.
+    if (deep.data && jumped !== deep.data._id) {
+      setJumped(deep.data._id);
+      cal.jumpTo(new Date(deep.data.startAt));
+    }
+  }, [deep.data, jumped, cal]);
+  const m = meta.data;
+  return (
+    <>
+      <PageHeader
+        title={t('mkt.shared.title')}
+        subtitle={`${cal.title} · ${m?.departments.map((d) => d.nameAr).join(t('common.listSeparator')) ?? ''}`}
+        actions={
+          <>
+            <CalendarToolbar cal={cal} />
+            {m?.member && <Button onClick={() => setCreating(true)}>{t('mkt.shared.new')}</Button>}
+          </>
+        }
+      />
+      {m && !m.member && (
+        <div className="mb-3">
+          <Alert kind="info">{t('mkt.shared.notMember')}</Alert>
+        </div>
+      )}
+      {q.isError ? (
+        <QueryError error={q.error} onRetry={() => q.refetch()} />
+      ) : q.isLoading || !q.data ? (
+        <Spinner />
+      ) : (
+        <CalendarGrid
+          cal={cal}
+          empty={t('mkt.shared.none')}
+          items={q.data.items.map((e) => ({
+            id: e._id,
+            at: e.startAt,
+            node: (
+              <button type="button" onClick={() => select(e._id)} title={e.title} className={cx('block w-full rounded-md border-s-4 border-s-brand-600 bg-brand-50 px-1.5 py-1 text-start text-xs hover:bg-brand-100', e.status === 'cancelled' && 'text-slate-400 line-through')}>
+                <span className="block truncate font-medium">{e.title}</span>
+                {cal.view !== 'month' && (
+                  <span className="block truncate text-slate-600 tabular">
+                    {formatDate(e.startAt, { timeStyle: 'short' })} {e.location && `· ${e.location}`}
+                  </span>
+                )}
+                {e.prepStatus && cal.view !== 'month' && <Badge tone={prepTone(e.prepStatus, m?.prepStatuses ?? [])}>{e.prepStatus}</Badge>}
+              </button>
+            ),
+          }))}
+        />
+      )}
+      {creating && m && <EventDialog meta={m} onClose={() => setCreating(false)} />}
+      {selected && m && deep.data && <EventView ev={deep.data} meta={m} onClose={() => select(null)} />}
+    </>
+  );
+}
+
+/** The inputs of MKT §9, in the spec's order. */
+function EventDialog({ meta, onClose }: { meta: SharedMeta; onClose: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [f, setF] = useState({ title: '', eventKind: meta.eventKinds[0] ?? '', responsibleDepartmentId: meta.myDepartmentId ?? meta.departments[0]?._id ?? '', startAt: '', endAt: '', location: '', description: '', prepRequirements: '', prepStartAt: '', prepStatus: meta.prepStatuses[0] ?? '' });
+  const [depts, setDepts] = useState<string[]>(meta.departments.map((d) => d._id));
+  const [people, setPeople] = useState<string[]>([]);
+  const [files, setFiles] = useState<string[]>([]);
+  const [reminder, setReminder] = useState(true);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const save = useMutation({
+    mutationFn: () =>
+      post('/calendar/events', {
+        title: f.title,
+        type: 'event',
+        shared: true,
+        eventKind: f.eventKind || undefined,
+        responsibleDepartmentId: f.responsibleDepartmentId,
+        participatingDepartmentIds: depts.filter((d) => d !== f.responsibleDepartmentId),
+        startAt: localInputToIso(f.startAt),
+        endAt: localInputToIso(f.endAt || f.startAt),
+        location: f.location || undefined,
+        description: f.description || undefined,
+        prepRequirements: f.prepRequirements || undefined,
+        prepStartAt: localInputToIso(f.prepStartAt),
+        prepStatus: f.prepStatus || undefined,
+        participantIds: people,
+        attachmentIds: files,
+        reminderMinutes: reminder ? [1440, 60] : [],
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['calendar'] });
+      toast(t('mkt.common.saved'));
+      onClose();
+    },
+    onError: (e) => {
+      setErrors(fieldErrorsFrom(e));
+      toast(errorMessage(e), 'error');
+    },
+  });
+  const up = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
+  return (
+    <Dialog open onClose={onClose} title={t('mkt.shared.new')}>
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <Field label={t('mkt.shared.name')} required>
+          <Input value={f.title} onChange={up('title')} required minLength={2} />
+        </Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label={t('mkt.shared.kind')} error={errors.eventKind}>
+            <Select value={f.eventKind} onChange={up('eventKind')}>
+              {meta.eventKinds.map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={t('mkt.shared.responsible')} required error={errors.responsibleDepartmentId}>
+            <Select value={f.responsibleDepartmentId} onChange={up('responsibleDepartmentId')}>
+              {meta.departments.map((d) => (
+                <option key={d._id} value={d._id}>
+                  {d.nameAr}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        <Field label={t('mkt.shared.participating')} hint={t('mkt.shared.participatingHint')}>
+          <CheckList options={meta.departments.filter((d) => d._id !== f.responsibleDepartmentId).map((d) => ({ value: d._id, label: d.nameAr }))} value={depts} onChange={setDepts} />
+        </Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label={t('mkt.shared.startAt')} required>
+            <Input type="datetime-local" dir="ltr" value={f.startAt} onChange={up('startAt')} required />
+          </Field>
+          <Field label={t('mkt.shared.endAt')}>
+            <Input type="datetime-local" dir="ltr" value={f.endAt} min={f.startAt} onChange={up('endAt')} />
+          </Field>
+        </div>
+        <Field label={t('mkt.shared.location')}>
+          <Input value={f.location} onChange={up('location')} />
+        </Field>
+        <Field label={t('mkt.shared.description')}>
+          <Textarea rows={2} value={f.description} onChange={up('description')} />
+        </Field>
+        <Field label={t('mkt.shared.prepRequirements')}>
+          <Textarea rows={2} value={f.prepRequirements} onChange={up('prepRequirements')} />
+        </Field>
+        <Field label={t('mkt.shared.people')}>
+          <PeoplePicker value={people} onChange={setPeople} />
+        </Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label={t('mkt.shared.prepStart')}>
+            <Input type="datetime-local" dir="ltr" value={f.prepStartAt} max={f.startAt} onChange={up('prepStartAt')} />
+          </Field>
+          <Field label={t('mkt.shared.prepStatus')} error={errors.prepStatus}>
+            <Select value={f.prepStatus} onChange={up('prepStatus')}>
+              {meta.prepStatuses.map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        <FileUploader onUploaded={(a) => setFiles((s) => [...s, a.attachmentId])} label={t('mkt.shared.attachments')} />
+        {!!files.length && <p className="text-xs text-slate-500">{t('mkt.shared.attached', { n: files.length })}</p>}
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" className="size-4" checked={reminder} onChange={(e) => setReminder(e.target.checked)} />
+          {t('mkt.shared.reminder')}
+        </label>
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            {t('actions.cancel')}
+          </Button>
+          <Button type="submit" loading={save.isPending}>
+            {t('actions.save')}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function EventView({ ev, meta, onClose }: { ev: SharedEvent; meta: SharedMeta; onClose: () => void }) {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const { formatDate, formatDateTime } = usePrefs();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const depts = useDepartments();
+  const responsible = !!ev.responsibleDepartmentId && ev.responsibleDepartmentId === meta.myDepartmentId;
+  const [prepStatus, setPrepStatus] = useState(ev.prepStatus ?? '');
+  const [prepRequirements, setPrepReq] = useState(ev.prepRequirements ?? '');
+  const [prepStartAt, setPrepStart] = useState(isoToLocalInput(ev.prepStartAt));
+  const done = {
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['calendar'] });
+      toast(t('mkt.common.saved'));
+    },
+    onError: (e: unknown) => toast(errorMessage(e), 'error'),
+  };
+  const savePrep = useMutation({ mutationFn: () => patch(`/calendar/events/${ev._id}`, { prepStatus, prepRequirements, prepStartAt: localInputToIso(prepStartAt) ?? null }), ...done });
+  const cancel = useMutation({ mutationFn: () => patch(`/calendar/events/${ev._id}`, { status: 'cancelled' }), ...done });
+  const mine = ev.ownerId === user?.id;
+  return (
+    <Dialog open onClose={onClose} title={ev.title}>
+      <div className="space-y-3 text-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          {ev.eventKind && <Badge tone="brand">{ev.eventKind}</Badge>}
+          <Badge>{t(`calendar.statuses.${ev.status}`)}</Badge>
+          {ev.prepStatus && <Badge tone={prepTone(ev.prepStatus, meta.prepStatuses)}>{`${t('mkt.shared.prepStatus')}: ${ev.prepStatus}`}</Badge>}
+        </div>
+        <dl className="grid grid-cols-[120px_1fr] gap-x-2 gap-y-1">
+          <dt className="text-slate-500">{t('mkt.shared.startAt')}</dt>
+          <dd className="tabular">
+            {formatDate(ev.startAt, { dateStyle: 'full', timeStyle: 'short' })} <span className="text-xs text-slate-500">({ev.startHijri})</span>
+          </dd>
+          <dt className="text-slate-500">{t('mkt.shared.endAt')}</dt>
+          <dd className="tabular">{formatDateTime(ev.endAt)}</dd>
+          <dt className="text-slate-500">{t('mkt.shared.responsible')}</dt>
+          <dd>{lookupName(depts.data?.items, ev.responsibleDepartmentId)}</dd>
+          <dt className="text-slate-500">{t('mkt.shared.participating')}</dt>
+          <dd>
+            {ev.departmentIds
+              .filter((d) => d !== ev.responsibleDepartmentId)
+              .map((d) => lookupName(depts.data?.items, d))
+              .join(t('common.listSeparator')) || '—'}
+          </dd>
+          {ev.location && (
+            <>
+              <dt className="text-slate-500">{t('mkt.shared.location')}</dt>
+              <dd>{ev.location}</dd>
+            </>
+          )}
+          {ev.prepStartAt && (
+            <>
+              <dt className="text-slate-500">{t('mkt.shared.prepStart')}</dt>
+              <dd className="tabular">{formatDateTime(ev.prepStartAt)}</dd>
+            </>
+          )}
+        </dl>
+        {ev.description && <p className="whitespace-pre-wrap text-slate-800">{ev.description}</p>}
+        {ev.prepRequirements && !responsible && (
+          <div>
+            <h3 className="font-semibold">{t('mkt.shared.prepRequirements')}</h3>
+            <p className="whitespace-pre-wrap text-slate-800">{ev.prepRequirements}</p>
+          </div>
+        )}
+        {responsible && ev.status !== 'cancelled' && (
+          <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+            <h3 className="font-semibold">{t('mkt.shared.prepTitle')}</h3>
+            <Field label={t('mkt.shared.prepRequirements')}>
+              <Textarea rows={2} value={prepRequirements} onChange={(e) => setPrepReq(e.target.value)} />
+            </Field>
+            <div className="grid grid-cols-2 gap-2">
+              <Field label={t('mkt.shared.prepStart')}>
+                <Input type="datetime-local" dir="ltr" value={prepStartAt} onChange={(e) => setPrepStart(e.target.value)} />
+              </Field>
+              <Field label={t('mkt.shared.prepStatus')}>
+                <Select value={prepStatus} onChange={(e) => setPrepStatus(e.target.value)}>
+                  {meta.prepStatuses.map((k) => (
+                    <option key={k}>{k}</option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+            <Button onClick={() => savePrep.mutate()} loading={savePrep.isPending}>
+              {t('mkt.shared.savePrep')}
+            </Button>
+          </div>
+        )}
+        {!responsible && <p className="text-xs text-slate-500">{t('mkt.shared.prepOwnerNote')}</p>}
+        {!!ev.attachmentIds.length && (
+          <div className="flex flex-wrap gap-2">
+            {ev.attachmentIds.map((a, i) => (
+              <Button key={a} variant="secondary" onClick={() => downloadAttachment(a)}>
+                {t('mkt.shared.attachment', { n: i + 1 })}
+              </Button>
+            ))}
+          </div>
+        )}
+        <div>
+          <div className="mb-1 flex items-center justify-between">
+            <h3 className="font-semibold">{t('mkt.shared.tasks')}</h3>
+            <Link to={`/marketing/tasks?link=calendar_event:${ev._id}`} className="text-brand-700 hover:underline">
+              {t('mkt.tasks.add')}
+            </Link>
+          </div>
+          {!ev.tasks?.length ? (
+            <p className="text-xs text-slate-500">{t('mkt.tasks.none')}</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {ev.tasks.map((x) => (
+                <li key={x._id} className="flex items-center justify-between gap-2 py-1.5">
+                  <Link to={`/tasks/${x._id}`} className="min-w-0 truncate text-brand-700 hover:underline">
+                    {x.title}
+                  </Link>
+                  <Badge>{t(`tasks.status.${x.status}`)}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="flex justify-end gap-2 pt-1">
+          {mine && ev.status !== 'cancelled' && (
+            <Button variant="secondary" onClick={() => window.confirm(t('mkt.shared.cancelConfirm')) && cancel.mutate()}>
+              {t('mkt.shared.cancel')}
+            </Button>
+          )}
+          <Button variant="secondary" onClick={onClose}>
+            {t('actions.close')}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}

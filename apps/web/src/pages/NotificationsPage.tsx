@@ -31,6 +31,18 @@ const GROUPS: Record<string, string[]> = {
     'task.unassigned_reminder',
   ],
   meetings: ['meeting.created', 'meeting.reminder', 'training.added'],
+  // Marketing [MKT §15.2]: approvals, assignments, campaign reports and the shared calendar.
+  marketing: [
+    'marketing.plan.awaiting_approval',
+    'marketing.plan.decided',
+    'marketing.project.assigned',
+    'marketing.campaign.report_due',
+    'marketing.campaign.report_overdue',
+    'marketing.target.changed',
+    'calendar.shared_event.created',
+    'calendar.shared_event.prep_due',
+    'sales.marketing_notice',
+  ],
   tickets: [
     'ticket.created',
     'ticket.updated',

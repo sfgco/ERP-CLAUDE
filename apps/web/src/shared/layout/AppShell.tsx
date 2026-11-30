@@ -47,6 +47,11 @@ import {
   GraduationCap,
   Gavel,
   UserPlus,
+  Megaphone,
+  FolderKanban,
+  ScrollText,
+  Images,
+  CalendarHeart,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
@@ -170,6 +175,46 @@ export function AppShell() {
     },
   ];
 
+  // «التقويم المشترك» for the members of Marketing, Sales and «التنمية» [MKT §9]; the API decides.
+  const sharedMeta = useQuery({
+    queryKey: ['calendar', 'shared', 'meta'],
+    queryFn: () => get<{ member: boolean }>('/calendar/shared/meta'),
+    enabled: can('calendar', 'view'),
+    staleTime: 5 * 60_000,
+  });
+  // Marketing M1 [MKT §17]: landing page, projects and campaigns, plans, content, task calendar, dashboard, KPIs, reports.
+  const marketingItems = [
+    { to: '/marketing', label: t('nav.mktHome'), icon: Megaphone, show: can('marketing.projects', 'view') },
+    {
+      to: '/marketing/dashboard',
+      label: t('nav.mktDashboard'),
+      icon: LayoutDashboard,
+      show: can('marketing.dashboard', 'view'),
+    },
+    {
+      to: '/marketing/projects',
+      label: t('nav.mktProjects'),
+      icon: FolderKanban,
+      show: can('marketing.projects', 'view'),
+    },
+    {
+      to: '/marketing/campaigns',
+      label: t('nav.mktCampaigns'),
+      icon: Megaphone,
+      show: can('marketing.campaigns', 'view'),
+    },
+    { to: '/marketing/plans', label: t('nav.mktPlans'), icon: ScrollText, show: can('marketing.plans', 'view') },
+    { to: '/marketing/content', label: t('nav.mktContent'), icon: Images, show: can('marketing.content', 'view') },
+    { to: '/marketing/tasks', label: t('nav.mktTasks'), icon: ListChecks, show: can('marketing.projects', 'view') },
+    { to: '/marketing/kpi', label: t('nav.mktKpi'), icon: Gauge, show: can('marketing.kpi', 'view') },
+    {
+      to: '/marketing/reports',
+      label: t('nav.mktReports'),
+      icon: FileBarChart,
+      show: can('marketing.reports', 'export'),
+    },
+  ];
+
   const items = [
     { to: '/', label: t('nav.dashboard'), icon: Home, show: true },
     { to: '/me/profile', label: t('nav.profile'), icon: UserRound, show: true },
@@ -195,6 +240,12 @@ export function AppShell() {
     { to: '/tasks', label: t('nav.tasks'), icon: ClipboardList, show: can('tasks', 'view') },
     { to: '/tasks/board', label: t('nav.taskBoard'), icon: ClipboardList, show: can('tasks', 'create') },
     { to: '/calendar', label: t('nav.calendar'), icon: CalendarDays, show: can('calendar', 'view') },
+    {
+      to: '/calendar/shared',
+      label: t('nav.sharedCalendar'),
+      icon: CalendarHeart,
+      show: !!sharedMeta.data?.member || can('marketing.plans', 'approve'),
+    },
     {
       to: '/discussions',
       label: t('nav.discussions'),
@@ -400,6 +451,14 @@ export function AppShell() {
             {t('nav.sales')}
           </div>
           {salesItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
+        </>
+      )}
+      {marketingItems.some((a) => a.show) && (
+        <>
+          <div className="mt-4 mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            {t('nav.marketing')}
+          </div>
+          {marketingItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
         </>
       )}
       {hrItems.some((a) => a.show) && (

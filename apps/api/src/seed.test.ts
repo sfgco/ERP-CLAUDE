@@ -5,6 +5,8 @@ import { Employee } from './modules/hr/model';
 import { HrRequest } from './modules/hr/requests.model';
 import { Customer } from './modules/crm/model';
 import { Opportunity } from './modules/sales/model';
+import { MktCampaign, MktContentItem, MktPlan, MktProject } from './modules/marketing/model';
+import { MKT_PROJECT_STATES } from '@eayni/shared';
 
 /**
  * The full seed on an empty database (HR prompt §0 "lessons from Sales"): two Sales seed bugs only showed up on a
@@ -28,6 +30,12 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     // The S5 every-state block (the one that used to be skipped) reaches a customer «غير مهتم».
     expect(await Customer.countDocuments({ status: 'not_interested' })).toBeGreaterThan(0);
     expect(counts.opportunities).toBeGreaterThan(5);
+    // Marketing M1: a project in every state, every plan state, published content, a report due and one overdue.
+    expect((await MktProject.distinct('state')).sort()).toEqual([...MKT_PROJECT_STATES].sort());
+    expect((await MktPlan.distinct('state')).sort()).toEqual(['approved', 'awaiting_executive', 'returned']);
+    expect(await MktContentItem.countDocuments({ state: 'published' })).toBeGreaterThan(0);
+    expect(await MktCampaign.countDocuments({ reportOverdueNotifiedAt: { $ne: null } })).toBe(1);
+    const marketing = { projects: await MktProject.countDocuments(), campaigns: await MktCampaign.countDocuments(), plans: await MktPlan.countDocuments() };
 
     // Idempotent: a second run against the seeded database keeps every count.
     const again = await seed();
@@ -36,5 +44,6 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect(await HrRequest.countDocuments()).toBe(counts.requests);
     expect(await Customer.countDocuments()).toBe(counts.customers);
     expect(await Opportunity.countDocuments()).toBe(counts.opportunities);
+    expect({ projects: await MktProject.countDocuments(), campaigns: await MktCampaign.countDocuments(), plans: await MktPlan.countDocuments() }).toEqual(marketing);
   }, 180_000);
 });

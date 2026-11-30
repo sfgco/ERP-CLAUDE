@@ -19,6 +19,7 @@ import { seedSales } from './seedSales';
 import { seedH3a } from './seedH3a';
 import { seedH3b } from './seedH3b';
 import { seedH4 } from './seedH4';
+import { seedMarketing } from './seedMarketing';
 
 /**
  * The seed carries a default admin password and sample data. It may only ever run against the local
@@ -129,8 +130,10 @@ export async function seed(): Promise<{
   const h3b = await seedH3b();
   // Dashboard samples (H4): the cards the earlier seeds leave at zero [HR §5].
   const h4 = await seedH4();
+  // Marketing M1 samples [MKT §16]: projects, campaigns, plans, content, targets and actuals, a shared event.
+  const marketingData = await seedMarketing();
   logger.info(
-    { attendance, requests, tasks, tickets, news, reports, salesData, h3a, h3b, h4 },
+    { attendance, requests, tasks, tickets, news, reports, salesData, h3a, h3b, h4, marketingData },
     'sample HR requests, tasks, tickets, news, reports and sales data',
   );
   return { adminEmail, adminPassword, sampleEmployees: hr.created, sampleLogins: hr.logins, samplePassword };
