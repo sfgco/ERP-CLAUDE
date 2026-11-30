@@ -9,7 +9,8 @@ import { localInputToIso, riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
-import { KIND_PATH, REQUEST_TONE, kg, query, useEntities, useSusMeta, type ActionView, type RequestCard, type RequestFull, type RequestKind } from './_data';
+import { downloadAttachment } from '@/shared/files/FileUploader';
+import { KIND_PATH, REQUEST_TONE, REVENUE_TONE, kg, query, sar, useEntities, useSusMeta, type ActionView, type RequestCard, type RequestFull, type RequestKind } from './_data';
 import { Attachments, FilesInput, LogList, Row, useFiles } from './_ui';
 import { EntityDialog } from './EntitiesPage';
 
@@ -693,6 +694,39 @@ function RequestPage({ kind }: { kind: RequestKind }) {
               <Attachments ids={r.ops.photoAttachmentIds} labelKey="sus.receipt.photo" />
             </div>
           </Card>
+          {kind === 'initiative' && r.state === 'done' && (r.certificate !== undefined || r.revenue !== undefined) && (
+            <Card title={t('sus.outcomes.card')}>
+              {r.certificate !== undefined && (
+                <Row label={t('sus.cert.one')}>
+                  {r.certificate ? (
+                    <button type="button" className="text-brand-700 hover:underline tabular" onClick={() => downloadAttachment(r.certificate!.attachmentId)}>
+                      {r.certificate.number}
+                    </button>
+                  ) : (
+                    <Link className="text-brand-700 hover:underline" to="/sustainability/certificates">
+                      {t('sus.cert.notIssued')}
+                    </Link>
+                  )}
+                </Row>
+              )}
+              {r.revenue !== undefined && (
+                <>
+                  <Row label={t('sus.revenue.one')}>
+                    {r.revenue.current ? (
+                      <>
+                        {r.revenue.current.amountHalalas !== null && <span className="me-2 font-semibold tabular">{sar(r.revenue.current.amountHalalas)}</span>}
+                        <Badge tone={REVENUE_TONE[r.revenue.current.state]}>{r.revenue.current.stateAr}</Badge>
+                      </>
+                    ) : (
+                      t('sus.revenue.none')
+                    )}
+                  </Row>
+                  {r.revenue.current?.basis && <Row label={t('sus.revenue.basis')}>{r.revenue.current.basis}</Row>}
+                  <p className="pt-1 text-xs text-slate-500">{t('sus.revenue.fromFinance')}</p>
+                </>
+              )}
+            </Card>
+          )}
           <Card title={t('sus.common.log')}>
             <LogList items={r.log} />
           </Card>

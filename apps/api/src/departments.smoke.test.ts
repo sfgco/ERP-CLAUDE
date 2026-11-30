@@ -40,8 +40,8 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
   {
     code: 'sustainability',
     roles: ['employee', 'department_manager'],
-    endpoints: ['/sustainability/home', '/sustainability/meta', '/sustainability/entities', '/sustainability/initiatives', '/sustainability/destruction'],
-    permissions: ['sustainability.entities', 'sustainability.initiatives', 'sustainability.destruction', 'sustainability.receipts', 'sustainability.lists'],
+    endpoints: ['/sustainability/home', '/sustainability/meta', '/sustainability/entities', '/sustainability/initiatives', '/sustainability/destruction', '/sustainability/receipts', '/sustainability/weights/summary', '/sustainability/impact', '/sustainability/impact/summary', '/sustainability/targets', '/sustainability/dashboard', '/sustainability/certificates', '/sustainability/revenue'],
+    permissions: ['sustainability.entities', 'sustainability.initiatives', 'sustainability.destruction', 'sustainability.receipts', 'sustainability.lists', 'sustainability.impact', 'sustainability.kpi', 'sustainability.dashboard', 'sustainability.reports', 'sustainability.certificates', 'sustainability.revenue'],
   },
   {
     code: 'portal',

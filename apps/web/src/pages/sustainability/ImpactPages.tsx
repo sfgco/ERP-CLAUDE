@@ -9,7 +9,7 @@ import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
-import { kg, num, query, tons, useEntities, useSusMeta, type Material, type Tone } from './_data';
+import { kg, num, query, sar, tons, useEntities, useSusMeta, type Material, type Tone } from './_data';
 
 /**
  * التقارير ومؤشرات الأداء [SUS §5.4, §11, §14]: weights added up automatically by material, entity, initiative, region,
@@ -350,7 +350,7 @@ export function ImpactPage() {
                   <div key={x.indicatorCode} className="rounded-lg border border-slate-200 p-3">
                     <div className="text-xs text-slate-500">{x.nameAr}</div>
                     <div className="text-xl font-bold tabular">{x.value === null ? '—' : `${num(x.value)} ${x.unit}`}</div>
-                    {(x.value === null || x.missingMaterials.length > 0) && <div className="text-xs text-amber-700">{x.value === null ? t('sus.impact.notSet') : `${t('sus.impact.missing')}: ${x.missingMaterials.join('، ')}`}</div>}
+                    {(x.value === null || x.missingMaterials.length > 0) && <div className="text-xs text-amber-700">{x.value === null ? t('sus.impact.notSet') : `${t('sus.impact.missing')}: ${x.missingMaterials.join(t('common.listSeparator'))}`}</div>}
                   </div>
                 ))}
               </div>
@@ -574,7 +574,7 @@ interface Dashboard {
   can: { setTargets: boolean };
 }
 const STATUS_TONE: Record<string, Tone> = { achieved: 'green', exceeded: 'green', below: 'red', in_progress: 'blue', no_target: 'slate', no_data: 'amber', later: 'slate' };
-const value = (c: KpiCard, v: number | null) => (v === null ? '—' : c.unit === 'halalas' ? `${num(v / 100)} ر.س` : `${num(v)}${c.unit ? ` ${c.unit}` : ''}`);
+const value = (c: KpiCard, v: number | null) => (v === null ? '—' : c.unit === 'halalas' ? sar(v) : `${num(v)}${c.unit ? ` ${c.unit}` : ''}`);
 
 export function SustainabilityDashboardPage() {
   const { t } = useTranslation();
@@ -703,7 +703,7 @@ function TargetDialog({ card, onClose }: { card: { code: string; nameAr: string;
         <Field label={t('sus.targets.period')} required error={errors.period} hint={t('sus.targets.periodHint')}>
           <Input dir="ltr" value={period} onChange={(e) => setPeriod(e.target.value)} />
         </Field>
-        <Field label={`${t('sus.dashboard.target')}${card.unit && !money ? ` (${card.unit})` : money ? ' (ر.س)' : ''}`} required>
+        <Field label={`${t('sus.dashboard.target')}${card.unit && !money ? ` (${card.unit})` : money ? ` (${t('common.currency')})` : ''}`} required>
           <Input type="number" dir="ltr" min="0" step="any" value={v} onChange={(e) => setV(e.target.value)} />
         </Field>
         <Field label={t('sus.targets.reason')} error={errors.reason} hint={t('sus.targets.reasonHint')}>
@@ -744,7 +744,7 @@ export function SustainabilityTargetsPage() {
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   if (q.isLoading || !q.data) return <Spinner />;
   const kpi = SUS_KPIS.find((k) => k.code === adding);
-  const show = (r: TargetRow, v: number) => (SUS_KPIS.find((k) => k.code === r.kpiCode)?.unit === 'halalas' ? `${num(v / 100)} ر.س` : num(v));
+  const show = (r: TargetRow, v: number) => (SUS_KPIS.find((k) => k.code === r.kpiCode)?.unit === 'halalas' ? sar(v) : num(v));
   return (
     <>
       <PageHeader title={t('sus.targets.title')} subtitle={t('sus.targets.subtitle')} />

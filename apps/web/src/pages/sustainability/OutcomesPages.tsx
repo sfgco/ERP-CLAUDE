@@ -1,0 +1,302 @@
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { get, post } from '@/lib/api';
+import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
+import { usePrefs } from '@/lib/preferences';
+import { downloadAttachment } from '@/shared/files/FileUploader';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { useToast } from '@/shared/ui/Toast';
+import { REVENUE_TONE, kg, sar, type CertificateCard, type RevenueCard } from './_data';
+
+/**
+ * الشهادات والإيرادات [SUS §5.6, §6.2]. Certificates: finished initiatives whose weight meets the approved condition
+ * (empty until the owner sets it — then each certificate is the manager's decision). Revenue: read-only here; Finance
+ * enters and approves it on its own screen (golden rule 5).
+ */
+interface Certificates {
+  criterionKg: number | null;
+  candidates: { initiativeId: string; number: string; nameAr: string; entityName: string; receivedKg: number; completedAt: string | null; meets: boolean | null }[];
+  issued: CertificateCard[];
+  can: { issue: boolean };
+}
+
+export function CertificatesPage() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const { formatDate } = usePrefs();
+  const q = useQuery({ queryKey: ['sus', 'certificates'], queryFn: () => get<Certificates>('/sustainability/certificates') });
+  const [sending, setSending] = useState<CertificateCard | null>(null);
+  const issue = useMutation({
+    mutationFn: (initiativeId: string) => post<CertificateCard>('/sustainability/certificates', { initiativeId }),
+    onSuccess: (c) => {
+      qc.invalidateQueries({ queryKey: ['sus'] });
+      toast(t('sus.cert.issued', { number: c.number }));
+    },
+    onError: (err) => toast(errorMessage(err), 'error'),
+  });
+  if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
+  if (q.isLoading || !q.data) return <Spinner />;
+  const d = q.data;
+  return (
+    <>
+      <PageHeader title={t('sus.cert.title')} subtitle={t('sus.cert.subtitle')} actions={<Link to="/sustainability/revenue"><Button variant="secondary">{t('nav.susRevenue')}</Button></Link>} />
+      <Alert kind={d.criterionKg === null ? 'warning' : 'info'}>{d.criterionKg === null ? t('sus.cert.noCriterion') : t('sus.cert.criterion', { kg: d.criterionKg })}</Alert>
+      <div className="mt-4 space-y-4">
+        <Card title={t('sus.cert.candidates')}>
+          {!d.candidates.length ? (
+            <EmptyState title={t('sus.cert.noCandidates')} />
+          ) : (
+            <Table head={[t('sus.initiative.name'), t('sus.initiative.entity'), t('sus.requests.received'), t('sus.cert.condition'), '']}>
+              {d.candidates.map((c) => (
+                <tr key={c.initiativeId}>
+                  <Td>
+                    <Link className="font-medium text-brand-700 hover:underline" to={`/sustainability/initiatives/${c.initiativeId}`}>{`${c.number} — ${c.nameAr}`}</Link>
+                  </Td>
+                  <Td>{c.entityName}</Td>
+                  <Td className="tabular">{kg(c.receivedKg)}</Td>
+                  <Td>{c.meets === null ? <Badge tone="slate">{t('sus.cert.meets.unset')}</Badge> : c.meets ? <Badge tone="green">{t('sus.cert.meets.yes')}</Badge> : <Badge tone="red">{t('sus.cert.meets.no')}</Badge>}</Td>
+                  <Td>
+                    {d.can.issue && c.meets !== false && (
+                      <Button variant="secondary" loading={issue.isPending && issue.variables === c.initiativeId} onClick={() => window.confirm(t('sus.cert.confirm', { name: c.entityName })) && issue.mutate(c.initiativeId)}>
+                        {t('sus.cert.issue')}
+                      </Button>
+                    )}
+                  </Td>
+                </tr>
+              ))}
+            </Table>
+          )}
+        </Card>
+        <Card title={t('sus.cert.register')}>
+          {!d.issued.length ? (
+            <EmptyState title={t('sus.cert.none')} />
+          ) : (
+            <Table head={[t('sus.cert.number'), t('sus.cert.issuedAt'), t('sus.initiative.entity'), t('sus.initiative.name'), t('sus.cert.weight'), t('sus.cert.sent'), '']}>
+              {d.issued.map((c) => (
+                <tr key={c._id}>
+                  <Td>
+                    <button type="button" className="font-medium text-brand-700 hover:underline tabular" onClick={() => downloadAttachment(c.attachmentId)}>
+                      {c.number}
+                    </button>
+                  </Td>
+                  <Td className="tabular">{`${formatDate(c.issuedAt)} — ${c.issuedByName}`}</Td>
+                  <Td>{c.entityName}</Td>
+                  <Td>
+                    <Link className="text-brand-700 hover:underline" to={`/sustainability/initiatives/${c.initiativeId}`}>{`${c.initiativeNumber} — ${c.initiativeName}`}</Link>
+                  </Td>
+                  <Td className="tabular">{kg(c.weightKg)}</Td>
+                  <Td className="text-xs">{c.sendLog.length ? c.sendLog.map((s) => `${s.to} (${formatDate(s.at)})`).join(t('common.listSeparator')) : '—'}</Td>
+                  <Td>
+                    {d.can.issue && (
+                      <Button variant="secondary" onClick={() => setSending(c)}>
+                        {t('sus.cert.logSend')}
+                      </Button>
+                    )}
+                  </Td>
+                </tr>
+              ))}
+            </Table>
+          )}
+        </Card>
+      </div>
+      {sending && <SendDialog cert={sending} onClose={() => setSending(null)} />}
+    </>
+  );
+}
+
+function SendDialog({ cert, onClose }: { cert: CertificateCard; onClose: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [f, setF] = useState({ to: '', note: '' });
+  const save = useMutation({
+    mutationFn: () => post(`/sustainability/certificates/${cert._id}/sends`, { to: f.to.trim(), ...(f.note.trim() ? { note: f.note.trim() } : {}) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['sus'] });
+      toast(t('sus.common.saved'));
+      onClose();
+    },
+    onError: (err) => toast(errorMessage(err), 'error'),
+  });
+  return (
+    <Dialog open onClose={onClose} title={`${t('sus.cert.logSend')} — ${cert.number}`}>
+      <div className="space-y-3">
+        <Alert kind="info">{t('sus.cert.sendHint')}</Alert>
+        <Field label={t('sus.cert.sentTo')} required>
+          <Input value={f.to} onChange={(e) => setF((s) => ({ ...s, to: e.target.value }))} />
+        </Field>
+        <Field label={t('sus.common.notes')}>
+          <Textarea rows={2} value={f.note} onChange={(e) => setF((s) => ({ ...s, note: e.target.value }))} />
+        </Field>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            {t('actions.cancel')}
+          </Button>
+          <Button onClick={() => save.mutate()} loading={save.isPending} disabled={f.to.trim().length < 2}>
+            {t('actions.save')}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+// ---- Revenue --------------------------------------------------------------------------------------------
+interface RevenueList {
+  items: { initiativeId: string; number: string; nameAr: string; entityName: string; region: string; receivedKg: number; completedAt: string | null; revenue: RevenueCard | null; can: { enter: boolean; decide: boolean } }[];
+  total: number;
+  totalApprovedHalalas: number;
+  awaiting: number;
+  finance: boolean;
+}
+type RevenueItem = RevenueList['items'][number];
+
+/** `finance`: the Finance screen «إيرادات المبادرات» (enter, approve); otherwise the department's read-only list. */
+export function RevenuePage({ finance = false }: { finance?: boolean }) {
+  const { t } = useTranslation();
+  const { formatDate } = usePrefs();
+  const q = useQuery({ queryKey: ['sus', 'revenue', finance], queryFn: () => get<RevenueList>(`/sustainability/revenue?view=${finance ? 'finance' : 'sustainability'}`) });
+  const [entering, setEntering] = useState<RevenueItem | null>(null);
+  const [deciding, setDeciding] = useState<RevenueItem | null>(null);
+  if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
+  if (q.isLoading || !q.data) return <Spinner />;
+  const d = q.data;
+  return (
+    <>
+      <PageHeader title={t(finance ? 'sus.revenue.financeTitle' : 'sus.revenue.title')} subtitle={t(finance ? 'sus.revenue.financeSubtitle' : 'sus.revenue.subtitle')} actions={!finance && <Link to="/sustainability/certificates"><Button variant="secondary">{t('nav.susCertificates')}</Button></Link>} />
+      {!finance && <Alert kind="info">{t('sus.revenue.fromFinance')}</Alert>}
+      <div className="my-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+          <div className="text-xs text-slate-500">{t('sus.revenue.totalApproved')}</div>
+          <div className="text-xl font-bold tabular">{sar(d.totalApprovedHalalas)}</div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+          <div className="text-xs text-slate-500">{t('sus.revenue.awaiting')}</div>
+          <div className="text-xl font-bold tabular">{d.awaiting}</div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+          <div className="text-xs text-slate-500">{t('sus.revenue.doneInitiatives')}</div>
+          <div className="text-xl font-bold tabular">{d.total}</div>
+        </div>
+      </div>
+      {!d.items.length ? (
+        <EmptyState title={t('sus.revenue.empty')} />
+      ) : (
+        <Table head={[t('sus.initiative.name'), t('sus.initiative.entity'), t('sus.cert.completedAt'), t('sus.requests.received'), t('sus.revenue.one'), t('sus.common.status'), '']}>
+          {d.items.map((i) => (
+            <tr key={i.initiativeId}>
+              <Td>
+                <Link className="font-medium text-brand-700 hover:underline" to={`/sustainability/initiatives/${i.initiativeId}`}>{`${i.number} — ${i.nameAr}`}</Link>
+              </Td>
+              <Td>{i.entityName}</Td>
+              <Td className="tabular">{formatDate(i.completedAt)}</Td>
+              <Td className="tabular">{kg(i.receivedKg)}</Td>
+              <Td className="font-semibold tabular">{i.revenue?.amountHalalas !== null && i.revenue?.amountHalalas !== undefined ? sar(i.revenue.amountHalalas) : '—'}</Td>
+              <Td>{i.revenue ? <Badge tone={REVENUE_TONE[i.revenue.state]}>{i.revenue.stateAr}</Badge> : <Badge tone="slate">{t('sus.revenue.none')}</Badge>}</Td>
+              <Td>
+                {i.can.enter && (
+                  <Button variant="secondary" onClick={() => setEntering(i)}>
+                    {t('sus.revenue.enter')}
+                  </Button>
+                )}
+                {i.can.decide && <Button onClick={() => setDeciding(i)}>{t('sus.revenue.decide')}</Button>}
+              </Td>
+            </tr>
+          ))}
+        </Table>
+      )}
+      {entering && <EnterRevenueDialog item={entering} onClose={() => setEntering(null)} />}
+      {deciding && <DecideRevenueDialog item={deciding} onClose={() => setDeciding(null)} />}
+    </>
+  );
+}
+
+function EnterRevenueDialog({ item, onClose }: { item: RevenueItem; onClose: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [f, setF] = useState({ amount: '', basis: '', invoiceNumber: '' });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const save = useMutation({
+    mutationFn: () => post(`/sustainability/initiatives/${item.initiativeId}/revenue`, { amountHalalas: Math.round(Number(f.amount) * 100), basis: f.basis.trim(), ...(f.invoiceNumber.trim() ? { invoiceNumber: f.invoiceNumber.trim() } : {}) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['sus'] });
+      toast(t('sus.revenue.entered'));
+      onClose();
+    },
+    onError: (err) => {
+      setErrors(fieldErrorsFrom(err));
+      toast(errorMessage(err), 'error');
+    },
+  });
+  return (
+    <Dialog open onClose={onClose} title={`${t('sus.revenue.enter')} — ${item.number}`}>
+      <div className="space-y-3">
+        {item.revenue?.state === 'rejected' && item.revenue.rejectionReason && <Alert kind="warning">{`${t('sus.revenue.rejectedBecause')}: ${item.revenue.rejectionReason}`}</Alert>}
+        <p className="text-sm text-slate-600">{`${item.nameAr} — ${item.entityName} — ${kg(item.receivedKg)}`}</p>
+        <Field label={t('sus.revenue.amount')} required error={errors.amountHalalas}>
+          <Input type="number" dir="ltr" min="0.01" step="0.01" value={f.amount} onChange={(e) => setF((s) => ({ ...s, amount: e.target.value }))} />
+        </Field>
+        <Field label={t('sus.revenue.basis')} required error={errors.basis} hint={t('sus.revenue.basisHint')}>
+          <Textarea rows={2} value={f.basis} onChange={(e) => setF((s) => ({ ...s, basis: e.target.value }))} />
+        </Field>
+        <Field label={t('sus.revenue.invoice')}>
+          <Input dir="ltr" value={f.invoiceNumber} onChange={(e) => setF((s) => ({ ...s, invoiceNumber: e.target.value }))} />
+        </Field>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            {t('actions.cancel')}
+          </Button>
+          <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!(Number(f.amount) > 0) || f.basis.trim().length < 3}>
+            {t('sus.revenue.sendForApproval')}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+function DecideRevenueDialog({ item, onClose }: { item: RevenueItem; onClose: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [reason, setReason] = useState('');
+  const run = useMutation({
+    mutationFn: (decision: 'approve' | 'reject') => post(`/sustainability/revenue/${item.revenue!._id}/decision`, { decision, ...(reason.trim() ? { reason: reason.trim() } : {}) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['sus'] });
+      toast(t('sus.common.saved'));
+      onClose();
+    },
+    onError: (err) => toast(errorMessage(err), 'error'),
+  });
+  const r = item.revenue!;
+  return (
+    <Dialog open onClose={onClose} title={`${t('sus.revenue.decide')} — ${item.number}`}>
+      <div className="space-y-3 text-sm">
+        <p>{`${item.nameAr} — ${item.entityName} — ${kg(item.receivedKg)}`}</p>
+        <p className="text-2xl font-bold tabular">{r.amountHalalas !== null ? sar(r.amountHalalas) : '—'}</p>
+        <p>{`${t('sus.revenue.basis')}: ${r.basis ?? ''}`}</p>
+        {r.invoiceNumber && <p className="tabular">{`${t('sus.revenue.invoice')}: ${r.invoiceNumber}`}</p>}
+        <p className="text-xs text-slate-500">{`${t('sus.revenue.enteredBy')}: ${r.enteredByName}`}</p>
+        <Field label={t('sus.revenue.rejectReason')}>
+          <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            {t('actions.cancel')}
+          </Button>
+          <Button variant="secondary" loading={run.isPending && run.variables === 'reject'} disabled={!reason.trim()} onClick={() => run.mutate('reject')}>
+            {t('sus.revenue.reject')}
+          </Button>
+          <Button loading={run.isPending && run.variables === 'approve'} onClick={() => run.mutate('approve')}>
+            {t('sus.revenue.approve')}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}

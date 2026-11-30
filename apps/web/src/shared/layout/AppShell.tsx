@@ -55,6 +55,8 @@ import {
   Leaf,
   Sprout,
   Trash2,
+  BarChart3,
+  Scale,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
@@ -234,7 +236,7 @@ export function AppShell() {
   // Sustainability SU1 [SUS §5, §13]: the department's screens; «الوارد من التنمية المستدامة» for members of Operations.
   const susMeta = useQuery({
     queryKey: ['sus', 'meta'],
-    queryFn: () => get<{ operations: boolean }>('/sustainability/meta'),
+    queryFn: () => get<{ operations: boolean; finance: boolean }>('/sustainability/meta'),
     staleTime: 5 * 60_000,
   });
   const sustainabilityItems = [
@@ -242,7 +244,15 @@ export function AppShell() {
     { to: '/sustainability/initiatives', label: t('nav.susInitiatives'), icon: Sprout, show: can('sustainability.initiatives', 'view') },
     { to: '/sustainability/destruction', label: t('nav.susDestruction'), icon: Trash2, show: can('sustainability.destruction', 'view') },
     { to: '/sustainability/partners', label: t('nav.susEntities'), icon: Building2, show: can('sustainability.entities', 'view') },
+    { to: '/sustainability/dashboard', label: t('nav.susDashboard'), icon: Gauge, show: can('sustainability.dashboard', 'view') },
+    { to: '/sustainability/reports', label: t('nav.susReports'), icon: BarChart3, show: can('sustainability.receipts', 'view') },
+    { to: '/sustainability/impact', label: t('nav.susImpact'), icon: Leaf, show: can('sustainability.impact', 'view') },
+    { to: '/sustainability/certificates', label: t('nav.susCertificates'), icon: Award, show: can('sustainability.certificates', 'view') },
+    { to: '/sustainability/revenue', label: t('nav.susRevenue'), icon: Wallet, show: can('sustainability.revenue', 'view') },
     { to: '/ops/sustainability', label: t('nav.susOpsIncoming'), icon: Inbox, show: !!susMeta.data?.operations },
+    { to: '/ops/weights/new', label: t('nav.susWeightsForm'), icon: Scale, show: !!susMeta.data?.operations },
+    { to: '/ops/weights', label: t('nav.susWeightsDaily'), icon: ClipboardList, show: !!susMeta.data?.operations },
+    { to: '/finance/sustainability-revenue', label: t('nav.susFinanceRevenue'), icon: Wallet, show: !!susMeta.data?.finance },
   ];
 
   const items = [

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SUS_MATERIALS, NOTIFICATION_TITLES_AR, NOTIFICATION_TYPES, NUMBER_PREFIXES, SETTING_DEFINITIONS, SUS_LANDING_OPTIONS, SUS_REQUEST_STATE_AR } from '@eayni/shared';
+import { DEFAULT_SUS_INDICATORS, DEFAULT_SUS_MATERIALS, SUS_KPIS, SUS_REPORTS, susWeightsFormTitle, NOTIFICATION_TITLES_AR, NOTIFICATION_TYPES, NUMBER_PREFIXES, SETTING_DEFINITIONS, SUS_LANDING_OPTIONS, SUS_REQUEST_STATE_AR } from '@eayni/shared';
 
 /**
  * SUS §13 hygiene «إشعارات تلقائية عند تحويل الطلبات وتحديث حالتها»: every notification the module relies on has a type
@@ -15,6 +15,9 @@ const TYPES: [string, string][] = [
   ['sustainability.initiative.completed', 'رفع الصور والأوزان — تم الإنجاز بنجاح [SUS §6.2.4–6]'],
   ['sustainability.destruction.to_operations', 'تحويل طلب الإتلاف إلى التشغيل [SUS §9]'],
   ['sustainability.destruction.state_changed', 'إظهار حالة الطلب لقسم التنمية [SUS §9]'],
+  ['sustainability.certificate.issued', 'إصدار شهادة للجهة [SUS §6.2]'],
+  ['sustainability.revenue.awaiting_approval', 'إيراد مبادرة بانتظار اعتماد المالية [SUS §13, FIN §12]'],
+  ['sustainability.revenue.approved', 'تظهر الإيرادات المرتبطة بالمبادرة لقسم التنمية [SUS §6.2.5]'],
   ['crm.lead.referred', 'تحويل طلب متابعة إلى قسم المبيعات [SUS §6.2]'],
 ];
 
@@ -58,6 +61,17 @@ describe('Sustainability notifications and verbatim lists [SUS §5, §6.2, §9, 
     expect(locale.sus.contact).toMatchObject({ name: 'اسم المسؤول', mobile: 'رقم الجوال', altPhone: 'رقم تواصل إضافي' });
     expect(locale.sus.destruction).toMatchObject({ title: 'طلبات إتلاف المواد مجاناً', pickupDate: 'موعد الاستلام المطلوب' });
     expect(JSON.stringify(locale.sus)).not.toMatch(/الرقم التسلسلي/);
+  });
+
+  it('the five KPIs of SUS §3 with the spec names and periods; the form title of §10; nothing invented for impact', () => {
+    expect(SUS_KPIS.map((k) => [k.nameAr, k.periodAr])).toEqual([['المواد المحولة عن المرادم (طن)', 'شهري'], ['الانبعاثات المتجنبة (طن CO₂e)', 'ربع سنوي'], ['عدد الشراكات الفعالة', 'ربع سنوي'], ['قيمة المنح والدعم المستقطب', 'سنوي'], ['عدد المستفيدين من برامج التوعية', 'ربع سنوي']]);
+    expect(susWeightsFormTitle(2026)).toBe('أوزان الجمعيات والمبادرات 2026');
+    expect(DEFAULT_SUS_INDICATORS.map((i) => i.nameAr)).toEqual(['الانبعاثات المتجنبة', 'المياه الموفرة', 'الطاقة الموفرة']);
+    expect(DEFAULT_SUS_INDICATORS.some((i) => 'unit' in i || 'value' in i)).toBe(false);
+    // No factor value appears anywhere in the shipped code or seed (DECISIONS §26 Q4).
+    expect(code).not.toMatch(/SusImpactFactor\.(create|insertMany)\(\[?\{\s*materialCode: '/);
+    expect(SETTING_DEFINITIONS['sustainability.certificateMinWeightKg'].default).toBeNull();
+    for (const r of SUS_REPORTS.filter((x) => x.slice === 'SU2')) expect(code.includes(`'${r.resource}'`), r.resource).toBe(true);
   });
 
   it('prefixes, seeded materials and settings: only what the spec names; provisional lists are flagged', () => {

@@ -130,6 +130,8 @@ export interface RequestFull extends RequestCard {
   receipts: ReceiptCard[];
   containerRequest: { containerType: string; count: number | null; note: string; at: string; leadNumber: string; leadStateAr: string; leadAssigneeName: string; leadOutcome: string } | null;
   actions: ActionView[];
+  certificate?: CertificateCard | null;
+  revenue?: { current: RevenueCard | null; entries: RevenueCard[] };
   can: { edit: boolean; addNotes: boolean; containerRequest: boolean; opsStage: boolean };
   log: LogRow[];
 }
@@ -142,9 +144,42 @@ const nf = new Intl.NumberFormat('ar-SA-u-nu-latn', { maximumFractionDigits: 2 }
 export const kg = (v: number): string => `${nf.format(v)} ${i18n.t('sus.units.kg')}`;
 export const tons = (v: number): string => `${nf.format(v / 1000)} ${i18n.t('sus.units.ton')}`;
 export const num = (v: number): string => nf.format(v);
+/** Money is stored in halalas and shown in riyals. */
+export const sar = (halalas: number): string => `${nf.format(halalas / 100)} ${i18n.t('common.currency')}`;
 export function query(params: Record<string, string | number | boolean | undefined | null>): string {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') q.set(k, String(v));
   const s = q.toString();
   return s ? `?${s}` : '';
 }
+
+export interface CertificateCard {
+  _id: string;
+  number: string;
+  initiativeId: string;
+  initiativeNumber: string;
+  initiativeName: string;
+  entityName: string;
+  weightKg: number;
+  lines: { materialCode: string; materialName: string; weightKg: number }[];
+  criterionKg: number | null;
+  attachmentId: string;
+  issuedByName: string;
+  issuedAt: string;
+  sendLog: { at: string; to: string; note: string; byName: string }[];
+}
+export interface RevenueCard {
+  _id: string;
+  initiativeId: string;
+  state: 'awaiting_approval' | 'approved' | 'rejected';
+  stateAr: string;
+  amountHalalas: number | null;
+  basis: string | null;
+  invoiceNumber: string | null;
+  enteredByName: string;
+  enteredAt: string;
+  decidedByName: string;
+  decidedAt: string | null;
+  rejectionReason: string | null;
+}
+export const REVENUE_TONE: Record<string, Tone> = { awaiting_approval: 'amber', approved: 'green', rejected: 'red' };

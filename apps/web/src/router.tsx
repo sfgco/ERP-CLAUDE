@@ -82,6 +82,9 @@ import { OAuthCallbackPage } from './pages/marketing/SocialPages';
 import { SharedCalendarPage } from './pages/marketing/SharedCalendarPage';
 import { SustainabilityHomePage } from './pages/sustainability/SustainabilityHomePage';
 import { EntitiesPage, EntityPage } from './pages/sustainability/EntitiesPage';
+import { DailyWeightsPage, WeightsFormPage } from './pages/sustainability/WeightsPages';
+import { ImpactPage, SustainabilityDashboardPage, SustainabilityReportsPage, SustainabilityTargetsPage } from './pages/sustainability/ImpactPages';
+import { CertificatesPage, RevenuePage } from './pages/sustainability/OutcomesPages';
 import { DestructionRequestPage, DestructionRequestsPage, InitiativePage, InitiativesPage, OpsSustainabilityPage } from './pages/sustainability/RequestsPages';
 import { DiscussionPage, DiscussionsPage } from './pages/discussions/DiscussionsPage';
 import { AttendancePage } from './pages/me/AttendancePage';
@@ -361,6 +364,31 @@ export const router = createBrowserRouter([
               { path: '/sustainability/destruction', element: <DestructionRequestsPage /> },
               { path: '/sustainability/destruction/:id', element: <DestructionRequestPage /> },
               { path: '/ops/sustainability', element: <OpsSustainabilityPage /> },
+              // SU2 [SUS §10, §11]: the weights form is for logged-in Operations staff (no public link); the API decides.
+              { path: '/ops/weights', element: <DailyWeightsPage /> },
+              { path: '/ops/weights/new', element: <WeightsFormPage /> },
+              { path: '/sustainability/reports', element: <SustainabilityReportsPage /> },
+              { path: '/finance/sustainability-revenue', element: <RevenuePage finance /> },
+              {
+                element: <RequirePermission resource="sustainability.impact" action="view" />,
+                children: [{ path: '/sustainability/impact', element: <ImpactPage /> }],
+              },
+              {
+                element: <RequirePermission resource="sustainability.dashboard" action="view" />,
+                children: [{ path: '/sustainability/dashboard', element: <SustainabilityDashboardPage /> }],
+              },
+              {
+                element: <RequirePermission resource="sustainability.kpi" action="view" />,
+                children: [{ path: '/sustainability/targets', element: <SustainabilityTargetsPage /> }],
+              },
+              {
+                element: <RequirePermission resource="sustainability.certificates" action="view" />,
+                children: [{ path: '/sustainability/certificates', element: <CertificatesPage /> }],
+              },
+              {
+                element: <RequirePermission resource="sustainability.revenue" action="view" />,
+                children: [{ path: '/sustainability/revenue', element: <RevenuePage /> }],
+              },
               {
                 element: <RequirePermission resource="sustainability.initiatives" action="view" />,
                 children: [{ path: '/sustainability', element: <SustainabilityHomePage /> }],
