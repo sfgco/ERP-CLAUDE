@@ -42,14 +42,21 @@ export async function ensureSustainabilityMaterials(): Promise<void> {
   for (const [i, m] of DEFAULT_SUS_MATERIALS.entries())
     await SusMaterial.updateOne({ code: m.code }, { $setOnInsert: { code: m.code, nameAr: m.nameAr, active: true, order: i } }, { upsert: true });
 }
+/** The list is never empty (the manager cannot save an empty one), so an empty collection means a fresh database. */
+async function materialsReady(): Promise<void> {
+  if (!(await SusMaterial.exists({}))) await ensureSustainabilityMaterials();
+}
 export async function listMaterials(activeOnly = false) {
+  await materialsReady();
   const rows = await SusMaterial.find(activeOnly ? { active: true } : {}).sort({ order: 1, nameAr: 1 }).lean();
   return rows.map((m) => ({ code: m.code, nameAr: m.nameAr, active: m.active, salesPriceItemId: m.salesPriceItemId ? String(m.salesPriceItemId) : null }));
 }
 export async function materialNames(): Promise<Map<string, string>> {
+  await materialsReady();
   return new Map((await SusMaterial.find().select('code nameAr').lean()).map((m) => [m.code, m.nameAr]));
 }
 export async function assertMaterials(codes: readonly string[], path = 'materialCodes'): Promise<void> {
+  await materialsReady();
   const known = new Set((await SusMaterial.find({ active: true }).select('code').lean()).map((m) => m.code));
   if (codes.some((c) => !known.has(c))) throw badRequest('نوع المادة ليس من القائمة', [{ path, message: 'اختر من قائمة المواد' }]);
 }
