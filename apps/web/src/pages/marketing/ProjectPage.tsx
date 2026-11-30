@@ -33,7 +33,7 @@ export function ProjectPage() {
   const meta = useMarketingMeta();
   const [editing, setEditing] = useState(false);
   const [stateDialog, setStateDialog] = useState(false);
-  const tab = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as Tab) : 'data';
+  const asked = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as Tab) : 'data';
   const setTab = (next: Tab) => {
     const p = new URLSearchParams(params);
     p.set('tab', next);
@@ -57,6 +57,7 @@ export function ProjectPage() {
       </>
     );
   const tabs = TABS.filter((x) => x !== 'accounts' || p.can?.accounts);
+  const tab = tabs.includes(asked) ? asked : 'data'; // a tab the user cannot see falls back to the data tab
   return (
     <>
       <PageHeader

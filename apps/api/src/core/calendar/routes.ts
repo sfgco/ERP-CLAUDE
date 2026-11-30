@@ -343,6 +343,16 @@ calendarRouter.patch(
       if (!ev.responsibleDepartmentId || String(ev.responsibleDepartmentId) !== mine)
         throw forbidden('تحديث التجهيز من صلاحية القسم المسؤول عن المناسبة');
     }
+    // A shared event is seen by every member of its departments, so "participants may set the status" does not
+    // extend to them: its status is changed by its organizer, a manager of the responsible department or an
+    // all-scope user [MKT §9; DECISIONS §25 Q14].
+    if (ev.shared && body.status !== undefined && body.status !== ev.status && !isOwner && req.authz!.scope !== 'all') {
+      const managesResponsible =
+        req.authz!.scope === 'department' &&
+        !!ev.responsibleDepartmentId &&
+        req.authz!.departmentIds.includes(String(ev.responsibleDepartmentId));
+      if (!managesResponsible) throw forbidden('حالة المناسبة المشتركة يغيّرها منظّمها أو مدير القسم المسؤول');
+    }
     const contentKeys = Object.keys(body).filter(
       (k) => !['status', 'outcome', 'nextFollowUpAt', ...PREP_KEYS].includes(k),
     );

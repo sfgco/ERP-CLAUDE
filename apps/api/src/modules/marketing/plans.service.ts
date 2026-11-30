@@ -275,7 +275,9 @@ export async function updatePlan(req: AuthedRequest, id: string, input: UpdateMk
     }) as never;
   }
   if (input.title) plan.title = input.title;
-  if (input.attachmentId !== undefined) {
+  // The file is claimed only when it changes: a new version keeps reading the file of the version it came from, and
+  // a second manager may edit a draft whose file a colleague uploaded (the claim needs the uploader and the record).
+  if (input.attachmentId !== undefined && String(input.attachmentId ?? '') !== String(plan.attachmentId ?? '')) {
     if (input.attachmentId) await claimAttachments([input.attachmentId], 'marketing_plan', String(plan._id), req.auth.user._id);
     plan.attachmentId = (input.attachmentId ?? undefined) as never;
   }

@@ -257,7 +257,7 @@ function EventDialog({ meta, onClose }: { meta: SharedMeta; onClose: () => void 
 
 function EventView({ ev, meta, onClose }: { ev: SharedEvent; meta: SharedMeta; onClose: () => void }) {
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const { user, can } = useAuth();
   const { formatDate, formatDateTime } = usePrefs();
   const toast = useToast();
   const qc = useQueryClient();
@@ -356,9 +356,12 @@ function EventView({ ev, meta, onClose }: { ev: SharedEvent; meta: SharedMeta; o
         <div>
           <div className="mb-1 flex items-center justify-between">
             <h3 className="font-semibold">{t('mkt.shared.tasks')}</h3>
-            <Link to={`/marketing/tasks?link=calendar_event:${ev._id}`} className="text-brand-700 hover:underline">
-              {t('mkt.tasks.add')}
-            </Link>
+            {/* The Marketing task calendar opens for those who can see Marketing; others would be bounced home. */}
+            {can('marketing.projects', 'view') && (
+              <Link to={`/marketing/tasks?link=calendar_event:${ev._id}`} className="text-brand-700 hover:underline">
+                {t('mkt.tasks.add')}
+              </Link>
+            )}
           </div>
           {!ev.tasks?.length ? (
             <p className="text-xs text-slate-500">{t('mkt.tasks.none')}</p>

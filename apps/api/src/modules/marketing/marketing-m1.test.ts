@@ -473,6 +473,35 @@ describe('Marketing M1 — plans approved by top management [MKT §2.1, §6.5–
     expect((await MktPlan.findById(v1).lean())!.items.map((i) => i.status)).toEqual(['done', 'done', 'planned']);
   });
 
+  it('a plan file is claimed only when it changes: v2 keeps the file of v1 through edits, and a second manager edits a draft whose file he did not upload', async () => {
+    const fx = await setup();
+    const file = await upload(fx.t.hind, 'plan.pdf');
+    const made = await api(fx.t.hind).post('/marketing/plans', { kind: 'operating', year: 2026, title: 'خطة بملف', attachmentId: file, items: [{ title: 'بند', date: '2026-02-01' }] });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const v1 = made.body._id as string;
+    // A second manager edits the draft and resends the same file id: no claim, no error.
+    const other = await api(fx.t.both).patch(`/marketing/plans/${v1}`, { attachmentId: file, items: [{ title: 'بند معدّل', date: '2026-02-01' }] });
+    expect(other.status, JSON.stringify(other.body)).toBe(200);
+    expect(other.body.attachmentId).toBe(file);
+    await api(fx.t.hind).post(`/marketing/plans/${v1}/submit`);
+    await api(fx.t.ceo).post(`/marketing/plans/${v1}/decision`, { approve: true });
+    const v2 = (await api(fx.t.both).post(`/marketing/plans/${v1}/versions`)).body._id as string;
+    const items = (await api(fx.t.hind).get(`/marketing/plans/${v2}`)).body.items as { _id: string; title: string; date: string }[];
+    // Editing the items of v2, with the file id resent (as an older client does) and without it.
+    for (const body of [{ attachmentId: file }, {}]) {
+      const edit = await api(fx.t.hind).patch(`/marketing/plans/${v2}`, { ...body, items: [{ _id: items[0]._id, title: 'بند v2', date: items[0].date }, { title: 'بند جديد', date: '2026-03-01' }] });
+      expect(edit.status, JSON.stringify(edit.body)).toBe(200);
+      expect(edit.body.attachmentId).toBe(file);
+    }
+    expect((await api(fx.t.lama).get(`/files/${file}/url`)).status).toBe(200);
+    // A new file on v2 is claimed for v2 as before.
+    const fresh = await upload(fx.t.hind, 'plan-v2.pdf');
+    const swapped = await api(fx.t.hind).patch(`/marketing/plans/${v2}`, { attachmentId: fresh });
+    expect(swapped.status, JSON.stringify(swapped.body)).toBe(200);
+    expect(swapped.body.attachmentId).toBe(fresh);
+    expect((await api(fx.t.lama).get(`/files/${fresh}/url`)).status).toBe(200);
+  });
+
   it('Q13: the operating plan of a project follows the project file; department plans stay visible to every Marketing member', async () => {
     const fx = await setup();
     const pid = await project(fx); // owner lama; noura is in Marketing but not on the project
@@ -835,6 +864,23 @@ describe('Marketing M1 — shared calendar and task calendar [MKT §9, §11]', (
     expect(one.body.tasks.map((x: { title: string }) => x.title)).toEqual(['طباعة الرول أب']);
     // A plain (non-shared) event still cannot be tagged with another department.
     expect((await api(fx.t.lama).post('/calendar/events', { title: 'اجتماع داخلي', startAt: new Date().toISOString(), endAt: new Date(Date.now() + 3_600_000).toISOString(), departmentIds: [fx.depts.sales] })).status).toBe(403);
+  });
+
+  it('the status of a shared event is changed by its organizer, a manager of the responsible department or an all-scope user — not by every viewer', async () => {
+    const fx = await setup();
+    const created = await api(fx.t.lama).post('/calendar/events', event(fx, { participantIds: [String(fx.u.dana._id)] }));
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const id = created.body._id as string;
+    // A Sales member, another Marketing member and even a named participant see it but cannot cancel it.
+    for (const token of [fx.t.reem, fx.t.noura, fx.t.dana])
+      expect((await api(token).patch(`/calendar/events/${id}`, { status: 'cancelled' })).status).toBe(403);
+    expect((await api(fx.t.reem).get(`/calendar/events/${id}`)).body.status).not.toBe('cancelled');
+    // The manager of the responsible department and the organizer may.
+    expect((await api(fx.t.hind).patch(`/calendar/events/${id}`, { status: 'done' })).status).toBe(200);
+    expect((await api(fx.t.lama).patch(`/calendar/events/${id}`, { status: 'cancelled' })).status).toBe(200);
+    // A plain event keeps the participant rule of DECISIONS §17.
+    const plain = await api(fx.t.lama).post('/calendar/events', { title: 'اجتماع', startAt: new Date(Date.now() + 86_400_000).toISOString(), endAt: new Date(Date.now() + 90_000_000).toISOString(), participantIds: [String(fx.u.noura._id)] });
+    expect((await api(fx.t.noura).patch(`/calendar/events/${plain.body._id}`, { status: 'done' })).status).toBe(200);
   });
 
   it('task calendar: the manager assigns a task to an employee, an employee adds one for himself only, tasks link to a project or a campaign [MKT §11]', async () => {

@@ -19,7 +19,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
 import { get, type Paged } from '@/lib/api';
-import { Alert, Badge, Card, PageHeader } from '@/shared/ui';
+import { Badge, Card, PageHeader } from '@/shared/ui';
 import { isBirthdayToday } from '@/lib/dates';
 import { sar } from './hr/_data';
 
@@ -214,9 +214,6 @@ export function DashboardPage() {
           ) : (
             <p className="text-sm text-slate-500">{t('calendar.noEvents')}</p>
           )}
-        </Card>
-        <Card title={t('dashboard.quick')}>
-          <Alert kind="info">{t('dashboard.phase1Note')}</Alert>
         </Card>
       </div>
     </>

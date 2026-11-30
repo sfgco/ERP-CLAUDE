@@ -270,7 +270,7 @@ export function PlanPage() {
           ) : content ? (
             <ContentGrid plan={p} onMark={(itemId, status) => mark.mutate({ itemId, status })} />
           ) : (
-            <Table head={[t('mkt.plans.item'), t('mkt.common.date'), t('mkt.common.project'), t('mkt.projects.owner'), t('mkt.common.status'), '']}>
+            <Table head={[t('mkt.plans.item'), t('mkt.common.date'), t('mkt.common.project'), t('mkt.plans.itemOwner'), t('mkt.common.status'), '']}>
               {p.items.map((i) => (
                 <tr key={i._id} className="border-t border-slate-100">
                   <Td>
@@ -405,7 +405,7 @@ function ItemsDialog({ plan, onClose }: { plan: PlanFull; onClose: () => void })
   const first = content ? `${plan.year}-${pad(plan.month ?? 1)}-01` : `${plan.year}-01-01`;
   const blank = (): Draft => ({ title: '', date: first, platform: meta.data?.lists.platforms.values[0] ?? '', contentType: 'post', projectId: plan.projectId ?? '', campaignId: '', ownerUserId: '', notes: '' });
   const [items, setItems] = useState<Draft[]>(plan.items.length ? plan.items.map(toDraft) : [blank()]);
-  const [attachmentId, setAttachment] = useState(plan.attachmentId ?? '');
+  const [attachmentId, setAttachment] = useState(''); // sent only when a new file is uploaded
   const save = useMutation({
     mutationFn: () =>
       patch(`/marketing/plans/${plan._id}`, {
@@ -439,7 +439,9 @@ function ItemsDialog({ plan, onClose }: { plan: PlanFull; onClose: () => void })
                 <Input type="date" dir="ltr" aria-label={t('mkt.common.date')} value={it.date} onChange={(e) => up(idx, 'date', e.target.value)} />
                 <Select aria-label={t('mkt.common.project')} value={it.projectId} onChange={(e) => up(idx, 'projectId', e.target.value)}>
                   <option value="">{t('mkt.common.project')}</option>
-                  {(projects.data?.items ?? []).map((p) => (
+                  {(projects.data?.items ?? [])
+                    .filter((p) => ['planned', 'in_progress', 'paused'].includes(p.state) || p._id === it.projectId)
+                    .map((p) => (
                     <option key={p._id} value={p._id}>
                       {p.nameAr}
                     </option>
@@ -459,8 +461,8 @@ function ItemsDialog({ plan, onClose }: { plan: PlanFull; onClose: () => void })
                     </Select>
                   </>
                 )}
-                <Select aria-label={t('mkt.projects.owner')} value={it.ownerUserId} onChange={(e) => up(idx, 'ownerUserId', e.target.value)}>
-                  <option value="">{t('mkt.projects.owner')}</option>
+                <Select aria-label={t('mkt.plans.itemOwner')} value={it.ownerUserId} onChange={(e) => up(idx, 'ownerUserId', e.target.value)}>
+                  <option value="">{t('mkt.plans.itemOwner')}</option>
                   {meta.data?.members.map((m) => (
                     <option key={m.userId} value={m.userId}>
                       {m.fullNameAr}
