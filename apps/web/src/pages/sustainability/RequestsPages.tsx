@@ -95,7 +95,7 @@ function RequestsList({ kind, incoming }: { kind: RequestKind; incoming: boolean
                     <span className="tabular">{r.number}</span> · {r.entityName} · {r.region}
                   </div>
                   <div className="mt-1 text-xs text-slate-600">
-                    {r.materialNames.join('، ')} · {r.scheduledAt ? formatDateTime(r.scheduledAt) : `${t('sus.requests.requestedDate')}: ${formatDate(r.requestedDate)}`}
+                    {r.materialNames.join(t('common.listSeparator'))} · {r.scheduledAt ? formatDateTime(r.scheduledAt) : `${t('sus.requests.requestedDate')}: ${formatDate(r.requestedDate)}`}
                   </div>
                 </Link>
               </li>
@@ -115,7 +115,7 @@ function RequestsList({ kind, incoming }: { kind: RequestKind; incoming: boolean
                     {kind === 'initiative' && <div className="text-xs text-slate-500">{r.entityName}</div>}
                   </Td>
                   <Td>{r.region}</Td>
-                  <Td>{r.materialNames.join('، ')}</Td>
+                  <Td>{r.materialNames.join(t('common.listSeparator'))}</Td>
                   <Td className="tabular">{formatDate(r.requestedDate)}</Td>
                   <Td className="tabular">{r.scheduledAt ? formatDateTime(r.scheduledAt) : '—'}</Td>
                   <Td className="tabular">{r.receivedKg ? kg(r.receivedKg) : '—'}</Td>
@@ -625,7 +625,7 @@ function RequestPage({ kind }: { kind: RequestKind }) {
               )}
             </Row>
             <Row label={t('sus.common.region')}>{r.region}</Row>
-            <Row label={t(kind === 'initiative' ? 'sus.initiative.materials' : 'sus.destruction.materials')}>{r.materialNames.join('، ')}</Row>
+            <Row label={t(kind === 'initiative' ? 'sus.initiative.materials' : 'sus.destruction.materials')}>{r.materialNames.join(t('common.listSeparator'))}</Row>
             {kind === 'destruction' && <Row label={t('sus.destruction.estimated')}>{<span className="tabular">{kg(r.estimatedQuantityKg ?? 0)}</span>}</Row>}
             {kind === 'initiative' && <Row label={t('sus.initiative.vehicle')}>{r.vehicleRequested ? t('sus.common.yes') : t('sus.common.no')}</Row>}
             <Row label={t(kind === 'initiative' ? 'sus.initiative.visitDate' : 'sus.destruction.pickupDate')}>{<span className="tabular">{formatDate(r.requestedDate)}</span>}</Row>
