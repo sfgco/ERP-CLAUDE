@@ -23,6 +23,7 @@ import {
 } from './modules/marketing/service';
 import { createContent, createPlan, getPlan, publishContent, setPlanItemStatus, transitionPlan } from './modules/marketing/plans.service';
 import { createAsset, createTracking, decideContent, importTrackingResults, recordTrackingResult, referLead, submitContent } from './modules/marketing/growth.service';
+import { scheduleContent } from './modules/marketing/social.service';
 import { addTicketQuote, createExpense, createTicket, expenseAction, ticketAction } from './modules/marketing/requests.service';
 import { importActuals, recordActual, saveAnalysisForm, saveAnalysisNote, setTarget } from './modules/marketing/analysis.service';
 
@@ -267,5 +268,10 @@ export async function seedMarketing(): Promise<{ projects: number; campaigns: nu
   await createAsset(asHind, { kind: 'logo', title: 'شعار عيني — النسخة الأفقية', tags: ['شعار'], attachmentId: await file(hind, 'شعار-عيني') });
   await createAsset(asHind, { kind: 'template', title: 'قالب منشور Instagram', tags: ['Instagram', 'قالب'], attachmentId: await file(hind, 'قالب-منشور'), projectId: appId });
   await createAsset(asLama, { kind: 'image', title: 'صور حملة «حمّل التطبيق»', tags: ['حملة'], attachmentId: await file(lama, 'صور-الحملة'), projectId: appId }); // بانتظار الاعتماد
-  return { projects: 6, campaigns: 6, plans: 5, content: published + 4 };
+
+  // ---- M4: approved material scheduled for tomorrow (a reminder to publish by hand; no account is linked in the sample) ----
+  const scheduled = await createContent(asLama, { projectId: appId, campaignId: running, platform: 'Instagram', contentType: 'video', title: 'فيديو: جولة في مركز الفرز', attachmentIds: [] });
+  await decideContent(asHind, scheduled._id, { approve: true });
+  await scheduleContent(asHind, scheduled._id, { scheduledAt: new Date(now.getTime() + 86_400_000), auto: false });
+  return { projects: 6, campaigns: 6, plans: 5, content: published + 5 };
 }

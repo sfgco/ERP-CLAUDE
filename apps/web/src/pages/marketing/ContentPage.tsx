@@ -9,6 +9,7 @@ import { Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, Quer
 import { useToast } from '@/shared/ui/Toast';
 import { MKT_CONTENT_STATES } from '@eayni/shared';
 import { ContentAnalysisCard } from './GrowthPages';
+import { ScheduleDialog } from './SocialPages';
 import { projectTone, useCampaigns, useContent, useMarketingMeta, useProjects, type ContentItem } from './_data';
 
 /**
@@ -18,7 +19,7 @@ import { projectTone, useCampaigns, useContent, useMarketingMeta, useProjects, t
  */
 export function ContentList({ projectId, campaignId, period, platform, contentType, state, canAdd, platforms, showProject }: { projectId?: string; campaignId?: string; period?: string; platform?: string; contentType?: string; state?: string; canAdd: boolean; platforms?: string[]; showProject?: boolean }) {
   const { t } = useTranslation();
-  const { formatDate } = usePrefs();
+  const { formatDate, formatDateTime } = usePrefs();
   const toast = useToast();
   const qc = useQueryClient();
   const q = useContent({ projectId, campaignId, period, platform, contentType, state });
@@ -39,6 +40,7 @@ export function ContentList({ projectId, campaignId, period, platform, contentTy
   const remove = useMutation({ mutationFn: (id: string) => del(`/marketing/content/${id}`), ...done });
   const submit = useMutation({ mutationFn: (id: string) => post(`/marketing/content/${id}/submit`), ...done });
   const [rejecting, setRejecting] = useState<ContentItem | null>(null);
+  const [scheduling, setScheduling] = useState<ContentItem | null>(null);
   const [reason, setReason] = useState('');
   const decide = useMutation({
     mutationFn: (v: { id: string; approve: boolean; reason?: string }) => post(`/marketing/content/${v.id}/decision`, { approve: v.approve, reason: v.reason }),
@@ -80,6 +82,17 @@ export function ContentList({ projectId, campaignId, period, platform, contentTy
               <Td>
                 <Badge tone={projectTone[c.state]}>{c.stateAr}</Badge>
                 {c.state === 'rejected' && c.decisionReason && <div className="max-w-48 text-xs text-slate-500">{c.decisionReason}</div>}
+                {c.scheduledAt && (
+                  <div className="mt-1 text-xs text-slate-600 tabular">
+                    {t(c.publishAuto ? 'mkt.social.scheduledAuto' : 'mkt.social.scheduledManual')} {formatDateTime(c.scheduledAt)}
+                  </div>
+                )}
+                {c.lastPublishError && (
+                  <div className={`max-w-56 text-xs ${c.publishFailed ? 'font-medium text-red-700' : 'text-amber-700'}`}>
+                    {t(c.publishFailed ? 'mkt.social.publishFailed' : 'mkt.social.publishRetrying', { n: c.publishAttempts })}: {c.lastPublishError}
+                  </div>
+                )}
+                {c.publishedVia && <div className="text-xs text-slate-500">{t('mkt.social.publishedAuto')}</div>}
               </Td>
               <Td className="tabular">
                 {c.publishedAt ? formatDate(c.publishedAt) : '—'}
@@ -105,6 +118,11 @@ export function ContentList({ projectId, campaignId, period, platform, contentTy
                     </Button>
                   </>
                 )}
+                {c.canSchedule && (
+                  <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => setScheduling(c)}>
+                    {t(c.scheduledAt ? 'mkt.social.reschedule' : 'mkt.social.schedule')}
+                  </Button>
+                )}
                 {c.canPublish && (
                   <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => setPublishing(c)}>
                     {t('mkt.content.markPublished')}
@@ -121,6 +139,7 @@ export function ContentList({ projectId, campaignId, period, platform, contentTy
         </Table>
       )}
       {adding && projectId && q.data && <ContentDialog projectId={projectId} campaignId={campaignId} platforms={platforms} types={q.data.contentTypes} onClose={() => setAdding(false)} />}
+      {scheduling && <ScheduleDialog item={scheduling} onClose={() => setScheduling(null)} />}
       <Dialog open={!!rejecting} onClose={() => setRejecting(null)} title={t('mkt.content.reject')}>
         <div className="space-y-3">
           <p className="text-sm text-slate-700">{rejecting?.title}</p>

@@ -78,6 +78,7 @@ import { MarketingReportsPage } from './pages/marketing/MarketingReportsPage';
 import { MarketingTasksPage } from './pages/marketing/MarketingTasksPage';
 import { ExpensePage, ExpensesPage, ProcurementPage, TicketPage } from './pages/marketing/RequestsPages';
 import { AssetsPage, MarketingLeadsPage } from './pages/marketing/GrowthPages';
+import { OAuthCallbackPage } from './pages/marketing/SocialPages';
 import { SharedCalendarPage } from './pages/marketing/SharedCalendarPage';
 import { DiscussionPage, DiscussionsPage } from './pages/discussions/DiscussionsPage';
 import { AttendancePage } from './pages/me/AttendancePage';
@@ -358,6 +359,11 @@ export const router = createBrowserRouter([
               { path: '/marketing/procurement/:id', element: <TicketPage /> },
               { path: '/incoming/marketing-expenses', element: <ExpensesPage incoming /> },
               { path: '/incoming/marketing-procurement', element: <ProcurementPage incoming /> },
+              // Marketing M4 [MKT §7.1]: where a platform sends the manager back after authorizing the link.
+              {
+                element: <RequirePermission resource="marketing.accounts" action="edit" />,
+                children: [{ path: '/marketing/oauth/callback', element: <OAuthCallbackPage /> }],
+              },
               // Marketing M3 [MKT §4, §14, MKT-03]
               {
                 element: <RequirePermission resource="marketing.leads" action="view" />,

@@ -157,6 +157,13 @@ export interface ContentItem {
   decisionReason: string | null;
   canSubmit: boolean;
   canDecide: boolean;
+  scheduledAt: string | null;
+  publishAuto: boolean;
+  publishAttempts: number;
+  lastPublishError: string | null;
+  publishFailed: boolean;
+  publishedVia: string | null;
+  canSchedule: boolean;
   canPublish: boolean;
 }
 export interface KpiCard {

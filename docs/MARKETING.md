@@ -1,6 +1,6 @@
 # Marketing [MKT] — demo script
 
-Slices **M1** (MKT §16 «المرحلة الأولى»: المشاريع، الخطط التشغيلية، المهام، التقويم المشترك، التقارير، مؤشرات الأداء — merged into `main` 2026-11-30) **M2** («المرحلة الثانية»: المصروفات، طلبات المشتريات، مسارات الموافقة والإشعارات — branch `marketing-m2`, not merged) and **M3** («المرحلة الثالثة»: تتبع الحملات والتحميلات والعملاء المحتملين وتحليل المحتوى — branch `marketing-m3`, not merged). Plan and decisions: `docs/MARKETING_PLAN.md`, `docs/DECISIONS.md` §25. Coverage: `docs/MARKETING_COVERAGE.md`.
+Slices **M1** (MKT §16 «المرحلة الأولى»: المشاريع، الخطط التشغيلية، المهام، التقويم المشترك، التقارير، مؤشرات الأداء — merged into `main` 2026-11-30) **M2** («المرحلة الثانية»: المصروفات، طلبات المشتريات، مسارات الموافقة والإشعارات — branch `marketing-m2`, not merged) **M3** («المرحلة الثالثة»: تتبع الحملات والتحميلات والعملاء المحتملين وتحليل المحتوى — branch `marketing-m3`, not merged) and **M4** («المرحلة الرابعة»: جدولة المحتوى والربط الآلي بمنصات التواصل — branch `marketing-m4`, not merged; the referral program is a seam only). Plan and decisions: `docs/MARKETING_PLAN.md`, `docs/DECISIONS.md` §25. Coverage: `docs/MARKETING_COVERAGE.md`.
 
 ## Run it
 ```bash
@@ -19,7 +19,7 @@ Sample logins (password `Sample12345!`, sample data only):
 | `shahad@eayni.local` | موظفة المالية | M2: reviews, asks for completion, «بدء الصرف», «تم الصرف»; cannot approve |
 | `nasser@eayni.local` | مدير المشتريات | M2: «تذاكر التسويق الواردة»; adds quotes, executes, delivers |
 
-The owner walked the M1 screens on 2026-11-30 and approved them. **The M2 and M3 screens (steps 16–27) were not opened in a browser while building**; their API is tested and they are to be walked by the owner.
+The owner walked the M1 screens on 2026-11-30 and approved them. **The M2, M3 and M4 screens (steps 16–31) were not opened in a browser while building**; their API is tested and they are to be walked by the owner.
 
 ## Walk (about 15 minutes)
 
@@ -57,5 +57,14 @@ The owner walked the M1 screens on 2026-11-30 and approved them. **The M2 and M3
 26. **Brand guide and library** — «الهوية ومكتبة المواد»: the approved guide on top, logos and templates; lama «رفع مادة» → «بانتظار الاعتماد» (only she and hind see it); hind «اعتماد»; «إصدار جديد» keeps the old one until the new one is approved. The uploader accepts MP4 / MOV / WebM up to the limit in `/admin/settings` → «التسويق». [MKT-03, §15.6, Q18]
 27. **Reports** — «تقارير التسويق»: all nine reports of MKT §5 are live, including «تقرير التحميلات والعملاء الجدد والطلبات الناتجة عن الحملات» and «تقرير العملاء المحتملين المحولين إلى قسم المبيعات».
 
+## Walk — M4 (about 8 minutes)
+
+28. **Link an account without a password** — hind → project «تطبيق عيني» → tab «المنصات والحسابات» → on an account: «ربط الحساب» → the dialog says the link is an authorization from the platform, with no password typed into the system → choose «ربط تجريبي (للعرض فقط)» → «متابعة إلى المنصة» → you come back to the tab with «مربوط». As lama the button is absent. No screen shows a token. [MKT §7.1, §15.11, Q1]
+29. **Schedule** — «المحتوى» → filter «معتمد» → «جدولة النشر»: a date and time, and «نشر آلي عبر الحساب المربوط» (refused when the platform has no linked account in the project). The sample «فيديو: جولة في مركز الفرز» is scheduled for tomorrow as a reminder. [MKT-06]
+30. **The publish job** — it runs every five minutes with the app. An automatic item whose time has come becomes «منشور» with its link and «نُشر آلياً عبر الحساب المربوط»; a reminder item sends one notification «حان موعد نشر مادة مجدولة». To see a failure: approve a piece whose title contains «#فشل», schedule it automatic a few minutes ahead — «محاولة 1 فشلت وستُعاد», and after the third attempt «تعذّر النشر الآلي» with one notification. [MKT-06]
+31. **Figures from the linked account** — on the linked account: «جلب النتائج الآن» → project tab «التقارير والتحليل»: the Instagram rows show «مستورد» with «ربط آلي: … — the time», beside any typed figure, never added to it. «إلغاء الربط» deletes the link. [MKT §12.2 ملاحظة]
+
 ## Not built yet
-Content scheduling and publishing, platform integrations (M4) · targeted notifications by segment (MKT-02) and the in-app referral program (MKT-05): seams only, they need the customer app · replies to comments with Customer Service (needs the CS inbox).
+- **Adapters for the real platforms** (Instagram, X, TikTok, Snapchat) and for the app stores or an attribution tool: each needs the cooperative's developer account and an approved app. The framework, the encrypted connection store and the jobs are ready for them.
+- **Targeted notifications by segment (MKT-02) and the in-app referral program (MKT-05):** seams only; they need the customer app.
+- **Replies to comments with Customer Service [MKT §2.5]:** part of the Customer Service unified inbox.

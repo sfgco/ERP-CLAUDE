@@ -10,6 +10,7 @@ import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import type { MarketingMeta } from './_data';
+import { ConnectionControls, type AccountConnection } from './SocialPages';
 
 interface Account {
   _id: string;
@@ -23,7 +24,7 @@ interface Account {
   twoFactorHolderName?: string | null;
   recoveryOwner?: string | null;
   lastRotatedAt: string | null;
-  connection: { state: 'none' | 'connected' | 'expired' };
+  connection: AccountConnection;
 }
 
 /**
@@ -110,6 +111,7 @@ export function AccountsTab({ projectId, meta }: { projectId: string; meta: Mark
                     </Button>
                   </div>
                 )}
+                {q.data.canEdit && <ConnectionControls projectId={projectId} account={a} />}
               </li>
             ))}
           </ul>
