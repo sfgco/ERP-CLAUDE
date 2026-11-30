@@ -1,6 +1,10 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
 import {
   MKT_ACTUAL_SOURCES,
+  MKT_ASSET_KINDS,
+  MKT_ASSET_STATES,
+  MKT_TRACKING_KINDS,
+  MKT_TRACKING_METRICS,
   MKT_CAMPAIGN_STATES,
   MKT_CONTENT_STATES,
   MKT_EXPENSE_STATES,
@@ -49,7 +53,7 @@ export const MktProject = model('MktProject', projectSchema);
 /** Append-only history of a project, a campaign or a plan [MKT §15.5 «حفظ سجل العمليات والتعديلات»] (golden rule 3). */
 const eventSchema = new Schema(
   {
-    recordType: { type: String, enum: ['project', 'campaign', 'plan', 'content', 'expense', 'ticket'], required: true },
+    recordType: { type: String, enum: ['project', 'campaign', 'plan', 'content', 'expense', 'ticket', 'asset'], required: true },
     recordId: { type: oid, required: true, index: true },
     projectId: { type: oid, index: true },
     type: { type: String, required: true },
@@ -222,6 +226,13 @@ const contentSchema = new Schema(
     publishedAt: { type: Date, index: true },
     publishedUrl: { type: String },
     publishedByUserId: { type: oid, ref: 'User' },
+    // Approval before publishing [MKT §2.7; DECISIONS §25 Q11] (M3).
+    submittedAt: { type: Date },
+    submittedByUserId: { type: oid, ref: 'User' },
+    decidedAt: { type: Date },
+    decidedByUserId: { type: oid, ref: 'User' },
+    decidedByName: { type: String },
+    decisionReason: { type: String },
     deletedAt: { type: Date },
   },
   { timestamps: true },
@@ -453,4 +464,87 @@ const ticketSchema = new Schema(
 );
 export type MktTicketDoc = InferSchemaType<typeof ticketSchema>;
 export const MktTicket = model('MktTicket', ticketSchema);
+
+// ---- M3: tracking, asset library ----------------------------------------------------------------
+/**
+ * Tracking link or promo code of a campaign [MKT §2.4, MKT-01]: «تخصيص رابط تتبع أو رمز ترويجي لكل حملة». A link keeps
+ * its UTM parts and the built URL; a promo code is unique across the system. One with results is deactivated, never
+ * deleted (golden rule 3).
+ */
+const trackingSchema = new Schema(
+  {
+    campaignId: { type: oid, ref: 'MktCampaign', required: true, index: true },
+    projectId: { type: oid, ref: 'MktProject', required: true, index: true },
+    kind: { type: String, enum: MKT_TRACKING_KINDS, required: true },
+    label: { type: String, required: true },
+    platform: { type: String },
+    baseUrl: { type: String },
+    utmSource: { type: String },
+    utmMedium: { type: String },
+    utmCampaign: { type: String },
+    utmContent: { type: String },
+    url: { type: String },
+    promoCode: { type: String },
+    notes: { type: String },
+    active: { type: Boolean, default: true },
+    createdByUserId: { type: oid, ref: 'User' },
+    createdByName: { type: String },
+    deletedAt: { type: Date },
+  },
+  { timestamps: true },
+);
+trackingSchema.index({ promoCode: 1 }, { unique: true, partialFilterExpression: { promoCode: { $type: 'string' } } });
+export type MktTrackingDoc = InferSchemaType<typeof trackingSchema>;
+export const MktTracking = model('MktTracking', trackingSchema);
+
+/** Append-only results of a link or a code per month: typed or imported, never mixed [MKT §2.4, §12.2 ملاحظة]. */
+const trackingResultSchema = new Schema(
+  {
+    trackingId: { type: oid, ref: 'MktTracking', required: true, index: true },
+    campaignId: { type: oid, required: true, index: true },
+    projectId: { type: oid, required: true, index: true },
+    period: { type: String, required: true, index: true },
+    metricCode: { type: String, enum: MKT_TRACKING_METRICS, required: true },
+    value: { type: Number, required: true },
+    source: { type: String, enum: ['manual', 'imported'], required: true },
+    sourceDetail: { type: String },
+    asOf: { type: Date },
+    note: { type: String },
+    byUserId: { type: oid, ref: 'User' },
+    byName: { type: String },
+    at: { type: Date, default: () => new Date() },
+  },
+  { versionKey: false },
+);
+export const MktTrackingResult = model('MktTrackingResult', trackingResultSchema);
+
+/**
+ * Brand guide and library of approved marketing material [MKT-03 «دليل الهوية البصرية ومكتبة للمواد التسويقية المعتمدة»].
+ * A new upload of the same asset is a new version (`rootId`); only approved, current versions are offered for use.
+ */
+const assetSchema = new Schema(
+  {
+    rootId: { type: oid, index: true },
+    version: { type: Number, default: 1 },
+    supersededById: { type: oid },
+    kind: { type: String, enum: MKT_ASSET_KINDS, required: true, index: true },
+    title: { type: String, required: true },
+    description: { type: String },
+    tags: { type: [String], default: [] },
+    attachmentId: { type: oid, ref: 'Attachment', required: true },
+    projectId: { type: oid, ref: 'MktProject', index: true },
+    departmentId: { type: oid, ref: 'Department', required: true },
+    state: { type: String, enum: MKT_ASSET_STATES, default: 'pending', index: true },
+    uploadedByUserId: { type: oid, ref: 'User', required: true },
+    uploadedByName: { type: String },
+    decidedByUserId: { type: oid, ref: 'User' },
+    decidedByName: { type: String },
+    decidedAt: { type: Date },
+    decisionReason: { type: String },
+    deletedAt: { type: Date },
+  },
+  { timestamps: true },
+);
+export type MktAssetDoc = InferSchemaType<typeof assetSchema>;
+export const MktAsset = model('MktAsset', assetSchema);
 

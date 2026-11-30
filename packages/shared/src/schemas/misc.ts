@@ -12,15 +12,25 @@ export const ALLOWED_MIME_TYPES = [
   'text/csv',
 ] as const;
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
+/**
+ * Video for Marketing material [MKT §15.6 «الصور والفيديو»; DECISIONS §25]. Accepted only from users who may add
+ * Marketing content or library assets; the size limit is the setting `marketing.maxVideoMb`, never above the hard cap
+ * (one presigned PUT, no multipart upload).
+ */
+export const VIDEO_MIME_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'] as const;
+export const MAX_VIDEO_BYTES_HARD = 1024 * 1024 * 1024;
+export const isVideoMime = (mime: string): boolean => (VIDEO_MIME_TYPES as readonly string[]).includes(mime);
 
-export const presignUploadSchema = z.object({
-  fileName: z.string().trim().min(1).max(255),
-  mimeType: z.enum(ALLOWED_MIME_TYPES),
-  size: z.number().int().positive().max(MAX_FILE_BYTES),
-  ownerType: z.string().trim().min(1).optional(),
-  ownerId: z.string().trim().min(1).optional(),
-  sensitive: z.boolean().default(false),
-});
+export const presignUploadSchema = z
+  .object({
+    fileName: z.string().trim().min(1).max(255),
+    mimeType: z.enum([...ALLOWED_MIME_TYPES, ...VIDEO_MIME_TYPES]),
+    size: z.number().int().positive().max(MAX_VIDEO_BYTES_HARD),
+    ownerType: z.string().trim().min(1).optional(),
+    ownerId: z.string().trim().min(1).optional(),
+    sensitive: z.boolean().default(false),
+  })
+  .refine((f) => isVideoMime(f.mimeType) || f.size <= MAX_FILE_BYTES, { message: 'حجم الملف أكبر من الحد المسموح', path: ['size'] });
 
 export const createCommentSchema = z.object({
   recordType: z.string().min(1),

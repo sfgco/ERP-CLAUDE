@@ -462,6 +462,7 @@ export async function listContent(req: AuthedRequest, q: { projectId?: string; c
   const pm = new Map(projects.map((p) => [String(p._id), p.nameAr]));
   const cm = new Map(campaigns.map((c) => [String(c._id), c.nameAr]));
   const canPublish = await wide(req, 'marketing.content', 'approve');
+  const me = String(req.auth.user._id);
   return {
     items: rows.map((r) => ({
       _id: String(r._id),
@@ -479,7 +480,14 @@ export async function listContent(req: AuthedRequest, q: { projectId?: string; c
       createdByName: r.createdByName ?? '',
       publishedAt: r.publishedAt ?? null,
       publishedUrl: r.publishedUrl ?? null,
-      canPublish: canPublish && r.state === 'draft',
+      decidedByName: r.decidedByName ?? null,
+      decidedAt: r.decidedAt ?? null,
+      decisionReason: r.decisionReason ?? null,
+      mine: String(r.createdByUserId) === me,
+      // M3 [MKT §2.7]: the author sends it for approval; the manager decides, then marks it published.
+      canSubmit: ['draft', 'rejected'].includes(r.state) && (String(r.createdByUserId) === me || canPublish),
+      canDecide: canPublish && (r.state === 'awaiting_approval' || (r.state === 'draft' && String(r.createdByUserId) !== me)),
+      canPublish: canPublish && (r.state === 'approved' || (String(r.createdByUserId) === me && ['draft', 'awaiting_approval'].includes(r.state))),
     })),
     total: rows.length,
     contentTypes: (await contentTypeCodes()).map((c) => ({ code: c, labelAr: contentTypeLabel(c) })),
@@ -508,8 +516,9 @@ export async function createContent(req: AuthedRequest, input: CreateMktContentI
 }
 
 /**
- * «تم النشر» [MKT §2.7 «اعتماد المواد التسويقية قبل النشر»; DECISIONS §25 Q11]: in M1 only whoever may approve content
- * (the Marketing manager) marks a piece published — that act is the approval. The explicit approval flow is M3.
+ * «تم النشر» [MKT §2.7 «اعتماد المواد التسويقية قبل النشر»; DECISIONS §25 Q11]: only approved material is marked
+ * published, by the Marketing manager (approval itself is in `growth.service.ts`). The manager's own material needs no
+ * second approver, so he may publish his own draft directly.
  */
 export async function publishContent(req: AuthedRequest, id: string, input: { publishedAt?: Date; publishedUrl?: string }) {
   if (!/^[0-9a-f]{24}$/i.test(id)) throw notFound();
@@ -520,13 +529,16 @@ export async function publishContent(req: AuthedRequest, id: string, input: { pu
   if (!(await canOnProject(req, 'marketing.content', 'approve', p))) throw forbidden('اعتماد النشر من صلاحيات مدير التسويق');
   const at = input.publishedAt ?? new Date();
   if (at.getTime() > Date.now() + 60_000) throw badRequest('تاريخ النشر في المستقبل؛ جدولة المحتوى تأتي لاحقًا', [{ path: 'publishedAt', message: 'تاريخ غير صالح' }]);
+  const from = item.state;
+  const own = String(item.createdByUserId) === String(req.auth.user._id) && ['draft', 'awaiting_approval'].includes(from);
+  if (from !== 'approved' && !own) throw badRequest('لا يُسجَّل النشر قبل اعتماد المادة');
   await withTransaction(async (session) => {
     const done = await MktContentItem.updateOne(
-      { _id: item._id, state: 'draft' },
-      { $set: { state: 'published', publishedAt: at, publishedUrl: input.publishedUrl, publishedByUserId: req.auth.user._id } },
+      { _id: item._id, state: from },
+      { $set: { state: 'published', publishedAt: at, publishedUrl: input.publishedUrl, publishedByUserId: req.auth.user._id, ...(own ? { decidedAt: at, decidedByUserId: req.auth.user._id, decidedByName: req.auth.user.displayNameAr } : {}) } },
       { session },
     );
-    if (!done.modifiedCount) throw conflict('المحتوى ليس مسودة؛ حدّث الصفحة');
+    if (!done.modifiedCount) throw conflict('تغيّرت حالة المحتوى؛ حدّث الصفحة');
     // A published piece that came from the content calendar marks its calendar item done.
     if (item.planId && item.planItemId)
       await MktPlan.updateOne(
@@ -534,8 +546,8 @@ export async function publishContent(req: AuthedRequest, id: string, input: { pu
         { $set: { 'items.$.status': 'done', 'items.$.doneAt': at, 'items.$.doneByUserId': req.auth.user._id } },
         { session },
       );
-    await logEvent(req, { recordType: 'content', recordId: item._id, projectId: p._id, type: 'published', from: 'draft', to: 'published', note: item.title }, session);
-    await recordAudit(actorFrom(req), { action: 'approve', resource: 'marketing.content', resourceId: String(item._id), before: { state: 'draft' }, after: { state: 'published', publishedAt: at } }, session);
+    await logEvent(req, { recordType: 'content', recordId: item._id, projectId: p._id, type: 'published', from, to: 'published', note: item.title }, session);
+    await recordAudit(actorFrom(req), { action: 'approve', resource: 'marketing.content', resourceId: String(item._id), before: { state: from }, after: { state: 'published', publishedAt: at } }, session);
   });
   return { _id: String(item._id), state: 'published' as const };
 }
@@ -547,7 +559,7 @@ export async function deleteContent(req: AuthedRequest, id: string) {
   const p = await MktProject.findOne({ _id: item.projectId, deletedAt: null });
   if (!p || !(await canOnProject(req, 'marketing.content', 'view', p))) throw notFound();
   const mine = String(item.createdByUserId) === String(req.auth.user._id);
-  if (item.state !== 'draft') throw badRequest('المحتوى المنشور لا يُحذف');
+  if (!['draft', 'rejected'].includes(item.state)) throw badRequest('تُحذف المسودة أو المادة المرفوضة فقط');
   if (!mine && !(await canOnProject(req, 'marketing.content', 'delete', p))) throw forbidden();
   item.deletedAt = new Date();
   await item.save();

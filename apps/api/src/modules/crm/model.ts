@@ -162,6 +162,10 @@ const leadSchema = new Schema(
     opportunityId: { type: Schema.Types.ObjectId, ref: 'Opportunity' },
     attachmentIds: { type: [Schema.Types.ObjectId], default: [] },
     overdueNotifiedAt: { type: Date },
+    /** A lead referred by Marketing carries the campaign / project it came from [MKT §4, §14; DECISIONS §25 Q7]. */
+    marketingCampaignId: { type: Schema.Types.ObjectId, index: true },
+    marketingProjectId: { type: Schema.Types.ObjectId, index: true },
+    marketingLabel: { type: String },
     deletedAt: { type: Date },
   },
   { timestamps: true },

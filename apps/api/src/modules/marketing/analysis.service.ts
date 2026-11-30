@@ -19,6 +19,8 @@ import { achievementBp, kpiPace, kpiStatus, periodBounds, periodDays, periodsBet
 import { withTransaction } from '../../db';
 import { assertWide, canOnProject, loadProjectFor, projectFilter, reachableProjectIds, userNames, wide } from './access';
 import { paidSpend } from './requests.service';
+import { leadsToSales } from './growth.service';
+import { trackingRollup } from './tracking.rollup';
 import { MktActual, MktAnalysisForm, MktAnalysisNote, MktCampaign, MktContentItem, MktMetric, MktPlan, MktProject, MktTarget } from './model';
 import { logEvent } from './service';
 
@@ -33,7 +35,7 @@ import { logEvent } from './service';
 
 const COMPUTED_CONTENT: Record<string, string | null> = { 'content.all': null, 'content.photo': 'photo', 'content.video': 'video', 'content.reel': 'reel' };
 /** Metrics whose figures need a later slice; the card says so instead of showing a zero. */
-const PENDING_SLICE: Record<string, string> = { 'leads.to_sales': 'M3' };
+const PENDING_SLICE: Record<string, string> = {};
 
 // ------------------------------------------------------------------------------------------------
 // Metric definitions [MKT §4, §12.2, §15.9]
@@ -172,6 +174,10 @@ async function cells(periods: string[], scope: Scope): Promise<CellValue[]> {
     }
     for (const { c, n } of counts.values()) put(c, { source: 'computed', value: n });
   }
+  // Summed by the system from the campaign's tracking links and promo codes [MKT §2.4]: an imported campaign figure
+  // still wins, a typed campaign figure gives way to the links.
+  for (const r of await trackingRollup(periods, { projectIds: scope.projectIds, campaignId: scope.campaignId, platform: scope.platform }))
+    put({ period: r.period, metricCode: r.metricCode, projectId: r.projectId, campaignId: r.campaignId, platform: null }, { source: 'computed', value: r.value, sourceDetail: 'روابط التتبع والرموز الترويجية' });
   return [...byCell.values()];
 }
 
@@ -197,6 +203,7 @@ async function computedMetric(computeKey: string, period: string, scope: Scope, 
     const posts = (await cells([period], scope)).filter((c) => c.metricCode === 'posts').reduce((s, c) => s + c.value, 0);
     return Math.round((posts * 10_000) / planned);
   }
+  if (computeKey === 'leads.to_sales') return leadsToSales(period, { projectIds: scope.projectIds, campaignId: scope.campaignId });
   if (computeKey === 'expenses.paid' || computeKey === 'cac') {
     // «المصروف الفعلي» is what Finance marked «تم الصرف» in the month (golden rule 5). CAC = that ÷ the customers
     // attributed to promotion in the same month and scope [MKT §4]; no figure when either side is missing.
@@ -293,6 +300,7 @@ function cardLink(m: Metric, period: string, scope: Scope): string | null {
   if (m.computeKey === 'plan.content_adherence') return `/marketing/plans${qs({ kind: 'content_month', year: period.slice(0, 4), month: String(Number(period.slice(5))) })}`;
   // «المصروفات التسويقية» and CAC open the expenses Finance paid in that month — the same total as the card.
   if (m.computeKey === 'expenses.paid' || m.computeKey === 'cac') return `/marketing/expenses${qs({ paidPeriod: period, state: 'paid', projectId, campaignId: scope.campaignId })}`;
+  if (m.computeKey === 'leads.to_sales') return `/marketing/leads${qs({ period, projectId, campaignId: scope.campaignId })}`;
   if (m.computeKey && PENDING_SLICE[m.computeKey]) return null;
   if (projectId) return `/marketing/projects/${projectId}${qs({ tab: 'analysis', period })}`;
   return `/marketing/reports${qs({ report: 'marketing.report.target_vs_actual', from: period, to: period })}`;

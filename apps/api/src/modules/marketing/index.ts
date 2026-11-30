@@ -11,6 +11,7 @@ import { canReadProjectPlan } from './plans.service';
 import { registerMarketingReports } from './reports';
 import { runCampaignReportJob } from './service';
 import { canReadRequest, requestLabel } from './requests.service';
+import { canReadAsset } from './growth.service';
 
 export { MARKETING_EXECUTIVE_GRANTS, MARKETING_ROLES } from './roles';
 export { MARKETING_WORKFLOWS } from './workflows';
@@ -43,6 +44,8 @@ export function registerMarketingModule(): void {
     return !!plan && canReadProjectPlan(req, plan.projectId);
   });
   // Files of an expense or a ticket open for whoever may open the request (Marketing reach, Finance, Procurement).
+  // Library files: approved material for every reader of the library; a pending upload for its uploader and the manager.
+  registerRecordAccess('marketing_asset', (req, id) => canReadAsset(req, id));
   registerRecordAccess('marketing_expense', (req, id) => canReadRequest(req, 'expense', id));
   registerRecordAccess('marketing_ticket', (req, id) => canReadRequest(req, 'ticket', id));
   registerRecordResolver('marketing_expense', (id) => requestLabel('expense', id));

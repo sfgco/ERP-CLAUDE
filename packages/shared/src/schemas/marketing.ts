@@ -174,6 +174,7 @@ export const MKT_BUILTIN_METRICS: MktMetricSeed[] = [
   { code: 'eligible_downloads', nameAr: 'التحميلات المؤهلة للقياس', unit: 'count', direction: 'higher' },
   { code: 'first_orders', nameAr: 'المستخدمون الذين نفذوا أول طلب', unit: 'count', direction: 'higher' },
   { code: 'orders', nameAr: 'عدد الطلبات الناتجة عن الحملات', unit: 'count', direction: 'higher' },
+  { code: 'signups', nameAr: 'التسجيلات الجديدة', unit: 'count', direction: 'higher' },
   {
     code: 'download_to_first_order',
     nameAr: 'التحويل من تحميل إلى أول طلب',
@@ -733,4 +734,96 @@ export const mktTicketActionSchema = z
 export type MktTicketActionInput = z.infer<typeof mktTicketActionSchema>;
 export const mktTicketReceiptSchema = z.object({ note: text(2000).optional() }).strict();
 export const listMktTicketsQuerySchema = z.object({ ...requestListBase, eventId: objectIdSchema.optional() });
+
+// ---- M3: tracking links and promo codes [MKT §2.4, MKT-01] -----------------------------------------
+export const MKT_TRACKING_KINDS = ['utm', 'promo'] as const;
+export type MktTrackingKind = (typeof MKT_TRACKING_KINDS)[number];
+export const MKT_TRACKING_KIND_AR: Record<MktTrackingKind, string> = { utm: 'رابط تتبع', promo: 'رمز ترويجي' };
+/** What a link or a code is measured by: «التحميلات والتسجيلات والطلبات الناتجة عنها» (+ first orders for the §4 KPI). */
+export const MKT_TRACKING_METRICS = ['downloads', 'signups', 'orders', 'first_orders'] as const;
+export type MktTrackingMetric = (typeof MKT_TRACKING_METRICS)[number];
+const utmPart = z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9_.\-]+$/, 'أحرف لاتينية وأرقام و _ . - فقط');
+export const createMktTrackingSchema = z
+  .object({
+    kind: z.enum(MKT_TRACKING_KINDS),
+    label: name,
+    platform: z.string().trim().max(60).optional(),
+    /** UTM link: the destination (store page, landing page) and the UTM parts. */
+    baseUrl: z.string().trim().url().max(500).optional(),
+    utmSource: utmPart.optional(),
+    utmMedium: utmPart.optional(),
+    utmCampaign: utmPart.optional(),
+    utmContent: utmPart.optional(),
+    /** Promo code: unique across the system, stored upper-case. */
+    promoCode: z.string().trim().min(3).max(30).regex(/^[A-Za-z0-9_\-]+$/, 'أحرف لاتينية وأرقام فقط').optional(),
+    notes: text(1000).optional(),
+  })
+  .strict()
+  .refine((t) => t.kind !== 'utm' || (!!t.baseUrl && !!t.utmSource && !!t.utmMedium && !!t.utmCampaign), { message: 'أكمل الرابط ومصدر UTM ووسيطه واسم الحملة', path: ['baseUrl'] })
+  .refine((t) => t.kind !== 'promo' || !!t.promoCode, { message: 'اكتب الرمز الترويجي', path: ['promoCode'] });
+export type CreateMktTrackingInput = z.infer<typeof createMktTrackingSchema>;
+export const mktTrackingResultSchema = z
+  .object({
+    period: periodSchema,
+    metricCode: z.enum(MKT_TRACKING_METRICS),
+    value: z.number().int().min(0).max(1_000_000_000),
+    note: text(500).optional(),
+  })
+  .strict();
+export const importMktTrackingResultsSchema = z
+  .object({
+    period: periodSchema,
+    /** The file or tool the figures came from («مع تسجيل مصدر البيانات» — MKT §12.2). */
+    sourceDetail: z.string().trim().min(2).max(200),
+    asOf: z.coerce.date().optional(),
+    rows: z.array(z.object({ trackingId: objectIdSchema.optional(), code: z.string().trim().max(120).optional(), metricCode: z.enum(MKT_TRACKING_METRICS), value: z.number().int().min(0).max(1_000_000_000) }).strict()).min(1).max(500),
+  })
+  .strict();
+export type ImportMktTrackingResultsInput = z.infer<typeof importMktTrackingResultsSchema>;
+
+// ---- M3: leads referred to Sales [MKT §4, §5, §14; DECISIONS §25 Q7] --------------------------------
+export const referMktLeadSchema = z
+  .object({
+    campaignId: objectIdSchema.optional(),
+    projectId: objectIdSchema.optional(),
+    customerName: z.string().trim().min(2).max(200),
+    contactName: z.string().trim().max(120).optional(),
+    phone: z.string().trim().max(30).optional(),
+    email: z.string().trim().email().max(200).optional(),
+    interest: z.string().trim().min(2).max(500),
+    notes: text(2000).optional(),
+  })
+  .strict()
+  .refine((l) => !!l.campaignId || !!l.projectId, { message: 'اربط العميل المحتمل بحملة أو مشروع', path: ['campaignId'] });
+export type ReferMktLeadInput = z.infer<typeof referMktLeadSchema>;
+export const listMktLeadsQuerySchema = z.object({ projectId: objectIdSchema.optional(), campaignId: objectIdSchema.optional(), period: periodSchema.optional() });
+
+// ---- M3: content approval [MKT §2.7; DECISIONS §25 Q11] ---------------------------------------------
+export const mktContentDecisionSchema = z
+  .object({ approve: z.boolean(), reason: text(2000).optional() })
+  .strict()
+  .refine((d) => d.approve || !!d.reason?.trim(), { message: 'سبب الرفض مطلوب', path: ['reason'] });
+export const mktContentAnalysisQuerySchema = z.object({ from: periodSchema.optional(), to: periodSchema.optional(), projectId: objectIdSchema.optional(), campaignId: objectIdSchema.optional() });
+
+// ---- M3: brand guide and asset library [MKT-03; DECISIONS §25 Q18] ----------------------------------
+export const MKT_ASSET_KINDS = ['brand_guide', 'logo', 'template', 'image', 'video', 'document'] as const;
+export type MktAssetKind = (typeof MKT_ASSET_KINDS)[number];
+export const MKT_ASSET_KIND_AR: Record<MktAssetKind, string> = { brand_guide: 'دليل الهوية البصرية', logo: 'شعار', template: 'قالب', image: 'صورة', video: 'فيديو', document: 'مستند' };
+export const MKT_ASSET_STATES = ['pending', 'approved', 'rejected'] as const;
+export type MktAssetState = (typeof MKT_ASSET_STATES)[number];
+export const MKT_ASSET_STATE_AR: Record<MktAssetState, string> = { pending: 'بانتظار الاعتماد', approved: 'معتمد', rejected: 'مرفوض' };
+export const createMktAssetSchema = z
+  .object({
+    kind: z.enum(MKT_ASSET_KINDS),
+    title: name,
+    description: text(2000).optional(),
+    tags: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+    attachmentId: objectIdSchema,
+    projectId: objectIdSchema.optional(),
+    /** A new version of an existing asset. */
+    replacesId: objectIdSchema.optional(),
+  })
+  .strict();
+export type CreateMktAssetInput = z.infer<typeof createMktAssetSchema>;
+export const listMktAssetsQuerySchema = z.object({ kind: z.enum(MKT_ASSET_KINDS).optional(), state: z.enum(MKT_ASSET_STATES).optional(), q: z.string().trim().max(100).optional(), projectId: objectIdSchema.optional(), includeOld: z.coerce.boolean().optional() });
 

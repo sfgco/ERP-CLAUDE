@@ -30,6 +30,10 @@ export const MARKETING_ROLES: RoleDefinition[] = [
       { resource: 'marketing.dashboard', actions: ['view'], scope: 'own' },
       { resource: 'marketing.reports', actions: ['view'], scope: 'own' },
       // «يقوم موظف التسويق بإضافة طلب المصروف» [MKT §8.2.1]; sending to Finance / Procurement is the manager's (Q6).
+      // M3: tracking links and results on own campaigns; leads to Sales; the asset library (uploads wait for approval).
+      { resource: 'marketing.tracking', actions: ['view', 'create'], scope: 'own' },
+      { resource: 'marketing.leads', actions: ['view', 'create'], scope: 'own' },
+      { resource: 'marketing.assets', actions: ['view', 'create'], scope: 'department' },
       { resource: 'marketing.expenses', actions: ['view', 'create'], scope: 'own' },
       { resource: 'marketing.procurement', actions: ['view', 'create'], scope: 'own' },
       { resource: 'calendar', actions: ['view', 'create', 'edit'], scope: 'own' },
@@ -59,6 +63,9 @@ export const MARKETING_ROLES: RoleDefinition[] = [
       { resource: 'marketing.dashboard', actions: ['view'], scope: 'department' },
       { resource: 'marketing.reports', actions: ['view', 'export'], scope: 'department' },
       // `approve` on a request = reviewing it and sending it to Finance / Procurement (DECISIONS §25 Q6).
+      { resource: 'marketing.tracking', actions: ['view', 'create', 'edit'], scope: 'department' },
+      { resource: 'marketing.leads', actions: ['view', 'create'], scope: 'department' },
+      { resource: 'marketing.assets', actions: ['view', 'create', 'approve', 'delete'], scope: 'department' },
       { resource: 'marketing.expenses', actions: ['view', 'create', 'edit', 'approve'], scope: 'department' },
       { resource: 'marketing.procurement', actions: ['view', 'create', 'edit', 'approve'], scope: 'department' },
       { resource: 'marketing.lists', actions: ['view', 'edit'], scope: 'department' },
@@ -84,6 +91,9 @@ export const MARKETING_EXECUTIVE_GRANTS: PermissionGrant[] = [
   { resource: 'marketing.kpi', actions: ['view'], scope: 'all' },
   { resource: 'marketing.dashboard', actions: ['view'], scope: 'all' },
   { resource: 'marketing.reports', actions: ['view', 'export'], scope: 'all' },
+  { resource: 'marketing.tracking', actions: ['view'], scope: 'all' },
+  { resource: 'marketing.leads', actions: ['view'], scope: 'all' },
+  { resource: 'marketing.assets', actions: ['view'], scope: 'all' },
   { resource: 'marketing.expenses', actions: ['view'], scope: 'all' },
   { resource: 'marketing.procurement', actions: ['view'], scope: 'all' },
 ];

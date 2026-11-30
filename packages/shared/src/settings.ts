@@ -692,6 +692,15 @@ export const SETTING_DEFINITIONS = {
     default: DEFAULT_MKT_PROCUREMENT_TYPES,
     provisional: true,
   }),
+  'marketing.maxVideoMb': def({
+    key: 'marketing.maxVideoMb',
+    labelAr: 'الحد الأقصى لحجم ملف الفيديو (ميغابايت)',
+    descriptionAr: 'ملفات الفيديو للمحتوى ومكتبة المواد التسويقية [MKT §15.6]؛ قيمة مؤقتة حتى اعتماد المالك',
+    group: 'marketing',
+    schema: z.number().int().min(1).max(1024),
+    default: 200,
+    provisional: true,
+  }),
   'marketing.extraContentTypes': def({
     key: 'marketing.extraContentTypes',
     labelAr: 'أنواع محتوى إضافية',

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
-import { presignUploadSchema } from '@eayni/shared';
+import { isVideoMime, presignUploadSchema, type RoleAssignment } from '@eayni/shared';
 import type { z } from 'zod';
 import { asyncHandler } from '../http/async';
 import { validate } from '../http/validate';
@@ -10,6 +10,8 @@ import { badRequest, forbidden, notFound } from '../http/errors';
 import { requireAuth } from '../auth/middleware';
 import { authorize } from '../rbac/authorize';
 import { recordAudit } from '../audit/service';
+import { effectivePermission } from '../rbac/service';
+import { getSetting } from '../settings/service';
 import { canAccessRecord, canViewSensitive, isSensitiveOwnerType } from '../access/registry';
 import { Attachment, type AttachmentDoc } from './model';
 import { localStorageAdapter, signLocal, storage } from './storage';
@@ -46,6 +48,19 @@ filesRouter.post(
     // Uploading straight onto a record requires access to that record; sensitivity is decided here, never by the client.
     if (body.ownerType && body.ownerId && !(await canAccessRecord(req, body.ownerType, body.ownerId)))
       throw forbidden();
+    // Video is accepted for Marketing material only, up to the limit in settings [MKT §15.6; DECISIONS §25].
+    if (isVideoMime(body.mimeType)) {
+      const roles = req.auth.user.roles as RoleAssignment[];
+      const dept = req.auth.user.departmentId ? String(req.auth.user.departmentId) : undefined;
+      const me = String(req.auth.user._id);
+      const allowed =
+        (await effectivePermission(roles, dept, 'marketing.content', 'create', me)) ||
+        (await effectivePermission(roles, dept, 'marketing.assets', 'create', me));
+      if (!allowed) throw forbidden('ملفات الفيديو تُرفع لمواد التسويق فقط');
+      const maxMb = await getSetting('marketing.maxVideoMb');
+      if (body.size > maxMb * 1024 * 1024)
+        throw badRequest(`حجم الفيديو أكبر من الحد المسموح (${maxMb} ميغابايت)`, [{ path: 'size', message: 'حجم أكبر من الحد' }]);
+    }
     const ext = extname(body.fileName).toLowerCase().slice(0, 10);
     const now = new Date();
     const key = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${randomUUID()}${ext}`;

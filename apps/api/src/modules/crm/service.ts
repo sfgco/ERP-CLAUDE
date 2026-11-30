@@ -913,8 +913,18 @@ export async function canReferLeads(req: AuthedRequest): Promise<boolean> {
   return code === 'cs';
 }
 
-export async function createLead(req: AuthedRequest, input: CreateLeadInput) {
-  if (!(await canReferLeads(req))) throw forbidden('إحالة العملاء المحتملين من صلاحيات خدمة العملاء');
+/**
+ * `marketing` is passed by the Marketing module only, after its own permission check: Marketing refers a lead straight
+ * to Sales with the campaign it came from on the same record [MKT §4, §14; DECISIONS §25 Q7]. The public route never
+ * sets it.
+ */
+export interface MarketingLeadOrigin {
+  campaignId?: string;
+  projectId?: string;
+  label: string;
+}
+export async function createLead(req: AuthedRequest, input: CreateLeadInput, marketing?: MarketingLeadOrigin) {
+  if (!marketing && !(await canReferLeads(req))) throw forbidden('إحالة العملاء المحتملين من صلاحيات خدمة العملاء');
   const targetDepartmentId = await departmentIdByCode(input.targetDepartment);
   if (!targetDepartmentId) throw badRequest('القسم المستهدف غير معرّف');
   if (input.customerId && !(await Customer.exists({ _id: input.customerId, deletedAt: null })))
@@ -932,6 +942,7 @@ export async function createLead(req: AuthedRequest, input: CreateLeadInput) {
           referredByDepartmentId: req.auth.user.departmentId,
           referredAt: new Date(),
           state: 'new',
+          ...(marketing ? { marketingCampaignId: marketing.campaignId, marketingProjectId: marketing.projectId, marketingLabel: marketing.label } : {}),
         },
       ],
       { session, ordered: true },
@@ -977,6 +988,34 @@ export async function createLead(req: AuthedRequest, input: CreateLeadInput) {
     data: { leadId: String(lead._id) },
   });
   return lead;
+}
+
+/** Leads Marketing referred, for Marketing's own follow-up, KPI and report: state and outcome come back from Sales. */
+export async function marketingLeads(q: { projectIds: string[] | null; campaignId?: string; from?: Date; to?: Date; referredByUserId?: unknown; limit?: number }) {
+  if (q.projectIds?.length === 0 && !q.referredByUserId) return [];
+  const filter: FilterQuery<unknown> = { deletedAt: null, $or: [{ marketingProjectId: { $ne: null } }, { marketingCampaignId: { $ne: null } }] };
+  if (q.projectIds) filter.$and = [{ $or: [{ marketingProjectId: { $in: q.projectIds } }, ...(q.referredByUserId ? [{ referredByUserId: q.referredByUserId }] : [])] }];
+  if (q.campaignId) filter.marketingCampaignId = q.campaignId;
+  if (q.from || q.to) filter.referredAt = { ...(q.from ? { $gte: q.from } : {}), ...(q.to ? { $lt: q.to } : {}) };
+  const rows = await Lead.find(filter).sort({ referredAt: -1 }).limit(q.limit ?? 1000).lean();
+  const names = await userNames(rows.flatMap((r) => [r.assigneeUserId, r.referredByUserId]));
+  return rows.map((r) => ({
+    _id: String(r._id),
+    number: r.number,
+    customerName: r.customerName,
+    contactName: r.contactName ?? '',
+    interest: r.interest,
+    targetDepartment: r.targetDepartment,
+    marketingCampaignId: r.marketingCampaignId ? String(r.marketingCampaignId) : null,
+    marketingProjectId: r.marketingProjectId ? String(r.marketingProjectId) : null,
+    marketingLabel: r.marketingLabel ?? '',
+    referredAt: r.referredAt,
+    referredByName: names.get(String(r.referredByUserId)) ?? '',
+    assigneeName: r.assigneeUserId ? (names.get(String(r.assigneeUserId)) ?? '') : '',
+    state: r.state,
+    outcome: r.outcome ?? '',
+    converted: !!r.customerId,
+  }));
 }
 
 export interface ListLeadsQuery {

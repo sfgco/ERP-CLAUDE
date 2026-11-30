@@ -62,7 +62,7 @@ const today = () => riyadhDate(new Date());
 export async function logEvent(
   req: AuthedRequest | null,
   e: {
-    recordType: 'project' | 'campaign' | 'plan' | 'content' | 'expense' | 'ticket';
+    recordType: 'project' | 'campaign' | 'plan' | 'content' | 'expense' | 'ticket' | 'asset';
     recordId: unknown;
     projectId?: unknown;
     type: string;

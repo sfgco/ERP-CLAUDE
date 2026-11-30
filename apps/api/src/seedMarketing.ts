@@ -22,6 +22,7 @@ import {
   submitCampaignReport,
 } from './modules/marketing/service';
 import { createContent, createPlan, getPlan, publishContent, setPlanItemStatus, transitionPlan } from './modules/marketing/plans.service';
+import { createAsset, createTracking, decideContent, importTrackingResults, recordTrackingResult, referLead, submitContent } from './modules/marketing/growth.service';
 import { addTicketQuote, createExpense, createTicket, expenseAction, ticketAction } from './modules/marketing/requests.service';
 import { importActuals, recordActual, saveAnalysisForm, saveAnalysisNote, setTarget } from './modules/marketing/analysis.service';
 
@@ -144,6 +145,7 @@ export async function seedMarketing(): Promise<{ projects: number; campaigns: nu
   for (const it of calendarItems.filter((i) => i.date <= today).slice(0, 9)) {
     const c = await createContent(asLama, { projectId: appId, campaignId: running, platform: it.platform!, contentType: it.contentType!, title: it.title, attachmentIds: [], planId: calendar._id, planItemId: it._id });
     const at = new Date(Math.min(new Date(`${it.date}T12:00:00+03:00`).getTime(), now.getTime() - 60_000));
+    await decideContent(asHind, c._id, { approve: true });
     await publishContent(asHind, c._id, { publishedAt: at.getTime() < from ? new Date(from + 60_000) : at });
     published++;
   }
@@ -244,5 +246,26 @@ export async function seedMarketing(): Promise<{ projects: number; campaigns: nu
     await move(asProc, delivered, 'mark_processing');
     await move(asProc, delivered, 'deliver', { notes: 'سُلّمت في المقر الرئيسي' }); // تم التسليم — بانتظار تأكيد الاستلام
   }
-  return { projects: 6, campaigns: 6, plans: 5, content: published + 2 };
+
+  // ---- M3: tracking links and a promo code with results, leads to Sales, content in approval, asset library ----
+  const utm = (label: string, platform: string, source: string, content: string) =>
+    createTracking(asLama, running, { kind: 'utm', label, platform, baseUrl: 'https://example.com/app', utmSource: source, utmMedium: 'social', utmCampaign: 'app-first-pickup', utmContent: content });
+  const ig = await utm('رابط Instagram — ستوري', 'Instagram', 'instagram', 'story');
+  const tk = await utm('رابط TikTok — مقطع قصير', 'TikTok', 'tiktok', 'short-video');
+  const promo = await createTracking(asLama, running, { kind: 'promo', label: 'رمز أول جمع', promoCode: 'FIRST10', notes: 'خصم رمزي على أول طلب جمع (بيانات عيّنة)' });
+  for (const [id, metricCode, value] of [[ig._id, 'downloads', 420], [ig._id, 'signups', 310], [ig._id, 'orders', 95], [promo._id, 'orders', 140], [promo._id, 'first_orders', 120]] as const)
+    await recordTrackingResult(asLama, id, { period, metricCode, value });
+  await importTrackingResults(asLama, running, { period, sourceDetail: 'ملف تصدير أداة الإسناد (بيانات عيّنة)', rows: [{ trackingId: tk._id, metricCode: 'downloads', value: 560 }, { trackingId: tk._id, metricCode: 'signups', value: 380 }, { code: 'story', metricCode: 'downloads', value: 445 }] });
+  await referLead(asLama, { campaignId: running, customerName: 'شركة تعبئة وتغليف (بيانات عيّنة)', contactName: 'مسؤول المرافق', phone: '+966500000001', interest: 'عقد فرز للورق والكرتون في المصنع' });
+  await referLead(asHind, { projectId: appId, customerName: 'مجمع سكني (بيانات عيّنة)', interest: 'حاويات فرز للمجمع وتوعية السكان' });
+  const waiting = await createContent(asLama, { projectId: appId, campaignId: running, platform: 'TikTok', contentType: 'reel', title: 'ريلز: كيف تطلب الجمع من التطبيق', attachmentIds: [] });
+  await submitContent(asLama, waiting._id); // بانتظار الاعتماد
+  const refused = await createContent(asLama, { projectId: appId, platform: 'X', contentType: 'post', title: 'منشور: عرض خاص لنهاية الشهر', attachmentIds: [] });
+  await submitContent(asLama, refused._id);
+  await decideContent(asHind, refused._id, { approve: false, reason: 'الألوان لا تطابق دليل الهوية البصرية' }); // مرفوض
+  await createAsset(asHind, { kind: 'brand_guide', title: 'دليل الهوية البصرية لعيني', description: 'الألوان والخطوط واستخدامات الشعار (ملف عيّنة)', tags: ['هوية'], attachmentId: await file(hind, 'دليل-الهوية-البصرية') });
+  await createAsset(asHind, { kind: 'logo', title: 'شعار عيني — النسخة الأفقية', tags: ['شعار'], attachmentId: await file(hind, 'شعار-عيني') });
+  await createAsset(asHind, { kind: 'template', title: 'قالب منشور Instagram', tags: ['Instagram', 'قالب'], attachmentId: await file(hind, 'قالب-منشور'), projectId: appId });
+  await createAsset(asLama, { kind: 'image', title: 'صور حملة «حمّل التطبيق»', tags: ['حملة'], attachmentId: await file(lama, 'صور-الحملة'), projectId: appId }); // بانتظار الاعتماد
+  return { projects: 6, campaigns: 6, plans: 5, content: published + 4 };
 }

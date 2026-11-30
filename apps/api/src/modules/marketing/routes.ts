@@ -7,6 +7,15 @@ import {
   createMktMetricSchema,
   createMktPlanSchema,
   createMktProjectSchema,
+  createMktAssetSchema,
+  createMktTrackingSchema,
+  importMktTrackingResultsSchema,
+  listMktAssetsQuerySchema,
+  listMktLeadsQuerySchema,
+  mktContentAnalysisQuerySchema,
+  mktContentDecisionSchema,
+  mktTrackingResultSchema,
+  referMktLeadSchema,
   createMktExpenseSchema,
   createMktTicketSchema,
   listMktExpensesQuerySchema,
@@ -55,6 +64,7 @@ import * as svc from './service';
 import * as plans from './plans.service';
 import * as analysis from './analysis.service';
 import * as requests from './requests.service';
+import * as growth from './growth.service';
 import { MARKETING_REPORT_RESOURCES } from './reports';
 
 /**
@@ -188,3 +198,21 @@ r.patch('/procurement/:id', ...guard('marketing.procurement', 'create'), validat
 r.post('/procurement/:id/quotes', ...authed, validate(mktTicketQuoteSchema), json((req) => requests.addTicketQuote(req, req.params.id, req.body), 201));
 r.post('/procurement/:id/actions', ...authed, validate(mktTicketActionSchema), json((req) => requests.ticketAction(req, req.params.id, req.body)));
 r.post('/procurement/:id/receipt', ...guard('marketing.procurement', 'view'), validate(mktTicketReceiptSchema), json((req) => requests.confirmTicketReceipt(req, req.params.id, req.body.note)));
+
+// ---- M3: tracking, leads to Sales, content approval, asset library [MKT §2.4, §2.7, §4, MKT-01, MKT-03] ----
+r.get('/campaigns/:id/tracking', ...guard('marketing.tracking', 'view'), validate(z.object({ period: z.string().regex(/^\d{4}-\d{2}$/).optional() }), 'query'), json((req) => growth.listTracking(req, req.params.id, req.query as never)));
+r.post('/campaigns/:id/tracking', ...guard('marketing.tracking', 'create'), validate(createMktTrackingSchema), json((req) => growth.createTracking(req, req.params.id, req.body), 201));
+r.post('/campaigns/:id/tracking/import', ...guard('marketing.tracking', 'create'), validate(importMktTrackingResultsSchema), json((req) => growth.importTrackingResults(req, req.params.id, req.body), 201));
+r.post('/tracking/:id/results', ...guard('marketing.tracking', 'create'), validate(mktTrackingResultSchema), json((req) => growth.recordTrackingResult(req, req.params.id, req.body), 201));
+r.post('/tracking/:id/active', ...guard('marketing.tracking', 'edit'), validate(z.object({ active: z.boolean() }).strict()), json((req) => growth.setTrackingActive(req, req.params.id, req.body.active)));
+r.get('/integrations', ...guard('marketing.projects', 'view'), json(async () => ({ items: growth.marketingIntegrations() })));
+r.get('/leads', ...guard('marketing.leads', 'view'), validate(listMktLeadsQuerySchema, 'query'), json((req) => growth.listLeads(req, req.query as never)));
+r.post('/leads', ...guard('marketing.leads', 'create'), validate(referMktLeadSchema), json((req) => growth.referLead(req, req.body), 201));
+r.get('/content/analysis', ...guard('marketing.content', 'view'), validate(mktContentAnalysisQuerySchema, 'query'), json((req) => growth.contentAnalysis(req, req.query as never)));
+r.post('/content/:id/submit', ...guard('marketing.content', 'edit'), json((req) => growth.submitContent(req, req.params.id)));
+r.post('/content/:id/decision', ...guard('marketing.content', 'approve'), validate(mktContentDecisionSchema), json((req) => growth.decideContent(req, req.params.id, req.body)));
+r.get('/assets', ...guard('marketing.assets', 'view'), validate(listMktAssetsQuerySchema, 'query'), json((req) => growth.listAssets(req, req.query as never)));
+r.post('/assets', ...guard('marketing.assets', 'create'), validate(createMktAssetSchema), json((req) => growth.createAsset(req, req.body), 201));
+r.post('/assets/:id/decision', ...guard('marketing.assets', 'approve'), validate(mktContentDecisionSchema), json((req) => growth.decideAsset(req, req.params.id, req.body)));
+r.delete('/assets/:id', ...guard('marketing.assets', 'view'), json(async (req) => void (await growth.deleteAsset(req, req.params.id))));
+

@@ -129,6 +129,10 @@ export const NOTIFICATION_TYPES = [
   'marketing.campaign.report_due',
   'marketing.campaign.report_overdue',
   'marketing.target.changed',
+  'marketing.content.awaiting_approval', // MKT §2.7
+  'marketing.content.decided',
+  'marketing.asset.awaiting_approval', // MKT-03
+  'marketing.asset.decided',
   'marketing.request.review', // a staff request waits for the Marketing manager (Q6)
   'marketing.expense.awaiting_finance', // MKT §8.2.2
   'marketing.expense.updated', // MKT §8.2.4
@@ -261,6 +265,10 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'marketing.campaign.report_due': 'انتهت الحملة — مطلوب التقرير التحليلي خلال المهلة',
   'marketing.campaign.report_overdue': 'تأخر التقرير التحليلي للحملة',
   'marketing.target.changed': 'تحديث مستهدف تسويقي',
+  'marketing.content.awaiting_approval': 'مادة تسويقية بانتظار اعتمادك قبل النشر',
+  'marketing.content.decided': 'قرار في مادة تسويقية',
+  'marketing.asset.awaiting_approval': 'مادة جديدة في مكتبة المواد بانتظار الاعتماد',
+  'marketing.asset.decided': 'قرار في مادة من مكتبة المواد',
   'marketing.request.review': 'طلب تسويقي بانتظار مراجعتك وإرساله',
   'marketing.expense.awaiting_finance': 'طلب مصروف تسويقي بانتظار المالية',
   'marketing.expense.updated': 'تحديث على طلب مصروف تسويقي',

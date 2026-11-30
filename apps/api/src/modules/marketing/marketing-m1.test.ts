@@ -554,8 +554,13 @@ describe('Marketing M1 — content, analysis builder, targets and KPIs [MKT §4,
     }
     expect((await api(fx.t.lama).post(`/marketing/content/${ids[0]}/publish`, {})).status).toBe(403);
     expect((await api(fx.t.hind).post(`/marketing/content/${ids[0]}/publish`, { publishedAt: new Date(Date.now() + 86_400_000).toISOString() })).status).toBe(400);
-    for (const id of ids.slice(0, 4)) expect((await api(fx.t.hind).post(`/marketing/content/${id}/publish`, {})).status).toBe(200);
-    expect((await api(fx.t.hind).post(`/marketing/content/${ids[0]}/publish`, {})).status).toBe(409);
+    // M3: material is approved before it is published [MKT §2.7]; the approval flow itself is tested in marketing-m3.
+    expect((await api(fx.t.hind).post(`/marketing/content/${ids[0]}/publish`, {})).status).toBe(400);
+    for (const id of ids.slice(0, 4)) {
+      expect((await api(fx.t.hind).post(`/marketing/content/${id}/decision`, { approve: true })).status).toBe(200);
+      expect((await api(fx.t.hind).post(`/marketing/content/${id}/publish`, {})).status).toBe(200);
+    }
+    expect((await api(fx.t.hind).post(`/marketing/content/${ids[0]}/publish`, {})).status).toBe(400);
     // A draft is not counted; a published piece cannot be deleted.
     expect((await api(fx.t.lama).del(`/marketing/content/${ids[0]}`)).status).toBe(400);
     const kpi = await api(fx.t.hind).get(`/marketing/kpi?period=${riyadhPeriod()}`);
@@ -741,6 +746,7 @@ describe('Marketing M1 — content, analysis builder, targets and KPIs [MKT §4,
     const items = (await api(fx.t.hind).get(`/marketing/plans/${cal.body._id}`)).body.items as { _id: string; title: string; status: string }[];
     // One piece published from the calendar marks its item done; another is published outside the calendar.
     const linked = await api(fx.t.lama).post('/marketing/content', { projectId: mine, platform: 'Instagram', contentType: 'photo', title: 'صورة 1', planId: cal.body._id, planItemId: items[0]._id });
+    await api(fx.t.hind).post(`/marketing/content/${linked.body._id}/decision`, { approve: true });
     await api(fx.t.hind).post(`/marketing/content/${linked.body._id}/publish`, {});
     expect(((await api(fx.t.hind).get(`/marketing/plans/${cal.body._id}`)).body.items as { status: string }[])[0].status).toBe('done');
     await MktContentItem.create({ projectId: other, departmentId: fx.depts.marketing, platform: 'X', contentType: 'photo', title: 'خارج التقويم', state: 'published', publishedAt: inPeriod(), createdByUserId: fx.u.noura._id });

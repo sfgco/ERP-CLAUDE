@@ -1,4 +1,5 @@
 import {
+  LEAD_STATE_AR,
   MKT_EXPENSE_STATE_AR,
   MKT_PLAN_ITEM_STATUS_AR,
   MKT_PROJECT_STATE_AR,
@@ -12,10 +13,11 @@ import type { AuthedRequest } from '../../core/http/context';
 import { registerExportResource, type ExportField } from '../../core/export/service';
 import { roleCodesOf } from '../../core/rbac/service';
 import { User } from '../../core/auth/model';
-import { periodsBetween, riyadhPeriod } from '../../core/kpi/service';
+import { periodBounds, periodsBetween, riyadhPeriod } from '../../core/kpi/service';
 import { projectFilter, reachableProjectIds, userNames } from './access';
 import { activeMetrics, analysisCells, buildCards, type Scope } from './analysis.service';
-import { MktCampaign, MktExpense, MktPlan, MktProject } from './model';
+import { MktCampaign, MktExpense, MktPlan, MktProject, MktTracking } from './model';
+import { marketingLeads } from '../crm/service';
 import { contentTypeLabel } from './plans.service';
 
 /**
@@ -264,6 +266,45 @@ const REPORTS: { resource: string; labelAr: string; fields: ExportField[]; rows:
           remaining: planned === null ? '' : planned - (paidToDate.get(pid) ?? 0),
         };
       });
+    },
+  },
+  {
+    // «تقرير التحميلات والعملاء الجدد والطلبات الناتجة عن الحملات» [MKT §5, §2.4]: one row per campaign and month.
+    resource: 'marketing.report.campaign_results',
+    labelAr: 'تقرير التحميلات والعملاء الجدد والطلبات الناتجة عن الحملات',
+    fields: [plain('period', 'الشهر'), plain('project', 'المشروع'), plain('campaign', 'الحملة'), plain('downloads', 'التحميلات'), plain('signups', 'التسجيلات'), plain('orders', 'الطلبات'), plain('firstOrders', 'أول طلب'), plain('promoCustomers', 'العملاء من الترويج'), plain('leads', 'العملاء المحتملون'), plain('links', 'روابط التتبع والرموز'), plain('sources', 'مصدر الأرقام')],
+    rows: async (c) => {
+      if (c.scope.projectIds?.length === 0) return [];
+      const campaigns = await MktCampaign.find({ deletedAt: null, ...projectFilter(c.scope.projectIds), ...(c.f.campaignId ? { _id: c.f.campaignId } : {}) }).select('nameAr number projectId').lean();
+      const n = await names({ projects: campaigns.map((x) => x.projectId) });
+      const cells = await analysisCells(c.periods, c.scope);
+      const links = await MktTracking.aggregate<{ _id: unknown; n: number }>([{ $match: { deletedAt: null, campaignId: { $in: campaigns.map((x) => x._id) } } }, { $group: { _id: '$campaignId', n: { $sum: 1 } } }]);
+      const linkCount = new Map(links.map((l) => [String(l._id), l.n]));
+      const SOURCE_AR: Record<string, string> = { manual: 'إدخال يدوي', imported: 'مستورد', computed: 'محسوب من النظام' };
+      const out: Row[] = [];
+      for (const period of c.periods)
+        for (const camp of campaigns) {
+          const mine = cells.filter((x) => x.period === period && x.campaignId === String(camp._id));
+          const sum = (code: string) => (mine.some((x) => x.metricCode === code) ? mine.filter((x) => x.metricCode === code).reduce((s2, x) => s2 + x.value, 0) : '');
+          const codes = ['downloads', 'signups', 'orders', 'first_orders', 'promo_customers', 'leads'];
+          if (!mine.some((x) => codes.includes(x.metricCode))) continue;
+          out.push({ period, project: n.project.get(String(camp.projectId)) ?? '', campaign: `${camp.number} — ${camp.nameAr}`, downloads: sum('downloads'), signups: sum('signups'), orders: sum('orders'), firstOrders: sum('first_orders'), promoCustomers: sum('promo_customers'), leads: sum('leads'), links: linkCount.get(String(camp._id)) ?? 0, sources: [...new Set(mine.filter((x) => codes.includes(x.metricCode)).map((x) => SOURCE_AR[x.source]))].join('، ') });
+        }
+      return out.slice(0, c.limit);
+    },
+  },
+  {
+    // «تقرير العملاء المحتملين المحولين إلى قسم المبيعات» [MKT §5, §4]: the lead, its campaign, and what Sales did with it.
+    resource: 'marketing.report.leads_to_sales',
+    labelAr: 'تقرير العملاء المحتملين المحولين إلى قسم المبيعات',
+    fields: [plain('number', 'رقم العميل المحتمل'), date('referredAt', 'تاريخ الإحالة'), plain('customerName', 'العميل المحتمل'), plain('interest', 'الاهتمام'), plain('origin', 'الحملة أو المشروع'), plain('referredBy', 'المحيل'), plain('assignee', 'موظف المبيعات'), plain('state', 'الحالة'), plain('outcome', 'النتيجة'), plain('converted', 'تحوّل إلى عميل')],
+    rows: async (c) => {
+      const from = periodBounds(c.periods[0]).from;
+      const to = periodBounds(c.periods[c.periods.length - 1]).to;
+      const rows = await marketingLeads({ projectIds: c.scope.projectIds, campaignId: c.f.campaignId, from, to, limit: c.limit });
+      return rows
+        .filter((r) => r.targetDepartment === 'sales')
+        .map((r) => ({ number: r.number, referredAt: r.referredAt, customerName: r.customerName, interest: r.interest, origin: r.marketingLabel, referredBy: r.referredByName, assignee: r.assigneeName, state: LEAD_STATE_AR[r.state as keyof typeof LEAD_STATE_AR] ?? r.state, outcome: r.outcome, converted: r.converted ? 'نعم' : 'لا' }));
     },
   },
   {
