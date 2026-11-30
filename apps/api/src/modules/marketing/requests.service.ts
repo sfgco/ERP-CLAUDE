@@ -337,7 +337,7 @@ async function tellManagers(req: AuthedRequest, kind: Kind, r: { _id: unknown; n
   const me = String(req.auth.user._id);
   const managers = (await marketingManagerUserIds()).filter((u) => u !== me);
   if (managers.length && !(await wide(req, RESOURCE[kind], 'approve')))
-    await notify({ userIds: managers, type: 'marketing.request.review', bodyAr: `${r.number} — ${req.auth.user.displayNameAr}`, link: `/marketing/${kind === 'expense' ? 'expenses' : 'procurement'}/${r._id}` });
+    await notify({ userIds: managers, type: 'marketing.request.review', bodyAr: `${r.number} — ${req.auth.user.displayNameAr}`, link: kind === 'expense' ? `/marketing/expenses/${r._id}` : `/marketing/procurement/${r._id}` });
 }
 
 export async function getExpense(req: AuthedRequest, id: string) {
