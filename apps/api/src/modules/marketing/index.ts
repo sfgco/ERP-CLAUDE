@@ -7,6 +7,7 @@ import { registerTaskSourceResolver } from '../../core/tasks/service';
 import { registerExpiryRecipients } from '../../core/documents/service';
 import { canOnProject, marketingManagerUserIds, perm } from './access';
 import { MktCampaign, MktPlan, MktProject } from './model';
+import { canReadProjectPlan } from './plans.service';
 import { registerMarketingReports } from './reports';
 import { runCampaignReportJob } from './service';
 
@@ -34,7 +35,12 @@ export function registerMarketingModule(): void {
     const p = c ? await MktProject.findOne({ _id: c.projectId, deletedAt: null }).lean() : null;
     return !!p && canOnProject(req, 'marketing.campaigns', 'view', p);
   });
-  registerRecordAccess('marketing_plan', async (req, id) => !!(await perm(req, 'marketing.plans', 'view')) && /^[0-9a-f]{24}$/i.test(id) && !!(await MktPlan.exists({ _id: id, deletedAt: null })));
+  // A plan's file follows the plan: department plans for every Marketing member, a project's plan for its file (Q13).
+  registerRecordAccess('marketing_plan', async (req, id) => {
+    if (!(await perm(req, 'marketing.plans', 'view')) || !/^[0-9a-f]{24}$/i.test(id)) return false;
+    const plan = await MktPlan.findOne({ _id: id, deletedAt: null }).select('projectId').lean();
+    return !!plan && canReadProjectPlan(req, plan.projectId);
+  });
   // «إمكانية ربط المهمة بمشروع أو حملة» [MKT §11]: tasks and calendar events link to a project or a campaign.
   const resolveProject = async (idOrNumber: string) => {
     const p = await MktProject.findOne(byIdOrNumber(idOrNumber)).select('number nameAr').lean();

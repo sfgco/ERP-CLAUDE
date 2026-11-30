@@ -92,8 +92,19 @@ async function loadPlan(req: AuthedRequest, id: string) {
   if (!/^[0-9a-f]{24}$/i.test(id)) throw notFound();
   if (!(await perm(req, 'marketing.plans', 'view'))) throw notFound();
   const plan = await MktPlan.findOne({ _id: id, deletedAt: null });
-  if (!plan) throw notFound();
+  if (!plan || !(await canReadProjectPlan(req, plan.projectId))) throw notFound();
   return plan;
+}
+
+/**
+ * The operating plan of a PROJECT is part of the project file (DECISIONS §25 Q13): it opens for the owner, the members,
+ * the manager and the executive only. Department plans (annual, content calendar, department operating plan) are
+ * visible to every Marketing member.
+ */
+export async function canReadProjectPlan(req: AuthedRequest, projectId: unknown): Promise<boolean> {
+  if (!projectId) return true;
+  const p = await MktProject.findOne({ _id: projectId, deletedAt: null }).lean();
+  return !!p && canOnProject(req, 'marketing.projects.file', 'view', p);
 }
 
 async function relations(req: AuthedRequest): Promise<string[]> {
@@ -136,6 +147,12 @@ export async function listPlans(
     filter.state = 'awaiting_executive';
     filter.authorUserId = { $ne: req.auth.user._id };
     filter.submittedByUserId = { $ne: req.auth.user._id };
+  }
+  // Project plans follow the project file (Q13): outside the caller's projects they are not listed at all.
+  const reach = await reachableProjectIds(req, 'marketing.projects.file');
+  if (reach !== null) {
+    if (q.projectId && !reach.includes(q.projectId)) return { items: [], total: 0, canCreate: false };
+    filter.$or = [{ projectId: null }, { projectId: { $in: reach } }];
   }
   const rows = await MktPlan.find(filter).sort({ year: -1, month: -1, kind: 1, version: -1 }).lean();
   return { items: rows.map((r) => planCard(r as never)), total: rows.length, canCreate: await wide(req, 'marketing.plans', 'create') };
@@ -242,7 +259,20 @@ export async function updatePlan(req: AuthedRequest, id: string, input: UpdateMk
   const before = plan.toObject();
   if (input.items) {
     await assertItems(plan.kind, plan.year, plan.month ?? undefined, input.items);
-    plan.items = input.items.map((i) => ({ ...i, _id: i._id ?? new Types.ObjectId(), status: 'planned' })) as never;
+    // An item that already exists keeps what was recorded on it (done / missed, when, by whom, the note): editing the
+    // draft of a new version must not wipe the progress copied from the version in force. New items start «مخطط».
+    const existing = new Map(plan.toObject().items.map((i) => [String(i._id), i]));
+    plan.items = input.items.map((i) => {
+      const old = i._id ? existing.get(i._id) : undefined;
+      return {
+        ...i,
+        _id: old?._id ?? new Types.ObjectId(),
+        status: old?.status ?? 'planned',
+        doneAt: old?.doneAt,
+        doneByUserId: old?.doneByUserId,
+        statusNote: old?.statusNote,
+      };
+    }) as never;
   }
   if (input.title) plan.title = input.title;
   if (input.attachmentId !== undefined) {
@@ -288,8 +318,23 @@ export async function transitionPlan(req: AuthedRequest, id: string, code: 'subm
       },
     });
     // The newly approved version replaces the one in force; the old one stays readable.
-    if (code === 'approve')
+    if (code === 'approve') {
+      // Items marked on the version in force AFTER this version was drafted come along: for each item with the same
+      // id, the status that is further along wins (planned < missed < done), with its date, author and note.
+      const previous = await MktPlan.findOne({ rootId: plan.rootId, _id: { $ne: plan._id }, state: 'approved', supersededById: null }).session(session ?? null).lean();
+      const rank: Record<string, number> = { planned: 0, missed: 1, done: 2 };
+      const mine = new Map(plan.toObject().items.map((i) => [String(i._id), i.status ?? 'planned']));
+      for (const old of previous?.items ?? []) {
+        const now = mine.get(String(old._id));
+        if (now === undefined || rank[old.status ?? 'planned'] <= rank[now]) continue;
+        await MktPlan.updateOne(
+          { _id: plan._id, 'items._id': old._id },
+          { $set: { 'items.$.status': old.status, 'items.$.doneAt': old.doneAt ?? null, 'items.$.doneByUserId': old.doneByUserId ?? null, 'items.$.statusNote': old.statusNote ?? '' } },
+          { session },
+        );
+      }
       await MktPlan.updateMany({ rootId: plan.rootId, _id: { $ne: plan._id }, state: 'approved', supersededById: null }, { $set: { supersededById: plan._id } }, { session });
+    }
     await logEvent(req, { recordType: 'plan', recordId: plan._id, projectId: plan.projectId, type: code === 'submit' ? 'submitted' : code === 'approve' ? 'approved' : 'returned', from: plan.state, to: r.to, note: reason?.trim() }, session);
     await recordAudit(actorFrom(req), { action: code === 'approve' ? 'approve' : code === 'return' ? 'reject' : 'transition', resource: 'marketing.plans', resourceId: String(plan._id), before: { state: plan.state }, after: { state: r.to, reason } }, session);
     await publish(

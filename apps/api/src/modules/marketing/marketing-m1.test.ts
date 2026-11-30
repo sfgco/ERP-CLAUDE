@@ -13,7 +13,7 @@ import { Employee } from '../hr/model';
 import { periodBounds, riyadhPeriod } from '../../core/kpi/service';
 import { runPrepReminders } from '../../core/calendar/jobs';
 import { buildCards, cardStatus } from './analysis.service';
-import { MktActual, MktCampaign, MktContentItem, MktEvent, MktPlatformAccount, MktProject, MktTarget } from './model';
+import { MktActual, MktCampaign, MktContentItem, MktEvent, MktPlan, MktPlatformAccount, MktProject, MktTarget } from './model';
 import { runCampaignReportJob } from './service';
 
 const app = () => testApp();
@@ -394,8 +394,10 @@ describe('Marketing M1 — plans approved by top management [MKT §2.1, §6.5–
     await api(fx.t.hind).post(`/marketing/plans/${id}/submit`);
     await api(fx.t.ceo).post(`/marketing/plans/${id}/decision`, { approve: true });
     const items = await item();
-    // The item's owner marks it; another employee cannot.
-    expect((await api(fx.t.noura).post(`/marketing/plans/${id}/items/${items[0]._id}/status`, { status: 'done' })).status).toBe(403);
+    // The item's owner marks it; an employee outside the project cannot even read its plan (Q13), and the executive,
+    // who reads it, is not the one who follows its items.
+    expect((await api(fx.t.noura).post(`/marketing/plans/${id}/items/${items[0]._id}/status`, { status: 'done' })).status).toBe(404);
+    expect((await api(fx.t.ceo).post(`/marketing/plans/${id}/items/${items[0]._id}/status`, { status: 'done' })).status).toBe(403);
     expect((await api(fx.t.lama).post(`/marketing/plans/${id}/items/${items[0]._id}/status`, { status: 'done' })).status).toBe(200);
     expect((await api(fx.t.lama).post(`/marketing/plans/${id}/items/${items[0]._id}/status`, { status: 'done' })).status).toBe(400);
     const after = await api(fx.t.hind).get(`/marketing/plans/${id}`);
@@ -417,6 +419,94 @@ describe('Marketing M1 — plans approved by top management [MKT §2.1, §6.5–
     expect(old.body).toMatchObject({ state: 'approved', current: false });
     expect(old.body.versions.map((v: { version: number; current: boolean }) => [v.version, v.current])).toEqual([[2, true], [1, false]]);
     expect((await api(fx.t.lama).post(`/marketing/plans/${id}/items/${items[1]._id}/status`, { status: 'done' })).status).toBe(400);
+  });
+  it('a new version keeps what was done: editing the draft does not wipe it, and marks made on the version in force meanwhile are carried on approval', async () => {
+    const fx = await setup();
+    const year = Number(period.slice(0, 4));
+    const op = await api(fx.t.hind).post('/marketing/plans', {
+      kind: 'operating',
+      year,
+      title: 'الخطة التشغيلية للقسم',
+      items: [
+        { title: 'البند الأول', date: `${year}-01-05`, ownerUserId: String(fx.u.lama._id) },
+        { title: 'البند الثاني', date: `${year}-01-10`, ownerUserId: String(fx.u.lama._id) },
+        { title: 'البند الثالث', date: `${year}-01-15` },
+      ],
+    });
+    const v1 = op.body._id as string;
+    await api(fx.t.hind).post(`/marketing/plans/${v1}/submit`);
+    await api(fx.t.ceo).post(`/marketing/plans/${v1}/decision`, { approve: true });
+    type Item = { _id: string; title: string; status: string; date: string };
+    const itemsOf = async (id: string) => (await api(fx.t.hind).get(`/marketing/plans/${id}`)).body.items as Item[];
+    const [a, b, c] = await itemsOf(v1);
+    // Approve v1, mark an item done, create v2.
+    expect((await api(fx.t.lama).post(`/marketing/plans/${v1}/items/${a._id}/status`, { status: 'done', note: 'أُنجز' })).status).toBe(200);
+    const v2 = (await api(fx.t.hind).post(`/marketing/plans/${v1}/versions`)).body._id as string;
+    // Edit v2: rename one item, add one. The done mark copied from v1 survives; the new item starts planned.
+    const keep = (i: Item, title = i.title) => ({ _id: i._id, title, date: i.date });
+    const edited = await api(fx.t.hind).patch(`/marketing/plans/${v2}`, { items: [keep(a), keep(b), keep(c, 'البند الثالث (معدّل)'), { title: 'بند جديد', date: `${year}-01-20` }] });
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    expect((edited.body.items as Item[]).map((i) => [i.title, i.status])).toEqual([['البند الأول', 'done'], ['البند الثاني', 'planned'], ['البند الثالث (معدّل)', 'planned'], ['بند جديد', 'planned']]);
+    const kept = (await MktPlan.findById(v2).lean())!.items[0];
+    expect(kept).toMatchObject({ status: 'done', statusNote: 'أُنجز' });
+    expect(String(kept.doneByUserId)).toBe(String(fx.u.lama._id));
+    expect(kept.doneAt).toBeInstanceOf(Date);
+    // Meanwhile a second item is done on v1, still the plan in force.
+    expect((await api(fx.t.lama).post(`/marketing/plans/${v1}/items/${b._id}/status`, { status: 'done' })).status).toBe(200);
+    const before = (await api(fx.t.hind).get(`/marketing/plans/${v1}`)).body.adherence;
+    expect(before).toMatchObject({ done: 2, due: 3 });
+    await api(fx.t.hind).post(`/marketing/plans/${v2}/submit`);
+    expect((await api(fx.t.ceo).post(`/marketing/plans/${v2}/decision`, { approve: true })).status).toBe(200);
+    const after = await api(fx.t.hind).get(`/marketing/plans/${v2}`);
+    expect((after.body.items as Item[]).map((i) => i.status)).toEqual(['done', 'done', 'planned', 'planned']);
+    // Both items are done in v2; the added item is due too, so 2 of 4 — nothing that was done is lost.
+    expect(after.body.adherence).toMatchObject({ done: 2, due: 4 });
+    expect(after.body.current).toBe(true);
+    // Without the added item the ratio is exactly what v1 showed.
+    const v3 = (await api(fx.t.hind).post(`/marketing/plans/${v2}/versions`)).body._id as string;
+    const cur = await itemsOf(v3);
+    await api(fx.t.hind).patch(`/marketing/plans/${v3}`, { items: cur.slice(0, 3).map((i) => keep(i)) });
+    await api(fx.t.hind).post(`/marketing/plans/${v3}/submit`);
+    await api(fx.t.ceo).post(`/marketing/plans/${v3}/decision`, { approve: true });
+    expect((await api(fx.t.hind).get(`/marketing/plans/${v3}`)).body.adherence).toMatchObject({ done: before.done, due: before.due, bp: before.bp });
+    // A status that is further along on the draft is never pulled back by the older version.
+    expect((await MktPlan.findById(v1).lean())!.items.map((i) => i.status)).toEqual(['done', 'done', 'planned']);
+  });
+
+  it('Q13: the operating plan of a project follows the project file; department plans stay visible to every Marketing member', async () => {
+    const fx = await setup();
+    const pid = await project(fx); // owner lama; noura is in Marketing but not on the project
+    const year = Number(period.slice(0, 4));
+    const projectPlan = await api(fx.t.hind).post('/marketing/plans', { kind: 'operating', year, projectId: pid, title: 'خطة المشروع', attachmentId: await upload(fx.t.hind, 'plan.pdf'), items: [{ title: 'بند', date: `${year}-01-10`, ownerUserId: String(fx.u.lama._id) }] });
+    const deptPlan = await api(fx.t.hind).post('/marketing/plans', { kind: 'operating', year, title: 'خطة القسم', items: [{ title: 'بند القسم', date: `${year}-01-10` }] });
+    const annual = await api(fx.t.hind).post('/marketing/plans', { kind: 'annual', year, title: 'الخطة السنوية', items: [{ title: 'حملة', date: `${year}-03-01`, projectId: pid }] });
+    const calendar = await api(fx.t.hind).post('/marketing/plans', { kind: 'content_month', year, month: 1, title: 'تقويم يناير', items: [{ title: 'صورة', date: `${year}-01-03`, platform: 'Instagram', contentType: 'photo', projectId: pid }] });
+    for (const r of [projectPlan, deptPlan, annual, calendar]) expect(r.status, JSON.stringify(r.body)).toBe(201);
+    const titles = async (token: string, qs = '') => ((await api(token).get(`/marketing/plans${qs}`)).body.items as { title: string }[]).map((p) => p.title).sort();
+    const all = ['الخطة السنوية', 'تقويم يناير', 'خطة القسم', 'خطة المشروع'].sort();
+    // Outside the project: the project's plan is neither listed nor readable, nor is its file; the department plans are.
+    expect(await titles(fx.t.noura)).toEqual(all.filter((x) => x !== 'خطة المشروع'));
+    expect(await titles(fx.t.noura, `?projectId=${pid}`)).toEqual([]);
+    expect((await api(fx.t.noura).get(`/marketing/plans/${projectPlan.body._id}`)).status).toBe(404);
+    const file = (await MktPlan.findById(projectPlan.body._id).lean())!.attachmentId;
+    expect((await api(fx.t.noura).get(`/files/${file}/url`)).status).toBeGreaterThanOrEqual(403);
+    for (const p of [deptPlan, annual, calendar]) expect((await api(fx.t.noura).get(`/marketing/plans/${p.body._id}`)).status).toBe(200);
+    // On the project, managing the department, or the executive: everything.
+    for (const token of [fx.t.lama, fx.t.hind, fx.t.ceo]) {
+      expect(await titles(token)).toEqual(all);
+      expect((await api(token).get(`/marketing/plans/${projectPlan.body._id}`)).status).toBe(200);
+    }
+    expect((await api(fx.t.lama).get(`/files/${file}/url`)).status).toBe(200);
+    // Marking an item of a closed plan is closed too, even for a Marketing member.
+    await api(fx.t.hind).post(`/marketing/plans/${projectPlan.body._id}/submit`);
+    await api(fx.t.ceo).post(`/marketing/plans/${projectPlan.body._id}/decision`, { approve: true });
+    const item = (await api(fx.t.hind).get(`/marketing/plans/${projectPlan.body._id}`)).body.items[0]._id;
+    expect((await api(fx.t.noura).post(`/marketing/plans/${projectPlan.body._id}/items/${item}/status`, { status: 'done' })).status).toBe(404);
+    expect((await api(fx.t.lama).post(`/marketing/plans/${projectPlan.body._id}/items/${item}/status`, { status: 'done' })).status).toBe(200);
+    // Once noura joins the project, its plan opens for her.
+    await api(fx.t.hind).patch(`/marketing/projects/${pid}`, { memberUserIds: [String(fx.u.noura._id)] });
+    expect(await titles(fx.t.noura)).toEqual(all);
+    expect((await api(fx.t.noura).get(`/marketing/plans/${projectPlan.body._id}`)).status).toBe(200);
   });
 });
 
