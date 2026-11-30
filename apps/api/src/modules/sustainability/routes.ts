@@ -3,6 +3,13 @@ import {
   createSusDestructionSchema,
   createSusEntitySchema,
   createSusInitiativeSchema,
+  createSusVolunteeringSchema,
+  listSusVolunteeringQuerySchema,
+  recordSusKpiActualSchema,
+  saveSusAnnualReportSchema,
+  susVolunteeringStateSchema,
+  updateSusVolunteeringSchema,
+  uploadSusPlanSchema,
   createSusAgreementSchema,
   createSusGrantSchema,
   createSusPartnershipSchema,
@@ -53,6 +60,9 @@ import * as impact from './impact.service';
 import * as outcomes from './outcomes.service';
 import * as partnerships from './partnerships.service';
 import * as grants from './grants.service';
+import * as community from './community.service';
+import { sendHtml } from '../../core/templates/render';
+import { badRequest } from '../../core/http/errors';
 import { z } from 'zod';
 
 /**
@@ -155,3 +165,30 @@ r.post('/grants/:id/state', ...guard('sustainability.grants', 'edit'), validate(
 // ---- SU3: leads Customer Service refers to the department [CS §6.8] ------------------------------------------------
 r.get('/leads', ...guard('sustainability.leads', 'view'), validate(z.object({ open: z.coerce.boolean().optional() }).strict(), 'query'), json((req) => grants.listLeads(req, req.query as never)));
 r.patch('/leads/:id', ...guard('sustainability.leads', 'edit'), validate(susLeadUpdateSchema), json((req) => grants.updateLead(req, req.params.id, req.body)));
+
+// ---- SU4: volunteering [SUS §12] — members of a linked department read the opportunities linked to it ---------
+r.get('/volunteering/meta', ...guard('sustainability.volunteering', 'view'), json((req) => community.volunteeringMeta(req)));
+r.get('/volunteering', ...authed, validate(listSusVolunteeringQuerySchema, 'query'), json((req) => community.listVolunteering(req, req.query as never)));
+r.post('/volunteering', ...guard('sustainability.volunteering', 'create'), validate(createSusVolunteeringSchema), json((req) => community.createVolunteering(req, req.body), 201));
+r.get('/volunteering/:id', ...authed, json((req) => community.getVolunteering(req, req.params.id)));
+r.patch('/volunteering/:id', ...guard('sustainability.volunteering', 'edit'), validate(updateSusVolunteeringSchema), json((req) => community.updateVolunteering(req, req.params.id, req.body)));
+r.post('/volunteering/:id/state', ...guard('sustainability.volunteering', 'edit'), validate(susVolunteeringStateSchema), json((req) => community.setVolunteeringState(req, req.params.id, req.body)));
+r.delete('/volunteering/:id', ...guard('sustainability.volunteering', 'delete'), json(async (req) => void (await community.deleteVolunteering(req, req.params.id))));
+
+// ---- SU4: operating and strategic plan files [SUS §5.5], typed KPI figures [SUS §3], annual report [SUS §4] ----
+r.get('/plans', ...guard('sustainability.plans', 'view'), json((req) => community.listPlans(req)));
+r.post('/plans', ...guard('sustainability.plans', 'edit'), validate(uploadSusPlanSchema), json((req) => community.uploadPlan(req, req.body), 201));
+r.get('/kpi-actuals', ...guard('sustainability.kpi', 'view'), validate(z.object({ kpiCode: z.string().max(60).optional() }).strict(), 'query'), json((req) => community.listKpiActuals(req, req.query as never)));
+r.post('/kpi-actuals', ...guard('sustainability.kpi', 'edit'), validate(recordSusKpiActualSchema), json((req) => community.recordKpiActual(req, req.body), 201));
+const yearOf = (raw: string): number => {
+  const y = Number(raw);
+  if (!Number.isInteger(y) || y < 2000 || y > 2100) throw badRequest('السنة غير صحيحة');
+  return y;
+};
+r.get('/annual-report/:year', ...guard('sustainability.reports', 'view'), json((req) => community.annualReport(req, yearOf(req.params.year))));
+r.put('/annual-report/:year', ...guard('sustainability.reports', 'export'), validate(saveSusAnnualReportSchema), json((req) => community.saveAnnualReport(req, yearOf(req.params.year), req.body)));
+r.get(
+  '/annual-report/:year/print',
+  ...guard('sustainability.reports', 'view'),
+  asyncHandler(async (req, res) => sendHtml(res, await community.annualReportHtml(req as AuthedRequest, yearOf(req.params.year)))),
+);

@@ -203,7 +203,7 @@ export async function deleteEntity(req: AuthedRequest, id: string) {
 // Landing page [SUS §5] and meta
 // ------------------------------------------------------------------------------------------------
 /** Which of the six options are built; the rest are shown as «قريباً» with the slice that brings them. */
-const AVAILABLE: Record<string, boolean> = { initiatives: true, partnerships: true, volunteering: false, reports: true, plans: false, certificates: true };
+const AVAILABLE: Record<string, boolean> = { initiatives: true, partnerships: true, volunteering: true, reports: true, plans: true, certificates: true };
 
 export async function sustainabilityMeta(req: AuthedRequest) {
   const rel = await stageRelations(req);
@@ -235,6 +235,9 @@ export async function sustainabilityMeta(req: AuthedRequest) {
       approveAgreements: !!(await perm(req, 'sustainability.agreements', 'approve')),
       viewGrants: !!(await perm(req, 'sustainability.grants', 'view')),
       viewLeads: !!(await perm(req, 'sustainability.leads', 'view')),
+      viewVolunteering: !!(await perm(req, 'sustainability.volunteering', 'view')),
+      viewPlans: !!(await perm(req, 'sustainability.plans', 'view')),
+      viewAnnualReport: !!(await perm(req, 'sustainability.reports', 'view')),
     },
   };
 }

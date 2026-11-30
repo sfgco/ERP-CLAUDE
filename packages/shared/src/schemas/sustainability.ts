@@ -533,3 +533,98 @@ export const susLeadUpdateSchema = z
   .strict()
   .refine((l) => !!l.state || !!l.assigneeUserId, { message: 'لا يوجد تغيير' });
 export type SusLeadUpdateInput = z.infer<typeof susLeadUpdateSchema>;
+
+// ====================================================================================================
+// SU4 — volunteering, operating and strategic plan, awareness beneficiaries, annual report [SUS §4, §5.5, §12]
+// ====================================================================================================
+
+/**
+ * Volunteering opportunity states — «حالة الفرصة» has no values in the spec; codes are fixed, labels provisional
+ * (DECISIONS §26 Q13).
+ */
+export const SUS_VOLUNTEERING_STATES = ['planned', 'published', 'in_progress', 'completed', 'cancelled'] as const;
+export type SusVolunteeringState = (typeof SUS_VOLUNTEERING_STATES)[number];
+export const SUS_VOLUNTEERING_STATE_AR: Record<SusVolunteeringState, string> = { planned: 'مخططة', published: 'منشورة', in_progress: 'قيد التنفيذ', completed: 'مكتملة', cancelled: 'ملغاة' };
+const count = z.number().int().min(0).max(1_000_000);
+/**
+ * The §12 fields. Registration and volunteers' personal data stay on the national platform (Q8): the schema is strict
+ * and has no field for names or identity numbers — counts only. «المصروفات» has no input: it comes from Finance (Q19).
+ */
+const volunteeringFields = {
+  nameAr: z.string().trim().min(2, 'اكتب اسم الفرصة التطوعية').max(200),
+  idea: z.string().trim().min(3, 'اكتب فكرة الفرصة').max(2000),
+  description: text(5000).optional(),
+  /** «منصة النشر» and the opportunity's reference / link on it. */
+  platform: z.string().trim().min(2, 'اكتب منصة النشر').max(120),
+  platformReference: text(120).optional(),
+  platformUrl: z.string().trim().url('الرابط غير صالح').max(500).optional(),
+  startDate: isoDateSchema,
+  endDate: isoDateSchema,
+  targetVolunteers: count.min(1, 'العدد المستهدف أكبر من صفر'),
+  departmentIds: z.array(objectIdSchema).max(10).default([]),
+  expectedResult: text(3000).optional(),
+  region: z.string().trim().min(1, 'اختر المنطقة').max(60),
+  notes: text().optional(),
+};
+export const createSusVolunteeringSchema = z
+  .object({ ...volunteeringFields, attachmentIds })
+  .strict()
+  .refine((v) => v.startDate <= v.endDate, { message: 'تاريخ النهاية قبل البداية', path: ['endDate'] });
+export type CreateSusVolunteeringInput = z.infer<typeof createSusVolunteeringSchema>;
+export const updateSusVolunteeringSchema = z
+  .object({
+    ...Object.fromEntries(Object.entries(volunteeringFields).map(([k, v]) => [k, (v as z.ZodTypeAny).optional()])),
+    /** «عدد المتطوعين» = registered on the platform; «العدد الفعلي للمشاركين» = attended (Q14). */
+    registeredVolunteers: count.optional(),
+    actualParticipants: count.optional(),
+    actualResult: text(3000).optional(),
+    /** «عدد المستفيدين عند توفر البيانات». */
+    beneficiaries: count.optional(),
+    addAttachmentIds: z.array(objectIdSchema).max(30).optional(),
+  })
+  .strict() as z.ZodType<Partial<Omit<CreateSusVolunteeringInput, 'attachmentIds'>> & { registeredVolunteers?: number; actualParticipants?: number; actualResult?: string; beneficiaries?: number; addAttachmentIds?: string[] }>;
+export type UpdateSusVolunteeringInput = z.infer<typeof updateSusVolunteeringSchema>;
+export const susVolunteeringStateSchema = z.object({ state: z.enum(SUS_VOLUNTEERING_STATES), note: text(1000).optional() }).strict();
+export type SusVolunteeringStateInput = z.infer<typeof susVolunteeringStateSchema>;
+export const listSusVolunteeringQuerySchema = z
+  .object({ state: z.enum(SUS_VOLUNTEERING_STATES).optional(), region: z.string().trim().max(60).optional(), year: z.coerce.number().int().min(2000).max(2100).optional(), q: z.string().trim().max(120).optional() })
+  .strict();
+export type ListSusVolunteeringQuery = z.infer<typeof listSusVolunteeringQuerySchema>;
+
+// ---- «الخطة التشغيلية والاستراتيجية» [SUS §5.5; Q15]: plan files with versions; targets are the KPI targets ----
+export const SUS_PLAN_KINDS = ['operating', 'strategic'] as const;
+export type SusPlanKind = (typeof SUS_PLAN_KINDS)[number];
+export const SUS_PLAN_KIND_AR: Record<SusPlanKind, string> = { operating: 'الخطة التشغيلية', strategic: 'الخطة الاستراتيجية' };
+export const uploadSusPlanSchema = z
+  .object({
+    kind: z.enum(SUS_PLAN_KINDS),
+    title: z.string().trim().min(2).max(200),
+    fromYear: z.number().int().min(2000).max(2100),
+    toYear: z.number().int().min(2000).max(2100),
+    fileAttachmentId: objectIdSchema,
+    notes: text(2000).optional(),
+  })
+  .strict()
+  .refine((p) => p.fromYear <= p.toYear, { message: 'سنة النهاية قبل البداية', path: ['toYear'] });
+export type UploadSusPlanInput = z.infer<typeof uploadSusPlanSchema>;
+
+// ---- KPI figures the system cannot compute [SUS §3 «عدد المستفيدين من برامج التوعية»; Q16] ----------------------
+export const recordSusKpiActualSchema = z
+  .object({
+    kpiCode: z.enum(['sus.awareness_beneficiaries']),
+    period: z.string().regex(/^\d{4}-Q[1-4]$/, 'الفترة ربع سنوية: 2026-Q4'),
+    value: count,
+    source: z.string().trim().min(3, 'اكتب مصدر الرقم').max(300),
+    note: text(1000).optional(),
+  })
+  .strict();
+export type RecordSusKpiActualInput = z.infer<typeof recordSusKpiActualSchema>;
+
+// ---- Annual sustainability report [SUS §2.1, §4] ---------------------------------------------------------------
+export const SUS_ANNUAL_SECTIONS = ['intro', 'highlights', 'challenges', 'outlook'] as const;
+export type SusAnnualSection = (typeof SUS_ANNUAL_SECTIONS)[number];
+export const SUS_ANNUAL_SECTION_AR: Record<SusAnnualSection, string> = { intro: 'كلمة افتتاحية', highlights: 'أبرز الإنجازات', challenges: 'التحديات', outlook: 'التطلعات للعام القادم' };
+export const saveSusAnnualReportSchema = z
+  .object({ sections: z.object(Object.fromEntries(SUS_ANNUAL_SECTIONS.map((s) => [s, text(8000).optional()])) as Record<SusAnnualSection, z.ZodOptional<z.ZodString>>).strict() })
+  .strict();
+export type SaveSusAnnualReportInput = z.infer<typeof saveSusAnnualReportSchema>;

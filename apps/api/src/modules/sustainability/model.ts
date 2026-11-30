@@ -385,3 +385,89 @@ const grantSchema = new Schema(
 );
 export type SusGrantDoc = InferSchemaType<typeof grantSchema>;
 export const SusGrant = model('SusGrant', grantSchema);
+
+// ====================================================================================================
+// SU4 — volunteering, plan files, typed KPI figures, annual report [SUS §4, §5.5, §12]
+// ====================================================================================================
+
+/**
+ * الفرصة التطوعية [SUS §12]. Registration happens on the national volunteering platform: this record keeps the
+ * follow-up data, the platform's name, reference and link, and **counts only** — no volunteer names or identity numbers
+ * (DECISIONS §26 Q8). «المصروفات» has no field: the figure is Finance's (Q19).
+ */
+const volunteeringSchema = new Schema(
+  {
+    number: { type: String, required: true, unique: true },
+    nameAr: { type: String, required: true },
+    idea: { type: String, required: true },
+    description: String,
+    platform: { type: String, required: true },
+    platformReference: String,
+    platformUrl: String,
+    startDate: { type: String, required: true, index: true },
+    endDate: { type: String, required: true },
+    targetVolunteers: { type: Number, required: true },
+    /** «عدد المتطوعين» — registered on the platform; «العدد الفعلي للمشاركين» — attended (Q14). */
+    registeredVolunteers: Number,
+    actualParticipants: Number,
+    departmentIds: { type: [oid], default: [] },
+    state: { type: String, required: true, index: true },
+    expectedResult: String,
+    actualResult: String,
+    beneficiaries: Number,
+    region: { type: String, required: true, index: true },
+    notes: String,
+    cancelReason: String,
+    attachmentIds: { type: [oid], default: [] },
+    requesterUserId: { type: oid, ref: 'User', required: true },
+    requesterName: String,
+    deletedAt: Date,
+  },
+  { timestamps: true },
+);
+export type SusVolunteeringDoc = InferSchemaType<typeof volunteeringSchema>;
+export const SusVolunteering = model('SusVolunteering', volunteeringSchema);
+
+/** ملفات الخطة التشغيلية والاستراتيجية [SUS §5.5; Q15] — every upload is a new version row; nothing is overwritten. */
+const planSchema = new Schema(
+  {
+    kind: { type: String, enum: ['operating', 'strategic'], required: true },
+    title: { type: String, required: true },
+    fromYear: { type: Number, required: true },
+    toYear: { type: Number, required: true },
+    version: { type: Number, required: true },
+    fileAttachmentId: { type: oid, required: true },
+    notes: String,
+    byUserId: { type: oid, ref: 'User', required: true },
+    byName: String,
+    at: { type: Date, default: () => new Date() },
+  },
+  { versionKey: false },
+);
+planSchema.index({ kind: 1, fromYear: 1, toYear: 1, version: 1 }, { unique: true });
+export const SusPlan = model('SusPlan', planSchema);
+
+/** أرقام مؤشرات لا يحسبها النظام [SUS §3; Q16] — append-only, with the source of each figure. */
+const kpiActualSchema = new Schema(
+  {
+    kpiCode: { type: String, required: true },
+    period: { type: String, required: true },
+    value: { type: Number, required: true },
+    source: { type: String, required: true },
+    note: String,
+    previousValue: Number,
+    byUserId: { type: oid, ref: 'User', required: true },
+    byName: String,
+    at: { type: Date, default: () => new Date() },
+  },
+  { versionKey: false },
+);
+kpiActualSchema.index({ kpiCode: 1, period: 1, at: -1 });
+export const SusKpiActual = model('SusKpiActual', kpiActualSchema);
+
+/** تقرير الاستدامة السنوي [SUS §4]: the manager's text sections per year; every figure is computed when the report is read. */
+const annualSchema = new Schema(
+  { year: { type: Number, required: true, unique: true }, sections: { intro: String, highlights: String, challenges: String, outlook: String }, updatedByUserId: { type: oid, ref: 'User' }, updatedByName: String },
+  { timestamps: true },
+);
+export const SusAnnualReport = model('SusAnnualReport', annualSchema);

@@ -87,6 +87,7 @@ import { ImpactPage, SustainabilityDashboardPage, SustainabilityReportsPage, Sus
 import { CertificatesPage, RevenuePage } from './pages/sustainability/OutcomesPages';
 import { AgreementsPage, PartnershipPage, PartnershipsPage } from './pages/sustainability/PartnershipsPages';
 import { GrantPage, GrantsPage, SustainabilityLeadsPage } from './pages/sustainability/GrantsPages';
+import { AnnualReportPage, SustainabilityPlansPage, VolunteeringOpportunityPage, VolunteeringPage } from './pages/sustainability/CommunityPages';
 import { DestructionRequestPage, DestructionRequestsPage, InitiativePage, InitiativesPage, OpsSustainabilityPage } from './pages/sustainability/RequestsPages';
 import { DiscussionPage, DiscussionsPage } from './pages/discussions/DiscussionsPage';
 import { AttendancePage } from './pages/me/AttendancePage';
@@ -386,6 +387,21 @@ export const router = createBrowserRouter([
               {
                 element: <RequirePermission resource="sustainability.certificates" action="view" />,
                 children: [{ path: '/sustainability/certificates', element: <CertificatesPage /> }],
+              },
+              // SU4 [SUS §12, §5.5, §4]: volunteering (a linked department opens its opportunities — the API decides),
+              // the plan files and the annual sustainability report.
+              { path: '/sustainability/volunteering/:id', element: <VolunteeringOpportunityPage /> },
+              {
+                element: <RequirePermission resource="sustainability.volunteering" action="view" />,
+                children: [{ path: '/sustainability/volunteering', element: <VolunteeringPage /> }],
+              },
+              {
+                element: <RequirePermission resource="sustainability.plans" action="view" />,
+                children: [{ path: '/sustainability/plans', element: <SustainabilityPlansPage /> }],
+              },
+              {
+                element: <RequirePermission resource="sustainability.reports" action="view" />,
+                children: [{ path: '/sustainability/annual-report', element: <AnnualReportPage /> }],
               },
               // SU3 [SUS §2.2]: partnerships, agreements (the executive approves), grants, leads from Customer Service.
               {

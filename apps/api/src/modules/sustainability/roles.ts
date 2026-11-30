@@ -36,6 +36,10 @@ export const SUSTAINABILITY_ROLES: RoleDefinition[] = [
       { resource: 'sustainability.grants', actions: ['view', 'create'], scope: 'department' },
       { resource: 'sustainability.grants', actions: ['edit'], scope: 'own' },
       { resource: 'sustainability.leads', actions: ['view', 'edit'], scope: 'department' },
+      // SU4 [SUS §13 «إضافة … الفرص التطوعية ومتابعتها»]; the plan files and the annual report are read by the department.
+      { resource: 'sustainability.volunteering', actions: ['view', 'create', 'edit'], scope: 'department' },
+      { resource: 'sustainability.plans', actions: ['view'], scope: 'department' },
+      { resource: 'sustainability.reports', actions: ['view'], scope: 'department' },
       { resource: 'calendar', actions: ['view', 'create', 'edit'], scope: 'own' },
       { resource: 'tasks', actions: ['view', 'create', 'edit'], scope: 'own' },
     ],
@@ -64,6 +68,8 @@ export const SUSTAINABILITY_ROLES: RoleDefinition[] = [
       { resource: 'sustainability.grants', actions: ['view', 'create', 'edit', 'delete'], scope: 'department' },
       { resource: 'sustainability.leads', actions: ['view', 'edit', 'approve'], scope: 'department' },
       { resource: 'tasks', actions: ['view', 'create', 'edit'], scope: 'department' },
+      { resource: 'sustainability.volunteering', actions: ['view', 'create', 'edit', 'delete'], scope: 'department' },
+      { resource: 'sustainability.plans', actions: ['view', 'edit'], scope: 'department' },
       // No write action on revenue exists for any Sustainability role (golden rule 5).
       { resource: 'sustainability.revenue', actions: ['view'], scope: 'department' },
       { resource: 'exports', actions: ['view', 'create'], scope: 'department' },
@@ -89,4 +95,6 @@ export const SUSTAINABILITY_EXECUTIVE_GRANTS: PermissionGrant[] = [
   { resource: 'sustainability.partnerships', actions: ['view'], scope: 'all' },
   { resource: 'sustainability.agreements', actions: ['view', 'approve'], scope: 'all' },
   { resource: 'sustainability.grants', actions: ['view'], scope: 'all' },
+  { resource: 'sustainability.volunteering', actions: ['view'], scope: 'all' },
+  { resource: 'sustainability.plans', actions: ['view'], scope: 'all' },
 ];

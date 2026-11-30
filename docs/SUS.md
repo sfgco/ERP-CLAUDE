@@ -66,3 +66,29 @@ Extra login: `munira@eayni.local` (مدير خدمة العملاء) to refer a 
 30. **Grants** — «المنح والدعم»: four samples (فرصة with a deadline in five days · تم التقديم · مقبولة · مرفوضة) and the total «قيمة المنح والدعم المستقطب — حسب خطاب المنحة». Open the opportunity → «قيد الإعداد» → «تم التقديم» (date, reference, files) → «مقبولة» needs the value **and** the award letter; «مرفوضة» needs a reason. The note under the data says received money is Finance's. [SUS §2.2, §3; Q11]
 31. **Leads from Customer Service** — munira → «إحالة عميل محتمل» → target «التنمية المستدامة والشراكات». ahmed → «الوارد من خدمة العملاء»: «متابعة» → assign to dana (manager only), state, outcome; «تسجيل كجهة» opens the entity form filled from the lead. dana follows hers. [CS §6.8, SUS §13]
 32. **KPIs** — «لوحة مؤشرات الأداء»: «عدد الشراكات الفعالة» = 2 (opens the list filtered «فعالة») and «قيمة المنح والدعم المستقطب» = the accepted sample grant; set a target on either. Reports → «سجل الشراكات والاتفاقيات», «تقارير تقييم الشراكات نصف السنوية», «تقرير المنح والدعم». [SUS §3, §4]
+
+## Walk — SU4 (about 8 minutes)
+
+Extra login: `lama@eayni.local` (موظفة التسويق) — her department is linked to three sample opportunities. The sample has five opportunities (one in every state) and two plan files; **no awareness figure and no target is seeded**.
+
+33. **Volunteering** — ahmed or dana → «التطوع» `/sustainability/volunteering`: the blue note says registration is on the national platform and only counts are kept here. Cards: عدد الفرص التطوعية · عدد المتطوعين · العدد الفعلي للمشاركين · نسبة تحقيق العدد المستهدف · عدد المستفيدين. Filter by year and state (names provisional). [SUS §12; Q8, Q13]
+34. **New opportunity** — «فرصة تطوعية جديدة»: اسم الفرصة، الفكرة والوصف، منصة النشر (+ رقمها ورابطها على المنصة)، تاريخ البداية والنهاية (the duration is computed), العدد المستهدف، الأقسام المرتبطة، النتيجة المتوقعة، المنطقة، الملاحظات، الصور والمرفقات. There is **no box for volunteers' names and none for expenses**. [SUS §12]
+35. **Following it** — open «أسبوع التدوير التطوعي» (قيد التنفيذ): «تسجيل الأعداد والنتائج» → عدد المتطوعين (registered), العدد الفعلي للمشاركين, عدد المستفيدين, النتيجة الفعلية → «مكتملة» (refused until the attended count and the actual result are recorded). «نسبة تحقيق العدد المستهدف» = attended ÷ target. «المصروفات» reads «تأتي من المالية — لا توجد بيانات بعد». Cancel asks for a reason. [SUS §12; Q14, Q19]
+36. **Linked departments** — lama → `/calendar`: the opportunities linked to Marketing appear; opening one shows it read-only. An employee of an unlinked department gets «السجل غير موجود». [SUS §12 «الأقسام المرتبطة»]
+37. **Plan** — «الخطة التشغيلية والاستراتيجية» `/sustainability/plans`: two sample files; ahmed «رفع ملف خطة» for the same plan and year → «الإصدار 2», the first stays readable. «مستهدفات المؤشرات» links to the targets. «عدد المستفيدين من برامج التوعية» → «تسجيل رقم الربع» (period `2026-Q4`, number, source); a second entry for the same quarter keeps the first as history. dana reads, cannot upload or record. [SUS §5.5, §3; Q15, Q16]
+38. **Dashboard, complete** — «لوحة مؤشرات الأداء»: all five cards are live; «عدد المستفيدين من برامج التوعية» = the typed figure + beneficiaries of volunteering in the quarter, with both parts in the note. [SUS §3, §14]
+39. **Annual report** — «تقرير الاستدامة السنوي» `/sustainability/annual-report`: the year's weights by material, impact (or «لم يُعتمد معامل الأثر»), initiatives, partnerships and grants, volunteering and awareness — all computed. ahmed writes «كلمة افتتاحية / أبرز الإنجازات / التحديات / التطلعات» and saves; «صفحة للطباعة (PDF)» opens the report for printing. dana and abdullah read and print; they cannot edit the text. [SUS §4]
+40. **Reports** — «التقارير والأوزان» → «تقارير التصدير»: eleven reports, none «قريباً»; «تقارير التطوع والمستفيدين» carries «المصروفات: من المالية — لا توجد بيانات بعد». [SUS §4, §13]
+41. **Landing page** — `/sustainability`: all six options open; nothing says «قريباً». [SUS §5]
+
+## What waits for the owner
+| Item | Where it shows | Needs |
+|---|---|---|
+| Impact-factor values, units, sources (Q4) | «معاملات الأثر البيئي»: every cell «لم يُعتمد معامل الأثر» | the values per material and indicator |
+| Certificate threshold and wording (Q3) | الإعدادات → «شرط الوزن المعتمد…» empty; certificate text provisional | the number (≤ 200 kg) and the text |
+| KPI targets «حسب الخطة» | every card «لم يُحدد المستهدف» | the plan's targets, entered by the manager |
+| Provisional lists (Q13) | sectors, partnership / grant / volunteering states, review recommendations, partnership kinds (empty) | confirm or correct |
+| Material list beyond «ملابس», «ورق» (Q10) | «قائمة المواد» | the other materials |
+| Expenses of the department (Q19) | volunteering «المصروفات» empty | Finance phase 1 |
+| CSR free-container requests (§7, Q6) | not built | the OPS container registry and a go-ahead |
+| Visual check | every screen above | the owner's walk at desktop and phone width |

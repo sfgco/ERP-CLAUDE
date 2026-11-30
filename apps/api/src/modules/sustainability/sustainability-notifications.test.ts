@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SUS_AGREEMENT_KIND_AR, SUS_GRANT_STATE_AR, SUS_PARTNERSHIP_STATE_AR, DEFAULT_SUS_INDICATORS, DEFAULT_SUS_MATERIALS, SUS_KPIS, SUS_REPORTS, susWeightsFormTitle, NOTIFICATION_TITLES_AR, NOTIFICATION_TYPES, NUMBER_PREFIXES, SETTING_DEFINITIONS, SUS_LANDING_OPTIONS, SUS_REQUEST_STATE_AR } from '@eayni/shared';
+import { SUS_VOLUNTEERING_STATE_AR, createSusVolunteeringSchema, SUS_AGREEMENT_KIND_AR, SUS_GRANT_STATE_AR, SUS_PARTNERSHIP_STATE_AR, DEFAULT_SUS_INDICATORS, DEFAULT_SUS_MATERIALS, SUS_KPIS, SUS_REPORTS, susWeightsFormTitle, NOTIFICATION_TITLES_AR, NOTIFICATION_TYPES, NUMBER_PREFIXES, SETTING_DEFINITIONS, SUS_LANDING_OPTIONS, SUS_REQUEST_STATE_AR } from '@eayni/shared';
 
 /**
  * SUS §13 hygiene «إشعارات تلقائية عند تحويل الطلبات وتحديث حالتها»: every notification the module relies on has a type
@@ -94,6 +94,17 @@ describe('Sustainability notifications and verbatim lists [SUS §5, §6.2, §9, 
     // §7 «غير مفعلة حالياً» (DECISIONS §26 Q6): no CSR model, route or screen exists.
     expect(code).not.toMatch(/SusCsr|csr-requests|csrRequests/);
     for (const r of SUS_REPORTS.filter((x) => x.slice === 'SU3')) expect(code.includes(`'${r.resource}'`), r.resource).toBe(true);
+  });
+
+  it('SU4: volunteering keeps counts only and no expenses input; every report of the spec is registered', () => {
+    expect(Object.values(SUS_VOLUNTEERING_STATE_AR)).toEqual(['مخططة', 'منشورة', 'قيد التنفيذ', 'مكتملة', 'ملغاة']);
+    expect(NUMBER_PREFIXES.susVolunteering).toBe('VOL');
+    // §12 field labels in the spec's words.
+    expect(locale.sus.vol).toMatchObject({ name: 'اسم الفرصة التطوعية', platform: 'منصة النشر', target: 'العدد المستهدف من المتطوعين', actual: 'العدد الفعلي للمشاركين', registered: 'عدد المتطوعين', departments: 'الأقسام المرتبطة', state: 'حالة الفرصة', expected: 'النتيجة المتوقعة', actualResult: 'النتيجة الفعلية', expenses: 'المصروفات', achievement: 'نسبة تحقيق العدد المستهدف' });
+    // Q8, Q19: the create schema has no field for volunteers' identities or for an amount.
+    const keys = Object.keys((createSusVolunteeringSchema as unknown as { _def: { schema: { shape: Record<string, unknown> } } })._def.schema.shape);
+    expect(keys.filter((k) => /name|identity|national|expens|amount|halalas/i.test(k))).toEqual(['nameAr']);
+    for (const r of SUS_REPORTS) expect(code.includes(`'${r.resource}'`), r.resource).toBe(true);
   });
 
   it('prefixes, seeded materials and settings: only what the spec names; provisional lists are flagged', () => {

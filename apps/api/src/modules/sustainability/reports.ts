@@ -3,6 +3,7 @@ import { badRequest } from '../../core/http/errors';
 import { registerExportResource, type ExportField } from '../../core/export/service';
 import { riyadhPeriod } from '../../core/kpi/service';
 import { dayEnd, dayStart, riyadhDay } from './access';
+import { volunteeringRows } from './community.service';
 import { computeImpact } from './impact.service';
 import { SUS_AGREEMENT_KIND_AR, SUS_AGREEMENT_STATE_AR, SUS_GRANT_STATE_AR, SUS_PARTNERSHIP_STATE_AR, type SusAgreementState, type SusGrantState, type SusPartnershipState } from '@eayni/shared';
 import { userNames } from './access';
@@ -164,5 +165,13 @@ export function registerSustainabilityReports(): void {
       const [entities, people] = await Promise.all([entityNames(rows.map((r) => r.funderEntityId)), userNames(rows.map((r) => r.ownerUserId))]);
       return rows.map((g) => ({ number: g.number, programName: g.programName, funderName: entities.get(String(g.funderEntityId)) ?? '', deadline: g.deadline ?? '', stateAr: SUS_GRANT_STATE_AR[g.state as SusGrantState], ownerName: people.get(String(g.ownerUserId)) ?? '', submittedOn: g.application?.submittedOn ?? '', requestedHalalas: g.requestedHalalas ?? '', awardedHalalas: g.awardedHalalas ?? '', decidedOn: g.decidedOn ?? '' }));
     },
+  );
+
+  // «تقارير التطوع والمستفيدين» [SUS §4, §12]: opportunities, volunteers, achievement of the target, beneficiaries, results.
+  register(
+    'sustainability.report.volunteering',
+    [plain('number', 'رقم الفرصة'), plain('nameAr', 'اسم الفرصة التطوعية'), plain('platform', 'منصة النشر'), date('startDate', 'تاريخ البداية'), date('endDate', 'تاريخ النهاية'), plain('durationDays', 'المدة (أيام)'), plain('region', 'المنطقة'), plain('departments', 'الأقسام المرتبطة'), plain('stateAr', 'حالة الفرصة'), plain('targetVolunteers', 'العدد المستهدف من المتطوعين'), plain('registeredVolunteers', 'عدد المتطوعين'), plain('actualParticipants', 'العدد الفعلي للمشاركين'), plain('achievement', 'نسبة تحقيق العدد المستهدف (%)'), plain('beneficiaries', 'عدد المستفيدين'), plain('expectedResult', 'النتيجة المتوقعة'), plain('actualResult', 'النتيجة الفعلية'), plain('expenses', 'المصروفات')],
+    async (f) =>
+      (await volunteeringRows({ year: f.year ?? (f.from ? Number(f.from.slice(0, 4)) : undefined), region: f.region })).map((v) => ({ ...v, departments: v.departmentNames.join('، '), registeredVolunteers: v.registeredVolunteers ?? '', actualParticipants: v.actualParticipants ?? '', achievement: v.achievementBp === null ? '' : v.achievementBp / 100, beneficiaries: v.beneficiaries ?? '', expenses: 'من المالية — لا توجد بيانات بعد' })),
   );
 }

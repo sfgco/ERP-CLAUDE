@@ -14,6 +14,7 @@ import { canReadGrant, grantLabel, grantsValue, runGrantDeadlineJob } from './gr
 import { kpiPeriodMonths, registerKpiProvider } from './impact.service';
 import { activePartnershipsOn, canReadAgreement, canReadPartnership, partnershipLabel, runAgreementExpiryJob, runPartnershipReviewJob } from './partnerships.service';
 import { riyadhDay } from './access';
+import { awarenessBeneficiaries, canReadPlanFile, canReadVolunteering, volunteeringBetween, volunteeringLabel } from './community.service';
 import { SusEntity } from './model';
 import { canReadRequest, requestLabel, scheduledBetween } from './requests.service';
 import { entityNames } from './service';
@@ -67,6 +68,29 @@ export function registerSustainabilityModule(): void {
     const end = riyadhDay(new Date(Math.min(Date.now(), periodBounds(kpiPeriodMonths(period).to).to.getTime() - 1)));
     return { actual: await activePartnershipsOn(end), unit: '', drill: '/sustainability/partnerships?state=active' };
   });
+  // SU4 [SUS §12, §5.5, §3]: volunteering files and links, plan files, the awareness KPI, opportunities on the calendar.
+  registerRecordAccess('sustainability_volunteering', (req, id) => canReadVolunteering(req, id));
+  registerRecordAccess('sustainability_plan', (req) => canReadPlanFile(req));
+  registerRecordResolver('sustainability_volunteering', volunteeringLabel);
+  registerKpiProvider('sus.awareness_beneficiaries', async (period) => {
+    const a = await awarenessBeneficiaries(period);
+    const parts = [a.typed !== null ? `مُدخل: ${a.typed}${a.source ? ` (${a.source})` : ''}` : '', a.fromVolunteering ? `من الفرص التطوعية: ${a.fromVolunteering}` : ''].filter(Boolean);
+    return { actual: a.actual, unit: '', note: parts.join(' · ') || undefined, drill: '/sustainability/plans' };
+  });
+  registerCalendarSource('sustainability_volunteering', async (req, from, to) =>
+    (await volunteeringBetween(req, from, to)).map((v) => ({
+      _id: `sus-volunteering-${v._id}`,
+      title: `${v.number} — فرصة تطوعية: ${v.nameAr}`,
+      type: 'event',
+      status: v.state === 'completed' ? 'done' : 'scheduled',
+      startAt: new Date(`${v.startDate}T00:00:00+03:00`),
+      endAt: new Date(`${v.endDate}T23:59:00+03:00`),
+      allDay: true,
+      readOnly: true as const,
+      location: v.region,
+      link: { type: 'sustainability_volunteering', id: String(v._id), label: v.number },
+    })),
+  );
   registerKpiProvider('sus.grants_value', async (period) => ({ actual: await grantsValue(period), unit: 'halalas', note: 'حسب خطابات المنح', drill: `/sustainability/grants?state=accepted&year=${period}` }));
   // The appointments Operations sets show on the calendar of whoever may open the record [SUS §8, OPS §3].
   registerCalendarSource('sustainability', async (req, from, to) =>

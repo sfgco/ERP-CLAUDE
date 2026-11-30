@@ -12,6 +12,8 @@ import { addReview, agreementAction, createAgreement, createPartnership, saveFea
 import { createGrant, setGrantState } from './modules/sustainability/grants.service';
 import { SusPartnership } from './modules/sustainability/model';
 import { createLead } from './modules/crm/service';
+import { createVolunteering, setVolunteeringState, updateVolunteering, uploadPlan } from './modules/sustainability/community.service';
+import { SusVolunteering } from './modules/sustainability/model';
 import { createEntity } from './modules/sustainability/service';
 import { createDestruction, createInitiative, requestAction, requestContainer } from './modules/sustainability/requests.service';
 
@@ -22,9 +24,9 @@ import { createDestruction, createInitiative, requestAction, requestContainer } 
  * real data. **Every name is invented** (public repository rule): no real partner, donor or government entity.
  * People come from seedHr: the manager and a member of «التنمية المستدامة والشراكات», the manager and a member of «التشغيل».
  */
-export async function seedSustainability(): Promise<{ entities: number; initiatives: number; destruction: number; su2: number; su3: number }> {
+export async function seedSustainability(): Promise<{ entities: number; initiatives: number; destruction: number; su2: number; su3: number; su4: number }> {
   const base = await seedSu1();
-  return { ...base, su2: await seedSu2(), su3: await seedSu3() };
+  return { ...base, su2: await seedSu2(), su3: await seedSu3(), su4: await seedSu4() };
 }
 
 async function seedSu1(): Promise<{ entities: number; initiatives: number; destruction: number }> {
@@ -220,4 +222,46 @@ async function seedSu3(): Promise<number> {
   const agent = cs ? await User.findOne({ departmentId: cs._id, status: 'active', deletedAt: null }) : null;
   if (agent) await createLead(await reqOf(agent), { customerName: 'جهة مهتمة تجريبية ٥', contactName: 'مسؤول تجريبي ٥', phone: '0500000005', interest: 'مبادرة لجمع الملابس في مقر الجهة', channel: 'الهاتف الموحد', targetDepartment: 'sustainability', attachmentIds: [] });
   return 6;
+}
+
+/**
+ * SU4 samples [SUS §12, §5.5]: volunteering opportunities in every state (counts only — no volunteer data) and the two
+ * plan files. **No awareness figure and no target is seeded**: the manager enters them from the approved plan.
+ */
+async function seedSu4(): Promise<number> {
+  if (await SusVolunteering.countDocuments()) return 0;
+  const [sus, marketing, ops] = await Promise.all(['sustainability', 'marketing', 'ops'].map((code) => Department.findOne({ code })));
+  if (!sus) return 0;
+  const members = await User.find({ departmentId: sus._id, status: 'active', deletedAt: null }).sort({ createdAt: 1 });
+  const manager = members.find((u) => (u.roles as RoleAssignment[]).some((r) => r.role === 'department_manager'));
+  const staff = members.find((u) => u !== manager);
+  if (!manager || !staff) return 0;
+  const reqOf = async (u: InstanceType<typeof User>): Promise<AuthedRequest> => {
+    const deptId = u.departmentId ? String(u.departmentId) : undefined;
+    return { auth: { user: u, roleCodes: await roleCodesOf(u.roles as RoleAssignment[], deptId), ip: '', userAgent: 'seed', requestId: 'seed', session: {} as never }, authz: { resource: 'sustainability.volunteering', action: 'view', scope: 'all', departmentIds: [] }, ip: '127.0.0.1', headers: {} } as unknown as AuthedRequest;
+  };
+  const [asManager, asStaff] = await Promise.all([reqOf(manager), reqOf(staff)]);
+  const day = (offset: number) => riyadhDate(new Date(Date.now() + offset * 86_400_000));
+  const linked = [marketing, ops].filter(Boolean).map((d) => String(d!._id));
+  const make = async (nameAr: string, start: number, days: number, targetVolunteers: number, region: string, departmentIds: string[] = []) =>
+    (await createVolunteering(asStaff, { nameAr, idea: 'مشاركة المتطوعين في فرز المواد وتوعية الزوار (بيانات تجريبية).', description: undefined, platform: 'المنصة الوطنية للعمل التطوعي', platformReference: `DEMO-${Math.abs(start)}`, platformUrl: undefined, startDate: day(start), endDate: day(start + days - 1), targetVolunteers, departmentIds, expectedResult: 'فرز المواد المستلمة وتوعية المشاركين', region, notes: undefined, attachmentIds: [] }))._id;
+  await make('يوم تطوعي لفرز الملابس — قادم', 20, 1, 25, 'الرياض', linked); // مخططة
+  const published = await make('حملة توعية في المدارس', 10, 3, 40, 'مكة المكرمة', linked.slice(0, 1));
+  await setVolunteeringState(asStaff, published, { state: 'published' });
+  await updateVolunteering(asStaff, published, { registeredVolunteers: 31 });
+  const running = await make('أسبوع التدوير التطوعي', -1, 5, 30, 'المنطقة الشرقية', linked);
+  await setVolunteeringState(asStaff, running, { state: 'in_progress' });
+  await updateVolunteering(asStaff, running, { registeredVolunteers: 28 });
+  const done = await make('يوم تطوعي لفرز الملابس', -40, 1, 20, 'الرياض', linked);
+  await setVolunteeringState(asStaff, done, { state: 'in_progress' });
+  await updateVolunteering(asStaff, done, { registeredVolunteers: 24, actualParticipants: 18, actualResult: 'فُرز نحو 1.5 طن من الملابس (بيانات تجريبية).', beneficiaries: 120 });
+  await setVolunteeringState(asStaff, done, { state: 'completed' });
+  const cancelled = await make('فرصة ملغاة', 5, 1, 15, 'القصيم');
+  await setVolunteeringState(asManager, cancelled, { state: 'cancelled', note: 'اعتذار الجهة المستضيفة' });
+
+  const year = Number(day(0).slice(0, 4));
+  const file = async (name: string) => String((await Attachment.create({ key: `seed/sustainability-plan-${Date.now()}-${name}.pdf`, originalName: `${name}.pdf`, mimeType: 'application/pdf', size: 2048, status: 'uploaded', uploadedBy: manager._id, uploadedAt: new Date() }))._id);
+  await uploadPlan(asManager, { kind: 'operating', title: `الخطة التشغيلية ${year} (ملف تجريبي)`, fromYear: year, toYear: year, fileAttachmentId: await file('operating') });
+  await uploadPlan(asManager, { kind: 'strategic', title: 'الخطة الاستراتيجية (ملف تجريبي)', fromYear: year, toYear: year + 4, fileAttachmentId: await file('strategic') });
+  return 7;
 }
