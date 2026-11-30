@@ -27,6 +27,17 @@ import { FINANCE_INVOICE_GRANTS, registerFinanceModule } from './modules/finance
 import { ensureDefaultTags } from './core/tags/service';
 import { DEFAULT_SALES_TAGS } from '@eayni/shared';
 import { CORE_ROLES } from './core/rbac/defaults';
+import {
+  MARKETING_EXECUTIVE_GRANTS,
+  MARKETING_ROLES,
+  MARKETING_WORKFLOWS,
+  ensureMarketingMetrics,
+  registerMarketingModule,
+} from './modules/marketing';
+import { runPrepReminders } from './core/calendar/jobs';
+import { canAccessEvent } from './core/calendar/service';
+import { registerRecordResolver } from './core/records/resolvers';
+import { CalendarEvent } from './core/calendar/model';
 
 let jobsRegistered = false;
 /**
@@ -43,6 +54,18 @@ export function registerModules(): void {
   // Department discussions [SAL §10.3]: files on a discussion follow the discussion's circle.
   registerRecordAccess('discussion', (req, id) => canAccessDiscussion(req, id));
   registerJob('calendar.reminders', (now) => runEventReminders(now), 'frequent');
+  // Shared calendar [MKT §9]: the preparation-start reminder; files and linked tasks hang on the event.
+  registerJob('calendar.prep_reminders', (now) => runPrepReminders(now), 'frequent');
+  registerRecordAccess('calendar_event', (req, id) => canAccessEvent(req, id));
+  registerRecordResolver('calendar_event', async (idOrNumber) => {
+    const ev = await CalendarEvent.findOne({
+      deletedAt: null,
+      $or: [...(/^[0-9a-f]{24}$/i.test(idOrNumber) ? [{ _id: idOrNumber }] : []), { number: idOrNumber.toUpperCase() }],
+    })
+      .select('number title')
+      .lean();
+    return ev ? { id: String(ev._id), label: `${ev.number} — ${ev.title}` } : null;
+  });
   registerJob('documents.expiry', (now) => runDocumentExpiryAlerts(now), 'daily');
   registerJob('outbox.retention', (now) => purgeDeliveredEvents(now), 'daily'); // review G8
   registerHrModule();
@@ -51,6 +74,7 @@ export function registerModules(): void {
   registerCrmModule();
   registerSalesModule();
   registerFinanceModule();
+  registerMarketingModule();
   // KPI registry (CLAUDE.md "KPI framework"): the codes an HR goal may point at [HR §3.7 «ربط الأهداف بمؤشرات أداء القسم»].
   registerKpiDefinitions([
     ...SALES_KPI_CODES.map((code) => ({ code, nameAr: SALES_KPI_AR[code], unit: code === 'sales.revenue' ? ('halalas' as const) : code === 'sales.tons_sold' ? ('kg' as const) : code === 'sales.avg_collection_days' ? ('days' as const) : ('bp' as const), direction: code === 'sales.avg_collection_days' ? ('lower' as const) : ('higher' as const), module: 'sales' })),
@@ -89,10 +113,15 @@ export async function ensureBaseline(): Promise<void> {
   const coreWithFinance = CORE_ROLES.map((r) =>
     r.code === 'finance_staff' || r.code === 'finance_manager'
       ? { ...r, grants: [...r.grants, ...FINANCE_INVOICE_GRANTS, ...HR_FINANCE_GRANTS(r.code)] }
-      : r,
+      : // «الإدارة العليا: الاطلاع على الخطط والتقارير ومؤشرات الأداء واعتماد الخطط» [MKT §14].
+        r.code === 'executive'
+        ? { ...r, grants: [...r.grants, ...MARKETING_EXECUTIVE_GRANTS] }
+        : r,
   );
-  await ensureCoreRoles([...coreWithFinance, ...SALES_ROLES]);
-  for (const def of [...DEFAULT_WORKFLOWS, ...SALES_WORKFLOWS, ...HR_WORKFLOWS]) await ensureWorkflow(def);
+  await ensureCoreRoles([...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES]);
+  for (const def of [...DEFAULT_WORKFLOWS, ...SALES_WORKFLOWS, ...HR_WORKFLOWS, ...MARKETING_WORKFLOWS])
+    await ensureWorkflow(def);
+  await ensureMarketingMetrics(); // the fields of MKT §12.1 and the KPIs of MKT §4
   await ensureDefaultTags('sales', DEFAULT_SALES_TAGS); // [SAL §10.4]
   await backfillIdentityHashes();
 }

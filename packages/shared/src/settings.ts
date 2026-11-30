@@ -5,6 +5,14 @@ import { DEFAULT_REPORT_TYPES, reportTypesSchema } from './schemas/hrReports';
 import { DEFAULT_ORGANIZATION_TYPES } from './schemas/crm';
 import { DEFAULT_FACILITY_SIZES, DEFAULT_LOSS_REASONS } from './schemas/sales';
 import { SALES_LIST_KEYS } from './schemas/salesRequests';
+import {
+  DEFAULT_MKT_CAMPAIGN_KINDS,
+  DEFAULT_MKT_CONTRACT_KINDS,
+  DEFAULT_MKT_EVENT_KINDS,
+  DEFAULT_MKT_PLATFORMS,
+  DEFAULT_MKT_PREP_STATUSES,
+  DEFAULT_MKT_SHARED_CALENDAR_DEPARTMENTS,
+} from './schemas/marketing';
 import { DEFAULT_QUOTE_REJECTION_REASONS } from './schemas/salesPricing';
 import {
   DEFAULT_APPRAISAL_POLICY,
@@ -40,7 +48,7 @@ export interface SettingDefinition<T = unknown> {
   key: string;
   labelAr: string;
   descriptionAr?: string;
-  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales';
+  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing';
   schema: z.ZodType<T>;
   default: T;
   /**
@@ -638,6 +646,73 @@ export const SETTING_DEFINITIONS = {
     group: 'notifications',
     schema: z.number().int().min(0),
     default: 1,
+  }),
+  // ---- Marketing [MKT §2, §7.1, §9, §12.1; DECISIONS §25 Q10, Q14, Q15]
+  'marketing.platforms': def({
+    key: 'marketing.platforms',
+    labelAr: 'المنصات التسويقية',
+    descriptionAr: 'Instagram، X، TikTok، Snapchat وغيرها [MKT §12.1]؛ يضيف مدير التسويق ما يلزم',
+    group: 'marketing',
+    schema: z.array(z.string().trim().min(1).max(60)).min(1).max(40),
+    default: DEFAULT_MKT_PLATFORMS,
+  }),
+  'marketing.campaignKinds': def({
+    key: 'marketing.campaignKinds',
+    labelAr: 'أنواع الحملات',
+    descriptionAr: 'الرقمية والميدانية والتوعوية [MKT §2.3]',
+    group: 'marketing',
+    schema: z.array(z.string().trim().min(1).max(60)).min(1).max(40),
+    default: DEFAULT_MKT_CAMPAIGN_KINDS,
+  }),
+  'marketing.contractKinds': def({
+    key: 'marketing.contractKinds',
+    labelAr: 'أنواع عقود التعاون',
+    descriptionAr: 'عقود المؤثرين والمشاهير والجهات المتعاونة [MKT §7.1]',
+    group: 'marketing',
+    schema: z.array(z.string().trim().min(1).max(60)).min(1).max(40),
+    default: DEFAULT_MKT_CONTRACT_KINDS,
+  }),
+  'marketing.extraContentTypes': def({
+    key: 'marketing.extraContentTypes',
+    labelAr: 'أنواع محتوى إضافية',
+    descriptionAr: 'تضاف إلى الأنواع الأربعة: منشور، صورة، فيديو، ريلز [MKT §4، §15.9]',
+    group: 'marketing',
+    schema: z.array(z.string().trim().min(1).max(60)).max(40),
+    default: [] as string[],
+  }),
+  'marketing.eventKinds': def({
+    key: 'marketing.eventKinds',
+    labelAr: 'أنواع المناسبات في التقويم المشترك',
+    descriptionAr: 'قائمة مؤقتة مأخوذة من غرض التقويم المشترك [MKT §9]؛ تُعتمد من المالك',
+    group: 'marketing',
+    schema: z.array(z.string().trim().min(1).max(80)).min(1).max(40),
+    default: DEFAULT_MKT_EVENT_KINDS,
+    provisional: true,
+  }),
+  'marketing.prepStatuses': def({
+    key: 'marketing.prepStatuses',
+    labelAr: 'حالات التجهيز للمناسبات',
+    descriptionAr: 'لم تحدد الوثيقة قيمًا لحالة التجهيز [MKT §9]؛ قائمة مؤقتة حتى الاعتماد',
+    group: 'marketing',
+    schema: z.array(z.string().trim().min(1).max(80)).min(1).max(20),
+    default: DEFAULT_MKT_PREP_STATUSES,
+    provisional: true,
+  }),
+  'marketing.sharedCalendarDepartments': def({
+    key: 'marketing.sharedCalendarDepartments',
+    labelAr: 'أقسام التقويم المشترك (رموز الأقسام)',
+    descriptionAr: 'التسويق والمبيعات والتنمية [MKT §9]؛ «التنمية» = التنمية المستدامة والشراكات (DECISIONS §25)',
+    group: 'marketing',
+    schema: z.array(z.string().trim().min(1).max(40)).min(1).max(10),
+    default: DEFAULT_MKT_SHARED_CALENDAR_DEPARTMENTS,
+  }),
+  'marketing.campaignReportDays': def({
+    key: 'marketing.campaignReportDays',
+    labelAr: 'مهلة التقرير التحليلي للحملة (أيام تقويمية)',
+    descriptionAr: 'إعداد تقرير تحليلي خلال 7 أيام من تاريخ انتهاء الحملة [MKT §2.6]',
+    group: 'marketing',
+    schema: z.number().int().min(1).max(60),
+    default: 7,
   }),
   'documents.expiryAlertOffsetsDays': def({
     key: 'documents.expiryAlertOffsetsDays',

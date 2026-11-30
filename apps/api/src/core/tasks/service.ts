@@ -1,7 +1,7 @@
 import type { ClientSession, FilterQuery } from 'mongoose';
 import { OPEN_TASK_STATUSES, type CreateTaskInput, type TaskStatus } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../http/errors';
-import { actorFrom, type Actor, type AuthedRequest } from '../http/context';
+import { SYSTEM_ACTOR, actorFrom, type Actor, type AuthedRequest } from '../http/context';
 import { recordAudit } from '../audit/service';
 import { nextNumber } from '../numbering/service';
 import { notify } from '../notifications/service';
@@ -487,4 +487,38 @@ export function registerTaskAccess(): void {
     );
     return !!(await Task.exists({ _id: id, deletedAt: null, ...scope }));
   });
+}
+
+/**
+ * A task raised by the system itself (a scheduled job), e.g. the analytical report of a campaign that just ended
+ * [MKT §2.6]. Same store, numbering, history and notification as a task a person creates; the assigner is the
+ * employee the owning module names (the department manager), because a task always has one [EP §10].
+ */
+export async function createSystemTask(input: {
+  title: string;
+  description?: string;
+  assigneeId: string;
+  assignerId: string;
+  departmentId: string;
+  priority?: 'low' | 'medium' | 'high' | 'urgent';
+  dueAt?: Date;
+  source?: { type: string; id: string; label?: string };
+}) {
+  const task = await withTransaction(async (session) => {
+    const [doc] = await Task.create(
+      [{ ...input, priority: input.priority ?? 'medium', number: await nextNumber('task', session) }],
+      { session },
+    );
+    return doc;
+  });
+  await logEvent(task, 'created', SYSTEM_ACTOR, { toStatus: 'new', toAssigneeId: task.assigneeId });
+  await recordAudit(SYSTEM_ACTOR, { action: 'create', resource: 'tasks', resourceId: String(task._id), after: task });
+  await notify({
+    userIds: [input.assigneeId],
+    type: 'task.assigned',
+    bodyAr: label(task),
+    link: link(task),
+    data: { taskId: String(task._id) },
+  });
+  return task;
 }

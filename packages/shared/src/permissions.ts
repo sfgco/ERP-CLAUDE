@@ -79,6 +79,8 @@ export interface RoleAssignment {
  */
 export const DEPARTMENT_MANAGER_IMPLIED_ROLES: Record<string, string> = {
   sales: 'sales_manager',
+  // M1 [MKT §14, DECISIONS §25]: the manager of the Marketing department is «مدير التسويق».
+  marketing: 'marketing_manager',
 };
 
 /**
@@ -87,6 +89,8 @@ export const DEPARTMENT_MANAGER_IMPLIED_ROLES: Record<string, string> = {
  */
 export const DEPARTMENT_MEMBER_IMPLIED_ROLES: Record<string, string> = {
   sales: 'sales_rep',
+  // M1 [MKT §14]: every member of the Marketing department is «موظف التسويق».
+  marketing: 'marketing_staff',
   // H3b [HR §3.10.6]: anyone in the IT department works the thin offboarding queue (accounts, assets) — IT §7.3.
   it: 'it_staff',
 };
@@ -147,6 +151,8 @@ export const SENSITIVE_FIELDS_BY_RESOURCE: Record<string, readonly string[]> = {
   'hr.recruitment': ['salaryRange', 'identityNumber'],
   'hr.offers': ['basicSalaryHalalas', 'allowances'],
   'hr.offboarding': ['settlement'],
+  // M1 [MKT §7.1, §15.11; MARKETING_PLAN §5]: where a platform login is kept and who holds its second factor.
+  'marketing.accounts': ['credentialLocation', 'twoFactorHolderUserId', 'recoveryOwner'],
 };
 
 export const TEAM_LEAD_GRANTS: PermissionGrant[] = [

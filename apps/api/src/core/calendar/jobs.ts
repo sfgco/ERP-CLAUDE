@@ -1,5 +1,6 @@
 import { notify } from '../notifications/service';
 import { CalendarEvent } from './model';
+import { sharedEventAudience } from './service';
 
 /** Reminders before events [EP §13.10, §15.5]. Each reminder offset fires once. */
 export async function runEventReminders(now = new Date()): Promise<number> {
@@ -14,7 +15,8 @@ export async function runEventReminders(now = new Date()): Promise<number> {
     const minutesLeft = (ev.startAt.getTime() - now.getTime()) / 60_000;
     for (const m of ev.reminderMinutes) {
       if (minutesLeft <= m && !ev.remindersSent.includes(m)) {
-        const ids = [String(ev.ownerId), ...ev.participantIds.map(String)];
+        // A shared event also reminds the managers of its departments [MKT §9 «إرسال إشعارات قبل موعد المناسبة»].
+        const ids = ev.shared ? await sharedEventAudience(ev) : [String(ev.ownerId), ...ev.participantIds.map(String)];
         await notify({
           userIds: ids,
           type: 'meeting.reminder',
@@ -26,6 +28,34 @@ export async function runEventReminders(now = new Date()): Promise<number> {
       }
     }
     if (ev.isModified()) await ev.save();
+  }
+  return sent;
+}
+
+/**
+ * «تاريخ بدء التجهيز» [MKT §9]: when the preparation date of a shared event arrives, the responsible department's
+ * managers, the organizer and the responsible employees are told once (conditional claim on `prepNotifiedAt`).
+ */
+export async function runPrepReminders(now = new Date()): Promise<number> {
+  const events = await CalendarEvent.find({
+    deletedAt: null,
+    shared: true,
+    status: { $in: ['scheduled', 'rescheduled'] },
+    prepStartAt: { $ne: null, $lte: now },
+    prepNotifiedAt: null,
+    startAt: { $gt: now },
+  });
+  let sent = 0;
+  for (const ev of events) {
+    const claimed = await CalendarEvent.updateOne({ _id: ev._id, prepNotifiedAt: null }, { $set: { prepNotifiedAt: now } });
+    if (!claimed.modifiedCount) continue;
+    await notify({
+      userIds: await sharedEventAudience(ev, { responsibleOnly: true }),
+      type: 'calendar.shared_event.prep_due',
+      bodyAr: `${ev.title}${ev.prepRequirements ? ` — ${ev.prepRequirements.slice(0, 160)}` : ''}`,
+      link: `/calendar?event=${ev._id}`,
+    });
+    sent++;
   }
   return sent;
 }

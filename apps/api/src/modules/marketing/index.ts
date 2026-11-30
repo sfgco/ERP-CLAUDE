@@ -1,0 +1,62 @@
+import { MKT_BUILTIN_METRICS, MKT_KPI_CODE } from '@eayni/shared';
+import { registerRecordAccess } from '../../core/access/registry';
+import { registerJob } from '../../core/jobs/registry';
+import { registerKpiDefinitions } from '../../core/kpi/registry';
+import { registerRecordResolver } from '../../core/records/resolvers';
+import { registerTaskSourceResolver } from '../../core/tasks/service';
+import { registerExpiryRecipients } from '../../core/documents/service';
+import { canOnProject, marketingManagerUserIds, perm } from './access';
+import { MktCampaign, MktPlan, MktProject } from './model';
+import { registerMarketingReports } from './reports';
+import { runCampaignReportJob } from './service';
+
+export { MARKETING_EXECUTIVE_GRANTS, MARKETING_ROLES } from './roles';
+export { MARKETING_WORKFLOWS } from './workflows';
+export { ensureMarketingMetrics } from './analysis.service';
+
+const byIdOrNumber = (idOrNumber: string) => ({
+  deletedAt: null,
+  $or: [...(/^[0-9a-f]{24}$/i.test(idOrNumber) ? [{ _id: idOrNumber }] : []), { number: idOrNumber.toUpperCase() }],
+});
+
+let registered = false;
+/** Wire the Marketing module into the platform (record access, task links, KPI registry, jobs, reports). Idempotent. */
+export function registerMarketingModule(): void {
+  if (registered) return;
+  registered = true;
+  // Files and documents of a project follow the project FILE (owner, members, manager, all-scope readers) — Q13.
+  registerRecordAccess('marketing_project', async (req, id) => {
+    const p = /^[0-9a-f]{24}$/i.test(id) ? await MktProject.findOne({ _id: id, deletedAt: null }).lean() : null;
+    return !!p && canOnProject(req, 'marketing.projects.file', 'view', p);
+  });
+  registerRecordAccess('marketing_campaign', async (req, id) => {
+    const c = /^[0-9a-f]{24}$/i.test(id) ? await MktCampaign.findOne({ _id: id, deletedAt: null }).select('projectId').lean() : null;
+    const p = c ? await MktProject.findOne({ _id: c.projectId, deletedAt: null }).lean() : null;
+    return !!p && canOnProject(req, 'marketing.campaigns', 'view', p);
+  });
+  registerRecordAccess('marketing_plan', async (req, id) => !!(await perm(req, 'marketing.plans', 'view')) && /^[0-9a-f]{24}$/i.test(id) && !!(await MktPlan.exists({ _id: id, deletedAt: null })));
+  // «إمكانية ربط المهمة بمشروع أو حملة» [MKT §11]: tasks and calendar events link to a project or a campaign.
+  const resolveProject = async (idOrNumber: string) => {
+    const p = await MktProject.findOne(byIdOrNumber(idOrNumber)).select('number nameAr').lean();
+    return p ? { id: String(p._id), label: `${p.number} — ${p.nameAr}` } : null;
+  };
+  const resolveCampaign = async (idOrNumber: string) => {
+    const c = await MktCampaign.findOne(byIdOrNumber(idOrNumber)).select('number nameAr').lean();
+    return c ? { id: String(c._id), label: `${c.number} — ${c.nameAr}` } : null;
+  };
+  registerRecordResolver('marketing_project', resolveProject);
+  registerTaskSourceResolver('marketing_project', resolveProject);
+  registerRecordResolver('marketing_campaign', resolveCampaign);
+  registerTaskSourceResolver('marketing_campaign', resolveCampaign);
+  // Contract expiry alerts (core documents job) go to the project owner and the Marketing managers.
+  registerExpiryRecipients('marketing_project', async (ownerId) => {
+    const p = /^[0-9a-f]{24}$/i.test(ownerId) ? await MktProject.findOne({ _id: ownerId, deletedAt: null }).select('ownerUserId').lean() : null;
+    return p ? [...new Set([String(p.ownerUserId), ...(await marketingManagerUserIds())])] : [];
+  });
+  // The KPIs of MKT §4 in the core registry, so an HR goal may point at one [HR §3.7].
+  registerKpiDefinitions(
+    MKT_BUILTIN_METRICS.filter((m) => m.kpi).map((m) => ({ code: MKT_KPI_CODE(m.code), nameAr: m.nameAr, unit: m.unit === 'bp' ? ('bp' as const) : m.unit === 'halalas' ? ('halalas' as const) : ('count' as const), direction: m.direction, module: 'marketing' })),
+  );
+  registerMarketingReports();
+  registerJob('marketing.campaigns.reports', (now) => runCampaignReportJob(now), 'daily');
+}

@@ -1,0 +1,159 @@
+import { Router, type RequestHandler } from 'express';
+import { z } from 'zod';
+import {
+  MKT_DOCUMENT_TYPES,
+  createMktCampaignSchema,
+  createMktContentSchema,
+  createMktMetricSchema,
+  createMktPlanSchema,
+  createMktProjectSchema,
+  importMktActualsSchema,
+  listMktCampaignsQuerySchema,
+  listMktContentQuerySchema,
+  listMktPlansQuerySchema,
+  listMktProjectsQuerySchema,
+  listMktTargetsQuerySchema,
+  mktAnalysisFormSchema,
+  mktAnalysisNoteSchema,
+  mktAnalysisQuerySchema,
+  mktCampaignReportSchema,
+  mktCampaignStateSchema,
+  mktContractSchema,
+  mktDashboardQuerySchema,
+  mktPlanDecisionSchema,
+  mktPlanItemStatusSchema,
+  mktPlatformAccountSchema,
+  mktProjectStateSchema,
+  objectIdSchema,
+  publishMktContentSchema,
+  recordMktActualSchema,
+  setMktTargetSchema,
+  updateMktCampaignSchema,
+  updateMktMetricSchema,
+  updateMktPlanSchema,
+  updateMktProjectSchema,
+  withdrawMktTargetSchema,
+} from '@eayni/shared';
+import { asyncHandler } from '../../core/http/async';
+import { validate } from '../../core/http/validate';
+import type { AuthedRequest } from '../../core/http/context';
+import { requireAuth } from '../../core/auth/middleware';
+import { authorize } from '../../core/rbac/authorize';
+import type { Action } from '@eayni/shared';
+import * as svc from './service';
+import * as plans from './plans.service';
+import * as analysis from './analysis.service';
+import { MARKETING_REPORT_RESOURCES } from './reports';
+
+/**
+ * Marketing API [MKT] — slice M1, mounted at `/api/v1/marketing`. `authorize` checks that the caller holds the
+ * resource × action at all; the services narrow it to the project (owner, member, department) — golden rule 1.
+ */
+export const marketingRouter = Router();
+
+type Handler = (req: AuthedRequest) => Promise<unknown>;
+const guard = (resource: string, action: Action): RequestHandler[] => [requireAuth(), authorize(resource, action)];
+const json = (fn: Handler, status = 200): RequestHandler =>
+  asyncHandler(async (req, res) => {
+    const out = await fn(req as AuthedRequest);
+    if (out === undefined) res.status(204).end();
+    else res.status(status).json(out);
+  });
+const r = marketingRouter;
+
+// ---- Landing, meta, lists ----------------------------------------------------------------------
+r.get('/home', ...guard('marketing.projects', 'view'), json((req) => svc.marketingHome(req)));
+r.get('/meta', ...guard('marketing.projects', 'view'), json((req) => svc.marketingMeta(req)));
+r.put(
+  '/lists/:key',
+  ...guard('marketing.lists', 'edit'),
+  validate(z.object({ values: z.array(z.string().trim().min(1).max(80)).max(40) }).strict()),
+  json((req) => svc.setMarketingList(req, req.params.key, req.body.values)),
+);
+
+// ---- Projects [MKT §7] --------------------------------------------------------------------------
+r.get('/projects', ...guard('marketing.projects', 'view'), validate(listMktProjectsQuerySchema, 'query'), json((req) => svc.listProjects(req, req.query as never)));
+r.post('/projects', ...guard('marketing.projects', 'create'), validate(createMktProjectSchema), json((req) => svc.createProject(req, req.body), 201));
+r.get('/projects/:id', ...guard('marketing.projects', 'view'), json((req) => svc.getProject(req, req.params.id)));
+r.patch('/projects/:id', ...guard('marketing.projects.file', 'edit'), validate(updateMktProjectSchema), json((req) => svc.updateProject(req, req.params.id, req.body)));
+r.post('/projects/:id/state', ...guard('marketing.projects', 'edit'), validate(mktProjectStateSchema), json((req) => svc.setProjectState(req, req.params.id, req.body)));
+r.delete('/projects/:id', ...guard('marketing.projects', 'delete'), json(async (req) => void (await svc.deleteProject(req, req.params.id))));
+r.get('/projects/:id/history', ...guard('marketing.projects.file', 'view'), json((req) => svc.projectHistory(req, req.params.id)));
+
+// Documents of the project file [MKT §6.2–6.5, §7.1]
+r.get('/projects/:id/documents', ...guard('marketing.projects.file', 'view'), json((req) => svc.listProjectDocuments(req, req.params.id, req.query.includeOld === 'true')));
+r.post(
+  '/projects/:id/documents',
+  ...guard('marketing.projects.file', 'edit'),
+  validate(
+    z
+      .object({ type: z.enum(MKT_DOCUMENT_TYPES), titleAr: z.string().trim().min(2).max(200), attachmentId: objectIdSchema, issueDate: z.coerce.date().optional(), expiryDate: z.coerce.date().nullable().optional() })
+      .strict(),
+  ),
+  json((req) => svc.addProjectDocument(req, req.params.id, req.body), 201),
+);
+r.delete('/projects/:id/documents/:documentId', ...guard('marketing.projects', 'edit'), json(async (req) => void (await svc.deleteProjectDocument(req, req.params.id, req.params.documentId))));
+
+// Platform accounts — no password is accepted or stored [MKT §7.1, §15.11; DECISIONS §25 Q1]
+r.get('/projects/:id/accounts', ...guard('marketing.accounts', 'view'), json((req) => svc.listAccounts(req, req.params.id)));
+r.post('/projects/:id/accounts', ...guard('marketing.accounts', 'create'), validate(mktPlatformAccountSchema), json((req) => svc.saveAccount(req, req.params.id, req.body), 201));
+r.put('/projects/:id/accounts/:accountId', ...guard('marketing.accounts', 'edit'), validate(mktPlatformAccountSchema), json((req) => svc.saveAccount(req, req.params.id, req.body, req.params.accountId)));
+r.delete('/projects/:id/accounts/:accountId', ...guard('marketing.accounts', 'delete'), json(async (req) => void (await svc.deleteAccount(req, req.params.id, req.params.accountId))));
+
+// Collaboration contracts [MKT §6.3, §7.1]
+r.get('/projects/:id/contracts', ...guard('marketing.contracts', 'view'), json((req) => svc.listContracts(req, req.params.id)));
+r.post('/projects/:id/contracts', ...guard('marketing.contracts', 'create'), validate(mktContractSchema), json((req) => svc.addContract(req, req.params.id, req.body), 201));
+r.delete('/projects/:id/contracts/:contractId', ...guard('marketing.contracts', 'delete'), json(async (req) => void (await svc.deleteContract(req, req.params.id, req.params.contractId))));
+
+// «التقارير والتحليل» of a project [MKT §12]
+r.get('/projects/:id/analysis', ...guard('marketing.analysis', 'view'), validate(mktAnalysisQuerySchema, 'query'), json((req) => analysis.projectAnalysis(req, req.params.id, req.query as never)));
+r.put('/projects/:id/analysis/form', ...guard('marketing.analysis', 'edit'), validate(mktAnalysisFormSchema), json((req) => analysis.saveAnalysisForm(req, req.params.id, req.body.metricCodes)));
+r.post('/projects/:id/analysis/notes', ...guard('marketing.analysis', 'create'), validate(mktAnalysisNoteSchema), json((req) => analysis.saveAnalysisNote(req, req.params.id, req.body), 201));
+r.get(
+  '/projects/:id/analysis/entries',
+  ...guard('marketing.analysis', 'view'),
+  validate(z.object({ period: z.string().regex(/^\d{4}-\d{2}$/), metricCode: z.string().min(1), campaignId: objectIdSchema.optional(), platform: z.string().optional() }), 'query'),
+  json((req) => analysis.actualEntries(req, req.params.id, req.query as never)),
+);
+
+// ---- Campaigns [MKT §2.3, §2.6] ------------------------------------------------------------------
+r.get('/campaigns', ...guard('marketing.campaigns', 'view'), validate(listMktCampaignsQuerySchema, 'query'), json((req) => svc.listCampaigns(req, req.query as never)));
+r.post('/campaigns', ...guard('marketing.campaigns', 'create'), validate(createMktCampaignSchema), json((req) => svc.createCampaign(req, req.body), 201));
+r.get('/campaigns/:id', ...guard('marketing.campaigns', 'view'), json((req) => svc.getCampaign(req, req.params.id)));
+r.patch('/campaigns/:id', ...guard('marketing.campaigns', 'edit'), validate(updateMktCampaignSchema), json((req) => svc.updateCampaign(req, req.params.id, req.body)));
+r.post('/campaigns/:id/state', ...guard('marketing.campaigns', 'edit'), validate(mktCampaignStateSchema), json((req) => svc.setCampaignState(req, req.params.id, req.body)));
+r.post('/campaigns/:id/report', ...guard('marketing.campaigns', 'edit'), validate(mktCampaignReportSchema), json((req) => svc.submitCampaignReport(req, req.params.id, req.body)));
+
+// ---- Plans [MKT §2.1, §6.5–6.6] -------------------------------------------------------------------
+r.get('/plans', ...guard('marketing.plans', 'view'), validate(listMktPlansQuerySchema, 'query'), json((req) => plans.listPlans(req, req.query as never)));
+r.post('/plans', ...guard('marketing.plans', 'create'), validate(createMktPlanSchema), json((req) => plans.createPlan(req, req.body), 201));
+r.get('/plans/:id', ...guard('marketing.plans', 'view'), json((req) => plans.getPlan(req, req.params.id)));
+r.patch('/plans/:id', ...guard('marketing.plans', 'edit'), validate(updateMktPlanSchema), json((req) => plans.updatePlan(req, req.params.id, req.body)));
+r.post('/plans/:id/submit', ...guard('marketing.plans', 'edit'), json((req) => plans.transitionPlan(req, req.params.id, 'submit')));
+r.post(
+  '/plans/:id/decision',
+  ...guard('marketing.plans', 'approve'),
+  validate(mktPlanDecisionSchema),
+  json((req) => plans.transitionPlan(req, req.params.id, req.body.approve ? 'approve' : 'return', req.body.reason)),
+);
+r.post('/plans/:id/versions', ...guard('marketing.plans', 'edit'), json((req) => plans.newPlanVersion(req, req.params.id), 201));
+r.post('/plans/:id/items/:itemId/status', ...guard('marketing.plans', 'view'), validate(mktPlanItemStatusSchema), json((req) => plans.setPlanItemStatus(req, req.params.id, req.params.itemId, req.body)));
+
+// ---- Content items [MKT §4 ملاحظة تقنية] -------------------------------------------------------------
+r.get('/content', ...guard('marketing.content', 'view'), validate(listMktContentQuerySchema, 'query'), json((req) => plans.listContent(req, req.query as never)));
+r.post('/content', ...guard('marketing.content', 'create'), validate(createMktContentSchema), json((req) => plans.createContent(req, req.body), 201));
+r.post('/content/:id/publish', ...guard('marketing.content', 'approve'), validate(publishMktContentSchema), json((req) => plans.publishContent(req, req.params.id, req.body)));
+r.delete('/content/:id', ...guard('marketing.content', 'edit'), json(async (req) => void (await plans.deleteContent(req, req.params.id))));
+
+// ---- Metrics, targets, actuals, KPIs, dashboard [MKT §4, §12, §13] -------------------------------------
+r.get('/metrics', ...guard('marketing.analysis', 'view'), json((req) => analysis.listMetrics(req)));
+r.post('/metrics', ...guard('marketing.analysis', 'edit'), validate(createMktMetricSchema), json((req) => analysis.createMetric(req, req.body), 201));
+r.patch('/metrics/:code', ...guard('marketing.analysis', 'edit'), validate(updateMktMetricSchema), json((req) => analysis.updateMetric(req, req.params.code, req.body)));
+r.get('/targets', ...guard('marketing.kpi', 'view'), validate(listMktTargetsQuerySchema, 'query'), json((req) => analysis.listTargets(req, req.query as never)));
+r.post('/targets', ...guard('marketing.kpi', 'edit'), validate(setMktTargetSchema), json((req) => analysis.setTarget(req, req.body), 201));
+r.post('/targets/:id/withdraw', ...guard('marketing.kpi', 'edit'), validate(withdrawMktTargetSchema), json((req) => analysis.withdrawTarget(req, req.params.id, req.body.reason), 201));
+r.post('/actuals', ...guard('marketing.analysis', 'create'), validate(recordMktActualSchema), json((req) => analysis.recordActual(req, req.body), 201));
+r.post('/actuals/import', ...guard('marketing.analysis', 'create'), validate(importMktActualsSchema), json((req) => analysis.importActuals(req, req.body), 201));
+r.get('/kpi', ...guard('marketing.kpi', 'view'), validate(mktDashboardQuerySchema, 'query'), json((req) => analysis.marketingKpis(req, req.query as never)));
+r.get('/dashboard', ...guard('marketing.dashboard', 'view'), validate(mktDashboardQuerySchema, 'query'), json((req) => analysis.marketingDashboard(req, req.query as never)));
+r.get('/reports', ...guard('marketing.reports', 'view'), json(async () => ({ items: MARKETING_REPORT_RESOURCES })));

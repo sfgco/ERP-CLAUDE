@@ -31,3 +31,4 @@ export * from './schemas/sales';
 export * from './schemas/salesRequests';
 export * from './schemas/salesPricing';
 export * from './schemas/salesManagement';
+export * from './schemas/marketing';

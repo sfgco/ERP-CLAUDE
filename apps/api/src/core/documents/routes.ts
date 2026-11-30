@@ -4,15 +4,13 @@ import { createDocumentSchema } from '@eayni/shared';
 import { asyncHandler } from '../http/async';
 import { validate } from '../http/validate';
 import { actorFrom, type AuthedRequest } from '../http/context';
-import { notFound } from '../http/errors';
 import { requireAuth } from '../auth/middleware';
 import { authorize } from '../rbac/authorize';
 import { recordAudit } from '../audit/service';
 import { DocumentRecord } from './model';
+import { createDocument, softDeleteDocument } from './service';
 import { canAccessDocuments } from './access';
 import { canViewSensitive } from '../access/registry';
-import { Attachment } from '../files/model';
-import { claimAttachments } from '../files/service';
 import { forbidden } from '../http/errors';
 
 export const documentsRouter = Router();
@@ -62,38 +60,7 @@ documentsRouter.post(
   asyncHandler(async (req: AuthedRequest, res) => {
     const body = req.body as z.infer<typeof createDocumentSchema>;
     if (!(await canAccessDocuments(req, body.ownerType, body.ownerId))) throw forbidden();
-    // Sensitivity by type (review E2, follow-up 3): identity, contract and bank proof are always sensitive; 'other' is
-    // sensitive unless HR explicitly unticks it; everything else is what the caller said (default not sensitive).
-    const sensitive =
-      body.ownerType === 'employee' && ['identity', 'contract', 'bank_proof'].includes(body.type)
-        ? true
-        : body.type === 'other'
-          ? body.sensitive !== false
-          : body.sensitive === true;
-    body.sensitive = sensitive;
-    // The file must be the caller's own upload and unowned or already owned by this record (follow-up 4).
-    await claimAttachments([body.attachmentId], body.ownerType, body.ownerId, req.auth.user._id);
-    const prev = await DocumentRecord.findOne({
-      ownerType: body.ownerType,
-      ownerId: body.ownerId,
-      type: body.type,
-      deletedAt: null,
-    }).sort({ version: -1 });
-    const doc = await DocumentRecord.create({
-      ...body,
-      uploadedBy: req.auth.user._id,
-      version: (prev?.version ?? 0) + 1,
-      previousId: prev?._id,
-    });
-    // The file inherits the document's sensitivity (review E2).
-    if (sensitive) await Attachment.updateOne({ _id: body.attachmentId }, { $set: { sensitive: true } });
-    await recordAudit(actorFrom(req), {
-      action: 'create',
-      resource: 'documents',
-      resourceId: String(doc._id),
-      after: doc,
-      sensitive: body.sensitive,
-    });
+    const doc = await createDocument(req, body);
     res.status(201).json(doc);
   }),
 );
@@ -103,16 +70,7 @@ documentsRouter.delete(
   requireAuth(),
   authorize('documents', 'delete'),
   asyncHandler(async (req: AuthedRequest, res) => {
-    const doc = await DocumentRecord.findOne({ _id: req.params.id, deletedAt: null });
-    if (!doc) throw notFound();
-    doc.deletedAt = new Date();
-    await doc.save();
-    await recordAudit(actorFrom(req), {
-      action: 'delete',
-      resource: 'documents',
-      resourceId: String(doc._id),
-      before: doc,
-    });
+    await softDeleteDocument(req, req.params.id);
     res.status(204).end();
   }),
 );

@@ -37,6 +37,10 @@ export const NUMBER_PREFIXES = {
   requisition: 'REQ',
   offer: 'OFR',
   offboarding: 'EOS',
+  // Marketing M1 [MKT §7, §2.1, §2.3]
+  mktProject: 'MKP',
+  mktCampaign: 'CMP',
+  mktPlan: 'MPL',
 } as const;
 export type NumberPrefixKey = keyof typeof NUMBER_PREFIXES;
 export const NUMBER_PATTERN = /^[A-Z]{2,5}-\d{4}-\d{5,}$/;

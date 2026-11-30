@@ -1,0 +1,338 @@
+import { Schema, model, type InferSchemaType } from 'mongoose';
+import {
+  MKT_ACTUAL_SOURCES,
+  MKT_CAMPAIGN_STATES,
+  MKT_CONTENT_STATES,
+  MKT_METRIC_UNITS,
+  MKT_PLAN_ITEM_STATUSES,
+  MKT_PLAN_KINDS,
+  MKT_PLAN_STATES,
+  MKT_PROJECT_STATES,
+  MKT_SEGMENTS,
+  MKT_TARGET_SCOPES,
+} from '@eayni/shared';
+
+const oid = Schema.Types.ObjectId;
+
+/**
+ * Marketing project [MKT §7.1, closing note «المشاريع هي الوحدة الأساسية للتنظيم»]. Profile file, operating plan,
+ * official documents, reports and financial documents are typed `core/documents` rows on the project (versions,
+ * uploader, time). Platform logins are NOT here and nowhere else (DECISIONS §25 Q1).
+ */
+const projectSchema = new Schema(
+  {
+    number: { type: String, required: true, unique: true },
+    nameAr: { type: String, required: true },
+    strategy: { type: String },
+    segments: { type: [String], enum: MKT_SEGMENTS, default: [] },
+    platforms: { type: [String], default: [] },
+    state: { type: String, enum: MKT_PROJECT_STATES, default: 'planned', index: true },
+    ownerUserId: { type: oid, ref: 'User', required: true, index: true },
+    memberUserIds: { type: [oid], default: [], index: true },
+    departmentId: { type: oid, ref: 'Department', required: true, index: true },
+    startDate: { type: String, required: true },
+    endDate: { type: String },
+    /** «ميزانية مخططة» (DECISIONS §25 Q9): entered by the manager; spent amounts come from Finance only. */
+    plannedBudgetHalalas: { type: Number },
+    logoAttachmentId: { type: oid, ref: 'Attachment' },
+    createdByUserId: { type: oid, ref: 'User' },
+    deletedAt: { type: Date },
+  },
+  { timestamps: true },
+);
+export type MktProjectDoc = InferSchemaType<typeof projectSchema>;
+export const MktProject = model('MktProject', projectSchema);
+
+/** Append-only history of a project, a campaign or a plan [MKT §15.5 «حفظ سجل العمليات والتعديلات»] (golden rule 3). */
+const eventSchema = new Schema(
+  {
+    recordType: { type: String, enum: ['project', 'campaign', 'plan', 'content'], required: true },
+    recordId: { type: oid, required: true, index: true },
+    projectId: { type: oid, index: true },
+    type: { type: String, required: true },
+    from: { type: String },
+    to: { type: String },
+    note: { type: String },
+    fields: { type: [String], default: undefined },
+    byUserId: { type: oid },
+    byName: { type: String },
+    at: { type: Date, default: () => new Date() },
+  },
+  { versionKey: false },
+);
+eventSchema.index({ recordType: 1, recordId: 1, at: 1 });
+export const MktEvent = model('MktEvent', eventSchema);
+
+/**
+ * Platform account of a project [MKT §7.1 «بيانات الحسابات», §15.11]. The login itself is never stored: the record says
+ * WHERE it is kept (`credentialLocation`) and who holds the second factor. `connection` is filled by the OAuth link in
+ * M4; its tokens will live in a separate encrypted collection and are never served.
+ */
+const accountSchema = new Schema(
+  {
+    projectId: { type: oid, ref: 'MktProject', required: true, index: true },
+    platform: { type: String, required: true },
+    handle: { type: String, required: true },
+    profileUrl: { type: String },
+    responsibleUserId: { type: oid, ref: 'User', required: true },
+    credentialLocation: { type: String },
+    twoFactorHolderUserId: { type: oid, ref: 'User' },
+    recoveryOwner: { type: String },
+    lastRotatedAt: { type: String },
+    connection: {
+      state: { type: String, enum: ['none', 'connected', 'expired'], default: 'none' },
+      provider: { type: String },
+      connectedAt: { type: Date },
+    },
+    createdByUserId: { type: oid, ref: 'User' },
+    deletedAt: { type: Date },
+  },
+  { timestamps: true, strict: 'throw' },
+);
+export const MktPlatformAccount = model('MktPlatformAccount', accountSchema);
+
+/** Collaboration contract [MKT §6.3, §7.1 «عقود التعاون»]; several per project. The signed file is a project document. */
+const contractSchema = new Schema(
+  {
+    projectId: { type: oid, ref: 'MktProject', required: true, index: true },
+    kind: { type: String, required: true },
+    counterpartyName: { type: String, required: true },
+    partyId: { type: oid, ref: 'Party' },
+    startDate: { type: String, required: true },
+    endDate: { type: String },
+    documentId: { type: oid, ref: 'Document', required: true },
+    attachmentId: { type: oid, ref: 'Attachment', required: true },
+    notes: { type: String },
+    createdByUserId: { type: oid, ref: 'User' },
+    createdByName: { type: String },
+    deletedAt: { type: Date },
+  },
+  { timestamps: true },
+);
+export const MktContract = model('MktContract', contractSchema);
+
+/** Campaign [MKT §2.3, §2.6]: always inside a project (DECISIONS §25 Q5). Tracking links and promo codes come in M3. */
+const campaignSchema = new Schema(
+  {
+    number: { type: String, required: true, unique: true },
+    projectId: { type: oid, ref: 'MktProject', required: true, index: true },
+    departmentId: { type: oid, ref: 'Department', required: true },
+    nameAr: { type: String, required: true },
+    kind: { type: String, required: true },
+    segments: { type: [String], enum: MKT_SEGMENTS, default: [] },
+    platforms: { type: [String], default: [] },
+    ownerUserId: { type: oid, ref: 'User', required: true, index: true },
+    startDate: { type: String, required: true },
+    endDate: { type: String, required: true, index: true },
+    state: { type: String, enum: MKT_CAMPAIGN_STATES, default: 'planned', index: true },
+    plannedBudgetHalalas: { type: Number },
+    description: { type: String },
+    /** End date + `marketing.campaignReportDays` calendar days [MKT §2.6]. */
+    reportDueAt: { type: Date },
+    reportTaskId: { type: oid, ref: 'Task', default: null },
+    reportDocumentId: { type: oid, ref: 'Document', default: null },
+    reportAttachmentId: { type: oid, ref: 'Attachment', default: null },
+    reportSummary: { type: String },
+    reportSubmittedAt: { type: Date, default: null },
+    reportSubmittedByUserId: { type: oid, ref: 'User' },
+    reportOverdueNotifiedAt: { type: Date, default: null },
+    createdByUserId: { type: oid, ref: 'User' },
+    deletedAt: { type: Date },
+  },
+  { timestamps: true },
+);
+export type MktCampaignDoc = InferSchemaType<typeof campaignSchema>;
+export const MktCampaign = model('MktCampaign', campaignSchema);
+
+/**
+ * Plans [MKT §2.1, §6.5–6.6]: the annual marketing plan, the monthly content calendar and the operating plan (of the
+ * department or of one project). Approved by top management through the `marketing_plan` workflow. An approved plan is
+ * read-only except for marking its items done; a change is a NEW version (`rootId`, `version`) approved again.
+ */
+const planItemSchema = new Schema({
+  title: { type: String, required: true },
+  date: { type: String, required: true },
+  platform: { type: String },
+  contentType: { type: String },
+  projectId: { type: oid, ref: 'MktProject' },
+  campaignId: { type: oid, ref: 'MktCampaign' },
+  ownerUserId: { type: oid, ref: 'User' },
+  notes: { type: String },
+  status: { type: String, enum: MKT_PLAN_ITEM_STATUSES, default: 'planned' },
+  doneAt: { type: Date },
+  doneByUserId: { type: oid, ref: 'User' },
+  statusNote: { type: String },
+});
+const planSchema = new Schema(
+  {
+    number: { type: String, required: true, unique: true },
+    rootId: { type: oid, index: true },
+    version: { type: Number, default: 1 },
+    supersededById: { type: oid, default: null },
+    kind: { type: String, enum: MKT_PLAN_KINDS, required: true, index: true },
+    year: { type: Number, required: true, index: true },
+    month: { type: Number },
+    projectId: { type: oid, ref: 'MktProject', index: true },
+    departmentId: { type: oid, ref: 'Department', required: true },
+    title: { type: String, required: true },
+    attachmentId: { type: oid, ref: 'Attachment' },
+    items: { type: [planItemSchema], default: [] },
+    state: { type: String, enum: MKT_PLAN_STATES, default: 'draft', index: true },
+    stateEnteredAt: { type: Date, default: () => new Date() },
+    dueAt: { type: Date, default: null },
+    closedAt: { type: Date, default: null },
+    authorUserId: { type: oid, ref: 'User', required: true },
+    authorName: { type: String },
+    submittedByUserId: { type: oid, ref: 'User' },
+    submittedAt: { type: Date },
+    decidedByUserId: { type: oid, ref: 'User' },
+    decidedByName: { type: String },
+    decidedAt: { type: Date },
+    decisionReason: { type: String },
+    deletedAt: { type: Date },
+  },
+  { timestamps: true },
+);
+planSchema.index({ rootId: 1, version: 1 }, { unique: true, partialFilterExpression: { rootId: { $exists: true } } });
+export type MktPlanDoc = InferSchemaType<typeof planSchema>;
+export const MktPlan = model('MktPlan', planSchema);
+
+/**
+ * Content item [MKT §4 ملاحظة تقنية]: one published piece per row, with its platform and type, so posts, photos, videos
+ * and reels are counted per platform by the system. In M1 it is a counted record (draft → published by whoever may
+ * approve content); the approval flow, the library and scheduling come in M3 / M4.
+ */
+const contentSchema = new Schema(
+  {
+    projectId: { type: oid, ref: 'MktProject', required: true, index: true },
+    campaignId: { type: oid, ref: 'MktCampaign', index: true },
+    departmentId: { type: oid, ref: 'Department', required: true },
+    platform: { type: String, required: true },
+    contentType: { type: String, required: true },
+    title: { type: String, required: true },
+    attachmentIds: { type: [oid], default: [] },
+    state: { type: String, enum: MKT_CONTENT_STATES, default: 'draft', index: true },
+    planId: { type: oid, ref: 'MktPlan' },
+    planItemId: { type: oid },
+    createdByUserId: { type: oid, ref: 'User', required: true },
+    createdByName: { type: String },
+    publishedAt: { type: Date, index: true },
+    publishedUrl: { type: String },
+    publishedByUserId: { type: oid, ref: 'User' },
+    deletedAt: { type: Date },
+  },
+  { timestamps: true },
+);
+export const MktContentItem = model('MktContentItem', contentSchema);
+
+/** Metric definitions [MKT §4, §12.2, §15.9]: the built-in ones are seeded; the manager adds custom ones at runtime. */
+const metricSchema = new Schema(
+  {
+    code: { type: String, required: true, unique: true },
+    nameAr: { type: String, required: true },
+    unit: { type: String, enum: MKT_METRIC_UNITS, default: 'count' },
+    direction: { type: String, enum: ['higher', 'lower'], default: 'higher' },
+    kind: { type: String, enum: ['builtin', 'custom'], default: 'custom' },
+    computeKey: { type: String },
+    formula: { numerators: { type: [String], default: undefined }, denominator: { type: String } },
+    description: { type: String },
+    /** The target the spec itself gives (MKT §4 «30% فأعلى», «3% فأعلى»); stands until the manager sets one. */
+    defaultTarget: { type: Number, default: null },
+    kpi: { type: Boolean, default: false },
+    analysis: { type: Boolean, default: true },
+    active: { type: Boolean, default: true },
+    order: { type: Number, default: 1000 },
+    createdByUserId: { type: oid, ref: 'User' },
+  },
+  { timestamps: true },
+);
+export type MktMetricDoc = InferSchemaType<typeof metricSchema>;
+export const MktMetric = model('MktMetric', metricSchema);
+
+/** The analysis form of a project [MKT §12.2 «اختيار الحقول المطلوبة لكل مشروع»]: append-only versions; the latest wins. */
+const formSchema = new Schema(
+  {
+    projectId: { type: oid, ref: 'MktProject', required: true, index: true },
+    version: { type: Number, required: true },
+    metricCodes: { type: [String], required: true },
+    byUserId: { type: oid, ref: 'User', required: true },
+    byName: { type: String },
+    at: { type: Date, default: () => new Date() },
+  },
+  { versionKey: false },
+);
+formSchema.index({ projectId: 1, version: 1 }, { unique: true });
+export const MktAnalysisForm = model('MktAnalysisForm', formSchema);
+
+/**
+ * Monthly targets [MKT §4, §12.2, §13]: APPEND-ONLY versions, same rule as the Sales targets (golden rule 3): the old
+ * value, the new value, who, when and why are kept; a withdrawal is a version too. `key` = period|scope|scopeId|platform|metric.
+ */
+const targetSchema = new Schema(
+  {
+    key: { type: String, required: true },
+    metricCode: { type: String, required: true, index: true },
+    period: { type: String, required: true, index: true },
+    scope: { type: String, enum: MKT_TARGET_SCOPES, required: true },
+    scopeId: { type: oid },
+    projectId: { type: oid, index: true },
+    platform: { type: String },
+    value: { type: Number, required: true },
+    previousValue: { type: Number, default: null },
+    version: { type: Number, required: true },
+    withdrawn: { type: Boolean, default: false },
+    reason: { type: String },
+    byUserId: { type: oid, ref: 'User', required: true },
+    byName: { type: String },
+    at: { type: Date, default: () => new Date() },
+  },
+  { versionKey: false },
+);
+targetSchema.index({ key: 1, version: 1 }, { unique: true });
+export const MktTarget = model('MktTarget', targetSchema);
+
+/**
+ * Actual results [MKT §12.2]: APPEND-ONLY entries. A correction is a new entry of the same cell and source; the report
+ * reads the latest entry per cell PER SOURCE, so a typed number is never added to an imported one («حتى لا تختلط
+ * الأرقام اليدوية بالأرقام المستخرجة آلياً»). `cell` = period|project|campaign|platform|metric.
+ */
+const actualSchema = new Schema(
+  {
+    cell: { type: String, required: true, index: true },
+    metricCode: { type: String, required: true, index: true },
+    period: { type: String, required: true, index: true },
+    projectId: { type: oid, ref: 'MktProject', required: true, index: true },
+    campaignId: { type: oid, ref: 'MktCampaign' },
+    platform: { type: String },
+    value: { type: Number, required: true },
+    source: { type: String, enum: MKT_ACTUAL_SOURCES, required: true },
+    sourceDetail: { type: String },
+    asOf: { type: Date },
+    note: { type: String },
+    batchId: { type: String },
+    supersedesId: { type: oid },
+    byUserId: { type: oid, ref: 'User', required: true },
+    byName: { type: String },
+    at: { type: Date, default: () => new Date() },
+  },
+  { versionKey: false },
+);
+actualSchema.index({ cell: 1, source: 1, at: -1 });
+export const MktActual = model('MktActual', actualSchema);
+
+/** «أبرز المناطق» and «الملاحظات» of the analysis form [MKT §12.1]: text observations per month; append-only, latest shown. */
+const noteSchema = new Schema(
+  {
+    projectId: { type: oid, ref: 'MktProject', required: true, index: true },
+    period: { type: String, required: true },
+    campaignId: { type: oid },
+    platform: { type: String },
+    topRegions: { type: [String], default: [] },
+    notes: { type: String },
+    byUserId: { type: oid, ref: 'User', required: true },
+    byName: { type: String },
+    at: { type: Date, default: () => new Date() },
+  },
+  { versionKey: false },
+);
+export const MktAnalysisNote = model('MktAnalysisNote', noteSchema);

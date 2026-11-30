@@ -14,6 +14,10 @@ export const TASK_SOURCE_TYPES = [
   'improvement_plan',
   // The written decision on a disciplinary appeal within 15 days (art. 72) is a task with that deadline.
   'disciplinary',
+  // Marketing M1 [MKT §11 «إمكانية ربط المهمة بمشروع أو حملة أو مناسبة»]
+  'marketing_project',
+  'marketing_campaign',
+  'calendar_event',
 ] as const;
 export type TaskSourceType = (typeof TASK_SOURCE_TYPES)[number];
 

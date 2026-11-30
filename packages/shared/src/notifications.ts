@@ -122,6 +122,15 @@ export const NOTIFICATION_TYPES = [
   'resignation.decided',
   'resignation.withdrawn',
   'resignation.deadline',
+  // Marketing M1 [MKT §15.2 «نظام إشعارات للطلبات والاعتمادات والمواعيد والمهام», MARKETING_PLAN §7.3]
+  'marketing.plan.awaiting_approval',
+  'marketing.plan.decided',
+  'marketing.project.assigned',
+  'marketing.campaign.report_due',
+  'marketing.campaign.report_overdue',
+  'marketing.target.changed',
+  'calendar.shared_event.created', // MKT §9 «ظهور المناسبة للأقسام المشاركة»
+  'calendar.shared_event.prep_due', // MKT §9 «تاريخ بدء التجهيز»
   'generic',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -239,5 +248,13 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'resignation.decided': 'قرار في استقالتك',
   'resignation.withdrawn': 'عدول عن استقالة',
   'resignation.deadline': 'استقالة تقترب من القبول الضمني',
+  'marketing.plan.awaiting_approval': 'خطة تسويقية بانتظار اعتمادك',
+  'marketing.plan.decided': 'قرار الإدارة العليا في خطة تسويقية',
+  'marketing.project.assigned': 'أُسند إليك مشروع تسويقي',
+  'marketing.campaign.report_due': 'انتهت الحملة — مطلوب التقرير التحليلي خلال المهلة',
+  'marketing.campaign.report_overdue': 'تأخر التقرير التحليلي للحملة',
+  'marketing.target.changed': 'تحديث مستهدف تسويقي',
+  'calendar.shared_event.created': 'مناسبة جديدة في التقويم المشترك',
+  'calendar.shared_event.prep_due': 'حان موعد بدء التجهيز لمناسبة مشتركة',
   generic: 'إشعار',
 };

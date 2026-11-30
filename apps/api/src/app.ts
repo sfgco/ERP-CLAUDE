@@ -37,6 +37,7 @@ import { quotesRouter } from './modules/sales/quotes.routes';
 import { contractsRouter } from './modules/sales/contracts.routes';
 import { salesManagementRouter } from './modules/sales/management.routes';
 import { invoicesRouter } from './modules/finance/invoices.routes';
+import { marketingRouter } from './modules/marketing/routes';
 import { hrRouter } from './modules/hr/routes';
 import { portalRouter, profileChangesRouter } from './modules/hr/portalRoutes';
 import { requestsRouter } from './modules/hr/requests.routes';
@@ -130,6 +131,8 @@ export function createApp(): Express {
   v1.use('/sales/management', salesManagementRouter);
   v1.use('/finance/invoices', invoicesRouter);
   v1.use('/sales', salesRouter);
+  // Marketing M1 [MKT §16 المرحلة الأولى]: projects, plans, campaigns, content, analysis, KPIs, dashboard.
+  v1.use('/marketing', marketingRouter);
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);

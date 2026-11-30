@@ -30,6 +30,18 @@ const eventSchema = new Schema(
     needsMarketing: { type: Boolean, default: false },
     /** Set once when Marketing was told; a later edit never sends the notice again. */
     marketingNotifiedAt: { type: Date, default: null },
+    /**
+     * Shared calendar of Marketing, Sales and «التنمية» [MKT §9]: a shared event is visible to the members of its
+     * `departmentIds` («القسم المسؤول» + «الأقسام المشاركة»). Preparation fields are edited by the responsible department.
+     */
+    shared: { type: Boolean, default: false, index: true },
+    eventKind: { type: String },
+    responsibleDepartmentId: { type: Schema.Types.ObjectId, ref: 'Department' },
+    prepRequirements: { type: String },
+    prepStartAt: { type: Date },
+    prepStatus: { type: String },
+    prepNotifiedAt: { type: Date, default: null },
+    attachmentIds: { type: [Schema.Types.ObjectId], default: [] },
     deletedAt: { type: Date },
   },
   { timestamps: true },

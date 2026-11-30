@@ -24,23 +24,19 @@ import { Department } from '../org/model';
 import { withTransaction } from '../../db';
 import { collectCalendarItems } from './sources';
 import { CalendarEvent } from './model';
+import { claimAttachments } from '../files/service';
+import { Task } from '../tasks/model';
+import {
+  PREP_KEYS,
+  assertSharedEvent,
+  eventVisibilityFilter,
+  noticeSharedEvent,
+  sharedCalendarMeta,
+} from './service';
 
 export const calendarRouter = Router();
 
-async function visibilityFilter(req: AuthedRequest) {
-  const userId = req.auth.user._id;
-  if (req.authz!.scope === 'all') return {};
-  if (req.authz!.scope === 'department') {
-    return {
-      $or: [
-        { ownerId: userId },
-        { participantIds: userId },
-        { departmentIds: { $in: req.authz!.departmentIds } },
-      ],
-    };
-  }
-  return { $or: [{ ownerId: userId }, { participantIds: userId }] };
-}
+const visibilityFilter = (req: AuthedRequest) => eventVisibilityFilter(req.auth.user, req.authz!);
 
 const eventLink = (id: unknown) => `/calendar?event=${id}`;
 
@@ -199,11 +195,12 @@ calendarRouter.get(
       ...(await visibilityFilter(req)),
     };
     if (q.type) filter.type = q.type;
+    if (q.shared) filter.shared = true;
     if (q.departmentId) filter.departmentIds = q.departmentId;
     if (q.userId) filter.$and = [{ $or: [{ ownerId: q.userId }, { participantIds: q.userId }] }];
     const events = await CalendarEvent.find(filter).sort({ startAt: 1 }).lean();
     const only = q.include === undefined ? undefined : q.include.split(',').filter(Boolean);
-    const extra = q.include === 'none' || q.type ? [] : await collectCalendarItems(req, q.from, q.to, only);
+    const extra = q.include === 'none' || q.type || q.shared ? [] : await collectCalendarItems(req, q.from, q.to, only);
     const items = [
       ...events.map((e) => ({ ...e, source: 'event' as const, readOnly: false })),
       ...extra.map((e) => ({ ...e, source: 'module' as const })),
@@ -211,6 +208,16 @@ calendarRouter.get(
       .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime())
       .map((e) => ({ ...e, startHijri: formatHijri(new Date(e.startAt)) }));
     res.json({ items });
+  }),
+);
+
+/** Shared calendar [MKT §9]: who shares it, the lists of its form and whether the caller is one of them. */
+calendarRouter.get(
+  '/shared/meta',
+  requireAuth(),
+  authorize('calendar', 'view'),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await sharedCalendarMeta(req));
   }),
 );
 
@@ -237,13 +244,32 @@ calendarRouter.post(
       if (!found) throw badRequest('السجل المرتبط غير موجود');
       link = { type: link.type, ...found };
     }
-    assertDepartmentsAllowed(req, body.departmentIds);
+    const { participatingDepartmentIds, attachmentIds, ...fields } = body;
+    // Shared calendar [MKT §9]: the server decides the departments; a plain event keeps the E6 rule.
+    const sharedFields = body.shared ? await assertSharedEvent(req, { ...body, participatingDepartmentIds }) : undefined;
+    if (!body.shared) {
+      if (body.eventKind || body.responsibleDepartmentId || participatingDepartmentIds.length || body.prepRequirements || body.prepStartAt || body.prepStatus)
+        throw badRequest('حقول التجهيز خاصة بمناسبات التقويم المشترك');
+      assertDepartmentsAllowed(req, body.departmentIds);
+    }
     assertMarketingFields(body);
-    const ev = await CalendarEvent.create({
-      ...body,
-      link,
-      number: await nextNumber('event'),
-      ownerId: req.auth.user._id,
+    const ev = await withTransaction(async (session) => {
+      const [doc] = await CalendarEvent.create(
+        [
+          {
+            ...fields,
+            ...(sharedFields ?? {}),
+            attachmentIds,
+            link,
+            number: await nextNumber('event', session ?? undefined),
+            ownerId: req.auth.user._id,
+          },
+        ],
+        { session: session ?? undefined },
+      );
+      if (attachmentIds.length)
+        await claimAttachments(attachmentIds, 'calendar_event', String(doc._id), req.auth.user._id, session ?? undefined);
+      return doc;
     });
     await recordAudit(actorFrom(req), {
       action: 'create',
@@ -259,6 +285,7 @@ calendarRouter.post(
         bodyAr: ev.title,
         link: eventLink(ev._id),
       });
+    if (ev.shared) await noticeSharedEvent(req, ev, others);
     const marketingNotice = ev.needsMarketing ? await noticeMarketing(req, ev) : undefined;
     res.status(201).json({ ...ev.toObject(), marketingNotice });
   }),
@@ -277,7 +304,12 @@ calendarRouter.get(
       ...(await visibilityFilter(req)),
     }).lean();
     if (!ev) throw notFound();
-    res.json({ ...ev, source: 'event', readOnly: false, startHijri: formatHijri(new Date(ev.startAt)) });
+    // «إمكانية إرفاق المهام المرتبطة بالمناسبة» [MKT §9]: tasks whose source is this event.
+    const tasks = await Task.find({ 'source.type': 'calendar_event', 'source.id': String(ev._id), deletedAt: null })
+      .select('number title status assigneeId dueAt priority')
+      .sort({ dueAt: 1 })
+      .lean();
+    res.json({ ...ev, tasks, source: 'event', readOnly: false, startHijri: formatHijri(new Date(ev.startAt)) });
   }),
 );
 
@@ -300,13 +332,42 @@ calendarRouter.patch(
     const managerOverOwner =
       req.authz!.scope === 'all' ||
       (req.authz!.scope === 'department' && (await ownerInDepartments(ev.ownerId, req.authz!.departmentIds)));
-    const contentKeys = Object.keys(body).filter((k) => !['status', 'outcome', 'nextFollowUpAt'].includes(k));
+    const { participatingDepartmentIds, attachmentIds: newAttachmentIds, ...patchFields } = body;
+    const prepKeys = Object.keys(body).filter((k) => (PREP_KEYS as readonly string[]).includes(k));
+    const sharedOnly = ['eventKind', 'responsibleDepartmentId', 'participatingDepartmentIds', ...PREP_KEYS];
+    if (!ev.shared && Object.keys(body).some((k) => sharedOnly.includes(k)))
+      throw badRequest('حقول التجهيز خاصة بمناسبات التقويم المشترك');
+    // «حالة التجهيز» and its fields belong to the responsible department [MKT §9; DECISIONS §25 Q14].
+    if (prepKeys.length && req.authz!.scope !== 'all') {
+      const mine = req.auth.user.departmentId ? String(req.auth.user.departmentId) : '';
+      if (!ev.responsibleDepartmentId || String(ev.responsibleDepartmentId) !== mine)
+        throw forbidden('تحديث التجهيز من صلاحية القسم المسؤول عن المناسبة');
+    }
+    const contentKeys = Object.keys(body).filter(
+      (k) => !['status', 'outcome', 'nextFollowUpAt', ...PREP_KEYS].includes(k),
+    );
     if (body.needsMarketing === false && ev.marketingNotifiedAt)
       throw badRequest('أُرسل إشعار التسويق لهذه الفعالية؛ لا يمكن سحبه');
     if (contentKeys.length && !isOwner && !managerOverOwner)
       throw forbidden('تعديل الموعد من صلاحية منظّمه؛ يمكنك تحديث الحالة والنتيجة فقط');
-    if (body.departmentIds) assertDepartmentsAllowed(req, body.departmentIds);
+    if (body.departmentIds && !ev.shared) assertDepartmentsAllowed(req, body.departmentIds);
+    if (ev.shared && body.departmentIds) throw badRequest('أقسام المناسبة المشتركة تُحدَّد من القسم المسؤول والأقسام المشاركة');
     const before = ev.toObject();
+    const sharedPatch =
+      ev.shared && (body.eventKind !== undefined || body.responsibleDepartmentId || participatingDepartmentIds || body.prepStatus !== undefined)
+        ? await assertSharedEvent(
+            req,
+            {
+              eventKind: body.eventKind ?? ev.eventKind ?? undefined,
+              responsibleDepartmentId: body.responsibleDepartmentId ?? (ev.responsibleDepartmentId ? String(ev.responsibleDepartmentId) : undefined),
+              participatingDepartmentIds:
+                participatingDepartmentIds ??
+                ev.departmentIds.map(String).filter((d) => d !== String(ev.responsibleDepartmentId ?? '')),
+              prepStatus: body.prepStatus ?? ev.prepStatus ?? undefined,
+            },
+            { existing: true },
+          )
+        : undefined;
     const timeChanged =
       (body.startAt && body.startAt.getTime() !== ev.startAt.getTime()) ||
       (body.endAt && body.endAt.getTime() !== ev.endAt.getTime());
@@ -314,7 +375,8 @@ calendarRouter.patch(
       (body.outcome !== undefined && (body.outcome ?? '') !== (ev.outcome ?? '')) ||
       (body.nextFollowUpAt !== undefined &&
         (body.nextFollowUpAt?.getTime() ?? null) !== (ev.nextFollowUpAt?.getTime() ?? null));
-    Object.assign(ev, body);
+    Object.assign(ev, patchFields, sharedPatch ?? {});
+    if (body.prepStartAt !== undefined) ev.prepNotifiedAt = null; // a new preparation date is announced again
     if (ev.endAt < ev.startAt) ev.endAt = ev.startAt;
     if (timeChanged) {
       if (!body.status) ev.status = 'rescheduled';
@@ -322,6 +384,10 @@ calendarRouter.patch(
     }
     assertMarketingFields(ev);
     await withTransaction(async (session) => {
+      if (newAttachmentIds) {
+        await claimAttachments(newAttachmentIds, 'calendar_event', String(ev._id), req.auth.user._id, session ?? undefined);
+        ev.attachmentIds = newAttachmentIds as never;
+      }
       await ev.save({ session });
       if (outcomeChanged) await publishOutcome(req, ev, session);
     });
