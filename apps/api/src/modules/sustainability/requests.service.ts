@@ -31,6 +31,7 @@ import { withTransaction } from '../../db';
 import { createLead, originLeads } from '../crm/service';
 import { OID, canOn, dayEnd, dayStart, departmentIdOf, isWide, operationsUserIds, perm, stageRelations, sustainabilityDepartmentId, sustainabilityManagerUserIds, userNames } from './access';
 import { SusDestruction, SusInitiative } from './model';
+import { certificateOf, revenueOf } from './outcomes.service';
 import { assertReceiptInput, insertReceipt, receiptsOf } from './receipts.service';
 import { assertListValue, assertMaterials, entityNames, eventsOf, logEvent, materialNames, requireEntity } from './service';
 import { SUS_WORKFLOW } from './workflows';
@@ -77,7 +78,10 @@ async function visibility(req: AuthedRequest, kind: SusRequestKind, view: 'susta
       or.push({ requesterUserId: req.auth.user._id });
     }
   }
-  if (view !== 'sustainability' && (await stageRelations(req)).includes('ops_staff')) or.push(queueOnly ? { holder: 'ops' } : { holdersInvolved: 'ops' });
+  const rel = view !== 'sustainability' ? await stageRelations(req) : [];
+  if (rel.includes('ops_staff')) or.push(queueOnly ? { holder: 'ops' } : { holdersInvolved: 'ops' });
+  // SU2: Finance opens a finished initiative to record its revenue (thin Finance stage, Q5) — nothing else.
+  if (kind === 'initiative' && view === 'any' && rel.includes('finance_staff')) or.push({ state: 'done' });
   return or.length ? { $or: or } : null;
 }
 export async function canReadRequest(req: AuthedRequest, kind: SusRequestKind, id: string): Promise<boolean> {
@@ -267,6 +271,9 @@ export async function getRequest(req: AuthedRequest, kind: SusRequestKind, id: s
             leadOutcome: lead?.outcome ?? '',
           }
         : null,
+    // SU2 [SUS §6.2]: the certificate issued for the entity and the revenue Finance approved (read-only here).
+    certificate: kind === 'initiative' && (sus || (await perm(req, 'sustainability.certificates', 'view'))) ? await certificateOf(r._id) : undefined,
+    revenue: kind === 'initiative' ? await revenueOf(req, r._id) : undefined,
     actions: availableTransitions(def, state, rel).map((t) => ({ code: t.code, labelAr: t.labelAr, requireReason: t.requireReason })),
     can: {
       edit: sus && OPEN_FOR_EDIT.includes(state),

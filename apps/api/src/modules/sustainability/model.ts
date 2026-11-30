@@ -163,3 +163,103 @@ const eventSchema = new Schema(
 );
 eventSchema.index({ recordType: 1, recordId: 1, at: 1 });
 export const SusEvent = model('SusEvent', eventSchema);
+
+// ====================================================================================================
+// SU2 — impact, KPI targets, certificates, initiative revenue [SUS §3, §6.2, §11]
+// ====================================================================================================
+
+/** مؤشرات الأثر [SUS §2.1]: what a factor converts tons into. The unit is the owner's (Q4) — empty until it is given. */
+const indicatorSchema = new Schema(
+  { code: { type: String, required: true, unique: true }, nameAr: { type: String, required: true }, unit: String, active: { type: Boolean, default: true }, order: { type: Number, default: 0 } },
+  { timestamps: true },
+);
+export const SusIndicator = model('SusIndicator', indicatorSchema);
+
+/** معاملات الأثر [SUS §11] — append-only versions; the factor of a month is the latest version in force on its last day. */
+const factorSchema = new Schema(
+  {
+    materialCode: { type: String, required: true },
+    indicatorCode: { type: String, required: true },
+    value: { type: Number, required: true },
+    unit: { type: String, required: true },
+    source: { type: String, required: true },
+    methodology: { type: String, required: true },
+    /** Riyadh day `YYYY-MM-DD`. */
+    effectiveFrom: { type: String, required: true },
+    version: { type: Number, required: true },
+    previousValue: Number,
+    reason: String,
+    byUserId: { type: oid, ref: 'User', required: true },
+    byName: String,
+    at: { type: Date, default: () => new Date() },
+  },
+  { versionKey: false },
+);
+factorSchema.index({ materialCode: 1, indicatorCode: 1, version: 1 }, { unique: true });
+export type SusFactorDoc = InferSchemaType<typeof factorSchema>;
+export const SusImpactFactor = model('SusImpactFactor', factorSchema);
+
+/** مستهدفات المؤشرات «حسب الخطة» [SUS §3] — append-only versions with reason and editor. */
+const targetSchema = new Schema(
+  {
+    kpiCode: { type: String, required: true },
+    period: { type: String, required: true },
+    value: { type: Number, required: true },
+    version: { type: Number, required: true },
+    previousValue: Number,
+    reason: String,
+    byUserId: { type: oid, ref: 'User', required: true },
+    byName: String,
+    at: { type: Date, default: () => new Date() },
+  },
+  { versionKey: false },
+);
+targetSchema.index({ kpiCode: 1, period: 1, version: 1 }, { unique: true });
+export const SusTarget = model('SusTarget', targetSchema);
+
+/** شهادة للجهة [SUS §6.2] — an issued document: its figures are a snapshot (golden rule 2). */
+const certificateSchema = new Schema(
+  {
+    number: { type: String, required: true, unique: true },
+    initiativeId: { type: oid, ref: 'SusInitiative', required: true, unique: true },
+    initiativeNumber: String,
+    initiativeName: String,
+    entityId: { type: oid, ref: 'SusEntity', required: true, index: true },
+    entityName: String,
+    weightKg: { type: Number, required: true },
+    lines: { type: [new Schema({ materialCode: String, materialName: String, weightKg: Number }, { _id: false })], default: [] },
+    /** The approved weight condition in force when issued; null = none was configured (Q3). */
+    criterionKg: Number,
+    attachmentId: { type: oid, required: true },
+    issuedByUserId: { type: oid, ref: 'User', required: true },
+    issuedByName: String,
+    issuedAt: { type: Date, required: true },
+    sendLog: { type: [new Schema({ at: Date, to: String, note: String, byUserId: oid, byName: String }, { _id: false })], default: [] },
+  },
+  { timestamps: true },
+);
+export const SusCertificate = model('SusCertificate', certificateSchema);
+
+/**
+ * إيراد المبادرة [SUS §6.2, §13] — entered and approved by Finance only (golden rule 5; FIN §12). Append-only entries:
+ * a rejected entry stays, a new one is entered; the initiative's revenue is its approved entry.
+ */
+const revenueSchema = new Schema(
+  {
+    initiativeId: { type: oid, ref: 'SusInitiative', required: true, index: true },
+    initiativeNumber: String,
+    amountHalalas: { type: Number, required: true },
+    basis: { type: String, required: true },
+    invoiceNumber: String,
+    state: { type: String, enum: ['awaiting_approval', 'approved', 'rejected'], required: true, index: true },
+    enteredByUserId: { type: oid, ref: 'User', required: true },
+    enteredByName: String,
+    enteredAt: { type: Date, required: true },
+    decidedByUserId: { type: oid, ref: 'User' },
+    decidedByName: String,
+    decidedAt: Date,
+    rejectionReason: String,
+  },
+  { timestamps: true },
+);
+export const SusRevenue = model('SusRevenue', revenueSchema);

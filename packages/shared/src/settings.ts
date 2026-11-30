@@ -770,6 +770,14 @@ export const SETTING_DEFINITIONS = {
     schema: z.array(z.string().trim().min(1).max(60)).min(1).max(40),
     default: DEFAULT_SUS_REGIONS,
   }),
+  'sustainability.certificateMinWeightKg': def({
+    key: 'sustainability.certificateMinWeightKg',
+    labelAr: 'شرط الوزن المعتمد لإصدار شهادة للجهة (كجم)',
+    descriptionAr: 'حد أدنى لوزن ما استُلم في المبادرة، لا يتجاوز 200 كجم [SUS §6.2]؛ يبقى فارغاً حتى يحدده المالك، وعندها تصدر الشهادات بقرار المدير (DECISIONS §26 Q3)',
+    group: 'sustainability',
+    schema: z.number().int().min(1).max(200).nullable(),
+    default: null as number | null,
+  }),
   'documents.expiryAlertOffsetsDays': def({
     key: 'documents.expiryAlertOffsetsDays',
     labelAr: 'تنبيهات انتهاء الوثائق قبل (أيام)',

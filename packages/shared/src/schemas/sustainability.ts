@@ -251,3 +251,146 @@ export const SUS_LANDING_OPTIONS = [
   { key: 'certificates', labelAr: 'الشهادات والإيرادات', to: '/sustainability/certificates' },
 ] as const;
 export type SusLandingKey = (typeof SUS_LANDING_OPTIONS)[number]['key'];
+
+// ====================================================================================================
+// SU2 — weights form, impact, reports, KPIs, certificates, initiative revenue [SUS §3, §6.2, §10, §11]
+// ====================================================================================================
+
+/** «أوزان الجمعيات والمبادرات <السنة>» [SUS §10]: one receipt, filled by Operations staff after login (Q2). */
+export const SUS_RECEIPT_SOURCES = ['initiative', 'destruction', 'entity'] as const;
+export type SusReceiptSource = (typeof SUS_RECEIPT_SOURCES)[number];
+export const SUS_RECEIPT_SOURCE_AR: Record<SusReceiptSource, string> = { initiative: 'مبادرة', destruction: 'طلب إتلاف مجاني', entity: 'جهة / جمعية' };
+export const susWeightsFormTitle = (year: number | string): string => `أوزان الجمعيات والمبادرات ${year}`;
+export const createSusReceiptSchema = z
+  .object({
+    sourceType: z.enum(SUS_RECEIPT_SOURCES),
+    /** The initiative or destruction request the weights belong to … */
+    sourceId: objectIdSchema.optional(),
+    /** … or the entity (a charity that delivers without a request). */
+    entityId: objectIdSchema.optional(),
+    receivedAt: isoDateSchema,
+    lines: z.array(susReceiptLineSchema).min(1, 'أدخل وزناً واحداً على الأقل').max(30),
+    photoAttachmentIds: attachmentIds,
+    notes: text(2000).optional(),
+  })
+  .strict()
+  .refine((r) => (r.sourceType === 'entity' ? !!r.entityId : !!r.sourceId), { message: 'اختر المبادرة أو الطلب أو الجهة', path: ['sourceId'] })
+  .refine((r) => new Set(r.lines.map((l) => l.materialCode)).size === r.lines.length, { message: 'المادة مكررة في السطور', path: ['lines'] });
+export type CreateSusReceiptInput = z.infer<typeof createSusReceiptSchema>;
+/** A correction is a new row that replaces the old one; the reason is required (golden rule 3). */
+export const correctSusReceiptSchema = z
+  .object({
+    receivedAt: isoDateSchema,
+    lines: z.array(susReceiptLineSchema).min(1).max(30),
+    notes: text(2000).optional(),
+    reason: z.string().trim().min(3, 'اكتب سبب التصحيح').max(1000),
+  })
+  .strict()
+  .refine((r) => new Set(r.lines.map((l) => l.materialCode)).size === r.lines.length, { message: 'المادة مكررة في السطور', path: ['lines'] });
+export type CorrectSusReceiptInput = z.infer<typeof correctSusReceiptSchema>;
+
+const weightFilters = {
+  from: isoDateSchema.optional(),
+  to: isoDateSchema.optional(),
+  entityId: objectIdSchema.optional(),
+  region: z.string().trim().max(60).optional(),
+  materialCode: z.string().trim().max(40).optional(),
+  sourceType: z.enum(SUS_RECEIPT_SOURCES).optional(),
+  sourceId: objectIdSchema.optional(),
+};
+export const listSusReceiptsQuerySchema = z.object({ ...weightFilters, includeCorrected: z.coerce.boolean().optional() }).strict();
+export type ListSusReceiptsQuery = z.infer<typeof listSusReceiptsQuerySchema>;
+/** «تصنيف حسب نوع المادة والجهة والمبادرة والمنطقة» + «تقرير يومي وشهري وسنوي» [SUS §11]. */
+export const SUS_WEIGHT_GROUPS = ['material', 'entity', 'initiative', 'region', 'day', 'month', 'year'] as const;
+export type SusWeightGroup = (typeof SUS_WEIGHT_GROUPS)[number];
+export const SUS_WEIGHT_GROUP_AR: Record<SusWeightGroup, string> = { material: 'نوع المادة', entity: 'الجهة', initiative: 'المبادرة', region: 'المنطقة', day: 'اليوم', month: 'الشهر', year: 'السنة' };
+export const susWeightsSummaryQuerySchema = z.object({ ...weightFilters, groupBy: z.enum(SUS_WEIGHT_GROUPS).default('material') }).strict();
+export type SusWeightsSummaryQuery = z.infer<typeof susWeightsSummaryQuerySchema>;
+export const susReportFiltersSchema = z.object({ ...weightFilters, year: z.coerce.number().int().min(2000).max(2100).optional() }).passthrough();
+export type SusReportFilters = z.infer<typeof susReportFiltersSchema>;
+
+// ---- Impact [SUS §2.1, §11; DECISIONS §26 Q4] ------------------------------------------------------------
+/** Indicators the spec names (§2.1). Units are set by the owner with the factor values — none is assumed here. */
+export const DEFAULT_SUS_INDICATORS = [
+  { code: 'co2e_avoided', nameAr: 'الانبعاثات المتجنبة' },
+  { code: 'water_saved', nameAr: 'المياه الموفرة' },
+  { code: 'energy_saved', nameAr: 'الطاقة الموفرة' },
+] as const;
+const code = z.string().trim().regex(/^[a-z][a-z0-9_]{1,39}$/, 'الرمز بحروف لاتينية صغيرة');
+export const susIndicatorSchema = z.object({ code, nameAr: z.string().trim().min(2).max(120), unit: text(40).optional(), active: z.boolean().default(true) }).strict();
+export type SusIndicatorInput = z.infer<typeof susIndicatorSchema>;
+/** «معامل الأثر … قابلاً للتعديل من المسؤول المخول، وأن يكون موثقاً بمصدر ومنهجية معتمدة، مع توضيح وحدة القياس» [SUS §11]. */
+export const susImpactFactorSchema = z
+  .object({
+    materialCode: z.string().trim().min(1).max(40),
+    indicatorCode: z.string().trim().min(1).max(40),
+    /** Per ton of the material. */
+    value: z.number().positive('المعامل أكبر من صفر').max(1_000_000_000),
+    unit: z.string().trim().min(1, 'اكتب وحدة القياس').max(40),
+    source: z.string().trim().min(3, 'اكتب مصدر المعامل').max(500),
+    methodology: z.string().trim().min(3, 'اكتب المنهجية المعتمدة').max(2000),
+    effectiveFrom: isoDateSchema,
+    /** Required when a factor already exists for the pair (the change is a new version). */
+    reason: text(1000).optional(),
+  })
+  .strict();
+export type SusImpactFactorInput = z.infer<typeof susImpactFactorSchema>;
+export const susImpactQuerySchema = z
+  .object({ from: z.string().regex(/^\d{4}-\d{2}$/).optional(), to: z.string().regex(/^\d{4}-\d{2}$/).optional() })
+  .strict();
+
+// ---- KPIs [SUS §3] -----------------------------------------------------------------------------------------
+/** The five KPIs of SUS §3, with the spec's names and periods. Targets are «حسب الخطة»: entered as versions, none seeded. */
+export const SUS_KPIS = [
+  { code: 'sus.tons_diverted', nameAr: 'المواد المحولة عن المرادم (طن)', unit: 'kg', period: 'month', periodAr: 'شهري', slice: 'SU2' },
+  { code: 'sus.co2e_avoided', nameAr: 'الانبعاثات المتجنبة (طن CO₂e)', unit: 'count', period: 'quarter', periodAr: 'ربع سنوي', slice: 'SU2' },
+  { code: 'sus.active_partnerships', nameAr: 'عدد الشراكات الفعالة', unit: 'count', period: 'quarter', periodAr: 'ربع سنوي', slice: 'SU3' },
+  { code: 'sus.grants_value', nameAr: 'قيمة المنح والدعم المستقطب', unit: 'halalas', period: 'year', periodAr: 'سنوي', slice: 'SU3' },
+  { code: 'sus.awareness_beneficiaries', nameAr: 'عدد المستفيدين من برامج التوعية', unit: 'count', period: 'quarter', periodAr: 'ربع سنوي', slice: 'SU4' },
+] as const;
+export type SusKpiCode = (typeof SUS_KPIS)[number]['code'];
+export const SUS_KPI_CODES = SUS_KPIS.map((k) => k.code) as [SusKpiCode, ...SusKpiCode[]];
+/** A KPI period: `YYYY-MM` (monthly), `YYYY-Qn` (quarterly) or `YYYY` (yearly), matching the KPI's own period. */
+export const susKpiPeriodSchema = z.string().regex(/^\d{4}(-(0[1-9]|1[0-2])|-Q[1-4])?$/, 'الفترة: YYYY-MM أو YYYY-Q1 أو YYYY');
+export const setSusTargetSchema = z
+  .object({ kpiCode: z.enum(SUS_KPI_CODES), period: susKpiPeriodSchema, value: z.number().min(0).max(1_000_000_000_000), reason: text(1000).optional() })
+  .strict();
+export type SetSusTargetInput = z.infer<typeof setSusTargetSchema>;
+export const susDashboardQuerySchema = z.object({ year: z.coerce.number().int().min(2000).max(2100).optional(), month: z.coerce.number().int().min(1).max(12).optional() }).strict();
+
+// ---- Certificates [SUS §6.2; DECISIONS §26 Q3] ---------------------------------------------------------------
+export const issueSusCertificateSchema = z.object({ initiativeId: objectIdSchema }).strict();
+export const susCertificateSendSchema = z.object({ to: z.string().trim().min(2, 'اكتب المستلم').max(200), note: text(500).optional() }).strict();
+export type SusCertificateSendInput = z.infer<typeof susCertificateSendSchema>;
+
+// ---- Initiative revenue — Finance stage [SUS §6.2, §13; FIN §12; DECISIONS §26 Q5] ----------------------------
+export const SUS_REVENUE_STATES = ['awaiting_approval', 'approved', 'rejected'] as const;
+export type SusRevenueState = (typeof SUS_REVENUE_STATES)[number];
+export const SUS_REVENUE_STATE_AR: Record<SusRevenueState, string> = { awaiting_approval: 'بانتظار اعتماد المالية', approved: 'معتمد', rejected: 'مرفوض' };
+export const enterSusRevenueSchema = z
+  .object({
+    amountHalalas: z.number().int().min(1, 'المبلغ أكبر من صفر').max(1_000_000_000_00),
+    /** «وفق البيانات المعتمدة»: what the amount rests on (sale, invoice, price list …). */
+    basis: z.string().trim().min(3, 'اكتب أساس الإيراد').max(1000),
+    invoiceNumber: text(60).optional(),
+  })
+  .strict();
+export type EnterSusRevenueInput = z.infer<typeof enterSusRevenueSchema>;
+export const decideSusRevenueSchema = z.object({ decision: z.enum(['approve', 'reject']), reason: text(1000).optional() }).strict();
+export type DecideSusRevenueInput = z.infer<typeof decideSusRevenueSchema>;
+export const listSusRevenueQuerySchema = z.object({ view: z.enum(['sustainability', 'finance']).default('sustainability'), year: z.coerce.number().int().min(2000).max(2100).optional() }).strict();
+
+/** Reports of SUS §4 and §11 on the export builder. */
+export const SUS_REPORTS = [
+  { resource: 'sustainability.report.receipts_daily', labelAr: 'التقرير اليومي لعمليات الاستلام والأوزان', slice: 'SU2' },
+  { resource: 'sustainability.report.weights_monthly', labelAr: 'إجمالي الكميات حسب نوع المادة والشهر', slice: 'SU2' },
+  { resource: 'sustainability.report.weights_yearly', labelAr: 'التقرير السنوي للأوزان', slice: 'SU2' },
+  { resource: 'sustainability.report.impact', labelAr: 'تقرير الأثر البيئي', slice: 'SU2' },
+  { resource: 'sustainability.report.initiatives', labelAr: 'تقرير المبادرات والكميات', slice: 'SU2' },
+  { resource: 'sustainability.report.destruction', labelAr: 'تقرير طلبات الإتلاف المجاني', slice: 'SU2' },
+  { resource: 'sustainability.report.certificates', labelAr: 'سجل الشهادات', slice: 'SU2' },
+  { resource: 'sustainability.report.partnerships', labelAr: 'سجل الشراكات والاتفاقيات', slice: 'SU3' },
+  { resource: 'sustainability.report.partnership_reviews', labelAr: 'تقارير تقييم الشراكات نصف السنوية', slice: 'SU3' },
+  { resource: 'sustainability.report.grants', labelAr: 'تقرير المنح والدعم', slice: 'SU3' },
+  { resource: 'sustainability.report.volunteering', labelAr: 'تقارير التطوع والمستفيدين', slice: 'SU4' },
+] as const;

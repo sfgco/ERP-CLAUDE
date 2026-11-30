@@ -2,7 +2,12 @@ import { registerRecordAccess } from '../../core/access/registry';
 import { registerCalendarSource } from '../../core/calendar/sources';
 import { registerRecordResolver } from '../../core/records/resolvers';
 import { registerTaskSourceResolver } from '../../core/tasks/service';
+import { SUS_KPIS } from '@eayni/shared';
+import { registerKpiDefinitions } from '../../core/kpi/registry';
 import { OID, perm } from './access';
+import { canReadCertificateFile } from './outcomes.service';
+import { registerSustainabilityReports } from './reports';
+import { canReadReceiptFiles } from './weights.service';
 import { SusEntity } from './model';
 import { canReadRequest, requestLabel, scheduledBetween } from './requests.service';
 import { entityNames } from './service';
@@ -10,6 +15,7 @@ import { entityNames } from './service';
 export { SUSTAINABILITY_EXECUTIVE_GRANTS, SUSTAINABILITY_ROLES } from './roles';
 export { SUSTAINABILITY_WORKFLOWS } from './workflows';
 export { ensureSustainabilityMaterials } from './service';
+export { ensureSustainabilityIndicators } from './impact.service';
 
 let registered = false;
 /** Wire the Sustainability module into the platform (record access, calendar, task and event links). Idempotent. */
@@ -33,6 +39,12 @@ export function registerSustainabilityModule(): void {
   registerTaskSourceResolver('sustainability_destruction', destruction);
   registerRecordResolver('sustainability_entity', entity);
   registerRecordAccess('sustainability_entity', async (req) => !!(await perm(req, 'sustainability.entities', 'view')));
+  // SU2: photos of a receipt taken straight from an entity, and the certificate file.
+  registerRecordAccess('sustainability_receipt', (req) => canReadReceiptFiles(req));
+  registerRecordAccess('sustainability_certificate', (req) => canReadCertificateFile(req));
+  // The five KPIs of SUS §3 in the core registry, so an HR goal may point at one [HR §3.7].
+  registerKpiDefinitions(SUS_KPIS.map((k) => ({ code: k.code, nameAr: k.nameAr, unit: k.unit, direction: 'higher' as const, module: 'sustainability' })));
+  registerSustainabilityReports();
   // The appointments Operations sets show on the calendar of whoever may open the record [SUS §8, OPS §3].
   registerCalendarSource('sustainability', async (req, from, to) =>
     (await scheduledBetween(req, from, to)).map((v) => ({

@@ -149,6 +149,9 @@ export const NOTIFICATION_TYPES = [
   'sustainability.initiative.completed', // SUS §6.2.4–6
   'sustainability.destruction.to_operations', // SUS §9
   'sustainability.destruction.state_changed', // SUS §9
+  'sustainability.certificate.issued', // SUS §6.2
+  'sustainability.revenue.awaiting_approval', // SUS §13, FIN §12
+  'sustainability.revenue.approved', // SUS §6.2.5
   'calendar.shared_event.created', // MKT §9 «ظهور المناسبة للأقسام المشاركة»
   'calendar.shared_event.prep_due', // MKT §9 «تاريخ بدء التجهيز»
   'generic',
@@ -294,6 +297,9 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'sustainability.initiative.completed': 'تم إنجاز المبادرة ورُفعت الصور والأوزان',
   'sustainability.destruction.to_operations': 'طلب إتلاف مواد مجاناً بانتظار التشغيل',
   'sustainability.destruction.state_changed': 'تحديث على حالة طلب إتلاف مجاني',
+  'sustainability.certificate.issued': 'صدرت شهادة لجهة مشاركة في مبادرة',
+  'sustainability.revenue.awaiting_approval': 'إيراد مبادرة بانتظار اعتماد مدير المالية',
+  'sustainability.revenue.approved': 'اعتمدت المالية إيراد مبادرة',
   'calendar.shared_event.created': 'مناسبة جديدة في التقويم المشترك',
   'calendar.shared_event.prep_due': 'حان موعد بدء التجهيز لمناسبة مشتركة',
   generic: 'إشعار',

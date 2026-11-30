@@ -203,7 +203,7 @@ export async function deleteEntity(req: AuthedRequest, id: string) {
 // Landing page [SUS §5] and meta
 // ------------------------------------------------------------------------------------------------
 /** Which of the six options are built; the rest are shown as «قريباً» with the slice that brings them. */
-const AVAILABLE: Record<string, boolean> = { initiatives: true, partnerships: false, volunteering: false, reports: false, plans: false, certificates: false };
+const AVAILABLE: Record<string, boolean> = { initiatives: true, partnerships: false, volunteering: false, reports: true, plans: false, certificates: true };
 
 export async function sustainabilityMeta(req: AuthedRequest) {
   const rel = await stageRelations(req);
@@ -225,6 +225,12 @@ export async function sustainabilityMeta(req: AuthedRequest) {
       createEntity: !!(await perm(req, 'sustainability.entities', 'create')),
       deleteEntity: !!(await perm(req, 'sustainability.entities', 'delete')),
       editLists: await wide(req, 'sustainability.lists', 'edit'),
+      viewWeights: !!(await perm(req, 'sustainability.receipts', 'view')) || rel.includes('ops_staff'),
+      viewImpact: !!(await perm(req, 'sustainability.impact', 'view')),
+      viewDashboard: !!(await perm(req, 'sustainability.dashboard', 'view')),
+      exportReports: !!(await perm(req, 'sustainability.reports', 'export')),
+      viewCertificates: !!(await perm(req, 'sustainability.certificates', 'view')),
+      viewRevenue: !!(await perm(req, 'sustainability.revenue', 'view')),
     },
   };
 }

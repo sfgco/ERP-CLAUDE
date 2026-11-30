@@ -38,6 +38,7 @@ import {
   SUSTAINABILITY_EXECUTIVE_GRANTS,
   SUSTAINABILITY_ROLES,
   SUSTAINABILITY_WORKFLOWS,
+  ensureSustainabilityIndicators,
   ensureSustainabilityMaterials,
   registerSustainabilityModule,
 } from './modules/sustainability';
@@ -130,6 +131,7 @@ export async function ensureBaseline(): Promise<void> {
   for (const def of [...DEFAULT_WORKFLOWS, ...SALES_WORKFLOWS, ...HR_WORKFLOWS, ...MARKETING_WORKFLOWS, ...SUSTAINABILITY_WORKFLOWS])
     await ensureWorkflow(def);
   await ensureSustainabilityMaterials(); // the materials SUS names (ملابس، ورق); the manager adds the rest
+  await ensureSustainabilityIndicators(); // the three impact indicators of SUS §2.1, without units or factors
   await ensureMarketingMetrics(); // the fields of MKT §12.1 and the KPIs of MKT §4
   await ensureDefaultTags('sales', DEFAULT_SALES_TAGS); // [SAL §10.4]
   await backfillIdentityHashes();
