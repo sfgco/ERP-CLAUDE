@@ -4,7 +4,9 @@ import { registerExportResource, type ExportField } from '../../core/export/serv
 import { riyadhPeriod } from '../../core/kpi/service';
 import { dayEnd, dayStart, riyadhDay } from './access';
 import { computeImpact } from './impact.service';
-import { SusCertificate, SusDestruction, SusInitiative, SusReceipt } from './model';
+import { SUS_AGREEMENT_KIND_AR, SUS_AGREEMENT_STATE_AR, SUS_GRANT_STATE_AR, SUS_PARTNERSHIP_STATE_AR, type SusAgreementState, type SusGrantState, type SusPartnershipState } from '@eayni/shared';
+import { userNames } from './access';
+import { SusAgreement, SusCertificate, SusDestruction, SusGrant, SusInitiative, SusPartnership, SusPartnershipReview, SusReceipt } from './model';
 import { entityNames, materialNames } from './service';
 import { receiptFilter, summarize } from './weights.service';
 
@@ -16,6 +18,7 @@ import { receiptFilter, summarize } from './weights.service';
 type Row = Record<string, unknown>;
 const plain = (key: string, labelAr: string): ExportField => ({ key, labelAr });
 const date = (key: string, labelAr: string): ExportField => ({ key, labelAr, kind: 'date' });
+const money = (key: string, labelAr: string): ExportField => ({ key, labelAr, kind: 'money', sensitive: true, format: (v) => (typeof v === 'number' ? v / 100 : '') });
 const LABEL = new Map<string, string>(SUS_REPORTS.map((r) => [r.resource, r.labelAr]));
 
 function filtersOf(raw: Record<string, unknown>): SusReportFilters {
@@ -113,6 +116,53 @@ export function registerSustainabilityReports(): void {
       if (f.entityId) filter.entityId = f.entityId;
       const rows = await SusCertificate.find(filter).sort({ issuedAt: 1 }).limit(limit).lean();
       return rows.map((c) => ({ number: c.number, issuedAt: c.issuedAt, entityName: c.entityName ?? '', initiativeNumber: c.initiativeNumber ?? '', initiativeName: c.initiativeName ?? '', weightKg: c.weightKg, issuedByName: c.issuedByName ?? '', sentTo: (c.sendLog ?? []).map((s) => s.to).join('، ') }));
+    },
+  );
+
+  // «سجل الشراكات والاتفاقيات» [SUS §4]: one row per agreement, and one for a partnership that has none yet.
+  register(
+    'sustainability.report.partnerships',
+    [plain('number', 'رقم الشراكة'), plain('titleAr', 'الشراكة'), plain('entityName', 'الجهة'), plain('kind', 'النوع'), plain('stateAr', 'حالة الشراكة'), plain('ownerName', 'مسؤول المتابعة'), date('startDate', 'بداية الشراكة'), date('nextReviewOn', 'التقييم القادم'), plain('agreementNumber', 'رقم الوثيقة'), plain('agreementKind', 'نوع الوثيقة'), plain('agreementTitle', 'عنوان الوثيقة'), plain('agreementState', 'حالة الوثيقة'), date('agreementStart', 'بداية الوثيقة'), date('agreementEnd', 'نهاية الوثيقة'), plain('decidedByName', 'اعتمدها')],
+    async (f, limit) => {
+      const filter: Record<string, unknown> = { deletedAt: null };
+      if (f.entityId) filter.entityId = f.entityId;
+      const rows = await SusPartnership.find(filter).sort({ createdAt: 1 }).limit(limit).lean();
+      const [entities, people, agreements] = await Promise.all([entityNames(rows.map((r) => r.entityId)), userNames(rows.map((r) => r.ownerUserId)), SusAgreement.find({ deletedAt: null, partnershipId: { $in: rows.map((r) => r._id) }, state: { $ne: 'superseded' } }).sort({ createdAt: 1 }).lean()]);
+      return rows.flatMap((p) => {
+        const base = { number: p.number, titleAr: p.titleAr, entityName: entities.get(String(p.entityId)) ?? '', kind: p.kind ?? '', stateAr: SUS_PARTNERSHIP_STATE_AR[p.state as SusPartnershipState], ownerName: people.get(String(p.ownerUserId)) ?? '', startDate: p.startDate ?? '', nextReviewOn: p.nextReviewOn ?? '' };
+        const own = agreements.filter((a) => String(a.partnershipId) === String(p._id));
+        return own.length ? own.map((a) => ({ ...base, agreementNumber: a.number, agreementKind: SUS_AGREEMENT_KIND_AR[a.kind], agreementTitle: a.title, agreementState: SUS_AGREEMENT_STATE_AR[a.state as SusAgreementState], agreementStart: a.startDate ?? '', agreementEnd: a.endDate ?? '', decidedByName: a.decidedByName ?? '' })) : [base];
+      });
+    },
+  );
+  // «تقارير تقييم الشراكات نصف السنوية» [SUS §4].
+  register(
+    'sustainability.report.partnership_reviews',
+    [plain('number', 'رقم الشراكة'), plain('titleAr', 'الشراكة'), plain('entityName', 'الجهة'), date('periodFrom', 'من'), date('periodTo', 'إلى'), plain('summary', 'ملخص التقييم'), plain('achievements', 'المنجزات'), plain('obstacles', 'المعوقات'), plain('recommendation', 'التوصية'), plain('byName', 'أعدّه'), date('at', 'تاريخ التقييم')],
+    async (f, limit) => {
+      const filter: Record<string, unknown> = {};
+      if (f.from || f.to) filter.at = { ...(f.from ? { $gte: dayStart(f.from) } : {}), ...(f.to ? { $lt: dayEnd(f.to) } : {}) };
+      const rows = await SusPartnershipReview.find(filter).sort({ at: 1 }).limit(limit).lean();
+      const ps = await SusPartnership.find({ _id: { $in: rows.map((r) => r.partnershipId) }, ...(f.entityId ? { entityId: f.entityId } : {}) }).select('number titleAr entityId').lean();
+      const by = new Map(ps.map((p) => [String(p._id), p]));
+      const entities = await entityNames(ps.map((p) => p.entityId));
+      return rows.filter((r) => by.has(String(r.partnershipId))).map((r) => {
+        const p = by.get(String(r.partnershipId))!;
+        return { number: p.number, titleAr: p.titleAr, entityName: entities.get(String(p.entityId)) ?? '', periodFrom: r.periodFrom, periodTo: r.periodTo, summary: r.summary, achievements: r.achievements ?? '', obstacles: r.obstacles ?? '', recommendation: r.recommendation, byName: r.byName ?? '', at: r.at };
+      });
+    },
+  );
+  // Grants and funding applications [SUS §2.2, §3].
+  register(
+    'sustainability.report.grants',
+    [plain('number', 'رقم الطلب'), plain('programName', 'البرنامج / الفرصة'), plain('funderName', 'الجهة المانحة'), date('deadline', 'موعد التقديم'), plain('stateAr', 'الحالة'), plain('ownerName', 'المسؤول'), date('submittedOn', 'تاريخ التقديم'), money('requestedHalalas', 'المبلغ المطلوب'), money('awardedHalalas', 'قيمة المنحة حسب خطاب المنحة'), date('decidedOn', 'تاريخ النتيجة')],
+    async (f, limit) => {
+      const filter: Record<string, unknown> = { deletedAt: null };
+      if (f.entityId) filter.funderEntityId = f.entityId;
+      if (f.year) filter.$or = [{ decidedOn: new RegExp(`^${f.year}`) }, { decidedOn: null }];
+      const rows = await SusGrant.find(filter).sort({ createdAt: 1 }).limit(limit).lean();
+      const [entities, people] = await Promise.all([entityNames(rows.map((r) => r.funderEntityId)), userNames(rows.map((r) => r.ownerUserId))]);
+      return rows.map((g) => ({ number: g.number, programName: g.programName, funderName: entities.get(String(g.funderEntityId)) ?? '', deadline: g.deadline ?? '', stateAr: SUS_GRANT_STATE_AR[g.state as SusGrantState], ownerName: people.get(String(g.ownerUserId)) ?? '', submittedOn: g.application?.submittedOn ?? '', requestedHalalas: g.requestedHalalas ?? '', awardedHalalas: g.awardedHalalas ?? '', decidedOn: g.decidedOn ?? '' }));
     },
   );
 }

@@ -394,3 +394,142 @@ export const SUS_REPORTS = [
   { resource: 'sustainability.report.grants', labelAr: 'تقرير المنح والدعم', slice: 'SU3' },
   { resource: 'sustainability.report.volunteering', labelAr: 'تقارير التطوع والمستفيدين', slice: 'SU4' },
 ] as const;
+
+// ====================================================================================================
+// SU3 — partnerships, agreements, six-month reviews, grants [SUS §2.2, §3, §4]
+// ====================================================================================================
+
+/**
+ * Partnership states — the spec names only «الشراكات الفعالة» (§3). Codes are fixed; the labels are provisional until
+ * the owner confirms them (DECISIONS §26 Q13 «مؤقت حتى اعتماد المالك»).
+ */
+export const SUS_PARTNERSHIP_STATES = ['prospect', 'study', 'awaiting_approval', 'active', 'paused', 'ended'] as const;
+export type SusPartnershipState = (typeof SUS_PARTNERSHIP_STATES)[number];
+export const SUS_PARTNERSHIP_STATE_AR: Record<SusPartnershipState, string> = { prospect: 'محتملة', study: 'قيد الدراسة', awaiting_approval: 'بانتظار الاعتماد', active: 'فعالة', paused: 'متوقفة', ended: 'منتهية' };
+export const SUS_PROVISIONAL_LABELS_NOTE = 'مؤقت حتى اعتماد المالك';
+/** Review recommendation (§2.2 «تقييم الشراكات كل 6 أشهر») — provisional list (Q13). */
+export const DEFAULT_SUS_REVIEW_RECOMMENDATIONS = ['استمرار', 'تطوير', 'إنهاء'];
+
+export const createSusPartnershipSchema = z
+  .object({
+    entityId: objectIdSchema,
+    titleAr: z.string().trim().min(2, 'اكتب عنوان الشراكة').max(200),
+    kind: text(80).optional(),
+    ownerUserId: objectIdSchema,
+    notes: text().optional(),
+    attachmentIds,
+  })
+  .strict();
+export type CreateSusPartnershipInput = z.infer<typeof createSusPartnershipSchema>;
+export const updateSusPartnershipSchema = z
+  .object({
+    titleAr: z.string().trim().min(2).max(200).optional(),
+    kind: text(80).optional(),
+    ownerUserId: objectIdSchema.optional(),
+    startDate: isoDateSchema.optional(),
+    endDate: isoDateSchema.optional(),
+    notes: text().optional(),
+    addAttachmentIds: z.array(objectIdSchema).max(30).optional(),
+  })
+  .strict();
+export type UpdateSusPartnershipInput = z.infer<typeof updateSusPartnershipSchema>;
+/** «دراسة جدوى الشراكة والقيمة المضافة» [SUS §2.2]. */
+export const susFeasibilitySchema = z
+  .object({ summary: z.string().trim().min(3, 'اكتب ملخص دراسة الجدوى').max(5000), addedValue: z.string().trim().min(3, 'اكتب القيمة المضافة').max(3000), attachmentIds })
+  .strict();
+export type SusFeasibilityInput = z.infer<typeof susFeasibilitySchema>;
+export const susPartnershipStateSchema = z.object({ state: z.enum(SUS_PARTNERSHIP_STATES), note: text(1000).optional(), startDate: isoDateSchema.optional() }).strict();
+export type SusPartnershipStateInput = z.infer<typeof susPartnershipStateSchema>;
+export const listSusPartnershipsQuerySchema = z
+  .object({ state: z.enum(SUS_PARTNERSHIP_STATES).optional(), entityId: objectIdSchema.optional(), ownerUserId: objectIdSchema.optional(), reviewDue: z.coerce.boolean().optional(), q: z.string().trim().max(120).optional() })
+  .strict();
+export type ListSusPartnershipsQuery = z.infer<typeof listSusPartnershipsQuerySchema>;
+
+// ---- MoUs and agreements [SUS §2.2 «رفع مذكرات التفاهم والاتفاقيات للاعتماد حسب الصلاحيات»] ----------------
+export const SUS_AGREEMENT_KINDS = ['mou', 'agreement'] as const;
+export type SusAgreementKind = (typeof SUS_AGREEMENT_KINDS)[number];
+export const SUS_AGREEMENT_KIND_AR: Record<SusAgreementKind, string> = { mou: 'مذكرة تفاهم', agreement: 'اتفاقية' };
+export const SUS_AGREEMENT_STATES = ['draft', 'awaiting_approval', 'approved', 'returned', 'signed', 'expired', 'terminated', 'superseded'] as const;
+export type SusAgreementState = (typeof SUS_AGREEMENT_STATES)[number];
+export const SUS_AGREEMENT_STATE_AR: Record<SusAgreementState, string> = { draft: 'مسودة', awaiting_approval: 'بانتظار الاعتماد', approved: 'معتمدة', returned: 'معادة للتعديل', signed: 'موقعة', expired: 'منتهية', terminated: 'مُنهاة', superseded: 'حلّ محلها إصدار أحدث' };
+export const SUS_AGREEMENT_ACTIONS = ['submit', 'approve', 'return', 'sign', 'terminate'] as const;
+export const createSusAgreementSchema = z
+  .object({
+    kind: z.enum(SUS_AGREEMENT_KINDS),
+    title: z.string().trim().min(2).max(200),
+    fileAttachmentId: objectIdSchema,
+    startDate: isoDateSchema.optional(),
+    endDate: isoDateSchema.optional(),
+    notes: text().optional(),
+  })
+  .strict()
+  .refine((a) => !a.startDate || !a.endDate || a.startDate <= a.endDate, { message: 'تاريخ النهاية قبل البداية', path: ['endDate'] });
+export type CreateSusAgreementInput = z.infer<typeof createSusAgreementSchema>;
+export const updateSusAgreementSchema = z
+  .object({ title: z.string().trim().min(2).max(200).optional(), fileAttachmentId: objectIdSchema.optional(), startDate: isoDateSchema.optional(), endDate: isoDateSchema.optional(), notes: text().optional() })
+  .strict();
+export type UpdateSusAgreementInput = z.infer<typeof updateSusAgreementSchema>;
+export const susAgreementActionSchema = z
+  .object({ action: z.enum(SUS_AGREEMENT_ACTIONS), reason: text(2000).optional(), signedAttachmentId: objectIdSchema.optional(), startDate: isoDateSchema.optional(), endDate: isoDateSchema.optional() })
+  .strict();
+export type SusAgreementActionInput = z.infer<typeof susAgreementActionSchema>;
+
+// ---- Six-month reviews [SUS §2.2, §4 «تقارير تقييم الشراكات نصف السنوية»] ------------------------------------
+export const createSusReviewSchema = z
+  .object({
+    periodFrom: isoDateSchema,
+    periodTo: isoDateSchema,
+    summary: z.string().trim().min(3, 'اكتب ملخص التقييم').max(5000),
+    achievements: text(5000).optional(),
+    obstacles: text(5000).optional(),
+    recommendation: z.string().trim().min(1, 'اختر التوصية').max(80),
+    attachmentIds,
+  })
+  .strict()
+  .refine((r) => r.periodFrom <= r.periodTo, { message: 'نهاية الفترة قبل بدايتها', path: ['periodTo'] });
+export type CreateSusReviewInput = z.infer<typeof createSusReviewSchema>;
+
+// ---- Grants and funding [SUS §2.2 «تسجيل فرص المنح والدعم ومتابعة طلبات التقديم»] — labels provisional (Q13) ----
+export const SUS_GRANT_STATES = ['opportunity', 'preparing', 'submitted', 'accepted', 'rejected'] as const;
+export type SusGrantState = (typeof SUS_GRANT_STATES)[number];
+export const SUS_GRANT_STATE_AR: Record<SusGrantState, string> = { opportunity: 'فرصة', preparing: 'قيد الإعداد', submitted: 'تم التقديم', accepted: 'مقبولة', rejected: 'مرفوضة' };
+const money = z.number().int().min(1, 'المبلغ أكبر من صفر').max(1_000_000_000_00);
+export const createSusGrantSchema = z
+  .object({
+    funderEntityId: objectIdSchema,
+    programName: z.string().trim().min(2, 'اكتب اسم البرنامج أو الفرصة').max(200),
+    description: text().optional(),
+    deadline: isoDateSchema.optional(),
+    ownerUserId: objectIdSchema,
+    requestedHalalas: money.optional(),
+    notes: text().optional(),
+    attachmentIds,
+  })
+  .strict();
+export type CreateSusGrantInput = z.infer<typeof createSusGrantSchema>;
+export const updateSusGrantSchema = z
+  .object({ programName: z.string().trim().min(2).max(200).optional(), description: text().optional(), deadline: isoDateSchema.optional(), ownerUserId: objectIdSchema.optional(), requestedHalalas: money.optional(), notes: text().optional(), addAttachmentIds: z.array(objectIdSchema).max(30).optional() })
+  .strict();
+export type UpdateSusGrantInput = z.infer<typeof updateSusGrantSchema>;
+/** Moving a grant along; an accepted grant records the awarded amount «حسب خطاب المنحة» with the letter attached (Q11). */
+export const susGrantStateSchema = z
+  .object({
+    state: z.enum(SUS_GRANT_STATES),
+    note: text(1000).optional(),
+    submittedOn: isoDateSchema.optional(),
+    applicationReference: text(120).optional(),
+    applicationAttachmentIds: z.array(objectIdSchema).max(20).optional(),
+    awardedHalalas: money.optional(),
+    awardDocumentId: objectIdSchema.optional(),
+    decidedOn: isoDateSchema.optional(),
+  })
+  .strict();
+export type SusGrantStateInput = z.infer<typeof susGrantStateSchema>;
+export const listSusGrantsQuerySchema = z.object({ state: z.enum(SUS_GRANT_STATES).optional(), funderEntityId: objectIdSchema.optional(), year: z.coerce.number().int().min(2000).max(2100).optional() }).strict();
+
+// ---- Leads Customer Service refers to «التنمية» [CS §6.8] -------------------------------------------------------
+export const susLeadUpdateSchema = z
+  .object({ state: z.enum(['contacted', 'following_up', 'opportunity', 'not_interested', 'closed']).optional(), outcome: text(2000).optional(), assigneeUserId: objectIdSchema.optional() })
+  .strict()
+  .refine((l) => !!l.state || !!l.assigneeUserId, { message: 'لا يوجد تغيير' });
+export type SusLeadUpdateInput = z.infer<typeof susLeadUpdateSchema>;

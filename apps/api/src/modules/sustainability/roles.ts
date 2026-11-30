@@ -28,6 +28,14 @@ export const SUSTAINABILITY_ROLES: RoleDefinition[] = [
       { resource: 'sustainability.dashboard', actions: ['view'], scope: 'department' },
       { resource: 'sustainability.certificates', actions: ['view'], scope: 'department' },
       { resource: 'sustainability.revenue', actions: ['view'], scope: 'department' },
+      // SU3 [SUS §13 «إضافة … الشراكات … ومتابعتها»]: staff see the department's partnerships and grants and edit their own.
+      { resource: 'sustainability.partnerships', actions: ['view', 'create'], scope: 'department' },
+      { resource: 'sustainability.partnerships', actions: ['edit'], scope: 'own' },
+      { resource: 'sustainability.agreements', actions: ['view'], scope: 'department' },
+      { resource: 'sustainability.agreements', actions: ['create', 'edit'], scope: 'own' },
+      { resource: 'sustainability.grants', actions: ['view', 'create'], scope: 'department' },
+      { resource: 'sustainability.grants', actions: ['edit'], scope: 'own' },
+      { resource: 'sustainability.leads', actions: ['view', 'edit'], scope: 'department' },
       { resource: 'calendar', actions: ['view', 'create', 'edit'], scope: 'own' },
       { resource: 'tasks', actions: ['view', 'create', 'edit'], scope: 'own' },
     ],
@@ -50,6 +58,12 @@ export const SUSTAINABILITY_ROLES: RoleDefinition[] = [
       { resource: 'sustainability.dashboard', actions: ['view'], scope: 'department' },
       { resource: 'sustainability.reports', actions: ['view', 'export'], scope: 'department' },
       { resource: 'sustainability.certificates', actions: ['view', 'approve'], scope: 'department' },
+      // `edit` on agreements includes sending them for approval; the decision itself is `approve` (executive, Q7).
+      { resource: 'sustainability.partnerships', actions: ['view', 'create', 'edit', 'delete'], scope: 'department' },
+      { resource: 'sustainability.agreements', actions: ['view', 'create', 'edit'], scope: 'department' },
+      { resource: 'sustainability.grants', actions: ['view', 'create', 'edit', 'delete'], scope: 'department' },
+      { resource: 'sustainability.leads', actions: ['view', 'edit', 'approve'], scope: 'department' },
+      { resource: 'tasks', actions: ['view', 'create', 'edit'], scope: 'department' },
       // No write action on revenue exists for any Sustainability role (golden rule 5).
       { resource: 'sustainability.revenue', actions: ['view'], scope: 'department' },
       { resource: 'exports', actions: ['view', 'create'], scope: 'department' },
@@ -71,4 +85,8 @@ export const SUSTAINABILITY_EXECUTIVE_GRANTS: PermissionGrant[] = [
   { resource: 'sustainability.reports', actions: ['view', 'export'], scope: 'all' },
   { resource: 'sustainability.certificates', actions: ['view'], scope: 'all' },
   { resource: 'sustainability.revenue', actions: ['view'], scope: 'all' },
+  // «الإدارة العليا: الاطلاع والاعتماد حسب مصفوفة الصلاحيات» — MoUs and agreements (Q7).
+  { resource: 'sustainability.partnerships', actions: ['view'], scope: 'all' },
+  { resource: 'sustainability.agreements', actions: ['view', 'approve'], scope: 'all' },
+  { resource: 'sustainability.grants', actions: ['view'], scope: 'all' },
 ];

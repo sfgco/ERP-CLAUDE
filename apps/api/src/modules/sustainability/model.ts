@@ -263,3 +263,125 @@ const revenueSchema = new Schema(
   { timestamps: true },
 );
 export const SusRevenue = model('SusRevenue', revenueSchema);
+
+// ====================================================================================================
+// SU3 — partnerships, agreements, six-month reviews, grants [SUS §2.2]
+// ====================================================================================================
+
+/** الشراكة [SUS §2.2]: a partner entity, the feasibility study, the follow-up owner; its action plan is its tasks. */
+const partnershipSchema = new Schema(
+  {
+    number: { type: String, required: true, unique: true },
+    departmentId: { type: oid, ref: 'Department', required: true },
+    entityId: { type: oid, ref: 'SusEntity', required: true, index: true },
+    titleAr: { type: String, required: true },
+    kind: String,
+    state: { type: String, required: true, index: true },
+    /** «مسؤول متابعة» */
+    ownerUserId: { type: oid, ref: 'User', required: true, index: true },
+    /** «دراسة جدوى الشراكة والقيمة المضافة» — the current study; every save is logged. */
+    feasibility: { summary: String, addedValue: String, attachmentIds: { type: [oid], default: undefined }, byUserId: oid, byName: String, at: Date },
+    startDate: String,
+    endDate: String,
+    /** «تقييم الشراكات كل 6 أشهر»: next review day; the job raises the task once per due date. */
+    /** Days the partnership was «فعالة» from / to — what «عدد الشراكات الفعالة» counts for a past period. */
+    activeFrom: String,
+    activeTo: String,
+    nextReviewOn: { type: String, index: true },
+    lastReviewOn: String,
+    reviewTaskFor: String,
+    reviewOverdueFor: String,
+    notes: String,
+    attachmentIds: { type: [oid], default: [] },
+    requesterUserId: { type: oid, ref: 'User', required: true },
+    requesterName: String,
+    deletedAt: Date,
+  },
+  { timestamps: true },
+);
+export type SusPartnershipDoc = InferSchemaType<typeof partnershipSchema>;
+export const SusPartnership = model('SusPartnership', partnershipSchema);
+
+/** مذكرة تفاهم / اتفاقية [SUS §2.2]: approved «حسب الصلاحيات»; an approved document is read-only, a change is a new version. */
+const agreementSchema = new Schema(
+  {
+    /** A new version of an approved document keeps its number; number + version is the unique key. */
+    number: { type: String, required: true },
+    partnershipId: { type: oid, ref: 'SusPartnership', required: true, index: true },
+    kind: { type: String, enum: ['mou', 'agreement'], required: true },
+    title: { type: String, required: true },
+    version: { type: Number, default: 1 },
+    supersedesId: { type: oid },
+    fileAttachmentId: { type: oid, required: true },
+    signedAttachmentId: { type: oid },
+    startDate: String,
+    endDate: String,
+    notes: String,
+    state: { type: String, required: true, index: true },
+    stateEnteredAt: { type: Date, required: true },
+    dueAt: Date,
+    closedAt: Date,
+    authorUserId: { type: oid, ref: 'User', required: true },
+    authorName: String,
+    submittedByUserId: { type: oid, ref: 'User' },
+    submittedAt: Date,
+    decidedByUserId: { type: oid, ref: 'User' },
+    decidedByName: String,
+    decidedAt: Date,
+    returnReason: String,
+    signedAt: Date,
+    terminationReason: String,
+    expiryNotified: { type: [Number], default: [] },
+    deletedAt: Date,
+  },
+  { timestamps: true },
+);
+agreementSchema.index({ number: 1, version: 1 }, { unique: true });
+export type SusAgreementDoc = InferSchemaType<typeof agreementSchema>;
+export const SusAgreement = model('SusAgreement', agreementSchema);
+
+/** تقييم الشراكة نصف السنوي [SUS §2.2, §4] — append-only. */
+const reviewSchema = new Schema(
+  {
+    partnershipId: { type: oid, ref: 'SusPartnership', required: true, index: true },
+    periodFrom: { type: String, required: true },
+    periodTo: { type: String, required: true },
+    summary: { type: String, required: true },
+    achievements: String,
+    obstacles: String,
+    recommendation: { type: String, required: true },
+    attachmentIds: { type: [oid], default: [] },
+    byUserId: { type: oid, ref: 'User', required: true },
+    byName: String,
+    at: { type: Date, default: () => new Date() },
+  },
+  { versionKey: false },
+);
+export const SusPartnershipReview = model('SusPartnershipReview', reviewSchema);
+
+/** فرص المنح والدعم وطلبات التقديم [SUS §2.2]. The awarded amount is the award letter's (Q11); collected money is Finance's. */
+const grantSchema = new Schema(
+  {
+    number: { type: String, required: true, unique: true },
+    funderEntityId: { type: oid, ref: 'SusEntity', required: true, index: true },
+    programName: { type: String, required: true },
+    description: String,
+    deadline: String,
+    ownerUserId: { type: oid, ref: 'User', required: true, index: true },
+    state: { type: String, required: true, index: true },
+    requestedHalalas: Number,
+    application: { submittedOn: String, reference: String, attachmentIds: { type: [oid], default: undefined } },
+    awardedHalalas: Number,
+    awardDocumentId: { type: oid },
+    decidedOn: String,
+    rejectionNote: String,
+    notes: String,
+    attachmentIds: { type: [oid], default: [] },
+    deadlineNotifiedFor: String,
+    requesterUserId: { type: oid, ref: 'User', required: true },
+    deletedAt: Date,
+  },
+  { timestamps: true },
+);
+export type SusGrantDoc = InferSchemaType<typeof grantSchema>;
+export const SusGrant = model('SusGrant', grantSchema);

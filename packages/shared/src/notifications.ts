@@ -152,6 +152,15 @@ export const NOTIFICATION_TYPES = [
   'sustainability.certificate.issued', // SUS §6.2
   'sustainability.revenue.awaiting_approval', // SUS §13, FIN §12
   'sustainability.revenue.approved', // SUS §6.2.5
+  'sustainability.partnership.assigned', // SUS §2.2
+  'sustainability.partnership.review_due', // SUS §2.2
+  'sustainability.partnership.review_overdue', // SUS §2.2
+  'sustainability.agreement.awaiting_approval', // SUS §2.2, §13
+  'sustainability.agreement.decided', // SUS §2.2
+  'sustainability.agreement.expiring', // SUS §2.2
+  'sustainability.grant.deadline', // SUS §2.2
+  'sustainability.grant.decided', // SUS §2.2
+  'sustainability.lead.assigned', // CS §6.8
   'calendar.shared_event.created', // MKT §9 «ظهور المناسبة للأقسام المشاركة»
   'calendar.shared_event.prep_due', // MKT §9 «تاريخ بدء التجهيز»
   'generic',
@@ -300,6 +309,15 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'sustainability.certificate.issued': 'صدرت شهادة لجهة مشاركة في مبادرة',
   'sustainability.revenue.awaiting_approval': 'إيراد مبادرة بانتظار اعتماد مدير المالية',
   'sustainability.revenue.approved': 'اعتمدت المالية إيراد مبادرة',
+  'sustainability.partnership.assigned': 'أُسندت إليك متابعة شراكة',
+  'sustainability.partnership.review_due': 'حان موعد التقييم نصف السنوي لشراكة',
+  'sustainability.partnership.review_overdue': 'تأخر التقييم نصف السنوي لشراكة',
+  'sustainability.agreement.awaiting_approval': 'مذكرة تفاهم أو اتفاقية بانتظار اعتمادك',
+  'sustainability.agreement.decided': 'قرار الإدارة العليا في مذكرة تفاهم أو اتفاقية',
+  'sustainability.agreement.expiring': 'اقترب انتهاء اتفاقية شراكة',
+  'sustainability.grant.deadline': 'اقترب موعد التقديم على منحة',
+  'sustainability.grant.decided': 'نتيجة طلب منحة',
+  'sustainability.lead.assigned': 'أُسند إليك عميل محتمل محال إلى التنمية المستدامة',
   'calendar.shared_event.created': 'مناسبة جديدة في التقويم المشترك',
   'calendar.shared_event.prep_due': 'حان موعد بدء التجهيز لمناسبة مشتركة',
   generic: 'إشعار',

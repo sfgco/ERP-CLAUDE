@@ -3,6 +3,20 @@ import {
   createSusDestructionSchema,
   createSusEntitySchema,
   createSusInitiativeSchema,
+  createSusAgreementSchema,
+  createSusGrantSchema,
+  createSusPartnershipSchema,
+  createSusReviewSchema,
+  listSusGrantsQuerySchema,
+  listSusPartnershipsQuerySchema,
+  susAgreementActionSchema,
+  susFeasibilitySchema,
+  susGrantStateSchema,
+  susLeadUpdateSchema,
+  susPartnershipStateSchema,
+  updateSusAgreementSchema,
+  updateSusGrantSchema,
+  updateSusPartnershipSchema,
   correctSusReceiptSchema,
   createSusReceiptSchema,
   decideSusRevenueSchema,
@@ -37,6 +51,8 @@ import * as requests from './requests.service';
 import * as weights from './weights.service';
 import * as impact from './impact.service';
 import * as outcomes from './outcomes.service';
+import * as partnerships from './partnerships.service';
+import * as grants from './grants.service';
 import { z } from 'zod';
 
 /**
@@ -113,3 +129,29 @@ r.post('/certificates/:id/sends', ...guard('sustainability.certificates', 'appro
 r.get('/revenue', ...authed, validate(listSusRevenueQuerySchema, 'query'), json((req) => outcomes.listRevenue(req, req.query as never)));
 r.post('/initiatives/:id/revenue', ...authed, validate(enterSusRevenueSchema), json((req) => outcomes.enterRevenue(req, req.params.id, req.body), 201));
 r.post('/revenue/:id/decision', ...authed, validate(decideSusRevenueSchema), json((req) => outcomes.decideRevenue(req, req.params.id, req.body)));
+
+// ---- SU3: partnerships, feasibility, agreements, six-month reviews [SUS §2.2] ------------------------------
+r.get('/partnerships/meta', ...guard('sustainability.partnerships', 'view'), json((req) => partnerships.partnershipsMeta(req)));
+r.get('/partnerships', ...guard('sustainability.partnerships', 'view'), validate(listSusPartnershipsQuerySchema, 'query'), json((req) => partnerships.listPartnerships(req, req.query as never)));
+r.post('/partnerships', ...guard('sustainability.partnerships', 'create'), validate(createSusPartnershipSchema), json((req) => partnerships.createPartnership(req, req.body), 201));
+r.get('/partnerships/:id', ...guard('sustainability.partnerships', 'view'), json((req) => partnerships.getPartnership(req, req.params.id)));
+r.patch('/partnerships/:id', ...guard('sustainability.partnerships', 'edit'), validate(updateSusPartnershipSchema), json((req) => partnerships.updatePartnership(req, req.params.id, req.body)));
+r.put('/partnerships/:id/feasibility', ...guard('sustainability.partnerships', 'edit'), validate(susFeasibilitySchema), json((req) => partnerships.saveFeasibility(req, req.params.id, req.body)));
+r.post('/partnerships/:id/state', ...guard('sustainability.partnerships', 'edit'), validate(susPartnershipStateSchema), json((req) => partnerships.setPartnershipState(req, req.params.id, req.body)));
+r.post('/partnerships/:id/reviews', ...guard('sustainability.partnerships', 'edit'), validate(createSusReviewSchema), json((req) => partnerships.addReview(req, req.params.id, req.body), 201));
+r.post('/partnerships/:id/agreements', ...guard('sustainability.agreements', 'create'), validate(createSusAgreementSchema), json((req) => partnerships.createAgreement(req, req.params.id, req.body), 201));
+r.get('/agreements', ...guard('sustainability.agreements', 'view'), validate(z.object({ state: z.string().max(40).optional() }).strict(), 'query'), json((req) => partnerships.listAgreements(req, req.query as never)));
+r.patch('/agreements/:id', ...guard('sustainability.agreements', 'edit'), validate(updateSusAgreementSchema), json((req) => partnerships.updateAgreement(req, req.params.id, req.body)));
+r.post('/agreements/:id/revise', ...guard('sustainability.agreements', 'create'), validate(createSusAgreementSchema), json((req) => partnerships.reviseAgreement(req, req.params.id, req.body), 201));
+r.post('/agreements/:id/actions', ...guard('sustainability.agreements', 'view'), validate(susAgreementActionSchema), json((req) => partnerships.agreementAction(req, req.params.id, req.body)));
+
+// ---- SU3: grants and funding applications [SUS §2.2] ------------------------------------------------------------
+r.get('/grants', ...guard('sustainability.grants', 'view'), validate(listSusGrantsQuerySchema, 'query'), json((req) => grants.listGrants(req, req.query as never)));
+r.post('/grants', ...guard('sustainability.grants', 'create'), validate(createSusGrantSchema), json((req) => grants.createGrant(req, req.body), 201));
+r.get('/grants/:id', ...guard('sustainability.grants', 'view'), json((req) => grants.getGrant(req, req.params.id)));
+r.patch('/grants/:id', ...guard('sustainability.grants', 'edit'), validate(updateSusGrantSchema), json((req) => grants.updateGrant(req, req.params.id, req.body)));
+r.post('/grants/:id/state', ...guard('sustainability.grants', 'edit'), validate(susGrantStateSchema), json((req) => grants.setGrantState(req, req.params.id, req.body)));
+
+// ---- SU3: leads Customer Service refers to the department [CS §6.8] ------------------------------------------------
+r.get('/leads', ...guard('sustainability.leads', 'view'), validate(z.object({ open: z.coerce.boolean().optional() }).strict(), 'query'), json((req) => grants.listLeads(req, req.query as never)));
+r.patch('/leads/:id', ...guard('sustainability.leads', 'edit'), validate(susLeadUpdateSchema), json((req) => grants.updateLead(req, req.params.id, req.body)));

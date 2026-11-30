@@ -15,7 +15,7 @@ import {
   DEFAULT_MKT_PREP_STATUSES,
   DEFAULT_MKT_SHARED_CALENDAR_DEPARTMENTS,
 } from './schemas/marketing';
-import { DEFAULT_SUS_REGIONS, DEFAULT_SUS_SECTORS } from './schemas/sustainability';
+import { DEFAULT_SUS_REGIONS, DEFAULT_SUS_REVIEW_RECOMMENDATIONS, DEFAULT_SUS_SECTORS } from './schemas/sustainability';
 import { DEFAULT_QUOTE_REJECTION_REASONS } from './schemas/salesPricing';
 import {
   DEFAULT_APPRAISAL_POLICY,
@@ -777,6 +777,32 @@ export const SETTING_DEFINITIONS = {
     group: 'sustainability',
     schema: z.number().int().min(1).max(200).nullable(),
     default: null as number | null,
+  }),
+  'sustainability.partnershipKinds': def({
+    key: 'sustainability.partnershipKinds',
+    labelAr: 'أنواع الشراكات',
+    descriptionAr: 'لم تحدد الوثيقة أنواعاً للشراكات [SUS §2.2]؛ القائمة تبدأ فارغة ويضيفها مدير القسم (مؤقت حتى اعتماد المالك)',
+    group: 'sustainability',
+    schema: z.array(z.string().trim().min(1).max(80)).max(40),
+    default: [] as string[],
+    provisional: true,
+  }),
+  'sustainability.reviewRecommendations': def({
+    key: 'sustainability.reviewRecommendations',
+    labelAr: 'توصيات تقييم الشراكة',
+    descriptionAr: 'نتيجة التقييم نصف السنوي [SUS §2.2]؛ قائمة مؤقتة حتى اعتماد المالك',
+    group: 'sustainability',
+    schema: z.array(z.string().trim().min(1).max(80)).min(1).max(20),
+    default: DEFAULT_SUS_REVIEW_RECOMMENDATIONS,
+    provisional: true,
+  }),
+  'sustainability.partnershipReviewMonths': def({
+    key: 'sustainability.partnershipReviewMonths',
+    labelAr: 'دورية تقييم الشراكات (أشهر)',
+    descriptionAr: 'تقييم الشراكات كل 6 أشهر [SUS §2.2]',
+    group: 'sustainability',
+    schema: z.number().int().min(1).max(24),
+    default: 6,
   }),
   'documents.expiryAlertOffsetsDays': def({
     key: 'documents.expiryAlertOffsetsDays',

@@ -8,6 +8,12 @@ import { OID, perm } from './access';
 import { canReadCertificateFile } from './outcomes.service';
 import { registerSustainabilityReports } from './reports';
 import { canReadReceiptFiles } from './weights.service';
+import { registerJob } from '../../core/jobs/registry';
+import { periodBounds } from '../../core/kpi/service';
+import { canReadGrant, grantLabel, grantsValue, runGrantDeadlineJob } from './grants.service';
+import { kpiPeriodMonths, registerKpiProvider } from './impact.service';
+import { activePartnershipsOn, canReadAgreement, canReadPartnership, partnershipLabel, runAgreementExpiryJob, runPartnershipReviewJob } from './partnerships.service';
+import { riyadhDay } from './access';
 import { SusEntity } from './model';
 import { canReadRequest, requestLabel, scheduledBetween } from './requests.service';
 import { entityNames } from './service';
@@ -45,6 +51,23 @@ export function registerSustainabilityModule(): void {
   // The five KPIs of SUS §3 in the core registry, so an HR goal may point at one [HR §3.7].
   registerKpiDefinitions(SUS_KPIS.map((k) => ({ code: k.code, nameAr: k.nameAr, unit: k.unit, direction: 'higher' as const, module: 'sustainability' })));
   registerSustainabilityReports();
+  // SU3 [SUS §2.2]: files, task and calendar links of partnerships and grants; reviews, expiry and deadline jobs; KPIs.
+  registerRecordAccess('sustainability_partnership', (req, id) => canReadPartnership(req, id));
+  registerRecordAccess('sustainability_agreement', (req, id) => canReadAgreement(req, id));
+  registerRecordAccess('sustainability_grant', (req, id) => canReadGrant(req, id));
+  registerRecordResolver('sustainability_partnership', partnershipLabel);
+  registerTaskSourceResolver('sustainability_partnership', partnershipLabel);
+  registerRecordResolver('sustainability_grant', grantLabel);
+  registerTaskSourceResolver('sustainability_grant', grantLabel);
+  registerJob('sustainability.partnerships.reviews', (now) => runPartnershipReviewJob(now), 'daily');
+  registerJob('sustainability.agreements.expiry', (now) => runAgreementExpiryJob(now), 'daily');
+  registerJob('sustainability.grants.deadlines', (now) => runGrantDeadlineJob(now), 'daily');
+  registerKpiProvider('sus.active_partnerships', async (period) => {
+    // At the end of the quarter, or today while it is open.
+    const end = riyadhDay(new Date(Math.min(Date.now(), periodBounds(kpiPeriodMonths(period).to).to.getTime() - 1)));
+    return { actual: await activePartnershipsOn(end), unit: '', drill: '/sustainability/partnerships?state=active' };
+  });
+  registerKpiProvider('sus.grants_value', async (period) => ({ actual: await grantsValue(period), unit: 'halalas', note: 'حسب خطابات المنح', drill: `/sustainability/grants?state=accepted&year=${period}` }));
   // The appointments Operations sets show on the calendar of whoever may open the record [SUS §8, OPS §3].
   registerCalendarSource('sustainability', async (req, from, to) =>
     (await scheduledBetween(req, from, to)).map((v) => ({
