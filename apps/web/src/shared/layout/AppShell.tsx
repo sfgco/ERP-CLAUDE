@@ -213,6 +213,8 @@ export function AppShell() {
     { to: '/marketing/plans', label: t('nav.mktPlans'), icon: ScrollText, show: can('marketing.plans', 'view') },
     { to: '/marketing/content', label: t('nav.mktContent'), icon: Images, show: can('marketing.content', 'view') },
     { to: '/marketing/tasks', label: t('nav.mktTasks'), icon: ListChecks, show: can('marketing.projects', 'view') },
+    { to: '/marketing/assets', label: t('nav.mktAssets'), icon: Images, show: can('marketing.assets', 'view') },
+    { to: '/marketing/leads', label: t('nav.mktLeads'), icon: Send, show: can('marketing.leads', 'view') },
     { to: '/marketing/expenses', label: t('nav.mktExpenses'), icon: Wallet, show: can('marketing.expenses', 'view') },
     { to: '/marketing/procurement', label: t('nav.mktProcurement'), icon: Inbox, show: can('marketing.procurement', 'view') },
     { to: '/incoming/marketing-expenses', label: t('nav.mktIncomingExpenses'), icon: Wallet, show: mktIncoming.includes('finance') },

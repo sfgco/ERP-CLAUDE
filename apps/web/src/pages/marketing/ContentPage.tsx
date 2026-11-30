@@ -7,19 +7,21 @@ import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { MKT_CONTENT_STATES } from '@eayni/shared';
+import { ContentAnalysisCard } from './GrowthPages';
 import { projectTone, useCampaigns, useContent, useMarketingMeta, useProjects, type ContentItem } from './_data';
 
 /**
  * المحتوى [MKT §4 ملاحظة تقنية, §2.7]: one row per piece with its platform and type, so posts, photos, videos and reels
- * are counted per platform by the system. Staff add pieces; the Marketing manager marks them «منشور» — that act is the
- * approval before publishing until the full approval flow arrives.
+ * are counted per platform by the system. Staff add pieces and send them for approval; the Marketing manager approves
+ * (brand compliance) or rejects with a reason, and only approved material is marked «منشور» (M3).
  */
-export function ContentList({ projectId, campaignId, period, platform, contentType, canAdd, platforms, showProject }: { projectId?: string; campaignId?: string; period?: string; platform?: string; contentType?: string; canAdd: boolean; platforms?: string[]; showProject?: boolean }) {
+export function ContentList({ projectId, campaignId, period, platform, contentType, state, canAdd, platforms, showProject }: { projectId?: string; campaignId?: string; period?: string; platform?: string; contentType?: string; state?: string; canAdd: boolean; platforms?: string[]; showProject?: boolean }) {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
   const toast = useToast();
   const qc = useQueryClient();
-  const q = useContent({ projectId, campaignId, period, platform, contentType });
+  const q = useContent({ projectId, campaignId, period, platform, contentType, state });
   const [adding, setAdding] = useState(false);
   const [publishing, setPublishing] = useState<ContentItem | null>(null);
   const [url, setUrl] = useState('');
@@ -35,6 +37,18 @@ export function ContentList({ projectId, campaignId, period, platform, contentTy
     },
   });
   const remove = useMutation({ mutationFn: (id: string) => del(`/marketing/content/${id}`), ...done });
+  const submit = useMutation({ mutationFn: (id: string) => post(`/marketing/content/${id}/submit`), ...done });
+  const [rejecting, setRejecting] = useState<ContentItem | null>(null);
+  const [reason, setReason] = useState('');
+  const decide = useMutation({
+    mutationFn: (v: { id: string; approve: boolean; reason?: string }) => post(`/marketing/content/${v.id}/decision`, { approve: v.approve, reason: v.reason }),
+    ...done,
+    onSuccess: () => {
+      done.onSuccess();
+      setRejecting(null);
+      setReason('');
+    },
+  });
   return (
     <Card title={`${t('mkt.content.title')}${q.data ? ` (${q.data.total})` : ''}`} actions={canAdd && projectId && <Button onClick={() => setAdding(true)}>{t('mkt.content.add')}</Button>}>
       {q.isError ? (
@@ -65,6 +79,7 @@ export function ContentList({ projectId, campaignId, period, platform, contentTy
               <Td>{c.contentTypeAr}</Td>
               <Td>
                 <Badge tone={projectTone[c.state]}>{c.stateAr}</Badge>
+                {c.state === 'rejected' && c.decisionReason && <div className="max-w-48 text-xs text-slate-500">{c.decisionReason}</div>}
               </Td>
               <Td className="tabular">
                 {c.publishedAt ? formatDate(c.publishedAt) : '—'}
@@ -75,12 +90,27 @@ export function ContentList({ projectId, campaignId, period, platform, contentTy
                 )}
               </Td>
               <Td>
+                {c.canSubmit && (
+                  <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => submit.mutate(c._id)}>
+                    {t('mkt.content.submit')}
+                  </Button>
+                )}
+                {c.canDecide && (
+                  <>
+                    <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => decide.mutate({ id: c._id, approve: true })}>
+                      {t('mkt.content.approve')}
+                    </Button>
+                    <Button variant="ghost" className="min-h-9 px-2 py-1 text-red-700" onClick={() => setRejecting(c)}>
+                      {t('mkt.content.reject')}
+                    </Button>
+                  </>
+                )}
                 {c.canPublish && (
                   <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => setPublishing(c)}>
                     {t('mkt.content.markPublished')}
                   </Button>
                 )}
-                {c.state === 'draft' && canAdd && (
+                {['draft', 'rejected'].includes(c.state) && canAdd && (
                   <Button variant="ghost" className="min-h-9 px-2 py-1 text-red-700" onClick={() => window.confirm(t('common.deleteConfirm')) && remove.mutate(c._id)}>
                     {t('actions.delete')}
                   </Button>
@@ -91,6 +121,22 @@ export function ContentList({ projectId, campaignId, period, platform, contentTy
         </Table>
       )}
       {adding && projectId && q.data && <ContentDialog projectId={projectId} campaignId={campaignId} platforms={platforms} types={q.data.contentTypes} onClose={() => setAdding(false)} />}
+      <Dialog open={!!rejecting} onClose={() => setRejecting(null)} title={t('mkt.content.reject')}>
+        <div className="space-y-3">
+          <p className="text-sm text-slate-700">{rejecting?.title}</p>
+          <Field label={t('mkt.common.reason')} required>
+            <Input value={reason} onChange={(e) => setReason(e.target.value)} />
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setRejecting(null)}>
+              {t('actions.cancel')}
+            </Button>
+            <Button onClick={() => rejecting && decide.mutate({ id: rejecting._id, approve: false, reason })} loading={decide.isPending} disabled={!reason.trim()}>
+              {t('mkt.content.reject')}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
       <Dialog open={!!publishing} onClose={() => setPublishing(null)} title={t('mkt.content.markPublished')}>
         <div className="space-y-3">
           <p className="text-sm text-slate-700">{publishing?.title}</p>
@@ -202,7 +248,15 @@ export function ContentPage() {
   return (
     <>
       <PageHeader title={t('mkt.content.title')} subtitle={t('mkt.content.subtitle')} />
-      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
+      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-5">
+        <Select value={get('state')} onChange={(e) => set('state', e.target.value)} aria-label={t('mkt.common.status')}>
+          <option value="">{t('mkt.projects.allStates')}</option>
+          {MKT_CONTENT_STATES.map((s) => (
+            <option key={s} value={s}>
+              {t(`mkt.contentStates.${s}`)}
+            </option>
+          ))}
+        </Select>
         <Input type="month" dir="ltr" value={get('period')} onChange={(e) => set('period', e.target.value)} aria-label={t('mkt.common.period')} />
         <Select value={get('projectId')} onChange={(e) => set('projectId', e.target.value)} aria-label={t('mkt.common.project')}>
           <option value="">{t('mkt.dashboard.allProjects')}</option>
@@ -228,7 +282,10 @@ export function ContentPage() {
         </Select>
       </div>
       {get('period') && <p className="mb-2 text-xs text-slate-500">{t('mkt.content.periodNote')}</p>}
-      <ContentList projectId={get('projectId') || undefined} campaignId={get('campaignId') || undefined} period={get('period') || undefined} platform={get('platform') || undefined} contentType={get('contentType') || undefined} canAdd={!!get('projectId')} showProject />
+      <ContentList projectId={get('projectId') || undefined} campaignId={get('campaignId') || undefined} period={get('period') || undefined} platform={get('platform') || undefined} contentType={get('contentType') || undefined} state={get('state') || undefined} canAdd={!!get('projectId')} showProject />
+      <div className="mt-4">
+        <ContentAnalysisCard period={get('period') || undefined} projectId={get('projectId') || undefined} campaignId={get('campaignId') || undefined} />
+      </div>
     </>
   );
 }

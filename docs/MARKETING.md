@@ -1,6 +1,6 @@
 # Marketing [MKT] — demo script
 
-Slices **M1** (MKT §16 «المرحلة الأولى»: المشاريع، الخطط التشغيلية، المهام، التقويم المشترك، التقارير، مؤشرات الأداء — merged into `main` 2026-11-30) and **M2** («المرحلة الثانية»: المصروفات، طلبات المشتريات، مسارات الموافقة والإشعارات — branch `marketing-m2`, not merged). Plan and decisions: `docs/MARKETING_PLAN.md`, `docs/DECISIONS.md` §25. Coverage: `docs/MARKETING_COVERAGE.md`.
+Slices **M1** (MKT §16 «المرحلة الأولى»: المشاريع، الخطط التشغيلية، المهام، التقويم المشترك، التقارير، مؤشرات الأداء — merged into `main` 2026-11-30) **M2** («المرحلة الثانية»: المصروفات، طلبات المشتريات، مسارات الموافقة والإشعارات — branch `marketing-m2`, not merged) and **M3** («المرحلة الثالثة»: تتبع الحملات والتحميلات والعملاء المحتملين وتحليل المحتوى — branch `marketing-m3`, not merged). Plan and decisions: `docs/MARKETING_PLAN.md`, `docs/DECISIONS.md` §25. Coverage: `docs/MARKETING_COVERAGE.md`.
 
 ## Run it
 ```bash
@@ -19,7 +19,7 @@ Sample logins (password `Sample12345!`, sample data only):
 | `shahad@eayni.local` | موظفة المالية | M2: reviews, asks for completion, «بدء الصرف», «تم الصرف»; cannot approve |
 | `nasser@eayni.local` | مدير المشتريات | M2: «تذاكر التسويق الواردة»; adds quotes, executes, delivers |
 
-The owner walked the M1 screens on 2026-11-30 and approved them. **The M2 screens (steps 16–21) were not opened in a browser while building**; their API is tested and they are to be walked by the owner.
+The owner walked the M1 screens on 2026-11-30 and approved them. **The M2 and M3 screens (steps 16–27) were not opened in a browser while building**; their API is tested and they are to be walked by the owner.
 
 ## Walk (about 15 minutes)
 
@@ -30,11 +30,11 @@ The owner walked the M1 screens on 2026-11-30 and approved them. **The M2 screen
 5. **Q13** — log in as lama, open «برنامج الإحالة» or any project → full file (she is on it). Open «عقود الشركات والمصانع» (hind's, lama not on it): «بطاقة تعريفية فقط». [DECISIONS §25 Q13]
 6. **Campaigns** — «الحملات»: six campaigns in every state. «عروض نهاية الشهر» → «مستحق»; «زيارات الأحياء» → «متأخر» (owner and manager were notified once; a task «التقرير التحليلي للحملة…» is in the owner's tasks). Open one → «رفع التقرير التحليلي»; the task closes. Tick «تقاريرها مستحقة فقط». [MKT §2.3, §2.6]
 7. **Plans** — «الخطط وتقويم المحتوى»: annual plan «معتمدة», this month's content calendar «معتمدة» (month grid, published items green), department operating plan «معتمدة» with «نسبة الالتزام», a project operating plan «بانتظار اعتماد الإدارة العليا», next month's calendar «معادة للتعديل» with the reason. As abdullah: the blue banner «خطط بانتظار اعتمادك» → open → «اعتماد الخطة» / «إعادة للتعديل» (reason required). As hind on an approved plan: «إصدار جديد» → a draft v2; v1 stays in force until v2 is approved. Marks already made stay on v2 while you edit it, and an item marked on v1 in the meantime is carried when v2 is approved. The operating plan of a project is listed only for the people on that project, the manager and the executive (Q13). [MKT §2.1, §6.5–6.6]
-8. **Content** — project tab «المحتوى»: lama «إضافة محتوى» (a draft); only hind sees «اعتماد وتسجيل النشر». [MKT §2.7, §4]
+8. **Content** — project tab «المحتوى»: lama «إضافة محتوى» (a draft); approval and publishing are step 24 (M3). [MKT §2.7, §4]
 9. **Analysis builder** — project tab «التقارير والتحليل»: «تصميم نموذج المتابعة» (tick metrics, add «مؤشر جديد»), «تحديد المستهدف» on a row (a change asks for a reason), «تسجيل نتيجة فعلية», «استيراد من ملف منصة» (asks for the source). The table «النتائج الفعلية لكل منصة وحملة» shows the figure used and every source beside it — the TikTok rows are «مستورد», Instagram «إدخال يدوي», content counts «محسوب من النظام». Month comparison below. «تصدير التقرير (Excel)». [MKT §12]
 10. **KPIs and targets** — «مؤشرات الأداء والمستهدفات»: the ten KPIs of §4 (two carry the spec's own target «من الوثيقة»), content per platform, the targets table with every version (old value, new value, who, when, why) and «سحب المستهدف», metric definitions, the Marketing lists (two «مؤقتة حتى الاعتماد»). [MKT §4]
 11. **Dashboard** — «لوحة مؤشرات التسويق»: the cards of §13 in the spec's order; «عدد المنشورات» shows target 20, the published count, ratio, remaining, «قيد التنفيذ» and the pace; click a card → the list behind it with the same number. «المصروفات التسويقية» is what Finance paid in the month and «تكلفة اكتساب العميل» divides it by «عدد العملاء من الترويج»; both open the paid expenses behind them (M2). As lama: only her projects' figures. [MKT §13]
-12. **Reports** — «تقارير التسويق»: choose a report, filters (months, project, campaign, platform, content type), fields, «معاينة», «تصدير Excel», «PDF (صفحة للطباعة)». Two reports are listed greyed with their slice (M3); «تقرير المصروفات والميزانية» is live with M2. [MKT §5]
+12. **Reports** — «تقارير التسويق»: choose a report, filters (months, project, campaign, platform, content type), fields, «معاينة», «تصدير Excel», «PDF (صفحة للطباعة)». All nine reports are live (expenses with M2, campaign results and leads with M3). [MKT §5]
 13. **Task calendar** — «تقويم مهام التسويق»: month / week / day, colours of §11; «إضافة مهمة» linked to a project or a campaign; lama can assign to herself only. [MKT §11]
 14. **Shared calendar** — as reem (Sales) → «التقويم المشترك»: «ملتقى الاستدامة السنوي»; she may add an event but not change the preparation (Marketing is responsible). As lama: change «حالة التجهيز». An HR employee has no such menu entry. [MKT §9]
 15. **Admin** — `/admin/settings` group «التسويق»; `/admin/roles` → «موظف التسويق», «مدير التسويق»; `/admin/workflows` → «اعتماد الخطط التسويقية».
@@ -48,5 +48,14 @@ The owner walked the M1 screens on 2026-11-30 and approved them. **The M2 screen
 20. **Marketing's limits and receipt** — as lama on a ticket with quotes: she reads them and the files, but there is no «إضافة عرض سعر» and no approval button. On the sample ticket «رول أب…» («تم التسليم»): the card «تأكيد استلام المواد» → confirmed once, with who and when. [MKT §10.2 صلاحيات قسم التسويق]
 21. **Project file and dashboard** — project «تطبيق عيني» → tabs «المصروفات» (budget line + requests) and «طلبات المشتريات». «لوحة مؤشرات التسويق»: «المصروفات التسويقية» → click → the paid expenses of the month, same total. `/admin/workflows` → «دورة اعتماد المصروفات التسويقية», «مسار تذاكر المشتريات والتجهيزات التسويقية».
 
+## Walk — M3 (about 10 minutes)
+
+22. **Tracking links and promo codes** — lama → «الحملات» → «حمّل التطبيق واطلب أول جمع» → card «روابط التتبع والرموز الترويجية»: two UTM links and the code `FIRST10`; click a link or a code to copy it. «إضافة رابط أو رمز»: the link is built from its parts; the same promo code on another campaign is refused. [MKT §2.4, MKT-01]
+23. **Results and their source** — same card: «تسجيل نتيجة» (typed), «استيراد نتائج من ملف» (names the file). The Instagram link shows «مستورد 445» with «إدخال يدوي: 420» beside it — never added. The last row is the campaign total; «لوحة مؤشرات التسويق» → «التحميلات الجديدة» shows the same figure as «محسوب من النظام». The blue note says nothing is connected to the app yet. [MKT §12.2 ملاحظة, Q2]
+24. **Approval before publishing** — lama → «المحتوى»: «إرسال للاعتماد» on a draft; filter «بانتظار الاعتماد». hind: «اعتماد» or «رفض» (reason, shown to lama under the badge), then «تسجيل النشر» on approved material only. The sample has one «بانتظار الاعتماد» and one «مرفوض». Below the list: «تحليل المحتوى» per type and per platform. [MKT §2.7, §16, Q11]
+25. **Leads to Sales** — lama → «العملاء المحتملون للمبيعات» → «إحالة عميل محتمل إلى المبيعات» (project, campaign, name, interest). As a Sales manager: the lead is in «العملاء المحتملون» with the channel «التسويق — …» and a notification; change its state → back as lama the state and the outcome show. «مؤشرات الأداء» → «العملاء المحتملون من الشركات» = the same count. [MKT §4, §14, Q7]
+26. **Brand guide and library** — «الهوية ومكتبة المواد»: the approved guide on top, logos and templates; lama «رفع مادة» → «بانتظار الاعتماد» (only she and hind see it); hind «اعتماد»; «إصدار جديد» keeps the old one until the new one is approved. The uploader accepts MP4 / MOV / WebM up to the limit in `/admin/settings` → «التسويق». [MKT-03, §15.6, Q18]
+27. **Reports** — «تقارير التسويق»: all nine reports of MKT §5 are live, including «تقرير التحميلات والعملاء الجدد والطلبات الناتجة عن الحملات» and «تقرير العملاء المحتملين المحولين إلى قسم المبيعات».
+
 ## Not built yet
-Tracking links, promo codes, leads to Sales, content approval flow, brand guide and asset library (M3) · scheduling, platform integrations, referral, targeted notifications (M4, the last two wait for the customer app).
+Content scheduling and publishing, platform integrations (M4) · targeted notifications by segment (MKT-02) and the in-app referral program (MKT-05): seams only, they need the customer app · replies to comments with Customer Service (needs the CS inbox).

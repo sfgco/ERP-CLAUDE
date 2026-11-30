@@ -742,7 +742,7 @@ export const MKT_TRACKING_KIND_AR: Record<MktTrackingKind, string> = { utm: 'ر�
 /** What a link or a code is measured by: «التحميلات والتسجيلات والطلبات الناتجة عنها» (+ first orders for the §4 KPI). */
 export const MKT_TRACKING_METRICS = ['downloads', 'signups', 'orders', 'first_orders'] as const;
 export type MktTrackingMetric = (typeof MKT_TRACKING_METRICS)[number];
-const utmPart = z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9_.\-]+$/, 'أحرف لاتينية وأرقام و _ . - فقط');
+const utmPart = z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9_.-]+$/, 'أحرف لاتينية وأرقام و _ . - فقط');
 export const createMktTrackingSchema = z
   .object({
     kind: z.enum(MKT_TRACKING_KINDS),
@@ -755,7 +755,7 @@ export const createMktTrackingSchema = z
     utmCampaign: utmPart.optional(),
     utmContent: utmPart.optional(),
     /** Promo code: unique across the system, stored upper-case. */
-    promoCode: z.string().trim().min(3).max(30).regex(/^[A-Za-z0-9_\-]+$/, 'أحرف لاتينية وأرقام فقط').optional(),
+    promoCode: z.string().trim().min(3).max(30).regex(/^[A-Za-z0-9_-]+$/, 'أحرف لاتينية وأرقام فقط').optional(),
     notes: text(1000).optional(),
   })
   .strict()

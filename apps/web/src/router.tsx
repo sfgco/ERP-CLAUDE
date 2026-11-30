@@ -77,6 +77,7 @@ import { MarketingKpiPage } from './pages/marketing/MarketingKpiPage';
 import { MarketingReportsPage } from './pages/marketing/MarketingReportsPage';
 import { MarketingTasksPage } from './pages/marketing/MarketingTasksPage';
 import { ExpensePage, ExpensesPage, ProcurementPage, TicketPage } from './pages/marketing/RequestsPages';
+import { AssetsPage, MarketingLeadsPage } from './pages/marketing/GrowthPages';
 import { SharedCalendarPage } from './pages/marketing/SharedCalendarPage';
 import { DiscussionPage, DiscussionsPage } from './pages/discussions/DiscussionsPage';
 import { AttendancePage } from './pages/me/AttendancePage';
@@ -357,6 +358,15 @@ export const router = createBrowserRouter([
               { path: '/marketing/procurement/:id', element: <TicketPage /> },
               { path: '/incoming/marketing-expenses', element: <ExpensesPage incoming /> },
               { path: '/incoming/marketing-procurement', element: <ProcurementPage incoming /> },
+              // Marketing M3 [MKT §4, §14, MKT-03]
+              {
+                element: <RequirePermission resource="marketing.leads" action="view" />,
+                children: [{ path: '/marketing/leads', element: <MarketingLeadsPage /> }],
+              },
+              {
+                element: <RequirePermission resource="marketing.assets" action="view" />,
+                children: [{ path: '/marketing/assets', element: <AssetsPage /> }],
+              },
               // Marketing M1 [MKT §17 المخرجات المطلوبة]
               {
                 element: <RequirePermission resource="marketing.projects" action="view" />,

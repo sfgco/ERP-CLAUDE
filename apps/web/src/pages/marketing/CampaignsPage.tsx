@@ -14,6 +14,7 @@ import { projectTone, sar, useCampaigns, useMarketingMeta, useProjects, type Cam
 import { CheckList } from './ProjectsPage';
 import { HistoryList } from './ProjectPage';
 import { ContentList } from './ContentPage';
+import { CampaignLeadsLink, TrackingCard } from './GrowthPages';
 
 const reportTone = { submitted: 'green', not_due: 'slate', due: 'amber', overdue: 'red' } as const;
 
@@ -302,7 +303,6 @@ export function CampaignPage() {
             </div>
           </dl>
           {c.description && <p className="mt-3 whitespace-pre-wrap text-sm text-slate-700">{c.description}</p>}
-          <p className="mt-3 text-xs text-slate-500">{t('mkt.campaigns.trackingLater')}</p>
         </Card>
         <Card title={t('mkt.campaigns.report.title')} actions={canReport && <Button onClick={() => setReporting(true)}>{t('mkt.campaigns.report.submit')}</Button>}>
           <div className="space-y-2 text-sm">
@@ -322,6 +322,12 @@ export function CampaignPage() {
               </>
             )}
           </div>
+        </Card>
+        <div className="lg:col-span-2">
+          <TrackingCard campaignId={c._id} />
+        </div>
+        <Card title={t('mkt.leads.title')}>
+          <CampaignLeadsLink projectId={c.projectId} campaignId={c._id} />
         </Card>
         <ContentList projectId={c.projectId} campaignId={c._id} canAdd={!!c.can?.edit} platforms={c.platforms} />
         <Card title={t('mkt.projects.tabs.analysis')}>

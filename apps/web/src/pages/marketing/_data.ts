@@ -153,6 +153,10 @@ export interface ContentItem {
   createdByName: string;
   publishedAt: string | null;
   publishedUrl: string | null;
+  decidedByName: string | null;
+  decisionReason: string | null;
+  canSubmit: boolean;
+  canDecide: boolean;
   canPublish: boolean;
 }
 export interface KpiCard {
@@ -305,6 +309,8 @@ export const projectTone: Record<string, 'slate' | 'green' | 'red' | 'amber' | '
   approved: 'green',
   returned: 'red',
   published: 'green',
+  awaiting_approval: 'amber',
+  rejected: 'red',
 };
 export const sourceTone: Record<MktActualSource, 'slate' | 'blue' | 'brand'> = { manual: 'slate', imported: 'blue', computed: 'brand' };
 

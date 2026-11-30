@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Paperclip, Loader2 } from 'lucide-react';
-import { ALLOWED_MIME_TYPES, MAX_FILE_BYTES } from '@eayni/shared';
+import { ALLOWED_MIME_TYPES, MAX_FILE_BYTES, VIDEO_MIME_TYPES, isVideoMime } from '@eayni/shared';
 import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { openSignedUrl } from '@/lib/download';
@@ -15,16 +15,19 @@ interface Props {
   onUploaded: (att: { attachmentId: string; fileName: string }) => void;
   label?: string;
   className?: string;
+  /** Marketing material only [MKT §15.6]: also accept video; the server checks who may upload it and the size limit. */
+  allowVideo?: boolean;
 }
 
 /** Browser → storage directly through a presigned URL, then confirm (CLAUDE.md "Files"). */
 export async function uploadFile(
   file: File,
-  opts: { ownerType?: string; ownerId?: string; sensitive?: boolean } = {},
+  { allowVideo, ...opts }: { ownerType?: string; ownerId?: string; sensitive?: boolean; allowVideo?: boolean } = {},
 ): Promise<{ attachmentId: string; fileName: string }> {
-  if (!(ALLOWED_MIME_TYPES as readonly string[]).includes(file.type))
+  const video = !!allowVideo && isVideoMime(file.type);
+  if (!video && !(ALLOWED_MIME_TYPES as readonly string[]).includes(file.type))
     throw new Error(i18n.t('files.typeNotAllowed'));
-  if (file.size > MAX_FILE_BYTES)
+  if (!video && file.size > MAX_FILE_BYTES)
     throw new Error(i18n.t('files.tooLarge', { mb: MAX_FILE_BYTES / 1024 / 1024 }));
   const pre = await post<{
     attachmentId: string;
@@ -73,7 +76,7 @@ export function FileUploader({ onUploaded, label, className, ...opts }: Props) {
         ref={ref}
         type="file"
         className="hidden"
-        accept={ALLOWED_MIME_TYPES.join(',')}
+        accept={[...ALLOWED_MIME_TYPES, ...(opts.allowVideo ? VIDEO_MIME_TYPES : [])].join(',')}
         onChange={(e) => pick(e.target.files?.[0])}
       />
       <button
