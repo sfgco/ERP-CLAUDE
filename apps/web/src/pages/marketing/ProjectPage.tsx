@@ -9,6 +9,7 @@ import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { useTasks } from '../tasks/_data';
 import { projectTone, sar, useCampaigns, useMarketingMeta, usePlans, useProject, type HistoryEvent, type MarketingMeta, type ProjectFull } from './_data';
 import { CheckList } from './ProjectsPage';
@@ -132,6 +133,11 @@ function DataTab({ p }: { p: ProjectFull }) {
   return (
     <div className="space-y-4">
       <BasicCard p={p} />
+      {p.logoAttachmentId && (
+        <Button variant="secondary" onClick={() => downloadAttachment(p.logoAttachmentId!)}>
+          {t('mkt.projects.openLogo')}
+        </Button>
+      )}
       <Card title={t('mkt.projects.strategy')}>
         <p className="whitespace-pre-wrap text-sm text-slate-800">{p.strategy || t('mkt.common.none')}</p>
       </Card>
@@ -304,6 +310,7 @@ function EditDialog({ p, meta, onClose }: { p: ProjectFull; meta: MarketingMeta;
   const [platforms, setPlatforms] = useState(p.platforms);
   const [segments, setSegments] = useState(p.segments);
   const [members, setMembers] = useState((p.members ?? []).map((m) => m.userId));
+  const [logo, setLogo] = useState('');
   const manage = !!p.can?.manage;
   const save = useMutation({
     mutationFn: () =>
@@ -314,6 +321,7 @@ function EditDialog({ p, meta, onClose }: { p: ProjectFull; meta: MarketingMeta;
         segments,
         startDate: f.startDate,
         endDate: f.endDate || null,
+        ...(logo ? { logoAttachmentId: logo } : {}),
         // The team and the planned budget are the manager's fields; they are not sent by anyone else.
         ...(manage ? { ownerUserId: f.ownerUserId, memberUserIds: members.filter((m) => m !== f.ownerUserId), plannedBudgetHalalas: f.budget ? Math.round(Number(f.budget) * 100) : null } : {}),
       }),
@@ -340,6 +348,7 @@ function EditDialog({ p, meta, onClose }: { p: ProjectFull; meta: MarketingMeta;
         <Field label={t('mkt.projects.strategy')}>
           <Textarea rows={4} value={f.strategy} onChange={up('strategy')} />
         </Field>
+        <FileUploader onUploaded={(a) => setLogo(a.attachmentId)} label={t('mkt.projects.logo')} />
         {manage && (
           <>
             <Field label={t('mkt.projects.owner')} required>

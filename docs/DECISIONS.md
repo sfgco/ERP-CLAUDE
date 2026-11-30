@@ -565,6 +565,22 @@ Owner decision: the whole repository uses **pnpm** instead of npm. Built on `inf
 ### Plan §11 items accepted
 1. Marketing's documents are `docs/MARKETING*.md` (the `docs/WORKTREES.md` row and `scripts/wt.mjs` now say so). 2. The thin Finance and Procurement stages are M2. 3. Content items exist in M1 as counted records; their approval flow is M3. 4. M1 changes shared code, each file listed in the slice report. 5. The §11 task statuses and colours already live in core; §11 is a calendar view and three link types.
 
+### M1 implementation notes (built 2026-11-29/30, branch `marketing-m1`) — confirm or correct
+- **Still blank from the approval message:** the name of the password manager (Q1) and whether the customer app exists and which tool measures installs (Q2). Neither blocks M1 or M2.
+- **Project card vs project file (Q13):** two resources — `marketing.projects` (the card: name, state, owner, platforms, segments, dates) and `marketing.projects.file` (everything else). A member who is not on a project gets the card with `restricted: true`; its sub-resources answer 404 and a write answers 403.
+- **«عدد المنشورات» = every published piece** of any type («إجمالي المنشورات المنشورة خلال الفترة»); photos, videos and reels are counted by type. A text-only piece has the type «منشور».
+- **Which number a cell shows** when several sources exist: imported, else counted by the system, else typed. All sources stay listed beside it; they are never added together [MKT §12.2 ملاحظة].
+- **Targets:** per metric, month and scope (department / project / campaign, optional platform). A dashboard card uses the department target; without one it adds up the projects' targets (totals only, never rates). The two targets the spec gives (30 %, 3 %) stand as defaults marked «من الوثيقة» until the manager sets one.
+- **Card status:** «قيد التنفيذ» while the month is open and the target is not met; after the month «أقل من المستهدف» (the §13 example is a test).
+- **Operating-plan adherence** counts the items of the approved plans in force for the year that are due up to today. **Content-plan adherence** = pieces published in the month ÷ pieces planned in the approved calendar of that month (it can pass 100 %).
+- **Plans:** one lineage per kind and period; a change after approval is «إصدار جديد» (a draft copy that keeps what was done); the approved version stays in force until the new one is approved. A user who prepared or sent a plan never decides it, even when he also holds the executive role.
+- **Publishing in M1:** only a holder of `marketing.content:approve` (the manager) marks a piece «منشور»; a published piece created from a calendar item marks that item done.
+- **Shared calendar:** a shared event is seen by the members of its responsible and participating departments (all three when none is named). Its managers are told once at creation; reminders go a day and an hour before; the preparation-start date is announced once to the responsible department. The screen is `/calendar/shared` (not a tab of `/calendar`).
+- **Staff add tasks for themselves** through the grant `tasks:create` at scope `own` on `marketing_staff` [MKT §11].
+- **Project documents** are added through Marketing's own endpoint (permission of the project file), not through a general `documents:create` grant — that grant would also have let Marketing staff add documents to their own HR file.
+- **Open — video files [MKT §15.6]:** the platform file store accepts PDF, images, Excel, Word and CSV up to 25 MB. Videos are not accepted. Accepting them is a platform decision (size limit, storage cost, preview); say the limit you want and it is added in M3 with the asset library.
+- **No visual check:** no headless screenshot tool exists in the repository and the owner's browser was not used; the screens are to be walked with `docs/MARKETING.md`.
+
 ---
 
 ## Still open (ask before building)

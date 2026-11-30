@@ -9,6 +9,7 @@ import { errorMessage } from '@/lib/errors';
 import { localInputToIso } from '@/lib/dates';
 import { Button, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { FileUploader } from '@/shared/files/FileUploader';
 import { TaskDialog } from '../tasks/TaskDialog';
 import { TONE_CLASS, taskTone, useTasks } from '../tasks/_data';
 import { useCampaigns, useMarketingMeta, useProjects } from './_data';
@@ -95,10 +96,11 @@ function NewTaskDialog({ link, members, canAssign, onClose }: { link: string; me
   const projects = useProjects();
   const campaigns = useCampaigns();
   const [f, setF] = useState({ title: '', description: '', assigneeId: user?.id ?? '', priority: 'medium' as Priority, startAt: '', dueAt: '', link });
+  const [files, setFiles] = useState<string[]>([]);
   const save = useMutation({
     mutationFn: () => {
       const [type, id] = f.link ? f.link.split(':') : [];
-      return post('/tasks', { title: f.title, description: f.description || undefined, assigneeId: f.assigneeId, priority: f.priority, startAt: localInputToIso(f.startAt), dueAt: localInputToIso(f.dueAt), source: type && id ? { type, id } : undefined });
+      return post('/tasks', { title: f.title, description: f.description || undefined, assigneeId: f.assigneeId, priority: f.priority, startAt: localInputToIso(f.startAt), dueAt: localInputToIso(f.dueAt), source: type && id ? { type, id } : undefined, attachmentIds: files });
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['tasks'] });
@@ -171,6 +173,8 @@ function NewTaskDialog({ link, members, canAssign, onClose }: { link: string; me
         <Field label={t('mkt.tasks.description')}>
           <Textarea rows={2} value={f.description} onChange={up('description')} />
         </Field>
+        <FileUploader onUploaded={(a) => setFiles((s) => [...s, a.attachmentId])} label={t('mkt.tasks.attach')} />
+        {!!files.length && <p className="text-xs text-slate-500">{t('mkt.shared.attached', { n: files.length })}</p>}
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
