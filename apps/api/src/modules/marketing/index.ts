@@ -12,6 +12,9 @@ import { registerMarketingReports } from './reports';
 import { runCampaignReportJob } from './service';
 import { canReadRequest, requestLabel } from './requests.service';
 import { canReadAsset } from './growth.service';
+import { runMetricsSync, runPublishJob } from './social.service';
+import { SANDBOX_ADAPTER, registerSocialAdapter } from './adapters';
+import { isProd } from '../../config';
 
 export { MARKETING_EXECUTIVE_GRANTS, MARKETING_ROLES } from './roles';
 export { MARKETING_WORKFLOWS } from './workflows';
@@ -74,4 +77,10 @@ export function registerMarketingModule(): void {
   );
   registerMarketingReports();
   registerJob('marketing.campaigns.reports', (now) => runCampaignReportJob(now), 'daily');
+  // M4 [MKT-06]: scheduled material is published (or its author reminded) every five minutes; figures of connected
+  // accounts are read once a day.
+  registerJob('marketing.content.publish', (now) => runPublishJob(now), 'frequent');
+  registerJob('marketing.metrics.sync', (now) => runMetricsSync(now), 'daily');
+  // The sandbox adapter never exists in production: there, only real, configured platform adapters are registered.
+  if (!isProd()) registerSocialAdapter(SANDBOX_ADAPTER);
 }

@@ -411,7 +411,8 @@ export async function listAccounts(req: AuthedRequest, projectId: string) {
           twoFactorHolderName: r.twoFactorHolderUserId ? (names.get(String(r.twoFactorHolderUserId)) ?? '') : null,
           recoveryOwner: r.recoveryOwner ?? null,
           lastRotatedAt: r.lastRotatedAt ?? null,
-          connection: { state: r.connection?.state ?? 'none' },
+          // Only the state of the link is served — tokens live encrypted in their own collection and are never returned.
+          connection: { state: r.connection?.state ?? 'none', provider: r.connection?.provider ?? null, connectedAt: r.connection?.connectedAt ?? null, lastSyncAt: r.connection?.lastSyncAt ?? null },
           updatedAt: r.updatedAt,
         },
         hidden,

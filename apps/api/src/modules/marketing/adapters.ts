@@ -33,7 +33,16 @@ export interface IntegrationSeam {
 }
 /** What is connected and what is still entered by hand — shown on the tracking screen so nobody mistakes the source. */
 export function marketingIntegrations(): IntegrationSeam[] {
+  const real = [...socialAdapters.values()].filter((a) => !a.sandbox && a.configured());
   return [
+    {
+      code: 'social_platforms',
+      nameAr: 'النشر المجدول وجلب النتائج من منصات التواصل',
+      spec: 'MKT-06',
+      connected: real.length > 0,
+      manualPathAr: 'تذكير بموعد النشر وتسجيل الرابط يدوياً؛ إدخال النتائج أو استيرادها من ملف المنصة',
+      waitsForAr: 'حساب مطوّر لدى كل منصة واعتماد تطبيق الجمعية لديها',
+    },
     {
       code: 'app_attribution',
       nameAr: 'تحميلات التطبيق والتسجيلات والطلبات (متاجر التطبيقات وأدوات الإسناد)',
@@ -60,3 +69,78 @@ export function marketingIntegrations(): IntegrationSeam[] {
     },
   ];
 }
+
+// ---- Social platforms: publishing and metrics [MKT-06, §12.2 ملاحظة, §15.10] (M4) -------------------
+export interface SocialTokens {
+  accessToken: string;
+  refreshToken?: string;
+  expiresAt?: Date;
+  /** The platform's own id of the linked account. */
+  externalId?: string;
+}
+export interface SocialContext {
+  tokens: SocialTokens;
+  platform: string;
+  handle: string;
+}
+export interface SocialMetricRow {
+  /** A Marketing metric code (views, likes, comments, shares, saves, …). */
+  metricCode: string;
+  value: number;
+}
+/**
+ * One adapter per platform API. Official APIs and OAuth only [CS §6.4 rule, MKT §7.1]: an adapter never sees a
+ * password. `configured()` is false until the cooperative's developer app (client id and secret, kept in the secrets
+ * store) exists — then the adapter can be registered without touching the rest of the module.
+ */
+export interface SocialAdapter {
+  code: string;
+  nameAr: string;
+  /** Platform names (setting `marketing.platforms`) this adapter serves. */
+  platforms: string[];
+  /** Demonstration only: never registered in production. */
+  sandbox?: boolean;
+  configured(): boolean;
+  authUrl(state: string, redirectUri: string): string;
+  exchange(code: string, redirectUri: string): Promise<SocialTokens>;
+  publish?(ctx: SocialContext, item: { title: string; contentType: string }): Promise<{ url: string }>;
+  fetchMetrics?(ctx: SocialContext, period: string): Promise<SocialMetricRow[]>;
+}
+const socialAdapters = new Map<string, SocialAdapter>();
+export function registerSocialAdapter(adapter: SocialAdapter): void {
+  socialAdapters.set(adapter.code, adapter);
+}
+export function unregisterSocialAdapter(code: string): void {
+  socialAdapters.delete(code);
+}
+export const socialAdapter = (code: string): SocialAdapter | undefined => socialAdapters.get(code);
+export const socialAdapters_ = (): SocialAdapter[] => [...socialAdapters.values()];
+
+/**
+ * Sandbox adapter: lets the whole path be walked (connect, schedule, publish, retry, metrics) without any real
+ * platform. It talks to nothing outside the process; a title containing «#فشل» makes its publish fail, to show the
+ * retry and the failure report. Registered by `registerMarketingModule` outside production only.
+ */
+export const SANDBOX_ADAPTER: SocialAdapter = {
+  code: 'sandbox',
+  nameAr: 'ربط تجريبي (للعرض فقط — لا يتصل بأي منصة)',
+  platforms: ['*'],
+  sandbox: true,
+  configured: () => true,
+  authUrl: (state, redirectUri) => `${redirectUri}${redirectUri.includes('?') ? '&' : '?'}state=${encodeURIComponent(state)}&code=sandbox-code`,
+  exchange: async (code) => {
+    if (code !== 'sandbox-code') throw new Error('رمز التفويض غير صالح');
+    return { accessToken: `sandbox-access-${Math.random().toString(36).slice(2)}`, refreshToken: `sandbox-refresh-${Math.random().toString(36).slice(2)}`, expiresAt: new Date(Date.now() + 60 * 86_400_000), externalId: 'sandbox-account' };
+  },
+  publish: async (ctx, item) => {
+    if (item.title.includes('#فشل')) throw new Error('المنصة رفضت النشر (محاكاة)');
+    return { url: `https://example.com/sandbox/${encodeURIComponent(ctx.handle.replace(/^@/, ''))}/${Date.now()}` };
+  },
+  fetchMetrics: async () => [
+    { metricCode: 'views', value: 1200 },
+    { metricCode: 'likes', value: 140 },
+    { metricCode: 'comments', value: 18 },
+    { metricCode: 'shares', value: 9 },
+  ],
+};
+

@@ -701,6 +701,15 @@ export const SETTING_DEFINITIONS = {
     default: 200,
     provisional: true,
   }),
+  'marketing.publishMaxAttempts': def({
+    key: 'marketing.publishMaxAttempts',
+    labelAr: 'عدد محاولات النشر الآلي قبل الإبلاغ عن الفشل',
+    descriptionAr: 'النشر المجدول عبر حساب مربوط [MKT-06]؛ تُعاد المحاولة بفاصل متزايد ثم يُبلَّغ صاحب المادة ومدير التسويق',
+    group: 'marketing',
+    schema: z.number().int().min(1).max(10),
+    default: 3,
+    provisional: true,
+  }),
   'marketing.extraContentTypes': def({
     key: 'marketing.extraContentTypes',
     labelAr: 'أنواع محتوى إضافية',

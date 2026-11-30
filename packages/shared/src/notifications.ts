@@ -133,6 +133,9 @@ export const NOTIFICATION_TYPES = [
   'marketing.content.decided',
   'marketing.asset.awaiting_approval', // MKT-03
   'marketing.asset.decided',
+  'marketing.content.publish_due', // MKT-06: time to publish by hand
+  'marketing.content.publish_failed',
+  'marketing.content.auto_published',
   'marketing.request.review', // a staff request waits for the Marketing manager (Q6)
   'marketing.expense.awaiting_finance', // MKT §8.2.2
   'marketing.expense.updated', // MKT §8.2.4
@@ -269,6 +272,9 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'marketing.content.decided': 'قرار في مادة تسويقية',
   'marketing.asset.awaiting_approval': 'مادة جديدة في مكتبة المواد بانتظار الاعتماد',
   'marketing.asset.decided': 'قرار في مادة من مكتبة المواد',
+  'marketing.content.publish_due': 'حان موعد نشر مادة مجدولة',
+  'marketing.content.publish_failed': 'تعذّر النشر الآلي لمادة مجدولة',
+  'marketing.content.auto_published': 'نُشرت مادة مجدولة آلياً',
   'marketing.request.review': 'طلب تسويقي بانتظار مراجعتك وإرساله',
   'marketing.expense.awaiting_finance': 'طلب مصروف تسويقي بانتظار المالية',
   'marketing.expense.updated': 'تحديث على طلب مصروف تسويقي',

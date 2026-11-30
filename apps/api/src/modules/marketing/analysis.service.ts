@@ -620,6 +620,23 @@ export async function importActuals(req: AuthedRequest, input: ImportMktActualsI
   return { batchId, rows: input.rows.length };
 }
 
+/**
+ * Figures fetched by a platform adapter [MKT §12.2 ملاحظة]: written as «مستورد» with the adapter and the time as the
+ * source, exactly like a file import, so they are never mixed with typed figures. Unknown metric codes are skipped.
+ * The entry is the system's, on behalf of the manager who linked the account.
+ */
+export async function systemImportActuals(input: { projectId: unknown; period: string; platform: string; sourceDetail: string; rows: { metricCode: string; value: number }[]; onBehalfOfUserId: unknown }): Promise<number> {
+  const known = new Set((await metrics()).filter((m) => !m.formula && !m.computeKey).map((m) => m.code));
+  const rows = input.rows.filter((r) => known.has(r.metricCode) && Number.isFinite(r.value) && r.value >= 0);
+  if (!rows.length) return 0;
+  const at = new Date();
+  const batchId = randomUUID();
+  await MktActual.create(
+    rows.map((r) => ({ metricCode: r.metricCode, value: Math.round(r.value), platform: input.platform, period: input.period, projectId: input.projectId, cell: cellKey({ metricCode: r.metricCode, platform: input.platform, period: input.period, projectId: input.projectId }), source: 'imported', sourceDetail: input.sourceDetail, asOf: at, batchId, byUserId: input.onBehalfOfUserId, byName: 'النظام', at })),
+  );
+  return rows.length;
+}
+
 /** Every entry of a cell, newest first — «الاحتفاظ بالبيانات التاريخية» and the proof that nothing is overwritten. */
 export async function actualEntries(req: AuthedRequest, projectId: string, q: { period: string; metricCode: string; campaignId?: string; platform?: string }) {
   const p = await loadProjectFor(req, projectId, 'marketing.analysis', 'view');

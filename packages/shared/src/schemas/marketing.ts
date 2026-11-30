@@ -175,6 +175,8 @@ export const MKT_BUILTIN_METRICS: MktMetricSeed[] = [
   { code: 'first_orders', nameAr: 'المستخدمون الذين نفذوا أول طلب', unit: 'count', direction: 'higher' },
   { code: 'orders', nameAr: 'عدد الطلبات الناتجة عن الحملات', unit: 'count', direction: 'higher' },
   { code: 'signups', nameAr: 'التسجيلات الجديدة', unit: 'count', direction: 'higher' },
+  // MKT-05 lives in the customer app; its figures are typed or imported here until the app is connected (Q2).
+  { code: 'referrals', nameAr: 'الإحالات (ادعُ صديقاً)', unit: 'count', direction: 'higher' },
   {
     code: 'download_to_first_order',
     nameAr: 'التحويل من تحميل إلى أول طلب',
@@ -826,4 +828,17 @@ export const createMktAssetSchema = z
   .strict();
 export type CreateMktAssetInput = z.infer<typeof createMktAssetSchema>;
 export const listMktAssetsQuerySchema = z.object({ kind: z.enum(MKT_ASSET_KINDS).optional(), state: z.enum(MKT_ASSET_STATES).optional(), q: z.string().trim().max(100).optional(), projectId: objectIdSchema.optional(), includeOld: z.coerce.boolean().optional() });
+
+// ---- M4: scheduling and platform connections [MKT-06, §7.1, §15.10, §16] ----------------------------
+export const scheduleMktContentSchema = z
+  .object({
+    scheduledAt: z.coerce.date(),
+    /** Publish through the connected account when the time comes; otherwise the team is reminded to publish by hand. */
+    auto: z.boolean().default(false),
+    accountId: objectIdSchema.optional(),
+  })
+  .strict();
+export type ScheduleMktContentInput = z.infer<typeof scheduleMktContentSchema>;
+export const startMktConnectionSchema = z.object({ provider: z.string().trim().min(2).max(40), redirectUri: z.string().trim().url().max(500) }).strict();
+export const completeMktConnectionSchema = z.object({ state: z.string().trim().min(10).max(2000), code: z.string().trim().min(1).max(2000) }).strict();
 

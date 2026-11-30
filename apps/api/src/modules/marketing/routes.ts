@@ -7,6 +7,9 @@ import {
   createMktMetricSchema,
   createMktPlanSchema,
   createMktProjectSchema,
+  completeMktConnectionSchema,
+  scheduleMktContentSchema,
+  startMktConnectionSchema,
   createMktAssetSchema,
   createMktTrackingSchema,
   importMktTrackingResultsSchema,
@@ -65,6 +68,7 @@ import * as plans from './plans.service';
 import * as analysis from './analysis.service';
 import * as requests from './requests.service';
 import * as growth from './growth.service';
+import * as social from './social.service';
 import { MARKETING_REPORT_RESOURCES } from './reports';
 
 /**
@@ -215,4 +219,13 @@ r.get('/assets', ...guard('marketing.assets', 'view'), validate(listMktAssetsQue
 r.post('/assets', ...guard('marketing.assets', 'create'), validate(createMktAssetSchema), json((req) => growth.createAsset(req, req.body), 201));
 r.post('/assets/:id/decision', ...guard('marketing.assets', 'approve'), validate(mktContentDecisionSchema), json((req) => growth.decideAsset(req, req.params.id, req.body)));
 r.delete('/assets/:id', ...guard('marketing.assets', 'view'), json(async (req) => void (await growth.deleteAsset(req, req.params.id))));
+
+// ---- M4: scheduling and platform connections [MKT-06, §7.1, §15.10] --------------------------------
+r.post('/content/:id/schedule', ...guard('marketing.content', 'approve'), validate(scheduleMktContentSchema), json((req) => social.scheduleContent(req, req.params.id, req.body)));
+r.delete('/content/:id/schedule', ...guard('marketing.content', 'approve'), json(async (req) => void (await social.unscheduleContent(req, req.params.id))));
+r.get('/projects/:id/providers', ...guard('marketing.accounts', 'view'), json((req) => social.listProviders(req, req.params.id)));
+r.post('/projects/:id/accounts/:accountId/connect', ...guard('marketing.accounts', 'edit'), validate(startMktConnectionSchema), json((req) => social.startConnection(req, req.params.id, req.params.accountId, req.body)));
+r.post('/connections/complete', ...guard('marketing.accounts', 'edit'), validate(completeMktConnectionSchema), json((req) => social.completeConnection(req, req.body)));
+r.post('/projects/:id/accounts/:accountId/disconnect', ...guard('marketing.accounts', 'edit'), json((req) => social.disconnectAccount(req, req.params.id, req.params.accountId)));
+r.post('/projects/:id/accounts/:accountId/sync', ...guard('marketing.accounts', 'edit'), json((req) => social.syncAccount(req, req.params.id, req.params.accountId)));
 

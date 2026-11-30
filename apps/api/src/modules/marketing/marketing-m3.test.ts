@@ -72,7 +72,7 @@ describe('Marketing M3 — tracking links and promo codes [MKT §2.4, MKT-01]', 
     expect((await api(fx.t.hind).post(`/marketing/tracking/${promo.body._id}/active`, { active: false })).body).toMatchObject({ active: false });
     // Nothing is connected: the screen says the figures are typed or imported (Q2).
     expect(list.body.integrations).toMatchObject([{ code: 'app_attribution', connected: false }]);
-    expect(marketingIntegrations().map((i) => [i.spec, i.connected])).toEqual([['MKT-01', false], ['MKT-02', false], ['MKT-05', false]]);
+    expect(marketingIntegrations().map((i) => [i.spec, i.connected])).toEqual([['MKT-06', false], ['MKT-01', false], ['MKT-02', false], ['MKT-05', false]]);
   });
 
   it('results per link: typed and imported are never added, the import names its source, the campaign figure is the sum of its links and feeds the cards', async () => {

@@ -267,3 +267,13 @@ Each slice ends with commits citing `[MKT §x.y]`, API tests for every validatio
 - [x] **Dashboard [MKT §13]:** downloads, orders, conversion and leads cards fed by the above; every card opens its records.
 - [x] Notifications, seed samples, smoke rows, coverage rows, demo walk, DECISIONS notes; tests: promo code unique; imported file recorded as source; a Marketing lead reaches the Sales managers and counts in the KPI; unapproved content cannot be marked published; asset approval; video limit.
 
+### 13.3 M4 — content scheduling, connection to social platforms, referral seam (branch `marketing-m4`, from `marketing-m3`)
+- [ ] **Scheduling [MKT-06, §16]:** approved material gets a publish date and time on the content calendar; scheduled items are listed with their time; a schedule can be changed or cancelled before it runs.
+- [ ] **Publish job:** every five minutes (the existing «frequent» cadence): a scheduled item on a connected account is published through the platform adapter and marked «منشور» with its link; with no connection the author and the manager are told once that it is time to publish by hand.
+- [ ] **Failure handling:** a failed automatic publish is retried with a growing delay up to the limit in settings, then reported once to the author and the manager and left «معتمد» with the error shown.
+- [ ] **Connections without passwords [MKT §7.1 «أو ربط الحسابات بطريقة آمنة», §15.11; Q1]:** the Marketing manager links a platform account by OAuth through an adapter; tokens are encrypted at rest in their own collection and never returned by any endpoint; disconnect deletes them; every connect / disconnect is audited.
+- [ ] **Adapter framework [MKT §15.10]:** `SocialAdapter` (authorize, exchange, publish, fetch metrics) and a registry; the screen lists the providers and whether each is configured. **No real platform adapter is shipped** — each needs the cooperative's developer account and app review; a sandbox adapter (non-production only) exercises the whole path.
+- [ ] **Metrics from platforms [MKT §12.2 ملاحظة]:** a connected account's figures are written as «مستورد» with the adapter and the time as source, by a daily job or on demand; never mixed with typed figures.
+- [ ] **Referral and targeted notifications (MKT-05, MKT-02):** seams only (owner instruction); a typed / imported metric «الإحالات» so figures from the app team can be recorded.
+- [ ] Notifications, settings, seed, smoke rows, coverage, demo walk, DECISIONS notes; tests: tokens never leave the server; a failed publish is retried and reported; imported metrics tagged with adapter and time; only approved material is scheduled; staff cannot connect an account.
+

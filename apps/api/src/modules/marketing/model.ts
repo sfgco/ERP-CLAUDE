@@ -90,6 +90,7 @@ const accountSchema = new Schema(
       state: { type: String, enum: ['none', 'connected', 'expired'], default: 'none' },
       provider: { type: String },
       connectedAt: { type: Date },
+      lastSyncAt: { type: Date },
     },
     createdByUserId: { type: oid, ref: 'User' },
     deletedAt: { type: Date },
@@ -233,6 +234,17 @@ const contentSchema = new Schema(
     decidedByUserId: { type: oid, ref: 'User' },
     decidedByName: { type: String },
     decisionReason: { type: String },
+    // Scheduling [MKT-06] (M4): approved material with a publish time; `auto` publishes through a connected account.
+    scheduledAt: { type: Date, index: true },
+    scheduledByUserId: { type: oid, ref: 'User' },
+    publishAuto: { type: Boolean },
+    publishAccountId: { type: oid, ref: 'MktPlatformAccount' },
+    publishAttempts: { type: Number, default: 0 },
+    nextAttemptAt: { type: Date },
+    lastPublishError: { type: String },
+    publishFailedAt: { type: Date },
+    publishDueNotifiedAt: { type: Date },
+    publishedVia: { type: String },
     deletedAt: { type: Date },
   },
   { timestamps: true },
@@ -547,4 +559,27 @@ const assetSchema = new Schema(
 );
 export type MktAssetDoc = InferSchemaType<typeof assetSchema>;
 export const MktAsset = model('MktAsset', assetSchema);
+
+/**
+ * OAuth connection of a platform account [MKT §7.1 «أو ربط الحسابات بطريقة آمنة», §15.11; DECISIONS §25 Q1] (M4). Tokens
+ * are AES-256-GCM encrypted at rest and live only here: no endpoint, view or log returns them. Disconnecting deletes
+ * the row. No password is ever involved.
+ */
+const connectionSchema = new Schema(
+  {
+    accountId: { type: oid, ref: 'MktPlatformAccount', required: true, unique: true },
+    projectId: { type: oid, ref: 'MktProject', required: true, index: true },
+    provider: { type: String, required: true },
+    accessTokenEnc: { type: String, required: true },
+    refreshTokenEnc: { type: String },
+    expiresAt: { type: Date },
+    externalId: { type: String },
+    connectedByUserId: { type: oid, ref: 'User' },
+    connectedAt: { type: Date, default: () => new Date() },
+    lastSyncAt: { type: Date },
+    lastSyncError: { type: String },
+  },
+  { timestamps: true },
+);
+export const MktConnection = model('MktConnection', connectionSchema);
 
