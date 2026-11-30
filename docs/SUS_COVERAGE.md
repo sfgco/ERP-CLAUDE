@@ -4,13 +4,15 @@ Rule: nothing is dropped silently. A row that is not built yet names its slice o
 
 Status legend: ✅ built · 🟡 built in part, the row says what is missing · 🔜 planned slice · ⏸ waits for an owner answer or another module.
 
-**Skeleton written 2026-11-30 before any code: every row is 🔜.** The Implementation and Test columns are filled by the slice that builds the row; the slice named in the Status column is the proposal of the plan and changes with the owner's answers.
+**Status after SU1 (2026-11-30, branch `sustainability-su1`, not merged):** initiatives, free destruction requests, the thin Operations stage, the weights store, entities and the landing page are built and tested by the API suite; the screens were **not** checked in a browser (the owner walks them at the end).
+
+Skeleton written 2026-11-30 before any code. The Implementation and Test columns are filled by the slice that builds the row; the slice named in the Status column is the proposal of the plan and changes with the owner's answers.
 
 ## §1 الهدف
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §1 | تعظيم الأثر البيئي والمجتمعي للجمعية، وبناء شراكات مع الجهات الحكومية والقطاع الخاص والقطاع غير الربحي، بما يدعم مستهدفات رؤية المملكة 2030 ومبادرة السعودية الخضراء. | — | — | 🔜 SU1 |
+| §1 | تعظيم الأثر البيئي والمجتمعي للجمعية، وبناء شراكات مع الجهات الحكومية والقطاع الخاص والقطاع غير الربحي، بما يدعم مستهدفات رؤية المملكة 2030 ومبادرة السعودية الخضراء. | Module `modules/sustainability` with the landing page, entities, initiatives and destruction requests; impact, partnerships and volunteering follow in SU2–SU4 | `sustainability-su1.test.ts` «the landing page carries the six options of §5…» | 🟡 SU1 — impact SU2, partnerships SU3, volunteering SU4 |
 
 ## §2.1 الاستدامة
 
@@ -56,8 +58,8 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §5.1 | إنشاء صفحة باسم «التنمية المستدامة والشراكات»، تتضمن الخيارات التالية: | — | — | 🔜 SU1 |
-| §5.2 | المبادرات. | — | — | 🔜 SU1 |
+| §5.1 | إنشاء صفحة باسم «التنمية المستدامة والشراكات»، تتضمن الخيارات التالية: | `/sustainability` (`SustainabilityHomePage.tsx`), `GET /sustainability/home` (`service.ts` `sustainabilityHome`); title and the six options from `SUS_LANDING_OPTIONS` | `sustainability-su1.test.ts` «the landing page carries the six options of §5 in the spec order»; `sustainability-notifications.test.ts` «the landing page options of SUS §5» | ✅ SU1 |
+| §5.2 | المبادرات. | Option 1 → `/sustainability/initiatives` (+ free destruction requests and entities as quick links) | same | ✅ SU1 |
 | §5.3 | الشراكات والمسؤولية المجتمعية. | — | — | 🔜 SU3 |
 | §5.4 | التطوع. | — | — | 🔜 SU4 |
 | §5.5 | التقارير ومؤشرات الأداء. | — | — | 🔜 SU2 (complete in SU4) |
@@ -68,28 +70,28 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §6.1.1 | اسم المبادرة. | — | — | 🔜 SU1 |
-| §6.1.2 | الجهة المستفيدة. | — | — | 🔜 SU1 |
-| §6.1.3 | اسم المسؤول ورقم الجوال ورقم تواصل إضافي. | — | — | 🔜 SU1 |
-| §6.1.4 | الموقع أو رابط الموقع والمنطقة. | — | — | 🔜 SU1 |
-| §6.1.5 | نوع المواد المطلوب استلامها. | — | — | 🔜 SU1 |
-| §6.1.6 | طلب توفير سيارة (اختياري). | — | — | 🔜 SU1 |
-| §6.1.7 | تاريخ الزيارة ووقت عمل الجهة. | — | — | 🔜 SU1 |
-| §6.1.8 | المرفقات والملاحظات. | — | — | 🔜 SU1 |
+| §6.1.1 | اسم المبادرة. | `SusInitiative.nameAr`; `createSusInitiativeSchema`; form `RequestDialog` | `sustainability-su1.test.ts` «registering an initiative with the §6.1 data sends it to Operations…» | ✅ SU1 |
+| §6.1.2 | الجهة المستفيدة. | `entityId` → `SusEntity` profile on the party master (`core/parties`, role `partner`; Q9) | same; «one party, one profile…» | ✅ SU1 |
+| §6.1.3 | اسم المسؤول ورقم الجوال ورقم تواصل إضافي. | `contact {name, mobile, altPhone}` on the initiative (offered from the entity's first contact) | same (validation of the mobile number) | ✅ SU1 |
+| §6.1.4 | الموقع أو رابط الموقع والمنطقة. | `location`, `locationUrl` (one required), `region` from the setting `sustainability.regions` | same (region not in the list → 400; no location → 400) | ✅ SU1 |
+| §6.1.5 | نوع المواد المطلوب استلامها. | `materialCodes[]` from the material list `SusMaterial` (Q10: «ملابس», «ورق» seeded; the manager adds the rest) | same; «the manager edits the material list…» | ✅ SU1 |
+| §6.1.6 | طلب توفير سيارة (اختياري). | `vehicleRequested` (optional checkbox) | same | ✅ SU1 |
+| §6.1.7 | تاريخ الزيارة ووقت عمل الجهة. | `visitDate` (requested day) and `entityWorkingHours`; the appointment Operations sets is `ops.scheduledAt` | same | ✅ SU1 |
+| §6.1.8 | المرفقات والملاحظات. | `attachmentIds[]` (core files, access through the record) and `notes`; both can be added until the initiative closes | same (the attachment opens for Sustainability and Operations only) | ✅ SU1 |
 
 ## §6.2 آلية تنفيذ المبادرة
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §6.2.1 | تسجيل المبادرة في النظام. | — | — | 🔜 SU1 |
-| §6.2.2 | إرسال إشعار إلى قسم التشغيل يتضمن بيانات المبادرة وطلب الاستلام. | — | — | 🔜 SU1 |
-| §6.2.3 | يقوم التشغيل بتحديد موعد الزيارة. | — | — | 🔜 SU1 |
-| §6.2.4 | بعد الاستلام، يرفع التشغيل الصور التوثيقية والأوزان على المبادرة نفسها. | — | — | 🔜 SU1 |
-| §6.2.5 | تظهر الكميات والإيرادات المرتبطة بالمبادرة لقسم التنمية. | — | — | 🔜 SU1 (quantities), SU2 (revenue — Q5) |
-| §6.2.6 | يتم تحديث حالة المبادرة إلى «تم الإنجاز بنجاح». | — | — | 🔜 SU1 |
+| §6.2.1 | تسجيل المبادرة في النظام. | `POST /sustainability/initiatives` (`requests.service.ts` `createInitiative`), number `INI-YYYY-#####`, log and audit | same | ✅ SU1 |
+| §6.2.2 | إرسال إشعار إلى قسم التشغيل يتضمن بيانات المبادرة وطلب الاستلام. | Registration puts the initiative in the Operations queue (`holder: ops`, state «جديد») and notifies every member of Operations (`sustainability.initiative.to_operations`); outbox `sustainability.initiative.sent_to_operations`; queue `/ops/sustainability` | same (Operations told, the sender not; outbox event) | ✅ SU1 — thin Operations stage (Q1) |
+| §6.2.3 | يقوم التشغيل بتحديد موعد الزيارة. | Action `ops_schedule` (Operations only, date required, optional assignee from Operations); requester and managers notified (`sustainability.initiative.scheduled`); the appointment shows on the calendar | «the whole route on one record…» | ✅ SU1 |
+| §6.2.4 | بعد الاستلام، يرفع التشغيل الصور التوثيقية والأوزان على المبادرة نفسها. | Action `ops_complete`: photos (≥ 1) and weights per material on the initiative itself, written as a `SusReceipt` row (`WGT-…`, append-only) | same (no weights or no photo → 400; decimal weight → 400; future date → 400) | ✅ SU1 |
+| §6.2.5 | تظهر الكميات والإيرادات المرتبطة بالمبادرة لقسم التنمية. | Quantities: receipt rows and `receivedKg` on the initiative page and on the entity. Revenue: SU2 | same («quantities show on the same initiative») | 🟡 SU1 — revenue SU2 (Q5) |
+| §6.2.6 | يتم تحديث حالة المبادرة إلى «تم الإنجاز بنجاح». | State `done` «تم الإنجاز بنجاح», set when Operations completes the receipt (Q17) | same | ✅ SU1 |
 | §6.2.7 | إتاحة تسجيل الإيراد المرتبط بالمبادرة وفق البيانات المعتمدة. | — | — | 🔜 SU2 — Q5 |
 | §6.2.8 | إتاحة إصدار شهادة للجهة عند استيفاء شرط الوزن المعتمد، بحد أقصى 200 كجم، وفق سياسة إصدار الشهادات. | — | — | 🔜 SU2 — Q3 |
-| §6.2.9 | إذا طلبت الجهة توفير حاوية للتجميع، يتم تحويل طلب متابعة إلى قسم المبيعات. | — | — | 🔜 SU1 |
+| §6.2.9 | إذا طلبت الجهة توفير حاوية للتجميع، يتم تحويل طلب متابعة إلى قسم المبيعات. | `POST /sustainability/initiatives/:id/container-request` → a lead for Sales on the shared CRM record (`modules/crm` `createLead` with the initiative as origin); Sales managers notified; the lead's state and outcome show on the initiative | «a container request becomes a follow-up for Sales on the shared lead record, once, and its outcome comes back» | ✅ SU1 |
 
 ## §7 طلبات المسؤولية المجتمعية
 
@@ -113,26 +115,26 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §8.1 | إضافة المشاركات والمبادرات والفعاليات إلى التقويم، مع إمكانية: | — | — | 🔜 SU1 |
-| §8.2 | تحديد تاريخ ووقت المشاركة. | — | — | 🔜 SU1 |
-| §8.3 | تحديد الجهة والموقع. | — | — | 🔜 SU1 |
-| §8.4 | إضافة الأقسام المشاركة والمسؤولين. | — | — | 🔜 SU1 |
-| §8.5 | إرفاق المستندات والصور. | — | — | 🔜 SU1 |
-| §8.6 | إرسال تذكيرات قبل موعد المشاركة. | — | — | 🔜 SU1 |
+| §8.1 | إضافة المشاركات والمبادرات والفعاليات إلى التقويم، مع إمكانية: | The shared calendar `/calendar/shared` already includes the department (DECISIONS §25 Q14); appointments of initiatives and pickups appear on `/calendar` through the calendar source `sustainability`; events link to an initiative, a destruction request or an entity | `sustainability-su1.test.ts` «…The appointment shows on the calendar of Sustainability and Operations, not of others»; `marketing-m1.test.ts` «a shared event is visible to the three departments only» | ✅ SU1 (shared calendar built in Marketing M1) |
+| §8.2 | تحديد تاريخ ووقت المشاركة. | Shared event `startAt` / `endAt` (core calendar) | `marketing-m1.test.ts` shared-calendar tests | ✅ M1 (core) |
+| §8.3 | تحديد الجهة والموقع. | Event `location`, `locationUrl`; «الجهة» = the event's link to an entity (`sustainability_entity`) or to an initiative | `sustainability-su1.test.ts` calendar assertion; record resolvers in `modules/sustainability/index.ts` | ✅ SU1 |
+| §8.4 | إضافة الأقسام المشاركة والمسؤولين. | Shared event `responsibleDepartmentId`, `departmentIds`, `participantIds` (core calendar) | `marketing-m1.test.ts` shared-calendar tests | ✅ M1 (core) |
+| §8.5 | إرفاق المستندات والصور. | Shared event `attachmentIds` (documents and images) | `marketing-m1.test.ts` shared-calendar tests | ✅ M1 (core) |
+| §8.6 | إرسال تذكيرات قبل موعد المشاركة. | Core calendar reminders a day and an hour before | `calendar.test.ts` | ✅ M1 (core) |
 
 ## §9 طلبات إتلاف المواد مجاناً
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §9.1 | إنشاء نموذج إلكتروني لطلب إتلاف المواد مجاناً، يتضمن: | — | — | 🔜 SU1 |
-| §9.2 | اسم الجهة وبيانات التواصل. | — | — | 🔜 SU1 |
-| §9.3 | نوع المواد وكميتها التقديرية. | — | — | 🔜 SU1 |
-| §9.4 | الموقع. | — | — | 🔜 SU1 |
-| §9.5 | موعد الاستلام المطلوب. | — | — | 🔜 SU1 |
-| §9.6 | المرفقات. | — | — | 🔜 SU1 |
-| §9.7 | حالة الطلب. | — | — | 🔜 SU1 |
-| §9.8 | يُستبعد حقل «الرقم التسلسلي» من النموذج. | — | — | 🔜 SU1 |
-| §9.9 | يتم تحويل الطلب إلى التشغيل لدراسة الكميات وتحديد آلية الاستلام، مع إظهار حالة الطلب لقسم التنمية. | — | — | 🔜 SU1 |
+| §9.1 | إنشاء نموذج إلكتروني لطلب إتلاف المواد مجاناً، يتضمن: | `/sustainability/destruction` with «طلب إتلاف جديد»; `POST /sustainability/destruction`; number `FDR-YYYY-#####` | «the §9 form without a serial-number field goes to Operations…» | ✅ SU1 |
+| §9.2 | اسم الجهة وبيانات التواصل. | `entityId` + `contact {name, mobile, altPhone}` | same | ✅ SU1 |
+| §9.3 | نوع المواد وكميتها التقديرية. | `materialCodes[]`, `estimatedQuantityKg` (integer kg, > 0) | same | ✅ SU1 |
+| §9.4 | الموقع. | `location` / `locationUrl`, `region` | same | ✅ SU1 |
+| §9.5 | موعد الاستلام المطلوب. | `requestedPickupDate` | same | ✅ SU1 |
+| §9.6 | المرفقات. | `attachmentIds[]` | same | ✅ SU1 |
+| §9.7 | حالة الطلب. | Workflow `sustainability_destruction`, OPS §2.1 states (Q12) | same; `sustainability-notifications.test.ts` «states: the OPS §2.1 list…» | ✅ SU1 |
+| §9.8 | يُستبعد حقل «الرقم التسلسلي» من النموذج. | No serial-number field in the model, the schema (strict) or the screens; the request keeps its automatic reference (Q12) | same (`serialNumber` → 400; no such key in the response); `sustainability-notifications.test.ts` «no serial-number label exists» | ✅ SU1 |
+| §9.9 | يتم تحويل الطلب إلى التشغيل لدراسة الكميات وتحديد آلية الاستلام، مع إظهار حالة الطلب لقسم التنمية. | Thin Operations stage: `ops_review` with «دراسة الكميات» (`ops.assessmentNote`) and «آلية الاستلام» (`ops.pickupMethod`), schedule, receipt; the state and both notes show to Sustainability | same | ✅ SU1 |
 
 ## §10 ربط بيانات التشغيل بقسم التنمية
 
@@ -190,25 +192,25 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §13.1 | قسم التنمية: إضافة المبادرات والشراكات والفرص التطوعية ومتابعتها. | — | — | 🔜 SU1 |
-| §13.2 | قسم التشغيل: تحديث مواعيد الزيارات ورفع صور الاستلام والأوزان ومستندات التسليم والاستعادة. | — | — | 🔜 SU1 |
-| §13.3 | قسم المبيعات: استقبال طلبات الجهات الراغبة في الحاويات أو التعاون التجاري. | — | — | 🔜 SU1 |
+| §13.1 | قسم التنمية: إضافة المبادرات والشراكات والفرص التطوعية ومتابعتها. | Roles `sustainability_staff` / `sustainability_manager` (implied by the department): entities, initiatives, destruction requests. Partnerships SU3, volunteering SU4 | `sustainability-su1.test.ts` role assertions; `departments.smoke.test.ts` row `sustainability` | 🟡 SU1 — partnerships SU3, volunteering SU4 |
+| §13.2 | قسم التشغيل: تحديث مواعيد الزيارات ورفع صور الاستلام والأوزان ومستندات التسليم والاستعادة. | Operations (`ops_staff`, `ops_manager` by department) act only through the stage: visit dates, receipt photos, weights; 403 on the request's own data, on resend and cancel. Handover / recovery documents belong to §7 (deferred) | «the whole route…» (Sustainability 403 on dates, photos, weights); «postpone and reject need a reason…» (Operations 403 on the data) | ✅ SU1 — handover documents with §7 (Q6) |
+| §13.3 | قسم المبيعات: استقبال طلبات الجهات الراغبة في الحاويات أو التعاون التجاري. | Container requests reach Sales as leads (`crm.leads`), handled with Sales' existing screens | «a container request becomes a follow-up for Sales…» | ✅ SU1 |
 | §13.4 | الإدارة العليا: الاطلاع والاعتماد حسب مصفوفة الصلاحيات. | — | — | 🔜 SU3 — Q7 |
 | §13.5 | المالية: مراجعة واعتماد الإيرادات والمصروفات المرتبطة بالقسم. | — | — | 🔜 SU2 — Q5 |
-| §13.6 | ربط المبادرات بطلبات التشغيل والأوزان والتقارير. | — | — | 🔜 SU1–SU2 |
-| §13.7 | إشعارات تلقائية عند تحويل الطلبات وتحديث حالتها. | — | — | 🔜 SU1 onwards |
-| §13.8 | حفظ سجل التعديلات والمرفقات. | — | — | 🔜 SU1 |
-| §13.9 | صلاحيات منفصلة للإضافة والتعديل والاطلاع والاعتماد. | — | — | 🔜 SU1 |
+| §13.6 | ربط المبادرات بطلبات التشغيل والأوزان والتقارير. | Initiative ↔ Operations stage ↔ weights on one record and one number; reports in SU2 | «the whole route on one record…» | 🟡 SU1 — reports SU2 |
+| §13.7 | إشعارات تلقائية عند تحويل الطلبات وتحديث حالتها. | Notifications on every transfer and state change (six types) + the lead notification to Sales | `sustainability-notifications.test.ts`; assertions in `sustainability-su1.test.ts` | ✅ SU1 (later slices add theirs) |
+| §13.8 | حفظ سجل التعديلات والمرفقات. | Append-only `SusEvent` log on every record, workflow stage log, audit entries with before / after; attachments through core files | «the whole route…» (log order, stage log, audit count) | ✅ SU1 |
+| §13.9 | صلاحيات منفصلة للإضافة والتعديل والاطلاع والاعتماد. | Core RBAC: view / create / edit / delete / approve / export per resource (`sustainability.entities`, `.initiatives`, `.destruction`, `.receipts`, `.lists`), editable in `/admin/roles` | role assertions in `sustainability-su1.test.ts` | ✅ SU1 (approve used from SU2) |
 | §13.10 | دعم تصدير التقارير إلى Excel وPDF. | — | — | 🔜 SU2 |
 
 ## §14 المخرجات المطلوبة من قسم التقنية
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §14.1 | صفحة إدارة المبادرات. | — | — | 🔜 SU1 |
+| §14.1 | صفحة إدارة المبادرات. | `/sustainability/initiatives`, `/sustainability/initiatives/:id` (`RequestsPages.tsx`), Operations queue `/ops/sustainability` | API tests above; `apps/web/src/test/departments.test.ts` row `sustainability` | ✅ SU1 |
 | §14.2 | صفحة الشراكات والمسؤولية المجتمعية. | — | — | 🔜 SU3 |
 | §14.3 | صفحة التطوع. | — | — | 🔜 SU4 |
-| §14.4 | نموذج إلكتروني لطلبات إتلاف المواد. | — | — | 🔜 SU1 |
+| §14.4 | نموذج إلكتروني لطلبات إتلاف المواد. | `/sustainability/destruction`, `/sustainability/destruction/:id` | «the §9 form without a serial-number field…» | ✅ SU1 |
 | §14.5 | نموذج إلكتروني لبيانات الأوزان يعبئه التشغيل. | — | — | 🔜 SU2 — Q2 |
 | §14.6 | ربط تقارير التشغيل بقسم التنمية. | — | — | 🔜 SU2 |
 | §14.7 | تقارير شهرية وسنوية للأوزان والأثر البيئي. | — | — | 🔜 SU2 |

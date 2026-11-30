@@ -47,6 +47,13 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
     modules: ['registerMarketingModule'],
   },
   {
+    code: 'sustainability',
+    routes: ['/sustainability', '/sustainability/initiatives', '/sustainability/initiatives/:id', '/sustainability/destruction', '/sustainability/destruction/:id', '/sustainability/partners', '/sustainability/partners/:id', '/ops/sustainability'],
+    nav: ['/sustainability', '/sustainability/initiatives', '/sustainability/destruction', '/sustainability/partners', '/ops/sustainability'],
+    apiMounts: ['/sustainability'],
+    modules: ['registerSustainabilityModule'],
+  },
+  {
     code: 'portal',
     routes: ['/', '/me/profile', '/me/requests', '/me/attendance', '/me/payslips', '/me/performance', '/me/training', '/me/tickets', '/tickets', '/news', '/tasks', '/tasks/board', '/calendar', '/notifications'],
     nav: ['/', '/me/profile', '/me/requests', '/me/attendance', '/me/payslips', '/me/tickets', '/tasks', '/calendar', '/news', '/notifications'],
@@ -74,6 +81,6 @@ describe('department smoke — routes, navigation, labels, API mounts and module
   }
   it('the departments table of scripts/wt.mjs names every module that exists in the API', () => {
     const wt = read('scripts/wt.mjs');
-    for (const m of ['sales', 'hr', 'finance', 'marketing']) expect(wt).toContain(`apps/api/src/modules/${m}/`);
+    for (const m of ['sales', 'hr', 'finance', 'marketing', 'sustainability']) expect(wt).toContain(`apps/api/src/modules/${m}/`);
   });
 });

@@ -1,0 +1,69 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_SUS_MATERIALS, NOTIFICATION_TITLES_AR, NOTIFICATION_TYPES, NUMBER_PREFIXES, SETTING_DEFINITIONS, SUS_LANDING_OPTIONS, SUS_REQUEST_STATE_AR } from '@eayni/shared';
+
+/**
+ * SUS §13 hygiene «إشعارات تلقائية عند تحويل الطلبات وتحديث حالتها»: every notification the module relies on has a type
+ * in the registry, an Arabic title, a badge label in the web locale, and at least one place in the API that emits it.
+ * A pure source check (no database). The same file pins the lists and labels the spec gives verbatim.
+ */
+const TYPES: [string, string][] = [
+  ['sustainability.initiative.to_operations', 'إرسال إشعار إلى قسم التشغيل يتضمن بيانات المبادرة وطلب الاستلام [SUS §6.2.2]'],
+  ['sustainability.initiative.scheduled', 'يقوم التشغيل بتحديد موعد الزيارة [SUS §6.2.3]'],
+  ['sustainability.initiative.state_changed', 'تحديث حالة الطلب [SUS §13]'],
+  ['sustainability.initiative.completed', 'رفع الصور والأوزان — تم الإنجاز بنجاح [SUS §6.2.4–6]'],
+  ['sustainability.destruction.to_operations', 'تحويل طلب الإتلاف إلى التشغيل [SUS §9]'],
+  ['sustainability.destruction.state_changed', 'إظهار حالة الطلب لقسم التنمية [SUS §9]'],
+  ['crm.lead.referred', 'تحويل طلب متابعة إلى قسم المبيعات [SUS §6.2]'],
+];
+
+const API_SRC = join(__dirname, '..', '..');
+const WEB_LOCALE = join(API_SRC, '..', '..', 'web', 'src', 'locales', 'ar', 'common.json');
+function sources(dir: string): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) out.push(...sources(p));
+    else if (p.endsWith('.ts') && !p.endsWith('.test.ts')) out.push(readFileSync(p, 'utf8'));
+  }
+  return out;
+}
+
+describe('Sustainability notifications and verbatim lists [SUS §5, §6.2, §9, §13]', () => {
+  const code = sources(API_SRC).join('\n');
+  const locale = JSON.parse(readFileSync(WEB_LOCALE, 'utf8')) as { notifications: { types: Record<string, string> }; sus: Record<string, Record<string, string>> };
+
+  it.each(TYPES)('%s — %s: registered, titled in Arabic, labelled in the web, emitted by the API', (type) => {
+    expect(NOTIFICATION_TYPES as readonly string[]).toContain(type);
+    expect(NOTIFICATION_TITLES_AR[type as (typeof NOTIFICATION_TYPES)[number]]).toMatch(/[؀-ۿ]/);
+    expect(locale.notifications.types[type], `web badge label for ${type}`).toMatch(/[؀-ۿ]/);
+    // Request notifications are built as `sustainability.${kind}.<event>`; the event name must appear in the service.
+    const emitted = code.includes(`'${type}'`) || (type.startsWith('sustainability.') && code.includes('`sustainability.${kind}.') && code.includes(`'${type.split('.').pop()}'`)) || code.includes(`.${type.split('.').pop()}\``);
+    expect(emitted, `no API code emits ${type}`).toBe(true);
+  });
+
+  it('the landing page options of SUS §5, in the spec order and wording', () => {
+    expect(SUS_LANDING_OPTIONS.map((o) => o.labelAr)).toEqual(['المبادرات', 'الشراكات والمسؤولية المجتمعية', 'التطوع', 'التقارير ومؤشرات الأداء', 'الخطة التشغيلية والاستراتيجية', 'الشهادات والإيرادات']);
+    expect(locale.sus.home.title).toBe('التنمية المستدامة والشراكات');
+  });
+
+  it('states: the OPS §2.1 list for the Operations stage and «تم الإنجاز بنجاح» for a finished initiative', () => {
+    expect(Object.values(SUS_REQUEST_STATE_AR.initiative)).toEqual(['جديد', 'قيد المراجعة', 'مجدول', 'قيد التنفيذ', 'مؤجل', 'مرفوض', 'ملغي', 'تم الإنجاز بنجاح']);
+    expect(SUS_REQUEST_STATE_AR.destruction.done).toBe('مكتمل');
+  });
+
+  it('the §6.1 and §9 field labels are the spec wording; no serial-number label exists', () => {
+    expect(locale.sus.initiative).toMatchObject({ name: 'اسم المبادرة', entity: 'الجهة المستفيدة', materials: 'نوع المواد المطلوب استلامها', vehicle: 'طلب توفير سيارة', visitDate: 'تاريخ الزيارة', workingHours: 'وقت عمل الجهة' });
+    expect(locale.sus.contact).toMatchObject({ name: 'اسم المسؤول', mobile: 'رقم الجوال', altPhone: 'رقم تواصل إضافي' });
+    expect(locale.sus.destruction).toMatchObject({ title: 'طلبات إتلاف المواد مجاناً', pickupDate: 'موعد الاستلام المطلوب' });
+    expect(JSON.stringify(locale.sus)).not.toMatch(/الرقم التسلسلي/);
+  });
+
+  it('prefixes, seeded materials and settings: only what the spec names; provisional lists are flagged', () => {
+    expect([NUMBER_PREFIXES.susInitiative, NUMBER_PREFIXES.susDestruction, NUMBER_PREFIXES.susReceipt]).toEqual(['INI', 'FDR', 'WGT']);
+    expect(DEFAULT_SUS_MATERIALS.map((m) => m.nameAr)).toEqual(['ملابس', 'ورق']);
+    expect(SETTING_DEFINITIONS['sustainability.sectors']).toMatchObject({ default: ['حكومي', 'قطاع خاص', 'غير ربحي'], provisional: true });
+    expect(SETTING_DEFINITIONS['sustainability.regions'].default).toHaveLength(13);
+  });
+});

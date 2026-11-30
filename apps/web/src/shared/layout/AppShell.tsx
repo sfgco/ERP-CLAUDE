@@ -52,6 +52,9 @@ import {
   ScrollText,
   Images,
   CalendarHeart,
+  Leaf,
+  Sprout,
+  Trash2,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
@@ -226,6 +229,20 @@ export function AppShell() {
       icon: FileBarChart,
       show: can('marketing.reports', 'export'),
     },
+  ];
+
+  // Sustainability SU1 [SUS §5, §13]: the department's screens; «الوارد من التنمية المستدامة» for members of Operations.
+  const susMeta = useQuery({
+    queryKey: ['sus', 'meta'],
+    queryFn: () => get<{ operations: boolean }>('/sustainability/meta'),
+    staleTime: 5 * 60_000,
+  });
+  const sustainabilityItems = [
+    { to: '/sustainability', label: t('nav.susHome'), icon: Leaf, show: can('sustainability.initiatives', 'view') },
+    { to: '/sustainability/initiatives', label: t('nav.susInitiatives'), icon: Sprout, show: can('sustainability.initiatives', 'view') },
+    { to: '/sustainability/destruction', label: t('nav.susDestruction'), icon: Trash2, show: can('sustainability.destruction', 'view') },
+    { to: '/sustainability/partners', label: t('nav.susEntities'), icon: Building2, show: can('sustainability.entities', 'view') },
+    { to: '/ops/sustainability', label: t('nav.susOpsIncoming'), icon: Inbox, show: !!susMeta.data?.operations },
   ];
 
   const items = [
@@ -472,6 +489,14 @@ export function AppShell() {
             {t('nav.marketing')}
           </div>
           {marketingItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
+        </>
+      )}
+      {sustainabilityItems.some((a) => a.show) && (
+        <>
+          <div className="mt-4 mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            {t('nav.sustainability')}
+          </div>
+          {sustainabilityItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
         </>
       )}
       {hrItems.some((a) => a.show) && (

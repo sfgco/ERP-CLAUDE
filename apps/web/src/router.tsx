@@ -80,6 +80,9 @@ import { ExpensePage, ExpensesPage, ProcurementPage, TicketPage } from './pages/
 import { AssetsPage, MarketingLeadsPage } from './pages/marketing/GrowthPages';
 import { OAuthCallbackPage } from './pages/marketing/SocialPages';
 import { SharedCalendarPage } from './pages/marketing/SharedCalendarPage';
+import { SustainabilityHomePage } from './pages/sustainability/SustainabilityHomePage';
+import { EntitiesPage, EntityPage } from './pages/sustainability/EntitiesPage';
+import { DestructionRequestPage, DestructionRequestsPage, InitiativePage, InitiativesPage, OpsSustainabilityPage } from './pages/sustainability/RequestsPages';
 import { DiscussionPage, DiscussionsPage } from './pages/discussions/DiscussionsPage';
 import { AttendancePage } from './pages/me/AttendancePage';
 import { TeamAttendancePage } from './pages/manager/TeamAttendancePage';
@@ -350,6 +353,24 @@ export const router = createBrowserRouter([
               {
                 element: <RequirePermission resource="sales.reports" action="export" />,
                 children: [{ path: '/sales/reports', element: <SalesReportsPage /> }],
+              },
+              // Sustainability SU1 [SUS §5, §6, §9]: initiatives and free destruction requests are opened by Sustainability
+              // and by Operations (thin stage); the API decides per record.
+              { path: '/sustainability/initiatives', element: <InitiativesPage /> },
+              { path: '/sustainability/initiatives/:id', element: <InitiativePage /> },
+              { path: '/sustainability/destruction', element: <DestructionRequestsPage /> },
+              { path: '/sustainability/destruction/:id', element: <DestructionRequestPage /> },
+              { path: '/ops/sustainability', element: <OpsSustainabilityPage /> },
+              {
+                element: <RequirePermission resource="sustainability.initiatives" action="view" />,
+                children: [{ path: '/sustainability', element: <SustainabilityHomePage /> }],
+              },
+              {
+                element: <RequirePermission resource="sustainability.entities" action="view" />,
+                children: [
+                  { path: '/sustainability/partners', element: <EntitiesPage /> },
+                  { path: '/sustainability/partners/:id', element: <EntityPage /> },
+                ],
               },
               // Marketing M2 [MKT §8, §10]: expenses and procurement tickets are opened by Marketing and by the
               // receiving departments (Finance, Procurement); the API decides per record.

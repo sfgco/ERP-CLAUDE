@@ -76,7 +76,7 @@ export function SettingsPage() {
                     >
                       <div>
                         <div className="text-sm font-medium text-slate-800">
-                          {row.labelAr} {row.provisional && <Badge tone="amber">{row.group === 'marketing' ? t('admin.settings.provisionalOwner') : t('admin.settings.provisional')}</Badge>}
+                          {row.labelAr} {row.provisional && <Badge tone="amber">{row.group === 'marketing' || row.group === 'sustainability' ? t('admin.settings.provisionalOwner') : t('admin.settings.provisional')}</Badge>}
                         </div>
                         {row.descriptionAr && <div className="text-xs text-slate-500">{row.descriptionAr}</div>}
                         <div className="text-xs text-slate-400" dir="ltr">

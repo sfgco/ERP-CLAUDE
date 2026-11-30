@@ -119,7 +119,7 @@ const receiptSchema = new Schema(
     number: { type: String, required: true, unique: true },
     /** Riyadh day of the receipt, `YYYY-MM-DD`, and its month `YYYY-MM` for the monthly totals. */
     receivedOn: { type: String, required: true, index: true },
-    period: { type: String, required: true, index: true },
+    period: { type: String, required: true },
     sourceType: { type: String, enum: ['initiative', 'destruction', 'entity'], required: true },
     sourceId: { type: oid, index: true },
     sourceNumber: String,
