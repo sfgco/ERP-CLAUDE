@@ -62,7 +62,7 @@ const today = () => riyadhDate(new Date());
 export async function logEvent(
   req: AuthedRequest | null,
   e: {
-    recordType: 'project' | 'campaign' | 'plan' | 'content';
+    recordType: 'project' | 'campaign' | 'plan' | 'content' | 'expense' | 'ticket';
     recordId: unknown;
     projectId?: unknown;
     type: string;
@@ -101,6 +101,8 @@ export const MARKETING_LIST_KEYS = [
   'marketing.extraContentTypes',
   'marketing.eventKinds',
   'marketing.prepStatuses',
+  'marketing.expenseTypes',
+  'marketing.procurementTypes',
 ] as const satisfies readonly SettingKey[];
 
 export async function marketingMeta(req: AuthedRequest) {

@@ -129,6 +129,13 @@ export const NOTIFICATION_TYPES = [
   'marketing.campaign.report_due',
   'marketing.campaign.report_overdue',
   'marketing.target.changed',
+  'marketing.request.review', // a staff request waits for the Marketing manager (Q6)
+  'marketing.expense.awaiting_finance', // MKT §8.2.2
+  'marketing.expense.updated', // MKT §8.2.4
+  'marketing.procurement.incoming', // MKT §10.2.1
+  'marketing.procurement.awaiting_finance', // MKT §10.2.3
+  'marketing.procurement.updated', // MKT §10.2.4–6
+  'marketing.procurement.delivered', // MKT §10.2.7
   'calendar.shared_event.created', // MKT §9 «ظهور المناسبة للأقسام المشاركة»
   'calendar.shared_event.prep_due', // MKT §9 «تاريخ بدء التجهيز»
   'generic',
@@ -254,6 +261,13 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'marketing.campaign.report_due': 'انتهت الحملة — مطلوب التقرير التحليلي خلال المهلة',
   'marketing.campaign.report_overdue': 'تأخر التقرير التحليلي للحملة',
   'marketing.target.changed': 'تحديث مستهدف تسويقي',
+  'marketing.request.review': 'طلب تسويقي بانتظار مراجعتك وإرساله',
+  'marketing.expense.awaiting_finance': 'طلب مصروف تسويقي بانتظار المالية',
+  'marketing.expense.updated': 'تحديث على طلب مصروف تسويقي',
+  'marketing.procurement.incoming': 'تذكرة مشتريات جديدة من التسويق',
+  'marketing.procurement.awaiting_finance': 'عروض أسعار تذكرة تسويقية بانتظار اعتماد المالية',
+  'marketing.procurement.updated': 'تحديث على تذكرة مشتريات تسويقية',
+  'marketing.procurement.delivered': 'تم تسليم طلب المشتريات لقسم التسويق',
   'calendar.shared_event.created': 'مناسبة جديدة في التقويم المشترك',
   'calendar.shared_event.prep_due': 'حان موعد بدء التجهيز لمناسبة مشتركة',
   generic: 'إشعار',

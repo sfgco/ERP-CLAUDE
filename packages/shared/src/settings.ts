@@ -8,6 +8,8 @@ import { SALES_LIST_KEYS } from './schemas/salesRequests';
 import {
   DEFAULT_MKT_CAMPAIGN_KINDS,
   DEFAULT_MKT_CONTRACT_KINDS,
+  DEFAULT_MKT_EXPENSE_TYPES,
+  DEFAULT_MKT_PROCUREMENT_TYPES,
   DEFAULT_MKT_EVENT_KINDS,
   DEFAULT_MKT_PLATFORMS,
   DEFAULT_MKT_PREP_STATUSES,
@@ -671,6 +673,24 @@ export const SETTING_DEFINITIONS = {
     group: 'marketing',
     schema: z.array(z.string().trim().min(1).max(60)).min(1).max(40),
     default: DEFAULT_MKT_CONTRACT_KINDS,
+  }),
+  'marketing.expenseTypes': def({
+    key: 'marketing.expenseTypes',
+    labelAr: 'أنواع طلبات المصروف',
+    descriptionAr: '«نوع الطلب» في طلب المصروف [MKT §8.1]؛ قائمة مؤقتة يعدّلها مدير التسويق',
+    group: 'marketing',
+    schema: z.array(z.string().trim().min(1).max(60)).min(1).max(40),
+    default: DEFAULT_MKT_EXPENSE_TYPES,
+    provisional: true,
+  }),
+  'marketing.procurementTypes': def({
+    key: 'marketing.procurementTypes',
+    labelAr: 'أنواع طلبات المشتريات والتجهيزات',
+    descriptionAr: '«نوع الطلب» في تذكرة المشتريات [MKT §10.1]؛ قائمة مؤقتة يعدّلها مدير التسويق',
+    group: 'marketing',
+    schema: z.array(z.string().trim().min(1).max(60)).min(1).max(40),
+    default: DEFAULT_MKT_PROCUREMENT_TYPES,
+    provisional: true,
   }),
   'marketing.extraContentTypes': def({
     key: 'marketing.extraContentTypes',

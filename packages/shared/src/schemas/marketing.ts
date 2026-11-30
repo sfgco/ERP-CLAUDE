@@ -530,6 +530,9 @@ export const mktReportFiltersSchema = z.object({
   campaignId: objectIdSchema.optional(),
   platform: z.string().trim().max(60).optional(),
   contentType: z.string().trim().max(60).optional(),
+  /** Expenses report [MKT §8.2 التقارير]: type and state of the request. */
+  requestType: z.string().trim().max(60).optional(),
+  state: z.string().trim().max(40).optional(),
 });
 export type MktReportFilters = z.infer<typeof mktReportFiltersSchema>;
 /** The nine reports of MKT §5; the ones that need M2 / M3 data are listed with the slice that fills them. */
@@ -544,3 +547,187 @@ export const MKT_REPORTS = [
   { resource: 'marketing.report.target_vs_actual', labelAr: 'تقرير مقارنة المستهدف بالنتائج الفعلية', slice: 'M1' },
   { resource: 'marketing.report.leads_to_sales', labelAr: 'تقرير العملاء المحتملين المحولين إلى قسم المبيعات', slice: 'M3' },
 ] as const;
+
+// ---- M2: expenses [MKT §8] and procurement tickets [MKT §10] ---------------------------------------
+/** Provisional lists: «نوع الطلب» has no values in MKT §8.1 / §10.1; the Marketing manager edits them. */
+export const DEFAULT_MKT_EXPENSE_TYPES = ['إعلانات ممولة', 'مؤثرون ومشاهير', 'إنتاج محتوى', 'مطبوعات', 'فعاليات ومعارض', 'اشتراكات وأدوات', 'أخرى'];
+export const DEFAULT_MKT_PROCUREMENT_TYPES = ['مطبوعات', 'هدايا دعائية', 'تجهيزات فعاليات', 'خدمات تصوير وإنتاج', 'أخرى'];
+
+/** Who holds a request now: the same record moves between departments (golden rule 6). */
+export const MKT_REQUEST_HOLDERS = ['marketing', 'procurement', 'finance'] as const;
+export type MktRequestHolder = (typeof MKT_REQUEST_HOLDERS)[number];
+export const MKT_REQUEST_HOLDER_AR: Record<MktRequestHolder, string> = { marketing: 'التسويق', procurement: 'المشتريات', finance: 'المالية' };
+
+/** MKT §8.2 «الحالات المقترحة» + «يحتاج استكمال بيانات» (FIN §5; DECISIONS §25 Q3). */
+export const MKT_EXPENSE_STATES = ['new', 'at_finance', 'finance_needs_info', 'approved', 'rejected', 'paying', 'paid', 'cancelled'] as const;
+export type MktExpenseState = (typeof MKT_EXPENSE_STATES)[number];
+export const MKT_EXPENSE_STATE_AR: Record<MktExpenseState, string> = {
+  new: 'جديد',
+  at_finance: 'بانتظار اعتماد المالية',
+  finance_needs_info: 'يحتاج استكمال بيانات',
+  approved: 'معتمد',
+  rejected: 'مرفوض',
+  paying: 'قيد الصرف',
+  paid: 'تم الصرف',
+  cancelled: 'ملغي',
+};
+/** The canonical Finance label of the same state [FIN §5] — what the Finance queue shows (Q3 option a). */
+export const MKT_EXPENSE_FINANCE_AR: Record<MktExpenseState, string> = {
+  new: 'مسودة',
+  at_finance: 'تحت المراجعة',
+  finance_needs_info: 'يحتاج استكمال',
+  approved: 'معتمد',
+  rejected: 'مرفوض',
+  paying: 'بانتظار السداد',
+  paid: 'مدفوع',
+  cancelled: 'ملغي',
+};
+export const MKT_EXPENSE_HOLDER: Record<MktExpenseState, MktRequestHolder> = {
+  new: 'marketing',
+  at_finance: 'finance',
+  finance_needs_info: 'marketing',
+  approved: 'finance',
+  rejected: 'marketing',
+  paying: 'finance',
+  paid: 'marketing',
+  cancelled: 'marketing',
+};
+export const MKT_EXPENSE_ACTIONS = ['submit', 'cancel', 'finance_return', 'finance_approve', 'finance_reject', 'start_payment', 'mark_paid'] as const;
+export type MktExpenseAction = (typeof MKT_EXPENSE_ACTIONS)[number];
+
+/** MKT §10.2 «الحالات», verbatim. */
+export const MKT_TICKET_STATES = ['new', 'under_review', 'at_finance', 'approved', 'executing', 'processing', 'delivered', 'rejected', 'cancelled'] as const;
+export type MktTicketState = (typeof MKT_TICKET_STATES)[number];
+export const MKT_TICKET_STATE_AR: Record<MktTicketState, string> = {
+  new: 'جديد',
+  under_review: 'قيد المراجعة',
+  at_finance: 'بانتظار اعتماد المالية',
+  approved: 'معتمد',
+  executing: 'قيد التنفيذ',
+  processing: 'قيد المعالجة',
+  delivered: 'تم التسليم',
+  rejected: 'مرفوض',
+  cancelled: 'ملغي',
+};
+export const MKT_TICKET_HOLDER: Record<MktTicketState, MktRequestHolder> = {
+  new: 'marketing',
+  under_review: 'procurement',
+  at_finance: 'finance',
+  approved: 'procurement',
+  executing: 'procurement',
+  processing: 'procurement',
+  delivered: 'marketing',
+  rejected: 'marketing',
+  cancelled: 'marketing',
+};
+export const MKT_TICKET_ACTIONS = ['submit', 'cancel', 'send_to_finance', 'procurement_reject', 'finance_return', 'finance_approve', 'finance_reject', 'start_execution', 'mark_processing', 'deliver'] as const;
+export type MktTicketAction = (typeof MKT_TICKET_ACTIONS)[number];
+
+const requestType = z.string().trim().min(1).max(60);
+const attachmentIds = z.array(objectIdSchema).max(20).default([]);
+export const createMktExpenseSchema = z
+  .object({
+    projectId: objectIdSchema.optional(),
+    campaignId: objectIdSchema.optional(),
+    requestType,
+    purpose: text(3000).min(3, 'اكتب الغرض من المصروف'),
+    amountHalalas: halalas.min(1, 'المبلغ المطلوب أكبر من صفر'),
+    attachmentIds,
+  })
+  .strict()
+  .refine((e) => !!e.projectId || !!e.campaignId, { message: 'اربط الطلب بمشروع أو حملة', path: ['projectId'] });
+export type CreateMktExpenseInput = z.infer<typeof createMktExpenseSchema>;
+export const updateMktExpenseSchema = z
+  .object({
+    requestType: requestType.optional(),
+    purpose: text(3000).min(3).optional(),
+    amountHalalas: halalas.min(1).optional(),
+    addAttachmentIds: z.array(objectIdSchema).max(20).optional(),
+  })
+  .strict();
+export type UpdateMktExpenseInput = z.infer<typeof updateMktExpenseSchema>;
+export const mktExpenseActionSchema = z
+  .object({
+    action: z.enum(MKT_EXPENSE_ACTIONS),
+    reason: text(2000).optional(),
+    notes: text(2000).optional(),
+    /** Finance only: the approved and the paid amounts (default: the requested / approved amount). */
+    approvedAmountHalalas: halalas.min(1).optional(),
+    paidAmountHalalas: halalas.min(1).optional(),
+    paymentProofAttachmentId: objectIdSchema.optional(),
+  })
+  .strict();
+export type MktExpenseActionInput = z.infer<typeof mktExpenseActionSchema>;
+const requestListBase = {
+  view: z.enum(['marketing', 'incoming']).default('marketing'),
+  projectId: objectIdSchema.optional(),
+  campaignId: objectIdSchema.optional(),
+  requestType: z.string().trim().max(60).optional(),
+  state: z.string().trim().max(40).optional(),
+  /** Month of the request date. */
+  period: periodSchema.optional(),
+  includeHistory: z.coerce.boolean().optional(),
+};
+export const listMktExpensesQuerySchema = z.object(requestListBase);
+export const mktExpenseReportQuerySchema = z.object({
+  period: periodSchema.optional(),
+  projectId: objectIdSchema.optional(),
+  campaignId: objectIdSchema.optional(),
+  requestType: z.string().trim().max(60).optional(),
+  state: z.string().trim().max(40).optional(),
+});
+
+export const createMktTicketSchema = z
+  .object({
+    projectId: objectIdSchema.optional(),
+    /** A shared-calendar event («اسم المشروع أو المناسبة»). */
+    eventId: objectIdSchema.optional(),
+    requestType,
+    description: text(3000).min(3, 'صف المواد أو الخدمات المطلوبة'),
+    quantity: z.number().positive().max(1_000_000),
+    unit: text(40).optional(),
+    specifications: text(3000).optional(),
+    neededBy: isoDateSchema,
+    attachmentIds,
+    notes: text(2000).optional(),
+  })
+  .strict()
+  .refine((e) => !!e.projectId || !!e.eventId, { message: 'اربط التذكرة بمشروع أو مناسبة', path: ['projectId'] });
+export type CreateMktTicketInput = z.infer<typeof createMktTicketSchema>;
+export const updateMktTicketSchema = z
+  .object({
+    requestType: requestType.optional(),
+    description: text(3000).min(3).optional(),
+    quantity: z.number().positive().max(1_000_000).optional(),
+    unit: text(40).optional(),
+    specifications: text(3000).optional(),
+    neededBy: isoDateSchema.optional(),
+    notes: text(2000).optional(),
+    addAttachmentIds: z.array(objectIdSchema).max(20).optional(),
+  })
+  .strict();
+export type UpdateMktTicketInput = z.infer<typeof updateMktTicketSchema>;
+/** A supplier quote: added by Procurement only [MKT §10.2.2]. */
+export const mktTicketQuoteSchema = z
+  .object({
+    supplierName: z.string().trim().min(2).max(200),
+    amountHalalas: halalas.min(1),
+    attachmentId: objectIdSchema,
+    deliveryDays: z.number().int().min(0).max(365).optional(),
+    notes: text(2000).optional(),
+  })
+  .strict();
+export type MktTicketQuoteInput = z.infer<typeof mktTicketQuoteSchema>;
+export const mktTicketActionSchema = z
+  .object({
+    action: z.enum(MKT_TICKET_ACTIONS),
+    reason: text(2000).optional(),
+    notes: text(2000).optional(),
+    /** Procurement's recommendation when sending to Finance; Finance approves one quote. */
+    quoteId: objectIdSchema.optional(),
+  })
+  .strict();
+export type MktTicketActionInput = z.infer<typeof mktTicketActionSchema>;
+export const mktTicketReceiptSchema = z.object({ note: text(2000).optional() }).strict();
+export const listMktTicketsQuerySchema = z.object({ ...requestListBase, eventId: objectIdSchema.optional() });
+

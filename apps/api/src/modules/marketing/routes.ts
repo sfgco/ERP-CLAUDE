@@ -7,6 +7,17 @@ import {
   createMktMetricSchema,
   createMktPlanSchema,
   createMktProjectSchema,
+  createMktExpenseSchema,
+  createMktTicketSchema,
+  listMktExpensesQuerySchema,
+  listMktTicketsQuerySchema,
+  mktExpenseActionSchema,
+  mktExpenseReportQuerySchema,
+  mktTicketActionSchema,
+  mktTicketQuoteSchema,
+  mktTicketReceiptSchema,
+  updateMktExpenseSchema,
+  updateMktTicketSchema,
   importMktActualsSchema,
   listMktCampaignsQuerySchema,
   listMktContentQuerySchema,
@@ -43,6 +54,7 @@ import type { Action } from '@eayni/shared';
 import * as svc from './service';
 import * as plans from './plans.service';
 import * as analysis from './analysis.service';
+import * as requests from './requests.service';
 import { MARKETING_REPORT_RESOURCES } from './reports';
 
 /**
@@ -157,3 +169,22 @@ r.post('/actuals/import', ...guard('marketing.analysis', 'create'), validate(imp
 r.get('/kpi', ...guard('marketing.kpi', 'view'), validate(mktDashboardQuerySchema, 'query'), json((req) => analysis.marketingKpis(req, req.query as never)));
 r.get('/dashboard', ...guard('marketing.dashboard', 'view'), validate(mktDashboardQuerySchema, 'query'), json((req) => analysis.marketingDashboard(req, req.query as never)));
 r.get('/reports', ...guard('marketing.reports', 'view'), json(async () => ({ items: MARKETING_REPORT_RESOURCES })));
+
+// ---- M2: expenses [MKT §8] and procurement tickets [MKT §10] --------------------------------------
+// Finance and Procurement work on the same records without a Marketing grant, so these routes ask for a session only
+// and the services decide who may read or act (Marketing reach, or the queue of a receiving department).
+const authed: RequestHandler[] = [requireAuth()];
+r.get('/requests/meta', ...authed, json((req) => requests.requestsMeta(req)));
+r.get('/expenses', ...authed, validate(listMktExpensesQuerySchema, 'query'), json((req) => requests.listExpenses(req, req.query as never)));
+r.post('/expenses', ...guard('marketing.expenses', 'create'), validate(createMktExpenseSchema), json((req) => requests.createExpense(req, req.body), 201));
+r.get('/expenses/report', ...guard('marketing.expenses', 'view'), validate(mktExpenseReportQuerySchema, 'query'), json((req) => requests.expenseReport(req, req.query as never)));
+r.get('/expenses/:id', ...authed, json((req) => requests.getExpense(req, req.params.id)));
+r.patch('/expenses/:id', ...guard('marketing.expenses', 'create'), validate(updateMktExpenseSchema), json((req) => requests.updateExpense(req, req.params.id, req.body)));
+r.post('/expenses/:id/actions', ...authed, validate(mktExpenseActionSchema), json((req) => requests.expenseAction(req, req.params.id, req.body)));
+r.get('/procurement', ...authed, validate(listMktTicketsQuerySchema, 'query'), json((req) => requests.listTickets(req, req.query as never)));
+r.post('/procurement', ...guard('marketing.procurement', 'create'), validate(createMktTicketSchema), json((req) => requests.createTicket(req, req.body), 201));
+r.get('/procurement/:id', ...authed, json((req) => requests.getTicket(req, req.params.id)));
+r.patch('/procurement/:id', ...guard('marketing.procurement', 'create'), validate(updateMktTicketSchema), json((req) => requests.updateTicket(req, req.params.id, req.body)));
+r.post('/procurement/:id/quotes', ...authed, validate(mktTicketQuoteSchema), json((req) => requests.addTicketQuote(req, req.params.id, req.body), 201));
+r.post('/procurement/:id/actions', ...authed, validate(mktTicketActionSchema), json((req) => requests.ticketAction(req, req.params.id, req.body)));
+r.post('/procurement/:id/receipt', ...guard('marketing.procurement', 'view'), validate(mktTicketReceiptSchema), json((req) => requests.confirmTicketReceipt(req, req.params.id, req.body.note)));

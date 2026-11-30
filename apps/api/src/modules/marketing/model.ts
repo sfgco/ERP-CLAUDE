@@ -3,6 +3,9 @@ import {
   MKT_ACTUAL_SOURCES,
   MKT_CAMPAIGN_STATES,
   MKT_CONTENT_STATES,
+  MKT_EXPENSE_STATES,
+  MKT_REQUEST_HOLDERS,
+  MKT_TICKET_STATES,
   MKT_METRIC_UNITS,
   MKT_PLAN_ITEM_STATUSES,
   MKT_PLAN_KINDS,
@@ -46,7 +49,7 @@ export const MktProject = model('MktProject', projectSchema);
 /** Append-only history of a project, a campaign or a plan [MKT §15.5 «حفظ سجل العمليات والتعديلات»] (golden rule 3). */
 const eventSchema = new Schema(
   {
-    recordType: { type: String, enum: ['project', 'campaign', 'plan', 'content'], required: true },
+    recordType: { type: String, enum: ['project', 'campaign', 'plan', 'content', 'expense', 'ticket'], required: true },
     recordId: { type: oid, required: true, index: true },
     projectId: { type: oid, index: true },
     type: { type: String, required: true },
@@ -336,3 +339,118 @@ const noteSchema = new Schema(
   { versionKey: false },
 );
 export const MktAnalysisNote = model('MktAnalysisNote', noteSchema);
+
+// ---- M2: expenses and procurement tickets -------------------------------------------------------
+const workflowFields = {
+  stateEnteredAt: { type: Date, required: true },
+  dueAt: { type: Date },
+  closedAt: { type: Date },
+  /** Who holds the request now, and every department that ever held it (queues and visibility). */
+  holder: { type: String, enum: MKT_REQUEST_HOLDERS, default: 'marketing', index: true },
+  holdersInvolved: { type: [String], enum: MKT_REQUEST_HOLDERS, default: ['marketing'] },
+  requesterUserId: { type: oid, ref: 'User', required: true, index: true },
+  requesterName: { type: String, required: true },
+  requestedAt: { type: Date, required: true, index: true },
+  submittedByUserId: { type: oid, ref: 'User' },
+  submittedAt: { type: Date },
+  departmentId: { type: oid, ref: 'Department', required: true },
+  cancelReason: { type: String },
+  deletedAt: { type: Date },
+};
+const financeDecision = {
+  decision: { type: String, enum: ['approved', 'rejected'] },
+  decidedByUserId: { type: oid, ref: 'User' },
+  decidedByName: { type: String },
+  decidedAt: { type: Date },
+  notes: { type: String },
+  rejectionReason: { type: String },
+  /** «يحتاج استكمال بيانات»: what Finance asked for. */
+  completionRequest: { type: String },
+};
+
+/**
+ * Expense request [MKT §8.1]. A Marketing record with the reserved Finance number `FRQ-…` (DECISIONS §25 Q4): Finance
+ * acts on it in a thin stage and its data attaches to this record (golden rule 6). The requested amount is Marketing's;
+ * the approved and paid amounts are written by Finance only (golden rule 5).
+ */
+const expenseSchema = new Schema(
+  {
+    number: { type: String, required: true, unique: true },
+    projectId: { type: oid, ref: 'MktProject', required: true, index: true },
+    campaignId: { type: oid, ref: 'MktCampaign', index: true },
+    requestType: { type: String, required: true },
+    purpose: { type: String, required: true },
+    amountHalalas: { type: Number, required: true },
+    attachmentIds: { type: [oid], default: [] },
+    state: { type: String, enum: MKT_EXPENSE_STATES, default: 'new', index: true },
+    ...workflowFields,
+    finance: {
+      ...financeDecision,
+      approvedAmountHalalas: { type: Number },
+      paymentStartedAt: { type: Date },
+      paidAmountHalalas: { type: Number },
+      paidAt: { type: Date, index: true },
+      paidByUserId: { type: oid, ref: 'User' },
+      paidByName: { type: String },
+      paymentProofAttachmentId: { type: oid, ref: 'Attachment' },
+    },
+  },
+  { timestamps: true },
+);
+export type MktExpenseDoc = InferSchemaType<typeof expenseSchema>;
+export const MktExpense = model('MktExpense', expenseSchema);
+
+/**
+ * Procurement ticket [MKT §10.1] with the reserved Procurement number `PRQ-…`. Quotes are added by Procurement and are
+ * append-only; the financial decision is Finance's; Marketing only follows it and confirms receipt [MKT §10.2 صلاحيات].
+ */
+const ticketSchema = new Schema(
+  {
+    number: { type: String, required: true, unique: true },
+    projectId: { type: oid, ref: 'MktProject', index: true },
+    eventId: { type: oid, ref: 'CalendarEvent', index: true },
+    /** «اسم المشروع أو المناسبة» as it read when the ticket was raised. */
+    subjectLabel: { type: String, required: true },
+    requestType: { type: String, required: true },
+    description: { type: String, required: true },
+    quantity: { type: Number, required: true },
+    unit: { type: String },
+    specifications: { type: String },
+    neededBy: { type: String, required: true },
+    attachmentIds: { type: [oid], default: [] },
+    notes: { type: String },
+    state: { type: String, enum: MKT_TICKET_STATES, default: 'new', index: true },
+    ...workflowFields,
+    quotes: {
+      type: [
+        new Schema({
+          supplierName: { type: String, required: true },
+          amountHalalas: { type: Number, required: true },
+          attachmentId: { type: oid, ref: 'Attachment', required: true },
+          deliveryDays: { type: Number },
+          notes: { type: String },
+          addedByUserId: { type: oid, ref: 'User' },
+          addedByName: { type: String },
+          at: { type: Date, default: () => new Date() },
+        }),
+      ],
+      default: [],
+    },
+    procurement: {
+      notes: { type: String },
+      recommendedQuoteId: { type: oid },
+      rejectionReason: { type: String },
+    },
+    finance: {
+      ...financeDecision,
+      approvedQuoteId: { type: oid },
+      approvedAmountHalalas: { type: Number },
+    },
+    delivery: { deliveredAt: { type: Date }, deliveredByName: { type: String }, note: { type: String } },
+    receipt: { confirmedByUserId: { type: oid, ref: 'User' }, confirmedByName: { type: String }, confirmedAt: { type: Date }, note: { type: String } },
+  },
+  { timestamps: true },
+);
+export type MktTicketDoc = InferSchemaType<typeof ticketSchema>;
+export const MktTicket = model('MktTicket', ticketSchema);
+

@@ -18,6 +18,7 @@ import { riyadhDate } from '../../core/dates/businessDays';
 import { achievementBp, kpiPace, kpiStatus, periodBounds, periodDays, periodsBetween, riyadhPeriod } from '../../core/kpi/service';
 import { withTransaction } from '../../db';
 import { assertWide, canOnProject, loadProjectFor, projectFilter, reachableProjectIds, userNames, wide } from './access';
+import { paidSpend } from './requests.service';
 import { MktActual, MktAnalysisForm, MktAnalysisNote, MktCampaign, MktContentItem, MktMetric, MktPlan, MktProject, MktTarget } from './model';
 import { logEvent } from './service';
 
@@ -195,6 +196,15 @@ async function computedMetric(computeKey: string, period: string, scope: Scope, 
     if (!planned) return null;
     const posts = (await cells([period], scope)).filter((c) => c.metricCode === 'posts').reduce((s, c) => s + c.value, 0);
     return Math.round((posts * 10_000) / planned);
+  }
+  if (computeKey === 'expenses.paid' || computeKey === 'cac') {
+    // «المصروف الفعلي» is what Finance marked «تم الصرف» in the month (golden rule 5). CAC = that ÷ the customers
+    // attributed to promotion in the same month and scope [MKT §4]; no figure when either side is missing.
+    const { from, to } = periodBounds(period);
+    const spend = await paidSpend(from, to, { projectIds: scope.projectIds, campaignId: scope.campaignId });
+    if (computeKey === 'expenses.paid') return spend;
+    const customers = (await cells([period], scope)).filter((c) => c.metricCode === 'promo_customers').reduce((s, c) => s + c.value, 0);
+    return customers > 0 && spend > 0 ? Math.round(spend / customers) : null;
   }
   void month;
   return null;

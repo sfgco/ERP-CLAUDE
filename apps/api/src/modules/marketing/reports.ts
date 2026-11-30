@@ -1,4 +1,5 @@
 import {
+  MKT_EXPENSE_STATE_AR,
   MKT_PLAN_ITEM_STATUS_AR,
   MKT_PROJECT_STATE_AR,
   MKT_KPI_STATUS_AR,
@@ -14,18 +15,19 @@ import { User } from '../../core/auth/model';
 import { periodsBetween, riyadhPeriod } from '../../core/kpi/service';
 import { projectFilter, reachableProjectIds, userNames } from './access';
 import { activeMetrics, analysisCells, buildCards, type Scope } from './analysis.service';
-import { MktCampaign, MktPlan, MktProject } from './model';
+import { MktCampaign, MktExpense, MktPlan, MktProject } from './model';
 import { contentTypeLabel } from './plans.service';
 
 /**
  * Marketing reports [MKT §5] on the core export builder (field picker, preview, Excel, printable HTML — §15.7).
  * «قابلة للتصفية حسب المشروع، والحملة، والمنصة، والفترة الزمنية، ونوع المحتوى». Permission `marketing.reports:export`
  * (Marketing manager: the department; executive: all); every row is read through the caller's own reach on projects.
- * The expenses report arrives with M2, the campaign-results and leads reports with M3 (see MKT_REPORTS).
+ * The campaign-results and leads reports with M3 (see MKT_REPORTS).
  */
 type Row = Record<string, unknown>;
 const plain = (key: string, labelAr: string): ExportField => ({ key, labelAr });
 const date = (key: string, labelAr: string): ExportField => ({ key, labelAr, kind: 'date' });
+const money = (key: string, labelAr: string): ExportField => ({ key, labelAr, kind: 'money', format: (v) => (typeof v === 'number' ? v / 100 : '') });
 const percent = (key: string, labelAr: string): ExportField => ({ key, labelAr: `${labelAr} (%)`, format: (v) => (typeof v === 'number' ? Math.round(v) / 100 : '') });
 /** A figure in its own unit: counts as they are, rates as %, money in SAR. */
 const figure = (key: string, labelAr: string): ExportField => ({
@@ -211,6 +213,57 @@ const REPORTS: { resource: string; labelAr: string; fields: ExportField[]; rows:
         for (const card of await buildCards(defs.map((m) => m.code), period, c.scope))
           out.push({ period, scope: scopeName, metric: card.nameAr, unit: card.unit, target: card.target ?? '', actual: card.actual ?? '', achievementBp: card.achievementBp ?? '', remaining: card.remaining ?? '', status: MKT_KPI_STATUS_AR[card.status], sources: card.sources.map((s) => SOURCE_AR[s]).join('، ') });
       return out.slice(0, c.limit);
+    },
+  },
+  {
+    // «تقرير المصروفات والميزانية» [MKT §5; §8.2 التقارير]: by project, campaign, type and state; actual against the budget.
+    resource: 'marketing.report.expenses_budget',
+    labelAr: 'تقرير المصروفات والميزانية',
+    fields: [plain('number', 'رقم الطلب'), date('requestedAt', 'تاريخ الطلب'), plain('project', 'المشروع'), plain('campaign', 'الحملة'), plain('requestType', 'نوع الطلب'), plain('purpose', 'الغرض من المصروف'), plain('requester', 'مقدم الطلب'), plain('state', 'حالة الطلب'), money('amount', 'المبلغ المطلوب (ر.س)'), money('approved', 'المبلغ المعتمد (ر.س)'), money('paid', 'المصروف الفعلي (ر.س)'), date('paidAt', 'تاريخ الصرف'), money('plannedBudget', 'ميزانية المشروع المخططة (ر.س)'), money('paidToDate', 'مصروف المشروع حتى تاريخه (ر.س)'), money('remaining', 'المتبقي من الميزانية (ر.س)')],
+    rows: async (c) => {
+      if (c.scope.projectIds?.length === 0) return [];
+      const first = c.periods[0];
+      const last = c.periods[c.periods.length - 1];
+      const [fy, fm] = first.split('-').map(Number);
+      const [ly, lm] = last.split('-').map(Number);
+      const rows = await MktExpense.find({
+        deletedAt: null,
+        requestedAt: { $gte: new Date(Date.UTC(fy, fm - 1, 1, -3)), $lt: new Date(Date.UTC(ly, lm, 1, -3)) },
+        ...projectFilter(c.scope.projectIds),
+        ...(c.f.campaignId ? { campaignId: c.f.campaignId } : {}),
+        ...(c.f.requestType ? { requestType: c.f.requestType } : {}),
+        ...(c.f.state ? { state: c.f.state } : {}),
+      })
+        .sort({ requestedAt: 1 })
+        .limit(c.limit)
+        .lean();
+      const n = await names({ projects: rows.map((r) => r.projectId), campaigns: rows.map((r) => r.campaignId) });
+      const projects = await MktProject.find({ _id: { $in: rows.map((r) => r.projectId) } }).select('plannedBudgetHalalas').lean();
+      const budget = new Map(projects.map((p) => [String(p._id), p.plannedBudgetHalalas ?? null]));
+      const paidRows = await MktExpense.find({ deletedAt: null, state: 'paid', projectId: { $in: projects.map((p) => p._id) } }).select('projectId finance.paidAmountHalalas').lean();
+      const paidToDate = new Map<string, number>();
+      for (const p of paidRows) paidToDate.set(String(p.projectId), (paidToDate.get(String(p.projectId)) ?? 0) + (p.finance?.paidAmountHalalas ?? 0));
+      return rows.map((r) => {
+        const pid = String(r.projectId);
+        const planned = budget.get(pid) ?? null;
+        return {
+          number: r.number,
+          requestedAt: r.requestedAt,
+          project: n.project.get(pid) ?? '',
+          campaign: r.campaignId ? (n.campaign.get(String(r.campaignId)) ?? '') : '',
+          requestType: r.requestType,
+          purpose: r.purpose,
+          requester: r.requesterName,
+          state: MKT_EXPENSE_STATE_AR[r.state as keyof typeof MKT_EXPENSE_STATE_AR],
+          amount: r.amountHalalas,
+          approved: r.finance?.approvedAmountHalalas ?? '',
+          paid: r.finance?.paidAmountHalalas ?? '',
+          paidAt: r.finance?.paidAt ?? '',
+          plannedBudget: planned ?? '',
+          paidToDate: paidToDate.get(pid) ?? 0,
+          remaining: planned === null ? '' : planned - (paidToDate.get(pid) ?? 0),
+        };
+      });
     },
   },
   {

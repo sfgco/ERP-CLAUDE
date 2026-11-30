@@ -10,6 +10,7 @@ import { MktCampaign, MktPlan, MktProject } from './model';
 import { canReadProjectPlan } from './plans.service';
 import { registerMarketingReports } from './reports';
 import { runCampaignReportJob } from './service';
+import { canReadRequest, requestLabel } from './requests.service';
 
 export { MARKETING_EXECUTIVE_GRANTS, MARKETING_ROLES } from './roles';
 export { MARKETING_WORKFLOWS } from './workflows';
@@ -41,6 +42,11 @@ export function registerMarketingModule(): void {
     const plan = await MktPlan.findOne({ _id: id, deletedAt: null }).select('projectId').lean();
     return !!plan && canReadProjectPlan(req, plan.projectId);
   });
+  // Files of an expense or a ticket open for whoever may open the request (Marketing reach, Finance, Procurement).
+  registerRecordAccess('marketing_expense', (req, id) => canReadRequest(req, 'expense', id));
+  registerRecordAccess('marketing_ticket', (req, id) => canReadRequest(req, 'ticket', id));
+  registerRecordResolver('marketing_expense', (id) => requestLabel('expense', id));
+  registerRecordResolver('marketing_ticket', (id) => requestLabel('ticket', id));
   // «إمكانية ربط المهمة بمشروع أو حملة» [MKT §11]: tasks and calendar events link to a project or a campaign.
   const resolveProject = async (idOrNumber: string) => {
     const p = await MktProject.findOne(byIdOrNumber(idOrNumber)).select('number nameAr').lean();
