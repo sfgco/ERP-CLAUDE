@@ -922,6 +922,11 @@ export interface MarketingLeadOrigin {
   campaignId?: string;
   projectId?: string;
   label: string;
+  /**
+   * The record of another department the lead came from [SUS §6.2 «تحويل طلب متابعة إلى قسم المبيعات»; DECISIONS §26]:
+   * passed by that module after its own permission check, never by the public route.
+   */
+  record?: { type: string; id: string };
 }
 export async function createLead(req: AuthedRequest, input: CreateLeadInput, marketing?: MarketingLeadOrigin) {
   if (!marketing && !(await canReferLeads(req))) throw forbidden('إحالة العملاء المحتملين من صلاحيات خدمة العملاء');
@@ -942,7 +947,11 @@ export async function createLead(req: AuthedRequest, input: CreateLeadInput, mar
           referredByDepartmentId: req.auth.user.departmentId,
           referredAt: new Date(),
           state: 'new',
-          ...(marketing ? { marketingCampaignId: marketing.campaignId, marketingProjectId: marketing.projectId, marketingLabel: marketing.label } : {}),
+          ...(marketing?.record
+            ? { originType: marketing.record.type, originId: marketing.record.id, originLabel: marketing.label }
+            : marketing
+              ? { marketingCampaignId: marketing.campaignId, marketingProjectId: marketing.projectId, marketingLabel: marketing.label }
+              : {}),
         },
       ],
       { session, ordered: true },
@@ -1009,6 +1018,26 @@ export async function marketingLeads(q: { projectIds: string[] | null; campaignI
     marketingCampaignId: r.marketingCampaignId ? String(r.marketingCampaignId) : null,
     marketingProjectId: r.marketingProjectId ? String(r.marketingProjectId) : null,
     marketingLabel: r.marketingLabel ?? '',
+    referredAt: r.referredAt,
+    referredByName: names.get(String(r.referredByUserId)) ?? '',
+    assigneeName: r.assigneeUserId ? (names.get(String(r.assigneeUserId)) ?? '') : '',
+    state: r.state,
+    outcome: r.outcome ?? '',
+    converted: !!r.customerId,
+  }));
+}
+
+/** Leads raised from another department's records (e.g. Sustainability initiatives): state and outcome come back from Sales. */
+export async function originLeads(type: string, ids: readonly unknown[]) {
+  if (!ids.length) return [];
+  const rows = await Lead.find({ deletedAt: null, originType: type, originId: { $in: ids } }).sort({ referredAt: -1 }).lean();
+  const names = await userNames(rows.flatMap((r) => [r.assigneeUserId, r.referredByUserId]));
+  return rows.map((r) => ({
+    _id: String(r._id),
+    number: r.number,
+    originId: String(r.originId),
+    customerName: r.customerName,
+    interest: r.interest,
     referredAt: r.referredAt,
     referredByName: names.get(String(r.referredByUserId)) ?? '',
     assigneeName: r.assigneeUserId ? (names.get(String(r.assigneeUserId)) ?? '') : '',

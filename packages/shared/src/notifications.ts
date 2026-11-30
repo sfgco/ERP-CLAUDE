@@ -143,6 +143,12 @@ export const NOTIFICATION_TYPES = [
   'marketing.procurement.awaiting_finance', // MKT §10.2.3
   'marketing.procurement.updated', // MKT §10.2.4–6
   'marketing.procurement.delivered', // MKT §10.2.7
+  'sustainability.initiative.to_operations', // SUS §6.2.2
+  'sustainability.initiative.scheduled', // SUS §6.2.3
+  'sustainability.initiative.state_changed', // SUS §13
+  'sustainability.initiative.completed', // SUS §6.2.4–6
+  'sustainability.destruction.to_operations', // SUS §9
+  'sustainability.destruction.state_changed', // SUS §9
   'calendar.shared_event.created', // MKT §9 «ظهور المناسبة للأقسام المشاركة»
   'calendar.shared_event.prep_due', // MKT §9 «تاريخ بدء التجهيز»
   'generic',
@@ -282,6 +288,12 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'marketing.procurement.awaiting_finance': 'عروض أسعار تذكرة تسويقية بانتظار اعتماد المالية',
   'marketing.procurement.updated': 'تحديث على تذكرة مشتريات تسويقية',
   'marketing.procurement.delivered': 'تم تسليم طلب المشتريات لقسم التسويق',
+  'sustainability.initiative.to_operations': 'مبادرة جديدة من التنمية المستدامة بانتظار التشغيل',
+  'sustainability.initiative.scheduled': 'حدّد التشغيل موعد زيارة المبادرة',
+  'sustainability.initiative.state_changed': 'تحديث على حالة مبادرة',
+  'sustainability.initiative.completed': 'تم إنجاز المبادرة ورُفعت الصور والأوزان',
+  'sustainability.destruction.to_operations': 'طلب إتلاف مواد مجاناً بانتظار التشغيل',
+  'sustainability.destruction.state_changed': 'تحديث على حالة طلب إتلاف مجاني',
   'calendar.shared_event.created': 'مناسبة جديدة في التقويم المشترك',
   'calendar.shared_event.prep_due': 'حان موعد بدء التجهيز لمناسبة مشتركة',
   generic: 'إشعار',

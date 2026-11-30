@@ -166,6 +166,10 @@ const leadSchema = new Schema(
     marketingCampaignId: { type: Schema.Types.ObjectId, index: true },
     marketingProjectId: { type: Schema.Types.ObjectId, index: true },
     marketingLabel: { type: String },
+    /** A lead raised from another department's record, e.g. a Sustainability initiative [SUS §6.2; DECISIONS §26]. */
+    originType: { type: String },
+    originId: { type: Schema.Types.ObjectId, index: true },
+    originLabel: { type: String },
     deletedAt: { type: Date },
   },
   { timestamps: true },

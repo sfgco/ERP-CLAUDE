@@ -15,6 +15,7 @@ import {
   DEFAULT_MKT_PREP_STATUSES,
   DEFAULT_MKT_SHARED_CALENDAR_DEPARTMENTS,
 } from './schemas/marketing';
+import { DEFAULT_SUS_REGIONS, DEFAULT_SUS_SECTORS } from './schemas/sustainability';
 import { DEFAULT_QUOTE_REJECTION_REASONS } from './schemas/salesPricing';
 import {
   DEFAULT_APPRAISAL_POLICY,
@@ -50,7 +51,7 @@ export interface SettingDefinition<T = unknown> {
   key: string;
   labelAr: string;
   descriptionAr?: string;
-  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing';
+  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability';
   schema: z.ZodType<T>;
   default: T;
   /**
@@ -751,6 +752,23 @@ export const SETTING_DEFINITIONS = {
     group: 'marketing',
     schema: z.number().int().min(1).max(60),
     default: 7,
+  }),
+  'sustainability.sectors': def({
+    key: 'sustainability.sectors',
+    labelAr: 'قطاعات الجهات',
+    descriptionAr: 'من هدف القسم: الجهات الحكومية والقطاع الخاص والقطاع غير الربحي [SUS §1]؛ قائمة مؤقتة حتى اعتماد المالك',
+    group: 'sustainability',
+    schema: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
+    default: DEFAULT_SUS_SECTORS,
+    provisional: true,
+  }),
+  'sustainability.regions': def({
+    key: 'sustainability.regions',
+    labelAr: 'المناطق',
+    descriptionAr: 'المناطق الإدارية للمملكة؛ تُستخدم في المبادرات والطلبات والأوزان والتطوع [SUS §6.1، §11، §12]',
+    group: 'sustainability',
+    schema: z.array(z.string().trim().min(1).max(60)).min(1).max(40),
+    default: DEFAULT_SUS_REGIONS,
   }),
   'documents.expiryAlertOffsetsDays': def({
     key: 'documents.expiryAlertOffsetsDays',
