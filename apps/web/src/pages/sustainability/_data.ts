@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { get } from '@/lib/api';
+import i18n from '@/i18n';
 
 /** Sustainability & Partnerships [SUS] — shared types, queries and formatters of the department's screens. */
 export type Tone = 'slate' | 'green' | 'red' | 'amber' | 'blue' | 'brand';
@@ -138,8 +139,8 @@ export const KIND_PATH: Record<RequestKind, string> = { initiative: 'initiatives
 
 const nf = new Intl.NumberFormat('ar-SA-u-nu-latn', { maximumFractionDigits: 2 });
 /** Weights are stored in kilograms; a ton is shown from 1000 kg up. */
-export const kg = (v: number): string => `${nf.format(v)} كجم`;
-export const tons = (v: number): string => `${nf.format(v / 1000)} طن`;
+export const kg = (v: number): string => `${nf.format(v)} ${i18n.t('sus.units.kg')}`;
+export const tons = (v: number): string => `${nf.format(v / 1000)} ${i18n.t('sus.units.ton')}`;
 export const num = (v: number): string => nf.format(v);
 export function query(params: Record<string, string | number | boolean | undefined | null>): string {
   const q = new URLSearchParams();
