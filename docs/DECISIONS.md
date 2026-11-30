@@ -631,3 +631,34 @@ The owner walked M2, M3 and M4 on localhost with the Marketing manager, a Market
 - A linked account shows the provider's Arabic name; the accounts note describes the OAuth link; the Sales lead history names the person instead of the login; `docs/MARKETING.md` says the Finance and Procurement sample users enroll two-factor authentication first.
 
 Everything in the "Open decisions" section of `CLAUDE.md` that is not settled above, notably: accounting depth / general ledger, ZATCA route and wave, financial authority matrix and monthly cut-off, customer app and company portal, offline support for field staff, discount limits, points and rewards policy, certificate weight criterion, impact factors, organization-type list (SAL §4.1 vs CS §6.8). Finance-stage state labels are settled (§25 Q3).
+
+---
+
+## 26. Sustainability & Partnerships module — plan approval (2026-11-30)
+`docs/SUS_PLAN.md` (`f2e9d44`) was approved on 2026-11-30 with the recommendation on each of its nineteen questions (§10) **except Q19**, and with the owner's notes on Q3, Q4 and Q13. Coverage: `docs/SUS_COVERAGE.md`; demo walk: `docs/SUS.md`; prompt: `docs/prompts/sustainability.md`. Built in the worktree `erp-1-sustainability` as four slices, each on its own branch (`sustainability-su1`, `-su2` from su1, `-su3` from su2, `-su4` from su3), pushed with CI green and reported, **not merged** until the owner walks all four.
+
+### Answers (plan §10)
+| # | Decision |
+|---|---|
+| Q1 | **Thin Operations stage** on the Sustainability record [SUS §6.2, §9, §10, §13]: Operations users (`ops_staff`, `ops_manager`) get a queue and only their actions — visit dates, receipt photos, weights, postpone / reject with a reason. Outbox events let the OPS module take the stage over on the same record and number. |
+| Q2 | **The weights form is for logged-in Operations staff only** [SUS §10]. «رابط مخصص» = a fixed direct link (and its QR) that lands on the form after login. No public link, no token. The year in the title follows the receipt year. |
+| Q3 | **Certificate rule = a minimum weight, per initiative** [SUS §6.2]: setting `sustainability.certificateMinWeightKg`, validated ≤ 200, **left empty**. Until it is set nothing is issued automatically: the manager issues each certificate by hand and the log says no criterion was configured. **Open:** the threshold and the certificate wording — the owner asks the department. The wording in the template is **مؤقت حتى اعتماد المالك**. |
+| Q4 | **Impact factors** [SUS §11]: per material and indicator, with value, unit, source, methodology, effective date and append-only history; edited by the Sustainability manager (`sustainability.impact:edit`). **No value is seeded and no unit is set** — the owner sends values, units and sources later; screens show «لم يُعتمد معامل الأثر» meanwhile. |
+| Q5 | **Initiative revenue is read-only for Sustainability**, through a thin Finance stage: Finance staff enter the amount on the initiative, the Finance manager approves it, never the person who entered it [SUS §6.2, §13; FIN §12; golden rule 5]. |
+| Q6 | **CSR requests (§7) are deferred**: model reserved in the plan, nothing built; they need the container registry of OPS §2.3. The page keeps its name «الشراكات والمسؤولية المجتمعية». |
+| Q7 | **MoUs and agreements are approved by any holder of the `executive` role**, never the author or the submitter; a workflow definition, so the authority matrix can change it later [SUS §2.2, §13]. |
+| Q8 | **Volunteering** [SUS §12]: the ERP keeps the follow-up data plus the platform's name, reference and link; counts only, no volunteer names or identity numbers. |
+| Q9 | **A partner / beneficiary entity is a party** (FIN §8) with the new role `partner`, plus a Sustainability profile (sector, region, contacts). The same organization buying from Sales later is the same party with `customer` added. |
+| Q10 | **Material list** is a Sustainability list edited by the manager, each material optionally linked to a Sales price item. Seeded only with «ملابس» and «ورق». |
+| Q11 | **Grant value**: Sustainability records the awarded amount from the award letter (file required), labelled «حسب خطاب المنحة»; the collected amount comes read-only from Finance later. |
+| Q12 | **Free destruction request**: OPS §2.1 states; no field for serial numbers of the materials; the request keeps its automatic reference `FDR-…`. |
+| Q13 | **Lists the spec does not give — مؤقت حتى اعتماد المالك** (`provisional: true`, editable by the manager): partnership states محتملة / قيد الدراسة / بانتظار الاعتماد / فعالة / متوقفة / منتهية; sector حكومي / قطاع خاص / غير ربحي; review recommendation استمرار / تطوير / إنهاء; grant states فرصة / قيد الإعداد / تم التقديم / مقبولة / مرفوضة; volunteering states مخططة / منشورة / قيد التنفيذ / مكتملة / ملغاة. Partnership kinds start empty. |
+| Q14 | Volunteering keeps two figures: «عدد المتطوعين» = registered, «العدد الفعلي للمشاركين» = attended; achievement = attended ÷ target. |
+| Q15 | «الخطة التشغيلية والاستراتيجية» = plan files with versions plus KPI targets «حسب الخطة». |
+| Q16 | «عدد المستفيدين من برامج التوعية» = typed per quarter by the manager with its source, plus beneficiaries recorded on volunteering opportunities. |
+| Q17 | «تم الإنجاز بنجاح» is set automatically when Operations completes the receipt with weights and photos. |
+| Q18 | «المواد المحولة عن المرادم» counts only what this module records, labelled «من المبادرات والجهات», until the OPS module reports all receipts. |
+| Q19 | **Option (a), not the recommendation:** no amount is typed by Sustainability [golden rule 5, SUS §13]. The «المصروفات» field of a volunteering opportunity shows that it comes from Finance and stays empty until Finance phase 1. No estimate field, no thin `FRQ` stage. |
+
+### Plan §11 items accepted
+1. Weights live in one store (`susReceipts`) from SU1. 2. Weights are integer kilograms. 3. SU1 changes shared code and `modules/crm`; each file is listed in the slice report. 4. The setting `marketing.sharedCalendarDepartments` keeps its key. 5. Certificates and revenue share one landing option. 6. Nothing is deployed; no real entity, donor or grant in seed data or documents.
