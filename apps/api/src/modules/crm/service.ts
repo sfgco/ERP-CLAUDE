@@ -1323,11 +1323,24 @@ export async function convertLead(
   const { lead } = await loadLeadFor(req, id, 'edit');
   if (lead.state === 'converted') throw conflict('تم تحويل هذا العميل المحتمل مسبقًا');
   let customerId: string;
-  if (input.customerId) {
-    if (!(await canAccessCustomer(req, input.customerId))) throw notFound('العميل غير موجود');
-    customerId = input.customerId;
+  // A lead Customer Service raised about a file it opened is converted onto that file: no second file is created, and
+  // the file moves to the receiving department with the lead's assignee as its responsible employee (DECISIONS §27 Q9).
+  const linkedId = !input.customerId && lead.customerId ? String(lead.customerId) : undefined;
+  if (input.customerId || linkedId) {
+    if (input.customerId && !(await canAccessCustomer(req, input.customerId))) throw notFound('العميل غير موجود');
+    customerId = (input.customerId ?? linkedId)!;
     const actor = actorFrom(req);
+    const csDepartmentId = linkedId ? await departmentIdByCode('cs') : null;
     await withTransaction(async (session) => {
+      const file = csDepartmentId ? await Customer.findOne({ _id: customerId, deletedAt: null, departmentId: csDepartmentId }).session(session ?? null) : null;
+      if (file) {
+        const ownerUserId = lead.assigneeUserId ?? req.auth.user._id;
+        await Customer.updateOne({ _id: file._id }, { $set: { ownerUserId, departmentId: lead.targetDepartmentId } }, { session });
+        await CustomerEvent.create(
+          [{ customerId: file._id, type: 'owner_changed', fromUserId: file.ownerUserId, toUserId: ownerUserId, byUserId: actor.userId, byEmail: actor.email, reason: `تحويل العميل المحتمل ${lead.number} المحال من خدمة العملاء` }],
+          { session, ordered: true },
+        );
+      }
       await Lead.updateOne(
         { _id: lead._id },
         { $set: { state: 'converted', customerId, registeredAt: lead.registeredAt ?? new Date() } },
@@ -1534,4 +1547,79 @@ export async function createCustomerByCs(
 /** Customer files created in a period, for the Customer Service dashboard [CS §6.10 «العملاء الجدد»]. */
 export async function csCustomerCounts(filter: FilterQuery<unknown> = {}) {
   return Customer.countDocuments({ deletedAt: null, ...filter });
+}
+
+// ------------------------------------------------------------------------------------------------
+// Leads as Customer Service follows them [CS §6.8; DECISIONS §27 Q10]
+// ------------------------------------------------------------------------------------------------
+export interface CsLeadCard {
+  _id: string;
+  number: string;
+  customerName: string;
+  contactName: string;
+  phone: string;
+  region: string;
+  city: string;
+  entityType: string;
+  interest: string;
+  channel: string;
+  targetDepartment: string;
+  referredAt: Date;
+  referredByUserId: string;
+  referredByName: string;
+  assigneeName: string;
+  state: string;
+  outcome: string;
+  open: boolean;
+  /** «تحويل العملاء المحتملين: عدد العملاء الذين تحولوا إلى فرص أو عملاء فعليين» [CS §6.10]. */
+  converted: boolean;
+  conversationId: string | null;
+  conversationNumber: string | null;
+}
+async function csLeadRows(rows: Record<string, unknown>[]): Promise<CsLeadCard[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const list = rows as any[];
+  const names = await userNames(list.flatMap((r) => [r.assigneeUserId, r.referredByUserId]));
+  return list.map((r) => ({
+    _id: String(r._id),
+    number: r.number,
+    customerName: r.customerName,
+    contactName: r.contactName ?? '',
+    phone: r.phone ?? '',
+    region: r.region ?? '',
+    city: r.city ?? '',
+    entityType: r.entityType ?? '',
+    interest: r.interest,
+    channel: r.channel ?? '',
+    targetDepartment: r.targetDepartment,
+    referredAt: r.referredAt,
+    referredByUserId: String(r.referredByUserId),
+    referredByName: names.get(String(r.referredByUserId)) ?? '',
+    assigneeName: r.assigneeUserId ? (names.get(String(r.assigneeUserId)) ?? '') : '',
+    state: r.state,
+    outcome: r.outcome ?? '',
+    open: (OPEN_LEAD_STATES as readonly string[]).includes(r.state),
+    converted: r.state === 'opportunity' || r.state === 'converted',
+    conversationId: r.conversationId ? String(r.conversationId) : null,
+    conversationNumber: r.conversationNumber ?? null,
+  }));
+}
+export async function csLeadCards(ids: readonly unknown[]): Promise<CsLeadCard[]> {
+  const unique = [...new Set(ids.filter(Boolean).map(String))];
+  if (!unique.length) return [];
+  return csLeadRows(await Lead.find({ _id: { $in: unique }, deletedAt: null }).lean());
+}
+/** The filter of the leads a department referred; the Customer Service dashboard counts with the same filter (C4). */
+export function csReferredLeadsFilter(q: { departmentId: string; userId?: string; target?: string; open?: boolean; converted?: boolean; from?: string; to?: string }): FilterQuery<unknown> {
+  const f: FilterQuery<unknown> = { deletedAt: null, referredByDepartmentId: q.departmentId };
+  if (q.userId) f.referredByUserId = q.userId;
+  if (q.target) f.targetDepartment = q.target;
+  if (q.converted) f.state = { $in: ['opportunity', 'converted'] };
+  else if (q.open !== undefined) f.state = q.open ? { $in: OPEN_LEAD_STATES } : { $nin: OPEN_LEAD_STATES };
+  const range = riyadhDayRange(q.from, q.to);
+  if (range) f.referredAt = range;
+  return f;
+}
+export async function csReferredLeads(q: Parameters<typeof csReferredLeadsFilter>[0]): Promise<CsLeadCard[]> {
+  return csLeadRows(await Lead.find(csReferredLeadsFilter(q)).sort({ referredAt: -1 }).limit(500).lean());
 }

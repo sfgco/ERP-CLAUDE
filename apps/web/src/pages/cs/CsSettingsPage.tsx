@@ -6,6 +6,7 @@ import { get, put } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { Alert, Badge, Button, Card, Field, Input, PageHeader, QueryError, Spinner } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { useTransfersMeta } from './_data';
 
 /**
  * إعدادات خدمة العملاء: the values the spec leaves to the department — target times per priority, working hours, the
@@ -59,7 +60,17 @@ function SettingCard({ item }: { item: Item }) {
     },
   });
   const isTargets = item.key.endsWith('TargetMinutes');
-  const body = isTargets ? (
+  const departments = useTransfersMeta().data?.departments ?? [];
+  const split = (text: string) => text.split(t('common.listSeparator').trim()).flatMap((x) => x.split(',')).map((x) => x.trim()).filter(Boolean);
+  const body = item.key === 'cs.transferTopics' ? (
+    <div className="space-y-2">
+      {departments.map((d) => (
+        <Field key={d.code} label={d.nameAr} hint={t('cs.settings.listHint')}>
+          <Input value={((value as Record<string, string[]>)[d.code] ?? []).join(t('common.listSeparator'))} onChange={(e) => setValue({ ...(value as Record<string, string[]>), [d.code]: split(e.target.value) })} />
+        </Field>
+      ))}
+    </div>
+  ) : isTargets ? (
     <div className="grid grid-cols-3 gap-2">
       {CS_PRIORITIES.map((p) => (
         <Field key={p} label={CS_PRIORITY_AR[p]}>

@@ -20,6 +20,8 @@ export async function csMeta(req: AuthedRequest) {
     agents: r.view ? await csAgents() : [],
     // «ربط قنوات التواصل المتاحة عبر التكاملات الرسمية» [CS §6.12]: which channels are connected — none yet (Q1).
     channels: r.view ? channelStatus() : [],
+    // «نوع الجهة» of a lead [CS §6.8]
+    leadEntityTypes: r.agent ? ((await getSetting('crm.leadEntityTypes')) as string[]) : [],
     can: { viewConversations: r.view, createConversation: r.agent, assign: r.manager, viewCustomers: customersView, createCustomer: customersCreate, editLists: lists },
   };
 }

@@ -192,5 +192,113 @@ export const csWorkingHoursSchema = z
 export type CsWorkingHours = z.infer<typeof csWorkingHoursSchema>;
 
 /** Settings the Customer Service manager edits from the department's own screen. */
-export const CS_MANAGER_SETTINGS = ['cs.platforms', 'cs.responseTargetMinutes', 'cs.resolutionTargetMinutes', 'cs.workingHours', 'cs.repeatComplaintDays', 'cs.satisfiedFromScore'] as const;
+export const CS_MANAGER_SETTINGS = ['cs.transferTopics', 'cs.platforms', 'cs.responseTargetMinutes', 'cs.resolutionTargetMinutes', 'cs.workingHours', 'cs.repeatComplaintDays', 'cs.satisfiedFromScore'] as const;
 export const setCsSettingSchema = z.object({ value: z.unknown() }).strict();
+
+// ---- Transfers to the departments [CS §6.7; DECISIONS §27 Q2, Q12, Q15] -------------------------------
+/** «الأقسام المرتبطة» [CS §6.7], in the spec's order — department codes of the org chart. */
+export const DEFAULT_CS_TRANSFER_DEPARTMENTS = ['sales', 'sustainability', 'ops', 'finance', 'it', 'marketing'];
+/** «أمثلة على الطلبات المحالة» [CS §6.7] seeded as the «نوع الطلب» list of each department; the manager edits it. */
+export const DEFAULT_CS_TRANSFER_TOPICS: Record<string, string[]> = {
+  sales: ['طلبات الأسعار', 'العقود', 'الخدمات', 'فرص العملاء المحتملين'],
+  sustainability: ['المبادرات', 'الشراكات', 'شهادات الأثر والتدوير'],
+  ops: ['تأخر الجمع', 'الزيارات', 'الحاويات', 'استلام المواد'],
+  finance: ['الفواتير', 'المدفوعات', 'المبالغ المستحقة'],
+  it: ['مشاكل التطبيق', 'الحسابات', 'تسجيل الدخول والأعطال'],
+  marketing: ['الحملات', 'التعاونات الإعلامية', 'الاستفسارات التسويقية'],
+};
+export const csTransferTopicsSchema = z.record(z.string().trim().min(1).max(40), z.array(z.string().trim().min(1).max(80)).max(40));
+
+/**
+ * «حالة الطلب» of a transfer — the spec lists none (§6.7): the §6.5 list without «محال لقسم آخر», plus
+ * «معاد إلى خدمة العملاء» for a wrong department, which is مؤقت حتى اعتماد المالك (DECISIONS §27 Q12).
+ */
+export const CS_TRANSFER_STATES = ['new', 'in_progress', 'awaiting_reply', 'completed', 'returned', 'closed'] as const;
+export type CsTransferState = (typeof CS_TRANSFER_STATES)[number];
+export const CS_TRANSFER_STATE_AR: Record<CsTransferState, string> = {
+  new: 'جديد',
+  in_progress: 'قيد المعالجة',
+  awaiting_reply: 'بانتظار رد',
+  completed: 'مكتمل',
+  returned: 'معاد إلى خدمة العملاء',
+  closed: 'مغلق',
+};
+export const CS_PROVISIONAL_TRANSFER_STATES: readonly CsTransferState[] = ['returned'];
+/** Still with the receiving department or waiting on Customer Service. */
+export const CS_OPEN_TRANSFER_STATES: readonly CsTransferState[] = ['new', 'in_progress', 'awaiting_reply', 'completed', 'returned'];
+/** The receiving department still owes its result. */
+export const CS_PENDING_TRANSFER_STATES: readonly CsTransferState[] = ['new', 'in_progress', 'awaiting_reply'];
+/** «مستوى الأهمية: عالٍ، متوسط، منخفض» [CS §6.7] — the same three levels as the conversation's priority. */
+export const CS_IMPORTANCE_AR: Record<CsPriority, string> = { high: 'عالٍ', medium: 'متوسط', low: 'منخفض' };
+
+/** The data of CS §6.7 the agent gives; number, customer, departments, follow-up owner, date and state are the server's. */
+export const createCsTransferSchema = z
+  .object({
+    toDepartment: z.string().trim().min(1).max(40),
+    topic: z.string().trim().min(1).max(80),
+    priority: z.enum(CS_PRIORITIES),
+    description: text(4000),
+    attachmentIds: z.array(objectIdSchema).max(20).default([]),
+    /** «الموعد المستهدف للمعالجة» — a Riyadh day; no default exists until the owner gives the target table (Q6). */
+    targetDate: riyadhDaySchema.optional(),
+    /** «الموظف المسؤول عن المتابعة» — the agent himself when omitted. */
+    followUpUserId: objectIdSchema.optional(),
+  })
+  .strict();
+export type CreateCsTransferInput = z.infer<typeof createCsTransferSchema>;
+
+export const csTransferActionSchema = z
+  .object({
+    action: z.string().trim().min(1).max(40),
+    reason: z.string().trim().max(2000).optional(),
+    /** «نتيجة المعالجة» — required when the department completes. */
+    result: z.string().trim().max(4000).optional(),
+    attachmentIds: z.array(objectIdSchema).max(20).optional(),
+    /** With `withdraw`: Customer Service sent it to the wrong department itself [CS §6.11; Q15]. */
+    misrouted: z.boolean().optional(),
+  })
+  .strict();
+export type CsTransferActionInput = z.infer<typeof csTransferActionSchema>;
+export const assignCsTransferSchema = z.object({ assigneeUserId: objectIdSchema }).strict();
+
+export const listCsTransfersQuerySchema = paginationSchema
+  .extend({
+    view: z.enum(['cs', 'incoming']).default('cs'),
+    state: z.enum(CS_TRANSFER_STATES).optional(),
+    open: z.enum(['true', 'false']).optional(),
+    /** `pending` = the department has not given its result yet. */
+    pending: z.enum(['true']).optional(),
+    department: z.string().trim().max(40).optional(),
+    overdue: z.enum(['true']).optional(),
+    misrouted: z.enum(['true']).optional(),
+    mine: z.enum(['true']).optional(),
+    conversationId: objectIdSchema.optional(),
+    q: z.string().trim().max(120).optional(),
+    from: riyadhDaySchema.optional(),
+    to: riyadhDaySchema.optional(),
+  })
+  .strict();
+export type ListCsTransfersQuery = z.infer<typeof listCsTransfersQuerySchema>;
+
+// ---- Leads opened from a conversation [CS §6.8; DECISIONS §27 Q10] ------------------------------------
+/** «تحديد نوع العميل: فرد، شركة، جهة حكومية، جمعية، مؤسسة» [CS §6.8] — setting `crm.leadEntityTypes`. */
+export const DEFAULT_LEAD_ENTITY_TYPES = ['فرد', 'شركة', 'جهة حكومية', 'جمعية', 'مؤسسة'];
+export const createCsLeadSchema = z
+  .object({
+    targetDepartment: z.enum(['sales', 'sustainability']),
+    customerName: z.string().trim().min(2).max(200),
+    contactName: z.string().trim().max(120).optional(),
+    phone: phoneSchema.optional(),
+    email: emailSchema.optional(),
+    region: z.string().trim().max(80).optional(),
+    city: z.string().trim().max(80).optional(),
+    entityType: z.string().trim().max(60).optional(),
+    interest: z.string().trim().min(2).max(500),
+    notes: z.string().trim().max(2000).optional(),
+  })
+  .strict();
+export type CreateCsLeadInput = z.infer<typeof createCsLeadSchema>;
+export const listCsLeadsQuerySchema = z
+  .object({ target: z.enum(['sales', 'sustainability']).optional(), open: z.enum(['true', 'false']).optional(), converted: z.enum(['true']).optional(), mine: z.enum(['true']).optional(), from: riyadhDaySchema.optional(), to: riyadhDaySchema.optional() })
+  .strict();
+export type ListCsLeadsQuery = z.infer<typeof listCsLeadsQuerySchema>;

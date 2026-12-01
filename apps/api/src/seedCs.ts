@@ -5,7 +5,9 @@ import { effectivePermission, roleCodesOf } from './core/rbac/service';
 import type { AuthedRequest } from './core/http/context';
 import { Customer } from './modules/crm/model';
 import { addMessage, assignConversation, conversationAction, createConversation } from './modules/cs/conversations.service';
-import { CsConversation } from './modules/cs/model';
+import { CsConversation, CsTransfer } from './modules/cs/model';
+import { assignTransfer, createTransfer, transferAction } from './modules/cs/transfers.service';
+import { createLeadFromConversation } from './modules/cs/leads.service';
 import { createCustomer } from './modules/cs/service';
 
 /**
@@ -17,7 +19,81 @@ import { createCustomer } from './modules/cs/service';
  * People come from seedHr: the manager and two members of «خدمة العملاء». The block builds on the Sales sample customers
  * and is skipped when they are absent.
  */
-export async function seedCs(): Promise<{ conversations: number; customers: number }> {
+export async function seedCs(): Promise<{ conversations: number; customers: number; transfers: number; leads: number }> {
+  const c1 = await seedC1();
+  const c2 = await seedC2();
+  return { ...c1, ...c2 };
+}
+
+async function people(code: string) {
+  const dept = await Department.findOne({ code });
+  if (!dept) return null;
+  const users = await User.find({ departmentId: dept._id, status: 'active', deletedAt: null }).sort({ createdAt: 1 });
+  const isManager = (u: InstanceType<typeof User>) => String(dept.managerUserId ?? '') === String(u._id) || (u.roles as RoleAssignment[]).some((r) => r.role === 'department_manager');
+  return { manager: users.find(isManager), staff: users.filter((u) => !isManager(u)) };
+}
+async function reqOf(u: InstanceType<typeof User>): Promise<AuthedRequest> {
+  const deptId = u.departmentId ? String(u.departmentId) : undefined;
+  const eff = await effectivePermission(u.roles as RoleAssignment[], deptId, 'cs.conversations', 'view', String(u._id));
+  return {
+    auth: { user: u, roleCodes: await roleCodesOf(u.roles as RoleAssignment[], deptId), ip: '', userAgent: 'seed', requestId: 'seed', session: {} as never },
+    authz: { resource: 'cs.conversations', action: 'view', scope: eff?.scope ?? 'own', departmentIds: eff?.departmentIds ?? [] },
+    ip: '127.0.0.1',
+    headers: {},
+  } as unknown as AuthedRequest;
+}
+
+/**
+ * C2 [CS §6.7, §6.8]: transfers in every state to Operations and Finance (one returned as not theirs), and two leads —
+ * to Sales and to «التنمية» — opened from conversations. Builds on the C1 conversations.
+ */
+async function seedC2(): Promise<{ transfers: number; leads: number }> {
+  const none = { transfers: 0, leads: 0 };
+  if (await CsTransfer.countDocuments()) return none;
+  const [cs, ops, finance] = await Promise.all([people('cs'), people('ops'), people('finance')]);
+  if (!cs?.manager || cs.staff.length < 2 || !ops?.manager || !ops.staff.length) return none;
+  const [asAgent, asOpsManager, asOps] = await Promise.all([reqOf(cs.staff[0]), reqOf(ops.manager), reqOf(ops.staff[0])]);
+  const asFinance = finance?.staff[0] ? await reqOf(finance.staff[0]) : null;
+  const ago = (hours: number) => new Date(Date.now() - hours * 3600_000).toISOString();
+  const day = (offset: number) => new Date(Date.now() + 3 * 3600_000 + offset * 86_400_000).toISOString().slice(0, 10);
+  const open = (input: Partial<CreateCsConversationInput> & Pick<CreateCsConversationInput, 'channel' | 'type' | 'subject' | 'details'>) =>
+    createConversation(asAgent, { priority: 'medium', attachmentIds: [], ...input } as CreateCsConversationInput);
+  const customers = await Customer.find({ deletedAt: null, source: 'customer_service' }).sort({ createdAt: 1 }).limit(2).lean();
+  const [person, company] = customers.map((c) => String(c._id));
+
+  // جديد — waiting for Operations, with a target date.
+  const late = await open({ customerId: person, channel: 'call', type: 'complaint', subject: 'لم يحضر المندوب لاستلام الملابس', details: 'أفاد العميل بأن موعد الجمع فات دون حضور.', priority: 'high', receivedAt: ago(4) });
+  await createTransfer(asAgent, late._id, { toDepartment: 'ops', topic: 'تأخر الجمع', priority: 'high', description: 'تأخر الجمع عن الموعد؛ يطلب العميل موعداً جديداً خلال يومين.', targetDate: day(2), attachmentIds: [] });
+  // قيد المعالجة with Operations, assigned by its manager; then a question for Customer Service.
+  const visit = await open({ customerId: company, channel: 'email', type: 'service_request', subject: 'طلب زيارة لتقييم الكميات', details: 'تطلب الجهة زيارة لتقييم كميات الكرتون في المستودع.', receivedAt: ago(30) });
+  const t2 = await createTransfer(asAgent, visit._id, { toDepartment: 'ops', topic: 'الزيارات', priority: 'medium', description: 'زيارة ميدانية لتقييم الكميات قبل تحديد الخدمة المناسبة.', attachmentIds: [] });
+  await assignTransfer(asOpsManager, t2._id, String(ops.staff[0]._id));
+  await transferAction(asOps, t2._id, { action: 'start' });
+  await transferAction(asOps, t2._id, { action: 'ask_cs', reason: 'ما ساعات العمل المناسبة للجهة؟' });
+  // مكتمل — Operations recorded the result; Customer Service has not closed yet.
+  const container = await open({ contact: { name: 'عميل تجريبي ٥', phone: '0500000025' }, channel: 'whatsapp', type: 'follow_up', subject: 'الحاوية ممتلئة', details: 'يفيد العميل بأن حاوية الحي ممتلئة.', receivedAt: ago(48) });
+  const t3 = await createTransfer(asAgent, container._id, { toDepartment: 'ops', topic: 'الحاويات', priority: 'medium', description: 'حاوية ممتلئة في الحي؛ تحتاج تفريغاً.', attachmentIds: [] });
+  await transferAction(asOps, t3._id, { action: 'complete', result: 'فُرّغت الحاوية وجُدول تفريغها أسبوعياً.' });
+  // معاد إلى خدمة العملاء — Operations says it belongs to Finance; Customer Service re-sends it there.
+  const invoice = await open({ customerId: company, channel: 'email', type: 'document_request', subject: 'استفسار عن فاتورة الشهر الماضي', details: 'تسأل الجهة عن بند في الفاتورة.', receivedAt: ago(60) });
+  const t4 = await createTransfer(asAgent, invoice._id, { toDepartment: 'ops', topic: 'استلام المواد', priority: 'low', description: 'استفسار عن الكميات المفوترة.', attachmentIds: [] });
+  await transferAction(asOpsManager, t4._id, { action: 'return_misrouted', reason: 'الاستفسار يخص الفواتير لدى المالية' });
+  const t5 = await createTransfer(asAgent, invoice._id, { toDepartment: 'finance', topic: 'الفواتير', priority: 'low', description: 'استفسار الجهة عن بند في فاتورة الشهر الماضي.', attachmentIds: [] });
+  await transferAction(asAgent, t4._id, { action: 'withdraw', reason: 'أُحيل إلى المالية' });
+  // مغلق — the whole route, when a Finance member exists in the sample.
+  if (asFinance) {
+    await transferAction(asFinance, t5._id, { action: 'complete', result: 'البند رسوم تأجير حاوية حسب العقد؛ أُرسل التوضيح.' });
+    await transferAction(asAgent, t5._id, { action: 'close' });
+  }
+  // Leads from conversations [CS §6.8].
+  const salesLead = await open({ contact: { name: 'مسؤول تجريبي', phone: '0500000026', organizationName: 'شركة تجريبية للتغليف' }, channel: 'social', platform: 'Instagram', type: 'lead', subject: 'استفسار عن عقد فرز', details: 'شركة تسأل عن عقد فرز دوري.', receivedAt: ago(6) });
+  await createLeadFromConversation(asAgent, salesLead._id, { targetDepartment: 'sales', customerName: 'شركة تجريبية للتغليف', contactName: 'مسؤول تجريبي', phone: '0500000026', region: 'الرياض', city: 'الرياض', entityType: 'شركة', interest: 'عقد فرز دوري' });
+  const partnerLead = await open({ contact: { name: 'منسق تجريبي', phone: '0500000027', organizationName: 'جمعية تجريبية للحي' }, channel: 'website', type: 'lead', subject: 'جمعية تطلب مبادرة جمع', details: 'جمعية حي تطلب مبادرة لجمع الملابس.', receivedAt: ago(10) });
+  await createLeadFromConversation(asAgent, partnerLead._id, { targetDepartment: 'sustainability', customerName: 'جمعية تجريبية للحي', contactName: 'منسق تجريبي', phone: '0500000027', region: 'المنطقة الشرقية', city: 'الخبر', entityType: 'جمعية', interest: 'مبادرة جمع ملابس' });
+  return { transfers: await CsTransfer.countDocuments(), leads: 2 };
+}
+
+async function seedC1(): Promise<{ conversations: number; customers: number }> {
   const none = { conversations: 0, customers: 0 };
   if (await CsConversation.countDocuments()) return none;
   const cs = await Department.findOne({ code: 'cs' });
@@ -28,16 +104,6 @@ export async function seedCs(): Promise<{ conversations: number; customers: numb
   const [first, second] = users.filter((u) => !isManager(u));
   if (!manager || !first || !second) return none;
 
-  const reqOf = async (u: InstanceType<typeof User>): Promise<AuthedRequest> => {
-    const deptId = u.departmentId ? String(u.departmentId) : undefined;
-    const eff = await effectivePermission(u.roles as RoleAssignment[], deptId, 'cs.conversations', 'view', String(u._id));
-    return {
-      auth: { user: u, roleCodes: await roleCodesOf(u.roles as RoleAssignment[], deptId), ip: '', userAgent: 'seed', requestId: 'seed', session: {} as never },
-      authz: { resource: 'cs.conversations', action: 'view', scope: eff?.scope ?? 'own', departmentIds: eff?.departmentIds ?? [] },
-      ip: '127.0.0.1',
-      headers: {},
-    } as unknown as AuthedRequest;
-  };
   const [asManager, asFirst, asSecond] = await Promise.all([reqOf(manager), reqOf(first), reqOf(second)]);
   const ago = (hours: number) => new Date(Date.now() - hours * 3600_000).toISOString();
   const open = async (as: AuthedRequest, input: Partial<CreateCsConversationInput> & Pick<CreateCsConversationInput, 'channel' | 'type' | 'subject' | 'details'>) =>

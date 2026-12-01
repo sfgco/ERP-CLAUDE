@@ -15,7 +15,7 @@ import {
   DEFAULT_MKT_PREP_STATUSES,
   DEFAULT_MKT_SHARED_CALENDAR_DEPARTMENTS,
 } from './schemas/marketing';
-import { DEFAULT_CS_PLATFORMS, EMPTY_CS_TARGETS, csTargetsSchema, csWorkingHoursSchema, type CsTargets, type CsWorkingHours } from './schemas/cs';
+import { DEFAULT_CS_PLATFORMS, DEFAULT_CS_TRANSFER_DEPARTMENTS, DEFAULT_CS_TRANSFER_TOPICS, DEFAULT_LEAD_ENTITY_TYPES, EMPTY_CS_TARGETS, csTransferTopicsSchema, csTargetsSchema, csWorkingHoursSchema, type CsTargets, type CsWorkingHours } from './schemas/cs';
 import { DEFAULT_SUS_REGIONS, DEFAULT_SUS_REVIEW_RECOMMENDATIONS, DEFAULT_SUS_SECTORS } from './schemas/sustainability';
 import { DEFAULT_QUOTE_REJECTION_REASONS } from './schemas/salesPricing';
 import {
@@ -804,6 +804,32 @@ export const SETTING_DEFINITIONS = {
     group: 'sustainability',
     schema: z.number().int().min(1).max(24),
     default: 6,
+  }),
+  'crm.leadEntityTypes': def({
+    key: 'crm.leadEntityTypes',
+    labelAr: 'نوع الجهة للعميل المحتمل',
+    descriptionAr: 'تحديد نوع العميل: فرد، شركة، جهة حكومية، جمعية، مؤسسة [CS §6.8]؛ قائمة مؤقتة حتى اعتماد المالك (DECISIONS §27 Q10)',
+    group: 'crm',
+    schema: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
+    default: DEFAULT_LEAD_ENTITY_TYPES,
+    provisional: true,
+  }),
+  'cs.transferDepartments': def({
+    key: 'cs.transferDepartments',
+    labelAr: 'الأقسام التي تُحال إليها طلبات خدمة العملاء',
+    descriptionAr: 'الأقسام المرتبطة [CS §6.7]: المبيعات، التنمية المستدامة والشراكات، التشغيل، المالية، التقنية، التسويق (رموز الأقسام في الهيكل التنظيمي)',
+    group: 'cs',
+    schema: z.array(z.string().trim().min(1).max(40)).min(1).max(20),
+    default: DEFAULT_CS_TRANSFER_DEPARTMENTS,
+  }),
+  'cs.transferTopics': def({
+    key: 'cs.transferTopics',
+    labelAr: 'أنواع الطلبات المحالة لكل قسم',
+    descriptionAr: 'أمثلة الطلبات المحالة لكل قسم في الوثيقة [CS §6.7]؛ قائمة مؤقتة حتى اعتماد المالك، يعدّلها مدير خدمة العملاء',
+    group: 'cs',
+    schema: csTransferTopicsSchema,
+    default: DEFAULT_CS_TRANSFER_TOPICS as Record<string, string[]>,
+    provisional: true,
   }),
   'cs.platforms': def({
     key: 'cs.platforms',

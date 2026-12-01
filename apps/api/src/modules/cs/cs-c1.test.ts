@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import request from 'supertest';
-import { auth, loginAs, makeDepartment, makeUser, testApp } from '../../test/helpers';
 import { upload } from '../../test/salesFixtures';
-import { setSetting } from '../../core/settings/service';
-import { SYSTEM_ACTOR } from '../../core/http/context';
+import { act, conversation, csApi, csSetup, say } from '../../test/csFixtures';
 import { Notification } from '../../core/notifications/model';
 import { AuditLog } from '../../core/audit/model';
 import { Outbox as OutboxEvent } from '../../core/outbox/model';
@@ -15,47 +12,7 @@ import { channelStatus, registerChannelAdapter, unregisterChannelAdapter } from 
 import { ingest, runOverdueJob } from './conversations.service';
 import { CsConversation, CsEvent, CsMessage } from './model';
 
-const app = () => testApp();
-const api = (token: string) => ({
-  get: (path: string) => request(app()).get(`/api/v1${path}`).set(auth(token)),
-  post: (path: string, body?: object) => request(app()).post(`/api/v1${path}`).set(auth(token)).send(body ?? {}),
-  patch: (path: string, body?: object) => request(app()).patch(`/api/v1${path}`).set(auth(token)).send(body ?? {}),
-  put: (path: string, body?: object) => request(app()).put(`/api/v1${path}`).set(auth(token)).send(body ?? {}),
-  del: (path: string) => request(app()).delete(`/api/v1${path}`).set(auth(token)),
-});
-
-/**
- * Fixtures: Customer Service (manager muneera, agents arwa and badr), a Sales rep, a member of Operations and an
- * executive. Customer names and phone numbers are invented (05000000xx is not an assigned range).
- */
-export async function csSetup() {
-  await setSetting('auth.mfaRequiredRoles', [], SYSTEM_ACTOR);
-  const cs = await makeDepartment('cs', 'خدمة العملاء');
-  const sales = await makeDepartment('sales', 'المبيعات');
-  const ops = await makeDepartment('ops', 'التشغيل');
-  const u = {
-    muneera: await makeUser('muneera@eayni.local', [{ role: 'employee' }, { role: 'department_manager', departmentId: String(cs._id) }], { departmentId: cs._id }),
-    arwa: await makeUser('arwa@eayni.local', [{ role: 'employee' }], { departmentId: cs._id }),
-    badr: await makeUser('badr@eayni.local', [{ role: 'employee' }], { departmentId: cs._id }),
-    sami: await makeUser('sami@eayni.local', [{ role: 'employee' }], { departmentId: sales._id }),
-    turki: await makeUser('turki@eayni.local', [{ role: 'employee' }], { departmentId: ops._id }),
-    ceo: await makeUser('ceo@eayni.local', [{ role: 'employee' }, { role: 'executive' }]),
-  };
-  const t = {} as Record<keyof typeof u, string>;
-  for (const k of Object.keys(u) as (keyof typeof u)[]) t[k] = await loginAs(u[k].email);
-  return { u, t, dept: { cs, sales, ops } };
-}
-export const conversation = (extra: Record<string, unknown> = {}) => ({
-  contact: { name: 'عميل تجريبي ١', phone: '0500000011' },
-  channel: 'whatsapp',
-  type: 'inquiry',
-  subject: 'استفسار عن موعد الجمع',
-  details: 'يسأل العميل عن موعد الجمع القادم',
-  priority: 'medium',
-  ...extra,
-});
-const act = (token: string, id: string, body: Record<string, unknown>) => api(token).post(`/cs/conversations/${id}/actions`, body);
-const say = (token: string, id: string, body: Record<string, unknown>) => api(token).post(`/cs/conversations/${id}/messages`, body);
+const api = csApi;
 
 describe('Customer Service C1 — roles and the department inbox [CS §6.12; DECISIONS §27 Q11]', () => {
   it('members of the department carry the implied roles; every agent sees the inbox; other departments get nothing; the executive reads only', async () => {

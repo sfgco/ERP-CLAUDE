@@ -165,6 +165,13 @@ export const NOTIFICATION_TYPES = [
   'cs.conversation.assigned', // CS §6.4 «توزيع المحادثات»
   'cs.conversation.response_overdue', // CS §6.10 «الطلبات المتأخرة»
   'cs.conversation.resolution_overdue', // CS §6.10
+  'cs.transfer.created', // CS §6.7 step 6 «إشعار القسم المستلم بوجود طلب جديد»
+  'cs.transfer.assigned', // CS §6.12 «الأقسام المستلمة»
+  'cs.transfer.updated', // CS §6.12 «عند التحديث»
+  'cs.transfer.result', // CS §6.7 step 8 «استقبال نتيجة المعالجة»
+  'cs.transfer.returned', // CS §6.11 «القسم الصحيح من أول مرة»
+  'cs.transfer.sent_back', // CS §6.7 step 9
+  'cs.transfer.overdue', // CS §6.12 «عند التأخير»
   'calendar.shared_event.created', // MKT §9 «ظهور المناسبة للأقسام المشاركة»
   'calendar.shared_event.prep_due', // MKT §9 «تاريخ بدء التجهيز»
   'generic',
@@ -325,6 +332,13 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'cs.conversation.assigned': 'أُسندت إليك محادثة عميل',
   'cs.conversation.response_overdue': 'محادثة تجاوزت المدة المستهدفة للرد الأول',
   'cs.conversation.resolution_overdue': 'محادثة تجاوزت المدة المستهدفة للمعالجة',
+  'cs.transfer.created': 'طلب جديد محال من خدمة العملاء',
+  'cs.transfer.assigned': 'أُسند إليك طلب محال من خدمة العملاء',
+  'cs.transfer.updated': 'تحديث على طلب محال من خدمة العملاء',
+  'cs.transfer.result': 'وصلت نتيجة معالجة طلب محال',
+  'cs.transfer.returned': 'أعاد القسم طلباً محالاً: ليس من اختصاصه',
+  'cs.transfer.sent_back': 'أعادت خدمة العملاء الطلب المحال لاستكمال المعالجة',
+  'cs.transfer.overdue': 'طلب محال تجاوز الموعد المستهدف للمعالجة',
   'calendar.shared_event.created': 'مناسبة جديدة في التقويم المشترك',
   'calendar.shared_event.prep_due': 'حان موعد بدء التجهيز لمناسبة مشتركة',
   generic: 'إشعار',

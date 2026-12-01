@@ -1,5 +1,5 @@
 import type { WorkflowDefinitionInput } from '@eayni/shared';
-import { CS_CONVERSATION_STATE_AR as L } from '@eayni/shared';
+import { CS_CONVERSATION_STATE_AR as L, CS_TRANSFER_STATE_AR as T } from '@eayni/shared';
 
 /**
  * Conversation [CS §6.5] — the six states of the spec, verbatim. Editable configuration (/admin/workflows); the service
@@ -38,4 +38,38 @@ const CONVERSATION: WorkflowDefinitionInput = {
   ],
 };
 
-export const CS_WORKFLOWS: WorkflowDefinitionInput[] = [CONVERSATION];
+/**
+ * Transfer to a department [CS §6.7; DECISIONS §27 Q2, Q12]. The service computes the relations `cs_followup` (the
+ * follow-up owner or the Customer Service manager), `receiving_staff` and `receiving_manager` (members and manager of
+ * the receiving department) and enforces — whatever the configuration says — that only Customer Service closes and
+ * that only the department records the result. «معاد إلى خدمة العملاء» is provisional.
+ */
+export const CS_TRANSFER_WORKFLOW = 'cs_transfer';
+const DEPT = ['receiving_staff', 'receiving_manager'];
+const CS = ['cs_followup'];
+const TRANSFER: WorkflowDefinitionInput = {
+  type: CS_TRANSFER_WORKFLOW,
+  nameAr: 'مسار تحويل طلبات خدمة العملاء إلى الأقسام',
+  version: 1,
+  initialState: 'new',
+  states: {
+    new: { labelAr: T.new, category: 'open', owner: 'department' },
+    in_progress: { labelAr: T.in_progress, category: 'open', owner: 'assignee' },
+    awaiting_reply: { labelAr: T.awaiting_reply, category: 'waiting', owner: 'requester' },
+    completed: { labelAr: T.completed, category: 'open', owner: 'requester' },
+    returned: { labelAr: T.returned, category: 'open', owner: 'requester' },
+    closed: { labelAr: T.closed, category: 'done', owner: 'none' },
+  },
+  transitions: [
+    t('start', 'بدء المعالجة', ['new'], 'in_progress', DEPT),
+    t('ask_cs', 'طلب معلومات من خدمة العملاء', ['new', 'in_progress'], 'awaiting_reply', DEPT, true),
+    t('complete', 'تسجيل نتيجة المعالجة', ['new', 'in_progress'], 'completed', DEPT, false, ['result']),
+    t('return_misrouted', 'إعادة الطلب: ليس من اختصاص القسم', ['new', 'in_progress'], 'returned', DEPT, true),
+    t('answer', 'الرد على استفسار القسم', ['awaiting_reply'], 'in_progress', CS),
+    t('send_back', 'إعادة إلى القسم لاستكمال المعالجة', ['completed'], 'in_progress', CS, true),
+    t('close', 'إغلاق بعد إفادة العميل', ['completed'], 'closed', CS),
+    t('withdraw', 'سحب التحويل', ['new', 'in_progress', 'awaiting_reply', 'returned'], 'closed', CS, true),
+  ],
+};
+
+export const CS_WORKFLOWS: WorkflowDefinitionInput[] = [CONVERSATION, TRANSFER];

@@ -19,6 +19,9 @@ export const CS_ROLES: RoleDefinition[] = [
     grants: [
       { resource: 'cs.conversations', actions: ['view', 'create', 'edit'], scope: 'department' },
       { resource: 'cs.customers', actions: ['view', 'create'], scope: 'department' },
+      // C2 [CS §6.7, §6.8]: transfers of the department; his own lead referrals.
+      { resource: 'cs.transfers', actions: ['view', 'create', 'edit'], scope: 'department' },
+      { resource: 'cs.leads', actions: ['view', 'create'], scope: 'own' },
       { resource: 'tasks', actions: ['view', 'create', 'edit'], scope: 'own' },
       { resource: 'calendar', actions: ['view', 'create', 'edit'], scope: 'own' },
     ],
@@ -33,6 +36,8 @@ export const CS_ROLES: RoleDefinition[] = [
       { resource: 'cs.conversations', actions: ['view', 'create', 'edit', 'approve'], scope: 'department' },
       { resource: 'cs.customers', actions: ['view', 'create'], scope: 'department' },
       { resource: 'cs.lists', actions: ['view', 'edit'], scope: 'department' },
+      { resource: 'cs.transfers', actions: ['view', 'create', 'edit', 'approve'], scope: 'department' },
+      { resource: 'cs.leads', actions: ['view', 'create'], scope: 'department' },
       { resource: 'tasks', actions: ['view', 'create', 'edit'], scope: 'department' },
       { resource: 'calendar', actions: ['view', 'create', 'edit'], scope: 'department' },
     ],
@@ -44,4 +49,6 @@ export const CS_ROLES: RoleDefinition[] = [
 export const CS_EXECUTIVE_GRANTS: PermissionGrant[] = [
   { resource: 'cs.conversations', actions: ['view'], scope: 'all' },
   { resource: 'cs.customers', actions: ['view'], scope: 'all' },
+  { resource: 'cs.transfers', actions: ['view'], scope: 'all' },
+  { resource: 'cs.leads', actions: ['view'], scope: 'all' },
 ];

@@ -2,7 +2,13 @@ import { Router, type RequestHandler } from 'express';
 import {
   addCsMessageSchema,
   assignCsConversationSchema,
+  assignCsTransferSchema,
   createCsConversationSchema,
+  createCsLeadSchema,
+  createCsTransferSchema,
+  csTransferActionSchema,
+  listCsLeadsQuerySchema,
+  listCsTransfersQuerySchema,
   createCsCustomerSchema,
   csConversationActionSchema,
   csCustomerSearchQuerySchema,
@@ -20,6 +26,8 @@ import { requireAuth } from '../../core/auth/middleware';
 import { authorize } from '../../core/rbac/authorize';
 import * as svc from './service';
 import * as conversations from './conversations.service';
+import * as transfers from './transfers.service';
+import * as leads from './leads.service';
 
 /**
  * Customer Service API [CS §6], mounted at `/api/v1/cs`. `authorize` checks that the caller holds the resource × action
@@ -60,3 +68,17 @@ r.post('/conversations/:id/rating', ...guard('cs.conversations', 'edit'), valida
 r.get('/customers/search', ...guard('cs.customers', 'view'), validate(csCustomerSearchQuerySchema, 'query'), json((req) => svc.searchCustomers(req, req.query as never)));
 r.post('/customers', ...guard('cs.customers', 'create'), validate(createCsCustomerSchema), json((req) => svc.createCustomer(req, req.body), 201));
 r.get('/customers/:id', ...guard('cs.customers', 'view'), json((req) => svc.getCustomerFile(req, req.params.id)));
+
+// ---- C2: transfers to the departments [CS §6.7] — the receiving departments hold no grant: the service decides by the
+// caller's department and the transfer's target, so their routes carry `authed` only -------------------------------
+r.get('/transfers/meta', ...authed, json((req) => transfers.transfersMeta(req)));
+r.get('/transfers/staff', ...authed, json((req) => transfers.receivingStaff(req)));
+r.get('/transfers', ...authed, validate(listCsTransfersQuerySchema, 'query'), json((req) => transfers.listTransfers(req, req.query as never)));
+r.post('/conversations/:id/transfers', ...guard('cs.transfers', 'create'), validate(createCsTransferSchema), json((req) => transfers.createTransfer(req, req.params.id, req.body), 201));
+r.get('/transfers/:id', ...authed, json((req) => transfers.getTransfer(req, req.params.id)));
+r.post('/transfers/:id/actions', ...authed, validate(csTransferActionSchema), json((req) => transfers.transferAction(req, req.params.id, req.body)));
+r.post('/transfers/:id/assign', ...authed, validate(assignCsTransferSchema), json((req) => transfers.assignTransfer(req, req.params.id, req.body.assigneeUserId)));
+
+// ---- C2: leads opened from a conversation and followed by Customer Service [CS §6.8] ---------------------------------
+r.post('/conversations/:id/lead', ...guard('cs.leads', 'create'), validate(createCsLeadSchema), json((req) => leads.createLeadFromConversation(req, req.params.id, req.body), 201));
+r.get('/leads', ...guard('cs.leads', 'view'), validate(listCsLeadsQuerySchema, 'query'), json((req) => leads.listCsLeads(req, req.query as never)));

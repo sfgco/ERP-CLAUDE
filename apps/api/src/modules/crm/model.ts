@@ -170,6 +170,12 @@ const leadSchema = new Schema(
     originType: { type: String },
     originId: { type: Schema.Types.ObjectId, index: true },
     originLabel: { type: String },
+    /** CS §6.8 «المنطقة والمدينة», «نوع الجهة» and the Customer Service conversation the lead came from (DECISIONS §27 Q10). */
+    region: { type: String },
+    city: { type: String },
+    entityType: { type: String },
+    conversationId: { type: Schema.Types.ObjectId, index: true },
+    conversationNumber: { type: String },
     deletedAt: { type: Date },
   },
   { timestamps: true },

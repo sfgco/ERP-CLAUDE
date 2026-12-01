@@ -335,9 +335,18 @@ export async function getConversation(req: AuthedRequest, id: string) {
       assign: r.manager && open,
       link: holds(req, c, r) && open && !c.customerId,
       rate: holds(req, c, r) && (card.state === 'completed' || card.state === 'closed') && !c.rating?.score,
+      transfer: holds(req, c, r) && ['new', 'in_progress', 'awaiting_reply'].includes(card.state),
+      lead: holds(req, c, r) && card.state !== 'closed' && !c.leadId,
     },
     log: await eventsOf('conversation', c._id),
+    ...(await linked(c)),
   };
+}
+/** What other records hang on the conversation; registered by the services that own them (C2). */
+type Linked = (c: Row) => Promise<Record<string, unknown>>;
+let linked: Linked = async () => ({});
+export function setConversationLinks(fn: Linked): void {
+  linked = fn;
 }
 
 // ------------------------------------------------------------------------------------------------

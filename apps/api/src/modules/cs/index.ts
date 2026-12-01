@@ -2,7 +2,10 @@ import { registerRecordAccess } from '../../core/access/registry';
 import { registerJob } from '../../core/jobs/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
 import { registerTaskSourceResolver } from '../../core/tasks/service';
-import { canReadConversation, conversationLabel, runOverdueJob } from './conversations.service';
+import { canReadConversation, conversationLabel, runOverdueJob, setConversationLinks } from './conversations.service';
+import { leadOfConversation } from './leads.service';
+import { transfersOfConversation } from './transfers.service';
+import { canReadTransfer, runTransferOverdueJob, transferLabel } from './transfers.service';
 
 export { CS_EXECUTIVE_GRANTS, CS_ROLES } from './roles';
 export { CS_WORKFLOWS } from './workflows';
@@ -19,4 +22,11 @@ export function registerCsModule(): void {
   registerTaskSourceResolver('cs_conversation', conversationLabel);
   // «الطلبات التي تجاوزت المدة المستهدفة» [CS §6.10]: marked and told once, only when the owner has set the target.
   registerJob('cs.conversations.overdue', (now) => runOverdueJob(now), 'frequent');
+  // C2 [CS §6.7]: files of a transfer open for Customer Service and for the receiving department; tasks link to it;
+  // a transfer past its target date is told once.
+  setConversationLinks(async (c) => ({ transfers: await transfersOfConversation(c._id), lead: await leadOfConversation(c.leadId) }));
+  registerRecordAccess('cs_transfer', (req, id) => canReadTransfer(req, id));
+  registerRecordResolver('cs_transfer', transferLabel);
+  registerTaskSourceResolver('cs_transfer', transferLabel);
+  registerJob('cs.transfers.overdue', (now) => runTransferOverdueJob(now), 'frequent');
 }

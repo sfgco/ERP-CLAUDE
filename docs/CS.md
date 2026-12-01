@@ -17,7 +17,10 @@ Sample logins (password `Sample12345!`, sample data only; **every customer name 
 | `arwa@eayni.local` | موظفة خدمة العملاء | registers conversations, replies, logs calls, opens customer files |
 | `bader@eayni.local` | موظف خدمة العملاء | sees the same inbox; may add to a colleague's conversation but not change its state |
 | `abdullah@eayni.local` | الإدارة التنفيذية | reads conversations and customer files; cannot change them |
-| `sultan@eayni.local` | مدير المبيعات | has no «خدمة العملاء» menu; `/cs/inbox` answers «لا تملك صلاحية» |
+| `sultan@eayni.local` | مدير المبيعات | has no «خدمة العملاء» inbox; C2: «الوارد من خدمة العملاء» and the leads referred by Customer Service |
+| `khalid@eayni.local` | مدير التشغيل | C2: «الوارد من خدمة العملاء» — assigns, records results, returns what is not Operations' |
+| `rashed@eayni.local` | موظف التشغيل | C2: the same queue; takes a transfer, asks Customer Service a question |
+| `ahmed@eayni.local` | مدير التنمية المستدامة | C2: «العملاء المحتملون» of «التنمية» — the lead from the website |
 
 ## Walk — C1 (about 10 minutes)
 
@@ -31,3 +34,14 @@ Sample logins (password `Sample12345!`, sample data only; **every customer name 
 8. **Distribution** — bader opens one of arwa's conversations: he can add a message, the state buttons are not offered. munira → «إسناد إلى موظف»: choosing bader asks «سبب إعادة الإسناد»; both get the notification «أُسندت إليك محادثة عميل»; the log shows who had it and why it moved.
 9. **Target times** — munira → «إعدادات خدمة العملاء» `/cs/settings`: «المدة المستهدفة للرد الأول» and «لمعالجة الطلب» per priority are empty («غير محدد»); the conversation shows «لم تُحدد المدة المستهدفة». Enter 30 and 120 minutes for «عالية», register a high-priority conversation with an arrival time three hours ago: it carries «تأخر الرد الأول», appears under «المتأخرة», and within five minutes arwa and munira get the two late notifications once. Clear the values afterwards (they are the owner's to set — DECISIONS §27 Q6). «ساعات عمل خدمة العملاء»: unticking «الاحتساب بالوقت التقويمي» counts the minutes inside the working days and hours only.
 10. **Permissions** — abdullah opens the inbox and a conversation, no buttons. sultan has no menu group; `/cs/inbox` and `/cs/customers` refuse him. The customer files arwa opened do not appear in Sales' «العملاء» for a rep.
+
+## Walk — C2 (about 10 minutes)
+
+11. **Transfers list** — munira → «التحويلات إلى الأقسام» `/cs/transfers`: five sample transfers — one «جديد» to Operations with a target date, one «بانتظار رد» (Operations asked a question), one «مكتمل» with the result, one «معاد إلى خدمة العملاء» marked «ليس للقسم الصحيح» and withdrawn, and the same request sent to Finance. Filters: department, state («لدى القسم المستلم»), late, mine.
+12. **Transfer a conversation** — arwa opens a conversation she holds → «تحويل إلى قسم»: department (the six of §6.7), «نوع الطلب» from that department's list, «مستوى الأهمية» عالٍ / متوسط / منخفض, «الموعد المستهدف للمعالجة» (optional — no default until the owner's targets), description, files. Saving shows «أُحيل الطلب TRF-… إلى …»; the conversation is «محال لقسم آخر» and lists the transfer; a second transfer is refused while this one is with the department.
+13. **Receiving department** — khalid → «الوارد من خدمة العملاء» `/incoming/cs`: only Operations' transfers. The page shows the customer's name and file number, never the conversation (the conversation link is absent; `/cs/conversations/…` refuses him). «إسناد إلى موظف في القسم» → rashed; rashed → «بدء المعالجة», «طلب معلومات من خدمة العملاء» (arwa is told; her conversation is back to «قيد المعالجة»).
+14. **Answer and result** — arwa on the transfer → «الرد على استفسار القسم» (the conversation is with Operations again). rashed → «تسجيل نتيجة المعالجة» with a file: arwa gets «وصلت نتيجة معالجة طلب محال»; the conversation is «قيد المعالجة» to inform the customer. If the result does not answer the customer: «إعادة إلى القسم لاستكمال المعالجة» with a reason. Otherwise «إغلاق بعد إفادة العميل» — rashed and khalid have no close button.
+15. **Wrong department** — khalid on the invoice transfer → «إعادة الطلب: ليس من اختصاص القسم» with a reason: state «معاد إلى خدمة العملاء» (provisional label), arwa and munira told. arwa transfers the same conversation to Finance and withdraws the returned one. «سحب التحويل» also offers «أُحيل إلى قسم غير مختص» for a mistake Customer Service notices itself.
+16. **Late transfer** — a transfer whose target date has passed carries «تجاوز الموعد المستهدف» and appears under «المتأخرة»; arwa, munira and khalid are told once.
+17. **Lead from a conversation** — arwa on a conversation of type «عميل محتمل» → «تسجيل عميل محتمل»: «القسم المحال إليه» (المبيعات / التنمية المستدامة والشراكات), name, contact, phone and email, region and city, «نوع الجهة» (فرد / شركة / جهة حكومية / جمعية / مؤسسة — provisional), «مصدر العميل» filled from the channel, interest and details. sultan gets «وصول عميل جديد من خدمة العملاء»; ahmed sees the «التنمية» one in his leads inbox. «العملاء المحتملون المحالون» `/cs/leads` shows state, assignee and outcome as Sales or «التنمية» record them; the card on the conversation too.
+18. **A file opened by Customer Service** — when Sales converts a lead about such a file, the file moves to Sales with its history; no second file appears.

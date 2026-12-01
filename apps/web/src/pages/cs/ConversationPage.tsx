@@ -10,9 +10,11 @@ import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
-import { PRIORITY_TONE, useCsMeta, type ActionView, type ConversationFull, type MessageRow } from './_data';
+import { PRIORITY_TONE, TRANSFER_TONE, useCsMeta, type ActionView, type ConversationFull, type MessageRow } from './_data';
 import { Attachments, FilesInput, LogList, Row, StateBadges, useFiles } from './_ui';
 import { CustomerSearch, NewCustomerDialog } from './CustomerPicker';
+import { NewTransferDialog } from './TransfersPages';
+import { NewLeadDialog, leadStateAr } from './LeadsPage';
 
 /**
  * صفحة المحادثة [CS §6.5]: the thread (messages, replies, calls, internal notes), the customer card, the state with its
@@ -37,7 +39,7 @@ export function ConversationPage() {
   const key = ['cs', 'conversation', id];
   const q = useQuery({ queryKey: key, queryFn: () => get<ConversationFull>(`/cs/conversations/${id}`) });
   const [action, setAction] = useState<ActionView>();
-  const [dialog, setDialog] = useState<'edit' | 'assign' | 'link' | 'newCustomer' | 'rate'>();
+  const [dialog, setDialog] = useState<'edit' | 'assign' | 'link' | 'newCustomer' | 'rate' | 'transfer' | 'lead'>();
   const done = (c: ConversationFull) => {
     qc.setQueryData(key, c);
     void qc.invalidateQueries({ queryKey: ['cs'], refetchType: 'none' });
@@ -64,6 +66,16 @@ export function ConversationPage() {
             {c.can.assign && (
               <Button variant="secondary" onClick={() => setDialog('assign')}>
                 {t('cs.conv.assign')}
+              </Button>
+            )}
+            {c.can.transfer && (
+              <Button variant="secondary" onClick={() => setDialog('transfer')}>
+                {t('cs.transfer.new')}
+              </Button>
+            )}
+            {c.can.lead && (
+              <Button variant="secondary" onClick={() => setDialog('lead')}>
+                {t('cs.lead.new')}
               </Button>
             )}
             {c.can.edit && (
@@ -213,6 +225,36 @@ export function ConversationPage() {
               </>
             )}
           </Card>
+          {!!c.transfers.length && (
+            <Card title={t('cs.transfer.title')}>
+              <ul className="divide-y divide-slate-100 text-sm">
+                {c.transfers.map((x) => (
+                  <li key={x._id} className="py-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Link to={`/cs/transfers/${x._id}`} className="font-medium text-brand-700 hover:underline">
+                        {x.toDepartmentAr} — {x.topic}
+                      </Link>
+                      <Badge tone={x.overdue ? 'red' : TRANSFER_TONE[x.state]}>{x.stateAr}</Badge>
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      <span className="tabular">{x.number}</span> · {x.followUpName}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+          {c.lead && (
+            <Card title={t('cs.lead.card')}>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span className="font-medium tabular">{c.lead.number}</span>
+                <Badge tone={c.lead.converted ? 'green' : 'blue'}>{leadStateAr(c.lead.state)}</Badge>
+              </div>
+              <Row label={t('cs.lead.target')}>{t(`cs.referLead.targets.${c.lead.targetDepartment}`, { defaultValue: c.lead.targetDepartment })}</Row>
+              <Row label={t('cs.lead.assignee')}>{c.lead.assigneeName || '—'}</Row>
+              <Row label={t('cs.lead.outcome')}>{c.lead.outcome || '—'}</Row>
+            </Card>
+          )}
           {!!c.earlier.length && (
             <Card title={t('cs.conv.earlier')}>
               <ul className="divide-y divide-slate-100 text-sm">
@@ -239,6 +281,8 @@ export function ConversationPage() {
       {action && <ActionDialog id={id} action={action} onClose={() => setAction(undefined)} onDone={done} />}
       {dialog === 'edit' && <EditDialog c={c} onClose={() => setDialog(undefined)} onDone={done} />}
       {dialog === 'assign' && <AssignDialog c={c} onClose={() => setDialog(undefined)} onDone={done} />}
+      {dialog === 'transfer' && <NewTransferDialog conversation={c} onClose={() => setDialog(undefined)} onDone={() => (setDialog(undefined), void q.refetch(), void qc.invalidateQueries({ queryKey: ['cs', 'transfers'] }))} />}
+      {dialog === 'lead' && <NewLeadDialog conversation={c} types={meta.data?.leadEntityTypes ?? []} onClose={() => setDialog(undefined)} onDone={() => (setDialog(undefined), void q.refetch(), void qc.invalidateQueries({ queryKey: ['cs', 'leads'] }))} />}
       {dialog === 'rate' && <RatingDialog id={id} onClose={() => setDialog(undefined)} onDone={done} />}
       {dialog === 'link' && (
         <Dialog open onClose={() => setDialog(undefined)} title={t('cs.customer.link')}>

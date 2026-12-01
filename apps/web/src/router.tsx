@@ -56,6 +56,8 @@ import { InboxPage } from './pages/cs/InboxPage';
 import { ConversationPage } from './pages/cs/ConversationPage';
 import { CsCustomerPage, CsCustomersPage } from './pages/cs/CustomersPages';
 import { CsSettingsPage } from './pages/cs/CsSettingsPage';
+import { IncomingTransfersPage, TransferPage, TransfersPage } from './pages/cs/TransfersPages';
+import { CsLeadsPage } from './pages/cs/LeadsPage';
 import { RequestsPage } from './pages/sales/requests/RequestsPage';
 import { NewRequestPage } from './pages/sales/requests/NewRequestPage';
 import { RequestDetailPage as SalesRequestDetailPage } from './pages/sales/requests/RequestDetailPage';
@@ -535,6 +537,17 @@ export const router = createBrowserRouter([
               {
                 element: <RequirePermission resource="cs.lists" action="view" />,
                 children: [{ path: '/cs/settings', element: <CsSettingsPage /> }],
+              },
+              // C2 [CS §6.7, §6.8]: the transfer page and «الوارد من خدمة العملاء» serve the receiving departments too — the API decides.
+              { path: '/cs/transfers/:id', element: <TransferPage /> },
+              { path: '/incoming/cs', element: <IncomingTransfersPage /> },
+              {
+                element: <RequirePermission resource="cs.transfers" action="view" />,
+                children: [{ path: '/cs/transfers', element: <TransfersPage /> }],
+              },
+              {
+                element: <RequirePermission resource="cs.leads" action="view" />,
+                children: [{ path: '/cs/leads', element: <CsLeadsPage /> }],
               },
               {
                 element: <RequirePermission resource="holidays" action="edit" />,

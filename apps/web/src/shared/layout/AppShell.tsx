@@ -61,6 +61,7 @@ import {
   HandHeart,
   Headphones,
   Contact,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
@@ -232,12 +233,21 @@ export function AppShell() {
   ];
 
   // Customer Service C1 [CS §6.13]: the department's screens; «إحالة عميل محتمل» stays for whoever the API lets refer.
+  const csTransfers = useQuery({
+    queryKey: ['cs', 'transfers', 'meta'],
+    queryFn: () => get<{ receiving: string | null }>('/cs/transfers/meta'),
+    staleTime: 5 * 60_000,
+  });
   const csItems = [
     { to: '/cs', label: t('nav.csHome'), icon: Headphones, show: can('cs.conversations', 'view') },
     { to: '/cs/inbox', label: t('nav.csInbox'), icon: Inbox, show: can('cs.conversations', 'view') },
+    { to: '/cs/transfers', label: t('nav.csTransfers'), icon: ArrowLeftRight, show: can('cs.transfers', 'view') },
+    { to: '/cs/leads', label: t('nav.csLeads'), icon: UserPlus, show: can('cs.leads', 'view') },
     { to: '/cs/customers', label: t('nav.csCustomers'), icon: Contact, show: can('cs.customers', 'view') },
     { to: '/cs/refer-lead', label: t('nav.referLead'), icon: Send, show: !!crmMeta.data?.canReferLeads && !can('crm.leads', 'view') },
     { to: '/cs/settings', label: t('nav.csSettings'), icon: Settings, show: can('cs.lists', 'view') },
+    // «الأقسام المستلمة» [CS §6.12]: members of a department Customer Service transfers to.
+    { to: '/incoming/cs', label: t('nav.csIncoming'), icon: Inbox, show: !!csTransfers.data?.receiving },
   ];
 
   // Sustainability SU1 [SUS §5, §13]: the department's screens; «الوارد من التنمية المستدامة» for members of Operations.

@@ -1,5 +1,5 @@
 import { Schema, model } from 'mongoose';
-import { CS_CHANNELS, CS_CONVERSATION_STATES, CS_CONVERSATION_TYPES, CS_MESSAGE_KINDS, CS_PRIORITIES } from '@eayni/shared';
+import { CS_CHANNELS, CS_CONVERSATION_STATES, CS_CONVERSATION_TYPES, CS_MESSAGE_KINDS, CS_PRIORITIES, CS_TRANSFER_STATES } from '@eayni/shared';
 
 /**
  * Customer Service collections [CS §6; docs/CS_PLAN.md §3]. Only this module writes them. The customer is the one CRM
@@ -104,3 +104,52 @@ const eventSchema = new Schema(
 );
 eventSchema.index({ recordType: 1, recordId: 1, at: 1 });
 export const CsEvent = model('CsEvent', eventSchema);
+
+/**
+ * التحويل إلى قسم — the thirteen data items of CS §6.7. One Customer Service record that the receiving department works
+ * in a thin stage (DECISIONS §27 Q2); the customer's name is kept for a caller who has no file yet.
+ */
+const transferSchema = new Schema(
+  {
+    number: { type: String, required: true, unique: true },
+    conversationId: { type: oid, ref: 'CsConversation', required: true, index: true },
+    conversationNumber: { type: String, required: true },
+    customerId: { type: oid, ref: 'Customer', index: true },
+    customerName: String,
+    fromDepartmentId: { type: oid, ref: 'Department', required: true },
+    toDepartmentId: { type: oid, ref: 'Department', required: true },
+    toDepartmentCode: { type: String, required: true, index: true },
+    topic: { type: String, required: true },
+    priority: { type: String, enum: CS_PRIORITIES, required: true },
+    description: { type: String, required: true },
+    attachmentIds: { type: [oid], default: [] },
+    /** «الموظف المسؤول عن المتابعة» — a Customer Service user. */
+    followUpUserId: { type: oid, ref: 'User', required: true, index: true },
+    /** Who handles it in the receiving department. */
+    assigneeUserId: { type: oid, ref: 'User', index: true },
+    transferredAt: { type: Date, required: true, index: true },
+    /** «الموعد المستهدف للمعالجة» — a Riyadh day; empty until the agent or the target table gives one. */
+    targetDate: String,
+    // workflow
+    state: { type: String, enum: CS_TRANSFER_STATES, required: true, index: true },
+    stateEnteredAt: { type: Date, required: true },
+    dueAt: Date,
+    closedAt: Date,
+    result: String,
+    resultAt: Date,
+    resultByUserId: { type: oid, ref: 'User' },
+    resultAttachmentIds: { type: [oid], default: [] },
+    question: String,
+    answer: String,
+    sentBackReason: String,
+    /** Sent to the wrong department: returned by it, or withdrawn as such by Customer Service [CS §6.11; Q15]. */
+    misrouted: { reason: String, by: String, byUserId: { type: oid }, at: Date },
+    withdrawn: { type: Boolean, default: false },
+    overdueNotifiedAt: Date,
+    createdByUserId: { type: oid, ref: 'User' },
+    deletedAt: Date,
+  },
+  { timestamps: true },
+);
+transferSchema.index({ toDepartmentCode: 1, state: 1, transferredAt: -1 });
+export const CsTransfer = model('CsTransfer', transferSchema);

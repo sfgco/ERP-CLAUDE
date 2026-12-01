@@ -4,6 +4,8 @@ Rule: nothing is dropped silently. A row that is not built yet names its slice o
 
 Status legend: ✅ built · 🟡 built in part, the row says what is missing · 🔜 planned slice · ⏸ waits for an owner answer or another module.
 
+**Status after C2 (2026-12-01, branch `cs-c2`, not merged):** transfers to the six departments with a thin stage in each one's «الوارد من خدمة العملاء», the result coming back to the conversation, returns as not their own (first-time-right), late transfers, and leads opened from a conversation with the §6.8 fields are built and tested by the API suite; screens not checked in a browser.
+
 **Status after C1 (2026-12-01, branch `cs-c1`, not merged):** the inbox with conversations entered by hand on every channel, messages and calls, states with result and rating, distribution, customer search and files opened by Customer Service, the target-time clock (no value shipped) and the channel adapter seam are built and tested by the API suite; the screens were **not** checked in a browser (the owner walks them at the end).
 
 **Skeleton written 2026-12-01 before any code: every one of the 190 rows was 🔜.** The Implementation and Test columns are filled by the slice that builds the row; the slice named in the Status column is the proposal of the plan and changes with the owner's answers.
@@ -82,7 +84,7 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §6.5 | تفاصيل الطلب — نص المحادثة أو ملخص التواصل | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
 | §6.5 | المرفقات — صور، عقود، فواتير، مستندات | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
 | §6.5 | الموظف المسؤول — موظف خدمة العملاء | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
-| §6.5 | القسم المحال إليه — المبيعات، التنمية، التشغيل، المالية أو غيرها |  |  | 🔜 C2 |
+| §6.5 | القسم المحال إليه — المبيعات، التنمية، التشغيل، المالية أو غيرها | `transferredToCode` while «محال لقسم آخر»; the transfers card on the conversation | `cs-c2.test.ts` «a transfer carries…» | ✅ C2 |
 | §6.5 | الأولوية — عالية، متوسطة، منخفضة | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
 | §6.5 | حالة الطلب — جديد، قيد المعالجة، بانتظار رد، محال لقسم آخر، مكتمل، مغلق | Workflow `cs_conversation` (`workflows.ts`), the six states verbatim; «محال لقسم آخر» is entered by a transfer (C2) | `cs-c1.test.ts` «مكتمل needs the result…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 — «محال لقسم آخر» used from C2 |
 | §6.5 | نتيجة المعالجة — الحل أو الإجراء المتخذ | `resolution`, required by «مكتمل» whatever the workflow configuration says | `cs-c1.test.ts` «مكتمل needs the result…» | ✅ C1 |
@@ -93,7 +95,7 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §6.5 | أنواع المحادثات التي يجب دعمها — طلب خدمة. | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
 | §6.5 | أنواع المحادثات التي يجب دعمها — متابعة طلب سابق. | Type `follow_up` with `previousConversationId` (the earlier conversations of the customer are offered) | `cs-c1.test.ts` «a repeated complaint is a complaint linked to an earlier complaint…» | ✅ C1 |
 | §6.5 | أنواع المحادثات التي يجب دعمها — طلب فاتورة أو عقد أو تقرير. | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
-| §6.5 | أنواع المحادثات التي يجب دعمها — عميل محتمل (Lead). | Type `lead` on the conversation; the lead record itself is opened from it in C2 | `cs-notifications.test.ts` «the lists of CS §6.5…» | 🟡 C1 — the lead record from the conversation C2 |
+| §6.5 | أنواع المحادثات التي يجب دعمها — عميل محتمل (Lead). | Type `lead`; «تسجيل عميل محتمل» from the conversation creates the CRM lead (C2) | `cs-c2.test.ts` «the lead is the CRM record…» | ✅ C2 |
 | §6.5 | أنواع المحادثات التي يجب دعمها — عميل غير مصنف أو تواصل عشوائي. | Type `unclassified`; closed directly with a reason (`dismiss`) | `cs-c1.test.ts` «مكتمل needs the result…» | ✅ C1 |
 
 ## §6.6 قاعدة بيانات العميل وإتاحة المعلومات لخدمة العملاء
@@ -127,62 +129,62 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §6.7 | الهدف — تمكين موظف خدمة العملاء من معالجة الاستفسارات البسيطة مباشرة، وتحويل الطلبات التي تتطلب تدخلاً من قسم آخر مع توضيح أهمية الطلب وسبب التحويل. |  |  | 🔜 C2 |
-| §6.7 | المبيعات — طلبات الأسعار، العقود، الخدمات، فرص العملاء المحتملين |  |  | 🔜 C2 |
-| §6.7 | التنمية المستدامة والشراكات — المبادرات، الشراكات، شهادات الأثر والتدوير |  |  | 🔜 C2 |
-| §6.7 | التشغيل — تأخر الجمع، الزيارات، الحاويات، استلام المواد |  |  | 🔜 C2 |
-| §6.7 | المالية — الفواتير، المدفوعات، المبالغ المستحقة |  |  | 🔜 C2 |
-| §6.7 | التقنية — مشاكل التطبيق، الحسابات، تسجيل الدخول والأعطال |  |  | 🔜 C2 |
-| §6.7 | التسويق — الحملات، التعاونات الإعلامية، الاستفسارات التسويقية |  |  | 🔜 C2 |
-| §6.7 | آلية التحويل — 1. تحديد نوع الطلب والقسم المسؤول. |  |  | 🔜 C2 |
-| §6.7 | آلية التحويل — 2. كتابة وصف واضح للمشكلة أو الخدمة المطلوبة. |  |  | 🔜 C2 |
-| §6.7 | آلية التحويل — 3. تحديد مستوى الأهمية: عالٍ، متوسط، منخفض. |  |  | 🔜 C2 |
-| §6.7 | آلية التحويل — 4. إرفاق المستندات والبيانات ذات العلاقة. |  |  | 🔜 C2 |
-| §6.7 | آلية التحويل — 5. إرسال الطلب للقسم المختص. |  |  | 🔜 C2 |
-| §6.7 | آلية التحويل — 6. إشعار القسم المستلم بوجود طلب جديد. |  |  | 🔜 C2 |
-| §6.7 | آلية التحويل — 7. متابعة حالة الطلب من خدمة العملاء. |  |  | 🔜 C2 |
-| §6.7 | آلية التحويل — 8. استقبال نتيجة المعالجة وإفادة العميل. |  |  | 🔜 C2 |
-| §6.7 | آلية التحويل — 9. إغلاق الطلب بعد التأكد من معالجة المشكلة أو تقديم الإجابة. |  |  | 🔜 C2 |
-| §6.7 | البيانات المطلوبة للتحويل — رقم الطلب. |  |  | 🔜 C2 |
-| §6.7 | البيانات المطلوبة للتحويل — اسم العميل ورقم ملفه. |  |  | 🔜 C2 |
-| §6.7 | البيانات المطلوبة للتحويل — القسم المحيل. |  |  | 🔜 C2 |
-| §6.7 | البيانات المطلوبة للتحويل — القسم المستلم. |  |  | 🔜 C2 |
-| §6.7 | البيانات المطلوبة للتحويل — نوع الطلب. |  |  | 🔜 C2 |
-| §6.7 | البيانات المطلوبة للتحويل — مستوى الأهمية. |  |  | 🔜 C2 |
-| §6.7 | البيانات المطلوبة للتحويل — وصف المشكلة أو المطلوب. |  |  | 🔜 C2 |
-| §6.7 | البيانات المطلوبة للتحويل — المرفقات. |  |  | 🔜 C2 |
-| §6.7 | البيانات المطلوبة للتحويل — الموظف المسؤول عن المتابعة. |  |  | 🔜 C2 |
-| §6.7 | البيانات المطلوبة للتحويل — تاريخ التحويل. |  |  | 🔜 C2 |
-| §6.7 | البيانات المطلوبة للتحويل — الموعد المستهدف للمعالجة. |  |  | 🔜 C2 |
-| §6.7 | البيانات المطلوبة للتحويل — حالة الطلب. |  |  | 🔜 C2 |
-| §6.7 | البيانات المطلوبة للتحويل — نتيجة المعالجة. |  |  | 🔜 C2 |
+| §6.7 | الهدف — تمكين موظف خدمة العملاء من معالجة الاستفسارات البسيطة مباشرة، وتحويل الطلبات التي تتطلب تدخلاً من قسم آخر مع توضيح أهمية الطلب وسبب التحويل. | Simple inquiries are closed on the conversation (C1); «تحويل إلى قسم» on the conversation opens a transfer `TRF-…` (`modules/cs/transfers.service.ts`) with importance and description | `cs-c2.test.ts` «a transfer carries the thirteen data items…» | ✅ C2 |
+| §6.7 | المبيعات — طلبات الأسعار، العقود، الخدمات، فرص العملاء المحتملين | Department `sales` in `cs.transferDepartments`; its topics in `cs.transferTopics` (the §6.7 examples, provisional); the Sales queue «الوارد من خدمة العملاء» `/incoming/cs` | `cs-notifications.test.ts` «C2: transfer states, the six departments…» | ✅ C2 (topics provisional) |
+| §6.7 | التنمية المستدامة والشراكات — المبادرات، الشراكات، شهادات الأثر والتدوير | Department `sustainability`, same mechanism | `cs-notifications.test.ts` «C2: transfer states…» | ✅ C2 (topics provisional) |
+| §6.7 | التشغيل — تأخر الجمع، الزيارات، الحاويات، استلام المواد | Department `ops`: a thin stage on the transfer until the Operations module takes it over through `cs.transfer.created` (OPS §2.1) | `cs-c2.test.ts` «the whole route…» | ✅ C2 — thin stage until the OPS module |
+| §6.7 | المالية — الفواتير، المدفوعات، المبالغ المستحقة | Department `finance`, thin stage | `cs-c2.test.ts` «a wrong department returns the transfer…» | ✅ C2 — thin stage until the FIN module |
+| §6.7 | التقنية — مشاكل التطبيق، الحسابات، تسجيل الدخول والأعطال | Department `it`, thin stage | `cs-notifications.test.ts` «C2: transfer states…» | ✅ C2 — thin stage until the IT module |
+| §6.7 | التسويق — الحملات، التعاونات الإعلامية، الاستفسارات التسويقية | Department `marketing`, thin stage | `cs-notifications.test.ts` «C2: transfer states…» | ✅ C2 |
+| §6.7 | آلية التحويل — 1. تحديد نوع الطلب والقسم المسؤول. | `createCsTransferSchema`: `toDepartment` (one of the six) and `topic` (from the department's list) | `cs-c2.test.ts` «a transfer carries the thirteen data items…» (unknown department / topic → 400) | ✅ C2 |
+| §6.7 | آلية التحويل — 2. كتابة وصف واضح للمشكلة أو الخدمة المطلوبة. | `description` required | `cs-c2.test.ts` «a transfer carries…» (empty description → 400) | ✅ C2 |
+| §6.7 | آلية التحويل — 3. تحديد مستوى الأهمية: عالٍ، متوسط، منخفض. | `priority` with the labels «عالٍ / متوسط / منخفض» (`CS_IMPORTANCE_AR`) | `cs-c2.test.ts` «a transfer carries…» | ✅ C2 |
+| §6.7 | آلية التحويل — 4. إرفاق المستندات والبيانات ذات العلاقة. | `attachmentIds` claimed by the transfer (owner record `cs_transfer`: Customer Service and the receiving department) | `cs-c2.test.ts` «the whole route…» (result file: 200 for both sides, 403 for Sales) | ✅ C2 |
+| §6.7 | آلية التحويل — 5. إرسال الطلب للقسم المختص. | `POST /cs/conversations/:id/transfers`; the conversation becomes «محال لقسم آخر»; one transfer at a time with a department | `cs-c2.test.ts` «a transfer carries…» | ✅ C2 |
+| §6.7 | آلية التحويل — 6. إشعار القسم المستلم بوجود طلب جديد. | Notification `cs.transfer.created` to the members and managers of the receiving department; outbox `cs.transfer.created` | `cs-c2.test.ts` «a transfer carries…» | ✅ C2 |
+| §6.7 | آلية التحويل — 7. متابعة حالة الطلب من خدمة العملاء. | `/cs/transfers` (filters: department, state, with the department, late, mine), the transfers card on the conversation; notifications on every update | `cs-c2.test.ts` «the whole route…» | ✅ C2 |
+| §6.7 | آلية التحويل — 8. استقبال نتيجة المعالجة وإفادة العميل. | The department records «نتيجة المعالجة»; `cs.transfer.result` to the follow-up owner; the conversation returns to «قيد المعالجة» so the agent informs the customer | `cs-c2.test.ts` «the whole route…» | ✅ C2 |
+| §6.7 | آلية التحويل — 9. إغلاق الطلب بعد التأكد من معالجة المشكلة أو تقديم الإجابة. | Only Customer Service closes (`close` allowed to `cs_followup` only, enforced in the service); «إعادة إلى القسم لاستكمال المعالجة» when the result does not answer the customer | `cs-c2.test.ts` «the receiving department sees only its own transfers…»; «the whole route…» | ✅ C2 |
+| §6.7 | البيانات المطلوبة للتحويل — رقم الطلب. | `TRF-YYYY-#####` | `cs-c2.test.ts` «a transfer carries…» | ✅ C2 |
+| §6.7 | البيانات المطلوبة للتحويل — اسم العميل ورقم ملفه. | Field of `CsTransfer` (`modules/cs/model.ts`), shown on `/cs/transfers/:id` and in both lists; the receiving department sees the customer's name and file number only | `cs-c2.test.ts` «a transfer carries the thirteen data items…»; «the receiving department sees only its own transfers…» | ✅ C2 |
+| §6.7 | البيانات المطلوبة للتحويل — القسم المحيل. | Field of `CsTransfer` (`modules/cs/model.ts`), shown on `/cs/transfers/:id` and in both lists; the receiving department sees the customer's name and file number only | `cs-c2.test.ts` «a transfer carries the thirteen data items…»; «the receiving department sees only its own transfers…» | ✅ C2 |
+| §6.7 | البيانات المطلوبة للتحويل — القسم المستلم. | Field of `CsTransfer` (`modules/cs/model.ts`), shown on `/cs/transfers/:id` and in both lists; the receiving department sees the customer's name and file number only | `cs-c2.test.ts` «a transfer carries the thirteen data items…»; «the receiving department sees only its own transfers…» | ✅ C2 |
+| §6.7 | البيانات المطلوبة للتحويل — نوع الطلب. | Field of `CsTransfer` (`modules/cs/model.ts`), shown on `/cs/transfers/:id` and in both lists; the receiving department sees the customer's name and file number only | `cs-c2.test.ts` «a transfer carries the thirteen data items…»; «the receiving department sees only its own transfers…» | ✅ C2 |
+| §6.7 | البيانات المطلوبة للتحويل — مستوى الأهمية. | Field of `CsTransfer` (`modules/cs/model.ts`), shown on `/cs/transfers/:id` and in both lists; the receiving department sees the customer's name and file number only | `cs-c2.test.ts` «a transfer carries the thirteen data items…»; «the receiving department sees only its own transfers…» | ✅ C2 |
+| §6.7 | البيانات المطلوبة للتحويل — وصف المشكلة أو المطلوب. | Field of `CsTransfer` (`modules/cs/model.ts`), shown on `/cs/transfers/:id` and in both lists; the receiving department sees the customer's name and file number only | `cs-c2.test.ts` «a transfer carries the thirteen data items…»; «the receiving department sees only its own transfers…» | ✅ C2 |
+| §6.7 | البيانات المطلوبة للتحويل — المرفقات. | Field of `CsTransfer` (`modules/cs/model.ts`), shown on `/cs/transfers/:id` and in both lists; the receiving department sees the customer's name and file number only | `cs-c2.test.ts` «a transfer carries the thirteen data items…»; «the receiving department sees only its own transfers…» | ✅ C2 |
+| §6.7 | البيانات المطلوبة للتحويل — الموظف المسؤول عن المتابعة. | Field of `CsTransfer` (`modules/cs/model.ts`), shown on `/cs/transfers/:id` and in both lists; the receiving department sees the customer's name and file number only | `cs-c2.test.ts` «a transfer carries the thirteen data items…»; «the receiving department sees only its own transfers…» | ✅ C2 |
+| §6.7 | البيانات المطلوبة للتحويل — تاريخ التحويل. | Field of `CsTransfer` (`modules/cs/model.ts`), shown on `/cs/transfers/:id` and in both lists; the receiving department sees the customer's name and file number only | `cs-c2.test.ts` «a transfer carries the thirteen data items…»; «the receiving department sees only its own transfers…» | ✅ C2 |
+| §6.7 | البيانات المطلوبة للتحويل — الموعد المستهدف للمعالجة. | `targetDate` given by the agent (no default until the owner's target table, Q6); past it the follow-up owner and both managers are told once (job `cs.transfers.overdue`) | `cs-c2.test.ts` «past its target date a transfer is told once…» | ✅ C2 |
+| §6.7 | البيانات المطلوبة للتحويل — حالة الطلب. | Workflow `cs_transfer`: جديد / قيد المعالجة / بانتظار رد / مكتمل / معاد إلى خدمة العملاء (provisional) / مغلق | `cs-c2.test.ts` «the whole route…»; `cs-notifications.test.ts` «C2: transfer states…» | ✅ C2 («معاد إلى خدمة العملاء» provisional, Q12) |
+| §6.7 | البيانات المطلوبة للتحويل — نتيجة المعالجة. | Field of `CsTransfer` (`modules/cs/model.ts`), shown on `/cs/transfers/:id` and in both lists; the receiving department sees the customer's name and file number only | `cs-c2.test.ts` «a transfer carries the thirteen data items…»; «the receiving department sees only its own transfers…» | ✅ C2 |
 
 ## §6.8 إدارة العملاء المحتملين (Leads)
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §6.8 | الهدف — عدم فقدان العملاء والفرص الجديدة الواردة من قنوات التواصل، وتحويلها إلى القسم المسؤول عن استكمال التواصل التجاري أو التنموي. |  |  | 🔜 C2 |
-| §6.8 | آلية العمل — 1. تسجيل العميل المحتمل عند وصول استفسار أو طلب تعاون. |  |  | 🔜 C2 |
-| §6.8 | آلية العمل — 2. تحديد نوع العميل: فرد، شركة، جهة حكومية، جمعية، مؤسسة. |  |  | 🔜 C2 |
-| §6.8 | آلية العمل — 3. تحديد اهتمام العميل أو الخدمة المطلوبة. |  |  | 🔜 C2 |
-| §6.8 | آلية العمل — 4. تحديد مصدر العميل. |  |  | 🔜 C2 |
-| §6.8 | آلية العمل — 5. تحويل العميل المحتمل إلى القسم المختص. |  |  | 🔜 C2 |
-| §6.8 | آلية العمل — 6. متابعة حالة التحويل ومعرفة نتيجة التواصل. |  |  | 🔜 C2 |
-| §6.8 | جهات التحويل — المبيعات: العملاء المهتمون بالخدمات التجارية والعقود وبيع المواد. |  |  | 🔜 C2 |
-| §6.8 | جهات التحويل — التنمية المستدامة والشراكات: الجهات المهتمة بالمبادرات والشراكات والتعاون البيئي. |  |  | 🔜 C2 |
-| §6.8 | البيانات المطلوبة — اسم العميل أو الجهة. |  |  | 🔜 C2 |
-| §6.8 | البيانات المطلوبة — اسم مسؤول التواصل. |  |  | 🔜 C2 |
-| §6.8 | البيانات المطلوبة — رقم الجوال والبريد الإلكتروني. |  |  | 🔜 C2 |
-| §6.8 | البيانات المطلوبة — المنطقة والمدينة. |  |  | 🔜 C2 |
-| §6.8 | البيانات المطلوبة — نوع الجهة. |  |  | 🔜 C2 |
-| §6.8 | البيانات المطلوبة — الخدمة أو مجال الاهتمام. |  |  | 🔜 C2 |
-| §6.8 | البيانات المطلوبة — مصدر العميل. |  |  | 🔜 C2 |
-| §6.8 | البيانات المطلوبة — تفاصيل الاستفسار. |  |  | 🔜 C2 |
-| §6.8 | البيانات المطلوبة — القسم المحال إليه. |  |  | 🔜 C2 |
-| §6.8 | البيانات المطلوبة — الموظف المسؤول. |  |  | 🔜 C2 |
-| §6.8 | البيانات المطلوبة — حالة العميل المحتمل. |  |  | 🔜 C2 |
-| §6.8 | البيانات المطلوبة — نتيجة المتابعة. |  |  | 🔜 C2 |
-| §6.8 | حالات العميل المحتمل — جديد، تم التواصل، محال للقسم المختص، قيد المتابعة، فرصة قائمة، تم تحويله إلى عميل، غير مهتم، مغلق. |  |  | 🔜 C2 |
+| §6.8 | الهدف — عدم فقدان العملاء والفرص الجديدة الواردة من قنوات التواصل، وتحويلها إلى القسم المسؤول عن استكمال التواصل التجاري أو التنموي. | «تسجيل عميل محتمل» on the conversation → the shared CRM lead with the conversation on it; `/cs/leads` follows state and outcome | `cs-c2.test.ts` «the lead is the CRM record with the §6.8 fields…» | ✅ C2 |
+| §6.8 | آلية العمل — 1. تسجيل العميل المحتمل عند وصول استفسار أو طلب تعاون. | `createCsLeadSchema` → `crm.createLead` (fields `region`, `city`, `entityType`, `conversationId` added to the lead); shown on `/cs/leads` | `cs-c2.test.ts` «the lead is the CRM record with the §6.8 fields…» | ✅ C2 |
+| §6.8 | آلية العمل — 2. تحديد نوع العميل: فرد، شركة، جهة حكومية، جمعية، مؤسسة. | `entityType` on the lead from `crm.leadEntityTypes` (the §6.8 list, provisional; the customer keeps the SAL §4.1 list — Q10) | `cs-c2.test.ts` «the lead is the CRM record…» (unknown type → 400) | ✅ C2 (list provisional) |
+| §6.8 | آلية العمل — 3. تحديد اهتمام العميل أو الخدمة المطلوبة. | `createCsLeadSchema` → `crm.createLead` (fields `region`, `city`, `entityType`, `conversationId` added to the lead); shown on `/cs/leads` | `cs-c2.test.ts` «the lead is the CRM record with the §6.8 fields…» | ✅ C2 |
+| §6.8 | آلية العمل — 4. تحديد مصدر العميل. | «مصدر العميل» = the conversation's channel (and platform), set by the server | `cs-c2.test.ts` «the lead is the CRM record…» (channel «منصة اجتماعية — Instagram») | ✅ C2 |
+| §6.8 | آلية العمل — 5. تحويل العميل المحتمل إلى القسم المختص. | `createCsLeadSchema` → `crm.createLead` (fields `region`, `city`, `entityType`, `conversationId` added to the lead); shown on `/cs/leads` | `cs-c2.test.ts` «the lead is the CRM record with the §6.8 fields…» | ✅ C2 |
+| §6.8 | آلية العمل — 6. متابعة حالة التحويل ومعرفة نتيجة التواصل. | `/cs/leads` and the lead card on the conversation: state, assignee and outcome recorded by Sales / «التنمية»; agent → own referrals, manager → the department's | `cs-c2.test.ts` «the lead is the CRM record…» | ✅ C2 |
+| §6.8 | جهات التحويل — المبيعات: العملاء المهتمون بالخدمات التجارية والعقود وبيع المواد. | `targetDepartment: sales`: the Sales managers are told (`crm.lead.referred`) and work it in «العملاء المحتملون»; a lead on a file Customer Service opened hands that file to Sales on conversion (Q9) | `cs-c2.test.ts` «the lead is the CRM record…»; «a lead for «التنمية» reaches its manager…» | ✅ C2 |
+| §6.8 | جهات التحويل — التنمية المستدامة والشراكات: الجهات المهتمة بالمبادرات والشراكات والتعاون البيئي. | `targetDepartment: sustainability`: reaches the «التنمية» leads inbox (`/sustainability/leads`) | `cs-c2.test.ts` «a lead for «التنمية» reaches its manager…» | ✅ C2 |
+| §6.8 | البيانات المطلوبة — اسم العميل أو الجهة. | `createCsLeadSchema` → `crm.createLead` (fields `region`, `city`, `entityType`, `conversationId` added to the lead); shown on `/cs/leads` | `cs-c2.test.ts` «the lead is the CRM record with the §6.8 fields…» | ✅ C2 |
+| §6.8 | البيانات المطلوبة — اسم مسؤول التواصل. | `createCsLeadSchema` → `crm.createLead` (fields `region`, `city`, `entityType`, `conversationId` added to the lead); shown on `/cs/leads` | `cs-c2.test.ts` «the lead is the CRM record with the §6.8 fields…» | ✅ C2 |
+| §6.8 | البيانات المطلوبة — رقم الجوال والبريد الإلكتروني. | `createCsLeadSchema` → `crm.createLead` (fields `region`, `city`, `entityType`, `conversationId` added to the lead); shown on `/cs/leads` | `cs-c2.test.ts` «the lead is the CRM record with the §6.8 fields…» | ✅ C2 |
+| §6.8 | البيانات المطلوبة — المنطقة والمدينة. | `createCsLeadSchema` → `crm.createLead` (fields `region`, `city`, `entityType`, `conversationId` added to the lead); shown on `/cs/leads` | `cs-c2.test.ts` «the lead is the CRM record with the §6.8 fields…» | ✅ C2 |
+| §6.8 | البيانات المطلوبة — نوع الجهة. | `createCsLeadSchema` → `crm.createLead` (fields `region`, `city`, `entityType`, `conversationId` added to the lead); shown on `/cs/leads` | `cs-c2.test.ts` «the lead is the CRM record with the §6.8 fields…» | ✅ C2 |
+| §6.8 | البيانات المطلوبة — الخدمة أو مجال الاهتمام. | `createCsLeadSchema` → `crm.createLead` (fields `region`, `city`, `entityType`, `conversationId` added to the lead); shown on `/cs/leads` | `cs-c2.test.ts` «the lead is the CRM record with the §6.8 fields…» | ✅ C2 |
+| §6.8 | البيانات المطلوبة — مصدر العميل. | `createCsLeadSchema` → `crm.createLead` (fields `region`, `city`, `entityType`, `conversationId` added to the lead); shown on `/cs/leads` | `cs-c2.test.ts` «the lead is the CRM record with the §6.8 fields…» | ✅ C2 |
+| §6.8 | البيانات المطلوبة — تفاصيل الاستفسار. | `createCsLeadSchema` → `crm.createLead` (fields `region`, `city`, `entityType`, `conversationId` added to the lead); shown on `/cs/leads` | `cs-c2.test.ts` «the lead is the CRM record with the §6.8 fields…» | ✅ C2 |
+| §6.8 | البيانات المطلوبة — القسم المحال إليه. | `createCsLeadSchema` → `crm.createLead` (fields `region`, `city`, `entityType`, `conversationId` added to the lead); shown on `/cs/leads` | `cs-c2.test.ts` «the lead is the CRM record with the §6.8 fields…» | ✅ C2 |
+| §6.8 | البيانات المطلوبة — الموظف المسؤول. | `createCsLeadSchema` → `crm.createLead` (fields `region`, `city`, `entityType`, `conversationId` added to the lead); shown on `/cs/leads` | `cs-c2.test.ts` «the lead is the CRM record with the §6.8 fields…» | ✅ C2 |
+| §6.8 | البيانات المطلوبة — حالة العميل المحتمل. | `createCsLeadSchema` → `crm.createLead` (fields `region`, `city`, `entityType`, `conversationId` added to the lead); shown on `/cs/leads` | `cs-c2.test.ts` «the lead is the CRM record with the §6.8 fields…» | ✅ C2 |
+| §6.8 | البيانات المطلوبة — نتيجة المتابعة. | `createCsLeadSchema` → `crm.createLead` (fields `region`, `city`, `entityType`, `conversationId` added to the lead); shown on `/cs/leads` | `cs-c2.test.ts` «the lead is the CRM record with the §6.8 fields…» | ✅ C2 |
+| §6.8 | حالات العميل المحتمل — جديد، تم التواصل، محال للقسم المختص، قيد المتابعة، فرصة قائمة، تم تحويله إلى عميل، غير مهتم، مغلق. | `LEAD_STATES` of the CRM lead (CS §6.8 verbatim, built with Sales); the lead is referred on creation (plan §11 item 4) | `crm.test.ts`; `cs-c2.test.ts` «the lead is the CRM record…» | ✅ C2 |
 
 ## §6.9 إدارة البريد الإلكتروني والاتصالات
 
@@ -234,18 +236,18 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
 | §6.12 | الصلاحيات — مدير خدمة العملاء: إدارة الموظفين والمحادثات والطلبات والتقارير والتحويلات. | Role `cs_manager` (implied by managing the `cs` department): all conversations, assign / reassign, department settings (`cs.lists`) | `cs-c1.test.ts` «the holder or the manager changes a conversation…»; «nothing is late while…» (settings) | 🟡 C1 — reports C4, transfers C2 |
-| §6.12 | الصلاحيات — موظف خدمة العملاء: استقبال المحادثات والرد على العملاء وفتح الطلبات وتحويلها وفق الصلاحيات. | Role `cs_agent` (implied by membership): sees the inbox, registers, replies, takes an unassigned conversation, changes the ones he holds | `cs-c1.test.ts` «members of the department carry the implied roles…» | 🟡 C1 — transferring C2 |
-| §6.12 | الصلاحيات — الأقسام المستلمة: الاطلاع على الطلبات المحالة إليها وتحديث حالة المعالجة وإضافة النتيجة. |  |  | 🔜 C2 |
+| §6.12 | الصلاحيات — موظف خدمة العملاء: استقبال المحادثات والرد على العملاء وفتح الطلبات وتحويلها وفق الصلاحيات. | Role `cs_agent`: inbox, register, reply, take, transfer and refer leads on the conversations he holds | `cs-c1.test.ts`; `cs-c2.test.ts` | ✅ C1 + C2 |
+| §6.12 | الصلاحيات — الأقسام المستلمة: الاطلاع على الطلبات المحالة إليها وتحديث حالة المعالجة وإضافة النتيجة. | Members of a department in `cs.transferDepartments` see the transfers addressed to it (`/incoming/cs`), take or are assigned one, update the state, ask Customer Service, record the result or return it as not theirs; nothing of the conversation is served to them | `cs-c2.test.ts` «the receiving department sees only its own transfers…» | ✅ C2 |
 | §6.12 | الصلاحيات — الإدارة التنفيذية: الاطلاع على التقارير والمؤشرات حسب الصلاحية. |  |  | 🔜 C4 |
 | §6.12 | المتطلبات التقنية — ربط قنوات التواصل المتاحة عبر التكاملات الرسمية. | `channels.ts`: `ChannelAdapter` (verify, parseInbound, send), registry, `channelStatus`; `ingest` idempotent on the provider's message id. No adapter registered | `cs-c1.test.ts` «nothing is connected…»; `cs-notifications.test.ts` (no `registerChannelAdapter({` in shipped code) | 🟡 C1 seams — real integrations wait for providers (Q1) |
 | §6.12 | المتطلبات التقنية — شاشة موحدة للمحادثات. | `/cs/inbox` | `cs-c1.test.ts` «members of the department…» | ✅ C1 |
 | §6.12 | المتطلبات التقنية — ملف موحد للعميل مرتبط بنظام CRM. |  |  | 🔜 C3 |
 | §6.12 | المتطلبات التقنية — دعم البحث عن العميل وربط المحادثات السابقة. | `/cs/customers/search` (phone, customer number, name, contact person); inbox search through the file; «محادثات سابقة للعميل» on the conversation (by file or by phone) | `cs-c1.test.ts` «search by phone, number or name…»; «a repeated complaint…» | ✅ C1 |
 | §6.12 | المتطلبات التقنية — إدارة المرفقات والمستندات. | `core/files` with the owner record `cs_conversation` | `cs-c1.test.ts` «a reply starts the handling…» | ✅ C1 |
-| §6.12 | المتطلبات التقنية — نظام تحويل الطلبات بين الأقسام. |  |  | 🔜 C2 |
-| §6.12 | المتطلبات التقنية — إشعارات تلقائية عند التحويل والتحديث والتأخير. |  |  | 🔜 C2 |
+| §6.12 | المتطلبات التقنية — نظام تحويل الطلبات بين الأقسام. | `modules/cs/transfers.service.ts` + workflow `cs_transfer` | `cs-c2.test.ts` (all) | ✅ C2 |
+| §6.12 | المتطلبات التقنية — إشعارات تلقائية عند التحويل والتحديث والتأخير. | `cs.transfer.created / assigned / updated / result / returned / sent_back / overdue`, `cs.conversation.*_overdue` | `cs-notifications.test.ts`; `cs-c2.test.ts` «past its target date…» | ✅ C2 |
 | §6.12 | المتطلبات التقنية — تحديد صلاحيات مشاركة بيانات العملاء. |  |  | 🔜 C3 |
-| §6.12 | المتطلبات التقنية — حفظ سجل التواصل والتحويلات والإجراءات. | `CsMessage`, `CsEvent`, core stage log and audit on every write | `cs-c1.test.ts` «a reply starts the handling…» (events and stage log) | 🟡 C1 — transfers C2 |
+| §6.12 | المتطلبات التقنية — حفظ سجل التواصل والتحويلات والإجراءات. | `CsMessage`, `CsEvent` (conversation and transfer), core stage log, audit on every write | `cs-c2.test.ts` «the whole route…» (seven stage-log rows, nine log entries) | ✅ C2 |
 | §6.12 | المتطلبات التقنية — دعم تصدير التقارير بصيغتي Excel وPDF. |  |  | 🔜 C4 |
 
 ## §6.13 المخرجات المطلوبة من قسم التقنية
@@ -258,7 +260,7 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §6.13 | 4. شاشة موحدة لربط قنوات التواصل والمحادثات. | `/cs/inbox`, `/cs/conversations/:id`; channel badges «إدخال يدوي — لم يُربط بعد» | `cs-c1.test.ts` (all) | ✅ C1 — by manual entry (Q1) |
 | §6.13 | 5. نظام إدارة الشكاوى والاستفسارات والاقتراحات. | The inbox filtered by type, states, result, rating, repeated-complaint mark; `/cs` counts by type | `cs-c1.test.ts` «مكتمل needs the result…»; «a repeated complaint…» | ✅ C1 |
 | §6.13 | 6. نظام إتاحة بيانات العميل والمرفقات المسموح بمشاركتها. |  |  | 🔜 C3 |
-| §6.13 | 7. نظام تحويل الطلبات إلى الأقسام المختصة. |  |  | 🔜 C2 |
-| §6.13 | 8. نظام إدارة العملاء المحتملين وتحويلهم للمبيعات والتنمية. |  |  | 🔜 C2 |
+| §6.13 | 7. نظام تحويل الطلبات إلى الأقسام المختصة. | `/cs/transfers`, `/cs/transfers/:id`, «تحويل إلى قسم» on the conversation, `/incoming/cs` for the receiving departments | `cs-c2.test.ts` | ✅ C2 |
+| §6.13 | 8. نظام إدارة العملاء المحتملين وتحويلهم للمبيعات والتنمية. | «تسجيل عميل محتمل» on the conversation, `/cs/leads`; `/cs/refer-lead` stays | `cs-c2.test.ts` «the lead is the CRM record…» | ✅ C2 |
 | §6.13 | 9. نظام البريد الإلكتروني والاتصالات. | Calls: logged on the conversation with outcome and follow-up task | `cs-c1.test.ts` «a call is logged…» | 🟡 C1 calls — email C3 |
 | §6.13 | 10. لوحة تحكم ومؤشرات أداء وتقارير خدمة العملاء. |  |  | 🔜 C4 |

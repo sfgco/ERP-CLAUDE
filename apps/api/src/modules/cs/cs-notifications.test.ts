@@ -3,6 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   CS_CHANNEL_AR,
+  CS_IMPORTANCE_AR,
+  CS_PROVISIONAL_TRANSFER_STATES,
+  CS_TRANSFER_STATE_AR,
   CS_CONVERSATION_STATE_AR,
   CS_CONVERSATION_TYPE_AR,
   CS_PRIORITY_AR,
@@ -25,6 +28,13 @@ const TYPES: [string, string][] = [
   ['cs.conversation.assigned', 'توزيع المحادثات على موظفي خدمة العملاء [CS §6.4]'],
   ['cs.conversation.response_overdue', 'الطلبات التي تجاوزت المدة المستهدفة — الرد الأول [CS §6.10]'],
   ['cs.conversation.resolution_overdue', 'الطلبات التي تجاوزت المدة المستهدفة — المعالجة [CS §6.10]'],
+  ['cs.transfer.created', 'إشعار القسم المستلم بوجود طلب جديد [CS §6.7.6]'],
+  ['cs.transfer.assigned', 'الأقسام المستلمة: الاطلاع على الطلبات المحالة إليها [CS §6.12]'],
+  ['cs.transfer.updated', 'إشعارات تلقائية عند التحديث [CS §6.12]'],
+  ['cs.transfer.result', 'استقبال نتيجة المعالجة وإفادة العميل [CS §6.7.8]'],
+  ['cs.transfer.returned', 'نسبة الطلبات المحولة للقسم الصحيح من أول مرة [CS §6.11]'],
+  ['cs.transfer.sent_back', 'الإغلاق بعد التأكد من معالجة المشكلة [CS §6.7.9]'],
+  ['cs.transfer.overdue', 'إشعارات تلقائية عند التأخير [CS §6.12]'],
 ];
 
 const API_SRC = join(__dirname, '..', '..');
@@ -59,6 +69,17 @@ describe('Customer Service notifications and verbatim lists [CS §6.4, §6.5, §
     expect(Object.values(CS_CHANNEL_AR)).toEqual(['واتساب', 'اتصال', 'بريد', 'منصة اجتماعية', 'تطبيق', 'الموقع الإلكتروني']);
     expect(DEFAULT_CS_PLATFORMS).toEqual(['Instagram', 'X', 'Snapchat']);
     expect(locale.cs.conv).toMatchObject({ number: 'رقم المحادثة', subject: 'موضوع المحادثة', details: 'تفاصيل الطلب', channel: 'قناة التواصل', type: 'نوع الطلب', priority: 'الأولوية', assignee: 'الموظف المسؤول', state: 'حالة الطلب', resolution: 'نتيجة المعالجة', rating: 'تقييم الخدمة' });
+  });
+
+  it('C2: transfer states, the six departments of §6.7 and their examples; the lead entity types of §6.8 — provisional lists flagged', () => {
+    expect(Object.values(CS_TRANSFER_STATE_AR)).toEqual(['جديد', 'قيد المعالجة', 'بانتظار رد', 'مكتمل', 'معاد إلى خدمة العملاء', 'مغلق']);
+    expect(CS_PROVISIONAL_TRANSFER_STATES).toEqual(['returned']);
+    expect(Object.values(CS_IMPORTANCE_AR)).toEqual(['عالٍ', 'متوسط', 'منخفض']);
+    expect(SETTING_DEFINITIONS['cs.transferDepartments'].default).toEqual(['sales', 'sustainability', 'ops', 'finance', 'it', 'marketing']);
+    expect(SETTING_DEFINITIONS['cs.transferTopics']).toMatchObject({ provisional: true, default: { ops: ['تأخر الجمع', 'الزيارات', 'الحاويات', 'استلام المواد'], it: ['مشاكل التطبيق', 'الحسابات', 'تسجيل الدخول والأعطال'] } });
+    expect(SETTING_DEFINITIONS['crm.leadEntityTypes']).toMatchObject({ provisional: true, default: ['فرد', 'شركة', 'جهة حكومية', 'جمعية', 'مؤسسة'] });
+    // The customer keeps the SAL §4.1 list (DECISIONS §27 Q10).
+    expect(SETTING_DEFINITIONS['crm.organizationTypes'].default).toEqual(['حكومي', 'خاص', 'عام']);
   });
 
   it('roles, prefixes and what the owner has not given: targets empty, rating threshold provisional, no audio recording', () => {

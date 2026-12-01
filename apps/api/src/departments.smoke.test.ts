@@ -46,8 +46,8 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
   {
     code: 'cs',
     roles: ['employee', 'department_manager'],
-    endpoints: ['/cs/meta', '/cs/home', '/cs/conversations', '/cs/settings', '/cs/customers/search?q=00'],
-    permissions: ['cs.conversations', 'cs.customers', 'cs.lists'],
+    endpoints: ['/cs/meta', '/cs/home', '/cs/conversations', '/cs/settings', '/cs/customers/search?q=00', '/cs/transfers', '/cs/transfers/meta', '/cs/leads'],
+    permissions: ['cs.conversations', 'cs.customers', 'cs.lists', 'cs.transfers', 'cs.leads'],
   },
   {
     code: 'portal',

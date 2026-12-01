@@ -227,6 +227,13 @@ export const createLeadSchema = z.object({
   attachmentIds: z.array(objectIdSchema).max(10).default([]),
   /** When the lead is about an existing customer. */
   customerId: objectIdSchema.optional(),
+  /** CS §6.8 «المنطقة والمدينة», «نوع الجهة» (setting `crm.leadEntityTypes`) — DECISIONS §27 Q10. */
+  region: z.string().trim().max(80).optional(),
+  city: z.string().trim().max(80).optional(),
+  entityType: z.string().trim().max(60).optional(),
+  /** The Customer Service conversation the lead came from [CS §6.8]. */
+  conversationId: objectIdSchema.optional(),
+  conversationNumber: z.string().trim().max(40).optional(),
 });
 export type CreateLeadInput = z.infer<typeof createLeadSchema>;
 
