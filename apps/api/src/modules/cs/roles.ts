@@ -22,6 +22,8 @@ export const CS_ROLES: RoleDefinition[] = [
       // C2 [CS §6.7, §6.8]: transfers of the department; his own lead referrals.
       { resource: 'cs.transfers', actions: ['view', 'create', 'edit'], scope: 'department' },
       { resource: 'cs.leads', actions: ['view', 'create'], scope: 'own' },
+      // C4 [CS §6.2]: the inactive customers and the reactivation requests are read by every agent.
+      { resource: 'cs.reactivation', actions: ['view'], scope: 'department' },
       { resource: 'tasks', actions: ['view', 'create', 'edit'], scope: 'own' },
       { resource: 'calendar', actions: ['view', 'create', 'edit'], scope: 'own' },
     ],
@@ -38,6 +40,12 @@ export const CS_ROLES: RoleDefinition[] = [
       { resource: 'cs.lists', actions: ['view', 'edit'], scope: 'department' },
       { resource: 'cs.transfers', actions: ['view', 'create', 'edit', 'approve'], scope: 'department' },
       { resource: 'cs.leads', actions: ['view', 'create'], scope: 'department' },
+      // C4 [CS §6.10–§6.12]: «مدير خدمة العملاء: … التقارير»; KPI targets; the reactivation request to Marketing.
+      { resource: 'cs.dashboard', actions: ['view'], scope: 'department' },
+      { resource: 'cs.kpi', actions: ['view', 'edit'], scope: 'department' },
+      { resource: 'cs.reports', actions: ['view', 'export'], scope: 'department' },
+      { resource: 'cs.reactivation', actions: ['view', 'create'], scope: 'department' },
+      { resource: 'exports', actions: ['view', 'create'], scope: 'department' },
       { resource: 'tasks', actions: ['view', 'create', 'edit'], scope: 'department' },
       { resource: 'calendar', actions: ['view', 'create', 'edit'], scope: 'department' },
     ],
@@ -51,4 +59,9 @@ export const CS_EXECUTIVE_GRANTS: PermissionGrant[] = [
   { resource: 'cs.customers', actions: ['view'], scope: 'all' },
   { resource: 'cs.transfers', actions: ['view'], scope: 'all' },
   { resource: 'cs.leads', actions: ['view'], scope: 'all' },
+  // «الإدارة التنفيذية: الاطلاع على التقارير والمؤشرات حسب الصلاحية» [CS §6.12].
+  { resource: 'cs.dashboard', actions: ['view'], scope: 'all' },
+  { resource: 'cs.kpi', actions: ['view'], scope: 'all' },
+  { resource: 'cs.reports', actions: ['view', 'export'], scope: 'all' },
+  { resource: 'cs.reactivation', actions: ['view'], scope: 'all' },
 ];

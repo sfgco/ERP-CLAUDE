@@ -17,6 +17,11 @@ import {
   listCsShareLogQuerySchema,
   setCsSegmentSchema,
   contactInputSchema,
+  answerCsReactivationSchema,
+  createCsReactivationSchema,
+  csDashboardQuerySchema,
+  listCsInactiveQuerySchema,
+  setCsTargetSchema,
   createCsCustomerSchema,
   csConversationActionSchema,
   csCustomerSearchQuerySchema,
@@ -37,6 +42,11 @@ import * as conversations from './conversations.service';
 import * as transfers from './transfers.service';
 import * as leads from './leads.service';
 import * as share from './share.service';
+import * as inactivity from './inactivity.service';
+import * as kpi from './kpi.service';
+import { ingest } from './conversations.service';
+import { sandboxAvailable } from './channels';
+import { notFound } from '../../core/http/errors';
 import { z } from 'zod';
 
 /**
@@ -105,3 +115,28 @@ r.post('/transfers/:id/assign', ...authed, validate(assignCsTransferSchema), jso
 // ---- C2: leads opened from a conversation and followed by Customer Service [CS §6.8] ---------------------------------
 r.post('/conversations/:id/lead', ...guard('cs.leads', 'create'), validate(createCsLeadSchema), json((req) => leads.createLeadFromConversation(req, req.params.id, req.body), 201));
 r.get('/leads', ...guard('cs.leads', 'view'), validate(listCsLeadsQuerySchema, 'query'), json((req) => leads.listCsLeads(req, req.query as never)));
+
+// ---- C4: inactive customers and reactivation with Marketing [CS §6.2] — Marketing reaches the requests by department -----
+r.get('/inactive', ...guard('cs.customers', 'view'), validate(listCsInactiveQuerySchema, 'query'), json((req) => inactivity.listInactive(req, req.query as never)));
+r.get('/reactivation', ...authed, json((req) => inactivity.listReactivations(req)));
+r.post('/reactivation', ...guard('cs.reactivation', 'create'), validate(createCsReactivationSchema), json((req) => inactivity.createReactivation(req, req.body), 201));
+r.get('/reactivation/:id', ...authed, json((req) => inactivity.getReactivation(req, req.params.id)));
+r.post('/reactivation/:id/answer', ...authed, validate(answerCsReactivationSchema), json((req) => inactivity.answerReactivation(req, req.params.id, req.body)));
+
+// ---- C4: dashboard, KPIs and targets [CS §6.10, §6.11] ------------------------------------------------------------
+r.get('/dashboard', ...guard('cs.dashboard', 'view'), validate(csDashboardQuerySchema, 'query'), json((req) => kpi.dashboard(req, (req.query as { period?: string }).period)));
+r.get('/kpi', ...guard('cs.kpi', 'view'), validate(csDashboardQuerySchema, 'query'), json((req) => kpi.kpiCards(req, (req.query as { period?: string }).period)));
+r.get('/targets', ...guard('cs.kpi', 'view'), validate(z.object({ kpiCode: z.string().max(60).optional() }).strict(), 'query'), json((req) => kpi.listTargets(req, (req.query as { kpiCode?: string }).kpiCode)));
+r.post('/targets', ...guard('cs.kpi', 'edit'), validate(setCsTargetSchema), json((req) => kpi.setTarget(req, req.body), 201));
+
+// ---- C4: sandbox channel — outside production only, for walking the inbound path without a provider [Q1] -----------
+r.post(
+  '/sandbox/inbound',
+  ...guard('cs.conversations', 'approve'),
+  validate(z.object({ name: z.string().trim().min(1).max(120), phone: z.string().trim().max(20).optional(), body: z.string().trim().min(1).max(4000), threadId: z.string().trim().max(60).optional() }).strict()),
+  json(async (req) => {
+    if (!sandboxAvailable()) throw notFound('المسار غير موجود');
+    const b = req.body as { name: string; phone?: string; body: string; threadId?: string };
+    return ingest({ adapter: 'sandbox', channel: 'whatsapp', threadId: b.threadId ?? b.phone ?? b.name, messageId: `${Date.now()}-${Math.round(performance.now())}`, from: { name: b.name, phone: b.phone }, body: b.body, at: new Date() });
+  }, 201),
+);

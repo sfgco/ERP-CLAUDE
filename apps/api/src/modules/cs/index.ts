@@ -7,6 +7,14 @@ import { leadOfConversation } from './leads.service';
 import { transfersOfConversation } from './transfers.service';
 import { canReadTransfer, runTransferOverdueJob, transferLabel } from './transfers.service';
 
+import { CS_KPIS } from '@eayni/shared';
+import { registerKpiDefinitions } from '../../core/kpi/registry';
+import { isProd } from '../../config';
+import { registerChannelAdapter } from './channels';
+import { SANDBOX_ADAPTER } from './channels.sandbox';
+import { runInactivityJob } from './inactivity.service';
+import { registerCsReports } from './reports';
+
 export { CS_EXECUTIVE_GRANTS, CS_ROLES } from './roles';
 export { CS_WORKFLOWS } from './workflows';
 
@@ -29,4 +37,10 @@ export function registerCsModule(): void {
   registerRecordResolver('cs_transfer', transferLabel);
   registerTaskSourceResolver('cs_transfer', transferLabel);
   registerJob('cs.transfers.overdue', (now) => runTransferOverdueJob(now), 'frequent');
+  // C4 [CS §6.2, §6.10–§6.12]: the daily inactivity scan, the ten KPIs in the core registry, the nine reports.
+  registerJob('cs.customers.inactivity', (now) => runInactivityJob(now), 'daily');
+  registerKpiDefinitions(CS_KPIS.map((k) => ({ code: k.code, nameAr: k.nameAr, unit: k.unit, direction: k.direction, module: 'cs' })));
+  registerCsReports();
+  // The sandbox channel never exists in production.
+  if (!isProd()) registerChannelAdapter(SANDBOX_ADAPTER);
 }

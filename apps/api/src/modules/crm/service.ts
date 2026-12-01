@@ -1670,3 +1670,15 @@ export async function csAddContact(req: AuthedRequest, customerId: string, input
   });
   return { _id: String(doc._id) };
 }
+/** Files whose activity Customer Service follows for inactivity [CS §6.2; Q8]: «عميل نشط» and «عميل متعاون». */
+export async function csFollowedCustomers(): Promise<{ _id: string; partyId: string | null; createdAt: Date; region: string | null; segment: string | null; nameAr: string; number: string }[]> {
+  const rows = await Customer.find({ deletedAt: null, status: { $in: ['active', 'cooperating'] } }).select('_id partyId createdAt region segment nameAr number').lean();
+  return rows.map((c) => ({ _id: String(c._id), partyId: c.partyId ? String(c.partyId) : null, createdAt: (c as { createdAt: Date }).createdAt, region: c.region ?? null, segment: c.segment ?? null, nameAr: c.nameAr, number: c.number }));
+}
+/** New customer files in a window, all departments, for the Customer Service report [CS §6.10 «العملاء الجدد»]. */
+export async function csDepartmentCustomers(q: { from?: string; to?: string; limit: number }) {
+  const range = riyadhDayRange(q.from, q.to);
+  const rows = await Customer.find({ deletedAt: null, ...(range ? { createdAt: range } : {}) }).sort({ createdAt: 1 }).limit(q.limit).lean();
+  const cards = await csCards(rows);
+  return cards.map((c, i) => ({ ...c, segment: (rows[i] as { segment?: string }).segment ?? null }));
+}

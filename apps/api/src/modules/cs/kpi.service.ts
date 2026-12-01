@@ -1,0 +1,135 @@
+import { CS_KPIS, type CsKpiCode, type SetCsTargetInput } from '@eayni/shared';
+import { badRequest, forbidden } from '../../core/http/errors';
+import { actorFrom, type AuthedRequest } from '../../core/http/context';
+import { recordAudit } from '../../core/audit/service';
+import { elapsedShare, kpiStatus, periodBounds, periodDays, riyadhPeriod } from '../../core/kpi/service';
+import { getSetting } from '../../core/settings/service';
+import { csCustomerCounts, csReferredLeadsFilter, countLeads } from '../crm/service';
+import { csDepartmentId, wide } from './access';
+import { loadClock, workingMinutesBetween } from './clock';
+import { conversationFilter } from './conversations.service';
+import { inactiveFilter } from './inactivity.service';
+import { CsConversation, CsInactivity, CsTarget, CsTransfer } from './model';
+import { transferFilter } from './transfers.service';
+
+/**
+ * Customer Service KPIs [CS §6.11] and dashboard [CS §6.10]. Computed on read, never stored, so a card is always live.
+ * Every dashboard figure is counted with the filter builder of the list it opens (card value = list total). Targets are
+ * monthly, append-only versions set by the manager; none is seeded. A figure whose basis does not exist yet (no target
+ * time set, no rating) says so instead of showing zero.
+ */
+type Num = number | null;
+const avg = (xs: number[]): Num => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+const round1 = (x: Num): Num => (x === null ? null : Math.round(x * 10) / 10);
+const pct = (num: number, den: number): Num => (den ? Math.round((num * 1000) / den) / 10 : null);
+
+export async function kpiActuals(period: string): Promise<Record<CsKpiCode, { actual: Num; note?: string; drill?: string }>> {
+  const { from, to } = periodBounds(period);
+  const days = periodDays(period);
+  const departmentId = await csDepartmentId();
+  const clock = await loadClock();
+  const satisfied = (await getSetting('cs.satisfiedFromScore')) as number;
+  const received = await CsConversation.find({ deletedAt: null, receivedAt: { $gte: from, $lt: to } }).select('receivedAt firstResponseAt').lean();
+  const completed = await CsConversation.find({ deletedAt: null, completedAt: { $gte: from, $lt: to } }).select('receivedAt completedAt waitedMs hadResolveTarget resolveDueAt').lean();
+  const rated = await CsConversation.find({ deletedAt: null, 'rating.at': { $gte: from, $lt: to } }).select('rating').lean();
+  const transfers = await CsTransfer.countDocuments({ deletedAt: null, transferredAt: { $gte: from, $lt: to } });
+  const misrouted = await CsTransfer.countDocuments({ deletedAt: null, transferredAt: { $gte: from, $lt: to }, 'misrouted.at': { $exists: true } });
+  const leadWindow = { departmentId, from: days.from, to: days.to };
+  const [referred, converted] = await Promise.all([countLeads(csReferredLeadsFilter(leadWindow)), countLeads(csReferredLeadsFilter({ ...leadWindow, converted: true }))]);
+  const response = received.filter((c) => c.firstResponseAt).map((c) => workingMinutesBetween(c.receivedAt, c.firstResponseAt as Date, clock.hours) / 60);
+  const resolution = completed.map((c) => Math.max(0, workingMinutesBetween(c.receivedAt, c.completedAt as Date, clock.hours) - (c.waitedMs ?? 0) / 60_000) / 60);
+  const targeted = completed.filter((c) => c.hadResolveTarget);
+  const onTime = targeted.filter((c) => c.resolveDueAt && (c.completedAt as Date) <= c.resolveDueAt).length;
+  const scores = rated.map((c) => c.rating?.score as number);
+  return {
+    'cs.response_time': { actual: round1(avg(response)), note: clock.hours ? 'بساعات العمل' : 'بالوقت التقويمي', drill: `/cs/inbox?from=${days.from}&to=${days.to}` },
+    'cs.resolution_time': { actual: round1(avg(resolution)), note: 'دون مدة انتظار رد العميل', drill: `/cs/inbox?state=completed&from=${days.from}&to=${days.to}` },
+    'cs.within_target': { actual: pct(onTime, targeted.length), note: targeted.length ? undefined : 'لم تُحدد المدة المستهدفة', drill: '/cs/inbox?overdue=resolution' },
+    'cs.satisfaction': { actual: pct(scores.filter((s) => s >= satisfied).length, scores.length), note: `${satisfied} من 5 فأعلى (مؤقت)`, drill: `/cs/inbox?rated=true` },
+    'cs.new_customers': { actual: await csCustomerCounts({ createdAt: { $gte: from, $lt: to } }), drill: `/cs/organizations` },
+    'cs.leads_referred': { actual: referred, drill: `/cs/leads?from=${days.from}&to=${days.to}` },
+    'cs.lead_conversion': { actual: pct(converted, referred), drill: `/cs/leads?converted=true&from=${days.from}&to=${days.to}` },
+    'cs.reactivated': { actual: await CsInactivity.countDocuments(inactiveFilter({ reactivatedFrom: days.from, reactivatedTo: days.to })), drill: `/cs/inactive?open=false&reactivatedFrom=${days.from}&reactivatedTo=${days.to}` },
+    'cs.repeat_complaints': { actual: await CsConversation.countDocuments(conversationFilter({ type: 'complaint', repeated: 'true', from: days.from, to: days.to }, '')), drill: `/cs/inbox?type=complaint&repeated=true&from=${days.from}&to=${days.to}` },
+    'cs.first_time_right': { actual: pct(transfers - misrouted, transfers), drill: `/cs/transfers?misrouted=true&from=${days.from}&to=${days.to}` },
+  };
+}
+
+export async function currentTarget(kpiCode: string, period: string): Promise<Num> {
+  return (await CsTarget.findOne({ kpiCode, period }).sort({ version: -1 }).select('value').lean())?.value ?? null;
+}
+export async function kpiCards(req: AuthedRequest, period = riyadhPeriod()) {
+  if (!(await wide(req, 'cs.kpi', 'view'))) throw forbidden('مؤشرات خدمة العملاء');
+  const actuals = await kpiActuals(period);
+  const share = elapsedShare(period);
+  return {
+    period,
+    items: await Promise.all(
+      CS_KPIS.map(async (k) => {
+        const a = actuals[k.code];
+        const target = await currentTarget(k.code, period);
+        const status = kpiStatus(a.actual, target, k.direction);
+        return { ...k, ...a, target, status: status === 'below' && share < 1 && k.unit === 'count' && k.direction === 'higher' ? 'in_progress' : status };
+      }),
+    ),
+  };
+}
+
+export async function setTarget(req: AuthedRequest, input: SetCsTargetInput) {
+  if (!(await wide(req, 'cs.kpi', 'edit'))) throw forbidden('مستهدفات المؤشرات لمدير خدمة العملاء');
+  const last = await CsTarget.findOne({ kpiCode: input.kpiCode, period: input.period }).sort({ version: -1 }).lean();
+  if (last && last.value === input.value) throw badRequest('القيمة مطابقة للمستهدف الحالي');
+  if (last && !input.reason?.trim()) throw badRequest('اكتب سبب تعديل المستهدف', [{ path: 'reason', message: 'سبب التعديل مطلوب' }]);
+  const [doc] = await CsTarget.create([{ kpiCode: input.kpiCode, period: input.period, value: input.value, version: (last?.version ?? 0) + 1, previousValue: last?.value, reason: input.reason?.trim() || undefined, byUserId: req.auth.user._id, byName: req.auth.user.displayNameAr }]);
+  await recordAudit(actorFrom(req), { action: last ? 'update' : 'create', resource: 'cs.kpi', resourceId: String(doc._id), before: last ? { value: last.value } : undefined, after: { kpiCode: input.kpiCode, period: input.period, value: input.value, version: doc.version } });
+  return { _id: String(doc._id), version: doc.version };
+}
+export async function listTargets(req: AuthedRequest, kpiCode?: string) {
+  if (!(await wide(req, 'cs.kpi', 'view'))) throw forbidden();
+  const rows = await CsTarget.find(kpiCode ? { kpiCode } : {}).sort({ period: -1, kpiCode: 1, version: -1 }).limit(500).lean();
+  return { items: rows.map((r) => ({ _id: String(r._id), kpiCode: r.kpiCode, period: r.period, value: r.value, version: r.version, previousValue: r.previousValue ?? null, reason: r.reason ?? '', byName: r.byName ?? '', at: r.at })) };
+}
+
+/** «لوحة التحكم» — the twelve rows of CS §6.10; each card opens the list it counts. */
+export async function dashboard(req: AuthedRequest, period = riyadhPeriod()) {
+  if (!(await wide(req, 'cs.dashboard', 'view'))) throw forbidden('لوحة خدمة العملاء');
+  const { from, to } = periodBounds(period);
+  const d = periodDays(period);
+  const departmentId = await csDepartmentId();
+  const count = (q: Parameters<typeof conversationFilter>[0]) => CsConversation.countDocuments(conversationFilter(q, String(req.auth.user._id)));
+  const actuals = await kpiActuals(period);
+  const [individuals, organizations, newCustomers, incoming, open, complaints, complaintsOpen, transferred, late, leads, inactive] = await Promise.all([
+    csCustomerCounts({ kind: 'individual' }),
+    csCustomerCounts({ kind: 'organization' }),
+    csCustomerCounts({ createdAt: { $gte: from, $lt: to } }),
+    count({ from: d.from, to: d.to }),
+    count({ open: 'true' }),
+    count({ type: 'complaint', from: d.from, to: d.to }),
+    count({ type: 'complaint', open: 'true' }),
+    CsTransfer.countDocuments(transferFilter({ from: d.from, to: d.to }, '')),
+    count({ overdue: 'any' }),
+    countLeads(csReferredLeadsFilter({ departmentId, from: d.from, to: d.to })),
+    CsInactivity.countDocuments(inactiveFilter({ open: 'true' })),
+  ]);
+  const converted = await countLeads(csReferredLeadsFilter({ departmentId, from: d.from, to: d.to, converted: true }));
+  const rated = await CsConversation.find({ deletedAt: null, 'rating.at': { $gte: from, $lt: to } }).select('rating.score').lean();
+  const avgRating = round1(avg(rated.map((c) => c.rating?.score as number)));
+  const targetsSet = Object.values(((await loadClock()).response)).some(Boolean);
+  return {
+    period,
+    cards: [
+      { key: 'customers', labelAr: 'إجمالي العملاء', value: individuals + organizations, detail: { individuals, organizations }, drill: '/cs/organizations' },
+      { key: 'new_customers', labelAr: 'العملاء الجدد', value: newCustomers, drill: '/cs/individuals' },
+      { key: 'incoming', labelAr: 'الطلبات الواردة', value: incoming, drill: `/cs/inbox?from=${d.from}&to=${d.to}` },
+      { key: 'open', labelAr: 'المحادثات المفتوحة', value: open, drill: '/cs/inbox?open=true' },
+      { key: 'complaints', labelAr: 'الشكاوى', value: complaints, detail: { open: complaintsOpen }, drill: `/cs/inbox?type=complaint&from=${d.from}&to=${d.to}` },
+      { key: 'transferred', labelAr: 'الطلبات المحالة', value: transferred, drill: `/cs/transfers?from=${d.from}&to=${d.to}` },
+      { key: 'late', labelAr: 'الطلبات المتأخرة', value: late, note: targetsSet ? undefined : 'لم تُحدد المدة المستهدفة', drill: '/cs/inbox?overdue=any' },
+      { key: 'leads', labelAr: 'العملاء المحتملون', value: leads, drill: `/cs/leads?from=${d.from}&to=${d.to}` },
+      { key: 'lead_conversion', labelAr: 'تحويل العملاء المحتملين', value: converted, detail: { percent: actuals['cs.lead_conversion'].actual }, drill: `/cs/leads?converted=true&from=${d.from}&to=${d.to}` },
+      { key: 'inactive', labelAr: 'العملاء غير النشطين', value: inactive, drill: '/cs/inactive' },
+      { key: 'satisfaction', labelAr: 'رضا العملاء', value: avgRating, unit: 'من 5', note: rated.length ? undefined : 'لا توجد تقييمات في الفترة', drill: '/cs/inbox?rated=true' },
+      { key: 'response_time', labelAr: 'متوسط وقت الاستجابة', value: actuals['cs.response_time'].actual, unit: 'ساعة', note: actuals['cs.response_time'].note, drill: actuals['cs.response_time'].drill },
+    ],
+  };
+}

@@ -28,3 +28,13 @@ export async function certificatesForShare(partyId: unknown) {
   const rows = await SusCertificate.find({ entityId: entity._id }).sort({ issuedAt: -1 }).limit(20).lean();
   return rows.map((c) => ({ _id: String(c._id), number: c.number, kindAr: 'شهادة مبادرة', issuedAt: c.issuedAt, attachmentId: String(c.attachmentId), weightKg: c.weightKg }));
 }
+
+/** The latest receipt of each party's entity — «أوزان مسجلة للعميل» [CS §6.2; DECISIONS §27 Q8]. */
+export async function weightsActivity(partyIds: readonly unknown[]): Promise<{ partyId: string; at: Date }[]> {
+  if (!partyIds.length) return [];
+  const entities = await SusEntity.find({ partyId: { $in: partyIds }, deletedAt: null }).select('_id partyId').lean();
+  if (!entities.length) return [];
+  const byEntity = new Map(entities.map((e) => [String(e._id), String(e.partyId)]));
+  const rows = await SusReceipt.aggregate<{ _id: unknown; at: Date }>([{ $match: { entityId: { $in: entities.map((e) => e._id) }, supersededById: null } }, { $group: { _id: '$entityId', at: { $max: '$at' } } }]);
+  return rows.map((r) => ({ partyId: byEntity.get(String(r._id)) ?? '', at: r.at })).filter((r) => r.partyId);
+}

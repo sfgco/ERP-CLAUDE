@@ -11,6 +11,8 @@ export interface ChannelAdapter {
   name: string;
   channel: CsChannel;
   labelAr: string;
+  /** A non-production test adapter: never counted as a connected channel. */
+  sandbox?: boolean;
   /** Verify the provider's signature over the raw body. */
   verify(headers: Record<string, string | undefined>, rawBody: string): boolean;
   /** Turn a provider payload into messages; an empty list for payloads that carry none (delivery receipts…). */
@@ -27,11 +29,12 @@ export function unregisterChannelAdapter(name: string): void {
   adapters.delete(name);
 }
 export const channelAdapter = (name: string): ChannelAdapter | undefined => adapters.get(name);
+export const sandboxAvailable = (): boolean => !!adapters.get('sandbox')?.sandbox;
 
 /** Per channel: connected through an adapter, or entered by hand. */
 export function channelStatus() {
   return CS_CHANNELS.map((channel) => {
-    const connected = [...adapters.values()].filter((a) => a.channel === channel);
+    const connected = [...adapters.values()].filter((a) => a.channel === channel && !a.sandbox);
     return { channel, labelAr: CS_CHANNEL_AR[channel], connected: connected.length > 0, adapters: connected.map((a) => a.labelAr) };
   });
 }

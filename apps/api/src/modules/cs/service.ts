@@ -3,8 +3,8 @@ import { badRequest, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { getSetting, getSettingMeta, setSetting } from '../../core/settings/service';
 import { createCustomerByCs, csSearchCustomers } from '../crm/service';
-import { csAgents, wide } from './access';
-import { channelStatus } from './channels';
+import { csAgents, departmentCodeOf, wide } from './access';
+import { channelStatus, sandboxAvailable } from './channels';
 import { conversationFilter, listConversations, reach } from './conversations.service';
 import { CsConversation } from './model';
 
@@ -15,6 +15,9 @@ export async function csMeta(req: AuthedRequest) {
   const [customersView, customersCreate, lists] = await Promise.all([wide(req, 'cs.customers', 'view'), wide(req, 'cs.customers', 'create'), wide(req, 'cs.lists', 'edit')]);
   return {
     member: r.agent,
+    // Members of Marketing answer the reactivation requests [CS §6.2 step 7].
+    marketing: (await departmentCodeOf(req)) === 'marketing',
+    sandbox: r.manager && sandboxAvailable(),
     manager: r.manager,
     platforms: r.view ? ((await getSetting('cs.platforms')) as string[]) : [],
     agents: r.view ? await csAgents() : [],

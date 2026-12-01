@@ -15,7 +15,7 @@ import {
   DEFAULT_MKT_PREP_STATUSES,
   DEFAULT_MKT_SHARED_CALENDAR_DEPARTMENTS,
 } from './schemas/marketing';
-import { DEFAULT_CS_SHARE_POLICY, csSharePolicySchema, type CsSharePolicy, DEFAULT_CS_PLATFORMS, DEFAULT_CS_TRANSFER_DEPARTMENTS, DEFAULT_CS_TRANSFER_TOPICS, DEFAULT_LEAD_ENTITY_TYPES, EMPTY_CS_TARGETS, csTransferTopicsSchema, csTargetsSchema, csWorkingHoursSchema, type CsTargets, type CsWorkingHours } from './schemas/cs';
+import { CS_ACTIVITY_KINDS, DEFAULT_CS_SHARE_POLICY, csSharePolicySchema, type CsSharePolicy, DEFAULT_CS_PLATFORMS, DEFAULT_CS_TRANSFER_DEPARTMENTS, DEFAULT_CS_TRANSFER_TOPICS, DEFAULT_LEAD_ENTITY_TYPES, EMPTY_CS_TARGETS, csTransferTopicsSchema, csTargetsSchema, csWorkingHoursSchema, type CsTargets, type CsWorkingHours } from './schemas/cs';
 import { DEFAULT_SUS_REGIONS, DEFAULT_SUS_REVIEW_RECOMMENDATIONS, DEFAULT_SUS_SECTORS } from './schemas/sustainability';
 import { DEFAULT_QUOTE_REJECTION_REASONS } from './schemas/salesPricing';
 import {
@@ -838,6 +838,23 @@ export const SETTING_DEFINITIONS = {
     group: 'cs',
     schema: csSharePolicySchema as unknown as z.ZodType<CsSharePolicy>,
     default: DEFAULT_CS_SHARE_POLICY,
+  }),
+  'cs.inactiveAfterDays': def({
+    key: 'cs.inactiveAfterDays',
+    labelAr: 'مدة عدم النشاط قبل التنبيه (أيام)',
+    descriptionAr: 'تنبيه آلي بالعملاء غير النشطين لأكثر من 60 يوماً [CS §6.2]',
+    group: 'cs',
+    schema: z.number().int().min(7).max(730),
+    default: 60,
+  }),
+  'cs.activityKinds': def({
+    key: 'cs.activityKinds',
+    labelAr: 'ما يُعد نشاطاً للعميل',
+    descriptionAr: 'نشاط تشغيلي أو تجاري فقط؛ الاتصال والشكوى ليسا نشاطاً (DECISIONS §27 Q8)؛ قائمة مؤقتة حتى اعتماد المالك، تُضاف طلبات التطبيق عند وجوده',
+    group: 'cs',
+    schema: z.array(z.enum(CS_ACTIVITY_KINDS)).min(1),
+    default: [...CS_ACTIVITY_KINDS] as (typeof CS_ACTIVITY_KINDS)[number][],
+    provisional: true,
   }),
   'cs.platforms': def({
     key: 'cs.platforms',

@@ -172,6 +172,9 @@ export const NOTIFICATION_TYPES = [
   'cs.transfer.returned', // CS §6.11 «القسم الصحيح من أول مرة»
   'cs.transfer.sent_back', // CS §6.7 step 9
   'cs.transfer.overdue', // CS §6.12 «عند التأخير»
+  'cs.customer.inactive', // CS §6.2 «تنبيه آلي بالعملاء غير النشطين»
+  'cs.reactivation.requested', // CS §6.2 step 7 «بالتنسيق مع التسويق»
+  'cs.reactivation.answered', // CS §6.2 step 7
   'calendar.shared_event.created', // MKT §9 «ظهور المناسبة للأقسام المشاركة»
   'calendar.shared_event.prep_due', // MKT §9 «تاريخ بدء التجهيز»
   'generic',
@@ -339,6 +342,9 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'cs.transfer.returned': 'أعاد القسم طلباً محالاً: ليس من اختصاصه',
   'cs.transfer.sent_back': 'أعادت خدمة العملاء الطلب المحال لاستكمال المعالجة',
   'cs.transfer.overdue': 'طلب محال تجاوز الموعد المستهدف للمعالجة',
+  'cs.customer.inactive': 'عملاء تجاوزوا مدة عدم النشاط',
+  'cs.reactivation.requested': 'طلب حملة لإعادة تنشيط عملاء من خدمة العملاء',
+  'cs.reactivation.answered': 'ردّ التسويق على طلب إعادة التنشيط',
   'calendar.shared_event.created': 'مناسبة جديدة في التقويم المشترك',
   'calendar.shared_event.prep_due': 'حان موعد بدء التجهيز لمناسبة مشتركة',
   generic: 'إشعار',

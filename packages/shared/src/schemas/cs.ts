@@ -192,7 +192,7 @@ export const csWorkingHoursSchema = z
 export type CsWorkingHours = z.infer<typeof csWorkingHoursSchema>;
 
 /** Settings the Customer Service manager edits from the department's own screen. */
-export const CS_MANAGER_SETTINGS = ['cs.transferTopics', 'cs.platforms', 'cs.responseTargetMinutes', 'cs.resolutionTargetMinutes', 'cs.workingHours', 'cs.repeatComplaintDays', 'cs.satisfiedFromScore'] as const;
+export const CS_MANAGER_SETTINGS = ['cs.inactiveAfterDays', 'cs.activityKinds', 'cs.transferTopics', 'cs.platforms', 'cs.responseTargetMinutes', 'cs.resolutionTargetMinutes', 'cs.workingHours', 'cs.repeatComplaintDays', 'cs.satisfiedFromScore'] as const;
 export const setCsSettingSchema = z.object({ value: z.unknown() }).strict();
 
 // ---- Transfers to the departments [CS §6.7; DECISIONS §27 Q2, Q12, Q15] -------------------------------
@@ -380,3 +380,58 @@ export const listCsCustomersQuerySchema = paginationSchema
   .strict();
 export type ListCsCustomersQuery = z.infer<typeof listCsCustomersQuerySchema>;
 export const setCsSegmentSchema = z.object({ segment: z.string().trim().max(40).nullable() }).strict();
+
+// ---- C4: inactive customers, reactivation, KPIs, dashboard, reports [CS §6.2, §6.10, §6.11; Q8, Q17, Q18] ------
+/** «ما يُعد نشاطاً» (DECISIONS §27 Q8): operational and commercial activity only — a call or a complaint is not. */
+export const CS_ACTIVITY_KINDS = ['ops_completed', 'contract_visit', 'weights', 'invoice'] as const;
+export type CsActivityKind = (typeof CS_ACTIVITY_KINDS)[number];
+export const CS_ACTIVITY_KIND_AR: Record<CsActivityKind, string> = {
+  ops_completed: 'استلام أو زيارة مكتملة لدى التشغيل',
+  contract_visit: 'موعد تنفيذ عقد تم',
+  weights: 'أوزان مسجلة للعميل',
+  invoice: 'فاتورة صادرة',
+};
+export const CS_REACTIVATION_STATES = ['sent', 'answered'] as const;
+export const CS_REACTIVATION_STATE_AR: Record<(typeof CS_REACTIVATION_STATES)[number], string> = { sent: 'مرسل إلى التسويق', answered: 'ردّ التسويق' };
+export const listCsInactiveQuerySchema = paginationSchema
+  .extend({ open: z.enum(['true', 'false']).default('true'), region: z.string().trim().max(80).optional(), segment: z.string().trim().max(40).optional(), since: riyadhDaySchema.optional(), reactivatedFrom: riyadhDaySchema.optional(), reactivatedTo: riyadhDaySchema.optional() })
+  .strict();
+export type ListCsInactiveQuery = z.infer<typeof listCsInactiveQuerySchema>;
+export const createCsReactivationSchema = z
+  .object({ region: z.string().trim().max(80).optional(), segment: z.string().trim().max(40).optional(), since: riyadhDaySchema.optional(), note: text(2000) })
+  .strict();
+export type CreateCsReactivationInput = z.infer<typeof createCsReactivationSchema>;
+export const answerCsReactivationSchema = z.object({ campaignId: z.string().trim().min(1).max(40).optional(), note: text(2000) }).strict();
+
+/** The ten KPIs of CS §6.11, in the spec's order. No target is seeded: the manager sets them as versions. */
+export const CS_KPIS = [
+  { code: 'cs.response_time', nameAr: 'متوسط زمن الاستجابة للعميل', unit: 'hours', direction: 'lower' },
+  { code: 'cs.resolution_time', nameAr: 'متوسط زمن إغلاق الشكوى أو الطلب', unit: 'hours', direction: 'lower' },
+  { code: 'cs.within_target', nameAr: 'نسبة الطلبات المغلقة ضمن المدة المستهدفة', unit: 'percent', direction: 'higher' },
+  { code: 'cs.satisfaction', nameAr: 'نسبة رضا العملاء', unit: 'percent', direction: 'higher' },
+  { code: 'cs.new_customers', nameAr: 'عدد العملاء الجدد شهرياً', unit: 'count', direction: 'higher' },
+  { code: 'cs.leads_referred', nameAr: 'عدد العملاء المحتملين المحولين للمبيعات والتنمية', unit: 'count', direction: 'higher' },
+  { code: 'cs.lead_conversion', nameAr: 'نسبة تحويل العملاء المحتملين إلى فرص فعلية', unit: 'percent', direction: 'higher' },
+  { code: 'cs.reactivated', nameAr: 'عدد العملاء غير النشطين الذين تمت إعادة تنشيطهم', unit: 'count', direction: 'higher' },
+  { code: 'cs.repeat_complaints', nameAr: 'عدد الشكاوى المتكررة', unit: 'count', direction: 'lower' },
+  { code: 'cs.first_time_right', nameAr: 'نسبة الطلبات التي تم تحويلها للقسم الصحيح من أول مرة', unit: 'percent', direction: 'higher' },
+] as const;
+export type CsKpiCode = (typeof CS_KPIS)[number]['code'];
+export const csPeriodSchema = z.string().regex(/^\d{4}-\d{2}$/, 'الشهر بصيغة YYYY-MM');
+export const setCsTargetSchema = z.object({ kpiCode: z.enum(CS_KPIS.map((k) => k.code) as [CsKpiCode, ...CsKpiCode[]]), period: csPeriodSchema, value: z.number().min(0).max(1_000_000), reason: z.string().trim().max(1000).optional() }).strict();
+export type SetCsTargetInput = z.infer<typeof setCsTargetSchema>;
+export const csDashboardQuerySchema = z.object({ period: csPeriodSchema.optional() }).strict();
+
+/** «دعم تصدير التقارير بصيغتي Excel وPDF» [CS §6.12] — the nine reports of plan §7.4 (DECISIONS §27 Q17). */
+export const CS_REPORTS = [
+  { resource: 'cs.report.conversations', labelAr: 'تقرير المحادثات والطلبات حسب القناة والنوع والحالة والموظف' },
+  { resource: 'cs.report.complaints', labelAr: 'تقرير الشكاوى وحالاتها' },
+  { resource: 'cs.report.transfers', labelAr: 'تقرير الطلبات المحالة للأقسام' },
+  { resource: 'cs.report.leads', labelAr: 'تقرير العملاء المحتملين المحالين' },
+  { resource: 'cs.report.response_times', labelAr: 'تقرير أزمنة الاستجابة والمعالجة' },
+  { resource: 'cs.report.satisfaction', labelAr: 'تقرير تقييم الخدمة ورضا العملاء' },
+  { resource: 'cs.report.customers', labelAr: 'تقرير العملاء الجدد حسب النوع والشريحة' },
+  { resource: 'cs.report.inactive_customers', labelAr: 'تقرير العملاء غير النشطين وإعادة التنشيط' },
+  { resource: 'cs.report.share_log', labelAr: 'تقرير الاطلاع والتنزيل والإرسال' },
+] as const;
+export const csReportFiltersSchema = z.object({ from: riyadhDaySchema.optional(), to: riyadhDaySchema.optional(), channel: z.enum(CS_CHANNELS).optional(), type: z.enum(CS_CONVERSATION_TYPES).optional(), assignee: objectIdSchema.optional(), department: z.string().trim().max(40).optional() }).passthrough();

@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import { COLLECTION_STATE_AR } from '@eayni/shared';
 import { Invoice } from './invoices.model';
 
@@ -25,4 +26,13 @@ export async function lastInvoiceForShare(customerId: unknown) {
 export async function invoiceFileForShare(customerId: unknown, invoiceId: string): Promise<{ attachmentIds: string[]; number: string } | null> {
   const i = await Invoice.findOne({ _id: invoiceId, customerId, deletedAt: null }).select('number pdfAttachmentId').lean();
   return i ? { number: i.number, attachmentIds: i.pdfAttachmentId ? [String(i.pdfAttachmentId)] : [] } : null;
+}
+
+/** The latest invoice issued to each customer — «فاتورة صادرة» counts as activity [CS §6.2; DECISIONS §27 Q8]. */
+export async function invoiceActivity(customerIds: readonly unknown[]): Promise<{ customerId: string; at: Date; kind: 'invoice' }[]> {
+  if (!customerIds.length) return [];
+  // `aggregate` does not cast like `find`: the ids must be ObjectIds.
+  customerIds = customerIds.map((id) => new Types.ObjectId(String(id)));
+  const rows = await Invoice.aggregate<{ _id: unknown; at: Date }>([{ $match: { customerId: { $in: customerIds }, deletedAt: null } }, { $group: { _id: '$customerId', at: { $max: '$issueDateTime' } } }]);
+  return rows.map((r) => ({ customerId: String(r._id), at: r.at, kind: 'invoice' as const }));
 }

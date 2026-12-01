@@ -180,3 +180,57 @@ const shareLogSchema = new Schema(
 );
 shareLogSchema.index({ customerId: 1, at: -1 });
 export const CsShareLog = model('CsShareLog', shareLogSchema);
+
+/**
+ * فترة عدم نشاط — one row per spell [CS §6.2 «تنبيه آلي بالعملاء غير النشطين لأكثر من 60 يوماً»; DECISIONS §27 Q8]: opened
+ * by the daily scan, closed when activity returns; the source of «العملاء غير النشطين» and «الذين تمت إعادة تنشيطهم».
+ */
+const inactivitySchema = new Schema(
+  {
+    customerId: { type: oid, ref: 'Customer', required: true, index: true },
+    lastActivityAt: { type: Date, required: true },
+    lastActivityKind: String,
+    flaggedAt: { type: Date, required: true, index: true },
+    notifiedAt: Date,
+    reactivationRequestId: { type: oid, ref: 'CsReactivation' },
+    reactivatedAt: { type: Date, index: true },
+    reactivatedBy: String,
+  },
+  { versionKey: false },
+);
+// One open spell per customer.
+inactivitySchema.index({ customerId: 1 }, { unique: true, partialFilterExpression: { reactivatedAt: null } });
+export const CsInactivity = model('CsInactivity', inactivitySchema);
+
+/** طلب حملة إعادة تنشيط إلى التسويق [CS §6.2 step 7; DECISIONS §27 Q18] — no contact data is copied into it. */
+const reactivationSchema = new Schema(
+  {
+    number: { type: String, required: true, unique: true },
+    filter: { region: String, segment: String, since: String },
+    customerIds: { type: [oid], default: [] },
+    note: { type: String, required: true },
+    requestedByUserId: { type: oid, ref: 'User', required: true },
+    state: { type: String, enum: ['sent', 'answered'], default: 'sent', index: true },
+    marketing: { campaignId: String, campaignLabel: String, note: String, byUserId: { type: oid }, at: Date },
+  },
+  { timestamps: true },
+);
+export const CsReactivation = model('CsReactivation', reactivationSchema);
+
+/** Monthly KPI targets — append-only versions [CS §6.11; CLAUDE.md KPI framework]. */
+const targetSchema = new Schema(
+  {
+    kpiCode: { type: String, required: true },
+    period: { type: String, required: true },
+    value: { type: Number, required: true },
+    version: { type: Number, required: true },
+    previousValue: Number,
+    reason: String,
+    byUserId: { type: oid, ref: 'User', required: true },
+    byName: String,
+    at: { type: Date, default: () => new Date() },
+  },
+  { versionKey: false },
+);
+targetSchema.index({ kpiCode: 1, period: 1, version: 1 }, { unique: true });
+export const CsTarget = model('CsTarget', targetSchema);
