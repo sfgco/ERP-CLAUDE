@@ -62,9 +62,9 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
   },
   {
     code: 'ops',
-    routes: ['/ops', '/ops/requests', '/ops/requests/:type/:id', '/ops/settings', '/ops/visits', '/ops/visits/:id', '/ops/field', '/ops/calendar', '/ops/scrap', '/ops/sustainability', '/ops/weights', '/ops/weights/new'],
+    routes: ['/ops', '/ops/requests', '/ops/requests/:type/:id', '/ops/settings', '/ops/visits', '/ops/visits/:id', '/ops/field', '/ops/calendar', '/ops/scrap', '/ops/sustainability', '/ops/weights', '/ops/weights/new', '/ops/containers', '/ops/containers/:id', '/ops/containers/labels', '/ops/c/:token', '/ops/scan', '/ops/vehicles', '/ops/vehicles/:id', '/ops/availability', '/ops/deliveries'],
     // O2: the weights form and the daily report moved here from the Sustainability group (DECISIONS §28 Q19).
-    nav: ['/ops', '/ops/requests', '/ops/settings', '/ops/field', '/ops/visits', '/ops/calendar', '/ops/scrap', '/ops/weights/new', '/ops/weights'],
+    nav: ['/ops', '/ops/requests', '/ops/settings', '/ops/field', '/ops/visits', '/ops/calendar', '/ops/scrap', '/ops/weights/new', '/ops/weights', '/ops/deliveries', '/ops/containers', '/ops/vehicles', '/ops/availability', '/ops/scan'],
     apiMounts: ['/ops'],
     modules: ['registerOpsModule'],
   },

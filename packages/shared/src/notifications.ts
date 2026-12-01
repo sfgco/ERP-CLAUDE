@@ -184,6 +184,8 @@ export const NOTIFICATION_TYPES = [
   'ops.visit.completed', // OPS §2.4 «تحديث نتيجة الزيارة وإشعار القسم صاحب الطلب»
   'ops.visit.not_done', // OPS §2.4 «مع توضيح سبب عدم التنفيذ»
   'ops.visit.late', // OPS §3 «عرض المهام المتأخرة»; Q10 (only when the grace is set)
+  'ops.container.return_due', // OPS §2.3 خامساً 8 «عند استعادة الحاوية» — a rental past its period
+  'ops.vehicle.booked', // OPS §2.3 ثالثاً «جدول المهام والحجوزات» — the driver is told
   'calendar.shared_event.created', // MKT §9 «ظهور المناسبة للأقسام المشاركة»
   'calendar.shared_event.prep_due', // MKT §9 «تاريخ بدء التجهيز»
   'generic',
@@ -363,6 +365,8 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'ops.visit.completed': 'تمت زيارة ميدانية',
   'ops.visit.not_done': 'لم تتم زيارة ميدانية',
   'ops.visit.late': 'زيارة ميدانية متأخرة',
+  'ops.container.return_due': 'حاويات انتهت مدة تأجيرها ولم تُستعد',
+  'ops.vehicle.booked': 'حُجزت مركبة لمهمة تقودها',
   'calendar.shared_event.created': 'مناسبة جديدة في التقويم المشترك',
   'calendar.shared_event.prep_due': 'حان موعد بدء التجهيز لمناسبة مشتركة',
   generic: 'إشعار',

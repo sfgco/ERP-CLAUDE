@@ -70,6 +70,7 @@ import { workflowTypeFor } from './workflows';
 import { Opportunity } from './model';
 import { canAccessOpportunity } from './service';
 import { opsDeskUserIds } from '../ops/people';
+import { containerByNumber } from '../ops/share';
 
 const isManagerScope = (scope: string) => scope === 'department' || scope === 'all';
 const HOLDER_CODE: Record<RequestHolder, string> = {
@@ -1012,10 +1013,13 @@ export async function addInspection(req: AuthedRequest, id: string, input: Renta
       ...(input.receiptProofAttachmentId ? [input.receiptProofAttachmentId] : []),
     ];
     await claimAttachments(files, 'sales_request', id, req.auth.user._id, session);
+    // O3 [DECISIONS §28 plan §11 item 6]: the container number resolves to the Operations registry when it is registered.
+    const registered = input.containerNumber ? await containerByNumber(input.containerNumber) : null;
     const [doc] = await RentalInspection.create(
       [
         {
           ...input,
+          ...(registered ? { containerNumber: registered.number, containerId: registered.id } : {}),
           requestId: r._id,
           byUserId: req.auth.user._id,
           byName: req.auth.user.displayNameAr,

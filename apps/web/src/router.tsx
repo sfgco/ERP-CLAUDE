@@ -98,6 +98,8 @@ import { DailyWeightsPage, WeightsFormPage } from './pages/ops/WeightsPages';
 import { FieldDayPage, VisitPage, VisitsPage } from './pages/ops/VisitsPages';
 import { OpsCalendarPage } from './pages/ops/CalendarPage';
 import { ScrapPage } from './pages/ops/ScrapPage';
+import { ContainerPage, ContainersPage, LabelsPage, QrLandingPage, ScanPage } from './pages/ops/ContainersPages';
+import { AvailabilityPage, DeliveriesPage, VehiclePage, VehiclesPage } from './pages/ops/VehiclesPages';
 import { ImpactPage, SustainabilityDashboardPage, SustainabilityReportsPage, SustainabilityTargetsPage } from './pages/sustainability/ImpactPages';
 import { CertificatesPage, RevenuePage } from './pages/sustainability/OutcomesPages';
 import { AgreementsPage, PartnershipPage, PartnershipsPage } from './pages/sustainability/PartnershipsPages';
@@ -566,6 +568,16 @@ export const router = createBrowserRouter([
               { path: '/ops/field', element: <FieldDayPage /> },
               { path: '/ops/calendar', element: <OpsCalendarPage /> },
               { path: '/ops/scrap', element: <ScrapPage /> },
+              // O3 [OPS §2.3, §8.3–§8.5]
+              { path: '/ops/containers', element: <ContainersPage /> },
+              { path: '/ops/containers/labels', element: <LabelsPage /> },
+              { path: '/ops/containers/:id', element: <ContainerPage /> },
+              { path: '/ops/c/:token', element: <QrLandingPage /> },
+              { path: '/ops/scan', element: <ScanPage /> },
+              { path: '/ops/vehicles', element: <VehiclesPage /> },
+              { path: '/ops/vehicles/:id', element: <VehiclePage /> },
+              { path: '/ops/availability', element: <AvailabilityPage /> },
+              { path: '/ops/deliveries', element: <DeliveriesPage /> },
               // The policy page: Customer Service reads it, the executive and the system admin change it — the API decides.
               { path: '/cs/share-policy', element: <SharePolicyPage /> },
               // C4 [CS §6.2]: reactivation requests — Customer Service follows them, Marketing answers them; the API decides.

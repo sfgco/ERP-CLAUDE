@@ -12,6 +12,7 @@ import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeade
 import { useToast } from '@/shared/ui/Toast';
 import { jobPath, kg, mapsLink, query, useOpsMeta, type Tone } from './_data';
 import { FilesInput, LogList, Row, Stat, WeightLines, toLines, type Picked } from './_ui';
+import { VisitResources } from './VisitResources';
 
 /**
  * «صفحة الزيارات والمهام الميدانية» [OPS §2.4, §8.6] and the field employee's phone screen (DECISIONS §28 Q6, Q7, Q17).
@@ -68,6 +69,7 @@ interface VisitFull extends VisitCard {
   startLocation: { lat?: number; lng?: number; denied?: boolean; at: string } | null;
   finishLocation: { lat?: number; lng?: number; denied?: boolean; at: string } | null;
   sourceNotice: string;
+  vehicle: { vehicleId: string; plate: string; typeLabel: string; from: string; to: string; state: string } | null;
   receipts: Receipt[];
   totalKg: number;
   requireLocation: boolean;
@@ -379,6 +381,7 @@ export function VisitPage() {
             {v.receiptReportAttachmentId && <Photos title={t('ops.visits.receiptReport')} ids={[v.receiptReportAttachmentId]} />}
             {v.proofAttachmentId && <Photos title={t('ops.visits.proof')} ids={[v.proofAttachmentId]} />}
           </Card>
+          <VisitResources v={v} />
           <Card title={t('ops.visits.weightsTitle')}>
             <Stat label={t('ops.weights.total')} value={kg(v.totalKg)} />
             <ul className="mt-2 divide-y divide-slate-100 text-sm">

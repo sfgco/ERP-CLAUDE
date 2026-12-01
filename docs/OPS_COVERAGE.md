@@ -4,6 +4,8 @@ Rule: nothing is dropped silently. A row that is not built yet names its slice o
 
 Status legend: ✅ built · 🟡 built in part, the row says what is missing · 🔜 planned slice · ⏸ waits for an owner answer or another module.
 
+**Status after O3 (2026-12-01, branch `ops-o3`, not merged):** the container registry with QR codes, append-only movements, the Excel starting stock, receipts from suppliers, the delivery and recovery flow on visits, rentals due back, vehicles with bookings, availability by region with other regions nearest first, and the deliveries page are built and tested by the API suite; screens not checked in a browser.
+
 **Status after O2 (2026-12-01, branch `ops-o2`, not merged):** field visits in the seven §2.4 states driving their source records, the field employee's phone screen with location on start and finish, photos and idempotent weights, scrap on visits with Sales' price read-only, the one weights store taken over from Sustainability with its data unchanged, contract dates as visits, the operational calendar and «مهامي» are built and tested by the API suite; screens not checked in a browser.
 
 **Status after O1 (2026-12-01, branch `ops-o1`, not merged):** the three Operations roles, the intake over Sales requests, initiatives, free destruction requests and Customer Service transfers (one row per source, the source's own number and state), Operations actions through the source ports, assignment, site correction, the late-to-schedule rule, settings and teams are built and tested by the API suite; the screens were **not** checked in a browser (the owner walks them).
@@ -23,7 +25,7 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §2.1 | يستقبل قسم التشغيل الطلبات والإشعارات المحالة آلياً من الأقسام التالية | `modules/ops/jobs.service.ts` — the intake index `opsJobs` over the source records, refreshed from the sources on every read (`syncJobs`), one row per source; `/ops/requests` | `ops-o1.test.ts` «one intake over Sales, Sustainability and Customer Service…» | ✅ O1 |
 | §2.1 | المبيعات: إشعارات العقود الجديدة، طلبات بيع السكراب، خدمات الجمع، وتوصيل الحاويات. | Sales requests through `modules/sales/opsPort.ts`; contract schedule dates of the request offered as visits and marked «تم» by the visit (`contractScheduleForRequest`, `markScheduleDoneByVisit`) | `ops-o1.test.ts`; `ops-o2.test.ts` «periodic contracts (Q13)…» | ✅ O1–O2 |
 | §2.1 | التنمية المستدامة والشراكات: طلبات المبادرات، استلام المواد المفروزة، طلبات الإتلاف المجاني، وتوفير الحاويات. | Initiatives and free destruction requests through `modules/sustainability/opsPort.ts` | `ops-o1.test.ts` «Sustainability and Customer Service records…» | 🟡 O1 — «توفير الحاويات» ⏸ SUS §7 غير مفعلة حالياً (plan §11 item 9) |
-| §2.1 | المشتريات: إشعارات استلام الحاويات والمعدات من الموردين. |  |  | 🔜 O3 — recorded by Operations until the Procurement module exists (Q9) |
+| §2.1 | المشتريات: إشعارات استلام الحاويات والمعدات من الموردين. | «استلام من مورد» recorded by the desk (supplier, document, count, numbers) with `received_supplier` movements and the event `ops.stock.received` | `ops-o3.test.ts` «from a supplier (Q9)…» | 🟡 O3 — the automatic hand-off ⏸ the Procurement module (Q9) |
 | §2.1 | خدمة العملاء: طلبات الجمع والاستفسارات التشغيلية المحالة للتنفيذ. | Customer Service transfers to «التشغيل» through `modules/cs/opsPort.ts`; the desk receives them (`transferReach`) | `ops-o1.test.ts` «Sustainability and Customer Service records…», «members are…» | 🟡 O1 — app collection requests ⏸ customer-app decision |
 | §2.1 | بيانات الطلب — رقم الطلب وتاريخ الإحالة. | `number` = the source's own number; `referredAt` = first hand-off to Operations (Sales action log), registration (Sustainability), transfer time (CS) | `ops-o1.test.ts` «one intake…» | ✅ O1 |
 | §2.1 | بيانات الطلب — القسم المحيل والجهة المستفيدة. | `departmentCode` / `departmentAr`, `beneficiary` (customer or entity name) | `ops-o1.test.ts` «one intake…» | ✅ O1 |
@@ -45,7 +47,7 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §2.2 | آلية العمل — 3. تسجيل نوع المادة والكمية والوزن التقديري والموقع. | visit findings (material, estimated quantity and weight) + location on start / finish; an assessment row on the Sales request | `ops-o2.test.ts` «scrap on visits…» | ✅ O2 |
 | §2.2 | آلية العمل — 4. رفع الصور وتقرير المعاينة. | photos before / after with the phone camera, the result of the inspection | `ops-o2.test.ts` «scrap on visits…» | ✅ O2 |
 | §2.2 | آلية العمل — 5. توثيق السعر المتفق عليه بالتنسيق مع المبيعات. | Sales' agreed price shown read-only on the Operations page; Operations cannot set the proposed or agreed price (assessment, `record_assessment`, «رفع مهمة» only repeats Sales' price) — Q2 | `ops-o1.test.ts` «scrap…», `sales-s2.test.ts` «scrap…» | ✅ O1 |
-| §2.2 | آلية العمل — 6. جدولة عملية الجمع والنقل. | a «جمع» visit after Sales' price schedules the pickup (`schedule_pickup`) | `ops-o2.test.ts` «scrap on visits…» | 🟡 O2 — vehicle booking O3 |
+| §2.2 | آلية العمل — 6. جدولة عملية الجمع والنقل. | a «جمع» visit + a vehicle booking for its window | `ops-o2.test.ts` «scrap on visits…», `ops-o3.test.ts` «vehicles…» | ✅ O3 |
 | §2.2 | آلية العمل — 7. تسجيل الوزن الفعلي ومحضر الاستلام والتسليم. | weights on the visit (one store, `origin: ops_module`) + the محضر at finish → `record_collection` with the actual weight | `ops-o2.test.ts` «scrap on visits…» | ✅ O2 |
 | §2.2 | آلية العمل — 8. تحديث حالة الطلب وإشعار المبيعات والمالية باستكمال العملية. | the request becomes «تم الاستلام»; Sales and Finance are told by the Sales workflow (unchanged); the referring side gets «تمت زيارة ميدانية» | `ops-o2.test.ts` «scrap on visits…» | ✅ O2 |
 | §2.2 | البيانات المطلوبة: اسم الجهة، الموقع، نوع المادة، الكمية التقديرية والفعلية، الصور، تاريخ الزيارة، الموظف المسؤول، السعر المتفق عليه، محضر الاستلام، والملاحظات. | the scrap request (Sales) + its visits (date, employee, photos, weights, محضر, notes); the agreed price read-only | `ops-o1.test.ts` «scrap…», `ops-o2.test.ts` «scrap on visits…» | ✅ O2 |
@@ -54,46 +56,46 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §2.3 | إدارة طلبات توصيل الحاويات واستلامها وتوزيعها على الجهات المستفيدة، مع ربط الخدمة بمخزون الحاويات والسيارات المتاحة. |  |  | 🔜 O3 |
-| §2.3 | أولاً: أنواع الحاويات — حاويات عيني المصممة والمجهزة لاستلام الملابس، والمخصصة للجمعيات والجهات الأخرى. |  |  | 🔜 O3 (Q3, provisional list) |
-| §2.3 | أولاً: أنواع الحاويات — حاويات النفايات، مثل الحاويات المطلوبة لمشاريع البناء ومواقع العمل. |  |  | 🔜 O3 (Q3, provisional list) |
-| §2.3 | أولاً: أنواع الحاويات — أنواع أخرى تتم إضافتها وفق احتياجات الجمعية والخدمات المتاحة. |  |  | 🔜 O3 (editable list) |
-| §2.3 | ثانياً: إدارة مخزون الحاويات — إنشاء سجل مركزي لجميع الحاويات الموجودة لدى الجمعية |  |  | 🔜 O3 (starting stock by import — Q3) |
-| §2.3 | ثانياً — رقم الحاوية ورمز QR الخاص بها. |  |  | 🔜 O3 (Q3, Q18) |
-| §2.3 | ثانياً — نوع الحاوية وتصنيفها. |  |  | 🔜 O3 |
-| §2.3 | ثانياً — العدد المتاح. |  |  | 🔜 O3 (computed) |
-| §2.3 | ثانياً — المقاسات والسعة. |  |  | 🔜 O3 |
-| §2.3 | ثانياً — الموقع الحالي للحاوية. |  |  | 🔜 O3 |
-| §2.3 | ثانياً — الحالة: متاحة، محجوزة، تم تسليمها، تحت الصيانة، غير صالحة. |  |  | 🔜 O3 |
-| §2.3 | ثانياً — الجهة المستلمة وموقعها. |  |  | 🔜 O3 |
-| §2.3 | ثانياً — تاريخ التسليم والاستعادة. |  |  | 🔜 O3 |
-| §2.3 | ثانياً — صور الحاوية وملاحظات الحالة. |  |  | 🔜 O3 |
-| §2.3 | ثالثاً: إدارة السيارات المتاحة — إنشاء سجل للسيارات والمركبات المستخدمة في عمليات الجمع والنقل |  |  | 🔜 O3 (Q4) |
-| §2.3 | ثالثاً — رقم المركبة ونوعها. |  |  | 🔜 O3 (vehicle types list empty until the owner gives it) |
-| §2.3 | ثالثاً — نوع الخدمة المناسبة لها. |  |  | 🔜 O3 |
-| §2.3 | ثالثاً — الحمولة أو السعة. |  |  | 🔜 O3 |
-| §2.3 | ثالثاً — الفرع أو الموقع التابع لها. |  |  | 🔜 O3 |
-| §2.3 | ثالثاً — المنطقة والمدينة المتاحة للعمل فيها. |  |  | 🔜 O3 (Q5) |
-| §2.3 | ثالثاً — حالة المركبة: متاحة، في مهمة، تحت الصيانة، غير متاحة. |  |  | 🔜 O3 |
-| §2.3 | ثالثاً — السائق أو الموظف المسؤول. |  |  | 🔜 O3 |
-| §2.3 | ثالثاً — جدول المهام والحجوزات. |  |  | 🔜 O3 |
-| §2.3 | رابعاً: تحديد التوفر حسب المنطقة — يتيح النظام تحديد الحاويات والسيارات المتاحة داخل المملكة العربية السعودية، من خلال اختيار |  |  | 🔜 O3 (Q5) |
-| §2.3 | رابعاً — المنطقة الإدارية. |  |  | 🔜 O3 |
-| §2.3 | رابعاً — المدينة أو المحافظة. |  |  | 🔜 O3 (city list empty until the owner gives it — Q5) |
-| §2.3 | رابعاً — الموقع أو العنوان. |  |  | 🔜 O3 |
-| §2.3 | رابعاً — نوع الحاوية المطلوبة. |  |  | 🔜 O3 |
-| §2.3 | رابعاً — العدد المطلوب. |  |  | 🔜 O3 |
-| §2.3 | رابعاً — نوع السيارة المناسبة للخدمة. |  |  | 🔜 O3 |
-| §2.3 | رابعاً — موعد التوصيل أو الجمع. |  |  | 🔜 O3 |
-| §2.3 | رابعاً — يعرض النظام الموارد المتاحة في المنطقة المحددة، مع إمكانية معرفة الموارد الموجودة في مناطق أخرى وتحديد إمكانية نقلها أو تخصيصها للطلب. |  |  | 🔜 O3 (Q5) |
-| §2.3 | خامساً: آلية تنفيذ التوصيل — 1. استقبال طلب التوصيل من المبيعات أو التنمية المستدامة. |  |  | 🔜 O1 (intake), O3 (delivery) — Sustainability's container requests ⏸ SUS §7 |
-| §2.3 | خامساً — 2. تحديد نوع الحاوية والعدد والموقع. |  |  | 🔜 O3 |
-| §2.3 | خامساً — 3. التحقق من توفر الحاويات والسيارات المناسبة. |  |  | 🔜 O3 |
-| §2.3 | خامساً — 4. تخصيص الحاوية والمركبة والموظف المسؤول. |  |  | 🔜 O3 |
-| §2.3 | خامساً — 5. تحديد موعد التوصيل وإشعار القسم المحيل. |  |  | 🔜 O3 |
-| §2.3 | خامساً — 6. توثيق التسليم بالصور وتأكيد الاستلام. |  |  | 🔜 O3 |
-| §2.3 | خامساً — 7. تحديث موقع الحاوية وحالتها في النظام. |  |  | 🔜 O3 |
-| §2.3 | خامساً — 8. عند استعادة الحاوية، يتم تسجيل تاريخ الاستعادة وحالتها وموقع تخزينها الجديد. |  |  | 🔜 O3 |
+| §2.3 | إدارة طلبات توصيل الحاويات واستلامها وتوزيعها على الجهات المستفيدة، مع ربط الخدمة بمخزون الحاويات والسيارات المتاحة. | `/ops/deliveries`; reservations, deliveries and recoveries on visits; availability | `ops-o3.test.ts` «the delivery flow…» | ✅ O3 |
+| §2.3 | أولاً: أنواع الحاويات — حاويات عيني المصممة والمجهزة لاستلام الملابس، والمخصصة للجمعيات والجهات الأخرى. | `ops.containerTypes` default (provisional) | `ops-notifications.test.ts` «O3…» | ✅ O3 (provisional) |
+| §2.3 | أولاً: أنواع الحاويات — حاويات النفايات، مثل الحاويات المطلوبة لمشاريع البناء ومواقع العمل. | `ops.containerTypes` default (provisional) | `ops-notifications.test.ts` «O3…» | ✅ O3 (provisional) |
+| §2.3 | أولاً: أنواع الحاويات — أنواع أخرى تتم إضافتها وفق احتياجات الجمعية والخدمات المتاحة. | the manager edits the list on `/ops/settings` | `ops-o1.test.ts` «settings and teams…» | ✅ O3 |
+| §2.3 | ثانياً: إدارة مخزون الحاويات — إنشاء سجل مركزي لجميع الحاويات الموجودة لدى الجمعية | `opsContainers`, `/ops/containers`; starting stock by Excel import with a dry run | `ops-o3.test.ts` «the registry…», «starting stock by Excel…» | ✅ O3 |
+| §2.3 | ثانياً — رقم الحاوية ورمز QR الخاص بها. | `CON-#####` or the painted number; QR of an opaque URL; labels sheet; scanner | `ops-o3.test.ts` «the registry…» | ✅ O3 |
+| §2.3 | ثانياً — نوع الحاوية وتصنيفها. | `typeLabel` from the list | `ops-o3.test.ts` «the registry…» | ✅ O3 |
+| §2.3 | ثانياً — العدد المتاح. | computed per type, status and region (`containerCounts`) | `ops-o3.test.ts` «starting stock by Excel…» | ✅ O3 |
+| §2.3 | ثانياً — المقاسات والسعة. | `size`, `capacity {value, unit}` | `ops-o3.test.ts` «the registry…» | ✅ O3 |
+| §2.3 | ثانياً — الموقع الحالي للحاوية. | `location` (site of the org chart or region / city / address, coordinates) from the last movement | `ops-o3.test.ts` «the delivery flow…» | ✅ O3 |
+| §2.3 | ثانياً — الحالة: متاحة، محجوزة، تم تسليمها، تحت الصيانة، غير صالحة. | `OPS_CONTAINER_STATUSES` verbatim; changed only by a movement | `ops-notifications.test.ts` «O3…», `ops-o3.test.ts` | ✅ O3 |
+| §2.3 | ثانياً — الجهة المستلمة وموقعها. | `holder` (the request's beneficiary and number) and the place on delivery | `ops-o3.test.ts` «the delivery flow…» | ✅ O3 |
+| §2.3 | ثانياً — تاريخ التسليم والاستعادة. | `deliveredAt`, `expectedReturnAt` (rental), `returnedAt`; due-back notice | `ops-o3.test.ts` «the delivery flow…» | ✅ O3 |
+| §2.3 | ثانياً — صور الحاوية وملاحظات الحالة. | `photoIds`, `conditionNote`; photos and condition on movements | `ops-o3.test.ts` «the delivery flow…» | ✅ O3 |
+| §2.3 | ثالثاً: إدارة السيارات المتاحة — إنشاء سجل للسيارات والمركبات المستخدمة في عمليات الجمع والنقل | `opsVehicles`, `/ops/vehicles` | `ops-o3.test.ts` «vehicles…» | ✅ O3 |
+| §2.3 | ثالثاً — رقم المركبة ونوعها. | `plate` (unique), `typeLabel` (list empty — typed meanwhile, Q4) | `ops-o3.test.ts` «vehicles…» | ✅ O3 |
+| §2.3 | ثالثاً — نوع الخدمة المناسبة لها. | `serviceTypes` | `ops-o3.test.ts` «vehicles…» | ✅ O3 |
+| §2.3 | ثالثاً — الحمولة أو السعة. | `capacity {value, unit}` | `ops-o3.test.ts` «vehicles…» | ✅ O3 |
+| §2.3 | ثالثاً — الفرع أو الموقع التابع لها. | `homeSiteId` (org site) → region and city | `ops-o3.test.ts` «vehicles…» | ✅ O3 |
+| §2.3 | ثالثاً — المنطقة والمدينة المتاحة للعمل فيها. | `serviceAreas` | `ops-o3.test.ts` «availability…» | ✅ O3 |
+| §2.3 | ثالثاً — حالة المركبة: متاحة، في مهمة، تحت الصيانة، غير متاحة. | verbatim; «في مهمة» from a running booking; reasons | `ops-o3.test.ts` «vehicles…», `ops-notifications.test.ts` «O3…» | ✅ O3 |
+| §2.3 | ثالثاً — السائق أو الموظف المسؤول. | `driverUserId` (active employee); told of a booking | `ops-o3.test.ts` «vehicles…» | ✅ O3 |
+| §2.3 | ثالثاً — جدول المهام والحجوزات. | `opsVehicleBookings` (no overlap), linked to visits and following them | `ops-o3.test.ts` «vehicles…» | ✅ O3 |
+| §2.3 | رابعاً: تحديد التوفر حسب المنطقة — يتيح النظام تحديد الحاويات والسيارات المتاحة داخل المملكة العربية السعودية، من خلال اختيار | `/ops/availability` | `ops-o3.test.ts` «availability…» | ✅ O3 |
+| §2.3 | رابعاً — المنطقة الإدارية. | required, from the 13-region list | `ops-o3.test.ts` «availability…» | ✅ O3 |
+| §2.3 | رابعاً — المدينة أو المحافظة. | optional; counts by city | `ops-o3.test.ts` «availability…» | 🟡 O3 — city list empty until the owner gives it (Q5) |
+| §2.3 | رابعاً — الموقع أو العنوان. | address and coordinates for the distance | `ops-o3.test.ts` «availability…» | ✅ O3 |
+| §2.3 | رابعاً — نوع الحاوية المطلوبة. | `typeLabel` filter | `ops-o3.test.ts` «availability…» | ✅ O3 |
+| §2.3 | رابعاً — العدد المطلوب. | `count` → enough / not enough | `ops-o3.test.ts` «availability…» | ✅ O3 |
+| §2.3 | رابعاً — نوع السيارة المناسبة للخدمة. | `vehicleType` filter | `ops-o3.test.ts` «availability…» | ✅ O3 |
+| §2.3 | رابعاً — موعد التوصيل أو الجمع. | `at` + window: vehicles without a booking then | `ops-o3.test.ts` «availability…» | ✅ O3 |
+| §2.3 | رابعاً — يعرض النظام الموارد المتاحة في المنطقة المحددة، مع إمكانية معرفة الموارد الموجودة في مناطق أخرى وتحديد إمكانية نقلها أو تخصيصها للطلب. | other regions grouped, nearest first by straight-line distance; moving = a movement or a booking (Q5) | `ops-o3.test.ts` «availability…» | ✅ O3 |
+| §2.3 | خامساً: آلية تنفيذ التوصيل — 1. استقبال طلب التوصيل من المبيعات أو التنمية المستدامة. | rental / container-sale / cleaning requests in the intake and on `/ops/deliveries` | `ops-o3.test.ts` «the delivery flow…» | 🟡 O3 — Sustainability's container requests ⏸ SUS §7 غير مفعلة حالياً |
+| §2.3 | خامساً — 2. تحديد نوع الحاوية والعدد والموقع. | from the request's data and site | `ops-o3.test.ts` «the delivery flow…» | ✅ O3 |
+| §2.3 | خامساً — 3. التحقق من توفر الحاويات والسيارات المناسبة. | `/ops/availability` | `ops-o3.test.ts` «availability…» | ✅ O3 |
+| §2.3 | خامساً — 4. تخصيص الحاوية والمركبة والموظف المسؤول. | reserve containers on the visit, book a vehicle, assign the people | `ops-o3.test.ts` «the delivery flow…» | ✅ O3 |
+| §2.3 | خامساً — 5. تحديد موعد التوصيل وإشعار القسم المحيل. | the «تسليم» visit schedules the request (the referring side sees «مجدول») | `ops-o2.test.ts` | ✅ O3 |
+| §2.3 | خامساً — 6. توثيق التسليم بالصور وتأكيد الاستلام. | photos and the proof of receipt to finish a «تسليم» visit | `ops-o3.test.ts` «the delivery flow…» | ✅ O3 |
+| §2.3 | خامساً — 7. تحديث موقع الحاوية وحالتها في النظام. | finishing delivers the reserved containers (status, holder, place, dates) | `ops-o3.test.ts` «the delivery flow…» | ✅ O3 |
+| §2.3 | خامساً — 8. عند استعادة الحاوية، يتم تسجيل تاريخ الاستعادة وحالتها وموقع تخزينها الجديد. | «استعادة» on a «استلام» visit: date, condition, new storage place | `ops-o3.test.ts` «the delivery flow…» | ✅ O3 |
 
 ## §2.4 خدمة الزيارات الميدانية
 
@@ -136,9 +138,9 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §4 | المبيعات: استقبال العقود والطلبات وجدولة خدمات الجمع وبيع السكراب وتوصيل الحاويات. | intake, visits, scrap, contract dates | `ops-o1.test.ts`, `ops-o2.test.ts` | 🟡 O2 — container deliveries O3 |
+| §4 | المبيعات: استقبال العقود والطلبات وجدولة خدمات الجمع وبيع السكراب وتوصيل الحاويات. | intake, visits, scrap, contract dates, container deliveries | `ops-o1/o2/o3.test.ts` | ✅ O3 |
 | §4 | التنمية المستدامة: تنفيذ المبادرات والزيارات واستلام المواد المفروزة وتسجيل الأوزان. | initiatives and destruction requests through their port; visits record weights in the one store; completion on those receipts | `ops-o2.test.ts` «an initiative is completed on the weights its visit recorded…» | ✅ O2 |
-| §4 | المشتريات: استلام الحاويات والمعدات من الموردين وتحديث المخزون. |  |  | 🔜 O3 — recorded by Operations; ⏸ the Procurement module for the automatic hand-off (Q9) |
+| §4 | المشتريات: استلام الحاويات والمعدات من الموردين وتحديث المخزون. | «استلام من مورد» | `ops-o3.test.ts` «from a supplier (Q9)…» | 🟡 O3 — ⏸ the Procurement module for the automatic hand-off (Q9) |
 | §4 | المالية: إشعارها بالعمليات المنفذة والأوزان والمستندات المرتبطة بالفواتير والتحصيل والتكاليف. |  |  | 🔜 O4 — in-app notices; ⏸ the Finance module for its own screens (Q9); costs ⏸ Finance phase 1 |
 | §4 | خدمة العملاء: استقبال طلبات الجمع والخدمات ومتابعة تنفيذها. |  |  | 🔜 O1 (Q14) |
 
@@ -179,7 +181,7 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §7 | الأقسام المرتبطة: إنشاء الطلبات ومتابعة حالتها دون تعديل البيانات التشغيلية المعتمدة. | they read the state on their pages; no write path to visits or weights; the Operations page refuses them | `ops-o1.test.ts`, `ops-o2.test.ts` | ✅ O2 |
 | §7 | المتطلبات التقنية — واجهة متوافقة مع الكمبيوتر والجوال. |  |  | 🔜 O1–O4 (checked by the owner's walk at 375 px) |
 | §7 | المتطلبات التقنية — دعم تحديد المواقع والخرائط. | coordinates + «فتح في الخرائط»; location on start / finish only (Q6) | `ops-o2.test.ts` «the field employee confirms…» | 🟡 O2 — a map view ⏸ provider decision (Q6) |
-| §7 | المتطلبات التقنية — ربط الحاويات برموز QR. |  |  | 🔜 O3 (Q3) |
+| §7 | المتطلبات التقنية — ربط الحاويات برموز QR. | QR of an opaque URL; labels; phone camera and in-app scanner | `ops-o3.test.ts` «the registry…» | ✅ O3 |
 | §7 | المتطلبات التقنية — إمكانية إرفاق الصور والمستندات. |  |  | 🔜 O1–O3 |
 | §7 | المتطلبات التقنية — تحديث حالة الطلبات والموارد بشكل مباشر. |  |  | 🔜 O1–O3 |
 | §7 | المتطلبات التقنية — سجل إلكتروني لجميع الإجراءات والتعديلات. |  |  | 🔜 O1–O3 |
@@ -191,9 +193,9 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 |---|---|---|---|---|
 | §8.1 | صفحة استقبال الطلبات والإشعارات من الأقسام المرتبطة. | `/ops`, `/ops/requests`, `/ops/requests/:type/:id` | `ops-o1.test.ts`, `departments.test.ts` | ✅ O1 |
 | §8.2 | صفحة إدارة خدمة بيع السكراب. | `/ops/scrap` | web smoke test | ✅ O2 |
-| §8.3 | صفحة إدارة توصيل الحاويات. |  |  | 🔜 O3 |
-| §8.4 | قاعدة بيانات لمخزون الحاويات وأنواعها ومواقعها. |  |  | 🔜 O3 |
-| §8.5 | صفحة إدارة السيارات وتوفرها ومواقعها. |  |  | 🔜 O3 |
+| §8.3 | صفحة إدارة توصيل الحاويات. | `/ops/deliveries` | web smoke test, `ops-o3.test.ts` | ✅ O3 |
+| §8.4 | قاعدة بيانات لمخزون الحاويات وأنواعها ومواقعها. | `/ops/containers`, `/ops/containers/:id` | web smoke test, `ops-o3.test.ts` | ✅ O3 |
+| §8.5 | صفحة إدارة السيارات وتوفرها ومواقعها. | `/ops/vehicles`, `/ops/vehicles/:id`, `/ops/availability` | web smoke test, `ops-o3.test.ts` | ✅ O3 |
 | §8.6 | صفحة الزيارات والمهام الميدانية. | `/ops/visits`, `/ops/visits/:id`, `/ops/field` | web smoke test, `ops-o2.test.ts` | ✅ O2 |
 | §8.7 | تقويم تشغيلي موحد. | `/ops/calendar` | web smoke test | ✅ O2 |
 | §8.8 | لوحة تحكم وتقارير تشغيلية. |  |  | 🔜 O4 |

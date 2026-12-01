@@ -16,7 +16,7 @@ import {
   DEFAULT_MKT_SHARED_CALENDAR_DEPARTMENTS,
 } from './schemas/marketing';
 import { CS_ACTIVITY_KINDS, DEFAULT_CS_SHARE_POLICY, csSharePolicySchema, type CsSharePolicy, DEFAULT_CS_PLATFORMS, DEFAULT_CS_TRANSFER_DEPARTMENTS, DEFAULT_CS_TRANSFER_TOPICS, DEFAULT_LEAD_ENTITY_TYPES, EMPTY_CS_TARGETS, csTransferTopicsSchema, csTargetsSchema, csWorkingHoursSchema, type CsTargets, type CsWorkingHours } from './schemas/cs';
-import { opsCitiesSchema } from './schemas/ops';
+import { DEFAULT_OPS_CONTAINER_TYPES, opsCitiesSchema } from './schemas/ops';
 import { DEFAULT_SUS_REGIONS, DEFAULT_SUS_REVIEW_RECOMMENDATIONS, DEFAULT_SUS_SECTORS } from './schemas/sustainability';
 import { DEFAULT_QUOTE_REJECTION_REASONS } from './schemas/salesPricing';
 import {
@@ -939,6 +939,23 @@ export const SETTING_DEFINITIONS = {
     group: 'ops',
     schema: opsCitiesSchema,
     default: {} as Record<string, string[]>,
+  }),
+  'ops.containerTypes': def({
+    key: 'ops.containerTypes',
+    labelAr: 'أنواع الحاويات',
+    descriptionAr: 'النوعان اللذان تسميهما الوثيقة وأنواع أخرى تتم إضافتها [OPS §2.3 أولاً]؛ قائمة واحدة للتشغيل والمبيعات — مؤقت حتى اعتماد المالك (DECISIONS §28 Q3)',
+    group: 'ops',
+    schema: z.array(z.string().trim().min(1).max(80)).min(1).max(40),
+    default: DEFAULT_OPS_CONTAINER_TYPES,
+    provisional: true,
+  }),
+  'ops.vehicleTypes': def({
+    key: 'ops.vehicleTypes',
+    labelAr: 'أنواع المركبات',
+    descriptionAr: 'فارغة حتى يحددها المالك؛ يُقبل النص الحر حتى ذلك الحين (DECISIONS §28 Q4)',
+    group: 'ops',
+    schema: z.array(z.string().trim().min(1).max(80)).max(40),
+    default: [] as string[],
   }),
   'ops.requireLocation': def({
     key: 'ops.requireLocation',

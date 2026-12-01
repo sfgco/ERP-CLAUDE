@@ -8,6 +8,8 @@ import {
   NOTIFICATION_TYPES,
   OPS_REQUEST_STATE_AR,
   OPS_VISIT_STATE_AR,
+  OPS_CONTAINER_STATUS_AR,
+  OPS_VEHICLE_STATUS_AR,
   OPS_VISIT_TYPE_AR,
   NUMBER_PREFIXES,
   OPS_ROLE_AR,
@@ -30,6 +32,8 @@ const TYPES: [string, string][] = [
   ['ops.visit.completed', 'تحديث نتيجة الزيارة وإشعار القسم صاحب الطلب [OPS §2.4]'],
   ['ops.visit.not_done', 'توضيح سبب عدم التنفيذ [OPS §2.4]'],
   ['ops.visit.late', 'عرض المهام المتأخرة [OPS §3; Q10]'],
+  ['ops.container.return_due', 'عند استعادة الحاوية — انتهاء مدة التأجير [OPS §2.3 خامساً]'],
+  ['ops.vehicle.booked', 'جدول المهام والحجوزات — السائق [OPS §2.3 ثالثاً]'],
 ];
 
 const API_SRC = join(__dirname, '..', '..');
@@ -70,6 +74,13 @@ describe('Operations notifications and verbatim lists [OPS §2.1, §3, §7]', ()
     expect(Object.values(OPS_VISIT_STATE_AR)).toEqual(['مجدولة', 'تم تأكيدها', 'قيد التنفيذ', 'تمت', 'لم تتم', 'مؤجلة', 'ملغاة']);
     expect(Object.values(OPS_VISIT_TYPE_AR)).toEqual(['جمع', 'معاينة', 'استلام', 'تسليم']);
     expect(NUMBER_PREFIXES.opsVisit).toBe('VST');
+  });
+
+  it('O3: container and vehicle statuses of §2.3 verbatim; the two container types (provisional); vehicle types empty (Q3, Q4)', () => {
+    expect(Object.values(OPS_CONTAINER_STATUS_AR)).toEqual(['متاحة', 'محجوزة', 'تم تسليمها', 'تحت الصيانة', 'غير صالحة']);
+    expect(Object.values(OPS_VEHICLE_STATUS_AR)).toEqual(['متاحة', 'في مهمة', 'تحت الصيانة', 'غير متاحة']);
+    expect(SETTING_DEFINITIONS['ops.containerTypes']).toMatchObject({ provisional: true, default: ['حاويات عيني للملابس', 'حاويات النفايات'] });
+    expect(SETTING_DEFINITIONS['ops.vehicleTypes'].default).toEqual([]);
   });
 
   it('what the owner has not given stays empty; the 3-day rule is provisional (Q5, Q7, Q10)', () => {

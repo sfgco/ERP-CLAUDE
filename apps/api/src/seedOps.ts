@@ -9,6 +9,10 @@ import { createVisit, migrateLegacyVisits, recordWeights, updateVisit, visitActi
 import { effectivePermission, roleCodesOf } from './core/rbac/service';
 import { Attachment } from './core/files/model';
 import type { AuthedRequest } from './core/http/context';
+import { Branch, Site } from './core/org/model';
+import { OpsContainer, OpsVehicle } from './modules/ops/model';
+import { createContainer, moveContainers, receiveFromSupplier } from './modules/ops/containers.service';
+import { bookVehicle, createVehicle } from './modules/ops/vehicles.service';
 
 /**
  * Operations sample data [OPS; DECISIONS §28]. Every person, site, plate and container number here is invented.
@@ -55,7 +59,8 @@ export async function seedOps(): Promise<Record<string, number>> {
     }
   }
   const visits = await seedVisits();
-  const out = { jobs, teams, assigned, ...visits };
+  const resources = await seedResources();
+  const out = { jobs, teams, assigned, ...visits, ...resources };
   logger.info(out, 'sample Operations data');
   return out;
 }
@@ -125,4 +130,38 @@ async function seedVisits(): Promise<{ migrated: number; visits: number }> {
   await visitAction(desk, cancelled._id, { action: 'cancel', reason: 'ألغت الجهة الطلب — بيانات تجريبية' });
   visits++;
   return { migrated, visits };
+}
+
+/**
+ * O3: containers (numbers from the system sequence; no real asset tag), two vehicles with visibly fake plates, a
+ * Riyadh sample site so availability shows another region, a receipt from an invented supplier, a reservation on the
+ * seeded rental visit and one container under maintenance and one out of service.
+ */
+async function seedResources(): Promise<{ containers: number; vehicles: number }> {
+  if (await OpsContainer.exists({})) return { containers: 0, vehicles: 0 };
+  const [khalid, fahad, rashed] = await Promise.all(['khalid', 'fahad', 'rashed'].map((n) => User.findOne({ email: `${n}@eayni.local`, status: 'active' })));
+  if (!khalid || !fahad || !rashed) return { containers: 0, vehicles: 0 };
+  const [manager, desk] = await Promise.all([reqOf(khalid), reqOf(fahad)]);
+  const hq = await Branch.findOne({ code: 'hq' });
+  const dammam = hq ? await Site.findOne({ branchId: hq._id }).sort({ createdAt: 1 }) : null;
+  const ryd = await Branch.findOneAndUpdate({ code: 'ops-ryd' }, { $setOnInsert: { code: 'ops-ryd', nameAr: 'فرع الرياض (بيانات تجريبية)', region: 'الرياض', city: 'الرياض', active: true } }, { upsert: true, new: true });
+  const riyadhSite = await Site.findOneAndUpdate({ branchId: ryd!._id, nameAr: 'مستودع الرياض (تجريبي)' }, { $setOnInsert: { branchId: ryd!._id, nameAr: 'مستودع الرياض (تجريبي)', location: { type: 'Point', coordinates: [46.72, 24.69] }, active: true } }, { upsert: true, new: true });
+  const at = (site: unknown) => (site ? { siteId: String((site as { _id: unknown })._id) } : { region: 'المنطقة الشرقية', city: 'الدمام' });
+  const ids: string[] = [];
+  const add = async (typeLabel: string, site: unknown, extra: Record<string, unknown> = {}) => ids.push(((await createContainer(manager, { typeLabel, size: typeLabel.includes('النفايات') ? '20 ياردة' : '1100 لتر', status: 'available', photoIds: [], ...at(site), ...extra })) as { _id: string })._id);
+  for (let i = 0; i < 6; i++) await add('حاويات عيني للملابس', dammam);
+  for (let i = 0; i < 3; i++) await add('حاويات النفايات', dammam);
+  for (let i = 0; i < 4; i++) await add('حاويات عيني للملابس', riyadhSite);
+  await add('حاويات عيني للملابس', dammam, { status: 'maintenance', conditionNote: 'غطاء مكسور — بيانات تجريبية' });
+  await add('حاويات النفايات', dammam, { status: 'unfit', conditionNote: 'صدأ في القاعدة — بيانات تجريبية' });
+  const doc = await Attachment.create({ key: `seed/ops-supplier-${Date.now()}.pdf`, originalName: 'محضر-استلام-تجريبي.pdf', mimeType: 'application/pdf', size: 2048, status: 'uploaded', uploadedBy: fahad._id, uploadedAt: new Date() });
+  await receiveFromSupplier(desk, { supplierName: 'مورد حاويات تجريبي', documentAttachmentId: String(doc._id), typeLabel: 'حاويات عيني للملابس', count: 2, ...at(dammam), receivedAt: day(-3), notes: 'بيانات تجريبية' } as never);
+  // A reservation on the rental visit the takeover created (OPS §2.3 خامساً 4).
+  const rentalVisit = await OpsVisit.findOne({ sourceType: 'sales_request', type: 'deliver', state: { $in: ['scheduled', 'confirmed'] } }).lean();
+  if (rentalVisit) await moveContainers(desk, { kind: 'reserved', containerIds: ids.slice(0, 2), visitId: String(rentalVisit._id), photoIds: [] });
+  // Two vehicles with fake plates; one booked for the reserved delivery.
+  const v1 = (await createVehicle(manager, { plate: 'تجريبي-١٠١', typeLabel: 'شاحنة نقل حاويات', serviceTypes: ['توصيل الحاويات', 'جمع'], capacity: { value: 6, unit: 'طن' }, ...(dammam ? { homeSiteId: String(dammam._id) } : {}), homeRegion: 'المنطقة الشرقية', homeCity: 'الدمام', serviceAreas: [{ region: 'المنطقة الشرقية' }], driverUserId: String(rashed._id) })) as { _id: string };
+  await createVehicle(manager, { plate: 'تجريبي-٢٠٢', typeLabel: 'مركبة جمع صغيرة', serviceTypes: ['جمع'], capacity: { value: 2, unit: 'طن' }, homeSiteId: String(riyadhSite!._id), homeRegion: 'الرياض', homeCity: 'الرياض', serviceAreas: [{ region: 'الرياض' }] });
+  if (rentalVisit) await bookVehicle(desk, { vehicleId: v1._id, from: rentalVisit.scheduledStart.toISOString(), to: rentalVisit.scheduledEnd.toISOString(), visitId: String(rentalVisit._id) });
+  return { containers: ids.length + 2, vehicles: await OpsVehicle.countDocuments() };
 }

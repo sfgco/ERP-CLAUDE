@@ -40,6 +40,8 @@ export interface OpsSourceRow {
   followerUserIds: string[];
   /** The contact at the site, when the source has one. */
   contact?: { name: string; phone: string };
+  /** «مدة التأجير» (days) of a rental — the expected return of delivered containers. */
+  rentalDays?: number;
   updatedAt: Date;
 }
 

@@ -73,6 +73,7 @@ export async function upsertRows(rows: OpsSourceRow[]): Promise<void> {
       sourceUpdatedAt: row.updatedAt,
       followerUserIds: row.followerUserIds,
       ...(row.contact ? { contact: row.contact } : {}),
+      ...(row.rentalDays ? { rentalDays: row.rentalDays } : {}),
     };
     if (!existing?.siteCorrected) Object.assign(mirror, { 'site.region': row.region, 'site.city': row.city, 'site.address': row.address, 'site.locationUrl': row.locationUrl });
     // The source's own assignee (Sustainability appointment, Customer Service transfer) shows until Operations names one.

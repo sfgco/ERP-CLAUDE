@@ -161,7 +161,7 @@ export const opsTeamSchema = z
 export type OpsTeamInput = z.infer<typeof opsTeamSchema>;
 
 /** Settings the Operations manager edits on `/ops/settings` (the others stay with the system admin). */
-export const OPS_MANAGER_SETTINGS = ['ops.cities', 'ops.scheduleWithinBusinessDays', 'ops.lateGraceHours', 'ops.visitReminderMinutes', 'ops.requireLocation'] as const;
+export const OPS_MANAGER_SETTINGS = ['ops.cities', 'ops.scheduleWithinBusinessDays', 'ops.lateGraceHours', 'ops.visitReminderMinutes', 'ops.requireLocation', 'ops.containerTypes', 'ops.vehicleTypes'] as const;
 export const setOpsSettingSchema = z.object({ value: z.unknown() }).strict();
 
 // ---- O2: field visits [OPS §2.4, §2.2, §3; DECISIONS §28 Q6, Q7, Q8, Q12, Q13, Q17] -------------------
@@ -323,3 +323,169 @@ const opsWeightFilters = {
 };
 export const listOpsReceiptsQuerySchema = z.object({ ...opsWeightFilters, includeCorrected: z.coerce.boolean().optional() }).strict();
 export const opsWeightsSummaryQuerySchema = z.object({ ...opsWeightFilters, groupBy: z.enum(['material', 'entity', 'initiative', 'region', 'day', 'month', 'year']).default('material') }).strict();
+
+// ---- O3: containers, vehicles, availability [OPS §2.3; DECISIONS §28 Q3, Q4, Q5, Q9] ------------------------
+/** «الحالة: متاحة، محجوزة، تم تسليمها، تحت الصيانة، غير صالحة» [OPS §2.3 ثانياً] verbatim. */
+export const OPS_CONTAINER_STATUSES = ['available', 'reserved', 'delivered', 'maintenance', 'unfit'] as const;
+export type OpsContainerStatus = (typeof OPS_CONTAINER_STATUSES)[number];
+export const OPS_CONTAINER_STATUS_AR: Record<OpsContainerStatus, string> = {
+  available: 'متاحة',
+  reserved: 'محجوزة',
+  delivered: 'تم تسليمها',
+  maintenance: 'تحت الصيانة',
+  unfit: 'غير صالحة',
+};
+/** «أنواع الحاويات» [OPS §2.3 أولاً]: the two the spec names; more are added (Q3, «مؤقت حتى اعتماد المالك»). */
+export const DEFAULT_OPS_CONTAINER_TYPES = ['حاويات عيني للملابس', 'حاويات النفايات'];
+/** Append-only movements; each one is the only way a container's status, place or holder changes. */
+export const OPS_MOVEMENT_KINDS = ['opening', 'received_supplier', 'reserved', 'released', 'delivered', 'recovered', 'moved', 'to_maintenance', 'from_maintenance', 'unfit'] as const;
+export type OpsMovementKind = (typeof OPS_MOVEMENT_KINDS)[number];
+export const OPS_MOVEMENT_AR: Record<OpsMovementKind, string> = {
+  opening: 'رصيد افتتاحي',
+  received_supplier: 'استلام من مورد',
+  reserved: 'حجز لطلب',
+  released: 'إلغاء الحجز',
+  delivered: 'تسليم للجهة',
+  recovered: 'استعادة',
+  moved: 'نقل بين المواقع',
+  to_maintenance: 'إرسال للصيانة',
+  from_maintenance: 'عودة من الصيانة',
+  unfit: 'غير صالحة',
+};
+/** «حالة المركبة: متاحة، في مهمة، تحت الصيانة، غير متاحة» [OPS §2.3 ثالثاً] verbatim; «في مهمة» comes from a running booking. */
+export const OPS_VEHICLE_STATUSES = ['available', 'on_mission', 'maintenance', 'unavailable'] as const;
+export type OpsVehicleStatus = (typeof OPS_VEHICLE_STATUSES)[number];
+export const OPS_VEHICLE_STATUS_AR: Record<OpsVehicleStatus, string> = { available: 'متاحة', on_mission: 'في مهمة', maintenance: 'تحت الصيانة', unavailable: 'غير متاحة' };
+export const OPS_BOOKING_STATES = ['booked', 'in_progress', 'finished', 'cancelled'] as const;
+export type OpsBookingState = (typeof OPS_BOOKING_STATES)[number];
+export const OPS_BOOKING_STATE_AR: Record<OpsBookingState, string> = { booked: 'محجوزة', in_progress: 'في مهمة', finished: 'انتهت', cancelled: 'ملغاة' };
+
+const placeSchema = {
+  siteId: objectIdSchema.optional(),
+  region: z.string().trim().max(60).optional(),
+  city: z.string().trim().max(60).optional(),
+  address: z.string().trim().max(500).optional(),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+};
+const capacity = z.object({ value: z.number().min(0).max(1_000_000), unit: z.string().trim().min(1).max(20) }).strict();
+export const createOpsContainerSchema = z
+  .object({
+    /** Empty = the next `CON-#####`; an existing container keeps the number painted on it (Q3). */
+    number: z.string().trim().min(1).max(40).optional(),
+    typeLabel: z.string().trim().min(1).max(80),
+    size: z.string().trim().max(80).optional(),
+    capacity: capacity.optional(),
+    ...placeSchema,
+    status: z.enum(['available', 'maintenance', 'unfit']).default('available'),
+    conditionNote: z.string().trim().max(1000).optional(),
+    photoIds: z.array(objectIdSchema).max(20).default([]),
+  })
+  .strict();
+export type CreateOpsContainerInput = z.infer<typeof createOpsContainerSchema>;
+export const updateOpsContainerSchema = z
+  .object({
+    typeLabel: z.string().trim().min(1).max(80).optional(),
+    size: z.string().trim().max(80).optional(),
+    capacity: capacity.nullable().optional(),
+    conditionNote: z.string().trim().max(1000).optional(),
+    addPhotoIds: z.array(objectIdSchema).max(20).optional(),
+  })
+  .strict();
+export type UpdateOpsContainerInput = z.infer<typeof updateOpsContainerSchema>;
+export const opsContainerMoveSchema = z
+  .object({
+    kind: z.enum(['reserved', 'released', 'delivered', 'recovered', 'moved', 'to_maintenance', 'from_maintenance', 'unfit']),
+    containerIds: z.array(objectIdSchema).min(1).max(100),
+    /** reserved / delivered / recovered: the visit (and through it the request). */
+    visitId: objectIdSchema.optional(),
+    ...placeSchema,
+    condition: z.string().trim().max(1000).optional(),
+    reason: z.string().trim().max(1000).optional(),
+    photoIds: z.array(objectIdSchema).max(20).default([]),
+    idempotencyKey: z.string().trim().min(8).max(80).optional(),
+  })
+  .strict();
+export type OpsContainerMoveInput = z.infer<typeof opsContainerMoveSchema>;
+/** «استلام الحاويات والمعدات من الموردين وتحديث المخزون» [OPS §2.1, §4; Q9] — recorded by Operations until Procurement exists. */
+export const opsSupplierReceiptSchema = z
+  .object({
+    supplierPartyId: objectIdSchema.optional(),
+    supplierName: z.string().trim().max(200).optional(),
+    documentAttachmentId: objectIdSchema,
+    typeLabel: z.string().trim().min(1).max(80),
+    count: z.number().int().min(1).max(500),
+    numbers: z.array(z.string().trim().min(1).max(40)).max(500).optional(),
+    size: z.string().trim().max(80).optional(),
+    capacity: capacity.optional(),
+    ...placeSchema,
+    receivedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    notes: z.string().trim().max(1000).optional(),
+  })
+  .strict()
+  .refine((r) => !!r.supplierPartyId || !!r.supplierName, { message: 'اذكر المورد', path: ['supplierName'] })
+  .refine((r) => !r.numbers || r.numbers.length === r.count, { message: 'عدد الأرقام لا يطابق العدد', path: ['numbers'] });
+export type OpsSupplierReceiptInput = z.infer<typeof opsSupplierReceiptSchema>;
+export const listOpsContainersQuerySchema = z
+  .object({
+    status: z.enum(OPS_CONTAINER_STATUSES).optional(),
+    typeLabel: z.string().trim().max(80).optional(),
+    region: z.string().trim().max(60).optional(),
+    city: z.string().trim().max(60).optional(),
+    siteId: objectIdSchema.optional(),
+    visitId: objectIdSchema.optional(),
+    holderCustomerId: objectIdSchema.optional(),
+    sourceId: objectIdSchema.optional(),
+    returnDue: z.enum(['true']).optional(),
+    q: z.string().trim().max(60).optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(500).default(100),
+  })
+  .strict();
+export type ListOpsContainersQuery = z.infer<typeof listOpsContainersQuerySchema>;
+
+export const createOpsVehicleSchema = z
+  .object({
+    plate: z.string().trim().min(2).max(20),
+    typeLabel: z.string().trim().min(1).max(80),
+    serviceTypes: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
+    capacity: capacity.optional(),
+    homeSiteId: objectIdSchema.optional(),
+    homeRegion: z.string().trim().max(60).optional(),
+    homeCity: z.string().trim().max(60).optional(),
+    serviceAreas: z.array(z.object({ region: z.string().trim().min(1).max(60), city: z.string().trim().max(60).optional() }).strict()).max(40).default([]),
+    driverUserId: objectIdSchema.optional(),
+  })
+  .strict();
+export type CreateOpsVehicleInput = z.infer<typeof createOpsVehicleSchema>;
+export const updateOpsVehicleSchema = createOpsVehicleSchema.partial().extend({ driverUserId: objectIdSchema.nullable().optional() }).strict();
+export type UpdateOpsVehicleInput = z.infer<typeof updateOpsVehicleSchema>;
+export const opsVehicleStatusSchema = z.object({ status: z.enum(['available', 'maintenance', 'unavailable']), reason: z.string().trim().max(500).optional() }).strict();
+export const opsBookingSchema = z
+  .object({
+    vehicleId: objectIdSchema,
+    from: z.string().datetime({ offset: true }),
+    to: z.string().datetime({ offset: true }),
+    visitId: objectIdSchema.optional(),
+    driverUserId: objectIdSchema.optional(),
+    notes: z.string().trim().max(500).optional(),
+  })
+  .strict();
+export type OpsBookingInput = z.infer<typeof opsBookingSchema>;
+
+/** «تحديد التوفر حسب المنطقة» [OPS §2.3 رابعاً]. */
+export const opsAvailabilityQuerySchema = z
+  .object({
+    region: z.string().trim().min(1).max(60),
+    city: z.string().trim().max(60).optional(),
+    address: z.string().trim().max(200).optional(),
+    typeLabel: z.string().trim().max(80).optional(),
+    count: z.coerce.number().int().min(1).max(500).default(1),
+    vehicleType: z.string().trim().max(80).optional(),
+    at: z.string().datetime({ offset: true }).optional(),
+    hours: z.coerce.number().int().min(1).max(72).default(2),
+    lat: z.coerce.number().min(-90).max(90).optional(),
+    lng: z.coerce.number().min(-180).max(180).optional(),
+  })
+  .strict();
+export type OpsAvailabilityQuery = z.infer<typeof opsAvailabilityQuerySchema>;

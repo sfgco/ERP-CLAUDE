@@ -33,12 +33,14 @@ import { assertScheduleEntryOfRequest, contractScheduleForRequest, markScheduleD
 import { onReceipt } from '../sustainability/weightsPort';
 import { OID, assertDesk, dayEnd, dayStart, opsReach, riyadhDay, userNames } from './access';
 import { upsertRows } from './jobs.service';
-import { OpsIdempotency, OpsJob, OpsTeam, OpsVisit, OpsVisitEvent } from './model';
+import { OpsIdempotency, OpsJob, OpsTeam, OpsVehicle, OpsVehicleBooking, OpsVisit, OpsVisitEvent } from './model';
 import { opsDeskUserIds, opsManagerUserIds, opsPeopleIds } from './people';
 import { PORTS } from './sources';
 import { teamIdsOf } from './service';
 import { assertReceiptInput, insertReceipt, receiptCards, type ReceiptSource } from './weights/receipts';
 import { WeightReceipt } from './weights/model';
+import { deliverReservedOnVisit } from './containers.service';
+import { followVisitBooking } from './vehicles.service';
 
 /**
  * «خدمة الزيارات الميدانية» [OPS §2.4], the scrap steps on visits [§2.2], the operational calendar's items [§3];
@@ -202,6 +204,8 @@ export async function getVisit(req: AuthedRequest, id: string) {
   ]);
   const holder = reach.holder || reach.desk;
   const state = v.state as OpsVisitState;
+  const booking = v.vehicleBookingId ? await OpsVehicleBooking.findById(v.vehicleBookingId).lean() : null;
+  const vehicle = booking ? await OpsVehicle.findById(booking.vehicleId).select('plate typeLabel').lean() : null;
   return {
     ...card,
     notes: (v.notes ?? '') as string,
@@ -216,6 +220,7 @@ export async function getVisit(req: AuthedRequest, id: string) {
     finishedAt: v.finishedAt ?? null,
     finishLocation: v.finishLocation ?? null,
     sourceNotice: (v.sourceNotice ?? '') as string,
+    vehicle: booking && vehicle ? { vehicleId: String(vehicle._id), plate: vehicle.plate, typeLabel: vehicle.typeLabel, from: booking.from, to: booking.to, state: booking.state } : null,
     contract: v.contract?.contractId ? { contractId: String(v.contract.contractId), scheduleEntryId: String(v.contract.scheduleEntryId) } : null,
     receipts: await receiptCards(receipts),
     totalKg: receipts.filter((r) => !r.supersededById).reduce((s, r) => s + r.totalKg, 0),
@@ -528,11 +533,17 @@ export async function visitAction(req: AuthedRequest, id: string, input: OpsVisi
     const note = [reason, input.action === 'reschedule' ? `${v.scheduledStart.toISOString()} ← ${new Date(input.scheduledStart!).toISOString()}` : '', 'location' in set || input.location ? (input.location && 'denied' in input.location ? 'لم يُسمح بتحديد الموقع' : input.location ? 'سُجل الموقع' : '') : ''].filter(Boolean).join(' — ');
     await logVisit(req, { visitId: v._id, type: input.action, from: OPS_VISIT_STATE_AR[from], to: OPS_VISIT_STATE_AR[to], note: note || undefined }, session);
     await recordAudit(actorFrom(req), { action: 'transition', resource: 'ops.visits', resourceId: String(v._id), before: { state: from, scheduledStart: v.scheduledStart }, after: { state: to, reason, scheduledStart: set.scheduledStart } }, session);
+    // The vehicle booked for the visit follows it (OPS §2.3 ثالثاً «جدول المهام والحجوزات»).
+    if (to === 'in_progress') await followVisitBooking(v._id, 'in_progress', session);
+    if (to === 'done' || to === 'not_done') await followVisitBooking(v._id, 'finished', session);
+    if (to === 'cancelled') await followVisitBooking(v._id, 'cancelled', session);
     if (to === 'done') await publish({ type: 'ops.visit.completed', aggregateType: 'ops_visit', aggregateId: String(v._id), actorUserId: String(req.auth.user._id), payload: { id: String(v._id), number: v.number, sourceType: v.sourceType, sourceId: String(v.sourceId), type: v.type } }, session);
   });
 
-  // After the visit is recorded: the final visit completes the source; a contract date is marked «تم» (Q13).
+  // After the visit is recorded: the containers reserved for a «تسليم» visit are delivered (OPS §2.3 خامساً 6–7); the final
+  // visit completes the source; a contract date is marked «تم» (Q13).
   if (to === 'done') {
+    if (v.type === 'deliver') await deliverReservedOnVisit(req, v._id);
     const fresh = await OpsVisit.findById(v._id).lean();
     let notice = '';
     if (fresh?.final) notice = await completeSource(req, fresh);

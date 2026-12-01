@@ -2,6 +2,7 @@ import { registerRecordAccess } from '../../core/access/registry';
 import { registerJob } from '../../core/jobs/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
 import { canReadJob, jobLabel, runJobLateAlerts } from './jobs.service';
+import { canReadContainerFiles, runReturnDueAlerts } from './containers.service';
 import { registerCalendarSource } from '../../core/calendar/sources';
 import { registerTaskSourceResolver, registerWorkSource } from '../../core/tasks/service';
 import { canReadVisit, migrateLegacyVisits, runVisitLateAlerts, runVisitReminders, visitCalendarItems, visitLabel, visitWorkItems } from './visits.service';
@@ -27,4 +28,8 @@ export function registerOpsModule(): void {
   registerJob('ops.visits.reminders', (now) => runVisitReminders(now), 'frequent');
   registerJob('ops.visits.late', (now) => runVisitLateAlerts(now), 'frequent');
   registerJob('ops.visits.migrate', () => migrateLegacyVisits(), 'daily');
+  // O3 [OPS §2.3]: photos of containers and the supplier's receipt document; rentals past their period, told once.
+  registerRecordAccess('ops_container', (req) => canReadContainerFiles(req));
+  registerRecordAccess('ops_stock_receipt', (req) => canReadContainerFiles(req));
+  registerJob('ops.containers.return_due', (now) => runReturnDueAlerts(now), 'daily');
 }

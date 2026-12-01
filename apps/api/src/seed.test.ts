@@ -7,7 +7,7 @@ import { Customer } from './modules/crm/model';
 import { Opportunity } from './modules/sales/model';
 import { MktCampaign, MktContentItem, MktPlan, MktProject } from './modules/marketing/model';
 import { MKT_PROJECT_STATES } from '@eayni/shared';
-import { OpsJob, OpsTeam, OpsVisit } from './modules/ops/model';
+import { OpsContainer, OpsJob, OpsTeam, OpsVehicle, OpsVisit } from './modules/ops/model';
 
 /**
  * The full seed on an empty database (HR prompt §0 "lessons from Sales"): two Sales seed bugs only showed up on a
@@ -41,7 +41,10 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     // O2: every §2.4 visit state, and the appointments of the thin stages taken over as visits.
     expect((await OpsVisit.distinct('state')).sort()).toEqual(['cancelled', 'confirmed', 'done', 'in_progress', 'not_done', 'postponed', 'scheduled']);
     expect(await OpsVisit.countDocuments({ 'migratedFrom.calendarEventId': { $exists: true } })).toBeGreaterThan(0);
-    const ops = { jobs: await OpsJob.countDocuments(), teams: await OpsTeam.countDocuments(), visits: await OpsVisit.countDocuments() };
+    // O3: the registry in every status but «تم تسليمها» (a reservation, maintenance, out of service), two vehicles.
+    expect((await OpsContainer.distinct('status')).sort()).toEqual(['available', 'maintenance', 'reserved', 'unfit']);
+    expect(await OpsVehicle.countDocuments()).toBe(2);
+    const ops = { jobs: await OpsJob.countDocuments(), teams: await OpsTeam.countDocuments(), visits: await OpsVisit.countDocuments(), containers: await OpsContainer.countDocuments() };
     expect(ops.teams).toBe(1);
     const marketing = { projects: await MktProject.countDocuments(), campaigns: await MktCampaign.countDocuments(), plans: await MktPlan.countDocuments() };
 
@@ -53,6 +56,6 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect(await Customer.countDocuments()).toBe(counts.customers);
     expect(await Opportunity.countDocuments()).toBe(counts.opportunities);
     expect({ projects: await MktProject.countDocuments(), campaigns: await MktCampaign.countDocuments(), plans: await MktPlan.countDocuments() }).toEqual(marketing);
-    expect({ jobs: await OpsJob.countDocuments(), teams: await OpsTeam.countDocuments(), visits: await OpsVisit.countDocuments() }).toEqual(ops);
+    expect({ jobs: await OpsJob.countDocuments(), teams: await OpsTeam.countDocuments(), visits: await OpsVisit.countDocuments(), containers: await OpsContainer.countDocuments() }).toEqual(ops);
   }, 180_000);
 });

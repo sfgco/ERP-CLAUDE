@@ -43,6 +43,7 @@ const jobSchema = new Schema(
     receivedNotifiedAt: Date,
     followerUserIds: { type: [oid], default: [] },
     contact: { name: String, phone: String },
+    rentalDays: Number,
   },
   { timestamps: true },
 );
@@ -162,3 +163,105 @@ export const OpsVisitEvent = model('OpsVisitEvent', visitEventSchema);
 /** A phone resending after a dropped connection records once (Q7): one row per key. */
 const idemSchema = new Schema({ key: { type: String, required: true, unique: true }, at: { type: Date, default: () => new Date() } }, { versionKey: false });
 export const OpsIdempotency = model('OpsIdempotency', idemSchema);
+
+// ---- O3: containers and vehicles [OPS §2.3; DECISIONS §28 Q3, Q4, Q5, Q9] -------------------------------------
+const place = { siteId: { type: oid }, region: { type: String, index: true }, city: { type: String, index: true }, address: String, lat: Number, lng: Number };
+/**
+ * «سجل مركزي لجميع الحاويات الموجودة لدى الجمعية» [OPS §2.3 ثانياً]. `status`, `location`, `holder` and the dates are
+ * read copies of the last movement, written only by the movement service in the same transaction. Containers sold to
+ * a customer are not registered (Q3).
+ */
+const containerSchema = new Schema(
+  {
+    number: { type: String, required: true, unique: true },
+    /** Opaque token the QR code carries (`/ops/c/<token>`) — no customer or location data on the label. */
+    qrToken: { type: String, required: true, unique: true },
+    typeLabel: { type: String, required: true, index: true },
+    size: String,
+    capacity: { value: Number, unit: String },
+    status: { type: String, required: true, index: true },
+    location: { kind: { type: String, default: 'site' }, ...place },
+    /** «الجهة المستلمة وموقعها». */
+    holder: { name: String, customerId: { type: oid }, entityId: { type: oid }, sourceType: String, sourceId: { type: oid, index: true }, sourceNumber: String },
+    reservedFor: { visitId: { type: oid, index: true }, jobId: { type: oid }, sourceType: String, sourceId: { type: oid }, sourceNumber: String },
+    deliveredAt: Date,
+    expectedReturnAt: Date,
+    returnedAt: Date,
+    returnDueNotifiedAt: Date,
+    photoIds: { type: [oid], default: [] },
+    conditionNote: String,
+    deletedAt: Date,
+  },
+  { timestamps: true },
+);
+export const OpsContainer = model('OpsContainer', containerSchema);
+
+/** Append-only movements of containers — the history of every status, place and holder. */
+const movementSchema = new Schema(
+  {
+    containerId: { type: oid, required: true, index: true },
+    kind: { type: String, required: true },
+    fromStatus: String,
+    toStatus: String,
+    from: { kind: String, ...place },
+    to: { kind: String, ...place },
+    holder: { name: String, customerId: { type: oid }, entityId: { type: oid }, sourceType: String, sourceId: { type: oid }, sourceNumber: String },
+    visitId: { type: oid, index: true },
+    jobId: { type: oid },
+    photoIds: { type: [oid], default: [] },
+    condition: String,
+    reason: String,
+    supplier: { partyId: { type: oid }, name: String, documentAttachmentId: { type: oid } },
+    byUserId: { type: oid },
+    byName: String,
+    at: { type: Date, default: () => new Date() },
+  },
+  { versionKey: false },
+);
+export const OpsContainerMovement = model('OpsContainerMovement', movementSchema);
+
+/** «سجل للسيارات والمركبات المستخدمة في عمليات الجمع والنقل» [OPS §2.3 ثالثاً]. «في مهمة» comes from a running booking. */
+const vehicleSchema = new Schema(
+  {
+    plate: { type: String, required: true, unique: true },
+    typeLabel: { type: String, required: true, index: true },
+    serviceTypes: { type: [String], default: [] },
+    capacity: { value: Number, unit: String },
+    homeSiteId: { type: oid },
+    homeRegion: { type: String, index: true },
+    homeCity: String,
+    serviceAreas: { type: [new Schema({ region: String, city: String }, { _id: false })], default: [] },
+    /** Set by hand (with a reason): available, maintenance, unavailable. */
+    status: { type: String, default: 'available', index: true },
+    statusReason: String,
+    driverUserId: { type: oid, ref: 'User' },
+    deletedAt: Date,
+  },
+  { timestamps: true },
+);
+export const OpsVehicle = model('OpsVehicle', vehicleSchema);
+
+/** «جدول المهام والحجوزات»: a vehicle is booked for a time window, usually for a visit; no overlap. */
+const bookingSchema = new Schema(
+  {
+    vehicleId: { type: oid, required: true, index: true },
+    from: { type: Date, required: true },
+    to: { type: Date, required: true },
+    visitId: { type: oid, index: true },
+    driverUserId: { type: oid },
+    state: { type: String, default: 'booked', index: true },
+    notes: String,
+    byUserId: { type: oid },
+    cancelledReason: String,
+  },
+  { timestamps: true },
+);
+bookingSchema.index({ vehicleId: 1, from: 1, to: 1 });
+export const OpsVehicleBooking = model('OpsVehicleBooking', bookingSchema);
+
+/** Append-only log of a vehicle: status changes with their reason, driver changes. */
+const vehicleEventSchema = new Schema(
+  { vehicleId: { type: oid, required: true, index: true }, type: { type: String, required: true }, from: String, to: String, note: String, byUserId: { type: oid }, byName: String, at: { type: Date, default: () => new Date() } },
+  { versionKey: false },
+);
+export const OpsVehicleEvent = model('OpsVehicleEvent', vehicleEventSchema);

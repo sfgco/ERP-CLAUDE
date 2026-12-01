@@ -80,6 +80,7 @@ async function toRows(docs: SalesRequestDoc[]): Promise<OpsSourceRow[]> {
       dueAt: r.holder === 'ops' ? (r.dueAt ?? null) : null,
       sourceAssigneeUserId: null,
       followerUserIds: [String(r.ownerUserId)],
+      rentalDays: typeof d.rentalDurationDays === 'number' ? d.rentalDurationDays : undefined,
       contact: str(d.contactPersonName) || str(d.contactPhone) || str(d.mobile) ? { name: str(d.contactPersonName), phone: str(d.contactPhone) || str(d.mobile) } : undefined,
       updatedAt: (r as unknown as { updatedAt: Date }).updatedAt,
     };

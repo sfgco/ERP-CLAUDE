@@ -5,6 +5,9 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Bell,
   Truck,
+  Boxes,
+  MapPin,
+  ScanLine,
   Briefcase,
   Building2,
   IdCard,
@@ -281,6 +284,11 @@ export function AppShell() {
     { to: '/ops/visits', label: t('nav.opsVisits'), icon: ClipboardList, show: !!opsMeta.data?.reader },
     { to: '/ops/calendar', label: t('nav.opsCalendar'), icon: CalendarDays, show: !!opsMeta.data?.member || !!opsMeta.data?.reader },
     { to: '/ops/scrap', label: t('nav.opsScrap'), icon: Inbox, show: !!opsMeta.data?.reader },
+    { to: '/ops/deliveries', label: t('nav.opsDeliveries'), icon: Truck, show: !!opsMeta.data?.reader },
+    { to: '/ops/containers', label: t('nav.opsContainers'), icon: Boxes, show: !!opsMeta.data?.reader },
+    { to: '/ops/vehicles', label: t('nav.opsVehicles'), icon: Truck, show: !!opsMeta.data?.reader },
+    { to: '/ops/availability', label: t('nav.opsAvailability'), icon: MapPin, show: !!opsMeta.data?.reader },
+    { to: '/ops/scan', label: t('nav.opsScan'), icon: ScanLine, show: !!opsMeta.data?.member },
     // O2 (Q8, Q19): the weights form and the daily report moved from the Sustainability group.
     { to: '/ops/weights/new', label: t('nav.susWeightsForm'), icon: Scale, show: !!opsMeta.data?.desk },
     { to: '/ops/weights', label: t('nav.susWeightsDaily'), icon: ClipboardList, show: !!opsMeta.data?.reader },

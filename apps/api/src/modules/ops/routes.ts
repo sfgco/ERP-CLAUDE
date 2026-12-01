@@ -20,6 +20,21 @@ import {
 } from '@eayni/shared';
 import * as visits from './visits.service';
 import * as weights from './weights/service';
+import * as containers from './containers.service';
+import * as vehicles from './vehicles.service';
+import {
+  createOpsContainerSchema,
+  createOpsVehicleSchema,
+  listOpsContainersQuerySchema,
+  opsAvailabilityQuerySchema,
+  opsBookingSchema,
+  opsContainerMoveSchema,
+  opsSupplierReceiptSchema,
+  opsVehicleStatusSchema,
+  updateOpsContainerSchema,
+  updateOpsVehicleSchema,
+} from '@eayni/shared';
+import { z } from 'zod';
 
 /**
  * Operations API [OPS], mounted at `/api/v1/ops`. The services decide who may do what (desk, manager, field staff,
@@ -68,3 +83,42 @@ r.get('/weights/:id', ...authed, json((req) => weights.getReceipt(req, req.param
 r.post('/weights/:id/correct', ...authed, validate(correctSusReceiptSchema), json((req) => weights.correctReceipt(req, req.params.id, req.body), 201));
 r.get('/materials', ...authed, json((req) => weights.opsMaterials(req)));
 r.put('/materials', ...authed, validate(susMaterialsSchema), json((req) => weights.saveOpsMaterials(req, req.body)));
+
+// ---- O3: containers, vehicles, availability, deliveries [OPS §2.3; DECISIONS §28 Q3, Q4, Q5, Q9] -------------------
+r.get('/containers', ...authed, validate(listOpsContainersQuerySchema, 'query'), json((req) => containers.listContainers(req, req.query as never)));
+r.post('/containers', ...authed, validate(createOpsContainerSchema), json((req) => containers.createContainer(req, req.body), 201));
+r.post('/containers/move', ...authed, validate(opsContainerMoveSchema), json((req) => containers.moveContainers(req, req.body)));
+r.post('/containers/receive', ...authed, validate(opsSupplierReceiptSchema), json((req) => containers.receiveFromSupplier(req, req.body), 201));
+r.post('/containers/import', ...authed, validate(z.object({ fileBase64: z.string().min(10).max(2_000_000), dryRun: z.boolean().default(true) }).strict()), json((req) => containers.importContainers(req, req.body)));
+r.get(
+  '/containers/import/template',
+  ...authed,
+  asyncHandler(async (req, res) => {
+    const buf = await containers.importTemplate(req as AuthedRequest);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename="containers-template.xlsx"');
+    res.send(buf);
+  }),
+);
+r.post('/containers/labels', ...authed, validate(z.object({ ids: z.array(z.string()).min(1).max(300) }).strict()), json((req) => containers.labels(req, req.body.ids)));
+r.get('/containers/by-token/:token', ...authed, json((req) => containers.containerByToken(req, req.params.token)));
+r.get(
+  '/containers/:id/qr.svg',
+  ...authed,
+  asyncHandler(async (req, res) => {
+    const svg = await containers.containerQrSvg(req as AuthedRequest, req.params.id);
+    res.setHeader('Content-Type', 'image/svg+xml');
+    res.send(svg);
+  }),
+);
+r.get('/containers/:id', ...authed, json((req) => containers.getContainer(req, req.params.id)));
+r.patch('/containers/:id', ...authed, validate(updateOpsContainerSchema), json((req) => containers.updateContainer(req, req.params.id, req.body)));
+r.get('/vehicles', ...authed, json((req) => vehicles.listVehicles(req, { region: typeof req.query.region === 'string' ? req.query.region : undefined, status: typeof req.query.status === 'string' ? req.query.status : undefined })));
+r.post('/vehicles', ...authed, validate(createOpsVehicleSchema), json((req) => vehicles.createVehicle(req, req.body), 201));
+r.post('/vehicles/bookings', ...authed, validate(opsBookingSchema), json((req) => vehicles.bookVehicle(req, req.body), 201));
+r.post('/vehicles/bookings/:id/cancel', ...authed, validate(z.object({ reason: z.string().trim().max(500).optional() }).strict()), json((req) => vehicles.cancelBooking(req, req.params.id, req.body.reason)));
+r.get('/vehicles/:id', ...authed, json((req) => vehicles.getVehicle(req, req.params.id)));
+r.patch('/vehicles/:id', ...authed, validate(updateOpsVehicleSchema), json((req) => vehicles.updateVehicle(req, req.params.id, req.body)));
+r.post('/vehicles/:id/status', ...authed, validate(opsVehicleStatusSchema), json((req) => vehicles.setVehicleStatus(req, req.params.id, req.body)));
+r.get('/availability', ...authed, validate(opsAvailabilityQuerySchema, 'query'), json((req) => vehicles.availability(req, req.query as never)));
+r.get('/deliveries', ...authed, json((req) => vehicles.deliveries(req)));

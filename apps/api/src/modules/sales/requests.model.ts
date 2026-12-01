@@ -127,6 +127,8 @@ const rentalInspectionSchema = new Schema(
     requestId: { type: Schema.Types.ObjectId, ref: 'SalesRequest', required: true, index: true },
     phase: { type: String, enum: RENTAL_INSPECTION_PHASES, required: true },
     containerNumber: { type: String },
+    /** O3 [OPS §2.3; DECISIONS §28 plan §11 item 6]: the registered container the number names, when it is registered. */
+    containerId: { type: Schema.Types.ObjectId },
     photoIds: { type: [Schema.Types.ObjectId], default: [] },
     at: { type: Date, default: () => new Date() },
     byUserId: { type: Schema.Types.ObjectId, required: true },
