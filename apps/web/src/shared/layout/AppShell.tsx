@@ -62,6 +62,7 @@ import {
   Headphones,
   Contact,
   ArrowLeftRight,
+  History,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
@@ -244,6 +245,10 @@ export function AppShell() {
     { to: '/cs/transfers', label: t('nav.csTransfers'), icon: ArrowLeftRight, show: can('cs.transfers', 'view') },
     { to: '/cs/leads', label: t('nav.csLeads'), icon: UserPlus, show: can('cs.leads', 'view') },
     { to: '/cs/customers', label: t('nav.csCustomers'), icon: Contact, show: can('cs.customers', 'view') },
+    { to: '/cs/individuals', label: t('nav.csIndividuals'), icon: Users, show: can('cs.customers', 'view') },
+    { to: '/cs/organizations', label: t('nav.csOrganizations'), icon: Building2, show: can('cs.customers', 'view') },
+    { to: '/cs/share-log', label: t('nav.csShareLog'), icon: History, show: can('cs.customers', 'view') },
+    { to: '/cs/share-policy', label: t('nav.csSharePolicy'), icon: ShieldCheck, show: can('cs.customers', 'view') || can('settings', 'edit') },
     { to: '/cs/refer-lead', label: t('nav.referLead'), icon: Send, show: !!crmMeta.data?.canReferLeads && !can('crm.leads', 'view') },
     { to: '/cs/settings', label: t('nav.csSettings'), icon: Settings, show: can('cs.lists', 'view') },
     // «الأقسام المستلمة» [CS §6.12]: members of a department Customer Service transfers to.

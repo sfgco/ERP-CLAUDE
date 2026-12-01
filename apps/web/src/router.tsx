@@ -54,10 +54,11 @@ import { ReferLeadPage } from './pages/cs/ReferLeadPage';
 import { CsHomePage } from './pages/cs/CsHomePage';
 import { InboxPage } from './pages/cs/InboxPage';
 import { ConversationPage } from './pages/cs/ConversationPage';
-import { CsCustomerPage, CsCustomersPage } from './pages/cs/CustomersPages';
+import { CsCustomerPage, CsCustomersKindPage, CsCustomersPage } from './pages/cs/CustomersPages';
 import { CsSettingsPage } from './pages/cs/CsSettingsPage';
 import { IncomingTransfersPage, TransferPage, TransfersPage } from './pages/cs/TransfersPages';
 import { CsLeadsPage } from './pages/cs/LeadsPage';
+import { ShareLogPage, SharePolicyPage } from './pages/cs/SharePages';
 import { RequestsPage } from './pages/sales/requests/RequestsPage';
 import { NewRequestPage } from './pages/sales/requests/NewRequestPage';
 import { RequestDetailPage as SalesRequestDetailPage } from './pages/sales/requests/RequestDetailPage';
@@ -532,6 +533,10 @@ export const router = createBrowserRouter([
                 children: [
                   { path: '/cs/customers', element: <CsCustomersPage /> },
                   { path: '/cs/customers/:id', element: <CsCustomerPage /> },
+                  // C3 [CS §6.13.1–2, §6.6]: the two customer pages and the share log.
+                  { path: '/cs/individuals', element: <CsCustomersKindPage kind="individual" /> },
+                  { path: '/cs/organizations', element: <CsCustomersKindPage kind="organization" /> },
+                  { path: '/cs/share-log', element: <ShareLogPage /> },
                 ],
               },
               {
@@ -541,6 +546,8 @@ export const router = createBrowserRouter([
               // C2 [CS §6.7, §6.8]: the transfer page and «الوارد من خدمة العملاء» serve the receiving departments too — the API decides.
               { path: '/cs/transfers/:id', element: <TransferPage /> },
               { path: '/incoming/cs', element: <IncomingTransfersPage /> },
+              // The policy page: Customer Service reads it, the executive and the system admin change it — the API decides.
+              { path: '/cs/share-policy', element: <SharePolicyPage /> },
               {
                 element: <RequirePermission resource="cs.transfers" action="view" />,
                 children: [{ path: '/cs/transfers', element: <TransfersPage /> }],

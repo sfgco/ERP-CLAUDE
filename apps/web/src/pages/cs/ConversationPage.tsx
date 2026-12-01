@@ -39,7 +39,7 @@ export function ConversationPage() {
   const key = ['cs', 'conversation', id];
   const q = useQuery({ queryKey: key, queryFn: () => get<ConversationFull>(`/cs/conversations/${id}`) });
   const [action, setAction] = useState<ActionView>();
-  const [dialog, setDialog] = useState<'edit' | 'assign' | 'link' | 'newCustomer' | 'rate' | 'transfer' | 'lead'>();
+  const [dialog, setDialog] = useState<'edit' | 'assign' | 'link' | 'newCustomer' | 'rate' | 'transfer' | 'lead' | 'email'>();
   const done = (c: ConversationFull) => {
     qc.setQueryData(key, c);
     void qc.invalidateQueries({ queryKey: ['cs'], refetchType: 'none' });
@@ -66,6 +66,11 @@ export function ConversationPage() {
             {c.can.assign && (
               <Button variant="secondary" onClick={() => setDialog('assign')}>
                 {t('cs.conv.assign')}
+              </Button>
+            )}
+            {c.can.message && (
+              <Button variant="secondary" onClick={() => setDialog('email')}>
+                {t('cs.email.compose')}
               </Button>
             )}
             {c.can.transfer && (
@@ -283,6 +288,7 @@ export function ConversationPage() {
       {dialog === 'assign' && <AssignDialog c={c} onClose={() => setDialog(undefined)} onDone={done} />}
       {dialog === 'transfer' && <NewTransferDialog conversation={c} onClose={() => setDialog(undefined)} onDone={() => (setDialog(undefined), void q.refetch(), void qc.invalidateQueries({ queryKey: ['cs', 'transfers'] }))} />}
       {dialog === 'lead' && <NewLeadDialog conversation={c} types={meta.data?.leadEntityTypes ?? []} onClose={() => setDialog(undefined)} onDone={() => (setDialog(undefined), void q.refetch(), void qc.invalidateQueries({ queryKey: ['cs', 'leads'] }))} />}
+      {dialog === 'email' && <EmailDialog c={c} onClose={() => setDialog(undefined)} onDone={() => void q.refetch()} />}
       {dialog === 'rate' && <RatingDialog id={id} onClose={() => setDialog(undefined)} onDone={done} />}
       {dialog === 'link' && (
         <Dialog open onClose={() => setDialog(undefined)} title={t('cs.customer.link')}>
@@ -603,6 +609,103 @@ function EditDialog({ c, onClose, onDone }: { c: ConversationFull; onClose: () =
           </Button>
         </div>
       </form>
+    </Dialog>
+  );
+}
+
+/**
+ * «إمكانية الرد وإرسال البريد الإلكتروني من داخل النظام» [CS §6.4, §6.9]: composed here and kept in the thread and in
+ * the customer's correspondence; while the mailbox provider is not connected the message is a draft opened in the
+ * agent's own mail client, then marked «أُرسلت خارج النظام».
+ */
+function EmailDialog({ c, onClose, onDone }: { c: ConversationFull; onClose: () => void; onDone: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const files = [...new Set([...c.attachmentIds, ...c.messages.flatMap((m) => m.attachmentIds)])];
+  const [f, setF] = useState({ to: c.customer?.email ?? c.contact?.email ?? '', cc: '', subject: c.subject, body: '' });
+  const [picked, setPicked] = useState<string[]>([]);
+  const [draft, setDraft] = useState<{ emailMessageId: string; mailto: string; state: string }>();
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
+  const list = (v: string) => v.split(/[;,\s]+/).map((x) => x.trim()).filter(Boolean);
+  const m = useMutation({
+    mutationFn: () => post<{ emailMessageId: string; mailto: string; state: string }>(`/cs/conversations/${c._id}/email`, { to: list(f.to), cc: list(f.cc), subject: f.subject.trim(), body: f.body.trim(), attachmentIds: picked }),
+    onSuccess: (r) => {
+      onDone();
+      if (r.state === 'sent') {
+        toast(t('cs.email.sent'));
+        onClose();
+      } else setDraft(r);
+    },
+  });
+  const mark = useMutation({
+    mutationFn: () => post(`/cs/emails/${draft?.emailMessageId}/sent`),
+    onSuccess: () => {
+      onDone();
+      toast(t('cs.email.markedSent'));
+      onClose();
+    },
+  });
+  return (
+    <Dialog open onClose={onClose} title={t('cs.email.compose')}>
+      {draft ? (
+        <div className="space-y-3">
+          <Alert kind="info">{t('cs.email.draftHint')}</Alert>
+          <a href={draft.mailto} className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-4 text-sm font-medium text-white">
+            {t('cs.share.openMail')}
+          </a>
+          {mark.isError && <Alert kind="error">{errorMessage(mark.error)}</Alert>}
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={onClose}>
+              {t('actions.close')}
+            </Button>
+            <Button loading={mark.isPending} onClick={() => mark.mutate()}>
+              {t('cs.email.markSent')}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            m.mutate();
+          }}
+        >
+          <Field label={t('cs.email.to')} required hint={t('cs.email.toHint')}>
+            <Input value={f.to} onChange={set('to')} dir="ltr" required />
+          </Field>
+          <Field label={t('cs.email.cc')}>
+            <Input value={f.cc} onChange={set('cc')} dir="ltr" />
+          </Field>
+          <Field label={t('cs.email.subject')} required>
+            <Input value={f.subject} onChange={set('subject')} required maxLength={200} />
+          </Field>
+          <Field label={t('cs.email.body')} required>
+            <Textarea value={f.body} onChange={set('body')} rows={6} required />
+          </Field>
+          {!!files.length && (
+            <div className="space-y-1">
+              <div className="text-sm font-medium text-slate-700">{t('cs.email.attachFromConversation')}</div>
+              {files.map((a, i) => (
+                <label key={a} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={picked.includes(a)} onChange={(e) => setPicked(e.target.checked ? [...picked, a] : picked.filter((x) => x !== a))} />
+                  {t('cs.common.attachment', { n: i + 1 })}
+                </label>
+              ))}
+            </div>
+          )}
+          <p className="text-xs text-slate-500">{t('cs.email.policyHint')}</p>
+          {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={onClose}>
+              {t('actions.cancel')}
+            </Button>
+            <Button type="submit" loading={m.isPending}>
+              {t('actions.send')}
+            </Button>
+          </div>
+        </form>
+      )}
     </Dialog>
   );
 }

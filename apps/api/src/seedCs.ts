@@ -8,6 +8,8 @@ import { addMessage, assignConversation, conversationAction, createConversation 
 import { CsConversation, CsTransfer } from './modules/cs/model';
 import { assignTransfer, createTransfer, transferAction } from './modules/cs/transfers.service';
 import { createLeadFromConversation } from './modules/cs/leads.service';
+import { emailFromConversation, setSegment } from './modules/cs/share.service';
+import { CsShareLog } from './modules/cs/model';
 import { createCustomer } from './modules/cs/service';
 
 /**
@@ -19,10 +21,11 @@ import { createCustomer } from './modules/cs/service';
  * People come from seedHr: the manager and two members of «خدمة العملاء». The block builds on the Sales sample customers
  * and is skipped when they are absent.
  */
-export async function seedCs(): Promise<{ conversations: number; customers: number; transfers: number; leads: number }> {
+export async function seedCs(): Promise<{ conversations: number; customers: number; transfers: number; leads: number; segments: number; emails: number }> {
   const c1 = await seedC1();
   const c2 = await seedC2();
-  return { ...c1, ...c2 };
+  const c3 = await seedC3();
+  return { ...c1, ...c2, ...c3 };
 }
 
 async function people(code: string) {
@@ -91,6 +94,20 @@ async function seedC2(): Promise<{ transfers: number; leads: number }> {
   const partnerLead = await open({ contact: { name: 'منسق تجريبي', phone: '0500000027', organizationName: 'جمعية تجريبية للحي' }, channel: 'website', type: 'lead', subject: 'جمعية تطلب مبادرة جمع', details: 'جمعية حي تطلب مبادرة لجمع الملابس.', receivedAt: ago(10) });
   await createLeadFromConversation(asAgent, partnerLead._id, { targetDepartment: 'sustainability', customerName: 'جمعية تجريبية للحي', contactName: 'منسق تجريبي', phone: '0500000027', region: 'المنطقة الشرقية', city: 'الخبر', entityType: 'جمعية', interest: 'مبادرة جمع ملابس' });
   return { transfers: await CsTransfer.countDocuments(), leads: 2 };
+}
+
+/** C3 [CS §6.2, §6.9; Q16]: segments on the files Customer Service opened, and an email drafted from a conversation. */
+async function seedC3(): Promise<{ segments: number; emails: number }> {
+  const none = { segments: 0, emails: 0 };
+  const cs = await people('cs');
+  if (!cs?.staff[0] || (await Customer.countDocuments({ segment: { $exists: true } })) || (await CsShareLog.countDocuments())) return none;
+  const asAgent = await reqOf(cs.staff[0]);
+  const files = await Customer.find({ deletedAt: null, source: 'customer_service' }).sort({ createdAt: 1 }).limit(2).lean();
+  const segments = ['families', 'companies'];
+  for (const [i, f] of files.entries()) await setSegment(asAgent, String(f._id), segments[i]);
+  const c = await CsConversation.findOne({ channel: 'email', state: { $in: ['in_progress', 'new'] } }).lean();
+  if (c) await emailFromConversation(asAgent, String(c._id), { to: ['customer@example.test'], cc: [], subject: `${c.subject} — رد`, body: 'نشكر تواصلكم، وسنوافيكم بالتقرير بعد مراجعته.', attachmentIds: [] }).catch(() => null);
+  return { segments: files.length, emails: c ? 1 : 0 };
 }
 
 async function seedC1(): Promise<{ conversations: number; customers: number }> {

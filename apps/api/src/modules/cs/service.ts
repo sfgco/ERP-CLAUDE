@@ -1,4 +1,4 @@
-import { CS_CHANNELS, CS_CHANNEL_AR, CS_CONVERSATION_TYPES, CS_CONVERSATION_TYPE_AR, CS_MANAGER_SETTINGS, CS_OPEN_CONVERSATION_STATES, SETTING_DEFINITIONS, type CreateCsCustomerInput, type SettingKey } from '@eayni/shared';
+import { MKT_SEGMENTS, MKT_SEGMENT_AR, CS_CHANNELS, CS_CHANNEL_AR, CS_CONVERSATION_TYPES, CS_CONVERSATION_TYPE_AR, CS_MANAGER_SETTINGS, CS_OPEN_CONVERSATION_STATES, SETTING_DEFINITIONS, type CreateCsCustomerInput, type SettingKey } from '@eayni/shared';
 import { badRequest, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { getSetting, getSettingMeta, setSetting } from '../../core/settings/service';
@@ -22,6 +22,8 @@ export async function csMeta(req: AuthedRequest) {
     channels: r.view ? channelStatus() : [],
     // «نوع الجهة» of a lead [CS §6.8]
     leadEntityTypes: r.agent ? ((await getSetting('crm.leadEntityTypes')) as string[]) : [],
+    // «تصنيف العملاء حسب الشريحة» [CS §6.2; DECISIONS §27 Q16]
+    segments: r.view ? MKT_SEGMENTS.map((code) => ({ code, labelAr: MKT_SEGMENT_AR[code] })) : [],
     can: { viewConversations: r.view, createConversation: r.agent, assign: r.manager, viewCustomers: customersView, createCustomer: customersCreate, editLists: lists },
   };
 }

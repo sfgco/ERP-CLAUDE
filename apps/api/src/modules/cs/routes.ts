@@ -16,6 +16,7 @@ import {
   listCsCustomersQuerySchema,
   listCsShareLogQuerySchema,
   setCsSegmentSchema,
+  contactInputSchema,
   createCsCustomerSchema,
   csConversationActionSchema,
   csCustomerSearchQuerySchema,
@@ -80,6 +81,8 @@ r.get('/customers', ...guard('cs.customers', 'view'), validate(listCsCustomersQu
 r.get('/customers/:id', ...guard('cs.customers', 'view'), json((req) => share.getCustomerFile(req, req.params.id)));
 // C3 [CS §6.6]: the data other departments allow, downloads and sends under the policy, the share log.
 r.patch('/customers/:id/segment', ...guard('cs.customers', 'view'), validate(setCsSegmentSchema), json((req) => share.setSegment(req, req.params.id, req.body.segment)));
+r.get('/customers/:id/files', ...guard('cs.customers', 'view'), validate(z.object({ kind: z.enum(['contract_file', 'invoice_file']), recordId: z.string().regex(/^[0-9a-f]{24}$/i) }).strict(), 'query'), json((req) => share.recordFiles(req, req.params.id, (req.query as { kind: 'contract_file' }).kind, (req.query as { recordId: string }).recordId)));
+r.post('/customers/:id/contacts', ...guard('cs.customers', 'create'), validate(contactInputSchema), json((req) => share.addContact(req, req.params.id, req.body), 201));
 r.post('/customers/:id/download', ...guard('cs.customers', 'view'), validate(csShareDownloadSchema), json((req) => share.downloadShared(req, req.params.id, req.body)));
 r.post('/customers/:id/send', ...guard('cs.customers', 'view'), validate(csShareSendSchema), json((req) => share.sendShared(req, req.params.id, req.body), 201));
 r.get('/share-log', ...guard('cs.customers', 'view'), validate(listCsShareLogQuerySchema, 'query'), json((req) => share.listShareLog(req, req.query as never)));

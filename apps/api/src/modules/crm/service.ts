@@ -1657,3 +1657,16 @@ export async function csSalesLogMeta(customerId: unknown) {
   const rows = await CommunicationLog.find({ customerId }).sort({ at: -1 }).limit(30).select('at method authorName').lean();
   return rows.map((r) => ({ _id: String(r._id), at: r.at, method: r.method, authorName: r.authorName ?? '' }));
 }
+/** «تسجيل بيانات التواصل والمسؤولين المعنيين» [CS §6.3]: Customer Service adds a contact person (at most three, SAL §4.1). */
+export async function csAddContact(req: AuthedRequest, customerId: string, input: ContactInput) {
+  const c = /^[0-9a-f]{24}$/i.test(customerId) ? await Customer.findOne({ _id: customerId, deletedAt: null }).select('_id').lean() : null;
+  if (!c) throw notFound();
+  if ((await Contact.countDocuments({ customerId: c._id, deletedAt: null })) >= MAX_CONTACTS_PER_CUSTOMER) throw badRequest(`لا يزيد عدد المسؤولين على ${MAX_CONTACTS_PER_CUSTOMER}`);
+  const actor = actorFrom(req);
+  const doc = await withTransaction(async (session) => {
+    const [d] = await Contact.create([{ ...input, customerId: c._id }], { session, ordered: true });
+    await recordAudit(actor, { action: 'create', resource: 'crm.contacts', resourceId: String(d._id), after: { customerId, nameAr: input.nameAr, by: 'cs' } }, session);
+    return d;
+  });
+  return { _id: String(doc._id) };
+}

@@ -55,8 +55,8 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
   },
   {
     code: 'cs',
-    routes: ['/cs', '/cs/inbox', '/cs/conversations/:id', '/cs/customers', '/cs/customers/:id', '/cs/settings', '/cs/refer-lead', '/cs/transfers', '/cs/transfers/:id', '/incoming/cs', '/cs/leads'],
-    nav: ['/cs', '/cs/inbox', '/cs/customers', '/cs/settings', '/cs/refer-lead', '/cs/transfers', '/incoming/cs', '/cs/leads'],
+    routes: ['/cs', '/cs/inbox', '/cs/conversations/:id', '/cs/customers', '/cs/customers/:id', '/cs/settings', '/cs/refer-lead', '/cs/transfers', '/cs/transfers/:id', '/incoming/cs', '/cs/leads', '/cs/individuals', '/cs/organizations', '/cs/share-log', '/cs/share-policy'],
+    nav: ['/cs', '/cs/inbox', '/cs/customers', '/cs/settings', '/cs/refer-lead', '/cs/transfers', '/incoming/cs', '/cs/leads', '/cs/individuals', '/cs/organizations', '/cs/share-log', '/cs/share-policy'],
     apiMounts: ['/cs'],
     modules: ['registerCsModule'],
   },

@@ -14,6 +14,7 @@ export interface CsMeta {
   agents: { userId: string; fullNameAr: string }[];
   channels: { channel: string; labelAr: string; connected: boolean; adapters: string[] }[];
   leadEntityTypes: string[];
+  segments: { code: string; labelAr: string }[];
   can: Record<'viewConversations' | 'createConversation' | 'assign' | 'viewCustomers' | 'createCustomer' | 'editLists', boolean> & Record<string, boolean>;
 }
 export const useCsMeta = () => useQuery({ queryKey: ['cs', 'meta'], queryFn: () => get<CsMeta>('/cs/meta'), staleTime: 5 * 60_000 });
@@ -202,3 +203,25 @@ export interface LeadCard {
   conversationId: string | null;
   conversationNumber: string | null;
 }
+
+// ---- C3: the customer file with the shared data [CS §6.6] --------------------------------------------------
+export type ShareFileKind = 'contract_file' | 'invoice_file' | 'certificates';
+export interface CustomerFile {
+  customer: CustomerBase & { segment: string | null };
+  conversations: ConversationCard[];
+  counts: { conversations: number; open: number; complaints: number };
+  data: {
+    contracts?: { _id: string; number: string; contractType: string; startDate: string; endDate: string; stateAr: string; schedule: { plannedAt: string; kind: string; status: string; doneAt: string | null }[]; hasSignedFile: boolean; canDownload: boolean; canSend: boolean }[];
+    lastInvoice?: { _id: string; number: string; externalNumber: string; issueDateTime: string; dueDate: string; totalHalalas: number; collectionStateAr: string; hasFile: boolean; canDownload: boolean; canSend: boolean } | null;
+    requests?: { _id: string; number: string; typeAr: string; title: string; createdAt: string | null; stateAr: string; closed: boolean; visitAt: string | null; completedAt: string | null; weightKg: number | null; closingOutcome: string | null }[];
+    weights?: { rows: { _id: string; number: string; receivedOn: string | null; sourceLabel: string; totalKg: number; lines: { materialName: string; weightKg: number }[] }[]; totalKg: number };
+    certificates?: { _id: string; number: string; kindAr: string; issuedAt: string; attachmentId: string; canDownload: boolean; canSend: boolean }[];
+    complaints?: { _id: string; number: string; subject: string; stateAr: string; receivedAt: string; repeatedComplaint: boolean }[];
+    salesLog?: { _id: string; at: string; methodAr: string; authorName: string }[];
+  };
+  hidden: { kind: string; labelAr: string }[];
+  can: { setSegment: boolean };
+  segments: { code: string; labelAr: string }[];
+}
+export const sar = (halalas: number) => new Intl.NumberFormat('ar-SA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(halalas / 100);
+export const kg = (v: number) => new Intl.NumberFormat('ar-SA').format(v);

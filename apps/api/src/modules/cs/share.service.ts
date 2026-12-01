@@ -22,7 +22,7 @@ import { Attachment } from '../../core/files/model';
 import { storage } from '../../core/files/storage';
 import { getSetting, setSetting } from '../../core/settings/service';
 import { withTransaction } from '../../db';
-import { csCustomerBase, csListCustomers, csSalesLogMeta, setCustomerSegment } from '../crm/service';
+import { csAddContact, csCustomerBase, csListCustomers, csSalesLogMeta, setCustomerSegment } from '../crm/service';
 import { certificatesForShare as salesCertificates, contractFileForShare, contractsForShare, requestsForShare } from '../sales/share';
 import { invoiceFileForShare, lastInvoiceForShare } from '../finance/share';
 import { certificatesForShare as susCertificates, weightsForShare } from '../sustainability/share';
@@ -137,6 +137,16 @@ async function assertFile(req: AuthedRequest, customerId: string, input: { kind:
   const f = await fileOf(customerId, input.kind, input.recordId, input.attachmentId);
   if (!f) throw notFound();
   return f;
+}
+/** The files of one contract or invoice the caller may see, with their names, for the send dialog. */
+export async function recordFiles(req: AuthedRequest, customerId: string, kind: FileKind, recordId: string) {
+  if (!OID.test(customerId) || !OID.test(recordId) || !(await csCustomerBase(customerId))) throw notFound();
+  const level = await levelOf(req);
+  if (!allows((await sharePolicy())[kind].view, level)) throw forbidden('ليست لديك صلاحية الاطلاع على هذا المستند');
+  const f = kind === 'contract_file' ? await contractFileForShare(customerId, recordId) : kind === 'invoice_file' ? await invoiceFileForShare(customerId, recordId) : null;
+  if (!f) throw notFound();
+  const rows = await Attachment.find({ _id: { $in: f.attachmentIds }, deletedAt: null, status: 'uploaded' }).select('originalName').lean();
+  return { items: rows.map((a) => ({ attachmentId: String(a._id), fileName: a.originalName })) };
 }
 export async function downloadShared(req: AuthedRequest, customerId: string, input: { kind: FileKind; recordId: string; attachmentId: string }) {
   const f = await assertFile(req, customerId, input, 'view');
@@ -281,4 +291,12 @@ export async function markEmailSent(req: AuthedRequest, emailId: string) {
   if (!OID.test(emailId) || !(await markSentExternally(emailId, String(req.auth.user._id)))) throw notFound();
   await CsMessage.updateOne({ 'delivery.emailMessageId': emailId }, { $set: { 'delivery.state': 'sent' } });
   return { state: 'sent_externally' };
+}
+
+/** «تسجيل بيانات التواصل والمسؤولين المعنيين» [CS §6.3]. */
+export async function addContact(req: AuthedRequest, id: string, input: Parameters<typeof csAddContact>[2]) {
+  const level = await levelOf(req);
+  if (!level || level === 'executive') throw forbidden('تسجيل المسؤولين لموظفي خدمة العملاء');
+  await csAddContact(req, id, input);
+  return getCustomerFile(req, id);
 }

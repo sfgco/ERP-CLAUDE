@@ -141,6 +141,12 @@ describe('Customer Service C3 — individuals and organizations, segment, email 
     expect(await CustomerEvent.exists({ customerId: person._id, type: 'segment_changed', to: 'families' })).toBeTruthy();
     expect((await api(fx.t.ceo).patch(`/cs/customers/${person._id}/segment`, { segment: 'schools' })).status).toBe(403);
     expect((await api(fx.t.sami).get('/cs/customers?kind=individual')).status).toBe(403);
+    // «تسجيل بيانات التواصل والمسؤولين المعنيين» [CS §6.3]: at most three.
+    const org = (await api(fx.t.arwa).get('/cs/customers?kind=organization')).body.items[0];
+    for (const n of [1, 2, 3]) expect((await api(fx.t.arwa).post(`/cs/customers/${org._id}/contacts`, { nameAr: `مسؤول تجريبي ${n}`, jobTitle: 'مدير المرافق', phone: `050000005${n}` })).status).toBe(201);
+    expect((await api(fx.t.arwa).post(`/cs/customers/${org._id}/contacts`, { nameAr: 'مسؤول رابع' })).status).toBe(400);
+    expect((await api(fx.t.arwa).get(`/cs/customers/${org._id}`)).body.customer.contacts).toHaveLength(3);
+    expect((await api(fx.t.ceo).post(`/cs/customers/${org._id}/contacts`, { nameAr: 'مسؤول' })).status).toBe(403);
   });
 
   it('an email from a conversation is composed through the mailbox adapter, kept in the thread and the correspondence, and marked sent outside', async () => {

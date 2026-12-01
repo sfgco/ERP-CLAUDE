@@ -4,6 +4,8 @@ Rule: nothing is dropped silently. A row that is not built yet names its slice o
 
 Status legend: ✅ built · 🟡 built in part, the row says what is missing · 🔜 planned slice · ⏸ waits for an owner answer or another module.
 
+**Status after C3 (2026-12-01, branch `cs-c3`, not merged):** the customer file with the data Sales, Finance and Sustainability allow under the share policy, downloads and sends with the append-only share log, the policy page for the executive and the admin, the individuals and organizations pages with segment and contact persons, and email composed from a conversation are built and tested by the API suite; screens not checked in a browser.
+
 **Status after C2 (2026-12-01, branch `cs-c2`, not merged):** transfers to the six departments with a thin stage in each one's «الوارد من خدمة العملاء», the result coming back to the conversation, returns as not their own (first-time-right), late transfers, and leads opened from a conversation with the §6.8 fields are built and tested by the API suite; screens not checked in a browser.
 
 **Status after C1 (2026-12-01, branch `cs-c1`, not merged):** the inbox with conversations entered by hand on every channel, messages and calls, states with result and rating, distribution, customer search and files opened by Customer Service, the target-time clock (no value shipped) and the channel adapter seam are built and tested by the API suite; the screens were **not** checked in a browser (the owner walks them at the end).
@@ -27,24 +29,24 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §6.2 | آلية العمل — 5. احتساب النقاط أو المكافأة المالية آلياً وفق السياسة المعتمدة وإشعار العميل. |  |  | 🔜 after C4 — waits for the customer-app decision (Q4) |
 | §6.2 | آلية العمل — 6. إتاحة تقييم الخدمة للعميل. |  |  | 🔜 after C4 — waits for the customer-app decision (Q4) |
 | §6.2 | آلية العمل — 7. متابعة العملاء غير النشطين وإرسال حملات لإعادة تنشيطهم بالتنسيق مع التسويق. |  |  | 🔜 C4 |
-| §6.2 | المتطلبات — ملف موحد للعميل الفرد أو الشركة مرتبط بالتطبيق ونظام CRM. |  |  | 🔜 C3 |
-| §6.2 | المتطلبات — تصنيف العملاء حسب الشريحة والمنطقة والكمية المجمعة. |  |  | 🔜 C3 |
+| §6.2 | المتطلبات — ملف موحد للعميل الفرد أو الشركة مرتبط بالتطبيق ونظام CRM. | One CRM customer file for an individual or an organization, opened by Customer Service or Sales (`csCustomerBase`, `/cs/customers/:id`); the app account link waits for the app | `cs-c1.test.ts` «search by phone…»; `cs-c3.test.ts` «the agent sees what the policy gives…» | 🟡 C3 — the link to the app account waits for the customer-app decision (Q4) |
+| §6.2 | المتطلبات — تصنيف العملاء حسب الشريحة والمنطقة والكمية المجمعة. | `segment` on the customer (the five MKT §2.2 segments, history row on change), region from the file, quantity = weights total on the file; filters on `/cs/individuals` and `/cs/organizations` | `cs-c3.test.ts` «two pages by kind with region and segment…» | ✅ C3 — quantity bands wait for the owner (Q16) |
 | §6.2 | المتطلبات — محرك احتساب نقاط ومكافآت قابل للتعديل حسب السياسة المعتمدة. |  |  | 🔜 after C4 — waits for the customer-app decision (Q4) |
 | §6.2 | المتطلبات — إصدار شهادات التدوير والأثر البيئي آلياً عند استيفاء الشروط. |  |  | 🔜 after C4 — waits for the customer-app decision (Q4) |
 | §6.2 | المتطلبات — تنبيه آلي بالعملاء غير النشطين لأكثر من 60 يوماً. |  |  | 🔜 C4 |
-| §6.2 | المتطلبات — عرض سجل الطلبات والزيارات والأوزان والمكافآت الخاصة بالعميل. |  |  | 🔜 C3 |
+| §6.2 | المتطلبات — عرض سجل الطلبات والزيارات والأوزان والمكافآت الخاصة بالعميل. | Customer file sections «طلبات الجمع والزيارات وحالة الخدمة» and «الأوزان والكميات المسجلة» (Sales requests and Sustainability receipts, under the share policy) | `cs-c3.test.ts` «the agent sees what the policy gives agents…» | 🟡 C3 — rewards wait for the customer-app decision (Q4) |
 
 ## §6.3 إدارة عملاء الشركات والجهات
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §6.3 | الهدف — تنظيم التواصل مع الشركات والجهات المتعاقدة أو المهتمة بخدمات الجمعية. |  |  | 🔜 C3 |
-| §6.3 | المتطلبات — إنشاء ملف موحد لكل شركة أو جهة. |  |  | 🔜 C3 |
-| §6.3 | المتطلبات — تسجيل بيانات التواصل والمسؤولين المعنيين. |  |  | 🔜 C3 |
-| §6.3 | المتطلبات — عرض العقود والاتفاقيات المرتبطة بالعميل حسب الصلاحيات. |  |  | 🔜 C3 |
-| §6.3 | المتطلبات — متابعة طلبات الجمع والخدمات والزيارات. |  |  | 🔜 C3 |
-| §6.3 | المتطلبات — إتاحة الاطلاع على الفواتير والشهادات والتقارير السابقة المسموح بمشاركتها. |  |  | 🔜 C3 |
-| §6.3 | المتطلبات — متابعة الكميات والأوزان المجمعة من كل جهة. |  |  | 🔜 C3 |
+| §6.3 | الهدف — تنظيم التواصل مع الشركات والجهات المتعاقدة أو المهتمة بخدمات الجمعية. | `/cs/organizations` and the organization's file with its contacts, contracts, requests, weights, invoices and certificates under the policy | `cs-c3.test.ts` | ✅ C3 |
+| §6.3 | المتطلبات — إنشاء ملف موحد لكل شركة أو جهة. | `POST /cs/customers` (kind organization), the one CRM file with duplicate check | `cs-c1.test.ts` «search by phone…» | ✅ C1 + C3 |
+| §6.3 | المتطلبات — تسجيل بيانات التواصل والمسؤولين المعنيين. | Phone and email on the file; `POST /cs/customers/:id/contacts` (`crm.csAddContact`, at most three, SAL §4.1) | `cs-c3.test.ts` «two pages by kind…» (fourth contact → 400) | ✅ C3 |
+| §6.3 | المتطلبات — عرض العقود والاتفاقيات المرتبطة بالعميل حسب الصلاحيات. | `sales/share.ts` `contractsForShare` (number, type, dates, state, schedule) for agents; the signed file and attachments for the manager (policy `contract_file`) | `cs-c3.test.ts` «the agent sees…»; «the manager downloads and sends…» | ✅ C3 |
+| §6.3 | المتطلبات — متابعة طلبات الجمع والخدمات والزيارات. | `sales/share.ts` `requestsForShare`: type, title, state label, visit date, execution date, weight, outcome | `cs-c3.test.ts` «the agent sees…» | ✅ C3 — Operations' own requests when the OPS module exists |
+| §6.3 | المتطلبات — إتاحة الاطلاع على الفواتير والشهادات والتقارير السابقة المسموح بمشاركتها. | `finance/share.ts` last invoice (number, dates, total, collection state); certificates from Sales and Sustainability; files downloadable and sendable per policy | `cs-c3.test.ts` «the manager downloads and sends…» | ✅ C3 |
+| §6.3 | المتطلبات — متابعة الكميات والأوزان المجمعة من كل جهة. | Weights section: Sustainability receipts of the entity that shares the customer's party, totals by material, plus weights recorded on Sales requests | `cs-c3.test.ts` «the agent sees…» (420 kg of paper) | ✅ C3 |
 | §6.3 | المتطلبات — تسجيل الشكاوى والاستفسارات والملاحظات. | Conversations of type «شكوى / استفسار / اقتراح» on the organization's file (`CsConversation.customerId`); listed in the file `/cs/customers/:id` and in `/cs/inbox?customerId=` | `cs-c1.test.ts` «search by phone, number or name…» | ✅ C1 |
 | §6.3 | المتطلبات — إتاحة حساب أو بوابة للشركات لمتابعة الطلبات والفواتير والشهادات والتقارير. |  |  | 🔜 after C4 — waits for the company-portal decision (Q5) |
 
@@ -65,7 +67,7 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §6.4 | المتطلبات — توزيع المحادثات على موظفي خدمة العملاء. | `assignConversation`: the manager assigns and reassigns (reason required), an agent takes an unassigned one; notification `cs.conversation.assigned` (Q11) | `cs-c1.test.ts` «the holder or the manager changes a conversation…» | ✅ C1 |
 | §6.4 | المتطلبات — حفظ سجل التواصل وتاريخه. | `CsMessage` (no update or delete route) + `CsEvent` log + core stage log; shown on the conversation page | `cs-c1.test.ts` «a reply starts the handling…» (PATCH / PUT / DELETE on a message → 404) | ✅ C1 |
 | §6.4 | المتطلبات — إرفاق الصور والملفات والمستندات. | Attachments on the conversation and on each message through `core/files` (owner record `cs_conversation`, access = the department) | `cs-c1.test.ts` «a reply starts the handling…» (a Sales rep gets 403 on the file) | ✅ C1 |
-| §6.4 | المتطلبات — إمكانية الرد وإرسال البريد الإلكتروني من داخل النظام. |  |  | 🔜 C3 |
+| §6.4 | المتطلبات — إمكانية الرد وإرسال البريد الإلكتروني من داخل النظام. | `POST /cs/conversations/:id/email` through `core/email` (`composeAndSend`); kept in the thread and the customer's correspondence; draft + `mailto:` while the provider is disabled, then «أُرسلت خارج النظام» | `cs-c3.test.ts` «an email from a conversation…» | ✅ C3 — sending from the system itself waits for the mail provider (Q1) |
 | §6.4 | المتطلبات — تسجيل المكالمات الواردة ونتائجها وملاحظاتها، وفق الإمكانات التقنية والسياسات المعتمدة. | Message kind `call` with direction, summary, outcome and an optional follow-up task; a written log, no audio (Q13) | `cs-c1.test.ts` «a call is logged with its summary and outcome…»; `cs-notifications.test.ts` «…no audio recording» | ✅ C1 |
 | §6.4 | المتطلبات — توثيق القناة التي وصل منها العميل. | `channel` (+ `platform`) required on every conversation; filter and counts by channel on `/cs` | `cs-c1.test.ts` «validation: a file or a caller name is needed…» | ✅ C1 |
 
@@ -102,28 +104,28 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §6.6 | الهدف — تمكين موظف خدمة العملاء من الوصول إلى المعلومات اللازمة للإجابة عن استفسارات العميل ومعالجة مشكلاته، بدلاً من الاكتفاء بنقل المحادثات بين الأقسام. |  |  | 🔜 C3 |
-| §6.6 | عند فتح ملف العميل، تظهر البيانات المسموح بمشاركتها، ومنها: |  |  | 🔜 C3 |
-| §6.6 | بيانات العميل الأساسية ووسائل التواصل. |  |  | 🔜 C3 |
-| §6.6 | العقد المتفق عليه ومرفقاته. |  |  | 🔜 C3 |
-| §6.6 | آخر فاتورة وحالتها. |  |  | 🔜 C3 |
-| §6.6 | آخر زيارة ميدانية ونتيجتها. |  |  | 🔜 C3 |
-| §6.6 | طلبات الجمع السابقة والحالية. |  |  | 🔜 C3 |
-| §6.6 | الأوزان والكميات المسجلة. |  |  | 🔜 C3 |
-| §6.6 | حالة الطلب أو الخدمة. |  |  | 🔜 C3 |
-| §6.6 | الشهادات والتقارير السابقة القابلة للمشاركة. |  |  | 🔜 C3 |
-| §6.6 | الشكاوى والمشكلات السابقة وحالة معالجتها. |  |  | 🔜 C3 |
-| §6.6 | آلية الاستخدام — 1. يبحث الموظف عن العميل برقم الجوال أو رقم العميل أو اسم الجهة. |  |  | 🔜 C3 |
-| §6.6 | آلية الاستخدام — 2. يفتح ملف العميل الموحد. |  |  | 🔜 C3 |
-| §6.6 | آلية الاستخدام — 3. يختار نوع المعلومة المطلوبة. |  |  | 🔜 C3 |
-| §6.6 | آلية الاستخدام — 4. يعرض النظام البيانات والمستندات المسموح بها. |  |  | 🔜 C3 |
-| §6.6 | آلية الاستخدام — 5. يتمكن الموظف من إرسال المرفق للعميل عبر القناة المناسبة، إذا كانت لديه صلاحية المشاركة. |  |  | 🔜 C3 |
-| §6.6 | آلية الاستخدام — 6. يتم توثيق عملية المشاركة في سجل العميل. |  |  | 🔜 C3 |
-| §6.6 | ضوابط الصلاحيات — لا يتم إتاحة جميع بيانات الأقسام تلقائياً لخدمة العملاء. |  |  | 🔜 C3 |
-| §6.6 | ضوابط الصلاحيات — يتم تحديد البيانات القابلة للاطلاع والمشاركة مسبقاً. |  |  | 🔜 C3 |
-| §6.6 | ضوابط الصلاحيات — البيانات المالية أو العقود والمستندات الحساسة تخضع لصلاحيات محددة. |  |  | 🔜 C3 |
-| §6.6 | ضوابط الصلاحيات — تسجيل عمليات الاطلاع والتنزيل والإرسال. |  |  | 🔜 C3 |
-| §6.6 | ضوابط الصلاحيات — عدم إظهار محادثات الأقسام الداخلية أو ملاحظاتها الخاصة للعميل. |  |  | 🔜 C3 |
+| §6.6 | الهدف — تمكين موظف خدمة العملاء من الوصول إلى المعلومات اللازمة للإجابة عن استفسارات العميل ومعالجة مشكلاته، بدلاً من الاكتفاء بنقل المحادثات بين الأقسام. | The customer file shows the data other departments allow, from their own share functions; the agent answers without transferring | `cs-c3.test.ts` (all) | ✅ C3 |
+| §6.6 | عند فتح ملف العميل، تظهر البيانات المسموح بمشاركتها، ومنها: | `share.service.ts` `getCustomerFile`: one section per kind allowed by `cs.sharePolicy`; the others listed under «بيانات غير متاحة لك» | `cs-c3.test.ts` «the agent sees what the policy gives agents…» | ✅ C3 |
+| §6.6 | بيانات العميل الأساسية ووسائل التواصل. | Kind `basic` (agent): number, kind, phone, email, region, city, owner, contacts — no tax or bank data | `cs-c3.test.ts` «the agent sees…» (no VAT number in the response) | ✅ C3 |
+| §6.6 | العقد المتفق عليه ومرفقاته. | Kind `contract` (agent) and `contract_file` (manager views and sends) | `cs-c3.test.ts` «the agent sees…»; «the manager downloads and sends…» | ✅ C3 |
+| §6.6 | آخر فاتورة وحالتها. | Kind `invoice` (agent: number, dates, total, collection state) and `invoice_file` (manager); lines and payments never served | `cs-c3.test.ts` «the agent sees…» | ✅ C3 |
+| §6.6 | آخر زيارة ميدانية ونتيجتها. | Kind `requests`: visit date and execution date per request (the Operations stage on Sales requests) | `cs-c3.test.ts` «the agent sees…» | 🟡 C3 — Operations' own visits when the OPS module exists |
+| §6.6 | طلبات الجمع السابقة والحالية. | Kind `requests` | `cs-c3.test.ts` «the agent sees…» | 🟡 C3 — app collection requests wait for the app (Q4) |
+| §6.6 | الأوزان والكميات المسجلة. | Kind `weights` | `cs-c3.test.ts` «the agent sees…» | ✅ C3 |
+| §6.6 | حالة الطلب أو الخدمة. | Kind `requests`: the state label of each request's own workflow | `cs-c3.test.ts` «the agent sees…» | ✅ C3 |
+| §6.6 | الشهادات والتقارير السابقة القابلة للمشاركة. | Kind `certificates` (agent views and sends): Sales cooperation certificates and Sustainability certificates of the entity | `cs-c3.test.ts` «the policy is changed…» | ✅ C3 |
+| §6.6 | الشكاوى والمشكلات السابقة وحالة معالجتها. | Kind `complaints`: the customer's complaints with their state and the repeated mark | `cs-c3.test.ts` «the agent sees…» | ✅ C3 |
+| §6.6 | آلية الاستخدام — 1. يبحث الموظف عن العميل برقم الجوال أو رقم العميل أو اسم الجهة. | `/cs/customers/search` and the search box on `/cs/customers` | `cs-c1.test.ts` «search by phone, number or name…» | ✅ C1 |
+| §6.6 | آلية الاستخدام — 2. يفتح ملف العميل الموحد. | `/cs/customers/:id` | `cs-c3.test.ts` | ✅ C3 |
+| §6.6 | آلية الاستخدام — 3. يختار نوع المعلومة المطلوبة. | One section per kind of information on the file | `cs-c3.test.ts` «the agent sees…» | ✅ C3 |
+| §6.6 | آلية الاستخدام — 4. يعرض النظام البيانات والمستندات المسموح بها. | Sections and «تنزيل» only where the policy allows; `GET /cs/customers/:id/files`, `POST …/download` checked in the API | `cs-c3.test.ts` «the agent sees…» (download 403); «the manager downloads…» | ✅ C3 |
+| §6.6 | آلية الاستخدام — 5. يتمكن الموظف من إرسال المرفق للعميل عبر القناة المناسبة، إذا كانت لديه صلاحية المشاركة. | «إرسال للعميل»: `POST /cs/customers/:id/send` with the channel and the recipient; email through the mailbox adapter, other channels from their own tool and recorded | `cs-c3.test.ts` «the manager downloads and sends…» | ✅ C3 — channels not connected (Q1) |
+| §6.6 | آلية الاستخدام — 6. يتم توثيق عملية المشاركة في سجل العميل. | `CsShareLog` (append-only) + the conversation's thread when one is named; `/cs/share-log` | `cs-c3.test.ts` «the manager downloads and sends…» | ✅ C3 |
+| §6.6 | ضوابط الصلاحيات — لا يتم إتاحة جميع بيانات الأقسام تلقائياً لخدمة العملاء. | Data comes only through the share functions of Sales, Finance and Sustainability; Customer Service holds no grant on their records | `cs-c3.test.ts` «the agent sees…» (prices, lines, payments, notes absent) | ✅ C3 |
+| §6.6 | ضوابط الصلاحيات — يتم تحديد البيانات القابلة للاطلاع والمشاركة مسبقاً. | Setting `cs.sharePolicy` (approved defaults, DECISIONS §27 Q3), `/cs/share-policy`; edited by the executive or the admin only | `cs-c3.test.ts` «the policy is changed by the executive or the admin…» | ✅ C3 |
+| §6.6 | ضوابط الصلاحيات — البيانات المالية أو العقود والمستندات الحساسة تخضع لصلاحيات محددة. | Contract and invoice files: manager only by default; the invoice amount shown, its lines and payments never | `cs-c3.test.ts` «the agent sees…» | ✅ C3 |
+| §6.6 | ضوابط الصلاحيات — تسجيل عمليات الاطلاع والتنزيل والإرسال. | View of a contract or invoice, every download and send → `CsShareLog` + sensitive audit | `cs-c3.test.ts` «the agent sees…» (two views logged); «the manager downloads…» | ✅ C3 |
+| §6.6 | ضوابط الصلاحيات — عدم إظهار محادثات الأقسام الداخلية أو ملاحظاتها الخاصة للعميل. | Internal notes stay in the thread and are on no customer-facing output; department discussions and Sales log text are never served to Customer Service | `cs-c3.test.ts` «the agent sees…» (Sales note text absent); `cs-c2.test.ts` (the department sees no conversation) | ✅ C3 |
 
 ## §6.7 تحويل الطلبات إلى الأقسام المختصة
 
@@ -190,9 +192,9 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §6.9 | إمكانية إرسال واستقبال البريد الإلكتروني من داخل النظام. |  |  | 🔜 C3 |
-| §6.9 | ربط البريد بملف العميل والمحادثة ذات العلاقة. |  |  | 🔜 C3 |
-| §6.9 | إمكانية إرفاق العقود والفواتير والتقارير. |  |  | 🔜 C3 |
+| §6.9 | إمكانية إرسال واستقبال البريد الإلكتروني من داخل النظام. | Sending: composed from the conversation through the mailbox adapter (C3). Receiving: entered by hand as a customer message until an inbound mail adapter exists | `cs-c3.test.ts` «an email from a conversation…» | 🟡 C3 — automatic sending and receiving wait for the mail provider (Q1) |
+| §6.9 | ربط البريد بملف العميل والمحادثة ذات العلاقة. | `EmailMessage` with `customerId` and `recordType: cs_conversation`; the outbound message in the thread carries the email id | `cs-c3.test.ts` «an email from a conversation…» | ✅ C3 |
+| §6.9 | إمكانية إرفاق العقود والفواتير والتقارير. | «إرسال للعميل» from the customer file attaches the contract, invoice or certificate under the policy; the conversation email attaches the conversation's own files | `cs-c3.test.ts` «the manager downloads and sends…»; «an email from a conversation…» (foreign file → 400) | ✅ C3 |
 | §6.9 | تسجيل المكالمات الواردة عبر الرقم الموحد. | A conversation with channel «اتصال», or a `call` message on any conversation; typed by the agent — the unified number is not connected (Q1) | `cs-c1.test.ts` «validation…» (a call is answered when received); «a call is logged…» | ✅ C1 — by manual entry (Q1) |
 | §6.9 | تسجيل ملخص المكالمة ونتيجتها. | `CsMessage.body` = the summary, `call.outcome` | `cs-c1.test.ts` «a call is logged with its summary and outcome…» | ✅ C1 |
 | §6.9 | إنشاء طلب متابعة من المكالمة. | `call.followUp` → a task in the one tasks store, source `cs_conversation`, in the agent's name; shown on the call and in «مهامي» | `cs-c1.test.ts` «a call is logged with its summary and outcome…» | ✅ C1 |
@@ -241,12 +243,12 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §6.12 | الصلاحيات — الإدارة التنفيذية: الاطلاع على التقارير والمؤشرات حسب الصلاحية. |  |  | 🔜 C4 |
 | §6.12 | المتطلبات التقنية — ربط قنوات التواصل المتاحة عبر التكاملات الرسمية. | `channels.ts`: `ChannelAdapter` (verify, parseInbound, send), registry, `channelStatus`; `ingest` idempotent on the provider's message id. No adapter registered | `cs-c1.test.ts` «nothing is connected…»; `cs-notifications.test.ts` (no `registerChannelAdapter({` in shipped code) | 🟡 C1 seams — real integrations wait for providers (Q1) |
 | §6.12 | المتطلبات التقنية — شاشة موحدة للمحادثات. | `/cs/inbox` | `cs-c1.test.ts` «members of the department…» | ✅ C1 |
-| §6.12 | المتطلبات التقنية — ملف موحد للعميل مرتبط بنظام CRM. |  |  | 🔜 C3 |
+| §6.12 | المتطلبات التقنية — ملف موحد للعميل مرتبط بنظام CRM. | `/cs/customers/:id` on the one CRM file | `cs-c3.test.ts` | ✅ C3 |
 | §6.12 | المتطلبات التقنية — دعم البحث عن العميل وربط المحادثات السابقة. | `/cs/customers/search` (phone, customer number, name, contact person); inbox search through the file; «محادثات سابقة للعميل» on the conversation (by file or by phone) | `cs-c1.test.ts` «search by phone, number or name…»; «a repeated complaint…» | ✅ C1 |
 | §6.12 | المتطلبات التقنية — إدارة المرفقات والمستندات. | `core/files` with the owner record `cs_conversation` | `cs-c1.test.ts` «a reply starts the handling…» | ✅ C1 |
 | §6.12 | المتطلبات التقنية — نظام تحويل الطلبات بين الأقسام. | `modules/cs/transfers.service.ts` + workflow `cs_transfer` | `cs-c2.test.ts` (all) | ✅ C2 |
 | §6.12 | المتطلبات التقنية — إشعارات تلقائية عند التحويل والتحديث والتأخير. | `cs.transfer.created / assigned / updated / result / returned / sent_back / overdue`, `cs.conversation.*_overdue` | `cs-notifications.test.ts`; `cs-c2.test.ts` «past its target date…» | ✅ C2 |
-| §6.12 | المتطلبات التقنية — تحديد صلاحيات مشاركة بيانات العملاء. |  |  | 🔜 C3 |
+| §6.12 | المتطلبات التقنية — تحديد صلاحيات مشاركة بيانات العملاء. | `cs.sharePolicy` + `/cs/share-policy` | `cs-c3.test.ts` «the policy is changed…» | ✅ C3 |
 | §6.12 | المتطلبات التقنية — حفظ سجل التواصل والتحويلات والإجراءات. | `CsMessage`, `CsEvent` (conversation and transfer), core stage log, audit on every write | `cs-c2.test.ts` «the whole route…» (seven stage-log rows, nine log entries) | ✅ C2 |
 | §6.12 | المتطلبات التقنية — دعم تصدير التقارير بصيغتي Excel وPDF. |  |  | 🔜 C4 |
 
@@ -254,13 +256,13 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §6.13 | 1. صفحة إدارة عملاء التطبيق والأفراد. |  |  | 🔜 C3 |
-| §6.13 | 2. صفحة إدارة عملاء الشركات والجهات. |  |  | 🔜 C3 |
-| §6.13 | 3. ملف موحد للعميل مرتبط بنظام CRM. | `/cs/customers`, `/cs/customers/:id`: the one CRM file read through `crm` service functions — basic data, contact persons, the customer's conversations | `cs-c1.test.ts` «search by phone, number or name…» | 🟡 C1 basic — shared data of other departments C3 |
+| §6.13 | 1. صفحة إدارة عملاء التطبيق والأفراد. | `/cs/individuals`: individual files with region, segment, last contact; notice that the app part waits | `cs-c3.test.ts` «two pages by kind…» | 🟡 C3 — app columns wait for the customer-app decision (Q4) |
+| §6.13 | 2. صفحة إدارة عملاء الشركات والجهات. | `/cs/organizations` | `cs-c3.test.ts` «two pages by kind…» | ✅ C3 |
+| §6.13 | 3. ملف موحد للعميل مرتبط بنظام CRM. | `/cs/customers/:id`: basic data, contacts, segment, conversations and the shared data sections | `cs-c3.test.ts` | ✅ C3 |
 | §6.13 | 4. شاشة موحدة لربط قنوات التواصل والمحادثات. | `/cs/inbox`, `/cs/conversations/:id`; channel badges «إدخال يدوي — لم يُربط بعد» | `cs-c1.test.ts` (all) | ✅ C1 — by manual entry (Q1) |
 | §6.13 | 5. نظام إدارة الشكاوى والاستفسارات والاقتراحات. | The inbox filtered by type, states, result, rating, repeated-complaint mark; `/cs` counts by type | `cs-c1.test.ts` «مكتمل needs the result…»; «a repeated complaint…» | ✅ C1 |
-| §6.13 | 6. نظام إتاحة بيانات العميل والمرفقات المسموح بمشاركتها. |  |  | 🔜 C3 |
+| §6.13 | 6. نظام إتاحة بيانات العميل والمرفقات المسموح بمشاركتها. | Share policy, file sections, download and send, `/cs/share-log`, `/cs/share-policy` | `cs-c3.test.ts` | ✅ C3 |
 | §6.13 | 7. نظام تحويل الطلبات إلى الأقسام المختصة. | `/cs/transfers`, `/cs/transfers/:id`, «تحويل إلى قسم» on the conversation, `/incoming/cs` for the receiving departments | `cs-c2.test.ts` | ✅ C2 |
 | §6.13 | 8. نظام إدارة العملاء المحتملين وتحويلهم للمبيعات والتنمية. | «تسجيل عميل محتمل» on the conversation, `/cs/leads`; `/cs/refer-lead` stays | `cs-c2.test.ts` «the lead is the CRM record…» | ✅ C2 |
-| §6.13 | 9. نظام البريد الإلكتروني والاتصالات. | Calls: logged on the conversation with outcome and follow-up task | `cs-c1.test.ts` «a call is logged…» | 🟡 C1 calls — email C3 |
+| §6.13 | 9. نظام البريد الإلكتروني والاتصالات. | Calls on the conversation (C1); email composed from the conversation and documents sent from the file (C3) | `cs-c1.test.ts` «a call is logged…»; `cs-c3.test.ts` «an email from a conversation…» | ✅ C1 + C3 — mail provider not connected (Q1) |
 | §6.13 | 10. لوحة تحكم ومؤشرات أداء وتقارير خدمة العملاء. |  |  | 🔜 C4 |
