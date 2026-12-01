@@ -39,7 +39,7 @@ function port(kind: SusRequestKind): OpsSourcePort {
     const [items, entities] = await Promise.all([cards(kind, docs), SusEntity.find({ _id: { $in: docs.map((d) => d.entityId) } }).select('city').lean()]);
     const city = new Map(entities.map((e) => [String(e._id), (e.city ?? '') as string]));
     return items.map((c, i) => {
-      const doc = docs[i] as { ops?: { assigneeUserId?: unknown }; updatedAt: Date };
+      const doc = docs[i] as { ops?: { assigneeUserId?: unknown }; updatedAt: Date; requesterUserId: unknown; contact?: { name?: string; mobile?: string } };
       return {
         sourceType,
         sourceId: c._id,
@@ -60,6 +60,8 @@ function port(kind: SusRequestKind): OpsSourcePort {
         phase: susPhase(c.state),
         dueAt: c.holder === 'ops' ? c.dueAt : null,
         sourceAssigneeUserId: doc.ops?.assigneeUserId ? String(doc.ops.assigneeUserId) : null,
+        followerUserIds: [String(doc.requesterUserId)],
+        contact: doc.contact?.name ? { name: doc.contact.name, phone: doc.contact.mobile ?? '' } : undefined,
         updatedAt: doc.updatedAt,
       } satisfies OpsSourceRow;
     });
@@ -103,7 +105,8 @@ function port(kind: SusRequestKind): OpsSourcePort {
     },
     async act(req, id, input) {
       if (!OPS_ACTIONS.includes(input.action)) throw badRequest('هذا الإجراء من صلاحيات قسم التنمية المستدامة');
-      const allowed = new Set(fieldsFor(kind, input.action).map((f) => f.key));
+      // `receiptIds`: completing on the receipts Operations' visits already recorded (DECISIONS §28 Q8).
+      const allowed = new Set([...fieldsFor(kind, input.action).map((f) => f.key), ...(input.action === 'ops_complete' ? ['receiptIds'] : [])]);
       const values = Object.fromEntries(Object.entries(input.values).filter(([k]) => allowed.has(k)));
       const parsed = susRequestActionSchema.safeParse({ action: input.action, ...(input.reason ? { reason: input.reason } : {}), ...values });
       if (!parsed.success) throw badRequest('بيانات الإجراء غير صحيحة', parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));

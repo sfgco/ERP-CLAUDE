@@ -276,7 +276,14 @@ export function AppShell() {
   });
   const opsItems = [
     { to: '/ops', label: t('nav.opsHome'), icon: Truck, show: !!opsMeta.data?.member || !!opsMeta.data?.reader },
+    { to: '/ops/field', label: t('nav.opsField'), icon: CalendarDays, show: !!opsMeta.data?.member },
     { to: '/ops/requests', label: t('nav.opsRequests'), icon: Inbox, show: !!opsMeta.data?.reader },
+    { to: '/ops/visits', label: t('nav.opsVisits'), icon: ClipboardList, show: !!opsMeta.data?.reader },
+    { to: '/ops/calendar', label: t('nav.opsCalendar'), icon: CalendarDays, show: !!opsMeta.data?.member || !!opsMeta.data?.reader },
+    { to: '/ops/scrap', label: t('nav.opsScrap'), icon: Inbox, show: !!opsMeta.data?.reader },
+    // O2 (Q8, Q19): the weights form and the daily report moved from the Sustainability group.
+    { to: '/ops/weights/new', label: t('nav.susWeightsForm'), icon: Scale, show: !!opsMeta.data?.desk },
+    { to: '/ops/weights', label: t('nav.susWeightsDaily'), icon: ClipboardList, show: !!opsMeta.data?.reader },
     { to: '/ops/settings', label: t('nav.opsSettings'), icon: Settings, show: !!opsMeta.data?.desk },
   ];
 
@@ -303,9 +310,6 @@ export function AppShell() {
     { to: '/sustainability/impact', label: t('nav.susImpact'), icon: Leaf, show: can('sustainability.impact', 'view') },
     { to: '/sustainability/certificates', label: t('nav.susCertificates'), icon: Award, show: can('sustainability.certificates', 'view') },
     { to: '/sustainability/revenue', label: t('nav.susRevenue'), icon: Wallet, show: can('sustainability.revenue', 'view') },
-    { to: '/ops/sustainability', label: t('nav.susOpsIncoming'), icon: Inbox, show: !!susMeta.data?.operations },
-    { to: '/ops/weights/new', label: t('nav.susWeightsForm'), icon: Scale, show: !!susMeta.data?.operations },
-    { to: '/ops/weights', label: t('nav.susWeightsDaily'), icon: ClipboardList, show: !!susMeta.data?.operations },
     { to: '/finance/sustainability-revenue', label: t('nav.susFinanceRevenue'), icon: Wallet, show: !!susMeta.data?.finance },
   ];
 

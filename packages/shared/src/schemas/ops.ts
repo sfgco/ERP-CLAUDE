@@ -163,3 +163,163 @@ export type OpsTeamInput = z.infer<typeof opsTeamSchema>;
 /** Settings the Operations manager edits on `/ops/settings` (the others stay with the system admin). */
 export const OPS_MANAGER_SETTINGS = ['ops.cities', 'ops.scheduleWithinBusinessDays', 'ops.lateGraceHours', 'ops.visitReminderMinutes', 'ops.requireLocation'] as const;
 export const setOpsSettingSchema = z.object({ value: z.unknown() }).strict();
+
+// ---- O2: field visits [OPS §2.4, §2.2, §3; DECISIONS §28 Q6, Q7, Q8, Q12, Q13, Q17] -------------------
+/** «سواء كانت زيارات جمع أو معاينة أو استلام أو تسليم» [OPS §2.4] — the four types, editable, provisional finishing rules. */
+export const OPS_VISIT_TYPES = ['collect', 'inspect', 'receive', 'deliver'] as const;
+export type OpsVisitType = (typeof OPS_VISIT_TYPES)[number];
+export const OPS_VISIT_TYPE_AR: Record<OpsVisitType, string> = { collect: 'جمع', inspect: 'معاينة', receive: 'استلام', deliver: 'تسليم' };
+/**
+ * What finishing a visit requires (Q17, «مؤقت حتى اعتماد المالك»): جمع — weights; معاينة — findings and a photo;
+ * استلام — weights or a container recovery; تسليم — photos and a proof of receipt.
+ */
+export const OPS_VISIT_FINISH_RULE_AR: Record<OpsVisitType, string> = {
+  collect: 'تسجيل الأوزان',
+  inspect: 'نتيجة المعاينة وصورة واحدة على الأقل',
+  receive: 'تسجيل الأوزان أو استعادة حاوية',
+  deliver: 'صور التسليم وإثبات الاستلام',
+};
+/** «حالات الزيارة» [OPS §2.4] verbatim. */
+export const OPS_VISIT_STATES = ['scheduled', 'confirmed', 'in_progress', 'done', 'not_done', 'postponed', 'cancelled'] as const;
+export type OpsVisitState = (typeof OPS_VISIT_STATES)[number];
+export const OPS_VISIT_STATE_AR: Record<OpsVisitState, string> = {
+  scheduled: 'مجدولة',
+  confirmed: 'تم تأكيدها',
+  in_progress: 'قيد التنفيذ',
+  done: 'تمت',
+  not_done: 'لم تتم',
+  postponed: 'مؤجلة',
+  cancelled: 'ملغاة',
+};
+export const OPS_OPEN_VISIT_STATES: readonly OpsVisitState[] = ['scheduled', 'confirmed', 'in_progress', 'postponed'];
+
+const iso = z.string().datetime({ offset: true });
+const kgInt = z.number().int().min(0).max(10_000_000);
+const geo = z
+  .object({
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+    accuracyM: z.number().min(0).max(100_000).optional(),
+  })
+  .strict();
+/** Location read from the phone on start / finish (Q6): coordinates, or «لم يُسمح بتحديد الموقع». */
+export const opsLocationSchema = z.union([geo, z.object({ denied: z.literal(true) }).strict()]);
+export type OpsLocationInput = z.infer<typeof opsLocationSchema>;
+
+export const createOpsVisitSchema = z
+  .object({
+    type: z.enum(OPS_VISIT_TYPES),
+    scheduledStart: iso,
+    scheduledEnd: iso.optional(),
+    assigneeUserIds: z.array(objectIdSchema).max(10).default([]),
+    teamId: objectIdSchema.optional(),
+    /** The last visit of the request: finishing it completes the Operations stage of the source. */
+    final: z.boolean().default(false),
+    /** Q13: a date of the periodic contract's schedule this visit carries out. */
+    contractId: objectIdSchema.optional(),
+    scheduleEntryId: objectIdSchema.optional(),
+    notes: z.string().trim().max(2000).optional(),
+  })
+  .strict();
+export type CreateOpsVisitInput = z.infer<typeof createOpsVisitSchema>;
+
+export const OPS_VISIT_ACTIONS = ['confirm', 'start', 'finish', 'not_done', 'postpone', 'reschedule', 'cancel'] as const;
+export type OpsVisitAction = (typeof OPS_VISIT_ACTIONS)[number];
+export const opsVisitActionSchema = z
+  .object({
+    action: z.enum(OPS_VISIT_ACTIONS),
+    reason: z.string().trim().max(2000).optional(),
+    location: opsLocationSchema.optional(),
+    /** reschedule / postpone: the new appointment. */
+    scheduledStart: iso.optional(),
+    scheduledEnd: iso.optional(),
+    /** finish: what the employee found and recommends («ملاحظات وتوصيات الموظف»). */
+    notes: z.string().trim().max(4000).optional(),
+    recommendations: z.string().trim().max(4000).optional(),
+    receiptReportAttachmentId: objectIdSchema.optional(),
+    proofAttachmentId: objectIdSchema.optional(),
+    /** A resend after a dropped connection records once (Q7). */
+    idempotencyKey: z.string().trim().min(8).max(80).optional(),
+  })
+  .strict();
+export type OpsVisitActionInput = z.infer<typeof opsVisitActionSchema>;
+
+/** Photos before / after and the findings of an inspection, added while the visit runs. */
+export const opsVisitUpdateSchema = z
+  .object({
+    photosBefore: z.array(objectIdSchema).max(30).optional(),
+    photosAfter: z.array(objectIdSchema).max(30).optional(),
+    findings: z
+      .object({
+        materialType: z.string().trim().max(200).optional(),
+        estimatedQuantity: z.string().trim().max(200).optional(),
+        estimatedWeightKg: kgInt.optional(),
+        categories: z.array(z.string().trim().max(80)).max(20).optional(),
+        result: z.string().trim().max(4000).optional(),
+      })
+      .strict()
+      .optional(),
+    notes: z.string().trim().max(4000).optional(),
+    recommendations: z.string().trim().max(4000).optional(),
+    idempotencyKey: z.string().trim().min(8).max(80).optional(),
+  })
+  .strict();
+export type OpsVisitUpdateInput = z.infer<typeof opsVisitUpdateSchema>;
+
+/** «نوع المواد المستلمة ووزنها» on a visit: one receipt row in the one weights store (Q8). */
+export const opsVisitWeightsSchema = z
+  .object({
+    receivedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    lines: z.array(z.object({ materialCode: z.string().trim().min(1).max(40), weightKg: kgInt.min(1) }).strict()).min(1, 'أدخل وزناً واحداً على الأقل').max(30),
+    photoAttachmentIds: z.array(objectIdSchema).max(30).default([]),
+    notes: z.string().trim().max(2000).optional(),
+    idempotencyKey: z.string().trim().min(8).max(80).optional(),
+  })
+  .strict()
+  .refine((r) => new Set(r.lines.map((l) => l.materialCode)).size === r.lines.length, { message: 'المادة مكررة في السطور', path: ['lines'] });
+export type OpsVisitWeightsInput = z.infer<typeof opsVisitWeightsSchema>;
+
+export const listOpsVisitsQuerySchema = z
+  .object({
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    state: z.enum(OPS_VISIT_STATES).optional(),
+    open: z.enum(['true']).optional(),
+    type: z.enum(OPS_VISIT_TYPES).optional(),
+    department: z.string().trim().max(40).optional(),
+    region: z.string().trim().max(60).optional(),
+    assigneeUserId: objectIdSchema.optional(),
+    teamId: objectIdSchema.optional(),
+    mine: z.enum(['true']).optional(),
+    late: z.enum(['true']).optional(),
+    jobSourceType: z.string().trim().max(40).optional(),
+    jobSourceId: objectIdSchema.optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+  })
+  .strict();
+export type ListOpsVisitsQuery = z.infer<typeof listOpsVisitsQuerySchema>;
+
+/** The one weights store [SUS §10–11; OPS §2.4, §5; Q8]: every source Operations receives for. */
+export const OPS_RECEIPT_SOURCES = ['initiative', 'destruction', 'entity', 'sales_request', 'cs_transfer'] as const;
+export type OpsReceiptSource = (typeof OPS_RECEIPT_SOURCES)[number];
+export const OPS_RECEIPT_SOURCE_AR: Record<OpsReceiptSource, string> = {
+  initiative: 'مبادرة',
+  destruction: 'طلب إتلاف مجاني',
+  entity: 'جهة / جمعية',
+  sales_request: 'طلب من المبيعات',
+  cs_transfer: 'طلب محال من خدمة العملاء',
+};
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const opsWeightFilters = {
+  from: day.optional(),
+  to: day.optional(),
+  entityId: objectIdSchema.optional(),
+  customerId: objectIdSchema.optional(),
+  region: z.string().trim().max(60).optional(),
+  materialCode: z.string().trim().max(40).optional(),
+  sourceType: z.enum(OPS_RECEIPT_SOURCES).optional(),
+  sourceId: objectIdSchema.optional(),
+};
+export const listOpsReceiptsQuerySchema = z.object({ ...opsWeightFilters, includeCorrected: z.coerce.boolean().optional() }).strict();
+export const opsWeightsSummaryQuerySchema = z.object({ ...opsWeightFilters, groupBy: z.enum(['material', 'entity', 'initiative', 'region', 'day', 'month', 'year']).default('material') }).strict();

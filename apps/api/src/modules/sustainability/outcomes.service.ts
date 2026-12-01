@@ -13,7 +13,8 @@ import { escapeHtml, htmlDocument } from '../../core/templates/render';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { withTransaction } from '../../db';
 import { OID, financeUserIds, perm, stageRelations, sustainabilityManagerUserIds, wide } from './access';
-import { SusCertificate, SusInitiative, SusReceipt, SusRevenue } from './model';
+import { SusCertificate, SusInitiative, SusRevenue } from './model';
+import { findReceipts } from '../ops/weights/receipts';
 import { entityNames, logEvent, materialNames } from './service';
 
 /**
@@ -30,7 +31,7 @@ import { entityNames, logEvent, materialNames } from './service';
 // Certificates
 // ------------------------------------------------------------------------------------------------
 async function liveLines(initiativeId: unknown) {
-  const rows = await SusReceipt.find({ sourceType: 'initiative', sourceId: initiativeId, supersededById: null }).select('lines').lean();
+  const rows = await findReceipts({ sourceType: 'initiative', sourceId: initiativeId, supersededById: null }, { select: 'lines' });
   const names = await materialNames();
   const by = new Map<string, number>();
   for (const r of rows) for (const l of r.lines) by.set(l.materialCode, (by.get(l.materialCode) ?? 0) + l.weightKg);

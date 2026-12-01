@@ -36,6 +36,10 @@ export interface OpsSourceRow {
   dueAt: Date | null;
   /** The assignee the source itself holds (Sustainability appointment, Customer Service transfer). */
   sourceAssigneeUserId: string | null;
+  /** The people of the referring department who follow it (Sales owner, Sustainability requester, CS follow-up owner). */
+  followerUserIds: string[];
+  /** The contact at the site, when the source has one. */
+  contact?: { name: string; phone: string };
   updatedAt: Date;
 }
 
@@ -62,6 +66,8 @@ export interface OpsSourcePort {
   detail(req: AuthedRequest, id: string): Promise<OpsSourceDetail>;
   /** Apply one Operations action; refuses anything that is not an Operations action. */
   act(req: AuthedRequest, id: string, input: { action: string; reason?: string; note?: string; values: Record<string, unknown> }): Promise<void>;
+  /** Optional: record what an inspection visit found in the source's own log (Sales scrap assessments). */
+  recordFindings?(req: AuthedRequest, id: string, f: { visitAt: Date; result: string; estimatedWeightKg?: number; categories?: string[]; nextAction?: string }): Promise<void>;
   /** Optional: assign the source's own assignee (Customer Service transfers carry theirs). */
   assign?(req: AuthedRequest, id: string, userId: string, session?: ClientSession): Promise<void>;
 }

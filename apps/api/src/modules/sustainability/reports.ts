@@ -7,7 +7,8 @@ import { volunteeringRows } from './community.service';
 import { computeImpact } from './impact.service';
 import { SUS_AGREEMENT_KIND_AR, SUS_AGREEMENT_STATE_AR, SUS_GRANT_STATE_AR, SUS_PARTNERSHIP_STATE_AR, type SusAgreementState, type SusGrantState, type SusPartnershipState } from '@eayni/shared';
 import { userNames } from './access';
-import { SusAgreement, SusCertificate, SusDestruction, SusGrant, SusInitiative, SusPartnership, SusPartnershipReview, SusReceipt } from './model';
+import { SusAgreement, SusCertificate, SusDestruction, SusGrant, SusInitiative, SusPartnership, SusPartnershipReview } from './model';
+import { findReceipts } from '../ops/weights/receipts';
 import { entityNames, materialNames } from './service';
 import { receiptFilter, summarize } from './weights.service';
 
@@ -39,12 +40,12 @@ export function registerSustainabilityReports(): void {
     'sustainability.report.receipts_daily',
     [date('receivedOn', 'تاريخ الاستلام'), plain('number', 'رقم سجل الوزن'), plain('sourceAr', 'المصدر'), plain('sourceNumber', 'رقم المبادرة / الطلب'), plain('sourceLabel', 'المبادرة'), plain('entityName', 'الجهة'), plain('region', 'المنطقة'), plain('materialName', 'نوع المادة'), plain('weightKg', 'الوزن (كجم)'), plain('byName', 'سجّله'), plain('notes', 'ملاحظات')],
     async (f, limit) => {
-      const rows = await SusReceipt.find(receiptFilter(f)).sort({ receivedOn: 1, at: 1 }).limit(limit).lean();
+      const rows = await findReceipts(receiptFilter(f), { sort: { receivedOn: 1, at: 1 }, limit });
       const [entities, materials] = await Promise.all([entityNames(rows.map((r) => r.entityId)), materialNames()]);
       return rows.flatMap((r) =>
         r.lines
           .filter((l) => !f.materialCode || l.materialCode === f.materialCode)
-          .map((l) => ({ receivedOn: r.receivedOn, number: r.number, sourceAr: SUS_RECEIPT_SOURCE_AR[r.sourceType], sourceNumber: r.sourceNumber ?? '', sourceLabel: r.sourceType === 'initiative' ? (r.sourceLabel ?? '') : '', entityName: entities.get(String(r.entityId)) ?? '', region: r.region, materialName: materials.get(l.materialCode) ?? l.materialCode, weightKg: l.weightKg, byName: r.byName ?? '', notes: r.notes ?? '' })),
+          .map((l) => ({ receivedOn: r.receivedOn, number: r.number, sourceAr: SUS_RECEIPT_SOURCE_AR[r.sourceType as keyof typeof SUS_RECEIPT_SOURCE_AR], sourceNumber: r.sourceNumber ?? '', sourceLabel: r.sourceType === 'initiative' ? (r.sourceLabel ?? '') : '', entityName: entities.get(String(r.entityId)) ?? '', region: r.region, materialName: materials.get(l.materialCode) ?? l.materialCode, weightKg: l.weightKg, byName: r.byName ?? '', notes: r.notes ?? '' })),
       );
     },
   );

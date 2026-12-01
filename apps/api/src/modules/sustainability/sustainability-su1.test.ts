@@ -10,7 +10,8 @@ import { Outbox as OutboxEvent } from '../../core/outbox/model';
 import { StageLog } from '../../core/workflow/model';
 import { Party } from '../../core/parties/model';
 import { Lead } from '../crm/model';
-import { SusEvent, SusInitiative, SusReceipt } from './model';
+import { SusEvent, SusInitiative } from './model';
+import { WeightReceipt as SusReceipt } from '../ops/weights/model'; // the store is Operations' since O2 (DECISIONS §28 Q8)
 
 const app = () => testApp();
 const api = (token: string) => ({

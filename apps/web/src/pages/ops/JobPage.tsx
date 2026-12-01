@@ -9,9 +9,9 @@ import { isoToLocalInput, localInputToIso, riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
-import { useSusMeta } from '../sustainability/_data';
 import { PHASE_TONE, mapsLink, useOpsMeta, type JobFull } from './_data';
 import { Attachments, FilesInput, LogList, Row, WeightLines, toLines, type Picked } from './_ui';
+import { JobVisits } from './JobVisits';
 
 /**
  * One request in Operations [OPS §2.1, §8.1; DECISIONS §28 Q1]: the source record read-only (its own number, data, files
@@ -89,6 +89,7 @@ export function JobPage() {
               <Attachments ids={j.source.attachmentIds} />
             </div>
           </Card>
+          <JobVisits job={j} />
           <Card title={t('ops.job.sourceLog')}>
             <LogList items={j.source.log} />
           </Card>
@@ -127,8 +128,9 @@ function ActionDialog({ job, action, onClose }: { job: JobFull; action: OpsActio
   const qc = useQueryClient();
   const toast = useToast();
   const meta = useOpsMeta();
-  const sus = useSusMeta();
-  const [values, setValues] = useState<Record<string, string>>({});
+  // Q14: a transfer's result starts from what the last visit recorded; the employee edits it.
+  const lastVisit = (job.source.extra as { lastVisit?: { summary: string } }).lastVisit;
+  const [values, setValues] = useState<Record<string, string>>(action.code === 'complete' && lastVisit ? { result: lastVisit.summary } : {});
   const [files, setFiles] = useState<Record<string, Picked[]>>({});
   const [lines, setLines] = useState<Record<string, string>>({});
   const [photos, setPhotos] = useState<Picked[]>([]);
@@ -190,7 +192,7 @@ function ActionDialog({ job, action, onClose }: { job: JobFull; action: OpsActio
             ) : f.kind === 'receipt' ? (
               <div className="space-y-2">
                 <Input type="date" value={receivedAt} max={riyadhToday()} onChange={(e) => setReceivedAt(e.target.value)} aria-label={t('ops.weights.receivedAt')} />
-                <WeightLines meta={{ materials: sus.data?.materials }} lines={lines} onChange={setLines} />
+                <WeightLines meta={meta.data} lines={lines} onChange={setLines} />
                 <FilesInput files={photos} onChange={setPhotos} label={t('ops.weights.photos')} camera />
               </div>
             ) : (

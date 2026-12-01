@@ -21,10 +21,11 @@ import { getSetting } from '../../core/settings/service';
 import { addBusinessDays, loadHolidaySet } from '../../core/dates/businessDays';
 import { withTransaction } from '../../db';
 import { OID, assertDesk, dayEnd, dayStart, logJobEvent, opsReach, userNames } from './access';
-import { OpsJob, OpsJobEvent, OpsSyncState, OpsTeam } from './model';
+import { OpsJob, OpsJobEvent, OpsSyncState, OpsTeam, OpsVisit } from './model';
 import { opsManagerUserIds, opsPeople, opsPeopleIds } from './people';
 import type { OpsSourceRow } from './ports';
 import { PORTS } from './sources';
+import { listMaterials } from './weights/materials';
 
 /**
  * «صفحة استقبال الطلبات والإشعارات من الأقسام المرتبطة» [OPS §2.1, §8.1; DECISIONS §28 Q1, Q10, Q14].
@@ -70,6 +71,8 @@ export async function upsertRows(rows: OpsSourceRow[]): Promise<void> {
       sourceDueAt: row.dueAt,
       scheduleDueAt,
       sourceUpdatedAt: row.updatedAt,
+      followerUserIds: row.followerUserIds,
+      ...(row.contact ? { contact: row.contact } : {}),
     };
     if (!existing?.siteCorrected) Object.assign(mirror, { 'site.region': row.region, 'site.city': row.city, 'site.address': row.address, 'site.locationUrl': row.locationUrl });
     // The source's own assignee (Sustainability appointment, Customer Service transfer) shows until Operations names one.
@@ -219,13 +222,15 @@ export async function getJob(req: AuthedRequest, sourceType: string, sourceId: s
   const job = await OpsJob.findOne({ sourceType: type, sourceId }).lean();
   if (!job) throw notFound();
   const [card] = await jobCards([job]);
-  const events = await OpsJobEvent.find({ jobId: job._id }).sort({ at: 1 }).lean();
+  const [events, last] = await Promise.all([OpsJobEvent.find({ jobId: job._id }).sort({ at: 1 }).lean(), OpsVisit.findOne({ jobId: job._id, state: 'done', deletedAt: null }).sort({ finishedAt: -1 }).select('number notes recommendations findings').lean()]);
+  // Q14: the result of a transfer is prefilled from the last visit that took place.
+  const lastVisit = last ? { number: last.number, summary: [`${last.number}:`, last.findings?.result, last.notes, last.recommendations].filter(Boolean).join(' ') } : null;
   return {
     ...card,
     notes: job.notes ?? '',
     attachmentIds: (job.attachmentIds ?? []).map(String),
     siteCorrected: !!job.siteCorrected,
-    source: { facts: detail.facts, attachmentIds: detail.attachmentIds, log: detail.log, link: detail.sourceLink, extra: detail.extra },
+    source: { facts: detail.facts, attachmentIds: detail.attachmentIds, log: detail.log, link: detail.sourceLink, extra: { ...detail.extra, lastVisit } },
     actions: r.desk ? detail.actions : [],
     can: { edit: r.desk, assign: r.desk, act: r.desk },
     events: events.map((e) => ({ _id: String(e._id), type: e.type, from: e.from ?? null, to: e.to ?? null, note: e.note ?? '', byName: e.byName ?? '', at: e.at })),
@@ -324,6 +329,8 @@ export async function opsMeta(req: AuthedRequest) {
     teams: teams.map((t) => ({ _id: String(t._id), nameAr: t.nameAr })),
     people,
     sources: OPS_SOURCE_TYPES.map((code) => ({ code, labelAr: OPS_SOURCE_AR[code] })),
+    // O2 [Q8]: the one materials list, for the weights on a visit.
+    materials: r.reader || r.field ? await listMaterials(true) : [],
   };
 }
 

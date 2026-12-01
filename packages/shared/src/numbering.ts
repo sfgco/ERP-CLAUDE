@@ -53,6 +53,8 @@ export const NUMBER_PREFIXES = {
   csConversation: 'CNV',
   csTransfer: 'TRF',
   csReactivation: 'RAC',
+  // Operations [OPS §2.4 «رقم الزيارة»; DECISIONS §28 Q18]
+  opsVisit: 'VST',
 } as const;
 export type NumberPrefixKey = keyof typeof NUMBER_PREFIXES;
 export const NUMBER_PATTERN = /^[A-Z]{2,5}-\d{4}-\d{5,}$/;

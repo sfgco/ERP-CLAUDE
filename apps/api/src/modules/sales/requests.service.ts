@@ -644,7 +644,8 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
     if (!payload.scheduledVisitAt)
       throw badRequest('حدّد موعد الزيارة', [{ path: 'scheduledVisitAt', message: 'مطلوب' }]);
     set['operations.scheduledVisitAt'] = new Date(payload.scheduledVisitAt as string);
-    scheduledEvent = {
+    // An Operations visit is the calendar item of the appointment (DECISIONS §28 Q1, plan §11 item 4): no second event.
+    if (!payload.opsVisitNumber) scheduledEvent = {
       startAt: new Date(payload.scheduledVisitAt as string),
       durationMin: (payload.visitDurationMinutes as number) ?? 60,
     };

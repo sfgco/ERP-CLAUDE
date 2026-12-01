@@ -671,3 +671,53 @@ export async function claimScheduleEntries(
   }
   return r.matchedCount > 0;
 }
+
+// ------------------------------------------------------------------------------------------------
+// Operations [OPS §2.1 «إشعارات العقود الجديدة … خدمات الجمع», §4; DECISIONS §28 Q13]: the schedule dates of the
+// periodic contract of a request become Operations visits; a finished visit marks its date «تم».
+// ------------------------------------------------------------------------------------------------
+/** The contracts of a request with their planned dates (read-only, for the Operations page). */
+export async function contractScheduleForRequest(requestId: string) {
+  if (!Types.ObjectId.isValid(requestId)) return [];
+  const rows = await SalesContract.find({ requestId, deletedAt: null }).select('number state schedule').lean();
+  return rows.map((c) => ({
+    contractId: String(c._id),
+    number: c.number,
+    state: c.state,
+    stateAr: SALES_CONTRACT_STATE_AR[c.state as keyof typeof SALES_CONTRACT_STATE_AR] ?? c.state,
+    schedule: (c.schedule as unknown as { _id: Types.ObjectId; plannedAt: Date; kind: string; status: string; doneAt?: Date; invoiceId?: Types.ObjectId }[]).map((s) => ({
+      entryId: String(s._id),
+      plannedAt: s.plannedAt,
+      kind: s.kind,
+      kindAr: SCHEDULE_KIND_AR[s.kind as keyof typeof SCHEDULE_KIND_AR] ?? s.kind,
+      status: s.status,
+      doneAt: s.doneAt ?? null,
+      invoiced: !!s.invoiceId,
+    })),
+  }));
+}
+/** Is this a planned, not yet invoiced date of a contract of this request? */
+export async function assertScheduleEntryOfRequest(requestId: string, contractId: string, entryId: string): Promise<void> {
+  const ok = await SalesContract.exists({ _id: contractId, requestId, deletedAt: null, schedule: { $elemMatch: { _id: entryId, status: 'planned', invoiceId: null } } });
+  if (!ok) throw badRequest('الموعد ليس من مواعيد عقد هذا الطلب أو سبق تنفيذه', [{ path: 'scheduleEntryId', message: 'اختر موعداً مخططاً من عقد الطلب' }]);
+}
+/**
+ * A finished Operations visit marks its date «تم» (Q13). The weights stay in the weights store, linked to the request;
+ * the note names the visit and its weight. Quantities per contract item are not set here: contract items carry their
+ * own units (ton, visit, month), which Sales and Finance keep.
+ */
+export async function markScheduleDoneByVisit(
+  actor: { userId: unknown; email: string },
+  input: { contractId: string; entryId: string; doneAt: Date; visitNumber: string; totalKg: number },
+  session?: ClientSession,
+): Promise<boolean> {
+  const note = `زيارة التشغيل ${input.visitNumber}${input.totalKg ? ` — ${input.totalKg} كجم` : ''}`;
+  const r = await SalesContract.updateOne(
+    { _id: input.contractId, schedule: { $elemMatch: { _id: input.entryId, status: 'planned', invoiceId: null } } },
+    { $set: { 'schedule.$.status': 'done', 'schedule.$.doneAt': input.doneAt, 'schedule.$.note': note, 'schedule.$.byUserId': actor.userId } },
+    { session },
+  );
+  if (!r.modifiedCount) return false;
+  await ContractEvent.create([{ contractId: input.contractId, type: 'schedule_status', note: `planned → done — ${note}`, data: { entryId: input.entryId, status: 'done', visit: input.visitNumber }, byUserId: String(actor.userId), byEmail: actor.email }], { session });
+  return true;
+}

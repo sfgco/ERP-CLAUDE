@@ -2,15 +2,17 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { SUS_RECEIPT_SOURCE_AR } from '@eayni/shared';
+import { OPS_RECEIPT_SOURCES, OPS_RECEIPT_SOURCE_AR, SUS_RECEIPT_SOURCE_AR } from '@eayni/shared';
 import { get, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
-import { KIND_PATH, kg, query, useSusMeta, type ReceiptCard } from './_data';
-import { Attachments, FilesInput, useFiles } from './_ui';
+// Moved from the Sustainability folder in O2 (DECISIONS §28 Q8, Q19): the store and its pages are Operations'; the labels
+// stay under `sus.*` (the form is «أوزان الجمعيات والمبادرات») and the Sustainability helpers are reused.
+import { KIND_PATH, kg, query, useSusMeta, type ReceiptCard } from '../sustainability/_data';
+import { Attachments, FilesInput, useFiles } from '../sustainability/_ui';
 
 /**
  * نموذج «أوزان الجمعيات والمبادرات <السنة>» [SUS §10]: filled by Operations staff after login (no public link — Q2); the
@@ -74,7 +76,7 @@ export function WeightsFormPage() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const [sp] = useSearchParams();
-  const sources = useQuery({ queryKey: ['sus', 'receipts', 'sources'], queryFn: () => get<Sources>('/sustainability/receipts/sources') });
+  const sources = useQuery({ queryKey: ['sus', 'receipts', 'sources'], queryFn: () => get<Sources>('/ops/weights/sources') });
   const [type, setType] = useState<SourceType>((sp.get('type') as SourceType) || 'initiative');
   const [sourceId, setSourceId] = useState(sp.get('id') ?? '');
   const [receivedAt, setReceivedAt] = useState(riyadhToday());
@@ -89,7 +91,7 @@ export function WeightsFormPage() {
     setLines(Object.fromEntries((options.find((o) => o._id === id)?.materialCodes ?? []).map((c) => [c, ''])));
   };
   const save = useMutation({
-    mutationFn: () => post<ReceiptCard>('/sustainability/receipts', { sourceType: type, ...(type === 'entity' ? { entityId: sourceId } : { sourceId }), receivedAt, lines: toLines(lines), photoAttachmentIds: photos.map((p) => p.attachmentId), ...(notes.trim() ? { notes: notes.trim() } : {}) }),
+    mutationFn: () => post<ReceiptCard>('/ops/weights', { sourceType: type, ...(type === 'entity' ? { entityId: sourceId } : { sourceId }), receivedAt, lines: toLines(lines), photoAttachmentIds: photos.map((p) => p.attachmentId), ...(notes.trim() ? { notes: notes.trim() } : {}) }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ['sus'] });
       toast(t('sus.weights.saved', { number: r.number }));
@@ -111,7 +113,7 @@ export function WeightsFormPage() {
             <div className="flex flex-wrap gap-2" role="tablist">
               {(['initiative', 'destruction', 'entity'] as const).map((k) => (
                 <Button key={k} variant={k === type ? 'primary' : 'secondary'} role="tab" aria-selected={k === type} onClick={() => (setType(k), setSourceId(''), setLines({}))}>
-                  {SUS_RECEIPT_SOURCE_AR[k]}
+                  {OPS_RECEIPT_SOURCE_AR[k]}
                 </Button>
               ))}
             </div>
@@ -172,10 +174,11 @@ export function DailyWeightsPage() {
     if (!next.get('to')) next.set('to', f.to);
     setSp(next, { replace: true });
   };
-  const q = useQuery({ queryKey: ['sus', 'receipts', f], queryFn: () => get<Daily>(`/sustainability/receipts${query({ ...f, includeCorrected: f.includeCorrected === 'true' ? true : undefined })}`) });
+  const q = useQuery({ queryKey: ['sus', 'receipts', f], queryFn: () => get<Daily>(`/ops/weights${query({ ...f, includeCorrected: f.includeCorrected === 'true' ? true : undefined })}`) });
   const [fixing, setFixing] = useState<ReceiptCard | null>(null);
   const [open, setOpen] = useState<ReceiptCard | null>(null);
-  const link = (r: ReceiptCard) => (r.sourceType === 'entity' || !r.sourceId ? null : `/sustainability/${KIND_PATH[r.sourceType]}/${r.sourceId}`);
+  // Every source of the one store (Q8): Sustainability records open their page; Sales and CS records open the Operations request.
+  const link = (r: ReceiptCard) => (r.sourceType === 'entity' || !r.sourceId ? null : r.sourceType === 'initiative' || r.sourceType === 'destruction' ? `/sustainability/${KIND_PATH[r.sourceType]}/${r.sourceId}` : `/ops/requests/${r.sourceType}/${r.sourceId}`);
   return (
     <>
       <PageHeader
@@ -194,9 +197,9 @@ export function DailyWeightsPage() {
         <Input type="date" dir="ltr" aria-label={t('sus.reports.to')} value={f.to} onChange={(e) => set('to', e.target.value)} />
         <Select value={f.sourceType} onChange={(e) => set('sourceType', e.target.value)} aria-label={t('sus.weights.source')}>
           <option value="">{t('sus.weights.allSources')}</option>
-          {(['initiative', 'destruction', 'entity'] as const).map((k) => (
+          {OPS_RECEIPT_SOURCES.map((k) => (
             <option key={k} value={k}>
-              {SUS_RECEIPT_SOURCE_AR[k]}
+              {OPS_RECEIPT_SOURCE_AR[k]}
             </option>
           ))}
         </Select>
@@ -245,7 +248,7 @@ export function DailyWeightsPage() {
                     </button>
                     {r.corrected && <Badge tone="amber">{t('sus.receipt.corrected')}</Badge>}
                   </Td>
-                  <Td>{link(r) ? <Link className="text-brand-700 hover:underline" to={link(r)!}>{`${r.sourceNumber} — ${r.sourceLabel ?? ''}`}</Link> : SUS_RECEIPT_SOURCE_AR.entity}</Td>
+                  <Td>{link(r) ? <Link className="text-brand-700 hover:underline" to={link(r)!}>{`${r.sourceNumber} — ${r.sourceLabel ?? ''}`}</Link> : OPS_RECEIPT_SOURCE_AR.entity}</Td>
                   <Td>{r.entityName}</Td>
                   <Td>{r.region}</Td>
                   <Td>{r.lines.map((l) => `${l.materialName}: ${kg(l.weightKg)}`).join(' · ')}</Td>
@@ -305,7 +308,7 @@ function CorrectDialog({ receipt, onClose }: { receipt: ReceiptCard; onClose: ()
   const [reason, setReason] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const save = useMutation({
-    mutationFn: () => post(`/sustainability/receipts/${receipt._id}/correct`, { receivedAt, lines: toLines(lines), reason: reason.trim(), ...(receipt.notes ? { notes: receipt.notes } : {}) }),
+    mutationFn: () => post(`/ops/weights/${receipt._id}/correct`, { receivedAt, lines: toLines(lines), reason: reason.trim(), ...(receipt.notes ? { notes: receipt.notes } : {}) }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['sus'] });
       toast(t('sus.common.saved'));

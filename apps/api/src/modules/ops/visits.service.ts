@@ -1,0 +1,711 @@
+import { Types, type ClientSession } from 'mongoose';
+import {
+  OPS_DEPARTMENT_AR,
+  OPS_OPEN_VISIT_STATES,
+  OPS_VISIT_FINISH_RULE_AR,
+  OPS_VISIT_STATE_AR,
+  OPS_VISIT_TYPE_AR,
+  type CreateOpsVisitInput,
+  type ListOpsVisitsQuery,
+  type NotificationType,
+  type OpsLocationInput,
+  type OpsSourceType,
+  type OpsVisitActionInput,
+  type OpsVisitState,
+  type OpsVisitType,
+  type OpsVisitUpdateInput,
+  type OpsVisitWeightsInput,
+} from '@eayni/shared';
+import type { AuthedRequest } from '../../core/http/context';
+import { actorFrom } from '../../core/http/context';
+import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
+import { recordAudit } from '../../core/audit/service';
+import { notify } from '../../core/notifications/service';
+import { claimAttachments } from '../../core/files/service';
+import { nextNumber } from '../../core/numbering/service';
+import { publish } from '../../core/outbox/service';
+import { getSetting } from '../../core/settings/service';
+import { CalendarEvent } from '../../core/calendar/model';
+import type { CalendarItem } from '../../core/calendar/sources';
+import type { WorkItem } from '../../core/tasks/service';
+import { withTransaction } from '../../db';
+import { assertScheduleEntryOfRequest, contractScheduleForRequest, markScheduleDoneByVisit } from '../sales/contracts.service';
+import { onReceipt } from '../sustainability/weightsPort';
+import { OID, assertDesk, dayEnd, dayStart, opsReach, riyadhDay, userNames } from './access';
+import { upsertRows } from './jobs.service';
+import { OpsIdempotency, OpsJob, OpsTeam, OpsVisit, OpsVisitEvent } from './model';
+import { opsDeskUserIds, opsManagerUserIds, opsPeopleIds } from './people';
+import { PORTS } from './sources';
+import { teamIdsOf } from './service';
+import { assertReceiptInput, insertReceipt, receiptCards, type ReceiptSource } from './weights/receipts';
+import { WeightReceipt } from './weights/model';
+
+/**
+ * «خدمة الزيارات الميدانية» [OPS §2.4], the scrap steps on visits [§2.2], the operational calendar's items [§3];
+ * DECISIONS §28 Q1, Q6, Q7, Q8, Q12, Q13, Q17.
+ *
+ * A visit belongs to one request in the intake (its job). The desk creates, reschedules, postpones and cancels it; the
+ * people it is assigned to — the employees named on it and the members of its team — confirm, start, add photos,
+ * findings and weights, finish it or record that it did not take place. The visit drives the source record through
+ * the source's own workflow: creating it schedules the request, starting it starts the request, finishing the visit
+ * marked «آخر زيارة للطلب» completes the Operations stage. That source step is taken in the name of the employee who
+ * did the visit, as the Operations desk would (the visit's assignment is the delegation — the source logs the person).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = any;
+const OPEN = OPS_OPEN_VISIT_STATES as readonly string[];
+
+/** The source step a visit takes, as the desk would (the source's own rules and log apply). */
+function asDesk(req: AuthedRequest): AuthedRequest {
+  return { ...req, auth: { ...req.auth, roleCodes: [...new Set([...req.auth.roleCodes, 'ops_staff'])] } } as AuthedRequest;
+}
+
+async function holders(v: Row): Promise<string[]> {
+  const team = v.teamId ? await OpsTeam.findById(v.teamId).select('memberUserIds leaderUserId').lean() : null;
+  return [...new Set([...v.assigneeUserIds.map(String), ...(team?.memberUserIds ?? []).map(String), ...(team?.leaderUserId ? [String(team.leaderUserId)] : [])])];
+}
+interface VisitReach {
+  desk: boolean;
+  reader: boolean;
+  holder: boolean;
+}
+async function reachOn(req: AuthedRequest, v: Row): Promise<VisitReach> {
+  const r = await opsReach(req, 'ops.visits');
+  const holder = (await holders(v)).includes(String(req.auth.user._id));
+  return { desk: r.desk, reader: r.reader, holder };
+}
+/** Field staff: their own visits and their teams'; the desk and all-scope readers: everything. 404 otherwise. */
+async function load(req: AuthedRequest, id: string): Promise<{ v: Row; reach: VisitReach }> {
+  if (!OID.test(id)) throw notFound();
+  const v = await OpsVisit.findOne({ _id: id, deletedAt: null });
+  if (!v) throw notFound();
+  const reach = await reachOn(req, v);
+  if (!reach.reader && !reach.holder) throw notFound();
+  return { v, reach };
+}
+async function scopeFilter(req: AuthedRequest): Promise<Record<string, unknown>> {
+  const r = await opsReach(req, 'ops.visits');
+  if (r.reader) return {};
+  const me = new Types.ObjectId(String(req.auth.user._id));
+  const teams = (await teamIdsOf(String(me))).map((t) => new Types.ObjectId(t));
+  return { $or: [{ assigneeUserIds: me }, ...(teams.length ? [{ teamId: { $in: teams } }] : [])] };
+}
+
+async function logVisit(req: AuthedRequest | null, e: { visitId: unknown; type: string; from?: string; to?: string; note?: string }, session?: ClientSession) {
+  await OpsVisitEvent.create([{ ...e, byUserId: req?.auth.user._id, byName: req?.auth.user.displayNameAr ?? 'النظام', at: new Date() }], { session });
+}
+/** A resend after a dropped connection records once (Q7). Returns false when the key was used already. */
+async function firstTime(key: string | undefined, scope: string): Promise<boolean> {
+  if (!key) return true;
+  try {
+    await OpsIdempotency.create({ key: `${scope}:${key}` });
+    return true;
+  } catch (err) {
+    if ((err as { code?: number }).code === 11000) return false;
+    throw err;
+  }
+}
+const lateOf = (v: Row, grace: number | null, now = new Date()) => grace !== null && OPEN.includes(v.state) && v.state !== 'postponed' && dayEnd(riyadhDay(new Date(v.scheduledStart))).getTime() + grace * 3600_000 < now.getTime();
+
+// ------------------------------------------------------------------------------------------------
+// Cards
+// ------------------------------------------------------------------------------------------------
+export async function visitCards(rows: Row[], now = new Date()) {
+  const grace = (await getSetting('ops.lateGraceHours')) as number | null;
+  const teamIds = [...new Set(rows.map((v) => v.teamId).filter(Boolean).map(String))];
+  const [names, teams] = await Promise.all([userNames(rows.flatMap((v) => v.assigneeUserIds)), OpsTeam.find({ _id: { $in: teamIds } }).select('nameAr').lean()]);
+  const teamName = new Map(teams.map((t) => [String(t._id), t.nameAr]));
+  return rows.map((v) => ({
+    _id: String(v._id),
+    number: v.number as string,
+    jobId: String(v.jobId),
+    sourceType: v.sourceType as OpsSourceType,
+    sourceId: String(v.sourceId),
+    sourceNumber: (v.sourceNumber ?? '') as string,
+    departmentCode: (v.departmentCode ?? '') as string,
+    departmentAr: OPS_DEPARTMENT_AR[v.departmentCode] ?? v.departmentCode ?? '',
+    type: v.type as OpsVisitType,
+    typeAr: OPS_VISIT_TYPE_AR[v.type as OpsVisitType],
+    finishRuleAr: OPS_VISIT_FINISH_RULE_AR[v.type as OpsVisitType],
+    beneficiaryName: (v.beneficiaryName ?? '') as string,
+    contact: { name: (v.contact?.name ?? '') as string, phone: (v.contact?.phone ?? '') as string },
+    region: (v.site?.region ?? '') as string,
+    city: (v.site?.city ?? '') as string,
+    address: (v.site?.address ?? '') as string,
+    locationUrl: (v.site?.locationUrl ?? '') as string,
+    lat: (v.site?.lat ?? null) as number | null,
+    lng: (v.site?.lng ?? null) as number | null,
+    scheduledStart: v.scheduledStart as Date,
+    scheduledEnd: v.scheduledEnd as Date,
+    assignees: (v.assigneeUserIds as unknown[]).map((u) => ({ userId: String(u), fullNameAr: names.get(String(u)) ?? '' })),
+    teamId: v.teamId ? String(v.teamId) : null,
+    teamName: v.teamId ? (teamName.get(String(v.teamId)) ?? '') : '',
+    final: !!v.final,
+    state: v.state as OpsVisitState,
+    stateAr: OPS_VISIT_STATE_AR[v.state as OpsVisitState],
+    reason: (v.reason ?? '') as string,
+    late: lateOf(v, grace, now),
+  }));
+}
+export type VisitCard = Awaited<ReturnType<typeof visitCards>>[number];
+
+// ------------------------------------------------------------------------------------------------
+// Lists and one visit
+// ------------------------------------------------------------------------------------------------
+export function visitFilter(q: Partial<ListOpsVisitsQuery>, userId: string): Record<string, unknown> {
+  const f: Record<string, unknown> = { deletedAt: null };
+  if (q.from || q.to) f.scheduledStart = { ...(q.from ? { $gte: dayStart(q.from) } : {}), ...(q.to ? { $lt: dayEnd(q.to) } : {}) };
+  if (q.state) f.state = q.state;
+  else if (q.open) f.state = { $in: OPEN };
+  if (q.type) f.type = q.type;
+  if (q.department) f.departmentCode = q.department;
+  if (q.region) f['site.region'] = q.region;
+  if (q.assigneeUserId) f.assigneeUserIds = new Types.ObjectId(q.assigneeUserId);
+  if (q.teamId) f.teamId = new Types.ObjectId(q.teamId);
+  if (q.mine) f.assigneeUserIds = new Types.ObjectId(userId);
+  if (q.jobSourceType) f.sourceType = q.jobSourceType;
+  if (q.jobSourceId) f.sourceId = new Types.ObjectId(q.jobSourceId);
+  return f;
+}
+export async function listVisits(req: AuthedRequest, q: ListOpsVisitsQuery) {
+  const scope = await scopeFilter(req);
+  const f = { ...visitFilter(q, String(req.auth.user._id)), ...scope };
+  const rows = await OpsVisit.find(f).sort({ scheduledStart: 1 }).skip((q.page - 1) * q.limit).limit(q.limit).lean();
+  let items = await visitCards(rows);
+  // «المتأخرة» is computed (the grace setting decides); filtered after the cards.
+  if (q.late) items = items.filter((i) => i.late);
+  return { items, total: q.late ? items.length : await OpsVisit.countDocuments(f), page: q.page, limit: q.limit };
+}
+
+/** «مهامي اليوم» for the phone (Q7): today's visits of the caller and of their teams, in time order. */
+export async function myDay(req: AuthedRequest, day?: string) {
+  const d = day ?? riyadhDay(new Date());
+  const me = new Types.ObjectId(String(req.auth.user._id));
+  const teams = (await teamIdsOf(String(me))).map((t) => new Types.ObjectId(t));
+  const rows = await OpsVisit.find({ deletedAt: null, scheduledStart: { $gte: dayStart(d), $lt: dayEnd(d) }, $or: [{ assigneeUserIds: me }, ...(teams.length ? [{ teamId: { $in: teams } }] : [])] })
+    .sort({ scheduledStart: 1 })
+    .lean();
+  const overdue = await OpsVisit.find({ deletedAt: null, scheduledStart: { $lt: dayStart(d) }, state: { $in: ['scheduled', 'confirmed', 'in_progress'] }, $or: [{ assigneeUserIds: me }, ...(teams.length ? [{ teamId: { $in: teams } }] : [])] })
+    .sort({ scheduledStart: 1 })
+    .limit(20)
+    .lean();
+  return { day: d, items: await visitCards(rows), earlierOpen: await visitCards(overdue) };
+}
+
+export async function getVisit(req: AuthedRequest, id: string) {
+  const { v, reach } = await load(req, id);
+  const [card] = await visitCards([v.toObject()]);
+  const [events, receipts, requireLocation] = await Promise.all([
+    OpsVisitEvent.find({ visitId: v._id }).sort({ at: 1 }).lean(),
+    WeightReceipt.find({ visitId: v._id }).sort({ at: 1 }).lean(),
+    getSetting('ops.requireLocation') as Promise<boolean>,
+  ]);
+  const holder = reach.holder || reach.desk;
+  const state = v.state as OpsVisitState;
+  return {
+    ...card,
+    notes: (v.notes ?? '') as string,
+    recommendations: (v.recommendations ?? '') as string,
+    findings: v.findings ?? {},
+    photosBefore: (v.photosBefore ?? []).map(String),
+    photosAfter: (v.photosAfter ?? []).map(String),
+    receiptReportAttachmentId: v.receiptReportAttachmentId ? String(v.receiptReportAttachmentId) : null,
+    proofAttachmentId: v.proofAttachmentId ? String(v.proofAttachmentId) : null,
+    startedAt: v.startedAt ?? null,
+    startLocation: v.startLocation ?? null,
+    finishedAt: v.finishedAt ?? null,
+    finishLocation: v.finishLocation ?? null,
+    sourceNotice: (v.sourceNotice ?? '') as string,
+    contract: v.contract?.contractId ? { contractId: String(v.contract.contractId), scheduleEntryId: String(v.contract.scheduleEntryId) } : null,
+    receipts: await receiptCards(receipts),
+    totalKg: receipts.filter((r) => !r.supersededById).reduce((s, r) => s + r.totalKg, 0),
+    requireLocation,
+    can: {
+      confirm: holder && state === 'scheduled',
+      start: holder && (state === 'scheduled' || state === 'confirmed'),
+      work: holder && state === 'in_progress',
+      finish: holder && state === 'in_progress',
+      notDone: holder && ['scheduled', 'confirmed', 'in_progress'].includes(state),
+      postpone: reach.desk && ['scheduled', 'confirmed', 'in_progress'].includes(state),
+      reschedule: reach.desk && ['scheduled', 'confirmed', 'postponed', 'not_done'].includes(state),
+      cancel: reach.desk && OPEN.includes(state),
+      openJob: reach.reader,
+    },
+    events: events.map((e) => ({ _id: String(e._id), type: e.type, from: e.from ?? null, to: e.to ?? null, note: e.note ?? '', byName: e.byName ?? '', at: e.at })),
+  };
+}
+
+// ------------------------------------------------------------------------------------------------
+// Creating a visit (the desk) — it schedules the request on its source
+// ------------------------------------------------------------------------------------------------
+async function assertPeople(ids: string[]) {
+  const people = await opsPeopleIds();
+  if (ids.some((u) => !people.includes(u))) throw badRequest('المكلّفون من موظفي التشغيل', [{ path: 'assigneeUserIds', message: 'اختر من موظفي التشغيل' }]);
+}
+/** Try one source action among `codes` (the first the source offers now); returns a notice when none applies. */
+async function sourceStep(req: AuthedRequest, type: OpsSourceType, sourceId: string, codes: string[], values: Record<string, unknown>, reason?: string): Promise<string | null> {
+  const desk = asDesk(req);
+  const detail = await PORTS[type].detail(desk, sourceId);
+  const action = codes.find((c) => detail.actions.some((a) => a.code === c));
+  if (!action) return null;
+  await PORTS[type].act(desk, sourceId, { action, values, ...(reason ? { reason } : {}) });
+  await upsertRows([(await PORTS[type].rows({ ids: [sourceId] }))[0]].filter(Boolean));
+  return action;
+}
+
+export async function createVisit(req: AuthedRequest, sourceType: string, sourceId: string, input: CreateOpsVisitInput) {
+  await assertDesk(req);
+  if (!OID.test(sourceId) || !(sourceType in PORTS)) throw notFound();
+  const type = sourceType as OpsSourceType;
+  await PORTS[type].detail(req, sourceId); // the caller may open the source
+  await upsertRows(await PORTS[type].rows({ ids: [sourceId] }));
+  const job = await OpsJob.findOne({ sourceType: type, sourceId });
+  if (!job) throw notFound();
+  if (job.phase === 'closed') throw badRequest('الطلب مغلق لدى التشغيل');
+  await assertPeople(input.assigneeUserIds);
+  if (input.teamId && !(await OpsTeam.exists({ _id: input.teamId, deletedAt: null, active: true }))) throw badRequest('الفريق غير موجود', [{ path: 'teamId', message: 'اختر فريقاً' }]);
+  if (!input.assigneeUserIds.length && !input.teamId) throw badRequest('عيّن الموظف أو الفريق المسؤول', [{ path: 'assigneeUserIds', message: 'اختر موظفاً أو فريقاً' }]);
+  const start = new Date(input.scheduledStart);
+  const end = input.scheduledEnd ? new Date(input.scheduledEnd) : new Date(start.getTime() + 60 * 60_000);
+  if (end <= start) throw badRequest('وقت الانتهاء بعد وقت البدء', [{ path: 'scheduledEnd', message: 'اختر وقتاً بعد البدء' }]);
+  if (input.contractId || input.scheduleEntryId) {
+    if (type !== 'sales_request' || !input.contractId || !input.scheduleEntryId) throw badRequest('مواعيد العقود لطلبات المبيعات فقط');
+    await assertScheduleEntryOfRequest(sourceId, input.contractId, input.scheduleEntryId);
+    if (await OpsVisit.exists({ 'contract.scheduleEntryId': input.scheduleEntryId, state: { $nin: ['cancelled', 'not_done'] }, deletedAt: null })) throw conflict('لهذا الموعد زيارة قائمة');
+  }
+  const number = await nextNumber('opsVisit');
+  // The request is scheduled on its source first (its own rules decide); then the visit is the appointment.
+  const values: Record<string, unknown> = { scheduledVisitAt: start.toISOString(), scheduledAt: start.toISOString(), opsVisitNumber: number };
+  if (type === 'sus_initiative' || type === 'sus_destruction') {
+    delete values.scheduledVisitAt;
+    delete values.opsVisitNumber;
+    if (input.assigneeUserIds[0]) values.assigneeUserId = input.assigneeUserIds[0];
+  } else delete values.scheduledAt;
+  const scheduled = type === 'cs_transfer' ? null : await sourceStep(req, type, sourceId, ['ops_schedule', 'schedule_pickup'], values);
+  const v = await withTransaction(async (session) => {
+    const [doc] = await OpsVisit.create(
+      [
+        {
+          number,
+          jobId: job._id,
+          sourceType: type,
+          sourceId,
+          sourceNumber: job.number,
+          departmentCode: job.departmentCode,
+          type: input.type,
+          beneficiaryName: job.beneficiary?.name,
+          contact: job.contact?.name || job.contact?.phone ? job.contact : undefined,
+          site: job.site,
+          scheduledStart: start,
+          scheduledEnd: end,
+          assigneeUserIds: input.assigneeUserIds,
+          teamId: input.teamId,
+          followerUserIds: job.followerUserIds,
+          final: input.final,
+          ...(input.contractId ? { contract: { contractId: input.contractId, scheduleEntryId: input.scheduleEntryId } } : {}),
+          state: 'scheduled',
+          notes: input.notes,
+          createdByUserId: req.auth.user._id,
+        },
+      ],
+      { session },
+    );
+    await logVisit(req, { visitId: doc._id, type: 'created', to: start.toISOString(), note: scheduled ? `الطلب ${job.number}: مجدول` : undefined }, session);
+    await recordAudit(actorFrom(req), { action: 'create', resource: 'ops.visits', resourceId: String(doc._id), after: { number, type: input.type, sourceType: type, sourceId, scheduledStart: start, assigneeUserIds: input.assigneeUserIds, teamId: input.teamId } }, session);
+    await publish({ type: 'ops.visit.scheduled', aggregateType: 'ops_visit', aggregateId: String(doc._id), actorUserId: String(req.auth.user._id), payload: { id: String(doc._id), number, sourceType: type, sourceId, scheduledStart: start.toISOString() } }, session);
+    return doc;
+  });
+  await tellHolders(v, 'ops.visit.assigned', `${number} — ${OPS_VISIT_TYPE_AR[input.type]} — ${job.beneficiary?.name ?? ''}`, req);
+  return getVisit(req, String(v._id));
+}
+
+async function tellHolders(v: Row, type: NotificationType, body: string, req: AuthedRequest | null) {
+  const me = req ? String(req.auth.user._id) : '';
+  await notify({ userIds: (await holders(v)).filter((u) => u !== me), type, bodyAr: body, link: `/ops/visits/${v._id}`, data: { visitId: String(v._id) } });
+}
+
+// ------------------------------------------------------------------------------------------------
+// Working on a visit (the people it is assigned to, or the desk)
+// ------------------------------------------------------------------------------------------------
+async function assertHolder(req: AuthedRequest, id: string) {
+  const { v, reach } = await load(req, id);
+  if (!reach.holder && !reach.desk) throw forbidden('الزيارة لغيرك؛ يسجلها المكلّفون بها');
+  return { v, reach };
+}
+const photoOwner = (v: Row) => ({ type: 'ops_visit', id: String(v._id) });
+
+export async function updateVisit(req: AuthedRequest, id: string, input: OpsVisitUpdateInput) {
+  const { v } = await assertHolder(req, id);
+  if (!['scheduled', 'confirmed', 'in_progress'].includes(v.state)) throw badRequest('الزيارة ليست قيد العمل');
+  if (input.photosAfter?.length && v.state !== 'in_progress') throw badRequest('صور ما بعد التنفيذ تُرفع أثناء الزيارة');
+  if (!(await firstTime(input.idempotencyKey, `update:${id}`))) return getVisit(req, id);
+  const set: Record<string, unknown> = {};
+  const push: Record<string, unknown> = {};
+  if (input.findings) for (const [k, val] of Object.entries(input.findings)) if (val !== undefined) set[`findings.${k}`] = val;
+  if (input.notes !== undefined) set.notes = input.notes;
+  if (input.recommendations !== undefined) set.recommendations = input.recommendations;
+  if (input.photosBefore?.length) push.photosBefore = { $each: input.photosBefore };
+  if (input.photosAfter?.length) push.photosAfter = { $each: input.photosAfter };
+  await withTransaction(async (session) => {
+    const files = [...(input.photosBefore ?? []), ...(input.photosAfter ?? [])];
+    if (files.length) await claimAttachments(files, photoOwner(v).type, photoOwner(v).id, req.auth.user._id, session);
+    await OpsVisit.updateOne({ _id: v._id }, { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(push).length ? { $addToSet: push } : {}) }, { session });
+    if (files.length) await logVisit(req, { visitId: v._id, type: 'photos', note: String(files.length) }, session);
+    if (input.findings) await logVisit(req, { visitId: v._id, type: 'findings', note: input.findings.result }, session);
+    if (input.notes !== undefined || input.recommendations !== undefined) await logVisit(req, { visitId: v._id, type: 'notes' }, session);
+  });
+  return getVisit(req, id);
+}
+
+/** The receipt's source as the weights store names it, from the visit's request. */
+async function receiptSourceOf(v: Row): Promise<ReceiptSource> {
+  const job = await OpsJob.findById(v.jobId).lean();
+  const base = { id: v.sourceId, number: v.sourceNumber, label: job?.beneficiary?.name ?? '', region: job?.site?.region ?? v.site?.region ?? '' };
+  if (v.sourceType === 'sus_initiative') return { ...base, type: 'initiative', entityId: job?.beneficiary?.entityId };
+  if (v.sourceType === 'sus_destruction') return { ...base, type: 'destruction', entityId: job?.beneficiary?.entityId };
+  if (v.sourceType === 'sales_request') return { ...base, type: 'sales_request', customerId: job?.beneficiary?.customerId };
+  return { ...base, type: 'cs_transfer', customerId: job?.beneficiary?.customerId };
+}
+
+/** «تسجيل … الأوزان» on the visit: one row of the one weights store (Q8), with the visit on it. */
+export async function recordWeights(req: AuthedRequest, id: string, input: OpsVisitWeightsInput) {
+  const { v } = await assertHolder(req, id);
+  if (v.state !== 'in_progress') throw badRequest('تُسجل الأوزان أثناء الزيارة (بعد البدء)');
+  if (!(await firstTime(input.idempotencyKey, `weights:${id}`))) return getVisit(req, id);
+  const receiptInput = { receivedAt: input.receivedAt, lines: input.lines, photoAttachmentIds: input.photoAttachmentIds, notes: input.notes };
+  await assertReceiptInput(receiptInput, 'weights');
+  const source = await receiptSourceOf(v);
+  await withTransaction(async (session) => {
+    const row = await insertReceipt(req, source, receiptInput, 'ops_module', session, undefined, v._id);
+    // Photos of a Sustainability record stay readable by Sustainability (its own record's files); others hang on the visit.
+    if (input.photoAttachmentIds.length) {
+      const owner = source.type === 'initiative' || source.type === 'destruction' ? { type: `sustainability_${source.type}`, id: String(v.sourceId) } : photoOwner(v);
+      await claimAttachments(input.photoAttachmentIds, owner.type, owner.id, req.auth.user._id, session);
+    }
+    await onReceipt(req, source, { addKg: row.totalKg, photoIds: input.photoAttachmentIds, note: `${row.number} — ${row.totalKg} كجم — ${v.number}` }, session);
+    await OpsVisit.updateOne({ _id: v._id }, { $addToSet: { receiptIds: row._id } }, { session });
+    await logVisit(req, { visitId: v._id, type: 'weights', note: `${row.number} — ${row.totalKg} كجم` }, session);
+    await recordAudit(actorFrom(req), { action: 'create', resource: 'ops.receipts', resourceId: String(row._id), after: { number: row.number, visit: v.number, totalKg: row.totalKg } }, session);
+    await publish({ type: 'ops.receipt.recorded', aggregateType: 'ops_receipt', aggregateId: String(row._id), actorUserId: String(req.auth.user._id), payload: { id: String(row._id), number: row.number, visit: v.number, sourceType: v.sourceType, sourceId: String(v.sourceId), totalKg: row.totalKg, lines: input.lines } }, session);
+  });
+  return getVisit(req, id);
+}
+
+const toLocation = (l: OpsLocationInput | undefined) => (l ? ('denied' in l ? { denied: true, at: new Date() } : { lat: l.lat, lng: l.lng, accuracyM: l.accuracyM, at: new Date() }) : undefined);
+async function assertLocation(l: OpsLocationInput | undefined) {
+  if (l && !('denied' in l)) return;
+  if ((await getSetting('ops.requireLocation')) as boolean) throw badRequest('حدّد الموقع لبدء الزيارة أو إنهائها', [{ path: 'location', message: 'اسمح بتحديد الموقع' }]);
+}
+
+/** What finishing requires per visit type (Q17, provisional). */
+async function assertFinishable(v: Row, input: OpsVisitActionInput) {
+  const receipts = await WeightReceipt.countDocuments({ visitId: v._id, supersededById: null });
+  const photos = (v.photosBefore?.length ?? 0) + (v.photosAfter?.length ?? 0);
+  const rule = OPS_VISIT_FINISH_RULE_AR[v.type as OpsVisitType];
+  const fail = (path: string) => badRequest(`لإنهاء الزيارة: ${rule}`, [{ path, message: rule }]);
+  if (v.type === 'collect' && !receipts) throw fail('weights');
+  if (v.type === 'receive' && !receipts && !(v.containerMovementIds?.length ?? 0)) throw fail('weights');
+  if (v.type === 'inspect' && (!v.findings?.result || !photos)) throw fail('findings');
+  if (v.type === 'deliver' && (!photos || !(input.proofAttachmentId ?? v.proofAttachmentId))) throw fail('proofAttachmentId');
+}
+
+/** Finishing «آخر زيارة للطلب» completes the Operations stage of the source (its own rules decide). */
+async function completeSource(req: AuthedRequest, v: Row): Promise<string> {
+  const type = v.sourceType as OpsSourceType;
+  if (type === 'cs_transfer') return 'تُسجل نتيجة المعالجة على الطلب المحال من صفحته (المسودة من نتيجة الزيارة)';
+  const receipts = await WeightReceipt.find({ visitId: v._id, supersededById: null }).select('_id totalKg').lean();
+  const totalKg = receipts.reduce((s, r) => s + r.totalKg, 0);
+  const report = v.receiptReportAttachmentId ? [String(v.receiptReportAttachmentId)] : [];
+  const proof = v.proofAttachmentId ? [String(v.proofAttachmentId)] : [];
+  const sus = type === 'sus_initiative' || type === 'sus_destruction';
+  if (v.type === 'inspect' && PORTS[type].recordFindings && v.findings?.result)
+    await PORTS[type].recordFindings!(asDesk(req), String(v.sourceId), { visitAt: v.startedAt ?? v.scheduledStart, result: `${v.findings.result} — ${v.number}`, estimatedWeightKg: v.findings.estimatedWeightKg ?? undefined, categories: v.findings.categories ?? [], nextAction: v.recommendations ?? undefined });
+  const codes = v.type === 'inspect' ? ['record_assessment', 'estimate_done'] : ['record_collection', 'ops_complete'];
+  const values: Record<string, unknown> = sus
+    ? { receiptIds: receipts.map((r) => String(r._id)) }
+    : {
+        estimatedWeightKg: v.findings?.estimatedWeightKg ?? (totalKg || undefined),
+        estimatedQuantity: v.findings?.estimatedQuantity,
+        actualWeightKg: totalKg || undefined,
+        weightsKg: totalKg || undefined,
+        receiptReportAttachmentIds: report,
+        deliveryReportAttachmentIds: proof,
+        notes: [v.findings?.result, v.notes].filter(Boolean).join(' — ') || undefined,
+        opsVisitNumber: v.number,
+      };
+  try {
+    const done = await sourceStep(req, type, String(v.sourceId), codes, values);
+    return done ? '' : 'لم يكن للطلب خطوة إكمال متاحة الآن؛ يكملها موظف التشغيل من صفحة الطلب';
+  } catch (err) {
+    return `لم يُستكمل الطلب تلقائياً: ${(err as Error).message}`;
+  }
+}
+
+export async function visitAction(req: AuthedRequest, id: string, input: OpsVisitActionInput) {
+  const desk = ['postpone', 'reschedule', 'cancel'].includes(input.action);
+  const { v, reach } = desk ? await load(req, id) : await assertHolder(req, id);
+  if (desk && !reach.desk) throw forbidden('التأجيل وإعادة الجدولة والإلغاء لموظفي التشغيل ومديره');
+  if (!(await firstTime(input.idempotencyKey, `action:${id}:${input.action}`))) return getVisit(req, id);
+  const from = v.state as OpsVisitState;
+  const reason = input.reason?.trim();
+  const now = new Date();
+  const need = (states: OpsVisitState[]) => {
+    if (!states.includes(from)) throw badRequest(`لا يمكن ذلك والزيارة «${OPS_VISIT_STATE_AR[from]}»`);
+  };
+  const needReason = () => {
+    if (!reason) throw badRequest('اذكر السبب', [{ path: 'reason', message: 'السبب مطلوب' }]);
+  };
+  const set: Record<string, unknown> = {};
+  let to: OpsVisitState = from;
+  let sourceCodes: string[] = [];
+  let sourceValues: Record<string, unknown> = {};
+  switch (input.action) {
+    case 'confirm':
+      need(['scheduled']);
+      to = 'confirmed';
+      set.confirmedAt = now;
+      break;
+    case 'start':
+      need(['scheduled', 'confirmed']);
+      await assertLocation(input.location);
+      to = 'in_progress';
+      Object.assign(set, { startedAt: now, startLocation: toLocation(input.location) });
+      sourceCodes = ['ops_start'];
+      break;
+    case 'finish':
+      need(['in_progress']);
+      await assertLocation(input.location);
+      if (input.receiptReportAttachmentId) set.receiptReportAttachmentId = input.receiptReportAttachmentId;
+      if (input.proofAttachmentId) set.proofAttachmentId = input.proofAttachmentId;
+      if (input.notes !== undefined) set.notes = input.notes;
+      if (input.recommendations !== undefined) set.recommendations = input.recommendations;
+      await assertFinishable({ ...v.toObject(), ...set }, input);
+      to = 'done';
+      Object.assign(set, { finishedAt: now, finishLocation: toLocation(input.location) });
+      break;
+    case 'not_done':
+      need(['scheduled', 'confirmed', 'in_progress']);
+      needReason();
+      to = 'not_done';
+      set.reason = reason;
+      break;
+    case 'postpone':
+      need(['scheduled', 'confirmed', 'in_progress']);
+      needReason();
+      to = 'postponed';
+      set.reason = reason;
+      sourceCodes = ['ops_postpone'];
+      sourceValues = input.scheduledStart ? { postponedTo: input.scheduledStart } : {};
+      break;
+    case 'reschedule': {
+      need(['scheduled', 'confirmed', 'postponed', 'not_done']);
+      if (!input.scheduledStart) throw badRequest('حدّد الموعد الجديد', [{ path: 'scheduledStart', message: 'مطلوب' }]);
+      const start = new Date(input.scheduledStart);
+      const end = input.scheduledEnd ? new Date(input.scheduledEnd) : new Date(start.getTime() + (v.scheduledEnd.getTime() - v.scheduledStart.getTime()));
+      to = 'scheduled';
+      Object.assign(set, { scheduledStart: start, scheduledEnd: end, reason: reason ?? null, remindersSent: [], lateNotifiedAt: null, confirmedAt: null });
+      // A postponed request is scheduled again on its source.
+      sourceCodes = ['ops_schedule'];
+      sourceValues = v.sourceType.startsWith('sus_') ? { scheduledAt: start.toISOString() } : { scheduledVisitAt: start.toISOString(), opsVisitNumber: v.number };
+      break;
+    }
+    case 'cancel':
+      need(['scheduled', 'confirmed', 'postponed', 'in_progress']);
+      needReason();
+      to = 'cancelled';
+      set.reason = reason;
+      break;
+  }
+  // The source step first, through its own rules (a refusal there stops the visit step too).
+  if (sourceCodes.length && v.sourceType !== 'cs_transfer') await sourceStep(req, v.sourceType, String(v.sourceId), sourceCodes, sourceValues, input.action === 'postpone' ? reason : undefined);
+  await withTransaction(async (session) => {
+    // The report and the proof of a final Sales visit go to the Sales request with its completion (one owner per file).
+    const files = [input.receiptReportAttachmentId, input.proofAttachmentId].filter(Boolean) as string[];
+    const toSource = to === 'done' && v.final && v.sourceType === 'sales_request';
+    if (files.length && !toSource) await claimAttachments(files, 'ops_visit', String(v._id), req.auth.user._id, session);
+    const upd = await OpsVisit.updateOne({ _id: v._id, state: from }, { $set: { ...set, state: to } }, { session });
+    if (upd.modifiedCount !== 1) throw conflict('تغيّرت الزيارة أثناء العمل، حدّث الصفحة');
+    const note = [reason, input.action === 'reschedule' ? `${v.scheduledStart.toISOString()} ← ${new Date(input.scheduledStart!).toISOString()}` : '', 'location' in set || input.location ? (input.location && 'denied' in input.location ? 'لم يُسمح بتحديد الموقع' : input.location ? 'سُجل الموقع' : '') : ''].filter(Boolean).join(' — ');
+    await logVisit(req, { visitId: v._id, type: input.action, from: OPS_VISIT_STATE_AR[from], to: OPS_VISIT_STATE_AR[to], note: note || undefined }, session);
+    await recordAudit(actorFrom(req), { action: 'transition', resource: 'ops.visits', resourceId: String(v._id), before: { state: from, scheduledStart: v.scheduledStart }, after: { state: to, reason, scheduledStart: set.scheduledStart } }, session);
+    if (to === 'done') await publish({ type: 'ops.visit.completed', aggregateType: 'ops_visit', aggregateId: String(v._id), actorUserId: String(req.auth.user._id), payload: { id: String(v._id), number: v.number, sourceType: v.sourceType, sourceId: String(v.sourceId), type: v.type } }, session);
+  });
+
+  // After the visit is recorded: the final visit completes the source; a contract date is marked «تم» (Q13).
+  if (to === 'done') {
+    const fresh = await OpsVisit.findById(v._id).lean();
+    let notice = '';
+    if (fresh?.final) notice = await completeSource(req, fresh);
+    if (fresh?.contract?.contractId) {
+      const kg = (await WeightReceipt.find({ visitId: v._id, supersededById: null }).select('totalKg').lean()).reduce((s, r) => s + r.totalKg, 0);
+      await markScheduleDoneByVisit({ userId: req.auth.user._id, email: req.auth.user.email }, { contractId: String(fresh.contract.contractId), entryId: String(fresh.contract.scheduleEntryId), doneAt: now, visitNumber: v.number, totalKg: kg });
+    }
+    if (notice && fresh?.final && v.sourceType === 'sales_request') {
+      const files = [input.receiptReportAttachmentId, input.proofAttachmentId].filter(Boolean) as string[];
+      if (files.length) await claimAttachments(files, 'ops_visit', String(v._id), req.auth.user._id).catch(() => undefined);
+    }
+    if (notice) {
+      await OpsVisit.updateOne({ _id: v._id }, { $set: { sourceNotice: notice } });
+      await logVisit(req, { visitId: v._id, type: 'source_notice', note: notice });
+    }
+  }
+  // «تحديث نتيجة الزيارة وإشعار القسم صاحب الطلب» [OPS §2.4]; «إشعارات بالتكليف والتعديل والتذكير» [§3].
+  const body = `${v.number} — ${OPS_VISIT_TYPE_AR[v.type as OpsVisitType]} — ${v.beneficiaryName ?? ''}${reason ? ` — ${reason}` : ''}`;
+  const me = String(req.auth.user._id);
+  const followers = (v.followerUserIds ?? []).map(String);
+  if (to === 'done') await notify({ userIds: [...new Set([...followers, ...(await opsDeskUserIds())])].filter((u) => u !== me), type: 'ops.visit.completed', bodyAr: body, link: `/ops/visits/${v._id}`, data: { visitId: String(v._id) } });
+  if (to === 'not_done') await notify({ userIds: [...new Set([...followers, ...(await opsDeskUserIds())])].filter((u) => u !== me), type: 'ops.visit.not_done', bodyAr: body, link: `/ops/visits/${v._id}`, data: { visitId: String(v._id) } });
+  if (input.action === 'reschedule' || input.action === 'postpone' || input.action === 'cancel') await tellHolders(v, 'ops.visit.rescheduled', `${body} — ${OPS_VISIT_STATE_AR[to]}`, req);
+  return getVisit(req, id);
+}
+
+// ------------------------------------------------------------------------------------------------
+// The calendar, «مهامي», reminders and late visits
+// ------------------------------------------------------------------------------------------------
+/** «تقويم تشغيلي موحد» [OPS §3]: one item per visit, for the desk, its people and the referring side. */
+export async function visitCalendarItems(req: AuthedRequest, from: Date, to: Date): Promise<CalendarItem[]> {
+  const r = await opsReach(req, 'ops.visits');
+  const me = new Types.ObjectId(String(req.auth.user._id));
+  const teams = (await teamIdsOf(String(me))).map((t) => new Types.ObjectId(t));
+  const f: Record<string, unknown> = { deletedAt: null, scheduledStart: { $lt: to }, scheduledEnd: { $gt: from } };
+  if (!r.reader) f.$or = [{ assigneeUserIds: me }, { followerUserIds: me }, ...(teams.length ? [{ teamId: { $in: teams } }] : [])];
+  const rows = await OpsVisit.find(f).sort({ scheduledStart: 1 }).limit(500).lean();
+  return rows.map((v) => ({
+    _id: `visit-${v._id}`,
+    title: `${OPS_VISIT_TYPE_AR[v.type as OpsVisitType]}: ${v.beneficiaryName ?? ''} — ${v.number}`,
+    type: 'visit',
+    status: v.state,
+    startAt: v.scheduledStart,
+    endAt: v.scheduledEnd,
+    allDay: false,
+    readOnly: true,
+    location: [v.site?.region, v.site?.city, v.site?.address].filter(Boolean).join(' — '),
+    link: { type: 'ops_visit', id: String(v._id), label: v.number },
+  }));
+}
+
+/** «مهامي» [EP §10]: the caller's open visits (assigned, or of their teams). */
+export async function visitWorkItems(req: AuthedRequest): Promise<WorkItem[]> {
+  const me = new Types.ObjectId(String(req.auth.user._id));
+  const teams = (await teamIdsOf(String(me))).map((t) => new Types.ObjectId(t));
+  const rows = await OpsVisit.find({ deletedAt: null, state: { $in: ['scheduled', 'confirmed', 'in_progress', 'postponed'] }, $or: [{ assigneeUserIds: me }, ...(teams.length ? [{ teamId: { $in: teams } }] : [])] })
+    .sort({ scheduledStart: 1 })
+    .limit(100)
+    .lean();
+  const cards = await visitCards(rows);
+  return cards.map((c) => ({ id: c._id, source: 'ops_visit', number: c.number, titleAr: `${c.beneficiaryName} — ${[c.region, c.city].filter(Boolean).join(' — ')}`, kindAr: `زيارة ${c.typeAr}`, dueAt: c.scheduledStart, stateAr: c.stateAr, link: `/ops/visits/${c._id}`, late: c.late }));
+}
+
+/** «إرسال إشعارات … بالتذكير» [OPS §3]: the people of a visit, before it, once per offset. */
+export async function runVisitReminders(now = new Date()): Promise<{ sent: number }> {
+  const offsets = ((await getSetting('ops.visitReminderMinutes')) as number[] | null) ?? [60]; // the calendar's default reminder
+  const max = Math.max(...offsets);
+  const rows = await OpsVisit.find({ deletedAt: null, state: { $in: ['scheduled', 'confirmed'] }, scheduledStart: { $gt: now, $lte: new Date(now.getTime() + max * 60_000) } }).lean();
+  let sent = 0;
+  for (const v of rows) {
+    for (const m of offsets) {
+      if (v.scheduledStart.getTime() - now.getTime() > m * 60_000 || (v.remindersSent ?? []).includes(m)) continue;
+      const claimed = await OpsVisit.updateOne({ _id: v._id, remindersSent: { $ne: m } }, { $addToSet: { remindersSent: m } });
+      if (claimed.modifiedCount !== 1) continue;
+      await tellHolders(v, 'ops.visit.reminder', `${v.number} — ${OPS_VISIT_TYPE_AR[v.type as OpsVisitType]} — ${v.beneficiaryName ?? ''}`, null);
+      sent++;
+    }
+  }
+  return { sent };
+}
+
+/** «عرض المهام المتأخرة» [OPS §3; Q10]: only when the owner set the grace; told once to the managers and the people. */
+export async function runVisitLateAlerts(now = new Date()): Promise<{ notified: number }> {
+  const grace = (await getSetting('ops.lateGraceHours')) as number | null;
+  if (grace === null) return { notified: 0 };
+  const rows = await OpsVisit.find({ deletedAt: null, state: { $in: ['scheduled', 'confirmed', 'in_progress'] }, scheduledStart: { $lt: now }, lateNotifiedAt: null }).limit(300).lean();
+  const managers = await opsManagerUserIds();
+  let notified = 0;
+  for (const v of rows) {
+    if (!lateOf(v, grace, now)) continue;
+    const claimed = await OpsVisit.updateOne({ _id: v._id, lateNotifiedAt: null }, { $set: { lateNotifiedAt: now } });
+    if (claimed.modifiedCount !== 1) continue;
+    await notify({ userIds: [...new Set([...managers, ...(await holders(v))])], type: 'ops.visit.late', bodyAr: `${v.number} — ${v.beneficiaryName ?? ''}`, link: `/ops/visits/${v._id}`, data: { visitId: String(v._id) } });
+    notified++;
+  }
+  return { notified };
+}
+
+export async function canReadVisit(req: AuthedRequest, id: string): Promise<boolean> {
+  try {
+    await load(req, id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+export async function visitLabel(idOrNumber: string) {
+  const v = await OpsVisit.findOne(OID.test(idOrNumber) ? { _id: idOrNumber } : { number: idOrNumber.toUpperCase() }).select('number type beneficiaryName').lean();
+  return v ? { id: String(v._id), label: `${v.number} — ${OPS_VISIT_TYPE_AR[v.type as OpsVisitType]} — ${v.beneficiaryName ?? ''}` } : null;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Taking over the appointments the thin stages set (Q1): one Operations visit each, nothing lost
+// ------------------------------------------------------------------------------------------------
+const SUS_VISIT_TYPE: Record<string, OpsVisitType> = { sus_initiative: 'collect', sus_destruction: 'receive' };
+function stateFromSource(sourceState: string): OpsVisitState {
+  if (['ops_in_progress'].includes(sourceState)) return 'in_progress';
+  if (['ops_postponed'].includes(sourceState)) return 'postponed';
+  if (['ops_cancelled', 'ops_rejected', 'cancelled'].includes(sourceState)) return 'cancelled';
+  if (['ops_scheduled', 'pickup_scheduled'].includes(sourceState)) return 'scheduled';
+  return 'done';
+}
+/**
+ * Every appointment the Sales calendar events or the Sustainability stage recorded becomes one Operations visit with a
+ * `migratedFrom` pointer; the Sales calendar event is soft-deleted (the visit is now the calendar item), its outcome
+ * stays in the customer's communication log. Idempotent.
+ */
+export async function migrateLegacyVisits(): Promise<{ created: number }> {
+  let created = 0;
+  const jobs = await OpsJob.find({}).lean();
+  for (const job of jobs) {
+    const legacy: { start: Date; type: OpsVisitType; eventId?: unknown; field?: string; assignee?: unknown }[] = [];
+    if (job.sourceType === 'sales_request') {
+      const events = await CalendarEvent.find({ deletedAt: null, 'link.type': 'sales_request', 'link.id': String(job.sourceId), type: 'visit' }).lean();
+      for (const ev of events) legacy.push({ start: ev.startAt, type: /سحب/.test(ev.title) ? 'collect' : job.serviceType === 'scrap' ? 'inspect' : job.serviceType === 'containerRental' || job.serviceType === 'containerSale' ? 'deliver' : 'collect', eventId: ev._id });
+    } else if (job.sourceType === 'sus_initiative' || job.sourceType === 'sus_destruction') {
+      if (job.scheduledAt) legacy.push({ start: job.scheduledAt, type: SUS_VISIT_TYPE[job.sourceType], field: 'ops.scheduledAt', assignee: job.assigneeUserId });
+    }
+    for (const l of legacy) {
+      const key = l.eventId ? { 'migratedFrom.calendarEventId': l.eventId } : { jobId: job._id, 'migratedFrom.sourceField': l.field };
+      if (await OpsVisit.exists(key)) continue;
+      const state = l.eventId && job.sourceType === 'sales_request' && l.start < new Date() && job.phase !== 'in_progress' ? 'done' : stateFromSource(job.state);
+      await OpsVisit.create({
+        number: await nextNumber('opsVisit'),
+        jobId: job._id,
+        sourceType: job.sourceType,
+        sourceId: job.sourceId,
+        sourceNumber: job.number,
+        departmentCode: job.departmentCode,
+        type: l.type,
+        beneficiaryName: job.beneficiary?.name,
+        contact: job.contact,
+        site: job.site,
+        scheduledStart: l.start,
+        scheduledEnd: new Date(l.start.getTime() + 60 * 60_000),
+        assigneeUserIds: l.assignee ? [l.assignee] : job.assigneeUserId ? [job.assigneeUserId] : [],
+        followerUserIds: job.followerUserIds ?? [],
+        final: true,
+        state,
+        migratedFrom: l.eventId ? { calendarEventId: l.eventId } : { sourceField: l.field },
+      });
+      if (l.eventId) await CalendarEvent.updateOne({ _id: l.eventId }, { $set: { deletedAt: new Date() } });
+      created++;
+    }
+  }
+  return { created };
+}
+
+/** Q13: the planned dates of the periodic contracts of a Sales request, for «زيارة لموعد من العقد». */
+export async function jobSchedule(req: AuthedRequest, sourceType: string, sourceId: string) {
+  if (!(await opsReach(req, 'ops.visits')).reader) throw notFound();
+  if (sourceType !== 'sales_request' || !OID.test(sourceId)) return { contracts: [] };
+  const contracts = await contractScheduleForRequest(sourceId);
+  const taken = new Set((await OpsVisit.find({ 'contract.scheduleEntryId': { $in: contracts.flatMap((c) => c.schedule.map((e) => e.entryId)) }, state: { $nin: ['cancelled', 'not_done'] }, deletedAt: null }).select('contract number').lean()).map((v) => String(v.contract?.scheduleEntryId)));
+  return { contracts: contracts.map((c) => ({ ...c, schedule: c.schedule.map((e) => ({ ...e, hasVisit: taken.has(e.entryId) })) })) };
+}

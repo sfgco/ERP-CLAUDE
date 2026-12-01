@@ -193,6 +193,8 @@ export const susRequestActionSchema = z
     pickupMethod: text(500).optional(),
     /** Operations, on completion: photos and weights on the record itself [SUS §6.2.4]. */
     receipt: susReceiptInputSchema.optional(),
+    /** O2 [OPS §2.4; DECISIONS §28 Q8]: complete on the receipts Operations already recorded on its visits (one store). */
+    receiptIds: z.array(objectIdSchema).min(1).max(30).optional(),
   })
   .strict();
 export type SusRequestActionInput = z.infer<typeof susRequestActionSchema>;

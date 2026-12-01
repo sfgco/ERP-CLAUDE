@@ -13,7 +13,7 @@ import { getWorkflow } from '../../core/workflow/engine';
 import { csCustomerCards } from '../crm/service';
 import type { OpsSourceDetail, OpsSourcePort, OpsSourceRow } from '../ops/ports';
 import { SalesRequest, SalesRequestAction, type SalesRequestDoc } from './requests.model';
-import { getRequest, transitionRequest } from './requests.service';
+import { addAssessment, getRequest, transitionRequest } from './requests.service';
 
 /**
  * The Sales side of the Operations takeover [OPS §2.1, §2.2, §4; SAL §5, §6.1 «المرحلة الخامسة»; DECISIONS §28 Q1].
@@ -79,6 +79,8 @@ async function toRows(docs: SalesRequestDoc[]): Promise<OpsSourceRow[]> {
       phase: salesPhase(r),
       dueAt: r.holder === 'ops' ? (r.dueAt ?? null) : null,
       sourceAssigneeUserId: null,
+      followerUserIds: [String(r.ownerUserId)],
+      contact: str(d.contactPersonName) || str(d.contactPhone) || str(d.mobile) ? { name: str(d.contactPersonName), phone: str(d.contactPhone) || str(d.mobile) } : undefined,
       updatedAt: (r as unknown as { updatedAt: Date }).updatedAt,
     };
   });
@@ -191,8 +193,15 @@ export const salesOpsPort: OpsSourcePort = {
     if (!defs.length) throw badRequest('إجراء غير معروف');
     // Only the Operations transitions go through this port; Sales' own steps stay on the Sales page.
     if (!defs.some((t) => t.allow.some((a) => OPS_RELATIONS.includes(a)))) throw forbidden('هذا الإجراء من صلاحيات القسم المحيل');
-    const allowed = new Set(fieldsFor(input.action, defs[0].requiredFields ?? []).map((f) => f.key));
+    const allowed = new Set([...fieldsFor(input.action, defs[0].requiredFields ?? []).map((f) => f.key), 'opsVisitNumber', 'receiptReportAttachmentIds', 'deliveryReportAttachmentIds']);
     const payload = Object.fromEntries(Object.entries(input.values).filter(([k]) => allowed.has(k)));
     await transitionRequest(req, id, { transition: input.action, payload, reason: input.reason, note: input.note, attachmentIds: [] } as never);
+  },
+  // «تسجيل نتيجة التقييم» [SAL §5.6 ثالثاً, OPS §2.2 steps 3–4]: an Operations inspection visit is one assessment row
+  // on the Sales record («الاحتفاظ بسجل لجميع الزيارات والتقييمات»); the photos stay on the visit.
+  async recordFindings(req, id, f) {
+    const r = await SalesRequest.findById(id).select('type').lean();
+    if (r?.type !== 'scrap') return;
+    await addAssessment(req, id, { visitAt: f.visitAt.toISOString(), result: f.result, photoIds: [], estimatedWeightKg: f.estimatedWeightKg, categories: f.categories ?? [], nextAction: f.nextAction } as never);
   },
 };

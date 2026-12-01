@@ -178,6 +178,12 @@ export const NOTIFICATION_TYPES = [
   'cs.reactivation.answered', // CS §6.2 step 7
   'ops.job.assigned', // OPS §2.1 «الموظف المسؤول عن التنفيذ», §3 «إشعارات بالتكليف»
   'ops.job.late', // OPS §5 «الطلبات … المتأخرة»; DECISIONS §28 Q10
+  'ops.visit.assigned', // OPS §2.4 «إرسال إشعار للموظف المسؤول», §3 «بالتكليف»
+  'ops.visit.rescheduled', // OPS §3 «إعادة جدولة الزيارات» «بالتعديل»
+  'ops.visit.reminder', // OPS §3 «بالتذكير»
+  'ops.visit.completed', // OPS §2.4 «تحديث نتيجة الزيارة وإشعار القسم صاحب الطلب»
+  'ops.visit.not_done', // OPS §2.4 «مع توضيح سبب عدم التنفيذ»
+  'ops.visit.late', // OPS §3 «عرض المهام المتأخرة»; Q10 (only when the grace is set)
   'calendar.shared_event.created', // MKT §9 «ظهور المناسبة للأقسام المشاركة»
   'calendar.shared_event.prep_due', // MKT §9 «تاريخ بدء التجهيز»
   'generic',
@@ -351,6 +357,12 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'cs.reactivation.answered': 'ردّ التسويق على طلب إعادة التنشيط',
   'ops.job.assigned': 'أُسند إليك تنفيذ طلب تشغيلي',
   'ops.job.late': 'طلب تشغيلي تجاوز مهلة الجدولة',
+  'ops.visit.assigned': 'أُسندت إليك زيارة ميدانية',
+  'ops.visit.rescheduled': 'تغيّر موعد زيارة ميدانية',
+  'ops.visit.reminder': 'تذكير بموعد زيارة ميدانية',
+  'ops.visit.completed': 'تمت زيارة ميدانية',
+  'ops.visit.not_done': 'لم تتم زيارة ميدانية',
+  'ops.visit.late': 'زيارة ميدانية متأخرة',
   'calendar.shared_event.created': 'مناسبة جديدة في التقويم المشترك',
   'calendar.shared_event.prep_due': 'حان موعد بدء التجهيز لمناسبة مشتركة',
   generic: 'إشعار',

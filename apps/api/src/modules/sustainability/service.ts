@@ -1,6 +1,5 @@
 import type { ClientSession } from 'mongoose';
 import {
-  DEFAULT_SUS_MATERIALS,
   SUS_LANDING_OPTIONS,
   arabicSearchRegex,
   type CreateSusEntityInput,
@@ -15,7 +14,9 @@ import { Party } from '../../core/parties/model';
 import { addPartnerRole, ensurePartnerParty } from '../../core/parties/service';
 import { withTransaction } from '../../db';
 import { OID, perm, stageRelations, wide } from './access';
-import { SusDestruction, SusEntity, SusEvent, SusInitiative, SusMaterial, SusReceipt } from './model';
+import { SusDestruction, SusEntity, SusEvent, SusInitiative } from './model';
+import { saveMaterials } from '../ops/weights/materials';
+import { aggregateReceipts, receiptExists } from '../ops/weights/receipts';
 
 /** Sustainability — shared pieces: the log, entities on the party master, the material list, landing page and meta. */
 
@@ -37,44 +38,12 @@ export async function assertListValue(key: 'sustainability.sectors' | 'sustainab
 // ------------------------------------------------------------------------------------------------
 // Materials [SUS §6.1, §9, §11; DECISIONS §26 Q10]
 // ------------------------------------------------------------------------------------------------
-/** The two materials the spec names exist from the first start; the manager adds the rest. Idempotent. */
-export async function ensureSustainabilityMaterials(): Promise<void> {
-  for (const [i, m] of DEFAULT_SUS_MATERIALS.entries())
-    await SusMaterial.updateOne({ code: m.code }, { $setOnInsert: { code: m.code, nameAr: m.nameAr, active: true, order: i } }, { upsert: true });
-}
-/** The list is never empty (the manager cannot save an empty one), so an empty collection means a fresh database. */
-async function materialsReady(): Promise<void> {
-  if (!(await SusMaterial.exists({}))) await ensureSustainabilityMaterials();
-}
-export async function listMaterials(activeOnly = false) {
-  await materialsReady();
-  const rows = await SusMaterial.find(activeOnly ? { active: true } : {}).sort({ order: 1, nameAr: 1 }).lean();
-  return rows.map((m) => ({ code: m.code, nameAr: m.nameAr, active: m.active, salesPriceItemId: m.salesPriceItemId ? String(m.salesPriceItemId) : null }));
-}
-export async function materialNames(): Promise<Map<string, string>> {
-  await materialsReady();
-  return new Map((await SusMaterial.find().select('code nameAr').lean()).map((m) => [m.code, m.nameAr]));
-}
-export async function assertMaterials(codes: readonly string[], path = 'materialCodes'): Promise<void> {
-  await materialsReady();
-  const known = new Set((await SusMaterial.find({ active: true }).select('code').lean()).map((m) => m.code));
-  if (codes.some((c) => !known.has(c))) throw badRequest('نوع المادة ليس من القائمة', [{ path, message: 'اختر من قائمة المواد' }]);
-}
-/** The manager edits the list; a material that has receipts is deactivated, never removed. */
+// The list moved to Operations with the weights store in O2 (DECISIONS §28 Q8): one list for every source; the
+// Sustainability manager keeps editing it here.
+import { assertMaterials, ensureMaterials, listMaterials, materialNames } from '../ops/weights/materials';
+export { ensureMaterials as ensureSustainabilityMaterials, listMaterials, materialNames, assertMaterials };
 export async function setMaterials(req: AuthedRequest, input: SusMaterialsInput) {
-  const codes = input.items.map((i) => i.code);
-  if (new Set(codes).size !== codes.length) throw badRequest('رمز المادة مكرر', [{ path: 'items', message: 'لكل مادة رمز واحد' }]);
-  const before = await listMaterials();
-  const dropped = before.filter((b) => !codes.includes(b.code)).map((b) => b.code);
-  if (dropped.length && (await SusReceipt.exists({ 'lines.materialCode': { $in: dropped } })))
-    throw badRequest('لا تُحذف مادة سُجلت عليها أوزان؛ عطّلها بدلاً من ذلك', [{ path: 'items', message: 'عطّل المادة بدل حذفها' }]);
-  await withTransaction(async (session) => {
-    for (const [i, m] of input.items.entries())
-      await SusMaterial.updateOne({ code: m.code }, { $set: { nameAr: m.nameAr, active: m.active, order: i, salesPriceItemId: m.salesPriceItemId ?? null } }, { upsert: true, session });
-    if (dropped.length) await SusMaterial.deleteMany({ code: { $in: dropped } }, { session });
-    await recordAudit(actorFrom(req), { action: 'update', resource: 'sustainability.lists', resourceId: 'materials', before: { items: before }, after: { items: input.items } }, session);
-  });
-  return { items: await listMaterials() };
+  return saveMaterials(req, input, 'sustainability.lists');
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -166,7 +135,7 @@ export async function getEntity(_req: AuthedRequest, id: string) {
   const [initiatives, destruction, receipts] = await Promise.all([
     SusInitiative.countDocuments({ entityId: e._id, deletedAt: null }),
     SusDestruction.countDocuments({ entityId: e._id, deletedAt: null }),
-    SusReceipt.aggregate<{ _id: null; kg: number; n: number }>([{ $match: { entityId: e._id, supersededById: null } }, { $group: { _id: null, kg: { $sum: '$totalKg' }, n: { $sum: 1 } } }]),
+    aggregateReceipts<{ _id: null; kg: number; n: number }>([{ $match: { entityId: e._id, supersededById: null } }, { $group: { _id: null, kg: { $sum: '$totalKg' }, n: { $sum: 1 } } }]),
   ]);
   return { ...card, counts: { initiatives, destruction, receipts: receipts[0]?.n ?? 0, receivedKg: receipts[0]?.kg ?? 0 }, history: await eventsOf('entity', e._id) };
 }
@@ -190,7 +159,7 @@ export async function updateEntity(req: AuthedRequest, id: string, input: Update
 export async function deleteEntity(req: AuthedRequest, id: string) {
   const e = OID.test(id) ? await SusEntity.findOne({ _id: id, deletedAt: null }) : null;
   if (!e) throw notFound();
-  if ((await SusInitiative.exists({ entityId: e._id, deletedAt: null })) || (await SusDestruction.exists({ entityId: e._id, deletedAt: null })) || (await SusReceipt.exists({ entityId: e._id })))
+  if ((await SusInitiative.exists({ entityId: e._id, deletedAt: null })) || (await SusDestruction.exists({ entityId: e._id, deletedAt: null })) || (await receiptExists({ entityId: e._id })))
     throw badRequest('لا تُحذف جهة عليها مبادرات أو طلبات أو أوزان');
   await withTransaction(async (session) => {
     await SusEntity.updateOne({ _id: e._id }, { $set: { deletedAt: new Date() } }, { session });

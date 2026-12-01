@@ -303,6 +303,8 @@ export const operationsPayloadSchema = z.object({
   deliveryReportAttachmentIds: z.array(objectIdSchema).optional(),
   notes: text().optional(),
   postponedTo: dateStr.optional(),
+  /** O2 [OPS §2.4, §3]: set when an Operations visit drives the step — the visit is the calendar item, no event is created. */
+  opsVisitNumber: text(40).optional(),
 });
 export const scrapPayloadSchema = z.object({
   proposedPriceHalalas: money.optional(),

@@ -7,6 +7,7 @@ import { Badge, Button, Card, EmptyState, PageHeader, QueryError, Spinner, Table
 import { AssignTaskDialog } from './AssignTaskDialog';
 import { TaskDialog } from './TaskDialog';
 import { TONE_BADGE, taskTone, useTasks } from './_data';
+import { RelatedWork } from './RelatedWork';
 
 /** My tasks [EP §10]; managers also assign from here. /tasks/:id opens one task over the list (notification links). */
 export function TasksPage() {
@@ -39,6 +40,7 @@ export function TasksPage() {
           </>
         }
       />
+      <RelatedWork />
       <Card>
         {tasks.isError ? (
           <QueryError error={tasks.error} onRetry={() => tasks.refetch()} />

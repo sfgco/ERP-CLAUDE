@@ -51,6 +51,7 @@ async function toRows(docs: any[]): Promise<OpsSourceRow[]> {
       phase: csPhase(c.state, d),
       dueAt: c.targetDate && c.pending ? new Date(new Date(`${c.targetDate}T00:00:00+03:00`).getTime() + 24 * 3600_000) : null,
       sourceAssigneeUserId: c.assigneeUserId,
+      followerUserIds: [c.followUpUserId],
       updatedAt: d.updatedAt,
     } satisfies OpsSourceRow;
   });

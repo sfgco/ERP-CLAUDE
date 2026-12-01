@@ -33,6 +33,7 @@ import { OID, canOn, dayEnd, dayStart, departmentIdOf, isWide, operationsUserIds
 import { SusDestruction, SusInitiative } from './model';
 import { certificateOf, revenueOf } from './outcomes.service';
 import { assertReceiptInput, insertReceipt, receiptsOf } from './receipts.service';
+import { findReceipts } from '../ops/weights/receipts';
 import { assertListValue, assertMaterials, entityNames, eventsOf, logEvent, materialNames, requireEntity } from './service';
 import { SUS_WORKFLOW } from './workflows';
 
@@ -342,12 +343,20 @@ export async function requestAction(req: AuthedRequest, kind: SusRequestKind, id
   } else if (input.scheduledAt !== undefined || input.assigneeUserId !== undefined) throw badRequest('الموعد والمكلّف يُحددان عند الجدولة');
   if (code === 'ops_complete') {
     // «يرفع التشغيل الصور التوثيقية والأوزان على المبادرة نفسها» [SUS §6.2.4]
-    if (!input.receipt) throw badRequest('أدخل الأوزان المستلمة', [{ path: 'receipt', message: 'الأوزان مطلوبة لإتمام الاستلام' }]);
-    await assertReceiptInput(input.receipt);
-    if (kind === 'initiative' && !input.receipt.photoAttachmentIds.length) throw badRequest('أرفق صورة توثيقية واحدة على الأقل', [{ path: 'receipt.photoAttachmentIds', message: 'الصور التوثيقية مطلوبة' }]);
+    if (input.receiptIds) {
+      // O2 [DECISIONS §28 Q8]: the weights were recorded on Operations' visits, in the one store — no second entry.
+      if (input.receipt) throw badRequest('أدخل الأوزان أو اختر السجلات المسجلة، لا الاثنين');
+      const rows = await findReceipts({ _id: { $in: input.receiptIds }, sourceType: kind, sourceId: r._id, supersededById: null });
+      if (rows.length !== input.receiptIds.length) throw badRequest('سجلات الأوزان ليست لهذا الطلب', [{ path: 'receiptIds', message: 'اختر أوزان هذا الطلب' }]);
+      if (kind === 'initiative' && !rows.some((x) => (x.photoAttachmentIds ?? []).length) && !(r.ops?.photoAttachmentIds ?? []).length) throw badRequest('أرفق صورة توثيقية واحدة على الأقل', [{ path: 'receipt.photoAttachmentIds', message: 'الصور التوثيقية مطلوبة' }]);
+    } else {
+      if (!input.receipt) throw badRequest('أدخل الأوزان المستلمة', [{ path: 'receipt', message: 'الأوزان مطلوبة لإتمام الاستلام' }]);
+      await assertReceiptInput(input.receipt);
+      if (kind === 'initiative' && !input.receipt.photoAttachmentIds.length) throw badRequest('أرفق صورة توثيقية واحدة على الأقل', [{ path: 'receipt.photoAttachmentIds', message: 'الصور التوثيقية مطلوبة' }]);
+    }
     set['ops.completedAt'] = now;
     set['ops.completedByUserId'] = req.auth.user._id;
-  } else if (input.receipt !== undefined) throw badRequest('الأوزان تُرفع عند إتمام الاستلام');
+  } else if (input.receipt !== undefined || input.receiptIds !== undefined) throw badRequest('الأوزان تُرفع عند إتمام الاستلام');
   if (['ops_postpone', 'ops_reject', 'cancel'].includes(code)) set['ops.lastReason'] = input.reason?.trim();
 
   const from = r.state as SusRequestState;

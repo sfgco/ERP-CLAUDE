@@ -11,7 +11,8 @@ import { DEFAULT_CS_SHARE_POLICY } from '@eayni/shared';
 import { CommunicationLog, Customer, CustomerEvent } from '../crm/model';
 import { SalesContract } from '../sales/contracts.model';
 import { Invoice } from '../finance/invoices.model';
-import { SusEntity, SusReceipt } from '../sustainability/model';
+import { SusEntity } from '../sustainability/model';
+import { WeightReceipt as SusReceipt } from '../ops/weights/model'; // the store is Operations' since O2 (DECISIONS §28 Q8)
 import { CsMessage, CsShareLog } from './model';
 
 /**

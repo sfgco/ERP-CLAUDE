@@ -41,6 +41,8 @@ const jobSchema = new Schema(
     lateNotifiedAt: Date,
     sourceUpdatedAt: Date,
     receivedNotifiedAt: Date,
+    followerUserIds: { type: [oid], default: [] },
+    contact: { name: String, phone: String },
   },
   { timestamps: true },
 );
@@ -81,3 +83,82 @@ export const OpsTeam = model('OpsTeam', teamSchema);
 /** Where the intake index last read each source (`updatedAt` watermark). */
 const syncSchema = new Schema({ sourceType: { type: String, required: true, unique: true }, since: Date, at: Date }, { versionKey: false });
 export const OpsSyncState = model('OpsSyncState', syncSchema);
+
+// ---- O2: field visits [OPS §2.4, §2.2, §3; DECISIONS §28 Q6, Q7, Q12, Q13, Q17] --------------------------
+const location = new Schema({ lat: Number, lng: Number, accuracyM: Number, denied: Boolean, at: Date }, { _id: false });
+/**
+ * «الزيارة» — collection, inspection, receipt or delivery at the beneficiary's site, linked to the request it serves
+ * (the job's source). The visit is the one record of the appointment: the calendar and «مهامي» read it, nothing is
+ * copied. Weights recorded on it are rows of the one weights store with `visitId`.
+ */
+const visitSchema = new Schema(
+  {
+    number: { type: String, required: true, unique: true },
+    jobId: { type: oid, ref: 'OpsJob', required: true, index: true },
+    sourceType: { type: String, required: true },
+    sourceId: { type: oid, required: true, index: true },
+    sourceNumber: String,
+    departmentCode: { type: String, index: true },
+    type: { type: String, required: true },
+    beneficiaryName: String,
+    contact: { name: String, phone: String },
+    site: { region: { type: String, index: true }, city: String, address: String, locationUrl: String, lat: Number, lng: Number },
+    scheduledStart: { type: Date, required: true, index: true },
+    scheduledEnd: { type: Date, required: true },
+    assigneeUserIds: { type: [oid], default: [], index: true },
+    teamId: { type: oid, index: true },
+    /** The people of the referring department who follow the request (told of the result, see it on their calendar). */
+    followerUserIds: { type: [oid], default: [] },
+    final: { type: Boolean, default: false },
+    contract: { contractId: oid, scheduleEntryId: oid },
+    state: { type: String, required: true, index: true },
+    reason: String,
+    confirmedAt: Date,
+    startedAt: Date,
+    startLocation: location,
+    finishedAt: Date,
+    finishLocation: location,
+    photosBefore: { type: [oid], default: [] },
+    photosAfter: { type: [oid], default: [] },
+    receiptIds: { type: [oid], default: [] },
+    findings: { materialType: String, estimatedQuantity: String, estimatedWeightKg: Number, categories: [String], result: String },
+    notes: String,
+    recommendations: String,
+    receiptReportAttachmentId: oid,
+    proofAttachmentId: oid,
+    /** Containers delivered or recovered on this visit (O3). */
+    containerMovementIds: { type: [oid], default: [] },
+    vehicleBookingId: oid,
+    /** When finishing a final visit could not complete the source by itself, why (the desk completes it). */
+    sourceNotice: String,
+    remindersSent: { type: [Number], default: [] },
+    lateNotifiedAt: Date,
+    createdByUserId: { type: oid },
+    migratedFrom: { calendarEventId: oid, sourceField: String },
+    deletedAt: Date,
+  },
+  { timestamps: true },
+);
+visitSchema.index({ state: 1, scheduledStart: 1 });
+export type OpsVisitDoc = InferSchemaType<typeof visitSchema>;
+export const OpsVisit = model('OpsVisit', visitSchema);
+
+/** Append-only log of a visit: created, confirmed, rescheduled (old → new), started, photos, weights, finished… */
+const visitEventSchema = new Schema(
+  {
+    visitId: { type: oid, required: true, index: true },
+    type: { type: String, required: true },
+    from: String,
+    to: String,
+    note: String,
+    byUserId: { type: oid },
+    byName: String,
+    at: { type: Date, default: () => new Date() },
+  },
+  { versionKey: false },
+);
+export const OpsVisitEvent = model('OpsVisitEvent', visitEventSchema);
+
+/** A phone resending after a dropped connection records once (Q7): one row per key. */
+const idemSchema = new Schema({ key: { type: String, required: true, unique: true }, at: { type: Date, default: () => new Date() } }, { versionKey: false });
+export const OpsIdempotency = model('OpsIdempotency', idemSchema);

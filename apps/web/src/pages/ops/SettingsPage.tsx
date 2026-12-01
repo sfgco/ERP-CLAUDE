@@ -76,6 +76,9 @@ export function OpsSettingsPage() {
           )}
         </Card>
       </div>
+      <div className="mt-4">
+        <MaterialsCard />
+      </div>
       {editing && <TeamDialog team={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </>
   );
@@ -209,5 +212,68 @@ function TeamDialog({ team, onClose }: { team: Team | null; onClose: () => void 
         </div>
       </form>
     </Dialog>
+  );
+}
+
+interface Material {
+  code: string;
+  nameAr: string;
+  active: boolean;
+}
+/** «نوع المادة» — one list for every source (DECISIONS §28 Q8); a material with weights is deactivated, not removed. */
+function MaterialsCard() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const q = useQuery({ queryKey: ['ops', 'materials'], queryFn: () => get<{ items: Material[]; canEdit: boolean }>('/ops/materials') });
+  const [draft, setDraft] = useState<Material[] | null>(null);
+  const items = draft ?? q.data?.items ?? [];
+  const [code, setCode] = useState('');
+  const [nameAr, setNameAr] = useState('');
+  const m = useMutation({
+    mutationFn: () => put('/ops/materials', { items: items.map((x) => ({ code: x.code, nameAr: x.nameAr, active: x.active })) }),
+    onSuccess: () => {
+      setDraft(null);
+      qc.invalidateQueries({ queryKey: ['ops'] });
+      toast(t('ops.job.saved'));
+    },
+  });
+  if (!q.data) return null;
+  const canEdit = q.data.canEdit;
+  return (
+    <Card title={t('ops.materials.title')}>
+      <p className="mb-2 text-xs text-slate-500">{t('ops.materials.hint')}</p>
+      <ul className="divide-y divide-slate-100 text-sm">
+        {items.map((x, i) => (
+          <li key={x.code} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+            <span>
+              {x.nameAr}{' '}
+              <span className="font-mono text-xs text-slate-500" dir="ltr">
+                {x.code}
+              </span>
+            </span>
+            <label className="flex min-h-11 items-center gap-2">
+              <input type="checkbox" disabled={!canEdit} checked={x.active} onChange={(e) => setDraft(items.map((y, j) => (j === i ? { ...y, active: e.target.checked } : y)))} />
+              {t('ops.materials.active')}
+            </label>
+          </li>
+        ))}
+      </ul>
+      {canEdit && (
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <Input dir="ltr" placeholder={t('ops.materials.code')} value={code} onChange={(e) => setCode(e.target.value)} />
+          <Input placeholder={t('ops.materials.name')} value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
+          <Button variant="secondary" disabled={!code || !nameAr} onClick={() => (setDraft([...items, { code: code.trim(), nameAr: nameAr.trim(), active: true }]), setCode(''), setNameAr(''))}>
+            {t('ops.materials.add')}
+          </Button>
+        </div>
+      )}
+      {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
+      {canEdit && draft && (
+        <Button className="mt-2" disabled={m.isPending} onClick={() => m.mutate()}>
+          {t('actions.save')}
+        </Button>
+      )}
+    </Card>
   );
 }

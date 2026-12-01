@@ -9,7 +9,8 @@ import { AuditLog } from '../../core/audit/model';
 import { Outbox as OutboxEvent } from '../../core/outbox/model';
 import { riyadhPeriod } from '../../core/kpi/service';
 import { kpiCards, kpiPeriodMonths, kpiPeriodOf } from './impact.service';
-import { SusImpactFactor, SusReceipt, SusRevenue, SusTarget } from './model';
+import { SusImpactFactor, SusRevenue, SusTarget } from './model';
+import { WeightReceipt as SusReceipt } from '../ops/weights/model'; // the store is Operations' since O2 (DECISIONS §28 Q8)
 
 const app = () => testApp();
 const api = (token: string) => ({

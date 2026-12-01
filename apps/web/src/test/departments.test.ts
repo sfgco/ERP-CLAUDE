@@ -49,7 +49,7 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
   {
     code: 'sustainability',
     routes: ['/sustainability', '/sustainability/initiatives', '/sustainability/initiatives/:id', '/sustainability/destruction', '/sustainability/destruction/:id', '/sustainability/partners', '/sustainability/partners/:id', '/ops/sustainability', '/ops/weights', '/ops/weights/new', '/sustainability/reports', '/sustainability/impact', '/sustainability/dashboard', '/sustainability/targets', '/sustainability/certificates', '/sustainability/revenue', '/finance/sustainability-revenue', '/sustainability/partnerships', '/sustainability/partnerships/:id', '/sustainability/agreements', '/sustainability/grants', '/sustainability/grants/:id', '/sustainability/leads', '/sustainability/volunteering', '/sustainability/volunteering/:id', '/sustainability/plans', '/sustainability/annual-report'],
-    nav: ['/sustainability', '/sustainability/initiatives', '/sustainability/destruction', '/sustainability/partners', '/ops/sustainability', '/sustainability/dashboard', '/sustainability/reports', '/sustainability/impact', '/sustainability/certificates', '/sustainability/revenue', '/ops/weights/new', '/ops/weights', '/finance/sustainability-revenue', '/sustainability/partnerships', '/sustainability/grants', '/sustainability/leads', '/sustainability/volunteering', '/sustainability/plans', '/sustainability/annual-report'],
+    nav: ['/sustainability', '/sustainability/initiatives', '/sustainability/destruction', '/sustainability/partners', '/sustainability/dashboard', '/sustainability/reports', '/sustainability/impact', '/sustainability/certificates', '/sustainability/revenue', '/finance/sustainability-revenue', '/sustainability/partnerships', '/sustainability/grants', '/sustainability/leads', '/sustainability/volunteering', '/sustainability/plans', '/sustainability/annual-report'],
     apiMounts: ['/sustainability'],
     modules: ['registerSustainabilityModule'],
   },
@@ -62,8 +62,9 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
   },
   {
     code: 'ops',
-    routes: ['/ops', '/ops/requests', '/ops/requests/:type/:id', '/ops/settings'],
-    nav: ['/ops', '/ops/requests', '/ops/settings'],
+    routes: ['/ops', '/ops/requests', '/ops/requests/:type/:id', '/ops/settings', '/ops/visits', '/ops/visits/:id', '/ops/field', '/ops/calendar', '/ops/scrap', '/ops/sustainability', '/ops/weights', '/ops/weights/new'],
+    // O2: the weights form and the daily report moved here from the Sustainability group (DECISIONS §28 Q19).
+    nav: ['/ops', '/ops/requests', '/ops/settings', '/ops/field', '/ops/visits', '/ops/calendar', '/ops/scrap', '/ops/weights/new', '/ops/weights'],
     apiMounts: ['/ops'],
     modules: ['registerOpsModule'],
   },

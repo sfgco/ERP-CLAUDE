@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router';
+import { Navigate, createBrowserRouter } from 'react-router';
 import { AppShell } from './shared/layout/AppShell';
 import { RequireAuth, RequireGuest, RequirePermission } from './shared/layout/guards';
 import { LoginPage } from './pages/auth/LoginPage';
@@ -94,13 +94,16 @@ import { OAuthCallbackPage } from './pages/marketing/SocialPages';
 import { SharedCalendarPage } from './pages/marketing/SharedCalendarPage';
 import { SustainabilityHomePage } from './pages/sustainability/SustainabilityHomePage';
 import { EntitiesPage, EntityPage } from './pages/sustainability/EntitiesPage';
-import { DailyWeightsPage, WeightsFormPage } from './pages/sustainability/WeightsPages';
+import { DailyWeightsPage, WeightsFormPage } from './pages/ops/WeightsPages';
+import { FieldDayPage, VisitPage, VisitsPage } from './pages/ops/VisitsPages';
+import { OpsCalendarPage } from './pages/ops/CalendarPage';
+import { ScrapPage } from './pages/ops/ScrapPage';
 import { ImpactPage, SustainabilityDashboardPage, SustainabilityReportsPage, SustainabilityTargetsPage } from './pages/sustainability/ImpactPages';
 import { CertificatesPage, RevenuePage } from './pages/sustainability/OutcomesPages';
 import { AgreementsPage, PartnershipPage, PartnershipsPage } from './pages/sustainability/PartnershipsPages';
 import { GrantPage, GrantsPage, SustainabilityLeadsPage } from './pages/sustainability/GrantsPages';
 import { AnnualReportPage, SustainabilityPlansPage, VolunteeringOpportunityPage, VolunteeringPage } from './pages/sustainability/CommunityPages';
-import { DestructionRequestPage, DestructionRequestsPage, InitiativePage, InitiativesPage, OpsSustainabilityPage } from './pages/sustainability/RequestsPages';
+import { DestructionRequestPage, DestructionRequestsPage, InitiativePage, InitiativesPage } from './pages/sustainability/RequestsPages';
 import { DiscussionPage, DiscussionsPage } from './pages/discussions/DiscussionsPage';
 import { AttendancePage } from './pages/me/AttendancePage';
 import { TeamAttendancePage } from './pages/manager/TeamAttendancePage';
@@ -378,7 +381,8 @@ export const router = createBrowserRouter([
               { path: '/sustainability/initiatives/:id', element: <InitiativePage /> },
               { path: '/sustainability/destruction', element: <DestructionRequestsPage /> },
               { path: '/sustainability/destruction/:id', element: <DestructionRequestPage /> },
-              { path: '/ops/sustainability', element: <OpsSustainabilityPage /> },
+              // O2 (DECISIONS §28 Q19): the Sustainability queue of Operations is the Operations intake now; old links land there.
+              { path: '/ops/sustainability', element: <Navigate to="/ops/requests?department=sustainability" replace /> },
               // SU2 [SUS §10, §11]: the weights form is for logged-in Operations staff (no public link); the API decides.
               { path: '/ops/weights', element: <DailyWeightsPage /> },
               { path: '/ops/weights/new', element: <WeightsFormPage /> },
@@ -556,6 +560,12 @@ export const router = createBrowserRouter([
               { path: '/ops/requests', element: <IntakePage /> },
               { path: '/ops/requests/:type/:id', element: <JobPage /> },
               { path: '/ops/settings', element: <OpsSettingsPage /> },
+              // O2 [OPS §2.2, §2.4, §3, §8.2, §8.6, §8.7]
+              { path: '/ops/visits', element: <VisitsPage /> },
+              { path: '/ops/visits/:id', element: <VisitPage /> },
+              { path: '/ops/field', element: <FieldDayPage /> },
+              { path: '/ops/calendar', element: <OpsCalendarPage /> },
+              { path: '/ops/scrap', element: <ScrapPage /> },
               // The policy page: Customer Service reads it, the executive and the system admin change it — the API decides.
               { path: '/cs/share-policy', element: <SharePolicyPage /> },
               // C4 [CS §6.2]: reactivation requests — Customer Service follows them, Marketing answers them; the API decides.

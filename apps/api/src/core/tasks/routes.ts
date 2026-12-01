@@ -60,6 +60,15 @@ tasksRouter.get(
   }),
 );
 
+/** Work kept by other modules that is assigned to the caller (Operations visits) — read-only [EP §10]. */
+tasksRouter.get(
+  '/related',
+  requireAuth(),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json({ items: await svc.relatedWork(req) });
+  }),
+);
+
 /** Open / late tasks per employee (who is overloaded before assigning) [EP §16]. */
 tasksRouter.get(
   '/workload',

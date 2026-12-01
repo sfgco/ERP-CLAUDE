@@ -5,7 +5,8 @@ import { Attachment } from './core/files/model';
 import { effectivePermission, roleCodesOf } from './core/rbac/service';
 import { riyadhDate } from './core/dates/businessDays';
 import type { AuthedRequest } from './core/http/context';
-import { SusCertificate, SusEntity, SusInitiative, SusReceipt } from './modules/sustainability/model';
+import { SusCertificate, SusEntity, SusInitiative } from './modules/sustainability/model';
+import { WeightReceipt } from './modules/ops/weights/model';
 import { correctReceipt, createReceipt } from './modules/sustainability/weights.service';
 import { decideRevenue, enterRevenue, issueCertificate } from './modules/sustainability/outcomes.service';
 import { addReview, agreementAction, createAgreement, createPartnership, saveFeasibility, setPartnershipState } from './modules/sustainability/partnerships.service';
@@ -143,7 +144,7 @@ async function seedSu2(): Promise<number> {
   const today = riyadhDate(new Date());
   const entity = await SusEntity.findOne({ deletedAt: null }).sort({ createdAt: 1 });
   if (entity) await createReceipt(asOps, { sourceType: 'entity', entityId: String(entity._id), receivedAt: today, lines: [{ materialCode: 'clothes', weightKg: 95 }], photoAttachmentIds: [], notes: 'تسليم مباشر من الجهة إلى المستودع' });
-  const wrong = await SusReceipt.findOne({ sourceType: 'initiative', sourceId: done[1]._id, supersededById: null });
+  const wrong = await WeightReceipt.findOne({ sourceType: 'initiative', sourceId: done[1]._id, supersededById: null });
   if (wrong) await correctReceipt(asOps, String(wrong._id), { receivedAt: wrong.receivedOn, lines: wrong.lines.map((l, i) => ({ materialCode: l.materialCode, weightKg: i === 0 ? l.weightKg - 10 : l.weightKg })), reason: 'خطأ في قراءة الميزان عند التسجيل' });
   await issueCertificate(await reqOf(susManager), String(done[0]._id));
   let n = 3;

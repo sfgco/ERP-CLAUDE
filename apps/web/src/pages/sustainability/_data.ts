@@ -64,7 +64,7 @@ export interface ReceiptCard {
   _id: string;
   number: string;
   receivedOn: string;
-  sourceType: 'initiative' | 'destruction' | 'entity';
+  sourceType: 'initiative' | 'destruction' | 'entity' | 'sales_request' | 'cs_transfer';
   sourceId: string | null;
   sourceNumber: string | null;
   sourceLabel: string | null;

@@ -1,4 +1,5 @@
-import { SusCertificate, SusEntity, SusReceipt } from './model';
+import { SusCertificate, SusEntity } from './model';
+import { aggregateReceipts, findReceipts } from '../ops/weights/receipts';
 import { materialNames } from './service';
 
 /**
@@ -12,7 +13,7 @@ async function entityOfParty(partyId: unknown) {
 export async function weightsForShare(partyId: unknown) {
   const entity = await entityOfParty(partyId);
   if (!entity) return [];
-  const [rows, names] = await Promise.all([SusReceipt.find({ entityId: entity._id, supersededById: null }).sort({ receivedOn: -1 }).limit(50).lean(), materialNames()]);
+  const [rows, names] = await Promise.all([findReceipts({ entityId: entity._id, supersededById: null }, { sort: { receivedOn: -1 }, limit: 50 }), materialNames()]);
   return rows.map((r) => ({
     _id: String(r._id),
     number: r.number,
@@ -35,6 +36,6 @@ export async function weightsActivity(partyIds: readonly unknown[]): Promise<{ p
   const entities = await SusEntity.find({ partyId: { $in: partyIds }, deletedAt: null }).select('_id partyId').lean();
   if (!entities.length) return [];
   const byEntity = new Map(entities.map((e) => [String(e._id), String(e.partyId)]));
-  const rows = await SusReceipt.aggregate<{ _id: unknown; at: Date }>([{ $match: { entityId: { $in: entities.map((e) => e._id) }, supersededById: null } }, { $group: { _id: '$entityId', at: { $max: '$at' } } }]);
+  const rows = await aggregateReceipts<{ _id: unknown; at: Date }>([{ $match: { entityId: { $in: entities.map((e) => e._id) }, supersededById: null } }, { $group: { _id: '$entityId', at: { $max: '$at' } } }]);
   return rows.map((r) => ({ partyId: byEntity.get(String(r._id)) ?? '', at: r.at })).filter((r) => r.partyId);
 }

@@ -26,18 +26,7 @@ const entitySchema = new Schema(
 export type SusEntityDoc = InferSchemaType<typeof entitySchema>;
 export const SusEntity = model('SusEntity', entitySchema);
 
-/** قائمة المواد [SUS §6.1, §9, §11; Q10]. */
-const materialSchema = new Schema(
-  {
-    code: { type: String, required: true, unique: true },
-    nameAr: { type: String, required: true },
-    active: { type: Boolean, default: true },
-    salesPriceItemId: { type: oid },
-    order: { type: Number, default: 0 },
-  },
-  { timestamps: true },
-);
-export const SusMaterial = model('SusMaterial', materialSchema);
+// The materials list and the weights store moved to Operations in O2 (`modules/ops/weights`, DECISIONS §28 Q8).
 
 const workflowFields = {
   state: { type: String, enum: SUS_REQUEST_STATES, required: true, index: true },
@@ -110,40 +99,7 @@ destructionSchema.index({ holder: 1, state: 1 });
 export type SusDestructionDoc = InferSchemaType<typeof destructionSchema>;
 export const SusDestruction = model('SusDestruction', destructionSchema);
 
-/**
- * The one store of weights [SUS §6.2.4, §10] — append-only. A correction is a new row pointing at the one it replaces;
- * totals read the rows nobody superseded.
- */
-const receiptSchema = new Schema(
-  {
-    number: { type: String, required: true, unique: true },
-    /** Riyadh day of the receipt, `YYYY-MM-DD`, and its month `YYYY-MM` for the monthly totals. */
-    receivedOn: { type: String, required: true, index: true },
-    period: { type: String, required: true },
-    sourceType: { type: String, enum: ['initiative', 'destruction', 'entity'], required: true },
-    sourceId: { type: oid, index: true },
-    sourceNumber: String,
-    sourceLabel: String,
-    entityId: { type: oid, ref: 'SusEntity', required: true, index: true },
-    region: { type: String, required: true, index: true },
-    lines: { type: [new Schema({ materialCode: { type: String, required: true }, weightKg: { type: Number, required: true } }, { _id: false })], default: [] },
-    totalKg: { type: Number, required: true },
-    photoAttachmentIds: { type: [oid], default: [] },
-    notes: String,
-    origin: { type: String, enum: ['form', 'ops_stage', 'ops_module'], default: 'form' },
-    byUserId: { type: oid, ref: 'User', required: true },
-    byName: String,
-    at: { type: Date, default: () => new Date() },
-    supersedesId: { type: oid },
-    correctionReason: String,
-    /** Set once, on the row a correction replaced; the row itself is never edited otherwise. */
-    supersededById: { type: oid },
-  },
-  { versionKey: false },
-);
-receiptSchema.index({ period: 1, supersededById: 1 });
-export type SusReceiptDoc = InferSchemaType<typeof receiptSchema>;
-export const SusReceipt = model('SusReceipt', receiptSchema);
+// The weights store (`SusReceipt`, `WGT-…`) is Operations' since O2: `modules/ops/weights/model.ts`.
 
 /** سجل الإجراءات — append-only log of every Sustainability record [SUS §13 «حفظ سجل التعديلات والمرفقات»]. */
 const eventSchema = new Schema(

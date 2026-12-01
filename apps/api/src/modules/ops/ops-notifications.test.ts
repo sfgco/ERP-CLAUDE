@@ -7,6 +7,9 @@ import {
   NOTIFICATION_TITLES_AR,
   NOTIFICATION_TYPES,
   OPS_REQUEST_STATE_AR,
+  OPS_VISIT_STATE_AR,
+  OPS_VISIT_TYPE_AR,
+  NUMBER_PREFIXES,
   OPS_ROLE_AR,
   SETTING_DEFINITIONS,
   opsStageRelations,
@@ -21,6 +24,12 @@ import {
 const TYPES: [string, string][] = [
   ['ops.job.assigned', 'الموظف المسؤول عن التنفيذ — إشعارات بالتكليف [OPS §2.1, §3]'],
   ['ops.job.late', 'الطلبات المتأخرة [OPS §5; Q10]'],
+  ['ops.visit.assigned', 'إرسال إشعار للموظف المسؤول [OPS §2.4]'],
+  ['ops.visit.rescheduled', 'إشعارات بالتعديل — إعادة جدولة الزيارات [OPS §3]'],
+  ['ops.visit.reminder', 'إشعارات بالتذكير [OPS §3]'],
+  ['ops.visit.completed', 'تحديث نتيجة الزيارة وإشعار القسم صاحب الطلب [OPS §2.4]'],
+  ['ops.visit.not_done', 'توضيح سبب عدم التنفيذ [OPS §2.4]'],
+  ['ops.visit.late', 'عرض المهام المتأخرة [OPS §3; Q10]'],
 ];
 
 const API_SRC = join(__dirname, '..', '..');
@@ -55,6 +64,12 @@ describe('Operations notifications and verbatim lists [OPS §2.1, §3, §7]', ()
     expect(opsStageRelations(['ops_field'])).toEqual([]);
     expect(opsStageRelations(['ops_staff'])).toEqual(['ops_staff']);
     expect(opsStageRelations(['ops_manager'])).toEqual(['ops_staff', 'ops_manager']);
+  });
+
+  it('O2: «حالات الزيارة» and the four visit types of §2.4 verbatim; the visit number prefix', () => {
+    expect(Object.values(OPS_VISIT_STATE_AR)).toEqual(['مجدولة', 'تم تأكيدها', 'قيد التنفيذ', 'تمت', 'لم تتم', 'مؤجلة', 'ملغاة']);
+    expect(Object.values(OPS_VISIT_TYPE_AR)).toEqual(['جمع', 'معاينة', 'استلام', 'تسليم']);
+    expect(NUMBER_PREFIXES.opsVisit).toBe('VST');
   });
 
   it('what the owner has not given stays empty; the 3-day rule is provisional (Q5, Q7, Q10)', () => {

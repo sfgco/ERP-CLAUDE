@@ -4,6 +4,8 @@ Rule: nothing is dropped silently. A row that is not built yet names its slice o
 
 Status legend: ✅ built · 🟡 built in part, the row says what is missing · 🔜 planned slice · ⏸ waits for an owner answer or another module.
 
+**Status after O2 (2026-12-01, branch `ops-o2`, not merged):** field visits in the seven §2.4 states driving their source records, the field employee's phone screen with location on start and finish, photos and idempotent weights, scrap on visits with Sales' price read-only, the one weights store taken over from Sustainability with its data unchanged, contract dates as visits, the operational calendar and «مهامي» are built and tested by the API suite; screens not checked in a browser.
+
 **Status after O1 (2026-12-01, branch `ops-o1`, not merged):** the three Operations roles, the intake over Sales requests, initiatives, free destruction requests and Customer Service transfers (one row per source, the source's own number and state), Operations actions through the source ports, assignment, site correction, the late-to-schedule rule, settings and teams are built and tested by the API suite; the screens were **not** checked in a browser (the owner walks them).
 
 **Skeleton written 2026-12-01 before any code: every row is 🔜.** The Implementation and Test columns are filled by the slice that builds the row; the slice named in the Status column is the proposal of the plan and changes with the owner's answers. Several rows are already served in part by the thin Operations stages of Sales, Sustainability and Customer Service (plan §2); they stay 🔜 until the Operations module takes them over and tests them.
@@ -19,7 +21,7 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
 | §2.1 | يستقبل قسم التشغيل الطلبات والإشعارات المحالة آلياً من الأقسام التالية | `modules/ops/jobs.service.ts` — the intake index `opsJobs` over the source records, refreshed from the sources on every read (`syncJobs`), one row per source; `/ops/requests` | `ops-o1.test.ts` «one intake over Sales, Sustainability and Customer Service…» | ✅ O1 |
-| §2.1 | المبيعات: إشعارات العقود الجديدة، طلبات بيع السكراب، خدمات الجمع، وتوصيل الحاويات. | Sales requests that reached Operations through `modules/sales/opsPort.ts` (service requests, scrap, rentals, container sale, contracts' requests); the Sales referral notice goes to the Operations desk | `ops-o1.test.ts` «one intake…», «members are…» | 🟡 O1 — contract schedule dates as visits O2 (Q13) |
+| §2.1 | المبيعات: إشعارات العقود الجديدة، طلبات بيع السكراب، خدمات الجمع، وتوصيل الحاويات. | Sales requests through `modules/sales/opsPort.ts`; contract schedule dates of the request offered as visits and marked «تم» by the visit (`contractScheduleForRequest`, `markScheduleDoneByVisit`) | `ops-o1.test.ts`; `ops-o2.test.ts` «periodic contracts (Q13)…» | ✅ O1–O2 |
 | §2.1 | التنمية المستدامة والشراكات: طلبات المبادرات، استلام المواد المفروزة، طلبات الإتلاف المجاني، وتوفير الحاويات. | Initiatives and free destruction requests through `modules/sustainability/opsPort.ts` | `ops-o1.test.ts` «Sustainability and Customer Service records…» | 🟡 O1 — «توفير الحاويات» ⏸ SUS §7 غير مفعلة حالياً (plan §11 item 9) |
 | §2.1 | المشتريات: إشعارات استلام الحاويات والمعدات من الموردين. |  |  | 🔜 O3 — recorded by Operations until the Procurement module exists (Q9) |
 | §2.1 | خدمة العملاء: طلبات الجمع والاستفسارات التشغيلية المحالة للتنفيذ. | Customer Service transfers to «التشغيل» through `modules/cs/opsPort.ts`; the desk receives them (`transferReach`) | `ops-o1.test.ts` «Sustainability and Customer Service records…», «members are…» | 🟡 O1 — app collection requests ⏸ customer-app decision |
@@ -37,16 +39,16 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §2.2 | إدارة العمليات الميدانية المتعلقة ببيع السكراب، بالتنسيق مع قسم المبيعات. |  |  | 🔜 O2 |
+| §2.2 | إدارة العمليات الميدانية المتعلقة ببيع السكراب، بالتنسيق مع قسم المبيعات. | scrap visits on the Sales scrap workflow; `/ops/scrap` by step | `ops-o2.test.ts` «scrap on visits…» | ✅ O2 |
 | §2.2 | آلية العمل — 1. استقبال طلب بيع السكراب المحال من المبيعات. | scrap requests in the intake from «طلب زيارة تقييم» | `ops-o1.test.ts` «scrap…» | ✅ O1 |
-| §2.2 | آلية العمل — 2. تحديد موعد زيارة لمعاينة المواد وتقييم الكميات. |  |  | 🔜 O2 |
-| §2.2 | آلية العمل — 3. تسجيل نوع المادة والكمية والوزن التقديري والموقع. |  |  | 🔜 O2 |
-| §2.2 | آلية العمل — 4. رفع الصور وتقرير المعاينة. |  |  | 🔜 O2 |
+| §2.2 | آلية العمل — 2. تحديد موعد زيارة لمعاينة المواد وتقييم الكميات. | an «معاينة» visit schedules the request (`ops_schedule`) | `ops-o2.test.ts` «scrap on visits…» | ✅ O2 |
+| §2.2 | آلية العمل — 3. تسجيل نوع المادة والكمية والوزن التقديري والموقع. | visit findings (material, estimated quantity and weight) + location on start / finish; an assessment row on the Sales request | `ops-o2.test.ts` «scrap on visits…» | ✅ O2 |
+| §2.2 | آلية العمل — 4. رفع الصور وتقرير المعاينة. | photos before / after with the phone camera, the result of the inspection | `ops-o2.test.ts` «scrap on visits…» | ✅ O2 |
 | §2.2 | آلية العمل — 5. توثيق السعر المتفق عليه بالتنسيق مع المبيعات. | Sales' agreed price shown read-only on the Operations page; Operations cannot set the proposed or agreed price (assessment, `record_assessment`, «رفع مهمة» only repeats Sales' price) — Q2 | `ops-o1.test.ts` «scrap…», `sales-s2.test.ts` «scrap…» | ✅ O1 |
-| §2.2 | آلية العمل — 6. جدولة عملية الجمع والنقل. |  |  | 🔜 O2 (vehicle booking O3) |
-| §2.2 | آلية العمل — 7. تسجيل الوزن الفعلي ومحضر الاستلام والتسليم. |  |  | 🔜 O2 |
-| §2.2 | آلية العمل — 8. تحديث حالة الطلب وإشعار المبيعات والمالية باستكمال العملية. |  |  | 🔜 O2 |
-| §2.2 | البيانات المطلوبة: اسم الجهة، الموقع، نوع المادة، الكمية التقديرية والفعلية، الصور، تاريخ الزيارة، الموظف المسؤول، السعر المتفق عليه، محضر الاستلام، والملاحظات. |  |  | 🔜 O2 |
+| §2.2 | آلية العمل — 6. جدولة عملية الجمع والنقل. | a «جمع» visit after Sales' price schedules the pickup (`schedule_pickup`) | `ops-o2.test.ts` «scrap on visits…» | 🟡 O2 — vehicle booking O3 |
+| §2.2 | آلية العمل — 7. تسجيل الوزن الفعلي ومحضر الاستلام والتسليم. | weights on the visit (one store, `origin: ops_module`) + the محضر at finish → `record_collection` with the actual weight | `ops-o2.test.ts` «scrap on visits…» | ✅ O2 |
+| §2.2 | آلية العمل — 8. تحديث حالة الطلب وإشعار المبيعات والمالية باستكمال العملية. | the request becomes «تم الاستلام»; Sales and Finance are told by the Sales workflow (unchanged); the referring side gets «تمت زيارة ميدانية» | `ops-o2.test.ts` «scrap on visits…» | ✅ O2 |
+| §2.2 | البيانات المطلوبة: اسم الجهة، الموقع، نوع المادة، الكمية التقديرية والفعلية، الصور، تاريخ الزيارة، الموظف المسؤول، السعر المتفق عليه، محضر الاستلام، والملاحظات. | the scrap request (Sales) + its visits (date, employee, photos, weights, محضر, notes); the agreed price read-only | `ops-o1.test.ts` «scrap…», `ops-o2.test.ts` «scrap on visits…» | ✅ O2 |
 
 ## §2.3 خدمة توصيل الحاويات
 
@@ -97,45 +99,45 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §2.4 | تنظيم وجدولة الزيارات الميدانية ومتابعة تنفيذها، سواء كانت زيارات جمع أو معاينة أو استلام أو تسليم. |  |  | 🔜 O2 (Q17) |
-| §2.4 | آلية العمل — استقبال طلب الزيارة من القسم المعني. |  |  | 🔜 O1 (intake), O2 |
-| §2.4 | آلية العمل — تحديد نوع الزيارة والجهة والموقع. |  |  | 🔜 O2 |
-| §2.4 | آلية العمل — تعيين الموظف أو الفريق المسؤول. |  |  | 🔜 O2 (Q12) |
-| §2.4 | آلية العمل — تحديد التاريخ والوقت. |  |  | 🔜 O2 |
-| §2.4 | آلية العمل — إظهار الزيارة في التقويم التشغيلي. |  |  | 🔜 O2 |
-| §2.4 | آلية العمل — إرسال إشعار للموظف المسؤول. |  |  | 🔜 O2 |
-| §2.4 | آلية العمل — تسجيل الموقع والصور والأوزان والملاحظات. |  |  | 🔜 O2 (Q6, Q7, Q8) |
-| §2.4 | آلية العمل — تحديث نتيجة الزيارة وإشعار القسم صاحب الطلب. |  |  | 🔜 O2 |
-| §2.4 | بيانات الزيارة — رقم الزيارة. |  |  | 🔜 O2 (Q18) |
-| §2.4 | بيانات الزيارة — الجهة وبيانات التواصل. |  |  | 🔜 O2 |
-| §2.4 | بيانات الزيارة — القسم المحيل. |  |  | 🔜 O2 |
-| §2.4 | بيانات الزيارة — نوع الزيارة. |  |  | 🔜 O2 (Q17) |
-| §2.4 | بيانات الزيارة — المنطقة والمدينة والعنوان. |  |  | 🔜 O2 |
-| §2.4 | بيانات الزيارة — تاريخ ووقت الزيارة. |  |  | 🔜 O2 |
-| §2.4 | بيانات الزيارة — الموظف أو الفريق المسؤول. |  |  | 🔜 O2 (Q12) |
-| §2.4 | بيانات الزيارة — نوع المواد المستلمة ووزنها. |  |  | 🔜 O2 (Q8) |
-| §2.4 | بيانات الزيارة — صور قبل وبعد التنفيذ عند الحاجة. |  |  | 🔜 O2 |
-| §2.4 | بيانات الزيارة — ملاحظات وتوصيات الموظف. |  |  | 🔜 O2 |
-| §2.4 | حالات الزيارة: مجدولة، تم تأكيدها، قيد التنفيذ، تمت، لم تتم، مؤجلة، ملغاة، مع توضيح سبب عدم التنفيذ أو التأجيل. |  |  | 🔜 O2 |
+| §2.4 | تنظيم وجدولة الزيارات الميدانية ومتابعة تنفيذها، سواء كانت زيارات جمع أو معاينة أو استلام أو تسليم. | `modules/ops/visits.service.ts`, `/ops/visits`; types جمع / معاينة / استلام / تسليم (Q17) | `ops-o2.test.ts`, `ops-notifications.test.ts` «O2…» | ✅ O2 |
+| §2.4 | آلية العمل — استقبال طلب الزيارة من القسم المعني. | visits are created on a request of the intake (Sales, Sustainability, Customer Service) | `ops-o2.test.ts` | ✅ O2 |
+| §2.4 | آلية العمل — تحديد نوع الزيارة والجهة والموقع. | type, the beneficiary, contact and site from the request (Operations' corrected site) | `ops-o2.test.ts` «a visit schedules the request…» | ✅ O2 |
+| §2.4 | آلية العمل — تعيين الموظف أو الفريق المسؤول. | employees and/or a team (Q12); Operations people only | `ops-o2.test.ts` «a visit schedules the request…» | ✅ O2 |
+| §2.4 | آلية العمل — تحديد التاريخ والوقت. | start and end; reschedule by the desk | `ops-o2.test.ts` «not done needs a reason…» | ✅ O2 |
+| §2.4 | آلية العمل — إظهار الزيارة في التقويم التشغيلي. | calendar source `ops_visits` (one item per visit; Sales writes no second event); `/ops/calendar` | `ops-o2.test.ts` «a visit schedules the request…», «the takeover…» | ✅ O2 |
+| §2.4 | آلية العمل — إرسال إشعار للموظف المسؤول. | `ops.visit.assigned` to the employees and the team | `ops-o2.test.ts`, `ops-notifications.test.ts` | ✅ O2 |
+| §2.4 | آلية العمل — تسجيل الموقع والصور والأوزان والملاحظات. | location on start / finish (refusal recorded), photos with the camera, weights per material, notes and recommendations; idempotent resends | `ops-o2.test.ts` «the field employee confirms…» | ✅ O2 |
+| §2.4 | آلية العمل — تحديث نتيجة الزيارة وإشعار القسم صاحب الطلب. | finish / not done tell the referring side (`ops.visit.completed`, `ops.visit.not_done`); the final visit completes the source | `ops-o2.test.ts` «the field employee confirms…», «not done…» | ✅ O2 |
+| §2.4 | بيانات الزيارة — رقم الزيارة. | `VST-YYYY-#####` | `ops-o2.test.ts`, `ops-notifications.test.ts` | ✅ O2 |
+| §2.4 | بيانات الزيارة — الجهة وبيانات التواصل. | beneficiary and contact (tap to call) from the request | `ops-o2.test.ts` | ✅ O2 |
+| §2.4 | بيانات الزيارة — القسم المحيل. | `departmentCode` from the request | `ops-o2.test.ts` «a visit schedules the request…» | ✅ O2 |
+| §2.4 | بيانات الزيارة — نوع الزيارة. | `OPS_VISIT_TYPE_AR` (Q17) | `ops-notifications.test.ts` «O2…» | ✅ O2 |
+| §2.4 | بيانات الزيارة — المنطقة والمدينة والعنوان. | the request's site | `ops-o2.test.ts` | ✅ O2 |
+| §2.4 | بيانات الزيارة — تاريخ ووقت الزيارة. | `scheduledStart` / `scheduledEnd` | `ops-o2.test.ts` | ✅ O2 |
+| §2.4 | بيانات الزيارة — الموظف أو الفريق المسؤول. | `assigneeUserIds`, `teamId` | `ops-o2.test.ts` | ✅ O2 |
+| §2.4 | بيانات الزيارة — نوع المواد المستلمة ووزنها. | weights rows of the one store with `visitId` (Q8) | `ops-o2.test.ts` «the one store…», «an initiative…» | ✅ O2 |
+| §2.4 | بيانات الزيارة — صور قبل وبعد التنفيذ عند الحاجة. | `photosBefore`, `photosAfter` (rear camera on the phone) | `ops-o2.test.ts` «the field employee confirms…» | ✅ O2 |
+| §2.4 | بيانات الزيارة — ملاحظات وتوصيات الموظف. | `notes`, `recommendations` | `ops-o2.test.ts` «the field employee confirms…» | ✅ O2 |
+| §2.4 | حالات الزيارة: مجدولة، تم تأكيدها، قيد التنفيذ، تمت، لم تتم، مؤجلة، ملغاة، مع توضيح سبب عدم التنفيذ أو التأجيل. | `OPS_VISIT_STATES` verbatim; reasons for لم تتم / مؤجلة / ملغاة | `ops-notifications.test.ts` «O2…», `ops-o2.test.ts` «not done needs a reason…» | ✅ O2 |
 
 ## §3 التقويم التشغيلي
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §3 | تقويم موحد يعرض جميع المهام والزيارات والتسليمات والاستلامات |  |  | 🔜 O2 (deliveries and recoveries O3) |
-| §3 | عرض المهام يومياً وأسبوعياً وشهرياً. |  |  | 🔜 O2 |
-| §3 | تصفية المهام حسب القسم أو المنطقة أو الموظف. |  |  | 🔜 O2 |
-| §3 | تمييز أنواع المهام بالألوان. |  |  | 🔜 O2 |
-| §3 | إعادة جدولة الزيارات. |  |  | 🔜 O2 |
-| §3 | عرض المهام المتأخرة والمكتملة. |  |  | 🔜 O2 (late rules Q10) |
-| §3 | إرسال إشعارات بالتكليف والتعديل والتذكير. |  |  | 🔜 O2 (reminder time Q10) |
+| §3 | تقويم موحد يعرض جميع المهام والزيارات والتسليمات والاستلامات | `/ops/calendar` over every visit (تسليم and استلام are visit types) | `ops-o2.test.ts` «a visit schedules the request…» | ✅ O2 |
+| §3 | عرض المهام يومياً وأسبوعياً وشهرياً. | `/ops/calendar` — يومي / أسبوعي / شهري | web build and source tests | ✅ O2 |
+| §3 | تصفية المهام حسب القسم أو المنطقة أو الموظف. | filters department, region, employee, team, type | `ops-o2.test.ts` (list filters) | ✅ O2 |
+| §3 | تمييز أنواع المهام بالألوان. | a colour per visit type (legend on the page) | web build | ✅ O2 |
+| §3 | إعادة جدولة الزيارات. | «إعادة جدولة» by the desk; the people are told; a postponed request is scheduled again on its source | `ops-o2.test.ts` «not done needs a reason…» | ✅ O2 |
+| §3 | عرض المهام المتأخرة والمكتملة. | done marked; late only when `ops.lateGraceHours` is set (Q10, empty) | `ops-o2.test.ts` «reminders once per offset; late only when the grace is set…» | ✅ O2 |
+| §3 | إرسال إشعارات بالتكليف والتعديل والتذكير. | `ops.visit.assigned`, `ops.visit.rescheduled`, `ops.visit.reminder` (calendar default 60 min while the setting is empty) | `ops-o2.test.ts`, `ops-notifications.test.ts` | ✅ O2 |
 
 ## §4 الربط مع الأقسام الأخرى
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §4 | المبيعات: استقبال العقود والطلبات وجدولة خدمات الجمع وبيع السكراب وتوصيل الحاويات. |  |  | 🔜 O1 (intake), O2 (visits, scrap, contract schedule — Q13), O3 (containers) |
-| §4 | التنمية المستدامة: تنفيذ المبادرات والزيارات واستلام المواد المفروزة وتسجيل الأوزان. |  |  | 🔜 O1 (intake), O2 (visits, weights — Q8) |
+| §4 | المبيعات: استقبال العقود والطلبات وجدولة خدمات الجمع وبيع السكراب وتوصيل الحاويات. | intake, visits, scrap, contract dates | `ops-o1.test.ts`, `ops-o2.test.ts` | 🟡 O2 — container deliveries O3 |
+| §4 | التنمية المستدامة: تنفيذ المبادرات والزيارات واستلام المواد المفروزة وتسجيل الأوزان. | initiatives and destruction requests through their port; visits record weights in the one store; completion on those receipts | `ops-o2.test.ts` «an initiative is completed on the weights its visit recorded…» | ✅ O2 |
 | §4 | المشتريات: استلام الحاويات والمعدات من الموردين وتحديث المخزون. |  |  | 🔜 O3 — recorded by Operations; ⏸ the Procurement module for the automatic hand-off (Q9) |
 | §4 | المالية: إشعارها بالعمليات المنفذة والأوزان والمستندات المرتبطة بالفواتير والتحصيل والتكاليف. |  |  | 🔜 O4 — in-app notices; ⏸ the Finance module for its own screens (Q9); costs ⏸ Finance phase 1 |
 | §4 | خدمة العملاء: استقبال طلبات الجمع والخدمات ومتابعة تنفيذها. |  |  | 🔜 O1 (Q14) |
@@ -173,10 +175,10 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 |---|---|---|---|---|
 | §7 | مدير التشغيل: إدارة الطلبات والموارد والموظفين والجدولة والتقارير. | `ops_manager` implied for the department manager; settings and teams; reassignment | `ops-o1.test.ts` «settings and teams…» | 🟡 O1 — resources O3, reports O4 |
 | §7 | موظف التشغيل: متابعة الطلبات وتنفيذ المهام وتحديث البيانات. | `ops_staff` granted by the system admin; the intake, actions, assignment | `ops-o1.test.ts` | ✅ O1 |
-| §7 | الموظف الميداني: عرض المهام المسندة إليه وتسجيل الزيارات والصور والأوزان والموقع. | `ops_field` implied for every member; sees only the jobs assigned to them; no stage rights | `ops-o1.test.ts` «members are…», «assignment…» | 🟡 O1 — recording visits, photos, weights and location O2 |
-| §7 | الأقسام المرتبطة: إنشاء الطلبات ومتابعة حالتها دون تعديل البيانات التشغيلية المعتمدة. | the referring departments create on their own pages and read the state there; the Operations page and port refuse them (403) | `ops-o1.test.ts` «an Operations action…» | 🟡 O1 — visits and weights O2 |
+| §7 | الموظف الميداني: عرض المهام المسندة إليه وتسجيل الزيارات والصور والأوزان والموقع. | `ops_field`; `/ops/field` «مهامي اليوم»; own and team visits only; confirm, start, photos, weights, location, finish, not done | `ops-o2.test.ts` «the field employee confirms…» | ✅ O2 |
+| §7 | الأقسام المرتبطة: إنشاء الطلبات ومتابعة حالتها دون تعديل البيانات التشغيلية المعتمدة. | they read the state on their pages; no write path to visits or weights; the Operations page refuses them | `ops-o1.test.ts`, `ops-o2.test.ts` | ✅ O2 |
 | §7 | المتطلبات التقنية — واجهة متوافقة مع الكمبيوتر والجوال. |  |  | 🔜 O1–O4 (checked by the owner's walk at 375 px) |
-| §7 | المتطلبات التقنية — دعم تحديد المواقع والخرائط. |  |  | 🔜 O2 (Q6 — coordinates and a link to the phone's maps app; a map view ⏸ provider decision) |
+| §7 | المتطلبات التقنية — دعم تحديد المواقع والخرائط. | coordinates + «فتح في الخرائط»; location on start / finish only (Q6) | `ops-o2.test.ts` «the field employee confirms…» | 🟡 O2 — a map view ⏸ provider decision (Q6) |
 | §7 | المتطلبات التقنية — ربط الحاويات برموز QR. |  |  | 🔜 O3 (Q3) |
 | §7 | المتطلبات التقنية — إمكانية إرفاق الصور والمستندات. |  |  | 🔜 O1–O3 |
 | §7 | المتطلبات التقنية — تحديث حالة الطلبات والموارد بشكل مباشر. |  |  | 🔜 O1–O3 |
@@ -188,11 +190,11 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
 | §8.1 | صفحة استقبال الطلبات والإشعارات من الأقسام المرتبطة. | `/ops`, `/ops/requests`, `/ops/requests/:type/:id` | `ops-o1.test.ts`, `departments.test.ts` | ✅ O1 |
-| §8.2 | صفحة إدارة خدمة بيع السكراب. |  |  | 🔜 O2 |
+| §8.2 | صفحة إدارة خدمة بيع السكراب. | `/ops/scrap` | web smoke test | ✅ O2 |
 | §8.3 | صفحة إدارة توصيل الحاويات. |  |  | 🔜 O3 |
 | §8.4 | قاعدة بيانات لمخزون الحاويات وأنواعها ومواقعها. |  |  | 🔜 O3 |
 | §8.5 | صفحة إدارة السيارات وتوفرها ومواقعها. |  |  | 🔜 O3 |
-| §8.6 | صفحة الزيارات والمهام الميدانية. |  |  | 🔜 O2 |
-| §8.7 | تقويم تشغيلي موحد. |  |  | 🔜 O2 |
+| §8.6 | صفحة الزيارات والمهام الميدانية. | `/ops/visits`, `/ops/visits/:id`, `/ops/field` | web smoke test, `ops-o2.test.ts` | ✅ O2 |
+| §8.7 | تقويم تشغيلي موحد. | `/ops/calendar` | web smoke test | ✅ O2 |
 | §8.8 | لوحة تحكم وتقارير تشغيلية. |  |  | 🔜 O4 |
 | §8.9 | ربط كامل مع أقسام المبيعات والتنمية المستدامة والمشتريات والمالية وخدمة العملاء. |  |  | 🔜 O1–O4 — Procurement and Finance ⏸ their modules (Q9) |

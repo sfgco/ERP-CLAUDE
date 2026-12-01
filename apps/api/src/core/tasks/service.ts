@@ -522,3 +522,29 @@ export async function createSystemTask(input: {
   });
   return task;
 }
+
+// ------------------------------------------------------------------------------------------------
+// «مهامي» read sources [EP §10; DECISIONS §28 plan §11 item 5]: work another module keeps as its own record (an
+// Operations visit) shows in «مهامي» without a task row being copied. Each source returns the caller's open items.
+// ------------------------------------------------------------------------------------------------
+export interface WorkItem {
+  id: string;
+  source: string;
+  number: string;
+  titleAr: string;
+  kindAr: string;
+  dueAt: Date | null;
+  stateAr: string;
+  link: string;
+  late: boolean;
+}
+type WorkSource = (req: AuthedRequest) => Promise<WorkItem[]>;
+const workSources = new Map<string, WorkSource>();
+export function registerWorkSource(name: string, fn: WorkSource): void {
+  workSources.set(name, fn);
+}
+export async function relatedWork(req: AuthedRequest): Promise<WorkItem[]> {
+  const out: WorkItem[] = [];
+  for (const fn of workSources.values()) out.push(...(await fn(req)));
+  return out.sort((a, b) => (a.dueAt?.getTime() ?? Infinity) - (b.dueAt?.getTime() ?? Infinity));
+}
