@@ -39,13 +39,20 @@ async function assertOps(req: AuthedRequest, manager = false) {
   if (!rel.includes(manager ? 'ops_manager' : 'ops_staff')) throw forbidden(manager ? 'تصحيح الأوزان لمدير التشغيل' : 'نموذج الأوزان يعبئه موظف التشغيل');
 }
 
-/** What the form offers: entities, and the initiatives / destruction requests that are not cancelled. */
+/**
+ * Records Operations can receive for: an appointment is set or execution has started, or the record is finished and gets
+ * an extra receipt (a second pickup — DECISIONS §26 SU2). Not offered and not accepted: requests still new or under
+ * review, postponed, rejected or cancelled (owner walk 2026-12-01).
+ */
+export const RECEIVABLE_STATES = ['ops_scheduled', 'ops_in_progress', 'done'] as const;
+
+/** What the form offers: entities, and the initiatives / destruction requests Operations can still receive for. */
 export async function receiptSources(req: AuthedRequest) {
   await assertOps(req);
   const [entities, initiatives, destruction] = await Promise.all([
     SusEntity.find({ deletedAt: null }).select('region partyId').lean(),
-    SusInitiative.find({ deletedAt: null, state: { $ne: 'cancelled' } }).sort({ createdAt: -1 }).limit(300).select('number nameAr entityId region materialCodes state').lean(),
-    SusDestruction.find({ deletedAt: null, state: { $ne: 'cancelled' } }).sort({ createdAt: -1 }).limit(300).select('number entityId region materialCodes state').lean(),
+    SusInitiative.find({ deletedAt: null, state: { $in: RECEIVABLE_STATES } }).sort({ createdAt: -1 }).limit(300).select('number nameAr entityId region materialCodes state').lean(),
+    SusDestruction.find({ deletedAt: null, state: { $in: RECEIVABLE_STATES } }).sort({ createdAt: -1 }).limit(300).select('number entityId region materialCodes state').lean(),
   ]);
   const names = await entityNames([...entities.map((e) => e._id), ...initiatives.map((i) => i.entityId), ...destruction.map((d) => d.entityId)]);
   return {
@@ -67,7 +74,8 @@ export async function createReceipt(req: AuthedRequest, input: CreateSusReceiptI
   } else {
     const r = await requestModel(input.sourceType).findOne({ _id: input.sourceId, deletedAt: null }).lean();
     if (!r) throw badRequest('السجل غير موجود', [{ path: 'sourceId', message: 'اختر مبادرة أو طلباً قائماً' }]);
-    if (r.state === 'cancelled') throw badRequest('الطلب ملغي');
+    // The API enforces what the picker shows (golden rule 1).
+    if (!(RECEIVABLE_STATES as readonly string[]).includes(r.state)) throw badRequest('لا تُسجل أوزان على طلب لم يُحدد موعده أو رُفض أو أُلغي', [{ path: 'sourceId', message: 'اختر طلباً مجدولاً أو قيد التنفيذ أو منجزاً' }]);
     source = { type: input.sourceType, id: r._id, number: r.number, label: r.nameAr ?? (await entityNames([r.entityId])).get(String(r.entityId)), entityId: r.entityId, region: r.region };
   }
   const doc = await withTransaction(async (session) => {

@@ -2,7 +2,7 @@
 
 Answers from the product owner (Saud, IT) that settle what `docs/SPECS.md` leaves open or where two specs disagree. This file **overrides the defaults in `CLAUDE.md`**. Every decision cites the spec sections it settles. Dates are Gregorian.
 
-Last updated: 2026-11-25 (H3a second review).
+Last updated: 2026-12-01 (Sustainability SU1–SU4 approved, §26).
 
 ## 1. Infrastructure and accounts — not decided yet
 - AWS account, hosting region and data-residency requirement, MongoDB Atlas cluster, staging domain, email sending domain and brand assets are **not decided**.
@@ -709,4 +709,11 @@ Everything in the "Open decisions" section of `CLAUDE.md` that is not settled ab
 - **Annual report [SUS §4]:** every figure is computed when the report is opened (weights by material, impact with the factors in force, initiatives, certificates, partnerships, agreements, reviews, grants by award letters, volunteering, awareness over the four quarters); the manager writes four text sections (كلمة افتتاحية / أبرز الإنجازات / التحديات / التطلعات — my choice of sections). Output is a printable page until the PDF renderer exists. Readers: the department and the executive.
 - **Coordination with Marketing on awareness programs [SUS §2.1]** is the shared calendar plus linked volunteering opportunities; no separate awareness-program register was built.
 - **Shared files touched in SU4:** `packages/shared/src/schemas/sustainability.ts` only (no new notification or setting), `router.tsx`, `AppShell.tsx`, locale, smoke tests.
-- **Not done in this branch, on purpose:** `CLAUDE.md` build order and `docs/WORKTREES.md` §5 still describe Sustainability as not started — both are updated with the merge, after the owner's approval.
+- **`CLAUDE.md` build order** is updated with the merge (see the approval below).
+
+### SU1–SU4 approved by the owner on 2026-12-01
+The owner walked SU1–SU4 on localhost with the Sustainability manager and employee, the Operations manager, the Sales manager, the executive and a Marketing employee, and approved the four slices after three fixes (below); they were merged into `main` fast-forward the same day. **Not walked in the browser:** photo upload and completion of a receipt, the Finance revenue screen (two-factor enrollment) and phone width — those rest on the API tests. **The provisional answers above stay provisional** («مؤقت حتى اعتماد المالك»): the lists of Q13 (sectors, partnership / grant / volunteering state names, review recommendations, partnership kinds), the certificate threshold and wording (Q3), the absence of impact factors (Q4) and of KPI targets, and the rules marked as mine in the SU1–SU4 notes (active without a signed agreement, the 14-day and 7-day reminders, the sections of the annual report).
+- **Weights form — which records it offers:** only initiatives and destruction requests that are «مجدول» or «قيد التنفيذ», and finished ones (an extra receipt for a second pickup). New, under review, postponed, rejected and cancelled records are neither listed nor accepted by the API (400).
+- **Visit-date dialog:** the requested date under the field is shown in the screen's date format (Gregorian / Hijri per the user's choice), not in ISO.
+- **`docs/SUS_PLAN.md` §4.1 and §5** now say what was built: the requester cancels or resends her own initiative before execution starts; the manager any.
+- **A test that depended on the day of the month** (two receipts on the 1st and 2nd of the current month) now uses last month; it would have failed on the first day of any month.

@@ -4,7 +4,9 @@ Rule: nothing is dropped silently. A row that is not built yet names its slice o
 
 Status legend: ✅ built · 🟡 built in part, the row says what is missing · 🔜 planned slice · ⏸ waits for an owner answer or another module.
 
-**Status after SU4 (2026-11-30, branch `sustainability-su4`, not merged):** all 128 rows are filled — volunteering, the plan files, the awareness KPI, the annual report and the complete dashboard are built and tested by the API suite. What still waits is named in its row: §7 CSR free containers (⏸ by decision, needs the OPS container registry), «المصروفات» of §12 and §13 (⏸ Finance phase 1), the certificate threshold and wording (Q3), impact-factor values (Q4), and the owner's walk of the screens in a browser.
+**Approved and merged (2026-12-01):** the owner walked SU1–SU4 with six sample logins and approved them after three fixes (DECISIONS §26); photo upload, the Finance revenue screen and phone width were not walked in the browser and rest on the API tests.
+
+**Status after SU4 (2026-11-30, branch `sustainability-su4`):** all 128 rows are filled — volunteering, the plan files, the awareness KPI, the annual report and the complete dashboard are built and tested by the API suite. What still waits is named in its row: §7 CSR free containers (⏸ by decision, needs the OPS container registry), «المصروفات» of §12 and §13 (⏸ Finance phase 1), the certificate threshold and wording (Q3), impact-factor values (Q4), and the owner's walk of the screens in a browser.
 
 **Status after SU3 (2026-11-30, branch `sustainability-su3`, not merged):** partnerships with feasibility, owner and action plan, MoUs and agreements approved by the executive, six-month reviews, grants, the leads inbox, their registers and KPIs are built and tested by the API suite. §7 (CSR free containers) is ⏸ by decision.
 

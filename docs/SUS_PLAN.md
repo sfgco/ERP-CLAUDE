@@ -91,7 +91,7 @@ The spec names one state, «تم الإنجاز بنجاح». The Operations par
 | `ops_in_progress` | قيد التنفيذ | Operations | Operations |
 | `ops_postponed` | مؤجل (reason) | Operations | Operations |
 | `ops_rejected` | مرفوض (reason) | Sustainability | Operations; Sustainability may correct and resend |
-| `cancelled` | ملغي (reason) | — | Sustainability, before execution starts |
+| `cancelled` | ملغي (reason) | — | the requester (her own) or the Sustainability manager, before execution starts |
 | `done` | «تم الإنجاز بنجاح» | — | set when Operations completes the receipt (§6.2.4–6, Q17) |
 
 Completing needs at least one receipt row (weights) and one photo on the initiative; the weights are `susReceipts` rows with `source = initiative`, so they are entered once and feed every report (§10 «دون الحاجة إلى إعادة إدخالها»). Sustainability roles have no write path to visit dates, photos or weights (403, tested); Operations roles have none to the initiative's own data.
@@ -117,8 +117,8 @@ System roles `sustainability_staff` «موظف التنمية المستدامة
 | Resource | sustainability_staff | sustainability_manager | Operations (`ops_staff`, `ops_manager`) | Sales | executive | Finance | system_admin |
 |---|---|---|---|---|---|---|---|
 | `sustainability.entities` | view, create, edit | + delete | view on records in its queue | — | view | — | — |
-| `sustainability.initiatives` | view, create, edit own | department; cancel | **stage actions only**: visit date, photos, weights, postpone / reject with a reason | the lead it received (through `crm.leads`, as today) | view | — | — |
-| `sustainability.destruction` | view, create, edit own | department | stage actions: assessment, pickup method, schedule, receipt | — | view | — | — |
+| `sustainability.initiatives` | view, create, edit own; cancel and resend own before execution starts (DECISIONS §26 SU1) | department: edit, resend, cancel any before execution starts | **stage actions only**: visit date, photos, weights, postpone / reject with a reason | the lead it received (through `crm.leads`, as today) | view | — | — |
+| `sustainability.destruction` | view, create, edit own; cancel and resend own before execution starts | department | stage actions: assessment, pickup method, schedule, receipt | — | view | — | — |
 | `sustainability.receipts` (weights form, daily view) | view | view, export | **create**; correction by `ops_manager` with a reason | — | view | view | — |
 | `sustainability.impact` (materials, indicators, factors) | view | view; **edit factors** (Q4) | — | — | view | — | — |
 | `sustainability.certificates` | view, prepare | issue, send | — | — | view | — | — |

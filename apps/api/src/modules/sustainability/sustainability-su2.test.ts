@@ -125,9 +125,49 @@ describe('Sustainability SU2 — the weights form and the daily report [SUS §10
   });
 });
 
+describe('Sustainability SU2 — which records the weights form offers (owner walk 2026-12-01)', () => {
+  it('only scheduled, in-progress and finished records are offered and accepted; new, under review, postponed, rejected and cancelled are not', async () => {
+    const fx = await setup();
+    const act = (token: string, kind: string, id: string, body: Record<string, unknown>) => api(token).post(`/sustainability/${kind}/${id}/actions`, body);
+    const at = `${day(1)}T07:00:00.000Z`;
+    const make = async (name: string) => (await api(fx.t.sara).post('/sustainability/initiatives', { nameAr: name, entityId: fx.charity, contact: { name: 'مسؤول تجريبي', mobile: '0500000001' }, location: 'مقر الجهة', region: 'الرياض', materialCodes: ['clothes'], visitDate: day(1) })).body._id as string;
+    const ids = { fresh: await make('جديدة'), review: await make('قيد المراجعة'), scheduled: await make('مجدولة'), running: await make('قيد التنفيذ'), postponed: await make('مؤجلة'), rejected: await make('مرفوضة'), cancelled: await make('ملغاة') };
+    await act(fx.t.turki, 'initiatives', ids.review, { action: 'ops_review' });
+    await act(fx.t.turki, 'initiatives', ids.scheduled, { action: 'ops_schedule', scheduledAt: at });
+    await act(fx.t.turki, 'initiatives', ids.running, { action: 'ops_schedule', scheduledAt: at });
+    await act(fx.t.turki, 'initiatives', ids.running, { action: 'ops_start' });
+    await act(fx.t.turki, 'initiatives', ids.postponed, { action: 'ops_schedule', scheduledAt: at });
+    await act(fx.t.turki, 'initiatives', ids.postponed, { action: 'ops_postpone', reason: 'تعطل السيارة' });
+    await act(fx.t.turki, 'initiatives', ids.rejected, { action: 'ops_reject', reason: 'خارج النطاق' });
+    await act(fx.t.sara, 'initiatives', ids.cancelled, { action: 'cancel', reason: 'اعتذرت الجهة' });
+    const done = await doneInitiative(fx, [{ materialCode: 'clothes', weightKg: 10 }], fx.charity, day(1), 'منجزة');
+    // Destruction requests follow the same rule.
+    const destruction = async () => (await api(fx.t.sara).post('/sustainability/destruction', { entityId: fx.school, contact: { name: 'مسؤول تجريبي', mobile: '0500000001' }, materialCodes: ['paper'], estimatedQuantityKg: 50, location: 'مستودع', region: 'القصيم', requestedPickupDate: day(1) })).body._id as string;
+    const dRejected = await destruction();
+    const dScheduled = await destruction();
+    await act(fx.t.turki, 'destruction', dRejected, { action: 'ops_reject', reason: 'كمية غير مناسبة' });
+    await act(fx.t.turki, 'destruction', dScheduled, { action: 'ops_schedule', scheduledAt: at });
+    const sources = (await api(fx.t.turki).get('/sustainability/receipts/sources')).body;
+    expect(sources.initiatives.map((i: { _id: string }) => i._id).sort()).toEqual([ids.scheduled, ids.running, done.id].sort());
+    expect(sources.destruction.map((d: { _id: string }) => d._id)).toEqual([dScheduled]);
+    // The API refuses what the picker hides, and accepts what it shows.
+    const receive = (sourceType: string, sourceId: string) => api(fx.t.turki).post('/sustainability/receipts', { sourceType, sourceId, receivedAt: day(1), lines: [{ materialCode: sourceType === 'initiative' ? 'clothes' : 'paper', weightKg: 5 }] });
+    for (const id of [ids.fresh, ids.review, ids.postponed, ids.rejected, ids.cancelled]) expect((await receive('initiative', id)).status, id).toBe(400);
+    expect((await receive('destruction', dRejected)).status).toBe(400);
+    for (const id of [ids.scheduled, ids.running, done.id]) expect((await receive('initiative', id)).status, id).toBe(201);
+    expect((await receive('destruction', dScheduled)).status).toBe(201);
+    expect(await SusReceipt.countDocuments({})).toBe(5);
+  });
+});
+
 describe('Sustainability SU2 — totals, impact factors and reports [SUS §11]', () => {
   it('weights add up automatically by material, entity, initiative, region, day, month and year, with a date filter', async () => {
     const fx = await setup();
+    // Two different days are needed, and a receipt cannot be dated in the future: use last month, which is always past
+    // (on the first day of a month «the 2nd» has not come yet).
+    const [py, pm] = period.split('-').map(Number);
+    const prev = pm === 1 ? `${py - 1}-12` : `${py}-${String(pm - 1).padStart(2, '0')}`;
+    const day = (d: number) => `${prev}-${String(d).padStart(2, '0')}`;
     const a = await doneInitiative(fx, [{ materialCode: 'clothes', weightKg: 1500 }, { materialCode: 'paper', weightKg: 200 }], fx.charity, day(1), 'مبادرة أ');
     await doneInitiative(fx, [{ materialCode: 'clothes', weightKg: 500 }], fx.school, day(2), 'مبادرة ب');
     await api(fx.t.turki).post('/sustainability/receipts', { sourceType: 'entity', entityId: fx.school, receivedAt: day(2), lines: [{ materialCode: 'paper', weightKg: 300 }] });
@@ -140,8 +180,8 @@ describe('Sustainability SU2 — totals, impact factors and reports [SUS §11]',
     expect(byInitiative.map((i: { label: string; kg: number }) => [i.label, i.kg])).toEqual([[`${a.number} — مبادرة أ`, 1700], [expect.stringContaining('مبادرة ب'), 500], ['استلام مباشر من الجهات', 300]]);
     expect((await sum('groupBy=region')).body.items.map((i: { label: string; kg: number }) => [i.label, i.kg])).toEqual([['الرياض', 2200], ['القصيم', 300]]);
     expect((await sum('groupBy=day')).body.items.map((i: { key: string; kg: number }) => [i.key, i.kg])).toEqual([[day(1), 1700], [day(2), 800]]);
-    expect((await sum('groupBy=month')).body.items).toEqual([expect.objectContaining({ key: period, kg: 2500 })]);
-    expect((await sum('groupBy=year')).body.items[0]).toMatchObject({ key: period.slice(0, 4), kg: 2500 });
+    expect((await sum('groupBy=month')).body.items).toEqual([expect.objectContaining({ key: prev, kg: 2500 })]);
+    expect((await sum('groupBy=year')).body.items[0]).toMatchObject({ key: prev.slice(0, 4), kg: 2500 });
     expect((await sum(`groupBy=material&from=${day(2)}&to=${day(2)}`)).body.totalKg).toBe(800);
     expect((await sum('groupBy=entity&materialCode=paper')).body).toMatchObject({ totalKg: 500 });
     expect((await api(fx.t.omar).get('/sustainability/weights/summary')).status).toBe(403);

@@ -383,6 +383,7 @@ function ActionDialog({ kind, record, action, onClose }: { kind: RequestKind; re
   const toast = useToast();
   const qc = useQueryClient();
   const meta = useSusMeta();
+  const { formatDate } = usePrefs();
   const staff = useQuery({ queryKey: ['sus', 'ops', 'staff'], queryFn: () => get<{ items: { userId: string; fullNameAr: string }[] }>('/sustainability/operations/staff'), enabled: action.code === 'ops_schedule' });
   const [reason, setReason] = useState('');
   const [when, setWhen] = useState(`${record.requestedDate}T09:00`);
@@ -436,7 +437,7 @@ function ActionDialog({ kind, record, action, onClose }: { kind: RequestKind; re
       <div className="space-y-3">
         {schedule && (
           <>
-            <Field label={t('sus.ops.when')} required error={errors.scheduledAt} hint={`${t('sus.requests.requestedDate')}: ${record.requestedDate}${record.entityWorkingHours ? ` · ${t('sus.initiative.workingHours')}: ${record.entityWorkingHours}` : ''}`}>
+            <Field label={t('sus.ops.when')} required error={errors.scheduledAt} hint={`${t('sus.requests.requestedDate')}: ${formatDate(record.requestedDate)}${record.entityWorkingHours ? ` · ${t('sus.initiative.workingHours')}: ${record.entityWorkingHours}` : ''}`}>
               <Input type="datetime-local" dir="ltr" value={when} onChange={(e) => setWhen(e.target.value)} />
             </Field>
             <Field label={t('sus.ops.assignee')} error={errors.assigneeUserId}>
