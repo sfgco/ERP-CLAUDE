@@ -34,6 +34,14 @@ import {
   ensureMarketingMetrics,
   registerMarketingModule,
 } from './modules/marketing';
+import {
+  SUSTAINABILITY_EXECUTIVE_GRANTS,
+  SUSTAINABILITY_ROLES,
+  SUSTAINABILITY_WORKFLOWS,
+  ensureSustainabilityIndicators,
+  ensureSustainabilityMaterials,
+  registerSustainabilityModule,
+} from './modules/sustainability';
 import { runPrepReminders } from './core/calendar/jobs';
 import { canAccessEvent } from './core/calendar/service';
 import { registerRecordResolver } from './core/records/resolvers';
@@ -75,6 +83,7 @@ export function registerModules(): void {
   registerSalesModule();
   registerFinanceModule();
   registerMarketingModule();
+  registerSustainabilityModule();
   // KPI registry (CLAUDE.md "KPI framework"): the codes an HR goal may point at [HR §3.7 «ربط الأهداف بمؤشرات أداء القسم»].
   registerKpiDefinitions([
     ...SALES_KPI_CODES.map((code) => ({ code, nameAr: SALES_KPI_AR[code], unit: code === 'sales.revenue' ? ('halalas' as const) : code === 'sales.tons_sold' ? ('kg' as const) : code === 'sales.avg_collection_days' ? ('days' as const) : ('bp' as const), direction: code === 'sales.avg_collection_days' ? ('lower' as const) : ('higher' as const), module: 'sales' })),
@@ -115,12 +124,14 @@ export async function ensureBaseline(): Promise<void> {
       ? { ...r, grants: [...r.grants, ...FINANCE_INVOICE_GRANTS, ...HR_FINANCE_GRANTS(r.code)] }
       : // «الإدارة العليا: الاطلاع على الخطط والتقارير ومؤشرات الأداء واعتماد الخطط» [MKT §14].
         r.code === 'executive'
-        ? { ...r, grants: [...r.grants, ...MARKETING_EXECUTIVE_GRANTS] }
+        ? { ...r, grants: [...r.grants, ...MARKETING_EXECUTIVE_GRANTS, ...SUSTAINABILITY_EXECUTIVE_GRANTS] }
         : r,
   );
-  await ensureCoreRoles([...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES]);
-  for (const def of [...DEFAULT_WORKFLOWS, ...SALES_WORKFLOWS, ...HR_WORKFLOWS, ...MARKETING_WORKFLOWS])
+  await ensureCoreRoles([...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES, ...SUSTAINABILITY_ROLES]);
+  for (const def of [...DEFAULT_WORKFLOWS, ...SALES_WORKFLOWS, ...HR_WORKFLOWS, ...MARKETING_WORKFLOWS, ...SUSTAINABILITY_WORKFLOWS])
     await ensureWorkflow(def);
+  await ensureSustainabilityMaterials(); // the materials SUS names (ملابس، ورق); the manager adds the rest
+  await ensureSustainabilityIndicators(); // the three impact indicators of SUS §2.1, without units or factors
   await ensureMarketingMetrics(); // the fields of MKT §12.1 and the KPIs of MKT §4
   await ensureDefaultTags('sales', DEFAULT_SALES_TAGS); // [SAL §10.4]
   await backfillIdentityHashes();

@@ -81,6 +81,8 @@ export const DEPARTMENT_MANAGER_IMPLIED_ROLES: Record<string, string> = {
   sales: 'sales_manager',
   // M1 [MKT §14, DECISIONS §25]: the manager of the Marketing department is «مدير التسويق».
   marketing: 'marketing_manager',
+  // SU1 [SUS §13, DECISIONS §26]: the manager of «التنمية المستدامة والشراكات».
+  sustainability: 'sustainability_manager',
 };
 
 /**
@@ -91,6 +93,8 @@ export const DEPARTMENT_MEMBER_IMPLIED_ROLES: Record<string, string> = {
   sales: 'sales_rep',
   // M1 [MKT §14]: every member of the Marketing department is «موظف التسويق».
   marketing: 'marketing_staff',
+  // SU1 [SUS §13]: every member of the Sustainability department is «موظف التنمية المستدامة».
+  sustainability: 'sustainability_staff',
   // H3b [HR §3.10.6]: anyone in the IT department works the thin offboarding queue (accounts, assets) — IT §7.3.
   it: 'it_staff',
 };

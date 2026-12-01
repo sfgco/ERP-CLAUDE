@@ -1,0 +1,341 @@
+import { useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { SUS_RECEIPT_SOURCE_AR } from '@eayni/shared';
+import { get, post } from '@/lib/api';
+import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
+import { riyadhToday } from '@/lib/dates';
+import { usePrefs } from '@/lib/preferences';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { useToast } from '@/shared/ui/Toast';
+import { KIND_PATH, kg, query, useSusMeta, type ReceiptCard } from './_data';
+import { Attachments, FilesInput, useFiles } from './_ui';
+
+/**
+ * نموذج «أوزان الجمعيات والمبادرات <السنة>» [SUS §10]: filled by Operations staff after login (no public link — Q2); the
+ * fixed address `/ops/weights/new` is the «رابط المخصص». The daily report lists the receipts and their weights; rows are
+ * never edited — the Operations manager corrects one with a new row and a reason.
+ */
+interface Sources {
+  title: string;
+  entities: { _id: string; nameAr: string; region: string }[];
+  initiatives: { _id: string; number: string; label: string; entityName: string; region: string; materialCodes: string[]; open: boolean }[];
+  destruction: { _id: string; number: string; label: string; entityName: string; region: string; materialCodes: string[]; open: boolean }[];
+}
+type SourceType = 'initiative' | 'destruction' | 'entity';
+
+function WeightLines({ lines, onChange, error }: { lines: Record<string, string>; onChange: (next: Record<string, string>) => void; error?: string }) {
+  const { t } = useTranslation();
+  const meta = useSusMeta();
+  const [extra, setExtra] = useState('');
+  const name = (code: string) => meta.data?.materials.find((m) => m.code === code)?.nameAr ?? code;
+  const others = meta.data?.materials.filter((m) => m.active && !(m.code in lines)) ?? [];
+  const total = Object.values(lines).reduce((s, v) => s + (Number(v) || 0), 0);
+  return (
+    <div className="space-y-2">
+      <div className="text-sm font-medium text-slate-700">{t('sus.receipt.weights')}</div>
+      {Object.keys(lines).map((code) => (
+        <div key={code} className="flex items-center gap-2">
+          <span className="w-28 shrink-0 text-sm">{name(code)}</span>
+          <Input type="number" dir="ltr" inputMode="numeric" min="0" step="1" placeholder={t('sus.receipt.kg')} value={lines[code]} onChange={(e) => onChange({ ...lines, [code]: e.target.value })} />
+        </div>
+      ))}
+      {others.length > 0 && (
+        <div className="flex gap-2">
+          <Select value={extra} onChange={(e) => setExtra(e.target.value)} aria-label={t('sus.receipt.addMaterial')}>
+            <option value="">{t('sus.receipt.addMaterial')}</option>
+            {others.map((m) => (
+              <option key={m.code} value={m.code}>
+                {m.nameAr}
+              </option>
+            ))}
+          </Select>
+          <Button variant="secondary" disabled={!extra} onClick={() => (onChange({ ...lines, [extra]: '' }), setExtra(''))}>
+            {t('actions.create')}
+          </Button>
+        </div>
+      )}
+      {error && <p className="text-xs text-red-600">{error}</p>}
+      <p className="text-sm text-slate-600">
+        {t('sus.receipt.total')}: <span className="font-semibold tabular">{kg(total)}</span>
+      </p>
+    </div>
+  );
+}
+const toLines = (lines: Record<string, string>) =>
+  Object.entries(lines)
+    .filter(([, v]) => Number(v) > 0)
+    .map(([materialCode, v]) => ({ materialCode, weightKg: Number(v) }));
+
+export function WeightsFormPage() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const nav = useNavigate();
+  const qc = useQueryClient();
+  const [sp] = useSearchParams();
+  const sources = useQuery({ queryKey: ['sus', 'receipts', 'sources'], queryFn: () => get<Sources>('/sustainability/receipts/sources') });
+  const [type, setType] = useState<SourceType>((sp.get('type') as SourceType) || 'initiative');
+  const [sourceId, setSourceId] = useState(sp.get('id') ?? '');
+  const [receivedAt, setReceivedAt] = useState(riyadhToday());
+  const [lines, setLines] = useState<Record<string, string>>({});
+  const [photos, setPhotos] = useFiles();
+  const [notes, setNotes] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const options = type === 'entity' ? (sources.data?.entities.map((e) => ({ _id: e._id, label: `${e.nameAr} — ${e.region}`, materialCodes: [] as string[] })) ?? []) : (sources.data?.[type === 'initiative' ? 'initiatives' : 'destruction'].map((r) => ({ _id: r._id, label: `${r.label} (${r.entityName})`, materialCodes: r.materialCodes })) ?? []);
+  const pick = (id: string) => {
+    setSourceId(id);
+    // The materials of the request are offered as the first lines; Operations add any other material received.
+    setLines(Object.fromEntries((options.find((o) => o._id === id)?.materialCodes ?? []).map((c) => [c, ''])));
+  };
+  const save = useMutation({
+    mutationFn: () => post<ReceiptCard>('/sustainability/receipts', { sourceType: type, ...(type === 'entity' ? { entityId: sourceId } : { sourceId }), receivedAt, lines: toLines(lines), photoAttachmentIds: photos.map((p) => p.attachmentId), ...(notes.trim() ? { notes: notes.trim() } : {}) }),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['sus'] });
+      toast(t('sus.weights.saved', { number: r.number }));
+      nav(`/ops/weights?from=${r.receivedOn}&to=${r.receivedOn}`);
+    },
+    onError: (err) => {
+      setErrors(fieldErrorsFrom(err));
+      toast(errorMessage(err), 'error');
+    },
+  });
+  if (sources.isError) return <QueryError error={sources.error} onRetry={() => sources.refetch()} />;
+  if (sources.isLoading || !sources.data) return <Spinner />;
+  return (
+    <div className="mx-auto max-w-xl">
+      <PageHeader title={sources.data.title} subtitle={t('sus.weights.formSubtitle')} />
+      <Card>
+        <div className="space-y-3">
+          <Field label={t('sus.weights.source')} required>
+            <div className="flex flex-wrap gap-2" role="tablist">
+              {(['initiative', 'destruction', 'entity'] as const).map((k) => (
+                <Button key={k} variant={k === type ? 'primary' : 'secondary'} role="tab" aria-selected={k === type} onClick={() => (setType(k), setSourceId(''), setLines({}))}>
+                  {SUS_RECEIPT_SOURCE_AR[k]}
+                </Button>
+              ))}
+            </div>
+          </Field>
+          <Field label={SUS_RECEIPT_SOURCE_AR[type]} required error={errors.sourceId ?? errors.entityId}>
+            <Select value={sourceId} onChange={(e) => pick(e.target.value)}>
+              <option value="">{t('sus.common.choose')}</option>
+              {options.map((o) => (
+                <option key={o._id} value={o._id}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={t('sus.receipt.date')} required error={errors.receivedAt}>
+            <Input type="date" dir="ltr" max={riyadhToday()} value={receivedAt} onChange={(e) => setReceivedAt(e.target.value)} />
+          </Field>
+          <WeightLines lines={lines} onChange={setLines} error={errors.lines} />
+          <Field label={t('sus.receipt.photos')}>
+            <FilesInput files={photos} onChange={setPhotos} label={t('sus.receipt.addPhoto')} />
+          </Field>
+          <Field label={t('sus.common.notes')}>
+            <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Link to="/ops/weights">
+              <Button variant="secondary">{t('sus.weights.daily')}</Button>
+            </Link>
+            <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!sourceId || !toLines(lines).length}>
+              {t('sus.weights.submit')}
+            </Button>
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+interface Daily {
+  items: ReceiptCard[];
+  total: number;
+  totalKg: number;
+  byMaterial: { materialCode: string; materialName: string; kg: number }[];
+  can: { add: boolean; correct: boolean };
+}
+export function DailyWeightsPage() {
+  const { t } = useTranslation();
+  const { formatDate } = usePrefs();
+  const meta = useSusMeta();
+  const [sp, setSp] = useSearchParams();
+  const today = riyadhToday();
+  const f = { from: sp.get('from') ?? today, to: sp.get('to') ?? today, region: sp.get('region') ?? '', materialCode: sp.get('materialCode') ?? '', sourceType: sp.get('sourceType') ?? '', includeCorrected: sp.get('includeCorrected') ?? '' };
+  const set = (k: string, v: string) => {
+    const next = new URLSearchParams(sp);
+    if (v) next.set(k, v);
+    else next.delete(k);
+    if (!next.get('from')) next.set('from', f.from);
+    if (!next.get('to')) next.set('to', f.to);
+    setSp(next, { replace: true });
+  };
+  const q = useQuery({ queryKey: ['sus', 'receipts', f], queryFn: () => get<Daily>(`/sustainability/receipts${query({ ...f, includeCorrected: f.includeCorrected === 'true' ? true : undefined })}`) });
+  const [fixing, setFixing] = useState<ReceiptCard | null>(null);
+  const [open, setOpen] = useState<ReceiptCard | null>(null);
+  const link = (r: ReceiptCard) => (r.sourceType === 'entity' || !r.sourceId ? null : `/sustainability/${KIND_PATH[r.sourceType]}/${r.sourceId}`);
+  return (
+    <>
+      <PageHeader
+        title={t('sus.weights.dailyTitle')}
+        subtitle={t('sus.weights.dailySubtitle')}
+        actions={
+          q.data?.can.add && (
+            <Link to="/ops/weights/new">
+              <Button>{t('sus.weights.new')}</Button>
+            </Link>
+          )
+        }
+      />
+      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <Input type="date" dir="ltr" aria-label={t('sus.reports.from')} value={f.from} onChange={(e) => set('from', e.target.value)} />
+        <Input type="date" dir="ltr" aria-label={t('sus.reports.to')} value={f.to} onChange={(e) => set('to', e.target.value)} />
+        <Select value={f.sourceType} onChange={(e) => set('sourceType', e.target.value)} aria-label={t('sus.weights.source')}>
+          <option value="">{t('sus.weights.allSources')}</option>
+          {(['initiative', 'destruction', 'entity'] as const).map((k) => (
+            <option key={k} value={k}>
+              {SUS_RECEIPT_SOURCE_AR[k]}
+            </option>
+          ))}
+        </Select>
+        <Select value={f.region} onChange={(e) => set('region', e.target.value)} aria-label={t('sus.common.region')}>
+          <option value="">{t('sus.common.allRegions')}</option>
+          {meta.data?.regions.map((x) => <option key={x}>{x}</option>)}
+        </Select>
+        <Select value={f.materialCode} onChange={(e) => set('materialCode', e.target.value)} aria-label={t('sus.common.material')}>
+          <option value="">{t('sus.common.allMaterials')}</option>
+          {meta.data?.materials.map((m) => (
+            <option key={m.code} value={m.code}>
+              {m.nameAr}
+            </option>
+          ))}
+        </Select>
+      </div>
+      {q.isError ? (
+        <QueryError error={q.error} onRetry={() => q.refetch()} />
+      ) : q.isLoading || !q.data ? (
+        <Spinner />
+      ) : (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+              <div className="text-xs text-slate-500">{t('sus.weights.totalReceived')}</div>
+              <div className="text-xl font-bold tabular">{kg(q.data.totalKg)}</div>
+              <div className="text-xs text-slate-500">{t('sus.weights.receipts', { n: q.data.total })}</div>
+            </div>
+            {q.data.byMaterial.map((m) => (
+              <div key={m.materialCode} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                <div className="text-xs text-slate-500">{m.materialName}</div>
+                <div className="text-xl font-bold tabular">{kg(m.kg)}</div>
+              </div>
+            ))}
+          </div>
+          {!q.data.items.length ? (
+            <EmptyState title={t('sus.weights.empty')} />
+          ) : (
+            <Table head={[t('sus.receipt.date'), t('sus.weights.number'), t('sus.weights.source'), t('sus.common.entity'), t('sus.common.region'), t('sus.receipt.weights'), t('sus.receipt.total'), t('sus.weights.by'), '']}>
+              {q.data.items.map((r) => (
+                <tr key={r._id} className={r.corrected ? 'opacity-60' : ''}>
+                  <Td className="tabular">{formatDate(r.receivedOn)}</Td>
+                  <Td>
+                    <button type="button" className="font-medium text-brand-700 hover:underline tabular" onClick={() => setOpen(r)}>
+                      {r.number}
+                    </button>
+                    {r.corrected && <Badge tone="amber">{t('sus.receipt.corrected')}</Badge>}
+                  </Td>
+                  <Td>{link(r) ? <Link className="text-brand-700 hover:underline" to={link(r)!}>{`${r.sourceNumber} — ${r.sourceLabel ?? ''}`}</Link> : SUS_RECEIPT_SOURCE_AR.entity}</Td>
+                  <Td>{r.entityName}</Td>
+                  <Td>{r.region}</Td>
+                  <Td>{r.lines.map((l) => `${l.materialName}: ${kg(l.weightKg)}`).join(' · ')}</Td>
+                  <Td className="font-semibold tabular">{kg(r.totalKg)}</Td>
+                  <Td>{r.byName}</Td>
+                  <Td>
+                    {q.data!.can.correct && !r.corrected && (
+                      <Button variant="secondary" onClick={() => setFixing(r)}>
+                        {t('sus.weights.correct')}
+                      </Button>
+                    )}
+                  </Td>
+                </tr>
+              ))}
+            </Table>
+          )}
+          <label className="flex items-center gap-2 text-sm text-slate-600">
+            <input type="checkbox" checked={f.includeCorrected === 'true'} onChange={(e) => set('includeCorrected', e.target.checked ? 'true' : '')} />
+            {t('sus.weights.showCorrected')}
+          </label>
+        </div>
+      )}
+      {open && (
+        <Dialog open onClose={() => setOpen(null)} title={`${t('sus.weights.number')} ${open.number}`}>
+          <div className="space-y-2 text-sm">
+            <p>{`${formatDate(open.receivedOn)} — ${open.entityName} — ${open.region}`}</p>
+            <ul>
+              {open.lines.map((l) => (
+                <li key={l.materialCode} className="flex justify-between">
+                  <span>{l.materialName}</span>
+                  <span className="tabular">{kg(l.weightKg)}</span>
+                </li>
+              ))}
+            </ul>
+            {open.notes && <p className="text-slate-600">{open.notes}</p>}
+            {open.correctionReason && <Alert kind="info">{`${t('sus.receipt.correction')}: ${open.correctionReason}`}</Alert>}
+            <Attachments ids={open.photoAttachmentIds} labelKey="sus.receipt.photo" />
+            <div className="flex justify-end">
+              <Button variant="secondary" onClick={() => setOpen(null)}>
+                {t('actions.close')}
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+      {fixing && <CorrectDialog receipt={fixing} onClose={() => setFixing(null)} />}
+    </>
+  );
+}
+
+function CorrectDialog({ receipt, onClose }: { receipt: ReceiptCard; onClose: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [receivedAt, setReceivedAt] = useState(receipt.receivedOn);
+  const [lines, setLines] = useState<Record<string, string>>(Object.fromEntries(receipt.lines.map((l) => [l.materialCode, String(l.weightKg)])));
+  const [reason, setReason] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const save = useMutation({
+    mutationFn: () => post(`/sustainability/receipts/${receipt._id}/correct`, { receivedAt, lines: toLines(lines), reason: reason.trim(), ...(receipt.notes ? { notes: receipt.notes } : {}) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['sus'] });
+      toast(t('sus.common.saved'));
+      onClose();
+    },
+    onError: (err) => {
+      setErrors(fieldErrorsFrom(err));
+      toast(errorMessage(err), 'error');
+    },
+  });
+  return (
+    <Dialog open onClose={onClose} title={`${t('sus.weights.correct')} — ${receipt.number}`}>
+      <div className="space-y-3">
+        <Alert kind="info">{t('sus.weights.correctHint')}</Alert>
+        <Field label={t('sus.receipt.date')} required error={errors.receivedAt}>
+          <Input type="date" dir="ltr" max={riyadhToday()} value={receivedAt} onChange={(e) => setReceivedAt(e.target.value)} />
+        </Field>
+        <WeightLines lines={lines} onChange={setLines} error={errors.lines} />
+        <Field label={t('sus.receipt.correction')} required error={errors.reason}>
+          <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            {t('actions.cancel')}
+          </Button>
+          <Button onClick={() => save.mutate()} loading={save.isPending} disabled={reason.trim().length < 3 || !toLines(lines).length}>
+            {t('actions.save')}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}

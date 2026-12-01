@@ -38,6 +38,12 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
     permissions: ['marketing.projects', 'marketing.projects.file', 'marketing.accounts', 'marketing.contracts', 'marketing.campaigns', 'marketing.content', 'marketing.plans', 'marketing.analysis', 'marketing.kpi', 'marketing.dashboard', 'marketing.reports', 'marketing.lists'],
   },
   {
+    code: 'sustainability',
+    roles: ['employee', 'department_manager'],
+    endpoints: ['/sustainability/home', '/sustainability/meta', '/sustainability/entities', '/sustainability/initiatives', '/sustainability/destruction', '/sustainability/receipts', '/sustainability/weights/summary', '/sustainability/impact', '/sustainability/impact/summary', '/sustainability/targets', '/sustainability/dashboard', '/sustainability/certificates', '/sustainability/revenue', '/sustainability/partnerships', '/sustainability/partnerships/meta', '/sustainability/agreements', '/sustainability/grants', '/sustainability/leads', '/sustainability/volunteering', '/sustainability/volunteering/meta', '/sustainability/plans', '/sustainability/kpi-actuals', '/sustainability/annual-report/2026'],
+    permissions: ['sustainability.entities', 'sustainability.initiatives', 'sustainability.destruction', 'sustainability.receipts', 'sustainability.lists', 'sustainability.impact', 'sustainability.kpi', 'sustainability.dashboard', 'sustainability.reports', 'sustainability.certificates', 'sustainability.revenue', 'sustainability.partnerships', 'sustainability.agreements', 'sustainability.grants', 'sustainability.leads', 'sustainability.volunteering', 'sustainability.plans'],
+  },
+  {
     code: 'portal',
     roles: ['employee'],
     endpoints: ['/hr/requests/types', '/hr/requests', '/hr/attendance/policy', '/tickets/targets', '/tickets', '/news', '/tasks', '/calendar/events?from=2026-01-01&to=2026-01-31', '/notifications'],

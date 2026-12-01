@@ -41,6 +41,14 @@ export const NUMBER_PREFIXES = {
   mktProject: 'MKP',
   mktCampaign: 'CMP',
   mktPlan: 'MPL',
+  // Sustainability [SUS §6, §9, §10, §2.2, §12]
+  susInitiative: 'INI',
+  susDestruction: 'FDR',
+  susReceipt: 'WGT',
+  susPartnership: 'PSH',
+  susAgreement: 'MOU',
+  susGrant: 'GRN',
+  susVolunteering: 'VOL',
 } as const;
 export type NumberPrefixKey = keyof typeof NUMBER_PREFIXES;
 export const NUMBER_PATTERN = /^[A-Z]{2,5}-\d{4}-\d{5,}$/;

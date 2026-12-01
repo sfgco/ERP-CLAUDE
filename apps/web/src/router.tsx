@@ -80,6 +80,15 @@ import { ExpensePage, ExpensesPage, ProcurementPage, TicketPage } from './pages/
 import { AssetsPage, MarketingLeadsPage } from './pages/marketing/GrowthPages';
 import { OAuthCallbackPage } from './pages/marketing/SocialPages';
 import { SharedCalendarPage } from './pages/marketing/SharedCalendarPage';
+import { SustainabilityHomePage } from './pages/sustainability/SustainabilityHomePage';
+import { EntitiesPage, EntityPage } from './pages/sustainability/EntitiesPage';
+import { DailyWeightsPage, WeightsFormPage } from './pages/sustainability/WeightsPages';
+import { ImpactPage, SustainabilityDashboardPage, SustainabilityReportsPage, SustainabilityTargetsPage } from './pages/sustainability/ImpactPages';
+import { CertificatesPage, RevenuePage } from './pages/sustainability/OutcomesPages';
+import { AgreementsPage, PartnershipPage, PartnershipsPage } from './pages/sustainability/PartnershipsPages';
+import { GrantPage, GrantsPage, SustainabilityLeadsPage } from './pages/sustainability/GrantsPages';
+import { AnnualReportPage, SustainabilityPlansPage, VolunteeringOpportunityPage, VolunteeringPage } from './pages/sustainability/CommunityPages';
+import { DestructionRequestPage, DestructionRequestsPage, InitiativePage, InitiativesPage, OpsSustainabilityPage } from './pages/sustainability/RequestsPages';
 import { DiscussionPage, DiscussionsPage } from './pages/discussions/DiscussionsPage';
 import { AttendancePage } from './pages/me/AttendancePage';
 import { TeamAttendancePage } from './pages/manager/TeamAttendancePage';
@@ -350,6 +359,87 @@ export const router = createBrowserRouter([
               {
                 element: <RequirePermission resource="sales.reports" action="export" />,
                 children: [{ path: '/sales/reports', element: <SalesReportsPage /> }],
+              },
+              // Sustainability SU1 [SUS §5, §6, §9]: initiatives and free destruction requests are opened by Sustainability
+              // and by Operations (thin stage); the API decides per record.
+              { path: '/sustainability/initiatives', element: <InitiativesPage /> },
+              { path: '/sustainability/initiatives/:id', element: <InitiativePage /> },
+              { path: '/sustainability/destruction', element: <DestructionRequestsPage /> },
+              { path: '/sustainability/destruction/:id', element: <DestructionRequestPage /> },
+              { path: '/ops/sustainability', element: <OpsSustainabilityPage /> },
+              // SU2 [SUS §10, §11]: the weights form is for logged-in Operations staff (no public link); the API decides.
+              { path: '/ops/weights', element: <DailyWeightsPage /> },
+              { path: '/ops/weights/new', element: <WeightsFormPage /> },
+              { path: '/sustainability/reports', element: <SustainabilityReportsPage /> },
+              { path: '/finance/sustainability-revenue', element: <RevenuePage finance /> },
+              {
+                element: <RequirePermission resource="sustainability.impact" action="view" />,
+                children: [{ path: '/sustainability/impact', element: <ImpactPage /> }],
+              },
+              {
+                element: <RequirePermission resource="sustainability.dashboard" action="view" />,
+                children: [{ path: '/sustainability/dashboard', element: <SustainabilityDashboardPage /> }],
+              },
+              {
+                element: <RequirePermission resource="sustainability.kpi" action="view" />,
+                children: [{ path: '/sustainability/targets', element: <SustainabilityTargetsPage /> }],
+              },
+              {
+                element: <RequirePermission resource="sustainability.certificates" action="view" />,
+                children: [{ path: '/sustainability/certificates', element: <CertificatesPage /> }],
+              },
+              // SU4 [SUS §12, §5.5, §4]: volunteering (a linked department opens its opportunities — the API decides),
+              // the plan files and the annual sustainability report.
+              { path: '/sustainability/volunteering/:id', element: <VolunteeringOpportunityPage /> },
+              {
+                element: <RequirePermission resource="sustainability.volunteering" action="view" />,
+                children: [{ path: '/sustainability/volunteering', element: <VolunteeringPage /> }],
+              },
+              {
+                element: <RequirePermission resource="sustainability.plans" action="view" />,
+                children: [{ path: '/sustainability/plans', element: <SustainabilityPlansPage /> }],
+              },
+              {
+                element: <RequirePermission resource="sustainability.reports" action="view" />,
+                children: [{ path: '/sustainability/annual-report', element: <AnnualReportPage /> }],
+              },
+              // SU3 [SUS §2.2]: partnerships, agreements (the executive approves), grants, leads from Customer Service.
+              {
+                element: <RequirePermission resource="sustainability.partnerships" action="view" />,
+                children: [
+                  { path: '/sustainability/partnerships', element: <PartnershipsPage /> },
+                  { path: '/sustainability/partnerships/:id', element: <PartnershipPage /> },
+                ],
+              },
+              {
+                element: <RequirePermission resource="sustainability.agreements" action="view" />,
+                children: [{ path: '/sustainability/agreements', element: <AgreementsPage /> }],
+              },
+              {
+                element: <RequirePermission resource="sustainability.grants" action="view" />,
+                children: [
+                  { path: '/sustainability/grants', element: <GrantsPage /> },
+                  { path: '/sustainability/grants/:id', element: <GrantPage /> },
+                ],
+              },
+              {
+                element: <RequirePermission resource="sustainability.leads" action="view" />,
+                children: [{ path: '/sustainability/leads', element: <SustainabilityLeadsPage /> }],
+              },
+              {
+                element: <RequirePermission resource="sustainability.revenue" action="view" />,
+                children: [{ path: '/sustainability/revenue', element: <RevenuePage /> }],
+              },
+              {
+                element: <RequirePermission resource="sustainability.initiatives" action="view" />,
+                children: [{ path: '/sustainability', element: <SustainabilityHomePage /> }],
+              },
+              {
+                element: <RequirePermission resource="sustainability.entities" action="view" />,
+                children: [
+                  { path: '/sustainability/partners', element: <EntitiesPage /> },
+                  { path: '/sustainability/partners/:id', element: <EntityPage /> },
+                ],
               },
               // Marketing M2 [MKT §8, §10]: expenses and procurement tickets are opened by Marketing and by the
               // receiving departments (Finance, Procurement); the API decides per record.

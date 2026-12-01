@@ -52,6 +52,13 @@ import {
   ScrollText,
   Images,
   CalendarHeart,
+  Leaf,
+  Sprout,
+  Trash2,
+  BarChart3,
+  Scale,
+  Handshake,
+  HandHeart,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
@@ -226,6 +233,35 @@ export function AppShell() {
       icon: FileBarChart,
       show: can('marketing.reports', 'export'),
     },
+  ];
+
+  // Sustainability SU1 [SUS §5, §13]: the department's screens; «الوارد من التنمية المستدامة» for members of Operations.
+  const susMeta = useQuery({
+    queryKey: ['sus', 'meta'],
+    queryFn: () => get<{ operations: boolean; finance: boolean }>('/sustainability/meta'),
+    staleTime: 5 * 60_000,
+  });
+  const sustainabilityItems = [
+    { to: '/sustainability', label: t('nav.susHome'), icon: Leaf, show: can('sustainability.initiatives', 'view') },
+    { to: '/sustainability/initiatives', label: t('nav.susInitiatives'), icon: Sprout, show: can('sustainability.initiatives', 'view') },
+    { to: '/sustainability/destruction', label: t('nav.susDestruction'), icon: Trash2, show: can('sustainability.destruction', 'view') },
+    { to: '/sustainability/partnerships', label: t('nav.susPartnerships'), icon: Handshake, show: can('sustainability.partnerships', 'view') },
+    { to: '/sustainability/agreements', label: can('sustainability.agreements', 'approve') ? t('nav.susAgreementApprovals') : t('nav.susAgreements'), icon: ScrollText, show: can('sustainability.agreements', 'view') },
+    { to: '/sustainability/grants', label: t('nav.susGrants'), icon: HandCoins, show: can('sustainability.grants', 'view') },
+    { to: '/sustainability/leads', label: t('nav.susLeads'), icon: Send, show: can('sustainability.leads', 'view') },
+    { to: '/sustainability/partners', label: t('nav.susEntities'), icon: Building2, show: can('sustainability.entities', 'view') },
+    { to: '/sustainability/volunteering', label: t('nav.susVolunteering'), icon: HandHeart, show: can('sustainability.volunteering', 'view') },
+    { to: '/sustainability/plans', label: t('nav.susPlans'), icon: ScrollText, show: can('sustainability.plans', 'view') },
+    { to: '/sustainability/annual-report', label: t('nav.susAnnualReport'), icon: FileText, show: can('sustainability.reports', 'view') },
+    { to: '/sustainability/dashboard', label: t('nav.susDashboard'), icon: Gauge, show: can('sustainability.dashboard', 'view') },
+    { to: '/sustainability/reports', label: t('nav.susReports'), icon: BarChart3, show: can('sustainability.receipts', 'view') },
+    { to: '/sustainability/impact', label: t('nav.susImpact'), icon: Leaf, show: can('sustainability.impact', 'view') },
+    { to: '/sustainability/certificates', label: t('nav.susCertificates'), icon: Award, show: can('sustainability.certificates', 'view') },
+    { to: '/sustainability/revenue', label: t('nav.susRevenue'), icon: Wallet, show: can('sustainability.revenue', 'view') },
+    { to: '/ops/sustainability', label: t('nav.susOpsIncoming'), icon: Inbox, show: !!susMeta.data?.operations },
+    { to: '/ops/weights/new', label: t('nav.susWeightsForm'), icon: Scale, show: !!susMeta.data?.operations },
+    { to: '/ops/weights', label: t('nav.susWeightsDaily'), icon: ClipboardList, show: !!susMeta.data?.operations },
+    { to: '/finance/sustainability-revenue', label: t('nav.susFinanceRevenue'), icon: Wallet, show: !!susMeta.data?.finance },
   ];
 
   const items = [
@@ -472,6 +508,14 @@ export function AppShell() {
             {t('nav.marketing')}
           </div>
           {marketingItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
+        </>
+      )}
+      {sustainabilityItems.some((a) => a.show) && (
+        <>
+          <div className="mt-4 mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            {t('nav.sustainability')}
+          </div>
+          {sustainabilityItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
         </>
       )}
       {hrItems.some((a) => a.show) && (

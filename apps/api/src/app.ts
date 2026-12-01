@@ -38,6 +38,7 @@ import { contractsRouter } from './modules/sales/contracts.routes';
 import { salesManagementRouter } from './modules/sales/management.routes';
 import { invoicesRouter } from './modules/finance/invoices.routes';
 import { marketingRouter } from './modules/marketing/routes';
+import { sustainabilityRouter } from './modules/sustainability/routes';
 import { hrRouter } from './modules/hr/routes';
 import { portalRouter, profileChangesRouter } from './modules/hr/portalRoutes';
 import { requestsRouter } from './modules/hr/requests.routes';
@@ -133,6 +134,8 @@ export function createApp(): Express {
   v1.use('/sales', salesRouter);
   // Marketing M1 [MKT §16 المرحلة الأولى]: projects, plans, campaigns, content, analysis, KPIs, dashboard.
   v1.use('/marketing', marketingRouter);
+  // Sustainability & Partnerships [SUS]: entities, initiatives, free destruction requests, thin Operations stage.
+  v1.use('/sustainability', sustainabilityRouter);
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);

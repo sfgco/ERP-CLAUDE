@@ -1,0 +1,270 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { del, get, patch, post, ApiError } from '@/lib/api';
+import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { useToast } from '@/shared/ui/Toast';
+import { kg, query, useSusMeta, type Contact, type EntityCard, type LogRow } from './_data';
+import { LogList, Row } from './_ui';
+
+/**
+ * الجهات [SUS §2.2, §6.1]: beneficiary entities and partners. Each is one record in the party master (FIN §8) with the
+ * department's own profile: sector, region and contact people. A name that already exists is shown before a second
+ * record is made.
+ */
+interface EntityFull extends EntityCard {
+  partyRoles: string[];
+  counts: { initiatives: number; destruction: number; receipts: number; receivedKg: number };
+  history: LogRow[];
+}
+const emptyContact = (): Contact => ({ name: '', mobile: '' });
+
+export function EntitiesPage() {
+  const { t } = useTranslation();
+  const meta = useSusMeta();
+  const [f, setF] = useState({ q: '', sector: '', region: '' });
+  const [creating, setCreating] = useState(false);
+  const q = useQuery({ queryKey: ['sus', 'entities', f], queryFn: () => get<{ items: EntityCard[]; total: number }>(`/sustainability/entities${query(f)}`) });
+  return (
+    <>
+      <PageHeader title={t('sus.entities.title')} subtitle={t('sus.entities.subtitle')} actions={meta.data?.can.createEntity && <Button onClick={() => setCreating(true)}>{t('sus.entities.add')}</Button>} />
+      <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <Input placeholder={t('sus.entities.search')} value={f.q} onChange={(e) => setF((s) => ({ ...s, q: e.target.value }))} />
+        <Select value={f.sector} onChange={(e) => setF((s) => ({ ...s, sector: e.target.value }))} aria-label={t('sus.entities.sector')}>
+          <option value="">{t('sus.entities.allSectors')}</option>
+          {meta.data?.sectors.map((x) => <option key={x}>{x}</option>)}
+        </Select>
+        <Select value={f.region} onChange={(e) => setF((s) => ({ ...s, region: e.target.value }))} aria-label={t('sus.common.region')}>
+          <option value="">{t('sus.common.allRegions')}</option>
+          {meta.data?.regions.map((x) => <option key={x}>{x}</option>)}
+        </Select>
+      </div>
+      {q.isError ? (
+        <QueryError error={q.error} onRetry={() => q.refetch()} />
+      ) : q.isLoading || !q.data ? (
+        <Spinner />
+      ) : !q.data.items.length ? (
+        <EmptyState title={t('sus.entities.empty')} />
+      ) : (
+        <Table head={[t('sus.entities.name'), t('sus.entities.sector'), t('sus.common.region'), t('sus.entities.contact')]}>
+          {q.data.items.map((e) => (
+            <tr key={e._id}>
+              <Td>
+                <Link to={`/sustainability/partners/${e._id}`} className="font-medium text-brand-700 hover:underline">
+                  {e.nameAr}
+                </Link>
+              </Td>
+              <Td>{e.sector}</Td>
+              <Td>{[e.region, e.city].filter(Boolean).join(' — ')}</Td>
+              <Td>{e.contacts[0] ? `${e.contacts[0].name} · ${e.contacts[0].mobile}` : '—'}</Td>
+            </tr>
+          ))}
+        </Table>
+      )}
+      {creating && <EntityDialog onClose={() => setCreating(false)} />}
+    </>
+  );
+}
+
+export function EntityDialog({ entity, onClose, onCreated, prefill }: { entity?: EntityFull | EntityCard; onClose: () => void; onCreated?: (e: EntityCard) => void; prefill?: { legalNameAr?: string; contactName?: string; mobile?: string } }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const meta = useSusMeta();
+  const [f, setF] = useState({ legalNameAr: entity?.nameAr ?? prefill?.legalNameAr ?? '', crNumber: '', unifiedNumber: '', sector: entity?.sector ?? '', region: entity?.region ?? '', city: entity?.city ?? '', notes: entity?.notes ?? '' });
+  const [contacts, setContacts] = useState<Contact[]>(entity?.contacts.length ? entity.contacts : [{ name: prefill?.contactName ?? '', mobile: prefill?.mobile ?? '' }]);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [same, setSame] = useState<{ partyId: string; legalNameAr: string }[] | null>(null);
+  const body = (extra: Record<string, unknown> = {}) => {
+    const cleaned = contacts.filter((c) => c.name.trim() || c.mobile.trim()).map((c) => ({ name: c.name.trim(), mobile: c.mobile.trim(), ...(c.altPhone?.trim() ? { altPhone: c.altPhone.trim() } : {}), ...(c.jobTitle?.trim() ? { jobTitle: c.jobTitle.trim() } : {}) }));
+    const profile = { sector: f.sector, region: f.region, ...(f.city.trim() ? { city: f.city.trim() } : {}), contacts: cleaned, ...(f.notes.trim() ? { notes: f.notes.trim() } : {}) };
+    if (entity) return profile;
+    return { ...profile, ...(extra.partyId ? {} : { legalNameAr: f.legalNameAr.trim(), ...(f.crNumber.trim() ? { crNumber: f.crNumber.trim() } : {}), ...(f.unifiedNumber.trim() ? { unifiedNumber: f.unifiedNumber.trim() } : {}) }), ...extra };
+  };
+  const save = useMutation({
+    mutationFn: (extra: Record<string, unknown> = {}) => (entity ? patch<EntityCard>(`/sustainability/entities/${entity._id}`, body()) : post<EntityCard>('/sustainability/entities', body(extra))),
+    onSuccess: (e) => {
+      qc.invalidateQueries({ queryKey: ['sus'] });
+      toast(t('sus.common.saved'));
+      onCreated?.(e);
+      onClose();
+    },
+    onError: (err) => {
+      const details = err instanceof ApiError ? (err.details as { code?: string; matches?: { partyId: string; legalNameAr: string }[] } | undefined) : undefined;
+      if (details?.code === 'same_name' && details.matches) return setSame(details.matches);
+      setErrors(fieldErrorsFrom(err));
+      toast(errorMessage(err), 'error');
+    },
+  });
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
+  const setContact = (i: number, k: keyof Contact, v: string) => setContacts((s) => s.map((c, j) => (j === i ? { ...c, [k]: v } : c)));
+  return (
+    <Dialog open onClose={onClose} title={entity ? t('sus.entities.edit') : t('sus.entities.add')}>
+      <div className="space-y-3">
+        {entity ? (
+          <Alert kind="info">{t('sus.entities.legalHint')}</Alert>
+        ) : (
+          <>
+            <Field label={t('sus.entities.name')} required error={errors.legalNameAr}>
+              <Input value={f.legalNameAr} onChange={set('legalNameAr')} />
+            </Field>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label={t('sus.entities.crNumber')} hint={t('sus.entities.numbersHint')} error={errors.crNumber}>
+                <Input dir="ltr" inputMode="numeric" value={f.crNumber} onChange={set('crNumber')} />
+              </Field>
+              <Field label={t('sus.entities.unifiedNumber')} error={errors.unifiedNumber}>
+                <Input dir="ltr" inputMode="numeric" value={f.unifiedNumber} onChange={set('unifiedNumber')} />
+              </Field>
+            </div>
+          </>
+        )}
+        {same && (
+          <Alert kind="warning">
+            <div className="space-y-2">
+              <p>{t('sus.entities.sameName')}</p>
+              {same.map((m) => (
+                <Button key={m.partyId} variant="secondary" onClick={() => save.mutate({ partyId: m.partyId })}>
+                  {t('sus.entities.linkTo', { name: m.legalNameAr })}
+                </Button>
+              ))}
+              <Button variant="secondary" onClick={() => save.mutate({ confirmSameName: true })}>
+                {t('sus.entities.createAnyway')}
+              </Button>
+            </div>
+          </Alert>
+        )}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Field label={t('sus.entities.sector')} required error={errors.sector}>
+            <Select value={f.sector} onChange={set('sector')}>
+              <option value="">{t('sus.common.choose')}</option>
+              {meta.data?.sectors.map((x) => <option key={x}>{x}</option>)}
+            </Select>
+          </Field>
+          <Field label={t('sus.common.region')} required error={errors.region}>
+            <Select value={f.region} onChange={set('region')}>
+              <option value="">{t('sus.common.choose')}</option>
+              {meta.data?.regions.map((x) => <option key={x}>{x}</option>)}
+            </Select>
+          </Field>
+          <Field label={t('sus.entities.city')}>
+            <Input value={f.city} onChange={set('city')} />
+          </Field>
+        </div>
+        <div className="space-y-2">
+          <div className="text-sm font-medium text-slate-700">{t('sus.entities.contacts')}</div>
+          {contacts.map((c, i) => (
+            <div key={i} className="grid grid-cols-1 gap-2 rounded-lg border border-slate-100 p-2 sm:grid-cols-3">
+              <Input placeholder={t('sus.contact.name')} value={c.name} onChange={(e) => setContact(i, 'name', e.target.value)} />
+              <Input dir="ltr" inputMode="tel" placeholder={t('sus.contact.mobile')} value={c.mobile} onChange={(e) => setContact(i, 'mobile', e.target.value)} />
+              <Input dir="ltr" inputMode="tel" placeholder={t('sus.contact.altPhone')} value={c.altPhone ?? ''} onChange={(e) => setContact(i, 'altPhone', e.target.value)} />
+            </div>
+          ))}
+          {errors.mobile && <p className="text-xs text-red-600">{errors.mobile}</p>}
+          {contacts.length < 5 && (
+            <Button variant="secondary" onClick={() => setContacts((s) => [...s, emptyContact()])}>
+              {t('sus.entities.addContact')}
+            </Button>
+          )}
+        </div>
+        <Field label={t('sus.common.notes')}>
+          <Textarea rows={2} value={f.notes} onChange={set('notes')} />
+        </Field>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            {t('actions.cancel')}
+          </Button>
+          <Button onClick={() => save.mutate({})} loading={save.isPending}>
+            {t('actions.save')}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+export function EntityPage() {
+  const { t } = useTranslation();
+  const { id } = useParams();
+  const nav = useNavigate();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const meta = useSusMeta();
+  const [editing, setEditing] = useState(false);
+  const q = useQuery({ queryKey: ['sus', 'entity', id], queryFn: () => get<EntityFull>(`/sustainability/entities/${id}`), enabled: !!id });
+  const remove = useMutation({
+    mutationFn: () => del(`/sustainability/entities/${id}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['sus'] });
+      nav('/sustainability/partners');
+    },
+    onError: (err) => toast(errorMessage(err), 'error'),
+  });
+  if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
+  if (q.isLoading || !q.data) return <Spinner />;
+  const e = q.data;
+  return (
+    <>
+      <PageHeader
+        title={e.nameAr}
+        subtitle={[e.sector, e.region, e.city].filter(Boolean).join(' — ')}
+        actions={
+          <>
+            {e.partyRoles.includes('customer') && <Badge tone="blue">{t('sus.entities.alsoCustomer')}</Badge>}
+            {meta.data?.can.createEntity && (
+              <Button variant="secondary" onClick={() => setEditing(true)}>
+                {t('actions.edit')}
+              </Button>
+            )}
+            {meta.data?.can.deleteEntity && (
+              <Button variant="secondary" loading={remove.isPending} onClick={() => window.confirm(t('sus.entities.confirmDelete')) && remove.mutate()}>
+                {t('actions.delete')}
+              </Button>
+            )}
+          </>
+        }
+      />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title={t('sus.entities.data')}>
+          <Row label={t('sus.entities.name')}>{e.nameAr}</Row>
+          {e.crNumber && <Row label={t('sus.entities.crNumber')}>{<span className="tabular">{e.crNumber}</span>}</Row>}
+          {e.unifiedNumber && <Row label={t('sus.entities.unifiedNumber')}>{<span className="tabular">{e.unifiedNumber}</span>}</Row>}
+          <Row label={t('sus.entities.sector')}>{e.sector}</Row>
+          <Row label={t('sus.common.region')}>{[e.region, e.city].filter(Boolean).join(' — ')}</Row>
+          {e.notes && <Row label={t('sus.common.notes')}>{e.notes}</Row>}
+          <div className="pt-3">
+            <div className="mb-1 text-sm text-slate-500">{t('sus.entities.contacts')}</div>
+            {!e.contacts.length ? (
+              <p className="text-xs text-slate-500">{t('sus.common.none')}</p>
+            ) : (
+              <ul className="space-y-1 text-sm">
+                {e.contacts.map((c, i) => (
+                  <li key={i}>
+                    {c.name} · <span className="tabular" dir="ltr">{c.mobile}</span>
+                    {c.altPhone && <> · <span className="tabular" dir="ltr">{c.altPhone}</span></>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </Card>
+        <div className="space-y-4">
+          <Card title={t('sus.entities.activity')}>
+            <Row label={t('nav.susInitiatives')}>
+              <Link className="text-brand-700 hover:underline tabular" to={`/sustainability/initiatives?entityId=${e._id}`}>{e.counts.initiatives}</Link>
+            </Row>
+            <Row label={t('nav.susDestruction')}>
+              <Link className="text-brand-700 hover:underline tabular" to={`/sustainability/destruction?entityId=${e._id}`}>{e.counts.destruction}</Link>
+            </Row>
+            <Row label={t('sus.entities.received')}>{<span className="tabular">{kg(e.counts.receivedKg)}</span>}</Row>
+          </Card>
+          <Card title={t('sus.common.log')}>
+            <LogList items={e.history} />
+          </Card>
+        </div>
+      </div>
+      {editing && <EntityDialog entity={e} onClose={() => setEditing(false)} />}
+    </>
+  );
+}

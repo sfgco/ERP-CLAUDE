@@ -12,7 +12,7 @@ import { Party } from './model';
 export const partiesRouter = Router();
 const listQuery = paginationSchema.extend({
   q: z.string().trim().max(120).optional(),
-  role: z.enum(['customer', 'supplier']).optional(),
+  role: z.enum(['customer', 'supplier', 'partner']).optional(),
 });
 
 partiesRouter.get(

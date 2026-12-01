@@ -922,6 +922,11 @@ export interface MarketingLeadOrigin {
   campaignId?: string;
   projectId?: string;
   label: string;
+  /**
+   * The record of another department the lead came from [SUS §6.2 «تحويل طلب متابعة إلى قسم المبيعات»; DECISIONS §26]:
+   * passed by that module after its own permission check, never by the public route.
+   */
+  record?: { type: string; id: string };
 }
 export async function createLead(req: AuthedRequest, input: CreateLeadInput, marketing?: MarketingLeadOrigin) {
   if (!marketing && !(await canReferLeads(req))) throw forbidden('إحالة العملاء المحتملين من صلاحيات خدمة العملاء');
@@ -942,7 +947,11 @@ export async function createLead(req: AuthedRequest, input: CreateLeadInput, mar
           referredByDepartmentId: req.auth.user.departmentId,
           referredAt: new Date(),
           state: 'new',
-          ...(marketing ? { marketingCampaignId: marketing.campaignId, marketingProjectId: marketing.projectId, marketingLabel: marketing.label } : {}),
+          ...(marketing?.record
+            ? { originType: marketing.record.type, originId: marketing.record.id, originLabel: marketing.label }
+            : marketing
+              ? { marketingCampaignId: marketing.campaignId, marketingProjectId: marketing.projectId, marketingLabel: marketing.label }
+              : {}),
         },
       ],
       { session, ordered: true },
@@ -1016,6 +1025,86 @@ export async function marketingLeads(q: { projectIds: string[] | null; campaignI
     outcome: r.outcome ?? '',
     converted: !!r.customerId,
   }));
+}
+
+/** Leads raised from another department's records (e.g. Sustainability initiatives): state and outcome come back from Sales. */
+export async function originLeads(type: string, ids: readonly unknown[]) {
+  if (!ids.length) return [];
+  const rows = await Lead.find({ deletedAt: null, originType: type, originId: { $in: ids } }).sort({ referredAt: -1 }).lean();
+  const names = await userNames(rows.flatMap((r) => [r.assigneeUserId, r.referredByUserId]));
+  return rows.map((r) => ({
+    _id: String(r._id),
+    number: r.number,
+    originId: String(r.originId),
+    customerName: r.customerName,
+    interest: r.interest,
+    referredAt: r.referredAt,
+    referredByName: names.get(String(r.referredByUserId)) ?? '',
+    assigneeName: r.assigneeUserId ? (names.get(String(r.assigneeUserId)) ?? '') : '',
+    state: r.state,
+    outcome: r.outcome ?? '',
+    converted: !!r.customerId,
+  }));
+}
+
+/**
+ * Leads referred to another department's inbox (today «التنمية المستدامة والشراكات», CS §6.8). The owning module checks
+ * its own permission, then reads and moves them here: Sales' assignment rules (`assertSalesTarget`) do not apply to them.
+ */
+export async function departmentLeads(targetDepartment: 'sustainability', q: { open?: boolean; assigneeUserId?: unknown } = {}) {
+  const filter: FilterQuery<unknown> = { deletedAt: null, targetDepartment };
+  if (q.open) filter.state = { $in: OPEN_LEAD_STATES };
+  if (q.assigneeUserId) filter.assigneeUserId = q.assigneeUserId;
+  const rows = await Lead.find(filter).sort({ referredAt: -1 }).limit(500).lean();
+  const names = await userNames(rows.flatMap((r) => [r.assigneeUserId, r.referredByUserId]));
+  return rows.map((r) => ({
+    _id: String(r._id),
+    number: r.number,
+    customerName: r.customerName,
+    contactName: r.contactName ?? '',
+    phone: r.phone ?? '',
+    email: r.email ?? '',
+    interest: r.interest,
+    channel: r.channel ?? '',
+    notes: r.notes ?? '',
+    referredAt: r.referredAt,
+    referredByName: names.get(String(r.referredByUserId)) ?? '',
+    assigneeUserId: r.assigneeUserId ? String(r.assigneeUserId) : null,
+    assigneeName: r.assigneeUserId ? (names.get(String(r.assigneeUserId)) ?? '') : '',
+    state: r.state,
+    outcome: r.outcome ?? '',
+    open: (OPEN_LEAD_STATES as readonly string[]).includes(r.state),
+  }));
+}
+export async function updateDepartmentLead(
+  req: AuthedRequest,
+  targetDepartment: 'sustainability',
+  id: string,
+  input: { state?: LeadDoc['state']; outcome?: string; assigneeUserId?: string },
+) {
+  const lead = /^[0-9a-f]{24}$/i.test(id) ? await Lead.findOne({ _id: id, deletedAt: null, targetDepartment }) : null;
+  if (!lead) throw notFound();
+  if (input.state === 'converted') throw badRequest('التحويل إلى عميل من إجراءات المبيعات');
+  if ((input.state === 'not_interested' || input.state === 'closed') && !input.outcome) throw badRequest('النتيجة مطلوبة عند الإغلاق');
+  const actor = actorFrom(req);
+  await withTransaction(async (session) => {
+    const set: Record<string, unknown> = {};
+    if (input.assigneeUserId) {
+      set.assigneeUserId = input.assigneeUserId;
+      set.assignedAt = new Date();
+      if (lead.state === 'new' && !input.state) set.state = 'referred';
+      await LeadEvent.create([{ leadId: lead._id, type: 'assigned', from: lead.assigneeUserId ? String(lead.assigneeUserId) : undefined, to: input.assigneeUserId, byUserId: actor.userId, byEmail: actor.email }], { session, ordered: true });
+    }
+    if (input.state) {
+      set.state = input.state;
+      if (input.outcome) set.outcome = input.outcome;
+      if (input.state === 'opportunity' || input.state === 'following_up') set.registeredAt = lead.registeredAt ?? new Date();
+      await LeadEvent.create([{ leadId: lead._id, type: 'state_changed', from: lead.state, to: input.state, byUserId: actor.userId, byEmail: actor.email, note: input.outcome }], { session, ordered: true });
+    }
+    await Lead.updateOne({ _id: lead._id }, { $set: set }, { session });
+    await recordAudit(actor, { action: 'update', resource: 'crm.leads', resourceId: id, before: { state: lead.state, assigneeUserId: lead.assigneeUserId ? String(lead.assigneeUserId) : undefined }, after: set }, session);
+  });
+  return { _id: id, number: lead.number, customerName: lead.customerName };
 }
 
 export interface ListLeadsQuery {

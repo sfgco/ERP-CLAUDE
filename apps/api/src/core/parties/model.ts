@@ -5,7 +5,8 @@ import { Schema, model, type InferSchemaType } from 'mongoose';
  * Minimal in Sales S1 (legal identity, contact, address); tax and bank fields are edited by Finance only.
  * Duplicate prevention: unique CR / unified / VAT numbers, plus a normalized-name warning.
  */
-export const PARTY_ROLES = ['customer', 'supplier'] as const;
+/** `partner` [SUS §2.2; DECISIONS §26 Q9]: a beneficiary entity, partner or funder of the Sustainability department. */
+export const PARTY_ROLES = ['customer', 'supplier', 'partner'] as const;
 export const PARTY_STATUSES = ['active', 'inactive'] as const; // نشطة / غير نشطة
 
 const partySchema = new Schema(

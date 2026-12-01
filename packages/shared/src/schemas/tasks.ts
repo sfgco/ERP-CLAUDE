@@ -18,6 +18,11 @@ export const TASK_SOURCE_TYPES = [
   'marketing_project',
   'marketing_campaign',
   'calendar_event',
+  // Sustainability [SUS §2.2 «خطة عمل لكل شراكة», §8]: tasks link to an initiative, a destruction request, a partnership or a grant.
+  'sustainability_initiative',
+  'sustainability_destruction',
+  'sustainability_partnership',
+  'sustainability_grant',
 ] as const;
 export type TaskSourceType = (typeof TASK_SOURCE_TYPES)[number];
 

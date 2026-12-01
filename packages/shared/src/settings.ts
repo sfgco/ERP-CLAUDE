@@ -15,6 +15,7 @@ import {
   DEFAULT_MKT_PREP_STATUSES,
   DEFAULT_MKT_SHARED_CALENDAR_DEPARTMENTS,
 } from './schemas/marketing';
+import { DEFAULT_SUS_REGIONS, DEFAULT_SUS_REVIEW_RECOMMENDATIONS, DEFAULT_SUS_SECTORS } from './schemas/sustainability';
 import { DEFAULT_QUOTE_REJECTION_REASONS } from './schemas/salesPricing';
 import {
   DEFAULT_APPRAISAL_POLICY,
@@ -50,7 +51,7 @@ export interface SettingDefinition<T = unknown> {
   key: string;
   labelAr: string;
   descriptionAr?: string;
-  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing';
+  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability';
   schema: z.ZodType<T>;
   default: T;
   /**
@@ -751,6 +752,57 @@ export const SETTING_DEFINITIONS = {
     group: 'marketing',
     schema: z.number().int().min(1).max(60),
     default: 7,
+  }),
+  'sustainability.sectors': def({
+    key: 'sustainability.sectors',
+    labelAr: 'قطاعات الجهات',
+    descriptionAr: 'من هدف القسم: الجهات الحكومية والقطاع الخاص والقطاع غير الربحي [SUS §1]؛ قائمة مؤقتة حتى اعتماد المالك',
+    group: 'sustainability',
+    schema: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
+    default: DEFAULT_SUS_SECTORS,
+    provisional: true,
+  }),
+  'sustainability.regions': def({
+    key: 'sustainability.regions',
+    labelAr: 'المناطق',
+    descriptionAr: 'المناطق الإدارية للمملكة؛ تُستخدم في المبادرات والطلبات والأوزان والتطوع [SUS §6.1، §11، §12]',
+    group: 'sustainability',
+    schema: z.array(z.string().trim().min(1).max(60)).min(1).max(40),
+    default: DEFAULT_SUS_REGIONS,
+  }),
+  'sustainability.certificateMinWeightKg': def({
+    key: 'sustainability.certificateMinWeightKg',
+    labelAr: 'شرط الوزن المعتمد لإصدار شهادة للجهة (كجم)',
+    descriptionAr: 'حد أدنى لوزن ما استُلم في المبادرة، لا يتجاوز 200 كجم [SUS §6.2]؛ يبقى فارغاً حتى يحدده المالك، وعندها تصدر الشهادات بقرار المدير (DECISIONS §26 Q3)',
+    group: 'sustainability',
+    schema: z.number().int().min(1).max(200).nullable(),
+    default: null as number | null,
+  }),
+  'sustainability.partnershipKinds': def({
+    key: 'sustainability.partnershipKinds',
+    labelAr: 'أنواع الشراكات',
+    descriptionAr: 'لم تحدد الوثيقة أنواعاً للشراكات [SUS §2.2]؛ القائمة تبدأ فارغة ويضيفها مدير القسم (مؤقت حتى اعتماد المالك)',
+    group: 'sustainability',
+    schema: z.array(z.string().trim().min(1).max(80)).max(40),
+    default: [] as string[],
+    provisional: true,
+  }),
+  'sustainability.reviewRecommendations': def({
+    key: 'sustainability.reviewRecommendations',
+    labelAr: 'توصيات تقييم الشراكة',
+    descriptionAr: 'نتيجة التقييم نصف السنوي [SUS §2.2]؛ قائمة مؤقتة حتى اعتماد المالك',
+    group: 'sustainability',
+    schema: z.array(z.string().trim().min(1).max(80)).min(1).max(20),
+    default: DEFAULT_SUS_REVIEW_RECOMMENDATIONS,
+    provisional: true,
+  }),
+  'sustainability.partnershipReviewMonths': def({
+    key: 'sustainability.partnershipReviewMonths',
+    labelAr: 'دورية تقييم الشراكات (أشهر)',
+    descriptionAr: 'تقييم الشراكات كل 6 أشهر [SUS §2.2]',
+    group: 'sustainability',
+    schema: z.number().int().min(1).max(24),
+    default: 6,
   }),
   'documents.expiryAlertOffsetsDays': def({
     key: 'documents.expiryAlertOffsetsDays',
