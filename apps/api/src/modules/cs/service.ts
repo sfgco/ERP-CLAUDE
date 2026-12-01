@@ -2,8 +2,8 @@ import { CS_CHANNELS, CS_CHANNEL_AR, CS_CONVERSATION_TYPES, CS_CONVERSATION_TYPE
 import { badRequest, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { getSetting, getSettingMeta, setSetting } from '../../core/settings/service';
-import { createCustomerByCs, csCustomerBase, csSearchCustomers } from '../crm/service';
-import { OID, csAgents, perm, wide } from './access';
+import { createCustomerByCs, csSearchCustomers } from '../crm/service';
+import { csAgents, wide } from './access';
 import { channelStatus } from './channels';
 import { conversationFilter, listConversations, reach } from './conversations.service';
 import { CsConversation } from './model';
@@ -88,21 +88,4 @@ export async function createCustomer(req: AuthedRequest, input: CreateCsCustomer
 }
 export async function canReadCustomer(req: AuthedRequest): Promise<boolean> {
   return wide(req, 'cs.customers', 'view');
-}
-/** Basic data, contact persons and the customer's conversations; the shared data of other departments comes in C3. */
-export async function getCustomerFile(req: AuthedRequest, id: string) {
-  if (!(await canReadCustomer(req)) || !OID.test(id)) throw notFound();
-  const customer = await csCustomerBase(id);
-  if (!customer) throw notFound();
-  const view = await perm(req, 'cs.conversations', 'view');
-  const conversations = view ? await listConversations(req, { customerId: id, page: 1, limit: 100 }) : { items: [], total: 0 };
-  return {
-    customer,
-    conversations: conversations.items,
-    counts: {
-      conversations: conversations.total,
-      open: conversations.items.filter((c) => c.open).length,
-      complaints: conversations.items.filter((c) => c.type === 'complaint').length,
-    },
-  };
 }

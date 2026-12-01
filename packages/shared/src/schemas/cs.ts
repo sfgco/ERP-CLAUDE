@@ -302,3 +302,81 @@ export const listCsLeadsQuerySchema = z
   .object({ target: z.enum(['sales', 'sustainability']).optional(), open: z.enum(['true', 'false']).optional(), converted: z.enum(['true']).optional(), mine: z.enum(['true']).optional(), from: riyadhDaySchema.optional(), to: riyadhDaySchema.optional() })
   .strict();
 export type ListCsLeadsQuery = z.infer<typeof listCsLeadsQuerySchema>;
+
+// ---- Data shared with Customer Service [CS §6.6; DECISIONS §27 Q3] -----------------------------------
+/** «تختار نوع المعلومة المطلوبة» [CS §6.6 step 3] — one policy line per kind. */
+export const CS_SHARE_KINDS = ['basic', 'contract', 'contract_file', 'invoice', 'invoice_file', 'requests', 'weights', 'certificates', 'complaints', 'sales_log'] as const;
+export type CsShareKind = (typeof CS_SHARE_KINDS)[number];
+export const CS_SHARE_KIND_AR: Record<CsShareKind, string> = {
+  basic: 'بيانات العميل الأساسية ووسائل التواصل',
+  contract: 'العقد المتفق عليه',
+  contract_file: 'ملف العقد الموقع ومرفقاته',
+  invoice: 'آخر فاتورة وحالتها',
+  invoice_file: 'ملف الفاتورة',
+  requests: 'طلبات الجمع والزيارات الميدانية وحالة الخدمة',
+  weights: 'الأوزان والكميات المسجلة',
+  certificates: 'الشهادات والتقارير القابلة للمشاركة',
+  complaints: 'الشكاوى والمشكلات السابقة وحالة معالجتها',
+  sales_log: 'سجل تواصل المبيعات (التاريخ والوسيلة والموظف فقط)',
+};
+export const CS_SHARE_LEVELS = ['none', 'agent', 'manager'] as const;
+export type CsShareLevel = (typeof CS_SHARE_LEVELS)[number];
+export const csSharePolicySchema = z.record(z.enum(CS_SHARE_KINDS), z.object({ view: z.enum(CS_SHARE_LEVELS), send: z.enum(CS_SHARE_LEVELS) }).strict());
+export type CsSharePolicy = Record<CsShareKind, { view: CsShareLevel; send: CsShareLevel }>;
+/** The defaults the owner approved (DECISIONS §27 Q3). Tax and bank data and internal notes are on no kind at all. */
+export const DEFAULT_CS_SHARE_POLICY: CsSharePolicy = {
+  basic: { view: 'agent', send: 'none' },
+  contract: { view: 'agent', send: 'none' },
+  contract_file: { view: 'manager', send: 'manager' },
+  invoice: { view: 'agent', send: 'none' },
+  invoice_file: { view: 'manager', send: 'manager' },
+  requests: { view: 'agent', send: 'none' },
+  weights: { view: 'agent', send: 'none' },
+  certificates: { view: 'agent', send: 'agent' },
+  complaints: { view: 'agent', send: 'none' },
+  sales_log: { view: 'agent', send: 'none' },
+};
+/** Kinds whose views are logged as sensitive (CS §6.6 «تسجيل عمليات الاطلاع»): contracts and invoices. */
+export const CS_LOGGED_VIEW_KINDS: readonly CsShareKind[] = ['contract', 'contract_file', 'invoice', 'invoice_file'];
+export const CS_SHARE_ACTIONS = ['view', 'download', 'send'] as const;
+export const CS_SHARE_ACTION_AR: Record<(typeof CS_SHARE_ACTIONS)[number], string> = { view: 'اطلاع', download: 'تنزيل', send: 'إرسال' };
+
+/** «إرسال المرفق للعميل عبر القناة المناسبة» [CS §6.6 step 5]. */
+export const csShareSendSchema = z
+  .object({
+    kind: z.enum(['contract_file', 'invoice_file', 'certificates']),
+    recordId: objectIdSchema,
+    attachmentId: objectIdSchema,
+    channel: z.enum(CS_CHANNELS),
+    /** Email address or phone, as the customer gave it; masked in lists. */
+    recipient: z.string().trim().min(3).max(200),
+    conversationId: objectIdSchema.optional(),
+    note: z.string().trim().max(2000).optional(),
+  })
+  .strict();
+export type CsShareSendInput = z.infer<typeof csShareSendSchema>;
+export const csShareDownloadSchema = z.object({ kind: z.enum(['contract_file', 'invoice_file', 'certificates']), recordId: objectIdSchema, attachmentId: objectIdSchema }).strict();
+export const listCsShareLogQuerySchema = paginationSchema
+  .extend({ customerId: objectIdSchema.optional(), action: z.enum(CS_SHARE_ACTIONS).optional(), mine: z.enum(['true']).optional(), from: riyadhDaySchema.optional(), to: riyadhDaySchema.optional() })
+  .strict();
+export type ListCsShareLogQuery = z.infer<typeof listCsShareLogQuerySchema>;
+
+// ---- Email from a conversation [CS §6.4, §6.9] -----------------------------------------------------------
+export const csEmailSchema = z
+  .object({
+    to: z.array(emailSchema).min(1).max(10),
+    cc: z.array(emailSchema).max(10).default([]),
+    subject: text(200),
+    body: text(8000),
+    /** Files of the conversation only; a contract, invoice or certificate goes through «إرسال للعميل» and its policy. */
+    attachmentIds: z.array(objectIdSchema).max(10).default([]),
+  })
+  .strict();
+export type CsEmailInput = z.infer<typeof csEmailSchema>;
+
+// ---- Individuals and organizations [CS §6.2, §6.3, §6.13.1–2; DECISIONS §27 Q16] ------------------------
+export const listCsCustomersQuerySchema = paginationSchema
+  .extend({ kind: z.enum(CUSTOMER_KINDS), q: z.string().trim().max(120).optional(), region: z.string().trim().max(80).optional(), segment: z.string().trim().max(40).optional() })
+  .strict();
+export type ListCsCustomersQuery = z.infer<typeof listCsCustomersQuerySchema>;
+export const setCsSegmentSchema = z.object({ segment: z.string().trim().max(40).nullable() }).strict();

@@ -153,3 +153,30 @@ const transferSchema = new Schema(
 );
 transferSchema.index({ toDepartmentCode: 1, state: 1, transferredAt: -1 });
 export const CsTransfer = model('CsTransfer', transferSchema);
+
+/**
+ * سجل الاطلاع والتنزيل والإرسال — append-only [CS §6.6 «توثيق عملية المشاركة في سجل العميل»، «تسجيل عمليات الاطلاع
+ * والتنزيل والإرسال»]: views of contracts and invoices, every download and every send done through Customer Service.
+ */
+const shareLogSchema = new Schema(
+  {
+    customerId: { type: oid, ref: 'Customer', required: true, index: true },
+    conversationId: { type: oid, ref: 'CsConversation' },
+    action: { type: String, enum: ['view', 'download', 'send'], required: true },
+    dataKind: { type: String, required: true },
+    recordType: String,
+    recordId: { type: oid },
+    recordNumber: String,
+    attachmentId: { type: oid },
+    channel: String,
+    recipient: String,
+    note: String,
+    emailMessageId: { type: oid },
+    byUserId: { type: oid, ref: 'User', required: true, index: true },
+    byName: String,
+    at: { type: Date, default: () => new Date(), index: true },
+  },
+  { versionKey: false },
+);
+shareLogSchema.index({ customerId: 1, at: -1 });
+export const CsShareLog = model('CsShareLog', shareLogSchema);

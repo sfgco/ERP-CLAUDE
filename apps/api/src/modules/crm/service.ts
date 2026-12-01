@@ -1487,6 +1487,7 @@ export async function csCustomerBase(id: string) {
     ...card,
     organizationType: c.organizationType ?? null,
     activity: c.activity ?? null,
+    segment: c.segment ?? null,
     source: c.source,
     partyId: c.partyId ? String(c.partyId) : null,
     contacts: contacts.map((x) => ({ _id: String(x._id), nameAr: x.nameAr, jobTitle: x.jobTitle ?? null, phone: x.phone ?? null, email: x.email ?? null })),
@@ -1622,4 +1623,37 @@ export function csReferredLeadsFilter(q: { departmentId: string; userId?: string
 }
 export async function csReferredLeads(q: Parameters<typeof csReferredLeadsFilter>[0]): Promise<CsLeadCard[]> {
   return csLeadRows(await Lead.find(csReferredLeadsFilter(q)).sort({ referredAt: -1 }).limit(500).lean());
+}
+
+// ------------------------------------------------------------------------------------------------
+// Customer Service pages of individuals and organizations [CS §6.2, §6.3, §6.13.1–2; DECISIONS §27 Q16]
+// ------------------------------------------------------------------------------------------------
+export async function csListCustomers(q: { kind: string; q?: string; region?: string; segment?: string; page: number; limit: number }) {
+  const f: FilterQuery<unknown> = { deletedAt: null, kind: q.kind };
+  if (q.region) f.region = q.region;
+  if (q.segment) f.segment = q.segment;
+  if (q.q) {
+    const d = digits(q.q);
+    f.$or = [{ number: q.q.toUpperCase() }, { nameAr: arabicSearchRegex(q.q) }, { city: arabicSearchRegex(q.q) }, ...(d && d.length >= 4 ? [{ phoneDigits: new RegExp(d.replace(/^0/, '')) }] : [])];
+  }
+  const [rows, total] = await Promise.all([Customer.find(f).sort({ nameAr: 1 }).skip((q.page - 1) * q.limit).limit(q.limit).lean(), Customer.countDocuments(f)]);
+  const cards = await csCards(rows);
+  return { items: cards.map((c, i) => ({ ...c, segment: (rows[i] as { segment?: string }).segment ?? null, lastContactAt: (rows[i] as { lastContactAt?: Date }).lastContactAt ?? null })), total, page: q.page, limit: q.limit };
+}
+/** Customer Service sets the segment of any file; every change is a history row (golden rule 3). */
+export async function setCustomerSegment(req: AuthedRequest, id: string, segment: string | null) {
+  const c = /^[0-9a-f]{24}$/i.test(id) ? await Customer.findOne({ _id: id, deletedAt: null }) : null;
+  if (!c) throw notFound();
+  if ((c.segment ?? null) === segment) return;
+  const actor = actorFrom(req);
+  await withTransaction(async (session) => {
+    await Customer.updateOne({ _id: c._id }, segment ? { $set: { segment } } : { $unset: { segment: 1 } }, { session });
+    await CustomerEvent.create([{ customerId: c._id, type: 'segment_changed', from: c.segment ?? undefined, to: segment ?? undefined, byUserId: actor.userId, byEmail: actor.email }], { session, ordered: true });
+    await recordAudit(actor, { action: 'update', resource: 'crm.customers', resourceId: id, before: { segment: c.segment ?? null }, after: { segment } }, session);
+  });
+}
+/** «سجل تواصل المبيعات» for Customer Service: date, method and author only — never the text (DECISIONS §27 Q3). */
+export async function csSalesLogMeta(customerId: unknown) {
+  const rows = await CommunicationLog.find({ customerId }).sort({ at: -1 }).limit(30).select('at method authorName').lean();
+  return rows.map((r) => ({ _id: String(r._id), at: r.at, method: r.method, authorName: r.authorName ?? '' }));
 }

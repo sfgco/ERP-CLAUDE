@@ -15,7 +15,7 @@ import {
   DEFAULT_MKT_PREP_STATUSES,
   DEFAULT_MKT_SHARED_CALENDAR_DEPARTMENTS,
 } from './schemas/marketing';
-import { DEFAULT_CS_PLATFORMS, DEFAULT_CS_TRANSFER_DEPARTMENTS, DEFAULT_CS_TRANSFER_TOPICS, DEFAULT_LEAD_ENTITY_TYPES, EMPTY_CS_TARGETS, csTransferTopicsSchema, csTargetsSchema, csWorkingHoursSchema, type CsTargets, type CsWorkingHours } from './schemas/cs';
+import { DEFAULT_CS_SHARE_POLICY, csSharePolicySchema, type CsSharePolicy, DEFAULT_CS_PLATFORMS, DEFAULT_CS_TRANSFER_DEPARTMENTS, DEFAULT_CS_TRANSFER_TOPICS, DEFAULT_LEAD_ENTITY_TYPES, EMPTY_CS_TARGETS, csTransferTopicsSchema, csTargetsSchema, csWorkingHoursSchema, type CsTargets, type CsWorkingHours } from './schemas/cs';
 import { DEFAULT_SUS_REGIONS, DEFAULT_SUS_REVIEW_RECOMMENDATIONS, DEFAULT_SUS_SECTORS } from './schemas/sustainability';
 import { DEFAULT_QUOTE_REJECTION_REASONS } from './schemas/salesPricing';
 import {
@@ -830,6 +830,14 @@ export const SETTING_DEFINITIONS = {
     schema: csTransferTopicsSchema,
     default: DEFAULT_CS_TRANSFER_TOPICS as Record<string, string[]>,
     provisional: true,
+  }),
+  'cs.sharePolicy': def({
+    key: 'cs.sharePolicy',
+    labelAr: 'سياسة إتاحة بيانات العميل لخدمة العملاء',
+    descriptionAr: 'لكل نوع معلومة: من يطّلع ومن يرسل (لا أحد / الموظف / المدير) [CS §6.6]؛ يعدّلها مدير النظام أو الإدارة التنفيذية، لا مدير خدمة العملاء (DECISIONS §27 Q3)',
+    group: 'cs',
+    schema: csSharePolicySchema as unknown as z.ZodType<CsSharePolicy>,
+    default: DEFAULT_CS_SHARE_POLICY,
   }),
   'cs.platforms': def({
     key: 'cs.platforms',

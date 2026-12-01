@@ -37,6 +37,8 @@ const customerSchema = new Schema(
     email: { type: String },
     notes: { type: String },
     tags: { type: [String], default: [], index: true },
+    /** «تصنيف العملاء حسب الشريحة» [CS §6.2] — the five segments of MKT §2.2, set by Customer Service (DECISIONS §27 Q16). */
+    segment: { type: String, index: true },
     /** الموظف المسؤول and the department that owns the file (Sales now; Sustainability later). */
     ownerUserId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     departmentId: { type: Schema.Types.ObjectId, ref: 'Department', required: true, index: true },
@@ -71,6 +73,7 @@ const customerEventSchema = new Schema(
         'classification_changed',
         'updated',
         'lead_linked',
+        'segment_changed',
       ],
       required: true,
     },

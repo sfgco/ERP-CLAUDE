@@ -9,6 +9,13 @@ import {
   csTransferActionSchema,
   listCsLeadsQuerySchema,
   listCsTransfersQuerySchema,
+  csEmailSchema,
+  csShareDownloadSchema,
+  csShareSendSchema,
+  csSharePolicySchema,
+  listCsCustomersQuerySchema,
+  listCsShareLogQuerySchema,
+  setCsSegmentSchema,
   createCsCustomerSchema,
   csConversationActionSchema,
   csCustomerSearchQuerySchema,
@@ -28,6 +35,8 @@ import * as svc from './service';
 import * as conversations from './conversations.service';
 import * as transfers from './transfers.service';
 import * as leads from './leads.service';
+import * as share from './share.service';
+import { z } from 'zod';
 
 /**
  * Customer Service API [CS §6], mounted at `/api/v1/cs`. `authorize` checks that the caller holds the resource × action
@@ -67,7 +76,18 @@ r.post('/conversations/:id/rating', ...guard('cs.conversations', 'edit'), valida
 // ---- The customer file as Customer Service sees it [CS §6.4, §6.6] ----------------------------------------
 r.get('/customers/search', ...guard('cs.customers', 'view'), validate(csCustomerSearchQuerySchema, 'query'), json((req) => svc.searchCustomers(req, req.query as never)));
 r.post('/customers', ...guard('cs.customers', 'create'), validate(createCsCustomerSchema), json((req) => svc.createCustomer(req, req.body), 201));
-r.get('/customers/:id', ...guard('cs.customers', 'view'), json((req) => svc.getCustomerFile(req, req.params.id)));
+r.get('/customers', ...guard('cs.customers', 'view'), validate(listCsCustomersQuerySchema, 'query'), json((req) => share.listCustomers(req, req.query as never)));
+r.get('/customers/:id', ...guard('cs.customers', 'view'), json((req) => share.getCustomerFile(req, req.params.id)));
+// C3 [CS §6.6]: the data other departments allow, downloads and sends under the policy, the share log.
+r.patch('/customers/:id/segment', ...guard('cs.customers', 'view'), validate(setCsSegmentSchema), json((req) => share.setSegment(req, req.params.id, req.body.segment)));
+r.post('/customers/:id/download', ...guard('cs.customers', 'view'), validate(csShareDownloadSchema), json((req) => share.downloadShared(req, req.params.id, req.body)));
+r.post('/customers/:id/send', ...guard('cs.customers', 'view'), validate(csShareSendSchema), json((req) => share.sendShared(req, req.params.id, req.body), 201));
+r.get('/share-log', ...guard('cs.customers', 'view'), validate(listCsShareLogQuerySchema, 'query'), json((req) => share.listShareLog(req, req.query as never)));
+r.get('/share-policy', ...authed, json((req) => share.getSharePolicy(req)));
+r.put('/share-policy', ...authed, validate(z.object({ value: csSharePolicySchema }).strict()), json((req) => share.setSharePolicy(req, req.body.value)));
+// C3 [CS §6.4, §6.9]: email composed from a conversation through the mailbox adapter.
+r.post('/conversations/:id/email', ...guard('cs.conversations', 'edit'), validate(csEmailSchema), json((req) => share.emailFromConversation(req, req.params.id, req.body), 201));
+r.post('/emails/:id/sent', ...guard('cs.conversations', 'edit'), json((req) => share.markEmailSent(req, req.params.id)));
 
 // ---- C2: transfers to the departments [CS §6.7] — the receiving departments hold no grant: the service decides by the
 // caller's department and the transfer's target, so their routes carry `authed` only -------------------------------
