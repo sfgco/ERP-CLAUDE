@@ -122,7 +122,9 @@ export async function seedMarketing(): Promise<{ projects: number; campaigns: nu
   await approve(annual._id);
   const pad = (n: number) => String(n).padStart(2, '0');
   const calItems = [
-    ['صورة: كيف تفرز منزلك', 2, 'Instagram', 'photo'], ['فيديو: رحلة الكرتون', 4, 'Instagram', 'video'], ['ريلز: ثلاث خطوات للتدوير', 6, 'Instagram', 'reel'], ['منشور: مواعيد الجمع', 8, 'X', 'post'],
+    // The first piece is dated the 1st, so «published this month» is never empty — on the first day of a month nothing
+    // dated the 2nd is due yet, and the seed test failed on every 1st (found 2026-12-01).
+    ['صورة: كيف تفرز منزلك', 1, 'Instagram', 'photo'], ['فيديو: رحلة الكرتون', 4, 'Instagram', 'video'], ['ريلز: ثلاث خطوات للتدوير', 6, 'Instagram', 'reel'], ['منشور: مواعيد الجمع', 8, 'X', 'post'],
     ['ريلز: تحدي الأسبوع', 10, 'TikTok', 'reel'], ['صورة: قبل وبعد', 12, 'Instagram', 'photo'], ['فيديو: شهادة عميل', 14, 'X', 'video'], ['صورة: نقاط المكافآت', 16, 'Instagram', 'photo'],
     ['ريلز: يوم في المستودع', 18, 'TikTok', 'reel'], ['منشور: شكرًا لشركائنا', 20, 'X', 'post'], ['صورة: حاويات الملابس', 22, 'Instagram', 'photo'], ['فيديو: ملخص الشهر', 26, 'Instagram', 'video'],
   ] as const;
