@@ -7,8 +7,10 @@ import { upload } from '../../test/salesFixtures';
 import { initiativeAtOps, opsApi as api, opsSetup, rentalAtOps, transferToOps, type OpsFx } from '../../test/opsFixtures';
 import { rebuildJobs } from './jobs.service';
 
-const inHours = (h: number) => new Date(Date.now() + h * 3600_000).toISOString();
 const today = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+/** Two hours ago, but never before today's Riyadh midnight — the visit is scheduled and finished on the same Riyadh day
+ * whatever the clock says (performance counts «done on its day» by the Riyadh calendar). */
+const earlierToday = () => new Date(Math.max(Date.now() - 2 * 3600_000, Date.parse(`${today()}T00:00:00+03:00`) + 60_000)).toISOString();
 
 /** A rental delivered by a final visit (its stage completes) and an initiative still new, with a finance user. */
 async function scene(fx: OpsFx) {
@@ -18,7 +20,7 @@ async function scene(fx: OpsFx) {
   await initiativeAtOps(fx);
   await transferToOps(fx);
   await rebuildJobs();
-  const v = (await api(fx.t.turki).post(`/ops/requests/sales_request/${rental.id}/visits`, { type: 'collect', scheduledStart: inHours(-2), assigneeUserIds: [String(fx.u.fahad._id)], final: true })).body;
+  const v = (await api(fx.t.turki).post(`/ops/requests/sales_request/${rental.id}/visits`, { type: 'collect', scheduledStart: earlierToday(), assigneeUserIds: [String(fx.u.fahad._id)], final: true })).body;
   await api(fx.t.fahad).post(`/ops/visits/${v._id}/actions`, { action: 'start' });
   await api(fx.t.fahad).post(`/ops/visits/${v._id}/weights`, { receivedAt: today(), lines: [{ materialCode: 'paper', weightKg: 320 }] });
   const report = await upload(fx.t.fahad, 'mahdar.pdf');
