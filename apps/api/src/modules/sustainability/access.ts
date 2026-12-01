@@ -1,4 +1,5 @@
-import type { RoleAssignment } from '@eayni/shared';
+import { opsStageRelations, type RoleAssignment } from '@eayni/shared';
+import { opsDeskUserIds } from '../ops/people';
 import type { AuthedRequest } from '../../core/http/context';
 import { badRequest, forbidden } from '../../core/http/errors';
 import { effectivePermission, type Effective } from '../../core/rbac/service';
@@ -57,9 +58,9 @@ export async function departmentCodeOf(req: AuthedRequest): Promise<string | und
  */
 export async function stageRelations(req: AuthedRequest): Promise<string[]> {
   const rel: string[] = [];
-  const code = await departmentCodeOf(req);
   const codes = req.auth.roleCodes;
-  if (code === 'ops') rel.push('ops_staff', ...(codes.includes('department_manager') ? ['ops_manager'] : []));
+  // O1 [OPS §7, DECISIONS §28 Q11]: the Operations desk (`ops_staff`, «مدير التشغيل»), not field staff.
+  rel.push(...opsStageRelations(codes));
   if (codes.includes('finance_staff') || codes.includes('finance_manager')) rel.push('finance_staff');
   if (codes.includes('finance_manager')) rel.push('finance_manager');
   return rel;
@@ -75,7 +76,8 @@ async function membersOf(code: string): Promise<string[]> {
   ]);
   return [...new Set([...members.map((u) => String(u._id)), ...managers, ...(dept?.managerUserId ? [String(dept.managerUserId)] : [])])];
 }
-export const operationsUserIds = () => membersOf('ops');
+/** Referral notices go to the Operations desk (DECISIONS §28 Q11). */
+export const operationsUserIds = () => opsDeskUserIds();
 export const sustainabilityMemberIds = () => membersOf('sustainability');
 
 /** Sustainability managers: the department's managers plus explicit `sustainability_manager` holders. */

@@ -37,7 +37,9 @@ async function seedSu1(): Promise<{ entities: number; initiatives: number; destr
   const people = async (dept: InstanceType<typeof Department>) => {
     const users = await User.find({ departmentId: dept._id, status: 'active', deletedAt: null }).sort({ createdAt: 1 });
     const isManager = (u: InstanceType<typeof User>) => String(dept.managerUserId ?? '') === String(u._id) || (u.roles as RoleAssignment[]).some((r) => r.role === 'department_manager');
-    return { manager: users.find(isManager), staff: users.find((u) => !isManager(u)) };
+    // Operations acts through its desk («موظف التشغيل», DECISIONS §28 Q11); field staff have no stage rights.
+    const desk = (u: InstanceType<typeof User>) => (u.roles as RoleAssignment[]).some((r) => r.role === 'ops_staff');
+    return { manager: users.find(isManager), staff: users.find((u) => !isManager(u) && desk(u)) ?? users.find((u) => !isManager(u)) };
   };
   const [s, o] = await Promise.all([people(sus), people(ops)]);
   if (!s.manager || !s.staff || !o.manager || !o.staff) return none;

@@ -176,6 +176,8 @@ export const NOTIFICATION_TYPES = [
   'cs.customer.inactive', // CS §6.2 «تنبيه آلي بالعملاء غير النشطين»
   'cs.reactivation.requested', // CS §6.2 step 7 «بالتنسيق مع التسويق»
   'cs.reactivation.answered', // CS §6.2 step 7
+  'ops.job.assigned', // OPS §2.1 «الموظف المسؤول عن التنفيذ», §3 «إشعارات بالتكليف»
+  'ops.job.late', // OPS §5 «الطلبات … المتأخرة»; DECISIONS §28 Q10
   'calendar.shared_event.created', // MKT §9 «ظهور المناسبة للأقسام المشاركة»
   'calendar.shared_event.prep_due', // MKT §9 «تاريخ بدء التجهيز»
   'generic',
@@ -347,6 +349,8 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'cs.customer.inactive': 'عملاء تجاوزوا مدة عدم النشاط',
   'cs.reactivation.requested': 'طلب حملة لإعادة تنشيط عملاء من خدمة العملاء',
   'cs.reactivation.answered': 'ردّ التسويق على طلب إعادة التنشيط',
+  'ops.job.assigned': 'أُسند إليك تنفيذ طلب تشغيلي',
+  'ops.job.late': 'طلب تشغيلي تجاوز مهلة الجدولة',
   'calendar.shared_event.created': 'مناسبة جديدة في التقويم المشترك',
   'calendar.shared_event.prep_due': 'حان موعد بدء التجهيز لمناسبة مشتركة',
   generic: 'إشعار',

@@ -38,7 +38,7 @@ export async function csSetup() {
     saleh: await makeUser('saleh@eayni.local', mgr(sales), { departmentId: sales._id }),
     sami: await makeUser('sami@eayni.local', staff, { departmentId: sales._id }),
     khalid: await makeUser('khalid@eayni.local', mgr(ops), { departmentId: ops._id }),
-    turki: await makeUser('turki@eayni.local', staff, { departmentId: ops._id }),
+    turki: await makeUser('turki@eayni.local', [...staff, { role: 'ops_staff' }], { departmentId: ops._id }), // «موظف التشغيل» receives transfers (DECISIONS §28 Q11)
     shahad: await makeUser('shahad@eayni.local', staff, { departmentId: finance._id }),
     reem: await makeUser('reem@eayni.local', mgr(sustainability), { departmentId: sustainability._id }),
     lama: await makeUser('lama@eayni.local', mgr(marketing), { departmentId: marketing._id }),

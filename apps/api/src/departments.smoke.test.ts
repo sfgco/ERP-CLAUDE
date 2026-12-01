@@ -50,6 +50,12 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
     permissions: ['cs.conversations', 'cs.customers', 'cs.lists', 'cs.transfers', 'cs.leads', 'cs.dashboard', 'cs.kpi', 'cs.reports', 'cs.reactivation'],
   },
   {
+    code: 'ops',
+    roles: ['employee', 'department_manager'],
+    endpoints: ['/ops/meta', '/ops/home', '/ops/requests', '/ops/settings', '/ops/teams'],
+    permissions: ['ops.jobs', 'ops.visits', 'ops.receipts', 'ops.containers', 'ops.vehicles', 'ops.teams', 'ops.lists', 'ops.dashboard', 'ops.reports'],
+  },
+  {
     code: 'portal',
     roles: ['employee'],
     endpoints: ['/hr/requests/types', '/hr/requests', '/hr/attendance/policy', '/tickets/targets', '/tickets', '/news', '/tasks', '/calendar/events?from=2026-01-01&to=2026-01-31', '/notifications'],

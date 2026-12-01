@@ -109,7 +109,7 @@ async function load(req: AuthedRequest, kind: SusRequestKind, id: string): Promi
 // ------------------------------------------------------------------------------------------------
 // Cards
 // ------------------------------------------------------------------------------------------------
-async function cards(kind: SusRequestKind, rows: Row[]) {
+export async function cards(kind: SusRequestKind, rows: Row[]) {
   const [entities, materials, people] = await Promise.all([entityNames(rows.map((r) => r.entityId)), materialNames(), userNames(rows.map((r) => r.ops?.assigneeUserId))]);
   return rows.map((r) => {
     const state = r.state as SusRequestState;

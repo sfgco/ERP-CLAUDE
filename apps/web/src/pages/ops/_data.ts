@@ -1,0 +1,91 @@
+import { useQuery } from '@tanstack/react-query';
+import { get } from '@/lib/api';
+import i18n from '@/i18n';
+import type { OpsActionDescriptor } from '@eayni/shared';
+
+/** Operations [OPS] — shared types, queries and helpers of the department's screens. */
+export type Tone = 'slate' | 'green' | 'red' | 'amber' | 'blue' | 'brand';
+export const PHASE_TONE: Record<string, Tone> = { new: 'slate', in_progress: 'blue', waiting: 'amber', completed: 'green', closed: 'slate' };
+
+export interface Person {
+  userId: string;
+  fullNameAr: string;
+  desk: boolean;
+}
+export interface OpsMeta {
+  member: boolean;
+  desk: boolean;
+  manager: boolean;
+  field: boolean;
+  reader: boolean;
+  regions: string[];
+  cities: Record<string, string[]>;
+  teams: { _id: string; nameAr: string }[];
+  people: Person[];
+  sources: { code: string; labelAr: string }[];
+  materials?: { code: string; nameAr: string; active: boolean }[];
+}
+export const useOpsMeta = () => useQuery({ queryKey: ['ops', 'meta'], queryFn: () => get<OpsMeta>('/ops/meta'), staleTime: 5 * 60_000 });
+
+export interface JobCard {
+  _id: string;
+  sourceType: string;
+  sourceAr: string;
+  sourceId: string;
+  number: string;
+  departmentCode: string;
+  departmentAr: string;
+  referredAt: string;
+  beneficiaryName: string;
+  serviceType: string;
+  serviceAr: string;
+  region: string;
+  city: string;
+  address: string;
+  locationUrl: string;
+  lat: number | null;
+  lng: number | null;
+  requestedAt: string | null;
+  scheduledAt: string | null;
+  proposedAt: string | null;
+  assigneeUserId: string | null;
+  assigneeName: string;
+  teamId: string | null;
+  teamName: string;
+  state: string;
+  stateAr: string;
+  phase: string;
+  phaseAr: string;
+  scheduleDueAt: string | null;
+  late: boolean;
+}
+export interface LogRow {
+  at: string;
+  byName: string;
+  labelAr: string;
+  note: string;
+}
+export interface JobFull extends JobCard {
+  notes: string;
+  attachmentIds: string[];
+  siteCorrected: boolean;
+  source: { facts: { labelAr: string; value: string }[]; attachmentIds: string[]; log: LogRow[]; link: string; extra: Record<string, unknown> };
+  actions: OpsActionDescriptor[];
+  can: { edit: boolean; assign: boolean; act: boolean };
+  events: { _id: string; type: string; from: string | null; to: string | null; note: string; byName: string; at: string }[];
+}
+
+export const jobPath = (j: Pick<JobCard, 'sourceType' | 'sourceId'>) => `/ops/requests/${j.sourceType}/${j.sourceId}`;
+/** «فتح في الخرائط» (DECISIONS §28 Q6): a plain link the phone opens in its own maps application — no provider, no key. */
+export const mapsLink = (lat: number | null | undefined, lng: number | null | undefined, fallback?: string): string | null =>
+  lat != null && lng != null ? `https://www.google.com/maps/search/?api=1&query=${lat},${lng}` : fallback || null;
+
+const nf = new Intl.NumberFormat('ar-SA');
+export const num = (v: number): string => nf.format(v);
+export const kg = (v: number): string => `${nf.format(v)} ${i18n.t('ops.units.kg')}`;
+export function query(params: Record<string, string | number | boolean | undefined | null>): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '' && v !== false) p.set(k, String(v));
+  const s = p.toString();
+  return s ? `?${s}` : '';
+}

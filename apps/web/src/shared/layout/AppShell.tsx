@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import {
   Bell,
+  Truck,
   Briefcase,
   Building2,
   IdCard,
@@ -265,6 +266,18 @@ export function AppShell() {
     { to: '/cs/settings', label: t('nav.csSettings'), icon: Settings, show: can('cs.lists', 'view') },
     // «الأقسام المستلمة» [CS §6.12]: members of a department Customer Service transfers to.
     { to: '/incoming/cs', label: t('nav.csIncoming'), icon: Inbox, show: !!csTransfers.data?.receiving },
+  ];
+
+  // Operations O1 [OPS §7, §8; DECISIONS §28 Q11]: the desk, field staff (their own work) and readers (the executive).
+  const opsMeta = useQuery({
+    queryKey: ['ops', 'meta'],
+    queryFn: () => get<{ member: boolean; desk: boolean; manager: boolean; reader: boolean }>('/ops/meta'),
+    staleTime: 5 * 60_000,
+  });
+  const opsItems = [
+    { to: '/ops', label: t('nav.opsHome'), icon: Truck, show: !!opsMeta.data?.member || !!opsMeta.data?.reader },
+    { to: '/ops/requests', label: t('nav.opsRequests'), icon: Inbox, show: !!opsMeta.data?.reader },
+    { to: '/ops/settings', label: t('nav.opsSettings'), icon: Settings, show: !!opsMeta.data?.desk },
   ];
 
   // Sustainability SU1 [SUS §5, §13]: the department's screens; «الوارد من التنمية المستدامة» for members of Operations.
@@ -548,6 +561,14 @@ export function AppShell() {
             {t('nav.sustainability')}
           </div>
           {sustainabilityItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
+        </>
+      )}
+      {opsItems.some((a) => a.show) && (
+        <>
+          <div className="mt-4 mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            {t('nav.operations')}
+          </div>
+          {opsItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
         </>
       )}
       {csItems.some((a) => a.show) && (

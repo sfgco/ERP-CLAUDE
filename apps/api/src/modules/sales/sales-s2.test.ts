@@ -59,7 +59,7 @@ async function setup() {
       [{ role: 'employee' }, { role: 'department_manager', departmentId: String(d.ops._id) }],
       { departmentId: d.ops._id },
     ),
-    omar: await makeUser('omar@eayni.local', [{ role: 'employee' }], { departmentId: d.ops._id }),
+    omar: await makeUser('omar@eayni.local', [{ role: 'employee' }, { role: 'ops_staff' }], { departmentId: d.ops._id }), // DECISIONS §28 Q11
     noura: await makeUser('noura@eayni.local', [{ role: 'employee' }], { departmentId: d.hr._id }),
   };
   const t: Record<keyof typeof u, string> = {} as never;
@@ -440,22 +440,26 @@ describe('Sales S2 — service requests and the route between departments [SAL �
     ).toBe(200);
     expect(await Notification.exists({ userId: u.reem._id, type: 'sales.request.updated' })).toBeTruthy(); // the other department hears about every status change
     const photo = await upload(t.omar, 'scrap.pdf');
-    const assess = await request(app())
+    const assessment = {
+      result: 'حديد نظيف',
+      photoIds: [photo],
+      estimatedWeightKg: 2800,
+      categories: ['حديد'],
+      nextAction: 'الاتفاق مع المبيعات',
+    };
+    // DECISIONS §28 Q2: the price is Sales' — Operations records the assessment without it.
+    const priced = await request(app())
       .post(`/api/v1/sales/requests/${id}/assessments`)
       .set(auth(t.omar))
-      .send({
-        result: 'حديد نظيف',
-        photoIds: [photo],
-        estimatedWeightKg: 2800,
-        categories: ['حديد'],
-        proposedPriceHalalas: 90_000_00,
-        nextAction: 'الاتفاق مع المبيعات',
-      });
+      .send({ ...assessment, proposedPriceHalalas: 90_000_00 });
+    expect(priced.status).toBe(403);
+    const assess = await request(app()).post(`/api/v1/sales/requests/${id}/assessments`).set(auth(t.omar)).send(assessment);
     expect(assess.status, JSON.stringify(assess.body)).toBe(201);
+    expect((await move(t.omar, id, 'record_assessment', { payload: { estimatedWeightKg: 2800, proposedPriceHalalas: 90_000_00 } })).status).toBe(403);
     expect(
       (
         await move(t.omar, id, 'record_assessment', {
-          payload: { estimatedWeightKg: 2800, proposedPriceHalalas: 90_000_00 },
+          payload: { estimatedWeightKg: 2800 },
         })
       ).body.state,
     ).toBe('assessed');

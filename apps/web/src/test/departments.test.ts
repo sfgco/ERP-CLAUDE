@@ -61,6 +61,13 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
     modules: ['registerCsModule'],
   },
   {
+    code: 'ops',
+    routes: ['/ops', '/ops/requests', '/ops/requests/:type/:id', '/ops/settings'],
+    nav: ['/ops', '/ops/requests', '/ops/settings'],
+    apiMounts: ['/ops'],
+    modules: ['registerOpsModule'],
+  },
+  {
     code: 'portal',
     routes: ['/', '/me/profile', '/me/requests', '/me/attendance', '/me/payslips', '/me/performance', '/me/training', '/me/tickets', '/tickets', '/news', '/tasks', '/tasks/board', '/calendar', '/notifications'],
     nav: ['/', '/me/profile', '/me/requests', '/me/attendance', '/me/payslips', '/me/tickets', '/tasks', '/calendar', '/news', '/notifications'],

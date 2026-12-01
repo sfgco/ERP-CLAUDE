@@ -42,7 +42,9 @@ async function people(code: string) {
   if (!dept) return null;
   const users = await User.find({ departmentId: dept._id, status: 'active', deletedAt: null }).sort({ createdAt: 1 });
   const isManager = (u: InstanceType<typeof User>) => String(dept.managerUserId ?? '') === String(u._id) || (u.roles as RoleAssignment[]).some((r) => r.role === 'department_manager');
-  return { manager: users.find(isManager), staff: users.filter((u) => !isManager(u)) };
+  // Operations receives transfers through its desk («موظف التشغيل», DECISIONS §28 Q11): desk members come first.
+  const desk = (u: InstanceType<typeof User>) => (u.roles as RoleAssignment[]).some((r) => r.role === 'ops_staff');
+  return { manager: users.find(isManager), staff: users.filter((u) => !isManager(u)).sort((a, b) => Number(desk(b)) - Number(desk(a))) };
 }
 async function reqOf(u: InstanceType<typeof User>): Promise<AuthedRequest> {
   const deptId = u.departmentId ? String(u.departmentId) : undefined;

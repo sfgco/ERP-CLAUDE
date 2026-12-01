@@ -85,6 +85,8 @@ export const DEPARTMENT_MANAGER_IMPLIED_ROLES: Record<string, string> = {
   sustainability: 'sustainability_manager',
   // C1 [CS §6.12, DECISIONS §27]: the manager of the Customer Service department is «مدير خدمة العملاء».
   cs: 'cs_manager',
+  // O1 [OPS §7, DECISIONS §28 Q11]: the manager of the Operations department is «مدير التشغيل».
+  ops: 'ops_manager',
 };
 
 /**
@@ -99,6 +101,9 @@ export const DEPARTMENT_MEMBER_IMPLIED_ROLES: Record<string, string> = {
   sustainability: 'sustainability_staff',
   // C1 [CS §6.12]: every member of the Customer Service department is «موظف خدمة العملاء».
   cs: 'cs_agent',
+  // O1 [OPS §7, DECISIONS §28 Q11]: every member of Operations is at least «الموظف الميداني» (the narrowest role);
+  // «موظف التشغيل» (`ops_staff`) is granted explicitly by the system admin.
+  ops: 'ops_field',
   // H3b [HR §3.10.6]: anyone in the IT department works the thin offboarding queue (accounts, assets) — IT §7.3.
   it: 'it_staff',
 };

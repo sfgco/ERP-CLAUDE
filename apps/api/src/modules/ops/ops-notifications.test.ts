@@ -1,0 +1,69 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  DEPARTMENT_MANAGER_IMPLIED_ROLES,
+  DEPARTMENT_MEMBER_IMPLIED_ROLES,
+  NOTIFICATION_TITLES_AR,
+  NOTIFICATION_TYPES,
+  OPS_REQUEST_STATE_AR,
+  OPS_ROLE_AR,
+  SETTING_DEFINITIONS,
+  opsStageRelations,
+} from '@eayni/shared';
+
+/**
+ * OPS hygiene [OPS §3 «إرسال إشعارات بالتكليف والتعديل والتذكير», §7 «إشعارات تلقائية للأقسام والموظفين المعنيين»]: every
+ * notification the module relies on is registered, titled in Arabic, labelled in the web and emitted by the API. The
+ * same file pins the spec's lists verbatim and the values the owner has not given (DECISIONS §28: nothing invented).
+ * A pure source check (no database).
+ */
+const TYPES: [string, string][] = [
+  ['ops.job.assigned', 'الموظف المسؤول عن التنفيذ — إشعارات بالتكليف [OPS §2.1, §3]'],
+  ['ops.job.late', 'الطلبات المتأخرة [OPS §5; Q10]'],
+];
+
+const API_SRC = join(__dirname, '..', '..');
+const WEB_LOCALE = join(API_SRC, '..', '..', 'web', 'src', 'locales', 'ar', 'common.json');
+function sources(dir: string): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) out.push(...sources(p));
+    else if (p.endsWith('.ts') && !p.endsWith('.test.ts')) out.push(readFileSync(p, 'utf8'));
+  }
+  return out;
+}
+
+describe('Operations notifications and verbatim lists [OPS §2.1, §3, §7]', () => {
+  const code = sources(API_SRC).join('\n');
+  const locale = JSON.parse(readFileSync(WEB_LOCALE, 'utf8')) as { notifications: { types: Record<string, string> } };
+
+  it.each(TYPES)('%s — %s: registered, titled in Arabic, labelled in the web, emitted by the API', (type) => {
+    expect(NOTIFICATION_TYPES as readonly string[]).toContain(type);
+    expect(NOTIFICATION_TITLES_AR[type as (typeof NOTIFICATION_TYPES)[number]]).toMatch(/[؀-ۿ]/);
+    expect(locale.notifications.types[type], `web badge label for ${type}`).toMatch(/[؀-ۿ]/);
+    expect(code.includes(`'${type}'`), `no API code emits ${type}`).toBe(true);
+  });
+
+  it('«حالات الطلب» of §2.1 in the spec\'s words and order; the three §7 roles', () => {
+    expect(Object.values(OPS_REQUEST_STATE_AR)).toEqual(['جديد', 'قيد المراجعة', 'مجدول', 'قيد التنفيذ', 'مكتمل', 'مؤجل', 'ملغي', 'مرفوض']);
+    expect(OPS_ROLE_AR).toEqual({ ops_manager: 'مدير التشغيل', ops_staff: 'موظف التشغيل', ops_field: 'الموظف الميداني' });
+    expect(DEPARTMENT_MANAGER_IMPLIED_ROLES.ops).toBe('ops_manager');
+    // Q11: membership gives the narrowest role; «موظف التشغيل» is granted.
+    expect(DEPARTMENT_MEMBER_IMPLIED_ROLES.ops).toBe('ops_field');
+    expect(opsStageRelations(['ops_field'])).toEqual([]);
+    expect(opsStageRelations(['ops_staff'])).toEqual(['ops_staff']);
+    expect(opsStageRelations(['ops_manager'])).toEqual(['ops_staff', 'ops_manager']);
+  });
+
+  it('what the owner has not given stays empty; the 3-day rule is provisional (Q5, Q7, Q10)', () => {
+    expect(SETTING_DEFINITIONS['ops.scheduleWithinBusinessDays']).toMatchObject({ default: 3, provisional: true });
+    expect(SETTING_DEFINITIONS['ops.lateGraceHours'].default).toBeNull();
+    expect(SETTING_DEFINITIONS['ops.visitReminderMinutes'].default).toBeNull();
+    expect(SETTING_DEFINITIONS['ops.cities'].default).toEqual({});
+    expect(SETTING_DEFINITIONS['ops.requireLocation'].default).toBe(false);
+    // Q7: no separate photo size limit for Operations.
+    expect(Object.keys(SETTING_DEFINITIONS).filter((k) => k.startsWith('ops.') && /photo|size/i.test(k))).toEqual([]);
+  });
+});

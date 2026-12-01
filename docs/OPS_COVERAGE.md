@@ -4,6 +4,8 @@ Rule: nothing is dropped silently. A row that is not built yet names its slice o
 
 Status legend: ✅ built · 🟡 built in part, the row says what is missing · 🔜 planned slice · ⏸ waits for an owner answer or another module.
 
+**Status after O1 (2026-12-01, branch `ops-o1`, not merged):** the three Operations roles, the intake over Sales requests, initiatives, free destruction requests and Customer Service transfers (one row per source, the source's own number and state), Operations actions through the source ports, assignment, site correction, the late-to-schedule rule, settings and teams are built and tested by the API suite; the screens were **not** checked in a browser (the owner walks them).
+
 **Skeleton written 2026-12-01 before any code: every row is 🔜.** The Implementation and Test columns are filled by the slice that builds the row; the slice named in the Status column is the proposal of the plan and changes with the owner's answers. Several rows are already served in part by the thin Operations stages of Sales, Sustainability and Customer Service (plan §2); they stay 🔜 until the Operations module takes them over and tests them.
 
 ## §1 الهدف من القسم
@@ -16,31 +18,31 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §2.1 | يستقبل قسم التشغيل الطلبات والإشعارات المحالة آلياً من الأقسام التالية |  |  | 🔜 O1 (Q1) |
-| §2.1 | المبيعات: إشعارات العقود الجديدة، طلبات بيع السكراب، خدمات الجمع، وتوصيل الحاويات. |  |  | 🔜 O1 (contract schedule visits O2 — Q13) |
-| §2.1 | التنمية المستدامة والشراكات: طلبات المبادرات، استلام المواد المفروزة، طلبات الإتلاف المجاني، وتوفير الحاويات. |  |  | 🔜 O1 — «توفير الحاويات» ⏸ SUS §7 غير مفعلة حالياً (plan §11 item 9) |
+| §2.1 | يستقبل قسم التشغيل الطلبات والإشعارات المحالة آلياً من الأقسام التالية | `modules/ops/jobs.service.ts` — the intake index `opsJobs` over the source records, refreshed from the sources on every read (`syncJobs`), one row per source; `/ops/requests` | `ops-o1.test.ts` «one intake over Sales, Sustainability and Customer Service…» | ✅ O1 |
+| §2.1 | المبيعات: إشعارات العقود الجديدة، طلبات بيع السكراب، خدمات الجمع، وتوصيل الحاويات. | Sales requests that reached Operations through `modules/sales/opsPort.ts` (service requests, scrap, rentals, container sale, contracts' requests); the Sales referral notice goes to the Operations desk | `ops-o1.test.ts` «one intake…», «members are…» | 🟡 O1 — contract schedule dates as visits O2 (Q13) |
+| §2.1 | التنمية المستدامة والشراكات: طلبات المبادرات، استلام المواد المفروزة، طلبات الإتلاف المجاني، وتوفير الحاويات. | Initiatives and free destruction requests through `modules/sustainability/opsPort.ts` | `ops-o1.test.ts` «Sustainability and Customer Service records…» | 🟡 O1 — «توفير الحاويات» ⏸ SUS §7 غير مفعلة حالياً (plan §11 item 9) |
 | §2.1 | المشتريات: إشعارات استلام الحاويات والمعدات من الموردين. |  |  | 🔜 O3 — recorded by Operations until the Procurement module exists (Q9) |
-| §2.1 | خدمة العملاء: طلبات الجمع والاستفسارات التشغيلية المحالة للتنفيذ. |  |  | 🔜 O1 (Q14) — app collection requests ⏸ customer-app decision |
-| §2.1 | بيانات الطلب — رقم الطلب وتاريخ الإحالة. |  |  | 🔜 O1 |
-| §2.1 | بيانات الطلب — القسم المحيل والجهة المستفيدة. |  |  | 🔜 O1 |
-| §2.1 | بيانات الطلب — نوع الخدمة وتفاصيل الطلب. |  |  | 🔜 O1 |
-| §2.1 | بيانات الطلب — المنطقة والمدينة والعنوان. |  |  | 🔜 O1 (Q5) |
-| §2.1 | بيانات الطلب — الموظف المسؤول عن التنفيذ. |  |  | 🔜 O1 |
-| §2.1 | بيانات الطلب — الموعد المقترح للتنفيذ. |  |  | 🔜 O1 |
-| §2.1 | بيانات الطلب — المرفقات والملاحظات. |  |  | 🔜 O1 |
-| §2.1 | بيانات الطلب — حالة الطلب وسجل الإجراءات. |  |  | 🔜 O1 |
-| §2.1 | حالات الطلب: جديد، قيد المراجعة، مجدول، قيد التنفيذ، مكتمل، مؤجل، ملغي، مرفوض مع توضيح السبب. |  |  | 🔜 O1 (the states already exist verbatim on the Sales and Sustainability records — Q1) |
+| §2.1 | خدمة العملاء: طلبات الجمع والاستفسارات التشغيلية المحالة للتنفيذ. | Customer Service transfers to «التشغيل» through `modules/cs/opsPort.ts`; the desk receives them (`transferReach`) | `ops-o1.test.ts` «Sustainability and Customer Service records…», «members are…» | 🟡 O1 — app collection requests ⏸ customer-app decision |
+| §2.1 | بيانات الطلب — رقم الطلب وتاريخ الإحالة. | `number` = the source's own number; `referredAt` = first hand-off to Operations (Sales action log), registration (Sustainability), transfer time (CS) | `ops-o1.test.ts` «one intake…» | ✅ O1 |
+| §2.1 | بيانات الطلب — القسم المحيل والجهة المستفيدة. | `departmentCode` / `departmentAr`, `beneficiary` (customer or entity name) | `ops-o1.test.ts` «one intake…» | ✅ O1 |
+| §2.1 | بيانات الطلب — نوع الخدمة وتفاصيل الطلب. | `serviceAr`; the request page shows the source's own data read-only (`source.facts`) | `ops-o1.test.ts` «an Operations action goes through the source port…» | ✅ O1 |
+| §2.1 | بيانات الطلب — المنطقة والمدينة والعنوان. | `site` from the source; Operations corrects it (`siteCorrected` survives later reads); regions = the 13-region list; cities empty until the owner gives them (free text) | `ops-o1.test.ts` «assignment…», «settings and teams…» | ✅ O1 |
+| §2.1 | بيانات الطلب — الموظف المسؤول عن التنفيذ. | `assigneeUserId` on the job (Operations people only; reassignment needs a reason; notice `ops.job.assigned`); a CS transfer's own assignee is set through CS | `ops-o1.test.ts` «assignment…» | ✅ O1 |
+| §2.1 | بيانات الطلب — الموعد المقترح للتنفيذ. | `proposedAt` on the job; the source's requested date and appointment shown beside it | `ops-o1.test.ts` «assignment…» | ✅ O1 |
+| §2.1 | بيانات الطلب — المرفقات والملاحظات. | the source's files read-only; Operations' own notes and files on the job (owner type `ops_job`) | `ops-o1.test.ts` «assignment…» | ✅ O1 |
+| §2.1 | بيانات الطلب — حالة الطلب وسجل الإجراءات. | the source's state and log (one stage log, on the source); Operations' own log `opsJobEvents` | `ops-o1.test.ts` «an Operations action goes through the source port…» | ✅ O1 |
+| §2.1 | حالات الطلب: جديد، قيد المراجعة، مجدول، قيد التنفيذ، مكتمل، مؤجل، ملغي، مرفوض مع توضيح السبب. | the `ops_*` states of the Sales and Sustainability workflows, verbatim (`OPS_REQUEST_STATE_AR`); reasons required by the workflows | `ops-notifications.test.ts` «حالات الطلب…», `ops-o1.test.ts` «an Operations action…» | ✅ O1 |
 
 ## §2.2 خدمة بيع السكراب
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
 | §2.2 | إدارة العمليات الميدانية المتعلقة ببيع السكراب، بالتنسيق مع قسم المبيعات. |  |  | 🔜 O2 |
-| §2.2 | آلية العمل — 1. استقبال طلب بيع السكراب المحال من المبيعات. |  |  | 🔜 O1 |
+| §2.2 | آلية العمل — 1. استقبال طلب بيع السكراب المحال من المبيعات. | scrap requests in the intake from «طلب زيارة تقييم» | `ops-o1.test.ts` «scrap…» | ✅ O1 |
 | §2.2 | آلية العمل — 2. تحديد موعد زيارة لمعاينة المواد وتقييم الكميات. |  |  | 🔜 O2 |
 | §2.2 | آلية العمل — 3. تسجيل نوع المادة والكمية والوزن التقديري والموقع. |  |  | 🔜 O2 |
 | §2.2 | آلية العمل — 4. رفع الصور وتقرير المعاينة. |  |  | 🔜 O2 |
-| §2.2 | آلية العمل — 5. توثيق السعر المتفق عليه بالتنسيق مع المبيعات. |  |  | 🔜 O1 (Q2 — Sales types, Operations reads) |
+| §2.2 | آلية العمل — 5. توثيق السعر المتفق عليه بالتنسيق مع المبيعات. | Sales' agreed price shown read-only on the Operations page; Operations cannot set the proposed or agreed price (assessment, `record_assessment`, «رفع مهمة» only repeats Sales' price) — Q2 | `ops-o1.test.ts` «scrap…», `sales-s2.test.ts` «scrap…» | ✅ O1 |
 | §2.2 | آلية العمل — 6. جدولة عملية الجمع والنقل. |  |  | 🔜 O2 (vehicle booking O3) |
 | §2.2 | آلية العمل — 7. تسجيل الوزن الفعلي ومحضر الاستلام والتسليم. |  |  | 🔜 O2 |
 | §2.2 | آلية العمل — 8. تحديث حالة الطلب وإشعار المبيعات والمالية باستكمال العملية. |  |  | 🔜 O2 |
@@ -169,10 +171,10 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §7 | مدير التشغيل: إدارة الطلبات والموارد والموظفين والجدولة والتقارير. |  |  | 🔜 O1 (Q11) |
-| §7 | موظف التشغيل: متابعة الطلبات وتنفيذ المهام وتحديث البيانات. |  |  | 🔜 O1 (Q11) |
-| §7 | الموظف الميداني: عرض المهام المسندة إليه وتسجيل الزيارات والصور والأوزان والموقع. |  |  | 🔜 O1 (role), O2 (field screen) |
-| §7 | الأقسام المرتبطة: إنشاء الطلبات ومتابعة حالتها دون تعديل البيانات التشغيلية المعتمدة. |  |  | 🔜 O1 |
+| §7 | مدير التشغيل: إدارة الطلبات والموارد والموظفين والجدولة والتقارير. | `ops_manager` implied for the department manager; settings and teams; reassignment | `ops-o1.test.ts` «settings and teams…» | 🟡 O1 — resources O3, reports O4 |
+| §7 | موظف التشغيل: متابعة الطلبات وتنفيذ المهام وتحديث البيانات. | `ops_staff` granted by the system admin; the intake, actions, assignment | `ops-o1.test.ts` | ✅ O1 |
+| §7 | الموظف الميداني: عرض المهام المسندة إليه وتسجيل الزيارات والصور والأوزان والموقع. | `ops_field` implied for every member; sees only the jobs assigned to them; no stage rights | `ops-o1.test.ts` «members are…», «assignment…» | 🟡 O1 — recording visits, photos, weights and location O2 |
+| §7 | الأقسام المرتبطة: إنشاء الطلبات ومتابعة حالتها دون تعديل البيانات التشغيلية المعتمدة. | the referring departments create on their own pages and read the state there; the Operations page and port refuse them (403) | `ops-o1.test.ts` «an Operations action…» | 🟡 O1 — visits and weights O2 |
 | §7 | المتطلبات التقنية — واجهة متوافقة مع الكمبيوتر والجوال. |  |  | 🔜 O1–O4 (checked by the owner's walk at 375 px) |
 | §7 | المتطلبات التقنية — دعم تحديد المواقع والخرائط. |  |  | 🔜 O2 (Q6 — coordinates and a link to the phone's maps app; a map view ⏸ provider decision) |
 | §7 | المتطلبات التقنية — ربط الحاويات برموز QR. |  |  | 🔜 O3 (Q3) |
@@ -185,7 +187,7 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §8.1 | صفحة استقبال الطلبات والإشعارات من الأقسام المرتبطة. |  |  | 🔜 O1 |
+| §8.1 | صفحة استقبال الطلبات والإشعارات من الأقسام المرتبطة. | `/ops`, `/ops/requests`, `/ops/requests/:type/:id` | `ops-o1.test.ts`, `departments.test.ts` | ✅ O1 |
 | §8.2 | صفحة إدارة خدمة بيع السكراب. |  |  | 🔜 O2 |
 | §8.3 | صفحة إدارة توصيل الحاويات. |  |  | 🔜 O3 |
 | §8.4 | قاعدة بيانات لمخزون الحاويات وأنواعها ومواقعها. |  |  | 🔜 O3 |

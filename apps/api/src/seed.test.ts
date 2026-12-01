@@ -7,6 +7,7 @@ import { Customer } from './modules/crm/model';
 import { Opportunity } from './modules/sales/model';
 import { MktCampaign, MktContentItem, MktPlan, MktProject } from './modules/marketing/model';
 import { MKT_PROJECT_STATES } from '@eayni/shared';
+import { OpsJob, OpsTeam } from './modules/ops/model';
 
 /**
  * The full seed on an empty database (HR prompt §0 "lessons from Sales"): two Sales seed bugs only showed up on a
@@ -35,6 +36,10 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect((await MktPlan.distinct('state')).sort()).toEqual(['approved', 'awaiting_executive', 'returned']);
     expect(await MktContentItem.countDocuments({ state: 'published' })).toBeGreaterThan(0);
     expect(await MktCampaign.countDocuments({ reportOverdueNotifiedAt: { $ne: null } })).toBe(1);
+    // Operations [DECISIONS §28]: the intake covers Sales, Sustainability and Customer Service; the desk acted.
+    expect((await OpsJob.distinct('sourceType')).sort()).toEqual(['cs_transfer', 'sales_request', 'sus_destruction', 'sus_initiative']);
+    const ops = { jobs: await OpsJob.countDocuments(), teams: await OpsTeam.countDocuments() };
+    expect(ops.teams).toBe(1);
     const marketing = { projects: await MktProject.countDocuments(), campaigns: await MktCampaign.countDocuments(), plans: await MktPlan.countDocuments() };
 
     // Idempotent: a second run against the seeded database keeps every count.
@@ -45,5 +50,6 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect(await Customer.countDocuments()).toBe(counts.customers);
     expect(await Opportunity.countDocuments()).toBe(counts.opportunities);
     expect({ projects: await MktProject.countDocuments(), campaigns: await MktCampaign.countDocuments(), plans: await MktPlan.countDocuments() }).toEqual(marketing);
+    expect({ jobs: await OpsJob.countDocuments(), teams: await OpsTeam.countDocuments() }).toEqual(ops);
   }, 180_000);
 });

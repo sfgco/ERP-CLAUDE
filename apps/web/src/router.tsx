@@ -52,6 +52,9 @@ import { PipelinePage } from './pages/sales/PipelinePage';
 import { LeadsPage } from './pages/sales/LeadsPage';
 import { ReferLeadPage } from './pages/cs/ReferLeadPage';
 import { CsHomePage } from './pages/cs/CsHomePage';
+import { IntakePage, OpsHomePage } from './pages/ops/IntakePages';
+import { JobPage } from './pages/ops/JobPage';
+import { OpsSettingsPage } from './pages/ops/SettingsPage';
 import { InboxPage } from './pages/cs/InboxPage';
 import { ConversationPage } from './pages/cs/ConversationPage';
 import { CsCustomerPage, CsCustomersKindPage, CsCustomersPage } from './pages/cs/CustomersPages';
@@ -548,6 +551,11 @@ export const router = createBrowserRouter([
               // C2 [CS §6.7, §6.8]: the transfer page and «الوارد من خدمة العملاء» serve the receiving departments too — the API decides.
               { path: '/cs/transfers/:id', element: <TransferPage /> },
               { path: '/incoming/cs', element: <IncomingTransfersPage /> },
+              // Operations O1 [OPS §2.1, §7, §8.1; DECISIONS §28]: the desk, field staff and readers — the API decides who sees what.
+              { path: '/ops', element: <OpsHomePage /> },
+              { path: '/ops/requests', element: <IntakePage /> },
+              { path: '/ops/requests/:type/:id', element: <JobPage /> },
+              { path: '/ops/settings', element: <OpsSettingsPage /> },
               // The policy page: Customer Service reads it, the executive and the system admin change it — the API decides.
               { path: '/cs/share-policy', element: <SharePolicyPage /> },
               // C4 [CS §6.2]: reactivation requests — Customer Service follows them, Marketing answers them; the API decides.

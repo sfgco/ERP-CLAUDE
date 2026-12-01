@@ -20,6 +20,7 @@ import {
   type SalesServiceType,
   type ScrapAssessmentInput,
   type ScrapTaskInput,
+  opsStageRelations,
 } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
@@ -68,6 +69,7 @@ import {
 import { workflowTypeFor } from './workflows';
 import { Opportunity } from './model';
 import { canAccessOpportunity } from './service';
+import { opsDeskUserIds } from '../ops/people';
 
 const isManagerScope = (scope: string) => scope === 'department' || scope === 'all';
 const HOLDER_CODE: Record<RequestHolder, string> = {
@@ -92,7 +94,8 @@ async function departmentRelations(req: AuthedRequest): Promise<string[]> {
   const isDeptManager = codes.includes('department_manager');
   if (code === 'procurement')
     rel.push('procurement_staff', ...(isDeptManager ? ['procurement_manager'] : []));
-  if (code === 'ops') rel.push('ops_staff', ...(isDeptManager ? ['ops_manager'] : []));
+  // O1 [OPS §7, DECISIONS §28 Q11]: the Operations desk (`ops_staff`, «مدير التشغيل») acts on the stage, not field staff.
+  rel.push(...opsStageRelations(codes));
   if (code === 'finance' || codes.includes('finance_staff') || codes.includes('finance_manager'))
     rel.push('finance_staff');
   if (codes.includes('finance_manager')) rel.push('finance_manager');
@@ -519,6 +522,8 @@ export async function getRequest(req: AuthedRequest, id: string) {
 // Transitions: one path for every department, same record and number [SAL §6.1, §19]
 // ------------------------------------------------------------------------------------------------
 async function departmentMemberIds(holder: RequestHolder): Promise<string[]> {
+  // O1 [DECISIONS §28 Q11]: referral notices go to the Operations desk, not to every field employee.
+  if (holder === 'ops') return opsDeskUserIds();
   const deptId = await departmentIdByCode(HOLDER_CODE[holder]);
   if (!deptId) return [];
   const members = await User.find({ departmentId: deptId, status: 'active', deletedAt: null })
@@ -579,6 +584,16 @@ function validatePayload(code: string, payload: Record<string, unknown>) {
   return payload;
 }
 
+/**
+ * «السعر المقترح والسعر المتفق عليه» are Sales' [SAL §5.6 ثالثاً, §7; OPS §2.2 step 5; DECISIONS §28 Q2]: Operations reads
+ * the price, it never types it (golden rule 5).
+ */
+const PRICE_FIELDS = ['proposedPriceHalalas', 'agreedPriceHalalas'] as const;
+function assertPriceBySales(rel: string[], data: Record<string, unknown>): void {
+  if (PRICE_FIELDS.some((k) => data[k] !== undefined) && !rel.some((x) => x === 'owner' || x === 'sales_manager'))
+    throw forbidden('السعر المقترح والمتفق عليه يسجله قسم المبيعات؛ يطّلع عليه التشغيل فقط');
+}
+
 export async function transitionRequest(req: AuthedRequest, id: string, input: SalesRequestTransitionInput) {
   const r = await loadFor(req, id);
   const def = await getWorkflow(r.workflowType);
@@ -597,6 +612,7 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
   )
     throw forbidden('لا يجوز لمقدم الطلب اعتماده أو رفضه');
   const payload = validatePayload(code, input.payload);
+  assertPriceBySales(rel, payload);
   const now = new Date();
   const actor = actorFrom(req);
   const set: Record<string, unknown> = { lastActivityAt: now };
@@ -1048,6 +1064,7 @@ export async function addAssessment(req: AuthedRequest, id: string, input: Scrap
   if (r.type !== 'scrap') throw badRequest('التقييم خاص بطلبات السكراب');
   const rel = await relationsFor(req, r);
   if (!rel.some((x) => ['ops_staff', 'ops_manager', 'owner', 'sales_manager'].includes(x))) throw forbidden();
+  assertPriceBySales(rel, input as Record<string, unknown>);
   const actor = actorFrom(req);
   const doc = await withTransaction(async (session) => {
     const files = [
@@ -1117,6 +1134,13 @@ export async function addScrapTask(req: AuthedRequest, id: string, input: ScrapT
   if (r.type !== 'scrap') throw badRequest('المهام خاصة بطلبات السكراب');
   const rel = await relationsFor(req, r);
   if (!rel.some((x) => ['ops_staff', 'ops_manager', 'owner', 'sales_manager'].includes(x))) throw forbidden();
+  // «السعر المتفق عليه» on a task is Sales' price (DECISIONS §28 Q2): Operations may only repeat it, never set another.
+  const salesSide = rel.some((x) => x === 'owner' || x === 'sales_manager');
+  const agreed = r.scrap?.agreedPriceHalalas ?? (r.details as { agreedPriceHalalas?: number } | undefined)?.agreedPriceHalalas;
+  if (!salesSide) {
+    if (input.agreedPriceHalalas !== undefined && input.agreedPriceHalalas !== agreed) throw forbidden('السعر المتفق عليه يسجله قسم المبيعات؛ يطّلع عليه التشغيل فقط');
+    if (agreed !== undefined && agreed !== null) input = { ...input, agreedPriceHalalas: agreed };
+  }
   // The core assignee rules (EP §16) need the actor's `tasks` scope; this route has no authorize() middleware.
   const taskEff = await permissionOn(req, 'tasks', 'create');
   const taskReq = {

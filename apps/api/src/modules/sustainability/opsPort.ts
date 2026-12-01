@@ -1,0 +1,116 @@
+import { Types } from 'mongoose';
+import { susRequestActionSchema, type OpsActionDescriptor, type OpsActionField, type OpsPhase, type SusRequestKind } from '@eayni/shared';
+import { badRequest } from '../../core/http/errors';
+import { getWorkflow } from '../../core/workflow/engine';
+import type { OpsSourceDetail, OpsSourcePort, OpsSourceRow } from '../ops/ports';
+import { SusDestruction, SusEntity, SusInitiative } from './model';
+import { cards, getRequest, requestAction } from './requests.service';
+import { SUS_WORKFLOW } from './workflows';
+
+/**
+ * The Sustainability side of the Operations takeover [OPS §2.1, §4; SUS §6.2, §9; DECISIONS §28 Q1]. Initiatives and
+ * free destruction requests keep their state, number and log; Operations reads them as rows and acts through
+ * `requestAction`, which keeps every Sustainability rule (weights and photos to complete, reasons, notifications).
+ */
+const OPS_ACTIONS = ['ops_review', 'ops_schedule', 'ops_start', 'ops_complete', 'ops_postpone', 'ops_reject'];
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const M = (kind: SusRequestKind): any => (kind === 'initiative' ? SusInitiative : SusDestruction);
+
+export function susPhase(state: string): OpsPhase {
+  if (state === 'ops_new') return 'new';
+  if (['ops_review', 'ops_scheduled', 'ops_in_progress', 'ops_postponed'].includes(state)) return 'in_progress';
+  if (state === 'ops_rejected') return 'waiting';
+  if (state === 'done') return 'completed';
+  return 'closed';
+}
+
+const F = (key: string, kind: OpsActionField['kind'], labelAr: string, required = false): OpsActionField => ({ key, kind, labelAr, required });
+function fieldsFor(kind: SusRequestKind, code: string): OpsActionField[] {
+  if (code === 'ops_review' && kind === 'destruction') return [F('assessmentNote', 'textarea', 'دراسة الكميات'), F('pickupMethod', 'text', 'آلية الاستلام')];
+  if (code === 'ops_schedule') return [F('scheduledAt', 'datetime', kind === 'initiative' ? 'موعد الزيارة' : 'موعد الاستلام', true), F('assigneeUserId', 'user', 'الموظف المكلّف')];
+  if (code === 'ops_complete') return [F('receipt', 'receipt', 'الأوزان المستلمة والصور', true)];
+  return [];
+}
+
+function port(kind: SusRequestKind): OpsSourcePort {
+  const sourceType = kind === 'initiative' ? 'sus_initiative' : 'sus_destruction';
+  async function toRows(docs: Record<string, unknown>[]): Promise<OpsSourceRow[]> {
+    if (!docs.length) return [];
+    const [items, entities] = await Promise.all([cards(kind, docs), SusEntity.find({ _id: { $in: docs.map((d) => d.entityId) } }).select('city').lean()]);
+    const city = new Map(entities.map((e) => [String(e._id), (e.city ?? '') as string]));
+    return items.map((c, i) => {
+      const doc = docs[i] as { ops?: { assigneeUserId?: unknown }; updatedAt: Date };
+      return {
+        sourceType,
+        sourceId: c._id,
+        number: c.number,
+        departmentCode: 'sustainability',
+        referredAt: c.createdAt,
+        beneficiary: { name: c.entityName, entityId: c.entityId },
+        serviceType: kind,
+        serviceAr: kind === 'initiative' ? `مبادرة: ${c.nameAr ?? ''}` : 'إتلاف مواد مجاناً',
+        region: c.region,
+        city: city.get(c.entityId) ?? '',
+        address: c.location,
+        locationUrl: c.locationUrl,
+        requestedAt: c.requestedDate ? new Date(`${c.requestedDate}T00:00:00+03:00`) : null,
+        scheduledAt: c.scheduledAt,
+        state: c.state,
+        stateAr: c.stateAr,
+        phase: susPhase(c.state),
+        dueAt: c.holder === 'ops' ? c.dueAt : null,
+        sourceAssigneeUserId: doc.ops?.assigneeUserId ? String(doc.ops.assigneeUserId) : null,
+        updatedAt: doc.updatedAt,
+      } satisfies OpsSourceRow;
+    });
+  }
+  return {
+    sourceType,
+    async rows({ since, ids, limit = 500 }) {
+      const f: Record<string, unknown> = { deletedAt: null };
+      if (ids) f._id = { $in: ids.filter((i) => Types.ObjectId.isValid(i)) };
+      if (since) f.updatedAt = { $gte: since };
+      return toRows(await M(kind).find(f).sort({ updatedAt: 1 }).limit(limit).lean());
+    },
+    async detail(req, id): Promise<OpsSourceDetail> {
+      const r = await getRequest(req, kind, id);
+      const doc = await M(kind).findById(id).lean();
+      const [row] = await toRows([doc]);
+      const def = await getWorkflow(SUS_WORKFLOW[kind]);
+      const actions: OpsActionDescriptor[] = r.actions
+        .filter((a: { code: string }) => OPS_ACTIONS.includes(a.code))
+        .map((a: { code: string; labelAr: string; requireReason: boolean }) => ({ ...a, requireReason: !!def.transitions.find((t) => t.code === a.code)?.requireReason, fields: fieldsFor(kind, a.code) }));
+      const facts: { labelAr: string; value: string }[] = [
+        ...(kind === 'initiative' ? [{ labelAr: 'اسم المبادرة', value: r.nameAr ?? '' }] : []),
+        { labelAr: 'الجهة', value: r.entityName },
+        { labelAr: 'الشخص المسؤول', value: `${r.contact.name} — ${r.contact.mobile}` },
+        { labelAr: 'المنطقة', value: r.region },
+        { labelAr: 'الموقع', value: r.location },
+        { labelAr: 'نوع المواد', value: r.materialNames.join('، ') },
+        { labelAr: kind === 'initiative' ? 'تاريخ الزيارة المطلوب' : 'موعد الاستلام المطلوب', value: r.requestedDate },
+        ...(kind === 'initiative' ? [{ labelAr: 'طلب توفير سيارة', value: r.vehicleRequested ? 'نعم' : 'لا' }, { labelAr: 'وقت عمل الجهة', value: r.entityWorkingHours ?? '' }] : [{ labelAr: 'الكمية التقديرية (كجم)', value: String(r.estimatedQuantityKg ?? '') }]),
+        { labelAr: 'ملاحظات', value: r.notes },
+      ].filter((f) => f.value);
+      return {
+        row,
+        facts,
+        attachmentIds: r.attachmentIds,
+        log: r.log.map((e: { at: Date; byName: string; type: string; to: string | null; note: string }) => ({ at: e.at, byName: e.byName, labelAr: e.to ?? e.type, note: e.note })),
+        actions,
+        sourceLink: `/sustainability/${kind === 'initiative' ? 'initiatives' : 'destruction'}/${id}`,
+        extra: { ops: r.ops, receipts: r.receipts, receivedKg: r.receivedKg, materials: r.materialCodes },
+      };
+    },
+    async act(req, id, input) {
+      if (!OPS_ACTIONS.includes(input.action)) throw badRequest('هذا الإجراء من صلاحيات قسم التنمية المستدامة');
+      const allowed = new Set(fieldsFor(kind, input.action).map((f) => f.key));
+      const values = Object.fromEntries(Object.entries(input.values).filter(([k]) => allowed.has(k)));
+      const parsed = susRequestActionSchema.safeParse({ action: input.action, ...(input.reason ? { reason: input.reason } : {}), ...values });
+      if (!parsed.success) throw badRequest('بيانات الإجراء غير صحيحة', parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
+      await requestAction(req, kind, id, parsed.data);
+    },
+  };
+}
+
+export const susInitiativeOpsPort = port('initiative');
+export const susDestructionOpsPort = port('destruction');

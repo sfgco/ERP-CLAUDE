@@ -34,3 +34,4 @@ export * from './schemas/salesManagement';
 export * from './schemas/marketing';
 export * from './schemas/sustainability';
 export * from './schemas/cs';
+export * from './schemas/ops';

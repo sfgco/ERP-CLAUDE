@@ -1,0 +1,149 @@
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { usePrefs } from '@/lib/preferences';
+import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
+import { Badge, Button, Input, Select } from '@/shared/ui';
+import { PHASE_TONE, jobPath, kg, type JobCard, type LogRow, type OpsMeta } from './_data';
+
+/** Small building blocks shared by the Operations screens (phone-first: OPS §7 «واجهة متوافقة مع الكمبيوتر والجوال»). */
+export function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-slate-100 py-1.5 text-sm last:border-0">
+      <span className="text-slate-500">{label}</span>
+      <span className="min-w-0 break-words text-slate-900">{children}</span>
+    </div>
+  );
+}
+export function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: 'red' | 'amber' }) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+      <div className="text-xs text-slate-500">{label}</div>
+      <div className={`text-2xl font-bold tabular ${tone === 'red' ? 'text-red-700' : tone === 'amber' ? 'text-amber-700' : ''}`}>{value}</div>
+    </div>
+  );
+}
+export function Attachments({ ids }: { ids: string[] }) {
+  const { t } = useTranslation();
+  if (!ids.length) return null;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {ids.map((a, i) => (
+        <Button key={a} variant="secondary" onClick={() => downloadAttachment(a)}>
+          {t('ops.common.attachment', { n: i + 1 })}
+        </Button>
+      ))}
+    </div>
+  );
+}
+export interface Picked {
+  attachmentId: string;
+  fileName: string;
+}
+export function FilesInput({ files, onChange, label, camera }: { files: Picked[]; onChange: (next: Picked[]) => void; label?: string; camera?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-1">
+      <FileUploader label={label} camera={camera} onUploaded={(a) => onChange([...files, a])} />
+      {files.map((x) => (
+        <div key={x.attachmentId} className="flex items-center justify-between gap-2 text-xs text-slate-600">
+          <span className="min-w-0 truncate">{x.fileName}</span>
+          <button type="button" className="shrink-0 text-red-700 hover:underline" onClick={() => onChange(files.filter((f) => f.attachmentId !== x.attachmentId))}>
+            {t('actions.remove')}
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+export function LogList({ items }: { items: LogRow[] }) {
+  const { formatDateTime } = usePrefs();
+  if (!items.length) return null;
+  return (
+    <ol className="space-y-2 text-sm">
+      {items.map((e, i) => (
+        <li key={i} className="border-s-2 border-slate-200 ps-3">
+          <div className="font-medium text-slate-800">{e.labelAr}</div>
+          <div className="text-xs text-slate-500">
+            {e.byName} — {formatDateTime(e.at)}
+          </div>
+          {e.note && <div className="text-slate-700">{e.note}</div>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+/** One intake row as a phone-friendly card. */
+export function JobItem({ j }: { j: JobCard }) {
+  const { t } = useTranslation();
+  const { formatDate } = usePrefs();
+  return (
+    <Link to={jobPath(j)} className="block rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-sm" dir="ltr">
+          {j.number}
+        </span>
+        <span className="flex flex-wrap gap-1">
+          <Badge tone={PHASE_TONE[j.phase] ?? 'slate'}>{j.stateAr}</Badge>
+          {j.late && <Badge tone="red">{t('ops.jobs.late')}</Badge>}
+        </span>
+      </div>
+      <div className="mt-1 text-sm font-medium text-slate-900">{j.beneficiaryName || '—'}</div>
+      <div className="text-xs text-slate-500">
+        {j.departmentAr} — {j.serviceAr}
+      </div>
+      <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-600">
+        {(j.region || j.city) && <span>{[j.region, j.city].filter(Boolean).join(' — ')}</span>}
+        <span>
+          {t('ops.jobs.referredAt')}: {formatDate(j.referredAt)}
+        </span>
+        {j.assigneeName && (
+          <span>
+            {t('ops.jobs.assignee')}: {j.assigneeName}
+          </span>
+        )}
+      </div>
+    </Link>
+  );
+}
+
+/** «الأوزان المستلمة» (lines per material, whole kilograms). */
+export function WeightLines({ meta, lines, onChange }: { meta: Pick<OpsMeta, 'materials'> | undefined; lines: Record<string, string>; onChange: (next: Record<string, string>) => void }) {
+  const { t } = useTranslation();
+  const [extra, setExtra] = useState('');
+  const name = (code: string) => meta?.materials?.find((m) => m.code === code)?.nameAr ?? code;
+  const others = meta?.materials?.filter((m) => m.active && !(m.code in lines)) ?? [];
+  const total = Object.values(lines).reduce((s, v) => s + (Number(v) || 0), 0);
+  return (
+    <div className="space-y-2">
+      {Object.keys(lines).map((code) => (
+        <div key={code} className="flex items-center gap-2">
+          <span className="w-28 shrink-0 text-sm">{name(code)}</span>
+          <Input type="number" dir="ltr" inputMode="numeric" min="0" step="1" placeholder={t('ops.units.kg')} value={lines[code]} onChange={(e) => onChange({ ...lines, [code]: e.target.value })} />
+        </div>
+      ))}
+      {others.length > 0 && (
+        <div className="flex gap-2">
+          <Select value={extra} onChange={(e) => setExtra(e.target.value)} aria-label={t('ops.weights.addMaterial')}>
+            <option value="">{t('ops.weights.addMaterial')}</option>
+            {others.map((m) => (
+              <option key={m.code} value={m.code}>
+                {m.nameAr}
+              </option>
+            ))}
+          </Select>
+          <Button variant="secondary" disabled={!extra} onClick={() => (onChange({ ...lines, [extra]: '' }), setExtra(''))}>
+            {t('actions.create')}
+          </Button>
+        </div>
+      )}
+      <p className="text-sm text-slate-600">
+        {t('ops.weights.total')}: <span className="font-semibold tabular">{kg(total)}</span>
+      </p>
+    </div>
+  );
+}
+export const toLines = (lines: Record<string, string>) =>
+  Object.entries(lines)
+    .filter(([, v]) => Number(v) > 0)
+    .map(([materialCode, v]) => ({ materialCode, weightKg: Number(v) }));

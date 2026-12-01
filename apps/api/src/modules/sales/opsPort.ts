@@ -1,0 +1,198 @@
+import { Types } from 'mongoose';
+import {
+  DELIVERY_ZONE_AR,
+  SALES_REQUEST_STATE_AR,
+  SALES_SERVICE_TYPE_AR,
+  type OpsActionDescriptor,
+  type OpsActionField,
+  type OpsPhase,
+  type SalesServiceType,
+} from '@eayni/shared';
+import { badRequest, forbidden } from '../../core/http/errors';
+import { getWorkflow } from '../../core/workflow/engine';
+import { csCustomerCards } from '../crm/service';
+import type { OpsSourceDetail, OpsSourcePort, OpsSourceRow } from '../ops/ports';
+import { SalesRequest, SalesRequestAction, type SalesRequestDoc } from './requests.model';
+import { getRequest, transitionRequest } from './requests.service';
+
+/**
+ * The Sales side of the Operations takeover [OPS §2.1, §2.2, §4; SAL §5, §6.1 «المرحلة الخامسة»; DECISIONS §28 Q1].
+ * The Sales request keeps its state, number and stage log; this port lets the Operations module read it as one row and
+ * apply the Operations transitions of its workflow (those that allow `ops_staff` / `ops_manager`) through
+ * `transitionRequest`, which keeps every Sales rule (relations, payload, events, notifications).
+ */
+const OPS_RELATIONS = ['ops_staff', 'ops_manager'];
+const SCRAP_WAITING = ['assessed'];
+const SCRAP_WORKING = ['price_agreed', 'pickup_scheduled'];
+const SCRAP_DONE = ['collected', 'transferred'];
+
+/** Where the request stands for Operations (OPS_PHASES). */
+export function salesPhase(r: Pick<SalesRequestDoc, 'state' | 'holder'> & { operations?: { completedAt?: Date | null } | null; scrap?: { actualWeightKg?: number | null } | null }): OpsPhase {
+  const s = r.state;
+  if (s === 'ops_new') return 'new';
+  if (['ops_review', 'ops_scheduled', 'ops_in_progress', 'ops_postponed', ...SCRAP_WORKING].includes(s)) return 'in_progress';
+  if (s === 'ops_completed' || SCRAP_DONE.includes(s)) return 'completed';
+  if (s === 'ops_cancelled' || s === 'ops_rejected') return 'closed';
+  if (SCRAP_WAITING.includes(s)) return 'waiting';
+  // Back with Sales / Finance, or closed by Sales: completed when Operations had finished its part.
+  if (r.operations?.completedAt || r.scrap?.actualWeightKg) return 'completed';
+  if (['closed_success', 'closed_incomplete', 'suspended', 'cancelled'].includes(s)) return 'closed';
+  return 'waiting';
+}
+
+const details = (r: SalesRequestDoc) => (r.details ?? {}) as Record<string, unknown>;
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
+const dateOrNull = (v: unknown) => (typeof v === 'string' || v instanceof Date ? new Date(v) : null);
+
+async function toRows(docs: SalesRequestDoc[]): Promise<OpsSourceRow[]> {
+  if (!docs.length) return [];
+  const ids = docs.map((d) => (d as unknown as { _id: Types.ObjectId })._id);
+  const [customers, firstOps] = await Promise.all([
+    csCustomerCards(docs.map((d) => d.customerId)),
+    SalesRequestAction.aggregate<{ _id: Types.ObjectId; at: Date }>([
+      { $match: { requestId: { $in: ids }, holderTo: 'ops' } },
+      { $group: { _id: '$requestId', at: { $min: '$at' } } },
+    ]),
+  ]);
+  const referred = new Map(firstOps.map((x) => [String(x._id), x.at]));
+  return docs.map((r) => {
+    const id = String((r as unknown as { _id: unknown })._id);
+    const d = details(r);
+    const c = customers.get(String(r.customerId));
+    return {
+      sourceType: 'sales_request',
+      sourceId: id,
+      number: r.number,
+      departmentCode: 'sales',
+      referredAt: referred.get(id) ?? (r as unknown as { createdAt: Date }).createdAt,
+      beneficiary: { name: c?.nameAr ?? '', customerId: String(r.customerId) },
+      serviceType: r.type,
+      serviceAr: SALES_SERVICE_TYPE_AR[r.type as SalesServiceType] ?? r.type,
+      region: str(d.region) || c?.region || '',
+      city: c?.city ?? '',
+      address: str(d.address) || str(d.customerLocation) || str(d.serviceLocation),
+      locationUrl: '',
+      requestedAt: dateOrNull(d.requestedDeliveryDate) ?? dateOrNull(d.requestDate),
+      scheduledAt: r.operations?.scheduledVisitAt ?? null,
+      state: r.state,
+      stateAr: SALES_REQUEST_STATE_AR[r.state] ?? r.state,
+      phase: salesPhase(r),
+      dueAt: r.holder === 'ops' ? (r.dueAt ?? null) : null,
+      sourceAssigneeUserId: null,
+      updatedAt: (r as unknown as { updatedAt: Date }).updatedAt,
+    };
+  });
+}
+
+const F = (key: string, kind: OpsActionField['kind'], labelAr: string, required = false): OpsActionField => ({ key, kind, labelAr, required });
+/** The fields each Operations transition asks for (the Sales payload keys; Operations never sees a price field). */
+function fieldsFor(code: string, required: string[]): OpsActionField[] {
+  const req = (k: string) => required.includes(k);
+  switch (code) {
+    case 'ops_schedule':
+    case 'schedule_pickup':
+      return [F('scheduledVisitAt', 'datetime', code === 'schedule_pickup' ? 'موعد السحب' : 'موعد الزيارة', true)];
+    case 'ops_postpone':
+      return [F('postponedTo', 'datetime', 'مؤجل إلى')];
+    case 'estimate_done':
+      return [F('estimatedWeightKg', 'kg', 'الوزن التقديري (كجم)', true), F('estimatedQuantity', 'text', 'الكمية التقديرية')];
+    case 'record_assessment':
+      return [F('estimatedWeightKg', 'kg', 'الوزن التقديري (كجم)', true), F('quantitiesKg', 'kg', 'الكميات (كجم)'), F('notes', 'textarea', 'نتيجة المعاينة')];
+    case 'record_collection':
+      return [F('actualWeightKg', 'kg', 'الوزن الفعلي (كجم)', true), F('receiptReportAttachmentIds', 'files', 'محضر الاستلام والتسليم', true)];
+    case 'ops_complete':
+      return [
+        F('quantitiesKg', 'kg', 'الكميات المستلمة (كجم)'),
+        F('weightsKg', 'kg', 'الأوزان (كجم)'),
+        F('receiptReportAttachmentIds', 'files', 'محضر الاستلام', req('receiptReportAttachmentIds')),
+        F('deliveryReportAttachmentIds', 'files', 'محضر التسليم', req('deliveryReportAttachmentIds')),
+        F('notes', 'textarea', 'ملاحظات'),
+      ];
+    default:
+      return [];
+  }
+}
+
+async function loadDef(r: { workflowType: string }) {
+  return getWorkflow(r.workflowType);
+}
+
+export const salesOpsPort: OpsSourcePort = {
+  sourceType: 'sales_request',
+  async rows({ since, ids, limit = 500 }) {
+    const f: Record<string, unknown> = { deletedAt: null, holdersInvolved: 'ops' };
+    if (ids) f._id = { $in: ids.filter((i) => Types.ObjectId.isValid(i)) };
+    if (since) f.updatedAt = { $gte: since };
+    const docs = await SalesRequest.find(f).sort({ updatedAt: 1 }).limit(limit).lean();
+    return toRows(docs as unknown as SalesRequestDoc[]);
+  },
+  async detail(req, id): Promise<OpsSourceDetail> {
+    const r = (await getRequest(req, id)) as unknown as SalesRequestDoc & {
+      _id: unknown;
+      typeAr: string;
+      customerName?: string;
+      ownerName: string;
+      relations: string[];
+      stageLog: { at?: Date; enteredAt?: Date; actorEmail?: string; fromState?: string; toState?: string; transition?: string; reason?: string }[];
+      history: { at: Date; action: string; actorName?: string; note?: string; toState?: string }[];
+      files: { _id: unknown }[];
+      states: Record<string, { labelAr: string }>;
+    };
+    const def = await loadDef(r);
+    const [row] = await toRows([r]);
+    const d = details(r);
+    const rel = r.relations;
+    const actions: OpsActionDescriptor[] = def.transitions
+      .filter((t) => t.from.includes(r.state) && t.allow.some((a) => OPS_RELATIONS.includes(a)) && t.allow.some((a) => rel.includes(a)))
+      .filter((t, i, all) => all.findIndex((x) => x.code === t.code) === i)
+      .map((t) => ({ code: t.code, labelAr: t.labelAr, requireReason: t.requireReason, fields: fieldsFor(t.code, t.requiredFields ?? []) }));
+    const facts: { labelAr: string; value: string }[] = [
+      { labelAr: 'نوع الخدمة', value: r.typeAr },
+      { labelAr: 'العنوان', value: r.title },
+      { labelAr: 'الموظف المسؤول في المبيعات', value: r.ownerName },
+    ];
+    const show = (labelAr: string, v: unknown) => {
+      if (v !== undefined && v !== null && v !== '') facts.push({ labelAr, value: Array.isArray(v) ? v.join('، ') : String(v) });
+    };
+    show('المنطقة', d.region);
+    show('العنوان التفصيلي', d.address ?? d.customerLocation ?? d.serviceLocation);
+    show('نوع الحاوية', d.containerType);
+    show('حجم الحاوية', d.containerSize ?? d.size);
+    show('عدد الحاويات', d.containerCount ?? d.count);
+    show('موقع التسليم', d.deliveryZone ? DELIVERY_ZONE_AR[d.deliveryZone as keyof typeof DELIVERY_ZONE_AR] : undefined);
+    show('مدة التأجير (أيام)', d.rentalDurationDays);
+    show('نوع المادة', d.materialType);
+    show('أنواع المواد', d.materialTypes);
+    show('الكمية التقديرية (كجم)', d.estimatedQuantityKg ?? d.expectedQuantityKg);
+    show('مواعيد الاستلام', d.pickupSchedule);
+    show('الشخص المسؤول', d.contactPersonName);
+    show('وصف المواد', d.materialDescription);
+    show('ملاحظات', d.notes);
+    const extra: Record<string, unknown> = {
+      operations: r.operations ?? null,
+      // «توثيق السعر المتفق عليه بالتنسيق مع المبيعات» [OPS §2.2 step 5; Q2]: Sales' price, read-only here.
+      scrap: r.type === 'scrap' ? { agreedPriceHalalas: r.scrap?.agreedPriceHalalas ?? (d.agreedPriceHalalas as number | undefined) ?? null, actualWeightKg: r.scrap?.actualWeightKg ?? null, transferStatus: r.scrap?.transferStatus ?? null } : null,
+    };
+    return {
+      row,
+      facts,
+      attachmentIds: [...(r.attachmentIds ?? []), ...(r.photoIds ?? [])].map(String),
+      log: r.history.map((h) => ({ at: h.at, byName: h.actorName ?? '', labelAr: (h.toState && r.states[h.toState]?.labelAr) || SALES_REQUEST_STATE_AR[h.toState ?? ''] || h.action, note: h.note ?? '' })),
+      actions,
+      sourceLink: `/sales/requests/${id}`,
+      extra,
+    };
+  },
+  async act(req, id, input) {
+    const r = await SalesRequest.findOne({ _id: Types.ObjectId.isValid(id) ? id : undefined, deletedAt: null }).select('workflowType').lean();
+    if (!r) throw badRequest('الطلب غير موجود');
+    const def = await loadDef(r);
+    const defs = def.transitions.filter((t) => t.code === input.action);
+    if (!defs.length) throw badRequest('إجراء غير معروف');
+    // Only the Operations transitions go through this port; Sales' own steps stay on the Sales page.
+    if (!defs.some((t) => t.allow.some((a) => OPS_RELATIONS.includes(a)))) throw forbidden('هذا الإجراء من صلاحيات القسم المحيل');
+    const allowed = new Set(fieldsFor(input.action, defs[0].requiredFields ?? []).map((f) => f.key));
+    const payload = Object.fromEntries(Object.entries(input.values).filter(([k]) => allowed.has(k)));
+    await transitionRequest(req, id, { transition: input.action, payload, reason: input.reason, note: input.note, attachmentIds: [] } as never);
+  },
+};

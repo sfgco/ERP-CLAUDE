@@ -22,6 +22,7 @@ import { seedH4 } from './seedH4';
 import { seedMarketing } from './seedMarketing';
 import { seedSustainability } from './seedSustainability';
 import { seedCs } from './seedCs';
+import { seedOps, seedOpsRoles } from './seedOps';
 
 /**
  * The seed carries a default admin password and sample data. It may only ever run against the local
@@ -118,6 +119,8 @@ export async function seed(): Promise<{
   }
   const samplePassword = process.env.SEED_SAMPLE_PASSWORD ?? 'Sample12345!';
   const hr = await seedHr(samplePassword);
+  // Operations roles (DECISIONS §28 Q11) before any seed acts as Operations: the sample site supervisor is «موظف التشغيل».
+  const opsRoles = await seedOpsRoles();
   // Shifts, sites, opening leave balances and punches come before the requests so the leave checks see a balance (H2).
   const attendance = await seedAttendance();
   const requests = await seedRequests();
@@ -138,8 +141,10 @@ export async function seed(): Promise<{
   const sustainabilityData = await seedSustainability();
   // Customer Service samples [CS §6.4, §6.5]: conversations in every state on invented customers; needs the Sales customers.
   const csData = await seedCs();
+  // Operations samples [OPS]: the intake over everything the earlier seeds sent to Operations, a team, assignments.
+  const opsData = await seedOps();
   logger.info(
-    { attendance, requests, tasks, tickets, news, reports, salesData, h3a, h3b, h4, marketingData, sustainabilityData, csData },
+    { attendance, requests, tasks, tickets, news, reports, salesData, h3a, h3b, h4, marketingData, sustainabilityData, csData, opsRoles, opsData },
     'sample HR requests, tasks, tickets, news, reports and sales data',
   );
   return { adminEmail, adminPassword, sampleEmployees: hr.created, sampleLogins: hr.logins, samplePassword };

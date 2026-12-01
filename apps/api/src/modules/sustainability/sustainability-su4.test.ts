@@ -29,7 +29,7 @@ async function setup() {
     reem: await makeUser('reem@eayni.local', [{ role: 'employee' }, { role: 'department_manager', departmentId: String(sus._id) }], { departmentId: sus._id }),
     sara: await makeUser('sara@eayni.local', [{ role: 'employee' }], { departmentId: sus._id }),
     lama: await makeUser('lama@eayni.local', [{ role: 'employee' }], { departmentId: marketing._id }),
-    turki: await makeUser('turki@eayni.local', [{ role: 'employee' }], { departmentId: ops._id }),
+    turki: await makeUser('turki@eayni.local', [{ role: 'employee' }, { role: 'ops_staff' }], { departmentId: ops._id }), // «موظف التشغيل» (DECISIONS §28 Q11)
     ceo: await makeUser('ceo@eayni.local', [{ role: 'employee' }, { role: 'executive' }]),
     omar: await makeUser('omar@eayni.local', [{ role: 'employee' }], { departmentId: hr._id }),
   };

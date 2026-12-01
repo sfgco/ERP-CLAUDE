@@ -16,6 +16,7 @@ import {
   DEFAULT_MKT_SHARED_CALENDAR_DEPARTMENTS,
 } from './schemas/marketing';
 import { CS_ACTIVITY_KINDS, DEFAULT_CS_SHARE_POLICY, csSharePolicySchema, type CsSharePolicy, DEFAULT_CS_PLATFORMS, DEFAULT_CS_TRANSFER_DEPARTMENTS, DEFAULT_CS_TRANSFER_TOPICS, DEFAULT_LEAD_ENTITY_TYPES, EMPTY_CS_TARGETS, csTransferTopicsSchema, csTargetsSchema, csWorkingHoursSchema, type CsTargets, type CsWorkingHours } from './schemas/cs';
+import { opsCitiesSchema } from './schemas/ops';
 import { DEFAULT_SUS_REGIONS, DEFAULT_SUS_REVIEW_RECOMMENDATIONS, DEFAULT_SUS_SECTORS } from './schemas/sustainability';
 import { DEFAULT_QUOTE_REJECTION_REASONS } from './schemas/salesPricing';
 import {
@@ -52,7 +53,7 @@ export interface SettingDefinition<T = unknown> {
   key: string;
   labelAr: string;
   descriptionAr?: string;
-  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability' | 'cs';
+  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability' | 'cs' | 'ops';
   schema: z.ZodType<T>;
   default: T;
   /**
@@ -766,7 +767,7 @@ export const SETTING_DEFINITIONS = {
   'sustainability.regions': def({
     key: 'sustainability.regions',
     labelAr: 'المناطق',
-    descriptionAr: 'المناطق الإدارية للمملكة؛ تُستخدم في المبادرات والطلبات والأوزان والتطوع [SUS §6.1، §11، §12]',
+    descriptionAr: 'المناطق الإدارية للمملكة — قائمة واحدة للتنمية المستدامة والتشغيل [SUS §6.1، §11، §12، OPS §2.3 رابعاً؛ DECISIONS §28 Q5]',
     group: 'sustainability',
     schema: z.array(z.string().trim().min(1).max(60)).min(1).max(40),
     default: DEFAULT_SUS_REGIONS,
@@ -904,6 +905,48 @@ export const SETTING_DEFINITIONS = {
     schema: z.number().int().min(1).max(5),
     default: 4,
     provisional: true,
+  }),
+  // ---- Operations [OPS; DECISIONS §28]
+  'ops.scheduleWithinBusinessDays': def({
+    key: 'ops.scheduleWithinBusinessDays',
+    labelAr: 'مهلة جدولة الطلب لدى التشغيل (أيام عمل)',
+    descriptionAr: '«يقوم التشغيل بجدولة الزيارة خلال 3 أيام عمل» [SAL §5.4]؛ تُطبق على كل مصدر (المبيعات، التنمية، خدمة العملاء) — مؤقت حتى اعتماد المالك (DECISIONS §28 Q10)',
+    group: 'ops',
+    schema: z.number().int().min(1).max(60).nullable(),
+    default: 3 as number | null,
+    provisional: true,
+  }),
+  'ops.lateGraceHours': def({
+    key: 'ops.lateGraceHours',
+    labelAr: 'مهلة السماح بعد يوم الزيارة قبل اعتبارها متأخرة (ساعات)',
+    descriptionAr: 'فارغة = لا تُعد الزيارة متأخرة بعد يومها حتى يحدد المالك القيمة؛ لا شيء يتأخر على قاعدة فارغة (DECISIONS §28 Q10)',
+    group: 'ops',
+    schema: z.number().int().min(0).max(720).nullable(),
+    default: null as number | null,
+  }),
+  'ops.visitReminderMinutes': def({
+    key: 'ops.visitReminderMinutes',
+    labelAr: 'التذكير قبل موعد الزيارة (دقائق)',
+    descriptionAr: 'فارغة = يُستخدم إعداد تذكيرات التقويم (DECISIONS §28 Q10)',
+    group: 'ops',
+    schema: z.array(z.number().int().min(5).max(10080)).max(5).nullable(),
+    default: null as number[] | null,
+  }),
+  'ops.cities': def({
+    key: 'ops.cities',
+    labelAr: 'المدن والمحافظات لكل منطقة',
+    descriptionAr: 'المدن التي تعمل فيها الجمعية لكل منطقة إدارية [OPS §2.3 رابعاً]؛ فارغة حتى يحددها المالك ويُقبل النص الحر حتى ذلك الحين (DECISIONS §28 Q5)',
+    group: 'ops',
+    schema: opsCitiesSchema,
+    default: {} as Record<string, string[]>,
+  }),
+  'ops.requireLocation': def({
+    key: 'ops.requireLocation',
+    labelAr: 'اشتراط تحديد الموقع لبدء الزيارة وإنهائها',
+    descriptionAr: 'معطّل: إن رفض الموظف إذن الموقع تُسجل الزيارة مع «لم يُسمح بتحديد الموقع» (DECISIONS §28 Q6)',
+    group: 'ops',
+    schema: z.boolean(),
+    default: false,
   }),
   'documents.expiryAlertOffsetsDays': def({
     key: 'documents.expiryAlertOffsetsDays',

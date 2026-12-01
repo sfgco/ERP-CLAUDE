@@ -17,6 +17,8 @@ interface Props {
   className?: string;
   /** Marketing material only [MKT §15.6]: also accept video; the server checks who may upload it and the size limit. */
   allowVideo?: boolean;
+  /** Field photos [OPS §2.4, §7]: images only, and the phone opens its rear camera directly. */
+  camera?: boolean;
 }
 
 /** Browser → storage directly through a presigned URL, then confirm (CLAUDE.md "Files"). */
@@ -50,7 +52,7 @@ export async function uploadFile(
   return { attachmentId: pre.attachmentId, fileName: file.name };
 }
 
-export function FileUploader({ onUploaded, label, className, ...opts }: Props) {
+export function FileUploader({ onUploaded, label, className, camera, ...opts }: Props) {
   const { t } = useTranslation();
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -76,7 +78,8 @@ export function FileUploader({ onUploaded, label, className, ...opts }: Props) {
         ref={ref}
         type="file"
         className="hidden"
-        accept={[...ALLOWED_MIME_TYPES, ...(opts.allowVideo ? VIDEO_MIME_TYPES : [])].join(',')}
+        accept={camera ? ALLOWED_MIME_TYPES.filter((m) => m.startsWith('image/')).join(',') : [...ALLOWED_MIME_TYPES, ...(opts.allowVideo ? VIDEO_MIME_TYPES : [])].join(',')}
+        {...(camera ? { capture: 'environment' as const } : {})}
         onChange={(e) => pick(e.target.files?.[0])}
       />
       <button

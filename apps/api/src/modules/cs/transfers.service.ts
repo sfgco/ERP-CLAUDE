@@ -13,6 +13,7 @@ import {
   type CsTransferState,
   type ListCsTransfersQuery,
   type NotificationType,
+  opsStageRelations,
 } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
@@ -28,6 +29,7 @@ import { withTransaction } from '../../db';
 import { csCustomerCards } from '../crm/service';
 import { OID, csAgents, csDepartmentId, csManagerUserIds, dayEnd, dayStart, departmentCodeOf, departmentIdOf, eventsOf, isWide, logEvent, managersOf, membersOf, perm, userNames } from './access';
 import { moveConversation } from './conversations.service';
+import { opsDeskUserIds, opsManagerUserIds } from '../ops/people';
 import { CsConversation, CsTransfer } from './model';
 import { CS_TRANSFER_WORKFLOW } from './workflows';
 
@@ -66,8 +68,15 @@ export async function transferDepartments(): Promise<string[]> {
 export async function transferReach(req: AuthedRequest): Promise<Reach> {
   const dept = await csDepartmentId();
   const [v, e, a, code, targets] = await Promise.all([perm(req, RESOURCE, 'view'), perm(req, RESOURCE, 'edit'), perm(req, RESOURCE, 'approve'), departmentCodeOf(req), transferDepartments()]);
-  const receiving = code && targets.includes(code) ? code : null;
-  return { view: isWide(v, dept), agent: isWide(e, dept), manager: isWide(a, dept), receiving, receivingManager: !!receiving && req.auth.roleCodes.includes('department_manager') };
+  let receiving = code && targets.includes(code) ? code : null;
+  let receivingManager = !!receiving && req.auth.roleCodes.includes('department_manager');
+  // O1 [OPS §7, DECISIONS §28 Q11]: in Operations the desk receives transfers («موظف التشغيل», «مدير التشغيل»), not field
+  // staff; an `ops_staff` holder outside the department receives them too.
+  const ops = opsStageRelations(req.auth.roleCodes);
+  if (receiving === 'ops' && !ops.includes('ops_staff')) receiving = null;
+  if (!receiving && targets.includes('ops') && ops.includes('ops_staff')) receiving = 'ops';
+  if (receiving === 'ops') receivingManager = ops.includes('ops_manager');
+  return { view: isWide(v, dept), agent: isWide(e, dept), manager: isWide(a, dept), receiving, receivingManager };
 }
 /** What the caller may see: everything for Customer Service and the executive, its own queue for a receiving department. */
 function visibility(r: Reach, view: 'cs' | 'incoming' | 'any'): Record<string, unknown> | null {
@@ -106,7 +115,7 @@ function relations(req: AuthedRequest, t: Row, r: Reach): string[] {
 // Cards and lists
 // ------------------------------------------------------------------------------------------------
 const overdueOf = (t: Row, now = new Date()) => (CS_PENDING_TRANSFER_STATES as readonly string[]).includes(t.state) && !!t.targetDate && dayEnd(t.targetDate) < now;
-async function cards(rows: Row[], side: 'cs' | 'receiving') {
+export async function cards(rows: Row[], side: 'cs' | 'receiving') {
   const [customers, people] = await Promise.all([csCustomerCards(rows.map((t) => t.customerId)), userNames(rows.flatMap((t) => [t.followUpUserId, t.assigneeUserId, t.createdByUserId]))]);
   const now = new Date();
   return rows.map((t) => {
@@ -204,7 +213,7 @@ export async function transfersMeta(req: AuthedRequest) {
 export async function receivingStaff(req: AuthedRequest) {
   const r = await transferReach(req);
   if (!r.receiving) throw forbidden();
-  const ids = await membersOf(r.receiving);
+  const ids = await receivingMembers(r.receiving);
   const rows = await User.find({ _id: { $in: ids }, status: 'active', deletedAt: null }).select('displayNameAr').sort({ displayNameAr: 1 }).lean();
   return { items: rows.map((u) => ({ userId: String(u._id), fullNameAr: u.displayNameAr })) };
 }
@@ -215,7 +224,10 @@ export async function receivingStaff(req: AuthedRequest) {
 async function tell(type: NotificationType, userIds: string[], t: { _id: unknown; number: string; topic: string }, text?: string, skip?: string) {
   await notify({ userIds: [...new Set(userIds)].filter((u) => u && u !== skip), type, bodyAr: `${t.number} — ${t.topic}${text ? `: ${text}` : ''}`, link: `${PATH}/${t._id}`, data: { id: String(t._id) } });
 }
-const departmentPeople = async (code: string) => [...new Set([...(await membersOf(code)), ...(await managersOf(code))])];
+/** The people of a receiving department; for Operations, its desk (DECISIONS §28 Q11). */
+const receivingMembers = (code: string) => (code === 'ops' ? opsDeskUserIds() : membersOf(code));
+const receivingManagers = (code: string) => (code === 'ops' ? opsManagerUserIds() : managersOf(code));
+const departmentPeople = async (code: string) => [...new Set([...(await receivingMembers(code)), ...(await receivingManagers(code))])];
 
 export async function createTransfer(req: AuthedRequest, conversationId: string, input: CreateCsTransferInput) {
   const r = await transferReach(req);
@@ -388,7 +400,7 @@ export async function transferAction(req: AuthedRequest, id: string, input: CsTr
 
   // §6.12 «إشعارات تلقائية عند التحويل والتحديث»
   const followers = [String(t.followUpUserId)];
-  const handlers = t.assigneeUserId || set.assigneeUserId ? [String(t.assigneeUserId ?? set.assigneeUserId), ...(await managersOf(t.toDepartmentCode))] : await departmentPeople(t.toDepartmentCode);
+  const handlers = t.assigneeUserId || set.assigneeUserId ? [String(t.assigneeUserId ?? set.assigneeUserId), ...(await receivingManagers(t.toDepartmentCode))] : await departmentPeople(t.toDepartmentCode);
   if (code === 'complete') await tell('cs.transfer.result', followers, t, input.result?.trim(), me);
   else if (code === 'return_misrouted') await tell('cs.transfer.returned', [...followers, ...(await csManagerUserIds())], t, reason, me);
   else if (code === 'send_back') await tell('cs.transfer.sent_back', handlers, t, reason, me);
@@ -417,7 +429,7 @@ export async function assignTransfer(req: AuthedRequest, id: string, assigneeUse
   if (!rel.includes('receiving_staff')) throw forbidden('إسناد الطلب للقسم المستلم');
   if (!(CS_PENDING_TRANSFER_STATES as readonly string[]).includes(t.state)) throw badRequest('الطلب ليس لدى القسم الآن');
   if (!rel.includes('receiving_manager') && !(assigneeUserId === me && !t.assigneeUserId)) throw forbidden('إسناد الطلبات لمدير القسم؛ يمكنك استلام طلب غير مسند');
-  if (!(await membersOf(t.toDepartmentCode)).includes(assigneeUserId)) throw badRequest('الموظف ليس من القسم المستلم', [{ path: 'assigneeUserId', message: 'اختر من موظفي القسم' }]);
+  if (!(await receivingMembers(t.toDepartmentCode)).includes(assigneeUserId)) throw badRequest('الموظف ليس من القسم المستلم', [{ path: 'assigneeUserId', message: 'اختر من موظفي القسم' }]);
   const previous = t.assigneeUserId ? String(t.assigneeUserId) : null;
   if (previous === assigneeUserId) return getTransfer(req, id);
   const names = await userNames([previous, assigneeUserId]);
@@ -446,7 +458,7 @@ export async function runTransferOverdueJob(now = new Date()): Promise<{ overdue
     overdue += 1;
     await logEvent(null, { recordType: 'transfer', recordId: t._id, type: 'overdue', note: t.targetDate ?? undefined });
     await publish({ type: 'cs.transfer.overdue', aggregateType: RECORD, aggregateId: String(t._id), payload: { id: String(t._id), number: t.number, toDepartment: t.toDepartmentCode, targetDate: t.targetDate } });
-    await tell('cs.transfer.overdue', [String(t.followUpUserId), ...managers, ...(await managersOf(t.toDepartmentCode)), ...(t.assigneeUserId ? [String(t.assigneeUserId)] : [])], t as never, deptName(t.toDepartmentCode));
+    await tell('cs.transfer.overdue', [String(t.followUpUserId), ...managers, ...(await receivingManagers(t.toDepartmentCode)), ...(t.assigneeUserId ? [String(t.assigneeUserId)] : [])], t as never, deptName(t.toDepartmentCode));
   }
   return { overdue };
 }
