@@ -187,7 +187,8 @@ export const CsShareLog = model('CsShareLog', shareLogSchema);
  */
 const inactivitySchema = new Schema(
   {
-    customerId: { type: oid, ref: 'Customer', required: true, index: true },
+    // Indexed by the partial unique index below (one open spell per customer).
+    customerId: { type: oid, ref: 'Customer', required: true },
     lastActivityAt: { type: Date, required: true },
     lastActivityKind: String,
     flaggedAt: { type: Date, required: true, index: true },
