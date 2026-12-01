@@ -5,6 +5,8 @@ import { get } from '@/lib/api';
 import { Card, EmptyState, PageHeader, QueryError, Spinner } from '@/shared/ui';
 import { type ConversationCard } from './_data';
 import { ConversationItem, Stat } from './_ui';
+import { useCsMeta } from './_data';
+import { SandboxBox } from './ManagementPages';
 
 interface Home {
   counts: Record<'myOpen' | 'unassigned' | 'new' | 'awaitingReply' | 'transferred' | 'overdue' | 'completed', number>;
@@ -17,6 +19,7 @@ interface Home {
 export function CsHomePage() {
   const { t } = useTranslation();
   const q = useQuery({ queryKey: ['cs', 'home'], queryFn: () => get<Home>('/cs/home') });
+  const meta = useCsMeta();
   const d = q.data;
   return (
     <>
@@ -63,6 +66,7 @@ export function CsHomePage() {
                   ))}
                 </ul>
               </Card>
+              {meta.data?.sandbox && <SandboxBox />}
               <Card title={t('cs.home.byChannel')}>
                 <ul className="divide-y divide-slate-100 text-sm">
                   {d.byChannel.map((x) => (

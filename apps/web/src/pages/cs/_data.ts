@@ -15,6 +15,8 @@ export interface CsMeta {
   channels: { channel: string; labelAr: string; connected: boolean; adapters: string[] }[];
   leadEntityTypes: string[];
   segments: { code: string; labelAr: string }[];
+  marketing: boolean;
+  sandbox: boolean;
   can: Record<'viewConversations' | 'createConversation' | 'assign' | 'viewCustomers' | 'createCustomer' | 'editLists', boolean> & Record<string, boolean>;
 }
 export const useCsMeta = () => useQuery({ queryKey: ['cs', 'meta'], queryFn: () => get<CsMeta>('/cs/meta'), staleTime: 5 * 60_000 });

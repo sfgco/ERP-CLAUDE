@@ -59,6 +59,7 @@ import { CsSettingsPage } from './pages/cs/CsSettingsPage';
 import { IncomingTransfersPage, TransferPage, TransfersPage } from './pages/cs/TransfersPages';
 import { CsLeadsPage } from './pages/cs/LeadsPage';
 import { ShareLogPage, SharePolicyPage } from './pages/cs/SharePages';
+import { CsDashboardPage, CsKpiPage, CsReportsPage, InactivePage, ReactivationPage, ReactivationsPage } from './pages/cs/ManagementPages';
 import { RequestsPage } from './pages/sales/requests/RequestsPage';
 import { NewRequestPage } from './pages/sales/requests/NewRequestPage';
 import { RequestDetailPage as SalesRequestDetailPage } from './pages/sales/requests/RequestDetailPage';
@@ -537,6 +538,7 @@ export const router = createBrowserRouter([
                   { path: '/cs/individuals', element: <CsCustomersKindPage kind="individual" /> },
                   { path: '/cs/organizations', element: <CsCustomersKindPage kind="organization" /> },
                   { path: '/cs/share-log', element: <ShareLogPage /> },
+                  { path: '/cs/inactive', element: <InactivePage /> },
                 ],
               },
               {
@@ -548,6 +550,21 @@ export const router = createBrowserRouter([
               { path: '/incoming/cs', element: <IncomingTransfersPage /> },
               // The policy page: Customer Service reads it, the executive and the system admin change it — the API decides.
               { path: '/cs/share-policy', element: <SharePolicyPage /> },
+              // C4 [CS §6.2]: reactivation requests — Customer Service follows them, Marketing answers them; the API decides.
+              { path: '/cs/reactivation', element: <ReactivationsPage /> },
+              { path: '/cs/reactivation/:id', element: <ReactivationPage /> },
+              {
+                element: <RequirePermission resource="cs.dashboard" action="view" />,
+                children: [{ path: '/cs/dashboard', element: <CsDashboardPage /> }],
+              },
+              {
+                element: <RequirePermission resource="cs.kpi" action="view" />,
+                children: [{ path: '/cs/kpi', element: <CsKpiPage /> }],
+              },
+              {
+                element: <RequirePermission resource="cs.reports" action="export" />,
+                children: [{ path: '/cs/reports', element: <CsReportsPage /> }],
+              },
               {
                 element: <RequirePermission resource="cs.transfers" action="view" />,
                 children: [{ path: '/cs/transfers', element: <TransfersPage /> }],

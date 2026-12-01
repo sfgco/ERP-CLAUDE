@@ -1,6 +1,6 @@
 # Customer Service [CS] — demo walk
 
-Slices (docs/CS_PLAN.md §9; the spec has no phases of its own): **C1** الصندوق الموحد والمحادثات · **C2** التحويل إلى الأقسام والعملاء المحتملون · **C3** ملف العميل وإتاحة البيانات · **C4** لوحة التحكم والمؤشرات والتقارير والعملاء غير النشطين. Built on the branches `cs-c1` … `cs-c4`; **not merged** until the owner walks all four (DECISIONS §27).
+Slices (docs/CS_PLAN.md §9; the spec has no phases of its own): **C1** الصندوق الموحد والمحادثات · **C2** التحويل إلى الأقسام والعملاء المحتملون · **C3** ملف العميل وإتاحة البيانات · **C4** لوحة التحكم والمؤشرات والتقارير والعملاء غير النشطين. Built on the branches `cs-c1` … `cs-c4`; **not merged** until the owner walks all four (DECISIONS §27). Steps 1–10 are C1, 11–18 C2, 19–24 C3, 25–30 C4.
 
 **Not checked in a browser:** the owner asked that his browser is not driven; every step below rests on the API tests and the source tests until he walks it.
 
@@ -21,6 +21,7 @@ Sample logins (password `Sample12345!`, sample data only; **every customer name 
 | `khalid@eayni.local` | مدير التشغيل | C2: «الوارد من خدمة العملاء» — assigns, records results, returns what is not Operations' |
 | `rashed@eayni.local` | موظف التشغيل | C2: the same queue; takes a transfer, asks Customer Service a question |
 | `ahmed@eayni.local` | مدير التنمية المستدامة | C2: «العملاء المحتملون» of «التنمية» — the lead from the website |
+| `lama@eayni.local` | مديرة التسويق | C4: «طلبات إعادة التنشيط» — answers Customer Service's request with a campaign |
 
 ## Walk — C1 (about 10 minutes)
 
@@ -54,3 +55,12 @@ Sample logins (password `Sample12345!`, sample data only; **every customer name 
 22. **Share log** — «سجل الاطلاع والإرسال» `/cs/share-log`: the views from steps 20–21, the download and the sends, with masked recipients. arwa sees only her own rows.
 23. **Policy** — «سياسة إتاحة البيانات» `/cs/share-policy`: munira reads it («تعدّلها الإدارة التنفيذية أو مدير النظام»). abdullah changes «آخر فاتورة وحالتها» to «المدير فقط» and saves; arwa's file view loses the invoice section and lists it under «بيانات غير متاحة لك». Put it back afterwards.
 24. **Email from a conversation** — on a conversation → «إرسال بريد»: to, cc, subject, text, files of the conversation only. The message appears in the thread; «فتح في البريد», then «أُرسلت خارج النظام» marks it sent. The sample has one draft on the email conversation.
+
+## Walk — C4 (about 10 minutes)
+
+25. **Dashboard** — munira → «لوحة خدمة العملاء» `/cs/dashboard`: the twelve cards of §6.10 for the month (switch the month at the top). Every card opens its list with the same count. «الطلبات المتأخرة» says «لم تُحدد المدة المستهدفة»; «رضا العملاء» is the average of the month's ratings. The KPI table follows.
+26. **KPIs and targets** — «مؤشرات الأداء والمستهدفات» `/cs/kpi`: the ten KPIs of §6.11 with actual, target and status; «نسبة الطلبات المغلقة ضمن المدة المستهدفة» says «لم تُحدد المدة المستهدفة» until the target times exist. Set a target; change it — a reason is required — and «سجل المستهدفات» keeps both versions. The sample has one target marked «بيانات تجريبية».
+27. **Reports** — «تقارير خدمة العملاء» `/cs/reports`: nine reports; pick fields, period, channel, type or agent; «معاينة», «تصدير Excel», «صفحة للطباعة (PDF)». arwa has no reports menu.
+28. **Inactive customers** — «العملاء غير النشطين» `/cs/inactive`: the two sample files with no activity for more than 60 days (the explanation of what counts as activity is on top). «أُعيد تنشيطهم» lists customers whose activity returned. munira → «طلب حملة إعادة تنشيط من التسويق» with a note.
+29. **Marketing answers** — lama → «طلبات إعادة التنشيط» `/cs/reactivation`: the sample request and munira's; the customers' names and segments, no phone or email. «رقم الحملة» (optional, one of Marketing's campaigns, e.g. a sample `CMP-…`) and the reply → munira is told; the request is «ردّ التسويق».
+30. **Sandbox channel** — munira's home page `/cs` has «قناة تجريبية» (not in production): a name, a phone and a text → «فُتحت محادثة جديدة بلا موظف مسؤول»; sending again with the same phone adds to it. The channel badges in the inbox still say «إدخال يدوي — لم يُربط بعد».

@@ -4,6 +4,8 @@ Rule: nothing is dropped silently. A row that is not built yet names its slice o
 
 Status legend: ✅ built · 🟡 built in part, the row says what is missing · 🔜 planned slice · ⏸ waits for an owner answer or another module.
 
+**Status after C4 (2026-12-01, branch `cs-c4`, not merged):** all 190 rows are filled — ✅ 167, 🟡 14, ⏸ 9, 🔜 0. The dashboard, the ten KPIs with target versions, the nine reports, inactive customers and the reactivation request to Marketing, and the sandbox channel are built and tested by the API suite. What waits is named in its row: the customer app (registration, collection requests, routing, weighing, points and rewards, automatic certificates, in-app rating — Q4), the company portal (Q5), real channel providers (Q1), the owner's target times (Q6) and the screens' walk in a browser.
+
 **Status after C3 (2026-12-01, branch `cs-c3`, not merged):** the customer file with the data Sales, Finance and Sustainability allow under the share policy, downloads and sends with the append-only share log, the policy page for the executive and the admin, the individuals and organizations pages with segment and contact persons, and email composed from a conversation are built and tested by the API suite; screens not checked in a browser.
 
 **Status after C2 (2026-12-01, branch `cs-c2`, not merged):** transfers to the six departments with a thin stage in each one's «الوارد من خدمة العملاء», the result coming back to the conversation, returns as not their own (first-time-right), late transfers, and leads opened from a conversation with the §6.8 fields are built and tested by the API suite; screens not checked in a browser.
@@ -22,18 +24,18 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §6.2 | آلية العمل — 1. تسجيل العميل في التطبيق والتحقق من رقم الجوال والعنوان والموقع الجغرافي. |  |  | 🔜 after C4 — waits for the customer-app decision (Q4) |
-| §6.2 | آلية العمل — 2. استقبال طلب الجمع وتحديد نوع المادة والكمية التقديرية والموعد المفضل. |  |  | 🔜 after C4 — waits for the customer-app decision (Q4) |
-| §6.2 | آلية العمل — 3. تحويل الطلب آلياً إلى أقرب مندوب أو مسار جمع متاح وفق التغطية التشغيلية. |  |  | 🔜 after C4 — waits for the customer-app decision (Q4) |
-| §6.2 | آلية العمل — 4. تنفيذ عملية الاستلام ووزن المواد وتوثيقها بالصور عبر التطبيق. |  |  | 🔜 after C4 — waits for the customer-app decision (Q4) |
-| §6.2 | آلية العمل — 5. احتساب النقاط أو المكافأة المالية آلياً وفق السياسة المعتمدة وإشعار العميل. |  |  | 🔜 after C4 — waits for the customer-app decision (Q4) |
-| §6.2 | آلية العمل — 6. إتاحة تقييم الخدمة للعميل. |  |  | 🔜 after C4 — waits for the customer-app decision (Q4) |
-| §6.2 | آلية العمل — 7. متابعة العملاء غير النشطين وإرسال حملات لإعادة تنشيطهم بالتنسيق مع التسويق. |  |  | 🔜 C4 |
+| §6.2 | آلية العمل — 1. تسجيل العميل في التطبيق والتحقق من رقم الجوال والعنوان والموقع الجغرافي. |  |  | ⏸ waits for the customer-app decision (Q4) |
+| §6.2 | آلية العمل — 2. استقبال طلب الجمع وتحديد نوع المادة والكمية التقديرية والموعد المفضل. |  |  | ⏸ waits for the customer-app decision (Q4) |
+| §6.2 | آلية العمل — 3. تحويل الطلب آلياً إلى أقرب مندوب أو مسار جمع متاح وفق التغطية التشغيلية. |  |  | ⏸ waits for the customer-app decision (Q4) |
+| §6.2 | آلية العمل — 4. تنفيذ عملية الاستلام ووزن المواد وتوثيقها بالصور عبر التطبيق. |  |  | ⏸ waits for the customer-app decision (Q4) |
+| §6.2 | آلية العمل — 5. احتساب النقاط أو المكافأة المالية آلياً وفق السياسة المعتمدة وإشعار العميل. |  |  | ⏸ waits for the customer-app decision (Q4) |
+| §6.2 | آلية العمل — 6. إتاحة تقييم الخدمة للعميل. |  |  | ⏸ waits for the customer-app decision (Q4) |
+| §6.2 | آلية العمل — 7. متابعة العملاء غير النشطين وإرسال حملات لإعادة تنشيطهم بالتنسيق مع التسويق. | `/cs/inactive` (daily scan `cs.customers.inactivity`) and «طلب حملة إعادة تنشيط من التسويق» → `RAC-…` answered by Marketing with a campaign (`/cs/reactivation`); a customer active again closes the spell | `cs-c4.test.ts` «the manager asks Marketing for a reactivation campaign…» | ✅ C4 — app customers join when the app exists (Q4) |
 | §6.2 | المتطلبات — ملف موحد للعميل الفرد أو الشركة مرتبط بالتطبيق ونظام CRM. | One CRM customer file for an individual or an organization, opened by Customer Service or Sales (`csCustomerBase`, `/cs/customers/:id`); the app account link waits for the app | `cs-c1.test.ts` «search by phone…»; `cs-c3.test.ts` «the agent sees what the policy gives…» | 🟡 C3 — the link to the app account waits for the customer-app decision (Q4) |
 | §6.2 | المتطلبات — تصنيف العملاء حسب الشريحة والمنطقة والكمية المجمعة. | `segment` on the customer (the five MKT §2.2 segments, history row on change), region from the file, quantity = weights total on the file; filters on `/cs/individuals` and `/cs/organizations` | `cs-c3.test.ts` «two pages by kind with region and segment…» | ✅ C3 — quantity bands wait for the owner (Q16) |
-| §6.2 | المتطلبات — محرك احتساب نقاط ومكافآت قابل للتعديل حسب السياسة المعتمدة. |  |  | 🔜 after C4 — waits for the customer-app decision (Q4) |
-| §6.2 | المتطلبات — إصدار شهادات التدوير والأثر البيئي آلياً عند استيفاء الشروط. |  |  | 🔜 after C4 — waits for the customer-app decision (Q4) |
-| §6.2 | المتطلبات — تنبيه آلي بالعملاء غير النشطين لأكثر من 60 يوماً. |  |  | 🔜 C4 |
+| §6.2 | المتطلبات — محرك احتساب نقاط ومكافآت قابل للتعديل حسب السياسة المعتمدة. |  |  | ⏸ waits for the customer-app decision (Q4) |
+| §6.2 | المتطلبات — إصدار شهادات التدوير والأثر البيئي آلياً عند استيفاء الشروط. |  |  | ⏸ waits for the customer-app decision (Q4) |
+| §6.2 | المتطلبات — تنبيه آلي بالعملاء غير النشطين لأكثر من 60 يوماً. | `inactivity.service.ts` `runInactivityJob`: spells per customer («عميل نشط / متعاون»), `cs.inactiveAfterDays` (60), `cs.activityKinds` (provisional); managers told once per run | `cs-c4.test.ts` «a followed customer with no operational or commercial activity for 60 days…» | ✅ C4 |
 | §6.2 | المتطلبات — عرض سجل الطلبات والزيارات والأوزان والمكافآت الخاصة بالعميل. | Customer file sections «طلبات الجمع والزيارات وحالة الخدمة» and «الأوزان والكميات المسجلة» (Sales requests and Sustainability receipts, under the share policy) | `cs-c3.test.ts` «the agent sees what the policy gives agents…» | 🟡 C3 — rewards wait for the customer-app decision (Q4) |
 
 ## §6.3 إدارة عملاء الشركات والجهات
@@ -48,7 +50,7 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §6.3 | المتطلبات — إتاحة الاطلاع على الفواتير والشهادات والتقارير السابقة المسموح بمشاركتها. | `finance/share.ts` last invoice (number, dates, total, collection state); certificates from Sales and Sustainability; files downloadable and sendable per policy | `cs-c3.test.ts` «the manager downloads and sends…» | ✅ C3 |
 | §6.3 | المتطلبات — متابعة الكميات والأوزان المجمعة من كل جهة. | Weights section: Sustainability receipts of the entity that shares the customer's party, totals by material, plus weights recorded on Sales requests | `cs-c3.test.ts` «the agent sees…» (420 kg of paper) | ✅ C3 |
 | §6.3 | المتطلبات — تسجيل الشكاوى والاستفسارات والملاحظات. | Conversations of type «شكوى / استفسار / اقتراح» on the organization's file (`CsConversation.customerId`); listed in the file `/cs/customers/:id` and in `/cs/inbox?customerId=` | `cs-c1.test.ts` «search by phone, number or name…» | ✅ C1 |
-| §6.3 | المتطلبات — إتاحة حساب أو بوابة للشركات لمتابعة الطلبات والفواتير والشهادات والتقارير. |  |  | 🔜 after C4 — waits for the company-portal decision (Q5) |
+| §6.3 | المتطلبات — إتاحة حساب أو بوابة للشركات لمتابعة الطلبات والفواتير والشهادات والتقارير. |  |  | ⏸ later slice by decision — company portal (Q5) |
 
 ## §6.4 ربط قنوات التواصل
 
@@ -204,44 +206,44 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §6.10 | تعرض لوحة التحكم مؤشرات خدمة العملاء: |  |  | 🔜 C4 |
-| §6.10 | إجمالي العملاء — عدد العملاء الأفراد والشركات |  |  | 🔜 C4 |
-| §6.10 | العملاء الجدد — عدد العملاء المسجلين خلال الفترة |  |  | 🔜 C4 |
-| §6.10 | الطلبات الواردة — عدد الطلبات من جميع القنوات |  |  | 🔜 C4 |
-| §6.10 | المحادثات المفتوحة — المحادثات التي لم تتم معالجتها |  |  | 🔜 C4 |
-| §6.10 | الشكاوى — عدد الشكاوى وحالاتها |  |  | 🔜 C4 |
-| §6.10 | الطلبات المحالة — الطلبات المحولة للأقسام الأخرى |  |  | 🔜 C4 |
-| §6.10 | الطلبات المتأخرة — الطلبات التي تجاوزت المدة المستهدفة |  |  | 🔜 C4 |
-| §6.10 | العملاء المحتملون — عدد Leads الواردة |  |  | 🔜 C4 |
-| §6.10 | تحويل العملاء المحتملين — عدد العملاء الذين تحولوا إلى فرص أو عملاء فعليين |  |  | 🔜 C4 |
-| §6.10 | العملاء غير النشطين — العملاء الذين تجاوزوا 60 يوماً دون نشاط |  |  | 🔜 C4 |
-| §6.10 | رضا العملاء — متوسط تقييم الخدمة |  |  | 🔜 C4 |
-| §6.10 | متوسط وقت الاستجابة — المدة بين وصول الطلب وأول رد |  |  | 🔜 C4 |
+| §6.10 | تعرض لوحة التحكم مؤشرات خدمة العملاء: | `/cs/dashboard` (`kpi.service.ts` `dashboard`): twelve cards for a chosen month, each opening the list it counts; the KPI table below | `cs-c4.test.ts` «the twelve dashboard cards of §6.10: each value equals the total of the list it opens» | ✅ C4 |
+| §6.10 | إجمالي العملاء — عدد العملاء الأفراد والشركات | Card «إجمالي العملاء» with individuals and organizations (all CRM files) | `cs-c4.test.ts` «the twelve dashboard cards…» | ✅ C4 |
+| §6.10 | العملاء الجدد — عدد العملاء المسجلين خلال الفترة | Files created in the month (all departments) | `cs-c4.test.ts` «the ten KPIs…» (`cs.new_customers`) | ✅ C4 |
+| §6.10 | الطلبات الواردة — عدد الطلبات من جميع القنوات | Conversations received in the month (`/cs/inbox?from&to`) | `cs-c4.test.ts` «the twelve dashboard cards…» (card = list) | ✅ C4 |
+| §6.10 | المحادثات المفتوحة — المحادثات التي لم تتم معالجتها | Open conversations (`/cs/inbox?open=true`) | `cs-c4.test.ts` «the twelve dashboard cards…» | ✅ C4 |
+| §6.10 | الشكاوى — عدد الشكاوى وحالاتها | Complaints in the month, with those open now | `cs-c4.test.ts` «the twelve dashboard cards…» | ✅ C4 |
+| §6.10 | الطلبات المحالة — الطلبات المحولة للأقسام الأخرى | Transfers in the month (`/cs/transfers?from&to`) | `cs-c4.test.ts` «the twelve dashboard cards…» | ✅ C4 |
+| §6.10 | الطلبات المتأخرة — الطلبات التي تجاوزت المدة المستهدفة | Open conversations past a response or resolution target; «لم تُحدد المدة المستهدفة» while the owner has not set them | `cs-c4.test.ts` «the twelve dashboard cards…»; `cs-c1.test.ts` «nothing is late while…» | ✅ C4 — targets empty until the owner's values (Q6) |
+| §6.10 | العملاء المحتملون — عدد Leads الواردة | Leads Customer Service referred in the month (`/cs/leads?from&to`) | `cs-c4.test.ts` «the twelve dashboard cards…» | ✅ C4 |
+| §6.10 | تحويل العملاء المحتملين — عدد العملاء الذين تحولوا إلى فرص أو عملاء فعليين | Referred leads that reached «فرصة قائمة» or «تم تحويله إلى عميل», with the percentage | `cs-c4.test.ts` «the twelve dashboard cards…» | ✅ C4 |
+| §6.10 | العملاء غير النشطين — العملاء الذين تجاوزوا 60 يوماً دون نشاط | Open inactivity spells (`/cs/inactive`) | `cs-c4.test.ts` «the twelve dashboard cards…» | ✅ C4 |
+| §6.10 | رضا العملاء — متوسط تقييم الخدمة | Average rating of the month (1–5); «لا توجد تقييمات في الفترة» when none | `cs-c4.test.ts` «the twelve dashboard cards…» | ✅ C4 — ratings recorded by the agent until a channel asks the customer (Q7) |
+| §6.10 | متوسط وقت الاستجابة — المدة بين وصول الطلب وأول رد | Average of first response − arrival, in working hours when set | `cs-c4.test.ts` «the ten KPIs…» (1 hour) | ✅ C4 |
 
 ## §6.11 مؤشرات الأداء (KPIs)
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §6.11 | متوسط زمن الاستجابة للعميل. |  |  | 🔜 C4 |
-| §6.11 | متوسط زمن إغلاق الشكوى أو الطلب. |  |  | 🔜 C4 |
-| §6.11 | نسبة الطلبات المغلقة ضمن المدة المستهدفة. |  |  | 🔜 C4 |
-| §6.11 | نسبة رضا العملاء. |  |  | 🔜 C4 |
-| §6.11 | عدد العملاء الجدد شهرياً. |  |  | 🔜 C4 |
-| §6.11 | عدد العملاء المحتملين المحولين للمبيعات والتنمية. |  |  | 🔜 C4 |
-| §6.11 | نسبة تحويل العملاء المحتملين إلى فرص فعلية. |  |  | 🔜 C4 |
-| §6.11 | عدد العملاء غير النشطين الذين تمت إعادة تنشيطهم. |  |  | 🔜 C4 |
-| §6.11 | عدد الشكاوى المتكررة. |  |  | 🔜 C4 |
-| §6.11 | نسبة الطلبات التي تم تحويلها للقسم الصحيح من أول مرة. |  |  | 🔜 C4 |
+| §6.11 | متوسط زمن الاستجابة للعميل. | `cs.response_time` (hours, lower is better) | `cs-c4.test.ts` «the ten KPIs…» | ✅ C4 |
+| §6.11 | متوسط زمن إغلاق الشكوى أو الطلب. | `cs.resolution_time`: arrival → «مكتمل», without the time waiting for the customer | `cs-c4.test.ts` «the ten KPIs…» | ✅ C4 |
+| §6.11 | نسبة الطلبات المغلقة ضمن المدة المستهدفة. | `cs.within_target`: completed on or before the resolution deadline ÷ completed with a target; «لم تُحدد المدة المستهدفة» while none is set | `cs-c4.test.ts` «the ten KPIs…» | ✅ C4 — needs the owner's target values (Q6) |
+| §6.11 | نسبة رضا العملاء. | `cs.satisfaction`: share of ratings at `cs.satisfiedFromScore` (4, provisional) or above | `cs-c4.test.ts` «the ten KPIs…» (50%) | ✅ C4 (threshold provisional, Q7) |
+| §6.11 | عدد العملاء الجدد شهرياً. | `cs.new_customers` | `cs-c4.test.ts` «the ten KPIs…» | ✅ C4 |
+| §6.11 | عدد العملاء المحتملين المحولين للمبيعات والتنمية. | `cs.leads_referred` (referred by the Customer Service department) | `cs-c4.test.ts` «the ten KPIs…» | ✅ C4 |
+| §6.11 | نسبة تحويل العملاء المحتملين إلى فرص فعلية. | `cs.lead_conversion` | `cs-c4.test.ts` «the ten KPIs…» | ✅ C4 |
+| §6.11 | عدد العملاء غير النشطين الذين تمت إعادة تنشيطهم. | `cs.reactivated`: spells closed in the month | `cs-c4.test.ts` «a followed customer…» (invoice reactivates) | ✅ C4 |
+| §6.11 | عدد الشكاوى المتكررة. | `cs.repeat_complaints`: complaints linked to an earlier complaint of the same customer (Q14) | `cs-c4.test.ts` «the ten KPIs…»; `cs-c1.test.ts` «a repeated complaint…» | ✅ C4 |
+| §6.11 | نسبة الطلبات التي تم تحويلها للقسم الصحيح من أول مرة. | `cs.first_time_right`: transfers not misrouted ÷ transfers (Q15) | `cs-c4.test.ts` «the ten KPIs…» (50%) | ✅ C4 |
 
 ## §6.12 الصلاحيات والمتطلبات التقنية
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §6.12 | الصلاحيات — مدير خدمة العملاء: إدارة الموظفين والمحادثات والطلبات والتقارير والتحويلات. | Role `cs_manager` (implied by managing the `cs` department): all conversations, assign / reassign, department settings (`cs.lists`) | `cs-c1.test.ts` «the holder or the manager changes a conversation…»; «nothing is late while…» (settings) | 🟡 C1 — reports C4, transfers C2 |
+| §6.12 | الصلاحيات — مدير خدمة العملاء: إدارة الموظفين والمحادثات والطلبات والتقارير والتحويلات. | Role `cs_manager`: all conversations, assignment, transfers, department settings, dashboard, KPI targets, reports, reactivation requests | `cs-c1.test.ts`; `cs-c2.test.ts`; `cs-c4.test.ts` | ✅ C1–C4 |
 | §6.12 | الصلاحيات — موظف خدمة العملاء: استقبال المحادثات والرد على العملاء وفتح الطلبات وتحويلها وفق الصلاحيات. | Role `cs_agent`: inbox, register, reply, take, transfer and refer leads on the conversations he holds | `cs-c1.test.ts`; `cs-c2.test.ts` | ✅ C1 + C2 |
 | §6.12 | الصلاحيات — الأقسام المستلمة: الاطلاع على الطلبات المحالة إليها وتحديث حالة المعالجة وإضافة النتيجة. | Members of a department in `cs.transferDepartments` see the transfers addressed to it (`/incoming/cs`), take or are assigned one, update the state, ask Customer Service, record the result or return it as not theirs; nothing of the conversation is served to them | `cs-c2.test.ts` «the receiving department sees only its own transfers…» | ✅ C2 |
-| §6.12 | الصلاحيات — الإدارة التنفيذية: الاطلاع على التقارير والمؤشرات حسب الصلاحية. |  |  | 🔜 C4 |
-| §6.12 | المتطلبات التقنية — ربط قنوات التواصل المتاحة عبر التكاملات الرسمية. | `channels.ts`: `ChannelAdapter` (verify, parseInbound, send), registry, `channelStatus`; `ingest` idempotent on the provider's message id. No adapter registered | `cs-c1.test.ts` «nothing is connected…»; `cs-notifications.test.ts` (no `registerChannelAdapter({` in shipped code) | 🟡 C1 seams — real integrations wait for providers (Q1) |
+| §6.12 | الصلاحيات — الإدارة التنفيذية: الاطلاع على التقارير والمؤشرات حسب الصلاحية. | `CS_EXECUTIVE_GRANTS`: dashboard, KPIs and reports (view, export), conversations, transfers, leads and customer files read-only | `cs-c4.test.ts` «the ten KPIs…» (executive 200, agent 403); «the nine reports…» | ✅ C4 |
+| §6.12 | المتطلبات التقنية — ربط قنوات التواصل المتاحة عبر التكاملات الرسمية. | `channels.ts`: `ChannelAdapter` (verify, parseInbound, send), registry, `channelStatus`; `ingest` idempotent on the provider's message id. No real adapter; a sandbox adapter outside production walks the path (`/cs/sandbox/inbound`) and never counts as connected | `cs-c1.test.ts` «nothing is connected…»; `cs-c4.test.ts` «outside production the sandbox channel…» | 🟡 C1 + C4 seams — real integrations wait for providers (Q1) |
 | §6.12 | المتطلبات التقنية — شاشة موحدة للمحادثات. | `/cs/inbox` | `cs-c1.test.ts` «members of the department…» | ✅ C1 |
 | §6.12 | المتطلبات التقنية — ملف موحد للعميل مرتبط بنظام CRM. | `/cs/customers/:id` on the one CRM file | `cs-c3.test.ts` | ✅ C3 |
 | §6.12 | المتطلبات التقنية — دعم البحث عن العميل وربط المحادثات السابقة. | `/cs/customers/search` (phone, customer number, name, contact person); inbox search through the file; «محادثات سابقة للعميل» on the conversation (by file or by phone) | `cs-c1.test.ts` «search by phone, number or name…»; «a repeated complaint…» | ✅ C1 |
@@ -250,7 +252,7 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §6.12 | المتطلبات التقنية — إشعارات تلقائية عند التحويل والتحديث والتأخير. | `cs.transfer.created / assigned / updated / result / returned / sent_back / overdue`, `cs.conversation.*_overdue` | `cs-notifications.test.ts`; `cs-c2.test.ts` «past its target date…» | ✅ C2 |
 | §6.12 | المتطلبات التقنية — تحديد صلاحيات مشاركة بيانات العملاء. | `cs.sharePolicy` + `/cs/share-policy` | `cs-c3.test.ts` «the policy is changed…» | ✅ C3 |
 | §6.12 | المتطلبات التقنية — حفظ سجل التواصل والتحويلات والإجراءات. | `CsMessage`, `CsEvent` (conversation and transfer), core stage log, audit on every write | `cs-c2.test.ts` «the whole route…» (seven stage-log rows, nine log entries) | ✅ C2 |
-| §6.12 | المتطلبات التقنية — دعم تصدير التقارير بصيغتي Excel وPDF. |  |  | 🔜 C4 |
+| §6.12 | المتطلبات التقنية — دعم تصدير التقارير بصيغتي Excel وPDF. | Nine resources `cs.report.*` on the core export builder (`/cs/reports`): preview, Excel, printable page for PDF | `cs-c4.test.ts` «the nine reports are registered on the export builder…» | ✅ C4 — PDF through the browser until the renderer exists (DECISIONS §1 item 11) |
 
 ## §6.13 المخرجات المطلوبة من قسم التقنية
 
@@ -265,4 +267,4 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §6.13 | 7. نظام تحويل الطلبات إلى الأقسام المختصة. | `/cs/transfers`, `/cs/transfers/:id`, «تحويل إلى قسم» on the conversation, `/incoming/cs` for the receiving departments | `cs-c2.test.ts` | ✅ C2 |
 | §6.13 | 8. نظام إدارة العملاء المحتملين وتحويلهم للمبيعات والتنمية. | «تسجيل عميل محتمل» on the conversation, `/cs/leads`; `/cs/refer-lead` stays | `cs-c2.test.ts` «the lead is the CRM record…» | ✅ C2 |
 | §6.13 | 9. نظام البريد الإلكتروني والاتصالات. | Calls on the conversation (C1); email composed from the conversation and documents sent from the file (C3) | `cs-c1.test.ts` «a call is logged…»; `cs-c3.test.ts` «an email from a conversation…» | ✅ C1 + C3 — mail provider not connected (Q1) |
-| §6.13 | 10. لوحة تحكم ومؤشرات أداء وتقارير خدمة العملاء. |  |  | 🔜 C4 |
+| §6.13 | 10. لوحة تحكم ومؤشرات أداء وتقارير خدمة العملاء. | `/cs/dashboard`, `/cs/kpi`, `/cs/reports` | `cs-c4.test.ts` | ✅ C4 |

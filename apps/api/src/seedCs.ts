@@ -9,7 +9,9 @@ import { CsConversation, CsTransfer } from './modules/cs/model';
 import { assignTransfer, createTransfer, transferAction } from './modules/cs/transfers.service';
 import { createLeadFromConversation } from './modules/cs/leads.service';
 import { emailFromConversation, setSegment } from './modules/cs/share.service';
-import { CsShareLog } from './modules/cs/model';
+import { CsInactivity, CsShareLog } from './modules/cs/model';
+import { createReactivation, runInactivityJob } from './modules/cs/inactivity.service';
+import { setTarget } from './modules/cs/kpi.service';
 import { createCustomer } from './modules/cs/service';
 
 /**
@@ -21,11 +23,12 @@ import { createCustomer } from './modules/cs/service';
  * People come from seedHr: the manager and two members of «خدمة العملاء». The block builds on the Sales sample customers
  * and is skipped when they are absent.
  */
-export async function seedCs(): Promise<{ conversations: number; customers: number; transfers: number; leads: number; segments: number; emails: number }> {
+export async function seedCs(): Promise<{ conversations: number; customers: number; transfers: number; leads: number; segments: number; emails: number; inactive: number; reactivation: number }> {
   const c1 = await seedC1();
   const c2 = await seedC2();
   const c3 = await seedC3();
-  return { ...c1, ...c2, ...c3 };
+  const c4 = await seedC4();
+  return { ...c1, ...c2, ...c3, ...c4 };
 }
 
 async function people(code: string) {
@@ -94,6 +97,29 @@ async function seedC2(): Promise<{ transfers: number; leads: number }> {
   const partnerLead = await open({ contact: { name: 'منسق تجريبي', phone: '0500000027', organizationName: 'جمعية تجريبية للحي' }, channel: 'website', type: 'lead', subject: 'جمعية تطلب مبادرة جمع', details: 'جمعية حي تطلب مبادرة لجمع الملابس.', receivedAt: ago(10) });
   await createLeadFromConversation(asAgent, partnerLead._id, { targetDepartment: 'sustainability', customerName: 'جمعية تجريبية للحي', contactName: 'منسق تجريبي', phone: '0500000027', region: 'المنطقة الشرقية', city: 'الخبر', entityType: 'جمعية', interest: 'مبادرة جمع ملابس' });
   return { transfers: await CsTransfer.countDocuments(), leads: 2 };
+}
+
+/**
+ * C4 [CS §6.2, §6.11]: one inactivity scan over the sample customers (two followed files are backdated so the list is not
+ * empty), a reactivation request to Marketing, and one KPI target as an example of a version. No target value is the
+ * owner's: the sample one is marked as sample data in its reason.
+ */
+async function seedC4(): Promise<{ inactive: number; reactivation: number }> {
+  const none = { inactive: 0, reactivation: 0 };
+  const cs = await people('cs');
+  if (!cs?.manager || (await CsInactivity.countDocuments())) return none;
+  const quiet = await Customer.find({ deletedAt: null, source: 'customer_service' }).sort({ createdAt: 1 }).limit(2).lean();
+  for (const c of quiet) await Customer.collection.updateOne({ _id: c._id }, { $set: { status: 'active', createdAt: new Date(Date.now() - 95 * 86_400_000) } });
+  const scan = await runInactivityJob();
+  const asManager = await reqOf(cs.manager);
+  let reactivation = 0;
+  if (scan.opened) {
+    await createReactivation(asManager, { note: 'عملاء لم يُسجل لهم نشاط منذ أكثر من شهرين — حملة تذكير بخدمات الجمع' }).catch(() => null);
+    reactivation = 1;
+  }
+  const period = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 7);
+  await setTarget(asManager, { kpiCode: 'cs.leads_referred', period, value: 10, reason: 'بيانات تجريبية' }).catch(() => null);
+  return { inactive: scan.opened, reactivation };
 }
 
 /** C3 [CS §6.2, §6.9; Q16]: segments on the files Customer Service opened, and an email drafted from a conversation. */

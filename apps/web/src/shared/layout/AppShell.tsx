@@ -63,6 +63,7 @@ import {
   Contact,
   ArrowLeftRight,
   History,
+  UserMinus,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
@@ -239,8 +240,14 @@ export function AppShell() {
     queryFn: () => get<{ receiving: string | null }>('/cs/transfers/meta'),
     staleTime: 5 * 60_000,
   });
+  const csMeta = useQuery({
+    queryKey: ['cs', 'meta'],
+    queryFn: () => get<{ marketing: boolean }>('/cs/meta'),
+    staleTime: 5 * 60_000,
+  });
   const csItems = [
     { to: '/cs', label: t('nav.csHome'), icon: Headphones, show: can('cs.conversations', 'view') },
+    { to: '/cs/dashboard', label: t('nav.csDashboard'), icon: Gauge, show: can('cs.dashboard', 'view') },
     { to: '/cs/inbox', label: t('nav.csInbox'), icon: Inbox, show: can('cs.conversations', 'view') },
     { to: '/cs/transfers', label: t('nav.csTransfers'), icon: ArrowLeftRight, show: can('cs.transfers', 'view') },
     { to: '/cs/leads', label: t('nav.csLeads'), icon: UserPlus, show: can('cs.leads', 'view') },
@@ -248,6 +255,11 @@ export function AppShell() {
     { to: '/cs/individuals', label: t('nav.csIndividuals'), icon: Users, show: can('cs.customers', 'view') },
     { to: '/cs/organizations', label: t('nav.csOrganizations'), icon: Building2, show: can('cs.customers', 'view') },
     { to: '/cs/share-log', label: t('nav.csShareLog'), icon: History, show: can('cs.customers', 'view') },
+    { to: '/cs/inactive', label: t('nav.csInactive'), icon: UserMinus, show: can('cs.customers', 'view') },
+    // «بالتنسيق مع التسويق» [CS §6.2 step 7]: Customer Service and the members of Marketing.
+    { to: '/cs/reactivation', label: t('nav.csReactivation'), icon: Megaphone, show: can('cs.reactivation', 'view') || !!csMeta.data?.marketing },
+    { to: '/cs/kpi', label: t('nav.csKpi'), icon: Target, show: can('cs.kpi', 'view') },
+    { to: '/cs/reports', label: t('nav.csReports'), icon: FileBarChart, show: can('cs.reports', 'export') },
     { to: '/cs/share-policy', label: t('nav.csSharePolicy'), icon: ShieldCheck, show: can('cs.customers', 'view') || can('settings', 'edit') },
     { to: '/cs/refer-lead', label: t('nav.referLead'), icon: Send, show: !!crmMeta.data?.canReferLeads && !can('crm.leads', 'view') },
     { to: '/cs/settings', label: t('nav.csSettings'), icon: Settings, show: can('cs.lists', 'view') },
