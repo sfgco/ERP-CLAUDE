@@ -49,6 +49,10 @@ export const NUMBER_PREFIXES = {
   susAgreement: 'MOU',
   susGrant: 'GRN',
   susVolunteering: 'VOL',
+  // Customer Service [CS §6.5, §6.7, §6.2; DECISIONS §27 Q19] — `CSR` is «بيع حاويات»
+  csConversation: 'CNV',
+  csTransfer: 'TRF',
+  csReactivation: 'RAC',
 } as const;
 export type NumberPrefixKey = keyof typeof NUMBER_PREFIXES;
 export const NUMBER_PATTERN = /^[A-Z]{2,5}-\d{4}-\d{5,}$/;

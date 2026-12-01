@@ -15,6 +15,7 @@ import {
   DEFAULT_MKT_PREP_STATUSES,
   DEFAULT_MKT_SHARED_CALENDAR_DEPARTMENTS,
 } from './schemas/marketing';
+import { DEFAULT_CS_PLATFORMS, EMPTY_CS_TARGETS, csTargetsSchema, csWorkingHoursSchema, type CsTargets, type CsWorkingHours } from './schemas/cs';
 import { DEFAULT_SUS_REGIONS, DEFAULT_SUS_REVIEW_RECOMMENDATIONS, DEFAULT_SUS_SECTORS } from './schemas/sustainability';
 import { DEFAULT_QUOTE_REJECTION_REASONS } from './schemas/salesPricing';
 import {
@@ -51,7 +52,7 @@ export interface SettingDefinition<T = unknown> {
   key: string;
   labelAr: string;
   descriptionAr?: string;
-  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability';
+  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability' | 'cs';
   schema: z.ZodType<T>;
   default: T;
   /**
@@ -803,6 +804,55 @@ export const SETTING_DEFINITIONS = {
     group: 'sustainability',
     schema: z.number().int().min(1).max(24),
     default: 6,
+  }),
+  'cs.platforms': def({
+    key: 'cs.platforms',
+    labelAr: 'منصات التواصل الاجتماعي',
+    descriptionAr: 'منصات التواصل الاجتماعي، مثل Instagram وX وSnapchat [CS §6.4]؛ يضيف مدير خدمة العملاء غيرها',
+    group: 'cs',
+    schema: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
+    default: DEFAULT_CS_PLATFORMS,
+  }),
+  'cs.responseTargetMinutes': def({
+    key: 'cs.responseTargetMinutes',
+    labelAr: 'المدة المستهدفة للرد الأول حسب الأولوية (دقائق)',
+    descriptionAr: 'المدة بين وصول الطلب وأول رد [CS §6.10]؛ تبقى فارغة حتى يحددها المالك، ولا تُحتسب أي محادثة متأخرة قبل ذلك (DECISIONS §27 Q6)',
+    group: 'cs',
+    schema: csTargetsSchema,
+    default: EMPTY_CS_TARGETS as CsTargets,
+  }),
+  'cs.resolutionTargetMinutes': def({
+    key: 'cs.resolutionTargetMinutes',
+    labelAr: 'المدة المستهدفة لمعالجة الطلب حسب الأولوية (دقائق)',
+    descriptionAr: 'الطلبات التي تجاوزت المدة المستهدفة [CS §6.10، §6.11]؛ تبقى فارغة حتى يحددها المالك (DECISIONS §27 Q6)',
+    group: 'cs',
+    schema: csTargetsSchema,
+    default: EMPTY_CS_TARGETS as CsTargets,
+  }),
+  'cs.workingHours': def({
+    key: 'cs.workingHours',
+    labelAr: 'ساعات عمل خدمة العملاء',
+    descriptionAr: 'تُحتسب المدد المستهدفة داخل ساعات العمل بتوقيت الرياض؛ فارغة = الاحتساب بالوقت التقويمي (DECISIONS §27 Q6)',
+    group: 'cs',
+    schema: csWorkingHoursSchema,
+    default: null as CsWorkingHours,
+  }),
+  'cs.repeatComplaintDays': def({
+    key: 'cs.repeatComplaintDays',
+    labelAr: 'نافذة اقتراح الشكاوى السابقة (أيام)',
+    descriptionAr: 'عند تسجيل شكوى تُعرض شكاوى العميل نفسه خلال هذه المدة لربطها كشكوى متكررة [CS §6.11]؛ فارغة = تُعرض كل شكاواه السابقة (DECISIONS §27 Q14)',
+    group: 'cs',
+    schema: z.number().int().min(1).max(3650).nullable(),
+    default: null as number | null,
+  }),
+  'cs.satisfiedFromScore': def({
+    key: 'cs.satisfiedFromScore',
+    labelAr: 'أدنى تقييم يُعد رضا (من 5)',
+    descriptionAr: 'نسبة رضا العملاء = نسبة التقييمات من هذه الدرجة فأعلى [CS §6.11]؛ مؤقت حتى اعتماد المالك (DECISIONS §27 Q7)',
+    group: 'cs',
+    schema: z.number().int().min(1).max(5),
+    default: 4,
+    provisional: true,
   }),
   'documents.expiryAlertOffsetsDays': def({
     key: 'documents.expiryAlertOffsetsDays',

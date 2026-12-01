@@ -1405,3 +1405,133 @@ export async function convertLead(
   }
   return { ...(await getLead(req, id)), customerId };
 }
+
+// ------------------------------------------------------------------------------------------------
+// Customer Service reads and creates customer files [CS §6.4, §6.6; DECISIONS §27 Q9]
+// ------------------------------------------------------------------------------------------------
+/**
+ * The base card of a customer file as Customer Service sees it. These functions are called by `modules/cs` only, after
+ * its own permission check: a Sales rep's reach (`customerScopeFilter`) does not apply to them, and they return nothing
+ * beyond the basic data and the means of contact [CS §6.6 «بيانات العميل الأساسية ووسائل التواصل»].
+ */
+export interface CsCustomerCard {
+  _id: string;
+  number: string;
+  kind: string;
+  nameAr: string;
+  phone: string | null;
+  email: string | null;
+  region: string | null;
+  city: string | null;
+  status: string;
+  ownerName: string;
+  departmentId: string;
+  createdAt: Date;
+}
+async function csCards(rows: CustomerDoc[] | Record<string, unknown>[]): Promise<CsCustomerCard[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const list = rows as any[];
+  const names = await userNames(list.map((c) => c.ownerUserId));
+  return list.map((c) => ({
+    _id: String(c._id),
+    number: c.number,
+    kind: c.kind,
+    nameAr: c.nameAr,
+    phone: c.phone ?? null,
+    email: c.email ?? null,
+    region: c.region ?? null,
+    city: c.city ?? null,
+    status: c.status,
+    ownerName: names.get(String(c.ownerUserId)) ?? '',
+    departmentId: String(c.departmentId),
+    createdAt: c.createdAt,
+  }));
+}
+/** «يبحث الموظف عن العميل برقم الجوال أو رقم العميل أو اسم الجهة» [CS §6.6]. */
+export async function csSearchCustomers(q: string, kind?: string): Promise<CsCustomerCard[]> {
+  const or: Record<string, unknown>[] = [{ number: q.toUpperCase() }, { nameAr: arabicSearchRegex(q) }];
+  const d = digits(q);
+  if (d && d.length >= 4) or.push({ phoneDigits: new RegExp(d.replace(/^0/, '')) });
+  const contactHits = await Contact.find({ deletedAt: null, $or: [{ nameAr: arabicSearchRegex(q) }, ...(d && d.length >= 4 ? [{ phone: new RegExp(d.replace(/^0/, '')) }] : [])] }).select('customerId').limit(50).lean();
+  if (contactHits.length) or.push({ _id: { $in: contactHits.map((c) => c.customerId) } });
+  const rows = await Customer.find({ deletedAt: null, ...(kind ? { kind } : {}), $or: or }).sort({ nameAr: 1 }).limit(25).lean();
+  return csCards(rows);
+}
+export async function csCustomerCards(ids: readonly unknown[]): Promise<Map<string, CsCustomerCard>> {
+  const unique = [...new Set(ids.filter(Boolean).map(String))];
+  if (!unique.length) return new Map();
+  const rows = await Customer.find({ _id: { $in: unique }, deletedAt: null }).lean();
+  return new Map((await csCards(rows)).map((c) => [c._id, c]));
+}
+/** Base data and the contact persons of one file; `null` when it does not exist. */
+export async function csCustomerBase(id: string) {
+  if (!/^[0-9a-f]{24}$/i.test(id)) return null;
+  const c = await Customer.findOne({ _id: id, deletedAt: null }).lean();
+  if (!c) return null;
+  const [card] = await csCards([c]);
+  const contacts = await Contact.find({ customerId: c._id, deletedAt: null }).sort({ createdAt: 1 }).lean();
+  return {
+    ...card,
+    organizationType: c.organizationType ?? null,
+    activity: c.activity ?? null,
+    source: c.source,
+    partyId: c.partyId ? String(c.partyId) : null,
+    contacts: contacts.map((x) => ({ _id: String(x._id), nameAr: x.nameAr, jobTitle: x.jobTitle ?? null, phone: x.phone ?? null, email: x.email ?? null })),
+  };
+}
+/** Customers whose phone matches, for linking an incoming contact to its file [CS §6.4 «ربط المحادثة بملف العميل»]. */
+export async function csCustomersByPhone(phone: string | undefined): Promise<CsCustomerCard[]> {
+  const d = digits(phone);
+  if (!d || d.length < 9) return [];
+  return csCards(await Customer.find({ deletedAt: null, phoneDigits: d }).limit(5).lean());
+}
+export const csPhoneDigits = (phone?: string | null) => digits(phone);
+
+/**
+ * «إنشاء ملف عميل جديد عند عدم وجود سجل سابق» [CS §6.4]: the file belongs to the Customer Service department with the
+ * agent as its responsible employee and «خدمة العملاء» as its source (DECISIONS §27 Q9). No Sales hook runs — no
+ * opportunity is opened. A possible match is shown to the agent with its number instead of the Sales message.
+ */
+export async function createCustomerByCs(
+  req: AuthedRequest,
+  input: { kind: 'organization' | 'individual'; nameAr: string; phone?: string; email?: string; region?: string; city?: string; notes?: string; confirmDuplicate?: boolean },
+): Promise<CsCustomerCard> {
+  const departmentId = await departmentIdByCode('cs');
+  if (!departmentId) throw badRequest('قسم خدمة العملاء غير معرّف في الهيكل التنظيمي');
+  const dup = await findDuplicates({ nameAr: input.nameAr, phone: input.phone });
+  if (dup.all.length && !input.confirmDuplicate)
+    throw conflict('يوجد ملف مطابق بالاسم أو رقم الجوال', { code: 'duplicate_customer', matches: await csCards(dup.all) });
+  const actor = actorFrom(req);
+  const doc = await withTransaction(async (session) => {
+    const [d] = await Customer.create(
+      [
+        {
+          number: await nextNumber('customer', session),
+          kind: input.kind,
+          nameAr: input.nameAr,
+          normalizedName: normalizeArabic(input.nameAr),
+          region: input.region,
+          city: input.city,
+          source: 'customer_service',
+          phone: input.phone,
+          phoneDigits: digits(input.phone),
+          email: input.email,
+          notes: input.notes,
+          ownerUserId: req.auth.user._id,
+          departmentId,
+          createdByUserId: req.auth.user._id,
+        },
+      ],
+      { session, ordered: true },
+    );
+    await CustomerEvent.create([{ customerId: d._id, type: 'created', toUserId: req.auth.user._id, byUserId: actor.userId, byEmail: actor.email }], { session, ordered: true });
+    await recordAudit(actor, { action: 'create', resource: 'crm.customers', resourceId: String(d._id), after: { number: d.number, nameAr: d.nameAr, source: 'customer_service', departmentId } }, session);
+    await publish({ type: 'crm.customer.created', aggregateType: 'customer', aggregateId: String(d._id), actorUserId: String(req.auth.user._id), payload: { id: String(d._id), number: d.number, source: 'customer_service', byDepartment: 'cs' } }, session);
+    return d;
+  });
+  return (await csCards([doc.toObject()]))[0];
+}
+/** Customer files created in a period, for the Customer Service dashboard [CS §6.10 «العملاء الجدد»]. */
+export async function csCustomerCounts(filter: FilterQuery<unknown> = {}) {
+  return Customer.countDocuments({ deletedAt: null, ...filter });
+}

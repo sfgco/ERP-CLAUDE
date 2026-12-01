@@ -39,6 +39,7 @@ import { salesManagementRouter } from './modules/sales/management.routes';
 import { invoicesRouter } from './modules/finance/invoices.routes';
 import { marketingRouter } from './modules/marketing/routes';
 import { sustainabilityRouter } from './modules/sustainability/routes';
+import { csRouter } from './modules/cs/routes';
 import { hrRouter } from './modules/hr/routes';
 import { portalRouter, profileChangesRouter } from './modules/hr/portalRoutes';
 import { requestsRouter } from './modules/hr/requests.routes';
@@ -136,6 +137,8 @@ export function createApp(): Express {
   v1.use('/marketing', marketingRouter);
   // Sustainability & Partnerships [SUS]: entities, initiatives, free destruction requests, thin Operations stage.
   v1.use('/sustainability', sustainabilityRouter);
+  // Customer Service [CS §6]: the unified inbox with conversations entered by hand, the department's view of the customer file.
+  v1.use('/cs', csRouter);
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);

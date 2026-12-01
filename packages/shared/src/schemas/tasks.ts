@@ -23,6 +23,9 @@ export const TASK_SOURCE_TYPES = [
   'sustainability_destruction',
   'sustainability_partnership',
   'sustainability_grant',
+  // Customer Service [CS §6.9 «إنشاء طلب متابعة من المكالمة», §6.7]
+  'cs_conversation',
+  'cs_transfer',
 ] as const;
 export type TaskSourceType = (typeof TASK_SOURCE_TYPES)[number];
 

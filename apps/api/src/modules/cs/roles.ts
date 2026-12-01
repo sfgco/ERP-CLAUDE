@@ -1,0 +1,47 @@
+import type { PermissionGrant, RoleDefinition } from '@eayni/shared';
+
+/**
+ * Customer Service roles [CS §6.12; docs/CS_PLAN.md §5; DECISIONS §27]. System roles whose grants the admin may tune;
+ * members of the department whose code is `cs` carry `cs_agent`, its manager carries `cs_manager` (implied roles, never
+ * stored on the user).
+ *
+ * «موظف خدمة العملاء: استقبال المحادثات والرد على العملاء وفتح الطلبات وتحويلها وفق الصلاحيات» — every agent sees the
+ * department inbox (Q11); what he may change on a conversation that another agent holds is narrowed by the service.
+ * «مدير خدمة العملاء: إدارة الموظفين والمحادثات والطلبات والتقارير والتحويلات» — `approve` = assigning and reassigning.
+ * The receiving departments hold no grant here: they act on the transfers in their queue through the stage rules.
+ */
+export const CS_ROLES: RoleDefinition[] = [
+  {
+    code: 'cs_agent',
+    nameAr: 'موظف خدمة العملاء',
+    system: true,
+    departmentScoped: false,
+    grants: [
+      { resource: 'cs.conversations', actions: ['view', 'create', 'edit'], scope: 'department' },
+      { resource: 'cs.customers', actions: ['view', 'create'], scope: 'department' },
+      { resource: 'tasks', actions: ['view', 'create', 'edit'], scope: 'own' },
+      { resource: 'calendar', actions: ['view', 'create', 'edit'], scope: 'own' },
+    ],
+    fieldRules: [],
+  },
+  {
+    code: 'cs_manager',
+    nameAr: 'مدير خدمة العملاء',
+    system: true,
+    departmentScoped: true,
+    grants: [
+      { resource: 'cs.conversations', actions: ['view', 'create', 'edit', 'approve'], scope: 'department' },
+      { resource: 'cs.customers', actions: ['view', 'create'], scope: 'department' },
+      { resource: 'cs.lists', actions: ['view', 'edit'], scope: 'department' },
+      { resource: 'tasks', actions: ['view', 'create', 'edit'], scope: 'department' },
+      { resource: 'calendar', actions: ['view', 'create', 'edit'], scope: 'department' },
+    ],
+    fieldRules: [],
+  },
+];
+
+/** «الإدارة التنفيذية: الاطلاع على التقارير والمؤشرات حسب الصلاحية» [CS §6.12]. Added to the `executive` role by the baseline. */
+export const CS_EXECUTIVE_GRANTS: PermissionGrant[] = [
+  { resource: 'cs.conversations', actions: ['view'], scope: 'all' },
+  { resource: 'cs.customers', actions: ['view'], scope: 'all' },
+];
