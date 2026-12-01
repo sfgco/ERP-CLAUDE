@@ -2,7 +2,7 @@
 
 Answers from the product owner (Saud, IT) that settle what `docs/SPECS.md` leaves open or where two specs disagree. This file **overrides the defaults in `CLAUDE.md`**. Every decision cites the spec sections it settles. Dates are Gregorian.
 
-Last updated: 2026-12-01 (Sustainability SU1–SU4 approved, §26).
+Last updated: 2026-12-01 (Customer Service plan approval and C1).
 
 ## 1. Infrastructure and accounts — not decided yet
 - AWS account, hosting region and data-residency requirement, MongoDB Atlas cluster, staging domain, email sending domain and brand assets are **not decided**.
@@ -718,3 +718,53 @@ The owner walked SU1–SU4 on localhost with the Sustainability manager and empl
 - **`docs/SUS_PLAN.md` §4.1 and §5** now say what was built: the requester cancels or resends her own initiative before execution starts; the manager any.
 - **A test that depended on the day of the month** (two receipts on the 1st and 2nd of the current month) now uses last month; it would have failed on the first day of any month.
 - **One line outside the department — Marketing's sample data (`apps/api/src/seedMarketing.ts`):** the first piece of the sample content calendar moved from the 2nd to the 1st of the month. On the first day of a month no sample piece was due, so the seed published nothing and `seed.test.ts` («published content > 0») failed on every branch, `main` included; it surfaced on 2026-12-01 and blocked CI for this merge. Sample data only; no Marketing behaviour changed.
+
+---
+
+## 27. Customer Service module — plan approval (2026-12-01)
+`docs/CS_PLAN.md` (`13e6972`) was approved on 2026-12-01 with the recommendation on each of its nineteen questions (§10) and its §11 item 1. Coverage: `docs/CS_COVERAGE.md`; demo walk: `docs/CS.md`; prompt: `docs/prompts/cs.md`. Built in the worktree `erp-1-cs` as four slices, each on its own branch (`cs-c1`, `cs-c2` from c1, `cs-c3` from c2, `cs-c4` from c3), pushed with CI green and reported, **not merged** until the owner walks all four. The owner does not want his browser driven: screens are checked by the API tests and the source tests, and he walks them at the end.
+
+### Answers (plan §10)
+| # | Decision |
+|---|---|
+| Q1 | **Channels: manual entry on every channel, adapter seam, nothing connected** [CS §6.4, §6.9]. No provider is chosen. When one is named the order is email, WhatsApp, the unified number, social DMs. |
+| Q2 | **Transfers are one generic record owned by Customer Service** with a thin stage in each receiving department's own queue [CS §6.7] — not tickets, not discussions. Leads keep going through the CRM lead record. |
+| Q3 | **Share policy as listed in the plan** [CS §6.6]: basic data and contacts — agent views; contract — agent views number, type, dates, state and schedule dates, the signed file and its attachments: manager views and sends; last invoice — agent views number, issue date, due date, total and collection state, the file: manager sends, lines and payments not shown; last visit, collection requests, service state — agent views date, state, result; weights — agent views totals by material and date; certificates and reports marked shareable — agent views and sends; earlier complaints — agent views; Sales communication log — date, method and author only; never: internal notes, discounts, list and previous prices, department discussions, tax and bank data. Every view of a contract or invoice, every download and every send is logged, append-only. The policy is changed by the executive or the admin, not by the Customer Service manager. |
+| Q4 | **App customers:** built now — the individual customer file and page, segment and region, conversations, inactivity, reactivation. **Waits for the customer-app decision:** registration and verification, collection requests, automatic routing, weighing in the app, points and rewards, automatic certificates, in-app rating. The points model is reserved, not created. |
+| Q5 | **Company portal: later**, in its own slice after Finance phase 2 and Operations. |
+| Q6 | **Target response and resolution times are settings, per priority, left empty.** **The owner sends the values later; until then nothing is marked late** and the screens say «لم تُحدد المدة المستهدفة». Mechanics as recommended: working hours from a setting (empty = calendar time), time waiting for the customer excluded and shown apart, a transfer's default target date from the same table. |
+| Q7 | **Rating 1–5**, recorded by the agent and marked «سُجّل بواسطة الموظف» until a channel or the app can ask the customer; optional at close. The card shows the average. **The KPI threshold «4 أو 5» is مؤقت حتى اعتماد المالك** (setting `cs.satisfiedFromScore` = 4, `provisional`). |
+| Q8 | **Inactivity = no operational or commercial activity for `cs.inactiveAfterDays` (60) days**: a pickup or visit completed at the Operations stage, a contract schedule entry done, weights recorded, an invoice issued (`cs.activityKinds`). A call or a complaint is not activity. Customers «عميل نشط» or «عميل متعاون»; the managers are told once per spell. |
+| Q9 | **Customer Service creates customer files**, owned by the department with the agent as responsible employee and «خدمة العملاء» as source; Sales takes the file when a lead on it is converted or the manager transfers it. A possible match shows the existing file. |
+| Q10 | **A lead gets its own «نوع الجهة»** with the CS §6.8 list (فرد / شركة / جهة حكومية / جمعية / مؤسسة, setting `crm.leadEntityTypes`); the customer keeps the SAL §4.1 list. Region, city and «مصدر العميل» are added to the lead. This settles the open item «organization types (SAL §4.1 vs CS §6.8)». |
+| Q11 | **Every agent sees the department inbox**; the manager assigns, an agent takes an unassigned conversation. No automatic distribution for now. |
+| Q12 | **Transfer states:** جديد / قيد المعالجة / بانتظار رد / مكتمل / مغلق (the §6.5 list without «محال لقسم آخر»), **plus «معاد إلى خدمة العملاء» — مؤقت حتى اعتماد المالك.** |
+| Q13 | **«تسجيل المكالمات» is a written log** (summary, outcome, notes, follow-up); no audio. |
+| Q14 | **A repeated complaint** is a complaint the agent links to an earlier complaint of the same customer; the suggestion window `cs.repeatComplaintDays` is empty until the owner gives a number. |
+| Q15 | **«من أول مرة»:** a transfer counts as wrong when the receiving department returns it as not theirs, or Customer Service cancels it to send it elsewhere. |
+| Q16 | **Segment** = the five of MKT §2.2, one list for both departments; region = the file's field; quantity shown as a figure when weights are linked to customers; **no bands until the owner gives them**. |
+| Q17 | **Reports:** the nine resources of plan §7.4. |
+| Q18 | **Reactivation:** the Customer Service manager sends Marketing a request with the selection; Marketing answers with the campaign; a customer who is active again closes the spell. No contact data is exported by the request. |
+| Q19 | **Numbers:** conversation `CNV-YYYY-#####`, transfer `TRF-…`, reactivation request `RAC-…` (`CSR` stays «بيع حاويات»). |
+
+### Provisional — مؤقت حتى اعتماد المالك
+- The rating threshold «4 أو 5» for «نسبة رضا العملاء» (Q7).
+- The added transfer state «معاد إلى خدمة العملاء» (Q12).
+- **The lists the module seeds** (the approval message says «Q13 lists»; Q13 has no list, so this is read as every list the plan seeds — to be corrected if the owner meant something else): the social platforms `cs.platforms` (Instagram / X / Snapchat, the three §6.4 names), the transfer topics per department (the §6.7 examples), the lead «نوع الجهة» list (the §6.8 values), the activity kinds of Q8 and the report list of Q17. Each is an editable setting.
+- Still empty, waiting for the owner's values: response and resolution targets per priority and the working hours (Q6), `cs.repeatComplaintDays` (Q14), quantity bands (Q16).
+
+### Plan §11 items
+1. **Approved — `apps/web/src/pages/cs/` belongs to Customer Service from C1**, including `ReferLeadPage.tsx` that Sales built; `scripts/wt.mjs` and `docs/WORKTREES.md` say so (the Sales row no longer lists the folder; the CS row also names `apps/api/src/seedCs.ts`). 2. Sustainability was merged into `main` (`0b5ffd7`) before C1 started; `cs-c1` was synced with `wt:sync cs` first. 3–7 as written in the plan.
+
+### C1 implementation notes (branch `cs-c1`) — confirm or correct
+- **A conversation registered by an agent starts «جديد» in that agent's name**: he is the one talking to the customer. The manager reassigns it; a conversation that arrives through a channel adapter starts with no agent and is taken by whoever acts on it first.
+- **First response** = the first reply or call recorded on the conversation, at the time the agent gives for it. **A conversation whose channel is «اتصال» is answered when it is received** (the first response is the call itself), so phone calls do not count as waiting.
+- **Replies are typed and kept in the thread, and sent from the channel's own tool** («سُجّل هنا وأُرسل من أداة القناة نفسها») until that channel is connected. A reply or an outgoing or incoming call moves «جديد» to «قيد المعالجة»; a message from the customer moves «بانتظار رد» back to «قيد المعالجة».
+- **Who changes what (Q11):** any agent adds a message, a call or an internal note to any open conversation; the state, the data, the link to a file and the result are changed by the agent who holds it or by the manager; reassigning needs a reason and both agents are told.
+- **«مكتمل» then «مغلق»:** «مكتمل» records «نتيجة المعالجة» (required); «مغلق» follows after the customer is informed, with the rating when there is one. A completed conversation can go back to «قيد المعالجة» with a reason; **a closed one is read-only** and a new contact is a new conversation of type «متابعة طلب سابق». Only «غير مصنف» is closed directly, with a reason. A rating is recorded once and never rewritten.
+- **The clock:** deadlines are computed when the conversation is registered, from the arrival time and the targets of its priority in force then; a priority change recomputes them from the arrival time. While the conversation waits for the customer the resolution deadline is removed and the remaining minutes kept; they resume when he answers. With working hours set, minutes count only inside them (Riyadh time). The late marks and their notifications (assignee and managers, once each) come from a job on the five-minute cadence — `serverless.yml` is unchanged.
+- **Department settings screen** `/cs/settings` for the manager (`cs.lists`): targets, working hours, platforms, the complaint window and the rating threshold only; any other setting key answers 404 there.
+- **The customer file for Customer Service** is read through functions `modules/crm` exports for it (`csSearchCustomers`, `csCustomerBase`, `createCustomerByCs`…): a Sales rep's reach is unchanged, and Customer Service holds no `crm.customers` grant. C1 shows basic data, contact persons and the customer's conversations; the data of other departments comes in C3 under the share policy.
+- **Follow-up from a call** is a task in the agent's own name linked to the conversation; the tasks store gives work only to an employee on duty, so an agent without an employee file is told before anything is written.
+- **Sample data** (`seedCs.ts`): ten conversations in every state on invented customers; it builds on the Sales sample customers and is skipped when they are absent.
+- **Shared files touched in C1:** `packages/shared` — `permissions.ts` (implied roles for `cs`), `settings.ts` (group and six settings), `notifications.ts` (three types), `numbering.ts` (three prefixes), `schemas/tasks.ts` (two task sources), `index.ts`, new `schemas/cs.ts`; `apps/api/src/modules/crm/service.ts` (**Sales folder** — read and create functions for Customer Service, appended; nothing existing changed); `app.ts`, `bootstrap.ts`, `seed.ts`; `departments.smoke.test.ts`; web `router.tsx`, `AppShell.tsx` (the CS menu group; «إحالة عميل محتمل» moved into it from the Sales group), `NotificationsPage.tsx` (group), `locales/ar/common.json`, `test/departments.test.ts`; `scripts/wt.mjs`, `docs/WORKTREES.md`.

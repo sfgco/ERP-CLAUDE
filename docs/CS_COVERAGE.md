@@ -4,13 +4,15 @@ Rule: nothing is dropped silently. A row that is not built yet names its slice o
 
 Status legend: ✅ built · 🟡 built in part, the row says what is missing · 🔜 planned slice · ⏸ waits for an owner answer or another module.
 
-**Skeleton written 2026-12-01 before any code: every one of the 190 rows is 🔜.** The Implementation and Test columns are filled by the slice that builds the row; the slice named in the Status column is the proposal of the plan and changes with the owner's answers.
+**Status after C1 (2026-12-01, branch `cs-c1`, not merged):** the inbox with conversations entered by hand on every channel, messages and calls, states with result and rating, distribution, customer search and files opened by Customer Service, the target-time clock (no value shipped) and the channel adapter seam are built and tested by the API suite; the screens were **not** checked in a browser (the owner walks them at the end).
+
+**Skeleton written 2026-12-01 before any code: every one of the 190 rows was 🔜.** The Implementation and Test columns are filled by the slice that builds the row; the slice named in the Status column is the proposal of the plan and changes with the owner's answers.
 
 ## §6.1 الهدف من القسم
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §6.1 | إدارة التواصل مع عملاء الجمعية من الأفراد والشركات والجهات، واستقطاب عملاء جدد، ومتابعة طلباتهم واستفساراتهم وشكاواهم، والمحافظة على العملاء الحاليين وزيادة كميات المواد المجمعة منهم، مع ربط جميع قنوات التواصل بنظام موحد. |  |  | 🔜 C1 |
+| §6.1 | إدارة التواصل مع عملاء الجمعية من الأفراد والشركات والجهات، واستقطاب عملاء جدد، ومتابعة طلباتهم واستفساراتهم وشكاواهم، والمحافظة على العملاء الحاليين وزيادة كميات المواد المجمعة منهم، مع ربط جميع قنوات التواصل بنظام موحد. | The module `modules/cs` + `pages/cs`: one inbox for every channel (entered by hand until a channel is connected), the customer file, conversations, complaints and inquiries. Transfers, shared data, KPIs come in C2–C4 | `cs-c1.test.ts` «members of the department carry the implied roles…» | 🟡 C1 — transfers C2, shared data C3, dashboard C4; channels are not connected (Q1) |
 
 ## §6.2 إدارة عملاء التطبيق (الأفراد)
 
@@ -41,58 +43,58 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §6.3 | المتطلبات — متابعة طلبات الجمع والخدمات والزيارات. |  |  | 🔜 C3 |
 | §6.3 | المتطلبات — إتاحة الاطلاع على الفواتير والشهادات والتقارير السابقة المسموح بمشاركتها. |  |  | 🔜 C3 |
 | §6.3 | المتطلبات — متابعة الكميات والأوزان المجمعة من كل جهة. |  |  | 🔜 C3 |
-| §6.3 | المتطلبات — تسجيل الشكاوى والاستفسارات والملاحظات. |  |  | 🔜 C1 |
+| §6.3 | المتطلبات — تسجيل الشكاوى والاستفسارات والملاحظات. | Conversations of type «شكوى / استفسار / اقتراح» on the organization's file (`CsConversation.customerId`); listed in the file `/cs/customers/:id` and in `/cs/inbox?customerId=` | `cs-c1.test.ts` «search by phone, number or name…» | ✅ C1 |
 | §6.3 | المتطلبات — إتاحة حساب أو بوابة للشركات لمتابعة الطلبات والفواتير والشهادات والتقارير. |  |  | 🔜 after C4 — waits for the company-portal decision (Q5) |
 
 ## §6.4 ربط قنوات التواصل
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §6.4 | الهدف — توحيد قنوات استقبال العملاء في واجهة واحدة داخل النظام، بحيث يستطيع موظف خدمة العملاء متابعة جميع المحادثات والطلبات دون الحاجة للتنقل بين المنصات. |  |  | 🔜 C1 |
-| §6.4 | القنوات المطلوبة — WhatsApp Business. |  |  | 🔜 C1 — manual entry and adapter seam; the real integration waits for a provider (Q1) |
-| §6.4 | القنوات المطلوبة — منصات التواصل الاجتماعي، مثل Instagram وX وSnapchat. |  |  | 🔜 C1 — manual entry and adapter seam; the real integration waits for a provider (Q1) |
-| §6.4 | القنوات المطلوبة — البريد الإلكتروني الرسمي. |  |  | 🔜 C1 — manual entry and adapter seam; the real integration waits for a provider (Q1) |
-| §6.4 | القنوات المطلوبة — الاتصال الهاتفي عبر الرقم الموحد. |  |  | 🔜 C1 — manual entry and adapter seam; the real integration waits for a provider (Q1) |
-| §6.4 | القنوات المطلوبة — التطبيق. |  |  | 🔜 C1 — manual entry and adapter seam; the real integration waits for a provider (Q1) |
-| §6.4 | القنوات المطلوبة — المحادثات أو الطلبات الواردة من الموقع الإلكتروني. |  |  | 🔜 C1 — manual entry and adapter seam; the real integration waits for a provider (Q1) |
-| §6.4 | المتطلبات — استقبال المحادثات والرسائل في شاشة موحدة. |  |  | 🔜 C1 |
-| §6.4 | المتطلبات — ربط المحادثة بملف العميل عند توفر بياناته. |  |  | 🔜 C1 |
-| §6.4 | المتطلبات — إنشاء ملف عميل جديد عند عدم وجود سجل سابق. |  |  | 🔜 C1 |
-| §6.4 | المتطلبات — توزيع المحادثات على موظفي خدمة العملاء. |  |  | 🔜 C1 |
-| §6.4 | المتطلبات — حفظ سجل التواصل وتاريخه. |  |  | 🔜 C1 |
-| §6.4 | المتطلبات — إرفاق الصور والملفات والمستندات. |  |  | 🔜 C1 |
+| §6.4 | الهدف — توحيد قنوات استقبال العملاء في واجهة واحدة داخل النظام، بحيث يستطيع موظف خدمة العملاء متابعة جميع المحادثات والطلبات دون الحاجة للتنقل بين المنصات. | `/cs/inbox`: one list for all channels with filters (channel, type, state, priority, agent, late, repeated); `listConversations` + `conversationFilter` | `cs-c1.test.ts` «members of the department carry the implied roles…» | ✅ C1 — by manual entry; nothing is connected (Q1) |
+| §6.4 | القنوات المطلوبة — WhatsApp Business. | Channel value on the conversation (`CS_CHANNELS`; social platforms from the setting `cs.platforms`). Entered by hand; `channels.ts` `ChannelAdapter` + registry with **nothing registered**; `ingest` fills the same record for an adapter | `cs-c1.test.ts` «nothing is connected; an adapter's message opens an unassigned conversation…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | 🟡 C1 — manual entry and seam built; the real integration waits for a provider (Q1) |
+| §6.4 | القنوات المطلوبة — منصات التواصل الاجتماعي، مثل Instagram وX وSnapchat. | Channel value on the conversation (`CS_CHANNELS`; social platforms from the setting `cs.platforms`). Entered by hand; `channels.ts` `ChannelAdapter` + registry with **nothing registered**; `ingest` fills the same record for an adapter | `cs-c1.test.ts` «nothing is connected; an adapter's message opens an unassigned conversation…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | 🟡 C1 — manual entry and seam built; the real integration waits for a provider (Q1) |
+| §6.4 | القنوات المطلوبة — البريد الإلكتروني الرسمي. | Channel value on the conversation (`CS_CHANNELS`; social platforms from the setting `cs.platforms`). Entered by hand; `channels.ts` `ChannelAdapter` + registry with **nothing registered**; `ingest` fills the same record for an adapter | `cs-c1.test.ts` «nothing is connected; an adapter's message opens an unassigned conversation…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | 🟡 C1 — manual entry and seam built; the real integration waits for a provider (Q1) |
+| §6.4 | القنوات المطلوبة — الاتصال الهاتفي عبر الرقم الموحد. | Channel value on the conversation (`CS_CHANNELS`; social platforms from the setting `cs.platforms`). Entered by hand; `channels.ts` `ChannelAdapter` + registry with **nothing registered**; `ingest` fills the same record for an adapter | `cs-c1.test.ts` «nothing is connected; an adapter's message opens an unassigned conversation…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | 🟡 C1 — manual entry and seam built; the real integration waits for a provider (Q1) |
+| §6.4 | القنوات المطلوبة — التطبيق. | Channel value on the conversation (`CS_CHANNELS`; social platforms from the setting `cs.platforms`). Entered by hand; `channels.ts` `ChannelAdapter` + registry with **nothing registered**; `ingest` fills the same record for an adapter | `cs-c1.test.ts` «nothing is connected; an adapter's message opens an unassigned conversation…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | 🟡 C1 — manual entry and seam built; the real integration waits for a provider (Q1) |
+| §6.4 | القنوات المطلوبة — المحادثات أو الطلبات الواردة من الموقع الإلكتروني. | Channel value on the conversation (`CS_CHANNELS`; social platforms from the setting `cs.platforms`). Entered by hand; `channels.ts` `ChannelAdapter` + registry with **nothing registered**; `ingest` fills the same record for an adapter | `cs-c1.test.ts` «nothing is connected; an adapter's message opens an unassigned conversation…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | 🟡 C1 — manual entry and seam built; the real integration waits for a provider (Q1) |
+| §6.4 | المتطلبات — استقبال المحادثات والرسائل في شاشة موحدة. | `/cs/inbox` and `/cs/conversations/:id` (thread of messages, replies, calls, notes); `CsMessage` append-only | `cs-c1.test.ts` «a reply starts the handling and stamps the first response…» | ✅ C1 — by manual entry (Q1) |
+| §6.4 | المتطلبات — ربط المحادثة بملف العميل عند توفر بياناته. | `createConversation` with `customerId`; `linkCustomer`; files with the same phone are suggested (`csCustomersByPhone`) | `cs-c1.test.ts` «search by phone, number or name…» | ✅ C1 |
+| §6.4 | المتطلبات — إنشاء ملف عميل جديد عند عدم وجود سجل سابق. | `POST /cs/customers` → `crm.createCustomerByCs`: the file belongs to the Customer Service department, source «خدمة العملاء»; a possible match is shown with its number (Q9) | `cs-c1.test.ts` «search by phone, number or name…» | ✅ C1 |
+| §6.4 | المتطلبات — توزيع المحادثات على موظفي خدمة العملاء. | `assignConversation`: the manager assigns and reassigns (reason required), an agent takes an unassigned one; notification `cs.conversation.assigned` (Q11) | `cs-c1.test.ts` «the holder or the manager changes a conversation…» | ✅ C1 |
+| §6.4 | المتطلبات — حفظ سجل التواصل وتاريخه. | `CsMessage` (no update or delete route) + `CsEvent` log + core stage log; shown on the conversation page | `cs-c1.test.ts` «a reply starts the handling…» (PATCH / PUT / DELETE on a message → 404) | ✅ C1 |
+| §6.4 | المتطلبات — إرفاق الصور والملفات والمستندات. | Attachments on the conversation and on each message through `core/files` (owner record `cs_conversation`, access = the department) | `cs-c1.test.ts` «a reply starts the handling…» (a Sales rep gets 403 on the file) | ✅ C1 |
 | §6.4 | المتطلبات — إمكانية الرد وإرسال البريد الإلكتروني من داخل النظام. |  |  | 🔜 C3 |
-| §6.4 | المتطلبات — تسجيل المكالمات الواردة ونتائجها وملاحظاتها، وفق الإمكانات التقنية والسياسات المعتمدة. |  |  | 🔜 C1 |
-| §6.4 | المتطلبات — توثيق القناة التي وصل منها العميل. |  |  | 🔜 C1 |
+| §6.4 | المتطلبات — تسجيل المكالمات الواردة ونتائجها وملاحظاتها، وفق الإمكانات التقنية والسياسات المعتمدة. | Message kind `call` with direction, summary, outcome and an optional follow-up task; a written log, no audio (Q13) | `cs-c1.test.ts` «a call is logged with its summary and outcome…»; `cs-notifications.test.ts` «…no audio recording» | ✅ C1 |
+| §6.4 | المتطلبات — توثيق القناة التي وصل منها العميل. | `channel` (+ `platform`) required on every conversation; filter and counts by channel on `/cs` | `cs-c1.test.ts` «validation: a file or a caller name is needed…» | ✅ C1 |
 
 ## §6.5 إدارة المحادثات والطلبات والاستفسارات
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §6.5 | توفير شاشة موحدة لموظف خدمة العملاء تتضمن: |  |  | 🔜 C1 |
-| §6.5 | رقم المحادثة — رقم تلقائي |  |  | 🔜 C1 |
-| §6.5 | اسم العميل — الاسم المرتبط بملف العميل |  |  | 🔜 C1 |
-| §6.5 | رقم الجوال — رقم التواصل |  |  | 🔜 C1 |
-| §6.5 | الشركة أو الجهة — إن وجد |  |  | 🔜 C1 |
-| §6.5 | قناة التواصل — واتساب، اتصال، بريد، منصة اجتماعية، تطبيق |  |  | 🔜 C1 |
-| §6.5 | نوع الطلب — شكوى، اقتراح، استفسار، طلب خدمة، عميل محتمل |  |  | 🔜 C1 |
-| §6.5 | موضوع المحادثة — عنوان مختصر للموضوع |  |  | 🔜 C1 |
-| §6.5 | تفاصيل الطلب — نص المحادثة أو ملخص التواصل |  |  | 🔜 C1 |
-| §6.5 | المرفقات — صور، عقود، فواتير، مستندات |  |  | 🔜 C1 |
-| §6.5 | الموظف المسؤول — موظف خدمة العملاء |  |  | 🔜 C1 |
+| §6.5 | توفير شاشة موحدة لموظف خدمة العملاء تتضمن: | `/cs/inbox` (list) and `/cs/conversations/:id` (the fifteen inputs); `createCsConversationSchema` | `cs-c1.test.ts` «members of the department carry the implied roles…» | ✅ C1 |
+| §6.5 | رقم المحادثة — رقم تلقائي | `CNV-YYYY-#####` from the core counter (Q19) | `cs-c1.test.ts` «members of the department…»; `cs-notifications.test.ts` «roles, prefixes…» | ✅ C1 |
+| §6.5 | اسم العميل — الاسم المرتبط بملف العميل | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
+| §6.5 | رقم الجوال — رقم التواصل | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
+| §6.5 | الشركة أو الجهة — إن وجد | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
+| §6.5 | قناة التواصل — واتساب، اتصال، بريد، منصة اجتماعية، تطبيق | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
+| §6.5 | نوع الطلب — شكوى، اقتراح، استفسار، طلب خدمة، عميل محتمل | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
+| §6.5 | موضوع المحادثة — عنوان مختصر للموضوع | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
+| §6.5 | تفاصيل الطلب — نص المحادثة أو ملخص التواصل | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
+| §6.5 | المرفقات — صور، عقود، فواتير، مستندات | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
+| §6.5 | الموظف المسؤول — موظف خدمة العملاء | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
 | §6.5 | القسم المحال إليه — المبيعات، التنمية، التشغيل، المالية أو غيرها |  |  | 🔜 C2 |
-| §6.5 | الأولوية — عالية، متوسطة، منخفضة |  |  | 🔜 C1 |
-| §6.5 | حالة الطلب — جديد، قيد المعالجة، بانتظار رد، محال لقسم آخر، مكتمل، مغلق |  |  | 🔜 C1 |
-| §6.5 | نتيجة المعالجة — الحل أو الإجراء المتخذ |  |  | 🔜 C1 |
-| §6.5 | تقييم الخدمة — تقييم العميل بعد إغلاق الطلب |  |  | 🔜 C1 (Q7) |
-| §6.5 | أنواع المحادثات التي يجب دعمها — شكوى. |  |  | 🔜 C1 |
-| §6.5 | أنواع المحادثات التي يجب دعمها — اقتراح. |  |  | 🔜 C1 |
-| §6.5 | أنواع المحادثات التي يجب دعمها — استفسار. |  |  | 🔜 C1 |
-| §6.5 | أنواع المحادثات التي يجب دعمها — طلب خدمة. |  |  | 🔜 C1 |
-| §6.5 | أنواع المحادثات التي يجب دعمها — متابعة طلب سابق. |  |  | 🔜 C1 |
-| §6.5 | أنواع المحادثات التي يجب دعمها — طلب فاتورة أو عقد أو تقرير. |  |  | 🔜 C1 |
-| §6.5 | أنواع المحادثات التي يجب دعمها — عميل محتمل (Lead). |  |  | 🔜 C1 |
-| §6.5 | أنواع المحادثات التي يجب دعمها — عميل غير مصنف أو تواصل عشوائي. |  |  | 🔜 C1 |
+| §6.5 | الأولوية — عالية، متوسطة، منخفضة | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
+| §6.5 | حالة الطلب — جديد، قيد المعالجة، بانتظار رد، محال لقسم آخر، مكتمل، مغلق | Workflow `cs_conversation` (`workflows.ts`), the six states verbatim; «محال لقسم آخر» is entered by a transfer (C2) | `cs-c1.test.ts` «مكتمل needs the result…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 — «محال لقسم آخر» used from C2 |
+| §6.5 | نتيجة المعالجة — الحل أو الإجراء المتخذ | `resolution`, required by «مكتمل» whatever the workflow configuration says | `cs-c1.test.ts` «مكتمل needs the result…» | ✅ C1 |
+| §6.5 | تقييم الخدمة — تقييم العميل بعد إغلاق الطلب | `rating {score 1–5, comment, source}` recorded at close or once afterwards by the agent, marked «سُجّل بواسطة الموظف»; never rewritten (Q7) | `cs-c1.test.ts` «مكتمل needs the result; مغلق takes the rating once…» | ✅ C1 — threshold for «رضا» provisional (Q7) |
+| §6.5 | أنواع المحادثات التي يجب دعمها — شكوى. | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
+| §6.5 | أنواع المحادثات التي يجب دعمها — اقتراح. | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
+| §6.5 | أنواع المحادثات التي يجب دعمها — استفسار. | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
+| §6.5 | أنواع المحادثات التي يجب دعمها — طلب خدمة. | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
+| §6.5 | أنواع المحادثات التي يجب دعمها — متابعة طلب سابق. | Type `follow_up` with `previousConversationId` (the earlier conversations of the customer are offered) | `cs-c1.test.ts` «a repeated complaint is a complaint linked to an earlier complaint…» | ✅ C1 |
+| §6.5 | أنواع المحادثات التي يجب دعمها — طلب فاتورة أو عقد أو تقرير. | Field of `CsConversation` (`model.ts`), validated by `createCsConversationSchema`; lists `CS_CHANNELS`, `CS_CONVERSATION_TYPES`, `CS_PRIORITIES` verbatim; shown on `/cs/conversations/:id` | `cs-c1.test.ts` «validation: a file or a caller name is needed…»; `cs-notifications.test.ts` «the lists of CS §6.5…» | ✅ C1 |
+| §6.5 | أنواع المحادثات التي يجب دعمها — عميل محتمل (Lead). | Type `lead` on the conversation; the lead record itself is opened from it in C2 | `cs-notifications.test.ts` «the lists of CS §6.5…» | 🟡 C1 — the lead record from the conversation C2 |
+| §6.5 | أنواع المحادثات التي يجب دعمها — عميل غير مصنف أو تواصل عشوائي. | Type `unclassified`; closed directly with a reason (`dismiss`) | `cs-c1.test.ts` «مكتمل needs the result…» | ✅ C1 |
 
 ## §6.6 قاعدة بيانات العميل وإتاحة المعلومات لخدمة العملاء
 
@@ -189,10 +191,10 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §6.9 | إمكانية إرسال واستقبال البريد الإلكتروني من داخل النظام. |  |  | 🔜 C3 |
 | §6.9 | ربط البريد بملف العميل والمحادثة ذات العلاقة. |  |  | 🔜 C3 |
 | §6.9 | إمكانية إرفاق العقود والفواتير والتقارير. |  |  | 🔜 C3 |
-| §6.9 | تسجيل المكالمات الواردة عبر الرقم الموحد. |  |  | 🔜 C1 |
-| §6.9 | تسجيل ملخص المكالمة ونتيجتها. |  |  | 🔜 C1 |
-| §6.9 | إنشاء طلب متابعة من المكالمة. |  |  | 🔜 C1 |
-| §6.9 | ربط المكالمات والمراسلات بسجل العميل. |  |  | 🔜 C1 |
+| §6.9 | تسجيل المكالمات الواردة عبر الرقم الموحد. | A conversation with channel «اتصال», or a `call` message on any conversation; typed by the agent — the unified number is not connected (Q1) | `cs-c1.test.ts` «validation…» (a call is answered when received); «a call is logged…» | ✅ C1 — by manual entry (Q1) |
+| §6.9 | تسجيل ملخص المكالمة ونتيجتها. | `CsMessage.body` = the summary, `call.outcome` | `cs-c1.test.ts` «a call is logged with its summary and outcome…» | ✅ C1 |
+| §6.9 | إنشاء طلب متابعة من المكالمة. | `call.followUp` → a task in the one tasks store, source `cs_conversation`, in the agent's name; shown on the call and in «مهامي» | `cs-c1.test.ts` «a call is logged with its summary and outcome…» | ✅ C1 |
+| §6.9 | ربط المكالمات والمراسلات بسجل العميل. | Calls and messages live on the conversation, the conversation on the customer file (`/cs/customers/:id`) | `cs-c1.test.ts` «search by phone, number or name…» | ✅ C1 — email correspondence C3 |
 
 ## §6.10 لوحة التحكم (Dashboard)
 
@@ -231,19 +233,19 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §6.12 | الصلاحيات — مدير خدمة العملاء: إدارة الموظفين والمحادثات والطلبات والتقارير والتحويلات. |  |  | 🔜 C1 |
-| §6.12 | الصلاحيات — موظف خدمة العملاء: استقبال المحادثات والرد على العملاء وفتح الطلبات وتحويلها وفق الصلاحيات. |  |  | 🔜 C1 |
+| §6.12 | الصلاحيات — مدير خدمة العملاء: إدارة الموظفين والمحادثات والطلبات والتقارير والتحويلات. | Role `cs_manager` (implied by managing the `cs` department): all conversations, assign / reassign, department settings (`cs.lists`) | `cs-c1.test.ts` «the holder or the manager changes a conversation…»; «nothing is late while…» (settings) | 🟡 C1 — reports C4, transfers C2 |
+| §6.12 | الصلاحيات — موظف خدمة العملاء: استقبال المحادثات والرد على العملاء وفتح الطلبات وتحويلها وفق الصلاحيات. | Role `cs_agent` (implied by membership): sees the inbox, registers, replies, takes an unassigned conversation, changes the ones he holds | `cs-c1.test.ts` «members of the department carry the implied roles…» | 🟡 C1 — transferring C2 |
 | §6.12 | الصلاحيات — الأقسام المستلمة: الاطلاع على الطلبات المحالة إليها وتحديث حالة المعالجة وإضافة النتيجة. |  |  | 🔜 C2 |
 | §6.12 | الصلاحيات — الإدارة التنفيذية: الاطلاع على التقارير والمؤشرات حسب الصلاحية. |  |  | 🔜 C4 |
-| §6.12 | المتطلبات التقنية — ربط قنوات التواصل المتاحة عبر التكاملات الرسمية. |  |  | 🔜 C1 seams — real integrations wait for providers (Q1) |
-| §6.12 | المتطلبات التقنية — شاشة موحدة للمحادثات. |  |  | 🔜 C1 |
+| §6.12 | المتطلبات التقنية — ربط قنوات التواصل المتاحة عبر التكاملات الرسمية. | `channels.ts`: `ChannelAdapter` (verify, parseInbound, send), registry, `channelStatus`; `ingest` idempotent on the provider's message id. No adapter registered | `cs-c1.test.ts` «nothing is connected…»; `cs-notifications.test.ts` (no `registerChannelAdapter({` in shipped code) | 🟡 C1 seams — real integrations wait for providers (Q1) |
+| §6.12 | المتطلبات التقنية — شاشة موحدة للمحادثات. | `/cs/inbox` | `cs-c1.test.ts` «members of the department…» | ✅ C1 |
 | §6.12 | المتطلبات التقنية — ملف موحد للعميل مرتبط بنظام CRM. |  |  | 🔜 C3 |
-| §6.12 | المتطلبات التقنية — دعم البحث عن العميل وربط المحادثات السابقة. |  |  | 🔜 C1 |
-| §6.12 | المتطلبات التقنية — إدارة المرفقات والمستندات. |  |  | 🔜 C1 |
+| §6.12 | المتطلبات التقنية — دعم البحث عن العميل وربط المحادثات السابقة. | `/cs/customers/search` (phone, customer number, name, contact person); inbox search through the file; «محادثات سابقة للعميل» on the conversation (by file or by phone) | `cs-c1.test.ts` «search by phone, number or name…»; «a repeated complaint…» | ✅ C1 |
+| §6.12 | المتطلبات التقنية — إدارة المرفقات والمستندات. | `core/files` with the owner record `cs_conversation` | `cs-c1.test.ts` «a reply starts the handling…» | ✅ C1 |
 | §6.12 | المتطلبات التقنية — نظام تحويل الطلبات بين الأقسام. |  |  | 🔜 C2 |
 | §6.12 | المتطلبات التقنية — إشعارات تلقائية عند التحويل والتحديث والتأخير. |  |  | 🔜 C2 |
 | §6.12 | المتطلبات التقنية — تحديد صلاحيات مشاركة بيانات العملاء. |  |  | 🔜 C3 |
-| §6.12 | المتطلبات التقنية — حفظ سجل التواصل والتحويلات والإجراءات. |  |  | 🔜 C1 |
+| §6.12 | المتطلبات التقنية — حفظ سجل التواصل والتحويلات والإجراءات. | `CsMessage`, `CsEvent`, core stage log and audit on every write | `cs-c1.test.ts` «a reply starts the handling…» (events and stage log) | 🟡 C1 — transfers C2 |
 | §6.12 | المتطلبات التقنية — دعم تصدير التقارير بصيغتي Excel وPDF. |  |  | 🔜 C4 |
 
 ## §6.13 المخرجات المطلوبة من قسم التقنية
@@ -252,11 +254,11 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 |---|---|---|---|---|
 | §6.13 | 1. صفحة إدارة عملاء التطبيق والأفراد. |  |  | 🔜 C3 |
 | §6.13 | 2. صفحة إدارة عملاء الشركات والجهات. |  |  | 🔜 C3 |
-| §6.13 | 3. ملف موحد للعميل مرتبط بنظام CRM. |  |  | 🔜 C1 basic, C3 shared data |
-| §6.13 | 4. شاشة موحدة لربط قنوات التواصل والمحادثات. |  |  | 🔜 C1 |
-| §6.13 | 5. نظام إدارة الشكاوى والاستفسارات والاقتراحات. |  |  | 🔜 C1 |
+| §6.13 | 3. ملف موحد للعميل مرتبط بنظام CRM. | `/cs/customers`, `/cs/customers/:id`: the one CRM file read through `crm` service functions — basic data, contact persons, the customer's conversations | `cs-c1.test.ts` «search by phone, number or name…» | 🟡 C1 basic — shared data of other departments C3 |
+| §6.13 | 4. شاشة موحدة لربط قنوات التواصل والمحادثات. | `/cs/inbox`, `/cs/conversations/:id`; channel badges «إدخال يدوي — لم يُربط بعد» | `cs-c1.test.ts` (all) | ✅ C1 — by manual entry (Q1) |
+| §6.13 | 5. نظام إدارة الشكاوى والاستفسارات والاقتراحات. | The inbox filtered by type, states, result, rating, repeated-complaint mark; `/cs` counts by type | `cs-c1.test.ts` «مكتمل needs the result…»; «a repeated complaint…» | ✅ C1 |
 | §6.13 | 6. نظام إتاحة بيانات العميل والمرفقات المسموح بمشاركتها. |  |  | 🔜 C3 |
 | §6.13 | 7. نظام تحويل الطلبات إلى الأقسام المختصة. |  |  | 🔜 C2 |
 | §6.13 | 8. نظام إدارة العملاء المحتملين وتحويلهم للمبيعات والتنمية. |  |  | 🔜 C2 |
-| §6.13 | 9. نظام البريد الإلكتروني والاتصالات. |  |  | 🔜 C1 calls, C3 email |
+| §6.13 | 9. نظام البريد الإلكتروني والاتصالات. | Calls: logged on the conversation with outcome and follow-up task | `cs-c1.test.ts` «a call is logged…» | 🟡 C1 calls — email C3 |
 | §6.13 | 10. لوحة تحكم ومؤشرات أداء وتقارير خدمة العملاء. |  |  | 🔜 C4 |

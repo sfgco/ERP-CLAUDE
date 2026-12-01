@@ -59,6 +59,8 @@ import {
   Scale,
   Handshake,
   HandHeart,
+  Headphones,
+  Contact,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
@@ -174,12 +176,6 @@ export function AppShell() {
       icon: FileBarChart,
       show: can('sales.reports', 'export'),
     },
-    {
-      to: '/cs/refer-lead',
-      label: t('nav.referLead'),
-      icon: Send,
-      show: !!crmMeta.data?.canReferLeads && !can('crm.leads', 'view'),
-    },
   ];
 
   // «التقويم المشترك» for the members of Marketing, Sales and «التنمية» [MKT §9]; the API decides.
@@ -233,6 +229,15 @@ export function AppShell() {
       icon: FileBarChart,
       show: can('marketing.reports', 'export'),
     },
+  ];
+
+  // Customer Service C1 [CS §6.13]: the department's screens; «إحالة عميل محتمل» stays for whoever the API lets refer.
+  const csItems = [
+    { to: '/cs', label: t('nav.csHome'), icon: Headphones, show: can('cs.conversations', 'view') },
+    { to: '/cs/inbox', label: t('nav.csInbox'), icon: Inbox, show: can('cs.conversations', 'view') },
+    { to: '/cs/customers', label: t('nav.csCustomers'), icon: Contact, show: can('cs.customers', 'view') },
+    { to: '/cs/refer-lead', label: t('nav.referLead'), icon: Send, show: !!crmMeta.data?.canReferLeads && !can('crm.leads', 'view') },
+    { to: '/cs/settings', label: t('nav.csSettings'), icon: Settings, show: can('cs.lists', 'view') },
   ];
 
   // Sustainability SU1 [SUS §5, §13]: the department's screens; «الوارد من التنمية المستدامة» for members of Operations.
@@ -516,6 +521,14 @@ export function AppShell() {
             {t('nav.sustainability')}
           </div>
           {sustainabilityItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
+        </>
+      )}
+      {csItems.some((a) => a.show) && (
+        <>
+          <div className="mt-4 mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            {t('nav.customerService')}
+          </div>
+          {csItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
         </>
       )}
       {hrItems.some((a) => a.show) && (

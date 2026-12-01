@@ -9,10 +9,10 @@ code stays one repository and one `main`; the worktrees are checkouts of departm
 | Department | Folder (next to `erp-1`) | Branch prefix | API | Web | Local DB | Owns (a branch changes only these) |
 |---|---|---|---|---|---|---|
 | **main** (demo of everything merged) | `erp-1` | `main` only — **never check out another branch here** | 4000 | 5200 | `eayni_main` | — |
-| Sales + shared CRM | `erp-1-sales` | `sales-<slice>` (`sales-s6`, …) | 4100 | 5210 | `eayni_sales` | `apps/api/src/modules/{sales,crm}/`, `apps/api/src/seedSales.ts`, `apps/web/src/pages/{sales,cs}/`, `packages/shared/src/schemas/sales*.ts`, `crm.ts`, `docs/SALES*.md`, `docs/prompts/sales.md` |
+| Sales + shared CRM | `erp-1-sales` | `sales-<slice>` (`sales-s6`, …) | 4100 | 5210 | `eayni_sales` | `apps/api/src/modules/{sales,crm}/`, `apps/api/src/seedSales.ts`, `apps/web/src/pages/sales/`, `packages/shared/src/schemas/sales*.ts`, `crm.ts`, `docs/SALES*.md`, `docs/prompts/sales.md` |
 | HR + Employee Portal | `erp-1-hr` | `hr-<slice>` (`hr-h3b`, `hr-h4`, …) | 4200 | 5220 | `eayni_hr` | `apps/api/src/modules/hr/`, `apps/api/src/seed{Hr,Attendance,Requests,EmployeeReports,H3a}.ts`, `apps/web/src/pages/{hr,me,manager,requests,reports}/`, `apps/web/src/pages/dashboards/HrDashboardPage.tsx`, `packages/shared/src/schemas/{hr*,attendance,payroll,performance,training,portal}.ts`, `docs/HR*.md`, `docs/prompts/hr.md` |
 | Finance | `erp-1-finance` | `finance-<slice>` | 4300 | 5230 | `eayni_finance` | `apps/api/src/modules/finance/`, `apps/web/src/pages/finance/`, `packages/shared/src/schemas/finance*.ts`, `docs/FINANCE*.md` |
-| Customer Service | `erp-1-cs` | `cs-<slice>` | 4400 | 5240 | `eayni_cs` | `modules/cs/`, `pages/cs/`, `schemas/cs*.ts`, `docs/CS*.md` |
+| Customer Service | `erp-1-cs` | `cs-<slice>` | 4400 | 5240 | `eayni_cs` | `modules/cs/`, `apps/api/src/seedCs.ts`, `pages/cs/` (the whole folder, with `ReferLeadPage.tsx` that Sales built — owner decision 2026-12-01, DECISIONS §27), `schemas/cs*.ts`, `docs/CS*.md`, `docs/prompts/cs.md` |
 | Operations | `erp-1-ops` | `ops-<slice>` | 4500 | 5250 | `eayni_ops` | `modules/ops/`, `pages/ops/`, `schemas/ops*.ts`, `docs/OPS*.md` |
 | Procurement | `erp-1-procurement` | `procurement-<slice>` | 4600 | 5260 | `eayni_procurement` | `modules/procurement/`, `pages/procurement/`, `schemas/procurement*.ts`, `docs/PRC*.md` |
 | Marketing | `erp-1-marketing` | `marketing-<slice>` | 4700 | 5270 | `eayni_marketing` | `modules/marketing/`, `pages/marketing/`, `schemas/marketing*.ts`, `docs/MARKETING*.md` |

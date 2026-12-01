@@ -31,6 +31,8 @@ const GROUPS: Record<string, string[]> = {
     'task.unassigned_reminder',
   ],
   meetings: ['meeting.created', 'meeting.reminder', 'training.added'],
+  // Customer Service [CS §6.12]: distribution, transfers and delays.
+  cs: ['cs.conversation.assigned', 'cs.conversation.response_overdue', 'cs.conversation.resolution_overdue'],
   // Marketing [MKT §15.2]: approvals, assignments, campaign reports and the shared calendar.
   marketing: [
     'marketing.plan.awaiting_approval',

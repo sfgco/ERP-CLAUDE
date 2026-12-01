@@ -44,6 +44,12 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
     permissions: ['sustainability.entities', 'sustainability.initiatives', 'sustainability.destruction', 'sustainability.receipts', 'sustainability.lists', 'sustainability.impact', 'sustainability.kpi', 'sustainability.dashboard', 'sustainability.reports', 'sustainability.certificates', 'sustainability.revenue', 'sustainability.partnerships', 'sustainability.agreements', 'sustainability.grants', 'sustainability.leads', 'sustainability.volunteering', 'sustainability.plans'],
   },
   {
+    code: 'cs',
+    roles: ['employee', 'department_manager'],
+    endpoints: ['/cs/meta', '/cs/home', '/cs/conversations', '/cs/settings', '/cs/customers/search?q=00'],
+    permissions: ['cs.conversations', 'cs.customers', 'cs.lists'],
+  },
+  {
     code: 'portal',
     roles: ['employee'],
     endpoints: ['/hr/requests/types', '/hr/requests', '/hr/attendance/policy', '/tickets/targets', '/tickets', '/news', '/tasks', '/calendar/events?from=2026-01-01&to=2026-01-31', '/notifications'],

@@ -252,7 +252,8 @@ describe('Customer Service C1 — the customer file [CS §6.4, §6.6, §6.13.3; 
     // The same phone or the same name: the agent is shown the existing file, and may confirm a different person.
     const dup = await api(fx.t.badr).post('/cs/customers', { kind: 'individual', nameAr: 'اسم آخر', phone: '+966500000013' });
     expect(dup.status).toBe(409);
-    expect((dup.body.details ?? dup.body.error?.details).matches).toEqual([expect.objectContaining({ number: made.body.number, nameAr: 'عميل تجريبي ٣' })]);
+    const details = dup.body.details ?? dup.body.error?.details;
+    expect(details?.matches).toEqual([expect.objectContaining({ number: made.body.number, nameAr: 'عميل تجريبي ٣' })]);
     expect((await api(fx.t.badr).post('/cs/customers', { kind: 'individual', nameAr: 'اسم آخر', phone: '+966500000013', confirmDuplicate: true })).status).toBe(201);
     for (const q of ['0500000013', made.body.number, 'تجريبي ٣', 'عميل تجريبى']) {
       const found = await api(fx.t.badr).get(`/cs/customers/search?q=${encodeURIComponent(q)}`);

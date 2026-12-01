@@ -51,6 +51,11 @@ import { CustomerPage } from './pages/sales/CustomerPage';
 import { PipelinePage } from './pages/sales/PipelinePage';
 import { LeadsPage } from './pages/sales/LeadsPage';
 import { ReferLeadPage } from './pages/cs/ReferLeadPage';
+import { CsHomePage } from './pages/cs/CsHomePage';
+import { InboxPage } from './pages/cs/InboxPage';
+import { ConversationPage } from './pages/cs/ConversationPage';
+import { CsCustomerPage, CsCustomersPage } from './pages/cs/CustomersPages';
+import { CsSettingsPage } from './pages/cs/CsSettingsPage';
 import { RequestsPage } from './pages/sales/requests/RequestsPage';
 import { NewRequestPage } from './pages/sales/requests/NewRequestPage';
 import { RequestDetailPage as SalesRequestDetailPage } from './pages/sales/requests/RequestDetailPage';
@@ -511,6 +516,26 @@ export const router = createBrowserRouter([
                 ],
               },
               { path: '/cs/refer-lead', element: <ReferLeadPage /> },
+              // Customer Service C1 [CS §6.13]: home, unified inbox, conversation, the department's view of the customer file.
+              {
+                element: <RequirePermission resource="cs.conversations" action="view" />,
+                children: [
+                  { path: '/cs', element: <CsHomePage /> },
+                  { path: '/cs/inbox', element: <InboxPage /> },
+                  { path: '/cs/conversations/:id', element: <ConversationPage /> },
+                ],
+              },
+              {
+                element: <RequirePermission resource="cs.customers" action="view" />,
+                children: [
+                  { path: '/cs/customers', element: <CsCustomersPage /> },
+                  { path: '/cs/customers/:id', element: <CsCustomerPage /> },
+                ],
+              },
+              {
+                element: <RequirePermission resource="cs.lists" action="view" />,
+                children: [{ path: '/cs/settings', element: <CsSettingsPage /> }],
+              },
               {
                 element: <RequirePermission resource="holidays" action="edit" />,
                 children: [{ path: '/admin/holidays', element: <HolidaysPage /> }],

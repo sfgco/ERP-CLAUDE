@@ -34,7 +34,7 @@ export const DEPARTMENTS = {
     web: 5210,
     db: 'eayni_sales',
     nameAr: 'المبيعات',
-    owns: ['apps/api/src/modules/sales/', 'apps/api/src/modules/crm/', 'apps/api/src/seedSales.ts', 'apps/web/src/pages/sales/', 'apps/web/src/pages/cs/', 'packages/shared/src/schemas/sales', 'packages/shared/src/schemas/crm.ts', 'docs/SALES', 'docs/prompts/sales.md'],
+    owns: ['apps/api/src/modules/sales/', 'apps/api/src/modules/crm/', 'apps/api/src/seedSales.ts', 'apps/web/src/pages/sales/', 'packages/shared/src/schemas/sales', 'packages/shared/src/schemas/crm.ts', 'docs/SALES', 'docs/prompts/sales.md'],
   },
   hr: {
     api: 4200,
@@ -65,7 +65,7 @@ export const DEPARTMENTS = {
     ],
   },
   finance: { api: 4300, web: 5230, db: 'eayni_finance', nameAr: 'المالية', owns: ['apps/api/src/modules/finance/', 'apps/web/src/pages/finance/', 'packages/shared/src/schemas/finance', 'docs/FINANCE', 'docs/prompts/finance.md'] },
-  cs: { api: 4400, web: 5240, db: 'eayni_cs', nameAr: 'خدمة العملاء', owns: ['apps/api/src/modules/cs/', 'apps/web/src/pages/cs/', 'packages/shared/src/schemas/cs', 'docs/CS', 'docs/prompts/cs.md'] },
+  cs: { api: 4400, web: 5240, db: 'eayni_cs', nameAr: 'خدمة العملاء', owns: ['apps/api/src/modules/cs/', 'apps/api/src/seedCs.ts', 'apps/web/src/pages/cs/', 'packages/shared/src/schemas/cs', 'docs/CS', 'docs/prompts/cs.md'] },
   ops: { api: 4500, web: 5250, db: 'eayni_ops', nameAr: 'التشغيل', owns: ['apps/api/src/modules/ops/', 'apps/web/src/pages/ops/', 'packages/shared/src/schemas/ops', 'docs/OPS', 'docs/prompts/ops.md'] },
   procurement: { api: 4600, web: 5260, db: 'eayni_procurement', nameAr: 'المشتريات', owns: ['apps/api/src/modules/procurement/', 'apps/web/src/pages/procurement/', 'packages/shared/src/schemas/procurement', 'docs/PRC', 'docs/prompts/procurement.md'] },
   marketing: { api: 4700, web: 5270, db: 'eayni_marketing', nameAr: 'التسويق', owns: ['apps/api/src/modules/marketing/', 'apps/web/src/pages/marketing/', 'packages/shared/src/schemas/marketing', 'docs/MARKETING', 'docs/prompts/marketing.md', 'apps/api/src/seedMarketing.ts'] },
