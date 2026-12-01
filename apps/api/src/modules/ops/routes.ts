@@ -22,6 +22,8 @@ import * as visits from './visits.service';
 import * as weights from './weights/service';
 import * as containers from './containers.service';
 import * as vehicles from './vehicles.service';
+import * as dash from './dashboard.service';
+import * as finance from './finance.service';
 import {
   createOpsContainerSchema,
   createOpsVehicleSchema,
@@ -33,6 +35,7 @@ import {
   opsVehicleStatusSchema,
   updateOpsContainerSchema,
   updateOpsVehicleSchema,
+  opsDashboardQuerySchema,
 } from '@eayni/shared';
 import { z } from 'zod';
 
@@ -122,3 +125,7 @@ r.patch('/vehicles/:id', ...authed, validate(updateOpsVehicleSchema), json((req)
 r.post('/vehicles/:id/status', ...authed, validate(opsVehicleStatusSchema), json((req) => vehicles.setVehicleStatus(req, req.params.id, req.body)));
 r.get('/availability', ...authed, validate(opsAvailabilityQuerySchema, 'query'), json((req) => vehicles.availability(req, req.query as never)));
 r.get('/deliveries', ...authed, json((req) => vehicles.deliveries(req)));
+
+// ---- O4: dashboard, Finance notices [OPS §4, §5, §8.8; DECISIONS §28 Q9, Q15] — reports run on the core export builder.
+r.get('/dashboard', ...authed, validate(opsDashboardQuerySchema, 'query'), json((req) => dash.dashboard(req, req.query as never)));
+r.get('/finance/operations', ...authed, json((req) => finance.financeOperations(req, { from: typeof req.query.from === 'string' ? req.query.from : undefined, to: typeof req.query.to === 'string' ? req.query.to : undefined, number: typeof req.query.number === 'string' ? req.query.number : undefined })));

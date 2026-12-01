@@ -4,6 +4,8 @@ Rule: nothing is dropped silently. A row that is not built yet names its slice o
 
 Status legend: ✅ built · 🟡 built in part, the row says what is missing · 🔜 planned slice · ⏸ waits for an owner answer or another module.
 
+**Status after O4 (2026-12-01, branch `ops-o4`, not merged):** all 134 rows are filled — ✅ 123, 🟡 11, ⏸ 0, 🔜 0. The dashboard with drill-downs and performance, the seven reports, and the Finance notices with «العمليات التشغيلية المنفذة» are built and tested by the API suite. What is 🟡 names what it waits for: the Procurement and Finance modules (automatic hand-offs, Finance's own screens, costs), the customer app (app collection requests), SUS §7 (off), the owner's city list, a map provider, and the owner's walk of the screens at phone width.
+
 **Status after O3 (2026-12-01, branch `ops-o3`, not merged):** the container registry with QR codes, append-only movements, the Excel starting stock, receipts from suppliers, the delivery and recovery flow on visits, rentals due back, vehicles with bookings, availability by region with other regions nearest first, and the deliveries page are built and tested by the API suite; screens not checked in a browser.
 
 **Status after O2 (2026-12-01, branch `ops-o2`, not merged):** field visits in the seven §2.4 states driving their source records, the field employee's phone screen with location on start and finish, photos and idempotent weights, scrap on visits with Sales' price read-only, the one weights store taken over from Sustainability with its data unchanged, contract dates as visits, the operational calendar and «مهامي» are built and tested by the API suite; screens not checked in a browser.
@@ -16,7 +18,7 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §1 | تنظيم وإدارة العمليات التشغيلية والميدانية للجمعية، واستقبال الطلبات والإشعارات من الأقسام المرتبطة، وتنفيذ خدمات بيع السكراب وتوصيل الحاويات والزيارات الميدانية، مع متابعة توفر السيارات والحاويات وتوزيعها حسب المناطق داخل المملكة العربية السعودية. |  |  | 🔜 O1–O4 |
+| §1 | تنظيم وإدارة العمليات التشغيلية والميدانية للجمعية، واستقبال الطلبات والإشعارات من الأقسام المرتبطة، وتنفيذ خدمات بيع السكراب وتوصيل الحاويات والزيارات الميدانية، مع متابعة توفر السيارات والحاويات وتوزيعها حسب المناطق داخل المملكة العربية السعودية. | `modules/ops` + `pages/ops`: the intake (O1), visits and the field screen (O2), containers, vehicles and availability (O3), dashboard, reports, Finance notices (O4) | `ops-o1` … `ops-o4.test.ts` | ✅ O1–O4 |
 
 ## §2.1 استقبال الإشعارات والطلبات من الأقسام المرتبطة
 
@@ -141,35 +143,35 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §4 | المبيعات: استقبال العقود والطلبات وجدولة خدمات الجمع وبيع السكراب وتوصيل الحاويات. | intake, visits, scrap, contract dates, container deliveries | `ops-o1/o2/o3.test.ts` | ✅ O3 |
 | §4 | التنمية المستدامة: تنفيذ المبادرات والزيارات واستلام المواد المفروزة وتسجيل الأوزان. | initiatives and destruction requests through their port; visits record weights in the one store; completion on those receipts | `ops-o2.test.ts` «an initiative is completed on the weights its visit recorded…» | ✅ O2 |
 | §4 | المشتريات: استلام الحاويات والمعدات من الموردين وتحديث المخزون. | «استلام من مورد» | `ops-o3.test.ts` «from a supplier (Q9)…» | 🟡 O3 — ⏸ the Procurement module for the automatic hand-off (Q9) |
-| §4 | المالية: إشعارها بالعمليات المنفذة والأوزان والمستندات المرتبطة بالفواتير والتحصيل والتكاليف. |  |  | 🔜 O4 — in-app notices; ⏸ the Finance module for its own screens (Q9); costs ⏸ Finance phase 1 |
-| §4 | خدمة العملاء: استقبال طلبات الجمع والخدمات ومتابعة تنفيذها. |  |  | 🔜 O1 (Q14) |
+| §4 | المالية: إشعارها بالعمليات المنفذة والأوزان والمستندات المرتبطة بالفواتير والتحصيل والتكاليف. | `ops.finance.notice` once when Operations finishes a Sales or Sustainability request; `/ops/finance` «العمليات التشغيلية المنفذة» with weights and the visits' documents; no amount; event `ops.request.completed` | `ops-o4.test.ts` «Finance is told once…» | 🟡 O4 — Finance's own screens ⏸ the Finance module (Q9); costs ⏸ Finance phase 1 |
+| §4 | خدمة العملاء: استقبال طلبات الجمع والخدمات ومتابعة تنفيذها. | CS transfers to «التشغيل» in the intake; visits on them; the result prefilled from the last visit (Q14) | `ops-o1.test.ts`, `ops-o2.test.ts` | ✅ O1–O2 |
 
 ## §5 لوحة تحكم قسم التشغيل
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §5 | إجمالي الطلبات الواردة. |  |  | 🔜 O4 |
-| §5 | الطلبات الجديدة والمعلقة والمتأخرة والمكتملة. |  |  | 🔜 O4 (late rules Q10) |
-| §5 | عدد الزيارات المجدولة والمنفذة. |  |  | 🔜 O4 |
-| §5 | عدد عمليات الجمع والاستلام. |  |  | 🔜 O4 |
-| §5 | إجمالي الأوزان المستلمة حسب نوع المادة. |  |  | 🔜 O4 (Q8) |
-| §5 | عدد الحاويات المتاحة والمستخدمة وتحت الصيانة. |  |  | 🔜 O4 |
-| §5 | عدد السيارات المتاحة والمشغولة. |  |  | 🔜 O4 |
-| §5 | توزيع الطلبات والموارد حسب المنطقة والمدينة. |  |  | 🔜 O4 (Q5) |
-| §5 | أداء الموظفين والفرق الميدانية. |  |  | 🔜 O4 (Q15 — no score or target until the owner gives them) |
+| §5 | إجمالي الطلبات الواردة. | `/ops/dashboard` card «إجمالي الطلبات الواردة» (period) → `/ops/requests?from&to` | `ops-o4.test.ts` «every count card equals the total of the list it opens» | ✅ O4 |
+| §5 | الطلبات الجديدة والمعلقة والمتأخرة والمكتملة. | cards new / open / waiting / late / completed, each opening the intake with the same filter | `ops-o4.test.ts` | ✅ O4 |
+| §5 | عدد الزيارات المجدولة والمنفذة. | cards visits scheduled / done → `/ops/visits` | `ops-o4.test.ts` | ✅ O4 |
+| §5 | عدد عمليات الجمع والاستلام. | cards «عمليات الجمع», «عمليات الاستلام» (done visits of those types) | `ops-o4.test.ts` | ✅ O4 |
+| §5 | إجمالي الأوزان المستلمة حسب نوع المادة. | the one store, every source, by material → the daily report | `ops-o4.test.ts` | ✅ O4 |
+| §5 | عدد الحاويات المتاحة والمستخدمة وتحت الصيانة. | available / in use (reserved + delivered) / maintenance → `/ops/containers` | `ops-o4.test.ts` | ✅ O4 |
+| §5 | عدد السيارات المتاحة والمشغولة. | available / «في مهمة» → `/ops/vehicles` | `ops-o4.test.ts` | ✅ O4 |
+| §5 | توزيع الطلبات والموارد حسب المنطقة والمدينة. | open requests by region and city; containers and vehicles by region | `ops-o4.test.ts` | ✅ O4 |
+| §5 | أداء الموظفين والفرق الميدانية. | per employee and team: assigned, done, not done, postponed, done on the day, hours to schedule and to finish, kilograms, open past their day (Q15) | `ops-o4.test.ts` «performance (Q15)…» | ✅ O4 — no score, ranking or target (Q15) |
 
 ## §6 التقارير
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §6 | تقرير الطلبات التشغيلية حسب القسم والحالة. |  |  | 🔜 O4 |
-| §6 | تقرير الزيارات الميدانية. |  |  | 🔜 O4 |
-| §6 | تقرير الأوزان والمواد المستلمة. |  |  | 🔜 O4 |
-| §6 | تقرير مخزون الحاويات وحركتها. |  |  | 🔜 O4 |
-| §6 | تقرير السيارات والمهام التشغيلية. |  |  | 🔜 O4 |
-| §6 | تقرير عمليات بيع السكراب. |  |  | 🔜 O4 |
-| §6 | تقرير التأخير وأسباب عدم التنفيذ. |  |  | 🔜 O4 |
-| §6 | تدعم التقارير التصفية حسب الفترة والمنطقة والمدينة ونوع الخدمة والموظف، مع إمكانية التصدير بصيغتي Excel وPDF. |  |  | 🔜 O4 (PDF as printable HTML until the renderer — DECISIONS §1 item 11) |
+| §6 | تقرير الطلبات التشغيلية حسب القسم والحالة. | `ops.report.requests` | `ops-o4.test.ts` «the seven reports…» | ✅ O4 |
+| §6 | تقرير الزيارات الميدانية. | `ops.report.visits` | `ops-o4.test.ts` | ✅ O4 |
+| §6 | تقرير الأوزان والمواد المستلمة. | `ops.report.weights` (one row per material line) | `ops-o4.test.ts` | ✅ O4 |
+| §6 | تقرير مخزون الحاويات وحركتها. | `ops.report.containers` (movements with the container's state) | `ops-o4.test.ts` | ✅ O4 |
+| §6 | تقرير السيارات والمهام التشغيلية. | `ops.report.vehicles` (bookings and their visits) | `ops-o4.test.ts` | ✅ O4 |
+| §6 | تقرير عمليات بيع السكراب. | `ops.report.scrap` (inspections, pickups, actual weight; the price stays Sales') | `ops-o4.test.ts` | ✅ O4 |
+| §6 | تقرير التأخير وأسباب عدم التنفيذ. | `ops.report.delays` (late to schedule; not done / postponed / cancelled with reasons) | `ops-o4.test.ts` | ✅ O4 |
+| §6 | تدعم التقارير التصفية حسب الفترة والمنطقة والمدينة ونوع الخدمة والموظف، مع إمكانية التصدير بصيغتي Excel وPDF. | filters from, to, region, city, service, employee; preview, Excel, printable page; manager and executive | `ops-o4.test.ts` «the seven reports…» | ✅ O4 — PDF as a printable page until the renderer (DECISIONS §1 item 11) |
 
 ## §7 الصلاحيات والمتطلبات التقنية
 
@@ -179,13 +181,13 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §7 | موظف التشغيل: متابعة الطلبات وتنفيذ المهام وتحديث البيانات. | `ops_staff` granted by the system admin; the intake, actions, assignment | `ops-o1.test.ts` | ✅ O1 |
 | §7 | الموظف الميداني: عرض المهام المسندة إليه وتسجيل الزيارات والصور والأوزان والموقع. | `ops_field`; `/ops/field` «مهامي اليوم»; own and team visits only; confirm, start, photos, weights, location, finish, not done | `ops-o2.test.ts` «the field employee confirms…» | ✅ O2 |
 | §7 | الأقسام المرتبطة: إنشاء الطلبات ومتابعة حالتها دون تعديل البيانات التشغيلية المعتمدة. | they read the state on their pages; no write path to visits or weights; the Operations page refuses them | `ops-o1.test.ts`, `ops-o2.test.ts` | ✅ O2 |
-| §7 | المتطلبات التقنية — واجهة متوافقة مع الكمبيوتر والجوال. |  |  | 🔜 O1–O4 (checked by the owner's walk at 375 px) |
+| §7 | المتطلبات التقنية — واجهة متوافقة مع الكمبيوتر والجوال. | cards below `md`, the field screen phone-first, camera inputs, big buttons | web build and source tests | 🟡 O1–O4 — not checked in a browser; the owner walks at 375 px |
 | §7 | المتطلبات التقنية — دعم تحديد المواقع والخرائط. | coordinates + «فتح في الخرائط»; location on start / finish only (Q6) | `ops-o2.test.ts` «the field employee confirms…» | 🟡 O2 — a map view ⏸ provider decision (Q6) |
 | §7 | المتطلبات التقنية — ربط الحاويات برموز QR. | QR of an opaque URL; labels; phone camera and in-app scanner | `ops-o3.test.ts` «the registry…» | ✅ O3 |
-| §7 | المتطلبات التقنية — إمكانية إرفاق الصور والمستندات. |  |  | 🔜 O1–O3 |
-| §7 | المتطلبات التقنية — تحديث حالة الطلبات والموارد بشكل مباشر. |  |  | 🔜 O1–O3 |
-| §7 | المتطلبات التقنية — سجل إلكتروني لجميع الإجراءات والتعديلات. |  |  | 🔜 O1–O3 |
-| §7 | المتطلبات التقنية — إشعارات تلقائية للأقسام والموظفين المعنيين. |  |  | 🔜 O1–O4 |
+| §7 | المتطلبات التقنية — إمكانية إرفاق الصور والمستندات. | files on jobs, visits (before / after, report, proof), weights, containers, supplier receipts | `ops-o2.test.ts`, `ops-o3.test.ts` | ✅ O1–O3 |
+| §7 | المتطلبات التقنية — تحديث حالة الطلبات والموارد بشكل مباشر. | the intake refreshed from the sources on every read; lists refetch on an interval | `ops-o1.test.ts` «an Operations action goes through the source port…» | ✅ O1–O3 |
+| §7 | المتطلبات التقنية — سجل إلكتروني لجميع الإجراءات والتعديلات. | audit on every write; append-only logs: job events, visit events, container movements, vehicle events; the source's own stage log | `ops-o1/o2/o3.test.ts` | ✅ O1–O3 |
+| §7 | المتطلبات التقنية — إشعارات تلقائية للأقسام والموظفين المعنيين. | eleven Operations notification types (assignment, visits, reminders, late, return due, booking, Finance) plus the sources' own | `ops-notifications.test.ts` | ✅ O1–O4 |
 
 ## §8 المخرجات المطلوبة من قسم التقنية
 
@@ -198,5 +200,5 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §8.5 | صفحة إدارة السيارات وتوفرها ومواقعها. | `/ops/vehicles`, `/ops/vehicles/:id`, `/ops/availability` | web smoke test, `ops-o3.test.ts` | ✅ O3 |
 | §8.6 | صفحة الزيارات والمهام الميدانية. | `/ops/visits`, `/ops/visits/:id`, `/ops/field` | web smoke test, `ops-o2.test.ts` | ✅ O2 |
 | §8.7 | تقويم تشغيلي موحد. | `/ops/calendar` | web smoke test | ✅ O2 |
-| §8.8 | لوحة تحكم وتقارير تشغيلية. |  |  | 🔜 O4 |
-| §8.9 | ربط كامل مع أقسام المبيعات والتنمية المستدامة والمشتريات والمالية وخدمة العملاء. |  |  | 🔜 O1–O4 — Procurement and Finance ⏸ their modules (Q9) |
+| §8.8 | لوحة تحكم وتقارير تشغيلية. | `/ops/dashboard`, `/ops/reports` | web smoke test, `ops-o4.test.ts` | ✅ O4 |
+| §8.9 | ربط كامل مع أقسام المبيعات والتنمية المستدامة والمشتريات والمالية وخدمة العملاء. | ports for Sales, Sustainability and CS; the one weights store; supplier receipts and Finance notices with events for the modules not built | `ops-o1` … `ops-o4.test.ts` | 🟡 O1–O4 — Procurement and Finance ⏸ their modules (Q9) |

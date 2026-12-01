@@ -44,6 +44,8 @@ const jobSchema = new Schema(
     followerUserIds: { type: [oid], default: [] },
     contact: { name: String, phone: String },
     rentalDays: Number,
+    /** «المالية: إشعارها بالعمليات المنفذة» (§4): told once when Operations finished its part. */
+    financeNotifiedAt: Date,
   },
   { timestamps: true },
 );

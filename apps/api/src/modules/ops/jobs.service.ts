@@ -26,6 +26,7 @@ import { opsManagerUserIds, opsPeople, opsPeopleIds } from './people';
 import type { OpsSourceRow } from './ports';
 import { PORTS } from './sources';
 import { listMaterials } from './weights/materials';
+import { noticeFinance } from './finance.service';
 
 /**
  * «صفحة استقبال الطلبات والإشعارات من الأقسام المرتبطة» [OPS §2.1, §8.1; DECISIONS §28 Q1, Q10, Q14].
@@ -54,7 +55,7 @@ export async function upsertRows(rows: OpsSourceRow[]): Promise<void> {
   if (!rows.length) return;
   const [holidays, days] = await Promise.all([loadHolidaySet(), getSetting('ops.scheduleWithinBusinessDays') as Promise<number | null>]);
   for (const row of rows) {
-    const existing = await OpsJob.findOne({ sourceType: row.sourceType, sourceId: row.sourceId }).select('siteCorrected assigneeUserId').lean();
+    const existing = await OpsJob.findOne({ sourceType: row.sourceType, sourceId: row.sourceId }).select('siteCorrected assigneeUserId phase').lean();
     const scheduleDueAt = await scheduleDueFor(row, holidays, days);
     const mirror: Record<string, unknown> = {
       number: row.number,
@@ -86,6 +87,11 @@ export async function upsertRows(rows: OpsSourceRow[]): Promise<void> {
       // Two readers creating the same job at once: the unique index keeps one; the other retries as an update.
       if ((err as { code?: number }).code !== 11000) throw err;
       await OpsJob.updateOne({ sourceType: row.sourceType, sourceId: row.sourceId }, { $set: mirror });
+    }
+    // §4: Finance is told when Operations finishes a Sales or Sustainability request (not on the first read of an old one).
+    if (existing && existing.phase !== 'completed' && row.phase === 'completed' && row.sourceType !== 'cs_transfer') {
+      const job = await OpsJob.findOne({ sourceType: row.sourceType, sourceId: row.sourceId }).select('_id').lean();
+      if (job) await noticeFinance(job._id);
     }
   }
 }
@@ -325,6 +331,8 @@ export async function opsMeta(req: AuthedRequest) {
     manager: r.manager,
     field: r.field && !r.desk,
     reader: r.reader,
+    // O4 [§4]: Finance reads «العمليات المنفذة».
+    finance: req.auth.roleCodes.includes('finance_staff') || req.auth.roleCodes.includes('finance_manager'),
     regions,
     cities,
     teams: teams.map((t) => ({ _id: String(t._id), nameAr: t.nameAr })),

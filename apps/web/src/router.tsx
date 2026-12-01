@@ -100,6 +100,7 @@ import { OpsCalendarPage } from './pages/ops/CalendarPage';
 import { ScrapPage } from './pages/ops/ScrapPage';
 import { ContainerPage, ContainersPage, LabelsPage, QrLandingPage, ScanPage } from './pages/ops/ContainersPages';
 import { AvailabilityPage, DeliveriesPage, VehiclePage, VehiclesPage } from './pages/ops/VehiclesPages';
+import { FinanceOperationsPage, OpsDashboardPage, OpsReportsPage } from './pages/ops/ManagementPages';
 import { ImpactPage, SustainabilityDashboardPage, SustainabilityReportsPage, SustainabilityTargetsPage } from './pages/sustainability/ImpactPages';
 import { CertificatesPage, RevenuePage } from './pages/sustainability/OutcomesPages';
 import { AgreementsPage, PartnershipPage, PartnershipsPage } from './pages/sustainability/PartnershipsPages';
@@ -578,6 +579,16 @@ export const router = createBrowserRouter([
               { path: '/ops/vehicles/:id', element: <VehiclePage /> },
               { path: '/ops/availability', element: <AvailabilityPage /> },
               { path: '/ops/deliveries', element: <DeliveriesPage /> },
+              // O4 [OPS §4, §5, §6, §8.8]
+              { path: '/ops/finance', element: <FinanceOperationsPage /> },
+              {
+                element: <RequirePermission resource="ops.dashboard" action="view" />,
+                children: [{ path: '/ops/dashboard', element: <OpsDashboardPage /> }],
+              },
+              {
+                element: <RequirePermission resource="ops.reports" action="export" />,
+                children: [{ path: '/ops/reports', element: <OpsReportsPage /> }],
+              },
               // The policy page: Customer Service reads it, the executive and the system admin change it — the API decides.
               { path: '/cs/share-policy', element: <SharePolicyPage /> },
               // C4 [CS §6.2]: reactivation requests — Customer Service follows them, Marketing answers them; the API decides.

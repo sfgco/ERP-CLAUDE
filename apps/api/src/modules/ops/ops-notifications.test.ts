@@ -12,6 +12,7 @@ import {
   OPS_VEHICLE_STATUS_AR,
   OPS_VISIT_TYPE_AR,
   NUMBER_PREFIXES,
+  OPS_REPORTS,
   OPS_ROLE_AR,
   SETTING_DEFINITIONS,
   opsStageRelations,
@@ -34,6 +35,7 @@ const TYPES: [string, string][] = [
   ['ops.visit.late', 'عرض المهام المتأخرة [OPS §3; Q10]'],
   ['ops.container.return_due', 'عند استعادة الحاوية — انتهاء مدة التأجير [OPS §2.3 خامساً]'],
   ['ops.vehicle.booked', 'جدول المهام والحجوزات — السائق [OPS §2.3 ثالثاً]'],
+  ['ops.finance.notice', 'المالية: إشعارها بالعمليات المنفذة والأوزان والمستندات [OPS §4]'],
 ];
 
 const API_SRC = join(__dirname, '..', '..');
@@ -81,6 +83,10 @@ describe('Operations notifications and verbatim lists [OPS §2.1, §3, §7]', ()
     expect(Object.values(OPS_VEHICLE_STATUS_AR)).toEqual(['متاحة', 'في مهمة', 'تحت الصيانة', 'غير متاحة']);
     expect(SETTING_DEFINITIONS['ops.containerTypes']).toMatchObject({ provisional: true, default: ['حاويات عيني للملابس', 'حاويات النفايات'] });
     expect(SETTING_DEFINITIONS['ops.vehicleTypes'].default).toEqual([]);
+  });
+
+  it('O4: the seven reports of §6 in the spec\'s words and order (Q16)', () => {
+    expect(OPS_REPORTS.map((r) => r.labelAr)).toEqual(['تقرير الطلبات التشغيلية حسب القسم والحالة', 'تقرير الزيارات الميدانية', 'تقرير الأوزان والمواد المستلمة', 'تقرير مخزون الحاويات وحركتها', 'تقرير السيارات والمهام التشغيلية', 'تقرير عمليات بيع السكراب', 'تقرير التأخير وأسباب عدم التنفيذ']);
   });
 
   it('what the owner has not given stays empty; the 3-day rule is provisional (Q5, Q7, Q10)', () => {

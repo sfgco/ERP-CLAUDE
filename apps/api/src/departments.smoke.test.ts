@@ -52,7 +52,7 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
   {
     code: 'ops',
     roles: ['employee', 'department_manager'],
-    endpoints: ['/ops/meta', '/ops/home', '/ops/requests', '/ops/settings', '/ops/teams'],
+    endpoints: ['/ops/meta', '/ops/home', '/ops/requests', '/ops/settings', '/ops/teams', '/ops/visits', '/ops/visits/day', '/ops/weights', '/ops/materials', '/ops/containers', '/ops/vehicles', '/ops/deliveries', '/ops/dashboard', '/ops/finance/operations'],
     permissions: ['ops.jobs', 'ops.visits', 'ops.receipts', 'ops.containers', 'ops.vehicles', 'ops.teams', 'ops.lists', 'ops.dashboard', 'ops.reports'],
   },
   {

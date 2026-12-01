@@ -3,6 +3,7 @@ import { registerJob } from '../../core/jobs/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
 import { canReadJob, jobLabel, runJobLateAlerts } from './jobs.service';
 import { canReadContainerFiles, runReturnDueAlerts } from './containers.service';
+import { registerOpsReports } from './reports';
 import { registerCalendarSource } from '../../core/calendar/sources';
 import { registerTaskSourceResolver, registerWorkSource } from '../../core/tasks/service';
 import { canReadVisit, migrateLegacyVisits, runVisitLateAlerts, runVisitReminders, visitCalendarItems, visitLabel, visitWorkItems } from './visits.service';
@@ -32,4 +33,6 @@ export function registerOpsModule(): void {
   registerRecordAccess('ops_container', (req) => canReadContainerFiles(req));
   registerRecordAccess('ops_stock_receipt', (req) => canReadContainerFiles(req));
   registerJob('ops.containers.return_due', (now) => runReturnDueAlerts(now), 'daily');
+  // O4 [OPS §6]: the seven reports on the core export builder.
+  registerOpsReports();
 }

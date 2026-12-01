@@ -41,6 +41,7 @@ import { assertReceiptInput, insertReceipt, receiptCards, type ReceiptSource } f
 import { WeightReceipt } from './weights/model';
 import { deliverReservedOnVisit } from './containers.service';
 import { followVisitBooking } from './vehicles.service';
+import { financeMayReadVisit } from './finance.service';
 
 /**
  * «خدمة الزيارات الميدانية» [OPS §2.4], the scrap steps on visits [§2.2], the operational calendar's items [§3];
@@ -643,6 +644,8 @@ export async function runVisitLateAlerts(now = new Date()): Promise<{ notified: 
 }
 
 export async function canReadVisit(req: AuthedRequest, id: string): Promise<boolean> {
+  // §4: Finance opens the documents of a finished visit of a request it was told about.
+  if (await financeMayReadVisit(req, id)) return true;
   try {
     await load(req, id);
     return true;

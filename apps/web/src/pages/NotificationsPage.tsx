@@ -33,7 +33,7 @@ const GROUPS: Record<string, string[]> = {
   meetings: ['meeting.created', 'meeting.reminder', 'training.added'],
   // Customer Service [CS §6.12]: distribution, transfers and delays.
   cs: ['cs.conversation.assigned', 'cs.conversation.reassigned_away', 'cs.conversation.response_overdue', 'cs.conversation.resolution_overdue', 'cs.transfer.created', 'cs.transfer.assigned', 'cs.transfer.updated', 'cs.transfer.result', 'cs.transfer.returned', 'cs.transfer.sent_back', 'cs.transfer.overdue', 'cs.customer.inactive', 'cs.reactivation.requested', 'cs.reactivation.answered'],
-  ops: ['ops.job.assigned', 'ops.job.late', 'ops.visit.assigned', 'ops.visit.rescheduled', 'ops.visit.reminder', 'ops.visit.completed', 'ops.visit.not_done', 'ops.visit.late', 'ops.container.return_due', 'ops.vehicle.booked'],
+  ops: ['ops.job.assigned', 'ops.job.late', 'ops.visit.assigned', 'ops.visit.rescheduled', 'ops.visit.reminder', 'ops.visit.completed', 'ops.visit.not_done', 'ops.visit.late', 'ops.container.return_due', 'ops.vehicle.booked', 'ops.finance.notice'],
   // Marketing [MKT §15.2]: approvals, assignments, campaign reports and the shared calendar.
   marketing: [
     'marketing.plan.awaiting_approval',

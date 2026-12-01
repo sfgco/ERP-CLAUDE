@@ -489,3 +489,32 @@ export const opsAvailabilityQuerySchema = z
   })
   .strict();
 export type OpsAvailabilityQuery = z.infer<typeof opsAvailabilityQuerySchema>;
+
+// ---- O4: dashboard, reports, Finance notices [OPS §4, §5, §6; DECISIONS §28 Q9, Q15, Q16] --------------------
+/** «التقارير» [OPS §6] — the seven of the spec, in its order (Q16). */
+export const OPS_REPORTS = [
+  { resource: 'ops.report.requests', labelAr: 'تقرير الطلبات التشغيلية حسب القسم والحالة' },
+  { resource: 'ops.report.visits', labelAr: 'تقرير الزيارات الميدانية' },
+  { resource: 'ops.report.weights', labelAr: 'تقرير الأوزان والمواد المستلمة' },
+  { resource: 'ops.report.containers', labelAr: 'تقرير مخزون الحاويات وحركتها' },
+  { resource: 'ops.report.vehicles', labelAr: 'تقرير السيارات والمهام التشغيلية' },
+  { resource: 'ops.report.scrap', labelAr: 'تقرير عمليات بيع السكراب' },
+  { resource: 'ops.report.delays', labelAr: 'تقرير التأخير وأسباب عدم التنفيذ' },
+] as const;
+/** «تدعم التقارير التصفية حسب الفترة والمنطقة والمدينة ونوع الخدمة والموظف» [OPS §6]. */
+export const opsReportFiltersSchema = z
+  .object({
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    region: z.string().trim().max(60).optional(),
+    city: z.string().trim().max(60).optional(),
+    service: z.string().trim().max(80).optional(),
+    employee: objectIdSchema.optional(),
+  })
+  .passthrough();
+export const opsDashboardQuerySchema = z
+  .object({
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  })
+  .strict();

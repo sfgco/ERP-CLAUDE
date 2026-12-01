@@ -274,11 +274,12 @@ export function AppShell() {
   // Operations O1 [OPS §7, §8; DECISIONS §28 Q11]: the desk, field staff (their own work) and readers (the executive).
   const opsMeta = useQuery({
     queryKey: ['ops', 'meta'],
-    queryFn: () => get<{ member: boolean; desk: boolean; manager: boolean; reader: boolean }>('/ops/meta'),
+    queryFn: () => get<{ member: boolean; desk: boolean; manager: boolean; reader: boolean; finance: boolean }>('/ops/meta'),
     staleTime: 5 * 60_000,
   });
   const opsItems = [
     { to: '/ops', label: t('nav.opsHome'), icon: Truck, show: !!opsMeta.data?.member || !!opsMeta.data?.reader },
+    { to: '/ops/dashboard', label: t('nav.opsDashboard'), icon: Gauge, show: can('ops.dashboard', 'view') },
     { to: '/ops/field', label: t('nav.opsField'), icon: CalendarDays, show: !!opsMeta.data?.member },
     { to: '/ops/requests', label: t('nav.opsRequests'), icon: Inbox, show: !!opsMeta.data?.reader },
     { to: '/ops/visits', label: t('nav.opsVisits'), icon: ClipboardList, show: !!opsMeta.data?.reader },
@@ -289,6 +290,9 @@ export function AppShell() {
     { to: '/ops/vehicles', label: t('nav.opsVehicles'), icon: Truck, show: !!opsMeta.data?.reader },
     { to: '/ops/availability', label: t('nav.opsAvailability'), icon: MapPin, show: !!opsMeta.data?.reader },
     { to: '/ops/scan', label: t('nav.opsScan'), icon: ScanLine, show: !!opsMeta.data?.member },
+    { to: '/ops/reports', label: t('nav.opsReports'), icon: FileBarChart, show: can('ops.reports', 'export') },
+    // §4: «العمليات المنفذة» for Finance (weights and documents, no amount).
+    { to: '/ops/finance', label: t('nav.opsFinance'), icon: Wallet, show: !!opsMeta.data?.finance },
     // O2 (Q8, Q19): the weights form and the daily report moved from the Sustainability group.
     { to: '/ops/weights/new', label: t('nav.susWeightsForm'), icon: Scale, show: !!opsMeta.data?.desk },
     { to: '/ops/weights', label: t('nav.susWeightsDaily'), icon: ClipboardList, show: !!opsMeta.data?.reader },

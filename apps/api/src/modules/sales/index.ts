@@ -17,6 +17,7 @@ import { canAccessContract, runContractAlerts } from './contracts.service';
 import { SalesContract } from './contracts.model';
 import { canAccessLibraryDoc } from './management.service';
 import { registerSalesReports } from './reports';
+import { financeMayReadSource } from '../ops/share';
 import {
   canAccessOpportunity,
   createOpportunityIn,
@@ -86,7 +87,9 @@ export function registerSalesModule(): void {
   });
   registerJob('sales.followups', (now) => runOpportunityFollowUps(now), 'frequent');
   // Service requests [SAL §5, §6]: files and comments hang on the request; tasks and calendar events link to it.
-  registerRecordAccess('sales_request', (req, id) => canAccessRequest(req, id));
+  // O4 [OPS §4; DECISIONS §28 Q9]: Finance also opens the files of a request Operations reported to it as executed
+  // (the receipt report and proof of the final visit belong to the request).
+  registerRecordAccess('sales_request', async (req, id) => (await canAccessRequest(req, id)) || (await financeMayReadSource(req, id)));
   const resolveRequest = async (idOrNumber: string) => {
     const r = await SalesRequest.findOne({
       deletedAt: null,
