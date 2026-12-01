@@ -647,7 +647,8 @@
       "cs.transfer.overdue": "تأخر طلب محال",
       "cs.customer.inactive": "عملاء غير نشطين",
       "cs.reactivation.requested": "طلب إعادة تنشيط",
-      "cs.reactivation.answered": "رد التسويق"
+      "cs.reactivation.answered": "رد التسويق",
+      "cs.conversation.reassigned_away": "إعادة إسناد"
     },
     "today": "اليوم",
     "yesterday": "أمس",
@@ -2896,10 +2897,15 @@
         "organization": {
           "title": "الشركات والجهات",
           "subtitle": "ملفات الشركات والجهات: العقود والطلبات والأوزان والفواتير حسب الصلاحية"
+        },
+        "all": {
+          "title": "ملفات العملاء",
+          "subtitle": "كل ملفات العملاء — الأفراد والشركات والجهات؛ ابحث برقم الجوال أو رقم العميل أو الاسم"
         }
       },
       "addContact": "إضافة مسؤول",
-      "jobTitle": "المسمى الوظيفي"
+      "jobTitle": "المسمى الوظيفي",
+      "createdWindow": "المسجلون من {{from}} إلى {{to}}"
     },
     "settings": {
       "title": "إعدادات خدمة العملاء",

@@ -14,25 +14,9 @@ import { ConversationItem, Row, Stat } from './_ui';
 import { CustomerSearch, NewCustomerDialog } from './CustomerPicker';
 import { NewConversationDialog } from './InboxPage';
 
-/** «ملف موحد للعميل مرتبط بنظام CRM» [CS §6.13.3]: find the one CRM file by phone, number or name, or open a new one. */
+/** «ملف موحد للعميل مرتبط بنظام CRM» [CS §6.13.3]: search, and the list of every file — individuals and organizations. */
 export function CsCustomersPage() {
-  const { t } = useTranslation();
-  const nav = useNavigate();
-  const meta = useCsMeta();
-  const [creating, setCreating] = useState(false);
-  return (
-    <>
-      <PageHeader
-        title={t('cs.customer.title')}
-        subtitle={t('cs.customer.subtitle')}
-        actions={meta.data?.can.createCustomer ? <Button onClick={() => setCreating(true)}>{t('cs.customer.new')}</Button> : undefined}
-      />
-      <Card title={t('cs.customer.search')}>
-        <CustomerSearch onPick={(c) => nav(`/cs/customers/${c._id}`)} />
-      </Card>
-      {creating && <NewCustomerDialog onClose={() => setCreating(false)} onCreated={(c) => nav(`/cs/customers/${c._id}`)} />}
-    </>
-  );
+  return <CsCustomersKindPage kind="all" />;
 }
 
 /**
@@ -507,14 +491,15 @@ function RecordFilesList({ customerId, target, onDownload }: { customerId: strin
 }
 
 /** «صفحة إدارة عملاء التطبيق والأفراد» / «صفحة إدارة عملاء الشركات والجهات» [CS §6.13.1–2]. */
-export function CsCustomersKindPage({ kind }: { kind: 'individual' | 'organization' }) {
+export function CsCustomersKindPage({ kind }: { kind: 'individual' | 'organization' | 'all' }) {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
   const nav = useNavigate();
   const meta = useCsMeta();
   const [sp, setSp] = useSearchParams();
   const [creating, setCreating] = useState(false);
-  const f = { q: sp.get('q') ?? '', region: sp.get('region') ?? '', segment: sp.get('segment') ?? '', page: Number(sp.get('page') ?? '1') || 1 };
+  // A dashboard drill-down carries the month («العملاء الجدد»): the list shows the same window.
+  const f = { q: sp.get('q') ?? '', region: sp.get('region') ?? '', segment: sp.get('segment') ?? '', from: sp.get('from') ?? '', to: sp.get('to') ?? '', page: Number(sp.get('page') ?? '1') || 1 };
   const set = (k: string, v: string) => {
     const next = new URLSearchParams(sp);
     if (v) next.set(k, v);
@@ -522,7 +507,7 @@ export function CsCustomersKindPage({ kind }: { kind: 'individual' | 'organizati
     if (k !== 'page') next.delete('page');
     setSp(next, { replace: true });
   };
-  const q = useQuery({ queryKey: ['cs', 'customers', kind, f], queryFn: () => get<{ items: (CustomerFile['customer'] & { segmentAr: string | null; lastContactAt: string | null })[]; total: number; limit: number }>(`/cs/customers${query({ kind, ...f, limit: 50 })}`) });
+  const q = useQuery({ queryKey: ['cs', 'customers', kind, f], queryFn: () => get<{ items: (CustomerFile['customer'] & { segmentAr: string | null; lastContactAt: string | null })[]; total: number; limit: number }>(`/cs/customers${query({ kind: kind === 'all' ? undefined : kind, ...f, limit: 50 })}`) });
   const pages = q.data ? Math.max(1, Math.ceil(q.data.total / q.data.limit)) : 1;
   return (
     <>
@@ -532,6 +517,27 @@ export function CsCustomersKindPage({ kind }: { kind: 'individual' | 'organizati
         actions={meta.data?.can.createCustomer ? <Button onClick={() => setCreating(true)}>{t('cs.customer.new')}</Button> : undefined}
       />
       {kind === 'individual' && <Alert kind="info">{t('cs.customer.appPending')}</Alert>}
+      {kind === 'all' && (
+        <Card title={t('cs.customer.search')}>
+          <CustomerSearch onPick={(c) => nav(`/cs/customers/${c._id}`)} />
+        </Card>
+      )}
+      {(f.from || f.to) && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+          <Badge tone="blue">{t('cs.customer.createdWindow', { from: f.from ? formatDate(f.from) : '…', to: f.to ? formatDate(f.to) : '…' })}</Badge>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              const next = new URLSearchParams(sp);
+              next.delete('from');
+              next.delete('to');
+              setSp(next, { replace: true });
+            }}
+          >
+            {t('cs.inbox.clearFilters')}
+          </Button>
+        </div>
+      )}
       <div className="my-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Input className="col-span-2 sm:col-span-1" placeholder={t('cs.customer.searchPlaceholder')} defaultValue={f.q} onBlur={(e) => set('q', e.target.value.trim())} onKeyDown={(e) => e.key === 'Enter' && set('q', (e.target as HTMLInputElement).value.trim())} />
         <Input placeholder={t('cs.customer.region')} defaultValue={f.region} onBlur={(e) => set('region', e.target.value.trim())} />
@@ -552,7 +558,7 @@ export function CsCustomersKindPage({ kind }: { kind: 'individual' | 'organizati
         <EmptyState title={t('cs.customer.noMatch')} />
       ) : (
         <>
-          <Table head={[t('cs.customer.number'), t('cs.customer.name'), t('cs.customer.phone'), t('cs.customer.region'), t('cs.customer.segment'), t('cs.customer.lastContact')]}>
+          <Table head={[t('cs.customer.number'), t('cs.customer.name'), t('cs.customer.kindLabel'), t('cs.customer.phone'), t('cs.customer.region'), t('cs.customer.segment'), t('cs.customer.lastContact')]}>
             {q.data.items.map((c) => (
               <tr key={c._id}>
                 <Td>
@@ -561,6 +567,7 @@ export function CsCustomersKindPage({ kind }: { kind: 'individual' | 'organizati
                   </Link>
                 </Td>
                 <Td>{c.nameAr}</Td>
+                <Td>{t(`cs.customer.kind.${c.kind}`)}</Td>
                 <Td className="tabular" dir="ltr">
                   {c.phone ?? '—'}
                 </Td>

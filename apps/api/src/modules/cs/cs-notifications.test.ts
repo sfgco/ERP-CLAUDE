@@ -26,6 +26,7 @@ import {
  */
 const TYPES: [string, string][] = [
   ['cs.conversation.assigned', 'توزيع المحادثات على موظفي خدمة العملاء [CS §6.4]'],
+  ['cs.conversation.reassigned_away', 'إعادة إسناد المحادثة — الموظف السابق [CS §6.4]'],
   ['cs.conversation.response_overdue', 'الطلبات التي تجاوزت المدة المستهدفة — الرد الأول [CS §6.10]'],
   ['cs.conversation.resolution_overdue', 'الطلبات التي تجاوزت المدة المستهدفة — المعالجة [CS §6.10]'],
   ['cs.transfer.created', 'إشعار القسم المستلم بوجود طلب جديد [CS §6.7.6]'],

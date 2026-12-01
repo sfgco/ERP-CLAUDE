@@ -154,10 +154,26 @@ describe('Customer Service C4 — KPIs, dashboard, reports [CS §6.10, §6.11, �
     const card = (key: string) => res.body.cards.find((c: { key: string }) => c.key === key);
     const listTotal = async (drill: string) => {
       const [path, qs] = drill.split('?');
-      const api$ = { '/cs/inbox': '/cs/conversations', '/cs/transfers': '/cs/transfers', '/cs/leads': '/cs/leads', '/cs/inactive': '/cs/inactive' }[path] as string;
+      const api$ = { '/cs/inbox': '/cs/conversations', '/cs/transfers': '/cs/transfers', '/cs/leads': '/cs/leads', '/cs/inactive': '/cs/inactive', '/cs/customers': '/cs/customers' }[path] as string;
       return (await api(fx.t.muneera).get(`${api$}${qs ? `?${qs}` : ''}`)).body.total;
     };
-    for (const key of ['incoming', 'open', 'complaints', 'transferred', 'late', 'leads', 'lead_conversion', 'inactive']) expect(card(key).value, key).toBe(await listTotal(card(key).drill));
+    // Every count card (all but the two averages) opens a list with the same count.
+    const counted = res.body.cards.filter((c: { key: string }) => !['satisfaction', 'response_time'].includes(c.key));
+    expect(counted).toHaveLength(10);
+    for (const c of counted) expect(c.value, c.key).toBe(await listTotal(c.drill));
+    // An individual too, and an older file outside the month: «إجمالي العملاء» counts both kinds, «العملاء الجدد» the month only.
+    const person = (await api(fx.t.arwa).post('/cs/customers', { kind: 'individual', nameAr: 'عميل تجريبي فرد ١١' })).body;
+    await Customer.collection.updateOne({ _id: new Types.ObjectId(person._id) }, { $set: { createdAt: new Date(Date.now() - 100 * DAY) } });
+    const again = (await api(fx.t.muneera).get('/cs/dashboard')).body.cards;
+    const total = again.find((c: { key: string }) => c.key === 'customers');
+    const fresh = again.find((c: { key: string }) => c.key === 'new_customers');
+    expect(total.value).toBe(2);
+    expect(total.value).toBe(await listTotal(total.drill));
+    expect(fresh.value).toBe(await listTotal(fresh.drill));
+    expect(fresh.value).toBeLessThan(total.value);
+    // The KPI «العملاء الجدد» opens the same list.
+    const k = (await api(fx.t.muneera).get('/cs/kpi')).body.items.find((x: { code: string }) => x.code === 'cs.new_customers');
+    expect(k.actual).toBe(await listTotal(k.drill));
     expect(card('incoming').value).toBe(2);
     expect(card('late')).toMatchObject({ value: 0, note: 'لم تُحدد المدة المستهدفة' });
     expect(card('satisfaction')).toMatchObject({ value: null, note: 'لا توجد تقييمات في الفترة' });

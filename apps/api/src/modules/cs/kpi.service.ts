@@ -46,7 +46,7 @@ export async function kpiActuals(period: string): Promise<Record<CsKpiCode, { ac
     'cs.resolution_time': { actual: round1(avg(resolution)), note: 'دون مدة انتظار رد العميل', drill: `/cs/inbox?state=completed&from=${days.from}&to=${days.to}` },
     'cs.within_target': { actual: pct(onTime, targeted.length), note: targeted.length ? undefined : 'لم تُحدد المدة المستهدفة', drill: '/cs/inbox?overdue=resolution' },
     'cs.satisfaction': { actual: pct(scores.filter((s) => s >= satisfied).length, scores.length), note: `${satisfied} من 5 فأعلى (مؤقت)`, drill: `/cs/inbox?rated=true` },
-    'cs.new_customers': { actual: await csCustomerCounts({ createdAt: { $gte: from, $lt: to } }), drill: `/cs/organizations` },
+    'cs.new_customers': { actual: await csCustomerCounts({ createdAt: { $gte: from, $lt: to } }), drill: `/cs/customers?from=${days.from}&to=${days.to}` },
     'cs.leads_referred': { actual: referred, drill: `/cs/leads?from=${days.from}&to=${days.to}` },
     'cs.lead_conversion': { actual: pct(converted, referred), drill: `/cs/leads?converted=true&from=${days.from}&to=${days.to}` },
     'cs.reactivated': { actual: await CsInactivity.countDocuments(inactiveFilter({ reactivatedFrom: days.from, reactivatedTo: days.to })), drill: `/cs/inactive?open=false&reactivatedFrom=${days.from}&reactivatedTo=${days.to}` },
@@ -118,8 +118,8 @@ export async function dashboard(req: AuthedRequest, period = riyadhPeriod()) {
   return {
     period,
     cards: [
-      { key: 'customers', labelAr: 'إجمالي العملاء', value: individuals + organizations, detail: { individuals, organizations }, drill: '/cs/organizations' },
-      { key: 'new_customers', labelAr: 'العملاء الجدد', value: newCustomers, drill: '/cs/individuals' },
+      { key: 'customers', labelAr: 'إجمالي العملاء', value: individuals + organizations, detail: { individuals, organizations }, drill: '/cs/customers' },
+      { key: 'new_customers', labelAr: 'العملاء الجدد', value: newCustomers, drill: `/cs/customers?from=${d.from}&to=${d.to}` },
       { key: 'incoming', labelAr: 'الطلبات الواردة', value: incoming, drill: `/cs/inbox?from=${d.from}&to=${d.to}` },
       { key: 'open', labelAr: 'المحادثات المفتوحة', value: open, drill: '/cs/inbox?open=true' },
       { key: 'complaints', labelAr: 'الشكاوى', value: complaints, detail: { open: complaintsOpen }, drill: `/cs/inbox?type=complaint&from=${d.from}&to=${d.to}` },

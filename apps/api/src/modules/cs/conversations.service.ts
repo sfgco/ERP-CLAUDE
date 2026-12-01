@@ -429,7 +429,10 @@ export async function assignConversation(req: AuthedRequest, id: string, input: 
     await logEvent(req, { recordType: 'conversation', recordId: c._id, type: previous ? 'reassigned' : self ? 'taken' : 'assigned', from: previous ? names.get(previous) : undefined, to: names.get(input.assigneeUserId), note: input.reason?.trim() || undefined }, session);
     await recordAudit(actorFrom(req), { action: 'update', resource: RESOURCE, resourceId: id, before: { assigneeUserId: previous }, after: { assigneeUserId: input.assigneeUserId, reason: input.reason } }, session);
   });
-  await notify({ userIds: [input.assigneeUserId, ...(previous ? [previous] : [])].filter((u) => u !== me), type: 'cs.conversation.assigned', bodyAr: `${c.number} — ${c.subject}`, link: `${PATH}/${c._id}`, data: { id: String(c._id) } });
+  await notify({ userIds: [input.assigneeUserId].filter((u) => u !== me), type: 'cs.conversation.assigned', bodyAr: `${c.number} — ${c.subject}`, link: `${PATH}/${c._id}`, data: { id: String(c._id) } });
+  // The agent who had it is told it moved, and to whom — not that it was assigned to him.
+  if (previous && previous !== me)
+    await notify({ userIds: [previous], type: 'cs.conversation.reassigned_away', bodyAr: `${c.number} — ${c.subject} ← ${names.get(input.assigneeUserId) ?? ''}`, link: `${PATH}/${c._id}`, data: { id: String(c._id), to: input.assigneeUserId } });
   return getConversation(req, id);
 }
 

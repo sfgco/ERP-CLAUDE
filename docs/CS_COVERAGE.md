@@ -4,7 +4,9 @@ Rule: nothing is dropped silently. A row that is not built yet names its slice o
 
 Status legend: ✅ built · 🟡 built in part, the row says what is missing · 🔜 planned slice · ⏸ waits for an owner answer or another module.
 
-**Status after C4 (2026-12-01, branch `cs-c4`, not merged):** all 190 rows are filled — ✅ 167, 🟡 14, ⏸ 9, 🔜 0. The dashboard, the ten KPIs with target versions, the nine reports, inactive customers and the reactivation request to Marketing, and the sandbox channel are built and tested by the API suite. What waits is named in its row: the customer app (registration, collection requests, routing, weighing, points and rewards, automatic certificates, in-app rating — Q4), the company portal (Q5), real channel providers (Q1), the owner's target times (Q6) and the screens' walk in a browser.
+**Approved and merged (2026-12-01):** the owner walked C1–C4 with eight sample logins and approved them after five fixes (DECISIONS §27); the screens were walked by the owner, not driven by the assistant.
+
+**Status after C4 (2026-12-01, branch `cs-c4`):** all 190 rows are filled — ✅ 167, 🟡 14, ⏸ 9, 🔜 0. The dashboard, the ten KPIs with target versions, the nine reports, inactive customers and the reactivation request to Marketing, and the sandbox channel are built and tested by the API suite. What waits is named in its row: the customer app (registration, collection requests, routing, weighing, points and rewards, automatic certificates, in-app rating — Q4), the company portal (Q5), real channel providers (Q1), the owner's target times (Q6) and the screens' walk in a browser.
 
 **Status after C3 (2026-12-01, branch `cs-c3`, not merged):** the customer file with the data Sales, Finance and Sustainability allow under the share policy, downloads and sends with the append-only share log, the policy page for the executive and the admin, the individuals and organizations pages with segment and contact persons, and email composed from a conversation are built and tested by the API suite; screens not checked in a browser.
 

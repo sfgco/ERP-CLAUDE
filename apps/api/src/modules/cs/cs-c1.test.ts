@@ -184,7 +184,12 @@ describe('Customer Service C1 — distribution [CS §6.4 «توزيع المحا
     const moved = await assign({ assigneeUserId: String(fx.u.badr._id), reason: 'أروى في إجازة' });
     expect(moved.body.assigneeName).toBe(fx.u.badr.displayNameAr);
     expect(moved.body.log.at(-1)).toMatchObject({ type: 'reassigned', from: fx.u.arwa.displayNameAr, to: fx.u.badr.displayNameAr, note: 'أروى في إجازة' });
-    for (const who of [fx.u.badr, fx.u.arwa]) expect(await Notification.exists({ userId: who._id, type: 'cs.conversation.assigned' })).toBeTruthy();
+    // The new agent: «أُسندت إليك»; the previous one: «أُعيد إسناد محادثة كانت لديك» with the new agent's name.
+    expect(await Notification.exists({ userId: fx.u.badr._id, type: 'cs.conversation.assigned' })).toBeTruthy();
+    expect(await Notification.exists({ userId: fx.u.arwa._id, type: 'cs.conversation.assigned' })).toBeFalsy();
+    const away = await Notification.findOne({ userId: fx.u.arwa._id, type: 'cs.conversation.reassigned_away' }).lean();
+    expect(away?.titleAr).toBe('أُعيد إسناد محادثة كانت لديك');
+    expect(away?.bodyAr).toContain(fx.u.badr.displayNameAr);
     expect((await act(fx.t.arwa, c._id, { action: 'start' })).status).toBe(403);
     expect((await act(fx.t.badr, c._id, { action: 'start' })).status).toBe(200);
     // The manager acts on any conversation.

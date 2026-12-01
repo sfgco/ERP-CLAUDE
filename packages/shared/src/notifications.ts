@@ -163,6 +163,7 @@ export const NOTIFICATION_TYPES = [
   'sustainability.lead.assigned', // CS §6.8
   // Customer Service [CS §6.12 «إشعارات تلقائية عند التحويل والتحديث والتأخير»]
   'cs.conversation.assigned', // CS §6.4 «توزيع المحادثات»
+  'cs.conversation.reassigned_away', // CS §6.4 — the previous agent
   'cs.conversation.response_overdue', // CS §6.10 «الطلبات المتأخرة»
   'cs.conversation.resolution_overdue', // CS §6.10
   'cs.transfer.created', // CS §6.7 step 6 «إشعار القسم المستلم بوجود طلب جديد»
@@ -333,6 +334,7 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'sustainability.grant.decided': 'نتيجة طلب منحة',
   'sustainability.lead.assigned': 'أُسند إليك عميل محتمل محال إلى التنمية المستدامة',
   'cs.conversation.assigned': 'أُسندت إليك محادثة عميل',
+  'cs.conversation.reassigned_away': 'أُعيد إسناد محادثة كانت لديك',
   'cs.conversation.response_overdue': 'محادثة تجاوزت المدة المستهدفة للرد الأول',
   'cs.conversation.resolution_overdue': 'محادثة تجاوزت المدة المستهدفة للمعالجة',
   'cs.transfer.created': 'طلب جديد محال من خدمة العملاء',

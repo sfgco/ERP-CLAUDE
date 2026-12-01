@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import type { AddCsMessageInput, CreateCsConversationInput, RoleAssignment } from '@eayni/shared';
 import { User } from './core/auth/model';
 import { Department } from './core/org/model';
@@ -10,6 +11,10 @@ import { assignTransfer, createTransfer, transferAction } from './modules/cs/tra
 import { createLeadFromConversation } from './modules/cs/leads.service';
 import { emailFromConversation, setSegment } from './modules/cs/share.service';
 import { CsInactivity, CsShareLog } from './modules/cs/model';
+import { Attachment } from './core/files/model';
+import { storage } from './core/files/storage';
+import { SalesContract } from './modules/sales/contracts.model';
+import { Invoice } from './modules/finance/invoices.model';
 import { createReactivation, runInactivityJob } from './modules/cs/inactivity.service';
 import { setTarget } from './modules/cs/kpi.service';
 import { createCustomer } from './modules/cs/service';
@@ -23,12 +28,13 @@ import { createCustomer } from './modules/cs/service';
  * People come from seedHr: the manager and two members of «خدمة العملاء». The block builds on the Sales sample customers
  * and is skipped when they are absent.
  */
-export async function seedCs(): Promise<{ conversations: number; customers: number; transfers: number; leads: number; segments: number; emails: number; inactive: number; reactivation: number }> {
+export async function seedCs(): Promise<{ conversations: number; customers: number; transfers: number; leads: number; segments: number; emails: number; inactive: number; reactivation: number; sampleFiles: number; extraInactive: number }> {
   const c1 = await seedC1();
   const c2 = await seedC2();
   const c3 = await seedC3();
   const c4 = await seedC4();
-  return { ...c1, ...c2, ...c3, ...c4 };
+  const walk = await seedWalkFixes();
+  return { ...c1, ...c2, ...c3, ...c4, ...walk };
 }
 
 async function people(code: string) {
@@ -97,6 +103,59 @@ async function seedC2(): Promise<{ transfers: number; leads: number }> {
   const partnerLead = await open({ contact: { name: 'منسق تجريبي', phone: '0500000027', organizationName: 'جمعية تجريبية للحي' }, channel: 'website', type: 'lead', subject: 'جمعية تطلب مبادرة جمع', details: 'جمعية حي تطلب مبادرة لجمع الملابس.', receivedAt: ago(10) });
   await createLeadFromConversation(asAgent, partnerLead._id, { targetDepartment: 'sustainability', customerName: 'جمعية تجريبية للحي', contactName: 'منسق تجريبي', phone: '0500000027', region: 'المنطقة الشرقية', city: 'الخبر', entityType: 'جمعية', interest: 'مبادرة جمع ملابس' });
   return { transfers: await CsTransfer.countDocuments(), leads: 2 };
+}
+
+/** A tiny PDF that says it is a sample; nothing real is in it (public repository rule). */
+function samplePdf(title: string): Buffer {
+  const text = `SAMPLE ONLY - ${title}`;
+  const stream = `BT /F1 18 Tf 72 720 Td (${text}) Tj ET`;
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  let body = '%PDF-1.4\n';
+  const offsets: number[] = [];
+  objs.forEach((o, i) => {
+    offsets.push(body.length);
+    body += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const xref = body.length;
+  body += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(body, 'latin1');
+}
+
+/**
+ * Owner walk 2026-12-01: (1) one sample signed contract and one sample invoice get a small dummy PDF marked «تجريبي», so
+ * «تنزيل» and «إرسال للعميل» can be shown (docs/CS.md step 21) — the files belong to the Sales and Finance samples, written
+ * here as sample data only; (2) one more inactive customer that is in no reactivation request, so step 28 works as written.
+ */
+async function seedWalkFixes(): Promise<{ sampleFiles: number; extraInactive: number }> {
+  let sampleFiles = 0;
+  let extraInactive = 0;
+  const attach = async (key: string, name: string, title: string, ownerType: string, ownerId: unknown, uploadedBy: unknown) => {
+    const body = samplePdf(title);
+    await storage().putObject(key, body, 'application/pdf');
+    const [a] = await Attachment.create([{ key, originalName: name, mimeType: 'application/pdf', size: body.length, status: 'uploaded', uploadedBy, ownerType, ownerId: String(ownerId), sensitive: true, uploadedAt: new Date() }]);
+    return a._id;
+  };
+  if (!(await Attachment.exists({ key: 'seed/cs-sample-contract.pdf' }))) {
+    const contract = await SalesContract.findOne({ deletedAt: null, state: { $in: ['active', 'expiring'] } }).sort({ createdAt: 1 });
+    if (contract) {
+      const id = await attach('seed/cs-sample-contract.pdf', 'عقد-موقع-تجريبي.pdf', `contract ${contract.number}`, 'sales_contract', contract._id, contract.ownerUserId);
+      await SalesContract.updateOne({ _id: contract._id }, { $set: { signedFileAttachmentId: id } });
+      sampleFiles += 1;
+      const invoice = (await Invoice.findOne({ deletedAt: null, customerId: contract.customerId }).sort({ issueDateTime: -1 })) ?? (await Invoice.findOne({ deletedAt: null }).sort({ issueDateTime: -1 }));
+      if (invoice) {
+        const inv = await attach('seed/cs-sample-invoice.pdf', 'فاتورة-تجريبية.pdf', `invoice ${invoice.number}`, 'invoice', invoice._id, invoice.issuedByUserId);
+        await Invoice.updateOne({ _id: invoice._id }, { $set: { pdfAttachmentId: inv } });
+        sampleFiles += 1;
+      }
+    }
+  }
+  const cs = await people('cs');
+  if (cs?.staff[0] && (await CsInactivity.exists({})) && !(await Customer.exists({ nameAr: 'جهة تجريبية متوقفة عن الطلب' }))) {
+    const extra = await createCustomer(await reqOf(cs.staff[0]), { kind: 'organization', nameAr: 'جهة تجريبية متوقفة عن الطلب', phone: '0500000029', region: 'الرياض', city: 'الرياض', confirmDuplicate: true });
+    await Customer.collection.updateOne({ _id: new Types.ObjectId(extra._id) }, { $set: { status: 'active', createdAt: new Date(Date.now() - 100 * 86_400_000) } });
+    extraInactive = (await runInactivityJob()).opened;
+  }
+  return { sampleFiles, extraInactive };
 }
 
 /**

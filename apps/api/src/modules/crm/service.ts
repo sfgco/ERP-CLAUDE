@@ -1628,8 +1628,12 @@ export async function csReferredLeads(q: Parameters<typeof csReferredLeadsFilter
 // ------------------------------------------------------------------------------------------------
 // Customer Service pages of individuals and organizations [CS §6.2, §6.3, §6.13.1–2; DECISIONS §27 Q16]
 // ------------------------------------------------------------------------------------------------
-export async function csListCustomers(q: { kind: string; q?: string; region?: string; segment?: string; page: number; limit: number }) {
-  const f: FilterQuery<unknown> = { deletedAt: null, kind: q.kind };
+export async function csListCustomers(q: { kind?: string; q?: string; region?: string; segment?: string; from?: string; to?: string; page: number; limit: number }) {
+  const f: FilterQuery<unknown> = { deletedAt: null };
+  if (q.kind) f.kind = q.kind;
+  // «العملاء الجدد»: files opened in the window (Riyadh days) — the dashboard counts the same window.
+  const range = riyadhDayRange(q.from, q.to);
+  if (range) f.createdAt = range;
   if (q.region) f.region = q.region;
   if (q.segment) f.segment = q.segment;
   if (q.q) {

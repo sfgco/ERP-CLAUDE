@@ -376,7 +376,7 @@ export type CsEmailInput = z.infer<typeof csEmailSchema>;
 
 // ---- Individuals and organizations [CS §6.2, §6.3, §6.13.1–2; DECISIONS §27 Q16] ------------------------
 export const listCsCustomersQuerySchema = paginationSchema
-  .extend({ kind: z.enum(CUSTOMER_KINDS), q: z.string().trim().max(120).optional(), region: z.string().trim().max(80).optional(), segment: z.string().trim().max(40).optional() })
+  .extend({ kind: z.enum(CUSTOMER_KINDS).optional(), q: z.string().trim().max(120).optional(), region: z.string().trim().max(80).optional(), segment: z.string().trim().max(40).optional(), from: riyadhDaySchema.optional(), to: riyadhDaySchema.optional() })
   .strict();
 export type ListCsCustomersQuery = z.infer<typeof listCsCustomersQuerySchema>;
 export const setCsSegmentSchema = z.object({ segment: z.string().trim().max(40).nullable() }).strict();
