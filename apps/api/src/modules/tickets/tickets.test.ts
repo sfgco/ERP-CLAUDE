@@ -249,7 +249,11 @@ describe('internal tickets [EP §9, DECISIONS §8]', () => {
       act(tech.token, t.body._id, 'resolve', { resolution: 'أ' }),
       act(tech.token, t.body._id, 'resolve', { resolution: 'ب' }),
     ]);
-    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    // Exactly one resolve wins. The loser answers 409 when it lost the conditional update, or 400 when it was read after
+    // the winner had committed (the ticket is no longer in a state that can be resolved) — both are correct refusals.
+    const statuses = [a.status, b.status];
+    expect(statuses.filter((s) => s === 200)).toHaveLength(1);
+    expect(statuses.filter((s) => s !== 200).every((s) => s === 400 || s === 409)).toBe(true);
     expect(await TicketAction.countDocuments({ ticketId: t.body._id, action: 'resolve' })).toBe(1);
     // An Operations ticket runs on the generic workflow: no stall.
     const o = await open(emp.token, { departmentCode: 'ops', fields: {} });
