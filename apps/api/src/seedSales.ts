@@ -162,7 +162,7 @@ export async function seedSales(): Promise<{ customers: number; leads: number }>
     },
   });
   const municipality = await c(majed, {
-    nameAr: 'أمانة المنطقة الشرقية — بلدية الظهران',
+    nameAr: 'بلدية الواحة الساحلية',
     country: 'السعودية',
     region: 'المنطقة الشرقية',
     city: 'الظهران',
@@ -775,8 +775,8 @@ export async function seedSales(): Promise<{ customers: number; leads: number }>
       type: 'event',
       status: 'rescheduled',
       startAt: at(12, 9),
-      location: 'مركز الظهران للمعارض',
-      organizer: 'غرفة الشرقية',
+      location: 'مركز المعارض التجريبي',
+      organizer: 'الغرفة التجارية التجريبية',
       needsMarketing: true,
       marketingNotifiedAt: new Date(),
     });

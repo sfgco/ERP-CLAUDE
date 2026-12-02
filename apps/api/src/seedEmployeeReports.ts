@@ -54,7 +54,7 @@ export async function seedEmployeeReports(): Promise<number> {
   n++;
   await submitReport(rashed, {
     type: 'visit',
-    title: 'تقرير زيارة مدارس الظهران الأهلية',
+    title: 'تقرير زيارة مدارس الرواد الأهلية',
     body: 'تم تسليم 4 حاويات وتدريب مسؤول المرافق على استخدام رمز QR.',
     periodFrom: d(-2),
     periodTo: d(-2),

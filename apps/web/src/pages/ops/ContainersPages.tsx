@@ -62,7 +62,7 @@ export function ContainersPage() {
   const { formatDate } = usePrefs();
   const meta = useOpsMeta();
   const [sp, setSp] = useSearchParams();
-  const f = { status: sp.get('status') ?? '', typeLabel: sp.get('typeLabel') ?? '', region: sp.get('region') ?? '', q: sp.get('q') ?? '', returnDue: sp.get('returnDue') ?? '' };
+  const f = { status: sp.get('status') ?? '', typeLabel: sp.get('typeLabel') ?? '', region: sp.get('region') ?? '', q: sp.get('q') ?? '', returnDue: sp.get('returnDue') ?? '', inUse: sp.get('inUse') ?? '' };
   const set = (k: string, v: string) => {
     const n = new URLSearchParams(sp);
     if (v) n.set(k, v);
@@ -121,6 +121,10 @@ export function ContainersPage() {
           <label className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm">
             <input type="checkbox" checked={f.returnDue === 'true'} onChange={(e) => set('returnDue', e.target.checked ? 'true' : '')} />
             {t('ops.containers.onlyReturnDue')}
+          </label>
+          <label className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm">
+            <input type="checkbox" checked={f.inUse === 'true'} onChange={(e) => set('inUse', e.target.checked ? 'true' : '')} />
+            {t('ops.containers.onlyInUse')}
           </label>
         </div>
       </Card>

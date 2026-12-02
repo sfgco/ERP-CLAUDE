@@ -91,7 +91,7 @@ export async function seedTasks(samplePassword: string | ((email: string) => str
       events: [{ type: 'created', to: 'new' }],
     },
     {
-      title: 'توصيل 4 حاويات إلى مدارس الظهران الأهلية',
+      title: 'توصيل 4 حاويات إلى مدارس الرواد الأهلية',
       assignee: by('rashed@eayni.local'),
       status: 'new',
       priority: 'high',

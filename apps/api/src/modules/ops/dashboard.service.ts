@@ -74,7 +74,7 @@ export async function dashboard(req: AuthedRequest, q: { from?: string; to?: str
       receipts: { value: sum((k) => k.state === 'done' && k.type === 'receive'), link: `/ops/visits?from=${from}&to=${to}&state=done&type=receive` },
       // «عدد الحاويات المتاحة والمستخدمة وتحت الصيانة»
       containersAvailable: { value: containers.byStatus.available ?? 0, link: '/ops/containers?status=available' },
-      containersInUse: { value: (containers.byStatus.reserved ?? 0) + (containers.byStatus.delivered ?? 0), link: '/ops/containers' },
+      containersInUse: { value: (containers.byStatus.reserved ?? 0) + (containers.byStatus.delivered ?? 0), link: '/ops/containers?inUse=true' },
       containersMaintenance: { value: containers.byStatus.maintenance ?? 0, link: '/ops/containers?status=maintenance' },
       // «عدد السيارات المتاحة والمشغولة»
       vehiclesAvailable: { value: vehicles.filter((v) => v.status === 'available').length, link: '/ops/vehicles?status=available' },

@@ -339,7 +339,7 @@ export function VisitPage() {
                 <Alert kind="warning">{v.sourceNotice}</Alert>
               </div>
             )}
-            <p className="mt-2 text-xs text-slate-500">{t('ops.visits.finishRule', { rule: v.finishRuleAr })}</p>
+            {v.finishRuleAr && <p className="mt-2 text-xs text-slate-500">{t('ops.visits.finishRule', { rule: v.finishRuleAr })}</p>}
             {/* Big, phone-friendly buttons (OPS §7). */}
             <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               {v.can.confirm && <Button onClick={() => simple.mutate('confirm')} disabled={simple.isPending}>{t('ops.visits.confirm')}</Button>}

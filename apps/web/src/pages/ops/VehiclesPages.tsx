@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
+import { OPS_VEHICLE_STATUSES, OPS_VEHICLE_STATUS_AR } from '@eayni/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { get, post } from '@/lib/api';
@@ -44,18 +45,35 @@ interface Booking {
 export function VehiclesPage() {
   const { t } = useTranslation();
   const meta = useOpsMeta();
-  const [region, setRegion] = useState('');
+  // The filters live in the URL so a dashboard card («السيارات المتاحة / المشغولة») opens the same list it counts [OPS §5].
+  const [sp, setSp] = useSearchParams();
+  const region = sp.get('region') ?? '';
+  const status = sp.get('status') ?? '';
+  const set = (k: string, v: string) => {
+    const n = new URLSearchParams(sp);
+    if (v) n.set(k, v);
+    else n.delete(k);
+    setSp(n, { replace: true });
+  };
   const [adding, setAdding] = useState(false);
-  const q = useQuery({ queryKey: ['ops', 'vehicles', region], queryFn: () => get<{ items: VehicleCard[]; types: string[]; can: { add: boolean; book: boolean } }>(`/ops/vehicles${query({ region })}`) });
+  const q = useQuery({ queryKey: ['ops', 'vehicles', region, status], queryFn: () => get<{ items: VehicleCard[]; types: string[]; can: { add: boolean; book: boolean } }>(`/ops/vehicles${query({ region, status })}`) });
   return (
     <>
       <PageHeader title={t('ops.vehicles.title')} subtitle={t('ops.vehicles.subtitle')} actions={q.data?.can.add ? <Button onClick={() => setAdding(true)}>{t('ops.vehicles.add')}</Button> : undefined} />
-      <div className="mb-3 max-w-xs">
-        <Select value={region} onChange={(e) => setRegion(e.target.value)} aria-label={t('ops.jobs.region')}>
+      <div className="mb-3 grid max-w-xl grid-cols-1 gap-2 sm:grid-cols-2">
+        <Select value={region} onChange={(e) => set('region', e.target.value)} aria-label={t('ops.jobs.region')}>
           <option value="">{t('ops.jobs.allRegions')}</option>
           {meta.data?.regions.map((r) => (
             <option key={r} value={r}>
               {r}
+            </option>
+          ))}
+        </Select>
+        <Select value={status} onChange={(e) => set('status', e.target.value)} aria-label={t('ops.vehicles.status')}>
+          <option value="">{t('ops.vehicles.allStatuses')}</option>
+          {OPS_VEHICLE_STATUSES.map((x) => (
+            <option key={x} value={x}>
+              {OPS_VEHICLE_STATUS_AR[x]}
             </option>
           ))}
         </Select>

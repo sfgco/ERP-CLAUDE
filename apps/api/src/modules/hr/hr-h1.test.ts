@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { activateAccount, auth, loginAs, makeDepartment, makeUser, testApp } from '../../test/helpers';
 import { setSetting } from '../../core/settings/service';
@@ -12,6 +12,19 @@ import { HrRequest, HrRequestAction } from './requests.model';
 import { runRequestAutoClose } from './requests.service';
 
 const app = () => testApp();
+/**
+ * A fixed clock for the tests that read «now»: Wednesday 2026-11-18, 10:00 Riyadh (07:00 UTC) — a working day, inside the
+ * standard shift, and the same calendar date in UTC and in Riyadh. Only `Date` is faked (timers stay real for the
+ * database); it keeps ticking from that instant. Without it the test failed on any run between 16:00 and 03:00 Riyadh.
+ */
+const FIXED_NOW = new Date('2026-11-18T07:00:00Z');
+const fixClock = () => {
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+  vi.setSystemTime(FIXED_NOW);
+};
+afterEach(() => {
+  vi.useRealTimers();
+});
 const DAY = 86_400_000;
 const iso = (days: number) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
 
@@ -74,6 +87,7 @@ const act = (token: string, id: string, transition: string, extra: Record<string
 
 describe('H1 — audit gaps of phase 1 [HR §8 المرحلة الأولى]', () => {
   it('§5 رابعاً: the dashboard counts new / pending / approved / rejected / needs-completion requests for a period, and each card drills down', async () => {
+    fixClock();
     const { hr, mgr, a, b } = await setup();
     const r1 = await leave(a.token, '2026-12-01', '2026-12-03'); // approved end to end
     const r2 = await leave(a.token, '2026-12-10', '2026-12-11'); // rejected by the manager

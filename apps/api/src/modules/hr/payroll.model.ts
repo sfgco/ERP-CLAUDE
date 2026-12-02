@@ -8,7 +8,7 @@ import { PAYROLL_RUN_STATES } from '@eayni/shared';
 const payrollRunSchema = new Schema(
   {
     number: { type: String, required: true, unique: true },
-    period: { type: String, required: true, index: true },
+    period: { type: String, required: true },
     cutoff: { attendanceFrom: String, attendanceTo: String },
     state: { type: String, enum: PAYROLL_RUN_STATES, required: true, index: true },
     stateEnteredAt: { type: Date, required: true },
@@ -51,7 +51,10 @@ const payrollRunSchema = new Schema(
   },
   { timestamps: true },
 );
-payrollRunSchema.index({ period: 1 }, { unique: true, partialFilterExpression: { state: { $ne: 'cancelled' } } });
+// One live run per period. Its own name: `period` was also declared `index: true`, both were named `period_1`, the plain one
+// won and Mongoose warned «Duplicate schema index on {"period":1}» — so the uniqueness was never in the database. Databases
+// created before keep a redundant plain `period_1` beside this one; it is harmless and can be dropped.
+payrollRunSchema.index({ period: 1 }, { name: 'period_unique_live', unique: true, partialFilterExpression: { state: { $ne: 'cancelled' } } });
 export const PayrollRun = model('PayrollRun', payrollRunSchema);
 export type PayrollRunDoc = InstanceType<typeof PayrollRun>;
 

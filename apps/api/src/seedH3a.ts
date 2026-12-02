@@ -104,7 +104,7 @@ export async function seedH3a(): Promise<{ runs: number; appraisals: number; tra
     await training.updateParticipant(String(p._id), { status: String(p.employeeId) === String(fahad._id) ? 'not_completed' : 'completed', result: String(p.employeeId) === String(fahad._id) ? 'لم يحضر اليوم الثاني' : 'ناجح', certificateAttachmentId: String(p.employeeId) === String(fahad._id) ? undefined : String(cert._id) }, noura, actorOf(noura));
   }
   await training.updateTraining(done, { state: 'completed' }, actorOf(noura));
-  const upcoming = await training.createTraining({ title: 'مهارات التفاوض وإغلاق الصفقات', providerName: 'غرفة الشرقية — مركز التدريب', kind: 'external', startAt: new Date(Date.now() + 12 * 86_400_000), endAt: new Date(Date.now() + 13 * 86_400_000), location: 'الدمام', needIds: [String(need2._id)], departmentIds: [String(sales!._id)], costHalalas: 400_000 }, noura, actorOf(noura));
+  const upcoming = await training.createTraining({ title: 'مهارات التفاوض وإغلاق الصفقات', providerName: 'الغرفة التجارية التجريبية — مركز التدريب', kind: 'external', startAt: new Date(Date.now() + 12 * 86_400_000), endAt: new Date(Date.now() + 13 * 86_400_000), location: 'الدمام', needIds: [String(need2._id)], departmentIds: [String(sales!._id)], costHalalas: 400_000 }, noura, actorOf(noura));
   await training.nominate(upcoming, [String(majed._id), String(reem._id), String(lama._id)], noura, actorOf(noura));
   void SYSTEM_ACTOR;
   return { runs: await PayrollRun.countDocuments(), appraisals: created, trainings: await Training.countDocuments() };

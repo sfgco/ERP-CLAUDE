@@ -6,6 +6,7 @@ import { loginAs, makeUser } from '../../test/helpers';
 import { upload } from '../../test/salesFixtures';
 import { initiativeAtOps, opsApi as api, opsSetup, rentalAtOps, transferToOps, type OpsFx } from '../../test/opsFixtures';
 import { rebuildJobs } from './jobs.service';
+import { Branch, Site } from '../../core/org/model';
 
 const today = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
 /** Two hours ago, but never before today's Riyadh midnight — the visit is scheduled and finished on the same Riyadh day
@@ -38,7 +39,7 @@ describe('Operations O4 — dashboard, performance, reports, Finance notices [OP
     expect((await api(fx.t.ceo).get('/ops/dashboard')).status).toBe(200);
     const d = await api(fx.t.khalid).get('/ops/dashboard');
     expect(d.status, JSON.stringify(d.body)).toBe(200);
-    for (const key of ['incoming', 'new', 'open', 'waiting', 'late', 'completed', 'visitsScheduled', 'visitsDone', 'collections', 'containersAvailable', 'containersMaintenance', 'vehiclesAvailable']) {
+    for (const key of ['incoming', 'new', 'open', 'waiting', 'late', 'completed', 'visitsScheduled', 'visitsDone', 'collections', 'containersAvailable', 'containersInUse', 'containersMaintenance', 'vehiclesAvailable', 'vehiclesBusy']) {
       const card = d.body.cards[key];
       const list = await api(fx.t.khalid).get(card.link.replace(/^\/ops\/(requests|visits|containers|vehicles)/, '/ops/$1'));
       expect(list.status, key).toBe(200);
@@ -48,6 +49,32 @@ describe('Operations O4 — dashboard, performance, reports, Finance notices [OP
     expect(d.body.cards).toMatchObject({ incoming: { value: 3 }, completed: { value: 1 }, visitsDone: { value: 1 }, collections: { value: 1 } });
     expect(d.body.weights).toMatchObject({ totalKg: 320, byMaterial: [{ materialCode: 'paper', kg: 320 }] });
     expect(d.body.distribution.requests.length).toBeGreaterThan(0);
+  });
+
+  it('«الحاويات المستخدمة» and «السيارات المشغولة» open lists filtered to what they count (reserved + delivered; on a mission)', async () => {
+    const fx = await opsSetup();
+    const branch = await Branch.create({ code: 'BR-T9', nameAr: 'فرع تجريبي', region: 'الرياض', city: 'الرياض' });
+    const site = String((await Site.create({ branchId: branch._id, nameAr: 'مستودع تجريبي', location: { type: 'Point', coordinates: [46.7, 24.7] } }))._id);
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i++) ids.push((await api(fx.t.khalid).post('/ops/containers', { typeLabel: 'حاويات عيني للملابس', siteId: site })).body._id);
+    const rental = await rentalAtOps(fx);
+    await rebuildJobs();
+    const v = (await api(fx.t.turki).post(`/ops/requests/sales_request/${rental.id}/visits`, { type: 'deliver', scheduledStart: new Date(Date.now() + 3600_000).toISOString(), assigneeUserIds: [String(fx.u.fahad._id)] })).body;
+    expect((await api(fx.t.turki).post('/ops/containers/move', { kind: 'reserved', containerIds: ids.slice(0, 2), visitId: v._id })).body.moved).toBe(2);
+    const car = (await api(fx.t.khalid).post('/ops/vehicles', { plate: 'تجريبي-٩٠١', typeLabel: 'شاحنة', homeSiteId: site, serviceAreas: [{ region: 'الرياض' }] })).body;
+    await api(fx.t.khalid).post('/ops/vehicles', { plate: 'تجريبي-٩٠٢', typeLabel: 'شاحنة', homeSiteId: site, serviceAreas: [{ region: 'الرياض' }] });
+    expect((await api(fx.t.turki).post('/ops/vehicles/bookings', { vehicleId: car._id, from: new Date(Date.now() - 3600_000).toISOString(), to: new Date(Date.now() + 2 * 3600_000).toISOString() })).status).toBe(201);
+    const cards = (await api(fx.t.khalid).get('/ops/dashboard')).body.cards;
+    expect(cards.containersInUse).toEqual({ value: 2, link: '/ops/containers?inUse=true' });
+    expect(cards.vehiclesBusy).toEqual({ value: 1, link: '/ops/vehicles?status=on_mission' });
+    const inUse = (await api(fx.t.khalid).get(cards.containersInUse.link)).body;
+    expect(inUse.total).toBe(2);
+    expect(inUse.items.map((c: { status: string }) => c.status)).toEqual(['reserved', 'reserved']);
+    expect((await api(fx.t.khalid).get('/ops/containers')).body.total).toBe(3);
+    const busy = (await api(fx.t.khalid).get(cards.vehiclesBusy.link)).body;
+    expect(busy.items.map((x: { plate: string }) => x.plate)).toEqual(['تجريبي-٩٠١']);
+    expect((await api(fx.t.khalid).get(cards.vehiclesAvailable.link)).body.items.length).toBe(cards.vehiclesAvailable.value);
+    expect(cards.vehiclesAvailable.value).toBe(1);
   });
 
   it('performance (Q15): counts and times per employee and team — no score, ranking or target', async () => {

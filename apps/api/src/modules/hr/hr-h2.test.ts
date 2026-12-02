@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { activateAccount, auth, loginAs, makeDepartment, makeUser, testApp } from '../../test/helpers';
 import { setSetting } from '../../core/settings/service';
@@ -14,6 +14,19 @@ import { addDays, computeDay, dayTime, runAttendanceCompute, weekdayOf } from '.
 import { balance, runLeaveAccrual } from './leave.service';
 
 const app = () => testApp();
+/**
+ * A fixed clock for the tests that read «now»: Wednesday 2026-11-18, 10:00 Riyadh (07:00 UTC) — a working day, inside the
+ * standard shift, and the same calendar date in UTC and in Riyadh. Only `Date` is faked (timers stay real for the
+ * database); it keeps ticking from that instant. Without it the test failed on any run between 16:00 and 03:00 Riyadh.
+ */
+const FIXED_NOW = new Date('2026-11-18T07:00:00Z');
+const fixClock = () => {
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+  vi.setSystemTime(FIXED_NOW);
+};
+afterEach(() => {
+  vi.useRealTimers();
+});
 const DAY = 86_400_000;
 const HQ = { lat: 26.43, lng: 50.1 }; // the sample site
 const INSIDE = { lat: 26.4302, lng: 50.1003, accuracyM: 15 };
@@ -138,6 +151,7 @@ describe('H2 §3.4 أولاً — work schedules and shifts', () => {
 
 describe('H2 §3.4 ثانياً — GPS check-in / check-out with geofences', () => {
   it('records server time inside the fence, refuses outside and without location, honours an approved exception, and is idempotent', async () => {
+    fixClock();
     const { hr, mgr, a, b } = await setup();
     const before = Date.now();
     const r1 = await punch(a.token, { type: 'in', location: INSIDE, idempotencyKey: 'key-1-aaaaaaaa' });

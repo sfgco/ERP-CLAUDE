@@ -437,6 +437,8 @@ export const listOpsContainersQuerySchema = z
     holderCustomerId: objectIdSchema.optional(),
     sourceId: objectIdSchema.optional(),
     returnDue: z.enum(['true']).optional(),
+    /** «الحاويات المستخدمة» on the dashboard: reserved + delivered [OPS §5]. */
+    inUse: z.enum(['true']).optional(),
     q: z.string().trim().max(60).optional(),
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(500).default(100),

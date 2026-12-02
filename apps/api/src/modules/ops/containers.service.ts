@@ -94,6 +94,8 @@ async function assertReader(req: AuthedRequest) {
   if (!r.reader && !r.field) throw forbidden('سجل الحاويات لقسم التشغيل');
   return r;
 }
+/** The statuses counted as «المستخدمة» [OPS §5]. */
+export const OPS_CONTAINERS_IN_USE = ['reserved', 'delivered'];
 export function containerFilter(q: Partial<ListOpsContainersQuery>, now = new Date()): Record<string, unknown> {
   const f: Record<string, unknown> = { deletedAt: null };
   if (q.status) f.status = q.status;
@@ -106,6 +108,8 @@ export function containerFilter(q: Partial<ListOpsContainersQuery>, now = new Da
   if (q.sourceId) f.$or = [{ 'holder.sourceId': new Types.ObjectId(q.sourceId) }, { 'reservedFor.sourceId': new Types.ObjectId(q.sourceId) }];
   if (q.returnDue) Object.assign(f, { status: 'delivered', expectedReturnAt: { $lt: now } });
   if (q.q) f.$and = [{ $or: [{ number: q.q.toUpperCase() }, { number: arabicSearchRegex(q.q) }, { 'holder.name': arabicSearchRegex(q.q) }] }];
+  // «الحاويات المستخدمة» = reserved + delivered, the same sum as the dashboard card [OPS §5].
+  if (q.inUse) f.$and = [...((f.$and as unknown[]) ?? []), { status: { $in: OPS_CONTAINERS_IN_USE } }];
   return f;
 }
 /** «العدد المتاح» per type, status and region — computed, never typed. */

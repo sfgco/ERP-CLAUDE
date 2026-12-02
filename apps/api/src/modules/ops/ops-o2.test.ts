@@ -5,6 +5,7 @@ import { setSetting } from '../../core/settings/service';
 import { SYSTEM_ACTOR } from '../../core/http/context';
 import { SalesRequest } from '../sales/requests.model';
 import { SalesContract } from '../sales/contracts.model';
+import { ScrapAssessment } from '../sales/requests.model';
 import { SusInitiative } from '../sustainability/model';
 import { upload } from '../../test/salesFixtures';
 import { initiativeAtOps, opsApi as api, opsSetup, rentalAtOps, scrapAtOps, type OpsFx } from '../../test/opsFixtures';
@@ -122,6 +123,42 @@ describe('Operations O2 — field visits, the field screen, weights, scrap, cale
     expect(s2.state).toBe('collected');
     expect(s2.scrap?.actualWeightKg).toBe(2650);
     expect(await WeightReceipt.findOne({ visitId: pickup._id }).lean()).toMatchObject({ sourceType: 'sales_request', origin: 'ops_module', totalKg: 2650 });
+  });
+
+  it('an «معاينة» that is not the last visit still records the assessment and takes the source\'s assessment step; a refusal is the notice [OPS §2.2, SAL §5.6]', async () => {
+    const fx = await opsSetup();
+    const scrap = await scrapAtOps(fx);
+    await rebuildJobs();
+    const inspect = (await newVisit(fx, 'sales_request', scrap.id, { type: 'inspect', scheduledStart: inHours(1), assigneeUserIds: [String(fx.u.fahad._id)] })).body;
+    expect(inspect.final).toBe(false);
+    await act(fx.t.fahad, inspect._id, { action: 'start', location: here });
+    const photo = await upload(fx.t.fahad, 'scrap.jpg', 'image/jpeg');
+    await api(fx.t.fahad).patch(`/ops/visits/${inspect._id}`, { photosAfter: [photo], findings: { materialType: 'حديد', estimatedWeightKg: 2800, result: 'حديد نظيف قابل للبيع' } });
+    expect((await api(fx.t.fahad).get(`/ops/visits/${inspect._id}`)).body.finishRuleAr).not.toBe(''); // while it can be finished
+    const fin = await act(fx.t.fahad, inspect._id, { action: 'finish' });
+    expect(fin.body).toMatchObject({ stateAr: 'تمت', sourceNotice: '', finishRuleAr: '' }); // «تمت»: no finishing requirement
+    const s1 = (await SalesRequest.findById(scrap.id).lean())!;
+    expect(s1.state).toBe('assessed');
+    expect(s1.operations?.estimatedWeightKg).toBe(2800);
+    expect(await ScrapAssessment.countDocuments({ requestId: scrap.id })).toBe(1);
+    expect((await ScrapAssessment.findOne({ requestId: scrap.id }).lean())!.result).toContain(inspect.number);
+    // A second inspection after the request left the assessment step: the source refuses the step, the visit says so.
+    const again = (await newVisit(fx, 'sales_request', scrap.id, { type: 'inspect', scheduledStart: inHours(2), assigneeUserIds: [String(fx.u.fahad._id)] })).body;
+    await act(fx.t.fahad, again._id, { action: 'start' });
+    await api(fx.t.fahad).patch(`/ops/visits/${again._id}`, { photosAfter: [await upload(fx.t.fahad, 'scrap2.jpg', 'image/jpeg')], findings: { estimatedWeightKg: 2900, result: 'معاينة ثانية' } });
+    const fin2 = await act(fx.t.fahad, again._id, { action: 'finish' });
+    expect(fin2.body.stateAr).toBe('تمت');
+    expect(fin2.body.sourceNotice).not.toBe('');
+    expect((await SalesRequest.findById(scrap.id).lean())!.state).toBe('assessed');
+    // A non-final visit of another type reports nothing to its source.
+    const rental = await rentalAtOps(fx);
+    await rebuildJobs();
+    const look = (await newVisit(fx, 'sales_request', rental.id, { type: 'deliver', scheduledStart: inHours(3), assigneeUserIds: [String(fx.u.fahad._id)] })).body;
+    await act(fx.t.fahad, look._id, { action: 'start' });
+    await api(fx.t.fahad).patch(`/ops/visits/${look._id}`, { photosAfter: [await upload(fx.t.fahad, 'd.jpg', 'image/jpeg')] });
+    const fin3 = await act(fx.t.fahad, look._id, { action: 'finish', proofAttachmentId: await upload(fx.t.fahad, 'proof.pdf') });
+    expect(fin3.body).toMatchObject({ stateAr: 'تمت', sourceNotice: '' });
+    expect((await SalesRequest.findById(rental.id).lean())!.state).toBe('ops_in_progress');
   });
 
   it('an initiative is completed on the weights its visit recorded — one row in the store, Sustainability sees it without re-entry', async () => {

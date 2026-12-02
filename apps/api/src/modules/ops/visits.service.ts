@@ -129,7 +129,8 @@ export async function visitCards(rows: Row[], now = new Date()) {
     departmentAr: OPS_DEPARTMENT_AR[v.departmentCode] ?? v.departmentCode ?? '',
     type: v.type as OpsVisitType,
     typeAr: OPS_VISIT_TYPE_AR[v.type as OpsVisitType],
-    finishRuleAr: OPS_VISIT_FINISH_RULE_AR[v.type as OpsVisitType],
+    // What finishing needs, only while the visit can still be finished (Q17); a finished or closed visit shows none.
+    finishRuleAr: ['scheduled', 'confirmed', 'in_progress'].includes(v.state) ? OPS_VISIT_FINISH_RULE_AR[v.type as OpsVisitType] : '',
     beneficiaryName: (v.beneficiaryName ?? '') as string,
     contact: { name: (v.contact?.name ?? '') as string, phone: (v.contact?.phone ?? '') as string },
     region: (v.site?.region ?? '') as string,
@@ -415,7 +416,12 @@ async function assertFinishable(v: Row, input: OpsVisitActionInput) {
   if (v.type === 'deliver' && (!photos || !(input.proofAttachmentId ?? v.proofAttachmentId))) throw fail('proofAttachmentId');
 }
 
-/** Finishing «آخر زيارة للطلب» completes the Operations stage of the source (its own rules decide). */
+/** Finishing «آخر زيارة للطلب» completes the Operations stage of the source (its own rules decide). A finished «معاينة» on a
+ * source that records findings (scrap, destruction) always records the assessment and takes the source's assessment step,
+ * final or not — in scrap the inspection is never the last visit [OPS §2.2, SAL §5.4, §5.6]. A refusal becomes the notice. */
+export function reportsToSource(v: Pick<Row, 'type' | 'final' | 'sourceType'>): boolean {
+  return !!v.final || (v.type === 'inspect' && !!PORTS[v.sourceType as OpsSourceType]?.recordFindings);
+}
 async function completeSource(req: AuthedRequest, v: Row): Promise<string> {
   const type = v.sourceType as OpsSourceType;
   if (type === 'cs_transfer') return 'تُسجل نتيجة المعالجة على الطلب المحال من صفحته (المسودة من نتيجة الزيارة)';
@@ -424,8 +430,6 @@ async function completeSource(req: AuthedRequest, v: Row): Promise<string> {
   const report = v.receiptReportAttachmentId ? [String(v.receiptReportAttachmentId)] : [];
   const proof = v.proofAttachmentId ? [String(v.proofAttachmentId)] : [];
   const sus = type === 'sus_initiative' || type === 'sus_destruction';
-  if (v.type === 'inspect' && PORTS[type].recordFindings && v.findings?.result)
-    await PORTS[type].recordFindings!(asDesk(req), String(v.sourceId), { visitAt: v.startedAt ?? v.scheduledStart, result: `${v.findings.result} — ${v.number}`, estimatedWeightKg: v.findings.estimatedWeightKg ?? undefined, categories: v.findings.categories ?? [], nextAction: v.recommendations ?? undefined });
   const codes = v.type === 'inspect' ? ['record_assessment', 'estimate_done'] : ['record_collection', 'ops_complete'];
   const values: Record<string, unknown> = sus
     ? { receiptIds: receipts.map((r) => String(r._id)) }
@@ -440,6 +444,8 @@ async function completeSource(req: AuthedRequest, v: Row): Promise<string> {
         opsVisitNumber: v.number,
       };
   try {
+    if (v.type === 'inspect' && PORTS[type].recordFindings && v.findings?.result)
+      await PORTS[type].recordFindings!(asDesk(req), String(v.sourceId), { visitAt: v.startedAt ?? v.scheduledStart, result: `${v.findings.result} — ${v.number}`, estimatedWeightKg: v.findings.estimatedWeightKg ?? undefined, categories: v.findings.categories ?? [], nextAction: v.recommendations ?? undefined });
     const done = await sourceStep(req, type, String(v.sourceId), codes, values);
     return done ? '' : 'لم يكن للطلب خطوة إكمال متاحة الآن؛ يكملها موظف التشغيل من صفحة الطلب';
   } catch (err) {
@@ -547,7 +553,7 @@ export async function visitAction(req: AuthedRequest, id: string, input: OpsVisi
     if (v.type === 'deliver') await deliverReservedOnVisit(req, v._id);
     const fresh = await OpsVisit.findById(v._id).lean();
     let notice = '';
-    if (fresh?.final) notice = await completeSource(req, fresh);
+    if (fresh && reportsToSource(fresh)) notice = await completeSource(req, fresh);
     if (fresh?.contract?.contractId) {
       const kg = (await WeightReceipt.find({ visitId: v._id, supersededById: null }).select('totalKg').lean()).reduce((s, r) => s + r.totalKg, 0);
       await markScheduleDoneByVisit({ userId: req.auth.user._id, email: req.auth.user.email }, { contractId: String(fresh.contract.contractId), entryId: String(fresh.contract.scheduleEntryId), doneAt: now, visitNumber: v.number, totalKg: kg });
