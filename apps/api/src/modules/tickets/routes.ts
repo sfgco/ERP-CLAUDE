@@ -41,6 +41,7 @@ ticketsRouter.get(
       )?.scope ?? 'own';
     res.json({
       items: await svc.targetsFor(req.auth.user),
+      forms: await svc.formTargetsFor(req.auth.user),
       queue: {
         departmentCode: dept?.code ?? null,
         isManager: scope === 'department' || scope === 'all',

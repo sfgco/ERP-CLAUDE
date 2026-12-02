@@ -1,0 +1,314 @@
+import { z } from 'zod';
+import { emailSchema, isoDateSchema, objectIdSchema, paginationSchema, phoneSchema } from './common';
+
+/**
+ * Finance, phase 1 [FIN §3–§6, §8, §12, §13; DECISIONS §29]. Money is integer halalas; a VAT rate is basis points
+ * (1500 = 15%). Lists the spec names are editable settings seeded with the spec's own words; every value the owner has
+ * not given yet is an empty setting, and nothing is flagged or late on an empty rule.
+ */
+
+// ---- The department request [FIN §3, §5] ---------------------------------------------------------------
+/** FIN §5, verbatim and in the spec's order; «ملغي» is the one added state (DECISIONS §29 Q23). */
+export const FIN_REQUEST_STATES = ['draft', 'sent', 'under_review', 'needs_completion', 'awaiting_approval', 'approved', 'rejected', 'awaiting_payment', 'paid', 'closed', 'cancelled'] as const;
+export type FinRequestState = (typeof FIN_REQUEST_STATES)[number];
+export const FIN_REQUEST_STATE_AR: Record<FinRequestState, string> = {
+  draft: 'مسودة',
+  sent: 'مرسل للمالية',
+  under_review: 'تحت المراجعة',
+  needs_completion: 'يحتاج استكمال',
+  awaiting_approval: 'بانتظار الاعتماد',
+  approved: 'معتمد',
+  rejected: 'مرفوض',
+  awaiting_payment: 'بانتظار السداد',
+  paid: 'مدفوع',
+  closed: 'مغلق',
+  cancelled: 'ملغي',
+};
+/** A request that still holds its supplier invoice number (the duplicate block) and counts in a statement. */
+export const FIN_REQUEST_LIVE_STATES: FinRequestState[] = ['sent', 'under_review', 'needs_completion', 'awaiting_approval', 'approved', 'awaiting_payment', 'paid', 'closed'];
+/** Before the decision: the sender may still withdraw (Q23). */
+export const FIN_REQUEST_WITHDRAWABLE_STATES: FinRequestState[] = ['sent', 'under_review', 'needs_completion'];
+
+/** «الأولوية» [FIN §3]. */
+export const FIN_PRIORITIES = ['normal', 'urgent', 'very_urgent'] as const;
+export type FinPriority = (typeof FIN_PRIORITIES)[number];
+export const FIN_PRIORITY_AR: Record<FinPriority, string> = { normal: 'عادي', urgent: 'عاجل', very_urgent: 'عاجل جداً' };
+
+/** «المرفقات: الفاتورة، عرض السعر، أمر الشراء، محضر الاستلام أو أي مستند مؤيد» [FIN §3]. */
+export const FIN_ATTACHMENT_KINDS = ['invoice', 'quote', 'purchase_order', 'receipt_report', 'other'] as const;
+export type FinAttachmentKind = (typeof FIN_ATTACHMENT_KINDS)[number];
+export const FIN_ATTACHMENT_KIND_AR: Record<FinAttachmentKind, string> = { invoice: 'الفاتورة', quote: 'عرض السعر', purchase_order: 'أمر الشراء', receipt_report: 'محضر الاستلام', other: 'مستند مؤيد' };
+
+/** Who a request type pays (Q13): a supplier of the party master, or an employee («عهدة», «تعويض»). */
+export const FIN_PAYEE_KINDS = ['supplier', 'employee'] as const;
+export type FinPayeeKind = (typeof FIN_PAYEE_KINDS)[number];
+
+const code = z.string().trim().regex(/^[a-z][a-z0-9_]{1,39}$/, 'الرمز بحروف لاتينية صغيرة وأرقام وشرطة سفلية');
+const name = z.string().trim().min(1, 'الاسم مطلوب').max(80);
+const uniqueCodes = (rows: { code: string }[]) => new Set(rows.map((r) => r.code)).size === rows.length;
+
+/** «نوع الطلب» [FIN §3] — the spec's six, editable (Q7). `invoiceRequired`: supplier, invoice number, date and file are asked for. */
+export const finRequestTypeSchema = z.object({ code, nameAr: name, payeeKind: z.enum(FIN_PAYEE_KINDS).default('supplier'), invoiceRequired: z.boolean().default(false), active: z.boolean().default(true) });
+export type FinRequestType = z.infer<typeof finRequestTypeSchema>;
+export const finRequestTypesSchema = z.array(finRequestTypeSchema).min(1).max(40).refine(uniqueCodes, 'رمز مكرر');
+export const DEFAULT_FIN_REQUEST_TYPES: FinRequestType[] = [
+  { code: 'supplier_invoice', nameAr: 'فاتورة مورد', payeeKind: 'supplier', invoiceRequired: true, active: true },
+  { code: 'operating_expense', nameAr: 'مصروف تشغيلي', payeeKind: 'supplier', invoiceRequired: true, active: true },
+  { code: 'custody', nameAr: 'عهدة', payeeKind: 'employee', invoiceRequired: false, active: true },
+  { code: 'reimbursement', nameAr: 'تعويض', payeeKind: 'employee', invoiceRequired: false, active: true },
+  { code: 'subscription', nameAr: 'اشتراك', payeeKind: 'supplier', invoiceRequired: true, active: true },
+  { code: 'other', nameAr: 'أخرى', payeeKind: 'supplier', invoiceRequired: false, active: true },
+];
+/** The request type whose payment is a custody handed to an employee, not yet an expense (Q13). */
+export const FIN_CUSTODY_TYPE = 'custody';
+
+/** «نوع المصروف» [FIN §6 أ] — the spec's six, editable; the external account code stays empty until the owner's program is named (Q1). */
+export const finExpenseTypeSchema = z.object({ code, nameAr: name, externalCode: z.string().trim().max(40).default(''), active: z.boolean().default(true) });
+export type FinExpenseType = z.infer<typeof finExpenseTypeSchema>;
+export const finExpenseTypesSchema = z.array(finExpenseTypeSchema).min(1).max(60).refine(uniqueCodes, 'رمز مكرر');
+export const DEFAULT_FIN_EXPENSE_TYPES: FinExpenseType[] = [
+  { code: 'operational', nameAr: 'تشغيلي', externalCode: '', active: true },
+  { code: 'administrative', nameAr: 'إداري', externalCode: '', active: true },
+  { code: 'marketing', nameAr: 'تسويقي', externalCode: '', active: true },
+  { code: 'maintenance', nameAr: 'صيانة', externalCode: '', active: true },
+  { code: 'salaries', nameAr: 'رواتب', externalCode: '', active: true },
+  { code: 'other', nameAr: 'أخرى', externalCode: '', active: true },
+];
+
+/** Tax categories of a supplier invoice line — the four of the e-invoicing standard, provisional until Finance confirms (Q6). */
+export const finTaxCategorySchema = z.object({ code, nameAr: name, rateBp: z.number().int().min(0).max(10_000), standardCode: z.string().trim().max(4).default(''), active: z.boolean().default(true) });
+export type FinTaxCategory = z.infer<typeof finTaxCategorySchema>;
+export const finTaxCategoriesSchema = z.array(finTaxCategorySchema).min(1).max(12).refine(uniqueCodes, 'رمز مكرر');
+export const DEFAULT_FIN_TAX_CATEGORIES: FinTaxCategory[] = [
+  { code: 'standard', nameAr: 'خاضع للنسبة الأساسية', rateBp: 1500, standardCode: 'S', active: true },
+  { code: 'zero_rated', nameAr: 'خاضع لنسبة الصفر', rateBp: 0, standardCode: 'Z', active: true },
+  { code: 'exempt', nameAr: 'معفى', rateBp: 0, standardCode: 'E', active: true },
+  { code: 'out_of_scope', nameAr: 'خارج نطاق الضريبة', rateBp: 0, standardCode: 'O', active: true },
+];
+
+/** Paying accounts by label only — no IBAN of the cooperative is stored (Q8). */
+export const finPayingAccountsSchema = z.array(z.object({ code, labelAr: name, active: z.boolean().default(true) })).max(20).refine(uniqueCodes, 'رمز مكرر');
+export type FinPayingAccount = z.infer<typeof finPayingAccountsSchema>[number];
+
+/**
+ * The financial authority matrix [FIN §12; Q3]: rows read in order; the first row whose kinds match (empty = every kind)
+ * and whose ceiling covers the total with VAT (null = no ceiling) names the approving role. Ships empty.
+ */
+export const FIN_APPROVER_ROLES = ['finance_manager', 'executive'] as const;
+export type FinApproverRole = (typeof FIN_APPROVER_ROLES)[number];
+export const FIN_APPROVER_ROLE_AR: Record<FinApproverRole, string> = { finance_manager: 'مدير المالية', executive: 'الإدارة التنفيذية' };
+export const FIN_SOURCE_TYPES = ['fin_request', 'mkt_expense', 'mkt_ticket', 'sales_request', 'hr_payroll_run', 'hr_settlement', 'hr_advance'] as const;
+export type FinSourceType = (typeof FIN_SOURCE_TYPES)[number];
+export const FIN_SOURCE_TYPE_AR: Record<FinSourceType, string> = {
+  fin_request: 'طلب مالي من قسم',
+  mkt_expense: 'مصروف تسويقي',
+  mkt_ticket: 'تذكرة مشتريات تسويقية',
+  sales_request: 'طلب مبيعات',
+  hr_payroll_run: 'مسير رواتب',
+  hr_settlement: 'مخالصة نهائية',
+  hr_advance: 'سلفة موظف',
+};
+export const finAuthorityMatrixSchema = z
+  .array(z.object({ kinds: z.array(z.enum(FIN_SOURCE_TYPES)).max(FIN_SOURCE_TYPES.length).default([]), ceilingHalalas: z.number().int().positive().nullable(), role: z.enum(FIN_APPROVER_ROLES) }))
+  .max(40);
+export type FinAuthorityRow = z.infer<typeof finAuthorityMatrixSchema>[number];
+
+/** Segregation of duties switches (Q4, rule a): the fixed rules live in the service; this one waits for the owner's head-count. */
+export const finSodSchema = z.object({ reviewerMayPay: z.boolean() }).strict();
+export type FinSod = z.infer<typeof finSodSchema>;
+
+/** «فترة التقرير» [FIN §4 ب]. */
+export const FIN_STATEMENT_PERIODS = ['weekly', 'monthly'] as const;
+export type FinStatementPeriod = (typeof FIN_STATEMENT_PERIODS)[number];
+export const FIN_STATEMENT_PERIOD_AR: Record<FinStatementPeriod, string> = { weekly: 'أسبوعي', monthly: 'شهري' };
+/** «حالة الإرسال» [FIN §4 ب], verbatim. */
+export const FIN_STATEMENT_STATES = ['draft', 'sent', 'under_review', 'completed'] as const;
+export type FinStatementState = (typeof FIN_STATEMENT_STATES)[number];
+export const FIN_STATEMENT_STATE_AR: Record<FinStatementState, string> = { draft: 'مسودة', sent: 'مرسل', under_review: 'تحت المراجعة', completed: 'مكتمل' };
+/** Which departments owe a statement and how often: department code → period. Empty until the owner decides (Q11). */
+export const finStatementPeriodsSchema = z.record(z.string().regex(/^[a-z_]{2,20}$/), z.enum(FIN_STATEMENT_PERIODS));
+
+/** Settings a Finance manager edits, and the ones only the executive edits (Q3: the matrix and the limits). */
+export const FIN_MANAGER_SETTING_KEYS = ['finance.requestTypes', 'finance.expenseTypes', 'finance.taxCategories', 'finance.payingAccounts', 'finance.statementPeriods', 'finance.monthlyCutoffDay', 'finance.dueAlertDaysBefore', 'finance.reviewSlaBusinessDays', 'finance.duplicateWarnDays', 'finance.archiveRetentionYears'] as const;
+export const FIN_EXECUTIVE_SETTING_KEYS = ['finance.authorityMatrix', 'finance.sod', 'finance.custodyCeilingHalalas', 'finance.custodySettleWithinDays'] as const;
+export const setFinSettingSchema = z.object({ value: z.unknown() }).strict();
+
+/** «المشروع أو العقد» [FIN §3]: a link to a record of another module, named by its number — never a copy (Q7). */
+export const FIN_PROJECT_REF_TYPES = ['sales_contract', 'marketing_project', 'marketing_campaign', 'sustainability_initiative', 'sustainability_partnership', 'sustainability_grant', 'sustainability_volunteering'] as const;
+export type FinProjectRefType = (typeof FIN_PROJECT_REF_TYPES)[number];
+export const FIN_PROJECT_REF_TYPE_AR: Record<FinProjectRefType, string> = {
+  sales_contract: 'عقد مبيعات',
+  marketing_project: 'مشروع تسويقي',
+  marketing_campaign: 'حملة تسويقية',
+  sustainability_initiative: 'مبادرة',
+  sustainability_partnership: 'شراكة',
+  sustainability_grant: 'منحة',
+  sustainability_volunteering: 'فرصة تطوعية',
+};
+
+// ---- Inputs --------------------------------------------------------------------------------------------
+const halalas = z.number().int('المبلغ بالهللات عدد صحيح').min(0).max(1_000_000_000_000);
+const text = (max: number) => z.string().trim().max(max);
+export const finAttachmentSchema = z.object({ attachmentId: objectIdSchema, kind: z.enum(FIN_ATTACHMENT_KINDS) });
+/** «اسم المورد»: a supplier of the party master, or a proposed one Finance will add (Q9). */
+export const finSupplierInputSchema = z
+  .object({
+    partyId: objectIdSchema.optional(),
+    proposed: z
+      .object({
+        name: text(160).min(2, 'اسم المورد مطلوب'),
+        vatNumber: z.string().trim().regex(/^3\d{14}$/, 'الرقم الضريبي 15 رقمًا يبدأ بـ 3').optional(),
+        crNumber: z.string().trim().regex(/^\d{10}$/, 'رقم السجل التجاري 10 أرقام').optional(),
+      })
+      .optional(),
+  })
+  .refine((s) => !(s.partyId && s.proposed), 'اختر مورداً مسجلاً أو اكتب مورداً مقترحاً، لا كليهما');
+
+/**
+ * «طلب مالي جديد» [FIN §3]. Every field is optional while the request is a draft («مسودة»); sending checks what the
+ * request type needs. The figures are «حسب الفاتورة» — what the department reads on the invoice (Q6); Finance enters
+ * its own verified figures at review.
+ */
+export const finRequestInputSchema = z
+  .object({
+    departmentId: objectIdSchema.optional(),
+    typeCode: code.optional(),
+    supplier: finSupplierInputSchema.nullable().optional(),
+    payeeEmployeeId: objectIdSchema.nullable().optional(),
+    supplierInvoiceNumber: text(60).optional(),
+    invoiceDate: isoDateSchema.nullable().optional(),
+    dueDate: isoDateSchema.nullable().optional(),
+    description: text(2000).optional(),
+    netHalalas: halalas.nullable().optional(),
+    vatRateBp: z.number().int().min(0).max(10_000).nullable().optional(),
+    vatHalalas: halalas.nullable().optional(),
+    totalHalalas: halalas.nullable().optional(),
+    /** `id` is the record's id or its number, as the manager reads it. */
+    projectRef: z.object({ type: z.enum(FIN_PROJECT_REF_TYPES), id: z.string().trim().min(1).max(40) }).nullable().optional(),
+    costCentreId: objectIdSchema.nullable().optional(),
+    attachments: z.array(finAttachmentSchema).max(40).optional(),
+    priority: z.enum(FIN_PRIORITIES).optional(),
+    notes: text(2000).optional(),
+  })
+  .strict();
+export type FinRequestInput = z.infer<typeof finRequestInputSchema>;
+
+/** Sending, withdrawing and (from F2 on) the Finance steps: one endpoint, the workflow decides who may. */
+export const FIN_REQUEST_ACTIONS = ['send', 'withdraw'] as const;
+export const finRequestActionSchema = z
+  .object({
+    action: z.string().trim().min(1).max(40),
+    reason: text(1000).optional(),
+    note: text(1000).optional(),
+    /** The warning «نفس المورد ونفس المبلغ» was read: the sender says why this is not a duplicate [FIN §13]. */
+    duplicateConfirmReason: text(500).optional(),
+    /** The cut-off day has passed (Q12): why the invoice is late. Asked for only when a cut-off day is set. */
+    lateReason: text(500).optional(),
+  })
+  .strict();
+export type FinRequestActionInput = z.infer<typeof finRequestActionSchema>;
+
+export const FIN_REQUEST_VIEWS = ['mine', 'department', 'all'] as const;
+export const finRequestListQuerySchema = paginationSchema.extend({
+  view: z.enum(FIN_REQUEST_VIEWS).optional(),
+  state: z.enum(FIN_REQUEST_STATES).optional(),
+  departmentId: objectIdSchema.optional(),
+  typeCode: code.optional(),
+  priority: z.enum(FIN_PRIORITIES).optional(),
+  statementId: objectIdSchema.optional(),
+  from: isoDateSchema.optional(),
+  to: isoDateSchema.optional(),
+  /** «بحث برقم الفاتورة أو المورد أو العميل أو القسم» [FIN §13] — request number, invoice number, supplier name. */
+  q: text(120).optional(),
+  /** The requests of one supplier, for the party's page (Finance and the executive). */
+  partyId: objectIdSchema.optional(),
+});
+export type FinRequestListQuery = z.infer<typeof finRequestListQuerySchema>;
+
+/** «إرسال كشف فواتير مجمع» [FIN §4 ب]: the period is named by any day inside it; count and total are computed. */
+export const finStatementInputSchema = z
+  .object({ departmentId: objectIdSchema.optional(), periodType: z.enum(FIN_STATEMENT_PERIODS), date: isoDateSchema, fileAttachmentId: objectIdSchema.nullable().optional(), notes: text(1000).optional() })
+  .strict();
+export type FinStatementInput = z.infer<typeof finStatementInputSchema>;
+export const finStatementPatchSchema = z.object({ fileAttachmentId: objectIdSchema.nullable().optional(), notes: text(1000).optional() }).strict();
+export const finStatementSendSchema = z.object({ declaredEmpty: z.boolean().optional(), duplicateConfirmReason: text(500).optional(), lateReason: text(500).optional() }).strict();
+export const finStatementListQuerySchema = paginationSchema.extend({ departmentId: objectIdSchema.optional(), state: z.enum(FIN_STATEMENT_STATES).optional(), periodType: z.enum(FIN_STATEMENT_PERIODS).optional() });
+
+/** «الموظف المفوض» [FIN §12; Q5]: named by the department manager from the department's own people. */
+export const finDelegateInputSchema = z.object({ departmentId: objectIdSchema.optional(), userId: objectIdSchema, until: isoDateSchema.nullable().optional() }).strict();
+export type FinDelegateInput = z.infer<typeof finDelegateInputSchema>;
+
+/** Cost centres [FIN §3 «مركز التكلفة»; Q7] — a Finance list, seeded with one centre per department. */
+export const finCostCentreInputSchema = z
+  .object({ code: z.string().trim().min(1).max(30), nameAr: name, departmentId: objectIdSchema.nullable().optional(), externalCode: z.string().trim().max(40).optional(), active: z.boolean().optional() })
+  .strict();
+export type FinCostCentreInput = z.infer<typeof finCostCentreInputSchema>;
+
+// ---- The party master, Finance side [FIN §8; Q9] --------------------------------------------------------
+export const PARTY_ROLE_CODES = ['customer', 'supplier', 'partner'] as const;
+export type PartyRoleCode = (typeof PARTY_ROLE_CODES)[number];
+export const PARTY_ROLE_AR: Record<PartyRoleCode, string> = { customer: 'عميل', supplier: 'مورد', partner: 'شريك' };
+export const PARTY_STATUS_AR = { active: 'نشطة', inactive: 'غير نشطة' } as const;
+/** «المستندات: السجل التجاري، شهادة الضريبة، الآيبان وغيرها» [FIN §8]. */
+export const PARTY_DOCUMENT_TYPES = ['cr', 'vat_certificate', 'iban_letter', 'other'] as const;
+export type PartyDocumentType = (typeof PARTY_DOCUMENT_TYPES)[number];
+export const PARTY_DOCUMENT_TYPE_AR: Record<PartyDocumentType, string> = { cr: 'السجل التجاري', vat_certificate: 'شهادة الضريبة', iban_letter: 'شهادة الآيبان', other: 'مستند آخر' };
+
+const partyFields = {
+  legalNameAr: text(160).min(2, 'اسم الجهة مطلوب'),
+  legalNameEn: text(160).optional(),
+  roles: z.array(z.enum(PARTY_ROLE_CODES)).min(1, 'نوع الجهة مطلوب').max(3),
+  crNumber: z.string().trim().regex(/^\d{10}$/, 'رقم السجل التجاري 10 أرقام').nullable().optional(),
+  unifiedNumber: z.string().trim().regex(/^7\d{9}$/, 'الرقم الموحد يبدأ بـ 7 ويتكون من 10 أرقام').nullable().optional(),
+  vatNumber: z.string().trim().regex(/^3\d{14}$/, 'الرقم الضريبي 15 رقمًا يبدأ بـ 3').nullable().optional(),
+  nationalAddress: text(300).optional(),
+  email: emailSchema.nullable().optional(),
+  phone: phoneSchema.nullable().optional(),
+  notes: text(2000).optional(),
+};
+/** `confirmSameName`: the «تحذير تشابه الاسم» was read — another party carries the same name and this is a different one. */
+export const partyCreateSchema = z.object({ ...partyFields, confirmSameName: z.boolean().optional() }).strict();
+export type PartyCreateInput = z.infer<typeof partyCreateSchema>;
+export const partyUpdateSchema = z.object(partyFields).partial().strict();
+export type PartyUpdateInput = z.infer<typeof partyUpdateSchema>;
+export const partyStatusSchema = z.object({ status: z.enum(['active', 'inactive']), reason: text(500).optional() }).strict();
+/** A bank-data change is proposed by one Finance user and approved by another (Q9; segregation rule 5). */
+export const partyBankChangeSchema = z
+  .object({
+    bankName: text(120).min(2, 'اسم البنك مطلوب'),
+    accountName: text(160).min(2, 'اسم صاحب الحساب مطلوب'),
+    iban: z
+      .string()
+      .transform((v) => v.replace(/\s+/g, '').toUpperCase())
+      .pipe(z.string().regex(/^SA\d{22}$/, 'آيبان سعودي غير صالح')),
+    proofAttachmentId: objectIdSchema,
+    note: text(500).optional(),
+  })
+  .strict();
+export type PartyBankChangeInput = z.infer<typeof partyBankChangeSchema>;
+export const partyBankDecisionSchema = z.object({ decision: z.enum(['approve', 'reject']), reason: text(500).optional() }).strict();
+export const PARTY_BANK_CHANGE_STATES = ['pending', 'approved', 'rejected'] as const;
+export const PARTY_BANK_CHANGE_STATE_AR: Record<(typeof PARTY_BANK_CHANGE_STATES)[number], string> = { pending: 'بانتظار الاعتماد', approved: 'معتمد', rejected: 'مرفوض' };
+
+// ---- Small helpers shared by the API and the web ---------------------------------------------------------
+/** A supplier invoice number as compared for duplicates: Arabic digits to Latin, spaces and separators dropped, upper case. */
+export function normalizeInvoiceNumber(raw: string): string {
+  return raw
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[\s\-_/\\.#]+/g, '')
+    .toUpperCase();
+}
+/** VAT of a net amount at a rate in basis points, rounded half up to the halala. */
+export const vatOf = (netHalalas: number, rateBp: number): number => Math.round((netHalalas * rateBp) / 10_000);
+/** The period that holds `day` [FIN §4 ب]: the week is Sunday to Saturday (Q11); the month is the calendar month. */
+export function finPeriodOf(periodType: FinStatementPeriod, day: string): { from: string; to: string } {
+  const d = new Date(`${day}T00:00:00Z`);
+  const iso = (x: Date) => x.toISOString().slice(0, 10);
+  if (periodType === 'weekly') {
+    const start = new Date(d.getTime() - d.getUTCDay() * 86_400_000);
+    return { from: iso(start), to: iso(new Date(start.getTime() + 6 * 86_400_000)) };
+  }
+  const start = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+  return { from: iso(start), to: iso(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))) };
+}

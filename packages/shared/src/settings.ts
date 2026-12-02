@@ -17,6 +17,21 @@ import {
 } from './schemas/marketing';
 import { CS_ACTIVITY_KINDS, DEFAULT_CS_SHARE_POLICY, csSharePolicySchema, type CsSharePolicy, DEFAULT_CS_PLATFORMS, DEFAULT_CS_TRANSFER_DEPARTMENTS, DEFAULT_CS_TRANSFER_TOPICS, DEFAULT_LEAD_ENTITY_TYPES, EMPTY_CS_TARGETS, csTransferTopicsSchema, csTargetsSchema, csWorkingHoursSchema, type CsTargets, type CsWorkingHours } from './schemas/cs';
 import { DEFAULT_OPS_CONTAINER_TYPES, opsCitiesSchema } from './schemas/ops';
+import {
+  DEFAULT_FIN_EXPENSE_TYPES,
+  DEFAULT_FIN_REQUEST_TYPES,
+  DEFAULT_FIN_TAX_CATEGORIES,
+  finAuthorityMatrixSchema,
+  finExpenseTypesSchema,
+  finPayingAccountsSchema,
+  finRequestTypesSchema,
+  finSodSchema,
+  finStatementPeriodsSchema,
+  finTaxCategoriesSchema,
+  type FinAuthorityRow,
+  type FinPayingAccount,
+  type FinStatementPeriod,
+} from './schemas/finance';
 import { DEFAULT_SUS_REGIONS, DEFAULT_SUS_REVIEW_RECOMMENDATIONS, DEFAULT_SUS_SECTORS } from './schemas/sustainability';
 import { DEFAULT_QUOTE_REJECTION_REASONS } from './schemas/salesPricing';
 import {
@@ -53,7 +68,7 @@ export interface SettingDefinition<T = unknown> {
   key: string;
   labelAr: string;
   descriptionAr?: string;
-  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability' | 'cs' | 'ops';
+  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability' | 'cs' | 'ops' | 'finance';
   schema: z.ZodType<T>;
   default: T;
   /**
@@ -323,7 +338,7 @@ export const SETTING_DEFINITIONS = {
   }),
   'tickets.hiddenTargets': def({
     key: 'tickets.hiddenTargets',
-    labelAr: 'أقسام لا تظهر كوجهة للتذاكر حتى تُبنى وحداتها (المالية والمشتريات)',
+    labelAr: 'أقسام لا تُرفع إليها تذاكر (المالية تُفتح بنموذج «طلب مالي جديد»، والمشتريات حتى تُبنى وحدتها)',
     group: 'tickets',
     schema: z.array(z.string()),
     default: ['finance', 'procurement'], // DECISIONS §8: same record as FIN §3 / PRC §2 once those modules exist
@@ -964,6 +979,139 @@ export const SETTING_DEFINITIONS = {
     group: 'ops',
     schema: z.boolean(),
     default: false,
+  }),
+  // ---- Finance, phase 1 [FIN §3–§6, §12, §13; DECISIONS §29]. Every value the owner has not given is empty, and
+  // nothing is flagged or late on an empty rule. These keys are edited from «إعدادات المالية», never from the admin page.
+  'finance.requestTypes': def({
+    key: 'finance.requestTypes',
+    labelAr: 'أنواع الطلب المالي',
+    descriptionAr: '«نوع الطلب» [FIN §3]: فاتورة مورد، مصروف تشغيلي، عهدة، تعويض، اشتراك، أخرى — قابلة للتعديل (DECISIONS §29 Q7)',
+    group: 'finance',
+    schema: finRequestTypesSchema,
+    default: DEFAULT_FIN_REQUEST_TYPES,
+  }),
+  'finance.expenseTypes': def({
+    key: 'finance.expenseTypes',
+    labelAr: 'أنواع المصروف',
+    descriptionAr: '«نوع المصروف» [FIN §6 أ]: تشغيلي، إداري، تسويقي، صيانة، رواتب، أخرى؛ رمز الحساب الخارجي فارغ حتى يُسمّى البرنامج المحاسبي (Q1)',
+    group: 'finance',
+    schema: finExpenseTypesSchema,
+    default: DEFAULT_FIN_EXPENSE_TYPES,
+  }),
+  'finance.taxCategories': def({
+    key: 'finance.taxCategories',
+    labelAr: 'التصنيفات الضريبية لفواتير الموردين',
+    descriptionAr: 'الفئات الأربع لمعيار الفوترة الإلكترونية مع خانة «ضريبة قابلة للاسترداد» لكل بند — مؤقت حتى اعتماد المالك (Q6)',
+    group: 'finance',
+    schema: finTaxCategoriesSchema,
+    default: DEFAULT_FIN_TAX_CATEGORIES,
+    provisional: true,
+  }),
+  'finance.payingAccounts': def({
+    key: 'finance.payingAccounts',
+    labelAr: 'حسابات الصرف (بالاسم فقط)',
+    descriptionAr: 'تسمية الحساب الذي صُرف منه فقط؛ لا يُحفظ أي آيبان للجمعية (Q8)',
+    group: 'finance',
+    schema: finPayingAccountsSchema,
+    default: [] as FinPayingAccount[],
+  }),
+  'finance.authorityMatrix': def({
+    key: 'finance.authorityMatrix',
+    labelAr: 'مصفوفة الصلاحيات المالية',
+    descriptionAr: 'سقف المبلغ (شامل الضريبة) وصاحب صلاحية الاعتماد [FIN §12]. فارغة: يعتمد مدير المالية أي مبلغ ويظهر «حدود الاعتماد غير محددة» — مؤقت حتى اعتماد المالك (Q3). تعدّلها الإدارة التنفيذية فقط',
+    group: 'finance',
+    schema: finAuthorityMatrixSchema,
+    default: [] as FinAuthorityRow[],
+    provisional: true,
+  }),
+  'finance.sod': def({
+    key: 'finance.sod',
+    labelAr: 'فصل المهام: هل يسجل المراجِع السداد؟',
+    descriptionAr: 'القواعد الثابتة في الخادم: صاحب الطلب لا يراجعه ولا يعتمده ولا يصرفه، ومدخل أرقام المالية لا يعتمدها، والمعتمِد لا يسجل السداد. هذا الخيار وحده قابل للتغيير — مؤقت حتى يؤكد المالك عدد موظفي المالية (Q4)',
+    group: 'finance',
+    schema: finSodSchema,
+    default: { reviewerMayPay: true },
+    provisional: true,
+  }),
+  'finance.statementPeriods': def({
+    key: 'finance.statementPeriods',
+    labelAr: 'الأقسام المطالبة بكشف فواتير ودوريته',
+    descriptionAr: 'رمز القسم ← أسبوعي أو شهري [FIN §4 ب]. فارغ: لا يُعد أي قسم متأخراً عن كشفه — مؤقت حتى اعتماد المالك (Q11)',
+    group: 'finance',
+    schema: finStatementPeriodsSchema,
+    default: {} as Record<string, FinStatementPeriod>,
+    provisional: true,
+  }),
+  'finance.monthlyCutoffDay': def({
+    key: 'finance.monthlyCutoffDay',
+    labelAr: 'يوم الإغلاق الشهري لاستقبال مستندات الفترة',
+    descriptionAr: '«موعد إغلاق شهري» [FIN §4]: يوم من الشهر التالي. فارغ: لا يُعلَّم أي طلب «بعد موعد الإغلاق» — مؤقت حتى اعتماد المالك (Q12)',
+    group: 'finance',
+    schema: z.number().int().min(1).max(28).nullable(),
+    default: null as number | null,
+    provisional: true,
+  }),
+  'finance.dueAlertDaysBefore': def({
+    key: 'finance.dueAlertDaysBefore',
+    labelAr: 'التنبيه قبل موعد الاستحقاق (أيام)',
+    descriptionAr: '«تنبيه قبل موعد استحقاق الفواتير» [FIN §13]. فارغة: لا تنبيه قبل الموعد؛ تنبيه التأخر بعد الموعد لا يحتاج قيمة — مؤقت حتى اعتماد المالك (Q17)',
+    group: 'finance',
+    schema: z.array(z.number().int().min(1).max(120)).max(6),
+    default: [] as number[],
+    provisional: true,
+  }),
+  'finance.reviewSlaBusinessDays': def({
+    key: 'finance.reviewSlaBusinessDays',
+    labelAr: 'المدة المستهدفة لمراجعة الطلب (أيام عمل)',
+    descriptionAr: 'فارغة: لا يُعد أي طلب متأخراً في المراجعة — مؤقت حتى اعتماد المالك (Q17)',
+    group: 'finance',
+    schema: z.number().int().min(1).max(60).nullable(),
+    default: null as number | null,
+    provisional: true,
+  }),
+  'finance.duplicateWarnDays': def({
+    key: 'finance.duplicateWarnDays',
+    labelAr: 'نافذة تحذير «نفس المورد ونفس المبلغ» (أيام حول تاريخ الفاتورة)',
+    descriptionAr: 'فارغة: يُحذَّر دائماً ويؤكد المرسل بسبب [FIN §13] — مؤقت حتى اعتماد المالك (Q10)',
+    group: 'finance',
+    schema: z.number().int().min(1).max(730).nullable(),
+    default: null as number | null,
+    provisional: true,
+  }),
+  'finance.paymentProofRequired': def({
+    key: 'finance.paymentProofRequired',
+    labelAr: 'اشتراط إثبات الدفع لكل عملية سداد',
+    descriptionAr: '«يرفق إثبات التحويل» [FIN §3 الخطوة 10، §6] (Q8)',
+    group: 'finance',
+    schema: z.boolean(),
+    default: true,
+  }),
+  'finance.archiveRetentionYears': def({
+    key: 'finance.archiveRetentionYears',
+    labelAr: 'مدة حفظ المستندات في الأرشيف (سنوات)',
+    descriptionAr: 'لا يُحذف شيء في المرحلة الأولى؛ القيمة تُسجَّل لقرار لاحق — مؤقت حتى اعتماد المالك (Q16)',
+    group: 'finance',
+    schema: z.number().int().min(1).max(50).nullable(),
+    default: null as number | null,
+    provisional: true,
+  }),
+  'finance.custodyCeilingHalalas': def({
+    key: 'finance.custodyCeilingHalalas',
+    labelAr: 'سقف العهدة النقدية للموظف (هللة)',
+    descriptionAr: 'فارغ: لا سقف مطبّق — مؤقت حتى اعتماد المالك (Q13)',
+    group: 'finance',
+    schema: z.number().int().positive().nullable(),
+    default: null as number | null,
+    provisional: true,
+  }),
+  'finance.custodySettleWithinDays': def({
+    key: 'finance.custodySettleWithinDays',
+    labelAr: 'مهلة تسوية العهدة (أيام)',
+    descriptionAr: 'فارغة: لا تُعد أي عهدة متأخرة التسوية — مؤقت حتى اعتماد المالك (Q13)',
+    group: 'finance',
+    schema: z.number().int().min(1).max(365).nullable(),
+    default: null as number | null,
+    provisional: true,
   }),
   'documents.expiryAlertOffsetsDays': def({
     key: 'documents.expiryAlertOffsetsDays',

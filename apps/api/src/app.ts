@@ -37,6 +37,7 @@ import { quotesRouter } from './modules/sales/quotes.routes';
 import { contractsRouter } from './modules/sales/contracts.routes';
 import { salesManagementRouter } from './modules/sales/management.routes';
 import { invoicesRouter } from './modules/finance/invoices.routes';
+import { financeRouter } from './modules/finance/routes';
 import { marketingRouter } from './modules/marketing/routes';
 import { sustainabilityRouter } from './modules/sustainability/routes';
 import { csRouter } from './modules/cs/routes';
@@ -133,6 +134,8 @@ export function createApp(): Express {
   v1.use('/sales/contracts', contractsRouter);
   v1.use('/sales/management', salesManagementRouter);
   v1.use('/finance/invoices', invoicesRouter);
+  // Finance phase 1 [FIN §16 المرحلة الأولى]: department requests, statements, delegates, lists and settings.
+  v1.use('/finance', financeRouter);
   v1.use('/sales', salesRouter);
   // Marketing M1 [MKT §16 المرحلة الأولى]: projects, plans, campaigns, content, analysis, KPIs, dashboard.
   v1.use('/marketing', marketingRouter);

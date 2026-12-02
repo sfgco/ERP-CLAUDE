@@ -133,6 +133,12 @@ import { OffboardingDetailPage } from './pages/hr/OffboardingDetailPage';
 import { MyOffboardingPage } from './pages/me/OffboardingPage';
 import { ItOffboardingPage } from './pages/it/OffboardingPage';
 import { SettlementsPage } from './pages/finance/SettlementsPage';
+import { FinRequestsPage } from './pages/finance/RequestsPage';
+import { FinRequestFormPage } from './pages/finance/RequestFormPage';
+import { FinRequestPage } from './pages/finance/RequestPage';
+import { FinDelegatesPage, FinStatementPage, FinStatementsPage } from './pages/finance/StatementsPages';
+import { FinPartiesPage, FinPartyPage } from './pages/finance/PartiesPages';
+import { FinSettingsPage } from './pages/finance/SettingsPage';
 
 export const router = createBrowserRouter([
   {
@@ -310,6 +316,22 @@ export const router = createBrowserRouter([
               {
                 element: <RequirePermission resource="finance.settlements" action="view" />,
                 children: [{ path: '/finance/settlements', element: <SettlementsPage /> }],
+              },
+              // Finance F1 [FIN §3–§5, §8, §14]: department managers, their delegates, Finance and the executive — the API decides who reads what.
+              { path: '/financial-requests', element: <FinRequestsPage /> },
+              { path: '/financial-requests/new', element: <FinRequestFormPage /> },
+              { path: '/financial-requests/statements', element: <FinStatementsPage /> },
+              { path: '/financial-requests/statements/:id', element: <FinStatementPage /> },
+              { path: '/financial-requests/delegates', element: <FinDelegatesPage /> },
+              { path: '/financial-requests/:id', element: <FinRequestPage /> },
+              { path: '/financial-requests/:id/edit', element: <FinRequestFormPage /> },
+              { path: '/finance/settings', element: <FinSettingsPage /> },
+              {
+                element: <RequirePermission resource="parties" action="view" />,
+                children: [
+                  { path: '/finance/parties', element: <FinPartiesPage /> },
+                  { path: '/finance/parties/:id', element: <FinPartyPage /> },
+                ],
               },
               {
                 element: <RequirePermission resource="crm.customers" action="view" />,

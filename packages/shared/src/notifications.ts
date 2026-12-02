@@ -187,6 +187,13 @@ export const NOTIFICATION_TYPES = [
   'ops.container.return_due', // OPS §2.3 خامساً 8 «عند استعادة الحاوية» — a rental past its period
   'ops.vehicle.booked', // OPS §2.3 ثالثاً «جدول المهام والحجوزات» — the driver is told
   'ops.finance.notice', // OPS §4 «المالية: إشعارها بالعمليات المنفذة والأوزان والمستندات»
+  // Finance, phase 1 [FIN §13, §3 step 6; DECISIONS §29]
+  'finance.request.received', // FIN §13 «إشعارات تلقائية عند وصول فاتورة جديدة»
+  'finance.request.withdrawn', // Q23 «ملغي»: the sender withdrew a request Finance had received
+  'finance.statement.received', // FIN §4 ب «إرسال كشف فواتير مجمع»
+  'finance.delegate.named', // FIN §12 «الموظف المفوض» (Q5)
+  'finance.authority.changed', // FIN §12 «مصفوفة الصلاحيات المالية» — every edit is announced (Q3)
+  'finance.party.bank_change', // FIN §8 «بيانات الحساب البنكي» — a change waits for a second Finance user (Q9)
   'calendar.shared_event.created', // MKT §9 «ظهور المناسبة للأقسام المشاركة»
   'calendar.shared_event.prep_due', // MKT §9 «تاريخ بدء التجهيز»
   'generic',
@@ -369,6 +376,12 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'ops.container.return_due': 'حاويات انتهت مدة تأجيرها ولم تُستعد',
   'ops.vehicle.booked': 'حُجزت مركبة لمهمة تقودها',
   'ops.finance.notice': 'عملية تشغيلية منفذة بأوزانها ومستنداتها',
+  'finance.request.received': 'وصول طلب مالي جديد إلى المالية',
+  'finance.request.withdrawn': 'سحب القسم طلبه المالي',
+  'finance.statement.received': 'وصول كشف فواتير مجمع',
+  'finance.delegate.named': 'تم تفويضك في الطلبات المالية لقسمك',
+  'finance.authority.changed': 'تعديل في مصفوفة الصلاحيات المالية أو حدودها',
+  'finance.party.bank_change': 'تغيير بيانات بنكية لجهة بانتظار الاعتماد',
   'calendar.shared_event.created': 'مناسبة جديدة في التقويم المشترك',
   'calendar.shared_event.prep_due': 'حان موعد بدء التجهيز لمناسبة مشتركة',
   generic: 'إشعار',

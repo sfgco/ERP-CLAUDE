@@ -23,7 +23,7 @@ import { SALES_ROLES } from './modules/sales/roles';
 import { SALES_WORKFLOWS } from './modules/sales/workflows';
 import { registerCrmModule } from './modules/crm';
 import { registerSalesModule } from './modules/sales';
-import { FINANCE_INVOICE_GRANTS, registerFinanceModule } from './modules/finance';
+import { FINANCE_DEPARTMENT_MANAGER_GRANTS, FINANCE_EXECUTIVE_GRANTS, FINANCE_GRANTS, FINANCE_INVOICE_GRANTS, FINANCE_WORKFLOWS, registerFinanceModule } from './modules/finance';
 import { ensureDefaultTags } from './core/tags/service';
 import { DEFAULT_SALES_TAGS } from '@eayni/shared';
 import { CORE_ROLES } from './core/rbac/defaults';
@@ -125,14 +125,17 @@ export async function ensureBaseline(): Promise<void> {
   // Finance roles gain the invoice register (Finance phase 0) through the same never-seeded-resource rule.
   const coreWithFinance = CORE_ROLES.map((r) =>
     r.code === 'finance_staff' || r.code === 'finance_manager'
-      ? { ...r, grants: [...r.grants, ...FINANCE_INVOICE_GRANTS, ...HR_FINANCE_GRANTS(r.code)] }
+      ? { ...r, grants: [...r.grants, ...FINANCE_INVOICE_GRANTS, ...HR_FINANCE_GRANTS(r.code), ...FINANCE_GRANTS(r.code)] }
       : // «الإدارة العليا: الاطلاع على الخطط والتقارير ومؤشرات الأداء واعتماد الخطط» [MKT §14].
         r.code === 'executive'
-        ? { ...r, grants: [...r.grants, ...MARKETING_EXECUTIVE_GRANTS, ...SUSTAINABILITY_EXECUTIVE_GRANTS, ...CS_EXECUTIVE_GRANTS, ...OPS_EXECUTIVE_GRANTS] }
-        : r,
+        ? { ...r, grants: [...r.grants, ...MARKETING_EXECUTIVE_GRANTS, ...SUSTAINABILITY_EXECUTIVE_GRANTS, ...CS_EXECUTIVE_GRANTS, ...OPS_EXECUTIVE_GRANTS, ...FINANCE_EXECUTIVE_GRANTS] }
+        : // «مدير القسم: رفع الفواتير والمطالبات ومتابعة طلبات قسمه» [FIN §12].
+          r.code === 'department_manager'
+          ? { ...r, grants: [...r.grants, ...FINANCE_DEPARTMENT_MANAGER_GRANTS] }
+          : r,
   );
   await ensureCoreRoles([...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES, ...SUSTAINABILITY_ROLES, ...CS_ROLES, ...OPS_ROLES]);
-  for (const def of [...DEFAULT_WORKFLOWS, ...SALES_WORKFLOWS, ...HR_WORKFLOWS, ...MARKETING_WORKFLOWS, ...SUSTAINABILITY_WORKFLOWS, ...CS_WORKFLOWS])
+  for (const def of [...DEFAULT_WORKFLOWS, ...SALES_WORKFLOWS, ...HR_WORKFLOWS, ...MARKETING_WORKFLOWS, ...SUSTAINABILITY_WORKFLOWS, ...CS_WORKFLOWS, ...FINANCE_WORKFLOWS])
     await ensureWorkflow(def);
   await ensureSustainabilityMaterials(); // the materials SUS names (ملابس، ورق); the manager adds the rest
   await ensureSustainabilityIndicators(); // the three impact indicators of SUS §2.1, without units or factors

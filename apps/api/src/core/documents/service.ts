@@ -18,7 +18,9 @@ export async function createDocument(req: AuthedRequest, body: z.infer<typeof cr
   // Sensitivity by type (review E2, follow-up 3): identity, contract and bank proof are always sensitive; 'other' is
   // sensitive unless HR explicitly unticks it; everything else is what the caller said (default not sensitive).
   const sensitive =
-    body.ownerType === 'employee' && ['identity', 'contract', 'bank_proof'].includes(body.type)
+    (body.ownerType === 'employee' && ['identity', 'contract', 'bank_proof'].includes(body.type)) ||
+    // A party's IBAN letter carries its bank account [FIN §8, §13 «الحسابات البنكية»]: always sensitive.
+    (body.ownerType === 'party' && body.type === 'iban_letter')
       ? true
       : body.type === 'other'
         ? body.sensitive !== false

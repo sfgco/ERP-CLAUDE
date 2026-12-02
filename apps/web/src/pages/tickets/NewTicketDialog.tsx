@@ -63,11 +63,28 @@ export function NewTicketDialog({ open, onClose }: { open: boolean; onClose: () 
         {error && <Alert kind="error">{error}</Alert>}
         {targets.isError && <QueryError error={targets.error} onRetry={() => targets.refetch()} />}
         <Field label={t('tickets.department')} required error={err('departmentCode')}>
-          <Select {...form.register('departmentCode', { required })}>
+          <Select
+            {...form.register('departmentCode', {
+              required,
+              // A form target is not a ticket: it opens the other module's own form (the same record Finance works on).
+              onChange: (e: { target: { value: string } }) => {
+                const formTarget = targets.data?.forms?.find((x) => `form:${x.code}` === e.target.value);
+                if (!formTarget) return;
+                form.reset({ type: 'request', priority: 'medium' });
+                onClose();
+                nav(formTarget.path);
+              },
+            })}
+          >
             <option value="">—</option>
             {targets.data?.items.map((x) => (
               <option key={x.code} value={x.code}>
                 {x.nameAr}
+              </option>
+            ))}
+            {targets.data?.forms?.map((x) => (
+              <option key={`form:${x.code}`} value={`form:${x.code}`}>
+                {t('tickets.formTarget', { name: x.nameAr })}
               </option>
             ))}
           </Select>

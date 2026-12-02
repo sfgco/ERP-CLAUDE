@@ -55,6 +55,9 @@ export const NUMBER_PREFIXES = {
   csReactivation: 'RAC',
   // Operations [OPS §2.4 «رقم الزيارة»; DECISIONS §28 Q18]
   opsVisit: 'VST',
+  // Finance [FIN §4 ب, §6; DECISIONS §29 Q22] — a department request draws `FRQ` (shared with Marketing's expenses)
+  finStatement: 'FST',
+  finPayment: 'PMT',
 } as const;
 export type NumberPrefixKey = keyof typeof NUMBER_PREFIXES;
 export const NUMBER_PATTERN = /^[A-Z]{2,5}-\d{4}-\d{5,}$/;

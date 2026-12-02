@@ -110,6 +110,13 @@ export function AppShell() {
     queryFn: () => get<{ incomingHolders: string[] }>('/sales/requests/meta'),
     staleTime: 5 * 60_000,
   });
+  // «المالية» [FIN §12, §14]: one group for the Finance roles; department managers and their delegates see «الطلبات المالية» in it.
+  const finMeta = useQuery({
+    queryKey: ['finance', 'meta'],
+    queryFn: () => get<{ finance: boolean; executive: boolean; reader: boolean; canRaise: boolean; canSend: boolean }>('/finance/meta'),
+    staleTime: 60_000,
+  });
+  const isFinance = !!user?.roles.some((r) => ['finance_staff', 'finance_manager'].includes(r.role));
   const salesItems = [
     { to: '/sales', label: t('nav.salesHome'), icon: HandCoins, show: can('crm.customers', 'view') },
     {
@@ -166,7 +173,7 @@ export function AppShell() {
       to: '/sales/invoices',
       label: t('nav.invoices'),
       icon: Landmark,
-      show: can('finance.invoices', 'view'),
+      show: can('finance.invoices', 'view') && !isFinance,
     },
     { to: '/sales/kpi', label: t('nav.salesKpi'), icon: Gauge, show: can('sales.kpi', 'view') },
     { to: '/sales/targets', label: t('nav.salesTargets'), icon: Target, show: can('sales.targets', 'view') },
@@ -227,7 +234,6 @@ export function AppShell() {
     { to: '/marketing/leads', label: t('nav.mktLeads'), icon: Send, show: can('marketing.leads', 'view') },
     { to: '/marketing/expenses', label: t('nav.mktExpenses'), icon: Wallet, show: can('marketing.expenses', 'view') },
     { to: '/marketing/procurement', label: t('nav.mktProcurement'), icon: Inbox, show: can('marketing.procurement', 'view') },
-    { to: '/incoming/marketing-expenses', label: t('nav.mktIncomingExpenses'), icon: Wallet, show: mktIncoming.includes('finance') },
     { to: '/incoming/marketing-procurement', label: t('nav.mktIncomingProcurement'), icon: Inbox, show: mktIncoming.length > 0 },
     { to: '/marketing/kpi', label: t('nav.mktKpi'), icon: Gauge, show: can('marketing.kpi', 'view') },
     {
@@ -292,7 +298,6 @@ export function AppShell() {
     { to: '/ops/scan', label: t('nav.opsScan'), icon: ScanLine, show: !!opsMeta.data?.member },
     { to: '/ops/reports', label: t('nav.opsReports'), icon: FileBarChart, show: can('ops.reports', 'export') },
     // §4: «العمليات المنفذة» for Finance (weights and documents, no amount).
-    { to: '/ops/finance', label: t('nav.opsFinance'), icon: Wallet, show: !!opsMeta.data?.finance },
     // O2 (Q8, Q19): the weights form and the daily report moved from the Sustainability group.
     { to: '/ops/weights/new', label: t('nav.susWeightsForm'), icon: Scale, show: !!opsMeta.data?.desk },
     { to: '/ops/weights', label: t('nav.susWeightsDaily'), icon: ClipboardList, show: !!opsMeta.data?.reader },
@@ -322,7 +327,20 @@ export function AppShell() {
     { to: '/sustainability/impact', label: t('nav.susImpact'), icon: Leaf, show: can('sustainability.impact', 'view') },
     { to: '/sustainability/certificates', label: t('nav.susCertificates'), icon: Award, show: can('sustainability.certificates', 'view') },
     { to: '/sustainability/revenue', label: t('nav.susRevenue'), icon: Wallet, show: can('sustainability.revenue', 'view') },
+  ];
+
+  const financeItems = [
+    { to: '/financial-requests', label: t('nav.finRequests'), icon: Wallet, show: !!finMeta.data?.canRaise || !!finMeta.data?.reader },
+    { to: '/financial-requests/statements', label: t('nav.finStatements'), icon: FileText, show: !!finMeta.data?.canRaise || !!finMeta.data?.reader },
+    { to: '/financial-requests/delegates', label: t('nav.finDelegates'), icon: Users, show: !!finMeta.data?.canSend },
+    { to: '/finance/parties', label: t('nav.finParties'), icon: Building2, show: can('parties', 'view') && (isFinance || !!finMeta.data?.executive) },
+    { to: '/sales/invoices', label: t('nav.invoices'), icon: Landmark, show: can('finance.invoices', 'view') && isFinance },
+    { to: '/incoming/marketing-expenses', label: t('nav.mktIncomingExpenses'), icon: Wallet, show: mktIncoming.includes('finance') },
     { to: '/finance/sustainability-revenue', label: t('nav.susFinanceRevenue'), icon: Wallet, show: !!susMeta.data?.finance },
+    { to: '/ops/finance', label: t('nav.opsFinance'), icon: Wallet, show: !!opsMeta.data?.finance },
+    { to: '/finance/payroll', label: t('nav.financePayroll'), icon: Wallet, show: can('finance.payroll', 'view') },
+    { to: '/finance/settlements', label: t('nav.financeSettlements'), icon: Wallet, show: can('finance.settlements', 'view') },
+    { to: '/finance/settings', label: t('nav.finSettings'), icon: Settings, show: !!finMeta.data?.finance || !!finMeta.data?.executive },
   ];
 
   const items = [
@@ -445,7 +463,6 @@ export function AppShell() {
     },
     // H3a [HR §3.6–3.8]
     { to: '/hr/payroll', label: t('nav.payroll'), icon: Wallet, show: can('hr.payroll', 'view') },
-    { to: '/finance/payroll', label: t('nav.financePayroll'), icon: Wallet, show: can('finance.payroll', 'view') },
     {
       to: '/hr/performance',
       label: t('nav.performance'),
@@ -472,7 +489,6 @@ export function AppShell() {
       show: can('hr.offboarding', 'view') && (user?.permissions.find((p) => p.resource === 'hr.offboarding')?.scope ?? 'own') !== 'own',
     },
     { to: '/it/offboarding', label: t('nav.itOffboarding'), icon: LogOut, show: can('it.offboarding', 'view') },
-    { to: '/finance/settlements', label: t('nav.financeSettlements'), icon: Wallet, show: can('finance.settlements', 'view') },
     {
       to: '/hr/training',
       label: t('nav.training'),
@@ -593,6 +609,14 @@ export function AppShell() {
             {t('nav.customerService')}
           </div>
           {csItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
+        </>
+      )}
+      {financeItems.some((a) => a.show) && (
+        <>
+          <div className="mt-4 mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            {t('nav.finance')}
+          </div>
+          {financeItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
         </>
       )}
       {hrItems.some((a) => a.show) && (

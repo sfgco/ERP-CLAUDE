@@ -34,9 +34,10 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
   },
   {
     code: 'finance',
-    routes: ['/finance/payroll', '/finance/settlements', '/sales/invoices'],
-    nav: ['/finance/payroll', '/finance/settlements', '/sales/invoices'],
-    apiMounts: ['/finance/payroll', '/finance/settlements', '/finance/invoices'],
+    // F1: the financial request, statements, delegates, the party master and the Finance settings (DECISIONS §29).
+    routes: ['/finance/payroll', '/finance/settlements', '/sales/invoices', '/financial-requests', '/financial-requests/new', '/financial-requests/:id', '/financial-requests/:id/edit', '/financial-requests/statements', '/financial-requests/statements/:id', '/financial-requests/delegates', '/finance/parties', '/finance/parties/:id', '/finance/settings'],
+    nav: ['/finance/payroll', '/finance/settlements', '/sales/invoices', '/financial-requests', '/financial-requests/statements', '/financial-requests/delegates', '/finance/parties', '/finance/settings'],
+    apiMounts: ['/finance/payroll', '/finance/settlements', '/finance/invoices', '/finance', '/parties'],
     modules: ['registerFinanceModule'],
   },
   {

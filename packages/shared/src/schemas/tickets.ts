@@ -40,6 +40,12 @@ export const OPEN_TICKET_STATES: readonly TicketState[] = [
 export const TICKET_TARGET_CODES = DEPARTMENT_CODES.filter((c) => c !== 'executive');
 
 /**
+ * Targets that are not tickets [EP §9.1 ملاحظة; DECISIONS §8, §29]: choosing «المالية» opens «طلب مالي جديد» — the same
+ * record Finance reviews (FIN §3) — instead of creating a ticket. Shown to department managers only.
+ */
+export const TICKET_FORM_TARGETS: Record<string, string> = { finance: '/financial-requests/new' };
+
+/**
  * Department-specific ticket fields come from config (settings key `tickets.departmentFields`):
  * extra select / text fields per target department, plus optional priority labels (IT §7.1).
  */

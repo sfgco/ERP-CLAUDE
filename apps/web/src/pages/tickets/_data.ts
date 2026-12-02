@@ -47,6 +47,12 @@ export interface TicketDetail extends TicketRow {
   departmentConfig: TicketDepartmentConfig;
   reopenWithinDays: number;
 }
+/** A target that opens another module's form instead of a ticket — «المالية» opens «طلب مالي جديد» [EP §9.1; DECISIONS §8]. */
+export interface TicketFormTarget {
+  code: string;
+  nameAr: string;
+  path: string;
+}
 export interface TicketTarget {
   code: string;
   departmentId: string;
@@ -75,7 +81,7 @@ export interface QueueAccess {
 export const useTicketTargets = (enabled = true) =>
   useQuery({
     queryKey: ['tickets', 'targets'],
-    queryFn: () => get<{ items: TicketTarget[]; queue: QueueAccess }>('/tickets/targets'),
+    queryFn: () => get<{ items: TicketTarget[]; queue: QueueAccess; forms?: TicketFormTarget[] }>('/tickets/targets'),
     enabled,
     staleTime: 60_000,
   });

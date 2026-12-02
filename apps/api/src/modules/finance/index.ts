@@ -1,13 +1,23 @@
 import type { RoleDefinition } from '@eayni/shared';
-import { registerRecordAccess, registerSensitiveOwnerType } from '../../core/access/registry';
+import { registerRecordAccess, registerSensitiveOwnerType, registerSensitiveViewer } from '../../core/access/registry';
+import { registerExpiryRecipients } from '../../core/documents/service';
 import { registerJob } from '../../core/jobs/registry';
+import { PARTY_BANK_OWNER, canAccessBankChange, mayEditParties } from '../../core/parties/finance.service';
 import { registerRecordResolver } from '../../core/records/resolvers';
+import { financeUserIds, hasRole } from './access';
 import { Invoice } from './invoices.model';
 import { canAccessInvoice, runInvoiceOverdueAlerts } from './invoices.service';
+import { canAccessFinRequest, finRequestLabel } from './requests.service';
+import { canAccessFinStatement } from './statements.service';
+
+export { financeRelations } from './access';
+export { FINANCE_WORKFLOWS } from './workflows';
+export { ensureDepartmentCostCentres } from './lists.service';
 
 /**
- * Finance phase 0 (DECISIONS §20 Q14): the invoice register only. Finance phases 1–3 grow from here on the same
- * collections; nothing else of FIN is built in the Sales phase.
+ * Finance [FIN]. Phase 0 (DECISIONS §20 Q14) was the invoice register; phase 1 (DECISIONS §29) adds the department
+ * financial request, statements, delegates, the Finance side of the party master and — slice by slice — review,
+ * approval, payments, the archive and the reports.
  */
 let registered = false;
 export function registerFinanceModule(): void {
@@ -29,6 +39,18 @@ export function registerFinanceModule(): void {
     return i ? { id: String(i._id), label: `${i.number} (${i.externalNumber})` } : null;
   });
   registerJob('finance.invoices.overdue', (now) => runInvoiceOverdueAlerts(now), 'daily');
+
+  // F1 [FIN §3, §4, §8]: files and comments on a request or a statement follow whoever may read it.
+  registerRecordAccess('fin_request', (req, id) => canAccessFinRequest(req, id));
+  registerRecordAccess('fin_statement', (req, id) => canAccessFinStatement(req, id));
+  registerRecordResolver('fin_request', finRequestLabel);
+  // Party documents [FIN §8 «المستندات»]: the Finance roles; the executive reads. The IBAN letter and the proof of a
+  // bank change are sensitive — Finance only, every download audited (FIN §13 «الحسابات البنكية»).
+  registerRecordAccess('party', async (req) => (await mayEditParties(req)) || (req.method === 'GET' && hasRole(req.auth.user, 'executive')));
+  registerSensitiveViewer('party', (req) => mayEditParties(req));
+  registerRecordAccess(PARTY_BANK_OWNER, (req) => canAccessBankChange(req));
+  registerSensitiveOwnerType(PARTY_BANK_OWNER);
+  registerExpiryRecipients('party', () => financeUserIds());
 }
 
 /** Grants the Finance roles need for the register; merged into the core Finance role definitions by the baseline. */
@@ -37,4 +59,26 @@ export const FINANCE_INVOICE_GRANTS: RoleDefinition['grants'] = [
   { resource: 'sales.quotes', actions: ['view'], scope: 'all' },
   { resource: 'sales.contracts', actions: ['view'], scope: 'all' },
   { resource: 'sales.pricelist', actions: ['view'], scope: 'all' },
+];
+
+/**
+ * Phase-1 grants [FIN §12]. They describe the roles on the roles page and gate the navigation; the services enforce
+ * the rules themselves on role codes and user ids (segregation of duties never depends on an editable grant).
+ */
+export const FINANCE_GRANTS = (roleCode: string): RoleDefinition['grants'] => [
+  { resource: 'finance.requests', actions: ['view'], scope: 'all' },
+  { resource: 'finance.statements', actions: ['view'], scope: 'all' },
+  { resource: 'finance.settings', actions: roleCode === 'finance_manager' ? ['view', 'edit'] : ['view'], scope: 'all' },
+  { resource: 'documents', actions: ['view', 'create', 'edit'], scope: 'all' },
+];
+/** «مدير القسم: رفع الفواتير والمطالبات ومتابعة طلبات قسمه» [FIN §12]. */
+export const FINANCE_DEPARTMENT_MANAGER_GRANTS: RoleDefinition['grants'] = [
+  { resource: 'finance.requests', actions: ['view', 'create', 'edit'], scope: 'department' },
+  { resource: 'finance.statements', actions: ['view', 'create', 'edit'], scope: 'department' },
+];
+/** «الإدارة التنفيذية: الاطلاع والاعتماد حسب الصلاحيات المعتمدة» [FIN §12]; the matrix and the limits are hers to edit (Q3). */
+export const FINANCE_EXECUTIVE_GRANTS: RoleDefinition['grants'] = [
+  { resource: 'finance.requests', actions: ['view'], scope: 'all' },
+  { resource: 'finance.statements', actions: ['view'], scope: 'all' },
+  { resource: 'finance.settings', actions: ['view', 'edit'], scope: 'all' },
 ];

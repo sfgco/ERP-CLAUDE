@@ -1,12 +1,21 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { SETTING_KEYS, type SettingKey } from '@eayni/shared';
+import { SETTING_DEFINITIONS, SETTING_KEYS, type SettingKey } from '@eayni/shared';
 import { asyncHandler } from '../http/async';
 import { validate } from '../http/validate';
 import { actorFrom, type AuthedRequest } from '../http/context';
 import { requireAuth } from '../auth/middleware';
 import { authorize } from '../rbac/authorize';
 import { confirmSetting, listSettings, setSetting } from './service';
+import { forbidden } from '../http/errors';
+
+/**
+ * Finance settings — the lists, the authority matrix and the limits — are edited from «إعدادات المالية» by the
+ * Finance manager and the executive: «مسؤول النظام … دون صلاحية اعتماد مالي تلقائية» [FIN §12; DECISIONS §29 Q3].
+ */
+function assertNotFinance(key: SettingKey): void {
+  if (SETTING_DEFINITIONS[key].group === 'finance') throw forbidden('إعدادات المالية تُعدَّل من صفحة «إعدادات المالية» بصلاحيات المالية والإدارة التنفيذية');
+}
 import { notifySystemAdmins } from '../notifications/alerts';
 
 export const settingsRouter = Router();
@@ -28,6 +37,7 @@ settingsRouter.put(
   validate(z.object({ value: z.unknown() })),
   asyncHandler(async (req: AuthedRequest, res) => {
     const key = req.params.key as SettingKey;
+    assertNotFinance(key);
     const value = await setSetting(key, (req.body as { value: unknown }).value, actorFrom(req));
     // Authentication policy changes reach every other system admin (review D24).
     if (key.startsWith('auth.'))
@@ -48,6 +58,7 @@ settingsRouter.post(
   authorize('settings', 'edit'),
   validate(z.object({ key: z.enum(SETTING_KEYS as [SettingKey, ...SettingKey[]]) }), 'params'),
   asyncHandler(async (req: AuthedRequest, res) => {
+    assertNotFinance(req.params.key as SettingKey);
     await confirmSetting(req.params.key as SettingKey, actorFrom(req));
     res.json({ key: req.params.key, provisional: false });
   }),

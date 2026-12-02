@@ -28,8 +28,8 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
   {
     code: 'finance',
     roles: ['employee', 'finance_manager'],
-    endpoints: ['/finance/payroll', '/finance/invoices'],
-    permissions: ['finance.payroll', 'finance.invoices'],
+    endpoints: ['/finance/payroll', '/finance/invoices', '/finance/meta', '/finance/requests', '/finance/statements', '/finance/settings', '/finance/cost-centres', '/finance/delegates', '/parties'],
+    permissions: ['finance.payroll', 'finance.invoices', 'finance.requests', 'finance.statements', 'finance.settings', 'parties'],
   },
   {
     code: 'marketing',

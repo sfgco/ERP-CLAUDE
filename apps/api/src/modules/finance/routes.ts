@@ -1,0 +1,69 @@
+import { Router, type RequestHandler } from 'express';
+import { z } from 'zod';
+import {
+  finCostCentreInputSchema,
+  finDelegateInputSchema,
+  finRequestActionSchema,
+  finRequestInputSchema,
+  finRequestListQuerySchema,
+  finStatementInputSchema,
+  finStatementListQuerySchema,
+  finStatementPatchSchema,
+  finStatementSendSchema,
+  objectIdSchema,
+  setFinSettingSchema,
+} from '@eayni/shared';
+import { asyncHandler } from '../../core/http/async';
+import { validate } from '../../core/http/validate';
+import type { AuthedRequest } from '../../core/http/context';
+import { requireAuth } from '../../core/auth/middleware';
+import * as lists from './lists.service';
+import * as requests from './requests.service';
+import * as statements from './statements.service';
+
+/**
+ * Finance API, phase 1 [FIN], mounted at `/api/v1/finance` beside the phase-0 routers (`/finance/invoices`) and the
+ * HR thin stages (`/finance/payroll`, `/finance/settlements`). The services decide who may do what — department
+ * manager, delegate, Finance employee, Finance manager, executive (FIN §12); a record outside the caller's reach
+ * answers 404 (golden rule 1).
+ */
+export const financeRouter = Router();
+type Handler = (req: AuthedRequest) => Promise<unknown>;
+const authed: RequestHandler[] = [requireAuth()];
+const json = (fn: Handler, status = 200): RequestHandler =>
+  asyncHandler(async (req, res) => {
+    const out = await fn(req as AuthedRequest);
+    if (out === undefined) res.status(204).end();
+    else res.status(status).json(out);
+  });
+const r = financeRouter;
+
+// ---- F1: lists and settings [FIN §3, §12; DECISIONS §29 Q3, Q5, Q7] ------------------------------------------
+r.get('/meta', ...authed, json((req) => lists.financeMeta(req)));
+r.get('/settings', ...authed, json((req) => lists.listFinSettings(req)));
+r.put('/settings/:key', ...authed, validate(setFinSettingSchema), json((req) => lists.setFinSetting(req, req.params.key, req.body.value)));
+r.get('/cost-centres', ...authed, json((req) => lists.listCostCentres(req)));
+r.post('/cost-centres', ...authed, validate(finCostCentreInputSchema), json((req) => lists.saveCostCentre(req, null, req.body), 201));
+r.post('/cost-centres/sync', ...authed, json((req) => lists.syncCostCentres(req)));
+r.put('/cost-centres/:id', ...authed, validate(finCostCentreInputSchema), json((req) => lists.saveCostCentre(req, req.params.id, req.body)));
+r.get('/delegates', ...authed, validate(z.object({ departmentId: objectIdSchema.optional() }), 'query'), json((req) => lists.listDelegates(req, req.query.departmentId as string | undefined)));
+r.post('/delegates', ...authed, validate(finDelegateInputSchema), json((req) => lists.nameDelegate(req, req.body), 201));
+r.delete('/delegates/:id', ...authed, json((req) => lists.revokeDelegate(req, req.params.id)));
+
+// ---- F1: the department request [FIN §3, §4 أ, §5, §13] -------------------------------------------------------
+r.get('/requests', ...authed, validate(finRequestListQuerySchema, 'query'), json((req) => requests.listRequests(req, req.query as never)));
+r.post('/requests', ...authed, validate(finRequestInputSchema), json((req) => requests.createRequest(req, req.body), 201));
+r.get('/requests/suppliers', ...authed, validate(z.object({ q: z.string().trim().max(120).default('') }), 'query'), json((req) => requests.searchSuppliers(req, String(req.query.q ?? ''))));
+r.get('/requests/payee-employees', ...authed, validate(z.object({ departmentId: objectIdSchema }), 'query'), json((req) => requests.payeeEmployees(req, String(req.query.departmentId))));
+r.get('/requests/:id', ...authed, json((req) => requests.getRequest(req, req.params.id)));
+r.patch('/requests/:id', ...authed, validate(finRequestInputSchema), json((req) => requests.updateRequest(req, req.params.id, req.body)));
+r.delete('/requests/:id', ...authed, json((req) => requests.removeDraft(req, req.params.id)));
+r.post('/requests/:id/actions', ...authed, validate(finRequestActionSchema), json((req) => requests.actRequest(req, req.params.id, req.body)));
+
+// ---- F1: weekly and monthly statements [FIN §4 ب] --------------------------------------------------------------
+r.get('/statements', ...authed, validate(finStatementListQuerySchema, 'query'), json((req) => statements.listStatements(req, req.query as never)));
+r.post('/statements', ...authed, validate(finStatementInputSchema), json((req) => statements.createStatement(req, req.body), 201));
+r.get('/statements/:id', ...authed, json((req) => statements.getStatement(req, req.params.id)));
+r.patch('/statements/:id', ...authed, validate(finStatementPatchSchema), json((req) => statements.updateStatement(req, req.params.id, req.body)));
+r.delete('/statements/:id', ...authed, json((req) => statements.removeStatement(req, req.params.id)));
+r.post('/statements/:id/send', ...authed, validate(finStatementSendSchema), json((req) => statements.sendStatement(req, req.params.id, req.body)));
