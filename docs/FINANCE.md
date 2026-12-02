@@ -82,11 +82,46 @@ The seed leaves these behind, every step taken by the user who may take it (abdu
 12. **The department's side** — hind → «الطلبات المالية» → `TST-4101`: «بيانات المالية» shows «حالة الدفع», «المدفوع», «المتبقي», «تاريخ آخر سداد» and the payments with their numbers, dates and methods — read-only, and without the proof (it stays with Finance and the executive). [golden rule 5; FIN §13]
 13. **Alerts** — the daily job tells the Finance users once about each due that passed its date («مستحقات تجاوزت موعد الاستحقاق») and, once the alert days are set, about dues coming up; a custody past its deadline tells its department's manager and Finance once the deadline is set. All four open their lists from «الإشعارات» → «المالية». [FIN §13; Q13, Q17]
 
-## What F1–F3 do not do yet
-- No dashboard, archive page, reports or export file for the accounting program — F4. A closed request is locked now; the archive that lists it comes with F4.
-- A salary advance is still disbursed on HR's page (it is recovered through payroll, so it is not a ledger payment); Sales requests and procurement tickets are «اعتماد فقط» — their supplier invoices arrive with Procurement.
-- The spent figures on other departments' dashboards (Sales, Marketing, Sustainability) still read their own data — F4 feeds them from the ledger.
-- The owner's values are empty: authority limits, statement periods, cut-off day, review target, alert days, custody ceiling and deadline, paying accounts. Nothing is flagged or late on an empty rule.
+## Walk — F4: the dashboard, the reports, the archive and the export file (about 15 minutes)
+
+Nothing new is seeded for F4: the dashboard, the reports and the archive read what the F1–F3 sample left behind (`TST-4090` closed, `TST-4101` half paid, `TST-1000` overdue, the custody, Marketing's expenses, the payroll run).
+
+1. **«لوحة التحكم المالية»** — abdulaziz → «المالية» → «لوحة التحكم المالية» `/finance`: the ten cards of the spec — «الفواتير الواردة», «بانتظار المراجعة», «الفواتير الناقصة», «الفواتير المعتمدة», «بانتظار السداد», «الفواتير المدفوعة», «إجمالي الإيرادات», «إجمالي المصروفات», «المستحقات», «التقارير». Click any card: the list that opens has the same number as its total. «هذا الأسبوع», «هذا الشهر», «هذه السنة» and the two dates change the period; «القسم» narrows the cards to one department. The note under the filters says which cards follow the period and which show the present. [FIN §2, §14.1]
+2. **The revenue side is marked** — «إجمالي الإيرادات» and «المستحقات — على العملاء» say «من سجل الفواتير الصادرة (المرحلة 0)»: they read the invoice register Sales already uses and open it; Finance manages revenue and collection in phase 2. «المستحقات — للموردين» and «منها متأخر عن موعد الاستحقاق» open «المستحقات». [FIN §2; DECISIONS §29 Q18]
+3. **The executive and a department** — abdullah sees the same cards without payroll, settlements and advances in any total (compare «إجمالي المصروفات» with abdulaziz's). khalid → «لوحة التحكم المالية»: his own department only — one card per state his requests are in, each opening «الطلبات المالية» under that state, and «المعتمد لقسمك في الفترة» with «المدفوع منه» and «المتبقي». admin has no such page. [FIN §12, §13]
+4. **«التقارير المالية»** `/finance/reports` (or the card «التقارير», which carries the dashboard's period) — pick one of the nine: «تقرير المصروفات», «تقرير الفواتير الواردة», «تقرير المدفوعات», «تقرير ضريبة القيمة المضافة», «تقرير الموردين», «تقرير الأقسام», «تقرير المشاريع», «التقرير الشهري», «التقرير السنوي». Filter by dates, «القسم», «المشروع» and «المورد» (part of the name); tick the fields; «معاينة», then «Excel» or «PDF (طباعة)». The line under the page names the three reports that come with phase 2 («تقرير الإيرادات», «تقرير الفواتير الصادرة», «تقرير التحصيل»). [FIN §9, §14.8]
+5. **Who reads what in a report** — khalid opens the same page: every report holds Operations only, whatever he picks in «القسم»; the revenue columns of «التقرير الشهري» are empty for him. abdullah's reports carry no payroll row; shahad's do. Every preview and export is in the audit log with its filters. [FIN §12, §13 «سجل تدقيق»]
+6. **«تقرير ضريبة القيمة المضافة»** — the approved lines by «التصنيف الضريبي» and by «ضريبة قابلة للاسترداد», as Finance classified them at review (the four categories are provisional — Q6). It is the input side; the output side comes with the invoices of phase 2. **«تقرير المشاريع»** lists Marketing's expenses under their project and any request whose «المشروع أو العقد» was filled. [FIN §9; Q6, Q7]
+7. **«الأرشيف الإلكتروني»** `/finance/archive` — shahad: the invoice of the closed `TST-4090` and the proof of its payment, each with its request number, department, supplier, date and file name; «فتح الملف» opens it. Filter by «القسم», by document kind, by month or by two dates; search by request number, supplier, invoice number or file name. The line on top reads «مدة الحفظ: لم تُحدد القاعدة — لا يُحذف شيء من الأرشيف». hind sees her department's closed request without the payment proof; abdullah sees everything except a supplier's IBAN letter. [FIN §1, §13, §14.9; Q16]
+8. **What is archived stays** — close another paid request (F3 step 11) and it appears in the archive at once. Its files cannot be deleted by anyone, the admin included («الملف جزء من سجل مؤرشف ولا يُحذف»), nor can the proof of any ledger payment. A complete statement's file joins the archive when the last of its invoices is done. [FIN §13; golden rule 3]
+9. **«ملف التصدير للبرنامج المحاسبي»** `/finance/ledger-exports` — shahad: pick a period (not a future one); the page says how many approved expenses and payment rows of it were never exported; «إنشاء الملف» makes `FLX-…`. Download «Excel (الورقتان)» — sheet «المصروفات المعتمدة» (one row per classified line: department, cost centre, expense type, tax category, amounts, payee and its VAT number, «رمز الحساب في البرنامج المحاسبي» **empty**) and sheet «المدفوعات» (payments and reversals, signed) — or each sheet as CSV. [DECISIONS §29 Q1]
+10. **Exported once** — ask for the same period again, or a wider one: «لا يوجد في هذه الفترة ما لم يُصدَّر من قبل». Record a payment or reverse one, then export the period again: the new file holds only the new rows. The first file downloads again as the same file. khalid, abdullah and admin have no such page. To fill the account codes: «إعدادات المالية» → «أنواع المصروفات» → «الرمز في البرنامج المحاسبي» — it stays empty until the owner names the program. [Q1]
+11. **Other departments' figures** — the Sales manager's dashboard «الإيرادات والمصروفات والميزانية»: «المبالغ المصروفة» is now what Finance paid of the Sales department's approved expenses in the period (empty while it has none); «المتبقي من الميزانية المعتمدة» stays empty — no budget is set. A volunteering opportunity in «التنمية» shows under «المصروفات» what Finance approved on the financial requests linked to it. Marketing's «المصروف الفعلي» already came from the ledger in F3. All three are read-only. [SAL §8.3, SUS §12, MKT §8.2; golden rule 5; Q19]
+
+## What phase 1 does not do
+- **No general ledger here** (Q1): no chart of accounts, journal entries or bank reconciliation — the accounting program keeps them, fed by the export file. Its name and import options are the owner's to give; the file is generic and its account codes are empty until then.
+- **Revenue, collection and customer invoices are phase 2**: the dashboard's two revenue cards and the summary reports read the phase-0 register; «تقرير الإيرادات», «تقرير الفواتير الصادرة», «تقرير التحصيل», the customer filter and the output side of the VAT report come with it. ZATCA is phase 3.
+- **No budgets**: «المتبقي من الميزانية» on other departments' dashboards stays empty; only what was spent is shown.
+- A salary advance is still disbursed on HR's page (it is recovered through payroll, so it is not a ledger payment); Sales requests and procurement tickets are «اعتماد فقط» — their supplier invoices arrive with Procurement (next, in its own worktree — Q20).
+- Nothing is purged from the archive and no retention rule runs; backups come with the deployment (DECISIONS §1).
+- The owner's values are empty: authority limits, statement periods, cut-off day, review target, alert days, custody ceiling and deadline, advance limit, retention years, paying accounts, external account codes. Nothing is flagged or late on an empty rule.
+
+## API notes — phase 1 (`/api/v1/finance`, staff realm, cookie session)
+
+The services decide who may do what (department manager, delegate, Finance employee, Finance manager, executive — FIN §12); a record outside the caller's reach answers 404, a forbidden step 403, a broken rule 400 with `details[].path`, a clash (duplicate invoice, already paid, already exported) 409. Money is integer halalas, days are `YYYY-MM-DD` Riyadh days. A mobile client uses the same routes.
+
+| Area | Routes |
+|---|---|
+| Lists and settings (F1) | `GET /meta` · `GET /settings`, `PUT /settings/:key` · `GET/POST /cost-centres`, `PUT /cost-centres/:id`, `POST /cost-centres/sync` · `GET/POST /delegates`, `DELETE /delegates/:id` |
+| Department request (F1) | `GET/POST /requests` · `GET/PATCH/DELETE /requests/:id` · `POST /requests/:id/actions` (`send`, `withdraw`, …) · `POST /requests/:id/completion` · pickers `GET /requests/suppliers`, `/requests/payee-employees`, `/requests/custodies` |
+| Statements (F1) | `GET/POST /statements` · `GET/PATCH/DELETE /statements/:id` · `POST /statements/:id/send` · `GET /statements/overview?month=` |
+| Inbox and review (F2) | `GET /inbox`, `GET /inbox/meta` · `GET /cases/:sourceType/:sourceId` · `POST …/take` · `PUT …/figures` · `POST …/actions` (`start_review`, `request_completion`, `submit_for_approval`, `approve`, `reject`, `return_to_review`, `close`; a source of another department takes its own stage actions, e.g. `finance_approve`) |
+| Payments, register, dues, custody (F3) | `POST /cases/:sourceType/:sourceId/payments` · `GET /payments` · `POST /payments/:id/reverse` · `GET /expenses` · `GET /payables` · `GET /custodies`, `GET /custodies/:id`, `POST /custodies/:id/return` |
+| Dashboard, archive, export file (F4) | `GET /dashboard?from&to&department` · `GET /archive?department&kind&from&to&q` · `GET /ledger-exports`, `GET /ledger-exports/preview?from&to`, `POST /ledger-exports`, `GET /ledger-exports/:id/file?format=xlsx|csv&sheet=expenses|payments` |
+| Reports (F4) | the core export builder: `GET /api/v1/export/resources`, `POST /api/v1/export` with `resource: fin.report.{expenses,incoming,payments,vat,suppliers,departments,projects,monthly,annual}`, `fields`, `filters {from,to,department,project,supplier}`, `format: preview|xlsx|pdf` |
+| Files | attachments and proofs go through `/api/v1/files` (presigned upload, signed download); access follows the owning record, downloads of sensitive files are audited, files of an archived record cannot be deleted |
+
+Other modules read Finance only through `modules/finance/share.ts` (`lastInvoiceForShare`, `invoiceActivity`, `spentFacts`) and reach its stage through their own ports in `modules/finance/sources.ts`; none of them writes a Finance collection.
 
 ## Shared files touched by F1 (outside `modules/finance` and `pages/finance`)
 
@@ -148,3 +183,20 @@ No sample user's role changed in F2, so the Sales, Marketing, HR, Sustainability
 | `apps/web/src/locales/ar/common.json` | `fin.pay.*`, `fin.expenses.*`, `fin.dues.*`, `fin.payments.*`, `fin.custody.*`, the new `fin.form` / `fin.fields` / `fin.flags` / `fin.review.events` keys, notification labels, four `nav.fin*` keys, `payroll.paymentProof*` |
 
 No sample user's role changed in F3. Two steps of other walks changed and their documents say so: «تسجيل الصرف» of a payroll run and of a final settlement now needs the payment proof (docs/HR.md), and Marketing's «تم الصرف» is recorded as a row of Finance's ledger (docs/MARKETING.md) — the pages and states are the same.
+
+## Shared files touched by F4 (outside `modules/finance` and `pages/finance`)
+
+| File | Why |
+|---|---|
+| `packages/shared/src/schemas/finance.ts`, `packages/shared/src/numbering.ts` | the dashboard cards and report names of FIN §2 and §9, the archive and export-file schemas; the prefix `FLX` |
+| `apps/api/src/core/access/registry.ts`, `apps/api/src/core/files/routes.ts` | `registerRecordLock` / `isRecordLocked`: a module may declare a record archived, and `DELETE /files/:id` then answers 409. Only Finance registers locks (a closed request, a complete statement, a ledger payment's proof); every other record type behaves as before |
+| `apps/api/src/modules/marketing/financePort.ts` | the expense's project (link and name) goes onto Finance's file for «تقرير المشاريع» — Marketing's own records are unchanged |
+| `apps/api/src/modules/sales/management.service.ts` | «المبالغ المصروفة» of the manager's dashboard reads Finance's `spentFacts` (was always empty); a rep still gets none [SAL §8.3] |
+| `apps/api/src/modules/sustainability/community.service.ts` | «المصروفات» of a volunteering opportunity reads what Finance approved on the requests linked to it (was always empty) [SUS §12] |
+| `apps/api/src/seedFinance.ts` | on a database seeded before F4, Finance's files are re-read once so they carry the project link |
+| `apps/api/src/departments.smoke.test.ts`, `apps/web/src/test/departments.test.ts` | the Finance row extended with the F4 endpoints, routes, navigation and the `finance.reports`, `finance.archive`, `finance.ledgerExport` permissions |
+| `apps/web/src/router.tsx`, `shared/layout/AppShell.tsx` | `/finance`, `/finance/reports`, `/finance/archive`, `/finance/ledger-exports`; four nav items |
+| `apps/web/src/locales/ar/common.json` | `fin.dash.*`, `fin.reports.*`, `fin.archive.*`, `fin.ledgerExport.*`, `fin.inbox.from/to`, four `nav.fin*` keys; the note under the Sales budget card (`sales.dashboard.noBudgetYet`) and the empty text of a volunteering opportunity's expenses (`sus.vol.expensesFromFinance`) now say where the figure comes from |
+| `docs/SALES_COVERAGE.md`, `docs/SUS_COVERAGE.md` | the two rows whose figure Finance now feeds |
+
+No sample user's role changed in F4. Grants added through the Finance baseline (never-seeded resources only): `finance.reports`, `finance.archive` and `finance.ledgerExport` for the Finance roles, `exports` for «موظف المالية», `finance.reports` and `finance.archive` for the executive and — department-scoped — for department managers.

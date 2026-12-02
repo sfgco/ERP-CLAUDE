@@ -1,5 +1,5 @@
 import type { RoleDefinition } from '@eayni/shared';
-import { registerRecordAccess, registerSensitiveOwnerType, registerSensitiveViewer } from '../../core/access/registry';
+import { registerRecordAccess, registerRecordLock, registerSensitiveOwnerType, registerSensitiveViewer } from '../../core/access/registry';
 import { registerExpiryRecipients } from '../../core/documents/service';
 import { registerJob } from '../../core/jobs/registry';
 import { PARTY_BANK_OWNER, canAccessBankChange, mayEditParties } from '../../core/parties/finance.service';
@@ -10,7 +10,9 @@ import { canAccessCustodyFiles, runCustodyAlerts } from './custody.service';
 import { canAccessPaymentFiles, runDueAlerts } from './payments.service';
 import { Invoice } from './invoices.model';
 import { canAccessInvoice, runInvoiceOverdueAlerts } from './invoices.service';
+import { registerFinanceReports } from './reports';
 import { canAccessFinRequest, finRequestLabel } from './requests.service';
+import { FinRequest, FinStatement } from './requests.model';
 import { canAccessFinStatement } from './statements.service';
 
 export { financeRelations } from './access';
@@ -20,8 +22,8 @@ export { ensureDepartmentCostCentres } from './lists.service';
 /**
  * Finance [FIN]. Phase 0 (DECISIONS §20 Q14) was the invoice register; phase 1 (DECISIONS §29) adds the department
  * financial request, statements, delegates, the Finance side of the party master, the inbox over every source with
- * review and approval (F2), the payments ledger with the expense register, the dues and custody (F3) and — next —
- * the archive and the reports.
+ * review and approval (F2), the payments ledger with the expense register, the dues and custody (F3), and the
+ * dashboard, the reports, the archive and the export file for the accounting program (F4).
  */
 let registered = false;
 export function registerFinanceModule(): void {
@@ -66,6 +68,14 @@ export function registerFinanceModule(): void {
   // «تنبيهات … قبل موعد الاستحقاق وبعد تجاوز موعد الاستحقاق» [FIN §13]; the custody deadline (silent while empty).
   registerJob('finance.payables.due', (now) => runDueAlerts(now), 'daily');
   registerJob('finance.custody.overdue', (now) => runCustodyAlerts(now), 'daily');
+  // F4 [FIN §9]: the reports, on the core export builder.
+  registerFinanceReports();
+  // F4 [FIN §13 «أرشيف إلكتروني للمستندات»; Q16]: what is archived keeps its files — a closed request, a complete
+  // statement, and every proof of the append-only payments ledger. Nothing is deleted, by its uploader or anyone.
+  const oid = /^[0-9a-f]{24}$/i;
+  registerRecordLock('fin_request', async (id) => oid.test(id) && !!(await FinRequest.exists({ _id: id, state: 'closed' })));
+  registerRecordLock('fin_statement', async (id) => oid.test(id) && !!(await FinStatement.exists({ _id: id, state: 'completed' })));
+  registerRecordLock('fin_payment', async () => true);
 }
 
 /** Grants the Finance roles need for the register; merged into the core Finance role definitions by the baseline. */
@@ -86,12 +96,21 @@ export const FINANCE_GRANTS = (roleCode: string): RoleDefinition['grants'] => [
   { resource: 'finance.inbox', actions: roleCode === 'finance_manager' ? ['view', 'edit', 'approve'] : ['view', 'edit'], scope: 'all' },
   { resource: 'finance.settings', actions: roleCode === 'finance_manager' ? ['view', 'edit'] : ['view'], scope: 'all' },
   { resource: 'finance.payments', actions: ['view', 'create', 'edit'], scope: 'all' },
+  // F4 [FIN §9, §13; Q1]: the reports, the archive and the export file for the accounting program.
+  { resource: 'finance.reports', actions: ['view', 'export'], scope: 'all' },
+  { resource: 'finance.archive', actions: ['view'], scope: 'all' },
+  { resource: 'finance.ledgerExport', actions: ['view', 'create', 'export'], scope: 'all' },
+  // The Finance manager's core role already carries the export builder; the Finance employee gains it here.
+  ...(roleCode === 'finance_staff' ? [{ resource: 'exports', actions: ['view', 'create'], scope: 'all' } as RoleDefinition['grants'][number]] : []),
   { resource: 'documents', actions: ['view', 'create', 'edit'], scope: 'all' },
 ];
 /** «مدير القسم: رفع الفواتير والمطالبات ومتابعة طلبات قسمه» [FIN §12]. */
 export const FINANCE_DEPARTMENT_MANAGER_GRANTS: RoleDefinition['grants'] = [
   { resource: 'finance.requests', actions: ['view', 'create', 'edit'], scope: 'department' },
   { resource: 'finance.statements', actions: ['view', 'create', 'edit'], scope: 'department' },
+  // F4: «تقرير الأقسام» and the archive of their own department only — the report scopes itself to what they manage.
+  { resource: 'finance.reports', actions: ['view', 'export'], scope: 'department' },
+  { resource: 'finance.archive', actions: ['view'], scope: 'department' },
 ];
 /** «الإدارة التنفيذية: الاطلاع والاعتماد حسب الصلاحيات المعتمدة» [FIN §12]; the matrix and the limits are hers to edit (Q3). */
 export const FINANCE_EXECUTIVE_GRANTS: RoleDefinition['grants'] = [
@@ -100,4 +119,6 @@ export const FINANCE_EXECUTIVE_GRANTS: RoleDefinition['grants'] = [
   { resource: 'finance.inbox', actions: ['view', 'approve'], scope: 'all' },
   { resource: 'finance.settings', actions: ['view', 'edit'], scope: 'all' },
   { resource: 'finance.payments', actions: ['view'], scope: 'all' },
+  { resource: 'finance.reports', actions: ['view', 'export'], scope: 'all' },
+  { resource: 'finance.archive', actions: ['view'], scope: 'all' },
 ];

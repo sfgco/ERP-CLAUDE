@@ -11,7 +11,7 @@ import { FinDelegate, FinRequest } from './modules/finance/requests.model';
 import { ensureDepartmentCostCentres, nameDelegate } from './modules/finance/lists.service';
 import { actRequest, createRequest } from './modules/finance/requests.service';
 import { FinCase } from './modules/finance/cases.model';
-import { actOnCase, saveFigures, syncCases, syncOne } from './modules/finance/cases.service';
+import { actOnCase, rebuildCases, saveFigures, syncCases, syncOne } from './modules/finance/cases.service';
 import { createStatement, sendStatement } from './modules/finance/statements.service';
 import { FinCustody, FinPayment } from './modules/finance/payments.model';
 import { recordPayment, reversePayment } from './modules/finance/payments.service';
@@ -49,7 +49,7 @@ const day = (offset: number) => new Date(Date.now() + 3 * 3600_000 + offset * 86
 
 export async function seedFinance(): Promise<Record<string, number>> {
   const centres = await ensureDepartmentCostCentres();
-  if (await FinRequest.exists({})) return { centres, requests: 0, reviewed: await seedFinanceReview(), paid: await seedFinancePayments() };
+  if (await FinRequest.exists({})) return { centres, requests: 0, reviewed: await seedFinanceReview(), paid: await seedFinancePayments(), relinked: await relinkProjects() };
   const byEmail = (n: string) => User.findOne({ email: `${n}@eayni.local`, status: 'active' });
   const [khalid, fahad, hind, abdulaziz, shahad] = await Promise.all(['khalid', 'fahad', 'hind', 'abdulaziz', 'shahad'].map(byEmail));
   const [ops, marketing] = await Promise.all([Department.findOne({ code: 'ops' }), Department.findOne({ code: 'marketing' })]);
@@ -127,7 +127,17 @@ export async function seedFinance(): Promise<Record<string, number>> {
   await sendStatement(asHind, monthly._id, {});
   await createStatement(asFahad, { departmentId: String(ops._id), periodType: 'weekly', date: day(-1) });
 
-  return { centres, parties: 3, bankChanges, delegates: 1, requests: await FinRequest.countDocuments({}), statements: 2, reviewed: await seedFinanceReview(), paid: await seedFinancePayments() };
+  return { centres, parties: 3, bankChanges, delegates: 1, requests: await FinRequest.countDocuments({}), statements: 2, reviewed: await seedFinanceReview(), paid: await seedFinancePayments(), relinked: await relinkProjects() };
+}
+
+/**
+ * F4 [FIN §9 «تقرير المشاريع»; DECISIONS §29 Q19]: Finance's file mirrors the project a source record is linked to.
+ * A local database written before F4 has files without that link: they are re-read from their sources once (Finance's
+ * own fields are kept). A fresh database has nothing to re-read.
+ */
+async function relinkProjects(): Promise<number> {
+  if (!(await FinCase.exists({ projectRef: { $exists: false } }))) return 0;
+  return rebuildCases();
 }
 
 /**

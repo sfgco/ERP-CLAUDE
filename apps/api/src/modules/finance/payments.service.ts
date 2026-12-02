@@ -48,12 +48,12 @@ import { FIN_REQUEST_WORKFLOW } from './workflows';
  */
 type Case = FinCaseDoc & { _id: unknown; createdAt: Date; updatedAt: Date };
 type Payment = FinPaymentDoc & { _id: unknown };
-const HR_SOURCES: FinSourceType[] = ['hr_payroll_run', 'hr_settlement', 'hr_advance'];
+export const HR_SOURCES: FinSourceType[] = ['hr_payroll_run', 'hr_settlement', 'hr_advance'];
 const SETTLING: FinRequestState[] = ['approved', 'awaiting_payment', 'paid'];
 const OWED: FinRequestState[] = ['approved', 'awaiting_payment'];
 const REGISTER: FinRequestState[] = ['approved', 'awaiting_payment', 'paid', 'closed'];
 const REQUEST = 'fin_request';
-const PAID_EXPR = { $add: [{ $ifNull: ['$paidHalalas', 0] }, { $ifNull: ['$custody.settledHalalas', 0] }] };
+export const PAID_EXPR = { $add: [{ $ifNull: ['$paidHalalas', 0] }, { $ifNull: ['$custody.settledHalalas', 0] }] };
 const LEFT_EXPR = { $subtract: [{ $ifNull: ['$approvedHalalas', 0] }, PAID_EXPR] };
 
 const assertType = (t: string): FinSourceType => {
@@ -397,7 +397,7 @@ export async function listPayments(req: AuthedRequest, q: FinPaymentListQuery) {
 // ------------------------------------------------------------------------------------------------
 const stateExpr = (s: 'unpaid' | 'partially_paid' | 'paid') => (s === 'unpaid' ? { $lte: [PAID_EXPR, 0] } : s === 'paid' ? { $and: [{ $gt: [PAID_EXPR, 0] }, { $lte: [LEFT_EXPR, 0] }] } : { $and: [{ $gt: [PAID_EXPR, 0] }, { $gt: [LEFT_EXPR, 0] }] });
 
-function expenseFilter(r: FinReach, q: Partial<FinExpenseListQuery>): Record<string, unknown> {
+export function expenseFilter(r: FinReach, q: Partial<FinExpenseListQuery>): Record<string, unknown> {
   // An expense is what was approved for payment; a custody is cash in an employee's hand, not yet an expense (Q13).
   const and: Record<string, unknown>[] = [{ kind: 'payable', approvedHalalas: { $ne: null }, finState: { $in: REGISTER }, requestTypeCode: { $ne: CUSTODY_TYPE } }, ...readerScope(r)];
   if (q.expenseType) and.push({ 'lines.expenseTypeCode': q.expenseType });
@@ -415,7 +415,7 @@ function expenseFilter(r: FinReach, q: Partial<FinExpenseListQuery>): Record<str
   return { $and: and };
 }
 
-async function moneyTotals(f: Record<string, unknown>) {
+export async function moneyTotals(f: Record<string, unknown>) {
   const [t] = await FinCase.aggregate<{ approved: number; paid: number; count: number }>([{ $match: f }, { $group: { _id: null, approved: { $sum: { $ifNull: ['$approvedHalalas', 0] } }, paid: { $sum: PAID_EXPR }, count: { $sum: 1 } } }]);
   const approved = t?.approved ?? 0;
   const paid = t?.paid ?? 0;
@@ -497,7 +497,7 @@ export async function listExpenses(req: AuthedRequest, q: FinExpenseListQuery) {
 // ------------------------------------------------------------------------------------------------
 // «المستحقات» [FIN §6 ب «المبلغ المطلوب، المدفوع، المتبقي … الفواتير المتأخرة»]
 // ------------------------------------------------------------------------------------------------
-function duesFilter(r: FinReach, q: Partial<FinDuesQuery>, today: string, soonDays: number | null): Record<string, unknown> {
+export function duesFilter(r: FinReach, q: Partial<FinDuesQuery>, today: string, soonDays: number | null): Record<string, unknown> {
   const and: Record<string, unknown>[] = [{ kind: 'payable', approvedHalalas: { $ne: null }, finState: { $in: OWED }, $expr: { $gt: [LEFT_EXPR, 0] } }, ...readerScope(r)];
   if (q.view === 'overdue') and.push({ dueDate: { $ne: null, $lt: today } });
   // «تستحق قريباً» needs the alert days; while they are empty the list is empty (Q17).
@@ -510,7 +510,7 @@ function duesFilter(r: FinReach, q: Partial<FinDuesQuery>, today: string, soonDa
   }
   return { $and: and };
 }
-const soonDaysOf = async () => {
+export const soonDaysOf = async () => {
   const days = (await getSetting('finance.dueAlertDaysBefore')) as number[];
   return days.length ? Math.max(...days) : null;
 };

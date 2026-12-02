@@ -41,8 +41,9 @@ export interface FinSourceRow {
    * was. From F3 on every payment is a ledger row first and the source's fields are its read copies.
    */
   sourcePayment?: { amountHalalas: number; paidAt: Date | null; byUserId: string | null; reference: string; proofAttachmentId: string | null } | null;
-  /** «المشروع أو العقد» as the source names it. */
+  /** «المشروع أو العقد» as the source names it, and the record it links to (F4: «تقرير المشاريع», the spent figures). */
   projectLabel?: string;
+  projectRef?: { type: string; id: string } | null;
   /** «نوع الطلب» of a department request. */
   requestTypeCode?: string;
   /** «تُسدَّد من العهدة»: the custody the department named on the request (Q13). */

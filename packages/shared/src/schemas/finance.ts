@@ -471,6 +471,60 @@ export type FinCustodyListQuery = z.infer<typeof finCustodyListQuerySchema>;
 export const finCustodyReturnSchema = z.object({ amountHalalas: z.number().int().min(1), returnedAt: isoDateSchema, proofAttachmentId: objectIdSchema.optional(), note: text(500).optional() }).strict();
 export type FinCustodyReturnInput = z.infer<typeof finCustodyReturnSchema>;
 
+// ---- F4: the dashboard, the reports, the archive and the export file [FIN §2, §9, §13, §14; Q1, Q16, Q18] --------
+const dayOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** «لوحة التحكم المالية» [FIN §2] — the ten indicators in the spec's words and order. */
+export const FIN_DASHBOARD_CARDS = ['incoming', 'review', 'incomplete', 'approved', 'awaiting_payment', 'paid', 'revenue', 'expenses', 'dues', 'reports'] as const;
+export type FinDashboardCard = (typeof FIN_DASHBOARD_CARDS)[number];
+export const FIN_DASHBOARD_CARD_AR: Record<FinDashboardCard, string> = {
+  incoming: 'الفواتير الواردة',
+  review: 'بانتظار المراجعة',
+  incomplete: 'الفواتير الناقصة',
+  approved: 'الفواتير المعتمدة',
+  awaiting_payment: 'بانتظار السداد',
+  paid: 'الفواتير المدفوعة',
+  revenue: 'إجمالي الإيرادات',
+  expenses: 'إجمالي المصروفات',
+  dues: 'المستحقات',
+  reports: 'التقارير',
+};
+export const finDashboardQuerySchema = z.object({ from: dayOnly.optional(), to: dayOnly.optional(), department: code.optional() });
+export type FinDashboardQuery = z.infer<typeof finDashboardQuerySchema>;
+
+/**
+ * «التقارير المالية» [FIN §9] — phase 1 builds the expense side (Q18), in the spec's words and order; «تقرير الإيرادات»,
+ * «تقرير الفواتير الصادرة» and «تقرير التحصيل» belong to phase 2 with revenue and customer invoicing.
+ */
+export const FIN_REPORTS = [
+  { resource: 'fin.report.expenses', labelAr: 'تقرير المصروفات' },
+  { resource: 'fin.report.incoming', labelAr: 'تقرير الفواتير الواردة' },
+  { resource: 'fin.report.payments', labelAr: 'تقرير المدفوعات' },
+  { resource: 'fin.report.vat', labelAr: 'تقرير ضريبة القيمة المضافة' },
+  { resource: 'fin.report.suppliers', labelAr: 'تقرير الموردين' },
+  { resource: 'fin.report.departments', labelAr: 'تقرير الأقسام' },
+  { resource: 'fin.report.projects', labelAr: 'تقرير المشاريع' },
+  { resource: 'fin.report.monthly', labelAr: 'التقرير الشهري' },
+  { resource: 'fin.report.annual', labelAr: 'التقرير السنوي' },
+] as const;
+export const FIN_REPORTS_PHASE_2 = ['تقرير الإيرادات', 'تقرير الفواتير الصادرة', 'تقرير التحصيل'] as const;
+/** «قابلة للفلترة حسب التاريخ والقسم والمشروع والمورد والعميل» [FIN §9] — the customer filter comes with revenue (phase 2). */
+export const finReportFiltersSchema = z.object({ from: dayOnly.optional(), to: dayOnly.optional(), department: code.optional(), project: text(120).optional(), supplier: text(120).optional() }).strict();
+export type FinReportFilters = z.infer<typeof finReportFiltersSchema>;
+
+/** «أرشيف إلكتروني للمستندات» [FIN §13, §14.9; Q16] — a view over the files of what is closed, never a copy. */
+export const FIN_ARCHIVE_KINDS = ['request_file', 'payment_proof', 'statement', 'party_document'] as const;
+export type FinArchiveKind = (typeof FIN_ARCHIVE_KINDS)[number];
+export const FIN_ARCHIVE_KIND_AR: Record<FinArchiveKind, string> = { request_file: 'مستند طلب مالي', payment_proof: 'إثبات دفع', statement: 'كشف فواتير مجمع', party_document: 'مستند مورد أو عميل' };
+export const finArchiveQuerySchema = paginationSchema.extend({ department: code.optional(), from: dayOnly.optional(), to: dayOnly.optional(), kind: z.enum(FIN_ARCHIVE_KINDS).optional(), q: text(120).optional() });
+export type FinArchiveQuery = z.infer<typeof finArchiveQuerySchema>;
+
+/** The period export file for the accounting program (Q1): generic columns, external account codes as Finance set them (empty until the owner names the program). */
+export const finLedgerExportInputSchema = z.object({ from: dayOnly, to: dayOnly, note: text(300).optional() }).strict();
+export type FinLedgerExportInput = z.infer<typeof finLedgerExportInputSchema>;
+export const finLedgerExportListQuerySchema = paginationSchema;
+export const FIN_LEDGER_EXPORT_SHEETS = ['expenses', 'payments'] as const;
+export const finLedgerExportFileQuerySchema = z.object({ format: z.enum(['xlsx', 'csv']).default('xlsx'), sheet: z.enum(FIN_LEDGER_EXPORT_SHEETS).optional() });
+
 // ---- Small helpers shared by the API and the web ---------------------------------------------------------
 /** A supplier invoice number as compared for duplicates: Arabic digits to Latin, spaces and separators dropped, upper case. */
 export function normalizeInvoiceNumber(raw: string): string {

@@ -330,6 +330,7 @@ export function AppShell() {
   ];
 
   const financeItems = [
+    { to: '/finance', label: t('nav.finDashboard'), icon: LayoutDashboard, show: !!finMeta.data?.reader || !!finMeta.data?.canRaise },
     { to: '/finance/inbox', label: t('nav.finInbox'), icon: Inbox, show: !!finMeta.data?.reader },
     { to: '/finance/payables', label: t('nav.finPayables'), icon: Wallet, show: !!finMeta.data?.reader },
     { to: '/finance/payments', label: t('nav.finPayments'), icon: Wallet, show: !!finMeta.data?.reader },
@@ -345,6 +346,9 @@ export function AppShell() {
     { to: '/ops/finance', label: t('nav.opsFinance'), icon: Wallet, show: !!opsMeta.data?.finance },
     { to: '/finance/payroll', label: t('nav.financePayroll'), icon: Wallet, show: can('finance.payroll', 'view') },
     { to: '/finance/settlements', label: t('nav.financeSettlements'), icon: Wallet, show: can('finance.settlements', 'view') },
+    { to: '/finance/reports', label: t('nav.finReports'), icon: FileText, show: can('finance.reports', 'view') && can('exports', 'create') },
+    { to: '/finance/archive', label: t('nav.finArchive'), icon: FileText, show: !!finMeta.data?.reader || !!finMeta.data?.canRaise },
+    { to: '/finance/ledger-exports', label: t('nav.finLedgerExports'), icon: FileText, show: !!finMeta.data?.finance },
     { to: '/finance/settings', label: t('nav.finSettings'), icon: Settings, show: !!finMeta.data?.finance || !!finMeta.data?.executive },
   ];
 

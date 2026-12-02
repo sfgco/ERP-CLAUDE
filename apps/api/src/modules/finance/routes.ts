@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import {
+  finArchiveQuerySchema,
   finCaseActionSchema,
   finCaseFiguresSchema,
   finCaseListQuerySchema,
@@ -8,8 +9,12 @@ import {
   finCostCentreInputSchema,
   finCustodyListQuerySchema,
   finCustodyReturnSchema,
+  finDashboardQuerySchema,
   finDuesQuerySchema,
   finExpenseListQuerySchema,
+  finLedgerExportFileQuerySchema,
+  finLedgerExportInputSchema,
+  finLedgerExportListQuerySchema,
   finPaymentInputSchema,
   finPaymentListQuerySchema,
   finPaymentReverseSchema,
@@ -29,7 +34,10 @@ import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
 import { requireAuth } from '../../core/auth/middleware';
+import * as archive from './archive.service';
 import * as cases from './cases.service';
+import * as dashboard from './dashboard.service';
+import * as ledgerExports from './ledgerExport.service';
 import * as custody from './custody.service';
 import * as payments from './payments.service';
 import * as lists from './lists.service';
@@ -106,3 +114,23 @@ r.get('/payables', ...authed, validate(finDuesQuerySchema, 'query'), json((req) 
 r.get('/custodies', ...authed, validate(finCustodyListQuerySchema, 'query'), json((req) => custody.listCustodies(req, req.query as never)));
 r.get('/custodies/:id', ...authed, json((req) => custody.getCustody(req, req.params.id)));
 r.post('/custodies/:id/return', ...authed, validate(finCustodyReturnSchema), json((req) => custody.returnCustody(req, req.params.id, req.body)));
+
+// ---- F4: the dashboard, the archive and the export file [FIN §2, §13, §14.1, §14.9; DECISIONS §29 Q1, Q16, Q18] ----
+// The reports of FIN §9 run on the core export builder (`POST /export`, resources `fin.report.*`).
+r.get('/dashboard', ...authed, validate(finDashboardQuerySchema, 'query'), json((req) => dashboard.financeDashboard(req, req.query as never)));
+r.get('/archive', ...authed, validate(finArchiveQuerySchema, 'query'), json((req) => archive.listArchive(req, req.query as never)));
+r.get('/ledger-exports', ...authed, validate(finLedgerExportListQuerySchema, 'query'), json((req) => ledgerExports.listLedgerExports(req, req.query as never)));
+r.get('/ledger-exports/preview', ...authed, validate(finLedgerExportInputSchema, 'query'), json((req) => ledgerExports.previewLedgerExport(req, String(req.query.from), String(req.query.to))));
+r.post('/ledger-exports', ...authed, validate(finLedgerExportInputSchema), json((req) => ledgerExports.createLedgerExport(req, req.body), 201));
+r.get(
+  '/ledger-exports/:id/file',
+  ...authed,
+  validate(finLedgerExportFileQuerySchema, 'query'),
+  asyncHandler(async (req, res) => {
+    const q = req.query as unknown as { format: 'xlsx' | 'csv'; sheet?: 'expenses' | 'payments' };
+    const f = await ledgerExports.ledgerExportFile(req as AuthedRequest, req.params.id, q.format, q.sheet);
+    res.setHeader('Content-Type', f.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${f.fileName}"`);
+    res.send(f.body);
+  }),
+);

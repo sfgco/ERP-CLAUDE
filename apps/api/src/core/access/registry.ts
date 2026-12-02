@@ -59,3 +59,18 @@ export async function canViewSensitive(
 export interface AccessContext {
   attachmentId?: string;
 }
+
+/**
+ * Archived records [FIN §13 «أرشيف إلكتروني للمستندات»]: a module may declare that the files of a record are locked —
+ * a closed financial request, a ledger payment's proof — and the files route then refuses to delete them, whoever
+ * uploaded them. A record type with no lock behaves as before.
+ */
+export type RecordLock = (ownerId: string) => Promise<boolean>;
+const locks = new Map<string, RecordLock>();
+export function registerRecordLock(ownerType: string, fn: RecordLock): void {
+  locks.set(ownerType, fn);
+}
+export async function isRecordLocked(ownerType?: string | null, ownerId?: string | null): Promise<boolean> {
+  const fn = ownerType ? locks.get(ownerType) : undefined;
+  return !!fn && !!ownerId && fn(ownerId);
+}

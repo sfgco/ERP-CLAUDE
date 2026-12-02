@@ -96,6 +96,7 @@ export async function upsertRows(rows: FinSourceRow[]): Promise<void> {
       creatorUserIds: row.creatorUserIds,
       figuresFrom: row.figuresFrom,
       projectLabel: row.projectLabel ?? '',
+      projectRef: { type: row.projectRef?.type ?? '', id: row.projectRef?.id ?? '' },
       requestTypeCode: row.requestTypeCode ?? '',
       flags: [...flags],
       reviewDueAt,

@@ -43,6 +43,7 @@ import {
   invoiceFacts,
   invoiceListFilter,
 } from '../finance/invoices.service';
+import { spentFacts } from '../finance/share';
 import { Opportunity } from './model';
 import { Quote } from './quotes.model';
 import { MarketPrice, PriceItem } from './pricing.model';
@@ -810,10 +811,13 @@ export async function salesDashboard(req: AuthedRequest, q: { period?: string },
     }),
   );
 
-  // Budget [SAL §8.3]: read-only from Finance; budgets don't exist until the Finance module (phase 4).
+  // Budget [SAL §8.3]: read-only from Finance. «المبالغ المصروفة» is what Finance paid of the department's approved
+  // expenses in the period (its expense register — FIN §6; DECISIONS §29 Q19); budgets are not set in Finance yet.
+  // A rep sees his own numbers only: the department's spending is for the manager and the executive.
+  const spent = ownOnly ? null : await spentFacts({ departmentId: await salesDepartmentId(), from: days.from, to: days.to });
   const budget = {
     revenueHalalas: kpi.board.revenue.value,
-    spentHalalas: null as number | null,
+    spentHalalas: spent ? spent.paidHalalas : null,
     remainingBudgetHalalas: null as number | null,
     budgetsAvailable: false,
   };

@@ -142,6 +142,7 @@ import { FinSettingsPage } from './pages/finance/SettingsPage';
 import { FinInboxPage } from './pages/finance/InboxPage';
 import { FinReviewPage } from './pages/finance/ReviewPage';
 import { FinCustodiesPage, FinCustodyPage, FinExpensesPage, FinPayablesPage, FinPaymentsPage } from './pages/finance/PaymentsPages';
+import { FinArchivePage, FinDashboardPage, FinLedgerExportsPage, FinReportsPage } from './pages/finance/ManagementPages';
 
 export const router = createBrowserRouter([
   {
@@ -337,6 +338,10 @@ export const router = createBrowserRouter([
               { path: '/finance/payments', element: <FinPaymentsPage /> },
               { path: '/finance/custodies', element: <FinCustodiesPage /> },
               { path: '/finance/custodies/:id', element: <FinCustodyPage /> },
+              { path: '/finance', element: <FinDashboardPage /> },
+              { path: '/finance/reports', element: <FinReportsPage /> },
+              { path: '/finance/archive', element: <FinArchivePage /> },
+              { path: '/finance/ledger-exports', element: <FinLedgerExportsPage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

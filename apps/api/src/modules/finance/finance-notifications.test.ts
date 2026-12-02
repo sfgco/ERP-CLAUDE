@@ -10,6 +10,9 @@ import {
   FIN_CASE_FLAG_AR,
   FIN_CASE_KIND_AR,
   FIN_CUSTODY_STATE_AR,
+  FIN_DASHBOARD_CARD_AR,
+  FIN_REPORTS,
+  FIN_REPORTS_PHASE_2,
   FIN_PAYMENT_METHOD_AR,
   FIN_PAYMENT_STATE_AR,
   FIN_INBOX_QUEUES,
@@ -168,5 +171,24 @@ describe('Finance notifications and verbatim lists [FIN §3–§6, §8, §13]', 
     // Q8, Q13, Q17: proof on by default; the ceiling, the deadline and the alert days wait for the owner.
     const def = (key: string) => SETTING_DEFINITIONS[key as keyof typeof SETTING_DEFINITIONS];
     expect(def('finance.paymentProofRequired').default).toBe(true);
+  });
+
+  it('F4 — the ten cards of §2 and the report names of §9 verbatim; the export batches are append-only; no account code of any program is shipped', () => {
+    expect(Object.values(FIN_DASHBOARD_CARD_AR)).toEqual(['الفواتير الواردة', 'بانتظار المراجعة', 'الفواتير الناقصة', 'الفواتير المعتمدة', 'بانتظار السداد', 'الفواتير المدفوعة', 'إجمالي الإيرادات', 'إجمالي المصروفات', 'المستحقات', 'التقارير']);
+    // The twelve reports of §9: nine now, the three of the revenue side with phase 2 (Q18) — none dropped, none renamed.
+    expect([...FIN_REPORTS.map((r) => r.labelAr), ...FIN_REPORTS_PHASE_2].sort()).toEqual(
+      ['تقرير الإيرادات', 'تقرير المصروفات', 'تقرير الفواتير الواردة', 'تقرير الفواتير الصادرة', 'تقرير المدفوعات', 'تقرير التحصيل', 'تقرير ضريبة القيمة المضافة', 'تقرير الموردين', 'تقرير الأقسام', 'تقرير المشاريع', 'التقرير الشهري', 'التقرير السنوي'].sort(),
+    );
+    expect(NUMBER_PREFIXES.finLedgerExport).toBe('FLX');
+    const page = (locale as unknown as { fin: Record<string, { title: string }>; nav: Record<string, string> });
+    expect([page.fin.dash.title, page.fin.reports.title, page.fin.archive.title]).toEqual(['لوحة التحكم المالية', 'التقارير المالية', 'الأرشيف الإلكتروني']);
+    expect(page.nav.finDashboard).toBe('لوحة التحكم المالية');
+    const finance = sources(join(API_SRC, 'modules', 'finance')).join('\n');
+    expect(finance).not.toMatch(/FinLedgerExport(Line)?\.(updateOne|updateMany|findOneAndUpdate|findByIdAndUpdate|deleteOne|deleteMany|findOneAndDelete|findByIdAndDelete)\(/);
+    // Q1: the accounting program is not named yet — every shipped expense type has an empty external code.
+    expect(DEFAULT_FIN_EXPENSE_TYPES.every((t) => t.externalCode === '')).toBe(true);
+    // Q16: the retention period waits for the owner; the archive service never deletes.
+    expect(SETTING_DEFINITIONS['finance.archiveRetentionYears' as keyof typeof SETTING_DEFINITIONS].default).toBeNull();
+    expect(readFileSync(join(API_SRC, 'modules', 'finance', 'archive.service.ts'), 'utf8')).not.toMatch(/\.(deleteOne|deleteMany|updateOne|updateMany)\(/);
   });
 });

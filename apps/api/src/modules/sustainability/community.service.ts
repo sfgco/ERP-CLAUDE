@@ -24,6 +24,7 @@ import { escapeHtml, htmlDocument } from '../../core/templates/render';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { Department } from '../../core/org/model';
 import { withTransaction } from '../../db';
+import { spentFacts } from '../finance/share';
 import { OID, perm, riyadhDay, wide } from './access';
 import { computeImpact, kpiCards, kpiPeriodMonths } from './impact.service';
 import { SusAgreement, SusAnnualReport, SusCertificate, SusDestruction, SusGrant, SusInitiative, SusKpiActual, SusPartnership, SusPartnershipReview, SusPlan, SusVolunteering } from './model';
@@ -163,8 +164,9 @@ export async function getVolunteering(req: AuthedRequest, id: string) {
     attachmentIds: (v.attachmentIds ?? []).map(String),
     requesterName: v.requesterName ?? '',
     // «المصروفات» [SUS §12]: no amount is typed by the department (golden rule 5; DECISIONS §26 Q19). The figure comes
-    // from Finance and stays empty until Finance phase 1 links its requests to the opportunity.
-    expenses: { source: 'finance' as const, amountHalalas: null as number | null },
+    // from Finance: what it approved on the financial requests linked to this opportunity («المشروع أو العقد» of the
+    // request — FIN §3, §11; DECISIONS §29 Q19); empty while no approved request names it.
+    expenses: { source: 'finance' as const, amountHalalas: (await spentFacts({ projectRef: { type: 'sustainability_volunteering', id: String(v._id) } }))?.approvedHalalas ?? null },
     nextStates: edit ? NEXT[v.state as SusVolunteeringState].map((s) => ({ state: s, labelAr: VL[s] })) : [],
     can: { edit: edit && v.state !== 'cancelled', results: edit && !['planned', 'cancelled'].includes(v.state), closed },
     log: await eventsOf('volunteering', v._id),

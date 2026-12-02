@@ -6,13 +6,13 @@ import type { z } from 'zod';
 import { asyncHandler } from '../http/async';
 import { validate } from '../http/validate';
 import { actorFrom, type AuthedRequest } from '../http/context';
-import { badRequest, forbidden, notFound } from '../http/errors';
+import { badRequest, conflict, forbidden, notFound } from '../http/errors';
 import { requireAuth } from '../auth/middleware';
 import { authorize } from '../rbac/authorize';
 import { recordAudit } from '../audit/service';
 import { effectivePermission } from '../rbac/service';
 import { getSetting } from '../settings/service';
-import { canAccessRecord, canViewSensitive, isSensitiveOwnerType } from '../access/registry';
+import { canAccessRecord, canViewSensitive, isRecordLocked, isSensitiveOwnerType } from '../access/registry';
 import { Attachment, type AttachmentDoc } from './model';
 import { localStorageAdapter, signLocal, storage } from './storage';
 import { HTML_SECURITY_HEADERS } from '../templates/render';
@@ -145,6 +145,8 @@ filesRouter.delete(
     const att = await Attachment.findOne({ _id: req.params.id, deletedAt: null });
     if (!att) throw notFound();
     if (String(att.uploadedBy) !== String(req.auth.user._id) && req.authz?.scope !== 'all') throw forbidden();
+    // A file of an archived record stays [FIN §13]: the owning module says when its record is locked.
+    if (await isRecordLocked(att.ownerType, att.ownerId)) throw conflict('الملف جزء من سجل مؤرشف ولا يُحذف');
     att.deletedAt = new Date();
     await att.save();
     await recordAudit(actorFrom(req), {

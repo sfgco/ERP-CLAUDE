@@ -5,7 +5,7 @@ import type { AuthedRequest } from '../../core/http/context';
 import { availableTransitions, getWorkflow } from '../../core/workflow/engine';
 import { Attachment } from '../../core/files/model';
 import type { FinSourceDetail, FinSourcePort, FinSourceRow } from '../finance/ports';
-import { MktEvent, MktExpense, MktTicket, type MktExpenseDoc, type MktTicketDoc } from './model';
+import { MktEvent, MktExpense, MktProject, MktTicket, type MktExpenseDoc, type MktTicketDoc } from './model';
 import { expenseAction, expenseLedgerChanged, getExpense, getTicket, ticketAction } from './requests.service';
 import { MARKETING_EXPENSE_WORKFLOW, MARKETING_PROCUREMENT_WORKFLOW } from './workflows';
 
@@ -53,7 +53,7 @@ const idList = (ids?: string[]) => (ids ? { _id: { $in: ids.filter((i) => Types.
 const fileNames = async (ids: string[]) => new Map((await Attachment.find({ _id: { $in: ids } }).select('originalName').lean()).map((a) => [String(a._id), a.originalName]));
 const logOf = (rows: { at: string | Date; byName: string; type: string; to: string | null; note: string }[]) => rows.map((e) => ({ at: new Date(e.at), byName: e.byName, labelAr: e.to ?? e.type, note: e.note }));
 
-function expenseRow(e: Expense): FinSourceRow {
+function expenseRow(e: Expense, projects?: Map<string, string>): FinSourceRow {
   return {
     sourceType: 'mkt_expense',
     sourceId: String(e._id),
@@ -70,7 +70,9 @@ function expenseRow(e: Expense): FinSourceRow {
     payee: { kind: 'supplier', name: '' },
     creatorUserIds: [e.requesterUserId, e.submittedByUserId].filter(Boolean).map(String),
     figuresFrom: 'entered',
-    projectLabel: '',
+    // «المشروع» of the expense — for Finance's «تقرير المشاريع» (F4): the link and the project's name.
+    projectLabel: projects?.get(String(e.projectId)) ?? '',
+    projectRef: e.projectId ? { type: 'marketing_project', id: String(e.projectId) } : null,
     // What this page recorded as paid before the ledger existed (F3) — adopted once.
     sourcePayment: e.finance?.paidAmountHalalas ? { amountHalalas: e.finance.paidAmountHalalas, paidAt: e.finance.paidAt ?? null, byUserId: e.finance.paidByUserId ? String(e.finance.paidByUserId) : null, reference: '', proofAttachmentId: e.finance.paymentProofAttachmentId ? String(e.finance.paymentProofAttachmentId) : null } : null,
     decision: e.finance?.decision ? { decision: e.finance.decision, byUserId: e.finance.decidedByUserId ? String(e.finance.decidedByUserId) : null, at: e.finance.decidedAt ?? null, approvedHalalas: e.finance.decision === 'approved' ? (e.finance.approvedAmountHalalas ?? e.amountHalalas) : null } : null,
@@ -88,7 +90,8 @@ export const mktExpenseFinancePort: FinSourcePort = {
       .sort({ updatedAt: 1 })
       .limit(limit)
       .lean();
-    return (docs as unknown as Expense[]).map(expenseRow);
+    const projects = new Map((await MktProject.find({ _id: { $in: docs.map((d) => d.projectId) } }).select('nameAr').lean()).map((p) => [String(p._id), p.nameAr]));
+    return (docs as unknown as Expense[]).map((e) => expenseRow(e, projects));
   },
   async detail(req, id): Promise<FinSourceDetail> {
     const view = await getExpense(req, id);
@@ -120,7 +123,7 @@ export const mktExpenseFinancePort: FinSourcePort = {
       ...(view.finance.rejectionReason ? [{ labelAr: 'سبب الرفض', value: view.finance.rejectionReason }] : []),
     ];
     return {
-      row: expenseRow(e),
+      row: expenseRow(e, new Map([[String(e.projectId), view.projectName]])),
       facts,
       attachments: view.attachmentIds.map((a) => ({ attachmentId: a, labelAr: names.get(a) ?? 'مرفق' })),
       log: logOf(view.log),

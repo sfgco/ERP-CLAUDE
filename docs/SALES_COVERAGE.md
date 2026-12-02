@@ -90,7 +90,7 @@ Status legend: ✅ built · 🔜 planned slice · ⏸ waits for an owner answer 
 | §8.2 | رفع ملفات وآليات العمل PDF، التعليمات | `/sales/library`: `SalesLibraryDoc` (PDF only, categories, versions kept, soft delete), manager writes, Sales and executive read, file through the row's access check | `sales-s4.test.ts` library | ✅ S4 |
 | §8.2 | تقارير الموظفين، تقارير الانتداب والزيارات، مستندات العملاء | linked from the library page to `/reports`, `/hr/secondments`, `/sales/tasks?view=visits`, `/sales/customers` | — | ✅ S4 (existing screens) |
 | §8.3 | KPIs، المستهدفات، نسبة التحقيق، إيرادات القسم | `core/kpi`, `/sales/kpi`, `/sales/targets`, dashboard budget card «إيرادات القسم» from invoices | `sales-s4.test.ts` KPIs, dashboard | ✅ S4 |
-| §8.3 | المبالغ المصروفة والمتبقية من الميزانية (للعرض فقط) | read-only cards, no write path; «لا توجد بيانات مالية بعد» until Finance budgets exist | `sales-s4.test.ts` dashboard (`budgetsAvailable: false`) | ✅ S4 (data waits for Finance phase 4) |
+| §8.3 | المبالغ المصروفة والمتبقية من الميزانية (للعرض فقط) | read-only cards, no write path. Since Finance F4 «المبالغ المصروفة» is what Finance paid of the Sales department's approved expenses in the period (`finance/share.ts` `spentFacts`; managers and the executive only), empty while Finance has none; «المتبقي من الميزانية» stays «لا توجد بيانات مالية بعد» until Finance budgets exist | `sales-s4.test.ts` dashboard (`budgetsAvailable: false`); `finance-f4.test.ts` «تقرير المشاريع and the figure another department shows…» | ✅ S4 — spent figure fed by Finance F4; budgets wait for Finance |
 
 ## §9 التقويم
 

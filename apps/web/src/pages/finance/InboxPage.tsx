@@ -24,7 +24,7 @@ export function FinInboxPage() {
   const page = Number(sp.get('page') ?? '1') || 1;
   const meta = useQuery({ queryKey: ['finance', 'inbox', 'meta'], queryFn: () => get<FinInboxMeta>('/finance/inbox/meta') });
   const queue = sp.get('queue') ?? (sp.get('mine') || sp.get('late') ? 'all' : 'review');
-  const params = { queue, source: sp.get('source'), department: sp.get('department'), priority: sp.get('priority'), flag: sp.get('flag'), mine: sp.get('mine'), late: sp.get('late'), q: sp.get('q'), page, limit: LIMIT };
+  const params = { queue, source: sp.get('source'), department: sp.get('department'), priority: sp.get('priority'), flag: sp.get('flag'), mine: sp.get('mine'), late: sp.get('late'), from: sp.get('from'), to: sp.get('to'), q: sp.get('q'), page, limit: LIMIT };
   const list = useQuery({ queryKey: ['finance', 'inbox', params], queryFn: () => get<{ items: FinCaseRow[]; total: number }>(`/finance/inbox${qs(params)}`), enabled: meta.isSuccess });
   const set = (changes: Record<string, string>) => {
     const next = new URLSearchParams(sp);
@@ -109,6 +109,8 @@ export function FinInboxPage() {
               </option>
             ))}
           </Select>
+          <Input type="date" dir="ltr" aria-label={t('fin.inbox.from')} title={t('fin.inbox.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
+          <Input type="date" dir="ltr" aria-label={t('fin.inbox.to')} title={t('fin.inbox.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
         </form>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />

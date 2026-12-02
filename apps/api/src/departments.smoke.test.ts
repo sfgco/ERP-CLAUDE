@@ -28,8 +28,8 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
   {
     code: 'finance',
     roles: ['employee', 'finance_manager'],
-    endpoints: ['/finance/payroll', '/finance/invoices', '/finance/meta', '/finance/requests', '/finance/statements', '/finance/settings', '/finance/cost-centres', '/finance/delegates', '/finance/inbox', '/finance/inbox/meta', '/finance/payments', '/finance/expenses', '/finance/payables', '/finance/custodies', '/parties'],
-    permissions: ['finance.payroll', 'finance.invoices', 'finance.requests', 'finance.statements', 'finance.inbox', 'finance.payments', 'finance.settings', 'parties'],
+    endpoints: ['/finance/payroll', '/finance/invoices', '/finance/meta', '/finance/requests', '/finance/statements', '/finance/settings', '/finance/cost-centres', '/finance/delegates', '/finance/inbox', '/finance/inbox/meta', '/finance/dashboard', '/finance/archive', '/finance/ledger-exports', '/finance/payments', '/finance/expenses', '/finance/payables', '/finance/custodies', '/parties'],
+    permissions: ['finance.payroll', 'finance.invoices', 'finance.requests', 'finance.statements', 'finance.inbox', 'finance.payments', 'finance.reports', 'finance.archive', 'finance.ledgerExport', 'finance.settings', 'parties'],
   },
   {
     code: 'marketing',

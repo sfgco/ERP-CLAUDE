@@ -42,6 +42,7 @@ async function toRows(docs: Doc[]): Promise<FinSourceRow[]> {
       figuresFrom: 'entered',
       flags: [...(d.flags ?? []), ...(d.custodyId ? ['from_custody'] : [])],
       projectLabel: d.projectRef?.label ?? '',
+      projectRef: d.projectRef?.id ? { type: d.projectRef.type ?? '', id: String(d.projectRef.id) } : null,
       requestTypeCode: d.typeCode ?? '',
       custodyId: d.custodyId ? String(d.custodyId) : null,
       updatedAt: d.updatedAt,

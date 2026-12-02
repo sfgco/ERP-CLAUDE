@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { FinActionDescriptor, FinAttachmentKind, FinCaseKind, FinCustodyState, FinPaymentState, FinExpenseType, FinInboxQueue, FinPriority, FinRequestState, FinRequestType, FinSourceType, FinStatementPeriod, FinStatementState, FinTaxCategory } from '@eayni/shared';
+import type { FinArchiveKind, FinActionDescriptor, FinAttachmentKind, FinCaseKind, FinCustodyState, FinPaymentState, FinExpenseType, FinInboxQueue, FinPriority, FinRequestState, FinRequestType, FinSourceType, FinStatementPeriod, FinStatementState, FinTaxCategory } from '@eayni/shared';
 import { ApiError, get } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 
@@ -450,3 +450,47 @@ export interface FinCustodyFull extends FinCustodyRow {
   proofRequired: boolean;
 }
 export const PAYMENT_TONE: Record<FinPaymentState, 'slate' | 'amber' | 'green'> = { unpaid: 'slate', partially_paid: 'amber', paid: 'green' };
+
+// ---- F4: the dashboard, the archive and the export file [FIN §2, §13; DECISIONS §29 Q1] ------------------------
+export interface FinDashboardCard {
+  code: string;
+  labelAr: string;
+  count: number | null;
+  amountHalalas: number | null;
+  link: string | null;
+  parts?: { labelAr: string; count: number | null; amountHalalas: number | null; link: string | null }[];
+  noteAr?: string;
+}
+export interface FinDashboard {
+  side: 'finance' | 'department';
+  from: string;
+  to: string;
+  department: string;
+  cards: FinDashboardCard[];
+  departments: { code: string; nameAr: string }[];
+  finance: boolean;
+  executive: boolean;
+}
+export interface FinArchiveList {
+  items: { attachmentId: string; kind: FinArchiveKind; kindAr: string; docAr: string; number: string; departmentCode: string; departmentAr: string; payeeName: string; supplierInvoiceNumber: string; day: string; link: string; fileName: string; mimeType: string; size: number }[];
+  total: number;
+  years: string[];
+  kinds: { code: FinArchiveKind; labelAr: string }[];
+  departments: { code: string; nameAr: string }[];
+  retentionYears: number | null;
+  truncated: boolean;
+}
+export interface FinLedgerExportRow {
+  _id: string;
+  number: string;
+  from: string;
+  to: string;
+  expenseCount: number;
+  paymentCount: number;
+  approvedHalalas: number;
+  paidHalalas: number;
+  reversedHalalas: number;
+  note: string;
+  byName: string;
+  at: string;
+}

@@ -58,6 +58,8 @@ export const NUMBER_PREFIXES = {
   // Finance [FIN §4 ب, §6; DECISIONS §29 Q22] — a department request draws `FRQ` (shared with Marketing's expenses)
   finStatement: 'FST',
   finPayment: 'PMT',
+  // The period export file for the accounting program (Q1)
+  finLedgerExport: 'FLX',
 } as const;
 export type NumberPrefixKey = keyof typeof NUMBER_PREFIXES;
 export const NUMBER_PATTERN = /^[A-Z]{2,5}-\d{4}-\d{5,}$/;
