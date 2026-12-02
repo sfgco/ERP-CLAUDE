@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { DEFAULT_APPRAISAL_TEMPLATE, DEFAULT_DISCIPLINE_POLICY, DEFAULT_PAYROLL_POLICY } from '@eayni/shared';
 import { activateAccount, auth, loginAs, makeDepartment, makeUser, testApp } from '../../test/helpers';
+import { upload } from '../../test/salesFixtures';
 import { setSetting } from '../../core/settings/service';
 import { SYSTEM_ACTOR } from '../../core/http/context';
 import { Notification } from '../../core/notifications/model';
@@ -194,7 +195,9 @@ describe('H3a §3.6 — payroll runs, deductions, GOSI, overtime, the Finance st
     expect(fin.body.state).toBe('finance_approved');
     expect((await api(fm).post(`/finance/payroll/${runId}/transition`, { transition: 'record_payment', paidAt: new Date().toISOString(), paymentRef: 'WPS-1' })).status).toBe(403);
     expect((await api(fs).post(`/finance/payroll/${runId}/transition`, { transition: 'record_payment', paymentRef: 'WPS-1' })).status).toBe(400); // paidAt required
-    const paid = await api(fs).post(`/finance/payroll/${runId}/transition`, { transition: 'record_payment', paidAt: new Date().toISOString(), paymentRef: 'WPS-2026-01' });
+    // F3 (DECISIONS §29 Q8): the payment is a row of Finance's ledger and needs its proof, payroll included.
+    expect((await api(fs).post(`/finance/payroll/${runId}/transition`, { transition: 'record_payment', paidAt: new Date().toISOString(), paymentRef: 'WPS-2026-01' })).status).toBe(400);
+    const paid = await api(fs).post(`/finance/payroll/${runId}/transition`, { transition: 'record_payment', paidAt: new Date().toISOString(), paymentRef: 'WPS-2026-01', proofAttachmentId: await upload(fs, 'wps.pdf') });
     expect(paid.body.state).toBe('paid');
     expect(await Outbox.countDocuments({ type: 'hr.payroll.paid' })).toBe(1);
     // Payslips [HR §3.6.8–3.6.9]: visible to the employee at paid, own only; HR / Finance read (audited); the admin never.

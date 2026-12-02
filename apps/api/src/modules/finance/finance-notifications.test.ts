@@ -9,6 +9,9 @@ import {
   FIN_CASE_FLAGS,
   FIN_CASE_FLAG_AR,
   FIN_CASE_KIND_AR,
+  FIN_CUSTODY_STATE_AR,
+  FIN_PAYMENT_METHOD_AR,
+  FIN_PAYMENT_STATE_AR,
   FIN_INBOX_QUEUES,
   FIN_INBOX_QUEUE_AR,
   FIN_INBOX_QUEUE_STATES,
@@ -49,6 +52,11 @@ const TYPES: [string, string][] = [
   ['finance.request.awaiting_approval', 'بانتظار الاعتماد: ينتظر موافقة صاحب الصلاحية [FIN §5]'],
   ['finance.request.decided', 'اعتماد أو رفض أو إعادة [FIN §15 step 4]'],
   ['finance.review.late', 'تجاوز مدة المراجعة — صامت ما دامت المدة فارغة [Q17]'],
+  // F3
+  ['finance.request.paid', 'إشعار القسم بعد السداد [FIN §15 step 6]'],
+  ['finance.payable.due_soon', 'تنبيهات قبل موعد الاستحقاق — صامت ما دامت الأيام فارغة [FIN §13; Q17]'],
+  ['finance.payable.overdue', 'تنبيهات بعد تجاوز موعد الاستحقاق [FIN §13]'],
+  ['finance.custody.overdue', 'عهدة تجاوزت مهلة التسوية — صامت ما دامت المهلة فارغة [Q13]'],
 ];
 
 const API_SRC = join(__dirname, '..', '..');
@@ -65,7 +73,7 @@ function sources(dir: string): string[] {
 
 describe('Finance notifications and verbatim lists [FIN §3–§6, §8, §13]', () => {
   const code = sources(API_SRC).join('\n');
-  const locale = JSON.parse(readFileSync(WEB_LOCALE, 'utf8')) as { notifications: { types: Record<string, string> }; fin: { states: Record<string, string>; priorities: Record<string, string>; flags: Record<string, string>; inbox: { queues: Record<string, string> } } };
+  const locale = JSON.parse(readFileSync(WEB_LOCALE, 'utf8')) as { notifications: { types: Record<string, string> }; fin: { pay: { states: Record<string, string>; methods: Record<string, string> }; custody: { states: Record<string, string> }; states: Record<string, string>; priorities: Record<string, string>; flags: Record<string, string>; inbox: { queues: Record<string, string> } } };
 
   it.each(TYPES)('%s — %s: registered, titled in Arabic, labelled in the web, emitted by the API', (type) => {
     expect(NOTIFICATION_TYPES as readonly string[]).toContain(type);
@@ -140,5 +148,25 @@ describe('Finance notifications and verbatim lists [FIN §3–§6, §8, §13]', 
     // The guard of FIN §12 is called from inside every source service — no page can go round it.
     for (const file of ['sales/requests.service.ts', 'marketing/requests.service.ts', 'hr/payroll.service.ts', 'hr/requests.service.ts'])
       expect(readFileSync(join(API_SRC, 'modules', file), 'utf8'), file).toContain('assertFinanceStep(');
+  });
+
+  it('F3 — «حالة الدفع» and «طريقة الدفع» of §6 verbatim; one ledger behind every payment door', () => {
+    expect(Object.values(FIN_PAYMENT_STATE_AR)).toEqual(['غير مدفوع', 'مدفوع جزئياً', 'مدفوع']);
+    expect(Object.values(FIN_PAYMENT_METHOD_AR)).toEqual(['تحويل بنكي', 'بطاقة', 'نقدي', 'أخرى']);
+    expect(locale.fin.pay.states).toEqual(FIN_PAYMENT_STATE_AR);
+    expect(locale.fin.pay.methods).toEqual(FIN_PAYMENT_METHOD_AR);
+    expect(locale.fin.custody.states).toEqual(FIN_CUSTODY_STATE_AR);
+    expect(locale.fin.flags.from_custody).toBe('تُسدَّد من العهدة');
+    // «ربط كل دفعة بالفاتورة الأصلية لمنع تكرار السداد» [FIN §13]: the pages other departments already pay from
+    // write through the ledger — none of them keeps a payment of its own.
+    for (const file of ['marketing/requests.service.ts', 'hr/payroll.routes.ts', 'hr/offboarding.routes.ts'])
+      expect(readFileSync(join(API_SRC, 'modules', file), 'utf8'), file).toContain('recordSourcePayment(');
+    // The ledger is append-only: no code path updates or deletes one of its rows.
+    const finance = sources(join(API_SRC, 'modules', 'finance')).join('\n');
+    expect(finance).not.toMatch(/FinPayment\.(updateOne|updateMany|findOneAndUpdate|findByIdAndUpdate|deleteOne|deleteMany|findOneAndDelete|findByIdAndDelete)\(/);
+    expect(finance).not.toMatch(/FinCustodyEvent\.(updateOne|updateMany|findOneAndUpdate|deleteOne|deleteMany)\(/);
+    // Q8, Q13, Q17: proof on by default; the ceiling, the deadline and the alert days wait for the owner.
+    const def = (key: string) => SETTING_DEFINITIONS[key as keyof typeof SETTING_DEFINITIONS];
+    expect(def('finance.paymentProofRequired').default).toBe(true);
   });
 });

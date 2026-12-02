@@ -1,6 +1,7 @@
 import type { ClientSession } from 'mongoose';
 import {
   FIN_ATTACHMENT_KIND_AR,
+  FIN_PAYMENT_METHOD_AR,
   FIN_PRIORITY_AR,
   FIN_PROJECT_REF_TYPE_AR,
   FIN_REQUEST_LIVE_STATES,
@@ -8,6 +9,8 @@ import {
   arabicSearchRegex,
   normalizeArabic,
   normalizeInvoiceNumber,
+  finPaymentState,
+  type FinPaymentMethod,
   type FinPriority,
   type FinRequestActionInput,
   type FinRequestInput,
@@ -33,6 +36,9 @@ import { financeDepartmentEmployees, financeEmployeeCards } from '../hr/financeP
 import { riyadhDate } from '../../core/dates/businessDays';
 import { OID, departmentNames, finReach, financeRelations, financeUserIds, logRequestEvent, userNames, type FinReach } from './access';
 import { FinCase, FinCompletion } from './cases.model';
+import { CUSTODY_TYPE, assertCustodyOf, custodyBalance } from './custody.service';
+import { paidOf } from './ledger';
+import { FinCustody, FinPayment } from './payments.model';
 import { FinCostCentre, FinRequest, FinRequestEvent, FinStatement, type FinRequestDoc } from './requests.model';
 import { refreshStatementState } from './statements.service';
 import { FIN_REQUEST_WORKFLOW } from './workflows';
@@ -128,6 +134,7 @@ async function shape(req: AuthedRequest, r: FinReach, docs: Doc[], full = false)
       projectRef: d.projectRef?.id ? { type: d.projectRef.type, typeAr: FIN_PROJECT_REF_TYPE_AR[d.projectRef.type as keyof typeof FIN_PROJECT_REF_TYPE_AR] ?? d.projectRef.type, id: d.projectRef.id, label: d.projectRef.label ?? '' } : null,
       costCentreId: d.costCentreId ? String(d.costCentreId) : null,
       costCentreAr: d.costCentreId ? (centre.get(String(d.costCentreId))?.nameAr ?? '') : '',
+      custodyId: d.custodyId ? String(d.custodyId) : null,
       priority: d.priority as FinPriority,
       priorityAr: FIN_PRIORITY_AR[d.priority as FinPriority],
       notes: d.notes ?? '',
@@ -194,8 +201,15 @@ export async function getRequest(req: AuthedRequest, id: string) {
     FinRequestEvent.find({ requestId: d._id }).sort({ at: 1 }).lean(),
     d.duplicate?.matchIds?.length ? FinRequest.find({ _id: { $in: d.duplicate.matchIds } }).select('number supplierInvoiceNumber invoiceDate claimed.totalHalalas state').lean() : [],
     FinCompletion.find({ requestId: d._id }).sort({ at: 1 }).lean(),
-    FinCase.findOne({ sourceType: RECORD, sourceId: idOf(d) }).select('figures.totalHalalas approvedHalalas approvedAt paidHalalas reviewerName').lean(),
+    FinCase.findOne({ sourceType: RECORD, sourceId: idOf(d) }).select('figures.totalHalalas approvedHalalas approvedAt paidHalalas custody lastPaidAt reviewerName').lean(),
   ]);
+  // F3: the payments of the request, read-only for the department — amounts and dates; the proof stays with Finance.
+  const [payments, custodies] = await Promise.all([
+    file0 ? FinPayment.find({ caseId: file0._id }).sort({ at: 1 }).select('number kind amountHalalas paidAt method reverses').lean() : [],
+    FinCustody.find({ $or: [{ requestId: d._id }, ...(d.custodyId ? [{ _id: d.custodyId }] : [])] }).select('requestId number holderName amountHalalas settledHalalas returnedHalalas state').lean(),
+  ]);
+  const reversed = new Set(payments.filter((p) => p.kind === 'reversal').map((p) => String(p.reverses?.paymentId)));
+  const cardOf = (c?: (typeof custodies)[number]) => (c ? { _id: String(c._id), number: c.number, holderName: c.holderName ?? '', balanceHalalas: custodyBalance(c as never), state: c.state } : null);
   const file = new Map(files.map((f) => [String(f._id), f]));
   const names = await userNames([...stages.map((s) => s.actorUserId), ...(d.attachments ?? []).map((a) => a.addedByUserId)]);
   const def = await getWorkflow(FIN_REQUEST_WORKFLOW);
@@ -221,8 +235,14 @@ export async function getRequest(req: AuthedRequest, id: string) {
       totalHalalas: file0?.approvedAt ? (file0.figures?.totalHalalas ?? null) : null,
       approvedHalalas: file0?.approvedHalalas ?? null,
       approvedAt: file0?.approvedAt ?? null,
-      paidHalalas: file0?.paidHalalas ?? 0,
+      paidHalalas: file0 ? paidOf(file0) : 0,
+      lastPaidAt: file0?.lastPaidAt ?? null,
+      paymentState: typeof file0?.approvedHalalas === 'number' ? finPaymentState(file0.approvedHalalas, paidOf(file0)) : null,
+      payments: payments.map((p) => ({ number: p.number, kind: p.kind, amountHalalas: p.amountHalalas, paidAt: p.paidAt, methodAr: p.method ? (FIN_PAYMENT_METHOD_AR[p.method as FinPaymentMethod] ?? '') : '', reversed: reversed.has(String(p._id)), reversesNumber: p.reverses?.number ?? '' })),
     },
+    /** «تُسدَّد من العهدة»: the custody this invoice is settled from; and the custody this «عهدة» request opened (Q13). */
+    custody: cardOf(custodies.find((c) => d.custodyId && String(c._id) === String(d.custodyId))),
+    openedCustody: cardOf(custodies.find((c) => String(c.requestId) === idOf(d))),
   };
 }
 
@@ -332,6 +352,16 @@ async function fieldsFrom(req: AuthedRequest, departmentId: string, input: FinRe
       set.costCentreId = input.costCentreId;
     }
   }
+  // F3 «تُسدَّد من العهدة» (Q13): an invoice the employee already paid from an open custody of this department.
+  if (input.custodyId !== undefined) {
+    touched.push('custodyId');
+    if (!input.custodyId) unset.push('custodyId');
+    else {
+      if (typeCode === CUSTODY_TYPE) throw badRequest('طلب العهدة نفسه لا يُسدَّد من عهدة', [{ path: 'custodyId', message: 'غير متاح لنوع «عهدة»' }]);
+      await assertCustodyOf(input.custodyId, departmentId);
+      set.custodyId = input.custodyId;
+    }
+  } else if (input.typeCode === CUSTODY_TYPE && current?.custodyId) unset.push('custodyId');
   return { set, unset: unset.filter((u) => !(u in set)), touched };
 }
 export async function applyAttachments(req: AuthedRequest, d: Doc, next: NonNullable<FinRequestInput['attachments']>, session?: ClientSession) {
@@ -617,8 +647,10 @@ export async function linkSupplierInSession(req: AuthedRequest, requestId: strin
 /** Record access for files, documents and comments hanging on a request: whoever may read the request. */
 export async function canAccessFinRequest(req: AuthedRequest, id: string): Promise<boolean> {
   if (!OID.test(id)) return false;
-  const d = (await FinRequest.findOne({ _id: id, deletedAt: null }).select('departmentId requesterUserId state').lean()) as unknown as Doc | null;
-  return !!d && canRead(await finReach(req), d);
+  const d = (await FinRequest.findOne({ _id: id, deletedAt: null }).select('departmentId requesterUserId state answeredByUserIds').lean()) as unknown as Doc | null;
+  if (!d || !canRead(await finReach(req), d)) return false;
+  // «مغلق»: the request is archived — its files and comments are read, never changed [FIN §5, §13 «أرشفة إلكترونية»].
+  return d.state !== 'closed' || req.method === 'GET';
 }
 export async function finRequestLabel(idOrNumber: string) {
   const d = await FinRequest.findOne({ deletedAt: null, $or: [...(OID.test(idOrNumber) ? [{ _id: idOrNumber }] : []), { number: idOrNumber.toUpperCase() }] })

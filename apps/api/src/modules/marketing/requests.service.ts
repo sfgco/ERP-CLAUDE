@@ -35,6 +35,8 @@ import { User } from '../../core/auth/model';
 import { Department } from '../../core/org/model';
 import { withTransaction } from '../../db';
 import { assertFinanceStep } from '../finance/authority';
+import { recordSourcePayment } from '../finance/payments.service';
+import type { FinPaidInfo } from '../finance/ports';
 import { canOnProject, isWide, marketingDepartmentId, marketingManagerUserIds, perm, reachableProjectIds, wide } from './access';
 import { MktCampaign, MktEvent, MktExpense, MktProject, MktTicket, type MktExpenseDoc, type MktTicketDoc } from './model';
 import { logEvent } from './service';
@@ -403,7 +405,28 @@ export async function updateExpense(req: AuthedRequest, id: string, input: Updat
   return getExpense(req, id);
 }
 
-export async function expenseAction(req: AuthedRequest, id: string, input: MktExpenseActionInput) {
+/**
+ * F3 [FIN §6 ب, §11]: Finance's payments ledger changed for this expense. The first payment starts «قيد الصرف»; the
+ * one that covers the approved amount makes it «تم الصرف»; a partial payment, a reversal or a later correction only
+ * refreshes the read copies — the expense's own history is never rewritten.
+ */
+export async function expenseLedgerChanged(req: AuthedRequest, id: string, info: FinPaidInfo): Promise<void> {
+  const e = await MktExpense.findOne({ _id: id, deletedAt: null }).select('state projectId').lean();
+  if (!e) return;
+  if (!info.reversed && e.state === 'approved') await expenseAction(req, id, { action: 'start_payment' }, info);
+  if (!info.reversed && info.full && (e.state === 'approved' || e.state === 'paying')) {
+    await expenseAction(req, id, { action: 'mark_paid', paymentProofAttachmentId: info.last.proofAttachmentId ?? undefined }, info);
+    return;
+  }
+  await MktExpense.updateOne({ _id: id }, { $set: { 'finance.paidAmountHalalas': info.paidHalalas, ...(!info.reversed && info.last.proofAttachmentId ? { 'finance.paymentProofAttachmentId': info.last.proofAttachmentId } : {}) } });
+  await recordAudit(actorFrom(req), { action: 'update', resource: 'marketing.expenses', resourceId: id, after: { paidAmountHalalas: info.paidHalalas, ledgerRow: info.last.number, reversed: info.reversed } });
+}
+
+/**
+ * `ledger` is given only by Finance's payments ledger (F3): the payment is already a ledger row and this record moves
+ * its own state and refreshes its read copies [FIN §6 ب, §11; DECISIONS §29 Q8].
+ */
+export async function expenseAction(req: AuthedRequest, id: string, input: MktExpenseActionInput, ledger?: FinPaidInfo) {
   const e = await loadExpense(req, id);
   const me = req.auth.user;
   const now = new Date();
@@ -412,6 +435,15 @@ export async function expenseAction(req: AuthedRequest, id: string, input: MktEx
   const rel = await relationsFor(req, 'expense', e);
   const isFinance = rel.includes('finance_staff');
   if ((input.approvedAmountHalalas || input.paidAmountHalalas || input.paymentProofAttachmentId) && !isFinance) throw forbidden('الأرقام المالية يدخلها قسم المالية فقط');
+  // F3: «تم الصرف» on this page is a door into Finance's payments ledger — every payment is one ledger row, checked by
+  // the same rules (the approver never pays, nothing beyond the approved amount, the proof), whichever page asked.
+  if (input.action === 'mark_paid' && !ledger && e.state === 'paying' && isFinance) {
+    const approved = e.finance?.approvedAmountHalalas ?? e.amountHalalas;
+    if (input.paidAmountHalalas && input.paidAmountHalalas > approved) throw badRequest('المبلغ المصروف لا يتجاوز المبلغ المعتمد', [{ path: 'paidAmountHalalas', message: 'أكبر من المعتمد' }]);
+    if (!input.paymentProofAttachmentId) throw badRequest('إثبات الدفع مطلوب', [{ path: 'paymentProofAttachmentId', message: 'أرفق إثبات الدفع' }]);
+    await recordSourcePayment(req, 'mkt_expense', id, { amountHalalas: input.paidAmountHalalas, proofAttachmentId: input.paymentProofAttachmentId });
+    return getExpense(req, id);
+  }
   switch (input.action) {
     case 'submit':
       Object.assign(set, { submittedByUserId: me._id, submittedAt: now, 'finance.completionRequest': null });
@@ -434,10 +466,11 @@ export async function expenseAction(req: AuthedRequest, id: string, input: MktEx
       break;
     case 'mark_paid': {
       const approved = e.finance?.approvedAmountHalalas ?? e.amountHalalas;
-      const paid = input.paidAmountHalalas ?? approved;
+      // The paid amount and date are read copies of the ledger (golden rule 5).
+      const paid = ledger?.paidHalalas ?? input.paidAmountHalalas ?? approved;
       if (paid > approved) throw badRequest('المبلغ المصروف لا يتجاوز المبلغ المعتمد', [{ path: 'paidAmountHalalas', message: 'أكبر من المعتمد' }]);
       payload.paymentProofAttachmentId = input.paymentProofAttachmentId;
-      Object.assign(set, { 'finance.paidAmountHalalas': paid, 'finance.paidAt': now, 'finance.paidByUserId': me._id, 'finance.paidByName': me.displayNameAr, 'finance.paymentProofAttachmentId': input.paymentProofAttachmentId });
+      Object.assign(set, { 'finance.paidAmountHalalas': paid, 'finance.paidAt': ledger ? new Date(`${ledger.last.paidAt}T12:00:00+03:00`) : now, 'finance.paidByUserId': me._id, 'finance.paidByName': me.displayNameAr, 'finance.paymentProofAttachmentId': input.paymentProofAttachmentId });
       break;
     }
   }

@@ -11,6 +11,7 @@ import { StageLog } from '../../core/workflow/model';
 import type { FinSourceDetail, FinSourcePort, FinSourceRow } from '../finance/ports';
 import { Employee } from './model';
 import { Offboarding, OffboardingEvent } from './offboarding.model';
+import * as eos from './offboarding.service';
 import { PayrollRun } from './payroll.model';
 import * as payroll from './payroll.service';
 import { HrRequest, HrRequestAction } from './requests.model';
@@ -37,7 +38,7 @@ const RUN_ACTIONS = ['finance_approve', 'finance_return'];
 type Run = InstanceType<typeof PayrollRun>;
 
 function runRow(run: Run | (Record<string, unknown> & { _id: unknown })): FinSourceRow {
-  const r = run as unknown as { _id: unknown; number: string; period: string; state: PayrollRunState; preparedBy?: unknown; submittedBy?: unknown; approvedBy?: unknown; approvedAt?: Date; finance?: { decision?: string; by?: unknown; at?: Date }; totals?: { employeeCount?: number; netHalalas?: number }; createdAt: Date; updatedAt: Date };
+  const r = run as unknown as { _id: unknown; number: string; period: string; state: PayrollRunState; preparedBy?: unknown; submittedBy?: unknown; approvedBy?: unknown; approvedAt?: Date; finance?: { decision?: string; by?: unknown; at?: Date; paidAt?: Date; paidBy?: unknown; paymentRef?: string; proofAttachmentId?: unknown }; totals?: { employeeCount?: number; netHalalas?: number }; createdAt: Date; updatedAt: Date };
   const net = r.totals?.netHalalas ?? 0;
   return {
     sourceType: 'hr_payroll_run',
@@ -56,7 +57,8 @@ function runRow(run: Run | (Record<string, unknown> & { _id: unknown })): FinSou
     creatorUserIds: strs([r.preparedBy, r.submittedBy, r.approvedBy]),
     figuresFrom: 'source',
     decision: r.finance?.decision ? { decision: r.finance.decision, byUserId: r.finance.by ? String(r.finance.by) : null, at: r.finance.at ?? null, approvedHalalas: r.finance.decision === 'approved' ? net : null } : null,
-    paidHalalas: r.state === 'paid' || r.state === 'closed' ? net : 0,
+    // What the payroll page recorded as paid before the ledger existed (F3) — adopted once.
+    sourcePayment: r.state === 'paid' || r.state === 'closed' ? { amountHalalas: net, paidAt: r.finance?.paidAt ?? null, byUserId: r.finance?.paidBy ? String(r.finance.paidBy) : null, reference: r.finance?.paymentRef ?? '', proofAttachmentId: r.finance?.proofAttachmentId ? String(r.finance.proofAttachmentId) : null } : null,
     updatedAt: r.updatedAt,
   };
 }
@@ -106,10 +108,20 @@ export const hrPayrollFinancePort: FinSourcePort = {
     if (!run) throw notFound('المسير غير موجود');
     await payroll.transitionRun(run, input.action, { user: req.auth.user, actor: actorFrom(req), reason: input.reason });
   },
+  // F3 [HR §3.6.7, FIN §6 ب]: the ledger covers the run's net — the run becomes «تم الصرف» with read copies of the
+  // payment; a later correction in the ledger refreshes those copies only.
+  async paid(req, id, info) {
+    if (info.reversed || !info.full) return;
+    const run = await PayrollRun.findOne({ _id: id, deletedAt: null });
+    if (!run) return;
+    const payment = { paidAt: new Date(`${info.last.paidAt}T12:00:00+03:00`), paymentRef: info.last.reference || undefined, proofAttachmentId: info.last.proofAttachmentId ?? undefined };
+    if (run.state === 'finance_approved') await payroll.transitionRun(run, 'record_payment', { user: req.auth.user, actor: actorFrom(req), payment });
+    else if (run.state === 'paid') await PayrollRun.updateOne({ _id: run._id }, { $set: { 'finance.paidAt': payment.paidAt, 'finance.paidBy': req.auth.user._id, 'finance.paymentRef': payment.paymentRef, 'finance.proofAttachmentId': payment.proofAttachmentId } });
+  },
 };
 
 // ---- Final settlements [HR §3.10] -------------------------------------------------------------------------
-type Settlement = { state: SettlementState; netHalalas?: number; earningsHalalas?: number; deductionsHalalas?: number; dueAt?: Date; computedBy?: unknown; approvedBy?: unknown; approvedAt?: Date; sentToFinanceAt?: Date; lines?: { labelAr?: string; amountHalalas: number; kind: string }[]; finance?: { paidAt?: Date; paymentRef?: string; proofAttachmentId?: unknown } };
+type Settlement = { state: SettlementState; netHalalas?: number; earningsHalalas?: number; deductionsHalalas?: number; dueAt?: Date; computedBy?: unknown; approvedBy?: unknown; approvedAt?: Date; sentToFinanceAt?: Date; lines?: { labelAr?: string; amountHalalas: number; kind: string }[]; finance?: { paidAt?: Date; paidBy?: unknown; paymentRef?: string; proofAttachmentId?: unknown } };
 type Off = { _id: unknown; number: string; employeeId: unknown; lastWorkingDay: string; reason: string; settlement?: Settlement; createdAt: Date; updatedAt: Date };
 
 async function settlementRows(docs: Off[]): Promise<FinSourceRow[]> {
@@ -137,7 +149,7 @@ async function settlementRows(docs: Off[]): Promise<FinSourceRow[]> {
       figuresFrom: 'source',
       // The settlement is approved by HR (DECISIONS §22); Finance pays it.
       decision: { decision: 'approved', byUserId: s.approvedBy ? String(s.approvedBy) : null, at: s.approvedAt ?? null, approvedHalalas: net },
-      paidHalalas: s.state === 'paid' ? net : 0,
+      sourcePayment: s.state === 'paid' ? { amountHalalas: net, paidAt: s.finance?.paidAt ?? null, byUserId: s.finance?.paidBy ? String(s.finance.paidBy) : null, reference: s.finance?.paymentRef ?? '', proofAttachmentId: s.finance?.proofAttachmentId ? String(s.finance.proofAttachmentId) : null } : null,
       updatedAt: o.updatedAt,
     };
   });
@@ -182,7 +194,16 @@ export const hrSettlementFinancePort: FinSourcePort = {
     };
   },
   async act() {
-    throw forbidden('المخالصة معتمدة من الموارد البشرية؛ يُسجَّل سدادها من صفحة المخالصات النهائية');
+    throw forbidden('المخالصة معتمدة من الموارد البشرية؛ يُسجَّل سدادها من سجل المدفوعات');
+  },
+  // The employee and HR read the proof on the offboarding record, as before [HR §3.10].
+  proofOwnerType: 'offboarding',
+  // F3: the ledger covers the settlement — it becomes «مدفوعة» and the employee is told.
+  async paid(req, id, info) {
+    if (info.reversed || !info.full) return;
+    const o = await Offboarding.findOne({ _id: id, deletedAt: null });
+    if (!o || o.settlement?.state !== 'at_finance') return;
+    await eos.recordSettlementPayment(o, { paidAt: info.last.paidAt, paymentRef: info.last.reference || undefined, proofAttachmentId: info.last.proofAttachmentId ?? undefined }, req.auth.user, actorFrom(req));
   },
 };
 

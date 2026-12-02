@@ -896,7 +896,7 @@ describe('H3b §3.10 — end of service: reasons, gates, notice, resignation, se
     // Finance: the staff records the payment; HR cannot; the employee is told.
     expect((await api(hro).post(`/finance/settlements/${r.body._id}/pay`, { action: 'record_payment', paidAt: today(), paymentRef: 'TRF-1' })).status).toBe(403);
     expect((await api(fs).get('/finance/settlements')).body.items).toHaveLength(1);
-    const paid = await api(fm).post(`/finance/settlements/${r.body._id}/pay`, { action: 'record_payment', paidAt: today(), paymentRef: 'TRF-1' });
+    const paid = await api(fm).post(`/finance/settlements/${r.body._id}/pay`, { action: 'record_payment', paidAt: today(), paymentRef: 'TRF-1', proofAttachmentId: await upload(fm, 'transfer.pdf') });
     expect(paid.status, JSON.stringify(paid.body)).toBe(200);
     expect(paid.body.settlement.state).toBe('paid');
     expect((await api(fs).get('/finance/settlements')).body.items).toHaveLength(0);

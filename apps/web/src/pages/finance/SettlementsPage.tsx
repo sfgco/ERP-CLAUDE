@@ -79,14 +79,14 @@ export function SettlementsPage() {
           <Field label={t('offboarding.paymentRef')}>
             <Input dir="ltr" value={ref} onChange={(e) => setRef(e.target.value)} />
           </Field>
-          <Field label={t('offboarding.proof')}>
+          <Field label={t('offboarding.proof')} required>
             <FileUploader onUploaded={(a) => setProof(a.attachmentId)} />
           </Field>
           <Field label={t('hr.notes')}>
             <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
           <div className="flex justify-end">
-            <Button type="submit" loading={pay.isPending}>
+            <Button type="submit" loading={pay.isPending} disabled={!proof}>
               {t('offboarding.recordPayment')}
             </Button>
           </div>

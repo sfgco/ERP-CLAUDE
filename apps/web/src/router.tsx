@@ -141,6 +141,7 @@ import { FinPartiesPage, FinPartyPage } from './pages/finance/PartiesPages';
 import { FinSettingsPage } from './pages/finance/SettingsPage';
 import { FinInboxPage } from './pages/finance/InboxPage';
 import { FinReviewPage } from './pages/finance/ReviewPage';
+import { FinCustodiesPage, FinCustodyPage, FinExpensesPage, FinPayablesPage, FinPaymentsPage } from './pages/finance/PaymentsPages';
 
 export const router = createBrowserRouter([
   {
@@ -331,6 +332,11 @@ export const router = createBrowserRouter([
               // Finance F2 [FIN §5, §11, §14.3]: the inbox over every source and the file of one record — Finance and the executive (the API decides).
               { path: '/finance/inbox', element: <FinInboxPage /> },
               { path: '/finance/review/:sourceType/:id', element: <FinReviewPage /> },
+              { path: '/finance/expenses', element: <FinExpensesPage /> },
+              { path: '/finance/payables', element: <FinPayablesPage /> },
+              { path: '/finance/payments', element: <FinPaymentsPage /> },
+              { path: '/finance/custodies', element: <FinCustodiesPage /> },
+              { path: '/finance/custodies/:id', element: <FinCustodyPage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

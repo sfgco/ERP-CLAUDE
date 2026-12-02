@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { hrDashboardDrills, hrDrillApi, HR_REQUEST_AGE_BUCKETS, type HrDrill, type HrRequestAgeBucket } from '@eayni/shared';
 import { auth, loginAs, makeUser, testApp } from '../../test/helpers';
+import { upload } from '../../test/salesFixtures';
 import { setSetting } from '../../core/settings/service';
 import { SYSTEM_ACTOR } from '../../core/http/context';
 import { riyadhDate } from '../../core/dates/businessDays';
@@ -398,7 +399,7 @@ describe('H4 — integration with the other modules [HR §7.1, §8 المرحل�
     expect((await sendTo(t.abdulaziz, `/finance/payroll/${runId}/transition`, { transition: 'finance_approve' })).body.state).toBe('finance_approved');
     expect((await sendTo(t.abdulaziz, `/finance/payroll/${runId}/transition`, { transition: 'record_payment', paidAt: new Date().toISOString(), paymentRef: 'TRF-1' })).status).toBe(403);
     expect(await Payslip.countDocuments({ runId, visibleToEmployeeAt: { $ne: null } })).toBe(0);
-    const paid = await sendTo(t.shahad, `/finance/payroll/${runId}/transition`, { transition: 'record_payment', paidAt: new Date().toISOString(), paymentRef: 'TRF-1' });
+    const paid = await sendTo(t.shahad, `/finance/payroll/${runId}/transition`, { transition: 'record_payment', paidAt: new Date().toISOString(), paymentRef: 'TRF-1', proofAttachmentId: await upload(t.shahad, 'transfer.pdf') });
     expect(paid.body.state, JSON.stringify(paid.body)).toBe('paid');
     expect(await Outbox.countDocuments({ type: 'hr.payroll.paid', aggregateId: runId })).toBe(1);
 

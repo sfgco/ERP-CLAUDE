@@ -11,8 +11,10 @@ import { FinDelegate, FinRequest } from './modules/finance/requests.model';
 import { ensureDepartmentCostCentres, nameDelegate } from './modules/finance/lists.service';
 import { actRequest, createRequest } from './modules/finance/requests.service';
 import { FinCase } from './modules/finance/cases.model';
-import { actOnCase, saveFigures, syncCases } from './modules/finance/cases.service';
+import { actOnCase, saveFigures, syncCases, syncOne } from './modules/finance/cases.service';
 import { createStatement, sendStatement } from './modules/finance/statements.service';
+import { FinCustody, FinPayment } from './modules/finance/payments.model';
+import { recordPayment, reversePayment } from './modules/finance/payments.service';
 
 /**
  * Finance sample data, slice F1 [FIN §3–§5, §8; DECISIONS §29]. Every supplier, registration number, VAT number, IBAN,
@@ -27,6 +29,11 @@ import { createStatement, sendStatement } from './modules/finance/statements.ser
  * manager's approval, one is back with Operations as «يحتاج استكمال», one is approved, one rejected with its reason, one
  * is under review with Finance's figures; the rest stay «مرسل للمالية». The thin stages of the other departments appear
  * in the inbox from their own sample data.
+ *
+ * Slice F3 [FIN §6, §13; DECISIONS §29 Q8, Q13] pays some of them through the ledger — the Finance employee pays what
+ * the Finance manager approved: a subscription paid in part after one payment recorded by mistake was reversed; a
+ * «عهدة» handed over and an Operations invoice settled from it; an approved invoice past its due date; and one paid in
+ * full and closed. No paying account, ceiling, deadline or alert day is seeded: those are the owner's.
  */
 async function reqOf(u: InstanceType<typeof User>): Promise<AuthedRequest> {
   const deptId = u.departmentId ? String(u.departmentId) : undefined;
@@ -42,7 +49,7 @@ const day = (offset: number) => new Date(Date.now() + 3 * 3600_000 + offset * 86
 
 export async function seedFinance(): Promise<Record<string, number>> {
   const centres = await ensureDepartmentCostCentres();
-  if (await FinRequest.exists({})) return { centres, requests: 0, reviewed: await seedFinanceReview() };
+  if (await FinRequest.exists({})) return { centres, requests: 0, reviewed: await seedFinanceReview(), paid: await seedFinancePayments() };
   const byEmail = (n: string) => User.findOne({ email: `${n}@eayni.local`, status: 'active' });
   const [khalid, fahad, hind, abdulaziz, shahad] = await Promise.all(['khalid', 'fahad', 'hind', 'abdulaziz', 'shahad'].map(byEmail));
   const [ops, marketing] = await Promise.all([Department.findOne({ code: 'ops' }), Department.findOne({ code: 'marketing' })]);
@@ -120,7 +127,7 @@ export async function seedFinance(): Promise<Record<string, number>> {
   await sendStatement(asHind, monthly._id, {});
   await createStatement(asFahad, { departmentId: String(ops._id), periodType: 'weekly', date: day(-1) });
 
-  return { centres, parties: 3, bankChanges, delegates: 1, requests: await FinRequest.countDocuments({}), statements: 2, reviewed: await seedFinanceReview() };
+  return { centres, parties: 3, bankChanges, delegates: 1, requests: await FinRequest.countDocuments({}), statements: 2, reviewed: await seedFinanceReview(), paid: await seedFinancePayments() };
 }
 
 /**
@@ -186,6 +193,90 @@ async function seedFinanceReview(): Promise<number> {
       await step(asAziz, made._id, 'reject', 'الفاتورة لا تخص الجمعية — بيانات تجريبية');
       n++;
     }
+  }
+  return n;
+}
+
+/**
+ * F3: payments, custody and dues over the sample requests, through the services the pages use — so the ledger, the
+ * segregation of duties (abdulaziz approves, shahad pays) and the custody balance are real in the sample data. Runs
+ * once: a database seeded by F1 or F2 gets these steps on its existing requests.
+ */
+async function seedFinancePayments(): Promise<number> {
+  // A database seeded before the ledger existed: a file that shows a paid amount with no payment date has no ledger
+  // row yet — read it again from its source, which adopts the source's own payment once.
+  for (const c of await FinCase.find({ paidHalalas: { $gt: 0 }, lastPaidAt: null }).select('sourceType sourceId').lean()) await syncOne(c.sourceType as never, c.sourceId);
+  if ((await FinPayment.exists({ sourceType: 'fin_request' })) || (await FinCustody.exists({}))) return 0;
+  const byEmail = (n: string) => User.findOne({ email: `${n}@eayni.local`, status: 'active' });
+  const [khalid, hind, abdulaziz, shahad] = await Promise.all(['khalid', 'hind', 'abdulaziz', 'shahad'].map(byEmail));
+  if (!khalid || !hind || !abdulaziz || !shahad) return 0;
+  const [asKhalid, asHind, asAziz, asShahad] = await Promise.all([khalid, hind, abdulaziz, shahad].map(reqOf));
+  await syncCases();
+  let files = 0;
+  const file = async (u: InstanceType<typeof User>, name: string) =>
+    String((await Attachment.create({ key: `seed/finance-f3-${Date.now()}-${++files}.pdf`, originalName: name, mimeType: 'application/pdf', size: 4096, status: 'uploaded', uploadedBy: u._id, uploadedAt: new Date() }))._id);
+  const step = (who: AuthedRequest, id: string, action: string, reason?: string) => actOnCase(who, 'fin_request', id, { action, reason, values: {} } as never);
+  const figures = (id: string, expenseTypeCode: string, taxCategory: string, net: number, vat: number) => saveFigures(asShahad, 'fin_request', id, { lines: [{ expenseTypeCode, taxCategory, vatRecoverable: true, netHalalas: net, vatHalalas: vat }] } as never);
+  /** Reviewed by the Finance employee and approved by the Finance manager. */
+  const approve = async (id: string, expenseTypeCode: string, taxCategory: string, net: number, vat: number) => {
+    await step(asShahad, id, 'start_review');
+    await figures(id, expenseTypeCode, taxCategory, net, vat);
+    await step(asShahad, id, 'submit_for_approval');
+    await step(asAziz, id, 'approve');
+  };
+  const pay = async (id: string, amountHalalas: number, method: string, reference: string, note?: string) =>
+    (await recordPayment(asShahad, 'fin_request', id, { amountHalalas, paidAt: day(0), method, reference, proofAttachmentId: await file(shahad, 'إثبات-دفع-تجريبي.pdf'), ...(note ? { note } : {}) } as never)).payment as { _id: unknown };
+  const sent = async (who: AuthedRequest, u: InstanceType<typeof User>, extra: Record<string, unknown>) => {
+    const made = (await createRequest(who, { typeCode: 'supplier_invoice', priority: 'normal', attachments: [{ attachmentId: await file(u, 'فاتورة-تجريبية.pdf'), kind: 'invoice' }], ...extra } as never)) as { _id: string };
+    await actRequest(who, made._id, { action: 'send' } as never);
+    return made._id;
+  };
+  const party = async (crNumber: string) => {
+    const p = await Party.findOne({ crNumber }).select('_id').lean();
+    return p ? String(p._id) : null;
+  };
+  const [fuel, maintenance, printing] = await Promise.all([party('1010000901'), party('1010000902'), party('1010000903')]);
+  let n = 0;
+
+  // مدفوع جزئياً — last month's printing subscription: a payment recorded by mistake is reversed, then half is paid.
+  const print1 = await FinRequest.findOne({ supplierInvoiceNumber: 'TST-4101', deletedAt: null, state: { $in: ['approved', 'awaiting_payment'] } }).select('_id').lean();
+  const print1Case = print1 ? await FinCase.findOne({ sourceType: 'fin_request', sourceId: String(print1._id) }).select('approvedHalalas').lean() : null;
+  if (print1 && print1Case?.approvedHalalas) {
+    const half = Math.floor(print1Case.approvedHalalas / 2);
+    const wrong = await pay(String(print1._id), print1Case.approvedHalalas, 'bank_transfer', 'TRF-TEST-0001');
+    await reversePayment(asShahad, String(wrong._id), 'سُجّل المبلغ كاملاً والتحويل كان لنصفه — بيانات تجريبية');
+    await pay(String(print1._id), half, 'bank_transfer', 'TRF-TEST-0002', 'الدفعة الأولى — بيانات تجريبية');
+    n++;
+  }
+
+  // «عهدة» (Q13): approved, handed over in cash — the custody opens; an Operations invoice is then settled from it.
+  const custodyRequest = await FinRequest.findOne({ typeCode: 'custody', deletedAt: null, state: 'sent' }).select('_id claimed').lean();
+  if (custodyRequest?.claimed?.totalHalalas) {
+    const id = String(custodyRequest._id);
+    await approve(id, 'operational', 'out_of_scope', custodyRequest.claimed.totalHalalas, 0);
+    await pay(id, custodyRequest.claimed.totalHalalas, 'cash', '', 'سُلّمت نقداً للموظف — بيانات تجريبية');
+    const custody = await FinCustody.findOne({ requestId: custodyRequest._id }).select('_id').lean();
+    if (custody && maintenance) {
+      const settled = await sent(asKhalid, khalid, { supplier: { partyId: maintenance }, supplierInvoiceNumber: 'TST-2050', invoiceDate: day(-1), dueDate: day(10), custodyId: String(custody._id), description: 'قطع غيار دُفعت من العهدة — فاتورة تجريبية', netHalalas: 80_000, vatRateBp: 1500, vatHalalas: 12_000, totalHalalas: 92_000 });
+      await approve(settled, 'maintenance', 'standard', 80_000, 12_000);
+    }
+    n++;
+  }
+
+  // متأخر — approved and not paid, past its due date: it leads «المستحقات».
+  if (fuel && !(await FinRequest.exists({ supplierInvoiceNumber: 'TST-1000' }))) {
+    const late = await sent(asKhalid, khalid, { supplier: { partyId: fuel }, supplierInvoiceNumber: 'TST-1000', invoiceDate: day(-40), dueDate: day(-6), description: 'وقود الشهر الماضي — فاتورة تجريبية متأخرة', netHalalas: 200_000, vatRateBp: 1500, vatHalalas: 30_000, totalHalalas: 230_000 });
+    await approve(late, 'operational', 'standard', 200_000, 30_000);
+    n++;
+  }
+
+  // مغلق — paid in full by card and closed: nothing on it changes any more.
+  if (printing && !(await FinRequest.exists({ supplierInvoiceNumber: 'TST-4090' }))) {
+    const done = await sent(asHind, hind, { supplier: { partyId: printing }, supplierInvoiceNumber: 'TST-4090', invoiceDate: day(-30), dueDate: day(-9), description: 'مطبوعات فعالية سابقة — فاتورة تجريبية', netHalalas: 120_000, vatRateBp: 0, vatHalalas: 0, totalHalalas: 120_000 });
+    await approve(done, 'marketing', 'out_of_scope', 120_000, 0);
+    await pay(done, 120_000, 'card', 'CARD-TEST-0003');
+    await step(asShahad, done, 'close');
+    n++;
   }
   return n;
 }

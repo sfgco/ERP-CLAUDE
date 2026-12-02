@@ -9,6 +9,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { STATE_TONE, finError, sar, type FinCaseAction, type FinCaseFile, type FinCaseLine } from './_data';
 import { Money, MoneyInput, Row } from './_ui';
+import { PaymentsCard } from './PaymentsPages';
 
 type DraftLine = Omit<FinCaseLine, 'netHalalas' | 'vatHalalas'> & { netHalalas: number | null; vatHalalas: number | null };
 const problemsOf = (e: unknown) => (e instanceof ApiError && Array.isArray(e.details) ? (e.details as { message?: string }[]).map((d) => d.message ?? '').filter(Boolean) : []);
@@ -226,6 +227,8 @@ export function FinReviewPage() {
             <p className="text-sm text-slate-500">{c.finState === 'sent' ? t('fin.review.figuresAfterStart') : t('fin.review.noFigures')}</p>
           )}
         </Card>
+        {c.closedAt && <Alert kind="info">{t('fin.pay.closed', { at: formatDateTime(c.closedAt) })}</Alert>}
+        <PaymentsCard file={c} base={base} onChanged={refresh} />
         {c.completions.length > 0 && (
           <Card title={t('fin.review.completions')}>
             <CompletionList items={c.completions} />

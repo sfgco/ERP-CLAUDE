@@ -63,8 +63,18 @@ const finCaseSchema = new Schema(
     approvedHalalas: { type: Number, default: null },
     approvedByUserId: { type: oid },
     approvedAt: { type: Date },
-    /** Read copies of the payments ledger (F3). */
+    /** Read copy of the payments ledger (F3): payments less reversals. Changed only together with a ledger row. */
     paidHalalas: { type: Number, default: 0 },
+    lastPaidAt: { type: String, default: null },
+    /** «تُسدَّد من العهدة» (Q13): the custody this invoice is settled from, and what was settled when it was approved. */
+    custody: { custodyId: { type: oid, ref: 'FinCustody' }, number: String, settledHalalas: { type: Number, default: 0 } },
+    /** «المشروع أو العقد» of the source, as a label (the source keeps the link). */
+    projectLabel: { type: String, default: '' },
+    /** «نوع الطلب» of a department request (a custody is not an expense — Q13). */
+    requestTypeCode: { type: String, default: '' },
+    /** Due alerts already sent: the offsets told, and the one notice after the date passed [FIN §13]. */
+    dueAlertsSent: { type: [Number], default: [] },
+    overdueNotifiedAt: { type: Date, default: null },
     flags: { type: [String], default: [] },
     reviewDueAt: { type: Date, default: null },
     lateNotifiedAt: { type: Date, default: null },
@@ -75,6 +85,7 @@ const finCaseSchema = new Schema(
 finCaseSchema.index({ sourceType: 1, sourceId: 1 }, { unique: true });
 finCaseSchema.index({ finState: 1, receivedAt: -1 });
 finCaseSchema.index({ departmentCode: 1, receivedAt: -1 });
+finCaseSchema.index({ kind: 1, approvedAt: -1 });
 export type FinCaseDoc = InferSchemaType<typeof finCaseSchema>;
 export const FinCase = model('FinCase', finCaseSchema);
 

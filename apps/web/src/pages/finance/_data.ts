@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { FinActionDescriptor, FinAttachmentKind, FinCaseKind, FinExpenseType, FinInboxQueue, FinPriority, FinRequestState, FinRequestType, FinSourceType, FinStatementPeriod, FinStatementState, FinTaxCategory } from '@eayni/shared';
+import type { FinActionDescriptor, FinAttachmentKind, FinCaseKind, FinCustodyState, FinPaymentState, FinExpenseType, FinInboxQueue, FinPriority, FinRequestState, FinRequestType, FinSourceType, FinStatementPeriod, FinStatementState, FinTaxCategory } from '@eayni/shared';
 import { ApiError, get } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 
@@ -58,6 +58,7 @@ export interface FinRequestRow {
   projectRef: { type: string; typeAr: string; id: string; label: string } | null;
   costCentreId: string | null;
   costCentreAr: string;
+  custodyId?: string | null;
   priority: FinPriority;
   priorityAr: string;
   notes: string;
@@ -107,7 +108,27 @@ export interface FinRequestFull extends FinRequestRow {
   completions?: FinCompletionRow[];
   lateReason?: string;
   /** F2: what Finance decided, read-only for the department (golden rule 5). */
-  finance?: { reviewerName: string; totalHalalas: number | null; approvedHalalas: number | null; approvedAt: string | null; paidHalalas: number | null };
+  finance?: {
+    reviewerName: string;
+    totalHalalas: number | null;
+    approvedHalalas: number | null;
+    approvedAt: string | null;
+    paidHalalas: number | null;
+    /** F3: the payments of the request, read-only — amounts and dates; the proof stays with Finance. */
+    lastPaidAt?: string | null;
+    paymentState?: FinPaymentState | null;
+    payments?: { number: string; kind: 'payment' | 'reversal'; amountHalalas: number; paidAt: string; methodAr: string; reversed: boolean; reversesNumber: string }[];
+  };
+  /** F3 «تُسدَّد من العهدة» and the custody a «عهدة» request opened (Q13). */
+  custody?: FinCustodyCard | null;
+  openedCustody?: FinCustodyCard | null;
+}
+export interface FinCustodyCard {
+  _id: string;
+  number: string;
+  holderName: string;
+  balanceHalalas: number;
+  state?: string;
 }
 export interface FinCompletionRow {
   kind: 'request' | 'answer';
@@ -145,6 +166,9 @@ export interface FinCaseRow {
   requiredRoleAr: string;
   flags: string[];
   reviewDueAt: string | null;
+  /** F3: read copies of the payments ledger. */
+  paidHalalas?: number | null;
+  remainingHalalas?: number | null;
 }
 export interface FinCaseLine {
   expenseTypeCode: string;
@@ -172,6 +196,8 @@ export interface FinCaseFile extends FinCaseRow {
   events: { type: string; byName: string; at: string; note: string }[];
   actions: FinCaseAction[];
   can: { take: boolean; figures: boolean };
+  ledger: FinLedger;
+  closedAt: string | null;
   lists: { expenseTypes: FinExpenseType[]; taxCategories: FinTaxCategory[]; costCentres: CostCentre[] };
 }
 export interface FinInboxMeta {
@@ -314,3 +340,113 @@ export const qs = (params: Record<string, string | number | undefined | null>) =
     .join('&');
   return s ? `?${s}` : '';
 };
+
+// ---- F3: payments, the expense register, dues and custody [FIN §6] -----------------------------------------
+/** One row of the payments ledger: a payment, or the reversal of one. */
+export interface FinPaymentRow {
+  _id: string;
+  number: string;
+  kind: 'payment' | 'reversal';
+  sourceType: FinSourceType;
+  sourceTypeAr: string;
+  sourceId: string;
+  sourceNumber: string;
+  departmentCode: string;
+  departmentAr?: string;
+  payeeName: string;
+  supplierInvoiceNumber: string;
+  amountHalalas: number;
+  paidAt: string;
+  method: string;
+  methodAr: string;
+  reference: string;
+  payingAccountAr: string;
+  proofAttachmentId: string | null;
+  note: string;
+  adopted: boolean;
+  reverses: { number: string; reason: string } | null;
+  reversedBy: string | null;
+  byName: string;
+  at: string;
+}
+export interface FinLedger {
+  payments: FinPaymentRow[];
+  paymentState: FinPaymentState | null;
+  custody: { custodyId: string; number: string; settledHalalas: number } | null;
+  lastPaidAt: string | null;
+  canPay: boolean;
+  canReverse: boolean;
+  payBlockedAr: string;
+  payingAccounts: { code: string; labelAr: string }[];
+  proofRequired: boolean;
+}
+/** One row of «سجل المصروفات» and of «المستحقات»: an approved payable file. */
+export interface FinMoneyRow {
+  _id: string;
+  sourceType: FinSourceType;
+  sourceTypeAr: string;
+  sourceId: string;
+  number: string;
+  date: string | null;
+  expenseTypes: string[];
+  departmentCode: string;
+  departmentAr: string;
+  payeeName: string;
+  title: string;
+  supplierInvoiceNumber: string;
+  projectLabel: string;
+  approvedHalalas: number;
+  paidHalalas: number;
+  remainingHalalas: number;
+  paymentState: FinPaymentState;
+  paymentStateAr: string;
+  methods: string[];
+  proofAttachmentIds: string[];
+  fromCustody: string;
+  lastPaidAt: string | null;
+  dueDate: string | null;
+  overdue: boolean;
+  finState: FinRequestState;
+  finStateAr: string;
+}
+export interface FinMoneyTotals {
+  count: number;
+  approvedHalalas: number;
+  paidHalalas: number;
+  remainingHalalas: number;
+}
+export interface FinMoneyList {
+  items: FinMoneyRow[];
+  total: number;
+  totals: FinMoneyTotals;
+  sources: { code: FinSourceType; labelAr: string }[];
+  departments: { code: string; nameAr: string }[];
+  expenseTypes?: { code: string; nameAr: string }[];
+  cards?: { all: { count: number; remainingHalalas: number }; overdue: { count: number; remainingHalalas: number }; dueSoon: { count: number; remainingHalalas: number } };
+  dueSoonDays?: number | null;
+}
+export interface FinCustodyRow {
+  _id: string;
+  number: string;
+  requestId: string;
+  departmentAr: string;
+  holderName: string;
+  purpose: string;
+  amountHalalas: number;
+  settledHalalas: number;
+  returnedHalalas: number;
+  balanceHalalas: number;
+  state: FinCustodyState;
+  stateAr: string;
+  openedAt: string;
+  ageDays: number;
+  dueAt: string | null;
+  overdue: boolean;
+  settledAt: string | null;
+}
+export interface FinCustodyFull extends FinCustodyRow {
+  events: { type: string; amountHalalas: number; refNumber: string; refId: string; day: string; note: string; byName: string; at: string; proofAttachmentId: string | null }[];
+  can: { return: boolean };
+  proofRequired: boolean;
+}
+export const PAYMENT_TONE: Record<FinPaymentState, 'slate' | 'amber' | 'green'> = { unpaid: 'slate', partially_paid: 'amber', paid: 'green' };

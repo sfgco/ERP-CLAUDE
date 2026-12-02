@@ -189,6 +189,8 @@ export const finRequestInputSchema = z
     attachments: z.array(finAttachmentSchema).max(40).optional(),
     priority: z.enum(FIN_PRIORITIES).optional(),
     notes: text(2000).optional(),
+    /** F3 «تُسدَّد من العهدة» (Q13): the open custody of the department this invoice was paid from. */
+    custodyId: objectIdSchema.nullable().optional(),
   })
   .strict();
 export type FinRequestInput = z.infer<typeof finRequestInputSchema>;
@@ -297,7 +299,7 @@ export type FinCaseKind = (typeof FIN_CASE_KINDS)[number];
 export const FIN_CASE_KIND_AR: Record<FinCaseKind, string> = { payable: 'اعتماد وسداد', approval_only: 'اعتماد فقط' };
 
 /** What the reviewer is told about a file; computed by the server, never typed. */
-export const FIN_CASE_FLAGS = ['authority_unset', 'supplier_proposed', 'figures_differ', 'vat_on_unregistered_supplier', 'after_cutoff', 'duplicate_amount', 'review_late'] as const;
+export const FIN_CASE_FLAGS = ['authority_unset', 'supplier_proposed', 'figures_differ', 'vat_on_unregistered_supplier', 'after_cutoff', 'duplicate_amount', 'review_late', 'from_custody'] as const;
 export type FinCaseFlag = (typeof FIN_CASE_FLAGS)[number];
 export const FIN_CASE_FLAG_AR: Record<FinCaseFlag, string> = {
   authority_unset: 'حدود الاعتماد غير محددة',
@@ -307,6 +309,7 @@ export const FIN_CASE_FLAG_AR: Record<FinCaseFlag, string> = {
   after_cutoff: 'بعد موعد الإغلاق',
   duplicate_amount: 'المورد نفسه والمبلغ نفسه',
   review_late: 'تجاوز مدة المراجعة',
+  from_custody: 'تُسدَّد من العهدة',
 };
 
 /** A Finance step a source offers to the caller: `review` (return for completion…), `decision`, `payment`. */
@@ -394,6 +397,79 @@ export type FinCaseListQuery = z.infer<typeof finCaseListQuerySchema>;
 export const finCompletionAnswerSchema = z.object({ text: text(1000).min(2, 'اكتب ما تم استكماله'), attachments: z.array(finAttachmentSchema).max(20).default([]) }).strict();
 export type FinCompletionAnswerInput = z.infer<typeof finCompletionAnswerSchema>;
 export const finStatementOverviewQuerySchema = z.object({ month: z.string().regex(/^\d{4}-\d{2}$/, 'الشهر بصيغة YYYY-MM') });
+
+// ---- F3: payments, the expense register, dues and custody [FIN §6, §13; DECISIONS §29 Q8, Q13, Q15, Q17] ----
+/** «حالة الدفع» [FIN §6 أ] verbatim. */
+export const FIN_PAYMENT_STATES = ['unpaid', 'partially_paid', 'paid'] as const;
+export type FinPaymentState = (typeof FIN_PAYMENT_STATES)[number];
+export const FIN_PAYMENT_STATE_AR: Record<FinPaymentState, string> = { unpaid: 'غير مدفوع', partially_paid: 'مدفوع جزئياً', paid: 'مدفوع' };
+/** «طريقة الدفع» [FIN §6 أ] verbatim — the platform's four methods. */
+export const FIN_PAYMENT_METHODS = ['bank_transfer', 'card', 'cash', 'other'] as const;
+export type FinPaymentMethod = (typeof FIN_PAYMENT_METHODS)[number];
+export const FIN_PAYMENT_METHOD_AR: Record<FinPaymentMethod, string> = { bank_transfer: 'تحويل بنكي', card: 'بطاقة', cash: 'نقدي', other: 'أخرى' };
+export const finPaymentState = (approvedHalalas: number | null | undefined, paidHalalas: number | null | undefined): FinPaymentState =>
+  !paidHalalas ? 'unpaid' : typeof approvedHalalas === 'number' && paidHalalas >= approvedHalalas ? 'paid' : 'partially_paid';
+
+/** One payment [FIN §6 ب]: «تاريخ السداد الفعلي», «إثبات التحويل». A partial payment is its own row (Q8). */
+export const finPaymentInputSchema = z
+  .object({
+    amountHalalas: z.number().int().min(1),
+    paidAt: isoDateSchema,
+    method: z.enum(FIN_PAYMENT_METHODS),
+    /** «رقم العملية». */
+    reference: text(120).optional(),
+    /** One of `finance.payingAccounts` — a label, never an IBAN (Q8). */
+    payingAccountCode: code.optional(),
+    proofAttachmentId: objectIdSchema.optional(),
+    note: text(1000).optional(),
+  })
+  .strict();
+export type FinPaymentInput = z.infer<typeof finPaymentInputSchema>;
+export const finPaymentReverseSchema = z.object({ reason: text(500).min(2) }).strict();
+
+export const finPaymentListQuerySchema = paginationSchema.extend({
+  source: z.enum(FIN_SOURCE_TYPES).optional(),
+  department: code.optional(),
+  method: z.enum(FIN_PAYMENT_METHODS).optional(),
+  from: isoDateSchema.optional(),
+  to: isoDateSchema.optional(),
+  /** «البحث حسب المورد أو رقم الفاتورة أو القسم» [FIN §6 ب]. */
+  q: text(120).optional(),
+});
+export type FinPaymentListQuery = z.infer<typeof finPaymentListQuerySchema>;
+
+/** «سجل المصروفات» [FIN §6 أ]: a view over the approved payable files — an expense carries its request's number (Q15). */
+export const finExpenseListQuerySchema = paginationSchema.extend({
+  expenseType: code.optional(),
+  department: code.optional(),
+  source: z.enum(FIN_SOURCE_TYPES).optional(),
+  paymentState: z.enum(FIN_PAYMENT_STATES).optional(),
+  partyId: objectIdSchema.optional(),
+  from: isoDateSchema.optional(),
+  to: isoDateSchema.optional(),
+  q: text(120).optional(),
+});
+export type FinExpenseListQuery = z.infer<typeof finExpenseListQuerySchema>;
+
+/** «المدفوعات والمستحقات» [FIN §6 ب]: what is approved and not fully paid. */
+export const FIN_DUE_VIEWS = ['all', 'overdue', 'due_soon'] as const;
+export const finDuesQuerySchema = paginationSchema.extend({
+  view: z.enum(FIN_DUE_VIEWS).optional(),
+  department: code.optional(),
+  source: z.enum(FIN_SOURCE_TYPES).optional(),
+  q: text(120).optional(),
+});
+export type FinDuesQuery = z.infer<typeof finDuesQuerySchema>;
+
+/** «عهدة» (Q13): money handed to an employee, not yet an expense. */
+export const FIN_CUSTODY_STATES = ['open', 'settled'] as const;
+export type FinCustodyState = (typeof FIN_CUSTODY_STATES)[number];
+export const FIN_CUSTODY_STATE_AR: Record<FinCustodyState, string> = { open: 'مفتوحة', settled: 'مسوّاة' };
+export const finCustodyListQuerySchema = paginationSchema.extend({ state: z.enum(FIN_CUSTODY_STATES).optional(), department: code.optional(), q: text(120).optional() });
+export type FinCustodyListQuery = z.infer<typeof finCustodyListQuerySchema>;
+/** «إرجاع المتبقي»: the employee hands back what was not spent. */
+export const finCustodyReturnSchema = z.object({ amountHalalas: z.number().int().min(1), returnedAt: isoDateSchema, proofAttachmentId: objectIdSchema.optional(), note: text(500).optional() }).strict();
+export type FinCustodyReturnInput = z.infer<typeof finCustodyReturnSchema>;
 
 // ---- Small helpers shared by the API and the web ---------------------------------------------------------
 /** A supplier invoice number as compared for duplicates: Arabic digits to Latin, spaces and separators dropped, upper case. */

@@ -36,8 +36,17 @@ export interface FinSourceRow {
   flags?: string[];
   /** The source's own record of the Finance decision, when it keeps one (who, when, the approved amount). */
   decision?: { decision: string; byUserId: string | null; at: Date | null; approvedHalalas: number | null } | null;
-  /** What the source says was paid (the thin stages that still record their own payment until the ledger takes over). */
-  paidHalalas?: number | null;
+  /**
+   * A payment the source recorded on its own page before the ledger existed (F3): adopted into the ledger once, as it
+   * was. From F3 on every payment is a ledger row first and the source's fields are its read copies.
+   */
+  sourcePayment?: { amountHalalas: number; paidAt: Date | null; byUserId: string | null; reference: string; proofAttachmentId: string | null } | null;
+  /** «المشروع أو العقد» as the source names it. */
+  projectLabel?: string;
+  /** «نوع الطلب» of a department request. */
+  requestTypeCode?: string;
+  /** «تُسدَّد من العهدة»: the custody the department named on the request (Q13). */
+  custodyId?: string | null;
   updatedAt: Date;
 }
 
@@ -55,6 +64,16 @@ export interface FinSourceDetail {
   extra: Record<string, unknown>;
 }
 
+export interface FinPaidInfo {
+  /** The ledger's total for this record now (payments less reversals) and the approved amount. */
+  paidHalalas: number;
+  approvedHalalas: number;
+  full: boolean;
+  /** The row just written was a reversal. */
+  reversed: boolean;
+  last: { number: string; amountHalalas: number; paidAt: string; method: string; reference: string; proofAttachmentId: string | null };
+}
+
 export interface FinSourcePort {
   sourceType: FinSourceType;
   /** Rows changed at or after `since` (or the given ids) that ever reached Finance. */
@@ -63,4 +82,14 @@ export interface FinSourcePort {
   detail(req: AuthedRequest, id: string): Promise<FinSourceDetail>;
   /** Apply one Finance step; refuses anything that is not a Finance step of this source. */
   act(req: AuthedRequest, id: string, input: { action: string; reason?: string; note?: string; values: Record<string, unknown> }): Promise<void>;
+  /**
+   * F3: the ledger changed — the source moves its own state and refreshes its read copies of the payment. Called after
+   * the ledger row is written; `full` when the ledger covers the approved amount.
+   */
+  paid?(req: AuthedRequest, id: string, info: FinPaidInfo): Promise<void>;
+  /**
+   * The owner type of a payment's proof when the source's own readers already see it on the source record (Marketing's
+   * expense, HR's settlement). Otherwise the proof belongs to the ledger row and is for the Finance roles.
+   */
+  proofOwnerType?: string;
 }

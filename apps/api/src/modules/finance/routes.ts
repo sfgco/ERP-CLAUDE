@@ -6,6 +6,13 @@ import {
   finCaseListQuerySchema,
   finCompletionAnswerSchema,
   finCostCentreInputSchema,
+  finCustodyListQuerySchema,
+  finCustodyReturnSchema,
+  finDuesQuerySchema,
+  finExpenseListQuerySchema,
+  finPaymentInputSchema,
+  finPaymentListQuerySchema,
+  finPaymentReverseSchema,
   finDelegateInputSchema,
   finRequestActionSchema,
   finRequestInputSchema,
@@ -23,6 +30,8 @@ import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
 import { requireAuth } from '../../core/auth/middleware';
 import * as cases from './cases.service';
+import * as custody from './custody.service';
+import * as payments from './payments.service';
 import * as lists from './lists.service';
 import * as requests from './requests.service';
 import * as review from './review.service';
@@ -62,6 +71,8 @@ r.get('/requests', ...authed, validate(finRequestListQuerySchema, 'query'), json
 r.post('/requests', ...authed, validate(finRequestInputSchema), json((req) => requests.createRequest(req, req.body), 201));
 r.get('/requests/suppliers', ...authed, validate(z.object({ q: z.string().trim().max(120).default('') }), 'query'), json((req) => requests.searchSuppliers(req, String(req.query.q ?? ''))));
 r.get('/requests/payee-employees', ...authed, validate(z.object({ departmentId: objectIdSchema }), 'query'), json((req) => requests.payeeEmployees(req, String(req.query.departmentId))));
+// F3: the open custodies a department may settle an invoice from (Q13).
+r.get('/requests/custodies', ...authed, validate(z.object({ departmentId: objectIdSchema }), 'query'), json((req) => custody.openCustodies(req, String(req.query.departmentId))));
 r.get('/requests/:id', ...authed, json((req) => requests.getRequest(req, req.params.id)));
 r.patch('/requests/:id', ...authed, validate(finRequestInputSchema), json((req) => requests.updateRequest(req, req.params.id, req.body)));
 r.delete('/requests/:id', ...authed, json((req) => requests.removeDraft(req, req.params.id)));
@@ -85,3 +96,13 @@ r.get('/cases/:sourceType/:sourceId', ...authed, json((req) => cases.getCase(req
 r.post('/cases/:sourceType/:sourceId/take', ...authed, json((req) => cases.takeCase(req, req.params.sourceType, req.params.sourceId)));
 r.put('/cases/:sourceType/:sourceId/figures', ...authed, validate(finCaseFiguresSchema), json((req) => cases.saveFigures(req, req.params.sourceType, req.params.sourceId, req.body)));
 r.post('/cases/:sourceType/:sourceId/actions', ...authed, validate(finCaseActionSchema), json((req) => cases.actOnCase(req, req.params.sourceType, req.params.sourceId, req.body)));
+
+// ---- F3: payments, the expense register, dues and custody [FIN §6, §13, §15 step 6; DECISIONS §29 Q8, Q13, Q15] ----
+r.post('/cases/:sourceType/:sourceId/payments', ...authed, validate(finPaymentInputSchema), json((req) => payments.recordPayment(req, req.params.sourceType, req.params.sourceId, req.body), 201));
+r.get('/payments', ...authed, validate(finPaymentListQuerySchema, 'query'), json((req) => payments.listPayments(req, req.query as never)));
+r.post('/payments/:id/reverse', ...authed, validate(finPaymentReverseSchema), json((req) => payments.reversePayment(req, req.params.id, req.body.reason), 201));
+r.get('/expenses', ...authed, validate(finExpenseListQuerySchema, 'query'), json((req) => payments.listExpenses(req, req.query as never)));
+r.get('/payables', ...authed, validate(finDuesQuerySchema, 'query'), json((req) => payments.listDues(req, req.query as never)));
+r.get('/custodies', ...authed, validate(finCustodyListQuerySchema, 'query'), json((req) => custody.listCustodies(req, req.query as never)));
+r.get('/custodies/:id', ...authed, json((req) => custody.getCustody(req, req.params.id)));
+r.post('/custodies/:id/return', ...authed, validate(finCustodyReturnSchema), json((req) => custody.returnCustody(req, req.params.id, req.body)));

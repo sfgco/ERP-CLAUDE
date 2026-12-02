@@ -15,6 +15,7 @@ import { Employee } from './model';
 import { employeeOfUser } from './service';
 import { AdvanceSchedule, PayrollAdjustment, PayrollRun, Payslip } from './payroll.model';
 import * as payroll from './payroll.service';
+import { recordSourcePayment } from '../finance/payments.service';
 
 export const payrollRouter = Router();
 export const payslipsRouter = Router();
@@ -232,6 +233,15 @@ financePayrollRouter.post(
   asyncHandler(async (req: AuthedRequest, res) => {
     const body = req.body as z.infer<typeof payrollRunTransitionSchema>;
     if (!['finance_approve', 'finance_return', 'record_payment'].includes(body.transition)) throw forbidden('هذه الخطوة من شاشة الموارد البشرية');
+    // F3 [FIN §6 ب; DECISIONS §29 Q8]: «تسجيل الصرف» is a door into Finance's payments ledger — one ledger row with
+    // its proof, by the ledger's rules; the run then moves through its own workflow with read copies of the payment.
+    if (body.transition === 'record_payment') {
+      const before = await runOrThrow(req.params.id);
+      if (!body.paidAt) throw badRequest('تاريخ الصرف مطلوب');
+      await recordSourcePayment(req, 'hr_payroll_run', String(before._id), { paidAt: body.paidAt, reference: body.paymentRef, proofAttachmentId: body.proofAttachmentId });
+      res.json(await runDetail(req, await runOrThrow(req.params.id), false));
+      return;
+    }
     const run = await payroll.transitionRun(await runOrThrow(req.params.id), body.transition, {
       user: req.auth.user,
       actor: actorFrom(req),

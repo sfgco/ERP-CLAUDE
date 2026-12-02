@@ -11,6 +11,8 @@ import { departmentNames, departmentSideUserIds, executiveUserIds, financeUserId
 import { assertFinanceStep, requiredApproval, type FinStep } from './authority';
 import { FinCase, FinCompletion } from './cases.model';
 import { logCaseEvent, syncOne } from './cases.service';
+import { CUSTODY_TYPE, assertCustodyCeiling, settleFromCustodyInSession } from './custody.service';
+import { moveRequestInSession } from './payments.service';
 import { FinRequest } from './requests.model';
 import { RECORD, applyAttachments, getRequest, load, relationsFor, sendProblems, side, supplierKeyOf } from './requests.service';
 import { refreshStatementState } from './statements.service';
@@ -21,10 +23,10 @@ import { FIN_REQUEST_WORKFLOW } from './workflows';
  * and its answer, sending to the approver, the decision. The request keeps its number, attachments and log (golden
  * rule 6); the request and Finance's file change in one transaction with the stage log, the audit row and the event.
  */
-export const FINANCE_STEPS = ['start_review', 'request_completion', 'submit_for_approval', 'return_to_review', 'approve', 'reject'] as const;
+export const FINANCE_STEPS = ['start_review', 'request_completion', 'submit_for_approval', 'return_to_review', 'approve', 'reject', 'close'] as const;
 export type FinanceStepCode = (typeof FINANCE_STEPS)[number];
-export const STEP_OF: Record<FinanceStepCode, FinStep> = { start_review: 'review', request_completion: 'review', submit_for_approval: 'review', return_to_review: 'review', approve: 'approve', reject: 'reject' };
-const EVENT: Partial<Record<FinanceStepCode, string>> = { request_completion: 'finance.request.needs_completion', approve: 'finance.request.approved', reject: 'finance.request.rejected' };
+export const STEP_OF: Record<FinanceStepCode, FinStep> = { start_review: 'review', request_completion: 'review', submit_for_approval: 'review', return_to_review: 'review', approve: 'approve', reject: 'reject', close: 'review' };
+const EVENT: Partial<Record<FinanceStepCode, string>> = { request_completion: 'finance.request.needs_completion', approve: 'finance.request.approved', reject: 'finance.request.rejected', close: 'finance.request.closed' };
 
 export async function financeStep(req: AuthedRequest, id: string, input: { action: string; reason?: string; note?: string }): Promise<void> {
   if (!(FINANCE_STEPS as readonly string[]).includes(input.action)) throw badRequest('إجراء غير معروف');
@@ -55,8 +57,12 @@ export async function financeStep(req: AuthedRequest, id: string, input: { actio
   }
   if (action === 'approve') {
     if (typeof total !== 'number') throw badRequest('لا تُعتمد فاتورة بلا أرقام المالية');
+    // «عهدة» (Q13): what one employee may hold has a ceiling — checked only while the owner has set it.
+    if (d.typeCode === CUSTODY_TYPE) await assertCustodyCeiling(d.payee?.employeeId, total);
     Object.assign(caseSet, { approvedHalalas: total, approvedByUserId: me._id, approvedAt: now });
   }
+  // «مغلق» [FIN §5]: a paid request is closed and archived; from then on nothing on it changes.
+  if (action === 'close') Object.assign(caseSet, { closedAt: now });
   if (action === 'approve' || action === 'reject' || action === 'return_to_review')
     step = { role: c.approval?.requiredRole || (r.financeManager ? 'finance_manager' : 'executive'), byUserId: me._id, byName: me.displayNameAr, at: now, decision: action === 'approve' ? 'approved' : action === 'reject' ? 'rejected' : 'returned', note: reason ?? input.note?.trim() ?? '' };
   // A rejected invoice frees its number: the department may raise it again, corrected [FIN §4].
@@ -81,6 +87,15 @@ export async function financeStep(req: AuthedRequest, id: string, input: { actio
     to = res.to as FinRequestState;
     // The file's mirror moves with the request, in the same transaction.
     await FinCase.updateOne({ _id: c._id }, { $set: { ...caseSet, state: to, stateAr: FIN_REQUEST_STATE_AR[to], finState: to }, ...(step ? { $push: { 'approval.steps': step } } : {}) }, { session });
+    // F3 [FIN §5, §6 ب]: an approved invoice waits for its payment — «بانتظار السداد» — unless the employee already
+    // paid it from a custody: then the custody's balance goes down and there is nothing left to pay (Q13).
+    if (action === 'approve' && typeof total === 'number') {
+      if (d.custodyId) {
+        const cu = await settleFromCustodyInSession(req, d.custodyId, { requestId: id, number: d.number, departmentId: d.departmentId }, total, session);
+        await FinCase.updateOne({ _id: c._id }, { $set: { custody: { custodyId: cu.custodyId, number: cu.number, settledHalalas: total } } }, { session });
+        to = (await moveRequestInSession(req, id, 'mark_paid', session, `تُسدَّد من العهدة ${cu.number}`)) ?? to;
+      } else to = (await moveRequestInSession(req, id, 'await_payment', session)) ?? to;
+    }
     if (action === 'request_completion') await FinCompletion.create([{ requestId: d._id, kind: 'request', text: reason ?? '', byUserId: me._id, byName: me.displayNameAr, at: now }], { session });
     await logRequestEvent(req, { requestId: d._id, type: action, note: reason }, session);
     await logCaseEvent(req, c._id, `step:${action}`, { note: reason ?? '' }, session);

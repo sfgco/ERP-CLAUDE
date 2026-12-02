@@ -239,6 +239,63 @@ export function FinRequestPage() {
               </Row>
             )}
             {r.finance.approvedAt && <Row label={t('fin.review.approvedAt')}>{formatDateTime(r.finance.approvedAt)}</Row>}
+            {r.finance.paymentState && (
+              <>
+                <Row label={t('fin.pay.state')}>{t(`fin.pay.states.${r.finance.paymentState}`)}</Row>
+                <Row label={t('fin.pay.paid')}>
+                  <Money halalas={r.finance.paidHalalas ?? 0} />
+                </Row>
+                <Row label={t('fin.pay.remaining')}>
+                  <Money halalas={Math.max(0, (r.finance.approvedHalalas ?? 0) - (r.finance.paidHalalas ?? 0))} strong />
+                </Row>
+              </>
+            )}
+            {r.finance.lastPaidAt && <Row label={t('fin.pay.lastPaidAt')}>{formatDate(r.finance.lastPaidAt)}</Row>}
+            {(r.finance.payments ?? []).length > 0 && (
+              <ul className="mt-2 space-y-1 text-sm">
+                {(r.finance.payments ?? []).map((p) => (
+                  <li key={p.number} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono" dir="ltr">
+                        {p.number}
+                      </span>
+                      <span className="text-xs text-slate-500">
+                        {formatDate(p.paidAt)}
+                        {p.methodAr && <> — {p.methodAr}</>}
+                      </span>
+                      {p.kind === 'reversal' && <Badge tone="red">{t('fin.pay.reversalOf', { number: p.reversesNumber })}</Badge>}
+                      {p.reversed && <Badge tone="amber">{t('fin.pay.reversedShort')}</Badge>}
+                    </span>
+                    <span className={p.kind === 'reversal' || p.reversed ? 'text-slate-400 line-through' : ''}>
+                      <Money halalas={p.amountHalalas} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        )}
+        {(r.custody || r.openedCustody) && (
+          <Card title={t('fin.custody.cardTitle')}>
+            {r.custody && (
+              <Row label={t('fin.fields.custody')}>
+                <Link className="text-brand-700 underline" to={`/finance/custodies/${r.custody._id}`}>
+                  <span dir="ltr">{r.custody.number}</span> — {r.custody.holderName}
+                </Link>
+              </Row>
+            )}
+            {r.openedCustody && (
+              <>
+                <Row label={t('fin.custody.opened')}>
+                  <Link className="text-brand-700 underline" to={`/finance/custodies/${r.openedCustody._id}`}>
+                    {t('fin.custody.open')}
+                  </Link>
+                </Row>
+                <Row label={t('fin.custody.balance')}>
+                  <Money halalas={r.openedCustody.balanceHalalas} strong />
+                </Row>
+              </>
+            )}
           </Card>
         )}
         {r.duplicateMatches.length > 0 && (

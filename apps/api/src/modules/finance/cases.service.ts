@@ -31,10 +31,12 @@ import { withTransaction } from '../../db';
 import { executiveUserIds, finReach, financeUserIds, hasRole, type FinReach } from './access';
 import { assertFinanceStep, requiredApproval, type AuthorityAnswer } from './authority';
 import { FinCase, FinCaseEvent, FinCompletion, FinSyncState, type FinCaseDoc } from './cases.model';
+import { adoptSourcePayment, ledgerFinState, paidOf, remainingOf } from './ledger';
 import { activeCostCentres } from './lists.service';
 import type { FinSourceDetail, FinSourceRow } from './ports';
 import { FinCostCentre } from './requests.model';
 import { linkSupplierInSession } from './requests.service';
+import { casePayments } from './payments.service';
 import { portOf } from './sources';
 
 /**
@@ -69,7 +71,7 @@ export async function upsertRows(rows: FinSourceRow[]): Promise<void> {
   if (!rows.length) return;
   const [holidays, slaDays] = await Promise.all([loadHolidaySet(), getSetting('finance.reviewSlaBusinessDays') as Promise<number | null>]);
   for (const row of rows) {
-    const existing = await FinCase.findOne({ sourceType: row.sourceType, sourceId: row.sourceId }).select('flags figures figuresFrom').lean();
+    const existing = await FinCase.findOne({ sourceType: row.sourceType, sourceId: row.sourceId }).select('flags figures figuresFrom approvedHalalas paidHalalas lastPaidAt custody').lean();
     const amount = row.figuresFrom === 'source' ? row.amountHalalas : (existing?.figures?.totalHalalas ?? row.amountHalalas);
     const authority = await requiredApproval(row.sourceType, amount, isOwnFinance(row));
     const flags = new Set<string>([...(row.flags ?? []), ...(existing?.flags ?? []).filter((f) => OWN_FLAGS.includes(f))]);
@@ -84,7 +86,6 @@ export async function upsertRows(rows: FinSourceRow[]): Promise<void> {
       title: row.title,
       state: row.state,
       stateAr: row.stateAr,
-      finState: row.finState,
       priority: row.priority ?? 'normal',
       receivedAt: row.receivedAt,
       sourceUpdatedAt: row.updatedAt,
@@ -94,6 +95,8 @@ export async function upsertRows(rows: FinSourceRow[]): Promise<void> {
       dueDate: row.dueDate ?? null,
       creatorUserIds: row.creatorUserIds,
       figuresFrom: row.figuresFrom,
+      projectLabel: row.projectLabel ?? '',
+      requestTypeCode: row.requestTypeCode ?? '',
       flags: [...flags],
       reviewDueAt,
       'approval.unset': authority.unset,
@@ -102,11 +105,14 @@ export async function upsertRows(rows: FinSourceRow[]): Promise<void> {
     // Figures Finance never types (payroll, settlement, advance, an approved quote) are the source's own totals.
     if (row.figuresFrom === 'source') Object.assign(mirror, { 'figures.netHalalas': row.amountHalalas, 'figures.vatHalalas': 0, 'figures.totalHalalas': row.amountHalalas });
     // A thin stage keeps its own record of the decision; the file reads it so it is the same on every page.
+    let approved = existing?.approvedHalalas ?? null;
     if (row.decision !== undefined) {
       const ok = row.decision?.decision === 'approved';
-      Object.assign(mirror, { approvedByUserId: ok ? row.decision?.byUserId : null, approvedAt: ok ? row.decision?.at : null, approvedHalalas: ok ? (row.decision?.approvedHalalas ?? existing?.figures?.totalHalalas ?? null) : null });
+      approved = ok ? (row.decision?.approvedHalalas ?? existing?.figures?.totalHalalas ?? null) : null;
+      Object.assign(mirror, { approvedByUserId: ok ? row.decision?.byUserId : null, approvedAt: ok ? row.decision?.at : null, approvedHalalas: approved });
     }
-    if (typeof row.paidHalalas === 'number') mirror.paidHalalas = row.paidHalalas;
+    // F3: once approved, the payments ledger says whether a payable file is «بانتظار السداد» or «مدفوع» [FIN §5, §6 ب].
+    mirror.finState = ledgerFinState(row.finState, row.kind, approved, existing ? paidOf(existing) : 0);
     if (!reviewDueAt) mirror.lateNotifiedAt = null;
     try {
       await FinCase.updateOne({ sourceType: row.sourceType, sourceId: row.sourceId }, { $set: mirror }, { upsert: true });
@@ -114,6 +120,13 @@ export async function upsertRows(rows: FinSourceRow[]): Promise<void> {
       // Two readers opening the same file at once: the unique index keeps one; the other retries as an update.
       if ((err as { code?: number }).code !== 11000) throw err;
       await FinCase.updateOne({ sourceType: row.sourceType, sourceId: row.sourceId }, { $set: mirror });
+    }
+    // A payment the source recorded before the ledger existed is adopted once, as it was (F3).
+    // No payment date on the file means no ledger row was ever written for it (a paid amount without one is a read
+    // copy from before the ledger): the source's own payment is adopted, and the ledger row becomes the truth.
+    if (row.sourcePayment && (!existing?.paidHalalas || !existing?.lastPaidAt)) {
+      const paid = await adoptSourcePayment(row);
+      if (paid !== null) await FinCase.updateOne({ sourceType: row.sourceType, sourceId: row.sourceId }, { $set: { finState: ledgerFinState(row.finState, row.kind, approved, paid + (existing?.custody?.settledHalalas ?? 0)) } });
     }
   }
 }
@@ -205,6 +218,8 @@ export async function caseCards(rows: Case[], r: FinReach, now = new Date()) {
       sourceAmountHalalas: hide ? null : (c.sourceAmountHalalas ?? null),
       totalHalalas: hide ? null : (c.figures?.totalHalalas ?? null),
       approvedHalalas: hide ? null : (c.approvedHalalas ?? null),
+      paidHalalas: hide ? null : paidOf(c),
+      remainingHalalas: hide || typeof c.approvedHalalas !== 'number' ? null : remainingOf(c),
       payeeName: c.payee?.name ?? '',
       supplierInvoiceNumber: c.supplierInvoiceNumber ?? '',
       dueDate: c.dueDate ?? null,
@@ -320,6 +335,9 @@ export async function getCase(req: AuthedRequest, sourceType: string, sourceId: 
     approvedAt: c.approvedAt ?? null,
     completions: completions.map((x) => ({ kind: x.kind, text: x.text, byName: x.byName ?? '', at: x.at, attachmentIds: (x.attachmentIds ?? []).map(String) })),
     events: events.map((e) => ({ type: e.type, byName: e.byName ?? '', at: e.at, note: e.note ?? '' })),
+    // F3: the payments of this file from the ledger, and whether the caller may record one [FIN §6 ب, §12].
+    ledger: await casePayments(req, r, c),
+    closedAt: c.closedAt ?? null,
     actions: r.finance || r.executive ? await actionsFor(req, c, detail, authority) : [],
     can: {
       take: r.finance && !creator && OPEN_STATES.includes(c.finState as FinRequestState) && String(c.reviewerUserId ?? '') !== me,

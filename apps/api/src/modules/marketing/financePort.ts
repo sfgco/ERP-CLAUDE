@@ -6,7 +6,7 @@ import { availableTransitions, getWorkflow } from '../../core/workflow/engine';
 import { Attachment } from '../../core/files/model';
 import type { FinSourceDetail, FinSourcePort, FinSourceRow } from '../finance/ports';
 import { MktEvent, MktExpense, MktTicket, type MktExpenseDoc, type MktTicketDoc } from './model';
-import { expenseAction, getExpense, getTicket, ticketAction } from './requests.service';
+import { expenseAction, expenseLedgerChanged, getExpense, getTicket, ticketAction } from './requests.service';
 import { MARKETING_EXPENSE_WORKFLOW, MARKETING_PROCUREMENT_WORKFLOW } from './workflows';
 
 /**
@@ -70,6 +70,9 @@ function expenseRow(e: Expense): FinSourceRow {
     payee: { kind: 'supplier', name: '' },
     creatorUserIds: [e.requesterUserId, e.submittedByUserId].filter(Boolean).map(String),
     figuresFrom: 'entered',
+    projectLabel: '',
+    // What this page recorded as paid before the ledger existed (F3) — adopted once.
+    sourcePayment: e.finance?.paidAmountHalalas ? { amountHalalas: e.finance.paidAmountHalalas, paidAt: e.finance.paidAt ?? null, byUserId: e.finance.paidByUserId ? String(e.finance.paidByUserId) : null, reference: '', proofAttachmentId: e.finance.paymentProofAttachmentId ? String(e.finance.paymentProofAttachmentId) : null } : null,
     decision: e.finance?.decision ? { decision: e.finance.decision, byUserId: e.finance.decidedByUserId ? String(e.finance.decidedByUserId) : null, at: e.finance.decidedAt ?? null, approvedHalalas: e.finance.decision === 'approved' ? (e.finance.approvedAmountHalalas ?? e.amountHalalas) : null } : null,
     updatedAt: e.updatedAt,
   };
@@ -77,6 +80,9 @@ function expenseRow(e: Expense): FinSourceRow {
 
 export const mktExpenseFinancePort: FinSourcePort = {
   sourceType: 'mkt_expense',
+  // Marketing reads the proof on its own expense, as before [MKT §8.2.4].
+  proofOwnerType: 'marketing_expense',
+  paid: (req, id, info) => expenseLedgerChanged(req, id, info),
   async rows({ since, ids, limit = 500 }) {
     const docs = await MktExpense.find({ deletedAt: null, holdersInvolved: 'finance', ...idList(ids), ...(since ? { updatedAt: { $gte: since } } : {}) })
       .sort({ updatedAt: 1 })

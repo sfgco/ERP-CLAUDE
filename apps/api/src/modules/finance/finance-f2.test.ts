@@ -114,19 +114,23 @@ describe('Finance F2 — review and approval of a department request [FIN §5, �
     expect((await api(fx.t.jawaher).get('/finance/inbox?mine=true')).body.total).toBe(0);
     const approved = await step(fx.t.aziz, r._id, 'approve', { note: 'ضمن بند المكتب' });
     expect(approved.status, JSON.stringify(approved.body)).toBe(200);
-    expect(approved.body).toMatchObject({ finState: 'approved', finStateAr: 'معتمد', approvedHalalas: 115_000, actions: [] });
+    // F3: an approved invoice waits for its payment at once [FIN §5].
+    expect(approved.body).toMatchObject({ finState: 'awaiting_payment', finStateAr: 'بانتظار السداد', approvedHalalas: 115_000, actions: [] });
     expect(approved.body.approvalSteps).toEqual([expect.objectContaining({ role: 'finance_manager', byName: fx.u.aziz.displayNameAr, decision: 'approved', note: 'ضمن بند المكتب' })]);
     // The department is told and reads Finance's figures read-only; the log is the request's own.
     expect(await Notification.exists({ userId: fx.u.khalid._id, type: 'finance.request.decided', titleAr: 'اعتمدت المالية الطلب المالي' })).toBeTruthy();
     const mine = await api(fx.t.khalid).get(`/finance/requests/${r._id}`);
-    expect(mine.body).toMatchObject({ number: r.number, state: 'approved', stateAr: 'معتمد', finance: { totalHalalas: 115_000, approvedHalalas: 115_000 }, can: { edit: false } });
-    expect(mine.body.log.filter((l: { kind: string }) => l.kind === 'stage').map((l: { labelAr: string }) => l.labelAr)).toEqual(['إرسال إلى المالية', 'بدء المراجعة', 'تحويل للاعتماد', 'اعتماد']);
-    expect(await StageLog.countDocuments({ recordType: 'fin_request', recordId: r._id })).toBe(4);
+    expect(mine.body).toMatchObject({ number: r.number, state: 'awaiting_payment', stateAr: 'بانتظار السداد', finance: { totalHalalas: 115_000, approvedHalalas: 115_000 }, can: { edit: false } });
+    expect(mine.body.log.filter((l: { kind: string }) => l.kind === 'stage').map((l: { labelAr: string }) => l.labelAr)).toEqual(['إرسال إلى المالية', 'بدء المراجعة', 'تحويل للاعتماد', 'اعتماد', 'تسجيل ضمن المستحقات']);
+    // F3: the approval is followed at once by «تسجيل ضمن المستحقات» [FIN §3 step 9] — five stage rows.
+    expect(await StageLog.countDocuments({ recordType: 'fin_request', recordId: r._id })).toBe(5);
     expect(await Outbox.exists({ type: 'finance.request.approved', aggregateId: r._id, 'payload.approvedHalalas': 115_000 })).toBeTruthy();
     expect(await AuditLog.exists({ resource: 'finance.requests', resourceId: r._id, action: 'approve' })).toBeTruthy();
     // A decided request is out of the withdrawal window and off the review queue.
     expect((await api(fx.t.khalid).post(`/finance/requests/${r._id}/actions`, { action: 'withdraw', reason: 'خطأ' })).status).toBeGreaterThanOrEqual(400);
-    expect((await api(fx.t.shahad).get('/finance/inbox?queue=approved')).body.total).toBe(1);
+    // F3: an approved request is a due at once — it waits in «بانتظار السداد», not in «المعتمدة».
+    expect((await api(fx.t.shahad).get('/finance/inbox?queue=payment')).body.total).toBe(1);
+    expect((await api(fx.t.shahad).get('/finance/inbox?queue=approved')).body.total).toBe(0);
     expect((await api(fx.t.shahad).get('/finance/inbox?queue=review')).body.total).toBe(0);
     // One file per request, however often the sources are read.
     await syncCases();
@@ -503,7 +507,7 @@ describe('Finance F2 — the thin stages of other departments through their port
     expect((await step(t.aziz, id, 'finance_approve', { values: { approvedAmountHalalas: 9_000_00 } }, 'mkt_expense')).status).toBe(400);
     const approved = await step(t.aziz, id, 'finance_approve', { values: { approvedAmountHalalas: 7_500_00, notes: 'ضمن بند الإعلانات' } }, 'mkt_expense');
     expect(approved.status, JSON.stringify(approved.body)).toBe(200);
-    expect(approved.body).toMatchObject({ finState: 'approved', approvedHalalas: 7_500_00, stateAr: 'معتمد' });
+    expect(approved.body).toMatchObject({ finState: 'awaiting_payment', approvedHalalas: 7_500_00, stateAr: 'معتمد' });
     expect((await api(t.lama).get(`/marketing/expenses/${id}`)).body).toMatchObject({ number: exp.body.number, state: 'approved', finance: { decision: 'approved', decidedByName: u.aziz.displayNameAr, approvedAmountHalalas: 7_500_00 } });
     expect(await StageLog.countDocuments({ recordType: 'marketing_expense', recordId: id, transition: 'finance_approve' })).toBe(1);
     expect(await FinCase.countDocuments({ sourceType: 'mkt_expense', sourceId: id })).toBe(1);

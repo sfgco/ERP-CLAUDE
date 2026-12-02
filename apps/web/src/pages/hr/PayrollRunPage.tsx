@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth';
 import { localInputToIso } from '@/lib/dates';
 import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Spinner, Table, Td, Textarea, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { FileUploader } from '@/shared/files/FileUploader';
 import { useHrLookups } from './_data';
 import { riyals, runTone, type PayrollRunDetail, type PayslipRow } from './_h3a';
 import { Kpi } from '../dashboards/_ui';
@@ -32,6 +33,7 @@ export function PayrollRunPage({ finance = false }: { finance?: boolean }) {
   const [reason, setReason] = useState('');
   const [paidAt, setPaidAt] = useState('');
   const [paymentRef, setPaymentRef] = useState('');
+  const [proof, setProof] = useState<{ attachmentId: string; fileName: string } | null>(null);
   const [openSlip, setOpenSlip] = useState<PayslipRow | null>(null);
   const act = useMutation({
     mutationFn: (body: Record<string, unknown>) => post(`${base}/transition`, body),
@@ -220,6 +222,11 @@ export function PayrollRunPage({ finance = false }: { finance?: boolean }) {
               <Field label={t('payroll.paymentRef')}>
                 <Input dir="ltr" value={paymentRef} onChange={(e) => setPaymentRef(e.target.value)} />
               </Field>
+              {/* F3 [FIN §6; DECISIONS §29 Q8]: the payment is a row of Finance's ledger and carries its proof. */}
+              <Field label={t('payroll.paymentProof')} required hint={t('payroll.paymentProofHint')}>
+                <FileUploader onUploaded={(a) => setProof(a)} />
+                {proof && <div className="text-xs text-slate-600">{proof.fileName}</div>}
+              </Field>
             </>
           ) : (
             <Field label={t('requests.reasonRequired')} required>
@@ -233,8 +240,8 @@ export function PayrollRunPage({ finance = false }: { finance?: boolean }) {
             <Button
               variant={dialog === 'cancel' ? 'danger' : 'primary'}
               loading={act.isPending}
-              disabled={dialog === 'record_payment' ? !paidAt : reason.trim().length < 2}
-              onClick={() => dialog && act.mutate(dialog === 'record_payment' ? { transition: dialog, paidAt: localInputToIso(paidAt), paymentRef: paymentRef || undefined } : { transition: dialog, reason })}
+              disabled={dialog === 'record_payment' ? !paidAt || !proof : reason.trim().length < 2}
+              onClick={() => dialog && act.mutate(dialog === 'record_payment' ? { transition: dialog, paidAt: localInputToIso(paidAt), paymentRef: paymentRef || undefined, proofAttachmentId: proof?.attachmentId } : { transition: dialog, reason })}
             >
               {dialog ? t(`payroll.actions.${dialog}`) : ''}
             </Button>

@@ -8,7 +8,7 @@ import { fieldErrorsFrom } from '@/lib/errors';
 import { Alert, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
-import { finError, useFinMeta, type FinRequestFull } from './_data';
+import { finError, qs, sar, useFinMeta, type FinCustodyCard, type FinRequestFull } from './_data';
 import { MoneyInput } from './_ui';
 
 interface SupplierHit {
@@ -38,11 +38,12 @@ interface FormState {
   refType: string;
   refId: string;
   costCentreId: string;
+  custodyId: string;
   attachments: { attachmentId: string; kind: FinAttachmentKind; fileName: string }[];
   priority: FinPriority;
   notes: string;
 }
-const empty: FormState = { departmentId: '', typeCode: '', supplierMode: 'registered', partyId: '', partyName: '', proposedName: '', proposedVat: '', proposedCr: '', payeeEmployeeId: '', supplierInvoiceNumber: '', invoiceDate: '', dueDate: '', description: '', net: null, ratePercent: '15', vat: null, total: null, refType: '', refId: '', costCentreId: '', attachments: [], priority: 'normal', notes: '' };
+const empty: FormState = { departmentId: '', typeCode: '', supplierMode: 'registered', partyId: '', partyName: '', proposedName: '', proposedVat: '', proposedCr: '', payeeEmployeeId: '', custodyId: '', supplierInvoiceNumber: '', invoiceDate: '', dueDate: '', description: '', net: null, ratePercent: '15', vat: null, total: null, refType: '', refId: '', costCentreId: '', attachments: [], priority: 'normal', notes: '' };
 
 /**
  * «طلب مالي جديد» [FIN §3, §15]: the department manager (or the delegate) fills what is on the invoice and attaches it.
@@ -63,6 +64,8 @@ export function FinRequestFormPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string>();
   const up = (next: Partial<FormState>) => setF((s) => ({ ...s, ...next }));
+  // The open custodies of the chosen department — an invoice may be settled from one (Q13).
+  const custodies = useQuery({ queryKey: ['finance', 'custodies', 'open', f.departmentId], queryFn: () => get<FinCustodyCard[]>(`/finance/requests/custodies${qs({ departmentId: f.departmentId })}`), enabled: !!f.departmentId });
 
   useEffect(() => {
     if (loaded || !meta.data) return;
@@ -94,6 +97,7 @@ export function FinRequestFormPage() {
       refType: r.projectRef?.type ?? '',
       refId: r.projectRef?.id ?? '',
       costCentreId: r.costCentreId ?? '',
+      custodyId: r.custodyId ?? '',
       attachments: r.attachments.map((a) => ({ attachmentId: a.attachmentId, kind: a.kind, fileName: a.fileName })),
       priority: r.priority,
       notes: r.notes,
@@ -138,6 +142,7 @@ export function FinRequestFormPage() {
         totalHalalas: f.total,
         projectRef: f.refType && f.refId.trim() ? { type: f.refType, id: f.refId.trim() } : null,
         costCentreId: f.costCentreId || null,
+        custodyId: f.typeCode === 'custody' ? null : f.custodyId || null,
         attachments: f.attachments.map((a) => ({ attachmentId: a.attachmentId, kind: a.kind })),
         priority: f.priority,
         notes: f.notes.trim(),
@@ -180,7 +185,7 @@ export function FinRequestFormPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             {!id && m.departments.length > 1 && (
               <Field label={t('fin.fields.department')} required error={errors.departmentId}>
-                <Select value={f.departmentId} onChange={(e) => up({ departmentId: e.target.value, payeeEmployeeId: '' })}>
+                <Select value={f.departmentId} onChange={(e) => up({ departmentId: e.target.value, payeeEmployeeId: '', custodyId: '' })}>
                   {m.departments.map((d) => (
                     <option key={d._id} value={d._id}>
                       {d.nameAr}
@@ -347,6 +352,18 @@ export function FinRequestFormPage() {
                 ))}
               </Select>
             </Field>
+            {f.typeCode !== 'custody' && (custodies.data ?? []).length > 0 && (
+              <Field label={t('fin.fields.custody')} hint={t('fin.form.custodyHint')} error={errors.custodyId}>
+                <Select value={f.custodyId} onChange={(e) => up({ custodyId: e.target.value })}>
+                  <option value="">{t('fin.form.notFromCustody')}</option>
+                  {(custodies.data ?? []).map((c) => (
+                    <option key={c._id} value={c._id}>
+                      {t('fin.form.custodyOption', { number: c.number, holder: c.holderName, balance: sar(c.balanceHalalas) })}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
           </div>
         </Card>
 

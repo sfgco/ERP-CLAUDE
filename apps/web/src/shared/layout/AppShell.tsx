@@ -331,6 +331,10 @@ export function AppShell() {
 
   const financeItems = [
     { to: '/finance/inbox', label: t('nav.finInbox'), icon: Inbox, show: !!finMeta.data?.reader },
+    { to: '/finance/payables', label: t('nav.finPayables'), icon: Wallet, show: !!finMeta.data?.reader },
+    { to: '/finance/payments', label: t('nav.finPayments'), icon: Wallet, show: !!finMeta.data?.reader },
+    { to: '/finance/expenses', label: t('nav.finExpenses'), icon: FileText, show: !!finMeta.data?.reader },
+    { to: '/finance/custodies', label: t('nav.finCustodies'), icon: Wallet, show: !!finMeta.data?.canRaise || !!finMeta.data?.reader },
     { to: '/financial-requests', label: t('nav.finRequests'), icon: Wallet, show: !!finMeta.data?.canRaise || !!finMeta.data?.reader },
     { to: '/financial-requests/statements', label: t('nav.finStatements'), icon: FileText, show: !!finMeta.data?.canRaise || !!finMeta.data?.reader },
     { to: '/financial-requests/delegates', label: t('nav.finDelegates'), icon: Users, show: !!finMeta.data?.canSend },

@@ -29,6 +29,7 @@ import { Contract, Custody, Employee } from './model';
 import { Offboarding, OffboardingEvent } from './offboarding.model';
 import { employeeOfUser } from './service';
 import * as eos from './offboarding.service';
+import { recordSourcePayment } from '../finance/payments.service';
 import { z as zod } from 'zod';
 
 /** End of service [HR §3.10]: `/hr/offboarding/*` (HR), `/me/offboarding` (the employee), `/it/offboarding` (IT), `/finance/settlements` (Finance). */
@@ -60,6 +61,17 @@ async function detail(req: AuthedRequest, o: InstanceType<typeof Offboarding>) {
     actions: await eos.availableActions(req.auth.user, o),
     reasonLabel: EOS_REASON_AR[o.reason as keyof typeof EOS_REASON_AR],
   };
+}
+/**
+ * F3 [HR §3.10, FIN §6 ب; DECISIONS §29 Q8]: the settlement's payment is a door into Finance's payments ledger — one
+ * ledger row with its proof, by the ledger's rules; the settlement then becomes «مدفوعة» with read copies of it.
+ */
+async function paySettlement(req: AuthedRequest, o: InstanceType<typeof Offboarding>, body: { paidAt?: string; paymentRef?: string; proofAttachmentId?: string; note?: string }) {
+  if (!req.auth.user.roles.some((r) => r.role === 'finance_staff' || r.role === 'finance_manager')) throw forbidden('تسجيل السداد من المالية');
+  if (o.settlement?.state !== 'at_finance') throw badRequest('المخالصة ليست لدى المالية');
+  if (!body.paidAt) throw badRequest('حدّد تاريخ السداد');
+  await recordSourcePayment(req, 'hr_settlement', String(o._id), { paidAt: body.paidAt, reference: body.paymentRef, proofAttachmentId: body.proofAttachmentId, note: body.note });
+  return (await Offboarding.findById(o._id))!;
 }
 async function offboardingOrThrow(req: AuthedRequest, id: string) {
   const o = await Offboarding.findOne({ _id: id, deletedAt: null });
@@ -183,7 +195,7 @@ offboardingRouter.post(
       if (!body.line) throw badRequest('البند مطلوب');
       r = await eos.editSettlementLine(o, body.line, user, actor);
     } else if (body.action === 'approve') r = await eos.approveSettlement(o, user, actor);
-    else r = await eos.recordSettlementPayment(o, { paidAt: body.paidAt, paymentRef: body.paymentRef, proofAttachmentId: body.proofAttachmentId, note: body.note }, user, actor);
+    else r = await paySettlement(req, o, body);
     res.json(await detail(req, r));
   }),
 );
@@ -333,7 +345,7 @@ financeSettlementsRouter.post(
     const o = await Offboarding.findOne({ _id: req.params.id, deletedAt: null });
     if (!o) throw notFound();
     const body = req.body as z.infer<typeof settlementActionSchema>;
-    const r = await eos.recordSettlementPayment(o, { paidAt: body.paidAt, paymentRef: body.paymentRef, proofAttachmentId: body.proofAttachmentId, note: body.note }, req.auth.user, actorFrom(req));
+    const r = await paySettlement(req, o, body);
     res.json({ number: r.number, settlement: r.settlement });
   }),
 );

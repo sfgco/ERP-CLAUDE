@@ -6,6 +6,8 @@ import { PARTY_BANK_OWNER, canAccessBankChange, mayEditParties } from '../../cor
 import { registerRecordResolver } from '../../core/records/resolvers';
 import { financeUserIds, hasRole } from './access';
 import { runReviewLateAlerts } from './cases.service';
+import { canAccessCustodyFiles, runCustodyAlerts } from './custody.service';
+import { canAccessPaymentFiles, runDueAlerts } from './payments.service';
 import { Invoice } from './invoices.model';
 import { canAccessInvoice, runInvoiceOverdueAlerts } from './invoices.service';
 import { canAccessFinRequest, finRequestLabel } from './requests.service';
@@ -18,7 +20,8 @@ export { ensureDepartmentCostCentres } from './lists.service';
 /**
  * Finance [FIN]. Phase 0 (DECISIONS §20 Q14) was the invoice register; phase 1 (DECISIONS §29) adds the department
  * financial request, statements, delegates, the Finance side of the party master, the inbox over every source with
- * review and approval (F2) and — slice by slice — payments, the archive and the reports.
+ * review and approval (F2), the payments ledger with the expense register, the dues and custody (F3) and — next —
+ * the archive and the reports.
  */
 let registered = false;
 export function registerFinanceModule(): void {
@@ -54,6 +57,15 @@ export function registerFinanceModule(): void {
   registerExpiryRecipients('party', () => financeUserIds());
   // F2 [Q17]: the review target, told once per file — silent while the setting is empty.
   registerJob('finance.review.late', (now) => runReviewLateAlerts(now), 'frequent');
+  // F3 [FIN §6 ب, §13; Q8, Q13, Q17]: a payment's proof and a custody's return proof are for the Finance roles and
+  // the executive — a transfer receipt shows bank details; every download is audited.
+  registerRecordAccess('fin_payment', (req) => canAccessPaymentFiles(req));
+  registerSensitiveOwnerType('fin_payment');
+  registerRecordAccess('fin_custody', (req) => canAccessCustodyFiles(req));
+  registerSensitiveOwnerType('fin_custody');
+  // «تنبيهات … قبل موعد الاستحقاق وبعد تجاوز موعد الاستحقاق» [FIN §13]; the custody deadline (silent while empty).
+  registerJob('finance.payables.due', (now) => runDueAlerts(now), 'daily');
+  registerJob('finance.custody.overdue', (now) => runCustodyAlerts(now), 'daily');
 }
 
 /** Grants the Finance roles need for the register; merged into the core Finance role definitions by the baseline. */
@@ -73,6 +85,7 @@ export const FINANCE_GRANTS = (roleCode: string): RoleDefinition['grants'] => [
   { resource: 'finance.statements', actions: ['view'], scope: 'all' },
   { resource: 'finance.inbox', actions: roleCode === 'finance_manager' ? ['view', 'edit', 'approve'] : ['view', 'edit'], scope: 'all' },
   { resource: 'finance.settings', actions: roleCode === 'finance_manager' ? ['view', 'edit'] : ['view'], scope: 'all' },
+  { resource: 'finance.payments', actions: ['view', 'create', 'edit'], scope: 'all' },
   { resource: 'documents', actions: ['view', 'create', 'edit'], scope: 'all' },
 ];
 /** «مدير القسم: رفع الفواتير والمطالبات ومتابعة طلبات قسمه» [FIN §12]. */
@@ -86,4 +99,5 @@ export const FINANCE_EXECUTIVE_GRANTS: RoleDefinition['grants'] = [
   { resource: 'finance.statements', actions: ['view'], scope: 'all' },
   { resource: 'finance.inbox', actions: ['view', 'approve'], scope: 'all' },
   { resource: 'finance.settings', actions: ['view', 'edit'], scope: 'all' },
+  { resource: 'finance.payments', actions: ['view'], scope: 'all' },
 ];

@@ -39,6 +39,8 @@ const finRequestSchema = new Schema(
     /** «المشروع أو العقد»: a link to another module's record; the label is what the sender saw when linking. */
     projectRef: { type: { type: String }, id: String, label: String },
     costCentreId: { type: oid, ref: 'FinCostCentre' },
+    /** F3 «تُسدَّد من العهدة» (Q13): the open custody of the department this invoice was paid from. */
+    custodyId: { type: oid, ref: 'FinCustody' },
     attachments: [{ _id: false, attachmentId: { type: oid, ref: 'Attachment', required: true }, kind: { type: String, enum: FIN_ATTACHMENT_KINDS, required: true }, addedByUserId: { type: oid }, addedAt: Date }],
     priority: { type: String, enum: FIN_PRIORITIES, default: 'normal' },
     notes: { type: String, default: '' },

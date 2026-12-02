@@ -40,7 +40,10 @@ async function toRows(docs: Doc[]): Promise<FinSourceRow[]> {
       dueDate: d.dueDate ?? null,
       creatorUserIds: [d.requesterUserId, d.sentByUserId].filter(Boolean).map(String),
       figuresFrom: 'entered',
-      flags: d.flags ?? [],
+      flags: [...(d.flags ?? []), ...(d.custodyId ? ['from_custody'] : [])],
+      projectLabel: d.projectRef?.label ?? '',
+      requestTypeCode: d.typeCode ?? '',
+      custodyId: d.custodyId ? String(d.custodyId) : null,
       updatedAt: d.updatedAt,
     };
   });
@@ -81,6 +84,7 @@ export const finRequestPort: FinSourcePort = {
     show('الإجمالي (حسب الفاتورة)', sar(view.claimed.totalHalalas));
     show('المشروع أو العقد', view.projectRef ? `${view.projectRef.typeAr} — ${view.projectRef.label}` : '');
     show('مركز التكلفة', view.costCentreAr);
+    show('تُسدَّد من العهدة', view.custody ? `${view.custody.number} — ${view.custody.holderName}` : '');
     show('الأولوية', view.priorityAr);
     show('ملاحظات', view.notes);
     show('كشف الفواتير', view.statementNumber);
