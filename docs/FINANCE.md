@@ -1,8 +1,8 @@
 # Finance [FIN], phase 1 — demo walk
 
-Slices (docs/FINANCE_PLAN.md §9, approved in DECISIONS §29): **F1** الطلب المالي من الأقسام، الكشوف المجمعة، المفوضون، سجل الجهات، إعدادات المالية · **F2** مراجعة المالية والاعتماد واستلام المراحل المؤقتة · **F3** المصروفات والمدفوعات والعهد · **F4** الأرشيف ولوحة التحكم والتقارير وملف التصدير. Built on the stacked branches `finance-f1` → `finance-f2` → `finance-f3` → `finance-f4`; nothing is merged into `main`.
+Slices (docs/FINANCE_PLAN.md §9, approved in DECISIONS §29): **F1** الطلب المالي من الأقسام، الكشوف المجمعة، المفوضون، سجل الجهات، إعدادات المالية · **F2** مراجعة المالية والاعتماد واستلام المراحل المؤقتة · **F3** المصروفات والمدفوعات والعهد · **F4** الأرشيف ولوحة التحكم والتقارير وملف التصدير. Built on the stacked branches `finance-f1` → `finance-f2` → `finance-f3` → `finance-f4`; walked and approved by the owner on 2026-12-02 and merged into `main` fast-forward (DECISIONS §29).
 
-**Not checked in a browser:** the owner asked that his browser is not driven; every step below rests on the API tests, an API walk with the sample logins, the web build and the source tests until he walks it. Phone width (375 px) is part of his walk.
+**Checked by the owner, not by automation:** the owner asked that his browser is not driven; the steps below were built on the API tests, an API walk with the sample logins, the web build and the source tests, and he walked them himself on 2026-12-02 (one fix followed — DECISIONS §29 «Finance F1–F4 — approved»).
 
 ## Run it
 ```bash
