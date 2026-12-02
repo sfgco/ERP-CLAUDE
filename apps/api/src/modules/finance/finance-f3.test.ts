@@ -58,6 +58,18 @@ describe('Finance F3 — the payments ledger on a department request [FIN §5, �
     expect(paths(await pay(fx.t.shahad, id, { payingAccountCode: 'main' }))).toEqual(['payingAccountCode']);
     expect(paths(await pay(fx.t.shahad, id, { amountHalalas: 115_001 }))).toEqual(['amountHalalas']);
     expect((await pay(fx.t.shahad, id, { method: 'cheque' })).status).toBe(400);
+    // The refusal says its reason — in the headline and on the field — never a generic «بيانات السداد غير مكتملة».
+    const over = await pay(fx.t.shahad, id, { amountHalalas: 115_001 });
+    expect(over.status).toBe(400);
+    expect(over.body.error).toMatchObject({ message: 'المبلغ أكبر من المتبقي على الطلب (1,150.00 ر.س)', details: [{ path: 'amountHalalas', message: 'المبلغ أكبر من المتبقي على الطلب (1,150.00 ر.س)' }] });
+    const future = await pay(fx.t.shahad, id, { paidAt: day(1) });
+    expect(future.status).toBe(400);
+    expect(future.body.error).toMatchObject({ message: 'تاريخ السداد في المستقبل', details: [{ path: 'paidAt', message: 'تاريخ السداد في المستقبل' }] });
+    // Two things wrong at once: both reasons, each on its own field.
+    const both = await pay(fx.t.shahad, id, { amountHalalas: 200_000, paidAt: day(3) });
+    expect(both.body.error.message).toBe('تاريخ السداد في المستقبل؛ المبلغ أكبر من المتبقي على الطلب (1,150.00 ر.س)');
+    expect(paths(both)).toEqual(['amountHalalas', 'paidAt']);
+    expect((await pay(fx.t.shahad, id, { proofAttachmentId: undefined })).body.error.message).toBe('إثبات الدفع مطلوب');
     await setSetting('finance.payingAccounts', [{ code: 'main', labelAr: 'الحساب الجاري الرئيسي', active: true }], SYSTEM_ACTOR);
     expect(await FinPayment.countDocuments()).toBe(0);
 

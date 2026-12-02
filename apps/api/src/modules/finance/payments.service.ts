@@ -174,15 +174,16 @@ async function refreshLastPaid(caseId: unknown): Promise<void> {
 export async function recordPayment(req: AuthedRequest, sourceType: string, sourceId: string, input: FinPaymentInput) {
   const { type, c } = await payable(req, sourceType, sourceId);
   const me = req.auth.user;
+  // Each refusal says its own reason, in the headline and on its field (`details[].path`) — never a generic «غير مكتملة».
   const problems: { path: string; message: string }[] = [];
-  if (input.paidAt > riyadhDate(new Date())) problems.push({ path: 'paidAt', message: 'تاريخ السداد الفعلي لا يكون في المستقبل' });
+  if (input.paidAt > riyadhDate(new Date())) problems.push({ path: 'paidAt', message: 'تاريخ السداد في المستقبل' });
   // «إثبات الدفع» for every payment (Q8) — payroll and settlements included.
-  if ((await getSetting('finance.paymentProofRequired')) && !input.proofAttachmentId) problems.push({ path: 'proofAttachmentId', message: 'أرفق إثبات الدفع' });
+  if ((await getSetting('finance.paymentProofRequired')) && !input.proofAttachmentId) problems.push({ path: 'proofAttachmentId', message: 'إثبات الدفع مطلوب' });
   const account = input.payingAccountCode ? (await payingAccounts()).find((a) => a.code === input.payingAccountCode) : null;
-  if (input.payingAccountCode && !account) problems.push({ path: 'payingAccountCode', message: 'حساب الصرف غير موجود في القائمة' });
+  if (input.payingAccountCode && !account) problems.push({ path: 'payingAccountCode', message: 'حساب الدفع غير موجود في قائمة حسابات الدفع' });
   const left = remainingOf(c);
-  if (left > 0 && input.amountHalalas > left) problems.push({ path: 'amountHalalas', message: 'المبلغ يتجاوز المتبقي من المعتمد' });
-  if (problems.length) throw badRequest(problems[0].path === 'proofAttachmentId' ? 'إثبات الدفع مطلوب' : 'بيانات السداد غير مكتملة', problems);
+  if (left > 0 && input.amountHalalas > left) problems.push({ path: 'amountHalalas', message: `المبلغ أكبر من المتبقي على الطلب (${(left / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ر.س)` });
+  if (problems.length) throw badRequest(problems.map((p) => p.message).join('؛ '), problems);
   if (left <= 0) throw conflict('سُدِّد هذا الملف بالكامل؛ لا يُسدَّد مرتين');
 
   const paidNow = (c.paidHalalas ?? 0) + input.amountHalalas;
