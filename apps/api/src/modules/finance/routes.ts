@@ -1,6 +1,10 @@
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import {
+  finCaseActionSchema,
+  finCaseFiguresSchema,
+  finCaseListQuerySchema,
+  finCompletionAnswerSchema,
   finCostCentreInputSchema,
   finDelegateInputSchema,
   finRequestActionSchema,
@@ -8,6 +12,7 @@ import {
   finRequestListQuerySchema,
   finStatementInputSchema,
   finStatementListQuerySchema,
+  finStatementOverviewQuerySchema,
   finStatementPatchSchema,
   finStatementSendSchema,
   objectIdSchema,
@@ -17,8 +22,10 @@ import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
 import { requireAuth } from '../../core/auth/middleware';
+import * as cases from './cases.service';
 import * as lists from './lists.service';
 import * as requests from './requests.service';
+import * as review from './review.service';
 import * as statements from './statements.service';
 
 /**
@@ -59,11 +66,22 @@ r.get('/requests/:id', ...authed, json((req) => requests.getRequest(req, req.par
 r.patch('/requests/:id', ...authed, validate(finRequestInputSchema), json((req) => requests.updateRequest(req, req.params.id, req.body)));
 r.delete('/requests/:id', ...authed, json((req) => requests.removeDraft(req, req.params.id)));
 r.post('/requests/:id/actions', ...authed, validate(finRequestActionSchema), json((req) => requests.actRequest(req, req.params.id, req.body)));
+// F2: the department's answer to «طلب استكمال» [FIN §15 step 4].
+r.post('/requests/:id/completion', ...authed, validate(finCompletionAnswerSchema), json((req) => review.answerCompletion(req, req.params.id, req.body)));
 
 // ---- F1: weekly and monthly statements [FIN §4 ب] --------------------------------------------------------------
 r.get('/statements', ...authed, validate(finStatementListQuerySchema, 'query'), json((req) => statements.listStatements(req, req.query as never)));
 r.post('/statements', ...authed, validate(finStatementInputSchema), json((req) => statements.createStatement(req, req.body), 201));
+r.get('/statements/overview', ...authed, validate(finStatementOverviewQuerySchema, 'query'), json((req) => statements.statementOverview(req, String(req.query.month))));
 r.get('/statements/:id', ...authed, json((req) => statements.getStatement(req, req.params.id)));
 r.patch('/statements/:id', ...authed, validate(finStatementPatchSchema), json((req) => statements.updateStatement(req, req.params.id, req.body)));
 r.delete('/statements/:id', ...authed, json((req) => statements.removeStatement(req, req.params.id)));
 r.post('/statements/:id/send', ...authed, validate(finStatementSendSchema), json((req) => statements.sendStatement(req, req.params.id, req.body)));
+
+// ---- F2: the Finance inbox and its file over every source [FIN §5, §11, §12, §14.3, §15 steps 3–5] -----------
+r.get('/inbox/meta', ...authed, json((req) => cases.inboxMeta(req)));
+r.get('/inbox', ...authed, validate(finCaseListQuerySchema, 'query'), json((req) => cases.listCases(req, req.query as never)));
+r.get('/cases/:sourceType/:sourceId', ...authed, json((req) => cases.getCase(req, req.params.sourceType, req.params.sourceId)));
+r.post('/cases/:sourceType/:sourceId/take', ...authed, json((req) => cases.takeCase(req, req.params.sourceType, req.params.sourceId)));
+r.put('/cases/:sourceType/:sourceId/figures', ...authed, validate(finCaseFiguresSchema), json((req) => cases.saveFigures(req, req.params.sourceType, req.params.sourceId, req.body)));
+r.post('/cases/:sourceType/:sourceId/actions', ...authed, validate(finCaseActionSchema), json((req) => cases.actOnCase(req, req.params.sourceType, req.params.sourceId, req.body)));

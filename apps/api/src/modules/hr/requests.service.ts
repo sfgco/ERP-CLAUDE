@@ -25,6 +25,7 @@ import { withTransaction } from '../../db';
 import { applyApprovedRequest, daysBetween, recomputeDays, validateAttendanceRequest } from './attendance.service';
 import { onLeaveApproved, validateLeaveRequest } from './leave.service';
 import { advanceInstalmentPlan, onAdvanceApproved } from './payroll.service';
+import { assertFinanceStep } from '../finance/authority';
 
 const ATTENDANCE_TYPES = new Set(['attendance_correction', 'geofence_exception', 'overtime']);
 
@@ -321,6 +322,10 @@ export async function transition(
   if (code === 'return') effective = 'hr_return';
   if (FINAL_TRANSITIONS.has(effective) && !opts.relations.includes('approver'))
     throw forbidden('الاعتماد النهائي لهذا الطلب من صلاحية مدير المالية أو الإدارة التنفيذية فقط');
+  // F2 [FIN §12; DECISIONS §29 Q3, Q14]: the final decision on a salary advance is a Finance step — it passes the
+  // authority matrix (when it has rows) and the segregation rules of the Finance module, whichever page asked.
+  if (FINAL_TRANSITIONS.has(effective) && request.type === 'advance' && request.route?.finalApprover === 'hr_then_finance')
+    await assertFinanceStep(opts.user, { sourceType: 'hr_advance', sourceId: String(request._id), step: effective === 'final_approve' ? 'approve' : 'reject', amountHalalas: (request.details as { amountHalalas?: number } | undefined)?.amountHalalas ?? null, creatorUserIds: [request.requesterUserId] });
   const fromState = request.state;
   const now = new Date();
   const toFinance = request.route?.finalApprover === 'hr_then_finance';

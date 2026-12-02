@@ -14,7 +14,7 @@ export const csApi = (token: string) => ({
 
 /**
  * Customer Service (manager muneera, agents arwa and badr), Sales (manager saleh, rep sami), Operations (manager khalid,
- * member turki), Finance (member shahad), «التنمية» (manager reem), Marketing (manager lama), HR (member omar — a
+ * member turki), Finance (shahad, «موظف المالية»), «التنمية» (manager reem), Marketing (manager lama), HR (member omar — a
  * department Customer Service does not transfer to) and an executive.
  */
 export async function csSetup() {
@@ -39,7 +39,8 @@ export async function csSetup() {
     sami: await makeUser('sami@eayni.local', staff, { departmentId: sales._id }),
     khalid: await makeUser('khalid@eayni.local', mgr(ops), { departmentId: ops._id }),
     turki: await makeUser('turki@eayni.local', [...staff, { role: 'ops_staff' }], { departmentId: ops._id }), // «موظف التشغيل» receives transfers (DECISIONS §28 Q11)
-    shahad: await makeUser('shahad@eayni.local', staff, { departmentId: finance._id }),
+    // Transfers to «المالية» are received by the Finance roles, not by membership of the department (DECISIONS §29).
+    shahad: await makeUser('shahad@eayni.local', [...staff, { role: 'finance_staff' }], { departmentId: finance._id }),
     reem: await makeUser('reem@eayni.local', mgr(sustainability), { departmentId: sustainability._id }),
     lama: await makeUser('lama@eayni.local', mgr(marketing), { departmentId: marketing._id }),
     omar: await makeUser('omar@eayni.local', staff, { departmentId: hr._id }),

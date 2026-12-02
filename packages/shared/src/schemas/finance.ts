@@ -290,6 +290,111 @@ export const partyBankDecisionSchema = z.object({ decision: z.enum(['approve', '
 export const PARTY_BANK_CHANGE_STATES = ['pending', 'approved', 'rejected'] as const;
 export const PARTY_BANK_CHANGE_STATE_AR: Record<(typeof PARTY_BANK_CHANGE_STATES)[number], string> = { pending: 'بانتظار الاعتماد', approved: 'معتمد', rejected: 'مرفوض' };
 
+// ---- F2: Finance's file over any source, review and approval [FIN §5, §11, §12, §15 steps 3–7] -----------
+/** `payable`: Finance approves and pays it; `approval_only`: Finance approves and the money moves elsewhere (Q2). */
+export const FIN_CASE_KINDS = ['payable', 'approval_only'] as const;
+export type FinCaseKind = (typeof FIN_CASE_KINDS)[number];
+export const FIN_CASE_KIND_AR: Record<FinCaseKind, string> = { payable: 'اعتماد وسداد', approval_only: 'اعتماد فقط' };
+
+/** What the reviewer is told about a file; computed by the server, never typed. */
+export const FIN_CASE_FLAGS = ['authority_unset', 'supplier_proposed', 'figures_differ', 'vat_on_unregistered_supplier', 'after_cutoff', 'duplicate_amount', 'review_late'] as const;
+export type FinCaseFlag = (typeof FIN_CASE_FLAGS)[number];
+export const FIN_CASE_FLAG_AR: Record<FinCaseFlag, string> = {
+  authority_unset: 'حدود الاعتماد غير محددة',
+  supplier_proposed: 'مورد غير مسجل',
+  figures_differ: 'أرقام المالية تختلف عن أرقام القسم',
+  vat_on_unregistered_supplier: 'ضريبة على فاتورة مورد غير مسجل ضريبياً',
+  after_cutoff: 'بعد موعد الإغلاق',
+  duplicate_amount: 'المورد نفسه والمبلغ نفسه',
+  review_late: 'تجاوز مدة المراجعة',
+};
+
+/** A Finance step a source offers to the caller: `review` (return for completion…), `decision`, `payment`. */
+export const FIN_ACTION_KINDS = ['review', 'decision', 'payment'] as const;
+export type FinActionKind = (typeof FIN_ACTION_KINDS)[number];
+export interface FinActionField {
+  key: string;
+  kind: 'text' | 'textarea' | 'money' | 'date' | 'files' | 'file' | 'select';
+  labelAr: string;
+  required: boolean;
+  options?: { value: string; labelAr: string }[];
+}
+export interface FinActionDescriptor {
+  code: string;
+  labelAr: string;
+  requireReason: boolean;
+  kind: FinActionKind;
+  /** The segregation step it counts as (FIN §12). */
+  step: 'review' | 'approve' | 'reject' | 'pay';
+  fields: FinActionField[];
+}
+
+/** «أرقام المالية» (Q6): the verified figures, split by expense type and tax category. Net + VAT of the lines is the total. */
+export const finCaseLineSchema = z
+  .object({
+    expenseTypeCode: code,
+    costCentreId: objectIdSchema.nullable().optional(),
+    taxCategory: code,
+    vatRecoverable: z.boolean().default(true),
+    netHalalas: halalas,
+    vatHalalas: halalas,
+    description: text(300).optional(),
+  })
+  .strict();
+export type FinCaseLineInput = z.infer<typeof finCaseLineSchema>;
+export const finCaseFiguresSchema = z
+  .object({
+    lines: z.array(finCaseLineSchema).min(1, 'أضف بنداً واحداً على الأقل').max(40),
+    /** Why Finance's total differs from the department's — asked for when it does. */
+    differenceReason: text(500).optional(),
+    /** A proposed supplier becomes a party of the master: Finance links the request to it (Q9). */
+    supplierPartyId: objectIdSchema.optional(),
+  })
+  .strict();
+export type FinCaseFiguresInput = z.infer<typeof finCaseFiguresSchema>;
+export const finCaseActionSchema = z
+  .object({ action: z.string().trim().min(1).max(40), reason: text(1000).optional(), note: text(1000).optional(), values: z.record(z.unknown()).default({}) })
+  .strict();
+export type FinCaseActionInput = z.infer<typeof finCaseActionSchema>;
+export const FIN_INBOX_QUEUES = ['review', 'completion', 'approval', 'approved', 'payment', 'done', 'all'] as const;
+export type FinInboxQueue = (typeof FIN_INBOX_QUEUES)[number];
+/** The FIN §5 states each queue of the inbox counts — the cards and the list read the same table. */
+export const FIN_INBOX_QUEUE_STATES: Record<FinInboxQueue, FinRequestState[]> = {
+  review: ['sent', 'under_review'],
+  completion: ['needs_completion'],
+  approval: ['awaiting_approval'],
+  approved: ['approved'],
+  payment: ['awaiting_payment'],
+  done: ['paid', 'closed', 'rejected', 'cancelled'],
+  all: ['sent', 'under_review', 'needs_completion', 'awaiting_approval', 'approved', 'rejected', 'awaiting_payment', 'paid', 'closed', 'cancelled'],
+};
+export const FIN_INBOX_QUEUE_AR: Record<FinInboxQueue, string> = {
+  review: 'بانتظار المراجعة',
+  completion: 'الفواتير الناقصة',
+  approval: 'بانتظار الاعتماد',
+  approved: 'المعتمدة',
+  payment: 'بانتظار السداد',
+  done: 'المنتهية',
+  all: 'الكل',
+};
+export const finCaseListQuerySchema = paginationSchema.extend({
+  queue: z.enum(FIN_INBOX_QUEUES).optional(),
+  source: z.enum(FIN_SOURCE_TYPES).optional(),
+  department: z.string().trim().max(40).optional(),
+  priority: z.enum(FIN_PRIORITIES).optional(),
+  mine: z.enum(['true']).optional(),
+  late: z.enum(['true']).optional(),
+  flag: z.enum(FIN_CASE_FLAGS).optional(),
+  from: isoDateSchema.optional(),
+  to: isoDateSchema.optional(),
+  q: text(120).optional(),
+});
+export type FinCaseListQuery = z.infer<typeof finCaseListQuerySchema>;
+/** The department's answer to «طلب استكمال» [FIN §15 step 4]: what was completed and any file added. */
+export const finCompletionAnswerSchema = z.object({ text: text(1000).min(2, 'اكتب ما تم استكماله'), attachments: z.array(finAttachmentSchema).max(20).default([]) }).strict();
+export type FinCompletionAnswerInput = z.infer<typeof finCompletionAnswerSchema>;
+export const finStatementOverviewQuerySchema = z.object({ month: z.string().regex(/^\d{4}-\d{2}$/, 'الشهر بصيغة YYYY-MM') });
+
 // ---- Small helpers shared by the API and the web ---------------------------------------------------------
 /** A supplier invoice number as compared for duplicates: Arabic digits to Latin, spaces and separators dropped, upper case. */
 export function normalizeInvoiceNumber(raw: string): string {

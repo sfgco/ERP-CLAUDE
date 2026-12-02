@@ -34,6 +34,7 @@ import { departmentManagerUserIds } from '../../core/tasks/jobs';
 import { User } from '../../core/auth/model';
 import { Department } from '../../core/org/model';
 import { withTransaction } from '../../db';
+import { assertFinanceStep } from '../finance/authority';
 import { canOnProject, isWide, marketingDepartmentId, marketingManagerUserIds, perm, reachableProjectIds, wide } from './access';
 import { MktCampaign, MktEvent, MktExpense, MktProject, MktTicket, type MktExpenseDoc, type MktTicketDoc } from './model';
 import { logEvent } from './service';
@@ -144,7 +145,7 @@ async function transition<S extends string>(
   workflow: string,
   r: { _id: unknown; number: string; state: string; stateEnteredAt: Date; dueAt?: Date | null; closedAt?: Date | null; requesterUserId: unknown; submittedByUserId?: unknown; projectId?: unknown },
   code: string,
-  opts: { reason?: string; payload?: Record<string, unknown>; set?: Record<string, unknown>; holderOf: Record<S, MktRequestHolder>; persist: (update: Record<string, unknown>, fromState: string, session?: ClientSession) => Promise<boolean>; event: string; labels: Record<S, string>; attachments?: string[] },
+  opts: { reason?: string; payload?: Record<string, unknown>; set?: Record<string, unknown>; financeAmountHalalas?: number | null; creatorUserIds?: unknown[]; holderOf: Record<S, MktRequestHolder>; persist: (update: Record<string, unknown>, fromState: string, session?: ClientSession) => Promise<boolean>; event: string; labels: Record<S, string>; attachments?: string[] },
 ): Promise<{ to: S; holder: MktRequestHolder }> {
   const def = await getWorkflow(workflow);
   const me = String(req.auth.user._id);
@@ -152,6 +153,12 @@ async function transition<S extends string>(
   // FIN §12: the Finance decision is never taken by the one who raised or sent the request.
   if ((code === 'finance_approve' || code === 'finance_reject') && (String(r.requesterUserId) === me || String(r.submittedByUserId ?? '') === me))
     throw forbidden('لا يعتمد الطلب مالياً من رفعه أو أرسله');
+  // F2 [FIN §12; DECISIONS §29 Q3, Q4]: the authority matrix and the segregation rules of the Finance module, whichever
+  // page asked. Where the matrix names the executive, she decides in the Finance manager's seat.
+  const finStep = code === 'finance_approve' ? 'approve' : code === 'finance_reject' ? 'reject' : code === 'finance_return' ? 'review' : null;
+  // Whoever sits in a Finance seat here — by role or, in this stage, by membership of the department — passes the guard.
+  if (finStep && (rel.some((x) => x === 'finance_staff' || x === 'finance_manager') || req.auth.roleCodes.includes('executive')))
+    rel.push(...(await assertFinanceStep(req.auth.user, { sourceType: kind === 'expense' ? 'mkt_expense' : 'mkt_ticket', sourceId: String(r._id), step: finStep, amountHalalas: opts.financeAmountHalalas, creatorUserIds: [r.requesterUserId, r.submittedByUserId, ...(opts.creatorUserIds ?? [])] })).grant);
   let holder: MktRequestHolder = 'marketing';
   const now = new Date();
   const result = await withTransaction(async (session) => {
@@ -439,6 +446,7 @@ export async function expenseAction(req: AuthedRequest, id: string, input: MktEx
     reason: input.reason,
     payload,
     set,
+    financeAmountHalalas: input.approvedAmountHalalas ?? e.amountHalalas,
     holderOf: MKT_EXPENSE_HOLDER,
     labels: MKT_EXPENSE_STATE_AR,
     event: EVENT[input.action] ?? (input.action.startsWith('finance_') ? 'marketing.expense.finance_decided' : 'marketing.expense.updated'),
@@ -765,6 +773,9 @@ export async function ticketAction(req: AuthedRequest, id: string, input: MktTic
     reason: input.reason,
     payload,
     set,
+    // The amount being approved is the chosen quote's; whoever put the quotes never decides the ticket.
+    financeAmountHalalas: (quote ?? t.quotes.find((q) => String(q._id) === String(t.procurement?.recommendedQuoteId ?? '')))?.amountHalalas ?? null,
+    creatorUserIds: t.quotes.map((q) => q.addedByUserId),
     holderOf: MKT_TICKET_HOLDER,
     labels: MKT_TICKET_STATE_AR,
     event: EVENT[input.action] ?? (input.action.startsWith('finance_') ? 'marketing.procurement.finance_decided' : 'marketing.procurement.updated'),

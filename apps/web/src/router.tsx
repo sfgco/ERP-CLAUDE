@@ -139,6 +139,8 @@ import { FinRequestPage } from './pages/finance/RequestPage';
 import { FinDelegatesPage, FinStatementPage, FinStatementsPage } from './pages/finance/StatementsPages';
 import { FinPartiesPage, FinPartyPage } from './pages/finance/PartiesPages';
 import { FinSettingsPage } from './pages/finance/SettingsPage';
+import { FinInboxPage } from './pages/finance/InboxPage';
+import { FinReviewPage } from './pages/finance/ReviewPage';
 
 export const router = createBrowserRouter([
   {
@@ -326,6 +328,9 @@ export const router = createBrowserRouter([
               { path: '/financial-requests/:id', element: <FinRequestPage /> },
               { path: '/financial-requests/:id/edit', element: <FinRequestFormPage /> },
               { path: '/finance/settings', element: <FinSettingsPage /> },
+              // Finance F2 [FIN §5, §11, §14.3]: the inbox over every source and the file of one record — Finance and the executive (the API decides).
+              { path: '/finance/inbox', element: <FinInboxPage /> },
+              { path: '/finance/review/:sourceType/:id', element: <FinReviewPage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

@@ -16,6 +16,7 @@ import { Attachment } from '../../core/files/model';
 import { notify } from '../../core/notifications/service';
 import { nextNumber } from '../../core/numbering/service';
 import { publish } from '../../core/outbox/service';
+import { getSetting } from '../../core/settings/service';
 import { withTransaction } from '../../db';
 import { OID, departmentNames, finReach, financeUserIds, userNames, type FinReach } from './access';
 import { FinRequest, FinStatement, type FinRequestDoc, type FinStatementDoc } from './requests.model';
@@ -200,7 +201,7 @@ export async function sendStatement(req: AuthedRequest, id: string, input: z.inf
   if (!count && !input.declaredEmpty) throw badRequest('لا توجد فواتير في هذه الفترة؛ أكّد إرسال كشف فارغ', [{ path: 'declaredEmpty', message: 'أكّد أن الفترة بلا فواتير' }]);
   const now = new Date();
   await withTransaction(async (session) => {
-    for (const m of members.filter((x) => x.state === 'draft')) await sendInSession(req, r, m as never, { duplicateConfirmReason: input.duplicateConfirmReason }, session);
+    for (const m of members.filter((x) => x.state === 'draft')) await sendInSession(req, r, m as never, { duplicateConfirmReason: input.duplicateConfirmReason, lateReason: input.lateReason }, session);
     await FinRequest.updateMany({ _id: { $in: members.map((m) => m._id) } }, { $set: { statementId: s._id } }, { session });
     const res = await FinStatement.updateOne({ _id: s._id, state: 'draft', deletedAt: null }, { $set: { state: 'sent', sentAt: now, sentByUserId: req.auth.user._id, declaredEmpty: !count } }, { session });
     if (!res.modifiedCount) throw conflict('تغيّرت حالة الكشف، حدّث الصفحة وأعد المحاولة');
@@ -216,6 +217,65 @@ export async function sendStatement(req: AuthedRequest, id: string, input: z.inf
     data: { statementId: String(s._id), number: s.number },
   });
   return getStatement(req, id);
+}
+
+/**
+ * «حالة الإرسال: تحت المراجعة / مكتمل» [FIN §4 ب; Q11]: a sent statement is under review once Finance opened one of its
+ * invoices, and complete when every invoice in it is decided. Called after each step on a member request.
+ */
+const DECIDED = ['approved', 'rejected', 'awaiting_payment', 'paid', 'closed', 'cancelled'];
+export async function refreshStatementState(statementId: unknown): Promise<void> {
+  if (!statementId) return;
+  const st = await FinStatement.findOne({ _id: statementId, deletedAt: null }).select('state').lean();
+  if (!st || st.state === 'draft') return;
+  const members = await FinRequest.find({ statementId, deletedAt: null, state: { $ne: 'draft' } }).select('state').lean();
+  if (!members.length) return;
+  const next = members.every((m) => DECIDED.includes(m.state)) ? 'completed' : members.some((m) => m.state !== 'sent') ? 'under_review' : 'sent';
+  if (next !== st.state) await FinStatement.updateOne({ _id: statementId, state: st.state }, { $set: { state: next, completedAt: next === 'completed' ? new Date() : null } });
+}
+
+/**
+ * «عرض الفواتير حسب القسم والفترة، مع بيان الأقسام التي أرسلت والتي لم ترسل» [FIN §4 ب]: one row per department for a
+ * month. A department is «لم يرسل» only when `finance.statementPeriods` says it owes a statement (Q11) — while that
+ * setting is empty nobody is reported missing.
+ */
+export async function statementOverview(req: AuthedRequest, month: string) {
+  const r = await finReach(req);
+  if (!r.reader) throw forbidden('عرض الكشوف حسب الأقسام للمالية والإدارة التنفيذية');
+  const from = `${month}-01`;
+  const [y, m] = month.split('-').map(Number);
+  const to = `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`;
+  const [depts, owed, sts, reqs] = await Promise.all([
+    departmentNames(),
+    getSetting('finance.statementPeriods') as Promise<Record<string, FinStatementPeriod>>,
+    FinStatement.find({ deletedAt: null, state: { $ne: 'draft' }, from: { $lte: to }, to: { $gte: from } }).select('departmentId number periodType from to state').lean(),
+    FinRequest.aggregate<{ _id: unknown; count: number; total: number }>([
+      { $match: { deletedAt: null, state: { $nin: ['draft', 'cancelled', 'rejected'] }, invoiceDate: { $gte: from, $lte: to } } },
+      { $group: { _id: '$departmentId', count: { $sum: 1 }, total: { $sum: { $ifNull: ['$claimed.totalHalalas', 0] } } } },
+    ]),
+  ]);
+  const byDept = new Map(reqs.map((x) => [String(x._id), x]));
+  return {
+    month,
+    from,
+    to,
+    /** «لم تُحدد القاعدة»: which departments owe a statement is the owner's to say. */
+    ruleSet: Object.keys(owed).length > 0,
+    items: [...depts].map(([id, d]) => {
+      const mine = sts.filter((x) => String(x.departmentId) === id);
+      const owes = owed[d.code] ?? null;
+      return {
+        departmentId: id,
+        departmentAr: d.nameAr,
+        owes,
+        owesAr: owes ? FIN_STATEMENT_PERIOD_AR[owes] : '',
+        statements: mine.map((x) => ({ _id: String(x._id), number: x.number, periodAr: FIN_STATEMENT_PERIOD_AR[x.periodType as FinStatementPeriod], from: x.from, to: x.to, state: x.state, stateAr: FIN_STATEMENT_STATE_AR[x.state as FinStatementState] })),
+        invoiceCount: byDept.get(id)?.count ?? 0,
+        totalHalalas: byDept.get(id)?.total ?? 0,
+        missing: !!owes && !mine.length,
+      };
+    }),
+  };
 }
 
 export async function canAccessFinStatement(req: AuthedRequest, id: string): Promise<boolean> {

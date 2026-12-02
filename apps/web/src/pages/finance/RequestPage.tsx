@@ -2,17 +2,20 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { FIN_ATTACHMENT_KINDS, type FinAttachmentKind } from '@eayni/shared';
 import { ApiError, del, get, post } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, PageHeader, QueryError, Spinner } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Field, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
-import { downloadAttachment } from '@/shared/files/FileUploader';
+import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { STATE_TONE, conflictOf, finError, type DuplicateMatch, type FinRequestFull } from './_data';
 import { LogList, MatchList, Money, ReasonDialog, Row } from './_ui';
+import { CompletionList } from './ReviewPage';
 
 /**
  * One financial request [FIN §3, §5]: what the department sent, its files, its state and the log of every action.
- * The department manager sends and withdraws here; from the next slice Finance reviews on the same record.
+ * The department manager sends and withdraws here and answers «طلب استكمال»; Finance reviews the same record from its
+ * own file, and what it decided is shown here read-only.
  */
 export function FinRequestPage() {
   const { t } = useTranslation();
@@ -26,9 +29,14 @@ export function FinRequestPage() {
   const [problems, setProblems] = useState<string[]>([]);
   const [warning, setWarning] = useState<DuplicateMatch[] | null>(null);
   const [withdrawing, setWithdrawing] = useState(false);
+  // What the sender already answered: a duplicate warning and a late invoice may both ask for a sentence.
+  const [reasons, setReasons] = useState<{ duplicateConfirmReason?: string; lateReason?: string }>({});
+  const [late, setLate] = useState(false);
   const done = (message: string) => {
     toast(message);
     setWarning(null);
+    setLate(false);
+    setReasons({});
     setWithdrawing(false);
     qc.invalidateQueries({ queryKey: ['finance'] });
   };
@@ -37,7 +45,7 @@ export function FinRequestPage() {
     setProblems(e instanceof ApiError && Array.isArray(e.details) ? (e.details as { message?: string }[]).map((d) => d.message ?? '').filter(Boolean) : []);
   };
   const send = useMutation({
-    mutationFn: (duplicateConfirmReason?: string) => post<FinRequestFull>(`/finance/requests/${id}/actions`, { action: 'send', ...(duplicateConfirmReason ? { duplicateConfirmReason } : {}) }),
+    mutationFn: (extra: { duplicateConfirmReason?: string; lateReason?: string }) => post<FinRequestFull>(`/finance/requests/${id}/actions`, { action: 'send', ...extra }),
     onMutate: () => {
       setError(undefined);
       setProblems([]);
@@ -47,8 +55,13 @@ export function FinRequestPage() {
       // «نفس المورد ونفس المبلغ»: a warning the sender answers with a reason [FIN §13]; the same invoice number is a block.
       const c = conflictOf<{ kind: string; matches?: DuplicateMatch[] }>(e);
       if (c?.kind === 'duplicate_amount' && c.matches) setWarning(c.matches);
-      else {
+      // «موعد إغلاق شهري» [FIN §4]: a document of a closed period is accepted with the sender's reason.
+      else if (c?.kind === 'after_cutoff') {
         setWarning(null);
+        setLate(true);
+      } else {
+        setWarning(null);
+        setLate(false);
         fail(e);
       }
     },
@@ -95,13 +108,18 @@ export function FinRequestPage() {
                 {t('actions.delete')}
               </Button>
             )}
+            {(r.side === 'finance' || r.side === 'reader') && r.state !== 'draft' && (
+              <Link to={`/finance/review/fin_request/${r._id}`}>
+                <Button variant="secondary">{t('fin.request.reviewFile')}</Button>
+              </Link>
+            )}
             {canWithdraw && (
               <Button variant="secondary" onClick={() => setWithdrawing(true)}>
                 {t('fin.request.withdraw')}
               </Button>
             )}
             {r.can.send && (
-              <Button loading={send.isPending} onClick={() => send.mutate(undefined)}>
+              <Button loading={send.isPending} onClick={() => send.mutate(reasons)}>
                 {t('fin.request.send')}
               </Button>
             )}
@@ -126,6 +144,12 @@ export function FinRequestPage() {
           <Alert kind="warning">
             {t('fin.request.withdrawnOn', { date: formatDateTime(r.withdrawal.at) })} — {r.withdrawal.reason}
           </Alert>
+        )}
+        {(r.completions?.length ?? 0) > 0 && (
+          <Card title={t('fin.review.completions')}>
+            <CompletionList items={r.completions ?? []} />
+            {r.can.answer && <AnswerForm id={r._id} onDone={() => done(t('fin.request.answered'))} />}
+          </Card>
         )}
         <div className="grid gap-4 lg:grid-cols-2">
           <Card
@@ -161,6 +185,7 @@ export function FinRequestPage() {
               </Row>
             )}
             {r.notes && <Row label={t('fin.fields.notes')}>{r.notes}</Row>}
+            {r.lateReason && <Row label={t('fin.request.lateReasonLabel')}>{r.lateReason}</Row>}
           </Card>
           <Card title={r.payee.kind === 'employee' ? t('fin.form.sectionPayee') : t('fin.form.sectionInvoice')}>
             {r.payee.kind === 'employee' ? (
@@ -199,6 +224,23 @@ export function FinRequestPage() {
             </Row>
           </Card>
         </div>
+        {r.finance && r.state !== 'draft' && (r.finance.reviewerName || typeof r.finance.totalHalalas === 'number') && (
+          <Card title={t('fin.request.financeBlock')}>
+            <p className="mb-2 text-xs text-slate-500">{t('fin.request.financeBlockHint')}</p>
+            {r.finance.reviewerName && <Row label={t('fin.inbox.reviewer')}>{r.finance.reviewerName}</Row>}
+            {typeof r.finance.totalHalalas === 'number' && (
+              <Row label={t('fin.request.financeTotal')}>
+                <Money halalas={r.finance.totalHalalas} />
+              </Row>
+            )}
+            {typeof r.finance.approvedHalalas === 'number' && (
+              <Row label={t('fin.review.approvedAmount')}>
+                <Money halalas={r.finance.approvedHalalas} strong />
+              </Row>
+            )}
+            {r.finance.approvedAt && <Row label={t('fin.review.approvedAt')}>{formatDateTime(r.finance.approvedAt)}</Row>}
+          </Card>
+        )}
         {r.duplicateMatches.length > 0 && (
           <Card title={t('fin.request.duplicateTitle')}>
             <MatchList matches={r.duplicateMatches} />
@@ -241,10 +283,29 @@ export function FinRequestPage() {
         confirm={t('fin.request.warnConfirm')}
         loading={send.isPending}
         onClose={() => setWarning(null)}
-        onSubmit={(reason) => send.mutate(reason)}
+        onSubmit={(reason) => {
+          const next = { ...reasons, duplicateConfirmReason: reason };
+          setReasons(next);
+          send.mutate(next);
+        }}
       >
         <MatchList matches={warning ?? []} />
       </ReasonDialog>
+      <ReasonDialog
+        key={late ? 'l' : 'nl'}
+        open={late}
+        title={t('fin.request.lateTitle')}
+        label={t('fin.request.lateReasonLabel')}
+        hint={t('fin.request.lateHint')}
+        confirm={t('fin.request.send')}
+        loading={send.isPending}
+        onClose={() => setLate(false)}
+        onSubmit={(reason) => {
+          const next = { ...reasons, lateReason: reason };
+          setReasons(next);
+          send.mutate(next);
+        }}
+      />
       <ReasonDialog
         key={withdrawing ? 'x' : 'nx'}
         open={withdrawing}
@@ -258,5 +319,83 @@ export function FinRequestPage() {
         onSubmit={(reason) => withdraw.mutate(reason)}
       />
     </>
+  );
+}
+
+/** «الرد على طلبات الاستكمال» [FIN §12, §15 step 4]: the department's sentence and the files Finance asked for. */
+function AnswerForm({ id, onDone }: { id: string; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [text, setText] = useState('');
+  const [kind, setKind] = useState<FinAttachmentKind>('other');
+  const [files, setFiles] = useState<{ attachmentId: string; fileName: string; kind: FinAttachmentKind }[]>([]);
+  const [error, setError] = useState<string>();
+  const [problems, setProblems] = useState<string[]>([]);
+  const answer = useMutation({
+    mutationFn: () => post(`/finance/requests/${id}/completion`, { text: text.trim(), attachments: files.map((f) => ({ attachmentId: f.attachmentId, kind: f.kind })) }),
+    onSuccess: onDone,
+    onError: (e) => {
+      setError(finError(e));
+      setProblems(e instanceof ApiError && Array.isArray(e.details) ? (e.details as { message?: string }[]).map((d) => d.message ?? '').filter(Boolean) : []);
+    },
+  });
+  return (
+    <form
+      className="mt-3 space-y-3 border-t border-slate-100 pt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setError(undefined);
+        setProblems([]);
+        answer.mutate();
+      }}
+    >
+      <p className="text-sm text-slate-600">{t('fin.request.answerHint')}</p>
+      {error && (
+        <Alert kind="error">
+          {error}
+          {problems.length > 0 && (
+            <ul className="mt-1 list-disc ps-5">
+              {problems.map((p, i) => (
+                <li key={i}>{p}</li>
+              ))}
+            </ul>
+          )}
+        </Alert>
+      )}
+      <Field label={t('fin.request.answerText')} required>
+        <Textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} required />
+      </Field>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label={t('fin.request.answerFileKind')}>
+          <Select value={kind} onChange={(e) => setKind(e.target.value as FinAttachmentKind)}>
+            {FIN_ATTACHMENT_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {t(`fin.attachmentKinds.${k}`)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <FileUploader onUploaded={(a) => setFiles((all) => [...all, { ...a, kind }])} />
+      </div>
+      {files.length > 0 && (
+        <ul className="space-y-1 text-sm">
+          {files.map((f) => (
+            <li key={f.attachmentId} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
+              <span className="min-w-0 truncate">
+                <span className="me-2 text-xs text-slate-500">{t(`fin.attachmentKinds.${f.kind}`)}</span>
+                {f.fileName}
+              </span>
+              <Button type="button" variant="secondary" onClick={() => setFiles((all) => all.filter((x) => x.attachmentId !== f.attachmentId))}>
+                {t('actions.delete')}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex justify-end">
+        <Button type="submit" loading={answer.isPending} disabled={text.trim().length < 2}>
+          {t('fin.request.answerSend')}
+        </Button>
+      </div>
+    </form>
   );
 }

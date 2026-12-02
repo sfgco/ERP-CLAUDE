@@ -9,7 +9,7 @@ import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
-import { STATEMENT_TONE, STATE_TONE, conflictOf, finError, qs, useFinMeta, type DelegateRow, type DuplicateMatch, type StatementRow } from './_data';
+import { STATEMENT_TONE, STATE_TONE, conflictOf, finError, qs, useFinMeta, type DelegateRow, type DuplicateMatch, type StatementOverview, type StatementRow } from './_data';
 import { MatchList, Money, ReasonDialog, Row } from './_ui';
 
 /**
@@ -70,6 +70,7 @@ export function FinStatementsPage() {
           </div>
         }
       />
+      {m.reader && <StatementOverviewCard />}
       <Card>
         <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {m.reader && (
@@ -197,6 +198,8 @@ export function FinStatementPage() {
   const [problems, setProblems] = useState<string[]>([]);
   const [declaredEmpty, setDeclaredEmpty] = useState(false);
   const [warning, setWarning] = useState<DuplicateMatch[] | null>(null);
+  const [reasons, setReasons] = useState<{ duplicateConfirmReason?: string; lateReason?: string }>({});
+  const [late, setLate] = useState(false);
   const [notes, setNotes] = useState<string>();
   const fail = (e: unknown) => {
     setError(finError(e));
@@ -204,7 +207,7 @@ export function FinStatementPage() {
   };
   const refresh = () => qc.invalidateQueries({ queryKey: ['finance'] });
   const send = useMutation({
-    mutationFn: (duplicateConfirmReason?: string) => post(`/finance/statements/${id}/send`, { ...(declaredEmpty ? { declaredEmpty: true } : {}), ...(duplicateConfirmReason ? { duplicateConfirmReason } : {}) }),
+    mutationFn: (extra: { duplicateConfirmReason?: string; lateReason?: string }) => post(`/finance/statements/${id}/send`, { ...(declaredEmpty ? { declaredEmpty: true } : {}), ...extra }),
     onMutate: () => {
       setError(undefined);
       setProblems([]);
@@ -212,13 +215,20 @@ export function FinStatementPage() {
     onSuccess: () => {
       toast(t('fin.statements.sent'));
       setWarning(null);
+      setLate(false);
+      setReasons({});
       refresh();
     },
     onError: (e) => {
       const c = conflictOf<{ kind: string; matches?: DuplicateMatch[] }>(e);
       if (c?.kind === 'duplicate_amount' && c.matches) setWarning(c.matches);
-      else {
+      // «موعد إغلاق شهري» [FIN §4]: documents of a closed period are accepted with the sender's reason.
+      else if (c?.kind === 'after_cutoff') {
         setWarning(null);
+        setLate(true);
+      } else {
+        setWarning(null);
+        setLate(false);
         fail(e);
       }
     },
@@ -263,7 +273,7 @@ export function FinStatementPage() {
               </Button>
             )}
             {s.can.send && (
-              <Button loading={send.isPending} disabled={s.count === 0 && !declaredEmpty} onClick={() => send.mutate(undefined)}>
+              <Button loading={send.isPending} disabled={s.count === 0 && !declaredEmpty} onClick={() => send.mutate(reasons)}>
                 {t('fin.statements.send')}
               </Button>
             )}
@@ -372,10 +382,29 @@ export function FinStatementPage() {
         confirm={t('fin.request.warnConfirm')}
         loading={send.isPending}
         onClose={() => setWarning(null)}
-        onSubmit={(reason) => send.mutate(reason)}
+        onSubmit={(reason) => {
+          const next = { ...reasons, duplicateConfirmReason: reason };
+          setReasons(next);
+          send.mutate(next);
+        }}
       >
         <MatchList matches={warning ?? []} />
       </ReasonDialog>
+      <ReasonDialog
+        key={late ? 'l' : 'nl'}
+        open={late}
+        title={t('fin.request.lateTitle')}
+        label={t('fin.request.lateReasonLabel')}
+        hint={t('fin.request.lateHint')}
+        confirm={t('fin.statements.send')}
+        loading={send.isPending}
+        onClose={() => setLate(false)}
+        onSubmit={(reason) => {
+          const next = { ...reasons, lateReason: reason };
+          setReasons(next);
+          send.mutate(next);
+        }}
+      />
     </>
   );
 }
@@ -492,5 +521,60 @@ export function FinDelegatesPage() {
         </Card>
       </div>
     </>
+  );
+}
+
+/**
+ * «معرفة الأقسام التي رفعت فواتيرها والأقسام التي لم ترسل كشفها» [FIN §4 آلية المتابعة]: one row per department for a
+ * month. Nobody is «لم يرسل» until the owner says which departments owe a statement (DECISIONS §29 Q11).
+ */
+function StatementOverviewCard() {
+  const { t } = useTranslation();
+  const [month, setMonth] = useState(riyadhToday().slice(0, 7));
+  const q = useQuery({ queryKey: ['finance', 'statements', 'overview', month], queryFn: () => get<StatementOverview>(`/finance/statements/overview?month=${month}`), enabled: /^\d{4}-\d{2}$/.test(month) });
+  return (
+    <div className="mb-4">
+      <Card
+        title={t('fin.statements.overviewTitle')}
+        actions={<Input type="month" dir="ltr" className="w-40" value={month} onChange={(e) => setMonth(e.target.value)} aria-label={t('fin.statements.month')} />}
+      >
+        {q.isError ? (
+          <QueryError error={q.error} onRetry={() => q.refetch()} />
+        ) : q.isLoading || !q.data ? (
+          <Spinner />
+        ) : (
+          <>
+            {!q.data.ruleSet && <p className="mb-2 text-xs text-slate-500">{t('fin.statements.overviewNoRule')}</p>}
+            <Table head={[t('fin.fields.department'), t('fin.statements.owes'), t('fin.statements.title'), t('fin.statements.monthInvoices'), t('fin.statements.total')]}>
+              {q.data.items.map((d) => (
+                <tr key={d.departmentId}>
+                  <Td>{d.departmentAr}</Td>
+                  <Td>{d.owesAr || '—'}</Td>
+                  <Td>
+                    {d.missing ? (
+                      <Badge tone="red">{t('fin.statements.notSent')}</Badge>
+                    ) : d.statements.length === 0 ? (
+                      '—'
+                    ) : (
+                      <span className="flex flex-wrap gap-2">
+                        {d.statements.map((s) => (
+                          <Link key={s._id} className="text-brand-700 hover:underline" to={`/financial-requests/statements/${s._id}`}>
+                            <span dir="ltr">{s.number}</span> <Badge tone={STATEMENT_TONE[s.state]}>{s.stateAr}</Badge>
+                          </Link>
+                        ))}
+                      </span>
+                    )}
+                  </Td>
+                  <Td>{d.invoiceCount}</Td>
+                  <Td>
+                    <Money halalas={d.totalHalalas} />
+                  </Td>
+                </tr>
+              ))}
+            </Table>
+          </>
+        )}
+      </Card>
+    </div>
   );
 }

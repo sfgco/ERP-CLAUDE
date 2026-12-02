@@ -47,6 +47,7 @@ import { departmentManagerUserIds } from '../../core/tasks/jobs';
 import { Department } from '../../core/org/model';
 import { User, type UserDoc } from '../../core/auth/model';
 import { withTransaction } from '../../db';
+import { assertFinanceStep } from '../finance/authority';
 import {
   assertSalesTarget,
   canAccessCustomer,
@@ -602,6 +603,13 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
   const code = input.transition;
   const defs = def.transitions.filter((t) => t.code === code);
   if (!defs.length) throw badRequest('إجراء غير معروف');
+  // F2 [FIN §12; DECISIONS §29 Q3, Q4]: every Finance step passes the authority matrix and the segregation rules of
+  // the Finance module, whichever page asked. Where the matrix names the executive, she decides in the manager's seat.
+  const finStep = code === 'finance_approve' ? 'approve' : code === 'finance_reject' ? 'reject' : code === 'finance_request_info' ? 'review' : null;
+  const creators = [r.ownerUserId, r.createdByUserId];
+  // Whoever sits in a Finance seat here — by role or, in this stage, by membership of the department — passes the guard.
+  if (finStep && rel.some((x) => ['finance_staff', 'finance_manager', 'executive'].includes(x)) && !creators.some((c) => String(c ?? '') === String(req.auth.user._id)))
+    rel.push(...(await assertFinanceStep(req.auth.user, { sourceType: 'sales_request', sourceId: String(r._id), step: finStep, creatorUserIds: creators })).grant);
   // Who before when (review E8).
   if (!defs.some((t) => t.allow.includes('*') || t.allow.some((a) => rel.includes(a))))
     throw forbidden(`ليست لديك صلاحية تنفيذ "${defs[0].labelAr}"`);

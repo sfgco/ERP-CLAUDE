@@ -5,6 +5,7 @@ import { registerJob } from '../../core/jobs/registry';
 import { PARTY_BANK_OWNER, canAccessBankChange, mayEditParties } from '../../core/parties/finance.service';
 import { registerRecordResolver } from '../../core/records/resolvers';
 import { financeUserIds, hasRole } from './access';
+import { runReviewLateAlerts } from './cases.service';
 import { Invoice } from './invoices.model';
 import { canAccessInvoice, runInvoiceOverdueAlerts } from './invoices.service';
 import { canAccessFinRequest, finRequestLabel } from './requests.service';
@@ -16,8 +17,8 @@ export { ensureDepartmentCostCentres } from './lists.service';
 
 /**
  * Finance [FIN]. Phase 0 (DECISIONS §20 Q14) was the invoice register; phase 1 (DECISIONS §29) adds the department
- * financial request, statements, delegates, the Finance side of the party master and — slice by slice — review,
- * approval, payments, the archive and the reports.
+ * financial request, statements, delegates, the Finance side of the party master, the inbox over every source with
+ * review and approval (F2) and — slice by slice — payments, the archive and the reports.
  */
 let registered = false;
 export function registerFinanceModule(): void {
@@ -51,6 +52,8 @@ export function registerFinanceModule(): void {
   registerRecordAccess(PARTY_BANK_OWNER, (req) => canAccessBankChange(req));
   registerSensitiveOwnerType(PARTY_BANK_OWNER);
   registerExpiryRecipients('party', () => financeUserIds());
+  // F2 [Q17]: the review target, told once per file — silent while the setting is empty.
+  registerJob('finance.review.late', (now) => runReviewLateAlerts(now), 'frequent');
 }
 
 /** Grants the Finance roles need for the register; merged into the core Finance role definitions by the baseline. */
@@ -68,6 +71,7 @@ export const FINANCE_INVOICE_GRANTS: RoleDefinition['grants'] = [
 export const FINANCE_GRANTS = (roleCode: string): RoleDefinition['grants'] => [
   { resource: 'finance.requests', actions: ['view'], scope: 'all' },
   { resource: 'finance.statements', actions: ['view'], scope: 'all' },
+  { resource: 'finance.inbox', actions: roleCode === 'finance_manager' ? ['view', 'edit', 'approve'] : ['view', 'edit'], scope: 'all' },
   { resource: 'finance.settings', actions: roleCode === 'finance_manager' ? ['view', 'edit'] : ['view'], scope: 'all' },
   { resource: 'documents', actions: ['view', 'create', 'edit'], scope: 'all' },
 ];
@@ -80,5 +84,6 @@ export const FINANCE_DEPARTMENT_MANAGER_GRANTS: RoleDefinition['grants'] = [
 export const FINANCE_EXECUTIVE_GRANTS: RoleDefinition['grants'] = [
   { resource: 'finance.requests', actions: ['view'], scope: 'all' },
   { resource: 'finance.statements', actions: ['view'], scope: 'all' },
+  { resource: 'finance.inbox', actions: ['view', 'approve'], scope: 'all' },
   { resource: 'finance.settings', actions: ['view', 'edit'], scope: 'all' },
 ];

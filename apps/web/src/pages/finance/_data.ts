@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { FinAttachmentKind, FinPriority, FinRequestState, FinRequestType, FinStatementPeriod, FinStatementState } from '@eayni/shared';
+import type { FinActionDescriptor, FinAttachmentKind, FinCaseKind, FinExpenseType, FinInboxQueue, FinPriority, FinRequestState, FinRequestType, FinSourceType, FinStatementPeriod, FinStatementState, FinTaxCategory } from '@eayni/shared';
 import { ApiError, get } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 
@@ -100,9 +100,95 @@ export interface FinRequestFull extends FinRequestRow {
   duplicate: { confirmedReason: string; matchIds: string[] };
   duplicateMatches: DuplicateMatch[];
   actions: { code: string; labelAr: string; requireReason: boolean }[];
-  can: { edit: boolean; remove: boolean; send: boolean };
+  can: { edit: boolean; remove: boolean; send: boolean; answer?: boolean };
   attachments: FinAttachment[];
   log: FinLogRow[];
+  /** F2: «طلب استكمال» and the department's answers, oldest first. */
+  completions?: FinCompletionRow[];
+  lateReason?: string;
+  /** F2: what Finance decided, read-only for the department (golden rule 5). */
+  finance?: { reviewerName: string; totalHalalas: number | null; approvedHalalas: number | null; approvedAt: string | null; paidHalalas: number | null };
+}
+export interface FinCompletionRow {
+  kind: 'request' | 'answer';
+  text: string;
+  byName: string;
+  at: string;
+  attachmentIds?: string[];
+}
+/** One row of «استقبال ومراجعة الفواتير» [FIN §14.3]: a file of Finance over a record of any department. */
+export interface FinCaseRow {
+  _id: string;
+  sourceType: FinSourceType;
+  sourceTypeAr: string;
+  sourceId: string;
+  number: string;
+  departmentCode: string;
+  departmentAr: string;
+  kind: FinCaseKind;
+  kindAr: string;
+  title: string;
+  stateAr: string;
+  finState: FinRequestState;
+  finStateAr: string;
+  priority: FinPriority;
+  receivedAt: string;
+  sourceAmountHalalas: number | null;
+  totalHalalas: number | null;
+  approvedHalalas: number | null;
+  payeeName: string;
+  supplierInvoiceNumber: string;
+  dueDate: string | null;
+  reviewerUserId: string | null;
+  reviewerName: string;
+  requiredRole: string;
+  requiredRoleAr: string;
+  flags: string[];
+  reviewDueAt: string | null;
+}
+export interface FinCaseLine {
+  expenseTypeCode: string;
+  costCentreId: string | null;
+  taxCategory: string;
+  vatRecoverable: boolean;
+  netHalalas: number;
+  vatHalalas: number;
+  description: string;
+}
+export type FinCaseAction = FinActionDescriptor & { blockedAr?: string };
+export interface FinCaseFile extends FinCaseRow {
+  facts: { labelAr: string; value: string }[];
+  attachments: { attachmentId: string; labelAr: string }[];
+  sourceLog: { at: string; byName: string; labelAr: string; note: string }[];
+  sourceLink: string;
+  figuresFrom: 'entered' | 'source';
+  figures: { netHalalas: number; vatHalalas: number; totalHalalas: number; enteredByName: string; at: string | null; differenceReason: string } | null;
+  lines: FinCaseLine[];
+  supplier: { partyId: string; name: string; vatRegistered: boolean; active: boolean } | null;
+  authority: { role: string | null; roleAr: string; unset: boolean; amountMissing?: boolean };
+  approvalSteps: { role: string; byName: string; at: string | null; decision: string; note: string }[];
+  approvedAt: string | null;
+  completions: FinCompletionRow[];
+  events: { type: string; byName: string; at: string; note: string }[];
+  actions: FinCaseAction[];
+  can: { take: boolean; figures: boolean };
+  lists: { expenseTypes: FinExpenseType[]; taxCategories: FinTaxCategory[]; costCentres: CostCentre[] };
+}
+export interface FinInboxMeta {
+  queues: { queue: FinInboxQueue; count: number }[];
+  mine: number;
+  late: number;
+  reviewTargetSet: boolean;
+  sources: { code: FinSourceType; labelAr: string }[];
+  departments: { code: string; nameAr: string }[];
+  finance: boolean;
+  financeManager: boolean;
+  executive: boolean;
+}
+export interface StatementOverview {
+  month: string;
+  ruleSet: boolean;
+  items: { departmentId: string; departmentAr: string; owes: string | null; owesAr: string; statements: { _id: string; number: string; periodAr: string; from: string; to: string; state: FinStatementState; stateAr: string }[]; invoiceCount: number; totalHalalas: number; missing: boolean }[];
 }
 export interface StatementRow {
   _id: string;

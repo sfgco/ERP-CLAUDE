@@ -5,6 +5,16 @@ import {
   DEFAULT_FIN_EXPENSE_TYPES,
   DEFAULT_FIN_REQUEST_TYPES,
   DEFAULT_FIN_TAX_CATEGORIES,
+  FIN_APPROVER_ROLE_AR,
+  FIN_CASE_FLAGS,
+  FIN_CASE_FLAG_AR,
+  FIN_CASE_KIND_AR,
+  FIN_INBOX_QUEUES,
+  FIN_INBOX_QUEUE_AR,
+  FIN_INBOX_QUEUE_STATES,
+  FIN_REQUEST_STATES,
+  FIN_SOURCE_TYPES,
+  FIN_SOURCE_TYPE_AR,
   FIN_ATTACHMENT_KIND_AR,
   FIN_PRIORITY_AR,
   FIN_REQUEST_STATE_AR,
@@ -33,6 +43,12 @@ const TYPES: [string, string][] = [
   ['finance.delegate.named', 'الموظف المفوض [FIN §12; Q5]'],
   ['finance.authority.changed', 'مصفوفة الصلاحيات المالية [FIN §12; Q3]'],
   ['finance.party.bank_change', 'تغيير بيانات بنكية بانتظار الاعتماد [FIN §8; Q9]'],
+  // F2
+  ['finance.request.needs_completion', 'تنبيهات عند طلب الاستكمال [FIN §13]'],
+  ['finance.request.completed', 'رد القسم على طلب الاستكمال [FIN §15 step 4]'],
+  ['finance.request.awaiting_approval', 'بانتظار الاعتماد: ينتظر موافقة صاحب الصلاحية [FIN §5]'],
+  ['finance.request.decided', 'اعتماد أو رفض أو إعادة [FIN §15 step 4]'],
+  ['finance.review.late', 'تجاوز مدة المراجعة — صامت ما دامت المدة فارغة [Q17]'],
 ];
 
 const API_SRC = join(__dirname, '..', '..');
@@ -49,7 +65,7 @@ function sources(dir: string): string[] {
 
 describe('Finance notifications and verbatim lists [FIN §3–§6, §8, §13]', () => {
   const code = sources(API_SRC).join('\n');
-  const locale = JSON.parse(readFileSync(WEB_LOCALE, 'utf8')) as { notifications: { types: Record<string, string> }; fin: { states: Record<string, string>; priorities: Record<string, string> } };
+  const locale = JSON.parse(readFileSync(WEB_LOCALE, 'utf8')) as { notifications: { types: Record<string, string> }; fin: { states: Record<string, string>; priorities: Record<string, string>; flags: Record<string, string>; inbox: { queues: Record<string, string> } } };
 
   it.each(TYPES)('%s — %s: registered, titled in Arabic, labelled in the web, emitted by the API', (type) => {
     expect(NOTIFICATION_TYPES as readonly string[]).toContain(type);
@@ -105,5 +121,24 @@ describe('Finance notifications and verbatim lists [FIN §3–§6, §8, §13]', 
     expect(finPeriodOf('weekly', '2026-12-02')).toEqual({ from: '2026-11-29', to: '2026-12-05' });
     expect(finPeriodOf('weekly', '2026-11-29')).toEqual({ from: '2026-11-29', to: '2026-12-05' });
     expect(finPeriodOf('monthly', '2026-02-10')).toEqual({ from: '2026-02-01', to: '2026-02-28' });
+  });
+
+  it('F2 — the inbox: its queues cover every FIN §5 state once, the flags and queue names are the same words in the API and the web', () => {
+    // Every state a file can be in belongs to exactly one queue; «مسودة» never reaches Finance.
+    const queued = FIN_INBOX_QUEUES.filter((q) => q !== 'all').flatMap((q) => FIN_INBOX_QUEUE_STATES[q]);
+    expect([...queued].sort()).toEqual(FIN_REQUEST_STATES.filter((x) => x !== 'draft').sort());
+    expect([...FIN_INBOX_QUEUE_STATES.all].sort()).toEqual([...queued].sort());
+    for (const q of FIN_INBOX_QUEUES) expect(locale.fin.inbox.queues[q], q).toBe(FIN_INBOX_QUEUE_AR[q]);
+    for (const f of FIN_CASE_FLAGS) expect(locale.fin.flags[f], f).toBe(FIN_CASE_FLAG_AR[f]);
+    expect(FIN_CASE_FLAG_AR.authority_unset).toBe('حدود الاعتماد غير محددة');
+    // «مدير المالية» and «الإدارة التنفيذية» in the words of FIN §12.
+    expect(FIN_APPROVER_ROLE_AR).toEqual({ finance_manager: 'مدير المالية', executive: 'الإدارة التنفيذية' });
+    expect(Object.keys(FIN_CASE_KIND_AR)).toEqual(['payable', 'approval_only']);
+    // One source type per record that reaches Finance [FIN §11]; Procurement joins with its module (Q20).
+    expect([...FIN_SOURCE_TYPES]).toEqual(['fin_request', 'mkt_expense', 'mkt_ticket', 'sales_request', 'hr_payroll_run', 'hr_settlement', 'hr_advance']);
+    for (const t of FIN_SOURCE_TYPES) expect(FIN_SOURCE_TYPE_AR[t]).toMatch(/[؀-ۿ]/);
+    // The guard of FIN §12 is called from inside every source service — no page can go round it.
+    for (const file of ['sales/requests.service.ts', 'marketing/requests.service.ts', 'hr/payroll.service.ts', 'hr/requests.service.ts'])
+      expect(readFileSync(join(API_SRC, 'modules', file), 'utf8'), file).toContain('assertFinanceStep(');
   });
 });

@@ -14,6 +14,8 @@ const finRequestSchema = new Schema(
     departmentId: { type: oid, ref: 'Department', required: true, index: true },
     /** «مقدم الطلب»: who prepared it — the department manager or a delegate (Q5). */
     requesterUserId: { type: oid, ref: 'User', required: true, index: true },
+    // F2: the delegates who answered «طلب استكمال» keep following the request they answered (Q5).
+    answeredByUserIds: { type: [oid], default: [] },
     sentByUserId: { type: oid, ref: 'User' },
     sentAt: { type: Date },
     typeCode: { type: String },

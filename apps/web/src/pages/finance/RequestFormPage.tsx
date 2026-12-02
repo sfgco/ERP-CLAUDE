@@ -393,10 +393,10 @@ export function FinRequestFormPage() {
             </Button>
           </Link>
           <Button type="submit" loading={save.isPending}>
-            {t('fin.form.saveDraft')}
+            {current.data?.state === 'needs_completion' ? t('actions.save') : t('fin.form.saveDraft')}
           </Button>
         </div>
-        <p className="text-end text-xs text-slate-500">{m.canSend ? t('fin.form.sendHintManager') : t('fin.form.sendHintDelegate')}</p>
+        <p className="text-end text-xs text-slate-500">{current.data?.state === 'needs_completion' ? t('fin.form.completionHint') : m.canSend ? t('fin.form.sendHintManager') : t('fin.form.sendHintDelegate')}</p>
       </form>
     </>
   );

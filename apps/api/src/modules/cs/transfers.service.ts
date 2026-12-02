@@ -30,6 +30,7 @@ import { csCustomerCards } from '../crm/service';
 import { OID, csAgents, csDepartmentId, csManagerUserIds, dayEnd, dayStart, departmentCodeOf, departmentIdOf, eventsOf, isWide, logEvent, managersOf, membersOf, perm, userNames } from './access';
 import { moveConversation } from './conversations.service';
 import { opsDeskUserIds, opsManagerUserIds } from '../ops/people';
+import { financeUserIds } from '../finance/access';
 import { CsConversation, CsTransfer } from './model';
 import { CS_TRANSFER_WORKFLOW } from './workflows';
 
@@ -76,6 +77,12 @@ export async function transferReach(req: AuthedRequest): Promise<Reach> {
   if (receiving === 'ops' && !ops.includes('ops_staff')) receiving = null;
   if (!receiving && targets.includes('ops') && ops.includes('ops_staff')) receiving = 'ops';
   if (receiving === 'ops') receivingManager = ops.includes('ops_manager');
+  // F2 [FIN §12; DECISIONS §29, plan §11 item 9]: transfers to «المالية» are received by the Finance roles («موظف
+  // المالية», «مدير المالية») — a role that is granted, never implied by membership of the department.
+  const fin = req.auth.roleCodes.filter((c) => c === 'finance_staff' || c === 'finance_manager');
+  if (receiving === 'finance' && !fin.length) receiving = null;
+  if (!receiving && targets.includes('finance') && fin.length) receiving = 'finance';
+  if (receiving === 'finance') receivingManager = fin.includes('finance_manager');
   return { view: isWide(v, dept), agent: isWide(e, dept), manager: isWide(a, dept), receiving, receivingManager };
 }
 /** What the caller may see: everything for Customer Service and the executive, its own queue for a receiving department. */
@@ -224,9 +231,9 @@ export async function receivingStaff(req: AuthedRequest) {
 async function tell(type: NotificationType, userIds: string[], t: { _id: unknown; number: string; topic: string }, text?: string, skip?: string) {
   await notify({ userIds: [...new Set(userIds)].filter((u) => u && u !== skip), type, bodyAr: `${t.number} — ${t.topic}${text ? `: ${text}` : ''}`, link: `${PATH}/${t._id}`, data: { id: String(t._id) } });
 }
-/** The people of a receiving department; for Operations, its desk (DECISIONS §28 Q11). */
-const receivingMembers = (code: string) => (code === 'ops' ? opsDeskUserIds() : membersOf(code));
-const receivingManagers = (code: string) => (code === 'ops' ? opsManagerUserIds() : managersOf(code));
+/** The people of a receiving department; for Operations, its desk (DECISIONS §28 Q11); for Finance, its roles (§29). */
+const receivingMembers = (code: string) => (code === 'ops' ? opsDeskUserIds() : code === 'finance' ? financeUserIds() : membersOf(code));
+const receivingManagers = (code: string) => (code === 'ops' ? opsManagerUserIds() : code === 'finance' ? financeUserIds(true) : managersOf(code));
 const departmentPeople = async (code: string) => [...new Set([...(await receivingMembers(code)), ...(await receivingManagers(code))])];
 
 export async function createTransfer(req: AuthedRequest, conversationId: string, input: CreateCsTransferInput) {

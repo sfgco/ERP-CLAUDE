@@ -34,9 +34,9 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
   },
   {
     code: 'finance',
-    // F1: the financial request, statements, delegates, the party master and the Finance settings (DECISIONS §29).
-    routes: ['/finance/payroll', '/finance/settlements', '/sales/invoices', '/financial-requests', '/financial-requests/new', '/financial-requests/:id', '/financial-requests/:id/edit', '/financial-requests/statements', '/financial-requests/statements/:id', '/financial-requests/delegates', '/finance/parties', '/finance/parties/:id', '/finance/settings'],
-    nav: ['/finance/payroll', '/finance/settlements', '/sales/invoices', '/financial-requests', '/financial-requests/statements', '/financial-requests/delegates', '/finance/parties', '/finance/settings'],
+    // F1: the financial request, statements, delegates, the party master and the Finance settings; F2: the inbox and the review file (DECISIONS §29).
+    routes: ['/finance/payroll', '/finance/settlements', '/sales/invoices', '/financial-requests', '/financial-requests/new', '/financial-requests/:id', '/financial-requests/:id/edit', '/financial-requests/statements', '/financial-requests/statements/:id', '/financial-requests/delegates', '/finance/parties', '/finance/parties/:id', '/finance/settings', '/finance/inbox', '/finance/review/:sourceType/:id'],
+    nav: ['/finance/payroll', '/finance/settlements', '/sales/invoices', '/financial-requests', '/financial-requests/statements', '/financial-requests/delegates', '/finance/parties', '/finance/settings', '/finance/inbox'],
     apiMounts: ['/finance/payroll', '/finance/settlements', '/finance/invoices', '/finance', '/parties'],
     modules: ['registerFinanceModule'],
   },

@@ -28,6 +28,7 @@ import { addDays, ensureDaysComputed, summarizeDays } from './attendance.service
 import { leavePolicies } from './leave.service';
 import { hrUserIds, ON_DUTY_STATUSES } from './service';
 import { AdvanceSchedule, PayrollAdjustment, PayrollRun, Payslip, type PayrollRunDoc, type PayslipDoc } from './payroll.model';
+import { assertFinanceStep } from '../finance/authority';
 
 const HR_ROLES = ['hr_officer', 'hr_manager'];
 const FINANCE_ROLES = ['finance_staff', 'finance_manager'];
@@ -387,6 +388,10 @@ export async function transitionRun(run: PayrollRunDoc, code: string, opts: RunT
     if (!opts.payment?.paidAt) throw badRequest('تاريخ الصرف مطلوب');
   }
   if (code === 'finance_approve' && run.preparedBy && String(run.preparedBy) === uid) throw forbidden('لا يمكن لمن أعدّ المسير اعتماده مالياً');
+  // F2 [FIN §12; DECISIONS §29 Q3, Q4]: the Finance decision passes the Finance module's segregation rules, whichever
+  // page asked; a payroll run stays with the Finance manager whatever the authority matrix says.
+  if (code === 'finance_approve' || code === 'finance_return')
+    await assertFinanceStep(opts.user, { sourceType: 'hr_payroll_run', sourceId: String(run._id), step: code === 'finance_approve' ? 'approve' : 'review', amountHalalas: run.totals?.netHalalas ?? null, creatorUserIds: [run.preparedBy, run.submittedBy, run.approvedBy] });
   const now = new Date();
   const fromState = run.state;
   const policy = (run.policySnapshot as { policy?: PayrollPolicy } | undefined)?.policy ?? (await getSetting('hr.payroll.policy'));

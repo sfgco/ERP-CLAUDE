@@ -30,8 +30,11 @@ import { getSetting } from '../../core/settings/service';
 import { applyTransition, availableTransitions, getWorkflow, initWorkflow, stageHistory } from '../../core/workflow/engine';
 import { withTransaction } from '../../db';
 import { financeDepartmentEmployees, financeEmployeeCards } from '../hr/financePort';
+import { riyadhDate } from '../../core/dates/businessDays';
 import { OID, departmentNames, finReach, financeRelations, financeUserIds, logRequestEvent, userNames, type FinReach } from './access';
+import { FinCase, FinCompletion } from './cases.model';
 import { FinCostCentre, FinRequest, FinRequestEvent, FinStatement, type FinRequestDoc } from './requests.model';
+import { refreshStatementState } from './statements.service';
 import { FIN_REQUEST_WORKFLOW } from './workflows';
 
 /**
@@ -39,20 +42,22 @@ import { FIN_REQUEST_WORKFLOW } from './workflows';
  * journey: a manager (or a delegate) prepares a draft, the manager sends it, the system numbers it and tells Finance.
  * Golden rule 6: this record is the request for good — Finance attaches its own data to it and never re-creates it.
  */
-type Doc = FinRequestDoc & { _id: unknown; createdAt: Date; updatedAt: Date };
-const RECORD = 'fin_request';
-/** The steps this slice opens on the request's own page; the Finance steps go through the Finance inbox (F2). */
+export type Doc = FinRequestDoc & { _id: unknown; createdAt: Date; updatedAt: Date };
+export const RECORD = 'fin_request';
+/** The steps taken on the request's own page; the Finance steps go through the Finance inbox (`review.service.ts`). */
 const DEPARTMENT_ACTIONS = ['send', 'withdraw'];
+/** The department's data is the department's to change: as a draft, and again when Finance asks for completion [FIN §5]. */
+const EDITABLE_STATES = ['draft', 'needs_completion'];
 
 const typesList = () => getSetting('finance.requestTypes') as Promise<FinRequestType[]>;
 const idOf = (d: { _id: unknown }) => String(d._id);
 
 // ---- Reach ---------------------------------------------------------------------------------------------
-/** Manager of the department: everything of it. Delegate: what they prepared, and what waits for completion (Q5). */
-function side(r: FinReach, d: Pick<Doc, 'departmentId' | 'requesterUserId' | 'state'>): 'manager' | 'delegate' | null {
+/** Manager of the department: everything of it. Delegate: what they prepared or answered, and what waits for completion (Q5). */
+export function side(r: FinReach, d: Pick<Doc, 'departmentId' | 'requesterUserId' | 'state'> & { answeredByUserIds?: unknown[] | null }): 'manager' | 'delegate' | null {
   const dept = String(d.departmentId);
   if (r.managed.includes(dept)) return 'manager';
-  if (r.delegated.includes(dept) && (String(d.requesterUserId) === r.userId || d.state === 'needs_completion')) return 'delegate';
+  if (r.delegated.includes(dept) && (String(d.requesterUserId) === r.userId || d.state === 'needs_completion' || (d.answeredByUserIds ?? []).some((u) => String(u) === r.userId))) return 'delegate';
   return null;
 }
 /** Finance and the executive read every request that has been sent; a draft is the department's alone. */
@@ -71,10 +76,10 @@ function listScope(r: FinReach): Record<string, unknown> | null {
   const or: Record<string, unknown>[] = [];
   if (r.reader) or.push({ state: { $ne: 'draft' } });
   if (r.managed.length) or.push({ departmentId: { $in: r.managed } });
-  if (r.delegated.length) or.push({ departmentId: { $in: r.delegated }, $or: [{ requesterUserId: r.userId }, { state: 'needs_completion' }] });
+  if (r.delegated.length) or.push({ departmentId: { $in: r.delegated }, $or: [{ requesterUserId: r.userId }, { state: 'needs_completion' }, { answeredByUserIds: r.userId }] });
   return or.length ? { $or: or } : null;
 }
-async function load(req: AuthedRequest, id: string): Promise<{ r: FinReach; d: Doc }> {
+export async function load(req: AuthedRequest, id: string): Promise<{ r: FinReach; d: Doc }> {
   const r = await finReach(req);
   if (!OID.test(id)) throw notFound();
   const d = (await FinRequest.findOne({ _id: id, deletedAt: null }).lean()) as unknown as Doc | null;
@@ -140,7 +145,7 @@ async function shape(req: AuthedRequest, r: FinReach, docs: Doc[], full = false)
         ? {
             duplicate: { confirmedReason: d.duplicate?.confirmedReason ?? '', matchIds: (d.duplicate?.matchIds ?? []).map(String) },
             actions: actions.map((t) => ({ code: t.code, labelAr: t.labelAr, requireReason: t.requireReason })),
-            can: { edit: draft && !!s, remove: draft && (s === 'manager' || String(d.requesterUserId) === r.userId), send: draft && s === 'manager' },
+            can: { edit: EDITABLE_STATES.includes(d.state) && !!s, remove: draft && (s === 'manager' || String(d.requesterUserId) === r.userId), send: draft && s === 'manager', answer: d.state === 'needs_completion' && !!s },
           }
         : {}),
     };
@@ -182,12 +187,14 @@ export async function listRequests(req: AuthedRequest, q: FinRequestListQuery) {
 
 export async function getRequest(req: AuthedRequest, id: string) {
   const { r, d } = await load(req, id);
-  const [[dto], files, stages, events, matches] = await Promise.all([
+  const [[dto], files, stages, events, matches, completions, file0] = await Promise.all([
     shape(req, r, [d], true),
     Attachment.find({ _id: { $in: (d.attachments ?? []).map((a) => a.attachmentId) }, deletedAt: null }).select('originalName mimeType size').lean(),
     stageHistory(RECORD, idOf(d)),
     FinRequestEvent.find({ requestId: d._id }).sort({ at: 1 }).lean(),
     d.duplicate?.matchIds?.length ? FinRequest.find({ _id: { $in: d.duplicate.matchIds } }).select('number supplierInvoiceNumber invoiceDate claimed.totalHalalas state').lean() : [],
+    FinCompletion.find({ requestId: d._id }).sort({ at: 1 }).lean(),
+    FinCase.findOne({ sourceType: RECORD, sourceId: idOf(d) }).select('figures.totalHalalas approvedHalalas approvedAt paidHalalas reviewerName').lean(),
   ]);
   const file = new Map(files.map((f) => [String(f._id), f]));
   const names = await userNames([...stages.map((s) => s.actorUserId), ...(d.attachments ?? []).map((a) => a.addedByUserId)]);
@@ -205,6 +212,17 @@ export async function getRequest(req: AuthedRequest, id: string) {
     }),
     duplicateMatches: matches.map((m) => ({ _id: String(m._id), number: m.number, supplierInvoiceNumber: m.supplierInvoiceNumber ?? '', invoiceDate: m.invoiceDate ?? null, totalHalalas: m.claimed?.totalHalalas ?? null, stateAr: FIN_REQUEST_STATE_AR[m.state as FinRequestState] })),
     log,
+    // «طلب استكمال» and its answers [FIN §15 step 4], oldest first.
+    completions: completions.map((c) => ({ kind: c.kind, text: c.text, byName: c.byName ?? '', at: c.at })),
+    lateReason: d.lateReason ?? '',
+    // Finance's figures, read-only for the department (golden rule 5): shown once Finance has decided.
+    finance: {
+      reviewerName: file0?.reviewerName ?? '',
+      totalHalalas: file0?.approvedAt ? (file0.figures?.totalHalalas ?? null) : null,
+      approvedHalalas: file0?.approvedHalalas ?? null,
+      approvedAt: file0?.approvedAt ?? null,
+      paidHalalas: file0?.paidHalalas ?? 0,
+    },
   };
 }
 
@@ -316,7 +334,7 @@ async function fieldsFrom(req: AuthedRequest, departmentId: string, input: FinRe
   }
   return { set, unset: unset.filter((u) => !(u in set)), touched };
 }
-async function applyAttachments(req: AuthedRequest, d: Doc, next: NonNullable<FinRequestInput['attachments']>, session?: ClientSession) {
+export async function applyAttachments(req: AuthedRequest, d: Doc, next: NonNullable<FinRequestInput['attachments']>, session?: ClientSession) {
   const have = new Map((d.attachments ?? []).map((a) => [String(a.attachmentId), a]));
   const ids = next.map((a) => a.attachmentId);
   if (new Set(ids).size !== ids.length) throw badRequest('مرفق مكرر', [{ path: 'attachments', message: 'مرفق مكرر' }]);
@@ -352,8 +370,8 @@ export async function createRequest(req: AuthedRequest, input: FinRequestInput) 
 export async function updateRequest(req: AuthedRequest, id: string, input: FinRequestInput) {
   const { r, d } = await load(req, id);
   if (!side(r, d)) throw forbidden('يعدّل الطلبَ القسمُ الذي رفعه');
-  // After sending, the department's data changes only through a completion request (F2) — never silently [FIN §5].
-  if (d.state !== 'draft') throw badRequest('لا يُعدَّل الطلب بعد إرساله؛ اسحبه أو انتظر طلب الاستكمال');
+  // After sending, the department's data changes only while Finance waits for a completion — never silently [FIN §5].
+  if (!EDITABLE_STATES.includes(d.state)) throw badRequest('لا يُعدَّل الطلب بعد إرساله؛ اسحبه أو انتظر طلب الاستكمال');
   if (input.departmentId && input.departmentId !== String(d.departmentId)) throw badRequest('لا يتغير قسم الطلب', [{ path: 'departmentId', message: 'لا يتغير القسم' }]);
   const { set, unset, touched } = await fieldsFrom(req, String(d.departmentId), input, d);
   await withTransaction(async (session) => {
@@ -362,7 +380,7 @@ export async function updateRequest(req: AuthedRequest, id: string, input: FinRe
       touched.push('attachments');
     }
     if (!touched.length) return;
-    const res = await FinRequest.updateOne({ _id: d._id, state: 'draft', deletedAt: null }, { $set: set, ...(unset.length ? { $unset: Object.fromEntries(unset.map((u) => [u, ''])) } : {}) }, { session });
+    const res = await FinRequest.updateOne({ _id: d._id, state: d.state, deletedAt: null }, { $set: set, ...(unset.length ? { $unset: Object.fromEntries(unset.map((u) => [u, ''])) } : {}) }, { session });
     if (!res.modifiedCount && !res.matchedCount) throw conflict('تغيّرت حالة الطلب، حدّث الصفحة وأعد المحاولة');
     await logRequestEvent(req, { requestId: d._id, type: 'edited', fields: touched }, session);
     await recordAudit(actorFrom(req), { action: 'update', resource: 'finance.requests', resourceId: idOf(d), before: Object.fromEntries(touched.map((k) => [k, (d as unknown as Patch)[k]])), after: set }, session);
@@ -412,13 +430,26 @@ export function sendProblems(d: Doc, type: FinRequestType | undefined): { path: 
 }
 
 /** The supplier as compared for duplicates: the party when there is one, otherwise the proposed name (Q9, §7.2). */
-const supplierKeyOf = (d: { supplier?: { partyId?: unknown; proposed?: { normalizedName?: string | null } | null } | null }): string | null =>
+export const supplierKeyOf = (d: { supplier?: { partyId?: unknown; proposed?: { normalizedName?: string | null } | null } | null }): string | null =>
   d.supplier?.partyId ? `p:${String(d.supplier.partyId)}` : d.supplier?.proposed?.normalizedName ? `n:${d.supplier.proposed.normalizedName}` : null;
 
 type Supplier = { partyId?: unknown; proposed?: { name?: string | null; normalizedName?: string | null; vatNumber?: string | null; crNumber?: string | null } | null };
 export interface SendOptions {
   duplicateConfirmReason?: string;
+  lateReason?: string;
   note?: string;
+}
+/**
+ * «موعد إغلاق شهري لرفع فواتير الشهر السابق» [FIN §4 ب; Q12]: an invoice dated in an earlier month and sent after the
+ * cut-off day of the month that follows it is late. Empty setting → nothing is ever late.
+ */
+export function afterCutoff(invoiceDate: string | null | undefined, cutoffDay: number | null, today: string): boolean {
+  if (!cutoffDay || !invoiceDate) return false;
+  const [y, m] = invoiceDate.split('-').map(Number);
+  const next = new Date(Date.UTC(y, m, 1));
+  const last = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
+  const deadline = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(cutoffDay, last)).padStart(2, '0')}`;
+  return today > deadline;
 }
 /**
  * Send one draft inside the caller's transaction (a single request, or every draft of a statement). Returns what the
@@ -460,6 +491,8 @@ export async function sendInSession(req: AuthedRequest, r: FinReach, d: Doc, opt
       });
     matchIds = matches.map((m) => m._id);
   }
+  const late = afterCutoff(d.invoiceDate, (await getSetting('finance.monthlyCutoffDay')) as number | null, riyadhDate(new Date()));
+  if (late && !opts.lateReason?.trim()) throw conflict(`فاتورة الطلب ${d.number} بعد موعد الإغلاق الشهري؛ اذكر سبب التأخر`, { kind: 'after_cutoff', request: d.number });
   const def = await getWorkflow(FIN_REQUEST_WORKFLOW);
   const now = new Date();
   try {
@@ -487,7 +520,8 @@ export async function sendInSession(req: AuthedRequest, r: FinReach, d: Doc, opt
               ...(supplier.partyId ? { 'supplier.partyId': supplier.partyId } : {}),
               ...(matchIds.length ? { duplicate: { matchIds, confirmedReason: opts.duplicateConfirmReason?.trim() } } : {}),
               // A supplier Finance has not verified yet is a flag for the reviewer, not a block for the department (Q9).
-              flags: [...new Set([...(d.flags ?? []), ...(supplier.partyId || !supplier.proposed ? [] : ['supplier_proposed'])])],
+              flags: [...new Set([...(d.flags ?? []), ...(supplier.partyId || !supplier.proposed ? [] : ['supplier_proposed']), ...(matchIds.length ? ['duplicate_amount'] : []), ...(late ? ['after_cutoff'] : [])])],
+              ...(late ? { lateReason: opts.lateReason?.trim() } : {}),
             },
           },
           { session: s },
@@ -519,7 +553,7 @@ export async function actRequest(req: AuthedRequest, id: string, input: FinReque
   if (input.action === 'send') {
     // «يرسل الطلب إلى قسم المالية» is the manager's step (Q5): a delegate prepares, the manager sends.
     if (side(r, d) !== 'manager') throw forbidden('يرسل الطلبَ مديرُ القسم');
-    const sent = await withTransaction((session) => sendInSession(req, r, d, { duplicateConfirmReason: input.duplicateConfirmReason, note: input.note }, session));
+    const sent = await withTransaction((session) => sendInSession(req, r, d, { duplicateConfirmReason: input.duplicateConfirmReason, lateReason: input.lateReason, note: input.note }, session));
     await tellFinanceReceived(r.userId, [sent], dept);
     return getRequest(req, id);
   }
@@ -545,8 +579,39 @@ export async function actRequest(req: AuthedRequest, id: string, input: FinReque
     await recordAudit(actorFrom(req), { action: 'update', resource: 'finance.requests', resourceId: idOf(d), before: { state: d.state }, after: { state: 'cancelled', reason: input.reason } }, session);
     await publish({ type: 'finance.request.withdrawn', aggregateType: RECORD, aggregateId: idOf(d), actorUserId: r.userId, payload: { number: d.number, departmentId: String(d.departmentId), fromState: d.state } }, session);
   });
+  await refreshStatementState(d.statementId);
   await notify({ userIds: (await financeUserIds()).filter((u) => u !== r.userId), type: 'finance.request.withdrawn', bodyAr: `${d.number} — ${dept}: ${input.reason ?? ''}`, link: `/financial-requests/${id}`, data: { requestId: id, number: d.number } });
   return getRequest(req, id);
+}
+
+/**
+ * «ربط المورد بسجل الجهات» (Q9): Finance links a request raised on a proposed supplier to a party of the master. The
+ * invoice number is checked again under the party — the same invoice may have been raised on it by another department.
+ */
+export async function linkSupplierInSession(req: AuthedRequest, requestId: string, partyId: string, session: ClientSession | undefined): Promise<void> {
+  const d = (await FinRequest.findOne({ _id: requestId, deletedAt: null }).session(session ?? null).lean()) as unknown as Doc | null;
+  if (!d) throw notFound();
+  if (d.payee?.kind === 'employee') throw badRequest('هذا الطلب يُصرف لموظف لا لمورد', [{ path: 'supplierPartyId', message: 'لا مورد لهذا الطلب' }]);
+  const party = await Party.findOne({ _id: partyId, status: 'active', roles: 'supplier' }).select('legalNameAr').session(session ?? null).lean();
+  if (!party) throw badRequest('المورد غير موجود في سجل الجهات أو غير نشط', [{ path: 'supplierPartyId', message: 'اختر مورداً نشطاً من السجل' }]);
+  const key = `p:${partyId}`;
+  const dupKey = d.invoiceNumberNorm ? `${key}|${d.invoiceNumberNorm}` : null;
+  if (dupKey) {
+    const same = await FinRequest.findOne({ dupKey, _id: { $ne: d._id } }).select('number').session(session ?? null).lean();
+    if (same) throw conflict(`رقم الفاتورة ${d.supplierInvoiceNumber} مسجل لهذا المورد في الطلب ${same.number}`, { kind: 'duplicate_invoice', number: same.number });
+  }
+  try {
+    await FinRequest.updateOne(
+      { _id: d._id },
+      { $set: { 'supplier.partyId': partyId, 'supplier.nameSnapshot': party.legalNameAr, 'payee.nameSnapshot': party.legalNameAr, supplierKey: key, ...(dupKey ? { dupKey } : {}) }, $pull: { flags: 'supplier_proposed' } },
+      { session },
+    );
+  } catch (err) {
+    if ((err as { code?: number }).code === 11000) throw conflict(`رقم الفاتورة ${d.supplierInvoiceNumber} مسجل لهذا المورد في طلب آخر`, { kind: 'duplicate_invoice' });
+    throw err;
+  }
+  await logRequestEvent(req, { requestId: d._id, type: 'supplier_linked', note: party.legalNameAr }, session);
+  await recordAudit(actorFrom(req), { action: 'update', resource: 'finance.requests', resourceId: idOf(d), before: { supplier: d.supplier ?? null }, after: { supplierPartyId: partyId, legalNameAr: party.legalNameAr } }, session);
 }
 
 /** Record access for files, documents and comments hanging on a request: whoever may read the request. */

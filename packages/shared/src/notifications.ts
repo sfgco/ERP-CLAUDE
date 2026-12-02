@@ -194,6 +194,11 @@ export const NOTIFICATION_TYPES = [
   'finance.delegate.named', // FIN §12 «الموظف المفوض» (Q5)
   'finance.authority.changed', // FIN §12 «مصفوفة الصلاحيات المالية» — every edit is announced (Q3)
   'finance.party.bank_change', // FIN §8 «بيانات الحساب البنكي» — a change waits for a second Finance user (Q9)
+  'finance.request.needs_completion', // FIN §13 «عند طلب الاستكمال»; §15 step 4
+  'finance.request.completed', // the department answered the completion request
+  'finance.request.awaiting_approval', // FIN §15 step 5 «تحول الطلب إلى صاحب الصلاحية للاعتماد»
+  'finance.request.decided', // FIN §5 «معتمد / مرفوض» — the department is told
+  'finance.review.late', // Q17: the review target passed (silent while the target is empty)
   'calendar.shared_event.created', // MKT §9 «ظهور المناسبة للأقسام المشاركة»
   'calendar.shared_event.prep_due', // MKT §9 «تاريخ بدء التجهيز»
   'generic',
@@ -382,6 +387,11 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'finance.delegate.named': 'تم تفويضك في الطلبات المالية لقسمك',
   'finance.authority.changed': 'تعديل في مصفوفة الصلاحيات المالية أو حدودها',
   'finance.party.bank_change': 'تغيير بيانات بنكية لجهة بانتظار الاعتماد',
+  'finance.request.needs_completion': 'المالية تطلب استكمال طلب مالي',
+  'finance.request.completed': 'القسم استكمل الطلب المالي',
+  'finance.request.awaiting_approval': 'طلب مالي بانتظار اعتمادك',
+  'finance.request.decided': 'قرار المالية في الطلب المالي',
+  'finance.review.late': 'طلبات مالية تجاوزت مدة المراجعة',
   'calendar.shared_event.created': 'مناسبة جديدة في التقويم المشترك',
   'calendar.shared_event.prep_due': 'حان موعد بدء التجهيز لمناسبة مشتركة',
   generic: 'إشعار',

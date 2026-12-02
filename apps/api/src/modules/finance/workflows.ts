@@ -16,7 +16,7 @@ export const FINANCE_WORKFLOWS: WorkflowDefinitionInput[] = [
   {
     type: FIN_REQUEST_WORKFLOW,
     nameAr: 'الطلب المالي من الأقسام',
-    version: 1,
+    version: 2, // v2 (F2): the approver may send a request back to the reviewer
     initialState: 'draft',
     states: {
       draft: { labelAr: L.draft, category: 'open', owner: 'requester' },
@@ -38,6 +38,7 @@ export const FINANCE_WORKFLOWS: WorkflowDefinitionInput[] = [
       t('request_completion', 'طلب استكمال', ['under_review', 'awaiting_approval'], 'needs_completion', [...FIN, 'executive'], true),
       t('answer_completion', 'الرد على طلب الاستكمال', ['needs_completion'], 'under_review', ['fin_sender', 'fin_delegate']),
       t('submit_for_approval', 'تحويل للاعتماد', ['under_review'], 'awaiting_approval', FIN),
+      t('return_to_review', 'إعادة إلى المراجعة', ['awaiting_approval'], 'under_review', ['finance_manager', 'executive'], true),
       t('approve', 'اعتماد', ['awaiting_approval'], 'approved', ['finance_manager', 'executive']),
       t('reject', 'رفض', ['awaiting_approval'], 'rejected', ['finance_manager', 'executive'], true),
       t('await_payment', 'تسجيل ضمن المستحقات', ['approved'], 'awaiting_payment', ['system', ...FIN]),

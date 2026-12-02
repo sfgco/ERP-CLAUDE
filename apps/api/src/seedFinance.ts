@@ -10,6 +10,8 @@ import { financeDepartmentEmployees } from './modules/hr/financePort';
 import { FinDelegate, FinRequest } from './modules/finance/requests.model';
 import { ensureDepartmentCostCentres, nameDelegate } from './modules/finance/lists.service';
 import { actRequest, createRequest } from './modules/finance/requests.service';
+import { FinCase } from './modules/finance/cases.model';
+import { actOnCase, saveFigures, syncCases } from './modules/finance/cases.service';
 import { createStatement, sendStatement } from './modules/finance/statements.service';
 
 /**
@@ -20,6 +22,11 @@ import { createStatement, sendStatement } from './modules/finance/statements.ser
  * change waiting for the Finance manager); a delegate in Operations; requests in every F1 state («مسودة», «مرسل
  * للمالية», «ملغي»), one of them a «عهدة» for an employee and one on a supplier nobody registered; a sent weekly
  * statement and a draft monthly one.
+ *
+ * Slice F2 [FIN §5, §12, §15] moves some of them on, each step by the user who may take it: one waits for the Finance
+ * manager's approval, one is back with Operations as «يحتاج استكمال», one is approved, one rejected with its reason, one
+ * is under review with Finance's figures; the rest stay «مرسل للمالية». The thin stages of the other departments appear
+ * in the inbox from their own sample data.
  */
 async function reqOf(u: InstanceType<typeof User>): Promise<AuthedRequest> {
   const deptId = u.departmentId ? String(u.departmentId) : undefined;
@@ -35,7 +42,7 @@ const day = (offset: number) => new Date(Date.now() + 3 * 3600_000 + offset * 86
 
 export async function seedFinance(): Promise<Record<string, number>> {
   const centres = await ensureDepartmentCostCentres();
-  if (await FinRequest.exists({})) return { centres, requests: 0 };
+  if (await FinRequest.exists({})) return { centres, requests: 0, reviewed: await seedFinanceReview() };
   const byEmail = (n: string) => User.findOne({ email: `${n}@eayni.local`, status: 'active' });
   const [khalid, fahad, hind, abdulaziz, shahad] = await Promise.all(['khalid', 'fahad', 'hind', 'abdulaziz', 'shahad'].map(byEmail));
   const [ops, marketing] = await Promise.all([Department.findOne({ code: 'ops' }), Department.findOne({ code: 'marketing' })]);
@@ -113,5 +120,72 @@ export async function seedFinance(): Promise<Record<string, number>> {
   await sendStatement(asHind, monthly._id, {});
   await createStatement(asFahad, { departmentId: String(ops._id), periodType: 'weekly', date: day(-1) });
 
-  return { centres, parties: 3, bankChanges, delegates: 1, requests: await FinRequest.countDocuments({}), statements: 2 };
+  return { centres, parties: 3, bankChanges, delegates: 1, requests: await FinRequest.countDocuments({}), statements: 2, reviewed: await seedFinanceReview() };
+}
+
+/**
+ * F2: the review and approval steps over the sample requests, through the same service the inbox uses — so the
+ * segregation of duties holds in the sample data too (shahad reviews, abdulaziz decides). Runs once: a database seeded
+ * by F1 gets these steps on its existing requests.
+ */
+async function seedFinanceReview(): Promise<number> {
+  if (await FinCase.exists({ reviewerUserId: { $ne: null } })) return 0;
+  const byEmail = (n: string) => User.findOne({ email: `${n}@eayni.local`, status: 'active' });
+  const [hind, abdulaziz, shahad] = await Promise.all(['hind', 'abdulaziz', 'shahad'].map(byEmail));
+  if (!hind || !abdulaziz || !shahad) return 0;
+  const [asHind, asAziz, asShahad] = await Promise.all([hind, abdulaziz, shahad].map(reqOf));
+  await syncCases();
+  const idOf = async (invoiceNumber: string) => {
+    const r = await FinRequest.findOne({ supplierInvoiceNumber: invoiceNumber, deletedAt: null, state: 'sent' }).select('_id claimed').lean();
+    return r ? { id: String(r._id), net: r.claimed?.netHalalas ?? 0, vat: r.claimed?.vatHalalas ?? 0 } : null;
+  };
+  const step = (who: AuthedRequest, id: string, action: string, reason?: string) => actOnCase(who, 'fin_request', id, { action, reason, values: {} } as never);
+  const figures = (id: string, expenseTypeCode: string, taxCategory: string, net: number, vat: number) => saveFigures(asShahad, 'fin_request', id, { lines: [{ expenseTypeCode, taxCategory, vatRecoverable: true, netHalalas: net, vatHalalas: vat }] } as never);
+  let n = 0;
+  // بانتظار الاعتماد — the fuel invoice, reviewed and classified, waits for the Finance manager.
+  const fuel = await idOf('TST-1001');
+  if (fuel) {
+    await step(asShahad, fuel.id, 'start_review');
+    await figures(fuel.id, 'operational', 'standard', fuel.net, fuel.vat);
+    await step(asShahad, fuel.id, 'submit_for_approval');
+    n++;
+  }
+  // يحتاج استكمال — the maintenance invoice is back with Operations for the receipt report.
+  const repair = await idOf('TST-2040');
+  if (repair) {
+    await step(asShahad, repair.id, 'start_review');
+    await step(asShahad, repair.id, 'request_completion', 'أرفقوا محضر استلام أعمال الصيانة — بيانات تجريبية');
+    n++;
+  }
+  // معتمد — last month's printing subscription, approved by the Finance manager.
+  const print1 = await idOf('TST-4101');
+  if (print1) {
+    await step(asShahad, print1.id, 'start_review');
+    await figures(print1.id, 'administrative', 'out_of_scope', print1.net, print1.vat);
+    await step(asShahad, print1.id, 'submit_for_approval');
+    await step(asAziz, print1.id, 'approve');
+    n++;
+  }
+  // تحت المراجعة — this month's subscription, with Finance's figures entered.
+  const print2 = await idOf('TST-4102');
+  if (print2) {
+    await step(asShahad, print2.id, 'start_review');
+    await figures(print2.id, 'administrative', 'out_of_scope', print2.net, print2.vat);
+    n++;
+  }
+  // مرفوض — an invoice that is not the cooperative's, rejected with its reason.
+  if (!(await FinRequest.exists({ supplierInvoiceNumber: 'TST-4200' }))) {
+    const printing = await Party.findOne({ crNumber: '1010000903' }).select('_id').lean();
+    if (printing) {
+      const file = await Attachment.create({ key: `seed/finance-${Date.now()}-f2.pdf`, originalName: 'فاتورة-تجريبية.pdf', mimeType: 'application/pdf', size: 4096, status: 'uploaded', uploadedBy: hind._id, uploadedAt: new Date() });
+      const made = (await createRequest(asHind, { typeCode: 'supplier_invoice', supplier: { partyId: String(printing._id) }, supplierInvoiceNumber: 'TST-4200', invoiceDate: day(-4), dueDate: day(14), description: 'مطبوعات لا تخص الجمعية — فاتورة تجريبية', netHalalas: 80_000, vatRateBp: 0, vatHalalas: 0, totalHalalas: 80_000, priority: 'normal', attachments: [{ attachmentId: String(file._id), kind: 'invoice' }] } as never)) as { _id: string };
+      await actRequest(asHind, made._id, { action: 'send' } as never);
+      await step(asShahad, made._id, 'start_review');
+      await figures(made._id, 'marketing', 'out_of_scope', 80_000, 0);
+      await step(asShahad, made._id, 'submit_for_approval');
+      await step(asAziz, made._id, 'reject', 'الفاتورة لا تخص الجمعية — بيانات تجريبية');
+      n++;
+    }
+  }
+  return n;
 }
