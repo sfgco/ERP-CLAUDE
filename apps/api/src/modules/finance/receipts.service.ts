@@ -1,3 +1,4 @@
+import type { RequestHandler } from 'express';
 import { Types, type ClientSession, type FilterQuery } from 'mongoose';
 import {
   COLLECTION_STATE_AR,
@@ -61,6 +62,20 @@ const ADOPTED_NO_PROOF = 'سُجِّل قبل دفتر القبض — بلا إ�
 function assertFinance(req: AuthedRequest) {
   if (!isFinance(req)) throw forbidden('سندات القبض من صلاحيات القسم المالي');
 }
+/**
+ * The owner's walk (point 5): the same check as route middleware, ahead of validation, so a user outside Finance gets
+ * 403 on every collection write whatever the body holds — never 400 «بيانات غير صالحة» [FIN §12].
+ */
+export const financeOnly: RequestHandler = (req, _res, next) => {
+  if (!isFinance(req as AuthedRequest)) return next(forbidden('سندات القبض من صلاحيات القسم المالي'));
+  next();
+};
+/** The reversal is the Finance manager's: 403 before the body is read. */
+export const financeManagerOnly: RequestHandler = (req, _res, next) => {
+  if (!isFinance(req as AuthedRequest)) return next(forbidden('سندات القبض من صلاحيات القسم المالي'));
+  if (!isManager(req as AuthedRequest)) return next(forbidden('يعكس سند القبض مدير المالية'));
+  next();
+};
 /** Finance and the executive read every receipt [FIN §12]; the others read collection on their own invoices only. */
 function assertReader(req: AuthedRequest) {
   if (!isFinance(req) && !isExecutive(req)) throw forbidden();

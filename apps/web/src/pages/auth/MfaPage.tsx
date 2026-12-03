@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/lib/auth';
@@ -17,9 +17,12 @@ export function MfaPage() {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
+  // One start per page: StrictMode runs the effect twice in dev (the server also returns the same pending key).
+  const started = useRef(false);
   useEffect(() => {
     if (mfa === 'none') nav('/', { replace: true });
-    if (mfa === 'enroll_required' && !enroll) {
+    if (mfa === 'enroll_required' && !enroll && !started.current) {
+      started.current = true;
       post<{ qrDataUrl: string; manualKey: string }>('/auth/mfa/enroll/start')
         .then(setEnroll)
         .catch((e) => setError(errorMessage(e)));

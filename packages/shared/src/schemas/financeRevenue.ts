@@ -118,6 +118,8 @@ export const invoiceIssueSchema = z
   })
   .strict();
 export type InvoiceIssueInput = z.infer<typeof invoiceIssueSchema>;
+/** The program's PDF attached after issue, once (walk point 3; DECISIONS §30 Q1). */
+export const invoicePdfAttachSchema = z.object({ pdfAttachmentId: objectIdSchema }).strict();
 export const invoiceDiscardSchema = z.object({ reason: text(500).min(3, 'اذكر سبب الاستبعاد') }).strict();
 /** «إرسال للعميل» — composed here, «مسوّدة لم تُرسل» with `mailto:` until confirmed (DECISIONS §20 Q5, §30 Q11). */
 export const invoiceSendSchema = z.object({ to: z.array(emailSchema).min(1).max(10), note: text(1000).optional() }).strict();
@@ -183,7 +185,7 @@ export const finReceiptInputSchema = z
   .strict()
   .superRefine((v, ctx) => {
     const sum = v.allocations.reduce((a, x) => a + x.amountHalalas, 0);
-    if (sum !== v.amountHalalas) ctx.addIssue({ code: 'custom', path: ['allocations'], message: 'مجموع التوزيع يساوي مبلغ السند — لا يُقبل مبلغ غير موزَّع على فواتير صادرة' });
+    if (sum !== v.amountHalalas) ctx.addIssue({ code: 'custom', path: ['allocations'], message: 'مجموع التوزيع لا يساوي مبلغ السند — يُوزَّع المبلغ كله على فواتير صادرة' });
     if (new Set(v.allocations.map((x) => x.invoiceId)).size !== v.allocations.length) ctx.addIssue({ code: 'custom', path: ['allocations'], message: 'الفاتورة مكررة في التوزيع' });
   });
 export type FinReceiptInput = z.infer<typeof finReceiptInputSchema>;
