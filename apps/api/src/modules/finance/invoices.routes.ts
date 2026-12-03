@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import {
+  creditApplySchema,
+  creditRefundSchema,
   invoiceDiscardSchema,
+  invoiceNoteInputSchema,
   invoiceDraftInputSchema,
   invoiceDraftPatchSchema,
   invoiceIssueSchema,
@@ -88,6 +91,34 @@ invoicesRouter.post(
   validate(z.object({ decision: z.enum(['approve', 'reject']), note: z.string().trim().max(500).optional() }).strict()),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json(await drafts.decideOther(req, req.params.id, req.body as { decision: 'approve' | 'reject'; note?: string }));
+  }),
+);
+// F7 [FIN §7 ب; DECISIONS §30 Q7]: a note on an issued invoice; the customer's credit applied or refunded.
+invoicesRouter.post(
+  '/:id/notes',
+  requireAuth(),
+  authorize('finance.invoices', 'create'),
+  validate(invoiceNoteInputSchema),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.status(201).json(await drafts.createNote(req, req.params.id, req.body));
+  }),
+);
+invoicesRouter.post(
+  '/:id/apply-credit',
+  requireAuth(),
+  authorize('finance.invoices', 'edit'),
+  validate(creditApplySchema),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await drafts.applyCredit(req, req.params.id, req.body));
+  }),
+);
+invoicesRouter.post(
+  '/:id/refund',
+  requireAuth(),
+  authorize('finance.invoices', 'edit'),
+  validate(creditRefundSchema),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.status(201).json(await drafts.requestRefund(req, req.params.id, req.body));
   }),
 );
 invoicesRouter.post(

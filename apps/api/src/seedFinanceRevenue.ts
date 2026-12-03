@@ -10,7 +10,11 @@ import { requestBilling } from './modules/sales/billing';
 import { Invoice } from './modules/finance/invoices.model';
 import { createDraft, decideOther, discardDraft, issueDraft, sendInvoice } from './modules/finance/invoiceDrafts.service';
 import { FinReceipt } from './modules/finance/receipts.model';
-import { adoptEmbeddedPayments, recordReceipt, reverseReceipt } from './modules/finance/receipts.service';
+import { adoptEmbeddedPayments, recordOtherReceipt, recordReceipt, reverseReceipt } from './modules/finance/receipts.service';
+import { applyCredit, createNote, requestRefund } from './modules/finance/invoiceDrafts.service';
+import { createRequest, transitionRequest } from './modules/sales/requests.service';
+import { SalesRequest } from './modules/sales/requests.model';
+import { SusGrant } from './modules/sustainability/model';
 
 /**
  * Finance phase 2 sample data, slice F5 [FIN §7 ب; DECISIONS §30 Q1–Q3, Q10, Q11]. Every customer, number and amount is
@@ -100,7 +104,7 @@ export async function seedFinanceRevenue(): Promise<number> {
  * - the statement and ageing then read these; no ageing buckets and no alert days are seeded (the owner's).
  */
 async function seedFinanceCollection(): Promise<number> {
-  if (await FinReceipt.exists({ reference: /^TRX-SEED-/ })) return 0;
+  if (await FinReceipt.exists({ reference: /^TRX-SEED-/ })) return seedFinanceNotes();
   const byEmail = (n: string) => User.findOne({ email: `${n}@eayni.local`, status: 'active' });
   const [reem, shahad, abdulaziz] = await Promise.all(['reem', 'shahad', 'abdulaziz'].map(byEmail));
   const gulf = await Customer.findOne({ email: 'info@gulfpack.example' }).lean();
@@ -139,5 +143,80 @@ async function seedFinanceCollection(): Promise<number> {
   const i6 = await issued(String(container._id), 1, 'PRG-SEED-0006', 30, day(0));
   await Invoice.updateOne({ _id: i6._id }, { $set: { collectedHalalas: 100_00, remainingHalalas: i6.totalHalalas - 100_00, collectionState: 'partially_collected' }, $push: { payments: { amountHalalas: 100_00, paidAt: new Date(Date.now() - 25 * 86_400_000), method: 'cash', reference: 'TRX-SEED-0900', byUserId: shahad._id, at: new Date(Date.now() - 25 * 86_400_000) } } });
   await adoptEmbeddedPayments();
-  return 4;
+  return 4 + (await seedFinanceNotes());
+}
+
+/**
+ * Finance F7 sample data [FIN §7 أ, ب, §11; DECISIONS §30 Q6–Q9]. Invented throughout. Leaves:
+ * - a credit note awaiting a Finance manager who did not prepare it (shahad prepared, abdulaziz decides);
+ * - an invoice collected in full and then credited in full: the credit note's whole amount is the customer's credit;
+ *   part of it set against another invoice, part of it asked back as a refund («رد مبلغ لعميل» awaiting approval —
+ *   approved by abdulaziz, then paid by jawaher, never by the one who asked or approved);
+ * - a debit note issued and partly collected;
+ * - scrap sold to a customer, collected with its actual weight: a row of «جاهز للفوترة» (kind «سكراب»);
+ * - scrap bought from a customer, sent to Finance with no amount yet (Finance types it, approves, pays it);
+ * - a grant instalment and a donation from «متبرع غير مسمى» in the receipts ledger.
+ * No credit-note reason list and no tax category of grants or donations are seeded: both are the owner's («مؤقت»).
+ */
+async function seedFinanceNotes(): Promise<number> {
+  if (await Invoice.exists({ externalNumber: /^PRG-SEED-CN/ })) return 0;
+  const byEmail = (n: string) => User.findOne({ email: `${n}@eayni.local`, status: 'active' });
+  const [reem, shahad, abdulaziz] = await Promise.all(['reem', 'shahad', 'abdulaziz'].map(byEmail));
+  const gulf = await Customer.findOne({ email: 'info@gulfpack.example' }).lean();
+  const [cardboard, container] = await Promise.all([PriceItem.findOne({ nameAr: 'كرتون' }).lean(), PriceItem.findOne({ nameAr: 'حاوية 1100 لتر' }).lean()]);
+  if (!reem || !shahad || !abdulaziz || !gulf || !cardboard || !container) return 0;
+  const [asReem, asShahad, asAziz] = await Promise.all([reqOf(reem, 'sales.quotes', 'create'), reqOf(shahad, 'finance.invoices', 'create'), reqOf(abdulaziz, 'finance.invoices', 'create')]);
+  const file = async (name: string) =>
+    String((await Attachment.create({ key: `seed/finance-f7-${Date.now()}-${Math.random().toString(36).slice(2)}`, originalName: name, mimeType: 'application/pdf', size: 2048, status: 'uploaded', uploadedBy: shahad._id, uploadedAt: new Date() }))._id);
+  const issued = async (itemId: string, qty: number, ext: string, issuedDaysAgo: number) => {
+    const q = await createQuote(asReem, { customerId: String(gulf._id), lines: [{ itemId, quantity: qty }], attachmentIds: [] } as never);
+    await submitQuote(asReem, String(q._id));
+    await sendQuote(asReem, String(q._id), { to: ['buyer@customer.example'], cc: [], attachmentIds: [] } as never);
+    const acc = (await respondQuote(asReem, String(q._id), { response: 'accepted' } as never)) as { salesOrder?: { _id: unknown } };
+    const d = (await createDraft(asShahad, { source: 'order', salesOrderId: String(acc.salesOrder?._id), kind: 'tax', supplyDate: day(-issuedDaysAgo - 1) })) as { _id: unknown };
+    await issueDraft(asShahad, String(d._id), { externalNumber: ext, issueDateTime: new Date(Date.now() - issuedDaysAgo * 86_400_000).toISOString(), dueDate: day(30 - issuedDaysAgo), pdfAttachmentId: await file(`${ext}.pdf`) });
+    return (await Invoice.findById(d._id).lean())!;
+  };
+  const note = async (originalId: unknown, input: Record<string, unknown>, ext: string | null) => {
+    const n = (await createNote(asShahad, String(originalId), input as never)) as { _id: unknown };
+    if (ext) {
+      await decideOther(asAziz, String(n._id), { decision: 'approve', note: 'معتمد — نموذج تجريبي' });
+      await issueDraft(asShahad, String(n._id), { externalNumber: ext, issueDateTime: new Date(Date.now() - 86_400_000).toISOString(), dueDate: day(20), pdfAttachmentId: await file(`${ext}.pdf`) });
+    }
+    return String(n._id);
+  };
+  const receiptOn = async (invoiceId: unknown, amount: number, reference: string) =>
+    recordReceipt(asShahad, { customerId: String(gulf._id), amountHalalas: amount, receivedAt: day(-1), method: 'bank_transfer', reference, proofAttachmentId: await file('إثبات-تحويل-تجريبي.pdf'), allocations: [{ invoiceId: String(invoiceId), amountHalalas: amount }], notes: 'نموذج تجريبي' } as never);
+
+  // 1. A credit note awaiting the Finance manager.
+  const i7 = await issued(String(cardboard._id), 2, 'PRG-SEED-0007', 8);
+  await note(i7._id, { docType: 'credit_note', reason: 'خصم على الكمية المستلمة — نموذج تجريبي', lines: [{ descriptionAr: 'كرتون', unit: 'ton', quantity: 0.5, unitPriceHalalas: 60_000_00 }] }, null);
+
+  // 2. Collected in full, then credited in full: the customer's credit, part applied, part asked back.
+  const i8 = await issued(String(cardboard._id), 1, 'PRG-SEED-0008', 12);
+  await receiptOn(i8._id, i8.totalHalalas, 'TRX-SEED-1101');
+  const cn = await note(i8._id, { docType: 'credit_note', reason: 'مرتجع كامل من العميل — نموذج تجريبي' }, 'PRG-SEED-CN01');
+  const i9 = await issued(String(cardboard._id), 1, 'PRG-SEED-0009', 6);
+  await applyCredit(asShahad, cn, { invoiceId: String(i9._id), amountHalalas: 20_000_00 });
+  await requestRefund(asShahad, cn, { amountHalalas: 10_000_00, note: 'طلب العميل رد جزء من الرصيد — نموذج تجريبي' });
+
+  // 3. A debit note on PRG-SEED-0009, issued and partly collected.
+  const dn = await note(i9._id, { docType: 'debit_note', reason: 'رسوم نقل إضافية متفق عليها — نموذج تجريبي', lines: [{ descriptionAr: 'رسوم نقل', unit: 'piece', quantity: 1, unitPriceHalalas: 1_200_00 }] }, 'PRG-SEED-DN01');
+  await receiptOn(dn, 600_00, 'TRX-SEED-1102');
+
+  // 4. Scrap both ways (the visit and weighing are Operations' — collected here directly with invented weights).
+  const scrap = async (direction: 'buy' | 'sell', kg: number, price: number, title: string) => {
+    const r = (await createRequest(await reqOf(reem, 'sales.requests', 'create'), { type: 'scrap', customerId: String(gulf._id), title, details: { materialType: 'حديد', estimatedQuantityKg: kg }, attachmentIds: [], photoIds: [], tags: [] } as never)) as { _id: unknown };
+    await SalesRequest.updateOne({ _id: r._id }, { $set: { state: 'collected', holder: 'sales', 'details.agreedPriceHalalas': price, 'scrap.agreedPriceHalalas': price, 'scrap.actualWeightKg': kg, 'scrap.direction': direction, 'scrap.transferStatus': 'not_transferred' } });
+    return String(r._id);
+  };
+  await scrap('sell', 1800, 45_000_00, 'سكراب حديد مُباع — نموذج تجريبي');
+  const bought = await scrap('buy', 1200, 18_000_00, 'سكراب حديد مشترى — نموذج تجريبي');
+  await transitionRequest(await reqOf(reem, 'sales.requests', 'edit'), bought, { transition: 'send_to_finance', payload: {}, attachmentIds: [] } as never);
+
+  // 5. Money without an invoice: a grant instalment and an unnamed donation.
+  const grant = await SusGrant.findOne({ state: 'accepted', awardedHalalas: { $gt: 0 } }).lean();
+  if (grant) await recordOtherReceipt(asShahad, { target: 'grant', grantId: String(grant._id), amountHalalas: 60_000_00, receivedAt: day(-3), method: 'bank_transfer', reference: 'TRX-SEED-1103', proofAttachmentId: await file('إشعار-منحة-تجريبي.pdf'), notes: 'الدفعة الأولى — نموذج تجريبي' });
+  await recordOtherReceipt(asShahad, { target: 'donation', purpose: 'دعم حملة التوعية بالفرز — نموذج تجريبي', amountHalalas: 2_500_00, receivedAt: day(-2), method: 'cash', reference: 'TRX-SEED-1104', proofAttachmentId: await file('إيصال-تبرع-تجريبي.pdf') });
+  return 7;
 }

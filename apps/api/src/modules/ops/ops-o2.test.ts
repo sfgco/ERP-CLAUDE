@@ -107,7 +107,7 @@ describe('Operations O2 — field visits, the field screen, weights, scrap, cale
     const s1 = (await SalesRequest.findById(scrap.id).lean())!;
     expect(s1.state).toBe('assessed');
     expect(s1.operations?.estimatedWeightKg).toBe(2800);
-    expect((await api(fx.t.sami).post(`/sales/requests/${scrap.id}/transition`, { transition: 'agree_price', payload: { agreedPriceHalalas: 70_000_00 } })).status).toBe(200);
+    expect((await api(fx.t.sami).post(`/sales/requests/${scrap.id}/transition`, { transition: 'agree_price', payload: { agreedPriceHalalas: 70_000_00, direction: 'sell' } })).status).toBe(200);
     const pickup = (await newVisit(fx, 'sales_request', scrap.id, { type: 'collect', scheduledStart: inHours(2), assigneeUserIds: [String(fx.u.fahad._id)], final: true })).body;
     expect((await SalesRequest.findById(scrap.id).lean())!.state).toBe('pickup_scheduled');
     await act(fx.t.fahad, pickup._id, { action: 'start' });

@@ -62,6 +62,9 @@ export const NUMBER_PREFIXES = {
   finLedgerExport: 'FLX',
   // Finance phase 2 [FIN §7 أ; DECISIONS §30 Q16] — «سند قبض»
   finReceipt: 'RCT',
+  /** F7 [DECISIONS §30 Q7, Q16]: credit and debit notes, given at issue like `INV`. */
+  finCreditNote: 'CRN',
+  finDebitNote: 'DBN',
 } as const;
 export type NumberPrefixKey = keyof typeof NUMBER_PREFIXES;
 export const NUMBER_PATTERN = /^[A-Z]{2,5}-\d{4}-\d{5,}$/;

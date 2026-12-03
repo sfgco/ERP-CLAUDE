@@ -16,7 +16,7 @@ import { entityNames, eventsOf, logEvent, requireEntity } from './service';
 /**
  * Grants and funding [SUS §2.2 «تسجيل فرص المنح والدعم ومتابعة طلبات التقديم»] and the leads Customer Service refers to
  * the department [CS §6.8]. The awarded amount of a grant is recorded from the award letter (file required) and labelled
- * «حسب خطاب المنحة» (DECISIONS §26 Q11); money actually received is Finance's and has no field here.
+ * «حسب خطاب المنحة» (DECISIONS §26 Q11); money actually received is Finance's and has no field here — F7 shows it read-only from the receipts ledger.
  */
 const RES = 'sustainability.grants';
 const L = SUS_GRANT_STATE_AR;
@@ -84,8 +84,12 @@ export async function getGrant(req: AuthedRequest, id: string) {
   const g = await load(id);
   const [card] = await cards([g.toObject()]);
   const edit = await canOn(req, RES, 'edit', mine(g));
+  // F7 [FIN §11; DECISIONS §30 Q9]: what arrived is Finance's receipts against this grant — read here, never typed.
+  const { receivedOn } = await import('../finance/receipts.service');
+  const receivedHalalas = g.state === 'accepted' ? ((await receivedOn('grant', [String(g._id)])).get(String(g._id)) ?? 0) : null;
   return {
     ...card,
+    receivedHalalas,
     description: g.description ?? '',
     notes: g.notes ?? '',
     attachmentIds: (g.attachmentIds ?? []).map(String),

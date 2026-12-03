@@ -130,6 +130,41 @@ const invoiceSchema = new Schema(
       ],
       default: [],
     },
+    /**
+     * F7 [DECISIONS §30 Q7] — a note names the invoice it corrects; its reason, and the manager's approval before issue
+     * (`otherApproval` serves both «أخرى» and notes: a Finance manager who did not prepare it).
+     */
+    originalInvoiceId: { type: Schema.Types.ObjectId, ref: 'Invoice', index: true },
+    originalNumber: String,
+    originalExternalNumber: String,
+    noteReason: String,
+    /**
+     * Adjustments other than cash on this invoice, append-only: a credit note that reduced what remained, or a customer
+     * credit set against it. `remainingHalalas = total − collected − Σ adjustments`.
+     */
+    adjustments: {
+      type: [new Schema({ type: { type: String, enum: ['credit_note', 'credit_applied'] }, noteId: Schema.Types.ObjectId, noteNumber: String, amountHalalas: Number, at: Date, byUserId: Schema.Types.ObjectId }, { _id: false })],
+      default: [],
+    },
+    /** A credit note above what remained: the customer's credit, set against another invoice or refunded (Q7). */
+    creditAvailableHalalas: { type: Number },
+    creditApplications: {
+      type: [new Schema({ invoiceId: Schema.Types.ObjectId, number: String, externalNumber: String, amountHalalas: Number, at: Date, byUserId: Schema.Types.ObjectId, byName: String }, { _id: false })],
+      default: [],
+    },
+    /** The refund of a customer credit through the payments ledger: requested here, approved and paid as `customer_refund`. */
+    refund: {
+      requestedHalalas: Number,
+      note: String,
+      requestedByUserId: Schema.Types.ObjectId,
+      requestedAt: Date,
+      decision: { type: String, enum: ['approved', 'rejected'] },
+      decidedByUserId: Schema.Types.ObjectId,
+      decidedAt: Date,
+      reason: String,
+      paidHalalas: { type: Number, default: 0 },
+      paidAt: String,
+    },
     /** F6 [Q12]: the due-soon offsets already notified, so each notice is sent once. */
     dueSoonNotifiedDays: { type: [Number], default: [] },
     /** ZATCA readiness [FIN §10]: stored from day one; the integration fills them in Finance phase 3. */

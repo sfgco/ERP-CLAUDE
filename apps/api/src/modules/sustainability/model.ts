@@ -209,6 +209,8 @@ const revenueSchema = new Schema(
     invoiceNumber: String,
     /** Finance phase 2 [DECISIONS §30 Q9]: the issued invoice this revenue was billed on — set by Finance through `financePort.ts`. */
     invoiceId: { type: oid, index: true },
+    /** F7 [DECISIONS §30 Q9]: revenue collected without an invoice — a read copy of Finance's receipts (never typed here). */
+    receivedHalalas: { type: Number, default: 0 },
     state: { type: String, enum: ['awaiting_approval', 'approved', 'rejected'], required: true, index: true },
     enteredByUserId: { type: oid, ref: 'User', required: true },
     enteredByName: String,

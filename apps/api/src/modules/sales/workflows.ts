@@ -294,7 +294,7 @@ const RENTAL = build('containerRental', 'طلب تأجير حاويات', { ...s
   ...opsTransitions(['new', 'customer_approved']),
 ]);
 /** §5.6 السكراب + OPS §2.2: visit → assessment → price agreed with Sales → pickup → actual weight & receipt → transfer → close. */
-const SCRAP = build(
+const SCRAP_BASE = build(
   'scrap',
   'طلب سكراب',
   {
@@ -305,10 +305,15 @@ const SCRAP = build(
       S('price_agreed', { owner: 'department' }),
       S('pickup_scheduled', { owner: 'department' }),
       S('collected', { owner: 'requester' }),
+      // F7 [DECISIONS §30 Q8]: the cooperative buys — Finance approves the amount it typed, then pays it from its ledger.
+      S('transfer_approved', { category: 'waiting', owner: 'approver' }),
       S('transferred', { owner: 'requester' }),
     ),
+    ...financeStates(),
   },
   [
+    // Buying scrap: Sales sends the collected request to Finance; the payment in the ledger moves it to «تم التحويل».
+    ...financeTransitions('transfer_approved', ['collected']),
     T('request_visit', 'طلب زيارة تقييم من التشغيل', ['new'], 'ops_new', SALES),
     T('ops_review', 'بدء المراجعة', ['ops_new'], 'ops_review', OPS),
     T(
@@ -365,6 +370,8 @@ const SCRAP = build(
     T('resend_to_operations', 'إعادة طلب الزيارة', ['ops_cancelled', 'ops_rejected'], 'ops_new', SALES),
   ],
 );
+/** Version 2 (Finance F7, DECISIONS §30 Q8): the Finance stage of a scrap purchase; stored v1 defaults upgrade. */
+const SCRAP: WorkflowDefinitionInput = { ...SCRAP_BASE, version: 2 };
 /** §5.7 رجيع الأصول: the cooperation status is the state; a reason is required for «لم يتم التعاون». */
 const ASSET_RETURN: WorkflowDefinitionInput = {
   type: workflowTypeFor('assetReturn'),

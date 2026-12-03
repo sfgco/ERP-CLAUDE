@@ -321,6 +321,9 @@ export function RequestDetailPage() {
               <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
                 <Row k={t('sales.requests.scrap.proposedPrice')} v={sar(r.scrap?.proposedPriceHalalas)} />
                 <Row k={t('sales.requests.scrap.agreedPrice')} v={sar(r.scrap?.agreedPriceHalalas)} />
+                <Row k={t('sales.requestFields.direction')} v={r.scrap?.direction ? t(`sales.scrapDirection.${r.scrap.direction}`) : '—'} />
+                {r.scrap?.invoiceNumber && <Row k={t('sales.requests.scrap.invoice')} v={r.scrap.invoiceNumber} />}
+                {r.scrap?.transferredHalalas != null && <Row k={t('sales.requests.scrap.transferredAmount')} v={sar(r.scrap.transferredHalalas)} />}
                 <Row
                   k={t('sales.requests.scrap.actualWeightKg')}
                   v={
@@ -593,6 +596,15 @@ function ActionDialog({
                 value={values[f.key] ?? ''}
                 onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
               />
+            ) : f.kind === 'select' ? (
+              <Select value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} required={f.required}>
+                <option value="">—</option>
+                {(f.options ?? []).map((o) => (
+                  <option key={o} value={o}>
+                    {f.optionLabelKey ? t(`${f.optionLabelKey}.${o}`) : o}
+                  </option>
+                ))}
+              </Select>
             ) : (
               <Input
                 type={

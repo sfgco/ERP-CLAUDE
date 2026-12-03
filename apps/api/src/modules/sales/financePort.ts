@@ -7,12 +7,15 @@ import type { FinSourceDetail, FinSourcePort, FinSourceRow } from '../finance/po
 import { customerLabels } from '../crm/service';
 import { SalesRequest, SalesRequestAction, type SalesRequestDoc } from './requests.model';
 import { getRequest, transitionRequest } from './requests.service';
+import { markScrapTransferred, unmarkScrapTransferred } from './scrapFinance';
 
 /**
  * The Sales side of the Finance takeover [SAL §6.1 «المرحلة الثالثة», PRC §4, FIN §11; DECISIONS §29 Q2, §20 Q3]. The
  * Sales request keeps its state, number and stage log; this port lets the Finance module read it as one row and apply
  * the Finance transitions of its workflow through `transitionRequest`, which keeps every Sales rule. A Sales request
- * carries no amount at this stage: Finance approves the purchase, it does not pay here (`approval_only`).
+ * carries no amount at this stage: Finance approves the purchase, it does not pay here (`approval_only`). F7 [DECISIONS
+ * §30 Q8]: scrap the cooperative buys is the exception — Finance types the amount, approves it and pays it from its
+ * ledger (`payable`); the payment moves the request to «تم التحويل».
  */
 const FIN_RELATIONS = ['finance_staff', 'finance_manager'];
 const FIN_ACTIONS = ['finance_approve', 'finance_reject', 'finance_request_info'];
@@ -42,6 +45,7 @@ async function toRows(docs: Doc[]): Promise<FinSourceRow[]> {
   return docs.map((r) => {
     const id = String(r._id);
     const customer = customers.get(String(r.customerId))?.nameAr ?? '';
+    const buysScrap = r.type === 'scrap' && r.scrap?.direction === 'buy';
     return {
       sourceType: 'sales_request',
       sourceId: id,
@@ -52,10 +56,11 @@ async function toRows(docs: Doc[]): Promise<FinSourceRow[]> {
       state: r.state,
       stateAr: SALES_REQUEST_STATE_AR[r.state] ?? r.state,
       finState: salesFinState(r),
-      kind: 'approval_only',
+      kind: buysScrap ? 'payable' : 'approval_only',
       receivedAt: received.get(id) ?? r.createdAt,
       amountHalalas: null,
-      payee: { kind: 'supplier', name: '' },
+      // Buying scrap: the customer is the one paid; Finance types the amount on its file (golden rule 5).
+      payee: { kind: 'supplier', name: buysScrap ? customer : '' },
       creatorUserIds: [r.ownerUserId, r.createdByUserId].filter(Boolean).map(String),
       figuresFrom: 'entered',
       // Sales keeps its own record of the decision; no amount on a Sales request — Finance's file carries what it typed.
@@ -118,6 +123,11 @@ export const salesFinancePort: FinSourcePort = {
     show('نوع الحاوية', d.containerType);
     show('عدد الحاويات', d.containerCount ?? d.count);
     show('ملاحظات', d.notes);
+    if (r.type === 'scrap') {
+      show('اتجاه السكراب', r.scrap?.direction === 'buy' ? 'شراء من العميل — تدفع الجمعية' : r.scrap?.direction === 'sell' ? 'بيع للعميل — يدفع العميل' : '');
+      show('الوزن الفعلي (كجم)', r.scrap?.actualWeightKg);
+      if (typeof r.scrap?.agreedPriceHalalas === 'number') show('السعر المتفق عليه في المبيعات (ر.س)', (r.scrap.agreedPriceHalalas / 100).toLocaleString('en-US', { minimumFractionDigits: 2 }));
+    }
     show('طلب الاستكمال', r.finance?.infoRequest);
     show('سبب الرفض', r.finance?.rejectionReason);
     return {
@@ -129,6 +139,16 @@ export const salesFinancePort: FinSourcePort = {
       sourceLink: `/sales/requests/${id}`,
       extra: { finance: r.finance ?? null },
     };
+  },
+  /** Buying scrap: the ledger paid the customer in full → «تم التحويل»; a reversal → back to «بانتظار السداد». */
+  async paid(req, id, info) {
+    const r = await SalesRequest.findById(id).select('type scrap.direction').lean();
+    if (r?.type !== 'scrap' || r.scrap?.direction !== 'buy') return;
+    if (info.reversed) {
+      if (!info.full) await unmarkScrapTransferred(id, { number: info.last.number, byUserId: req.auth.user._id, reason: 'عكس سداد في دفتر المدفوعات' });
+      return;
+    }
+    if (info.full) await markScrapTransferred(id, { amountHalalas: info.paidHalalas, proofAttachmentId: info.last.proofAttachmentId ?? undefined, at: new Date(`${info.last.paidAt}T12:00:00+03:00`), byUserId: req.auth.user._id, via: 'payment', number: info.last.number });
   },
   async act(req, id, input) {
     if (!Types.ObjectId.isValid(id)) throw badRequest('الطلب غير موجود');

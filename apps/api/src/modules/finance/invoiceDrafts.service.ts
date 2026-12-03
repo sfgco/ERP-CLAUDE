@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Types } from 'mongoose';
 import {
+  INVOICE_DOC_TYPE_AR,
   INVOICE_READY_KIND_AR,
+  type CreditApplyInput,
+  type CreditRefundInput,
+  type InvoiceNoteInput,
   type InvoiceDraftInput,
   type InvoiceDraftLine,
   type InvoiceDraftPatch,
@@ -25,9 +29,10 @@ import { claimScheduleEntries } from '../sales/contracts.service';
 import { contractsAwaitingInvoice, ordersAwaitingInvoice, salesLinksOfRequests } from '../sales/billing';
 import { finishedJobsWithWeights, jobWeights, type JobWeights } from '../ops/finance.service';
 import { linkRevenueInvoice, revenueAwaitingInvoice, revenueForInvoicing } from '../sustainability/financePort';
+import { linkScrapInvoice, scrapAwaitingInvoice, scrapForInvoicing, scrapWithDirection } from '../sales/scrapFinance';
 import { financeUserIds, userNames } from './access';
 import { ISSUED, Invoice } from './invoices.model';
-import { assertUnits, customerSnapshot, getInvoice, lineFrom, prefillInvoice, sellerSnapshot, totalsOf, type InvoiceLine } from './invoices.service';
+import { assertUnits, collectionState, customerSnapshot, getInvoice, lineFrom, prefillInvoice, sellerSnapshot, totalsOf, type InvoiceLine } from './invoices.service';
 
 /**
  * The prepared invoice and the «جاهز للفوترة» queue [FIN §7 ب, §10; DECISIONS §30 Q1–Q3, Q10, Q11]. The current program
@@ -59,6 +64,9 @@ function applyWeights(lines: InvoiceLine[], w: JobWeights): { lines: InvoiceLine
   return { lines: out, unmatched: w.materials.filter((m) => !used.has(m.materialCode)) };
 }
 const draftLines = (lines: InvoiceDraftLine[]) => lines.map((l) => lineFrom(l));
+/** «أخرى» and every credit or debit note wait for a Finance manager who did not prepare them [Q3, Q7; FIN §12]. */
+export const needsApproval = (d: { source?: string | null; docType?: string | null }) => d.source === 'other' || (d.docType ?? 'invoice') !== 'invoice';
+const isNote = (d: { docType?: string | null }) => (d.docType ?? 'invoice') !== 'invoice';
 
 async function jobAlreadyInvoiced(jobId: string, exceptId?: unknown) {
   return !!(await Invoice.exists({ ...ISSUED, opsJobIds: new Types.ObjectId(jobId), ...(exceptId ? { _id: { $ne: exceptId } } : {}) }));
@@ -69,6 +77,7 @@ export async function createDraft(req: AuthedRequest, input: InvoiceDraftInput) 
   assertFinance(req);
   let base: {
     source: InvoiceDraftInput['source'];
+    salesRequestId?: string;
     sourceNumber?: string;
     salesOrderId?: string;
     contractId?: string;
@@ -104,6 +113,28 @@ export async function createDraft(req: AuthedRequest, input: InvoiceDraftInput) 
     if (weights) throw badRequest('كميات العقد من مواعيده المنفَّذة؛ أوزان التشغيل تُطبَّق على أوامر البيع', [{ path: 'opsJobId', message: 'غير متاح للعقد' }]);
     const pre = await prefillInvoice({ contractId: input.contractId, periodFrom: input.periodFrom, periodTo: input.periodTo, scheduleEntryIds: input.scheduleEntryIds });
     base = { source: 'contract', sourceNumber: pre.sourceNumber, contractId: pre.contractId, periodFrom: pre.periodFrom, periodTo: pre.periodTo, scheduleEntryIds: pre.scheduleEntryIds, customerId: String(pre.customerId), ownerUserId: pre.ownerUserId, departmentId: pre.departmentId, lines: pre.lines, sourceRemainingHalalas: null, opsJobIds: [], unmatched: [] };
+  } else if (input.source === 'scrap') {
+    // F7 [DECISIONS §30 Q8]: scrap the cooperative sells — the actual weight from Operations, the price Sales agreed.
+    if (weights) throw badRequest('وزن السكراب الفعلي مسجَّل على الطلب نفسه', [{ path: 'opsJobId', message: 'غير متاح للسكراب' }]);
+    const sc = await scrapForInvoicing(input.salesRequestId!);
+    if (!sc) throw notFound('طلب السكراب غير موجود أو ليس بيعاً مستلماً بوزنه الفعلي');
+    if (sc.invoiceId) throw conflict('فُوتر طلب السكراب هذا مسبقًا', { code: 'scrap_invoiced' });
+    const tons = (sc.actualWeightKg ?? 0) / 1000;
+    const unitPrice = sc.agreedPriceHalalas && tons > 0 ? Math.round(sc.agreedPriceHalalas / tons) : 0;
+    base = {
+      source: 'scrap',
+      sourceNumber: sc.number,
+      salesRequestId: sc._id,
+      scheduleEntryIds: [],
+      customerId: sc.customerId,
+      ownerUserId: sc.ownerUserId,
+      departmentId: sc.departmentId,
+      lines: [lineFrom({ descriptionAr: `سكراب — ${sc.title}`, unit: 'ton', quantity: Math.round(tons * 1000) / 1000, unitPriceHalalas: unitPrice })],
+      sourceRemainingHalalas: null,
+      sourceRef: { type: 'sales_request', id: new Types.ObjectId(sc._id), number: sc.number },
+      opsJobIds: [],
+      unmatched: [],
+    };
   } else if (input.source === 'initiative') {
     const rev = await revenueForInvoicing(input.initiativeRevenueId!);
     if (!rev) throw notFound('إيراد المبادرة غير موجود أو غير معتمد');
@@ -145,7 +176,7 @@ export async function createDraft(req: AuthedRequest, input: InvoiceDraftInput) 
   const terms = await getSetting('finance.defaultPaymentTermsDays');
   const dueDay = input.dueDate ?? (terms ? addDays(riyadhToday(), terms) : undefined);
   const snap = await customerSnapshot(base.customerId, base.partyId);
-  const serviceType = base.source === 'order' || base.source === 'contract' ? await serviceTypeOfSource({ salesOrderId: base.salesOrderId, contractId: base.contractId }) : undefined;
+  const serviceType = base.source === 'order' || base.source === 'contract' ? await serviceTypeOfSource({ salesOrderId: base.salesOrderId, contractId: base.contractId }) : base.source === 'scrap' ? 'scrap' : undefined;
   const actor = actorFrom(req);
   const doc = await withTransaction(async (session) => {
     const [d] = await Invoice.create(
@@ -218,8 +249,8 @@ export async function updateDraft(req: AuthedRequest, id: string, patch: Invoice
     const t = totalsOf(lines);
     Object.assign(set, { lines, ...t, remainingHalalas: t.totalHalalas });
   }
-  // «أخرى» was approved on its content: changing the lines asks the Finance manager again.
-  const reapprove = d.source === 'other' && !!patch.lines && !!d.otherApproval?.decision;
+  // «أخرى» and notes were approved on their content: changing the lines asks the Finance manager again.
+  const reapprove = needsApproval(d) && !!patch.lines && !!d.otherApproval?.decision;
   const r = await Invoice.updateOne({ _id: d._id, status: 'draft' }, { $set: set, ...(reapprove ? { $unset: { otherApproval: 1 } } : {}), $push: { history: historyRow(req, 'edited', reapprove ? 'أُعيد للاعتماد بعد تعديل البنود' : undefined) } });
   if (!r.modifiedCount) throw conflict('تغيّرت المسودة، حدّث الصفحة');
   await recordAudit(actorFrom(req), { action: 'update', resource: 'finance.invoices', resourceId: id, before: { total: d.totalHalalas, lines: d.lines.length }, after: { ...set, lines: patch.lines?.length } });
@@ -237,16 +268,16 @@ export async function discardDraft(req: AuthedRequest, id: string, reason: strin
 /** «أخرى» needs the Finance manager's approval before issue — never the one who prepared it [Q3; FIN §12]. */
 export async function decideOther(req: AuthedRequest, id: string, input: { decision: 'approve' | 'reject'; note?: string }) {
   const d = await loadDraft(req, id);
-  if (!req.auth.roleCodes.includes('finance_manager')) throw forbidden('اعتماد فاتورة بلا مصدر لمدير المالية');
-  if (d.source !== 'other') throw badRequest('الاعتماد لفواتير «أخرى» فقط');
+  if (!req.auth.roleCodes.includes('finance_manager')) throw forbidden(isNote(d) ? 'اعتماد الإشعارات الدائنة والمدينة لمدير المالية' : 'اعتماد فاتورة بلا مصدر لمدير المالية');
+  if (!needsApproval(d)) throw badRequest('الاعتماد لفواتير «أخرى» والإشعارات الدائنة والمدينة فقط');
   if (String(d.preparedByUserId) === String(req.auth.user._id)) throw forbidden('لا يعتمد الفاتورة من أعدّها (فصل المهام)');
   if (d.otherApproval?.decision) throw conflict('سبق البت في هذه الفاتورة');
   if (input.decision === 'reject' && !input.note?.trim()) throw badRequest('اكتب سبب الرفض', [{ path: 'note', message: 'سبب الرفض مطلوب' }]);
   const decision = input.decision === 'approve' ? 'approved' : 'rejected';
-  const r = await Invoice.updateOne({ _id: d._id, status: 'draft', 'otherApproval.decision': null }, { $set: { otherApproval: { byUserId: req.auth.user._id, byName: req.auth.user.displayNameAr, at: new Date(), decision, note: input.note?.trim() } }, $push: { history: historyRow(req, decision === 'approved' ? 'other_approved' : 'other_rejected', input.note) } });
+  const r = await Invoice.updateOne({ _id: d._id, status: 'draft', 'otherApproval.decision': null }, { $set: { otherApproval: { byUserId: req.auth.user._id, byName: req.auth.user.displayNameAr, at: new Date(), decision, note: input.note?.trim() } }, $push: { history: historyRow(req, `${isNote(d) ? 'note' : 'other'}_${decision}`, input.note) } });
   if (!r.modifiedCount) throw conflict('تغيّرت المسودة، حدّث الصفحة');
   await recordAudit(actorFrom(req), { action: decision === 'approved' ? 'approve' : 'reject', resource: 'finance.invoices', resourceId: id, after: { otherApproval: decision, note: input.note } });
-  if (d.preparedByUserId) await notify({ userIds: [String(d.preparedByUserId)], type: 'finance.invoice.other_decided', bodyAr: `${d.customer?.nameAr ?? ''} — ${decision === 'approved' ? 'اعتُمدت' : `رُفضت: ${input.note}`}`, link: `/finance/invoices/${id}`, data: { invoiceId: id } });
+  if (d.preparedByUserId) await notify({ userIds: [String(d.preparedByUserId)], type: isNote(d) ? 'finance.note.decided' : 'finance.invoice.other_decided', bodyAr: `${d.customer?.nameAr ?? ''} — ${decision === 'approved' ? 'اعتُمدت' : `رُفضت: ${input.note}`}`, link: `/finance/invoices/${id}`, data: { invoiceId: id } });
   return getInvoice(req, id);
 }
 
@@ -257,8 +288,20 @@ export async function decideOther(req: AuthedRequest, id: string, input: { decis
  */
 export async function issueDraft(req: AuthedRequest, id: string, input: InvoiceIssueInput) {
   const d = await loadDraft(req, id);
-  if (d.source === 'other' && d.otherApproval?.decision !== 'approved')
-    throw conflict(d.otherApproval?.decision === 'rejected' ? 'رفض مدير المالية هذه الفاتورة؛ استبعد المسودة' : 'فاتورة «أخرى» بانتظار اعتماد مدير المالية', { code: 'other_not_approved' });
+  const note = isNote(d);
+  if (needsApproval(d) && d.otherApproval?.decision !== 'approved')
+    throw conflict(
+      d.otherApproval?.decision === 'rejected' ? 'رفض مدير المالية هذه المسودة؛ استبعدها' : note ? 'الإشعار بانتظار اعتماد مدير المالية' : 'فاتورة «أخرى» بانتظار اعتماد مدير المالية',
+      { code: note ? 'note_not_approved' : 'other_not_approved' },
+    );
+  // A credit note never takes more than the original has left after the earlier credit notes (Q7).
+  const original = note ? await Invoice.findOne({ _id: d.originalInvoiceId, deletedAt: null, ...ISSUED }).lean() : null;
+  if (note && !original) throw conflict('الفاتورة الأصلية غير موجودة أو ليست صادرة');
+  if (d.docType === 'credit_note') {
+    const credited = await Invoice.aggregate<{ s: number }>([{ $match: { originalInvoiceId: d.originalInvoiceId, docType: 'credit_note', ...ISSUED } }, { $group: { _id: null, s: { $sum: '$totalHalalas' } } }]);
+    const room = original!.totalHalalas - (credited[0]?.s ?? 0);
+    if (d.totalHalalas > room) throw conflict(`الإشعار الدائن يتجاوز ما بقي من الفاتورة الأصلية بعد الإشعارات السابقة (${(room / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })} ر.س)`, { code: 'credit_above_original', roomHalalas: room });
+  }
   assertUnits(d.lines);
   if (!d.lines.length || d.totalHalalas <= 0) throw badRequest('لا تُسجَّل فاتورة بلا بنود أو بمبلغ صفر');
   if (await Invoice.exists({ externalNumber: input.externalNumber })) throw conflict('رقم الفاتورة مسجَّل مسبقًا', { code: 'duplicate_invoice' });
@@ -266,14 +309,15 @@ export async function issueDraft(req: AuthedRequest, id: string, input: InvoiceI
   const differs = typeof pre?.totalHalalas === 'number' && (pre.totalHalalas !== d.totalHalalas || pre.subtotalHalalas !== d.subtotalHalalas || pre.vatTotalHalalas !== d.vatTotalHalalas);
   if (differs && !input.differenceReason?.trim())
     throw badRequest('تختلف مبالغ الفاتورة عن المبالغ المعبَّأة من المصدر؛ اذكر سبب الفرق', [{ path: 'differenceReason', message: 'سبب الفرق مطلوب' }]);
-  // The source as it is now: another invoice may have been recorded since the draft was prepared.
-  if (d.source === 'order') {
+  // The source as it is now: another invoice may have been recorded since the draft was prepared. A note corrects an
+  // invoice: its source was claimed by the original, never again.
+  if (!note && d.source === 'order') {
     const order = await orderForInvoicing(String(d.salesOrderId));
     const remaining = order ? order.totalHalalas - (order.invoicedHalalas ?? 0) : 0;
     if (!order || !['open', 'partially_invoiced'].includes(order.state) || d.totalHalalas > remaining)
       throw conflict('سُجِّلت فاتورة أخرى على هذا المتبقي من أمر البيع أو تجاوز المجموع إجماليه؛ عدّل المسودة أو استبعدها', { code: 'order_invoicing_conflict', remainingHalalas: Math.max(0, remaining) });
   }
-  if (d.source === 'contract') await prefillInvoice({ contractId: String(d.contractId), scheduleEntryIds: d.scheduleEntryIds.map(String) });
+  if (!note && d.source === 'contract') await prefillInvoice({ contractId: String(d.contractId), scheduleEntryIds: d.scheduleEntryIds.map(String) });
   for (const j of d.opsJobIds) if (await jobAlreadyInvoiced(String(j), d._id)) throw conflict('فُوترت أوزان هذه العملية التشغيلية بفاتورة أخرى', { code: 'ops_job_invoiced' });
   const [snap, seller] = await Promise.all([customerSnapshot(d.customerId, d.partyId), sellerSnapshot()]);
   const issueDateTime = new Date(input.issueDateTime);
@@ -281,7 +325,9 @@ export async function issueDraft(req: AuthedRequest, id: string, input: InvoiceI
   const difference = differs ? { halalas: d.totalHalalas - (pre?.totalHalalas ?? 0), reason: input.differenceReason!.trim(), byUserId: req.auth.user._id } : undefined;
   const actor = actorFrom(req);
   const number = await withTransaction(async (session) => {
-    const num = await nextNumber('invoice', session);
+    const num = await nextNumber(d.docType === 'credit_note' ? 'finCreditNote' : d.docType === 'debit_note' ? 'finDebitNote' : 'invoice', session);
+    // A credit note reduces what remains on the original; the part above it is the customer's credit (Q7).
+    const applied = d.docType === 'credit_note' ? Math.min(d.totalHalalas, original!.remainingHalalas) : 0;
     const upd = await Invoice.updateOne(
       { _id: d._id, status: 'draft' },
       {
@@ -295,8 +341,10 @@ export async function issueDraft(req: AuthedRequest, id: string, input: InvoiceI
           seller,
           difference,
           collectedHalalas: 0,
-          remainingHalalas: d.totalHalalas,
-          collectionState: dueDate < new Date() ? 'overdue' : 'due',
+          // A credit note is not a receivable: nothing remains on it; what the original could not absorb is credit.
+          remainingHalalas: d.docType === 'credit_note' ? 0 : d.totalHalalas,
+          collectionState: d.docType === 'credit_note' ? 'collected' : dueDate < new Date() ? 'overdue' : 'due',
+          ...(d.docType === 'credit_note' ? { creditAvailableHalalas: d.totalHalalas - applied } : {}),
           zatca: { uuid: randomUUID(), sequence: Number(num.split('-').pop()), state: 'pending' },
           pdfAttachmentId: input.pdfAttachmentId,
           issuedByUserId: req.auth.user._id,
@@ -307,14 +355,25 @@ export async function issueDraft(req: AuthedRequest, id: string, input: InvoiceI
     );
     if (!upd.modifiedCount) throw conflict('تغيّرت المسودة، حدّث الصفحة');
     if (input.pdfAttachmentId) await claimAttachments([input.pdfAttachmentId], 'invoice', id, req.auth.user._id, session);
-    if (d.source === 'order' && !(await attachInvoiceToOrder(String(d.salesOrderId), id, d.totalHalalas, session)))
+    if (d.docType === 'credit_note' && applied > 0) {
+      const after = await Invoice.findOneAndUpdate(
+        { _id: original!._id, remainingHalalas: { $gte: applied } },
+        { $inc: { remainingHalalas: -applied }, $push: { adjustments: { type: 'credit_note', noteId: d._id, noteNumber: num, amountHalalas: applied, at: new Date(), byUserId: req.auth.user._id }, history: historyRow(req, 'credited', `${num} (${input.externalNumber})`) } },
+        { session, new: true },
+      );
+      if (!after) throw conflict('تغيّر المتبقي على الفاتورة الأصلية في الوقت نفسه، حدّث الصفحة', { code: 'allocation_conflict' });
+      await Invoice.updateOne({ _id: after._id }, { $set: { collectionState: collectionState({ totalHalalas: after.totalHalalas, collectedHalalas: after.totalHalalas - after.remainingHalalas, dueDate: after.dueDate }) } }, { session });
+    }
+    if (!note && d.source === 'order' && !(await attachInvoiceToOrder(String(d.salesOrderId), id, d.totalHalalas, session)))
       throw conflict('سُجِّلت فاتورة أخرى على هذا المتبقي من أمر البيع في الوقت نفسه، حدّث الصفحة', { code: 'order_invoicing_conflict' });
-    if (d.source === 'contract' && !(await claimScheduleEntries(String(d.contractId), d.scheduleEntryIds.map(String), id, session)))
+    if (!note && d.source === 'contract' && !(await claimScheduleEntries(String(d.contractId), d.scheduleEntryIds.map(String), id, session)))
       throw conflict('فُوتر بعض هذه المواعيد في الوقت نفسه، حدّث الصفحة', { code: 'schedule_entry_invoiced' });
-    if (d.source === 'initiative' && !(await linkRevenueInvoice(String(d.sourceRef?.id), { _id: d._id, number: num, externalNumber: input.externalNumber }, session)))
+    if (!note && d.source === 'scrap' && !(await linkScrapInvoice(String(d.sourceRef?.id), { _id: d._id, number: num }, session)))
+      throw conflict('فُوتر طلب السكراب هذا بفاتورة أخرى', { code: 'scrap_invoiced' });
+    if (!note && d.source === 'initiative' && !(await linkRevenueInvoice(String(d.sourceRef?.id), { _id: d._id, number: num, externalNumber: input.externalNumber }, session)))
       throw conflict('فُوتر إيراد هذه المبادرة بفاتورة أخرى', { code: 'initiative_invoiced' });
     await recordAudit(actor, { action: 'update', resource: 'finance.invoices', resourceId: id, before: { status: 'draft' }, after: { status: 'issued', number: num, externalNumber: input.externalNumber, total: d.totalHalalas, difference } }, session);
-    await publish({ type: 'finance.invoice.issued', aggregateType: 'invoice', aggregateId: id, payload: { number: num, source: d.source, salesOrderId: d.salesOrderId ? String(d.salesOrderId) : undefined, contractId: d.contractId ? String(d.contractId) : undefined, customerId: d.customerId ? String(d.customerId) : undefined, totalHalalas: d.totalHalalas }, actorUserId: actor.userId }, session);
+    await publish({ type: 'finance.invoice.issued', aggregateType: 'invoice', aggregateId: id, payload: { number: num, docType: d.docType ?? 'invoice', originalInvoiceId: d.originalInvoiceId ? String(d.originalInvoiceId) : undefined, source: d.source, salesOrderId: d.salesOrderId ? String(d.salesOrderId) : undefined, contractId: d.contractId ? String(d.contractId) : undefined, customerId: d.customerId ? String(d.customerId) : undefined, totalHalalas: d.totalHalalas }, actorUserId: actor.userId }, session);
     return num;
   }).catch((e: unknown) => {
     // The partial unique index on issued jobs: two drafts on the same weights cannot both be issued.
@@ -358,6 +417,122 @@ export async function sendInvoice(req: AuthedRequest, id: string, input: Invoice
 }
 
 // ------------------------------------------------------------------------------------------------
+// Credit and debit notes, and the customer's credit [FIN §7 ب; DECISIONS §30 Q6, Q7] — F7
+// ------------------------------------------------------------------------------------------------
+/**
+ * A note prepared from the issued invoice it corrects: the same customer, source and links; a credit note starts from
+ * the original's lines (Finance lowers a quantity or a price, or keeps them all to cancel it), a debit note from the
+ * lines it adds. The reason is one of `finance.creditNoteReasons` once the owner fills it, free text until then.
+ */
+export async function createNote(req: AuthedRequest, originalId: string, input: InvoiceNoteInput) {
+  assertFinance(req);
+  if (!OID.test(originalId)) throw notFound();
+  const o = await Invoice.findOne({ _id: originalId, deletedAt: null, ...ISSUED }).lean();
+  if (!o) throw notFound('الفاتورة الأصلية غير موجودة أو ليست صادرة');
+  if ((o.docType ?? 'invoice') !== 'invoice') throw badRequest('يُصدر الإشعار على فاتورة، لا على إشعار');
+  const reasons = (await getSetting('finance.creditNoteReasons')) as string[];
+  if (reasons.length && !reasons.includes(input.reason)) throw badRequest('اختر السبب من القائمة', [{ path: 'reason', message: 'سبب غير موجود في القائمة' }]);
+  const lines = input.lines?.length ? draftLines(input.lines) : o.lines.map((l) => lineFrom({ itemId: l.itemId ? String(l.itemId) : undefined, productCode: l.productCode ?? undefined, descriptionAr: l.descriptionAr ?? '', unit: l.unit ?? undefined, quantity: l.quantity ?? 0, unitPriceHalalas: l.unitPriceHalalas ?? 0, vatRateBp: l.vatRateBp ?? undefined }));
+  const totals = totalsOf(lines);
+  if (totals.totalHalalas <= 0) throw badRequest('لا إشعار بمبلغ صفر', [{ path: 'lines', message: 'أدخل البنود' }]);
+  const actor = actorFrom(req);
+  const [doc] = await Invoice.create([
+    {
+      status: 'draft',
+      issuer: 'external_program',
+      docType: input.docType,
+      kind: o.kind,
+      source: o.source,
+      sourceNumber: o.number,
+      sourceRef: o.sourceRef,
+      salesOrderId: o.salesOrderId,
+      contractId: o.contractId,
+      customerId: o.customerId,
+      partyId: o.partyId,
+      salesOwnerUserId: o.salesOwnerUserId,
+      salesDepartmentId: o.salesDepartmentId,
+      serviceType: o.serviceType,
+      customer: o.customer,
+      originalInvoiceId: o._id,
+      originalNumber: o.number,
+      originalExternalNumber: o.externalNumber,
+      noteReason: input.reason,
+      notes: input.details,
+      dueDate: input.docType === 'debit_note' ? o.dueDate : undefined,
+      lines,
+      ...totals,
+      collectedHalalas: 0,
+      remainingHalalas: totals.totalHalalas,
+      preparedByUserId: req.auth.user._id,
+      history: [historyRow(req, 'prepared', `${INVOICE_DOC_TYPE_AR[input.docType]} على ${o.number} (${o.externalNumber}) — ${input.reason}`)],
+    },
+  ]);
+  await Invoice.updateOne({ _id: o._id }, { $push: { history: historyRow(req, 'note_prepared', `${INVOICE_DOC_TYPE_AR[input.docType]} — ${input.reason}`) } });
+  await recordAudit(actor, { action: 'create', resource: 'finance.invoices', resourceId: String(doc._id), after: { status: 'draft', docType: input.docType, original: o.number, reason: input.reason, total: totals.totalHalalas } });
+  const managers = (await financeUserIds(true)).filter((u) => u !== String(req.auth.user._id));
+  await notify({ userIds: managers, type: 'finance.note.awaiting_approval', bodyAr: `${INVOICE_DOC_TYPE_AR[input.docType]} على ${o.externalNumber} — ${o.customer?.nameAr ?? ''}: ${input.reason}`, link: `/finance/invoices/${doc._id}`, data: { invoiceId: String(doc._id) } });
+  return getInvoice(req, String(doc._id));
+}
+
+async function loadCredit(req: AuthedRequest, noteId: string) {
+  assertFinance(req);
+  if (!OID.test(noteId)) throw notFound();
+  const n = await Invoice.findOne({ _id: noteId, deletedAt: null, docType: 'credit_note', ...ISSUED }).lean();
+  if (!n) throw notFound('الإشعار الدائن غير موجود أو غير صادر');
+  return n;
+}
+
+/** The customer's credit set against another of the customer's issued invoices — never above either side (409). */
+export async function applyCredit(req: AuthedRequest, noteId: string, input: CreditApplyInput) {
+  const n = await loadCredit(req, noteId);
+  if ((n.creditAvailableHalalas ?? 0) < input.amountHalalas) throw conflict('المبلغ أكبر من رصيد العميل الدائن على هذا الإشعار', { code: 'above_credit', creditAvailableHalalas: n.creditAvailableHalalas ?? 0 });
+  const target = await Invoice.findOne({ _id: input.invoiceId, deletedAt: null, ...ISSUED, docType: { $ne: 'credit_note' } }).lean();
+  if (!target) throw badRequest('الفاتورة غير موجودة أو ليست صادرة', [{ path: 'invoiceId', message: 'فاتورة صادرة' }]);
+  if (String(target.customerId) !== String(n.customerId)) throw badRequest('الرصيد الدائن يُستخدم على فواتير العميل نفسه', [{ path: 'invoiceId', message: 'عميل آخر' }]);
+  if (target.remainingHalalas < input.amountHalalas) throw conflict('المبلغ أكبر من المتبقي على الفاتورة', { code: 'above_remaining', remainingHalalas: target.remainingHalalas });
+  const now = new Date();
+  await withTransaction(async (session) => {
+    const took = await Invoice.updateOne(
+      { _id: n._id, creditAvailableHalalas: { $gte: input.amountHalalas } },
+      { $inc: { creditAvailableHalalas: -input.amountHalalas }, $push: { creditApplications: { invoiceId: target._id, number: target.number, externalNumber: target.externalNumber, amountHalalas: input.amountHalalas, at: now, byUserId: req.auth.user._id, byName: req.auth.user.displayNameAr }, history: historyRow(req, 'credit_applied', `${target.externalNumber}: ${(input.amountHalalas / 100).toFixed(2)}`) } },
+      { session },
+    );
+    if (!took.modifiedCount) throw conflict('تغيّر رصيد العميل الدائن في الوقت نفسه، حدّث الصفحة', { code: 'allocation_conflict' });
+    const after = await Invoice.findOneAndUpdate(
+      { _id: target._id, remainingHalalas: { $gte: input.amountHalalas } },
+      { $inc: { remainingHalalas: -input.amountHalalas }, $push: { adjustments: { type: 'credit_applied', noteId: n._id, noteNumber: n.number, amountHalalas: input.amountHalalas, at: now, byUserId: req.auth.user._id } } },
+      { session, new: true },
+    );
+    if (!after) throw conflict('تغيّر المتبقي على الفاتورة في الوقت نفسه، حدّث الصفحة', { code: 'allocation_conflict' });
+    await Invoice.updateOne({ _id: after._id }, { $set: { collectionState: collectionState({ totalHalalas: after.totalHalalas, collectedHalalas: after.totalHalalas - after.remainingHalalas, dueDate: after.dueDate }) } }, { session });
+    await recordAudit(actorFrom(req), { action: 'update', resource: 'finance.invoices', resourceId: String(n._id), after: { creditApplied: input.amountHalalas, to: target.number } }, session);
+  });
+  return getInvoice(req, noteId);
+}
+
+/**
+ * «رد المبلغ» — the customer's credit paid back through the payments ledger (Q7): the request reserves the amount on the
+ * note and opens a Finance file `customer_refund` that is approved and paid like any outgoing payment — the one who
+ * asked never approves it, the approver never pays it (FIN §12).
+ */
+export async function requestRefund(req: AuthedRequest, noteId: string, input: CreditRefundInput) {
+  const n = await loadCredit(req, noteId);
+  if (n.refund?.requestedHalalas) throw conflict('طُلب رد مبلغ على هذا الإشعار من قبل', { code: 'refund_exists' });
+  if ((n.creditAvailableHalalas ?? 0) < input.amountHalalas) throw conflict('المبلغ أكبر من رصيد العميل الدائن على هذا الإشعار', { code: 'above_credit', creditAvailableHalalas: n.creditAvailableHalalas ?? 0 });
+  const res = await Invoice.updateOne(
+    { _id: n._id, creditAvailableHalalas: { $gte: input.amountHalalas }, 'refund.requestedHalalas': null },
+    { $inc: { creditAvailableHalalas: -input.amountHalalas }, $set: { refund: { requestedHalalas: input.amountHalalas, note: input.note, requestedByUserId: req.auth.user._id, requestedAt: new Date(), paidHalalas: 0 } }, $push: { history: historyRow(req, 'refund_requested', input.note) } },
+  );
+  if (!res.modifiedCount) throw conflict('تغيّر رصيد العميل الدائن في الوقت نفسه، حدّث الصفحة', { code: 'allocation_conflict' });
+  await recordAudit(actorFrom(req), { action: 'create', resource: 'finance.invoices', resourceId: noteId, after: { refundRequested: input.amountHalalas } });
+  const { syncOne } = await import('./cases.service');
+  await syncOne('customer_refund', noteId);
+  const others = (await financeUserIds(true)).filter((u) => u !== String(req.auth.user._id));
+  await notify({ userIds: others, type: 'finance.refund.requested', bodyAr: `${n.number} — ${n.customer?.nameAr ?? ''}: ${(input.amountHalalas / 100).toLocaleString('ar-SA-u-nu-latn')} ر.س`, link: `/finance/review/customer_refund/${noteId}`, data: { invoiceId: noteId } });
+  return getInvoice(req, noteId);
+}
+
+// ------------------------------------------------------------------------------------------------
 // «جاهز للفوترة» — computed on read from the sources' own data [Q3]; nothing waits on a click.
 // ------------------------------------------------------------------------------------------------
 export interface ReadyRow {
@@ -383,16 +558,18 @@ export interface ReadyRow {
 }
 export async function readyQueue(req: AuthedRequest, q: { kind?: InvoiceReadyKind; q?: string }) {
   assertFinance(req);
-  const [orders, contracts, jobs, revenue, invoicedJobs, drafts] = await Promise.all([
+  const [orders, contracts, jobs, revenue, invoicedJobs, drafts, scrap] = await Promise.all([
     ordersAwaitingInvoice(),
     contractsAwaitingInvoice(),
     finishedJobsWithWeights(['sales_request']),
     revenueAwaitingInvoice(),
     Invoice.distinct('opsJobIds', { ...ISSUED }),
-    Invoice.find({ status: 'draft', deletedAt: null }).select('salesOrderId contractId opsJobIds sourceRef').lean(),
+    Invoice.find({ status: 'draft', deletedAt: null, docType: { $nin: ['credit_note', 'debit_note'] } }).select('salesOrderId contractId opsJobIds sourceRef').lean(),
+    scrapAwaitingInvoice(),
   ]);
   const done = new Set(invoicedJobs.map(String));
-  const openJobs = jobs.filter((j) => !done.has(j.jobId));
+  const scrapJobs = await scrapWithDirection(jobs.filter((j) => j.sourceType === 'sales_request').map((j) => j.sourceId));
+  const openJobs = jobs.filter((j) => !done.has(j.jobId) && !scrapJobs.has(j.sourceId));
   const links = await salesLinksOfRequests(openJobs.map((j) => j.sourceId));
   const draftsOf = (pred: (d: (typeof drafts)[number]) => boolean) => drafts.filter(pred).map((d) => String(d._id));
   const rows: ReadyRow[] = [];
@@ -426,6 +603,8 @@ export async function readyQueue(req: AuthedRequest, q: { kind?: InvoiceReadyKin
     }
     rows.push({ key: `ops:${j.jobId}`, kind: 'ops', kindAr: INVOICE_READY_KIND_AR.ops, id: j.jobId, number: link?.number ?? j.number, customerId: link?.customerId ?? j.customerId, customerName: j.beneficiaryName, amountHalalas: null, at: j.completedNoticeAt, detailAr: `${j.serviceAr} — ${j.totalKg.toLocaleString('en-US')} كجم`, billingRequest: null, draftIds: draftsOf((d) => d.opsJobIds.some((x) => String(x) === j.jobId)), opsJob: jobOf(j), entryIds: [], ownerUserId: null });
   }
+  for (const sc of scrap)
+    rows.push({ key: `scrap:${sc._id}`, kind: 'scrap', kindAr: INVOICE_READY_KIND_AR.scrap, id: sc._id, number: sc.number, customerId: sc.customerId, customerName: '', amountHalalas: sc.agreedPriceHalalas, at: sc.collectedAt, detailAr: `${sc.title} — ${(sc.actualWeightKg ?? 0).toLocaleString('en-US')} كجم`, billingRequest: null, draftIds: draftsOf((d) => d.sourceRef?.type === 'sales_request' && String(d.sourceRef.id) === sc._id), opsJob: null, entryIds: [], ownerUserId: sc.ownerUserId });
   for (const r of revenue)
     rows.push({ key: `initiative:${r._id}`, kind: 'initiative', kindAr: INVOICE_READY_KIND_AR.initiative, id: r._id, number: r.initiativeNumber, customerId: null, customerName: r.entityName, amountHalalas: r.amountHalalas, at: r.decidedAt, detailAr: `${r.initiativeName} — ${r.basis}`, billingRequest: null, draftIds: draftsOf((d) => d.sourceRef?.type === 'initiative' && String(d.sourceRef.id) === r._id), opsJob: null, entryIds: [], ownerUserId: null });
   const names = await customerLabels(rows.map((r) => r.customerId).filter(Boolean));
@@ -437,5 +616,5 @@ export async function readyQueue(req: AuthedRequest, q: { kind?: InvoiceReadyKin
     .filter((r) => !needle || r.number.toLowerCase().includes(needle) || r.customerName.toLowerCase().includes(needle))
     .sort((a, b) => Number(!!b.billingRequest) - Number(!!a.billingRequest) || (a.at?.getTime() ?? 0) - (b.at?.getTime() ?? 0))
     .map((r) => ({ ...r, ownerName: r.ownerUserId ? (owners.get(r.ownerUserId) ?? '') : '' }));
-  return { items, total: items.length, counts: Object.fromEntries((['order', 'contract', 'ops', 'initiative'] as const).map((k) => [k, rows.filter((r) => r.kind === k).length])) };
+  return { items, total: items.length, counts: Object.fromEntries((['order', 'contract', 'ops', 'scrap', 'initiative'] as const).map((k) => [k, rows.filter((r) => r.kind === k).length])) };
 }

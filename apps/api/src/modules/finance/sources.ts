@@ -4,6 +4,7 @@ import { mktExpenseFinancePort, mktTicketFinancePort } from '../marketing/financ
 import { salesFinancePort } from '../sales/financePort';
 import type { FinSourcePort } from './ports';
 import { finRequestPort } from './requests.port';
+import { customerRefundPort } from './refunds.port';
 
 /**
  * The source modules whose records reach Finance [FIN §11]. Procurement joins when its module exists (DECISIONS §29
@@ -25,5 +26,7 @@ export function portOf(type: FinSourceType): FinSourcePort {
       return hrSettlementFinancePort;
     case 'hr_advance':
       return hrAdvanceFinancePort;
+    case 'customer_refund':
+      return customerRefundPort;
   }
 }

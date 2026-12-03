@@ -37,6 +37,8 @@ interface GrantCard {
   decidedOn: string | null;
 }
 interface GrantFull extends GrantCard {
+  /** F7 [DECISIONS §30 Q9]: Finance's receipts against the grant, read-only. */
+  receivedHalalas: number | null;
   description: string;
   notes: string;
   attachmentIds: string[];
@@ -238,6 +240,12 @@ export function GrantPage() {
             <Row label={t('sus.grants.awarded')}>
               <span className="font-semibold tabular">{sar(g.awardedHalalas)}</span>
               <span className="ms-2 text-xs text-slate-500">{t('sus.grants.byLetter')}</span>
+            </Row>
+          )}
+          {g.receivedHalalas !== null && g.awardedHalalas !== null && (
+            <Row label={t('sus.grants.received')}>
+              <span className="font-semibold tabular">{sar(g.receivedHalalas)}</span>
+              <span className="ms-2 text-xs text-slate-500">{t('sus.grants.receivedHint', { remaining: sar(Math.max(0, g.awardedHalalas - g.receivedHalalas)) })}</span>
             </Row>
           )}
           {g.decidedOn && <Row label={t('sus.grants.decidedOn')}>{<span className="tabular">{formatDate(g.decidedOn)}</span>}</Row>}

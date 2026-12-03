@@ -154,7 +154,7 @@ describe('Operations O1 — roles and the intake over the source records [OPS §
     expect(assessed.body.state).toBe('assessed');
     expect((await SalesRequest.findById(scrap.id).lean())!.scrap?.agreedPriceHalalas ?? null).toBeNull();
     expect((await api(fx.t.turki).post(`/sales/requests/${scrap.id}/transition`, { transition: 'agree_price', payload: { agreedPriceHalalas: 1 } })).status).toBe(403);
-    expect((await api(fx.t.sami).post(`/sales/requests/${scrap.id}/transition`, { transition: 'agree_price', payload: { agreedPriceHalalas: 70_000_00 } })).status).toBe(200);
+    expect((await api(fx.t.sami).post(`/sales/requests/${scrap.id}/transition`, { transition: 'agree_price', payload: { agreedPriceHalalas: 70_000_00, direction: 'sell' } })).status).toBe(200);
     const page = await api(fx.t.turki).get(`/ops/requests/sales_request/${scrap.id}`);
     expect(page.body.source.extra.scrap.agreedPriceHalalas).toBe(70_000_00);
     expect(page.body.actions.map((a: { code: string }) => a.code)).toContain('schedule_pickup');

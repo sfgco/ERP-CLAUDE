@@ -40,6 +40,8 @@ const finReceiptSchema = new Schema(
     accountCode: { type: String, default: '' },
     accountAr: { type: String, default: '' },
     allocations: { type: [allocationSchema], default: [] },
+    /** F7 [DECISIONS §30 Q9]: a donation — the donor party or «متبرع غير مسمى», its purpose, and the initiative it is for (optional). */
+    donation: { donorPartyId: { type: oid, ref: 'Party' }, donorName: String, purpose: String, initiativeId: { type: oid }, initiativeLabel: String },
     notes: { type: String, default: '' },
     reverses: { receiptId: { type: oid, ref: 'FinReceipt' }, number: String, reason: String },
     /** Q18: adopted once from a collection recorded inside a phase-0 invoice; `index` is its row on the invoice. */

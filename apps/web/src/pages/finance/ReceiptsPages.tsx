@@ -44,6 +44,7 @@ interface ReceiptRow {
   allocations: Allocation[];
   notes: string;
   reverses?: { receiptId: string; number: string; reason: string };
+  donation?: { donorPartyId?: string; donorName?: string; purpose?: string; initiativeLabel?: string };
   reversedBy: string | null;
   adoptedAr: string;
   byName: string;
@@ -72,7 +73,7 @@ interface CustomerPick {
 }
 interface StatementRow {
   date: string;
-  type: 'invoice' | 'credit_note' | 'debit_note' | 'receipt' | 'reversal';
+  type: 'invoice' | 'credit_note' | 'debit_note' | 'receipt' | 'reversal' | 'refund';
   typeAr: string;
   number: string;
   reference: string;
@@ -91,6 +92,7 @@ interface Statement {
   totalCreditHalalas: number;
   closingHalalas: number;
   remainingHalalas: number;
+  customerCreditHalalas: number;
 }
 interface Ageing {
   asOf: string;
@@ -157,6 +159,12 @@ export function FinReceiptsPage() {
             </Link>
             <Link to="/finance/ageing">
               <Button variant="secondary">{t('fin.rct.ageing.title')}</Button>
+            </Link>
+            <Link to="/finance/revenue">
+              <Button variant="secondary">{t('fin.rev.title')}</Button>
+            </Link>
+            <Link to="/finance/receipts/other/new">
+              <Button variant="secondary">{t('fin.rct.other.new')}</Button>
             </Link>
             <Link to="/finance/receipts/new">
               <Button>{t('fin.rct.new')}</Button>
@@ -386,6 +394,205 @@ export function FinReceiptNewPage() {
   );
 }
 
+// ---- «سند قبض — منحة أو تبرع أو إيراد مبادرة» [DECISIONS §30 Q9 — F7] ---------------------------------------------
+interface OtherTargets {
+  grants: { _id: string; number: string; programName: string; funderName: string; awardedHalalas: number; receivedHalalas: number; remainingHalalas: number }[];
+  revenue: { _id: string; initiativeNumber: string; initiativeName: string; entityName: string; amountHalalas: number; receivedHalalas: number; remainingHalalas: number }[];
+  accounts: { code: string; labelAr: string }[];
+  proofRequired: boolean;
+  unnamedDonorAr: string;
+}
+interface PartyHit {
+  _id: string;
+  legalNameAr: string;
+}
+export function FinOtherReceiptNewPage() {
+  const { t } = useTranslation();
+  const nav = useNavigate();
+  const qc = useQueryClient();
+  const targets = useQuery({ queryKey: ['finance', 'receipts', 'other-targets'], queryFn: () => get<OtherTargets>('/finance/receipts/other-targets') });
+  const [target, setTarget] = useState<'grant' | 'donation' | 'initiative'>('grant');
+  const [pick, setPick] = useState('');
+  const [donor, setDonor] = useState<PartyHit | null>(null);
+  const [donorTerm, setDonorTerm] = useState('');
+  const [donorName, setDonorName] = useState('');
+  const [purpose, setPurpose] = useState('');
+  const [amount, setAmount] = useState<number | null>(null);
+  const [v, setV] = useState({ receivedAt: today(), method: 'bank_transfer', reference: '', accountCode: '', notes: '' });
+  const [proof, setProof] = useState('');
+  const [error, setError] = useState<string>();
+  const parties = useQuery({ queryKey: ['parties', 'donor', donorTerm], queryFn: () => get<Paged<PartyHit>>(`/parties${qs({ q: donorTerm, status: 'active', limit: 10 })}`), enabled: target === 'donation' && donorTerm.trim().length >= 2 && !donor });
+  const remaining = target === 'grant' ? targets.data?.grants.find((g) => g._id === pick)?.remainingHalalas : target === 'initiative' ? targets.data?.revenue.find((r) => r._id === pick)?.remainingHalalas : undefined;
+  const m = useMutation({
+    mutationFn: () =>
+      post<{ _id: string }>('/finance/receipts/other', {
+        target,
+        grantId: target === 'grant' ? pick : undefined,
+        initiativeRevenueId: target === 'initiative' ? pick : undefined,
+        donorPartyId: target === 'donation' ? donor?._id : undefined,
+        donorName: target === 'donation' && !donor ? donorName || undefined : undefined,
+        purpose: target === 'donation' ? purpose : undefined,
+        amountHalalas: amount,
+        receivedAt: v.receivedAt,
+        method: v.method,
+        reference: v.reference || undefined,
+        accountCode: v.accountCode || undefined,
+        proofAttachmentId: proof || undefined,
+        notes: v.notes || undefined,
+      }),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['finance'] });
+      qc.invalidateQueries({ queryKey: ['sustainability'] });
+      nav(`/finance/receipts/${r._id}`);
+    },
+    onError: (e) => setError(finError(e)),
+  });
+  return (
+    <>
+      <PageHeader title={t('fin.rct.other.new')} subtitle={t('fin.rct.other.hint')} />
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          m.mutate();
+        }}
+      >
+        {error && <Alert kind="error">{error}</Alert>}
+        {targets.isError && <QueryError error={targets.error} onRetry={() => targets.refetch()} />}
+        <Card title={t('fin.rct.other.target')}>
+          <div className="mb-3 flex flex-wrap gap-2">
+            {(['grant', 'donation', 'initiative'] as const).map((k) => (
+              <Button
+                key={k}
+                type="button"
+                variant={target === k ? 'primary' : 'secondary'}
+                onClick={() => {
+                  setTarget(k);
+                  setPick('');
+                }}
+              >
+                {t(`fin.rct.targets.${k}`)}
+              </Button>
+            ))}
+          </div>
+          {target === 'grant' && (
+            <Field label={t('fin.rct.targets.grant')} required hint={t('fin.rct.other.grantHint')}>
+              <Select value={pick} onChange={(e) => setPick(e.target.value)} required>
+                <option value="">{t('fin.note.choose')}</option>
+                {targets.data?.grants.map((g) => (
+                  <option key={g._id} value={g._id}>
+                    {g.number} — {g.programName} — {g.funderName}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+          {target === 'initiative' && (
+            <Field label={t('fin.rct.targets.initiative')} required hint={t('fin.rct.other.initiativeHint')}>
+              <Select value={pick} onChange={(e) => setPick(e.target.value)} required>
+                <option value="">{t('fin.note.choose')}</option>
+                {targets.data?.revenue.map((r) => (
+                  <option key={r._id} value={r._id}>
+                    {r.initiativeNumber} — {r.initiativeName} — {r.entityName}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+          {target === 'donation' && (
+            <div className="space-y-3">
+              {donor ? (
+                <Row label={t('fin.rct.other.donor')}>
+                  {donor.legalNameAr}{' '}
+                  <Button type="button" variant="secondary" onClick={() => setDonor(null)}>
+                    {t('fin.inv.change')}
+                  </Button>
+                </Row>
+              ) : (
+                <>
+                  <Field label={t('fin.rct.other.donorParty')} hint={t('fin.rct.other.donorHint', { unnamed: targets.data?.unnamedDonorAr ?? '' })}>
+                    <Input value={donorTerm} onChange={(e) => setDonorTerm(e.target.value)} />
+                  </Field>
+                  {!!parties.data?.items.length && (
+                    <ul className="space-y-1">
+                      {parties.data.items.map((p) => (
+                        <li key={p._id}>
+                          <button type="button" className="w-full rounded border border-slate-200 px-3 py-1.5 text-start text-sm hover:border-brand-300" onClick={() => setDonor(p)}>
+                            {p.legalNameAr}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <Field label={t('fin.rct.other.donorName')}>
+                    <Input value={donorName} onChange={(e) => setDonorName(e.target.value)} placeholder={targets.data?.unnamedDonorAr} />
+                  </Field>
+                </>
+              )}
+              <Field label={t('fin.rct.other.purpose')} required>
+                <Input value={purpose} onChange={(e) => setPurpose(e.target.value)} required minLength={3} />
+              </Field>
+            </div>
+          )}
+        </Card>
+        <Card title={t('fin.rct.details')}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label={t('fin.rct.amount')} required hint={typeof remaining === 'number' ? t('fin.note.maxHint', { amount: (remaining / 100).toLocaleString('en-US', { minimumFractionDigits: 2 }) }) : undefined}>
+              <MoneyInput value={amount} onChange={setAmount} invalid={typeof remaining === 'number' && (amount ?? 0) > remaining} />
+            </Field>
+            <Field label={t('fin.rct.receivedAt')} required>
+              <Input type="date" dir="ltr" max={today()} value={v.receivedAt} onChange={(e) => setV({ ...v, receivedAt: e.target.value })} required />
+            </Field>
+            <Field label={t('fin.rct.method')} required>
+              <Select value={v.method} onChange={(e) => setV({ ...v, method: e.target.value })}>
+                {PAYMENT_METHODS.map((pm) => (
+                  <option key={pm} value={pm}>
+                    {t(`sales.paymentMethods.${pm}`)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label={t('fin.rct.reference')}>
+              <Input dir="ltr" value={v.reference} onChange={(e) => setV({ ...v, reference: e.target.value })} />
+            </Field>
+            {!!targets.data?.accounts.length && (
+              <Field label={t('fin.rct.account')} hint={t('fin.rct.accountHint')}>
+                <Select value={v.accountCode} onChange={(e) => setV({ ...v, accountCode: e.target.value })}>
+                  <option value="">—</option>
+                  {targets.data.accounts.map((a) => (
+                    <option key={a.code} value={a.code}>
+                      {a.labelAr}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+          </div>
+          <div className="mt-3 space-y-3">
+            <Field label={t('fin.rct.proof')} required={targets.data?.proofRequired ?? true} hint={t('fin.rct.proofHint')}>
+              <FileUploader onUploaded={(r) => setProof(r.attachmentId)} />
+            </Field>
+            <Field label={t('fin.inv.notes')}>
+              <Textarea value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} />
+            </Field>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">{t('fin.rct.other.taxHint')}</p>
+        </Card>
+        <div className="flex justify-end gap-2">
+          <Link to="/finance/receipts">
+            <Button type="button" variant="secondary">
+              {t('actions.cancel')}
+            </Button>
+          </Link>
+          <Button type="submit" loading={m.isPending} disabled={!amount || (target !== 'donation' && !pick)}>
+            {t('fin.rct.record')}
+          </Button>
+        </div>
+      </form>
+    </>
+  );
+}
+
 // ---- The receipt file --------------------------------------------------------------------------------------------
 export function FinReceiptPage() {
   const { id = '' } = useParams();
@@ -418,9 +625,11 @@ export function FinReceiptPage() {
         subtitle={`${r.kindAr} · ${r.payerName}`}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Link to={`/finance/statement?customerId=${r.customerId}`}>
-              <Button variant="secondary">{t('fin.rct.statement.title')}</Button>
-            </Link>
+            {r.customerId && (
+              <Link to={`/finance/statement?customerId=${r.customerId}`}>
+                <Button variant="secondary">{t('fin.rct.statement.title')}</Button>
+              </Link>
+            )}
             {r.proofAttachmentId && (
               <Button variant="secondary" onClick={() => downloadAttachment(r.proofAttachmentId!)}>
                 {t('fin.rct.proof')}
@@ -455,17 +664,28 @@ export function FinReceiptPage() {
           <Row label={t('fin.rct.method')}>{r.methodAr || '—'}</Row>
           <Row label={t('fin.rct.reference')}>{r.reference || '—'}</Row>
           {r.accountAr && <Row label={t('fin.rct.account')}>{r.accountAr}</Row>}
+          {r.donation?.purpose && <Row label={t('fin.rct.other.purpose')}>{r.donation.purpose}</Row>}
+          {r.donation?.initiativeLabel && <Row label={t('fin.rct.other.initiative')}>{r.donation.initiativeLabel}</Row>}
           {r.notes && !r.adoptedAr && <Row label={t('fin.inv.notes')}>{r.notes}</Row>}
           <Row label={t('fin.rct.recordedBy')}>{`${r.byName || '—'} · ${formatDateTime(r.at)}`}</Row>
         </Card>
         <Card title={t('fin.rct.invoices')}>
-          <Table head={[t('fin.inv.externalNumber'), t('fin.inv.number'), t('fin.rct.allocated')]}>
+          <Table head={[t('fin.rct.other.target'), t('fin.inv.externalNumber'), t('fin.inv.number'), t('fin.rct.allocated')]}>
             {r.allocations.map((a) => (
               <tr key={a.targetId}>
+                <Td className="text-xs">{t(`fin.rct.targets.${a.targetType}`)}</Td>
                 <Td className="tabular">
-                  <Link className="text-brand-700 hover:underline" to={`/finance/invoices/${a.targetId}`}>
-                    {a.externalNumber || '—'}
-                  </Link>
+                  {a.targetType === 'invoice' ? (
+                    <Link className="text-brand-700 hover:underline" to={`/finance/invoices/${a.targetId}`}>
+                      {a.externalNumber || '—'}
+                    </Link>
+                  ) : a.targetType === 'grant' ? (
+                    <Link className="text-brand-700 hover:underline" to={`/sustainability/grants/${a.targetId}`}>
+                      {a.externalNumber || '—'}
+                    </Link>
+                  ) : (
+                    a.externalNumber || '—'
+                  )}
                 </Td>
                 <Td className="tabular text-xs">{a.number}</Td>
                 <Td>
@@ -559,6 +779,11 @@ export function FinCustomerStatementPage() {
                 <Money halalas={st.data.closingHalalas} strong />
               </Row>
             </div>
+            {st.data.customerCreditHalalas > 0 && (
+              <Alert kind="info">
+                {t('fin.rct.statement.customerCredit')}: <Money halalas={st.data.customerCreditHalalas} strong />
+              </Alert>
+            )}
           </Card>
         )}
       </div>

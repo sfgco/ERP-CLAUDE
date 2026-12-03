@@ -4,7 +4,9 @@ import {
   FIN_RECEIPT_KIND_AR,
   PAYMENT_METHOD_AR,
   SALES_SERVICE_TYPE_AR,
+  UNNAMED_DONOR_AR,
   type FinAgeingQuery,
+  type FinOtherReceiptInput,
   type FinPayingAccount,
   type FinReceiptInput,
   type FinReceiptKind,
@@ -27,6 +29,9 @@ import { escapeHtml, htmlDocument } from '../../core/templates/render';
 import { withTransaction } from '../../db';
 import { permissionOn } from '../crm/service';
 import { markOrderClosed, reopenOrder } from '../sales/orders.service';
+import { markScrapTransferred, unmarkScrapTransferred } from '../sales/scrapFinance';
+import { acceptedGrants, addRevenueReceived, grantForReceipt, initiativeLabel, revenueForReceipt, revenueOpenForReceipt } from '../sustainability/financePort';
+import { Party } from '../../core/parties/model';
 import { userNames } from './access';
 import { ISSUED, Invoice } from './invoices.model';
 import { collectionState, getInvoice, scopeFilter } from './invoices.service';
@@ -77,12 +82,15 @@ async function allocate(inv: { _id: unknown }, amount: number, mirror: Row, sess
     { session, new: true },
   );
   if (!after) throw conflict('سُجِّل تحصيل آخر على الفاتورة في الوقت نفسه أو المبلغ يتجاوز المتبقي؛ حدّث الصفحة', { code: 'allocation_conflict', invoiceId: String(inv._id) });
-  const state = collectionState({ totalHalalas: after.totalHalalas, collectedHalalas: after.collectedHalalas, dueDate: after.dueDate }, now);
+  const state = collectionState({ totalHalalas: after.totalHalalas, collectedHalalas: after.collectedHalalas, remainingHalalas: after.remainingHalalas, dueDate: after.dueDate }, now);
   await Invoice.updateOne({ _id: after._id }, { $set: { collectionState: state } }, { session });
   if (state === 'collected' && after.salesOrderId) {
     const outstanding = await Invoice.countDocuments({ salesOrderId: after.salesOrderId, deletedAt: null, ...ISSUED, _id: { $ne: after._id }, remainingHalalas: { $gt: 0 } }, { session });
     if (!outstanding) await markOrderClosed(String(after.salesOrderId), session);
   }
+  // F7 [Q8]: sold scrap collected in full — the request's «حالة تحويل المبلغ» becomes «تم التحويل» with Finance's figures.
+  if (state === 'collected' && after.source === 'scrap' && (after.docType ?? 'invoice') === 'invoice' && after.sourceRef?.id)
+    await markScrapTransferred(String(after.sourceRef.id), { amountHalalas: after.collectedHalalas, proofAttachmentId: mirror.proofAttachmentId, at: (mirror.paidAt as Date) ?? now, byUserId: mirror.byUserId, via: 'receipt', number: String(mirror.receiptNumber ?? '') }, session);
   return { after, state };
 }
 
@@ -161,6 +169,124 @@ export async function recordReceipt(req: AuthedRequest, input: FinReceiptInput) 
   return getReceipt(req, String(receipt._id));
 }
 
+// ---- F7 [DECISIONS §30 Q9]: money that arrives without an invoice ------------------------------------------------
+/** What the receipts (net of reversals) brought onto one target — a grant's «المستلم», an initiative revenue's. */
+export async function receivedOn(targetType: 'grant' | 'initiative' | 'donation', targetIds: string[]): Promise<Map<string, number>> {
+  const ids = targetIds.filter((i) => Types.ObjectId.isValid(i)).map((i) => new Types.ObjectId(i));
+  const out = new Map<string, number>();
+  if (!ids.length) return out;
+  const rows = await FinReceipt.find({ kind: 'receipt', 'allocations.targetType': targetType, 'allocations.targetId': { $in: ids } }).select('allocations').lean();
+  const reversed = new Set((await FinReceipt.find({ kind: 'reversal', 'reverses.receiptId': { $in: rows.map((r) => r._id) } }).select('reverses').lean()).map((r) => String(r.reverses?.receiptId)));
+  for (const r of rows) {
+    if (reversed.has(String(r._id))) continue;
+    for (const a of r.allocations) if (a.targetType === targetType) out.set(String(a.targetId), (out.get(String(a.targetId)) ?? 0) + a.amountHalalas);
+  }
+  return out;
+}
+
+/**
+ * «سند قبض» for money with no invoice (Q9): a grant's instalment (never above what the award letter left), a donation
+ * (a named donor party or «متبرع غير مسمى», its purpose, optionally an initiative), or initiative revenue Finance
+ * collected without invoicing it. The same ledger, number, proof, account label and reversal as an invoice receipt.
+ */
+export async function recordOtherReceipt(req: AuthedRequest, input: FinOtherReceiptInput) {
+  assertFinance(req);
+  if (input.receivedAt > riyadhDay()) throw badRequest('تاريخ التحصيل في المستقبل', [{ path: 'receivedAt', message: 'لا يكون بعد اليوم' }]);
+  if ((await getSetting('finance.receiptProofRequired')) && !input.proofAttachmentId)
+    throw badRequest('إثبات التحصيل مطلوب (صورة الحوالة أو الإيصال)', [{ path: 'proofAttachmentId', message: 'الإثبات مطلوب' }]);
+  let account: FinPayingAccount | undefined;
+  if (input.accountCode) {
+    account = ((await getSetting('finance.payingAccounts')) as FinPayingAccount[]).find((a) => a.active && a.code === input.accountCode);
+    if (!account) throw badRequest('حساب الاستلام غير موجود في قائمة الحسابات', [{ path: 'accountCode', message: 'اختر من القائمة' }]);
+  }
+  const receiptId = new Types.ObjectId();
+  let allocation: { targetType: FinOtherReceiptInput['target']; targetId: Types.ObjectId; number: string; externalNumber: string; amountHalalas: number };
+  let payer: { partyId?: string | null; name: string };
+  let donation: Record<string, unknown> | undefined;
+  if (input.target === 'grant') {
+    const g = await grantForReceipt(input.grantId!);
+    if (!g) throw notFound('المنحة غير موجودة');
+    if (g.state !== 'accepted' || !g.awardedHalalas) throw badRequest('تُستلم مبالغ المنحة بعد قبولها وتسجيل المبلغ الممنوح في التنمية المستدامة', [{ path: 'grantId', message: 'منحة مقبولة فقط' }]);
+    const received = (await receivedOn('grant', [g._id])).get(g._id) ?? 0;
+    if (received + input.amountHalalas > g.awardedHalalas)
+      throw conflict('المبلغ يتجاوز ما بقي من المبلغ الممنوح حسب خطاب المنحة', { code: 'above_awarded', remainingHalalas: g.awardedHalalas - received });
+    allocation = { targetType: 'grant', targetId: new Types.ObjectId(g._id), number: g.number, externalNumber: g.programName, amountHalalas: input.amountHalalas };
+    payer = { partyId: g.funderPartyId, name: g.funderName };
+  } else if (input.target === 'initiative') {
+    const rv = await revenueForReceipt(input.initiativeRevenueId!);
+    if (!rv) throw notFound('إيراد المبادرة غير موجود أو فُوتر — يُحصَّل المفوتر على فاتورته');
+    if (rv.receivedHalalas + input.amountHalalas > rv.amountHalalas)
+      throw conflict('المبلغ يتجاوز ما بقي من إيراد المبادرة المعتمد', { code: 'above_remaining', remainingHalalas: rv.amountHalalas - rv.receivedHalalas });
+    allocation = { targetType: 'initiative', targetId: new Types.ObjectId(rv._id), number: rv.initiativeNumber, externalNumber: rv.initiativeName, amountHalalas: input.amountHalalas };
+    payer = { partyId: rv.entityPartyId, name: rv.entityName };
+  } else {
+    let donorName = input.donorName?.trim() || UNNAMED_DONOR_AR;
+    if (input.donorPartyId) {
+      const p = await Party.findOne({ _id: input.donorPartyId, deletedAt: null }).select('legalNameAr').lean();
+      if (!p) throw badRequest('الجهة المتبرعة غير موجودة في سجل الجهات', [{ path: 'donorPartyId', message: 'جهة غير موجودة' }]);
+      donorName = p.legalNameAr;
+    }
+    const init = input.initiativeId ? await initiativeLabel(input.initiativeId) : null;
+    if (input.initiativeId && !init) throw badRequest('المبادرة غير موجودة', [{ path: 'initiativeId', message: 'مبادرة غير موجودة' }]);
+    donation = { donorPartyId: input.donorPartyId, donorName, purpose: input.purpose, initiativeId: input.initiativeId, initiativeLabel: init ? `${init.number} — ${init.nameAr}` : '' };
+    // A donation settles itself: the allocation names the receipt, so the ledger's rule «every halala allocated» holds.
+    allocation = { targetType: 'donation', targetId: receiptId, number: '', externalNumber: input.purpose ?? '', amountHalalas: input.amountHalalas };
+    payer = { partyId: input.donorPartyId ?? null, name: donorName };
+  }
+  const actor = actorFrom(req);
+  const now = new Date();
+  const receipt = await withTransaction(async (session) => {
+    const number = await nextNumber('finReceipt', session);
+    if (allocation.targetType === 'donation') allocation.number = number;
+    const [rec] = await FinReceipt.create(
+      [
+        {
+          _id: receiptId,
+          number,
+          kind: 'receipt',
+          partyId: payer.partyId ?? undefined,
+          payerName: payer.name,
+          amountHalalas: input.amountHalalas,
+          receivedAt: input.receivedAt,
+          method: input.method,
+          reference: input.reference ?? '',
+          proofAttachmentId: input.proofAttachmentId,
+          accountCode: account?.code ?? '',
+          accountAr: account?.labelAr ?? '',
+          allocations: [allocation],
+          donation,
+          notes: input.notes ?? '',
+          byUserId: req.auth.user._id,
+          byName: req.auth.user.displayNameAr,
+          at: now,
+        },
+      ],
+      { session },
+    );
+    if (input.proofAttachmentId) await claimAttachments([input.proofAttachmentId], 'fin_receipt', String(rec._id), req.auth.user._id, session);
+    if (allocation.targetType === 'initiative' && !(await addRevenueReceived(String(allocation.targetId), input.amountHalalas, session)))
+      throw conflict('سُجِّل تحصيل آخر على إيراد المبادرة في الوقت نفسه؛ حدّث الصفحة', { code: 'allocation_conflict' });
+    await recordAudit(actor, { action: 'create', resource: 'finance.receipts', resourceId: String(rec._id), after: { number, amount: input.amountHalalas, target: input.target, targetId: String(allocation.targetId) } }, session);
+    await publish({ type: 'finance.receipt.recorded', aggregateType: 'fin_receipt', aggregateId: String(rec._id), payload: { number, amountHalalas: input.amountHalalas, target: input.target, targetId: String(allocation.targetId) }, actorUserId: actor.userId }, session);
+    return rec;
+  });
+  return getReceipt(req, String(receipt._id));
+}
+
+/** The pickers of the «other money» receipt: accepted grants with what remains, open initiative revenue. */
+export async function otherReceiptTargets(req: AuthedRequest) {
+  assertFinance(req);
+  const [grants, revenue, accounts] = await Promise.all([acceptedGrants(), revenueOpenForReceipt(), getSetting('finance.payingAccounts') as Promise<FinPayingAccount[]>]);
+  const got = await receivedOn('grant', grants.map((g) => g._id));
+  return {
+    grants: grants.map((g) => ({ ...g, receivedHalalas: got.get(g._id) ?? 0, remainingHalalas: (g.awardedHalalas ?? 0) - (got.get(g._id) ?? 0) })).filter((g) => g.remainingHalalas > 0),
+    revenue: revenue.map((r) => ({ ...r, remainingHalalas: r.amountHalalas - r.receivedHalalas })),
+    accounts: accounts.filter((a) => a.active).map((a) => ({ code: a.code, labelAr: a.labelAr })),
+    proofRequired: (await getSetting('finance.receiptProofRequired')) as boolean,
+    unnamedDonorAr: UNNAMED_DONOR_AR,
+  };
+}
+
 /** The invoice page's «تسجيل تحصيل» and the phase-0 route: a receipt with one allocation. */
 export async function recordInvoicePayment(req: AuthedRequest, invoiceId: string, input: { amountHalalas: number; paidAt?: string; method: string; reference?: string; proofAttachmentId?: string }) {
   assertFinance(req);
@@ -221,11 +347,15 @@ export async function reverseReceipt(req: AuthedRequest, id: string, reason: str
       { session },
     );
     for (const a of rec.allocations) {
+      // F7: initiative revenue collected without an invoice gives its amount back; a grant's and a donation's received
+      // totals are read from the ledger net of reversals (`receivedOn`), so the reversal row is all they need.
+      if (a.targetType === 'initiative') await addRevenueReceived(String(a.targetId), -a.amountHalalas, session);
       if (a.targetType !== 'invoice') continue;
       const after = await Invoice.findOneAndUpdate({ _id: a.targetId }, { $inc: { collectedHalalas: -a.amountHalalas, remainingHalalas: a.amountHalalas }, $pull: { payments: { receiptId: rec._id } } }, { session, new: true });
       if (!after) continue;
-      await Invoice.updateOne({ _id: after._id }, { $set: { collectionState: collectionState({ totalHalalas: after.totalHalalas, collectedHalalas: after.collectedHalalas, dueDate: after.dueDate }, now) } }, { session });
+      await Invoice.updateOne({ _id: after._id }, { $set: { collectionState: collectionState({ totalHalalas: after.totalHalalas, collectedHalalas: after.collectedHalalas, remainingHalalas: after.remainingHalalas, dueDate: after.dueDate }, now) } }, { session });
       if (after.salesOrderId) await reopenOrder(String(after.salesOrderId), session);
+      if (after.source === 'scrap' && after.sourceRef?.id) await unmarkScrapTransferred(String(after.sourceRef.id), { number: rec.number, byUserId: req.auth.user._id, reason }, session);
     }
     await recordAudit(actor, { action: 'transition', resource: 'finance.receipts', resourceId: String(rec._id), after: { reversal: number, reason } }, session);
     await publish({ type: 'finance.receipt.reversed', aggregateType: 'fin_receipt', aggregateId: String(rec._id), payload: { number: rec.number, reversal: number, reason }, actorUserId: actor.userId }, session);
@@ -367,9 +497,12 @@ export async function invoicedCustomers(req: AuthedRequest, q: string) {
 }
 
 // ---- «كشف حساب عميل» [Q13] ---------------------------------------------------------------------------------------
+/** A credit note's credit still owed to the customer: available, plus a refund asked and not yet paid (a rejected one is back in available). */
+export const creditOwed = (i: { docType?: string | null; creditAvailableHalalas?: number | null; refund?: { requestedHalalas?: number | null; paidHalalas?: number | null; decision?: string | null } | null }) =>
+  (i.docType ?? 'invoice') !== 'credit_note' ? 0 : (i.creditAvailableHalalas ?? 0) + (i.refund?.requestedHalalas && i.refund.decision !== 'rejected' ? i.refund.requestedHalalas - (i.refund.paidHalalas ?? 0) : 0);
 interface StatementRow {
   date: string;
-  type: 'invoice' | 'credit_note' | 'debit_note' | 'receipt' | 'reversal';
+  type: 'invoice' | 'credit_note' | 'debit_note' | 'receipt' | 'reversal' | 'refund';
   typeAr: string;
   number: string;
   reference: string;
@@ -378,7 +511,7 @@ interface StatementRow {
   creditHalalas: number;
   balanceHalalas: number;
 }
-const TYPE_AR: Record<StatementRow['type'], string> = { invoice: 'فاتورة', credit_note: 'إشعار دائن', debit_note: 'إشعار مدين', receipt: 'سند قبض', reversal: 'عكس سند قبض' };
+const TYPE_AR: Record<StatementRow['type'], string> = { invoice: 'فاتورة', credit_note: 'إشعار دائن', debit_note: 'إشعار مدين', receipt: 'سند قبض', reversal: 'عكس سند قبض', refund: 'رد مبلغ للعميل' };
 
 /**
  * Per customer and period: opening balance, invoices and debit notes (debit), credit notes and receipts (credit),
@@ -390,7 +523,7 @@ export async function customerStatement(req: AuthedRequest, q: FinStatementQuery
   if (!eff) throw forbidden();
   await adoptEmbeddedPayments();
   const invoices = await Invoice.find({ deletedAt: null, ...ISSUED, customerId: new Types.ObjectId(q.customerId), ...scopeFilter(req, eff) })
-    .select('number externalNumber docType issueDateTime totalHalalas remainingHalalas customer')
+    .select('number externalNumber docType issueDateTime totalHalalas remainingHalalas customer creditAvailableHalalas refund')
     .sort({ issueDateTime: 1 })
     .lean();
   if (!invoices.length) throw notFound('لا توجد فواتير صادرة لهذا العميل في نطاقك');
@@ -401,6 +534,9 @@ export async function customerStatement(req: AuthedRequest, q: FinStatementQuery
     const type = (i.docType ?? 'invoice') as StatementRow['type'];
     const credit = type === 'credit_note';
     all.push({ date: riyadhDay(i.issueDateTime), type, typeAr: TYPE_AR[type], number: i.externalNumber, reference: i.number, id: String(i._id), debitHalalas: credit ? 0 : i.totalHalalas, creditHalalas: credit ? i.totalHalalas : 0 });
+    // F7 [Q7]: the customer's credit paid back through the payments ledger — money out to the customer (debit).
+    if (credit && (i.refund?.paidHalalas ?? 0) > 0 && i.refund?.paidAt)
+      all.push({ date: i.refund.paidAt, type: 'refund', typeAr: TYPE_AR.refund, number: i.externalNumber, reference: i.number, id: String(i._id), debitHalalas: i.refund.paidHalalas ?? 0, creditHalalas: 0 });
   }
   for (const r of receipts) {
     const amount = r.allocations.filter((a) => ids.has(String(a.targetId))).reduce((s, a) => s + a.amountHalalas, 0);
@@ -436,6 +572,8 @@ export async function customerStatement(req: AuthedRequest, q: FinStatementQuery
     closingHalalas: balance,
     /** What remains on the customer's invoices today — equals the closing balance when the period runs to today. */
     remainingHalalas: invoices.reduce((s, i) => s + ((i.docType ?? 'invoice') === 'credit_note' ? 0 : i.remainingHalalas), 0),
+    /** F7 [Q7]: what the cooperative owes the customer from credit notes — not yet set against an invoice nor paid back. */
+    customerCreditHalalas: invoices.reduce((s, i) => s + creditOwed(i), 0),
   };
 }
 

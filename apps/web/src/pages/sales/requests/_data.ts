@@ -92,6 +92,8 @@ export interface RequestDetail extends RequestRow {
     completedAt?: string;
   };
   scrap?: {
+    direction?: 'buy' | 'sell';
+    invoiceNumber?: string;
     proposedPriceHalalas?: number;
     agreedPriceHalalas?: number;
     actualWeightKg?: number;
@@ -371,7 +373,11 @@ export const TRANSITION_FIELDS: Record<string, FieldDef[]> = {
     { key: 'proposedPriceHalalas', kind: 'money' },
     { key: 'notes', kind: 'textarea' },
   ],
-  agree_price: [{ key: 'agreedPriceHalalas', kind: 'money', required: true }],
+  // F7 [DECISIONS §30 Q8]: scrap goes both ways — buy (the cooperative pays) or sell (the customer pays).
+  agree_price: [
+    { key: 'agreedPriceHalalas', kind: 'money', required: true },
+    { key: 'direction', kind: 'select', required: true, options: ['buy', 'sell'], optionLabelKey: 'sales.scrapDirection' },
+  ],
   record_collection: [
     { key: 'actualWeightKg', kind: 'kg', required: true },
     { key: 'notes', kind: 'textarea' },

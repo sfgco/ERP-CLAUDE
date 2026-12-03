@@ -54,8 +54,10 @@ export type InvoiceDraftLine = z.infer<typeof invoiceDraftLineSchema>;
 /** A draft prepared from its source [Q3]: the source decides the customer, the lines and what may still be invoiced. */
 export const invoiceDraftInputSchema = z
   .object({
-    source: z.enum(['order', 'contract', 'initiative', 'other']),
+    source: z.enum(['order', 'contract', 'scrap', 'initiative', 'other']),
     salesOrderId: objectIdSchema.optional(),
+    /** F7 [Q8]: a scrap request the cooperative sells, collected with its actual weight. */
+    salesRequestId: objectIdSchema.optional(),
     contractId: objectIdSchema.optional(),
     periodFrom: dateOnly.optional(),
     periodTo: dateOnly.optional(),
@@ -80,6 +82,7 @@ export const invoiceDraftInputSchema = z
     if (v.source === 'contract' && !v.contractId) ctx.addIssue({ code: 'custom', path: ['contractId'], message: 'حدّد العقد' });
     if (v.source === 'contract' && !v.scheduleEntryIds?.length && !(v.periodFrom && v.periodTo)) ctx.addIssue({ code: 'custom', path: ['periodFrom'], message: 'حدّد الفترة أو المواعيد المنفَّذة المراد فوترتها' });
     if (v.periodFrom && v.periodTo && v.periodFrom > v.periodTo) ctx.addIssue({ code: 'custom', path: ['periodTo'], message: 'نهاية الفترة قبل بدايتها' });
+    if (v.source === 'scrap' && !v.salesRequestId) ctx.addIssue({ code: 'custom', path: ['salesRequestId'], message: 'حدّد طلب السكراب' });
     if (v.source === 'initiative' && !v.initiativeRevenueId) ctx.addIssue({ code: 'custom', path: ['initiativeRevenueId'], message: 'حدّد إيراد المبادرة المعتمد' });
     if (v.source === 'other') {
       // A finished operations job names its customer through its Sales request.
@@ -121,9 +124,9 @@ export const invoiceSendSchema = z.object({ to: z.array(emailSchema).min(1).max(
 export type InvoiceSendInput = z.infer<typeof invoiceSendSchema>;
 
 /** «جاهز للفوترة» — a computed queue over the sources (Q3). */
-export const INVOICE_READY_KINDS = ['order', 'contract', 'ops', 'initiative'] as const;
+export const INVOICE_READY_KINDS = ['order', 'contract', 'ops', 'scrap', 'initiative'] as const;
 export type InvoiceReadyKind = (typeof INVOICE_READY_KINDS)[number];
-export const INVOICE_READY_KIND_AR: Record<InvoiceReadyKind, string> = { order: 'أمر بيع بمتبقٍّ غير مفوتر', contract: 'مواعيد عقد منفَّذة غير مفوترة', ops: 'عملية تشغيلية منفذة بأوزان', initiative: 'إيراد مبادرة معتمد بلا فاتورة' };
+export const INVOICE_READY_KIND_AR: Record<InvoiceReadyKind, string> = { order: 'أمر بيع بمتبقٍّ غير مفوتر', contract: 'مواعيد عقد منفَّذة غير مفوترة', ops: 'عملية تشغيلية منفذة بأوزان', scrap: 'سكراب مُباع استُلم بوزنه الفعلي', initiative: 'إيراد مبادرة معتمد بلا فاتورة' };
 export const invoiceReadyQuerySchema = z.object({ kind: z.enum(INVOICE_READY_KINDS).optional(), q: text(120).optional() }).strict();
 
 /** Phase-2 registers on the export builder, shown on «التقارير المالية» after the nine of phase 1 [FIN §7 ب, §9]. */
@@ -207,3 +210,84 @@ export type FinCustomerStatementSendInput = z.infer<typeof finCustomerStatementS
 export const FIN_AGEING_GROUPS = ['customer', 'owner', 'service'] as const;
 export const finAgeingQuerySchema = z.object({ asOf: dateOnly.optional(), groupBy: z.enum(FIN_AGEING_GROUPS).default('customer') }).strict();
 export type FinAgeingQuery = z.infer<typeof finAgeingQuerySchema>;
+
+// ---- Notes and the other money (F7) ------------------------------------------------------------------------------
+/**
+ * «إشعار دائن» / «إشعار مدين» [FIN §7 ب «إصدار إشعارات دائنة ومدينة عند الحاجة وفق الصلاحيات والمتطلبات النظامية»;
+ * DECISIONS §30 Q7]: the only correction of an issued invoice. Prepared here from the original, approved by a Finance
+ * manager who did not prepare it, issued in the program and recorded with its number (`CRN-…` / `DBN-…`).
+ */
+export const INVOICE_NOTE_TYPES = ['credit_note', 'debit_note'] as const;
+export type InvoiceNoteType = (typeof INVOICE_NOTE_TYPES)[number];
+export const invoiceNoteInputSchema = z
+  .object({
+    docType: z.enum(INVOICE_NOTE_TYPES),
+    /** One of `finance.creditNoteReasons` when the owner has filled it; free text while it is empty («مؤقت»). */
+    reason: text(300).min(3, 'اذكر سبب الإشعار'),
+    details: text(1000).optional(),
+    /** Credit note: the original's lines by default (Finance edits quantities or prices); debit note: the lines to add. */
+    lines: z.array(invoiceDraftLineSchema).min(1).max(200).optional(),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    if (v.docType === 'debit_note' && !v.lines?.length) ctx.addIssue({ code: 'custom', path: ['lines'], message: 'أدخل بنود الإشعار المدين' });
+  });
+export type InvoiceNoteInput = z.infer<typeof invoiceNoteInputSchema>;
+/** A credit note above what remained left a customer credit: set it against another invoice of the same customer… */
+export const creditApplySchema = z.object({ invoiceId: objectIdSchema, amountHalalas: z.number().int().min(1) }).strict();
+export type CreditApplyInput = z.infer<typeof creditApplySchema>;
+/** …or refund it through the payments ledger, approved and paid like any outgoing payment (Q7). */
+export const creditRefundSchema = z.object({ amountHalalas: z.number().int().min(1), note: text(500).optional() }).strict();
+export type CreditRefundInput = z.infer<typeof creditRefundSchema>;
+
+/**
+ * Money that is not an invoice's [DECISIONS §30 Q9]: a grant's receipts (awarded vs received), a donation (a named donor
+ * or «متبرع غير مسمى», a purpose, an optional initiative), and initiative revenue that was not invoiced. Each is a row of
+ * «سندات القبض»; the tax category of grants and donations is «مؤقت» until Finance confirms it.
+ */
+export const FIN_OTHER_RECEIPT_TARGETS = ['grant', 'donation', 'initiative'] as const;
+export type FinOtherReceiptTarget = (typeof FIN_OTHER_RECEIPT_TARGETS)[number];
+export const FIN_RECEIPT_TARGET_AR: Record<FinReceiptTarget, string> = { invoice: 'فاتورة', debit_note: 'إشعار مدين', grant: 'منحة', donation: 'تبرع', initiative: 'إيراد مبادرة' };
+export const UNNAMED_DONOR_AR = 'متبرع غير مسمى';
+export const finOtherReceiptInputSchema = z
+  .object({
+    target: z.enum(FIN_OTHER_RECEIPT_TARGETS),
+    grantId: objectIdSchema.optional(),
+    initiativeRevenueId: objectIdSchema.optional(),
+    donorPartyId: objectIdSchema.optional(),
+    donorName: text(200).optional(),
+    purpose: text(300).optional(),
+    initiativeId: objectIdSchema.optional(),
+    amountHalalas: z.number().int().min(1, 'المبلغ مطلوب'),
+    receivedAt: dateOnly,
+    method: z.enum(PAYMENT_METHODS),
+    reference: text(80).optional(),
+    proofAttachmentId: objectIdSchema.optional(),
+    accountCode: text(40).optional(),
+    notes: text(500).optional(),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    if (v.target === 'grant' && !v.grantId) ctx.addIssue({ code: 'custom', path: ['grantId'], message: 'حدّد المنحة' });
+    if (v.target === 'initiative' && !v.initiativeRevenueId) ctx.addIssue({ code: 'custom', path: ['initiativeRevenueId'], message: 'حدّد إيراد المبادرة' });
+    if (v.target === 'donation' && (!v.purpose || v.purpose.length < 3)) ctx.addIssue({ code: 'custom', path: ['purpose'], message: 'اذكر الغرض من التبرع' });
+  });
+export type FinOtherReceiptInput = z.infer<typeof finOtherReceiptInputSchema>;
+
+/** «الإيرادات» [FIN §7 أ] — one register over invoices, notes and the other money; nothing typed twice. */
+export const FIN_REVENUE_KINDS = ['invoice', 'credit_note', 'debit_note', 'grant', 'donation', 'initiative'] as const;
+export type FinRevenueKind = (typeof FIN_REVENUE_KINDS)[number];
+export const FIN_REVENUE_KIND_AR: Record<FinRevenueKind, string> = { invoice: 'فاتورة', credit_note: 'إشعار دائن', debit_note: 'إشعار مدين', grant: 'منحة', donation: 'تبرع', initiative: 'إيراد مبادرة بلا فاتورة' };
+export const finRevenueQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(500).default(100),
+    kind: z.enum(FIN_REVENUE_KINDS).optional(),
+    customerId: objectIdSchema.optional(),
+    from: dateOnly.optional(),
+    to: dateOnly.optional(),
+    q: text(120).optional(),
+  })
+  .strict();
+export type FinRevenueQuery = z.infer<typeof finRevenueQuerySchema>;
+

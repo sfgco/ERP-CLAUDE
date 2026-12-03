@@ -466,7 +466,12 @@ export async function getRequest(req: AuthedRequest, id: string) {
     ...scrapTasks.map((t) => t.assigneeUserId),
     ...actions.map((a) => a.actorUserId),
   ]);
-  const available = availableTransitions(def, r.state, rel).map((t) => ({
+  // F7 [Q8]: with a direction the money moves through Finance's ledgers — no manual transfer, and only a purchase goes
+  // to Finance's approval stage (a sale is invoiced from «جاهز للفوترة»).
+  const scrapDir = r.type === 'scrap' ? r.scrap?.direction : undefined;
+  const available = availableTransitions(def, r.state, rel)
+    .filter((t) => !(scrapDir && t.code === 'record_transfer') && !(r.type === 'scrap' && t.code === 'send_to_finance' && scrapDir !== 'buy'))
+    .map((t) => ({
     code: t.code,
     labelAr: t.labelAr,
     to: t.to,
@@ -622,6 +627,15 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
     throw forbidden('لا يجوز لمقدم الطلب اعتماده أو رفضه');
   const payload = validatePayload(code, input.payload);
   assertPriceBySales(rel, payload);
+  // F7 [DECISIONS §30 Q8]: scrap money goes both ways, and only Finance types it.
+  if (r.type === 'scrap') {
+    if (code === 'agree_price' && !payload.direction && !r.scrap?.direction)
+      throw badRequest('حدّد اتجاه السكراب: شراء من العميل أو بيع له', [{ path: 'direction', message: 'الاتجاه مطلوب' }]);
+    if (code === 'send_to_finance' && r.scrap?.direction !== 'buy')
+      throw badRequest('يُحال إلى المالية للاعتماد والسداد ما تشتريه الجمعية فقط؛ السكراب المُباع يُفوتر من «جاهز للفوترة»');
+    if (code === 'record_transfer' && r.scrap?.direction)
+      throw forbidden('يُسجَّل التحويل تلقائياً من دفتر المدفوعات (شراء) أو من سندات القبض (بيع) — لا يُكتب المبلغ يدوياً');
+  }
   const now = new Date();
   const actor = actorFrom(req);
   const set: Record<string, unknown> = { lastActivityAt: now };
@@ -682,6 +696,7 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
     )
       push['scrap.receiptReportAttachmentIds'] = { $each: payload.receiptReportAttachmentIds };
     if (code === 'agree_price') set['details.agreedPriceHalalas'] = payload.agreedPriceHalalas;
+    if (code === 'agree_price' && payload.direction) set['scrap.direction'] = payload.direction;
     if (code === 'record_transfer') {
       if (!payload.transferProofAttachmentId)
         throw badRequest('إثبات التحويل مطلوب', [{ path: 'transferProofAttachmentId', message: 'مطلوب' }]);

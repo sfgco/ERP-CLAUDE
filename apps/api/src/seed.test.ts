@@ -10,6 +10,8 @@ import { MKT_PROJECT_STATES } from '@eayni/shared';
 import { OpsContainer, OpsJob, OpsTeam, OpsVehicle, OpsVisit } from './modules/ops/model';
 import { Invoice } from './modules/finance/invoices.model';
 import { FinReceipt } from './modules/finance/receipts.model';
+import { FinCase } from './modules/finance/cases.model';
+import { syncCases } from './modules/finance/cases.service';
 import { readyQueue } from './modules/finance/invoiceDrafts.service';
 import { User } from './core/auth/model';
 import { roleCodesOf } from './core/rbac/service';
@@ -75,6 +77,22 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect(ready.counts.order).toBeGreaterThanOrEqual(2);
     expect(ready.counts.initiative).toBeGreaterThanOrEqual(1);
     expect(ready.items.some((r) => r.billingRequest && r.draftIds.length === 1)).toBe(true);
+    // Finance F7 [DECISIONS §30 Q6–Q9]: a credit note awaiting approval, an issued one whose excess is the customer's credit
+    // (part applied, part asked back), a debit note partly collected, scrap sold (ready) and bought (at Finance), a
+    // grant instalment and an unnamed donation; what remains on an invoice is its total less cash less credits.
+    expect(await Invoice.countDocuments({ docType: 'credit_note', status: 'draft', 'otherApproval.decision': null })).toBe(1);
+    const cn = await Invoice.findOne({ docType: 'credit_note', status: 'issued' }).lean();
+    expect(cn).toMatchObject({ creditApplications: [expect.objectContaining({ amountHalalas: 20_000_00 })], refund: expect.objectContaining({ requestedHalalas: 10_000_00 }) });
+    expect(cn!.creditAvailableHalalas).toBe(cn!.totalHalalas - 30_000_00);
+    expect(await Invoice.countDocuments({ docType: 'debit_note', status: 'issued', collectionState: 'partially_collected' })).toBe(1);
+    for (const i of await Invoice.find({ status: 'issued', docType: { $ne: 'credit_note' } }).lean())
+      expect(i.remainingHalalas, i.externalNumber).toBe(i.totalHalalas - i.collectedHalalas - (i.adjustments ?? []).reduce((x, a) => x + (a.amountHalalas ?? 0), 0));
+    expect(ready.counts.scrap).toBe(1);
+    await syncCases();
+    expect(await FinCase.countDocuments({ sourceType: 'sales_request', kind: 'payable' })).toBe(1);
+    expect(await FinCase.countDocuments({ sourceType: 'customer_refund' })).toBe(1);
+    expect((await FinReceipt.distinct('allocations.targetType')).sort()).toEqual(['donation', 'grant', 'invoice']);
+    expect(await FinReceipt.countDocuments({ payerName: 'متبرع غير مسمى' })).toBe(1);
     const invoices = await Invoice.countDocuments();
     const receipts = await FinReceipt.countDocuments();
 

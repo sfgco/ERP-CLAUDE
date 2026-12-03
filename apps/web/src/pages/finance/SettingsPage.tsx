@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { FIN_APPROVER_ROLES, FIN_PAYEE_KINDS, FIN_SOURCE_TYPES, FIN_STATEMENT_PERIODS } from '@eayni/shared';
 import { get, post, put } from '@/lib/api';
 import { fieldErrorsFrom } from '@/lib/errors';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { finError, useFinMeta, type CostCentre, type FinDepartment, type FinSettingRow } from './_data';
 import { MoneyInput } from './_ui';
@@ -225,6 +225,29 @@ function ScalarEditor({ row, departments, onSave, saving }: { row: FinSettingRow
         {saveButton}
       </div>
     );
+  // F7 [DECISIONS §30 Q7]: the credit-note reasons, one per line — empty until the owner approves them («مؤقت»).
+  if (row.key === 'finance.creditNoteReasons') {
+    const lines = Array.isArray(draft) ? (draft as string[]) : [];
+    return (
+      <div className="flex max-w-md flex-col gap-2">
+        <Textarea
+          rows={4}
+          disabled={!row.canEdit}
+          defaultValue={lines.join('\n')}
+          placeholder={t('fin.settings.reasonsList')}
+          onChange={(e) =>
+            touch(
+              e.target.value
+                .split('\n')
+                .map((x) => x.trim())
+                .filter(Boolean),
+            )
+          }
+        />
+        {saveButton}
+      </div>
+    );
+  }
   if (Array.isArray(row.value))
     return (
       <div className="flex max-w-xs flex-col gap-2">

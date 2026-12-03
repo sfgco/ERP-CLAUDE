@@ -9,7 +9,6 @@ import { Notification } from '../../core/notifications/model';
 import { StageLog } from '../../core/workflow/model';
 import { Holiday } from '../../core/dates/model';
 import { CalendarEvent } from '../../core/calendar/model';
-import { Attachment } from '../../core/files/model';
 import { Outbox } from '../../core/outbox/model';
 import { SalesRequest } from './requests.model';
 import { runRequestOverdueAlerts } from './requests.service';
@@ -466,9 +465,12 @@ describe('Sales S2 — service requests and the route between departments [SAL �
     expect(
       (await move(t.omar, id, 'agree_price', { payload: { agreedPriceHalalas: 85_000_00 } })).status,
     ).toBe(403); // Sales agrees the price
-    const agreed = await move(t.reem, id, 'agree_price', { payload: { agreedPriceHalalas: 85_000_00 } });
+    // F7 [DECISIONS §30 Q8]: scrap goes both ways — the direction is required with the agreed price.
+    expect((await move(t.reem, id, 'agree_price', { payload: { agreedPriceHalalas: 85_000_00 } })).status).toBe(400);
+    const agreed = await move(t.reem, id, 'agree_price', { payload: { agreedPriceHalalas: 85_000_00, direction: 'buy' } });
     expect(agreed.status).toBe(200);
     expect(agreed.body.details.agreedPriceHalalas).toBe(85_000_00);
+    expect(agreed.body.scrap.direction).toBe('buy');
     expect(
       (
         await move(t.omar, id, 'schedule_pickup', {
@@ -493,19 +495,11 @@ describe('Sales S2 — service requests and the route between departments [SAL �
     expect(
       await Notification.exists({ userId: u.abdulaziz._id, type: 'sales.request.operations_completed' }),
     ).toBeTruthy();
-    // Transfer: proof required, role from `sales.scrapTransferRoles` (default: sales_manager, finance_*); the rep and Operations cannot.
-    expect((await move(t.reem, id, 'record_transfer', { payload: {} })).status).toBe(403);
-    expect((await move(t.omar, id, 'record_transfer', { payload: {} })).status).toBe(403);
-    expect((await move(t.mgr, id, 'record_transfer', { payload: {} })).status).toBe(400);
-    const proof = await upload(t.mgr, 'transfer.pdf');
-    await Notification.deleteMany({});
-    const transferred = await move(t.mgr, id, 'record_transfer', {
-      payload: { transferProofAttachmentId: proof, transferredHalalas: 85_000_00 },
-    });
-    expect(transferred.status, JSON.stringify(transferred.body)).toBe(200);
-    expect(transferred.body.scrap.transferStatus).toBe('transferred');
-    expect(await Notification.exists({ userId: u.shahad._id, type: 'sales.scrap.transfer' })).toBeTruthy();
-    expect((await Attachment.findById(proof))!.ownerType).toBe('sales_request');
+    // F7 [DECISIONS §30 Q8]: the amount is Finance's — nobody types a transfer on a request with a direction; the
+    // money moves through Finance's ledgers (finance-f7.test.ts).
+    for (const tok of [t.reem, t.omar, t.mgr]) expect((await move(tok, id, 'record_transfer', { payload: {} })).status).toBe(403);
+    // A Finance user does not even see a Sales request that is not at its Finance stage.
+    expect((await move(t.shahad, id, 'record_transfer', { payload: {} })).status).toBe(404);
     // «رفع مهمة»: a core task for an Operations employee with the scrap payload and the two statuses. The core task
     // rules read the HR employee file, so give omar one.
     const { Employee } = await import('../hr/model');

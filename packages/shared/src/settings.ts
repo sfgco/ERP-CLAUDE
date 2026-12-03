@@ -137,10 +137,13 @@ export const SETTING_DEFINITIONS = {
     key: 'sales.scrapTransferRoles',
     labelAr: 'الأدوار المخوّلة بتسجيل «حالة تحويل المبلغ» في السكراب',
     descriptionAr:
-      'إلى أن يجيب المالك عن Q16 (DECISIONS §20): التحويل حالة مع إثبات إلزامي ويُشعَر القسم المالي [OPS §2.2]',
+      'المبلغ يكتبه القسم المالي وحده (DECISIONS §30 Q8): أدوار المالية فقط؛ طلب السكراب ذو الاتجاه يُسجَّل تحويله من دفتر المدفوعات أو سندات القبض تلقائياً',
     group: 'sales',
-    schema: z.array(z.string()).min(1),
-    default: ['sales_manager', 'finance_manager', 'finance_staff'],
+    schema: z
+      .array(z.string())
+      .min(1)
+      .refine((roles) => roles.every((r) => !r.startsWith('sales_')), 'لا يكتب دور من المبيعات مبلغ السكراب (DECISIONS §30 Q8)'),
+    default: ['finance_manager', 'finance_staff'],
   }),
   'sales.discountLimitBp': def({
     key: 'sales.discountLimitBp',
@@ -1158,6 +1161,15 @@ export const SETTING_DEFINITIONS = {
     group: 'finance',
     schema: z.array(z.number().int().min(1).max(3650)).max(8),
     default: [] as number[],
+    provisional: true,
+  }),
+  'finance.creditNoteReasons': def({
+    key: 'finance.creditNoteReasons',
+    labelAr: 'أسباب الإشعارات الدائنة والمدينة',
+    descriptionAr: 'القائمة المقترحة في Q7: إرجاع مواد، تصحيح سعر، تصحيح كمية، إلغاء الفاتورة، خصم بعد البيع. فارغة: يُكتب السبب نصاً — مؤقت حتى اعتماد المالك (DECISIONS §30 Q7)',
+    group: 'finance',
+    schema: z.array(z.string().trim().min(2).max(80)).max(30),
+    default: [] as string[],
     provisional: true,
   }),
   'documents.expiryAlertOffsetsDays': def({

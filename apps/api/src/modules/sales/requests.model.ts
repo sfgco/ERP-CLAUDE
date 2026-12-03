@@ -3,6 +3,7 @@ import {
   REQUEST_HOLDERS,
   RENTAL_INSPECTION_PHASES,
   SALES_SERVICE_TYPES,
+  SCRAP_DIRECTIONS,
   SCRAP_TRANSFER_STATUSES,
 } from '@eayni/shared';
 
@@ -73,6 +74,11 @@ const salesRequestSchema = new Schema(
       completedAt: { type: Date },
     },
     scrap: {
+      /** F7 [DECISIONS §30 Q8]: who pays whom — set by Sales when the price is agreed. */
+      direction: { type: String, enum: SCRAP_DIRECTIONS },
+      /** `sell`: the invoice Finance issued on it (the money is a receipt on that invoice). */
+      invoiceId: { type: Schema.Types.ObjectId },
+      invoiceNumber: { type: String },
       proposedPriceHalalas: { type: Number },
       agreedPriceHalalas: { type: Number },
       actualWeightKg: { type: Number },

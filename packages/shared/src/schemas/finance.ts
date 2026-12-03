@@ -97,7 +97,7 @@ export type FinPayingAccount = z.infer<typeof finPayingAccountsSchema>[number];
 export const FIN_APPROVER_ROLES = ['finance_manager', 'executive'] as const;
 export type FinApproverRole = (typeof FIN_APPROVER_ROLES)[number];
 export const FIN_APPROVER_ROLE_AR: Record<FinApproverRole, string> = { finance_manager: 'مدير المالية', executive: 'الإدارة التنفيذية' };
-export const FIN_SOURCE_TYPES = ['fin_request', 'mkt_expense', 'mkt_ticket', 'sales_request', 'hr_payroll_run', 'hr_settlement', 'hr_advance'] as const;
+export const FIN_SOURCE_TYPES = ['fin_request', 'mkt_expense', 'mkt_ticket', 'sales_request', 'hr_payroll_run', 'hr_settlement', 'hr_advance', 'customer_refund'] as const;
 export type FinSourceType = (typeof FIN_SOURCE_TYPES)[number];
 export const FIN_SOURCE_TYPE_AR: Record<FinSourceType, string> = {
   fin_request: 'طلب مالي من قسم',
@@ -107,6 +107,7 @@ export const FIN_SOURCE_TYPE_AR: Record<FinSourceType, string> = {
   hr_payroll_run: 'مسير رواتب',
   hr_settlement: 'مخالصة نهائية',
   hr_advance: 'سلفة موظف',
+  customer_refund: 'رد مبلغ لعميل',
 };
 export const finAuthorityMatrixSchema = z
   .array(z.object({ kinds: z.array(z.enum(FIN_SOURCE_TYPES)).max(FIN_SOURCE_TYPES.length).default([]), ceilingHalalas: z.number().int().positive().nullable(), role: z.enum(FIN_APPROVER_ROLES) }))
@@ -130,7 +131,7 @@ export const FIN_STATEMENT_STATE_AR: Record<FinStatementState, string> = { draft
 export const finStatementPeriodsSchema = z.record(z.string().regex(/^[a-z_]{2,20}$/), z.enum(FIN_STATEMENT_PERIODS));
 
 /** Settings a Finance manager edits, and the ones only the executive edits (Q3: the matrix and the limits). */
-export const FIN_MANAGER_SETTING_KEYS = ['finance.requestTypes', 'finance.expenseTypes', 'finance.taxCategories', 'finance.payingAccounts', 'finance.statementPeriods', 'finance.monthlyCutoffDay', 'finance.dueAlertDaysBefore', 'finance.reviewSlaBusinessDays', 'finance.duplicateWarnDays', 'finance.archiveRetentionYears', 'finance.sellerProfile', 'finance.defaultPaymentTermsDays', 'finance.receiptProofRequired', 'finance.receivableAlertDays', 'finance.ageingBucketsDays'] as const;
+export const FIN_MANAGER_SETTING_KEYS = ['finance.requestTypes', 'finance.expenseTypes', 'finance.taxCategories', 'finance.payingAccounts', 'finance.statementPeriods', 'finance.monthlyCutoffDay', 'finance.dueAlertDaysBefore', 'finance.reviewSlaBusinessDays', 'finance.duplicateWarnDays', 'finance.archiveRetentionYears', 'finance.sellerProfile', 'finance.defaultPaymentTermsDays', 'finance.receiptProofRequired', 'finance.receivableAlertDays', 'finance.ageingBucketsDays', 'finance.creditNoteReasons'] as const;
 export const FIN_EXECUTIVE_SETTING_KEYS = ['finance.authorityMatrix', 'finance.sod', 'finance.custodyCeilingHalalas', 'finance.custodySettleWithinDays'] as const;
 export const setFinSettingSchema = z.object({ value: z.unknown() }).strict();
 

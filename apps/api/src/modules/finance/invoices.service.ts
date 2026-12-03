@@ -80,12 +80,14 @@ export async function customerSnapshot(customerId: unknown, partyId?: unknown) {
  * amount is always shown beside the state.
  */
 export function collectionState(
-  inv: { totalHalalas: number; collectedHalalas: number; dueDate: Date },
+  inv: { totalHalalas: number; collectedHalalas: number; dueDate: Date; remainingHalalas?: number | null },
   now = new Date(),
 ) {
-  if (inv.collectedHalalas >= inv.totalHalalas) return 'collected';
+  // F7: a credit note or a customer credit lowers what remains without cash — what remains decides (Q7, Q12).
+  const remaining = typeof inv.remainingHalalas === 'number' ? inv.remainingHalalas : inv.totalHalalas - inv.collectedHalalas;
+  if (remaining <= 0) return 'collected';
   if (inv.dueDate < now) return 'overdue';
-  return inv.collectedHalalas > 0 ? 'partially_collected' : 'due';
+  return remaining < inv.totalHalalas ? 'partially_collected' : 'due';
 }
 
 type InvoiceSourceInput = {
@@ -698,7 +700,11 @@ export async function getInvoice(req: AuthedRequest, id: string) {
   const status = (inv.status ?? 'issued') as InvoiceStatus;
   const me = String(req.auth.user._id);
   const isManager = req.auth.roleCodes.includes('finance_manager');
+  const docType = inv.docType ?? 'invoice';
+  const approvalNeeded = inv.source === 'other' || docType !== 'invoice';
   const names = await userNames([inv.preparedByUserId, inv.issuedByUserId, inv.salesOwnerUserId]);
+  // F7: the notes on this invoice, so its file shows every correction.
+  const notes = docType === 'invoice' && status === 'issued' ? await Invoice.find({ originalInvoiceId: inv._id, deletedAt: null, status: { $ne: 'discarded' } }).select('number externalNumber docType status totalHalalas noteReason').lean() : [];
   return {
     ...inv,
     ...labelsOf(inv),
@@ -716,14 +722,23 @@ export async function getInvoice(req: AuthedRequest, id: string) {
     })),
     // Sales reads the send log's dates and addresses; the history (who prepared and recorded what) is Finance's.
     history: finance ? inv.history : [],
+    notesOnInvoice: notes.filter((n) => finance || n.status === 'issued').map((n) => ({ _id: String(n._id), number: n.number ?? null, externalNumber: n.externalNumber ?? null, docType: n.docType, docTypeAr: INVOICE_DOC_TYPE_AR[n.docType as InvoiceDocType], status: n.status, totalHalalas: n.totalHalalas, reason: n.noteReason ?? '' })),
+    // The refund request is Finance's working detail.
+    refund: finance ? inv.refund : undefined,
+    /** The owner's list of credit-note reasons (Q7, «مؤقت» — empty until approved: the reason is then free text). */
+    noteReasons: finance && status === 'issued' && docType === 'invoice' ? ((await getSetting('finance.creditNoteReasons')) as string[]) : [],
     canRecordPayment: finance && status === 'issued' && inv.remainingHalalas > 0,
     can: {
       edit: finance && status === 'draft',
       discard: finance && status === 'draft',
-      issue: finance && status === 'draft' && (inv.source !== 'other' || inv.otherApproval?.decision === 'approved'),
-      // «أخرى» is approved by the Finance manager, never the one who prepared it (FIN §12).
-      decideOther: isManager && status === 'draft' && inv.source === 'other' && !inv.otherApproval?.decision && String(inv.preparedByUserId) !== me,
+      issue: finance && status === 'draft' && (!approvalNeeded || inv.otherApproval?.decision === 'approved'),
+      // «أخرى» and every note are approved by a Finance manager, never the one who prepared them (FIN §12; Q7).
+      decideOther: isManager && status === 'draft' && approvalNeeded && !inv.otherApproval?.decision && String(inv.preparedByUserId) !== me,
       send: finance && status === 'issued' && !!inv.pdfAttachmentId,
+      // F7: an issued invoice is corrected only by a note; a credit note's credit is set against an invoice or refunded.
+      note: finance && status === 'issued' && docType === 'invoice',
+      applyCredit: finance && status === 'issued' && docType === 'credit_note' && (inv.creditAvailableHalalas ?? 0) > 0,
+      refund: finance && status === 'issued' && docType === 'credit_note' && (inv.creditAvailableHalalas ?? 0) > 0 && !inv.refund?.requestedHalalas,
     },
   };
 }

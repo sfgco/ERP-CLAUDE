@@ -54,6 +54,7 @@ export const SALES_REQUEST_STATE_AR: Record<string, string> = {
   pickup_scheduled: 'تمت جدولة السحب',
   collected: 'تم الاستلام',
   transferred: 'تم التحويل',
+  transfer_approved: 'اعتمدت المالية المبلغ — بانتظار السداد',
   // Asset return [SAL §5.7]
   under_study: 'قيد الدراسة',
   cooperated: 'تم التعاون',
@@ -95,6 +96,7 @@ export const STATE_HOLDER: Record<string, RequestHolder> = {
   pickup_scheduled: 'ops',
   collected: 'sales',
   transferred: 'sales',
+  transfer_approved: 'finance',
   under_study: 'sales',
   cooperated: 'sales',
   not_cooperated: 'sales',
@@ -138,6 +140,14 @@ export const SCRAP_TRANSFER_STATUS_AR: Record<(typeof SCRAP_TRANSFER_STATUSES)[n
   not_transferred: 'لم يتم التحويل',
 };
 export const SCRAP_TASK_STATUS_AR = { done: 'تمت', not_done: 'لم تتم' } as const;
+/**
+ * «شراء أو بيع المواد الخردة» [SAL §5.6; DECISIONS §30 Q8 — the owner: both ways]. `buy`: the cooperative buys the scrap
+ * and pays the customer (an outgoing payment in Finance's ledger); `sell`: the cooperative sells it (an invoice and a
+ * receipt). Only Finance types the amount; Sales reads it.
+ */
+export const SCRAP_DIRECTIONS = ['buy', 'sell'] as const;
+export type ScrapDirection = (typeof SCRAP_DIRECTIONS)[number];
+export const SCRAP_DIRECTION_AR: Record<ScrapDirection, string> = { buy: 'شراء من العميل — تدفع الجمعية', sell: 'بيع للعميل — يدفع العميل' };
 
 const money = z.number().int().min(0);
 const kg = z.number().int().min(0);
@@ -307,6 +317,7 @@ export const operationsPayloadSchema = z.object({
   opsVisitNumber: text(40).optional(),
 });
 export const scrapPayloadSchema = z.object({
+  direction: z.enum(SCRAP_DIRECTIONS).optional(),
   proposedPriceHalalas: money.optional(),
   agreedPriceHalalas: money.optional(),
   actualWeightKg: kg.optional(),

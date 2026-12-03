@@ -345,6 +345,7 @@ export function AppShell() {
     // F6 [DECISIONS §30 Q5, Q13]: the receipts ledger for Finance and the executive; statement and ageing for them too —
     // Sales reaches its own customers' statement from the customer file.
     { to: '/finance/receipts', label: t('nav.finReceipts'), icon: Wallet, show: isFinance || !!finMeta.data?.executive },
+    { to: '/finance/revenue', label: t('nav.finRevenue'), icon: Landmark, show: isFinance || !!finMeta.data?.executive },
     { to: '/finance/statement', label: t('nav.finCustomerStatement'), icon: FileText, show: can('finance.invoices', 'view') && (isFinance || !!finMeta.data?.executive) },
     { to: '/finance/ageing', label: t('nav.finAgeing'), icon: FileText, show: can('finance.invoices', 'view') && (isFinance || !!finMeta.data?.executive) },
     { to: '/incoming/marketing-expenses', label: t('nav.mktIncomingExpenses'), icon: Wallet, show: mktIncoming.includes('finance') },

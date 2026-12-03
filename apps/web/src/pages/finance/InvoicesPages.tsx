@@ -64,11 +64,12 @@ interface InvoiceListRow extends Totals {
   periodFrom?: string;
   periodTo?: string;
   otherApproval?: { decision: 'approved' | 'rejected'; byName?: string; note?: string; at: string };
+  docType?: 'invoice' | 'credit_note' | 'debit_note';
+  docTypeAr?: string;
 }
 interface InvoiceFile extends InvoiceListRow {
   kind: string;
   issuerAr: string;
-  docTypeAr: string;
   lines: Line[];
   prefilled?: Totals;
   sourceRemainingHalalas?: number;
@@ -88,7 +89,18 @@ interface InvoiceFile extends InvoiceListRow {
   history: { at: string; type: string; byName?: string; note?: string }[];
   payments: { amountHalalas: number; paidAt: string; methodAr?: string; reference?: string; receiptId?: string; receiptNumber?: string }[];
   canRecordPayment: boolean;
-  can: { edit: boolean; discard: boolean; issue: boolean; decideOther: boolean; send: boolean };
+  can: { edit: boolean; discard: boolean; issue: boolean; decideOther: boolean; send: boolean; note?: boolean; applyCredit?: boolean; refund?: boolean };
+  // F7 [FIN §7 ب; DECISIONS §30 Q7]: notes, the customer's credit and its refund.
+  originalInvoiceId?: string;
+  originalNumber?: string;
+  originalExternalNumber?: string;
+  noteReason?: string;
+  creditAvailableHalalas?: number;
+  creditApplications?: { invoiceId: string; number?: string; externalNumber?: string; amountHalalas: number; at: string; byName?: string }[];
+  adjustments?: { type: 'credit_note' | 'credit_applied'; noteId: string; noteNumber?: string; amountHalalas: number; at: string }[];
+  refund?: { requestedHalalas?: number; note?: string; decision?: 'approved' | 'rejected'; reason?: string; paidHalalas?: number; paidAt?: string };
+  notesOnInvoice?: { _id: string; number: string | null; externalNumber: string | null; docType: string; docTypeAr: string; status: string; totalHalalas: number; reason: string }[];
+  noteReasons?: string[];
 }
 interface ReadyRow {
   key: string;
@@ -272,7 +284,7 @@ export function FinInvoicesPage() {
                   ) : (
                     <Badge tone={STATUS_TONE[inv.status]}>{inv.statusAr}</Badge>
                   )}
-                  {inv.status === 'draft' && inv.source === 'other' && (
+                  {inv.status === 'draft' && (inv.source === 'other' || (inv.docType ?? 'invoice') !== 'invoice') && (
                     <span className="block text-xs text-slate-500">{inv.otherApproval ? t(`fin.inv.other.${inv.otherApproval.decision}`) : t('fin.inv.other.awaiting')}</span>
                   )}
                 </Td>
@@ -307,7 +319,7 @@ export function FinInvoicePage() {
   const { can } = useAuth();
   const finance = can('finance.invoices', 'create');
   const q = useInvoiceFile(id);
-  const [dialog, setDialog] = useState<'issue' | 'discard' | 'decide' | 'send' | null>(null);
+  const [dialog, setDialog] = useState<'issue' | 'discard' | 'decide' | 'send' | 'credit_note' | 'debit_note' | 'apply' | 'refund' | null>(null);
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   if (q.isLoading || !q.data) return <Spinner />;
   const inv = q.data;
@@ -330,6 +342,22 @@ export function FinInvoicePage() {
             {inv.can.issue && <Button onClick={() => setDialog('issue')}>{t('fin.inv.issue')}</Button>}
             {inv.can.decideOther && <Button onClick={() => setDialog('decide')}>{t('fin.inv.decideOther')}</Button>}
             {inv.can.send && <Button onClick={() => setDialog('send')}>{t('fin.inv.send')}</Button>}
+            {inv.can.note && (
+              <>
+                <Button variant="secondary" onClick={() => setDialog('credit_note')}>
+                  {t('fin.note.newCredit')}
+                </Button>
+                <Button variant="secondary" onClick={() => setDialog('debit_note')}>
+                  {t('fin.note.newDebit')}
+                </Button>
+              </>
+            )}
+            {inv.can.applyCredit && <Button onClick={() => setDialog('apply')}>{t('fin.note.applyCredit')}</Button>}
+            {inv.can.refund && (
+              <Button variant="secondary" onClick={() => setDialog('refund')}>
+                {t('fin.note.refund')}
+              </Button>
+            )}
             {inv.canRecordPayment && (
               <Link to={newReceiptLink(inv)}>
                 <Button variant="secondary">{t('fin.inv.recordPayment')}</Button>
@@ -356,11 +384,13 @@ export function FinInvoicePage() {
             {t('fin.inv.unmatched')}: {state.unmatched.map((m) => `${m.nameAr} (${m.kg.toLocaleString('en-US')} ${t('fin.inv.kg')})`).join(t('common.listSeparator'))}
           </Alert>
         )}
-        {inv.status === 'draft' && inv.source === 'other' && (
+        {inv.status === 'draft' && (inv.source === 'other' || (inv.docType ?? 'invoice') !== 'invoice') && (
           <Alert kind={inv.otherApproval?.decision === 'rejected' ? 'error' : inv.otherApproval ? 'success' : 'warning'}>
             {inv.otherApproval
               ? `${t(`fin.inv.other.${inv.otherApproval.decision}`)} — ${inv.otherApproval.byName ?? ''}${inv.otherApproval.note ? `: ${inv.otherApproval.note}` : ''}`
-              : t('fin.inv.other.awaitingHint')}
+              : (inv.docType ?? 'invoice') !== 'invoice'
+                ? t('fin.note.awaitingHint')
+                : t('fin.inv.other.awaitingHint')}
           </Alert>
         )}
         {inv.discarded && (
@@ -423,6 +453,74 @@ export function FinInvoicePage() {
             {inv.seller?.legalNameAr && <Row label={t('fin.inv.seller')}>{`${inv.seller.legalNameAr}${inv.seller.vatNumber ? ` · ${inv.seller.vatNumber}` : ''}`}</Row>}
           </Card>
         </div>
+        {inv.originalInvoiceId && (
+          <Card title={t('fin.note.title')}>
+            <Row label={t('fin.note.original')}>
+              <Link className="text-brand-700 hover:underline" to={`/finance/invoices/${inv.originalInvoiceId}`}>
+                {inv.originalNumber} — {inv.originalExternalNumber}
+              </Link>
+            </Row>
+            <Row label={t('fin.note.reason')}>{inv.noteReason}</Row>
+            {inv.docType === 'credit_note' && inv.status === 'issued' && (
+              <>
+                <Row label={t('fin.note.creditAvailable')}>
+                  <Money halalas={inv.creditAvailableHalalas ?? 0} strong />
+                </Row>
+                {inv.creditApplications?.map((a, i) => (
+                  <Row key={i} label={t('fin.note.appliedTo', { number: a.externalNumber ?? a.number ?? '' })}>
+                    <Money halalas={a.amountHalalas} /> <span className="text-xs text-slate-500">{formatDate(a.at)}</span>
+                  </Row>
+                ))}
+                {inv.refund?.requestedHalalas ? (
+                  <Row label={t('fin.note.refundState')}>
+                    <Money halalas={inv.refund.requestedHalalas} />{' '}
+                    <Badge tone={inv.refund.decision === 'rejected' ? 'red' : (inv.refund.paidHalalas ?? 0) >= inv.refund.requestedHalalas ? 'green' : 'amber'}>
+                      {inv.refund.decision === 'rejected'
+                        ? t('fin.note.refundRejected')
+                        : (inv.refund.paidHalalas ?? 0) >= inv.refund.requestedHalalas
+                          ? t('fin.note.refundPaid')
+                          : inv.refund.decision === 'approved'
+                            ? t('fin.note.refundApproved')
+                            : t('fin.note.refundAwaiting')}
+                    </Badge>
+                    {inv.refund.reason && <span className="ms-2 text-xs text-slate-600">{inv.refund.reason}</span>}
+                  </Row>
+                ) : null}
+              </>
+            )}
+          </Card>
+        )}
+        {(!!inv.notesOnInvoice?.length || !!inv.adjustments?.length) && (
+          <Card title={t('fin.note.onInvoice')}>
+            <Table head={[t('fin.inv.number'), t('fin.inv.externalNumber'), t('fin.note.type'), t('fin.note.reason'), t('fin.inv.total'), t('common.status')]}>
+              {(inv.notesOnInvoice ?? []).map((n) => (
+                <tr key={n._id}>
+                  <Td className="tabular">
+                    <Link className="text-brand-700 hover:underline" to={`/finance/invoices/${n._id}`}>
+                      {n.number ?? t('fin.inv.noNumberYet')}
+                    </Link>
+                  </Td>
+                  <Td className="tabular">{n.externalNumber ?? '—'}</Td>
+                  <Td>{n.docTypeAr}</Td>
+                  <Td className="text-xs">{n.reason}</Td>
+                  <Td>
+                    <Money halalas={n.totalHalalas} />
+                  </Td>
+                  <Td>{t(`fin.note.statuses.${n.status}`, { defaultValue: n.status })}</Td>
+                </tr>
+              ))}
+            </Table>
+            {!!inv.adjustments?.length && (
+              <ul className="mt-3 space-y-1 text-sm">
+                {inv.adjustments.map((a, i) => (
+                  <li key={i}>
+                    {t(`fin.note.adjust.${a.type}`, { number: a.noteNumber ?? '' })}: <Money halalas={a.amountHalalas} /> <span className="text-xs text-slate-500">{formatDate(a.at)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        )}
         {inv.can.edit ? <LinesEditor inv={inv} /> : <LinesTable lines={inv.lines} />}
         {inv.payments.length > 0 && (
           <Card title={t('fin.inv.payments')}>
@@ -485,6 +583,9 @@ export function FinInvoicePage() {
       {dialog === 'discard' && <DiscardDialog inv={inv} onClose={() => setDialog(null)} />}
       {dialog === 'decide' && <DecideOtherDialog inv={inv} onClose={() => setDialog(null)} />}
       {dialog === 'send' && <SendDialog inv={inv} onClose={() => setDialog(null)} />}
+      {(dialog === 'credit_note' || dialog === 'debit_note') && <NoteDialog inv={inv} docType={dialog} onClose={() => setDialog(null)} />}
+      {dialog === 'apply' && <ApplyCreditDialog inv={inv} onClose={() => setDialog(null)} />}
+      {dialog === 'refund' && <RefundDialog inv={inv} onClose={() => setDialog(null)} />}
     </>
   );
 }
@@ -737,7 +838,7 @@ function DecideOtherDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => 
     <Dialog open onClose={onClose} title={t('fin.inv.decideOther')}>
       <div className="space-y-3">
         {error && <Alert kind="error">{error}</Alert>}
-        <Row label={t('fin.inv.otherReason')}>{inv.otherReason}</Row>
+        {inv.noteReason ? <Row label={t('fin.note.reason')}>{inv.noteReason}</Row> : <Row label={t('fin.inv.otherReason')}>{inv.otherReason}</Row>}
         <Row label={t('fin.inv.total')}>
           <Money halalas={inv.totalHalalas} strong />
         </Row>
@@ -891,6 +992,160 @@ function OtherDraftDialog({ onClose, opsJob }: { onClose: () => void; opsJob?: {
   );
 }
 
+// ---- Notes and the customer's credit [FIN §7 ب; DECISIONS §30 Q6, Q7 — F7] ---------------------------------------
+/** A credit note starts from the original's lines (lower them, or keep them all to cancel it); a debit note adds lines. */
+function NoteDialog({ inv, docType, onClose }: { inv: InvoiceFile; docType: 'credit_note' | 'debit_note'; onClose: () => void }) {
+  const { t } = useTranslation();
+  const nav = useNavigate();
+  const reasons = inv.noteReasons ?? [];
+  const [reason, setReason] = useState('');
+  const [details, setDetails] = useState('');
+  const [lines, setLines] = useState<EditLine[]>(
+    docType === 'credit_note'
+      ? inv.lines.map((l) => ({ ...toEdit(l), opsJobId: undefined }))
+      : [{ descriptionAr: '', unit: '', quantity: '1', unitPriceHalalas: null }],
+  );
+  const [error, setError] = useState<string>();
+  const m = useMutation({
+    mutationFn: () => post<InvoiceFile>(`/finance/invoices/${inv._id}/notes`, { docType, reason, details: details || undefined, lines: lines.map(fromEdit) }),
+    onSuccess: (d) => nav(`/finance/invoices/${d._id}`),
+    onError: (e) => setError(finError(e)),
+  });
+  return (
+    <Dialog open onClose={onClose} title={t(docType === 'credit_note' ? 'fin.note.newCredit' : 'fin.note.newDebit')}>
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          m.mutate();
+        }}
+      >
+        {error && <Alert kind="error">{error}</Alert>}
+        <Alert kind="info">{t(docType === 'credit_note' ? 'fin.note.creditHint' : 'fin.note.debitHint')}</Alert>
+        <Field label={t('fin.note.reason')} required hint={reasons.length ? undefined : t('fin.note.reasonsEmpty')}>
+          {reasons.length ? (
+            <Select value={reason} onChange={(e) => setReason(e.target.value)} required>
+              <option value="">{t('fin.note.choose')}</option>
+              {reasons.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </Select>
+          ) : (
+            <Input value={reason} onChange={(e) => setReason(e.target.value)} required minLength={3} />
+          )}
+        </Field>
+        <Field label={t('fin.note.details')}>
+          <Textarea value={details} onChange={(e) => setDetails(e.target.value)} />
+        </Field>
+        <LinesFields lines={lines} onChange={setLines} />
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            {t('actions.cancel')}
+          </Button>
+          <Button type="submit" loading={m.isPending}>
+            {t('fin.inv.prepareDraft')}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+interface OpenInvoice {
+  _id: string;
+  number: string;
+  externalNumber: string;
+  remainingHalalas: number;
+}
+/** The customer's credit set against another of the customer's issued invoices — never above either side. */
+function ApplyCreditDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => void }) {
+  const { t } = useTranslation();
+  const done = useDone(onClose, t('fin.note.applied'));
+  const open = useQuery({ queryKey: ['finance', 'receipts', 'open', inv.customerId], queryFn: () => get<{ items: OpenInvoice[] }>(`/finance/receipts/open-invoices${qs({ customerId: inv.customerId })}`), enabled: !!inv.customerId });
+  const [invoiceId, setInvoiceId] = useState('');
+  const [amount, setAmount] = useState<number | null>(null);
+  const [error, setError] = useState<string>();
+  const m = useMutation({ mutationFn: () => post(`/finance/invoices/${inv._id}/apply-credit`, { invoiceId, amountHalalas: amount }), onSuccess: done, onError: (e) => setError(finError(e)) });
+  const target = open.data?.items.find((o) => o._id === invoiceId);
+  return (
+    <Dialog open onClose={onClose} title={t('fin.note.applyCredit')}>
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          m.mutate();
+        }}
+      >
+        {error && <Alert kind="error">{error}</Alert>}
+        <Row label={t('fin.note.creditAvailable')}>
+          <Money halalas={inv.creditAvailableHalalas ?? 0} strong />
+        </Row>
+        <Field label={t('fin.note.targetInvoice')} required>
+          <Select value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)} required>
+            <option value="">{t('fin.note.choose')}</option>
+            {(open.data?.items ?? []).map((o) => (
+              <option key={o._id} value={o._id}>
+                {o.externalNumber} — {o.number} ({sar(o.remainingHalalas)})
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={t('fin.inv.amount')} required hint={target ? t('fin.note.maxHint', { amount: sar(Math.min(target.remainingHalalas, inv.creditAvailableHalalas ?? 0)) }) : undefined}>
+          <MoneyInput value={amount} onChange={setAmount} />
+        </Field>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            {t('actions.cancel')}
+          </Button>
+          <Button type="submit" loading={m.isPending} disabled={!invoiceId || !amount}>
+            {t('fin.note.applyCredit')}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** «رد المبلغ» — opens a Finance file approved and paid from the payments ledger like any outgoing payment. */
+function RefundDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => void }) {
+  const { t } = useTranslation();
+  const done = useDone(onClose, t('fin.note.refundRequested'));
+  const [amount, setAmount] = useState<number | null>(inv.creditAvailableHalalas ?? null);
+  const [note, setNote] = useState('');
+  const [error, setError] = useState<string>();
+  const m = useMutation({ mutationFn: () => post(`/finance/invoices/${inv._id}/refund`, { amountHalalas: amount, note: note || undefined }), onSuccess: done, onError: (e) => setError(finError(e)) });
+  return (
+    <Dialog open onClose={onClose} title={t('fin.note.refund')}>
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          m.mutate();
+        }}
+      >
+        {error && <Alert kind="error">{error}</Alert>}
+        <Alert kind="info">{t('fin.note.refundHint')}</Alert>
+        <Field label={t('fin.inv.amount')} required hint={t('fin.note.maxHint', { amount: sar(inv.creditAvailableHalalas ?? 0) })}>
+          <MoneyInput value={amount} onChange={setAmount} />
+        </Field>
+        <Field label={t('fin.inv.notes')}>
+          <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
+        </Field>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            {t('actions.cancel')}
+          </Button>
+          <Button type="submit" loading={m.isPending} disabled={!amount}>
+            {t('fin.note.refund')}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 // ---- «جاهز للفوترة» ----------------------------------------------------------------------------------------------
 export function FinInvoicesReadyPage() {
   const { t } = useTranslation();
@@ -910,7 +1165,9 @@ export function FinInvoicesReadyPage() {
           ? { source: 'order', salesOrderId: r.id, opsJobId: r.opsJob?.id }
           : r.kind === 'contract'
             ? { source: 'contract', contractId: r.id, scheduleEntryIds: r.entryIds }
-            : { source: 'initiative', initiativeRevenueId: r.id },
+            : r.kind === 'scrap'
+              ? { source: 'scrap', salesRequestId: r.id }
+              : { source: 'initiative', initiativeRevenueId: r.id },
       ),
     onSuccess: (d) => nav(`/finance/invoices/${d._id}`, { state: { unmatched: d.unmatchedMaterials } }),
     onError: (e) => setError(finError(e)),

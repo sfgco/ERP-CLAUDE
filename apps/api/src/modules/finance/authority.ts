@@ -71,7 +71,10 @@ export async function assertFinanceStep(user: Pick<UserDoc, '_id' | 'roles'>, f:
   const me = String(user._id);
   // Rule 1: nobody takes a Finance step on what they raised, prepared or sent.
   if (f.creatorUserIds.some((c) => same(c, me))) throw forbidden('لا يجوز لمن رفع الطلب أو أعدّه أو أرسله أن يراجعه أو يعتمده أو يسدده (فصل المهام)');
-  const file = await FinCase.findOne({ sourceType: f.sourceType, sourceId: f.sourceId }).select('figures figuresFrom sourceAmountHalalas reviewerUserId approvedByUserId').lean();
+  const file = await FinCase.findOne({ sourceType: f.sourceType, sourceId: f.sourceId }).select('kind figures figuresFrom sourceAmountHalalas reviewerUserId approvedByUserId').lean();
+  // F7 [DECISIONS §30 Q8]: scrap the cooperative buys carries no amount from Sales — Finance types it before approving.
+  if (f.step === 'approve' && f.sourceType === 'sales_request' && file?.kind === 'payable' && typeof file.figures?.totalHalalas !== 'number')
+    throw badRequest('أدخل مبلغ المالية للسكراب أولاً — لا يُعتمد ولا يُسدَّد مبلغ لم تكتبه المالية', [{ path: 'figures', message: 'المبلغ مطلوب' }]);
   // The amount the matrix reads: what the caller is approving, else Finance's own total, else the amount the source asked for.
   const amount = typeof f.amountHalalas === 'number' ? f.amountHalalas : typeof file?.figures?.totalHalalas === 'number' ? file.figures.totalHalalas : (file?.sourceAmountHalalas ?? null);
   const authority = await requiredApproval(f.sourceType, amount, f.ownFinance);

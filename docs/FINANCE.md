@@ -213,7 +213,7 @@ Same run command and logins as phase 1. A database seeded before F5 gets the F5 
 
 1. **Where it lives now** — abdulaziz → «المالية» → «الفواتير الصادرة» `/finance/invoices` and «جاهز للفوترة» `/finance/invoices/ready`. The old address `/sales/invoices` (and the Sales dashboard's drill-downs into it) opens the same page with the same filter. reem (Sales) keeps her «الفواتير والتحصيل» item: it opens the same page, read-only, her own invoices only. [FIN §7; DECISIONS §29 Q21]
 2. **Three tabs** — «الفواتير» (issued: the program's number beside the system's `INV-…`, collection state), «المسودات», «المسودات المستبعدة». The sample has: one issued `PRG-SEED-0001`, sent; a draft on an order the rep asked to invoice; a discarded draft with its reason; three «أخرى» drafts. A draft has **no `INV` number** («بلا رقم (مسودة)»). reem and abdullah see only the first tab; they never see a draft, by the list or by its link. [Q2]
-3. **«جاهز للفوترة»** — shahad: the rows on top are the ones Sales marked «طلب فوترة» (reem's order, amber, with the note and the time). Below: orders with an un-invoiced remainder (the Sales sample's half-invoiced order among them), contract entries «تم» not invoiced, approved initiative revenue without an invoice, and — when Operations finished a Sales job with weights and no order or contract — the job itself. A row with a draft shows «المسودة». Filter by kind; search by number or customer. Scrap is not here yet: its direction (sale or purchase) comes with F7 (Q8). [Q3]
+3. **«جاهز للفوترة»** — shahad: the rows on top are the ones Sales marked «طلب فوترة» (reem's order, amber, with the note and the time). Below: orders with an un-invoiced remainder (the Sales sample's half-invoiced order among them), contract entries «تم» not invoiced, approved initiative revenue without an invoice, and — when Operations finished a Sales job with weights and no order or contract — the job itself. A row with a draft shows «المسودة». Filter by kind; search by number or customer. Scrap joins in F7 (built below), once Sales chooses its direction (Q8). [Q3]
 4. **Prepare a draft** — on the untouched order row «إعداد مسودة»: the invoice file opens as a draft, lines and customer from the order, nothing typed. The **unit is required on every line** (طن، كجم، قطعة، زيارة…); a quantity in tons keeps three decimals. Change a quantity and «حفظ المسودة»: the totals follow; the source's own total stays shown under «إجمالي المصدر المعبَّأ». On an order whose Operations job recorded weights, the per-weight lines take the job's kilograms (1,250 kg = 1.25 t), and any weighed material with no price item is listed «أوزان بلا بند في قائمة الأسعار». [Q3, Q10]
 5. **Issue** — «تسجيل الإصدار»: type the number the program gave, its date and time, the due date, and upload the program's PDF. If the lines differ from the source, the reason is required. The invoice now has its `INV-…` and its sequence (given now, so they never have gaps), the seller data frozen as it was, and the order shows «مفوتر». The same program number twice is refused; a second draft on the same remainder is refused at issue («يتجاوز المتبقي غير المفوتر…»); the same job's weights are invoiced once. An issued invoice has no edit or discard: correcting it is a credit or debit note (F7). [Q1, Q2]
 6. **Discard** — on a draft, «استبعاد المسودة» needs a reason; the draft moves to «المسودات المستبعدة», keeps its reason and never gets a number. [Q2]
@@ -226,7 +226,7 @@ Same run command and logins as phase 1. A database seeded before F5 gets the F5 
 
 ## What F5 does not do
 - The collection is still recorded on the invoice as in phase 0; the receipts ledger «سندات القبض» with required proof, the statement of account and ageing are F6 (built below).
-- Credit and debit notes, scrap in both directions, grants and donations are F7; the revenue reports and the card's drill-down are F8.
+- Credit and debit notes, scrap in both directions, grants and donations are F7 (built below); the revenue reports and the card's drill-down are F8.
 - No pro-forma is printed for the customer (Q1 b was not chosen); the customer receives the program's PDF.
 
 ## API notes — F5 (`/api/v1/finance/invoices`)
@@ -286,7 +286,7 @@ The sample adds four invoices of «شركة الخليج للتغليف» (`PRG-
 
 ## What F6 does not do
 - No advance (money received before an invoice) and no unallocated remainder: refused until the owner decides («مؤقت»).
-- Credit notes do not appear in the statement until F7 creates them (the statement already counts them as credit); grants, donations and initiative revenue in the receipts ledger come with F7 (the allocation's target type is ready).
+- Credit notes, grants, donations and initiative revenue come with F7 (built below).
 - The collection reports and the dashboard's receivables card are F8; the period export file gains the receipts in F8.
 - No bank reconciliation and no account numbers: the receiving account is a label only (Q5).
 
@@ -319,4 +319,57 @@ The sample adds four invoices of «شركة الخليج للتغليف» (`PRG-
 | `apps/web/src/locales/ar/common.json` | `fin.rct.*`, `fin.settings.issuerMayCollect`, three `nav.*` |
 
 Customer Service (`modules/cs`) needed no change: its customer file shows «آخر فاتورة» and never the collections or the proof (`cs-c3.test.ts` still passes). No sample user's role changed and no grant was added.
+
+## Walk — F7: credit and debit notes, scrap both ways and the other money (about 25 minutes)
+
+The sample adds `PRG-SEED-0007` … `0009`, a credit note `PRG-SEED-CN01` and a debit note `PRG-SEED-DN01` of «شركة الخليج للتغليف», two scrap requests of reem's, a grant instalment and an unnamed donation — all invented. No credit-note reason list and no tax category for grants and donations are seeded: both are the owner's («مؤقت حتى اعتماد المالك»).
+
+1. **A credit note awaiting approval** — abdulaziz → «المالية» → «الفواتير الصادرة» → «المسودات»: a «إشعار دائن» draft on `PRG-SEED-0007` that shahad prepared (half a ton of the two, with its reason). Open it: «على الفاتورة», the reason, and «اعتماد / رفض». shahad on the same draft sees «بانتظار اعتماد مدير مالية لم يُعدّه» and no decision button. abdulaziz approves; shahad issues it like an invoice — the program's number, date and PDF; issuing before approval is refused. [FIN §7 ب; Q7]
+2. **A new credit note** — shahad opens an issued invoice (e.g. `PRG-SEED-0003`) → «إشعار دائن»: it starts with the invoice's lines (lower the quantity or price, or keep them all to cancel the invoice). The reason is free text while «إعدادات المالية» → the credit-note reasons («سبب في كل سطر — فارغة حتى يعتمدها المالك») are empty; give it two reasons to try and the field becomes a list (clear it afterwards). A credit note above what is still creditable on the invoice is refused at issue with the room left. The managers who did not prepare it get «إشعار بانتظار اعتمادك». [Q7]
+3. **Credit beyond what remains: the customer's credit** — `PRG-SEED-0008` was collected in full (`TRX-SEED-1101`) and then credited in full by `PRG-SEED-CN01`: the invoice keeps its collected amount, shows the credit note in «الإشعارات والتسويات على الفاتورة», and nothing remains. The credit note shows «رصيد العميل الدائن المتاح»: the note's total less 20,000 set against `PRG-SEED-0009` («استُخدم على …») less 10,000 asked back. On `PRG-SEED-0009` the same 20,000 appears as «رصيد دائن من PRG-SEED-CN01» and its remainder is lower with no receipt. «استخدام رصيد العميل» on the credit note sets more against another open invoice of the same customer — never above the credit, never above what remains. [Q7]
+4. **The refund** — on `PRG-SEED-CN01` «رد المبلغ» shows «بانتظار الاعتماد» (10,000). abdulaziz → «الوارد للمالية»: a file «رد مبلغ لعميل» under the credit note's number, payable to the customer, its amount read from the note. shahad asked for it, so she cannot approve it; abdulaziz approves; he cannot pay it; shahad cannot pay it either (she asked); jawaher pays it from «المستحقات» with proof, and the note shows «سُدِّد للعميل». A rejection gives the amount back to the customer's credit. «كشف حساب عميل» shows the refund as مدين and «رصيد العميل الدائن». [Q7; FIN §12]
+5. **A debit note** — `PRG-SEED-DN01` on `PRG-SEED-0009`: lines required (it adds an amount), approved like a credit note, numbered from the program, then collected by a receipt like an invoice — `TRX-SEED-1102` collected part of it: «محصل جزئياً». [Q7]
+6. **Selling scrap** — reem → «طلبات الخدمة»: «سكراب حديد مُباع — نموذج تجريبي» is «تم الاستلام» with its actual weight, the agreed price and «بيع للعميل — يدفع العميل». When Sales agrees a price on any scrap it now chooses the direction («اتجاه السكراب») — the agreement is refused without it. shahad → «جاهز للفوترة» → «سكراب»: the row with its weight; «إعداد مسودة» gives one line in tons at the agreed price; once issued the row leaves the queue and the request shows the invoice number. When a receipt collects the invoice in full the request moves to «تم التحويل» with the amount; reversing the receipt moves it back. [SAL §5.6; OPS §2.2; Q8]
+7. **Buying scrap** — «سكراب حديد مشترى — نموذج تجريبي», «شراء من العميل — تدفع الجمعية», sent to Finance: reem sees «بانتظار اعتماد المالية» and no «تسجيل التحويل» (gone for every scrap with a direction, also for the Sales manager). abdulaziz → «الوارد للمالية»: a payable file to «شركة الخليج للتغليف» under the request's own number, with the direction, weight and agreed price as facts, and approval refused («أدخل مبلغ المالية للسكراب أولاً»). shahad types the amount on the review file (only Finance types it); abdulaziz approves → the request is «اعتمدت المالية المبلغ — بانتظار السداد»; shahad pays it with proof → the request is «تم التحويل» and reem is told. [Q8]
+8. **Money without an invoice** — shahad → «سجل الإيرادات» `/finance/revenue` → «سند قبض — منحة أو تبرع أو إيراد مبادرة» (`/finance/receipts/other/new`): «منحة» lists accepted grants not yet received in full (`TRX-SEED-1103` received 60,000 of «منحة تجريبية ٣»'s 180,000; more than what is left of the award is refused); «تبرع» with a party from the register, a typed name, or left as «متبرع غير مسمى» (`TRX-SEED-1104`), a purpose and an optional initiative; «إيراد مبادرة» lists approved initiative revenue not invoiced — once received it leaves «جاهز للفوترة» and can no longer be invoiced. Each is a row of «سندات القبض» with proof, reversed the same way. The Sustainability grant file shows «المستلم». [FIN §7 أ, §11; Q9]
+9. **«سجل الإيرادات»** — `/finance/revenue`: invoices, credit notes (negative), debit notes and these receipts in one list, by kind, date or search; above, «المفوتر»، «الإشعارات الدائنة»، «منح وتبرعات وإيرادات بلا فاتورة»، «صافي الإيرادات»، «ضريبة المخرجات»، «المحصل»، «المتبقي». A reversed receipt is listed at zero, «معكوس». Read-only, for Finance and the executive (abdullah); a Sales rep is refused. [FIN §7 أ]
+
+## What F7 does not do
+- No ZATCA document for a note: credit and debit notes are issued in the cooperative's program, recorded here with its number and PDF (phase 3).
+- The credit-note reasons and the tax category of grants and donations are empty until the owner gives them («مؤقت»; DECISIONS lists proposals only); the register shows grants and donations whole, with no VAT split.
+- No advance (money before an invoice) — refused as in F6; a customer credit comes only from a credit note.
+- The revenue, VAT, collection and ageing reports, the dashboard's receivables card and the export sheets are F8.
+
+## API notes — F7 (`/api/v1/finance`)
+
+| Route | What |
+|---|---|
+| `POST /invoices/:id/notes` | `{docType: credit_note|debit_note, reason, details?, lines?}` on an issued invoice → 201 the note's draft (a credit note copies the original's lines when none are given; a debit note needs lines); 400 on a reason outside a filled list; 403 for non-Finance |
+| `POST /invoices/:id/other-decision` | kept, now also for notes: `{decision, note?}` by a Finance manager who did not prepare it |
+| `POST /invoices/:id/issue` | kept; for a note 409 `note_not_approved` before approval and 409 `credit_above_original` (with `roomHalalas`) |
+| `POST /invoices/:id/apply-credit` | `{invoiceId, amountHalalas}` → the credit note; 409 `above_credit` / `above_remaining`; 400 on another customer's invoice |
+| `POST /invoices/:id/refund` | `{amountHalalas, note?}` → 201; opens the `customer_refund` Finance file (approved and paid through `/finance/cases/customer_refund/:id/…` with segregation of duties); 409 above the credit or while a refund is open |
+| `POST /receipts/other` | `{target: grant|donation|initiative, grantId? | initiativeRevenueId? | donorPartyId?/donorName?/purpose?/initiativeId?, amountHalalas, receivedAt, method, reference?, proofAttachmentId, accountCode?, notes?}` → 201; 409 `above_awarded` / `above_remaining` |
+| `GET /receipts/other-targets` | accepted grants with what is left, approved initiative revenue open for receipt, initiatives for a donation |
+| `GET /revenue?kind=&from=&to=&q=&customerId=` | «سجل الإيرادات» with `totals` — Finance and the executive |
+| `POST /sales/requests/:id/transition` | `agree_price` now requires `payload.direction` (`buy|sell`); `send_to_finance` only for buying; `record_transfer` 403 on a directed scrap |
+
+## Shared files touched by F7 (outside `modules/finance` and `pages/finance`)
+
+| File | Why |
+|---|---|
+| `packages/shared/src/schemas/financeRevenue.ts`, `schemas/finance.ts`, `settings.ts` | note, credit-apply, refund, other-receipt and revenue-register schemas; the `scrap` source of «جاهز للفوترة»; the `customer_refund` source type; `finance.creditNoteReasons` (empty, provisional, edited by the Finance manager); `sales.scrapTransferRoles` now defaults to the Finance roles and refuses Sales roles (Q8) |
+| `packages/shared/src/numbering.ts` | `CRN`, `DBN` |
+| `packages/shared/src/notifications.ts` | «إشعار بانتظار اعتمادك», «قرار على إشعار», «رد مبلغ لعميل» |
+| `packages/shared/src/schemas/salesRequests.ts`, `apps/api/src/modules/sales/requests.model.ts`, `requests.service.ts`, `workflows.ts` | the scrap direction chosen with the agreed price; buying goes to Finance (`transfer_approved` «اعتمدت المالية المبلغ — بانتظار السداد», workflow version 2); Sales' own «تسجيل التحويل» closed on a directed scrap (Q8) |
+| `apps/api/src/modules/sales/financePort.ts`, `apps/api/src/modules/sales/scrapFinance.ts` (new) | buying scrap as a payable Finance file, its payment moving the request; selling scrap's rows, invoice link and transfer status — the Sales service functions Finance calls (no cross-module model import) |
+| `apps/api/src/modules/sales/sales-s2.test.ts`, `apps/api/src/modules/ops/ops-o1.test.ts`, `ops-o2.test.ts` | `agree_price` now carries a direction; `record_transfer` is refused on a directed scrap |
+| `apps/api/src/modules/sustainability/model.ts`, `financePort.ts`, `grants.service.ts` | `receivedHalalas` on initiative revenue; the grants and revenue open for a receipt; received revenue leaves «جاهز للفوترة»; the grant file shows what was received (Q9) |
+| `apps/api/src/seed.test.ts`, `apps/api/src/seedFinanceRevenue.ts` | the F7 sample in every state and its assertions (an invoice's remainder is its total less cash less credits) |
+| `apps/web/src/pages/sales/requests/RequestDetailPage.tsx`, `_data.ts` | the direction on «الاتفاق على السعر»; the scrap's direction, invoice and transferred amount on the request |
+| `apps/web/src/pages/sustainability/GrantsPages.tsx` | «المستلم» on a grant |
+| `apps/web/src/router.tsx`, `shared/layout/AppShell.tsx`, `test/departments.test.ts` | `/finance/receipts/other/new`, `/finance/revenue` and the nav item «سجل الإيرادات» |
+| `apps/web/src/locales/ar/common.json` | `fin.note.*`, `fin.rct.other.*`, `fin.rev.*`, the scrap direction, three notification types |
+
+No sample user's role changed and no grant was added: notes use `finance.invoices`, the refund file uses the Finance case rights of phase 1.
 
