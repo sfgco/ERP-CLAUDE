@@ -145,11 +145,11 @@ r.get(
 
 // ---- Phase 2, F6: collection [FIN §7 أ, §13; DECISIONS §30 Q5, Q6, Q12, Q13, Q18] ----------------------------------
 r.get('/receipts', ...authed, validate(finReceiptListQuerySchema, 'query'), json((req) => receipts.listReceipts(req, req.query as never)));
-r.post('/receipts', ...authed, validate(finReceiptInputSchema), json((req) => receipts.recordReceipt(req, req.body), 201));
+r.post('/receipts', ...authed, receipts.financeOnly, validate(finReceiptInputSchema), json((req) => receipts.recordReceipt(req, req.body), 201));
 r.get('/receipts/customers', ...authed, validate(z.object({ q: z.string().trim().max(120).default('') }), 'query'), json((req) => receipts.invoicedCustomers(req, String(req.query.q ?? ''))));
 r.get('/receipts/open-invoices', ...authed, validate(z.object({ customerId: objectIdSchema }), 'query'), json((req) => receipts.openInvoices(req, String(req.query.customerId))));
 r.get('/receipts/:id', ...authed, json((req) => receipts.getReceipt(req, req.params.id)));
-r.post('/receipts/:id/reverse', ...authed, validate(finReceiptReverseSchema), json((req) => receipts.reverseReceipt(req, req.params.id, req.body.reason), 201));
+r.post('/receipts/:id/reverse', ...authed, receipts.financeManagerOnly, validate(finReceiptReverseSchema), json((req) => receipts.reverseReceipt(req, req.params.id, req.body.reason), 201));
 r.get('/statement', ...authed, validate(finStatementQuerySchema, 'query'), json((req) => receipts.customerStatement(req, req.query as never)));
 r.get(
   '/statement/document',
@@ -157,6 +157,6 @@ r.get(
   validate(finStatementQuerySchema, 'query'),
   asyncHandler(async (req, res) => sendHtml(res, await receipts.statementDocument(req as AuthedRequest, req.query as never))),
 );
-r.post('/statement/send', ...authed, validate(finCustomerStatementSendSchema), json((req) => receipts.sendStatement(req, req.body)));
+r.post('/statement/send', ...authed, receipts.financeOnly, validate(finCustomerStatementSendSchema), json((req) => receipts.sendStatement(req, req.body)));
 r.get('/ageing', ...authed, validate(finAgeingQuerySchema, 'query'), json((req) => receipts.ageing(req, req.query as never)));
 

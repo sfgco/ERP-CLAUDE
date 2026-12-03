@@ -350,3 +350,13 @@ The sample adds four invoices of «شركة الخليج للتغليف» (`PRG-
 
 Customer Service (`modules/cs`) needed no change: its customer file shows «آخر فاتورة» and never the collections or the proof (`cs-c3.test.ts` still passes). No sample user's role changed and no grant was added.
 
+
+### F6 — fixes from the owner's walk (2026-12-03)
+
+1. **Permission before the body** — `POST /finance/receipts`, `POST /finance/receipts/:id/reverse` and `POST /finance/statement/send` check the Finance role before validating. A user outside Finance gets 403 «سندات القبض من صلاحيات القسم المالي» whatever the body holds, never 400. A reversal by a Finance employee is 403 «يعكس سند القبض مدير المالية» before its reason is read. The services keep their own checks. [FIN §12]
+2. **A refused receipt says why** — allocations that do not add up to the amount head the error with «مجموع التوزيع لا يساوي مبلغ السند — يُوزَّع المبلغ كله على فواتير صادرة», and a repeated invoice with «الفاتورة مكررة في التوزيع». The core headline from F5 gives this; the wording of the first message was corrected.
+3. The program's PDF rule and the inbox approvals from F5 hold here: the F6 sample issues every invoice with its PDF.
+
+| Shared file | Why |
+|---|---|
+| `packages/shared/src/schemas/financeRevenue.ts` | the allocation message reworded as a refusal |
