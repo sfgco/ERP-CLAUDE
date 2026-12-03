@@ -390,30 +390,31 @@ export async function issueDraft(req: AuthedRequest, id: string, input: InvoiceI
 
 /**
  * «بانتظار اعتمادك» in the Finance inbox (walk point 1): the prepared invoices a Finance manager decides — «أخرى» (Q3)
- * — never the ones the caller prepared (FIN §12). Read from the register; the decision stays on the invoice's file.
+ * and the credit and debit notes (Q7) — never the ones the caller prepared (FIN §12). Read from the register; the decision stays on the invoice's file.
  */
 export async function invoicesAwaitingMyApproval(req: AuthedRequest) {
   if (!req.auth.roleCodes.includes('finance_manager')) return [];
   const rows = await Invoice.find({ deletedAt: null, status: 'draft', 'otherApproval.decision': null, preparedByUserId: { $ne: req.auth.user._id }, ...awaitingApprovalFilter() })
     .sort({ createdAt: 1 })
-    .select('source customer customerId totalHalalas preparedByUserId createdAt otherReason')
+    .select('source docType customer customerId totalHalalas preparedByUserId createdAt otherReason noteReason originalNumber originalExternalNumber originalInvoiceId')
     .limit(100)
     .lean();
   const [names, labels] = await Promise.all([userNames(rows.map((r) => r.preparedByUserId)), customerLabels(rows.map((r) => r.customerId).filter(Boolean))]);
   return rows.map((r) => ({
     _id: String(r._id),
-    kind: 'other',
+    kind: (r.docType === 'credit_note' || r.docType === 'debit_note' ? r.docType : 'other') as 'other' | 'credit_note' | 'debit_note',
     customerName: r.customer?.nameAr || labels.get(String(r.customerId))?.nameAr || '',
     totalHalalas: r.totalHalalas,
-    reason: r.otherReason ?? '',
-    original: '',
+    reason: (r.docType === 'credit_note' || r.docType === 'debit_note' ? r.noteReason : r.otherReason) ?? '',
+    original: r.originalExternalNumber ?? r.originalNumber ?? '',
+    originalId: r.originalInvoiceId ? String(r.originalInvoiceId) : null,
     preparedByName: names.get(String(r.preparedByUserId)) ?? '',
     preparedAt: r.createdAt,
     link: `/finance/invoices/${String(r._id)}`,
   }));
 }
-/** What waits for a Finance manager's approval among the drafts; F7 adds the credit and debit notes. */
-const awaitingApprovalFilter = () => ({ source: 'other' });
+/** What waits for a Finance manager's approval among the drafts: «أخرى» and every credit or debit note. */
+const awaitingApprovalFilter = () => ({ $or: [{ source: 'other' }, { docType: { $in: ['credit_note', 'debit_note'] } }] });
 
 /**
  * The program's PDF is the customer's invoice and its electronic copy (FIN §7 ب; DECISIONS §30 Q1): required at issue

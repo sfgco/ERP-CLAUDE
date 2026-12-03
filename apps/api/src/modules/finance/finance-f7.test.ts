@@ -28,7 +28,8 @@ const as = (token: string) => ({
 const today = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
 const due = () => new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
 type Ctx = Awaited<ReturnType<typeof setup>>;
-const issue = (tok: string, id: string, externalNumber: string) => as(tok).post(`/finance/invoices/${id}/issue`, { externalNumber, issueDateTime: new Date(Date.now() - 30_000).toISOString(), dueDate: due() });
+/** Issued with the program's PDF, required at issue since the owner's walk (F5, point 3). */
+const issue = async (tok: string, id: string, externalNumber: string) => as(tok).post(`/finance/invoices/${id}/issue`, { externalNumber, issueDateTime: new Date(Date.now() - 30_000).toISOString(), dueDate: due(), pdfAttachmentId: await upload(tok, `${externalNumber}.pdf`) });
 const receipt = async (ctx: Ctx, tok: string, invoiceId: string, amountHalalas: number) =>
   as(tok).post('/finance/receipts', { customerId: ctx.customerId, amountHalalas, receivedAt: today(), method: 'bank_transfer', proofAttachmentId: await upload(tok, 'p.pdf'), allocations: [{ invoiceId, amountHalalas }] });
 /** A third Finance user: the one who pays a refund asked by shahad and approved by abdulaziz (FIN §12). */
@@ -174,6 +175,70 @@ async function collectedScrap(ctx: Ctx, direction: 'buy' | 'sell') {
   await SalesRequest.updateOne({ _id: made.body._id }, { $set: { state: 'collected', holder: 'sales', 'details.agreedPriceHalalas': 85_000_00, 'scrap.agreedPriceHalalas': 85_000_00, 'scrap.actualWeightKg': 2500, 'scrap.direction': direction, 'scrap.transferStatus': 'not_transferred' } });
   return made.body as { _id: string; number: string };
 }
+
+describe("Finance F7 — the owner's walk: notes have a list, credit is shown as settled [FIN §7 ب, §12; DECISIONS §30 Q7]", () => {
+  it('«الإشعارات الدائنة والمدينة»: every note in its state, filters by type and state, the original; note drafts under «المسودات»; «بانتظار اعتمادك» lists the notes; credit settled on the list, the file, the statement and the register', async () => {
+    const ctx = await setup();
+    const { t } = ctx;
+    const { invoice: a } = await soldAndInvoiced(ctx, { tons: 1, externalNumber: 'PRG-W1' }); // 69,000.00
+    const { invoice: b } = await soldAndInvoiced(ctx, { tons: 1, externalNumber: 'PRG-W2' });
+    const half = { docType: 'credit_note', reason: 'خصم على الكمية', lines: [{ descriptionAr: 'كرتون', unit: 'ton', quantity: 0.5, unitPriceHalalas: 60_000_00 }] };
+    const decide = (id: string, decision: 'approve' | 'reject') => as(t.abdulaziz).post(`/finance/invoices/${id}/other-decision`, { decision, note: decision === 'reject' ? 'غير مبرر' : undefined });
+    // One note in every state: awaiting, approved, rejected, issued, discarded.
+    const awaiting = (await as(t.shahad).post(`/finance/invoices/${a._id}/notes`, half)).body;
+    const approved = (await as(t.shahad).post(`/finance/invoices/${b._id}/notes`, { docType: 'debit_note', reason: 'فرق وزن', lines: [{ descriptionAr: 'فرق وزن', unit: 'ton', quantity: 0.1, unitPriceHalalas: 60_000_00 }] })).body;
+    expect((await decide(approved._id, 'approve')).status).toBe(200);
+    const rejected = (await as(t.shahad).post(`/finance/invoices/${a._id}/notes`, { ...half, reason: 'خصم مكرر' })).body;
+    expect((await decide(rejected._id, 'reject')).status).toBe(200);
+    const issued = (await as(t.shahad).post(`/finance/invoices/${a._id}/notes`, half)).body;
+    await decide(issued._id, 'approve');
+    expect((await issue(t.shahad, issued._id, 'PRG-WCN1')).status).toBe(200);
+    const discarded = (await as(t.shahad).post(`/finance/invoices/${b._id}/notes`, { docType: 'credit_note', reason: 'أُعدّ خطأً' })).body;
+    expect((await as(t.shahad).post(`/finance/invoices/${discarded._id}/discard`, { reason: 'مكرر' })).status).toBe(200);
+
+    // The tab: every note with its state and its original; filters by type and by state.
+    const all = (await as(t.shahad).get('/finance/invoices?docType=note')).body.items as { _id: string; noteState: string; noteStateAr: string; originalExternalNumber: string; originalInvoiceId: string }[];
+    expect(all.map((n) => n.noteState).sort()).toEqual(['approved', 'awaiting', 'discarded', 'issued', 'rejected']);
+    expect(all.find((n) => n._id === awaiting._id)).toMatchObject({ noteStateAr: 'مسودة بانتظار الاعتماد', originalExternalNumber: 'PRG-W1', originalInvoiceId: a._id });
+    for (const [state, id] of [['awaiting', awaiting._id], ['approved', approved._id], ['rejected', rejected._id], ['issued', issued._id], ['discarded', discarded._id]])
+      expect((await as(t.shahad).get(`/finance/invoices?docType=note&noteState=${state}`)).body.items.map((n: { _id: string }) => n._id), state).toEqual([id]);
+    expect((await as(t.shahad).get('/finance/invoices?docType=note&noteState=draft')).body.total).toBe(3);
+    expect((await as(t.shahad).get('/finance/invoices?docType=debit_note')).body.items.map((n: { _id: string }) => n._id)).toEqual([approved._id]);
+    expect((await as(t.shahad).get('/finance/invoices?docType=credit_note&noteState=awaiting')).body.items.map((n: { _id: string }) => n._id)).toEqual([awaiting._id]);
+    // Sales reads the issued note only; the invoice list stays invoices; Finance's drafts tab holds the note drafts.
+    expect((await as(t.reem).get('/finance/invoices?docType=note&noteState=awaiting')).body.items.map((n: { _id: string }) => n._id)).toEqual([issued._id]);
+    expect((await as(t.shahad).get('/finance/invoices')).body.items.every((r: { docType?: string }) => (r.docType ?? 'invoice') === 'invoice')).toBe(true);
+    expect((await as(t.shahad).get('/finance/invoices?status=draft')).body.items.map((r: { _id: string }) => r._id).sort()).toEqual([awaiting._id, approved._id, rejected._id].sort());
+    expect((await as(t.shahad).get('/finance/invoices?status=discarded')).body.items.map((r: { _id: string }) => r._id)).toEqual([discarded._id]);
+
+    // «بانتظار اعتمادك»: the note waiting for a Finance manager, on its original; never in a Finance employee's inbox.
+    const approvals = (await as(t.abdulaziz).get('/finance/inbox/meta')).body.invoiceApprovals as { _id: string; kind: string; original: string; reason: string }[];
+    expect(approvals).toEqual([expect.objectContaining({ _id: awaiting._id, kind: 'credit_note', original: 'PRG-W1', reason: 'خصم على الكمية' })]);
+    expect((await as(t.shahad).get('/finance/inbox/meta')).body.invoiceApprovals).toEqual([]);
+
+    // Credit settled: 34,500 by the credit note, then 5,000 of another customer credit — total = collected + credit + remaining.
+    const row = (await as(t.shahad).get('/finance/invoices?q=PRG-W1')).body.items[0];
+    expect(row).toMatchObject({ collectedHalalas: 0, creditSettledHalalas: 34_500_00, remainingHalalas: 34_500_00, collectionState: 'partially_collected' });
+    const file = (await as(t.reem).get(`/finance/invoices/${a._id}`)).body;
+    expect(file.creditSettledHalalas).toBe(34_500_00);
+    expect(file.totalHalalas).toBe(file.collectedHalalas + file.creditSettledHalalas + file.remainingHalalas);
+    expect((await as(t.shahad).get(`/finance/invoices/${a._id}/document`)).text).toContain('المسوّى بإشعار دائن');
+    const st = (await as(t.shahad).get(`/finance/statement?customerId=${ctx.customerId}`)).body;
+    expect(st.rows.find((r: { id: string }) => r.id === a._id)).toMatchObject({ creditSettledHalalas: 34_500_00, creditNotes: [expect.stringMatching(/^CRN-/)] });
+    expect(st.creditSettledHalalas).toBe(34_500_00);
+    const reg = await as(t.shahad).post('/export', { resource: 'fin.invoices.register', fields: ['externalNumber', 'collected', 'creditSettled', 'creditNotes', 'remaining'], filters: {}, format: 'preview' });
+    expect(reg.status, JSON.stringify(reg.body)).toBe(200);
+    const regRow = (reg.body.rows as Record<string, unknown>[]).find((r) => JSON.stringify(r).includes('PRG-W1'));
+    expect(JSON.stringify(regRow)).toContain('34500');
+    expect(JSON.stringify(regRow)).toMatch(/CRN-\d{4}-\d{5}/);
+  });
+
+  it('a non-Finance user posting «سند قبض آخر» gets 403 before the body is read (walk point 5)', async () => {
+    const { t } = await setup();
+    for (const tok of [t.reem, t.lama]) expect((await as(tok).post('/finance/receipts/other', { target: 'nope' })).status).toBe(403);
+    expect((await as(t.shahad).post('/finance/receipts/other', { target: 'nope' })).status).toBe(400);
+  });
+});
 
 describe('Finance F7 — scrap money both ways; only Finance types the amount [SAL §5.6; OPS §2.2; DECISIONS §30 Q8]', () => {
   it('selling scrap: a row of «جاهز للفوترة», an invoice of the actual weight at the agreed price, once; full collection moves the request to «تم التحويل», a reversal moves it back', async () => {

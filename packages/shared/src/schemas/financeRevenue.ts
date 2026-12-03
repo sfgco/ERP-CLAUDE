@@ -22,6 +22,26 @@ export const INVOICE_ISSUER_AR: Record<InvoiceIssuer, string> = { external_progr
 export const INVOICE_DOC_TYPES = ['invoice', 'credit_note', 'debit_note'] as const;
 export type InvoiceDocType = (typeof INVOICE_DOC_TYPES)[number];
 export const INVOICE_DOC_TYPE_AR: Record<InvoiceDocType, string> = { invoice: 'فاتورة', credit_note: 'إشعار دائن', debit_note: 'إشعار مدين' };
+/**
+ * Where a credit or debit note stands (the owner's walk, point 1): a draft waits for a Finance manager's approval from
+ * the moment it is saved (Q7), then is approved or rejected; an approved draft is issued; a draft may be discarded.
+ * `draft` in a filter means every draft.
+ */
+export const INVOICE_NOTE_STATES = ['awaiting', 'approved', 'rejected', 'issued', 'discarded'] as const;
+export type InvoiceNoteState = (typeof INVOICE_NOTE_STATES)[number];
+export const INVOICE_NOTE_STATE_AR: Record<InvoiceNoteState, string> = {
+  awaiting: 'مسودة بانتظار الاعتماد',
+  approved: 'مسودة معتمدة — بانتظار الإصدار',
+  rejected: 'مسودة مرفوضة',
+  issued: 'صادر',
+  discarded: 'مستبعد',
+};
+export function invoiceNoteState(n: { status?: string | null; otherApproval?: { decision?: string | null } | null }): InvoiceNoteState {
+  if (n.status === 'issued') return 'issued';
+  if (n.status === 'discarded') return 'discarded';
+  const d = n.otherApproval?.decision;
+  return d === 'approved' ? 'approved' : d === 'rejected' ? 'rejected' : 'awaiting';
+}
 /** What an invoice is prepared from (Q3). «أخرى» needs a reason and the Finance manager's approval before issue. */
 export const INVOICE_SOURCES = ['order', 'contract', 'scrap', 'initiative', 'other'] as const;
 export type InvoiceSource = (typeof INVOICE_SOURCES)[number];

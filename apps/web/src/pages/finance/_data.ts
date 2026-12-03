@@ -211,7 +211,7 @@ export interface FinInboxMeta {
   financeManager: boolean;
   executive: boolean;
   /** «بانتظار اعتمادك» (walk point 1): prepared invoices and notes a Finance manager decides, other than their own. */
-  invoiceApprovals: { _id: string; kind: string; customerName: string; totalHalalas: number; reason: string; original: string; preparedByName: string; preparedAt: string; link: string }[];
+  invoiceApprovals: { _id: string; kind: string; customerName: string; totalHalalas: number; reason: string; original: string; originalId?: string | null; preparedByName: string; preparedAt: string; link: string }[];
 }
 export interface StatementOverview {
   month: string;

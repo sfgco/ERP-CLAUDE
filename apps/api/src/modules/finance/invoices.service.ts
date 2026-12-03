@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Types, type FilterQuery } from 'mongoose';
-import { COLLECTION_STATE_AR, INVOICE_DOC_TYPE_AR, INVOICE_ISSUER_AR, INVOICE_SOURCE_AR, INVOICE_STATUS_AR, PAYMENT_METHOD_AR, PRICE_UNITS, PRICE_UNIT_AR, VAT_RATE_BP, ZATCA_STATE_AR, type InvoiceDocType, type InvoiceIssuer, type InvoiceSource, type InvoiceStatus, type PriceUnit } from '@eayni/shared';
+import { COLLECTION_STATE_AR, INVOICE_DOC_TYPE_AR, INVOICE_NOTE_STATE_AR, invoiceNoteState, type InvoiceNoteState, INVOICE_ISSUER_AR, INVOICE_SOURCE_AR, INVOICE_STATUS_AR, PAYMENT_METHOD_AR, PRICE_UNITS, PRICE_UNIT_AR, VAT_RATE_BP, ZATCA_STATE_AR, type InvoiceDocType, type InvoiceIssuer, type InvoiceSource, type InvoiceStatus, type PriceUnit } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
@@ -541,7 +541,8 @@ export interface ListInvoicesQuery {
   serviceType?: string;
   status?: InvoiceStatus;
   source?: InvoiceSource;
-  docType?: InvoiceDocType;
+  docType?: InvoiceDocType | 'note';
+  noteState?: 'draft' | InvoiceNoteState;
   missingPdf?: boolean;
 }
 /**
@@ -555,10 +556,25 @@ export function invoiceListFilter(
   now = new Date(),
 ): FilterQuery<unknown> {
   // Issued records only, unless Finance asks for its drafts (F5, Q2): every card, KPI and report reads this filter.
-  const filter: FilterQuery<unknown> = { deletedAt: null, ...(query.status && isFinance(req) ? { status: query.status } : ISSUED), ...scopeFilter(req, eff) };
+  const finance = isFinance(req);
+  const notes = query.docType === 'note' || query.docType === 'credit_note' || query.docType === 'debit_note';
+  const filter: FilterQuery<unknown> = { deletedAt: null, ...(query.status && finance ? { status: query.status } : ISSUED), ...scopeFilter(req, eff) };
+  // «الإشعارات الدائنة والمدينة» (walk point 1): Finance sees every note in every state, or one state; others, issued ones.
+  if (notes && finance && !query.status) {
+    delete filter.status;
+    const st = query.noteState;
+    if (st === 'draft') filter.status = 'draft';
+    else if (st === 'awaiting' || st === 'approved' || st === 'rejected') Object.assign(filter, { status: 'draft', 'otherApproval.decision': st === 'awaiting' ? null : st });
+    else if (st === 'issued') Object.assign(filter, ISSUED);
+    else if (st === 'discarded') filter.status = 'discarded';
+  }
   if (query.source) filter.source = query.source;
-  // Credit and debit notes (F7) live on the same collection; an invoice list is invoices unless notes are asked for.
-  filter.docType = query.docType ?? { $nin: ['credit_note', 'debit_note'] };
+  // Credit and debit notes (F7) live on the same collection; an invoice list is invoices unless notes are asked for —
+  // except Finance's drafts tabs, where a note's draft sits beside the invoices' drafts (walk point 1).
+  if (query.docType === 'note') filter.docType = { $in: ['credit_note', 'debit_note'] };
+  else if (query.docType === 'invoice') filter.docType = { $nin: ['credit_note', 'debit_note'] };
+  else if (query.docType) filter.docType = query.docType;
+  else if (!(finance && (query.status === 'draft' || query.status === 'discarded'))) filter.docType = { $nin: ['credit_note', 'debit_note'] };
   if (query.customerId) filter.customerId = query.customerId;
   if (query.salesOrderId) filter.salesOrderId = query.salesOrderId;
   if (query.contractId) filter.contractId = query.contractId;
@@ -670,6 +686,8 @@ export async function listInvoices(req: AuthedRequest, query: ListInvoicesQuery)
       zatcaStateAr: ZATCA_STATE_AR[r.zatca?.state as keyof typeof ZATCA_STATE_AR],
       ownerName: names.get(String(r.salesOwnerUserId)) ?? '',
       missingPdf: (r.status ?? 'issued') === 'issued' && !r.pdfAttachmentId,
+      ...noteFacts(r),
+      creditSettledHalalas: creditSettled(r),
       daysToCollect:
         r.collectionState === 'collected' && r.issueDateTime
           ? Math.ceil(((r.payments.at(-1)?.paidAt?.getTime() ?? 0) - r.issueDateTime.getTime()) / 86_400_000)
@@ -679,6 +697,18 @@ export async function listInvoices(req: AuthedRequest, query: ListInvoicesQuery)
     page: query.page,
     limit: query.limit,
   };
+}
+
+/**
+ * What credit settled on an invoice (walk point 2): credit notes on it and customer credit set against it — not cash, so
+ * «المحصَّل» stays the receipts; total = collected + settled by credit + remaining.
+ */
+export const creditSettled = (r: { adjustments?: { amountHalalas?: number | null }[] | null }) => (r.adjustments ?? []).reduce((a, x) => a + (x.amountHalalas ?? 0), 0);
+/** A note's state and its original invoice, for «الإشعارات الدائنة والمدينة» (walk point 1). */
+function noteFacts(r: { docType?: string | null; status?: string | null; otherApproval?: { decision?: string | null } | null }) {
+  if (r.docType !== 'credit_note' && r.docType !== 'debit_note') return {};
+  const noteState = invoiceNoteState(r);
+  return { noteState, noteStateAr: INVOICE_NOTE_STATE_AR[noteState] };
 }
 
 const labelsOf = (r: { status?: string | null; issuer?: string | null; docType?: string | null; source?: string | null }) => ({
@@ -746,6 +776,8 @@ export async function getInvoice(req: AuthedRequest, id: string) {
       attachPdf: finance && status === 'issued' && !inv.pdfAttachmentId,
     },
     missingPdf: status === 'issued' && !inv.pdfAttachmentId,
+    ...noteFacts(inv),
+    creditSettledHalalas: creditSettled(inv),
   };
 }
 
@@ -782,7 +814,7 @@ export async function invoiceDocument(req: AuthedRequest, id: string): Promise<s
 <p>${inv.externalNumber ? `رقم الفاتورة في البرنامج: ${escapeHtml(inv.externalNumber)} · ` : ''}${inv.number ? `مرجع النظام: ${escapeHtml(inv.number)} · ` : ''}تاريخ الإصدار: ${d(inv.issueDateTime)} · تاريخ التوريد: ${d(inv.supplyDate)} · تاريخ الاستحقاق: ${d(inv.dueDate)}</p></div>
 <p>${inv.source === 'contract' && inv.periodFrom && inv.periodTo ? `الفترة: ${d(inv.periodFrom)} – ${d(inv.periodTo)} · ` : ''}${inv.sourceNumber || inv.sourceRef?.number ? `المصدر: ${escapeHtml(inv.sourceAr ?? '')} ${escapeHtml(inv.sourceNumber ?? inv.sourceRef?.number ?? '')} · ` : ''}العميل: <strong>${escapeHtml(inv.customer?.legalNameAr ?? inv.customer?.nameAr ?? '')}</strong>${inv.customer?.vatNumber ? ` · الرقم الضريبي ${escapeHtml(inv.customer.vatNumber)}` : ''}${inv.customer?.nationalAddress ? ` · ${escapeHtml(inv.customer.nationalAddress)}` : ''}</p>
 <table><thead><tr><th>${label('رمز المنتج', 'Product code')}</th><th>${label('الوصف', 'Description')}</th><th>${label('الوحدة', 'Unit')}</th><th>${label('الكمية', 'Quantity')}</th><th>${label('سعر الوحدة', 'Unit price')}</th><th>${label('المبلغ الخاضع للضريبة', 'Taxable amount')}</th><th>${label('نسبة الضريبة', 'VAT rate')}</th><th>${label('مبلغ الضريبة', 'VAT amount')}</th><th>${label('الإجمالي شامل الضريبة', 'Total incl. VAT')}</th></tr></thead><tbody>${rows}</tbody></table>
-<p>${label('الإجمالي قبل الضريبة', 'Total excl. VAT')}: <strong>${sar(inv.subtotalHalalas)}</strong> · ${label('مجموع ضريبة القيمة المضافة', 'Total VAT')}: <strong>${sar(inv.vatTotalHalalas)}</strong> · ${label('الإجمالي المستحق', 'Total amount due')}: <strong>${sar(inv.totalHalalas)}</strong>${inv.status === 'issued' ? ` · المحصَّل: ${sar(inv.collectedHalalas)} · المتبقي: ${sar(inv.remainingHalalas)}` : ''}</p>
+<p>${label('الإجمالي قبل الضريبة', 'Total excl. VAT')}: <strong>${sar(inv.subtotalHalalas)}</strong> · ${label('مجموع ضريبة القيمة المضافة', 'Total VAT')}: <strong>${sar(inv.vatTotalHalalas)}</strong> · ${label('الإجمالي المستحق', 'Total amount due')}: <strong>${sar(inv.totalHalalas)}</strong>${inv.status === 'issued' ? ` · المحصَّل: ${sar(inv.collectedHalalas)}${creditSettled(inv) ? ` · المسوّى بإشعار دائن: ${sar(creditSettled(inv))}` : ''} · المتبقي: ${sar(inv.remainingHalalas)}` : ''}</p>
 <p style="font-size:12px;color:#555">${inv.zatca?.uuid ? `UUID: ${escapeHtml(inv.zatca.uuid)} · التسلسل ${inv.zatca.sequence ?? ''} · ` : ''}جهة الإصدار: ${escapeHtml(inv.issuerAr)} · حالة الربط مع «فاتورة» تخص البرنامج المحاسبي في هذه المرحلة</p>`;
   return htmlDocument(body, inv.number ?? 'مسودة فاتورة');
 }

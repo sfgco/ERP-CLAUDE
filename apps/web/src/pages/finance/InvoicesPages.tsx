@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { COLLECTION_STATES, INVOICE_READY_KINDS, INVOICE_SOURCES, PRICE_UNITS, PRICE_UNIT_AR, type PriceUnit } from '@eayni/shared';
+import { COLLECTION_STATES, INVOICE_NOTE_STATES, INVOICE_READY_KINDS, INVOICE_SOURCES, PRICE_UNITS, PRICE_UNIT_AR, type PriceUnit } from '@eayni/shared';
 import { get, patch, post, type Paged } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { localInputToIso } from '@/lib/dates';
@@ -68,6 +68,15 @@ interface InvoiceListRow extends Totals {
   docTypeAr?: string;
   /** «بلا ملف البرنامج»: issued without the program's PDF (walk point 3). */
   missingPdf?: boolean;
+  /** Walk point 2: credit notes and customer credit settled on the invoice — total = collected + this + remaining. */
+  creditSettledHalalas?: number;
+  /** Walk point 1: a note's state and its original invoice. */
+  noteState?: (typeof INVOICE_NOTE_STATES)[number];
+  noteStateAr?: string;
+  originalInvoiceId?: string;
+  originalNumber?: string;
+  originalExternalNumber?: string;
+  noteReason?: string;
 }
 interface InvoiceFile extends InvoiceListRow {
   kind: string;
@@ -138,7 +147,8 @@ export function SalesInvoicesRedirect() {
 
 // ---- «الفواتير الصادرة» ------------------------------------------------------------------------------------------
 const DRILL: DrillKey[] = ['issuedFrom', 'issuedTo', 'unpaid', 'ownerUserId', 'serviceType'];
-const TABS = ['issued', 'draft', 'discarded'] as const;
+const TABS = ['issued', 'draft', 'discarded', 'notes'] as const;
+const NOTE_TONE = { awaiting: 'amber', approved: 'blue', rejected: 'red', issued: 'green', discarded: 'slate' } as const;
 
 export function FinInvoicesPage() {
   const { t } = useTranslation();
@@ -157,11 +167,14 @@ export function FinInvoicesPage() {
   const drill = useDrill(DRILL);
   const params = {
     ...drill,
-    status: tab === 'issued' ? undefined : tab,
+    status: tab === 'issued' || tab === 'notes' ? undefined : tab,
+    // «الإشعارات الدائنة والمدينة» (walk point 1): both kinds unless one is picked, in every state unless one is picked.
+    docType: tab === 'notes' ? val('docType') || 'note' : undefined,
+    noteState: tab === 'notes' ? val('noteState') || undefined : undefined,
     collectionState: tab === 'issued' ? val('collectionState') || undefined : undefined,
     overdue: tab === 'issued' && val('overdue') === 'true' ? 'true' : undefined,
     missingPdf: tab === 'issued' && val('missingPdf') === 'true' ? 'true' : undefined,
-    source: val('source') || undefined,
+    source: tab === 'notes' ? undefined : val('source') || undefined,
     customerId: val('customerId') || undefined,
     salesOrderId: val('salesOrderId') || undefined,
     contractId: val('contractId') || undefined,
@@ -201,14 +214,32 @@ export function FinInvoicesPage() {
       <DrillBanner keys={DRILL} />
       <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Input value={val('q')} onChange={(e) => set('q', e.target.value)} placeholder={t('fin.inv.searchPlaceholder')} aria-label={t('actions.search')} />
-        <Select value={val('source')} onChange={(e) => set('source', e.target.value)} aria-label={t('fin.inv.source')}>
-          <option value="">{t('fin.inv.allSources')}</option>
-          {INVOICE_SOURCES.map((s) => (
-            <option key={s} value={s}>
-              {t(`fin.inv.sources.${s}`)}
-            </option>
-          ))}
-        </Select>
+        {tab === 'notes' ? (
+          <>
+            <Select value={val('docType')} onChange={(e) => set('docType', e.target.value)} aria-label={t('fin.note.type')}>
+              <option value="">{t('fin.inv.notes.allTypes')}</option>
+              <option value="credit_note">{t('fin.note.newCredit')}</option>
+              <option value="debit_note">{t('fin.note.newDebit')}</option>
+            </Select>
+            <Select value={val('noteState')} onChange={(e) => set('noteState', e.target.value)} aria-label={t('common.status')}>
+              <option value="">{t('fin.inv.notes.allStates')}</option>
+              {(['draft', ...INVOICE_NOTE_STATES] as const).map((s) => (
+                <option key={s} value={s}>
+                  {t(`fin.inv.notes.states.${s}`)}
+                </option>
+              ))}
+            </Select>
+          </>
+        ) : (
+          <Select value={val('source')} onChange={(e) => set('source', e.target.value)} aria-label={t('fin.inv.source')}>
+            <option value="">{t('fin.inv.allSources')}</option>
+            {INVOICE_SOURCES.map((s) => (
+              <option key={s} value={s}>
+                {t(`fin.inv.sources.${s}`)}
+              </option>
+            ))}
+          </Select>
+        )}
         {tab === 'issued' && (
           <>
             <Select value={val('collectionState')} onChange={(e) => set('collectionState', e.target.value)} aria-label={t('common.status')}>
@@ -237,6 +268,8 @@ export function FinInvoicesPage() {
           <Spinner />
         ) : !list.data?.items.length ? (
           <EmptyState title={t(`fin.inv.empty.${tab}`)} hint={finance ? undefined : t('fin.inv.emptyHint')} />
+        ) : tab === 'notes' ? (
+          <NotesTable rows={list.data.items} />
         ) : (
           <Table
             head={[
@@ -247,7 +280,7 @@ export function FinInvoicesPage() {
               tab === 'issued' ? t('fin.inv.issueDate') : t('fin.inv.preparedAt'),
               t('fin.inv.dueDate'),
               t('fin.inv.total'),
-              ...(tab === 'issued' ? [t('fin.inv.collected'), t('fin.inv.remaining')] : []),
+              ...(tab === 'issued' ? [t('fin.inv.collected'), t('fin.inv.creditSettled'), t('fin.inv.remaining')] : []),
               t('common.status'),
               t('common.actions'),
             ]}
@@ -262,6 +295,11 @@ export function FinInvoicesPage() {
                 <Td className="tabular">{inv.externalNumber ?? '—'}</Td>
                 <Td className="font-medium">{customerOf(inv)}</Td>
                 <Td className="text-xs">
+                  {(inv.docType ?? 'invoice') !== 'invoice' && (
+                    <span className="block font-medium text-slate-800">
+                      {inv.docTypeAr} — {t('fin.inbox.onInvoice', { number: inv.originalExternalNumber ?? inv.originalNumber ?? '' })}
+                    </span>
+                  )}
                   {inv.sourceAr}
                   {inv.sourceNumber ? ` ${inv.sourceNumber}` : ''}
                   {inv.periodFrom && inv.periodTo && (
@@ -281,6 +319,7 @@ export function FinInvoicesPage() {
                     <Td>
                       <Money halalas={inv.collectedHalalas} />
                     </Td>
+                    <Td>{inv.creditSettledHalalas ? <Money halalas={inv.creditSettledHalalas} /> : '—'}</Td>
                     <Td>
                       <Money halalas={inv.remainingHalalas} />
                     </Td>
@@ -320,6 +359,44 @@ export function FinInvoicesPage() {
       </Card>
       {otherOpen && <OtherDraftDialog onClose={() => setOtherOpen(false)} />}
     </>
+  );
+}
+
+/** «الإشعارات الدائنة والمدينة» (walk point 1): every note with its state, its original invoice and its reason. */
+function NotesTable({ rows }: { rows: InvoiceListRow[] }) {
+  const { t } = useTranslation();
+  const { formatDate } = usePrefs();
+  return (
+    <Table head={[t('fin.inv.number'), t('fin.inv.externalNumber'), t('fin.note.type'), t('fin.note.original'), t('fin.inv.customer'), t('fin.note.reason'), t('fin.inv.notes.date'), t('fin.inv.total'), t('common.status')]}>
+      {rows.map((n) => (
+        <tr key={n._id} className="hover:bg-slate-50">
+          <Td className="tabular text-xs">
+            <Link className="text-brand-700 hover:underline" to={`/finance/invoices/${n._id}`}>
+              {n.number ?? t('fin.inv.noNumberYet')}
+            </Link>
+          </Td>
+          <Td className="tabular">{n.externalNumber ?? '—'}</Td>
+          <Td>{n.docTypeAr}</Td>
+          <Td className="tabular text-xs">
+            {n.originalInvoiceId ? (
+              <Link className="text-brand-700 hover:underline" to={`/finance/invoices/${n.originalInvoiceId}`}>
+                {n.originalExternalNumber ?? n.originalNumber}
+                {n.originalNumber && n.originalExternalNumber ? <span className="block text-slate-500">{n.originalNumber}</span> : null}
+              </Link>
+            ) : (
+              '—'
+            )}
+          </Td>
+          <Td className="font-medium">{customerOf(n)}</Td>
+          <Td className="text-xs">{n.noteReason ?? ''}</Td>
+          <Td className="tabular">{formatDate(n.issueDateTime ?? n.createdAt)}</Td>
+          <Td>
+            <Money halalas={n.totalHalalas} />
+          </Td>
+          <Td>{n.noteState && <Badge tone={NOTE_TONE[n.noteState]}>{n.noteStateAr}</Badge>}</Td>
+        </tr>
+      ))}
+    </Table>
   );
 }
 
@@ -456,6 +533,12 @@ export function FinInvoicePage() {
                 <Row label={t('fin.inv.collected')}>
                   <Money halalas={inv.collectedHalalas} />
                 </Row>
+                {!!inv.creditSettledHalalas && (
+                  <Row label={t('fin.inv.creditSettled')}>
+                    <Money halalas={inv.creditSettledHalalas} />
+                    <span className="block text-xs text-slate-500">{t('fin.inv.creditSettledBy', { notes: [...new Set((inv.adjustments ?? []).map((a) => a.noteNumber).filter(Boolean))].join(' · ') })}</span>
+                  </Row>
+                )}
                 <Row label={t('fin.inv.remaining')}>
                   <Money halalas={inv.remainingHalalas} />
                 </Row>

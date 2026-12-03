@@ -328,6 +328,13 @@ export const listInvoicesQuerySchema = paginationSchema.extend({
   /** Finance phase 2 (F5): drafts and discarded drafts are listed only when asked for; the default is issued invoices. */
   status: z.enum(['draft', 'issued', 'discarded']).optional(),
   source: z.enum(['order', 'contract', 'scrap', 'initiative', 'other']).optional(),
+  /**
+   * F7 walk point 1: «الإشعارات الدائنة والمدينة» — `note` is both kinds; `noteState` (Finance) narrows them to one state
+   * of `INVOICE_NOTE_STATES`, or `draft` for every draft. Without `docType` a list is invoices, and Finance's drafts
+   * tabs show note drafts too.
+   */
+  docType: z.enum(['invoice', 'note', 'credit_note', 'debit_note']).optional(),
+  noteState: z.enum(['draft', 'awaiting', 'approved', 'rejected', 'issued', 'discarded']).optional(),
   /** «بلا ملف البرنامج» (walk point 3): issued invoices whose program PDF is not attached yet. */
   missingPdf: z.coerce.boolean().optional(),
 });

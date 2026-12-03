@@ -413,3 +413,29 @@ The sample adds `PRG-SEED-0007` … `0009`, a credit note `PRG-SEED-CN01` and a 
 
 No sample user's role changed and no grant was added: notes use `finance.invoices`, the refund file uses the Finance case rights of phase 1.
 
+### F7 — fixes from the owner's walk (2026-12-03)
+
+1. **«الإشعارات الدائنة والمدينة»** — abdulaziz or shahad → «الفواتير الصادرة» → the fourth tab. It lists every credit and debit note with its number, the program's number, its type, its original invoice (a link), customer, reason, date, amount and state: «مسودة بانتظار الاعتماد», «مسودة معتمدة — بانتظار الإصدار», «مسودة مرفوضة», «صادر» or «مستبعد». A note's draft waits for a Finance manager from the moment it is saved, so «مسودة» is the first three; the state filter has «كل المسودات» for them together. Filter by type (دائن / مدين) and by state. A note's draft also shows under «المسودات», marked «إشعار دائن — على PRG-…», and a discarded one under «المسودات المستبعدة». Sales reads issued notes only. [FIN §7 ب; Q7]
+2. **«بانتظار اعتمادك»** — abdulaziz → «الوارد للمالية»: the notes waiting for him sit beside the «أخرى» drafts, as «إشعار دائن — على PRG-SEED-0007» with reason, amount and preparer. A note he prepared himself is not listed (another manager decides it). [FIN §12; Q7]
+3. **Credit settled is shown** — on `PRG-SEED-0009` (INV-2026-00012), after `CRN-2026-00001` was set against it:
+   - the list and the invoice file show «المحصَّل» 0.00, «المسوّى بإشعار دائن» 20,000.00 («منه بإشعار دائن CRN-… — ليس تحصيلًا نقديًا») and «المتبقي» 49,000.00, so total = collected + settled by credit + remaining and «محصل جزئياً» matches the numbers;
+   - the same line is on the internal copy;
+   - the statement shows «منه بإشعار دائن …» under the invoice's reference, and its total is in `creditSettledHalalas`;
+   - the Excel register has the columns «المسوّى بإشعار دائن» and «الإشعارات الدائنة». [FIN §7 أ، ب]
+4. **Permission before the body** — `POST /finance/receipts/other` checks the Finance role before validating: 403 outside Finance, never 400. [FIN §12]
+5. The F7 tests and sample issue every note with the program's PDF (the F5 rule).
+
+| Route | What |
+|---|---|
+| `GET /finance/invoices?docType=note|credit_note|debit_note&noteState=…` | the notes tab; each row carries `noteState`, `noteStateAr`, `originalInvoiceId`, `originalExternalNumber` |
+| `GET /finance/invoices?status=draft|discarded` | Finance's drafts tabs now include the notes' drafts |
+| `GET /finance/invoices`, `GET /finance/invoices/:id` | `creditSettledHalalas` on every invoice |
+| `GET /finance/statement` | `creditSettledHalalas` and `creditNotes` on an invoice row; `creditSettledHalalas` in the totals |
+| `GET /finance/inbox/meta` | `invoiceApprovals[]` now holds the notes too: `kind` `credit_note|debit_note`, `original`, `originalId` |
+
+| Shared file | Why |
+|---|---|
+| `packages/shared/src/schemas/financeRevenue.ts` | `INVOICE_NOTE_STATES`, their Arabic names and `invoiceNoteState()` |
+| `packages/shared/src/schemas/salesPricing.ts` | `docType` (with `note`) and `noteState` on the invoice list query |
+| `apps/web/src/locales/ar/common.json` | `fin.inv.tabs.notes`, `fin.inv.notes.*`, `fin.inv.creditSettled*`, `fin.rct.statement.settledByCredit` |
+

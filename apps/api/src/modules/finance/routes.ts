@@ -152,7 +152,7 @@ r.post('/receipts', ...authed, receipts.financeOnly, validate(finReceiptInputSch
 r.get('/receipts/customers', ...authed, validate(z.object({ q: z.string().trim().max(120).default('') }), 'query'), json((req) => receipts.invoicedCustomers(req, String(req.query.q ?? ''))));
 r.get('/receipts/open-invoices', ...authed, validate(z.object({ customerId: objectIdSchema }), 'query'), json((req) => receipts.openInvoices(req, String(req.query.customerId))));
 // F7 [DECISIONS §30 Q9]: money without an invoice — grants, donations, initiative revenue — and the revenue register.
-r.post('/receipts/other', ...authed, validate(finOtherReceiptInputSchema), json((req) => receipts.recordOtherReceipt(req, req.body), 201));
+r.post('/receipts/other', ...authed, receipts.financeOnly, validate(finOtherReceiptInputSchema), json((req) => receipts.recordOtherReceipt(req, req.body), 201));
 r.get('/receipts/other-targets', ...authed, json((req) => receipts.otherReceiptTargets(req)));
 r.get('/revenue', ...authed, validate(finRevenueQuerySchema, 'query'), json((req) => revenue.listRevenue(req, req.query as never)));
 r.get('/receipts/:id', ...authed, json((req) => receipts.getReceipt(req, req.params.id)));
