@@ -1008,3 +1008,36 @@ The owner walked `finance-f8` on localhost:5230 (`docs/FINANCE.md`). Validations
 7. **Walk sample.** «جاهز للفوترة» has a contract visit done and not invoiced, and a finished Operations job with weights on an order.
 
 Merged into `main` fast-forward after CI was green on `finance-f5` … `finance-f8`. The owner's values of phase 2 stay empty and «مؤقت حتى اعتماد المالك» (receivable alert days, default payment terms, ageing buckets, credit-note reasons, the tax category of grants and donations, the seller profile). Procurement (Phase 4) is next.
+
+## 31. Procurement module — plan approval (2026-12-03)
+
+The owner approved `docs/PRC_PLAN.md` with **every recommendation** of its §10 (Q1–Q24) and §11, and answered two questions himself (Q13, Q19). Coverage: `docs/PRC_COVERAGE.md`; demo walk: `docs/PRC.md`; prompt: `docs/prompts/procurement.md`. Built in the worktree `erp-1-procurement` as five stacked slices (`procurement-p1` → `procurement-p5`, each from the previous one), each pushed with CI green; **nothing is merged into `main`** until the owner walks them. The owner's browser is not driven: screens rest on typecheck, lint, the web build and the tests. Values that are still the owner's are marked «مؤقت حتى اعتماد المالك» and stay **empty**; nothing is flagged, late, blocked or alerted on an empty rule. Sample data only: invented suppliers, numbers and amounts.
+
+| Q | Decision |
+|---|---|
+| Q1 | **Takeover as in Operations and Finance (§28 Q1, §29 Q2):** a Sales request and a Marketing ticket stay their departments' records with their numbers, states and logs; Procurement owns one file per source (`prcCases`, no number and no state of its own) and acts through a port each source exports. |
+| Q2 | **Department managers raise purchase requests**; a delegate the manager named for Finance (§29 Q5) prepares the draft; the manager's sending is the department's approval. The money approval comes once, after the quotes, from Finance. |
+| Q3 | The portal target «المشتريات» opens the purchase-request form, for department managers only (the Finance method); no plain ticket to Procurement. |
+| Q4 | Several items per request (description, quantity, unit), one «نوع الطلب»; the six types of PRC §2, editable. |
+| Q5 | `procurement.quoteRules` (from amount → minimum quotes) **empty** — «مؤقت»; one quote is enough meanwhile and the file says the rule is unset; fewer quotes than a rule = a written justification Finance sees. |
+| Q6 | «عاجل» sorts and is reported, it skips no step; a direct purchase is one quote with a justification, still approved by Finance; small cash purchases stay on Finance's custody; `procurement.directPurchaseCeilingHalalas` **empty** — «مؤقت». |
+| Q7 | Staff prepare, the Procurement manager sends to Finance; Finance approves the recommended quote or another with a reason. The Sales and Marketing stages keep their own rule. |
+| Q8 | Adding a supplier stays Finance's (§29 Q9): Procurement types a proposed supplier and files «طلب إضافة مورد»; the recommended supplier must be a party before Finance approves; Procurement keeps its own profile beside the party. |
+| Q9 | Purchase order `PO-YYYY-#####`, an immutable snapshot with versions, the request's number printed as its reference; **one order per request**. |
+| Q10 | RFQs and orders are composed here, sent from the employee's mail and marked «أُرسلت خارج النظام»; every send logged. |
+| Q11 | Procurement records a receipt, the requesting department confirms it, the Operations desk records registry containers; over-receipt refused while the tolerance is empty — «مؤقت». |
+| Q12 | A return is a row with reason, document and photos; it lowers the accepted quantity and the match; Finance is notified. Reasons list «مؤقت». |
+| Q13 | **Owner's answer: the cooperative sometimes pays a supplier before the goods arrive.** Option (a) stands: a payment with no accepted receipt is refused unless Finance records the exception with its reason, labelled **«دفعة مقدمة للمورد»**, shown on the order and on Finance's review page, and matched later against the receipts and the invoice. Sending an unmatched invoice needs Procurement's reason; the tolerance is empty (exact). |
+| Q14 | **The supplier invoice stays a FIN §3 request** (`FRQ-…`), raised by Procurement from the order with the receipt reports and carrying the order's reference (`purchaseRef`); existing requests are linked to their order (same supplier only), never re-created; departments keep raising «فاتورة مورد» for what did not pass through Procurement. |
+| Q15 | An invoice matching an approved order is approved by Finance again (the first approval is the commitment, the second the payment) until the authority matrix has values. |
+| Q16 | Supplier evaluation: computed facts plus an optional rating per finished order on a criteria list — «الالتزام بالموعد، الجودة والمطابقة، السعر، التجاوب» «مؤقت»; no score, ranking or block. |
+| Q17 | Alert days before the expected date, stage targets and quote-expiry days **empty** — «مؤقت»; the overdue notice after the expected date needs no value. |
+| Q18 | The Operations desk receives registry containers against the order; one transaction writes both sides; container-sale lines are not registered; a receipt with no order stays possible for the Operations manager with a reason; other equipment is an event only. |
+| Q19 | **Owner's answer: the headcount is not known yet.** `procurement.sod.buyerMayReceive` ships **on** — «مؤقت حتى اعتماد المالك». |
+| Q20 | Labels as plan §4.1: «مسودة», «جديد», «قيد المراجعة» before Finance; no «مغلق»; «متأخر» computed. |
+| Q21 | The six KPIs as plan §7.10; targets empty — «مؤقت». |
+| Q22 | The seven reports of plan §7.11. |
+| Q23 | Existing data adopted once, nothing invented: Marketing's quotes become store rows as they are; Sales quote files become quotes marked «مُسجَّل قبل وحدة المشتريات — بلا قيمة»; past container receipts stay Operations' rows. |
+| Q24 | `procurement.orderRequiredAboveHalalas` **empty** — «مؤقت»; when set, Finance's review flags «بدون أمر شراء». |
+
+**Plan §11, all accepted** — other departments' folders are touched through ports and small changes, each listed per slice; the Procurement seat becomes the implied roles `procurement_staff` / `procurement_manager` (same people as today); a Sales request's Finance row carries the recommended quote's total from P2; either «محضر الاستلام» or «فاتورة المورد» is accepted on a receipt; Finance gains `purchaseRef` and the source type `prc_request`; Operations' receipt without an order stays for the manager; `seedProcurement.ts` joins the department's files.
