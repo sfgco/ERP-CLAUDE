@@ -41,6 +41,7 @@ import {
   anyInvoices,
   collectedInvoiceFacts,
   invoiceFacts,
+  revenueFacts,
   invoiceListFilter,
 } from '../finance/invoices.service';
 import { spentFacts } from '../finance/share';
@@ -407,7 +408,8 @@ export async function salesKpis(
           serviceType: q.serviceType,
         })
       : null;
-  const revenue = facts ? facts.reduce((a, f) => a + (f.subtotalHalalas ?? 0), 0) : null;
+  // One revenue function for Finance and Sales (DECISIONS §30 Q4): before VAT, by issue date.
+  const revenue = facts && invEff ? (await revenueFacts(req, invEff, { issuedFrom: days.from, issuedTo: days.to, ownerUserId: userId, serviceType: q.serviceType })).revenueHalalas : null;
   const byMaterial = new Map<string, { itemId: string | null; nameAr: string; kg: number; amount: number }>();
   if (facts)
     for (const f of facts)

@@ -2,7 +2,7 @@ import { Types } from 'mongoose';
 import { COLLECTION_STATE_AR } from '@eayni/shared';
 import { FinCase } from './cases.model';
 import { syncCases } from './cases.service';
-import { Invoice } from './invoices.model';
+import { ISSUED, Invoice } from './invoices.model';
 import { HR_SOURCES, PAID_EXPR } from './payments.service';
 
 /**
@@ -11,7 +11,7 @@ import { HR_SOURCES, PAID_EXPR } from './payments.service';
  * record stay in Finance. Called by `modules/cs` only, after its policy check.
  */
 export async function lastInvoiceForShare(customerId: unknown) {
-  const i = await Invoice.findOne({ customerId, deletedAt: null }).sort({ issueDateTime: -1 }).lean();
+  const i = await Invoice.findOne({ customerId, deletedAt: null, ...ISSUED, docType: { $nin: ['credit_note', 'debit_note'] } }).sort({ issueDateTime: -1 }).lean();
   if (!i) return null;
   return {
     _id: String(i._id),
@@ -27,7 +27,7 @@ export async function lastInvoiceForShare(customerId: unknown) {
 }
 /** The issued invoice file — only for a caller the policy allows (`invoice_file`). */
 export async function invoiceFileForShare(customerId: unknown, invoiceId: string): Promise<{ attachmentIds: string[]; number: string } | null> {
-  const i = await Invoice.findOne({ _id: invoiceId, customerId, deletedAt: null }).select('number pdfAttachmentId').lean();
+  const i = await Invoice.findOne({ _id: invoiceId, customerId, deletedAt: null, ...ISSUED }).select('number pdfAttachmentId').lean();
   return i ? { number: i.number, attachmentIds: i.pdfAttachmentId ? [String(i.pdfAttachmentId)] : [] } : null;
 }
 
@@ -36,7 +36,7 @@ export async function invoiceActivity(customerIds: readonly unknown[]): Promise<
   if (!customerIds.length) return [];
   // `aggregate` does not cast like `find`: the ids must be ObjectIds.
   customerIds = customerIds.map((id) => new Types.ObjectId(String(id)));
-  const rows = await Invoice.aggregate<{ _id: unknown; at: Date }>([{ $match: { customerId: { $in: customerIds }, deletedAt: null } }, { $group: { _id: '$customerId', at: { $max: '$issueDateTime' } } }]);
+  const rows = await Invoice.aggregate<{ _id: unknown; at: Date }>([{ $match: { customerId: { $in: customerIds }, deletedAt: null, ...ISSUED } }, { $group: { _id: '$customerId', at: { $max: '$issueDateTime' } } }]);
   return rows.map((r) => ({ customerId: String(r._id), at: r.at, kind: 'invoice' as const }));
 }
 

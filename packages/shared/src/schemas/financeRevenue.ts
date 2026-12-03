@@ -1,0 +1,149 @@
+import { z } from 'zod';
+import { emailSchema, objectIdSchema } from './common';
+import { INVOICE_KINDS, PRICE_UNITS } from './salesPricing';
+
+/**
+ * Finance, phase 2 — revenue, collection and customer invoices [FIN §7, §9, §10, §13; DECISIONS §30]. The current
+ * accounting program, integrated with Fatoora, stays the issuer of tax invoices (Q1): this system prepares the invoice
+ * from its source on the one `invoices` record, Finance issues it in the program and records the program's number and
+ * PDF here. Money is integer halalas; every value the owner has not given is an empty setting.
+ */
+
+// ---- The invoice record (F5) -------------------------------------------------------------------------------------
+/** A draft has no `INV` number and no ZATCA sequence; both are given at issue (Q2). A discarded draft stays, numberless. */
+export const INVOICE_STATUSES = ['draft', 'issued', 'discarded'] as const;
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+export const INVOICE_STATUS_AR: Record<InvoiceStatus, string> = { draft: 'مسودة فاتورة', issued: 'صادرة', discarded: 'مسودة مستبعدة' };
+/** Who issued the tax invoice: the current program today (Q1 option a), this system once phase 3 makes it the issuer. */
+export const INVOICE_ISSUERS = ['external_program', 'this_system'] as const;
+export type InvoiceIssuer = (typeof INVOICE_ISSUERS)[number];
+export const INVOICE_ISSUER_AR: Record<InvoiceIssuer, string> = { external_program: 'البرنامج المحاسبي', this_system: 'هذا النظام' };
+/** FIN §7 ب «إشعارات دائنة ومدينة» — credit and debit notes live on the same collection (F7). */
+export const INVOICE_DOC_TYPES = ['invoice', 'credit_note', 'debit_note'] as const;
+export type InvoiceDocType = (typeof INVOICE_DOC_TYPES)[number];
+export const INVOICE_DOC_TYPE_AR: Record<InvoiceDocType, string> = { invoice: 'فاتورة', credit_note: 'إشعار دائن', debit_note: 'إشعار مدين' };
+/** What an invoice is prepared from (Q3). «أخرى» needs a reason and the Finance manager's approval before issue. */
+export const INVOICE_SOURCES = ['order', 'contract', 'scrap', 'initiative', 'other'] as const;
+export type InvoiceSource = (typeof INVOICE_SOURCES)[number];
+export const INVOICE_SOURCE_AR: Record<InvoiceSource, string> = { order: 'أمر بيع', contract: 'عقد', scrap: 'سكراب', initiative: 'إيراد مبادرة', other: 'أخرى' };
+
+const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'التاريخ بصيغة YYYY-MM-DD');
+const text = (max: number) => z.string().trim().max(max);
+/** A quantity in its unit; tons carry up to three decimals so a weighed kilogram is never rounded away. */
+const quantity = z
+  .number()
+  .min(0)
+  .refine((n) => Math.abs(n * 1000 - Math.round(n * 1000)) < 1e-6, 'الكمية بثلاث خانات عشرية على الأكثر');
+
+/** One line of a draft [FIN §7 ب «الوصف، الكمية، سعر الوحدة»; DECISIONS §30 Q10 — the unit is required on every line]. */
+export const invoiceDraftLineSchema = z
+  .object({
+    itemId: objectIdSchema.optional(),
+    productCode: text(40).optional(),
+    descriptionAr: text(300).min(1, 'الوصف مطلوب'),
+    unit: z.enum(PRICE_UNITS, { errorMap: () => ({ message: 'الوحدة مطلوبة' }) }),
+    quantity,
+    unitPriceHalalas: z.number().int().min(0),
+    vatRateBp: z.number().int().min(0).max(10_000).optional(),
+    /** The operations job whose weights gave this quantity (F5 — the «جاهز للفوترة» join). */
+    opsJobId: objectIdSchema.optional(),
+  })
+  .strict();
+export type InvoiceDraftLine = z.infer<typeof invoiceDraftLineSchema>;
+
+/** A draft prepared from its source [Q3]: the source decides the customer, the lines and what may still be invoiced. */
+export const invoiceDraftInputSchema = z
+  .object({
+    source: z.enum(['order', 'contract', 'initiative', 'other']),
+    salesOrderId: objectIdSchema.optional(),
+    contractId: objectIdSchema.optional(),
+    periodFrom: dateOnly.optional(),
+    periodTo: dateOnly.optional(),
+    scheduleEntryIds: z.array(objectIdSchema).max(500).optional(),
+    /** Use the weights Operations recorded for this job (an order's or a request's completed job). */
+    opsJobId: objectIdSchema.optional(),
+    /** An approved initiative revenue entry (Sustainability's record of the figure). */
+    initiativeRevenueId: objectIdSchema.optional(),
+    /** «أخرى»: whom the invoice is for, and why it has no source. */
+    customerId: objectIdSchema.optional(),
+    partyId: objectIdSchema.optional(),
+    otherReason: text(500).optional(),
+    kind: z.enum(INVOICE_KINDS).default('tax'),
+    dueDate: dateOnly.optional(),
+    supplyDate: dateOnly.optional(),
+    lines: z.array(invoiceDraftLineSchema).min(1).max(200).optional(),
+    notes: text(1000).optional(),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    if (v.source === 'order' && !v.salesOrderId) ctx.addIssue({ code: 'custom', path: ['salesOrderId'], message: 'حدّد أمر البيع' });
+    if (v.source === 'contract' && !v.contractId) ctx.addIssue({ code: 'custom', path: ['contractId'], message: 'حدّد العقد' });
+    if (v.source === 'contract' && !v.scheduleEntryIds?.length && !(v.periodFrom && v.periodTo)) ctx.addIssue({ code: 'custom', path: ['periodFrom'], message: 'حدّد الفترة أو المواعيد المنفَّذة المراد فوترتها' });
+    if (v.periodFrom && v.periodTo && v.periodFrom > v.periodTo) ctx.addIssue({ code: 'custom', path: ['periodTo'], message: 'نهاية الفترة قبل بدايتها' });
+    if (v.source === 'initiative' && !v.initiativeRevenueId) ctx.addIssue({ code: 'custom', path: ['initiativeRevenueId'], message: 'حدّد إيراد المبادرة المعتمد' });
+    if (v.source === 'other') {
+      // A finished operations job names its customer through its Sales request.
+      if (!v.customerId && !v.partyId && !v.opsJobId) ctx.addIssue({ code: 'custom', path: ['customerId'], message: 'حدّد العميل' });
+      if (!v.otherReason || v.otherReason.length < 3) ctx.addIssue({ code: 'custom', path: ['otherReason'], message: 'اذكر سبب الفوترة دون مصدر' });
+      // A finished operations job with no order or contract brings its weights as lines; otherwise Finance types them.
+      if (!v.lines?.length && !v.opsJobId) ctx.addIssue({ code: 'custom', path: ['lines'], message: 'أدخل بنود الفاتورة' });
+    }
+  });
+export type InvoiceDraftInput = z.infer<typeof invoiceDraftInputSchema>;
+
+/** A draft is edited until it is issued; an issued invoice is never edited (Q2). */
+export const invoiceDraftPatchSchema = z
+  .object({
+    kind: z.enum(INVOICE_KINDS).optional(),
+    dueDate: dateOnly.nullable().optional(),
+    supplyDate: dateOnly.nullable().optional(),
+    lines: z.array(invoiceDraftLineSchema).min(1).max(200).optional(),
+    notes: text(1000).optional(),
+  })
+  .strict();
+export type InvoiceDraftPatch = z.infer<typeof invoiceDraftPatchSchema>;
+
+/** Recording the invoice the program issued: its number, date-time and PDF (Q1, Q10). */
+export const invoiceIssueSchema = z
+  .object({
+    externalNumber: text(60).min(1, 'رقم الفاتورة في البرنامج المحاسبي مطلوب'),
+    issueDateTime: z.string().datetime({ offset: true }),
+    dueDate: dateOnly,
+    pdfAttachmentId: objectIdSchema.optional(),
+    /** Required when the draft's total differs from what the source prefilled. */
+    differenceReason: text(500).optional(),
+  })
+  .strict();
+export type InvoiceIssueInput = z.infer<typeof invoiceIssueSchema>;
+export const invoiceDiscardSchema = z.object({ reason: text(500).min(3, 'اذكر سبب الاستبعاد') }).strict();
+/** «إرسال للعميل» — composed here, «مسوّدة لم تُرسل» with `mailto:` until confirmed (DECISIONS §20 Q5, §30 Q11). */
+export const invoiceSendSchema = z.object({ to: z.array(emailSchema).min(1).max(10), note: text(1000).optional() }).strict();
+export type InvoiceSendInput = z.infer<typeof invoiceSendSchema>;
+
+/** «جاهز للفوترة» — a computed queue over the sources (Q3). */
+export const INVOICE_READY_KINDS = ['order', 'contract', 'ops', 'initiative'] as const;
+export type InvoiceReadyKind = (typeof INVOICE_READY_KINDS)[number];
+export const INVOICE_READY_KIND_AR: Record<InvoiceReadyKind, string> = { order: 'أمر بيع بمتبقٍّ غير مفوتر', contract: 'مواعيد عقد منفَّذة غير مفوترة', ops: 'عملية تشغيلية منفذة بأوزان', initiative: 'إيراد مبادرة معتمد بلا فاتورة' };
+export const invoiceReadyQuerySchema = z.object({ kind: z.enum(INVOICE_READY_KINDS).optional(), q: text(120).optional() }).strict();
+
+/** Phase-2 registers on the export builder, shown on «التقارير المالية» after the nine of phase 1 [FIN §7 ب, §9]. */
+export const FIN_REVENUE_REPORTS = [{ resource: 'fin.invoices.register', labelAr: 'سجل الفواتير الصادرة' }] as const;
+
+/** «طلب فوترة» from Sales on its own order or contract: a notification and a mark, not a record (Q3). */
+export const billingRequestSchema = z.object({ note: text(500).optional() }).strict();
+
+/** «البيانات الرسمية للجمعية» — entered on screen by the Finance manager, empty until then, never in the repository (Q10). */
+export const sellerProfileSchema = z
+  .object({
+    legalNameAr: text(200).optional(),
+    legalNameEn: text(200).optional(),
+    vatNumber: z.string().trim().regex(/^(3\d{13}3)?$/, 'الرقم الضريبي 15 رقماً يبدأ وينتهي بـ 3').optional(),
+    crNumber: text(30).optional(),
+    nationalAddress: text(300).optional(),
+    phone: text(30).optional(),
+    email: z.union([emailSchema, z.literal('')]).optional(),
+    logoAttachmentId: objectIdSchema.optional(),
+  })
+  .strict();
+export type SellerProfile = z.infer<typeof sellerProfileSchema>;
+

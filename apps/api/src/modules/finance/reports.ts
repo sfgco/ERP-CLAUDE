@@ -22,7 +22,7 @@ import { getSetting } from '../../core/settings/service';
 import { FINANCE_ROLES, departmentNames, hasRole, managedDepartmentIds } from './access';
 import { FinCase, type FinCaseDoc } from './cases.model';
 import { syncCases } from './cases.service';
-import { Invoice } from './invoices.model';
+import { ISSUED, Invoice } from './invoices.model';
 import { paidOf, remainingOf } from './ledger';
 import { FinCostCentre } from './requests.model';
 import { FinPayment } from './payments.model';
@@ -135,11 +135,11 @@ const groupRows = (g: Map<string, { count: number; approved: number; paid: numbe
 /** The revenue lines of the phase-0 invoice register per period key — for the monthly and annual summaries. */
 async function revenueBy(keyLength: 7 | 4, f: FinReportFilters) {
   const issued = await Invoice.aggregate<{ _id: string; total: number; count: number }>([
-    { $match: { deletedAt: null, ...(f.from || f.to ? { issueDateTime: { ...(f.from ? { $gte: start(f.from) } : {}), ...(f.to ? { $lte: end(f.to) } : {}) } } : {}) } },
+    { $match: { deletedAt: null, ...ISSUED, docType: { $nin: ['credit_note', 'debit_note'] }, ...(f.from || f.to ? { issueDateTime: { ...(f.from ? { $gte: start(f.from) } : {}), ...(f.to ? { $lte: end(f.to) } : {}) } } : {}) } },
     { $group: { _id: { $substrCP: [{ $dateToString: { date: '$issueDateTime', format: '%Y-%m-%d', timezone: 'Asia/Riyadh' } }, 0, keyLength] }, total: { $sum: '$totalHalalas' }, count: { $sum: 1 } } },
   ]);
   const collected = await Invoice.aggregate<{ _id: string; total: number }>([
-    { $match: { deletedAt: null } },
+    { $match: { deletedAt: null, ...ISSUED } },
     { $unwind: '$payments' },
     { $match: f.from || f.to ? { 'payments.paidAt': { ...(f.from ? { $gte: start(f.from) } : {}), ...(f.to ? { $lte: end(f.to) } : {}) } } : {} },
     { $group: { _id: { $substrCP: [{ $dateToString: { date: '$payments.paidAt', format: '%Y-%m-%d', timezone: 'Asia/Riyadh' } }, 0, keyLength] }, total: { $sum: '$payments.amountHalalas' } } },

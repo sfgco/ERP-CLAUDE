@@ -1,4 +1,4 @@
-# Finance [FIN], phase 1 — demo walk
+# Finance [FIN], phases 1 and 2 — demo walk
 
 Slices (docs/FINANCE_PLAN.md §9, approved in DECISIONS §29): **F1** الطلب المالي من الأقسام، الكشوف المجمعة، المفوضون، سجل الجهات، إعدادات المالية · **F2** مراجعة المالية والاعتماد واستلام المراحل المؤقتة · **F3** المصروفات والمدفوعات والعهد · **F4** الأرشيف ولوحة التحكم والتقارير وملف التصدير. Built on the stacked branches `finance-f1` → `finance-f2` → `finance-f3` → `finance-f4`; walked and approved by the owner on 2026-12-02 and merged into `main` fast-forward (DECISIONS §29).
 
@@ -200,3 +200,72 @@ No sample user's role changed in F3. Two steps of other walks changed and their 
 | `docs/SALES_COVERAGE.md`, `docs/SUS_COVERAGE.md` | the two rows whose figure Finance now feeds |
 
 No sample user's role changed in F4. Grants added through the Finance baseline (never-seeded resources only): `finance.reports`, `finance.archive` and `finance.ledgerExport` for the Finance roles, `exports` for «موظف المالية», `finance.reports` and `finance.archive` for the executive and — department-scoped — for department managers.
+
+---
+
+# Phase 2 — revenue, collection and customer invoices (DECISIONS §30)
+
+Slices (`docs/FINANCE_PHASE2_PLAN.md` §9): **F5** سجل الفواتير الصادرة في المالية · **F6** التحصيل · **F7** الإشعارات الدائنة والمدينة والأموال الأخرى · **F8** التقارير ولوحة التحكم وملف التصدير. Stacked branches `finance-f5` → `finance-f6` → `finance-f7` → `finance-f8`, from `main` after phase 1. **The current accounting program, integrated with Fatoora, stays the issuer of tax invoices (Q1)**: this system prepares the invoice from its source, Finance issues it in the program and records the program's number and PDF here. No signing, XML, QR or submission to ZATCA is built (phase 3). Every value the owner has not given is empty and «مؤقت حتى اعتماد المالك»: «البيانات الرسمية للجمعية», the default payment terms, and the rest named per slice.
+
+Same run command and logins as phase 1. A database seeded before F5 gets the F5 sample on the next `pnpm seed` (it adds only what is missing). The sample adds no seller data and no payment terms: type them in «إعدادات المالية» to see them on the invoice.
+
+## Walk — F5: the invoice register in Finance (about 20 minutes)
+
+1. **Where it lives now** — abdulaziz → «المالية» → «الفواتير الصادرة» `/finance/invoices` and «جاهز للفوترة» `/finance/invoices/ready`. The old address `/sales/invoices` (and the Sales dashboard's drill-downs into it) opens the same page with the same filter. reem (Sales) keeps her «الفواتير والتحصيل» item: it opens the same page, read-only, her own invoices only. [FIN §7; DECISIONS §29 Q21]
+2. **Three tabs** — «الفواتير» (issued: the program's number beside the system's `INV-…`, collection state), «المسودات», «المسودات المستبعدة». The sample has: one issued `PRG-SEED-0001`, sent; a draft on an order the rep asked to invoice; a discarded draft with its reason; three «أخرى» drafts. A draft has **no `INV` number** («بلا رقم (مسودة)»). reem and abdullah see only the first tab; they never see a draft, by the list or by its link. [Q2]
+3. **«جاهز للفوترة»** — shahad: the rows on top are the ones Sales marked «طلب فوترة» (reem's order, amber, with the note and the time). Below: orders with an un-invoiced remainder (the Sales sample's half-invoiced order among them), contract entries «تم» not invoiced, approved initiative revenue without an invoice, and — when Operations finished a Sales job with weights and no order or contract — the job itself. A row with a draft shows «المسودة». Filter by kind; search by number or customer. Scrap is not here yet: its direction (sale or purchase) comes with F7 (Q8). [Q3]
+4. **Prepare a draft** — on the untouched order row «إعداد مسودة»: the invoice file opens as a draft, lines and customer from the order, nothing typed. The **unit is required on every line** (طن، كجم، قطعة، زيارة…); a quantity in tons keeps three decimals. Change a quantity and «حفظ المسودة»: the totals follow; the source's own total stays shown under «إجمالي المصدر المعبَّأ». On an order whose Operations job recorded weights, the per-weight lines take the job's kilograms (1,250 kg = 1.25 t), and any weighed material with no price item is listed «أوزان بلا بند في قائمة الأسعار». [Q3, Q10]
+5. **Issue** — «تسجيل الإصدار»: type the number the program gave, its date and time, the due date, and upload the program's PDF. If the lines differ from the source, the reason is required. The invoice now has its `INV-…` and its sequence (given now, so they never have gaps), the seller data frozen as it was, and the order shows «مفوتر». The same program number twice is refused; a second draft on the same remainder is refused at issue («يتجاوز المتبقي غير المفوتر…»); the same job's weights are invoiced once. An issued invoice has no edit or discard: correcting it is a credit or debit note (F7). [Q1, Q2]
+6. **Discard** — on a draft, «استبعاد المسودة» needs a reason; the draft moves to «المسودات المستبعدة», keeps its reason and never gets a number. [Q2]
+7. **«أخرى»** — «فاتورة «أخرى»» on the list: pick a customer from the party master, give the reason and the lines. The draft waits for the Finance manager: shahad cannot issue it or approve it; abdulaziz «اعتماد «أخرى»» approves, or rejects with a reason (required). The manager cannot approve a «أخرى» he prepared himself. Editing the lines after approval asks for approval again. The sample has one awaiting, one approved (issue it), one rejected. [Q3; FIN §12]
+8. **The internal copy** — «النسخة الداخلية» prints the issued invoice marked «نسخة داخلية — الفاتورة الأصلية صادرة من البرنامج المحاسبي», with the unit and the VAT rate on every line (no fixed «15%» in the header), Arabic and English labels, and the seller block. A draft prints «مسودة فاتورة — ليست فاتورة ولا تُرسل للعميل». «إعدادات المالية» → «البيانات الرسمية للجمعية» (abdulaziz only): fill it and issue a new invoice; the earlier invoices keep what they had. [Q10]
+9. **Send** — on `PRG-SEED-0001` «إرسال للعميل»: the e-mail is composed with the program's PDF attached and kept as «مسوّدة لم تُرسل»; «فتح في البريد» opens it in the mail program. The send log shows to whom and when. An invoice recorded without the program's PDF has no «إرسال». [Q11]
+10. **Sales «طلب فوترة»** — reem opens an approved quote whose order is not fully invoiced → «طلب فوترة»; or a contract with a done entry → «طلب فوترة». shahad and abdulaziz get the notice «طلب فوترة من المبيعات», and the row goes to the top of «جاهز للفوترة». Another rep cannot mark someone else's order. [Q3]
+11. **Excel register** — «سجل الفواتير (Excel)» on the list, or «التقارير المالية» → «سجل الفواتير الصادرة» (after the nine reports): the program's number, the system's reference, customer and its VAT number, source, amounts, collection; by issue date (the page's two dates). Finance only. [FIN §7 ب]
+12. **One revenue figure** — «لوحة التحكم المالية» → «إجمالي الإيرادات» is the issued invoices of the period **before VAT** (it counted VAT before F5), and it equals the Sales KPI «الإيرادات» for the same month. A draft counts nowhere: not in the card, the KPI, Customer Service's «آخر فاتورة» or the reports. [Q4]
+
+## What F5 does not do
+- The collection is still recorded on the invoice as in phase 0; the receipts ledger «سندات القبض» with required proof, the statement of account and ageing are F6.
+- Credit and debit notes, scrap in both directions, grants and donations are F7; the revenue reports and the card's drill-down are F8.
+- No pro-forma is printed for the customer (Q1 b was not chosen); the customer receives the program's PDF.
+
+## API notes — F5 (`/api/v1/finance/invoices`)
+
+| Route | What |
+|---|---|
+| `GET /ready?kind=order|contract|ops|initiative&q=` | «جاهز للفوترة» (Finance only) |
+| `POST /drafts` | a draft from `source: order|contract|initiative|other` (+ `salesOrderId`, `contractId` + `scheduleEntryIds` or `periodFrom/periodTo`, `initiativeRevenueId`, `opsJobId`, `customerId`/`partyId`, `otherReason`, `lines`) → 201, with `unmatchedMaterials` |
+| `PATCH /:id` | edit a draft (`lines`, `dueDate`, `supplyDate`, `notes`, `kind`); 409 once issued or discarded |
+| `POST /:id/discard` | `{reason}` |
+| `POST /:id/other-decision` | `{decision: approve|reject, note}` — a Finance manager who did not prepare it |
+| `POST /:id/issue` | `{externalNumber, issueDateTime, dueDate, pdfAttachmentId?, differenceReason?}` → the number and sequence; 409 `order_invoicing_conflict`, `ops_job_invoiced`, `other_not_approved`, duplicate program number |
+| `POST /:id/send` | `{to[], note}` → `{mailto, emailState: draft_unsent, emailMessageId}` |
+| `GET /`, `GET /:id`, `GET /:id/document` | as before; `status`, `source` filters; Finance sees drafts, everyone else issued records only |
+| `POST /api/v1/sales/quotes/orders/:id/billing-request`, `POST /api/v1/sales/contracts/:id/billing-request` | Sales «طلب فوترة» `{note}` |
+| export builder `fin.invoices.register` | filters `{from, to, status, source}` |
+
+The one-call `POST /finance/invoices` (registering an invoice already issued) stays for the Sales tests and samples; it obeys the same unit rule.
+
+## Shared files touched by F5 (outside `modules/finance` and `pages/finance`)
+
+| File | Why |
+|---|---|
+| `packages/shared/src/schemas/financeRevenue.ts` (new), `index.ts` | the phase-2 invoice statuses, issuers, document types, sources, the draft / issue / send / discard schemas, «جاهز للفوترة» kinds, the seller profile |
+| `packages/shared/src/schemas/salesPricing.ts` | the invoice list filters `status` and `source` |
+| `packages/shared/src/schemas/finance.ts`, `packages/shared/src/settings.ts` | the two settings `finance.sellerProfile` and `finance.defaultPaymentTermsDays` (empty, provisional) and who edits them |
+| `packages/shared/src/notifications.ts` | three notices: «طلب فوترة من المبيعات», «فاتورة بلا مصدر بانتظار اعتمادك», «قرار مدير المالية في فاتورة بلا مصدر» |
+| `apps/api/src/modules/sales/billing.ts` (new), `quotes.model.ts`, `contracts.model.ts`, `quotes.routes.ts`, `contracts.routes.ts`, `quotes.service.ts` | Sales' port for «جاهز للفوترة» (orders with a remainder, contracts with done entries, the order or contract of a request) and «طلب فوترة» (a mark on the order or contract, a notice to Finance); the quote page shows the mark and the button |
+| `apps/api/src/modules/sales/management.service.ts` | the revenue KPI reads Finance's `revenueFacts` — the same function as the Finance card (Q4) |
+| `apps/api/src/modules/sales/sales-s3.test.ts` | the invoice print now says it is the internal copy (Q10) instead of the e-invoicing state |
+| `apps/api/src/modules/ops/finance.service.ts` | Operations' port: finished jobs with weights and their materials matched to price items (`Material.salesPriceItemId`) |
+| `apps/api/src/modules/sustainability/financePort.ts` (new), `model.ts` | approved initiative revenue without an invoice, and the link to the invoice once issued (`invoiceId`, `invoiceNumber`) |
+| `apps/api/src/modules/crm/service.ts` | `customerIdOfParty` — the customer file of a party, for initiative revenue and «أخرى» |
+| `apps/api/src/seed.test.ts`, `apps/api/src/seedFinance.ts`, `apps/api/src/seedFinanceRevenue.ts` (new) | the F5 sample in every state and its assertions |
+| `apps/web/src/router.tsx`, `shared/layout/AppShell.tsx`, `lib/links.ts` | `/finance/invoices`, `/finance/invoices/ready`, `/finance/invoices/:id`; `/sales/invoices(/:id)` redirects; Finance's nav item renamed «الفواتير الصادرة» plus «جاهز للفوترة»; notification links |
+| `apps/web/src/pages/sales/pricing/InvoicesPage.tsx` (removed), `QuotePage.tsx`, `ContractsPage.tsx`, `_data.ts` | the page moved to `pages/finance/InvoicesPages.tsx`; «طلب فوترة» on the order and the contract; links point at the new address |
+| `apps/web/src/test/departments.test.ts` | the Finance row carries the three new routes and two nav items (`/sales/invoices` stays as a route) |
+| `apps/web/src/locales/ar/common.json` | `fin.inv.*`, `fin.settings.seller.*`, `sales.billing.*`, `nav.finInvoices`, `nav.finInvoicesReady` |
+| `docs/SALES_COVERAGE.md` | SAL §18 (10): the page's new address and «طلب فوترة» |
+
+No sample user's role changed in F5, and no grant was added: «إعداد الفواتير» uses the Finance roles' existing `finance.invoices` rights.
+

@@ -203,6 +203,10 @@ export const NOTIFICATION_TYPES = [
   'finance.payable.due_soon', // FIN §13 «تنبيهات … قبل موعد الاستحقاق» (silent while the alert days are empty — Q17)
   'finance.payable.overdue', // FIN §13 «تنبيهات … بعد تجاوز موعد الاستحقاق»
   'finance.custody.overdue', // Q13: a custody past its settlement deadline (silent while the deadline is empty)
+  // Finance phase 2 [FIN §7, §13; DECISIONS §30]
+  'finance.invoice.billing_requested', // Q3 «طلب فوترة» from Sales on its own order or contract
+  'finance.invoice.other_awaiting_approval', // Q3 an invoice with source «أخرى» waits for the Finance manager
+  'finance.invoice.other_decided', // the preparer is told the decision
   'calendar.shared_event.created', // MKT §9 «ظهور المناسبة للأقسام المشاركة»
   'calendar.shared_event.prep_due', // MKT §9 «تاريخ بدء التجهيز»
   'generic',
@@ -400,6 +404,9 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'finance.payable.due_soon': 'مستحقات يقترب موعد سدادها',
   'finance.payable.overdue': 'مستحقات تجاوزت موعد الاستحقاق',
   'finance.custody.overdue': 'عهدة تجاوزت مهلة التسوية',
+  'finance.invoice.billing_requested': 'طلب فوترة من المبيعات',
+  'finance.invoice.other_awaiting_approval': 'فاتورة بلا مصدر بانتظار اعتمادك',
+  'finance.invoice.other_decided': 'قرار مدير المالية في فاتورة بلا مصدر',
   'calendar.shared_event.created': 'مناسبة جديدة في التقويم المشترك',
   'calendar.shared_event.prep_due': 'حان موعد بدء التجهيز لمناسبة مشتركة',
   generic: 'إشعار',

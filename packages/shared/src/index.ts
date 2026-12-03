@@ -36,3 +36,4 @@ export * from './schemas/sustainability';
 export * from './schemas/cs';
 export * from './schemas/ops';
 export * from './schemas/finance';
+export * from './schemas/financeRevenue';

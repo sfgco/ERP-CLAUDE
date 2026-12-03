@@ -14,6 +14,8 @@ import type { AuthedRequest } from '../../core/http/context';
 import { requireAuth } from '../../core/auth/middleware';
 import { authorize } from '../../core/rbac/authorize';
 import * as svc from './contracts.service';
+import { requestBilling } from './billing';
+import { billingRequestSchema } from '@eayni/shared';
 
 /** العقود الدورية وشهادات التعاون [SAL §6.3, §7.4]. */
 export const contractsRouter = Router();
@@ -127,5 +129,14 @@ contractsRouter.post(
         req.body as z.infer<typeof certificateSendSchema>,
       ),
     );
+  }),
+);
+/** «طلب فوترة» on the caller's own contract [FIN §7; DECISIONS §30 Q3] — a notification to Finance and a mark, not a record. */
+contractsRouter.post(
+  '/:id/billing-request',
+  requireAuth(),
+  validate(billingRequestSchema),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await requestBilling(req, 'contract', req.params.id, (req.body as { note?: string }).note));
   }),
 );

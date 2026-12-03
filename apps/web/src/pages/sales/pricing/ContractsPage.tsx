@@ -380,11 +380,20 @@ export function ContractPage() {
             <Badge tone={contractTone[c.state]}>{c.stateAr}</Badge>
             {c.yearOrMore && <Badge tone="brand">{t('sales.contracts.yearOrMore')}</Badge>}
             <Link
-              to={`/sales/invoices?contractId=${c._id}`}
+              to={`/finance/invoices?contractId=${c._id}`}
               className="text-sm text-brand-700 hover:underline"
             >
               {t('sales.invoices.title')}
             </Link>
+            {/* Billing request [FIN §7; DECISIONS §30 Q3]: a notice to Finance and a mark on its ready-to-invoice queue. */}
+            {c.billingRequest?.at && (
+              <span className="text-xs text-amber-800">{t('sales.billing.requested', { name: c.billingRequest.byName })}</span>
+            )}
+            {c.canEdit && c.schedule.some((e) => e.status === 'done' && !e.invoiceId) && (
+              <Button variant="secondary" onClick={() => act.mutate({ path: 'billing-request' })} loading={act.isPending}>
+                {t('sales.billing.request')}
+              </Button>
+            )}
             {c.canEdit && ['active', 'expiring', 'expired'].includes(c.state) && (
               <Button variant="secondary" onClick={() => setRenewOpen(true)}>
                 {t('sales.contracts.renew')}
@@ -490,7 +499,7 @@ export function ContractPage() {
                       {t(`sales.contracts.scheduleStatuses.${s.status}`)}
                     </Badge>
                     {s.invoiceId && (
-                      <Link to={`/sales/invoices/${s.invoiceId}`}>
+                      <Link to={`/finance/invoices/${s.invoiceId}`}>
                         <Badge tone="blue">{t('sales.contracts.invoiced')}</Badge>
                       </Link>
                     )}

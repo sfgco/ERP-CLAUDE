@@ -140,6 +140,12 @@ export async function customerPartyId(customerId: string): Promise<string | null
   const c = await Customer.findById(customerId).select('partyId').lean();
   return c?.partyId ? String(c.partyId) : null;
 }
+/** The CRM customer registered on a party, if any (Finance F5: an initiative's entity is billed through its party). */
+export async function customerIdOfParty(partyId: unknown): Promise<string | null> {
+  if (!partyId) return null;
+  const c = await Customer.findOne({ partyId, deletedAt: null }).select('_id').lean();
+  return c ? String(c._id) : null;
+}
 export const countCustomers = (filter: FilterQuery<unknown>) =>
   Customer.countDocuments({ deletedAt: null, ...filter });
 export const countLeads = (filter: FilterQuery<unknown>) =>

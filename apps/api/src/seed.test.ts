@@ -8,6 +8,12 @@ import { Opportunity } from './modules/sales/model';
 import { MktCampaign, MktContentItem, MktPlan, MktProject } from './modules/marketing/model';
 import { MKT_PROJECT_STATES } from '@eayni/shared';
 import { OpsContainer, OpsJob, OpsTeam, OpsVehicle, OpsVisit } from './modules/ops/model';
+import { Invoice } from './modules/finance/invoices.model';
+import { readyQueue } from './modules/finance/invoiceDrafts.service';
+import { User } from './core/auth/model';
+import { roleCodesOf } from './core/rbac/service';
+import type { AuthedRequest } from './core/http/context';
+import type { RoleAssignment } from '@eayni/shared';
 
 /**
  * The full seed on an empty database (HR prompt §0 "lessons from Sales"): two Sales seed bugs only showed up on a
@@ -48,6 +54,18 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect(ops.teams).toBe(1);
     const marketing = { projects: await MktProject.countDocuments(), campaigns: await MktCampaign.countDocuments(), plans: await MktPlan.countDocuments() };
 
+    // Finance F5 [DECISIONS §30]: drafts, an issued and sent invoice, a discarded draft, «أخرى» in its three states,
+    // and «جاهز للفوترة» with an order (one with «طلب فوترة») and the approved initiative revenue.
+    expect((await Invoice.distinct('status')).sort()).toEqual(['discarded', 'draft', 'issued']);
+    expect(await Invoice.countDocuments({ externalNumber: 'PRG-SEED-0001', 'sendLog.0': { $exists: true } })).toBe(1);
+    expect((await Invoice.find({ source: 'other', status: 'draft' }).lean()).map((i) => i.otherApproval?.decision ?? 'awaiting').sort()).toEqual(['approved', 'awaiting', 'rejected']);
+    const shahad = (await User.findOne({ email: 'shahad@eayni.local' }))!;
+    const ready = await readyQueue({ auth: { user: shahad, roleCodes: await roleCodesOf(shahad.roles as RoleAssignment[], String(shahad.departmentId ?? '')) } } as unknown as AuthedRequest, {});
+    expect(ready.counts.order).toBeGreaterThanOrEqual(2);
+    expect(ready.counts.initiative).toBeGreaterThanOrEqual(1);
+    expect(ready.items.some((r) => r.billingRequest && r.draftIds.length === 1)).toBe(true);
+    const invoices = await Invoice.countDocuments();
+
     // Idempotent: a second run against the seeded database keeps every count.
     const again = await seed();
     expect(again.sampleEmployees).toBe(0);
@@ -57,5 +75,6 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect(await Opportunity.countDocuments()).toBe(counts.opportunities);
     expect({ projects: await MktProject.countDocuments(), campaigns: await MktCampaign.countDocuments(), plans: await MktPlan.countDocuments() }).toEqual(marketing);
     expect({ jobs: await OpsJob.countDocuments(), teams: await OpsTeam.countDocuments(), visits: await OpsVisit.countDocuments(), containers: await OpsContainer.countDocuments() }).toEqual(ops);
+    expect(await Invoice.countDocuments()).toBe(invoices);
   }, 180_000);
 });

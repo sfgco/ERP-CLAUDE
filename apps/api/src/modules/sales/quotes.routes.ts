@@ -19,6 +19,8 @@ import { sendHtml } from '../../core/templates/render';
 import { markSentExternally } from '../../core/email/service';
 import { forbidden } from '../../core/http/errors';
 import * as svc from './quotes.service';
+import { requestBilling } from './billing';
+import { billingRequestSchema } from '@eayni/shared';
 
 /** عروض الأسعار [SAL §3 م2–م3, §7.2, §7.3] and sales orders [§3 م4]. */
 export const quotesRouter = Router();
@@ -67,6 +69,15 @@ quotesRouter.get(
   ),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json(await svc.approvalsLog(req, req.query as { from?: string; to?: string; limit?: number }));
+  }),
+);
+/** «طلب فوترة» on the caller's own order [FIN §7; DECISIONS §30 Q3] — a notification to Finance and a mark, not a record. */
+quotesRouter.post(
+  '/orders/:id/billing-request',
+  requireAuth(),
+  validate(billingRequestSchema),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await requestBilling(req, 'order', req.params.id, (req.body as { note?: string }).note));
   }),
 );
 quotesRouter.get(

@@ -377,7 +377,8 @@ describe('Sales S3 — price list, discount matrix, quotes, orders, contracts, i
       .get(`/api/v1/finance/invoices/${inv.body._id}/document`)
       .set(auth(t.reem));
     expect(doc.text).toContain('INV-2026-0042');
-    expect(doc.text).toContain('بانتظار الإرسال');
+    // F5 [DECISIONS §30 Q1, Q10]: the program issues and clears the invoice; this print says it is the internal copy.
+    expect(doc.text).toContain('نسخة داخلية — الفاتورة الأصلية صادرة من البرنامج المحاسبي');
     // Overdue: a second invoice past due with a balance → notification 12 once.
     const q2 = (
       await request(app())

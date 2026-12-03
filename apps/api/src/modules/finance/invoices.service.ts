@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Types, type FilterQuery } from 'mongoose';
-import { COLLECTION_STATE_AR, PAYMENT_METHOD_AR, VAT_RATE_BP, ZATCA_STATE_AR } from '@eayni/shared';
+import { COLLECTION_STATE_AR, INVOICE_DOC_TYPE_AR, INVOICE_ISSUER_AR, INVOICE_SOURCE_AR, INVOICE_STATUS_AR, PAYMENT_METHOD_AR, PRICE_UNITS, PRICE_UNIT_AR, VAT_RATE_BP, ZATCA_STATE_AR, type InvoiceDocType, type InvoiceIssuer, type InvoiceSource, type InvoiceStatus, type PriceUnit } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
@@ -21,7 +21,7 @@ import {
   serviceTypeOfSource,
 } from '../sales/orders.service';
 import { contractForInvoicing, claimScheduleEntries } from '../sales/contracts.service';
-import { Invoice, type InvoiceDoc } from './invoices.model';
+import { ISSUED, Invoice, type InvoiceDoc } from './invoices.model';
 
 /**
  * Invoice register (Finance phase 0, DECISIONS §20 Q14) [SAL §7.3, FIN §7, §10]. Option A (Q4): Finance records the
@@ -48,7 +48,30 @@ function scopeFilter(
 }
 export async function canAccessInvoice(req: AuthedRequest, id: string): Promise<boolean> {
   const eff = await permissionOn(req, 'finance.invoices', 'view');
-  return !!eff && !!(await Invoice.exists({ _id: id, deletedAt: null, ...scopeFilter(req, eff) }));
+  // A draft is Finance's working paper: only the Finance roles see it (F5, Q2).
+  return !!eff && !!(await Invoice.exists({ _id: id, deletedAt: null, ...(isFinance(req) ? {} : ISSUED), ...scopeFilter(req, eff) }));
+}
+
+/** «البيانات الرسمية للجمعية» as the Finance manager entered them — frozen on each invoice when it is recorded (Q10). */
+export async function sellerSnapshot() {
+  const p = (await getSetting('finance.sellerProfile')) as Record<string, string | undefined>;
+  return { legalNameAr: p.legalNameAr ?? '', legalNameEn: p.legalNameEn ?? '', vatNumber: p.vatNumber ?? '', crNumber: p.crNumber ?? '', nationalAddress: p.nationalAddress ?? '', phone: p.phone ?? '', email: p.email ?? '' };
+}
+/** Every line carries a unit from the price list's units — kg or ton for anything sold by weight (DECISIONS §30 Q10). */
+export function assertUnits(lines: { unit?: string | null; descriptionAr?: string | null }[]) {
+  const bad = lines.map((l, i) => ({ l, i })).filter(({ l }) => !l.unit || !(PRICE_UNITS as readonly string[]).includes(l.unit));
+  if (bad.length)
+    throw badRequest('الوحدة مطلوبة لكل بند (كجم أو طن لكل ما يباع بالوزن)', bad.map(({ i }) => ({ path: `lines.${i}.unit`, message: 'الوحدة مطلوبة' })));
+}
+/** The customer's legal snapshot at the time it is taken (FIN §7 content); the phone comes from the customer file. */
+export async function customerSnapshot(customerId: unknown, partyId?: unknown) {
+  const [labels, pid] = await Promise.all([customerId ? customerLabels([customerId]) : new Map(), customerId && !partyId ? customerPartyId(String(customerId)) : Promise.resolve(partyId ? String(partyId) : null)]);
+  const party = pid ? await Party.findById(pid).lean() : null;
+  const cust = customerId ? (labels as Map<string, { nameAr: string }>).get(String(customerId)) : undefined;
+  return {
+    partyId: party?._id,
+    customer: { nameAr: cust?.nameAr ?? party?.legalNameAr, legalNameAr: party?.legalNameAr, vatNumber: party?.vatNumber, crNumber: party?.crNumber, nationalAddress: party?.nationalAddress, phone: party?.phone },
+  };
 }
 
 function collectionState(
@@ -60,15 +83,17 @@ function collectionState(
   return inv.dueDate < now ? 'overdue' : 'due';
 }
 
-type InvoiceSource = {
+type InvoiceSourceInput = {
   salesOrderId?: string;
   contractId?: string;
   periodFrom?: string;
   periodTo?: string;
   scheduleEntryIds?: string[];
 };
-interface InvoiceLine {
+export interface InvoiceLine {
   itemId?: Types.ObjectId | string;
+  productCode?: string;
+  opsJobId?: Types.ObjectId | string;
   descriptionAr: string;
   unit?: string;
   quantity: number;
@@ -83,19 +108,24 @@ interface Totals {
   vatTotalHalalas: number;
   totalHalalas: number;
 }
-const halfUp = (n: number) => Math.floor(n + 0.5);
-function lineFrom(l: {
+export const halfUp = (n: number) => Math.floor(n + 0.5);
+export function lineFrom(l: {
   itemId?: string | Types.ObjectId;
   descriptionAr: string;
   unit?: string;
   quantity: number;
   unitPriceHalalas: number;
   vatRateBp?: number;
+  productCode?: string;
+  opsJobId?: string | Types.ObjectId;
 }): InvoiceLine {
-  const lineTotal = l.quantity * l.unitPriceHalalas;
+  // A weighed quantity in tons may carry three decimals; the money stays whole halalas.
+  const lineTotal = halfUp(l.quantity * l.unitPriceHalalas);
   const vatRateBp = l.vatRateBp ?? VAT_RATE_BP;
   return {
     itemId: l.itemId,
+    ...(l.productCode ? { productCode: l.productCode } : {}),
+    ...(l.opsJobId ? { opsJobId: l.opsJobId } : {}),
     descriptionAr: l.descriptionAr,
     unit: l.unit,
     quantity: l.quantity,
@@ -106,7 +136,7 @@ function lineFrom(l: {
     taxCategory: 'S',
   };
 }
-const totalsOf = (lines: InvoiceLine[]): Totals => {
+export const totalsOf = (lines: InvoiceLine[]): Totals => {
   const subtotalHalalas = lines.reduce((a, l) => a + l.lineTotalHalalas, 0);
   const vatTotalHalalas = lines.reduce((a, l) => a + l.vatHalalas, 0);
   return { subtotalHalalas, vatTotalHalalas, totalHalalas: subtotalHalalas + vatTotalHalalas };
@@ -146,13 +176,13 @@ export interface InvoicePrefill {
  *   items × the quantities recorded on those entries (an entry without recorded quantities counts one unit of each
  *   «زيارة» item). An entry is never invoiced twice.
  */
-export async function prefillInvoice(src: InvoiceSource): Promise<InvoicePrefill> {
+export async function prefillInvoice(src: InvoiceSourceInput): Promise<InvoicePrefill> {
   if (src.salesOrderId) {
     const order = await orderForInvoicing(src.salesOrderId);
     if (!order) throw notFound('أمر البيع غير موجود');
     if (!['open', 'partially_invoiced'].includes(order.state))
       throw conflict('أمر البيع مفوتر بالكامل أو مغلق', { code: 'order_not_invoiceable' });
-    const previous = await Invoice.find({ salesOrderId: order._id, deletedAt: null })
+    const previous = await Invoice.find({ salesOrderId: order._id, deletedAt: null, ...ISSUED })
       .select('number externalNumber totalHalalas subtotalHalalas vatTotalHalalas')
       .lean();
     const invoiced = order.invoicedHalalas ?? 0;
@@ -253,7 +283,7 @@ export async function prefillInvoice(src: InvoiceSource): Promise<InvoicePrefill
   }
   if (!lines.length) throw badRequest('لا كميات مسجَّلة على المواعيد المنفَّذة في هذه الفترة');
   const dates = entries.map((e) => (e.doneAt ?? e.plannedAt).getTime());
-  const previous = await Invoice.find({ contractId: contract._id, deletedAt: null })
+  const previous = await Invoice.find({ contractId: contract._id, deletedAt: null, ...ISSUED })
     .select('number externalNumber totalHalalas')
     .lean();
   return {
@@ -284,14 +314,14 @@ export async function prefillInvoice(src: InvoiceSource): Promise<InvoicePrefill
     })),
   };
 }
-export async function prefillForFinance(req: AuthedRequest, src: InvoiceSource) {
+export async function prefillForFinance(req: AuthedRequest, src: InvoiceSourceInput) {
   if (!isFinance(req)) throw forbidden('تسجيل الفواتير من صلاحيات القسم المالي');
   return prefillInvoice(src);
 }
 
 export async function registerInvoice(
   req: AuthedRequest,
-  input: InvoiceSource & {
+  input: InvoiceSourceInput & {
     kind: 'tax' | 'simplified';
     externalNumber: string;
     issueDateTime: string;
@@ -316,6 +346,7 @@ export async function registerInvoice(
     throw conflict('رقم الفاتورة مسجَّل مسبقًا', { code: 'duplicate_invoice' });
   // Option A: Finance records the issued invoice's actual figures; a difference from the prefilled ones needs a reason.
   const lines = input.lines ? input.lines.map(lineFrom) : pre.lines;
+  assertUnits(lines);
   const totals = input.totals ?? (input.lines ? totalsOf(lines) : pre.totals);
   const differs =
     totals.totalHalalas !== pre.totals.totalHalalas ||
@@ -329,12 +360,9 @@ export async function registerInvoice(
     throw badRequest('إجمالي الفاتورة يتجاوز المتبقي غير المفوتر من أمر البيع', [
       { path: 'totals', message: `المتبقي ${pre.remainingHalalas}` },
     ]);
-  const [customer, partyId] = await Promise.all([
-    customerLabels([pre.customerId]),
-    customerPartyId(String(pre.customerId)),
-  ]);
-  const party = partyId ? await Party.findById(partyId).lean() : null;
-  const cust = customer.get(String(pre.customerId));
+  const snap = await customerSnapshot(pre.customerId);
+  const cust = { nameAr: snap.customer.nameAr };
+  const seller = await sellerSnapshot();
   const actor = actorFrom(req);
   const issueDateTime = new Date(input.issueDateTime);
   const dueDate = riyadhDayEnd(input.dueDate);
@@ -356,6 +384,9 @@ export async function registerInvoice(
       [
         {
           number,
+          status: 'issued',
+          issuer: 'external_program',
+          docType: 'invoice',
           kind: input.kind,
           externalNumber: input.externalNumber,
           source: pre.source,
@@ -366,19 +397,14 @@ export async function registerInvoice(
           periodTo: pre.periodTo,
           scheduleEntryIds: pre.scheduleEntryIds,
           customerId: pre.customerId,
-          partyId: party?._id,
+          partyId: snap.partyId,
           salesOwnerUserId: pre.ownerUserId,
           salesDepartmentId: pre.departmentId,
           serviceType,
           issueDateTime,
           dueDate,
-          customer: {
-            nameAr: cust?.nameAr,
-            legalNameAr: party?.legalNameAr,
-            vatNumber: party?.vatNumber,
-            crNumber: party?.crNumber,
-            nationalAddress: party?.nationalAddress,
-          },
+          customer: snap.customer,
+          seller,
           lines,
           subtotalHalalas: totals.subtotalHalalas,
           vatTotalHalalas: totals.vatTotalHalalas,
@@ -396,6 +422,9 @@ export async function registerInvoice(
           pdfAttachmentId: input.pdfAttachmentId,
           notes: input.notes,
           issuedByUserId: req.auth.user._id,
+          // The one-call registration prepares and issues at once (plan §2.1 item 6).
+          preparedByUserId: req.auth.user._id,
+          history: [{ at: new Date(), type: 'issued', byUserId: req.auth.user._id, byName: req.auth.user.displayNameAr, note: `${input.externalNumber}` }],
         },
       ],
       { session, ordered: true },
@@ -464,7 +493,7 @@ export async function registerInvoice(
     ].filter((u) => u !== String(req.auth.user._id)),
     type: 'finance.invoice.issued',
     bodyAr: `${inv.number} (${input.externalNumber}) — ${cust?.nameAr ?? ''} — ${pre.sourceNumber}: ${(inv.totalHalalas / 100).toLocaleString('ar-SA-u-nu-latn')} ر.س${difference ? ` (فرق عن المصدر: ${difference.reason})` : ''}`,
-    link: `/sales/invoices/${inv._id}`,
+    link: `/finance/invoices/${inv._id}`,
     data: { invoiceId: String(inv._id) },
   });
   return getInvoice(req, String(inv._id));
@@ -482,7 +511,7 @@ export async function recordPayment(
   },
 ) {
   if (!isFinance(req)) throw forbidden('تسجيل السداد من صلاحيات القسم المالي');
-  const inv = await Invoice.findOne({ _id: id, deletedAt: null });
+  const inv = await Invoice.findOne({ _id: id, deletedAt: null, ...ISSUED });
   if (!inv) throw notFound();
   if (inv.collectedHalalas + input.amountHalalas > inv.totalHalalas)
     throw badRequest('المبلغ يتجاوز المتبقي على الفاتورة', [
@@ -573,6 +602,9 @@ export interface ListInvoicesQuery {
   unpaid?: boolean;
   ownerUserId?: string;
   serviceType?: string;
+  status?: InvoiceStatus;
+  source?: InvoiceSource;
+  docType?: InvoiceDocType;
 }
 /**
  * The invoice list filter, shared by the list and the Sales dashboard so a card's number is exactly the list it opens
@@ -584,7 +616,11 @@ export function invoiceListFilter(
   query: Partial<ListInvoicesQuery>,
   now = new Date(),
 ): FilterQuery<unknown> {
-  const filter: FilterQuery<unknown> = { deletedAt: null, ...scopeFilter(req, eff) };
+  // Issued records only, unless Finance asks for its drafts (F5, Q2): every card, KPI and report reads this filter.
+  const filter: FilterQuery<unknown> = { deletedAt: null, ...(query.status && isFinance(req) ? { status: query.status } : ISSUED), ...scopeFilter(req, eff) };
+  if (query.source) filter.source = query.source;
+  // Credit and debit notes (F7) live on the same collection; an invoice list is invoices unless notes are asked for.
+  filter.docType = query.docType ?? { $nin: ['credit_note', 'debit_note'] };
   if (query.customerId) filter.customerId = query.customerId;
   if (query.salesOrderId) filter.salesOrderId = query.salesOrderId;
   if (query.contractId) filter.contractId = query.contractId;
@@ -605,7 +641,7 @@ export function invoiceListFilter(
 
 /** Whether Finance has registered any invoice yet; before that, Sales KPIs show «لا توجد بيانات» [SAL §8.3]. */
 export async function anyInvoices(): Promise<boolean> {
-  return !!(await Invoice.exists({ deletedAt: null }));
+  return !!(await Invoice.exists({ deletedAt: null, ...ISSUED }));
 }
 
 /**
@@ -623,6 +659,28 @@ export async function invoiceFacts(
       'number externalNumber customerId customer.nameAr issueDateTime dueDate subtotalHalalas vatTotalHalalas totalHalalas collectedHalalas remainingHalalas collectionState lines payments salesOwnerUserId serviceType',
     )
     .lean();
+}
+
+/**
+ * «الإيرادات» in numbers [FIN §2, §7; SAL §11; DECISIONS §30 Q4]: issued invoices less credit notes plus debit notes,
+ * **before VAT**, by issue date (Riyadh). One function for the Finance dashboard, the reports and the Sales KPIs; VAT is
+ * reported beside it, never inside it. Collected money is reported apart.
+ */
+export async function revenueFacts(
+  req: AuthedRequest,
+  eff: { scope: string; departmentIds: string[] },
+  query: Pick<ListInvoicesQuery, 'issuedFrom' | 'issuedTo' | 'ownerUserId' | 'serviceType' | 'customerId'>,
+) {
+  const filter = invoiceListFilter(req, eff, query);
+  delete filter.docType;
+  const rows = await Invoice.find(filter).select('docType subtotalHalalas vatTotalHalalas totalHalalas').lean();
+  const sign = (d?: string | null) => (d === 'credit_note' ? -1 : 1);
+  return {
+    count: rows.filter((r) => (r.docType ?? 'invoice') === 'invoice').length,
+    revenueHalalas: rows.reduce((a, r) => a + sign(r.docType) * r.subtotalHalalas, 0),
+    vatHalalas: rows.reduce((a, r) => a + sign(r.docType) * r.vatTotalHalalas, 0),
+    totalHalalas: rows.reduce((a, r) => a + sign(r.docType) * r.totalHalalas, 0),
+  };
 }
 
 /** Invoices fully collected whose last payment falls in [from, to): for «متوسط مدة التحصيل» [SAL §11]. */
@@ -657,7 +715,7 @@ export async function listInvoices(req: AuthedRequest, query: ListInvoicesQuery)
   const filter = invoiceListFilter(req, eff, query);
   const [rows, total] = await Promise.all([
     Invoice.find(filter)
-      .sort({ issueDateTime: -1 })
+      .sort({ issueDateTime: -1, createdAt: -1 })
       .skip((query.page - 1) * query.limit)
       .limit(query.limit)
       .lean(),
@@ -667,11 +725,12 @@ export async function listInvoices(req: AuthedRequest, query: ListInvoicesQuery)
   return {
     items: rows.map((r) => ({
       ...r,
+      ...labelsOf(r),
       collectionStateAr: COLLECTION_STATE_AR[r.collectionState as keyof typeof COLLECTION_STATE_AR],
       zatcaStateAr: ZATCA_STATE_AR[r.zatca?.state as keyof typeof ZATCA_STATE_AR],
       ownerName: names.get(String(r.salesOwnerUserId)) ?? '',
       daysToCollect:
-        r.collectionState === 'collected'
+        r.collectionState === 'collected' && r.issueDateTime
           ? Math.ceil(((r.payments.at(-1)?.paidAt?.getTime() ?? 0) - r.issueDateTime.getTime()) / 86_400_000)
           : null,
     })),
@@ -681,10 +740,19 @@ export async function listInvoices(req: AuthedRequest, query: ListInvoicesQuery)
   };
 }
 
+const labelsOf = (r: { status?: string | null; issuer?: string | null; docType?: string | null; source?: string | null }) => ({
+  status: (r.status ?? 'issued') as InvoiceStatus,
+  statusAr: INVOICE_STATUS_AR[(r.status ?? 'issued') as InvoiceStatus],
+  issuerAr: INVOICE_ISSUER_AR[(r.issuer ?? 'external_program') as InvoiceIssuer],
+  docTypeAr: INVOICE_DOC_TYPE_AR[(r.docType ?? 'invoice') as InvoiceDocType],
+  sourceAr: INVOICE_SOURCE_AR[(r.source ?? 'order') as InvoiceSource] ?? r.source,
+});
+
 export async function getInvoice(req: AuthedRequest, id: string) {
   const eff = await permissionOn(req, 'finance.invoices', 'view');
   if (!eff) throw forbidden();
-  const inv = await Invoice.findOne({ _id: id, deletedAt: null, ...scopeFilter(req, eff) }).lean();
+  const finance = isFinance(req);
+  const inv = await Invoice.findOne({ _id: id, deletedAt: null, ...(finance ? {} : ISSUED), ...scopeFilter(req, eff) }).lean();
   if (!inv) throw notFound();
   await recordAudit(actorFrom(req), {
     action: 'view',
@@ -692,44 +760,80 @@ export async function getInvoice(req: AuthedRequest, id: string) {
     resourceId: id,
     sensitive: true,
   });
+  const status = (inv.status ?? 'issued') as InvoiceStatus;
+  const me = String(req.auth.user._id);
+  const isManager = req.auth.roleCodes.includes('finance_manager');
+  const names = await userNames([inv.preparedByUserId, inv.issuedByUserId, inv.salesOwnerUserId]);
   return {
     ...inv,
+    ...labelsOf(inv),
+    preparedByName: names.get(String(inv.preparedByUserId)) ?? '',
+    issuedByName: names.get(String(inv.issuedByUserId)) ?? '',
+    ownerName: names.get(String(inv.salesOwnerUserId)) ?? '',
+    lines: inv.lines.map((l) => ({ ...l, unitAr: l.unit ? (PRICE_UNIT_AR[l.unit as PriceUnit] ?? l.unit) : '' })),
     collectionStateAr: COLLECTION_STATE_AR[inv.collectionState as keyof typeof COLLECTION_STATE_AR],
     zatcaStateAr: ZATCA_STATE_AR[inv.zatca?.state as keyof typeof ZATCA_STATE_AR],
     payments: inv.payments.map((p) => ({
       ...p,
       methodAr: PAYMENT_METHOD_AR[p.method as keyof typeof PAYMENT_METHOD_AR],
     })),
-    canRecordPayment: isFinance(req) && inv.remainingHalalas > 0,
+    // Sales reads the send log's dates and addresses; the history (who prepared and recorded what) is Finance's.
+    history: finance ? inv.history : [],
+    canRecordPayment: finance && status === 'issued' && inv.remainingHalalas > 0,
+    can: {
+      edit: finance && status === 'draft',
+      discard: finance && status === 'draft',
+      issue: finance && status === 'draft' && (inv.source !== 'other' || inv.otherApproval?.decision === 'approved'),
+      // «أخرى» is approved by the Finance manager, never the one who prepared it (FIN §12).
+      decideOther: isManager && status === 'draft' && inv.source === 'other' && !inv.otherApproval?.decision && String(inv.preparedByUserId) !== me,
+      send: finance && status === 'issued' && !!inv.pdfAttachmentId,
+    },
   };
 }
 
-/** Customer-facing copy (FIN §7 content, net prices only — the order already carries net prices). */
+/**
+ * The internal copy of an invoice [FIN §7 ب; DECISIONS §30 Q10]. While the current program issues the tax invoice, the
+ * customer receives the program's PDF; this print is Finance's record copy and says so. Every line shows its unit and
+ * its own tax rate (no hard-coded «15%» header); the Arabic and English labels are the ones of the issued layout.
+ */
 export async function invoiceDocument(req: AuthedRequest, id: string): Promise<string> {
   const inv = await getInvoice(req, id);
-  const orgName = await getSetting('general.organizationNameAr');
-  const sar = (h: number) =>
-    `${(h / 100).toLocaleString('ar-SA-u-nu-latn', { minimumFractionDigits: 2 })} ر.س`;
-  const d = (x: Date) =>
-    new Intl.DateTimeFormat('ar-SA-u-nu-latn', { timeZone: 'Asia/Riyadh', dateStyle: 'medium' }).format(x);
+  const seller = inv.status === 'issued' && inv.seller?.legalNameAr ? inv.seller : await sellerSnapshot();
+  const orgName = seller.legalNameAr || (await getSetting('general.organizationNameAr'));
+  const sar = (h: number) => `${(h / 100).toLocaleString('ar-SA-u-nu-latn', { minimumFractionDigits: 2 })} ر.س`;
+  const d = (x?: Date | null) => (x ? new Intl.DateTimeFormat('ar-SA-u-nu-latn', { timeZone: 'Asia/Riyadh', dateStyle: 'medium' }).format(x) : '—');
+  const pct = (bp?: number | null) => `${((bp ?? 0) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`;
+  const qty = (n?: number | null) => (n ?? 0).toLocaleString('en-US', { maximumFractionDigits: 3 });
+  const label = (ar: string, en: string) => `${ar}<br><span style="font-size:11px;color:#555">${en}</span>`;
+  const title = inv.kind === 'simplified' ? label('فاتورة ضريبية مبسطة', 'Simplified Tax Invoice') : label('فاتورة ضريبية', 'Tax Invoice');
+  const banner =
+    inv.status === 'issued'
+      ? 'نسخة داخلية — الفاتورة الأصلية صادرة من البرنامج المحاسبي'
+      : inv.status === 'draft'
+        ? 'مسودة فاتورة — ليست فاتورة ولا تُرسل للعميل'
+        : 'مسودة مستبعدة — ليست فاتورة';
   const rows = inv.lines
     .map(
       (l) =>
-        `<tr><td>${escapeHtml(l.descriptionAr)}</td><td>${l.quantity}</td><td>${sar(l.unitPriceHalalas ?? 0)}</td><td>${sar(l.lineTotalHalalas ?? 0)}</td><td>${sar(l.vatHalalas ?? 0)}</td></tr>`,
+        `<tr><td>${escapeHtml(l.productCode ?? '')}</td><td>${escapeHtml(l.descriptionAr ?? '')}</td><td>${escapeHtml(l.unitAr || '—')}</td><td>${qty(l.quantity)}</td><td>${sar(l.unitPriceHalalas ?? 0)}</td><td>${sar(l.lineTotalHalalas ?? 0)}</td><td>${pct(l.vatRateBp)}</td><td>${sar(l.vatHalalas ?? 0)}</td><td>${sar((l.lineTotalHalalas ?? 0) + (l.vatHalalas ?? 0))}</td></tr>`,
     )
     .join('');
-  const body = `<div style="text-align:center"><h2>${escapeHtml(orgName)}</h2><h3>${inv.kind === 'simplified' ? 'فاتورة ضريبية مبسطة' : 'فاتورة ضريبية'}</h3><p>رقم: ${escapeHtml(inv.externalNumber)} (${escapeHtml(inv.number)}) · تاريخ الإصدار: ${d(inv.issueDateTime)} · تاريخ الاستحقاق: ${d(inv.dueDate)}</p></div>
-<p>${inv.source === 'contract' && inv.periodFrom && inv.periodTo ? `الفترة: ${d(inv.periodFrom)} – ${d(inv.periodTo)} · ` : ''}العميل: <strong>${escapeHtml(inv.customer?.legalNameAr ?? inv.customer?.nameAr ?? '')}</strong>${inv.customer?.vatNumber ? ` · الرقم الضريبي ${escapeHtml(inv.customer.vatNumber)}` : ''}${inv.customer?.nationalAddress ? ` · ${escapeHtml(inv.customer.nationalAddress)}` : ''}</p>
-<table><thead><tr><th>البند</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>الضريبة (15%)</th></tr></thead><tbody>${rows}</tbody></table>
-<p>الإجمالي قبل الضريبة: <strong>${sar(inv.subtotalHalalas)}</strong> · ضريبة القيمة المضافة: <strong>${sar(inv.vatTotalHalalas)}</strong> · الإجمالي: <strong>${sar(inv.totalHalalas)}</strong> · المحصَّل: ${sar(inv.collectedHalalas)} · المتبقي: ${sar(inv.remainingHalalas)}</p>
-<p style="font-size:12px;color:#555">UUID: ${escapeHtml(inv.zatca?.uuid ?? '')} · التسلسل ${inv.zatca?.sequence ?? ''} · حالة الفوترة الإلكترونية: ${escapeHtml(inv.zatcaStateAr ?? '')}</p>`;
-  return htmlDocument(body, inv.number);
+  const sellerLine = [seller.vatNumber && `الرقم الضريبي ${escapeHtml(seller.vatNumber)}`, seller.crNumber && `السجل ${escapeHtml(seller.crNumber)}`, seller.nationalAddress && escapeHtml(seller.nationalAddress), seller.phone && escapeHtml(seller.phone)].filter(Boolean).join(' · ');
+  const body = `<p style="border:2px dashed #b45309;color:#b45309;padding:6px;text-align:center;font-weight:bold">${banner}</p>
+<div style="text-align:center"><h2>${escapeHtml(orgName)}</h2>${seller.legalNameEn ? `<div>${escapeHtml(seller.legalNameEn)}</div>` : ''}${sellerLine ? `<div style="font-size:12px">${sellerLine}</div>` : '<div style="font-size:12px;color:#888">البيانات الرسمية للجمعية لم تُدخل بعد في إعدادات المالية</div>'}<h3>${title}</h3>
+<p>${inv.externalNumber ? `رقم الفاتورة في البرنامج: ${escapeHtml(inv.externalNumber)} · ` : ''}${inv.number ? `مرجع النظام: ${escapeHtml(inv.number)} · ` : ''}تاريخ الإصدار: ${d(inv.issueDateTime)} · تاريخ التوريد: ${d(inv.supplyDate)} · تاريخ الاستحقاق: ${d(inv.dueDate)}</p></div>
+<p>${inv.source === 'contract' && inv.periodFrom && inv.periodTo ? `الفترة: ${d(inv.periodFrom)} – ${d(inv.periodTo)} · ` : ''}${inv.sourceNumber || inv.sourceRef?.number ? `المصدر: ${escapeHtml(inv.sourceAr ?? '')} ${escapeHtml(inv.sourceNumber ?? inv.sourceRef?.number ?? '')} · ` : ''}العميل: <strong>${escapeHtml(inv.customer?.legalNameAr ?? inv.customer?.nameAr ?? '')}</strong>${inv.customer?.vatNumber ? ` · الرقم الضريبي ${escapeHtml(inv.customer.vatNumber)}` : ''}${inv.customer?.nationalAddress ? ` · ${escapeHtml(inv.customer.nationalAddress)}` : ''}</p>
+<table><thead><tr><th>${label('رمز المنتج', 'Product code')}</th><th>${label('الوصف', 'Description')}</th><th>${label('الوحدة', 'Unit')}</th><th>${label('الكمية', 'Quantity')}</th><th>${label('سعر الوحدة', 'Unit price')}</th><th>${label('المبلغ الخاضع للضريبة', 'Taxable amount')}</th><th>${label('نسبة الضريبة', 'VAT rate')}</th><th>${label('مبلغ الضريبة', 'VAT amount')}</th><th>${label('الإجمالي شامل الضريبة', 'Total incl. VAT')}</th></tr></thead><tbody>${rows}</tbody></table>
+<p>${label('الإجمالي قبل الضريبة', 'Total excl. VAT')}: <strong>${sar(inv.subtotalHalalas)}</strong> · ${label('مجموع ضريبة القيمة المضافة', 'Total VAT')}: <strong>${sar(inv.vatTotalHalalas)}</strong> · ${label('الإجمالي المستحق', 'Total amount due')}: <strong>${sar(inv.totalHalalas)}</strong>${inv.status === 'issued' ? ` · المحصَّل: ${sar(inv.collectedHalalas)} · المتبقي: ${sar(inv.remainingHalalas)}` : ''}</p>
+<p style="font-size:12px;color:#555">${inv.zatca?.uuid ? `UUID: ${escapeHtml(inv.zatca.uuid)} · التسلسل ${inv.zatca.sequence ?? ''} · ` : ''}جهة الإصدار: ${escapeHtml(inv.issuerAr)} · حالة الربط مع «فاتورة» تخص البرنامج المحاسبي في هذه المرحلة</p>`;
+  return htmlDocument(body, inv.number ?? 'مسودة فاتورة');
 }
 
 /** Notification 12 [SAL §14, FIN §13]: once per invoice when the due date passes with a remaining balance. */
 export async function runInvoiceOverdueAlerts(now = new Date()): Promise<{ notified: number }> {
   const due = await Invoice.find({
     deletedAt: null,
+    ...ISSUED,
     remainingHalalas: { $gt: 0 },
     dueDate: { $lt: now },
     overdueNotifiedAt: null,
@@ -767,7 +871,7 @@ export async function runInvoiceOverdueAlerts(now = new Date()): Promise<{ notif
       ],
       type: 'finance.invoice.overdue',
       bodyAr: `${inv.number} (${inv.externalNumber}) — المتبقي ${(inv.remainingHalalas / 100).toLocaleString('ar-SA-u-nu-latn')} ر.س`,
-      link: `/sales/invoices/${inv._id}`,
+      link: `/finance/invoices/${inv._id}`,
       data: { invoiceId: String(inv._id) },
     });
     notified++;

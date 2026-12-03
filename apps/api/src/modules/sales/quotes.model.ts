@@ -141,6 +141,8 @@ const salesOrderSchema = new Schema(
     invoiceIds: { type: [Schema.Types.ObjectId], default: [] },
     /** Sum of the invoices registered against the order (never above totalHalalas; conditional write, S3 fix 2). */
     invoicedHalalas: { type: Number, default: 0 },
+    /** «طلب فوترة» [FIN §7; DECISIONS §30 Q3]: Sales tells Finance the order or contract is ready to invoice — a mark, not a record. */
+    billingRequest: { at: Date, byUserId: Schema.Types.ObjectId, byName: String, note: String },
     createdByUserId: { type: Schema.Types.ObjectId },
     deletedAt: { type: Date },
   },

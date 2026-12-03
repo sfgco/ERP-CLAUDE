@@ -207,6 +207,8 @@ const revenueSchema = new Schema(
     amountHalalas: { type: Number, required: true },
     basis: { type: String, required: true },
     invoiceNumber: String,
+    /** Finance phase 2 [DECISIONS §30 Q9]: the issued invoice this revenue was billed on — set by Finance through `financePort.ts`. */
+    invoiceId: { type: oid, index: true },
     state: { type: String, enum: ['awaiting_approval', 'approved', 'rejected'], required: true, index: true },
     enteredByUserId: { type: oid, ref: 'User', required: true },
     enteredByName: String,

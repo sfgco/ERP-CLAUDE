@@ -140,6 +140,40 @@ function ScalarEditor({ row, departments, onSave, saving }: { row: FinSettingRow
       </div>
     );
   }
+  if (row.key === 'finance.sellerProfile') {
+    // «البيانات الرسمية للجمعية» [FIN §7 ب; DECISIONS §30 Q10]: typed here by the Finance manager, never in the code.
+    const v = (draft as Record<string, string>) ?? {};
+    const fields = [
+      ['legalNameAr', 'rtl'],
+      ['legalNameEn', 'ltr'],
+      ['vatNumber', 'ltr'],
+      ['crNumber', 'ltr'],
+      ['nationalAddress', 'rtl'],
+      ['phone', 'ltr'],
+      ['email', 'ltr'],
+    ] as const;
+    return (
+      <div className="space-y-2">
+        <div className="grid gap-2 sm:grid-cols-2">
+          {fields.map(([k, dir]) => (
+            <Field key={k} label={t(`fin.settings.seller.${k}`)}>
+              <Input
+                dir={dir}
+                disabled={!row.canEdit}
+                value={v[k] ?? ''}
+                onChange={(e) => {
+                  const next = { ...v, [k]: e.target.value };
+                  if (!e.target.value.trim()) delete next[k];
+                  touch(next);
+                }}
+              />
+            </Field>
+          ))}
+        </div>
+        {saveButton}
+      </div>
+    );
+  }
   if (row.key === 'finance.statementPeriods') {
     const v = (draft as Record<string, string>) ?? {};
     return (

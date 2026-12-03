@@ -16,7 +16,7 @@ const ROUTES: Record<string, (id: string) => string> = {
   sales_request: (id) => `/sales/requests/${id}`,
   quote: (id) => `/sales/quotes/${id}`,
   sales_contract: (id) => `/sales/contracts/${id}`,
-  invoice: (id) => `/sales/invoices/${id}`,
+  invoice: (id) => `/finance/invoices/${id}`,
   discussion: (id) => `/discussions/${id}`,
   marketing_project: (id) => `/marketing/projects/${id}`,
   marketing_campaign: (id) => `/marketing/campaigns/${id}`,

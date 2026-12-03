@@ -456,7 +456,15 @@ export async function getQuote(req: AuthedRequest, id: string) {
       byName: e.byUserId ? eventNames.get(String(e.byUserId)) : undefined,
     })),
     salesOrder: order
-      ? { _id: order._id, number: order.number, state: order.state, invoiceIds: order.invoiceIds }
+      ? {
+          _id: order._id,
+          number: order.number,
+          state: order.state,
+          invoiceIds: order.invoiceIds,
+          // «طلب فوترة» [FIN §7; DECISIONS §30 Q3]: the owner may tell Finance the order is ready to invoice.
+          billingRequest: order.billingRequest?.at ? order.billingRequest : null,
+          canRequestBilling: isOwner && ['open', 'partially_invoiced'].includes(order.state),
+        }
       : null,
     files,
     canEdit: isOwner && q.state === 'draft',

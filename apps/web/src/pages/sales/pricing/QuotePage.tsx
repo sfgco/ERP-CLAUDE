@@ -72,6 +72,15 @@ export function QuotePage() {
     },
     onError: (e) => setError(errorMessage(e)),
   });
+  // «طلب فوترة» on the approved order [FIN §7; DECISIONS §30 Q3]: a notice to Finance and a mark, not a record.
+  const billing = useMutation({
+    mutationFn: (orderId: string) => post(`/sales/quotes/orders/${orderId}/billing-request`, {}),
+    onSuccess: () => {
+      refresh();
+      toast(t('sales.billing.sent'));
+    },
+    onError: (e) => setError(errorMessage(e)),
+  });
   const revise = useMutation({
     mutationFn: () => post<{ _id: string }>(`/sales/quotes/${id}/revise`),
     onSuccess: (r) => {
@@ -241,12 +250,27 @@ export function QuotePage() {
                       <>
                         {' · '}
                         <Link
-                          to={`/sales/invoices?salesOrderId=${d.salesOrder._id}`}
+                          to={`/finance/invoices?salesOrderId=${d.salesOrder._id}`}
                           className="text-brand-700 hover:underline"
                         >
                           {t('sales.invoices.title')}
                         </Link>
                       </>
+                    )}
+                    {d.salesOrder.billingRequest?.at && (
+                      <span className="block text-xs text-amber-800">
+                        {t('sales.billing.requested', { name: d.salesOrder.billingRequest.byName })}
+                      </span>
+                    )}
+                    {d.salesOrder.canRequestBilling && (
+                      <Button
+                        variant="secondary"
+                        className="mt-1"
+                        loading={billing.isPending}
+                        onClick={() => billing.mutate(d.salesOrder!._id)}
+                      >
+                        {t('sales.billing.request')}
+                      </Button>
                     )}
                   </span>
                 }

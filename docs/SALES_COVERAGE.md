@@ -206,7 +206,7 @@ Status legend: ✅ built · 🔜 planned slice · ⏸ waits for an owner answer 
 | 7 | واجهة قائمة الأسعار المركزية | `/sales/pricelist` (history, weekly market prices) | `sales-s3.test.ts` | ✅ S3 |
 | 8 | واجهة مصفوفة الخصومات والاعتمادات | `/sales/discount-matrix`: limits per level, approval mode, the approvals log (`GET /sales/quotes/approvals-log`) | `sales-s3.test.ts` matrix; `sales-s5.test.ts` log | ✅ S3 + S5 |
 | 9 | واجهة إدارة العقود الدورية | `/sales/contracts`, `/sales/contracts/:id` | `sales-s3.test.ts` contracts | ✅ S3 |
-| 10 | واجهة إصدار الفواتير ومتابعة التحصيل | `/sales/invoices` (Sales, read-only), Finance register and payments (`/incoming` for Finance) | `sales-s3.test.ts` | ✅ S3 (issuance in the system: Q4 / Finance phase 3) |
+| 10 | واجهة إصدار الفواتير ومتابعة التحصيل | «الفواتير الصادرة» `/finance/invoices` (moved from `/sales/invoices`, which redirects — Finance F5): Sales reads its own issued invoices, never a draft; «طلب فوترة» on the order and the contract tells Finance an invoice is due | `sales-s3.test.ts`; `finance-f5.test.ts` «orders, contracts, finished operations jobs and initiative revenue are rows; Sales marks «طلب فوترة»…» | ✅ S3, F5 (issued in the accounting program until Finance phase 3 — DECISIONS §30 Q1) |
 | 11 | واجهة إدارة المهام والزيارات | `/sales/tasks` | — (core tasks and calendar tests) | ✅ S4 |
 | 12 | واجهة التقويم والاجتماعات | `/calendar` with the Sales fields and the Marketing notice | `sales-s4.test.ts` calendar | ✅ S4 |
 | 13 | واجهة التواصل الداخلي بين الأقسام | `/discussions`, `/discussions/:id`, the panel on the customer file and the request | `sales-s4.test.ts` discussions | ✅ S4 |

@@ -6,7 +6,7 @@ import { publish } from '../../core/outbox/service';
 import { User } from '../../core/auth/model';
 import { OID, dayEnd, dayStart, opsReach, riyadhDay } from './access';
 import { OpsJob, OpsVisit } from './model';
-import { WeightReceipt } from './weights/model';
+import { Material, WeightReceipt } from './weights/model';
 
 const monthBounds = (now = new Date()): { from: string; to: string } => {
   const d = riyadhDay(now);
@@ -74,4 +74,47 @@ export async function financeMayReadVisit(req: AuthedRequest, id: string): Promi
   if (!isFinance(req) || !OID.test(id)) return false;
   const v = await OpsVisit.findOne({ _id: id, state: 'done' }).select('jobId').lean();
   return !!v && !!(await OpsJob.exists({ _id: v.jobId, financeNotifiedAt: { $ne: null } }));
+}
+
+// ------------------------------------------------------------------------------------------------
+// Finance phase 2 [FIN §7 «يفضل ربطه بالمبيعات والعقود حتى لا يعيد الموظف إدخال البيانات»; DECISIONS §30 Q3]: the weights
+// of a finished request, by material, with the price-list item each material is linked to (none → Finance types the line).
+// ------------------------------------------------------------------------------------------------
+export interface JobWeights {
+  jobId: string;
+  number: string;
+  sourceType: string;
+  sourceId: string;
+  serviceAr: string;
+  beneficiaryName: string;
+  customerId: string | null;
+  completedNoticeAt: Date | null;
+  totalKg: number;
+  materials: { materialCode: string; nameAr: string; kg: number; salesPriceItemId: string | null }[];
+}
+async function weightsOf(jobs: { _id: unknown; number: string; sourceType: string; sourceId: unknown; serviceAr?: string | null; beneficiary?: { name?: string | null; customerId?: unknown } | null; financeNotifiedAt?: Date | null }[]): Promise<JobWeights[]> {
+  if (!jobs.length) return [];
+  const [receipts, materials] = await Promise.all([
+    WeightReceipt.find({ sourceId: { $in: jobs.map((j) => j.sourceId) }, supersededById: null }).select('sourceId lines').lean(),
+    Material.find().select('code nameAr salesPriceItemId').lean(),
+  ]);
+  const mat = new Map(materials.map((m) => [m.code, m]));
+  return jobs.map((j) => {
+    const by = new Map<string, number>();
+    for (const r of receipts) if (String(r.sourceId) === String(j.sourceId)) for (const l of r.lines) by.set(l.materialCode, (by.get(l.materialCode) ?? 0) + l.weightKg);
+    const list = [...by.entries()].map(([materialCode, kg]) => ({ materialCode, nameAr: mat.get(materialCode)?.nameAr ?? materialCode, kg, salesPriceItemId: mat.get(materialCode)?.salesPriceItemId ? String(mat.get(materialCode)!.salesPriceItemId) : null }));
+    return { jobId: String(j._id), number: j.number, sourceType: j.sourceType, sourceId: String(j.sourceId), serviceAr: j.serviceAr ?? '', beneficiaryName: j.beneficiary?.name ?? '', customerId: j.beneficiary?.customerId ? String(j.beneficiary.customerId) : null, completedNoticeAt: j.financeNotifiedAt ?? null, totalKg: list.reduce((s, m) => s + m.kg, 0), materials: list };
+  });
+}
+/** Finished requests of a source type that carry weights — what Finance may invoice by weight. */
+export async function finishedJobsWithWeights(sourceTypes: readonly string[]): Promise<JobWeights[]> {
+  const jobs = await OpsJob.find({ sourceType: { $in: sourceTypes }, phase: 'completed', financeNotifiedAt: { $ne: null } }).sort({ financeNotifiedAt: -1 }).limit(500).lean();
+  return (await weightsOf(jobs)).filter((j) => j.totalKg > 0);
+}
+/** One finished job's weights; null when the job is not finished or has none. */
+export async function jobWeights(jobId: string): Promise<JobWeights | null> {
+  const job = /^[0-9a-f]{24}$/i.test(jobId) ? await OpsJob.findOne({ _id: jobId, phase: 'completed', financeNotifiedAt: { $ne: null } }).lean() : null;
+  if (!job) return null;
+  const [w] = await weightsOf([job]);
+  return w && w.totalKg > 0 ? w : null;
 }

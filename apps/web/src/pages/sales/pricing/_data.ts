@@ -87,7 +87,14 @@ export interface QuoteDetail extends QuoteRow {
     note?: string;
     at: string;
   }[];
-  salesOrder: { _id: string; number: string; state: string; invoiceIds: string[] } | null;
+  salesOrder: {
+    _id: string;
+    number: string;
+    state: string;
+    invoiceIds: string[];
+    billingRequest: { at: string; byName: string; note?: string } | null;
+    canRequestBilling: boolean;
+  } | null;
   files: { _id: string; originalName: string }[];
   canEdit: boolean;
   canSubmit: boolean;
@@ -113,6 +120,7 @@ export interface ContractRow {
   yearOrMore: boolean;
 }
 export interface ContractDetail extends ContractRow {
+  billingRequest?: { at: string; byName: string; note?: string };
   items: {
     itemId?: string;
     descriptionAr: string;

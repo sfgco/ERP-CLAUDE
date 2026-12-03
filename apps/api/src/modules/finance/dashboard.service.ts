@@ -7,7 +7,7 @@ import { effectivePermission } from '../../core/rbac/service';
 import { departmentNames, finReach, type FinReach } from './access';
 import { FinCase } from './cases.model';
 import { caseFilter, syncCases } from './cases.service';
-import { invoiceFacts } from './invoices.service';
+import { invoiceFacts, revenueFacts } from './invoices.service';
 import { PAID_EXPR, duesFilter, expenseFilter, moneyTotals, soonDaysOf } from './payments.service';
 import { listRequests } from './requests.service';
 
@@ -63,13 +63,14 @@ async function readerCards(req: AuthedRequest, r: FinReach, q: Required<Pick<Fin
   // The revenue side is the phase-0 invoice register, read through its own permission; a department filter does not
   // apply to it (an issued invoice belongs to a customer, not to a department's expenses).
   const register = invEff
-    ? await Promise.all([invoiceFacts(req, invEff, { issuedFrom: from, issuedTo: to }), invoiceFacts(req, invEff, { unpaid: true })]).then(([issued, unpaid]) => ({
-        issued: { count: issued.length, amount: issued.reduce((s, i) => s + (i.totalHalalas ?? 0), 0) },
+    ? await Promise.all([revenueFacts(req, invEff, { issuedFrom: from, issuedTo: to }), invoiceFacts(req, invEff, { unpaid: true })]).then(([issued, unpaid]) => ({
+        // «إجمالي الإيرادات» is before VAT (DECISIONS §30 Q4) — the same function the Sales KPIs read.
+        issued: { count: issued.count, amount: issued.revenueHalalas },
         unpaid: { count: unpaid.length, amount: unpaid.reduce((s, i) => s + (i.remainingHalalas ?? 0), 0) },
       }))
     : null;
   const AR = FIN_DASHBOARD_CARD_AR;
-  const registerNote = 'من سجل الفواتير الصادرة (المرحلة 0) — إدارة الإيرادات والتحصيل في المرحلة الثانية';
+  const registerNote = 'الفواتير الصادرة المسجلة — المبلغ قبل ضريبة القيمة المضافة';
   return [
     { code: 'incoming', labelAr: AR.incoming, count: incoming, amountHalalas: null, link: listLink('/finance/inbox', { queue: 'all', from, to, department }) },
     { code: 'review', labelAr: AR.review, count: review, amountHalalas: null, link: listLink('/finance/inbox', { queue: 'review', department }) },
@@ -77,7 +78,7 @@ async function readerCards(req: AuthedRequest, r: FinReach, q: Required<Pick<Fin
     { code: 'approved', labelAr: AR.approved, count: approved.count, amountHalalas: null, link: listLink('/finance/expenses', period) },
     { code: 'awaiting_payment', labelAr: AR.awaiting_payment, count: due.count, amountHalalas: due.remainingHalalas, link: listLink('/finance/payables', { department }) },
     { code: 'paid', labelAr: AR.paid, count: paid.count, amountHalalas: paid.paidHalalas, link: listLink('/finance/expenses', { ...period, paymentState: 'paid' }) },
-    { code: 'revenue', labelAr: AR.revenue, count: register?.issued.count ?? null, amountHalalas: register?.issued.amount ?? null, link: register ? listLink('/sales/invoices', { issuedFrom: from, issuedTo: to }) : null, noteAr: registerNote },
+    { code: 'revenue', labelAr: AR.revenue, count: register?.issued.count ?? null, amountHalalas: register?.issued.amount ?? null, link: register ? listLink('/finance/invoices', { issuedFrom: from, issuedTo: to }) : null, noteAr: registerNote },
     { code: 'expenses', labelAr: AR.expenses, count: approved.count, amountHalalas: approved.approvedHalalas, link: listLink('/finance/expenses', period) },
     {
       code: 'dues',
@@ -88,7 +89,7 @@ async function readerCards(req: AuthedRequest, r: FinReach, q: Required<Pick<Fin
       parts: [
         { labelAr: 'للموردين', count: due.count, amountHalalas: due.remainingHalalas, link: listLink('/finance/payables', { department }) },
         { labelAr: 'منها متأخر عن موعد الاستحقاق', count: overdue.count, amountHalalas: overdue.remainingHalalas, link: listLink('/finance/payables', { view: 'overdue', department }) },
-        { labelAr: 'على العملاء', count: register?.unpaid.count ?? null, amountHalalas: register?.unpaid.amount ?? null, link: register ? listLink('/sales/invoices', { unpaid: true }) : null },
+        { labelAr: 'على العملاء', count: register?.unpaid.count ?? null, amountHalalas: register?.unpaid.amount ?? null, link: register ? listLink('/finance/invoices', { unpaid: true }) : null },
       ],
       noteAr: registerNote,
     },

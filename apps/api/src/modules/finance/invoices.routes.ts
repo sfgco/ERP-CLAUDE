@@ -1,6 +1,11 @@
 import { Router } from 'express';
-import type { z } from 'zod';
 import {
+  invoiceDiscardSchema,
+  invoiceDraftInputSchema,
+  invoiceDraftPatchSchema,
+  invoiceIssueSchema,
+  invoiceReadyQuerySchema,
+  invoiceSendSchema,
   invoicePrefillSchema,
   listInvoicesQuerySchema,
   recordPaymentSchema,
@@ -12,7 +17,9 @@ import type { AuthedRequest } from '../../core/http/context';
 import { requireAuth } from '../../core/auth/middleware';
 import { authorize } from '../../core/rbac/authorize';
 import { sendHtml } from '../../core/templates/render';
+import { z } from 'zod';
 import * as svc from './invoices.service';
+import * as drafts from './invoiceDrafts.service';
 
 /** Invoice register [SAL §7.3, FIN §7]: Finance writes, Sales reads (own / department), the executive reads all. */
 export const invoicesRouter = Router();
@@ -34,6 +41,71 @@ invoicesRouter.post(
   validate(invoicePrefillSchema),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json(await svc.prefillForFinance(req, req.body as z.infer<typeof invoicePrefillSchema>));
+  }),
+);
+// ---- Finance phase 2, F5 [FIN §7 ب; DECISIONS §30 Q1–Q3, Q11]: drafts, «جاهز للفوترة», issue, send ----------------
+/** «جاهز للفوترة»: a computed queue over orders, contracts, finished operations jobs and initiative revenue. */
+invoicesRouter.get(
+  '/ready',
+  requireAuth(),
+  authorize('finance.invoices', 'create'),
+  validate(invoiceReadyQuerySchema, 'query'),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await drafts.readyQueue(req, req.query as z.infer<typeof invoiceReadyQuerySchema>));
+  }),
+);
+invoicesRouter.post(
+  '/drafts',
+  requireAuth(),
+  authorize('finance.invoices', 'create'),
+  validate(invoiceDraftInputSchema),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.status(201).json(await drafts.createDraft(req, req.body as z.infer<typeof invoiceDraftInputSchema>));
+  }),
+);
+invoicesRouter.patch(
+  '/:id',
+  requireAuth(),
+  authorize('finance.invoices', 'edit'),
+  validate(invoiceDraftPatchSchema),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await drafts.updateDraft(req, req.params.id, req.body as z.infer<typeof invoiceDraftPatchSchema>));
+  }),
+);
+invoicesRouter.post(
+  '/:id/discard',
+  requireAuth(),
+  authorize('finance.invoices', 'edit'),
+  validate(invoiceDiscardSchema),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await drafts.discardDraft(req, req.params.id, (req.body as { reason: string }).reason));
+  }),
+);
+invoicesRouter.post(
+  '/:id/other-decision',
+  requireAuth(),
+  authorize('finance.invoices', 'edit'),
+  validate(z.object({ decision: z.enum(['approve', 'reject']), note: z.string().trim().max(500).optional() }).strict()),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await drafts.decideOther(req, req.params.id, req.body as { decision: 'approve' | 'reject'; note?: string }));
+  }),
+);
+invoicesRouter.post(
+  '/:id/issue',
+  requireAuth(),
+  authorize('finance.invoices', 'edit'),
+  validate(invoiceIssueSchema),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await drafts.issueDraft(req, req.params.id, req.body as z.infer<typeof invoiceIssueSchema>));
+  }),
+);
+invoicesRouter.post(
+  '/:id/send',
+  requireAuth(),
+  authorize('finance.invoices', 'edit'),
+  validate(invoiceSendSchema),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await drafts.sendInvoice(req, req.params.id, req.body as z.infer<typeof invoiceSendSchema>));
   }),
 );
 invoicesRouter.get(

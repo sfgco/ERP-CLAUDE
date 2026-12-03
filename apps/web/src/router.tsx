@@ -70,7 +70,7 @@ import { PriceListPage } from './pages/sales/pricing/PriceListPage';
 import { QuotesPage } from './pages/sales/pricing/QuotesPage';
 import { QuotePage } from './pages/sales/pricing/QuotePage';
 import { ContractsPage, ContractPage } from './pages/sales/pricing/ContractsPage';
-import { InvoicesPage } from './pages/sales/pricing/InvoicesPage';
+import { FinInvoicePage, FinInvoicesPage, FinInvoicesReadyPage, SalesInvoicesRedirect } from './pages/finance/InvoicesPages';
 import { SalesDashboardPage } from './pages/sales/management/SalesDashboardPage';
 import { SalesKpiPage } from './pages/sales/management/SalesKpiPage';
 import { SalesTargetsPage } from './pages/sales/management/SalesTargetsPage';
@@ -388,8 +388,12 @@ export const router = createBrowserRouter([
               {
                 element: <RequirePermission resource="finance.invoices" action="view" />,
                 children: [
-                  { path: '/sales/invoices', element: <InvoicesPage /> },
-                  { path: '/sales/invoices/:id', element: <InvoicesPage /> },
+                  // F5 [DECISIONS §30]: the register moved to Finance; the old addresses redirect with their query.
+                  { path: '/sales/invoices', element: <SalesInvoicesRedirect /> },
+                  { path: '/sales/invoices/:id', element: <SalesInvoicesRedirect /> },
+                  { path: '/finance/invoices', element: <FinInvoicesPage /> },
+                  { path: '/finance/invoices/ready', element: <FinInvoicesReadyPage /> },
+                  { path: '/finance/invoices/:id', element: <FinInvoicePage /> },
                 ],
               },
               // Sales S4 — management and follow-up [SAL §17 المرحلة الرابعة]

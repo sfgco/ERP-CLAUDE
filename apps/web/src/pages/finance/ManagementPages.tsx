@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { FIN_REPORTS, FIN_REPORTS_PHASE_2 } from '@eayni/shared';
+import { FIN_REPORTS, FIN_REPORTS_PHASE_2, FIN_REVENUE_REPORTS } from '@eayni/shared';
 import { api, get, post } from '@/lib/api';
 import { riyadhToday, startOfRiyadhWeek } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
@@ -167,7 +167,7 @@ export function FinReportsPage() {
   const f = { from: sp.get('from') ?? monthStart(), to: sp.get('to') ?? riyadhToday(), department: sp.get('department') ?? '', project: sp.get('project') ?? '', supplier: sp.get('supplier') ?? '' };
   const resources = useQuery({ queryKey: ['export', 'resources'], queryFn: () => get<{ items: { resource: string; labelAr: string; fields: { key: string; labelAr: string }[] }[] }>('/export/resources') });
   // In the order of the spec's list, whatever order the server registered them in.
-  const available = useMemo(() => FIN_REPORTS.map((r) => (resources.data?.items ?? []).find((x) => x.resource === r.resource)).filter((x) => !!x), [resources.data]);
+  const available = useMemo(() => [...FIN_REPORTS, ...FIN_REVENUE_REPORTS].map((r) => (resources.data?.items ?? []).find((x) => x.resource === r.resource)).filter((x) => !!x), [resources.data]);
   const code = sp.get('report') ?? FIN_REPORTS[0].resource;
   const current = available.find((r) => r.resource === code) ?? available[0];
   const [fields, setFields] = useState<string[]>([]);

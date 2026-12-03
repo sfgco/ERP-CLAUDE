@@ -61,6 +61,8 @@ const salesContractSchema = new Schema(
     renewedById: { type: Schema.Types.ObjectId, ref: 'SalesContract' },
     state: { type: String, enum: CONTRACT_STATES, default: 'active', index: true },
     alerts: { expiringSentAt: { type: Date }, renewalReminderSentAt: { type: Date } },
+    /** «طلب فوترة» [FIN §7; DECISIONS §30 Q3]: Sales tells Finance the order or contract is ready to invoice — a mark, not a record. */
+    billingRequest: { at: Date, byUserId: Schema.Types.ObjectId, byName: String, note: String },
     createdByUserId: { type: Schema.Types.ObjectId },
     deletedAt: { type: Date },
   },

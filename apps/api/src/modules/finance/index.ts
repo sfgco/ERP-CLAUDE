@@ -11,6 +11,7 @@ import { canAccessPaymentFiles, runDueAlerts } from './payments.service';
 import { Invoice } from './invoices.model';
 import { canAccessInvoice, runInvoiceOverdueAlerts } from './invoices.service';
 import { registerFinanceReports } from './reports';
+import { registerRevenueReports } from './revenueReports';
 import { canAccessFinRequest, finRequestLabel } from './requests.service';
 import { FinRequest, FinStatement } from './requests.model';
 import { canAccessFinStatement } from './statements.service';
@@ -42,7 +43,7 @@ export function registerFinanceModule(): void {
     })
       .select('number externalNumber')
       .lean();
-    return i ? { id: String(i._id), label: `${i.number} (${i.externalNumber})` } : null;
+    return i ? { id: String(i._id), label: i.number ? `${i.number} (${i.externalNumber})` : 'مسودة فاتورة' } : null;
   });
   registerJob('finance.invoices.overdue', (now) => runInvoiceOverdueAlerts(now), 'daily');
 
@@ -76,6 +77,10 @@ export function registerFinanceModule(): void {
   registerRecordLock('fin_request', async (id) => oid.test(id) && !!(await FinRequest.exists({ _id: id, state: 'closed' })));
   registerRecordLock('fin_statement', async (id) => oid.test(id) && !!(await FinStatement.exists({ _id: id, state: 'completed' })));
   registerRecordLock('fin_payment', async () => true);
+  // Phase 2, F5 [FIN §7 ب; DECISIONS §30]: the register of issued invoices on the export builder. An issued invoice's
+  // files (the program's PDF) are kept: nothing is removed once the invoice is recorded.
+  registerRevenueReports();
+  registerRecordLock('invoice', async (id) => oid.test(id) && !!(await Invoice.exists({ _id: id, status: { $nin: ['draft', 'discarded'] } })));
 }
 
 /** Grants the Finance roles need for the register; merged into the core Finance role definitions by the baseline. */

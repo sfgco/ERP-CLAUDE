@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sellerProfileSchema, type SellerProfile } from './schemas/financeRevenue';
 import { DEFAULT_HR_REQUEST_ROUTES, hrRequestRoutesSchema } from './schemas/hrRequests';
 import { DEFAULT_TICKET_DEPARTMENT_FIELDS, ticketDepartmentFieldsSchema } from './schemas/tickets';
 import { DEFAULT_REPORT_TYPES, reportTypesSchema } from './schemas/hrReports';
@@ -1108,6 +1109,25 @@ export const SETTING_DEFINITIONS = {
     key: 'finance.custodySettleWithinDays',
     labelAr: 'مهلة تسوية العهدة (أيام)',
     descriptionAr: 'فارغة: لا تُعد أي عهدة متأخرة التسوية — مؤقت حتى اعتماد المالك (Q13)',
+    group: 'finance',
+    schema: z.number().int().min(1).max(365).nullable(),
+    default: null as number | null,
+    provisional: true,
+  }),
+  // ---- Finance, phase 2 [FIN §7, §10, §13; DECISIONS §30] — the seller profile and the payment terms are the owner's.
+  'finance.sellerProfile': def({
+    key: 'finance.sellerProfile',
+    labelAr: 'البيانات الرسمية للجمعية',
+    descriptionAr: 'الاسم النظامي والرقم الضريبي والسجل والعنوان الوطني والهاتف والشعار — يدخلها مدير المالية من الشاشة ولا تُكتب في المستودع؛ تظهر على النسخة الداخلية للفاتورة وتُجمَّد على كل فاتورة عند تسجيلها (Q10)',
+    group: 'finance',
+    schema: sellerProfileSchema,
+    default: {} as SellerProfile,
+    provisional: true,
+  }),
+  'finance.defaultPaymentTermsDays': def({
+    key: 'finance.defaultPaymentTermsDays',
+    labelAr: 'مدة السداد الافتراضية لفواتير العملاء (أيام)',
+    descriptionAr: 'تُقترح بها «تاريخ الاستحقاق» عند إعداد الفاتورة. فارغة: يُكتب تاريخ الاستحقاق لكل فاتورة — مؤقت حتى اعتماد المالك (Q12)',
     group: 'finance',
     schema: z.number().int().min(1).max(365).nullable(),
     default: null as number | null,

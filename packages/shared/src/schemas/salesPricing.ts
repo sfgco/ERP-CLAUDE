@@ -325,4 +325,7 @@ export const listInvoicesQuerySchema = paginationSchema.extend({
   ownerUserId: objectIdSchema.optional(),
   /** KPI board filter «حسب نوع الخدمة» [SAL §11.2]. */
   serviceType: z.enum(SALES_SERVICE_TYPES).optional(),
+  /** Finance phase 2 (F5): drafts and discarded drafts are listed only when asked for; the default is issued invoices. */
+  status: z.enum(['draft', 'issued', 'discarded']).optional(),
+  source: z.enum(['order', 'contract', 'scrap', 'initiative', 'other']).optional(),
 });
