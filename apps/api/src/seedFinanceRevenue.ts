@@ -7,6 +7,13 @@ import { Customer } from './modules/crm/model';
 import { PriceItem } from './modules/sales/pricing.model';
 import { createQuote, respondQuote, sendQuote, submitQuote } from './modules/sales/quotes.service';
 import { requestBilling } from './modules/sales/billing';
+import { setScheduleStatus } from './modules/sales/contracts.service';
+import { SalesContract } from './modules/sales/contracts.model';
+import { SalesOrder } from './modules/sales/quotes.model';
+import { SalesRequest } from './modules/sales/requests.model';
+import { OpsJob } from './modules/ops/model';
+import { Material, WeightReceipt } from './modules/ops/weights/model';
+import { nextNumber } from './core/numbering/service';
 import { Invoice } from './modules/finance/invoices.model';
 import { createDraft, decideOther, discardDraft, issueDraft, sendInvoice } from './modules/finance/invoiceDrafts.service';
 
@@ -34,7 +41,57 @@ async function reqOf(u: InstanceType<typeof User>, resource: string, action: 'vi
 }
 const day = (offset: number) => new Date(Date.now() + 3 * 3600_000 + offset * 86_400_000).toISOString().slice(0, 10);
 
+/**
+ * The owner's walk (point 7): «جاهز للفوترة» shows a contract row and an Operations-job row with weights, as the F5 walk
+ * steps 3–4 describe. Every name, number and weight is invented. Leaves:
+ * - one planned visit of the sample contract marked «تمت» and not invoiced (a «عقد» row);
+ * - one finished Operations job with weights on an approved order of «شركة الخليج للتغليف»: 1,400 kg of cardboard (a
+ *   material linked to the «كرتون» price item) and 250 kg of clothes (a material with no price item, typed by Finance) —
+ *   shown on the order's row (step 4);
+ * - one finished job with weights and no order or contract — its own «عملية تشغيلية» row (step 3).
+ */
+export async function seedFinanceReadyRows(): Promise<number> {
+  const TITLE = 'فرز كرتون وملابس من مستودع العميل — نموذج فوترة الأوزان';
+  if (await SalesRequest.exists({ title: TITLE })) return 0;
+  const byEmail = (n: string) => User.findOne({ email: `${n}@eayni.local`, status: 'active' });
+  const [reem, shahad] = await Promise.all(['reem', 'shahad'].map(byEmail));
+  const gulf = await Customer.findOne({ email: 'info@gulfpack.example' }).lean();
+  const cardboard = await PriceItem.findOne({ nameAr: 'كرتون' }).lean();
+  if (!reem || !shahad || !gulf || !cardboard) return 0;
+  let n = 0;
+  // 1. A contract visit done and not invoiced, through the Sales service the contract page uses.
+  const contract = await SalesContract.findOne({ deletedAt: null, state: { $in: ['active', 'expiring'] }, schedule: { $elemMatch: { status: 'planned', invoiceId: null } } }).lean();
+  const entry = contract?.schedule.find((e) => e.status === 'planned' && !e.invoiceId);
+  const owner = contract ? await User.findById(contract.ownerUserId) : null;
+  if (contract && entry && owner) {
+    await setScheduleStatus(await reqOf(owner, 'sales.contracts', 'edit'), String(contract._id), String(entry._id), { status: 'done', note: 'نُفِّذت زيارة الجمع — نموذج تجريبي', doneAt: day(-2) });
+    n++;
+  }
+  // 2. A finished Operations job with weights on an approved order: the Sales request, its order, the job, the weights.
+  const asReem = await reqOf(reem, 'sales.quotes', 'create');
+  const q = await createQuote(asReem, { customerId: String(gulf._id), lines: [{ itemId: String(cardboard._id), quantity: 2 }], attachmentIds: [] } as never);
+  await submitQuote(asReem, String(q._id));
+  await sendQuote(asReem, String(q._id), { to: ['buyer@customer.example'], cc: [], attachmentIds: [] } as never);
+  const accepted = (await respondQuote(asReem, String(q._id), { response: 'accepted' } as never)) as { salesOrder?: { _id: unknown } };
+  const request = await SalesRequest.create({ number: await nextNumber('sortingContract'), type: 'sortingContract', workflowType: 'sortingContract', customerId: gulf._id, title: TITLE, ownerUserId: reem._id, departmentId: reem.departmentId, state: 'closed', stateEnteredAt: new Date(), tags: [] });
+  await SalesOrder.updateOne({ _id: accepted.salesOrder?._id }, { $set: { requestId: request._id } });
+  if (!(await Material.exists({ code: 'cardboard' }))) await Material.create({ code: 'cardboard', nameAr: 'كرتون', salesPriceItemId: cardboard._id, order: 3 });
+  const today = day(0);
+  await OpsJob.create({ sourceType: 'sales_request', sourceId: request._id, number: request.number, departmentCode: 'sales', referredAt: new Date(Date.now() - 6 * 86_400_000), beneficiary: { name: gulf.nameAr, customerId: gulf._id }, serviceAr: 'عقد فرز', state: 'closed', phase: 'completed', financeNotifiedAt: new Date(Date.now() - 86_400_000) });
+  await WeightReceipt.create({ number: await nextNumber('susReceipt'), receivedOn: today, period: today.slice(0, 7), sourceType: 'sales_request', sourceId: request._id, lines: [{ materialCode: 'cardboard', weightKg: 1400 }, { materialCode: 'clothes', weightKg: 250 }], totalKg: 1650, byUserId: shahad._id, notes: 'أوزان تجريبية' });
+  n++;
+  // 3. A finished job with weights and no order or contract (a sorting visit done before any paper): the «عملية تشغيلية»
+  //    row of step 3, invoiced as «أخرى» with Finance's reason.
+  const loose = await SalesRequest.create({ number: await nextNumber('sortingContract'), type: 'sortingContract', workflowType: 'sortingContract', customerId: gulf._id, title: 'فرز كرتون لمرة واحدة بلا عقد — نموذج تجريبي', ownerUserId: reem._id, departmentId: reem.departmentId, state: 'closed', stateEnteredAt: new Date(), tags: [] });
+  await OpsJob.create({ sourceType: 'sales_request', sourceId: loose._id, number: loose.number, departmentCode: 'sales', referredAt: new Date(Date.now() - 4 * 86_400_000), beneficiary: { name: gulf.nameAr, customerId: gulf._id }, serviceAr: 'عقد فرز', state: 'closed', phase: 'completed', financeNotifiedAt: new Date(Date.now() - 2 * 86_400_000) });
+  await WeightReceipt.create({ number: await nextNumber('susReceipt'), receivedOn: today, period: today.slice(0, 7), sourceType: 'sales_request', sourceId: loose._id, lines: [{ materialCode: 'cardboard', weightKg: 600 }], totalKg: 600, byUserId: shahad._id, notes: 'أوزان تجريبية' });
+  n++;
+  return n;
+}
+
 export async function seedFinanceRevenue(): Promise<number> {
+  // The owner's walk (point 7): its own guard, so a database seeded before it gets the rows too.
+  await seedFinanceReadyRows();
   if (await Invoice.exists({ $or: [{ status: { $in: ['draft', 'discarded'] } }, { externalNumber: /^PRG-SEED-/ }] })) return 0;
   const byEmail = (n: string) => User.findOne({ email: `${n}@eayni.local`, status: 'active' });
   const [reem, shahad, abdulaziz] = await Promise.all(['reem', 'shahad', 'abdulaziz'].map(byEmail));

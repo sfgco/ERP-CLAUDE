@@ -6,6 +6,7 @@ import { setSetting } from '../../core/settings/service';
 import { SYSTEM_ACTOR } from '../../core/http/context';
 import { Party } from '../../core/parties/model';
 import { Notification } from '../../core/notifications/model';
+import { AuditLog } from '../../core/audit/model';
 import { EmailMessage } from '../../core/email/model';
 import { normalizeArabic } from '@eayni/shared';
 import { SalesOrder } from '../sales/quotes.model';
@@ -44,8 +45,9 @@ async function order(ctx: Ctx, tons: number) {
   return (await as(t.reem).get(`/sales/quotes/orders/${accepted.body.salesOrder._id}`)).body as { _id: string; number: string; totalHalalas: number; subtotalHalalas: number };
 }
 const draftFromOrder = (token: string, salesOrderId: string, extra: Record<string, unknown> = {}) => as(token).post('/finance/invoices/drafts', { source: 'order', salesOrderId, ...extra });
-const issue = (token: string, id: string, externalNumber: string, extra: Record<string, unknown> = {}) =>
-  as(token).post(`/finance/invoices/${id}/issue`, { externalNumber, issueDateTime: new Date(Date.now() - 60_000).toISOString(), dueDate: inDays(30), ...extra });
+/** Issues with the program's PDF unless `extra` says otherwise (`pdfAttachmentId: undefined` issues without one). */
+const issue = async (token: string, id: string, externalNumber: string, extra: Record<string, unknown> = {}) =>
+  as(token).post(`/finance/invoices/${id}/issue`, { externalNumber, issueDateTime: new Date(Date.now() - 60_000).toISOString(), dueDate: inDays(30), ...('pdfAttachmentId' in extra ? {} : { pdfAttachmentId: await upload(token, 'program.pdf') }), ...extra });
 
 /** A finished operations job on a Sales request, with 1,250 kg of cardboard and 300 kg of a material with no price item. */
 async function finishedJob(ctx: Ctx, orderId: string) {
@@ -246,6 +248,10 @@ describe('Finance F5 — «جاهز للفوترة» [FIN §7; DECISIONS §30 Q3
     expect(d.body).toMatchObject({ source: 'other', customerId: ctx.customerId, lines: [{ unit: 'kg', quantity: 900, unitPriceHalalas: 0, itemId: ctx.cardboardId }] });
     expect(d.body.can).toMatchObject({ issue: false, decideOther: false });
     expect(await Notification.exists({ userId: ctx.u.abdulaziz._id, type: 'finance.invoice.other_awaiting_approval' })).toBeTruthy();
+    // The owner's walk (point 1): it waits in the Finance manager's inbox, «بانتظار اعتمادك» — not in the preparer's.
+    const inbox = (await as(t.abdulaziz).get('/finance/inbox/meta')).body.invoiceApprovals;
+    expect(inbox).toEqual([expect.objectContaining({ _id: d.body._id, kind: 'other', customerName: 'شركة الخليج للتغليف', reason: 'فرز منفَّذ بلا عقد مسجل', link: `/finance/invoices/${d.body._id}` })]);
+    expect((await as(t.shahad).get('/finance/inbox/meta')).body.invoiceApprovals).toEqual([]);
     // Finance types the price; issuing before the manager approves is 409.
     expect((await as(t.shahad).patch(`/finance/invoices/${d.body._id}`, { lines: [{ descriptionAr: 'كرتون مفرز', unit: 'kg', quantity: 900, unitPriceHalalas: 50, itemId: ctx.cardboardId, opsJobId: String(job._id) }] })).status).toBe(200);
     expect((await issue(t.shahad, d.body._id, 'PRG-O1')).body.error.details.code).toBe('other_not_approved');
@@ -261,10 +267,12 @@ describe('Finance F5 — «جاهز للفوترة» [FIN §7; DECISIONS §30 Q3
     const i = await issue(t.shahad, d.body._id, 'PRG-O1');
     expect(i.status, JSON.stringify(i.body)).toBe(200);
     expect(i.body.totalHalalas).toBe(62_100);
+    expect((await as(t.abdulaziz).get('/finance/inbox/meta')).body.invoiceApprovals).toEqual([]);
     expect((await as(t.shahad).get('/finance/invoices/ready?kind=ops')).body.total).toBe(0);
     // The manager's own «أخرى» draft: nobody may approve it but another Finance manager.
     const own = await as(t.abdulaziz).post('/finance/invoices/drafts', { source: 'other', otherReason: 'خدمة لمرة واحدة', customerId: ctx.customerId, lines: [{ descriptionAr: 'خدمة', unit: 'piece', quantity: 1, unitPriceHalalas: 100 }] });
     expect((await as(t.abdulaziz).post(`/finance/invoices/${own.body._id}/other-decision`, { decision: 'approve' })).status).toBe(403);
+    expect((await as(t.abdulaziz).get('/finance/inbox/meta')).body.invoiceApprovals).toEqual([]);
   });
 });
 
@@ -310,7 +318,9 @@ describe('Finance F5 — the internal copy, sending, the seller profile and the 
     // An invoice recorded without the program's PDF cannot be sent yet.
     const o2 = await order(ctx, 1);
     const d2 = await draftFromOrder(t.shahad, o2._id);
-    await issue(t.shahad, d2.body._id, 'PRG-S2');
+    await setSetting('finance.invoicePdfRequired', false, SYSTEM_ACTOR); // the executive switched the rule off
+    await issue(t.shahad, d2.body._id, 'PRG-S2', { pdfAttachmentId: undefined });
+    await setSetting('finance.invoicePdfRequired', true, SYSTEM_ACTOR);
     expect((await as(t.shahad).post(`/finance/invoices/${d2.body._id}/send`, { to: ['ap@customer.example'] })).status).toBe(400);
     // A draft cannot be sent.
     const o3 = await order(ctx, 1);
@@ -359,5 +369,54 @@ describe('Finance F5 — one revenue function [FIN §2, §7; SAL §11; DECISIONS
     expect((await as(tok).get('/finance/invoices')).status).toBe(403);
     expect((await as(tok).get('/finance/invoices/ready')).status).toBe(403);
     expect((await as(tok).post('/finance/invoices/drafts', { source: 'order', salesOrderId: (await order(ctx, 1))._id })).status).toBe(403);
+  });
+});
+
+describe('Finance F5 — the owner\'s walk: the program\'s PDF and the reason a form is refused [FIN §7 ب; DECISIONS §30 Q1]', () => {
+  it('the PDF is required at issue while «finance.invoicePdfRequired» is on; an invoice issued without it is «بلا ملف البرنامج», listed by a filter, and takes its file later, once, audited', async () => {
+    const ctx = await setup();
+    const { t } = ctx;
+    const o = await order(ctx, 1);
+    const d = await draftFromOrder(t.shahad, o._id);
+    // On by default: no PDF → 400 naming the field; the one-call registration is held to the same rule.
+    const refused = await issue(t.shahad, d.body._id, 'PRG-P1', { pdfAttachmentId: undefined });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error.message).toContain('ملف الفاتورة من البرنامج المحاسبي مطلوب');
+    expect(refused.body.error.details).toEqual([{ path: 'pdfAttachmentId', message: 'ملف الفاتورة من البرنامج مطلوب' }]);
+    const o2 = await order(ctx, 1);
+    expect((await as(t.shahad).post('/finance/invoices', { salesOrderId: o2._id, externalNumber: 'PRG-P9', issueDateTime: new Date(Date.now() - 60_000).toISOString(), dueDate: inDays(30) })).status).toBe(400);
+    // Only the executive switches it off (a control, like the payment proof); Finance's own users cannot.
+    expect((await as(t.abdulaziz).put('/finance/settings/finance.invoicePdfRequired', { value: false })).status).toBe(403);
+    expect((await as(t.ceo).put('/finance/settings/finance.invoicePdfRequired', { value: false })).status).toBe(200);
+    const bare = await issue(t.shahad, d.body._id, 'PRG-P1', { pdfAttachmentId: undefined });
+    expect(bare.status, JSON.stringify(bare.body)).toBe(200);
+    expect(bare.body).toMatchObject({ missingPdf: true, can: { send: false, attachPdf: true } });
+    await setSetting('finance.invoicePdfRequired', true, SYSTEM_ACTOR);
+    const withPdf = await draftFromOrder(t.shahad, o2._id);
+    expect((await issue(t.shahad, withPdf.body._id, 'PRG-P2')).body).toMatchObject({ missingPdf: false, can: { attachPdf: false } });
+    // The filter «بلا ملف البرنامج»: this one only.
+    const missing = await as(t.shahad).get('/finance/invoices?missingPdf=true');
+    expect(missing.body.items.map((i: { externalNumber: string; missingPdf: boolean }) => [i.externalNumber, i.missingPdf])).toEqual([['PRG-P1', true]]);
+    // Attached later: Finance only, once, a history row and an audit entry; then it can be sent.
+    const file = await upload(t.shahad, 'program-late.pdf');
+    expect((await as(t.reem).post(`/finance/invoices/${d.body._id}/pdf`, { pdfAttachmentId: file })).status).toBe(403);
+    expect((await as(t.shahad).post(`/finance/invoices/${d.body._id}/pdf`, {})).status).toBe(400);
+    const attached = await as(t.shahad).post(`/finance/invoices/${d.body._id}/pdf`, { pdfAttachmentId: file });
+    expect(attached.status, JSON.stringify(attached.body)).toBe(200);
+    expect(attached.body).toMatchObject({ missingPdf: false, can: { send: true, attachPdf: false } });
+    expect(attached.body.history.at(-1)).toMatchObject({ type: 'pdf_attached', note: 'PRG-P1' });
+    expect(await AuditLog.exists({ resource: 'finance.invoices', resourceId: d.body._id, 'after.pdfAttachmentId': file })).toBeTruthy();
+    const again = await as(t.abdulaziz).post(`/finance/invoices/${d.body._id}/pdf`, { pdfAttachmentId: await upload(t.abdulaziz, 'other.pdf') });
+    expect(again.status).toBe(409);
+    expect(again.body.error.details).toMatchObject({ code: 'pdf_already_attached' });
+    expect((await as(t.shahad).get('/finance/invoices?missingPdf=true')).body.total).toBe(0);
+  });
+
+  it('a refused form says why in its headline: a line without a unit names the field and the line', async () => {
+    const ctx = await setup();
+    const res = await as(ctx.t.shahad).post('/finance/invoices/drafts', { source: 'other', otherReason: 'خدمة لمرة واحدة', customerId: ctx.customerId, lines: [{ descriptionAr: 'خدمة', quantity: 1, unitPriceHalalas: 100 }] });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatchObject({ code: 'validation_error', message: 'الوحدة مطلوبة (البند 1)' });
+    expect(res.body.error.details[0]).toMatchObject({ path: 'lines.0.unit', message: 'الوحدة مطلوبة' });
   });
 });

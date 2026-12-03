@@ -4,6 +4,7 @@ import {
   invoiceDraftInputSchema,
   invoiceDraftPatchSchema,
   invoiceIssueSchema,
+  invoicePdfAttachSchema,
   invoiceReadyQuerySchema,
   invoiceSendSchema,
   invoicePrefillSchema,
@@ -30,6 +31,7 @@ invoicesRouter.post(
   authorize('finance.invoices', 'create'),
   validate(registerInvoiceSchema),
   asyncHandler(async (req: AuthedRequest, res) => {
+    await drafts.assertProgramPdf((req.body as { pdfAttachmentId?: string }).pdfAttachmentId);
     res.status(201).json(await svc.registerInvoice(req, req.body as z.infer<typeof registerInvoiceSchema>));
   }),
 );
@@ -97,6 +99,16 @@ invoicesRouter.post(
   validate(invoiceIssueSchema),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json(await drafts.issueDraft(req, req.params.id, req.body as z.infer<typeof invoiceIssueSchema>));
+  }),
+);
+/** «بلا ملف البرنامج»: the program's PDF attached after issue, once (walk point 3; DECISIONS §30 Q1). */
+invoicesRouter.post(
+  '/:id/pdf',
+  requireAuth(),
+  authorize('finance.invoices', 'edit'),
+  validate(invoicePdfAttachSchema),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await drafts.attachProgramPdf(req, req.params.id, (req.body as { pdfAttachmentId: string }).pdfAttachmentId));
   }),
 );
 invoicesRouter.post(

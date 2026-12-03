@@ -18,6 +18,8 @@ const app = () => testApp();
 
 async function setup() {
   await setSetting('auth.mfaRequiredRoles', [], SYSTEM_ACTOR);
+  // S3 tests the register's figures; the program's PDF required at issue is Finance F5's own test (walk point 3).
+  await setSetting('finance.invoicePdfRequired', false, SYSTEM_ACTOR);
   await ensureDefaultTags('sales', DEFAULT_SALES_TAGS);
   const sales = await makeDepartment('sales', 'المبيعات');
   const finance = await makeDepartment('finance', 'المالية');

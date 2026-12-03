@@ -68,6 +68,27 @@ export function FinInboxPage() {
         {tile('late', t('fin.inbox.late'), m.late, !!sp.get('late'), () => set({ queue: 'all', late: sp.get('late') ? '' : 'true', mine: '' }), 'red')}
       </div>
       {!m.reviewTargetSet && <p className="mb-3 text-xs text-slate-500">{t('fin.inbox.lateUnset')}</p>}
+      {m.invoiceApprovals.length > 0 && (
+        <Card title={t('fin.inbox.invoiceApprovals', { count: m.invoiceApprovals.length })} className="mb-4">
+          <ul className="divide-y divide-slate-100 text-sm">
+            {m.invoiceApprovals.map((x) => (
+              <li key={x._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <div>
+                  <Link className="font-medium text-brand-700 hover:underline" to={x.link}>
+                    {t(`fin.inbox.approvalKinds.${x.kind}`)}
+                    {x.original ? ` — ${t('fin.inbox.onInvoice', { number: x.original })}` : ''}
+                  </Link>
+                  <span className="ms-2 text-slate-700">{x.customerName}</span>
+                  {x.reason && <span className="block text-xs text-slate-500">{x.reason}</span>}
+                </div>
+                <div className="text-xs text-slate-500">
+                  <Money halalas={x.totalHalalas} strong /> · {x.preparedByName} · {formatDate(x.preparedAt)}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <Card>
         <form
           className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-6"

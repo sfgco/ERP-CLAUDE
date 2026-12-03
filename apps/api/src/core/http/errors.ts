@@ -24,6 +24,18 @@ export const notFound = (message = 'السجل غير موجود') => new AppErr
 export const conflict = (message: string, details?: unknown) =>
   new AppError(409, 'conflict', message, details);
 
+/**
+ * The headline of a refused form says why (Finance phase 2 walk, point 6 — as d4cbc93 did for payments): the first
+ * field message the schema wrote in Arabic, with the line it belongs to; zod's own English defaults keep the generic
+ * «بيانات غير صالحة». Every message stays in `details[]` on its field.
+ */
+function headlineOf(err: ZodError): string {
+  const issue = err.issues.find((i) => /[\u0600-\u06FF]/.test(i.message));
+  if (!issue) return 'بيانات غير صالحة';
+  const index = issue.path.find((p) => typeof p === 'number');
+  return typeof index === 'number' ? `${issue.message} (البند ${index + 1})` : issue.message;
+}
+
 export const notFoundHandler: RequestHandler = (_req, _res, next) => next(notFound('المسار غير موجود'));
 
 export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
@@ -35,7 +47,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     res.status(400).json({
       error: {
         code: 'validation_error',
-        message: 'بيانات غير صالحة',
+        message: headlineOf(err),
         details: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
       },
     });

@@ -205,9 +205,17 @@ function assertMayEnroll(user: UserDoc, session: SessionDoc): void {
 
 export async function startMfaEnrollment(user: UserDoc, session: SessionDoc) {
   assertMayEnroll(user, session);
-  const secret = generateTotpSecret();
-  user.totpPendingSecret = encrypt(secret, 'totp');
-  await user.save();
+  // One pending secret per enrolment: a second start (React StrictMode runs the effect twice, a reload, a second tab)
+  // gets the same key, so the code typed from the key on screen is the one the server checks. Claimed atomically.
+  let stored = encrypt(generateTotpSecret(), 'totp');
+  const claimed = await User.updateOne({ _id: user._id, totpPendingSecret: { $in: [null, ''] } }, { $set: { totpPendingSecret: stored } });
+  if (!claimed.modifiedCount) {
+    const pending = (await User.findById(user._id).select('totpPendingSecret').lean())?.totpPendingSecret;
+    if (!pending) throw badRequest('تعذر بدء التفعيل؛ أعد المحاولة');
+    stored = pending;
+  }
+  user.totpPendingSecret = stored;
+  const secret = decrypt(stored, 'totp');
   const uri = totpUri(user.email, secret);
   return { otpauthUrl: uri, qrDataUrl: await totpQrDataUrl(uri), manualKey: secret };
 }

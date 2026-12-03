@@ -64,6 +64,12 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect(ready.counts.order).toBeGreaterThanOrEqual(2);
     expect(ready.counts.initiative).toBeGreaterThanOrEqual(1);
     expect(ready.items.some((r) => r.billingRequest && r.draftIds.length === 1)).toBe(true);
+    // The owner's walk (point 7): a contract visit done and not invoiced, and a finished job with weights on an order —
+    // one material linked to a price item, one not.
+    expect(ready.counts.contract).toBeGreaterThanOrEqual(1);
+    expect(ready.counts.ops).toBeGreaterThanOrEqual(1);
+    const job = ready.items.find((r) => r.kind === 'order' && r.opsJob)!;
+    expect(job.opsJob?.materials.map((m) => [m.materialCode, m.kg, !!m.salesPriceItemId]).sort()).toEqual([['cardboard', 1400, true], ['clothes', 250, false]]);
     const invoices = await Invoice.countDocuments();
 
     // Idempotent: a second run against the seeded database keeps every count.
