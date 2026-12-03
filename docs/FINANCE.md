@@ -278,7 +278,8 @@ No sample user's role changed in F5, and no grant was added: «إعداد الف
    - a finished sorting job with weights on an approved order of «شركة الخليج للتغليف». It shows on that order's row, step 4: 1,400 kg of cardboard (a material linked to «كرتون») and 250 kg of clothes, listed «أوزان بلا بند في قائمة الأسعار»;
    - a finished job with weights and no order or contract, which is its own «عملية تشغيلية» row (step 3).
 4. **A refused form says why** — the top message of a refused form is the first field message, with its line: «الوحدة مطلوبة (البند 1)» instead of «بيانات غير صالحة». This is done once in the core error handler, so every module's forms benefit; zod's own English defaults keep the generic message.
-5. **Two-factor enrolment** — «التحقق الثنائي» starts one enrolment per page. If the start is repeated (React StrictMode in dev, a reload, a second tab), the server returns the same pending key, so the code typed from the key on screen is accepted.
+5. **Permission before the body** — every F5 write checks the right before it reads the body. The invoice routes already did; Sales «طلب فوترة» (order and contract) now does too, so a user outside Sales gets 403 whatever they send, never 400.
+6. **Two-factor enrolment** — «التحقق الثنائي» starts one enrolment per page. If the start is repeated (React StrictMode in dev, a reload, a second tab), the server returns the same pending key, so the code typed from the key on screen is accepted.
 
 | Route | What |
 |---|---|
@@ -294,6 +295,7 @@ No sample user's role changed in F5, and no grant was added: «إعداد الف
 | `apps/api/src/core/auth/service.ts`, `auth.test.ts`, `apps/web/src/pages/auth/MfaPage.tsx` | one pending TOTP key per enrolment, claimed atomically; the page starts once (walk point 4) |
 | `packages/shared/src/settings.ts`, `schemas/finance.ts`, `schemas/salesPricing.ts`, `schemas/financeRevenue.ts` | `finance.invoicePdfRequired` (an executive control), the `missingPdf` filter, the attach schema |
 | `apps/api/src/test/salesFixtures.ts`, `apps/api/src/modules/sales/sales-s3.test.ts` | the fixture registers its invoice with a PDF. S3 switches the rule off for its own figures, and F5 tests the rule |
+| `apps/api/src/modules/sales/quotes.routes.ts`, `contracts.routes.ts` | «طلب فوترة» authorizes (`sales.quotes` / `sales.contracts` edit) before validating (walk point 5) |
 | `apps/api/src/seedFinanceRevenue.ts`, `seed.test.ts` | the contract visit, the two finished jobs with weights, and the material «كرتون» linked to its price item (sample data only) |
 | `.github/workflows/ci.yml` | `timeout-minutes` 20 → 30: the full suite takes 19:54–19:56, and the walk's tests cross 20 |
 

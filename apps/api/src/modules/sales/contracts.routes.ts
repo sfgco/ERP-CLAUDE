@@ -135,6 +135,7 @@ contractsRouter.post(
 contractsRouter.post(
   '/:id/billing-request',
   requireAuth(),
+  authorize('sales.contracts', 'edit'),
   validate(billingRequestSchema),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json(await requestBilling(req, 'contract', req.params.id, (req.body as { note?: string }).note));

@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { auth, makeUser, loginAs, testApp } from '../../test/helpers';
@@ -191,6 +192,9 @@ describe('Finance F5 — «جاهز للفوترة» [FIN §7; DECISIONS §30 Q3
 
     // «طلب فوترة»: the owner marks the order — Finance is told, the row moves to the top; another rep cannot.
     expect((await as(t.majed).post(`/sales/quotes/orders/${o._id}/billing-request`, {})).status).toBe(404);
+    // The owner's walk (point 5): outside Sales the answer is 403 before the body is read, whatever it holds.
+    for (const tok of [t.shahad, t.lama]) expect((await as(tok).post(`/sales/quotes/orders/${o._id}/billing-request`, { note: 1 })).status).toBe(403);
+    expect((await as(t.shahad).post(`/sales/contracts/${String(new Types.ObjectId())}/billing-request`, { note: 1 })).status).toBe(403);
     const mark = await as(t.reem).post(`/sales/quotes/orders/${o._id}/billing-request`, { note: 'سُلّمت الحاويات' });
     expect(mark.status, JSON.stringify(mark.body)).toBe(200);
     expect(await Notification.exists({ userId: ctx.u.shahad._id, type: 'finance.invoice.billing_requested' })).toBeTruthy();
