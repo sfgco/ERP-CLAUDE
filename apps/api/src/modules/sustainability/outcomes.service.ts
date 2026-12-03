@@ -131,9 +131,27 @@ export const canReadCertificateFile = async (req: AuthedRequest) => !!(await per
 // ------------------------------------------------------------------------------------------------
 // Initiative revenue — thin Finance stage
 // ------------------------------------------------------------------------------------------------
-type RevenueRow = { _id: unknown; initiativeId: unknown; initiativeNumber?: string | null; amountHalalas: number; basis: string; invoiceNumber?: string | null; state: string; enteredByUserId: unknown; enteredByName?: string | null; enteredAt: Date; decidedByName?: string | null; decidedAt?: Date | null; rejectionReason?: string | null };
+type RevenueRow = { _id: unknown; initiativeId: unknown; initiativeNumber?: string | null; amountHalalas: number; basis: string; invoiceNumber?: string | null; invoiceId?: unknown; receivedHalalas?: number | null; state: string; enteredByUserId: unknown; enteredByName?: string | null; enteredAt: Date; decidedByName?: string | null; decidedAt?: Date | null; rejectionReason?: string | null };
+type Collection = { collectedHalalas: number; remainingHalalas: number; stateAr: string } | null;
+/**
+ * Finance F8 [SUS §13; DECISIONS §30 Q15]: what Finance collected of the approved revenue — through its invoice, read
+ * from Finance's `share.ts`, or received without an invoice (the read copy of the receipts). Never typed here.
+ */
+async function collections(rows: RevenueRow[]): Promise<Map<string, Collection>> {
+  const approved = rows.filter((r) => r.state === 'approved');
+  const { collectionForShare } = await import('../finance/share');
+  const byInvoice = await collectionForShare(approved.map((r) => r.invoiceId));
+  return new Map(
+    approved.map((r) => {
+      if (r.invoiceId) return [String(r._id), byInvoice.get(String(r.invoiceId)) ?? null];
+      const got = r.receivedHalalas ?? 0;
+      return [String(r._id), { collectedHalalas: got, remainingHalalas: Math.max(0, r.amountHalalas - got), stateAr: got <= 0 ? 'لم يُحصَّل بعد' : got >= r.amountHalalas ? 'محصل بالكامل' : 'محصل جزئياً' }];
+    }),
+  );
+}
 /** Finance reads every entry with its amount; Sustainability reads the approved amount only (an unapproved figure is not a figure). */
-const revenueCard = (r: RevenueRow, finance: boolean) => ({
+const revenueCard = (r: RevenueRow, finance: boolean, collection: Collection = null) => ({
+  collection,
   _id: String(r._id),
   initiativeId: String(r.initiativeId),
   state: r.state as SusRevenueState,
@@ -163,7 +181,8 @@ export async function revenueOf(req: AuthedRequest, initiativeId: unknown) {
   if (!finance && !(await perm(req, 'sustainability.revenue', 'view'))) return undefined;
   const rows = await SusRevenue.find({ initiativeId }).sort({ enteredAt: -1 }).lean();
   const current = currentOf(rows);
-  return { current: current ? revenueCard(current, finance) : null, entries: finance ? rows.map((r) => revenueCard(r, true)) : [] };
+  const paid = await collections(rows);
+  return { current: current ? revenueCard(current, finance, paid.get(String(current._id)) ?? null) : null, entries: finance ? rows.map((r) => revenueCard(r, true, paid.get(String(r._id)) ?? null)) : [] };
 }
 
 export async function listRevenue(req: AuthedRequest, q: { view: 'sustainability' | 'finance'; year?: number }) {
@@ -177,6 +196,7 @@ export async function listRevenue(req: AuthedRequest, q: { view: 'sustainability
   for (const e of entries) by.set(String(e.initiativeId), [...(by.get(String(e.initiativeId)) ?? []), e]);
   const me = String(req.auth.user._id);
   const rel = await stageRelations(req);
+  const paid = await collections(entries);
   const items = done.map((d) => {
     const cur = currentOf(by.get(String(d._id)) ?? []);
     return {
@@ -187,7 +207,7 @@ export async function listRevenue(req: AuthedRequest, q: { view: 'sustainability
       region: d.region,
       receivedKg: d.receivedKg ?? 0,
       completedAt: d.closedAt ?? null,
-      revenue: cur ? revenueCard(cur, finance) : null,
+      revenue: cur ? revenueCard(cur, finance, paid.get(String(cur._id)) ?? null) : null,
       can: {
         enter: rel.includes('finance_staff') && (!cur || cur.state === 'rejected'),
         // FIN §12: never the person who entered it.
@@ -195,7 +215,7 @@ export async function listRevenue(req: AuthedRequest, q: { view: 'sustainability
       },
     };
   });
-  return { items, total: items.length, totalApprovedHalalas: items.reduce((s, i) => s + (i.revenue?.state === 'approved' ? (i.revenue.amountHalalas ?? 0) : 0), 0), awaiting: items.filter((i) => i.revenue?.state === 'awaiting_approval').length, finance };
+  return { items, total: items.length, totalApprovedHalalas: items.reduce((s, i) => s + (i.revenue?.state === 'approved' ? (i.revenue.amountHalalas ?? 0) : 0), 0), totalCollectedHalalas: items.reduce((s, i) => s + (i.revenue?.collection?.collectedHalalas ?? 0), 0), awaiting: items.filter((i) => i.revenue?.state === 'awaiting_approval').length, finance };
 }
 
 export async function enterRevenue(req: AuthedRequest, initiativeId: string, input: EnterSusRevenueInput) {

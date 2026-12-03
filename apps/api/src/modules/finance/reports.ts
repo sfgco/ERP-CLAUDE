@@ -26,12 +26,16 @@ import { ISSUED, Invoice } from './invoices.model';
 import { paidOf, remainingOf } from './ledger';
 import { FinCostCentre } from './requests.model';
 import { FinPayment } from './payments.model';
+import { FinReceipt } from './receipts.model';
 
 /**
  * «التقارير المالية» [FIN §9, §14.8; DECISIONS §29 Q18] on the core export builder (field picker, preview, Excel, a
- * printable page for PDF): the expense side of the spec's list. «تقرير الإيرادات», «تقرير الفواتير الصادرة» and
- * «تقرير التحصيل» come with revenue in phase 2; the monthly and annual summaries carry the revenue lines of the
- * phase-0 invoice register, marked as such. «قابلة للفلترة حسب التاريخ والقسم والمشروع والمورد».
+ * printable page for PDF): the expense side of the spec's list. The revenue side — «تقرير الإيرادات», «تقرير الفواتير
+ * الصادرة», «تقرير التحصيل», customers and ageing — is in `revenueReports.ts` (F8). Three reports here read both sides
+ * for Finance and the executive (F8, DECISIONS §30 Q15): the VAT report adds the output side and the indicative
+ * difference, the projects report adds each project's revenue, and the monthly and annual summaries carry revenue
+ * before VAT (Q4), the money that came without an invoice and the receipts of the period. «قابلة للفلترة حسب التاريخ
+ * والقسم والمشروع والمورد».
  *
  * Who reads what [FIN §12, §13]: the Finance roles everything; the executive everything except payroll, settlements
  * and salary advances; a department manager only their own department — whatever filter they send.
@@ -132,19 +136,34 @@ const groupFields = (key: string, labelAr: string): ExportField[] => [plain(key,
 const groupRows = (g: Map<string, { count: number; approved: number; paid: number }>, key: string) =>
   [...g].sort((a, b) => b[1].approved - a[1].approved).map(([name, x]) => ({ [key]: name, count: x.count, approved: sar(x.approved), paid: sar(x.paid), remaining: sar(x.approved - x.paid) }));
 
-/** The revenue lines of the phase-0 invoice register per period key — for the monthly and annual summaries. */
+/**
+ * The revenue lines per period key — for the monthly and annual summaries (F8): revenue before VAT by issue date
+ * (invoices and debit notes less credit notes, Q4), the money that came without an invoice by the day it arrived, and
+ * the receipts on invoices of the period net of reversals — all from Finance's own registers, never the phase-0 copy.
+ */
 async function revenueBy(keyLength: 7 | 4, f: FinReportFilters) {
-  const issued = await Invoice.aggregate<{ _id: string; total: number; count: number }>([
-    { $match: { deletedAt: null, ...ISSUED, docType: { $nin: ['credit_note', 'debit_note'] }, ...(f.from || f.to ? { issueDateTime: { ...(f.from ? { $gte: start(f.from) } : {}), ...(f.to ? { $lte: end(f.to) } : {}) } } : {}) } },
-    { $group: { _id: { $substrCP: [{ $dateToString: { date: '$issueDateTime', format: '%Y-%m-%d', timezone: 'Asia/Riyadh' } }, 0, keyLength] }, total: { $sum: '$totalHalalas' }, count: { $sum: 1 } } },
+  const issued = await Invoice.aggregate<{ _id: string; net: number; count: number }>([
+    { $match: { deletedAt: null, ...ISSUED, ...(f.from || f.to ? { issueDateTime: { ...(f.from ? { $gte: start(f.from) } : {}), ...(f.to ? { $lte: end(f.to) } : {}) } } : {}) } },
+    {
+      $group: {
+        _id: { $substrCP: [{ $dateToString: { date: '$issueDateTime', format: '%Y-%m-%d', timezone: 'Asia/Riyadh' } }, 0, keyLength] },
+        net: { $sum: { $cond: [{ $eq: ['$docType', 'credit_note'] }, { $multiply: ['$subtotalHalalas', -1] }, '$subtotalHalalas'] } },
+        count: { $sum: { $cond: [{ $in: ['$docType', ['credit_note', 'debit_note']] }, 0, 1] } },
+      },
+    },
   ]);
-  const collected = await Invoice.aggregate<{ _id: string; total: number }>([
-    { $match: { deletedAt: null, ...ISSUED } },
-    { $unwind: '$payments' },
-    { $match: f.from || f.to ? { 'payments.paidAt': { ...(f.from ? { $gte: start(f.from) } : {}), ...(f.to ? { $lte: end(f.to) } : {}) } } : {} },
-    { $group: { _id: { $substrCP: [{ $dateToString: { date: '$payments.paidAt', format: '%Y-%m-%d', timezone: 'Asia/Riyadh' } }, 0, keyLength] }, total: { $sum: '$payments.amountHalalas' } } },
+  const receipts = await FinReceipt.aggregate<{ _id: { k: string; other: boolean }; sum: number }>([
+    { $match: f.from || f.to ? { receivedAt: { ...(f.from ? { $gte: f.from } : {}), ...(f.to ? { $lte: f.to } : {}) } } : {} },
+    { $unwind: '$allocations' },
+    {
+      $group: {
+        _id: { k: { $substrCP: ['$receivedAt', 0, keyLength] }, other: { $in: ['$allocations.targetType', ['grant', 'donation', 'initiative']] } },
+        sum: { $sum: { $cond: [{ $eq: ['$kind', 'reversal'] }, { $multiply: ['$allocations.amountHalalas', -1] }, '$allocations.amountHalalas'] } },
+      },
+    },
   ]);
-  return { issued: new Map(issued.map((x) => [x._id, x])), collected: new Map(collected.map((x) => [x._id, x.total])) };
+  const of = (other: boolean) => new Map(receipts.filter((x) => x._id.other === other).map((x) => [x._id.k, x.sum]));
+  return { issued: new Map(issued.map((x) => [x._id, x])), collected: of(false), other: of(true) };
 }
 
 /** «ملخص مالي شامل» per month or per year: what arrived, what was approved, what was paid, and the register's revenue. */
@@ -169,7 +188,7 @@ async function summary(keyLength: 7 | 4, s: Scope, f: FinReportFilters): Promise
   ]);
   const paid = new Map<string, number>();
   for (const p of payments) paid.set(p._id.k, (paid.get(p._id.k) ?? 0) + (p._id.kind === 'reversal' ? -p.sum : p.sum));
-  const keys = new Set<string>([...received.map((x) => x._id), ...approved.map((x) => x._id), ...paid.keys(), ...(revenue ? [...revenue.issued.keys(), ...revenue.collected.keys()] : [])]);
+  const keys = new Set<string>([...received.map((x) => x._id), ...approved.map((x) => x._id), ...paid.keys(), ...(revenue ? [...revenue.issued.keys(), ...revenue.collected.keys(), ...revenue.other.keys()] : [])]);
   const rec = new Map(received.map((x) => [x._id, x.count]));
   const app = new Map(approved.map((x) => [x._id, x]));
   return [...keys].sort().map((k) => ({
@@ -181,7 +200,8 @@ async function summary(keyLength: 7 | 4, s: Scope, f: FinReportFilters): Promise
     approved: sar(app.get(k)?.total ?? 0),
     paid: sar(paid.get(k) ?? 0),
     // Empty, not zero, when the caller does not read the register or narrowed the report to a department.
-    revenue: revenue ? sar(revenue.issued.get(k)?.total ?? 0) : '',
+    revenue: revenue ? sar(revenue.issued.get(k)?.net ?? 0) : '',
+    otherRevenue: revenue ? sar(revenue.other.get(k) ?? 0) : '',
     collected: revenue ? sar(revenue.collected.get(k) ?? 0) : '',
   }));
 }
@@ -193,9 +213,68 @@ const summaryFields = (label: string): ExportField[] => [
   money('vat', 'ضريبة المدخلات'),
   money('approved', 'إجمالي المصروفات المعتمدة'),
   money('paid', 'المدفوع في الفترة'),
-  money('revenue', 'الإيرادات — من سجل الفواتير الصادرة'),
-  money('collected', 'المحصل — من سجل الفواتير الصادرة'),
+  money('revenue', 'الإيرادات قبل الضريبة (فواتير وإشعارات)'),
+  money('otherRevenue', 'إيرادات بلا فاتورة (منح وتبرعات ومبادرات)'),
+  money('collected', 'المحصل من العملاء (سندات القبض)'),
 ];
+
+/** Output VAT per tax category (or rate when the category is not set) of the invoices and notes issued in the period. */
+async function outputVat(f: FinReportFilters) {
+  const rows = await Invoice.aggregate<{ _id: { c: string; r: number }; lines: number; net: number; vat: number }>([
+    { $match: { deletedAt: null, ...ISSUED, ...(f.from || f.to ? { issueDateTime: { ...(f.from ? { $gte: start(f.from) } : {}), ...(f.to ? { $lte: end(f.to) } : {}) } } : {}) } },
+    { $unwind: '$lines' },
+    { $addFields: { sign: { $cond: [{ $eq: ['$docType', 'credit_note'] }, -1, 1] } } },
+    { $group: { _id: { c: { $ifNull: ['$lines.taxCategory', ''] }, r: { $ifNull: ['$lines.vatRateBp', 0] } }, lines: { $sum: 1 }, net: { $sum: { $multiply: ['$sign', { $ifNull: ['$lines.lineTotalHalalas', 0] }] } }, vat: { $sum: { $multiply: ['$sign', { $ifNull: ['$lines.vatHalalas', 0] }] } } } },
+  ]);
+  return rows.map((x) => ({ category: x._id.c, rateBp: x._id.r, lines: x.lines, net: x.net, vat: x.vat })).sort((a, b) => b.rateBp - a.rateBp || a.category.localeCompare(b.category));
+}
+
+/**
+ * Each project's revenue in the period, keyed like the expense side's `projectRef` (`type:id`): a Sales contract's
+ * invoices and notes (before VAT, a credit note negative; collected as the invoices show it), an initiative's invoice
+ * and the receipts on its revenue, a grant's receipts — net of reversals.
+ */
+async function projectRevenue(f: FinReportFilters) {
+  const { revenueInitiatives, grantLabels } = await import('../sustainability/financePort');
+  const out = new Map<string, { label: string; revenue: number; collected: number }>();
+  const add = (key: string, label: string, revenue: number, collected: number) => {
+    const x = out.get(key) ?? { label, revenue: 0, collected: 0 };
+    x.revenue += revenue;
+    x.collected += collected;
+    out.set(key, x);
+  };
+  const inv = await Invoice.find({ deletedAt: null, ...ISSUED, $or: [{ contractId: { $ne: null } }, { 'sourceRef.type': 'initiative' }], ...(f.from || f.to ? { issueDateTime: { ...(f.from ? { $gte: start(f.from) } : {}), ...(f.to ? { $lte: end(f.to) } : {}) } } : {}) })
+    .select('docType contractId sourceNumber sourceRef subtotalHalalas collectedHalalas')
+    .lean();
+  const rcts = await FinReceipt.find({ 'allocations.targetType': { $in: ['grant', 'initiative'] }, ...(f.from || f.to ? { receivedAt: { ...(f.from ? { $gte: f.from } : {}), ...(f.to ? { $lte: f.to } : {}) } } : {}) })
+    .select('kind allocations')
+    .lean();
+  const initiatives = await revenueInitiatives([...inv.filter((i) => i.sourceRef?.type === 'initiative').map((i) => i.sourceRef?.id), ...rcts.flatMap((r) => r.allocations.filter((a) => a.targetType === 'initiative').map((a) => a.targetId))]);
+  const grants = await grantLabels(rcts.flatMap((r) => r.allocations.filter((a) => a.targetType === 'grant').map((a) => a.targetId)));
+  for (const i of inv) {
+    const sign = i.docType === 'credit_note' ? -1 : 1;
+    const collected = i.docType === 'credit_note' ? 0 : (i.collectedHalalas ?? 0);
+    if (i.contractId) add(`sales_contract:${String(i.contractId)}`, i.sourceNumber ?? '', sign * i.subtotalHalalas, collected);
+    else {
+      const ini = initiatives.get(String(i.sourceRef?.id));
+      if (ini) add(`sustainability_initiative:${ini.initiativeId}`, ini.label, sign * i.subtotalHalalas, collected);
+    }
+  }
+  for (const r of rcts)
+    for (const a of r.allocations) {
+      const amount = r.kind === 'reversal' ? -a.amountHalalas : a.amountHalalas;
+      if (a.targetType === 'grant') add(`sustainability_grant:${String(a.targetId)}`, grants.get(String(a.targetId)) ?? a.number, amount, amount);
+      else if (a.targetType === 'initiative') {
+        const ini = initiatives.get(String(a.targetId));
+        if (ini) add(`sustainability_initiative:${ini.initiativeId}`, ini.label, amount, amount);
+      }
+    }
+  if (f.project?.trim()) {
+    const rx = arabicSearchRegex(f.project.trim());
+    for (const [k, v] of out) if (!rx.test(v.label)) out.delete(k);
+  }
+  return out;
+}
 
 let registered = false;
 export function registerFinanceReports(): void {
@@ -275,10 +354,13 @@ export function registerFinanceReports(): void {
     },
   );
 
-  // «تقرير ضريبة القيمة المضافة — ملخص المبالغ الخاضعة للضريبة والضريبة حسب التصنيف»: the input side of phase 1.
+  // «تقرير ضريبة القيمة المضافة — ملخص المبالغ الخاضعة للضريبة والضريبة حسب التصنيف»: the input side of phase 1 and,
+  // for Finance and the executive with no department, project or supplier filter, the output side of the invoices and
+  // notes issued in the period (a credit note negative) and the difference — an indication only: the return is filed
+  // by Finance in ZATCA's portal, not here (DECISIONS §30 Q15).
   register(
     'fin.report.vat',
-    [plain('taxCategory', 'التصنيف الضريبي'), plain('recoverable', 'ضريبة قابلة للاسترداد'), plain('lines', 'عدد البنود'), money('net', 'المبلغ قبل الضريبة'), money('vat', 'قيمة الضريبة')],
+    [plain('side', 'الجهة'), plain('taxCategory', 'التصنيف الضريبي'), plain('recoverable', 'ضريبة قابلة للاسترداد'), plain('lines', 'عدد البنود'), money('net', 'المبلغ قبل الضريبة'), money('vat', 'قيمة الضريبة')],
     async (s, f, limit) => {
       const [cases, L] = await Promise.all([approvedCases(s, f, limit), lookups()]);
       const g = new Map<string, { category: string; recoverable: boolean; lines: number; net: number; vat: number }>();
@@ -291,7 +373,19 @@ export function registerFinanceReports(): void {
           x.vat += l.vatHalalas;
           g.set(key, x);
         }
-      return [...g.values()].sort((a, b) => a.category.localeCompare(b.category) || Number(b.recoverable) - Number(a.recoverable)).map((x) => ({ taxCategory: L.tax.get(x.category) ?? x.category, recoverable: x.recoverable ? 'نعم' : 'لا', lines: x.lines, net: sar(x.net), vat: sar(x.vat) }));
+      const input = [...g.values()]
+        .sort((a, b) => a.category.localeCompare(b.category) || Number(b.recoverable) - Number(a.recoverable))
+        .map((x) => ({ side: 'مدخلات', taxCategory: L.tax.get(x.category) ?? x.category, recoverable: x.recoverable ? 'نعم' : 'لا', lines: x.lines, net: sar(x.net), vat: sar(x.vat) }));
+      if (!s.revenue || f.department || f.project || f.supplier) return input;
+      const out = await outputVat(f);
+      if (!out.length) return input;
+      const outVat = out.reduce((t, x) => t + x.vat, 0);
+      const inVat = [...g.values()].filter((x) => x.recoverable).reduce((t, x) => t + x.vat, 0);
+      return [
+        ...out.map((x) => ({ side: 'مخرجات', taxCategory: L.tax.get(x.category) ?? (x.category || `نسبة ${x.rateBp / 100}٪`), recoverable: '', lines: x.lines, net: sar(x.net), vat: sar(x.vat) })),
+        ...input,
+        { side: 'الفرق (إرشادي)', taxCategory: 'ضريبة المخرجات ناقص ضريبة المدخلات القابلة للاسترداد', recoverable: '', lines: '', net: '', vat: sar(outVat - inVat) },
+      ];
     },
   );
 
@@ -304,8 +398,29 @@ export function registerFinanceReports(): void {
     return groupRows(grouped(cases, (c) => L.dept.get(c.departmentCode ?? '') ?? c.departmentCode ?? ''), 'department');
   });
 
-  // «تقرير المشاريع — الإيرادات والمصروفات لكل مشروع»: the expense side; a project's revenue comes with phase 2.
-  register('fin.report.projects', groupFields('project', 'المشروع'), async (s, f, limit) => groupRows(grouped(await approvedCases(s, f, limit), (c) => c.projectLabel || null), 'project'));
+  // «تقرير المشاريع — الإيرادات والمصروفات لكل مشروع»: the expense side by the project a file names; for Finance and the
+  // executive (no department or supplier filter) each project's revenue beside it — a contract's invoices, an
+  // initiative's invoice and receipts, a grant's receipts — on the same row when the expense names the same record (F8).
+  register('fin.report.projects', [...groupFields('project', 'المشروع'), money('revenue', 'الإيرادات قبل الضريبة'), money('collected', 'المحصل')], async (s, f, limit) => {
+    const cases = await approvedCases(s, f, limit);
+    const keyOf = (c: Case) => (c.projectRef?.id ? `${c.projectRef.type}:${c.projectRef.id}` : c.projectLabel ? `label:${c.projectLabel}` : null);
+    const labels = new Map<string, string>();
+    for (const c of cases) {
+      const k = keyOf(c);
+      if (k && c.projectLabel) labels.set(k, c.projectLabel);
+    }
+    const spent = grouped(cases, keyOf);
+    const earned = s.revenue && !f.department && !f.supplier ? await projectRevenue(f) : new Map<string, { label: string; revenue: number; collected: number }>();
+    const keys = new Set([...spent.keys(), ...earned.keys()]);
+    return [...keys]
+      .map((k) => {
+        const x = spent.get(k) ?? { count: 0, approved: 0, paid: 0 };
+        const r = earned.get(k);
+        return { project: labels.get(k) ?? r?.label ?? k, count: x.count, approved: sar(x.approved), paid: sar(x.paid), remaining: sar(x.approved - x.paid), revenue: r ? sar(r.revenue) : sar(0), collected: r ? sar(r.collected) : sar(0), _sort: x.approved + (r?.revenue ?? 0) };
+      })
+      .sort((a, b) => b._sort - a._sort)
+      .map(({ _sort, ...row }) => (void _sort, row));
+  });
 
   register('fin.report.monthly', summaryFields('الشهر'), (s, f) => summary(7, s, f));
   register('fin.report.annual', summaryFields('السنة'), (s, f) => summary(4, s, f));

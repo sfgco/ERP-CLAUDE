@@ -494,8 +494,8 @@ export const finDashboardQuerySchema = z.object({ from: dayOnly.optional(), to: 
 export type FinDashboardQuery = z.infer<typeof finDashboardQuerySchema>;
 
 /**
- * «التقارير المالية» [FIN §9] — phase 1 builds the expense side (Q18), in the spec's words and order; «تقرير الإيرادات»,
- * «تقرير الفواتير الصادرة» and «تقرير التحصيل» belong to phase 2 with revenue and customer invoicing.
+ * «التقارير المالية» [FIN §9] — the expense side of phase 1 (Q18), read through `finance.reports`; the revenue side of
+ * phase 2 (`FIN_REVENUE_REPORTS`, F8) is read through `finance.revenueReports`. `FIN_ALL_REPORTS` is the spec's order.
  */
 export const FIN_REPORTS = [
   { resource: 'fin.report.expenses', labelAr: 'تقرير المصروفات' },
@@ -508,9 +508,8 @@ export const FIN_REPORTS = [
   { resource: 'fin.report.monthly', labelAr: 'التقرير الشهري' },
   { resource: 'fin.report.annual', labelAr: 'التقرير السنوي' },
 ] as const;
-export const FIN_REPORTS_PHASE_2 = ['تقرير الإيرادات', 'تقرير الفواتير الصادرة', 'تقرير التحصيل'] as const;
-/** «قابلة للفلترة حسب التاريخ والقسم والمشروع والمورد والعميل» [FIN §9] — the customer filter comes with revenue (phase 2). */
-export const finReportFiltersSchema = z.object({ from: dayOnly.optional(), to: dayOnly.optional(), department: code.optional(), project: text(120).optional(), supplier: text(120).optional() }).strict();
+/** «قابلة للفلترة حسب التاريخ والقسم والمشروع والمورد والعميل» [FIN §9]; the customer filter applies to the revenue side (F8). */
+export const finReportFiltersSchema = z.object({ from: dayOnly.optional(), to: dayOnly.optional(), department: code.optional(), project: text(120).optional(), supplier: text(120).optional(), customer: text(120).optional() }).strict();
 export type FinReportFilters = z.infer<typeof finReportFiltersSchema>;
 
 /** «أرشيف إلكتروني للمستندات» [FIN §13, §14.9; Q16] — a view over the files of what is closed, never a copy. */
@@ -524,7 +523,8 @@ export type FinArchiveQuery = z.infer<typeof finArchiveQuerySchema>;
 export const finLedgerExportInputSchema = z.object({ from: dayOnly, to: dayOnly, note: text(300).optional() }).strict();
 export type FinLedgerExportInput = z.infer<typeof finLedgerExportInputSchema>;
 export const finLedgerExportListQuerySchema = paginationSchema;
-export const FIN_LEDGER_EXPORT_SHEETS = ['expenses', 'payments'] as const;
+/** F8 (phase-2 Q15): «الإيرادات» and «سندات القبض» beside the two sheets of phase 1. */
+export const FIN_LEDGER_EXPORT_SHEETS = ['expenses', 'payments', 'revenue', 'receipts'] as const;
 export const finLedgerExportFileQuerySchema = z.object({ format: z.enum(['xlsx', 'csv']).default('xlsx'), sheet: z.enum(FIN_LEDGER_EXPORT_SHEETS).optional() });
 
 // ---- Small helpers shared by the API and the web ---------------------------------------------------------

@@ -107,6 +107,8 @@ export const FINANCE_GRANTS = (roleCode: string): RoleDefinition['grants'] => [
   { resource: 'finance.payments', actions: ['view', 'create', 'edit'], scope: 'all' },
   // F4 [FIN §9, §13; Q1]: the reports, the archive and the export file for the accounting program.
   { resource: 'finance.reports', actions: ['view', 'export'], scope: 'all' },
+  // F8 [FIN §9; DECISIONS §30 Q15]: the revenue side, read within the caller's own `finance.invoices` reach.
+  { resource: 'finance.revenueReports', actions: ['view', 'export'], scope: 'all' },
   { resource: 'finance.archive', actions: ['view'], scope: 'all' },
   { resource: 'finance.ledgerExport', actions: ['view', 'create', 'export'], scope: 'all' },
   // The Finance manager's core role already carries the export builder; the Finance employee gains it here.
@@ -129,5 +131,6 @@ export const FINANCE_EXECUTIVE_GRANTS: RoleDefinition['grants'] = [
   { resource: 'finance.settings', actions: ['view', 'edit'], scope: 'all' },
   { resource: 'finance.payments', actions: ['view'], scope: 'all' },
   { resource: 'finance.reports', actions: ['view', 'export'], scope: 'all' },
+  { resource: 'finance.revenueReports', actions: ['view', 'export'], scope: 'all' },
   { resource: 'finance.archive', actions: ['view'], scope: 'all' },
 ];

@@ -69,6 +69,8 @@ export const SALES_ROLES: RoleDefinition[] = [
       },
       { resource: 'sales.pricelist', actions: ['view', 'edit'], scope: 'all' },
       { resource: 'finance.invoices', actions: ['view'], scope: 'department' },
+      // Finance F8 [FIN §9; DECISIONS §30 Q15]: the revenue-side reports, held to the invoices of the department.
+      { resource: 'finance.revenueReports', actions: ['view', 'export'], scope: 'department' },
       { resource: 'tags', actions: ['view', 'create', 'edit', 'delete'], scope: 'department' },
       { resource: 'calendar', actions: ['view', 'create', 'edit'], scope: 'department' },
       { resource: 'comments', actions: ['view', 'create'], scope: 'department' },

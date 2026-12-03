@@ -181,5 +181,7 @@ export interface RevenueCard {
   decidedByName: string;
   decidedAt: string | null;
   rejectionReason: string | null;
+  /** Finance F8: what Finance collected of the approved amount — read from Finance, never typed here. */
+  collection: { collectedHalalas: number; remainingHalalas: number; stateAr: string } | null;
 }
 export const REVENUE_TONE: Record<string, Tone> = { awaiting_approval: 'amber', approved: 'green', rejected: 'red' };

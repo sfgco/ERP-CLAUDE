@@ -101,3 +101,23 @@ export async function initiativeLabel(id: string): Promise<{ _id: string; number
   const i = await SusInitiative.findById(id).select('number nameAr').lean();
   return i ? { _id: String(i._id), number: i.number ?? '', nameAr: i.nameAr ?? '' } : null;
 }
+
+/**
+ * Finance F8 «تقرير المشاريع» [FIN §9 «الإيرادات والمصروفات لكل مشروع»]: the initiative each revenue entry belongs to,
+ * so its invoice and its receipts sit on the same row as the expenses Finance filed against that initiative.
+ */
+export async function revenueInitiatives(revenueIds: readonly unknown[]): Promise<Map<string, { initiativeId: string; label: string }>> {
+  const ids = [...new Set(revenueIds.filter(Boolean).map(String))].filter((id) => /^[0-9a-f]{24}$/i.test(id));
+  if (!ids.length) return new Map();
+  const rows = await SusRevenue.find({ _id: { $in: ids } }).select('initiativeId').lean();
+  const inits = await SusInitiative.find({ _id: { $in: rows.map((r) => r.initiativeId) } }).select('number nameAr').lean();
+  const label = new Map(inits.map((i) => [String(i._id), [i.number, i.nameAr].filter(Boolean).join(' — ')]));
+  return new Map(rows.map((r) => [String(r._id), { initiativeId: String(r.initiativeId), label: label.get(String(r.initiativeId)) ?? '' }]));
+}
+/** The label of a grant for the same report: programme and funder are Sustainability's own words. */
+export async function grantLabels(grantIds: readonly unknown[]): Promise<Map<string, string>> {
+  const ids = [...new Set(grantIds.filter(Boolean).map(String))].filter((id) => /^[0-9a-f]{24}$/i.test(id));
+  if (!ids.length) return new Map();
+  const rows = await SusGrant.find({ _id: { $in: ids } }).select('number programName').lean();
+  return new Map(rows.map((g) => [String(g._id), [g.number, g.programName].filter(Boolean).join(' — ')]));
+}

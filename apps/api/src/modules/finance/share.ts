@@ -68,3 +68,14 @@ export async function spentFacts(q: { departmentId?: string; projectRef?: { type
   ]);
   return t ? { count: t.count, approvedHalalas: t.approved, paidHalalas: t.paid } : null;
 }
+
+/**
+ * F8 [SUS §13; FIN §7 أ; DECISIONS §30 Q15]: how much of an invoice Finance has collected — what Sustainability shows
+ * beside an initiative's approved revenue. The amounts and state only; the receipts, proofs and payer stay in Finance.
+ */
+export async function collectionForShare(invoiceIds: readonly unknown[]): Promise<Map<string, { collectedHalalas: number; remainingHalalas: number; stateAr: string }>> {
+  const ids = [...new Set(invoiceIds.filter(Boolean).map(String))].filter((id) => /^[0-9a-f]{24}$/i.test(id));
+  if (!ids.length) return new Map();
+  const rows = await Invoice.find({ _id: { $in: ids }, deletedAt: null, ...ISSUED }).select('collectedHalalas remainingHalalas collectionState').lean();
+  return new Map(rows.map((i) => [String(i._id), { collectedHalalas: i.collectedHalalas ?? 0, remainingHalalas: i.remainingHalalas ?? 0, stateAr: COLLECTION_STATE_AR[i.collectionState as keyof typeof COLLECTION_STATE_AR] ?? '' }]));
+}

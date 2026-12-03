@@ -490,6 +490,10 @@ export interface FinLedgerExportRow {
   approvedHalalas: number;
   paidHalalas: number;
   reversedHalalas: number;
+  revenueCount: number;
+  receiptCount: number;
+  revenueHalalas: number;
+  receivedHalalas: number;
   note: string;
   byName: string;
   at: string;

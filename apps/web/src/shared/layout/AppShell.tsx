@@ -353,7 +353,7 @@ export function AppShell() {
     { to: '/ops/finance', label: t('nav.opsFinance'), icon: Wallet, show: !!opsMeta.data?.finance },
     { to: '/finance/payroll', label: t('nav.financePayroll'), icon: Wallet, show: can('finance.payroll', 'view') },
     { to: '/finance/settlements', label: t('nav.financeSettlements'), icon: Wallet, show: can('finance.settlements', 'view') },
-    { to: '/finance/reports', label: t('nav.finReports'), icon: FileText, show: can('finance.reports', 'view') && can('exports', 'create') },
+    { to: '/finance/reports', label: t('nav.finReports'), icon: FileText, show: (can('finance.reports', 'view') || can('finance.revenueReports', 'view')) && can('exports', 'create') },
     { to: '/finance/archive', label: t('nav.finArchive'), icon: FileText, show: !!finMeta.data?.reader || !!finMeta.data?.canRaise },
     { to: '/finance/ledger-exports', label: t('nav.finLedgerExports'), icon: FileText, show: !!finMeta.data?.finance },
     { to: '/finance/settings', label: t('nav.finSettings'), icon: Settings, show: !!finMeta.data?.finance || !!finMeta.data?.executive },

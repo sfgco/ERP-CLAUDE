@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { FIN_REPORTS, FIN_REPORTS_PHASE_2, FIN_REVENUE_REPORTS } from '@eayni/shared';
+import { FIN_ALL_REPORT_ORDER, FIN_LEDGER_EXPORT_SHEETS } from '@eayni/shared';
 import { api, get, post } from '@/lib/api';
 import { riyadhToday, startOfRiyadhWeek } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
@@ -164,12 +164,13 @@ export function FinReportsPage() {
   const meta = useFinMeta();
   const { formatDate } = usePrefs();
   const { sp, set } = useParamsState();
-  const f = { from: sp.get('from') ?? monthStart(), to: sp.get('to') ?? riyadhToday(), department: sp.get('department') ?? '', project: sp.get('project') ?? '', supplier: sp.get('supplier') ?? '' };
+  const f = { from: sp.get('from') ?? monthStart(), to: sp.get('to') ?? riyadhToday(), department: sp.get('department') ?? '', project: sp.get('project') ?? '', supplier: sp.get('supplier') ?? '', customer: sp.get('customer') ?? '' };
   const resources = useQuery({ queryKey: ['export', 'resources'], queryFn: () => get<{ items: { resource: string; labelAr: string; fields: { key: string; labelAr: string }[] }[] }>('/export/resources') });
-  // In the order of the spec's list, whatever order the server registered them in.
-  const available = useMemo(() => [...FIN_REPORTS, ...FIN_REVENUE_REPORTS].map((r) => (resources.data?.items ?? []).find((x) => x.resource === r.resource)).filter((x) => !!x), [resources.data]);
-  const code = sp.get('report') ?? FIN_REPORTS[0].resource;
+  // In the order of the spec's list, whatever order the server registered them in; only those the caller may export.
+  const available = useMemo(() => FIN_ALL_REPORT_ORDER.map((code) => (resources.data?.items ?? []).find((x) => x.resource === code)).filter((x) => !!x), [resources.data]);
+  const code = sp.get('report') ?? available[0]?.resource;
   const current = available.find((r) => r.resource === code) ?? available[0];
+  const revenueSide = !!current && (current.resource.startsWith('fin.invoices') || ['fin.report.revenue', 'fin.report.outgoing', 'fin.report.collection', 'fin.report.customers', 'fin.report.ageing'].includes(current.resource));
   const [fields, setFields] = useState<string[]>([]);
   useEffect(() => setFields(current?.fields.map((x) => x.key) ?? []), [current]);
   const body = (format: 'preview' | 'xlsx' | 'pdf') => ({ resource: current!.resource, fields, filters: Object.fromEntries(Object.entries(f).filter(([, v]) => v)), format, limit: 5000 });
@@ -210,7 +211,7 @@ export function FinReportsPage() {
       ) : (
         <div className="space-y-4">
           <Card>
-            <div className="grid grid-cols-2 gap-2 lg:grid-cols-6">
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-7">
               <Field label={t('fin.reports.report')}>
                 <Select value={current.resource} onChange={(e) => set({ report: e.target.value })}>
                   {available.map((r) => (
@@ -242,8 +243,12 @@ export function FinReportsPage() {
               <Field label={t('fin.reports.supplier')}>
                 <Input key={f.supplier} defaultValue={f.supplier} placeholder={t('fin.reports.containsHint')} onBlur={(e) => set({ supplier: e.target.value.trim() })} />
               </Field>
+              <Field label={t('fin.reports.customer')}>
+                <Input key={f.customer} defaultValue={f.customer} placeholder={t('fin.reports.containsHint')} onBlur={(e) => set({ customer: e.target.value.trim() })} />
+              </Field>
             </div>
-            {!meta.data?.reader && <p className="mt-2 text-xs text-slate-500">{t('fin.reports.ownDepartment')}</p>}
+            {revenueSide && <p className="mt-2 text-xs text-slate-500">{t('fin.reports.revenueSideHint')}</p>}
+            {!meta.data?.reader && !revenueSide && <p className="mt-2 text-xs text-slate-500">{t('fin.reports.ownDepartment')}</p>}
             <fieldset className="mt-3">
               <legend className="mb-1 text-xs text-slate-600">{t('fin.reports.fields')}</legend>
               <div className="flex flex-wrap gap-x-4 gap-y-1">
@@ -286,9 +291,6 @@ export function FinReportsPage() {
               )}
             </Card>
           )}
-          <p className="text-xs text-slate-500">
-            {t('fin.reports.phase2')} {FIN_REPORTS_PHASE_2.join(t('common.listSeparator'))}
-          </p>
         </div>
       )}
     </>
@@ -422,7 +424,7 @@ export function FinLedgerExportsPage() {
   const list = useQuery({ queryKey: ['finance', 'ledger-exports'], queryFn: () => get<{ items: FinLedgerExportRow[]; total: number }>(`/finance/ledger-exports${qs({ page: 1, limit: 50 })}`) });
   const pending = useQuery({
     queryKey: ['finance', 'ledger-exports', 'preview', from, to],
-    queryFn: () => get<{ expenseCount: number; paymentCount: number; approvedHalalas: number }>(`/finance/ledger-exports/preview${qs({ from, to })}`),
+    queryFn: () => get<{ expenseCount: number; paymentCount: number; approvedHalalas: number; revenueCount: number; receiptCount: number }>(`/finance/ledger-exports/preview${qs({ from, to })}`),
     enabled: !!from && !!to && from <= to,
     retry: false,
   });
@@ -436,7 +438,7 @@ export function FinLedgerExportsPage() {
     onError: (e) => toast(finError(e), 'error'),
   });
   const download = useMutation({
-    mutationFn: async (x: { row: FinLedgerExportRow; format: 'xlsx' | 'csv'; sheet?: 'expenses' | 'payments' }) => {
+    mutationFn: async (x: { row: FinLedgerExportRow; format: 'xlsx' | 'csv'; sheet?: (typeof FIN_LEDGER_EXPORT_SHEETS)[number] }) => {
       const res = await api<Response>(`/finance/ledger-exports/${x.row._id}/file${qs({ format: x.format, sheet: x.sheet })}`, { raw: true });
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement('a');
@@ -447,7 +449,7 @@ export function FinLedgerExportsPage() {
     },
     onError: (e) => toast(finError(e), 'error'),
   });
-  const nothing = pending.data && pending.data.expenseCount === 0 && pending.data.paymentCount === 0;
+  const nothing = pending.data && pending.data.expenseCount === 0 && pending.data.paymentCount === 0 && pending.data.revenueCount === 0 && pending.data.receiptCount === 0;
   return (
     <>
       <PageHeader title={t('fin.ledgerExport.title')} subtitle={t('fin.ledgerExport.subtitle')} />
@@ -470,7 +472,7 @@ export function FinLedgerExportsPage() {
             {pending.isError ? (
               <Alert kind="error">{finError(pending.error)}</Alert>
             ) : pending.data ? (
-              <p className={cx('text-sm', nothing ? 'text-slate-500' : 'text-slate-800')}>{nothing ? t('fin.ledgerExport.nothing') : t('fin.ledgerExport.pending', { expenses: pending.data.expenseCount, payments: pending.data.paymentCount })}</p>
+              <p className={cx('text-sm', nothing ? 'text-slate-500' : 'text-slate-800')}>{nothing ? t('fin.ledgerExport.nothing') : t('fin.ledgerExport.pendingAll', { expenses: pending.data.expenseCount, payments: pending.data.paymentCount, revenue: pending.data.revenueCount, receipts: pending.data.receiptCount })}</p>
             ) : null}
             <Button loading={create.isPending} disabled={!pending.data || !!nothing} onClick={() => create.mutate()}>
               {t('fin.ledgerExport.create')}
@@ -502,12 +504,11 @@ export function FinLedgerExportsPage() {
                       <Button variant="secondary" onClick={() => download.mutate({ row: x, format: 'xlsx' })}>
                         {t('fin.ledgerExport.excel')}
                       </Button>
-                      <Button variant="secondary" onClick={() => download.mutate({ row: x, format: 'csv', sheet: 'expenses' })}>
-                        {t('fin.ledgerExport.csvExpenses')}
-                      </Button>
-                      <Button variant="secondary" onClick={() => download.mutate({ row: x, format: 'csv', sheet: 'payments' })}>
-                        {t('fin.ledgerExport.csvPayments')}
-                      </Button>
+                      {FIN_LEDGER_EXPORT_SHEETS.map((sheet) => (
+                        <Button key={sheet} variant="secondary" onClick={() => download.mutate({ row: x, format: 'csv', sheet })}>
+                          {t(`fin.ledgerExport.csv.${sheet}`)}
+                        </Button>
+                      ))}
                     </div>
                   </div>
                   <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
@@ -522,6 +523,18 @@ export function FinLedgerExportsPage() {
                     </span>
                     <span>
                       {t('fin.ledgerExport.paid')}: <Money halalas={x.paidHalalas} />
+                    </span>
+                    <span>
+                      {t('fin.ledgerExport.revenueDocs')}: <span className="tabular">{x.revenueCount}</span>
+                    </span>
+                    <span>
+                      {t('fin.ledgerExport.revenue')}: <Money halalas={x.revenueHalalas} />
+                    </span>
+                    <span>
+                      {t('fin.ledgerExport.receipts')}: <span className="tabular">{x.receiptCount}</span>
+                    </span>
+                    <span>
+                      {t('fin.ledgerExport.received')}: <Money halalas={x.receivedHalalas} />
                     </span>
                     {x.reversedHalalas > 0 && (
                       <span>

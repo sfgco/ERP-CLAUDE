@@ -129,8 +129,37 @@ export type InvoiceReadyKind = (typeof INVOICE_READY_KINDS)[number];
 export const INVOICE_READY_KIND_AR: Record<InvoiceReadyKind, string> = { order: 'أمر بيع بمتبقٍّ غير مفوتر', contract: 'مواعيد عقد منفَّذة غير مفوترة', ops: 'عملية تشغيلية منفذة بأوزان', scrap: 'سكراب مُباع استُلم بوزنه الفعلي', initiative: 'إيراد مبادرة معتمد بلا فاتورة' };
 export const invoiceReadyQuerySchema = z.object({ kind: z.enum(INVOICE_READY_KINDS).optional(), q: text(120).optional() }).strict();
 
-/** Phase-2 registers on the export builder, shown on «التقارير المالية» after the nine of phase 1 [FIN §7 ب, §9]. */
-export const FIN_REVENUE_REPORTS = [{ resource: 'fin.invoices.register', labelAr: 'سجل الفواتير الصادرة' }] as const;
+/**
+ * The revenue side of «التقارير المالية» [FIN §9; DECISIONS §30 Q15 — F8], read through `finance.revenueReports`: Finance
+ * and the executive every customer, the Sales manager the invoices their `finance.invoices` scope reaches; no other
+ * department manager reads customer revenue. The invoice register of F5 keeps its own `finance.invoices` export.
+ */
+export const FIN_REVENUE_REPORTS = [
+  { resource: 'fin.report.revenue', labelAr: 'تقرير الإيرادات' },
+  { resource: 'fin.report.outgoing', labelAr: 'تقرير الفواتير الصادرة' },
+  { resource: 'fin.report.collection', labelAr: 'تقرير التحصيل' },
+  { resource: 'fin.report.customers', labelAr: 'تقرير العملاء' },
+  { resource: 'fin.report.ageing', labelAr: 'تقرير أعمار الذمم' },
+  { resource: 'fin.invoices.register', labelAr: 'سجل الفواتير الصادرة' },
+] as const;
+/** Both sides in the order of FIN §9's table (customers and ageing after the projects, the register last). */
+export const FIN_ALL_REPORT_ORDER = [
+  'fin.report.revenue',
+  'fin.report.expenses',
+  'fin.report.incoming',
+  'fin.report.outgoing',
+  'fin.report.payments',
+  'fin.report.collection',
+  'fin.report.vat',
+  'fin.report.suppliers',
+  'fin.report.departments',
+  'fin.report.projects',
+  'fin.report.customers',
+  'fin.report.ageing',
+  'fin.report.monthly',
+  'fin.report.annual',
+  'fin.invoices.register',
+] as const;
 
 /** «طلب فوترة» from Sales on its own order or contract: a notification and a mark, not a record (Q3). */
 export const billingRequestSchema = z.object({ note: text(500).optional() }).strict();
@@ -287,6 +316,8 @@ export const finRevenueQuerySchema = z
     from: dateOnly.optional(),
     to: dateOnly.optional(),
     q: text(120).optional(),
+    /** The dashboard's two lines (F8): invoices and notes, or the money that came without an invoice. */
+    side: z.enum(['invoiced', 'other']).optional(),
   })
   .strict();
 export type FinRevenueQuery = z.infer<typeof finRevenueQuerySchema>;

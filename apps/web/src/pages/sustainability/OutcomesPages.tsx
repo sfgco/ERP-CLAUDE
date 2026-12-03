@@ -149,6 +149,7 @@ interface RevenueList {
   items: { initiativeId: string; number: string; nameAr: string; entityName: string; region: string; receivedKg: number; completedAt: string | null; revenue: RevenueCard | null; can: { enter: boolean; decide: boolean } }[];
   total: number;
   totalApprovedHalalas: number;
+  totalCollectedHalalas: number;
   awaiting: number;
   finance: boolean;
 }
@@ -168,10 +169,14 @@ export function RevenuePage({ finance = false }: { finance?: boolean }) {
     <>
       <PageHeader title={t(finance ? 'sus.revenue.financeTitle' : 'sus.revenue.title')} subtitle={t(finance ? 'sus.revenue.financeSubtitle' : 'sus.revenue.subtitle')} actions={!finance && <Link to="/sustainability/certificates"><Button variant="secondary">{t('nav.susCertificates')}</Button></Link>} />
       {!finance && <Alert kind="info">{t('sus.revenue.fromFinance')}</Alert>}
-      <div className="my-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="my-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
           <div className="text-xs text-slate-500">{t('sus.revenue.totalApproved')}</div>
           <div className="text-xl font-bold tabular">{sar(d.totalApprovedHalalas)}</div>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+          <div className="text-xs text-slate-500">{t('sus.revenue.totalCollected')}</div>
+          <div className="text-xl font-bold tabular">{sar(d.totalCollectedHalalas)}</div>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
           <div className="text-xs text-slate-500">{t('sus.revenue.awaiting')}</div>
@@ -185,7 +190,7 @@ export function RevenuePage({ finance = false }: { finance?: boolean }) {
       {!d.items.length ? (
         <EmptyState title={t('sus.revenue.empty')} />
       ) : (
-        <Table head={[t('sus.initiative.name'), t('sus.initiative.entity'), t('sus.cert.completedAt'), t('sus.requests.received'), t('sus.revenue.one'), t('sus.common.status'), '']}>
+        <Table head={[t('sus.initiative.name'), t('sus.initiative.entity'), t('sus.cert.completedAt'), t('sus.requests.received'), t('sus.revenue.one'), t('sus.common.status'), t('sus.revenue.collection'), '']}>
           {d.items.map((i) => (
             <tr key={i.initiativeId}>
               <Td>
@@ -196,6 +201,16 @@ export function RevenuePage({ finance = false }: { finance?: boolean }) {
               <Td className="tabular">{kg(i.receivedKg)}</Td>
               <Td className="font-semibold tabular">{i.revenue?.amountHalalas !== null && i.revenue?.amountHalalas !== undefined ? sar(i.revenue.amountHalalas) : '—'}</Td>
               <Td>{i.revenue ? <Badge tone={REVENUE_TONE[i.revenue.state]}>{i.revenue.stateAr}</Badge> : <Badge tone="slate">{t('sus.revenue.none')}</Badge>}</Td>
+              <Td className="text-xs">
+                {i.revenue?.collection ? (
+                  <>
+                    {i.revenue.collection.stateAr}
+                    <span className="block tabular text-slate-500">{sar(i.revenue.collection.collectedHalalas)}</span>
+                  </>
+                ) : (
+                  '—'
+                )}
+              </Td>
               <Td>
                 {i.can.enter && (
                   <Button variant="secondary" onClick={() => setEntering(i)}>

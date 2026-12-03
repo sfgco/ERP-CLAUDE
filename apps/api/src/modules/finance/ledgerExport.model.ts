@@ -17,6 +17,13 @@ const finLedgerExportSchema = new Schema(
     approvedHalalas: { type: Number, default: 0 },
     paidHalalas: { type: Number, default: 0 },
     reversedHalalas: { type: Number, default: 0 },
+    /** F8 (phase-2 Q15): the invoices and notes issued in the period, and the receipts of the period. */
+    revenueCount: { type: Number, default: 0 },
+    receiptCount: { type: Number, default: 0 },
+    /** Invoices and debit notes less credit notes, before VAT (Q4). */
+    revenueHalalas: { type: Number, default: 0 },
+    /** Receipts less reversals. */
+    receivedHalalas: { type: Number, default: 0 },
     note: { type: String, default: '' },
     byUserId: { type: oid, ref: 'User' },
     byName: { type: String, default: '' },
@@ -26,11 +33,14 @@ const finLedgerExportSchema = new Schema(
 );
 export const FinLedgerExport = model('FinLedgerExport', finLedgerExportSchema);
 
-/** One exported thing: an approved file (`expense`) or a ledger row (`payment`). The unique index is the "once". */
+/**
+ * One exported thing: an approved file (`expense`), a payments-ledger row (`payment`), an issued invoice or note
+ * (`revenue`) or a receipts-ledger row (`receipt`). The unique index is the "once".
+ */
 const finLedgerExportLineSchema = new Schema(
   {
     exportId: { type: oid, ref: 'FinLedgerExport', required: true, index: true },
-    kind: { type: String, enum: ['expense', 'payment'], required: true },
+    kind: { type: String, enum: ['expense', 'payment', 'revenue', 'receipt'], required: true },
     refId: { type: oid, required: true },
   },
   { timestamps: false },

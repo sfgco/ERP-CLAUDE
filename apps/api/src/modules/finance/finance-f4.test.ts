@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIN_DASHBOARD_CARDS, FIN_DASHBOARD_CARD_AR, FIN_REPORTS } from '@eayni/shared';
+import { FIN_DASHBOARD_CARDS, FIN_DASHBOARD_CARD_AR, FIN_REPORTS, FIN_REVENUE_REPORTS } from '@eayni/shared';
 import { day, finApi as api, finSetup, sentInvoice, upload, type FinFx } from '../../test/financeFixtures';
 import { AuditLog } from '../../core/audit/model';
 import { DocumentRecord } from '../../core/documents/model';
@@ -138,7 +138,10 @@ describe('Finance F4 — «التقارير المالية» on the export build
     const names = async (token: string) => ((await api(token).get('/export/resources')).body.items as { resource: string; labelAr: string }[]).filter((r) => r.resource.startsWith('fin.report.')).map((r) => r.labelAr);
     const spec = ['تقرير المصروفات', 'تقرير الفواتير الواردة', 'تقرير المدفوعات', 'تقرير ضريبة القيمة المضافة', 'تقرير الموردين', 'تقرير الأقسام', 'تقرير المشاريع', 'التقرير الشهري', 'التقرير السنوي'];
     expect(FIN_REPORTS.map((r) => r.labelAr)).toEqual(spec);
-    for (const who of ['shahad', 'aziz', 'ceo', 'khalid'] as const) expect((await names(fx.t[who])).sort(), who).toEqual([...spec].sort());
+    // F8 [DECISIONS §30 Q15]: Finance and the executive also read the revenue side; a department manager outside Sales does not.
+    const revenueSide = FIN_REVENUE_REPORTS.filter((r) => r.resource.startsWith('fin.report.')).map((r) => r.labelAr);
+    for (const who of ['shahad', 'aziz', 'ceo'] as const) expect((await names(fx.t[who])).sort(), who).toEqual([...spec, ...revenueSide].sort());
+    expect((await names(fx.t.khalid)).sort()).toEqual([...spec].sort());
     // An employee with no department to manage has no Finance report; nor the system admin (FIN §12).
     expect((await report(fx.t.turki, 'expenses')).status).toBe(403);
     expect((await report(fx.t.admin, 'expenses')).status).toBe(403);

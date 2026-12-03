@@ -338,7 +338,7 @@ The sample adds `PRG-SEED-0007` … `0009`, a credit note `PRG-SEED-CN01` and a 
 - No ZATCA document for a note: credit and debit notes are issued in the cooperative's program, recorded here with its number and PDF (phase 3).
 - The credit-note reasons and the tax category of grants and donations are empty until the owner gives them («مؤقت»; DECISIONS lists proposals only); the register shows grants and donations whole, with no VAT split.
 - No advance (money before an invoice) — refused as in F6; a customer credit comes only from a credit note.
-- The revenue, VAT, collection and ageing reports, the dashboard's receivables card and the export sheets are F8.
+- The revenue, VAT, collection and ageing reports, the dashboard's receivables card and the export sheets are F8 (built below).
 
 ## API notes — F7 (`/api/v1/finance`)
 
@@ -373,3 +373,49 @@ The sample adds `PRG-SEED-0007` … `0009`, a credit note `PRG-SEED-CN01` and a 
 
 No sample user's role changed and no grant was added: notes use `finance.invoices`, the refund file uses the Finance case rights of phase 1.
 
+---
+
+## Walk — F8: the reports, the dashboard and the export file (about 15 minutes)
+
+No new sample: F8 reads what F5–F7 seeded. Set the period to this year so every sample invoice and receipt is inside it.
+
+1. **The dashboard** — abdulaziz → «المالية» → the dashboard, period «هذه السنة». «إجمالي الإيرادات» is before VAT: the issued invoices and debit notes less the credit notes (`PRG-SEED-CN01` and the issued half-ton credit note count negative). Click it: «سجل الإيرادات» opens on «من الفواتير والإشعارات فقط», and its «صافي الإيرادات قبل الضريبة» and count equal the card. Its two lines open their own lists with the same totals: «منح وتبرعات وإيرادات بلا فاتورة» (`TRX-SEED-1103`, `TRX-SEED-1104`) and «المحصل في الفترة (سندات القبض)». reem's manager sultan → «المبيعات» → the dashboard: the revenue KPI shows the same figure (one revenue function). [FIN §2; DECISIONS §30 Q4]
+2. **«المستحقات»** — the card now has «على العملاء» and «منها متأخر على العملاء» beside the suppliers' lines; «على العملاء» opens «أعمار الذمم» with the same total. The age buckets are empty («مؤقت حتى اعتماد المالك»), so every late amount sits in one line «متأخر» until the owner gives them. [FIN §2, §7 أ]
+3. **The fifteen reports** — «التقارير» `/finance/reports`: the list is in the spec's order — the revenue, outgoing invoices and collection reports sit where §9 puts them — then «تقرير العملاء», «تقرير أعمار الذمم» and «سجل الفواتير الصادرة». A new filter «العميل» (contains). Pick «تقرير الإيرادات»: one row per invoice, note, grant, donation and initiative receipt, before VAT with VAT and total beside it; a credit note is negative. «تقرير الفواتير الصادرة»: the program's number, the original of a note, the collection state. «تقرير التحصيل»: per customer and Sales owner — receipts, collected, average days to collect, overdue, remaining. Each one previews, goes to Excel and prints. [FIN §9]
+4. **VAT** — «تقرير ضريبة القيمة المضافة»: «مدخلات» (phase 1) and now «مخرجات» by tax category and rate, the credit notes negative, then «الفرق (إرشادي)». It is an indication; the return is filed from the accounting program. A department filter shows the input side only. [FIN §9; Q6]
+5. **Projects, monthly, annual** — «تقرير المشاريع» now has «الإيرادات» and «المحصل»: a contract's invoices under the contract, an initiative's invoice or receipt under the initiative, a grant's receipt under the grant («منحة تجريبية ٣» shows 60,000). «التقرير الشهري / السنوي»: «الإيرادات قبل الضريبة», «إيرادات بلا فاتورة» on its own column, «المحصل من العملاء». [FIN §9]
+6. **Who sees which** — abdullah (executive) sees every report. sultan (Sales manager) sees the five revenue-side reports, over his department's invoices only; no grant or donation. hind (Marketing manager) keeps her department's expense reports and gets no revenue report, and the summaries show her no revenue columns. reem (rep) has no report page. [FIN §12]
+7. **The export file** — shahad → «ملف التصدير للبرنامج المحاسبي»: the preview now counts four things — expenses, payments, «فواتير وإشعارات», «سندات قبض». Create the file: the Excel has four sheets, and each one is also a CSV. «الإيرادات»: one row per invoice line, the program's number, a credit note negative. «سندات القبض»: one row per allocation (invoice, grant, donation, initiative). Creating again for the same period is refused (nothing new). Reverse a receipt (abdulaziz, a receipt he did not record), then create again: the new file holds only the reversal, negative. [DECISIONS §29 Q1, §30 Q15]
+8. **Sustainability** — an approved initiative revenue now shows «التحصيل» in «إيرادات المبادرات» and the tile «المحصل (من المالية)»: the amount and state that Finance collected (through the invoice or a receipt), never the receipt, the proof or the payer. [SUS §13; FIN §11]
+
+## What F8 does not do
+- No ZATCA return and no output-VAT filing: the VAT report is an indication beside the program, which files (phase 3 or the program).
+- The age buckets, the receivable alert days and the tax category of grants and donations stay empty («مؤقت حتى اعتماد المالك»); the reports show «غير مستحق بعد» / «متأخر» until the buckets exist.
+- No external account codes in the export file (DECISIONS §29 Q1 — open).
+- Weekly reports are the same reports over a week's period («هذا الأسبوع»); there is no separate weekly resource.
+
+## API notes — F8
+
+| Route | What |
+|---|---|
+| `GET /export/resources` | adds `fin.report.revenue`, `fin.report.outgoing`, `fin.report.collection`, `fin.report.customers`, `fin.report.ageing`, `fin.invoices.register` — permission `finance.revenueReports` (`all` for Finance and the executive, `department` for the Sales manager) |
+| `POST /export` | `filters` gains `customer` (contains, Arabic-normalised) on every `fin.report.*` |
+| `GET /finance/revenue?side=invoiced|other` | the dashboard card's line; `totals.count` added; all totals before VAT |
+| `GET /finance/dashboard` | «إجمالي الإيرادات» from the register, with its two lines; «المستحقات» adds «على العملاء» |
+| `GET /finance/ledger-exports/preview`, `POST /finance/ledger-exports` | add `revenueCount`, `receiptCount`, `revenueHalalas`, `receivedHalalas`; 409 when nothing of the four is new |
+| `GET /finance/ledger-exports/:id/file?format=csv&sheet=revenue|receipts` | the two new sheets (Excel has all four) |
+| `GET /sustainability/revenue` | each approved revenue gains `collection {collectedHalalas, remainingHalalas, stateAr}`; `totalCollectedHalalas` |
+
+## Shared files touched by F8 (outside `modules/finance` and `pages/finance`)
+
+| File | Why |
+|---|---|
+| `packages/shared/src/schemas/finance.ts`, `schemas/financeRevenue.ts` | the `customer` report filter, the revenue report list and the spec's order of all fifteen, the four export sheets, `side` on the register query; `FIN_REPORTS_PHASE_2` removed (they exist now) |
+| `apps/api/src/modules/sales/roles.ts` | `finance.revenueReports` view/export, department scope, for the Sales manager — the department's invoices (FIN §12, SAL §15) |
+| `apps/api/src/modules/sustainability/financePort.ts` | initiative and grant labels for «تقرير المشاريع» (no cross-module model import) |
+| `apps/api/src/modules/sustainability/outcomes.service.ts` | what Finance collected of an approved initiative revenue, read from Finance's `share.ts` |
+| `apps/web/src/pages/sustainability/OutcomesPages.tsx`, `_data.ts` | the «التحصيل» column and the «المحصل (من المالية)» tile |
+| `apps/web/src/shared/layout/AppShell.tsx` | «التقارير» shows for whoever has a Finance report — the Sales manager included |
+| `apps/web/src/locales/ar/common.json` | the customer filter, the revenue-side hint, the four export sheets, the register's line, the Sustainability column; the «phase 2» note removed |
+
+Grants added through the baseline (never-seeded resources only): `finance.revenueReports` for the Finance roles and the executive (`all`) and the Sales manager (`department`). No sample user's role changed.

@@ -9,9 +9,10 @@ import { qs } from './_data';
 import { Money, Row } from './_ui';
 
 /**
- * «الإيرادات» [FIN §7 أ; DECISIONS §30 Q7, Q9 — F7]: one register read over the issued invoices and notes (a credit note
- * counts negative) and the receipts that are revenue without an invoice — grants, donations, initiative revenue. Nothing
- * is typed here. Finance and the executive read it.
+ * «الإيرادات» [FIN §7 أ; DECISIONS §30 Q4, Q7, Q9 — F7, F8]: one register read over the issued invoices and notes (a
+ * credit note counts negative) and the receipts that are revenue without an invoice — grants, donations, initiative
+ * revenue. The totals are before VAT (Q4); «side» is the dashboard card's line. Nothing is typed here. Finance and the
+ * executive read it.
  */
 interface RevenueRow {
   key: string;
@@ -37,7 +38,7 @@ interface RevenueRow {
 interface RevenueList {
   items: RevenueRow[];
   total: number;
-  totals: { invoicedHalalas: number; creditedHalalas: number; otherHalalas: number; netHalalas: number; vatHalalas: number; collectedHalalas: number; remainingHalalas: number };
+  totals: { count: number; invoicedHalalas: number; creditedHalalas: number; otherHalalas: number; netHalalas: number; vatHalalas: number; collectedHalalas: number; remainingHalalas: number };
 }
 
 export function FinRevenuePage() {
@@ -51,7 +52,8 @@ export function FinRevenuePage() {
     else next.set(k, v);
     setSp(next, { replace: true });
   };
-  const params = { kind: val('kind') || undefined, from: val('from') || undefined, to: val('to') || undefined, q: val('q') || undefined, limit: 500 };
+  const side = val('side') === 'invoiced' || val('side') === 'other' ? val('side') : '';
+  const params = { kind: val('kind') || undefined, side: side || undefined, from: val('from') || undefined, to: val('to') || undefined, q: val('q') || undefined, limit: 500 };
   const list = useQuery({ queryKey: ['finance', 'revenue', params], queryFn: () => get<RevenueList>(`/finance/revenue${qs(params)}`) });
   return (
     <>
@@ -64,6 +66,14 @@ export function FinRevenuePage() {
           </Link>
         }
       />
+      {side && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+          <Badge tone="blue">{t(`fin.rev.side.${side}`)}</Badge>
+          <Button variant="secondary" onClick={() => set('side', '')}>
+            {t('fin.rev.side.clear')}
+          </Button>
+        </div>
+      )}
       <div className="mb-3 flex flex-wrap gap-2">
         <Button variant={!val('kind') ? 'primary' : 'secondary'} onClick={() => set('kind', '')}>
           {t('fin.inv.allKinds')}

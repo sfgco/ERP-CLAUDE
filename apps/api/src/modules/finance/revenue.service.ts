@@ -49,17 +49,21 @@ export interface RevenueRow {
   reversed: boolean;
 }
 
-export async function revenueRows(q: Omit<FinRevenueQuery, 'page' | 'limit'>): Promise<RevenueRow[]> {
+/**
+ * `scope` narrows the invoices to what the caller's `finance.invoices` reach allows (the reports of F8 — a Sales manager
+ * their department's); `other: false` leaves out the money without an invoice, which only Finance and the executive read.
+ */
+export async function revenueRows(q: Omit<FinRevenueQuery, 'page' | 'limit'>, opts: { scope?: FilterQuery<unknown>; other?: boolean } = {}): Promise<RevenueRow[]> {
   const rows: RevenueRow[] = [];
-  const wantInvoices = !q.kind || ['invoice', 'credit_note', 'debit_note'].includes(q.kind);
-  const wantOther = !q.kind || ['grant', 'donation', 'initiative'].includes(q.kind);
+  const wantInvoices = q.side !== 'other' && (!q.kind || ['invoice', 'credit_note', 'debit_note'].includes(q.kind));
+  const wantOther = opts.other !== false && q.side !== 'invoiced' && (!q.kind || ['grant', 'donation', 'initiative'].includes(q.kind));
   const rx = q.q ? new RegExp(q.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null;
   if (wantInvoices) {
-    const f: FilterQuery<unknown> = { deletedAt: null, ...ISSUED };
+    const f: FilterQuery<unknown> = { deletedAt: null, ...ISSUED, ...(opts.scope ?? {}) };
     if (q.kind) f.docType = q.kind === 'invoice' ? { $in: ['invoice', null] } : q.kind;
     if (q.customerId) f.customerId = new Types.ObjectId(q.customerId);
     if (q.from || q.to) f.issueDateTime = { ...(q.from ? { $gte: new Date(`${q.from}T00:00:00+03:00`) } : {}), ...(q.to ? { $lte: new Date(`${q.to}T23:59:59.999+03:00`) } : {}) };
-    if (rx) f.$or = [{ number: rx }, { externalNumber: rx }, { 'customer.nameAr': rx }, { 'customer.legalNameAr': rx }, { sourceNumber: rx }];
+    if (rx) (f.$and ??= []).push({ $or: [{ number: rx }, { externalNumber: rx }, { 'customer.nameAr': rx }, { 'customer.legalNameAr': rx }, { sourceNumber: rx }] });
     const inv = await Invoice.find(f)
       .select('number externalNumber docType customerId customer issueDateTime dueDate subtotalHalalas vatTotalHalalas totalHalalas collectedHalalas remainingHalalas collectionState serviceType source sourceNumber originalNumber')
       .sort({ issueDateTime: -1 })
@@ -137,15 +141,23 @@ export async function revenueRows(q: Omit<FinRevenueQuery, 'page' | 'limit'>): P
 export async function listRevenue(req: AuthedRequest, q: FinRevenueQuery) {
   if (!req.auth.roleCodes.some((c) => ['finance_staff', 'finance_manager', 'executive'].includes(c))) throw forbidden('سجل الإيرادات للقسم المالي والإدارة التنفيذية');
   const all = await revenueRows(q);
-  const by = (k: FinRevenueKind) => all.filter((r) => r.kind === k).reduce((s, r) => s + r.totalHalalas, 0);
-  const totals = {
+  return { items: all.slice((q.page - 1) * q.limit, q.page * q.limit), total: all.length, page: q.page, limit: q.limit, totals: revenueTotals(all) };
+}
+
+/**
+ * «الإيرادات» in numbers (Q4): **before VAT** — invoices and debit notes less credit notes, by issue date — with the money
+ * that came without an invoice on its own line; VAT, collected and remaining beside them, never inside them.
+ */
+export function revenueTotals(all: RevenueRow[]) {
+  const by = (k: FinRevenueKind) => all.filter((r) => r.kind === k).reduce((s, r) => s + r.subtotalHalalas, 0);
+  return {
+    count: all.length,
     invoicedHalalas: by('invoice') + by('debit_note'),
     creditedHalalas: -by('credit_note'),
     otherHalalas: by('grant') + by('donation') + by('initiative'),
-    netHalalas: all.reduce((s, r) => s + r.totalHalalas, 0),
+    netHalalas: all.reduce((s, r) => s + r.subtotalHalalas, 0),
     vatHalalas: all.reduce((s, r) => s + r.vatHalalas, 0),
     collectedHalalas: all.reduce((s, r) => s + r.collectedHalalas, 0),
     remainingHalalas: all.reduce((s, r) => s + r.remainingHalalas, 0),
   };
-  return { items: all.slice((q.page - 1) * q.limit, q.page * q.limit), total: all.length, page: q.page, limit: q.limit, totals };
 }

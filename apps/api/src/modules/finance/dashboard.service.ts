@@ -7,15 +7,18 @@ import { effectivePermission } from '../../core/rbac/service';
 import { departmentNames, finReach, type FinReach } from './access';
 import { FinCase } from './cases.model';
 import { caseFilter, syncCases } from './cases.service';
-import { invoiceFacts, revenueFacts } from './invoices.service';
+import { ageing, listReceipts } from './receipts.service';
+import { revenueRows, revenueTotals } from './revenue.service';
 import { PAID_EXPR, duesFilter, expenseFilter, moneyTotals, soonDaysOf } from './payments.service';
 import { listRequests } from './requests.service';
 
 /**
  * «لوحة التحكم المالية» [FIN §2, §14.1; DECISIONS §29 Q18]: the ten indicators of the spec, computed on read. Every
  * card is counted with the filter of the list it opens — the number on the card is the total of that list, for the
- * role that is looking. The two revenue-side cards read the phase-0 invoice register and say so; revenue and
- * collection are managed in phase 2. A department manager gets the same idea for their own department only.
+ * role that is looking. Since F8 the revenue side reads Finance's own registers (DECISIONS §30 Q4, Q15): «إجمالي
+ * الإيرادات» is «سجل الإيرادات» before VAT, with the money that came without an invoice and the receipts of the period
+ * as lines of their own; «المستحقات — على العملاء» is «أعمار الذمم». A department manager gets the same idea for their
+ * own department only, and never a customer's figure.
  */
 const qs = (params: Record<string, string | number | boolean | undefined | null>) => {
   const s = Object.entries(params)
@@ -60,17 +63,25 @@ async function readerCards(req: AuthedRequest, r: FinReach, q: Required<Pick<Fin
     moneyTotals(duesFilter(r, { view: 'overdue', department }, today, await soonDaysOf())),
     invoiceReach(req),
   ]);
-  // The revenue side is the phase-0 invoice register, read through its own permission; a department filter does not
-  // apply to it (an issued invoice belongs to a customer, not to a department's expenses).
+  // The revenue side reads Finance's registers through the reader's own `finance.invoices` reach; a department filter does
+  // not apply to it (an issued invoice belongs to a customer, not to a department's expenses).
   const register = invEff
-    ? await Promise.all([revenueFacts(req, invEff, { issuedFrom: from, issuedTo: to }), invoiceFacts(req, invEff, { unpaid: true })]).then(([issued, unpaid]) => ({
-        // «إجمالي الإيرادات» is before VAT (DECISIONS §30 Q4) — the same function the Sales KPIs read.
-        issued: { count: issued.count, amount: issued.revenueHalalas },
-        unpaid: { count: unpaid.length, amount: unpaid.reduce((s, i) => s + (i.remainingHalalas ?? 0), 0) },
+    ? await Promise.all([
+        revenueRows({ from, to, side: 'invoiced' }),
+        revenueRows({ from, to, side: 'other' }),
+        listReceipts(req, { from, to, page: 1, limit: 1 }),
+        ageing(req, { groupBy: 'customer' }),
+      ]).then(([invoiced, other, receipts, aged]) => ({
+        // «إجمالي الإيرادات» is before VAT (DECISIONS §30 Q4): the Sales revenue KPI reads the same figure (`revenueFacts`).
+        invoiced: { count: invoiced.length, amount: revenueTotals(invoiced).netHalalas },
+        other: { count: other.length, amount: revenueTotals(other).netHalalas },
+        collected: { count: receipts.total, amount: receipts.totals.netHalalas },
+        due: { count: aged.totals.count, amount: aged.totals.totalHalalas },
+        late: { count: null, amount: aged.totals.buckets.reduce((s, b) => s + b, 0) },
       }))
     : null;
   const AR = FIN_DASHBOARD_CARD_AR;
-  const registerNote = 'الفواتير الصادرة المسجلة — المبلغ قبل ضريبة القيمة المضافة';
+  const revenueNote = 'قبل ضريبة القيمة المضافة — الإشعار الدائن يُخصم والمدين يُضاف؛ المنح والتبرعات سطر مستقل';
   return [
     { code: 'incoming', labelAr: AR.incoming, count: incoming, amountHalalas: null, link: listLink('/finance/inbox', { queue: 'all', from, to, department }) },
     { code: 'review', labelAr: AR.review, count: review, amountHalalas: null, link: listLink('/finance/inbox', { queue: 'review', department }) },
@@ -78,7 +89,20 @@ async function readerCards(req: AuthedRequest, r: FinReach, q: Required<Pick<Fin
     { code: 'approved', labelAr: AR.approved, count: approved.count, amountHalalas: null, link: listLink('/finance/expenses', period) },
     { code: 'awaiting_payment', labelAr: AR.awaiting_payment, count: due.count, amountHalalas: due.remainingHalalas, link: listLink('/finance/payables', { department }) },
     { code: 'paid', labelAr: AR.paid, count: paid.count, amountHalalas: paid.paidHalalas, link: listLink('/finance/expenses', { ...period, paymentState: 'paid' }) },
-    { code: 'revenue', labelAr: AR.revenue, count: register?.issued.count ?? null, amountHalalas: register?.issued.amount ?? null, link: register ? listLink('/finance/invoices', { issuedFrom: from, issuedTo: to }) : null, noteAr: registerNote },
+    {
+      code: 'revenue',
+      labelAr: AR.revenue,
+      count: register?.invoiced.count ?? null,
+      amountHalalas: register?.invoiced.amount ?? null,
+      link: register ? listLink('/finance/revenue', { from, to, side: 'invoiced' }) : null,
+      parts: register
+        ? [
+            { labelAr: 'منح وتبرعات وإيرادات بلا فاتورة', count: register.other.count, amountHalalas: register.other.amount, link: listLink('/finance/revenue', { from, to, side: 'other' }) },
+            { labelAr: 'المحصل في الفترة (سندات القبض)', count: register.collected.count, amountHalalas: register.collected.amount, link: listLink('/finance/receipts', { from, to }) },
+          ]
+        : undefined,
+      noteAr: revenueNote,
+    },
     { code: 'expenses', labelAr: AR.expenses, count: approved.count, amountHalalas: approved.approvedHalalas, link: listLink('/finance/expenses', period) },
     {
       code: 'dues',
@@ -89,9 +113,10 @@ async function readerCards(req: AuthedRequest, r: FinReach, q: Required<Pick<Fin
       parts: [
         { labelAr: 'للموردين', count: due.count, amountHalalas: due.remainingHalalas, link: listLink('/finance/payables', { department }) },
         { labelAr: 'منها متأخر عن موعد الاستحقاق', count: overdue.count, amountHalalas: overdue.remainingHalalas, link: listLink('/finance/payables', { view: 'overdue', department }) },
-        { labelAr: 'على العملاء', count: register?.unpaid.count ?? null, amountHalalas: register?.unpaid.amount ?? null, link: register ? listLink('/finance/invoices', { unpaid: true }) : null },
+        { labelAr: 'على العملاء', count: register?.due.count ?? null, amountHalalas: register?.due.amount ?? null, link: register ? '/finance/ageing' : null },
+        { labelAr: 'منها متأخر على العملاء', count: null, amountHalalas: register?.late.amount ?? null, link: register ? '/finance/ageing' : null },
       ],
-      noteAr: registerNote,
+      noteAr: 'على العملاء: المتبقي على الفواتير والإشعارات المدينة الصادرة كما في «أعمار الذمم»',
     },
     { code: 'reports', labelAr: AR.reports, count: null, amountHalalas: null, link: listLink('/finance/reports', { from, to, department }) },
   ];

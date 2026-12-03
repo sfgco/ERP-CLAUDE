@@ -12,7 +12,8 @@ import {
   FIN_CUSTODY_STATE_AR,
   FIN_DASHBOARD_CARD_AR,
   FIN_REPORTS,
-  FIN_REPORTS_PHASE_2,
+  FIN_REVENUE_REPORTS,
+  FIN_ALL_REPORT_ORDER,
   FIN_PAYMENT_METHOD_AR,
   FIN_PAYMENT_STATE_AR,
   FIN_INBOX_QUEUES,
@@ -175,8 +176,11 @@ describe('Finance notifications and verbatim lists [FIN §3–§6, §8, §13]', 
 
   it('F4 — the ten cards of §2 and the report names of §9 verbatim; the export batches are append-only; no account code of any program is shipped', () => {
     expect(Object.values(FIN_DASHBOARD_CARD_AR)).toEqual(['الفواتير الواردة', 'بانتظار المراجعة', 'الفواتير الناقصة', 'الفواتير المعتمدة', 'بانتظار السداد', 'الفواتير المدفوعة', 'إجمالي الإيرادات', 'إجمالي المصروفات', 'المستحقات', 'التقارير']);
-    // The twelve reports of §9: nine now, the three of the revenue side with phase 2 (Q18) — none dropped, none renamed.
-    expect([...FIN_REPORTS.map((r) => r.labelAr), ...FIN_REPORTS_PHASE_2].sort()).toEqual(
+    // The twelve reports of §9: nine of phase 1, the three of the revenue side in F8 (Q18) — none dropped, none renamed —
+    // plus the customers and ageing reports and the invoice register of phase 2 (Q15).
+    const phase2 = FIN_REVENUE_REPORTS.map((r) => r.labelAr).filter((l) => !['تقرير العملاء', 'تقرير أعمار الذمم', 'سجل الفواتير الصادرة'].includes(l));
+    expect(new Set(FIN_ALL_REPORT_ORDER)).toEqual(new Set([...FIN_REPORTS, ...FIN_REVENUE_REPORTS].map((r) => r.resource)));
+    expect([...FIN_REPORTS.map((r) => r.labelAr), ...phase2].sort()).toEqual(
       ['تقرير الإيرادات', 'تقرير المصروفات', 'تقرير الفواتير الواردة', 'تقرير الفواتير الصادرة', 'تقرير المدفوعات', 'تقرير التحصيل', 'تقرير ضريبة القيمة المضافة', 'تقرير الموردين', 'تقرير الأقسام', 'تقرير المشاريع', 'التقرير الشهري', 'التقرير السنوي'].sort(),
     );
     expect(NUMBER_PREFIXES.finLedgerExport).toBe('FLX');

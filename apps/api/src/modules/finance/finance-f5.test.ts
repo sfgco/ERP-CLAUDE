@@ -343,7 +343,8 @@ describe('Finance F5 — one revenue function [FIN §2, §7; SAL §11; DECISIONS
     const card = dash.body.cards.find((c: { code: string }) => c.code === 'revenue');
     expect(card).toMatchObject({ count: 1, amountHalalas: o1.subtotalHalalas });
     expect(card.amountHalalas).toBe(60_000_00); // before VAT
-    expect(card.link).toMatch(/^\/finance\/invoices\?/);
+    // F8: the card opens the revenue register on the invoices line (DECISIONS §30 Q15).
+    expect(card.link).toMatch(/^\/finance\/revenue\?.*side=invoiced/);
     const kpi = await as(t.mgr).get(`/sales/management/kpi?period=${today().slice(0, 7)}`);
     const by = Object.fromEntries(kpi.body.kpis.map((k: { code: string }) => [k.code, k]));
     expect(by['sales.revenue'].actual).toBe(card.amountHalalas);

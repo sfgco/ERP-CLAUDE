@@ -297,7 +297,8 @@ describe('Finance F7 — money without an invoice and the revenue register [FIN 
     for (const tok of [t.reem, t.mgr, t.lama]) expect((await as(tok).get('/finance/revenue')).status).toBe(403);
     const reg = await as(t.ceo).get('/finance/revenue');
     expect(reg.status, JSON.stringify(reg.body)).toBe(200);
-    expect(reg.body.totals).toMatchObject({ invoicedHalalas: invoice.totalHalalas, creditedHalalas: 0, otherHalalas: 33_000_00, netHalalas: invoice.totalHalalas + 33_000_00, vatHalalas: invoice.vatTotalHalalas });
+    // F8 (Q4): the totals are before VAT; VAT beside them.
+    expect(reg.body.totals).toMatchObject({ invoicedHalalas: invoice.subtotalHalalas, creditedHalalas: 0, otherHalalas: 33_000_00, netHalalas: invoice.subtotalHalalas + 33_000_00, vatHalalas: invoice.vatTotalHalalas });
     const row = reg.body.items.find((x: { kind: string }) => x.kind === 'invoice');
     expect(row).toMatchObject({ externalNumber: 'PRG-R1', customerName: expect.any(String), customerNumber: expect.stringMatching(/^CUS-/), serviceAr: expect.any(String), remainingHalalas: invoice.totalHalalas });
     expect((await as(t.shahad).get('/finance/revenue?kind=grant')).body.items).toHaveLength(1);
