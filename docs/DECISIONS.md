@@ -996,3 +996,15 @@ The owner approved `docs/FINANCE_PHASE2_PLAN.md` with **every recommendation** o
 | Q18 | The collections recorded inside phase-0 invoices are **adopted once** as receipts with their date, method and reference; a row without proof is marked «سُجِّل قبل دفتر القبض — بلا إثبات» — no proof is invented. |
 
 **Plan §11, all accepted:** the revenue card and the Sales KPI read one function (item 1); phase-0 collections move to the ledger with the proof, reversal and state rules (item 2); the scrap amount becomes Finance's (item 3); grant money is recorded (item 4); the internal print loses its hard-coded «(15%)» and gains units (item 5); the invoice page moves to the Finance folder with the old link kept (item 6). Item 7 (urgency if the program were not integrated) does not apply — the owner says it is. The plan was written from the merged `main` outside the Mac session; F5 starts by re-reading the code of plan §2 and reports anything the plan misread.
+
+### Finance F5–F8 — approved by the owner on 2026-12-03 (after the walk)
+The owner walked `finance-f8` on localhost:5230 (`docs/FINANCE.md`). Validations, numbering, segregation of duties, receipts, statement, ageing, revenue totals, the internal copy and the Sales and executive reach passed. Seven fixes were made, each on the slice that owns it, and walked again:
+1. **The program's PDF is required at issue** [FIN §7 ب; Q1]. The setting `finance.invoicePdfRequired` is **on by default and is an executive control**, so only the executive switches it off. An issued invoice without the PDF shows «بلا ملف البرنامج», with a filter, and takes its file later, once, audited.
+2. **«الإشعارات الدائنة والمدينة»** [FIN §7 ب; Q7]. A tab in «الفواتير الصادرة» lists every note with its state («مسودة بانتظار الاعتماد» / «مسودة معتمدة — بانتظار الإصدار» / «مسودة مرفوضة» / «صادر» / «مستبعد»), with filters by type and state and a link to the original. A note's draft also shows under «المسودات». The Finance manager's inbox has «بانتظار اعتمادك» with the «أخرى» invoices and the notes, never his own.
+3. **Credit settled is shown** [FIN §7 أ، ب]. «المسوّى بإشعار دائن» appears on the list, the invoice file, the internal copy, the statement and the Excel register, so total = collected + settled by credit + remaining, and the state matches the numbers.
+4. **One key per two-factor enrolment** [EP §3]. A repeated `enroll/start` returns the pending key, and the page starts once.
+5. **The right before the body** [FIN §12]: every phase-2 write answers 403 outside its department before validation.
+6. **A refused form says why.** The headline is the first field message, with its line (core error handler).
+7. **Walk sample.** «جاهز للفوترة» has a contract visit done and not invoiced, and a finished Operations job with weights on an order.
+
+Merged into `main` fast-forward after CI was green on `finance-f5` … `finance-f8`. The owner's values of phase 2 stay empty and «مؤقت حتى اعتماد المالك» (receivable alert days, default payment terms, ageing buckets, credit-note reasons, the tax category of grants and donations, the seller profile). Procurement (Phase 4) is next.
