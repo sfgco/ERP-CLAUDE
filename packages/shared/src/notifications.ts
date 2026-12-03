@@ -63,6 +63,8 @@ export const NOTIFICATION_TYPES = [
   'sales.quote.approval_requested',
   'finance.invoice.issued', // 11 إصدار فاتورة جديدة
   'finance.invoice.overdue', // 12 تأخر سداد الفاتورة
+  'finance.invoice.due_soon',
+  'finance.receipt.reversed',
   'sales.contract.expiring', // 13 اقتراب انتهاء عقد
   'sales.contract.renewal_due', // 14 اقتراب موعد تجديد التعاون
   // S4 [SAL §9, §10.3, §11.1, §14 (15)]
@@ -271,6 +273,8 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'sales.quote.approval_requested': 'عرض سعر بانتظار اعتمادك',
   'finance.invoice.issued': 'إصدار فاتورة جديدة',
   'finance.invoice.overdue': 'تأخر سداد الفاتورة',
+  'finance.invoice.due_soon': 'اقتراب موعد استحقاق فاتورة عميل',
+  'finance.receipt.reversed': 'عُكس سند قبض',
   'sales.contract.expiring': 'اقتراب انتهاء عقد',
   'sales.contract.renewal_due': 'اقتراب موعد تجديد التعاون',
   'discussion.opened': 'وجود مشكلة أو استفسار من قسم آخر',

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { emailSchema, objectIdSchema } from './common';
-import { INVOICE_KINDS, PRICE_UNITS } from './salesPricing';
+import { INVOICE_KINDS, PAYMENT_METHODS, PRICE_UNITS } from './salesPricing';
 
 /**
  * Finance, phase 2 — revenue, collection and customer invoices [FIN §7, §9, §10, §13; DECISIONS §30]. The current
@@ -147,3 +147,63 @@ export const sellerProfileSchema = z
   .strict();
 export type SellerProfile = z.infer<typeof sellerProfileSchema>;
 
+
+// ---- Collection (F6) ---------------------------------------------------------------------------------------------
+/**
+ * «سند قبض» `RCT-YYYY-#####` [FIN §7 أ «المبلغ المحصل»; DECISIONS §30 Q5]: money received from one customer, settled
+ * against that customer's issued invoices — every halala allocated (no unallocated advance, «مؤقت»). A mistake is a
+ * reversal row by another Finance user; a row is never edited.
+ */
+export const FIN_RECEIPT_KINDS = ['receipt', 'reversal'] as const;
+export type FinReceiptKind = (typeof FIN_RECEIPT_KINDS)[number];
+export const FIN_RECEIPT_KIND_AR: Record<FinReceiptKind, string> = { receipt: 'سند قبض', reversal: 'عكس سند قبض' };
+/** What a receipt settles; F6 builds invoices, F7 adds debit notes, grants, donations and initiative revenue (Q9). */
+export const FIN_RECEIPT_TARGETS = ['invoice', 'debit_note', 'grant', 'donation', 'initiative'] as const;
+export type FinReceiptTarget = (typeof FIN_RECEIPT_TARGETS)[number];
+
+export const finReceiptInputSchema = z
+  .object({
+    customerId: objectIdSchema,
+    amountHalalas: z.number().int().min(1, 'المبلغ مطلوب'),
+    receivedAt: dateOnly,
+    method: z.enum(PAYMENT_METHODS),
+    reference: text(80).optional(),
+    proofAttachmentId: objectIdSchema.optional(),
+    /** A label of `finance.payingAccounts` — never an IBAN (Q5). */
+    accountCode: text(40).optional(),
+    allocations: z
+      .array(z.object({ invoiceId: objectIdSchema, amountHalalas: z.number().int().min(1) }).strict())
+      .min(1, 'وزّع المبلغ على فاتورة واحدة على الأقل')
+      .max(100),
+    notes: text(500).optional(),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    const sum = v.allocations.reduce((a, x) => a + x.amountHalalas, 0);
+    if (sum !== v.amountHalalas) ctx.addIssue({ code: 'custom', path: ['allocations'], message: 'مجموع التوزيع يساوي مبلغ السند — لا يُقبل مبلغ غير موزَّع على فواتير صادرة' });
+    if (new Set(v.allocations.map((x) => x.invoiceId)).size !== v.allocations.length) ctx.addIssue({ code: 'custom', path: ['allocations'], message: 'الفاتورة مكررة في التوزيع' });
+  });
+export type FinReceiptInput = z.infer<typeof finReceiptInputSchema>;
+export const finReceiptReverseSchema = z.object({ reason: text(500).min(3, 'اذكر سبب العكس') }).strict();
+export const finReceiptListQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+    customerId: objectIdSchema.optional(),
+    invoiceId: objectIdSchema.optional(),
+    from: dateOnly.optional(),
+    to: dateOnly.optional(),
+    q: text(120).optional(),
+  })
+  .strict();
+export type FinReceiptListQuery = z.infer<typeof finReceiptListQuerySchema>;
+
+/** «كشف حساب عميل» [Q13] — a view over invoices and receipts, no record of its own. */
+export const finStatementQuerySchema = z.object({ customerId: objectIdSchema, from: dateOnly.optional(), to: dateOnly.optional() }).strict();
+export type FinStatementQuery = z.infer<typeof finStatementQuerySchema>;
+export const finCustomerStatementSendSchema = z.object({ customerId: objectIdSchema, from: dateOnly.optional(), to: dateOnly.optional(), recipients: z.array(emailSchema).min(1).max(10), note: text(1000).optional() }).strict();
+export type FinCustomerStatementSendInput = z.infer<typeof finCustomerStatementSendSchema>;
+/** «أعمار الذمم» [Q13] — remaining amounts by days past due. */
+export const FIN_AGEING_GROUPS = ['customer', 'owner', 'service'] as const;
+export const finAgeingQuerySchema = z.object({ asOf: dateOnly.optional(), groupBy: z.enum(FIN_AGEING_GROUPS).default('customer') }).strict();
+export type FinAgeingQuery = z.infer<typeof finAgeingQuerySchema>;

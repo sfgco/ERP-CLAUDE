@@ -9,6 +9,8 @@ import { createQuote, respondQuote, sendQuote, submitQuote } from './modules/sal
 import { requestBilling } from './modules/sales/billing';
 import { Invoice } from './modules/finance/invoices.model';
 import { createDraft, decideOther, discardDraft, issueDraft, sendInvoice } from './modules/finance/invoiceDrafts.service';
+import { FinReceipt } from './modules/finance/receipts.model';
+import { adoptEmbeddedPayments, recordReceipt, reverseReceipt } from './modules/finance/receipts.service';
 
 /**
  * Finance phase 2 sample data, slice F5 [FIN §7 ب; DECISIONS §30 Q1–Q3, Q10, Q11]. Every customer, number and amount is
@@ -35,7 +37,7 @@ async function reqOf(u: InstanceType<typeof User>, resource: string, action: 'vi
 const day = (offset: number) => new Date(Date.now() + 3 * 3600_000 + offset * 86_400_000).toISOString().slice(0, 10);
 
 export async function seedFinanceRevenue(): Promise<number> {
-  if (await Invoice.exists({ $or: [{ status: { $in: ['draft', 'discarded'] } }, { externalNumber: /^PRG-SEED-/ }] })) return 0;
+  if (await Invoice.exists({ $or: [{ status: { $in: ['draft', 'discarded'] } }, { externalNumber: /^PRG-SEED-/ }] })) return seedFinanceCollection();
   const byEmail = (n: string) => User.findOne({ email: `${n}@eayni.local`, status: 'active' });
   const [reem, shahad, abdulaziz] = await Promise.all(['reem', 'shahad', 'abdulaziz'].map(byEmail));
   const [gulf, school] = await Promise.all([Customer.findOne({ email: 'info@gulfpack.example' }).lean(), Customer.findOne({ nameAr: /الرواد/ }).lean()]);
@@ -86,5 +88,56 @@ export async function seedFinanceRevenue(): Promise<number> {
 
   // 5. An approved order nobody has touched yet: a plain row in «جاهز للفوترة».
   await order(String(gulf._id), String(cardboard._id), 1);
-  return n;
+  return n + (await seedFinanceCollection());
+}
+
+/**
+ * Finance F6 sample data — collection [FIN §7 أ, §13; DECISIONS §30 Q5, Q12, Q13, Q18]. Invented throughout. Leaves:
+ * - one receipt settling two invoices of one customer (one collected, one partly);
+ * - a receipt the Finance manager reversed (a row of its own; the invoice back to «مستحق»);
+ * - an invoice past its due date with part collected → «متأخر» (Q12);
+ * - an invoice with a collection recorded inside it before the ledger, adopted as a receipt «بلا إثبات» (Q18);
+ * - the statement and ageing then read these; no ageing buckets and no alert days are seeded (the owner's).
+ */
+async function seedFinanceCollection(): Promise<number> {
+  if (await FinReceipt.exists({ reference: /^TRX-SEED-/ })) return 0;
+  const byEmail = (n: string) => User.findOne({ email: `${n}@eayni.local`, status: 'active' });
+  const [reem, shahad, abdulaziz] = await Promise.all(['reem', 'shahad', 'abdulaziz'].map(byEmail));
+  const gulf = await Customer.findOne({ email: 'info@gulfpack.example' }).lean();
+  const [cardboard, container] = await Promise.all([PriceItem.findOne({ nameAr: 'كرتون' }).lean(), PriceItem.findOne({ nameAr: 'حاوية 1100 لتر' }).lean()]);
+  if (!reem || !shahad || !abdulaziz || !gulf || !cardboard || !container) return 0;
+  const [asReem, asShahad, asAziz] = await Promise.all([reqOf(reem, 'sales.quotes', 'create'), reqOf(shahad, 'finance.invoices', 'create'), reqOf(abdulaziz, 'finance.invoices', 'create')]);
+  const file = async (name: string) =>
+    String((await Attachment.create({ key: `seed/finance-f6-${Date.now()}-${Math.random().toString(36).slice(2)}`, originalName: name, mimeType: 'application/pdf', size: 2048, status: 'uploaded', uploadedBy: shahad._id, uploadedAt: new Date() }))._id);
+  const issued = async (itemId: string, qty: number, ext: string, issuedDaysAgo: number, dueDay: string) => {
+    const q = await createQuote(asReem, { customerId: String(gulf._id), lines: [{ itemId, quantity: qty }], attachmentIds: [] } as never);
+    await submitQuote(asReem, String(q._id));
+    await sendQuote(asReem, String(q._id), { to: ['buyer@customer.example'], cc: [], attachmentIds: [] } as never);
+    const acc = (await respondQuote(asReem, String(q._id), { response: 'accepted' } as never)) as { salesOrder?: { _id: unknown } };
+    const d = (await createDraft(asShahad, { source: 'order', salesOrderId: String(acc.salesOrder?._id), kind: 'tax', supplyDate: day(-issuedDaysAgo - 1) })) as { _id: unknown };
+    await issueDraft(asShahad, String(d._id), { externalNumber: ext, issueDateTime: new Date(Date.now() - issuedDaysAgo * 86_400_000).toISOString(), dueDate: dueDay, pdfAttachmentId: await file(`${ext}.pdf`) });
+    return (await Invoice.findById(d._id).lean())!;
+  };
+  const receipt = async (amount: number, receivedAt: string, reference: string, allocations: { invoiceId: string; amountHalalas: number }[]) =>
+    (await recordReceipt(asShahad, { customerId: String(gulf._id), amountHalalas: amount, receivedAt, method: 'bank_transfer', reference, proofAttachmentId: await file('إثبات-تحويل-تجريبي.pdf'), allocations, notes: 'نموذج تجريبي' } as never)) as { _id: unknown };
+
+  // 1. One transfer settles two invoices: PRG-SEED-0002 in full, PRG-SEED-0003 in part.
+  const i2 = await issued(String(cardboard._id), 1, 'PRG-SEED-0002', 6, day(24));
+  const i3 = await issued(String(container._id), 4, 'PRG-SEED-0003', 5, day(25));
+  await receipt(i2.totalHalalas + 500_00, day(-1), 'TRX-SEED-1001', [{ invoiceId: String(i2._id), amountHalalas: i2.totalHalalas }, { invoiceId: String(i3._id), amountHalalas: 500_00 }]);
+
+  // 2. A receipt recorded on the wrong invoice, reversed by the Finance manager (not its recorder).
+  const i4 = await issued(String(container._id), 2, 'PRG-SEED-0004', 4, day(26));
+  const wrong = await receipt(i4.totalHalalas, day(-1), 'TRX-SEED-1002', [{ invoiceId: String(i4._id), amountHalalas: i4.totalHalalas }]);
+  await reverseReceipt(asAziz, String(wrong._id), 'الحوالة تخص عميلاً آخر — نموذج تجريبي');
+
+  // 3. Past its due date with part collected → «متأخر».
+  const i5 = await issued(String(cardboard._id), 2, 'PRG-SEED-0005', 45, day(-15));
+  await receipt(20_000_00, day(-20), 'TRX-SEED-1003', [{ invoiceId: String(i5._id), amountHalalas: 20_000_00 }]);
+
+  // 4. A collection recorded inside the invoice before the ledger existed (phase 0), with no proof — adopted once.
+  const i6 = await issued(String(container._id), 1, 'PRG-SEED-0006', 30, day(0));
+  await Invoice.updateOne({ _id: i6._id }, { $set: { collectedHalalas: 100_00, remainingHalalas: i6.totalHalalas - 100_00, collectionState: 'partially_collected' }, $push: { payments: { amountHalalas: 100_00, paidAt: new Date(Date.now() - 25 * 86_400_000), method: 'cash', reference: 'TRX-SEED-0900', byUserId: shahad._id, at: new Date(Date.now() - 25 * 86_400_000) } } });
+  await adoptEmbeddedPayments();
+  return 4;
 }

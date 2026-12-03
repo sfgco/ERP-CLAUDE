@@ -30,6 +30,12 @@ import {
 } from './modules/sales/quotes.service';
 import { createContract } from './modules/sales/contracts.service';
 import { registerInvoice, recordPayment } from './modules/finance/invoices.service';
+import { Attachment } from './core/files/model';
+
+/** A sample transfer proof (Finance F6 requires one on every receipt — DECISIONS §30 Q5); invented, no real data. */
+async function proofFile(u: { _id: unknown }) {
+  return String((await Attachment.create({ key: `seed/sales-proof-${Date.now()}-${Math.random().toString(36).slice(2)}.pdf`, originalName: 'إثبات-تحويل-تجريبي.pdf', mimeType: 'application/pdf', size: 2048, status: 'uploaded', uploadedBy: u._id, uploadedAt: new Date() }))._id);
+}
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000);
 const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString();
@@ -460,6 +466,7 @@ export async function seedSales(): Promise<{ customers: number; leads: number }>
     amountHalalas: Math.round(inv.totalHalalas / 2),
     method: 'bank_transfer',
     reference: 'TRX-20451',
+    proofAttachmentId: await proofFile(abdulaziz),
   });
   await createContract(await reqOf(reem, 'sales.contracts', 'create'), {
     customerId: String(school._id),
@@ -511,6 +518,7 @@ export async function seedSales(): Promise<{ customers: number; leads: number }>
     amountHalalas: invC.totalHalalas,
     method: 'bank_transfer',
     reference: 'TRX-20488',
+    proofAttachmentId: await proofFile(abdulaziz),
   });
   const period = riyadhPeriod();
   const targetsReq = await reqOf(sultan, 'sales.targets', 'edit');

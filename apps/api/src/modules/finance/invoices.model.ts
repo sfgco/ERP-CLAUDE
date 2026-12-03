@@ -123,10 +123,15 @@ const invoiceSchema = new Schema(
           proofAttachmentId: Schema.Types.ObjectId,
           byUserId: Schema.Types.ObjectId,
           at: { type: Date, default: () => new Date() },
+          /** F6: a read copy of the receipts ledger — the receipt this row mirrors (DECISIONS §30 Q5, Q18). */
+          receiptId: Schema.Types.ObjectId,
+          receiptNumber: String,
         }),
       ],
       default: [],
     },
+    /** F6 [Q12]: the due-soon offsets already notified, so each notice is sent once. */
+    dueSoonNotifiedDays: { type: [Number], default: [] },
     /** ZATCA readiness [FIN §10]: stored from day one; the integration fills them in Finance phase 3. */
     zatca: {
       /** Given at issue with the number (Q2). */

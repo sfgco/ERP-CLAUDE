@@ -60,6 +60,8 @@ export const NUMBER_PREFIXES = {
   finPayment: 'PMT',
   // The period export file for the accounting program (Q1)
   finLedgerExport: 'FLX',
+  // Finance phase 2 [FIN §7 أ; DECISIONS §30 Q16] — «سند قبض»
+  finReceipt: 'RCT',
 } as const;
 export type NumberPrefixKey = keyof typeof NUMBER_PREFIXES;
 export const NUMBER_PATTERN = /^[A-Z]{2,5}-\d{4}-\d{5,}$/;

@@ -55,6 +55,11 @@ export async function markOrderClosed(id: string, session?: ClientSession): Prom
   await SalesOrder.updateOne({ _id: id, state: 'invoiced' }, { $set: { state: 'closed' } }, { session });
 }
 
+/** A closed order reopens to «مفوتر» when Finance reverses a receipt on one of its invoices (F6 — DECISIONS §30 Q5). */
+export async function reopenOrder(id: string, session?: ClientSession): Promise<void> {
+  await SalesOrder.updateOne({ _id: id, state: 'closed' }, { $set: { state: 'invoiced' } }, { session });
+}
+
 /**
  * The Sales service behind an invoice source (S4, KPI and report filter «نوع الخدمة» [SAL §11.2, §12]): the request
  * the order's quote or the contract came from; undefined when the order or contract has no request.

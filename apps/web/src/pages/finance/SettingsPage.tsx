@@ -130,11 +130,15 @@ function ScalarEditor({ row, departments, onSave, saving }: { row: FinSettingRow
     </Button>
   );
   if (row.key === 'finance.sod') {
-    const v = (draft as { reviewerMayPay: boolean }) ?? { reviewerMayPay: true };
+    // `issuerMayCollect` absent = on [DECISIONS §30 Q6].
+    const v = (draft as { reviewerMayPay: boolean; issuerMayCollect?: boolean }) ?? { reviewerMayPay: true };
     return (
       <div className="space-y-2">
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" disabled={!row.canEdit} checked={v.reviewerMayPay} onChange={(e) => touch({ reviewerMayPay: e.target.checked })} /> {t('fin.settings.reviewerMayPay')}
+          <input type="checkbox" disabled={!row.canEdit} checked={v.reviewerMayPay} onChange={(e) => touch({ ...v, reviewerMayPay: e.target.checked })} /> {t('fin.settings.reviewerMayPay')}
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" disabled={!row.canEdit} checked={v.issuerMayCollect !== false} onChange={(e) => touch({ ...v, issuerMayCollect: e.target.checked })} /> {t('fin.settings.issuerMayCollect')}
         </label>
         {saveButton}
       </div>

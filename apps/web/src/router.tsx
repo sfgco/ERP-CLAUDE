@@ -71,6 +71,7 @@ import { QuotesPage } from './pages/sales/pricing/QuotesPage';
 import { QuotePage } from './pages/sales/pricing/QuotePage';
 import { ContractsPage, ContractPage } from './pages/sales/pricing/ContractsPage';
 import { FinInvoicePage, FinInvoicesPage, FinInvoicesReadyPage, SalesInvoicesRedirect } from './pages/finance/InvoicesPages';
+import { FinAgeingPage, FinCustomerStatementPage, FinReceiptNewPage, FinReceiptPage, FinReceiptsPage } from './pages/finance/ReceiptsPages';
 import { SalesDashboardPage } from './pages/sales/management/SalesDashboardPage';
 import { SalesKpiPage } from './pages/sales/management/SalesKpiPage';
 import { SalesTargetsPage } from './pages/sales/management/SalesTargetsPage';
@@ -394,6 +395,11 @@ export const router = createBrowserRouter([
                   { path: '/finance/invoices', element: <FinInvoicesPage /> },
                   { path: '/finance/invoices/ready', element: <FinInvoicesReadyPage /> },
                   { path: '/finance/invoices/:id', element: <FinInvoicePage /> },
+                  { path: '/finance/receipts', element: <FinReceiptsPage /> },
+                  { path: '/finance/receipts/new', element: <FinReceiptNewPage /> },
+                  { path: '/finance/receipts/:id', element: <FinReceiptPage /> },
+                  { path: '/finance/statement', element: <FinCustomerStatementPage /> },
+                  { path: '/finance/ageing', element: <FinAgeingPage /> },
                 ],
               },
               // Sales S4 — management and follow-up [SAL §17 المرحلة الرابعة]

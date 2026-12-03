@@ -8,6 +8,7 @@ import { del, patch, post } from '@/lib/api';
 import { localInputToIso } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
+import { useAuth } from '@/lib/auth';
 import {
   Alert,
   Badge,
@@ -48,6 +49,7 @@ export function CustomerPage() {
   const { id = '' } = useParams();
   const { t } = useTranslation();
   const { formatDate, formatDateTime } = usePrefs();
+  const { can } = useAuth();
   const toast = useToast();
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -106,6 +108,7 @@ export function CustomerPage() {
   if (q.isLoading || !q.data) return <Spinner />;
   const c = q.data;
   const overdue = c.nextFollowUpAt && new Date(c.nextFollowUpAt) < new Date();
+  const canStatement = can('finance.invoices', 'view');
 
   return (
     <>
@@ -120,6 +123,12 @@ export function CustomerPage() {
               <Button variant="secondary" onClick={() => setTransfer(true)}>
                 {t('sales.transfer.single')}
               </Button>
+            )}
+            {/* Finance F6 [DECISIONS §30 Q13]: the customer's statement, read-only for Sales, over its own invoices. */}
+            {canStatement && (
+              <Link to={`/finance/statement?customerId=${id}`}>
+                <Button variant="secondary">{t('fin.rct.statement.open')}</Button>
+              </Link>
             )}
             <Link to={`/calendar?new=customer:${id}`}>
               <Button variant="secondary">{t('sales.customers.scheduleMeeting')}</Button>

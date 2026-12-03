@@ -225,7 +225,7 @@ Same run command and logins as phase 1. A database seeded before F5 gets the F5 
 12. **One revenue figure** — «لوحة التحكم المالية» → «إجمالي الإيرادات» is the issued invoices of the period **before VAT** (it counted VAT before F5), and it equals the Sales KPI «الإيرادات» for the same month. A draft counts nowhere: not in the card, the KPI, Customer Service's «آخر فاتورة» or the reports. [Q4]
 
 ## What F5 does not do
-- The collection is still recorded on the invoice as in phase 0; the receipts ledger «سندات القبض» with required proof, the statement of account and ageing are F6.
+- The collection is still recorded on the invoice as in phase 0; the receipts ledger «سندات القبض» with required proof, the statement of account and ageing are F6 (built below).
 - Credit and debit notes, scrap in both directions, grants and donations are F7; the revenue reports and the card's drill-down are F8.
 - No pro-forma is printed for the customer (Q1 b was not chosen); the customer receives the program's PDF.
 
@@ -268,4 +268,55 @@ The one-call `POST /finance/invoices` (registering an invoice already issued) st
 | `docs/SALES_COVERAGE.md` | SAL §18 (10): the page's new address and «طلب فوترة» |
 
 No sample user's role changed in F5, and no grant was added: «إعداد الفواتير» uses the Finance roles' existing `finance.invoices` rights.
+
+## Walk — F6: collection (about 20 minutes)
+
+The sample adds four invoices of «شركة الخليج للتغليف» (`PRG-SEED-0002` … `0006`, invented) and their receipts. No ageing buckets and no alert days are seeded: both are the owner's («مؤقت حتى اعتماد المالك»).
+
+1. **«سندات القبض»** — shahad → «المالية» → «سندات القبض» `/finance/receipts`: every sum received, `RCT-…`, its day, customer, amount, method and the invoices it settled; above, «المقبوض / المعكوس / الصافي». The sample has: `TRX-SEED-1001` settling `PRG-SEED-0002` in full and part of `PRG-SEED-0003`; `TRX-SEED-1002` marked «معكوس بالسند …» and its reversal row in red; `TRX-SEED-1003` on the overdue `PRG-SEED-0005`; a receipt «سُجِّل قبل دفتر القبض — بلا إثبات» (a collection recorded inside `PRG-SEED-0006` before the ledger, adopted once); and the Sales sample's two receipts. Search by receipt number, customer, reference or the program's invoice number. [FIN §7 أ; Q5, Q18]
+2. **A new receipt** — «سند قبض جديد»: pick the customer (only customers with issued invoices), its open invoices are listed with what remains; type an amount on one or several («كامل المتبقي» fills it). The receipt's amount is the sum of the allocations — nothing unallocated (an advance is refused, «مؤقت»). The day cannot be after today; the proof is required; the receiving account is a label from «إعدادات المالية» → «حسابات الصرف (بالاسم فقط)» (no account number is typed; none is seeded, so the field is hidden until the owner adds labels). An amount above what remains is refused with the remainder; two people collecting the same remainder at once → one is refused («حدّث الصفحة»). [Q5]
+3. **From the invoice** — on `PRG-SEED-0003` «تسجيل تحصيل» opens the same new-receipt screen with that invoice pre-allocated. After saving, the invoice shows its collected amount, remainder and state, and the «التحصيل المسجل» table names each receipt. When the last invoice of an order is collected, the Sales order shows «مغلق». [Q5]
+4. **The collection state** — `PRG-SEED-0005` is past its due date with part collected: «متأخر», not «محصل جزئياً»; the collected amount is beside it. «محصل بالكامل» when nothing remains; «مستحق» before the date with nothing collected; «محصل جزئياً» before the date with part. [FIN §7 أ; Q12]
+5. **Reversal** — shahad opens her own receipt: no «عكس السند». abdulaziz opens it → «عكس السند» with a reason: a new row `RCT-…` «عكس سند قبض» names the receipt it reverses; the original stays as it was, marked «معكوس بالسند …»; the invoice gets the amount back and its state follows; an order that had closed reopens to «مفوتر»; shahad gets «عُكس سند قبض». A receipt is reversed once; a reversal is not reversed; abdulaziz cannot reverse a receipt he recorded himself. [Q5, Q6]
+6. **Separation of duties** — «إعدادات المالية» → «فصل المهام: المراجِع والسداد، ومسجل الفاتورة والتحصيل»: «يجوز لمن سجّل الفاتورة أن يسجل تحصيلها» is on (Finance has two people or more — Q6). Switch it off: shahad, who recorded `PRG-SEED-0003`, can no longer record its receipt; abdulaziz can. Switch it back on. [FIN §12; Q6]
+7. **«كشف حساب عميل»** — `/finance/statement`, pick «شركة الخليج للتغليف»: الرصيد الافتتاحي (zero from the beginning; give a «من» date to see the earlier movements become the opening balance), then invoices (مدين), receipts (دائن), the reversal (مدين), the running balance, مجموع المدين والدائن and الرصيد الختامي — equal to what remains on the customer's invoices. Each number opens its invoice or receipt. «طباعة الكشف»; «إرسال الكشف» composes a «مسوّدة لم تُرسل» e-mail with `mailto:` (Finance only). [Q13]
+8. **Sales reads its own customers** — reem → her customer «شركة الخليج للتغليف» → «كشف الحساب»: the same statement over her own invoices, read-only (no send). On her invoice she sees each collection's amount, date, method and receipt number — not the proof, and not the receipts ledger. majed sees nothing for a customer that is not his. [Q13; FIN §12]
+9. **«أعمار الذمم»** — `/finance/ageing`: what remains on issued invoices, «غير مستحق بعد» and «متأخر» only, with the note that the buckets are the owner's. «إعدادات المالية» → «فئات أعمار الذمم (أيام التأخر)» (e.g. 30، 60، 90 to try) splits «متأخر» into «1–30 / 31–60 / 61–90 / أكثر من 90 يوماً»; clear it again afterwards. Group by customer (each name opens its statement), Sales owner or service. The total equals the remainders of the invoices counted. [Q13]
+10. **Notices** — «إعدادات المالية» → «تنبيه قبل استحقاق فواتير العملاء (أيام)» is empty, so nothing is told before the date; after the date the daily job tells Finance and the Sales owner once. With days given (e.g. 7), Finance and the Sales owner get «اقتراب موعد استحقاق فاتورة عميل» once per invoice and offset. [FIN §13; Q12]
+
+## What F6 does not do
+- No advance (money received before an invoice) and no unallocated remainder: refused until the owner decides («مؤقت»).
+- Credit notes do not appear in the statement until F7 creates them (the statement already counts them as credit); grants, donations and initiative revenue in the receipts ledger come with F7 (the allocation's target type is ready).
+- The collection reports and the dashboard's receivables card are F8; the period export file gains the receipts in F8.
+- No bank reconciliation and no account numbers: the receiving account is a label only (Q5).
+
+## API notes — F6 (`/api/v1/finance`)
+
+| Route | What |
+|---|---|
+| `GET /receipts?q=&from=&to=&customerId=&invoiceId=` | the ledger with `totals {receivedHalalas, reversedHalalas, netHalalas}` — Finance and the executive |
+| `POST /receipts` | `{customerId, amountHalalas, receivedAt (YYYY-MM-DD), method, reference?, proofAttachmentId, accountCode?, allocations[{invoiceId, amountHalalas}], notes?}` → 201; 400 on a sum that is not the allocations', a repeated invoice, another customer's invoice, a credit note, a future day, no proof; 409 `above_remaining` / `allocation_conflict`; 403 for non-Finance and, with `issuerMayCollect` off, for the invoice's recorder |
+| `GET /receipts/:id` | the receipt, `reversedBy`, `can.reverse` |
+| `POST /receipts/:id/reverse` | `{reason}` → 201 the reversal row; 403 for the recorder and non-managers; 409 once reversed |
+| `GET /receipts/customers?q=`, `GET /receipts/open-invoices?customerId=` | the pickers of the new-receipt screen (with the active account labels and whether proof is required) |
+| `GET /statement?customerId=&from=&to=`, `GET /statement/document?…` | «كشف حساب عميل» — in the reach of `finance.invoices:view` |
+| `POST /statement/send` | `{customerId, from?, to?, recipients[], note?}` → `{mailto, emailState: draft_unsent}` — Finance only |
+| `GET /ageing?asOf=&groupBy=customer|owner|service` | «أعمار الذمم» — in the reach of `finance.invoices:view` |
+| `POST /finance/invoices/:id/payments` | kept: now a receipt with one allocation (proof required) |
+
+## Shared files touched by F6 (outside `modules/finance` and `pages/finance`)
+
+| File | Why |
+|---|---|
+| `packages/shared/src/schemas/financeRevenue.ts`, `schemas/finance.ts`, `settings.ts` | the receipt, reversal, list, statement, statement-send and ageing schemas; `finance.sod.issuerMayCollect` (on by default, Q6); three settings — `finance.receiptProofRequired` (on), `finance.receivableAlertDays` and `finance.ageingBucketsDays` (empty, provisional) — edited by the Finance manager |
+| `packages/shared/src/numbering.ts` | `RCT` for «سندات القبض» |
+| `packages/shared/src/notifications.ts` | «اقتراب موعد استحقاق فاتورة عميل», «عُكس سند قبض» |
+| `apps/api/src/modules/sales/orders.service.ts` | `reopenOrder` — a closed order back to «مفوتر» when a receipt on its invoice is reversed (the port beside `markOrderClosed`) |
+| `apps/api/src/modules/sales/sales-s3.test.ts`, `apps/api/src/test/salesFixtures.ts`, `apps/api/src/seedSales.ts` | collections recorded in the Sales tests, fixture and sample now carry a proof (Q5) |
+| `apps/api/src/seed.test.ts`, `apps/api/src/seedFinanceRevenue.ts` | the F6 sample in every state and its assertions (every invoice's collected amount equals its receipts less reversals) |
+| `apps/web/src/pages/sales/CustomerPage.tsx` | «كشف الحساب» on the customer file for whoever reads invoices (Q13) |
+| `apps/web/src/router.tsx`, `shared/layout/AppShell.tsx`, `test/departments.test.ts` | five routes (`/finance/receipts`, `/new`, `/:id`, `/finance/statement`, `/finance/ageing`) and three nav items |
+| `apps/web/src/locales/ar/common.json` | `fin.rct.*`, `fin.settings.issuerMayCollect`, three `nav.*` |
+
+Customer Service (`modules/cs`) needed no change: its customer file shows «آخر فاتورة» and never the collections or the proof (`cs-c3.test.ts` still passes). No sample user's role changed and no grant was added.
 

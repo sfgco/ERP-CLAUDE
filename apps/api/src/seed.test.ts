@@ -9,6 +9,7 @@ import { MktCampaign, MktContentItem, MktPlan, MktProject } from './modules/mark
 import { MKT_PROJECT_STATES } from '@eayni/shared';
 import { OpsContainer, OpsJob, OpsTeam, OpsVehicle, OpsVisit } from './modules/ops/model';
 import { Invoice } from './modules/finance/invoices.model';
+import { FinReceipt } from './modules/finance/receipts.model';
 import { readyQueue } from './modules/finance/invoiceDrafts.service';
 import { User } from './core/auth/model';
 import { roleCodesOf } from './core/rbac/service';
@@ -59,12 +60,23 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect((await Invoice.distinct('status')).sort()).toEqual(['discarded', 'draft', 'issued']);
     expect(await Invoice.countDocuments({ externalNumber: 'PRG-SEED-0001', 'sendLog.0': { $exists: true } })).toBe(1);
     expect((await Invoice.find({ source: 'other', status: 'draft' }).lean()).map((i) => i.otherApproval?.decision ?? 'awaiting').sort()).toEqual(['approved', 'awaiting', 'rejected']);
+    // Finance F6 [DECISIONS §30 Q5, Q12, Q18]: a receipt over two invoices, a reversal, «متأخر» with part collected, an
+    // adopted phase-0 collection without proof; every invoice's collected amount equals its receipts less reversals.
+    expect((await FinReceipt.distinct('kind')).sort()).toEqual(['receipt', 'reversal']);
+    expect(await FinReceipt.countDocuments({ 'allocations.1': { $exists: true } })).toBeGreaterThanOrEqual(1);
+    expect(await FinReceipt.countDocuments({ notes: 'سُجِّل قبل دفتر القبض — بلا إثبات' })).toBeGreaterThanOrEqual(1);
+    expect(await Invoice.countDocuments({ collectionState: 'overdue', collectedHalalas: { $gt: 0 } })).toBeGreaterThanOrEqual(1);
+    expect((await Invoice.distinct('collectionState', { status: 'issued' })).sort()).toEqual(expect.arrayContaining(['collected', 'due', 'overdue', 'partially_collected']));
+    const net = new Map<string, number>();
+    for (const r of await FinReceipt.find({}).lean()) for (const a of r.allocations) net.set(String(a.targetId), (net.get(String(a.targetId)) ?? 0) + (r.kind === 'reversal' ? -a.amountHalalas : a.amountHalalas));
+    for (const i of await Invoice.find({ status: 'issued' }).lean()) expect(i.collectedHalalas, i.externalNumber).toBe(net.get(String(i._id)) ?? 0);
     const shahad = (await User.findOne({ email: 'shahad@eayni.local' }))!;
     const ready = await readyQueue({ auth: { user: shahad, roleCodes: await roleCodesOf(shahad.roles as RoleAssignment[], String(shahad.departmentId ?? '')) } } as unknown as AuthedRequest, {});
     expect(ready.counts.order).toBeGreaterThanOrEqual(2);
     expect(ready.counts.initiative).toBeGreaterThanOrEqual(1);
     expect(ready.items.some((r) => r.billingRequest && r.draftIds.length === 1)).toBe(true);
     const invoices = await Invoice.countDocuments();
+    const receipts = await FinReceipt.countDocuments();
 
     // Idempotent: a second run against the seeded database keeps every count.
     const again = await seed();
@@ -76,5 +88,6 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect({ projects: await MktProject.countDocuments(), campaigns: await MktCampaign.countDocuments(), plans: await MktPlan.countDocuments() }).toEqual(marketing);
     expect({ jobs: await OpsJob.countDocuments(), teams: await OpsTeam.countDocuments(), visits: await OpsVisit.countDocuments(), containers: await OpsContainer.countDocuments() }).toEqual(ops);
     expect(await Invoice.countDocuments()).toBe(invoices);
+    expect(await FinReceipt.countDocuments()).toBe(receipts);
   }, 180_000);
 });

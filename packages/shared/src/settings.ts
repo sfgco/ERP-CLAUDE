@@ -1027,11 +1027,11 @@ export const SETTING_DEFINITIONS = {
   }),
   'finance.sod': def({
     key: 'finance.sod',
-    labelAr: 'فصل المهام: هل يسجل المراجِع السداد؟',
-    descriptionAr: 'القواعد الثابتة في الخادم: صاحب الطلب لا يراجعه ولا يعتمده ولا يصرفه، ومدخل أرقام المالية لا يعتمدها، والمعتمِد لا يسجل السداد. هذا الخيار وحده قابل للتغيير — مؤقت حتى يؤكد المالك عدد موظفي المالية (Q4)',
+    labelAr: 'فصل المهام: المراجِع والسداد، ومسجل الفاتورة والتحصيل',
+    descriptionAr: 'القواعد الثابتة في الخادم: صاحب الطلب لا يراجعه ولا يعتمده ولا يصرفه، ومدخل أرقام المالية لا يعتمدها، والمعتمِد لا يسجل السداد. والمسجل لسند القبض لا يعكسه. قابلان للتغيير: هل يسجل المراجِع السداد، وهل يسجل من سجّل الفاتورة تحصيلها (المرحلة الثانية Q6 — أكد المالك أن في المالية موظفَين أو أكثر)',
     group: 'finance',
     schema: finSodSchema,
-    default: { reviewerMayPay: true },
+    default: { reviewerMayPay: true, issuerMayCollect: true },
     provisional: true,
   }),
   'finance.statementPeriods': def({
@@ -1131,6 +1131,33 @@ export const SETTING_DEFINITIONS = {
     group: 'finance',
     schema: z.number().int().min(1).max(365).nullable(),
     default: null as number | null,
+    provisional: true,
+  }),
+  // ---- Finance phase 2, F6: collection [FIN §7 أ, §13; DECISIONS §30 Q5, Q12, Q13] --------------------------
+  'finance.receiptProofRequired': def({
+    key: 'finance.receiptProofRequired',
+    labelAr: 'إثبات التحصيل إلزامي في سند القبض',
+    descriptionAr: 'لا يُسجَّل سند قبض بلا إثبات (صورة الحوالة أو الإيصال) ما دام هذا الخيار مفعّلاً [FIN §7؛ Q5]',
+    group: 'finance',
+    schema: z.boolean(),
+    default: true,
+  }),
+  'finance.receivableAlertDays': def({
+    key: 'finance.receivableAlertDays',
+    labelAr: 'تنبيه قبل استحقاق فواتير العملاء (أيام)',
+    descriptionAr: 'يُنبَّه القسم المالي ومسؤول المبيعات قبل موعد استحقاق الفاتورة بهذه الأيام. فارغة: لا تنبيه قبل الموعد؛ تنبيه التأخر يصدر مرة واحدة دون قيمة — مؤقت حتى اعتماد المالك (Q12)',
+    group: 'finance',
+    schema: z.array(z.number().int().min(1).max(120)).max(6),
+    default: [] as number[],
+    provisional: true,
+  }),
+  'finance.ageingBucketsDays': def({
+    key: 'finance.ageingBucketsDays',
+    labelAr: 'فئات أعمار الذمم (أيام التأخر)',
+    descriptionAr: 'حدود الفئات بالأيام بعد تاريخ الاستحقاق، مثل 30، 60، 90 (المقترح في Q13). فارغة: يظهر «غير مستحق بعد» و«متأخر» فقط — مؤقت حتى اعتماد المالك (Q13)',
+    group: 'finance',
+    schema: z.array(z.number().int().min(1).max(3650)).max(8),
+    default: [] as number[],
     provisional: true,
   }),
   'documents.expiryAlertOffsetsDays': def({

@@ -342,6 +342,11 @@ export function AppShell() {
     { to: '/finance/parties', label: t('nav.finParties'), icon: Building2, show: can('parties', 'view') && (isFinance || !!finMeta.data?.executive) },
     { to: '/finance/invoices', label: t('nav.finInvoices'), icon: Landmark, show: can('finance.invoices', 'view') && isFinance },
     { to: '/finance/invoices/ready', label: t('nav.finInvoicesReady'), icon: Inbox, show: can('finance.invoices', 'create') && isFinance },
+    // F6 [DECISIONS §30 Q5, Q13]: the receipts ledger for Finance and the executive; statement and ageing for them too —
+    // Sales reaches its own customers' statement from the customer file.
+    { to: '/finance/receipts', label: t('nav.finReceipts'), icon: Wallet, show: isFinance || !!finMeta.data?.executive },
+    { to: '/finance/statement', label: t('nav.finCustomerStatement'), icon: FileText, show: can('finance.invoices', 'view') && (isFinance || !!finMeta.data?.executive) },
+    { to: '/finance/ageing', label: t('nav.finAgeing'), icon: FileText, show: can('finance.invoices', 'view') && (isFinance || !!finMeta.data?.executive) },
     { to: '/incoming/marketing-expenses', label: t('nav.mktIncomingExpenses'), icon: Wallet, show: mktIncoming.includes('finance') },
     { to: '/finance/sustainability-revenue', label: t('nav.susFinanceRevenue'), icon: Wallet, show: !!susMeta.data?.finance },
     { to: '/ops/finance', label: t('nav.opsFinance'), icon: Wallet, show: !!opsMeta.data?.finance },

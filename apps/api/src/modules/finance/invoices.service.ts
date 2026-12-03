@@ -9,6 +9,7 @@ import { notify } from '../../core/notifications/service';
 import { publish } from '../../core/outbox/service';
 import { getSetting } from '../../core/settings/service';
 import { claimAttachments } from '../../core/files/service';
+import { financeUserIds } from './access';
 import { escapeHtml, htmlDocument } from '../../core/templates/render';
 import { Party } from '../../core/parties/model';
 import { withTransaction } from '../../db';
@@ -17,7 +18,6 @@ import { customerPartyId } from '../crm/service';
 import {
   orderForInvoicing,
   attachInvoiceToOrder,
-  markOrderClosed,
   serviceTypeOfSource,
 } from '../sales/orders.service';
 import { contractForInvoicing, claimScheduleEntries } from '../sales/contracts.service';
@@ -32,7 +32,7 @@ import { ISSUED, Invoice, type InvoiceDoc } from './invoices.model';
 const isFinance = (req: AuthedRequest) =>
   req.auth.roleCodes.includes('finance_staff') || req.auth.roleCodes.includes('finance_manager');
 
-function scopeFilter(
+export function scopeFilter(
   req: AuthedRequest,
   eff: { scope: string; departmentIds: string[] },
 ): FilterQuery<unknown> {
@@ -74,13 +74,18 @@ export async function customerSnapshot(customerId: unknown, partyId?: unknown) {
   };
 }
 
-function collectionState(
+/**
+ * «حالة التحصيل» [FIN §7 أ; DECISIONS §30 Q12]: «محصل بالكامل» when nothing remains; else «متأخر» once the due date has
+ * passed — it wins over «محصل جزئياً»; else «محصل جزئياً» when something was collected; else «مستحق». The collected
+ * amount is always shown beside the state.
+ */
+export function collectionState(
   inv: { totalHalalas: number; collectedHalalas: number; dueDate: Date },
   now = new Date(),
 ) {
   if (inv.collectedHalalas >= inv.totalHalalas) return 'collected';
-  if (inv.collectedHalalas > 0) return 'partially_collected';
-  return inv.dueDate < now ? 'overdue' : 'due';
+  if (inv.dueDate < now) return 'overdue';
+  return inv.collectedHalalas > 0 ? 'partially_collected' : 'due';
 }
 
 type InvoiceSourceInput = {
@@ -499,6 +504,10 @@ export async function registerInvoice(
   return getInvoice(req, String(inv._id));
 }
 
+/**
+ * «تسجيل تحصيل» on one invoice — kept for the invoice page and the Sales samples. Since F6 it is a receipt of the receipts
+ * ledger with one allocation (DECISIONS §30 Q5): proof required while `finance.receiptProofRequired` is on.
+ */
 export async function recordPayment(
   req: AuthedRequest,
   id: string,
@@ -510,82 +519,8 @@ export async function recordPayment(
     proofAttachmentId?: string;
   },
 ) {
-  if (!isFinance(req)) throw forbidden('تسجيل السداد من صلاحيات القسم المالي');
-  const inv = await Invoice.findOne({ _id: id, deletedAt: null, ...ISSUED });
-  if (!inv) throw notFound();
-  if (inv.collectedHalalas + input.amountHalalas > inv.totalHalalas)
-    throw badRequest('المبلغ يتجاوز المتبقي على الفاتورة', [
-      { path: 'amountHalalas', message: `المتبقي ${inv.remainingHalalas}` },
-    ]);
-  const collected = inv.collectedHalalas + input.amountHalalas;
-  const state = collectionState({
-    totalHalalas: inv.totalHalalas,
-    collectedHalalas: collected,
-    dueDate: inv.dueDate,
-  });
-  const actor = actorFrom(req);
-  await withTransaction(async (session) => {
-    if (input.proofAttachmentId)
-      await claimAttachments([input.proofAttachmentId], 'invoice', id, req.auth.user._id, session);
-    const r = await Invoice.updateOne(
-      { _id: id, collectedHalalas: inv.collectedHalalas },
-      {
-        $set: {
-          collectedHalalas: collected,
-          remainingHalalas: inv.totalHalalas - collected,
-          collectionState: state,
-        },
-        $push: {
-          payments: {
-            amountHalalas: input.amountHalalas,
-            paidAt: input.paidAt ? new Date(input.paidAt) : new Date(),
-            method: input.method,
-            reference: input.reference,
-            proofAttachmentId: input.proofAttachmentId,
-            byUserId: req.auth.user._id,
-          },
-        },
-      },
-      { session },
-    );
-    if (!r.matchedCount) throw conflict('سُجِّل سداد آخر على الفاتورة في الوقت نفسه، حدّث الصفحة');
-    if (state === 'collected' && inv.salesOrderId) {
-      const outstanding = await Invoice.countDocuments(
-        {
-          salesOrderId: inv.salesOrderId,
-          deletedAt: null,
-          _id: { $ne: inv._id },
-          remainingHalalas: { $gt: 0 },
-        },
-        { session },
-      );
-      // The order closes once fully invoiced (state «مفوتر») and every invoice on it is collected (S3 fix 1).
-      if (!outstanding) await markOrderClosed(String(inv.salesOrderId), session);
-    }
-    await recordAudit(
-      actor,
-      {
-        action: 'update',
-        resource: 'finance.invoices',
-        resourceId: id,
-        before: { collected: inv.collectedHalalas },
-        after: { collected, state },
-        meta: { payment: input },
-      },
-      session,
-    );
-    await publish(
-      {
-        type: 'finance.invoice.payment',
-        aggregateType: 'invoice',
-        aggregateId: id,
-        payload: { amountHalalas: input.amountHalalas, collectedHalalas: collected, state },
-        actorUserId: actor.userId,
-      },
-      session,
-    );
-  });
-  return getInvoice(req, id);
+  const { recordInvoicePayment } = await import('./receipts.service');
+  return recordInvoicePayment(req, id, input);
 }
 
 export interface ListInvoicesQuery {
@@ -773,8 +708,10 @@ export async function getInvoice(req: AuthedRequest, id: string) {
     lines: inv.lines.map((l) => ({ ...l, unitAr: l.unit ? (PRICE_UNIT_AR[l.unit as PriceUnit] ?? l.unit) : '' })),
     collectionStateAr: COLLECTION_STATE_AR[inv.collectionState as keyof typeof COLLECTION_STATE_AR],
     zatcaStateAr: ZATCA_STATE_AR[inv.zatca?.state as keyof typeof ZATCA_STATE_AR],
+    // A read copy of the receipts ledger (F6): Sales reads amount, date, method and the receipt number — not the proof.
     payments: inv.payments.map((p) => ({
       ...p,
+      proofAttachmentId: finance ? p.proofAttachmentId : undefined,
       methodAr: PAYMENT_METHOD_AR[p.method as keyof typeof PAYMENT_METHOD_AR],
     })),
     // Sales reads the send log's dates and addresses; the history (who prepared and recorded what) is Finance's.
@@ -845,7 +782,8 @@ export async function runInvoiceOverdueAlerts(now = new Date()): Promise<{ notif
       {
         $set: {
           overdueNotifiedAt: now,
-          collectionState: inv.collectedHalalas > 0 ? 'partially_collected' : 'overdue',
+          // Q12: «متأخر» wins over «محصل جزئياً» once the due date has passed and something remains.
+          collectionState: 'overdue',
         },
       },
     );
@@ -875,6 +813,24 @@ export async function runInvoiceOverdueAlerts(now = new Date()): Promise<{ notif
       data: { invoiceId: String(inv._id) },
     });
     notified++;
+  }
+  // «تنبيه قبل موعد الاستحقاق» for customer invoices [FIN §13; DECISIONS §30 Q12]: only while the owner has given days;
+  // each offset is notified once per invoice.
+  const offsets = (await getSetting('finance.receivableAlertDays')) as number[];
+  for (const days of offsets) {
+    const soon = await Invoice.find({ deletedAt: null, ...ISSUED, docType: { $nin: ['credit_note'] }, remainingHalalas: { $gt: 0 }, dueDate: { $gte: now, $lte: new Date(now.getTime() + days * 86_400_000) }, dueSoonNotifiedDays: { $ne: days } }).limit(200);
+    for (const inv of soon) {
+      const claimed = await Invoice.updateOne({ _id: inv._id, dueSoonNotifiedDays: { $ne: days } }, { $addToSet: { dueSoonNotifiedDays: days } });
+      if (!claimed.modifiedCount) continue;
+      await notify({
+        userIds: [...new Set([...(inv.salesOwnerUserId ? [String(inv.salesOwnerUserId)] : []), ...(await financeUserIds())])],
+        type: 'finance.invoice.due_soon',
+        bodyAr: `${inv.number} (${inv.externalNumber}) — يستحق خلال ${days} يوماً — المتبقي ${(inv.remainingHalalas / 100).toLocaleString('ar-SA-u-nu-latn')} ر.س`,
+        link: `/finance/invoices/${inv._id}`,
+        data: { invoiceId: String(inv._id), days },
+      });
+      notified++;
+    }
   }
   return { notified };
 }

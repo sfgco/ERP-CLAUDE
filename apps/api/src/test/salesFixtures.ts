@@ -118,7 +118,8 @@ export async function soldAndInvoiced(
     const paid = await request(app())
       .post(`/api/v1/finance/invoices/${inv.body._id}/payments`)
       .set(auth(t.abdulaziz))
-      .send({ amountHalalas: inv.body.totalHalalas });
+      // F6 [DECISIONS §30 Q5]: a receipt carries its proof.
+      .send({ amountHalalas: inv.body.totalHalalas, proofAttachmentId: await upload(t.abdulaziz, 'proof.pdf') });
     expect(paid.status, JSON.stringify(paid.body)).toBe(200);
     expect(paid.body.collectionState).toBe('collected');
   }

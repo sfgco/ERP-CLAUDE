@@ -114,7 +114,8 @@ export const finAuthorityMatrixSchema = z
 export type FinAuthorityRow = z.infer<typeof finAuthorityMatrixSchema>[number];
 
 /** Segregation of duties switches (Q4, rule a): the fixed rules live in the service; this one waits for the owner's head-count. */
-export const finSodSchema = z.object({ reviewerMayPay: z.boolean() }).strict();
+/** `issuerMayCollect` (phase 2, F6 — DECISIONS §30 Q6): the one who recorded an invoice may record its receipts; absent = on. */
+export const finSodSchema = z.object({ reviewerMayPay: z.boolean(), issuerMayCollect: z.boolean().optional() }).strict();
 export type FinSod = z.infer<typeof finSodSchema>;
 
 /** «فترة التقرير» [FIN §4 ب]. */
@@ -129,7 +130,7 @@ export const FIN_STATEMENT_STATE_AR: Record<FinStatementState, string> = { draft
 export const finStatementPeriodsSchema = z.record(z.string().regex(/^[a-z_]{2,20}$/), z.enum(FIN_STATEMENT_PERIODS));
 
 /** Settings a Finance manager edits, and the ones only the executive edits (Q3: the matrix and the limits). */
-export const FIN_MANAGER_SETTING_KEYS = ['finance.requestTypes', 'finance.expenseTypes', 'finance.taxCategories', 'finance.payingAccounts', 'finance.statementPeriods', 'finance.monthlyCutoffDay', 'finance.dueAlertDaysBefore', 'finance.reviewSlaBusinessDays', 'finance.duplicateWarnDays', 'finance.archiveRetentionYears', 'finance.sellerProfile', 'finance.defaultPaymentTermsDays'] as const;
+export const FIN_MANAGER_SETTING_KEYS = ['finance.requestTypes', 'finance.expenseTypes', 'finance.taxCategories', 'finance.payingAccounts', 'finance.statementPeriods', 'finance.monthlyCutoffDay', 'finance.dueAlertDaysBefore', 'finance.reviewSlaBusinessDays', 'finance.duplicateWarnDays', 'finance.archiveRetentionYears', 'finance.sellerProfile', 'finance.defaultPaymentTermsDays', 'finance.receiptProofRequired', 'finance.receivableAlertDays', 'finance.ageingBucketsDays'] as const;
 export const FIN_EXECUTIVE_SETTING_KEYS = ['finance.authorityMatrix', 'finance.sod', 'finance.custodyCeilingHalalas', 'finance.custodySettleWithinDays'] as const;
 export const setFinSettingSchema = z.object({ value: z.unknown() }).strict();
 

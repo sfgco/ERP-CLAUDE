@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { COLLECTION_STATES, INVOICE_READY_KINDS, INVOICE_SOURCES, PAYMENT_METHODS, PRICE_UNITS, PRICE_UNIT_AR, type PriceUnit } from '@eayni/shared';
+import { COLLECTION_STATES, INVOICE_READY_KINDS, INVOICE_SOURCES, PRICE_UNITS, PRICE_UNIT_AR, type PriceUnit } from '@eayni/shared';
 import { get, patch, post, type Paged } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { localInputToIso } from '@/lib/dates';
@@ -43,6 +43,7 @@ interface Totals {
 }
 interface InvoiceListRow extends Totals {
   _id: string;
+  customerId?: string;
   number?: string;
   externalNumber?: string;
   status: 'draft' | 'issued' | 'discarded';
@@ -85,7 +86,7 @@ interface InvoiceFile extends InvoiceListRow {
   discarded?: { reason: string; at: string; byName?: string };
   sendLog: { at: string; to: string[]; byName?: string; note?: string }[];
   history: { at: string; type: string; byName?: string; note?: string }[];
-  payments: { amountHalalas: number; paidAt: string; methodAr?: string; reference?: string }[];
+  payments: { amountHalalas: number; paidAt: string; methodAr?: string; reference?: string; receiptId?: string; receiptNumber?: string }[];
   canRecordPayment: boolean;
   can: { edit: boolean; discard: boolean; issue: boolean; decideOther: boolean; send: boolean };
 }
@@ -111,6 +112,8 @@ type DraftCreated = InvoiceFile & { unmatchedMaterials?: Unmatched };
 const STATUS_TONE = { draft: 'amber', issued: 'green', discarded: 'slate' } as const;
 const useInvoiceFile = (id: string) => useQuery({ queryKey: ['finance', 'invoice', id], queryFn: () => get<InvoiceFile>(`/finance/invoices/${id}`), enabled: !!id });
 const customerOf = (r: { customer?: { nameAr?: string; legalNameAr?: string } }) => r.customer?.legalNameAr || r.customer?.nameAr || '—';
+/** «تسجيل تحصيل» opens a receipt of «سندات القبض» on this invoice [F6 — DECISIONS §30 Q5]. */
+const newReceiptLink = (inv: { _id: string; customerId?: string }) => `/finance/receipts/new?customerId=${inv.customerId ?? ''}&invoiceId=${inv._id}`;
 
 /** The old Sales address keeps working [DECISIONS §29 Q21, §30 F5]: same query, same invoice. */
 export function SalesInvoicesRedirect() {
@@ -152,7 +155,6 @@ export function FinInvoicesPage() {
   } as Record<string, string | number | undefined>;
   const list = useQuery({ queryKey: ['finance', 'invoices', params], queryFn: () => get<Paged<InvoiceListRow>>(`/finance/invoices${qs(params)}`) });
   const [otherOpen, setOtherOpen] = useState(false);
-  const [payFor, setPayFor] = useState<InvoiceListRow | null>(null);
   return (
     <>
       <PageHeader
@@ -280,9 +282,9 @@ export function FinInvoicesPage() {
                       <Button variant="secondary">{t('fin.inv.open')}</Button>
                     </Link>
                     {finance && inv.status === 'issued' && inv.remainingHalalas > 0 && (
-                      <Button variant="secondary" onClick={() => setPayFor(inv)}>
-                        {t('fin.inv.recordPayment')}
-                      </Button>
+                      <Link to={newReceiptLink(inv)}>
+                        <Button variant="secondary">{t('fin.inv.recordPayment')}</Button>
+                      </Link>
                     )}
                   </span>
                 </Td>
@@ -292,7 +294,6 @@ export function FinInvoicesPage() {
         )}
       </Card>
       {otherOpen && <OtherDraftDialog onClose={() => setOtherOpen(false)} />}
-      {payFor && <PaymentDialog invoice={payFor} onClose={() => setPayFor(null)} />}
     </>
   );
 }
@@ -303,8 +304,10 @@ export function FinInvoicePage() {
   const { t } = useTranslation();
   const { formatDate, formatDateTime } = usePrefs();
   const { state } = useLocation() as { state?: { unmatched?: Unmatched } };
+  const { can } = useAuth();
+  const finance = can('finance.invoices', 'create');
   const q = useInvoiceFile(id);
-  const [dialog, setDialog] = useState<'issue' | 'discard' | 'decide' | 'send' | 'pay' | null>(null);
+  const [dialog, setDialog] = useState<'issue' | 'discard' | 'decide' | 'send' | null>(null);
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   if (q.isLoading || !q.data) return <Spinner />;
   const inv = q.data;
@@ -328,9 +331,14 @@ export function FinInvoicePage() {
             {inv.can.decideOther && <Button onClick={() => setDialog('decide')}>{t('fin.inv.decideOther')}</Button>}
             {inv.can.send && <Button onClick={() => setDialog('send')}>{t('fin.inv.send')}</Button>}
             {inv.canRecordPayment && (
-              <Button variant="secondary" onClick={() => setDialog('pay')}>
-                {t('fin.inv.recordPayment')}
-              </Button>
+              <Link to={newReceiptLink(inv)}>
+                <Button variant="secondary">{t('fin.inv.recordPayment')}</Button>
+              </Link>
+            )}
+            {inv.status === 'issued' && inv.customerId && (
+              <Link to={`/finance/statement?customerId=${inv.customerId}`}>
+                <Button variant="secondary">{t('fin.rct.statement.title')}</Button>
+              </Link>
             )}
             {inv.can.discard && (
               <Button variant="danger" onClick={() => setDialog('discard')}>
@@ -418,10 +426,19 @@ export function FinInvoicePage() {
         {inv.can.edit ? <LinesEditor inv={inv} /> : <LinesTable lines={inv.lines} />}
         {inv.payments.length > 0 && (
           <Card title={t('fin.inv.payments')}>
-            <Table head={[t('fin.inv.paidAt'), t('fin.inv.amount'), t('fin.inv.method'), t('fin.inv.reference')]}>
+            <Table head={[t('fin.rct.number'), t('fin.inv.paidAt'), t('fin.inv.amount'), t('fin.inv.method'), t('fin.inv.reference')]}>
               {inv.payments.map((p, i) => (
                 <tr key={i}>
-                  <Td className="tabular">{formatDateTime(p.paidAt)}</Td>
+                  <Td className="tabular text-xs">
+                    {p.receiptId && finance ? (
+                      <Link className="text-brand-700 hover:underline" to={`/finance/receipts/${p.receiptId}`}>
+                        {p.receiptNumber}
+                      </Link>
+                    ) : (
+                      (p.receiptNumber ?? '—')
+                    )}
+                  </Td>
+                  <Td className="tabular">{formatDate(p.paidAt)}</Td>
                   <Td>
                     <Money halalas={p.amountHalalas} />
                   </Td>
@@ -468,7 +485,6 @@ export function FinInvoicePage() {
       {dialog === 'discard' && <DiscardDialog inv={inv} onClose={() => setDialog(null)} />}
       {dialog === 'decide' && <DecideOtherDialog inv={inv} onClose={() => setDialog(null)} />}
       {dialog === 'send' && <SendDialog inv={inv} onClose={() => setDialog(null)} />}
-      {dialog === 'pay' && <PaymentDialog invoice={inv} onClose={() => setDialog(null)} />}
     </>
   );
 }
@@ -796,67 +812,6 @@ function SendDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => void })
           </div>
         </form>
       )}
-    </Dialog>
-  );
-}
-
-/** The collection on the invoice as phase 0 kept it; F6 replaces it with the receipts ledger «سندات القبض». */
-function PaymentDialog({ invoice, onClose }: { invoice: { _id: string; externalNumber?: string; remainingHalalas: number }; onClose: () => void }) {
-  const { t } = useTranslation();
-  const done = useDone(onClose, t('actions.save'));
-  const [v, setV] = useState({ amount: null as number | null, paidAt: '', method: 'bank_transfer', reference: '' });
-  const [proof, setProof] = useState('');
-  const [error, setError] = useState<string>();
-  const m = useMutation({
-    mutationFn: () => post(`/finance/invoices/${invoice._id}/payments`, { amountHalalas: v.amount, paidAt: localInputToIso(v.paidAt), method: v.method, reference: v.reference || undefined, proofAttachmentId: proof || undefined }),
-    onSuccess: done,
-    onError: (e) => setError(finError(e)),
-  });
-  return (
-    <Dialog open onClose={onClose} title={`${t('fin.inv.recordPayment')} — ${invoice.externalNumber ?? ''}`}>
-      <form
-        className="space-y-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          m.mutate();
-        }}
-      >
-        {error && <Alert kind="error">{error}</Alert>}
-        <p className="text-sm text-slate-600">
-          {t('fin.inv.remaining')}: <Money halalas={invoice.remainingHalalas} />
-        </p>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t('fin.inv.amount')} required>
-            <MoneyInput value={v.amount} onChange={(a) => setV({ ...v, amount: a })} />
-          </Field>
-          <Field label={t('fin.inv.paidAt')}>
-            <Input type="datetime-local" dir="ltr" value={v.paidAt} onChange={(e) => setV({ ...v, paidAt: e.target.value })} />
-          </Field>
-          <Field label={t('fin.inv.method')}>
-            <Select value={v.method} onChange={(e) => setV({ ...v, method: e.target.value })}>
-              {PAYMENT_METHODS.map((pm) => (
-                <option key={pm} value={pm}>
-                  {t(`sales.paymentMethods.${pm}`)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={t('fin.inv.reference')}>
-            <Input dir="ltr" value={v.reference} onChange={(e) => setV({ ...v, reference: e.target.value })} />
-          </Field>
-        </div>
-        <Field label={t('fin.inv.proof')}>
-          <FileUploader onUploaded={(r) => setProof(r.attachmentId)} />
-        </Field>
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            {t('actions.cancel')}
-          </Button>
-          <Button type="submit" loading={m.isPending} disabled={!v.amount}>
-            {t('actions.save')}
-          </Button>
-        </div>
-      </form>
     </Dialog>
   );
 }

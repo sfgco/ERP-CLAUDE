@@ -66,6 +66,10 @@ export function registerFinanceModule(): void {
   registerSensitiveOwnerType('fin_payment');
   registerRecordAccess('fin_custody', (req) => canAccessCustodyFiles(req));
   registerSensitiveOwnerType('fin_custody');
+  // F6 [FIN §7 أ; DECISIONS §30 Q5]: a receipt's proof is for the Finance roles and the executive, and is never deleted.
+  registerRecordAccess('fin_receipt', async (req) => req.auth.roleCodes.some((c) => ['finance_staff', 'finance_manager', 'executive'].includes(c)));
+  registerSensitiveOwnerType('fin_receipt');
+  registerRecordLock('fin_receipt', async () => true);
   // «تنبيهات … قبل موعد الاستحقاق وبعد تجاوز موعد الاستحقاق» [FIN §13]; the custody deadline (silent while empty).
   registerJob('finance.payables.due', (now) => runDueAlerts(now), 'daily');
   registerJob('finance.custody.overdue', (now) => runCustodyAlerts(now), 'daily');

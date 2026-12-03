@@ -360,12 +360,12 @@ describe('Sales S3 — price list, discount matrix, quotes, orders, contracts, i
     const part = await request(app())
       .post(`/api/v1/finance/invoices/${inv.body._id}/payments`)
       .set(auth(t.abdulaziz))
-      .send({ amountHalalas: 50_000_00, method: 'bank_transfer', reference: 'TRX-1' });
+      .send({ amountHalalas: 50_000_00, method: 'bank_transfer', reference: 'TRX-1', proofAttachmentId: await upload(t.abdulaziz, 'proof.pdf') });
     expect(part.body.collectionState).toBe('partially_collected');
     const rest = await request(app())
       .post(`/api/v1/finance/invoices/${inv.body._id}/payments`)
       .set(auth(t.abdulaziz))
-      .send({ amountHalalas: inv.body.totalHalalas - 50_000_00 });
+      .send({ amountHalalas: inv.body.totalHalalas - 50_000_00, proofAttachmentId: await upload(t.abdulaziz, 'proof.pdf') });
     expect(rest.body.collectionState).toBe('collected');
     expect(rest.body.remainingHalalas).toBe(0);
     expect(rest.body.payments).toHaveLength(2);
@@ -672,14 +672,14 @@ describe('Sales S3 — price list, discount matrix, quotes, orders, contracts, i
     await request(app())
       .post(`/api/v1/finance/invoices/${first.body._id}/payments`)
       .set(auth(t.abdulaziz))
-      .send({ amountHalalas: 69_000_00 });
+      .send({ amountHalalas: 69_000_00, proofAttachmentId: await upload(t.abdulaziz, 'proof.pdf') });
     expect(
       (await request(app()).get(`/api/v1/sales/quotes/orders/${orderId}`).set(auth(t.reem))).body.state,
     ).toBe('invoiced');
     await request(app())
       .post(`/api/v1/finance/invoices/${second.body._id}/payments`)
       .set(auth(t.abdulaziz))
-      .send({ amountHalalas: orderTotal - 69_000_00 });
+      .send({ amountHalalas: orderTotal - 69_000_00, proofAttachmentId: await upload(t.abdulaziz, 'proof.pdf') });
     expect(
       (await request(app()).get(`/api/v1/sales/quotes/orders/${orderId}`).set(auth(t.reem))).body.state,
     ).toBe('closed');
