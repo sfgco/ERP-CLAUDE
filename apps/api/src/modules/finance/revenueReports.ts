@@ -120,6 +120,9 @@ export function registerRevenueReports(): void {
       money('vat', 'ضريبة القيمة المضافة'),
       money('total', 'الإجمالي'),
       money('collected', 'المحصل'),
+      // Walk point 2: credit notes and customer credit settled on the invoice — total = collected + this + remaining.
+      money('creditSettled', 'المسوّى بإشعار دائن'),
+      plain('creditNotes', 'الإشعارات الدائنة'),
       money('remaining', 'المتبقي'),
       plain('collectionState', 'حالة التحصيل'),
       plain('owner', 'مسؤول المبيعات'),
@@ -151,6 +154,8 @@ export function registerRevenueReports(): void {
         vat: sar(r.vatTotalHalalas),
         total: sar(r.totalHalalas),
         collected: (r.status ?? 'issued') === 'issued' ? sar(r.collectedHalalas) : '',
+        creditSettled: (r.status ?? 'issued') === 'issued' ? sar((r.adjustments ?? []).reduce((x, a) => x + (a.amountHalalas ?? 0), 0)) : '',
+        creditNotes: [...new Set((r.adjustments ?? []).map((a) => a.noteNumber).filter(Boolean))].join('، '),
         remaining: (r.status ?? 'issued') === 'issued' ? sar(r.remainingHalalas) : '',
         collectionState: (r.status ?? 'issued') === 'issued' ? (COLLECTION_STATE_AR[r.collectionState as keyof typeof COLLECTION_STATE_AR] ?? '') : '',
         owner: owners.get(String(r.salesOwnerUserId)) ?? '',

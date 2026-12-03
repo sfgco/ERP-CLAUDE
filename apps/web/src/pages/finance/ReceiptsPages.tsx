@@ -10,7 +10,7 @@ import { openSignedUrl } from '@/lib/download';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
-import { finError, qs } from './_data';
+import { finError, qs, sar } from './_data';
 import { Money, MoneyInput, ReasonDialog, Row } from './_ui';
 
 /**
@@ -81,6 +81,9 @@ interface StatementRow {
   debitHalalas: number;
   creditHalalas: number;
   balanceHalalas: number;
+  /** Walk point 2: credit settled on an invoice row, and the notes. */
+  creditSettledHalalas?: number;
+  creditNotes?: string[];
 }
 interface Statement {
   customer: { _id: string; nameAr: string; vatNumber: string };
@@ -93,6 +96,7 @@ interface Statement {
   closingHalalas: number;
   remainingHalalas: number;
   customerCreditHalalas: number;
+  creditSettledHalalas: number;
 }
 interface Ageing {
   asOf: string;
@@ -759,7 +763,14 @@ export function FinCustomerStatementPage() {
                       {r.number}
                     </Link>
                   </Td>
-                  <Td className="tabular text-xs">{r.reference}</Td>
+                  <Td className="tabular text-xs">
+                    {r.reference}
+                    {!!r.creditSettledHalalas && (
+                      <span className="block text-slate-500">
+                        {t('fin.rct.statement.settledByCredit', { amount: sar(r.creditSettledHalalas), notes: (r.creditNotes ?? []).join(' · ') })}
+                      </span>
+                    )}
+                  </Td>
                   <Td>{r.debitHalalas ? <Money halalas={r.debitHalalas} /> : ''}</Td>
                   <Td>{r.creditHalalas ? <Money halalas={r.creditHalalas} /> : ''}</Td>
                   <Td>

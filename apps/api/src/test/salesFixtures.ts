@@ -112,6 +112,8 @@ export async function soldAndInvoiced(
       externalNumber: opts.externalNumber,
       issueDateTime: issued.toISOString(),
       dueDate: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
+      // The program's PDF is required at issue (Finance F5, walk point 3; DECISIONS §30 Q1).
+      pdfAttachmentId: await upload(t.shahad, 'program-invoice.pdf'),
     });
   expect(inv.status, JSON.stringify(inv.body)).toBe(201);
   if (opts.pay) {

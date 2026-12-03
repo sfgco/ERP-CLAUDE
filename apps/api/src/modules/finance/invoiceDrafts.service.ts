@@ -304,6 +304,7 @@ export async function issueDraft(req: AuthedRequest, id: string, input: InvoiceI
   }
   assertUnits(d.lines);
   if (!d.lines.length || d.totalHalalas <= 0) throw badRequest('لا تُسجَّل فاتورة بلا بنود أو بمبلغ صفر');
+  await assertProgramPdf(input.pdfAttachmentId);
   if (await Invoice.exists({ externalNumber: input.externalNumber })) throw conflict('رقم الفاتورة مسجَّل مسبقًا', { code: 'duplicate_invoice' });
   const pre = d.prefilled;
   const differs = typeof pre?.totalHalalas === 'number' && (pre.totalHalalas !== d.totalHalalas || pre.subtotalHalalas !== d.subtotalHalalas || pre.vatTotalHalalas !== d.vatTotalHalalas);
@@ -384,6 +385,66 @@ export async function issueDraft(req: AuthedRequest, id: string, input: InvoiceI
     const tell = [...new Set([String(d.salesOwnerUserId), ...(await salesManagerUserIds(d.salesDepartmentId ? String(d.salesDepartmentId) : undefined))])].filter((u) => u !== String(req.auth.user._id));
     await notify({ userIds: tell, type: 'finance.invoice.issued', bodyAr: `${number} (${input.externalNumber}) — ${snap.customer.nameAr ?? ''} — ${d.sourceNumber ?? ''}: ${(d.totalHalalas / 100).toLocaleString('ar-SA-u-nu-latn')} ر.س${difference ? ` (فرق عن المصدر: ${difference.reason})` : ''}`, link: `/finance/invoices/${id}`, data: { invoiceId: id } });
   }
+  return getInvoice(req, id);
+}
+
+/**
+ * «بانتظار اعتمادك» in the Finance inbox (walk point 1): the prepared invoices a Finance manager decides — «أخرى» (Q3)
+ * and the credit and debit notes (Q7) — never the ones the caller prepared (FIN §12). Read from the register; the decision stays on the invoice's file.
+ */
+export async function invoicesAwaitingMyApproval(req: AuthedRequest) {
+  if (!req.auth.roleCodes.includes('finance_manager')) return [];
+  const rows = await Invoice.find({ deletedAt: null, status: 'draft', 'otherApproval.decision': null, preparedByUserId: { $ne: req.auth.user._id }, ...awaitingApprovalFilter() })
+    .sort({ createdAt: 1 })
+    .select('source docType customer customerId totalHalalas preparedByUserId createdAt otherReason noteReason originalNumber originalExternalNumber originalInvoiceId')
+    .limit(100)
+    .lean();
+  const [names, labels] = await Promise.all([userNames(rows.map((r) => r.preparedByUserId)), customerLabels(rows.map((r) => r.customerId).filter(Boolean))]);
+  return rows.map((r) => ({
+    _id: String(r._id),
+    kind: (r.docType === 'credit_note' || r.docType === 'debit_note' ? r.docType : 'other') as 'other' | 'credit_note' | 'debit_note',
+    customerName: r.customer?.nameAr || labels.get(String(r.customerId))?.nameAr || '',
+    totalHalalas: r.totalHalalas,
+    reason: (r.docType === 'credit_note' || r.docType === 'debit_note' ? r.noteReason : r.otherReason) ?? '',
+    original: r.originalExternalNumber ?? r.originalNumber ?? '',
+    originalId: r.originalInvoiceId ? String(r.originalInvoiceId) : null,
+    preparedByName: names.get(String(r.preparedByUserId)) ?? '',
+    preparedAt: r.createdAt,
+    link: `/finance/invoices/${String(r._id)}`,
+  }));
+}
+/** What waits for a Finance manager's approval among the drafts: «أخرى» and every credit or debit note. */
+const awaitingApprovalFilter = () => ({ $or: [{ source: 'other' }, { docType: { $in: ['credit_note', 'debit_note'] } }] });
+
+/**
+ * The program's PDF is the customer's invoice and its electronic copy (FIN §7 ب; DECISIONS §30 Q1): required at issue
+ * while `finance.invoicePdfRequired` is on (the default; the executive may switch it off).
+ */
+export async function assertProgramPdf(pdfAttachmentId: string | undefined | null) {
+  if (!pdfAttachmentId && (await getSetting('finance.invoicePdfRequired')))
+    throw badRequest('ملف الفاتورة من البرنامج المحاسبي مطلوب — هو فاتورة العميل ونسختها الإلكترونية', [{ path: 'pdfAttachmentId', message: 'ملف الفاتورة من البرنامج مطلوب' }]);
+}
+
+/**
+ * An issued invoice recorded without the program's PDF («بلا ملف البرنامج»): the file is attached later, once — a
+ * conditional write, a history row and an audit entry; a second attach is 409 (walk point 3).
+ */
+export async function attachProgramPdf(req: AuthedRequest, id: string, pdfAttachmentId: string) {
+  assertFinance(req);
+  if (!OID.test(id)) throw notFound();
+  const inv = await Invoice.findOne({ _id: id, deletedAt: null, ...ISSUED }).select('number externalNumber pdfAttachmentId').lean();
+  if (!inv) throw notFound();
+  if (inv.pdfAttachmentId) throw conflict('أُرفق ملف البرنامج لهذه الفاتورة من قبل؛ لا يُستبدل', { code: 'pdf_already_attached' });
+  await withTransaction(async (session) => {
+    const upd = await Invoice.updateOne(
+      { _id: id, ...ISSUED, $or: [{ pdfAttachmentId: null }, { pdfAttachmentId: { $exists: false } }] },
+      { $set: { pdfAttachmentId: new Types.ObjectId(pdfAttachmentId) }, $push: { history: historyRow(req, 'pdf_attached', inv.externalNumber ?? '') } },
+      { session },
+    );
+    if (!upd.modifiedCount) throw conflict('أُرفق ملف البرنامج لهذه الفاتورة من قبل؛ لا يُستبدل', { code: 'pdf_already_attached' });
+    await claimAttachments([pdfAttachmentId], 'invoice', id, req.auth.user._id, session);
+    await recordAudit(actorFrom(req), { action: 'update', resource: 'finance.invoices', resourceId: id, before: { pdfAttachmentId: null }, after: { pdfAttachmentId } }, session);
+  });
   return getInvoice(req, id);
 }
 

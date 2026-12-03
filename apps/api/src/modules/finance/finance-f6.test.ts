@@ -42,6 +42,18 @@ describe('Finance F6 — the receipts ledger [FIN §7 أ; DECISIONS §30 Q5, Q6]
     const body = { customerId: ctx.customerId, amountHalalas: a.totalHalalas + 10_000_00, receivedAt: today(), method: 'bank_transfer', reference: 'TRX-9001', proofAttachmentId: proof, allocations: [{ invoiceId: a._id, amountHalalas: a.totalHalalas }, { invoiceId: b._id, amountHalalas: 10_000_00 }] };
     // Who records: the Finance roles only.
     for (const tok of [t.reem, t.mgr, t.ceo, t.lama]) expect((await as(tok).post('/finance/receipts', body)).status).toBe(403);
+    // The owner's walk (point 5): the right before the body — a malformed receipt, a reversal or a statement sent by
+    // someone outside Finance is 403, never 400 «بيانات غير صالحة».
+    for (const tok of [t.reem, t.lama]) {
+      expect((await as(tok).post('/finance/receipts', { amountHalalas: 'x' })).status).toBe(403);
+      expect((await as(tok).post(`/finance/receipts/${String(new Types.ObjectId())}/reverse`, {})).status).toBe(403);
+      expect((await as(tok).post('/finance/statement/send', {})).status).toBe(403);
+    }
+    expect((await as(t.shahad).post(`/finance/receipts/${String(new Types.ObjectId())}/reverse`, {})).status).toBe(403);
+    expect((await as(t.shahad).post('/finance/receipts', { amountHalalas: 'x' })).status).toBe(400);
+    // The owner's walk (point 6): the top message says why — allocations that do not add up to the amount.
+    const short = await as(t.shahad).post('/finance/receipts', { ...body, amountHalalas: body.amountHalalas + 1 });
+    expect(short.body.error.message).toBe('مجموع التوزيع لا يساوي مبلغ السند — يُوزَّع المبلغ كله على فواتير صادرة');
     // Validations: proof, a future day, an unallocated amount, a repeated invoice, another customer, above what remains.
     expect((await as(t.shahad).post('/finance/receipts', { ...body, proofAttachmentId: undefined })).body.error.details[0].path).toBe('proofAttachmentId');
     expect((await as(t.shahad).post('/finance/receipts', { ...body, receivedAt: dayOffset(2) })).status).toBe(400);

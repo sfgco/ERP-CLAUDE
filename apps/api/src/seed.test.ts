@@ -77,6 +77,12 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect(ready.counts.order).toBeGreaterThanOrEqual(2);
     expect(ready.counts.initiative).toBeGreaterThanOrEqual(1);
     expect(ready.items.some((r) => r.billingRequest && r.draftIds.length === 1)).toBe(true);
+    // The owner's walk (point 7): a contract visit done and not invoiced, and a finished job with weights on an order —
+    // one material linked to a price item, one not.
+    expect(ready.counts.contract).toBeGreaterThanOrEqual(1);
+    expect(ready.counts.ops).toBeGreaterThanOrEqual(1);
+    const job = ready.items.find((r) => r.kind === 'order' && r.opsJob)!;
+    expect(job.opsJob?.materials.map((m) => [m.materialCode, m.kg, !!m.salesPriceItemId]).sort()).toEqual([['cardboard', 1400, true], ['clothes', 250, false]]);
     // Finance F7 [DECISIONS §30 Q6–Q9]: a credit note awaiting approval, an issued one whose excess is the customer's credit
     // (part applied, part asked back), a debit note partly collected, scrap sold (ready) and bought (at Finance), a
     // grant instalment and an unnamed donation; what remains on an invoice is its total less cash less credits.

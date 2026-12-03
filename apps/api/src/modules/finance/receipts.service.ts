@@ -1,3 +1,4 @@
+import type { RequestHandler } from 'express';
 import { Types, type ClientSession, type FilterQuery } from 'mongoose';
 import {
   COLLECTION_STATE_AR,
@@ -61,6 +62,20 @@ const ADOPTED_NO_PROOF = 'سُجِّل قبل دفتر القبض — بلا إ�
 function assertFinance(req: AuthedRequest) {
   if (!isFinance(req)) throw forbidden('سندات القبض من صلاحيات القسم المالي');
 }
+/**
+ * The owner's walk (point 5): the same check as route middleware, ahead of validation, so a user outside Finance gets
+ * 403 on every collection write whatever the body holds — never 400 «بيانات غير صالحة» [FIN §12].
+ */
+export const financeOnly: RequestHandler = (req, _res, next) => {
+  if (!isFinance(req as AuthedRequest)) return next(forbidden('سندات القبض من صلاحيات القسم المالي'));
+  next();
+};
+/** The reversal is the Finance manager's: 403 before the body is read. */
+export const financeManagerOnly: RequestHandler = (req, _res, next) => {
+  if (!isFinance(req as AuthedRequest)) return next(forbidden('سندات القبض من صلاحيات القسم المالي'));
+  if (!isManager(req as AuthedRequest)) return next(forbidden('يعكس سند القبض مدير المالية'));
+  next();
+};
 /** Finance and the executive read every receipt [FIN §12]; the others read collection on their own invoices only. */
 function assertReader(req: AuthedRequest) {
   if (!isFinance(req) && !isExecutive(req)) throw forbidden();
@@ -510,6 +525,12 @@ interface StatementRow {
   debitHalalas: number;
   creditHalalas: number;
   balanceHalalas: number;
+  /**
+   * Walk point 2: on an invoice row, what credit settled on it (a credit note on it, or customer credit set against
+   * it) and the notes — the reason «المتبقي» is lower than the receipts alone explain.
+   */
+  creditSettledHalalas?: number;
+  creditNotes?: string[];
 }
 const TYPE_AR: Record<StatementRow['type'], string> = { invoice: 'فاتورة', credit_note: 'إشعار دائن', debit_note: 'إشعار مدين', receipt: 'سند قبض', reversal: 'عكس سند قبض', refund: 'رد مبلغ للعميل' };
 
@@ -523,7 +544,7 @@ export async function customerStatement(req: AuthedRequest, q: FinStatementQuery
   if (!eff) throw forbidden();
   await adoptEmbeddedPayments();
   const invoices = await Invoice.find({ deletedAt: null, ...ISSUED, customerId: new Types.ObjectId(q.customerId), ...scopeFilter(req, eff) })
-    .select('number externalNumber docType issueDateTime totalHalalas remainingHalalas customer creditAvailableHalalas refund')
+    .select('number externalNumber docType issueDateTime totalHalalas remainingHalalas customer creditAvailableHalalas refund adjustments')
     .sort({ issueDateTime: 1 })
     .lean();
   if (!invoices.length) throw notFound('لا توجد فواتير صادرة لهذا العميل في نطاقك');
@@ -533,7 +554,18 @@ export async function customerStatement(req: AuthedRequest, q: FinStatementQuery
   for (const i of invoices) {
     const type = (i.docType ?? 'invoice') as StatementRow['type'];
     const credit = type === 'credit_note';
-    all.push({ date: riyadhDay(i.issueDateTime), type, typeAr: TYPE_AR[type], number: i.externalNumber, reference: i.number, id: String(i._id), debitHalalas: credit ? 0 : i.totalHalalas, creditHalalas: credit ? i.totalHalalas : 0 });
+    const settled = (i.adjustments ?? []).reduce((a, x) => a + (x.amountHalalas ?? 0), 0);
+    all.push({
+      date: riyadhDay(i.issueDateTime),
+      type,
+      typeAr: TYPE_AR[type],
+      number: i.externalNumber,
+      reference: i.number,
+      id: String(i._id),
+      debitHalalas: credit ? 0 : i.totalHalalas,
+      creditHalalas: credit ? i.totalHalalas : 0,
+      ...(settled ? { creditSettledHalalas: settled, creditNotes: [...new Set((i.adjustments ?? []).map((a) => a.noteNumber ?? '').filter(Boolean))] } : {}),
+    });
     // F7 [Q7]: the customer's credit paid back through the payments ledger — money out to the customer (debit).
     if (credit && (i.refund?.paidHalalas ?? 0) > 0 && i.refund?.paidAt)
       all.push({ date: i.refund.paidAt, type: 'refund', typeAr: TYPE_AR.refund, number: i.externalNumber, reference: i.number, id: String(i._id), debitHalalas: i.refund.paidHalalas ?? 0, creditHalalas: 0 });
@@ -574,6 +606,8 @@ export async function customerStatement(req: AuthedRequest, q: FinStatementQuery
     remainingHalalas: invoices.reduce((s, i) => s + ((i.docType ?? 'invoice') === 'credit_note' ? 0 : i.remainingHalalas), 0),
     /** F7 [Q7]: what the cooperative owes the customer from credit notes — not yet set against an invoice nor paid back. */
     customerCreditHalalas: invoices.reduce((s, i) => s + creditOwed(i), 0),
+    /** Walk point 2: settled on the customer's invoices by credit, not cash (already inside the credit notes' rows). */
+    creditSettledHalalas: invoices.reduce((s, i) => s + (i.adjustments ?? []).reduce((a, x) => a + (x.amountHalalas ?? 0), 0), 0),
   };
 }
 
@@ -581,7 +615,7 @@ export async function statementDocument(req: AuthedRequest, q: FinStatementQuery
   const st = await customerStatement(req, q);
   const org = (((await getSetting('finance.sellerProfile')) as { legalNameAr?: string }) ?? {}).legalNameAr || (await getSetting('general.organizationNameAr'));
   const rows = st.rows
-    .map((r) => `<tr><td>${escapeHtml(r.date)}</td><td>${escapeHtml(r.typeAr)}</td><td>${escapeHtml(r.number)}</td><td>${escapeHtml(r.reference)}</td><td>${r.debitHalalas ? sarText(r.debitHalalas) : ''}</td><td>${r.creditHalalas ? sarText(r.creditHalalas) : ''}</td><td>${sarText(r.balanceHalalas)}</td></tr>`)
+    .map((r) => `<tr><td>${escapeHtml(r.date)}</td><td>${escapeHtml(r.typeAr)}</td><td>${escapeHtml(r.number)}</td><td>${escapeHtml(r.reference)}${r.creditSettledHalalas ? `<br/><small>منه بإشعار دائن ${sarText(r.creditSettledHalalas)} (${escapeHtml((r.creditNotes ?? []).join('، '))})</small>` : ''}</td><td>${r.debitHalalas ? sarText(r.debitHalalas) : ''}</td><td>${r.creditHalalas ? sarText(r.creditHalalas) : ''}</td><td>${sarText(r.balanceHalalas)}</td></tr>`)
     .join('');
   return htmlDocument(
     `<div style="text-align:center"><h2>${escapeHtml(org)}</h2><h3>كشف حساب عميل</h3></div>
@@ -600,7 +634,7 @@ export async function sendStatement(req: AuthedRequest, input: FinCustomerStatem
   const body = [
     `كشف حساب ${st.customer.nameAr} للفترة ${st.from ?? 'من البداية'} — ${st.to}`,
     `الرصيد الافتتاحي: ${sarText(st.openingHalalas)}`,
-    ...st.rows.map((r) => `${r.date} · ${r.typeAr} ${r.number}${r.reference ? ` (${r.reference})` : ''} · ${r.debitHalalas ? `مدين ${sarText(r.debitHalalas)}` : `دائن ${sarText(r.creditHalalas)}`} · الرصيد ${sarText(r.balanceHalalas)}`),
+    ...st.rows.map((r) => `${r.date} · ${r.typeAr} ${r.number}${r.reference ? ` (${r.reference})` : ''}${r.creditSettledHalalas ? ` — منه بإشعار دائن ${sarText(r.creditSettledHalalas)}` : ''} · ${r.debitHalalas ? `مدين ${sarText(r.debitHalalas)}` : `دائن ${sarText(r.creditHalalas)}`} · الرصيد ${sarText(r.balanceHalalas)}`),
     `الرصيد الختامي: ${sarText(st.closingHalalas)}`,
     input.note ?? '',
   ].filter(Boolean);
