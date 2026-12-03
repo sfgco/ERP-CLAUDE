@@ -38,7 +38,7 @@ async function world() {
   expect(ra.status, JSON.stringify(ra.body)).toBe(201);
   const n = await as(t.shahad).post(`/finance/invoices/${b._id}/notes`, { docType: 'credit_note', reason: 'خصم على الكمية', lines: [{ descriptionAr: 'كرتون', unit: 'ton', quantity: 0.5, unitPriceHalalas: 60_000_00 }] });
   await as(t.abdulaziz).post(`/finance/invoices/${n.body._id}/other-decision`, { decision: 'approve' });
-  const cn = await as(t.shahad).post(`/finance/invoices/${n.body._id}/issue`, { externalNumber: 'PRG-CN', issueDateTime: new Date(Date.now() - 30_000).toISOString(), dueDate: due() });
+  const cn = await as(t.shahad).post(`/finance/invoices/${n.body._id}/issue`, { externalNumber: 'PRG-CN', issueDateTime: new Date(Date.now() - 30_000).toISOString(), dueDate: due(), pdfAttachmentId: await upload(t.shahad, 'PRG-CN.pdf') });
   expect(cn.status, JSON.stringify(cn.body)).toBe(200);
   const s = await sustainability(ctx);
   const g = await as(t.shahad).post('/finance/receipts/other', { target: 'grant', grantId: String(s.grant._id), amountHalalas: 30_000_00, receivedAt: today(), method: 'bank_transfer', proofAttachmentId: await upload(t.shahad, 'g.pdf') });

@@ -486,3 +486,7 @@ No new sample: F8 reads what F5–F7 seeded. Set the period to this year so ever
 | `apps/web/src/locales/ar/common.json` | the customer filter, the revenue-side hint, the four export sheets, the register's line, the Sustainability column; the «phase 2» note removed |
 
 Grants added through the baseline (never-seeded resources only): `finance.revenueReports` for the Finance roles and the executive (`all`) and the Sales manager (`department`). No sample user's role changed.
+
+### F8 — after the owner's walk (2026-12-03)
+
+The walk's fixes belong to F5–F7 and come here by merge. F8 changed only its test, which now issues its credit note with the program's PDF (the F5 rule). Its reports, dashboard and export file read the same invoices. The register's two new columns («المسوّى بإشعار دائن», «الإشعارات الدائنة») come from F7.
