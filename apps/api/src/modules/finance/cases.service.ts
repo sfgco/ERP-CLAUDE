@@ -38,6 +38,7 @@ import { FinCostCentre } from './requests.model';
 import { linkSupplierInSession } from './requests.service';
 import { casePayments } from './payments.service';
 import { portOf } from './sources';
+import { invoicesAwaitingMyApproval } from './invoiceDrafts.service';
 
 /**
  * Finance's inbox and its file over every source [FIN §5, §11, §12, §15 steps 3–5; DECISIONS §29 Q2–Q4, Q6]. One list
@@ -269,6 +270,8 @@ export async function inboxMeta(req: AuthedRequest) {
     finance: r.finance,
     financeManager: r.financeManager,
     executive: r.executive,
+    /** «بانتظار اعتمادك» (walk point 1): prepared invoices a Finance manager decides, other than their own. */
+    invoiceApprovals: await invoicesAwaitingMyApproval(req),
   };
 }
 

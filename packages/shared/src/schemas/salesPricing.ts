@@ -328,4 +328,6 @@ export const listInvoicesQuerySchema = paginationSchema.extend({
   /** Finance phase 2 (F5): drafts and discarded drafts are listed only when asked for; the default is issued invoices. */
   status: z.enum(['draft', 'issued', 'discarded']).optional(),
   source: z.enum(['order', 'contract', 'scrap', 'initiative', 'other']).optional(),
+  /** «بلا ملف البرنامج» (walk point 3): issued invoices whose program PDF is not attached yet. */
+  missingPdf: z.coerce.boolean().optional(),
 });

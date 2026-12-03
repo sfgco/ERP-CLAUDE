@@ -64,6 +64,8 @@ interface InvoiceListRow extends Totals {
   periodFrom?: string;
   periodTo?: string;
   otherApproval?: { decision: 'approved' | 'rejected'; byName?: string; note?: string; at: string };
+  /** «بلا ملف البرنامج»: issued without the program's PDF (walk point 3). */
+  missingPdf?: boolean;
 }
 interface InvoiceFile extends InvoiceListRow {
   kind: string;
@@ -88,7 +90,7 @@ interface InvoiceFile extends InvoiceListRow {
   history: { at: string; type: string; byName?: string; note?: string }[];
   payments: { amountHalalas: number; paidAt: string; methodAr?: string; reference?: string; receiptId?: string; receiptNumber?: string }[];
   canRecordPayment: boolean;
-  can: { edit: boolean; discard: boolean; issue: boolean; decideOther: boolean; send: boolean };
+  can: { edit: boolean; discard: boolean; issue: boolean; decideOther: boolean; send: boolean; attachPdf: boolean };
 }
 interface ReadyRow {
   key: string;
@@ -146,6 +148,7 @@ export function FinInvoicesPage() {
     status: tab === 'issued' ? undefined : tab,
     collectionState: tab === 'issued' ? val('collectionState') || undefined : undefined,
     overdue: tab === 'issued' && val('overdue') === 'true' ? 'true' : undefined,
+    missingPdf: tab === 'issued' && val('missingPdf') === 'true' ? 'true' : undefined,
     source: val('source') || undefined,
     customerId: val('customerId') || undefined,
     salesOrderId: val('salesOrderId') || undefined,
@@ -207,6 +210,11 @@ export function FinInvoicesPage() {
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={val('overdue') === 'true'} onChange={(e) => set('overdue', e.target.checked)} /> {t('fin.inv.overdueOnly')}
             </label>
+            {finance && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={val('missingPdf') === 'true'} onChange={(e) => set('missingPdf', e.target.checked)} /> {t('fin.inv.missingPdfOnly')}
+              </label>
+            )}
           </>
         )}
       </div>
@@ -272,6 +280,11 @@ export function FinInvoicesPage() {
                   ) : (
                     <Badge tone={STATUS_TONE[inv.status]}>{inv.statusAr}</Badge>
                   )}
+                  {finance && inv.missingPdf && (
+                    <span className="mt-1 block">
+                      <Badge tone="amber">{t('fin.inv.missingPdf')}</Badge>
+                    </span>
+                  )}
                   {inv.status === 'draft' && inv.source === 'other' && (
                     <span className="block text-xs text-slate-500">{inv.otherApproval ? t(`fin.inv.other.${inv.otherApproval.decision}`) : t('fin.inv.other.awaiting')}</span>
                   )}
@@ -307,7 +320,7 @@ export function FinInvoicePage() {
   const { can } = useAuth();
   const finance = can('finance.invoices', 'create');
   const q = useInvoiceFile(id);
-  const [dialog, setDialog] = useState<'issue' | 'discard' | 'decide' | 'send' | null>(null);
+  const [dialog, setDialog] = useState<'issue' | 'discard' | 'decide' | 'send' | 'pdf' | null>(null);
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   if (q.isLoading || !q.data) return <Spinner />;
   const inv = q.data;
@@ -330,6 +343,7 @@ export function FinInvoicePage() {
             {inv.can.issue && <Button onClick={() => setDialog('issue')}>{t('fin.inv.issue')}</Button>}
             {inv.can.decideOther && <Button onClick={() => setDialog('decide')}>{t('fin.inv.decideOther')}</Button>}
             {inv.can.send && <Button onClick={() => setDialog('send')}>{t('fin.inv.send')}</Button>}
+            {inv.can.attachPdf && <Button onClick={() => setDialog('pdf')}>{t('fin.inv.attachPdf')}</Button>}
             {inv.canRecordPayment && (
               <Link to={newReceiptLink(inv)}>
                 <Button variant="secondary">{t('fin.inv.recordPayment')}</Button>
@@ -485,6 +499,7 @@ export function FinInvoicePage() {
       {dialog === 'discard' && <DiscardDialog inv={inv} onClose={() => setDialog(null)} />}
       {dialog === 'decide' && <DecideOtherDialog inv={inv} onClose={() => setDialog(null)} />}
       {dialog === 'send' && <SendDialog inv={inv} onClose={() => setDialog(null)} />}
+      {dialog === 'pdf' && <AttachPdfDialog inv={inv} onClose={() => setDialog(null)} />}
     </>
   );
 }
@@ -634,6 +649,34 @@ function useDone(onClose: () => void, message: string) {
   };
 }
 
+/** «إرفاق ملف البرنامج»: an invoice recorded without its PDF takes it later, once (walk point 3). */
+function AttachPdfDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => void }) {
+  const { t } = useTranslation();
+  const done = useDone(onClose, t('fin.inv.pdfAttached'));
+  const [pdf, setPdf] = useState('');
+  const [error, setError] = useState<string>();
+  const m = useMutation({ mutationFn: () => post(`/finance/invoices/${inv._id}/pdf`, { pdfAttachmentId: pdf }), onSuccess: done, onError: (e) => setError(finError(e)) });
+  return (
+    <Dialog open onClose={onClose} title={t('fin.inv.attachPdf')}>
+      <div className="space-y-3">
+        {error && <Alert kind="error">{error}</Alert>}
+        <Alert kind="info">{t('fin.inv.attachPdfHint')}</Alert>
+        <Field label={t('fin.inv.programPdf')} required>
+          <FileUploader onUploaded={(r) => setPdf(r.attachmentId)} />
+        </Field>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            {t('actions.cancel')}
+          </Button>
+          <Button disabled={!pdf} loading={m.isPending} onClick={() => m.mutate()}>
+            {t('fin.inv.attachPdf')}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 /** Recording the invoice the program issued: its number, date-time, due date and PDF [Q1]. */
 function IssueDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => void }) {
   const { t } = useTranslation();
@@ -671,7 +714,7 @@ function IssueDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => void }
           <Field label={t('fin.inv.dueDate')} required>
             <Input type="date" dir="ltr" value={v.dueDate} onChange={(e) => setV({ ...v, dueDate: e.target.value })} required />
           </Field>
-          <Field label={t('fin.inv.programPdf')} hint={t('fin.inv.pdfHint')}>
+          <Field label={t('fin.inv.programPdf')} required hint={t('fin.inv.pdfRequiredHint')}>
             <FileUploader onUploaded={(r) => setPdf(r.attachmentId)} />
           </Field>
         </div>

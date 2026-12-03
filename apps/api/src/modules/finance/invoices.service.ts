@@ -540,6 +540,7 @@ export interface ListInvoicesQuery {
   status?: InvoiceStatus;
   source?: InvoiceSource;
   docType?: InvoiceDocType;
+  missingPdf?: boolean;
 }
 /**
  * The invoice list filter, shared by the list and the Sales dashboard so a card's number is exactly the list it opens
@@ -569,6 +570,8 @@ export function invoiceListFilter(
       ...(query.issuedTo ? { $lte: riyadhDayEnd(query.issuedTo) } : {}),
     };
   if (query.serviceType) filter.serviceType = query.serviceType;
+  // «بلا ملف البرنامج»: issued invoices whose program PDF is not attached yet (walk point 3).
+  if (query.missingPdf) Object.assign(filter, { ...ISSUED, pdfAttachmentId: null });
   // $and, not $or: the department scope already uses $or and must not be replaced by the search.
   if (query.q) filter.$and = [{ $or: [{ number: query.q.toUpperCase() }, { externalNumber: query.q }] }];
   return filter;
@@ -664,6 +667,7 @@ export async function listInvoices(req: AuthedRequest, query: ListInvoicesQuery)
       collectionStateAr: COLLECTION_STATE_AR[r.collectionState as keyof typeof COLLECTION_STATE_AR],
       zatcaStateAr: ZATCA_STATE_AR[r.zatca?.state as keyof typeof ZATCA_STATE_AR],
       ownerName: names.get(String(r.salesOwnerUserId)) ?? '',
+      missingPdf: (r.status ?? 'issued') === 'issued' && !r.pdfAttachmentId,
       daysToCollect:
         r.collectionState === 'collected' && r.issueDateTime
           ? Math.ceil(((r.payments.at(-1)?.paidAt?.getTime() ?? 0) - r.issueDateTime.getTime()) / 86_400_000)
@@ -724,7 +728,9 @@ export async function getInvoice(req: AuthedRequest, id: string) {
       // «أخرى» is approved by the Finance manager, never the one who prepared it (FIN §12).
       decideOther: isManager && status === 'draft' && inv.source === 'other' && !inv.otherApproval?.decision && String(inv.preparedByUserId) !== me,
       send: finance && status === 'issued' && !!inv.pdfAttachmentId,
+      attachPdf: finance && status === 'issued' && !inv.pdfAttachmentId,
     },
+    missingPdf: status === 'issued' && !inv.pdfAttachmentId,
   };
 }
 

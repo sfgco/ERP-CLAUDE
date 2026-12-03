@@ -269,6 +269,36 @@ The one-call `POST /finance/invoices` (registering an invoice already issued) st
 
 No sample user's role changed in F5, and no grant was added: «إعداد الفواتير» uses the Finance roles' existing `finance.invoices` rights.
 
+### F5 — fixes from the owner's walk (2026-12-03)
+
+1. **The program's PDF is required at issue** — «تسجيل الإصدار» refuses an invoice without the program's PDF («ملف الفاتورة من البرنامج المحاسبي مطلوب — هو فاتورة العميل ونسختها الإلكترونية»). The rule is the setting `finance.invoicePdfRequired`, on by default. Only the executive can switch it off («إعدادات المالية», like the other controls). The one-call `POST /finance/invoices` obeys it too. An invoice issued without it (the phase-0 samples, or while the rule was off) shows «بلا ملف البرنامج» on the list, and there is a filter for it. Its file has «إرفاق ملف البرنامج», which works once, is audited and is written to the history («أُرفق ملف البرنامج لاحقًا»), and afterwards «إرسال» appears. A second attach is refused. [FIN §7 ب; Q1]
+2. **«بانتظار اعتمادك» in the inbox** — abdulaziz → «الوارد للمالية»: above the queues, «فواتير وإشعارات بانتظار اعتمادك» lists every «أخرى» draft that waits for him (the sample's «جلسة توعية بيئية للموظفين»), with customer, reason, amount and preparer, each linked to the invoice file. A draft he prepared himself is not listed; shahad's inbox has no such list. [FIN §12; Q3]
+3. **«جاهز للفوترة» has every kind** — the sample now leaves:
+   - a contract visit of `CNT-…` marked «تمت» and not invoiced (a «عقد» row);
+   - a finished sorting job with weights on an approved order of «شركة الخليج للتغليف». It shows on that order's row, step 4: 1,400 kg of cardboard (a material linked to «كرتون») and 250 kg of clothes, listed «أوزان بلا بند في قائمة الأسعار»;
+   - a finished job with weights and no order or contract, which is its own «عملية تشغيلية» row (step 3).
+4. **A refused form says why** — the top message of a refused form is the first field message, with its line: «الوحدة مطلوبة (البند 1)» instead of «بيانات غير صالحة». This is done once in the core error handler, so every module's forms benefit; zod's own English defaults keep the generic message.
+5. **Permission before the body** — every F5 write checks the right before it reads the body. The invoice routes already did; Sales «طلب فوترة» (order and contract) now does too, so a user outside Sales gets 403 whatever they send, never 400.
+6. **Two-factor enrolment** — «التحقق الثنائي» starts one enrolment per page. If the start is repeated (React StrictMode in dev, a reload, a second tab), the server returns the same pending key, so the code typed from the key on screen is accepted.
+
+| Route | What |
+|---|---|
+| `POST /finance/invoices/:id/issue`, `POST /finance/invoices` | 400 `pdfAttachmentId` while `finance.invoicePdfRequired` is on |
+| `POST /finance/invoices/:id/pdf` | `{pdfAttachmentId}`: the program's PDF after issue, once; 409 `pdf_already_attached` |
+| `GET /finance/invoices?missingPdf=true` | «بلا ملف البرنامج»; each row and file carries `missingPdf`, the file `can.attachPdf` |
+| `GET /finance/inbox/meta` | `invoiceApprovals[]`: what a Finance manager decides, other than their own |
+| `POST /auth/mfa/enroll/start` | returns the pending key when there is one |
+
+| Shared file | Why |
+|---|---|
+| `apps/api/src/core/http/errors.ts` | the headline of a refused form is its first Arabic field message (walk point 6) |
+| `apps/api/src/core/auth/service.ts`, `auth.test.ts`, `apps/web/src/pages/auth/MfaPage.tsx` | one pending TOTP key per enrolment, claimed atomically; the page starts once (walk point 4) |
+| `packages/shared/src/settings.ts`, `schemas/finance.ts`, `schemas/salesPricing.ts`, `schemas/financeRevenue.ts` | `finance.invoicePdfRequired` (an executive control), the `missingPdf` filter, the attach schema |
+| `apps/api/src/test/salesFixtures.ts`, `apps/api/src/modules/sales/sales-s3.test.ts` | the fixture registers its invoice with a PDF. S3 switches the rule off for its own figures, and F5 tests the rule |
+| `apps/api/src/modules/sales/quotes.routes.ts`, `contracts.routes.ts` | «طلب فوترة» authorizes (`sales.quotes` / `sales.contracts` edit) before validating (walk point 5) |
+| `apps/api/src/seedFinanceRevenue.ts`, `seed.test.ts` | the contract visit, the two finished jobs with weights, and the material «كرتون» linked to its price item (sample data only) |
+| `.github/workflows/ci.yml` | `timeout-minutes` 20 → 30: the full suite takes 19:54–19:56, and the walk's tests cross 20 |
+
 ## Walk — F6: collection (about 20 minutes)
 
 The sample adds four invoices of «شركة الخليج للتغليف» (`PRG-SEED-0002` … `0006`, invented) and their receipts. No ageing buckets and no alert days are seeded: both are the owner's («مؤقت حتى اعتماد المالك»).

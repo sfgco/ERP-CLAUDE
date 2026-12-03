@@ -1087,6 +1087,14 @@ export const SETTING_DEFINITIONS = {
     schema: z.boolean(),
     default: true,
   }),
+  'finance.invoicePdfRequired': def({
+    key: 'finance.invoicePdfRequired',
+    labelAr: 'اشتراط ملف الفاتورة من البرنامج المحاسبي عند تسجيل الإصدار',
+    descriptionAr: 'ملف البرنامج هو فاتورة العميل ويُحفظ نسخة إلكترونية منها [FIN §7 ب؛ DECISIONS §30 Q1]. عند الإيقاف تُعلَّم الفاتورة «بلا ملف البرنامج» ويُرفق الملف لاحقًا مرة واحدة',
+    group: 'finance',
+    schema: z.boolean(),
+    default: true,
+  }),
   'finance.archiveRetentionYears': def({
     key: 'finance.archiveRetentionYears',
     labelAr: 'مدة حفظ المستندات في الأرشيف (سنوات)',

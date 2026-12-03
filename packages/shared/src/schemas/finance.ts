@@ -131,7 +131,7 @@ export const finStatementPeriodsSchema = z.record(z.string().regex(/^[a-z_]{2,20
 
 /** Settings a Finance manager edits, and the ones only the executive edits (Q3: the matrix and the limits). */
 export const FIN_MANAGER_SETTING_KEYS = ['finance.requestTypes', 'finance.expenseTypes', 'finance.taxCategories', 'finance.payingAccounts', 'finance.statementPeriods', 'finance.monthlyCutoffDay', 'finance.dueAlertDaysBefore', 'finance.reviewSlaBusinessDays', 'finance.duplicateWarnDays', 'finance.archiveRetentionYears', 'finance.sellerProfile', 'finance.defaultPaymentTermsDays', 'finance.receiptProofRequired', 'finance.receivableAlertDays', 'finance.ageingBucketsDays'] as const;
-export const FIN_EXECUTIVE_SETTING_KEYS = ['finance.authorityMatrix', 'finance.sod', 'finance.custodyCeilingHalalas', 'finance.custodySettleWithinDays'] as const;
+export const FIN_EXECUTIVE_SETTING_KEYS = ['finance.authorityMatrix', 'finance.sod', 'finance.custodyCeilingHalalas', 'finance.custodySettleWithinDays', 'finance.invoicePdfRequired'] as const;
 export const setFinSettingSchema = z.object({ value: z.unknown() }).strict();
 
 /** «المشروع أو العقد» [FIN §3]: a link to a record of another module, named by its number — never a copy (Q7). */

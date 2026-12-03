@@ -115,6 +115,8 @@ export const invoiceIssueSchema = z
   })
   .strict();
 export type InvoiceIssueInput = z.infer<typeof invoiceIssueSchema>;
+/** The program's PDF attached after issue, once (walk point 3; DECISIONS §30 Q1). */
+export const invoicePdfAttachSchema = z.object({ pdfAttachmentId: objectIdSchema }).strict();
 export const invoiceDiscardSchema = z.object({ reason: text(500).min(3, 'اذكر سبب الاستبعاد') }).strict();
 /** «إرسال للعميل» — composed here, «مسوّدة لم تُرسل» with `mailto:` until confirmed (DECISIONS §20 Q5, §30 Q11). */
 export const invoiceSendSchema = z.object({ to: z.array(emailSchema).min(1).max(10), note: text(1000).optional() }).strict();

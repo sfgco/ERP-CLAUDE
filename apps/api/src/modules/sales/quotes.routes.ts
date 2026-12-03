@@ -75,6 +75,7 @@ quotesRouter.get(
 quotesRouter.post(
   '/orders/:id/billing-request',
   requireAuth(),
+  authorize('sales.quotes', 'edit'),
   validate(billingRequestSchema),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json(await requestBilling(req, 'order', req.params.id, (req.body as { note?: string }).note));

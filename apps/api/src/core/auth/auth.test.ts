@@ -127,8 +127,15 @@ describe('auth [EP §3, DECISIONS §2]', () => {
     const blocked = await request(app()).get('/api/v1/users').set(auth(token));
     expect(blocked.body.error.code).toBe('mfa_enrollment_required');
 
-    const start = await request(app()).post('/api/v1/auth/mfa/enroll/start').set(auth(token));
+    // Two starts at once (React StrictMode runs the page's effect twice): one pending key, the same on both answers,
+    // so the code typed from the key on screen is accepted [Finance phase 2 walk, point 4].
+    const [start, again] = await Promise.all([
+      request(app()).post('/api/v1/auth/mfa/enroll/start').set(auth(token)),
+      request(app()).post('/api/v1/auth/mfa/enroll/start').set(auth(token)),
+    ]);
     expect(start.body.manualKey).toBeTruthy();
+    expect(again.body.manualKey).toBe(start.body.manualKey);
+    expect((await request(app()).post('/api/v1/auth/mfa/enroll/start').set(auth(token))).body.manualKey).toBe(start.body.manualKey);
     const bad = await request(app())
       .post('/api/v1/auth/mfa/enroll/confirm')
       .set(auth(token))
