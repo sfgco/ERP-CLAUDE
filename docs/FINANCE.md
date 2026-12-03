@@ -416,6 +416,7 @@ No new sample: F8 reads what F5–F7 seeded. Set the period to this year so ever
 | `apps/api/src/modules/sustainability/outcomes.service.ts` | what Finance collected of an approved initiative revenue, read from Finance's `share.ts` |
 | `apps/web/src/pages/sustainability/OutcomesPages.tsx`, `_data.ts` | the «التحصيل» column and the «المحصل (من المالية)» tile |
 | `apps/web/src/shared/layout/AppShell.tsx` | «التقارير» shows for whoever has a Finance report — the Sales manager included |
+| `.github/workflows/ci.yml` | `timeout-minutes` 20 → 30: the full suite took 19:54 on `finance-f6` and 19:56 on `finance-f7`, and the F8 run was cancelled at 20 minutes in `pnpm test` (no test failed) |
 | `apps/web/src/locales/ar/common.json` | the customer filter, the revenue-side hint, the four export sheets, the register's line, the Sustainability column; the «phase 2» note removed |
 
 Grants added through the baseline (never-seeded resources only): `finance.revenueReports` for the Finance roles and the executive (`all`) and the Sales manager (`department`). No sample user's role changed.
