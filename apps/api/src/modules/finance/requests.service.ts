@@ -60,7 +60,9 @@ const idOf = (d: { _id: unknown }) => String(d._id);
 
 // ---- Reach ---------------------------------------------------------------------------------------------
 /** Manager of the department: everything of it. Delegate: what they prepared or answered, and what waits for completion (Q5). */
-export function side(r: FinReach, d: Pick<Doc, 'departmentId' | 'requesterUserId' | 'state'> & { answeredByUserIds?: unknown[] | null }): 'manager' | 'delegate' | null {
+export function side(r: FinReach, d: Pick<Doc, 'departmentId' | 'requesterUserId' | 'state'> & { answeredByUserIds?: unknown[] | null; purchaseRef?: { raised?: boolean | null } | null }): 'manager' | 'delegate' | null {
+  // Procurement P4 [PRC §6]: a supplier invoice Procurement raised from a purchase order is Procurement's to answer.
+  if (d.purchaseRef?.raised) return null;
   const dept = String(d.departmentId);
   if (r.managed.includes(dept)) return 'manager';
   if (r.delegated.includes(dept) && (String(d.requesterUserId) === r.userId || d.state === 'needs_completion' || (d.answeredByUserIds ?? []).some((u) => String(u) === r.userId))) return 'delegate';
@@ -81,8 +83,8 @@ export function relationsFor(req: AuthedRequest, r: FinReach, d: Pick<Doc, 'depa
 function listScope(r: FinReach): Record<string, unknown> | null {
   const or: Record<string, unknown>[] = [];
   if (r.reader) or.push({ state: { $ne: 'draft' } });
-  if (r.managed.length) or.push({ departmentId: { $in: r.managed } });
-  if (r.delegated.length) or.push({ departmentId: { $in: r.delegated }, $or: [{ requesterUserId: r.userId }, { state: 'needs_completion' }, { answeredByUserIds: r.userId }] });
+  if (r.managed.length) or.push({ departmentId: { $in: r.managed }, 'purchaseRef.raised': { $ne: true } });
+  if (r.delegated.length) or.push({ departmentId: { $in: r.delegated }, 'purchaseRef.raised': { $ne: true }, $or: [{ requesterUserId: r.userId }, { state: 'needs_completion' }, { answeredByUserIds: r.userId }] });
   return or.length ? { $or: or } : null;
 }
 export async function load(req: AuthedRequest, id: string): Promise<{ r: FinReach; d: Doc }> {
@@ -468,6 +470,8 @@ export interface SendOptions {
   duplicateConfirmReason?: string;
   lateReason?: string;
   note?: string;
+  /** P4: Procurement sends the invoices it raised — it holds the sender's relation on them (`purchase.service.ts`). */
+  relations?: string[];
 }
 /**
  * «موعد إغلاق شهري لرفع فواتير الشهر السابق» [FIN §4 ب; Q12]: an invoice dated in an earlier month and sent after the
@@ -532,7 +536,7 @@ export async function sendInSession(req: AuthedRequest, r: FinReach, d: Doc, opt
       recordType: RECORD,
       transition: 'send',
       actor: actorFrom(req),
-      actorRelations: relationsFor(req, r, d),
+      actorRelations: opts.relations ?? relationsFor(req, r, d),
       reason: opts.note,
       departmentId: String(d.departmentId),
       now,
@@ -647,8 +651,12 @@ export async function linkSupplierInSession(req: AuthedRequest, requestId: strin
 /** Record access for files, documents and comments hanging on a request: whoever may read the request. */
 export async function canAccessFinRequest(req: AuthedRequest, id: string): Promise<boolean> {
   if (!OID.test(id)) return false;
-  const d = (await FinRequest.findOne({ _id: id, deletedAt: null }).select('departmentId requesterUserId state answeredByUserIds').lean()) as unknown as Doc | null;
-  if (!d || !canRead(await finReach(req), d)) return false;
+  const d = (await FinRequest.findOne({ _id: id, deletedAt: null }).select('departmentId requesterUserId state answeredByUserIds purchaseRef').lean()) as unknown as Doc | null;
+  if (!d) return false;
+  // P4: Procurement reads the files of the supplier invoices on its purchase orders.
+  const procurement = (req.auth.roleCodes ?? []).some((c) => c === 'procurement_staff' || c === 'procurement_manager');
+  if (d.purchaseRef?.orderId && procurement && req.method === 'GET') return true;
+  if (!canRead(await finReach(req), d)) return false;
   // «مغلق»: the request is archived — its files and comments are read, never changed [FIN §5, §13 «أرشفة إلكترونية»].
   return d.state !== 'closed' || req.method === 'GET';
 }

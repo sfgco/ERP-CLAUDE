@@ -7,14 +7,14 @@ import { publish } from '../../core/outbox/service';
 import { getSetting } from '../../core/settings/service';
 import { applyTransition, getWorkflow } from '../../core/workflow/engine';
 import { withTransaction } from '../../db';
-import { departmentNames, departmentSideUserIds, executiveUserIds, financeUserIds, logRequestEvent } from './access';
+import { departmentNames, departmentSideUserIds, executiveUserIds, finReach, financeUserIds, logRequestEvent } from './access';
 import { assertFinanceStep, requiredApproval, type FinStep } from './authority';
 import { FinCase, FinCompletion } from './cases.model';
 import { logCaseEvent, syncOne } from './cases.service';
 import { CUSTODY_TYPE, assertCustodyCeiling, settleFromCustodyInSession } from './custody.service';
 import { moveRequestInSession } from './payments.service';
 import { FinRequest } from './requests.model';
-import { RECORD, applyAttachments, getRequest, load, relationsFor, sendProblems, side, supplierKeyOf } from './requests.service';
+import { RECORD, applyAttachments, getRequest, load, relationsFor, sendProblems, side, supplierKeyOf, type Doc } from './requests.service';
 import { refreshStatementState } from './statements.service';
 import { FIN_REQUEST_WORKFLOW } from './workflows';
 
@@ -110,10 +110,12 @@ export async function financeStep(req: AuthedRequest, id: string, input: { actio
   await refreshStatementState(d.statementId);
 
   // «إرسال التنبيهات» [FIN §13, §15 steps 4–5]
-  const link = `/financial-requests/${id}`;
+  // P4: a supplier invoice Procurement raised is answered by Procurement — its people, on its invoices page.
+  const purchase = !!d.purchaseRef?.raised;
+  const link = purchase ? '/procurement/invoices' : `/financial-requests/${id}`;
   const body = `${d.number} — ${dept?.nameAr ?? ''}${reason ? `: ${reason}` : ''}`;
   const others = (ids: string[]) => [...new Set(ids)].filter((u) => u !== r.userId);
-  const departmentSide = async () => others([...(await departmentSideUserIds(d.departmentId)), String(d.requesterUserId), String(d.sentByUserId ?? '')].filter(Boolean));
+  const departmentSide = async () => others([...(purchase ? [] : await departmentSideUserIds(d.departmentId)), String(d.requesterUserId), String(d.sentByUserId ?? '')].filter(Boolean));
   if (action === 'request_completion') await notify({ userIds: await departmentSide(), type: 'finance.request.needs_completion', bodyAr: body, link, data: { requestId: id, number: d.number } });
   if (action === 'submit_for_approval') {
     const role = after?.approval?.requiredRole;
@@ -130,10 +132,10 @@ export async function financeStep(req: AuthedRequest, id: string, input: { actio
  * «يرسل طلب استكمال للقسم … يستكمل القسم» [FIN §15 step 4; Q5]: the manager or a delegate answers — after editing the
  * request's own data if that was what Finance asked for — and the request returns to «تحت المراجعة».
  */
-export async function answerCompletion(req: AuthedRequest, id: string, input: FinCompletionAnswerInput) {
-  const { r, d } = await load(req, id);
-  const s = side(r, d);
-  if (!s) throw forbidden('يرد على طلب الاستكمال القسمُ الذي رفع الطلب');
+export async function answerCompletion(req: AuthedRequest, id: string, input: FinCompletionAnswerInput, opts?: { purchase: Doc }) {
+  // P4: Procurement answers for the invoices it raised (`purchase.service.ts`, after its own role check).
+  const { r, d } = opts?.purchase ? { r: await finReach(req), d: opts.purchase } : await load(req, id);
+  if (!opts?.purchase && !side(r, d)) throw forbidden('يرد على طلب الاستكمال القسمُ الذي رفع الطلب');
   if (d.state !== 'needs_completion') throw badRequest('لا يوجد طلب استكمال مفتوح على هذا الطلب');
   const have = new Set((d.attachments ?? []).map((a) => String(a.attachmentId)));
   const next = [...(d.attachments ?? []).map((a) => ({ attachmentId: String(a.attachmentId), kind: a.kind })), ...input.attachments.filter((a) => !have.has(a.attachmentId))];
@@ -159,7 +161,7 @@ export async function answerCompletion(req: AuthedRequest, id: string, input: Fi
         recordType: RECORD,
         transition: 'answer_completion',
         actor: actorFrom(req),
-        actorRelations: relationsFor(req, r, d),
+        actorRelations: opts?.purchase ? ['fin_sender'] : relationsFor(req, r, d),
         reason: input.text,
         departmentId: String(d.departmentId),
         now,
@@ -181,5 +183,5 @@ export async function answerCompletion(req: AuthedRequest, id: string, input: Fi
   // The reviewer who asked is told; when nobody holds the file, every Finance user is.
   const to = c?.reviewerUserId ? [String(c.reviewerUserId)] : await financeUserIds();
   await notify({ userIds: to.filter((u) => u !== r.userId), type: 'finance.request.completed', bodyAr: `${d.number} — ${dept}: ${input.text}`, link: `/finance/review/fin_request/${id}`, data: { requestId: id, number: d.number } });
-  return getRequest(req, id);
+  return opts?.purchase ? null : getRequest(req, id);
 }

@@ -184,6 +184,7 @@ function PaymentLine({ p, onReverse, showSource }: { p: FinPaymentRow; onReverse
           {p.kind === 'reversal' && <Badge tone="red">{t('fin.pay.reversalOf', { number: p.reverses?.number ?? '' })}</Badge>}
           {p.reversedBy && <Badge tone="amber">{t('fin.pay.reversedBy', { number: p.reversedBy })}</Badge>}
           {p.adopted && <Badge>{t('fin.pay.adopted')}</Badge>}
+          {p.advanceReason && <Badge tone="blue">{t('fin.pay.advance')}</Badge>}
         </span>
         <span className={cx(off && 'text-slate-400 line-through')}>
           <Money halalas={p.amountHalalas} strong />
@@ -227,6 +228,11 @@ function PaymentLine({ p, onReverse, showSource }: { p: FinPaymentRow; onReverse
           {t('fin.pay.by')}: {p.byName || '—'}
         </span>
       </div>
+      {p.advanceReason && (
+        <div className="mt-1 text-blue-800">
+          {t('fin.pay.advanceReason')}: {p.advanceReason}
+        </div>
+      )}
       {(p.note || p.reverses?.reason) && <div className="mt-1 text-slate-700">{p.reverses?.reason || p.note}</div>}
       {(p.proofAttachmentId || onReverse) && (
         <div className="mt-2 flex flex-wrap gap-2">
@@ -256,14 +262,15 @@ function PaymentDialog({ file, base, onClose, onDone }: { file: FinCaseFile; bas
   const [account, setAccount] = useState('');
   const [proof, setProof] = useState<{ attachmentId: string; fileName: string } | null>(null);
   const [note, setNote] = useState('');
+  const [advance, setAdvance] = useState('');
   const [error, setError] = useState<string>();
   const save = useMutation({
-    mutationFn: () => post(`${base}/payments`, { amountHalalas: amount, paidAt, method, ...(reference.trim() ? { reference: reference.trim() } : {}), ...(account ? { payingAccountCode: account } : {}), ...(proof ? { proofAttachmentId: proof.attachmentId } : {}), ...(note.trim() ? { note: note.trim() } : {}) }),
+    mutationFn: () => post(`${base}/payments`, { amountHalalas: amount, paidAt, method, ...(reference.trim() ? { reference: reference.trim() } : {}), ...(account ? { payingAccountCode: account } : {}), ...(proof ? { proofAttachmentId: proof.attachmentId } : {}), ...(note.trim() ? { note: note.trim() } : {}), ...(L.advanceRequired && advance.trim() ? { advanceReason: advance.trim() } : {}) }),
     onSuccess: onDone,
     onError: (e) => setError(finError(e)),
   });
   const left = file.remainingHalalas ?? 0;
-  const ready = typeof amount === 'number' && amount > 0 && amount <= left && !!paidAt && (!L.proofRequired || !!proof);
+  const ready = typeof amount === 'number' && amount > 0 && amount <= left && !!paidAt && (!L.proofRequired || !!proof) && (!L.advanceRequired || !!advance.trim());
   return (
     <Dialog open onClose={onClose} title={t('fin.pay.dialogTitle', { number: file.number })}>
       <form
@@ -311,6 +318,11 @@ function PaymentDialog({ file, base, onClose, onDone }: { file: FinCaseFile; bas
           <FileUploader onUploaded={(a) => setProof(a)} />
           {proof && <p className="mt-1 text-xs text-slate-600">{proof.fileName}</p>}
         </Field>
+        {L.advanceRequired && (
+          <Field label={t('fin.pay.advanceReason')} required hint={t('fin.pay.advanceHint')}>
+            <Textarea rows={2} value={advance} onChange={(e) => setAdvance(e.target.value)} maxLength={1000} />
+          </Field>
+        )}
         <Field label={t('fin.fields.notes')}>
           <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
         </Field>

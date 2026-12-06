@@ -38,6 +38,7 @@ import { FinPayment, type FinPaymentDoc } from './payments.model';
 import type { FinPaidInfo } from './ports';
 import { FinRequest } from './requests.model';
 import { portOf } from './sources';
+import { orderHasAccepted } from '../procurement/share';
 import { FIN_REQUEST_WORKFLOW } from './workflows';
 
 /**
@@ -149,6 +150,12 @@ async function writeReversal(req: AuthedRequest, c: Case, p: Payment, reason: st
       throw err;
     }
     const paidNow = (c.paidHalalas ?? 0) - p.amountHalalas;
+    // P4: the «دفعة مقدمة للمورد» mark stays while an advance stands on the request.
+    if (c.sourceType === REQUEST && p.advance?.reason) {
+      const reversedIds = (await FinPayment.find({ caseId: c._id, kind: 'reversal' }).select('reverses.paymentId').session(session ?? null).lean()).map((x) => x.reverses?.paymentId);
+      const standing = await FinPayment.countDocuments({ caseId: c._id, kind: 'payment', 'advance.reason': { $nin: [null, ''] }, _id: { $nin: [...reversedIds, p._id] } }).session(session ?? null);
+      if (!standing) await FinRequest.updateOne({ _id: c.sourceId }, { $pull: { flags: 'supplier_advance' } }, { session });
+    }
     if (c.sourceType === REQUEST) {
       if (c.requestTypeCode === CUSTODY_TYPE) await custodyReversedInSession(req, c.sourceId, { number: row.number, amountHalalas: p.amountHalalas }, session);
       if (c.finState === 'paid') await moveRequestInSession(req, c.sourceId, 'reopen_payment', session, reason);
@@ -183,6 +190,11 @@ export async function recordPayment(req: AuthedRequest, sourceType: string, sour
   if (input.payingAccountCode && !account) problems.push({ path: 'payingAccountCode', message: 'حساب الدفع غير موجود في قائمة حسابات الدفع' });
   const left = remainingOf(c);
   if (left > 0 && input.amountHalalas > left) problems.push({ path: 'amountHalalas', message: `المبلغ أكبر من المتبقي على الطلب (${(left / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ر.س)` });
+  // P4 [PRC §6; DECISIONS §31 Q13]: a supplier is paid on a purchase order once something was accepted on it — before
+  // that only as «دفعة مقدمة للمورد», with Finance's reason, matched later against the receipts and the invoice.
+  const advance = await advanceNeeded(type, sourceId);
+  const advanceReason = input.advanceReason?.trim() ?? '';
+  if (advance && !advanceReason) problems.push({ path: 'advanceReason', message: 'لا استلام مقبول على أمر الشراء بعد؛ سجّل «دفعة مقدمة للمورد» مع السبب' });
   if (problems.length) throw badRequest(problems.map((p) => p.message).join('؛ '), problems);
   if (left <= 0) throw conflict('سُدِّد هذا الملف بالكامل؛ لا يُسدَّد مرتين');
 
@@ -212,6 +224,7 @@ export async function recordPayment(req: AuthedRequest, sourceType: string, sour
           payingAccountAr: account?.labelAr ?? '',
           proofAttachmentId: input.proofAttachmentId,
           note: input.note ?? '',
+          ...(advance ? { advance: { reason: advanceReason } } : {}),
           byUserId: me._id,
           byName: me.displayNameAr,
           at: now,
@@ -224,6 +237,7 @@ export async function recordPayment(req: AuthedRequest, sourceType: string, sour
       await claimAttachments([input.proofAttachmentId], owner ?? 'fin_payment', owner ? sourceId : String(p._id), me._id, session);
     }
     const info = infoOf(c, paidNow, false, p);
+    if (advance) await FinRequest.updateOne({ _id: sourceId }, { $addToSet: { flags: 'supplier_advance' } }, { session });
     if (type === REQUEST) {
       const d = await FinRequest.findById(sourceId).select('state departmentId payee description').session(session ?? null).lean();
       // «عهدة»: the money is now in the employee's hand (Q13).
@@ -232,7 +246,7 @@ export async function recordPayment(req: AuthedRequest, sourceType: string, sour
       if (info.full) await moveRequestInSession(req, sourceId, 'mark_paid', session);
       else if (d?.state === 'approved') await moveRequestInSession(req, sourceId, 'await_payment', session);
     } else await FinCase.updateOne({ _id: c._id }, { $set: { finState: ledgerFinState(c.finState as FinRequestState, c.kind, c.approvedHalalas, paidNow + (c.custody?.settledHalalas ?? 0)) } }, { session });
-    await logCaseEvent(req, c._id, 'payment', { note: input.note ?? '', data: { number: p.number, amountHalalas: p.amountHalalas, paidAt: p.paidAt, method: p.method } }, session);
+    await logCaseEvent(req, c._id, 'payment', { note: advance ? `دفعة مقدمة للمورد: ${advanceReason}` : (input.note ?? ''), data: { number: p.number, amountHalalas: p.amountHalalas, paidAt: p.paidAt, method: p.method } }, session);
     await recordAudit(actorFrom(req), { action: 'create', resource: 'finance.payments', resourceId: String(p._id), after: { number: p.number, sourceNumber: c.number, amountHalalas: p.amountHalalas, paidAt: p.paidAt, method: p.method, reference: p.reference, payingAccountCode: p.payingAccountCode } }, session);
     await publish({ type: 'finance.payment.recorded', aggregateType: 'fin_payment', aggregateId: String(p._id), actorUserId: String(me._id), payload: { number: p.number, sourceType: type, sourceId, sourceNumber: c.number, departmentCode: c.departmentCode ?? '', amountHalalas: p.amountHalalas, paidHalalas: paidNow, approvedHalalas: c.approvedHalalas, full: info.full } }, session);
     if (type === REQUEST && info.full) await publish({ type: 'finance.request.paid', aggregateType: REQUEST, aggregateId: sourceId, actorUserId: String(me._id), payload: { number: c.number, departmentId: c.departmentId ? String(c.departmentId) : null, paidHalalas: paidNow } }, session);
@@ -255,9 +269,11 @@ export async function recordPayment(req: AuthedRequest, sourceType: string, sour
   await syncOne(type, sourceId);
   // «تم سداد الطلب المالي»: the department is told when its request is fully paid [FIN §15 step 6].
   if (type === REQUEST && info.full && c.departmentId) {
-    const d = await FinRequest.findById(sourceId).select('requesterUserId sentByUserId').lean();
-    const ids = [...new Set([...(await departmentSideUserIds(c.departmentId)), String(d?.requesterUserId ?? ''), String(d?.sentByUserId ?? '')])].filter((u) => u && u !== String(me._id));
-    await notify({ userIds: ids, type: 'finance.request.paid', bodyAr: `${c.number} — ${c.title ?? ''}`, link: `/financial-requests/${sourceId}`, data: { requestId: sourceId, number: c.number } });
+    const d = await FinRequest.findById(sourceId).select('requesterUserId sentByUserId purchaseRef').lean();
+    // P4: Procurement's own invoices are followed on its invoices page, not the department's.
+    const purchase = !!d?.purchaseRef?.raised;
+    const ids = [...new Set([...(purchase ? [] : await departmentSideUserIds(c.departmentId)), String(d?.requesterUserId ?? ''), String(d?.sentByUserId ?? '')])].filter((u) => u && u !== String(me._id));
+    await notify({ userIds: ids, type: 'finance.request.paid', bodyAr: `${c.number} — ${c.title ?? ''}`, link: purchase ? '/procurement/invoices' : `/financial-requests/${sourceId}`, data: { requestId: sourceId, number: c.number } });
   }
   return { payment: (await paymentRows([row]))[0], paidHalalas: paidNow, remainingHalalas: Math.max(0, left - input.amountHalalas), full: info.full };
 }
@@ -316,6 +332,7 @@ async function paymentRows(rows: Payment[], showProof = true) {
     proofAttachmentId: showProof && p.proofAttachmentId ? String(p.proofAttachmentId) : null,
     note: p.note ?? '',
     adopted: !!p.adopted,
+    advanceReason: p.advance?.reason ?? '',
     reverses: p.reverses?.paymentId ? { number: p.reverses.number ?? '', reason: p.reverses.reason ?? '' } : null,
     reversedBy: reversedBy.get(String(p._id)) ?? null,
     byName: p.byName || names.get(String(p.byUserId ?? '')) || '',
@@ -347,7 +364,15 @@ export async function casePayments(req: AuthedRequest, r: FinReach, c: Case) {
     payBlockedAr: settling && r.finance ? (blockedAr ?? '') : '',
     payingAccounts: r.finance ? (await payingAccounts()).map((a) => ({ code: a.code, labelAr: a.labelAr })) : [],
     proofRequired: !!(await getSetting('finance.paymentProofRequired')),
+    advanceRequired: settling && r.finance ? await advanceNeeded(c.sourceType as FinSourceType, c.sourceId) : false,
   };
+}
+
+/** P4 [DECISIONS §31 Q13]: a supplier invoice on a purchase order with nothing accepted on it yet. */
+async function advanceNeeded(type: FinSourceType, sourceId: string): Promise<boolean> {
+  if (type !== REQUEST) return false;
+  const ref = (await FinRequest.findById(sourceId).select('purchaseRef').lean())?.purchaseRef;
+  return !!ref?.orderId && !(await orderHasAccepted(ref.orderId));
 }
 
 const readerScope = (r: FinReach): Record<string, unknown>[] => (r.finance ? [] : [{ sourceType: { $nin: HR_SOURCES } }]);

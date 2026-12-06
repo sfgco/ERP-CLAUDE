@@ -101,7 +101,7 @@ async function sideOf(r: PrcReach, o: Pick<Doc, 'sourceType' | 'sourceId' | 'dep
   const side = people.includes(r.userId) || (!!dept && (r.managed.includes(dept) || (o.sourceType === 'prc_request' && r.delegated.includes(dept))));
   return { own: (c?.requesterUserIds ?? []).map(String).includes(r.userId), side, buyerUserId: c?.buyerUserId ? String(c.buyerUserId) : null };
 }
-async function reachOrder(req: AuthedRequest, id: string): Promise<Reach> {
+export async function reachOrder(req: AuthedRequest, id: string): Promise<Reach> {
   if (!OID.test(id)) throw notFound();
   const r = await prcReach(req);
   const o = (await PrcOrder.findById(id).lean()) as unknown as Doc | null;

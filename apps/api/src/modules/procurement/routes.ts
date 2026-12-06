@@ -1,5 +1,11 @@
 import { Router, type RequestHandler } from 'express';
 import {
+  finCompletionAnswerSchema,
+  prcEvaluationInputSchema,
+  prcInvoiceInputSchema,
+  prcInvoiceLinkSchema,
+  prcInvoiceListQuerySchema,
+  prcInvoiceSendSchema,
   prcCaseActionSchema,
   prcCaseListQuerySchema,
   prcCaseUpdateSchema,
@@ -36,6 +42,8 @@ import * as svc from './service';
 import * as quotes from './quotes.service';
 import * as suppliers from './suppliers.service';
 import * as orders from './orders.service';
+import * as invoices from './invoices.service';
+import * as evaluations from './evaluations.service';
 import { sendHtml } from '../../core/templates/render';
 
 /**
@@ -115,3 +123,14 @@ r.post('/orders/:id/start', ...authed, validate(prcOrderNoteSchema), json((req) 
 r.post('/orders/:id/receipts', ...authed, validate(prcReceiptInputSchema), json((req) => orders.recordReceipt(req, req.params.id, req.body), 201));
 r.post('/orders/:id/returns', ...authed, validate(prcReturnInputSchema), json((req) => orders.recordReturn(req, req.params.id, req.body), 201));
 r.post('/orders/:id/receipts/:receiptId/confirm', ...authed, validate(prcOrderNoteSchema), json((req) => orders.confirmReceipt(req, req.params.id, req.params.receiptId, req.body)));
+
+// ---- P4: «صفحة رفع الفواتير والمستندات للمالية» and supplier evaluation [PRC §3, §6, §10.5; DECISIONS §31 Q13–Q16, Q24] ---
+// The invoice is Finance's FIN §3 request, raised and sent through Finance's service; Procurement never edits Finance's data.
+r.get('/invoices', ...authed, validate(prcInvoiceListQuerySchema, 'query'), json((req) => invoices.listInvoices(req, req.query as never)));
+r.get('/orders/:id/invoicing', ...authed, json((req) => invoices.invoicingOf(req, req.params.id)));
+r.post('/orders/:id/invoices', ...authed, validate(prcInvoiceInputSchema), json((req) => invoices.raiseInvoice(req, req.params.id, req.body), 201));
+r.post('/orders/:id/invoices/link', ...authed, validate(prcInvoiceLinkSchema), json((req) => invoices.linkInvoice(req, req.params.id, req.body)));
+r.post('/invoices/:requestId/send', ...authed, validate(prcInvoiceSendSchema), json((req) => invoices.sendInvoice(req, req.params.requestId, req.body)));
+r.post('/invoices/:requestId/answer', ...authed, validate(finCompletionAnswerSchema), json((req) => invoices.answerInvoice(req, req.params.requestId, req.body)));
+r.delete('/invoices/:requestId', ...authed, json((req) => invoices.removeInvoice(req, req.params.requestId)));
+r.post('/orders/:id/evaluation', ...authed, validate(prcEvaluationInputSchema), json((req) => evaluations.evaluateOrder(req, req.params.id, req.body), 201));

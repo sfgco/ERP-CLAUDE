@@ -234,6 +234,7 @@ export const NOTIFICATION_TYPES = [
   'procurement.receipt.confirmed', // the requesting department confirmed a receipt
   'procurement.receipt.returned', // DECISIONS §31 Q12 — goods returned to the supplier; Finance is told
   'procurement.quote.expiring', // «صلاحية العرض» ends within `procurement.quoteExpiryAlertDays` (empty: none)
+  'procurement.supplier.stop_recommended', // P4 DECISIONS §31 Q16 «توصية بإيقاف التعامل» — the Finance manager owns the party's status
   'generic',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -458,5 +459,6 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'procurement.receipt.confirmed': 'أكّد القسم الاستلام',
   'procurement.receipt.returned': 'إرجاع مواد إلى المورد',
   'procurement.quote.expiring': 'قرب انتهاء صلاحية عرض سعر',
+  'procurement.supplier.stop_recommended': 'توصية بإيقاف التعامل مع مورد',
   generic: 'إشعار',
 };

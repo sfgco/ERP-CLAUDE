@@ -54,6 +54,31 @@ const finRequestSchema = new Schema(
     flags: { type: [String], default: [] },
     lateReason: { type: String },
     withdrawal: { reason: String, at: Date, byUserId: { type: oid } },
+    /**
+     * Procurement P4 [PRC §6; DECISIONS §31 Q13–Q15]: the purchase order this supplier invoice was raised from
+     * (`raised`) or linked to, the receipts it covers, Procurement's notes and the match as it stood when it was sent.
+     */
+    purchaseRef: {
+      type: new Schema(
+        {
+          orderId: { type: oid, ref: 'PrcOrder' },
+          orderNumber: String,
+          sourceType: String,
+          sourceId: { type: oid },
+          sourceNumber: String,
+          raised: { type: Boolean, default: false },
+          receiptIds: { type: [oid], default: [] },
+          notes: { type: String, default: '' },
+          unmatchedReason: { type: String, default: '' },
+          matchedAtSend: { type: Boolean, default: null },
+          differencesAtSend: { type: [String], default: [] },
+          linkedByUserId: { type: oid },
+          linkedAt: Date,
+        },
+        { _id: false },
+      ),
+      default: null,
+    },
     state: { type: String, enum: FIN_REQUEST_STATES, required: true, index: true },
     stateEnteredAt: { type: Date, required: true },
     dueAt: { type: Date, default: null },
@@ -65,6 +90,7 @@ const finRequestSchema = new Schema(
 finRequestSchema.index({ dupKey: 1 }, { unique: true, partialFilterExpression: { dupKey: { $type: 'string' } } });
 finRequestSchema.index({ departmentId: 1, state: 1, createdAt: -1 });
 finRequestSchema.index({ departmentId: 1, invoiceDate: 1 });
+finRequestSchema.index({ 'purchaseRef.orderId': 1 }, { sparse: true });
 export type FinRequestDoc = InferSchemaType<typeof finRequestSchema>;
 export const FinRequest = model('FinRequest', finRequestSchema);
 

@@ -107,3 +107,6 @@ export async function recordSourceQuote(
   );
   await logPrcEvent(req, { sourceType: type, sourceId, type: 'quote_added', note: `${q.supplierName} — ${(q.totalHalalas / 100).toFixed(2)}` }, session);
 }
+
+// P4 [PRC §6; plan §7.5]: Finance reads the match and the payment door through here.
+export { orderHasAccepted, purchaseFactsFor } from './match';

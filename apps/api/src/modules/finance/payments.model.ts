@@ -33,6 +33,8 @@ const finPaymentSchema = new Schema(
     payingAccountAr: { type: String, default: '' },
     proofAttachmentId: { type: oid, ref: 'Attachment' },
     note: { type: String, default: '' },
+    /** P4 «دفعة مقدمة للمورد» [DECISIONS §31 Q13]: paid before anything was accepted on the purchase order — and why. */
+    advance: { reason: { type: String } },
     reverses: { paymentId: { type: oid, ref: 'FinPayment' }, number: String, reason: String },
     /** Recorded on the source's own page before the ledger took the payments over: adopted once, as it was. */
     adopted: { type: Boolean, default: false },

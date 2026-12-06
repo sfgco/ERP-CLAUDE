@@ -4,13 +4,13 @@ Rule: nothing is dropped silently. A row that is not built yet names its slice o
 
 Status legend: ✅ built · 🟡 built in part, the row says what is missing · 🔜 planned slice · ⏸ waits for an owner answer or another module.
 
-**Skeleton written 2026-12-03 before any code; P1 rows filled on `procurement-p1` (2026-12-03).** The Implementation and Test columns are filled by the slice that builds the row; the slice named in the Status column is the plan's proposal and changes with the owner's answers. Several rows are already served in part by the thin Procurement stages of Sales and Marketing and by Operations' supplier receipt (plan §2); they stay 🔜 until this module takes them over and tests them.
+**Skeleton written 2026-12-03 before any code; P1 rows filled on `procurement-p1` (2026-12-03); P4 rows on `procurement-p4` (2026-12-06).** The Implementation and Test columns are filled by the slice that builds the row; the slice named in the Status column is the plan's proposal and changes with the owner's answers. Several rows are already served in part by the thin Procurement stages of Sales and Marketing and by Operations' supplier receipt (plan §2); they stay 🔜 until this module takes them over and tests them.
 
 ## §1 الهدف من القسم
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §1 | تنظيم طلبات الشراء الواردة من أقسام الجمعية، ومتابعة عروض الأسعار والموردين وعمليات التوريد والاستلام، وربط الإجراءات مع الإدارة المالية حتى إتمام عملية الشراء. | P1: طلب الشراء والوارد الواحد (`modules/procurement/requests.service.ts` · `model.ts` `PrcRequest` · `pages/procurement/RequestsPages.tsx`; `cases.service.ts`) · P2: العروض والتوصية والتحويل إلى المالية واعتمادها · P3: أوامر الشراء والتوريد والاستلام والإرجاع | `procurement-p1.test.ts` · `procurement-p2.test.ts` · `procurement-p3.test.ts` | 🟡 P1–P3 · P4–P5 الباقي |
+| §1 | تنظيم طلبات الشراء الواردة من أقسام الجمعية، ومتابعة عروض الأسعار والموردين وعمليات التوريد والاستلام، وربط الإجراءات مع الإدارة المالية حتى إتمام عملية الشراء. | P1: طلب الشراء والوارد الواحد (`modules/procurement/requests.service.ts` · `model.ts` `PrcRequest` · `pages/procurement/RequestsPages.tsx`; `cases.service.ts`) · P2: العروض والتوصية والتحويل إلى المالية واعتمادها · P3: أوامر الشراء والتوريد والاستلام والإرجاع | `procurement-p1.test.ts` · `procurement-p2.test.ts` · `procurement-p3.test.ts` | 🟡 P1–P4 · P5 الباقي |
 
 ## §2 استقبال طلبات الشراء
 
@@ -88,20 +88,20 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §6 | بعد الاستلام، يقوم قسم المشتريات برفع المستندات للمالية لاستكمال إجراءات الفاتورة والصرف. | | | 🔜 P4 |
-| §6 البيانات | رقم طلب الشراء. | | | 🔜 P4 |
-| §6 البيانات | اسم المورد. | | | 🔜 P4 |
-| §6 البيانات | رقم الفاتورة. | | | 🔜 P4 |
-| §6 البيانات | قيمة الفاتورة. | | | 🔜 P4 |
-| §6 البيانات | تاريخ الفاتورة. | | | 🔜 P4 |
-| §6 البيانات | فاتورة المورد. | | | 🔜 P4 |
-| §6 البيانات | محضر الاستلام. | | | 🔜 P4 |
-| §6 البيانات | ملاحظات المشتريات. | | | 🔜 P4 |
-| §6 حالة المعاملة | جديدة | | | 🔜 P4 |
-| §6 حالة المعاملة | بانتظار المراجعة | | | 🔜 P4 |
-| §6 حالة المعاملة | معتمدة | | | 🔜 P4 |
-| §6 حالة المعاملة | مرفوضة | | | 🔜 P4 |
-| §6 حالة المعاملة | تم الصرف | | | 🔜 P4 |
+| §6 | بعد الاستلام، يقوم قسم المشتريات برفع المستندات للمالية لاستكمال إجراءات الفاتورة والصرف. | P4: `modules/procurement/invoices.service.ts` · `finance/purchase.service.ts` · `pages/procurement/InvoicesPages.tsx`: «رفع فاتورة للمالية» من أمر الشراء يُنشئ طلب المالية «فاتورة مورد» `FRQ-…` نفسه (FIN §3) باسم القسم المستفيد، لا سجلاً ثانياً؛ يُعدّه موظف المشتريات ويرسله مدير المشتريات (Q14)، وتنطبق قواعد المالية (منع تكرار رقم الفاتورة للمورد، التنبيه على المبلغ). قبل الاستلام يُقبل فقط مع سبب عدم المطابقة | `procurement-p4.test.ts` «the hand-over form…» · `procurement-p4.test.ts` «the match…» · `procurement-p4.test.ts` «a payment before anything was accepted…» | ✅ |
+| §6 البيانات | رقم طلب الشراء. | P4: رقم أمر الشراء ورقم الطلب المصدر على الطلب المالي (`purchaseRef`) وفي «أمر الشراء» بصفحة المالية | `procurement-p4.test.ts` «the hand-over form…» | ✅ |
+| §6 البيانات | اسم المورد. | P4: المورد طرف الأمر من سجل الأطراف (FIN §8) — لا يُكتب باليد؛ الربط يرفض مورداً آخر | `procurement-p4.test.ts` «the hand-over form…» · `procurement-p4.test.ts` «a draft is removed only before it is sent…» | ✅ |
+| §6 البيانات | رقم الفاتورة. | P4: رقم فاتورة المورد؛ المورد والرقم نفسه مرفوض ما دام طلب قائماً به (FIN §4، §13) | `procurement-p4.test.ts` «the hand-over form…» | ✅ |
+| §6 البيانات | قيمة الفاتورة. | P4: قبل الضريبة والنسبة والضريبة والإجمالي بالهللات (الإجمالي = القيمة + الضريبة)، ومعها تاريخ الاستحقاق | `procurement-p4.test.ts` «the hand-over form…» | ✅ |
+| §6 البيانات | تاريخ الفاتورة. | P4: تاريخ الفاتورة، وتاريخ الاستحقاق لا يسبقه | `procurement-p4.test.ts` «the hand-over form…» | ✅ |
+| §6 البيانات | فاتورة المورد. | P4: ملف الفاتورة إلزامي، مرفق «الفاتورة» على الطلب المالي | `procurement-p4.test.ts` «the hand-over form…» | ✅ |
+| §6 البيانات | محضر الاستلام. | P4: اختيار محاضر الأمر التي تغطيها الفاتورة (واحد على الأقل متى وُجد)؛ مستنداتها بين ملفات المالية «محضر الاستلام #n» وتفتحها المالية | `procurement-p4.test.ts` «the hand-over form…» | ✅ |
+| §6 البيانات | ملاحظات المشتريات. | P4: «ملاحظات المشتريات» و«سبب المشتريات لعدم المطابقة» في صفحة المالية | `procurement-p4.test.ts` «the hand-over form…» · `procurement-p4.test.ts` «the match…» | ✅ |
+| §6 حالة المعاملة | جديدة | P4: `PRC_INVOICE_OF_FIN` يقرأ حالة الطلب المالي بكلمات PRC §6 دون حالة ثانية: مسودة → «جديدة» | `procurement-p4.test.ts` «PRC §6’s five words…» · `procurement-p4.test.ts` «the hand-over form…» | ✅ |
+| §6 حالة المعاملة | بانتظار المراجعة | P4: مرسل للمالية، تحت المراجعة، بانتظار الاعتماد → «بانتظار المراجعة»؛ و«يحتاج استكمال» تبويب مستقل لأن المشتريات هي من تجيب | `procurement-p4.test.ts` «PRC §6’s five words…» · `procurement-p4.test.ts` «Finance asks for completion…» | ✅ |
+| §6 حالة المعاملة | معتمدة | P4: معتمد، بانتظار السداد → «معتمدة» | `procurement-p4.test.ts` «PRC §6’s five words…» · `procurement-p4.test.ts` «a payment before anything was accepted…» | ✅ |
+| §6 حالة المعاملة | مرفوضة | P4: مرفوض → «مرفوضة» مع سبب المالية؛ يحرر رقم الفاتورة | `procurement-p4.test.ts` «PRC §6’s five words…» | ✅ |
+| §6 حالة المعاملة | تم الصرف | P4: مدفوع، مغلق → «تم الصرف»، والمصروف من سجل الدفعات الواحد؛ إشعار المالية يصل المشتريات إلى صفحتها | `procurement-p4.test.ts` «PRC §6’s five words…» · `procurement-p4.test.ts` «the hand-over form…» | ✅ |
 
 ## §7 لوحة التحكم (Dashboard)
 
@@ -133,7 +133,7 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 |---|---|---|---|---|
 | §9 | الأقسام: إنشاء طلب شراء ومتابعة حالته. | مدير القسم ينشئ ويرسل ويسحب؛ المفوض يعدّ المسودة ويرد على الاستكمال؛ القسم يرى طلباته فقط (`/purchase-requests`) | `procurement-p1.test.ts` «a department sees only its own requests…», «the department manager withdraws…» | ✅ P1 |
 | §9 | المشتريات: استلام الطلبات وطلب عروض الأسعار ومتابعة الموردين والتوريد والاستلام. | P1: «موظف المشتريات» و«مدير المشتريات» بالانتماء للقسم (Q4)؛ استلام وطلب استكمال ورفض (المدير) وإسناد؛ من رفع الطلب أو أرسله لا يتولى خطوة عليه · P2: طلب عروض الأسعار والعروض والتوصية وملف المورد في المشتريات (`quotes.service.ts`، `suppliers.service.ts`) | `procurement-p1.test.ts` «every transition allowed and forbidden…», «whoever raised or sent a request…», «assignment…» · `procurement-p2.test.ts` · P3: إصدار الأمر وتعديله لمدير المشتريات، والإرسال وقيد التوريد والاستلام والإرجاع لموظفي المشتريات (ليس من رفع الطلب)، والتأكيد للقسم مقدم الطلب (`orders.service.ts`) | `procurement-p1.test.ts` «every transition allowed and forbidden…», «whoever raised or sent a request…», «assignment…» · `procurement-p2.test.ts` · `procurement-p3.test.ts` «who reads an order…» | ✅ P1–P3 |
-| §9 | المالية: مراجعة واعتماد طلبات الشراء ومتابعة الفواتير والصرف. | P2: منفذ `prc_request` في وارد المالية؛ موظف المالية يعيد إلى المشتريات، ومدير المالية يعتمد أو يرفض، و`assertFinanceStep` يمنع من رفع الطلب أو أرسله أو أدخل عروضه أو أوصى | `procurement-p2.test.ts` «no Procurement user approves…», «the authority matrix…» | 🟡 P2 (المراجعة والاعتماد) · P4 (الفواتير والصرف) |
+| §9 | المالية: مراجعة واعتماد طلبات الشراء ومتابعة الفواتير والصرف. | P2: منفذ `prc_request` في وارد المالية؛ موظف المالية يعيد إلى المشتريات، ومدير المالية يعتمد أو يرفض، و`assertFinanceStep` يمنع من رفع الطلب أو أرسله أو أدخل عروضه أو أوصى · P4: فاتورة المورد طلب المالية «فاتورة مورد» من أمر الشراء تراجعه المالية وتعتمده وتصرفه، مع المطابقة و«دفعة مقدمة للمورد» (`finance/purchase.service.ts`، `payments.service.ts`) | `procurement-p2.test.ts` «no Procurement user approves…», «the authority matrix…» · `procurement-p4.test.ts` «the hand-over form…», «a payment before anything was accepted…» | ✅ P2 · P4 |
 | §9 | الإدارة التنفيذية: الاطلاع والاعتماد حسب الصلاحيات المعتمدة. | P1: الإدارة التنفيذية تقرأ الوارد وكل ملف ولا إجراء لها فيه · P2: تعتمد الإدارة التنفيذية طلب الشراء حين تسمّيها مصفوفة الصلاحيات المالية فوق السقف | `procurement-p1.test.ts` «the inbox is Procurement's and the executive's…» · `procurement-p2.test.ts` «the authority matrix…» | 🟡 P1–P2 (الاطلاع، الاعتماد بالمصفوفة) · P5 (اللوحة والتقارير) |
 
 ## §10 المخرجات المطلوبة من قسم التقنية
@@ -144,7 +144,7 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §10.2 | صفحة عروض الأسعار والموردين. | P2: `QuotesPanel.tsx` في ملف كل طلب، و«الموردون» `SuppliersPages.tsx` (`/procurement/suppliers`، صفحة المورد، «طلبات إضافة الموردين») | `procurement-p2.test.ts` «every quote field…», «the list and the page…» | ✅ |
 | §10.3 | صفحة تحويل الطلبات للمالية. | P2: `ToFinancePage.tsx` `/procurement/to-finance`: جاهز للتحويل، بانتظار اعتماد المالية، أعادته المالية، قرار المالية | `procurement-p2.test.ts` ««صفحة تحويل الطلبات للمالية»…» | ✅ |
 | §10.4 | صفحة متابعة التوريد والاستلام. | P3: `SupplyPages.tsx` `/procurement/supply` (مفتوحة، بانتظار التوريد، قيد التوريد، استلام جزئي، متأخر، تم الاستلام، ملغي، والبحث) و`/procurement/orders/:id` (الأمر ونسخه وسجل إرساله وبنوده ومحاضره وتأكيدها ومستنده)؛ بطاقة الأمر في ملف المشتريات وصفحة طلب القسم | `procurement-p3.test.ts` «supply states follow the receipt rows…», «who reads an order…» | ✅ |
-| §10.5 | صفحة رفع الفواتير والمستندات للمالية. | | | 🔜 P4 |
+| §10.5 | صفحة رفع الفواتير والمستندات للمالية. | P4: `InvoicesPages.tsx` `/procurement/invoices` («استلام بلا فاتورة»، جديدة، بانتظار المراجعة، يحتاج استكمال، معتمدة، مرفوضة، تم الصرف، والبحث)، وبطاقة «الفواتير والمطابقة» على أمر الشراء (المطابقة، الفواتير، «دفعة مقدمة للمورد»، الرفع والإرسال والرد والربط، التقييم) | `procurement-p4.test.ts` «the hand-over form…» · `procurement-p4.test.ts` «Finance asks for completion…» | ✅ |
 | §10.6 | لوحة تحكم وتقارير مختصرة. | | | 🔜 P5 |
 
 ## Bullets of other chapters that name Procurement
@@ -176,6 +176,16 @@ These rows belong to other departments' coverage files too; they are repeated he
 | MKT §10.2 | صلاحيات قسم التسويق: متابعة الطلب والاطلاع على حالته وملاحظاته وتأكيد استلام المواد، دون صلاحية تعديل عروض الأسعار أو اعتمادها مالياً. | P2: العروض في مخزن المشتريات ولا مسار للتسويق لكتابتها؛ نسخة القراءة على التذكرة بنفس المعرّف؛ والأقسام تقرأ المقارنة دون تعديل | `procurement-p2.test.ts` «Marketing’s own…», «a recommendation is needed…» | ✅ |
 | OPS §2.1 | المشتريات: إشعارات استلام الحاويات والمعدات من الموردين. | P3: أمر فيه بنود حاويات يخبر مكتب التشغيل، والاستلام من مكتب التشغيل يخبر المشتري والمالية والقسم | `procurement-p3.test.ts` «container lines arrive through the Operations desk…» | 🟡 P3 الحاويات · المعدات غير الحاويات ⏸ لا سجل لها بعد (plan §8) |
 | OPS §4 | المشتريات: استلام الحاويات والمعدات من الموردين وتحديث المخزون. | P3: «استلام من مورد» في التشغيل يختار بند الحاويات من أمر الشراء: الحاويات وحركاتها (`purchaseOrder`) ومحضر المشتريات في معاملة واحدة، والعدد فوق المتبقي يلغي الجميع (Q18)؛ بلا أمر يبقى كما في O3 | `procurement-p3.test.ts` «container lines arrive through the Operations desk…» | 🟡 P3 الحاويات · المعدات غير الحاويات ⏸ لا سجل لها بعد (plan §8) |
-| FIN §3 | المرفقات: الفاتورة، عرض السعر، أمر الشراء، محضر الاستلام أو أي مستند مؤيد | | | 🔜 P4 |
-| FIN §11 | المشتريات: طلبات الشراء المعتمدة، عروض الأسعار، فواتير الموردين، محاضر الاستلام | P2: طلب الشراء في وارد المالية «طلب شراء» (اعتماد فقط) ومعه التوصية وكل العروض وملفاتها · P3: المالية تقرأ كل أمر شراء ومحاضره، وتُخبر بكل استلام وإرجاع | `procurement-p2.test.ts` «a recommendation is needed…» · `procurement-p3.test.ts` «supply states…», «a return…» | 🟡 P2–P3 · P4 (فواتير الموردين) |
-| FIN §11 | قاعدة أساسية: أي طلب مالي ينتقل بين الأقسام بنفس رقم الطلب والمرفقات وسجل الموافقات، ولا يُنشأ له سجل جديد عند انتقاله إلى المالية. | P2: ملف المالية مرآة لطلب الشراء نفسه برقمه ومرفقاته وسجله، وقرار المالية يُكتب على الطلب نفسه | `procurement-p2.test.ts` «a recommendation is needed…», «no Procurement user approves…» | 🟡 P2 · P4 (فاتورة المورد) |
+| FIN §3 | المرفقات: الفاتورة، عرض السعر، أمر الشراء، محضر الاستلام أو أي مستند مؤيد | P4: فاتورة المورد مرفق الطلب، وأمر الشراء ومحاضر الاستلام تُقرأ من الأمر (`purchaseFactsFor`) فلا تُنسخ؛ مستنداتها بين ملفات المالية | `procurement-p4.test.ts` «the hand-over form…» | ✅ |
+| FIN §11 | المشتريات: طلبات الشراء المعتمدة، عروض الأسعار، فواتير الموردين، محاضر الاستلام | P2: طلب الشراء في وارد المالية «طلب شراء» (اعتماد فقط) ومعه التوصية وكل العروض وملفاتها · P3: المالية تقرأ كل أمر شراء ومحاضره، وتُخبر بكل استلام وإرجاع | `procurement-p2.test.ts` «a recommendation is needed…» · `procurement-p3.test.ts` «supply states…», «a return…» · `procurement-p4.test.ts` «the hand-over form…» · `procurement-p4.test.ts` «a draft is removed only before it is sent…» | ✅ P2–P4 (P4: فواتير الموردين من الأمر أو مربوطة به) |
+| FIN §11 | قاعدة أساسية: أي طلب مالي ينتقل بين الأقسام بنفس رقم الطلب والمرفقات وسجل الموافقات، ولا يُنشأ له سجل جديد عند انتقاله إلى المالية. | P2: ملف المالية مرآة لطلب الشراء نفسه برقمه ومرفقاته وسجله، وقرار المالية يُكتب على الطلب نفسه | `procurement-p2.test.ts` «a recommendation is needed…», «no Procurement user approves…» · `procurement-p4.test.ts` «the hand-over form…» · `procurement-p4.test.ts` «a draft is removed only before it is sent…» | ✅ P2 · P4 (فاتورة المورد طلب المالية نفسه برقمه؛ فاتورة القسم تُربط ولا تُنسخ) |
+
+## Plan decisions built in P4 with no spec bullet of their own
+
+| Q | Decision (DECISIONS §31) | Implementation | Test | Status |
+|---|---|---|---|---|
+| Q13 | المطابقة: الفاتورة تطابق قيمة المقبول من الأمر، وإلا فسبب من المشتريات؛ الدفع بلا استلام مقبول يُرفض إلا «دفعة مقدمة للمورد» بسبب تسجله المالية، تظهر على الأمر وفي صفحة المالية وتُطابَق لاحقاً | P4: `procurement/match.ts` (المطابقة الحية)، `procurement.matchToleranceHalalas` فارغ «مؤقت حتى اعتماد المالك»؛ باب الدفع في `finance/payments.service.ts` (`advanceReason`، العلامة `supplier_advance`)، «تغطية الدفعة المقدمة» في صفحة المالية وعلى الأمر | `procurement-p4.test.ts` «the match…» · `procurement-p4.test.ts` «a payment before anything was accepted…» | ✅ |
+| Q14 | فاتورة المورد طلب FIN §3 «فاتورة مورد» من أمر الشراء، باسم القسم المستفيد؛ يُعدّها موظف المشتريات ويرسلها مديرها، والمالية تطلب الاستكمال من المشتريات | P4: `finance/purchase.service.ts` (`raisePurchaseInvoice`، `sendPurchaseInvoice`، `answerPurchaseCompletion`)؛ لا تظهر في قائمة القسم المالية ويتابعها القسم على الأمر | `procurement-p4.test.ts` «the hand-over form…» · `procurement-p4.test.ts` «Finance asks for completion…» | ✅ |
+| Q15 | فاتورة رفعها القسم للمورد نفسه تُربط بالأمر ولا يُعاد إنشاؤها | P4: `linkPurchaseInvoice` — مرسلة، «فاتورة مورد»، المورد نفسه، غير مرفوضة ولا ملغاة، مرة واحدة؛ لا يُنسخ مبلغ | `procurement-p4.test.ts` «a draft is removed only before it is sent…» | ✅ |
+| Q16 | تقييم المورد اختياري بعد اكتمال الاستلام على معايير المشتريات؛ حقائق محسوبة بلا درجة كلية ولا ترتيب ولا إيقاف تلقائي؛ «توصية بإيقاف التعامل» تصل مدير المالية | P4: `evaluations.service.ts` · `PrcSupplierEvaluation` (لا تعديل ولا حذف) · `procurement.evaluationCriteria`؛ صفحة المورد تعرض الحقائق والتقييمات | `procurement-p4.test.ts` «the Procurement manager rates…» | ✅ |
+| Q24 | فاتورة مورد بلا أمر شراء فوق مبلغ يحدده المالك تُعلَّم للمالية | P4: `procurement.orderRequiredAboveHalalas` فارغ «مؤقت حتى اعتماد المالك» — لا يُعلَّم شيء؛ مع القيمة العلامة «بدون أمر شراء» في وارد المالية | `procurement-p4.test.ts` «`procurement.orderRequiredAboveHalalas`…» | ✅ |

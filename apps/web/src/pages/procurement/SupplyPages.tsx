@@ -13,6 +13,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { MoneyInput } from '../finance/_ui';
 import { SUPPLY_TONE, query, sar, type PrcOrderCard, type PrcOrderDraft, type PrcOrderFull, type PrcOrderLineView } from './_data';
 import { Attachments, FilesInput, Row, type Picked } from './_ui';
+import { OrderInvoicesCard } from './InvoicesPages';
 
 /**
  * «صفحة متابعة التوريد والاستلام» [PRC §5, §10.4; DECISIONS §31 Q9–Q12, Q18, Q19]: the orders by supply state and
@@ -325,6 +326,7 @@ export function PrcOrderPage() {
               {t('prc.orders.net')}: {sar(o.netHalalas)} · {t('prc.orders.vat', { rate: o.vatRatePercent })}: {sar(o.vatHalalas)} · {t('prc.orders.total')}: <strong>{sar(o.totalHalalas)}</strong> {t('common.currency')}
             </div>
           </Card>
+          {o.supplyState !== 'cancelled' || o.receipts.length ? <OrderInvoicesCard orderId={o._id} /> : null}
           <Card title={t('prc.receipts.title')}>
             {!o.receipts.length ? (
               <p className="text-sm text-slate-500">{t('prc.receipts.empty')}</p>

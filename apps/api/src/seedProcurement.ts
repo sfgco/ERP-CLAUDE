@@ -8,13 +8,19 @@ import { actOnCase, rebuildCases } from './modules/procurement/cases.service';
 import { PrcQuote } from './modules/procurement/quotes.model';
 import { addQuote, createRfq, recommend, recordRfqSend } from './modules/procurement/quotes.service';
 import { createSupplierRequest, updateProfile } from './modules/procurement/suppliers.service';
-import { actOnCase as finActOnCase } from './modules/finance/cases.service';
+import { actOnCase as finActOnCase, saveFigures } from './modules/finance/cases.service';
 import { Attachment } from './core/files/model';
 import { Party } from './core/parties/model';
 import { createParty } from './core/parties/finance.service';
 import { getSetting } from './core/settings/service';
-import { PrcOrder } from './modules/procurement/orders.model';
+import { PrcOrder, PrcReceipt } from './modules/procurement/orders.model';
 import { amendOrder, confirmReceipt, issueOrder, recordOrderSend, recordReceipt, recordReturn, startSupply } from './modules/procurement/orders.service';
+import { linkInvoice, raiseInvoice, sendInvoice } from './modules/procurement/invoices.service';
+import { PrcSupplierEvaluation } from './modules/procurement/evaluations.model';
+import { evaluateOrder } from './modules/procurement/evaluations.service';
+import { FinRequest } from './modules/finance/requests.model';
+import { actRequest as actFinRequest, createRequest as createFinRequest } from './modules/finance/requests.service';
+import { recordPayment } from './modules/finance/payments.service';
 
 /**
  * Procurement sample data, slice P1 [PRC §2–§4, §9, §10.1; DECISIONS §31]. Every item, need and reason here is
@@ -44,7 +50,8 @@ export async function seedProcurement(): Promise<Record<string, number>> {
   const p1 = await seedProcurementP1();
   const p2 = await seedProcurementP2();
   const p3 = await seedProcurementP3();
-  return { ...p1, ...p2, ...p3, cases: await rebuildCases() };
+  const p4 = await seedProcurementP4();
+  return { ...p1, ...p2, ...p3, ...p4, cases: await rebuildCases() };
 }
 
 async function seedProcurementP1(): Promise<Record<string, number>> {
@@ -315,4 +322,107 @@ export async function seedProcurementP3(): Promise<Record<string, number>> {
   await receive(o9._id, [{ lineId: o9.lines[1]._id, received: 5 }], 0, 'الأقفال وصلت قبل الحاويات');
 
   return { orders: await PrcOrder.countDocuments({}) };
+}
+
+/**
+ * Procurement sample data, slice P4 [PRC §3, §6, §10.5; DECISIONS §31 Q13–Q16, Q24]. Invented invoice numbers and
+ * amounts on the P3 orders, and two new orders. Runs once: only while no supplier invoice carries a purchase order.
+ *
+ * Every PRC §6 state, each step taken by the user who may take it: «جديدة» (a draft the buyer prepared, for nasser to
+ * send in the walk); «بانتظار المراجعة» (a department's own invoice linked to its order by nasser); «يحتاج استكمال»
+ * (a partial receipt invoiced with Procurement's reason, Finance asking for the signed receipt); «معتمدة» (invoiced
+ * before a return, unmatched, approved by the Finance manager, awaiting payment); «مرفوضة» (invoiced before supply);
+ * «تم الصرف» twice — a matched invoice reviewed and paid, and «دفعة مقدمة للمورد» paid before anything arrived, not yet
+ * covered. The locks received on the container order stay «استلام بلا فاتورة». Two ratings — one with «توصية بإيقاف
+ * التعامل» to the Finance manager. No tolerance or order-required amount is seeded (Q13, Q24).
+ */
+export async function seedProcurementP4(): Promise<Record<string, number>> {
+  if (await FinRequest.exists({ 'purchaseRef.orderId': { $ne: null } })) return { invoices: 0 };
+  const byEmail = (n: string) => User.findOne({ email: `${n}@eayni.local`, status: 'active' });
+  const [khalid, sultan, nasser, talal, abdulaziz, shahad] = await Promise.all(['khalid', 'sultan', 'nasser', 'talal', 'abdulaziz', 'shahad'].map(byEmail));
+  if (!khalid || !sultan || !nasser || !abdulaziz || !shahad) return { invoices: 0 };
+  const buyer = talal ?? nasser;
+  const [asKhalid, asSultan, asNasser, asBuyer, asAziz, asShahad] = await Promise.all([khalid, sultan, nasser, buyer, abdulaziz, shahad].map(reqOf));
+  const orderOf = async (description: string) => (await PrcOrder.findOne({ 'lines.description': description }).lean())!;
+  const [o1, o2, o4, o5, o6] = await Promise.all(['أكياس فرز كبيرة', 'عربة نقل يدوية', 'قفازات عمل', 'ورق طباعة A4', 'مفك كهربائي'].map(orderOf));
+  if (!o1 || !o2 || !o4 || !o5 || !o6) return { invoices: 0 };
+  let n = 0;
+  const file = async (name: string, by: { _id: unknown } = buyer) =>
+    String((await Attachment.create({ key: `seed/procurement-p4-${Date.now()}-${++n}.pdf`, originalName: name, mimeType: 'application/pdf', size: 4096, status: 'uploaded', uploadedBy: by._id, uploadedAt: new Date() }))._id);
+  const receiptIds = async (orderId: unknown) => (await PrcReceipt.find({ orderId, kind: 'receipt' }).select('_id').lean()).map((r) => String(r._id));
+  const money = (net: number) => ({ netHalalas: net, vatRateBp: 1500, vatHalalas: Math.round(net * 0.15), totalHalalas: net + Math.round(net * 0.15) });
+  const raise = async (o: { _id: unknown }, number: string, net: number, offset: number, extra: Record<string, unknown> = {}) =>
+    (await raiseInvoice(asBuyer, String(o._id), { supplierInvoiceNumber: number, invoiceDate: day(offset), dueDate: day(offset + 30), ...money(net), invoiceAttachmentId: await file('فاتورة-المورد.pdf'), receiptIds: await receiptIds(o._id), ...extra } as never)).raised.id;
+  const reviewed = async (id: string, net: number) => {
+    await finActOnCase(asShahad, 'fin_request', id, { action: 'start_review', values: {} });
+    await saveFigures(asShahad, 'fin_request', id, { lines: [{ expenseTypeCode: 'operational', taxCategory: 'standard', netHalalas: net, vatHalalas: Math.round(net * 0.15) }] } as never);
+    await finActOnCase(asShahad, 'fin_request', id, { action: 'submit_for_approval', values: {} });
+    await finActOnCase(asAziz, 'fin_request', id, { action: 'approve', values: {} });
+  };
+  const pay = async (id: string, amount: number, extra: Record<string, unknown> = {}) =>
+    recordPayment(asShahad, 'fin_request', id, { amountHalalas: amount, paidAt: day(0), method: 'bank_transfer', reference: `TRF-SEED-P4-${++n}`, proofAttachmentId: await file('إثبات-التحويل.pdf', shahad), ...extra } as never);
+
+  // ---- Two new orders, received in full (same steps as P3: the department, the buyer, nasser, the Finance manager).
+  const line = (description: string, quantity: number, unit: string) => ({ description, quantity, unit, specifications: '' });
+  const partyOf = async (i: number) => (await Party.findOne({ crNumber: `10100008${String(i).padStart(2, '0')}` }).select('_id').lean())?._id;
+  const [stationery, safety] = await Promise.all([1, 3].map(partyOf));
+  const ordered = async (as: AuthedRequest, typeCode: string, item: string, qty: number, unit: string, price: number, partyId: unknown, expected: number) => {
+    const id = (await createRequest(as, { typeCode, items: [line(item, qty, unit)], neededBy: day(expected + 2), priority: 'medium' } as never))._id;
+    await requestAction(as, id, { action: 'send' });
+    await actOnCase(asBuyer, 'prc_request', id, { action: 'take', values: {} });
+    const tab = await addQuote(asBuyer, 'prc_request', id, { supplier: { partyId: String(partyId) }, ...money(qty * price), deliveryDays: 5, validUntil: day(30), attachmentId: await file('عرض-سعر.pdf') } as never);
+    const quoteId = tab.quotes[tab.quotes.length - 1]._id;
+    await recommend(asBuyer, 'prc_request', id, { quoteId, reason: 'العرض المطابق للمواصفات' });
+    await actOnCase(asNasser, 'prc_request', id, { action: 'send_to_finance', values: {} });
+    await finActOnCase(asAziz, 'prc_request', id, { action: 'finance_approve', values: { quoteId } });
+    const o = await issueOrder(asNasser, 'prc_request', id, { lines: [{ description: item, quantity: qty, unit, unitPriceHalalas: price }], vatRatePercent: 15, expectedDeliveryDate: day(expected), deliveryPlace: 'مستودع الجمعية — الدمام (تجريبي)', paymentTerms: 'خلال 30 يوماً من الاستلام' } as never);
+    await recordReceipt(asBuyer, o._id, { receivedAt: day(0), lines: [{ lineId: o.lines[0]._id, received: qty, rejected: 0 }], documentAttachmentIds: [await file('محضر-استلام.pdf')] } as never);
+    return o;
+  };
+  const glasses = await ordered(asKhalid, 'supplies', 'نظارات سلامة', 12, 'قطعة', 45_00, safety, 3);
+  const markers = await ordered(asSultan, 'supplies', 'أقلام تحديد', 30, 'علبة', 12_00, stationery, 2);
+
+  // ---- «تم الصرف»: matched, reviewed by shahad, approved by the Finance manager, paid by shahad; then rated.
+  const paid = await raise(glasses, 'SF-2026-0410', 540_00, -1);
+  await sendInvoice(asNasser, paid, {});
+  await reviewed(paid, 540_00);
+  await pay(paid, money(540_00).totalHalalas);
+  await evaluateOrder(asNasser, String(glasses._id), { ratings: [{ criterion: 'الالتزام بالموعد', score: 5 }, { criterion: 'الجودة والمطابقة', score: 4 }, { criterion: 'السعر', score: 4 }, { criterion: 'التجاوب', score: 5 }], note: 'وصلت كاملة قبل الموعد', recommendStop: false } as never);
+
+  // ---- «جديدة»: prepared by the buyer — nasser sends it in the walk.
+  await raise(markers, 'MK-77120', 360_00, 0, { notes: 'الأصل مع المندوب' });
+
+  // ---- «بانتظار المراجعة»: sultan had raised the stationery invoice himself; nasser links it to its order.
+  const own = await createFinRequest(asSultan, { typeCode: 'supplier_invoice', supplier: { partyId: String(o5.partyId) }, supplierInvoiceNumber: 'ST-5521', invoiceDate: day(-1), dueDate: day(29), description: 'ورق طباعة A4 — عشرة كراتين', ...money(220_00), attachments: [{ attachmentId: await file('فاتورة-ورق.pdf', sultan), kind: 'invoice' }], priority: 'normal' } as never);
+  await actFinRequest(asSultan, own._id, { action: 'send' } as never);
+  await linkInvoice(asNasser, String(o5._id), { requestNumber: own.number, receiptIds: await receiptIds(o5._id) });
+  // The stationery supplier keeps late answers: rated low, with a recommendation the Finance manager decides.
+  await evaluateOrder(asNasser, String(o5._id), { ratings: [{ criterion: 'الالتزام بالموعد', score: 2 }, { criterion: 'التجاوب', score: 2 }], note: 'تأخر الرد على أمر الشراء', recommendStop: true, stopReason: 'تأخر متكرر في الرد والتوريد (بيانات تجريبية)' } as never);
+
+  // ---- «يحتاج استكمال»: 28 gloves accepted of 50, invoiced as received with the reason; Finance asks for the receipt.
+  const partial = await raise(o4, 'SG-3390', 280_00, -1, { unmatchedReason: 'المورد يفوتر ما استُلم فقط؛ الباقي بفاتورة لاحقة' });
+  await sendInvoice(asNasser, partial, {});
+  await finActOnCase(asShahad, 'fin_request', partial, { action: 'start_review', values: {} });
+  await finActOnCase(asShahad, 'fin_request', partial, { action: 'request_completion', reason: 'أرفقوا محضر الاستلام موقعاً من المستودع', values: {} });
+
+  // ---- «معتمدة»: six screwdrivers invoiced, three returned since — unmatched, approved, awaiting payment.
+  const beforeReturn = await raise(o6, 'TL-8812', 1_080_00, -1, { unmatchedReason: 'فوتر المورد الكمية كاملة قبل الإرجاع؛ طُلب منه إشعار دائن' });
+  await sendInvoice(asNasser, beforeReturn, {});
+  await reviewed(beforeReturn, 1_080_00);
+
+  // ---- «تم الصرف» as «دفعة مقدمة للمورد»: the hand trolleys, paid before supply on the supplier's terms.
+  const advance = await raise(o2, 'TL-8790', 900_00, -2, { unmatchedReason: 'شرط المورد في العرض: الدفع قبل التوريد' });
+  await sendInvoice(asNasser, advance, {});
+  await reviewed(advance, 900_00);
+  await pay(advance, money(900_00).totalHalalas, { advanceReason: 'شرط المورد في العرض: الدفع قبل التوريد' });
+
+  // ---- «مرفوضة»: an invoice for bags not yet supplied, refused by the Finance manager.
+  const early = await raise(o1, 'SB-1102', 1_600_00, 0, { unmatchedReason: 'المورد أرسل الفاتورة مع أمر الشراء' });
+  await sendInvoice(asNasser, early, {});
+  await finActOnCase(asShahad, 'fin_request', early, { action: 'start_review', values: {} });
+  await saveFigures(asShahad, 'fin_request', early, { lines: [{ expenseTypeCode: 'operational', taxCategory: 'standard', netHalalas: 1_600_00, vatHalalas: 240_00 }] } as never);
+  await finActOnCase(asShahad, 'fin_request', early, { action: 'submit_for_approval', values: {} });
+  await finActOnCase(asAziz, 'fin_request', early, { action: 'reject', reason: 'لا تُعتمد فاتورة قبل التوريد؛ تُرفع بعد الاستلام', values: {} });
+
+  return { invoices: await FinRequest.countDocuments({ 'purchaseRef.orderId': { $ne: null }, deletedAt: null }), evaluations: await PrcSupplierEvaluation.countDocuments() };
 }

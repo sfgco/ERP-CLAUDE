@@ -141,6 +141,12 @@ export const PRC_EVENT_AR: Record<string, string> = {
   return_recorded: 'إرجاع إلى المورد',
   receipt_confirmed: 'تأكيد القسم للاستلام',
   source_not_updated: 'لم تتحدث حالة الطلب في قسمه — يُحدَّث من الوارد',
+  // P4 [PRC §6; DECISIONS §31 Q13–Q16]
+  invoice_raised: 'إعداد فاتورة مورد للمالية',
+  invoice_sent: 'إرسال فاتورة المورد للمالية',
+  invoice_answered: 'استكمال فاتورة المورد',
+  invoice_linked: 'ربط طلب مالي بأمر الشراء',
+  supplier_evaluated: 'تقييم المورد',
   finance_reject: 'رفض المالية',
 };
 

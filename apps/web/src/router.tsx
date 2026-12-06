@@ -151,6 +151,7 @@ import { PrcSettingsPage } from './pages/procurement/SettingsPage';
 import { PrcSupplierPage, PrcSupplierRequestsPage, PrcSuppliersPage } from './pages/procurement/SuppliersPages';
 import { PrcToFinancePage } from './pages/procurement/ToFinancePage';
 import { PrcOrderPage, PrcSupplyPage } from './pages/procurement/SupplyPages';
+import { PrcInvoicesPage } from './pages/procurement/InvoicesPages';
 
 export const router = createBrowserRouter([
   {
@@ -367,6 +368,7 @@ export const router = createBrowserRouter([
               // P3 [PRC §5, §10.4]: supply follow-up and the order page (also opened by the requesting side).
               { path: '/procurement/supply', element: <PrcSupplyPage /> },
               { path: '/procurement/orders/:id', element: <PrcOrderPage /> },
+              { path: '/procurement/invoices', element: <PrcInvoicesPage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

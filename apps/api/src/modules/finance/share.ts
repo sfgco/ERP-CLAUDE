@@ -1,9 +1,11 @@
 import { Types } from 'mongoose';
 import { COLLECTION_STATE_AR } from '@eayni/shared';
-import { FinCase } from './cases.model';
+import { FinCase, FinCompletion } from './cases.model';
 import { syncCases } from './cases.service';
 import { ISSUED, Invoice } from './invoices.model';
 import { HR_SOURCES, PAID_EXPR } from './payments.service';
+import { FinPayment } from './payments.model';
+import { FinRequest } from './requests.model';
 
 /**
  * What Finance lets Customer Service see of a customer's invoices [CS §6.6 «آخر فاتورة وحالتها»; DECISIONS §27 Q3]:
@@ -88,4 +90,124 @@ export async function collectionForShare(invoiceIds: readonly unknown[]): Promis
   if (!ids.length) return new Map();
   const rows = await Invoice.find({ _id: { $in: ids }, deletedAt: null, ...ISSUED }).select('collectedHalalas remainingHalalas collectionState').lean();
   return new Map(rows.map((i) => [String(i._id), { collectedHalalas: i.collectedHalalas ?? 0, remainingHalalas: i.remainingHalalas ?? 0, stateAr: COLLECTION_STATE_AR[i.collectionState as keyof typeof COLLECTION_STATE_AR] ?? '' }]));
+}
+
+/**
+ * Procurement P4 [PRC §6, §10.5; DECISIONS §31 Q13–Q15]: the supplier invoices on purchase orders — what Procurement
+ * shows of each (Finance's state, the amounts, the payments and «دفعة مقدمة للمورد») and the open completion request.
+ * Model reads only; Procurement maps the state to PRC §6's words.
+ */
+export interface PurchaseInvoiceRow {
+  _id: string;
+  number: string;
+  orderId: string;
+  orderNumber: string;
+  sourceNumber: string;
+  state: string;
+  raised: boolean;
+  supplierName: string;
+  supplierInvoiceNumber: string;
+  invoiceDate: string | null;
+  dueDate: string | null;
+  totalHalalas: number;
+  receiptIds: string[];
+  notes: string;
+  unmatchedReason: string;
+  matchedAtSend: boolean | null;
+  differencesAtSend: string[];
+  sentAt: Date | null;
+  approvedHalalas: number | null;
+  paidHalalas: number;
+  invoiceAttachmentId: string | null;
+  completionAsk: string;
+  payments: { number: string; amountHalalas: number; paidAt: string; advanceReason: string; reversed: boolean }[];
+  createdAt: Date;
+}
+type PurchaseDoc = {
+  _id: unknown;
+  number: string;
+  state: string;
+  supplier?: { nameSnapshot?: string | null } | null;
+  supplierInvoiceNumber?: string | null;
+  invoiceDate?: string | null;
+  dueDate?: string | null;
+  claimed?: { totalHalalas?: number | null } | null;
+  attachments?: { attachmentId: unknown; kind: string }[];
+  sentAt?: Date | null;
+  createdAt: Date;
+  purchaseRef?: { orderId?: unknown; orderNumber?: string | null; sourceNumber?: string | null; raised?: boolean | null; receiptIds?: unknown[]; notes?: string | null; unmatchedReason?: string | null; matchedAtSend?: boolean | null; differencesAtSend?: string[] } | null;
+};
+async function purchaseRows(docs: PurchaseDoc[]): Promise<PurchaseInvoiceRow[]> {
+  if (!docs.length) return [];
+  const ids = docs.map((d) => String(d._id));
+  const [cases, pays, asks] = await Promise.all([
+    FinCase.find({ sourceType: 'fin_request', sourceId: { $in: ids } }).select('sourceId approvedHalalas paidHalalas').lean(),
+    FinPayment.find({ sourceType: 'fin_request', sourceId: { $in: ids } }).sort({ at: 1 }).lean(),
+    FinCompletion.find({ requestId: { $in: docs.map((d) => d._id) }, kind: 'request' }).sort({ at: -1 }).lean(),
+  ]);
+  const caseOf = new Map(cases.map((c) => [String(c.sourceId), c]));
+  const reversed = new Set(pays.filter((p) => p.kind === 'reversal').map((p) => String(p.reverses?.paymentId)));
+  const askOf = new Map<string, string>();
+  for (const a of asks) if (!askOf.has(String(a.requestId))) askOf.set(String(a.requestId), a.text ?? '');
+  return docs.map((d) => {
+    const c = caseOf.get(String(d._id));
+    const ref = d.purchaseRef ?? {};
+    return {
+      _id: String(d._id),
+      number: d.number,
+      orderId: String(ref.orderId ?? ''),
+      orderNumber: ref.orderNumber ?? '',
+      sourceNumber: ref.sourceNumber ?? '',
+      state: d.state,
+      raised: !!ref.raised,
+      supplierName: d.supplier?.nameSnapshot ?? '',
+      supplierInvoiceNumber: d.supplierInvoiceNumber ?? '',
+      invoiceDate: d.invoiceDate ?? null,
+      dueDate: d.dueDate ?? null,
+      totalHalalas: d.claimed?.totalHalalas ?? 0,
+      receiptIds: (ref.receiptIds ?? []).map(String),
+      notes: ref.notes ?? '',
+      unmatchedReason: ref.unmatchedReason ?? '',
+      matchedAtSend: typeof ref.matchedAtSend === 'boolean' ? ref.matchedAtSend : null,
+      differencesAtSend: ref.differencesAtSend ?? [],
+      sentAt: d.sentAt ?? null,
+      approvedHalalas: typeof c?.approvedHalalas === 'number' ? c.approvedHalalas : null,
+      paidHalalas: c?.paidHalalas ?? 0,
+      invoiceAttachmentId: (() => {
+        const a = (d.attachments ?? []).find((x) => x.kind === 'invoice');
+        return a ? String(a.attachmentId) : null;
+      })(),
+      completionAsk: d.state === 'needs_completion' ? (askOf.get(String(d._id)) ?? '') : '',
+      payments: pays
+        .filter((p) => p.kind === 'payment' && String(p.sourceId) === String(d._id))
+        .map((p) => ({ number: p.number, amountHalalas: p.amountHalalas, paidAt: p.paidAt, advanceReason: p.advance?.reason ?? '', reversed: reversed.has(String(p._id)) })),
+      createdAt: d.createdAt,
+    };
+  });
+}
+/** The invoices of these orders, raised by Procurement or linked to them. */
+export async function purchaseInvoicesOf(orderIds: readonly unknown[]): Promise<PurchaseInvoiceRow[]> {
+  if (!orderIds.length) return [];
+  const docs = await FinRequest.find({ 'purchaseRef.orderId': { $in: orderIds.map(String) }, deletedAt: null }).sort({ createdAt: 1 }).lean();
+  return purchaseRows(docs as unknown as PurchaseDoc[]);
+}
+/** «صفحة رفع الفواتير والمستندات للمالية» [PRC §10.5]: the invoices in some of Finance's states, newest first. */
+export async function purchaseInvoiceList(q: { states: string[]; search?: string; page: number; limit: number }): Promise<{ items: PurchaseInvoiceRow[]; total: number }> {
+  const f: Record<string, unknown> = { 'purchaseRef.orderId': { $ne: null }, deletedAt: null, state: { $in: q.states } };
+  const s = q.search?.trim();
+  if (s) f.$or = [{ number: s.toUpperCase() }, { 'purchaseRef.orderNumber': s.toUpperCase() }, { 'purchaseRef.sourceNumber': s.toUpperCase() }, { supplierInvoiceNumber: s }, { 'supplier.nameSnapshot': { $regex: s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') } }];
+  const [docs, total] = await Promise.all([
+    FinRequest.find(f)
+      .sort({ updatedAt: -1 })
+      .skip((q.page - 1) * q.limit)
+      .limit(q.limit)
+      .lean(),
+    FinRequest.countDocuments(f),
+  ]);
+  return { items: await purchaseRows(docs as unknown as PurchaseDoc[]), total };
+}
+/** Counts per Finance state of the invoices on purchase orders — the page's tabs. */
+export async function purchaseInvoiceCounts(): Promise<Map<string, number>> {
+  const rows = await FinRequest.aggregate<{ _id: string; n: number }>([{ $match: { 'purchaseRef.orderId': { $ne: null }, deletedAt: null } }, { $group: { _id: '$state', n: { $sum: 1 } } }]);
+  return new Map(rows.map((r) => [r._id, r.n]));
 }

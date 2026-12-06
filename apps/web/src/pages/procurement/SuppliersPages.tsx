@@ -157,7 +157,36 @@ export function PrcSupplierPage() {
           <Card title={t('prc.suppliers.facts')}>
             <Row label={t('prc.suppliers.quotes')}>{s.facts.quotes}</Row>
             <Row label={t('prc.suppliers.recommendedCount')}>{s.facts.recommended}</Row>
+            <Row label={t('prc.suppliers.orders')}>{s.facts.orders}</Row>
+            <Row label={t('prc.suppliers.receivedOrders')}>{s.facts.received}</Row>
+            <Row label={t('prc.suppliers.onTime')}>{s.facts.onTime}</Row>
+            <Row label={t('prc.suppliers.late')}>{s.facts.lateReceived + s.facts.lateOpen}</Row>
+            <Row label={t('prc.suppliers.withReturns')}>{s.facts.withReturns}</Row>
+            <Row label={t('prc.suppliers.withRejections')}>{s.facts.withRejections}</Row>
+            <Row label={t('prc.suppliers.deliveryDays')}>
+              {s.facts.avgQuotedDays ?? '—'} / {s.facts.avgActualDays ?? '—'}
+            </Row>
             <p className="mt-2 text-xs text-slate-500">{t('prc.suppliers.factsHint')}</p>
+          </Card>
+          <Card title={t('prc.suppliers.evaluations')}>
+            {!s.evaluations.length ? (
+              <p className="text-sm text-slate-500">{t('prc.suppliers.noEvaluations')}</p>
+            ) : (
+              <ul className="space-y-2 text-sm">
+                {s.evaluations.map((e) => (
+                  <li key={e.orderId} className="border-s-2 border-slate-200 ps-3">
+                    <Link to={`/procurement/orders/${e.orderId}`} className="font-mono text-brand-700 hover:underline" dir="ltr">
+                      {e.orderNumber}
+                    </Link>
+                    <div className="text-slate-700">{e.ratings.map((r) => `${r.criterion}: ${r.score}/5`).join(' · ')}</div>
+                    {e.note && <div className="text-slate-600">{e.note}</div>}
+                    {e.recommendStop && <Badge tone="red">{t('prc.suppliers.stopRecommended')}</Badge>}
+                    {e.recommendStop && <div className="text-xs text-slate-600">{e.stopReason}</div>}
+                    <div className="text-xs text-slate-500">{e.byName}</div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
         </div>
       </div>

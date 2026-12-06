@@ -40,3 +40,4 @@ export * from './schemas/financeRevenue';
 export * from './schemas/procurement';
 export * from './schemas/procurementQuotes';
 export * from './schemas/procurementOrders';
+export * from './schemas/procurementInvoices';

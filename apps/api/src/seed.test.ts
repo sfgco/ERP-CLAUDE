@@ -6,7 +6,7 @@ import { HrRequest } from './modules/hr/requests.model';
 import { Customer } from './modules/crm/model';
 import { Opportunity } from './modules/sales/model';
 import { MktCampaign, MktContentItem, MktPlan, MktProject } from './modules/marketing/model';
-import { MKT_PROJECT_STATES } from '@eayni/shared';
+import { MKT_PROJECT_STATES, PRC_INVOICE_OF_FIN } from '@eayni/shared';
 import { OpsContainer, OpsJob, OpsTeam, OpsVehicle, OpsVisit } from './modules/ops/model';
 import { Invoice } from './modules/finance/invoices.model';
 import { FinReceipt } from './modules/finance/receipts.model';
@@ -16,6 +16,9 @@ import { readyQueue } from './modules/finance/invoiceDrafts.service';
 import { PrcCase, PrcRequest } from './modules/procurement/model';
 import { PrcQuote, PrcRfq, PrcSupplierRequest } from './modules/procurement/quotes.model';
 import { PrcOrder, PrcOrderVersion, PrcReceipt } from './modules/procurement/orders.model';
+import { PrcSupplierEvaluation } from './modules/procurement/evaluations.model';
+import { FinRequest } from './modules/finance/requests.model';
+import { FinPayment } from './modules/finance/payments.model';
 import { User } from './core/auth/model';
 import { roleCodesOf } from './core/rbac/service';
 import type { AuthedRequest } from './core/http/context';
@@ -110,15 +113,18 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     // Finance, and «طلب إضافة مورد» pending — every Finance step taken through Finance's own inbox.
     // P3: orders in every supply state (one «متأخر»), a door refusal, confirmations, a return, an amendment, a
     // cancellation, and a container line waiting for the Operations desk.
+    // P4: two more orders received in full; supplier invoices in every PRC §6 state on Finance's own requests, one of them
+    // a department's invoice linked to its order, four sent with Procurement's reason for not matching, one paid as
+    // «دفعة مقدمة للمورد»; two ratings, one recommending that dealings stop.
     expect((await PrcRequest.distinct('state')).sort()).toEqual(['approved', 'at_finance', 'awaiting_supply', 'cancelled', 'draft', 'in_supply', 'needs_info', 'new', 'partially_received', 'received', 'rejected', 'under_review']);
     expect((await PrcCase.distinct('sourceType')).sort()).toEqual(['mkt_ticket', 'prc_request', 'sales_request']);
     expect(await PrcCase.countDocuments({ sourceType: 'prc_request', phase: 'review', buyerUserId: { $ne: null } })).toBe(3);
-    expect(await PrcCase.countDocuments({ sourceType: 'prc_request' })).toBe(22);
-    expect(await PrcCase.countDocuments({ sourceType: 'prc_request', 'recommendation.quoteId': { $ne: null } })).toBe(15);
-    expect(await PrcRequest.countDocuments({ 'finance.decision': 'approved' })).toBe(10);
+    expect(await PrcCase.countDocuments({ sourceType: 'prc_request' })).toBe(24);
+    expect(await PrcCase.countDocuments({ sourceType: 'prc_request', 'recommendation.quoteId': { $ne: null } })).toBe(17);
+    expect(await PrcRequest.countDocuments({ 'finance.decision': 'approved' })).toBe(12);
     expect(await PrcRequest.countDocuments({ 'finance.decision': 'rejected' })).toBe(1);
     expect(await PrcRequest.countDocuments({ state: 'needs_info', 'completion.askedBy': 'finance' })).toBe(1);
-    expect(await FinCase.countDocuments({ sourceType: 'prc_request' })).toBe(14);
+    expect(await FinCase.countDocuments({ sourceType: 'prc_request' })).toBe(16);
     expect(await PrcRfq.countDocuments({ 'sends.1': { $exists: true } })).toBe(1);
     expect(await PrcQuote.countDocuments({ supersedesId: { $ne: null } })).toBe(1);
     expect(await PrcSupplierRequest.countDocuments({ state: 'pending' })).toBe(1);
@@ -130,7 +136,15 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect(await PrcReceipt.countDocuments({ kind: 'return' })).toBe(1);
     expect(await PrcReceipt.countDocuments({ 'confirmation.at': { $ne: null } })).toBe(2);
     expect(await PrcReceipt.countDocuments({ 'lines.rejected': { $gt: 0 } })).toBe(1);
-    const prc = { requests: await PrcRequest.countDocuments(), cases: await PrcCase.countDocuments(), quotes: await PrcQuote.countDocuments(), rfqs: await PrcRfq.countDocuments(), orders: await PrcOrder.countDocuments(), receipts: await PrcReceipt.countDocuments() };
+    const prcInvoices = await FinRequest.find({ 'purchaseRef.orderId': { $ne: null }, deletedAt: null }).lean();
+    expect(prcInvoices.map((d) => PRC_INVOICE_OF_FIN[d.state]).sort()).toEqual(['approved', 'needs_completion', 'new', 'paid', 'paid', 'rejected', 'under_review']);
+    expect(prcInvoices.filter((d) => d.purchaseRef?.raised === false)).toHaveLength(1);
+    expect(prcInvoices.filter((d) => d.purchaseRef?.matchedAtSend === false && d.purchaseRef?.unmatchedReason)).toHaveLength(4);
+    expect(await FinPayment.countDocuments({ kind: 'payment', 'advance.reason': { $nin: [null, ''] } })).toBe(1);
+    expect(await FinCase.countDocuments({ sourceType: 'fin_request', flags: 'supplier_advance' })).toBe(1);
+    expect(await PrcSupplierEvaluation.countDocuments()).toBe(2);
+    expect(await PrcSupplierEvaluation.countDocuments({ recommendStop: true })).toBe(1);
+    const prc = { requests: await PrcRequest.countDocuments(), cases: await PrcCase.countDocuments(), quotes: await PrcQuote.countDocuments(), rfqs: await PrcRfq.countDocuments(), orders: await PrcOrder.countDocuments(), receipts: await PrcReceipt.countDocuments(), invoices: await FinRequest.countDocuments({ 'purchaseRef.orderId': { $ne: null } }), evaluations: await PrcSupplierEvaluation.countDocuments() };
 
     // Idempotent: a second run against the seeded database keeps every count.
     const again = await seed();
@@ -143,6 +157,6 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect({ jobs: await OpsJob.countDocuments(), teams: await OpsTeam.countDocuments(), visits: await OpsVisit.countDocuments(), containers: await OpsContainer.countDocuments() }).toEqual(ops);
     expect(await Invoice.countDocuments()).toBe(invoices);
     expect(await FinReceipt.countDocuments()).toBe(receipts);
-    expect({ requests: await PrcRequest.countDocuments(), cases: await PrcCase.countDocuments(), quotes: await PrcQuote.countDocuments(), rfqs: await PrcRfq.countDocuments(), orders: await PrcOrder.countDocuments(), receipts: await PrcReceipt.countDocuments() }).toEqual(prc);
+    expect({ requests: await PrcRequest.countDocuments(), cases: await PrcCase.countDocuments(), quotes: await PrcQuote.countDocuments(), rfqs: await PrcRfq.countDocuments(), orders: await PrcOrder.countDocuments(), receipts: await PrcReceipt.countDocuments(), invoices: await FinRequest.countDocuments({ 'purchaseRef.orderId': { $ne: null } }), evaluations: await PrcSupplierEvaluation.countDocuments() }).toEqual(prc);
   }, 180_000);
 });

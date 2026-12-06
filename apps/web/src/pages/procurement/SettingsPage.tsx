@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { PrcRequestType } from '@eayni/shared';
 import { get, put } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Spinner } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { sar, type PrcSettingRow, type PrcSettings } from './_data';
 import { MoneyInput } from '../finance/_ui';
@@ -31,6 +31,7 @@ export function PrcSettingsPage() {
         <TargetsCard row={row('procurement.stageTargetDays')} stages={s.targetStages} canEdit={s.canEdit} />
         <QuoteRulesCard row={row('procurement.quoteRules')} ceiling={row('procurement.directPurchaseCeilingHalalas')} canEdit={s.canEdit} />
         <SupplyCard rows={[row('procurement.deliveryAlertDays'), row('procurement.quoteExpiryAlertDays'), row('procurement.receiptTolerancePercent')]} buyer={row('procurement.buyerMayReceive')} canEdit={s.canEdit} />
+        <InvoicingCard rows={[row('procurement.matchToleranceHalalas'), row('procurement.orderRequiredAboveHalalas')]} criteria={row('procurement.evaluationCriteria')} canEdit={s.canEdit} />
       </div>
     </>
   );
@@ -287,5 +288,48 @@ function BuyerSetting({ row, canEdit }: { row: PrcSettingRow; canEdit: boolean }
         </div>
       )}
     </div>
+  );
+}
+
+/** P4 [DECISIONS §31 Q13, Q16, Q24]: the match tolerance and the order-required amount (empty), and the criteria list. */
+function InvoicingCard({ rows, criteria, canEdit }: { rows: PrcSettingRow[]; criteria: PrcSettingRow; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const [text, setText] = useState(((criteria.value as string[]) ?? []).join('\n'));
+  const save = useSave(criteria.key);
+  return (
+    <Card title={t('prc.settings.invoicing')}>
+      <div className="space-y-3">
+        {rows.map((r) => (
+          <NumberSetting key={r.key} row={r} canEdit={canEdit} />
+        ))}
+        <div>
+          <div className="mb-1 text-sm font-medium text-slate-700">
+            <Head row={criteria} />
+          </div>
+          {criteria.descriptionAr && <p className="mb-2 text-xs text-slate-500">{criteria.descriptionAr}</p>}
+          <Field label={t('prc.settings.criteria')} hint={t('prc.settings.criteriaHint')}>
+            <Textarea rows={4} value={text} disabled={!canEdit} onChange={(e) => setText(e.target.value)} />
+          </Field>
+          {save.isError && <Alert kind="error">{errorMessage(save.error)}</Alert>}
+          {canEdit && (
+            <div className="mt-2 flex justify-end">
+              <Button
+                loading={save.isPending}
+                onClick={() =>
+                  save.mutate(
+                    text
+                      .split('\n')
+                      .map((x) => x.trim())
+                      .filter(Boolean),
+                  )
+                }
+              >
+                {t('actions.save')}
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+    </Card>
   );
 }

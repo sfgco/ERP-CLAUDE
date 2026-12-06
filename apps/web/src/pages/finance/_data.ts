@@ -366,6 +366,7 @@ export interface FinPaymentRow {
   proofAttachmentId: string | null;
   note: string;
   adopted: boolean;
+  advanceReason: string;
   reverses: { number: string; reason: string } | null;
   reversedBy: string | null;
   byName: string;
@@ -381,6 +382,8 @@ export interface FinLedger {
   payBlockedAr: string;
   payingAccounts: { code: string; labelAr: string }[];
   proofRequired: boolean;
+  /** P4 [DECISIONS §31 Q13]: nothing accepted on the purchase order yet — the payment is «دفعة مقدمة للمورد». */
+  advanceRequired: boolean;
 }
 /** One row of «سجل المصروفات» and of «المستحقات»: an approved payable file. */
 export interface FinMoneyRow {

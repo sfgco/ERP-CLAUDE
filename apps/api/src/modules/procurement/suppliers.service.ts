@@ -25,6 +25,7 @@ import { OID, prcReach, procurementUserIds } from './access';
 import { PrcCase } from './model';
 import { PrcQuote, PrcSupplierProfile, PrcSupplierRequest } from './quotes.model';
 import { resolveSuppliers } from './resolve';
+import { supplierFacts } from './evaluations.service';
 
 /**
  * «الموردون» seen from Procurement [PRC §3; docs/PRC_PLAN.md §3.8; DECISIONS §31 Q8, §29 Q9]. A supplier is a party of
@@ -135,8 +136,11 @@ export async function getSupplier(req: AuthedRequest, partyId: string) {
         at: q.at,
       };
     }),
-    // Computed facts (Q16): no score, ranking or block. Orders, deliveries and returns join with P3.
-    facts: { quotes: mine.length, recommended: mine.filter((q) => files.some((c) => String(c.recommendation?.quoteId ?? '') === String(q._id))).length },
+    // Computed facts (Q16): no score, ranking or block — quotes, then orders, deliveries and returns (P4), and the ratings.
+    ...(await (async () => {
+      const x = await supplierFacts(p._id);
+      return { facts: { quotes: mine.length, recommended: mine.filter((q) => files.some((c) => String(c.recommendation?.quoteId ?? '') === String(q._id))).length, ...x.facts }, evaluations: x.evaluations };
+    })()),
     can: { editProfile: r.staff },
   };
 }

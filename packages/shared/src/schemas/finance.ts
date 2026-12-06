@@ -302,7 +302,7 @@ export type FinCaseKind = (typeof FIN_CASE_KINDS)[number];
 export const FIN_CASE_KIND_AR: Record<FinCaseKind, string> = { payable: 'اعتماد وسداد', approval_only: 'اعتماد فقط' };
 
 /** What the reviewer is told about a file; computed by the server, never typed. */
-export const FIN_CASE_FLAGS = ['authority_unset', 'supplier_proposed', 'figures_differ', 'vat_on_unregistered_supplier', 'after_cutoff', 'duplicate_amount', 'review_late', 'from_custody'] as const;
+export const FIN_CASE_FLAGS = ['authority_unset', 'supplier_proposed', 'figures_differ', 'vat_on_unregistered_supplier', 'after_cutoff', 'duplicate_amount', 'review_late', 'from_custody', 'no_purchase_order', 'purchase_unmatched', 'supplier_advance'] as const;
 export type FinCaseFlag = (typeof FIN_CASE_FLAGS)[number];
 export const FIN_CASE_FLAG_AR: Record<FinCaseFlag, string> = {
   authority_unset: 'حدود الاعتماد غير محددة',
@@ -313,6 +313,10 @@ export const FIN_CASE_FLAG_AR: Record<FinCaseFlag, string> = {
   duplicate_amount: 'المورد نفسه والمبلغ نفسه',
   review_late: 'تجاوز مدة المراجعة',
   from_custody: 'تُسدَّد من العهدة',
+  // Procurement P4 [PRC §6; DECISIONS §31 Q13, Q24]
+  no_purchase_order: 'بدون أمر شراء',
+  purchase_unmatched: 'غير مطابق لأمر الشراء',
+  supplier_advance: 'دفعة مقدمة للمورد',
 };
 
 /** A Finance step a source offers to the caller: `review` (return for completion…), `decision`, `payment`. */
@@ -425,6 +429,8 @@ export const finPaymentInputSchema = z
     payingAccountCode: code.optional(),
     proofAttachmentId: objectIdSchema.optional(),
     note: text(1000).optional(),
+    /** P4 «دفعة مقدمة للمورد» [DECISIONS §31 Q13]: why a supplier is paid before anything was accepted on its order. */
+    advanceReason: text(1000).optional(),
   })
   .strict();
 export type FinPaymentInput = z.infer<typeof finPaymentInputSchema>;

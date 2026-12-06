@@ -1,3 +1,4 @@
+import { DEFAULT_PRC_EVALUATION_CRITERIA } from './schemas/procurementInvoices';
 import { z } from 'zod';
 import { sellerProfileSchema, type SellerProfile } from './schemas/financeRevenue';
 import { DEFAULT_HR_REQUEST_ROUTES, hrRequestRoutesSchema } from './schemas/hrRequests';
@@ -1270,6 +1271,34 @@ export const SETTING_DEFINITIONS = {
     group: 'procurement',
     schema: z.boolean(),
     default: true,
+    provisional: true,
+  }),
+  // P4 [PRC §6; DECISIONS §31 Q13, Q16, Q24]
+  'procurement.matchToleranceHalalas': def({
+    key: 'procurement.matchToleranceHalalas',
+    labelAr: 'فرق المطابقة المسموح (هللة)',
+    descriptionAr: 'فارغ = مطابقة تامة بين قيمة الفواتير وقيمة المقبول (DECISIONS §31 Q13)',
+    group: 'procurement',
+    schema: z.number().int().min(0).nullable(),
+    default: null as number | null,
+    provisional: true,
+  }),
+  'procurement.orderRequiredAboveHalalas': def({
+    key: 'procurement.orderRequiredAboveHalalas',
+    labelAr: 'فاتورة مورد فوق هذه القيمة بلا أمر شراء تُعلَّم للمالية (هللة)',
+    descriptionAr: 'فارغ حتى يحدده المالك: لا تُعلَّم فاتورة (DECISIONS §31 Q24)',
+    group: 'procurement',
+    schema: z.number().int().min(1).nullable(),
+    default: null as number | null,
+    provisional: true,
+  }),
+  'procurement.evaluationCriteria': def({
+    key: 'procurement.evaluationCriteria',
+    labelAr: 'معايير تقييم المورد',
+    descriptionAr: 'تقييم اختياري من 1 إلى 5 لكل معيار بعد اكتمال الأمر؛ لا درجة كلية ولا ترتيب ولا إيقاف تلقائي (DECISIONS §31 Q16)',
+    group: 'procurement',
+    schema: z.array(z.string().trim().min(1).max(80)).max(20),
+    default: DEFAULT_PRC_EVALUATION_CRITERIA,
     provisional: true,
   }),
   'general.organizationNameAr': def({

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { PrcActionDescriptor, PrcPhase, PrcPriority, PrcRequestState, PrcRequestType, PrcSourceType, PrcSupplyState } from '@eayni/shared';
+import type { PrcActionDescriptor, PrcInvoiceState, PrcInvoiceView, PrcPhase, PrcPriority, PrcRequestState, PrcRequestType, PrcSourceType, PrcSupplyState } from '@eayni/shared';
 import { get } from '@/lib/api';
 
 /** Shapes the Procurement API answers with [PRC §2–§4, §9, §10.1]; the server decides what each role receives. */
@@ -129,7 +129,10 @@ export interface PrcSettingRow {
     | 'procurement.deliveryAlertDays'
     | 'procurement.quoteExpiryAlertDays'
     | 'procurement.receiptTolerancePercent'
-    | 'procurement.buyerMayReceive';
+    | 'procurement.buyerMayReceive'
+    | 'procurement.matchToleranceHalalas'
+    | 'procurement.orderRequiredAboveHalalas'
+    | 'procurement.evaluationCriteria';
   labelAr: string;
   descriptionAr: string;
   value: unknown;
@@ -261,8 +264,19 @@ export interface PrcSupplierFull {
   party: { _id: string; legalNameAr: string; legalNameEn?: string; crNumber?: string; vatNumber?: string; nationalAddress?: string; status: string };
   profile: { supplies: { code: string; nameAr: string }[]; contacts: PrcSupplierContact[]; deliveryNotes: string; paymentNotes: string; updatedAt: string | null };
   quotes: { _id: string; sourceType: string; sourceId: string; number: string; title: string; totalHalalas: number | null; deliveryDays: number | null; validUntil: string | null; recommended: boolean; at: string }[];
-  facts: { quotes: number; recommended: number };
+  facts: { quotes: number; recommended: number; orders: number; received: number; onTime: number; lateReceived: number; lateOpen: number; withReturns: number; withRejections: number; avgQuotedDays: number | null; avgActualDays: number | null; evaluated: number; stopRecommendations: number };
+  evaluations: PrcEvaluationRow[];
   can: { editProfile: boolean };
+}
+export interface PrcEvaluationRow {
+  orderId: string;
+  orderNumber: string;
+  ratings: { criterion: string; score: number }[];
+  note: string;
+  recommendStop: boolean;
+  stopReason: string;
+  byName: string;
+  at: string;
 }
 export interface PrcSupplierRequestRow {
   _id: string;
@@ -370,6 +384,61 @@ export interface PrcOrderDraft {
   order: { _id: string; number: string } | null;
   can: boolean;
 }
+// ---- P4: supplier invoices to Finance, the match and the evaluation [PRC §3, §6, §10.5] ---------------------------
+export interface PrcInvoiceCard {
+  _id: string;
+  number: string;
+  orderId: string;
+  orderNumber: string;
+  sourceNumber: string;
+  state: string;
+  prcState: PrcInvoiceState;
+  prcStateAr: string;
+  raised: boolean;
+  supplierName: string;
+  supplierInvoiceNumber: string;
+  invoiceDate: string | null;
+  dueDate: string | null;
+  totalHalalas: number;
+  receiptSeqs: number[];
+  notes: string;
+  unmatchedReason: string;
+  matchedAtSend: boolean | null;
+  differencesAtSend: string[];
+  sentAt: string | null;
+  approvedHalalas: number | null;
+  paidHalalas: number;
+  payments: { number: string; amountHalalas: number; paidAt: string; advanceReason: string; advanceAr: string; reversed: boolean }[];
+  completionAsk: string;
+  invoiceAttachmentId: string | null;
+  link: string;
+}
+export interface PrcInvoiceList {
+  tabs: { view: PrcInvoiceView; labelAr: string; count: number }[];
+  view: PrcInvoiceView;
+  orders: (PrcOrderCard & { acceptedHalalas: number; invoicedHalalas: number })[];
+  invoices: PrcInvoiceCard[];
+  total: number;
+}
+export interface PrcInvoicing {
+  order: PrcOrderCard;
+  partyId: string;
+  match: { matched: boolean; differences: string[]; orderedHalalas: number; acceptedHalalas: number; invoicedHalalas: number; anyAccepted: boolean; labelAr: string; toleranceHalalas: number };
+  receipts: { _id: string; seq: number; day: string; invoiced: boolean }[];
+  invoices: PrcInvoiceCard[];
+  advance: { labelAr: string; paidHalalas: number; acceptedHalalas: number; covered: boolean; uncoveredHalalas: number } | null;
+  evaluation: { criteria: string[]; done: { ratings: { criterion: string; score: number }[]; note: string; recommendStop: boolean; stopReason: string; byName: string; at: string } | null; can: boolean };
+  can: { raise: boolean; link: boolean; send: boolean; answer: boolean; remove: boolean };
+}
+export const INVOICE_TONE: Record<PrcInvoiceState, 'slate' | 'green' | 'red' | 'amber' | 'blue' | 'brand'> = {
+  new: 'slate',
+  under_review: 'blue',
+  needs_completion: 'amber',
+  approved: 'brand',
+  rejected: 'red',
+  paid: 'green',
+  cancelled: 'slate',
+};
 export const SUPPLY_TONE: Record<PrcSupplyState, 'slate' | 'green' | 'red' | 'amber' | 'blue' | 'brand'> = {
   awaiting_supply: 'amber',
   in_supply: 'blue',
