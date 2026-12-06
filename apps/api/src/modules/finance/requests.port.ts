@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { FIN_REQUEST_STATE_AR, PRC_ADVANCE_AR, PRC_MATCH_AR, type FinActionDescriptor, type FinRequestState } from '@eayni/shared';
+import { FIN_REQUEST_STATE_AR, PRC_ADVANCE_AR, type FinActionDescriptor, type FinRequestState } from '@eayni/shared';
 import { getSetting } from '../../core/settings/service';
 import { purchaseFactsFor } from '../procurement/share';
 import { FinPayment } from './payments.model';
@@ -120,15 +120,18 @@ export const finRequestPort: FinSourcePort = {
 async function purchaseFacts(d: Doc, show: (labelAr: string, v: unknown) => void) {
   const ref = d.purchaseRef;
   if (!ref?.orderId) return null;
-  const live = await FinRequest.find({ 'purchaseRef.orderId': ref.orderId, deletedAt: null, state: { $nin: ['cancelled', 'rejected'] } }).select('claimed.totalHalalas').lean();
-  const invoiced = live.reduce((s, x) => s + (x.claimed?.totalHalalas ?? 0), 0);
-  const pf = await purchaseFactsFor(ref.orderId, invoiced);
+  const live = await FinRequest.find({ 'purchaseRef.orderId': ref.orderId, deletedAt: null, state: { $nin: ['cancelled', 'rejected'] } }).select('number claimed purchaseRef.receiptIds').lean();
+  const pf = await purchaseFactsFor(
+    ref.orderId,
+    live.map((x) => ({ number: x.number, totalHalalas: x.claimed?.totalHalalas ?? 0, receiptIds: (x.purchaseRef?.receiptIds ?? []).map(String), vatRateBp: typeof x.claimed?.vatRateBp === 'number' ? x.claimed.vatRateBp : null })),
+  );
   if (!pf) return null;
   const chosen = new Set((ref.receiptIds ?? []).map(String));
   const receipts = pf.receipts.filter((r) => chosen.has(r._id));
   show('أمر الشراء', `${pf.number} — ${pf.sourceNumber}`);
   show('مصدر الفاتورة', ref.raised ? 'رفعتها المشتريات من أمر الشراء' : 'رفعها القسم ورُبطت بأمر الشراء');
-  show('المطابقة', pf.match.matched ? PRC_MATCH_AR.matched : `${PRC_MATCH_AR.unmatched} — ${pf.match.differences.join('؛ ')}`);
+  // The owner's walk point 1: the same words as Procurement's — «مطابق للمستلم — أمر الشراء مفتوح» on a partial delivery.
+  show('المطابقة', pf.match.state === 'unmatched' ? `${pf.match.labelAr} — ${pf.match.differences.join('؛ ')}` : pf.match.labelAr);
   show('قيمة أمر الشراء', sar(pf.match.orderedHalalas));
   show('قيمة المقبول من الأمر', sar(pf.match.acceptedHalalas));
   show('قيمة فواتير الأمر', sar(pf.match.invoicedHalalas));
@@ -146,6 +149,6 @@ async function purchaseFacts(d: Doc, show: (labelAr: string, v: unknown) => void
   if (!pf.match.anyAccepted) show('قبل السداد', 'لا استلام مقبول على الأمر بعد: السداد «دفعة مقدمة للمورد» مع السبب');
   return {
     files: receipts.flatMap((r) => r.documentAttachmentIds.map((a) => ({ attachmentId: a, labelAr: `محضر الاستلام #${r.seq}` }))),
-    extra: { orderId: String(ref.orderId), orderNumber: pf.number, matched: pf.match.matched, differences: pf.match.differences, anyAccepted: pf.match.anyAccepted, advanceHalalas },
+    extra: { orderId: String(ref.orderId), orderNumber: pf.number, matched: pf.match.matched, matchState: pf.match.state, differences: pf.match.differences, anyAccepted: pf.match.anyAccepted, advanceHalalas },
   };
 }

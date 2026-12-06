@@ -139,7 +139,9 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     const prcInvoices = await FinRequest.find({ 'purchaseRef.orderId': { $ne: null }, deletedAt: null }).lean();
     expect(prcInvoices.map((d) => PRC_INVOICE_OF_FIN[d.state]).sort()).toEqual(['approved', 'needs_completion', 'new', 'paid', 'paid', 'rejected', 'under_review']);
     expect(prcInvoices.filter((d) => d.purchaseRef?.raised === false)).toHaveLength(1);
-    expect(prcInvoices.filter((d) => d.purchaseRef?.matchedAtSend === false && d.purchaseRef?.unmatchedReason)).toHaveLength(4);
+    expect(prcInvoices.filter((d) => d.purchaseRef?.matchedAtSend === false && d.purchaseRef?.unmatchedReason)).toHaveLength(3);
+    // The gloves: a partial delivery invoiced exactly — «مطابق للمستلم — أمر الشراء مفتوح», no reason (owner's walk point 1).
+    expect(prcInvoices.filter((d) => d.purchaseRef?.matchStateAtSend === 'matched_open' && !d.purchaseRef?.unmatchedReason)).toHaveLength(1);
     expect(await FinPayment.countDocuments({ kind: 'payment', 'advance.reason': { $nin: [null, ''] } })).toBe(1);
     expect(await FinCase.countDocuments({ sourceType: 'fin_request', flags: 'supplier_advance' })).toBe(1);
     expect(await PrcSupplierEvaluation.countDocuments()).toBe(2);

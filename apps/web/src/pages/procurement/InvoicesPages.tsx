@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { PRC_INVOICE_VIEWS, type PrcInvoiceView } from '@eayni/shared';
+import { PRC_INVOICE_VIEWS, type PrcInvoiceView, type PrcMatchState } from '@eayni/shared';
 import { del, get, post } from '@/lib/api';
 import { riyadhToday } from '@/lib/dates';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
@@ -13,6 +13,9 @@ import { MoneyInput } from '../finance/_ui';
 import { conflictOf } from '../finance/_data';
 import { INVOICE_TONE, SUPPLY_TONE, query, sar, type PrcInvoiceCard, type PrcInvoiceList, type PrcInvoicing } from './_data';
 import { Attachments, FilesInput, Row, type Picked } from './_ui';
+
+/** The owner's walk point 1: a partial delivery invoiced exactly is «مطابق للمستلم — أمر الشراء مفتوح», not a warning. */
+const MATCH_TONE: Record<PrcMatchState, 'green' | 'blue' | 'amber' | 'slate'> = { matched: 'green', matched_open: 'blue', unmatched: 'amber', none: 'slate' };
 
 /**
  * «صفحة رفع الفواتير والمستندات للمالية» [PRC §6, §10.5; DECISIONS §31 Q13–Q16]: orders holding accepted goods not yet
@@ -115,6 +118,7 @@ function InvoiceBadges({ i }: { i: PrcInvoiceCard }) {
     <span className="flex flex-wrap gap-1">
       <Badge tone={INVOICE_TONE[i.prcState]}>{i.prcStateAr}</Badge>
       {i.matchedAtSend === false && <Badge tone="amber">{t('prc.invoices.unmatched')}</Badge>}
+      {i.matchStateAtSend === 'matched_open' && <Badge tone="blue">{i.matchAtSendAr}</Badge>}
       {i.payments.some((p) => p.advanceAr && !p.reversed) && <Badge tone="blue">{i.payments.find((p) => p.advanceAr)!.advanceAr}</Badge>}
       {!i.raised && <Badge>{t('prc.invoices.linked')}</Badge>}
     </span>
@@ -138,7 +142,7 @@ export function OrderInvoicesCard({ orderId }: { orderId: string }) {
       <Card title={t('prc.invoices.cardTitle')}>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-slate-600">{t('prc.invoices.match')}</span>
-          <Badge tone={x.match.matched ? 'green' : 'amber'}>{x.match.labelAr}</Badge>
+          <Badge tone={MATCH_TONE[x.match.state]}>{x.match.labelAr}</Badge>
         </div>
         <div className="mt-2 grid gap-x-6 sm:grid-cols-3">
           <Row label={t('prc.invoices.ordered')}>{sar(x.match.orderedHalalas)}</Row>
@@ -380,7 +384,7 @@ function SendDialog({ x, i, onClose }: { x: PrcInvoicing; i: PrcInvoiceCard; onC
       >
         <p className="text-sm text-slate-600">{t('prc.invoices.sendHint')}</p>
         <Row label={t('prc.invoices.match')}>
-          <Badge tone={x.match.matched ? 'green' : 'amber'}>{x.match.labelAr}</Badge>
+          <Badge tone={MATCH_TONE[x.match.state]}>{x.match.labelAr}</Badge>
         </Row>
         {!x.match.matched && (
           <Field label={t('prc.invoices.unmatchedReason')} required error={errors.unmatchedReason}>

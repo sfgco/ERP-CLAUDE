@@ -56,7 +56,13 @@ export const prcInvoiceListQuerySchema = paginationSchema.extend({
 export type PrcInvoiceListQuery = z.infer<typeof prcInvoiceListQuerySchema>;
 
 /** The match result (plan §7.5): «مطابق» or «غير مطابق» with each difference named. */
-export const PRC_MATCH_AR = { matched: 'مطابق', unmatched: 'غير مطابق' } as const;
+/**
+ * The match's four words (the owner's walk 2026-12-06, point 1): «مطابق للمستلم — أمر الشراء مفتوح» when the invoices
+ * equal what was accepted on an order still partly received — no reason asked; «غير مطابق» (a reason required) when
+ * invoices exceed the accepted value, prices differ from the order, or returned quantities are invoiced.
+ */
+export const PRC_MATCH_AR = { matched: 'مطابق', matched_open: 'مطابق للمستلم — أمر الشراء مفتوح', unmatched: 'غير مطابق', none: 'لا فاتورة على الأمر بعد' } as const;
+export type PrcMatchState = keyof typeof PRC_MATCH_AR;
 export const PRC_ADVANCE_AR = 'دفعة مقدمة للمورد';
 
 /**

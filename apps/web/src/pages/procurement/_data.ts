@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { PrcActionDescriptor, PrcInvoiceState, PrcInvoiceView, PrcPhase, PrcPriority, PrcRequestState, PrcRequestType, PrcSourceType, PrcSupplyState } from '@eayni/shared';
+import type { PrcActionDescriptor, PrcInvoiceState, PrcInvoiceView, PrcMatchState, PrcPhase, PrcPriority, PrcRequestState, PrcRequestType, PrcSourceType, PrcSupplyState } from '@eayni/shared';
 import { get } from '@/lib/api';
 
 /** Shapes the Procurement API answers with [PRC §2–§4, §9, §10.1]; the server decides what each role receives. */
@@ -404,6 +404,8 @@ export interface PrcInvoiceCard {
   notes: string;
   unmatchedReason: string;
   matchedAtSend: boolean | null;
+  matchStateAtSend: PrcMatchState | null;
+  matchAtSendAr: string;
   differencesAtSend: string[];
   sentAt: string | null;
   approvedHalalas: number | null;
@@ -423,7 +425,7 @@ export interface PrcInvoiceList {
 export interface PrcInvoicing {
   order: PrcOrderCard;
   partyId: string;
-  match: { matched: boolean; differences: string[]; orderedHalalas: number; acceptedHalalas: number; invoicedHalalas: number; anyAccepted: boolean; labelAr: string; toleranceHalalas: number };
+  match: { state: PrcMatchState; matched: boolean; differences: string[]; orderedHalalas: number; acceptedHalalas: number; invoicedHalalas: number; anyAccepted: boolean; labelAr: string; toleranceHalalas: number };
   receipts: { _id: string; seq: number; day: string; invoiced: boolean }[];
   invoices: PrcInvoiceCard[];
   advance: { labelAr: string; paidHalalas: number; acceptedHalalas: number; covered: boolean; uncoveredHalalas: number } | null;
