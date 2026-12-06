@@ -4,7 +4,7 @@ Rule: nothing is dropped silently. A row that is not built yet names its slice o
 
 Status legend: ✅ built · 🟡 built in part, the row says what is missing · 🔜 planned slice · ⏸ waits for an owner answer or another module.
 
-**Skeleton written 2026-12-06 before any code.** The Implementation and Test columns are filled by the slice that builds the row. Several §7.1 rows are already served by the portal ticket addressed to «التقنية» (DECISIONS §8, §16 — plan §2); they stay 🔜 until this module takes them over and tests them from IT's side.
+**Status 2026-12-06 after it5:** every row is built (✅) on `it-it1` → `it-it5`; the walk is `docs/IT.md`; the owner's values (target times, warranty, preventive, renewal, backup and review days, KPI targets) are empty settings, so nothing is late, due or missed on them (DECISIONS §32). Skeleton written 2026-12-06 before any code. The Implementation and Test columns are filled by the slice that builds the row. Several §7.1 rows are already served by the portal ticket addressed to «التقنية» (DECISIONS §8, §16 — plan §2); they stay 🔜 until this module takes them over and tests them from IT's side.
 
 ## §7.1 متطلبات الطلب
 
@@ -130,7 +130,7 @@ The PDF repeats the twelve fields of §7.2 a second time with two small differen
 | EP §9, DECISIONS §8, §16 | التذكرة الموجهة إلى «التقنية» هي طلب التقنية نفسه — بلا رقم ثانٍ | منفذ التذاكر `tickets/itPort.ts`؛ الإجراءات انتقالات التذكرة نفسها | `it-it1.test.ts` | ✅ it1 |
 | CS §6.7, DECISIONS §27 | الإحالة من خدمة العملاء إلى «التقنية» | منفذ الإحالات `cs/itPort.ts` (استلام، بدء، استفسار، نتيجة، إعادة)؛ الإغلاق لخدمة العملاء | `it-it1.test.ts` | ✅ it1 |
 | HR §3.10.6, DECISIONS §22 | خطوة التقنية في إنهاء الخدمة «إغلاق الحسابات والصلاحيات» | منفذ إنهاء الخدمة `hr/itPort.ts` + قائمة إغلاق الحسابات على ملف التقنية؛ «أُرجعت الأجهزة» محسوبة من الأجهزة التي ما زالت لدى الموظف (Q31)؛ التأكيد عبر `confirmItClosure` | `it-it1.test.ts`، `it-it2.test.ts` | ✅ it1 · it2 |
-| HR §3.3, DECISIONS §11.8 | العهد: الجهاز في سجل التقنية، ومن يحمله في سجل العهد | صف العهدة بـ`assetId`؛ إرجاع الموارد البشرية للعهدة يكتب حركة الاسترداد في سجل التقنية؛ الموظف يرى الجهاز في قائمة عهده | `it-it2.test.ts` | ✅ it2 |
+| HR §3.3, DECISIONS §11.8 | العهد: الجهاز في سجل التقنية، ومن يحمله في سجل العهد | صف العهدة بـ`assetId`؛ إرجاع الموارد البشرية للعهدة يكتب حركة الاسترداد في سجل التقنية؛ يُبلَّغ الموظف، ويقرأ قائمة عهده من واجهة الموارد البشرية (`/hr/employees/:id/custody`) — لا تبويب عهد في ملفه بالبوابة، وتلك شاشة الموارد البشرية والبوابة لا التقنية | `it-it2.test.ts` | ✅ it2 |
 | PRC §5, DECISIONS §31 | الأجهزة المستلمة عبر المشتريات تدخل سجل الأصول | «أجهزة مستلمة بانتظار التسجيل» من محاضر استلام المشتريات (للقراءة — `procurement/itShare.ts`)، جهاز لكل وحدة بلا تجاوز للمقبول؛ البند الذي ليس جهازاً تقنياً يُستبعد بسببه (مؤقت) | `it-it2.test.ts` | ✅ it2 |
 | FIN §8, PRC §3 | مورّدو التقنية هم أطراف الموردين نفسها | العقد يشير إلى `partyId` بدور «مورد»؛ لا سجل موردين في التقنية | `it-it3.test.ts` | ✅ it3 |
 | FIN §3, §11, §12 | مصروفات التقنية طلبات مالية مربوطة بالعقد أو الاشتراك أو المشروع؛ لا اعتماد مالي في التقنية | نوعا الربط `it_contract` و`it_subscription` في طلب المالية (يُحلّان برقم التقنية لمن يصل إليه)؛ الصرف من `spentFacts` للقراءة، ونوع الربط `it_project` للمشروع | `it-it3.test.ts`، `it-it4.test.ts` | ✅ it3·it4 |
