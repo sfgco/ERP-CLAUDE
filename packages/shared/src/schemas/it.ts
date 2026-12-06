@@ -7,6 +7,27 @@ import { objectIdSchema } from './common';
  * and the IT step of an end of service — each kept by its own module and reached through a port (Q1).
  */
 
+// ---- Required values say what is missing, in Arabic (the owner's walk 2026-12-07, point 1) ------------------------
+/**
+ * The message of a required value when it is missing (zod's «Required») or of the wrong kind («Expected string,
+ * received null»): the field's own Arabic words, so the headline of a refused write is its first field's message
+ * (core `headlineOf`). `typeMessage` when the wrong kind deserves other words (an amount typed as text).
+ */
+export const itNeed = (message: string, typeMessage = message) => ({ required_error: message, invalid_type_error: typeMessage });
+/** A required id of the database with the words of the thing to choose («اختر المورد»). */
+export const itId = (message: string) => z.string(itNeed(message)).regex(/^[a-f\d]{24}$/i, 'معرّف غير صالح');
+/** A required day `YYYY-MM-DD` with the words of the day («تاريخ البداية مطلوب»). */
+export const itDay = (message = 'التاريخ مطلوب') => z.string(itNeed(message)).regex(/^\d{4}-\d{2}-\d{2}$/, 'التاريخ بصيغة سنة-شهر-يوم');
+/** A required amount in halalas. */
+export const itHalalas = (message = 'المبلغ مطلوب') =>
+  z.number(itNeed(message, 'المبلغ رقم')).int('المبلغ بالهللات عدد صحيح').min(0, 'المبلغ لا يكون سالباً').max(10_000_000_000, 'المبلغ أكبر من المسموح');
+/** A required text with its minimum and maximum, each with its Arabic words. */
+export const itText = (message: string, min: number, max: number, maxMessage = `لا يتجاوز ${max} حرف`) => z.string(itNeed(message)).trim().min(min, message).max(max, maxMessage);
+/** An optional text: the wrong kind is still said in Arabic. */
+export const itOptText = (max: number, label: string) => z.string(itNeed(`${label} نص`)).trim().max(max, `${label} لا يتجاوز ${max} حرف`);
+/** The IT code lists: a code of small English letters. */
+export const itCode = (message = 'الرمز مطلوب') => z.string(itNeed(message)).trim().regex(/^[a-z0-9_]{2,40}$/, 'الرمز حروف إنجليزية صغيرة وأرقام وشرطة سفلية');
+
 // ---- Sources of the IT inbox (plan §2.2) -------------------------------------------------------------------
 export const IT_SOURCE_TYPES = ['ticket', 'cs_transfer', 'offboarding'] as const;
 export type ItSourceType = (typeof IT_SOURCE_TYPES)[number];
@@ -60,7 +81,7 @@ export const IT_REQUEST_TYPE_AR: Record<ItRequestType, string> = { fault: 'عط�
 
 // ---- Settings (plan §3.11) -----------------------------------------------------------------------------
 const hours = z
-  .number({ invalid_type_error: 'عدد الساعات رقم' })
+  .number(itNeed('عدد الساعات مطلوب', 'عدد الساعات رقم'))
   .int('عدد الساعات عدد صحيح')
   .min(1, 'ساعة واحدة على الأقل')
   .max(24 * 365, 'لا يتجاوز سنة');
@@ -73,14 +94,14 @@ export type ItTargetHours = z.infer<typeof itTargetHoursSchema>;
 /** The accounts IT closes when an employee leaves (Q31) — a provisional list the IT manager edits. */
 export const itChecklistItemSchema = z
   .object({
-    code: z.string().trim().regex(/^[a-z0-9_]{2,40}$/, 'الرمز حروف إنجليزية صغيرة وأرقام وشرطة سفلية'),
-    labelAr: z.string().trim().min(2, 'الاسم حرفان على الأقل').max(80, 'الاسم لا يتجاوز 80 حرفاً'),
-    active: z.boolean().default(true),
+    code: itCode(),
+    labelAr: z.string(itNeed('الاسم مطلوب')).trim().min(2, 'الاسم حرفان على الأقل').max(80, 'الاسم لا يتجاوز 80 حرفاً'),
+    active: z.boolean(itNeed('حدّد إن كان البند مفعّلاً')).default(true),
   })
   .strict();
 export type ItChecklistItem = z.infer<typeof itChecklistItemSchema>;
 export const itChecklistSchema = z
-  .array(itChecklistItemSchema)
+  .array(itChecklistItemSchema, itNeed('القائمة مطلوبة'))
   .max(30, 'ثلاثون بنداً على الأكثر')
   .refine((xs) => new Set(xs.map((x) => x.code)).size === xs.length, 'رمز مكرر في القائمة');
 export const DEFAULT_IT_OFFBOARDING_CHECKLIST: ItChecklistItem[] = [
@@ -114,10 +135,10 @@ export type ItSupportListQuery = z.infer<typeof itSupportListQuerySchema>;
 /** One IT step on a source, through the source's own workflow (Q1). The source decides which steps the caller has. */
 export const itCaseActionSchema = z
   .object({
-    action: z.string().trim().min(1, 'اختر الإجراء').max(40),
-    reason: z.string().trim().max(2000, 'السبب لا يتجاوز 2000 حرف').optional(),
-    note: z.string().trim().max(5000, 'الملاحظة لا تتجاوز 5000 حرف').optional(),
-    values: z.record(z.unknown()).default({}),
+    action: itText('اختر الإجراء', 1, 40, 'الإجراء غير معروف'),
+    reason: itOptText(2000, 'السبب').optional(),
+    note: z.string(itNeed('الملاحظة نص')).trim().max(5000, 'الملاحظة لا تتجاوز 5000 حرف').optional(),
+    values: z.record(z.unknown(), itNeed('القيم غير صالحة')).default({}),
   })
   .strict();
 export type ItCaseActionInput = z.infer<typeof itCaseActionSchema>;
@@ -125,16 +146,25 @@ export type ItCaseActionInput = z.infer<typeof itCaseActionSchema>;
 /** IT's own file over a source: its notes and, for an end of service, the accounts closed (Q31). */
 export const itCaseUpdateSchema = z
   .object({
-    notes: z.string().trim().max(5000, 'الملاحظات لا تتجاوز 5000 حرف').optional(),
+    notes: z.string(itNeed('الملاحظات نص')).trim().max(5000, 'الملاحظات لا تتجاوز 5000 حرف').optional(),
     checklist: z
-      .array(z.object({ code: z.string().trim().min(1).max(40), done: z.boolean(), note: z.string().trim().max(500, 'الملاحظة لا تتجاوز 500 حرف').optional() }).strict())
-      .max(30)
+      .array(
+        z
+          .object({
+            code: itText('رمز البند مطلوب', 1, 40, 'رمز البند لا يتجاوز 40 حرفاً'),
+            done: z.boolean(itNeed('حدّد إن أُغلق الحساب')),
+            note: z.string(itNeed('الملاحظة نص')).trim().max(500, 'الملاحظة لا تتجاوز 500 حرف').optional(),
+          })
+          .strict(),
+        itNeed('قائمة الإغلاق غير صالحة'),
+      )
+      .max(30, 'ثلاثون بنداً على الأكثر')
       .optional(),
     /** The device(s) the request is about (it2) — «أكثر الأعطال» and the device's page read it. */
-    assetIds: z.array(z.string().regex(/^[0-9a-f]{24}$/i, 'معرّف الجهاز غير صحيح')).max(10, 'عشرة أجهزة على الأكثر').optional(),
+    assetIds: z.array(z.string(itNeed('معرّف الجهاز غير صحيح')).regex(/^[0-9a-f]{24}$/i, 'معرّف الجهاز غير صحيح'), itNeed('الأجهزة قائمة')).max(10, 'عشرة أجهزة على الأكثر').optional(),
     /** The system(s) it is about and the outage that produced it (it3) — «أكثر الأعطال» and the outage's page read them. */
-    systemIds: z.array(z.string().regex(/^[0-9a-f]{24}$/i, 'معرّف النظام غير صحيح')).max(5, 'خمسة أنظمة على الأكثر').optional(),
-    outageId: z.string().regex(/^[0-9a-f]{24}$/i, 'معرّف العطل غير صحيح').nullable().optional(),
+    systemIds: z.array(z.string(itNeed('معرّف النظام غير صحيح')).regex(/^[0-9a-f]{24}$/i, 'معرّف النظام غير صحيح'), itNeed('الأنظمة قائمة')).max(5, 'خمسة أنظمة على الأكثر').optional(),
+    outageId: z.string(itNeed('معرّف العطل غير صحيح')).regex(/^[0-9a-f]{24}$/i, 'معرّف العطل غير صحيح').nullable().optional(),
   })
   .strict();
 export type ItCaseUpdateInput = z.infer<typeof itCaseUpdateSchema>;
@@ -168,6 +198,7 @@ export const IT_MANAGER_SETTINGS = [
   'it.assetTypes',
   'it.assets.warrantyAlertDays',
   'it.assets.preventiveIntervalDays',
+  'it.assets.deviceRequestTypes',
   'it.subscriptions.kinds',
   'it.subscriptions.renewalAlertDays',
   'it.contracts.services',

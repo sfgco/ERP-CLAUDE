@@ -8,7 +8,7 @@ import { DEFAULT_ORGANIZATION_TYPES } from './schemas/crm';
 import { DEFAULT_PRC_REQUEST_TYPES, DEFAULT_PRC_UNITS, prcRequestTypesSchema, prcStageTargetsSchema, type PrcStageTargets } from './schemas/procurement';
 import { prcQuoteRulesSchema, type PrcQuoteRule } from './schemas/procurementQuotes';
 import { DEFAULT_IT_OFFBOARDING_CHECKLIST, itChecklistSchema, itTargetHoursSchema, type ItTargetHours } from './schemas/it';
-import { DEFAULT_IT_ASSET_TYPES, DEFAULT_IT_SUBSCRIPTION_KINDS, itAlertDaysSchema, itAssetTypesSchema, itPreventiveDaysSchema, itSubscriptionKindsSchema } from './schemas/itAssets';
+import { DEFAULT_IT_ASSET_TYPES, DEFAULT_IT_SUBSCRIPTION_KINDS, itAlertDaysSchema, itAssetTypesSchema, itDeviceRequestTypesSchema, itPreventiveDaysSchema, itSubscriptionKindsSchema } from './schemas/itAssets';
 import { DEFAULT_IT_CONTRACT_SERVICES, DEFAULT_IT_OUTAGE_KINDS, DEFAULT_IT_SYSTEM_KINDS, itCodeListSchema } from './schemas/itInfra';
 import { itBackupFrequencySchema, type ItBackupFrequency } from './schemas/itSecurity';
 import { DEFAULT_FACILITY_SIZES, DEFAULT_LOSS_REASONS } from './schemas/sales';
@@ -1350,6 +1350,16 @@ export const SETTING_DEFINITIONS = {
     group: 'it',
     schema: itPreventiveDaysSchema,
     default: {} as Record<string, number | null>,
+    provisional: true,
+  }),
+  // The owner's walk 2026-12-07, point 4 [DECISIONS §32 Q13]: empty — the queue shows what IT itself requested.
+  'it.assets.deviceRequestTypes': def({
+    key: 'it.assets.deviceRequestTypes',
+    labelAr: 'أنواع طلبات الشراء التي تُعد أجهزة تقنية',
+    descriptionAr: 'استلامات طلبات هذه الأنواع تظهر في «أجهزة مستلمة بانتظار التسجيل» مع ما طلبته التقنية نفسها؛ فارغة حتى يحددها المالك، وبقية الاستلامات تحت «كل الاستلامات» (DECISIONS §32 Q13)',
+    group: 'it',
+    schema: itDeviceRequestTypesSchema,
+    default: [] as string[],
     provisional: true,
   }),
   'it.subscriptions.kinds': def({

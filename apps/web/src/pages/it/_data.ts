@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ItActionDescriptor, ItPriority, ItSourceType, ItStatus } from '@eayni/shared';
 import { get } from '@/lib/api';
+import i18n from '@/i18n';
 
 /** Shapes the IT API answers with [IT §7.1; DECISIONS §32]; the server decides what each role receives. */
 export interface ItMeta {
@@ -75,3 +76,24 @@ export function query(params: Record<string, string | number | boolean | undefin
 }
 export const supportPath = (r: { sourceType: string; sourceId: string }) => `/it/support/${r.sourceType}/${r.sourceId}`;
 export const STATUS_TONE: Record<ItStatus, 'blue' | 'amber' | 'green' | 'red' | 'slate'> = { new: 'blue', in_progress: 'amber', done: 'green', stalled: 'red' };
+
+// ---- Formats (the owner's walk 2026-12-07, point 5) -------------------------------------------------------------
+const money2 = new Intl.NumberFormat('ar-SA-u-nu-latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** An amount in halalas as the other modules write it — «3,800.00 ر.س», a space before the currency. */
+export const itMoney = (halalas: number | null | undefined): string =>
+  typeof halalas === 'number' ? `${money2.format(halalas / 100)} ${i18n.t('common.currency')}` : '—';
+const one = new Intl.NumberFormat('ar-SA-u-nu-latn', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** A duration in hours: minutes under an hour («12 دقيقة»), hours with one decimal above («2.5 ساعة»). */
+export const itDuration = (hours: number | null | undefined): string => {
+  if (hours === null || hours === undefined) return '—';
+  if (hours < 1) return i18n.t('it.kpi.minutes', { n: Math.round(hours * 60) });
+  return i18n.t('it.kpi.hours', { n: one.format(hours) });
+};
+const upTo1 = new Intl.NumberFormat('ar-SA-u-nu-latn', { maximumFractionDigits: 1 });
+/** A KPI value in its unit: «40٪», a duration, or a number (a count, a rating out of five). */
+export const itKpiValue = (v: number | null | undefined, unit: string | undefined): string => {
+  if (v === null || v === undefined) return '—';
+  if (unit === 'percent') return i18n.t('it.kpi.percent', { n: upTo1.format(v) });
+  if (unit === 'hours') return itDuration(v);
+  return upTo1.format(v);
+};

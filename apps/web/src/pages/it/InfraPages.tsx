@@ -8,9 +8,9 @@ import { localInputToIso, isoToLocalInput } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
-import { Attachments, FilesInput, Row, Sar, type Picked } from '../procurement/_ui';
+import { Attachments, FilesInput, Row, type Picked } from '../procurement/_ui';
 import { DialogButtons, LocationPicker, useAssetsMeta, type AssetsMeta } from './AssetsPages';
-import { query, useItMeta } from './_data';
+import { query, useItMeta, itMoney } from './_data';
 
 /**
  * it3 screens [IT §7.4, §7.5 «الأنظمة والمنصات», §7.6; DECISIONS §32 Q17–Q20, Q22–Q24]: vendor contracts (computed
@@ -161,7 +161,7 @@ export function ItContractsPage() {
               <Td>{c.partyName}</Td>
               <Td>{c.serviceAr}</Td>
               <Td>
-                <Sar halalas={c.valueHalalas} />
+                {itMoney(c.valueHalalas)}
               </Td>
               <Td>{c.endDate}</Td>
               <Td>
@@ -331,7 +331,7 @@ export function ItContractPage() {
           {c.renewalMark && <Row label={t('it.contracts.markedBy')}>{`${c.renewalMark.byName} — ${c.renewalMark.reason}`}</Row>}
           <Row label={t('it.contracts.fields.service')}>{c.serviceAr}</Row>
           <Row label={t('it.contracts.fields.value')}>
-            <Sar halalas={c.valueHalalas} />
+            {itMoney(c.valueHalalas)}
           </Row>
           <Row label={t('it.contracts.fields.period')}>{`${c.startDate} ← ${c.endDate}`}</Row>
           <Row label={t('it.contracts.fields.response')}>{[c.responseTimeText, c.responseHours ? t('it.contracts.hours', { n: c.responseHours }) : ''].filter(Boolean).join(' — ') || '—'}</Row>
@@ -373,10 +373,10 @@ export function ItContractPage() {
             <>
               <Row label={t('it.contracts.spendCount')}>{c.spend.count}</Row>
               <Row label={t('it.contracts.spendApproved')}>
-                <Sar halalas={c.spend.approvedHalalas} />
+                {itMoney(c.spend.approvedHalalas)}
               </Row>
               <Row label={t('it.contracts.spendPaid')}>
-                <Sar halalas={c.spend.paidHalalas} />
+                {itMoney(c.spend.paidHalalas)}
               </Row>
             </>
           ) : (

@@ -16,6 +16,7 @@ import {
   type ItAssetUpdateInput,
   type ItLocation,
   type ItMaintenanceInput,
+  type ItReceivedScope,
   type ItRegisterFromReceiptInput,
   type ItSubscriptionInput,
 } from '@eayni/shared';
@@ -25,7 +26,7 @@ import { recordAudit } from '../../core/audit/service';
 import { claimAttachments } from '../../core/files/service';
 import { getSetting } from '../../core/settings/service';
 import { Counter } from '../../core/numbering/model';
-import { Branch, Site } from '../../core/org/model';
+import { Branch, Department, Site } from '../../core/org/model';
 import { Party } from '../../core/parties/model';
 import { notify } from '../../core/notifications/service';
 import { riyadhDate } from '../../core/dates/businessDays';
@@ -34,7 +35,7 @@ import { closeDeviceCustody, employeeByUser, employeeCards, openDeviceCustody, r
 import { receivedDeviceLines } from '../procurement/itShare';
 import { spentFacts } from '../finance/share';
 import { Ticket } from '../tickets/model';
-import { itUserIds, userNames } from './access';
+import { departmentNames, itUserIds, userNames } from './access';
 import { refuse } from './errors';
 import { ItCase } from './model';
 import { ItAsset, ItAssetMovement, ItMaintenance, ItReceivedSkip, ItSubscription } from './assets.model';
@@ -160,7 +161,7 @@ async function cards(rows: AssetLean[]) {
 }
 
 export async function listAssets(req: AuthedRequest, q: ItAssetListQuery) {
-  requireReader(req);
+  requireReader(req, 'assets');
   await syncHrReturns();
   const f: Record<string, unknown> = { retiredAt: q.retired ? { $ne: null } : null };
   if (q.typeCode) f.typeCode = q.typeCode;
@@ -188,7 +189,7 @@ export async function listAssets(req: AuthedRequest, q: ItAssetListQuery) {
 }
 
 export async function assetsMeta(req: AuthedRequest) {
-  const r = requireReader(req);
+  const r = requireReader(req, 'assets');
   const [types, branches, sites, kinds] = await Promise.all([
     assetTypes(),
     Branch.find({ deletedAt: null, active: { $ne: false } }).select('nameAr').sort({ nameAr: 1 }).lean(),
@@ -207,7 +208,7 @@ export async function assetsMeta(req: AuthedRequest) {
 }
 
 export async function getAsset(req: AuthedRequest, id: string) {
-  const r = requireReader(req);
+  const r = requireReader(req, 'assets');
   await syncHrReturns();
   const a = await loadLean(id);
   const [[card], moves, maint, subs, files] = await Promise.all([
@@ -260,7 +261,7 @@ export async function getAsset(req: AuthedRequest, id: string) {
 }
 
 export async function createAsset(req: AuthedRequest, input: ItAssetInput) {
-  const r = requireItStaff(req);
+  const r = requireItStaff(req, 'assets');
   if (input.costHalalas !== undefined && input.costHalalas !== null && !r.manager) throw forbidden('التكلفة المسجلة يكتبها مدير التقنية');
   await checkType(input.typeCode);
   await checkLocation(input.location);
@@ -307,7 +308,7 @@ async function move(req: AuthedRequest | null, assetId: unknown, kind: string, f
 }
 
 export async function updateAsset(req: AuthedRequest, id: string, input: ItAssetUpdateInput) {
-  const r = requireItStaff(req);
+  const r = requireItStaff(req, 'assets');
   const a = await loadLean(id);
   if (a.retiredAt) throw badRequest('الجهاز مستبعد؛ بياناته للاطلاع فقط');
   if (input.costHalalas !== undefined) {
@@ -329,8 +330,8 @@ export async function updateAsset(req: AuthedRequest, id: string, input: ItAsset
 
 /** One movement (Q12, Q14): hand over, take back, move, change status, retire — the only doors to those fields. */
 export async function moveAsset(req: AuthedRequest, id: string, input: ItAssetMoveInput) {
-  const r = requireItStaff(req);
-  if (input.kind === 'retire' && !r.manager) throw forbidden('يستبعد الجهاز مدير التقنية');
+  const r = requireItStaff(req, 'assets');
+  if (input.kind === 'retire' && !r.manager) throw forbidden('استبعاد الأجهزة لمدير التقنية');
   const a = await loadLean(id);
   if (a.retiredAt) throw badRequest('الجهاز مستبعد؛ لا حركة عليه');
   const actor = actorFrom(req);
@@ -393,7 +394,7 @@ export async function moveAsset(req: AuthedRequest, id: string, input: ItAssetMo
 }
 
 export async function addMaintenance(req: AuthedRequest, id: string, input: ItMaintenanceInput) {
-  requireItStaff(req);
+  requireItStaff(req, 'assets');
   const a = await loadLean(id);
   if (a.retiredAt) throw badRequest('الجهاز مستبعد؛ لا صيانة عليه');
   if (input.day > today()) throw refuse([{ path: 'day', message: 'تاريخ الصيانة لا يكون في المستقبل' }]);
@@ -412,15 +413,43 @@ export async function addMaintenance(req: AuthedRequest, id: string, input: ItMa
 }
 
 // ---- Devices received through Procurement (Q13) -------------------------------------------------------------
+/**
+ * Every received line not set aside, each marked `it` when it is IT's (the owner's walk 2026-12-07, point 4): the
+ * purchase was raised by IT, or its purchase-request type is one the owner counts as IT devices
+ * (`it.assets.deviceRequestTypes`, empty until the owner names them). The rest are shown only under «كل الاستلامات».
+ */
 async function deviceLines() {
-  const [lines, skips] = await Promise.all([receivedDeviceLines(), ItReceivedSkip.find().select('orderId lineId').lean()]);
+  const [lines, skips, itDept, types, prcTypes] = await Promise.all([
+    receivedDeviceLines(),
+    ItReceivedSkip.find().select('orderId lineId').lean(),
+    Department.findOne({ code: 'it', deletedAt: null }).select('_id').lean(),
+    getSetting('it.assets.deviceRequestTypes'),
+    getSetting('procurement.requestTypes'),
+  ]);
   const skipped = new Set(skips.map((x) => `${x.orderId}:${x.lineId}`));
-  return { lines: lines.filter((l) => !skipped.has(`${l.orderId}:${l.lineId}`)), skipped: skips.length };
+  const itId = itDept ? String(itDept._id) : null;
+  const deviceTypes = new Set((types ?? []) as string[]);
+  const typeAr = new Map(((prcTypes ?? []) as { code: string; nameAr: string }[]).map((x) => [x.code, x.nameAr]));
+  const depts = await departmentNames(lines.map((l) => l.departmentId));
+  return {
+    lines: lines
+      .filter((l) => !skipped.has(`${l.orderId}:${l.lineId}`))
+      .map((l) => ({
+        ...l,
+        it: (!!itId && l.departmentId === itId) || (!!l.requestTypeCode && deviceTypes.has(l.requestTypeCode)),
+        departmentAr: l.departmentId ? (depts.get(l.departmentId) ?? '') : '',
+        requestTypeAr: l.requestTypeCode ? (typeAr.get(l.requestTypeCode) ?? l.requestTypeCode) : '',
+      })),
+    skipped: skips.length,
+    deviceTypesSet: deviceTypes.size > 0,
+  };
 }
 
-export async function receivedQueue(req: AuthedRequest) {
-  requireReader(req);
-  const { lines, skipped } = await deviceLines();
+/** «أجهزة مستلمة بانتظار التسجيل»: IT's lines by default; «كل الاستلامات» (`scope=all`) shows every received line. */
+export async function receivedQueue(req: AuthedRequest, scope: ItReceivedScope = 'it') {
+  requireReader(req, 'received');
+  const { lines: all, skipped, deviceTypesSet } = await deviceLines();
+  const lines = scope === 'all' ? all : all.filter((l) => l.it);
   const counts = await ItAsset.aggregate<{ _id: { o: Types.ObjectId; l: Types.ObjectId }; n: number }>([
     { $match: { 'source.kind': 'prc_receipt' } },
     { $group: { _id: { o: '$source.orderId', l: '$source.lineId' }, n: { $sum: 1 } } },
@@ -430,13 +459,16 @@ export async function receivedQueue(req: AuthedRequest) {
     const registered = done.get(`${l.orderId}:${l.lineId}`) ?? 0;
     return { ...l, registered, remaining: Math.max(0, l.accepted - registered) };
   });
-  return { items: items.filter((i) => i.remaining > 0), done: items.filter((i) => i.remaining === 0).length, skipped };
+  // «في كل الاستلامات N بند آخر»: the other receipts still waiting, for the default view's hint.
+  const otherReceipts = all.filter((l) => !l.it && l.accepted > (done.get(`${l.orderId}:${l.lineId}`) ?? 0)).length;
+  return { scope, items: items.filter((i) => i.remaining > 0), done: items.filter((i) => i.remaining === 0).length, skipped, otherReceipts, deviceTypesSet };
 }
 
 /** A receipt on an order with device lines left to register tells the IT manager once per receipt (Q13). */
 export async function notifyReceivedDevices(orderId: string): Promise<void> {
   if (!OID.test(orderId)) return;
-  const lines = (await deviceLines()).lines.filter((l) => l.orderId === orderId);
+  // Only IT's lines (point 4): a receipt of another department's purchase tells nobody in IT.
+  const lines = (await deviceLines()).lines.filter((l) => l.orderId === orderId && l.it);
   if (!lines.length) return;
   const registered = await ItAsset.countDocuments({ 'source.orderId': orderId });
   const accepted = lines.reduce((n, l) => n + l.accepted, 0);
@@ -445,7 +477,7 @@ export async function notifyReceivedDevices(orderId: string): Promise<void> {
 }
 
 export async function registerFromReceipt(req: AuthedRequest, input: ItRegisterFromReceiptInput) {
-  requireItStaff(req);
+  requireItStaff(req, 'received');
   const line = (await deviceLines()).lines.find((l) => l.orderId === input.orderId && l.lineId === input.lineId);
   if (!line) throw notFound('البند غير موجود بين الأجهزة المستلمة');
   await checkType(input.typeCode);
@@ -490,7 +522,7 @@ export async function registerFromReceipt(req: AuthedRequest, input: ItRegisterF
 
 /** «ليس جهازاً تقنياً»: the line leaves the queue with its reason; never once a device of it is registered. */
 export async function skipReceived(req: AuthedRequest, input: { orderId: string; lineId: string; reason: string }) {
-  requireItStaff(req);
+  requireItStaff(req, 'received');
   const line = (await deviceLines()).lines.find((l) => l.orderId === input.orderId && l.lineId === input.lineId);
   if (!line) throw notFound('البند غير موجود بين الأجهزة المستلمة');
   if (await ItAsset.exists({ 'source.orderId': input.orderId, 'source.lineId': input.lineId })) throw badRequest('سُجّل جهاز من هذا البند؛ لا يُستبعد من القائمة');
@@ -503,7 +535,7 @@ export async function skipReceived(req: AuthedRequest, input: { orderId: string;
 
 /** Import rows pasted from Excel — the IT manager's; all or nothing, each refusal names its row. */
 export async function importAssets(req: AuthedRequest, input: ItAssetImportInput) {
-  requireItManager(req);
+  requireItManager(req, 'استيراد الأجهزة');
   const types = new Map((await assetTypes()).filter((t) => t.active).map((t) => [t.code, t]));
   const errors: { path: string; message: string }[] = [];
   const keys = input.rows.map((x) => serialKey(x.typeCode, x.serialNumber));
@@ -535,7 +567,7 @@ export async function importAssets(req: AuthedRequest, input: ItAssetImportInput
 }
 
 export async function employeesForHandover(req: AuthedRequest, q: string) {
-  requireItStaff(req);
+  requireItStaff(req, 'assets');
   return { items: (await searchEmployees(q)).map((e) => ({ employeeId: e.employeeId, fullNameAr: e.fullNameAr, employeeNumber: e.employeeNumber, departmentAr: e.departmentAr })) };
 }
 
@@ -609,13 +641,13 @@ async function subscriptionCards(rows: InstanceType<typeof ItSubscription>[], wi
   });
 }
 export async function listSubscriptions(req: AuthedRequest) {
-  const r = requireReader(req);
+  const r = requireReader(req, 'subscriptions');
   await ensureSubscriptionNumbers();
   const rows = await ItSubscription.find({ deletedAt: null }).sort({ renewalDate: 1 });
   return { canEdit: r.staff, items: await subscriptionCards(rows, true) };
 }
 export async function createSubscription(req: AuthedRequest, input: ItSubscriptionInput) {
-  requireItStaff(req);
+  requireItStaff(req, 'subscriptions');
   await checkSubscription(input);
   const [s] = await withTransaction(async (session) => {
     const made = await ItSubscription.create([{ ...input, number: await nextSubscriptionNumber(session), perDevice: input.split === 'per_device' ? input.perDevice : [], createdByUserId: req.auth.user._id }], { session });
@@ -625,7 +657,7 @@ export async function createSubscription(req: AuthedRequest, input: ItSubscripti
   return (await subscriptionCards([s]))[0];
 }
 export async function updateSubscription(req: AuthedRequest, id: string, input: ItSubscriptionInput) {
-  requireItStaff(req);
+  requireItStaff(req, 'subscriptions');
   const s = OID.test(id) ? await ItSubscription.findOne({ _id: id, deletedAt: null }) : null;
   if (!s) throw notFound('الاشتراك غير موجود');
   await checkSubscription(input);

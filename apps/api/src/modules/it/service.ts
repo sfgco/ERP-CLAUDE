@@ -56,20 +56,49 @@ async function targetHours(): Promise<ItTargetHours> {
   return ((await getSetting('it.support.targetHours' as SettingKey)) ?? {}) as ItTargetHours;
 }
 
-export function requireReader(req: AuthedRequest) {
+/**
+ * What each IT list is called in a refusal (the owner's walk 2026-12-07, point 2): a list, a step or a manager-only
+ * action names itself — never «وارد التقنية» on the devices or «إعدادات التقنية» on a device's retirement.
+ */
+export const IT_AREA_AR = {
+  support: 'وارد التقنية',
+  settings: 'إعدادات التقنية',
+  assets: 'الأجهزة والأصول',
+  received: 'الأجهزة المستلمة بانتظار التسجيل',
+  subscriptions: 'الاشتراكات التقنية',
+  contracts: 'العقود التقنية',
+  systems: 'الأنظمة والمنصات',
+  outages: 'الأعطال والانقطاعات',
+  infrastructure: 'الشبكات والبنية التحتية',
+  projects: 'المشاريع التقنية',
+} as const;
+export type ItArea = keyof typeof IT_AREA_AR;
+/** The step IT staff take on each list, for the refusal of someone outside IT. */
+const STAFF_STEP_AR: Partial<Record<ItArea, string>> = {
+  support: 'إجراءات وارد التقنية',
+  assets: 'تسجيل الأجهزة وتسليمها وصيانتها',
+  received: 'تسجيل الأجهزة المستلمة',
+  subscriptions: 'تسجيل الاشتراكات التقنية',
+};
+
+export function requireReader(req: AuthedRequest, area: ItArea = 'support') {
   const r = itReach(req);
-  if (!r.reader) throw forbidden('وارد التقنية لموظفي التقنية ومديرها والإدارة التنفيذية');
+  if (!r.reader) throw forbidden(area === 'support' ? 'وارد التقنية لموظفي التقنية ومديرها والإدارة التنفيذية' : `${IT_AREA_AR[area]} لقسم التقنية والإدارة التنفيذية`);
   return r;
 }
-/** Who may act in the inbox — checked before the body is read (403 before 400). */
-export function requireItStaff(req: AuthedRequest) {
+/** Who may act in the inbox or a register — checked before the body is read (403 before 400). */
+export function requireItStaff(req: AuthedRequest, area: ItArea = 'support') {
   const r = itReach(req);
-  if (!r.staff) throw forbidden(r.executive ? 'الإدارة التنفيذية تطّلع على وارد التقنية ولا تعمل عليه' : 'إجراءات وارد التقنية لموظفي التقنية ومديرها');
+  if (!r.staff) {
+    if (r.executive) throw forbidden(area === 'support' ? 'الإدارة التنفيذية تطّلع على وارد التقنية ولا تعمل عليه' : `الإدارة التنفيذية تطّلع على ${IT_AREA_AR[area]} ولا تعدّلها`);
+    throw forbidden(`${STAFF_STEP_AR[area] ?? IT_AREA_AR[area]} لموظفي التقنية ومديرها`);
+  }
   return r;
 }
-export function requireItManager(req: AuthedRequest) {
+/** A manager-only step names itself: «استبعاد الأجهزة لمدير التقنية». */
+export function requireItManager(req: AuthedRequest, step = 'إعدادات التقنية') {
   const r = itReach(req);
-  if (!r.manager) throw forbidden('إعدادات التقنية لمدير التقنية');
+  if (!r.manager) throw forbidden(`${step} لمدير التقنية`);
   return r;
 }
 
@@ -306,11 +335,16 @@ export async function actOnSupport(req: AuthedRequest, type: string, id: string,
 
 // ---- «إعدادات التقنية» (plan §3.11) -------------------------------------------------------------------------
 const KEYS = IT_MANAGER_SETTINGS as readonly string[];
+/** Procurement's purchase-request types, read for the choice of the ones that count as IT devices (Q13). */
+async function prcRequestTypes(): Promise<{ code: string; nameAr: string; active: boolean }[]> {
+  return ((await getSetting('procurement.requestTypes' as SettingKey)) ?? []) as { code: string; nameAr: string; active: boolean }[];
+}
 export async function listItSettings(req: AuthedRequest) {
-  const r = requireReader(req);
+  const r = requireReader(req, 'settings');
   return {
     canEdit: r.manager,
     priorities: IT_PRIORITIES.map((code) => ({ code, labelAr: IT_PRIORITY_AR[code] })),
+    requestTypes: (await prcRequestTypes()).map((x) => ({ code: x.code, nameAr: x.nameAr, active: x.active !== false })),
     items: await Promise.all(
       KEYS.map(async (key) => {
         const d = SETTING_DEFINITIONS[key as SettingKey];
@@ -323,8 +357,14 @@ export async function listItSettings(req: AuthedRequest) {
 export async function setItSetting(req: AuthedRequest, key: string, value: unknown) {
   requireItManager(req);
   if (!KEYS.includes(key)) throw notFound();
+  if (value === undefined) throw refuse([{ path: 'value', message: 'القيمة مطلوبة' }]);
   const parsed = SETTING_DEFINITIONS[key as SettingKey].schema.safeParse(value);
   if (!parsed.success) throw refuse(parsed.error.issues.map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })), 'القيمة غير صحيحة');
+  if (key === 'it.assets.deviceRequestTypes') {
+    const known = new Set((await prcRequestTypes()).map((x) => x.code));
+    const bad = (parsed.data as string[]).findIndex((c) => !known.has(c));
+    if (bad >= 0) throw refuse([{ path: `value.${bad}`, message: `«${(parsed.data as string[])[bad]}» ليس من أنواع طلبات الشراء` }]);
+  }
   await setSetting(key as SettingKey, parsed.data as never, actorFrom(req));
   return listItSettings(req);
 }

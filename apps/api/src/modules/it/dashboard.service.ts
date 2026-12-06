@@ -41,6 +41,8 @@ import { listSupport, supportRows } from './service';
 type Num = number | null;
 const HOUR = 3_600_000;
 const avg = (xs: number[]): Num => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
+/** Hours kept to the minute (the owner's walk 2026-12-07, point 5): a request solved in minutes is not «0 ساعة». */
+const avgHours = (xs: number[]): Num => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 60) / 60 : null);
 const pct = (num: number, den: number): Num => (den ? Math.round((num * 1000) / den) / 10 : null);
 const inRange = (d: Date | string | null | undefined, from: Date, to: Date) => !!d && new Date(d) >= from && new Date(d) <= to;
 const addDays = (day: string, n: number) => new Date(new Date(`${day}T00:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10);
@@ -56,7 +58,8 @@ function requireDashboard(req: AuthedRequest) {
 }
 
 // ---- KPIs ----------------------------------------------------------------------------------------------------------
-type KpiPart = { labelAr: string; actual: Num };
+/** A part says its unit, so the page writes «٪» or the minutes beside it (point 5). */
+type KpiPart = { labelAr: string; actual: Num; unit: 'hours' | 'percent' | 'count' | 'rating' };
 type KpiActual = { actual: Num; basis: number; note: string; drill?: string; parts?: KpiPart[]; list?: { labelAr: string; n: number }[] };
 
 /** Plan §7.2 — the sixteen measures for one Riyadh month (the current month runs to now). */
@@ -172,11 +175,11 @@ export async function kpiActuals(period: string): Promise<Record<ItKpiCode, KpiA
 
   return {
     'it.k1_resolution_hours': {
-      actual: avg(resolved.map((r) => hoursOf(r.createdAt, r.resolvedAt!))),
+      actual: avgHours(resolved.map((r) => hoursOf(r.createdAt, r.resolvedAt!))),
       basis: resolved.length,
       note: 'ساعات من إنشاء الطلب حتى «تم الحل» للطلبات المحلولة في الشهر',
       drill: '/it/support?status=done',
-      parts: [{ labelAr: 'حتى بدء المعالجة', actual: avg(resolved.filter((r) => r.processingStartedAt).map((r) => hoursOf(r.createdAt, r.processingStartedAt!))) }],
+      parts: [{ labelAr: 'حتى بدء المعالجة', actual: avgHours(resolved.filter((r) => r.processingStartedAt).map((r) => hoursOf(r.createdAt, r.processingStartedAt!))), unit: 'hours' }],
     },
     'it.k2_top_faults': { actual: byType[0]?.n ?? null, basis: received.length, note: 'طلبات الشهر حسب نوع الطلب، والأجهزة الأكثر طلبات', drill: '/it/support', list: [...byType, ...byDevice.map((d) => ({ labelAr: `جهاز ${d.labelAr}`, n: d.n }))] },
     'it.k3_late_rate': {
@@ -184,14 +187,14 @@ export async function kpiActuals(period: string): Promise<Record<ItKpiCode, KpiA
       basis: withTarget.length,
       note: anyTarget ? 'المحلولة في الشهر بعد المدة المستهدفة لأولويتها ÷ المحلولة التي لأولويتها مدة' : 'فارغ حتى يحدد المالك المدة المستهدفة لكل أولوية',
       drill: '/it/support?late=true',
-      parts: anyTarget ? [{ labelAr: 'المتأخرة المفتوحة الآن', actual: tickets.filter((r) => r.late).length }] : [],
+      parts: anyTarget ? [{ labelAr: 'المتأخرة المفتوحة الآن', actual: tickets.filter((r) => r.late).length, unit: 'count' }] : [],
     },
     'it.k4_confirmed_close': {
       actual: pct(closed.filter((r) => !r.autoClosed).length, closed.length),
       basis: closed.length,
       note: 'أغلقها مقدم الطلب بعد التأكد ÷ المغلقة في الشهر',
       drill: '/it/support?status=done',
-      parts: [{ labelAr: 'أُغلقت تلقائياً', actual: closed.filter((r) => r.autoClosed).length }],
+      parts: [{ labelAr: 'أُغلقت تلقائياً', actual: closed.filter((r) => r.autoClosed).length, unit: 'count' }],
     },
     'it.k5_closure_rate': { actual: pct(received.filter((r) => r.status === 'done').length, received.length), basis: received.length, note: 'طلبات الشهر التي بلغت «مكتمل» ÷ طلبات الشهر', drill: '/it/support' },
     'it.k6_repeat_faults': {
@@ -206,7 +209,7 @@ export async function kpiActuals(period: string): Promise<Record<ItKpiCode, KpiA
       basis: due.length,
       note: 'المكتملة في موعدها ÷ المشاريع التي حلّ موعد تسليمها في الشهر',
       drill: '/it/projects',
-      parts: [{ labelAr: 'متوسط نسبة إنجاز المشاريع المفتوحة', actual: null }],
+      parts: [{ labelAr: 'متوسط نسبة إنجاز المشاريع المفتوحة', actual: null, unit: 'percent' }],
     },
     'it.k8_availability': {
       actual: critical.length && totalMinutes ? Math.round(((totalMinutes - down) / totalMinutes) * 10000) / 100 : null,
@@ -220,7 +223,7 @@ export async function kpiActuals(period: string): Promise<Record<ItKpiCode, KpiA
       basis: rated.length,
       note: 'نسبة التقييمات 4 أو 5 للطلبات التي أغلقها مقدموها في الشهر',
       drill: '/it/support?status=done',
-      parts: [{ labelAr: 'متوسط التقييم (من 5)', actual: avg(rated.map((r) => r.rating as number)) }],
+      parts: [{ labelAr: 'متوسط التقييم (من 5)', actual: avg(rated.map((r) => r.rating as number)), unit: 'rating' }],
     },
     'it.k11_preventive': {
       actual: anyInterval ? pct(pmOnTime, pmDue) : null,
@@ -248,7 +251,7 @@ export async function kpiCards(req: AuthedRequest, period = riyadhPeriod()) {
   const projects = await listProjects(req, {});
   actuals['it.p1_off_schedule'].actual = projects.counts.offSchedule;
   const open = projects.items.filter((p) => p.state !== 'completed' && p.state !== 'cancelled' && p.progress.value !== null);
-  actuals['it.k7_project_completion'].parts = [{ labelAr: 'متوسط نسبة إنجاز المشاريع المفتوحة', actual: avg(open.map((p) => p.progress.value as number)) }];
+  actuals['it.k7_project_completion'].parts = [{ labelAr: 'متوسط نسبة إنجاز المشاريع المفتوحة', actual: avg(open.map((p) => p.progress.value as number)), unit: 'percent' }];
   return {
     period,
     canSetTargets: r.manager,
@@ -298,6 +301,8 @@ async function securityPanel(req: AuthedRequest) {
           lockedAccounts: card(facts.lockedAccounts, '/it/security?tab=facts'),
           withoutSecondFactor: card(facts.withoutSecondFactor, '/it/security?tab=facts'),
           endedServiceActive: card(facts.endedServiceActive, '/it/security?tab=facts'),
+          // The same figure as «حقائق الحسابات» for the executive (point 3): one count, read in one place.
+          failedEvents: card(facts.failedEvents, '/it/security?tab=facts'),
         }
       : null,
     openVulnerabilities: card(items.counts.vulnerabilities, '/it/security?kind=vulnerability&open=true'),

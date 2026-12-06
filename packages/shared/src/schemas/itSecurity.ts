@@ -1,13 +1,15 @@
 import { z } from 'zod';
 import { objectIdSchema } from './common';
+import { itDay, itId, itNeed } from './it';
 
 /**
  * IT it5 — «الأمن والصلاحيات / الوصول والنسخ الاحتياطي والحوادث» [IT §7.5], «التقارير ومؤشرات الأداء» [IT §7.5] and the
  * KPIs of IT §7.1, §7.2 and the §7.4 KPI table (docs/IT_PLAN.md §3.9, §7; DECISIONS §32 Q25–Q30). The owner's values —
  * backup frequency, review frequency, KPI targets — ship empty; nothing is «فائت» or below target on an empty rule.
  */
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'التاريخ بصيغة سنة-شهر-يوم');
-const note = (min: number, msg: string, max = 2000) => z.string().trim().min(min, msg).max(max, `لا يتجاوز ${max} حرف`);
+const day = itDay();
+const note = (min: number, msg: string, max = 2000) => z.string(itNeed(msg)).trim().min(min, msg).max(max, `لا يتجاوز ${max} حرف`);
+const optNote = (max: number, label: string) => z.string(itNeed(`${label} نص`)).trim().max(max, `${label} لا يتجاوز ${max} حرف`);
 
 // ---- The register of vulnerabilities and incidents (Q25) -----------------------------------------------------------
 export const IT_SEC_KINDS = ['vulnerability', 'incident'] as const;
@@ -26,13 +28,13 @@ export const itSecurityItemInputSchema = z
     title: note(3, 'العنوان مطلوب', 300),
     severity: z.enum(IT_SEC_SEVERITIES, { errorMap: () => ({ message: 'الخطورة: حرجة أو عالية أو متوسطة أو منخفضة' }) }),
     /** When and how it was found. */
-    foundOn: day,
+    foundOn: itDay('تاريخ الاكتشاف مطلوب'),
     foundHow: note(3, 'كيف اكتُشفت؟', 1000),
-    details: z.string().trim().max(5000, 'التفاصيل لا تتجاوز 5000 حرف').optional(),
-    systemIds: z.array(objectIdSchema).max(20, 'عشرون نظاماً على الأكثر').default([]),
-    assetIds: z.array(objectIdSchema).max(50, 'خمسون جهازاً على الأكثر').default([]),
+    details: optNote(5000, 'التفاصيل').optional(),
+    systemIds: z.array(objectIdSchema, itNeed('الأنظمة قائمة')).max(20, 'عشرون نظاماً على الأكثر').default([]),
+    assetIds: z.array(objectIdSchema, itNeed('الأجهزة قائمة')).max(50, 'خمسون جهازاً على الأكثر').default([]),
     /** The IT member who follows it. */
-    ownerUserId: objectIdSchema,
+    ownerUserId: itId('اختر من يتابعها من التقنية'),
   })
   .strict();
 export type ItSecurityItemInput = z.infer<typeof itSecurityItemInputSchema>;
@@ -42,8 +44,8 @@ export type ItSecAction = (typeof IT_SEC_ACTIONS)[number];
 /** Closing needs what was done; reopening needs the reason; a note needs its text (plan §4.3). */
 export const itSecurityActionSchema = z
   .object({
-    action: z.enum(IT_SEC_ACTIONS, { errorMap: () => ({ message: 'الإجراء غير معروف' }) }),
-    note: z.string().trim().max(2000, 'لا يتجاوز 2000 حرف').optional(),
+    action: z.enum(IT_SEC_ACTIONS, { errorMap: () => ({ message: 'اختر الإجراء: بدء المعالجة أو ملاحظة أو إغلاق أو إعادة فتح' }) }),
+    note: optNote(2000, 'الملاحظة').optional(),
   })
   .strict()
   .superRefine((v, ctx) => {
@@ -69,13 +71,13 @@ export type ItBackupResult = (typeof IT_BACKUP_RESULTS)[number];
 export const IT_BACKUP_RESULT_AR: Record<ItBackupResult, string> = { success: 'ناجح', failed: 'فاشل' };
 export const itBackupInputSchema = z
   .object({
-    systemId: objectIdSchema,
-    day,
+    systemId: itId('اختر النظام'),
+    day: itDay('تاريخ النسخة مطلوب'),
     kind: z.enum(IT_BACKUP_KINDS, { errorMap: () => ({ message: 'النوع: كامل أو تزايدي' }) }),
     result: z.enum(IT_BACKUP_RESULTS, { errorMap: () => ({ message: 'النتيجة: ناجح أو فاشل' }) }),
     /** «اختبار الاسترجاع» and its result, when one was done. */
-    restoreResult: z.enum(IT_BACKUP_RESULTS).nullable().default(null),
-    note: z.string().trim().max(1000, 'الملاحظة لا تتجاوز 1000 حرف').optional(),
+    restoreResult: z.enum(IT_BACKUP_RESULTS, { errorMap: () => ({ message: 'نتيجة اختبار الاسترجاع: ناجح أو فاشل' }) }).nullable().default(null),
+    note: optNote(1000, 'الملاحظة').optional(),
   })
   .strict()
   .refine((b) => b.result === 'success' || (b.note ?? '').length >= 3, { message: 'اكتب سبب فشل النسخة', path: ['note'] });
@@ -87,13 +89,13 @@ export type ItReviewScope = (typeof IT_REVIEW_SCOPES)[number];
 export const IT_REVIEW_SCOPE_AR: Record<ItReviewScope, string> = { all: 'كل الحسابات', role: 'دور', department: 'قسم', system: 'نظام' };
 export const itAccessReviewInputSchema = z
   .object({
-    day,
+    day: itDay('تاريخ المراجعة مطلوب'),
     scope: z.enum(IT_REVIEW_SCOPES, { errorMap: () => ({ message: 'النطاق: كل الحسابات أو دور أو قسم أو نظام' }) }),
     /** The role code, the department id or the system id; empty for «كل الحسابات». */
-    scopeRef: z.string().trim().max(60).optional(),
+    scopeRef: optNote(60, 'الدور أو القسم أو النظام').optional(),
     findings: note(3, 'ما الذي وجدته المراجعة؟', 5000),
     /** Accounts disabled or roles removed — as text; the change itself is made in the admin screens and audited there. */
-    actions: z.string().trim().max(5000, 'لا يتجاوز 5000 حرف').optional(),
+    actions: optNote(5000, 'الإجراءات').optional(),
     nextReviewOn: day.nullable().optional(),
   })
   .strict()
@@ -102,7 +104,7 @@ export const itAccessReviewInputSchema = z
 export type ItAccessReviewInput = z.infer<typeof itAccessReviewInputSchema>;
 
 /** `it.backups.expectedEveryDays`: per system id, the days within which a successful backup is expected — empty. */
-export const itBackupFrequencySchema = z.record(objectIdSchema, z.number().int('عدد صحيح').min(1, 'يوم واحد على الأقل').max(365, 'لا يتجاوز سنة'));
+export const itBackupFrequencySchema = z.record(objectIdSchema, z.number(itNeed('عدد الأيام مطلوب', 'عدد الأيام رقم')).int('عدد صحيح').min(1, 'يوم واحد على الأقل').max(365, 'لا يتجاوز سنة'), itNeed('القيمة مطلوبة'));
 export type ItBackupFrequency = z.infer<typeof itBackupFrequencySchema>;
 
 // ---- KPIs (Q29; plan §7.2) — the words of the spec, targets empty ---------------------------------------------------
@@ -125,14 +127,14 @@ export const IT_KPIS = [
   { code: 'it.p5_delivered', nameAr: 'هل تم تسليم المشروع واعتماده؟', spec: '§7.2', unit: 'count', direction: 'higher' },
 ] as const;
 export type ItKpiCode = (typeof IT_KPIS)[number]['code'];
-export const itPeriodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الشهر بصيغة YYYY-MM');
+export const itPeriodSchema = z.string(itNeed('الشهر مطلوب')).regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الشهر بصيغة سنة-شهر');
 export const itKpiQuerySchema = z.object({ period: itPeriodSchema.optional() }).strict();
 export const setItTargetSchema = z
   .object({
     kpiCode: z.enum(IT_KPIS.map((k) => k.code) as [ItKpiCode, ...ItKpiCode[]], { errorMap: () => ({ message: 'اختر مؤشراً من مؤشرات التقنية' }) }),
     period: itPeriodSchema,
-    value: z.number({ invalid_type_error: 'القيمة رقم' }).min(0, 'القيمة لا تكون سالبة').max(1_000_000, 'القيمة كبيرة جداً'),
-    reason: z.string().trim().max(1000, 'السبب لا يتجاوز 1000 حرف').optional(),
+    value: z.number(itNeed('القيمة مطلوبة', 'القيمة رقم')).min(0, 'القيمة لا تكون سالبة').max(1_000_000, 'القيمة كبيرة جداً'),
+    reason: optNote(1000, 'السبب').optional(),
   })
   .strict();
 export type SetItTargetInput = z.infer<typeof setItTargetSchema>;

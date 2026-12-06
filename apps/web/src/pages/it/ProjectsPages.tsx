@@ -8,8 +8,9 @@ import { localInputToIso } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
-import { Attachments, FilesInput, Row, Sar, type Picked } from '../procurement/_ui';
+import { Attachments, FilesInput, Row, type Picked } from '../procurement/_ui';
 import { SimpleForm, Tiles } from './InfraPages';
+import { itMoney } from './_data';
 
 /**
  * «إدارة المشاريع» [IT §7.2; DECISIONS §32 Q7–Q10]: the projects of IT, each with its tasks in the one tasks store, its
@@ -345,14 +346,14 @@ export function ItProjectPage() {
           </Row>
         </Card>
         <Card title={t('it.projects.budget')}>
-          <Row label={t('it.projects.fields.budget')}>{p.budgetHalalas === null ? '—' : <Sar halalas={p.budgetHalalas} />}</Row>
+          <Row label={t('it.projects.fields.budget')}>{p.budgetHalalas === null ? '—' : itMoney(p.budgetHalalas)}</Row>
           {p.spend ? (
             <>
               <Row label={t('it.contracts.spendApproved')}>
-                <Sar halalas={p.spend.approvedHalalas} />
+                {itMoney(p.spend.approvedHalalas)}
               </Row>
               <Row label={t('it.contracts.spendPaid')}>
-                <Sar halalas={p.spend.paidHalalas} />
+                {itMoney(p.spend.paidHalalas)}
               </Row>
             </>
           ) : (
@@ -360,7 +361,7 @@ export function ItProjectPage() {
           )}
           {p.remainingHalalas !== null && (
             <Row label={t('it.projects.remaining')}>
-              <Sar halalas={p.remainingHalalas} />
+              {itMoney(p.remainingHalalas)}
             </Row>
           )}
           <p className="mt-2 text-xs text-slate-500">{t('it.projects.spendHint', { number: p.number })}</p>

@@ -9,9 +9,8 @@ import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
-import { Sar } from '../procurement/_ui';
 import { useAssetsMeta } from './AssetsPages';
-import { query, useItMeta } from './_data';
+import { query, useItMeta, itDuration, itKpiValue, itMoney } from './_data';
 
 /**
  * it5 [IT §7.5, §7.1, §7.2, §7.4; plan §7.1–§7.3; DECISIONS §32 Q25–Q30]: «لوحة التحكم» — a summary and the eight
@@ -27,7 +26,7 @@ interface ItCard {
 }
 type Cards = Record<string, ItCard>;
 interface SecurityPanel {
-  accountFacts: Record<'failedSignIns' | 'lockedAccounts' | 'withoutSecondFactor' | 'endedServiceActive', ItCard> | null;
+  accountFacts: Record<'failedSignIns' | 'lockedAccounts' | 'withoutSecondFactor' | 'endedServiceActive' | 'failedEvents', ItCard> | null;
   openVulnerabilities: ItCard;
   bySeverity: Cards;
   incidents: ItCard;
@@ -59,7 +58,7 @@ interface KpiRow {
   status: string;
   note: string;
   drill?: string;
-  parts?: { labelAr: string; actual: number | null }[];
+  parts?: { labelAr: string; actual: number | null; unit?: string }[];
   list?: { labelAr: string; n: number }[];
 }
 const STATUS_TONE: Record<string, 'slate' | 'green' | 'red'> = { achieved: 'green', exceeded: 'green', below: 'red', no_target: 'slate', no_data: 'slate' };
@@ -68,12 +67,12 @@ const fmt = (v: number | null | undefined) => (v === null || v === undefined ? '
 const monthOf = () => riyadhToday().slice(0, 7);
 
 /** One figure that opens the list it counts. */
-function Figure({ label, c, money, percent }: { label: string; c: ItCard; money?: boolean; percent?: boolean }) {
+function Figure({ label, c, money, percent, hours }: { label: string; c: ItCard; money?: boolean; percent?: boolean; hours?: boolean }) {
   const { t } = useTranslation();
   return (
     <Link to={c.link} className="flex items-baseline justify-between gap-2 rounded-md px-2 py-1 hover:bg-slate-50">
       <span className="text-sm text-slate-600">{label}</span>
-      <span className="font-semibold tabular text-slate-900">{c.value === null ? '—' : money ? <Sar halalas={c.value} /> : percent ? t('it.kpi.percent', { n: fmt(c.value) }) : fmt(c.value)}</span>
+      <span className="font-semibold tabular text-slate-900">{c.value === null ? '—' : money ? itMoney(c.value) : percent ? t('it.kpi.percent', { n: fmt(c.value) }) : hours ? itDuration(c.value) : fmt(c.value)}</span>
     </Link>
   );
 }
@@ -182,7 +181,7 @@ export function ItDashboardPage() {
             <Each cards={d.support.byPriority} label={(code, c) => c.labelAr ?? code} />
           </Group>
           <Group title={t('it.dashboard.thisMonth')}>
-            <Figure label={t('it.dashboard.support.averageHours')} c={d.support.averageHours} />
+            <Figure label={t('it.dashboard.support.averageHours')} c={d.support.averageHours} hours />
             <Figure label={t('it.dashboard.support.averageRating')} c={d.support.averageRating} />
             <Figure label={t('it.dashboard.support.maintenance')} c={d.support.maintenanceThisMonth} />
           </Group>
@@ -238,7 +237,7 @@ export function ItDashboardPage() {
           {d.reports.kpis.map((k) => (
             <Link key={k.code} to={d.reports.link} className="flex items-baseline justify-between gap-2 rounded-md px-2 py-1 hover:bg-slate-50">
               <span className="text-sm text-slate-600">{k.nameAr}</span>
-              <span className="font-semibold tabular">{k.actual === null ? '—' : k.unit === 'percent' ? t('it.kpi.percent', { n: fmt(k.actual) }) : k.unit === 'hours' ? t('it.kpi.hours', { n: fmt(k.actual) }) : fmt(k.actual)}</span>
+              <span className="font-semibold tabular">{itKpiValue(k.actual, k.unit)}</span>
             </Link>
           ))}
         </Panel>
@@ -250,7 +249,7 @@ export function ItDashboardPage() {
 // ---- «التقارير ومؤشرات الأداء» ------------------------------------------------------------------------------------------
 function KpiTable({ rows }: { rows: KpiRow[] }) {
   const { t } = useTranslation();
-  const val = (v: number | null, unit: KpiRow['unit']) => (v === null ? '—' : unit === 'percent' ? t('it.kpi.percent', { n: fmt(v) }) : unit === 'hours' ? t('it.kpi.hours', { n: fmt(v) }) : fmt(v));
+  const val = (v: number | null, unit: KpiRow['unit']) => itKpiValue(v, unit);
   return (
     <Table head={[t('it.kpi.name'), t('it.kpi.actual'), t('it.kpi.basis'), t('it.kpi.target'), t('it.kpi.status')]}>
       {rows.map((k) => (
@@ -265,7 +264,7 @@ function KpiTable({ rows }: { rows: KpiRow[] }) {
             )}
             <span className="ms-1 text-xs text-slate-400">{k.spec}</span>
             <div className="text-xs text-slate-500">{k.note}</div>
-            {!!k.parts?.length && <div className="text-xs text-slate-500">{k.parts.map((p) => `${p.labelAr}: ${fmt(p.actual)}`).join(' · ')}</div>}
+            {!!k.parts?.length && <div className="text-xs text-slate-500">{k.parts.map((p) => `${p.labelAr}: ${itKpiValue(p.actual, p.unit)}`).join(' · ')}</div>}
             {!!k.list?.length && <div className="text-xs text-slate-500">{k.list.map((p) => `${p.labelAr} (${fmt(p.n)})`).join(' · ')}</div>}
           </Td>
           <Td className="tabular">{val(k.actual, k.unit)}</Td>
@@ -324,7 +323,7 @@ function Reports() {
     onError: (e) => toast(errorMessage(e), 'error'),
   });
   useEffect(() => preview.reset(), [code]); // eslint-disable-line react-hooks/exhaustive-deps
-  const cell = (v: unknown, k?: string) => (v === null || v === undefined || v === '' ? '—' : k === 'date' ? formatDate(v as string) : k === 'datetime' ? formatDateTime(v as string) : k === 'money' ? <Sar halalas={v as number} /> : String(v));
+  const cell = (v: unknown, k?: string) => (v === null || v === undefined || v === '' ? '—' : k === 'date' ? formatDate(v as string) : k === 'datetime' ? formatDateTime(v as string) : k === 'money' ? itMoney(v as number) : String(v));
   if (resources.isLoading) return <Spinner />;
   if (!current) return <Alert kind="info">{t('it.reports.noExport')}</Alert>;
   return (

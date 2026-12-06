@@ -158,7 +158,7 @@ async function projectCards(rows: ProjectDoc[]) {
 }
 
 export async function projectsMeta(req: AuthedRequest) {
-  const r = requireReader(req);
+  const r = requireReader(req, 'projects');
   const [people, departments] = await Promise.all([itPeople(), Department.find({ deletedAt: null }).select('nameAr').sort({ nameAr: 1 }).lean()]);
   return {
     canCreate: r.manager,
@@ -169,7 +169,7 @@ export async function projectsMeta(req: AuthedRequest) {
 }
 
 export async function listProjects(req: AuthedRequest, q: { state?: ItProjectState; q?: string; offSchedule?: 'true' | 'false' }) {
-  const r = requireReader(req);
+  const r = requireReader(req, 'projects');
   const rows = await ItProject.find({}).sort({ dueDate: 1, createdAt: 1 }).limit(1000);
   let cards = await projectCards(rows);
   const counts = Object.fromEntries(IT_PROJECT_STATES.map((s) => [s, cards.filter((c) => c.state === s).length])) as Record<ItProjectState, number>;
@@ -184,7 +184,7 @@ export async function listProjects(req: AuthedRequest, q: { state?: ItProjectSta
 }
 
 export async function getProject(req: AuthedRequest, id: string) {
-  const r = requireReader(req);
+  const r = requireReader(req, 'projects');
   const p = await loadProject(id);
   const [card] = await projectCards([p]);
   const [tasks, spend, log] = await Promise.all([tasksOf([id]), spentFacts({ projectRef: { type: 'it_project', id } }), itEventsOf('it_project', id)]);

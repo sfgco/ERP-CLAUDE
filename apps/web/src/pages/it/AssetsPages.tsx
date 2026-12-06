@@ -7,8 +7,8 @@ import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
-import { Row, Sar } from '../procurement/_ui';
-import { query } from './_data';
+import { Row } from '../procurement/_ui';
+import { query, itMoney } from './_data';
 
 /**
  * «الأجهزة والأصول التقنية» [IT §7.3; DECISIONS §32 Q11–Q16, Q21]: the register, the device's file (holder through HR's
@@ -405,7 +405,7 @@ export function ItAssetFilePage() {
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   if (q.isLoading || !q.data || !meta.data) return <Spinner />;
   const a = q.data;
-  const cost = a.costHalalas === null ? '—' : <Sar halalas={a.costHalalas} />;
+  const cost = a.costHalalas === null ? '—' : itMoney(a.costHalalas);
   return (
     <>
       <PageHeader
@@ -478,7 +478,7 @@ export function ItAssetFilePage() {
                       {s.nameAr} <span className="text-xs text-slate-500">({s.kind} · {s.periodAr})</span>
                     </span>
                     <span className="tabular">
-                      <Sar halalas={s.shareHalalas} />
+                      {itMoney(s.shareHalalas)}
                     </span>
                   </li>
                 ))}
@@ -534,7 +534,7 @@ export function ItAssetFilePage() {
                       {x.costHalalas !== null && (
                         <>
                           {' · '}
-                          <Sar halalas={x.costHalalas} />
+                          {itMoney(x.costHalalas)}
                         </>
                       )}
                     </div>
@@ -875,13 +875,31 @@ interface ReceivedLine {
   registered: number;
   remaining: number;
   lastReceiptDay: string | null;
+  /** IT's own (raised by IT, or of a type the owner counts as IT devices) — DECISIONS §32 Q13. */
+  it: boolean;
+  departmentAr: string;
+  requestTypeAr: string;
+}
+interface ReceivedQueue {
+  scope: 'it' | 'all';
+  items: ReceivedLine[];
+  done: number;
+  skipped: number;
+  otherReceipts: number;
+  deviceTypesSet: boolean;
 }
 
-/** `/it/assets/received` — «أجهزة مستلمة بانتظار التسجيل» (DECISIONS §32 Q13). */
+/**
+ * `/it/assets/received` — «أجهزة مستلمة بانتظار التسجيل» (DECISIONS §32 Q13): by default only what IT requested, or a
+ * purchase type the owner counts as IT devices; «كل الاستلامات» shows every received line (the owner's walk 2026-12-07,
+ * point 4), each with the department that requested it.
+ */
 export function ItReceivedPage() {
   const { t } = useTranslation();
   const meta = useAssetsMeta();
-  const q = useQuery({ queryKey: ['it', 'assets', 'received'], queryFn: () => get<{ items: ReceivedLine[]; done: number; skipped: number }>('/it/assets/received') });
+  const [params, setParams] = useSearchParams();
+  const scope = params.get('scope') === 'all' ? 'all' : 'it';
+  const q = useQuery({ queryKey: ['it', 'assets', 'received', scope], queryFn: () => get<ReceivedQueue>(`/it/assets/received${query({ scope: scope === 'all' ? 'all' : undefined })}`) });
   const [line, setLine] = useState<ReceivedLine | null>(null);
   const [skip, setSkip] = useState<ReceivedLine | null>(null);
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
@@ -889,16 +907,36 @@ export function ItReceivedPage() {
   return (
     <>
       <PageHeader title={t('it.assets.received.title')} subtitle={t('it.assets.received.subtitle')} />
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {(['it', 'all'] as const).map((s) => (
+          <Button key={s} variant={scope === s ? 'primary' : 'secondary'} onClick={() => setParams(s === 'all' ? { scope: 'all' } : {})}>
+            {t(`it.assets.received.scopes.${s}`)}
+          </Button>
+        ))}
+      </div>
+      <p className="mb-3 text-xs text-slate-500">
+        {scope === 'all' ? t('it.assets.received.allHint') : t(q.data.deviceTypesSet ? 'it.assets.received.itHint' : 'it.assets.received.itHintNoTypes', { n: q.data.otherReceipts })}
+      </p>
       {!q.data.items.length ? (
-        <EmptyState title={t('it.assets.received.empty')} />
+        <EmptyState title={t(scope === 'all' ? 'it.assets.received.emptyAll' : 'it.assets.received.empty')} />
       ) : (
         <ul className="space-y-2">
           {q.data.items.map((l) => (
             <li key={`${l.orderId}:${l.lineId}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-3">
               <div>
-                <div className="font-medium text-slate-900">{l.description}</div>
+                <div className="font-medium text-slate-900">
+                  {l.description}
+                  {scope === 'all' && l.it && (
+                    <span className="ms-2">
+                      <Badge tone="blue">{t('it.assets.received.itBadge')}</Badge>
+                    </span>
+                  )}
+                </div>
+                {scope === 'all' && (
+                  <div className="text-xs text-slate-600">{[l.departmentAr, l.requestTypeAr].filter(Boolean).join(' · ') || t('it.assets.received.noDepartment')}</div>
+                )}
                 <div className="text-xs text-slate-500">
-                  <span dir="ltr">{l.orderNumber}</span> · {l.supplierName} · {l.lastReceiptDay} · <Sar halalas={l.unitPriceHalalas} />
+                  <span dir="ltr">{l.orderNumber}</span> · {l.supplierName} · {l.lastReceiptDay} · {itMoney(l.unitPriceHalalas)}
                 </div>
                 <div className="text-sm">{t('it.assets.received.counts', { accepted: l.accepted, registered: l.registered, remaining: l.remaining })}</div>
               </div>
@@ -1069,7 +1107,7 @@ export function ItSubscriptionsPage() {
                 <span>{s.kind}</span>
                 <span>· {s.periodAr}</span>
                 <span>
-                  · <Sar halalas={s.costHalalas} />
+                  · {itMoney(s.costHalalas)}
                 </span>
                 <span>· {t('it.subs.renewal', { day: s.renewalDate })}</span>
                 {s.partyName && <span>· {s.partyName}</span>}
@@ -1077,7 +1115,7 @@ export function ItSubscriptionsPage() {
               <p className="mt-1 text-xs text-slate-600">
                 {s.spend ? (
                   <>
-                    {t('it.subs.spent')} <Sar halalas={s.spend.approvedHalalas} /> · {t('it.contracts.spendPaid')} <Sar halalas={s.spend.paidHalalas} />
+                    {t('it.subs.spent')} {itMoney(s.spend.approvedHalalas)} · {t('it.contracts.spendPaid')} {itMoney(s.spend.paidHalalas)}
                   </>
                 ) : (
                   t('it.contracts.noSpend')
@@ -1090,7 +1128,7 @@ export function ItSubscriptionsPage() {
                       <Link to={`/it/assets/${d.assetId}`} className="font-mono text-brand-700" dir="ltr">
                         {d.number}
                       </Link>{' '}
-                      <Sar halalas={d.shareHalalas} />
+                      {itMoney(d.shareHalalas)}
                     </li>
                   ))}
                 </ul>

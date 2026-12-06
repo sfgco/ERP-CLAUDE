@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { objectIdSchema } from './common';
+import { itDay, itHalalas, itId, itNeed, itOptText, itText } from './it';
 
 /**
  * IT it4 — «إدارة المشاريع» [IT §7.2] (docs/IT_PLAN.md §3.10, §4.3; DECISIONS §32 Q7–Q10). A project of IT with its
@@ -8,10 +9,10 @@ import { objectIdSchema } from './common';
  * its tests and its deliverables approved by the executive («قبول الإدارة للمخرجات»).
  */
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'التاريخ بصيغة سنة-شهر-يوم');
-const halalas = z.number({ invalid_type_error: 'المبلغ رقم' }).int('المبلغ بالهللات عدد صحيح').min(0, 'المبلغ لا يكون سالباً').max(10_000_000_000, 'المبلغ أكبر من المسموح');
-const text = (max: number, label: string) => z.string().trim().max(max, `${label} لا يتجاوز ${max} حرف`);
-const ids = (max: number, label: string) => z.array(objectIdSchema).max(max, `${label}: ${max} على الأكثر`).default([]);
+const day = itDay();
+const halalas = itHalalas();
+const text = itOptText;
+const ids = (max: number, label: string) => z.array(objectIdSchema, itNeed(`${label} قائمة`)).max(max, `${label}: ${max} على الأكثر`).default([]);
 
 /** Q10: the spec has none — MKT §7.1's words. */
 export const IT_PROJECT_STATES = ['planned', 'in_progress', 'on_hold', 'completed', 'cancelled'] as const;
@@ -58,14 +59,14 @@ export type ItTestResult = (typeof IT_TEST_RESULTS)[number];
 export const IT_TEST_RESULT_AR: Record<ItTestResult, string> = { passed: 'ناجح', failed: 'لم ينجح' };
 
 const projectFields = {
-  nameAr: z.string().trim().min(3, 'اسم المشروع مطلوب').max(200, 'الاسم لا يتجاوز 200 حرف'),
-  description: z.string().trim().min(3, 'وصف المشروع والهدف منه مطلوب').max(5000, 'الوصف لا يتجاوز 5000 حرف'),
+  nameAr: itText('اسم المشروع مطلوب', 3, 200, 'الاسم لا يتجاوز 200 حرف'),
+  description: itText('وصف المشروع والهدف منه مطلوب', 3, 5000, 'الوصف لا يتجاوز 5000 حرف'),
   /** «مدير المشروع / المسؤول عن التنفيذ» — a member of IT. */
-  managerUserId: objectIdSchema,
+  managerUserId: itId('اختر مدير المشروع'),
   /** The department the project serves, when it serves one (information). */
-  requestingDepartmentId: objectIdSchema.nullable().optional(),
-  startDate: day,
-  dueDate: day,
+  requestingDepartmentId: itId('القسم غير صالح').nullable().optional(),
+  startDate: itDay('تاريخ البداية مطلوب'),
+  dueDate: itDay('تاريخ التسليم مطلوب'),
   /** «الميزانية / التكلفة المعتمدة» — information typed by the IT manager; spending is Finance's (Q9). */
   budgetHalalas: halalas.nullable().optional(),
   attachmentIds: ids(20, 'المرفقات'),
@@ -80,12 +81,12 @@ export const itProjectUpdateSchema = z
   .object({
     nameAr: projectFields.nameAr.optional(),
     description: projectFields.description.optional(),
-    managerUserId: objectIdSchema.optional(),
-    requestingDepartmentId: objectIdSchema.nullable().optional(),
-    startDate: day.optional(),
-    dueDate: day.optional(),
+    managerUserId: projectFields.managerUserId.optional(),
+    requestingDepartmentId: projectFields.requestingDepartmentId,
+    startDate: projectFields.startDate.optional(),
+    dueDate: projectFields.dueDate.optional(),
     budgetHalalas: halalas.nullable().optional(),
-    attachmentIds: z.array(objectIdSchema).max(20, 'المرفقات: 20 على الأكثر').optional(),
+    attachmentIds: z.array(objectIdSchema, itNeed('المرفقات قائمة')).max(20, 'المرفقات: 20 على الأكثر').optional(),
     notes: text(2000, 'الملاحظات').optional(),
   })
   .strict()
@@ -93,7 +94,7 @@ export const itProjectUpdateSchema = z
 export type ItProjectUpdateInput = z.infer<typeof itProjectUpdateSchema>;
 
 export const itProjectStateSchema = z
-  .object({ state: z.enum(IT_PROJECT_STATES, { errorMap: () => ({ message: 'الحالة غير معروفة' }) }), reason: text(1000, 'السبب').optional() })
+  .object({ state: z.enum(IT_PROJECT_STATES, { errorMap: () => ({ message: 'اختر الحالة: مخطط أو قيد التنفيذ أو متوقف أو مكتمل أو ملغي' }) }), reason: text(1000, 'السبب').optional() })
   .strict()
   .refine((s) => s.state !== 'cancelled' || (s.reason ?? '').length >= 3, { message: 'سبب الإلغاء مطلوب', path: ['reason'] });
 export type ItProjectStateInput = z.infer<typeof itProjectStateSchema>;
@@ -101,8 +102,8 @@ export type ItProjectStateInput = z.infer<typeof itProjectStateSchema>;
 /** Q8: progress is computed from the tasks; a manual figure needs its reason; null goes back to the computed one. */
 export const itProjectProgressSchema = z
   .object({
-    manualPercent: z.number({ invalid_type_error: 'النسبة رقم' }).int('النسبة عدد صحيح').min(0, 'النسبة من 0 إلى 100').max(100, 'النسبة من 0 إلى 100').nullable(),
-    reason: z.string().trim().min(3, 'سبب الإدخال اليدوي مطلوب').max(1000, 'السبب لا يتجاوز 1000 حرف'),
+    manualPercent: z.number(itNeed('اكتب النسبة اليدوية، أو اتركها فارغة للعودة إلى المحسوبة', 'النسبة رقم')).int('النسبة عدد صحيح').min(0, 'النسبة من 0 إلى 100').max(100, 'النسبة من 0 إلى 100').nullable(),
+    reason: itText('سبب الإدخال اليدوي مطلوب', 3, 1000, 'السبب لا يتجاوز 1000 حرف'),
   })
   .strict();
 export type ItProjectProgressInput = z.infer<typeof itProjectProgressSchema>;
@@ -110,20 +111,20 @@ export type ItProjectProgressInput = z.infer<typeof itProjectProgressSchema>;
 export const itProjectItemInputSchema = z
   .object({
     kind: z.enum(IT_PROJECT_ITEM_KINDS, { errorMap: () => ({ message: 'النوع: معوق أو خطر أو متطلب' }) }),
-    title: z.string().trim().min(3, 'الوصف مطلوب').max(300, 'الوصف لا يتجاوز 300 حرف'),
+    title: itText('الوصف مطلوب', 3, 300, 'الوصف لا يتجاوز 300 حرف'),
     /** For a risk: the likelihood and what would follow; for a blocker: its effect; for a requirement: from whom. */
     details: text(2000, 'التفاصيل').optional(),
   })
   .strict();
 export type ItProjectItemInput = z.infer<typeof itProjectItemInputSchema>;
-export const itProjectItemCloseSchema = z.object({ note: z.string().trim().min(3, 'اكتب ما تم').max(1000, 'الملاحظة لا تتجاوز 1000 حرف') }).strict();
+export const itProjectItemCloseSchema = z.object({ note: itText('اكتب ما تم', 3, 1000, 'الملاحظة لا تتجاوز 1000 حرف') }).strict();
 export type ItProjectItemCloseInput = z.infer<typeof itProjectItemCloseSchema>;
 
 /** «هل تم اختبار النظام قبل إطلاقه؟» — a test record (append-only). */
 export const itProjectTestSchema = z
   .object({
-    day,
-    scope: z.string().trim().min(3, 'ما الذي اختُبر؟').max(500, 'النطاق لا يتجاوز 500 حرف'),
+    day: itDay('تاريخ الاختبار مطلوب'),
+    scope: itText('ما الذي اختُبر؟', 3, 500, 'النطاق لا يتجاوز 500 حرف'),
     result: z.enum(IT_TEST_RESULTS, { errorMap: () => ({ message: 'النتيجة: ناجح أو لم ينجح' }) }),
     notes: text(2000, 'الملاحظات').optional(),
     attachmentIds: ids(10, 'المرفقات'),
@@ -134,7 +135,7 @@ export type ItProjectTestInput = z.infer<typeof itProjectTestSchema>;
 /** «المخرجات / ما الذي سيتم تسليمه؟» */
 export const itDeliverableInputSchema = z
   .object({
-    title: z.string().trim().min(3, 'اسم المُخرج مطلوب').max(300, 'الاسم لا يتجاوز 300 حرف'),
+    title: itText('اسم المُخرج مطلوب', 3, 300, 'الاسم لا يتجاوز 300 حرف'),
     description: text(2000, 'الوصف').optional(),
     dueDate: day.nullable().optional(),
   })
@@ -145,7 +146,7 @@ export const itDeliverableSubmitSchema = z.object({ note: text(1000, 'الملا
 export type ItDeliverableSubmitInput = z.infer<typeof itDeliverableSubmitSchema>;
 /** «الاعتماد / قبول الإدارة للمخرجات»: approve, or return with a reason. */
 export const itDeliverableDecisionSchema = z
-  .object({ approve: z.boolean({ required_error: 'القرار مطلوب', invalid_type_error: 'القرار مطلوب' }), reason: text(1000, 'السبب').optional() })
+  .object({ approve: z.boolean(itNeed('القرار مطلوب: اعتماد أو إعادة')), reason: text(1000, 'السبب').optional() })
   .strict()
   .refine((d) => d.approve || (d.reason ?? '').length >= 3, { message: 'سبب الإعادة مطلوب', path: ['reason'] });
 export type ItDeliverableDecisionInput = z.infer<typeof itDeliverableDecisionSchema>;

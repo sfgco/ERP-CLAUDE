@@ -80,19 +80,28 @@ export function requireReviewer(req: AuthedRequest): SecReach {
 }
 
 // ---- The platform's facts — read where they live, never copied (Q27) ---------------------------------------------
+/**
+ * «أحداث متعثرة في المنصة» (the owner's walk 2026-12-07, point 3): an event whose delivery failed — its retries used up
+ * (`failed`), or an error on its last try while it waits for the next. An event no module listens to (`unhandled`) is
+ * not stuck, and is not counted.
+ */
+export const STUCK_EVENTS = { $or: [{ status: 'failed' }, { status: { $ne: 'delivered' }, lastError: { $exists: true, $nin: [null, ''] } }] };
+/** How many stuck events are listed; the count is the true one. */
+export const STUCK_EVENTS_LISTED = 50;
 export async function securityFacts(req: AuthedRequest, days = 30) {
   const r = requireAccountFacts(req);
   const rows = r.manager || r.admin;
   const since = new Date(Date.now() - days * DAY);
   const now = new Date();
-  const [failed, locked, sessions, active, roleChanges, alerts, outbox, ended] = await Promise.all([
+  const [failed, locked, sessions, active, roleChanges, alerts, outbox, stuckCount, ended] = await Promise.all([
     LoginLog.find({ event: { $in: ['login_failed', 'login_locked', 'mfa_failed', 'mfa_locked', 'mfa_user_locked', 'mfa_replayed'] }, at: { $gte: since } }).sort({ at: -1 }).limit(500).select('at email event ip userId').lean(),
     User.find({ deletedAt: null, $or: [{ lockedUntil: { $gt: now } }, { mfaLockedUntil: { $gt: now } }] }).select('displayNameAr email lockedUntil mfaLockedUntil').lean(),
     Session.find({ revokedAt: null, expiresAt: { $gt: now } }).sort({ lastSeenAt: -1 }).limit(500).select('userId lastSeenAt ip userAgent createdAt').lean(),
     User.find({ status: 'active', deletedAt: null }).select('displayNameAr email roles departmentId totpEnabled').lean(),
     AuditLog.find({ resource: 'users', 'meta.roleChanges': { $exists: true, $ne: null }, at: { $gte: since } }).sort({ at: -1 }).limit(200).select('at actorEmail resourceId meta').lean(),
     Notification.countDocuments({ type: 'security.alert', createdAt: { $gte: since } }),
-    Outbox.find({ status: { $in: ['failed', 'unhandled'] } }).sort({ createdAt: -1 }).limit(100).select('type status attempts lastError createdAt').lean(),
+    Outbox.find(STUCK_EVENTS).sort({ createdAt: -1 }).limit(STUCK_EVENTS_LISTED).select('type status attempts lastError createdAt availableAt').lean(),
+    Outbox.countDocuments(STUCK_EVENTS),
     endedServiceUsers(),
   ]);
   // Second factor: the active accounts whose roles (implied ones included) require it and have not enrolled.
@@ -112,7 +121,7 @@ export async function securityFacts(req: AuthedRequest, days = 30) {
     withoutSecondFactor: noMfa.length,
     roleChanges: roleChanges.length,
     securityAlerts: alerts,
-    failedEvents: outbox.length,
+    failedEvents: stuckCount,
     endedServiceActive: endedActive.length,
   };
   if (!rows) return { days, rows: false as const, counts };
@@ -125,7 +134,16 @@ export async function securityFacts(req: AuthedRequest, days = 30) {
     activeSessions: sessions.slice(0, 100).map((s) => ({ userId: String(s.userId), name: names.get(String(s.userId)) ?? '', lastSeenAt: s.lastSeenAt, createdAt: s.createdAt, ip: s.ip ?? '', userAgent: s.userAgent ?? '' })),
     withoutSecondFactor: noMfa,
     roleChanges: roleChanges.map((a) => ({ at: a.at, by: a.actorEmail ?? '', userId: a.resourceId ?? '', name: names.get(String(a.resourceId)) ?? '', changes: (a.meta as { roleChanges?: unknown })?.roleChanges ?? null })),
-    failedEvents: outbox.map((o) => ({ type: o.type, status: o.status, attempts: o.attempts ?? 0, lastError: o.lastError ?? '', at: o.createdAt })),
+    failedEvents: outbox.map((o) => ({
+      type: o.type,
+      status: o.status,
+      // «استُنفدت المحاولات» or «يُعاد إرساله» at its next try.
+      gaveUp: o.status === 'failed',
+      nextTryAt: o.status === 'failed' ? null : (o.availableAt ?? null),
+      attempts: o.attempts ?? 0,
+      lastError: o.lastError ?? '',
+      at: o.createdAt,
+    })),
     endedServiceActive: endedActive,
   };
 }

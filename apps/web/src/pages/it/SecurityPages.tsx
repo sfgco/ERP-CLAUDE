@@ -666,7 +666,7 @@ interface Facts {
   activeSessions?: { userId: string; name: string; lastSeenAt: string | null; createdAt: string; ip: string; userAgent: string }[];
   withoutSecondFactor?: { userId: string; name: string; email: string }[];
   roleChanges?: { at: string; by: string; userId: string; name: string }[];
-  failedEvents?: { type: string; status: string; attempts: number; lastError: string; at: string }[];
+  failedEvents?: { type: string; status: string; gaveUp: boolean; nextTryAt: string | null; attempts: number; lastError: string; at: string }[];
   endedServiceActive?: { userId: string; fullNameAr: string; status: string }[];
 }
 function Facts() {
@@ -771,11 +771,14 @@ function Facts() {
           )}
           {!!f.failedEvents?.length && (
             <Card title={t('it.security.facts.failedEvents')}>
-              <Table head={[t('it.security.facts.at'), t('it.security.facts.eventType'), t('it.security.facts.attempts'), t('it.security.facts.error')]}>
+              {/* Only events whose delivery failed (the owner's walk 2026-12-07, point 3); the count above is the true one. */}
+              <p className="mb-2 text-xs text-slate-500">{f.counts.failedEvents > f.failedEvents.length ? t('it.security.facts.failedEventsLatest', { n: f.failedEvents.length, total: f.counts.failedEvents }) : t('it.security.facts.failedEventsHint')}</p>
+              <Table head={[t('it.security.facts.at'), t('it.security.facts.eventType'), t('it.security.facts.eventState'), t('it.security.facts.attempts'), t('it.security.facts.error')]}>
                 {f.failedEvents.map((x, i) => (
                   <tr key={i}>
                     <Td className="tabular">{formatDateTime(x.at)}</Td>
                     <Td dir="ltr">{x.type}</Td>
+                    <Td>{x.gaveUp ? t('it.security.facts.gaveUp') : x.nextTryAt ? t('it.security.facts.retrying', { at: formatDateTime(x.nextTryAt) }) : t('it.security.facts.retryingSoon')}</Td>
                     <Td className="tabular">{x.attempts}</Td>
                     <Td dir="ltr" className="text-xs">
                       {x.lastError || '—'}

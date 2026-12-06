@@ -17,6 +17,8 @@ interface SettingItem {
 interface ItSettings {
   canEdit: boolean;
   priorities: { code: ItPriority; labelAr: string }[];
+  /** Procurement's purchase-request types, for the choice of the ones that count as IT devices (DECISIONS §32 Q13). */
+  requestTypes: { code: string; nameAr: string; active: boolean }[];
   items: SettingItem[];
 }
 
@@ -42,6 +44,8 @@ export function ItSettingsPage() {
         <AssetTypesEditor item={item('it.assetTypes')} canEdit={s.canEdit} />
         <DaysSetting item={item('it.assets.warrantyAlertDays')} canEdit={s.canEdit} />
         <PreventiveDays item={item('it.assets.preventiveIntervalDays')} types={(item('it.assetTypes').value ?? []) as ItAssetType[]} canEdit={s.canEdit} />
+        {/* The owner's walk 2026-12-07, point 4 [DECISIONS §32 Q13] */}
+        <RequestTypesSetting item={item('it.assets.deviceRequestTypes')} types={s.requestTypes} canEdit={s.canEdit} />
         <KindsEditor item={item('it.subscriptions.kinds')} canEdit={s.canEdit} />
         <DaysSetting item={item('it.subscriptions.renewalAlertDays')} canEdit={s.canEdit} />
         {/* it3 [IT §7.4, §7.5, §7.6; DECISIONS §32 Q17, Q20, Q22–Q24] */}
@@ -67,6 +71,7 @@ function useSave(key: string) {
     onSuccess: (next) => {
       qc.setQueryData(['it', 'settings'], next);
       qc.invalidateQueries({ queryKey: ['it', 'support'] });
+      qc.invalidateQueries({ queryKey: ['it', 'assets'] });
       toast(t('it.settings.saved'));
     },
   });
@@ -330,6 +335,28 @@ function CodeListEditor({ item, canEdit }: { item: SettingItem; canEdit: boolean
 }
 
 /** A yes/no rule (cameras on the branch card only while they are IT's — IT §7.6 «إن كانت ضمن مسؤولية التقنية»). */
+/** The purchase-request types whose receipts count as IT devices — empty until the owner names them (Q13). */
+function RequestTypesSetting({ item, types, canEdit }: { item: SettingItem; types: ItSettings['requestTypes']; canEdit: boolean }) {
+  const [value, setValue] = useState<string[]>(Array.isArray(item.value) ? (item.value as string[]) : []);
+  const m = useSave(item.key);
+  const shown = types.filter((x) => x.active || value.includes(x.code));
+  return (
+    <Card title={item.labelAr}>
+      <Head item={item} />
+      {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        {shown.map((x) => (
+          <label key={x.code} className="inline-flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" disabled={!canEdit} checked={value.includes(x.code)} onChange={(e) => setValue(e.target.checked ? [...value, x.code] : value.filter((c) => c !== x.code))} />
+            {x.nameAr}
+          </label>
+        ))}
+        {canEdit && <Save m={m} onSave={() => m.mutate(value)} />}
+      </div>
+    </Card>
+  );
+}
+
 function BoolSetting({ item, canEdit }: { item: SettingItem; canEdit: boolean }) {
   const { t } = useTranslation();
   const [value, setValue] = useState(!!item.value);

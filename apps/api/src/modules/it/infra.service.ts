@@ -156,7 +156,7 @@ async function loadContract(id: string) {
 }
 
 export async function contractsMeta(req: AuthedRequest) {
-  const r = requireReader(req);
+  const r = requireReader(req, 'contracts');
   const [services, suppliers] = await Promise.all([codes('it.contracts.services'), r.manager ? Party.find({ roles: 'supplier', deletedAt: null, status: { $ne: 'inactive' } }).select('legalNameAr').sort({ legalNameAr: 1 }).limit(500).lean() : []]);
   return {
     manager: r.manager,
@@ -168,7 +168,7 @@ export async function contractsMeta(req: AuthedRequest) {
 }
 
 export async function listContracts(req: AuthedRequest, q: { state?: ItContractState; serviceCode?: string; partyId?: string; q?: string }) {
-  const r = requireReader(req);
+  const r = requireReader(req, 'contracts');
   const filter: Record<string, unknown> = {};
   if (q.serviceCode) filter.serviceCode = q.serviceCode;
   if (q.partyId) filter.partyId = q.partyId;
@@ -185,7 +185,7 @@ export async function listContracts(req: AuthedRequest, q: { state?: ItContractS
 }
 
 export async function getContract(req: AuthedRequest, id: string) {
-  const r = requireReader(req);
+  const r = requireReader(req, 'contracts');
   const c = await loadContract(id);
   const [card] = await contractCards([c]);
   const [ratings, spend, outages, systems] = await Promise.all([
@@ -406,7 +406,7 @@ async function loadSystem(id: string) {
 }
 
 export async function listSystems(req: AuthedRequest, q: { kindCode?: string; branchId?: string; state?: 'up' | 'down' }) {
-  const r = requireReader(req);
+  const r = requireReader(req, 'systems');
   const filter: Record<string, unknown> = { deletedAt: null };
   if (q.kindCode) filter.kindCode = q.kindCode;
   if (q.branchId) filter['locations.branchId'] = q.branchId;
@@ -419,7 +419,7 @@ export async function listSystems(req: AuthedRequest, q: { kindCode?: string; br
 }
 
 export async function getSystem(req: AuthedRequest, id: string) {
-  const r = requireReader(req);
+  const r = requireReader(req, 'systems');
   const s = await loadSystem(id);
   const [card] = await systemCards([s]);
   const since = monthStart();
@@ -543,7 +543,7 @@ async function loadOutage(id: string) {
 }
 
 export async function listOutages(req: AuthedRequest, q: { state?: 'ongoing' | 'ended'; kindCode?: string; branchId?: string; systemId?: string; from?: string; to?: string }) {
-  const r = requireReader(req);
+  const r = requireReader(req, 'outages');
   const filter: Record<string, unknown> = {};
   if (q.state === 'ongoing') filter.endedAt = null;
   if (q.state === 'ended') filter.endedAt = { $ne: null };
@@ -561,7 +561,7 @@ export async function listOutages(req: AuthedRequest, q: { state?: 'ongoing' | '
 }
 
 export async function getOutage(req: AuthedRequest, id: string) {
-  const r = requireReader(req);
+  const r = requireReader(req, 'outages');
   const o = await loadOutage(id);
   const [card] = await outageCards([o]);
   // «the tickets it produced»: IT's files linked to the outage, each under its own number (Q24).
@@ -686,7 +686,7 @@ export async function endOutage(req: AuthedRequest, id: string, input: ItOutageE
 // ---- «الشبكات والبنية التحتية» per branch and operating site [IT §7.6; plan §8; Q23] ---------------------------------
 const NETWORK_TYPES = { router: 'network', wifi: 'wifi', camera: 'cameras', server: 'servers' } as const;
 export async function infrastructure(req: AuthedRequest) {
-  requireReader(req);
+  requireReader(req, 'infrastructure');
   const [branches, sites, types, camerasOwnedByIt, assets, systems, outages, contracts, kinds, services, alertDays] = await Promise.all([
     Branch.find({ deletedAt: null }).sort({ nameAr: 1 }).select('nameAr').lean(),
     Site.find({ deletedAt: null }).sort({ nameAr: 1 }).select('nameAr branchId').lean(),
