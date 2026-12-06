@@ -26,7 +26,7 @@ const isoOf = (local: string) => localInputToIso(local) ?? '';
 const nowLocal = () => isoToLocalInput(new Date());
 const locBody = (l: { branchId: string; siteId: string }) => ({ branchId: l.branchId, siteId: l.siteId || null });
 
-function Tiles({ items }: { items: { key: string; label: string; n: number; active: boolean; on: () => void }[] }) {
+export function Tiles({ items }: { items: { key: string; label: string; n: number; active: boolean; on: () => void }[] }) {
   return (
     <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
       {items.map((x) => (
@@ -445,7 +445,7 @@ function useContractWrite(c: ContractFull, onClose: () => void, navigateTo?: (ne
     },
   };
 }
-function SimpleForm({ title, error, loading, onClose, onSubmit, children }: { title: string; error: unknown; loading: boolean; onClose: () => void; onSubmit: () => void; children: ReactNode }) {
+export function SimpleForm({ title, error, loading, onClose, onSubmit, children }: { title: string; error: unknown; loading: boolean; onClose: () => void; onSubmit: () => void; children: ReactNode }) {
   return (
     <Dialog open onClose={onClose} title={title}>
       <form

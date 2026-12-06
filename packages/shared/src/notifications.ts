@@ -244,6 +244,8 @@ export const NOTIFICATION_TYPES = [
   'it.contract.renewal', // IT it3 [IT §7.4; Q18] contract renewal — only once its days are set (IT manager)
   'it.outage.started', // [IT §7.6; Q24] an outage started (IT department)
   'it.outage.ended', // the outage ended, with its cause (IT department)
+  'it.project.deliverable_submitted', // IT it4 [IT §7.2; Q7] a deliverable waits for the executive's approval
+  'it.project.deliverable_decided', // the executive approved or returned it (the project manager)
   'generic',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -478,5 +480,7 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'it.contract.renewal': 'عقد تقني يحتاج تجديداً',
   'it.outage.started': 'عطل أو انقطاع تقني',
   'it.outage.ended': 'انتهى عطل أو انقطاع تقني',
+  'it.project.deliverable_submitted': 'مُخرج مشروع تقني بانتظار الاعتماد',
+  'it.project.deliverable_decided': 'قرار على مُخرج مشروع تقني',
   generic: 'إشعار',
 };

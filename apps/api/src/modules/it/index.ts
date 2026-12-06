@@ -6,6 +6,7 @@ import { registerRecordAccess } from '../../core/access/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
 import { ensureSubscriptionNumbers, notifyReceivedDevices, runItAssetAlerts } from './assets.service';
 import { resolveContract, runItContractAlerts } from './infra.service';
+import { resolveProject } from './projects.service';
 import { ItSubscription } from './assets.model';
 import { itReach } from './access';
 
@@ -28,8 +29,12 @@ export function registerItModule(): void {
   registerRecordAccess('it_asset', async (req) => itReach(req).reader);
   registerRecordAccess('it_contract', financeOrIt);
   registerRecordAccess('it_subscription', financeOrIt);
+  // it4: a project opens for IT, the executive and Finance (which links its requests to it); its tasks link to it too.
+  registerRecordAccess('it_project', financeOrIt);
   // «المشروع أو العقد» of a Finance request [FIN §11 «التقنية»; plan §3.12]: IT contracts and subscriptions by number.
   registerRecordResolver('it_contract', resolveContract);
+  // One registry serves Finance's «المشروع أو العقد» and the tasks store's source (registerTaskSourceResolver is the same).
+  registerRecordResolver('it_project', resolveProject);
   registerRecordResolver('it_subscription', async (idOrNumber) => {
     await ensureSubscriptionNumbers();
     const key = idOrNumber.trim();

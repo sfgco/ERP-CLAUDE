@@ -16,6 +16,8 @@ export const IT_STAFF_GRANTS: PermissionGrant[] = [
   // it3: systems and outages are recorded by staff; contracts are read (the IT manager records them).
   { resource: 'it.systems', actions: ['view', 'edit'], scope: 'all' },
   { resource: 'it.contracts', actions: ['view'], scope: 'all' },
+  // it4: projects are read by IT; the project manager (an IT member) writes his own — checked in the service.
+  { resource: 'it.projects', actions: ['view', 'edit'], scope: 'all' },
 ];
 
 export const IT_ROLES: RoleDefinition[] = [
@@ -31,6 +33,7 @@ export const IT_ROLES: RoleDefinition[] = [
       { resource: 'it.assets', actions: ['view', 'edit'], scope: 'all' },
       { resource: 'it.systems', actions: ['view', 'edit'], scope: 'all' },
       { resource: 'it.contracts', actions: ['view', 'edit'], scope: 'all' },
+      { resource: 'it.projects', actions: ['view', 'edit'], scope: 'all' },
     ],
     fieldRules: [],
   },
@@ -43,4 +46,6 @@ export const IT_EXECUTIVE_GRANTS: PermissionGrant[] = [
   { resource: 'it.assets', actions: ['view'], scope: 'all' },
   { resource: 'it.systems', actions: ['view'], scope: 'all' },
   { resource: 'it.contracts', actions: ['view'], scope: 'all' },
+  // it4 [Q7]: «قبول الإدارة للمخرجات» — the executive approves project deliverables.
+  { resource: 'it.projects', actions: ['view', 'approve'], scope: 'all' },
 ];

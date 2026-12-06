@@ -137,7 +137,7 @@ export const FIN_EXECUTIVE_SETTING_KEYS = ['finance.authorityMatrix', 'finance.s
 export const setFinSettingSchema = z.object({ value: z.unknown() }).strict();
 
 /** «المشروع أو العقد» [FIN §3]: a link to a record of another module, named by its number — never a copy (Q7). */
-export const FIN_PROJECT_REF_TYPES = ['sales_contract', 'marketing_project', 'marketing_campaign', 'sustainability_initiative', 'sustainability_partnership', 'sustainability_grant', 'sustainability_volunteering', 'it_contract', 'it_subscription'] as const;
+export const FIN_PROJECT_REF_TYPES = ['sales_contract', 'marketing_project', 'marketing_campaign', 'sustainability_initiative', 'sustainability_partnership', 'sustainability_grant', 'sustainability_volunteering', 'it_contract', 'it_subscription', 'it_project'] as const;
 export type FinProjectRefType = (typeof FIN_PROJECT_REF_TYPES)[number];
 export const FIN_PROJECT_REF_TYPE_AR: Record<FinProjectRefType, string> = {
   sales_contract: 'عقد مبيعات',
@@ -150,6 +150,7 @@ export const FIN_PROJECT_REF_TYPE_AR: Record<FinProjectRefType, string> = {
   // IT it3 [FIN §11 «التقنية: الاشتراكات، الأجهزة، الصيانة، عقود الموردين»; DECISIONS §32 Q9, Q21]
   it_contract: 'عقد تقني',
   it_subscription: 'اشتراك تقني',
+  it_project: 'مشروع تقني',
 };
 
 // ---- Inputs --------------------------------------------------------------------------------------------

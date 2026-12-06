@@ -138,6 +138,7 @@ import { ItSupportFilePage, ItSupportPage } from './pages/it/SupportPages';
 import { ItSettingsPage } from './pages/it/SettingsPage';
 import { ItAssetFilePage, ItAssetNewPage, ItAssetsPage, ItReceivedPage, ItSubscriptionsPage } from './pages/it/AssetsPages';
 import { ItContractPage, ItContractsPage, ItInfrastructurePage, ItOutagePage, ItOutagesPage, ItSystemPage, ItSystemsPage } from './pages/it/InfraPages';
+import { ItProjectPage, ItProjectsPage } from './pages/it/ProjectsPages';
 import { SettlementsPage } from './pages/finance/SettlementsPage';
 import { FinRequestsPage } from './pages/finance/RequestsPage';
 import { FinRequestFormPage } from './pages/finance/RequestFormPage';
@@ -394,6 +395,8 @@ export const router = createBrowserRouter([
               { path: '/it/outages', element: <ItOutagesPage /> },
               { path: '/it/outages/:id', element: <ItOutagePage /> },
               { path: '/it/infrastructure', element: <ItInfrastructurePage /> },
+              { path: '/it/projects', element: <ItProjectsPage /> },
+              { path: '/it/projects/:id', element: <ItProjectPage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

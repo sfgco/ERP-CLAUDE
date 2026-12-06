@@ -24,6 +24,17 @@ import {
   itSystemInputSchema,
   itSystemReleaseSchema,
   itSystemUpdateSchema,
+  itDeliverableDecisionSchema,
+  itDeliverableInputSchema,
+  itDeliverableSubmitSchema,
+  itProjectInputSchema,
+  itProjectItemCloseSchema,
+  itProjectItemInputSchema,
+  itProjectListQuerySchema,
+  itProjectProgressSchema,
+  itProjectStateSchema,
+  itProjectTestSchema,
+  itProjectUpdateSchema,
 } from '@eayni/shared';
 import { z } from 'zod';
 import { asyncHandler } from '../../core/http/async';
@@ -33,6 +44,7 @@ import { requireAuth } from '../../core/auth/middleware';
 import * as svc from './service';
 import * as assets from './assets.service';
 import * as infra from './infra.service';
+import * as projects from './projects.service';
 
 /**
  * IT API [IT §7], mounted at `/api/v1/it` (beside HR's `/it/offboarding`, kept as it is). Who may call a route is
@@ -124,3 +136,25 @@ r.get('/outages/:id', ...authed, reader, json((req) => infra.getOutage(req, req.
 r.post('/outages/:id/notes', ...authed, infraStaff, validate(itOutageNoteSchema), json((req) => infra.noteOutage(req, req.params.id, req.body)));
 r.post('/outages/:id/end', ...authed, infraStaff, validate(itOutageEndSchema), json((req) => infra.endOutage(req, req.params.id, req.body)));
 r.get('/infrastructure', ...authed, reader, json((req) => infra.infrastructure(req)));
+
+// ---- it4: «إدارة المشاريع» [IT §7.2; DECISIONS §32 Q7–Q10] --------------------------------------------------------
+/** 403 before 400 where the right depends on the record: the project is loaded and its manager checked first. */
+const gateAsync = (check: (req: AuthedRequest) => Promise<unknown>): RequestHandler => (req, _res, next) => {
+  check(req as AuthedRequest).then(() => next(), next);
+};
+const projectCreator = gate((req) => projects.requireProjectCreator(req));
+const projectWriter = gateAsync((req) => projects.requireProjectWriter(req, req.params.id));
+const deliverableApprover = gate((req) => projects.requireDeliverableApprover(req));
+r.get('/projects/meta', ...authed, reader, json((req) => projects.projectsMeta(req)));
+r.get('/projects', ...authed, reader, validate(itProjectListQuerySchema, 'query'), json((req) => projects.listProjects(req, req.query as never)));
+r.post('/projects', ...authed, projectCreator, validate(itProjectInputSchema), json((req) => projects.createProject(req, req.body), 201));
+r.get('/projects/:id', ...authed, reader, json((req) => projects.getProject(req, req.params.id)));
+r.patch('/projects/:id', ...authed, projectWriter, validate(itProjectUpdateSchema), json((req) => projects.updateProject(req, req.params.id, req.body)));
+r.post('/projects/:id/state', ...authed, projectWriter, validate(itProjectStateSchema), json((req) => projects.setProjectState(req, req.params.id, req.body)));
+r.post('/projects/:id/progress', ...authed, projectWriter, validate(itProjectProgressSchema), json((req) => projects.setProjectProgress(req, req.params.id, req.body)));
+r.post('/projects/:id/items', ...authed, projectWriter, validate(itProjectItemInputSchema), json((req) => projects.addProjectItem(req, req.params.id, req.body), 201));
+r.post('/projects/:id/items/:itemId/close', ...authed, projectWriter, validate(itProjectItemCloseSchema), json((req) => projects.closeProjectItem(req, req.params.id, req.params.itemId, req.body)));
+r.post('/projects/:id/tests', ...authed, projectWriter, validate(itProjectTestSchema), json((req) => projects.addProjectTest(req, req.params.id, req.body), 201));
+r.post('/projects/:id/deliverables', ...authed, projectWriter, validate(itDeliverableInputSchema), json((req) => projects.addDeliverable(req, req.params.id, req.body), 201));
+r.post('/projects/:id/deliverables/:deliverableId/submit', ...authed, projectWriter, validate(itDeliverableSubmitSchema), json((req) => projects.submitDeliverable(req, req.params.id, req.params.deliverableId, req.body)));
+r.post('/projects/:id/deliverables/:deliverableId/decide', ...authed, deliverableApprover, validate(itDeliverableDecisionSchema), json((req) => projects.decideDeliverable(req, req.params.id, req.params.deliverableId, req.body)));

@@ -21,6 +21,8 @@ const ROUTES: Record<string, (id: string) => string> = {
   marketing_project: (id) => `/marketing/projects/${id}`,
   marketing_campaign: (id) => `/marketing/campaigns/${id}`,
   marketing_plan: (id) => `/marketing/plans/${id}`,
+  it_project: (id) => `/it/projects/${id}`,
+  it_contract: (id) => `/it/contracts/${id}`,
 };
 
 export function recordLink(type: string | undefined, id: string | undefined): string | undefined {

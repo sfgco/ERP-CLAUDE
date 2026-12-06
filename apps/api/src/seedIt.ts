@@ -22,6 +22,10 @@ import { ItContract } from './modules/it/infra.model';
 import { addRelease, createContract, createOutage, createSystem, endOutage, markContract, noteOutage, rateContract, renewContract } from './modules/it/infra.service';
 import { Ticket } from './modules/tickets/model';
 import { actOnCase } from './modules/procurement/cases.service';
+import { createTaskSchema, itDeliverableDecisionSchema, itProjectInputSchema, itProjectItemInputSchema, itProjectTestSchema } from '@eayni/shared';
+import { ItProject } from './modules/it/projects.model';
+import * as projects from './modules/it/projects.service';
+import { changeStatus, createTask } from './core/tasks/service';
 import { addQuote, recommend } from './modules/procurement/quotes.service';
 import { actOnCase as finActOnCase } from './modules/finance/cases.service';
 import { issueOrder, recordReceipt } from './modules/procurement/orders.service';
@@ -51,7 +55,8 @@ export async function seedIt(): Promise<Record<string, number>> {
   const it1 = await seedItIt1();
   const it2 = await seedItIt2();
   const it3 = await seedItIt3();
-  return { ...it1, ...it2, ...it3 };
+  const it4 = await seedItIt4();
+  return { ...it1, ...it2, ...it3, ...it4 };
 }
 
 async function seedItIt1(): Promise<Record<string, number>> {
@@ -247,6 +252,97 @@ async function seedItIt3(): Promise<Record<string, number>> {
     } catch (e) {
       console.warn('seedIt: linking the sample ticket to the outage was skipped —', (e as Error).message);
     }
+  }
+  return out;
+}
+
+/**
+ * it4 — «إدارة المشاريع» [IT §7.2; DECISIONS §32 Q7–Q10]. The spec's own example «تطوير نظام ERP» in progress (tasks in
+ * the one store — two done, one late — a blocker, a risk, requirements, a failed test, one deliverable approved by the
+ * executive and one waiting for him), a planned network project and a completed one. Budgets are invented information;
+ * no spending is typed — Finance's requests linked to a project carry it.
+ */
+async function seedItIt4(): Promise<Record<string, number>> {
+  const out = { itProjects: 0, itProjectTasks: 0 };
+  // Resumable: each project is found by its name and only what it lacks is added.
+  if (await ItProject.exists({ nameAr: 'نظام حجز قاعات الاجتماعات', state: 'completed' })) return out;
+  const [faisal, mohammed, turki, abdullah] = await Promise.all(['faisal', 'mohammed', 'turki', 'abdullah'].map(byEmail));
+  if (!faisal || !mohammed || !turki) return out;
+  const [asFaisal, asMohammed] = await Promise.all([reqOf(faisal, 'it.projects', true), reqOf(mohammed, 'it.projects', true)]);
+  const asExec = abdullah ? await reqOf(abdullah, 'it.projects', true) : null;
+  const tasksReq = await reqOf(mohammed, 'tasks', true);
+  const make = async (body: Record<string, unknown>) => {
+    const found = await ItProject.findOne({ nameAr: body.nameAr }).select('_id').lean();
+    if (found) return projects.getProject(asFaisal, String(found._id));
+    out.itProjects += 1;
+    return projects.createProject(asFaisal, itProjectInputSchema.parse(body));
+  };
+  const task = async (p: { number: string }, title: string, assignee: InstanceType<typeof User>, dueOffset: number, done = false) => {
+    const t = await createTask(tasksReq, createTaskSchema.parse({ title, assigneeId: String(assignee._id), dueAt: new Date(Date.now() + dueOffset * 86_400_000).toISOString(), source: { type: 'it_project', id: p.number } }));
+    out.itProjectTasks += 1;
+    if (done) await changeStatus(tasksReq, t as never, 'done');
+    return t;
+  };
+  const item = (req: AuthedRequest, id: string, kind: string, title: string, details?: string) => projects.addProjectItem(req, id, itProjectItemInputSchema.parse({ kind, title, ...(details ? { details } : {}) }));
+
+  // 1. «تطوير نظام ERP» — the spec's example, in progress.
+  const erp = await make({
+    nameAr: 'تطوير نظام ERP',
+    description: 'نظام موحد لإدارات الجمعية يربط الطلبات بين الأقسام ويعرض مؤشرات الأداء لكل إدارة',
+    managerUserId: String(mohammed._id),
+    startDate: day(-60),
+    dueDate: day(60),
+    budgetHalalas: 15_000_000,
+  });
+  if (erp.state === 'planned') await projects.setProjectState(asMohammed, erp._id, { state: 'in_progress' });
+  if (!erp.items.length) {
+    await task(erp, 'تحليل متطلبات الأقسام', turki, -40, true);
+    await task(erp, 'تصميم قاعدة البيانات', mohammed, -25, true);
+    await task(erp, 'ربط بوابة الموظفين بالأقسام', turki, -3);
+    await task(erp, 'بناء شاشات الموارد البشرية', turki, 10);
+    await task(erp, 'تدريب المستخدمين', mohammed, 50);
+    await item(asMohammed, erp._id, 'blocker', 'تأخر توريد خادم الاختبار', 'ينتظر طلب الشراء اعتماد المالية');
+    await item(asMohammed, erp._id, 'risk', 'تغيّر متطلبات بعض الأقسام أثناء التنفيذ', 'احتمال متوسط؛ قد يؤخر التسليم أسبوعين');
+    const req1 = await item(asMohammed, erp._id, 'requirement', 'صلاحيات الوصول إلى بيئة الاختبار');
+    await item(asMohammed, erp._id, 'requirement', 'بيانات موظفين تجريبية من الموارد البشرية');
+    await projects.closeProjectItem(asMohammed, erp._id, req1.items[0]._id, { note: 'وفّرها مدير التقنية' });
+    await projects.addProjectTest(asMohammed, erp._id, itProjectTestSchema.parse({ day: day(-5), scope: 'اختبار وحدة الموارد البشرية', result: 'failed', notes: 'خطأ في حساب رصيد الإجازات' }));
+    const withD = await projects.addDeliverable(asMohammed, erp._id, { title: 'وثيقة المتطلبات المعتمدة', dueDate: day(-30) });
+    await projects.addDeliverable(asMohammed, erp._id, { title: 'النسخة التجريبية الأولى', dueDate: day(20) });
+    const withAll = await projects.addDeliverable(asMohammed, erp._id, { title: 'دليل المستخدم', dueDate: day(55) });
+    await projects.submitDeliverable(asMohammed, erp._id, withD.deliverables[0]._id, { note: 'وُقّعت من الأقسام', attachmentIds: [] });
+    if (asExec) await projects.decideDeliverable(asExec, erp._id, withD.deliverables[0]._id, itDeliverableDecisionSchema.parse({ approve: true }));
+    await projects.submitDeliverable(asMohammed, erp._id, withAll.deliverables[1]._id, { note: 'منشورة على خادم الاختبار', attachmentIds: [] });
+  }
+
+  // 2. A planned network project, managed by another IT member.
+  await make({
+    nameAr: 'تحديث شبكة الفرع الرئيسي',
+    description: 'استبدال الموجهات ونقاط الواي فاي القديمة وتوحيد إعداداتها',
+    managerUserId: String(turki._id),
+    startDate: day(10),
+    dueDate: day(40),
+    budgetHalalas: 3_000_000,
+  });
+
+  // 3. A completed project: tested, delivered and approved.
+  const rooms = await make({
+    nameAr: 'نظام حجز قاعات الاجتماعات',
+    description: 'حجز القاعات من البوابة بدل الجداول المشتركة',
+    managerUserId: String(mohammed._id),
+    startDate: day(-120),
+    dueDate: day(-30),
+    budgetHalalas: 800_000,
+  });
+  if (rooms.state === 'planned') await projects.setProjectState(asMohammed, rooms._id, { state: 'in_progress' });
+  if (rooms.deliverables.length) return out;
+  await task(rooms, 'بناء شاشة الحجز', mohammed, -60, true);
+  await projects.addProjectTest(asMohammed, rooms._id, itProjectTestSchema.parse({ day: day(-40), scope: 'اختبار القبول مع الإدارة', result: 'passed' }));
+  const rd = await projects.addDeliverable(asMohammed, rooms._id, { title: 'النظام منشوراً في البوابة' });
+  await projects.submitDeliverable(asMohammed, rooms._id, rd.deliverables[0]._id, { attachmentIds: [] });
+  if (asExec) {
+    await projects.decideDeliverable(asExec, rooms._id, rd.deliverables[0]._id, itDeliverableDecisionSchema.parse({ approve: true }));
+    await projects.setProjectState(asMohammed, rooms._id, { state: 'completed' });
   }
   return out;
 }

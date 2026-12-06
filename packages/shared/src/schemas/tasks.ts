@@ -26,6 +26,8 @@ export const TASK_SOURCE_TYPES = [
   // Customer Service [CS §6.9 «إنشاء طلب متابعة من المكالمة», §6.7]
   'cs_conversation',
   'cs_transfer',
+  // IT it4 [IT §7.2 «المهام / تقسيم المشروع إلى مهام»]: a project's tasks live in the one store.
+  'it_project',
 ] as const;
 export type TaskSourceType = (typeof TASK_SOURCE_TYPES)[number];
 

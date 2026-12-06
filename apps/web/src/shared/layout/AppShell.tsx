@@ -347,6 +347,7 @@ export function AppShell() {
     // HR's thin stage on the end of service (H3b), now under «التقنية» beside the inbox that also lists it.
     { to: '/it/assets', label: t('nav.itAssets'), icon: Laptop, show: !!itMeta.data?.reader },
     { to: '/it/subscriptions', label: t('nav.itSubscriptions'), icon: CreditCard, show: !!itMeta.data?.reader },
+    { to: '/it/projects', label: t('nav.itProjects'), icon: FolderKanban, show: !!itMeta.data?.reader },
     { to: '/it/systems', label: t('nav.itSystems'), icon: Server, show: !!itMeta.data?.reader },
     { to: '/it/outages', label: t('nav.itOutages'), icon: AlertTriangle, show: !!itMeta.data?.reader },
     { to: '/it/infrastructure', label: t('nav.itInfrastructure'), icon: Network, show: !!itMeta.data?.reader },
