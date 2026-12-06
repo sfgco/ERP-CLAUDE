@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { day, deptAct, prcApi as api, prcSetup, requestBody } from '../../test/prcFixtures';
+import { day, deptAct, inboxAct, prcApi as api, prcSetup, requestBody, sentRequest, upload } from '../../test/prcFixtures';
 
 /**
  * The owner's walk of `procurement-p5` (2026-12-06). Each slice adds the points it owns. Point 2 (P1): a Procurement
@@ -49,5 +49,22 @@ describe('Procurement walk 2026-12-06 — a refused write says why [owner point 
     const dropped = await api(fx.t.nasser).put('/procurement/settings/procurement.requestTypes', { value: [{ code: 'tools', nameAr: 'أدوات', active: true }] });
     expect(dropped.status).toBe(400);
     expect(dropped.body.error.message).toBe('لا يُحذف النوع «supplies»: استُخدم في طلبات سابقة؛ عطّله بدلاً من حذفه');
+  });
+});
+
+// ---- P2: quotes and their settings -------------------------------------------------------------------------------
+describe('Procurement walk 2026-12-06 — quotes and their settings say why [PRC §3; owner point 2]', () => {
+  it('a quote\'s delivery days and VAT, the quote rules and the direct-purchase ceiling say their limits', async () => {
+    const fx = await prcSetup();
+    const r = await sentRequest(fx.t.khalid);
+    expect((await inboxAct(fx.t.talal, 'prc_request', r._id, { action: 'take' })).status).toBe(200);
+    const quote = async (extra: Record<string, unknown>) =>
+      api(fx.t.talal).post(`/procurement/inbox/prc_request/${r._id}/quotes`, { supplier: { partyId: String(fx.p.paper._id) }, netHalalas: 100_000, vatRateBp: 1500, vatHalalas: 15_000, totalHalalas: 115_000, deliveryDays: 7, validUntil: day(30), attachmentId: await upload(fx.t.talal), ...extra });
+    expect((await quote({ deliveryDays: -1 })).body.error.message).toBe('مدة التوريد لا تكون سالبة');
+    expect((await quote({ vatRateBp: 20_000 })).body.error.message).toBe('نسبة الضريبة لا تتجاوز 100٪');
+    const rules = await api(fx.t.nasser).put('/procurement/settings/procurement.quoteRules', { value: [{ fromHalalas: 0, minQuotes: 0 }] });
+    expect(rules.body.error.message).toBe('عرض واحد على الأقل (البند 1)');
+    const ceiling = await api(fx.t.nasser).put('/procurement/settings/procurement.directPurchaseCeilingHalalas', { value: 0 });
+    expect(ceiling.body.error.message).toBe('هللة واحدة على الأقل');
   });
 });
