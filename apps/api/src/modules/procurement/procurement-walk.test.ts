@@ -39,6 +39,12 @@ describe('Procurement walk 2026-12-06 — a refused write says why [owner point 
     expect(zero.body.error.message).toBe('المدة يوم عمل واحد على الأقل');
     const unnamed = await api(fx.t.nasser).put('/procurement/settings/procurement.requestTypes', { value: [{ code: 'supplies', nameAr: 'مواد تشغيلية', active: true }, { code: 'tools', nameAr: '', active: true }] });
     expect(unnamed.body.error.message).toBe('الاسم مطلوب (البند 2)');
+    const unit = await api(fx.t.nasser).put('/procurement/settings/procurement.units', { value: ['قطعة', ''] });
+    expect(unit.body.error.message).toBe('اسم الوحدة مطلوب (البند 2)');
+    // A typed amount says its limit.
+    const negative = await api(fx.t.khalid).post('/procurement/requests', requestBody({ estimatedBudgetHalalas: -100 }));
+    expect(negative.status).toBe(400);
+    expect(negative.body.error.message).toBe('المبلغ لا يكون سالباً');
     // A type already used on a request is named in the headline.
     const dropped = await api(fx.t.nasser).put('/procurement/settings/procurement.requestTypes', { value: [{ code: 'tools', nameAr: 'أدوات', active: true }] });
     expect(dropped.status).toBe(400);

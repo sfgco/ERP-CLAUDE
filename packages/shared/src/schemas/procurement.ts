@@ -11,12 +11,12 @@ import { FIN_PROJECT_REF_TYPES } from './finance';
 // ---- Lists ---------------------------------------------------------------------------------------------
 const code = z.string().trim().regex(/^[a-z][a-z0-9_]{1,39}$/, 'الرمز بحروف لاتينية صغيرة وأرقام وشرطة سفلية');
 /** «نوع الطلب: أجهزة، أدوات، مواد تشغيلية، خدمات، صيانة، أخرى» [PRC §2] — editable (Q4). */
-export const prcRequestTypeSchema = z.object({ code, nameAr: z.string().trim().min(1, 'الاسم مطلوب').max(60), active: z.boolean().default(true) });
+export const prcRequestTypeSchema = z.object({ code, nameAr: z.string().trim().min(1, 'الاسم مطلوب').max(60, 'الاسم لا يتجاوز 60 حرفاً'), active: z.boolean().default(true) });
 export type PrcRequestType = z.infer<typeof prcRequestTypeSchema>;
 export const prcRequestTypesSchema = z
   .array(prcRequestTypeSchema)
-  .min(1)
-  .max(40)
+  .min(1, 'نوع واحد على الأقل')
+  .max(40, 'أربعون نوعاً على الأكثر')
   .refine((rows) => new Set(rows.map((r) => r.code)).size === rows.length, 'رمز مكرر');
 export const DEFAULT_PRC_REQUEST_TYPES: PrcRequestType[] = [
   { code: 'devices', nameAr: 'أجهزة', active: true },
@@ -168,8 +168,8 @@ export interface PrcActionDescriptor {
 }
 
 // ---- Inputs ----------------------------------------------------------------------------------------------
-const text = (max: number) => z.string().trim().max(max);
-const halalas = z.number().int('المبلغ بالهللات عدد صحيح').min(0).max(1_000_000_000_000);
+const text = (max: number) => z.string().trim().max(max, `النص لا يتجاوز ${max} حرف`);
+const halalas = z.number({ invalid_type_error: 'المبلغ رقم' }).int('المبلغ بالهللات عدد صحيح').min(0, 'المبلغ لا يكون سالباً').max(1_000_000_000_000, 'المبلغ كبير جداً');
 /** «وصف الاحتياج» and «الكمية المطلوبة» per line [PRC §2]; several lines of one type (Q4). */
 export const prcItemSchema = z
   .object({
@@ -190,7 +190,7 @@ export const prcRequestInputSchema = z
     items: z.array(prcItemSchema).max(50, 'خمسون سطراً على الأكثر').optional(),
     neededBy: isoDateSchema.nullable().optional(),
     priority: z.enum(PRC_PRIORITIES).optional(),
-    attachmentIds: z.array(objectIdSchema).max(30).optional(),
+    attachmentIds: z.array(objectIdSchema).max(30, 'ثلاثون مرفقاً على الأكثر').optional(),
     /** «الميزانية التقديرية إن وجدت» — the requester's estimate, never counted as spending. */
     estimatedBudgetHalalas: halalas.nullable().optional(),
     projectRef: z.object({ type: z.enum(FIN_PROJECT_REF_TYPES), id: z.string().trim().min(1).max(40) }).nullable().optional(),
