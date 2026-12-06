@@ -119,7 +119,8 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect((await PrcRequest.distinct('state')).sort()).toEqual(['approved', 'at_finance', 'awaiting_supply', 'cancelled', 'draft', 'in_supply', 'needs_info', 'new', 'partially_received', 'received', 'rejected', 'under_review']);
     expect((await PrcCase.distinct('sourceType')).sort()).toEqual(['mkt_ticket', 'prc_request', 'sales_request']);
     expect(await PrcCase.countDocuments({ sourceType: 'prc_request', phase: 'review', buyerUserId: { $ne: null } })).toBe(3);
-    expect(await PrcCase.countDocuments({ sourceType: 'prc_request' })).toBe(24);
+    // IT it2 [IT §7.3; PRC §5; DECISIONS §32 Q13]: IT's devices bought through Procurement add one request.
+    expect(await PrcCase.countDocuments({ sourceType: 'prc_request' })).toBe(25);
     expect(await PrcCase.countDocuments({ sourceType: 'prc_request', 'recommendation.quoteId': { $ne: null } })).toBe(17);
     expect(await PrcRequest.countDocuments({ 'finance.decision': 'approved' })).toBe(12);
     expect(await PrcRequest.countDocuments({ 'finance.decision': 'rejected' })).toBe(1);
