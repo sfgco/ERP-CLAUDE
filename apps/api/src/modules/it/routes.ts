@@ -1,11 +1,24 @@
 import { Router, type RequestHandler } from 'express';
-import { itCaseActionSchema, itCaseUpdateSchema, itSupportListQuerySchema } from '@eayni/shared';
+import {
+  itAssetImportSchema,
+  itAssetInputSchema,
+  itAssetListQuerySchema,
+  itAssetMoveSchema,
+  itAssetUpdateSchema,
+  itCaseActionSchema,
+  itCaseUpdateSchema,
+  itMaintenanceInputSchema,
+  itRegisterFromReceiptSchema,
+  itSubscriptionInputSchema,
+  itSupportListQuerySchema,
+} from '@eayni/shared';
 import { z } from 'zod';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
 import { requireAuth } from '../../core/auth/middleware';
 import * as svc from './service';
+import * as assets from './assets.service';
 
 /**
  * IT API [IT §7], mounted at `/api/v1/it` (beside HR's `/it/offboarding`, kept as it is). Who may call a route is
@@ -44,3 +57,27 @@ r.post('/support/:type/:id/actions', ...authed, staff, validate(itCaseActionSche
 r.get('/settings', ...authed, json((req) => svc.listItSettings(req)));
 r.put('/settings/:key', ...authed, manager, validate(z.object({ value: z.unknown() }).strict()), json((req) => svc.setItSetting(req, req.params.key, req.body.value)));
 
+// ---- it2: «الأجهزة والأصول التقنية» and «الاشتراكات» [IT §7.3, closing note; plan §6] --------------------------------
+// The fixed paths come before `/assets/:id`.
+r.get('/assets/meta', ...authed, reader, json((req) => assets.assetsMeta(req)));
+r.get('/assets/received', ...authed, reader, json((req) => assets.receivedQueue(req)));
+r.post('/assets/received', ...authed, staff, validate(itRegisterFromReceiptSchema), json((req) => assets.registerFromReceipt(req, req.body), 201));
+r.post(
+  '/assets/received/skip',
+  ...authed,
+  staff,
+  validate(z.object({ orderId: z.string().regex(/^[0-9a-f]{24}$/i), lineId: z.string().regex(/^[0-9a-f]{24}$/i), reason: z.string().trim().min(3, 'اذكر السبب').max(300, 'السبب لا يتجاوز 300 حرف') }).strict()),
+  json((req) => assets.skipReceived(req, req.body)),
+);
+r.post('/assets/import', ...authed, manager, validate(itAssetImportSchema), json((req) => assets.importAssets(req, req.body), 201));
+r.get('/assets/employees', ...authed, staff, validate(z.object({ q: z.string().trim().max(100).default('') }), 'query'), json((req) => assets.employeesForHandover(req, String(req.query.q ?? ''))));
+r.get('/assets', ...authed, reader, validate(itAssetListQuerySchema, 'query'), json((req) => assets.listAssets(req, req.query as never)));
+r.post('/assets', ...authed, staff, validate(itAssetInputSchema), json((req) => assets.createAsset(req, req.body), 201));
+r.get('/assets/:id', ...authed, reader, json((req) => assets.getAsset(req, req.params.id)));
+r.patch('/assets/:id', ...authed, staff, validate(itAssetUpdateSchema), json((req) => assets.updateAsset(req, req.params.id, req.body)));
+r.post('/assets/:id/moves', ...authed, staff, validate(itAssetMoveSchema), json((req) => assets.moveAsset(req, req.params.id, req.body)));
+r.post('/assets/:id/retire', ...authed, manager, validate(z.object({ reason: z.string().trim().min(3, 'اذكر سبب الاستبعاد').max(500, 'السبب لا يتجاوز 500 حرف') }).strict()), json((req) => assets.moveAsset(req, req.params.id, { kind: 'retire', reason: req.body.reason })));
+r.post('/assets/:id/maintenance', ...authed, staff, validate(itMaintenanceInputSchema), json((req) => assets.addMaintenance(req, req.params.id, req.body), 201));
+r.get('/subscriptions', ...authed, reader, json((req) => assets.listSubscriptions(req)));
+r.post('/subscriptions', ...authed, staff, validate(itSubscriptionInputSchema), json((req) => assets.createSubscription(req, req.body), 201));
+r.put('/subscriptions/:id', ...authed, staff, validate(itSubscriptionInputSchema), json((req) => assets.updateSubscription(req, req.params.id, req.body)));

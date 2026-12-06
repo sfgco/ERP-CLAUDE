@@ -70,8 +70,10 @@ export const offboardingItPort: ItSourcePort = {
     const o = await load(id);
     const [row] = await toRows([o.toObject()]);
     const e = await Employee.findById(o.employeeId).select('fullNameAr employeeNumber').lean();
-    // The devices still recorded as held (HR's custody register) — it2 adds IT's own asset register beside it.
-    const open = await Custody.find({ employeeId: o.employeeId, returnedAt: null }).select('itemName assetTag serialNumber').lean();
+    // The custody still open (HR's register). IT's devices are the rows with `assetId` (it2, DECISIONS §32 Q14):
+    // «أُرجعت الأجهزة» is computed from them, never ticked (Q31).
+    const open = await Custody.find({ employeeId: o.employeeId, returnedAt: null }).select('itemName assetTag serialNumber assetId').lean();
+    const devices = open.filter((c) => c.assetId);
     const mayEdit = await can(req.auth.user, 'it.offboarding', 'edit');
     const self = row.excludedUserIds.includes(String(req.auth.user._id));
     const actions: ItActionDescriptor[] =
@@ -81,10 +83,7 @@ export const offboardingItPort: ItSourcePort = {
               code: 'confirm',
               labelAr: 'تأكيد إغلاق الحسابات والصلاحيات',
               requireReason: false,
-              fields: [
-                { key: 'assetsReturned', kind: 'boolean', labelAr: 'أُرجعت الأجهزة والعهد التقنية', required: false },
-                { key: 'note', kind: 'textarea', labelAr: 'ملاحظة', required: false },
-              ],
+              fields: [{ key: 'note', kind: 'textarea', labelAr: 'ملاحظة', required: false }],
             },
           ]
         : [];
@@ -93,9 +92,13 @@ export const offboardingItPort: ItSourcePort = {
       facts: [
         { labelAr: 'الموظف', value: `${e?.fullNameAr ?? ''}${e?.employeeNumber ? ` — ${e.employeeNumber}` : ''}` },
         { labelAr: 'آخر يوم عمل', value: o.lastWorkingDay },
-        { labelAr: 'العهد المفتوحة في سجل العهد', value: open.map((c) => [c.itemName, c.assetTag, c.serialNumber].filter(Boolean).join(' — ')).join('، ') || 'لا شيء' },
+        { labelAr: 'الأجهزة التقنية لدى الموظف', value: devices.map((c) => [c.itemName, c.assetTag, c.serialNumber].filter(Boolean).join(' — ')).join('، ') || 'لا شيء' },
+        { labelAr: 'عهد أخرى مفتوحة في سجل العهد', value: open.filter((c) => !c.assetId).map((c) => [c.itemName, c.assetTag, c.serialNumber].filter(Boolean).join(' — ')).join('، ') },
         { labelAr: 'ملاحظة التقنية', value: o.it?.note ?? '' },
-        { labelAr: 'أُرجعت الأجهزة', value: o.steps?.it_closure?.done ? (o.it?.assetsReturned ? 'نعم' : 'لا') : '' },
+        {
+          labelAr: 'أُرجعت الأجهزة',
+          value: o.steps?.it_closure?.done ? (o.it?.assetsReturned ? 'نعم' : 'لا') : devices.length ? `لا — ${devices.length} لدى الموظف` : 'نعم',
+        },
       ].filter((f) => f.value),
       attachmentIds: [],
       log: [
@@ -113,6 +116,8 @@ export const offboardingItPort: ItSourcePort = {
     const e = await Employee.findById(o.employeeId).select('userId').lean();
     if (e?.userId && String(e.userId) === String(req.auth.user._id)) throw forbidden('لا يؤكد الموظف إغلاق حساباته بنفسه');
     if (input.action !== 'confirm') throw forbidden('الإجراء المتاح للتقنية على إنهاء الخدمة هو تأكيد إغلاق الحسابات');
-    await confirmItClosure(o, { note: input.note, assetsReturned: input.values?.assetsReturned === true }, req.auth.user, actorFrom(req));
+    // Q31: computed from the devices still held — never typed.
+    const held = await Custody.countDocuments({ employeeId: o.employeeId, returnedAt: null, assetId: { $ne: null } });
+    await confirmItClosure(o, { note: input.note, assetsReturned: held === 0 }, req.auth.user, actorFrom(req));
   },
 };

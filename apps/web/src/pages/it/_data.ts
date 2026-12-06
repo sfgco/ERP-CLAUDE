@@ -59,6 +59,7 @@ export interface ItFull extends ItRow {
   actions: ItActionDescriptor[];
   canEdit: boolean;
   notes: string;
+  assets: { _id: string; number: string; label: string }[];
   checklist: { code: string; labelAr: string; done: boolean; note: string; at: string | null; byName: string }[];
   log: { type: string; from: string | null; to: string | null; note: string | null; byName: string; at: string }[];
 }

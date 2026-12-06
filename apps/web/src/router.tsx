@@ -136,6 +136,7 @@ import { MyOffboardingPage } from './pages/me/OffboardingPage';
 import { ItOffboardingPage } from './pages/it/OffboardingPage';
 import { ItSupportFilePage, ItSupportPage } from './pages/it/SupportPages';
 import { ItSettingsPage } from './pages/it/SettingsPage';
+import { ItAssetFilePage, ItAssetNewPage, ItAssetsPage, ItReceivedPage, ItSubscriptionsPage } from './pages/it/AssetsPages';
 import { SettlementsPage } from './pages/finance/SettlementsPage';
 import { FinRequestsPage } from './pages/finance/RequestsPage';
 import { FinRequestFormPage } from './pages/finance/RequestFormPage';
@@ -379,6 +380,11 @@ export const router = createBrowserRouter([
               { path: '/it/support', element: <ItSupportPage /> },
               { path: '/it/support/:type/:id', element: <ItSupportFilePage /> },
               { path: '/it/settings', element: <ItSettingsPage /> },
+              { path: '/it/assets', element: <ItAssetsPage /> },
+              { path: '/it/assets/new', element: <ItAssetNewPage /> },
+              { path: '/it/assets/received', element: <ItReceivedPage /> },
+              { path: '/it/assets/:id', element: <ItAssetFilePage /> },
+              { path: '/it/subscriptions', element: <ItSubscriptionsPage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

@@ -26,6 +26,7 @@ import { normalizeArabic } from '@eayni/shared';
 import { departmentNames, itEventsOf, itPeople, itReach, logItEvent, userNames } from './access';
 import { refuse } from './errors';
 import { ItCase } from './model';
+import { ItAsset } from './assets.model';
 import type { ItSourceRow } from './ports';
 import { portOf } from './sources';
 
@@ -175,6 +176,7 @@ export async function getSupport(req: AuthedRequest, type: string, id: string) {
   const codes = [...list.filter((x) => x.active).map((x) => x.code), ...[...done.keys()].filter((c) => !list.some((x) => x.code === c && x.active))];
   const labels = new Map(list.map((x) => [x.code, x.labelAr]));
   const names = await userNames((file?.checklist ?? []).map((c) => c.byUserId));
+  const assets = file?.assetIds?.length ? await ItAsset.find({ _id: { $in: file.assetIds } }).select('number typeCode brand model').lean() : [];
   const self = detail.row.excludedUserIds.includes(r.userId);
   return {
     ...row,
@@ -186,6 +188,7 @@ export async function getSupport(req: AuthedRequest, type: string, id: string) {
     actions: r.staff && !self ? detail.actions : [],
     canEdit: r.staff && !self,
     notes: file?.notes ?? '',
+    assets: assets.map((a) => ({ _id: String(a._id), number: a.number, label: [a.brand, a.model].filter(Boolean).join(' ') })),
     checklist:
       type === 'offboarding'
         ? codes.map((code) => {
@@ -211,6 +214,16 @@ export async function updateSupport(req: AuthedRequest, type: string, id: string
     set.notes = input.notes;
     changes.push({ type: 'notes', note: input.notes });
   }
+  if (input.assetIds) {
+    const ids = [...new Set(input.assetIds)];
+    const found = await ItAsset.find({ _id: { $in: ids } }).select('number').lean();
+    if (found.length !== ids.length) throw refuse([{ path: 'assetIds', message: 'جهاز غير موجود في السجل' }]);
+    const prev = (before?.assetIds ?? []).map(String).sort().join(',');
+    if (prev !== [...ids].sort().join(',')) {
+      set.assetIds = ids;
+      changes.push({ type: 'assets', note: found.length ? `الأجهزة: ${found.map((a) => a.number).join('، ')}` : 'بلا جهاز' });
+    }
+  }
   if (input.checklist) {
     if (detail.row.status === 'done') throw refuse([{ path: 'checklist', message: 'أُكِّد إغلاق الحسابات؛ القائمة لا تتغير بعده' }]);
     const list = await checklistSetting();
@@ -231,7 +244,7 @@ export async function updateSupport(req: AuthedRequest, type: string, id: string
   await withTransaction(async (session) => {
     await ItCase.updateOne({ sourceType: type, sourceId: id }, { $set: set, $setOnInsert: { sourceType: type, sourceId: id } }, { upsert: true, session });
     for (const c of changes) await logItEvent(req, { sourceType: type, sourceId: id, type: c.type, note: c.note }, session);
-    await recordAudit(actorFrom(req), { action: before ? 'update' : 'create', resource: 'it_case', resourceId: `${type}:${id}`, before: before ? { notes: before.notes, checklist: before.checklist } : undefined, after: set }, session);
+    await recordAudit(actorFrom(req), { action: before ? 'update' : 'create', resource: 'it_case', resourceId: `${type}:${id}`, before: before ? { notes: before.notes, checklist: before.checklist, assetIds: before.assetIds } : undefined, after: set }, session);
   });
   return getSupport(req, type, id);
 }

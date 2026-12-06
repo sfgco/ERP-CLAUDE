@@ -130,6 +130,8 @@ export const itCaseUpdateSchema = z
       .array(z.object({ code: z.string().trim().min(1).max(40), done: z.boolean(), note: z.string().trim().max(500, 'الملاحظة لا تتجاوز 500 حرف').optional() }).strict())
       .max(30)
       .optional(),
+    /** The device(s) the request is about (it2) — «أكثر الأعطال» and the device's page read it. */
+    assetIds: z.array(z.string().regex(/^[0-9a-f]{24}$/i, 'معرّف الجهاز غير صحيح')).max(10, 'عشرة أجهزة على الأكثر').optional(),
   })
   .strict();
 export type ItCaseUpdateInput = z.infer<typeof itCaseUpdateSchema>;
@@ -150,8 +152,17 @@ export interface ItActionDescriptor {
 export const IT_EVENT_AR: Record<string, string> = {
   notes: 'ملاحظات التقنية',
   checklist: 'قائمة إغلاق الحسابات',
+  assets: 'الأجهزة المرتبطة',
   source_action: 'إجراء على السجل',
 };
 
 /** The IT manager's settings page (plan §3.11); later slices add their keys. */
-export const IT_MANAGER_SETTINGS = ['it.support.targetHours', 'it.offboarding.checklist'] as const;
+export const IT_MANAGER_SETTINGS = [
+  'it.support.targetHours',
+  'it.offboarding.checklist',
+  'it.assetTypes',
+  'it.assets.warrantyAlertDays',
+  'it.assets.preventiveIntervalDays',
+  'it.subscriptions.kinds',
+  'it.subscriptions.renewalAlertDays',
+] as const;

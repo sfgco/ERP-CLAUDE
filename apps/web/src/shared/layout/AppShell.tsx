@@ -68,7 +68,7 @@ import {
   ArrowLeftRight,
   History,
   UserMinus,
-  ShoppingCart, Receipt, LifeBuoy } from 'lucide-react';
+  ShoppingCart, Receipt, LifeBuoy, Laptop, CreditCard } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
 import { get } from '@/lib/api';
@@ -345,6 +345,8 @@ export function AppShell() {
   const itItems = [
     { to: '/it/support', label: t('nav.itSupport'), icon: LifeBuoy, show: !!itMeta.data?.reader },
     // HR's thin stage on the end of service (H3b), now under «التقنية» beside the inbox that also lists it.
+    { to: '/it/assets', label: t('nav.itAssets'), icon: Laptop, show: !!itMeta.data?.reader },
+    { to: '/it/subscriptions', label: t('nav.itSubscriptions'), icon: CreditCard, show: !!itMeta.data?.reader },
     { to: '/it/offboarding', label: t('nav.itOffboarding'), icon: LogOut, show: can('it.offboarding', 'view') },
     { to: '/it/settings', label: t('nav.itSettings'), icon: Settings, show: !!itMeta.data?.reader },
   ];

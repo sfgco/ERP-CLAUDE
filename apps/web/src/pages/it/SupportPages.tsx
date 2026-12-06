@@ -273,6 +273,20 @@ export function ItSupportFilePage() {
           {c.sourceType === 'offboarding' && <Checklist c={c} />}
           <Card title={t('it.file.itFile')} actions={c.canEdit ? <Button variant="secondary" onClick={() => setEditing(true)}>{t('actions.edit')}</Button> : undefined}>
             {c.notes ? <p className="whitespace-pre-wrap text-sm text-slate-700">{c.notes}</p> : <p className="text-sm text-slate-500">{t('it.file.noNotes')}</p>}
+            <div className="mt-3 text-sm">
+              <span className="text-slate-500">{t('it.file.assets')}: </span>
+              {c.assets.length
+                ? c.assets.map((a, i) => (
+                    <span key={a._id}>
+                      {i > 0 && '، '}
+                      <Link to={`/it/assets/${a._id}`} className="font-mono text-brand-700 hover:underline" dir="ltr">
+                        {a.number}
+                      </Link>
+                      {a.label && <span className="text-xs text-slate-500"> {a.label}</span>}
+                    </span>
+                  ))
+                : t('it.file.noAssets')}
+            </div>
           </Card>
           <Card title={t('it.file.itLog')}>
             {!c.log.length ? (
@@ -356,8 +370,14 @@ function NotesDialog({ c, onClose }: { c: ItFull; onClose: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [notes, setNotes] = useState(c.notes);
+  const [assetIds, setAssetIds] = useState<string[]>(c.assets.map((a) => a._id));
+  const [search, setSearch] = useState('');
+  const assets = useQuery({
+    queryKey: ['it', 'assets', 'pick', search],
+    queryFn: () => get<{ items: { _id: string; number: string; typeAr: string; holderName: string }[] }>(`/it/assets${query({ q: search, limit: 20 })}`),
+  });
   const m = useMutation({
-    mutationFn: () => patch<ItFull>(`/it/support/${c.sourceType}/${c.sourceId}`, { notes }),
+    mutationFn: () => patch<ItFull>(`/it/support/${c.sourceType}/${c.sourceId}`, { notes, assetIds }),
     onSuccess: (next) => {
       qc.setQueryData(['it', 'file', c.sourceType, c.sourceId], next);
       toast(t('it.file.saved'));
@@ -377,6 +397,23 @@ function NotesDialog({ c, onClose }: { c: ItFull; onClose: () => void }) {
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
         <Field label={t('it.file.notes')} error={errors.notes}>
           <Textarea rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </Field>
+        <Field label={t('it.file.assets')} hint={t('it.file.pickAssets')} error={errors.assetIds}>
+          <Input placeholder={t('it.assets.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
+          <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto text-sm">
+            {[...c.assets.filter((a) => !(assets.data?.items ?? []).some((x) => x._id === a._id)).map((a) => ({ _id: a._id, number: a.number, typeAr: a.label, holderName: '' })), ...(assets.data?.items ?? [])].map((a) => (
+              <li key={a._id}>
+                <label className="inline-flex min-h-9 items-center gap-2">
+                  <input type="checkbox" checked={assetIds.includes(a._id)} onChange={(e) => setAssetIds(e.target.checked ? [...assetIds, a._id] : assetIds.filter((x) => x !== a._id))} />
+                  <span className="font-mono text-xs" dir="ltr">
+                    {a.number}
+                  </span>
+                  <span>{a.typeAr}</span>
+                  {a.holderName && <span className="text-xs text-slate-500">({a.holderName})</span>}
+                </label>
+              </li>
+            ))}
+          </ul>
         </Field>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>

@@ -80,8 +80,9 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
   {
     code: 'it',
     // it1 [DECISIONS §32]: «طلبات الدعم الفني» over the three sources, the file of one source, the settings, HR's offboarding queue.
-    routes: ['/it/support', '/it/support/:type/:id', '/it/settings', '/it/offboarding'],
-    nav: ['/it/support', '/it/settings', '/it/offboarding'],
+    // it2: «سجل الأصول التقنية», a device's page, «أجهزة مستلمة بانتظار التسجيل», «الاشتراكات».
+    routes: ['/it/support', '/it/support/:type/:id', '/it/settings', '/it/offboarding', '/it/assets', '/it/assets/new', '/it/assets/received', '/it/assets/:id', '/it/subscriptions'],
+    nav: ['/it/support', '/it/settings', '/it/offboarding', '/it/assets', '/it/subscriptions'],
     apiMounts: ['/it/offboarding', '/it'],
     modules: ['registerItModule'],
   },

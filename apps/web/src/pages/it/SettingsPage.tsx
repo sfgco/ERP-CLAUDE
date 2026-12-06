@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import type { ItChecklistItem, ItPriority, ItTargetHours } from '@eayni/shared';
+import type { ItAssetType, ItChecklistItem, ItPriority, ItTargetHours } from '@eayni/shared';
 import { get, put } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { Alert, Badge, Button, Card, Input, PageHeader, QueryError, Spinner } from '@/shared/ui';
@@ -38,6 +38,12 @@ export function ItSettingsPage() {
       <div className="space-y-4">
         <TargetHours item={item('it.support.targetHours')} priorities={s.priorities} canEdit={s.canEdit} />
         <ChecklistEditor item={item('it.offboarding.checklist')} canEdit={s.canEdit} />
+        {/* it2 [IT §7.3, closing note; DECISIONS §32 Q16, Q21] */}
+        <AssetTypesEditor item={item('it.assetTypes')} canEdit={s.canEdit} />
+        <DaysSetting item={item('it.assets.warrantyAlertDays')} canEdit={s.canEdit} />
+        <PreventiveDays item={item('it.assets.preventiveIntervalDays')} types={(item('it.assetTypes').value ?? []) as ItAssetType[]} canEdit={s.canEdit} />
+        <KindsEditor item={item('it.subscriptions.kinds')} canEdit={s.canEdit} />
+        <DaysSetting item={item('it.subscriptions.renewalAlertDays')} canEdit={s.canEdit} />
       </div>
     </>
   );
@@ -130,3 +136,120 @@ function ChecklistEditor({ item, canEdit }: { item: SettingItem; canEdit: boolea
   );
 }
 
+function Save({ m, onSave }: { m: ReturnType<typeof useSave>; onSave: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Button loading={m.isPending} onClick={onSave}>
+      {t('actions.save')}
+    </Button>
+  );
+}
+
+/** «نوع الجهاز» (IT §7.3, §7.6): «بنية تحتية» puts the type on the branch card. */
+function AssetTypesEditor({ item, canEdit }: { item: SettingItem; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const [rows, setRows] = useState<ItAssetType[]>((item.value ?? []) as ItAssetType[]);
+  const m = useSave(item.key);
+  const setRow = (i: number, next: Partial<ItAssetType>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...next } : r)));
+  return (
+    <Card title={item.labelAr}>
+      <Head item={item} />
+      {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
+      <ul className="mt-3 space-y-2">
+        {rows.map((r, i) => (
+          <li key={i} className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 p-2 sm:grid-cols-[10rem_1fr_auto_auto]">
+            <Input dir="ltr" disabled={!canEdit} value={r.code} placeholder={t('it.settings.code')} onChange={(e) => setRow(i, { code: e.target.value })} />
+            <Input disabled={!canEdit} value={r.labelAr} placeholder={t('it.settings.label')} onChange={(e) => setRow(i, { labelAr: e.target.value })} />
+            <label className="inline-flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" disabled={!canEdit} checked={r.infra} onChange={(e) => setRow(i, { infra: e.target.checked })} />
+              {t('it.settings.infra')}
+            </label>
+            <label className="inline-flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" disabled={!canEdit} checked={r.active} onChange={(e) => setRow(i, { active: e.target.checked })} />
+              {t('it.settings.active')}
+            </label>
+          </li>
+        ))}
+      </ul>
+      {canEdit && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setRows([...rows, { code: '', labelAr: '', infra: false, active: true }])}>
+            {t('it.settings.addItem')}
+          </Button>
+          <Save m={m} onSave={() => m.mutate(rows)} />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** One number of days — empty means no alert (DECISIONS §32 Q16, Q21). */
+function DaysSetting({ item, canEdit }: { item: SettingItem; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const [value, setValue] = useState(item.value ? String(item.value) : '');
+  const m = useSave(item.key);
+  return (
+    <Card title={item.labelAr}>
+      <Head item={item} />
+      {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
+      <div className="mt-3 flex max-w-xs items-end gap-2">
+        <Input type="number" dir="ltr" inputMode="numeric" min="1" disabled={!canEdit} placeholder={t('it.settings.empty')} value={value} onChange={(e) => setValue(e.target.value)} aria-label={item.labelAr} />
+        {canEdit && <Save m={m} onSave={() => m.mutate(value.trim() ? Number(value) : null)} />}
+      </div>
+    </Card>
+  );
+}
+
+function PreventiveDays({ item, types, canEdit }: { item: SettingItem; types: ItAssetType[]; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const current = (item.value ?? {}) as Record<string, number | null>;
+  const active = types.filter((x) => x.active);
+  const [values, setValues] = useState<Record<string, string>>(Object.fromEntries(active.map((x) => [x.code, current[x.code] ? String(current[x.code]) : ''])));
+  const m = useSave(item.key);
+  return (
+    <Card title={item.labelAr}>
+      <Head item={item} />
+      {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {active.map((x) => (
+          <label key={x.code} className="text-sm">
+            <span className="mb-1 block text-slate-600">{x.labelAr}</span>
+            <Input type="number" dir="ltr" inputMode="numeric" min="1" disabled={!canEdit} placeholder={t('it.settings.empty')} value={values[x.code] ?? ''} onChange={(e) => setValues({ ...values, [x.code]: e.target.value })} />
+          </label>
+        ))}
+      </div>
+      {canEdit && (
+        <div className="mt-3">
+          <Save m={m} onSave={() => m.mutate(Object.fromEntries(active.map((x) => [x.code, values[x.code]?.trim() ? Number(values[x.code]) : null])))} />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function KindsEditor({ item, canEdit }: { item: SettingItem; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const [rows, setRows] = useState<string[]>((item.value ?? []) as string[]);
+  const m = useSave(item.key);
+  return (
+    <Card title={item.labelAr}>
+      <Head item={item} />
+      {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
+      <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {rows.map((r, i) => (
+          <li key={i}>
+            <Input disabled={!canEdit} value={r} placeholder={t('it.settings.label')} onChange={(e) => setRows(rows.map((x, j) => (j === i ? e.target.value : x)))} />
+          </li>
+        ))}
+      </ul>
+      {canEdit && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setRows([...rows, ''])}>
+            {t('it.settings.addItem')}
+          </Button>
+          <Save m={m} onSave={() => m.mutate(rows.map((x) => x.trim()).filter(Boolean))} />
+        </div>
+      )}
+    </Card>
+  );
+}

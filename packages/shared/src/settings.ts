@@ -8,6 +8,7 @@ import { DEFAULT_ORGANIZATION_TYPES } from './schemas/crm';
 import { DEFAULT_PRC_REQUEST_TYPES, DEFAULT_PRC_UNITS, prcRequestTypesSchema, prcStageTargetsSchema, type PrcStageTargets } from './schemas/procurement';
 import { prcQuoteRulesSchema, type PrcQuoteRule } from './schemas/procurementQuotes';
 import { DEFAULT_IT_OFFBOARDING_CHECKLIST, itChecklistSchema, itTargetHoursSchema, type ItTargetHours } from './schemas/it';
+import { DEFAULT_IT_ASSET_TYPES, DEFAULT_IT_SUBSCRIPTION_KINDS, itAlertDaysSchema, itAssetTypesSchema, itPreventiveDaysSchema, itSubscriptionKindsSchema } from './schemas/itAssets';
 import { DEFAULT_FACILITY_SIZES, DEFAULT_LOSS_REASONS } from './schemas/sales';
 import { SALES_LIST_KEYS } from './schemas/salesRequests';
 import {
@@ -1319,6 +1320,51 @@ export const SETTING_DEFINITIONS = {
     group: 'it',
     schema: itChecklistSchema,
     default: DEFAULT_IT_OFFBOARDING_CHECKLIST,
+    provisional: true,
+  }),
+  // ---- IT it2 [IT §7.3, closing note; DECISIONS §32 Q11–Q16, Q21] — the days ship empty: no alert until the owner sets them.
+  'it.assetTypes': def({
+    key: 'it.assetTypes',
+    labelAr: 'أنواع الأجهزة والأصول التقنية',
+    descriptionAr: 'كمبيوتر، لابتوب، طابعة، شاشة وأجهزة الشبكة (IT §7.3، §7.6)؛ «بنية تحتية» تُظهر النوع في بطاقة الفرع؛ قائمة مؤقتة حتى اعتماد المالك',
+    group: 'it',
+    schema: itAssetTypesSchema,
+    default: DEFAULT_IT_ASSET_TYPES,
+    provisional: true,
+  }),
+  'it.assets.warrantyAlertDays': def({
+    key: 'it.assets.warrantyAlertDays',
+    labelAr: 'التنبيه قبل انتهاء الضمان (أيام)',
+    descriptionAr: 'فارغ حتى يحدده المالك؛ «الضمان منتهٍ» يظهر حقيقةً بلا تنبيه (DECISIONS §32 Q16)',
+    group: 'it',
+    schema: itAlertDaysSchema,
+    default: null as number | null,
+    provisional: true,
+  }),
+  'it.assets.preventiveIntervalDays': def({
+    key: 'it.assets.preventiveIntervalDays',
+    labelAr: 'الصيانة الوقائية كل (أيام) حسب نوع الجهاز',
+    descriptionAr: 'فارغة حتى يحددها المالك؛ لا صيانة مستحقة ولا تنبيه على نوع بلا أيام (DECISIONS §32 Q16)',
+    group: 'it',
+    schema: itPreventiveDaysSchema,
+    default: {} as Record<string, number | null>,
+    provisional: true,
+  }),
+  'it.subscriptions.kinds': def({
+    key: 'it.subscriptions.kinds',
+    labelAr: 'أنواع الاشتراكات التقنية',
+    group: 'it',
+    schema: itSubscriptionKindsSchema,
+    default: DEFAULT_IT_SUBSCRIPTION_KINDS,
+    provisional: true,
+  }),
+  'it.subscriptions.renewalAlertDays': def({
+    key: 'it.subscriptions.renewalAlertDays',
+    labelAr: 'التنبيه قبل تجديد الاشتراك (أيام)',
+    descriptionAr: 'فارغ حتى يحدده المالك (DECISIONS §32 Q21)',
+    group: 'it',
+    schema: itAlertDaysSchema,
+    default: null as number | null,
     provisional: true,
   }),
   'general.organizationNameAr': def({

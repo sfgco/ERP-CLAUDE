@@ -66,8 +66,9 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
     // it1 [DECISIONS §32]: the department manager of «التقنية» is «مدير التقنية» by implication; members are «موظف التقنية».
     code: 'it',
     roles: ['employee', 'department_manager'],
-    endpoints: ['/it/meta', '/it/support', '/it/settings', '/it/offboarding'],
-    permissions: ['it.support', 'it.settings', 'it.offboarding'],
+    // it2: the asset register, the Procurement queue and the subscriptions [IT §7.3, closing note].
+    endpoints: ['/it/meta', '/it/support', '/it/settings', '/it/offboarding', '/it/assets', '/it/assets/meta', '/it/assets/received', '/it/subscriptions'],
+    permissions: ['it.support', 'it.settings', 'it.offboarding', 'it.assets'],
   },
   {
     code: 'portal',

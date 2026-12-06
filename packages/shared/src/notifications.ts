@@ -235,6 +235,12 @@ export const NOTIFICATION_TYPES = [
   'procurement.receipt.returned', // DECISIONS §31 Q12 — goods returned to the supplier; Finance is told
   'procurement.quote.expiring', // «صلاحية العرض» ends within `procurement.quoteExpiryAlertDays` (empty: none)
   'procurement.supplier.stop_recommended', // P4 DECISIONS §31 Q16 «توصية بإيقاف التعامل» — the Finance manager owns the party's status
+  'it.asset.assigned', // IT it2 [IT §7.3; DECISIONS §32 Q14] — a device handed over (to the employee)
+  'it.asset.returned', // the device taken back (to the employee)
+  'it.asset.received', // [Q13] a device line received through Procurement waits for registration (IT manager)
+  'it.asset.warranty', // [Q16] warranty ending — only once its days are set
+  'it.asset.preventive', // [Q16] preventive maintenance due — only once its days are set
+  'it.subscription.renewal', // [Q21] subscription renewal — only once its days are set
   'generic',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -460,5 +466,11 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'procurement.receipt.returned': 'إرجاع مواد إلى المورد',
   'procurement.quote.expiring': 'قرب انتهاء صلاحية عرض سعر',
   'procurement.supplier.stop_recommended': 'توصية بإيقاف التعامل مع مورد',
+  'it.asset.assigned': 'تسليم جهاز تقني في عهدتك',
+  'it.asset.returned': 'استرداد جهاز تقني من عهدتك',
+  'it.asset.received': 'أجهزة مستلمة بانتظار التسجيل في سجل التقنية',
+  'it.asset.warranty': 'قرب انتهاء ضمان جهاز',
+  'it.asset.preventive': 'صيانة وقائية مستحقة لجهاز',
+  'it.subscription.renewal': 'قرب موعد تجديد اشتراك تقني',
   generic: 'إشعار',
 };

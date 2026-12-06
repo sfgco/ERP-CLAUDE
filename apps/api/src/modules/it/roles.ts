@@ -12,6 +12,7 @@ import type { PermissionGrant, RoleDefinition } from '@eayni/shared';
 export const IT_STAFF_GRANTS: PermissionGrant[] = [
   { resource: 'it.support', actions: ['view', 'edit'], scope: 'all' },
   { resource: 'it.settings', actions: ['view'], scope: 'all' },
+  { resource: 'it.assets', actions: ['view', 'edit'], scope: 'all' },
 ];
 
 export const IT_ROLES: RoleDefinition[] = [
@@ -24,7 +25,8 @@ export const IT_ROLES: RoleDefinition[] = [
       { resource: 'it.offboarding', actions: ['view', 'edit'], scope: 'all' },
       { resource: 'it.support', actions: ['view', 'edit', 'approve'], scope: 'all' },
       { resource: 'it.settings', actions: ['view', 'edit'], scope: 'all' },
-        ],
+      { resource: 'it.assets', actions: ['view', 'edit'], scope: 'all' },
+    ],
     fieldRules: [],
   },
 ];
@@ -33,4 +35,5 @@ export const IT_ROLES: RoleDefinition[] = [
 export const IT_EXECUTIVE_GRANTS: PermissionGrant[] = [
   { resource: 'it.support', actions: ['view'], scope: 'all' },
   { resource: 'it.settings', actions: ['view'], scope: 'all' },
+  { resource: 'it.assets', actions: ['view'], scope: 'all' },
 ];
