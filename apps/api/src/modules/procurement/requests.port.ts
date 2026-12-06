@@ -44,12 +44,17 @@ async function toRows(docs: Doc[]): Promise<PrcSourceRow[]> {
     dueAt: null,
     requesterUserIds: [...new Set([String(d.requesterUserId), ...(d.sentByUserId ? [String(d.sentByUserId)] : [])])],
     followerUserIds: [String(d.requesterUserId)],
+    returnedByFinance: d.state === 'needs_info' && d.completion?.askedBy === 'finance',
+    financeDecision: (d.finance?.decision ?? null) as 'approved' | 'rejected' | null,
+    financeAt: d.finance?.decidedAt ?? d.finance?.sentAt ?? null,
     updatedAt: d.updatedAt,
   }));
 }
 
 export const prcRequestPort: PrcSourcePort = {
   sourceType: 'prc_request',
+  // Quote files are the request's files: its readers (the department, Procurement, Finance once sent) open them.
+  attachmentOwnerType: 'prc_request',
   async rows({ since, ids, limit = 500 }) {
     // A draft is the department's alone: it reaches the inbox once it was sent.
     const f: Record<string, unknown> = { sentAt: { $ne: null } };
@@ -75,6 +80,9 @@ export const prcRequestPort: PrcSourcePort = {
     if (view.completion) facts.push({ labelAr: 'طلب الاستكمال', value: [view.completion.reason, view.completion.answerNote ? `الرد: ${view.completion.answerNote}` : ''].filter(Boolean).join(' — ') });
     if (view.rejection) facts.push({ labelAr: 'سبب الرفض', value: view.rejection.reason });
     if (view.withdrawal) facts.push({ labelAr: 'سبب السحب', value: view.withdrawal.reason });
+    if (d.finance?.completionRequest && d.completion?.askedBy === 'finance') facts.push({ labelAr: 'طلب الاستكمال من المالية', value: d.finance.completionRequest });
+    if (d.finance?.decision === 'approved') facts.push({ labelAr: 'قرار المالية', value: `معتمد — ${d.finance.supplierName ?? ''} — ${((d.finance.approvedHalalas ?? 0) / 100).toFixed(2)} ريال` });
+    if (d.finance?.decision === 'rejected') facts.push({ labelAr: 'قرار المالية', value: `مرفوض — ${d.finance.rejectionReason ?? ''}` });
     return {
       row,
       facts,
@@ -83,7 +91,12 @@ export const prcRequestPort: PrcSourcePort = {
       log: view.log.map((e) => ({ at: e.at, byName: e.byName, labelAr: PRC_EVENT_AR[e.type] ?? e.type, note: [e.to && e.from ? `${e.from} ← ${e.to}` : e.to, e.note].filter(Boolean).join(' — ') })),
       actions: await procurementActionsFor(r, d as unknown as Parameters<typeof procurementActionsFor>[1]),
       sourceLink: `/purchase-requests/${id}`,
-      extra: { estimatedBudgetHalalas: view.estimatedBudgetHalalas, estimateNote: 'تقدير مقدم الطلب — لا يُحسب صرفاً' },
+      extra: {
+        estimatedBudgetHalalas: view.estimatedBudgetHalalas,
+        estimateNote: 'تقدير مقدم الطلب — لا يُحسب صرفاً',
+        returnedByFinance: d.state === 'needs_info' && d.completion?.askedBy === 'finance',
+        approvedQuoteId: d.finance?.approvedQuoteId ? String(d.finance.approvedQuoteId) : null,
+      },
     };
   },
   async act(req, id, input) {

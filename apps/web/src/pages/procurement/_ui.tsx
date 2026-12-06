@@ -1,10 +1,12 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { PRC_EVENT_AR } from '@eayni/shared';
 import { usePrefs } from '@/lib/preferences';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
-import { Badge, Button } from '@/shared/ui';
-import type { PrcLogRow } from './_data';
+import { Badge, Button, Input } from '@/shared/ui';
+import { get } from '@/lib/api';
+import { query, type PrcLogRow, type PrcSupplierRefValue } from './_data';
 
 /** Small building blocks of the Procurement screens — phone-first, like every screen a department manager uses. */
 export function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -110,4 +112,73 @@ export function ItemsList({ items }: { items: { description: string; quantity: n
 export function PriorityBadge({ priority, label }: { priority: string | null; label: string }) {
   if (!priority || priority === 'medium') return null;
   return <Badge tone={priority === 'urgent' ? 'red' : 'slate'}>{label}</Badge>;
+}
+
+/**
+ * «المورد» on a quote or a request for quotations [DECISIONS §31 Q8]: a supplier of the party register, searched by name
+ * or number, or — when it is not there yet — a proposed name (with its registration or VAT number if known) until
+ * Finance adds it through «طلب إضافة مورد».
+ */
+export function SupplierPicker({ value, onChange }: { value: PrcSupplierRefValue | null; onChange: (next: PrcSupplierRefValue | null) => void }) {
+  const { t } = useTranslation();
+  const [mode, setMode] = useState<'party' | 'proposed'>(value && 'proposed' in value ? 'proposed' : 'party');
+  const [text, setText] = useState('');
+  const found = useQuery({
+    queryKey: ['procurement', 'supplierSearch', text],
+    queryFn: () => get<{ items: { _id: string; legalNameAr: string; crNumber: string | null }[] }>(`/procurement/suppliers/search${query({ q: text })}`),
+    enabled: mode === 'party',
+    staleTime: 30_000,
+  });
+  const proposed = value && 'proposed' in value ? value.proposed : { name: '', crNumber: '', vatNumber: '' };
+  const setProposed = (next: { name: string; crNumber?: string; vatNumber?: string }) => {
+    const clean = { name: next.name, ...(next.crNumber?.trim() ? { crNumber: next.crNumber.trim() } : {}), ...(next.vatNumber?.trim() ? { vatNumber: next.vatNumber.trim() } : {}) };
+    onChange(next.name.trim() ? { proposed: clean, label: next.name.trim() } : null);
+  };
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant={mode === 'party' ? 'primary' : 'secondary'} onClick={() => setMode('party')}>
+          {t('prc.suppliers.fromRegister')}
+        </Button>
+        <Button type="button" variant={mode === 'proposed' ? 'primary' : 'secondary'} onClick={() => setMode('proposed')}>
+          {t('prc.suppliers.proposed')}
+        </Button>
+      </div>
+      {mode === 'party' ? (
+        <>
+          {value && 'partyId' in value && (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm">
+              <span>{value.label}</span>
+              <button type="button" className="min-h-11 text-xs text-red-700 hover:underline" onClick={() => onChange(null)}>
+                {t('actions.remove')}
+              </button>
+            </div>
+          )}
+          <Input value={text} placeholder={t('prc.suppliers.searchHint')} onChange={(e) => setText(e.target.value)} />
+          <ul className="max-h-48 space-y-1 overflow-y-auto text-sm">
+            {(found.data?.items ?? []).map((p) => (
+              <li key={p._id}>
+                <button type="button" className="min-h-11 w-full rounded px-2 py-1 text-start hover:bg-slate-100" onClick={() => onChange({ partyId: p._id, label: p.legalNameAr })}>
+                  {p.legalNameAr}
+                  {p.crNumber && (
+                    <span className="ms-2 font-mono text-xs text-slate-500" dir="ltr">
+                      {p.crNumber}
+                    </span>
+                  )}
+                </button>
+              </li>
+            ))}
+            {found.data && !found.data.items.length && <li className="text-slate-500">{t('prc.suppliers.noneFound')}</li>}
+          </ul>
+        </>
+      ) : (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <Input value={proposed.name} placeholder={t('prc.suppliers.name')} onChange={(e) => setProposed({ ...proposed, name: e.target.value })} />
+          <Input dir="ltr" value={proposed.crNumber ?? ''} placeholder={t('prc.suppliers.cr')} onChange={(e) => setProposed({ ...proposed, crNumber: e.target.value })} />
+          <Input dir="ltr" value={proposed.vatNumber ?? ''} placeholder={t('prc.suppliers.vat')} onChange={(e) => setProposed({ ...proposed, vatNumber: e.target.value })} />
+          <p className="text-xs text-amber-800 sm:col-span-3">{t('prc.suppliers.proposedHint')}</p>
+        </div>
+      )}
+    </div>
+  );
 }

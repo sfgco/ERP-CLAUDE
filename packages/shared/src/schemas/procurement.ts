@@ -115,6 +115,18 @@ export const PRC_EVENT_AR: Record<string, string> = {
   notes: 'ملاحظات المشتريات',
   files: 'إضافة مرفقات',
   source_action: 'إجراء على الطلب من صفحة المشتريات',
+  // P2 [PRC §3, §4]: quotes, RFQs, the recommendation and Finance's decision.
+  quote_added: 'إضافة عرض سعر',
+  quote_corrected: 'تصحيح عرض سعر',
+  quotes_adopted: 'استلام عروض مسجلة قبل وحدة المشتريات',
+  recommended: 'التوصية بالعرض الأنسب',
+  rfq_created: 'طلب عروض أسعار من الموردين',
+  rfq_sent: 'إرسال طلب العروض (خارج النظام)',
+  send_to_finance: 'تحويل إلى المالية للاعتماد',
+  resubmit: 'إعادة الإرسال إلى المالية',
+  finance_return: 'المالية تطلب استكمال البيانات',
+  finance_approve: 'اعتماد المالية',
+  finance_reject: 'رفض المالية',
 };
 
 /** «المدة المستهدفة» per stage, in business days [PRC §8; DECISIONS §31 Q17] — empty until the owner gives values. */
@@ -132,19 +144,26 @@ export const prcStageTargetsSchema = z
 export type PrcStageTargets = z.infer<typeof prcStageTargetsSchema>;
 
 /** A Procurement step offered on a file, with what it asks for (the Operations pattern). */
-export const PRC_FIELD_KINDS = ['text', 'textarea', 'date', 'number', 'money', 'files', 'file', 'user', 'quote', 'party'] as const;
+export const PRC_FIELD_KINDS = ['text', 'textarea', 'date', 'number', 'money', 'files', 'file', 'user', 'quote', 'party', 'select'] as const;
 export type PrcFieldKind = (typeof PRC_FIELD_KINDS)[number];
 export interface PrcActionField {
   key: string;
   kind: PrcFieldKind;
   labelAr: string;
   required: boolean;
+  /** The choices of a `select` field (Finance's cost centres on the hand-over). */
+  options?: { value: string; labelAr: string }[];
 }
 export interface PrcActionDescriptor {
   code: string;
   labelAr: string;
   requireReason: boolean;
   fields: PrcActionField[];
+  /**
+   * «رفع الطلب إلى المالية» [PRC §4]: the eight fields the hand-over carries, read from the recommendation and the
+   * request — shown above the form so the sender sees what Finance will read.
+   */
+  handOver?: { labelAr: string; value: string }[];
 }
 
 // ---- Inputs ----------------------------------------------------------------------------------------------

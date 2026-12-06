@@ -229,7 +229,7 @@ describe('Procurement P1 — one inbox over the three sources, each under its ow
     expect(await PrcEvent.exists({ sourceType: 'sales_request', sourceId: sales.id, type: 'source_action', to: 'تحويل إلى المالية للاعتماد' })).toBeTruthy();
     // A Sales step is not Procurement's to take here.
     expect((await inboxAct(fx.t.talal, 'sales_request', sales.id, { action: 'close_success' })).status).toBe(403);
-    // The Marketing ticket: its quotes stay on Marketing's page in this slice; the recommendation goes through the inbox.
+    // The Marketing ticket: quotes added on Marketing's page; the hand-over goes through the inbox.
     expect((await inboxAct(fx.t.talal, 'mkt_ticket', ticket.id, { action: 'send_to_finance' })).status).toBe(400);
     const q1 = await upload(fx.t.talal, 'q1.pdf');
     const q2 = await upload(fx.t.talal, 'q2.pdf');
@@ -237,8 +237,9 @@ describe('Procurement P1 — one inbox over the three sources, each under its ow
     const quoted = await api(fx.t.talal).post(`/marketing/procurement/${ticket.id}/quotes`, { supplierName: 'مطبعة تجريبية ثانية', amountHalalas: 990_00, attachmentId: q2 });
     const tf = await api(fx.t.talal).get(`/procurement/inbox/mkt_ticket/${ticket.id}`);
     expect(tf.body.actions.map((a: { code: string }) => a.code).sort()).toEqual(['procurement_reject', 'send_to_finance']);
-    expect(tf.body.source.extra.quotes).toHaveLength(2);
-    expect(tf.body.actions.find((a: { code: string }) => a.code === 'send_to_finance').fields[0]).toMatchObject({ key: 'quoteId', kind: 'quote', required: true });
+    // P2: the ticket's quotes live in Procurement's store (the same ids); the hand-over sends the recommendation or a named quote.
+    expect((await api(fx.t.talal).get(`/procurement/inbox/mkt_ticket/${ticket.id}/quotes`)).body.quotes).toHaveLength(2);
+    expect(tf.body.actions.find((a: { code: string }) => a.code === 'send_to_finance').fields.map((f: { key: string }) => f.key)).toEqual(['notes']);
     const tm = await inboxAct(fx.t.talal, 'mkt_ticket', ticket.id, { action: 'send_to_finance', values: { quoteId: quoted.body.quotes[1]._id, notes: 'الأقل سعراً' } });
     expect(tm.status, JSON.stringify(tm.body)).toBe(200);
     expect(tm.body).toMatchObject({ number: ticket.number, state: 'at_finance', phase: 'at_finance' });
@@ -340,7 +341,7 @@ describe('Procurement P1 — the portal target, numbering and settings [EP §9.1
     const fx = await prcSetup();
     const list = await api(fx.t.talal).get('/procurement/settings');
     expect(list.body.canEdit).toBe(false);
-    expect(list.body.items.map((i: { key: string }) => i.key)).toEqual(['procurement.requestTypes', 'procurement.units', 'procurement.stageTargetDays']);
+    expect(list.body.items.map((i: { key: string }) => i.key)).toEqual(['procurement.requestTypes', 'procurement.units', 'procurement.stageTargetDays', 'procurement.quoteRules', 'procurement.directPurchaseCeilingHalalas']);
     expect((await api(fx.t.khalid).get('/procurement/settings')).status).toBe(403);
     expect((await api(fx.t.ceo).get('/procurement/settings')).body.canEdit).toBe(false);
     expect((await api(fx.t.talal).put('/procurement/settings/procurement.units', { value: ['قطعة'] })).status).toBe(403);

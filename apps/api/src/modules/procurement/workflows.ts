@@ -6,8 +6,12 @@ import { PRC_REQUEST_STATE_AR, type PrcRequestState } from '@eayni/shared';
  * configuration (/admin/workflows) seeded by the baseline. The Procurement module computes the actor relations:
  *   dept_manager (manages the request's department) · dept_delegate (named by that manager for Finance, FIN §12) ·
  *   procurement_staff · procurement_manager.
- * Slice P1 carries the steps up to Procurement's review: sending, taking, completion, refusal, withdrawal. Finance's
- * decision (P2) and the supply states (P3) join in later versions of the same definition.
+ * Version 1 (P1) carried the steps up to Procurement's review: sending, taking, completion, refusal, withdrawal.
+ * Version 2 (P2) adds the hand-over to Finance and Finance's decision (PRC §4): the Procurement manager sends (Q7);
+ * Finance approves one quote, rejects with a reason or returns it to Procurement — the quotes are Procurement's, so the
+ * question goes there and not to the department (the Marketing rule); the manager sends it again. The relations
+ * finance_staff / finance_manager come from the roles; `assertFinanceStep` decides who of them may (FIN §12).
+ * The supply states (P3) join in a later version.
  */
 export const PRC_REQUEST_WORKFLOW = 'prc_request';
 
@@ -26,11 +30,12 @@ const T = (code: string, labelAr: string, from: PrcRequestState[], to: PrcReques
 
 const PROC = ['procurement_staff', 'procurement_manager'];
 const DEPT = ['dept_manager'];
+const FIN = ['finance_staff', 'finance_manager'];
 
 export const PRC_REQUEST_WORKFLOW_DEF: WorkflowDefinitionInput = {
   type: PRC_REQUEST_WORKFLOW,
   nameAr: 'طلب شراء',
-  version: 1,
+  version: 2,
   initialState: 'draft',
   states: Object.fromEntries([
     S('draft', { owner: 'requester' }),
@@ -56,6 +61,12 @@ export const PRC_REQUEST_WORKFLOW_DEF: WorkflowDefinitionInput = {
     // A refusal of what cannot be supplied — not a decision on money (plan §4.1).
     T('procurement_reject', 'رفض الطلب', ['new', 'under_review'], 'rejected', ['procurement_manager'], { requireReason: true }),
     T('withdraw', 'سحب الطلب', ['new', 'under_review', 'needs_info', 'at_finance'], 'cancelled', DEPT, { requireReason: true }),
+    // P2 «رفع الطلبات إلى المالية» [PRC §4]: staff prepare the recommendation, the Procurement manager sends (Q7).
+    T('send_to_finance', 'تحويل إلى المالية للاعتماد', ['under_review'], 'at_finance', ['procurement_manager']),
+    T('resubmit', 'إعادة الإرسال إلى المالية', ['needs_info'], 'at_finance', ['procurement_manager']),
+    T('finance_return', 'طلب استكمال من المشتريات', ['at_finance'], 'needs_info', FIN, { requireReason: true }),
+    T('finance_approve', 'اعتماد المالية', ['at_finance'], 'approved', ['finance_manager']),
+    T('finance_reject', 'رفض المالية', ['at_finance'], 'rejected', ['finance_manager'], { requireReason: true }),
   ],
 };
 

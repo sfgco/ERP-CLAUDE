@@ -48,6 +48,7 @@ import { Department } from '../../core/org/model';
 import { User, type UserDoc } from '../../core/auth/model';
 import { withTransaction } from '../../db';
 import { assertFinanceStep } from '../finance/authority';
+import { quotePeopleOf, recommendationOf } from '../procurement/share';
 import {
   assertSalesTarget,
   canAccessCustomer,
@@ -614,8 +615,23 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
   const finStep = code === 'finance_approve' ? 'approve' : code === 'finance_reject' ? 'reject' : code === 'finance_request_info' ? 'review' : null;
   const creators = [r.ownerUserId, r.createdByUserId];
   // Whoever sits in a Finance seat here — by role or, in this stage, by membership of the department — passes the guard.
-  if (finStep && rel.some((x) => ['finance_staff', 'finance_manager', 'executive'].includes(x)) && !creators.some((c) => String(c ?? '') === String(req.auth.user._id)))
-    rel.push(...(await assertFinanceStep(req.auth.user, { sourceType: 'sales_request', sourceId: String(r._id), step: finStep, creatorUserIds: creators })).grant);
+  // P2 [PRC §4; plan §5.3 rule 3]: the recommended quote's total is the amount the matrix reads, and whoever entered
+  // quotes or the recommendation on Procurement's page does not decide it.
+  if (finStep && rel.some((x) => ['finance_staff', 'finance_manager', 'executive'].includes(x)) && !creators.some((c) => String(c ?? '') === String(req.auth.user._id))) {
+    const buysScrap = r.type === 'scrap' && r.scrap?.direction === 'buy';
+    const rec = buysScrap ? null : await recommendationOf('sales_request', String(r._id));
+    rel.push(
+      ...(
+        await assertFinanceStep(req.auth.user, {
+          sourceType: 'sales_request',
+          sourceId: String(r._id),
+          step: finStep,
+          ...(typeof rec?.totalHalalas === 'number' ? { amountHalalas: rec.totalHalalas } : {}),
+          creatorUserIds: [...creators, ...(await quotePeopleOf('sales_request', String(r._id)))],
+        })
+      ).grant,
+    );
+  }
   // Who before when (review E8).
   if (!defs.some((t) => t.allow.includes('*') || t.allow.some((a) => rel.includes(a))))
     throw forbidden(`ليست لديك صلاحية تنفيذ "${defs[0].labelAr}"`);
@@ -744,8 +760,14 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
   ];
   let toState = fromState;
   let holderTo: RequestHolder = r.holder as RequestHolder;
+  // P2 [PRC §4]: the recommended quote's file was attached to this request on Procurement's page, perhaps by another
+  // Procurement employee — a file this request already holds is carried as it is, not claimed again.
+  const held = new Set(
+    files.length ? (await Attachment.find({ _id: { $in: files }, ownerType: 'sales_request', ownerId: id }).select('_id').lean()).map((a) => String(a._id)) : [],
+  );
+  const toClaim = files.filter((f) => !held.has(String(f)));
   const updated = await withTransaction(async (session) => {
-    if (files.length) await claimAttachments(files, 'sales_request', id, req.auth.user._id, session);
+    if (toClaim.length) await claimAttachments(toClaim, 'sales_request', id, req.auth.user._id, session);
     for (const k of ['transferProofAttachmentId', 'receiptFormAttachmentId'] as const)
       if (typeof payload[k] === 'string')
         await claimAttachments([payload[k] as string], 'sales_request', id, req.auth.user._id, session);

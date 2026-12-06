@@ -14,6 +14,8 @@ import {
   type PrcPriority,
   type PrcSourceType,
   type PrcStageTargets,
+  type PrcToFinanceView,
+  PRC_TO_FINANCE_VIEWS,
 } from '@eayni/shared';
 import type { AuthedRequest } from '../../core/http/context';
 import { actorFrom } from '../../core/http/context';
@@ -26,7 +28,9 @@ import { withTransaction } from '../../db';
 import { OID, departmentNames, logPrcEvent, prcEventsOf, prcReach, procurementUserIds, userNames } from './access';
 import { PrcCase, PrcSyncState } from './model';
 import type { PrcSourceRow } from './ports';
-import { PORTS } from './sources';
+import { portOf } from './sources';
+import { recommendationOf } from './share';
+import { activeCostCentres } from '../finance/lists.service';
 
 /**
  * «صفحة استقبال طلبات الشراء» [PRC §10.1; docs/PRC_PLAN.md §3.2, §6; DECISIONS §31 Q1]. One inbox over the three
@@ -62,6 +66,9 @@ export async function upsertRows(rows: PrcSourceRow[]): Promise<void> {
       targetDueAt,
       requesterUserIds: row.requesterUserIds.map((u) => new Types.ObjectId(u)),
       followerUserIds: row.followerUserIds.map((u) => new Types.ObjectId(u)),
+      returnedByFinance: !!row.returnedByFinance,
+      financeDecision: row.financeDecision ?? null,
+      financeAt: row.financeAt ?? null,
       sourceUpdatedAt: row.updatedAt,
     };
     try {
@@ -81,7 +88,7 @@ export async function syncCases(only?: PrcSourceType[]): Promise<number> {
     const state = await PrcSyncState.findOne({ sourceType: type }).lean();
     let since = state?.since ? new Date(state.since.getTime() - 1000) : undefined;
     for (;;) {
-      const rows = await PORTS[type].rows({ since, limit: 500 });
+      const rows = await portOf(type).rows({ since, limit: 500 });
       await upsertRows(rows);
       n += rows.length;
       if (!rows.length) break;
@@ -99,7 +106,7 @@ export async function rebuildCases(): Promise<number> {
   return syncCases();
 }
 export async function syncOne(type: PrcSourceType, id: string): Promise<void> {
-  await upsertRows(await PORTS[type].rows({ ids: [id] }));
+  await upsertRows(await portOf(type).rows({ ids: [id] }));
 }
 
 // ---- Lists -------------------------------------------------------------------------------------------------
@@ -191,26 +198,33 @@ export async function getCase(req: AuthedRequest, sourceType: string, sourceId: 
   if (!OID.test(sourceId)) throw notFound();
   const r = await assertReader(req);
   // The source decides whether the caller may open its record (404 otherwise).
-  const detail = await PORTS[type].detail(req, sourceId);
+  const detail = await portOf(type).detail(req, sourceId);
   await upsertRows([detail.row]);
   const c = await PrcCase.findOne({ sourceType: type, sourceId }).lean();
   if (!c) throw notFound();
   const [card] = await caseCards([c]);
   const me = r.userId;
   const own = detail.row.requesterUserIds.includes(me);
+  const rec = await recommendationOf(type, sourceId);
+  const centreId = rec?.costCentreId ?? (c.costCentreId ? String(c.costCentreId) : null);
+  const centreName = centreId ? ((await activeCostCentres()).find((x) => x._id === centreId)?.nameAr ?? '') : '';
+  const actions = r.staff ? detail.actions.map((a) => (HAND_OVER.includes(a.code) ? { ...a, handOver: handOverOf(card, detail.row, rec, centreName) } : a)) : [];
   return {
     ...card,
     notes: c.notes ?? '',
     attachmentIds: (c.attachmentIds ?? []).map(String),
     targetDueAt: c.targetDueAt ?? null,
     source: { facts: detail.facts, items: detail.items, attachmentIds: detail.attachmentIds, log: detail.log, link: detail.sourceLink, extra: detail.extra },
-    actions: r.staff ? detail.actions : [],
+    actions,
+    recommendation: rec ? { quoteId: rec.quoteId, supplierName: rec.supplierName, totalHalalas: rec.totalHalalas, proposed: !rec.partyId, reason: rec.reason, justification: rec.justification } : null,
     can: {
       edit: r.staff && !own,
       // «إسناد الطلب»: the Procurement manager names anyone; an employee takes what nobody holds.
       assign: r.manager && !own,
       takeOver: r.staff && !own && !c.buyerUserId,
       act: r.staff,
+      // «صفحة عروض الأسعار والموردين» [PRC §10.2]: Procurement and the executive read the quotes of every file.
+      quotes: r.reader,
     },
     events: await prcEventsOf(type, sourceId),
   };
@@ -220,7 +234,7 @@ export async function updateCase(req: AuthedRequest, sourceType: string, sourceI
   const type = assertType(sourceType);
   const r = await prcReach(req);
   if (!r.staff) throw forbidden('ملف المشتريات يعدّله قسم المشتريات');
-  const detail = await PORTS[type].detail(req, sourceId); // the caller may open the source
+  const detail = await portOf(type).detail(req, sourceId); // the caller may open the source
   await upsertRows([detail.row]);
   const c = await PrcCase.findOne({ sourceType: type, sourceId });
   if (!c) throw notFound();
@@ -263,9 +277,9 @@ export async function actOnCase(req: AuthedRequest, sourceType: string, sourceId
   const r = await prcReach(req);
   if (!r.staff) throw forbidden('هذا الإجراء لقسم المشتريات');
   if (!OID.test(sourceId)) throw notFound();
-  const before = await PORTS[type].detail(req, sourceId); // the caller may open the source
+  const before = await portOf(type).detail(req, sourceId); // the caller may open the source
   const label = before.actions.find((a) => a.code === input.action)?.labelAr ?? input.action;
-  await PORTS[type].act(req, sourceId, input);
+  await portOf(type).act(req, sourceId, input);
   await syncOne(type, sourceId);
   // «استلام الطلب للمراجعة»: whoever takes an unassigned request becomes its buyer.
   if (type === 'prc_request' && input.action === 'take') {
@@ -276,6 +290,51 @@ export async function actOnCase(req: AuthedRequest, sourceType: string, sourceId
   if (type !== 'prc_request') await logPrcEvent(req, { sourceType: type, sourceId, type: 'source_action', to: label, note: input.reason?.trim() || input.note?.trim() || undefined });
   await recordAudit(actorFrom(req), { action: 'transition', resource: 'procurement.cases', resourceId: `${type}:${sourceId}`, after: { action: input.action, reason: input.reason } });
   return getCase(req, type, sourceId);
+}
+
+// ---- «رفع الطلبات إلى المالية» [PRC §4, §10.3] -------------------------------------------------------------------
+/** The hand-over steps of the three sources: the module's own request, Sales' and Marketing's transitions. */
+const HAND_OVER = ['send_to_finance', 'resubmit', 'procurement_to_finance'];
+const sarText = (h: number | null | undefined) => (typeof h === 'number' ? `${(h / 100).toFixed(2)} ريال` : '—');
+/** The eight fields of PRC §4 as Finance will read them — shown above the hand-over form. */
+function handOverOf(card: CaseCard, row: PrcSourceRow, rec: Awaited<ReturnType<typeof recommendationOf>>, centreName: string) {
+  return [
+    { labelAr: 'رقم طلب الشراء', value: card.number },
+    { labelAr: 'اسم المورد', value: rec ? `${rec.supplierName}${rec.partyId ? '' : ' (مورد غير مسجل)'}` : '—' },
+    { labelAr: 'قيمة الشراء', value: sarText(rec?.totalHalalas) },
+    { labelAr: 'عرض السعر المعتمد', value: rec ? 'العرض الموصى به ومرفقه' : 'لم تُحدَّد توصية' },
+    { labelAr: 'القسم المستفيد', value: card.departmentAr || row.departmentCode },
+    { labelAr: 'مركز التكلفة إن وجد', value: centreName || '—' },
+    ...(rec?.justification ? [{ labelAr: 'مبرر الاستثناء', value: rec.justification }] : []),
+  ];
+}
+
+/** «صفحة تحويل الطلبات للمالية»: ready to send, waiting at Finance, returned by Finance, decided — each counted once. */
+const TO_FINANCE: Record<PrcToFinanceView, Record<string, unknown>> = {
+  ready: { phase: 'review', 'recommendation.quoteId': { $ne: null }, returnedByFinance: { $ne: true } },
+  waiting: { phase: 'at_finance' },
+  returned: { returnedByFinance: true, phase: { $in: PRC_OPEN_PHASES } },
+  decided: { financeDecision: { $in: ['approved', 'rejected'] } },
+};
+export async function listToFinance(req: AuthedRequest, view: PrcToFinanceView) {
+  await assertReader(req);
+  await syncCases();
+  const [rows, ...counts] = await Promise.all([
+    PrcCase.find(TO_FINANCE[view]).sort({ financeAt: -1, arrivedAt: -1, _id: -1 }).limit(200).lean(),
+    ...PRC_TO_FINANCE_VIEWS.map((v) => PrcCase.countDocuments(TO_FINANCE[v])),
+  ]);
+  const cards = await caseCards(rows);
+  const items = [];
+  for (const [i, card] of cards.entries()) {
+    const rec = await recommendationOf(card.sourceType, card.sourceId);
+    items.push({
+      ...card,
+      financeAt: rows[i].financeAt ?? null,
+      financeDecision: rows[i].financeDecision ?? null,
+      recommendation: rec ? { supplierName: rec.supplierName, totalHalalas: rec.totalHalalas, proposed: !rec.partyId, justification: rec.justification } : null,
+    });
+  }
+  return { items, counts: Object.fromEntries(PRC_TO_FINANCE_VIEWS.map((v, i) => [v, counts[i]])) as Record<PrcToFinanceView, number> };
 }
 
 // ---- Meta --------------------------------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-import type { ClientSession } from 'mongoose';
+import { Types, type ClientSession } from 'mongoose';
 import {
   MKT_EXPENSE_FINANCE_AR,
   MKT_EXPENSE_HOLDER,
@@ -41,6 +41,7 @@ import { canOnProject, isWide, marketingDepartmentId, marketingManagerUserIds, p
 import { MktCampaign, MktEvent, MktExpense, MktProject, MktTicket, type MktExpenseDoc, type MktTicketDoc } from './model';
 import { logEvent } from './service';
 import { MARKETING_EXPENSE_WORKFLOW, MARKETING_PROCUREMENT_WORKFLOW } from './workflows';
+import { quotePeopleOf, recordSourceQuote } from '../procurement/share';
 
 /**
  * Marketing M2 — expense requests [MKT §8] and procurement tickets [MKT §10]. Both are Marketing records that Finance
@@ -688,7 +689,8 @@ export async function getTicket(req: AuthedRequest, id: string) {
     attachmentIds: t.attachmentIds.map(String),
     submittedAt: t.submittedAt ?? null,
     cancelReason: t.cancelReason ?? null,
-    quotes: t.quotes.map((q) => ({
+    // A correction made on Procurement's page replaces the quote it names; the ticket shows the latest one.
+    quotes: liveQuotes(t.quotes).map((q) => ({
       _id: String(q._id),
       supplierName: q.supplierName,
       amountHalalas: q.amountHalalas,
@@ -743,14 +745,23 @@ export async function updateTicket(req: AuthedRequest, id: string, input: Update
   return getTicket(req, id);
 }
 
+/** The ticket's quotes not replaced by a correction made on Procurement's page. */
+function liveQuotes<T extends { _id?: unknown; supersedesId?: unknown }>(quotes: T[]): T[] {
+  const replaced = new Set(quotes.map((q) => (q.supersedesId ? String(q.supersedesId) : '')).filter(Boolean));
+  return quotes.filter((q) => !replaced.has(String(q._id)));
+}
+
 /** «يقوم قسم المشتريات بمراجعة الطلب وتوفير عروض الأسعار» [MKT §10.2.2]: Procurement only; Marketing has no write path. */
 export async function addTicketQuote(req: AuthedRequest, id: string, input: MktTicketQuoteInput) {
   const t = await loadTicket(req, id);
   if (!(await stageRelations(req)).includes('procurement_staff')) throw forbidden('عروض الأسعار يضيفها قسم المشتريات فقط');
   if (t.state !== 'under_review') throw badRequest('تضاف عروض الأسعار والتذكرة «قيد المراجعة»');
+  // P2: the quote is Procurement's — written to its store and copied here under the same id [DECISIONS §31 Q23].
+  const _id = new Types.ObjectId();
   await withTransaction(async (session) => {
     await claimAttachments([input.attachmentId], 'marketing_ticket', String(t._id), req.auth.user._id, session);
-    t.quotes.push({ ...input, addedByUserId: req.auth.user._id, addedByName: req.auth.user.displayNameAr, at: new Date() } as never);
+    await recordSourceQuote(req, 'mkt_ticket', String(t._id), { _id, supplierName: input.supplierName, totalHalalas: input.amountHalalas, deliveryDays: input.deliveryDays ?? null, attachmentId: input.attachmentId, notes: input.notes }, session);
+    t.quotes.push({ _id, ...input, addedByUserId: req.auth.user._id, addedByName: req.auth.user.displayNameAr, at: new Date() } as never);
     await t.save({ session });
     await logEvent(req, { recordType: 'ticket', recordId: t._id, projectId: t.projectId, type: 'quote_added', note: input.supplierName }, session);
     await recordAudit(actorFrom(req), { action: 'update', resource: 'marketing.procurement', resourceId: String(t._id), after: { quote: input } }, session);
@@ -764,7 +775,7 @@ export async function ticketAction(req: AuthedRequest, id: string, input: MktTic
   const now = new Date();
   const set: Record<string, unknown> = {};
   const payload: Record<string, unknown> = {};
-  const quote = input.quoteId ? t.quotes.find((q) => String(q._id) === input.quoteId) : undefined;
+  const quote = input.quoteId ? liveQuotes(t.quotes).find((q) => String(q._id) === input.quoteId) : undefined;
   if (input.quoteId && !quote) throw badRequest('عرض السعر غير موجود في التذكرة', [{ path: 'quoteId', message: 'اختر عرضاً من عروض التذكرة' }]);
   switch (input.action) {
     case 'submit':
@@ -774,8 +785,9 @@ export async function ticketAction(req: AuthedRequest, id: string, input: MktTic
       set.cancelReason = input.reason?.trim();
       break;
     case 'send_to_finance': {
-      const recommended = quote ?? (t.quotes.length === 1 ? t.quotes[0] : undefined);
-      if (!t.quotes.length) throw badRequest('أضف عرض سعر واحداً على الأقل قبل التحويل إلى المالية');
+      const live = liveQuotes(t.quotes);
+      const recommended = quote ?? (live.length === 1 ? live[0] : undefined);
+      if (!live.length) throw badRequest('أضف عرض سعر واحداً على الأقل قبل التحويل إلى المالية');
       payload.recommendedQuoteId = recommended?._id;
       Object.assign(set, { 'procurement.recommendedQuoteId': recommended?._id, 'procurement.notes': input.notes?.trim() || null, 'finance.completionRequest': null });
       break;
@@ -808,7 +820,8 @@ export async function ticketAction(req: AuthedRequest, id: string, input: MktTic
     set,
     // The amount being approved is the chosen quote's; whoever put the quotes never decides the ticket.
     financeAmountHalalas: (quote ?? t.quotes.find((q) => String(q._id) === String(t.procurement?.recommendedQuoteId ?? '')))?.amountHalalas ?? null,
-    creatorUserIds: t.quotes.map((q) => q.addedByUserId),
+    // ... nor whoever recommended one on Procurement's page (plan §5.3 rule 3).
+    creatorUserIds: [...t.quotes.map((q) => q.addedByUserId), ...(input.action.startsWith('finance_') ? await quotePeopleOf('mkt_ticket', String(t._id)) : [])],
     holderOf: MKT_TICKET_HOLDER,
     labels: MKT_TICKET_STATE_AR,
     event: EVENT[input.action] ?? (input.action.startsWith('finance_') ? 'marketing.procurement.finance_decided' : 'marketing.procurement.updated'),

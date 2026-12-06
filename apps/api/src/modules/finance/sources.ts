@@ -2,6 +2,7 @@ import type { FinSourceType } from '@eayni/shared';
 import { hrAdvanceFinancePort, hrPayrollFinancePort, hrSettlementFinancePort } from '../hr/financeStagePort';
 import { mktExpenseFinancePort, mktTicketFinancePort } from '../marketing/financePort';
 import { salesFinancePort } from '../sales/financePort';
+import { prcRequestFinancePort } from '../procurement/financePort';
 import type { FinSourcePort } from './ports';
 import { finRequestPort } from './requests.port';
 import { customerRefundPort } from './refunds.port';
@@ -28,5 +29,8 @@ export function portOf(type: FinSourceType): FinSourcePort {
       return hrAdvanceFinancePort;
     case 'customer_refund':
       return customerRefundPort;
+    // Procurement P2 [PRC §4; DECISIONS §31 Q7]: the purchase request, approval only, under its own number.
+    case 'prc_request':
+      return prcRequestFinancePort;
   }
 }

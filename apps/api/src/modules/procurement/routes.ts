@@ -7,7 +7,18 @@ import {
   prcRequestInputSchema,
   prcRequestListQuerySchema,
   prcSettingSchema,
+  prcQuoteInputSchema,
+  prcRecommendSchema,
+  prcRfqInputSchema,
+  prcRfqSendSchema,
+  prcSupplierListQuerySchema,
+  prcSupplierProfileInputSchema,
+  prcSupplierRequestDecisionSchema,
+  prcSupplierRequestInputSchema,
+  PRC_SUPPLIER_REQUEST_STATES,
+  PRC_TO_FINANCE_VIEWS,
 } from '@eayni/shared';
+import { z } from 'zod';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
@@ -15,6 +26,8 @@ import { requireAuth } from '../../core/auth/middleware';
 import * as requests from './requests.service';
 import * as cases from './cases.service';
 import * as svc from './service';
+import * as quotes from './quotes.service';
+import * as suppliers from './suppliers.service';
 
 /**
  * Procurement API [PRC], mounted at `/api/v1/procurement`. The services decide who may do what (the department
@@ -50,3 +63,26 @@ r.get('/inbox', ...authed, validate(prcCaseListQuerySchema, 'query'), json((req)
 r.get('/inbox/:type/:id', ...authed, json((req) => cases.getCase(req, req.params.type, req.params.id)));
 r.patch('/inbox/:type/:id', ...authed, validate(prcCaseUpdateSchema), json((req) => cases.updateCase(req, req.params.type, req.params.id, req.body)));
 r.post('/inbox/:type/:id/actions', ...authed, validate(prcCaseActionSchema), json((req) => cases.actOnCase(req, req.params.type, req.params.id, req.body)));
+
+// ---- P2: «صفحة عروض الأسعار والموردين» on one file [PRC §3, §10.2] -------------------------------------------
+// Append-only: there is no PATCH or DELETE of a quote; a correction is a new quote naming the one it replaces.
+r.get('/inbox/:type/:id/quotes', ...authed, json((req) => quotes.getQuotes(req, req.params.type, req.params.id)));
+r.post('/inbox/:type/:id/quotes', ...authed, validate(prcQuoteInputSchema), json((req) => quotes.addQuote(req, req.params.type, req.params.id, req.body), 201));
+r.post('/inbox/:type/:id/recommendation', ...authed, validate(prcRecommendSchema), json((req) => quotes.recommend(req, req.params.type, req.params.id, req.body)));
+r.post('/inbox/:type/:id/rfqs', ...authed, validate(prcRfqInputSchema), json((req) => quotes.createRfq(req, req.params.type, req.params.id, req.body), 201));
+r.post('/inbox/:type/:id/rfqs/:rfqId/sends', ...authed, validate(prcRfqSendSchema), json((req) => quotes.recordRfqSend(req, req.params.type, req.params.id, req.params.rfqId, req.body)));
+
+// ---- P2: «صفحة تحويل الطلبات للمالية» [PRC §4, §10.3] -----------------------------------------------------------
+const toFinanceQuery = z.object({ view: z.enum(PRC_TO_FINANCE_VIEWS).default('ready') }).strict();
+r.get('/to-finance', ...authed, validate(toFinanceQuery, 'query'), json((req) => cases.listToFinance(req, (req.query as { view: (typeof PRC_TO_FINANCE_VIEWS)[number] }).view)));
+
+// ---- P2: suppliers as Procurement sees them, and «طلب إضافة مورد» to Finance [PRC §3; DECISIONS §31 Q8] -------
+const searchQuery = z.object({ q: z.string().trim().max(100).default('') }).strict();
+r.get('/suppliers', ...authed, validate(prcSupplierListQuerySchema, 'query'), json((req) => suppliers.listSuppliers(req, req.query as never)));
+r.get('/suppliers/search', ...authed, validate(searchQuery, 'query'), json((req) => suppliers.searchSupplierParties(req, (req.query as { q: string }).q)));
+r.get('/suppliers/:id', ...authed, json((req) => suppliers.getSupplier(req, req.params.id)));
+r.put('/suppliers/:id/profile', ...authed, validate(prcSupplierProfileInputSchema), json((req) => suppliers.updateProfile(req, req.params.id, req.body)));
+const supplierRequestQuery = z.object({ state: z.enum(PRC_SUPPLIER_REQUEST_STATES).optional() }).strict();
+r.get('/supplier-requests', ...authed, validate(supplierRequestQuery, 'query'), json((req) => suppliers.listSupplierRequests(req, (req.query as { state?: (typeof PRC_SUPPLIER_REQUEST_STATES)[number] }).state)));
+r.post('/supplier-requests', ...authed, validate(prcSupplierRequestInputSchema), json((req) => suppliers.createSupplierRequest(req, req.body), 201));
+r.post('/supplier-requests/:id/decision', ...authed, validate(prcSupplierRequestDecisionSchema), json((req) => suppliers.decideSupplierRequest(req, req.params.id, req.body)));

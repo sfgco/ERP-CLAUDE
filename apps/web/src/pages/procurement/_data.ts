@@ -96,13 +96,6 @@ export interface PrcCaseCard {
   late: boolean;
   lateReasons: string[];
 }
-export interface PrcQuote {
-  _id: string;
-  supplierName: string;
-  amountHalalas: number;
-  deliveryDays?: number | null;
-  recommended?: boolean;
-}
 export interface PrcCaseFull extends PrcCaseCard {
   notes: string;
   attachmentIds: string[];
@@ -113,15 +106,17 @@ export interface PrcCaseFull extends PrcCaseCard {
     attachmentIds: string[];
     log: { at: string; byName: string; labelAr: string; note: string }[];
     link: string;
-    extra: { quotes?: PrcQuote[]; canAddQuote?: boolean } & Record<string, unknown>;
+    extra: Record<string, unknown>;
   };
   actions: PrcActionDescriptor[];
-  can: { edit: boolean; assign: boolean; takeOver: boolean; act: boolean };
+  /** P2: the recommended quote of the file (the quotes themselves come from `…/quotes`). */
+  recommendation: { quoteId: string; supplierName: string; totalHalalas: number | null; proposed: boolean; reason: string; justification: string } | null;
+  can: { edit: boolean; assign: boolean; takeOver: boolean; act: boolean; quotes: boolean };
   events: PrcLogRow[];
 }
 
 export interface PrcSettingRow {
-  key: 'procurement.requestTypes' | 'procurement.units' | 'procurement.stageTargetDays';
+  key: 'procurement.requestTypes' | 'procurement.units' | 'procurement.stageTargetDays' | 'procurement.quoteRules' | 'procurement.directPurchaseCeilingHalalas';
   labelAr: string;
   descriptionAr: string;
   value: unknown;
@@ -173,3 +168,107 @@ export const casePath = (c: { sourceType: string; sourceId: string }) => `/procu
 const nf = new Intl.NumberFormat('ar-SA-u-nu-latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** Halalas as riyals for display; an amount nobody typed is a dash, never a zero. */
 export const sar = (halalas?: number | null) => (typeof halalas === 'number' ? nf.format(halalas / 100) : '—');
+
+// ---- P2: quotes, RFQs, the recommendation, suppliers and the hand-over to Finance [PRC §3, §4, §10.2, §10.3] ------
+export interface PrcQuoteView {
+  _id: string;
+  supplierName: string;
+  partyId: string | null;
+  proposed: boolean;
+  proposedName: string | null;
+  contact: { name?: string; phone?: string; email?: string } | null;
+  netHalalas: number | null;
+  vatRateBp: number | null;
+  vatHalalas: number | null;
+  totalHalalas: number | null;
+  deliveryDays: number | null;
+  validUntil: string | null;
+  expired: boolean;
+  attachmentId: string;
+  attachmentIds: string[];
+  notes: string;
+  rfqId: string | null;
+  supersedesId: string | null;
+  replacedById: string | null;
+  active: boolean;
+  adopted: { from: string; at: string | null } | null;
+  noAmount: boolean;
+  lowest: boolean;
+  fastest: boolean;
+  recommended: boolean;
+  approved: boolean;
+  addedByName: string;
+  at: string;
+}
+export interface PrcRfqView {
+  _id: string;
+  label: string;
+  seq: number;
+  specification: string;
+  replyBy: string | null;
+  attachmentIds: string[];
+  createdByName: string;
+  createdAt: string;
+  suppliers: { name: string; partyId: string | null; proposed: boolean }[];
+  sends: { at: string; byName: string; suppliers: number[]; channel: string; channelAr: string; to: string; note: string }[];
+}
+export interface PrcQuotesTab {
+  sourceType: string;
+  sourceId: string;
+  number: string;
+  quotes: PrcQuoteView[];
+  rfqs: PrcRfqView[];
+  rule: { set: boolean; minQuotes: number | null; labelAr: string; count: number; short: boolean };
+  recommendation: { quoteId: string; supplierName: string; totalHalalas: number | null; proposed: boolean; reason: string; justification: string; byName: string; at: string | null } | null;
+  costCentreId: string | null;
+  costCentres: { _id: string; nameAr: string }[];
+  can: { add: boolean; recommend: boolean; rfq: boolean };
+}
+/** A supplier picked on a form: a party of the register, or a proposed name until Finance adds it (Q8). */
+export type PrcSupplierRefValue = { partyId: string; label: string } | { proposed: { name: string; crNumber?: string; vatNumber?: string }; label: string };
+
+export interface PrcSupplierCard {
+  _id: string;
+  legalNameAr: string;
+  crNumber: string | null;
+  vatRegistered: boolean;
+  status: string;
+  supplies: { code: string; nameAr: string }[];
+  contactsCount: number;
+  quotesCount: number;
+  lastQuoteAt: string | null;
+}
+export interface PrcSupplierContact {
+  name?: string;
+  role?: string;
+  phone?: string;
+  email?: string;
+}
+export interface PrcSupplierFull {
+  party: { _id: string; legalNameAr: string; legalNameEn?: string; crNumber?: string; vatNumber?: string; nationalAddress?: string; status: string };
+  profile: { supplies: { code: string; nameAr: string }[]; contacts: PrcSupplierContact[]; deliveryNotes: string; paymentNotes: string; updatedAt: string | null };
+  quotes: { _id: string; sourceType: string; sourceId: string; number: string; title: string; totalHalalas: number | null; deliveryDays: number | null; validUntil: string | null; recommended: boolean; at: string }[];
+  facts: { quotes: number; recommended: number };
+  can: { editProfile: boolean };
+}
+export interface PrcSupplierRequestRow {
+  _id: string;
+  name: string;
+  crNumber: string | null;
+  vatNumber: string | null;
+  nationalAddress: string;
+  contact: PrcSupplierContact | null;
+  supplies: string[];
+  attachmentIds: string[];
+  notes: string;
+  state: 'pending' | 'added' | 'rejected';
+  stateAr: string;
+  requestedByName: string;
+  createdAt: string;
+  decision: { byName: string; at: string; partyId: string | null; partyName: string; reason: string } | null;
+}
+export interface PrcToFinanceRow extends PrcCaseCard {
+  financeAt: string | null;
+  financeDecision: 'approved' | 'rejected' | null;
+  recommendation: { supplierName: string; totalHalalas: number | null; proposed: boolean; justification: string } | null;
+}

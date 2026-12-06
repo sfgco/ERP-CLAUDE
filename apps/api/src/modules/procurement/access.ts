@@ -30,6 +30,9 @@ export interface PrcReach {
   delegated: string[];
   /** Departments the caller may prepare purchase requests for: managed ∪ delegated. */
   raise: string[];
+  /** P2: a Finance role — reads the requests that reached Finance and decides them under `assertFinanceStep`. */
+  financeStaff: boolean;
+  financeManager: boolean;
 }
 
 export async function prcReach(req: AuthedRequest): Promise<PrcReach> {
@@ -40,7 +43,18 @@ export async function prcReach(req: AuthedRequest): Promise<PrcReach> {
   const executive = codes.includes('executive');
   const managed = managedDepartmentIds(u);
   const delegated = (await delegateDepartmentIds(u._id)).filter((d) => !managed.includes(d));
-  return { userId: String(u._id), staff, manager, executive, reader: staff || executive, managed, delegated, raise: [...managed, ...delegated] };
+  return {
+    userId: String(u._id),
+    staff,
+    manager,
+    executive,
+    reader: staff || executive,
+    managed,
+    delegated,
+    raise: [...managed, ...delegated],
+    financeStaff: codes.includes('finance_staff'),
+    financeManager: codes.includes('finance_manager'),
+  };
 }
 
 /** Members of Procurement: the department's active members, its managers and anyone holding a Procurement role. */

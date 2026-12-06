@@ -452,6 +452,8 @@ const ticketSchema = new Schema(
           attachmentId: { type: oid, ref: 'Attachment', required: true },
           deliveryDays: { type: Number },
           notes: { type: String },
+          /** P2: a read copy of Procurement's store; a correction names the quote it replaces [PRC §3; DECISIONS §31 Q23]. */
+          supersedesId: { type: oid },
           addedByUserId: { type: oid, ref: 'User' },
           addedByName: { type: String },
           at: { type: Date, default: () => new Date() },

@@ -2,7 +2,8 @@ import { Types } from 'mongoose';
 import { SALES_REQUEST_STATE_AR, SALES_SERVICE_TYPE_AR, type PrcActionDescriptor, type PrcActionField, type PrcPhase, type SalesServiceType } from '@eayni/shared';
 import { badRequest, forbidden } from '../../core/http/errors';
 import { getWorkflow } from '../../core/workflow/engine';
-import type { PrcSourceDetail, PrcSourcePort, PrcSourceRow } from '../procurement/ports';
+import type { PrcLegacyQuote, PrcSourceDetail, PrcSourcePort, PrcSourceRow } from '../procurement/ports';
+import { recommendationOf } from '../procurement/share';
 import { SalesRequest, SalesRequestAction, type SalesRequestDoc } from './requests.model';
 import { getRequest, transitionRequest } from './requests.service';
 
@@ -77,18 +78,25 @@ async function toRows(docs: (SalesRequestDoc & { _id: Types.ObjectId })[]): Prom
       dueAt: r.holder === 'procurement' ? (r.dueAt ?? null) : null,
       requesterUserIds: [...new Set([String(r.ownerUserId), ...(r.createdByUserId ? [String(r.createdByUserId)] : [])])],
       followerUserIds: [String(r.ownerUserId)],
+      returnedByFinance: r.state === 'finance_needs_info',
+      financeDecision: r.finance?.decision === 'approved' || r.finance?.decision === 'rejected' ? r.finance.decision : null,
+      financeAt: r.finance?.decidedAt ?? null,
       updatedAt: (r as unknown as { updatedAt: Date }).updatedAt,
     };
   });
 }
 
 const F = (key: string, kind: PrcActionField['kind'], labelAr: string, required = false): PrcActionField => ({ key, kind, labelAr, required });
-/** The fields each Procurement transition asks for (the Sales procurement payload keys). */
-function fieldsFor(code: string): PrcActionField[] {
+/**
+ * The fields each Procurement transition asks for (the Sales procurement payload keys). P2: once the file has a
+ * recommended quote the hand-over carries it — supplier, quote file — and asks only for Procurement's notes; without one
+ * the P1 fields stay (the supplier from the register or by name, the quote files), as on Sales' own page.
+ */
+function fieldsFor(code: string, recommended: boolean): PrcActionField[] {
   switch (code) {
     case 'procurement_to_finance':
-      // The supplier is chosen from the register in P2 (suppliers and quotes); until then its name, as on Sales' own page.
-      return [F('supplierName', 'text', 'اسم المورد المقترح'), F('supplierQuoteAttachmentIds', 'files', 'عروض أسعار الموردين'), F('notes', 'textarea', 'ملاحظات المشتريات')];
+      if (recommended) return [F('notes', 'textarea', 'ملاحظات المشتريات')];
+      return [F('supplierPartyId', 'party', 'المورد من السجل'), F('supplierName', 'text', 'اسم المورد المقترح'), F('supplierQuoteAttachmentIds', 'files', 'عروض أسعار الموردين'), F('notes', 'textarea', 'ملاحظات المشتريات')];
     case 'execution_done':
       return [F('receiptFormAttachmentId', 'file', 'نموذج الاستلام'), F('deliveryDate', 'date', 'تاريخ التسليم'), F('notes', 'textarea', 'ملاحظات المشتريات')];
     case 'send_to_operations':
@@ -101,6 +109,22 @@ const PAYLOAD_KEYS = ['supplierPartyId', 'supplierName', 'supplierQuoteAttachmen
 
 export const salesPrcPort: PrcSourcePort = {
   sourceType: 'sales_request',
+  attachmentOwnerType: 'sales_request',
+  /**
+   * Q23: the quote files attached on the Sales page before this module — each becomes a quote with no amount (Sales
+   * never recorded one); Procurement enters it again with its value to recommend it.
+   */
+  async legacyQuotes(id): Promise<PrcLegacyQuote[]> {
+    const r = await SalesRequest.findById(id).select('procurement').lean();
+    const p = r?.procurement;
+    return (p?.supplierQuoteAttachmentIds ?? []).map((a) => ({
+      key: `sales:${String(a)}`,
+      supplierName: p?.supplierName || 'مورد غير مسمى',
+      partyId: p?.supplierPartyId ? String(p.supplierPartyId) : null,
+      totalHalalas: null,
+      attachmentId: String(a),
+    }));
+  },
   async rows({ since, ids, limit = 500 }) {
     const f: Record<string, unknown> = { holdersInvolved: 'procurement' };
     if (ids) f._id = { $in: ids.filter((i) => Types.ObjectId.isValid(i)) };
@@ -122,10 +146,11 @@ export const salesPrcPort: PrcSourcePort = {
     const [row] = await toRows([r]);
     const d = details(r);
     const rel = r.relations;
+    const recommended = !!(await recommendationOf('sales_request', id));
     const actions: PrcActionDescriptor[] = def.transitions
       .filter((t) => t.from.includes(r.state) && t.allow.some((a) => PRC_RELATIONS.includes(a)) && t.allow.some((a) => rel.includes(a)))
       .filter((t, i, all) => all.findIndex((x) => x.code === t.code) === i)
-      .map((t) => ({ code: t.code, labelAr: t.labelAr, requireReason: t.requireReason, fields: fieldsFor(t.code) }));
+      .map((t) => ({ code: t.code, labelAr: t.labelAr, requireReason: t.requireReason, fields: fieldsFor(t.code, recommended) }));
     const facts: { labelAr: string; value: string }[] = [
       { labelAr: 'نوع الخدمة', value: r.typeAr },
       { labelAr: 'العميل', value: r.customerName ?? '' },
@@ -151,7 +176,11 @@ export const salesPrcPort: PrcSourcePort = {
       log: r.history.map((h) => ({ at: h.at, byName: h.actorName ?? '', labelAr: (h.toState && r.states[h.toState]?.labelAr) || SALES_REQUEST_STATE_AR[h.toState ?? ''] || h.action, note: h.note ?? '' })),
       actions,
       sourceLink: `/sales/requests/${id}`,
-      extra: { procurement: r.procurement ?? null },
+      extra: {
+        procurement: r.procurement ?? null,
+        returnedByFinance: r.state === 'finance_needs_info',
+        approvedQuoteId: null,
+      },
     };
   },
   async act(req, id, input) {
@@ -162,8 +191,17 @@ export const salesPrcPort: PrcSourcePort = {
     if (!defs.length) throw badRequest('إجراء غير معروف');
     // Only the Procurement transitions go through this port; Sales' own steps stay on the Sales page.
     if (!defs.some((t) => t.allow.some((a) => PRC_RELATIONS.includes(a)))) throw forbidden('هذا الإجراء من صلاحيات المبيعات');
-    const payload = Object.fromEntries(Object.entries(input.values).filter(([k, v]) => PAYLOAD_KEYS.includes(k) && v !== '' && v !== null && !(Array.isArray(v) && !v.length)));
+    const payload: Record<string, unknown> = Object.fromEntries(Object.entries(input.values).filter(([k, v]) => PAYLOAD_KEYS.includes(k) && v !== '' && v !== null && !(Array.isArray(v) && !v.length)));
     if (input.note?.trim() && payload.notes === undefined) payload.notes = input.note.trim();
+    // P2: the recommended quote fills the hand-over — its supplier (the party when there is one) and its file.
+    if (input.action === 'procurement_to_finance') {
+      const rec = await recommendationOf('sales_request', id);
+      if (rec) {
+        Object.assign(payload, { supplierName: rec.supplierName, supplierQuoteAttachmentIds: rec.attachmentIds });
+        if (rec.partyId) payload.supplierPartyId = rec.partyId;
+        else delete payload.supplierPartyId;
+      }
+    }
     await transitionRequest(req, id, { transition: input.action, payload, reason: input.reason, note: input.note, attachmentIds: [] });
   },
 };

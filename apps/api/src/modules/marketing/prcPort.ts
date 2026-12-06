@@ -1,15 +1,17 @@
 import { Types } from 'mongoose';
 import { MKT_TICKET_STATE_AR, type MktTicketAction, type MktTicketState, type PrcActionDescriptor, type PrcActionField, type PrcPhase } from '@eayni/shared';
 import { badRequest, forbidden } from '../../core/http/errors';
-import type { PrcSourceDetail, PrcSourcePort, PrcSourceRow } from '../procurement/ports';
+import { recommendationOf } from '../procurement/share';
+import type { PrcLegacyQuote, PrcSourceDetail, PrcSourcePort, PrcSourceRow } from '../procurement/ports';
 import { MktTicket, type MktTicketDoc } from './model';
 import { getTicket, ticketAction } from './requests.service';
 
 /**
  * The Marketing side of the Procurement takeover [PRC §1; MKT §10.2; DECISIONS §25, §31 Q1]. The ticket keeps its
  * `PRQ-…` number, its MKT §10.2 states and its log; this port lets the Procurement module read it as one row and apply
- * Procurement's steps of the ticket's workflow through `ticketAction`, which keeps every Marketing rule. Quotes are
- * still added on Marketing's page in this slice (P2 moves them to Procurement's store).
+ * Procurement's steps of the ticket's workflow through `ticketAction`, which keeps every Marketing rule. Since P2 the
+ * quotes live in Procurement's store: a quote added on Procurement's page is copied onto the ticket under the same id
+ * (Marketing's page and Finance's approval read the copy), and the quotes the ticket held before are adopted once.
  */
 const PRC_ACTIONS: MktTicketAction[] = ['send_to_finance', 'procurement_reject', 'start_execution', 'mark_processing', 'deliver'];
 
@@ -64,15 +66,19 @@ function toRows(docs: Doc[]): PrcSourceRow[] {
     dueAt: t.holder === 'procurement' ? (t.dueAt ?? null) : null,
     requesterUserIds: [...new Set([String(t.requesterUserId), ...(t.submittedByUserId ? [String(t.submittedByUserId)] : [])])],
     followerUserIds: [String(t.requesterUserId)],
+    returnedByFinance: t.state === 'under_review' && !!t.finance?.completionRequest,
+    financeDecision: (t.finance?.decision ?? null) as 'approved' | 'rejected' | null,
+    financeAt: t.finance?.decidedAt ?? null,
     updatedAt: t.updatedAt,
   }));
 }
 
 const F = (key: string, kind: PrcActionField['kind'], labelAr: string, required = false): PrcActionField => ({ key, kind, labelAr, required });
-function fieldsFor(code: string, quotes: number): PrcActionField[] {
+function fieldsFor(code: string): PrcActionField[] {
   switch (code) {
+    // The quote sent is the file's recommendation (P2 «تحديد العرض الأنسب»); the form keeps Procurement's notes.
     case 'send_to_finance':
-      return [F('quoteId', 'quote', 'العرض الموصى به', quotes > 1), F('notes', 'textarea', 'ملاحظات المشتريات')];
+      return [F('notes', 'textarea', 'ملاحظات المشتريات')];
     case 'procurement_reject':
       return [];
     default:
@@ -82,6 +88,28 @@ function fieldsFor(code: string, quotes: number): PrcActionField[] {
 
 export const mktPrcPort: PrcSourcePort = {
   sourceType: 'mkt_ticket',
+  attachmentOwnerType: 'marketing_ticket',
+  /** Q23: the quotes on the ticket from before P2 — adopted once, each keeping its id and amount. */
+  async legacyQuotes(id): Promise<PrcLegacyQuote[]> {
+    const t = await MktTicket.findById(id).select('quotes').lean();
+    return (t?.quotes ?? []).map((q) => ({
+      key: `mkt:${String(q._id)}`,
+      _id: q._id as Types.ObjectId,
+      supplierName: q.supplierName,
+      totalHalalas: q.amountHalalas,
+      deliveryDays: q.deliveryDays ?? null,
+      attachmentId: String(q.attachmentId),
+      notes: q.notes ?? '',
+      addedByUserId: q.addedByUserId,
+      addedByName: q.addedByName ?? '',
+      at: q.at ?? null,
+    }));
+  },
+  /** A quote entered on Procurement's page: the ticket keeps a read copy under the same id (MKT §10.2.2). */
+  async quoteAdded(req, id, q, session) {
+    const copy = { _id: new Types.ObjectId(q._id), supplierName: q.supplierName, amountHalalas: q.totalHalalas, attachmentId: new Types.ObjectId(q.attachmentId), deliveryDays: q.deliveryDays ?? undefined, notes: q.notes, supersedesId: q.supersedesId ? new Types.ObjectId(q.supersedesId) : undefined, addedByUserId: req.auth.user._id, addedByName: req.auth.user.displayNameAr, at: new Date() };
+    await MktTicket.updateOne({ _id: id }, { $push: { quotes: copy } }, { session });
+  },
   async rows({ since, ids, limit = 500 }) {
     const f: Record<string, unknown> = { holdersInvolved: 'procurement' };
     if (ids) f._id = { $in: ids.filter((i) => Types.ObjectId.isValid(i)) };
@@ -94,7 +122,7 @@ export const mktPrcPort: PrcSourcePort = {
     const doc = await MktTicket.findById(id).lean();
     if (!doc) throw badRequest('التذكرة غير موجودة');
     const [row] = toRows([doc as unknown as Doc]);
-    const actions: PrcActionDescriptor[] = t.actions.filter((a) => (PRC_ACTIONS as string[]).includes(a.code)).map((a) => ({ ...a, fields: fieldsFor(a.code, t.quotes.length) }));
+    const actions: PrcActionDescriptor[] = t.actions.filter((a) => (PRC_ACTIONS as string[]).includes(a.code)).map((a) => ({ ...a, fields: fieldsFor(a.code) }));
     const facts: { labelAr: string; value: string }[] = [
       { labelAr: 'اسم المشروع أو المناسبة', value: t.subjectLabel },
       { labelAr: 'نوع الطلب', value: t.requestType },
@@ -114,12 +142,19 @@ export const mktPrcPort: PrcSourcePort = {
       log: t.log.map((e) => ({ at: e.at, byName: e.byName, labelAr: LOG_AR[e.type] ?? e.type, note: [e.from && e.to ? `${e.from} ← ${e.to}` : e.to, e.note].filter(Boolean).join(' — ') })),
       actions,
       sourceLink: `/marketing/procurement/${id}`,
-      extra: { quotes: t.quotes, canAddQuote: t.can.addQuote },
+      extra: {
+        canAddQuote: t.can.addQuote,
+        // Finance returned the ticket: MKT §10.2 sends it back «قيد المراجعة» with the completion request.
+        returnedByFinance: t.state === 'under_review' && !!t.finance.completionRequest,
+        approvedQuoteId: doc.finance?.approvedQuoteId ? String(doc.finance.approvedQuoteId) : null,
+      },
     };
   },
   async act(req, id, input) {
     if (!(PRC_ACTIONS as string[]).includes(input.action)) throw forbidden('هذا الإجراء من صلاحيات قسم التسويق أو المالية');
-    const quoteId = typeof input.values.quoteId === 'string' && input.values.quoteId ? input.values.quoteId : undefined;
+    // The quote sent to Finance is the file's recommendation unless a value names one.
+    const named = typeof input.values.quoteId === 'string' && input.values.quoteId ? input.values.quoteId : undefined;
+    const quoteId = named ?? (input.action === 'send_to_finance' ? (await recommendationOf('mkt_ticket', id))?.quoteId : undefined);
     const notes = (typeof input.values.notes === 'string' ? input.values.notes : input.note)?.trim() || undefined;
     await ticketAction(req, id, { action: input.action as MktTicketAction, reason: input.reason, notes, quoteId });
   },

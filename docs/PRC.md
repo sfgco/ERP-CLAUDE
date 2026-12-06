@@ -9,7 +9,7 @@ Slices (docs/PRC_PLAN.md §9, approved in DECISIONS §31): **P1** الأدوار
 cd ../erp-1-procurement
 pnpm install && pnpm seed && pnpm dev      # API http://localhost:4600 · web http://localhost:5260 · DB eayni_procurement
 ```
-A database seeded before `procurement-p1` has no purchase requests: `pnpm seed` again adds them (it never touches what is already there).
+A database seeded before `procurement-p1` has no purchase requests: `pnpm seed` again adds them (it never touches what is already there). The same holds for each later slice: a database seeded with P1 gains the P2 samples on the next `pnpm seed`.
 
 Sample logins (password `Sample12345!`, sample data only; **every item, need, supplier and amount in the sample is invented**):
 
@@ -23,6 +23,8 @@ Sample logins (password `Sample12345!`, sample data only; **every item, need, su
 | `talal@eayni.local` | أخصائي مشتريات | member of «المشتريات» → «موظف المشتريات» | the inbox; takes, asks for completion, acts on Sales' and Marketing's records |
 | `abdullah@eayni.local` | الإدارة التنفيذية | `executive` | reads the inbox and every file; no step |
 | `omar@eayni.local` | موظف تشغيل | employee | no «المشتريات» group; «رفع تذكرة» offers no Procurement target |
+| `abdulaziz@eayni.local` | مدير المالية | `finance_manager` | P2: approves or rejects purchase requests in «وارد المالية»; adds supplier parties |
+| `shahad@eayni.local` | محاسب | `finance_staff` | P2: returns a purchase request to Procurement; marks «طلب إضافة مورد» as added |
 
 ## Walk — P1 (about 15 minutes)
 
@@ -45,6 +47,22 @@ The seed leaves Operations, Sales and Marketing requests in every P1 state: two 
 15. **The executive** — abdullah → «وارد المشتريات»: every file, no button. khalid and shahad (Finance) have no inbox. [PRC §9]
 16. **Settings** — nasser → «إعدادات المشتريات»: «أنواع طلبات الشراء» (add one; a type already used is deactivated, not removed), «الوحدات», «المدة المستهدفة لكل مرحلة» — **empty and «مؤقت حتى اعتماد المالك»**: nothing is late on a stage without a target. talal and abdullah read them only. [PRC §8; Q17]
 
+## Walk — P2 (about 15 minutes)
+
+The seed adds (once, on a database seeded with P1): three invented suppliers added by Finance (`10100008xx`), two with Procurement's profile; khalid's safety helmets «قيد المراجعة» with a request for quotations `…/1` sent by e-mail and WhatsApp and three quotes (one corrected); sultan's notebooks recommended and ready to send; khalid's tyre pump «بانتظار اعتماد المالية» (the faster quote recommended); sultan's label printer returned by Finance to Procurement; khalid's truck-scale maintenance approved by abdulaziz; sultan's exhibition boards rejected by Finance with its reason; khalid's sorting bags recommended on a supplier not in the register, with «طلب إضافة مورد» waiting at Finance.
+
+17. **Quotes on a file** — talal → «وارد المشتريات» → khalid's safety helmets: the card «عروض الأسعار والموردين» shows the quotes side by side — المورد, القيمة قبل الضريبة, الضريبة, الإجمالي, مدة التوريد, صلاحية العرض, the files — with «الأقل سعراً», «الأسرع توريداً», «منتهي الصلاحية» and «مورد غير مسجل» marks, and the replaced quote under «عروض صُحّحت». The rule line reads **«قاعدة عدد العروض غير محددة»** (empty, «مؤقت حتى اعتماد المالك») and the count of quotes. [PRC §3 البيانات; Q5]
+18. **Add a quote** — «إضافة عرض سعر»: the supplier from the register (search by name or number) or a proposed name with its CR or VAT number; contact; net, VAT rate (15% by default), VAT and total (the total must equal net + VAT); delivery days; validity (not in the past); the quote file (required) and more files; the RFQ it answers. Saved quotes are never edited or deleted: «تصحيح» adds a new quote that replaces it. khalid, abdullah and Finance have no button. [PRC §3; plan §3.3]
+19. **Request quotations** — «طلب عروض أسعار»: the invited suppliers, the specification, the reply date, files → `PRQ-…/1`. «تسجيل الإرسال» records each send — channel (البريد الإلكتروني، واتساب، الهاتف، تسليم باليد، أخرى), to whom — as **«أُرسلت خارج النظام»**: the system sends nothing to suppliers. [PRC §3 المهام; Q10]
+20. **Recommend** — «التوصية بالعرض الأنسب»: the quote and the reason; the cost centre from Finance's list (optional). A quote without an amount, replaced or expired cannot be recommended. With the owner's rule set (nasser → «إعدادات المشتريات» → «عدد عروض الأسعار المطلوبة حسب القيمة»), fewer quotes than it asks need **«مبرر الاستثناء»**, which Finance sees; under «سقف الشراء المباشر» one quote is enough. [PRC §3 «تحديد العرض الأنسب»; Q5, Q6]
+21. **«تحويل الطلبات للمالية»** — talal → `/procurement/to-finance`: «جاهز للتحويل» (sultan's notebooks), «بانتظار اعتماد المالية», «أعادته المالية», «قرار المالية» — each request once, with its recommended supplier and total. [PRC §10.3]
+22. **Send to Finance** — nasser → sultan's notebooks → «تحويل إلى المالية للاعتماد»: the form shows what Finance will read — رقم طلب الشراء, اسم المورد, قيمة الشراء, عرض السعر المعتمد, القسم المستفيد, مركز التكلفة إن وجد — and asks for files and «ملاحظات المشتريات». talal prepares but does not send (Q7). Without a recommendation it is refused. abdulaziz and shahad are told. [PRC §4]
+23. **Finance's file** — abdulaziz → «وارد المالية» → «طلب شراء» khalid's tyre pump: one file under the request's own number, «اعتماد فقط» (nothing is paid against a purchase request — P4 pays the supplier's invoice); the facts carry the lines, the recommended quote and its reason, the count against the rule, the exception and every quote. [FIN §11; PRC §4]
+24. **Approve, reject, return** — abdulaziz «اعتماد المالية» (the recommended quote, or another with «سبب اعتماد عرض غير الموصى به»): «معتمد»; khalid, the buyer and Procurement are told; the department's page shows the decision and the comparison (read-only). shahad may only return it: «طلب استكمال من المشتريات» goes **to Procurement, not the department** — sultan's label printer shows it, with «إعادة الإرسال إلى المالية» for nasser. A rejection needs a reason (sultan's exhibition boards). No Procurement user approves anywhere; with `finance.authorityMatrix` set, an amount above the ceiling goes to abdullah; whoever added a quote or recommended never decides (فصل المهام). [PRC §4 حالات الطلب; FIN §12; Q7]
+25. **A supplier not in the register** — khalid's sorting bags at Finance carry «مورد مقترح»: approval is refused until the supplier is a party. talal → «الموردون» → «طلبات إضافة الموردين» shows the pending request; shahad adds the party in «الأطراف» (FIN §8) and marks the request «أُضيف إلى السجل» with it; the quotes on that name link to the party by themselves (nothing on them is edited) and abdulaziz approves. [DECISIONS §31 Q8]
+26. **Suppliers** — talal → «الموردون»: the supplier parties with what they supply, contacts and quotes count; a supplier's page shows its identity (never bank data), Procurement's profile (what it supplies, contacts, delivery and payment notes — talal edits, abdullah and Finance read) and its quotes on every file. [PRC §3 البيانات; plan §3.8]
+27. **Marketing and Sales on the same store** — a Marketing ticket: its old quotes are adopted once with their own ids; a quote added on Procurement's page is listed on Marketing's page too, and «تحويل إلى المالية» sends the recommended one. The Sales request: its quote files from before become quotes «بلا قيمة»; once a quote with its value is recommended, «تحويل إلى المالية للاعتماد» fills the supplier and its file on the Sales record and Finance reads the amount. [Q23; MKT §10.2; SAL §6.1]
+
 ## Shared files touched by P1 (and why)
 
 | File | Why |
@@ -63,3 +81,18 @@ The seed leaves Operations, Sales and Marketing requests in every P1 state: two 
 | `apps/web/src/router.tsx`, `shared/layout/AppShell.tsx`, `pages/NotificationsPage.tsx`, `locales/ar/common.json` | the routes, the «المشتريات» menu group and notification group, the Arabic labels |
 | `apps/web/src/pages/tickets/NewTicketDialog.tsx` | the form target shows its own form's name |
 | `scripts/wt.mjs`, `docs/WORKTREES.md` | `seedProcurement.ts` and `test/prcFixtures.ts` belong to Procurement |
+
+## Shared files touched by P2 (and why)
+
+| File | Why |
+|---|---|
+| `packages/shared/src/schemas/procurementQuotes.ts` (new), `index.ts` | quotes, RFQs, the recommendation, suppliers, «طلب إضافة مورد», the to-Finance queues |
+| `packages/shared/src/schemas/procurement.ts` | the P2 event labels; the `select` field kind and the hand-over summary on an action |
+| `packages/shared/src/settings.ts` | `procurement.quoteRules` (empty) and `procurement.directPurchaseCeilingHalalas` (empty), both «مؤقت حتى اعتماد المالك» (Q5, Q6) |
+| `packages/shared/src/notifications.ts` | five types: sent to Finance, Finance decided, Finance returned, supplier requested, supplier decided |
+| `packages/shared/src/schemas/finance.ts` | `prc_request` joins `FIN_SOURCE_TYPES` — «طلب شراء» in Finance's inbox and authority matrix (Q20, DECISIONS §29) |
+| `apps/api/src/modules/finance/sources.ts`, `payments.service.ts`, `finance-notifications.test.ts` | Finance's switch resolves the purchase-request port; the payment lists leave out an approval-only source; the guard test names `procurement/requests.service.ts` |
+| `apps/api/src/modules/marketing/requests.service.ts`, `model.ts`, `prcPort.ts` | Marketing's «إضافة عرض سعر» writes through Procurement's store (same id); the ticket's copy names the quote a correction replaces; Finance's step refuses whoever recommended on Procurement's page; the port adopts old quotes and sends the recommended one |
+| `apps/api/src/modules/sales/requests.service.ts`, `financePort.ts`, `prcPort.ts` | the recommended quote's total is the amount Finance reads and the matrix uses; a file the request already holds is not claimed again; the hand-over fills the supplier and its file from the recommendation; old quote files are adopted without an amount |
+| `apps/api/src/seed.test.ts` | the P2 states on a fresh database, idempotent |
+| `apps/web/src/router.tsx`, `shared/layout/AppShell.tsx`, `pages/NotificationsPage.tsx`, `locales/ar/common.json` | the P2 routes, the menu items (suppliers also for Finance), the new notification types, the Arabic labels (with «طلب شراء» among Finance's source types) |

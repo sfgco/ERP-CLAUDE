@@ -5,6 +5,13 @@ import { roleCodesOf } from './core/rbac/service';
 import { PrcRequest } from './modules/procurement/model';
 import { createRequest, requestAction } from './modules/procurement/requests.service';
 import { actOnCase, rebuildCases } from './modules/procurement/cases.service';
+import { PrcQuote } from './modules/procurement/quotes.model';
+import { addQuote, createRfq, recommend, recordRfqSend } from './modules/procurement/quotes.service';
+import { createSupplierRequest, updateProfile } from './modules/procurement/suppliers.service';
+import { actOnCase as finActOnCase } from './modules/finance/cases.service';
+import { Attachment } from './core/files/model';
+import { Party } from './core/parties/model';
+import { createParty } from './core/parties/finance.service';
 
 /**
  * Procurement sample data, slice P1 [PRC §2–§4, §9, §10.1; DECISIONS §31]. Every item, need and reason here is
@@ -29,11 +36,18 @@ async function reqOf(u: InstanceType<typeof User>): Promise<AuthedRequest> {
 /** A Riyadh calendar day, `offset` days from today. */
 const day = (offset: number) => new Date(Date.now() + 3 * 3600_000 + offset * 86_400_000).toISOString().slice(0, 10);
 
+/** Every Procurement slice's samples, each run once on its own (a database seeded with P1 gains P2 and so on). */
 export async function seedProcurement(): Promise<Record<string, number>> {
-  if (await PrcRequest.exists({})) return { requests: 0, cases: await rebuildCases() };
+  const p1 = await seedProcurementP1();
+  const p2 = await seedProcurementP2();
+  return { ...p1, ...p2, cases: await rebuildCases() };
+}
+
+async function seedProcurementP1(): Promise<Record<string, number>> {
+  if (await PrcRequest.exists({})) return { requests: 0 };
   const byEmail = (n: string) => User.findOne({ email: `${n}@eayni.local`, status: 'active' });
   const [khalid, fahad, hind, sultan, nasser, talal] = await Promise.all(['khalid', 'fahad', 'hind', 'sultan', 'nasser', 'talal'].map(byEmail));
-  if (!khalid || !fahad || !hind || !sultan || !nasser) return { requests: 0, cases: await rebuildCases() };
+  if (!khalid || !fahad || !hind || !sultan || !nasser) return { requests: 0 };
   // talal is Procurement's employee in the sample; if he is not active, the Procurement manager does his steps.
   const buyer = talal ?? nasser;
   const [asKhalid, asFahad, asHind, asSultan, asNasser, asBuyer] = await Promise.all([khalid, fahad, hind, sultan, nasser, buyer].map(reqOf));
@@ -80,5 +94,122 @@ export async function seedProcurement(): Promise<Record<string, number>> {
   const withdrawn = await send(asSultan, { typeCode: 'services', items: [line('تنظيف سجاد قاعة الاجتماعات', 1, 'خدمة')], neededBy: day(12), priority: 'low' });
   await requestAction(asSultan, withdrawn, { action: 'withdraw', reason: 'أُلغي اللقاء المقرر في القاعة' });
 
-  return { requests: 8, cases: await rebuildCases() };
+  return { requests: 8 };
+}
+
+/**
+ * Procurement sample data, slice P2 [PRC §3, §4, §10.2, §10.3; DECISIONS §31 Q5, Q7, Q8, Q10, Q23]. Invented suppliers
+ * (registration numbers 10100008xx — no real organization), quotes, requests for quotations and Finance's decisions.
+ * Runs once: only while no purchase request has a quote, so a database seeded with P1 gains the P2 states untouched.
+ *
+ * What it leaves behind, each step taken by the user who may take it: two suppliers added by Finance with Procurement's
+ * profile; one request «قيد المراجعة» with a request for quotations (sent by e-mail and WhatsApp, outside the system)
+ * and two quotes, the cheaper one corrected once; one ready to send (recommended, not sent); one «بانتظار اعتماد
+ * المالية»; one Finance returned to Procurement; one approved by the Finance manager on the recommended quote; one
+ * rejected by Finance with its reason; one whose recommended supplier is not registered yet, with «طلب إضافة مورد»
+ * pending at Finance. No quotes rule, ceiling or cost-centre choice is seeded beyond what the walk needs: the rules are
+ * the owner's (Q5, Q6).
+ */
+export async function seedProcurementP2(): Promise<Record<string, number>> {
+  // Marketing's sample tickets already write their quotes here (through Procurement's store): the marker is a quote on
+  // a department's purchase request.
+  if (await PrcQuote.exists({ sourceType: 'prc_request' })) return { quotes: 0 };
+  const byEmail = (n: string) => User.findOne({ email: `${n}@eayni.local`, status: 'active' });
+  const [khalid, sultan, nasser, talal, abdulaziz, shahad] = await Promise.all(['khalid', 'sultan', 'nasser', 'talal', 'abdulaziz', 'shahad'].map(byEmail));
+  if (!khalid || !sultan || !nasser || !abdulaziz || !shahad) return { quotes: 0 };
+  const buyer = talal ?? nasser;
+  const [asKhalid, asSultan, asNasser, asBuyer, asAziz, asShahad] = await Promise.all([khalid, sultan, nasser, buyer, abdulaziz, shahad].map(reqOf));
+  let n = 0;
+  const file = async (name: string) =>
+    String((await Attachment.create({ key: `seed/procurement-${Date.now()}-${++n}.pdf`, originalName: name, mimeType: 'application/pdf', size: 4096, status: 'uploaded', uploadedBy: buyer._id, uploadedAt: new Date() }))._id);
+
+  // ---- Suppliers: Finance adds the parties (FIN §8); Procurement keeps what it supplies and whom to call.
+  const supplier = async (legalNameAr: string, i: number): Promise<string> => {
+    const crNumber = `10100008${String(i).padStart(2, '0')}`;
+    const have = await Party.findOne({ crNumber }).select('_id').lean();
+    if (have) return String(have._id);
+    return String(((await createParty(asShahad, { legalNameAr, roles: ['supplier'], crNumber, nationalAddress: 'عنوان تجريبي — الدمام', confirmSameName: true })) as { _id: string })._id);
+  };
+  const stationery = await supplier('مؤسسة القرطاسية التجريبية', 1);
+  const tools = await supplier('شركة العدد والأدوات التجريبية', 2);
+  const safety = await supplier('مصنع معدات السلامة التجريبي', 3);
+  await updateProfile(asBuyer, stationery, { supplies: ['supplies', 'other'], contacts: [{ name: 'مسؤول المبيعات (تجريبي)', role: 'مبيعات' }], deliveryNotes: 'يورد خلال أسبوع داخل المدينة' });
+  await updateProfile(asBuyer, tools, { supplies: ['tools', 'maintenance'], contacts: [{ name: 'منسق الطلبات (تجريبي)', role: 'طلبات' }], deliveryNotes: 'يشترط دفعة مقدمة للطلبات الكبيرة' });
+
+  type Input = Parameters<typeof createRequest>[1];
+  const line = (description: string, quantity: number, unit: string, specifications = '') => ({ description, quantity, unit, specifications });
+  /** Sent by the department, taken by Procurement's employee: «قيد المراجعة» with talal (or nasser) as its buyer. */
+  const taken = async (as: AuthedRequest, input: Input) => {
+    const id = (await createRequest(as, input))._id;
+    await requestAction(as, id, { action: 'send' });
+    await actOnCase(asBuyer, 'prc_request', id, { action: 'take', values: {} });
+    return id;
+  };
+  const quote = async (id: string, partyId: string | null, name: string, net: number, extra: Record<string, unknown> = {}) => {
+    const tab = await addQuote(asBuyer, 'prc_request', id, {
+      supplier: partyId ? { partyId } : { proposed: { name } },
+      netHalalas: net,
+      vatRateBp: 1500,
+      vatHalalas: Math.round(net * 0.15),
+      totalHalalas: net + Math.round(net * 0.15),
+      deliveryDays: 7,
+      validUntil: day(30),
+      attachmentId: await file(`عرض-سعر-${name}.pdf`),
+      ...extra,
+    } as never);
+    return tab.quotes[tab.quotes.length - 1]._id;
+  };
+  const recommendIt = (id: string, quoteId: string, reason: string) => recommend(asBuyer, 'prc_request', id, { quoteId, reason });
+  const sendIt = (id: string, notes: string) => actOnCase(asNasser, 'prc_request', id, { action: 'send_to_finance', values: { notes } });
+  const finance = (as: AuthedRequest, id: string, action: string, extra: { reason?: string; values?: Record<string, unknown> } = {}) => finActOnCase(as, 'prc_request', id, { action, values: {}, ...extra });
+
+  // ---- «قيد المراجعة» with a request for quotations and two quotes; the cheaper one corrected once (append-only).
+  const gathering = await taken(asKhalid, { typeCode: 'supplies', items: [line('خوذ سلامة', 20, 'قطعة'), line('قفازات عمل', 50, 'زوج')], neededBy: day(15), priority: 'medium', estimatedBudgetHalalas: 2_400_00 });
+  const rfqTab = await createRfq(asBuyer, 'prc_request', gathering, { suppliers: [{ partyId: safety }, { partyId: tools }], specification: 'خوذ سلامة بمواصفة صناعية وقفازات عمل مقاس كبير', replyBy: day(4) });
+  const rfqId = rfqTab.rfqs[0]._id;
+  await recordRfqSend(asBuyer, 'prc_request', gathering, rfqId, { channel: 'email', suppliers: [0], to: 'قسم المبيعات لدى المورد' });
+  await recordRfqSend(asBuyer, 'prc_request', gathering, rfqId, { channel: 'whatsapp', suppliers: [1] });
+  const first = await quote(gathering, safety, 'معدات السلامة', 2_100_00, { rfqId });
+  await quote(gathering, safety, 'معدات السلامة', 1_980_00, { rfqId, supersedesId: first, notes: 'تصحيح: خصم الكمية' });
+  await quote(gathering, tools, 'العدد والأدوات', 2_250_00, { rfqId, deliveryDays: 3 });
+
+  // ---- Ready to send: recommended by the buyer, waiting for the Procurement manager.
+  const ready = await taken(asSultan, { typeCode: 'supplies', items: [line('دفاتر ملاحظات', 30, 'قطعة'), line('أقلام حبر', 5, 'علبة')], neededBy: day(12), priority: 'low' });
+  const readyQ = await quote(ready, stationery, 'القرطاسية', 420_00);
+  await recommendIt(ready, readyQ, 'العرض الوحيد المطابق للمواصفات');
+
+  // ---- «بانتظار اعتماد المالية»: two quotes, the faster one recommended.
+  const waiting = await taken(asKhalid, { typeCode: 'tools', items: [line('مضخة هواء لإطارات الشاحنات', 1, 'قطعة')], neededBy: day(9), priority: 'urgent', estimatedBudgetHalalas: 3_000_00 });
+  await quote(waiting, tools, 'العدد والأدوات', 2_600_00, { deliveryDays: 10 });
+  const fast = await quote(waiting, safety, 'معدات السلامة', 2_750_00, { deliveryDays: 2 });
+  await recommendIt(waiting, fast, 'التوريد خلال يومين والحاجة عاجلة');
+  await sendIt(waiting, 'الفرق في السعر مقبول لسرعة التوريد');
+
+  // ---- Returned by Finance to Procurement («يحتاج استكمال بيانات»).
+  const returned = await taken(asSultan, { typeCode: 'devices', items: [line('طابعة ملصقات للمستودع', 1, 'قطعة')], neededBy: day(18), priority: 'medium' });
+  await recommendIt(returned, await quote(returned, stationery, 'القرطاسية', 1_150_00), 'العرض الوحيد');
+  await sendIt(returned, 'عرض واحد');
+  await finance(asShahad, returned, 'finance_return', { reason: 'أرفقوا عرضاً ثانياً للمقارنة أو اذكروا مبرر الاكتفاء بعرض واحد' });
+
+  // ---- Approved by the Finance manager on the recommended quote.
+  const approved = await taken(asKhalid, { typeCode: 'maintenance', items: [line('صيانة دورية لميزان الشاحنات', 1, 'خدمة')], neededBy: day(20), priority: 'medium' });
+  await quote(approved, safety, 'معدات السلامة', 1_900_00);
+  const approvedQ = await quote(approved, tools, 'العدد والأدوات', 1_650_00);
+  await recommendIt(approved, approvedQ, 'الأقل سعراً بنفس المدة');
+  await sendIt(approved, 'العرض الأقل');
+  await finance(asAziz, approved, 'finance_approve', { values: { quoteId: approvedQ } });
+
+  // ---- Rejected by Finance with its reason.
+  const refused = await taken(asSultan, { typeCode: 'other', items: [line('لوحات إعلانية للمعرض', 4, 'قطعة')], neededBy: day(25), priority: 'low' });
+  await recommendIt(refused, await quote(refused, stationery, 'القرطاسية', 3_800_00), 'العرض الوحيد');
+  await sendIt(refused, 'للمعرض القادم');
+  await finance(asAziz, refused, 'finance_reject', { reason: 'لا توجد ميزانية معتمدة لهذا البند هذا الربع' });
+
+  // ---- A supplier not in the register: recommended, sent, and «طلب إضافة مورد» waiting for Finance (Q8).
+  const proposed = await taken(asKhalid, { typeCode: 'supplies', items: [line('أكياس فرز شفافة', 60, 'كرتون')], neededBy: day(11), priority: 'medium' });
+  await recommendIt(proposed, await quote(proposed, null, 'مصنع الأكياس المقترح', 1_320_00), 'السعر الأقل في السوق المحلي');
+  await sendIt(proposed, 'المورد غير مسجل — طلب إضافته مرفوع للمالية');
+  await createSupplierRequest(asBuyer, { name: 'مصنع الأكياس المقترح', crNumber: '1010000899', notes: 'مورد محلي للأكياس — للمقارنة في الطلبات القادمة' });
+
+  return { quotes: await PrcQuote.countDocuments({}) };
 }

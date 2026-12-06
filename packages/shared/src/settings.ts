@@ -5,6 +5,7 @@ import { DEFAULT_TICKET_DEPARTMENT_FIELDS, ticketDepartmentFieldsSchema } from '
 import { DEFAULT_REPORT_TYPES, reportTypesSchema } from './schemas/hrReports';
 import { DEFAULT_ORGANIZATION_TYPES } from './schemas/crm';
 import { DEFAULT_PRC_REQUEST_TYPES, DEFAULT_PRC_UNITS, prcRequestTypesSchema, prcStageTargetsSchema, type PrcStageTargets } from './schemas/procurement';
+import { prcQuoteRulesSchema, type PrcQuoteRule } from './schemas/procurementQuotes';
 import { DEFAULT_FACILITY_SIZES, DEFAULT_LOSS_REASONS } from './schemas/sales';
 import { SALES_LIST_KEYS } from './schemas/salesRequests';
 import {
@@ -1214,6 +1215,24 @@ export const SETTING_DEFINITIONS = {
     group: 'procurement',
     schema: prcStageTargetsSchema,
     default: {} as PrcStageTargets,
+    provisional: true,
+  }),
+  'procurement.quoteRules': def({
+    key: 'procurement.quoteRules',
+    labelAr: 'عدد عروض الأسعار المطلوبة حسب القيمة',
+    descriptionAr: 'صفوف «من قيمة — أقل عدد عروض»؛ فارغة حتى يحددها المالك: عرض واحد يكفي ويظهر «قاعدة عدد العروض غير محددة» (DECISIONS §31 Q5)',
+    group: 'procurement',
+    schema: prcQuoteRulesSchema,
+    default: [] as PrcQuoteRule[],
+    provisional: true,
+  }),
+  'procurement.directPurchaseCeilingHalalas': def({
+    key: 'procurement.directPurchaseCeilingHalalas',
+    labelAr: 'سقف الشراء المباشر (هللة)',
+    descriptionAr: 'ما دونه يكفي عرض واحد دون مقارنة؛ فارغ حتى يحدده المالك (DECISIONS §31 Q6)',
+    group: 'procurement',
+    schema: z.number().int().min(1).nullable(),
+    default: null as number | null,
     provisional: true,
   }),
   'general.organizationNameAr': def({

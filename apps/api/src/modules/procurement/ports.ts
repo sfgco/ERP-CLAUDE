@@ -1,4 +1,5 @@
 import type { PrcActionDescriptor, PrcCaseActionInput, PrcPhase, PrcPriority, PrcSourceType } from '@eayni/shared';
+import type { ClientSession, Types } from 'mongoose';
 import type { AuthedRequest } from '../../core/http/context';
 
 /**
@@ -30,6 +31,11 @@ export interface PrcSourceRow {
   requesterUserIds: string[];
   /** Who follows it on the source's side (told of Procurement's steps by the source itself). */
   followerUserIds: string[];
+  /** P2: Finance returned it to Procurement for completion (PRC §4 «يحتاج استكمال بيانات»). */
+  returnedByFinance?: boolean;
+  /** P2: Finance's decision as the source recorded it, and when it reached or left Finance. */
+  financeDecision?: 'approved' | 'rejected' | null;
+  financeAt?: Date | null;
   updatedAt: Date;
 }
 
@@ -52,8 +58,43 @@ export interface PrcSourceDetail {
   extra: Record<string, unknown>;
 }
 
+/** A quote a source recorded before this module (Q23): adopted once, as it was. */
+export interface PrcLegacyQuote {
+  /** Unique per source quote — the adoption is idempotent on it. */
+  key: string;
+  /** Marketing's ticket quote keeps its own id (the ticket's read copy carries it). */
+  _id?: Types.ObjectId;
+  supplierName: string;
+  partyId?: string | null;
+  /** Null when the source never recorded an amount (a Sales quote file). */
+  totalHalalas: number | null;
+  deliveryDays?: number | null;
+  attachmentId: string;
+  notes?: string;
+  addedByUserId?: unknown;
+  addedByName?: string;
+  at?: Date | null;
+}
+/** The read copy a source keeps of a quote entered on Procurement's page (Marketing lists its quotes). */
+export interface PrcQuoteCopy {
+  _id: string;
+  supplierName: string;
+  partyId: string | null;
+  totalHalalas: number;
+  deliveryDays: number | null;
+  attachmentId: string;
+  notes: string;
+  supersedesId: string | null;
+}
+
 export interface PrcSourcePort {
   sourceType: PrcSourceType;
+  /** The owner type the source's files are claimed under, so its own readers (and Finance) open the quote files. */
+  attachmentOwnerType: string;
+  /** P2 (Q23): the quotes the source holds from before this module. */
+  legacyQuotes?(id: string): Promise<PrcLegacyQuote[]>;
+  /** P2: a quote was added on Procurement's page — the source writes its read copy in the same transaction. */
+  quoteAdded?(req: AuthedRequest, id: string, quote: PrcQuoteCopy, session?: ClientSession): Promise<void>;
   /** Rows of the sources that ever reached Procurement, changed since `since` (or the given ids). */
   rows(opts: { since?: Date; ids?: string[]; limit?: number }): Promise<PrcSourceRow[]>;
   /** The source as the caller may see it (404 when he may not open it). */

@@ -10,7 +10,7 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §1 | تنظيم طلبات الشراء الواردة من أقسام الجمعية، ومتابعة عروض الأسعار والموردين وعمليات التوريد والاستلام، وربط الإجراءات مع الإدارة المالية حتى إتمام عملية الشراء. | P1: طلب الشراء والوارد الواحد (`modules/procurement/requests.service.ts` · `model.ts` `PrcRequest` · `pages/procurement/RequestsPages.tsx`; `cases.service.ts`) | `procurement-p1.test.ts` | 🟡 P1 (الطلبات واستقبالها) · P2–P5 الباقي |
+| §1 | تنظيم طلبات الشراء الواردة من أقسام الجمعية، ومتابعة عروض الأسعار والموردين وعمليات التوريد والاستلام، وربط الإجراءات مع الإدارة المالية حتى إتمام عملية الشراء. | P1: طلب الشراء والوارد الواحد (`modules/procurement/requests.service.ts` · `model.ts` `PrcRequest` · `pages/procurement/RequestsPages.tsx`; `cases.service.ts`) · P2: العروض والتوصية والتحويل إلى المالية واعتمادها | `procurement-p1.test.ts` · `procurement-p2.test.ts` | 🟡 P1–P2 · P3–P5 الباقي |
 
 ## §2 استقبال طلبات الشراء
 
@@ -32,36 +32,36 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §3 البيانات | اسم المورد. | | | 🔜 P2 |
-| §3 البيانات | بيانات التواصل. | | | 🔜 P2 |
-| §3 البيانات | المنتج أو الخدمة. | | | 🔜 P2 |
-| §3 البيانات | عرض السعر. | | | 🔜 P2 |
-| §3 البيانات | قيمة العرض. | | | 🔜 P2 |
-| §3 البيانات | مدة التوريد. | | | 🔜 P2 |
-| §3 البيانات | صلاحية العرض. | | | 🔜 P2 |
-| §3 البيانات | المرفقات. | | | 🔜 P2 |
-| §3 المهام | طلب عروض أسعار من الموردين. | | | 🔜 P2 |
-| §3 المهام | مقارنة العروض. | | | 🔜 P2 |
-| §3 المهام | تحديد العرض الأنسب. | | | 🔜 P2 |
-| §3 المهام | رفع التوصية للاعتماد حسب الصلاحيات. | | | 🔜 P2 |
+| §3 البيانات | اسم المورد. | P2: مخزن العروض الواحد `modules/procurement/quotes.service.ts` · `quotes.model.ts` `PrcQuote` · `pages/procurement/QuotesPanel.tsx`: المورد طرف من سجل الأطراف (FIN §8) أو اسم مقترح حتى تضيفه المالية (Q8) | `procurement-p2.test.ts` «every quote field is validated…», «a proposed supplier must become a party…» | ✅ |
+| §3 البيانات | بيانات التواصل. | P2: مخزن العروض الواحد `modules/procurement/quotes.service.ts` · `quotes.model.ts` `PrcQuote` · `pages/procurement/QuotesPanel.tsx`: جهة التواصل على العرض؛ وملف المورد في المشتريات (جهات التواصل) `suppliers.service.ts` · `SuppliersPages.tsx` | `procurement-p2.test.ts` «every quote field is validated…», «the list and the page…» | ✅ |
+| §3 البيانات | المنتج أو الخدمة. | P2: مخزن العروض الواحد `modules/procurement/quotes.service.ts` · `quotes.model.ts` `PrcQuote` · `pages/procurement/QuotesPanel.tsx`: بنود العرض (اختيارية) وبنود الطلب نفسه؛ «ما يورده» في ملف المورد | `procurement-p2.test.ts` «the list and the page…» | ✅ |
+| §3 البيانات | عرض السعر. | P2: مخزن العروض الواحد `modules/procurement/quotes.service.ts` · `quotes.model.ts` `PrcQuote` · `pages/procurement/QuotesPanel.tsx`: ملف العرض إلزامي، وملفات إضافية | `procurement-p2.test.ts` «every quote field is validated…» | ✅ |
+| §3 البيانات | قيمة العرض. | P2: مخزن العروض الواحد `modules/procurement/quotes.service.ts` · `quotes.model.ts` `PrcQuote` · `pages/procurement/QuotesPanel.tsx`: قبل الضريبة والضريبة والإجمالي بالهللات (الإجمالي = القيمة + الضريبة) | `procurement-p2.test.ts` «every quote field is validated…» | ✅ |
+| §3 البيانات | مدة التوريد. | P2: مخزن العروض الواحد `modules/procurement/quotes.service.ts` · `quotes.model.ts` `PrcQuote` · `pages/procurement/QuotesPanel.tsx`: أيام التوريد، و«الأسرع توريداً» في المقارنة | `procurement-p2.test.ts` «every quote field is validated…» | ✅ |
+| §3 البيانات | صلاحية العرض. | P2: مخزن العروض الواحد `modules/procurement/quotes.service.ts` · `quotes.model.ts` `PrcQuote` · `pages/procurement/QuotesPanel.tsx`: تاريخ الصلاحية؛ لا يُقبل تاريخ مضى، ولا يوصى بعرض منتهي الصلاحية | `procurement-p2.test.ts` «every quote field is validated…» | ✅ |
+| §3 البيانات | المرفقات. | P2: مخزن العروض الواحد `modules/procurement/quotes.service.ts` · `quotes.model.ts` `PrcQuote` · `pages/procurement/QuotesPanel.tsx`: ملفات العرض تُحفظ على سجل المصدر فيفتحها قارئوه والمالية | `procurement-p2.test.ts` «every quote field is validated…» | ✅ |
+| §3 المهام | طلب عروض أسعار من الموردين. | P2: `PrcRfq` برقم `PRQ-…/n`، الموردون المدعوون والمواصفات وتاريخ الرد، وسجل إرسال «أُرسلت خارج النظام» (Q10) | `procurement-p2.test.ts` «requests for quotations…» | ✅ |
+| §3 المهام | مقارنة العروض. | P2: مخزن العروض الواحد `modules/procurement/quotes.service.ts` · `quotes.model.ts` `PrcQuote` · `pages/procurement/QuotesPanel.tsx`: العروض جنباً إلى جنب مع «الأقل سعراً» و«الأسرع توريداً» و«منتهي الصلاحية»؛ التصحيح عرض جديد يحل محل القديم (لا تعديل ولا حذف) | `procurement-p2.test.ts` «every quote field is validated…» | ✅ |
+| §3 المهام | تحديد العرض الأنسب. | P2: التوصية بالعرض وسببها ومركز التكلفة؛ قاعدة عدد العروض `procurement.quoteRules` و`procurement.directPurchaseCeilingHalalas` فارغتان «مؤقت حتى اعتماد المالك»، ومع القاعدة يلزم «مبرر الاستثناء» (Q5, Q6) | `procurement-p2.test.ts` «the quotes rule…» | ✅ |
+| §3 المهام | رفع التوصية للاعتماد حسب الصلاحيات. | P2: «تحويل إلى المالية للاعتماد» لمدير المشتريات (Q7)، والاعتماد في المالية بمصفوفة الصلاحيات المالية و`assertFinanceStep` | `procurement-p2.test.ts` «a recommendation is needed…», «the authority matrix…» | ✅ |
 
 ## §4 رفع الطلبات إلى المالية
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §4 | بعد اختيار المورد وعرض السعر، يتم تحويل الطلب إلى الإدارة المالية للمراجعة والاعتماد. | | | 🔜 P2 |
-| §4 البيانات | رقم طلب الشراء. | | | 🔜 P2 |
-| §4 البيانات | اسم المورد. | | | 🔜 P2 |
-| §4 البيانات | قيمة الشراء. | | | 🔜 P2 |
-| §4 البيانات | عرض السعر المعتمد. | | | 🔜 P2 |
-| §4 البيانات | القسم المستفيد. | | | 🔜 P2 |
-| §4 البيانات | مركز التكلفة إن وجد. | | | 🔜 P2 |
-| §4 البيانات | المرفقات. | | | 🔜 P2 |
-| §4 البيانات | ملاحظات المشتريات. | | | 🔜 P2 |
-| §4 حالات الطلب | بانتظار اعتماد المالية | | | 🔜 P2 |
-| §4 حالات الطلب | معتمد | | | 🔜 P2 |
-| §4 حالات الطلب | مرفوض مع توضيح السبب | | | 🔜 P2 |
-| §4 حالات الطلب | يحتاج استكمال بيانات | | | 🔜 P2 |
+| §4 | بعد اختيار المورد وعرض السعر، يتم تحويل الطلب إلى الإدارة المالية للمراجعة والاعتماد. | P2: `requests.service.ts` (`send_to_finance`، `financeStep`) · `financePort.ts` منفذ `prc_request` في وارد المالية برقم الطلب نفسه، «اعتماد فقط» · `ToFinancePage.tsx` | `procurement-p2.test.ts` «a recommendation is needed…» | ✅ |
+| §4 البيانات | رقم طلب الشراء. | P2: ملف المالية برقم الطلب نفسه `PRQ-…` (القاعدة الذهبية 6) | `procurement-p2.test.ts` «a recommendation is needed…» | ✅ |
+| §4 البيانات | اسم المورد. | P2: مورد العرض الموصى به، ومورد العرض المعتمد على قرار المالية | `procurement-p2.test.ts` «no Procurement user approves…» | ✅ |
+| §4 البيانات | قيمة الشراء. | P2: إجمالي العرض الموصى به هو مبلغ ملف المالية، و«المبلغ المعتمد» على القرار | `procurement-p2.test.ts` «a recommendation is needed…», «no Procurement user approves…» | ✅ |
+| §4 البيانات | عرض السعر المعتمد. | P2: تعتمد المالية العرض الموصى به أو عرضاً آخر بسبب مكتوب، ويُعلَّم «معتمد» في المقارنة | `procurement-p2.test.ts` «no Procurement user approves…» | ✅ |
+| §4 البيانات | القسم المستفيد. | P2: قسم الطلب نفسه، في ملخص التحويل وحقائق ملف المالية | `procurement-p2.test.ts` «a recommendation is needed…» | ✅ |
+| §4 البيانات | مركز التكلفة إن وجد. | P2: من قائمة مراكز التكلفة في المالية، في التوصية أو التحويل (اختياري) | `procurement-p2.test.ts` «the quotes rule…» | ✅ |
+| §4 البيانات | المرفقات. | P2: مرفقات الطلب وملفات العروض في ملف المالية، ومرفقات التحويل | `procurement-p2.test.ts` «a recommendation is needed…» | ✅ |
+| §4 البيانات | ملاحظات المشتريات. | P2: «ملاحظات المشتريات» في نموذج التحويل | `procurement-p2.test.ts` «a recommendation is needed…» | ✅ |
+| §4 حالات الطلب | بانتظار اعتماد المالية | P2: سير العمل v2 `workflows.ts` | `procurement-p2.test.ts` «a recommendation is needed…» | ✅ |
+| §4 حالات الطلب | معتمد | P2: `finance_approve` لمدير المالية (أو الإدارة التنفيذية فوق السقف) | `procurement-p2.test.ts` «no Procurement user approves…», «the authority matrix…» | ✅ |
+| §4 حالات الطلب | مرفوض مع توضيح السبب | P2: `finance_reject` والسبب إلزامي | `procurement-p2.test.ts` «Finance returns the request to Procurement…» | ✅ |
+| §4 حالات الطلب | يحتاج استكمال بيانات | P2: `finance_return` يعيد الطلب إلى المشتريات (لا إلى القسم)، و«إعادة الإرسال إلى المالية» لمدير المشتريات | `procurement-p2.test.ts` «Finance returns the request to Procurement…» | ✅ |
 
 ## §5 متابعة التوريد والاستلام
 
@@ -132,17 +132,17 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
 | §9 | الأقسام: إنشاء طلب شراء ومتابعة حالته. | مدير القسم ينشئ ويرسل ويسحب؛ المفوض يعدّ المسودة ويرد على الاستكمال؛ القسم يرى طلباته فقط (`/purchase-requests`) | `procurement-p1.test.ts` «a department sees only its own requests…», «the department manager withdraws…» | ✅ P1 |
-| §9 | المشتريات: استلام الطلبات وطلب عروض الأسعار ومتابعة الموردين والتوريد والاستلام. | P1: «موظف المشتريات» و«مدير المشتريات» بالانتماء للقسم (Q4)؛ استلام وطلب استكمال ورفض (المدير) وإسناد؛ من رفع الطلب أو أرسله لا يتولى خطوة عليه | `procurement-p1.test.ts` «every transition allowed and forbidden…», «whoever raised or sent a request…», «assignment…» | 🟡 P1 (استلام الطلبات) · P2 (عروض الأسعار والموردين) · P3 (التوريد والاستلام) |
-| §9 | المالية: مراجعة واعتماد طلبات الشراء ومتابعة الفواتير والصرف. | | | 🔜 P2 (المراجعة والاعتماد) · P4 (الفواتير والصرف) |
-| §9 | الإدارة التنفيذية: الاطلاع والاعتماد حسب الصلاحيات المعتمدة. | P1: الإدارة التنفيذية تقرأ الوارد وكل ملف ولا إجراء لها فيه | `procurement-p1.test.ts` «the inbox is Procurement's and the executive's…» | 🟡 P1 (الاطلاع على الوارد) · P2 (الاعتماد بمصفوفة الصلاحيات المالية) · P5 (اللوحة والتقارير) |
+| §9 | المشتريات: استلام الطلبات وطلب عروض الأسعار ومتابعة الموردين والتوريد والاستلام. | P1: «موظف المشتريات» و«مدير المشتريات» بالانتماء للقسم (Q4)؛ استلام وطلب استكمال ورفض (المدير) وإسناد؛ من رفع الطلب أو أرسله لا يتولى خطوة عليه · P2: طلب عروض الأسعار والعروض والتوصية وملف المورد في المشتريات (`quotes.service.ts`، `suppliers.service.ts`) | `procurement-p1.test.ts` «every transition allowed and forbidden…», «whoever raised or sent a request…», «assignment…» · `procurement-p2.test.ts` | 🟡 P1–P2 (الاستلام، العروض والموردون) · P3 (التوريد والاستلام) |
+| §9 | المالية: مراجعة واعتماد طلبات الشراء ومتابعة الفواتير والصرف. | P2: منفذ `prc_request` في وارد المالية؛ موظف المالية يعيد إلى المشتريات، ومدير المالية يعتمد أو يرفض، و`assertFinanceStep` يمنع من رفع الطلب أو أرسله أو أدخل عروضه أو أوصى | `procurement-p2.test.ts` «no Procurement user approves…», «the authority matrix…» | 🟡 P2 (المراجعة والاعتماد) · P4 (الفواتير والصرف) |
+| §9 | الإدارة التنفيذية: الاطلاع والاعتماد حسب الصلاحيات المعتمدة. | P1: الإدارة التنفيذية تقرأ الوارد وكل ملف ولا إجراء لها فيه · P2: تعتمد الإدارة التنفيذية طلب الشراء حين تسمّيها مصفوفة الصلاحيات المالية فوق السقف | `procurement-p1.test.ts` «the inbox is Procurement's and the executive's…» · `procurement-p2.test.ts` «the authority matrix…» | 🟡 P1–P2 (الاطلاع، الاعتماد بالمصفوفة) · P5 (اللوحة والتقارير) |
 
 ## §10 المخرجات المطلوبة من قسم التقنية
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
 | §10.1 | صفحة استقبال طلبات الشراء. | `/procurement/requests` و`/procurement/requests/:type/:id` (`pages/procurement/InboxPages.tsx`): المصادر الثلاثة برقمها وحالتها، الفلاتر (المصدر، المرحلة، القسم، الأولوية، الموظف، المفتوحة، المتأخرة، غير المسندة، المسندة إليّ)، ملف المشتريات (الموظف والملاحظات) وإجراءات المشتريات في سير عمل المصدر | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…», «assignment…» | ✅ P1 |
-| §10.2 | صفحة عروض الأسعار والموردين. | | | 🔜 P2 |
-| §10.3 | صفحة تحويل الطلبات للمالية. | | | 🔜 P2 |
+| §10.2 | صفحة عروض الأسعار والموردين. | P2: `QuotesPanel.tsx` في ملف كل طلب، و«الموردون» `SuppliersPages.tsx` (`/procurement/suppliers`، صفحة المورد، «طلبات إضافة الموردين») | `procurement-p2.test.ts` «every quote field…», «the list and the page…» | ✅ |
+| §10.3 | صفحة تحويل الطلبات للمالية. | P2: `ToFinancePage.tsx` `/procurement/to-finance`: جاهز للتحويل، بانتظار اعتماد المالية، أعادته المالية، قرار المالية | `procurement-p2.test.ts` ««صفحة تحويل الطلبات للمالية»…» | ✅ |
 | §10.4 | صفحة متابعة التوريد والاستلام. | | | 🔜 P3 |
 | §10.5 | صفحة رفع الفواتير والمستندات للمالية. | | | 🔜 P4 |
 | §10.6 | لوحة تحكم وتقارير مختصرة. | | | 🔜 P5 |
@@ -157,10 +157,10 @@ These rows belong to other departments' coverage files too; they are repeated he
 | EP §9.1 | ملاحظة خاصة بالصلاحيات: طلبات المشتريات والمالية تكون متاحة من خلال صلاحيات مديري الأقسام فقط، ولا تظهر كخيارات متاحة لجميع الموظفين. | يرفع مدير القسم ومفوضه فقط (`prcReach.raise`)؛ الموظف لا يرى النموذج في «رفع تذكرة» ولا يُسمح له بالإنشاء | `procurement-p1.test.ts` «the department manager sends, the delegate only prepares, an employee raises nothing…», «a ticket to «المشتريات» is refused…» | ✅ P1 |
 | SAL §6.1 المرحلة الثانية | استلام الطلب المحول من المبيعات. | منفذ `modules/sales/prcPort.ts`: طلب المبيعات يظهر في الوارد برقمه وحالته «لدى المشتريات»، دون رقم ثانٍ | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…» | ✅ P1 |
 | SAL §6.1 المرحلة الثانية | مراجعة المتطلبات. | ملف المشتريات يعرض بيانات طلب المبيعات وأسطره وسجله، ومع الملاحظات والموظف المسند | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…» | ✅ P1 |
-| SAL §6.1 المرحلة الثانية | الحصول على عروض أسعار الموردين عند الحاجة. | | | 🔜 P2 |
-| SAL §6.1 المرحلة الثانية | تحديد المورد المناسب. | | | 🔜 P2 |
-| SAL §6.1 المرحلة الثانية | إرفاق عرض المورد والمستندات. | | | 🔜 P2 |
-| SAL §6.1 المرحلة الثانية | تحويل الطلب إلى المالية للمراجعة والاعتماد. | P1: «تحويل إلى المالية للاعتماد» من الوارد هو انتقال المبيعات نفسه عبر المنفذ (اسم المورد، ملفات العروض، الملاحظات) | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…» | 🟡 P1 (من الوارد) · P2 (المورد من السجل والعروض في المشتريات) |
+| SAL §6.1 المرحلة الثانية | الحصول على عروض أسعار الموردين عند الحاجة. | P2: عروض طلب المبيعات في مخزن المشتريات، وملفات العروض القديمة تصبح عروضاً «بلا قيمة» مرة واحدة (Q23) | `procurement-p2.test.ts` «adoption…» | ✅ |
+| SAL §6.1 المرحلة الثانية | تحديد المورد المناسب. | P2: التوصية بالعرض؛ ومورد السجل في نموذج التحويل عند عدم وجود توصية | `procurement-p2.test.ts` «the Sales hand-over…» | ✅ |
+| SAL §6.1 المرحلة الثانية | إرفاق عرض المورد والمستندات. | P2: التحويل يملأ مورد العرض الموصى به وملفه على طلب المبيعات نفسه | `procurement-p2.test.ts` «the Sales hand-over…» | ✅ |
+| SAL §6.1 المرحلة الثانية | تحويل الطلب إلى المالية للمراجعة والاعتماد. | P1: «تحويل إلى المالية للاعتماد» من الوارد هو انتقال المبيعات نفسه عبر المنفذ (اسم المورد، ملفات العروض، الملاحظات) · P2: مع التوصية يملأ التحويل المورد وملف العرض، ويقرأ وارد المالية قيمته | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…» · `procurement-p2.test.ts` «the Sales hand-over…» | ✅ |
 | SAL §6.1 المرحلة الرابعة | تظهر للمشتريات حالات الطلب التالية: بدأ التنفيذ، قيد المعالجة، تم الرفض، تم الإلغاء، تم الإنجاز. | | | 🔜 P3 |
 | SAL §6.1 المرحلة الرابعة | إدخال بيانات المورد. | | | 🔜 P3 |
 | SAL §6.1 المرحلة الرابعة | إرفاق نموذج الاستلام. | | | 🔜 P3 |
@@ -168,14 +168,14 @@ These rows belong to other departments' coverage files too; they are repeated he
 | SAL §6.1 المرحلة الرابعة | إضافة الملاحظات. | | | 🔜 P3 |
 | SAL §6.1 المرحلة الرابعة | رفع المستندات والصور. | | | 🔜 P3 |
 | SAL §6.1 المرحلة الرابعة | تحديث حالة الطلب. | | | 🔜 P3 |
-| MKT §10.2 | يقوم قسم المشتريات بمراجعة الطلب وتوفير عروض الأسعار. | منفذ `modules/marketing/prcPort.ts`: التذكرة في الوارد برقمها وحالتها، وعروضها تُقرأ في ملف المشتريات | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…» | 🟡 P1 (المراجعة) · P2 (عروض الأسعار في المشتريات) |
-| MKT §10.2 | يتم تحويل عروض الأسعار إلى قسم المالية للمراجعة والاعتماد. | P1: «تحويل إلى المالية» من الوارد بانتقال التسويق نفسه، والعرض الموصى به إلزامي عند وجود أكثر من عرض | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…» | 🟡 P1 (من الوارد) · P2 (مخزن العروض الواحد) |
-| MKT §10.2 | عند الموافقة المالية، يصل إشعار إلى قسم المشتريات للبدء في التنفيذ. | | | 🔜 P2 |
+| MKT §10.2 | يقوم قسم المشتريات بمراجعة الطلب وتوفير عروض الأسعار. | منفذ `modules/marketing/prcPort.ts`: التذكرة في الوارد برقمها وحالتها، وعروضها تُقرأ في ملف المشتريات · P2: عروض التذكرة في مخزن المشتريات بمعرّفاتها، ونسخة القراءة على التذكرة | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…» · `procurement-p2.test.ts` «adoption…», «Marketing’s own…» | ✅ |
+| MKT §10.2 | يتم تحويل عروض الأسعار إلى قسم المالية للمراجعة والاعتماد. | P1: «تحويل إلى المالية» من الوارد بانتقال التسويق نفسه، والعرض الموصى به إلزامي عند وجود أكثر من عرض · P2: يُرسل العرض الموصى به من مخزن العروض الواحد | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…» · `procurement-p2.test.ts` «Marketing’s own…» | ✅ |
+| MKT §10.2 | عند الموافقة المالية، يصل إشعار إلى قسم المشتريات للبدء في التنفيذ. | P2: قرار المالية في التذكرة يخبر المشتريات (منطق التسويق)، وفي طلبات الأقسام `procurement.request.finance_decided` للمشتري والقسم | `procurement-p2.test.ts` «no Procurement user approves…», «Marketing’s own…» | ✅ |
 | MKT §10.2 | يتم تحديث حالة الطلب إلى «قيد المعالجة». | | | 🔜 P3 |
 | MKT §10.2 | عند الانتهاء، يتم تحديث الحالة إلى «تم التسليم لقسم التسويق». | | | 🔜 P3 |
-| MKT §10.2 | صلاحيات قسم التسويق: متابعة الطلب والاطلاع على حالته وملاحظاته وتأكيد استلام المواد، دون صلاحية تعديل عروض الأسعار أو اعتمادها مالياً. | | | 🔜 P2 |
+| MKT §10.2 | صلاحيات قسم التسويق: متابعة الطلب والاطلاع على حالته وملاحظاته وتأكيد استلام المواد، دون صلاحية تعديل عروض الأسعار أو اعتمادها مالياً. | P2: العروض في مخزن المشتريات ولا مسار للتسويق لكتابتها؛ نسخة القراءة على التذكرة بنفس المعرّف؛ والأقسام تقرأ المقارنة دون تعديل | `procurement-p2.test.ts` «Marketing’s own…», «a recommendation is needed…» | ✅ |
 | OPS §2.1 | المشتريات: إشعارات استلام الحاويات والمعدات من الموردين. | | | 🔜 P3 — المعدات غير الحاويات ⏸ لا سجل لها بعد (plan §8) |
 | OPS §4 | المشتريات: استلام الحاويات والمعدات من الموردين وتحديث المخزون. | | | 🔜 P3 — المعدات غير الحاويات ⏸ لا سجل لها بعد (plan §8) |
 | FIN §3 | المرفقات: الفاتورة، عرض السعر، أمر الشراء، محضر الاستلام أو أي مستند مؤيد | | | 🔜 P4 |
-| FIN §11 | المشتريات: طلبات الشراء المعتمدة، عروض الأسعار، فواتير الموردين، محاضر الاستلام | | | 🔜 P2 (طلبات الشراء وعروض الأسعار) · P3 (محاضر الاستلام) · P4 (فواتير الموردين) |
-| FIN §11 | قاعدة أساسية: أي طلب مالي ينتقل بين الأقسام بنفس رقم الطلب والمرفقات وسجل الموافقات، ولا يُنشأ له سجل جديد عند انتقاله إلى المالية. | | | 🔜 P2 · P4 |
+| FIN §11 | المشتريات: طلبات الشراء المعتمدة، عروض الأسعار، فواتير الموردين، محاضر الاستلام | P2: طلب الشراء في وارد المالية «طلب شراء» (اعتماد فقط) ومعه التوصية وكل العروض وملفاتها | `procurement-p2.test.ts` «a recommendation is needed…» | 🟡 P2 (طلبات الشراء وعروض الأسعار) · P3 (محاضر الاستلام) · P4 (فواتير الموردين) |
+| FIN §11 | قاعدة أساسية: أي طلب مالي ينتقل بين الأقسام بنفس رقم الطلب والمرفقات وسجل الموافقات، ولا يُنشأ له سجل جديد عند انتقاله إلى المالية. | P2: ملف المالية مرآة لطلب الشراء نفسه برقمه ومرفقاته وسجله، وقرار المالية يُكتب على الطلب نفسه | `procurement-p2.test.ts` «a recommendation is needed…», «no Procurement user approves…» | 🟡 P2 · P4 (فاتورة المورد) |

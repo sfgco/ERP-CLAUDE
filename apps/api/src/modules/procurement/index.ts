@@ -1,6 +1,7 @@
 import { registerRecordAccess } from '../../core/access/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
 import { canAccessPrcRequest, prcRequestLabel } from './requests.service';
+import { SUPPLIER_REQUEST_OWNER, canAccessSupplierRequest } from './suppliers.service';
 
 export { PROCUREMENT_DEPARTMENT_MANAGER_GRANTS, PROCUREMENT_EXECUTIVE_GRANTS, PROCUREMENT_ROLES } from './roles';
 export { PROCUREMENT_WORKFLOWS } from './workflows';
@@ -13,4 +14,6 @@ export function registerProcurementModule(): void {
   // P1 [PRC §2]: files on a purchase request follow the request's reach; its number resolves for links.
   registerRecordAccess('prc_request', (req, id) => canAccessPrcRequest(req, id));
   registerRecordResolver('prc_request', prcRequestLabel);
+  // P2 [DECISIONS §31 Q8]: the files of «طلب إضافة مورد» (CR, VAT certificate) open for Procurement and Finance.
+  registerRecordAccess(SUPPLIER_REQUEST_OWNER, (req) => canAccessSupplierRequest(req));
 }

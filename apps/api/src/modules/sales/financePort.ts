@@ -5,6 +5,7 @@ import { Attachment } from '../../core/files/model';
 import { getWorkflow } from '../../core/workflow/engine';
 import type { FinSourceDetail, FinSourcePort, FinSourceRow } from '../finance/ports';
 import { customerLabels } from '../crm/service';
+import { recommendationOf } from '../procurement/share';
 import { SalesRequest, SalesRequestAction, type SalesRequestDoc } from './requests.model';
 import { getRequest, transitionRequest } from './requests.service';
 import { markScrapTransferred, unmarkScrapTransferred } from './scrapFinance';
@@ -37,15 +38,18 @@ type Doc = SalesRequestDoc & { _id: Types.ObjectId; createdAt: Date; updatedAt: 
 async function toRows(docs: Doc[]): Promise<FinSourceRow[]> {
   if (!docs.length) return [];
   const ids = docs.map((d) => d._id);
-  const [customers, firstFinance] = await Promise.all([
+  const [customers, firstFinance, recommended] = await Promise.all([
     customerLabels(docs.map((d) => d.customerId)),
     SalesRequestAction.aggregate<{ _id: Types.ObjectId; at: Date }>([{ $match: { requestId: { $in: ids }, holderTo: 'finance' } }, { $group: { _id: '$requestId', at: { $min: '$at' } } }]),
+    // P2 [PRC §4]: the quote Procurement recommended is the amount Finance reads (approval only; nothing paid here).
+    Promise.all(docs.map((d) => (d.type === 'scrap' && d.scrap?.direction === 'buy' ? null : recommendationOf('sales_request', String(d._id))))),
   ]);
   const received = new Map(firstFinance.map((x) => [String(x._id), x.at]));
-  return docs.map((r) => {
+  return docs.map((r, i) => {
     const id = String(r._id);
     const customer = customers.get(String(r.customerId))?.nameAr ?? '';
     const buysScrap = r.type === 'scrap' && r.scrap?.direction === 'buy';
+    const rec = recommended[i];
     return {
       sourceType: 'sales_request',
       sourceId: id,
@@ -58,9 +62,9 @@ async function toRows(docs: Doc[]): Promise<FinSourceRow[]> {
       finState: salesFinState(r),
       kind: buysScrap ? 'payable' : 'approval_only',
       receivedAt: received.get(id) ?? r.createdAt,
-      amountHalalas: null,
+      amountHalalas: typeof rec?.totalHalalas === 'number' ? rec.totalHalalas : null,
       // Buying scrap: the customer is the one paid; Finance types the amount on its file (golden rule 5).
-      payee: { kind: 'supplier', name: buysScrap ? customer : '' },
+      payee: { kind: 'supplier', name: buysScrap ? customer : (rec?.supplierName ?? '') },
       creatorUserIds: [r.ownerUserId, r.createdByUserId].filter(Boolean).map(String),
       figuresFrom: 'entered',
       // Sales keeps its own record of the decision; no amount on a Sales request — Finance's file carries what it typed.

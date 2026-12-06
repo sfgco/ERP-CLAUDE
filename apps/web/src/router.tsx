@@ -148,6 +148,8 @@ import { FinArchivePage, FinDashboardPage, FinLedgerExportsPage, FinReportsPage 
 import { PurchaseRequestFormPage, PurchaseRequestPage, PurchaseRequestsPage } from './pages/procurement/RequestsPages';
 import { PrcCasePage, PrcInboxPage } from './pages/procurement/InboxPages';
 import { PrcSettingsPage } from './pages/procurement/SettingsPage';
+import { PrcSupplierPage, PrcSupplierRequestsPage, PrcSuppliersPage } from './pages/procurement/SuppliersPages';
+import { PrcToFinancePage } from './pages/procurement/ToFinancePage';
 
 export const router = createBrowserRouter([
   {
@@ -356,6 +358,11 @@ export const router = createBrowserRouter([
               { path: '/procurement/requests', element: <PrcInboxPage /> },
               { path: '/procurement/requests/:type/:id', element: <PrcCasePage /> },
               { path: '/procurement/settings', element: <PrcSettingsPage /> },
+              // P2 [PRC §3, §4, §10.2, §10.3]: suppliers, «طلب إضافة مورد» and the hand-over page.
+              { path: '/procurement/to-finance', element: <PrcToFinancePage /> },
+              { path: '/procurement/suppliers', element: <PrcSuppliersPage /> },
+              { path: '/procurement/suppliers/:id', element: <PrcSupplierPage /> },
+              { path: '/procurement/supplier-requests', element: <PrcSupplierRequestsPage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

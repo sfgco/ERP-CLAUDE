@@ -9,8 +9,9 @@ import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
-import { PHASE_TONE, casePath, query, sar, usePrcMeta, type PrcCaseCard, type PrcCaseFull } from './_data';
-import { Attachments, EventList, FilesInput, ItemsList, PriorityBadge, Row, SourceLog, type Picked } from './_ui';
+import { PHASE_TONE, casePath, query, sar, usePrcMeta, type PrcCaseCard, type PrcCaseFull, type PrcSupplierRefValue } from './_data';
+import { Attachments, EventList, FilesInput, ItemsList, PriorityBadge, Row, SourceLog, SupplierPicker, type Picked } from './_ui';
+import { QuotesPanel, useQuotes } from './QuotesPanel';
 
 const FILTERS = ['source', 'department', 'phase', 'priority', 'buyerUserId', 'open', 'late', 'unassigned', 'mine', 'q'] as const;
 const DEPARTMENTS = ['ops', 'sales', 'marketing', 'cs', 'sustainability', 'finance', 'hr', 'it', 'procurement'] as const;
@@ -192,7 +193,6 @@ export function PrcCasePage() {
   const c = q.data;
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   if (q.isLoading || !c) return <Spinner />;
-  const quotes = c.source.extra.quotes ?? [];
   return (
     <>
       <PageHeader
@@ -245,35 +245,7 @@ export function PrcCasePage() {
           <Card title={t('prc.form.sectionItems')}>
             <ItemsList items={c.source.items} />
           </Card>
-          {quotes.length > 0 && (
-            <Card title={t('prc.case.quotes')}>
-              <ul className="space-y-1 text-sm">
-                {quotes.map((x) => (
-                  <li key={x._id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
-                    <span>
-                      {x.supplierName}
-                      {x.recommended && (
-                        <span className="ms-2">
-                          <Badge tone="green">{t('prc.case.recommended')}</Badge>
-                        </span>
-                      )}
-                    </span>
-                    <span className="tabular">
-                      {sar(x.amountHalalas)} {t('common.currency')}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {c.source.extra.canAddQuote && (
-                <p className="mt-2 text-xs text-slate-500">
-                  {t('prc.case.quotesOnSource')}{' '}
-                  <Link to={c.source.link} className="text-brand-700 hover:underline">
-                    {t('prc.case.openSource')}
-                  </Link>
-                </p>
-              )}
-            </Card>
-          )}
+          {c.can.quotes && <QuotesPanel type={c.sourceType} id={c.sourceId} />}
           <Card title={t('prc.fields.attachments')}>
             <Attachments ids={c.source.attachmentIds} />
           </Card>
@@ -330,13 +302,19 @@ function ActionDialog({ c, action, onClose }: { c: PrcCaseFull; action: PrcActio
   const [values, setValues] = useState<Record<string, string>>({});
   const [files, setFiles] = useState<Record<string, Picked[]>>({});
   const [reason, setReason] = useState('');
-  const quotes = c.source.extra.quotes ?? [];
+  const tab = useQuotes(c.sourceType, c.sourceId, c.can.quotes && action.fields.some((f) => f.kind === 'quote'));
+  const quotes = (tab.data?.quotes ?? []).filter((x) => x.active && !x.noAmount);
+  const [party, setParty] = useState<Record<string, PrcSupplierRefValue | null>>({});
   const m = useMutation({
     mutationFn: () => {
       const out: Record<string, unknown> = {};
       for (const f of action.fields) {
         const v = values[f.key];
         if (f.kind === 'files') out[f.key] = (files[f.key] ?? []).map((x) => x.attachmentId);
+        else if (f.kind === 'party') {
+          const picked = party[f.key];
+          if (picked && 'partyId' in picked) out[f.key] = picked.partyId;
+        }
         else if (f.kind === 'file') {
           const one = files[f.key]?.[0];
           if (one) out[f.key] = one.attachmentId;
@@ -363,6 +341,16 @@ function ActionDialog({ c, action, onClose }: { c: PrcCaseFull; action: PrcActio
           m.mutate();
         }}
       >
+        {action.handOver && (
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <p className="mb-1 text-xs text-slate-500">{t('prc.toFinance.carries')}</p>
+            {action.handOver.map((h) => (
+              <Row key={h.labelAr} label={h.labelAr}>
+                {h.value}
+              </Row>
+            ))}
+          </div>
+        )}
         {action.fields.map((f) => (
           <Field key={f.key} label={f.labelAr} required={f.required} error={errors[f.key] ?? errors[`values.${f.key}`]}>
             {f.kind === 'date' ? (
@@ -378,7 +366,18 @@ function ActionDialog({ c, action, onClose }: { c: PrcCaseFull; action: PrcActio
                 <option value="">—</option>
                 {quotes.map((x) => (
                   <option key={x._id} value={x._id}>
-                    {x.supplierName} — {sar(x.amountHalalas)} {t('common.currency')}
+                    {x.supplierName} — {sar(x.totalHalalas)} {t('common.currency')}
+                  </option>
+                ))}
+              </Select>
+            ) : f.kind === 'party' ? (
+              <SupplierPicker value={party[f.key] ?? null} onChange={(next) => setParty({ ...party, [f.key]: next && 'partyId' in next ? next : null })} />
+            ) : f.kind === 'select' ? (
+              <Select value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}>
+                <option value="">—</option>
+                {(f.options ?? []).map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.labelAr}
                   </option>
                 ))}
               </Select>

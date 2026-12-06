@@ -221,6 +221,11 @@ export const NOTIFICATION_TYPES = [
   'procurement.request.rejected', // a refusal by the Procurement manager, with its reason
   'procurement.request.withdrawn', // the department withdrew its request before Finance decided
   'procurement.case.assigned', // a buyer is named on a file
+  'procurement.request.sent_to_finance', // PRC §4 «رفع الطلبات إلى المالية» — a purchase request awaits Finance's approval
+  'procurement.request.finance_decided', // PRC §4 «معتمد / مرفوض» — Finance decided; the department and Procurement are told
+  'procurement.request.finance_returned', // PRC §4 «يحتاج استكمال بيانات» — Finance returned it to Procurement
+  'procurement.supplier.requested', // DECISIONS §31 Q8 «طلب إضافة مورد» — Procurement asks Finance to add a supplier party
+  'procurement.supplier.decided', // Finance added the supplier or refused the request
   'generic',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -432,5 +437,10 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'procurement.request.rejected': 'رفض طلب الشراء',
   'procurement.request.withdrawn': 'سحب القسم طلب الشراء',
   'procurement.case.assigned': 'أُسند إليك طلب شراء',
+  'procurement.request.sent_to_finance': 'طلب شراء بانتظار اعتماد المالية',
+  'procurement.request.finance_decided': 'قرار المالية في طلب الشراء',
+  'procurement.request.finance_returned': 'المالية تطلب استكمال طلب الشراء',
+  'procurement.supplier.requested': 'طلب إضافة مورد إلى سجل الأطراف',
+  'procurement.supplier.decided': 'قرار المالية في طلب إضافة مورد',
   generic: 'إشعار',
 };

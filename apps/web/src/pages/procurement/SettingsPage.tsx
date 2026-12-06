@@ -6,10 +6,12 @@ import { get, put } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Spinner } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
-import type { PrcSettingRow, PrcSettings } from './_data';
+import { sar, type PrcSettingRow, type PrcSettings } from './_data';
+import { MoneyInput } from '../finance/_ui';
 
 /**
- * «إعدادات المشتريات» (plan §3.10; DECISIONS §31): request types, units and the stage targets. The Procurement manager
+ * «إعدادات المشتريات» (plan §3.10; DECISIONS §31): request types, units, the stage targets and — P2 — the quotes rule
+ * and the direct-purchase ceiling (Q5, Q6). The Procurement manager
  * edits; Procurement's employees and the executive read. A type used on a request is deactivated, never removed. Every
  * value the owner has not given stays empty and «مؤقت حتى اعتماد المالك».
  */
@@ -27,6 +29,7 @@ export function PrcSettingsPage() {
         <TypesCard row={row('procurement.requestTypes')} canEdit={s.canEdit} />
         <UnitsCard row={row('procurement.units')} canEdit={s.canEdit} />
         <TargetsCard row={row('procurement.stageTargetDays')} stages={s.targetStages} canEdit={s.canEdit} />
+        <QuoteRulesCard row={row('procurement.quoteRules')} ceiling={row('procurement.directPurchaseCeilingHalalas')} canEdit={s.canEdit} />
       </div>
     </>
   );
@@ -160,6 +163,70 @@ function TargetsCard({ row, stages, canEdit }: { row: PrcSettingRow; stages: { c
         </div>
       )}
       <p className="mt-2 text-xs text-slate-500">{t('prc.settings.targetsHint')}</p>
+    </Card>
+  );
+}
+
+/**
+ * «عدد عروض الأسعار المطلوبة حسب القيمة» and «سقف الشراء المباشر» (Q5, Q6): empty until the owner gives them — one quote is
+ * enough and every file says «قاعدة عدد العروض غير محددة». Rows read «from this total (with VAT), at least N quotes».
+ */
+function QuoteRulesCard({ row, ceiling, canEdit }: { row: PrcSettingRow; ceiling: PrcSettingRow; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const stored = (row.value as { fromHalalas: number; minQuotes: number }[]) ?? [];
+  const [rows, setRows] = useState<{ from: number | null; min: string }[]>(stored.map((r) => ({ from: r.fromHalalas, min: String(r.minQuotes) })));
+  const [cap, setCap] = useState<number | null>((ceiling.value as number | null) ?? null);
+  const save = useSave(row.key);
+  const saveCap = useSave(ceiling.key);
+  return (
+    <Card title={<Head row={row} />}>
+      {row.descriptionAr && <p className="mb-2 text-xs text-slate-500">{row.descriptionAr}</p>}
+      {save.isError && <Alert kind="error">{errorMessage(save.error)}</Alert>}
+      {!rows.length && <p className="mb-2 text-sm text-slate-600">{t('prc.settings.rulesEmpty')}</p>}
+      <ul className="space-y-2">
+        {rows.map((r, i) => (
+          <li key={i} className="grid grid-cols-1 items-end gap-2 sm:grid-cols-3">
+            <Field label={t('prc.settings.fromAmount')}>
+              <MoneyInput value={r.from} disabled={!canEdit} onChange={(n) => setRows(rows.map((x, j) => (j === i ? { ...x, from: n } : x)))} />
+            </Field>
+            <Field label={t('prc.settings.minQuotes')}>
+              <Input dir="ltr" inputMode="numeric" value={r.min} disabled={!canEdit} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, min: e.target.value } : x)))} />
+            </Field>
+            {canEdit && (
+              <Button variant="secondary" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
+                {t('actions.remove')}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {canEdit && (
+        <div className="mt-3 flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" onClick={() => setRows([...rows, { from: rows.length ? null : 0, min: '' }])}>
+            {t('prc.settings.addRule')}
+          </Button>
+          <Button loading={save.isPending} onClick={() => save.mutate(rows.map((r) => ({ fromHalalas: r.from ?? 0, minQuotes: Number(r.min) })))}>
+            {t('actions.save')}
+          </Button>
+        </div>
+      )}
+      <div className="mt-4 border-t border-slate-100 pt-3">
+        <div className="mb-1 text-sm font-medium text-slate-700">
+          <Head row={ceiling} />
+        </div>
+        <Field label={t('prc.settings.ceilingAmount')} hint={ceiling.descriptionAr}>
+          <MoneyInput value={cap} disabled={!canEdit} onChange={setCap} />
+        </Field>
+        {saveCap.isError && <Alert kind="error">{errorMessage(saveCap.error)}</Alert>}
+        {!canEdit && <p className="text-sm text-slate-600">{cap != null ? `${sar(cap)} ${t('common.currency')}` : t('prc.settings.ceilingEmpty')}</p>}
+        {canEdit && (
+          <div className="mt-2 flex justify-end">
+            <Button loading={saveCap.isPending} onClick={() => saveCap.mutate(cap && cap > 0 ? cap : null)}>
+              {t('actions.save')}
+            </Button>
+          </div>
+        )}
+      </div>
     </Card>
   );
 }

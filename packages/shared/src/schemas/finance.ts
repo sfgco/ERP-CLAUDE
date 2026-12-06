@@ -97,7 +97,7 @@ export type FinPayingAccount = z.infer<typeof finPayingAccountsSchema>[number];
 export const FIN_APPROVER_ROLES = ['finance_manager', 'executive'] as const;
 export type FinApproverRole = (typeof FIN_APPROVER_ROLES)[number];
 export const FIN_APPROVER_ROLE_AR: Record<FinApproverRole, string> = { finance_manager: 'مدير المالية', executive: 'الإدارة التنفيذية' };
-export const FIN_SOURCE_TYPES = ['fin_request', 'mkt_expense', 'mkt_ticket', 'sales_request', 'hr_payroll_run', 'hr_settlement', 'hr_advance', 'customer_refund'] as const;
+export const FIN_SOURCE_TYPES = ['fin_request', 'mkt_expense', 'mkt_ticket', 'sales_request', 'hr_payroll_run', 'hr_settlement', 'hr_advance', 'customer_refund', 'prc_request'] as const;
 export type FinSourceType = (typeof FIN_SOURCE_TYPES)[number];
 export const FIN_SOURCE_TYPE_AR: Record<FinSourceType, string> = {
   fin_request: 'طلب مالي من قسم',
@@ -108,6 +108,7 @@ export const FIN_SOURCE_TYPE_AR: Record<FinSourceType, string> = {
   hr_settlement: 'مخالصة نهائية',
   hr_advance: 'سلفة موظف',
   customer_refund: 'رد مبلغ لعميل',
+  prc_request: 'طلب شراء',
 };
 export const finAuthorityMatrixSchema = z
   .array(z.object({ kinds: z.array(z.enum(FIN_SOURCE_TYPES)).max(FIN_SOURCE_TYPES.length).default([]), ceilingHalalas: z.number().int().positive().nullable(), role: z.enum(FIN_APPROVER_ROLES) }))

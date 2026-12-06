@@ -58,6 +58,32 @@ const prcRequestSchema = new Schema(
     answeredByUserIds: { type: [oid], default: [] },
     rejection: { type: stepSchema, default: undefined },
     withdrawal: { type: stepSchema, default: undefined },
+    /**
+     * P2 «رفع الطلبات إلى المالية» [PRC §4]: what was sent (the recommended quote, its supplier and total, the cost centre)
+     * and Finance's decision on the same record (golden rule 6). The quotes themselves are Procurement's store.
+     */
+    finance: {
+      sentAt: { type: Date, default: null },
+      sentByUserId: { type: oid, ref: 'User' },
+      sentByName: { type: String },
+      notes: { type: String },
+      costCentreId: { type: oid },
+      /** Whoever entered a quote or the recommendation — none of them decides it at Finance (plan §5.3 rule 3). */
+      quotePeopleIds: { type: [oid], default: undefined },
+      decision: { type: String, enum: ['approved', 'rejected', null], default: null },
+      approvedQuoteId: { type: oid },
+      approvedHalalas: { type: Number },
+      /** The supplier of the approved quote: always a party (a proposed supplier is never approved — Q8). */
+      partyId: { type: oid, ref: 'Party' },
+      supplierName: { type: String },
+      otherQuoteReason: { type: String },
+      decidedByUserId: { type: oid, ref: 'User' },
+      decidedByName: { type: String },
+      decidedAt: { type: Date },
+      notesFinance: { type: String },
+      rejectionReason: { type: String },
+      completionRequest: { type: String },
+    },
     deletedAt: { type: Date, default: null },
   },
   { timestamps: true },
@@ -95,8 +121,29 @@ const prcCaseSchema = new Schema(
     requesterUserIds: { type: [oid], default: [] },
     followerUserIds: { type: [oid], default: [] },
     sourceUpdatedAt: { type: Date },
+    /** P2: read copies of Finance's side (the to-Finance page filters on them). */
+    returnedByFinance: { type: Boolean, default: false },
+    financeDecision: { type: String, enum: ['approved', 'rejected', null], default: null },
+    financeAt: { type: Date, default: null },
     // ---- Procurement's own fields ---------------------------------------------------------------------
     buyerUserId: { type: oid, ref: 'User', default: null, index: true },
+    /**
+     * P2 «تحديد العرض الأنسب» [PRC §3]: the recommended quote, why, and «مبرر الاستثناء» when the file has fewer quotes
+     * than `procurement.quoteRules` asks (Q5); the rule as read then. Replaced by a new recommendation, never edited.
+     */
+    recommendation: {
+      quoteId: { type: oid, default: null },
+      reason: { type: String },
+      justification: { type: String },
+      minQuotes: { type: Number, default: null },
+      quotesCount: { type: Number },
+      costCentreId: { type: oid, default: null },
+      byUserId: { type: oid, ref: 'User' },
+      byName: { type: String },
+      at: { type: Date },
+    },
+    /** «مركز التكلفة إن وجد» [PRC §4] — from Finance's list; Finance may change it on its own file. */
+    costCentreId: { type: oid, default: null },
     notes: { type: String, default: '' },
     attachmentIds: { type: [oid], default: [] },
     lateNotifiedAt: { type: Date, default: null },

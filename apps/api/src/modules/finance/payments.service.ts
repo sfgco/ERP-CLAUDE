@@ -490,7 +490,7 @@ export async function listExpenses(req: AuthedRequest, q: FinExpenseListQuery) {
     /** The totals of the whole list the filters describe — every number is the sum of the rows it opens. */
     totals,
     expenseTypes: types.filter((t) => t.active).map((t) => ({ code: t.code, nameAr: t.nameAr })),
-    sources: FIN_SOURCE_TYPES.filter((s) => (r.finance || !HR_SOURCES.includes(s)) && s !== 'sales_request' && s !== 'mkt_ticket').map((s) => ({ code: s, labelAr: FIN_SOURCE_TYPE_AR[s] })),
+    sources: FIN_SOURCE_TYPES.filter((s) => (r.finance || !HR_SOURCES.includes(s)) && s !== 'sales_request' && s !== 'mkt_ticket' && s !== 'prc_request').map((s) => ({ code: s, labelAr: FIN_SOURCE_TYPE_AR[s] })),
     departments: [...depts].map(([, d]) => ({ code: d.code, nameAr: d.nameAr })),
   };
 }
@@ -541,7 +541,7 @@ export async function listDues(req: AuthedRequest, q: FinDuesQuery) {
     cards: { all: { count: all.count, remainingHalalas: all.remainingHalalas }, overdue: { count: overdue.count, remainingHalalas: overdue.remainingHalalas }, dueSoon: { count: dueSoon.count, remainingHalalas: dueSoon.remainingHalalas } },
     /** «لم تُحدد القاعدة»: no «تستحق قريباً» list while the alert days are empty (Q17). */
     dueSoonDays: soon,
-    sources: FIN_SOURCE_TYPES.filter((s) => (r.finance || !HR_SOURCES.includes(s)) && s !== 'sales_request' && s !== 'mkt_ticket').map((s) => ({ code: s, labelAr: FIN_SOURCE_TYPE_AR[s] })),
+    sources: FIN_SOURCE_TYPES.filter((s) => (r.finance || !HR_SOURCES.includes(s)) && s !== 'sales_request' && s !== 'mkt_ticket' && s !== 'prc_request').map((s) => ({ code: s, labelAr: FIN_SOURCE_TYPE_AR[s] })),
     departments: [...depts].map(([, d]) => ({ code: d.code, nameAr: d.nameAr })),
     finance: r.finance,
   };

@@ -146,11 +146,11 @@ describe('Finance notifications and verbatim lists [FIN §3–§6, §8, §13]', 
     // «مدير المالية» and «الإدارة التنفيذية» in the words of FIN §12.
     expect(FIN_APPROVER_ROLE_AR).toEqual({ finance_manager: 'مدير المالية', executive: 'الإدارة التنفيذية' });
     expect(Object.keys(FIN_CASE_KIND_AR)).toEqual(['payable', 'approval_only']);
-    // One source type per record that reaches Finance [FIN §11]; Procurement joins with its module (Q20).
-    expect([...FIN_SOURCE_TYPES]).toEqual(['fin_request', 'mkt_expense', 'mkt_ticket', 'sales_request', 'hr_payroll_run', 'hr_settlement', 'hr_advance', 'customer_refund']);
+    // One source type per record that reaches Finance [FIN §11]; Procurement joined with its module (Q20; DECISIONS §31 Q7).
+    expect([...FIN_SOURCE_TYPES]).toEqual(['fin_request', 'mkt_expense', 'mkt_ticket', 'sales_request', 'hr_payroll_run', 'hr_settlement', 'hr_advance', 'customer_refund', 'prc_request']);
     for (const t of FIN_SOURCE_TYPES) expect(FIN_SOURCE_TYPE_AR[t]).toMatch(/[؀-ۿ]/);
     // The guard of FIN §12 is called from inside every source service — no page can go round it.
-    for (const file of ['sales/requests.service.ts', 'marketing/requests.service.ts', 'hr/payroll.service.ts', 'hr/requests.service.ts'])
+    for (const file of ['sales/requests.service.ts', 'marketing/requests.service.ts', 'hr/payroll.service.ts', 'hr/requests.service.ts', 'procurement/requests.service.ts'])
       expect(readFileSync(join(API_SRC, 'modules', file), 'utf8'), file).toContain('assertFinanceStep(');
   });
 
