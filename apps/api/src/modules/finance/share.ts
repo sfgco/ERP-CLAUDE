@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { COLLECTION_STATE_AR } from '@eayni/shared';
+import { COLLECTION_STATE_AR, PRC_MATCH_AR, type PrcMatchState } from '@eayni/shared';
 import { FinCase, FinCompletion } from './cases.model';
 import { syncCases } from './cases.service';
 import { ISSUED, Invoice } from './invoices.model';
@@ -114,7 +114,9 @@ export interface PurchaseInvoiceRow {
   notes: string;
   unmatchedReason: string;
   matchedAtSend: boolean | null;
+  matchStateAtSend: PrcMatchState | null;
   differencesAtSend: string[];
+  vatRateBp: number | null;
   sentAt: Date | null;
   approvedHalalas: number | null;
   paidHalalas: number;
@@ -131,11 +133,11 @@ type PurchaseDoc = {
   supplierInvoiceNumber?: string | null;
   invoiceDate?: string | null;
   dueDate?: string | null;
-  claimed?: { totalHalalas?: number | null } | null;
+  claimed?: { totalHalalas?: number | null; vatRateBp?: number | null } | null;
   attachments?: { attachmentId: unknown; kind: string }[];
   sentAt?: Date | null;
   createdAt: Date;
-  purchaseRef?: { orderId?: unknown; orderNumber?: string | null; sourceNumber?: string | null; raised?: boolean | null; receiptIds?: unknown[]; notes?: string | null; unmatchedReason?: string | null; matchedAtSend?: boolean | null; differencesAtSend?: string[] } | null;
+  purchaseRef?: { orderId?: unknown; orderNumber?: string | null; sourceNumber?: string | null; raised?: boolean | null; receiptIds?: unknown[]; notes?: string | null; unmatchedReason?: string | null; matchedAtSend?: boolean | null; matchStateAtSend?: string | null; differencesAtSend?: string[] } | null;
 };
 async function purchaseRows(docs: PurchaseDoc[]): Promise<PurchaseInvoiceRow[]> {
   if (!docs.length) return [];
@@ -169,7 +171,9 @@ async function purchaseRows(docs: PurchaseDoc[]): Promise<PurchaseInvoiceRow[]> 
       notes: ref.notes ?? '',
       unmatchedReason: ref.unmatchedReason ?? '',
       matchedAtSend: typeof ref.matchedAtSend === 'boolean' ? ref.matchedAtSend : null,
+      matchStateAtSend: ref.matchStateAtSend && ref.matchStateAtSend in PRC_MATCH_AR ? (ref.matchStateAtSend as PrcMatchState) : null,
       differencesAtSend: ref.differencesAtSend ?? [],
+      vatRateBp: typeof d.claimed?.vatRateBp === 'number' ? d.claimed.vatRateBp : null,
       sentAt: d.sentAt ?? null,
       approvedHalalas: typeof c?.approvedHalalas === 'number' ? c.approvedHalalas : null,
       paidHalalas: c?.paidHalalas ?? 0,

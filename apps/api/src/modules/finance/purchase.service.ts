@@ -49,6 +49,8 @@ export interface PurchaseInvoiceFields {
 }
 export interface PurchaseMatchFacts {
   matched: boolean;
+  /** «مطابق», «مطابق للمستلم — أمر الشراء مفتوح» or «غير مطابق» — kept as it stood when the invoice left Procurement. */
+  state: string;
   differences: string[];
 }
 
@@ -142,7 +144,7 @@ export async function sendPurchaseInvoice(req: AuthedRequest, id: string, opts: 
   const sent = await withTransaction(async (session) => {
     await FinRequest.updateOne(
       { _id: d._id, state: 'draft' },
-      { $set: { 'purchaseRef.matchedAtSend': opts.match.matched, 'purchaseRef.differencesAtSend': opts.match.differences, 'purchaseRef.unmatchedReason': opts.match.matched ? '' : (opts.unmatchedReason ?? d.purchaseRef?.unmatchedReason ?? ''), flags } },
+      { $set: { 'purchaseRef.matchedAtSend': opts.match.matched, 'purchaseRef.matchStateAtSend': opts.match.state, 'purchaseRef.differencesAtSend': opts.match.differences, 'purchaseRef.unmatchedReason': opts.match.matched ? '' : (opts.unmatchedReason ?? d.purchaseRef?.unmatchedReason ?? ''), flags } },
       { session },
     );
     return sendInSession(req, r, { ...d, flags }, { duplicateConfirmReason: opts.duplicateConfirmReason, lateReason: opts.lateReason, note: opts.note, relations: ['fin_sender'] }, session);
@@ -173,7 +175,7 @@ export async function removePurchaseDraft(req: AuthedRequest, id: string) {
  * «ربط طلب مالي قائم بأمر الشراء» (plan §2.2): a supplier invoice a department already raised is linked, never
  * re-created — the same supplier only, and no amount is copied either way.
  */
-export async function linkPurchaseInvoice(req: AuthedRequest, o: PurchaseOrderRef, input: { requestNumber: string; receiptIds: string[]; unmatchedReason?: string }, matchFor: (totalHalalas: number) => PurchaseMatchFacts) {
+export async function linkPurchaseInvoice(req: AuthedRequest, o: PurchaseOrderRef, input: { requestNumber: string; receiptIds: string[]; unmatchedReason?: string }, matchFor: (claimed: { totalHalalas: number; vatRateBp: number | null }) => PurchaseMatchFacts) {
   const d = (await FinRequest.findOne({ number: input.requestNumber.trim().toUpperCase(), deletedAt: null }).lean()) as unknown as Doc | null;
   const field = (message: string) => badRequest(message, [{ path: 'requestNumber', message }]);
   if (!d || d.state === 'draft') throw field('لا يوجد طلب مالي مرسل بهذا الرقم');
@@ -185,14 +187,14 @@ export async function linkPurchaseInvoice(req: AuthedRequest, o: PurchaseOrderRe
   if (!d.supplier?.partyId) throw field('مورد الطلب غير مسجل في سجل الجهات بعد؛ تربطه المالية أولاً');
   if (String(d.supplier.partyId) !== o.partyId) throw field('مورد الطلب غير مورد أمر الشراء');
   // The match takes the department's own total — read, never copied.
-  const match = matchFor(d.claimed?.totalHalalas ?? 0);
+  const match = matchFor({ totalHalalas: d.claimed?.totalHalalas ?? 0, vatRateBp: typeof d.claimed?.vatRateBp === 'number' ? d.claimed.vatRateBp : null });
   const flags = [...new Set([...(d.flags ?? []).filter((x) => x !== 'purchase_unmatched'), ...(match.matched ? [] : ['purchase_unmatched'])])];
   await withTransaction(async (session) => {
     const res = await FinRequest.updateOne(
       { _id: d._id, 'purchaseRef.orderId': null },
       {
         $set: {
-          purchaseRef: { ...refOf(o), raised: false, receiptIds: input.receiptIds, notes: '', unmatchedReason: match.matched ? '' : (input.unmatchedReason ?? ''), matchedAtSend: match.matched, differencesAtSend: match.differences, linkedByUserId: req.auth.user._id, linkedAt: new Date() },
+          purchaseRef: { ...refOf(o), raised: false, receiptIds: input.receiptIds, notes: '', unmatchedReason: match.matched ? '' : (input.unmatchedReason ?? ''), matchedAtSend: match.matched, matchStateAtSend: match.state, differencesAtSend: match.differences, linkedByUserId: req.auth.user._id, linkedAt: new Date() },
           flags,
         },
       },

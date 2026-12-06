@@ -78,7 +78,7 @@ describe('Procurement P4 — supplier invoices to Finance [PRC §6, §10.5; FIN 
     const { r, o } = await issued(fx);
     const receiptId = await received(fx, o);
     const before = (await invoicing(fx.t.talal, o._id)).body;
-    expect(before).toMatchObject({ match: { matched: false, orderedHalalas: 115_000, acceptedHalalas: 115_000, invoicedHalalas: 0, labelAr: 'غير مطابق' }, invoices: [], can: { raise: true, link: false, send: false } });
+    expect(before).toMatchObject({ match: { state: 'none', matched: true, orderedHalalas: 115_000, acceptedHalalas: 115_000, invoicedHalalas: 0, labelAr: 'لا فاتورة على الأمر بعد' }, invoices: [], can: { raise: true, link: false, send: false } });
     expect((await invoicing(fx.t.nasser, o._id)).body.can).toMatchObject({ raise: true, link: true, send: true });
     expect((await api(fx.t.talal).get('/procurement/invoices?view=to_invoice')).body.orders.map((x: { number: string }) => x.number)).toEqual([o.number]);
     // Validation.
@@ -152,7 +152,7 @@ describe('Procurement P4 — supplier invoices to Finance [PRC §6, §10.5; FIN 
     const refused = await api(fx.t.talal).post(`/procurement/orders/${o._id}/invoices`, body);
     expect(refused.status).toBe(400);
     expect(paths(refused)).toEqual(['unmatchedReason']);
-    expect(refused.body.error.message).toContain('الكمية المقبولة أقل من المطلوبة');
+    expect(refused.body.error.message).toContain('قيمة الفواتير أعلى من قيمة المقبول بـ 575.00');
     const made = await api(fx.t.talal).post(`/procurement/orders/${o._id}/invoices`, { ...body, unmatchedReason: 'فاتورة الأمر كاملاً باتفاق مع المورد، والباقي يصل الأسبوع القادم' });
     expect(made.status, JSON.stringify(made.body)).toBe(201);
     const id = made.body.raised.id as string;
@@ -308,5 +308,61 @@ describe('Procurement P4 — the supplier evaluation and the order-required amou
     expect(await flags()).not.toContain('no_purchase_order');
     expect((await api(fx.t.nasser).put('/procurement/settings/procurement.matchToleranceHalalas', { value: -1 })).status).toBe(400);
     expect((await api(fx.t.nasser).put('/procurement/settings/procurement.evaluationCriteria', { value: ['الالتزام بالموعد', 'السعر'] })).status).toBe(200);
+  });
+});
+
+describe('Procurement walk 2026-12-06 — a partial delivery invoiced exactly is «مطابق للمستلم — أمر الشراء مفتوح» [PRC §6; owner point 1]', () => {
+  it('10 of 20 accepted and invoiced exactly 10: no reason asked; Procurement and Finance show the same words; the rest turns it «مطابق»', async () => {
+    const fx = await prcSetup();
+    const { o } = await issued(fx);
+    const receiptId = await received(fx, o, 10);
+    // 10 × 50 SAR + 15% = 575 SAR — exactly what was accepted.
+    const made = await api(fx.t.talal).post(`/procurement/orders/${o._id}/invoices`, await invoiceBody(fx.t.talal, { netHalalas: 50_000, vatHalalas: 7_500, totalHalalas: 57_500, receiptIds: [receiptId] }));
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const id = made.body.raised.id as string;
+    expect((await invoicing(fx.t.talal, o._id)).body.match).toMatchObject({ state: 'matched_open', matched: true, differences: [], labelAr: 'مطابق للمستلم — أمر الشراء مفتوح', acceptedHalalas: 57_500, invoicedHalalas: 57_500 });
+    expect((await api(fx.t.nasser).post(`/procurement/invoices/${id}/send`, {})).status).toBe(200);
+    expect((await FinRequest.findById(id).lean())!.purchaseRef).toMatchObject({ matchedAtSend: true, matchStateAtSend: 'matched_open', unmatchedReason: '', differencesAtSend: [] });
+    const file = (await api(fx.t.shahad).get(`/finance/cases/fin_request/${id}`)).body;
+    expect(fact(file.facts, 'المطابقة')).toBe('مطابق للمستلم — أمر الشراء مفتوح');
+    expect(file.flags).not.toContain('purchase_unmatched');
+    expect((await api(fx.t.talal).get('/procurement/invoices?view=under_review')).body.invoices[0]).toMatchObject({ matchStateAtSend: 'matched_open', matchAtSendAr: 'مطابق للمستلم — أمر الشراء مفتوح' });
+    // A second delivery not invoiced yet keeps it open; its invoice closes the match.
+    const second = await received(fx, o, 10);
+    expect((await invoicing(fx.t.talal, o._id)).body.match).toMatchObject({ state: 'matched_open', acceptedHalalas: 115_000, invoicedHalalas: 57_500 });
+    const rest = await api(fx.t.talal).post(`/procurement/orders/${o._id}/invoices`, await invoiceBody(fx.t.talal, { supplierInvoiceNumber: 'INV-P4-002', netHalalas: 50_000, vatHalalas: 7_500, totalHalalas: 57_500, receiptIds: [second] }));
+    expect(rest.status, JSON.stringify(rest.body)).toBe(201);
+    expect((await invoicing(fx.t.talal, o._id)).body.match).toMatchObject({ state: 'matched', labelAr: 'مطابق' });
+    expect(fact((await api(fx.t.shahad).get(`/finance/cases/fin_request/${id}`)).body.facts, 'المطابقة')).toBe('مطابق');
+  });
+
+  it('«غير مطابق» with a required reason stays when invoices exceed the accepted value, prices or VAT differ from the order, or returned quantities are invoiced', async () => {
+    const fx = await prcSetup();
+    const { o } = await issued(fx);
+    const receiptId = await received(fx, o, 10);
+    const tryRaise = async (extra: Record<string, unknown>) => api(fx.t.talal).post(`/procurement/orders/${o._id}/invoices`, await invoiceBody(fx.t.talal, { receiptIds: [receiptId], ...extra }));
+    // Above the accepted value (10 at 60 SAR).
+    const above = await tryRaise({ netHalalas: 60_000, vatHalalas: 9_000, totalHalalas: 69_000 });
+    expect(above.status).toBe(400);
+    expect(paths(above)).toEqual(['unmatchedReason']);
+    expect(above.body.error.message).toContain('قيمة الفواتير أعلى من قيمة المقبول بـ 115.00');
+    // Below the receipt it names (10 at 40 SAR): the prices differ from the order.
+    const cheaper = await tryRaise({ netHalalas: 40_000, vatHalalas: 6_000, totalHalalas: 46_000 });
+    expect(paths(cheaper)).toEqual(['unmatchedReason']);
+    expect(cheaper.body.error.message).toContain('أسعار الفواتير تختلف عن أمر الشراء: 460.00 ر.س مقابل 575.00 ر.س');
+    // The order's value but no VAT.
+    const noVat = await tryRaise({ netHalalas: 50_000, vatRateBp: 0, vatHalalas: 0, totalHalalas: 50_000 });
+    expect(paths(noVat)).toEqual(['unmatchedReason']);
+    expect(noVat.body.error.message).toContain('نسبة الضريبة في الفاتورة 0% وفي أمر الشراء 15%');
+    // Three returned, the ten invoiced.
+    const ret = await api(fx.t.talal).post(`/procurement/orders/${o._id}/returns`, { returnedAt: day(0), reason: 'defective', lines: [{ lineId: o.lines[0]._id, quantity: 3 }], documentAttachmentIds: [await upload(fx.t.talal)] });
+    expect(ret.status, JSON.stringify(ret.body)).toBe(201);
+    const returned = await tryRaise({ netHalalas: 50_000, vatHalalas: 7_500, totalHalalas: 57_500 });
+    expect(paths(returned)).toEqual(['unmatchedReason']);
+    expect(returned.body.error.message).toContain('فواتير تشمل كميات مرتجعة: أُرجع 3 كرتون من أوراق تغليف للحاويات');
+    // The seven held, invoiced exactly: open, no reason.
+    const seven = await tryRaise({ netHalalas: 35_000, vatHalalas: 5_250, totalHalalas: 40_250 });
+    expect(seven.status, JSON.stringify(seven.body)).toBe(201);
+    expect((await invoicing(fx.t.talal, o._id)).body.match).toMatchObject({ state: 'matched_open', differences: [] });
   });
 });

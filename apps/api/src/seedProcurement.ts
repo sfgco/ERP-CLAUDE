@@ -399,8 +399,9 @@ export async function seedProcurementP4(): Promise<Record<string, number>> {
   // The stationery supplier keeps late answers: rated low, with a recommendation the Finance manager decides.
   await evaluateOrder(asNasser, String(o5._id), { ratings: [{ criterion: 'الالتزام بالموعد', score: 2 }, { criterion: 'التجاوب', score: 2 }], note: 'تأخر الرد على أمر الشراء', recommendStop: true, stopReason: 'تأخر متكرر في الرد والتوريد (بيانات تجريبية)' } as never);
 
-  // ---- «يحتاج استكمال»: 28 gloves accepted of 50, invoiced as received with the reason; Finance asks for the receipt.
-  const partial = await raise(o4, 'SG-3390', 280_00, -1, { unmatchedReason: 'المورد يفوتر ما استُلم فقط؛ الباقي بفاتورة لاحقة' });
+  // ---- «يحتاج استكمال»: 28 gloves accepted of 50, invoiced exactly as received — «مطابق للمستلم — أمر الشراء مفتوح»,
+  // no reason asked (the owner's walk 2026-12-06, point 1); Finance asks for the signed receipt.
+  const partial = await raise(o4, 'SG-3390', 280_00, -1, { notes: 'الباقي بفاتورة لاحقة عند توريده' });
   await sendInvoice(asNasser, partial, {});
   await finActOnCase(asShahad, 'fin_request', partial, { action: 'start_review', values: {} });
   await finActOnCase(asShahad, 'fin_request', partial, { action: 'request_completion', reason: 'أرفقوا محضر الاستلام موقعاً من المستودع', values: {} });

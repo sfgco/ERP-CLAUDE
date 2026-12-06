@@ -71,6 +71,7 @@ const finRequestSchema = new Schema(
           notes: { type: String, default: '' },
           unmatchedReason: { type: String, default: '' },
           matchedAtSend: { type: Boolean, default: null },
+          matchStateAtSend: { type: String, default: null },
           differencesAtSend: { type: [String], default: [] },
           linkedByUserId: { type: oid },
           linkedAt: Date,

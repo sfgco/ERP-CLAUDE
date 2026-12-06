@@ -46,6 +46,7 @@ import { syncOne } from './cases.service';
 import { loadFile } from './quotes.service';
 import { portOf } from './sources';
 import type { PrcSupplyHooks } from './ports';
+import { refuse } from './errors';
 
 /**
  * «أمر الشراء» and «متابعة التوريد والاستلام» [PRC §5, §10.4; docs/PRC_PLAN.md §3.5, §3.6, §7.3, §7.4, §7.7, §7.8;
@@ -78,10 +79,10 @@ function totalsOf(input: { lines: PrcOrderLineInput[]; vatRatePercent: number })
 async function assertRegistryLines(lines: PrcOrderLineInput[], allowed: boolean) {
   const registry = lines.map((l, i) => ({ l, i })).filter((x) => x.l.registryType);
   if (!registry.length) return;
-  if (!allowed) throw badRequest('لا تدخل بنود هذا الطلب سجل التشغيل', registry.map((x) => ({ path: `lines.${x.i}.registryType`, message: 'حاويات بيع المبيعات تذهب للعميل ولا تُسجَّل في سجل التشغيل' })));
+  if (!allowed) throw refuse(registry.map((x) => ({ path: `lines.${x.i}.registryType`, message: 'لا تدخل بنود هذا الطلب سجل التشغيل: حاويات بيع المبيعات تذهب للعميل' })));
   const types = await getSetting('ops.containerTypes');
   const bad = registry.filter((x) => !types.includes(x.l.registryType!));
-  if (bad.length) throw badRequest('نوع الحاوية غير معروف', bad.map((x) => ({ path: `lines.${x.i}.registryType`, message: 'اختر من أنواع الحاويات في إعدادات التشغيل' })));
+  if (bad.length) throw refuse(bad.map((x) => ({ path: `lines.${x.i}.registryType`, message: 'نوع الحاوية غير معروف: اختر من أنواع الحاويات في إعدادات التشغيل' })));
 }
 
 // ---- Who may read and act ---------------------------------------------------------------------------------------
@@ -337,7 +338,7 @@ export async function amendOrder(req: AuthedRequest, id: string, input: PrcOrder
   });
   const kept = new Set(input.lines.map((l) => l.lineId).filter(Boolean) as string[]);
   for (const [lid, l] of current) if (!kept.has(lid) && sums.get(lid)!.received > 0) errors.push({ path: 'lines', message: `لا يُحذف بند استُلم منه شيء: ${l.description}` });
-  if (errors.length) throw badRequest('تعديل غير صالح', errors);
+  if (errors.length) throw refuse(errors, 'تعديل غير صالح');
   await assertRegistryLines(input.lines.filter((l) => !l.lineId || (current.get(l.lineId)?.registryType ?? null) !== (l.registryType || null)), hooks.registryAllowed);
   const t = totalsOf(input);
   if (t.totalHalalas > o.approvedHalalas) throw badRequest(`قيمة الأمر ${sar(t.totalHalalas)} تتجاوز ما اعتمدته المالية ${sar(o.approvedHalalas)} — يلزم اعتماد جديد من المالية`, [{ path: 'lines', message: 'قيمة الأمر تتجاوز المبلغ المعتمد' }]);
@@ -455,7 +456,7 @@ export async function recordReceipt(req: AuthedRequest, id: string, input: PrcRe
     const max = line.quantity * (1 + tol / 100);
     if (sums.get(l.lineId)!.net + accepted > max + 1e-9) errors.push({ path: `lines.${i}.received`, message: `الكمية المقبولة تتجاوز المطلوب في أمر الشراء (المتبقي ${sums.get(l.lineId)!.remaining})` });
   });
-  if (errors.length) throw badRequest('الاستلام غير صالح', errors);
+  if (errors.length) throw refuse(errors, 'الاستلام غير صالح');
   const port = portOf(o.sourceType as PrcSourceType);
   const files = [...input.documentAttachmentIds, ...(input.photoIds ?? [])];
   const later: Later = [];
@@ -541,7 +542,7 @@ export async function recordReturn(req: AuthedRequest, id: string, input: PrcRet
     if (!s) return errors.push({ path: `lines.${i}.lineId`, message: 'البند ليس في أمر الشراء' });
     if (l.quantity > s.net) errors.push({ path: `lines.${i}.quantity`, message: `لا يُرجع أكثر من المستلم المقبول (${s.net})` });
   });
-  if (errors.length) throw badRequest('الإرجاع غير صالح', errors);
+  if (errors.length) throw refuse(errors, 'الإرجاع غير صالح');
   const port = portOf(o.sourceType as PrcSourceType);
   const later: Later = [];
   const row = await withTransaction(async (session) => {

@@ -22,7 +22,7 @@ import { Department } from '../../core/org/model';
 import { answerPurchaseCompletion, checkPurchaseInvoiceNumber, linkPurchaseInvoice, loadPurchaseInvoice, type PurchaseMatchFacts, type PurchaseOrderRef, raisePurchaseInvoice, removePurchaseDraft, sendPurchaseInvoice } from '../finance/purchase.service';
 import { purchaseInvoiceCounts, purchaseInvoiceList, purchaseInvoicesOf, type PurchaseInvoiceRow } from '../finance/share';
 import { logPrcEvent, prcReach } from './access';
-import { acceptedValueOf, matchOf, matchTolerance } from './match';
+import { acceptedValueOf, matchOf, matchTolerance, type MatchInvoice } from './match';
 import { PrcOrder } from './orders.model';
 import { reachOrder } from './orders.service';
 import { cardOf, rowsOf, type Doc, type Row } from './supply.share';
@@ -45,6 +45,8 @@ const VIEW_STATES: Record<Exclude<PrcInvoiceView, 'to_invoice'>, FinRequestState
   paid: ['paid', 'closed'],
   sent: ['sent', 'under_review', 'awaiting_approval', 'needs_completion', 'approved', 'awaiting_payment', 'rejected', 'paid', 'closed', 'cancelled'],
 };
+/** The live invoices of an order as the match reads them. */
+const live = (invoices: PurchaseInvoiceRow[]): MatchInvoice[] => invoices.filter((i) => !DEAD.includes(i.state)).map((i) => ({ number: i.number, totalHalalas: i.totalHalalas, receiptIds: i.receiptIds, vatRateBp: i.vatRateBp }));
 const liveTotal = (invoices: PurchaseInvoiceRow[], exceptId?: string) => invoices.filter((i) => !DEAD.includes(i.state) && i._id !== exceptId).reduce((s, i) => s + i.totalHalalas, 0);
 
 async function departmentOf(o: Doc): Promise<string> {
@@ -93,6 +95,8 @@ function invoiceView(i: PurchaseInvoiceRow, rows: Row[], reader: boolean) {
     notes: i.notes,
     unmatchedReason: i.unmatchedReason,
     matchedAtSend: i.matchedAtSend,
+    matchStateAtSend: i.matchStateAtSend,
+    matchAtSendAr: i.matchStateAtSend ? PRC_MATCH_AR[i.matchStateAtSend] : '',
     differencesAtSend: i.differencesAtSend,
     sentAt: i.sentAt,
     approvedHalalas: i.approvedHalalas,
@@ -110,7 +114,7 @@ export async function invoicingOf(req: AuthedRequest, orderId: string) {
   const x = await reachOrder(req, orderId);
   const { r, o } = x;
   const [rows, invoices, tol] = await Promise.all([rowsOf(o._id), purchaseInvoicesOf([o._id]), matchTolerance()]);
-  const match = matchOf(o, rows, liveTotal(invoices), tol);
+  const match = matchOf(o, rows, live(invoices), tol);
   const advances = invoices.flatMap((i) => i.payments.filter((p) => p.advanceReason && !p.reversed).map((p) => ({ ...p, invoiceNumber: i.number })));
   const advanceHalalas = advances.reduce((s, p) => s + p.amountHalalas, 0);
   const accepted = acceptedValueOf(o, rows).totalHalalas;
@@ -120,7 +124,7 @@ export async function invoicingOf(req: AuthedRequest, orderId: string) {
   return {
     order: cardOf(o, rows, ''),
     partyId: String(o.partyId),
-    match: { ...match, labelAr: match.matched ? PRC_MATCH_AR.matched : PRC_MATCH_AR.unmatched, toleranceHalalas: tol },
+    match: { ...match, toleranceHalalas: tol },
     receipts: rows.filter((y) => y.kind === 'receipt').map((y) => ({ _id: String(y._id), seq: y.seq, day: y.day, invoiced: invoices.some((i) => !DEAD.includes(i.state) && i.receiptIds.includes(String(y._id))) })),
     invoices: invoices.map((i) => invoiceView(i, rows, r.reader || finance)),
     advance: advances.length
@@ -145,7 +149,7 @@ export async function raiseInvoice(req: AuthedRequest, orderId: string, input: P
   await checkPurchaseInvoiceNumber(String(o.partyId), input.supplierInvoiceNumber);
   const [rows, invoices, tol] = await Promise.all([rowsOf(o._id), purchaseInvoicesOf([o._id]), matchTolerance()]);
   assertReceipts(rows, input.receiptIds);
-  const m = matchOf(o, rows, liveTotal(invoices) + input.totalHalalas, tol);
+  const m = matchOf(o, rows, [...live(invoices), { totalHalalas: input.totalHalalas, receiptIds: input.receiptIds, vatRateBp: input.vatRateBp }], tol);
   assertReason(m, input.unmatchedReason);
   const made = await raisePurchaseInvoice(req, await refOf(o), { ...input, unmatchedReason: m.matched ? '' : input.unmatchedReason?.trim() });
   await logPrcEvent(req, { sourceType: o.sourceType as PrcSourceType, sourceId: o.sourceId, type: 'invoice_raised', to: made.number, note: `${o.number} — ${input.supplierInvoiceNumber}` });
@@ -163,12 +167,12 @@ export async function sendInvoice(req: AuthedRequest, requestId: string, input: 
   worker(x, true);
   const { o } = x;
   const [rows, invoices, tol] = await Promise.all([rowsOf(o._id), purchaseInvoicesOf([o._id]), matchTolerance()]);
-  const m = matchOf(o, rows, liveTotal(invoices), tol);
+  const m = matchOf(o, rows, live(invoices), tol);
   const reason = input.unmatchedReason?.trim() || d.purchaseRef?.unmatchedReason || '';
   assertReason(m, reason);
-  const sent = await sendPurchaseInvoice(req, requestId, { match: { matched: m.matched, differences: m.differences }, unmatchedReason: reason, duplicateConfirmReason: input.duplicateConfirmReason, lateReason: input.lateReason, note: input.note });
-  await logPrcEvent(req, { sourceType: o.sourceType as PrcSourceType, sourceId: o.sourceId, type: 'invoice_sent', to: d.number, note: m.matched ? PRC_MATCH_AR.matched : `${PRC_MATCH_AR.unmatched}: ${reason}` });
-  await publish({ type: 'procurement.invoice.sent', aggregateType: 'prc_order', aggregateId: String(o._id), actorUserId: String(req.auth.user._id), payload: { orderId: String(o._id), orderNumber: o.number, requestId, number: sent.number, totalHalalas: sent.totalHalalas, matched: m.matched } });
+  const sent = await sendPurchaseInvoice(req, requestId, { match: { matched: m.matched, state: m.state, differences: m.differences }, unmatchedReason: m.matched ? '' : reason, duplicateConfirmReason: input.duplicateConfirmReason, lateReason: input.lateReason, note: input.note });
+  await logPrcEvent(req, { sourceType: o.sourceType as PrcSourceType, sourceId: o.sourceId, type: 'invoice_sent', to: d.number, note: m.matched ? m.labelAr : `${m.labelAr}: ${reason}` });
+  await publish({ type: 'procurement.invoice.sent', aggregateType: 'prc_order', aggregateId: String(o._id), actorUserId: String(req.auth.user._id), payload: { orderId: String(o._id), orderNumber: o.number, requestId, number: sent.number, totalHalalas: sent.totalHalalas, matched: m.matched, matchState: m.state } });
   return invoicingOf(req, String(o._id));
 }
 
@@ -194,10 +198,10 @@ export async function linkInvoice(req: AuthedRequest, orderId: string, input: Pr
   if (o.supplyState === 'cancelled') throw badRequest('أمر الشراء ملغي');
   const [rows, invoices, tol] = await Promise.all([rowsOf(o._id), purchaseInvoicesOf([o._id]), matchTolerance()]);
   assertReceipts(rows, input.receiptIds);
-  const linked = await linkPurchaseInvoice(req, await refOf(o), input, (totalHalalas) => {
-    const m = matchOf(o, rows, liveTotal(invoices) + totalHalalas, tol);
+  const linked = await linkPurchaseInvoice(req, await refOf(o), input, (claimed) => {
+    const m = matchOf(o, rows, [...live(invoices), { totalHalalas: claimed.totalHalalas, receiptIds: input.receiptIds, vatRateBp: claimed.vatRateBp }], tol);
     assertReason(m, input.unmatchedReason);
-    return { matched: m.matched, differences: m.differences };
+    return { matched: m.matched, state: m.state, differences: m.differences };
   });
   await logPrcEvent(req, { sourceType: o.sourceType as PrcSourceType, sourceId: o.sourceId, type: 'invoice_linked', to: linked.number, note: o.number });
   return invoicingOf(req, orderId);
