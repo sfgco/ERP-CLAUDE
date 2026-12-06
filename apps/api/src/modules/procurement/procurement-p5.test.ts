@@ -147,8 +147,10 @@ describe('Procurement P5 — the six KPIs and their targets [PRC §8; plan §7.1
     const period = day(0).slice(0, 7);
     for (const token of [fx.t.talal, fx.t.ceo, fx.t.khalid, fx.t.aziz]) expect((await set(token, { kpiCode: 'prc.supplier_on_time', period, value: 90 })).status).toBe(403);
     expect((await set(fx.t.nasser, { kpiCode: 'prc.supplier_on_time', period, value: 120 })).status).toBe(400);
-    expect((await set(fx.t.nasser, { kpiCode: 'prc.nope', period, value: 1 })).status).toBe(400);
-    expect((await set(fx.t.nasser, { kpiCode: 'prc.supplier_on_time', period: '2026-1', value: 1 })).status).toBe(400);
+    // Each refusal heads with its reason (the owner's walk 2026-12-06, point 2).
+    expect((await set(fx.t.nasser, { kpiCode: 'prc.nope', period, value: 1 })).body.error.message).toBe('اختر مؤشراً من مؤشرات المشتريات');
+    expect((await set(fx.t.nasser, { kpiCode: 'prc.supplier_on_time', period: '2026-1', value: 1 })).body.error.message).toBe('الشهر بصيغة YYYY-MM');
+    expect((await set(fx.t.nasser, { kpiCode: 'prc.supplier_on_time', period, value: -1 })).body.error.message).toBe('القيمة لا تكون سالبة');
     expect((await set(fx.t.nasser, { kpiCode: 'prc.supplier_on_time', period, value: 90 })).status).toBe(200);
     expect((await set(fx.t.nasser, { kpiCode: 'prc.supplier_on_time', period, value: 90, reason: 'نفسه' })).status).toBe(400);
     const noReason = await set(fx.t.nasser, { kpiCode: 'prc.supplier_on_time', period, value: 85 });

@@ -46,10 +46,10 @@ export const prcPeriodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'ال
 export const prcKpiQuerySchema = z.object({ period: prcPeriodSchema.optional() }).strict();
 export const setPrcTargetSchema = z
   .object({
-    kpiCode: z.enum(PRC_KPIS.map((k) => k.code) as [PrcKpiCode, ...PrcKpiCode[]]),
+    kpiCode: z.enum(PRC_KPIS.map((k) => k.code) as [PrcKpiCode, ...PrcKpiCode[]], { errorMap: () => ({ message: 'اختر مؤشراً من مؤشرات المشتريات' }) }),
     period: prcPeriodSchema,
-    value: z.number({ invalid_type_error: 'القيمة رقم' }).min(0, 'القيمة لا تكون سالبة').max(1_000_000),
-    reason: z.string().trim().max(1000).optional(),
+    value: z.number({ invalid_type_error: 'القيمة رقم' }).min(0, 'القيمة لا تكون سالبة').max(1_000_000, 'القيمة كبيرة جداً'),
+    reason: z.string().trim().max(1000, 'السبب لا يتجاوز 1000 حرف').optional(),
   })
   .strict();
 export type SetPrcTargetInput = z.infer<typeof setPrcTargetSchema>;
