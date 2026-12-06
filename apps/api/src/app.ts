@@ -43,6 +43,7 @@ import { sustainabilityRouter } from './modules/sustainability/routes';
 import { csRouter } from './modules/cs/routes';
 import { opsRouter } from './modules/ops/routes';
 import { procurementRouter } from './modules/procurement/routes';
+import { itRouter } from './modules/it/routes';
 import { hrRouter } from './modules/hr/routes';
 import { portalRouter, profileChangesRouter } from './modules/hr/portalRoutes';
 import { requestsRouter } from './modules/hr/requests.routes';
@@ -148,6 +149,8 @@ export function createApp(): Express {
   v1.use('/ops', opsRouter);
   // Procurement [PRC; DECISIONS §31]: the purchase request and the inbox over Sales requests and Marketing tickets.
   v1.use('/procurement', procurementRouter);
+  // IT [IT §7; DECISIONS §32]: after `/it/offboarding` (HR's thin stage, kept), so both live under `/it`.
+  v1.use('/it', itRouter);
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);

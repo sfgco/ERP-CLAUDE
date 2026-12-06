@@ -134,6 +134,8 @@ import { OffboardingPage } from './pages/hr/OffboardingPage';
 import { OffboardingDetailPage } from './pages/hr/OffboardingDetailPage';
 import { MyOffboardingPage } from './pages/me/OffboardingPage';
 import { ItOffboardingPage } from './pages/it/OffboardingPage';
+import { ItSupportFilePage, ItSupportPage } from './pages/it/SupportPages';
+import { ItSettingsPage } from './pages/it/SettingsPage';
 import { SettlementsPage } from './pages/finance/SettlementsPage';
 import { FinRequestsPage } from './pages/finance/RequestsPage';
 import { FinRequestFormPage } from './pages/finance/RequestFormPage';
@@ -373,6 +375,10 @@ export const router = createBrowserRouter([
               // P5 [PRC §7, §8, §10.6]: the dashboard with the KPIs, and the short reports.
               { path: '/procurement/dashboard', element: <PrcDashboardPage /> },
               { path: '/procurement/reports', element: <PrcReportsPage /> },
+              // IT it1 [IT §7.1; DECISIONS §32]: «طلبات الدعم الفني» over the three sources, one file, the settings.
+              { path: '/it/support', element: <ItSupportPage /> },
+              { path: '/it/support/:type/:id', element: <ItSupportFilePage /> },
+              { path: '/it/settings', element: <ItSettingsPage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

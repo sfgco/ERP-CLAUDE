@@ -70,7 +70,7 @@ export const DEPARTMENTS = {
   procurement: { api: 4600, web: 5260, db: 'eayni_procurement', nameAr: 'المشتريات', owns: ['apps/api/src/modules/procurement/', 'apps/api/src/seedProcurement.ts', 'apps/api/src/test/prcFixtures.ts', 'apps/web/src/pages/procurement/', 'packages/shared/src/schemas/procurement', 'docs/PRC', 'docs/prompts/procurement.md'] },
   marketing: { api: 4700, web: 5270, db: 'eayni_marketing', nameAr: 'التسويق', owns: ['apps/api/src/modules/marketing/', 'apps/web/src/pages/marketing/', 'packages/shared/src/schemas/marketing', 'docs/MARKETING', 'docs/prompts/marketing.md', 'apps/api/src/seedMarketing.ts'] },
   sustainability: { api: 4800, web: 5280, db: 'eayni_sustainability', nameAr: 'الاستدامة', owns: ['apps/api/src/modules/sustainability/', 'apps/web/src/pages/sustainability/', 'packages/shared/src/schemas/sustainability', 'docs/SUS', 'docs/prompts/sustainability.md'] },
-  it: { api: 4900, web: 5290, db: 'eayni_it', nameAr: 'التقنية', owns: ['apps/api/src/modules/it/', 'apps/web/src/pages/it/', 'packages/shared/src/schemas/it', 'docs/IT', 'docs/prompts/it.md'] },
+  it: { api: 4900, web: 5290, db: 'eayni_it', nameAr: 'التقنية', owns: ['apps/api/src/modules/it/', 'apps/api/src/seedIt.ts', 'apps/api/src/test/itFixtures.ts', 'apps/web/src/pages/it/', 'packages/shared/src/schemas/it', 'docs/IT', 'docs/prompts/it.md'] },
 };
 
 const PROTECTED_BRANCHES = ['main', 'deploy-aws'];

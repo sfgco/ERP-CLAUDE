@@ -68,7 +68,7 @@ import {
   ArrowLeftRight,
   History,
   UserMinus,
-  ShoppingCart, Receipt } from 'lucide-react';
+  ShoppingCart, Receipt, LifeBuoy } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
 import { get } from '@/lib/api';
@@ -122,6 +122,12 @@ export function AppShell() {
   const prcMeta = useQuery({
     queryKey: ['procurement', 'meta'],
     queryFn: () => get<{ reader: boolean; canRaise: boolean }>('/procurement/meta'),
+    staleTime: 60_000,
+  });
+  // «التقنية» [IT §7; DECISIONS §32]: IT staff, its manager and the executive read the inbox; the API decides.
+  const itMeta = useQuery({
+    queryKey: ['it', 'meta'],
+    queryFn: () => get<{ reader: boolean; staff: boolean; manager: boolean }>('/it/meta'),
     staleTime: 60_000,
   });
   const salesItems = [
@@ -336,6 +342,12 @@ export function AppShell() {
     { to: '/sustainability/revenue', label: t('nav.susRevenue'), icon: Wallet, show: can('sustainability.revenue', 'view') },
   ];
 
+  const itItems = [
+    { to: '/it/support', label: t('nav.itSupport'), icon: LifeBuoy, show: !!itMeta.data?.reader },
+    // HR's thin stage on the end of service (H3b), now under «التقنية» beside the inbox that also lists it.
+    { to: '/it/offboarding', label: t('nav.itOffboarding'), icon: LogOut, show: can('it.offboarding', 'view') },
+    { to: '/it/settings', label: t('nav.itSettings'), icon: Settings, show: !!itMeta.data?.reader },
+  ];
   const procurementItems = [
     { to: '/procurement/dashboard', label: t('nav.prcDashboard'), icon: LayoutDashboard, show: !!prcMeta.data?.reader },
     { to: '/procurement/requests', label: t('nav.prcInbox'), icon: Inbox, show: !!prcMeta.data?.reader },
@@ -525,7 +537,6 @@ export function AppShell() {
       icon: LogOut,
       show: can('hr.offboarding', 'view') && (user?.permissions.find((p) => p.resource === 'hr.offboarding')?.scope ?? 'own') !== 'own',
     },
-    { to: '/it/offboarding', label: t('nav.itOffboarding'), icon: LogOut, show: can('it.offboarding', 'view') },
     {
       to: '/hr/training',
       label: t('nav.training'),
@@ -654,6 +665,14 @@ export function AppShell() {
             {t('nav.procurement')}
           </div>
           {procurementItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
+        </>
+      )}
+      {itItems.some((a) => a.show) && (
+        <>
+          <div className="mt-4 mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            {t('nav.it')}
+          </div>
+          {itItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
         </>
       )}
       {financeItems.some((a) => a.show) && (

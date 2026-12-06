@@ -1,0 +1,36 @@
+import type { PermissionGrant, RoleDefinition } from '@eayni/shared';
+
+/**
+ * IT roles [IT §7; docs/IT_PLAN.md §5; DECISIONS §32 plan §12]. Every member of the department whose code is `it`
+ * already carries «موظف التقنية» (`it_staff`, implied since H3b — DECISIONS §22 note 3; the role stays in the core list
+ * where H3b put it and the module adds its grants in bootstrap). Its manager carries «مدير التقنية» (`it_manager`,
+ * implied, new in it1) — the same person who manages the department today.
+ *
+ * Neither role holds an `approve` right on money: contract values, subscription costs and budgets are information,
+ * spending is Finance's request (FIN §11, §12; plan §5.3 rule 4). The services check role codes, not grants alone.
+ */
+export const IT_STAFF_GRANTS: PermissionGrant[] = [
+  { resource: 'it.support', actions: ['view', 'edit'], scope: 'all' },
+  { resource: 'it.settings', actions: ['view'], scope: 'all' },
+];
+
+export const IT_ROLES: RoleDefinition[] = [
+  {
+    code: 'it_manager',
+    nameAr: 'مدير التقنية',
+    system: true,
+    departmentScoped: true,
+    grants: [
+      { resource: 'it.offboarding', actions: ['view', 'edit'], scope: 'all' },
+      { resource: 'it.support', actions: ['view', 'edit', 'approve'], scope: 'all' },
+      { resource: 'it.settings', actions: ['view', 'edit'], scope: 'all' },
+        ],
+    fieldRules: [],
+  },
+];
+
+/** «الإدارة التنفيذية» reads everything in IT and edits nothing [plan §5.2]. */
+export const IT_EXECUTIVE_GRANTS: PermissionGrant[] = [
+  { resource: 'it.support', actions: ['view'], scope: 'all' },
+  { resource: 'it.settings', actions: ['view'], scope: 'all' },
+];

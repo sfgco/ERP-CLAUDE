@@ -90,6 +90,8 @@ export const DEPARTMENT_MANAGER_IMPLIED_ROLES: Record<string, string> = {
   // P1 [PRC §9, DECISIONS §31]: the manager of the Procurement department is «مدير المشتريات» — the seat Sales and
   // Marketing gave by department code until now becomes a role (PRC_PLAN §5.1).
   procurement: 'procurement_manager',
+  // it1 [IT §7; DECISIONS §32 plan §12]: the manager of «التقنية» is «مدير التقنية» — the same person as today.
+  it: 'it_manager',
 };
 
 /**

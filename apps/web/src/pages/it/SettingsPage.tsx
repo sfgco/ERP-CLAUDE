@@ -1,0 +1,132 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import type { ItChecklistItem, ItPriority, ItTargetHours } from '@eayni/shared';
+import { get, put } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
+import { Alert, Badge, Button, Card, Input, PageHeader, QueryError, Spinner } from '@/shared/ui';
+import { useToast } from '@/shared/ui/Toast';
+
+interface SettingItem {
+  key: string;
+  labelAr: string;
+  descriptionAr: string;
+  value: unknown;
+  provisional: boolean;
+}
+interface ItSettings {
+  canEdit: boolean;
+  priorities: { code: ItPriority; labelAr: string }[];
+  items: SettingItem[];
+}
+
+/**
+ * «إعدادات التقنية» (plan §3.11): the IT manager's own values — empty until the owner gives them, and nothing is late on
+ * an empty rule (DECISIONS §32). The executive and IT staff read them.
+ */
+export function ItSettingsPage() {
+  const { t } = useTranslation();
+  const q = useQuery({ queryKey: ['it', 'settings'], queryFn: () => get<ItSettings>('/it/settings') });
+  if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
+  if (q.isLoading || !q.data) return <Spinner />;
+  const s = q.data;
+  const item = (key: string) => s.items.find((i) => i.key === key)!;
+  return (
+    <>
+      <PageHeader title={t('it.settings.title')} subtitle={t('it.settings.subtitle')} />
+      {!s.canEdit && <Alert kind="info">{t('it.settings.readOnly')}</Alert>}
+      <div className="space-y-4">
+        <TargetHours item={item('it.support.targetHours')} priorities={s.priorities} canEdit={s.canEdit} />
+        <ChecklistEditor item={item('it.offboarding.checklist')} canEdit={s.canEdit} />
+      </div>
+    </>
+  );
+}
+
+function useSave(key: string) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: (value: unknown) => put<ItSettings>(`/it/settings/${key}`, { value }),
+    onSuccess: (next) => {
+      qc.setQueryData(['it', 'settings'], next);
+      qc.invalidateQueries({ queryKey: ['it', 'support'] });
+      toast(t('it.settings.saved'));
+    },
+  });
+}
+
+function Head({ item }: { item: SettingItem }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {item.provisional && <Badge tone="amber">{t('it.settings.provisional')}</Badge>}
+      {item.descriptionAr && <p className="mt-1 text-sm text-slate-600">{item.descriptionAr}</p>}
+    </>
+  );
+}
+
+function TargetHours({ item, priorities, canEdit }: { item: SettingItem; priorities: { code: ItPriority; labelAr: string }[]; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const current = (item.value ?? {}) as ItTargetHours;
+  const [values, setValues] = useState<Record<string, string>>(Object.fromEntries(priorities.map((p) => [p.code, current[p.code] ? String(current[p.code]) : ''])));
+  const m = useSave(item.key);
+  return (
+    <Card title={item.labelAr}>
+      <Head item={item} />
+      {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {priorities.map((p) => (
+          <label key={p.code} className="text-sm">
+            <span className="mb-1 block text-slate-600">{p.labelAr}</span>
+            <Input type="number" dir="ltr" inputMode="numeric" min="1" disabled={!canEdit} placeholder={t('it.settings.empty')} value={values[p.code] ?? ''} onChange={(e) => setValues({ ...values, [p.code]: e.target.value })} />
+          </label>
+        ))}
+      </div>
+      {canEdit && (
+        <div className="mt-3">
+          <Button loading={m.isPending} onClick={() => m.mutate(Object.fromEntries(priorities.map((p) => [p.code, values[p.code]?.trim() ? Number(values[p.code]) : null])))}>
+            {t('actions.save')}
+          </Button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function ChecklistEditor({ item, canEdit }: { item: SettingItem; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const [rows, setRows] = useState<ItChecklistItem[]>((item.value ?? []) as ItChecklistItem[]);
+  const m = useSave(item.key);
+  const setRow = (i: number, next: Partial<ItChecklistItem>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...next } : r)));
+  return (
+    <Card title={item.labelAr}>
+      <Head item={item} />
+      {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
+      <ul className="mt-3 space-y-2">
+        {rows.map((r, i) => (
+          <li key={i} className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 p-2 sm:grid-cols-[10rem_1fr_auto]">
+            <Input dir="ltr" disabled={!canEdit} value={r.code} placeholder={t('it.settings.code')} onChange={(e) => setRow(i, { code: e.target.value })} />
+            <Input disabled={!canEdit} value={r.labelAr} placeholder={t('it.settings.label')} onChange={(e) => setRow(i, { labelAr: e.target.value })} />
+            <label className="inline-flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" disabled={!canEdit} checked={r.active} onChange={(e) => setRow(i, { active: e.target.checked })} />
+              {t('it.settings.active')}
+            </label>
+          </li>
+        ))}
+      </ul>
+      {canEdit && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setRows([...rows, { code: '', labelAr: '', active: true }])}>
+            {t('it.settings.addItem')}
+          </Button>
+          <Button loading={m.isPending} onClick={() => m.mutate(rows)}>
+            {t('actions.save')}
+          </Button>
+        </div>
+      )}
+    </Card>
+  );
+}
+

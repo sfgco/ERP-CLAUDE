@@ -63,6 +63,13 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
     permissions: ['procurement.cases', 'procurement.requests', 'procurement.settings'],
   },
   {
+    // it1 [DECISIONS §32]: the department manager of «التقنية» is «مدير التقنية» by implication; members are «موظف التقنية».
+    code: 'it',
+    roles: ['employee', 'department_manager'],
+    endpoints: ['/it/meta', '/it/support', '/it/settings', '/it/offboarding'],
+    permissions: ['it.support', 'it.settings', 'it.offboarding'],
+  },
+  {
     code: 'portal',
     roles: ['employee'],
     endpoints: ['/hr/requests/types', '/hr/requests', '/hr/attendance/policy', '/tickets/targets', '/tickets', '/news', '/tasks', '/calendar/events?from=2026-01-01&to=2026-01-31', '/notifications'],

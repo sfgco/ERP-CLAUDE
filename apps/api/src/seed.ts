@@ -25,6 +25,7 @@ import { seedCs } from './seedCs';
 import { seedOps, seedOpsRoles } from './seedOps';
 import { seedFinance } from './seedFinance';
 import { seedProcurement } from './seedProcurement';
+import { seedIt } from './seedIt';
 
 /**
  * The seed carries a default admin password and sample data. It may only ever run against the local
@@ -149,8 +150,10 @@ export async function seed(): Promise<{
   const financeData = await seedFinance();
   // Procurement P1 samples [PRC §2–§4, §10.1]: purchase requests in every state; needs Finance's delegate in Operations.
   const procurementData = await seedProcurement();
+  // IT it1 samples [IT §7.1]: Customer Service transfers to IT and the closing checklist on the end of service.
+  const itData = await seedIt();
   logger.info(
-    { attendance, requests, tasks, tickets, news, reports, salesData, h3a, h3b, h4, marketingData, sustainabilityData, csData, opsRoles, opsData, financeData, procurementData },
+    { attendance, requests, tasks, tickets, news, reports, salesData, h3a, h3b, h4, marketingData, sustainabilityData, csData, opsRoles, opsData, financeData, procurementData, itData },
     'sample HR requests, tasks, tickets, news, reports and sales data',
   );
   return { adminEmail, adminPassword, sampleEmployees: hr.created, sampleLogins: hr.logins, samplePassword };

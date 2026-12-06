@@ -7,6 +7,7 @@ import { DEFAULT_REPORT_TYPES, reportTypesSchema } from './schemas/hrReports';
 import { DEFAULT_ORGANIZATION_TYPES } from './schemas/crm';
 import { DEFAULT_PRC_REQUEST_TYPES, DEFAULT_PRC_UNITS, prcRequestTypesSchema, prcStageTargetsSchema, type PrcStageTargets } from './schemas/procurement';
 import { prcQuoteRulesSchema, type PrcQuoteRule } from './schemas/procurementQuotes';
+import { DEFAULT_IT_OFFBOARDING_CHECKLIST, itChecklistSchema, itTargetHoursSchema, type ItTargetHours } from './schemas/it';
 import { DEFAULT_FACILITY_SIZES, DEFAULT_LOSS_REASONS } from './schemas/sales';
 import { SALES_LIST_KEYS } from './schemas/salesRequests';
 import {
@@ -72,7 +73,7 @@ export interface SettingDefinition<T = unknown> {
   key: string;
   labelAr: string;
   descriptionAr?: string;
-  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability' | 'cs' | 'ops' | 'finance' | 'procurement';
+  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability' | 'cs' | 'ops' | 'finance' | 'procurement' | 'it';
   schema: z.ZodType<T>;
   default: T;
   /**
@@ -1299,6 +1300,25 @@ export const SETTING_DEFINITIONS = {
     group: 'procurement',
     schema: z.array(z.string().trim().min(1, 'اسم المعيار مطلوب').max(80, 'اسم المعيار لا يتجاوز 80 حرفاً')).max(20, 'عشرون معياراً على الأكثر'),
     default: DEFAULT_PRC_EVALUATION_CRITERIA,
+    provisional: true,
+  }),
+  // ---- IT [IT §7.1; DECISIONS §32] — owner values ship empty; nothing is late on an empty rule.
+  'it.support.targetHours': def({
+    key: 'it.support.targetHours',
+    labelAr: 'المدة المستهدفة لحل طلب التقنية حسب الأولوية (ساعات)',
+    descriptionAr: 'ساعات من إنشاء الطلب حتى «تم الحل» لكل أولوية (عاجل، مرتفع، متوسط، منخفض)؛ فارغة حتى يحددها المالك ولا يتأخر طلب على قاعدة فارغة (DECISIONS §32 Q3)',
+    group: 'it',
+    schema: itTargetHoursSchema,
+    default: {} as ItTargetHours,
+    provisional: true,
+  }),
+  'it.offboarding.checklist': def({
+    key: 'it.offboarding.checklist',
+    labelAr: 'الحسابات التي تُغلق عند إنهاء الخدمة',
+    descriptionAr: 'تؤشّر التقنية كل بند أو تذكر سبب عدم إغلاقه قبل تأكيد الإغلاق (DECISIONS §32 Q31)',
+    group: 'it',
+    schema: itChecklistSchema,
+    default: DEFAULT_IT_OFFBOARDING_CHECKLIST,
     provisional: true,
   }),
   'general.organizationNameAr': def({
