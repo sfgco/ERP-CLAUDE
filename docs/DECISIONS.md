@@ -1049,3 +1049,51 @@ The owner walked `procurement-p5` on the running app (API checks and screens; `d
 3. **The currency on the amount cards** [PRC §7]. «ر.س» appears beside every amount card the same way, never «ريال».
 
 Merged into `main` fast-forward after CI was green on `procurement-p1` … `procurement-p5`. **Every owner value stays empty and «مؤقت حتى اعتماد المالك»:** quote rules Q5, direct-purchase ceiling Q6, alert days, stage and KPI targets Q17/Q21, receipt and match tolerances Q11/Q13, `buyerMayReceive` on Q19, order-required amount Q24, return reasons and evaluation criteria lists Q12/Q16.
+
+## 32. IT module — plan approval (2026-12-06)
+
+The owner approved `docs/IT_PLAN.md` **in advance, with every recommendation** of its §11 (Q1–Q31) and §12, in the prompt of 2026-12-06 (`docs/prompts/it.md`: "I approve your recommendations in advance"). He was away and answered no question himself, so **every answer below is «مؤقت حتى اعتماد المالك»**. Every owner value stays **empty**: target times, alert days, maintenance intervals, backup and review frequencies, and KPI targets. Nothing is flagged, late or alerted on an empty rule. Coverage: `docs/IT_COVERAGE.md`; demo walk: `docs/IT.md`. The module is built in the worktree `erp-1-it` as stacked slices (`it-it1` → `it-it5`, each from the previous one), and nothing is merged into `main` before the owner's walk.
+
+| Q | Decision («مؤقت حتى اعتماد المالك») |
+|---|---|
+| Q1 | **Takeover as in Operations, Finance and Procurement (§28 Q1, §29 Q2, §31 Q1).** These three stay their modules' records, with their numbers, states and logs: the portal ticket to «التقنية» (`TKT-…`), the CS transfer to IT (`TRF-…`), and the end-of-service IT step (`EOS-…`). IT owns one file per source (`itCases`, no number and no state of its own) and acts through a port each source exports. An IT request has no second number. |
+| Q2 | The ticket keeps its states (§8, §16). IT's screens show the four words of IT §7.1 over them: «جديد» = جديدة / قيد المراجعة; «قيد التنفيذ» = قيد المعالجة / بانتظار معلومات من الموظف / معاد فتحها; «مكتمل» = تم الحل / بانتظار تأكيد مقدم الطلب / مغلقة; «متعثر» = متعثر. The ticket's own state is shown beside IT's word. |
+| Q3 | `it.support.targetHours` (hours from creation to «تم الحل», per priority «عاجل، مرتفع، متوسط، منخفض») ships **empty**. Nothing is «متأخر» until a value is set. The time to start («تاريخ المعالجة») is shown as a fact, with no target. |
+| Q4 | Ticket rules are unchanged. IT staff take from the queue; the IT manager assigns and reassigns; the requester alone closes and rates; an IT member's own request is worked by another member. CS transfers to IT are received by the IT roles. |
+| Q5 | «أكثر الأعطال» and «تكرار الأعطال» are counted by «نوع الطلب» and by the device linked on IT's file. A repeat is a fault on a device that had another fault in the same period. No value is needed. |
+| Q6 | «هل يتم إغلاق الطلب بعد التأكد من المشكلة؟» is measured as the share closed by the requester with a rating, against the share closed by the system after the §8 days. Auto-close stays. |
+| Q7 | **Project deliverables are approved by the executive** («قبول الإدارة للمخرجات»). The project manager submits. A return needs a reason. The project manager never approves his own. |
+| Q8 | «نسبة الإنجاز» is computed from the project's tasks (done ÷ not cancelled). A manual figure with a reason is allowed, and both are shown when they differ. |
+| Q9 | «الميزانية / التكلفة المعتمدة» is information typed by the IT manager. Spending goes only through Finance requests linked to the project. IT shows Finance's approved and paid spend and the remainder (golden rule 5; FIN §11). |
+| Q10 | Project states are «مخطط، قيد التنفيذ، متوقف، مكتمل، ملغي» (MKT §7.1's words; the spec has none). «مكتمل» needs every deliverable approved. A missing test record is a warning. Cancelling needs a reason. |
+| Q11 | Assets are numbered `ITA-#####` from their own counter, with no year. Imported devices keep their tag, which must be unique. The serial is unique per type. |
+| Q12 | Asset states are the three verbatim: «يعمل، يحتاج صيانة، تالف». Disposal («استبعاد») is done by the IT manager with a reason and is a flag, not a fourth state. A disposed asset stays read-only and is left out of the counts. |
+| Q13 | Devices received through Procurement are registered by IT from Procurement's receipts (queue «أجهزة مستلمة بانتظار التسجيل»), the same way containers enter the Operations registry (§31 Q18). One asset per unit, with its serial. The cost is the order line's unit price. Never more assets than the accepted quantity. Procurement's receipt is not touched. |
+| Q14 | Handing a device over writes HR's custody row with `assetId` (§11.8) through HR's functions; taking it back closes that row. HR's end-of-service custody return of a device writes IT's return movement. Nobody hands a device to himself or records the return of a device he holds. |
+| Q15 | «التكلفة» comes from Procurement's order line when the device was bought through Procurement. Otherwise it is «التكلفة المسجلة», typed by the IT manager and labelled as such. It is never summed as spending. |
+| Q16 | `it.assets.warrantyAlertDays` and `it.assets.preventiveIntervalDays` (per type) ship **empty**. «الضمان منتهٍ» is shown as a fact. There is no alert and no maintenance due until days are given, and K11 stays empty meanwhile. |
+| Q17 | A vendor is a supplier party (FIN §8, PRC §3). A missing one is asked of Finance through Procurement's «طلب إضافة مورد». The contact person is a snapshot on the contract. IT keeps no vendor list of its own. |
+| Q18 | Contract status: «منتهي» after the end date; «يحتاج تجديد» within `it.contracts.renewalAlertDays` or when marked by the IT manager; otherwise «ساري». The days ship **empty**. A renewal is a new contract linked to the old one. |
+| Q19 | «مدة الاستجابة» is text as agreed, plus optional hours. An outage that called the vendor shows the answer time against those hours. |
+| Q20 | «تقييم المورد» is append-only ratings on a contract: «جودة الخدمة» and «الالتزام», 1–5, with a note. There is no score, ranking or block (as in §31 Q16). |
+| Q21 | A subscription records its cost per period and the devices it covers. Each device's budget is the cost ÷ devices, or a figure typed per device. Each device's page lists its subscriptions. Spending goes through Finance requests linked to the subscription. `it.subscriptions.renewalAlertDays` ships **empty**. |
+| Q22 | «الأنظمة والمنصات» is a register of systems and services with an append-only updates log. A system's state is computed from open outages. |
+| Q23 | Network devices are assets with a location; internet lines and hosting are services with locations. Cameras are shown while `it.infra.camerasOwnedByIt` is **on** («إن كانت ضمن مسؤولية التقنية»). |
+| Q24 | Outages (`OUT-YYYY-#####`) record start, end, cause, what was hit, the tickets and the vendor called. Ending one needs the cause. Availability = 1 − outage minutes ÷ period minutes, per critical system (K8). |
+| Q25 | Vulnerabilities and incidents are one register (`SEC-YYYY-#####`): kind, severity, and state «مفتوحة، قيد المعالجة، مغلقة». Closing needs what was done. K9 is computed from it. |
+| Q26 | Backups are an append-only log per system (result, restore test). `it.backups.expectedEveryDays` ships **empty**, so nothing is «فائت». |
+| Q27 | Access reviews are records (scope, reviewer, findings, actions). The reviewer is never one of the accounts reviewed. `it.accessReviews.everyDays` ships **empty**. The security panel reads the platform's logs and never copies them: sign-ins and failures, locked accounts, sessions, second-factor coverage, role changes and security alerts. The IT manager and the system admin see the rows; the executive sees the counts. |
+| Q28 | Who sees and does what is plan §5.2. |
+| Q29 | The sixteen KPIs and their formulas are plan §7.2. Targets ship **empty**. |
+| Q30 | The ten reports are plan §7.3. |
+| Q31 | The end-of-service IT step carries a checklist of accounts to close (`it.offboarding.checklist`: «البريد الإلكتروني، حساب النظام، الشبكة والطابعات، الأنظمة الأخرى»). Each item is ticked, or explained in the note. «أُرجعت الأجهزة» is computed from the devices the employee still holds. |
+
+**Plan §12, all accepted** — accepted in advance, «مؤقت حتى اعتماد المالك»:
+- Other departments' folders are touched through ports and small changes, listed per slice: tickets, CS, HR, Procurement's `share.ts` and Finance's link types.
+- `it_staff` becomes the module's staff role.
+- `it_manager` is new and implied for the IT department manager (the same people as today).
+- The ticket stays the request.
+- IT types no spending.
+- Sign-in rows (with IP addresses) are seen only by the IT manager and the system admin.
+- Screens are not checked in a browser; the owner walks them.
+- All sample data is invented.
