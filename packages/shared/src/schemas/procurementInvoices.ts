@@ -8,8 +8,8 @@ import type { FinRequestState } from './finance';
  * shows PRC §6's five words for Finance's states; the match of order, receipts and invoices; «دفعة مقدمة للمورد»; the
  * supplier evaluation (computed facts plus an optional rating — no score, ranking or block).
  */
-const text = (max: number) => z.string().trim().max(max);
-const halalas = z.number({ invalid_type_error: 'المبلغ رقم' }).int('المبلغ بالهللات عدد صحيح').min(0, 'المبلغ لا يكون سالباً').max(1_000_000_000_000);
+const text = (max: number) => z.string().trim().max(max, `النص لا يتجاوز ${max} حرف`);
+const halalas = z.number({ invalid_type_error: 'المبلغ رقم' }).int('المبلغ بالهللات عدد صحيح').min(0, 'المبلغ لا يكون سالباً').max(1_000_000_000_000, 'المبلغ كبير جداً');
 
 // ---- PRC §6 «حالة المعاملة» over Finance's FIN §5 states (plan §4.3; DECISIONS §25 Q3) ---------------------------
 export const PRC_INVOICE_STATES = ['new', 'under_review', 'approved', 'rejected', 'paid', 'needs_completion', 'cancelled'] as const;
@@ -76,7 +76,7 @@ export const prcInvoiceInputSchema = z
     invoiceDate: isoDateSchema,
     dueDate: isoDateSchema,
     netHalalas: halalas,
-    vatRateBp: z.number().int().min(0).max(10_000),
+    vatRateBp: z.number({ invalid_type_error: 'نسبة الضريبة رقم' }).int('نسبة الضريبة غير صالحة').min(0, 'نسبة الضريبة لا تكون سالبة').max(10_000, 'نسبة الضريبة لا تتجاوز 100٪'),
     vatHalalas: halalas,
     totalHalalas: halalas.refine((v) => v > 0, 'قيمة الفاتورة مطلوبة'),
     invoiceAttachmentId: objectIdSchema,
@@ -108,7 +108,7 @@ export const DEFAULT_PRC_EVALUATION_CRITERIA = ['الالتزام بالموعد
 export const prcEvaluationInputSchema = z
   .object({
     ratings: z
-      .array(z.object({ criterion: text(80).min(1), score: z.number().int().min(1, 'التقييم من 1 إلى 5').max(5, 'التقييم من 1 إلى 5') }).strict())
+      .array(z.object({ criterion: text(80).min(1, 'اسم المعيار مطلوب'), score: z.number().int().min(1, 'التقييم من 1 إلى 5').max(5, 'التقييم من 1 إلى 5') }).strict())
       .min(1, 'قيّم معياراً واحداً على الأقل')
       .max(20),
     note: text(1000).optional(),
