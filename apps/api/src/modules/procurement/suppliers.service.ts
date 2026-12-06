@@ -102,9 +102,12 @@ export async function getSupplier(req: AuthedRequest, partyId: string) {
     .lean();
   const resolved = await resolveSuppliers(named.map((q) => q.supplier ?? {}));
   const mine = named.filter((_, i) => resolved[i] === partyId).slice(0, 100);
-  const files = await PrcCase.find({ $or: mine.map((q) => ({ sourceType: q.sourceType, sourceId: q.sourceId })) })
-    .select('sourceType sourceId number title recommendation.quoteId')
-    .lean();
+  // An empty `$or` is refused by MongoDB: a supplier with no quote has no file to read.
+  const files = mine.length
+    ? await PrcCase.find({ $or: mine.map((q) => ({ sourceType: q.sourceType, sourceId: q.sourceId })) })
+        .select('sourceType sourceId number title recommendation.quoteId')
+        .lean()
+    : [];
   const fileOf = new Map(files.map((c) => [`${c.sourceType}:${c.sourceId}`, c]));
   // Identity only — never the bank block (plan §5.3 rule 7), whatever the caller's roles.
   const identity = partyView(p as never, false);

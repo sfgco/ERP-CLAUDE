@@ -46,7 +46,7 @@ export async function prcMeta(req: AuthedRequest) {
 
 // ---- «إعدادات المشتريات» (plan §3.10) ---------------------------------------------------------------------
 /** Keys the Procurement manager edits from the department's own settings page; the admin page shows them too. */
-export const PRC_MANAGER_SETTINGS = ['procurement.requestTypes', 'procurement.units', 'procurement.stageTargetDays', 'procurement.quoteRules', 'procurement.directPurchaseCeilingHalalas'] as const;
+export const PRC_MANAGER_SETTINGS = ['procurement.requestTypes', 'procurement.units', 'procurement.stageTargetDays', 'procurement.quoteRules', 'procurement.directPurchaseCeilingHalalas', 'procurement.deliveryAlertDays', 'procurement.quoteExpiryAlertDays', 'procurement.receiptTolerancePercent', 'procurement.buyerMayReceive'] as const;
 const KEYS = PRC_MANAGER_SETTINGS as readonly string[];
 
 export async function listPrcSettings(req: AuthedRequest) {

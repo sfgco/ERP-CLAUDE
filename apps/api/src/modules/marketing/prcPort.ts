@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import { MKT_TICKET_STATE_AR, type MktTicketAction, type MktTicketState, type PrcActionDescriptor, type PrcActionField, type PrcPhase } from '@eayni/shared';
 import { badRequest, forbidden } from '../../core/http/errors';
-import { recommendationOf } from '../procurement/share';
+import { quoteSupplierOf, recommendationOf } from '../procurement/share';
 import type { PrcLegacyQuote, PrcSourceDetail, PrcSourcePort, PrcSourceRow } from '../procurement/ports';
 import { MktTicket, type MktTicketDoc } from './model';
 import { getTicket, ticketAction } from './requests.service';
@@ -157,5 +157,36 @@ export const mktPrcPort: PrcSourcePort = {
     const quoteId = named ?? (input.action === 'send_to_finance' ? (await recommendationOf('mkt_ticket', id))?.quoteId : undefined);
     const notes = (typeof input.values.notes === 'string' ? input.values.notes : input.note)?.trim() || undefined;
     await ticketAction(req, id, { action: input.action as MktTicketAction, reason: input.reason, notes, quoteId });
+  },
+  /**
+   * P3 [MKT §10.2 steps 4–7; PRC §5; plan §4.4]: the order is issued from the quote Finance approved — «قيد التنفيذ»;
+   * «قيد التوريد» or a first delivery — «قيد المعالجة»; the full receipt — «تم التسليم لقسم التسويق». Marketing then
+   * confirms receipt on its ticket, as it does today.
+   */
+  supply: {
+    registryAllowed: false,
+    confirmsOnSource: true,
+    afterCommit: true,
+    async approval(id) {
+      const t = await MktTicket.findById(id).select('state finance').lean();
+      const approved = t?.finance?.decision === 'approved' && ['approved', 'executing', 'processing', 'delivered'].includes(t.state);
+      const quoteId = t?.finance?.approvedQuoteId ? String(t.finance.approvedQuoteId) : null;
+      const s = quoteId ? await quoteSupplierOf(quoteId) : null;
+      return { approved: !!approved, partyId: s?.partyId ?? null, supplierName: s?.supplierName ?? '', amountHalalas: t?.finance?.approvedAmountHalalas ?? null, quoteId };
+    },
+    async orderIssued(req, id) {
+      const t = await MktTicket.findById(id).select('state').lean();
+      if (t?.state === 'approved') await ticketAction(req, id, { action: 'start_execution' });
+    },
+    async supplyStarted(req, id) {
+      const t = await MktTicket.findById(id).select('state').lean();
+      if (t?.state === 'approved' || t?.state === 'executing') await ticketAction(req, id, { action: 'mark_processing' });
+    },
+    async supplyChanged(req, id, s) {
+      const t = await MktTicket.findById(id).select('state').lean();
+      if (!t) return;
+      if (s.to === 'received' && (t.state === 'executing' || t.state === 'processing')) await ticketAction(req, id, { action: 'deliver' });
+      else if (s.to === 'partially_received' && (t.state === 'approved' || t.state === 'executing')) await ticketAction(req, id, { action: 'mark_processing' });
+    },
   },
 };

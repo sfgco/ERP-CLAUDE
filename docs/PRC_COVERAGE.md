@@ -10,7 +10,7 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §1 | تنظيم طلبات الشراء الواردة من أقسام الجمعية، ومتابعة عروض الأسعار والموردين وعمليات التوريد والاستلام، وربط الإجراءات مع الإدارة المالية حتى إتمام عملية الشراء. | P1: طلب الشراء والوارد الواحد (`modules/procurement/requests.service.ts` · `model.ts` `PrcRequest` · `pages/procurement/RequestsPages.tsx`; `cases.service.ts`) · P2: العروض والتوصية والتحويل إلى المالية واعتمادها | `procurement-p1.test.ts` · `procurement-p2.test.ts` | 🟡 P1–P2 · P3–P5 الباقي |
+| §1 | تنظيم طلبات الشراء الواردة من أقسام الجمعية، ومتابعة عروض الأسعار والموردين وعمليات التوريد والاستلام، وربط الإجراءات مع الإدارة المالية حتى إتمام عملية الشراء. | P1: طلب الشراء والوارد الواحد (`modules/procurement/requests.service.ts` · `model.ts` `PrcRequest` · `pages/procurement/RequestsPages.tsx`; `cases.service.ts`) · P2: العروض والتوصية والتحويل إلى المالية واعتمادها · P3: أوامر الشراء والتوريد والاستلام والإرجاع | `procurement-p1.test.ts` · `procurement-p2.test.ts` · `procurement-p3.test.ts` | 🟡 P1–P3 · P4–P5 الباقي |
 
 ## §2 استقبال طلبات الشراء
 
@@ -67,22 +67,22 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §5 | بعد اعتماد الطلب، يتابع قسم المشتريات تنفيذ عملية التوريد والتأكد من استلام الأصناف أو الخدمات المطلوبة. | | | 🔜 P3 |
-| §5 البيانات | رقم طلب الشراء. | | | 🔜 P3 |
-| §5 البيانات | اسم المورد. | | | 🔜 P3 |
-| §5 البيانات | تاريخ التوريد المتوقع. | | | 🔜 P3 |
-| §5 البيانات | تاريخ الاستلام الفعلي. | | | 🔜 P3 |
-| §5 البيانات | الكمية المطلوبة. | | | 🔜 P3 |
-| §5 البيانات | الكمية المستلمة. | | | 🔜 P3 |
-| §5 البيانات | حالة الاستلام. | | | 🔜 P3 |
-| §5 البيانات | محضر الاستلام أو فاتورة المورد. | | | 🔜 P3 |
-| §5 البيانات | ملاحظات أو نواقص. | | | 🔜 P3 |
-| §5 حالات التوريد | بانتظار التوريد | | | 🔜 P3 |
-| §5 حالات التوريد | قيد التوريد | | | 🔜 P3 |
-| §5 حالات التوريد | تم الاستلام | | | 🔜 P3 |
-| §5 حالات التوريد | استلام جزئي | | | 🔜 P3 |
-| §5 حالات التوريد | متأخر | | | 🔜 P3 |
-| §5 حالات التوريد | ملغي | | | 🔜 P3 |
+| §5 | بعد اعتماد الطلب، يتابع قسم المشتريات تنفيذ عملية التوريد والتأكد من استلام الأصناف أو الخدمات المطلوبة. | P3: «أمر الشراء» يصدره مدير المشتريات من اعتماد المالية لمورد في سجل الأطراف وبما لا يتجاوز المبلغ المعتمد (`orders.service.ts` `issueOrder`، `orders.model.ts` `PrcOrder`)؛ الأمر لا يُعدّل: التعديل نسخة جديدة بسببها (`PrcOrderVersion`)؛ محاضر الاستلام والإرجاع صفوف تُضاف ولا تُعدّل (`PrcReceipt`) | `procurement-p3.test.ts` «no order before Finance approves…», «an amendment is a new version…» | ✅ |
+| §5 البيانات | رقم طلب الشراء. | P3: رقم المصدر نفسه «مرجع الطلب» على الأمر ومستنده (`sourceNumber`)، ورقم الأمر `PO-YYYY-#####` | `procurement-p3.test.ts` «no order before Finance approves…» | ✅ |
+| §5 البيانات | اسم المورد. | P3: طرف المورد واسمه وسجله ورقمه الضريبي وعنوانه لقطة على الأمر عند إصداره؛ مورد غير مسجل لا يصدر له أمر (Q8) | `procurement-p3.test.ts` «no order before Finance approves…», «a supplier that is not a party…» | ✅ |
+| §5 البيانات | تاريخ التوريد المتوقع. | P3: `expectedDeliveryDate` على الأمر وكل نسخة؛ «متأخر» محسوب منه | `procurement-p3.test.ts` «an amendment is a new version…», ««متأخر» once per order…» | ✅ |
+| §5 البيانات | تاريخ الاستلام الفعلي. | P3: يوم كل محضر استلام (`day`)، لا يكون في المستقبل | `procurement-p3.test.ts` «supply states follow the receipt rows…» | ✅ |
+| §5 البيانات | الكمية المطلوبة. | P3: كمية كل بند في الأمر، ومعرّف البند ثابت عبر النسخ | `procurement-p3.test.ts` «an amendment is a new version…» | ✅ |
+| §5 البيانات | الكمية المستلمة. | P3: لكل بند المستلم والمقبول والمرفوض عند الباب والمرتجع والمتبقي — مجموع من صفوف المحاضر دائماً (`supply.share.ts` `sumsOf`)؛ ما يزيد على المطلوب يُرفض (هامش `procurement.receiptTolerancePercent` فارغ) | `procurement-p3.test.ts` «supply states follow the receipt rows…», «a return lowers what is held…», «procurement.buyerMayReceive…» | ✅ |
+| §5 البيانات | حالة الاستلام. | P3: حالة التوريد على الأمر من صفوف المحاضر (`stateOf`)، ونسبة المستلم، وتأكيد القسم مقدم الطلب لكل محضر (لا من سجّله ولا مرتين — Q11) | `procurement-p3.test.ts` «supply states follow the receipt rows…», «the requesting department confirms a receipt…» | ✅ |
+| §5 البيانات | محضر الاستلام أو فاتورة المورد. | P3: المستند إلزامي في كل محضر استلام وإرجاع، مع الصور، ويُحفظ على ملف المصدر | `procurement-p3.test.ts` «supply states follow the receipt rows…», «a return lowers what is held…» | ✅ |
+| §5 البيانات | ملاحظات أو نواقص. | P3: ملاحظات المحضر، والمرفوض عند الباب، والإرجاع بسببه (معيب، غير مطابق، زائد، أخرى مع توضيح — Q12) | `procurement-p3.test.ts` «supply states follow the receipt rows…», «a return lowers what is held…» | ✅ |
+| §5 حالات التوريد | بانتظار التوريد | P3: عند إصدار الأمر؛ الطلب ينتقل `issue_order` (سير العمل v3) | `procurement-p3.test.ts` «no order before Finance approves…» | ✅ |
+| §5 حالات التوريد | قيد التوريد | P3: «قيد التوريد» من صفحة الأمر لموظف المشتريات (`start_supply`) | `procurement-p3.test.ts` «supply states follow the receipt rows…» | ✅ |
+| §5 حالات التوريد | تم الاستلام | P3: حين يبلغ المقبول ناقص المرتجع كمية كل بند (`receive_full`) | `procurement-p3.test.ts` «supply states follow the receipt rows…», «an amendment is a new version…» | ✅ |
+| §5 حالات التوريد | استلام جزئي | P3: أول محضر لا يكمل الأمر، أو إرجاع بعد الاستلام الكامل (`receive_partial`) | `procurement-p3.test.ts` «supply states follow the receipt rows…», «a return lowers what is held…» | ✅ |
+| §5 حالات التوريد | متأخر | P3: محسوب لا مخزن — مفتوح وتاريخه المتوقع مضى؛ إشعار واحد لكل أمر بالمهمة اليومية `procurement.supply.alerts` (لا يحتاج قيمة)؛ «قرب الموعد» وانتهاء صلاحية العروض بعد أن يحدد المالك أيامها (Q17) | `procurement-p3.test.ts` ««متأخر» once per order…» | ✅ |
+| §5 حالات التوريد | ملغي | P3: مدير المشتريات يلغي الطلب وأمره معاً بسبب، قبل أي استلام | `procurement-p3.test.ts` «cancelling…» | ✅ |
 
 ## §6 رفع الفواتير والمستندات للمالية
 
@@ -132,7 +132,7 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
 | §9 | الأقسام: إنشاء طلب شراء ومتابعة حالته. | مدير القسم ينشئ ويرسل ويسحب؛ المفوض يعدّ المسودة ويرد على الاستكمال؛ القسم يرى طلباته فقط (`/purchase-requests`) | `procurement-p1.test.ts` «a department sees only its own requests…», «the department manager withdraws…» | ✅ P1 |
-| §9 | المشتريات: استلام الطلبات وطلب عروض الأسعار ومتابعة الموردين والتوريد والاستلام. | P1: «موظف المشتريات» و«مدير المشتريات» بالانتماء للقسم (Q4)؛ استلام وطلب استكمال ورفض (المدير) وإسناد؛ من رفع الطلب أو أرسله لا يتولى خطوة عليه · P2: طلب عروض الأسعار والعروض والتوصية وملف المورد في المشتريات (`quotes.service.ts`، `suppliers.service.ts`) | `procurement-p1.test.ts` «every transition allowed and forbidden…», «whoever raised or sent a request…», «assignment…» · `procurement-p2.test.ts` | 🟡 P1–P2 (الاستلام، العروض والموردون) · P3 (التوريد والاستلام) |
+| §9 | المشتريات: استلام الطلبات وطلب عروض الأسعار ومتابعة الموردين والتوريد والاستلام. | P1: «موظف المشتريات» و«مدير المشتريات» بالانتماء للقسم (Q4)؛ استلام وطلب استكمال ورفض (المدير) وإسناد؛ من رفع الطلب أو أرسله لا يتولى خطوة عليه · P2: طلب عروض الأسعار والعروض والتوصية وملف المورد في المشتريات (`quotes.service.ts`، `suppliers.service.ts`) | `procurement-p1.test.ts` «every transition allowed and forbidden…», «whoever raised or sent a request…», «assignment…» · `procurement-p2.test.ts` · P3: إصدار الأمر وتعديله لمدير المشتريات، والإرسال وقيد التوريد والاستلام والإرجاع لموظفي المشتريات (ليس من رفع الطلب)، والتأكيد للقسم مقدم الطلب (`orders.service.ts`) | `procurement-p1.test.ts` «every transition allowed and forbidden…», «whoever raised or sent a request…», «assignment…» · `procurement-p2.test.ts` · `procurement-p3.test.ts` «who reads an order…» | ✅ P1–P3 |
 | §9 | المالية: مراجعة واعتماد طلبات الشراء ومتابعة الفواتير والصرف. | P2: منفذ `prc_request` في وارد المالية؛ موظف المالية يعيد إلى المشتريات، ومدير المالية يعتمد أو يرفض، و`assertFinanceStep` يمنع من رفع الطلب أو أرسله أو أدخل عروضه أو أوصى | `procurement-p2.test.ts` «no Procurement user approves…», «the authority matrix…» | 🟡 P2 (المراجعة والاعتماد) · P4 (الفواتير والصرف) |
 | §9 | الإدارة التنفيذية: الاطلاع والاعتماد حسب الصلاحيات المعتمدة. | P1: الإدارة التنفيذية تقرأ الوارد وكل ملف ولا إجراء لها فيه · P2: تعتمد الإدارة التنفيذية طلب الشراء حين تسمّيها مصفوفة الصلاحيات المالية فوق السقف | `procurement-p1.test.ts` «the inbox is Procurement's and the executive's…» · `procurement-p2.test.ts` «the authority matrix…» | 🟡 P1–P2 (الاطلاع، الاعتماد بالمصفوفة) · P5 (اللوحة والتقارير) |
 
@@ -143,7 +143,7 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §10.1 | صفحة استقبال طلبات الشراء. | `/procurement/requests` و`/procurement/requests/:type/:id` (`pages/procurement/InboxPages.tsx`): المصادر الثلاثة برقمها وحالتها، الفلاتر (المصدر، المرحلة، القسم، الأولوية، الموظف، المفتوحة، المتأخرة، غير المسندة، المسندة إليّ)، ملف المشتريات (الموظف والملاحظات) وإجراءات المشتريات في سير عمل المصدر | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…», «assignment…» | ✅ P1 |
 | §10.2 | صفحة عروض الأسعار والموردين. | P2: `QuotesPanel.tsx` في ملف كل طلب، و«الموردون» `SuppliersPages.tsx` (`/procurement/suppliers`، صفحة المورد، «طلبات إضافة الموردين») | `procurement-p2.test.ts` «every quote field…», «the list and the page…» | ✅ |
 | §10.3 | صفحة تحويل الطلبات للمالية. | P2: `ToFinancePage.tsx` `/procurement/to-finance`: جاهز للتحويل، بانتظار اعتماد المالية، أعادته المالية، قرار المالية | `procurement-p2.test.ts` ««صفحة تحويل الطلبات للمالية»…» | ✅ |
-| §10.4 | صفحة متابعة التوريد والاستلام. | | | 🔜 P3 |
+| §10.4 | صفحة متابعة التوريد والاستلام. | P3: `SupplyPages.tsx` `/procurement/supply` (مفتوحة، بانتظار التوريد، قيد التوريد، استلام جزئي، متأخر، تم الاستلام، ملغي، والبحث) و`/procurement/orders/:id` (الأمر ونسخه وسجل إرساله وبنوده ومحاضره وتأكيدها ومستنده)؛ بطاقة الأمر في ملف المشتريات وصفحة طلب القسم | `procurement-p3.test.ts` «supply states follow the receipt rows…», «who reads an order…» | ✅ |
 | §10.5 | صفحة رفع الفواتير والمستندات للمالية. | | | 🔜 P4 |
 | §10.6 | لوحة تحكم وتقارير مختصرة. | | | 🔜 P5 |
 
@@ -161,21 +161,21 @@ These rows belong to other departments' coverage files too; they are repeated he
 | SAL §6.1 المرحلة الثانية | تحديد المورد المناسب. | P2: التوصية بالعرض؛ ومورد السجل في نموذج التحويل عند عدم وجود توصية | `procurement-p2.test.ts` «the Sales hand-over…» | ✅ |
 | SAL §6.1 المرحلة الثانية | إرفاق عرض المورد والمستندات. | P2: التحويل يملأ مورد العرض الموصى به وملفه على طلب المبيعات نفسه | `procurement-p2.test.ts` «the Sales hand-over…» | ✅ |
 | SAL §6.1 المرحلة الثانية | تحويل الطلب إلى المالية للمراجعة والاعتماد. | P1: «تحويل إلى المالية للاعتماد» من الوارد هو انتقال المبيعات نفسه عبر المنفذ (اسم المورد، ملفات العروض، الملاحظات) · P2: مع التوصية يملأ التحويل المورد وملف العرض، ويقرأ وارد المالية قيمته | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…» · `procurement-p2.test.ts` «the Sales hand-over…» | ✅ |
-| SAL §6.1 المرحلة الرابعة | تظهر للمشتريات حالات الطلب التالية: بدأ التنفيذ، قيد المعالجة، تم الرفض، تم الإلغاء، تم الإنجاز. | | | 🔜 P3 |
-| SAL §6.1 المرحلة الرابعة | إدخال بيانات المورد. | | | 🔜 P3 |
-| SAL §6.1 المرحلة الرابعة | إرفاق نموذج الاستلام. | | | 🔜 P3 |
-| SAL §6.1 المرحلة الرابعة | تسجيل تاريخ التسليم. | | | 🔜 P3 |
-| SAL §6.1 المرحلة الرابعة | إضافة الملاحظات. | | | 🔜 P3 |
-| SAL §6.1 المرحلة الرابعة | رفع المستندات والصور. | | | 🔜 P3 |
-| SAL §6.1 المرحلة الرابعة | تحديث حالة الطلب. | | | 🔜 P3 |
+| SAL §6.1 المرحلة الرابعة | تظهر للمشتريات حالات الطلب التالية: بدأ التنفيذ، قيد المعالجة، تم الرفض، تم الإلغاء، تم الإنجاز. | P3: الأمر يحرك طلب المبيعات في سير عمله: «بدأ التنفيذ» اعتماد المالية، «قيد المعالجة» عند «قيد التوريد» أو أول استلام، «تم الإنجاز» عند الاستلام الكامل (`sales/prcPort.ts` `supply`)؛ الرفض والإلغاء من الوارد كما في P1 | `procurement-p3.test.ts` «Sales: «قيد المعالجة» on supply…» | ✅ |
+| SAL §6.1 المرحلة الرابعة | إدخال بيانات المورد. | P2–P3: المورد من التوصية على طلب المبيعات، ولقطته على أمر الشراء | `procurement-p3.test.ts` «Sales: …» | ✅ |
+| SAL §6.1 المرحلة الرابعة | إرفاق نموذج الاستلام. | P3: مستند محضر الاستلام الكامل يصبح «نموذج الاستلام» على طلب المبيعات | `procurement-p3.test.ts` «Sales: …» | ✅ |
+| SAL §6.1 المرحلة الرابعة | تسجيل تاريخ التسليم. | P3: يوم الاستلام الكامل هو «تاريخ التسليم» على طلب المبيعات | `procurement-p3.test.ts` «Sales: …» | ✅ |
+| SAL §6.1 المرحلة الرابعة | إضافة الملاحظات. | P3: ملاحظات كل محضر وسجل المشتريات على الملف | `procurement-p3.test.ts` «supply states follow the receipt rows…» | ✅ |
+| SAL §6.1 المرحلة الرابعة | رفع المستندات والصور. | P3: مستندات المحاضر وصورها تُحفظ على طلب المبيعات نفسه | `procurement-p3.test.ts` «Sales: …» | ✅ |
+| SAL §6.1 المرحلة الرابعة | تحديث حالة الطلب. | P3: الحالة تتبع الأمر ومحاضره، والإجراءات اليدوية من الوارد باقية | `procurement-p3.test.ts` «Sales: …» | ✅ |
 | MKT §10.2 | يقوم قسم المشتريات بمراجعة الطلب وتوفير عروض الأسعار. | منفذ `modules/marketing/prcPort.ts`: التذكرة في الوارد برقمها وحالتها، وعروضها تُقرأ في ملف المشتريات · P2: عروض التذكرة في مخزن المشتريات بمعرّفاتها، ونسخة القراءة على التذكرة | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…» · `procurement-p2.test.ts` «adoption…», «Marketing’s own…» | ✅ |
 | MKT §10.2 | يتم تحويل عروض الأسعار إلى قسم المالية للمراجعة والاعتماد. | P1: «تحويل إلى المالية» من الوارد بانتقال التسويق نفسه، والعرض الموصى به إلزامي عند وجود أكثر من عرض · P2: يُرسل العرض الموصى به من مخزن العروض الواحد | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…» · `procurement-p2.test.ts` «Marketing’s own…» | ✅ |
 | MKT §10.2 | عند الموافقة المالية، يصل إشعار إلى قسم المشتريات للبدء في التنفيذ. | P2: قرار المالية في التذكرة يخبر المشتريات (منطق التسويق)، وفي طلبات الأقسام `procurement.request.finance_decided` للمشتري والقسم | `procurement-p2.test.ts` «no Procurement user approves…», «Marketing’s own…» | ✅ |
-| MKT §10.2 | يتم تحديث حالة الطلب إلى «قيد المعالجة». | | | 🔜 P3 |
-| MKT §10.2 | عند الانتهاء، يتم تحديث الحالة إلى «تم التسليم لقسم التسويق». | | | 🔜 P3 |
+| MKT §10.2 | يتم تحديث حالة الطلب إلى «قيد المعالجة». | P3: إصدار الأمر «قيد التنفيذ»، و«قيد التوريد» أو أول استلام «قيد المعالجة» (`marketing/prcPort.ts` `supply`) | `procurement-p3.test.ts` «Marketing: …» | ✅ |
+| MKT §10.2 | عند الانتهاء، يتم تحديث الحالة إلى «تم التسليم لقسم التسويق». | P3: الاستلام الكامل «تم التسليم»، والتسويق يؤكد الاستلام على تذكرته كما اليوم | `procurement-p3.test.ts` «Marketing: …» | ✅ |
 | MKT §10.2 | صلاحيات قسم التسويق: متابعة الطلب والاطلاع على حالته وملاحظاته وتأكيد استلام المواد، دون صلاحية تعديل عروض الأسعار أو اعتمادها مالياً. | P2: العروض في مخزن المشتريات ولا مسار للتسويق لكتابتها؛ نسخة القراءة على التذكرة بنفس المعرّف؛ والأقسام تقرأ المقارنة دون تعديل | `procurement-p2.test.ts` «Marketing’s own…», «a recommendation is needed…» | ✅ |
-| OPS §2.1 | المشتريات: إشعارات استلام الحاويات والمعدات من الموردين. | | | 🔜 P3 — المعدات غير الحاويات ⏸ لا سجل لها بعد (plan §8) |
-| OPS §4 | المشتريات: استلام الحاويات والمعدات من الموردين وتحديث المخزون. | | | 🔜 P3 — المعدات غير الحاويات ⏸ لا سجل لها بعد (plan §8) |
+| OPS §2.1 | المشتريات: إشعارات استلام الحاويات والمعدات من الموردين. | P3: أمر فيه بنود حاويات يخبر مكتب التشغيل، والاستلام من مكتب التشغيل يخبر المشتري والمالية والقسم | `procurement-p3.test.ts` «container lines arrive through the Operations desk…» | 🟡 P3 الحاويات · المعدات غير الحاويات ⏸ لا سجل لها بعد (plan §8) |
+| OPS §4 | المشتريات: استلام الحاويات والمعدات من الموردين وتحديث المخزون. | P3: «استلام من مورد» في التشغيل يختار بند الحاويات من أمر الشراء: الحاويات وحركاتها (`purchaseOrder`) ومحضر المشتريات في معاملة واحدة، والعدد فوق المتبقي يلغي الجميع (Q18)؛ بلا أمر يبقى كما في O3 | `procurement-p3.test.ts` «container lines arrive through the Operations desk…» | 🟡 P3 الحاويات · المعدات غير الحاويات ⏸ لا سجل لها بعد (plan §8) |
 | FIN §3 | المرفقات: الفاتورة، عرض السعر، أمر الشراء، محضر الاستلام أو أي مستند مؤيد | | | 🔜 P4 |
-| FIN §11 | المشتريات: طلبات الشراء المعتمدة، عروض الأسعار، فواتير الموردين، محاضر الاستلام | P2: طلب الشراء في وارد المالية «طلب شراء» (اعتماد فقط) ومعه التوصية وكل العروض وملفاتها | `procurement-p2.test.ts` «a recommendation is needed…» | 🟡 P2 (طلبات الشراء وعروض الأسعار) · P3 (محاضر الاستلام) · P4 (فواتير الموردين) |
+| FIN §11 | المشتريات: طلبات الشراء المعتمدة، عروض الأسعار، فواتير الموردين، محاضر الاستلام | P2: طلب الشراء في وارد المالية «طلب شراء» (اعتماد فقط) ومعه التوصية وكل العروض وملفاتها · P3: المالية تقرأ كل أمر شراء ومحاضره، وتُخبر بكل استلام وإرجاع | `procurement-p2.test.ts` «a recommendation is needed…» · `procurement-p3.test.ts` «supply states…», «a return…» | 🟡 P2–P3 · P4 (فواتير الموردين) |
 | FIN §11 | قاعدة أساسية: أي طلب مالي ينتقل بين الأقسام بنفس رقم الطلب والمرفقات وسجل الموافقات، ولا يُنشأ له سجل جديد عند انتقاله إلى المالية. | P2: ملف المالية مرآة لطلب الشراء نفسه برقمه ومرفقاته وسجله، وقرار المالية يُكتب على الطلب نفسه | `procurement-p2.test.ts` «a recommendation is needed…», «no Procurement user approves…» | 🟡 P2 · P4 (فاتورة المورد) |

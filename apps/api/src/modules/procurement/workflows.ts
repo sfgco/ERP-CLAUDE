@@ -11,7 +11,9 @@ import { PRC_REQUEST_STATE_AR, type PrcRequestState } from '@eayni/shared';
  * Finance approves one quote, rejects with a reason or returns it to Procurement — the quotes are Procurement's, so the
  * question goes there and not to the department (the Marketing rule); the manager sends it again. The relations
  * finance_staff / finance_manager come from the roles; `assertFinanceStep` decides who of them may (FIN §12).
- * The supply states (P3) join in a later version.
+ * Version 3 (P3) adds supply (PRC §5): the order moves the request — «بانتظار التوريد» when issued, «قيد التوريد»,
+ * «استلام جزئي» and «تم الاستلام» from the receipts (a return after a full receipt goes back to «استلام جزئي»); these
+ * steps are taken by the order's service, not from the inbox. The Procurement manager cancels before anything arrives.
  */
 export const PRC_REQUEST_WORKFLOW = 'prc_request';
 
@@ -35,7 +37,7 @@ const FIN = ['finance_staff', 'finance_manager'];
 export const PRC_REQUEST_WORKFLOW_DEF: WorkflowDefinitionInput = {
   type: PRC_REQUEST_WORKFLOW,
   nameAr: 'طلب شراء',
-  version: 2,
+  version: 3,
   initialState: 'draft',
   states: Object.fromEntries([
     S('draft', { owner: 'requester' }),
@@ -67,6 +69,12 @@ export const PRC_REQUEST_WORKFLOW_DEF: WorkflowDefinitionInput = {
     T('finance_return', 'طلب استكمال من المشتريات', ['at_finance'], 'needs_info', FIN, { requireReason: true }),
     T('finance_approve', 'اعتماد المالية', ['at_finance'], 'approved', ['finance_manager']),
     T('finance_reject', 'رفض المالية', ['at_finance'], 'rejected', ['finance_manager'], { requireReason: true }),
+    // P3 «أمر الشراء» and «متابعة التوريد والاستلام» [PRC §5] — the order's steps (plan §4.1).
+    T('issue_order', 'إصدار أمر الشراء', ['approved'], 'awaiting_supply', ['procurement_manager']),
+    T('start_supply', 'قيد التوريد', ['awaiting_supply'], 'in_supply', PROC),
+    T('receive_partial', 'استلام جزئي', ['awaiting_supply', 'in_supply', 'received'], 'partially_received', PROC),
+    T('receive_full', 'تم الاستلام', ['awaiting_supply', 'in_supply', 'partially_received'], 'received', PROC),
+    T('cancel', 'إلغاء الطلب', ['approved', 'awaiting_supply', 'in_supply'], 'cancelled', ['procurement_manager'], { requireReason: true }),
   ],
 };
 

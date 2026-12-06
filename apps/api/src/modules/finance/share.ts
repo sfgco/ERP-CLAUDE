@@ -10,6 +10,16 @@ import { HR_SOURCES, PAID_EXPR } from './payments.service';
  * number, issue and due dates, total and collection state. Lines, payments, the legal snapshot, tax data and the ZATCA
  * record stay in Finance. Called by `modules/cs` only, after its policy check.
  */
+/**
+ * Procurement P3 [PRC §5; docs/PRC_PLAN.md §7.3]: the amount Finance approved on a source's file — the ceiling of its
+ * purchase order. Null while Finance has not approved it.
+ */
+export async function approvedFigure(sourceType: string, sourceId: unknown): Promise<number | null> {
+  const c = await FinCase.findOne({ sourceType, sourceId: String(sourceId), approvedAt: { $ne: null } }).select('figuresFrom figures sourceAmountHalalas').lean();
+  if (!c) return null;
+  return c.figuresFrom === 'source' ? (c.sourceAmountHalalas ?? null) : (c.figures?.totalHalalas ?? null);
+}
+
 export async function lastInvoiceForShare(customerId: unknown) {
   const i = await Invoice.findOne({ customerId, deletedAt: null, ...ISSUED, docType: { $nin: ['credit_note', 'debit_note'] } }).sort({ issueDateTime: -1 }).lean();
   if (!i) return null;

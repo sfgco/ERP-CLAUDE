@@ -341,7 +341,7 @@ describe('Procurement P1 — the portal target, numbering and settings [EP §9.1
     const fx = await prcSetup();
     const list = await api(fx.t.talal).get('/procurement/settings');
     expect(list.body.canEdit).toBe(false);
-    expect(list.body.items.map((i: { key: string }) => i.key)).toEqual(['procurement.requestTypes', 'procurement.units', 'procurement.stageTargetDays', 'procurement.quoteRules', 'procurement.directPurchaseCeilingHalalas']);
+    expect(list.body.items.map((i: { key: string }) => i.key)).toEqual(['procurement.requestTypes', 'procurement.units', 'procurement.stageTargetDays', 'procurement.quoteRules', 'procurement.directPurchaseCeilingHalalas', 'procurement.deliveryAlertDays', 'procurement.quoteExpiryAlertDays', 'procurement.receiptTolerancePercent', 'procurement.buyerMayReceive']);
     expect((await api(fx.t.khalid).get('/procurement/settings')).status).toBe(403);
     expect((await api(fx.t.ceo).get('/procurement/settings')).body.canEdit).toBe(false);
     expect((await api(fx.t.talal).put('/procurement/settings/procurement.units', { value: ['قطعة'] })).status).toBe(403);

@@ -1,4 +1,4 @@
-import type { PrcActionDescriptor, PrcCaseActionInput, PrcPhase, PrcPriority, PrcSourceType } from '@eayni/shared';
+import type { PrcActionDescriptor, PrcCaseActionInput, PrcPhase, PrcPriority, PrcSourceType, PrcSupplyState } from '@eayni/shared';
 import type { ClientSession, Types } from 'mongoose';
 import type { AuthedRequest } from '../../core/http/context';
 
@@ -101,4 +101,28 @@ export interface PrcSourcePort {
   detail(req: AuthedRequest, id: string): Promise<PrcSourceDetail>;
   /** One Procurement step through the source's workflow. */
   act(req: AuthedRequest, id: string, input: PrcCaseActionInput): Promise<void>;
+  /** P3: ordering on this source and the steps the order and its receipts move it through. */
+  supply?: PrcSupplyHooks;
+}
+
+/**
+ * P3 [PRC §5; docs/PRC_PLAN.md §4.4; DECISIONS §31 Q9, Q11, Q18]: what a source says about ordering, and how its own
+ * workflow follows the order — the module's request «بانتظار التوريد … تم الاستلام», Sales «قيد المعالجة / تم الإنجاز»,
+ * Marketing «قيد التنفيذ / قيد المعالجة / تم التسليم». Each hook keeps every rule of the source.
+ */
+export interface PrcSupplyHooks {
+  /** Registry containers may be ordered on this source (a department's request; Sales' containers go to the customer). */
+  registryAllowed: boolean;
+  /** The source confirms receipts on its own page (Marketing's «تأكيد الاستلام»). */
+  confirmsOnSource: boolean;
+  /**
+   * The source's transitions open their own transaction (Sales, Marketing): its steps run right after the order's
+   * transaction commits, never inside it (a file the receipt claimed would otherwise conflict).
+   */
+  afterCommit: boolean;
+  /** Finance's approval as the source recorded it: the supplier party, the amount and the quote. */
+  approval(id: string): Promise<{ approved: boolean; partyId: string | null; supplierName: string; amountHalalas: number | null; quoteId: string | null }>;
+  orderIssued(req: AuthedRequest, id: string, session?: ClientSession): Promise<void>;
+  supplyStarted(req: AuthedRequest, id: string, session?: ClientSession): Promise<void>;
+  supplyChanged(req: AuthedRequest, id: string, s: { from: PrcSupplyState; to: PrcSupplyState; documentAttachmentId?: string; day?: string }, session?: ClientSession): Promise<void>;
 }

@@ -226,6 +226,14 @@ export const NOTIFICATION_TYPES = [
   'procurement.request.finance_returned', // PRC §4 «يحتاج استكمال بيانات» — Finance returned it to Procurement
   'procurement.supplier.requested', // DECISIONS §31 Q8 «طلب إضافة مورد» — Procurement asks Finance to add a supplier party
   'procurement.supplier.decided', // Finance added the supplier or refused the request
+  'procurement.request.cancelled', // P3: the Procurement manager cancelled an approved request (and its order), with a reason
+  'procurement.order.issued', // PRC §5 «أمر الشراء» issued — the requesting side, and the Operations desk for registry containers
+  'procurement.delivery.due_soon', // PRC §5 «تاريخ التوريد المتوقع» within `procurement.deliveryAlertDays` (empty: none)
+  'procurement.delivery.late', // PRC §5 «متأخر» — once per order, after the expected day with something remaining
+  'procurement.receipt.recorded', // PRC §5 «محضر الاستلام» — the requesting side confirms; Finance is told
+  'procurement.receipt.confirmed', // the requesting department confirmed a receipt
+  'procurement.receipt.returned', // DECISIONS §31 Q12 — goods returned to the supplier; Finance is told
+  'procurement.quote.expiring', // «صلاحية العرض» ends within `procurement.quoteExpiryAlertDays` (empty: none)
   'generic',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -442,5 +450,13 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'procurement.request.finance_returned': 'المالية تطلب استكمال طلب الشراء',
   'procurement.supplier.requested': 'طلب إضافة مورد إلى سجل الأطراف',
   'procurement.supplier.decided': 'قرار المالية في طلب إضافة مورد',
+  'procurement.request.cancelled': 'إلغاء طلب الشراء',
+  'procurement.order.issued': 'صدر أمر الشراء',
+  'procurement.delivery.due_soon': 'قرب موعد التوريد',
+  'procurement.delivery.late': 'تأخر توريد أمر الشراء',
+  'procurement.receipt.recorded': 'تسجيل استلام على أمر الشراء',
+  'procurement.receipt.confirmed': 'أكّد القسم الاستلام',
+  'procurement.receipt.returned': 'إرجاع مواد إلى المورد',
+  'procurement.quote.expiring': 'قرب انتهاء صلاحية عرض سعر',
   generic: 'إشعار',
 };

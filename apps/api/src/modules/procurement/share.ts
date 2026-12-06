@@ -61,6 +61,14 @@ export async function recommendationOf(type: PrcSourceType, sourceId: string) {
     costCentreId: c.recommendation.costCentreId ? String(c.recommendation.costCentreId) : c.costCentreId ? String(c.costCentreId) : null,
   };
 }
+/** P3: the supplier of a quote as it resolves now (a proposed name links once Finance adds the party — Q8). */
+export async function quoteSupplierOf(quoteId: string): Promise<{ partyId: string | null; supplierName: string } | null> {
+  const q = (await PrcQuote.findById(quoteId).select('supplier supplierName').lean()) as unknown as Quote | null;
+  if (!q) return null;
+  const [partyId] = await resolveSuppliers([q.supplier ?? {}]);
+  const name = partyId ? ((await partyNames([partyId])).get(partyId) ?? q.supplierName) : q.supplierName;
+  return { partyId: partyId ?? null, supplierName: name };
+}
 /** Whoever entered a quote or the recommendation on a file: none of them decides it at Finance (plan §5.3 rule 3). */
 export async function quotePeopleOf(type: PrcSourceType, sourceId: string): Promise<string[]> {
   const [quotes, c] = await Promise.all([PrcQuote.find({ sourceType: type, sourceId }).select('addedByUserId').lean(), PrcCase.findOne({ sourceType: type, sourceId }).select('recommendation.byUserId').lean()]);

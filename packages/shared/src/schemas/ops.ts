@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { objectIdSchema } from './common';
+import { opsOrderRefSchema } from './procurementOrders';
 
 /**
  * Operations [OPS; docs/OPS_PLAN.md; DECISIONS §28]. Shared enums, labels and request schemas of the department.
@@ -421,9 +422,11 @@ export const opsSupplierReceiptSchema = z
     ...placeSchema,
     receivedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     notes: z.string().trim().max(1000).optional(),
+    /** P3 [DECISIONS §31 Q18]: the purchase-order line the containers arrive on — its supplier is the order's. */
+    order: opsOrderRefSchema.optional(),
   })
   .strict()
-  .refine((r) => !!r.supplierPartyId || !!r.supplierName, { message: 'اذكر المورد', path: ['supplierName'] })
+  .refine((r) => !!r.order || !!r.supplierPartyId || !!r.supplierName, { message: 'اذكر المورد', path: ['supplierName'] })
   .refine((r) => !r.numbers || r.numbers.length === r.count, { message: 'عدد الأرقام لا يطابق العدد', path: ['numbers'] });
 export type OpsSupplierReceiptInput = z.infer<typeof opsSupplierReceiptSchema>;
 export const listOpsContainersQuerySchema = z

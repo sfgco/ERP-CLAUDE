@@ -17,6 +17,13 @@ import {
   prcSupplierRequestInputSchema,
   PRC_SUPPLIER_REQUEST_STATES,
   PRC_TO_FINANCE_VIEWS,
+  prcOrderAmendSchema,
+  prcOrderInputSchema,
+  prcOrderNoteSchema,
+  prcOrderSendSchema,
+  prcReceiptInputSchema,
+  prcReturnInputSchema,
+  prcSupplyListQuerySchema,
 } from '@eayni/shared';
 import { z } from 'zod';
 import { asyncHandler } from '../../core/http/async';
@@ -28,6 +35,8 @@ import * as cases from './cases.service';
 import * as svc from './service';
 import * as quotes from './quotes.service';
 import * as suppliers from './suppliers.service';
+import * as orders from './orders.service';
+import { sendHtml } from '../../core/templates/render';
 
 /**
  * Procurement API [PRC], mounted at `/api/v1/procurement`. The services decide who may do what (the department
@@ -86,3 +95,23 @@ const supplierRequestQuery = z.object({ state: z.enum(PRC_SUPPLIER_REQUEST_STATE
 r.get('/supplier-requests', ...authed, validate(supplierRequestQuery, 'query'), json((req) => suppliers.listSupplierRequests(req, (req.query as { state?: (typeof PRC_SUPPLIER_REQUEST_STATES)[number] }).state)));
 r.post('/supplier-requests', ...authed, validate(prcSupplierRequestInputSchema), json((req) => suppliers.createSupplierRequest(req, req.body), 201));
 r.post('/supplier-requests/:id/decision', ...authed, validate(prcSupplierRequestDecisionSchema), json((req) => suppliers.decideSupplierRequest(req, req.params.id, req.body)));
+
+// ---- P3: «أمر الشراء» and «صفحة متابعة التوريد والاستلام» [PRC §5, §10.4; DECISIONS §31 Q9–Q12, Q18, Q19] -----------
+// An issued order is never edited: «تعديل» writes the next version. Receipts and returns are appended; nothing is deleted.
+r.get('/supply', ...authed, validate(prcSupplyListQuerySchema, 'query'), json((req) => orders.listSupply(req, req.query as never)));
+r.get('/inbox/:type/:id/order-draft', ...authed, json((req) => orders.orderDraft(req, req.params.type, req.params.id)));
+r.post('/inbox/:type/:id/order', ...authed, validate(prcOrderInputSchema), json((req) => orders.issueOrder(req, req.params.type, req.params.id, req.body), 201));
+r.get('/orders/:id', ...authed, json((req) => orders.getOrder(req, req.params.id)));
+r.get(
+  '/orders/:id/document',
+  ...authed,
+  asyncHandler(async (req, res) => {
+    sendHtml(res, await orders.orderDocument(req as AuthedRequest, req.params.id));
+  }),
+);
+r.post('/orders/:id/amend', ...authed, validate(prcOrderAmendSchema), json((req) => orders.amendOrder(req, req.params.id, req.body)));
+r.post('/orders/:id/sends', ...authed, validate(prcOrderSendSchema), json((req) => orders.recordOrderSend(req, req.params.id, req.body)));
+r.post('/orders/:id/start', ...authed, validate(prcOrderNoteSchema), json((req) => orders.startSupply(req, req.params.id, req.body)));
+r.post('/orders/:id/receipts', ...authed, validate(prcReceiptInputSchema), json((req) => orders.recordReceipt(req, req.params.id, req.body), 201));
+r.post('/orders/:id/returns', ...authed, validate(prcReturnInputSchema), json((req) => orders.recordReturn(req, req.params.id, req.body), 201));
+r.post('/orders/:id/receipts/:receiptId/confirm', ...authed, validate(prcOrderNoteSchema), json((req) => orders.confirmReceipt(req, req.params.id, req.params.receiptId, req.body)));

@@ -12,6 +12,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { PHASE_TONE, casePath, query, sar, usePrcMeta, type PrcCaseCard, type PrcCaseFull, type PrcSupplierRefValue } from './_data';
 import { Attachments, EventList, FilesInput, ItemsList, PriorityBadge, Row, SourceLog, SupplierPicker, type Picked } from './_ui';
 import { QuotesPanel, useQuotes } from './QuotesPanel';
+import { IssueOrderDialog, OrderSummaryCard } from './SupplyPages';
 
 const FILTERS = ['source', 'department', 'phase', 'priority', 'buyerUserId', 'open', 'late', 'unassigned', 'mine', 'q'] as const;
 const DEPARTMENTS = ['ops', 'sales', 'marketing', 'cs', 'sustainability', 'finance', 'hr', 'it', 'procurement'] as const;
@@ -190,6 +191,7 @@ export function PrcCasePage() {
   const q = useQuery({ queryKey: ['procurement', 'case', type, id], queryFn: () => get<PrcCaseFull>(`/procurement/inbox/${type}/${id}`) });
   const [action, setAction] = useState<PrcActionDescriptor | null>(null);
   const [editing, setEditing] = useState(false);
+  const [issuing, setIssuing] = useState(false);
   const c = q.data;
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   if (q.isLoading || !c) return <Spinner />;
@@ -245,6 +247,13 @@ export function PrcCasePage() {
           <Card title={t('prc.form.sectionItems')}>
             <ItemsList items={c.source.items} />
           </Card>
+          {c.order && <OrderSummaryCard order={c.order} />}
+          {!c.order && c.can.issueOrder && (
+            <Card title={t('prc.orders.title')}>
+              <p className="mb-2 text-sm text-slate-600">{t('prc.orders.readyHint')}</p>
+              <Button onClick={() => setIssuing(true)}>{t('prc.orders.issue')}</Button>
+            </Card>
+          )}
           {c.can.quotes && <QuotesPanel type={c.sourceType} id={c.sourceId} />}
           <Card title={t('prc.fields.attachments')}>
             <Attachments ids={c.source.attachmentIds} />
@@ -266,6 +275,7 @@ export function PrcCasePage() {
       </div>
       {action && <ActionDialog c={c} action={action} onClose={() => setAction(null)} />}
       {editing && <EditDialog c={c} onClose={() => setEditing(false)} />}
+      {issuing && <IssueOrderDialog type={c.sourceType} id={c.sourceId} onClose={() => setIssuing(false)} />}
     </>
   );
 }

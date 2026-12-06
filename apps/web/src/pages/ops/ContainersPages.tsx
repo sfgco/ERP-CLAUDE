@@ -340,25 +340,52 @@ function ReceiveDialog({ types, onClose }: { types: string[]; onClose: () => voi
   const [form, setForm] = useState({ supplierName: '', typeLabel: types[0] ?? '', count: '1', numbers: '', size: '', receivedAt: riyadhToday(), notes: '' });
   const [place, setPlace] = useState<Record<string, string>>({});
   const [doc, setDoc] = useState<Picked[]>([]);
+  // P3 [DECISIONS §31 Q18]: containers ordered by Procurement arrive on their purchase-order line.
+  const orders = useQuery({ queryKey: ['ops', 'registryOrders'], queryFn: () => get<{ items: RegistryOrder[] }>('/ops/containers/receive/orders') });
+  const [line, setLine] = useState('');
+  const picked = (orders.data?.items ?? []).flatMap((o) => o.lines.map((l) => ({ ...l, orderId: o.orderId, number: o.number, supplierName: o.supplierName }))).find((l) => l.lineId === line);
   const m = useMutation({
     mutationFn: () => {
       const numbers = form.numbers.split('\n').map((x) => x.trim()).filter(Boolean);
-      return post<{ numbers: string[] }>('/ops/containers/receive', { supplierName: form.supplierName, documentAttachmentId: doc[0]?.attachmentId, typeLabel: form.typeLabel, count: Number(form.count), ...(numbers.length ? { numbers } : {}), ...(form.size ? { size: form.size } : {}), receivedAt: form.receivedAt, ...(form.notes ? { notes: form.notes } : {}), ...placeBody(place) });
+      return post<{ numbers: string[] }>('/ops/containers/receive', { ...(picked ? { order: { orderId: picked.orderId, lineId: picked.lineId } } : { supplierName: form.supplierName }), documentAttachmentId: doc[0]?.attachmentId, typeLabel: form.typeLabel, count: Number(form.count), ...(numbers.length ? { numbers } : {}), ...(form.size ? { size: form.size } : {}), receivedAt: form.receivedAt, ...(form.notes ? { notes: form.notes } : {}), ...placeBody(place) });
     },
-    onSuccess: (r) => (qc.invalidateQueries({ queryKey: ['ops', 'containers'] }), toast(r.numbers.join(t('ops.common.sep'))), onClose()),
+    onSuccess: (r) => (qc.invalidateQueries({ queryKey: ['ops'] }), toast(r.numbers.join(t('ops.common.sep'))), onClose()),
   });
   return (
     <Dialog open onClose={onClose} title={t('ops.containers.receive')}>
       <form className="space-y-3" onSubmit={(e) => (e.preventDefault(), m.mutate())}>
-        <Field label={t('ops.containers.receive_.supplier')} required>
-          <Input value={form.supplierName} onChange={(e) => setForm({ ...form, supplierName: e.target.value })} />
-        </Field>
+        {(orders.data?.items.length ?? 0) > 0 && (
+          <Field label={t('ops.containers.receive_.order')} hint={t('ops.containers.receive_.orderHint')}>
+            <Select
+              value={line}
+              onChange={(e) => {
+                setLine(e.target.value);
+                const next = (orders.data?.items ?? []).flatMap((o) => o.lines).find((l) => l.lineId === e.target.value);
+                if (next) setForm({ ...form, typeLabel: next.registryType, count: String(next.remaining) });
+              }}
+            >
+              <option value="">{t('ops.containers.receive_.noOrder')}</option>
+              {orders.data!.items.flatMap((o) =>
+                o.lines.map((l) => (
+                  <option key={l.lineId} value={l.lineId}>
+                    {`${o.number} — ${o.supplierName} — ${l.description} (${l.remaining})`}
+                  </option>
+                )),
+              )}
+            </Select>
+          </Field>
+        )}
+        {!picked && (
+          <Field label={t('ops.containers.receive_.supplier')} required>
+            <Input value={form.supplierName} onChange={(e) => setForm({ ...form, supplierName: e.target.value })} />
+          </Field>
+        )}
         <Field label={t('ops.containers.receive_.document')} required>
           <FilesInput files={doc} onChange={setDoc} />
         </Field>
         <div className="grid grid-cols-2 gap-2">
           <Field label={t('ops.containers.type')} required>
-            <Select value={form.typeLabel} onChange={(e) => setForm({ ...form, typeLabel: e.target.value })}>
+            <Select value={form.typeLabel} disabled={!!picked} onChange={(e) => setForm({ ...form, typeLabel: e.target.value })}>
               {types.map((x) => (
                 <option key={x} value={x}>
                   {x}
@@ -382,13 +409,22 @@ function ReceiveDialog({ types, onClose }: { types: string[]; onClose: () => voi
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
-          <Button type="submit" disabled={m.isPending || !doc.length || !form.supplierName}>
+          <Button type="submit" disabled={m.isPending || !doc.length || (!form.supplierName && !picked)}>
             {t('actions.save')}
           </Button>
         </div>
       </form>
     </Dialog>
   );
+}
+
+interface RegistryOrder {
+  orderId: string;
+  number: string;
+  sourceNumber: string;
+  supplierName: string;
+  expectedDeliveryDate: string;
+  lines: { lineId: string; description: string; registryType: string; quantity: number; remaining: number }[];
 }
 
 interface ContainerFull extends ContainerCard {

@@ -30,6 +30,7 @@ import { PrcCase, PrcSyncState } from './model';
 import type { PrcSourceRow } from './ports';
 import { portOf } from './sources';
 import { recommendationOf } from './share';
+import { orderSummaryOf } from './supply.share';
 import { activeCostCentres } from '../finance/lists.service';
 
 /**
@@ -217,6 +218,8 @@ export async function getCase(req: AuthedRequest, sourceType: string, sourceId: 
     source: { facts: detail.facts, items: detail.items, attachmentIds: detail.attachmentIds, log: detail.log, link: detail.sourceLink, extra: detail.extra },
     actions,
     recommendation: rec ? { quoteId: rec.quoteId, supplierName: rec.supplierName, totalHalalas: rec.totalHalalas, proposed: !rec.partyId, reason: rec.reason, justification: rec.justification } : null,
+    // P3 [PRC §5]: the file's purchase order, once issued.
+    order: await orderSummaryOf(type, sourceId),
     can: {
       edit: r.staff && !own,
       // «إسناد الطلب»: the Procurement manager names anyone; an employee takes what nobody holds.
@@ -225,6 +228,8 @@ export async function getCase(req: AuthedRequest, sourceType: string, sourceId: 
       act: r.staff,
       // «صفحة عروض الأسعار والموردين» [PRC §10.2]: Procurement and the executive read the quotes of every file.
       quotes: r.reader,
+      // P3: «إصدار أمر الشراء» — the Procurement manager, once Finance approved (the form says what is missing).
+      issueOrder: r.manager && !own && detail.row.phase === 'approved',
     },
     events: await prcEventsOf(type, sourceId),
   };

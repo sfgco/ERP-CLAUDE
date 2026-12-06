@@ -30,6 +30,7 @@ export function PrcSettingsPage() {
         <UnitsCard row={row('procurement.units')} canEdit={s.canEdit} />
         <TargetsCard row={row('procurement.stageTargetDays')} stages={s.targetStages} canEdit={s.canEdit} />
         <QuoteRulesCard row={row('procurement.quoteRules')} ceiling={row('procurement.directPurchaseCeilingHalalas')} canEdit={s.canEdit} />
+        <SupplyCard rows={[row('procurement.deliveryAlertDays'), row('procurement.quoteExpiryAlertDays'), row('procurement.receiptTolerancePercent')]} buyer={row('procurement.buyerMayReceive')} canEdit={s.canEdit} />
       </div>
     </>
   );
@@ -228,5 +229,63 @@ function QuoteRulesCard({ row, ceiling, canEdit }: { row: PrcSettingRow; ceiling
         )}
       </div>
     </Card>
+  );
+}
+
+/** P3 [DECISIONS §31 Q11, Q17, Q19]: alert days and the receipt tolerance (empty), and whether a buyer receives his order. */
+function SupplyCard({ rows, buyer, canEdit }: { rows: PrcSettingRow[]; buyer: PrcSettingRow; canEdit: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <Card title={t('prc.settings.supply')}>
+      <div className="space-y-3">
+        {rows.map((r) => (
+          <NumberSetting key={r.key} row={r} canEdit={canEdit} />
+        ))}
+        <BuyerSetting row={buyer} canEdit={canEdit} />
+      </div>
+    </Card>
+  );
+}
+function NumberSetting({ row, canEdit }: { row: PrcSettingRow; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const [v, setV] = useState(row.value == null ? '' : String(row.value));
+  const save = useSave(row.key);
+  return (
+    <div className="border-b border-slate-100 pb-3 last:border-0">
+      <Field label={row.labelAr} hint={row.descriptionAr}>
+        <Input dir="ltr" inputMode="decimal" value={v} disabled={!canEdit} placeholder={t('prc.settings.ceilingEmpty')} onChange={(e) => setV(e.target.value)} />
+      </Field>
+      {row.provisional && <Badge tone="amber">{t('prc.settings.provisional')}</Badge>}
+      {save.isError && <Alert kind="error">{errorMessage(save.error)}</Alert>}
+      {canEdit && (
+        <div className="mt-2 flex justify-end">
+          <Button loading={save.isPending} onClick={() => save.mutate(v.trim() === '' ? null : Number(v))}>
+            {t('actions.save')}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+function BuyerSetting({ row, canEdit }: { row: PrcSettingRow; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const save = useSave(row.key);
+  const on = row.value === true;
+  return (
+    <div>
+      <div className="mb-1 text-sm font-medium text-slate-700">
+        <Head row={row} />
+      </div>
+      {row.descriptionAr && <p className="mb-2 text-xs text-slate-500">{row.descriptionAr}</p>}
+      <p className="text-sm text-slate-700">{on ? t('prc.settings.on') : t('prc.settings.off')}</p>
+      {save.isError && <Alert kind="error">{errorMessage(save.error)}</Alert>}
+      {canEdit && (
+        <div className="mt-2 flex justify-end">
+          <Button variant="secondary" loading={save.isPending} onClick={() => save.mutate(!on)}>
+            {on ? t('prc.settings.turnOff') : t('prc.settings.turnOn')}
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }

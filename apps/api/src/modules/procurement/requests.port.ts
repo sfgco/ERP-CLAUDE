@@ -3,7 +3,7 @@ import { PRC_EVENT_AR, PRC_PRIORITY_AR, PRC_REQUEST_STATE_AR, type PrcPhase, typ
 import { departmentNames } from './access';
 import { PrcRequest, type PrcRequestDoc } from './model';
 import type { PrcSourceDetail, PrcSourcePort, PrcSourceRow } from './ports';
-import { getRequest, loadRequest, procurementActionsFor, procurementStep, typesList } from './requests.service';
+import { getRequest, loadRequest, procurementActionsFor, procurementStep, requestApproval, supplyStep, typesList } from './requests.service';
 
 /** The module's own purchase request as a source of the inbox [PRC §2; plan §3.11]. */
 const PHASE: Record<PrcRequestState, PrcPhase> = {
@@ -102,5 +102,18 @@ export const prcRequestPort: PrcSourcePort = {
   async act(req, id, input) {
     // Procurement's relation, segregation and the workflow are all checked inside the step.
     await procurementStep(req, id, input);
+  },
+  // P3: the request follows its order step by step; containers for the Operations registry are ordered here (Q18).
+  supply: {
+    registryAllowed: true,
+    confirmsOnSource: false,
+    afterCommit: false,
+    approval: (id) => requestApproval(id),
+    orderIssued: (req, id, session) => supplyStep(req, id, 'issue_order', session),
+    supplyStarted: (req, id, session) => supplyStep(req, id, 'start_supply', session),
+    async supplyChanged(req, id, s, session) {
+      if (s.to === 'received') await supplyStep(req, id, 'receive_full', session);
+      else if (s.to === 'partially_received') await supplyStep(req, id, 'receive_partial', session);
+    },
   },
 };

@@ -15,6 +15,7 @@ import { syncCases } from './modules/finance/cases.service';
 import { readyQueue } from './modules/finance/invoiceDrafts.service';
 import { PrcCase, PrcRequest } from './modules/procurement/model';
 import { PrcQuote, PrcRfq, PrcSupplierRequest } from './modules/procurement/quotes.model';
+import { PrcOrder, PrcOrderVersion, PrcReceipt } from './modules/procurement/orders.model';
 import { User } from './core/auth/model';
 import { roleCodesOf } from './core/rbac/service';
 import type { AuthedRequest } from './core/http/context';
@@ -107,19 +108,29 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     // under review; the inbox holds the three sources, one file per source.
     // P2: quotes and an RFQ, one ready to send, one at Finance, one returned by Finance, one approved, one rejected by
     // Finance, and «طلب إضافة مورد» pending — every Finance step taken through Finance's own inbox.
-    expect((await PrcRequest.distinct('state')).sort()).toEqual(['approved', 'at_finance', 'cancelled', 'draft', 'needs_info', 'new', 'rejected', 'under_review']);
+    // P3: orders in every supply state (one «متأخر»), a door refusal, confirmations, a return, an amendment, a
+    // cancellation, and a container line waiting for the Operations desk.
+    expect((await PrcRequest.distinct('state')).sort()).toEqual(['approved', 'at_finance', 'awaiting_supply', 'cancelled', 'draft', 'in_supply', 'needs_info', 'new', 'partially_received', 'received', 'rejected', 'under_review']);
     expect((await PrcCase.distinct('sourceType')).sort()).toEqual(['mkt_ticket', 'prc_request', 'sales_request']);
     expect(await PrcCase.countDocuments({ sourceType: 'prc_request', phase: 'review', buyerUserId: { $ne: null } })).toBe(3);
-    expect(await PrcCase.countDocuments({ sourceType: 'prc_request' })).toBe(13);
-    expect(await PrcCase.countDocuments({ sourceType: 'prc_request', 'recommendation.quoteId': { $ne: null } })).toBe(6);
-    expect(await PrcRequest.countDocuments({ 'finance.decision': 'approved' })).toBe(1);
+    expect(await PrcCase.countDocuments({ sourceType: 'prc_request' })).toBe(22);
+    expect(await PrcCase.countDocuments({ sourceType: 'prc_request', 'recommendation.quoteId': { $ne: null } })).toBe(15);
+    expect(await PrcRequest.countDocuments({ 'finance.decision': 'approved' })).toBe(10);
     expect(await PrcRequest.countDocuments({ 'finance.decision': 'rejected' })).toBe(1);
     expect(await PrcRequest.countDocuments({ state: 'needs_info', 'completion.askedBy': 'finance' })).toBe(1);
-    expect(await FinCase.countDocuments({ sourceType: 'prc_request' })).toBe(5);
+    expect(await FinCase.countDocuments({ sourceType: 'prc_request' })).toBe(14);
     expect(await PrcRfq.countDocuments({ 'sends.1': { $exists: true } })).toBe(1);
     expect(await PrcQuote.countDocuments({ supersedesId: { $ne: null } })).toBe(1);
     expect(await PrcSupplierRequest.countDocuments({ state: 'pending' })).toBe(1);
-    const prc = { requests: await PrcRequest.countDocuments(), cases: await PrcCase.countDocuments(), quotes: await PrcQuote.countDocuments(), rfqs: await PrcRfq.countDocuments() };
+    expect((await PrcOrder.distinct('supplyState')).sort()).toEqual(['awaiting_supply', 'cancelled', 'in_supply', 'partially_received', 'received']);
+    expect(await PrcOrder.countDocuments({ supplyState: 'in_supply', expectedDeliveryDate: { $lt: new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10) } })).toBe(1);
+    expect(await PrcOrder.countDocuments({ lines: { $elemMatch: { registryType: { $nin: [null, ''] } } }, supplyState: 'partially_received' })).toBe(1);
+    expect(await PrcOrder.countDocuments({ 'sends.0': { $exists: true } })).toBe(1);
+    expect(await PrcOrderVersion.countDocuments({ version: 2 })).toBe(1);
+    expect(await PrcReceipt.countDocuments({ kind: 'return' })).toBe(1);
+    expect(await PrcReceipt.countDocuments({ 'confirmation.at': { $ne: null } })).toBe(2);
+    expect(await PrcReceipt.countDocuments({ 'lines.rejected': { $gt: 0 } })).toBe(1);
+    const prc = { requests: await PrcRequest.countDocuments(), cases: await PrcCase.countDocuments(), quotes: await PrcQuote.countDocuments(), rfqs: await PrcRfq.countDocuments(), orders: await PrcOrder.countDocuments(), receipts: await PrcReceipt.countDocuments() };
 
     // Idempotent: a second run against the seeded database keeps every count.
     const again = await seed();
@@ -132,6 +143,6 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect({ jobs: await OpsJob.countDocuments(), teams: await OpsTeam.countDocuments(), visits: await OpsVisit.countDocuments(), containers: await OpsContainer.countDocuments() }).toEqual(ops);
     expect(await Invoice.countDocuments()).toBe(invoices);
     expect(await FinReceipt.countDocuments()).toBe(receipts);
-    expect({ requests: await PrcRequest.countDocuments(), cases: await PrcCase.countDocuments(), quotes: await PrcQuote.countDocuments(), rfqs: await PrcRfq.countDocuments() }).toEqual(prc);
+    expect({ requests: await PrcRequest.countDocuments(), cases: await PrcCase.countDocuments(), quotes: await PrcQuote.countDocuments(), rfqs: await PrcRfq.countDocuments(), orders: await PrcOrder.countDocuments(), receipts: await PrcReceipt.countDocuments() }).toEqual(prc);
   }, 180_000);
 });

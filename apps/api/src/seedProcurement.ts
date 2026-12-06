@@ -12,6 +12,9 @@ import { actOnCase as finActOnCase } from './modules/finance/cases.service';
 import { Attachment } from './core/files/model';
 import { Party } from './core/parties/model';
 import { createParty } from './core/parties/finance.service';
+import { getSetting } from './core/settings/service';
+import { PrcOrder } from './modules/procurement/orders.model';
+import { amendOrder, confirmReceipt, issueOrder, recordOrderSend, recordReceipt, recordReturn, startSupply } from './modules/procurement/orders.service';
 
 /**
  * Procurement sample data, slice P1 [PRC §2–§4, §9, §10.1; DECISIONS §31]. Every item, need and reason here is
@@ -40,7 +43,8 @@ const day = (offset: number) => new Date(Date.now() + 3 * 3600_000 + offset * 86
 export async function seedProcurement(): Promise<Record<string, number>> {
   const p1 = await seedProcurementP1();
   const p2 = await seedProcurementP2();
-  return { ...p1, ...p2, cases: await rebuildCases() };
+  const p3 = await seedProcurementP3();
+  return { ...p1, ...p2, ...p3, cases: await rebuildCases() };
 }
 
 async function seedProcurementP1(): Promise<Record<string, number>> {
@@ -212,4 +216,103 @@ export async function seedProcurementP2(): Promise<Record<string, number>> {
   await createSupplierRequest(asBuyer, { name: 'مصنع الأكياس المقترح', crNumber: '1010000899', notes: 'مورد محلي للأكياس — للمقارنة في الطلبات القادمة' });
 
   return { quotes: await PrcQuote.countDocuments({}) };
+}
+
+/**
+ * Procurement sample data, slice P3 [PRC §5, §10.4; DECISIONS §31 Q9–Q12, Q18, Q19]. Invented items and suppliers (the
+ * P2 parties). Runs once: only while no purchase order exists.
+ *
+ * What it leaves behind, each step taken by the user who may take it: requests approved by the Finance manager and
+ * ordered by the Procurement manager — one «بانتظار التوريد» (its order sent by e-mail, outside the system); one «قيد
+ * التوريد»; one «قيد التوريد» past its expected day («متأخر»); one «استلام جزئي» with two cartons refused at the door and
+ * the receipt confirmed by Operations' manager; one «تم الاستلام» confirmed; one received and then partly returned to
+ * the supplier (back to «استلام جزئي»); one amended to a second version with its reason; one cancelled by the
+ * Procurement manager before anything arrived; and one with a container line waiting for the Operations desk to
+ * receive it into the registry. P2's approved request stays «معتمد» for the walk to issue its order. No alert day,
+ * tolerance or other value is seeded (Q17); «procurement.buyerMayReceive» stays on (Q19).
+ */
+export async function seedProcurementP3(): Promise<Record<string, number>> {
+  if (await PrcOrder.exists({})) return { orders: 0 };
+  const byEmail = (n: string) => User.findOne({ email: `${n}@eayni.local`, status: 'active' });
+  const [khalid, sultan, nasser, talal, abdulaziz] = await Promise.all(['khalid', 'sultan', 'nasser', 'talal', 'abdulaziz'].map(byEmail));
+  if (!khalid || !sultan || !nasser || !abdulaziz) return { orders: 0 };
+  const buyer = talal ?? nasser;
+  const [asKhalid, asSultan, asNasser, asBuyer, asAziz] = await Promise.all([khalid, sultan, nasser, buyer, abdulaziz].map(reqOf));
+  const partyOf = async (i: number) => (await Party.findOne({ crNumber: `10100008${String(i).padStart(2, '0')}` }).select('_id').lean())?._id;
+  const [stationery, tools, safety] = await Promise.all([1, 2, 3].map(partyOf));
+  if (!stationery || !tools || !safety) return { orders: 0 };
+  let n = 0;
+  const file = async (name: string) =>
+    String((await Attachment.create({ key: `seed/procurement-p3-${Date.now()}-${++n}.pdf`, originalName: name, mimeType: 'application/pdf', size: 4096, status: 'uploaded', uploadedBy: buyer._id, uploadedAt: new Date() }))._id);
+
+  type Input = Parameters<typeof createRequest>[1];
+  const line = (description: string, quantity: number, unit: string) => ({ description, quantity, unit, specifications: '' });
+  /** Sent by the department, quoted and recommended by the buyer, sent by nasser and approved by the Finance manager. */
+  const approvedReq = async (as: AuthedRequest, input: Input, partyId: unknown, net: number) => {
+    const id = (await createRequest(as, input))._id;
+    await requestAction(as, id, { action: 'send' });
+    await actOnCase(asBuyer, 'prc_request', id, { action: 'take', values: {} });
+    const tab = await addQuote(asBuyer, 'prc_request', id, { supplier: { partyId: String(partyId) }, netHalalas: net, vatRateBp: 1500, vatHalalas: Math.round(net * 0.15), totalHalalas: net + Math.round(net * 0.15), deliveryDays: 7, validUntil: day(30), attachmentId: await file('عرض-سعر.pdf') } as never);
+    const quoteId = tab.quotes[tab.quotes.length - 1]._id;
+    await recommend(asBuyer, 'prc_request', id, { quoteId, reason: 'العرض المطابق للمواصفات' });
+    await actOnCase(asNasser, 'prc_request', id, { action: 'send_to_finance', values: {} });
+    await finActOnCase(asAziz, 'prc_request', id, { action: 'finance_approve', values: { quoteId } });
+    return id;
+  };
+  type OLine = { description: string; quantity: number; unit: string; unitPriceHalalas: number; registryType?: string | null };
+  const order = async (id: string, lines: OLine[], expected: number, extra: Record<string, unknown> = {}) =>
+    issueOrder(asNasser, 'prc_request', id, { lines, vatRatePercent: 15, expectedDeliveryDate: day(expected), deliveryPlace: 'مستودع الجمعية — الدمام (تجريبي)', paymentTerms: 'خلال 30 يوماً من الاستلام', ...extra } as never);
+  const receive = async (orderId: string, lines: { lineId: string; received: number; rejected?: number }[], offset: number, notes = '') =>
+    recordReceipt(asBuyer, orderId, { receivedAt: day(offset), lines: lines.map((l) => ({ rejected: 0, ...l })), documentAttachmentIds: [await file('محضر-استلام.pdf')], ...(notes ? { notes } : {}) });
+
+  // ---- «بانتظار التوريد»: the order sent to the supplier by e-mail.
+  const waiting = await approvedReq(asKhalid, { typeCode: 'supplies', items: [line('أكياس فرز كبيرة', 40, 'كرتون')], neededBy: day(12), priority: 'medium' }, stationery, 1_600_00);
+  const o1 = await order(waiting, [{ description: 'أكياس فرز كبيرة', quantity: 40, unit: 'كرتون', unitPriceHalalas: 40_00 }], 6);
+  await recordOrderSend(asBuyer, o1._id, { channel: 'email', to: 'قسم المبيعات لدى المورد' });
+
+  // ---- «قيد التوريد», and one past its expected day («متأخر»).
+  const supplying = await approvedReq(asSultan, { typeCode: 'tools', items: [line('عربة نقل يدوية', 2, 'قطعة')], neededBy: day(15), priority: 'low' }, tools, 900_00);
+  const o2 = await order(supplying, [{ description: 'عربة نقل يدوية', quantity: 2, unit: 'قطعة', unitPriceHalalas: 450_00 }], 8);
+  await startSupply(asBuyer, o2._id, { note: 'أكد المورد التوريد' });
+  const lateReq = await approvedReq(asKhalid, { typeCode: 'supplies', items: [line('أحزمة ربط للحمولات', 25, 'قطعة')], neededBy: day(4), priority: 'urgent' }, safety, 750_00);
+  const o3 = await order(lateReq, [{ description: 'أحزمة ربط للحمولات', quantity: 25, unit: 'قطعة', unitPriceHalalas: 30_00 }], 2);
+  await startSupply(asBuyer, o3._id, {});
+  // Sample history only: the expected day has since passed.
+  await PrcOrder.updateOne({ _id: o3._id }, { $set: { expectedDeliveryDate: day(-2) } });
+
+  // ---- «استلام جزئي»: 30 of 50 arrived, 2 refused at the door; Operations' manager confirmed the receipt.
+  const partial = await approvedReq(asKhalid, { typeCode: 'supplies', items: [line('قفازات عمل', 50, 'زوج')], neededBy: day(8), priority: 'medium' }, safety, 500_00);
+  const o4 = await order(partial, [{ description: 'قفازات عمل', quantity: 50, unit: 'زوج', unitPriceHalalas: 10_00 }], 3);
+  const p4 = await receive(o4._id, [{ lineId: o4.lines[0]._id, received: 30, rejected: 2 }], -1, 'زوجان ممزقان أُعيدا مع المندوب');
+  await confirmReceipt(asKhalid, o4._id, p4.receipts[0]._id, { note: 'وصلت إلى المستودع' });
+
+  // ---- «تم الاستلام», confirmed by the department.
+  const full = await approvedReq(asSultan, { typeCode: 'supplies', items: [line('ورق طباعة A4', 10, 'كرتون')], neededBy: day(6), priority: 'low' }, stationery, 220_00);
+  const o5 = await order(full, [{ description: 'ورق طباعة A4', quantity: 10, unit: 'كرتون', unitPriceHalalas: 22_00 }], 2);
+  const p5 = await receive(o5._id, [{ lineId: o5.lines[0]._id, received: 10 }], 0);
+  await confirmReceipt(asSultan, o5._id, p5.receipts[0]._id, {});
+
+  // ---- Received, then 3 returned as defective: back to «استلام جزئي» (Finance is told).
+  const returned = await approvedReq(asKhalid, { typeCode: 'tools', items: [line('مفك كهربائي', 6, 'قطعة')], neededBy: day(9), priority: 'medium' }, tools, 1_080_00);
+  const o6 = await order(returned, [{ description: 'مفك كهربائي', quantity: 6, unit: 'قطعة', unitPriceHalalas: 180_00 }], 1);
+  await receive(o6._id, [{ lineId: o6.lines[0]._id, received: 6 }], -1);
+  await recordReturn(asBuyer, o6._id, { returnedAt: day(0), reason: 'defective', lines: [{ lineId: o6.lines[0]._id, quantity: 3 }], documentAttachmentIds: [await file('مستند-إرجاع.pdf')], notes: 'لا تعمل البطارية' });
+
+  // ---- Amended to a second version: fewer units, a later day, its reason.
+  const amended = await approvedReq(asSultan, { typeCode: 'supplies', items: [line('حبر طابعة ليزر', 8, 'علبة')], neededBy: day(14), priority: 'medium' }, stationery, 1_200_00);
+  const o7 = await order(amended, [{ description: 'حبر طابعة ليزر', quantity: 8, unit: 'علبة', unitPriceHalalas: 150_00 }], 5);
+  await amendOrder(asNasser, o7._id, { lines: [{ lineId: o7.lines[0]._id, description: 'حبر طابعة ليزر', quantity: 6, unit: 'علبة', unitPriceHalalas: 150_00 }], vatRatePercent: 15, expectedDeliveryDate: day(9), deliveryPlace: 'مستودع الجمعية — الدمام (تجريبي)', paymentTerms: 'خلال 30 يوماً من الاستلام', reason: 'يتوفر لدى المورد ست علب فقط هذا الشهر' } as never);
+
+  // ---- «ملغي»: the Procurement manager cancels before anything arrived.
+  const cancelled = await approvedReq(asKhalid, { typeCode: 'devices', items: [line('جهاز قياس الرطوبة', 1, 'قطعة')], neededBy: day(20), priority: 'low' }, tools, 650_00);
+  await order(cancelled, [{ description: 'جهاز قياس الرطوبة', quantity: 1, unit: 'قطعة', unitPriceHalalas: 650_00 }], 10);
+  await actOnCase(asNasser, 'prc_request', cancelled, { action: 'cancel', reason: 'وُفّر الجهاز من فرع آخر', values: {} });
+
+  // ---- Containers for the Operations registry: waiting for the desk to receive them on the order (Q18).
+  const [containerType] = (await getSetting('ops.containerTypes')) as string[];
+  const containers = await approvedReq(asKhalid, { typeCode: 'devices', items: [line(`حاويات — ${containerType}`, 5, 'حاوية'), line('أقفال للحاويات', 5, 'قطعة')], neededBy: day(18), priority: 'medium' }, tools, 4_250_00);
+  const o9 = await order(containers, [{ description: `حاويات — ${containerType}`, quantity: 5, unit: 'حاوية', unitPriceHalalas: 800_00, registryType: containerType }, { description: 'أقفال للحاويات', quantity: 5, unit: 'قطعة', unitPriceHalalas: 50_00 }], 7);
+  await receive(o9._id, [{ lineId: o9.lines[1]._id, received: 5 }], 0, 'الأقفال وصلت قبل الحاويات');
+
+  return { orders: await PrcOrder.countDocuments({}) };
 }

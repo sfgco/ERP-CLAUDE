@@ -4,6 +4,7 @@ import { badRequest, forbidden } from '../../core/http/errors';
 import { getWorkflow } from '../../core/workflow/engine';
 import type { PrcLegacyQuote, PrcSourceDetail, PrcSourcePort, PrcSourceRow } from '../procurement/ports';
 import { recommendationOf } from '../procurement/share';
+import { approvedFigure } from '../finance/share';
 import { SalesRequest, SalesRequestAction, type SalesRequestDoc } from './requests.model';
 import { getRequest, transitionRequest } from './requests.service';
 
@@ -203,5 +204,43 @@ export const salesPrcPort: PrcSourcePort = {
       }
     }
     await transitionRequest(req, id, { transition: input.action, payload, reason: input.reason, note: input.note, attachmentIds: [] });
+  },
+  /**
+   * P3 [SAL §6.1 «المرحلة الرابعة»; PRC §5; plan §4.4]: Finance's approval puts the request «بدأ التنفيذ»; the order is
+   * issued to the recommended supplier for no more than Finance's figure; the first delivery (or «قيد التوريد») is «قيد
+   * المعالجة» and the full receipt «تم الإنجاز» with its document and day as the receipt form and delivery date. The
+   * containers of a sale go to the customer: never into the Operations registry.
+   */
+  supply: {
+    registryAllowed: false,
+    confirmsOnSource: false,
+    afterCommit: true,
+    async approval(id) {
+      const r = await SalesRequest.findById(id).select('state finance procurement').lean();
+      const approved = r?.finance?.decision === 'approved' && ['execution_started', 'execution_in_progress', 'execution_done'].includes(r.state);
+      const rec = await recommendationOf('sales_request', id);
+      const figure = await approvedFigure('sales_request', id);
+      return {
+        approved: !!approved,
+        partyId: r?.procurement?.supplierPartyId ? String(r.procurement.supplierPartyId) : (rec?.partyId ?? null),
+        supplierName: r?.procurement?.supplierName || rec?.supplierName || '',
+        amountHalalas: figure ?? rec?.totalHalalas ?? null,
+        quoteId: rec?.quoteId ?? null,
+      };
+    },
+    async orderIssued() {
+      // «بدأ التنفيذ» is Finance's approval itself.
+    },
+    async supplyStarted(req, id) {
+      const r = await SalesRequest.findById(id).select('state').lean();
+      if (r?.state === 'execution_started') await transitionRequest(req, id, { transition: 'execution_progress', payload: {}, attachmentIds: [] });
+    },
+    async supplyChanged(req, id, s) {
+      const r = await SalesRequest.findById(id).select('state').lean();
+      if (!r) return;
+      if (s.to === 'received' && ['execution_started', 'execution_in_progress'].includes(r.state))
+        await transitionRequest(req, id, { transition: 'execution_done', payload: { ...(s.documentAttachmentId ? { receiptFormAttachmentId: s.documentAttachmentId } : {}), ...(s.day ? { deliveryDate: new Date(`${s.day}T12:00:00+03:00`).toISOString() } : {}) }, attachmentIds: [] });
+      else if (s.to === 'partially_received' && r.state === 'execution_started') await transitionRequest(req, id, { transition: 'execution_progress', payload: {}, attachmentIds: [] });
+    },
   },
 };

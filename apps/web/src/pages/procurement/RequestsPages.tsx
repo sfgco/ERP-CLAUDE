@@ -12,6 +12,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { MoneyInput } from '../finance/_ui';
 import { REQUEST_TONE, query, sar, usePrcMeta, type PrcRequestFull, type PrcRequestRow } from './_data';
 import { Attachments, EventList, FilesInput, ItemsList, PriorityBadge, Row, type Picked } from './_ui';
+import { OrderSummaryCard } from './SupplyPages';
 
 const LIMIT = 20;
 
@@ -505,6 +506,7 @@ export function PurchaseRequestPage() {
               </p>
             )}
           </Card>
+          {r.order && <OrderSummaryCard order={r.order} />}
           <Card title={t('prc.form.sectionItems')}>
             <ItemsList items={r.items} />
           </Card>

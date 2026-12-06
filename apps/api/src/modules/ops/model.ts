@@ -214,6 +214,8 @@ const movementSchema = new Schema(
     condition: String,
     reason: String,
     supplier: { partyId: { type: oid }, name: String, documentAttachmentId: { type: oid } },
+    /** P3 [DECISIONS §31 Q18]: the purchase order the containers arrived on (Procurement's `PO-…`). */
+    purchaseOrder: { orderId: { type: oid }, number: String },
     byUserId: { type: oid },
     byName: String,
     at: { type: Date, default: () => new Date() },

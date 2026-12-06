@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import { Types, type ClientSession } from 'mongoose';
 import {
   FIN_PROJECT_REF_TYPE_AR,
   PRC_PRIORITY_AR,
@@ -35,6 +35,7 @@ import { PRC_REQUEST_WORKFLOW } from './workflows';
 import { activeQuotes, comparisonOf, quotePeopleOf, recommendationOf } from './share';
 import { PrcQuote } from './quotes.model';
 import { resolveSuppliers, partyNames } from './resolve';
+import { cancelOrderOf, orderSummaryOf } from './supply.share';
 
 /**
  * «طلب الشراء» from the department's side [PRC §2, §9; EP §9.1; docs/PRC_PLAN.md §3.1, §4.1, §5; DECISIONS §31 Q2–Q4].
@@ -44,7 +45,9 @@ import { resolveSuppliers, partyNames } from './resolve';
 type Doc = PrcRequestDoc & { _id: Types.ObjectId; createdAt: Date; updatedAt: Date };
 const STATE_AR = PRC_REQUEST_STATE_AR;
 /** Procurement's steps on its own request (the port's actions); the rest are the department's. */
-export const PRC_REQUEST_PROCUREMENT_ACTIONS = ['take', 'ask_department', 'procurement_reject', 'send_to_finance', 'resubmit'] as const;
+export const PRC_REQUEST_PROCUREMENT_ACTIONS = ['take', 'ask_department', 'procurement_reject', 'send_to_finance', 'resubmit', 'cancel'] as const;
+/** P3: the order's steps on the request — taken by the order service, never from the inbox. */
+export const PRC_SUPPLY_STEPS = ['issue_order', 'start_supply', 'receive_partial', 'receive_full'] as const;
 /** Finance's steps on the request (P2), reached through Finance's inbox and the port `prc_request`. */
 export const PRC_FINANCE_ACTIONS = ['finance_return', 'finance_approve', 'finance_reject'] as const;
 const EVENT: Record<string, string> = {
@@ -224,6 +227,8 @@ async function fullOf(ctx: Ctx, r: PrcReach, d: Doc) {
         }
       : null,
     comparison: d.state === 'draft' || d.state === 'new' ? [] : await comparisonOf('prc_request', String(d._id), d.finance?.approvedQuoteId ? String(d.finance.approvedQuoteId) : null),
+    // P3 [PRC §5, §9]: the department follows the order and confirms its receipts on the order's page.
+    order: await orderSummaryOf('prc_request', String(d._id)),
     missing: d.state === 'draft' ? await missingForSend(d) : [],
     actions,
     can: { edit: editable, delete: d.state === 'draft' && (s === 'manager' || String(d.requesterUserId) === r.userId) },
@@ -362,13 +367,15 @@ async function move(
   r: PrcReach,
   d: Doc,
   code: string,
-  opts: { reason?: string; note?: string; set?: Record<string, unknown>; addToSet?: Record<string, unknown>; attachments?: string[]; grant?: string[] },
+  opts: { reason?: string; note?: string; set?: Record<string, unknown>; addToSet?: Record<string, unknown>; attachments?: string[]; grant?: string[]; inTx?: boolean; session?: ClientSession },
 ) {
   const def = await getWorkflow(PRC_REQUEST_WORKFLOW);
   const rel = [...relationsFor(r, d), ...(opts.grant ?? [])];
   const now = new Date();
   let to = d.state as PrcRequestState;
-  await withTransaction(async (session) => {
+  // P3: the order's steps run inside the order's own transaction.
+  const run = <T>(fn: (s: ClientSession | undefined) => Promise<T>) => (opts.inTx ? fn(opts.session) : withTransaction(fn));
+  await run(async (session) => {
     if (opts.attachments?.length) await claimAttachments(opts.attachments, 'prc_request', String(d._id), req.auth.user._id, session);
     const res = await applyTransition({
       def,
@@ -474,7 +481,37 @@ export async function procurementStep(req: AuthedRequest, id: string, input: Prc
     case 'resubmit':
       await handOver(req, r, d, input);
       break;
+    // P3: before anything arrives the Procurement manager cancels the request and its order, with a reason.
+    case 'cancel':
+      await withTransaction(async (session) => {
+        await cancelOrderOf(req, 'prc_request', id, input.reason?.trim() ?? '', session);
+        await move(req, r, d, 'cancel', { reason: input.reason, session, inTx: true });
+      });
+      await notify({ userIds: others(await departmentSide(d)), type: 'procurement.request.cancelled', bodyAr: bodyOf(d, input.reason?.trim()), link: linkOf(d), data: { requestId: id } });
+      break;
   }
+}
+
+/** P3: the order moves the request through the supply states (the order's service checked who may). */
+export async function supplyStep(req: AuthedRequest, id: string, code: (typeof PRC_SUPPLY_STEPS)[number], session?: ClientSession) {
+  const r = await prcReach(req);
+  const d = (await PrcRequest.findOne({ _id: id, deletedAt: null }).session(session ?? null).lean()) as unknown as Doc | null;
+  if (!d) throw notFound();
+  const def = await getWorkflow(PRC_REQUEST_WORKFLOW);
+  if (!def.transitions.some((t) => t.code === code && t.from.includes(d.state))) return;
+  await move(req, r, d, code, { grant: ['procurement_staff', 'procurement_manager'], session, inTx: true });
+}
+/** P3: Finance's approval on the request — the order's supplier, amount and quote. */
+export async function requestApproval(id: string) {
+  const d = await PrcRequest.findById(id).select('state finance').lean();
+  const approved = d?.finance?.decision === 'approved' && ['approved', 'awaiting_supply', 'in_supply', 'partially_received', 'received'].includes(d.state);
+  return {
+    approved: !!approved,
+    partyId: d?.finance?.partyId ? String(d.finance.partyId) : null,
+    supplierName: d?.finance?.supplierName ?? '',
+    amountHalalas: d?.finance?.approvedHalalas ?? null,
+    quoteId: d?.finance?.approvedQuoteId ? String(d.finance.approvedQuoteId) : null,
+  };
 }
 
 /**

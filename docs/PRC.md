@@ -26,6 +26,8 @@ Sample logins (password `Sample12345!`, sample data only; **every item, need, su
 | `abdulaziz@eayni.local` | مدير المالية | `finance_manager` | P2: approves or rejects purchase requests in «وارد المالية»; adds supplier parties |
 | `shahad@eayni.local` | محاسب | `finance_staff` | P2: returns a purchase request to Procurement; marks «طلب إضافة مورد» as added |
 
+P3 adds no login: `fahad@eayni.local` (Operations' desk — `ops_staff`) receives the ordered containers in «سجل الحاويات»; khalid and sultan confirm their receipts; abdulaziz and shahad read every order and are told of each receipt and return.
+
 ## Walk — P1 (about 15 minutes)
 
 The seed leaves Operations, Sales and Marketing requests in every P1 state: two «مسودة» (fahad's air conditioner waiting for khalid; hind's exhibition stands), two «جديد» (khalid's urgent tool kits; his sorting bags, past their need date), one «قيد المراجعة» (sultan's printer supplies, taken by talal), one «يحتاج استكمال بيانات» (khalid's forklift repair — Procurement asks for the fault report), one «مرفوض» (hind's camera — nasser's reason) and one «ملغي» (sultan's carpet cleaning, withdrawn). The Sales container sale and the Marketing tickets the earlier seeds sent to Procurement are in the same inbox under their own numbers.
@@ -63,6 +65,22 @@ The seed adds (once, on a database seeded with P1): three invented suppliers add
 26. **Suppliers** — talal → «الموردون»: the supplier parties with what they supply, contacts and quotes count; a supplier's page shows its identity (never bank data), Procurement's profile (what it supplies, contacts, delivery and payment notes — talal edits, abdullah and Finance read) and its quotes on every file. [PRC §3 البيانات; plan §3.8]
 27. **Marketing and Sales on the same store** — a Marketing ticket: its old quotes are adopted once with their own ids; a quote added on Procurement's page is listed on Marketing's page too, and «تحويل إلى المالية» sends the recommended one. The Sales request: its quote files from before become quotes «بلا قيمة»; once a quote with its value is recommended, «تحويل إلى المالية للاعتماد» fills the supplier and its file on the Sales record and Finance reads the amount. [Q23; MKT §10.2; SAL §6.1]
 
+## Walk — P3 (about 15 minutes)
+
+The seed adds (once, while no purchase order exists), each approved by abdulaziz and ordered by nasser: khalid's sorting bags «بانتظار التوريد» (the order sent by e-mail); sultan's hand trolleys «قيد التوريد»; khalid's load straps «قيد التوريد» past their day («متأخر»); khalid's work gloves «استلام جزئي» (30 of 50, two refused at the door, confirmed by khalid); sultan's A4 paper «تم الاستلام» and confirmed; khalid's screwdrivers received and three returned as defective (back to «استلام جزئي»); sultan's toner amended to a second version; khalid's humidity meter cancelled by nasser before anything arrived; khalid's containers and locks — the locks received, the containers waiting for Operations. P2's truck-scale maintenance stays «معتمد», ready for an order.
+
+28. **Issue an order** — nasser → «وارد المشتريات» → khalid's truck-scale maintenance: «أمر الشراء» → «إصدار أمر الشراء». The form starts from Finance's approval: the supplier party, «المبلغ المعتمد من المالية» and the request's lines; nasser prices the lines, the VAT rate (15%), «تاريخ التوريد المتوقع», «مكان التسليم», «شروط الدفع». Above the approved figure it is refused; talal, khalid, Finance and abdullah have no button; an unregistered supplier gets no order (Q8). The order opens: `PO-YYYY-#####`, «النسخة 1», the request's number as «مرجع الطلب». khalid is told. [PRC §5; Q9]
+29. **The document and the send** — «مستند أمر الشراء» opens the printable order (no bank data). talal → «تسجيل إرسال الأمر» (channel, to whom): logged per version as **«أُرسلت خارج النظام»**. [Q10]
+30. **«متابعة التوريد والاستلام»** — talal → `/procurement/supply`: «مفتوحة», «بانتظار التوريد», «قيد التوريد», «استلام جزئي», **«متأخر»** (khalid's load straps — computed from the expected day, the state shown under it), «تم الاستلام», «ملغي», with counts, the supplier, total, expected day and the received percentage. khalid has no such page: he follows his order on his request. [PRC §10.4; §5 حالات التوريد]
+31. **Receive** — talal → khalid's work gloves → «تسجيل استلام»: per line «الكمية المستلمة» and «منها مرفوض» (refused at the door), «تاريخ الاستلام الفعلي» (not in the future), «محضر الاستلام أو فاتورة المورد» (required), photos, «ملاحظات أو نواقص». More than the order asks is refused (the tolerance is empty). The order and the request become «تم الاستلام» when every line is in; abdulaziz, shahad and khalid are told. Rows are never edited or deleted. [PRC §5 البيانات; Q11]
+32. **Confirm** — khalid → his request → the order → «تأكيد الاستلام» on talal's receipt. talal (who recorded it) cannot; once confirmed it is not confirmed again. fahad, khalid's delegate, may confirm too. [Q11; plan §5.3 rule 4]
+33. **Return** — talal → sultan's A4 paper → «إرجاع إلى المورد»: the reason (معيب، غير مطابق، زائد، أخرى with its note), the quantities (not more than accepted), «مستند الإرجاع». The order goes back to «استلام جزئي» and Finance is told (khalid's screwdrivers show the result). [Q12]
+34. **Amend** — nasser → sultan's toner shows «النسخة 2» with its reason under «نسخ الأمر». On another open order, «تعديل أمر الشراء»: a quantity below what arrived, removing a line that received something, or a total above Finance's figure («يلزم اعتماد جديد من المالية») are refused; lowering to what arrived finishes the order. [Q9]
+35. **Cancel** — nasser → «وارد المشتريات» → an ordered request before anything arrived → «إلغاء الطلب» with its reason: the request and its order «ملغي»; khalid is told. After a receipt it is refused. khalid's humidity meter shows the result.
+36. **Containers into the Operations registry** — fahad → «سجل الحاويات» → «استلام من مورد» → «أمر الشراء»: khalid's containers line (the supplier is the order's, the type the line's). More than remains is refused and nothing is written; the right count creates the containers and their movements with the order's number and records the receipt «سجّلته التشغيل» on the order — one transaction. talal is told. Without an order the desk still receives as before (O3). Sales' container sale never orders into the registry: its containers go to the customer. [OPS §2.1, §4; Q18]
+37. **Sales and Marketing follow the order** — a Sales container sale approved by Finance («بدأ التنفيذ»): «قيد التوريد» makes it «قيد المعالجة», the full receipt «تم الإنجاز» with the receipt document as «نموذج الاستلام» and its day as «تاريخ التسليم». A Marketing ticket: the order «قيد التنفيذ», supply «قيد المعالجة», the full receipt «تم التسليم لقسم التسويق»; hind confirms on her ticket, as today. [SAL §6.1 المرحلة الرابعة; MKT §10.2]
+38. **Settings** — nasser → «إعدادات المشتريات» → «التوريد والاستلام»: «أيام التنبيه قبل موعد التوريد», «أيام التنبيه قبل انتهاء صلاحية العرض», «هامش الاستلام الزائد %» — empty, «مؤقت حتى اعتماد المالك»; «يسجل المشتري استلام أمره» on («مؤقت»): turned off, talal cannot record the receipt of an order on a file he buys, salem can. «متأخر» needs no value. [Q17, Q19]
+
 ## Shared files touched by P1 (and why)
 
 | File | Why |
@@ -96,3 +114,20 @@ The seed adds (once, on a database seeded with P1): three invented suppliers add
 | `apps/api/src/modules/sales/requests.service.ts`, `financePort.ts`, `prcPort.ts` | the recommended quote's total is the amount Finance reads and the matrix uses; a file the request already holds is not claimed again; the hand-over fills the supplier and its file from the recommendation; old quote files are adopted without an amount |
 | `apps/api/src/seed.test.ts` | the P2 states on a fresh database, idempotent |
 | `apps/web/src/router.tsx`, `shared/layout/AppShell.tsx`, `pages/NotificationsPage.tsx`, `locales/ar/common.json` | the P2 routes, the menu items (suppliers also for Finance), the new notification types, the Arabic labels (with «طلب شراء» among Finance's source types) |
+
+## Shared files touched by P3 (and why)
+
+| File | Why |
+|---|---|
+| `packages/shared/src/schemas/procurementOrders.ts` (new), `index.ts` | the order, receipt and return inputs, supply states and views, return reasons, the Operations order reference |
+| `packages/shared/src/schemas/procurement.ts` | the P3 event labels on the Procurement log |
+| `packages/shared/src/numbering.ts` | `purchaseOrder` → `PO-YYYY-#####` |
+| `packages/shared/src/notifications.ts` | eight types: request cancelled, order issued, delivery due soon, delivery late, receipt recorded, receipt confirmed, goods returned, quote expiring |
+| `packages/shared/src/settings.ts` | `procurement.deliveryAlertDays`, `procurement.quoteExpiryAlertDays`, `procurement.receiptTolerancePercent` (empty) and `procurement.buyerMayReceive` (on) — all «مؤقت حتى اعتماد المالك» (Q17, Q19) |
+| `packages/shared/src/schemas/ops.ts`, `apps/api/src/modules/ops/model.ts`, `containers.service.ts`, `routes.ts` | «استلام من مورد» may name a purchase-order line: the containers' movements carry the order, Procurement's receipt is written in the same transaction, and the desk lists the open container lines (Q18) |
+| `apps/api/src/modules/finance/share.ts` | `approvedFigure` — the amount Finance approved on a source, read by the Sales hooks |
+| `apps/api/src/modules/sales/prcPort.ts` | the supply hooks: «قيد المعالجة» and «تم الإنجاز» with the receipt document and day, through Sales' own transitions |
+| `apps/api/src/modules/marketing/prcPort.ts` | the supply hooks: «قيد التنفيذ», «قيد المعالجة», «تم التسليم» through Marketing's own actions |
+| `apps/api/src/seed.test.ts` | the P3 states on a fresh database, idempotent |
+| `apps/web/src/router.tsx`, `shared/layout/AppShell.tsx`, `pages/NotificationsPage.tsx`, `locales/ar/common.json` | `/procurement/supply`, `/procurement/orders/:id`, the menu item, the new notification types, the Arabic labels |
+| `apps/web/src/pages/ops/ContainersPages.tsx` | the desk's «استلام من مورد» offers the order's container lines |

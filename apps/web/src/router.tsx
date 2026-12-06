@@ -150,6 +150,7 @@ import { PrcCasePage, PrcInboxPage } from './pages/procurement/InboxPages';
 import { PrcSettingsPage } from './pages/procurement/SettingsPage';
 import { PrcSupplierPage, PrcSupplierRequestsPage, PrcSuppliersPage } from './pages/procurement/SuppliersPages';
 import { PrcToFinancePage } from './pages/procurement/ToFinancePage';
+import { PrcOrderPage, PrcSupplyPage } from './pages/procurement/SupplyPages';
 
 export const router = createBrowserRouter([
   {
@@ -363,6 +364,9 @@ export const router = createBrowserRouter([
               { path: '/procurement/suppliers', element: <PrcSuppliersPage /> },
               { path: '/procurement/suppliers/:id', element: <PrcSupplierPage /> },
               { path: '/procurement/supplier-requests', element: <PrcSupplierRequestsPage /> },
+              // P3 [PRC §5, §10.4]: supply follow-up and the order page (also opened by the requesting side).
+              { path: '/procurement/supply', element: <PrcSupplyPage /> },
+              { path: '/procurement/orders/:id', element: <PrcOrderPage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

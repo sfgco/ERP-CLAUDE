@@ -341,6 +341,7 @@ export function AppShell() {
     { to: '/procurement/requests', label: t('nav.prcInbox'), icon: Inbox, show: !!prcMeta.data?.reader },
     { to: '/purchase-requests', label: t('nav.prcRequests'), icon: ShoppingCart, show: !!prcMeta.data?.canRaise || !!prcMeta.data?.reader },
     { to: '/procurement/to-finance', label: t('nav.prcToFinance'), icon: Send, show: !!prcMeta.data?.reader },
+    { to: '/procurement/supply', label: t('nav.prcSupply'), icon: Truck, show: !!prcMeta.data?.reader },
     // Finance reads the suppliers as Procurement sees them and decides «طلب إضافة مورد» (Q8).
     { to: '/procurement/suppliers', label: t('nav.prcSuppliers'), icon: Building2, show: !!prcMeta.data?.reader || isFinance },
     { to: '/procurement/supplier-requests', label: t('nav.prcSupplierRequests'), icon: UserPlus, show: !!prcMeta.data?.reader || isFinance },

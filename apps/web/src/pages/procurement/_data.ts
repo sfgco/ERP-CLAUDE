@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { PrcActionDescriptor, PrcPhase, PrcPriority, PrcRequestState, PrcRequestType, PrcSourceType } from '@eayni/shared';
+import type { PrcActionDescriptor, PrcPhase, PrcPriority, PrcRequestState, PrcRequestType, PrcSourceType, PrcSupplyState } from '@eayni/shared';
 import { get } from '@/lib/api';
 
 /** Shapes the Procurement API answers with [PRC §2–§4, §9, §10.1]; the server decides what each role receives. */
@@ -63,6 +63,8 @@ export interface PrcRequestFull extends PrcRequestRow {
   attachmentIds: string[];
   projectRef: { type: string; typeAr: string; id: string; label: string } | null;
   notes: string;
+  /** P3: the order of the request, once issued (the department confirms receipts on its page). */
+  order?: PrcOrderCard | null;
   completion: { askedBy: 'procurement' | 'finance'; reason: string; askedByName: string; askedAt: string | null; answeredAt: string | null; answerNote: string } | null;
   rejection: { reason: string; byName: string; at: string } | null;
   withdrawal: { reason: string; byName: string; at: string } | null;
@@ -111,12 +113,23 @@ export interface PrcCaseFull extends PrcCaseCard {
   actions: PrcActionDescriptor[];
   /** P2: the recommended quote of the file (the quotes themselves come from `…/quotes`). */
   recommendation: { quoteId: string; supplierName: string; totalHalalas: number | null; proposed: boolean; reason: string; justification: string } | null;
-  can: { edit: boolean; assign: boolean; takeOver: boolean; act: boolean; quotes: boolean };
+  can: { edit: boolean; assign: boolean; takeOver: boolean; act: boolean; quotes: boolean; issueOrder: boolean };
+  /** P3: the file's purchase order, once issued. */
+  order: PrcOrderCard | null;
   events: PrcLogRow[];
 }
 
 export interface PrcSettingRow {
-  key: 'procurement.requestTypes' | 'procurement.units' | 'procurement.stageTargetDays' | 'procurement.quoteRules' | 'procurement.directPurchaseCeilingHalalas';
+  key:
+    | 'procurement.requestTypes'
+    | 'procurement.units'
+    | 'procurement.stageTargetDays'
+    | 'procurement.quoteRules'
+    | 'procurement.directPurchaseCeilingHalalas'
+    | 'procurement.deliveryAlertDays'
+    | 'procurement.quoteExpiryAlertDays'
+    | 'procurement.receiptTolerancePercent'
+    | 'procurement.buyerMayReceive';
   labelAr: string;
   descriptionAr: string;
   value: unknown;
@@ -272,3 +285,95 @@ export interface PrcToFinanceRow extends PrcCaseCard {
   financeDecision: 'approved' | 'rejected' | null;
   recommendation: { supplierName: string; totalHalalas: number | null; proposed: boolean; justification: string } | null;
 }
+
+// ---- P3: purchase orders, supply and receipts [PRC §5, §10.4] ---------------------------------------------------
+export interface PrcOrderCard {
+  _id: string;
+  number: string;
+  version: number;
+  sourceType: PrcSourceType;
+  sourceId: string;
+  sourceNumber: string;
+  sourceAr: string;
+  title: string;
+  supplierName: string;
+  totalHalalas: number;
+  expectedDeliveryDate: string;
+  supplyState: PrcSupplyState;
+  stateAr: string;
+  late: boolean;
+  displayAr: string;
+  receivedPercent: number;
+  buyerName: string;
+  issuedAt: string;
+  link: string;
+}
+export interface PrcOrderLineView {
+  _id: string;
+  description: string;
+  quantity: number;
+  unit: string;
+  unitPriceHalalas: number;
+  netHalalas: number;
+  registryType: string | null;
+  received: number;
+  accepted: number;
+  rejected: number;
+  returned: number;
+  net: number;
+  remaining: number;
+}
+export interface PrcReceiptView {
+  _id: string;
+  kind: 'receipt' | 'return';
+  seq: number;
+  day: string;
+  via: 'procurement' | 'operations';
+  reasonAr: string;
+  reasonNote: string;
+  lines: { lineId: string; description: string; unit: string; received: number; accepted: number; rejected: number; returned: number }[];
+  documentAttachmentIds: string[];
+  photoIds: string[];
+  notes: string;
+  recordedByName: string;
+  at: string;
+  confirmation: { byName: string; note: string; at: string } | null;
+  canConfirm: boolean;
+}
+export interface PrcOrderFull extends PrcOrderCard {
+  supplier: { partyId: string; legalNameAr: string; crNumber: string; vatNumber: string; nationalAddress: string };
+  approvedHalalas: number;
+  vatRatePercent: number;
+  netHalalas: number;
+  vatHalalas: number;
+  deliveryPlace: string;
+  paymentTerms: string;
+  notes: string;
+  issuedByName: string;
+  cancelReason: string | null;
+  lines: PrcOrderLineView[];
+  receipts: PrcReceiptView[];
+  versions: { version: number; totalHalalas: number; expectedDeliveryDate: string; reason: string; byName: string; at: string }[];
+  sends: { version: number; channelAr: string; to: string; note: string; byName: string; at: string }[];
+  confirmsOnSource: boolean;
+  sourceLink: string;
+  can: { send: boolean; start: boolean; receive: boolean; receiveBlockedReason: string | null; returnGoods: boolean; amend: boolean };
+}
+export interface PrcOrderDraft {
+  approved: boolean;
+  partyId: string | null;
+  supplierName: string;
+  amountHalalas: number | null;
+  registryAllowed: boolean;
+  containerTypes: string[];
+  lines: { description: string; quantity: number; unit: string }[];
+  order: { _id: string; number: string } | null;
+  can: boolean;
+}
+export const SUPPLY_TONE: Record<PrcSupplyState, 'slate' | 'green' | 'red' | 'amber' | 'blue' | 'brand'> = {
+  awaiting_supply: 'amber',
+  in_supply: 'blue',
+  partially_received: 'brand',
+  received: 'green',
+  cancelled: 'slate',
+};

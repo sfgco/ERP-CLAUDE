@@ -30,6 +30,7 @@ import { withTransaction } from '../../db';
 import { OID, opsReach } from './access';
 import { OpsContainer, OpsContainerMovement, OpsJob, OpsTeam, OpsVisit } from './model';
 import { opsDeskUserIds } from './people';
+import { afterRegistryReceipt, openRegistryOrders, recordRegistryReceipt, registryLine } from '../procurement/orders.service';
 
 /**
  * Containers [OPS §2.3 أولاً، ثانياً، خامساً; DECISIONS §28 Q3, Q9]: the registry, QR codes, append-only movements, the
@@ -184,13 +185,13 @@ export async function labels(req: AuthedRequest, ids: string[]) {
 // ------------------------------------------------------------------------------------------------
 // Adding containers: one by one, the starting stock, from a supplier (the manager / the desk)
 // ------------------------------------------------------------------------------------------------
-async function insertContainer(req: AuthedRequest, input: CreateOpsContainerInput, kind: 'opening' | 'received_supplier', session: ClientSession | undefined, supplier?: { partyId?: string; name?: string; documentAttachmentId?: string }, reason?: string) {
+async function insertContainer(req: AuthedRequest, input: CreateOpsContainerInput, kind: 'opening' | 'received_supplier', session: ClientSession | undefined, supplier?: { partyId?: string; name?: string; documentAttachmentId?: string; purchaseOrder?: { orderId: unknown; number: string } }, reason?: string) {
   const number = (input.number ?? (await nextContainerNumber(session))).toUpperCase();
   if (await OpsContainer.exists({ number }).session(session ?? null)) throw conflict(`رقم الحاوية ${number} مسجل من قبل`);
   const location = await resolvePlace(input);
   const [c] = await OpsContainer.create([{ number, qrToken: token(), typeLabel: input.typeLabel, size: input.size, capacity: input.capacity, status: input.status, location, photoIds: input.photoIds, conditionNote: input.conditionNote }], { session });
   if (input.photoIds.length) await claimAttachments(input.photoIds, 'ops_container', String(c._id), req.auth.user._id, session);
-  await OpsContainerMovement.create([{ containerId: c._id, kind, toStatus: input.status, to: location, condition: input.conditionNote, reason, ...(supplier ? { supplier: { partyId: supplier.partyId, name: supplier.name, documentAttachmentId: supplier.documentAttachmentId } } : {}), byUserId: req.auth.user._id, byName: req.auth.user.displayNameAr }], { session });
+  await OpsContainerMovement.create([{ containerId: c._id, kind, toStatus: input.status, to: location, condition: input.conditionNote, reason, ...(supplier ? { supplier: { partyId: supplier.partyId, name: supplier.name, documentAttachmentId: supplier.documentAttachmentId } } : {}), ...(supplier?.purchaseOrder ? { purchaseOrder: supplier.purchaseOrder } : {}), byUserId: req.auth.user._id, byName: req.auth.user.displayNameAr }], { session });
   return c;
 }
 export async function createContainer(req: AuthedRequest, input: CreateOpsContainerInput) {
@@ -217,21 +218,43 @@ export async function updateContainer(req: AuthedRequest, id: string, input: Upd
   return getContainer(req, id);
 }
 
-/** «استلام الحاويات والمعدات من الموردين وتحديث المخزون» [OPS §2.1, §4; Q9] — the desk, until Procurement exists. */
+/**
+ * «استلام الحاويات والمعدات من الموردين وتحديث المخزون» [OPS §2.1, §4; Q9] — the desk. P3 [DECISIONS §31 Q18]: the
+ * receipt may name a purchase-order line of Procurement; then the supplier is the order's, the type is the line's, and
+ * Procurement's «محضر الاستلام» is written in the same transaction as the containers and movements (they roll back
+ * together). A receipt with no order stays as it was in O3.
+ */
 export async function receiveFromSupplier(req: AuthedRequest, input: OpsSupplierReceiptInput) {
   if (!(await opsReach(req)).desk) throw forbidden('استلام الحاويات من الموردين لموظفي التشغيل');
   await assertType(input.typeLabel);
+  let supplier: { partyId?: string; name?: string; documentAttachmentId?: string; purchaseOrder?: { orderId: unknown; number: string } } = { partyId: input.supplierPartyId, name: input.supplierName, documentAttachmentId: input.documentAttachmentId };
+  if (input.order) {
+    const { order, line } = await registryLine(input.order);
+    if (line.registryType !== input.typeLabel) throw badRequest('نوع الحاوية غير نوع بند أمر الشراء', [{ path: 'typeLabel', message: `نوع البند: ${line.registryType}` }]);
+    supplier = { partyId: String(order.partyId), name: order.supplier?.legalNameAr ?? '', documentAttachmentId: input.documentAttachmentId, purchaseOrder: { orderId: order._id, number: order.number } };
+  }
+  // Set inside the transaction (a holder, so the type survives the closure).
+  const registry: { v: Awaited<ReturnType<typeof recordRegistryReceipt>> | null } = { v: null };
   const created = await withTransaction(async (session) => {
     await claimAttachments([input.documentAttachmentId], 'ops_stock_receipt', String(req.auth.user._id), req.auth.user._id, session);
     const out = [];
     for (let i = 0; i < input.count; i++)
-      out.push(await insertContainer(req, { number: input.numbers?.[i], typeLabel: input.typeLabel, size: input.size, capacity: input.capacity, siteId: input.siteId, region: input.region, city: input.city, address: input.address, lat: input.lat, lng: input.lng, status: 'available', conditionNote: input.notes, photoIds: [] }, 'received_supplier', session, { partyId: input.supplierPartyId, name: input.supplierName, documentAttachmentId: input.documentAttachmentId }, `استلام ${input.receivedAt}`));
-    await recordAudit(actorFrom(req), { action: 'create', resource: 'ops.containers', resourceId: 'supplier_receipt', after: { supplier: input.supplierName ?? input.supplierPartyId, count: input.count, typeLabel: input.typeLabel, numbers: out.map((c) => c.number) } }, session);
+      out.push(await insertContainer(req, { number: input.numbers?.[i], typeLabel: input.typeLabel, size: input.size, capacity: input.capacity, siteId: input.siteId, region: input.region, city: input.city, address: input.address, lat: input.lat, lng: input.lng, status: 'available', conditionNote: input.notes, photoIds: [] }, 'received_supplier', session, supplier, `استلام ${input.receivedAt}`));
+    // Procurement's receipt comes last: a count above what the order still awaits undoes the containers too.
+    if (input.order) registry.v = await recordRegistryReceipt(req, input.order, { count: input.count, receivedAt: input.receivedAt, documentAttachmentId: input.documentAttachmentId, containerIds: out.map((c) => c._id), notes: input.notes }, session);
+    await recordAudit(actorFrom(req), { action: 'create', resource: 'ops.containers', resourceId: 'supplier_receipt', after: { supplier: supplier.name ?? supplier.partyId, count: input.count, typeLabel: input.typeLabel, numbers: out.map((c) => c.number), purchaseOrder: supplier.purchaseOrder?.number } }, session);
     // Procurement takes this over when its module exists (Q9): the event says what was received and from whom.
-    await publish({ type: 'ops.stock.received', aggregateType: 'ops_container', aggregateId: String(out[0]._id), actorUserId: String(req.auth.user._id), payload: { supplierPartyId: input.supplierPartyId ?? null, supplierName: input.supplierName ?? null, typeLabel: input.typeLabel, count: input.count, numbers: out.map((c) => c.number), receivedAt: input.receivedAt } }, session);
+    await publish({ type: 'ops.stock.received', aggregateType: 'ops_container', aggregateId: String(out[0]._id), actorUserId: String(req.auth.user._id), payload: { supplierPartyId: supplier.partyId ?? null, supplierName: supplier.name ?? null, typeLabel: input.typeLabel, count: input.count, numbers: out.map((c) => c.number), receivedAt: input.receivedAt, purchaseOrderId: supplier.purchaseOrder ? String(supplier.purchaseOrder.orderId) : null } }, session);
     return out;
   });
+  if (registry.v) await afterRegistryReceipt(req, registry.v.order, registry.v.row, registry.v.later);
   return { numbers: created.map((c) => c.number), items: await containerCards(created.map((c) => c.toObject())) };
+}
+
+/** P3 [DECISIONS §31 Q18]: the desk picks the purchase-order line the containers arrive on. */
+export async function registryOrders(req: AuthedRequest) {
+  if (!(await opsReach(req)).desk) throw forbidden('استلام الحاويات من الموردين لموظفي التشغيل');
+  return { items: await openRegistryOrders() };
 }
 
 const IMPORT_COLUMNS = ['الرقم', 'النوع', 'المقاس', 'السعة', 'وحدة السعة', 'المنطقة', 'المدينة', 'العنوان', 'الحالة', 'ملاحظات الحالة'];

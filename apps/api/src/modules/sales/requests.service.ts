@@ -49,6 +49,7 @@ import { User, type UserDoc } from '../../core/auth/model';
 import { withTransaction } from '../../db';
 import { assertFinanceStep } from '../finance/authority';
 import { quotePeopleOf, recommendationOf } from '../procurement/share';
+import { cancelOrderOf } from '../procurement/supply.share';
 import {
   assertSalesTarget,
   canAccessCustomer,
@@ -771,6 +772,8 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
     for (const k of ['transferProofAttachmentId', 'receiptFormAttachmentId'] as const)
       if (typeof payload[k] === 'string')
         await claimAttachments([payload[k] as string], 'sales_request', id, req.auth.user._id, session);
+    // P3 [PRC §5]: «تم الإلغاء» or «تم الرفض» cancels Procurement's purchase order with it — refused once anything arrived.
+    if (code === 'execution_cancel' || code === 'execution_reject') await cancelOrderOf(req, 'sales_request', id, input.reason?.trim() ?? '', session);
     if (input.attachmentIds.length) push.attachmentIds = { $each: input.attachmentIds };
     let doc: RequestDoc | null = null;
     const result = await applyTransition({

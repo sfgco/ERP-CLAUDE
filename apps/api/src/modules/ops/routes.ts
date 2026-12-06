@@ -92,6 +92,8 @@ r.get('/containers', ...authed, validate(listOpsContainersQuerySchema, 'query'),
 r.post('/containers', ...authed, validate(createOpsContainerSchema), json((req) => containers.createContainer(req, req.body), 201));
 r.post('/containers/move', ...authed, validate(opsContainerMoveSchema), json((req) => containers.moveContainers(req, req.body)));
 r.post('/containers/receive', ...authed, validate(opsSupplierReceiptSchema), json((req) => containers.receiveFromSupplier(req, req.body), 201));
+// P3 [DECISIONS §31 Q18]: Procurement's open orders with containers still to receive — the order picker of the desk.
+r.get('/containers/receive/orders', ...authed, json((req) => containers.registryOrders(req)));
 r.post('/containers/import', ...authed, validate(z.object({ fileBase64: z.string().min(10).max(2_000_000), dryRun: z.boolean().default(true) }).strict()), json((req) => containers.importContainers(req, req.body)));
 r.get(
   '/containers/import/template',
