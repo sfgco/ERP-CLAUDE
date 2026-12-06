@@ -13,6 +13,9 @@ export const IT_STAFF_GRANTS: PermissionGrant[] = [
   { resource: 'it.support', actions: ['view', 'edit'], scope: 'all' },
   { resource: 'it.settings', actions: ['view'], scope: 'all' },
   { resource: 'it.assets', actions: ['view', 'edit'], scope: 'all' },
+  // it3: systems and outages are recorded by staff; contracts are read (the IT manager records them).
+  { resource: 'it.systems', actions: ['view', 'edit'], scope: 'all' },
+  { resource: 'it.contracts', actions: ['view'], scope: 'all' },
 ];
 
 export const IT_ROLES: RoleDefinition[] = [
@@ -26,6 +29,8 @@ export const IT_ROLES: RoleDefinition[] = [
       { resource: 'it.support', actions: ['view', 'edit', 'approve'], scope: 'all' },
       { resource: 'it.settings', actions: ['view', 'edit'], scope: 'all' },
       { resource: 'it.assets', actions: ['view', 'edit'], scope: 'all' },
+      { resource: 'it.systems', actions: ['view', 'edit'], scope: 'all' },
+      { resource: 'it.contracts', actions: ['view', 'edit'], scope: 'all' },
     ],
     fieldRules: [],
   },
@@ -36,4 +41,6 @@ export const IT_EXECUTIVE_GRANTS: PermissionGrant[] = [
   { resource: 'it.support', actions: ['view'], scope: 'all' },
   { resource: 'it.settings', actions: ['view'], scope: 'all' },
   { resource: 'it.assets', actions: ['view'], scope: 'all' },
+  { resource: 'it.systems', actions: ['view'], scope: 'all' },
+  { resource: 'it.contracts', actions: ['view'], scope: 'all' },
 ];

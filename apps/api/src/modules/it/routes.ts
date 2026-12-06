@@ -11,6 +11,19 @@ import {
   itRegisterFromReceiptSchema,
   itSubscriptionInputSchema,
   itSupportListQuerySchema,
+  itContractInputSchema,
+  itContractListQuerySchema,
+  itContractMarkSchema,
+  itContractRatingSchema,
+  itContractRenewSchema,
+  itContractUpdateSchema,
+  itOutageEndSchema,
+  itOutageInputSchema,
+  itOutageListQuerySchema,
+  itOutageNoteSchema,
+  itSystemInputSchema,
+  itSystemReleaseSchema,
+  itSystemUpdateSchema,
 } from '@eayni/shared';
 import { z } from 'zod';
 import { asyncHandler } from '../../core/http/async';
@@ -19,6 +32,7 @@ import type { AuthedRequest } from '../../core/http/context';
 import { requireAuth } from '../../core/auth/middleware';
 import * as svc from './service';
 import * as assets from './assets.service';
+import * as infra from './infra.service';
 
 /**
  * IT API [IT §7], mounted at `/api/v1/it` (beside HR's `/it/offboarding`, kept as it is). Who may call a route is
@@ -81,3 +95,32 @@ r.post('/assets/:id/maintenance', ...authed, staff, validate(itMaintenanceInputS
 r.get('/subscriptions', ...authed, reader, json((req) => assets.listSubscriptions(req)));
 r.post('/subscriptions', ...authed, staff, validate(itSubscriptionInputSchema), json((req) => assets.createSubscription(req, req.body), 201));
 r.put('/subscriptions/:id', ...authed, staff, validate(itSubscriptionInputSchema), json((req) => assets.updateSubscription(req, req.params.id, req.body)));
+
+// ---- it3: «الموردون والعقود التقنية», «الأنظمة والمنصات», «الأعطال والانقطاعات», «الشبكات والبنية التحتية» [IT §7.4–§7.6] ----
+const contractManager = gate((req) => infra.requireContractManager(req));
+const infraStaff = gate((req) => infra.requireInfraStaff(req));
+r.get('/contracts/meta', ...authed, reader, json((req) => infra.contractsMeta(req)));
+r.get('/contracts', ...authed, reader, validate(itContractListQuerySchema, 'query'), json((req) => infra.listContracts(req, req.query as never)));
+r.post('/contracts', ...authed, contractManager, validate(itContractInputSchema), json((req) => infra.createContract(req, req.body), 201));
+r.get('/contracts/:id', ...authed, reader, json((req) => infra.getContract(req, req.params.id)));
+r.patch('/contracts/:id', ...authed, contractManager, validate(itContractUpdateSchema), json((req) => infra.updateContract(req, req.params.id, req.body)));
+r.post('/contracts/:id/mark', ...authed, contractManager, validate(itContractMarkSchema), json((req) => infra.markContract(req, req.params.id, req.body)));
+r.post('/contracts/:id/renew', ...authed, contractManager, validate(itContractRenewSchema), json((req) => infra.renewContract(req, req.params.id, req.body), 201));
+r.post('/contracts/:id/ratings', ...authed, contractManager, validate(itContractRatingSchema), json((req) => infra.rateContract(req, req.params.id, req.body), 201));
+r.get(
+  '/systems',
+  ...authed,
+  reader,
+  validate(z.object({ kindCode: z.string().trim().max(40).optional(), branchId: z.string().regex(/^[0-9a-f]{24}$/i).optional(), state: z.enum(['up', 'down']).optional() }), 'query'),
+  json((req) => infra.listSystems(req, req.query as never)),
+);
+r.post('/systems', ...authed, infraStaff, validate(itSystemInputSchema), json((req) => infra.createSystem(req, req.body), 201));
+r.get('/systems/:id', ...authed, reader, json((req) => infra.getSystem(req, req.params.id)));
+r.patch('/systems/:id', ...authed, infraStaff, validate(itSystemUpdateSchema), json((req) => infra.updateSystem(req, req.params.id, req.body)));
+r.post('/systems/:id/releases', ...authed, infraStaff, validate(itSystemReleaseSchema), json((req) => infra.addRelease(req, req.params.id, req.body), 201));
+r.get('/outages', ...authed, reader, validate(itOutageListQuerySchema, 'query'), json((req) => infra.listOutages(req, req.query as never)));
+r.post('/outages', ...authed, infraStaff, validate(itOutageInputSchema), json((req) => infra.createOutage(req, req.body), 201));
+r.get('/outages/:id', ...authed, reader, json((req) => infra.getOutage(req, req.params.id)));
+r.post('/outages/:id/notes', ...authed, infraStaff, validate(itOutageNoteSchema), json((req) => infra.noteOutage(req, req.params.id, req.body)));
+r.post('/outages/:id/end', ...authed, infraStaff, validate(itOutageEndSchema), json((req) => infra.endOutage(req, req.params.id, req.body)));
+r.get('/infrastructure', ...authed, reader, json((req) => infra.infrastructure(req)));

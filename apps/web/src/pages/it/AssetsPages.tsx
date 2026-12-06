@@ -15,7 +15,7 @@ import { query } from './_data';
  * custody, movements, maintenance, subscriptions), the devices received through Procurement and the subscriptions with
  * their budget on each device. The server decides who sees and does what; amounts are information (golden rule 5).
  */
-interface AssetsMeta {
+export interface AssetsMeta {
   staff: boolean;
   manager: boolean;
   types: { code: string; labelAr: string; infra: boolean }[];
@@ -24,7 +24,7 @@ interface AssetsMeta {
   subscriptionKinds: string[];
   periods: { code: string; labelAr: string }[];
 }
-const useAssetsMeta = () => useQuery({ queryKey: ['it', 'assets', 'meta'], queryFn: () => get<AssetsMeta>('/it/assets/meta'), staleTime: 60_000 });
+export const useAssetsMeta = () => useQuery({ queryKey: ['it', 'assets', 'meta'], queryFn: () => get<AssetsMeta>('/it/assets/meta'), staleTime: 60_000 });
 
 interface AssetCard {
   _id: string;
@@ -258,7 +258,7 @@ export function ItAssetsPage() {
   );
 }
 
-function LocationPicker({ meta, value, onChange }: { meta: AssetsMeta; value: { branchId: string; siteId: string }; onChange: (v: { branchId: string; siteId: string }) => void }) {
+export function LocationPicker({ meta, value, onChange }: { meta: AssetsMeta; value: { branchId: string; siteId: string }; onChange: (v: { branchId: string; siteId: string }) => void }) {
   const { t } = useTranslation();
   const branch = meta.branches.find((b) => b._id === value.branchId);
   return (
@@ -565,7 +565,7 @@ function useAssetWrite(a: AssetFull, onClose: () => void) {
   });
 }
 
-function DialogButtons({ onClose, loading }: { onClose: () => void; loading: boolean }) {
+export function DialogButtons({ onClose, loading }: { onClose: () => void; loading: boolean }) {
   const { t } = useTranslation();
   return (
     <div className="flex justify-end gap-2">
@@ -1018,6 +1018,9 @@ function RegisterDialog({ line, meta, onClose }: { line: ReceivedLine; meta: Ass
 
 interface Subscription {
   _id: string;
+  // it3: «ITS-#####» — the number a Finance request links to (FIN §11); its spend is Finance's (golden rule 5).
+  number: string | null;
+  spend: { count: number; approvedHalalas: number; paidHalalas: number } | null;
   nameAr: string;
   kind: string;
   partyId: string | null;
@@ -1052,7 +1055,7 @@ export function ItSubscriptionsPage() {
           {q.data.items.map((s) => (
             <Card
               key={s._id}
-              title={s.nameAr}
+              title={s.number ? `${s.number} — ${s.nameAr}` : s.nameAr}
               actions={
                 q.data.canEdit ? (
                   <Button variant="secondary" onClick={() => setEditing(s)}>
@@ -1071,6 +1074,15 @@ export function ItSubscriptionsPage() {
                 <span>· {t('it.subs.renewal', { day: s.renewalDate })}</span>
                 {s.partyName && <span>· {s.partyName}</span>}
               </div>
+              <p className="mt-1 text-xs text-slate-600">
+                {s.spend ? (
+                  <>
+                    {t('it.subs.spent')} <Sar halalas={s.spend.approvedHalalas} /> · {t('it.contracts.spendPaid')} <Sar halalas={s.spend.paidHalalas} />
+                  </>
+                ) : (
+                  t('it.contracts.noSpend')
+                )}
+              </p>
               {!!s.devices.length && (
                 <ul className="mt-2 flex flex-wrap gap-2 text-xs">
                   {s.devices.map((d) => (

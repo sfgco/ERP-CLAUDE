@@ -137,6 +137,7 @@ import { ItOffboardingPage } from './pages/it/OffboardingPage';
 import { ItSupportFilePage, ItSupportPage } from './pages/it/SupportPages';
 import { ItSettingsPage } from './pages/it/SettingsPage';
 import { ItAssetFilePage, ItAssetNewPage, ItAssetsPage, ItReceivedPage, ItSubscriptionsPage } from './pages/it/AssetsPages';
+import { ItContractPage, ItContractsPage, ItInfrastructurePage, ItOutagePage, ItOutagesPage, ItSystemPage, ItSystemsPage } from './pages/it/InfraPages';
 import { SettlementsPage } from './pages/finance/SettlementsPage';
 import { FinRequestsPage } from './pages/finance/RequestsPage';
 import { FinRequestFormPage } from './pages/finance/RequestFormPage';
@@ -385,6 +386,14 @@ export const router = createBrowserRouter([
               { path: '/it/assets/received', element: <ItReceivedPage /> },
               { path: '/it/assets/:id', element: <ItAssetFilePage /> },
               { path: '/it/subscriptions', element: <ItSubscriptionsPage /> },
+              // it3 [IT §7.4, §7.5, §7.6; DECISIONS §32 Q17–Q20, Q22–Q24]: vendor contracts, systems, outages, infrastructure.
+              { path: '/it/contracts', element: <ItContractsPage /> },
+              { path: '/it/contracts/:id', element: <ItContractPage /> },
+              { path: '/it/systems', element: <ItSystemsPage /> },
+              { path: '/it/systems/:id', element: <ItSystemPage /> },
+              { path: '/it/outages', element: <ItOutagesPage /> },
+              { path: '/it/outages/:id', element: <ItOutagePage /> },
+              { path: '/it/infrastructure', element: <ItInfrastructurePage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

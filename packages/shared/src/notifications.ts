@@ -241,6 +241,9 @@ export const NOTIFICATION_TYPES = [
   'it.asset.warranty', // [Q16] warranty ending — only once its days are set
   'it.asset.preventive', // [Q16] preventive maintenance due — only once its days are set
   'it.subscription.renewal', // [Q21] subscription renewal — only once its days are set
+  'it.contract.renewal', // IT it3 [IT §7.4; Q18] contract renewal — only once its days are set (IT manager)
+  'it.outage.started', // [IT §7.6; Q24] an outage started (IT department)
+  'it.outage.ended', // the outage ended, with its cause (IT department)
   'generic',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -472,5 +475,8 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'it.asset.warranty': 'قرب انتهاء ضمان جهاز',
   'it.asset.preventive': 'صيانة وقائية مستحقة لجهاز',
   'it.subscription.renewal': 'قرب موعد تجديد اشتراك تقني',
+  'it.contract.renewal': 'عقد تقني يحتاج تجديداً',
+  'it.outage.started': 'عطل أو انقطاع تقني',
+  'it.outage.ended': 'انتهى عطل أو انقطاع تقني',
   generic: 'إشعار',
 };

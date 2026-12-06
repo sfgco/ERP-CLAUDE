@@ -2,7 +2,12 @@ export { IT_EXECUTIVE_GRANTS, IT_ROLES, IT_STAFF_GRANTS } from './roles';
 export { itRouter } from './routes';
 import { registerJob } from '../../core/jobs/registry';
 import { subscribe } from '../../core/outbox/service';
-import { notifyReceivedDevices, runItAssetAlerts } from './assets.service';
+import { registerRecordAccess } from '../../core/access/registry';
+import { registerRecordResolver } from '../../core/records/resolvers';
+import { ensureSubscriptionNumbers, notifyReceivedDevices, runItAssetAlerts } from './assets.service';
+import { resolveContract, runItContractAlerts } from './infra.service';
+import { ItSubscription } from './assets.model';
+import { itReach } from './access';
 
 let registered = false;
 /**
@@ -15,6 +20,22 @@ export function registerItModule(): void {
   registered = true;
   // it2 [DECISIONS §32 Q14, Q16, Q21]: HR's own custody returns, then warranty / preventive / renewal alerts — silent on empty days.
   registerJob('it.assets.alerts', (now) => runItAssetAlerts(now), 'daily');
+  // it3 [DECISIONS §32 Q18]: contract renewal alerts — silent while the owner's days are empty.
+  registerJob('it.contracts.alerts', (now) => runItContractAlerts(now), 'daily');
+  // The files of a device open for IT and the executive (the readers of the register). A contract and a subscription
+  // also open for Finance, which links its requests to them and reads IT's vendor contracts (FIN §11 «التقنية»).
+  const financeOrIt = async (req: Parameters<typeof itReach>[0]) => itReach(req).reader || (req.auth.roleCodes ?? []).some((c) => c === 'finance_manager' || c === 'finance_staff');
+  registerRecordAccess('it_asset', async (req) => itReach(req).reader);
+  registerRecordAccess('it_contract', financeOrIt);
+  registerRecordAccess('it_subscription', financeOrIt);
+  // «المشروع أو العقد» of a Finance request [FIN §11 «التقنية»; plan §3.12]: IT contracts and subscriptions by number.
+  registerRecordResolver('it_contract', resolveContract);
+  registerRecordResolver('it_subscription', async (idOrNumber) => {
+    await ensureSubscriptionNumbers();
+    const key = idOrNumber.trim();
+    const s = await ItSubscription.findOne({ deletedAt: null, $or: [...(/^[0-9a-f]{24}$/i.test(key) ? [{ _id: key }] : []), { number: key.toUpperCase() }] }).select('number nameAr').lean();
+    return s ? { id: String(s._id), label: `${s.number} — ${s.nameAr}` } : null;
+  });
 }
 
 /** it2 [DECISIONS §32 Q13]: a device line received through Procurement tells the IT manager it waits for registration. */

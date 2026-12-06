@@ -9,6 +9,7 @@ import { DEFAULT_PRC_REQUEST_TYPES, DEFAULT_PRC_UNITS, prcRequestTypesSchema, pr
 import { prcQuoteRulesSchema, type PrcQuoteRule } from './schemas/procurementQuotes';
 import { DEFAULT_IT_OFFBOARDING_CHECKLIST, itChecklistSchema, itTargetHoursSchema, type ItTargetHours } from './schemas/it';
 import { DEFAULT_IT_ASSET_TYPES, DEFAULT_IT_SUBSCRIPTION_KINDS, itAlertDaysSchema, itAssetTypesSchema, itPreventiveDaysSchema, itSubscriptionKindsSchema } from './schemas/itAssets';
+import { DEFAULT_IT_CONTRACT_SERVICES, DEFAULT_IT_OUTAGE_KINDS, DEFAULT_IT_SYSTEM_KINDS, itCodeListSchema } from './schemas/itInfra';
 import { DEFAULT_FACILITY_SIZES, DEFAULT_LOSS_REASONS } from './schemas/sales';
 import { SALES_LIST_KEYS } from './schemas/salesRequests';
 import {
@@ -1365,6 +1366,50 @@ export const SETTING_DEFINITIONS = {
     group: 'it',
     schema: itAlertDaysSchema,
     default: null as number | null,
+    provisional: true,
+  }),
+  // ---- IT it3 [IT §7.4, §7.5, §7.6; DECISIONS §32 Q17–Q19, Q22–Q24] — the renewal days ship empty.
+  'it.contracts.services': def({
+    key: 'it.contracts.services',
+    labelAr: 'خدمات العقود التقنية',
+    descriptionAr: 'استضافة، تطوير، صيانة (IT §7.4) وإنترنت لعقود الفروع (IT §7.6)؛ قائمة مؤقتة حتى اعتماد المالك',
+    group: 'it',
+    schema: itCodeListSchema,
+    default: DEFAULT_IT_CONTRACT_SERVICES,
+    provisional: true,
+  }),
+  'it.contracts.renewalAlertDays': def({
+    key: 'it.contracts.renewalAlertDays',
+    labelAr: '«يحتاج تجديد» قبل انتهاء العقد (أيام)',
+    descriptionAr: 'فارغ حتى يحدده المالك؛ العقد «ساري» حتى تاريخ انتهائه ما لم يعلّمه مدير التقنية (DECISIONS §32 Q18)',
+    group: 'it',
+    schema: itAlertDaysSchema,
+    default: null as number | null,
+    provisional: true,
+  }),
+  'it.systems.kinds': def({
+    key: 'it.systems.kinds',
+    labelAr: 'أنواع الأنظمة والخدمات التقنية',
+    group: 'it',
+    schema: itCodeListSchema,
+    default: DEFAULT_IT_SYSTEM_KINDS,
+    provisional: true,
+  }),
+  'it.outages.kinds': def({
+    key: 'it.outages.kinds',
+    labelAr: 'أنواع الأعطال والانقطاعات',
+    group: 'it',
+    schema: itCodeListSchema,
+    default: DEFAULT_IT_OUTAGE_KINDS,
+    provisional: true,
+  }),
+  'it.infra.camerasOwnedByIt': def({
+    key: 'it.infra.camerasOwnedByIt',
+    labelAr: 'الكاميرات وأنظمة المراقبة ضمن مسؤولية التقنية',
+    descriptionAr: '«إن كانت ضمن مسؤولية التقنية» (IT §7.6)؛ مفعّل مؤقتاً حتى اعتماد المالك (DECISIONS §32 Q23)',
+    group: 'it',
+    schema: z.boolean(),
+    default: true as boolean,
     provisional: true,
   }),
   'general.organizationNameAr': def({

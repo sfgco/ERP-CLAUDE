@@ -287,6 +287,32 @@ export function ItSupportFilePage() {
                   ))
                 : t('it.file.noAssets')}
             </div>
+            <div className="mt-2 text-sm">
+              <span className="text-slate-500">{t('it.file.systems')}: </span>
+              {c.systems.length
+                ? c.systems.map((x, i) => (
+                    <span key={x._id}>
+                      {i > 0 && t('common.listSeparator')}
+                      <Link to={`/it/systems/${x._id}`} className="text-brand-700 hover:underline">
+                        {x.nameAr}
+                      </Link>
+                    </span>
+                  ))
+                : '—'}
+            </div>
+            <div className="mt-2 text-sm">
+              <span className="text-slate-500">{t('it.file.outage')}: </span>
+              {c.outage ? (
+                <Link to={`/it/outages/${c.outage._id}`} className="text-brand-700 hover:underline">
+                  <span className="font-mono" dir="ltr">
+                    {c.outage.number}
+                  </span>{' '}
+                  {c.outage.title}
+                </Link>
+              ) : (
+                '—'
+              )}
+            </div>
           </Card>
           <Card title={t('it.file.itLog')}>
             {!c.log.length ? (
@@ -372,12 +398,16 @@ function NotesDialog({ c, onClose }: { c: ItFull; onClose: () => void }) {
   const [notes, setNotes] = useState(c.notes);
   const [assetIds, setAssetIds] = useState<string[]>(c.assets.map((a) => a._id));
   const [search, setSearch] = useState('');
+  const [systemIds, setSystemIds] = useState<string[]>(c.systems.map((x) => x._id));
+  const [outageId, setOutageId] = useState(c.outage?._id ?? '');
+  const systems = useQuery({ queryKey: ['it', 'systems', '', ''], queryFn: () => get<{ items: { _id: string; nameAr: string }[] }>('/it/systems') });
+  const outages = useQuery({ queryKey: ['it', 'outages', ''], queryFn: () => get<{ items: { _id: string; number: string; title: string; state: string }[] }>('/it/outages') });
   const assets = useQuery({
     queryKey: ['it', 'assets', 'pick', search],
     queryFn: () => get<{ items: { _id: string; number: string; typeAr: string; holderName: string }[] }>(`/it/assets${query({ q: search, limit: 20 })}`),
   });
   const m = useMutation({
-    mutationFn: () => patch<ItFull>(`/it/support/${c.sourceType}/${c.sourceId}`, { notes, assetIds }),
+    mutationFn: () => patch<ItFull>(`/it/support/${c.sourceType}/${c.sourceId}`, { notes, assetIds, systemIds, outageId: outageId || null }),
     onSuccess: (next) => {
       qc.setQueryData(['it', 'file', c.sourceType, c.sourceId], next);
       toast(t('it.file.saved'));
@@ -414,6 +444,28 @@ function NotesDialog({ c, onClose }: { c: ItFull; onClose: () => void }) {
               </li>
             ))}
           </ul>
+        </Field>
+        <Field label={t('it.file.systems')} error={errors.systemIds}>
+          <ul className="max-h-32 space-y-1 overflow-y-auto text-sm">
+            {(systems.data?.items ?? []).map((x) => (
+              <li key={x._id}>
+                <label className="inline-flex min-h-9 items-center gap-2">
+                  <input type="checkbox" checked={systemIds.includes(x._id)} onChange={(e) => setSystemIds(e.target.checked ? [...systemIds, x._id] : systemIds.filter((y) => y !== x._id))} />
+                  {x.nameAr}
+                </label>
+              </li>
+            ))}
+          </ul>
+        </Field>
+        <Field label={t('it.file.outage')} hint={t('it.file.outageHint')} error={errors.outageId}>
+          <Select value={outageId} onChange={(e) => setOutageId(e.target.value)}>
+            <option value="">—</option>
+            {(outages.data?.items ?? []).map((o) => (
+              <option key={o._id} value={o._id}>
+                {`${o.number} — ${o.title}`}
+              </option>
+            ))}
+          </Select>
         </Field>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>

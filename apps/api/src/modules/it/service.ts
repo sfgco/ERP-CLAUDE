@@ -27,6 +27,7 @@ import { departmentNames, itEventsOf, itPeople, itReach, logItEvent, userNames }
 import { refuse } from './errors';
 import { ItCase } from './model';
 import { ItAsset } from './assets.model';
+import { ItOutage, ItSystem } from './infra.model';
 import type { ItSourceRow } from './ports';
 import { portOf } from './sources';
 
@@ -176,7 +177,11 @@ export async function getSupport(req: AuthedRequest, type: string, id: string) {
   const codes = [...list.filter((x) => x.active).map((x) => x.code), ...[...done.keys()].filter((c) => !list.some((x) => x.code === c && x.active))];
   const labels = new Map(list.map((x) => [x.code, x.labelAr]));
   const names = await userNames((file?.checklist ?? []).map((c) => c.byUserId));
-  const assets = file?.assetIds?.length ? await ItAsset.find({ _id: { $in: file.assetIds } }).select('number typeCode brand model').lean() : [];
+  const [assets, systems, outage] = await Promise.all([
+    file?.assetIds?.length ? ItAsset.find({ _id: { $in: file.assetIds } }).select('number typeCode brand model').lean() : [],
+    file?.systemIds?.length ? ItSystem.find({ _id: { $in: file.systemIds } }).select('nameAr').lean() : [],
+    file?.outageId ? ItOutage.findById(file.outageId).select('number title endedAt').lean() : null,
+  ]);
   const self = detail.row.excludedUserIds.includes(r.userId);
   return {
     ...row,
@@ -189,6 +194,8 @@ export async function getSupport(req: AuthedRequest, type: string, id: string) {
     canEdit: r.staff && !self,
     notes: file?.notes ?? '',
     assets: assets.map((a) => ({ _id: String(a._id), number: a.number, label: [a.brand, a.model].filter(Boolean).join(' ') })),
+    systems: systems.map((x) => ({ _id: String(x._id), nameAr: x.nameAr })),
+    outage: outage ? { _id: String(outage._id), number: outage.number, title: outage.title, ongoing: !outage.endedAt } : null,
     checklist:
       type === 'offboarding'
         ? codes.map((code) => {
@@ -224,6 +231,21 @@ export async function updateSupport(req: AuthedRequest, type: string, id: string
       changes.push({ type: 'assets', note: found.length ? `الأجهزة: ${found.map((a) => a.number).join('، ')}` : 'بلا جهاز' });
     }
   }
+  if (input.systemIds) {
+    const ids = [...new Set(input.systemIds)];
+    const found = await ItSystem.find({ _id: { $in: ids }, deletedAt: null }).select('nameAr').lean();
+    if (found.length !== ids.length) throw refuse([{ path: 'systemIds', message: 'نظام غير موجود في سجل الأنظمة' }]);
+    if ((before?.systemIds ?? []).map(String).sort().join(',') !== [...ids].sort().join(',')) {
+      set.systemIds = ids;
+      changes.push({ type: 'systems', note: found.length ? `الأنظمة: ${found.map((x) => x.nameAr).join('، ')}` : 'بلا نظام' });
+    }
+  }
+  if (input.outageId !== undefined && String(input.outageId ?? '') !== String(before?.outageId ?? '')) {
+    const o = input.outageId ? await ItOutage.findById(input.outageId).select('number').lean() : null;
+    if (input.outageId && !o) throw refuse([{ path: 'outageId', message: 'العطل غير موجود في سجل الأعطال' }]);
+    set.outageId = input.outageId ?? null;
+    changes.push({ type: 'outage', note: o ? `العطل: ${o.number}` : 'بلا عطل' });
+  }
   if (input.checklist) {
     if (detail.row.status === 'done') throw refuse([{ path: 'checklist', message: 'أُكِّد إغلاق الحسابات؛ القائمة لا تتغير بعده' }]);
     const list = await checklistSetting();
@@ -244,7 +266,7 @@ export async function updateSupport(req: AuthedRequest, type: string, id: string
   await withTransaction(async (session) => {
     await ItCase.updateOne({ sourceType: type, sourceId: id }, { $set: set, $setOnInsert: { sourceType: type, sourceId: id } }, { upsert: true, session });
     for (const c of changes) await logItEvent(req, { sourceType: type, sourceId: id, type: c.type, note: c.note }, session);
-    await recordAudit(actorFrom(req), { action: before ? 'update' : 'create', resource: 'it_case', resourceId: `${type}:${id}`, before: before ? { notes: before.notes, checklist: before.checklist, assetIds: before.assetIds } : undefined, after: set }, session);
+    await recordAudit(actorFrom(req), { action: before ? 'update' : 'create', resource: 'it_case', resourceId: `${type}:${id}`, before: before ? { notes: before.notes, checklist: before.checklist, assetIds: before.assetIds, systemIds: before.systemIds, outageId: before.outageId } : undefined, after: set }, session);
   });
   return getSupport(req, type, id);
 }

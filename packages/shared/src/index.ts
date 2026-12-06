@@ -44,3 +44,4 @@ export * from './schemas/procurementInvoices';
 export * from './schemas/procurementReports';
 export * from './schemas/it';
 export * from './schemas/itAssets';
+export * from './schemas/itInfra';

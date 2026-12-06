@@ -60,6 +60,9 @@ export interface ItFull extends ItRow {
   canEdit: boolean;
   notes: string;
   assets: { _id: string; number: string; label: string }[];
+  // it3 [DECISIONS §32 Q22, Q24]: the systems the request is about and the outage it belongs to.
+  systems: { _id: string; nameAr: string }[];
+  outage: { _id: string; number: string; title: string; ongoing: boolean } | null;
   checklist: { code: string; labelAr: string; done: boolean; note: string; at: string | null; byName: string }[];
   log: { type: string; from: string | null; to: string | null; note: string | null; byName: string; at: string }[];
 }

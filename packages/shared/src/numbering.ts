@@ -67,6 +67,9 @@ export const NUMBER_PREFIXES = {
   finDebitNote: 'DBN',
   /** Procurement P3 [PRC §5; DECISIONS §31 Q9]: «أمر الشراء», one series for the three sources. */
   purchaseOrder: 'PO',
+  /** IT it3 [IT §7.4, §7.6; DECISIONS §32 Q18, Q24]: «العقود التقنية» and «الأعطال والانقطاعات». */
+  itContract: 'ITC',
+  itOutage: 'OUT',
 } as const;
 export type NumberPrefixKey = keyof typeof NUMBER_PREFIXES;
 export const NUMBER_PATTERN = /^[A-Z]{2,5}-\d{4}-\d{5,}$/;

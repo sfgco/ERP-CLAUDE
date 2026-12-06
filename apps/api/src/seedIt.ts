@@ -17,6 +17,10 @@ import { Employee } from './modules/hr/model';
 import { ItAsset } from './modules/it/assets.model';
 import { addMaintenance, createAsset, createSubscription, moveAsset, registerFromReceipt } from './modules/it/assets.service';
 import { createRequest, requestAction } from './modules/procurement/requests.service';
+import { itCaseUpdateSchema, itContractInputSchema, itContractRatingSchema, itContractRenewSchema, itOutageEndSchema, itOutageInputSchema, itOutageNoteSchema, itSystemInputSchema, itSystemReleaseSchema } from '@eayni/shared';
+import { ItContract } from './modules/it/infra.model';
+import { addRelease, createContract, createOutage, createSystem, endOutage, markContract, noteOutage, rateContract, renewContract } from './modules/it/infra.service';
+import { Ticket } from './modules/tickets/model';
 import { actOnCase } from './modules/procurement/cases.service';
 import { addQuote, recommend } from './modules/procurement/quotes.service';
 import { actOnCase as finActOnCase } from './modules/finance/cases.service';
@@ -46,7 +50,8 @@ const byEmail = (n: string) => User.findOne({ email: `${n}@eayni.local`, status:
 export async function seedIt(): Promise<Record<string, number>> {
   const it1 = await seedItIt1();
   const it2 = await seedItIt2();
-  return { ...it1, ...it2 };
+  const it3 = await seedItIt3();
+  return { ...it1, ...it2, ...it3 };
 }
 
 async function seedItIt1(): Promise<Record<string, number>> {
@@ -167,6 +172,80 @@ async function seedItIt2(): Promise<Record<string, number>> {
     } catch (e) {
       // The sample order needs Procurement's seeded people; without them the register's own samples stand.
       console.warn('seedIt: the sample IT order was skipped —', (e as Error).message);
+    }
+  }
+  return out;
+}
+
+/**
+ * it3 [IT §7.4, §7.5, §7.6; DECISIONS §32 Q17–Q20, Q22–Q24]: invented vendors on the party master and their contracts in
+ * every state — an internet line and a hosting contract running and rated, a maintenance contract expired and renewed
+ * (the old one kept as it was), a development contract the IT manager marked for renewal with his reason — the systems
+ * with their owner, contract and updates, one outage ended with its cause and the vendor's answer, and one still open
+ * on the customer app with an IT ticket linked to it. Contract values are agreements, not spending (golden rule 5);
+ * the renewal alert days stay empty (Q20): nothing is flagged by days. No access detail or account is recorded.
+ */
+async function seedItIt3(): Promise<Record<string, number>> {
+  const out = { itContracts: 0, itSystems: 0, itOutages: 0 };
+  if (await ItContract.exists({})) return out;
+  const [faisal, mohammed, turki, shahad] = await Promise.all(['faisal', 'mohammed', 'turki', 'shahad'].map(byEmail));
+  if (!faisal || !mohammed || !turki) return out;
+  const [asFaisal, asMohammed, asTurki] = await Promise.all([reqOf(faisal, 'it.contracts', true), reqOf(mohammed, 'it.systems', true), reqOf(turki, 'it.systems', true)]);
+  const branches = await Branch.find({ deletedAt: null }).sort({ createdAt: 1 }).limit(2).lean();
+  const sites = branches.length ? await Site.find({ branchId: branches[0]._id, deletedAt: null }).limit(1).lean() : [];
+  const loc = (i: number, site = false) => (branches[i] ? [{ branchId: String(branches[i]._id), siteId: site && i === 0 && sites[0] ? String(sites[0]._id) : null }] : []);
+
+  // Vendors are suppliers of the one party master (PRC §3; Q17) — added by Finance, as a «طلب إضافة مورد» would.
+  const vendor = async (legalNameAr: string, crNumber: string) => {
+    const found = await Party.findOne({ crNumber }).select('_id').lean();
+    if (found) return String(found._id);
+    if (!shahad) return String((await Party.create({ legalNameAr, normalizedName: legalNameAr, roles: ['supplier'], crNumber }))._id);
+    const made = (await createParty(await reqOf(shahad, 'parties', true), { legalNameAr, roles: ['supplier'], crNumber, nationalAddress: 'عنوان تجريبي — الرياض', confirmSameName: true })) as { _id: string };
+    return String(made._id);
+  };
+  const [netCo, hostCo, fixCo, devCo] = [
+    await vendor('شركة اتصالات تجريبية للإنترنت', '1010000881'),
+    await vendor('مزود استضافة سحابية تجريبي', '1010000882'),
+    await vendor('مؤسسة صيانة الطابعات التجريبية', '1010000883'),
+    await vendor('شركة تطوير برمجيات تجريبية', '1010000884'),
+  ];
+  const contract = async (input: Record<string, unknown>) => (await createContract(asFaisal, itContractInputSchema.parse({ contact: { name: 'مسؤول حساب تجريبي', jobTitle: 'مدير حساب' }, attachmentIds: [], ...input }))) as { _id: string };
+  const internet = await contract({ partyId: netCo, serviceCode: 'internet', titleAr: 'خط إنترنت الفرع الرئيسي (تجريبي)', valueHalalas: 18_000_00, startDate: day(-160), endDate: day(205), responseTimeText: 'خلال أربع ساعات', responseHours: 4, locations: loc(0) });
+  const hosting = await contract({ partyId: hostCo, serviceCode: 'hosting', titleAr: 'استضافة الموقع الإلكتروني والتطبيق (تجريبي)', valueHalalas: 24_000_00, startDate: day(-90), endDate: day(275), responseTimeText: 'خلال ساعتين للأعطال الحرجة', responseHours: 2 });
+  const oldFix = await contract({ partyId: fixCo, serviceCode: 'maintenance', titleAr: 'صيانة الطابعات والأجهزة المكتبية (تجريبي)', valueHalalas: 6_000_00, startDate: day(-375), endDate: day(-10), responseTimeText: 'يوم عمل واحد', responseHours: 24, locations: loc(0) });
+  await renewContract(asFaisal, oldFix._id, itContractRenewSchema.parse({ startDate: day(-9), endDate: day(356), valueHalalas: 6_600_00, responseTimeText: 'يوم عمل واحد', attachmentIds: [], notes: 'تجديد بزيادة تجريبية' }));
+  const dev = await contract({ partyId: devCo, serviceCode: 'development', titleAr: 'تطوير وصيانة تطبيق العملاء (تجريبي)', valueHalalas: 60_000_00, startDate: day(-200), endDate: day(165) });
+  await markContract(asFaisal, dev._id, { needsRenewal: true, reason: 'نراجع نطاق العمل قبل التجديد ونقارن بعروض أخرى' });
+  await rateContract(asFaisal, internet._id, itContractRatingSchema.parse({ quality: 4, commitment: 3, note: 'انقطاعات قليلة واستجابة مقبولة' }));
+  await rateContract(asFaisal, hosting._id, itContractRatingSchema.parse({ quality: 5, commitment: 5 }));
+  out.itContracts = await ItContract.countDocuments();
+
+  // Systems with their IT owner and contract (Q22); the internet line sits on the branch card (§7.6).
+  const system = async (as: AuthedRequest, input: Record<string, unknown>) => (await createSystem(as, itSystemInputSchema.parse(input))) as { _id: string };
+  const line = await system(asTurki, { nameAr: 'خط الإنترنت — الفرع الرئيسي', kindCode: 'internet', ownerUserId: String(turki._id), contractId: internet._id, locations: loc(0) });
+  if (branches[1]) await system(asTurki, { nameAr: 'خط الإنترنت — الفرع الثاني', kindCode: 'internet', ownerUserId: String(turki._id), locations: loc(1) });
+  const site = await system(asMohammed, { nameAr: 'الموقع الإلكتروني للجمعية', kindCode: 'website', ownerUserId: String(mohammed._id), contractId: hosting._id, hosting: 'استضافة سحابية لدى المورد', version: '3.2', critical: true });
+  const app = await system(asMohammed, { nameAr: 'تطبيق العملاء', kindCode: 'app', ownerUserId: String(mohammed._id), contractId: dev._id, hosting: 'استضافة سحابية لدى المورد', version: '1.8.0', critical: true });
+  await system(asTurki, { nameAr: 'نظام الميزان في موقع الفرز', kindCode: 'internal', ownerUserId: String(turki._id), locations: loc(0, true), version: '2.0' });
+  await addRelease(asMohammed, site._id, itSystemReleaseSchema.parse({ day: day(-30), version: '3.2', description: 'تحديث صفحة الخدمات وإصلاح نموذج التواصل', plannedDowntimeMinutes: 15 }));
+  await addRelease(asMohammed, app._id, itSystemReleaseSchema.parse({ day: day(-7), version: '1.8.0', description: 'إصدار يضيف تتبع طلب الجمع' }));
+  out.itSystems = 4 + (branches[1] ? 1 : 0);
+
+  // An internet outage last week, ended with its cause and the vendor's answer within the agreed four hours (Q19, Q24).
+  const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+  const cut = (await createOutage(asTurki, itOutageInputSchema.parse({ kindCode: 'internet', title: 'انقطاع الإنترنت في الفرع الرئيسي', startedAt: ago(150), systemIds: [line._id], location: loc(0)[0] ?? null, details: 'توقف الخط بالكامل' }))) as { _id: string };
+  await noteOutage(asTurki, cut._id, itOutageNoteSchema.parse({ note: 'اتصلنا بالمورد وفُتح بلاغ لديه', contractId: internet._id, vendorCalledAt: ago(149.5) }));
+  await noteOutage(asTurki, cut._id, itOutageNoteSchema.parse({ note: 'وصل فني المورد', vendorAnsweredAt: ago(147) }));
+  await endOutage(asTurki, cut._id, itOutageEndSchema.parse({ endedAt: ago(145), cause: 'قطع في كابل الألياف خارج المبنى', actions: 'استبدل المورد الكابل وأعاد الخدمة' }));
+  // The customer app is down now; an IT ticket about it is linked to the outage under its own number.
+  const down = (await createOutage(asMohammed, itOutageInputSchema.parse({ kindCode: 'system', title: 'تطبيق العملاء لا يفتح لبعض المستخدمين', startedAt: ago(0.75), systemIds: [app._id], details: 'رسالة خطأ عند تسجيل الدخول' }))) as { _id: string };
+  out.itOutages = 2;
+  const ticket = await Ticket.findOne({ departmentCode: 'it', state: { $nin: ['closed', 'resolved', 'awaiting_confirmation'] } }).sort({ createdAt: -1 }).select('_id').lean();
+  if (ticket) {
+    try {
+      await updateSupport(await reqOf(mohammed, 'it.support'), 'ticket', String(ticket._id), itCaseUpdateSchema.parse({ outageId: down._id }));
+    } catch (e) {
+      console.warn('seedIt: linking the sample ticket to the outage was skipped —', (e as Error).message);
     }
   }
   return out;

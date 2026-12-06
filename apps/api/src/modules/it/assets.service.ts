@@ -22,6 +22,7 @@ import {
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { recordAudit } from '../../core/audit/service';
+import { claimAttachments } from '../../core/files/service';
 import { getSetting } from '../../core/settings/service';
 import { Counter } from '../../core/numbering/model';
 import { Branch, Site } from '../../core/org/model';
@@ -31,6 +32,7 @@ import { riyadhDate } from '../../core/dates/businessDays';
 import { withTransaction } from '../../db';
 import { closeDeviceCustody, employeeByUser, employeeCards, openDeviceCustody, returnedCustodies, searchEmployees } from '../hr/itCustody';
 import { receivedDeviceLines } from '../procurement/itShare';
+import { spentFacts } from '../finance/share';
 import { Ticket } from '../tickets/model';
 import { itUserIds, userNames } from './access';
 import { refuse } from './errors';
@@ -68,16 +70,16 @@ async function nextAssetNumber(session?: ClientSession): Promise<string> {
   }
 }
 
-async function locationNames(locs: (ItLocation | null | undefined)[]): Promise<Map<string, string>> {
+export async function locationNames(locs: (ItLocation | null | undefined)[]): Promise<Map<string, string>> {
   const b = [...new Set(locs.map((l) => l?.branchId).filter(Boolean).map(String))];
   const s = [...new Set(locs.map((l) => l?.siteId).filter(Boolean).map(String))];
   const [branches, sites] = await Promise.all([Branch.find({ _id: { $in: b } }).select('nameAr').lean(), Site.find({ _id: { $in: s } }).select('nameAr').lean()]);
   return new Map([...branches, ...sites].map((x) => [String(x._id), x.nameAr]));
 }
-const locationAr = (l: ItLocation | null | undefined, names: Map<string, string>) =>
+export const locationAr = (l: ItLocation | null | undefined, names: Map<string, string>) =>
   l?.branchId ? [names.get(String(l.branchId)), l.siteId ? names.get(String(l.siteId)) : null].filter(Boolean).join(' — ') : '';
 
-async function checkLocation(l: ItLocation | null | undefined, path = 'location') {
+export async function checkLocation(l: ItLocation | null | undefined, path = 'location') {
   if (!l) return;
   const b = await Branch.findOne({ _id: l.branchId, deletedAt: null }).select('_id').lean();
   if (!b) throw refuse([{ path: `${path}.branchId`, message: 'الفرع غير موجود' }]);
@@ -292,6 +294,8 @@ export async function createAsset(req: AuthedRequest, input: ItAssetInput) {
       { session },
     );
     await move(req, a._id, 'registered', null, { status: 'working', location: input.location ?? null }, '', session);
+    // it3: the device's files follow the device (record access `it_asset`).
+    await claimAttachments(input.attachmentIds, 'it_asset', String(a._id), req.auth.user._id, session);
     await recordAudit(actorFrom(req), { action: 'create', resource: 'it.assets', resourceId: String(a._id), after: { number, typeCode: input.typeCode, serialNumber: input.serialNumber } }, session);
     return String(a._id);
   });
@@ -401,6 +405,7 @@ export async function addMaintenance(req: AuthedRequest, id: string, input: ItMa
       [{ ...input, assetId: a._id, vendorName: input.vendorName ?? '', outcome: input.outcome ?? '', recordedByUserId: req.auth.user._id, recordedByName: req.auth.user.displayNameAr, at: new Date() }],
       { session },
     );
+    await claimAttachments(input.attachmentIds ?? [], 'it_asset', id, req.auth.user._id, session);
     await recordAudit(actorFrom(req), { action: 'create', resource: 'it.maintenance', resourceId: String(m._id), after: { assetId: id, kind: input.kind, day: input.day } }, session);
   });
   return getAsset(req, id);
@@ -559,7 +564,17 @@ async function checkSubscription(input: ItSubscriptionInput) {
     if (sum !== input.costHalalas) throw refuse([{ path: 'perDevice', message: `مجموع حصص الأجهزة ${(sum / 100).toFixed(2)} ر.س لا يساوي تكلفة الاشتراك ${(input.costHalalas / 100).toFixed(2)} ر.س` }]);
   }
 }
-async function subscriptionCards(rows: InstanceType<typeof ItSubscription>[]) {
+/** it3: «رقم الاشتراك» `ITS-#####` (own counter, no year) — the number a Finance request links to (FIN §11; Q21). */
+async function nextSubscriptionNumber(session?: ClientSession): Promise<string> {
+  const doc = await Counter.findOneAndUpdate({ key: 'ITS' }, { $inc: { seq: 1 } }, { upsert: true, new: true, session: session ?? null }).lean();
+  return `ITS-${String(doc!.seq).padStart(5, '0')}`;
+}
+/** Subscriptions recorded before it3 get their number once, oldest first. */
+export async function ensureSubscriptionNumbers(): Promise<void> {
+  const missing = await ItSubscription.find({ number: null }).sort({ createdAt: 1, _id: 1 }).select('_id').lean();
+  for (const m of missing) await ItSubscription.updateOne({ _id: m._id, number: null }, { $set: { number: await nextSubscriptionNumber() } });
+}
+async function subscriptionCards(rows: InstanceType<typeof ItSubscription>[], withSpend = false) {
   const [parties, assets] = await Promise.all([
     Party.find({ _id: { $in: rows.map((r) => r.partyId).filter(Boolean) } }).select('legalNameAr').lean(),
     ItAsset.find({ _id: { $in: rows.flatMap((r) => r.assetIds) } }).select('number').lean(),
@@ -567,11 +582,14 @@ async function subscriptionCards(rows: InstanceType<typeof ItSubscription>[]) {
   const pn = new Map(parties.map((p) => [String(p._id), p.legalNameAr]));
   const an = new Map(assets.map((a) => [String(a._id), a.number]));
   const day = today();
-  return rows.map((s) => {
+  // What Finance approved and paid on requests linked to the subscription — read, never typed (golden rule 5; Q21).
+  const spend = withSpend ? await Promise.all(rows.map((s) => spentFacts({ projectRef: { type: 'it_subscription', id: String(s._id) } }))) : rows.map(() => null);
+  return rows.map((s, i) => {
     const share = itSubscriptionShares({ costHalalas: s.costHalalas, assetIds: s.assetIds.map(String), split: s.split as 'equal' | 'per_device', perDevice: (s.perDevice ?? []).map((p) => ({ assetId: String(p.assetId), halalas: p.halalas ?? 0 })) });
     const state = s.renewalDate < day ? 'expired' : 'active';
     return {
       _id: String(s._id),
+      number: s.number ?? '',
       nameAr: s.nameAr,
       kind: s.kind,
       partyId: s.partyId ? String(s.partyId) : null,
@@ -586,19 +604,21 @@ async function subscriptionCards(rows: InstanceType<typeof ItSubscription>[]) {
       split: s.split,
       devices: s.assetIds.map((id) => ({ assetId: String(id), number: an.get(String(id)) ?? '', shareHalalas: share.get(String(id)) ?? 0 })),
       notes: s.notes,
+      spend: spend[i],
     };
   });
 }
 export async function listSubscriptions(req: AuthedRequest) {
   const r = requireReader(req);
+  await ensureSubscriptionNumbers();
   const rows = await ItSubscription.find({ deletedAt: null }).sort({ renewalDate: 1 });
-  return { canEdit: r.staff, items: await subscriptionCards(rows) };
+  return { canEdit: r.staff, items: await subscriptionCards(rows, true) };
 }
 export async function createSubscription(req: AuthedRequest, input: ItSubscriptionInput) {
   requireItStaff(req);
   await checkSubscription(input);
   const [s] = await withTransaction(async (session) => {
-    const made = await ItSubscription.create([{ ...input, perDevice: input.split === 'per_device' ? input.perDevice : [], createdByUserId: req.auth.user._id }], { session });
+    const made = await ItSubscription.create([{ ...input, number: await nextSubscriptionNumber(session), perDevice: input.split === 'per_device' ? input.perDevice : [], createdByUserId: req.auth.user._id }], { session });
     await recordAudit(actorFrom(req), { action: 'create', resource: 'it.subscriptions', resourceId: String(made[0]._id), after: { nameAr: input.nameAr, costHalalas: input.costHalalas, devices: input.assetIds.length } }, session);
     return made;
   });

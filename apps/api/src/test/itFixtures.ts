@@ -13,7 +13,7 @@ import { Employee } from '../modules/hr/model';
  *  - IT: faisal (department manager → «مدير التقنية»), mohammed and turki (members → «موظف التقنية»)
  *  - Operations: khalid (department manager — another department's manager), omar (employee), salem (leaving)
  *  - Customer Service: muneera (department manager), arwa (agent)
- *  - Finance: shahad (finance_staff); ceo (executive); admin (system_admin)
+ *  - Finance: shahad (finance_staff), aziz (finance_manager); ceo (executive); admin (system_admin)
  */
 export const itApi = (token: string) => ({
   get: (path: string) => request(testApp()).get(`/api/v1${path}`).set(auth(token)),
@@ -43,6 +43,8 @@ export async function itSetup() {
     muneera: await makeUser('muneera@eayni.local', mgr(cs), { departmentId: cs._id }),
     arwa: await makeUser('arwa@eayni.local', staff, { departmentId: cs._id }),
     shahad: await makeUser('shahad@eayni.local', [...staff, { role: 'finance_staff' }], { departmentId: finance._id }),
+    // it3: Finance's manager approves the request linked to an IT contract (its spend shows on the contract).
+    aziz: await makeUser('aziz@eayni.local', [...staff, { role: 'finance_manager' }], { departmentId: finance._id }),
     ceo: await makeUser('ceo@eayni.local', [{ role: 'employee' }, { role: 'executive' }]),
     admin: await makeUser('admin@eayni.local', [{ role: 'employee' }, { role: 'system_admin' }]),
   };

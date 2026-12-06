@@ -19,6 +19,9 @@ const itCaseSchema = new Schema(
     checklist: { type: [checklistRowSchema], default: [] },
     /** it2: the device(s) the request is about — read by the device's page and «أكثر الأعطال». */
     assetIds: { type: [Schema.Types.ObjectId], ref: 'ItAsset', default: [], index: true },
+    /** it3: the system(s) the request is about, and the outage that produced it. */
+    systemIds: { type: [Schema.Types.ObjectId], ref: 'ItSystem', default: [], index: true },
+    outageId: { type: Schema.Types.ObjectId, ref: 'ItOutage', default: null, index: true },
   },
   { timestamps: true, collection: 'itcases' },
 );

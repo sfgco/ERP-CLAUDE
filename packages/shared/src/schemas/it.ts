@@ -132,6 +132,9 @@ export const itCaseUpdateSchema = z
       .optional(),
     /** The device(s) the request is about (it2) — «أكثر الأعطال» and the device's page read it. */
     assetIds: z.array(z.string().regex(/^[0-9a-f]{24}$/i, 'معرّف الجهاز غير صحيح')).max(10, 'عشرة أجهزة على الأكثر').optional(),
+    /** The system(s) it is about and the outage that produced it (it3) — «أكثر الأعطال» and the outage's page read them. */
+    systemIds: z.array(z.string().regex(/^[0-9a-f]{24}$/i, 'معرّف النظام غير صحيح')).max(5, 'خمسة أنظمة على الأكثر').optional(),
+    outageId: z.string().regex(/^[0-9a-f]{24}$/i, 'معرّف العطل غير صحيح').nullable().optional(),
   })
   .strict();
 export type ItCaseUpdateInput = z.infer<typeof itCaseUpdateSchema>;
@@ -153,6 +156,8 @@ export const IT_EVENT_AR: Record<string, string> = {
   notes: 'ملاحظات التقنية',
   checklist: 'قائمة إغلاق الحسابات',
   assets: 'الأجهزة المرتبطة',
+  systems: 'الأنظمة المرتبطة',
+  outage: 'العطل المرتبط',
   source_action: 'إجراء على السجل',
 };
 
@@ -165,4 +170,9 @@ export const IT_MANAGER_SETTINGS = [
   'it.assets.preventiveIntervalDays',
   'it.subscriptions.kinds',
   'it.subscriptions.renewalAlertDays',
+  'it.contracts.services',
+  'it.contracts.renewalAlertDays',
+  'it.systems.kinds',
+  'it.outages.kinds',
+  'it.infra.camerasOwnedByIt',
 ] as const;

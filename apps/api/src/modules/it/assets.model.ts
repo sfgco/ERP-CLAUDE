@@ -97,6 +97,8 @@ export const ItMaintenance = model('ItMaintenance', itMaintenanceSchema);
 /** «الاشتراكات مع الميزانية على كل جهاز» [IT closing note; Q21]. */
 const itSubscriptionSchema = new Schema(
   {
+    /** it3: `ITS-#####` (own counter, no year) — the number Finance links a request to (FIN §11; Q21). */
+    number: { type: String, default: null },
     nameAr: { type: String, required: true },
     kind: { type: String, required: true },
     partyId: { type: oid, ref: 'Party', default: null },
@@ -114,6 +116,7 @@ const itSubscriptionSchema = new Schema(
   },
   { timestamps: true, collection: 'itsubscriptions' },
 );
+itSubscriptionSchema.index({ number: 1 }, { unique: true, partialFilterExpression: { number: { $type: 'string' } } });
 export const ItSubscription = model('ItSubscription', itSubscriptionSchema);
 
 /**

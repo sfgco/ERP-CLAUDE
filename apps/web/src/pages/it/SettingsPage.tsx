@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import type { ItAssetType, ItChecklistItem, ItPriority, ItTargetHours } from '@eayni/shared';
+import type { ItAssetType, ItChecklistItem, ItCodeItem, ItPriority, ItTargetHours } from '@eayni/shared';
 import { get, put } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { Alert, Badge, Button, Card, Input, PageHeader, QueryError, Spinner } from '@/shared/ui';
@@ -44,6 +44,12 @@ export function ItSettingsPage() {
         <PreventiveDays item={item('it.assets.preventiveIntervalDays')} types={(item('it.assetTypes').value ?? []) as ItAssetType[]} canEdit={s.canEdit} />
         <KindsEditor item={item('it.subscriptions.kinds')} canEdit={s.canEdit} />
         <DaysSetting item={item('it.subscriptions.renewalAlertDays')} canEdit={s.canEdit} />
+        {/* it3 [IT §7.4, §7.5, §7.6; DECISIONS §32 Q17, Q20, Q22–Q24] */}
+        <CodeListEditor item={item('it.contracts.services')} canEdit={s.canEdit} />
+        <DaysSetting item={item('it.contracts.renewalAlertDays')} canEdit={s.canEdit} />
+        <CodeListEditor item={item('it.systems.kinds')} canEdit={s.canEdit} />
+        <CodeListEditor item={item('it.outages.kinds')} canEdit={s.canEdit} />
+        <BoolSetting item={item('it.infra.camerasOwnedByIt')} canEdit={s.canEdit} />
       </div>
     </>
   );
@@ -250,6 +256,60 @@ function KindsEditor({ item, canEdit }: { item: SettingItem; canEdit: boolean })
           <Save m={m} onSave={() => m.mutate(rows.map((x) => x.trim()).filter(Boolean))} />
         </div>
       )}
+    </Card>
+  );
+}
+
+/** A list of codes with Arabic labels (services, system kinds, outage kinds): a code in use is turned off, not removed. */
+function CodeListEditor({ item, canEdit }: { item: SettingItem; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const [rows, setRows] = useState<ItCodeItem[]>((item.value ?? []) as ItCodeItem[]);
+  const m = useSave(item.key);
+  const setRow = (i: number, next: Partial<ItCodeItem>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...next } : r)));
+  return (
+    <Card title={item.labelAr}>
+      <Head item={item} />
+      {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
+      <ul className="mt-3 space-y-2">
+        {rows.map((r, i) => (
+          <li key={i} className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 p-2 sm:grid-cols-[10rem_1fr_auto]">
+            <Input dir="ltr" disabled={!canEdit} value={r.code} placeholder={t('it.settings.code')} onChange={(e) => setRow(i, { code: e.target.value })} />
+            <Input disabled={!canEdit} value={r.labelAr} placeholder={t('it.settings.label')} onChange={(e) => setRow(i, { labelAr: e.target.value })} />
+            <label className="inline-flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" disabled={!canEdit} checked={r.active} onChange={(e) => setRow(i, { active: e.target.checked })} />
+              {t('it.settings.active')}
+            </label>
+          </li>
+        ))}
+      </ul>
+      {canEdit && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setRows([...rows, { code: '', labelAr: '', active: true }])}>
+            {t('it.settings.addItem')}
+          </Button>
+          <Save m={m} onSave={() => m.mutate(rows)} />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** A yes/no rule (cameras on the branch card only while they are IT's — IT §7.6 «إن كانت ضمن مسؤولية التقنية»). */
+function BoolSetting({ item, canEdit }: { item: SettingItem; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const [value, setValue] = useState(!!item.value);
+  const m = useSave(item.key);
+  return (
+    <Card title={item.labelAr}>
+      <Head item={item} />
+      {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <label className="inline-flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" disabled={!canEdit} checked={value} onChange={(e) => setValue(e.target.checked)} />
+          {t('it.settings.yes')}
+        </label>
+        {canEdit && <Save m={m} onSave={() => m.mutate(value)} />}
+      </div>
     </Card>
   );
 }
