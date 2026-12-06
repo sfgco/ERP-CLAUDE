@@ -158,8 +158,9 @@ export const PRC_TARGET_STAGE_AR: Record<PrcTargetStage, string> = {
   at_finance: 'اعتماد المالية',
   supply: 'من إصدار أمر الشراء إلى الاستلام',
 };
+const stageDays = z.number({ invalid_type_error: 'المدة رقم بالأيام' }).int('المدة أيام كاملة').min(1, 'المدة يوم عمل واحد على الأقل').max(365, 'المدة لا تتجاوز 365 يوماً');
 export const prcStageTargetsSchema = z
-  .object({ review: z.number().int().min(1).max(365), at_finance: z.number().int().min(1).max(365), supply: z.number().int().min(1).max(365) })
+  .object({ review: stageDays, at_finance: stageDays, supply: stageDays })
   .partial()
   .strict();
 export type PrcStageTargets = z.infer<typeof prcStageTargetsSchema>;
