@@ -13,6 +13,7 @@ import { MoneyInput } from '../finance/_ui';
 import { REQUEST_TONE, query, sar, usePrcMeta, type PrcRequestFull, type PrcRequestRow } from './_data';
 import { Attachments, EventList, FilesInput, ItemsList, PriorityBadge, Row, type Picked } from './_ui';
 import { OrderSummaryCard } from './SupplyPages';
+import { DepartmentFigures } from './DashboardPages';
 
 const LIMIT = 20;
 
@@ -27,7 +28,8 @@ export function PurchaseRequestsPage() {
   const [sp, setSp] = useSearchParams();
   const [term, setTerm] = useState(sp.get('q') ?? '');
   const page = Number(sp.get('page') ?? '1') || 1;
-  const params = { state: sp.get('state'), typeCode: sp.get('typeCode'), priority: sp.get('priority'), q: sp.get('q'), page, limit: LIMIT };
+  const params = { state: sp.get('state'), states: sp.get('states'), decision: sp.get('decision'), invoiced: sp.get('invoiced'), typeCode: sp.get('typeCode'), priority: sp.get('priority'), q: sp.get('q'), page, limit: LIMIT };
+  const fromDashboard = !!(params.states || params.decision || params.invoiced);
   const list = useQuery({
     queryKey: ['procurement', 'requests', params],
     queryFn: () => get<Paged<PrcRequestRow>>(`/procurement/requests${query(params)}`),
@@ -58,7 +60,23 @@ export function PurchaseRequestsPage() {
           ) : undefined
         }
       />
+      {m.canSend && !m.reader && <DepartmentFigures />}
       <Card>
+        {fromDashboard && (
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <Badge tone="blue">{t('prc.dashboard.filtered')}</Badge>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                const next = new URLSearchParams(sp);
+                ['states', 'decision', 'invoiced', 'page'].forEach((k) => next.delete(k));
+                setSp(next, { replace: true });
+              }}
+            >
+              {t('prc.dashboard.clearFilter')}
+            </Button>
+          </div>
+        )}
         <form
           className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-5"
           onSubmit={(e) => {

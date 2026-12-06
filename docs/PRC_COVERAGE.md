@@ -4,7 +4,7 @@ Rule: nothing is dropped silently. A row that is not built yet names its slice o
 
 Status legend: ✅ built · 🟡 built in part, the row says what is missing · 🔜 planned slice · ⏸ waits for an owner answer or another module.
 
-**Skeleton written 2026-12-03 before any code; P1 rows filled on `procurement-p1` (2026-12-03); P4 rows on `procurement-p4` (2026-12-06).** The Implementation and Test columns are filled by the slice that builds the row; the slice named in the Status column is the plan's proposal and changes with the owner's answers. Several rows are already served in part by the thin Procurement stages of Sales and Marketing and by Operations' supplier receipt (plan §2); they stay 🔜 until this module takes them over and tests them.
+**Skeleton written 2026-12-03 before any code; P1 rows filled on `procurement-p1` (2026-12-03); P4 rows on `procurement-p4` (2026-12-06); P5 rows on `procurement-p5` (2026-12-06).** The Implementation and Test columns are filled by the slice that builds the row; the slice named in the Status column is the plan's proposal and changes with the owner's answers. Several rows are already served in part by the thin Procurement stages of Sales and Marketing and by Operations' supplier receipt (plan §2); they stay 🔜 until this module takes them over and tests them.
 
 ## §1 الهدف من القسم
 
@@ -107,25 +107,25 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §7 | إجمالي طلبات الشراء. | | | 🔜 P5 |
-| §7 | الطلبات الجديدة والمعلقة. | | | 🔜 P5 |
-| §7 | الطلبات بانتظار اعتماد المالية. | | | 🔜 P5 |
-| §7 | الطلبات المعتمدة والمرفوضة. | | | 🔜 P5 |
-| §7 | الطلبات التي لم يتم توريدها. | | | 🔜 P5 |
-| §7 | عمليات الاستلام المكتملة والجزئية. | | | 🔜 P5 |
-| §7 | إجمالي قيمة طلبات الشراء. | | | 🔜 P5 |
-| §7 | الفواتير المرفوعة للمالية. | | | 🔜 P5 |
+| §7 | إجمالي طلبات الشراء. | P5: `modules/procurement/dashboard.service.ts` `dashboard` — counted with the filter of the list it opens; web `pages/procurement/DashboardPages.tsx` «لوحة المشتريات» → «وارد المشتريات»؛ مدير القسم: «أرقام طلبات قسمك» فوق «طلبات الشراء» | `procurement-p5.test.ts` «the eight lines of PRC §7; each card equals the total…» | ✅ P5 |
+| §7 | الطلبات الجديدة والمعلقة. | P5: «الجديدة» (مرحلة جديد) و«المعلقة» (قيد المراجعة أو عند القسم للاستكمال — `PRC_PENDING_PHASES`)، تفتح الوارد بفلتر `phases` | `procurement-p5.test.ts` «the eight lines…» | ✅ P5 |
+| §7 | الطلبات بانتظار اعتماد المالية. | P5: مرحلة «بانتظار اعتماد المالية» في الوارد | `procurement-p5.test.ts` «the eight lines…» | ✅ P5 |
+| §7 | الطلبات المعتمدة والمرفوضة. | P5: قرار المالية على الملف (`decision`)، يفتح الوارد وقائمة القسم بالفلتر نفسه | `procurement-p5.test.ts` «the eight lines…», «the inbox «متأخر» includes…» | ✅ P5 |
+| §7 | الطلبات التي لم يتم توريدها. | P5: اعتمدتها المالية ولم يُستلم منها شيء: بانتظار أمر الشراء، «بانتظار التوريد»، «قيد التوريد» (`PRC_NOT_SUPPLIED_PHASES`) | `procurement-p5.test.ts` «the eight lines…» | ✅ P5 |
+| §7 | عمليات الاستلام المكتملة والجزئية. | P5: أوامر «تم الاستلام» و«استلام جزئي» في «متابعة التوريد والاستلام» | `procurement-p5.test.ts` «the eight lines…» | ✅ P5 |
+| §7 | إجمالي قيمة طلبات الشراء. | P5: مجموع أوامر الشراء القائمة شاملة الضريبة (الملغاة خارجها) وعددها، يفتح «كل الأوامر القائمة» | `procurement-p5.test.ts` «the eight lines…» | ✅ P5 |
+| §7 | الفواتير المرفوعة للمالية. | P5: فواتير الموردين على أوامر الشراء التي وصلت المالية وقيمتها (`finance/share.ts` `sentPurchaseInvoiceTotals`)، تفتح «كل المرفوعة للمالية»؛ للقسم: طلباته التي رُفعت على أمرها فاتورة | `procurement-p5.test.ts` «the eight lines…», «the inbox «متأخر» includes…» | ✅ P5 |
 
 ## §8 مؤشرات الأداء (KPIs)
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §8 | متوسط مدة معالجة طلب الشراء. | | | 🔜 P5 |
-| §8 | نسبة الطلبات المنفذة في الوقت المحدد. | | | 🔜 P5 |
-| §8 | نسبة التوريد في الموعد المتفق عليه. | | | 🔜 P5 |
-| §8 | عدد الطلبات المتأخرة. | | | 🔜 P5 |
-| §8 | نسبة الطلبات المستلمة بالكامل. | | | 🔜 P5 |
-| §8 | متوسط مدة اعتماد الطلبات لدى المالية. | | | 🔜 P5 |
+| §8 | متوسط مدة معالجة طلب الشراء. | P5: `dashboard.service.ts` `kpiActuals` — أيام عمل من وصول الطلب إلى المشتريات حتى الاستلام الكامل، في شهر آخر استلام؛ في السجل الموحد للمؤشرات (`registerKpiDefinitions`) | `procurement-p5.test.ts` «registered in the core registry; computed on fixtures…» | ✅ P5 |
+| §8 | نسبة الطلبات المنفذة في الوقت المحدد. | P5: الاستلام الكامل في «تاريخ الحاجة» أو قبله؛ الطلب بلا تاريخ حاجة لا يُحتسب | `procurement-p5.test.ts` «registered in the core registry…» | ✅ P5 |
+| §8 | نسبة التوريد في الموعد المتفق عليه. | P5: آخر استلام في «تاريخ التوريد المتوقع» لأمر الشراء أو قبله | `procurement-p5.test.ts` «registered in the core registry…» | ✅ P5 |
+| §8 | عدد الطلبات المتأخرة. | P5: قائمة «متأخر» في الوارد كما هي الآن، وتشمل الآن أمر الشراء الذي تجاوز موعد التوريد المتوقع («تجاوز موعد التوريد المتوقع») | `procurement-p5.test.ts` «registered…», «the inbox «متأخر» includes…» | ✅ P5 |
+| §8 | نسبة الطلبات المستلمة بالكامل. | P5: الأوامر المستلمة كاملة بلا كمية مرفوضة عند الاستلام ولا إرجاع، من كل ما اكتمل استلامه في الشهر | `procurement-p5.test.ts` «registered…» | ✅ P5 |
+| §8 | متوسط مدة اعتماد الطلبات لدى المالية. | P5: أيام عمل من آخر تحويل إلى المالية حتى قرارها، يُقرأ التحويل من سجل كل مصدر (`financeSentAt` على منافذ طلب الشراء والمبيعات والتسويق) | `procurement-p5.test.ts` «registered…» | ✅ P5 |
 
 ## §9 الصلاحيات والربط بين الأقسام
 
@@ -145,7 +145,7 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 | §10.3 | صفحة تحويل الطلبات للمالية. | P2: `ToFinancePage.tsx` `/procurement/to-finance`: جاهز للتحويل، بانتظار اعتماد المالية، أعادته المالية، قرار المالية | `procurement-p2.test.ts` ««صفحة تحويل الطلبات للمالية»…» | ✅ |
 | §10.4 | صفحة متابعة التوريد والاستلام. | P3: `SupplyPages.tsx` `/procurement/supply` (مفتوحة، بانتظار التوريد، قيد التوريد، استلام جزئي، متأخر، تم الاستلام، ملغي، والبحث) و`/procurement/orders/:id` (الأمر ونسخه وسجل إرساله وبنوده ومحاضره وتأكيدها ومستنده)؛ بطاقة الأمر في ملف المشتريات وصفحة طلب القسم | `procurement-p3.test.ts` «supply states follow the receipt rows…», «who reads an order…» | ✅ |
 | §10.5 | صفحة رفع الفواتير والمستندات للمالية. | P4: `InvoicesPages.tsx` `/procurement/invoices` («استلام بلا فاتورة»، جديدة، بانتظار المراجعة، يحتاج استكمال، معتمدة، مرفوضة، تم الصرف، والبحث)، وبطاقة «الفواتير والمطابقة» على أمر الشراء (المطابقة، الفواتير، «دفعة مقدمة للمورد»، الرفع والإرسال والرد والربط، التقييم) | `procurement-p4.test.ts` «the hand-over form…» · `procurement-p4.test.ts` «Finance asks for completion…» | ✅ |
-| §10.6 | لوحة تحكم وتقارير مختصرة. | | | 🔜 P5 |
+| §10.6 | لوحة تحكم وتقارير مختصرة. | P5: «لوحة المشتريات» (`/procurement/dashboard`) بالبطاقات والمؤشرات والمستهدفات الشهرية بنسخها (`kpi.model.ts` `PrcTarget`)؛ «تقارير المشتريات» (`/procurement/reports`): سبعة تقارير في منشئ التصدير (`reports.ts`) بالفترة والقسم والمصدر والمورد، معاينة وExcel وPDF، لمدير المشتريات والإدارة التنفيذية (`procurement.reports`) | `procurement-p5.test.ts` «targets: monthly…», «the Procurement manager and the executive export…» | ✅ P5 |
 
 ## Bullets of other chapters that name Procurement
 
@@ -189,3 +189,11 @@ These rows belong to other departments' coverage files too; they are repeated he
 | Q15 | فاتورة رفعها القسم للمورد نفسه تُربط بالأمر ولا يُعاد إنشاؤها | P4: `linkPurchaseInvoice` — مرسلة، «فاتورة مورد»، المورد نفسه، غير مرفوضة ولا ملغاة، مرة واحدة؛ لا يُنسخ مبلغ | `procurement-p4.test.ts` «a draft is removed only before it is sent…» | ✅ |
 | Q16 | تقييم المورد اختياري بعد اكتمال الاستلام على معايير المشتريات؛ حقائق محسوبة بلا درجة كلية ولا ترتيب ولا إيقاف تلقائي؛ «توصية بإيقاف التعامل» تصل مدير المالية | P4: `evaluations.service.ts` · `PrcSupplierEvaluation` (لا تعديل ولا حذف) · `procurement.evaluationCriteria`؛ صفحة المورد تعرض الحقائق والتقييمات | `procurement-p4.test.ts` «the Procurement manager rates…» | ✅ |
 | Q24 | فاتورة مورد بلا أمر شراء فوق مبلغ يحدده المالك تُعلَّم للمالية | P4: `procurement.orderRequiredAboveHalalas` فارغ «مؤقت حتى اعتماد المالك» — لا يُعلَّم شيء؛ مع القيمة العلامة «بدون أمر شراء» في وارد المالية | `procurement-p4.test.ts` «`procurement.orderRequiredAboveHalalas`…» | ✅ |
+
+## Plan decisions built in P5 with no spec bullet of their own
+
+| Q | Decision (DECISIONS §31) | Implementation | Test | Status |
+|---|---|---|---|---|
+| Q21 | الأهداف الستة كما في الخطة §7.10؛ المستهدفات فارغة «مؤقت» | P5: `PRC_KPIS` في السجل الموحد (`registerKpiDefinitions`، الوحدة `procurement`)؛ `kpiActuals` يحسب الشهر عند القراءة ولا يُخزَّن؛ المستهدف الشهري نسخ لا تُعدَّل (`PrcTarget`) بسبب عند كل تغيير، يحدده مدير المشتريات وحده؛ لا مستهدف في البيانات التجريبية | `procurement-p5.test.ts` «registered in the core registry…», «targets: monthly…» | ✅ |
+| Q22 | التقارير السبعة في الخطة §7.11 | P5: `reports.ts` — سبعة موارد في منشئ التصدير بصلاحية `procurement.reports` لمدير المشتريات والإدارة التنفيذية، بالفترة والقسم والمصدر والمورد؛ كل تصدير في سجل التدقيق | `procurement-p5.test.ts` «the Procurement manager and the executive export…» | ✅ |
+| plan §7.8 | «متأخر» يشمل الأمر الذي تجاوز «تاريخ التوريد المتوقع» | P5: `cases.service.ts` `lateOrderKeys` في فلتر «متأخر» وبطاقات الوارد، بالسبب «تجاوز موعد التوريد المتوقع» | `procurement-p5.test.ts` «the inbox «متأخر» includes…» | ✅ |

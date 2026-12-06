@@ -53,6 +53,10 @@ async function toRows(docs: Doc[]): Promise<PrcSourceRow[]> {
 
 export const prcRequestPort: PrcSourcePort = {
   sourceType: 'prc_request',
+  async financeSentAt(ids) {
+    const rows = await PrcRequest.find({ _id: { $in: ids.filter((x) => Types.ObjectId.isValid(x)) }, 'finance.sentAt': { $ne: null } }).select('finance.sentAt').lean();
+    return new Map(rows.map((d) => [String(d._id), d.finance!.sentAt as Date]));
+  },
   // Quote files are the request's files: its readers (the department, Procurement, Finance once sent) open them.
   attachmentOwnerType: 'prc_request',
   async rows({ since, ids, limit = 500 }) {

@@ -110,6 +110,11 @@ const PAYLOAD_KEYS = ['supplierPartyId', 'supplierName', 'supplierQuoteAttachmen
 
 export const salesPrcPort: PrcSourcePort = {
   sourceType: 'sales_request',
+  /** P5: the last «تحويل إلى المالية» from Sales' own action log. */
+  async financeSentAt(ids) {
+    const rows = await SalesRequestAction.aggregate<{ _id: Types.ObjectId; at: Date }>([{ $match: { requestId: { $in: ids.filter((x) => Types.ObjectId.isValid(x)).map((x) => new Types.ObjectId(x)) }, action: 'procurement_to_finance' } }, { $group: { _id: '$requestId', at: { $max: '$at' } } }]);
+    return new Map(rows.map((x) => [String(x._id), x.at]));
+  },
   attachmentOwnerType: 'sales_request',
   /**
    * Q23: the quote files attached on the Sales page before this module — each becomes a quote with no amount (Sales

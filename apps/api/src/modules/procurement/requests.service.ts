@@ -36,6 +36,8 @@ import { activeQuotes, comparisonOf, quotePeopleOf, recommendationOf } from './s
 import { PrcQuote } from './quotes.model';
 import { resolveSuppliers, partyNames } from './resolve';
 import { cancelOrderOf, orderSummaryOf } from './supply.share';
+import { PrcOrder } from './orders.model';
+import { sentPurchaseOrderIds } from '../finance/share';
 
 /**
  * «طلب الشراء» from the department's side [PRC §2, §9; EP §9.1; docs/PRC_PLAN.md §3.1, §4.1, §5; DECISIONS §31 Q2–Q4].
@@ -237,17 +239,27 @@ async function fullOf(ctx: Ctx, r: PrcReach, d: Doc) {
 }
 
 // ---- Lists and one request ---------------------------------------------------------------------------------
-export async function listRequests(req: AuthedRequest, q: PrcRequestListQuery) {
-  const r = await prcReach(req);
+/** The one filter of «طلبات الشراء»; the department's figures on the dashboard count with it (P5). */
+export async function requestListFilter(r: PrcReach, q: Partial<PrcRequestListQuery>): Promise<Record<string, unknown>> {
   const scope = listScope(r);
   if (!scope) throw forbidden('طلبات الشراء لمديري الأقسام والمفوضين منهم ولقسم المشتريات');
   const and: Record<string, unknown>[] = [scope, { deletedAt: null }];
   if (q.state) and.push({ state: q.state });
+  else if (q.states) and.push({ state: { $in: q.states.split(',') } });
+  if (q.decision) and.push({ 'finance.decision': q.decision });
+  if (q.invoiced) {
+    const orders = await PrcOrder.find({ _id: { $in: (await sentPurchaseOrderIds()).map((x) => new Types.ObjectId(x)) }, sourceType: 'prc_request' }).select('sourceId').lean();
+    and.push({ _id: { $in: orders.map((o) => o.sourceId) } });
+  }
   if (q.departmentId) and.push({ departmentId: new Types.ObjectId(q.departmentId) });
   if (q.typeCode) and.push({ typeCode: q.typeCode });
   if (q.priority) and.push({ priority: q.priority });
   if (q.q) and.push({ $or: [{ number: q.q.trim().toUpperCase() }, { 'items.description': arabicSearchRegex(q.q) }] });
-  const f = { $and: and };
+  return { $and: and };
+}
+
+export async function listRequests(req: AuthedRequest, q: PrcRequestListQuery) {
+  const f = await requestListFilter(await prcReach(req), q);
   const [rows, total] = await Promise.all([
     PrcRequest.find(f)
       .sort({ updatedAt: -1 })

@@ -31,6 +31,8 @@ export const PROCUREMENT_ROLES: RoleDefinition[] = [
       { resource: 'procurement.cases', actions: ['view', 'edit', 'approve'], scope: 'all' },
       { resource: 'procurement.requests', actions: ['view'], scope: 'all' },
       { resource: 'procurement.settings', actions: ['view', 'edit'], scope: 'all' },
+      // P5 «تقارير مختصرة» [PRC §10.6; plan §5.2]: the manager exports; staff work from the lists.
+      { resource: 'procurement.reports', actions: ['view', 'export'], scope: 'all' },
     ],
     fieldRules: [],
   },
@@ -40,6 +42,7 @@ export const PROCUREMENT_ROLES: RoleDefinition[] = [
 export const PROCUREMENT_EXECUTIVE_GRANTS: PermissionGrant[] = [
   { resource: 'procurement.cases', actions: ['view'], scope: 'all' },
   { resource: 'procurement.requests', actions: ['view'], scope: 'all' },
+  { resource: 'procurement.reports', actions: ['view', 'export'], scope: 'all' },
 ];
 
 /** «الأقسام: رفع طلب الشراء ومتابعة حالته» [PRC §9; EP §9.1] — department managers, over their own department. */

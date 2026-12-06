@@ -152,6 +152,7 @@ import { PrcSupplierPage, PrcSupplierRequestsPage, PrcSuppliersPage } from './pa
 import { PrcToFinancePage } from './pages/procurement/ToFinancePage';
 import { PrcOrderPage, PrcSupplyPage } from './pages/procurement/SupplyPages';
 import { PrcInvoicesPage } from './pages/procurement/InvoicesPages';
+import { PrcDashboardPage, PrcReportsPage } from './pages/procurement/DashboardPages';
 
 export const router = createBrowserRouter([
   {
@@ -369,6 +370,9 @@ export const router = createBrowserRouter([
               { path: '/procurement/supply', element: <PrcSupplyPage /> },
               { path: '/procurement/orders/:id', element: <PrcOrderPage /> },
               { path: '/procurement/invoices', element: <PrcInvoicesPage /> },
+              // P5 [PRC §7, §8, §10.6]: the dashboard with the KPIs, and the short reports.
+              { path: '/procurement/dashboard', element: <PrcDashboardPage /> },
+              { path: '/procurement/reports', element: <PrcReportsPage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

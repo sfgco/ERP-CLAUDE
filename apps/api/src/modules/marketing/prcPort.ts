@@ -3,7 +3,7 @@ import { MKT_TICKET_STATE_AR, type MktTicketAction, type MktTicketState, type Pr
 import { badRequest, forbidden } from '../../core/http/errors';
 import { quoteSupplierOf, recommendationOf } from '../procurement/share';
 import type { PrcLegacyQuote, PrcSourceDetail, PrcSourcePort, PrcSourceRow } from '../procurement/ports';
-import { MktTicket, type MktTicketDoc } from './model';
+import { MktEvent, MktTicket, type MktTicketDoc } from './model';
 import { getTicket, ticketAction } from './requests.service';
 
 /**
@@ -88,6 +88,11 @@ function fieldsFor(code: string): PrcActionField[] {
 
 export const mktPrcPort: PrcSourcePort = {
   sourceType: 'mkt_ticket',
+  /** P5: the last «تحويل العروض إلى المالية» from Marketing's own event log. */
+  async financeSentAt(ids) {
+    const rows = await MktEvent.aggregate<{ _id: Types.ObjectId; at: Date }>([{ $match: { recordType: 'ticket', recordId: { $in: ids.filter((x) => Types.ObjectId.isValid(x)).map((x) => new Types.ObjectId(x)) }, type: 'send_to_finance' } }, { $group: { _id: '$recordId', at: { $max: '$at' } } }]);
+    return new Map(rows.map((x) => [String(x._id), x.at]));
+  },
   attachmentOwnerType: 'marketing_ticket',
   /** Q23: the quotes on the ticket from before P2 — adopted once, each keeping its id and amount. */
   async legacyQuotes(id): Promise<PrcLegacyQuote[]> {

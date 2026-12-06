@@ -211,3 +211,13 @@ export async function purchaseInvoiceCounts(): Promise<Map<string, number>> {
   const rows = await FinRequest.aggregate<{ _id: string; n: number }>([{ $match: { 'purchaseRef.orderId': { $ne: null }, deletedAt: null } }, { $group: { _id: '$state', n: { $sum: 1 } } }]);
   return new Map(rows.map((r) => [r._id, r.n]));
 }
+
+/** P5 [PRC §7 «الفواتير المرفوعة للمالية»]: the supplier invoices on orders that reached Finance, and their total. */
+export async function sentPurchaseInvoiceTotals(): Promise<{ sent: number; sentHalalas: number }> {
+  const [row] = await FinRequest.aggregate<{ n: number; total: number }>([{ $match: { 'purchaseRef.orderId': { $ne: null }, deletedAt: null, state: { $ne: 'draft' } } }, { $group: { _id: null, n: { $sum: 1 }, total: { $sum: '$claimed.totalHalalas' } } }]);
+  return { sent: row?.n ?? 0, sentHalalas: row?.total ?? 0 };
+}
+/** P5: the orders with at least one invoice at Finance — a department's «invoiced» filter. */
+export async function sentPurchaseOrderIds(): Promise<string[]> {
+  return ((await FinRequest.distinct('purchaseRef.orderId', { 'purchaseRef.orderId': { $ne: null }, deletedAt: null, state: { $ne: 'draft' } })) as unknown[]).map(String);
+}

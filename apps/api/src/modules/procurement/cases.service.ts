@@ -16,6 +16,7 @@ import {
   type PrcStageTargets,
   type PrcToFinanceView,
   PRC_TO_FINANCE_VIEWS,
+  PRC_SUPPLY_OPEN_STATES,
 } from '@eayni/shared';
 import type { AuthedRequest } from '../../core/http/context';
 import { actorFrom } from '../../core/http/context';
@@ -31,6 +32,7 @@ import type { PrcSourceRow } from './ports';
 import { portOf } from './sources';
 import { recommendationOf } from './share';
 import { orderSummaryOf } from './supply.share';
+import { PrcOrder } from './orders.model';
 import { activeCostCentres } from '../finance/lists.service';
 
 /**
@@ -111,19 +113,30 @@ export async function syncOne(type: PrcSourceType, id: string): Promise<void> {
 }
 
 // ---- Lists -------------------------------------------------------------------------------------------------
-/** «متأخر» before an order exists: the need date passed, the source's own deadline passed, or a stage target passed. */
-function lateClause(now: Date): Record<string, unknown> {
-  return { phase: { $in: PRC_OPEN_PHASES }, $or: [{ neededBy: { $lt: riyadhDate(now) } }, { sourceDueAt: { $lt: now } }, { targetDueAt: { $lt: now } }] };
+/**
+ * «متأخر»: the need date passed, the source's own deadline passed, a stage target passed, or — P5 — the file's order is
+ * past its expected day (`lateOrders`, from `lateOrderKeys`).
+ */
+function lateClause(now: Date, lateOrders: LateKey[] = []): Record<string, unknown> {
+  return { phase: { $in: PRC_OPEN_PHASES }, $or: [{ neededBy: { $lt: riyadhDate(now) } }, { sourceDueAt: { $lt: now } }, { targetDueAt: { $lt: now } }, ...lateOrders.map((k) => ({ sourceType: k.sourceType, sourceId: k.sourceId }))] };
+}
+type LateKey = { sourceType: string; sourceId: Types.ObjectId };
+/** P5: the files whose open order passed «تاريخ التوريد المتوقع» (plan §7.8). */
+export async function lateOrderKeys(now = new Date()): Promise<LateKey[]> {
+  const rows = await PrcOrder.find({ supplyState: { $in: PRC_SUPPLY_OPEN_STATES }, expectedDeliveryDate: { $lt: riyadhDate(now) } }).select('sourceType sourceId').lean();
+  return rows.map((o) => ({ sourceType: o.sourceType, sourceId: o.sourceId as Types.ObjectId }));
 }
 /** The one filter builder of the inbox; the dashboard counts with it. */
-export function caseFilter(q: Partial<PrcCaseListQuery>, userId: string, now = new Date()): Record<string, unknown> {
+export function caseFilter(q: Partial<PrcCaseListQuery>, userId: string, now = new Date(), lateOrders: LateKey[] = []): Record<string, unknown> {
   const and: Record<string, unknown>[] = [];
   if (q.source) and.push({ sourceType: q.source });
   if (q.department) and.push({ departmentCode: q.department });
   if (q.phase) and.push({ phase: q.phase });
+  else if (q.phases) and.push({ phase: { $in: q.phases.split(',') } });
   else if (q.open) and.push({ phase: { $in: PRC_OPEN_PHASES } });
+  if (q.decision) and.push({ financeDecision: q.decision });
   if (q.priority) and.push({ priority: q.priority });
-  if (q.late) and.push(lateClause(now));
+  if (q.late) and.push(lateClause(now, lateOrders));
   if (q.buyerUserId) and.push({ buyerUserId: new Types.ObjectId(q.buyerUserId) });
   if (q.unassigned) and.push({ buyerUserId: null });
   if (q.mine) and.push({ buyerUserId: new Types.ObjectId(userId) });
@@ -132,14 +145,16 @@ export function caseFilter(q: Partial<PrcCaseListQuery>, userId: string, now = n
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function caseCards(rows: any[], now = new Date()) {
+export async function caseCards(rows: any[], now = new Date(), lateOrders: LateKey[] = []) {
   const [names, depts] = await Promise.all([userNames(rows.map((c) => c.buyerUserId)), departmentNames(rows.map((c) => c.departmentId))]);
   const today = riyadhDate(now);
+  const orderLate = new Set(lateOrders.map((k) => `${k.sourceType}:${String(k.sourceId)}`));
   return rows.map((c) => {
     const open = PRC_OPEN_PHASES.includes(c.phase);
     const needPassed = open && !!c.neededBy && c.neededBy < today;
     const sourceLate = open && !!c.sourceDueAt && new Date(c.sourceDueAt) < now;
     const targetLate = open && !!c.targetDueAt && new Date(c.targetDueAt) < now;
+    const supplyLate = open && orderLate.has(`${c.sourceType}:${String(c.sourceId)}`);
     return {
       _id: String(c._id),
       sourceType: c.sourceType as PrcSourceType,
@@ -160,8 +175,8 @@ export async function caseCards(rows: any[], now = new Date()) {
       arrivedAt: (c.arrivedAt ?? null) as Date | null,
       buyerUserId: c.buyerUserId ? String(c.buyerUserId) : null,
       buyerName: c.buyerUserId ? (names.get(String(c.buyerUserId)) ?? '') : '',
-      late: needPassed || sourceLate || targetLate,
-      lateReasons: [...(needPassed ? ['تجاوز تاريخ الحاجة'] : []), ...(sourceLate ? ['تجاوز مهلة القسم المحيل'] : []), ...(targetLate ? ['تجاوز المدة المستهدفة'] : [])],
+      late: needPassed || sourceLate || targetLate || supplyLate,
+      lateReasons: [...(needPassed ? ['تجاوز تاريخ الحاجة'] : []), ...(sourceLate ? ['تجاوز مهلة القسم المحيل'] : []), ...(targetLate ? ['تجاوز المدة المستهدفة'] : []), ...(supplyLate ? ['تجاوز موعد التوريد المتوقع'] : [])],
     };
   });
 }
@@ -176,7 +191,8 @@ async function assertReader(req: AuthedRequest) {
 export async function listCases(req: AuthedRequest, q: PrcCaseListQuery) {
   await assertReader(req);
   await syncCases();
-  const f = caseFilter(q, String(req.auth.user._id));
+  const late = await lateOrderKeys();
+  const f = caseFilter(q, String(req.auth.user._id), new Date(), late);
   const [rows, total] = await Promise.all([
     PrcCase.find(f)
       .sort({ arrivedAt: -1, _id: -1 })
@@ -185,7 +201,7 @@ export async function listCases(req: AuthedRequest, q: PrcCaseListQuery) {
       .lean(),
     PrcCase.countDocuments(f),
   ]);
-  return { items: await caseCards(rows), total, page: q.page, limit: q.limit };
+  return { items: await caseCards(rows, new Date(), late), total, page: q.page, limit: q.limit };
 }
 
 // ---- One file: the source read-only, Procurement's own panel, Procurement's steps open to the caller -------------

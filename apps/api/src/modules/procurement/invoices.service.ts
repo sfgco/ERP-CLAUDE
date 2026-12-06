@@ -43,6 +43,7 @@ const VIEW_STATES: Record<Exclude<PrcInvoiceView, 'to_invoice'>, FinRequestState
   approved: ['approved', 'awaiting_payment'],
   rejected: ['rejected'],
   paid: ['paid', 'closed'],
+  sent: ['sent', 'under_review', 'awaiting_approval', 'needs_completion', 'approved', 'awaiting_payment', 'rejected', 'paid', 'closed', 'cancelled'],
 };
 const liveTotal = (invoices: PurchaseInvoiceRow[], exceptId?: string) => invoices.filter((i) => !DEAD.includes(i.state) && i._id !== exceptId).reduce((s, i) => s + i.totalHalalas, 0);
 

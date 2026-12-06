@@ -125,6 +125,7 @@ export async function listSupply(req: AuthedRequest, q: PrcSupplyListQuery) {
   const filter = (v: PrcSupplyView): Record<string, unknown> => {
     if (v === 'open') return { supplyState: { $in: PRC_SUPPLY_OPEN_STATES } };
     if (v === 'late') return { supplyState: { $in: PRC_SUPPLY_OPEN_STATES }, expectedDeliveryDate: { $lt: day } };
+    if (v === 'all') return { supplyState: { $ne: 'cancelled' } };
     return { supplyState: v };
   };
   const f: Record<string, unknown> = { ...filter(q.view) };

@@ -27,7 +27,7 @@ export const PRC_SUPPLY_STATE_AR: Record<PrcSupplyState, string> = {
 export const PRC_SUPPLY_OPEN_STATES: PrcSupplyState[] = ['awaiting_supply', 'in_supply', 'partially_received'];
 export const PRC_LATE_AR = 'متأخر';
 /** «صفحة متابعة التوريد والاستلام» [PRC §10.4]: the lists of the page. */
-export const PRC_SUPPLY_VIEWS = ['open', 'awaiting_supply', 'in_supply', 'partially_received', 'late', 'received', 'cancelled'] as const;
+export const PRC_SUPPLY_VIEWS = ['open', 'awaiting_supply', 'in_supply', 'partially_received', 'late', 'received', 'cancelled', 'all'] as const;
 export type PrcSupplyView = (typeof PRC_SUPPLY_VIEWS)[number];
 export const PRC_SUPPLY_VIEW_AR: Record<PrcSupplyView, string> = {
   open: 'كل الأوامر المفتوحة',
@@ -37,6 +37,8 @@ export const PRC_SUPPLY_VIEW_AR: Record<PrcSupplyView, string> = {
   late: 'متأخر',
   received: 'تم الاستلام',
   cancelled: 'ملغي',
+  // P5: every order not cancelled — «إجمالي قيمة طلبات الشراء» opens it.
+  all: 'كل الأوامر القائمة',
 };
 
 /** Reasons of a return to the supplier (Q12) — provisional until the owner approves the list. */

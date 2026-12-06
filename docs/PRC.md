@@ -97,6 +97,17 @@ The seed adds (once, while no supplier invoice carries a purchase order), every 
 46. **Rate the supplier** — nasser → khalid's safety glasses order → «تقييم المورد» shows the rating; on another fully received order: one score from 1 to 5 per criterion of «معايير تقييم المورد», a note, and optionally «توصية بإيقاف التعامل» with its reason — once, by the Procurement manager only, never by the requester. abdulaziz has the notice for the stationery supplier, linked to the party. «الموردون» → the supplier: orders, fully received, on time, late, orders with returns or refused quantities, offered vs actual days, and the ratings — **no overall score, ranking or automatic stop**; the party's status stays Finance's. [PRC §3; Q16]
 47. **Settings** — nasser → «إعدادات المشتريات» → «الفواتير والتقييم»: «فرق المطابقة المسموح (هللة)» and «فاتورة مورد فوق هذه القيمة بلا أمر شراء تُعلَّم للمالية (هللة)» empty, «مؤقت حتى اعتماد المالك»; «معايير تقييم المورد» (four, one per line). With the amount set, a department's supplier invoice above it without an order carries «بدون أمر شراء» in «وارد المالية»; empty, nothing is marked. [Q13, Q24]
 
+## Walk — P5 (about 10 minutes)
+
+P5 adds no login and no sample: every figure is computed from the P1–P4 samples as they stand, and no KPI target is seeded (Q21).
+
+48. **«لوحة المشتريات»** — talal, nasser or abdullah → `/procurement/dashboard`: the eight lines of PRC §7 under the spec's names — «إجمالي طلبات الشراء», «الطلبات الجديدة والمعلقة», «الطلبات بانتظار اعتماد المالية», «الطلبات المعتمدة والمرفوضة», «الطلبات التي لم يتم توريدها», «عمليات الاستلام المكتملة والجزئية», «إجمالي قيمة طلبات الشراء» (the orders not cancelled, with VAT, and their count), «الفواتير المرفوعة للمالية» (with their value). The figures are as they stand now — the dashboard has no period. Every card opens the list it counts and the list's total equals the card: the inbox (with «القائمة مفلترة من لوحة التحكم» and «إلغاء الفلتر» for the pending, not-supplied, approved and rejected cards), «متابعة التوريد والاستلام» («تم الاستلام», «استلام جزئي», the new tab «كل الأوامر القائمة»), «فواتير الموردين للمالية» (the new tab «كل المرفوعة للمالية»). All three sources are counted, each once. [PRC §7; plan §7.9]
+49. **A department's own figures** — khalid → «طلبات الشراء»: «أرقام طلبات قسمك» above the list — the same eight lines over Operations' own purchase requests, each opening his own list (several states, Finance's decision, «رُفعت على أمرها فاتورة للمالية»). sultan sees Sales' the same way. omar, shahad and the system admin have no dashboard. [PRC §7, §9]
+50. **«متأخر»** — talal → the inbox → «متأخر»: a file whose purchase order passed «تاريخ التوريد المتوقع» is now late too, with the reason «تجاوز موعد التوريد المتوقع» beside the need date, the referring department's deadline and the stage target. [PRC §5, §8; plan §7.8]
+51. **«مؤشرات الأداء»** — on the dashboard, for a month (this month by default): «متوسط مدة معالجة طلب الشراء» (business days from arrival at Procurement to full receipt, with its three parts beside it: to Finance, at Finance, approval to receipt), «نسبة الطلبات المنفذة في الوقت المحدد» (against «تاريخ الحاجة»), «نسبة التوريد في الموعد المتفق عليه» (against «تاريخ التوريد المتوقع»), «عدد الطلبات المتأخرة» (the inbox's «متأخر» now), «نسبة الطلبات المستلمة بالكامل» (no quantity refused at the door, no return), «متوسط مدة اعتماد الطلبات لدى المالية» (from the last hand-over, read from each source's own log, to Finance's decision). Each shows how many records it rests on; a month with none says «لا بيانات», and every KPI reads «بلا مستهدف». abdullah reads them; khalid and abdulaziz do not. [PRC §8; Q21]
+52. **Targets** — nasser → «تحديد مستهدف شهر …»: one value per KPI and month; changing it needs «سبب التعديل», and every version stays in «سجل المستهدفات» with the previous value, the reason and who set it. A percentage above 100 is refused. talal and abdullah read only. The values are the owner's: none is seeded, «مؤقت حتى اعتماد المالك». [PRC §8; Q21]
+53. **«تقارير المشتريات»** — nasser or abdullah → `/procurement/reports`: the seven reports of plan §7.11 — requests by department, type and state; quotes and comparisons; orders and supply; receipts and returns; invoices sent to Finance; suppliers with their computed facts; delays and their reasons — with the period, the department and the source (the supplier filter on the API), the fields to keep, «معاينة», Excel and PDF. Every export is audited. talal, khalid, abdulaziz and shahad do not see them. [PRC §10.6; Q22]
+
 ## Shared files touched by P1 (and why)
 
 | File | Why |
@@ -168,3 +179,14 @@ The seed adds (once, while no supplier invoice carries a purchase order), every 
 | `apps/api/src/seed.test.ts`, `seedProcurement.ts` | the P4 states on a fresh database, idempotent |
 | `apps/web/src/router.tsx`, `shared/layout/AppShell.tsx`, `pages/NotificationsPage.tsx`, `locales/ar/common.json` | `/procurement/invoices`, the menu item, the new notification type, the Arabic labels |
 | `apps/web/src/pages/finance/_data.ts`, `PaymentsPages.tsx` | «دفعة مقدمة للمورد» on the payment form and the payment rows |
+
+## Shared files touched by P5 (and why)
+
+| File | Why |
+|---|---|
+| `packages/shared/src/schemas/procurementReports.ts` (new), `index.ts` | the eight dashboard lines under PRC §7's names, the six KPIs (PRC §8's names, plan §7.10), the target and period inputs, the seven reports and their filters (Q21, Q22) |
+| `packages/shared/src/schemas/procurement.ts` | list filters the cards open: `phases` and `decision` on the inbox; `states`, `decision` and `invoiced` on the department's list |
+| `packages/shared/src/schemas/procurementOrders.ts`, `procurementInvoices.ts` | the tabs «كل الأوامر القائمة» and «كل المرفوعة للمالية» behind «إجمالي قيمة طلبات الشراء» and «الفواتير المرفوعة للمالية» |
+| `apps/api/src/modules/finance/share.ts` | what Procurement reads from Finance's store: the supplier invoices on orders that reached Finance, their total, and the orders they sit on — no write |
+| `apps/api/src/modules/sales/prcPort.ts`, `apps/api/src/modules/marketing/prcPort.ts` | `financeSentAt`: when Sales' request and Marketing's ticket were last handed to Finance, read from each module's own log — the KPI «متوسط مدة اعتماد الطلبات لدى المالية» without a copy |
+| `apps/web/src/router.tsx`, `shared/layout/AppShell.tsx`, `locales/ar/common.json` | `/procurement/dashboard` and `/procurement/reports`, the two menu items (the reports one by the `procurement.reports` permission), the Arabic labels |

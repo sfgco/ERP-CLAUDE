@@ -14,7 +14,7 @@ import { Attachments, EventList, FilesInput, ItemsList, PriorityBadge, Row, Sour
 import { QuotesPanel, useQuotes } from './QuotesPanel';
 import { IssueOrderDialog, OrderSummaryCard } from './SupplyPages';
 
-const FILTERS = ['source', 'department', 'phase', 'priority', 'buyerUserId', 'open', 'late', 'unassigned', 'mine', 'q'] as const;
+const FILTERS = ['source', 'department', 'phase', 'phases', 'decision', 'priority', 'buyerUserId', 'open', 'late', 'unassigned', 'mine', 'q'] as const;
 const DEPARTMENTS = ['ops', 'sales', 'marketing', 'cs', 'sustainability', 'finance', 'hr', 'it', 'procurement'] as const;
 
 /**
@@ -49,6 +49,23 @@ export function PrcInboxPage() {
     <>
       <PageHeader title={t('prc.inbox.title')} subtitle={t('prc.inbox.subtitle')} />
       <Card>
+        {(filters.phases || filters.decision) && (
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <Badge tone="blue">{t('prc.dashboard.filtered')}</Badge>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                const next = new URLSearchParams(params);
+                next.delete('phases');
+                next.delete('decision');
+                setParams(next, { replace: true });
+                setPage(1);
+              }}
+            >
+              {t('prc.dashboard.clearFilter')}
+            </Button>
+          </div>
+        )}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <Input placeholder={t('prc.inbox.search')} value={filters.q} onChange={(e) => set('q', e.target.value)} />
           <Select value={filters.source} onChange={(e) => set('source', e.target.value)} aria-label={t('prc.inbox.source')}>

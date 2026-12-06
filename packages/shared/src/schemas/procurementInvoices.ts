@@ -38,7 +38,7 @@ export const PRC_INVOICE_OF_FIN: Record<FinRequestState, PrcInvoiceState> = {
   cancelled: 'cancelled',
 };
 /** «صفحة رفع الفواتير والمستندات للمالية» [PRC §10.5]: orders to invoice, then the invoices by PRC §6 state. */
-export const PRC_INVOICE_VIEWS = ['to_invoice', 'new', 'under_review', 'needs_completion', 'approved', 'rejected', 'paid'] as const;
+export const PRC_INVOICE_VIEWS = ['to_invoice', 'new', 'under_review', 'needs_completion', 'approved', 'rejected', 'paid', 'sent'] as const;
 export type PrcInvoiceView = (typeof PRC_INVOICE_VIEWS)[number];
 export const PRC_INVOICE_VIEW_AR: Record<PrcInvoiceView, string> = {
   to_invoice: 'استلام بلا فاتورة',
@@ -48,6 +48,8 @@ export const PRC_INVOICE_VIEW_AR: Record<PrcInvoiceView, string> = {
   approved: 'معتمدة',
   rejected: 'مرفوضة',
   paid: 'تم الصرف',
+  // P5: everything that reached Finance — «الفواتير المرفوعة للمالية» opens it.
+  sent: 'كل المرفوعة للمالية',
 };
 export const prcInvoiceListQuerySchema = paginationSchema.extend({
   view: z.enum(PRC_INVOICE_VIEWS).default('to_invoice'),

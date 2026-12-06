@@ -239,6 +239,15 @@ export const prcRequestListQuerySchema = z
     departmentId: objectIdSchema.optional(),
     typeCode: code.optional(),
     priority: z.enum(PRC_PRIORITIES).optional(),
+    /** P5: the department's own figures open its list with several states, Finance's decision, or an invoice sent. */
+    states: z
+      .string()
+      .trim()
+      .max(200)
+      .refine((v) => v.split(',').every((x) => (PRC_REQUEST_STATES as readonly string[]).includes(x)), 'حالة غير معروفة')
+      .optional(),
+    decision: z.enum(['approved', 'rejected']).optional(),
+    invoiced: flag,
     q: text(120).optional(),
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(200).default(25),
@@ -254,6 +263,15 @@ export const prcCaseListQuerySchema = z
     department: z.string().trim().max(40).optional(),
     priority: z.enum(PRC_PRIORITIES).optional(),
     buyerUserId: objectIdSchema.optional(),
+    /** P5: several phases at once — the dashboard's «المعلقة» and «لم يتم توريدها» open the inbox with them. */
+    phases: z
+      .string()
+      .trim()
+      .max(200)
+      .refine((v) => v.split(',').every((x) => (PRC_PHASES as readonly string[]).includes(x)), 'مرحلة غير معروفة')
+      .optional(),
+    /** P5: Finance's decision on the file — «الطلبات المعتمدة والمرفوضة». */
+    decision: z.enum(['approved', 'rejected']).optional(),
     open: flag,
     late: flag,
     mine: flag,

@@ -103,6 +103,8 @@ export interface PrcSourcePort {
   act(req: AuthedRequest, id: string, input: PrcCaseActionInput): Promise<void>;
   /** P3: ordering on this source and the steps the order and its receipts move it through. */
   supply?: PrcSupplyHooks;
+  /** P5 [PRC §8]: when each record was last handed to Finance — the source's own log. */
+  financeSentAt?(ids: string[]): Promise<Map<string, Date>>;
 }
 
 /**
