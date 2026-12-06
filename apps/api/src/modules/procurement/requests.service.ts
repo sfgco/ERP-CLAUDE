@@ -32,6 +32,7 @@ import { User } from '../../core/auth/model';
 import { OID, departmentNames, logPrcEvent, prcEventsOf, prcReach, procurementUserIds, userNames, type PrcReach } from './access';
 import { PrcCase, PrcRequest, type PrcRequestDoc } from './model';
 import { PRC_REQUEST_WORKFLOW } from './workflows';
+import { refuse } from './errors';
 import { activeQuotes, comparisonOf, quotePeopleOf, recommendationOf } from './share';
 import { PrcQuote } from './quotes.model';
 import { resolveSuppliers, partyNames } from './resolve';
@@ -414,7 +415,7 @@ export async function requestAction(req: AuthedRequest, id: string, input: PrcRe
     case 'send': {
       if (side(r, d) !== 'manager') throw forbidden('يرسل الطلب مدير القسم؛ الموظف المفوض يعدّ المسودة فقط');
       const missing = await missingForSend(d);
-      if (missing.length) throw badRequest('الطلب غير مكتمل', missing);
+      if (missing.length) throw refuse(missing, 'الطلب غير مكتمل');
       await move(req, r, d, 'send', { note: input.note, set: { sentByUserId: req.auth.user._id, sentByName: req.auth.user.displayNameAr, sentAt: now } });
       await notify({ userIds: others(await procurementUserIds()), type: 'procurement.request.received', bodyAr: bodyOf(d), link: caseLinkOf(d), data: { sourceType: 'prc_request', sourceId: id } });
       break;
