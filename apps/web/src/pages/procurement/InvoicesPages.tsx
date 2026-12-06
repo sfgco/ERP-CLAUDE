@@ -12,7 +12,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { MoneyInput } from '../finance/_ui';
 import { conflictOf } from '../finance/_data';
 import { INVOICE_TONE, SUPPLY_TONE, query, sar, type PrcInvoiceCard, type PrcInvoiceList, type PrcInvoicing } from './_data';
-import { Attachments, FilesInput, Row, type Picked } from './_ui';
+import { Attachments, FilesInput, Row, Sar, type Picked } from './_ui';
 
 /** The owner's walk point 1: a partial delivery invoiced exactly is «مطابق للمستلم — أمر الشراء مفتوح», not a warning. */
 const MATCH_TONE: Record<PrcMatchState, 'green' | 'blue' | 'amber' | 'slate'> = { matched: 'green', matched_open: 'blue', unmatched: 'amber', none: 'slate' };
@@ -145,9 +145,15 @@ export function OrderInvoicesCard({ orderId }: { orderId: string }) {
           <Badge tone={MATCH_TONE[x.match.state]}>{x.match.labelAr}</Badge>
         </div>
         <div className="mt-2 grid gap-x-6 sm:grid-cols-3">
-          <Row label={t('prc.invoices.ordered')}>{sar(x.match.orderedHalalas)}</Row>
-          <Row label={t('prc.invoices.accepted')}>{sar(x.match.acceptedHalalas)}</Row>
-          <Row label={t('prc.invoices.invoiced')}>{sar(x.match.invoicedHalalas)}</Row>
+          <Row label={t('prc.invoices.ordered')}>
+            <Sar halalas={x.match.orderedHalalas} />
+          </Row>
+          <Row label={t('prc.invoices.accepted')}>
+            <Sar halalas={x.match.acceptedHalalas} />
+          </Row>
+          <Row label={t('prc.invoices.invoiced')}>
+            <Sar halalas={x.match.invoicedHalalas} />
+          </Row>
         </div>
         {!x.match.matched && (
           <ul className="mt-2 list-disc ps-5 text-sm text-amber-800">
@@ -196,7 +202,7 @@ export function OrderInvoicesCard({ orderId }: { orderId: string }) {
                   .filter((p) => p.advanceAr)
                   .map((p) => (
                     <p key={p.number} className={p.reversed ? 'mt-1 text-slate-400 line-through' : 'mt-1 text-blue-800'}>
-                      {p.advanceAr} {p.number}: {sar(p.amountHalalas)} — {p.advanceReason}
+                      {p.advanceAr} {p.number}: {sar(p.amountHalalas)} {t('common.currency')} — {p.advanceReason}
                     </p>
                   ))}
                 {i.completionAsk && <Alert kind="warning">{t('prc.invoices.financeAsks', { text: i.completionAsk })}</Alert>}

@@ -10,6 +10,7 @@ import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { query, sar, usePrcMeta } from './_data';
+import { Sar } from './_ui';
 
 /**
  * «لوحة تحكم وتقارير مختصرة» [PRC §7, §8, §10.6; plan §7.9–§7.11]: the eight lines of PRC §7 (each card opens the list
@@ -46,7 +47,7 @@ const DEPARTMENTS = ['ops', 'sales', 'marketing', 'cs', 'sustainability', 'finan
 /** The eight lines as cards; a line with two figures shows both, each opening its own list. */
 export function DashboardCards({ d }: { d: Dashboard }) {
   const { t } = useTranslation();
-  const show = (k: PrcDashboardKey) => (k === 'value' ? sar(d.cards.value.value) : fmt(d.cards[k].value));
+  const show = (k: PrcDashboardKey) => (k === 'value' ? <Sar halalas={d.cards.value.value} /> : fmt(d.cards[k].value));
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
       {PRC_DASHBOARD_LINES.map((l) => (
@@ -61,7 +62,7 @@ export function DashboardCards({ d }: { d: Dashboard }) {
             ))}
           </div>
           {l.keys[0] === 'value' && <div className="mt-1 text-xs text-slate-500">{t('prc.dashboard.valueHint', { n: d.cards.value.count ?? 0 })}</div>}
-          {l.keys[0] === 'invoices' && d.scope === 'procurement' && <div className="mt-1 text-xs text-slate-500">{t('prc.dashboard.invoicesHint', { amount: sar(d.cards.invoices.amountHalalas ?? 0) })}</div>}
+          {l.keys[0] === 'invoices' && d.scope === 'procurement' && <div className="mt-1 text-xs text-slate-500">{t('prc.dashboard.invoicesHint', { amount: sar(d.cards.invoices.amountHalalas ?? 0), currency: t('common.currency') })}</div>}
           {l.keys[0] === 'invoices' && d.scope === 'department' && <div className="mt-1 text-xs text-slate-500">{t('prc.dashboard.invoicesDeptHint')}</div>}
         </div>
       ))}

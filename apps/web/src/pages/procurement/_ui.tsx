@@ -6,9 +6,20 @@ import { usePrefs } from '@/lib/preferences';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { Badge, Button, Input } from '@/shared/ui';
 import { get } from '@/lib/api';
-import { query, type PrcLogRow, type PrcSupplierRefValue } from './_data';
+import { query, sar, type PrcLogRow, type PrcSupplierRefValue } from './_data';
 
 /** Small building blocks of the Procurement screens — phone-first, like every screen a department manager uses. */
+/** An amount with «ر.س» beside it, the same way on every amount card (the owner's walk 2026-12-06, point 3). */
+export function Sar({ halalas }: { halalas: number | null | undefined }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {sar(halalas)}
+      <span className="ms-1 text-[0.6em] font-medium text-slate-500">{t('common.currency')}</span>
+    </>
+  );
+}
+
 export function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-slate-100 py-1.5 text-sm last:border-0">
