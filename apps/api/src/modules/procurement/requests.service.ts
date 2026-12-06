@@ -29,6 +29,7 @@ import { departmentSideUserIds } from '../finance/access';
 import { OID, departmentNames, logPrcEvent, prcEventsOf, prcReach, procurementUserIds, userNames, type PrcReach } from './access';
 import { PrcCase, PrcRequest, type PrcRequestDoc } from './model';
 import { PRC_REQUEST_WORKFLOW } from './workflows';
+import { refuse } from './errors';
 
 /**
  * «طلب الشراء» from the department's side [PRC §2, §9; EP §9.1; docs/PRC_PLAN.md §3.1, §4.1, §5; DECISIONS §31 Q2–Q4].
@@ -375,7 +376,7 @@ export async function requestAction(req: AuthedRequest, id: string, input: PrcRe
     case 'send': {
       if (side(r, d) !== 'manager') throw forbidden('يرسل الطلب مدير القسم؛ الموظف المفوض يعدّ المسودة فقط');
       const missing = await missingForSend(d);
-      if (missing.length) throw badRequest('الطلب غير مكتمل', missing);
+      if (missing.length) throw refuse(missing, 'الطلب غير مكتمل');
       await move(req, r, d, 'send', { note: input.note, set: { sentByUserId: req.auth.user._id, sentByName: req.auth.user.displayNameAr, sentAt: now } });
       await notify({ userIds: others(await procurementUserIds()), type: 'procurement.request.received', bodyAr: bodyOf(d), link: caseLinkOf(d), data: { sourceType: 'prc_request', sourceId: id } });
       break;

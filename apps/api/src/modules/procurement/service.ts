@@ -13,10 +13,11 @@ import {
 } from '@eayni/shared';
 import type { AuthedRequest } from '../../core/http/context';
 import { actorFrom } from '../../core/http/context';
-import { badRequest, forbidden, notFound } from '../../core/http/errors';
+import { forbidden, notFound } from '../../core/http/errors';
 import { getSetting, getSettingMeta, setSetting } from '../../core/settings/service';
 import { departmentNames, prcReach, procurementPeople } from './access';
 import { PrcRequest } from './model';
+import { refuse } from './errors';
 
 /** `/procurement/meta`: what the caller is for Procurement and the lists every Procurement screen needs. */
 export async function prcMeta(req: AuthedRequest) {
@@ -70,13 +71,13 @@ export async function setPrcSetting(req: AuthedRequest, key: string, value: unkn
   if (!r.manager) throw forbidden('إعدادات المشتريات لمدير المشتريات');
   if (!KEYS.includes(key)) throw notFound();
   const parsed = SETTING_DEFINITIONS[key as SettingKey].schema.safeParse(value);
-  if (!parsed.success) throw badRequest('القيمة غير صحيحة', parsed.error.issues.map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })));
+  if (!parsed.success) throw refuse(parsed.error.issues.map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })), 'القيمة غير صحيحة');
   if (key === 'procurement.requestTypes') {
     // A type already used on a request stays in the list (it may be deactivated), so old requests keep their label.
     const used: string[] = await PrcRequest.distinct('typeCode', { typeCode: { $ne: null } });
     const kept = new Set((parsed.data as PrcRequestType[]).map((t) => t.code));
     const dropped = used.filter((c) => !kept.has(c));
-    if (dropped.length) throw badRequest('لا يُحذف نوع استُخدم في طلبات سابقة؛ عطّله بدلاً من حذفه', dropped.map((c) => ({ path: 'value', message: c })));
+    if (dropped.length) throw refuse(dropped.map((c) => ({ path: 'value', message: `لا يُحذف النوع «${c}»: استُخدم في طلبات سابقة؛ عطّله بدلاً من حذفه` })));
   }
   await setSetting(key as SettingKey, parsed.data as never, actorFrom(req));
   return listPrcSettings(req);
