@@ -56,6 +56,13 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
     permissions: ['ops.jobs', 'ops.visits', 'ops.receipts', 'ops.containers', 'ops.vehicles', 'ops.teams', 'ops.lists', 'ops.dashboard', 'ops.reports'],
   },
   {
+    // P1 [DECISIONS §31]: the department manager of «المشتريات» is «مدير المشتريات» by implication (Q4).
+    code: 'procurement',
+    roles: ['employee', 'department_manager'],
+    endpoints: ['/procurement/meta', '/procurement/requests', '/procurement/inbox', '/procurement/settings'],
+    permissions: ['procurement.cases', 'procurement.requests', 'procurement.settings'],
+  },
+  {
     code: 'portal',
     roles: ['employee'],
     endpoints: ['/hr/requests/types', '/hr/requests', '/hr/attendance/policy', '/tickets/targets', '/tickets', '/news', '/tasks', '/calendar/events?from=2026-01-01&to=2026-01-31', '/notifications'],

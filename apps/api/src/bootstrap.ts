@@ -44,6 +44,13 @@ import {
 } from './modules/sustainability';
 import { CS_EXECUTIVE_GRANTS, CS_ROLES, CS_WORKFLOWS, registerCsModule } from './modules/cs';
 import { OPS_EXECUTIVE_GRANTS, OPS_ROLES, registerOpsModule } from './modules/ops';
+import {
+  PROCUREMENT_DEPARTMENT_MANAGER_GRANTS,
+  PROCUREMENT_EXECUTIVE_GRANTS,
+  PROCUREMENT_ROLES,
+  PROCUREMENT_WORKFLOWS,
+  registerProcurementModule,
+} from './modules/procurement';
 import { runPrepReminders } from './core/calendar/jobs';
 import { canAccessEvent } from './core/calendar/service';
 import { registerRecordResolver } from './core/records/resolvers';
@@ -88,6 +95,7 @@ export function registerModules(): void {
   registerSustainabilityModule();
   registerCsModule();
   registerOpsModule();
+  registerProcurementModule();
   // KPI registry (CLAUDE.md "KPI framework"): the codes an HR goal may point at [HR §3.7 «ربط الأهداف بمؤشرات أداء القسم»].
   registerKpiDefinitions([
     ...SALES_KPI_CODES.map((code) => ({ code, nameAr: SALES_KPI_AR[code], unit: code === 'sales.revenue' ? ('halalas' as const) : code === 'sales.tons_sold' ? ('kg' as const) : code === 'sales.avg_collection_days' ? ('days' as const) : ('bp' as const), direction: code === 'sales.avg_collection_days' ? ('lower' as const) : ('higher' as const), module: 'sales' })),
@@ -128,14 +136,15 @@ export async function ensureBaseline(): Promise<void> {
       ? { ...r, grants: [...r.grants, ...FINANCE_INVOICE_GRANTS, ...HR_FINANCE_GRANTS(r.code), ...FINANCE_GRANTS(r.code)] }
       : // «الإدارة العليا: الاطلاع على الخطط والتقارير ومؤشرات الأداء واعتماد الخطط» [MKT §14].
         r.code === 'executive'
-        ? { ...r, grants: [...r.grants, ...MARKETING_EXECUTIVE_GRANTS, ...SUSTAINABILITY_EXECUTIVE_GRANTS, ...CS_EXECUTIVE_GRANTS, ...OPS_EXECUTIVE_GRANTS, ...FINANCE_EXECUTIVE_GRANTS] }
+        ? { ...r, grants: [...r.grants, ...MARKETING_EXECUTIVE_GRANTS, ...SUSTAINABILITY_EXECUTIVE_GRANTS, ...CS_EXECUTIVE_GRANTS, ...OPS_EXECUTIVE_GRANTS, ...FINANCE_EXECUTIVE_GRANTS, ...PROCUREMENT_EXECUTIVE_GRANTS] }
         : // «مدير القسم: رفع الفواتير والمطالبات ومتابعة طلبات قسمه» [FIN §12].
           r.code === 'department_manager'
-          ? { ...r, grants: [...r.grants, ...FINANCE_DEPARTMENT_MANAGER_GRANTS] }
+          ? // «الأقسام: رفع طلب الشراء ومتابعة حالته» [PRC §9].
+            { ...r, grants: [...r.grants, ...FINANCE_DEPARTMENT_MANAGER_GRANTS, ...PROCUREMENT_DEPARTMENT_MANAGER_GRANTS] }
           : r,
   );
-  await ensureCoreRoles([...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES, ...SUSTAINABILITY_ROLES, ...CS_ROLES, ...OPS_ROLES]);
-  for (const def of [...DEFAULT_WORKFLOWS, ...SALES_WORKFLOWS, ...HR_WORKFLOWS, ...MARKETING_WORKFLOWS, ...SUSTAINABILITY_WORKFLOWS, ...CS_WORKFLOWS, ...FINANCE_WORKFLOWS])
+  await ensureCoreRoles([...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES, ...SUSTAINABILITY_ROLES, ...CS_ROLES, ...OPS_ROLES, ...PROCUREMENT_ROLES]);
+  for (const def of [...DEFAULT_WORKFLOWS, ...SALES_WORKFLOWS, ...HR_WORKFLOWS, ...MARKETING_WORKFLOWS, ...SUSTAINABILITY_WORKFLOWS, ...CS_WORKFLOWS, ...FINANCE_WORKFLOWS, ...PROCUREMENT_WORKFLOWS])
     await ensureWorkflow(def);
   await ensureSustainabilityMaterials(); // the materials SUS names (ملابس، ورق); the manager adds the rest
   await ensureSustainabilityIndicators(); // the three impact indicators of SUS §2.1, without units or factors

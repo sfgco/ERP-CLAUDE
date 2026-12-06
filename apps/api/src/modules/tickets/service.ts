@@ -1,6 +1,7 @@
 import type { FilterQuery } from 'mongoose';
 import {
   OPEN_TICKET_STATES,
+  TICKET_FORM_NAMES_AR,
   TICKET_FORM_TARGETS,
   TICKET_TARGET_CODES,
   type CreateTicketInput,
@@ -66,7 +67,8 @@ export async function targetsFor(user: UserDoc): Promise<TicketTarget[]> {
 
 /**
  * Targets that open another form instead of a ticket [EP §9.1 ملاحظة; DECISIONS §8, §29]: «المالية» for department
- * managers opens «طلب مالي جديد» — the same record Finance reviews (FIN §3), never a ticket beside it.
+ * managers opens «طلب مالي جديد» — the same record Finance reviews (FIN §3), never a ticket beside it; «المشتريات» opens
+ * «طلب شراء جديد» — the record Procurement works on (PRC §2; DECISIONS §31 Q3).
  */
 export async function formTargetsFor(user: UserDoc): Promise<{ code: string; nameAr: string; path: string }[]> {
   if (!user.roles.some((r) => r.role === 'department_manager')) return [];
@@ -133,7 +135,13 @@ function pendingFor(state: string, ticket: { assigneeId?: unknown }): string | n
 export async function createTicket(req: AuthedRequest, input: CreateTicketInput): Promise<TicketDoc> {
   const user = req.auth.user;
   const target = (await targetsFor(user)).find((t) => t.code === input.departmentCode);
-  if (!target && TICKET_FORM_TARGETS[input.departmentCode]) throw badRequest('الطلبات المالية تُرفع من نموذج «طلب مالي جديد» لا بتذكرة');
+  // A form target is never a ticket: «المالية» opens «طلب مالي جديد», «المشتريات» opens «طلب شراء جديد» [EP §9.1; PRC §2].
+  if (!target && TICKET_FORM_TARGETS[input.departmentCode])
+    throw badRequest(
+      input.departmentCode === 'finance'
+        ? 'الطلبات المالية تُرفع من نموذج «طلب مالي جديد» لا بتذكرة'
+        : `هذه الطلبات تُرفع من نموذج «${TICKET_FORM_NAMES_AR[input.departmentCode] ?? ''}» لا بتذكرة`,
+    );
   if (!target) throw badRequest('القسم المختار غير متاح لاستقبال التذاكر');
   const fields = validateFields(target.config, input.fields);
   const employee = await Employee.findOne({ userId: user._id, deletedAt: null })

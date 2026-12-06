@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { Paperclip } from 'lucide-react';
-import { PRIORITIES, TICKET_TYPES } from '@eayni/shared';
+import { PRIORITIES, TICKET_FORM_NAMES_AR, TICKET_TYPES } from '@eayni/shared';
 import { post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { Alert, Button, Dialog, Field, Input, QueryError, Select, Textarea } from '@/shared/ui';
@@ -84,7 +84,7 @@ export function NewTicketDialog({ open, onClose }: { open: boolean; onClose: () 
             ))}
             {targets.data?.forms?.map((x) => (
               <option key={`form:${x.code}`} value={`form:${x.code}`}>
-                {t('tickets.formTarget', { name: x.nameAr })}
+                {t('tickets.formTarget', { name: x.nameAr, form: TICKET_FORM_NAMES_AR[x.code] ?? '' })}
               </option>
             ))}
           </Select>

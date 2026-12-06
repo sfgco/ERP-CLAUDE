@@ -145,6 +145,9 @@ import { FinInboxPage } from './pages/finance/InboxPage';
 import { FinReviewPage } from './pages/finance/ReviewPage';
 import { FinCustodiesPage, FinCustodyPage, FinExpensesPage, FinPayablesPage, FinPaymentsPage } from './pages/finance/PaymentsPages';
 import { FinArchivePage, FinDashboardPage, FinLedgerExportsPage, FinReportsPage } from './pages/finance/ManagementPages';
+import { PurchaseRequestFormPage, PurchaseRequestPage, PurchaseRequestsPage } from './pages/procurement/RequestsPages';
+import { PrcCasePage, PrcInboxPage } from './pages/procurement/InboxPages';
+import { PrcSettingsPage } from './pages/procurement/SettingsPage';
 
 export const router = createBrowserRouter([
   {
@@ -344,6 +347,15 @@ export const router = createBrowserRouter([
               { path: '/finance/reports', element: <FinReportsPage /> },
               { path: '/finance/archive', element: <FinArchivePage /> },
               { path: '/finance/ledger-exports', element: <FinLedgerExportsPage /> },
+              // Procurement P1 [PRC §2–§4, §9, §10.1; DECISIONS §31]: department managers and their delegates raise «طلب شراء»;
+              // Procurement works one inbox over every source; the executive reads — the API decides who reads what.
+              { path: '/purchase-requests', element: <PurchaseRequestsPage /> },
+              { path: '/purchase-requests/new', element: <PurchaseRequestFormPage /> },
+              { path: '/purchase-requests/:id', element: <PurchaseRequestPage /> },
+              { path: '/purchase-requests/:id/edit', element: <PurchaseRequestFormPage /> },
+              { path: '/procurement/requests', element: <PrcInboxPage /> },
+              { path: '/procurement/requests/:type/:id', element: <PrcCasePage /> },
+              { path: '/procurement/settings', element: <PrcSettingsPage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

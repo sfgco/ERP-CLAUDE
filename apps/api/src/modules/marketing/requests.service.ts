@@ -67,7 +67,8 @@ export async function stageRelations(req: AuthedRequest): Promise<string[]> {
   const rel: string[] = [];
   const code = await departmentCode(req);
   const codes = req.auth.roleCodes;
-  if (code === 'procurement') rel.push('procurement_staff');
+  // P1 [PRC §9; DECISIONS §31, plan §5.1]: the Procurement seat is the role (implied for the department's members).
+  if (codes.includes('procurement_staff') || codes.includes('procurement_manager')) rel.push('procurement_staff');
   if (code === 'finance' || codes.includes('finance_staff') || codes.includes('finance_manager')) rel.push('finance_staff');
   if (codes.includes('finance_manager')) rel.push('finance_manager');
   return rel;
@@ -86,10 +87,9 @@ async function relationsFor(req: AuthedRequest, kind: Kind, r: { requesterUserId
 async function departmentMemberIds(code: 'finance' | 'procurement'): Promise<string[]> {
   const dept = await Department.findOne({ code, deletedAt: null }).select('_id managerUserId').lean();
   const members = dept ? await User.find({ departmentId: dept._id, status: 'active', deletedAt: null }).select('_id').lean() : [];
-  const byRole =
-    code === 'finance'
-      ? await User.find({ status: 'active', deletedAt: null, 'roles.role': { $in: ['finance_staff', 'finance_manager'] } }).select('_id').lean()
-      : [];
+  const byRole = await User.find({ status: 'active', deletedAt: null, 'roles.role': { $in: code === 'finance' ? ['finance_staff', 'finance_manager'] : ['procurement_staff', 'procurement_manager'] } })
+    .select('_id')
+    .lean();
   return [
     ...new Set([
       ...members.map((u) => String(u._id)),

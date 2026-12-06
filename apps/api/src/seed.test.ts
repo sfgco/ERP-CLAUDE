@@ -13,6 +13,7 @@ import { FinReceipt } from './modules/finance/receipts.model';
 import { FinCase } from './modules/finance/cases.model';
 import { syncCases } from './modules/finance/cases.service';
 import { readyQueue } from './modules/finance/invoiceDrafts.service';
+import { PrcCase, PrcRequest } from './modules/procurement/model';
 import { User } from './core/auth/model';
 import { roleCodesOf } from './core/rbac/service';
 import type { AuthedRequest } from './core/http/context';
@@ -101,6 +102,13 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect(await FinReceipt.countDocuments({ payerName: 'متبرع غير مسمى' })).toBe(1);
     const invoices = await Invoice.countDocuments();
     const receipts = await FinReceipt.countDocuments();
+    // Procurement P1 [DECISIONS §31]: a purchase request in every P1 state, one past its need date, a buyer on the one
+    // under review; the inbox holds the three sources, one file per source.
+    expect((await PrcRequest.distinct('state')).sort()).toEqual(['cancelled', 'draft', 'needs_info', 'new', 'rejected', 'under_review']);
+    expect((await PrcCase.distinct('sourceType')).sort()).toEqual(['mkt_ticket', 'prc_request', 'sales_request']);
+    expect(await PrcCase.countDocuments({ sourceType: 'prc_request', phase: 'review', buyerUserId: { $ne: null } })).toBe(1);
+    expect(await PrcCase.countDocuments({ sourceType: 'prc_request' })).toBe(6);
+    const prc = { requests: await PrcRequest.countDocuments(), cases: await PrcCase.countDocuments() };
 
     // Idempotent: a second run against the seeded database keeps every count.
     const again = await seed();
@@ -113,5 +121,6 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect({ jobs: await OpsJob.countDocuments(), teams: await OpsTeam.countDocuments(), visits: await OpsVisit.countDocuments(), containers: await OpsContainer.countDocuments() }).toEqual(ops);
     expect(await Invoice.countDocuments()).toBe(invoices);
     expect(await FinReceipt.countDocuments()).toBe(receipts);
+    expect({ requests: await PrcRequest.countDocuments(), cases: await PrcCase.countDocuments() }).toEqual(prc);
   }, 180_000);
 });

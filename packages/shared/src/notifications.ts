@@ -214,6 +214,13 @@ export const NOTIFICATION_TYPES = [
   'finance.invoice.other_decided', // the preparer is told the decision
   'calendar.shared_event.created', // MKT §9 «ظهور المناسبة للأقسام المشاركة»
   'calendar.shared_event.prep_due', // MKT §9 «تاريخ بدء التجهيز»
+  // Procurement [PRC; docs/PRC_PLAN.md §4.5; DECISIONS §31]
+  'procurement.request.received', // PRC §2 «يرسل الطلب إلى المشتريات» — a new purchase request for Procurement
+  'procurement.request.returned', // PRC §4 «يحتاج استكمال بيانات» — the department is asked to complete
+  'procurement.request.answered', // the department answered Procurement's completion request
+  'procurement.request.rejected', // a refusal by the Procurement manager, with its reason
+  'procurement.request.withdrawn', // the department withdrew its request before Finance decided
+  'procurement.case.assigned', // a buyer is named on a file
   'generic',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -419,5 +426,11 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'finance.invoice.other_decided': 'قرار مدير المالية في فاتورة بلا مصدر',
   'calendar.shared_event.created': 'مناسبة جديدة في التقويم المشترك',
   'calendar.shared_event.prep_due': 'حان موعد بدء التجهيز لمناسبة مشتركة',
+  'procurement.request.received': 'وصول طلب شراء جديد إلى المشتريات',
+  'procurement.request.returned': 'المشتريات تطلب استكمال بيانات طلب الشراء',
+  'procurement.request.answered': 'القسم استكمل بيانات طلب الشراء',
+  'procurement.request.rejected': 'رفض طلب الشراء',
+  'procurement.request.withdrawn': 'سحب القسم طلب الشراء',
+  'procurement.case.assigned': 'أُسند إليك طلب شراء',
   generic: 'إشعار',
 };

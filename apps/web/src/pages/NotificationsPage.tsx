@@ -36,6 +36,8 @@ const GROUPS: Record<string, string[]> = {
   ops: ['ops.job.assigned', 'ops.job.late', 'ops.visit.assigned', 'ops.visit.rescheduled', 'ops.visit.reminder', 'ops.visit.completed', 'ops.visit.not_done', 'ops.visit.late', 'ops.container.return_due', 'ops.vehicle.booked', 'ops.finance.notice'],
   // Finance [FIN §13]: a new invoice, a statement, a delegation, the authority matrix and bank-data changes.
   finance: ['finance.request.received', 'finance.request.withdrawn', 'finance.statement.received', 'finance.delegate.named', 'finance.authority.changed', 'finance.party.bank_change', 'finance.request.needs_completion', 'finance.request.completed', 'finance.request.awaiting_approval', 'finance.request.decided', 'finance.review.late', 'finance.request.paid', 'finance.payable.due_soon', 'finance.payable.overdue', 'finance.custody.overdue'],
+  // Procurement [PRC §2–§4; DECISIONS §31]: a request received, completion asked and answered, refused, withdrawn, assigned.
+  procurement: ['procurement.request.received', 'procurement.request.returned', 'procurement.request.answered', 'procurement.request.rejected', 'procurement.request.withdrawn', 'procurement.case.assigned'],
   // Marketing [MKT §15.2]: approvals, assignments, campaign reports and the shared calendar.
   marketing: [
     'marketing.plan.awaiting_approval',

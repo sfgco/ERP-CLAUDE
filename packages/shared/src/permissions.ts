@@ -87,6 +87,9 @@ export const DEPARTMENT_MANAGER_IMPLIED_ROLES: Record<string, string> = {
   cs: 'cs_manager',
   // O1 [OPS §7, DECISIONS §28 Q11]: the manager of the Operations department is «مدير التشغيل».
   ops: 'ops_manager',
+  // P1 [PRC §9, DECISIONS §31]: the manager of the Procurement department is «مدير المشتريات» — the seat Sales and
+  // Marketing gave by department code until now becomes a role (PRC_PLAN §5.1).
+  procurement: 'procurement_manager',
 };
 
 /**
@@ -104,6 +107,8 @@ export const DEPARTMENT_MEMBER_IMPLIED_ROLES: Record<string, string> = {
   // O1 [OPS §7, DECISIONS §28 Q11]: every member of Operations is at least «الموظف الميداني» (the narrowest role);
   // «موظف التشغيل» (`ops_staff`) is granted explicitly by the system admin.
   ops: 'ops_field',
+  // P1 [PRC §9, DECISIONS §31]: every member of the Procurement department is «موظف المشتريات».
+  procurement: 'procurement_staff',
   // H3b [HR §3.10.6]: anyone in the IT department works the thin offboarding queue (accounts, assets) — IT §7.3.
   it: 'it_staff',
 };

@@ -68,6 +68,7 @@ import {
   ArrowLeftRight,
   History,
   UserMinus,
+  ShoppingCart,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
@@ -117,6 +118,13 @@ export function AppShell() {
     staleTime: 60_000,
   });
   const isFinance = !!user?.roles.some((r) => ['finance_staff', 'finance_manager'].includes(r.role));
+  // «المشتريات» [PRC §9, §10.1; DECISIONS §31]: Procurement and the executive read the inbox; department managers and
+  // their delegates raise «طلب شراء». The API decides; the meta only tells the navigation what to show.
+  const prcMeta = useQuery({
+    queryKey: ['procurement', 'meta'],
+    queryFn: () => get<{ reader: boolean; canRaise: boolean }>('/procurement/meta'),
+    staleTime: 60_000,
+  });
   const salesItems = [
     { to: '/sales', label: t('nav.salesHome'), icon: HandCoins, show: can('crm.customers', 'view') },
     {
@@ -327,6 +335,12 @@ export function AppShell() {
     { to: '/sustainability/impact', label: t('nav.susImpact'), icon: Leaf, show: can('sustainability.impact', 'view') },
     { to: '/sustainability/certificates', label: t('nav.susCertificates'), icon: Award, show: can('sustainability.certificates', 'view') },
     { to: '/sustainability/revenue', label: t('nav.susRevenue'), icon: Wallet, show: can('sustainability.revenue', 'view') },
+  ];
+
+  const procurementItems = [
+    { to: '/procurement/requests', label: t('nav.prcInbox'), icon: Inbox, show: !!prcMeta.data?.reader },
+    { to: '/purchase-requests', label: t('nav.prcRequests'), icon: ShoppingCart, show: !!prcMeta.data?.canRaise || !!prcMeta.data?.reader },
+    { to: '/procurement/settings', label: t('nav.prcSettings'), icon: Settings, show: !!prcMeta.data?.reader },
   ];
 
   const financeItems = [
@@ -625,6 +639,14 @@ export function AppShell() {
             {t('nav.customerService')}
           </div>
           {csItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
+        </>
+      )}
+      {procurementItems.some((a) => a.show) && (
+        <>
+          <div className="mt-4 mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            {t('nav.procurement')}
+          </div>
+          {procurementItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
         </>
       )}
       {financeItems.some((a) => a.show) && (

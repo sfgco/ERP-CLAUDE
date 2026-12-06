@@ -1,0 +1,83 @@
+import {
+  PRC_PHASES,
+  PRC_PHASE_AR,
+  PRC_PRIORITIES,
+  PRC_PRIORITY_AR,
+  PRC_SOURCE_AR,
+  PRC_SOURCE_TYPES,
+  PRC_TARGET_STAGES,
+  PRC_TARGET_STAGE_AR,
+  SETTING_DEFINITIONS,
+  type PrcRequestType,
+  type SettingKey,
+} from '@eayni/shared';
+import type { AuthedRequest } from '../../core/http/context';
+import { actorFrom } from '../../core/http/context';
+import { badRequest, forbidden, notFound } from '../../core/http/errors';
+import { getSetting, getSettingMeta, setSetting } from '../../core/settings/service';
+import { departmentNames, prcReach, procurementPeople } from './access';
+import { PrcRequest } from './model';
+
+/** `/procurement/meta`: what the caller is for Procurement and the lists every Procurement screen needs. */
+export async function prcMeta(req: AuthedRequest) {
+  const r = await prcReach(req);
+  const [types, units, depts, people] = await Promise.all([
+    getSetting('procurement.requestTypes') as Promise<PrcRequestType[]>,
+    getSetting('procurement.units') as Promise<string[]>,
+    departmentNames(r.raise),
+    r.reader ? procurementPeople() : [],
+  ]);
+  return {
+    staff: r.staff,
+    manager: r.manager,
+    executive: r.executive,
+    reader: r.reader,
+    canRaise: r.raise.length > 0,
+    canSend: r.managed.length > 0,
+    departments: r.raise.map((id) => ({ _id: id, nameAr: depts.get(id)?.nameAr ?? '', manager: r.managed.includes(id) })),
+    types,
+    units,
+    priorities: PRC_PRIORITIES.map((code) => ({ code, labelAr: PRC_PRIORITY_AR[code] })),
+    sources: PRC_SOURCE_TYPES.map((code) => ({ code, labelAr: PRC_SOURCE_AR[code] })),
+    phases: PRC_PHASES.map((code) => ({ code, labelAr: PRC_PHASE_AR[code] })),
+    people,
+  };
+}
+
+// ---- «إعدادات المشتريات» (plan §3.10) ---------------------------------------------------------------------
+/** Keys the Procurement manager edits from the department's own settings page; the admin page shows them too. */
+export const PRC_MANAGER_SETTINGS = ['procurement.requestTypes', 'procurement.units', 'procurement.stageTargetDays'] as const;
+const KEYS = PRC_MANAGER_SETTINGS as readonly string[];
+
+export async function listPrcSettings(req: AuthedRequest) {
+  const r = await prcReach(req);
+  if (!r.reader) throw forbidden('إعدادات قسم المشتريات');
+  return {
+    canEdit: r.manager,
+    targetStages: PRC_TARGET_STAGES.map((code) => ({ code, labelAr: PRC_TARGET_STAGE_AR[code] })),
+    items: await Promise.all(
+      KEYS.map(async (key) => {
+        const d = SETTING_DEFINITIONS[key as SettingKey];
+        const meta = await getSettingMeta(key as SettingKey);
+        return { key, labelAr: d.labelAr, descriptionAr: d.descriptionAr ?? '', value: meta.value, provisional: !!meta.provisional };
+      }),
+    ),
+  };
+}
+
+export async function setPrcSetting(req: AuthedRequest, key: string, value: unknown) {
+  const r = await prcReach(req);
+  if (!r.manager) throw forbidden('إعدادات المشتريات لمدير المشتريات');
+  if (!KEYS.includes(key)) throw notFound();
+  const parsed = SETTING_DEFINITIONS[key as SettingKey].schema.safeParse(value);
+  if (!parsed.success) throw badRequest('القيمة غير صحيحة', parsed.error.issues.map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })));
+  if (key === 'procurement.requestTypes') {
+    // A type already used on a request stays in the list (it may be deactivated), so old requests keep their label.
+    const used: string[] = await PrcRequest.distinct('typeCode', { typeCode: { $ne: null } });
+    const kept = new Set((parsed.data as PrcRequestType[]).map((t) => t.code));
+    const dropped = used.filter((c) => !kept.has(c));
+    if (dropped.length) throw badRequest('لا يُحذف نوع استُخدم في طلبات سابقة؛ عطّله بدلاً من حذفه', dropped.map((c) => ({ path: 'value', message: c })));
+  }
+  await setSetting(key as SettingKey, parsed.data as never, actorFrom(req));
+  return listPrcSettings(req);
+}

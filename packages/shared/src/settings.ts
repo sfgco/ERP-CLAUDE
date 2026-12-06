@@ -4,6 +4,7 @@ import { DEFAULT_HR_REQUEST_ROUTES, hrRequestRoutesSchema } from './schemas/hrRe
 import { DEFAULT_TICKET_DEPARTMENT_FIELDS, ticketDepartmentFieldsSchema } from './schemas/tickets';
 import { DEFAULT_REPORT_TYPES, reportTypesSchema } from './schemas/hrReports';
 import { DEFAULT_ORGANIZATION_TYPES } from './schemas/crm';
+import { DEFAULT_PRC_REQUEST_TYPES, DEFAULT_PRC_UNITS, prcRequestTypesSchema, prcStageTargetsSchema, type PrcStageTargets } from './schemas/procurement';
 import { DEFAULT_FACILITY_SIZES, DEFAULT_LOSS_REASONS } from './schemas/sales';
 import { SALES_LIST_KEYS } from './schemas/salesRequests';
 import {
@@ -69,7 +70,7 @@ export interface SettingDefinition<T = unknown> {
   key: string;
   labelAr: string;
   descriptionAr?: string;
-  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability' | 'cs' | 'ops' | 'finance';
+  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability' | 'cs' | 'ops' | 'finance' | 'procurement';
   schema: z.ZodType<T>;
   default: T;
   /**
@@ -342,7 +343,7 @@ export const SETTING_DEFINITIONS = {
   }),
   'tickets.hiddenTargets': def({
     key: 'tickets.hiddenTargets',
-    labelAr: 'أقسام لا تُرفع إليها تذاكر (المالية تُفتح بنموذج «طلب مالي جديد»، والمشتريات حتى تُبنى وحدتها)',
+    labelAr: 'أقسام لا تُرفع إليها تذاكر (المالية تُفتح بنموذج «طلب مالي جديد»، والمشتريات بنموذج «طلب شراء جديد»)',
     group: 'tickets',
     schema: z.array(z.string()),
     default: ['finance', 'procurement'], // DECISIONS §8: same record as FIN §3 / PRC §2 once those modules exist
@@ -1186,6 +1187,34 @@ export const SETTING_DEFINITIONS = {
     group: 'general',
     schema: z.array(z.number().int().min(0)),
     default: [90, 30, 7],
+  }),
+  // ---- Procurement [PRC; docs/PRC_PLAN.md §3.10; DECISIONS §31]. Every value the owner has not given is empty and
+  // «مؤقت حتى اعتماد المالك»; nothing is late on an empty rule. Edited from «إعدادات المشتريات» by the Procurement manager.
+  'procurement.requestTypes': def({
+    key: 'procurement.requestTypes',
+    labelAr: 'أنواع طلب الشراء',
+    descriptionAr: '«أجهزة، أدوات، مواد تشغيلية، خدمات، صيانة، أخرى» [PRC §2]؛ تُضاف أنواع وتُعطّل ولا يُحذف نوع استُخدم (DECISIONS §31 Q4)',
+    group: 'procurement',
+    schema: prcRequestTypesSchema,
+    default: DEFAULT_PRC_REQUEST_TYPES,
+  }),
+  'procurement.units': def({
+    key: 'procurement.units',
+    labelAr: 'وحدات الكمية المقترحة',
+    descriptionAr: 'اقتراحات عند كتابة سطر الطلب؛ تبقى الوحدة نصاً حراً — مؤقت حتى اعتماد المالك',
+    group: 'procurement',
+    schema: z.array(z.string().trim().min(1).max(40)).max(60),
+    default: DEFAULT_PRC_UNITS,
+    provisional: true,
+  }),
+  'procurement.stageTargetDays': def({
+    key: 'procurement.stageTargetDays',
+    labelAr: 'المدة المستهدفة لكل مرحلة (أيام عمل)',
+    descriptionAr: 'فارغة حتى يحددها المالك؛ لا تتأخر مرحلة على قاعدة فارغة (DECISIONS §31 Q17)',
+    group: 'procurement',
+    schema: prcStageTargetsSchema,
+    default: {} as PrcStageTargets,
+    provisional: true,
   }),
   'general.organizationNameAr': def({
     key: 'general.organizationNameAr',

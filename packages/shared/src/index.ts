@@ -37,3 +37,4 @@ export * from './schemas/cs';
 export * from './schemas/ops';
 export * from './schemas/finance';
 export * from './schemas/financeRevenue';
+export * from './schemas/procurement';

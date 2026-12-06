@@ -93,9 +93,10 @@ async function departmentRelations(req: AuthedRequest): Promise<string[]> {
   const rel: string[] = [];
   const code = await departmentCodeOf(req.auth.user);
   const codes = req.auth.roleCodes;
-  const isDeptManager = codes.includes('department_manager');
-  if (code === 'procurement')
-    rel.push('procurement_staff', ...(isDeptManager ? ['procurement_manager'] : []));
+  // P1 [PRC §9; DECISIONS §31, plan §5.1]: the Procurement seat is the role — implied for every member of the
+  // department `procurement` and, as «مدير المشتريات», for its manager — the same people as before.
+  if (codes.includes('procurement_staff') || codes.includes('procurement_manager')) rel.push('procurement_staff');
+  if (codes.includes('procurement_manager')) rel.push('procurement_manager');
   // O1 [OPS §7, DECISIONS §28 Q11]: the Operations desk (`ops_staff`, «مدير التشغيل») acts on the stage, not field staff.
   rel.push(...opsStageRelations(codes));
   if (code === 'finance' || codes.includes('finance_staff') || codes.includes('finance_manager'))

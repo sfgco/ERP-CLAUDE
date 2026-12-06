@@ -43,7 +43,13 @@ export const TICKET_TARGET_CODES = DEPARTMENT_CODES.filter((c) => c !== 'executi
  * Targets that are not tickets [EP §9.1 ملاحظة; DECISIONS §8, §29]: choosing «المالية» opens «طلب مالي جديد» — the same
  * record Finance reviews (FIN §3) — instead of creating a ticket. Shown to department managers only.
  */
-export const TICKET_FORM_TARGETS: Record<string, string> = { finance: '/financial-requests/new' };
+export const TICKET_FORM_TARGETS: Record<string, string> = {
+  finance: '/financial-requests/new',
+  // PRC §2, EP §9.1: «المشتريات» opens «طلب شراء جديد» — the record Procurement works on (DECISIONS §31 Q3).
+  procurement: '/purchase-requests/new',
+};
+/** The name of the form each target opens, for the refusal of a plain ticket. */
+export const TICKET_FORM_NAMES_AR: Record<string, string> = { finance: 'طلب مالي جديد', procurement: 'طلب شراء جديد' };
 
 /**
  * Department-specific ticket fields come from config (settings key `tickets.departmentFields`):

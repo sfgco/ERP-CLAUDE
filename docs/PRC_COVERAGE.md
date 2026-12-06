@@ -4,29 +4,29 @@ Rule: nothing is dropped silently. A row that is not built yet names its slice o
 
 Status legend: ✅ built · 🟡 built in part, the row says what is missing · 🔜 planned slice · ⏸ waits for an owner answer or another module.
 
-**Skeleton written 2026-12-03 before any code: every row is 🔜.** The Implementation and Test columns are filled by the slice that builds the row; the slice named in the Status column is the plan's proposal and changes with the owner's answers. Several rows are already served in part by the thin Procurement stages of Sales and Marketing and by Operations' supplier receipt (plan §2); they stay 🔜 until this module takes them over and tests them.
+**Skeleton written 2026-12-03 before any code; P1 rows filled on `procurement-p1` (2026-12-03).** The Implementation and Test columns are filled by the slice that builds the row; the slice named in the Status column is the plan's proposal and changes with the owner's answers. Several rows are already served in part by the thin Procurement stages of Sales and Marketing and by Operations' supplier receipt (plan §2); they stay 🔜 until this module takes them over and tests them.
 
 ## §1 الهدف من القسم
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §1 | تنظيم طلبات الشراء الواردة من أقسام الجمعية، ومتابعة عروض الأسعار والموردين وعمليات التوريد والاستلام، وربط الإجراءات مع الإدارة المالية حتى إتمام عملية الشراء. | | | 🔜 P1–P5 |
+| §1 | تنظيم طلبات الشراء الواردة من أقسام الجمعية، ومتابعة عروض الأسعار والموردين وعمليات التوريد والاستلام، وربط الإجراءات مع الإدارة المالية حتى إتمام عملية الشراء. | P1: طلب الشراء والوارد الواحد (`modules/procurement/requests.service.ts` · `model.ts` `PrcRequest` · `pages/procurement/RequestsPages.tsx`; `cases.service.ts`) | `procurement-p1.test.ts` | 🟡 P1 (الطلبات واستقبالها) · P2–P5 الباقي |
 
 ## §2 استقبال طلبات الشراء
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §2 | يستقبل قسم المشتريات طلبات الشراء المحالة من الأقسام المختلفة. | | | 🔜 P1 |
-| §2 | رقم الطلب: تلقائي. | | | 🔜 P1 |
-| §2 | القسم مقدم الطلب. | | | 🔜 P1 |
-| §2 | اسم الموظف مقدم الطلب. | | | 🔜 P1 |
-| §2 | نوع الطلب: أجهزة، أدوات، مواد تشغيلية، خدمات، صيانة، أخرى. | | | 🔜 P1 |
-| §2 | وصف الاحتياج. | | | 🔜 P1 |
-| §2 | الكمية المطلوبة. | | | 🔜 P1 |
-| §2 | تاريخ الحاجة. | | | 🔜 P1 |
-| §2 | الأولوية: عاجل، متوسط، منخفض. | | | 🔜 P1 |
-| §2 | المرفقات: صور أو مواصفات أو مستندات. | | | 🔜 P1 |
-| §2 | الميزانية التقديرية إن وجدت. | | | 🔜 P1 |
+| §2 | يستقبل قسم المشتريات طلبات الشراء المحالة من الأقسام المختلفة. | «وارد المشتريات» `/procurement/inbox` (`cases.service.ts` `listCases`, ملف واحد لكل مصدر `PrcCase`) · `pages/procurement/InboxPages.tsx` | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…» | ✅ P1 |
+| §2 | رقم الطلب: تلقائي. | `PRQ-YYYY-#####` من `nextNumber('purchaseRequest')` عند إنشاء المسودة — سلسلة واحدة مع تذاكر التسويق (Q1) | `procurement-p1.test.ts` ««PRQ-…» numbers come from one series…» | ✅ P1 |
+| §2 | القسم مقدم الطلب. | `departmentId` من أقسام المستخدم (مدير القسم أو مفوضه — Q2)؛ لا يتغير بعد الإنشاء | `procurement-p1.test.ts` «the department manager sends, the delegate only prepares…» | ✅ P1 |
+| §2 | اسم الموظف مقدم الطلب. | `requesterName` (من أعدّ) و`sentByName` (من أرسل) | `procurement-p1.test.ts` «the department manager sends…» | ✅ P1 |
+| §2 | نوع الطلب: أجهزة، أدوات، مواد تشغيلية، خدمات، صيانة، أخرى. | الإعداد `procurement.requestTypes` بالأنواع الستة؛ يعدّله مدير المشتريات، والمستخدم يُعطَّل ولا يُحذف | `procurement-p1.test.ts` «the meta tells each person…», ««إعدادات المشتريات»…» | ✅ P1 |
+| §2 | وصف الاحتياج. | `items[].description` — سطر لكل صنف من نوع واحد (Q4)، مع `specifications` | `procurement-p1.test.ts` «every field is validated…» | ✅ P1 |
+| §2 | الكمية المطلوبة. | `items[].quantity` و`unit` (قائمة `procurement.units`، ويكتب القسم غيرها) | `procurement-p1.test.ts` «every field is validated…» | ✅ P1 |
+| §2 | تاريخ الحاجة. | `neededBy`؛ لا يُرسل بتاريخ مضى؛ تجاوزه يجعل الطلب «متأخر» في الوارد | `procurement-p1.test.ts` «every field is validated…», ««متأخر» before an order…» | ✅ P1 |
+| §2 | الأولوية: عاجل، متوسط، منخفض. | `priority` urgent / medium / low — «عاجل» يُفرز ويُعرض ولا يتخطى مرحلة (Q6) | `procurement-p1.test.ts` «every field is validated…» | ✅ P1 |
+| §2 | المرفقات: صور أو مواصفات أو مستندات. | `attachmentIds` تُربط بالطلب (`claimAttachments`)؛ تُضاف ولا تُحذف بعد الإرسال، ومع الرد على الاستكمال | `procurement-p1.test.ts` «the department manager sends…», «every transition allowed and forbidden…» | ✅ P1 |
+| §2 | الميزانية التقديرية إن وجدت. | `estimatedBudgetHalalas` اختياري، بالهللات | `procurement-p1.test.ts` «every field is validated…», «the department manager sends…» | ✅ P1 |
 
 ## §3 إدارة عروض الأسعار والموردين
 
@@ -131,16 +131,16 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §9 | الأقسام: إنشاء طلب شراء ومتابعة حالته. | | | 🔜 P1 |
-| §9 | المشتريات: استلام الطلبات وطلب عروض الأسعار ومتابعة الموردين والتوريد والاستلام. | | | 🔜 P1 (استلام الطلبات) · P2 (عروض الأسعار والموردين) · P3 (التوريد والاستلام) |
+| §9 | الأقسام: إنشاء طلب شراء ومتابعة حالته. | مدير القسم ينشئ ويرسل ويسحب؛ المفوض يعدّ المسودة ويرد على الاستكمال؛ القسم يرى طلباته فقط (`/purchase-requests`) | `procurement-p1.test.ts` «a department sees only its own requests…», «the department manager withdraws…» | ✅ P1 |
+| §9 | المشتريات: استلام الطلبات وطلب عروض الأسعار ومتابعة الموردين والتوريد والاستلام. | P1: «موظف المشتريات» و«مدير المشتريات» بالانتماء للقسم (Q4)؛ استلام وطلب استكمال ورفض (المدير) وإسناد؛ من رفع الطلب أو أرسله لا يتولى خطوة عليه | `procurement-p1.test.ts` «every transition allowed and forbidden…», «whoever raised or sent a request…», «assignment…» | 🟡 P1 (استلام الطلبات) · P2 (عروض الأسعار والموردين) · P3 (التوريد والاستلام) |
 | §9 | المالية: مراجعة واعتماد طلبات الشراء ومتابعة الفواتير والصرف. | | | 🔜 P2 (المراجعة والاعتماد) · P4 (الفواتير والصرف) |
-| §9 | الإدارة التنفيذية: الاطلاع والاعتماد حسب الصلاحيات المعتمدة. | | | 🔜 P2 (الاعتماد بمصفوفة الصلاحيات المالية) · P5 (الاطلاع) |
+| §9 | الإدارة التنفيذية: الاطلاع والاعتماد حسب الصلاحيات المعتمدة. | P1: الإدارة التنفيذية تقرأ الوارد وكل ملف ولا إجراء لها فيه | `procurement-p1.test.ts` «the inbox is Procurement's and the executive's…» | 🟡 P1 (الاطلاع على الوارد) · P2 (الاعتماد بمصفوفة الصلاحيات المالية) · P5 (اللوحة والتقارير) |
 
 ## §10 المخرجات المطلوبة من قسم التقنية
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| §10.1 | صفحة استقبال طلبات الشراء. | | | 🔜 P1 |
+| §10.1 | صفحة استقبال طلبات الشراء. | `/procurement/requests` و`/procurement/requests/:type/:id` (`pages/procurement/InboxPages.tsx`): المصادر الثلاثة برقمها وحالتها، الفلاتر (المصدر، المرحلة، القسم، الأولوية، الموظف، المفتوحة، المتأخرة، غير المسندة، المسندة إليّ)، ملف المشتريات (الموظف والملاحظات) وإجراءات المشتريات في سير عمل المصدر | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…», «assignment…» | ✅ P1 |
 | §10.2 | صفحة عروض الأسعار والموردين. | | | 🔜 P2 |
 | §10.3 | صفحة تحويل الطلبات للمالية. | | | 🔜 P2 |
 | §10.4 | صفحة متابعة التوريد والاستلام. | | | 🔜 P3 |
@@ -153,14 +153,14 @@ These rows belong to other departments' coverage files too; they are repeated he
 
 | § | Bullet | Implementation | Test | Status |
 |---|---|---|---|---|
-| EP §9.1 | المشتريات. (القسم الموجه إليه الطلب) | | | 🔜 P1 |
-| EP §9.1 | ملاحظة خاصة بالصلاحيات: طلبات المشتريات والمالية تكون متاحة من خلال صلاحيات مديري الأقسام فقط، ولا تظهر كخيارات متاحة لجميع الموظفين. | | | 🔜 P1 |
-| SAL §6.1 المرحلة الثانية | استلام الطلب المحول من المبيعات. | | | 🔜 P1 |
-| SAL §6.1 المرحلة الثانية | مراجعة المتطلبات. | | | 🔜 P1 |
+| EP §9.1 | المشتريات. (القسم الموجه إليه الطلب) | «المشتريات» في «رفع تذكرة» يفتح «طلب شراء جديد» (`TICKET_FORM_TARGETS`، Q3)؛ التذكرة إليها تُرفض وتدل على النموذج | `procurement-p1.test.ts` «a ticket to «المشتريات» is refused…» | ✅ P1 |
+| EP §9.1 | ملاحظة خاصة بالصلاحيات: طلبات المشتريات والمالية تكون متاحة من خلال صلاحيات مديري الأقسام فقط، ولا تظهر كخيارات متاحة لجميع الموظفين. | يرفع مدير القسم ومفوضه فقط (`prcReach.raise`)؛ الموظف لا يرى النموذج في «رفع تذكرة» ولا يُسمح له بالإنشاء | `procurement-p1.test.ts` «the department manager sends, the delegate only prepares, an employee raises nothing…», «a ticket to «المشتريات» is refused…» | ✅ P1 |
+| SAL §6.1 المرحلة الثانية | استلام الطلب المحول من المبيعات. | منفذ `modules/sales/prcPort.ts`: طلب المبيعات يظهر في الوارد برقمه وحالته «لدى المشتريات»، دون رقم ثانٍ | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…» | ✅ P1 |
+| SAL §6.1 المرحلة الثانية | مراجعة المتطلبات. | ملف المشتريات يعرض بيانات طلب المبيعات وأسطره وسجله، ومع الملاحظات والموظف المسند | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…» | ✅ P1 |
 | SAL §6.1 المرحلة الثانية | الحصول على عروض أسعار الموردين عند الحاجة. | | | 🔜 P2 |
 | SAL §6.1 المرحلة الثانية | تحديد المورد المناسب. | | | 🔜 P2 |
 | SAL §6.1 المرحلة الثانية | إرفاق عرض المورد والمستندات. | | | 🔜 P2 |
-| SAL §6.1 المرحلة الثانية | تحويل الطلب إلى المالية للمراجعة والاعتماد. | | | 🔜 P2 |
+| SAL §6.1 المرحلة الثانية | تحويل الطلب إلى المالية للمراجعة والاعتماد. | P1: «تحويل إلى المالية للاعتماد» من الوارد هو انتقال المبيعات نفسه عبر المنفذ (اسم المورد، ملفات العروض، الملاحظات) | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…» | 🟡 P1 (من الوارد) · P2 (المورد من السجل والعروض في المشتريات) |
 | SAL §6.1 المرحلة الرابعة | تظهر للمشتريات حالات الطلب التالية: بدأ التنفيذ، قيد المعالجة، تم الرفض، تم الإلغاء، تم الإنجاز. | | | 🔜 P3 |
 | SAL §6.1 المرحلة الرابعة | إدخال بيانات المورد. | | | 🔜 P3 |
 | SAL §6.1 المرحلة الرابعة | إرفاق نموذج الاستلام. | | | 🔜 P3 |
@@ -168,8 +168,8 @@ These rows belong to other departments' coverage files too; they are repeated he
 | SAL §6.1 المرحلة الرابعة | إضافة الملاحظات. | | | 🔜 P3 |
 | SAL §6.1 المرحلة الرابعة | رفع المستندات والصور. | | | 🔜 P3 |
 | SAL §6.1 المرحلة الرابعة | تحديث حالة الطلب. | | | 🔜 P3 |
-| MKT §10.2 | يقوم قسم المشتريات بمراجعة الطلب وتوفير عروض الأسعار. | | | 🔜 P1 (المراجعة) · P2 (عروض الأسعار) |
-| MKT §10.2 | يتم تحويل عروض الأسعار إلى قسم المالية للمراجعة والاعتماد. | | | 🔜 P2 |
+| MKT §10.2 | يقوم قسم المشتريات بمراجعة الطلب وتوفير عروض الأسعار. | منفذ `modules/marketing/prcPort.ts`: التذكرة في الوارد برقمها وحالتها، وعروضها تُقرأ في ملف المشتريات | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…» | 🟡 P1 (المراجعة) · P2 (عروض الأسعار في المشتريات) |
+| MKT §10.2 | يتم تحويل عروض الأسعار إلى قسم المالية للمراجعة والاعتماد. | P1: «تحويل إلى المالية» من الوارد بانتقال التسويق نفسه، والعرض الموصى به إلزامي عند وجود أكثر من عرض | `procurement-p1.test.ts` «a Sales request and a Marketing ticket appear once…» | 🟡 P1 (من الوارد) · P2 (مخزن العروض الواحد) |
 | MKT §10.2 | عند الموافقة المالية، يصل إشعار إلى قسم المشتريات للبدء في التنفيذ. | | | 🔜 P2 |
 | MKT §10.2 | يتم تحديث حالة الطلب إلى «قيد المعالجة». | | | 🔜 P3 |
 | MKT §10.2 | عند الانتهاء، يتم تحديث الحالة إلى «تم التسليم لقسم التسويق». | | | 🔜 P3 |

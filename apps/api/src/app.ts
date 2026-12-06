@@ -42,6 +42,7 @@ import { marketingRouter } from './modules/marketing/routes';
 import { sustainabilityRouter } from './modules/sustainability/routes';
 import { csRouter } from './modules/cs/routes';
 import { opsRouter } from './modules/ops/routes';
+import { procurementRouter } from './modules/procurement/routes';
 import { hrRouter } from './modules/hr/routes';
 import { portalRouter, profileChangesRouter } from './modules/hr/portalRoutes';
 import { requestsRouter } from './modules/hr/requests.routes';
@@ -145,6 +146,8 @@ export function createApp(): Express {
   v1.use('/cs', csRouter);
   // Operations [OPS]: the intake over the source records (Sales, Sustainability, Customer Service), visits, resources.
   v1.use('/ops', opsRouter);
+  // Procurement [PRC; DECISIONS §31]: the purchase request and the inbox over Sales requests and Marketing tickets.
+  v1.use('/procurement', procurementRouter);
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);

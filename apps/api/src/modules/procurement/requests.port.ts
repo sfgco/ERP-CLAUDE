@@ -1,0 +1,93 @@
+import { Types } from 'mongoose';
+import { PRC_EVENT_AR, PRC_PRIORITY_AR, PRC_REQUEST_STATE_AR, type PrcPhase, type PrcPriority, type PrcRequestState } from '@eayni/shared';
+import { departmentNames } from './access';
+import { PrcRequest, type PrcRequestDoc } from './model';
+import type { PrcSourceDetail, PrcSourcePort, PrcSourceRow } from './ports';
+import { getRequest, loadRequest, procurementActionsFor, procurementStep, typesList } from './requests.service';
+
+/** The module's own purchase request as a source of the inbox [PRC §2; plan §3.11]. */
+const PHASE: Record<PrcRequestState, PrcPhase> = {
+  draft: 'elsewhere',
+  new: 'new',
+  under_review: 'review',
+  needs_info: 'needs_info',
+  at_finance: 'at_finance',
+  approved: 'approved',
+  rejected: 'rejected',
+  awaiting_supply: 'awaiting_supply',
+  in_supply: 'in_supply',
+  partially_received: 'partial',
+  received: 'received',
+  cancelled: 'cancelled',
+};
+type Doc = PrcRequestDoc & { _id: Types.ObjectId; updatedAt: Date };
+
+async function toRows(docs: Doc[]): Promise<PrcSourceRow[]> {
+  if (!docs.length) return [];
+  const [depts, types] = await Promise.all([departmentNames(docs.map((d) => d.departmentId)), typesList()]);
+  const typeAr = new Map(types.map((t) => [t.code, t.nameAr]));
+  return docs.map((d) => ({
+    sourceType: 'prc_request',
+    sourceId: String(d._id),
+    number: d.number,
+    departmentId: String(d.departmentId),
+    departmentCode: depts.get(String(d.departmentId))?.code ?? '',
+    title: d.items?.[0]?.description ?? '',
+    typeAr: d.typeCode ? (typeAr.get(d.typeCode) ?? d.typeCode) : '',
+    neededBy: d.neededBy ?? null,
+    priority: (d.priority ?? null) as PrcPriority | null,
+    estimatedBudgetHalalas: d.estimatedBudgetHalalas ?? null,
+    state: d.state,
+    stateAr: PRC_REQUEST_STATE_AR[d.state as PrcRequestState],
+    phase: PHASE[d.state as PrcRequestState],
+    arrivedAt: d.sentAt ?? null,
+    dueAt: null,
+    requesterUserIds: [...new Set([String(d.requesterUserId), ...(d.sentByUserId ? [String(d.sentByUserId)] : [])])],
+    followerUserIds: [String(d.requesterUserId)],
+    updatedAt: d.updatedAt,
+  }));
+}
+
+export const prcRequestPort: PrcSourcePort = {
+  sourceType: 'prc_request',
+  async rows({ since, ids, limit = 500 }) {
+    // A draft is the department's alone: it reaches the inbox once it was sent.
+    const f: Record<string, unknown> = { sentAt: { $ne: null } };
+    if (ids) f._id = { $in: ids.filter((i) => Types.ObjectId.isValid(i)) };
+    if (since) f.updatedAt = { $gte: since };
+    const docs = await PrcRequest.find(f).sort({ updatedAt: 1 }).limit(limit).lean();
+    return toRows(docs as unknown as Doc[]);
+  },
+  async detail(req, id): Promise<PrcSourceDetail> {
+    const { r, d } = await loadRequest(req, id);
+    const view = await getRequest(req, id);
+    const [row] = await toRows([d as unknown as Doc]);
+    const facts: { labelAr: string; value: string }[] = [
+      { labelAr: 'القسم مقدم الطلب', value: view.departmentAr },
+      { labelAr: 'اسم الموظف مقدم الطلب', value: view.requesterName },
+      ...(view.sentByName && view.sentByName !== view.requesterName ? [{ labelAr: 'أرسله', value: view.sentByName }] : []),
+      { labelAr: 'نوع الطلب', value: view.typeAr || '—' },
+      { labelAr: 'تاريخ الحاجة', value: view.neededBy ?? '—' },
+      { labelAr: 'الأولوية', value: view.priority ? PRC_PRIORITY_AR[view.priority] : '—' },
+    ];
+    if (view.projectRef) facts.push({ labelAr: view.projectRef.typeAr, value: view.projectRef.label || view.projectRef.id });
+    if (view.notes) facts.push({ labelAr: 'ملاحظات', value: view.notes });
+    if (view.completion) facts.push({ labelAr: 'طلب الاستكمال', value: [view.completion.reason, view.completion.answerNote ? `الرد: ${view.completion.answerNote}` : ''].filter(Boolean).join(' — ') });
+    if (view.rejection) facts.push({ labelAr: 'سبب الرفض', value: view.rejection.reason });
+    if (view.withdrawal) facts.push({ labelAr: 'سبب السحب', value: view.withdrawal.reason });
+    return {
+      row,
+      facts,
+      items: view.items as PrcSourceDetail['items'],
+      attachmentIds: view.attachmentIds,
+      log: view.log.map((e) => ({ at: e.at, byName: e.byName, labelAr: PRC_EVENT_AR[e.type] ?? e.type, note: [e.to && e.from ? `${e.from} ← ${e.to}` : e.to, e.note].filter(Boolean).join(' — ') })),
+      actions: await procurementActionsFor(r, d as unknown as Parameters<typeof procurementActionsFor>[1]),
+      sourceLink: `/purchase-requests/${id}`,
+      extra: { estimatedBudgetHalalas: view.estimatedBudgetHalalas, estimateNote: 'تقدير مقدم الطلب — لا يُحسب صرفاً' },
+    };
+  },
+  async act(req, id, input) {
+    // Procurement's relation, segregation and the workflow are all checked inside the step.
+    await procurementStep(req, id, input);
+  },
+};
