@@ -1203,7 +1203,7 @@ export const SETTING_DEFINITIONS = {
     labelAr: 'وحدات الكمية المقترحة',
     descriptionAr: 'اقتراحات عند كتابة سطر الطلب؛ تبقى الوحدة نصاً حراً — مؤقت حتى اعتماد المالك',
     group: 'procurement',
-    schema: z.array(z.string().trim().min(1).max(40)).max(60),
+    schema: z.array(z.string().trim().min(1, 'اسم الوحدة مطلوب').max(40, 'اسم الوحدة لا يتجاوز 40 حرفاً')).max(60, 'ستون وحدة على الأكثر'),
     default: DEFAULT_PRC_UNITS,
     provisional: true,
   }),
