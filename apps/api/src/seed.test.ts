@@ -121,11 +121,12 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect(await PrcCase.countDocuments({ sourceType: 'prc_request', phase: 'review', buyerUserId: { $ne: null } })).toBe(3);
     // IT it2 [IT §7.3; PRC §5; DECISIONS §32 Q13]: IT's devices bought through Procurement add one request.
     expect(await PrcCase.countDocuments({ sourceType: 'prc_request' })).toBe(25);
-    expect(await PrcCase.countDocuments({ sourceType: 'prc_request', 'recommendation.quoteId': { $ne: null } })).toBe(17);
-    expect(await PrcRequest.countDocuments({ 'finance.decision': 'approved' })).toBe(12);
+    // The same purchase carries a recommendation, Finance's approval and its Finance case (one more of each).
+    expect(await PrcCase.countDocuments({ sourceType: 'prc_request', 'recommendation.quoteId': { $ne: null } })).toBe(18);
+    expect(await PrcRequest.countDocuments({ 'finance.decision': 'approved' })).toBe(13);
     expect(await PrcRequest.countDocuments({ 'finance.decision': 'rejected' })).toBe(1);
     expect(await PrcRequest.countDocuments({ state: 'needs_info', 'completion.askedBy': 'finance' })).toBe(1);
-    expect(await FinCase.countDocuments({ sourceType: 'prc_request' })).toBe(16);
+    expect(await FinCase.countDocuments({ sourceType: 'prc_request' })).toBe(17);
     expect(await PrcRfq.countDocuments({ 'sends.1': { $exists: true } })).toBe(1);
     expect(await PrcQuote.countDocuments({ supersedesId: { $ne: null } })).toBe(1);
     expect(await PrcSupplierRequest.countDocuments({ state: 'pending' })).toBe(1);
