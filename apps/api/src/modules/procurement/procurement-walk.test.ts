@@ -100,6 +100,8 @@ describe('Procurement walk 2026-12-06 — receipts, returns and amendments say w
     const amended = await p3Post(fx.t.nasser, o._id, 'amend', { lines: [{ lineId, description: 'أوراق تغليف للحاويات', quantity: 5, unit: 'كرتون', unitPriceHalalas: 5_000 }], vatRatePercent: 15, expectedDeliveryDate: day(7), deliveryPlace: 'مستودع تجريبي', reason: 'تخفيض' });
     expect(amended.status).toBe(400);
     expect(amended.body.error.message).toBe('لا تقل الكمية عن المستلم (12) (البند 1)');
+    const vat = await p3Post(fx.t.nasser, o._id, 'amend', { lines: [{ lineId, description: 'أوراق تغليف للحاويات', quantity: 20, unit: 'كرتون', unitPriceHalalas: 5_000 }], vatRatePercent: 150, expectedDeliveryDate: day(7), deliveryPlace: 'مستودع تجريبي', reason: 'تصحيح' });
+    expect(vat.body.error.message).toBe('النسبة لا تزيد على 100');
     // The P3 settings say their limits in Arabic.
     const days0 = await api(fx.t.nasser).put('/procurement/settings/procurement.deliveryAlertDays', { value: 0 });
     expect(days0.body.error.message).toBe('يوم واحد على الأقل');
