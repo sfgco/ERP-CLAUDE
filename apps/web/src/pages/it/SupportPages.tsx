@@ -278,7 +278,7 @@ export function ItSupportFilePage() {
               {c.assets.length
                 ? c.assets.map((a, i) => (
                     <span key={a._id}>
-                      {i > 0 && '، '}
+                      {i > 0 && t('common.listSeparator')}
                       <Link to={`/it/assets/${a._id}`} className="font-mono text-brand-700 hover:underline" dir="ltr">
                         {a.number}
                       </Link>
