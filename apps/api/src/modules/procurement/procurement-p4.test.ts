@@ -354,6 +354,7 @@ describe('Procurement walk 2026-12-06 — a partial delivery invoiced exactly is
     const noVat = await tryRaise({ netHalalas: 50_000, vatRateBp: 0, vatHalalas: 0, totalHalalas: 50_000 });
     expect(paths(noVat)).toEqual(['unmatchedReason']);
     expect(noVat.body.error.message).toContain('نسبة الضريبة في الفاتورة 0% وفي أمر الشراء 15%');
+    expect((await tryRaise({ vatRateBp: -1 })).body.error.message).toBe('نسبة الضريبة لا تكون سالبة');
     // Three returned, the ten invoiced.
     const ret = await api(fx.t.talal).post(`/procurement/orders/${o._id}/returns`, { returnedAt: day(0), reason: 'defective', lines: [{ lineId: o.lines[0]._id, quantity: 3 }], documentAttachmentIds: [await upload(fx.t.talal)] });
     expect(ret.status, JSON.stringify(ret.body)).toBe(201);
