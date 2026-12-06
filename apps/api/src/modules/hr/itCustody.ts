@@ -51,6 +51,15 @@ export async function searchEmployees(q: string, limit = 20): Promise<EmployeeCa
   const cards = await employeeCards(hit.map((e) => e._id));
   return hit.map((e) => cards.get(String(e._id))!).filter(Boolean);
 }
+/**
+ * IT it5 [IT §7.5 «الوصول»; DECISIONS §32 Q27]: the user accounts of employees whose service ended («مستقيل» /
+ * «منتهي الخدمة») — read by IT's security panel to show the ones still active. HR's data, read only.
+ */
+export async function endedServiceUsers(): Promise<{ userId: string; fullNameAr: string; status: string }[]> {
+  const rows = await Employee.find({ status: { $in: ['resigned', 'terminated'] }, userId: { $ne: null }, deletedAt: null }).select('userId fullNameAr status').lean();
+  return rows.map((e) => ({ userId: String(e.userId), fullNameAr: e.fullNameAr, status: String(e.status) }));
+}
+
 export async function employeeByUser(userId: string): Promise<string | null> {
   const e = await Employee.findOne({ userId }).select('_id').lean();
   return e ? String(e._id) : null;

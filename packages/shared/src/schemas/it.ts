@@ -175,4 +175,6 @@ export const IT_MANAGER_SETTINGS = [
   'it.systems.kinds',
   'it.outages.kinds',
   'it.infra.camerasOwnedByIt',
+  'it.backups.expectedEveryDays',
+  'it.accessReviews.everyDays',
 ] as const;

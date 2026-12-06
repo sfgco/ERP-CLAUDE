@@ -50,6 +50,9 @@ export function ItSettingsPage() {
         <CodeListEditor item={item('it.systems.kinds')} canEdit={s.canEdit} />
         <CodeListEditor item={item('it.outages.kinds')} canEdit={s.canEdit} />
         <BoolSetting item={item('it.infra.camerasOwnedByIt')} canEdit={s.canEdit} />
+        {/* it5 [IT §7.5; DECISIONS §32 Q26, Q27] */}
+        <BackupDays item={item('it.backups.expectedEveryDays')} canEdit={s.canEdit} />
+        <DaysSetting item={item('it.accessReviews.everyDays')} canEdit={s.canEdit} />
       </div>
     </>
   );
@@ -227,6 +230,38 @@ function PreventiveDays({ item, types, canEdit }: { item: SettingItem; types: It
       {canEdit && (
         <div className="mt-3">
           <Save m={m} onSave={() => m.mutate(Object.fromEntries(active.map((x) => [x.code, values[x.code]?.trim() ? Number(values[x.code]) : null])))} />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** «النسخ الاحتياطي كل (أيام)» per system: a system without days is never «فائت» (Q26). */
+function BackupDays({ item, canEdit }: { item: SettingItem; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const systems = useQuery({ queryKey: ['it', 'systems', 'all'], queryFn: () => get<{ items: { _id: string; nameAr: string }[] }>('/it/systems') });
+  const current = (item.value ?? {}) as Record<string, number>;
+  const [values, setValues] = useState<Record<string, string>>(Object.fromEntries(Object.entries(current).map(([k, v]) => [k, String(v)])));
+  const m = useSave(item.key);
+  return (
+    <Card title={item.labelAr}>
+      <Head item={item} />
+      {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
+      {!systems.data?.items.length ? (
+        <p className="mt-3 text-sm text-slate-500">{t('it.settings.noSystems')}</p>
+      ) : (
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {systems.data.items.map((x) => (
+            <label key={x._id} className="text-sm">
+              <span className="mb-1 block text-slate-600">{x.nameAr}</span>
+              <Input type="number" dir="ltr" inputMode="numeric" min="1" disabled={!canEdit} placeholder={t('it.settings.empty')} value={values[x._id] ?? ''} onChange={(e) => setValues({ ...values, [x._id]: e.target.value })} />
+            </label>
+          ))}
+        </div>
+      )}
+      {canEdit && !!systems.data?.items.length && (
+        <div className="mt-3">
+          <Save m={m} onSave={() => m.mutate(Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim()).map(([k, v]) => [k, Number(v)])))} />
         </div>
       )}
     </Card>

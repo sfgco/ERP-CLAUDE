@@ -68,8 +68,8 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
     roles: ['employee', 'department_manager'],
     // it2: the asset register, the Procurement queue and the subscriptions [IT §7.3, closing note].
     // it3: contracts, systems, outages and the branch cards [IT §7.4–§7.6].
-    endpoints: ['/it/meta', '/it/support', '/it/settings', '/it/offboarding', '/it/assets', '/it/assets/meta', '/it/assets/received', '/it/subscriptions', '/it/contracts', '/it/contracts/meta', '/it/systems', '/it/outages', '/it/infrastructure', '/it/projects', '/it/projects/meta'],
-    permissions: ['it.support', 'it.settings', 'it.offboarding', 'it.assets', 'it.systems', 'it.contracts', 'it.projects'],
+    endpoints: ['/it/meta', '/it/support', '/it/settings', '/it/offboarding', '/it/assets', '/it/assets/meta', '/it/assets/received', '/it/subscriptions', '/it/contracts', '/it/contracts/meta', '/it/systems', '/it/outages', '/it/infrastructure', '/it/projects', '/it/projects/meta', '/it/dashboard', '/it/kpi', '/it/targets', '/it/security/meta', '/it/security/items', '/it/security/backups', '/it/security/reviews', '/it/security/facts'],
+    permissions: ['it.support', 'it.settings', 'it.offboarding', 'it.assets', 'it.systems', 'it.contracts', 'it.projects', 'it.security', 'it.reports'],
   },
   {
     code: 'portal',

@@ -127,7 +127,7 @@ export function AppShell() {
   // «التقنية» [IT §7; DECISIONS §32]: IT staff, its manager and the executive read the inbox; the API decides.
   const itMeta = useQuery({
     queryKey: ['it', 'meta'],
-    queryFn: () => get<{ reader: boolean; staff: boolean; manager: boolean }>('/it/meta'),
+    queryFn: () => get<{ reader: boolean; staff: boolean; manager: boolean; admin?: boolean }>('/it/meta'),
     staleTime: 60_000,
   });
   const salesItems = [
@@ -343,6 +343,7 @@ export function AppShell() {
   ];
 
   const itItems = [
+    { to: '/it', label: t('nav.itDashboard'), icon: LayoutDashboard, show: !!itMeta.data?.reader || !!itMeta.data?.admin },
     { to: '/it/support', label: t('nav.itSupport'), icon: LifeBuoy, show: !!itMeta.data?.reader },
     // HR's thin stage on the end of service (H3b), now under «التقنية» beside the inbox that also lists it.
     { to: '/it/assets', label: t('nav.itAssets'), icon: Laptop, show: !!itMeta.data?.reader },
@@ -352,6 +353,8 @@ export function AppShell() {
     { to: '/it/outages', label: t('nav.itOutages'), icon: AlertTriangle, show: !!itMeta.data?.reader },
     { to: '/it/infrastructure', label: t('nav.itInfrastructure'), icon: Network, show: !!itMeta.data?.reader },
     { to: '/it/contracts', label: t('nav.itContracts'), icon: FileSignature, show: !!itMeta.data?.reader },
+    { to: '/it/security', label: t('nav.itSecurity'), icon: ShieldCheck, show: !!itMeta.data?.reader || !!itMeta.data?.admin },
+    { to: '/it/reports', label: t('nav.itReports'), icon: BarChart3, show: !!itMeta.data?.reader },
     { to: '/it/offboarding', label: t('nav.itOffboarding'), icon: LogOut, show: can('it.offboarding', 'view') },
     { to: '/it/settings', label: t('nav.itSettings'), icon: Settings, show: !!itMeta.data?.reader },
   ];

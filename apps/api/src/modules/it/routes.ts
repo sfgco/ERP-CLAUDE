@@ -35,6 +35,13 @@ import {
   itProjectStateSchema,
   itProjectTestSchema,
   itProjectUpdateSchema,
+  itAccessReviewInputSchema,
+  itBackupInputSchema,
+  itKpiQuerySchema,
+  itSecurityActionSchema,
+  itSecurityItemInputSchema,
+  itSecurityListQuerySchema,
+  setItTargetSchema,
 } from '@eayni/shared';
 import { z } from 'zod';
 import { asyncHandler } from '../../core/http/async';
@@ -45,6 +52,8 @@ import * as svc from './service';
 import * as assets from './assets.service';
 import * as infra from './infra.service';
 import * as projects from './projects.service';
+import * as security from './security.service';
+import * as dash from './dashboard.service';
 
 /**
  * IT API [IT §7], mounted at `/api/v1/it` (beside HR's `/it/offboarding`, kept as it is). Who may call a route is
@@ -158,3 +167,23 @@ r.post('/projects/:id/tests', ...authed, projectWriter, validate(itProjectTestSc
 r.post('/projects/:id/deliverables', ...authed, projectWriter, validate(itDeliverableInputSchema), json((req) => projects.addDeliverable(req, req.params.id, req.body), 201));
 r.post('/projects/:id/deliverables/:deliverableId/submit', ...authed, projectWriter, validate(itDeliverableSubmitSchema), json((req) => projects.submitDeliverable(req, req.params.id, req.params.deliverableId, req.body)));
 r.post('/projects/:id/deliverables/:deliverableId/decide', ...authed, deliverableApprover, validate(itDeliverableDecisionSchema), json((req) => projects.decideDeliverable(req, req.params.id, req.params.deliverableId, req.body)));
+
+// ---- it5: «الأمن والصلاحيات»، لوحة التحكم، المؤشرات [IT §7.5, §7.1, §7.2, §7.4; DECISIONS §32 Q25–Q30] ----------------
+const secReader = gate((req) => security.requireSecurityReader(req));
+const secWriter = gate((req) => security.requireSecurityWriter(req));
+const accountFacts = gate((req) => security.requireAccountFacts(req));
+const reviewer = gate((req) => security.requireReviewer(req));
+r.get('/dashboard', ...authed, json((req) => dash.dashboard(req)));
+r.get('/kpi', ...authed, validate(itKpiQuerySchema, 'query'), json((req) => dash.kpiCards(req, (req.query as { period?: string }).period)));
+r.get('/targets', ...authed, json((req) => dash.listTargets(req)));
+r.post('/targets', ...authed, gate((req) => dash.assertTargetSetter(req)), validate(setItTargetSchema), json((req) => dash.setTarget(req, req.body), 201));
+r.get('/security/meta', ...authed, secReader, json((req) => security.securityMeta(req)));
+r.get('/security/facts', ...authed, accountFacts, json((req) => security.securityFacts(req)));
+r.get('/security/items', ...authed, secReader, validate(itSecurityListQuerySchema, 'query'), json((req) => security.listSecurityItems(req, req.query as never)));
+r.post('/security/items', ...authed, secWriter, validate(itSecurityItemInputSchema), json((req) => security.createSecurityItem(req, req.body), 201));
+r.get('/security/items/:id', ...authed, secReader, json((req) => security.getSecurityItem(req, req.params.id)));
+r.post('/security/items/:id/actions', ...authed, secWriter, validate(itSecurityActionSchema), json((req) => security.actOnSecurityItem(req, req.params.id, req.body)));
+r.get('/security/backups', ...authed, secReader, json((req) => security.listBackups(req, req.query as { systemId?: string })));
+r.post('/security/backups', ...authed, secWriter, validate(itBackupInputSchema), json((req) => security.addBackup(req, req.body), 201));
+r.get('/security/reviews', ...authed, accountFacts, json((req) => security.listAccessReviews(req)));
+r.post('/security/reviews', ...authed, reviewer, validate(itAccessReviewInputSchema), json((req) => security.addAccessReview(req, req.body), 201));

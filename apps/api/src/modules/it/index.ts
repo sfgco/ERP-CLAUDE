@@ -1,6 +1,8 @@
 export { IT_EXECUTIVE_GRANTS, IT_ROLES, IT_STAFF_GRANTS } from './roles';
 export { itRouter } from './routes';
+import { IT_KPIS } from '@eayni/shared';
 import { registerJob } from '../../core/jobs/registry';
+import { registerKpiDefinitions } from '../../core/kpi/registry';
 import { subscribe } from '../../core/outbox/service';
 import { registerRecordAccess } from '../../core/access/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
@@ -9,6 +11,7 @@ import { resolveContract, runItContractAlerts } from './infra.service';
 import { resolveProject } from './projects.service';
 import { ItSubscription } from './assets.model';
 import { itReach } from './access';
+import { registerItReports } from './reports';
 
 let registered = false;
 /**
@@ -41,6 +44,10 @@ export function registerItModule(): void {
     const s = await ItSubscription.findOne({ deletedAt: null, $or: [...(/^[0-9a-f]{24}$/i.test(key) ? [{ _id: key }] : []), { number: key.toUpperCase() }] }).select('number nameAr').lean();
     return s ? { id: String(s._id), label: `${s.number} — ${s.nameAr}` } : null;
   });
+  // it5 [IT §7.1, §7.2, §7.4; plan §7.2; DECISIONS §32 Q29–Q30]: the sixteen KPIs in the core registry (targets stay
+  // empty until the IT manager sets them) and the ten reports on the core export builder.
+  registerKpiDefinitions(IT_KPIS.map((k) => ({ code: k.code, nameAr: k.nameAr, unit: k.unit, direction: k.direction, module: 'it' })));
+  registerItReports();
 }
 
 /** it2 [DECISIONS §32 Q13]: a device line received through Procurement tells the IT manager it waits for registration. */

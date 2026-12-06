@@ -10,6 +10,7 @@ import { prcQuoteRulesSchema, type PrcQuoteRule } from './schemas/procurementQuo
 import { DEFAULT_IT_OFFBOARDING_CHECKLIST, itChecklistSchema, itTargetHoursSchema, type ItTargetHours } from './schemas/it';
 import { DEFAULT_IT_ASSET_TYPES, DEFAULT_IT_SUBSCRIPTION_KINDS, itAlertDaysSchema, itAssetTypesSchema, itPreventiveDaysSchema, itSubscriptionKindsSchema } from './schemas/itAssets';
 import { DEFAULT_IT_CONTRACT_SERVICES, DEFAULT_IT_OUTAGE_KINDS, DEFAULT_IT_SYSTEM_KINDS, itCodeListSchema } from './schemas/itInfra';
+import { itBackupFrequencySchema, type ItBackupFrequency } from './schemas/itSecurity';
 import { DEFAULT_FACILITY_SIZES, DEFAULT_LOSS_REASONS } from './schemas/sales';
 import { SALES_LIST_KEYS } from './schemas/salesRequests';
 import {
@@ -1410,6 +1411,25 @@ export const SETTING_DEFINITIONS = {
     group: 'it',
     schema: z.boolean(),
     default: true as boolean,
+    provisional: true,
+  }),
+  // it5 [IT §7.5; DECISIONS §32 Q26–Q27] — empty: no backup is «فائت» and no review is due on an empty rule.
+  'it.backups.expectedEveryDays': def({
+    key: 'it.backups.expectedEveryDays',
+    labelAr: 'تكرار النسخ الاحتياطي المتوقع لكل نظام (أيام)',
+    descriptionAr: 'لكل نظام: عدد الأيام التي يُتوقع خلالها نسخة ناجحة؛ فارغ حتى يحدده المالك ولا تُعد نسخة «فائتة» على قاعدة فارغة (DECISIONS §32 Q26)',
+    group: 'it',
+    schema: itBackupFrequencySchema,
+    default: {} as ItBackupFrequency,
+    provisional: true,
+  }),
+  'it.accessReviews.everyDays': def({
+    key: 'it.accessReviews.everyDays',
+    labelAr: 'تكرار مراجعة الصلاحيات (أيام)',
+    descriptionAr: 'فارغ حتى يحدده المالك؛ لا تُعد مراجعة مستحقة على قاعدة فارغة (DECISIONS §32 Q27)',
+    group: 'it',
+    schema: itAlertDaysSchema,
+    default: null as number | null,
     provisional: true,
   }),
   'general.organizationNameAr': def({

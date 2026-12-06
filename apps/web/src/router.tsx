@@ -139,6 +139,8 @@ import { ItSettingsPage } from './pages/it/SettingsPage';
 import { ItAssetFilePage, ItAssetNewPage, ItAssetsPage, ItReceivedPage, ItSubscriptionsPage } from './pages/it/AssetsPages';
 import { ItContractPage, ItContractsPage, ItInfrastructurePage, ItOutagePage, ItOutagesPage, ItSystemPage, ItSystemsPage } from './pages/it/InfraPages';
 import { ItProjectPage, ItProjectsPage } from './pages/it/ProjectsPages';
+import { ItDashboardPage, ItReportsPage } from './pages/it/DashboardPages';
+import { ItSecurityItemPage, ItSecurityPage } from './pages/it/SecurityPages';
 import { SettlementsPage } from './pages/finance/SettlementsPage';
 import { FinRequestsPage } from './pages/finance/RequestsPage';
 import { FinRequestFormPage } from './pages/finance/RequestFormPage';
@@ -397,6 +399,11 @@ export const router = createBrowserRouter([
               { path: '/it/infrastructure', element: <ItInfrastructurePage /> },
               { path: '/it/projects', element: <ItProjectsPage /> },
               { path: '/it/projects/:id', element: <ItProjectPage /> },
+              // it5 [IT §7.5, §7.1, §7.2, §7.4; DECISIONS §32 Q25–Q30]: the dashboard, security and access, KPIs and reports.
+              { path: '/it', element: <ItDashboardPage /> },
+              { path: '/it/security', element: <ItSecurityPage /> },
+              { path: '/it/security/items/:id', element: <ItSecurityItemPage /> },
+              { path: '/it/reports', element: <ItReportsPage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

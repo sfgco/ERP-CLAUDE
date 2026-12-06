@@ -46,3 +46,4 @@ export * from './schemas/it';
 export * from './schemas/itAssets';
 export * from './schemas/itInfra';
 export * from './schemas/itProjects';
+export * from './schemas/itSecurity';

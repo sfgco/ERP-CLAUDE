@@ -85,6 +85,8 @@ export async function itMeta(req: AuthedRequest) {
     manager: r.manager,
     executive: r.executive,
     reader: r.reader,
+    // it5 [Q27]: the system admin opens «الأمن والصلاحيات» (and the dashboard's security panel) without being in IT.
+    admin: req.auth.roleCodes.includes('system_admin'),
     sources: IT_SOURCE_TYPES.map((code) => ({ code, labelAr: IT_SOURCE_AR[code] })),
     statuses: IT_STATUSES.map((code) => ({ code, labelAr: IT_STATUS_AR[code] })),
     priorities: IT_PRIORITIES.map((code) => ({ code, labelAr: IT_PRIORITY_AR[code] })),
@@ -126,11 +128,18 @@ async function present(rows: ItSourceRow[], targets: ItTargetHours) {
       resolvedAt: r.resolvedAt,
       closedAt: r.closedAt,
       rating: r.rating,
+      autoClosed: r.autoClosed,
       late: l.late,
       dueAt: l.dueAt,
       dueLabelAr: l.dueLabelAr,
     };
   });
+}
+
+/** it5: every row of the inbox as the list shows it (late flags included) — for the dashboard and the KPIs. */
+export async function supportRows() {
+  const targets = await targetHours();
+  return { rows: await present(await allRows(), targets), targets };
 }
 
 export async function listSupport(req: AuthedRequest, q: ItSupportListQuery) {

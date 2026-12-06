@@ -18,7 +18,7 @@ import { ItAsset } from './modules/it/assets.model';
 import { addMaintenance, createAsset, createSubscription, moveAsset, registerFromReceipt } from './modules/it/assets.service';
 import { createRequest, requestAction } from './modules/procurement/requests.service';
 import { itCaseUpdateSchema, itContractInputSchema, itContractRatingSchema, itContractRenewSchema, itOutageEndSchema, itOutageInputSchema, itOutageNoteSchema, itSystemInputSchema, itSystemReleaseSchema } from '@eayni/shared';
-import { ItContract } from './modules/it/infra.model';
+import { ItContract, ItSystem } from './modules/it/infra.model';
 import { addRelease, createContract, createOutage, createSystem, endOutage, markContract, noteOutage, rateContract, renewContract } from './modules/it/infra.service';
 import { Ticket } from './modules/tickets/model';
 import { actOnCase } from './modules/procurement/cases.service';
@@ -27,6 +27,9 @@ import { ItProject } from './modules/it/projects.model';
 import * as projects from './modules/it/projects.service';
 import { changeStatus, createTask } from './core/tasks/service';
 import { addQuote, recommend } from './modules/procurement/quotes.service';
+import { itAccessReviewInputSchema, itBackupInputSchema, itSecurityActionSchema, itSecurityItemInputSchema } from '@eayni/shared';
+import { ItSecurityItem } from './modules/it/security.model';
+import { actOnSecurityItem, addAccessReview, addBackup, createSecurityItem } from './modules/it/security.service';
 import { actOnCase as finActOnCase } from './modules/finance/cases.service';
 import { issueOrder, recordReceipt } from './modules/procurement/orders.service';
 
@@ -56,7 +59,8 @@ export async function seedIt(): Promise<Record<string, number>> {
   const it2 = await seedItIt2();
   const it3 = await seedItIt3();
   const it4 = await seedItIt4();
-  return { ...it1, ...it2, ...it3, ...it4 };
+  const it5 = await seedItIt5();
+  return { ...it1, ...it2, ...it3, ...it4, ...it5 };
 }
 
 async function seedItIt1(): Promise<Record<string, number>> {
@@ -344,5 +348,47 @@ async function seedItIt4(): Promise<Record<string, number>> {
     await projects.decideDeliverable(asExec, rooms._id, rd.deliverables[0]._id, itDeliverableDecisionSchema.parse({ approve: true }));
     await projects.setProjectState(asMohammed, rooms._id, { state: 'completed' });
   }
+  return out;
+}
+
+/**
+ * it5 — «الأمن والصلاحيات» [IT §7.5; DECISIONS §32 Q25–Q27]. A vulnerability being worked on, one closed with what was
+ * done, a closed incident; backup runs of the two critical systems (one failure with its reason) and one access review of
+ * every account but the reviewer's. No frequency, review cycle or target is seeded: those are the owner's.
+ */
+async function seedItIt5(): Promise<Record<string, number>> {
+  const out = { itSecurityItems: 0, itBackups: 0, itAccessReviews: 0 };
+  if (await ItSecurityItem.exists({})) return out;
+  const [faisal, mohammed, turki] = await Promise.all(['faisal', 'mohammed', 'turki'].map(byEmail));
+  if (!faisal || !mohammed || !turki) return out;
+  const [asFaisal, asMohammed, asTurki] = await Promise.all([reqOf(faisal, 'it.security', true), reqOf(mohammed, 'it.security', true), reqOf(turki, 'it.security', true)]);
+  const systems = await ItSystem.find({ critical: true, deletedAt: null }).sort({ nameAr: 1 }).select('_id nameAr').lean();
+  const ids = systems.map((x) => String(x._id));
+  const item = async (as: AuthedRequest, input: Record<string, unknown>) => (await createSecurityItem(as, itSecurityItemInputSchema.parse({ systemIds: [], assetIds: [], ...input }))) as { _id: string };
+  const act = (as: AuthedRequest, id: string, action: string, note?: string) => actOnSecurityItem(as, id, itSecurityActionSchema.parse({ action, note }));
+
+  const old = await item(asMohammed, { kind: 'vulnerability', title: 'إصدار قديم من مكتبة تسجيل الدخول في الموقع', severity: 'high', foundOn: day(-12), foundHow: 'فحص دوري للثغرات', ownerUserId: String(mohammed._id), systemIds: ids.slice(0, 1) });
+  await act(asMohammed, old._id, 'start', 'طُلب من مزود الاستضافة جدولة التحديث');
+  const port = await item(asTurki, { kind: 'vulnerability', title: 'منفذ إدارة مفتوح على جهاز الشبكة في الفرع', severity: 'medium', foundOn: day(-20), foundHow: 'مراجعة إعدادات الشبكة', ownerUserId: String(turki._id) });
+  await act(asTurki, port._id, 'close', 'أُغلق المنفذ وقُيّد الوصول إلى شبكة الإدارة وأعيد الفحص');
+  const phish = await item(asMohammed, { kind: 'incident', title: 'رسالة تصيّد وصلت إلى عدة موظفين', severity: 'medium', foundOn: day(-5), foundHow: 'بلاغ موظف', ownerUserId: String(mohammed._id), details: 'رسالة تنتحل جهة خدمات وتطلب تحديث كلمة المرور' });
+  await act(asMohammed, phish._id, 'start', 'حُظر المرسل في البريد');
+  await act(asMohammed, phish._id, 'close', 'حُذفت الرسالة من الصناديق، ولم يُدخل أحد بياناته، وأُرسل تنبيه توعوي للموظفين');
+  out.itSecurityItems = 3;
+
+  // Backup runs: appended, never changed (Q26). «فائت» stays off until the IT manager gives each system its days.
+  const run = async (as: AuthedRequest, input: Record<string, unknown>) => {
+    await addBackup(as, itBackupInputSchema.parse(input));
+    out.itBackups += 1;
+  };
+  for (const [i, id] of ids.slice(0, 2).entries()) {
+    await run(asTurki, { systemId: id, day: day(-7), kind: 'full', result: 'success', restoreResult: i === 0 ? 'success' : null });
+    await run(asTurki, { systemId: id, day: day(-2), kind: 'incremental', result: i === 0 ? 'success' : 'failed', note: i === 0 ? undefined : 'انتهت مساحة التخزين لدى المزود قبل اكتمال النسخة' });
+    if (i === 1) await run(asTurki, { systemId: id, day: day(-1), kind: 'incremental', result: 'success', note: 'أُعيد التشغيل بعد توسيع المساحة' });
+  }
+
+  // One review of every account but the reviewer's (Q27); the changes it led to are made in the users screen.
+  await addAccessReview(asFaisal, itAccessReviewInputSchema.parse({ day: day(-3), scope: 'all', findings: 'حسابان لموظفين في إجازة طويلة بصلاحيات لا يحتاجانها الآن، ولا حسابات مشتركة', actions: 'طُلب من مدير النظام سحب الصلاحيتين حتى العودة', nextReviewOn: day(87) }));
+  out.itAccessReviews = 1;
   return out;
 }

@@ -18,6 +18,9 @@ export const IT_STAFF_GRANTS: PermissionGrant[] = [
   { resource: 'it.contracts', actions: ['view'], scope: 'all' },
   // it4: projects are read by IT; the project manager (an IT member) writes his own — checked in the service.
   { resource: 'it.projects', actions: ['view', 'edit'], scope: 'all' },
+  // it5: the register of vulnerabilities, incidents and backups is IT's work; account facts are the manager's (service).
+  { resource: 'it.security', actions: ['view', 'edit'], scope: 'all' },
+  { resource: 'it.reports', actions: ['view'], scope: 'all' },
 ];
 
 export const IT_ROLES: RoleDefinition[] = [
@@ -34,6 +37,8 @@ export const IT_ROLES: RoleDefinition[] = [
       { resource: 'it.systems', actions: ['view', 'edit'], scope: 'all' },
       { resource: 'it.contracts', actions: ['view', 'edit'], scope: 'all' },
       { resource: 'it.projects', actions: ['view', 'edit'], scope: 'all' },
+      { resource: 'it.security', actions: ['view', 'edit'], scope: 'all' },
+      { resource: 'it.reports', actions: ['view', 'export'], scope: 'all' },
     ],
     fieldRules: [],
   },
@@ -48,4 +53,7 @@ export const IT_EXECUTIVE_GRANTS: PermissionGrant[] = [
   { resource: 'it.contracts', actions: ['view'], scope: 'all' },
   // it4 [Q7]: «قبول الإدارة للمخرجات» — the executive approves project deliverables.
   { resource: 'it.projects', actions: ['view', 'approve'], scope: 'all' },
+  // it5: the security panel (counts of account facts), the dashboard, KPIs and reports — read and export only.
+  { resource: 'it.security', actions: ['view'], scope: 'all' },
+  { resource: 'it.reports', actions: ['view', 'export'], scope: 'all' },
 ];

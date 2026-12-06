@@ -246,6 +246,7 @@ export const NOTIFICATION_TYPES = [
   'it.outage.ended', // the outage ended, with its cause (IT department)
   'it.project.deliverable_submitted', // IT it4 [IT §7.2; Q7] a deliverable waits for the executive's approval
   'it.project.deliverable_decided', // the executive approved or returned it (the project manager)
+  'it.security.critical', // IT it5 [IT §7.5; Q25] a critical vulnerability or incident opened (IT manager, system admins)
   'generic',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -482,5 +483,6 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'it.outage.ended': 'انتهى عطل أو انقطاع تقني',
   'it.project.deliverable_submitted': 'مُخرج مشروع تقني بانتظار الاعتماد',
   'it.project.deliverable_decided': 'قرار على مُخرج مشروع تقني',
+  'it.security.critical': 'ثغرة أو حادثة أمنية حرجة',
   generic: 'إشعار',
 };
