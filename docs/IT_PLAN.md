@@ -299,3 +299,5 @@ Shared files: `numbering.ts` (`SEC`), KPI and export registrations, `notificatio
 The plan is approved in advance with every recommendation (DECISIONS §32). Every slice ends with lint, typecheck and the full test suite green (`pnpm wt:check it`), pushed, `docs/IT_COVERAGE.md` updated row by row, the shared files listed, and one line in the build log below. Nothing is merged into `main`; the owner marks IT done in `CLAUDE.md` after his walk.
 
 ## 14. Build log
+
+- **it1** — `it-it1` `f44d28f` (2026-12-06): roles, the IT inbox over tickets / CS transfers / end-of-service steps, IT's file, IT's words, empty target times, settings, seed, smoke rows. Checked on the slice's own tree: typecheck (api, web), lint, `it-it1.test.ts` 9/9, department smoke tests api 10/10 and web 11/11; `pnpm wt:check it` ran on the folder (it1 + it2 in progress) — result in the it2 line; CI on the branch. Next: it2.
