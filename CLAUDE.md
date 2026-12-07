@@ -7,7 +7,7 @@ A web ERP for **جمعية عيني لإعادة التدوير التعاوني
 - Goal across all specs: every request moves between departments inside one system, with a clear owner, status, history and notification at each step, and managers see live KPIs per department.
 
 ### Specs (source of truth)
-All ten department specs are in **one file: `docs/SPECS.md`** (Arabic, transcribed verbatim from the original PDFs, original section numbers kept). Cite them as `[CODE §x.y]` in code comments, commit messages and PRs; the code is the chapter, the number is the document's own section. When section `x` has no subsection `y`, `§x.y` means item `y` of section `x`'s numbered list (e.g. `[HR §7.11]`).
+All eleven department specs are in **one file: `docs/SPECS.md`** (Arabic, transcribed verbatim from the original PDFs, original section numbers kept). Cite them as `[CODE §x.y]` in code comments, commit messages and PRs; the code is the chapter, the number is the document's own section. When section `x` has no subsection `y`, `§x.y` means item `y` of section `x`'s numbered list (e.g. `[HR §7.11]`).
 
 | Code | Chapter heading in `docs/SPECS.md` | Module |
 |---|---|---|
@@ -21,6 +21,7 @@ All ten department specs are in **one file: `docs/SPECS.md`** (Arabic, transcrib
 | MKT | `# MKT — التسويق` | التسويق |
 | SUS | `# SUS — التنمية المستدامة والشراكات` | التنمية المستدامة والشراكات |
 | IT | `# IT — التقنية` | التقنية |
+| LEG | `# LEG — الشؤون القانونية` (section numbers §1–§3 are ours) | الشؤون القانونية |
 
 - The file is large: don't load it whole. Find the chapter for the module you're working on (search for its heading) and read that chapter, plus any chapter a hand-off touches.
 - Before building a feature, re-read its spec section; this CLAUDE.md is a summary, `docs/SPECS.md` wins when they differ.
@@ -379,6 +380,7 @@ Settled items live in `docs/DECISIONS.md`. Still open:
 - **Accounting program:** settled that the general ledger stays in the cooperative's current accounting program, fed by Finance's period export file (DECISIONS §29 Q1); still open: the program's name and import options, and the external account codes (empty until then)
 - **ZATCA route:** settled for now — the cooperative's current accounting program is integrated with Fatoora and stays the issuer of tax invoices through Finance phase 2 (owner, 2026-12-02 — DECISIONS §30 Q1); still open: the route for this system if it becomes the issuer in phase 3 (direct Fatoora integration or a certified solution provider), and the program's name (FIN §10)
 - **Finance values (the screens exist, the values are the owner's — DECISIONS §29):** approval limits per role and amount (FIN §12); statement periods and monthly cut-off date (FIN §4); custody ceiling and deadline; advance limit (DECISIONS §5); retention years; alert days and review target; paying-account labels (Finance has two people or more — DECISIONS §30, so the segregation rule Q4 stands); revenue side (DECISIONS §30): receivable alert days, default payment terms, ageing buckets, credit-note reasons, the tax category of grants and donations, how advances are treated, the seller profile
+- **Legal Affairs email provider** (DECISIONS §33 c): IT names the cooperative's email system; the outgoing port then uses it and the inbound webhook (signature, raw payload, idempotency, attachments to storage) is written for it. Waits for staging (DECISIONS §1). Until then Legal uses the dev outbox and the reply simulator locally, and a deployed stage shows «بانتظار ربط البريد»
 - **Customer app:** does it exist already, and is this backend replacing or integrating with it? (CS §6.2, MKT-02, MKT-05)
 - **Company portal:** scope and timing (CS §6.3)
 - Serverless platform (AWS Lambda assumed), hosting region and data-residency requirements; MongoDB Atlas; staging and email domains; brand assets (DECISIONS §1 "Pending before staging")

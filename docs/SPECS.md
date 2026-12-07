@@ -1,6 +1,6 @@
 # وثائق متطلبات نظام ERP — جمعية عيني لإعادة التدوير التعاونية
 
-All ten department requirement documents for the Eayni ERP, in one file. This file is the source of truth for what to build; `CLAUDE.md` summarizes it and wins only on technical choices.
+All eleven department requirement documents for the Eayni ERP, in one file. This file is the source of truth for what to build; `CLAUDE.md` summarizes it and wins only on technical choices.
 
 ## How to use this file
 - Each department is one chapter, headed `# <CODE> — <department>`. Search for the heading instead of loading the whole file.
@@ -22,6 +22,7 @@ All ten department requirement documents for the Eayni ERP, in one file. This fi
 | MKT | التسويق | قسم_التسويق_-_جمعية_عيني_لإعادة_التدوير_التعاونية.pdf | 11 |
 | SUS | التنمية المستدامة والشراكات | قسم_التنمية_المستدامة_-_دمعية_عيني_لإعادة_التدوير.pdf | 7 |
 | IT | التقنية | قسم_التقنية_-_جمعية_عيني_لإعادة_التدوير_التعاونية.pdf | 4 |
+| LEG | الشؤون القانونية | متطلبات_تطوير_قسم_الشؤون_القانونية.pdf | 3 |
 
 ## Numbering quirks in the originals
 - **CS** numbers its sections 6.x and **IT** numbers its sections 7.x (they were written as chapters of a larger document). Cite them as written: `[CS §6.7]`, `[IT §7.3]`.
@@ -29,6 +30,7 @@ All ten department requirement documents for the Eayni ERP, in one file. This fi
 - **IT §7.2** lists the project fields twice in the original (second copy slightly different); both are kept.
 - **IT §7.4** prints its table header swapped in the original (the "التفاصيل" header sat over the field names); here the field names are the first column, like every other table.
 - **IT** has a few words whose first letter is cut off in the original (e.g. "لمؤشر", "لموظف", "لأنظمة", "لفروع", "لوصول"); they are kept as printed. Read them as المؤشر، الموظف، الأنظمة، الفروع، الوصول.
+- **LEG** has no section numbers in the original (added 2026-12-07); §1–§3 are ours, matching its three parts: the opening paragraph with its numbered list (§1, items `[LEG §1.1]`–`[LEG §1.8]`), «خانات إرسال الطلب القانوني» (§2) and «خانات الاستقبال والمتابعة» (§3). The original says «منصة ERB»; kept as printed.
 
 ---
 
@@ -4182,3 +4184,47 @@ All ten department requirement documents for the Eayni ERP, in one file. This fi
 - عقود الإنترنت والصيانة.
 
 **الملاحظات:-** ذكر الاشتراكات مع الميزانية على كل جهاز ان وجد
+
+---
+
+# LEG — الشؤون القانونية
+<!-- source: متطلبات_تطوير_قسم_الشؤون_القانونية.pdf, 3 pages -->
+> The original has no section numbers; **§1–§3 are ours** (owner prompt 2026-12-07, `docs/prompts/legal.md`). In §1, the opening paragraph is the section text and its numbered list gives `[LEG §1.1]` … `[LEG §1.8]`.
+متطلبات تطوير قسم الشؤون القانونية – منصة ERB.
+
+## §1
+القانونية مطلع على هذه الاقسام بينما كل قسم فقط يظهر له خانته، يلزم تفعيل الربط ثنائي الاتجاه مع البريد الإلكتروني (Email Integration)، حتى يتمكن الممثل القانوني من الرد من بريده مباشرة دون الحاجة إلى الدخول لمنصة ERB، مع انعكاس الرد داخل المنصة تلقائيًا.
+1. إتاحة إرسال الطلبات والمستندات القانونية مباشرة من منصة ERB إلى البريد الإلكتروني للممثل القانوني.
+2. ربط البريد الإلكتروني بالمنصة بحيث يتم استقبال الردود والمرفقات تلقائيًا في البريد الإلكتروني والمنصة.
+3. ربط جميع المراسلات برقم الطلب الأصلي.
+4. حصر صلاحيات الإرسال والاستقبال والتعديل على إدارات الحوكمة، وتطوير الأعمال، والمالية، والموارد البشرية.
+5. إتاحة تعديل المستندات وإعادة إرسالها من الإدارة المعنية مباشرة.
+6. الاحتفاظ بسجل التعديلات، متضمنًا اسم الموظف وتاريخ التعديل والنسخ السابقة.
+7. إرسال إشعار تلقائي للإدارة المعنية عند استلام الرد القانوني.
+8. أرشفة جميع الطلبات والمراسلات والمستندات القانونية مع إمكانية البحث والاسترجاع.
+
+## §2 خانات إرسال الطلب القانوني
+| الخانة | التفاصيل |
+|---|---|
+| رقم الطلب | تلقائي من النظام |
+| الإدارة المرسلة | تلقائي حسب حساب الموظف |
+| اسم مقدم الطلب | تلقائي |
+| تاريخ الإرسال | تلقائي |
+| نوع الطلب | مراجعة عقد – استشارة قانونية – صياغة عقد – مراجعة خطاب – أخرى |
+| عنوان الطلب | كتابة نص |
+| تفاصيل الطلب | كتابة نص |
+| المرفقات | رفع ملفات ومستندات |
+| الأولوية | عادي – عاجل |
+| الإرسال | إلى البريد الإلكتروني للممثل القانوني |
+
+## §3 خانات الاستقبال والمتابعة
+| الخانة | التفاصيل |
+|---|---|
+| رقم الطلب | مرتبط بالطلب الأصلي |
+| تاريخ الاستلام | تلقائي |
+| الرد القانوني | الرد الوارد من الممثل القانوني |
+| المرفقات | المستندات بعد المراجعة |
+| حالة الطلب | مرسل – قيد المراجعة – يتطلب تعديلًا – مكتمل |
+| التعديلات | إجراء التعديلات المطلوبة |
+| إعادة الإرسال | إرسال النسخة المعدلة |
+| سجل التعديلات | حفظ جميع النسخ السابقة |
