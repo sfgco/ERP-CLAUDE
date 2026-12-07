@@ -17,11 +17,14 @@ code stays one repository and one `main`; the worktrees are checkouts of departm
 | Procurement | `erp-1-procurement` | `procurement-<slice>` | 4600 | 5260 | `eayni_procurement` | `modules/procurement/`, `apps/api/src/seedProcurement.ts`, `apps/api/src/test/prcFixtures.ts`, `pages/procurement/`, `schemas/procurement*.ts`, `docs/PRC*.md` |
 | Marketing | `erp-1-marketing` | `marketing-<slice>` | 4700 | 5270 | `eayni_marketing` | `modules/marketing/`, `pages/marketing/`, `schemas/marketing*.ts`, `docs/MARKETING*.md` |
 | Sustainability (الاستدامة) | `erp-1-sustainability` | `sustainability-<slice>` | 4800 | 5280 | `eayni_sustainability` | `modules/sustainability/`, `pages/sustainability/`, `schemas/sustainability*.ts`, `docs/SUS*.md` |
-| IT | `erp-1-it` | `it-<slice>` | 4900 | 5290 | `eayni_it` | `modules/it/`, `pages/it/`, `schemas/it*.ts`, `docs/IT*.md` |
+| IT | `erp-1-it` | `it-<slice>` | 4900 | 5290 | `eayni_it` | `modules/it/`, `apps/api/src/seedIt.ts`, `apps/api/src/test/itFixtures.ts`, `pages/it/`, `schemas/it*.ts`, `docs/IT*.md`, `docs/prompts/it.md` |
+| Legal Affairs (الشؤون القانونية) | `erp-1-legal` | `legal-<slice>` | 5100 | 5300 | `eayni_legal` | `modules/legal/`, `apps/api/src/seedLegal.ts`, `apps/api/src/test/legalFixtures.ts`, `pages/legal/`, `schemas/legal*.ts`, `docs/LEGAL*.md`, `docs/prompts/legal.md` |
 
 The table is code: `scripts/wt.mjs` (`DEPARTMENTS`). Web ports are 5200 + 10 per department, outside Vite's default range
-(5173, 5174, …) so they never collide with other local Vite projects; API ports are 4000 + 100 per department. Only Sales, HR and Finance have worktrees today; `wt:new` creates
-the others when their work starts. CI runs on every prefix above plus `infra-*` (platform work).
+(5173, 5174, …) so they never collide with other local Vite projects; API ports are 4000 + 100 per department, except
+that 5000 is skipped because macOS AirPlay Receiver listens on it — Legal, the eleventh row, takes API 5100 and web 5300
+(owner prompt 2026-12-07). `wt:new` creates a department's folder when its work starts. CI runs on every prefix above
+plus `infra-*` (platform work).
 
 **Everything not in the "Owns" column is shared code**: `apps/api/src/core/`, `app.ts`, `bootstrap.ts`, `config.ts`,
 `seed.ts`, `subscribers.ts`, `packages/shared/src/` (permissions, notifications, settings, enums, common schemas),
@@ -88,7 +91,7 @@ pnpm wt:check hr               # full checks + shared-files list + ff-mergeable?
 **Departments and folders (owner rule 2026-11-26):**
 1. Every department has its own worktree folder `../erp-1-<dept>` and its own entry in the VS Code multi-root workspace
    `../eayni-erp.code-workspace` (beside the worktrees, outside every repo, never committed) under its Arabic name:
-   المبيعات، الموارد البشرية، المالية، خدمة العملاء، التشغيل، المشتريات، التسويق، الاستدامة، التقنية; `erp-1` appears as
+   المبيعات، الموارد البشرية، المالية، خدمة العملاء، التشغيل، المشتريات، التسويق، الاستدامة، التقنية، الشؤون القانونية; `erp-1` appears as
    «main — لا تعدّل هنا».
 2. A new department always starts with `pnpm wt:new <dept> <slice>`: the folder from the latest `main`, its `.env`,
    `pnpm install`, the seed, and the workspace entry (the file is created with the main entry when missing). `wt:rm` removes

@@ -25,7 +25,8 @@ import { fileURLToPath } from 'node:url';
 /**
  * One row per department (CLAUDE.md "Modules"); ports and databases never overlap. `main` is the erp-1 checkout itself.
  * API ports 4000 + 100 per department; web ports 5200 + 10 per department — deliberately outside Vite's default range
- * (5173, 5174, …), which the owner's other local Vite projects occupy (owner decision 2026-11-25).
+ * (5173, 5174, …), which the owner's other local Vite projects occupy (owner decision 2026-11-25). API 5000 is skipped:
+ * macOS AirPlay Receiver listens on it, so Legal takes 5100 (owner prompt 2026-12-07).
  */
 export const DEPARTMENTS = {
   main: { api: 4000, web: 5200, db: 'eayni_main', nameAr: 'الفرع الرئيسي', owns: [] },
@@ -71,6 +72,8 @@ export const DEPARTMENTS = {
   marketing: { api: 4700, web: 5270, db: 'eayni_marketing', nameAr: 'التسويق', owns: ['apps/api/src/modules/marketing/', 'apps/web/src/pages/marketing/', 'packages/shared/src/schemas/marketing', 'docs/MARKETING', 'docs/prompts/marketing.md', 'apps/api/src/seedMarketing.ts'] },
   sustainability: { api: 4800, web: 5280, db: 'eayni_sustainability', nameAr: 'الاستدامة', owns: ['apps/api/src/modules/sustainability/', 'apps/web/src/pages/sustainability/', 'packages/shared/src/schemas/sustainability', 'docs/SUS', 'docs/prompts/sustainability.md'] },
   it: { api: 4900, web: 5290, db: 'eayni_it', nameAr: 'التقنية', owns: ['apps/api/src/modules/it/', 'apps/api/src/seedIt.ts', 'apps/api/src/test/itFixtures.ts', 'apps/web/src/pages/it/', 'packages/shared/src/schemas/it', 'docs/IT', 'docs/prompts/it.md'] },
+  // API 5100, not 5000: macOS AirPlay Receiver listens on 5000 (owner prompt 2026-12-07).
+  legal: { api: 5100, web: 5300, db: 'eayni_legal', nameAr: 'الشؤون القانونية', owns: ['apps/api/src/modules/legal/', 'apps/api/src/seedLegal.ts', 'apps/api/src/test/legalFixtures.ts', 'apps/web/src/pages/legal/', 'packages/shared/src/schemas/legal', 'docs/LEGAL', 'docs/prompts/legal.md'] },
 };
 
 const PROTECTED_BRANCHES = ['main', 'deploy-aws'];
