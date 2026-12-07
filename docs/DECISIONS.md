@@ -1107,3 +1107,53 @@ The owner walked `it-it5` (`docs/IT.md`) and named five points. They were fixed 
 5. **Money and KPI units** [IT §7.1, §7.5; Q29]. Every IT amount is shown as «3,800.00 ر.س», the other modules' format. KPI parts carry their unit («٪» on the open projects' average). The resolution time is kept to the minute: minutes under an hour, hours with one decimal above.
 
 Merged into `main` fast-forward after CI was green on `it-it1` … `it-it5`; the branches are kept. **Every answer Q1–Q31 stays «مؤقت حتى اعتماد المالك», and every owner value stays empty:** target times Q3, the device request types Q13, warranty and maintenance days Q16, contract and subscription renewal days Q18/Q21, backup and access-review frequencies Q26/Q27, KPI targets Q29. Nothing is flagged, late or alerted on an empty rule.
+
+## 33. Legal Affairs — plan approval (2026-12-07)
+
+The owner added a new department, **«الشؤون القانونية»** (code `legal`, chapter `# LEG — الشؤون القانونية` of `docs/SPECS.md`, from his PDF «متطلبات تطوير قسم الشؤون القانونية», `docs/specs/originals/legal.pdf`; the section numbers §1–§3 are ours, the PDF has none), in the prompt of 2026-12-07 (`docs/prompts/legal.md`). He answered four questions himself — **a)–d) below are his decisions of 2026-12-07, not provisional** — and approved `docs/LEGAL_PLAN.md` **in advance, with every recommendation** of its §11 (Q5–Q30) and §12 ("I approve your recommendations in advance"); **every other answer below is «مؤقت حتى اعتماد المالك»**. Every owner value stays **empty**: the representative's email addresses, the platform's legal mailbox address, the no-reply alert days, and any size limit beyond the platform's defaults. Nothing is emailed, flagged or alerted on an empty rule. Coverage: `docs/LEGAL_COVERAGE.md`; demo walk: `docs/LEGAL.md`. The department was registered in `scripts/wt.mjs` on `infra-legal` (fast-forwarded into `main` with the owner's approval of that one merge); the module is built in the worktree `erp-1-legal` as stacked slices (`legal-l1` → `legal-l4`, each from the previous one), and nothing of it is merged into `main` before the owner's walk.
+
+**The owner's decisions (2026-12-07):**
+
+| | Decision |
+|---|---|
+| a | **The legal side is both.** An internal legal officer with an account sees every request of the four departments and works and replies inside the platform; an external legal representative (a lawyer or a firm) receives requests by email and replies from his own email without logging in. |
+| b | **«الحوكمة» and «تطوير الأعمال» are independent departments.** They are added to the organization structure in the demo seed only (codes `governance`, `business_development`); HR adds the real ones in the org chart. |
+| c | **The email link sits behind an adapter.** Outgoing mail goes through the platform's email port, with a visible dev outbox; incoming replies and attachments go through an inbound port, with a dev simulator for a representative's reply. Every message is matched to its request by the request number **and** a per-request reply token. Replies are accepted only from the configured representative addresses; anything unmatched or from an unknown sender goes to «ردود غير مطابقة» for the internal legal officer to attach or discard — never attached automatically. The real provider is an open decision (CLAUDE.md): IT names the cooperative's email system; it waits for staging (§1). |
+| d | **The executive does not see legal requests.** Only Legal and the sending department; each of the four departments sees only its own requests («كل قسم فقط يظهر له خانته»). |
+
+**Plan answers (Q5–Q30) — «مؤقت حتى اعتماد المالك»:**
+
+| Q | Decision («مؤقت حتى اعتماد المالك») |
+|---|---|
+| Q5 | The four departments are recognised by the setting `legal.senderDepartmentCodes` (default `governance`, `business_development`, `finance`, `hr`), edited by the legal manager, so HR's real codes can be set without a release. |
+| Q6 | Any active member of those departments may send («حصر صلاحيات الإرسال … على إدارات …» limits by department, not rank). |
+| Q7 | Within a department, the sender sees his own requests and the department manager sees the whole department's. |
+| Q8 | Edit and resend: the sender or his department manager, while the request is open. |
+| Q9 | A reply arriving moves only «مرسل» → «قيد المراجعة»; the internal officer records «يتطلب تعديلًا» and «مكتمل»; the department's resend returns the request to «مرسل» (plan §4). |
+| Q10 | «مكتمل» needs at least one legal reply (the representative's or the officer's), or the officer's final reply in the same step. |
+| Q11 | «مكتمل» is final; a late reply is still attached and told, and the state stays. |
+| Q12 | No withdrawal and no deletion; a request sent by mistake is completed by Legal with a reply. |
+| Q13 | The representative is emailed automatically on sending and on every resend, to every configured address; Legal may «إرسال مرة أخرى». The officer's own replies are not emailed to the representative. |
+| Q14 | The representative's addresses are set by the legal manager from Legal's settings page only (the admin settings page refuses Legal's group), audited, and told to Legal. Empty until the owner gives them; while empty nothing is emailed and Legal is told on every send. |
+| Q15 | Matching: the number and the token must both appear (subject first, then body); the sender must be a configured address (case-insensitive); a reply to a «مكتمل» request is attached without reopening it. |
+| Q16 | The officer replies inside the platform with documents, optionally with the outcome in the same step; without an outcome the reply moves «مرسل» to «قيد المراجعة». |
+| Q17 | «تاريخ الاستلام» is the time each legal reply arrived; the request shows the first and the last. |
+| Q18 | A version is every edit and resend: the full text and the full set of files of that version, what was changed, who and when. Version 1 is the original. Files of a legal request are never deleted. |
+| Q19 | Notifications: plan §6. |
+| Q20 | `legal.noReplyAlertDays` per priority, in business days, ships **empty**; once set, one alert per version. |
+| Q21 | `legal.maxAttachmentMb` ships **empty**; the platform's own limit applies. |
+| Q22 | Reports: two registers on the export builder («سجل الطلبات القانونية», «سجل المراسلات القانونية»), for Legal only. |
+| Q23 | Audit rows, export logs and events of Legal carry ids, numbers, states and versions — never titles, details, replies or file names. |
+| Q24 | The department sees its request's correspondence without the reply token or the raw inbound mails. |
+| Q25 | `legal_officer` «الموظف القانوني» is implied for every member of `legal`, `legal_manager` «مدير الشؤون القانونية» for its manager. |
+| Q26 | The dev outbox and the simulator exist only outside production; in a deployed stage without a provider, mails wait «بانتظار ربط البريد» and Legal is told. |
+| Q27 | The inbound webhook (signature, raw payload, idempotency) is written with the provider and calls the same inbound port. |
+| Q28 | Search by number, department, type, status, priority, dates and text (title, details, replies), Arabic normalised. |
+| Q29 | «أخرى» needs a short description of the type. |
+| Q30 | The summary shows counts only (status, department, type, urgent open, unmatched); no KPI and no target. |
+
+**Plan §12, all accepted** — accepted in advance, «مؤقت حتى اعتماد المالك»:
+- The system admin may read Legal's settings values (not request content) on the core settings list; editing them there is refused.
+- When HR creates the real «الحوكمة» and «تطوير الأعمال», the legal manager sets their codes in Legal's settings.
+- Screens are not checked in a browser; the owner walks them.
+- All sample data is invented; the representative's address is never seeded.
