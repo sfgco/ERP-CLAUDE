@@ -113,8 +113,9 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
   {
     code: 'legal',
     // l1 [LEG; DECISIONS §33]: the requests (list, new, one request), «البريد الصادر», the legal manager's settings.
-    routes: ['/legal/requests', '/legal/requests/new', '/legal/requests/:id', '/legal/outbox', '/legal/settings'],
-    nav: ['/legal/requests', '/legal/requests/new', '/legal/outbox', '/legal/settings'],
+    // l2: «ردود غير مطابقة».
+    routes: ['/legal/requests', '/legal/requests/new', '/legal/requests/:id', '/legal/outbox', '/legal/unmatched', '/legal/settings'],
+    nav: ['/legal/requests', '/legal/requests/new', '/legal/outbox', '/legal/unmatched', '/legal/settings'],
     apiMounts: ['/legal'],
     modules: ['registerLegalModule'],
   },

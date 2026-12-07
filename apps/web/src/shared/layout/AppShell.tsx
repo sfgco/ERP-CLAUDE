@@ -368,6 +368,7 @@ export function AppShell() {
     { to: '/legal/requests', label: t('nav.legalRequests'), icon: Scale, show: !!legalMeta.data?.place },
     { to: '/legal/requests/new', label: t('nav.legalNew'), icon: FileText, show: !!legalMeta.data?.canSend },
     { to: '/legal/outbox', label: t('nav.legalOutbox'), icon: Send, show: !!legalMeta.data?.officer },
+    { to: '/legal/unmatched', label: t('nav.legalUnmatched'), icon: Inbox, show: !!legalMeta.data?.officer },
     { to: '/legal/settings', label: t('nav.legalSettings'), icon: Settings, show: !!legalMeta.data?.officer },
   ];
   const procurementItems = [

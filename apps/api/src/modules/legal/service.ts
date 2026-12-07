@@ -24,7 +24,7 @@ import {
 import { Types, type ClientSession } from 'mongoose';
 import { withTransaction } from '../../db';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
-import { forbidden, notFound } from '../../core/http/errors';
+import { conflict, forbidden, notFound } from '../../core/http/errors';
 import { recordAudit } from '../../core/audit/service';
 import { claimAttachments } from '../../core/files/service';
 import { Attachment } from '../../core/files/model';
@@ -187,6 +187,8 @@ export async function legalMeta(req: AuthedRequest) {
     senderDepartmentNameAr: r.senderDepartmentNameAr,
     managedDepartments: [...managed.entries()].map(([id, nameAr]) => ({ id, nameAr })),
     devMail: r.officer && devMailAvailable(),
+    // The simulator's «From» (l2): Legal reads the representative's addresses; nobody else does.
+    representatives: r.officer ? ((await getSetting('legal.representativeEmails')) as string[]) : [],
     types: LEGAL_REQUEST_TYPES.map((code) => ({ code, labelAr: LEGAL_REQUEST_TYPE_AR[code] })),
     priorities: LEGAL_PRIORITIES.map((code) => ({ code, labelAr: LEGAL_PRIORITY_AR[code] })),
     states: LEGAL_STATES.map((code) => ({ code, labelAr: LEGAL_STATE_AR[code] })),
@@ -317,12 +319,18 @@ export function castCircle(circle: Record<string, unknown>): Record<string, unkn
 const hideToken = (text: string, token: string) => (token ? text.split(token).join('••••••••') : text);
 
 /**
- * What the viewer may do on the request. l1 has «إرسال مرة أخرى» only; the reply and the states arrive with l2
- * (receiving), the edit and resend with l3 — their keys are here so the page's shape does not change between slices.
+ * What the viewer may do on the request (docs/LEGAL_PLAN.md §4): Legal starts the review of a «مرسل» request, replies
+ * and records the outcome while it is open, completes it once a legal reply exists; the edit and resend arrive with l3.
  */
-export function actionsOf(r: LegalReach, d: { state: string; requesterUserId: unknown; departmentId: unknown }) {
+export function actionsOf(r: LegalReach, d: { state: string; replyCount?: number; requesterUserId: unknown; departmentId: unknown }) {
   const open = LEGAL_OPEN_STATES.includes(d.state as LegalState);
-  return { sendAgain: r.officer && open, startReview: false, reply: false, complete: false, resend: false };
+  return {
+    sendAgain: r.officer && open,
+    startReview: r.officer && d.state === 'sent',
+    reply: r.officer && open,
+    complete: r.officer && open && (d.replyCount ?? 0) > 0,
+    resend: false,
+  };
 }
 
 export async function requestView(r: LegalReach, d: LegalRequestDoc & { _id: unknown }) {
@@ -389,7 +397,7 @@ export async function getRequest(req: AuthedRequest, id: string) {
 export async function sendAgain(req: AuthedRequest, id: string) {
   const r = await requireOfficer(req, 'إعادة إرسال البريد إلى الممثل القانوني');
   const { doc } = await loadInCircle(req, id);
-  if (doc.state === 'completed') throw refuse([{ path: 'state', message: 'الطلب مكتمل ولا يُعاد إرسال بريده' }]);
+  if (doc.state === 'completed') throw conflict(`الطلب ${doc.number} «مكتمل»، والحالة نهائية: لا يُعاد إرسال بريده`);
   const out = await mailRepresentative(req, doc.toObject() as never, 'send_again');
   await logLegalEvent({ requestId: doc._id, type: 'sent_again', version: doc.version, byUserId: r.userId, byNameAr: r.nameAr });
   await audit(req, 'send', doc, { kind: 'send_again', delivery: out.delivery });

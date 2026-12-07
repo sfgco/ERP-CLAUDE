@@ -12,6 +12,9 @@ import { Employee } from './modules/hr/model';
 import { createEmployee } from './modules/hr/service';
 import { LegalRequest } from './modules/legal/model';
 import { createRequest } from './modules/legal/service';
+import { officerReply, startReview } from './modules/legal/states';
+import { receiveInbound } from './modules/legal/inbound';
+import { LegalInbound } from './modules/legal/model';
 
 /**
  * Legal Affairs sample data [LEG; DECISIONS §33 b; docs/LEGAL.md]. Every name, entity, subject and file here is invented
@@ -177,10 +180,46 @@ async function seedRequests(): Promise<number> {
   return n;
 }
 
+/**
+ * l2 samples [LEG §3; answer a, c]: the internal officer answers two requests («يتطلب تعديلًا» and «مكتمل») and starts
+ * the review of a third; one mail from an unknown sender waits in «ردود غير مطابقة». No representative reply is seeded:
+ * the representative's address is the owner's value, so the walk sets one and simulates the reply (docs/LEGAL.md).
+ */
+async function seedReplies(): Promise<number> {
+  if (await LegalInbound.exists({})) return 0;
+  const maha = await legalUser('maha@eayni.local');
+  if (!maha) return 0;
+  const req = await reqOf(maha);
+  const byTitle = async (title: string) => LegalRequest.findOne({ title }).select('_id').lean();
+  let n = 0;
+  const letter = await byTitle('مراجعة خطاب مطالبة مالية لعميل تجريبي');
+  if (letter) {
+    await officerReply(req, String(letter._id), { body: 'يلزم تخفيف صياغة الفقرة الثانية وذكر مدة السداد بالأيام بدل عبارة «في أقرب وقت».', attachmentIds: [], outcome: 'needs_changes' });
+    n += 1;
+  }
+  const policy = await byTitle('مراجعة مسودة لائحة العمل عن بعد');
+  if (policy) {
+    await officerReply(req, String(policy._id), { body: 'المسودة متوافقة مع نظام العمل، ولا مانع من اعتمادها بعد إضافة تعريف «مقر العمل».', attachmentIds: [], outcome: 'completed' });
+    n += 1;
+  }
+  const mou = await byTitle('استشارة حول مذكرة تفاهم مع جهة شريكة تجريبية');
+  if (mou) await startReview(req, String(mou._id));
+  await receiveInbound({
+    messageId: 'seed-unmatched-1',
+    from: 'unknown.sender@example.com',
+    subject: 'استفسار عن موعد الرد على طلبكم',
+    bodyText: 'رسالة تجريبية من عنوان غير مسجل للممثل القانوني؛ تبقى في «ردود غير مطابقة» حتى يقرر الموظف القانوني.',
+    source: 'dev_simulator',
+    simulatedByUserId: String(maha._id),
+  });
+  return n + 1;
+}
+
 export async function seedLegal(passwordFor: string | ((email: string) => string)): Promise<Record<string, number>> {
   const password = (email: string) => (typeof passwordFor === 'string' ? passwordFor : passwordFor(email));
   const depts = await ensureDepartments();
   const legalPeople = await ensurePeople(password, depts);
   const legalRequests = await seedRequests();
-  return { legalDepartments: depts.size, legalPeople, legalRequests };
+  const legalReplies = await seedReplies();
+  return { legalDepartments: depts.size, legalPeople, legalRequests, legalReplies };
 }

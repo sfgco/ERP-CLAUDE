@@ -2,6 +2,7 @@ export { LEGAL_ROLES } from './roles';
 export { legalRouter } from './routes';
 import { registerRecordAccess, registerRecordLock, registerSensitiveOwnerType } from '../../core/access/registry';
 import { canReadRequestFiles } from './access';
+import { canReadInboundFiles } from './inbound';
 
 let registered = false;
 /**
@@ -15,4 +16,8 @@ export function registerLegalModule(): void {
   registerRecordAccess('legal_request', (req, id) => canReadRequestFiles(req, id));
   registerSensitiveOwnerType('legal_request');
   registerRecordLock('legal_request', async () => true);
+  // l2 [answer c]: the files of a mail that reached the port — Legal, and the request's circle once it is attached.
+  registerRecordAccess('legal_inbound', (req, id) => canReadInboundFiles(req, id));
+  registerSensitiveOwnerType('legal_inbound');
+  registerRecordLock('legal_inbound', async () => true);
 }

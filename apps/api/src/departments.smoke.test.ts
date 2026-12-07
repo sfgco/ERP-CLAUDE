@@ -75,7 +75,8 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
     code: 'legal',
     roles: ['employee', 'department_manager'],
     // l1 [LEG; DECISIONS §33]: the requests, «البريد الصادر» and the legal manager's settings.
-    endpoints: ['/legal/meta', '/legal/requests', '/legal/outbox', '/legal/settings'],
+    // l2: «ردود غير مطابقة».
+    endpoints: ['/legal/meta', '/legal/requests', '/legal/outbox', '/legal/settings', '/legal/inbound'],
     permissions: ['legal.requests', 'legal.mail', 'legal.settings', 'legal.reports'],
   },
   {

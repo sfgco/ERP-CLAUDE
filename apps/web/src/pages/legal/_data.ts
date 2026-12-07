@@ -11,6 +11,8 @@ export interface LegalMeta {
   senderDepartmentNameAr: string | null;
   managedDepartments: { id: string; nameAr: string }[];
   devMail: boolean;
+  /** Legal only: the representative's addresses (the simulator's «From»). */
+  representatives?: string[];
   types: { code: LegalRequestType; labelAr: string }[];
   priorities: { code: LegalPriority; labelAr: string }[];
   states: { code: LegalState; labelAr: string }[];

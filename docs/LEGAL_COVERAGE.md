@@ -12,16 +12,16 @@ Skeleton written 2026-12-07 before any code. The Implementation and Test columns
 |---|---|---|---|---|
 | §1 | القانونية مطلع على هذه الاقسام | `legal_officer` / `legal_manager` implied for the members and the manager of `legal`; `apps/api/src/modules/legal/access.ts` `legalReach` (officer = everything) | legal-l1.test.ts «كل قسم فقط يظهر له خانته» | ✅ |
 | §1 | بينما كل قسم فقط يظهر له خانته | `apps/api/src/modules/legal/access.ts` `inCircle`: the requester, the managers of a sending department; 404 outside the circle; files through `canReadRequestFiles` | legal-l1.test.ts the circle per role; legal-l4.test.ts summary and search per circle | ✅ |
-| §1 | يلزم تفعيل الربط ثنائي الاتجاه مع البريد الإلكتروني (Email Integration) | out: `apps/api/src/modules/legal/mail.ts` over `core/email` (dev outbox); in: `apps/api/src/modules/legal/inbound.ts` `receiveInbound` (the port every provider calls); the real provider is an open decision (CLAUDE.md) | legal-l1.test.ts the outbox, provider sent/failed; legal-l2.test.ts the port | 🟡 l2 adds the rest |
-| §1 | حتى يتمكن الممثل القانوني من الرد من بريده مباشرة دون الحاجة إلى الدخول لمنصة ERB | | | 🔜 l2 |
-| §1 | مع انعكاس الرد داخل المنصة تلقائيًا | | | 🔜 l2 |
+| §1 | يلزم تفعيل الربط ثنائي الاتجاه مع البريد الإلكتروني (Email Integration) | out: `apps/api/src/modules/legal/mail.ts` over `core/email` (dev outbox); in: `apps/api/src/modules/legal/inbound.ts` `receiveInbound` (the port every provider calls); the real provider is an open decision (CLAUDE.md) | legal-l1.test.ts the outbox, provider sent/failed; legal-l2.test.ts the port | 🟡 built behind the mail adapter and proven with the dev outbox and the reply simulator; the real mailbox provider waits for IT to name the cooperative's email system (CLAUDE.md open decisions; DECISIONS §1) |
+| §1 | حتى يتمكن الممثل القانوني من الرد من بريده مباشرة دون الحاجة إلى الدخول لمنصة ERB | `apps/api/src/modules/legal/inbound.ts`: number + reply token in the subject or body, accepted from `legal.representativeEmails` only; the dev simulator `POST /legal/inbound/simulate` | legal-l2.test.ts matched reply, references in the body, idempotency | 🟡 built behind the mail adapter and proven with the dev outbox and the reply simulator; the real mailbox provider waits for IT to name the cooperative's email system (CLAUDE.md open decisions; DECISIONS §1) |
+| §1 | مع انعكاس الرد داخل المنصة تلقائيًا | `recordRepresentativeReply`: the message, its files, «مرسل» → «قيد المراجعة», the department told | legal-l2.test.ts matched reply | ✅ |
 | §1.1 | إتاحة إرسال الطلبات والمستندات القانونية مباشرة من منصة ERB إلى البريد الإلكتروني للممثل القانوني | `apps/api/src/modules/legal/service.ts` `createRequest` → `mailRepresentative` (number, token, fields, files); «إرسال مرة أخرى»; `apps/web/src/pages/legal/MailPages.tsx` «البريد الصادر» | legal-l1.test.ts no address → no mail; dev outbox; provider sent/failed | ✅ |
-| §1.2 | ربط البريد الإلكتروني بالمنصة بحيث يتم استقبال الردود والمرفقات تلقائيًا في البريد الإلكتروني والمنصة | | | 🔜 l2 |
-| §1.3 | ربط جميع المراسلات برقم الطلب الأصلي | one number `LEG-YYYY-#####` on the request; every mail (out and in), reply, file and version carries `requestId` and `number` | legal-l1.test.ts the number; legal-l2.test.ts matching by number and token; legal-l3.test.ts the resend keeps number and token | 🟡 l2 adds the rest |
+| §1.2 | ربط البريد الإلكتروني بالمنصة بحيث يتم استقبال الردود والمرفقات تلقائيًا في البريد الإلكتروني والمنصة | `apps/api/src/modules/legal/inbound.ts` (files claimed to `legal_inbound`, readable by Legal and, once attached, by the circle); «ردود غير مطابقة» `apps/web/src/pages/legal/InboundPages.tsx` | legal-l2.test.ts the four unmatched reasons, attach and discard | 🟡 built behind the mail adapter and proven with the dev outbox and the reply simulator; the real mailbox provider waits for IT to name the cooperative's email system (CLAUDE.md open decisions; DECISIONS §1) |
+| §1.3 | ربط جميع المراسلات برقم الطلب الأصلي | one number `LEG-YYYY-#####` on the request; every mail (out and in), reply, file and version carries `requestId` and `number` | legal-l1.test.ts the number; legal-l2.test.ts matching by number and token; legal-l3.test.ts the resend keeps number and token | ✅ |
 | §1.4 | حصر صلاحيات الإرسال والاستقبال والتعديل على إدارات الحوكمة، وتطوير الأعمال، والمالية، والموارد البشرية | `legal.senderDepartmentCodes` (governance, business_development, finance, hr); send: `requireSender`; edit and resend: `apps/api/src/modules/legal/resend.ts` `requireResender` (requester or his department manager); receive: the circle | legal-l1.test.ts who may send (Sales manager has no place); legal-l3.test.ts who edits | 🟡 l3 adds the rest |
 | §1.5 | إتاحة تعديل المستندات وإعادة إرسالها من الإدارة المعنية مباشرة | | | 🔜 l3 |
 | §1.6 | الاحتفاظ بسجل التعديلات، متضمنًا اسم الموظف وتاريخ التعديل والنسخ السابقة | | | 🔜 l3 |
-| §1.7 | إرسال إشعار تلقائي للإدارة المعنية عند استلام الرد القانوني | | | 🔜 l2 |
+| §1.7 | إرسال إشعار تلقائي للإدارة المعنية عند استلام الرد القانوني | `legal.reply.received` / `legal.request.changes_requested` / `legal.request.completed` to the requester and his department managers | legal-l2.test.ts notifications to ziad and bassam | ✅ |
 | §1.8 | أرشفة جميع الطلبات والمراسلات والمستندات القانونية مع إمكانية البحث والاسترجاع | records, mails, versions and files are never deleted (record lock); search over every version and reply (Arabic-normalised `searchText`), filters; `apps/api/src/modules/legal/reports.ts` summary and two registers; `apps/web/src/pages/legal/SummaryPages.tsx` | legal-l4.test.ts | 🟡 l4 adds the rest |
 
 ## §2 خانات إرسال الطلب القانوني
@@ -43,11 +43,11 @@ Skeleton written 2026-12-07 before any code. The Implementation and Test columns
 
 | § | الخانة — التفاصيل | Implementation | Test | Status |
 |---|---|---|---|---|
-| §3 | رقم الطلب — مرتبط بالطلب الأصلي | | | 🔜 l2 |
-| §3 | تاريخ الاستلام — تلقائي | | | 🔜 l2 |
-| §3 | الرد القانوني — الرد الوارد من الممثل القانوني | | | 🔜 l2 |
-| §3 | المرفقات — المستندات بعد المراجعة | | | 🔜 l2 |
-| §3 | حالة الطلب — مرسل – قيد المراجعة – يتطلب تعديلًا – مكتمل | `LEGAL_STATE_AR` verbatim; `apps/api/src/modules/legal/states.ts`: a reply moves «مرسل» → «قيد المراجعة»; Legal records «يتطلب تعديلًا» and «مكتمل» (needs a reply; final); a resend returns to «مرسل» | legal-l1.test.ts; legal-l2.test.ts; legal-l3.test.ts | 🟡 l2 · l3 adds the rest |
+| §3 | رقم الطلب — مرتبط بالطلب الأصلي | every reply and file sits on the original request (`requestId`, `number`) | legal-l2.test.ts | ✅ |
+| §3 | تاريخ الاستلام — تلقائي | `receivedAt` on each inbound mail; `firstReplyAt` / `lastReplyAt` on the request | legal-l2.test.ts | ✅ |
+| §3 | الرد القانوني — الرد الوارد من الممثل القانوني | the representative's reply by mail (matched or attached by Legal) and the internal officer's reply inside the platform (answer a) | legal-l2.test.ts | ✅ |
+| §3 | المرفقات — المستندات بعد المراجعة | the reply's files on the request, readable by the circle, locked | legal-l2.test.ts | ✅ |
+| §3 | حالة الطلب — مرسل – قيد المراجعة – يتطلب تعديلًا – مكتمل | `LEGAL_STATE_AR` verbatim; `apps/api/src/modules/legal/states.ts`: a reply moves «مرسل» → «قيد المراجعة»; Legal records «يتطلب تعديلًا» and «مكتمل» (needs a reply; final); a resend returns to «مرسل» | legal-l1.test.ts; legal-l2.test.ts; legal-l3.test.ts | 🟡 l3 adds the rest |
 | §3 | التعديلات — إجراء التعديلات المطلوبة | | | 🔜 l3 |
 | §3 | إعادة الإرسال — إرسال النسخة المعدلة | | | 🔜 l3 |
 | §3 | سجل التعديلات — حفظ جميع النسخ السابقة | | | 🔜 l3 |
@@ -56,7 +56,7 @@ Skeleton written 2026-12-07 before any code. The Implementation and Test columns
 
 | Answer | What | Implementation | Test | Status |
 |---|---|---|---|---|
-| a | الموظف القانوني الداخلي بحساب يرى طلبات الإدارات الأربع ويعمل ويرد داخل المنصة، والممثل القانوني الخارجي يستقبل بالبريد ويرد من بريده دون دخول | internal officer (`legal_officer`) works inside the platform; external representative by mail only | legal-l1.test.ts; legal-l2.test.ts | 🟡 l2 adds the rest |
+| a | الموظف القانوني الداخلي بحساب يرى طلبات الإدارات الأربع ويعمل ويرد داخل المنصة، والممثل القانوني الخارجي يستقبل بالبريد ويرد من بريده دون دخول | internal officer (`legal_officer`) works inside the platform; external representative by mail only | legal-l1.test.ts; legal-l2.test.ts | ✅ |
 | b | «الحوكمة» و«تطوير الأعمال» إدارتان مستقلتان، مضافتان في بيانات العرض فقط | `seedLegal.ts`: «الحوكمة» and «تطوير الأعمال» in the demo seed only | seed run | ✅ |
-| c | الربط عبر محوّل: صادر من منفذ البريد مع صندوق صادر للتطوير، وارد عبر منفذ استقبال مع محاكي رد، المطابقة برقم الطلب ورمز الرد، القبول من عناوين الممثل المعدّة فقط، «ردود غير مطابقة» للموظف القانوني | `mail.ts` (out), `inbound.ts` (in, simulator, «ردود غير مطابقة»), matching by number + token, representative addresses only | legal-l1.test.ts; legal-l2.test.ts | 🟡 l2 adds the rest |
+| c | الربط عبر محوّل: صادر من منفذ البريد مع صندوق صادر للتطوير، وارد عبر منفذ استقبال مع محاكي رد، المطابقة برقم الطلب ورمز الرد، القبول من عناوين الممثل المعدّة فقط، «ردود غير مطابقة» للموظف القانوني | `mail.ts` (out), `inbound.ts` (in, simulator, «ردود غير مطابقة»), matching by number + token, representative addresses only | legal-l1.test.ts; legal-l2.test.ts | ✅ |
 | d | الإدارة التنفيذية لا ترى الطلبات القانونية؛ القانونية والإدارة المرسلة فقط، وكل إدارة خانتها | the executive and the system admin have no place: 403 with the reason on every Legal page, request and file | legal-l1.test.ts; legal-l4.test.ts | ✅ |

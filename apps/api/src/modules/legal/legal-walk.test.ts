@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { english, legalApi as api, legalSetup, messagesOf, sendLegal, type LegalFx } from '../../test/legalFixtures';
+import { receiveInbound } from './inbound';
 import { legalRouter } from './routes';
 
 /**
@@ -26,9 +27,10 @@ describe('LEG walk — a missing field answers in Arabic [DECISIONS §33]', () =
   it('every Legal write sent an empty body answers in Arabic, never 500, and the headline is the first field\'s message', async () => {
     const fx = await legalSetup();
     const req = await sendLegal(fx.t.ziad);
-    const pathOf = (p: string) => p.replace(':key', 'legal.representativeEmails').replace(':id', req._id);
+    const mail = await receiveInbound({ messageId: 'walk-1', from: 'someone@example.com', subject: 'رسالة', bodyText: 'نص', source: 'provider' });
+    const pathOf = (p: string) => p.replace(':key', 'legal.representativeEmails').replace(':id', p.startsWith('/inbound') ? String(mail.inbound._id) : req._id);
     const writes = legalWrites();
-    expect(writes.length).toBeGreaterThanOrEqual(3);
+    expect(writes.length).toBeGreaterThanOrEqual(9);
     const offenders: string[] = [];
     let refused = 0;
     for (const w of writes) {
@@ -43,7 +45,7 @@ describe('LEG walk — a missing field answers in Arabic [DECISIONS §33]', () =
       }
     }
     expect(offenders).toEqual([]);
-    expect(refused).toBeGreaterThanOrEqual(2);
+    expect(refused).toBeGreaterThanOrEqual(6);
   });
 
   it('wrong types and wrong values answer in Arabic too: settings, filters and the request form', async () => {
