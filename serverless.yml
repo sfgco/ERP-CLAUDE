@@ -1,9 +1,10 @@
 # Deployment pipeline — see docs/DEPLOY.md. Deployed to `staging` by the `deploy-staging` job of
 # .github/workflows/ci.yml after `check` passes (scripts/first-deploy.sh), or by hand with the same script. Never
 # deploy `prod` from a laptop (CLAUDE.md). Requires: the SSM parameters under /eayni/<stage>/ listed in
-# docs/DEPLOY.md and a Serverless Framework access key for the `eayni` org (SERVERLESS_ACCESS_KEY).
+# docs/DEPLOY.md and a Serverless Framework access key for the `saudjq12` org (SERVERLESS_ACCESS_KEY).
 # Open items remain in docs/DECISIONS.md §1 (data residency, SES).
-org: eayni
+# The owner's own Serverless Framework org (DECISIONS §1 status 2026-12-07); the access key in GitHub belongs to it.
+org: saudjq12
 # "app" enables Serverless Framework Dashboard features and sharing them with other Services.
 app: eayni-backend
 # Stack, buckets and function names derive from this: eayni-system-<stage>, eayni-system-<stage>-files/-web.
@@ -23,7 +24,7 @@ custom:
 provider:
   name: aws
   runtime: nodejs22.x
-  region: ${opt:region, 'me-south-1'}
+  region: ${opt:region, 'eu-north-1'}
   stage: ${opt:stage, 'staging'}
   memorySize: 1024
   timeout: 29

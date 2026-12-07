@@ -48,7 +48,7 @@ jobs:
       id-token: write
     env:
       STAGE: staging
-      AWS_REGION: ${{ vars.AWS_REGION || 'me-south-1' }}
+      AWS_REGION: ${{ vars.AWS_REGION || 'eu-north-1' }}
       SERVERLESS_ACCESS_KEY: ${{ secrets.SERVERLESS_ACCESS_KEY }}
     steps:
       - uses: actions/checkout@v4

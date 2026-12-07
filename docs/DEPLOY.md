@@ -1,6 +1,6 @@
 # Deployment notes
 
-The stack in `serverless.yml` (service `eayni-system`, Serverless Framework v4, org `eayni`) is deployed to **staging**
+The stack in `serverless.yml` (service `eayni-system`, Serverless Framework v4, org `saudjq12`) is deployed to **staging**
 by the `deploy-staging` job of `.github/workflows/ci.yml` after the `check` job passes on a push to `main` (or to
 `infra-deploy`, the branch that prepared the first deploy), or by hand with the same script. Never deploy to `prod`
 from a workflow or a laptop. Hosting choices and the open items are in **DECISIONS §1** (status 2026-12-07).
@@ -21,26 +21,37 @@ Repository **variables** (Settings → Secrets and variables → Actions → Var
 |---|---|
 | `STAGING_DEPLOY` | `on` to enable the deploy job; anything else (or absent) skips it |
 | `AWS_DEPLOY_ROLE_ARN` | the `RoleArn` output of the stack created from `infra/aws/github-deploy-role.yml` (below) |
-| `AWS_REGION` | *optional* — deployment region; default `me-south-1` (the default in `serverless.yml` and `scripts/stage-env.sh`) |
+| `AWS_REGION` | deployment region, `eu-north-1` (also the default in `serverless.yml`, `ci.yml` and `scripts/stage-env.sh`) |
 
 Repository **secrets** (Settings → Secrets and variables → Actions → Secrets):
 
 | Secret | Value |
 |---|---|
-| `SERVERLESS_ACCESS_KEY` | Serverless Framework Dashboard access key for the `eayni` org (app `eayni-backend`): app.serverless.com → Org → Access keys |
+| `SERVERLESS_ACCESS_KEY` | Serverless Framework Dashboard access key for the owner's org `saudjq12` (app `eayni-backend`): app.serverless.com → Settings → Access Keys |
 | `STAGING_MONGODB_URI` | Atlas connection string of the staging database (`mongodb+srv://…/eayni_staging?…`); the job writes it to SSM `/eayni/staging/mongodb-uri`. It can be removed after the first deploy; SSM keeps the value |
 
 ## AWS setup (once per account)
 
-1. **Enable the region.** `me-south-1` (Bahrain) is an *opt-in* region: an account administrator enables it under
-   Account → AWS Regions before anything can be created or called there. Until then its endpoints do not answer.
-2. **Create the deploy role.** CloudFormation → Create stack → upload `infra/aws/github-deploy-role.yml` (any region;
-   IAM is global). Keep `CreateOidcProvider = true` unless IAM → Identity providers already lists
+Staging runs in the owner's own AWS account (DECISIONS §1, status 2026-12-07). It was opened with the new AWS sign-up
+experience on the **Free plan**, which places every project in **one Region — `eu-north-1` (Stockholm)** — and does
+not offer other Regions (Bahrain, and the Saudi Arabia Region when it opens) until the account is upgraded to a Paid
+plan with "advanced features" activated, which cannot be undone. The Free plan ends after six months or when its
+credits run out; upgrade before then if staging must keep running.
+
+1. **Create the deploy role.** In AWS CloudShell (region `eu-north-1`):
+
+   ```bash
+   curl -fsSLO https://raw.githubusercontent.com/sfgco/ERP-CLAUDE/infra-deploy/infra/aws/github-deploy-role.yml
+   aws cloudformation deploy --template-file github-deploy-role.yml --stack-name eayni-github-deploy --capabilities CAPABILITY_NAMED_IAM
+   aws cloudformation describe-stacks --stack-name eayni-github-deploy --query "Stacks[0].Outputs[?OutputKey=='RoleArn'].OutputValue" --output text
+   ```
+
+   Pass `--parameter-overrides CreateOidcProvider=false` when IAM → Identity providers already lists
    `token.actions.githubusercontent.com`. The role trusts only pushes to `main` and `infra-deploy` of this repository
-   and may touch only resources named `eayni-system-*` (plus the framework's deployment bucket and `/eayni/*`,
-   `/serverless-framework/*` parameters).
-3. Copy the stack output `RoleArn` into the variable `AWS_DEPLOY_ROLE_ARN`, add the two secrets, set
-   `STAGING_DEPLOY = on`, then push (or re-run the last `CI` run on `main`).
+   and may touch only resources named `eayni-system-*` (plus the framework's deployment bucket and the `/eayni/*`,
+   `/serverless-framework/*` parameters). Done on 2026-12-07.
+2. Copy the printed role ARN into the variable `AWS_DEPLOY_ROLE_ARN`, set `AWS_REGION = eu-north-1`, add the two
+   secrets, set `STAGING_DEPLOY = on`, then push (or re-run the last `CI` run on `main`).
 
 ## Topology
 
@@ -149,8 +160,9 @@ the GitHub job) and writes `app-url`.
 ### Custom domain (DECISIONS §1 item 3)
 
 Without `web-domain` the app is served from `https://<id>.cloudfront.net` (staging starts there). To serve it from a
-host under `eayni.info` (the company AWS account holds the `eayni.info` hosted zone and an issued `*.eayni.info`
-certificate in us-east-1 — read their ids in the console; they are not written in this public repository):
+host under `eayni.info` (the `eayni.info` hosted zone and a `*.eayni.info` certificate in us-east-1 are in another AWS
+account; the staging account first needs DNS for the host and its own certificate — not possible on a Free-plan
+project, whose resources stay in `eu-north-1`):
 
 ```bash
 P=/eayni/staging
@@ -189,9 +201,11 @@ system admin already exists, and writes an audit row.
 
 ### MongoDB Atlas location and network access
 
-The staging database is an Atlas cluster in **Dammam (GCP `me-central2`)**, so stored data stays in the Kingdom while
-the Lambdas run in Bahrain (DECISIONS §1, status 2026-12-07); the database user has `readWrite` on `eayni_staging`
-only.
+The staging database is the free Atlas cluster `eayni-staging` (M0) in project `eayni-staging`, on AWS `eu-north-1`
+beside the Lambdas (DECISIONS §1, status 2026-12-07). Staging holds demo data only (`seedStagingDemo`), never the
+cooperative's real records. The database user `eayni-app` is the application's own user; its connection string reaches
+SSM through the GitHub secret `STAGING_MONGODB_URI`. Production moves to a dedicated tier (backups need M10 or above —
+"Backups" below) in the data-residency Region decided before go-live.
 
 The Lambdas run outside a VPC, so their source addresses are not fixed. **Staging** uses an Atlas IP access list
 of `0.0.0.0/0` with a dedicated database user (long random password, `readWrite` on the application database
@@ -241,13 +255,13 @@ The GitHub job runs `scripts/first-deploy.sh staging`, which does these steps. A
 region from `AWS_REGION`), so they follow a rename of `service:` in `serverless.yml` from one place.
 
 ```bash
-export AWS_REGION=me-south-1              # the deployment region (vars.AWS_REGION in GitHub)
+export AWS_REGION=eu-north-1              # the deployment region (vars.AWS_REGION in GitHub)
 pnpm dlx serverless deploy --stage staging --region "$AWS_REGION"
 scripts/deploy-web.sh staging          # build, upload with the right cache headers, invalidate index.html
 scripts/smoke-staging.sh https://<web url> https://<id>.execute-api.<region>.amazonaws.com you@eayni.local
 ```
 
-Serverless v4 needs the `eayni` org on the account you are logged in with (`pnpm dlx serverless login`) or
+Serverless v4 needs the `saudjq12` org on the account you are logged in with (`pnpm dlx serverless login`) or
 `SERVERLESS_ACCESS_KEY` in the environment; otherwise it stops with "You are not a member of the Org".
 
 ### Lambda bundle

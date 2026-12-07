@@ -25,24 +25,27 @@ Last updated: 2026-12-02 (Finance phase 1 plan approved — §29; Operations O1�
 | 11 | PDF renderer function (headless Chromium in its own Lambda) | certificates, letters, PDF exports — HTML output works meanwhile [HR §3.5, EP §14.3] |
 | 12 | Serverless Framework v4 license/account for `pnpm dlx serverless deploy` | deploy pipeline |
 
-**Status 2026-12-07 — staging hosting (owner: «ارفع انت وشف الافضل طريقه», so these are Claude's choices on his
-instruction and stay «مؤقت حتى اعتماد المالك»; branch `infra-deploy` carries Ahmed Khaled's `deploy-aws` work of
+**Status 2026-12-07 — staging hosting (owner: «ارفع انت وشف الافضل طريقه», then «ابي كل شي من حسابي انا» and
+«ستوكهولم مجاناً»; these stay «مؤقت حتى اعتماد المالك»; branch `infra-deploy` carries Ahmed Khaled's `deploy-aws` work of
 2026-11-19 forward on current `main` with pnpm — `deploy-aws` itself stays untouched):**
-- **Item 1 — account:** the cooperative's company AWS account (the one prepared on `deploy-aws`, which holds the
-  `eayni.info` hosted zone and a `*.eayni.info` certificate in us-east-1), not a personal Free-plan account (a Free
-  plan ends after six months and does not offer every service). Its identifiers are not written in this public repo.
-- **Item 1 — region and data residency:** the application runs in `me-south-1` (Bahrain) until the AWS region in
-  Saudi Arabia opens (announced for December 2026), then moves there. Bahrain is an opt-in region and must be enabled
-  in the account first (the likely reason it did not answer on 2026-11-19). The database is MongoDB Atlas in Dammam
-  (GCP `me-central2`), so stored data stays in the Kingdom from day one (docs/DEPLOY.md).
-- **Item 2 — database:** a separate Atlas project and cluster for staging (tier and monthly cost approved by the owner
-  before it is created); the connection string reaches SSM through the GitHub secret `STAGING_MONGODB_URI`.
+- **Item 1 — account:** the owner's own AWS account, not the account used on `deploy-aws`. It is on the AWS **Free
+  plan** (new sign-up experience): one Region per project, `eu-north-1` (Stockholm); the plan ends after six months or
+  when its credits run out. Its identifiers are not written in this public repository.
+- **Item 1 — region and data residency:** staging runs in `eu-north-1` with demo data only. Bahrain or the AWS Region
+  in Saudi Arabia (announced for December 2026) needs a Paid plan with advanced features activated — irreversible,
+  removes spend limits — so it is decided by the owner before production data goes anywhere.
+- **Item 2 — database:** MongoDB Atlas free cluster `eayni-staging` (M0, AWS `eu-north-1`) in project `eayni-staging`
+  of the owner's Atlas organization; user `eayni-app`; IP access list `0.0.0.0/0` because Lambda has no fixed address
+  (staging only). The connection string reaches SSM through the GitHub secret `STAGING_MONGODB_URI`.
 - **Item 10 — secrets:** `app-secret` and `origin-secret` are generated inside SSM by `scripts/ensure-secrets.sh`;
-  nobody copies them. GitHub holds no AWS keys: the `deploy-staging` job in `ci.yml` assumes the role from
-  `infra/aws/github-deploy-role.yml` with GitHub's OIDC token, only for pushes to `main` and `infra-deploy`.
-- **Serverless:** org `eayni`, app `eayni-backend`, service `eayni-system`. Still open: item 12 — the
-  `SERVERLESS_ACCESS_KEY` repository secret; item 3 — staging starts on the CloudFront domain, a host under
-  `eayni.info` follows (docs/DEPLOY.md "Custom domain"); item 4 — SES.
+  nobody copies them. GitHub holds no AWS keys: the `deploy-staging` job in `ci.yml` assumes the role
+  `eayni-github-deploy-staging` (stack `eayni-github-deploy`, from `infra/aws/github-deploy-role.yml`) with GitHub's
+  OIDC token, only for pushes to `main` and `infra-deploy`.
+- **Item 12 — Serverless:** the owner's org `saudjq12`, app `eayni-backend`, service `eayni-system`; access key in the
+  secret `SERVERLESS_ACCESS_KEY`. Still open: item 3 — staging uses the CloudFront domain (a host under `eayni.info`
+  needs DNS and a certificate this account cannot hold on the Free plan); item 4 — SES.
+- The older repository secrets and variables (`AWS_ACCESS_KEY_ID`, `MONGODB_URI`, `SES_FROM`, …) belong to the
+  `deploy-aws` setup; the new job does not read them.
 
 ## 2. Login and identity [EP §3, HR §6]
 - **Username = work email.** The employee number is shown in the profile but is not a login identifier. [EP §3.2, EP §7]

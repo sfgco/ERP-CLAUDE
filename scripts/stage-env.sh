@@ -4,7 +4,7 @@
 # with AWS_REGION (the GitHub workflow passes vars.AWS_REGION).
 SERVICE="eayni-system"
 STAGE="${1:-staging}"
-REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-me-south-1}}"
+REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-eu-north-1}}"
 STACK="${SERVICE}-${STAGE}"
 WEB_BUCKET="${SERVICE}-${STAGE}-web"
 SSM_PREFIX="/eayni/${STAGE}"
