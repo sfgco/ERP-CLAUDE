@@ -1,7 +1,46 @@
-# Deployment notes (written, not run — DECISIONS §1)
+# Deployment notes
 
-Nothing is deployed yet. This file records how the stack in `serverless.yml` is meant to run once the
-owner clears **DECISIONS §1 "Pending before staging"**. Never deploy to `prod` from a laptop.
+The stack in `serverless.yml` (service `eayni-system`, Serverless Framework v4, org `eayni`) is deployed to **staging**
+by the `deploy-staging` job of `.github/workflows/ci.yml` after the `check` job passes on a push to `main` (or to
+`infra-deploy`, the branch that prepared the first deploy), or by hand with the same script. Never deploy to `prod`
+from a workflow or a laptop. Hosting choices and the open items are in **DECISIONS §1** (status 2026-12-07).
+
+## GitHub Actions
+
+| Job | Runs when | Does |
+|---|---|---|
+| `check` | every push to `main` and the department/`infra-*` branches, every PR | `pnpm install --frozen-lockfile`, lint, typecheck, tests, web build |
+| `deploy-staging` | after `check`, on a **push** to `main` or `infra-deploy`, only when the variable `STAGING_DEPLOY` is `on` | signs in to AWS with GitHub's OIDC token → copies `STAGING_MONGODB_URI` to SSM when set → `scripts/first-deploy.sh staging` (generates missing secrets, `serverless deploy`, web upload, smoke checks (a)–(c)) |
+
+Until `STAGING_DEPLOY` is `on` the deploy job is **skipped**, so CI stays green while the AWS side is being prepared.
+Deploys never run in parallel (`concurrency: deploy-staging`). **No AWS access keys are stored in GitHub.**
+
+Repository **variables** (Settings → Secrets and variables → Actions → Variables):
+
+| Variable | Value |
+|---|---|
+| `STAGING_DEPLOY` | `on` to enable the deploy job; anything else (or absent) skips it |
+| `AWS_DEPLOY_ROLE_ARN` | the `RoleArn` output of the stack created from `infra/aws/github-deploy-role.yml` (below) |
+| `AWS_REGION` | *optional* — deployment region; default `me-south-1` (the default in `serverless.yml` and `scripts/stage-env.sh`) |
+
+Repository **secrets** (Settings → Secrets and variables → Actions → Secrets):
+
+| Secret | Value |
+|---|---|
+| `SERVERLESS_ACCESS_KEY` | Serverless Framework Dashboard access key for the `eayni` org (app `eayni-backend`): app.serverless.com → Org → Access keys |
+| `STAGING_MONGODB_URI` | Atlas connection string of the staging database (`mongodb+srv://…/eayni_staging?…`); the job writes it to SSM `/eayni/staging/mongodb-uri`. It can be removed after the first deploy; SSM keeps the value |
+
+## AWS setup (once per account)
+
+1. **Enable the region.** `me-south-1` (Bahrain) is an *opt-in* region: an account administrator enables it under
+   Account → AWS Regions before anything can be created or called there. Until then its endpoints do not answer.
+2. **Create the deploy role.** CloudFormation → Create stack → upload `infra/aws/github-deploy-role.yml` (any region;
+   IAM is global). Keep `CreateOidcProvider = true` unless IAM → Identity providers already lists
+   `token.actions.githubusercontent.com`. The role trusts only pushes to `main` and `infra-deploy` of this repository
+   and may touch only resources named `eayni-system-*` (plus the framework's deployment bucket and `/eayni/*`,
+   `/serverless-framework/*` parameters).
+3. Copy the stack output `RoleArn` into the variable `AWS_DEPLOY_ROLE_ARN`, add the two secrets, set
+   `STAGING_DEPLOY = on`, then push (or re-run the last `CI` run on `main`).
 
 ## Topology
 
@@ -53,21 +92,19 @@ Login rate limits, the login log, sessions and audit rows all use this address.
 
 ### Origin secret: create and rotate
 
-Generate the secret once per stage (at least 32 random characters) and store it before the first deploy:
-
-```bash
-aws ssm put-parameter --name /eayni/staging/origin-secret --type SecureString --value "$(openssl rand -base64 48)"
-aws ssm put-parameter --name /eayni/staging/origin-secret-previous --type SecureString --value ""   # empty = none
-```
+`scripts/ensure-secrets.sh <stage>` (run by `first-deploy.sh`) generates `origin-secret` and `app-secret` with
+`openssl rand -base64 48` when they are missing, writes them straight to SSM as SecureString and never prints them; it
+never overwrites an existing value. `origin-secret-previous` exists **only during a rotation** (SSM cannot hold an
+empty value; `serverless.yml` treats a missing parameter as empty).
 
 The API accepts `ORIGIN_SECRET` **and** `ORIGIN_SECRET_PREVIOUS`, so a rotation never produces 403s while
 CloudFront propagates the new header:
 
 1. `origin-secret-previous` ← current value; `origin-secret` ← new value.
-2. `pnpm dlx serverless deploy --stage staging` (Lambda now accepts both; CloudFront starts sending the new one;
+2. `pnpm dlx serverless deploy --stage staging --region "$AWS_REGION"` (Lambda now accepts both; CloudFront starts sending the new one;
    propagation takes several minutes).
 3. Wait until `aws cloudfront get-distribution --id <id>` shows `Status: Deployed`, then run the smoke check.
-4. `origin-secret-previous` ← `""` and deploy again. Old value is now refused.
+4. Delete `origin-secret-previous` and deploy again. Old value is now refused.
 
 ## Web upload: cache headers (follow-up 3)
 
@@ -94,31 +131,55 @@ Use an account without an authenticator for (d) (the script logs out at the end)
 
 ## SSM parameters to create before the first deploy
 
-All under `/eayni/<stage>/`. `first-deploy.sh` checks the first three and creates the last two when missing.
+All under `/eayni/<stage>/` **in the deployment region**. `first-deploy.sh` generates `app-secret` and
+`origin-secret` when missing (`ensure-secrets.sh`), requires `mongodb-uri` (from the secret `STAGING_MONGODB_URI` in
+the GitHub job) and writes `app-url`.
 
 | Parameter | Type | Value |
 |---|---|---|
 | `mongodb-uri` | SecureString | Atlas connection string (`mongodb+srv://…`), database user with readWrite on the app database only |
-| `app-secret` | SecureString | ≥ 32 random chars: `openssl rand -base64 48`; rotation uses `APP_SECRET_PREVIOUS` |
-| `origin-secret` | SecureString | ≥ 32 random chars; CloudFront → API header |
-| `origin-secret-previous` | SecureString | `""` unless rotating |
-| `app-url` | String | `https://<distribution domain>`; placeholder on the very first deploy (see below) |
+| `app-secret` | SecureString | generated by `ensure-secrets.sh` (≥ 32 random chars), never overwritten; rotation uses `APP_SECRET_PREVIOUS` |
+| `origin-secret` | SecureString | generated by `ensure-secrets.sh`; CloudFront → API header |
+| `origin-secret-previous` | SecureString | absent unless rotating |
+| `app-url` | String | the stack output `WebUrl`: `https://<web-domain>` when a custom domain is set, else `https://<distribution domain>`; placeholder on the very first deploy (see below) |
+| `web-domain` | String | *optional* — custom host name for the web + API distribution, e.g. `system.eayni.info` |
+| `web-certificate-arn` | String | *optional, required with `web-domain`* — ACM certificate **in us-east-1** covering the host name |
+| `hosted-zone-id` | String | *optional* — Route 53 hosted zone id; when set the stack writes the A/AAAA alias records for `web-domain` |
+
+### Custom domain (DECISIONS §1 item 3)
+
+Without `web-domain` the app is served from `https://<id>.cloudfront.net` (staging starts there). To serve it from a
+host under `eayni.info` (the company AWS account holds the `eayni.info` hosted zone and an issued `*.eayni.info`
+certificate in us-east-1 — read their ids in the console; they are not written in this public repository):
+
+```bash
+P=/eayni/staging
+aws ssm put-parameter --name $P/web-domain --type String --value <host>.eayni.info
+aws ssm put-parameter --name $P/web-certificate-arn --type String --value <arn of the *.eayni.info certificate, us-east-1>
+aws ssm put-parameter --name $P/hosted-zone-id --type String --value <eayni.info hosted zone id>
+aws ssm put-parameter --name $P/app-url --type String --value https://<host>.eayni.info --overwrite
+```
+
+Then deploy. The distribution gets the alias and certificate, Route 53 gets the alias records, and the API's cookie
+and CORS origin follow `app-url`. Remove the three parameters (and reset `app-url`) to go back to the CloudFront domain.
 
 ## First deploy order (staging readiness item 2)
 
 `APP_URL` is read from SSM **at deploy time**, but the CloudFront domain exists only after the first deploy.
-`scripts/first-deploy.sh <stage> [email]` resolves that:
+`scripts/first-deploy.sh <stage> [email]` resolves that; it is safe to re-run, and the GitHub job runs it on every
+staging deploy (by hand: set `AWS_REGION` to the deployment region first):
 
-1. verifies the SSM parameters above, writes `https://placeholder.invalid` to `app-url` when it is missing;
-2. `pnpm dlx serverless deploy --stage <stage>`;
-3. reads `WebDistributionDomain` and `HttpApiUrl` from the stack outputs;
-4. writes `https://<domain>` to `app-url` and **redeploys** (CORS, cookie origin, files-bucket CORS now point at it);
+1. generates the missing secrets (`ensure-secrets.sh`), verifies the SSM parameters above, writes
+   `https://placeholder.invalid` to `app-url` when it is missing;
+2. `pnpm dlx serverless deploy --stage <stage> --region <region>`;
+3. reads `WebUrl` and `HttpApiUrl` from the stack outputs;
+4. writes `WebUrl` to `app-url` and **redeploys** (CORS, cookie origin, files-bucket CORS now point at it);
 5. `scripts/deploy-web.sh <stage>` then `scripts/smoke-staging.sh …`.
 
 Then create the first admin (item 1):
 
 ```bash
-pnpm dlx serverless invoke -f bootstrap --stage staging --data '{"adminEmail":"you@eayni.local"}'
+pnpm dlx serverless invoke -f bootstrap --stage staging --region "$AWS_REGION" --data '{"adminEmail":"you@eayni.local"}'
 ```
 
 It creates the ten official departments (DECISIONS §3; idempotent, no sample branches, sites, positions or
@@ -126,7 +187,11 @@ people), and one `system_admin` with a random temporary password **printed once 
 first login forces a password change and the authenticator enrolment (DECISIONS §2). It refuses when an active
 system admin already exists, and writes an audit row.
 
-### MongoDB Atlas network access
+### MongoDB Atlas location and network access
+
+The staging database is an Atlas cluster in **Dammam (GCP `me-central2`)**, so stored data stays in the Kingdom while
+the Lambdas run in Bahrain (DECISIONS §1, status 2026-12-07); the database user has `readWrite` on `eayni_staging`
+only.
 
 The Lambdas run outside a VPC, so their source addresses are not fixed. **Staging** uses an Atlas IP access list
 of `0.0.0.0/0` with a dedicated database user (long random password, `readWrite` on the application database
@@ -168,15 +233,30 @@ Prune stops and deletes nothing when `_deploy/files.txt` is missing (a bucket la
 | `/eayni/<stage>/app-secret` | API — root secret for field encryption and signing (rotate with `APP_SECRET_PREVIOUS`) |
 | `/eayni/<stage>/app-url` | API — CORS origin and cookie domain; files bucket CORS |
 | `/eayni/<stage>/origin-secret` | CloudFront origin header + API check (above) |
-| `/eayni/<stage>/origin-secret-previous` | accepted during a rotation; empty otherwise |
+| `/eayni/<stage>/origin-secret-previous` | accepted during a rotation; absent otherwise |
 
-## Deploy steps (staging)
+## Deploy steps (staging, by hand)
+
+The GitHub job runs `scripts/first-deploy.sh staging`, which does these steps. All scripts source `scripts/stage-env.sh` (service name, stack name, bucket,
+region from `AWS_REGION`), so they follow a rename of `service:` in `serverless.yml` from one place.
 
 ```bash
-pnpm dlx serverless deploy --stage staging
+export AWS_REGION=me-south-1              # the deployment region (vars.AWS_REGION in GitHub)
+pnpm dlx serverless deploy --stage staging --region "$AWS_REGION"
 scripts/deploy-web.sh staging          # build, upload with the right cache headers, invalidate index.html
-scripts/smoke-staging.sh https://<distribution> https://<id>.execute-api.<region>.amazonaws.com you@eayni.local
+scripts/smoke-staging.sh https://<web url> https://<id>.execute-api.<region>.amazonaws.com you@eayni.local
 ```
+
+Serverless v4 needs the `eayni` org on the account you are logged in with (`pnpm dlx serverless login`) or
+`SERVERLESS_ACCESS_KEY` in the environment; otherwise it stops with "You are not a member of the Org".
+
+### Lambda bundle
+
+`build.esbuild` bundles each handler with esbuild as **ESM emitted as `.mjs`** (`outExtension`). `apps/api` is
+`"type": "module"`, but the `package.json` the bundler ships next to the handler is generated from the root one, which
+is not, so a `.js` bundle would be loaded as CommonJS and fail on its first `import`. Handler paths in
+`serverless.yml` keep the `.handler` form; Lambda resolves the extension. Check a build locally with
+`pnpm dlx serverless package --stage staging` and `unzip -Z1 .serverless/<function>.zip`.
 
 Scheduled jobs: every 5 minutes (`cadence: frequent`) and daily at 06:00 Asia/Riyadh (`cadence: daily`),
 see DECISIONS §19.

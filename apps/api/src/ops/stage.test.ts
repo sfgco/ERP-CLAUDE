@@ -157,7 +157,11 @@ describe('staging readiness 2/4/5 — scripts and config', () => {
       expect(statSync(root + f).mode & 0o111, `${f} executable`).not.toBe(0);
     const first = readFileSync(root + 'scripts/first-deploy.sh', 'utf8');
     expect(first).toContain('placeholder');
-    expect(first).toContain('WebDistributionDomain');
+    // the web URL is the stack output WebUrl (custom domain or CloudFront domain); HttpApiUrl is emitted by the
+    // framework for httpApi events, so serverless.yml must not declare it again (CloudFormation rejects the merge)
+    expect(first).toContain('stack_output WebUrl');
+    expect(first).toContain('stack_output HttpApiUrl');
+    expect(first).toContain('ensure-secrets.sh');
     expect(first).toContain('deploy-web.sh');
     expect(first).toContain('smoke-staging.sh');
     expect((first.match(/serverless deploy/g) ?? []).length).toBeGreaterThanOrEqual(2);
@@ -171,13 +175,15 @@ describe('staging readiness 2/4/5 — scripts and config', () => {
     expect(smoke).toContain('session ip');
     const yml = readFileSync(root + 'serverless.yml', 'utf8');
     for (const must of [
-      'HttpApiUrl:',
+      'WebUrl:',
       'bootstrap:',
       'seedStagingDemo:',
       'purgeDemo:',
       'handlers/bootstrap.handler',
     ])
       expect(yml).toContain(must);
+    expect(yml).not.toMatch(/^\s{4}HttpApiUrl:/m);
+    expect(statSync(root + 'scripts/ensure-secrets.sh').mode & 0o111, 'ensure-secrets.sh executable').not.toBe(0);
     expect(readFileSync(root + 'apps/web/src/main.tsx', 'utf8')).toContain("'vite:preloadError'");
     expect(makeDepartment).toBeTruthy();
     expect(loginAs).toBeTruthy();

@@ -25,6 +25,25 @@ Last updated: 2026-12-02 (Finance phase 1 plan approved — §29; Operations O1�
 | 11 | PDF renderer function (headless Chromium in its own Lambda) | certificates, letters, PDF exports — HTML output works meanwhile [HR §3.5, EP §14.3] |
 | 12 | Serverless Framework v4 license/account for `pnpm dlx serverless deploy` | deploy pipeline |
 
+**Status 2026-12-07 — staging hosting (owner: «ارفع انت وشف الافضل طريقه», so these are Claude's choices on his
+instruction and stay «مؤقت حتى اعتماد المالك»; branch `infra-deploy` carries Ahmed Khaled's `deploy-aws` work of
+2026-11-19 forward on current `main` with pnpm — `deploy-aws` itself stays untouched):**
+- **Item 1 — account:** the cooperative's company AWS account (the one prepared on `deploy-aws`, which holds the
+  `eayni.info` hosted zone and a `*.eayni.info` certificate in us-east-1), not a personal Free-plan account (a Free
+  plan ends after six months and does not offer every service). Its identifiers are not written in this public repo.
+- **Item 1 — region and data residency:** the application runs in `me-south-1` (Bahrain) until the AWS region in
+  Saudi Arabia opens (announced for December 2026), then moves there. Bahrain is an opt-in region and must be enabled
+  in the account first (the likely reason it did not answer on 2026-11-19). The database is MongoDB Atlas in Dammam
+  (GCP `me-central2`), so stored data stays in the Kingdom from day one (docs/DEPLOY.md).
+- **Item 2 — database:** a separate Atlas project and cluster for staging (tier and monthly cost approved by the owner
+  before it is created); the connection string reaches SSM through the GitHub secret `STAGING_MONGODB_URI`.
+- **Item 10 — secrets:** `app-secret` and `origin-secret` are generated inside SSM by `scripts/ensure-secrets.sh`;
+  nobody copies them. GitHub holds no AWS keys: the `deploy-staging` job in `ci.yml` assumes the role from
+  `infra/aws/github-deploy-role.yml` with GitHub's OIDC token, only for pushes to `main` and `infra-deploy`.
+- **Serverless:** org `eayni`, app `eayni-backend`, service `eayni-system`. Still open: item 12 — the
+  `SERVERLESS_ACCESS_KEY` repository secret; item 3 — staging starts on the CloudFront domain, a host under
+  `eayni.info` follows (docs/DEPLOY.md "Custom domain"); item 4 — SES.
+
 ## 2. Login and identity [EP §3, HR §6]
 - **Username = work email.** The employee number is shown in the profile but is not a login identifier. [EP §3.2, EP §7]
 - **Email + password now.** SSO is not decided; the auth layer keeps an adapter seam so an SSO provider can be added without touching the rest.

@@ -28,7 +28,59 @@ jobs:
           CI: 'true'
       - run: pnpm build
 
-  # Deploy to staging is intentionally not wired: see docs/DECISIONS.md §1 "Pending before staging".
-  # When the AWS account, region and secrets exist, add a job here that runs
-  #   pnpm dlx serverless deploy --stage staging
-  # on pushes to main, after `check` passes. Never deploy to prod from this workflow or a laptop.
+  # Staging deploy (docs/DEPLOY.md "GitHub Actions"). Runs only after `check` passed, only on a push to `main` or to
+  # `infra-deploy` (the branch that prepares the first deploy), and only when the repository variable
+  # STAGING_DEPLOY is `on` — until the AWS side exists the job is skipped, never red. Never deploys `prod`.
+  # No AWS keys are stored in GitHub: the job signs in with GitHub's OIDC token and assumes the role created by
+  # infra/aws/github-deploy-role.yml (repository variable AWS_DEPLOY_ROLE_ARN).
+  deploy-staging:
+    needs: check
+    if: >-
+      github.event_name == 'push' && vars.STAGING_DEPLOY == 'on' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/infra-deploy')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      STAGE: staging
+      AWS_REGION: ${{ vars.AWS_REGION || 'me-south-1' }}
+      SERVERLESS_ACCESS_KEY: ${{ secrets.SERVERLESS_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check repository settings
+        env:
+          ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+        run: |
+          [ -n "$ROLE" ] || { echo "::error::repository variable AWS_DEPLOY_ROLE_ARN is missing — docs/DEPLOY.md"; exit 1; }
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: eayni-staging-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+      # The database connection string is entered once by the owner as the repository secret STAGING_MONGODB_URI;
+      # the job copies it into SSM so the Lambdas read it from there. Absent secret = keep what SSM already has.
+      - name: Store the database connection string
+        env:
+          URI: ${{ secrets.STAGING_MONGODB_URI }}
+        run: |
+          if [ -n "$URI" ]; then
+            aws ssm put-parameter --name "/eayni/${STAGE}/mongodb-uri" --type SecureString --value "$URI" --overwrite >/dev/null
+            echo "mongodb-uri stored"
+          else
+            echo "STAGING_MONGODB_URI not set — using the value already in SSM"
+          fi
+      # Generates app-secret and origin-secret when missing (never overwrites), deploys — twice on the very first run
+      # so app-url follows the CloudFront domain — uploads the web build and runs the smoke checks (a)–(c).
+      - name: Deploy
+        run: scripts/first-deploy.sh "${STAGE}"
