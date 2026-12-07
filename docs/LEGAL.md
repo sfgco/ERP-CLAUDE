@@ -4,7 +4,7 @@ Slices (docs/LEGAL_PLAN.md §10, approved in DECISIONS §33): **l1** the request
 
 Answers a)–d) are the owner's (2026-12-07); everything else is «مؤقت حتى اعتماد المالك» (DECISIONS §33).
 
-**Checked by the owner, not by automation:** the owner asked that his browser is not driven. The steps below were built on the API tests, an API walk with the sample logins on this folder's servers (§ «What the API check covered» at the end), the web build and the source tests. He walks the screens himself.
+**Checked by the owner, not by automation:** the owner asked that their browser is not driven. The steps below were built on the API tests, an API walk with the sample logins on this folder's servers (§ «What the API check covered» at the end), the web build and the source tests. The owner walks the screens.
 
 ## Run it
 ```bash
@@ -79,4 +79,15 @@ The seed leaves five requests (numbers `LEG-2026-00001` … `00005` in this orde
 | anyone | deleting a file of a request or of a reply | 409 «الملف جزء من سجل مؤرشف ولا يُحذف» |
 
 ## What the API check covered
-_Filled in after the check on this folder's servers (step 7)._
+On 2026-12-07, against this folder's own servers (API 5100, web 5300, database `eayni_legal`, branch `legal-l4`), after `pnpm seed`, with the sample logins over HTTP — the same calls the screens make. 78 checks, 77 passed on the first run; the one miss was the check, not the API (it expected the token field absent; the API sends `replyToken: null` to a sender and no token text anywhere in the sender's view), and the check was corrected. Covered:
+
+- **Who has a place (answer d):** every walk login signs in without two-factor; `meta` per person (Legal: place and officer, no sending; the senders: place and sending; reem and abdullah: no place); reem and abdullah refused on the requests, the summary and sending, with the reason; maha refused sending («الشؤون القانونية تستقبل الطلبات القانونية وترد عليها…»).
+- **Send (l1):** the empty form → «اختر نوع الطلب» and an Arabic message per missing field; «أخرى» without its words refused; ziad's request with a file → 201, «مرسل», `LEG-2026-00006`, «الحوكمة» and his name from the account; «لم يُرسل: لا يوجد عنوان للممثل القانوني» while the address is empty; the token hidden from ziad; raghad 404 outside her circle; bassam (his manager) reads it and its file; abdullah 403 on the request and its file.
+- **Settings and the outbox:** maha refused saving a setting; a wrong address refused in Arabic; layan sets an invented address; maha «إرسال مرة أخرى» → «أُرسل» and «البريد الصادر» shows both rows, the first unchanged; ziad refused both.
+- **Replies (l2):** a simulated reply from the representative with the number and token → matched, «مرسل» → «قيد المراجعة», ziad told, bassam reads the reply's file; ziad refused the simulator; an unknown sender, a mail without the token and a wrong token → «ردود غير مطابقة» with their reasons; attach to an unknown number refused; attach by number works once (the second time 409); discard needs a reason.
+- **The officer's steps:** bassam refused «بدء المراجعة»; «مكتمل» refused before any legal reply; start the review once (the second time 409); a reply without text refused; maha completes ziad's request; on «مكتمل» the complete, reply and send-again are refused with the reason; a late reply is attached and the state stays.
+- **Edit and resend (l3):** maha refused (the requester or his manager only); ziad 404 on jawaher's request; a resend without «التعديلات» refused; jawaher's resend → version 2, «مرسل», mailed with the same number and token; «سجل التعديلات» keeps version 1 with its file; deleting a request's file refused; a «مكتمل» request refused.
+- **Archive, summary, registers (l4):** search finds words of version 1 with Arabic normalisation, finds by number, and stays in raghad's circle; the summary's tiles equal the lists they open (Legal: total 8, «مرسل» 3, unmatched 2) and ziad's counts his own; both registers preview for Legal (8 and 16 rows), ziad and abdullah refused; a wrong alert-days value refused in Arabic.
+- **Left as found for the owner:** the representative address was emptied again at the end (an owner value). The walk's own requests stay in the database as «فحص المسار: …» (`LEG-2026-00006` onward) beside the five seeded ones; nothing was deleted.
+
+The walk script is not part of the repository; the same flows and refusals are covered by the API tests (`legal-l1.test.ts` … `legal-l4.test.ts`, `legal-walk.test.ts`).
