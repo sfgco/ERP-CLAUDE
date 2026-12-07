@@ -145,6 +145,7 @@ import { LegalNewRequestPage, LegalRequestPage, LegalRequestsPage } from './page
 import { LegalOutboxPage } from './pages/legal/MailPages';
 import { LegalUnmatchedPage } from './pages/legal/InboundPages';
 import { LegalResendPage } from './pages/legal/ResendPage';
+import { LegalReportsPage, LegalSummaryPage } from './pages/legal/SummaryPages';
 import { LegalSettingsPage } from './pages/legal/SettingsPage';
 import { SettlementsPage } from './pages/finance/SettlementsPage';
 import { FinRequestsPage } from './pages/finance/RequestsPage';
@@ -410,12 +411,14 @@ export const router = createBrowserRouter([
               { path: '/it/security/items/:id', element: <ItSecurityItemPage /> },
               { path: '/it/reports', element: <ItReportsPage /> },
               // Legal Affairs [LEG; DECISIONS §33]: each page asks /legal/meta and the API decides who reaches what.
+              { path: '/legal', element: <LegalSummaryPage /> },
               { path: '/legal/requests', element: <LegalRequestsPage /> },
               { path: '/legal/requests/new', element: <LegalNewRequestPage /> },
               { path: '/legal/requests/:id', element: <LegalRequestPage /> },
               { path: '/legal/requests/:id/edit', element: <LegalResendPage /> },
               { path: '/legal/outbox', element: <LegalOutboxPage /> },
               { path: '/legal/unmatched', element: <LegalUnmatchedPage /> },
+              { path: '/legal/reports', element: <LegalReportsPage /> },
               { path: '/legal/settings', element: <LegalSettingsPage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,

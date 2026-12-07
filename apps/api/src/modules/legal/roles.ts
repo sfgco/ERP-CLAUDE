@@ -18,6 +18,8 @@ export const LEGAL_ROLES: RoleDefinition[] = [
       { resource: 'legal.mail', actions: ['view', 'edit'], scope: 'all' },
       { resource: 'legal.settings', actions: ['view'], scope: 'all' },
       { resource: 'legal.reports', actions: ['view', 'export'], scope: 'all' },
+      // The core export builder's own gate; what may be exported is still `legal.reports:export` (plan §7.3).
+      { resource: 'exports', actions: ['view', 'create'], scope: 'department' },
     ],
     fieldRules: [],
   },
@@ -31,6 +33,7 @@ export const LEGAL_ROLES: RoleDefinition[] = [
       { resource: 'legal.mail', actions: ['view', 'edit'], scope: 'all' },
       { resource: 'legal.settings', actions: ['view', 'edit'], scope: 'all' },
       { resource: 'legal.reports', actions: ['view', 'export'], scope: 'all' },
+      { resource: 'exports', actions: ['view', 'create'], scope: 'department' },
     ],
     fieldRules: [],
   },

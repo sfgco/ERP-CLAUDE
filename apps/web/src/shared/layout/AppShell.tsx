@@ -365,10 +365,12 @@ export function AppShell() {
     { to: '/it/settings', label: t('nav.itSettings'), icon: Settings, show: !!itMeta.data?.reader },
   ];
   const legalItems = [
+    { to: '/legal', label: t('nav.legalSummary'), icon: LayoutDashboard, show: !!legalMeta.data?.place },
     { to: '/legal/requests', label: t('nav.legalRequests'), icon: Scale, show: !!legalMeta.data?.place },
     { to: '/legal/requests/new', label: t('nav.legalNew'), icon: FileText, show: !!legalMeta.data?.canSend },
     { to: '/legal/outbox', label: t('nav.legalOutbox'), icon: Send, show: !!legalMeta.data?.officer },
     { to: '/legal/unmatched', label: t('nav.legalUnmatched'), icon: Inbox, show: !!legalMeta.data?.officer },
+    { to: '/legal/reports', label: t('nav.legalReports'), icon: BarChart3, show: !!legalMeta.data?.officer },
     { to: '/legal/settings', label: t('nav.legalSettings'), icon: Settings, show: !!legalMeta.data?.officer },
   ];
   const procurementItems = [

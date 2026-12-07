@@ -1,6 +1,8 @@
 export { LEGAL_ROLES } from './roles';
 export { legalRouter } from './routes';
 import { registerRecordAccess, registerRecordLock, registerSensitiveOwnerType } from '../../core/access/registry';
+import { registerJob } from '../../core/jobs/registry';
+import { registerLegalReports, runLegalNoReplyAlerts } from './reports';
 import { canReadRequestFiles } from './access';
 import { canReadInboundFiles } from './inbound';
 
@@ -20,4 +22,8 @@ export function registerLegalModule(): void {
   registerRecordAccess('legal_inbound', (req, id) => canReadInboundFiles(req, id));
   registerSensitiveOwnerType('legal_inbound');
   registerRecordLock('legal_inbound', async () => true);
+  // l4 [plan §7.3, §7.4; Q19, Q20]: the two registers (Legal only), and the daily no-reply alert — silent while the
+  // legal manager has not set its days.
+  registerLegalReports();
+  registerJob('legal.noReplyAlerts', (now) => runLegalNoReplyAlerts(now), 'daily');
 }

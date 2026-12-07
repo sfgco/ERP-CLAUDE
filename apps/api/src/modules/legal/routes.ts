@@ -15,6 +15,7 @@ import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
 import { requireAuth } from '../../core/auth/middleware';
 import * as svc from './service';
+import { legalSummary } from './reports';
 import * as inbound from './inbound';
 import * as states from './states';
 import { requireResender, resendRequest } from './resend';
@@ -79,3 +80,6 @@ r.post('/inbound/:id/discard', ...authed, officer('استبعاد الرد'), va
 // ---- l3: «تعديل وإعادة إرسال» with the version history [LEG §1.5, §1.6, §3] -------------------------------------
 const resender = gate((req) => requireResender(req, req.params.id));
 r.post('/requests/:id/resend', ...authed, resender, validate(legalResendInputSchema), json((req) => resendRequest(req, req.params.id, req.body)));
+
+// ---- l4: «ملخص الطلبات القانونية» [LEG §1.8; plan §7.2] — the registers live on the core export builder ----------
+r.get('/summary', ...authed, place, json((req) => legalSummary(req)));

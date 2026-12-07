@@ -22,7 +22,7 @@ Skeleton written 2026-12-07 before any code. The Implementation and Test columns
 | §1.5 | إتاحة تعديل المستندات وإعادة إرسالها من الإدارة المعنية مباشرة | `apps/api/src/modules/legal/resend.ts` `resendRequest`; `apps/web/src/pages/legal/ResendPage.tsx` «تعديل وإعادة إرسال» | legal-l3.test.ts | ✅ |
 | §1.6 | الاحتفاظ بسجل التعديلات، متضمنًا اسم الموظف وتاريخ التعديل والنسخ السابقة | `LegalVersion` (append-only: text, files, `changeNote`, by, at); «سجل التعديلات» on the request page; files locked | legal-l3.test.ts version n+1 keeps version n | ✅ |
 | §1.7 | إرسال إشعار تلقائي للإدارة المعنية عند استلام الرد القانوني | `legal.reply.received` / `legal.request.changes_requested` / `legal.request.completed` to the requester and his department managers | legal-l2.test.ts notifications to ziad and bassam | ✅ |
-| §1.8 | أرشفة جميع الطلبات والمراسلات والمستندات القانونية مع إمكانية البحث والاسترجاع | records, mails, versions and files are never deleted (record lock); search over every version and reply (Arabic-normalised `searchText`), filters; `apps/api/src/modules/legal/reports.ts` summary and two registers; `apps/web/src/pages/legal/SummaryPages.tsx` | legal-l4.test.ts | 🟡 l4 adds the rest |
+| §1.8 | أرشفة جميع الطلبات والمراسلات والمستندات القانونية مع إمكانية البحث والاسترجاع | records, mails, versions and files are never deleted (record lock); search over every version and reply (Arabic-normalised `searchText`), filters; `apps/api/src/modules/legal/reports.ts` summary and two registers; `apps/web/src/pages/legal/SummaryPages.tsx` | legal-l4.test.ts | ✅ |
 
 ## §2 خانات إرسال الطلب القانوني
 
