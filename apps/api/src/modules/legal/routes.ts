@@ -8,6 +8,7 @@ import {
   legalListQuerySchema,
   legalReplyInputSchema,
   legalRequestInputSchema,
+  legalResendInputSchema,
 } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
@@ -16,6 +17,7 @@ import { requireAuth } from '../../core/auth/middleware';
 import * as svc from './service';
 import * as inbound from './inbound';
 import * as states from './states';
+import { requireResender, resendRequest } from './resend';
 
 /**
  * Legal Affairs API [LEG; docs/LEGAL_PLAN.md], mounted at `/api/v1/legal`. Who may call a route is checked before its
@@ -73,3 +75,7 @@ r.post('/inbound/simulate', ...authed, officer('محاكاة رد الممثل �
 r.get('/inbound/:id', ...authed, officer('«ردود غير مطابقة»'), json((req) => inbound.getInbound(req, req.params.id)));
 r.post('/inbound/:id/attach', ...authed, officer('إرفاق الرد بطلب'), validate(legalAttachInboundSchema), json((req) => inbound.attachInbound(req, req.params.id, req.body)));
 r.post('/inbound/:id/discard', ...authed, officer('استبعاد الرد'), validate(legalDiscardInboundSchema), json((req) => inbound.discardInbound(req, req.params.id, req.body)));
+
+// ---- l3: «تعديل وإعادة إرسال» with the version history [LEG §1.5, §1.6, §3] -------------------------------------
+const resender = gate((req) => requireResender(req, req.params.id));
+r.post('/requests/:id/resend', ...authed, resender, validate(legalResendInputSchema), json((req) => resendRequest(req, req.params.id, req.body)));

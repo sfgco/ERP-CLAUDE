@@ -18,9 +18,9 @@ Skeleton written 2026-12-07 before any code. The Implementation and Test columns
 | §1.1 | إتاحة إرسال الطلبات والمستندات القانونية مباشرة من منصة ERB إلى البريد الإلكتروني للممثل القانوني | `apps/api/src/modules/legal/service.ts` `createRequest` → `mailRepresentative` (number, token, fields, files); «إرسال مرة أخرى»; `apps/web/src/pages/legal/MailPages.tsx` «البريد الصادر» | legal-l1.test.ts no address → no mail; dev outbox; provider sent/failed | ✅ |
 | §1.2 | ربط البريد الإلكتروني بالمنصة بحيث يتم استقبال الردود والمرفقات تلقائيًا في البريد الإلكتروني والمنصة | `apps/api/src/modules/legal/inbound.ts` (files claimed to `legal_inbound`, readable by Legal and, once attached, by the circle); «ردود غير مطابقة» `apps/web/src/pages/legal/InboundPages.tsx` | legal-l2.test.ts the four unmatched reasons, attach and discard | 🟡 built behind the mail adapter and proven with the dev outbox and the reply simulator; the real mailbox provider waits for IT to name the cooperative's email system (CLAUDE.md open decisions; DECISIONS §1) |
 | §1.3 | ربط جميع المراسلات برقم الطلب الأصلي | one number `LEG-YYYY-#####` on the request; every mail (out and in), reply, file and version carries `requestId` and `number` | legal-l1.test.ts the number; legal-l2.test.ts matching by number and token; legal-l3.test.ts the resend keeps number and token | ✅ |
-| §1.4 | حصر صلاحيات الإرسال والاستقبال والتعديل على إدارات الحوكمة، وتطوير الأعمال، والمالية، والموارد البشرية | `legal.senderDepartmentCodes` (governance, business_development, finance, hr); send: `requireSender`; edit and resend: `apps/api/src/modules/legal/resend.ts` `requireResender` (requester or his department manager); receive: the circle | legal-l1.test.ts who may send (Sales manager has no place); legal-l3.test.ts who edits | 🟡 l3 adds the rest |
-| §1.5 | إتاحة تعديل المستندات وإعادة إرسالها من الإدارة المعنية مباشرة | | | 🔜 l3 |
-| §1.6 | الاحتفاظ بسجل التعديلات، متضمنًا اسم الموظف وتاريخ التعديل والنسخ السابقة | | | 🔜 l3 |
+| §1.4 | حصر صلاحيات الإرسال والاستقبال والتعديل على إدارات الحوكمة، وتطوير الأعمال، والمالية، والموارد البشرية | `legal.senderDepartmentCodes` (governance, business_development, finance, hr); send: `requireSender`; edit and resend: `apps/api/src/modules/legal/resend.ts` `requireResender` (requester or his department manager); receive: the circle | legal-l1.test.ts who may send (Sales manager has no place); legal-l3.test.ts who edits | ✅ |
+| §1.5 | إتاحة تعديل المستندات وإعادة إرسالها من الإدارة المعنية مباشرة | `apps/api/src/modules/legal/resend.ts` `resendRequest`; `apps/web/src/pages/legal/ResendPage.tsx` «تعديل وإعادة إرسال» | legal-l3.test.ts | ✅ |
+| §1.6 | الاحتفاظ بسجل التعديلات، متضمنًا اسم الموظف وتاريخ التعديل والنسخ السابقة | `LegalVersion` (append-only: text, files, `changeNote`, by, at); «سجل التعديلات» on the request page; files locked | legal-l3.test.ts version n+1 keeps version n | ✅ |
 | §1.7 | إرسال إشعار تلقائي للإدارة المعنية عند استلام الرد القانوني | `legal.reply.received` / `legal.request.changes_requested` / `legal.request.completed` to the requester and his department managers | legal-l2.test.ts notifications to ziad and bassam | ✅ |
 | §1.8 | أرشفة جميع الطلبات والمراسلات والمستندات القانونية مع إمكانية البحث والاسترجاع | records, mails, versions and files are never deleted (record lock); search over every version and reply (Arabic-normalised `searchText`), filters; `apps/api/src/modules/legal/reports.ts` summary and two registers; `apps/web/src/pages/legal/SummaryPages.tsx` | legal-l4.test.ts | 🟡 l4 adds the rest |
 
@@ -47,10 +47,10 @@ Skeleton written 2026-12-07 before any code. The Implementation and Test columns
 | §3 | تاريخ الاستلام — تلقائي | `receivedAt` on each inbound mail; `firstReplyAt` / `lastReplyAt` on the request | legal-l2.test.ts | ✅ |
 | §3 | الرد القانوني — الرد الوارد من الممثل القانوني | the representative's reply by mail (matched or attached by Legal) and the internal officer's reply inside the platform (answer a) | legal-l2.test.ts | ✅ |
 | §3 | المرفقات — المستندات بعد المراجعة | the reply's files on the request, readable by the circle, locked | legal-l2.test.ts | ✅ |
-| §3 | حالة الطلب — مرسل – قيد المراجعة – يتطلب تعديلًا – مكتمل | `LEGAL_STATE_AR` verbatim; `apps/api/src/modules/legal/states.ts`: a reply moves «مرسل» → «قيد المراجعة»; Legal records «يتطلب تعديلًا» and «مكتمل» (needs a reply; final); a resend returns to «مرسل» | legal-l1.test.ts; legal-l2.test.ts; legal-l3.test.ts | 🟡 l3 adds the rest |
-| §3 | التعديلات — إجراء التعديلات المطلوبة | | | 🔜 l3 |
-| §3 | إعادة الإرسال — إرسال النسخة المعدلة | | | 🔜 l3 |
-| §3 | سجل التعديلات — حفظ جميع النسخ السابقة | | | 🔜 l3 |
+| §3 | حالة الطلب — مرسل – قيد المراجعة – يتطلب تعديلًا – مكتمل | `LEGAL_STATE_AR` verbatim; `apps/api/src/modules/legal/states.ts`: a reply moves «مرسل» → «قيد المراجعة»; Legal records «يتطلب تعديلًا» and «مكتمل» (needs a reply; final); a resend returns to «مرسل» | legal-l1.test.ts; legal-l2.test.ts; legal-l3.test.ts | ✅ |
+| §3 | التعديلات — إجراء التعديلات المطلوبة | `apps/web/src/pages/legal/ResendPage.tsx`: the whole new version, prefilled | legal-l3.test.ts | ✅ |
+| §3 | إعادة الإرسال — إرسال النسخة المعدلة | the modified version mailed with the same number and token («إرسال النسخة المعدلة») | legal-l3.test.ts | ✅ |
+| §3 | سجل التعديلات — حفظ جميع النسخ السابقة | `LegalVersion` with every version's files | legal-l3.test.ts | ✅ |
 
 ## The owner's answers of 2026-12-07 (DECISIONS §33 a–d)
 

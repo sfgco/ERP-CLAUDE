@@ -21,7 +21,7 @@ function legalWrites(): { method: 'post' | 'put' | 'patch'; path: string }[] {
 }
 
 /** Who may make each write: the sender sends, the legal manager sets, the officer does the rest. */
-const actorOf = (fx: LegalFx, path: string) => (path === '/requests' ? fx.t.ziad : path.startsWith('/settings') ? fx.t.layan : fx.t.maha);
+const actorOf = (fx: LegalFx, path: string) => (path === '/requests' || path.endsWith('/resend') ? fx.t.ziad : path.startsWith('/settings') ? fx.t.layan : fx.t.maha);
 
 describe('LEG walk — a missing field answers in Arabic [DECISIONS §33]', () => {
   it('every Legal write sent an empty body answers in Arabic, never 500, and the headline is the first field\'s message', async () => {
@@ -30,7 +30,7 @@ describe('LEG walk — a missing field answers in Arabic [DECISIONS §33]', () =
     const mail = await receiveInbound({ messageId: 'walk-1', from: 'someone@example.com', subject: 'رسالة', bodyText: 'نص', source: 'provider' });
     const pathOf = (p: string) => p.replace(':key', 'legal.representativeEmails').replace(':id', p.startsWith('/inbound') ? String(mail.inbound._id) : req._id);
     const writes = legalWrites();
-    expect(writes.length).toBeGreaterThanOrEqual(9);
+    expect(writes.length).toBeGreaterThanOrEqual(10);
     const offenders: string[] = [];
     let refused = 0;
     for (const w of writes) {
@@ -45,7 +45,7 @@ describe('LEG walk — a missing field answers in Arabic [DECISIONS §33]', () =
       }
     }
     expect(offenders).toEqual([]);
-    expect(refused).toBeGreaterThanOrEqual(6);
+    expect(refused).toBeGreaterThanOrEqual(7);
   });
 
   it('wrong types and wrong values answer in Arabic too: settings, filters and the request form', async () => {

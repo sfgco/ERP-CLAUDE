@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { post } from '@/lib/api';
@@ -56,6 +57,11 @@ export function LegalRequestActions({ r }: { r: LegalFull }) {
     <Card title={t('legal.actions.title')}>
       {refusal && <Alert kind="error">{refusal}</Alert>}
       <div className="flex flex-col gap-2">
+        {r.can.resend && (
+          <Link to={`/legal/requests/${r._id}/edit`} className="flex">
+            <Button className="w-full">{t('legal.actions.resend')}</Button>
+          </Link>
+        )}
         {r.can.startReview && (
           <Button loading={start.isPending} onClick={() => start.mutate()}>
             {t('legal.actions.startReview')}

@@ -144,6 +144,7 @@ import { ItSecurityItemPage, ItSecurityPage } from './pages/it/SecurityPages';
 import { LegalNewRequestPage, LegalRequestPage, LegalRequestsPage } from './pages/legal/RequestsPages';
 import { LegalOutboxPage } from './pages/legal/MailPages';
 import { LegalUnmatchedPage } from './pages/legal/InboundPages';
+import { LegalResendPage } from './pages/legal/ResendPage';
 import { LegalSettingsPage } from './pages/legal/SettingsPage';
 import { SettlementsPage } from './pages/finance/SettlementsPage';
 import { FinRequestsPage } from './pages/finance/RequestsPage';
@@ -412,6 +413,7 @@ export const router = createBrowserRouter([
               { path: '/legal/requests', element: <LegalRequestsPage /> },
               { path: '/legal/requests/new', element: <LegalNewRequestPage /> },
               { path: '/legal/requests/:id', element: <LegalRequestPage /> },
+              { path: '/legal/requests/:id/edit', element: <LegalResendPage /> },
               { path: '/legal/outbox', element: <LegalOutboxPage /> },
               { path: '/legal/unmatched', element: <LegalUnmatchedPage /> },
               { path: '/legal/settings', element: <LegalSettingsPage /> },

@@ -36,6 +36,7 @@ import { Department } from '../../core/org/model';
 import { LegalEvent, LegalMessage, LegalRequest, LegalVersion, type LegalRequestDoc } from './model';
 import {
   OID,
+  canResend,
   departmentNames,
   hasLegalPlace,
   inCircle,
@@ -320,7 +321,8 @@ const hideToken = (text: string, token: string) => (token ? text.split(token).jo
 
 /**
  * What the viewer may do on the request (docs/LEGAL_PLAN.md §4): Legal starts the review of a «مرسل» request, replies
- * and records the outcome while it is open, completes it once a legal reply exists; the edit and resend arrive with l3.
+ * and records the outcome while it is open, completes it once a legal reply exists; the sender or his department's
+ * manager edits and resends while it is open (l3).
  */
 export function actionsOf(r: LegalReach, d: { state: string; replyCount?: number; requesterUserId: unknown; departmentId: unknown }) {
   const open = LEGAL_OPEN_STATES.includes(d.state as LegalState);
@@ -329,7 +331,7 @@ export function actionsOf(r: LegalReach, d: { state: string; replyCount?: number
     startReview: r.officer && d.state === 'sent',
     reply: r.officer && open,
     complete: r.officer && open && (d.replyCount ?? 0) > 0,
-    resend: false,
+    resend: open && canResend(r, d),
   };
 }
 
