@@ -52,6 +52,7 @@ import {
   registerProcurementModule,
 } from './modules/procurement';
 import { IT_EXECUTIVE_GRANTS, IT_ROLES, IT_STAFF_GRANTS, registerItModule } from './modules/it';
+import { LEGAL_ROLES, registerLegalModule } from './modules/legal';
 import { runPrepReminders } from './core/calendar/jobs';
 import { canAccessEvent } from './core/calendar/service';
 import { registerRecordResolver } from './core/records/resolvers';
@@ -98,6 +99,7 @@ export function registerModules(): void {
   registerOpsModule();
   registerProcurementModule();
   registerItModule();
+  registerLegalModule();
   // KPI registry (CLAUDE.md "KPI framework"): the codes an HR goal may point at [HR §3.7 «ربط الأهداف بمؤشرات أداء القسم»].
   registerKpiDefinitions([
     ...SALES_KPI_CODES.map((code) => ({ code, nameAr: SALES_KPI_AR[code], unit: code === 'sales.revenue' ? ('halalas' as const) : code === 'sales.tons_sold' ? ('kg' as const) : code === 'sales.avg_collection_days' ? ('days' as const) : ('bp' as const), direction: code === 'sales.avg_collection_days' ? ('lower' as const) : ('higher' as const), module: 'sales' })),
@@ -148,7 +150,7 @@ export async function ensureBaseline(): Promise<void> {
             ? { ...r, grants: [...r.grants, ...IT_STAFF_GRANTS] }
             : r,
   );
-  await ensureCoreRoles([...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES, ...SUSTAINABILITY_ROLES, ...CS_ROLES, ...OPS_ROLES, ...PROCUREMENT_ROLES, ...IT_ROLES]);
+  await ensureCoreRoles([...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES, ...SUSTAINABILITY_ROLES, ...CS_ROLES, ...OPS_ROLES, ...PROCUREMENT_ROLES, ...IT_ROLES, ...LEGAL_ROLES]);
   for (const def of [...DEFAULT_WORKFLOWS, ...SALES_WORKFLOWS, ...HR_WORKFLOWS, ...MARKETING_WORKFLOWS, ...SUSTAINABILITY_WORKFLOWS, ...CS_WORKFLOWS, ...FINANCE_WORKFLOWS, ...PROCUREMENT_WORKFLOWS])
     await ensureWorkflow(def);
   await ensureSustainabilityMaterials(); // the materials SUS names (ملابس، ورق); the manager adds the rest

@@ -72,6 +72,13 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
     permissions: ['it.support', 'it.settings', 'it.offboarding', 'it.assets', 'it.systems', 'it.contracts', 'it.projects', 'it.security', 'it.reports'],
   },
   {
+    code: 'legal',
+    roles: ['employee', 'department_manager'],
+    // l1 [LEG; DECISIONS §33]: the requests, «البريد الصادر» and the legal manager's settings.
+    endpoints: ['/legal/meta', '/legal/requests', '/legal/outbox', '/legal/settings'],
+    permissions: ['legal.requests', 'legal.mail', 'legal.settings', 'legal.reports'],
+  },
+  {
     code: 'portal',
     roles: ['employee'],
     endpoints: ['/hr/requests/types', '/hr/requests', '/hr/attendance/policy', '/tickets/targets', '/tickets', '/news', '/tasks', '/calendar/events?from=2026-01-01&to=2026-01-31', '/notifications'],

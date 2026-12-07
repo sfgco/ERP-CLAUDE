@@ -44,6 +44,7 @@ import { csRouter } from './modules/cs/routes';
 import { opsRouter } from './modules/ops/routes';
 import { procurementRouter } from './modules/procurement/routes';
 import { itRouter } from './modules/it/routes';
+import { legalRouter } from './modules/legal/routes';
 import { hrRouter } from './modules/hr/routes';
 import { portalRouter, profileChangesRouter } from './modules/hr/portalRoutes';
 import { requestsRouter } from './modules/hr/requests.routes';
@@ -151,6 +152,8 @@ export function createApp(): Express {
   v1.use('/procurement', procurementRouter);
   // IT [IT §7; DECISIONS §32]: after `/it/offboarding` (HR's thin stage, kept), so both live under `/it`.
   v1.use('/it', itRouter);
+  // Legal Affairs [LEG; DECISIONS §33]: the requests of the four departments and the correspondence with the representative.
+  v1.use('/legal', legalRouter);
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);

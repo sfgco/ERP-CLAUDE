@@ -130,6 +130,12 @@ export function AppShell() {
     queryFn: () => get<{ reader: boolean; staff: boolean; manager: boolean; admin?: boolean }>('/it/meta'),
     staleTime: 60_000,
   });
+  // «الشؤون القانونية» [LEG; DECISIONS §33 d]: Legal and the four sending departments; the executive and the admin have no place.
+  const legalMeta = useQuery({
+    queryKey: ['legal', 'meta'],
+    queryFn: () => get<{ place: boolean; officer: boolean; manager: boolean; canSend: boolean }>('/legal/meta'),
+    staleTime: 60_000,
+  });
   const salesItems = [
     { to: '/sales', label: t('nav.salesHome'), icon: HandCoins, show: can('crm.customers', 'view') },
     {
@@ -357,6 +363,12 @@ export function AppShell() {
     { to: '/it/reports', label: t('nav.itReports'), icon: BarChart3, show: !!itMeta.data?.reader },
     { to: '/it/offboarding', label: t('nav.itOffboarding'), icon: LogOut, show: can('it.offboarding', 'view') },
     { to: '/it/settings', label: t('nav.itSettings'), icon: Settings, show: !!itMeta.data?.reader },
+  ];
+  const legalItems = [
+    { to: '/legal/requests', label: t('nav.legalRequests'), icon: Scale, show: !!legalMeta.data?.place },
+    { to: '/legal/requests/new', label: t('nav.legalNew'), icon: FileText, show: !!legalMeta.data?.canSend },
+    { to: '/legal/outbox', label: t('nav.legalOutbox'), icon: Send, show: !!legalMeta.data?.officer },
+    { to: '/legal/settings', label: t('nav.legalSettings'), icon: Settings, show: !!legalMeta.data?.officer },
   ];
   const procurementItems = [
     { to: '/procurement/dashboard', label: t('nav.prcDashboard'), icon: LayoutDashboard, show: !!prcMeta.data?.reader },
@@ -683,6 +695,14 @@ export function AppShell() {
             {t('nav.it')}
           </div>
           {itItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
+        </>
+      )}
+      {legalItems.some((a) => a.show) && (
+        <>
+          <div className="mt-4 mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            {t('nav.legal')}
+          </div>
+          {legalItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
         </>
       )}
       {financeItems.some((a) => a.show) && (

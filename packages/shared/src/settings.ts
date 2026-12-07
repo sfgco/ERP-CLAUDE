@@ -11,6 +11,15 @@ import { DEFAULT_IT_OFFBOARDING_CHECKLIST, itChecklistSchema, itTargetHoursSchem
 import { DEFAULT_IT_ASSET_TYPES, DEFAULT_IT_SUBSCRIPTION_KINDS, itAlertDaysSchema, itAssetTypesSchema, itDeviceRequestTypesSchema, itPreventiveDaysSchema, itSubscriptionKindsSchema } from './schemas/itAssets';
 import { DEFAULT_IT_CONTRACT_SERVICES, DEFAULT_IT_OUTAGE_KINDS, DEFAULT_IT_SYSTEM_KINDS, itCodeListSchema } from './schemas/itInfra';
 import { itBackupFrequencySchema, type ItBackupFrequency } from './schemas/itSecurity';
+import {
+  DEFAULT_LEGAL_SENDER_DEPARTMENT_CODES,
+  legalDepartmentCodesSchema,
+  legalEmailListSchema,
+  legalMailboxAddressSchema,
+  legalMaxAttachmentMbSchema,
+  legalNoReplyDaysSchema,
+  type LegalNoReplyDays,
+} from './schemas/legal';
 import { DEFAULT_FACILITY_SIZES, DEFAULT_LOSS_REASONS } from './schemas/sales';
 import { SALES_LIST_KEYS } from './schemas/salesRequests';
 import {
@@ -76,7 +85,7 @@ export interface SettingDefinition<T = unknown> {
   key: string;
   labelAr: string;
   descriptionAr?: string;
-  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability' | 'cs' | 'ops' | 'finance' | 'procurement' | 'it';
+  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability' | 'cs' | 'ops' | 'finance' | 'procurement' | 'it' | 'legal';
   schema: z.ZodType<T>;
   default: T;
   /**
@@ -1439,6 +1448,52 @@ export const SETTING_DEFINITIONS = {
     descriptionAr: 'فارغ حتى يحدده المالك؛ لا تُعد مراجعة مستحقة على قاعدة فارغة (DECISIONS §32 Q27)',
     group: 'it',
     schema: itAlertDaysSchema,
+    default: null as number | null,
+    provisional: true,
+  }),
+  // Legal l1 [LEG; DECISIONS §33]: edited by the legal manager from «إعدادات الشؤون القانونية» only; every owner value empty.
+  'legal.representativeEmails': def({
+    key: 'legal.representativeEmails',
+    labelAr: 'البريد الإلكتروني للممثل القانوني',
+    descriptionAr: 'تُرسل إليه الطلبات القانونية، ولا يُقبل رد إلا من عنوان في هذه القائمة؛ فارغ حتى يحدده المالك ولا يُرسل بريد على قائمة فارغة (DECISIONS §33 c)',
+    group: 'legal',
+    schema: legalEmailListSchema,
+    default: [] as string[],
+    provisional: true,
+  }),
+  'legal.mailboxAddress': def({
+    key: 'legal.mailboxAddress',
+    labelAr: 'بريد الشؤون القانونية الذي تُرسل منه الطلبات',
+    descriptionAr: 'عنوان المرسل في بريد الطلبات، وإليه تصل الردود؛ يحدده نظام البريد الذي تختاره التقنية (قرار مفتوح)',
+    group: 'legal',
+    schema: legalMailboxAddressSchema,
+    default: '' as string,
+    provisional: true,
+  }),
+  'legal.senderDepartmentCodes': def({
+    key: 'legal.senderDepartmentCodes',
+    labelAr: 'الإدارات التي ترسل طلبات قانونية',
+    descriptionAr: 'رموز الإدارات في الهيكل التنظيمي: الحوكمة وتطوير الأعمال والمالية والموارد البشرية كما في الوثيقة (DECISIONS §33 Q5)',
+    group: 'legal',
+    schema: legalDepartmentCodesSchema,
+    default: [...DEFAULT_LEGAL_SENDER_DEPARTMENT_CODES] as string[],
+    provisional: true,
+  }),
+  'legal.noReplyAlertDays': def({
+    key: 'legal.noReplyAlertDays',
+    labelAr: 'تنبيه الطلب القانوني بلا رد (أيام عمل حسب الأولوية)',
+    descriptionAr: 'فارغ حتى يحدده المالك؛ لا يُنبَّه على طلب بقاعدة فارغة (DECISIONS §33 Q20)',
+    group: 'legal',
+    schema: legalNoReplyDaysSchema,
+    default: {} as LegalNoReplyDays,
+    provisional: true,
+  }),
+  'legal.maxAttachmentMb': def({
+    key: 'legal.maxAttachmentMb',
+    labelAr: 'الحد الأعلى لحجم مرفق الطلب القانوني (ميغابايت)',
+    descriptionAr: 'فارغ حتى يحدده المالك، وعندها يسري حد المنصة فقط (DECISIONS §33 Q21)',
+    group: 'legal',
+    schema: legalMaxAttachmentMbSchema,
     default: null as number | null,
     provisional: true,
   }),
