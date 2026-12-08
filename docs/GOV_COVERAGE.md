@@ -18,10 +18,10 @@ Skeleton written 2026-12-08 before any code. The Implementation and Test columns
 | §1.5 | الربط التلقائي بين المستهدفات والنتائج الفعلية للإدارات، مع احتساب نسب الإنجاز والفجوات. | | | 🔜 g4 (actuals of the modules: g4, g6) |
 | §1.6 | توفير تنبيهات تلقائية عند انخفاض الأداء عن المستهدف أو تأخر تنفيذ المهام والمشاريع. | | | 🔜 g5 |
 | §1.7 | إتاحة إرسال الإشعارات والتعاميم لأي موظف أو إدارة أو لجميع موظفي الجمعية. | | | 🔜 g2 |
-| §1.8 | إتاحة إنشاء المهام وإسنادها مباشرة إلى أي موظف، مع تحديد الأولوية والمدة الزمنية للتنفيذ. | | | 🔜 g1 |
-| §1.9 | إرسال تنبيهات تلقائية عند اقتراب موعد التسليم أو تجاوز المدة المحددة. (يومين عمل) | | | 🔜 g1 |
+| §1.8 | إتاحة إنشاء المهام وإسنادها مباشرة إلى أي موظف، مع تحديد الأولوية والمدة الزمنية للتنفيذ. | «مهمة جديدة» `/governance/tasks/new` → `POST /governance/tasks` (`tasks.service.ts` `createTask`): any employee of the chosen department, priority عادي/عاجل, due date | `gov-g1.test.ts` «who may assign a task», «خانات إرسال المهام» | ✅ g1 |
+| §1.9 | إرسال تنبيهات تلقائية عند اقتراب موعد التسليم أو تجاوز المدة المحددة. (يومين عمل) | Job `gov.taskReminders` (`jobs.ts`): one reminder when the due date is `gov.reminderBusinessDays` working days away or less (owner: 2), one overdue alert to the responsible, the sender and the Governance manager; repetition `gov.overdueRepeatBusinessDays` (empty) | `gov-g1.test.ts` «reminders on working days», «settings by the Governance manager» | ✅ g1 |
 | §1.10 | إتاحة تسجيل الملاحظات الرقابية وطلب الإجراءات التصحيحية ومتابعة إغلاقها. | | | 🔜 g3 |
-| §1.11 | الاحتفاظ بسجل جميع المهام والإشعارات والإجراءات المتخذة، مع إمكانية البحث وتصدير التقارير. | | | 🔜 g1 (tasks), g2, g3, g5 (the log and the exports) |
+| §1.11 | الاحتفاظ بسجل جميع المهام والإشعارات والإجراءات المتخذة، مع إمكانية البحث وتصدير التقارير. | Tasks: append-only `GovEvent` per action; the register `/governance/tasks` with search and filters | `gov-g1.test.ts` «the responsible starts, replies…» (event list), ««متأخرة» is computed…» | 🟡 g1 tasks; notices g2, notes g3, the log and the exports g5 |
 
 ## §2 صلاحيات قسم الحوكمة
 
@@ -31,8 +31,8 @@ Skeleton written 2026-12-08 before any code. The Implementation and Test columns
 | §2 | الاطلاع على الموظفين — متابعة المهام والأداء والالتزام | | | 🔜 g5 |
 | §2 | الاطلاع على التقارير — التقارير التشغيلية والإدارية والمالية | | | 🔜 g5 |
 | §2 | إرسال الإشعارات — لموظف محدد أو إدارة أو جميع الموظفين | | | 🔜 g2 |
-| §2 | إسناد المهام — لأي موظف في الجمعية مباشرة | | | 🔜 g1 |
-| §2 | متابعة المهام — متابعة الإنجاز والتأخير | | | 🔜 g1 |
+| §2 | إسناد المهام — لأي موظف في الجمعية مباشرة | `POST /governance/tasks` — every member of Governance (Q1); other departments, the executive and the admin get 403 with the reason | `gov-g1.test.ts` «every member of Governance assigns…» | ✅ g1 |
+| §2 | متابعة المهام — متابعة الإنجاز والتأخير | Register `/governance/tasks` (state, department, employee, late, text) and the task page with each reply | `gov-g1.test.ts` ««متأخرة» is computed from the due date…» | ✅ g1 |
 | §2 | تسجيل الملاحظات — رصد المخالفات والملاحظات الإدارية | | | 🔜 g3 |
 | §2 | طلب إجراء تصحيحي — تحديد المسؤول والمدة المطلوبة للمعالجة | | | 🔜 g3 |
 | §2 | تصدير التقارير — Excel وPDF | | | 🔜 g5 |
@@ -41,18 +41,18 @@ Skeleton written 2026-12-08 before any code. The Implementation and Test columns
 
 | § | الخانة — التفاصيل | Implementation | Test | Status |
 |---|---|---|---|---|
-| §3 | رقم المهمة — تلقائي | | | 🔜 g1 |
-| §3 | عنوان المهمة — كتابة نص | | | 🔜 g1 |
-| §3 | الإدارة — قائمة منسدلة | | | 🔜 g1 |
-| §3 | الموظف المسؤول — اختيار موظف أو أكثر | | | 🔜 g1 |
-| §3 | تفاصيل المهمة — كتابة نص | | | 🔜 g1 |
-| §3 | المرفقات — اختياري | | | 🔜 g1 |
-| §3 | الأولوية — عادي – عاجل | | | 🔜 g1 |
-| §3 | تاريخ الإسناد — تلقائي | | | 🔜 g1 |
-| §3 | تاريخ التسليم — تحديد التاريخ | | | 🔜 g1 |
-| §3 | حالة المهمة — جديدة – قيد التنفيذ – مكتملة – متأخرة | | | 🔜 g1 |
-| §3 | رد الموظف — إرفاق الرد وإثبات الإنجاز | | | 🔜 g1 |
-| §3 | اعتماد الإنجاز — من قسم الحوكمة | | | 🔜 g1 |
+| §3 | رقم المهمة — تلقائي | `GTK-YYYY-#####` from `nextNumber('govTask')` | `gov-g1.test.ts` «number, assignment date and state are the system's…» | ✅ g1 |
+| §3 | عنوان المهمة — كتابة نص | `title` (3–200) | `gov-g1.test.ts` «every missing field is named in Arabic…» | ✅ g1 |
+| §3 | الإدارة — قائمة منسدلة | `departmentId` from the org chart's active departments | `gov-g1.test.ts` «every missing field…», «the responsible employees belong…» | ✅ g1 |
+| §3 | الموظف المسؤول — اختيار موظف أو أكثر | `assignees[]` — one task, one number, one reply each (Q3), filtered by the department (Q4) | `gov-g1.test.ts` «the responsible employees belong to the chosen department (Q4)…» | ✅ g1 |
+| §3 | تفاصيل المهمة — كتابة نص | `details` (3–20000) | `gov-g1.test.ts` «every missing field is named in Arabic…» | ✅ g1 |
+| §3 | المرفقات — اختياري | `attachmentIds` claimed for `gov_task`; read by the task's circle only | `gov-g1.test.ts` «number, assignment date…» | ✅ g1 |
+| §3 | الأولوية — عادي – عاجل | `priority` normal/urgent — «عادي – عاجل» | `gov-g1.test.ts` «every missing field…» | ✅ g1 |
+| §3 | تاريخ الإسناد — تلقائي | `assignedAt` set by the server | `gov-g1.test.ts` «number, assignment date and state are the system's…» | ✅ g1 |
+| §3 | تاريخ التسليم — تحديد التاريخ | `dueDate` (Riyadh day), never before today | `gov-g1.test.ts` «…the due date never precedes today» | ✅ g1 |
+| §3 | حالة المهمة — جديدة – قيد التنفيذ – مكتملة – متأخرة | Computed (Q5): جديدة → قيد التنفيذ → مكتملة; متأخرة when not complete after the due date | `gov-g1.test.ts` ««متأخرة» is computed from the due date…» | ✅ g1 |
+| §3 | رد الموظف — إرفاق الرد وإثبات الإنجاز | `POST /governance/tasks/:id/reply` text + at least one proof file (Q6); start; a returned reply is answered again (Q7); the responsible sees his task in «مهامي» (work source `gov_tasks`, Q9) | `gov-g1.test.ts` «the responsible starts, replies with proof…», «Governance returns a reply…», «the task shows in the responsible's «مهامي»…» | ✅ g1 |
+| §3 | اعتماد الإنجاز — من قسم الحوكمة | `POST /governance/tasks/:id/assignees/:userId/approve|return` — any member of Governance, never his own reply (Q2); the approver is recorded | `gov-g1.test.ts` «who may answer and who may approve…», «…never approves his own reply (Q2)» | ✅ g1 |
 
 ## §4 خانات إرسال الإشعارات
 

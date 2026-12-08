@@ -256,6 +256,12 @@ export const NOTIFICATION_TYPES = [
   'legal.mail.not_sent', // [DECISIONS §33 c] a mail to the representative did not leave (Legal)
   'legal.request.no_reply', // [DECISIONS §33 Q20] no reply within the days the legal manager set (Legal)
   'legal.settings.changed', // [DECISIONS §33 Q14] where requests are emailed changed (Legal)
+  'gov.task.assigned', // Governance g1 [GOV §1.8, §3] a task reached its responsible employees
+  'gov.task.reminder', // [GOV §1.9] the due date is two working days away (the responsible)
+  'gov.task.overdue', // [GOV §1.9] the due date passed (the responsible, the sender, the Governance manager)
+  'gov.task.replied', // [GOV §3 «رد الموظف»] a reply with proof waits for approval (the sender)
+  'gov.task.approved', // [GOV §3 «اعتماد الإنجاز»] (the responsible)
+  'gov.task.returned', // [DECISIONS §34 Q7] the reply was returned with a reason (the responsible)
   'generic',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -502,5 +508,11 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'legal.mail.not_sent': 'لم يُرسل بريد الطلب القانوني إلى الممثل القانوني',
   'legal.request.no_reply': 'طلب قانوني بلا رد',
   'legal.settings.changed': 'تغيّرت إعدادات الشؤون القانونية',
+  'gov.task.assigned': 'مهمة جديدة من الحوكمة والرقابة',
+  'gov.task.reminder': 'اقترب موعد تسليم مهمة الحوكمة',
+  'gov.task.overdue': 'تجاوزت مهمة الحوكمة موعد التسليم',
+  'gov.task.replied': 'رد على مهمة الحوكمة بانتظار الاعتماد',
+  'gov.task.approved': 'اعتُمد إنجازك لمهمة الحوكمة',
+  'gov.task.returned': 'أُعيد ردك على مهمة الحوكمة للاستكمال',
   generic: 'إشعار',
 };

@@ -48,3 +48,4 @@ export * from './schemas/itInfra';
 export * from './schemas/itProjects';
 export * from './schemas/itSecurity';
 export * from './schemas/legal';
+export * from './schemas/governance';

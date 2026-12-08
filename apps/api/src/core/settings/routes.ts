@@ -17,6 +17,8 @@ function assertNotFinance(key: SettingKey): void {
   if (SETTING_DEFINITIONS[key].group === 'finance') throw forbidden('إعدادات المالية تُعدَّل من صفحة «إعدادات المالية» بصلاحيات المالية والإدارة التنفيذية');
   // Legal l1 [DECISIONS §33 d]: the system admin does not reach Legal; its settings are the legal manager's.
   if (SETTING_DEFINITIONS[key].group === 'legal') throw forbidden('إعدادات الشؤون القانونية تُعدَّل من صفحة «إعدادات الشؤون القانونية» بصلاحية مدير الشؤون القانونية');
+  // Governance g1 [DECISIONS §34 Q27]: the Governance manager's settings.
+  if (SETTING_DEFINITIONS[key].group === 'governance') throw forbidden('إعدادات الحوكمة والرقابة تُعدَّل من صفحة «إعدادات الحوكمة والرقابة» بصلاحية مدير الحوكمة والرقابة');
 }
 import { notifySystemAdmins } from '../notifications/alerts';
 

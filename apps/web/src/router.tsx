@@ -147,6 +147,9 @@ import { LegalUnmatchedPage } from './pages/legal/InboundPages';
 import { LegalResendPage } from './pages/legal/ResendPage';
 import { LegalReportsPage, LegalSummaryPage } from './pages/legal/SummaryPages';
 import { LegalSettingsPage } from './pages/legal/SettingsPage';
+import { GovNewTaskPage, GovTaskPage, GovTasksPage } from './pages/governance/TasksPages';
+import { GovSettingsPage } from './pages/governance/SettingsPage';
+import { GovHomePage } from './pages/governance/HomePage';
 import { SettlementsPage } from './pages/finance/SettlementsPage';
 import { FinRequestsPage } from './pages/finance/RequestsPage';
 import { FinRequestFormPage } from './pages/finance/RequestFormPage';
@@ -420,6 +423,13 @@ export const router = createBrowserRouter([
               { path: '/legal/unmatched', element: <LegalUnmatchedPage /> },
               { path: '/legal/reports', element: <LegalReportsPage /> },
               { path: '/legal/settings', element: <LegalSettingsPage /> },
+              // Governance and Oversight [GOV; DECISIONS §34]: each page asks /governance/meta and the API decides who reaches what.
+              { path: '/governance', element: <GovHomePage /> },
+              { path: '/governance/tasks', element: <GovTasksPage /> },
+              { path: '/governance/tasks/new', element: <GovNewTaskPage /> },
+              { path: '/governance/tasks/:id', element: <GovTaskPage /> },
+              { path: '/governance/my-tasks', element: <GovTasksPage mine /> },
+              { path: '/governance/settings', element: <GovSettingsPage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

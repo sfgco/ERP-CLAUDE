@@ -81,6 +81,13 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
     permissions: ['legal.requests', 'legal.mail', 'legal.settings', 'legal.reports'],
   },
   {
+    code: 'governance',
+    roles: ['employee', 'department_manager'],
+    // g1 [GOV §1.8, §3; DECISIONS §34]: the tasks and the Governance manager's settings.
+    endpoints: ['/governance/meta', '/governance/tasks', '/governance/settings'],
+    permissions: ['governance.tasks', 'governance.reports'],
+  },
+  {
     code: 'portal',
     roles: ['employee'],
     endpoints: ['/hr/requests/types', '/hr/requests', '/hr/attendance/policy', '/tickets/targets', '/tickets', '/news', '/tasks', '/calendar/events?from=2026-01-01&to=2026-01-31', '/notifications'],

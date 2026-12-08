@@ -68,7 +68,7 @@ import {
   ArrowLeftRight,
   History,
   UserMinus,
-  ShoppingCart, Receipt, LifeBuoy, Laptop, CreditCard, Server, AlertTriangle, Network, FileSignature } from 'lucide-react';
+  ShoppingCart, Receipt, LifeBuoy, Laptop, CreditCard, Server, AlertTriangle, Network, FileSignature, ClipboardCheck } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
 import { get } from '@/lib/api';
@@ -134,6 +134,12 @@ export function AppShell() {
   const legalMeta = useQuery({
     queryKey: ['legal', 'meta'],
     queryFn: () => get<{ place: boolean; officer: boolean; manager: boolean; canSend: boolean }>('/legal/meta'),
+    staleTime: 60_000,
+  });
+  // «الحوكمة والرقابة» [GOV; DECISIONS §34]: Governance and the executive read; anyone responsible for a task answers it.
+  const govMeta = useQuery({
+    queryKey: ['governance', 'meta'],
+    queryFn: () => get<{ member: boolean; manager: boolean; executive: boolean; reader: boolean }>('/governance/meta'),
     staleTime: 60_000,
   });
   const salesItems = [
@@ -372,6 +378,13 @@ export function AppShell() {
     { to: '/legal/unmatched', label: t('nav.legalUnmatched'), icon: Inbox, show: !!legalMeta.data?.officer },
     { to: '/legal/reports', label: t('nav.legalReports'), icon: BarChart3, show: !!legalMeta.data?.officer },
     { to: '/legal/settings', label: t('nav.legalSettings'), icon: Settings, show: !!legalMeta.data?.officer },
+  ];
+  const govItems = [
+    { to: '/governance', label: t('nav.govHome'), icon: LayoutDashboard, show: !!govMeta.data?.reader },
+    { to: '/governance/tasks', label: t('nav.govTasks'), icon: ListChecks, show: !!govMeta.data?.reader },
+    { to: '/governance/tasks/new', label: t('nav.govNewTask'), icon: FileText, show: !!govMeta.data?.member },
+    { to: '/governance/my-tasks', label: t('nav.govMyTasks'), icon: ClipboardCheck, show: !!govMeta.data },
+    { to: '/governance/settings', label: t('nav.govSettings'), icon: Settings, show: !!govMeta.data?.reader },
   ];
   const procurementItems = [
     { to: '/procurement/dashboard', label: t('nav.prcDashboard'), icon: LayoutDashboard, show: !!prcMeta.data?.reader },
@@ -706,6 +719,14 @@ export function AppShell() {
             {t('nav.legal')}
           </div>
           {legalItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
+        </>
+      )}
+      {govItems.some((a) => a.show) && (
+        <>
+          <div className="mt-4 mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            {t('nav.governance')}
+          </div>
+          {govItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
         </>
       )}
       {financeItems.some((a) => a.show) && (

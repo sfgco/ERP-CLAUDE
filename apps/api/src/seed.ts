@@ -27,6 +27,7 @@ import { seedFinance } from './seedFinance';
 import { seedProcurement } from './seedProcurement';
 import { seedIt } from './seedIt';
 import { LEGAL_LOGINS, seedLegal } from './seedLegal';
+import { seedGovernance } from './seedGovernance';
 
 /**
  * The seed carries a default admin password and sample data. It may only ever run against the local
@@ -159,8 +160,10 @@ export async function seed(): Promise<{
   // Legal l1 [LEG §1, §2; DECISIONS §33 b]: «تطوير الأعمال» (demo only; «الحوكمة والرقابة» is an official department
   // since 2026-12-08), Legal's people, sample requests.
   const legalData = await seedLegal(samplePassword);
+  // Governance g1 [GOV §3; DECISIONS §34]: sample tasks in every state from «الحوكمة والرقابة» to Sales and Operations.
+  const governanceData = await seedGovernance();
   logger.info(
-    { attendance, requests, tasks, tickets, news, reports, salesData, h3a, h3b, h4, marketingData, sustainabilityData, csData, opsRoles, opsData, financeData, procurementData, itData, legalData },
+    { attendance, requests, tasks, tickets, news, reports, salesData, h3a, h3b, h4, marketingData, sustainabilityData, csData, opsRoles, opsData, financeData, procurementData, itData, legalData, governanceData },
     'sample HR requests, tasks, tickets, news, reports and sales data',
   );
   // Legal's six demo people are employees too (DECISIONS §33 b).

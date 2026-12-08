@@ -1,0 +1,121 @@
+import { z } from 'zod';
+
+/**
+ * Governance and Oversight «الحوكمة والرقابة» [GOV; docs/GOV_PLAN.md; DECISIONS §34]. The section numbers §1–§4 are ours:
+ * the owner's PDF has none (docs/SPECS.md). Governance writes only its own records (tasks, notices, oversight notes,
+ * the targets it distributes) and reads every other department read-only through its own API (answer b).
+ */
+
+// ---- Required values say what is missing, in Arabic (the rule of every module since the IT walk) -----------------
+export const govNeed = (message: string, typeMessage = message) => ({ required_error: message, invalid_type_error: typeMessage });
+export const govId = (message: string) => z.string(govNeed(message)).regex(/^[a-f\d]{24}$/i, message);
+/** A required text: empty answers `message`; shorter than `min` answers its own short-text message. */
+export const govText = (message: string, min: number, max: number, maxMessage = `لا يتجاوز ${max} حرف`, shortMessage = message) => {
+  const base = z.string(govNeed(message)).trim().min(1, message).max(max, maxMessage);
+  return min > 1 ? base.refine((v) => v.length === 0 || v.length >= min, shortMessage) : base;
+};
+export const govOptText = (max: number, label: string) => z.string(govNeed(`${label} نص`)).trim().max(max, `${label} لا يتجاوز ${max} حرف`);
+export const govDay = (label: string) => z.string(govNeed(`${label} مطلوب بصيغة سنة-شهر-يوم`)).regex(/^\d{4}-\d{2}-\d{2}$/, `${label} بصيغة سنة-شهر-يوم`);
+export const govFiles = () => z.array(govId('مرفق غير صالح'), govNeed('المرفقات قائمة ملفات')).max(20, 'المرفقات لا تتجاوز 20 ملفاً').default([]);
+/** An empty filter is no filter: '' becomes undefined before the check (no zod union, whose error is English). */
+export const govBlank = <T extends z.ZodTypeAny>(schema: T) => z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
+export const govFlag = z
+  .enum(['true', 'false', ''], { errorMap: () => ({ message: 'القيمة نعم أو لا' }) })
+  .optional()
+  .transform((v) => v === 'true');
+export const govPage = z.coerce.number({ invalid_type_error: 'رقم الصفحة رقم' }).int('رقم الصفحة عدد صحيح').min(1, 'رقم الصفحة من 1').default(1);
+export const govLimit = z.coerce.number({ invalid_type_error: 'عدد الصفوف رقم' }).int('عدد الصفوف عدد صحيح').min(1, 'عدد الصفوف من 1').max(100, 'عدد الصفوف حتى 100').default(25);
+
+// ---- The department and its roles [GOV §2; DECISIONS §34 Q1, Q2, Q21] ---------------------------------------------
+export const GOV_DEPARTMENT_CODE = 'governance';
+export const GOV_ROLE_CODES = ['gov_staff', 'gov_manager'] as const;
+
+// ---- «الأولوية: عادي – عاجل» [GOV §3] ----------------------------------------------------------------------------
+export const GOV_PRIORITIES = ['normal', 'urgent'] as const;
+export type GovPriority = (typeof GOV_PRIORITIES)[number];
+export const GOV_PRIORITY_AR: Record<GovPriority, string> = { normal: 'عادي', urgent: 'عاجل' };
+
+// ---- «حالة المهمة: جديدة – قيد التنفيذ – مكتملة – متأخرة» [GOV §3] — computed, never typed (plan §5.2) ----------------
+export const GOV_TASK_STATUSES = ['new', 'in_progress', 'completed', 'late'] as const;
+export type GovTaskStatus = (typeof GOV_TASK_STATUSES)[number];
+export const GOV_TASK_STATUS_AR: Record<GovTaskStatus, string> = { new: 'جديدة', in_progress: 'قيد التنفيذ', completed: 'مكتملة', late: 'متأخرة' };
+/** Each responsible employee's own state on the task («رد الموظف»، «اعتماد الإنجاز»). */
+export const GOV_ASSIGNEE_STATES = ['new', 'in_progress', 'replied', 'approved', 'returned'] as const;
+export type GovAssigneeState = (typeof GOV_ASSIGNEE_STATES)[number];
+export const GOV_ASSIGNEE_STATE_AR: Record<GovAssigneeState, string> = {
+  new: 'جديدة',
+  in_progress: 'قيد التنفيذ',
+  replied: 'بانتظار الاعتماد',
+  approved: 'معتمدة',
+  returned: 'معادة للاستكمال',
+};
+export const GOV_TASK_EVENT_AR: Record<string, string> = {
+  created: 'إسناد المهمة',
+  started: 'بدء التنفيذ',
+  replied: 'رد الموظف وإثبات الإنجاز',
+  approved: 'اعتماد الإنجاز',
+  returned: 'إعادة للاستكمال',
+  reminded: 'تذكير باقتراب موعد التسليم',
+  overdue_alerted: 'تنبيه تجاوز موعد التسليم',
+};
+
+// ---- «خانات إرسال المهام» [GOV §3]: the number, «تاريخ الإسناد» and the state are the system's ---------------------
+export const govTaskInputSchema = z.object(
+  {
+    title: govText('عنوان المهمة مطلوب', 3, 200, 'عنوان المهمة لا يتجاوز 200 حرف', 'عنوان المهمة قصير: 3 أحرف على الأقل'),
+    departmentId: govId('اختر الإدارة'),
+    assigneeUserIds: z
+      .array(govId('موظف غير صالح'), govNeed('اختر الموظف المسؤول'))
+      .min(1, 'اختر الموظف المسؤول: موظف واحد على الأقل')
+      .max(50, 'الموظفون المسؤولون لا يتجاوزون 50'),
+    details: govText('تفاصيل المهمة مطلوبة', 3, 20_000, 'تفاصيل المهمة لا تتجاوز 20000 حرف', 'تفاصيل المهمة قصيرة: 3 أحرف على الأقل'),
+    attachmentIds: govFiles(),
+    priority: z.enum(GOV_PRIORITIES, { errorMap: () => ({ message: 'اختر الأولوية: عادي أو عاجل' }) }),
+    dueDate: govDay('تاريخ التسليم'),
+  },
+  govNeed('بيانات المهمة مطلوبة'),
+);
+export type GovTaskInput = z.infer<typeof govTaskInputSchema>;
+
+/** «رد الموظف — إرفاق الرد وإثبات الإنجاز» [GOV §3; Q6]: a text and at least one proof file. */
+export const govReplySchema = z.object(
+  {
+    text: govText('نص الرد مطلوب', 3, 20_000, 'نص الرد لا يتجاوز 20000 حرف', 'نص الرد قصير: 3 أحرف على الأقل'),
+    attachmentIds: z
+      .array(govId('مرفق غير صالح'), govNeed('أرفق إثبات الإنجاز'))
+      .min(1, 'أرفق إثبات الإنجاز: ملف واحد على الأقل')
+      .max(20, 'المرفقات لا تتجاوز 20 ملفاً'),
+  },
+  govNeed('بيانات الرد مطلوبة'),
+);
+export type GovReplyInput = z.infer<typeof govReplySchema>;
+/** «إعادة للاستكمال» [Q7]: why. */
+export const govReturnSchema = z.object(
+  { reason: govText('اذكر سبب الإعادة', 3, 2000, 'سبب الإعادة لا يتجاوز 2000 حرف', 'سبب الإعادة قصير: 3 أحرف على الأقل') },
+  govNeed('بيانات الإعادة مطلوبة'),
+);
+/** «اعتماد الإنجاز» [GOV §3]: an optional note. */
+export const govApproveSchema = z.object({ note: govOptText(2000, 'الملاحظة').optional() }, govNeed('بيانات الاعتماد مطلوبة'));
+
+export const govTaskListQuerySchema = z.object({
+  q: govOptText(200, 'نص البحث').optional(),
+  status: govBlank(z.enum(GOV_TASK_STATUSES, { errorMap: () => ({ message: 'حالة المهمة غير معروفة' }) })),
+  departmentId: govBlank(govId('الإدارة غير صالحة')),
+  assigneeUserId: govBlank(govId('الموظف غير صالح')),
+  priority: govBlank(z.enum(GOV_PRIORITIES, { errorMap: () => ({ message: 'الأولوية غير معروفة' }) })),
+  from: govBlank(govDay('من تاريخ')),
+  to: govBlank(govDay('إلى تاريخ')),
+  mine: govFlag,
+  page: govPage,
+  limit: govLimit,
+});
+export type GovTaskListQuery = z.infer<typeof govTaskListQuerySchema>;
+
+// ---- Settings (group «الحوكمة والرقابة») [GOV §1.9; plan §4.5] -----------------------------------------------------
+export const govBusinessDaysSchema = z
+  .number({ invalid_type_error: 'عدد أيام العمل رقم' })
+  .int('عدد أيام العمل عدد صحيح')
+  .min(1, 'عدد أيام العمل من 1')
+  .max(30, 'عدد أيام العمل حتى 30');
+export const govOptBusinessDaysSchema = govBusinessDaysSchema.nullable();
+export const GOV_SETTING_KEYS = ['gov.reminderBusinessDays', 'gov.overdueRepeatBusinessDays'] as const;
