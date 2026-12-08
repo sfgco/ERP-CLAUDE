@@ -153,6 +153,9 @@ import { GovHomePage } from './pages/governance/HomePage';
 import { GovMyNoticePage, GovMyNoticesPage, GovNewNoticePage, GovNoticePage, GovNoticesPage } from './pages/governance/NoticesPages';
 import { GovNewNotePage, GovNotePage, GovNotesPage } from './pages/governance/NotesPages';
 import { GovNewTargetPage, GovTargetPage, GovTargetsPage } from './pages/governance/TargetsPages';
+import { GovCompliancePage } from './pages/governance/CompliancePage';
+import { GovDepartmentPage, GovDepartmentsPage, GovEmployeesPage } from './pages/governance/HubPages';
+import { GovLogPage } from './pages/governance/LogPage';
 import { SettlementsPage } from './pages/finance/SettlementsPage';
 import { FinRequestsPage } from './pages/finance/RequestsPage';
 import { FinRequestFormPage } from './pages/finance/RequestFormPage';
@@ -444,6 +447,11 @@ export const router = createBrowserRouter([
               { path: '/governance/targets', element: <GovTargetsPage /> },
               { path: '/governance/targets/new', element: <GovNewTargetPage /> },
               { path: '/governance/targets/:id', element: <GovTargetPage /> },
+              { path: '/governance/compliance', element: <GovCompliancePage /> },
+              { path: '/governance/departments', element: <GovDepartmentsPage /> },
+              { path: '/governance/departments/:code', element: <GovDepartmentPage /> },
+              { path: '/governance/employees', element: <GovEmployeesPage /> },
+              { path: '/governance/log', element: <GovLogPage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

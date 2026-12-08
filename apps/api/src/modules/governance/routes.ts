@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
-import { govActionInputSchema, govActionReplySchema, govApproveSchema, govNoteCloseSchema, govNoteInputSchema, govNoteListQuerySchema, govNoticeInputSchema, govNoticeListQuerySchema, govReplySchema, govReturnSchema, govTaskInputSchema, govTaskListQuerySchema, targetChangeSchema, targetInputSchema, targetListQuerySchema } from '@eayni/shared';
+import { govActionInputSchema, govActionReplySchema, govApproveSchema, govComplianceQuerySchema, govDashboardQuerySchema, govEmployeesQuerySchema, govHubReportSchema, govLogQuerySchema, govNoteCloseSchema, govNoteInputSchema, govNoteListQuerySchema, govNoticeInputSchema, govNoticeListQuerySchema, govReplySchema, govReturnSchema, govTaskInputSchema, govTaskListQuerySchema, targetChangeSchema, targetInputSchema, targetListQuerySchema } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
@@ -11,6 +11,9 @@ import * as tasks from './tasks.service';
 import * as notices from './notices.service';
 import * as notes from './notes.service';
 import * as targets from './targets.service';
+import * as dashboards from './dashboards.service';
+import * as hub from './hub.service';
+import * as log from './log.service';
 
 /**
  * Governance and Oversight API [GOV; docs/GOV_PLAN.md], mounted at `/api/v1/governance`. Who may call a route is
@@ -83,3 +86,31 @@ r.get('/targets', ...authed, targetsReader, validate(targetListQuerySchema, 'que
 r.post('/targets', ...authed, member('توزيع المستهدفات'), validate(targetInputSchema), json((req) => targets.createGovTarget(req, req.body), 201));
 r.get('/targets/:id', ...authed, targetsReader, json((req) => targets.getGovTarget(req, req.params.id)));
 r.post('/targets/:id/versions', ...authed, gate((req) => targets.requireTargetEditor(req, req.params.id)), validate(targetChangeSchema), json((req) => targets.changeGovTarget(req, req.params.id, req.body), 201));
+
+// ---- Dashboards [GOV §1.2, §1.3; plan §9] — Governance and the executive (Q21) ------------------------------------------
+r.get('/dashboard', ...authed, reader('لوحة متابعة الأداء'), validate(govDashboardQuerySchema, 'query'), json((req) => dashboards.performanceDashboard(req, req.query as never)));
+r.get('/compliance', ...authed, reader('لوحة الالتزام'), validate(govComplianceQuerySchema, 'query'), json((req) => dashboards.complianceDashboard(req, req.query as never)));
+
+// ---- The read-only hub [GOV §1.1, §2; answer b; plan §10] — one door, personal data left out, every read audited --------
+r.get('/departments', ...authed, reader('الاطلاع على الإدارات'), json((req) => hub.hubDepartments(req)));
+r.get('/departments/:code', ...authed, reader('الاطلاع على الإدارات'), json((req) => hub.hubDepartment(req, req.params.code)));
+r.get('/employees', ...authed, reader('الاطلاع على الموظفين'), validate(govEmployeesQuerySchema, 'query'), json((req) => hub.hubEmployees(req, req.query as never)));
+r.get('/reports', ...authed, reader('الاطلاع على التقارير'), json((req) => hub.hubReports(req, typeof req.query.department === 'string' && req.query.department ? req.query.department : undefined)));
+r.post(
+  '/reports/:resource',
+  ...authed,
+  reader('الاطلاع على التقارير'),
+  validate(govHubReportSchema),
+  asyncHandler(async (req, res) => {
+    const out = await hub.runHubReport(req as AuthedRequest, req.params.resource, req.body);
+    if (out.kind === 'xlsx') {
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(out.fileName)}`);
+      res.send(out.buffer);
+    } else if (out.kind === 'pdf') res.type('html').send(out.html);
+    else res.json(out.body);
+  }),
+);
+
+// ---- «السجل» [GOV §1.11; plan §14] ------------------------------------------------------------------------------------
+r.get('/log', ...authed, reader('السجل'), validate(govLogQuerySchema, 'query'), json((req) => log.govLog(req, req.query as never)));

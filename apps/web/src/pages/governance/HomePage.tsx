@@ -1,38 +1,160 @@
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { get } from '@/lib/api';
-import { Card, PageHeader, Spinner } from '@/shared/ui';
-import type { GovTaskRow, Paged } from './_data';
+import { Card, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
 import { ReaderOnly } from './_ui';
 
-const STATUSES = ['new', 'in_progress', 'late', 'completed'] as const;
+/** «لوحة تحكم شاملة لمتابعة الأداء المالي والإداري والتشغيلي» [GOV §1.2; plan §9.1; Q21]: every card opens the list behind it. */
+export interface DashCard {
+  key: string;
+  value: number | null;
+  unit: 'count' | 'halalas' | 'kg' | 'hours' | 'bp';
+  link: string | null;
+  tone?: 'red' | 'amber' | 'green' | 'slate';
+}
+interface Dashboard {
+  period: string;
+  periodAr: string;
+  from: string;
+  to: string;
+  financial: DashCard[];
+  administrative: DashCard[];
+  operational: DashCard[];
+  governance: DashCard[];
+  targets: DashCard[];
+  headcountByDepartment: { code: string; nameAr: string; headcount: number }[];
+}
+const SECTIONS = ['governance', 'financial', 'administrative', 'operational', 'targets'] as const;
+const nf = (max = 0) => new Intl.NumberFormat('ar-SA', { maximumFractionDigits: max });
 
-/** «الحوكمة والرقابة» home: the tasks by state, each card opening the list behind it [GOV §2 «متابعة المهام»]. */
+export function cardValue(c: Pick<DashCard, 'value' | 'unit'>, t: (k: string) => string): string {
+  if (c.value === null) return '—';
+  if (c.unit === 'halalas') return `${nf(2).format(c.value / 100)} ${t('gov.dash.units.sar')}`;
+  if (c.unit === 'kg') return `${nf().format(c.value)} ${t('gov.dash.units.kg')}`;
+  if (c.unit === 'hours') return `${nf(1).format(c.value)} ${t('gov.dash.units.hours')}`;
+  if (c.unit === 'bp') return new Intl.NumberFormat('ar-SA', { style: 'percent', maximumFractionDigits: 1 }).format(c.value / 10_000);
+  return nf().format(c.value);
+}
+const TONE: Record<string, string> = { red: 'border-red-300 bg-red-50', amber: 'border-amber-300 bg-amber-50', green: 'border-green-300 bg-green-50', slate: '' };
+
+export function DashCardView({ c }: { c: DashCard }) {
+  const { t } = useTranslation();
+  const body = (
+    <Card className={`h-full ${c.tone ? TONE[c.tone] : ''}`}>
+      <p className="text-sm text-slate-600">{t(`gov.dash.cards.${c.key}`)}</p>
+      <p className={`mt-1 text-2xl font-semibold ${c.tone === 'red' ? 'text-red-700' : ''}`}>
+        <bdi>{cardValue(c, t)}</bdi>
+      </p>
+    </Card>
+  );
+  return c.link ? (
+    <Link to={c.link} className="block h-full rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+      {body}
+    </Link>
+  ) : (
+    body
+  );
+}
+
+const thisYear = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric' }).format(new Date()));
+const YEARS = [thisYear - 1, thisYear, thisYear + 1];
+const kindOf = (p: string) => (/^\d{4}$/.test(p) ? 'yearly' : /-Q\d$/.test(p) ? 'quarterly' : 'monthly');
+
+/** «الحوكمة والرقابة» home: the performance board for a month, a quarter or a year. */
 export function GovHomePage() {
   const { t } = useTranslation();
+  const [sp, setSp] = useSearchParams();
+  const period = sp.get('period') ?? '';
+  const q = useQuery({ queryKey: ['governance', 'dashboard', period], queryFn: () => get<Dashboard>(`/governance/dashboard${period ? `?period=${encodeURIComponent(period)}` : ''}`) });
+  const current = q.data?.period ?? period;
+  const kind = kindOf(current || 'x-01');
+  const setPeriod = (p: string) => setSp(p ? { period: p } : {}, { replace: true });
+  const year = current.slice(0, 4) || String(thisYear);
   return (
     <ReaderOnly>
       <div className="space-y-4">
-        <PageHeader title={t('gov.home.title')} subtitle={t('gov.home.subtitle')} />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {STATUSES.map((s) => (
-            <Count key={s} status={s} />
-          ))}
-        </div>
+        <PageHeader title={t('gov.dash.title')} subtitle={t('gov.dash.subtitle')} />
+        <Card>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label={t('gov.dash.periodKind')}>
+              <Select value={kind} onChange={(e) => setPeriod(e.target.value === 'yearly' ? year : e.target.value === 'quarterly' ? `${year}-Q1` : `${year}-01`)}>
+                {(['monthly', 'quarterly', 'yearly'] as const).map((k) => (
+                  <option key={k} value={k}>
+                    {t(`gov.targets.kinds.${k}`)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            {kind === 'monthly' && (
+              <Field label={t('gov.dash.month')}>
+                <Input type="month" value={current} onChange={(e) => setPeriod(e.target.value)} />
+              </Field>
+            )}
+            {kind !== 'monthly' && (
+              <Field label={t('gov.targets.year')}>
+                <Select value={year} onChange={(e) => setPeriod(kind === 'yearly' ? e.target.value : `${e.target.value}${current.slice(4) || '-Q1'}`)}>
+                  {YEARS.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+            {kind === 'quarterly' && (
+              <Field label={t('gov.dash.quarter')}>
+                <Select value={current.slice(5) || 'Q1'} onChange={(e) => setPeriod(`${year}-${e.target.value}`)}>
+                  {['Q1', 'Q2', 'Q3', 'Q4'].map((x, i) => (
+                    <option key={x} value={x}>
+                      {t(`gov.dash.quarters.${i + 1}`)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+          </div>
+          {q.data && <p className="mt-2 text-sm text-slate-500">{t('gov.dash.range', { period: q.data.periodAr, from: q.data.from, to: q.data.to })}</p>}
+        </Card>
+        {q.isLoading ? (
+          <Spinner />
+        ) : q.error ? (
+          <QueryError error={q.error} onRetry={() => q.refetch()} />
+        ) : (
+          q.data && (
+            <>
+              {SECTIONS.map((s) => (
+                <section key={s} className="space-y-2">
+                  <h2 className="text-lg font-semibold">{t(`gov.dash.sections.${s}`)}</h2>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    {q.data[s].map((c) => (
+                      <DashCardView key={c.key} c={c} />
+                    ))}
+                  </div>
+                </section>
+              ))}
+              {q.data.headcountByDepartment.length > 0 && (
+                <Card>
+                  <h2 className="mb-2 text-lg font-semibold">{t('gov.dash.headcountTitle')}</h2>
+                  <Table head={[t('gov.hub.department'), t('gov.hub.headcount')]}>
+                    {q.data.headcountByDepartment.map((d) => (
+                      <tr key={d.code}>
+                        <Td>
+                          <Link className="text-brand-700 hover:underline" to={`/governance/departments/${d.code}`}>
+                            {d.nameAr}
+                          </Link>
+                        </Td>
+                        <Td>{nf().format(d.headcount)}</Td>
+                      </tr>
+                    ))}
+                  </Table>
+                </Card>
+              )}
+              <p className="text-xs text-slate-500">{t('gov.dash.readOnly')}</p>
+            </>
+          )
+        )}
       </div>
     </ReaderOnly>
-  );
-}
-function Count({ status }: { status: (typeof STATUSES)[number] }) {
-  const { t } = useTranslation();
-  const q = useQuery({ queryKey: ['governance', 'tasks', `count-${status}`], queryFn: () => get<Paged<GovTaskRow>>(`/governance/tasks?status=${status}&limit=1`) });
-  return (
-    <Link to={`/governance/tasks?status=${status}`}>
-      <Card>
-        <p className="text-sm text-slate-500">{t(`gov.home.status.${status}`)}</p>
-        <p className="mt-1 text-2xl font-semibold">{q.isLoading ? <Spinner /> : (q.data?.total ?? 0)}</p>
-      </Card>
-    </Link>
   );
 }

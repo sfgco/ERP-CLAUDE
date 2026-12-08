@@ -1,0 +1,92 @@
+import { useSearchParams } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { get } from '@/lib/api';
+import { Card, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Table, Td } from '@/shared/ui';
+import { ReaderOnly } from './_ui';
+import { EmployeesTable } from './HubPages';
+
+/** «لوحة تحكم شاملة لمتابعة التزام الإدارات والموظفين» [GOV §1.3; plan §9.2]: per department, then its employees. */
+interface Row {
+  _id: string;
+  code: string;
+  nameAr: string;
+  govTasksLate: number;
+  actionsLate: number;
+  notesOpen: number;
+  unreadNotices: number;
+  tasksLate: number;
+  ticketsLate: number;
+  lateDays: number;
+  absentDays: number;
+  missingPunchDays: number;
+}
+const COLS: (keyof Row)[] = ['govTasksLate', 'actionsLate', 'notesOpen', 'unreadNotices', 'tasksLate', 'ticketsLate', 'lateDays', 'absentDays', 'missingPunchDays'];
+const nf = new Intl.NumberFormat('ar-SA');
+
+export function GovCompliancePage() {
+  const { t } = useTranslation();
+  const [sp, setSp] = useSearchParams();
+  const set = (k: string, v: string) => {
+    const n = new URLSearchParams(sp);
+    if (v) n.set(k, v);
+    else n.delete(k);
+    setSp(n, { replace: true });
+  };
+  const from = sp.get('from') ?? '';
+  const to = sp.get('to') ?? '';
+  const chosen = sp.get('departmentId') ?? '';
+  const q = useQuery({ queryKey: ['governance', 'compliance', from, to], queryFn: () => get<{ from: string; to: string; items: Row[] }>(`/governance/compliance?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()}`) });
+  const dept = q.data?.items.find((d) => d._id === chosen);
+  return (
+    <ReaderOnly>
+      <div className="space-y-4">
+        <PageHeader title={t('gov.compliance.title')} subtitle={t('gov.compliance.subtitle')} />
+        <Card>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={t('gov.hub.from')}>
+              <Input type="date" value={from} onChange={(e) => set('from', e.target.value)} />
+            </Field>
+            <Field label={t('gov.hub.to')}>
+              <Input type="date" value={to} onChange={(e) => set('to', e.target.value)} />
+            </Field>
+          </div>
+          {q.data && <p className="mt-2 text-sm text-slate-500">{t('gov.compliance.range', { from: q.data.from, to: q.data.to })}</p>}
+        </Card>
+        {q.isLoading ? (
+          <Spinner />
+        ) : q.error ? (
+          <QueryError error={q.error} onRetry={() => q.refetch()} />
+        ) : !q.data?.items.length ? (
+          <EmptyState title={t('gov.hub.empty')} />
+        ) : (
+          <Card>
+            <Table head={[t('gov.hub.department'), ...COLS.map((c) => t(`gov.compliance.cols.${c}`))]}>
+              {q.data.items.map((d) => (
+                <tr key={d._id} className={d._id === chosen ? 'bg-brand-50' : ''}>
+                  <Td className="min-w-36">
+                    <button type="button" className="min-h-11 text-start text-brand-700 hover:underline" onClick={() => set('departmentId', d._id === chosen ? '' : d._id)}>
+                      {d.nameAr}
+                    </button>
+                  </Td>
+                  {COLS.map((c) => (
+                    <Td key={c} className={Number(d[c]) ? 'font-semibold text-red-700' : ''}>
+                      {nf.format(Number(d[c]))}
+                    </Td>
+                  ))}
+                </tr>
+              ))}
+            </Table>
+            <p className="mt-2 text-sm text-slate-500">{t('gov.compliance.pickHint')}</p>
+          </Card>
+        )}
+        {dept && (
+          <section className="space-y-2">
+            <h2 className="text-lg font-semibold">{t('gov.compliance.employeesOf', { name: dept.nameAr })}</h2>
+            <EmployeesTable departmentId={dept._id} from={q.data?.from} to={q.data?.to} />
+          </section>
+        )}
+      </div>
+    </ReaderOnly>
+  );
+}

@@ -234,3 +234,54 @@ export const govNoteListQuerySchema = z.object({
   limit: govLimit,
 });
 export type GovNoteListQuery = z.infer<typeof govNoteListQuerySchema>;
+
+// ---- g5: dashboards, the read-only hub and the log [GOV §1.1–§1.3, §1.6, §1.11, §2; answer b; plan §9, §10, §14] -------
+/** «الفترة»: a month `YYYY-MM`, a quarter `YYYY-Qn` or a year `YYYY` (empty = this month in Riyadh). */
+export const govPeriodSchema = govBlank(z.string(govNeed('الفترة نص')).regex(/^\d{4}(-Q[1-4]|-(0[1-9]|1[0-2]))?$/, 'الفترة شهر (سنة-شهر) أو ربع سنة (سنة-Q1) أو سنة'));
+export const govDashboardQuerySchema = z.object({ period: govPeriodSchema });
+export type GovDashboardQuery = z.infer<typeof govDashboardQuerySchema>;
+
+export const govComplianceQuerySchema = z.object({ from: govBlank(govDay('من تاريخ')), to: govBlank(govDay('إلى تاريخ')) });
+export type GovComplianceQuery = z.infer<typeof govComplianceQuerySchema>;
+
+/** «الاطلاع على الموظفين — متابعة المهام والأداء والالتزام»: never a phone, an address, an identity or a bank field. */
+export const govEmployeesQuerySchema = z.object({
+  departmentId: govBlank(govId('الإدارة غير صالحة')),
+  q: govOptText(200, 'نص البحث').optional(),
+  from: govBlank(govDay('من تاريخ')),
+  to: govBlank(govDay('إلى تاريخ')),
+  page: govPage,
+  limit: govLimit,
+});
+export type GovEmployeesQuery = z.infer<typeof govEmployeesQuerySchema>;
+
+/** «الاطلاع على التقارير»: a department's report, read-only, its personal-data columns left out (answer b). */
+export const GOV_REPORT_FORMATS = ['preview', 'xlsx', 'pdf'] as const;
+export const govHubReportSchema = z.object(
+  {
+    fields: z.array(z.string(govNeed('الحقل نص')).min(1, 'الحقل مطلوب').max(120, 'الحقل غير صالح'), govNeed('الحقول قائمة')).max(200, 'الحقول لا تتجاوز 200').optional(),
+    filters: z.record(z.unknown(), govNeed('عوامل التصفية كائن')).default({}),
+    format: z.enum(GOV_REPORT_FORMATS, { errorMap: () => ({ message: 'صيغة التقرير: معاينة أو Excel أو PDF' }) }).default('preview'),
+    limit: z.number(govNeed('عدد الصفوف رقم')).int('عدد الصفوف عدد صحيح').min(1, 'عدد الصفوف من 1').max(5000, 'عدد الصفوف حتى 5000').default(1000),
+  },
+  govNeed('بيانات التقرير مطلوبة'),
+);
+export type GovHubReportInput = z.infer<typeof govHubReportSchema>;
+
+/** «السجل» [GOV §1.11]: every task, notice, note and corrective action. */
+export const GOV_LOG_TYPES = ['task', 'notice', 'note', 'action'] as const;
+export type GovLogType = (typeof GOV_LOG_TYPES)[number];
+export const GOV_LOG_TYPE_AR: Record<GovLogType, string> = { task: 'مهمة', notice: 'إشعار', note: 'ملاحظة رقابية', action: 'إجراء تصحيحي' };
+export const govLogQuerySchema = z.object({
+  q: govOptText(200, 'نص البحث').optional(),
+  type: govBlank(z.enum(GOV_LOG_TYPES, { errorMap: () => ({ message: 'النوع: مهمة أو إشعار أو ملاحظة رقابية أو إجراء تصحيحي' }) })),
+  departmentId: govBlank(govId('الإدارة غير صالحة')),
+  userId: govBlank(govId('الموظف غير صالح')),
+  late: govFlag,
+  open: govFlag,
+  from: govBlank(govDay('من تاريخ')),
+  to: govBlank(govDay('إلى تاريخ')),
+  page: govPage,
+  limit: govLimit,
+});
+export type GovLogQuery = z.infer<typeof govLogQuerySchema>;

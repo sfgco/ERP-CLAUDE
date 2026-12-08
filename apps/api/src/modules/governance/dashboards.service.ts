@@ -1,0 +1,166 @@
+import { targetPeriodAr, type GovComplianceQuery, type GovDashboardQuery } from '@eayni/shared';
+import { actorFrom, type AuthedRequest } from '../../core/http/context';
+import { recordAudit } from '../../core/audit/service';
+import { riyadhDate } from '../../core/dates/businessDays';
+import { targetPeriodBounds } from '../../core/targets/service';
+import { Department } from '../../core/org/model';
+import { User } from '../../core/auth/model';
+import { GovNote, GovTask } from './model';
+import { requireReader } from './access';
+import { refuse } from './errors';
+import { listGovTargets } from './targets.service';
+import { unreadNotices } from './hub.service';
+import * as ports from './ports';
+
+/**
+ * «لوحة الأداء المالي والإداري والتشغيلي» [GOV §1.2; plan §9.1] and «لوحة التزام الإدارات والموظفين» [GOV §1.3; plan
+ * §9.2]. Governance and the executive read them (Q21). Each card carries the link of the Governance list behind it; the
+ * numbers are computed with the same filters as those lists, so a card and its list always agree.
+ */
+export interface Card {
+  key: string;
+  value: number | null;
+  unit: 'count' | 'halalas' | 'kg' | 'hours' | 'bp';
+  link: string | null;
+  tone?: 'red' | 'amber' | 'green' | 'slate';
+}
+const card = (key: string, value: number | null, unit: Card['unit'], link: string | null, tone?: Card['tone']): Card => ({ key, value, unit, link, ...(tone ? { tone } : {}) });
+const sum = (m: Map<string, number>) => [...m.values()].reduce((s, n) => s + n, 0);
+const report = (code: string, resource: string) => `/governance/departments/${code}?report=${encodeURIComponent(resource)}`;
+
+/** The period of a dashboard: a month, a quarter or a year; this month in Riyadh when empty. */
+export function dashboardPeriod(period: string | undefined, now = new Date()) {
+  const p = period ?? riyadhDate(now).slice(0, 7);
+  const { from, to } = targetPeriodBounds(p);
+  return { period: p, periodAr: targetPeriodAr(p), from: riyadhDate(from), to: riyadhDate(new Date(to.getTime() - 1)) };
+}
+
+export async function performanceDashboard(req: AuthedRequest, q: GovDashboardQuery) {
+  requireReader(req, 'لوحة متابعة الأداء');
+  const now = new Date();
+  const today = riyadhDate(now);
+  const p = dashboardPeriod(q.period, now);
+  const [fin, heads, hr, tickets, core, ops, govNew, govProgress, govLate, govDone, actionsLate, notesOpen, targets] = await Promise.all([
+    ports.financeFacts(p.from, p.to, now),
+    ports.headcountByDepartment(),
+    ports.hrRequestFacts(now),
+    ports.ticketFacts(now),
+    ports.coreTaskFacts(now),
+    ports.operationalFacts(p.from, p.to, p.period, now),
+    // The same filters as «متابعة المهام» (tasks.service statusFilter), so a card and its list agree.
+    GovTask.countDocuments({ stage: 'new', dueDate: { $gte: today } }),
+    GovTask.countDocuments({ stage: 'in_progress', dueDate: { $gte: today } }),
+    GovTask.countDocuments({ stage: { $ne: 'completed' }, dueDate: { $lt: today } }),
+    GovTask.countDocuments({ stage: 'completed' }),
+    lateActionCount(today),
+    GovNote.countDocuments({ state: 'open' }),
+    listGovTargets(req, { period: p.period, page: 1, limit: 1, mine: false } as never),
+  ]);
+  const depts = await Department.find({ deletedAt: null }).select('code nameAr').sort({ nameAr: 1 }).lean();
+  await recordAudit(actorFrom(req), { action: 'view', resource: 'governance.dashboard', meta: { period: p.period } });
+  const tp = encodeURIComponent(p.period);
+  return {
+    ...p,
+    financial: [
+      card('revenue', fin.revenueHalalas, 'halalas', report('finance', 'fin.report.revenue')),
+      card('expensesApproved', fin.expensesApprovedHalalas, 'halalas', report('finance', 'fin.report.expenses')),
+      card('expensesPaid', fin.expensesPaidHalalas, 'halalas', report('finance', 'fin.report.payments')),
+      card('receivable', fin.receivableHalalas, 'halalas', report('finance', 'fin.report.ageing')),
+      card('payable', fin.payableHalalas, 'halalas', report('finance', 'fin.report.outgoing')),
+      card('payableOverdue', fin.payableOverdueHalalas, 'halalas', report('finance', 'fin.report.outgoing'), fin.payableOverdueHalalas ? 'red' : undefined),
+    ],
+    administrative: [
+      card('headcount', sum(heads), 'count', '/governance/employees'),
+      card('hrRequestsOpen', sum(hr.open), 'count', report('hr', 'hr.requests')),
+      card('hrRequestsLate', sum(hr.late), 'count', report('hr', 'hr.requests'), sum(hr.late) ? 'red' : undefined),
+      card('ticketsOpen', sum(tickets.open), 'count', '/governance/compliance'),
+      card('ticketsLate', sum(tickets.late), 'count', '/governance/compliance', sum(tickets.late) ? 'red' : undefined),
+      card('tasksOpen', sum(core.open), 'count', '/governance/compliance'),
+      card('tasksLate', sum(core.late), 'count', '/governance/compliance', sum(core.late) ? 'red' : undefined),
+    ],
+    operational: [
+      card('opsIncoming', ops.ops.incoming, 'count', report('ops', 'ops.report.requests')),
+      card('opsOpen', ops.ops.open, 'count', report('ops', 'ops.report.requests')),
+      card('opsLate', ops.ops.late, 'count', report('ops', 'ops.report.delays'), ops.ops.late ? 'red' : undefined),
+      card('opsCompleted', ops.ops.completed, 'count', report('ops', 'ops.report.requests')),
+      card('visitsScheduled', ops.ops.visitsScheduled, 'count', report('ops', 'ops.report.visits')),
+      card('visitsDone', ops.ops.visitsDone, 'count', report('ops', 'ops.report.visits')),
+      card('weightKg', ops.ops.weightKg, 'kg', report('ops', 'ops.report.weights')),
+      card('csReceived', ops.cs.received, 'count', report('cs', 'cs.report.conversations')),
+      card('csOpen', ops.cs.open, 'count', report('cs', 'cs.report.conversations')),
+      card('csResponse', ops.cs.responseTime, 'hours', report('cs', 'cs.report.response_times')),
+      card('prcReceived', ops.procurement.received, 'count', report('procurement', 'procurement.report.requests')),
+      card('prcOpen', ops.procurement.open, 'count', report('procurement', 'procurement.report.requests')),
+      card('itProjectsLate', ops.projects.itLate, 'count', report('it', 'it.report.projects'), ops.projects.itLate ? 'red' : undefined),
+      card('mktProjectsLate', ops.projects.mktLate, 'count', report('marketing', 'marketing.projects'), ops.projects.mktLate ? 'red' : undefined),
+    ],
+    governance: [
+      card('govTasksNew', govNew, 'count', '/governance/tasks?status=new'),
+      card('govTasksInProgress', govProgress, 'count', '/governance/tasks?status=in_progress'),
+      card('govTasksLate', govLate, 'count', '/governance/tasks?status=late', govLate ? 'red' : undefined),
+      card('govTasksCompleted', govDone, 'count', '/governance/tasks?status=completed'),
+      card('notesOpen', notesOpen, 'count', '/governance/notes?state=open'),
+      card('actionsLate', actionsLate, 'count', '/governance/log?type=action&late=true', actionsLate ? 'red' : undefined),
+    ],
+    targets: (['below', 'achieved', 'exceeded', 'no_data', 'no_source'] as const).map((s) => card(`target_${s}`, (targets.counts as Record<string, number>)[s] ?? 0, 'count', `/governance/targets?period=${tp}&status=${s}`, s === 'below' && (targets.counts as Record<string, number>)[s] ? 'red' : undefined)),
+    headcountByDepartment: depts.map((d) => ({ code: d.code, nameAr: d.nameAr, headcount: heads.get(String(d._id)) ?? 0 })).filter((d) => d.headcount > 0),
+  };
+}
+
+/** Corrective actions not closed and past their deadline (the same rule as the note's page and the log). */
+async function lateActionCount(today: string): Promise<number> {
+  const [r] = await GovNote.aggregate<{ n: number }>([{ $unwind: '$actions' }, { $match: { 'actions.state': { $ne: 'closed' }, 'actions.deadline': { $lt: today } } }, { $count: 'n' }]);
+  return r?.n ?? 0;
+}
+
+/**
+ * «لوحة التزام الإدارات والموظفين» [GOV §1.3; plan §9.2]: per department — late Governance tasks, late corrective actions,
+ * open notes, unread notices, late platform tasks and tickets, and HR's attendance facts for the period. The per-employee
+ * view of a department is `/governance/employees` (hub.service).
+ */
+export async function complianceDashboard(req: AuthedRequest, q: GovComplianceQuery) {
+  requireReader(req, 'لوحة الالتزام');
+  const now = new Date();
+  const today = riyadhDate(now);
+  const from = q.from ?? `${today.slice(0, 8)}01`;
+  const to = q.to ?? today;
+  if (from > to) throw refuse([{ path: 'to', message: 'إلى تاريخ لا يسبق من تاريخ' }]);
+  const [depts, core, tickets, attendance, govLate, actionsLate, notesOpen, users] = await Promise.all([
+    Department.find({ deletedAt: null }).select('code nameAr').sort({ nameAr: 1 }).lean(),
+    ports.coreTaskFacts(now),
+    ports.ticketFacts(now),
+    ports.attendanceByDepartment(from, to),
+    GovTask.aggregate<{ _id: unknown; n: number }>([{ $match: { stage: { $ne: 'completed' }, dueDate: { $lt: today } } }, { $group: { _id: '$departmentId', n: { $sum: 1 } } }]),
+    GovNote.aggregate<{ _id: unknown; n: number }>([{ $unwind: '$actions' }, { $match: { 'actions.state': { $ne: 'closed' }, 'actions.deadline': { $lt: today } } }, { $group: { _id: '$departmentId', n: { $sum: 1 } } }]),
+    GovNote.aggregate<{ _id: unknown; n: number }>([{ $match: { state: 'open' } }, { $group: { _id: '$departmentId', n: { $sum: 1 } } }]),
+    User.find({ status: 'active', deletedAt: null, departmentId: { $ne: null } }).select('_id departmentId').lean(),
+  ]);
+  const unread = await unreadNotices(users.map((u) => u._id));
+  const unreadByDept = new Map<string, number>();
+  for (const u of users) unreadByDept.set(String(u.departmentId), (unreadByDept.get(String(u.departmentId)) ?? 0) + (unread.get(String(u._id)) ?? 0));
+  const m = (rows: { _id: unknown; n: number }[]) => new Map(rows.map((r) => [String(r._id), r.n]));
+  const [gl, al, no] = [m(govLate), m(actionsLate), m(notesOpen)];
+  await recordAudit(actorFrom(req), { action: 'view', resource: 'governance.compliance', meta: { from, to } });
+  return {
+    from,
+    to,
+    items: depts.map((d) => {
+      const id = String(d._id);
+      const a = attendance.get(id) ?? { late: 0, absent: 0, missing: 0 };
+      return {
+        _id: id,
+        code: d.code,
+        nameAr: d.nameAr,
+        govTasksLate: gl.get(id) ?? 0,
+        actionsLate: al.get(id) ?? 0,
+        notesOpen: no.get(id) ?? 0,
+        unreadNotices: unreadByDept.get(id) ?? 0,
+        tasksLate: core.late.get(id) ?? 0,
+        ticketsLate: tickets.late.get(id) ?? 0,
+        lateDays: a.late,
+        absentDays: a.absent,
+        missingPunchDays: a.missing,
+      };
+    }),
+  };
+}

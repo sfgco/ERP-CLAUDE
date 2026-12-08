@@ -381,6 +381,9 @@ export function AppShell() {
   ];
   const govItems = [
     { to: '/governance', label: t('nav.govHome'), icon: LayoutDashboard, show: !!govMeta.data?.reader },
+    { to: '/governance/compliance', label: t('nav.govCompliance'), icon: ShieldCheck, show: !!govMeta.data?.reader },
+    { to: '/governance/departments', label: t('nav.govDepartments'), icon: Building2, show: !!govMeta.data?.reader },
+    { to: '/governance/employees', label: t('nav.govEmployees'), icon: Users, show: !!govMeta.data?.reader },
     { to: '/governance/tasks', label: t('nav.govTasks'), icon: ListChecks, show: !!govMeta.data?.reader },
     { to: '/governance/tasks/new', label: t('nav.govNewTask'), icon: FileText, show: !!govMeta.data?.member },
     { to: '/governance/notices', label: t('nav.govNotices'), icon: Megaphone, show: !!govMeta.data?.reader },
@@ -391,6 +394,7 @@ export function AppShell() {
     { to: '/governance/targets/new', label: t('nav.govNewTarget'), icon: Crosshair, show: !!govMeta.data?.member },
     { to: '/governance/my-tasks', label: t('nav.govMyTasks'), icon: ClipboardCheck, show: !!govMeta.data },
     { to: '/governance/my-notices', label: t('nav.govMyNotices'), icon: Bell, show: !!govMeta.data },
+    { to: '/governance/log', label: t('nav.govLog'), icon: History, show: !!govMeta.data?.reader },
     { to: '/governance/settings', label: t('nav.govSettings'), icon: Settings, show: !!govMeta.data?.reader },
   ];
   const procurementItems = [

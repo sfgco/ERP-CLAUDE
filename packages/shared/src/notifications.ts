@@ -272,6 +272,7 @@ export const NOTIFICATION_TYPES = [
   'gov.action.overdue', // g3 [Q15] past the deadline (the responsible, his manager, the note's author)
   'target.changed', // g4 [GOV §1.4; answer a] a target changed by someone else (Governance; Business Development later)
   'gov.target.low', // g4 [GOV §1.6; Q19] a target below its minimum (Governance and the department's manager)
+  'gov.late_work', // g5 [GOV §1.6; Q20] platform tasks and projects newly past their date (Governance, once each)
   'generic',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -534,5 +535,6 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'gov.action.overdue': 'تجاوز الإجراء التصحيحي موعد المعالجة',
   'target.changed': 'تعديل على مستهدف',
   'gov.target.low': 'أداء دون المستهدف',
+  'gov.late_work': 'مهام ومشاريع متأخرة',
   generic: 'إشعار',
 };

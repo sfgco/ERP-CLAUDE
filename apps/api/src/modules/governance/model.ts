@@ -166,3 +166,20 @@ const govNoteSchema = new Schema(
 govNoteSchema.index({ 'actions.responsibleUserId': 1 });
 export const GovNote = model('GovNote', govNoteSchema);
 export type GovNoteDoc = InferSchemaType<typeof govNoteSchema> & { _id: unknown; createdAt?: Date };
+
+// ---- g5: «تنبيه تأخر تنفيذ المهام والمشاريع» [GOV §1.6; DECISIONS §34 Q20] — one row per late item told, append-only ---
+const govLateAlertSchema = new Schema(
+  {
+    /** `kind:id:due` — a rescheduled item that becomes late again is a new lateness. */
+    key: { type: String, required: true, unique: true },
+    kind: { type: String, enum: ['task', 'it_project', 'mkt_project'], required: true },
+    refId: { type: Schema.Types.ObjectId, required: true },
+    departmentId: { type: Schema.Types.ObjectId, ref: 'Department', default: null },
+    number: { type: String, default: '' },
+    titleAr: { type: String, default: '' },
+    due: { type: String, required: true },
+    alertedAt: { type: Date, required: true },
+  },
+  { timestamps: false },
+);
+export const GovLateAlert = model('GovLateAlert', govLateAlertSchema);

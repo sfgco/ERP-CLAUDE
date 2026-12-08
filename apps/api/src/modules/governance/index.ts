@@ -7,6 +7,8 @@ import { canReadTaskFiles, govTaskWorkItems } from './tasks.service';
 import { runActionReminders, runTaskReminders } from './jobs';
 import { canReadNoteFiles, govActionWorkItems } from './notes.service';
 import { runLowPerformance } from './targets.service';
+import { runLateWork } from './lateWork';
+import { registerGovExports } from './log.service';
 import { canReadNoticeFiles } from './notices.service';
 
 let registered = false;
@@ -33,4 +35,8 @@ export function registerGovernanceModule(): void {
   registerRecordLock('gov_note', async () => true);
   // g4 [GOV §1.6; Q19]: a target below its minimum at period end (or under the owner's pace during it), told once.
   registerJob('gov.lowPerformance', (now) => runLowPerformance(now), 'daily');
+  // g5 [GOV §1.6; Q20]: platform tasks and IT and Marketing projects newly past their date, told to Governance once.
+  registerJob('gov.lateWork', (now) => runLateWork(now), 'daily');
+  // g5 [GOV §1.11, §2 «تصدير التقارير»]: the log and the targets in the core export builder (`governance.reports`).
+  registerGovExports();
 }
