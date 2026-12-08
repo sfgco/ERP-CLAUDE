@@ -35,10 +35,10 @@ The seed leaves five requests (numbers `LEG-2026-00001` … `00005` in this orde
 ## Walk — l1: sending and «البريد الصادر» (about 10 minutes)
 
 1. **Menu** — maha and layan → group «الشؤون القانونية»: «ملخص الطلبات القانونية», «الطلبات القانونية», «البريد الصادر», «ردود غير مطابقة», «تقارير الشؤون القانونية», «إعدادات الشؤون القانونية». ziad, bassam, raghad, jawaher and haya → «ملخص الطلبات القانونية», «الطلبات القانونية», «طلب قانوني جديد». maha has no «طلب قانوني جديد»: Legal receives, it does not send. reem and abdullah have no group. [LEG §1.4; answer d]
-2. **Send** — ziad → «طلب قانوني جديد»: نوع الطلب (مراجعة عقد / استشارة قانونية / صياغة عقد / مراجعة خطاب / أخرى — «أخرى» asks for a description), عنوان الطلب, تفاصيل الطلب, المرفقات, الأولوية (عادي / عاجل). The number, the department, the requester's name and the date are the system's and are not on the form. Send it empty: every field says in Arabic what is missing. With the fields filled the page opens on the new request, «مرسل», and its mail: «لم يُرسل: لا يوجد عنوان للممثل القانوني». maha and layan are told «طلب قانوني جديد»; the request's own log says «لم يُرسل البريد: لا يوجد عنوان للممثل القانوني». [LEG §1, §2, §3]
-3. **The representative's address (owner's value)** — layan → «إعدادات الشؤون القانونية» → «البريد الإلكتروني للممثل القانوني» → `lawyer@example.com` → حفظ (the group says «مؤقت حتى اعتماد المالك»). maha can read the settings but every «حفظ» answers «إعدادات الشؤون القانونية لمدير الشؤون القانونية». The other settings — «بريد الشؤون القانونية الذي تُرسل منه الطلبات», «الإدارات التي ترسل طلبات قانونية», «تنبيه الطلب القانوني بلا رد (أيام عمل حسب الأولوية)», «الحد الأعلى لحجم مرفق الطلب القانوني (ميغابايت)» — stay as shipped.
+2. **Send** — ziad → «طلب قانوني جديد»: نوع الطلب (مراجعة عقد / استشارة قانونية / صياغة عقد / مراجعة خطاب / أخرى — «أخرى» asks for a description), عنوان الطلب, تفاصيل الطلب, المرفقات, الأولوية (عادي / عاجل). The number, the department, the requester's name and the date are the system's: the form shows them read-only («يُعطى عند الإرسال», «الحوكمة», ziad's own name, today). Send it empty: every field says in Arabic what is missing; a title or details of one or two letters says it is too short («عنوان الطلب قصير: 3 أحرف على الأقل»). Fix a field and its message goes at once; the banner goes when no message is left. With the fields filled the page opens on the new request, «مرسل», and its mail: «لم يُرسل: لا يوجد عنوان للممثل القانوني». maha and layan are told «طلب قانوني جديد»; the request's own log says «لم يُرسل البريد: لا يوجد عنوان للممثل القانوني». [LEG §1, §2, §3]
+3. **The representative's address (owner's value)** — layan → «إعدادات الشؤون القانونية» → «البريد الإلكتروني للممثل القانوني» → `lawyer@example.com` → حفظ (the group says «مؤقت حتى اعتماد المالك»). maha can read the settings but every «حفظ» answers «إعدادات الشؤون القانونية لمدير الشؤون القانونية». «الإدارات التي ترسل طلبات قانونية» is a list of the org chart's departments by name with a box each (الحوكمة, تطوير الأعمال, المالية, الموارد البشرية ticked; «الشؤون القانونية» is not offered: it receives). The other settings — «بريد الشؤون القانونية الذي تُرسل منه الطلبات», «تنبيه الطلب القانوني بلا رد (أيام عمل حسب الأولوية)», «الحد الأعلى لحجم مرفق الطلب القانوني (ميغابايت)» — stay as shipped. No help text carries an internal reference.
 4. **Send again** — maha → ziad's request → «إرسال البريد إلى الممثل القانوني مرة أخرى»: a new mail row «إعادة إرسال البريد» → «أُرسل»; the earlier row stays as it was (a mail is never changed). [plan §3.3]
-5. **«البريد الصادر»** — maha → `/legal/outbox`: every mail out with its request number, kind, address, date and delivery. The page says the dev outbox is in use (no real mail leaves this machine). Open the mail: the subject carries the number and the reply token `R-XXXXXXXX`; the body has the request's fields and its files. ziad's request page shows the mail state but **not** the token. [answer c]
+5. **«البريد الصادر»** — maha → `/legal/outbox`: every mail out with its request number, kind, address, date and delivery. The page says the dev outbox is in use (no real mail leaves this machine). Open the mail: the subject carries the number and the reply token `R-XXXXXXXX`; the body has the request's fields and its files. ziad's request page shows the mail state but **not** the token — nor any other `R-XXXXXXXX` a mail attached from «ردود غير مطابقة» may carry. Numbers never break across lines, and the address, the time and «النسخة n» each stay whole in their line. [answer c]
 6. **Who sees what** — raghad → «الطلبات القانونية»: her own request only; ziad's request by its address answers «الطلب القانوني غير موجود». bassam: every request of «الحوكمة» (ziad's and his own). maha: all five departments' requests with the filters (القسم, النوع, الحالة, الأولوية, من/إلى تاريخ الإرسال, المفتوحة فقط). [answer d]
 
 ## Walk — l2: the reply (about 15 minutes)
@@ -62,11 +62,27 @@ The seed leaves five requests (numbers `LEG-2026-00001` … `00005` in this orde
 17. **«تقارير الشؤون القانونية»** — maha → «سجل الطلبات القانونية» and «سجل المراسلات القانونية»: field picker, period, department, type, state; «معاينة», «تنزيل Excel», «صفحة للطباعة». The correspondence register carries no message text and no file names. ziad, bassam and abdullah have no registers. [plan §7.3]
 18. **«طلب قانوني بلا رد»** — layan → «تنبيه الطلب القانوني بلا رد (أيام عمل حسب الأولوية)» (empty by default, owner's value) → e.g. 5 for عادي and 2 for عاجل. The daily job then tells Legal («طلب قانوني بلا رد») once per version about an open request with no legal reply since its last send. While empty, nothing is sent. [Q20]
 
+## After the owner's walk (2026-12-07)
+
+The owner walked every flow and refusal above in the browser and named eight points; all are fixed on `legal-l4` (DECISIONS §33 «after the walk», `docs/LEGAL_COVERAGE.md` «The owner's walk»):
+1. «الإدارات التي ترسل طلبات قانونية» — boxes by department name instead of codes; the API refuses an unknown or inactive code, and Legal itself, in Arabic.
+2. Help texts — no «(DECISIONS §33 Q5)» or «(Q20)» on screen; the references stay in the code.
+3. «تقارير الشؤون القانونية» → «معاينة» — the table scrolls inside its card; a request number never wraps, in any Legal table, subject, mail body or title.
+4. Mixed lines — the reply card's sender address, time and «النسخة n», and the times in «ردود غير مطابقة» and «البريد الصادر», are isolated pieces; Legal shows one date-time format.
+5. Messages — reem opening a Legal page reads who the requests are for; sending keeps the sending message. One or two letters in a text field read «… قصير: 3 أحرف على الأقل», an empty one «… مطلوب».
+6. A refused form — each field's message goes as soon as the field is valid, the banner when none is left.
+7. «طلب قانوني جديد» — «اسم مقدم الطلب» shows the signed-in user's name (read-only; the server still takes it from the account).
+8. The department's «المراسلات» — every `R-XXXXXXXX` is masked, not only the request's own token.
+
 ## Refusals to try (each answers with its reason)
 
 | Who | What | Answer |
 |---|---|---|
-| abdullah (executive), reem (Sales), the system admin | any Legal page or API | 403 — Legal is for the four sending departments and Legal only (answer d) |
+| abdullah (executive), the system admin | any Legal page or API | 403 — Legal is for Legal and the sending department only (answer d) |
+| reem (Sales) | «الطلبات القانونية», «ملخص الطلبات القانونية» or any other Legal page | 403 «الطلبات القانونية للشؤون القانونية والإدارات المرسلة فقط: الحوكمة وتطوير الأعمال والمالية والموارد البشرية» |
+| reem (Sales) | sending (API) | 403 «إرسال الطلبات القانونية متاح لإدارات الحوكمة وتطوير الأعمال والمالية والموارد البشرية فقط» |
+| layan | «الإدارات التي ترسل طلبات قانونية» with a code that names no active department (API) | 400 «الإدارة «…» غير موجودة في الهيكل التنظيمي أو غير نشطة» |
+| maha | «نص الرد» of one letter | 400 «نص الرد قصير: 3 أحرف على الأقل» |
 | a Sales or Operations department manager | «طلب قانوني جديد» | 403 — his department is not a sending department |
 | maha | «طلب قانوني جديد» | 403 — sending is for the four departments |
 | raghad | ziad's request by its address | 404 «الطلب القانوني غير موجود» |

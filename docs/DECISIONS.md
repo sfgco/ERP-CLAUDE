@@ -1157,3 +1157,16 @@ The owner added a new department, **«الشؤون القانونية»** (code 
 - When HR creates the real «الحوكمة» and «تطوير الأعمال», the legal manager sets their codes in Legal's settings.
 - Screens are not checked in a browser; the owner walks them.
 - All sample data is invented; the representative's address is never seeded.
+
+### Legal l1–l4 — the owner's walk (2026-12-07)
+The owner walked `legal-l4` (`docs/LEGAL.md`) in the browser, on this folder's servers with the sample logins; every flow and refusal passed. Eight points were fixed together on `legal-l4` (tested in `legal-walk-fixes.test.ts` and the web `legal-walk.test.ts`); **not merged**:
+1. **The sending departments are chosen by name** [LEG §1.4; Q5]. «الإدارات التي ترسل طلبات قانونية» lists the org chart's active departments by Arabic name, each with a box; Legal itself is not offered. The setting still stores the codes. The API refuses an unknown or inactive code, and Legal itself, in Arabic.
+2. **No internal references on screen.** The Legal settings' help texts no longer show «(DECISIONS §33 …)» or «(Q…)»; the references stay in code comments.
+3. **Tables and numbers** [LEG §1.3]. Legal's tables scroll inside their card and never widen the page. A request number is never cut across two lines.
+4. **Mixed-direction lines.** Addresses, numbers, «النسخة n» and times are isolated pieces of their line. Legal shows one date-time format, in the calendar the user chose.
+5. **Two refusals, two messages** [LEG §1.4; answer d]. Opening a Legal page with no place there reads «الطلبات القانونية للشؤون القانونية والإدارات المرسلة فقط: …»; sending reads «إرسال الطلبات القانونية متاح لإدارات … فقط». Both name the departments from the setting. **A short text is not a missing one** [LEG §2, §3]: «عنوان الطلب قصير: 3 أحرف على الأقل» and the like for the title, details, changes, reply and discard reason.
+6. **A fixed field loses its message at once**; the banner goes when no message is left.
+7. **«اسم مقدم الطلب»** [LEG §2] shows the signed-in user's name, read-only. The server still takes it from the account.
+8. **No reply token reaches the department** [Q24]. Every `R-XXXXXXXX` in a text the department sees is masked, not only its request's own token.
+
+Every answer Q5–Q30 and every owner value stays «مؤقت حتى اعتماد المالك»: the representative addresses, the legal mailbox, the alert days and the attachment limit stay **empty**.
