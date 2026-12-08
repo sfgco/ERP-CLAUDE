@@ -46,12 +46,12 @@ describe('LEG l4 — «ملخص الطلبات القانونية» [plan §7.2;
     // Each tile equals the list it opens.
     for (const s of legal.states as { code: string; n: number }[]) expect((await api(fx.t.maha).get(`/legal/requests?state=${s.code}`)).body.total, s.code).toBe(s.n);
     expect((await api(fx.t.maha).get('/legal/requests?priority=urgent&open=true')).body.total).toBe(legal.urgentOpen);
-    expect(legal.departments.map((d: { nameAr: string }) => d.nameAr).sort()).toEqual(['الحوكمة', 'تطوير الأعمال'].sort());
+    expect(legal.departments.map((d: { nameAr: string }) => d.nameAr).sort()).toEqual(['الحوكمة والرقابة', 'تطوير الأعمال'].sort());
     const ziad = (await api(fx.t.ziad).get('/legal/summary')).body;
     expect(ziad).toMatchObject({ officer: false, total: 2, unmatchedWaiting: null });
     const bassam = (await api(fx.t.bassam).get('/legal/summary')).body;
     expect(bassam.total).toBe(2);
-    expect(bassam.departments.map((d: { nameAr: string }) => d.nameAr)).toEqual(['الحوكمة']);
+    expect(bassam.departments.map((d: { nameAr: string }) => d.nameAr)).toEqual(['الحوكمة والرقابة']);
     for (const who of ['ceo', 'admin', 'reem'] as const) {
       const res = await api(fx.t[who]).get('/legal/summary');
       expect(res.status, who).toBe(403);
@@ -70,7 +70,7 @@ describe('LEG l4 — the two registers, Legal only [plan §7.3; Q19]', () => {
     expect(list).toEqual(expect.arrayContaining(['legal.report.requests', 'legal.report.correspondence']));
     const reqs = await api(fx.t.maha).post('/export', { resource: 'legal.report.requests', fields: ['number', 'departmentAr', 'stateAr', 'replyCount'], format: 'preview' });
     expect(reqs.status, JSON.stringify(reqs.body)).toBe(200);
-    expect(reqs.body.rows).toEqual([[sent.number, 'الحوكمة', 'يتطلب تعديلًا', 1]]);
+    expect(reqs.body.rows).toEqual([[sent.number, 'الحوكمة والرقابة', 'يتطلب تعديلًا', 1]]);
     const mail = await api(fx.t.maha).post('/export', { resource: 'legal.report.correspondence', fields: ['number', 'kindAr', 'deliveryAr', 'to'], format: 'preview' });
     expect(mail.status).toBe(200);
     expect(mail.body.total).toBe(2);

@@ -67,6 +67,9 @@ export async function seed(): Promise<{
       { upsert: true },
     );
   }
+  // A database seeded before 2026-12-08 holds Legal's demo «الحوكمة»: the same department (one code, never a second
+  // one) takes its official name «الحوكمة والرقابة». A name HR changed by hand is left alone.
+  await Department.updateOne({ code: 'governance', nameAr: 'الحوكمة' }, { $set: { nameAr: DEPARTMENT_NAMES_AR.governance } });
   const hq = await Branch.findOneAndUpdate(
     { code: 'hq' },
     {
@@ -153,7 +156,8 @@ export async function seed(): Promise<{
   const procurementData = await seedProcurement();
   // IT it1 samples [IT §7.1]: Customer Service transfers to IT and the closing checklist on the end of service.
   const itData = await seedIt();
-  // Legal l1 [LEG §1, §2; DECISIONS §33 b]: «الحوكمة» and «تطوير الأعمال» (demo only), Legal's people, sample requests.
+  // Legal l1 [LEG §1, §2; DECISIONS §33 b]: «تطوير الأعمال» (demo only; «الحوكمة والرقابة» is an official department
+  // since 2026-12-08), Legal's people, sample requests.
   const legalData = await seedLegal(samplePassword);
   logger.info(
     { attendance, requests, tasks, tickets, news, reports, salesData, h3a, h3b, h4, marketingData, sustainabilityData, csData, opsRoles, opsData, financeData, procurementData, itData, legalData },

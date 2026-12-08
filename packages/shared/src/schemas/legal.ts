@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEPARTMENT_NAMES_AR } from '../constants';
 
 /**
  * Legal Affairs «الشؤون القانونية» [LEG; docs/LEGAL_PLAN.md; DECISIONS §33]. One request `LEG-YYYY-#####` carries every
@@ -32,13 +33,15 @@ export const LEGAL_DEPARTMENT_CODE = 'legal';
  */
 export const DEFAULT_LEGAL_SENDER_DEPARTMENT_CODES = ['governance', 'business_development', 'finance', 'hr'];
 export const LEGAL_DEMO_DEPARTMENTS_AR: Record<string, string> = {
-  legal: 'الشؤون القانونية',
-  governance: 'الحوكمة',
+  legal: DEPARTMENT_NAMES_AR.legal,
+  // An official department since the owner's prompt of 2026-12-08 (DEPARTMENT_CODES): one department, this code,
+  // renamed «الحوكمة والرقابة»; Legal's seed upserts it by code and never makes a second one.
+  governance: DEPARTMENT_NAMES_AR.governance,
   business_development: 'تطوير الأعمال',
 };
 /** The four sending departments of the spec by name, for a saved code the org chart no longer holds (settings page). */
 export const LEGAL_SENDER_DEFAULT_NAMES_AR: Record<string, string> = {
-  governance: 'الحوكمة',
+  governance: DEPARTMENT_NAMES_AR.governance,
   business_development: 'تطوير الأعمال',
   finance: 'المالية',
   hr: 'الموارد البشرية',

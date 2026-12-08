@@ -21,10 +21,11 @@ import { LegalInbound } from './modules/legal/model';
  * — the repository is public. No representative address is seeded: it is the owner's value (an empty setting), so the
  * sample requests' mails wait «لم يُرسل: لا يوجد عنوان للممثل القانوني» until the legal manager sets one in the walk.
  *
- * - Departments: «الشؤون القانونية» (`legal`), and — in the demo only (answer b) — «الحوكمة» (`governance`) and
- *   «تطوير الأعمال» (`business_development`); HR adds the real ones in the org chart.
+ * - Departments: «الشؤون القانونية» (`legal`) and «الحوكمة والرقابة» (`governance`) — official departments since
+ *   2026-12-08 (DEPARTMENT_CODES), upserted here by code so there is never a second one — and, in the demo only
+ *   (answer b), «تطوير الأعمال» (`business_development`); HR adds the real one in the org chart.
  * - People (the seed's sample password, none needs a second factor): ليان — manager of Legal («مدير الشؤون القانونية»);
- *   مها — legal officer; بسام — manager of «الحوكمة»; زياد — «الحوكمة»; رغد — «تطوير الأعمال»; هيا — «الموارد البشرية»
+ *   مها — legal officer; بسام — manager of «الحوكمة والرقابة»; زياد — «الحوكمة والرقابة»; رغد — «تطوير الأعمال»; هيا — «الموارد البشرية»
  *   (an employee without an HR role). «المالية» uses جواهر (an employee without a Finance role), Sales uses ريم and the
  *   executive is عبدالله — all from the HR seed.
  */

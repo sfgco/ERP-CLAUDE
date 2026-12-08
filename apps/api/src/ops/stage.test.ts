@@ -19,10 +19,10 @@ describe('staging readiness 1 — bootstrap Lambda: departments + first admin, o
   it('creates the DECISIONS §3 departments and one system admin with a temporary password; never sample data; audited', async () => {
     const r = await bootstrapStage({ adminEmail: 'Admin@Eayni.SA' });
     expect(r.adminEmail).toBe('admin@eayni.sa');
-    expect(r.departments).toBe(10);
+    expect(r.departments).toBe(DEPARTMENT_CODES.length); // twelve: DECISIONS §3, Legal (§33) and Governance (2026-12-08)
     expect(r.temporaryPassword.length).toBeGreaterThanOrEqual(12);
     const codes = (await Department.find().select('code').lean()).map((d) => d.code).sort();
-    expect(codes).toEqual([...DEPARTMENT_CODES].sort()); // the ten of DECISIONS §3
+    expect(codes).toEqual([...DEPARTMENT_CODES].sort()); // DECISIONS §3, Legal and Governance — every stage creates them
     // No sample branches, sites, positions or people.
     expect(await Branch.countDocuments()).toBe(0);
     expect(await Site.countDocuments()).toBe(0);
@@ -51,7 +51,7 @@ describe('staging readiness 1 — bootstrap Lambda: departments + first admin, o
     // Second run: refused, nothing changes.
     await expect(bootstrapStage({ adminEmail: 'second@eayni.sa' })).rejects.toThrow(/already exists/);
     expect(await User.countDocuments({ 'roles.role': 'system_admin' })).toBe(1);
-    expect(await Department.countDocuments()).toBe(10);
+    expect(await Department.countDocuments()).toBe(DEPARTMENT_CODES.length);
   });
 
   it('refuses when an active system admin already exists, and rejects a bad email', async () => {
@@ -123,7 +123,7 @@ describe('staging readiness 3 — demo data only on staging, random passwords, p
       expect(await Site.countDocuments()).toBe(0);
       expect(await User.countDocuments({ email: 'omar@eayni.local' })).toBe(0);
       expect(await User.countDocuments({ email: 'root@eayni.local' })).toBe(1);
-      expect(await Department.countDocuments()).toBe(10);
+      expect(await Department.countDocuments()).toBe(DEPARTMENT_CODES.length);
       expect(await Role.countDocuments()).toBeGreaterThan(0);
       expect(await DemoRecord.countDocuments()).toBe(0);
       expect(await AuditLog.countDocuments({ resource: 'demo_data', action: 'delete' })).toBe(1);

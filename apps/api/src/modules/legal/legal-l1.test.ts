@@ -22,7 +22,7 @@ describe('LEG l1 — who may send [LEG §1.4; Q5, Q6; answer d]', () => {
     const fx = await legalSetup();
     for (const who of ['ziad', 'raghad', 'jawaher', 'haya', 'bassam'] as const) await sendLegal(fx.t[who]);
     const cases: [keyof typeof fx.t, RegExp][] = [
-      ['reem', /إدارات الحوكمة وتطوير الأعمال والمالية والموارد البشرية فقط/],
+      ['reem', /إدارات الحوكمة والرقابة وتطوير الأعمال والمالية والموارد البشرية فقط/],
       ['maha', /الشؤون القانونية تستقبل الطلبات القانونية/],
       ['ceo', /لا تطّلع عليها الإدارة التنفيذية/],
       ['admin', /لا يطّلع عليها مدير النظام/],
@@ -84,7 +84,7 @@ describe('LEG l1 — «خانات إرسال الطلب القانوني» [LEG 
     expect(meta.types.map((x: { labelAr: string }) => x.labelAr)).toEqual(['مراجعة عقد', 'استشارة قانونية', 'صياغة عقد', 'مراجعة خطاب', 'أخرى']);
     expect(meta.priorities.map((x: { labelAr: string }) => x.labelAr)).toEqual(['عادي', 'عاجل']);
     expect(meta.states.map((x: { labelAr: string }) => x.labelAr)).toEqual(['مرسل', 'قيد المراجعة', 'يتطلب تعديلًا', 'مكتمل']);
-    expect(meta).toMatchObject({ canSend: true, officer: false, senderDepartmentNameAr: 'الحوكمة' });
+    expect(meta).toMatchObject({ canSend: true, officer: false, senderDepartmentNameAr: 'الحوكمة والرقابة' });
     await sendLegal(fx.t.ziad, { type: 'other', typeOther: 'مراجعة لائحة داخلية' });
   });
 
@@ -128,7 +128,7 @@ describe('LEG l1 — the email to the representative and «البريد الصا
     expect(token).toMatch(/^R-[A-Z0-9]{8}$/);
     expect(full.subject).toContain(sent.number);
     expect(full.subject).toContain(token);
-    expect(full.bodyText).toContain('الإدارة المرسلة: الحوكمة');
+    expect(full.bodyText).toContain('الإدارة المرسلة: الحوكمة والرقابة');
     expect(full.bodyText).toContain('اسم مقدم الطلب: زياد');
     // A sender neither re-sends nor opens the outbox.
     const refused = await api(fx.t.ziad).post(`/legal/requests/${sent._id}/send-again`);
