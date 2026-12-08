@@ -1170,3 +1170,51 @@ The owner walked `legal-l4` (`docs/LEGAL.md`) in the browser on 2026-12-07, on `
 8. **No reply token reaches the department** [Q24]. Every `R-XXXXXXXX` in a text the department sees is masked, not only its request's own token.
 
 Merged into `main` fast-forward on 2026-12-08 after CI was green on `legal-l1` … `legal-l4`; the branches and the worktree `erp-1-legal` are kept. **Every answer Q5–Q30 stays «مؤقت حتى اعتماد المالك», and every owner value stays empty:** the representative's addresses Q14, the legal mailbox, the no-reply alert days Q20, the attachment size limit Q21. Nothing is mailed to a representative and nothing is alerted on an empty value. The email provider stays an open decision (CLAUDE.md «Open decisions»).
+
+## 34. Governance and Oversight — plan approval (2026-12-08)
+
+The owner added a new department, **«الحوكمة والرقابة»** (code `governance`, chapter `# GOV — الحوكمة والرقابة` of `docs/SPECS.md`, from the owner's PDF «متطلبات قسم الحوكمة والرقابة – منصة ERB», `docs/specs/originals/governance.pdf`; the section numbers §1–§4 are ours, the PDF has none), in the prompt of 2026-12-08 (`docs/prompts/governance.md`). The department already existed in the org chart of Legal's demo seed (DECISIONS §33 b: bassam manages it, ziad works in it); it keeps its code and people and its Arabic name becomes «الحوكمة والرقابة». It became an official department code on `infra-governance` (`DEPARTMENT_CODES`, `scripts/wt.mjs`: branch prefix `gov-`, API 5400, web 5310, database `eayni_governance`). He answered three questions himself — **a)–c) below are his decisions**; every other answer of the plan (`docs/GOV_PLAN.md` §16, Q1–Q27) is taken as recommended and stays **«مؤقت حتى اعتماد المالك»**.
+
+**The owner's decisions (2026-12-07; a revised 2026-12-08):**
+
+| | Decision |
+|---|---|
+| a | **One target store for the whole association, the only source of targets.** Governance distributes targets by department, operating or collection site, material, service and project per the operating plan. Business Development (a later department with its own spec) creates and edits the same records — one record, never two copies. A department manager may change his own department's target, with a reason. Every change by anyone is a new version with reason, editor and time; Governance and Business Development are notified and see it. The store carries Business Development's fields from the start so it takes over without a migration: year, region (operating or collection site), responsible department, classification (material, service or project, and which one), minimum target, maximum target, period (monthly, quarterly, yearly), actual (read from the approved figures of the owning module, e.g. Finance's approved revenue — never typed), achievement % and gap (computed), «الإجراءات التطويرية» (free text). The KPI targets each module already lets its manager set (Sales, Customer Service, Operations, Finance, Procurement, IT, Marketing, Sustainability, HR) become these same records, taken over and never copied. |
+| b | **Confidentiality.** Governance reads every department's records, reports and dashboards, read-only, and never edits another department's record. It does **not** see the personal data of customers and employees (phone, national ID, address, personal email, bank data, personal documents: masked or left out), and does **not** see other departments' legal requests — only its own, per DECISIONS §33 d. |
+| c | **«المناطق»** in [GOV §1.4] are the operating and collection sites already in the system. |
+
+**Plan answers (Q1–Q27) — «مؤقت حتى اعتماد المالك»:**
+
+| Q | Decision («مؤقت حتى اعتماد المالك») |
+|---|---|
+| Q1 | Every member of Governance sends tasks, notices and oversight notes (§2 gives the rights to «قسم الحوكمة»). |
+| Q2 | Any member of Governance approves a reply («اعتماد الإنجاز»), never his own; the approver is recorded. |
+| Q3 | One task, one number `GTK-…`, one or more responsible employees, one reply each; «مكتملة» when every reply is approved. |
+| Q4 | The responsible employees belong to the chosen «الإدارة» (the list is filtered by it); a task for two departments is two tasks. |
+| Q5 | «حالة المهمة» is computed: «جديدة» until someone starts, «قيد التنفيذ» once someone starts or replies, «مكتملة» when every reply is approved, «متأخرة» when not complete and the due date has ended (Riyadh). |
+| Q6 | «رد الموظف — إرفاق الرد وإثبات الإنجاز»: a text and at least one proof file. |
+| Q7 | Governance may return a reply for completion with a reason; the employee replies again; both stay in the history. |
+| Q8 | «(يومين عمل)»: one reminder when the due date is two working days away or less (Fri–Sat and the holidays skipped); one overdue alert to the responsible, the sender and the Governance manager; repeated only when the owner sets `gov.overdueRepeatBusinessDays` (empty). |
+| Q9 | A task shows in the responsible's «مهامي» through a work source — never copied into core tasks. |
+| Q10 | Notice recipients: one or more employees, one or more departments, or every active account. |
+| Q11 | «حالة القراءة» and «تاريخ ووقت القراءة» are the recipient's notification `readAt`; opening the notice marks it; «تحديد الكل كمقروء» counts as read. |
+| Q12 | A «تعميم» to a department or to everyone is published at once in News under «الحوكمة والرقابة», linked, without a second notification; to named employees it stays a notice. |
+| Q13 | A sent notice is never edited; a new one is sent. |
+| Q14 | Oversight-note fields (the spec names none): number `GON-…`, department, kind (مخالفة / ملاحظة إدارية — §2's wording), title, description, employee concerned (optional), attachments, state (مفتوحة / مغلقة); corrective actions with responsible, required action and deadline. |
+| Q15 | Corrective actions are reminded like tasks: two working days before the deadline and one overdue alert (responsible, his department manager, the note's author). |
+| Q16 | The one target store lives in the platform core (`core/targets`), written by Governance, Business Development and the modules through one service; no module owns another's targets. |
+| Q17 | Achievement with a minimum and a maximum: higher-is-better actual ÷ minimum, gap = minimum − actual, «دون المستهدف» below the minimum, «محقق» between, «متجاوز» above the maximum; lower-is-better the other way round. |
+| Q18 | An actual with no source at that detail reads «لا يوجد مصدر للفعلي بهذا التفصيل»; it is never typed. |
+| Q19 | Low-performance alert at period end below the minimum; during the period only with the owner's pace threshold (empty). |
+| Q20 | Late-work alert to Governance once per newly late item, daily. |
+| Q21 | The executive reads Governance's dashboards, registers and targets and writes nothing. |
+| Q22 | Salaries are not in the owner's exclusion list: shown in the HR reports read through the hub and flagged for the owner's eye. |
+| Q23 | Free-text columns of customer conversations and communication logs are left out of the hub (they carry personal data); other free text is shown as written. |
+| Q24 | HR's employee goals stay in HR (appraisal goals, not department targets). |
+| Q25 | The modules' SLA settings stay their settings (service times, not KPI targets). |
+| Q26 | Numbers: `GTK` tasks, `GNT` notices, `GON` oversight notes, `TGT` targets. |
+| Q27 | The Governance settings are edited by the Governance manager from «إعدادات الحوكمة والرقابة» only; the admin settings page refuses the group. |
+
+**Owner values — empty until the owner gives them** (nothing is flagged or alerted on an empty rule): the target values themselves; the low-performance pace threshold `gov.lowPerformancePaceBp` (Q19); the overdue repetition `gov.overdueRepeatBusinessDays` (Q8). **The one value the owner gave:** the reminder lead time, two working days (`gov.reminderBusinessDays = 2`, [GOV §1.9]).
+
+Built on stacked branches `gov-g1` → `gov-g6` in the worktree `erp-1-governance`; not merged into `main` until the owner walks it and approves.
