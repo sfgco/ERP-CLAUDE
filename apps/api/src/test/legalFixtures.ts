@@ -9,7 +9,7 @@ import { Attachment } from '../core/files/model';
  * Shared fixtures of the Legal tests [LEG; DECISIONS §33]. Every name, address and subject here is invented (public repo
  * rule); the representative's address uses the reserved `example.com` domain. People:
  *  - Legal: layan (department manager → «مدير الشؤون القانونية»), maha (member → «الموظف القانوني»)
- *  - «الحوكمة»: bassam (department manager), ziad and hamad (members)
+ *  - «الحوكمة والرقابة»: bassam (department manager), ziad and hamad (members)
  *  - «تطوير الأعمال»: raghad · «المالية»: jawaher · «الموارد البشرية»: haya — the four sending departments
  *  - Sales: reem (another department); ceo (executive); admin (system admin)
  */
@@ -27,7 +27,7 @@ export async function legalSetup() {
   await setSetting('auth.mfaRequiredRoles', [], SYSTEM_ACTOR);
   const [legal, governance, bizdev, finance, hr, sales] = await Promise.all([
     makeDepartment('legal', 'الشؤون القانونية'),
-    makeDepartment('governance', 'الحوكمة'),
+    makeDepartment('governance', 'الحوكمة والرقابة'),
     makeDepartment('business_development', 'تطوير الأعمال'),
     makeDepartment('finance', 'المالية'),
     makeDepartment('hr', 'الموارد البشرية'),

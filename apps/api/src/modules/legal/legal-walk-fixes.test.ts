@@ -9,7 +9,7 @@ import { REPRESENTATIVE, legalApi as api, legalSetup, messagesOf, sendLegal, set
  * and sending refused with different words (5a), a short text told apart from a missing one (5b), the requester's name
  * on «طلب قانوني جديد» (7) and every reply token masked for the department (8). Every name and address is invented.
  */
-const FOUR = 'الحوكمة وتطوير الأعمال والمالية والموارد البشرية';
+const FOUR = 'الحوكمة والرقابة وتطوير الأعمال والمالية والموارد البشرية';
 const VIEW = `الطلبات القانونية للشؤون القانونية والإدارات المرسلة فقط: ${FOUR}`;
 const SEND = `إرسال الطلبات القانونية متاح لإدارات ${FOUR} فقط`;
 const putCodes = (fx: LegalFx, value: unknown) => api(fx.t.layan).put('/legal/settings/legal.senderDepartmentCodes', { value });
@@ -21,10 +21,10 @@ describe('LEG walk 1–2 — «الإدارات التي ترسل طلبات ق�
     const res = await api(fx.t.layan).get('/legal/settings');
     expect(res.status).toBe(200);
     const names = res.body.departments.map((d: { nameAr: string }) => d.nameAr);
-    expect(names).toEqual(expect.arrayContaining(['الحوكمة', 'تطوير الأعمال', 'المالية', 'الموارد البشرية', 'المبيعات']));
+    expect(names).toEqual(expect.arrayContaining(['الحوكمة والرقابة', 'تطوير الأعمال', 'المالية', 'الموارد البشرية', 'المبيعات']));
     expect(names).not.toContain('الشؤون القانونية');
     expect(names).not.toContain('إدارة متوقفة');
-    expect(res.body.departments.find((d: { nameAr: string }) => d.nameAr === 'الحوكمة').code).toBe('governance');
+    expect(res.body.departments.find((d: { nameAr: string }) => d.nameAr === 'الحوكمة والرقابة').code).toBe('governance');
     for (const item of res.body.items as { key: string; descriptionAr: string }[]) expect(item.descriptionAr, item.key).not.toMatch(/DECISIONS|§|\bQ\d|\(Q/);
     // The officer reads the same list (he sees the setting, the manager edits it).
     expect((await api(fx.t.maha).get('/legal/settings')).body.departments).toHaveLength(res.body.departments.length);
@@ -50,7 +50,7 @@ describe('LEG walk 1–2 — «الإدارات التي ترسل طلبات ق�
     // «تطوير الأعمال» no longer sends, and the refusal names the departments that do.
     const refused = await api(fx.t.raghad).post('/legal/requests', {});
     expect(refused.status).toBe(403);
-    expect(refused.body.error.message).toBe('إرسال الطلبات القانونية متاح لإدارات الحوكمة والمالية فقط');
+    expect(refused.body.error.message).toBe('إرسال الطلبات القانونية متاح لإدارات الحوكمة والرقابة والمالية فقط');
     await sendLegal(fx.t.jawaher);
     // Only the legal manager edits it.
     expect((await api(fx.t.maha).put('/legal/settings/legal.senderDepartmentCodes', { value: ['hr'] })).status).toBe(403);

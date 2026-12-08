@@ -212,14 +212,17 @@ describe('the baseline upserts the official departments [DECISIONS §3]', () => 
   it('a department registered after the first bootstrap changes the hash, so the next deploy creates it', async () => {
     const defs = baselineDefinitions();
     expect(hashBaselineDefinitions(baselineDefinitions())).toBe(baselineHash()); // deterministic
+    // Legal and Governance joined DEPARTMENT_CODES on 2026-12-08 (DECISIONS §3, §33): part of the baseline itself.
+    expect(defs.departments.map((d) => d.code)).toEqual(expect.arrayContaining(['legal', 'governance']));
     const later = {
       ...defs,
-      departments: [...defs.departments, { code: 'legal', nameAr: 'الشؤون القانونية' }],
+      departments: [...defs.departments, { code: 'later_dept', nameAr: 'قسم يُسجَّل لاحقاً' }],
     };
     expect(hashBaselineDefinitions(later)).not.toBe(baselineHash());
     await ensureBaseline();
+    expect(await Department.findOne({ code: 'governance' }).lean()).not.toBeNull();
     expect(await ensureDepartments(later.departments)).toBe(1);
-    expect((await Department.findOne({ code: 'legal' }).lean())!.nameAr).toBe('الشؤون القانونية');
+    expect((await Department.findOne({ code: 'later_dept' }).lean())!.nameAr).toBe('قسم يُسجَّل لاحقاً');
   });
 });
 
