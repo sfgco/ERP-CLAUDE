@@ -1,6 +1,6 @@
 # وثائق متطلبات نظام ERP — جمعية عيني لإعادة التدوير التعاونية
 
-All eleven department requirement documents for the Eayni ERP, in one file. This file is the source of truth for what to build; `CLAUDE.md` summarizes it and wins only on technical choices.
+All twelve department requirement documents for the Eayni ERP, in one file. This file is the source of truth for what to build; `CLAUDE.md` summarizes it and wins only on technical choices.
 
 ## How to use this file
 - Each department is one chapter, headed `# <CODE> — <department>`. Search for the heading instead of loading the whole file.
@@ -23,6 +23,7 @@ All eleven department requirement documents for the Eayni ERP, in one file. This
 | SUS | التنمية المستدامة والشراكات | قسم_التنمية_المستدامة_-_دمعية_عيني_لإعادة_التدوير.pdf | 7 |
 | IT | التقنية | قسم_التقنية_-_جمعية_عيني_لإعادة_التدوير_التعاونية.pdf | 4 |
 | LEG | الشؤون القانونية | متطلبات_تطوير_قسم_الشؤون_القانونية.pdf | 3 |
+| GOV | الحوكمة والرقابة | متطلبات_قسم_الحوكمة_-_amended.pdf | 4 |
 
 ## Numbering quirks in the originals
 - **CS** numbers its sections 6.x and **IT** numbers its sections 7.x (they were written as chapters of a larger document). Cite them as written: `[CS §6.7]`, `[IT §7.3]`.
@@ -31,6 +32,7 @@ All eleven department requirement documents for the Eayni ERP, in one file. This
 - **IT §7.4** prints its table header swapped in the original (the "التفاصيل" header sat over the field names); here the field names are the first column, like every other table.
 - **IT** has a few words whose first letter is cut off in the original (e.g. "لمؤشر", "لموظف", "لأنظمة", "لفروع", "لوصول"); they are kept as printed. Read them as المؤشر، الموظف، الأنظمة، الفروع، الوصول.
 - **LEG** has no section numbers in the original (added 2026-12-07); §1–§3 are ours, matching its three parts: the opening paragraph with its numbered list (§1, items `[LEG §1.1]`–`[LEG §1.8]`), «خانات إرسال الطلب القانوني» (§2) and «خانات الاستقبال والمتابعة» (§3). The original says «منصة ERB»; kept as printed.
+- **GOV** has no section numbers in the original (added 2026-12-08); §1–§4 are ours, matching its four parts: the opening line with its numbered list (§1, items `[GOV §1.1]`–`[GOV §1.11]`), «صلاحيات قسم الحوكمة» (§2), «خانات إرسال المهام» (§3) and «خانات إرسال الإشعارات» (§4). The original says «منصة ERB»; kept as printed.
 
 ---
 
@@ -4228,3 +4230,64 @@ All eleven department requirement documents for the Eayni ERP, in one file. This
 | التعديلات | إجراء التعديلات المطلوبة |
 | إعادة الإرسال | إرسال النسخة المعدلة |
 | سجل التعديلات | حفظ جميع النسخ السابقة |
+
+---
+
+# GOV — الحوكمة والرقابة
+<!-- source: متطلبات_قسم_الحوكمة_-_amended.pdf, 4 pages -->
+> The original has no section numbers; **§1–§4 are ours** (owner prompt 2026-12-08, `docs/prompts/governance.md`). In §1, the opening line is the section text and its numbered list gives `[GOV §1.1]` … `[GOV §1.11]`; §2–§4 are the PDF's three tables, cited by their row (e.g. `[GOV §3 «اعتماد الإنجاز»]`).
+متطلبات قسم الحوكمة والرقابة – منصة ERB
+
+## §1
+يمكنه القراءة فقط وليس التعديل لسلامة البيانات.
+1. منح قسم الحوكمة صلاحية الاطلاع على جميع إدارات الجمعية وبياناتها وتقاريرها وفق ضوابط السرية المعتمدة.
+2. توفير لوحة تحكم شاملة لمتابعة الأداء المالي والإداري والتشغيلي.
+3. توفير لوحة تحكم شاملة لمتابعة التزام الإدارات والموظفين.
+4. توزيع المستهدفات حسب الإدارات والمناطق والمواد والخدمات والمشاريع بما يتوافق مع الخطة التشغيلية
+5. الربط التلقائي بين المستهدفات والنتائج الفعلية للإدارات، مع احتساب نسب الإنجاز والفجوات.
+6. توفير تنبيهات تلقائية عند انخفاض الأداء عن المستهدف أو تأخر تنفيذ المهام والمشاريع.
+7. إتاحة إرسال الإشعارات والتعاميم لأي موظف أو إدارة أو لجميع موظفي الجمعية.
+8. إتاحة إنشاء المهام وإسنادها مباشرة إلى أي موظف، مع تحديد الأولوية والمدة الزمنية للتنفيذ.
+9. إرسال تنبيهات تلقائية عند اقتراب موعد التسليم أو تجاوز المدة المحددة. (يومين عمل)
+10. إتاحة تسجيل الملاحظات الرقابية وطلب الإجراءات التصحيحية ومتابعة إغلاقها.
+11. الاحتفاظ بسجل جميع المهام والإشعارات والإجراءات المتخذة، مع إمكانية البحث وتصدير التقارير.
+
+## §2 صلاحيات قسم الحوكمة
+| الصلاحية | التفاصيل |
+|---|---|
+| الاطلاع على الإدارات | الوصول إلى جميع أقسام الجمعية |
+| الاطلاع على الموظفين | متابعة المهام والأداء والالتزام |
+| الاطلاع على التقارير | التقارير التشغيلية والإدارية والمالية |
+| إرسال الإشعارات | لموظف محدد أو إدارة أو جميع الموظفين |
+| إسناد المهام | لأي موظف في الجمعية مباشرة |
+| متابعة المهام | متابعة الإنجاز والتأخير |
+| تسجيل الملاحظات | رصد المخالفات والملاحظات الإدارية |
+| طلب إجراء تصحيحي | تحديد المسؤول والمدة المطلوبة للمعالجة |
+| تصدير التقارير | Excel وPDF |
+
+## §3 خانات إرسال المهام
+| الخانة | التفاصيل |
+|---|---|
+| رقم المهمة | تلقائي |
+| عنوان المهمة | كتابة نص |
+| الإدارة | قائمة منسدلة |
+| الموظف المسؤول | اختيار موظف أو أكثر |
+| تفاصيل المهمة | كتابة نص |
+| المرفقات | اختياري |
+| الأولوية | عادي – عاجل |
+| تاريخ الإسناد | تلقائي |
+| تاريخ التسليم | تحديد التاريخ |
+| حالة المهمة | جديدة – قيد التنفيذ – مكتملة – متأخرة |
+| رد الموظف | إرفاق الرد وإثبات الإنجاز |
+| اعتماد الإنجاز | من قسم الحوكمة |
+
+## §4 خانات إرسال الإشعارات
+| الخانة | التفاصيل |
+|---|---|
+| المستلم | موظف – إدارة – جميع الموظفين |
+| عنوان الإشعار | كتابة نص |
+| محتوى الإشعار | كتابة نص |
+| نوع الإشعار | تنبيه – تعميم – تذكير – ملاحظة |
+| المرفقات | اختياري |
+| حالة القراءة | مقروء – غير مقروء |
+| تاريخ ووقت القراءة | تلقائي |

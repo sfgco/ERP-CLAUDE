@@ -7,7 +7,7 @@ A web ERP for **جمعية عيني لإعادة التدوير التعاوني
 - Goal across all specs: every request moves between departments inside one system, with a clear owner, status, history and notification at each step, and managers see live KPIs per department.
 
 ### Specs (source of truth)
-All eleven department specs are in **one file: `docs/SPECS.md`** (Arabic, transcribed verbatim from the original PDFs, original section numbers kept). Cite them as `[CODE §x.y]` in code comments, commit messages and PRs; the code is the chapter, the number is the document's own section. When section `x` has no subsection `y`, `§x.y` means item `y` of section `x`'s numbered list (e.g. `[HR §7.11]`).
+All twelve department specs are in **one file: `docs/SPECS.md`** (Arabic, transcribed verbatim from the original PDFs, original section numbers kept). Cite them as `[CODE §x.y]` in code comments, commit messages and PRs; the code is the chapter, the number is the document's own section. When section `x` has no subsection `y`, `§x.y` means item `y` of section `x`'s numbered list (e.g. `[HR §7.11]`).
 
 | Code | Chapter heading in `docs/SPECS.md` | Module |
 |---|---|---|
@@ -22,6 +22,7 @@ All eleven department specs are in **one file: `docs/SPECS.md`** (Arabic, transc
 | SUS | `# SUS — التنمية المستدامة والشراكات` | التنمية المستدامة والشراكات |
 | IT | `# IT — التقنية` | التقنية |
 | LEG | `# LEG — الشؤون القانونية` (section numbers §1–§3 are ours) | الشؤون القانونية |
+| GOV | `# GOV — الحوكمة والرقابة` (section numbers §1–§4 are ours) | الحوكمة والرقابة |
 
 - The file is large: don't load it whole. Find the chapter for the module you're working on (search for its heading) and read that chapter, plus any chapter a hand-off touches.
 - Before building a feature, re-read its spec section; this CLAUDE.md is a summary, `docs/SPECS.md` wins when they differ.
