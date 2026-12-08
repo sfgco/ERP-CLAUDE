@@ -5,10 +5,10 @@ import { useTranslation } from 'react-i18next';
 import { LEGAL_REPORTS, LEGAL_STATES, type LegalState } from '@eayni/shared';
 import { api, get } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Td } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { STATE_TONE, useLegalMeta } from './_data';
+import { Day, LegalNumber, LegalTable, When } from './_ui';
 
 interface Summary {
   officer: boolean;
@@ -30,7 +30,7 @@ export function LegalSummaryPage() {
   const q = useQuery({ queryKey: ['legal', 'summary'], queryFn: () => get<Summary>('/legal/summary'), enabled: !!meta.data?.place });
   if (meta.isLoading) return <Spinner />;
   if (meta.isError) return <QueryError error={meta.error} onRetry={() => meta.refetch()} />;
-  if (!meta.data?.place) return <Alert kind="warning">{t('legal.summary.noPlace')}</Alert>;
+  if (!meta.data?.place) return <Alert kind="warning">{meta.data?.noPlaceAr ?? ''}</Alert>;
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   if (!q.data) return <Spinner />;
   const s = q.data;
@@ -61,7 +61,7 @@ export function LegalSummaryPage() {
           {!s.departments.length ? (
             <EmptyState title={t('legal.summary.empty')} />
           ) : (
-            <Table head={[t('legal.fields.department'), ...s.states.map((x) => x.labelAr)]}>
+            <LegalTable head={[t('legal.fields.department'), ...s.states.map((x) => x.labelAr)]}>
               {s.departments.map((d) => (
                 <tr key={d.id}>
                   <Td>{d.nameAr}</Td>
@@ -70,18 +70,18 @@ export function LegalSummaryPage() {
                   ))}
                 </tr>
               ))}
-            </Table>
+            </LegalTable>
           )}
         </Card>
         <Card title={t('legal.summary.byType')}>
-          <Table head={[t('legal.fields.type'), t('legal.summary.count')]}>
+          <LegalTable head={[t('legal.fields.type'), t('legal.summary.count')]}>
             {s.types.map((x) => (
               <tr key={x.code}>
                 <Td>{x.labelAr}</Td>
                 <Td>{x.n}</Td>
               </tr>
             ))}
-          </Table>
+          </LegalTable>
         </Card>
       </div>
     </>
@@ -103,7 +103,6 @@ type Preview = { header: string[]; columns: { key: string; kind?: string }[]; ro
 export function LegalReportsPage() {
   const { t } = useTranslation();
   const toast = useToast();
-  const { formatDate, formatDateTime } = usePrefs();
   const meta = useLegalMeta();
   const [sp, setSp] = useSearchParams();
   const f = { from: sp.get('from') ?? '', to: sp.get('to') ?? '', departmentId: sp.get('departmentId') ?? '', type: sp.get('type') ?? '', state: sp.get('state') ?? '' };
@@ -138,7 +137,9 @@ export function LegalReportsPage() {
     onError: (e) => toast(errorMessage(e), 'error'),
   });
   useEffect(() => preview.reset(), [code]); // eslint-disable-line react-hooks/exhaustive-deps
-  const cell = (v: unknown, k?: string) => (v === null || v === undefined || v === '' ? '—' : k === 'date' ? formatDate(v as string) : k === 'datetime' ? formatDateTime(v as string) : String(v));
+  // A request number never wraps; a date and a date-time use Legal's one format, isolated (owner's walk, points 3–4).
+  const cell = (v: unknown, kind: string | undefined, key: string | undefined) =>
+    v === null || v === undefined || v === '' ? '—' : key === 'number' ? <LegalNumber value={String(v)} /> : kind === 'date' ? <Day at={v as string} /> : kind === 'datetime' ? <When at={v as string} /> : String(v);
   if (meta.isLoading || resources.isLoading) return <Spinner />;
   if (meta.isError) return <QueryError error={meta.error} onRetry={() => meta.refetch()} />;
   if (!current) return <Alert kind="info">{t('legal.reports.forbidden')}</Alert>;
@@ -221,15 +222,15 @@ export function LegalReportsPage() {
             {!preview.data.rows.length ? (
               <EmptyState title={t('legal.reports.empty')} />
             ) : (
-              <Table head={preview.data.header}>
+              <LegalTable head={preview.data.header}>
                 {preview.data.rows.map((r, i) => (
                   <tr key={i}>
                     {r.map((v, j) => (
-                      <Td key={j}>{cell(v, preview.data!.columns[j]?.kind)}</Td>
+                      <Td key={j}>{cell(v, preview.data!.columns[j]?.kind, preview.data!.columns[j]?.key)}</Td>
                     ))}
                   </tr>
                 ))}
-              </Table>
+              </LegalTable>
             )}
           </Card>
         )}

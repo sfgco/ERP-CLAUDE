@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { legalResendInputSchema } from '@eayni/shared';
 import { get, post } from '@/lib/api';
-import { fieldErrorsFrom } from '@/lib/errors';
 import { Alert, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FilesInput, type Picked } from '../procurement/_ui';
 import { useLegalMeta, type LegalFull } from './_data';
-import { reason } from './_ui';
+import { unbrokenNumber } from './_form';
+import { useLegalRefusal } from './_ui';
 
 /**
  * «تعديل وإعادة إرسال» [LEG §1.5, §3 «التعديلات» «إعادة الإرسال»]: the whole new version, prefilled from the current
@@ -25,8 +26,8 @@ export function LegalResendPage() {
   const q = useQuery({ queryKey: ['legal', 'request', id], queryFn: () => get<LegalFull>(`/legal/requests/${id}`) });
   const [form, setForm] = useState({ type: '', typeOther: '', title: '', details: '', priority: 'normal', changeNote: '' });
   const [files, setFiles] = useState<Picked[]>([]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [refusal, setRefusal] = useState('');
+  const body = { ...form, typeOther: form.type === 'other' ? form.typeOther : undefined, attachmentIds: files.map((f) => f.attachmentId) };
+  const { errors, refusal, refused, clearBanner } = useLegalRefusal(legalResendInputSchema, body);
   const loaded = q.data?._id;
   useEffect(() => {
     if (!q.data) return;
@@ -36,16 +37,13 @@ export function LegalResendPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded]);
   const send = useMutation({
-    mutationFn: () => post<LegalFull & { mail: { deliveryAr: string } }>(`/legal/requests/${id}/resend`, { ...form, typeOther: form.type === 'other' ? form.typeOther : undefined, attachmentIds: files.map((f) => f.attachmentId) }),
+    mutationFn: () => post<LegalFull & { mail: { deliveryAr: string } }>(`/legal/requests/${id}/resend`, body),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ['legal'] });
       toast(t('legal.resend.sent', { version: r.version, mail: r.mail.deliveryAr }));
       navigate(`/legal/requests/${id}`);
     },
-    onError: (e) => {
-      setErrors(fieldErrorsFrom(e));
-      setRefusal(reason(e));
-    },
+    onError: refused,
   });
   if (meta.isLoading || q.isLoading) return <Spinner />;
   if (meta.isError) return <QueryError error={meta.error} onRetry={() => meta.refetch()} />;
@@ -56,14 +54,14 @@ export function LegalResendPage() {
   const set = (k: keyof typeof form, v: string) => setForm({ ...form, [k]: v });
   return (
     <>
-      <PageHeader title={t('legal.resend.title', { number: r.number })} subtitle={t('legal.resend.subtitle', { version: r.version + 1 })} />
+      <PageHeader title={t('legal.resend.title', { number: unbrokenNumber(r.number) })} subtitle={t('legal.resend.subtitle', { version: r.version + 1 })} />
       <Card>
         {refusal && <Alert kind="error">{refusal}</Alert>}
         <form
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            setRefusal('');
+            clearBanner();
             send.mutate();
           }}
         >

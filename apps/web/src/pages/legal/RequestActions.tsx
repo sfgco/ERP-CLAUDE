@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { legalReplyInputSchema } from '@eayni/shared';
 import { post } from '@/lib/api';
-import { fieldErrorsFrom } from '@/lib/errors';
 import { Alert, Button, Card, Field, Select, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FilesInput, type Picked } from '../procurement/_ui';
 import { useLegalMeta, type LegalFull } from './_data';
-import { reason } from './_ui';
+import { useLegalRefusal } from './_ui';
 import { SimulateReplyDialog } from './InboundPages';
 
 /**
@@ -22,17 +22,13 @@ export function LegalRequestActions({ r }: { r: LegalFull }) {
   const meta = useLegalMeta();
   const [reply, setReply] = useState({ body: '', outcome: 'none' });
   const [files, setFiles] = useState<Picked[]>([]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [refusal, setRefusal] = useState('');
+  const body = { ...reply, attachmentIds: files.map((f) => f.attachmentId) };
+  const { errors, refusal, refused: failed, clear } = useLegalRefusal(legalReplyInputSchema, body);
   const [simulating, setSimulating] = useState(false);
   const done = (msg: string) => {
     qc.invalidateQueries({ queryKey: ['legal'] });
-    setRefusal('');
+    clear();
     toast(msg);
-  };
-  const failed = (e: unknown) => {
-    setErrors(fieldErrorsFrom(e));
-    setRefusal(reason(e));
   };
   const sendAgain = useMutation({
     mutationFn: () => post<{ mail: { deliveryAr: string } }>(`/legal/requests/${r._id}/send-again`),
@@ -41,11 +37,10 @@ export function LegalRequestActions({ r }: { r: LegalFull }) {
   });
   const start = useMutation({ mutationFn: () => post(`/legal/requests/${r._id}/start-review`), onSuccess: () => done(t('legal.actions.started')), onError: failed });
   const answer = useMutation({
-    mutationFn: () => post(`/legal/requests/${r._id}/reply`, { ...reply, attachmentIds: files.map((f) => f.attachmentId) }),
+    mutationFn: () => post(`/legal/requests/${r._id}/reply`, body),
     onSuccess: () => {
       setReply({ body: '', outcome: 'none' });
       setFiles([]);
-      setErrors({});
       done(t('legal.actions.replied'));
     },
     onError: failed,

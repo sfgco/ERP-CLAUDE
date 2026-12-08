@@ -1,15 +1,13 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { legalAttachInboundSchema, legalDiscardInboundSchema, legalInboundMailSchema } from '@eayni/shared';
 import { get, post } from '@/lib/api';
-import { fieldErrorsFrom } from '@/lib/errors';
-import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FilesInput, Row, type Picked } from '../procurement/_ui';
 import { useLegalMeta, type LegalFile } from './_data';
-import { FileList, reason } from './_ui';
+import { FileList, LegalNumber, LegalTable, Ltr, When, WithNumbers, useLegalRefusal } from './_ui';
 
 interface InboundRow {
   _id: string;
@@ -42,27 +40,28 @@ function Decide({ m, onDone }: { m: InboundFull; onDone: () => void }) {
   const [mode, setMode] = useState<'attach' | 'discard' | null>(null);
   const [requestNumber, setNumber] = useState('');
   const [note, setNote] = useState('');
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [refusal, setRefusal] = useState('');
+  const body = mode === 'attach' ? { requestNumber, note: note || undefined } : { reason: note };
+  const { errors, refusal, refused, clearBanner, clear } = useLegalRefusal(mode === 'attach' ? legalAttachInboundSchema : mode === 'discard' ? legalDiscardInboundSchema : null, body);
   const act = useMutation({
-    mutationFn: () => (mode === 'attach' ? post(`/legal/inbound/${m._id}/attach`, { requestNumber, note: note || undefined }) : post(`/legal/inbound/${m._id}/discard`, { reason: note })),
+    mutationFn: () => post(`/legal/inbound/${m._id}/${mode === 'attach' ? 'attach' : 'discard'}`, body),
     onSuccess: () => {
       toast(mode === 'attach' ? t('legal.unmatched.attached') : t('legal.unmatched.discarded'));
       onDone();
     },
-    onError: (e) => {
-      setErrors(fieldErrorsFrom(e));
-      setRefusal(reason(e));
-    },
+    onError: refused,
   });
+  const choose = (next: 'attach' | 'discard') => {
+    if (next !== mode) clear();
+    setMode(next);
+  };
   if (m.match !== 'unmatched') return null;
   return (
     <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
       <div className="flex flex-wrap gap-2">
-        <Button variant={mode === 'attach' ? 'primary' : 'secondary'} onClick={() => setMode('attach')}>
+        <Button variant={mode === 'attach' ? 'primary' : 'secondary'} onClick={() => choose('attach')}>
           {t('legal.unmatched.attach')}
         </Button>
-        <Button variant={mode === 'discard' ? 'danger' : 'secondary'} onClick={() => setMode('discard')}>
+        <Button variant={mode === 'discard' ? 'danger' : 'secondary'} onClick={() => choose('discard')}>
           {t('legal.unmatched.discard')}
         </Button>
       </div>
@@ -72,7 +71,7 @@ function Decide({ m, onDone }: { m: InboundFull; onDone: () => void }) {
           className="space-y-2"
           onSubmit={(e) => {
             e.preventDefault();
-            setRefusal('');
+            clearBanner();
             act.mutate();
           }}
         >
@@ -96,7 +95,6 @@ function Decide({ m, onDone }: { m: InboundFull; onDone: () => void }) {
 /** «ردود غير مطابقة» [DECISIONS §33 c; Q15]: every mail the port could not match, with its reason; and the full register. */
 export function LegalUnmatchedPage() {
   const { t } = useTranslation();
-  const { formatDateTime } = usePrefs();
   const qc = useQueryClient();
   const meta = useLegalMeta();
   const [all, setAll] = useState(false);
@@ -105,7 +103,7 @@ export function LegalUnmatchedPage() {
   const one = useQuery({ queryKey: ['legal', 'inbound', 'one', open], queryFn: () => get<InboundFull>(`/legal/inbound/${open}`), enabled: !!open });
   if (meta.isLoading) return <Spinner />;
   if (meta.isError) return <QueryError error={meta.error} onRetry={() => meta.refetch()} />;
-  if (!meta.data!.officer) return <EmptyState title={t('legal.unmatched.noReach')} />;
+  if (!meta.data!.officer) return <EmptyState title={meta.data!.noPlaceAr ?? t('legal.unmatched.noReach')} />;
   return (
     <>
       <PageHeader title={t('legal.unmatched.title')} subtitle={t('legal.unmatched.subtitle')} />
@@ -120,22 +118,24 @@ export function LegalUnmatchedPage() {
       ) : !q.data.items.length ? (
         <EmptyState title={all ? t('legal.unmatched.emptyAll') : t('legal.unmatched.empty')} />
       ) : (
-        <Table head={[t('legal.outbox.from'), t('legal.outbox.subject'), t('legal.unmatched.state'), t('legal.unmatched.receivedAt'), '']}>
+        <LegalTable head={[t('legal.outbox.from'), t('legal.outbox.subject'), t('legal.unmatched.state'), t('legal.unmatched.receivedAt'), '']}>
           {q.data.items.map((m) => (
             <tr key={m._id} className="hover:bg-slate-50">
               <Td>
-                <span dir="ltr" className="text-xs">
-                  {m.from}
-                </span>
+                <Ltr className="text-xs">{m.from}</Ltr>
               </Td>
-              <Td>{m.subject}</Td>
+              <Td className="break-words">
+                <WithNumbers text={m.subject} />
+              </Td>
               <Td>
                 <span className="flex flex-col gap-1">
                   <Badge tone={MATCH_TONE[m.match]}>{m.matchAr}</Badge>
                   {m.reasonAr && <span className="text-xs text-slate-600">{m.reasonAr}</span>}
                 </span>
               </Td>
-              <Td>{formatDateTime(m.receivedAt)}</Td>
+              <Td>
+                <When at={m.receivedAt} />
+              </Td>
               <Td>
                 <Button variant="ghost" className="min-h-9 px-3 py-1" onClick={() => setOpen(m._id)}>
                   {t('legal.outbox.view')}
@@ -143,7 +143,7 @@ export function LegalUnmatchedPage() {
               </Td>
             </tr>
           ))}
-        </Table>
+        </LegalTable>
       )}
       <Dialog open={!!open} onClose={() => setOpen(null)} title={t('legal.unmatched.message')}>
         {one.isLoading || !one.data ? (
@@ -151,26 +151,37 @@ export function LegalUnmatchedPage() {
         ) : (
           <div className="space-y-2">
             <Row label={t('legal.outbox.from')}>
-              <span dir="ltr">{one.data.from}</span>
+              <Ltr>{one.data.from}</Ltr>
             </Row>
-            <Row label={t('legal.outbox.subject')}>{one.data.subject}</Row>
+            <Row label={t('legal.unmatched.receivedAt')}>
+              <When at={one.data.receivedAt} />
+            </Row>
+            <Row label={t('legal.outbox.subject')}>
+              <WithNumbers text={one.data.subject} />
+            </Row>
             <Row label={t('legal.unmatched.state')}>
               {one.data.matchAr}
               {one.data.reasonAr ? ` — ${one.data.reasonAr}` : ''}
             </Row>
             {one.data.request && (
               <Row label={t('legal.unmatched.request')}>
-                <Link to={`/legal/requests/${one.data.request._id}`} className="font-mono text-brand-700 hover:underline" dir="ltr">
-                  {one.data.request.number}
-                </Link>
+                <LegalNumber value={one.data.request.number} to={`/legal/requests/${one.data.request._id}`} />
               </Row>
             )}
             {one.data.decidedByNameAr && (
               <Row label={t('legal.unmatched.decision')}>
-                {one.data.decidedByNameAr} — {one.data.decidedAt ? formatDateTime(one.data.decidedAt) : ''} {one.data.decisionNote && `— ${one.data.decisionNote}`}
+                <bdi>{one.data.decidedByNameAr}</bdi> — <When at={one.data.decidedAt} />
+                {one.data.decisionNote && (
+                  <>
+                    {' — '}
+                    <bdi>{one.data.decisionNote}</bdi>
+                  </>
+                )}
               </Row>
             )}
-            <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-800">{one.data.bodyText}</pre>
+            <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-sm text-slate-800">
+              <WithNumbers text={one.data.bodyText} />
+            </pre>
             <FileList files={one.data.attachments} />
             <Decide
               m={one.data}
@@ -196,19 +207,16 @@ export function SimulateReplyDialog({ open, onClose, from, subject }: { open: bo
   const toast = useToast();
   const [form, setForm] = useState({ from, subject, body: '' });
   const [files, setFiles] = useState<Picked[]>([]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [refusal, setRefusal] = useState('');
+  const body = { ...form, attachmentIds: files.map((f) => f.attachmentId) };
+  const { errors, refusal, refused, clearBanner } = useLegalRefusal(legalInboundMailSchema, body);
   const send = useMutation({
-    mutationFn: () => post<InboundRow>('/legal/inbound/simulate', { ...form, attachmentIds: files.map((f) => f.attachmentId) }),
+    mutationFn: () => post<InboundRow>('/legal/inbound/simulate', body),
     onSuccess: (m) => {
       qc.invalidateQueries({ queryKey: ['legal'] });
       toast(m.match === 'matched' ? t('legal.simulate.matched') : t('legal.simulate.unmatched', { reason: m.reasonAr }), m.match === 'matched' ? 'success' : 'error');
       onClose();
     },
-    onError: (e) => {
-      setErrors(fieldErrorsFrom(e));
-      setRefusal(reason(e));
-    },
+    onError: refused,
   });
   return (
     <Dialog open={open} onClose={onClose} title={t('legal.simulate.title')}>
@@ -218,7 +226,7 @@ export function SimulateReplyDialog({ open, onClose, from, subject }: { open: bo
         className="space-y-2"
         onSubmit={(e) => {
           e.preventDefault();
-          setRefusal('');
+          clearBanner();
           send.mutate();
         }}
       >

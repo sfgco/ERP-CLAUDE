@@ -3,11 +3,10 @@ import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { get } from '@/lib/api';
-import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, PageHeader, QueryError, Spinner, Table, Td } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, PageHeader, QueryError, Spinner, Td } from '@/shared/ui';
 import { Row } from '../procurement/_ui';
 import { useLegalMeta, type LegalFile } from './_data';
-import { DeliveryBadge, FileList } from './_ui';
+import { DeliveryBadge, FileList, LegalNumber, LegalTable, Ltr, VersionTag, When, WithNumbers } from './_ui';
 
 interface OutboxRow {
   _id: string;
@@ -39,14 +38,13 @@ interface OutboxMessage extends Omit<OutboxRow, 'kind' | 'devOutbox' | 'attachme
  */
 export function LegalOutboxPage() {
   const { t } = useTranslation();
-  const { formatDateTime } = usePrefs();
   const meta = useLegalMeta();
   const [open, setOpen] = useState<string | null>(null);
   const q = useQuery({ queryKey: ['legal', 'outbox'], queryFn: () => get<{ devMail: boolean; representativeSet: boolean; items: OutboxRow[] }>('/legal/outbox'), enabled: !!meta.data?.officer });
   const msg = useQuery({ queryKey: ['legal', 'outbox', open], queryFn: () => get<OutboxMessage>(`/legal/outbox/${open}`), enabled: !!open });
   if (meta.isLoading) return <Spinner />;
   if (meta.isError) return <QueryError error={meta.error} onRetry={() => meta.refetch()} />;
-  if (!meta.data!.officer) return <EmptyState title={t('legal.outbox.noReach')} />;
+  if (!meta.data!.officer) return <EmptyState title={meta.data!.noPlaceAr ?? t('legal.outbox.noReach')} />;
   return (
     <>
       <PageHeader title={t('legal.outbox.title')} subtitle={t('legal.outbox.subtitle')} />
@@ -67,29 +65,28 @@ export function LegalOutboxPage() {
         ) : !q.data.items.length ? (
           <EmptyState title={t('legal.outbox.empty')} />
         ) : (
-          <Table head={[t('legal.fields.number'), t('legal.outbox.kind'), t('legal.outbox.to'), t('legal.outbox.delivery'), t('legal.outbox.at'), '']}>
+          <LegalTable head={[t('legal.fields.number'), t('legal.outbox.kind'), t('legal.outbox.to'), t('legal.outbox.delivery'), t('legal.outbox.at'), '']}>
             {q.data.items.map((m) => (
               <tr key={m._id} className="hover:bg-slate-50">
                 <Td>
-                  <Link to={`/legal/requests/${m.requestId}`} className="font-mono text-brand-700 hover:underline" dir="ltr">
-                    {m.number}
-                  </Link>
+                  <LegalNumber value={m.number} to={`/legal/requests/${m.requestId}`} />
                 </Td>
                 <Td>
-                  {m.kindAr} <span className="text-xs text-slate-500">{t('legal.fields.versionN', { n: m.version })}</span>
-                </Td>
-                <Td>
-                  <span dir="ltr" className="text-xs">
-                    {m.to.join(', ') || '—'}
+                  {m.kindAr}{' '}
+                  <span className="text-xs text-slate-500">
+                    <VersionTag n={m.version} />
                   </span>
                 </Td>
+                <Td>{m.to.length ? <Ltr className="text-xs">{m.to.join(', ')}</Ltr> : '—'}</Td>
                 <Td>
                   <span className="flex flex-wrap gap-1">
                     <DeliveryBadge delivery={m.delivery} label={m.deliveryAr} />
                     {m.devOutbox && <Badge tone="slate">{t('legal.outbox.devOutbox')}</Badge>}
                   </span>
                 </Td>
-                <Td>{formatDateTime(m.at)}</Td>
+                <Td>
+                  <When at={m.at} />
+                </Td>
                 <Td>
                   <Button variant="ghost" className="min-h-9 px-3 py-1" onClick={() => setOpen(m._id)}>
                     {t('legal.outbox.view')}
@@ -97,7 +94,7 @@ export function LegalOutboxPage() {
                 </Td>
               </tr>
             ))}
-          </Table>
+          </LegalTable>
         )}
       </div>
       <Dialog open={!!open} onClose={() => setOpen(null)} title={t('legal.outbox.message')}>
@@ -105,18 +102,21 @@ export function LegalOutboxPage() {
           <Spinner />
         ) : (
           <div className="space-y-2">
-            <Row label={t('legal.outbox.from')}>
-              <span dir="ltr">{msg.data.from || t('legal.outbox.noMailbox')}</span>
+            <Row label={t('legal.outbox.from')}>{msg.data.from ? <Ltr>{msg.data.from}</Ltr> : t('legal.outbox.noMailbox')}</Row>
+            <Row label={t('legal.outbox.to')}>{msg.data.to.length ? <Ltr>{msg.data.to.join(', ')}</Ltr> : '—'}</Row>
+            <Row label={t('legal.outbox.at')}>
+              <When at={msg.data.at} />
             </Row>
-            <Row label={t('legal.outbox.to')}>
-              <span dir="ltr">{msg.data.to.join(', ') || '—'}</span>
+            <Row label={t('legal.outbox.subject')}>
+              <WithNumbers text={msg.data.subject} />
             </Row>
-            <Row label={t('legal.outbox.subject')}>{msg.data.subject}</Row>
             <Row label={t('legal.outbox.delivery')}>
               <DeliveryBadge delivery={msg.data.delivery} label={msg.data.deliveryAr} />
             </Row>
             {msg.data.error && <Alert kind="error">{msg.data.error}</Alert>}
-            <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-800">{msg.data.bodyText}</pre>
+            <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-sm text-slate-800">
+              <WithNumbers text={msg.data.bodyText} />
+            </pre>
             <FileList files={msg.data.attachments} />
           </div>
         )}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { LEGAL_SENDER_DEFAULT_NAMES_AR } from '@eayni/shared';
 import { get, put } from '@/lib/api';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
@@ -14,6 +15,11 @@ interface SettingRow {
   value: unknown;
   provisional: boolean;
 }
+/** An active department of the org chart (Legal itself excluded), offered by its Arabic name; its code is stored. */
+interface DepartmentOption {
+  code: string;
+  nameAr: string;
+}
 
 const lines = (s: string) =>
   s
@@ -21,12 +27,37 @@ const lines = (s: string) =>
     .map((x) => x.trim())
     .filter(Boolean);
 const asText = (key: string, v: unknown): string => {
+  if (key === 'legal.senderDepartmentCodes') return '';
   if (Array.isArray(v)) return v.join('\n');
   if (key === 'legal.noReplyAlertDays') return '';
   return v === null || v === undefined ? '' : String(v);
 };
 
-function Editor({ row, canEdit }: { row: SettingRow; canEdit: boolean }) {
+/**
+ * «الإدارات التي ترسل طلبات قانونية» (owner's walk 2026-12-07, point 1): a checkbox per active department by its Arabic
+ * name, never a box of codes. A saved code that names no active department is listed by name so the manager sees it
+ * leave on the next save.
+ */
+function DepartmentChecks({ options, picked, onChange, disabled, missing }: { options: DepartmentOption[]; picked: string[]; onChange: (codes: string[]) => void; disabled: boolean; missing: string[] }) {
+  const { t } = useTranslation();
+  if (!options.length) return <p className="text-sm text-slate-600">{t('legal.settings.noDepartments')}</p>;
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm text-slate-600">{t('legal.settings.pickDepartments')}</legend>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {options.map((d) => (
+          <label key={d.code} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm">
+            <input type="checkbox" checked={picked.includes(d.code)} disabled={disabled} onChange={(e) => onChange(e.target.checked ? [...picked, d.code] : picked.filter((c) => c !== d.code))} />
+            {d.nameAr}
+          </label>
+        ))}
+      </div>
+      {missing.length > 0 && <p className="mt-2 text-sm text-amber-700">{t('legal.settings.missingDepartments', { names: new Intl.ListFormat('ar', { type: 'conjunction' }).format(missing) })}</p>}
+    </fieldset>
+  );
+}
+
+function Editor({ row, canEdit, departments }: { row: SettingRow; canEdit: boolean; departments: DepartmentOption[] }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const toast = useToast();
@@ -35,8 +66,13 @@ function Editor({ row, canEdit }: { row: SettingRow; canEdit: boolean }) {
   const [normal, setNormal] = useState(days.normal ? String(days.normal) : '');
   const [urgent, setUrgent] = useState(days.urgent ? String(days.urgent) : '');
   const [error, setError] = useState('');
+  const saved = row.key === 'legal.senderDepartmentCodes' && Array.isArray(row.value) ? (row.value as string[]) : [];
+  const known = new Set(departments.map((d) => d.code));
+  const [picked, setPicked] = useState<string[]>(saved.filter((c) => known.has(c)));
+  const missing = saved.filter((c) => !known.has(c)).map((c) => LEGAL_SENDER_DEFAULT_NAMES_AR[c] ?? t('legal.settings.unknownDepartment'));
   const valueOf = (): unknown => {
-    if (row.key === 'legal.representativeEmails' || row.key === 'legal.senderDepartmentCodes') return lines(text);
+    if (row.key === 'legal.senderDepartmentCodes') return picked;
+    if (row.key === 'legal.representativeEmails') return lines(text);
     if (row.key === 'legal.mailboxAddress') return text.trim();
     if (row.key === 'legal.maxAttachmentMb') return text.trim() ? Number(text) : null;
     return { ...(normal.trim() ? { normal: Number(normal) } : {}), ...(urgent.trim() ? { urgent: Number(urgent) } : {}) };
@@ -69,7 +105,9 @@ function Editor({ row, canEdit }: { row: SettingRow; canEdit: boolean }) {
             <Input type="number" min={1} value={urgent} onChange={(e) => setUrgent(e.target.value)} disabled={!canEdit} placeholder={t('legal.settings.empty')} />
           </Field>
         </div>
-      ) : row.key === 'legal.representativeEmails' || row.key === 'legal.senderDepartmentCodes' ? (
+      ) : row.key === 'legal.senderDepartmentCodes' ? (
+        <DepartmentChecks options={departments} picked={picked} onChange={setPicked} disabled={!canEdit} missing={missing} />
+      ) : row.key === 'legal.representativeEmails' ? (
         <Field label={t('legal.settings.onePerLine')}>
           <Textarea rows={3} dir="ltr" value={text} onChange={(e) => setText(e.target.value)} disabled={!canEdit} placeholder={t('legal.settings.empty')} />
         </Field>
@@ -87,14 +125,17 @@ function Editor({ row, canEdit }: { row: SettingRow; canEdit: boolean }) {
   );
 }
 
-/** «إعدادات الشؤون القانونية» [DECISIONS §33 Q5, Q14, Q20, Q21]: read by Legal, edited by the legal manager only. */
+/**
+ * «إعدادات الشؤون القانونية» [DECISIONS §33 Q5, Q14, Q20, Q21]: read by Legal, edited by the legal manager only. The help
+ * texts come from the setting definitions and carry no internal reference (owner's walk 2026-12-07, point 2).
+ */
 export function LegalSettingsPage() {
   const { t } = useTranslation();
   const meta = useLegalMeta();
-  const q = useQuery({ queryKey: ['legal', 'settings'], queryFn: () => get<{ canEdit: boolean; items: SettingRow[] }>('/legal/settings'), enabled: !!meta.data?.officer });
+  const q = useQuery({ queryKey: ['legal', 'settings'], queryFn: () => get<{ canEdit: boolean; departments: DepartmentOption[]; items: SettingRow[] }>('/legal/settings'), enabled: !!meta.data?.officer });
   if (meta.isLoading) return <Spinner />;
   if (meta.isError) return <QueryError error={meta.error} onRetry={() => meta.refetch()} />;
-  if (!meta.data!.officer) return <EmptyState title={t('legal.settings.noReach')} />;
+  if (!meta.data!.officer) return <EmptyState title={meta.data!.noPlaceAr ?? t('legal.settings.noReach')} />;
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   if (q.isLoading || !q.data) return <Spinner />;
   return (
@@ -102,7 +143,7 @@ export function LegalSettingsPage() {
       <PageHeader title={t('legal.settings.title')} subtitle={q.data.canEdit ? t('legal.settings.subtitleManager') : t('legal.settings.subtitleOfficer')} />
       <div className="space-y-3">
         {q.data.items.map((row) => (
-          <Editor key={`${row.key}:${JSON.stringify(row.value)}`} row={row} canEdit={q.data.canEdit} />
+          <Editor key={`${row.key}:${JSON.stringify(row.value)}`} row={row} canEdit={q.data.canEdit} departments={q.data.departments} />
         ))}
       </div>
     </>

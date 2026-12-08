@@ -8,6 +8,11 @@ export interface LegalMeta {
   officer: boolean;
   manager: boolean;
   canSend: boolean;
+  /** The server's reason when the caller has no place in Legal / may not send (owner's walk 2026-12-07, point 5a). */
+  noPlaceAr: string | null;
+  cannotSendAr: string | null;
+  /** The signed-in user's Arabic name: «اسم مقدم الطلب» on «طلب قانوني جديد» (point 7). */
+  userNameAr: string;
   senderDepartmentNameAr: string | null;
   managedDepartments: { id: string; nameAr: string }[];
   devMail: boolean;
