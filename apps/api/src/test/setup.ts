@@ -18,8 +18,27 @@ beforeAll(async () => {
   // Base URI looks like mongodb://127.0.0.1:PORT/?replicaSet=testset — insert a per-worker database name before the query.
   const uri = String(process.env.MONGODB_URI_TEST).replace('/?', `/eayni_test_${process.pid}?`);
   await connectDb(uri);
+  stampHeartbeatsWithRealClock();
   await ensureBaseline();
 });
+
+/**
+ * hr-h1 and hr-h2 fake `Date` (a fixed 2026-11-18 clock). Mongoose 8 stamps each driver heartbeat with the global `Date`
+ * (`conn._lastHeartbeatAt = Date.now()`, drivers/node-mongodb-native/connection.js), but its `readyState` getter compares
+ * that stamp with the `Date` it captured at load (`const Date = globalThis.Date`, lib/connection.js) — the real clock. A
+ * heartbeat that lands while `Date` is faked therefore looks weeks old: `readyState` reads `disconnected`, and every
+ * `startSession()` (each `withTransaction`) waits for a reconnect that never comes and fails after 10 s with "Connection
+ * operation buffering timed out" — a 500, in that test or the next one. Intermittent (it needs a heartbeat, every 10 s,
+ * inside a faked window): main 62fceeb failed hr-h1 «أرشفة الطلب» this way. Our listener runs after mongoose's and
+ * re-stamps with the real clock, the one the getter reads. src/test/fakeClock.test.ts proves it.
+ */
+const realNow = globalThis.Date.now.bind(globalThis.Date); // captured before any test fakes Date
+function stampHeartbeatsWithRealClock(): void {
+  const conn = mongoose.connection as unknown as { _lastHeartbeatAt?: number | null };
+  mongoose.connection.getClient().on('serverHeartbeatSucceeded', () => {
+    conn._lastHeartbeatAt = realNow();
+  });
+}
 
 beforeEach(async () => {
   const collections = await mongoose.connection.db!.collections();
