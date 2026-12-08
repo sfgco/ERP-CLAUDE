@@ -47,6 +47,24 @@ Last updated: 2026-12-02 (Finance phase 1 plan approved — §29; Operations O1�
 - The older repository secrets and variables (`AWS_ACCESS_KEY_ID`, `MONGODB_URI`, `SES_FROM`, …) belong to the
   `deploy-aws` setup; the new job does not read them.
 
+**Status 2026-12-08 — staging only (owner):**
+- **Second factor on staging:** the owner emptied the setting «الأدوار التي يُلزم فيها التحقق الثنائي»
+  (`auth.mfaRequiredRoles`) on **staging only**. The code default is unchanged (`system_admin`, `hr_officer`, `hr_manager`, `finance_staff`,
+  `finance_manager` — §2 below), so a fresh database and production still require it. Restore the list on staging
+  before any real person or real data uses it.
+- **Secrets rotated:** the staging secrets were rotated on 2026-12-08 (the values live only in SSM and GitHub; none is
+  written here).
+- **GitHub OIDC subject:** GitHub's token for this repository names it in the ID form
+  `repo:<owner>@<owner-id>/<repo>@<repo-id>:ref:refs/heads/<branch>`, so the deploy role's `GitHubRepository`
+  parameter is given in that form (`docs/DEPLOY.md` "AWS setup"); the IDs are not written in this repository.
+- **Cold starts:** after every deploy or idle period the dashboard's first burst of ~20 parallel requests answered
+  503 (API Gateway's 29 s limit) because each new Lambda container ran the whole baseline (~25 s on Atlas M0 with ~20
+  containers at once). The baseline now keeps a marker in the database and a cold container reads it with one query;
+  a changed baseline is applied once, under a lock, by the `baseline` function the deploy invokes (or by one API
+  container) while the others serve (`docs/DEPLOY.md` "Baseline on cold start"). The baseline also upserts the
+  departments of `DEPARTMENT_CODES`, so a department registered after the first bootstrap (legal, governance, …)
+  appears on a deployed stage with the next deploy.
+
 ## 2. Login and identity [EP §3, HR §6]
 - **Username = work email.** The employee number is shown in the profile but is not a login identifier. [EP §3.2, EP §7]
 - **Email + password now.** SSO is not decided; the auth layer keeps an adapter seam so an SSO provider can be added without touching the rest.

@@ -42,9 +42,18 @@ credits run out; upgrade before then if staging must keep running.
 
    ```bash
    curl -fsSLO https://raw.githubusercontent.com/sfgco/ERP-CLAUDE/infra-deploy/infra/aws/github-deploy-role.yml
-   aws cloudformation deploy --template-file github-deploy-role.yml --stack-name eayni-github-deploy --capabilities CAPABILITY_NAMED_IAM
+   aws cloudformation deploy --template-file github-deploy-role.yml --stack-name eayni-github-deploy --capabilities CAPABILITY_NAMED_IAM \
+     --parameter-overrides GitHubRepository=sfgco@<owner-id>/ERP-CLAUDE@<repo-id>
    aws cloudformation describe-stacks --stack-name eayni-github-deploy --query "Stacks[0].Outputs[?OutputKey=='RoleArn'].OutputValue" --output text
    ```
+
+   **`GitHubRepository` must be given in the ID form.** GitHub's OIDC token for this repository names it with its
+   owner and repository IDs, so its subject is `repo:<owner>@<owner-id>/<repo>@<repo-id>:ref:refs/heads/<branch>`, not
+   `repo:sfgco/ERP-CLAUDE:ref:…`; a role that trusts the name form refuses the token ("Not authorized to perform
+   sts:AssumeRoleWithWebIdentity"). Read both IDs from `https://api.github.com/repos/sfgco/ERP-CLAUDE` (`owner.id` and
+   `id`) and pass `--parameter-overrides GitHubRepository=sfgco@<owner-id>/ERP-CLAUDE@<repo-id>` when creating the
+   stack (`aws cloudformation deploy` keeps the stack's current value on a later update unless it is passed again); the
+   template has no default and rejects the name form. The IDs are not written in this repository.
 
    Pass `--parameter-overrides CreateOidcProvider=false` when IAM → Identity providers already lists
    `token.actions.githubusercontent.com`. The role trusts only pushes to `main` and `infra-deploy` of this repository

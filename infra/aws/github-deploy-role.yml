@@ -2,14 +2,20 @@ AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
   Eayni ERP - the role GitHub Actions assumes to deploy the staging stack (docs/DEPLOY.md "AWS setup").
   No access keys: GitHub signs in with its OIDC token, and only pushes to the listed branches of the repository can
-  assume the role. Create this stack once per AWS account (any region; IAM is global), then copy the RoleArn output
+  assume the role. GitHubRepository takes the ID form of GitHub's OIDC subject (see the parameter). Create this stack once per AWS account (any region; IAM is global), then copy the RoleArn output
   into the repository variable AWS_DEPLOY_ROLE_ARN.
 
 Parameters:
+  # GitHub's OIDC token for this repository names it in the ID form: its subject is
+  #   repo:<owner>@<owner-id>/<repo>@<repo-id>:ref:refs/heads/<branch>
+  # so this parameter is `<owner>@<owner-id>/<repo>@<repo-id>` (both IDs from https://api.github.com/repos/<owner>/<repo>:
+  # `owner.id` and `id`). The name form (`sfgco/ERP-CLAUDE`) never matches and the deploy job is refused with
+  # "Not authorized to perform sts:AssumeRoleWithWebIdentity". No default: the IDs are not written in this repository.
   GitHubRepository:
     Type: String
-    Default: sfgco/ERP-CLAUDE
-    Description: owner/name exactly as GitHub shows it (the token's subject is case-sensitive)
+    AllowedPattern: '^[A-Za-z0-9-]+@[0-9]+/[A-Za-z0-9._-]+@[0-9]+$'
+    ConstraintDescription: 'ID form <owner>@<owner-id>/<repo>@<repo-id>, e.g. sfgco@<owner-id>/ERP-CLAUDE@<repo-id>'
+    Description: "<owner>@<owner-id>/<repo>@<repo-id> exactly as in GitHub's OIDC subject (case-sensitive) - docs/DEPLOY.md"
   CreateOidcProvider:
     Type: String
     AllowedValues: ['true', 'false']
