@@ -4,7 +4,8 @@ import { registerRecordAccess, registerRecordLock } from '../../core/access/regi
 import { registerJob } from '../../core/jobs/registry';
 import { registerWorkSource } from '../../core/tasks/service';
 import { canReadTaskFiles, govTaskWorkItems } from './tasks.service';
-import { runTaskReminders } from './jobs';
+import { runActionReminders, runTaskReminders } from './jobs';
+import { canReadNoteFiles, govActionWorkItems } from './notes.service';
 import { canReadNoticeFiles } from './notices.service';
 
 let registered = false;
@@ -24,4 +25,9 @@ export function registerGovernanceModule(): void {
   // g2 [GOV §4]: the files of a notice — Governance, the executive and its recipients (a circular's News readers are).
   registerRecordAccess('gov_notice', (req, id) => canReadNoticeFiles(req, id));
   registerRecordLock('gov_notice', async () => true);
+  // g3 [GOV §1.10, §2]: corrective actions in «مهامي», their reminders, and the files of a note.
+  registerWorkSource('gov_actions', govActionWorkItems);
+  registerJob('gov.actionReminders', (now) => runActionReminders(now), 'frequent');
+  registerRecordAccess('gov_note', (req, id) => canReadNoteFiles(req, id));
+  registerRecordLock('gov_note', async () => true);
 }

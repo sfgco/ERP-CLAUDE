@@ -3,9 +3,10 @@ import { User } from './core/auth/model';
 import { Department } from './core/org/model';
 import { nextNumber } from './core/numbering/service';
 import { riyadhDate } from './core/dates/businessDays';
-import { GovEvent, GovNotice, GovTask } from './modules/governance/model';
-import { govNoticeInputSchema } from '@eayni/shared';
+import { GovEvent, GovNote, GovNotice, GovTask } from './modules/governance/model';
+import { govActionInputSchema, govNoteInputSchema, govNoticeInputSchema } from '@eayni/shared';
 import { openMyNotice, sendNotice } from './modules/governance/notices.service';
+import { createNote, requestAction } from './modules/governance/notes.service';
 import { reqOf } from './seedLegal';
 
 /**
@@ -97,6 +98,7 @@ async function seedGovTasks(): Promise<Record<string, number>> {
 export async function seedGovernance(): Promise<Record<string, number>> {
   const out = await seedGovTasks();
   out.govNotices = await seedGovNotices();
+  out.govNotes = await seedGovNotes();
   return out;
 }
 
@@ -117,4 +119,27 @@ async function seedGovNotices(): Promise<number> {
   await sendNotice(req, govNoticeInputSchema.parse({ recipientKind: 'all', title: 'تعميم بشأن توثيق المراسلات الرسمية', body: 'تُحفظ المراسلات الرسمية مع الجهات الخارجية في سجل الطلب المعني داخل المنصة، ولا يُكتفى بالبريد الشخصي.', type: 'circular' }));
   await openMyNotice(await reqOf(reem), String((reminder as { _id: unknown })._id));
   return GovNotice.countDocuments();
+}
+
+/**
+ * g3 [GOV §1.10, §2 «تسجيل الملاحظات», «طلب إجراء تصحيحي»]: a violation on Operations with one corrective action past
+ * its deadline (it shows on «لوحة الالتزام»), and an administrative note on Sales with an open action. The past deadline
+ * is set on the sample after the request (the screen never accepts a past date).
+ */
+async function seedGovNotes(): Promise<number> {
+  if (await GovNote.exists({})) return GovNote.countDocuments();
+  const [ziad, reem] = await Promise.all([govUser('ziad@eayni.local'), govUser('reem@eayni.local')]);
+  const [sales, ops] = await Promise.all([Department.findOne({ code: 'sales', deletedAt: null }).lean(), Department.findOne({ code: 'ops', deletedAt: null }).lean()]);
+  if (!ziad || !reem || !sales) return 0;
+  const req = await reqOf(ziad);
+  const opsPerson = ops ? await User.findOne({ departmentId: ops._id, status: 'active', deletedAt: null }).sort({ email: 1 }).lean() : null;
+  if (ops && opsPerson) {
+    const v = await createNote(req, govNoteInputSchema.parse({ departmentId: String(ops._id), kind: 'violation', title: 'أوزان غير مسجلة في سجل الاستلام', description: 'ثلاث عمليات استلام خلال الشهر دون تسجيل الوزن الفعلي في السجل.' }));
+    const id = String((v as { _id: unknown })._id);
+    await requestAction(req, id, govActionInputSchema.parse({ responsibleUserId: String(opsPerson._id), required: 'تسجيل الأوزان الناقصة وإرفاق محاضر الاستلام', deadline: dayOffset(3) }));
+    await GovNote.updateOne({ _id: id }, { $set: { 'actions.0.deadline': dayOffset(-2) } });
+  }
+  const a = await createNote(req, govNoteInputSchema.parse({ departmentId: String(sales._id), kind: 'administrative', title: 'عروض أسعار دون متابعة', description: 'عروض أسعار مرسلة منذ أكثر من شهر دون تسجيل متابعة في سجل العميل.' }));
+  await requestAction(req, String((a as { _id: unknown })._id), govActionInputSchema.parse({ responsibleUserId: String(reem._id), required: 'تسجيل متابعة لكل عرض أو إغلاقه مع السبب', deadline: dayOffset(7) }));
+  return GovNote.countDocuments();
 }

@@ -1,5 +1,5 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
-import { GOV_ASSIGNEE_STATES, GOV_NOTICE_TYPES, GOV_PRIORITIES, GOV_RECIPIENT_KINDS } from '@eayni/shared';
+import { GOV_ACTION_STATES, GOV_ASSIGNEE_STATES, GOV_NOTE_KINDS, GOV_NOTE_STATES, GOV_NOTICE_TYPES, GOV_PRIORITIES, GOV_RECIPIENT_KINDS } from '@eayni/shared';
 
 /**
  * Governance and Oversight [GOV; docs/GOV_PLAN.md §4; DECISIONS §34]. Governance writes only these records; what it
@@ -113,3 +113,56 @@ const govNoticeSchema = new Schema(
 govNoticeSchema.index({ deliveredUserIds: 1, sentAt: -1 });
 export const GovNotice = model('GovNotice', govNoticeSchema);
 export type GovNoticeDoc = InferSchemaType<typeof govNoticeSchema> & { _id: unknown };
+
+// ---- «الملاحظات الرقابية» and «الإجراءات التصحيحية» [GOV §1.10, §2] — never deleted --------------------------------
+const govActionSchema = new Schema(
+  {
+    seq: { type: Number, required: true },
+    /** «تحديد المسؤول». */
+    responsibleUserId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    responsibleName: { type: String, required: true },
+    required: { type: String, required: true },
+    /** «المدة المطلوبة للمعالجة» as a Riyadh date. */
+    deadline: { type: String, required: true },
+    state: { type: String, enum: GOV_ACTION_STATES, required: true, default: 'requested' },
+    reply: {
+      text: { type: String },
+      attachmentIds: { type: [Schema.Types.ObjectId], ref: 'Attachment', default: undefined },
+      at: { type: Date },
+    },
+    closedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    closedByName: { type: String },
+    closedAt: { type: Date, default: null },
+    returnReason: { type: String },
+    requestedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    requestedAt: { type: Date, required: true },
+    remindedAt: { type: Date, default: null },
+    overdueAlertedAt: { type: Date, default: null },
+  },
+  { _id: false },
+);
+const govNoteSchema = new Schema(
+  {
+    number: { type: String, required: true, unique: true },
+    departmentId: { type: Schema.Types.ObjectId, ref: 'Department', required: true, index: true },
+    kind: { type: String, enum: GOV_NOTE_KINDS, required: true },
+    title: { type: String, required: true },
+    description: { type: String, required: true },
+    employeeUserId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    employeeName: { type: String },
+    attachmentIds: { type: [Schema.Types.ObjectId], ref: 'Attachment', default: [] },
+    state: { type: String, enum: GOV_NOTE_STATES, required: true, default: 'open', index: true },
+    actions: { type: [govActionSchema], default: [] },
+    closedAt: { type: Date, default: null },
+    closedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    closedByName: { type: String },
+    closingNote: { type: String },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    createdByName: { type: String, required: true },
+    searchText: { type: String, default: '' },
+  },
+  { timestamps: true },
+);
+govNoteSchema.index({ 'actions.responsibleUserId': 1 });
+export const GovNote = model('GovNote', govNoteSchema);
+export type GovNoteDoc = InferSchemaType<typeof govNoteSchema> & { _id: unknown; createdAt?: Date };

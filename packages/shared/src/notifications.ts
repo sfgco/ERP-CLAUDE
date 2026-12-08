@@ -263,6 +263,13 @@ export const NOTIFICATION_TYPES = [
   'gov.task.approved', // [GOV §3 «اعتماد الإنجاز»] (the responsible)
   'gov.task.returned', // [DECISIONS §34 Q7] the reply was returned with a reason (the responsible)
   'gov.notice', // g2 [GOV §1.7, §4] a notice or circular from Governance; its readAt is «حالة القراءة» (Q11)
+  'gov.note.registered', // g3 [GOV §1.10] an oversight note on the department (its manager)
+  'gov.action.requested', // g3 [GOV §2] a corrective action with its deadline (the responsible)
+  'gov.action.replied', // g3 the responsible replied (the note's author)
+  'gov.action.closed', // g3 Governance closed the action (the responsible)
+  'gov.action.returned', // g3 returned with a reason (the responsible)
+  'gov.action.reminder', // g3 [GOV §1.9] two working days before the deadline (the responsible)
+  'gov.action.overdue', // g3 [Q15] past the deadline (the responsible, his manager, the note's author)
   'generic',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -516,5 +523,12 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'gov.task.approved': 'اعتُمد إنجازك لمهمة الحوكمة',
   'gov.task.returned': 'أُعيد ردك على مهمة الحوكمة للاستكمال',
   'gov.notice': 'إشعار من الحوكمة والرقابة',
+  'gov.note.registered': 'ملاحظة رقابية على إدارتك',
+  'gov.action.requested': 'طُلب منك إجراء تصحيحي',
+  'gov.action.replied': 'رد على إجراء تصحيحي بانتظار الإغلاق',
+  'gov.action.closed': 'أُغلق الإجراء التصحيحي',
+  'gov.action.returned': 'أُعيد الإجراء التصحيحي للاستكمال',
+  'gov.action.reminder': 'اقترب موعد معالجة الإجراء التصحيحي',
+  'gov.action.overdue': 'تجاوز الإجراء التصحيحي موعد المعالجة',
   generic: 'إشعار',
 };

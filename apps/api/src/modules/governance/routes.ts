@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
-import { govApproveSchema, govNoticeInputSchema, govNoticeListQuerySchema, govReplySchema, govReturnSchema, govTaskInputSchema, govTaskListQuerySchema } from '@eayni/shared';
+import { govActionInputSchema, govActionReplySchema, govApproveSchema, govNoteCloseSchema, govNoteInputSchema, govNoteListQuerySchema, govNoticeInputSchema, govNoticeListQuerySchema, govReplySchema, govReturnSchema, govTaskInputSchema, govTaskListQuerySchema } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
@@ -9,6 +9,7 @@ import { requireManager, requireMember, requireReader } from './access';
 import * as meta from './meta';
 import * as tasks from './tasks.service';
 import * as notices from './notices.service';
+import * as notes from './notes.service';
 
 /**
  * Governance and Oversight API [GOV; docs/GOV_PLAN.md], mounted at `/api/v1/governance`. Who may call a route is
@@ -60,3 +61,16 @@ r.post('/notices', ...authed, member('إرسال الإشعارات والتعا
 r.get('/notices/:id', ...authed, reader('سجل الإشعارات والتعاميم'), json((req) => notices.getNotice(req, req.params.id)));
 r.get('/my-notices', ...authed, json((req) => notices.listMyNotices(req)));
 r.get('/my-notices/:id', ...authed, json((req) => notices.openMyNotice(req, req.params.id)));
+
+// ---- Oversight notes and corrective actions [GOV §1.10, §2] ------------------------------------------------------
+r.get('/notes', ...authed, validate(govNoteListQuerySchema, 'query'), json((req) => notes.listNotes(req, req.query as never)));
+r.post('/notes', ...authed, member('تسجيل الملاحظات الرقابية'), validate(govNoteInputSchema), json((req) => notes.createNote(req, req.body), 201));
+r.get('/notes/:id', ...authed, json((req) => notes.getNote(req, req.params.id)));
+r.post('/notes/:id/actions', ...authed, member('طلب إجراء تصحيحي'), validate(govActionInputSchema), json((req) => notes.requestAction(req, req.params.id, req.body), 201));
+r.post('/notes/:id/close', ...authed, member('إغلاق الملاحظة الرقابية'), validate(govNoteCloseSchema), json((req) => notes.closeNote(req, req.params.id, (req.body as { note?: string }).note)));
+const seqOf = (req: AuthedRequest) => Number(req.params.seq);
+const responsible = gate((req) => notes.requireResponsible(req, req.params.id, seqOf(req)));
+r.post('/notes/:id/actions/:seq/reply', ...authed, responsible, validate(govActionReplySchema), json((req) => notes.replyAction(req, req.params.id, seqOf(req), req.body)));
+const actionDecider = gate((req) => notes.requireActionDecider(req, req.params.id, seqOf(req)));
+r.post('/notes/:id/actions/:seq/close', ...authed, actionDecider, json((req) => notes.closeAction(req, req.params.id, seqOf(req))));
+r.post('/notes/:id/actions/:seq/return', ...authed, actionDecider, validate(govReturnSchema), json((req) => notes.returnAction(req, req.params.id, seqOf(req), (req.body as { reason: string }).reason)));

@@ -68,7 +68,7 @@ import {
   ArrowLeftRight,
   History,
   UserMinus,
-  ShoppingCart, Receipt, LifeBuoy, Laptop, CreditCard, Server, AlertTriangle, Network, FileSignature, ClipboardCheck } from 'lucide-react';
+  ShoppingCart, Receipt, LifeBuoy, Laptop, CreditCard, Server, AlertTriangle, Network, FileSignature, ClipboardCheck, ShieldAlert, FilePlus2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
 import { get } from '@/lib/api';
@@ -385,6 +385,8 @@ export function AppShell() {
     { to: '/governance/tasks/new', label: t('nav.govNewTask'), icon: FileText, show: !!govMeta.data?.member },
     { to: '/governance/notices', label: t('nav.govNotices'), icon: Megaphone, show: !!govMeta.data?.reader },
     { to: '/governance/notices/new', label: t('nav.govNewNotice'), icon: Send, show: !!govMeta.data?.member },
+    { to: '/governance/notes', label: t('nav.govNotes'), icon: ShieldAlert, show: !!govMeta.data },
+    { to: '/governance/notes/new', label: t('nav.govNewNote'), icon: FilePlus2, show: !!govMeta.data?.member },
     { to: '/governance/my-tasks', label: t('nav.govMyTasks'), icon: ClipboardCheck, show: !!govMeta.data },
     { to: '/governance/my-notices', label: t('nav.govMyNotices'), icon: Bell, show: !!govMeta.data },
     { to: '/governance/settings', label: t('nav.govSettings'), icon: Settings, show: !!govMeta.data?.reader },

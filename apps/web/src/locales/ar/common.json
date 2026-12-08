@@ -238,7 +238,9 @@
     "govSettings": "إعدادات الحوكمة والرقابة",
     "govNotices": "الإشعارات والتعاميم",
     "govNewNotice": "إرسال إشعار",
-    "govMyNotices": "إشعاراتي من الحوكمة"
+    "govMyNotices": "إشعاراتي من الحوكمة",
+    "govNotes": "الملاحظات الرقابية",
+    "govNewNote": "تسجيل ملاحظة"
   },
   "auth": {
     "email": "البريد الإلكتروني الوظيفي",
@@ -764,7 +766,14 @@
       "gov.task.replied": "رد على مهمة الحوكمة بانتظار الاعتماد",
       "gov.task.approved": "اعتُمد إنجازك لمهمة الحوكمة",
       "gov.task.returned": "أُعيد ردك على مهمة الحوكمة للاستكمال",
-      "gov.notice": "إشعار من الحوكمة والرقابة"
+      "gov.notice": "إشعار من الحوكمة والرقابة",
+      "gov.note.registered": "ملاحظة رقابية على إدارتك",
+      "gov.action.requested": "طُلب منك إجراء تصحيحي",
+      "gov.action.replied": "رد على إجراء تصحيحي بانتظار الإغلاق",
+      "gov.action.closed": "أُغلق الإجراء التصحيحي",
+      "gov.action.returned": "أُعيد الإجراء التصحيحي للاستكمال",
+      "gov.action.reminder": "اقترب موعد معالجة الإجراء التصحيحي",
+      "gov.action.overdue": "تجاوز الإجراء التصحيحي موعد المعالجة"
     },
     "today": "اليوم",
     "yesterday": "أمس",
@@ -8856,7 +8865,8 @@
       "file": "ملف {{n}}",
       "total": "العدد: {{n}}",
       "log": "سجل الإجراءات",
-      "sep": "، "
+      "sep": "، ",
+      "none": "بدون"
     },
     "fields": {
       "number": "رقم المهمة",
@@ -8953,6 +8963,58 @@
         "employee": "موظف",
         "department": "إدارة",
         "all": "جميع الموظفين"
+      }
+    },
+    "notes": {
+      "title": "الملاحظات الرقابية",
+      "subtitle": "المخالفات والملاحظات الإدارية وإجراءاتها التصحيحية حتى الإغلاق",
+      "new": "تسجيل ملاحظة",
+      "newSubtitle": "مخالفة أو ملاحظة إدارية على إدارة، يُبلَّغ مديرها",
+      "empty": "لا توجد ملاحظات",
+      "number": "رقم الملاحظة",
+      "titleField": "عنوان الملاحظة",
+      "description": "وصف الملاحظة",
+      "kind": "نوع الملاحظة",
+      "state": "حالة الملاحظة",
+      "employee": "الموظف المعني",
+      "pickDepartmentFirst": "اختر الإدارة أولًا",
+      "register": "تسجيل",
+      "membersOnly": "تسجيل الملاحظات الرقابية لقسم الحوكمة والرقابة فقط",
+      "actions": "الإجراءات",
+      "openOf": "{{open}} مفتوح من {{total}}",
+      "lateCount": "{{n}} متأخر",
+      "overdueOnly": "المتأخرة فقط",
+      "registeredAt": "تاريخ التسجيل",
+      "registeredBy": "سجّلها {{name}}",
+      "requestAction": "طلب إجراء تصحيحي",
+      "responsible": "المسؤول",
+      "deadline": "موعد المعالجة",
+      "required": "الإجراء المطلوب",
+      "sendAction": "طلب الإجراء",
+      "actionNo": "الإجراء {{n}}",
+      "late": "متأخر",
+      "closedBy": "أغلقه",
+      "reply": "رد المسؤول",
+      "whatWasDone": "ما تم من معالجة",
+      "proof": "إثبات المعالجة",
+      "sendReply": "إرسال الرد",
+      "returnReason": "سبب الإعادة",
+      "returnHint": "مطلوب عند الإعادة فقط",
+      "closeAction": "إغلاق الإجراء",
+      "returnAction": "إعادة للاستكمال",
+      "returnedBecause": "أُعيد للاستكمال: {{reason}}",
+      "closeNote": "إغلاق الملاحظة",
+      "closingNote": "ملاحظة الإغلاق",
+      "closingNeeded": "مطلوبة: لم يُطلب إجراء تصحيحي على هذه الملاحظة",
+      "closedWith": "أُغلقت: {{note}}",
+      "noActions": "لم يُطلب إجراء تصحيحي بعد",
+      "kinds": {
+        "violation": "مخالفة",
+        "administrative": "ملاحظة إدارية"
+      },
+      "states": {
+        "open": "مفتوحة",
+        "closed": "مغلقة"
       }
     }
   }

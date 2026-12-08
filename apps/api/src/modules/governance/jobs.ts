@@ -1,7 +1,8 @@
 import { getSetting } from '../../core/settings/service';
 import { notify } from '../../core/notifications/service';
 import { businessDaysBetween, loadHolidaySet, riyadhDate } from '../../core/dates/businessDays';
-import { GovTask } from './model';
+import { departmentManagerUserIds } from '../../core/tasks/jobs';
+import { GovNote, GovTask } from './model';
 import { governanceManagerIds, logEvent } from './access';
 
 /**
@@ -52,6 +53,53 @@ export async function runTaskReminders(now = new Date()): Promise<{ reminded: nu
       if (claimed.modifiedCount !== 1) continue;
       await notify({ userIds: [userId], type: 'gov.task.reminder', bodyAr: `${t.number} — ${t.title} — موعد التسليم ${t.dueDate}`, link: `/governance/tasks/${t._id}`, data: { taskId: String(t._id) } });
       await logEvent({ recordType: 'task', recordId: t._id, type: 'reminded', userId: a.userId, byName: 'النظام', at: now });
+      reminded++;
+    }
+  }
+  return { reminded, overdue };
+}
+
+/**
+ * Corrective actions are reminded like tasks [GOV §1.9, §1.10; DECISIONS §34 Q15]: once two working days before the
+ * deadline (the setting), once on overdue to the responsible, his department's manager and the note's author; repeated
+ * only when the owner sets `gov.overdueRepeatBusinessDays`.
+ */
+export async function runActionReminders(now = new Date()): Promise<{ reminded: number; overdue: number }> {
+  const lead = ((await getSetting('gov.reminderBusinessDays')) as number | null) ?? 2;
+  const repeat = (await getSetting('gov.overdueRepeatBusinessDays')) as number | null;
+  const holidays = await loadHolidaySet();
+  const today = riyadhDate(now);
+  const open = await GovNote.find({ state: 'open', 'actions.state': { $in: ['requested', 'returned'] } }).lean();
+  let reminded = 0;
+  let overdue = 0;
+  for (const n of open) {
+    for (const a of n.actions) {
+      if (!['requested', 'returned'].includes(a.state)) continue;
+      const who = String(a.responsibleUserId);
+      if (a.deadline < today) {
+        if (a.overdueAlertedAt && (!repeat || businessDaysBetween(a.overdueAlertedAt, now, holidays) < repeat)) continue;
+        const claimed = await GovNote.updateOne(
+          { _id: n._id, actions: { $elemMatch: { seq: a.seq, overdueAlertedAt: a.overdueAlertedAt ?? null } } },
+          { $set: { 'actions.$[a].overdueAlertedAt': now } },
+          { arrayFilters: [{ 'a.seq': a.seq }] },
+        );
+        if (claimed.modifiedCount !== 1) continue;
+        const managers = await departmentManagerUserIds(String(n.departmentId));
+        await notify({ userIds: [...new Set([who, ...managers, String(n.createdBy)])], type: 'gov.action.overdue', bodyAr: `${n.number} — ${a.required} — ${a.responsibleName}`, link: `/governance/notes/${n._id}`, data: { noteId: String(n._id), seq: a.seq } });
+        await logEvent({ recordType: 'note', recordId: n._id, type: 'action_overdue_alerted', actionSeq: a.seq, byName: 'النظام', at: now });
+        overdue++;
+        continue;
+      }
+      if (a.remindedAt) continue;
+      if (businessDaysBetween(now, dayStart(a.deadline), holidays) > lead) continue;
+      const claimed = await GovNote.updateOne(
+        { _id: n._id, actions: { $elemMatch: { seq: a.seq, remindedAt: null } } },
+        { $set: { 'actions.$[a].remindedAt': now } },
+        { arrayFilters: [{ 'a.seq': a.seq }] },
+      );
+      if (claimed.modifiedCount !== 1) continue;
+      await notify({ userIds: [who], type: 'gov.action.reminder', bodyAr: `${n.number} — ${a.required} — موعد المعالجة ${a.deadline}`, link: `/governance/notes/${n._id}`, data: { noteId: String(n._id), seq: a.seq } });
+      await logEvent({ recordType: 'note', recordId: n._id, type: 'action_reminded', actionSeq: a.seq, byName: 'النظام', at: now });
       reminded++;
     }
   }

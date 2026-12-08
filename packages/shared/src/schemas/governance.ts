@@ -161,3 +161,69 @@ export const govNoticeListQuerySchema = z.object({
   limit: govLimit,
 });
 export type GovNoticeListQuery = z.infer<typeof govNoticeListQuerySchema>;
+
+// ---- «الملاحظات الرقابية» and «الإجراءات التصحيحية» [GOV §1.10, §2; DECISIONS §34 Q14, Q15] ----------------------------
+/** §2 «رصد المخالفات والملاحظات الإدارية». */
+export const GOV_NOTE_KINDS = ['violation', 'administrative'] as const;
+export type GovNoteKind = (typeof GOV_NOTE_KINDS)[number];
+export const GOV_NOTE_KIND_AR: Record<GovNoteKind, string> = { violation: 'مخالفة', administrative: 'ملاحظة إدارية' };
+export const GOV_NOTE_STATES = ['open', 'closed'] as const;
+export type GovNoteState = (typeof GOV_NOTE_STATES)[number];
+export const GOV_NOTE_STATE_AR: Record<GovNoteState, string> = { open: 'مفتوحة', closed: 'مغلقة' };
+export const GOV_ACTION_STATES = ['requested', 'replied', 'closed', 'returned'] as const;
+export type GovActionState = (typeof GOV_ACTION_STATES)[number];
+export const GOV_ACTION_STATE_AR: Record<GovActionState, string> = { requested: 'مطلوب', replied: 'بانتظار الإغلاق', closed: 'مغلق', returned: 'معاد للاستكمال' };
+export const GOV_NOTE_EVENT_AR: Record<string, string> = {
+  registered: 'تسجيل الملاحظة',
+  action_requested: 'طلب إجراء تصحيحي',
+  action_replied: 'رد المسؤول',
+  action_closed: 'إغلاق الإجراء',
+  action_returned: 'إعادة الإجراء للاستكمال',
+  action_reminded: 'تذكير باقتراب موعد المعالجة',
+  action_overdue_alerted: 'تنبيه تجاوز موعد المعالجة',
+  closed: 'إغلاق الملاحظة',
+};
+
+export const govNoteInputSchema = z.object(
+  {
+    departmentId: govId('اختر الإدارة'),
+    kind: z.enum(GOV_NOTE_KINDS, { errorMap: () => ({ message: 'اختر نوع الملاحظة: مخالفة أو ملاحظة إدارية' }) }),
+    title: govText('عنوان الملاحظة مطلوب', 3, 200, 'عنوان الملاحظة لا يتجاوز 200 حرف', 'عنوان الملاحظة قصير: 3 أحرف على الأقل'),
+    description: govText('وصف الملاحظة مطلوب', 3, 20_000, 'وصف الملاحظة لا يتجاوز 20000 حرف', 'وصف الملاحظة قصير: 3 أحرف على الأقل'),
+    employeeUserId: govBlank(govId('الموظف المعني غير صالح')),
+    attachmentIds: govFiles(),
+  },
+  govNeed('بيانات الملاحظة مطلوبة'),
+);
+export type GovNoteInput = z.infer<typeof govNoteInputSchema>;
+/** «طلب إجراء تصحيحي — تحديد المسؤول والمدة المطلوبة للمعالجة» [GOV §2]. */
+export const govActionInputSchema = z.object(
+  {
+    responsibleUserId: govId('اختر المسؤول عن الإجراء'),
+    required: govText('اكتب الإجراء المطلوب', 3, 5000, 'الإجراء المطلوب لا يتجاوز 5000 حرف', 'الإجراء المطلوب قصير: 3 أحرف على الأقل'),
+    deadline: govDay('موعد المعالجة'),
+  },
+  govNeed('بيانات الإجراء مطلوبة'),
+);
+export type GovActionInput = z.infer<typeof govActionInputSchema>;
+export const govActionReplySchema = z.object(
+  {
+    text: govText('اكتب ما تم من معالجة', 3, 20_000, 'نص الرد لا يتجاوز 20000 حرف', 'نص الرد قصير: 3 أحرف على الأقل'),
+    attachmentIds: z
+      .array(govId('مرفق غير صالح'), govNeed('أرفق ما يثبت المعالجة'))
+      .min(1, 'أرفق ما يثبت المعالجة: ملف واحد على الأقل')
+      .max(20, 'المرفقات لا تتجاوز 20 ملفاً'),
+  },
+  govNeed('بيانات الرد مطلوبة'),
+);
+export const govNoteCloseSchema = z.object({ note: govOptText(2000, 'ملاحظة الإغلاق').optional() }, govNeed('بيانات الإغلاق مطلوبة'));
+export const govNoteListQuerySchema = z.object({
+  q: govOptText(200, 'نص البحث').optional(),
+  state: govBlank(z.enum(GOV_NOTE_STATES, { errorMap: () => ({ message: 'حالة الملاحظة غير معروفة' }) })),
+  kind: govBlank(z.enum(GOV_NOTE_KINDS, { errorMap: () => ({ message: 'نوع الملاحظة غير معروف' }) })),
+  departmentId: govBlank(govId('الإدارة غير صالحة')),
+  overdue: govFlag,
+  page: govPage,
+  limit: govLimit,
+});
+export type GovNoteListQuery = z.infer<typeof govNoteListQuerySchema>;

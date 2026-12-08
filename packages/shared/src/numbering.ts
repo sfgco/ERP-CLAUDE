@@ -78,6 +78,8 @@ export const NUMBER_PREFIXES = {
   govTask: 'GTK',
   /** g2 [GOV §4; DECISIONS §34 Q26]. */
   govNotice: 'GNT',
+  /** g3 [GOV §1.10; DECISIONS §34 Q26]. */
+  govNote: 'GON',
 } as const;
 export type NumberPrefixKey = keyof typeof NUMBER_PREFIXES;
 export const NUMBER_PATTERN = /^[A-Z]{2,5}-\d{4}-\d{5,}$/;
