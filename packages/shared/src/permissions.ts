@@ -92,6 +92,8 @@ export const DEPARTMENT_MANAGER_IMPLIED_ROLES: Record<string, string> = {
   procurement: 'procurement_manager',
   // it1 [IT §7; DECISIONS §32 plan §12]: the manager of «التقنية» is «مدير التقنية» — the same person as today.
   it: 'it_manager',
+  // l1 [LEG; DECISIONS §33 a]: the manager of «الشؤون القانونية» is «مدير الشؤون القانونية».
+  legal: 'legal_manager',
 };
 
 /**
@@ -113,6 +115,8 @@ export const DEPARTMENT_MEMBER_IMPLIED_ROLES: Record<string, string> = {
   procurement: 'procurement_staff',
   // H3b [HR §3.10.6]: anyone in the IT department works the thin offboarding queue (accounts, assets) — IT §7.3.
   it: 'it_staff',
+  // l1 [LEG §1; DECISIONS §33 a]: every member of «الشؤون القانونية» is «الموظف القانوني».
+  legal: 'legal_officer',
 };
 
 export const ALL_ACTIONS: Action[] = [...ACTIONS];

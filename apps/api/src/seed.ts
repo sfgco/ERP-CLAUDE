@@ -26,6 +26,7 @@ import { seedOps, seedOpsRoles } from './seedOps';
 import { seedFinance } from './seedFinance';
 import { seedProcurement } from './seedProcurement';
 import { seedIt } from './seedIt';
+import { LEGAL_LOGINS, seedLegal } from './seedLegal';
 
 /**
  * The seed carries a default admin password and sample data. It may only ever run against the local
@@ -152,11 +153,14 @@ export async function seed(): Promise<{
   const procurementData = await seedProcurement();
   // IT it1 samples [IT §7.1]: Customer Service transfers to IT and the closing checklist on the end of service.
   const itData = await seedIt();
+  // Legal l1 [LEG §1, §2; DECISIONS §33 b]: «الحوكمة» and «تطوير الأعمال» (demo only), Legal's people, sample requests.
+  const legalData = await seedLegal(samplePassword);
   logger.info(
-    { attendance, requests, tasks, tickets, news, reports, salesData, h3a, h3b, h4, marketingData, sustainabilityData, csData, opsRoles, opsData, financeData, procurementData, itData },
+    { attendance, requests, tasks, tickets, news, reports, salesData, h3a, h3b, h4, marketingData, sustainabilityData, csData, opsRoles, opsData, financeData, procurementData, itData, legalData },
     'sample HR requests, tasks, tickets, news, reports and sales data',
   );
-  return { adminEmail, adminPassword, sampleEmployees: hr.created, sampleLogins: hr.logins, samplePassword };
+  // Legal's six demo people are employees too (DECISIONS §33 b).
+  return { adminEmail, adminPassword, sampleEmployees: hr.created + legalData.legalPeople, sampleLogins: [...hr.logins, ...(legalData.legalPeople ? LEGAL_LOGINS : [])], samplePassword };
 }
 
 const isMain = process.argv[1]?.endsWith('seed.ts') || process.argv[1]?.endsWith('seed.js');

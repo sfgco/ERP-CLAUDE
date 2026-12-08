@@ -247,6 +247,15 @@ export const NOTIFICATION_TYPES = [
   'it.project.deliverable_submitted', // IT it4 [IT §7.2; Q7] a deliverable waits for the executive's approval
   'it.project.deliverable_decided', // the executive approved or returned it (the project manager)
   'it.security.critical', // IT it5 [IT §7.5; Q25] a critical vulnerability or incident opened (IT manager, system admins)
+  'legal.request.received', // Legal l1 [LEG §1.6] a new legal request (every member of Legal)
+  'legal.request.resent', // [LEG §1.6, §3] a request edited and sent again (Legal)
+  'legal.reply.received', // [LEG §1.6] a legal reply reached the request (the requester and his department's managers)
+  'legal.request.changes_requested', // [LEG §1.6] «يتطلب تعديلًا» (the requester)
+  'legal.request.completed', // [LEG §1.6] «مكتمل» (the requester)
+  'legal.reply.unmatched', // [DECISIONS §33 c] a reply that matched no request waits in «ردود غير مطابقة» (Legal)
+  'legal.mail.not_sent', // [DECISIONS §33 c] a mail to the representative did not leave (Legal)
+  'legal.request.no_reply', // [DECISIONS §33 Q20] no reply within the days the legal manager set (Legal)
+  'legal.settings.changed', // [DECISIONS §33 Q14] where requests are emailed changed (Legal)
   'generic',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -484,5 +493,14 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'it.project.deliverable_submitted': 'مُخرج مشروع تقني بانتظار الاعتماد',
   'it.project.deliverable_decided': 'قرار على مُخرج مشروع تقني',
   'it.security.critical': 'ثغرة أو حادثة أمنية حرجة',
+  'legal.request.received': 'طلب قانوني جديد',
+  'legal.request.resent': 'طلب قانوني معدّل أُعيد إرساله',
+  'legal.reply.received': 'وصل الرد القانوني على طلبك',
+  'legal.request.changes_requested': 'الطلب القانوني يتطلب تعديلًا',
+  'legal.request.completed': 'اكتمل الطلب القانوني',
+  'legal.reply.unmatched': 'رد قانوني لم يُطابق أي طلب',
+  'legal.mail.not_sent': 'لم يُرسل بريد الطلب القانوني إلى الممثل القانوني',
+  'legal.request.no_reply': 'طلب قانوني بلا رد',
+  'legal.settings.changed': 'تغيّرت إعدادات الشؤون القانونية',
   generic: 'إشعار',
 };

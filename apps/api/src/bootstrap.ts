@@ -69,6 +69,7 @@ import {
   registerProcurementModule,
 } from './modules/procurement';
 import { IT_EXECUTIVE_GRANTS, IT_ROLES, IT_STAFF_GRANTS, registerItModule } from './modules/it';
+import { LEGAL_ROLES, registerLegalModule } from './modules/legal';
 import { runPrepReminders } from './core/calendar/jobs';
 import { canAccessEvent } from './core/calendar/service';
 import { registerRecordResolver } from './core/records/resolvers';
@@ -115,6 +116,7 @@ export function registerModules(): void {
   registerOpsModule();
   registerProcurementModule();
   registerItModule();
+  registerLegalModule();
   // KPI registry (CLAUDE.md "KPI framework"): the codes an HR goal may point at [HR §3.7 «ربط الأهداف بمؤشرات أداء القسم»].
   registerKpiDefinitions([
     ...SALES_KPI_CODES.map((code) => ({ code, nameAr: SALES_KPI_AR[code], unit: code === 'sales.revenue' ? ('halalas' as const) : code === 'sales.tons_sold' ? ('kg' as const) : code === 'sales.avg_collection_days' ? ('days' as const) : ('bp' as const), direction: code === 'sales.avg_collection_days' ? ('lower' as const) : ('higher' as const), module: 'sales' })),
@@ -176,7 +178,7 @@ export function baselineDefinitions() {
   );
   return {
     logicVersion: BASELINE_LOGIC_VERSION,
-    roles: [...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES, ...SUSTAINABILITY_ROLES, ...CS_ROLES, ...OPS_ROLES, ...PROCUREMENT_ROLES, ...IT_ROLES],
+    roles: [...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES, ...SUSTAINABILITY_ROLES, ...CS_ROLES, ...OPS_ROLES, ...PROCUREMENT_ROLES, ...IT_ROLES, ...LEGAL_ROLES],
     workflows: [...DEFAULT_WORKFLOWS, ...SALES_WORKFLOWS, ...HR_WORKFLOWS, ...MARKETING_WORKFLOWS, ...SUSTAINABILITY_WORKFLOWS, ...CS_WORKFLOWS, ...FINANCE_WORKFLOWS, ...PROCUREMENT_WORKFLOWS],
     // The official departments (DECISIONS §3): a department added to DEPARTMENT_CODES after the first bootstrap
     // (legal, governance, …) changes the hash, so it appears on a deployed stage with the next deploy.

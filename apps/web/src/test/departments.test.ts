@@ -111,6 +111,17 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
     modules: ['registerItModule'],
   },
   {
+    code: 'legal',
+    // l1 [LEG; DECISIONS §33]: the requests (list, new, one request), «البريد الصادر», the legal manager's settings.
+    // l2: «ردود غير مطابقة».
+    // l3: «تعديل وإعادة إرسال».
+    // l4: the summary and the registers.
+    routes: ['/legal', '/legal/requests', '/legal/requests/new', '/legal/requests/:id', '/legal/requests/:id/edit', '/legal/outbox', '/legal/unmatched', '/legal/reports', '/legal/settings'],
+    nav: ['/legal', '/legal/requests', '/legal/requests/new', '/legal/outbox', '/legal/unmatched', '/legal/reports', '/legal/settings'],
+    apiMounts: ['/legal'],
+    modules: ['registerLegalModule'],
+  },
+  {
     code: 'portal',
     routes: ['/', '/me/profile', '/me/requests', '/me/attendance', '/me/payslips', '/me/performance', '/me/training', '/me/tickets', '/tickets', '/news', '/tasks', '/tasks/board', '/calendar', '/notifications'],
     nav: ['/', '/me/profile', '/me/requests', '/me/attendance', '/me/payslips', '/me/tickets', '/tasks', '/calendar', '/news', '/notifications'],
@@ -138,6 +149,6 @@ describe('department smoke — routes, navigation, labels, API mounts and module
   }
   it('the departments table of scripts/wt.mjs names every module that exists in the API', () => {
     const wt = read('scripts/wt.mjs');
-    for (const m of ['sales', 'hr', 'finance', 'marketing', 'sustainability', 'cs', 'procurement', 'it']) expect(wt).toContain(`apps/api/src/modules/${m}/`);
+    for (const m of ['sales', 'hr', 'finance', 'marketing', 'sustainability', 'cs', 'procurement', 'it', 'legal']) expect(wt).toContain(`apps/api/src/modules/${m}/`);
   });
 });

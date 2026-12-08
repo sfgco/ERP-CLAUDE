@@ -72,6 +72,8 @@ export const NUMBER_PREFIXES = {
   itOutage: 'OUT',
   itProject: 'ITP',
   itSecurity: 'SEC',
+  /** Legal l1 [LEG §2 «رقم الطلب القانوني: يُنشأ تلقائيًا»; DECISIONS §33 Q8]. */
+  legalRequest: 'LEG',
 } as const;
 export type NumberPrefixKey = keyof typeof NUMBER_PREFIXES;
 export const NUMBER_PATTERN = /^[A-Z]{2,5}-\d{4}-\d{5,}$/;
