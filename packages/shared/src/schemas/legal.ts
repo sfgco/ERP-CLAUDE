@@ -10,8 +10,14 @@ import { z } from 'zod';
 /** zod's «Required» and «Expected string, received null» in the field's own Arabic words. */
 export const legalNeed = (message: string, typeMessage = message) => ({ required_error: message, invalid_type_error: typeMessage });
 export const legalId = (message: string) => z.string(legalNeed(message)).regex(/^[a-f\d]{24}$/i, 'معرّف غير صالح');
-export const legalText = (message: string, min: number, max: number, maxMessage = `لا يتجاوز ${max} حرف`) =>
-  z.string(legalNeed(message)).trim().min(min, message).max(max, maxMessage);
+/**
+ * A required text: empty answers `message` («… مطلوب»); shorter than `min` answers its own short-text message (the owner's
+ * walk 2026-12-07, point 5b: «x» is not «مطلوب», it is too short) [LEG §2; DECISIONS §33].
+ */
+export const legalText = (message: string, min: number, max: number, maxMessage = `لا يتجاوز ${max} حرف`, shortMessage = message) => {
+  const base = z.string(legalNeed(message)).trim().min(1, message).max(max, maxMessage);
+  return min > 1 ? base.refine((v) => v.length === 0 || v.length >= min, shortMessage) : base;
+};
 export const legalOptText = (max: number, label: string) => z.string(legalNeed(`${label} نص`)).trim().max(max, `${label} لا يتجاوز ${max} حرف`);
 const legalDay = (label: string) => z.string(legalNeed(`${label} بصيغة سنة-شهر-يوم`)).regex(/^\d{4}-\d{2}-\d{2}$/, `${label} بصيغة سنة-شهر-يوم`);
 const legalFiles = () =>
@@ -29,6 +35,13 @@ export const LEGAL_DEMO_DEPARTMENTS_AR: Record<string, string> = {
   legal: 'الشؤون القانونية',
   governance: 'الحوكمة',
   business_development: 'تطوير الأعمال',
+};
+/** The four sending departments of the spec by name, for a saved code the org chart no longer holds (settings page). */
+export const LEGAL_SENDER_DEFAULT_NAMES_AR: Record<string, string> = {
+  governance: 'الحوكمة',
+  business_development: 'تطوير الأعمال',
+  finance: 'المالية',
+  hr: 'الموارد البشرية',
 };
 
 // ---- «نوع الطلب» and «الأولوية» [LEG §2] -------------------------------------------------------------------------
@@ -122,8 +135,8 @@ export const LEGAL_TOKEN_PATTERN = /\bR-[A-Z0-9]{8}\b/i;
 const requestFields = {
   type: z.enum(LEGAL_REQUEST_TYPES, { errorMap: () => ({ message: 'اختر نوع الطلب' }) }),
   typeOther: legalOptText(120, 'وصف النوع').optional(),
-  title: legalText('عنوان الطلب مطلوب', 3, 200, 'عنوان الطلب لا يتجاوز 200 حرف'),
-  details: legalText('تفاصيل الطلب مطلوبة', 3, 20_000, 'تفاصيل الطلب لا تتجاوز 20000 حرف'),
+  title: legalText('عنوان الطلب مطلوب', 3, 200, 'عنوان الطلب لا يتجاوز 200 حرف', 'عنوان الطلب قصير: 3 أحرف على الأقل'),
+  details: legalText('تفاصيل الطلب مطلوبة', 3, 20_000, 'تفاصيل الطلب لا تتجاوز 20000 حرف', 'تفاصيل الطلب قصيرة: 3 أحرف على الأقل'),
   priority: z.enum(LEGAL_PRIORITIES, { errorMap: () => ({ message: 'اختر الأولوية: عادي أو عاجل' }) }),
   attachmentIds: legalFiles(),
 };
@@ -135,7 +148,7 @@ export type LegalRequestInput = z.infer<typeof legalRequestInputSchema>;
 
 /** «تعديل وإعادة إرسال» [LEG §1.5, §3 «التعديلات» «إعادة الإرسال»]: the whole new version and what was changed. */
 export const legalResendInputSchema = z
-  .object({ ...requestFields, changeNote: legalText('اذكر التعديلات التي أُجريت', 3, 2000, 'وصف التعديلات لا يتجاوز 2000 حرف') }, legalNeed('بيانات النسخة المعدلة مطلوبة'))
+  .object({ ...requestFields, changeNote: legalText('اذكر التعديلات التي أُجريت', 3, 2000, 'وصف التعديلات لا يتجاوز 2000 حرف', 'وصف التعديلات قصير: 3 أحرف على الأقل') }, legalNeed('بيانات النسخة المعدلة مطلوبة'))
   .superRefine(otherNeedsWords);
 export type LegalResendInput = z.infer<typeof legalResendInputSchema>;
 
@@ -144,7 +157,7 @@ export const LEGAL_REPLY_OUTCOMES = ['none', 'needs_changes', 'completed'] as co
 export type LegalReplyOutcome = (typeof LEGAL_REPLY_OUTCOMES)[number];
 export const legalReplyInputSchema = z.object(
   {
-    body: legalText('نص الرد مطلوب', 3, 20_000, 'نص الرد لا يتجاوز 20000 حرف'),
+    body: legalText('نص الرد مطلوب', 3, 20_000, 'نص الرد لا يتجاوز 20000 حرف', 'نص الرد قصير: 3 أحرف على الأقل'),
     attachmentIds: legalFiles(),
     outcome: z.enum(LEGAL_REPLY_OUTCOMES, { errorMap: () => ({ message: 'اختر نتيجة الرد' }) }).default('none'),
   },
@@ -172,7 +185,7 @@ export const legalAttachInboundSchema = z.object(
   },
   legalNeed('بيانات الإرفاق مطلوبة'),
 );
-export const legalDiscardInboundSchema = z.object({ reason: legalText('اذكر سبب الاستبعاد', 3, 1000, 'السبب لا يتجاوز 1000 حرف') }, legalNeed('بيانات الاستبعاد مطلوبة'));
+export const legalDiscardInboundSchema = z.object({ reason: legalText('اذكر سبب الاستبعاد', 3, 1000, 'السبب لا يتجاوز 1000 حرف', 'سبب الاستبعاد قصير: 3 أحرف على الأقل') }, legalNeed('بيانات الاستبعاد مطلوبة'));
 
 // ---- Lists and search [LEG §1.8] -------------------------------------------------------------------------------
 /** An empty filter is no filter: '' becomes undefined before the check (no zod union, whose error is English). */

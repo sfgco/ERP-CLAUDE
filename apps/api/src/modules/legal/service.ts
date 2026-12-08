@@ -1,4 +1,5 @@
 import {
+  LEGAL_DEPARTMENT_CODE,
   LEGAL_DELIVERY_AR,
   LEGAL_EVENT_AR,
   LEGAL_MESSAGE_KIND_AR,
@@ -9,6 +10,7 @@ import {
   LEGAL_REQUEST_TYPE_AR,
   LEGAL_STATES,
   LEGAL_STATE_AR,
+  LEGAL_TOKEN_PATTERN,
   SETTING_DEFINITIONS,
   normalizeArabic,
   type LegalDelivery,
@@ -59,25 +61,29 @@ import { refuse } from './errors';
 // ---- Gates: who may call a route, checked before its body (403 before 400) -------------------------------------
 export async function requirePlace(req: AuthedRequest): Promise<LegalReach> {
   const r = await legalReach(req);
-  if (!hasLegalPlace(r)) throw forbidden(noPlaceMessage(r));
+  if (!hasLegalPlace(r)) throw forbidden(await noPlaceMessage(r));
   return r;
 }
 export async function requireSender(req: AuthedRequest): Promise<LegalReach> {
   const r = await legalReach(req);
   if (r.senderDepartmentId) return r;
-  if (r.officer) throw forbidden('الشؤون القانونية تستقبل الطلبات القانونية وترد عليها، ويرسلها موظفو الإدارات الأربع');
-  throw forbidden(noPlaceMessage(r));
+  throw forbidden(await cannotSendMessage(r));
+}
+/** Why the caller may not send (also shown on «طلب قانوني جديد» instead of the form). */
+export async function cannotSendMessage(r: LegalReach): Promise<string> {
+  if (r.officer) return 'الشؤون القانونية تستقبل الطلبات القانونية وترد عليها، ويرسلها موظفو الإدارات الأربع';
+  return noPlaceMessage(r, 'send');
 }
 export async function requireOfficer(req: AuthedRequest, step = 'هذه الخطوة'): Promise<LegalReach> {
   const r = await legalReach(req);
   if (r.officer) return r;
-  if (!hasLegalPlace(r)) throw forbidden(noPlaceMessage(r));
+  if (!hasLegalPlace(r)) throw forbidden(await noPlaceMessage(r));
   throw forbidden(`${step} للموظف القانوني`);
 }
 export async function requireLegalManager(req: AuthedRequest, step = 'إعدادات الشؤون القانونية'): Promise<LegalReach> {
   const r = await legalReach(req);
   if (r.manager) return r;
-  if (!hasLegalPlace(r)) throw forbidden(noPlaceMessage(r));
+  if (!hasLegalPlace(r)) throw forbidden(await noPlaceMessage(r));
   throw forbidden(`${step} لمدير الشؤون القانونية`);
 }
 
@@ -185,6 +191,11 @@ export async function legalMeta(req: AuthedRequest) {
     officer: r.officer,
     manager: r.manager,
     canSend: !!r.senderDepartmentId,
+    // The server's own reasons, so a page says what the API says (owner's walk 2026-12-07, point 5a).
+    noPlaceAr: place ? null : await noPlaceMessage(r),
+    cannotSendAr: r.senderDepartmentId ? null : await cannotSendMessage(r),
+    // «اسم مقدم الطلب» on «طلب قانوني جديد» (point 7): shown read-only; createRequest still takes it from the account.
+    userNameAr: r.nameAr,
     senderDepartmentNameAr: r.senderDepartmentNameAr,
     managedDepartments: [...managed.entries()].map(([id, nameAr]) => ({ id, nameAr })),
     devMail: r.officer && devMailAvailable(),
@@ -316,8 +327,12 @@ export function castCircle(circle: Record<string, unknown>): Record<string, unkn
 }
 
 // ---- The request page [LEG §2, §3] --------------------------------------------------------------------------
-/** The department never sees the reply token (Q24). */
-const hideToken = (text: string, token: string) => (token ? text.split(token).join('••••••••') : text);
+/**
+ * The department never sees a reply token (Q24) — its own request's, nor any other one a mail attached from «ردود غير
+ * مطابقة» may carry (the owner's walk 2026-12-07, point 8): every R-XXXXXXXX in a text shown to the department is masked.
+ */
+const ANY_TOKEN = new RegExp(LEGAL_TOKEN_PATTERN.source, 'gi');
+export const maskTokens = (text: string) => text.replace(ANY_TOKEN, '••••••••');
 
 /**
  * What the viewer may do on the request (docs/LEGAL_PLAN.md §4): Legal starts the review of a «مرسل» request, replies
@@ -344,7 +359,7 @@ export async function requestView(r: LegalReach, d: LegalRequestDoc & { _id: unk
   ]);
   const files = await filesOf([...ids(d.attachmentIds), ...versions.flatMap((v) => ids(v.attachmentIds)), ...messages.flatMap((m) => ids(m.attachmentIds))]);
   const fileList = (xs: readonly unknown[] | undefined) => ids(xs).map((id) => files.get(id) ?? { attachmentId: id, fileName: '', size: 0, mimeType: '' });
-  const token = r.officer ? '' : d.replyToken;
+  const shown = (text: string) => (r.officer ? text : maskTokens(text));
   return {
     ...rowOf(d, names),
     details: d.details,
@@ -374,8 +389,8 @@ export async function requestView(r: LegalReach, d: LegalRequestDoc & { _id: unk
       kindAr: LEGAL_MESSAGE_KIND_AR[m.kind as LegalMessageKind],
       from: m.from,
       to: m.to,
-      subject: hideToken(m.subject, token),
-      bodyText: hideToken(m.bodyText, token),
+      subject: shown(m.subject),
+      bodyText: shown(m.bodyText),
       attachments: fileList(m.attachmentIds),
       attachedManually: !!m.attachedManually,
       byNameAr: m.byNameAr,
@@ -385,7 +400,7 @@ export async function requestView(r: LegalReach, d: LegalRequestDoc & { _id: unk
       error: r.officer ? m.error : null,
       at: m.at,
     })),
-    events: events.map((e) => ({ type: e.type, labelAr: LEGAL_EVENT_AR[e.type] ?? e.type, from: e.from ? LEGAL_STATE_AR[e.from as LegalState] ?? e.from : null, to: e.to ? LEGAL_STATE_AR[e.to as LegalState] ?? e.to : null, version: e.version, note: e.note ?? '', byNameAr: e.byNameAr, at: e.at })),
+    events: events.map((e) => ({ type: e.type, labelAr: LEGAL_EVENT_AR[e.type] ?? e.type, from: e.from ? LEGAL_STATE_AR[e.from as LegalState] ?? e.from : null, to: e.to ? LEGAL_STATE_AR[e.to as LegalState] ?? e.to : null, version: e.version, note: shown(e.note ?? ''), byNameAr: e.byNameAr, at: e.at })),
     can: actionsOf(r, d),
   };
 }
@@ -463,10 +478,34 @@ export async function getOutboxMessage(req: AuthedRequest, id: string) {
 export const LEGAL_SETTING_KEYS = ['legal.representativeEmails', 'legal.mailboxAddress', 'legal.senderDepartmentCodes', 'legal.noReplyAlertDays', 'legal.maxAttachmentMb'] as const;
 const ADDRESS_KEYS = new Set<string>(['legal.representativeEmails', 'legal.mailboxAddress']);
 
+/**
+ * The departments «الإدارات التي ترسل طلبات قانونية» is chosen from (the owner's walk 2026-12-07, point 1): the org
+ * chart's active departments by their Arabic names, Legal itself excluded (it receives, it does not send). The setting
+ * still stores codes.
+ */
+async function senderDepartmentOptions(): Promise<{ code: string; nameAr: string }[]> {
+  const rows = await Department.find({ deletedAt: null, active: { $ne: false }, code: { $ne: LEGAL_DEPARTMENT_CODE } }).select('code nameAr').sort({ nameAr: 1 }).lean();
+  return rows.map((d) => ({ code: d.code, nameAr: d.nameAr }));
+}
+
+/** A saved code must name an active department of the org chart, and never Legal itself. */
+async function checkSenderDepartmentCodes(codes: string[]): Promise<void> {
+  const known = new Set((await senderDepartmentOptions()).map((d) => d.code));
+  const errors = codes.flatMap((code, i) =>
+    code === LEGAL_DEPARTMENT_CODE
+      ? [{ path: `value.${i}`, message: 'الشؤون القانونية تستقبل الطلبات القانونية ولا ترسلها؛ لا تُضاف إلى الإدارات المرسلة' }]
+      : known.has(code)
+        ? []
+        : [{ path: `value.${i}`, message: `الإدارة «${code}» غير موجودة في الهيكل التنظيمي أو غير نشطة` }],
+  );
+  if (errors.length) throw refuse(errors);
+}
+
 export async function listLegalSettings(req: AuthedRequest) {
   const r = await requireOfficer(req, 'إعدادات الشؤون القانونية');
   return {
     canEdit: r.manager,
+    departments: await senderDepartmentOptions(),
     items: await Promise.all(
       LEGAL_SETTING_KEYS.map(async (key) => {
         const d = SETTING_DEFINITIONS[key as SettingKey];
@@ -482,6 +521,7 @@ export async function setLegalSetting(req: AuthedRequest, key: string, value: un
   if (value === undefined) throw refuse([{ path: 'value', message: 'القيمة مطلوبة' }]);
   const parsed = SETTING_DEFINITIONS[key as SettingKey].schema.safeParse(value);
   if (!parsed.success) throw refuse(parsed.error.issues.map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })), 'القيمة غير صحيحة');
+  if (key === 'legal.senderDepartmentCodes') await checkSenderDepartmentCodes(parsed.data as string[]);
   await setSetting(key as SettingKey, parsed.data as never, actorFrom(req));
   // Where requests are emailed changed: every member of Legal is told (plan §5.3 rule 4).
   if (ADDRESS_KEYS.has(key))

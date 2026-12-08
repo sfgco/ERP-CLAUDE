@@ -1455,7 +1455,8 @@ export const SETTING_DEFINITIONS = {
   'legal.representativeEmails': def({
     key: 'legal.representativeEmails',
     labelAr: 'البريد الإلكتروني للممثل القانوني',
-    descriptionAr: 'تُرسل إليه الطلبات القانونية، ولا يُقبل رد إلا من عنوان في هذه القائمة؛ فارغ حتى يحدده المالك ولا يُرسل بريد على قائمة فارغة (DECISIONS §33 c)',
+    // DECISIONS §33 c. The help text users read carries no internal reference (owner's walk 2026-12-07, point 2).
+    descriptionAr: 'تُرسل إليه الطلبات القانونية، ولا يُقبل رد إلا من عنوان في هذه القائمة؛ فارغ حتى يحدده المالك ولا يُرسل بريد على قائمة فارغة',
     group: 'legal',
     schema: legalEmailListSchema,
     default: [] as string[],
@@ -1464,7 +1465,8 @@ export const SETTING_DEFINITIONS = {
   'legal.mailboxAddress': def({
     key: 'legal.mailboxAddress',
     labelAr: 'بريد الشؤون القانونية الذي تُرسل منه الطلبات',
-    descriptionAr: 'عنوان المرسل في بريد الطلبات، وإليه تصل الردود؛ يحدده نظام البريد الذي تختاره التقنية (قرار مفتوح)',
+    // DECISIONS §33 c: the email system is an open decision (CLAUDE.md «Legal Affairs email provider»).
+    descriptionAr: 'عنوان المرسل في بريد الطلبات، وإليه تصل الردود؛ يحدده نظام البريد الذي تختاره التقنية ولم يُختر بعد',
     group: 'legal',
     schema: legalMailboxAddressSchema,
     default: '' as string,
@@ -1473,7 +1475,8 @@ export const SETTING_DEFINITIONS = {
   'legal.senderDepartmentCodes': def({
     key: 'legal.senderDepartmentCodes',
     labelAr: 'الإدارات التي ترسل طلبات قانونية',
-    descriptionAr: 'رموز الإدارات في الهيكل التنظيمي: الحوكمة وتطوير الأعمال والمالية والموارد البشرية كما في الوثيقة (DECISIONS §33 Q5)',
+    // DECISIONS §33 Q5: stored as department codes, chosen from the org chart's departments by their Arabic names.
+    descriptionAr: 'الإدارات التي يرسل موظفوها طلبات قانونية؛ في وثيقة الشؤون القانونية: الحوكمة وتطوير الأعمال والمالية والموارد البشرية',
     group: 'legal',
     schema: legalDepartmentCodesSchema,
     default: [...DEFAULT_LEGAL_SENDER_DEPARTMENT_CODES] as string[],
@@ -1482,7 +1485,8 @@ export const SETTING_DEFINITIONS = {
   'legal.noReplyAlertDays': def({
     key: 'legal.noReplyAlertDays',
     labelAr: 'تنبيه الطلب القانوني بلا رد (أيام عمل حسب الأولوية)',
-    descriptionAr: 'فارغ حتى يحدده المالك؛ لا يُنبَّه على طلب بقاعدة فارغة (DECISIONS §33 Q20)',
+    // DECISIONS §33 Q20.
+    descriptionAr: 'فارغ حتى يحدده المالك؛ لا يُنبَّه على طلب بقاعدة فارغة',
     group: 'legal',
     schema: legalNoReplyDaysSchema,
     default: {} as LegalNoReplyDays,
@@ -1491,7 +1495,8 @@ export const SETTING_DEFINITIONS = {
   'legal.maxAttachmentMb': def({
     key: 'legal.maxAttachmentMb',
     labelAr: 'الحد الأعلى لحجم مرفق الطلب القانوني (ميغابايت)',
-    descriptionAr: 'فارغ حتى يحدده المالك، وعندها يسري حد المنصة فقط (DECISIONS §33 Q21)',
+    // DECISIONS §33 Q21.
+    descriptionAr: 'فارغ حتى يحدده المالك، وعندها يسري حد المنصة فقط',
     group: 'legal',
     schema: legalMaxAttachmentMbSchema,
     default: null as number | null,

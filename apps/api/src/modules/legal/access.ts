@@ -83,11 +83,25 @@ export function hasLegalPlace(r: LegalReach): boolean {
   return r.officer || !!r.senderDepartmentId || r.managedDepartmentIds.length > 0;
 }
 
-/** The reason a caller with no place in Legal is refused (403 before 400). */
-export function noPlaceMessage(r: LegalReach): string {
+/** The sending departments' Arabic names in the setting's order, as the org chart names them (Q5). */
+export async function senderDepartmentNamesAr(): Promise<string[]> {
+  const codes = await senderDepartmentCodes();
+  const rows = codes.length ? await Department.find({ code: { $in: codes }, deletedAt: null }).select('code nameAr').lean() : [];
+  const byCode = new Map(rows.map((d) => [d.code, d.nameAr]));
+  return codes.map((c) => byCode.get(c)).filter((x): x is string => !!x);
+}
+
+/**
+ * The reason a caller with no place in Legal is refused (403 before 400). Opening Legal's pages and sending are told
+ * apart (the owner's walk 2026-12-07, point 5a): a Sales employee who opens «الطلبات القانونية» reads who the requests
+ * are for; one who sends reads who may send. The departments are named from the setting, not hard-coded.
+ */
+export async function noPlaceMessage(r: LegalReach, mode: 'view' | 'send' = 'view'): Promise<string> {
   if (r.executive) return 'الطلبات القانونية للشؤون القانونية والإدارة المرسلة فقط، ولا تطّلع عليها الإدارة التنفيذية';
   if (r.admin) return 'الطلبات القانونية للشؤون القانونية والإدارة المرسلة فقط، ولا يطّلع عليها مدير النظام';
-  return 'إرسال الطلبات القانونية متاح لإدارات الحوكمة وتطوير الأعمال والمالية والموارد البشرية فقط';
+  const names = (await senderDepartmentNamesAr()).join(' و');
+  if (mode === 'send') return names ? `إرسال الطلبات القانونية متاح لإدارات ${names} فقط` : 'إرسال الطلبات القانونية متاح للإدارات المرسلة المحددة في إعدادات الشؤون القانونية فقط';
+  return names ? `الطلبات القانونية للشؤون القانونية والإدارات المرسلة فقط: ${names}` : 'الطلبات القانونية للشؤون القانونية والإدارات المرسلة فقط';
 }
 
 /** The circle of one request: Legal, its requester, and the managers of its department. */
@@ -102,7 +116,7 @@ export function canResend(r: LegalReach, doc: { requesterUserId: unknown; depart
 /** A request inside the caller's circle, or 404. */
 export async function loadInCircle(req: AuthedRequest, id: string) {
   const r = await legalReach(req);
-  if (!hasLegalPlace(r)) throw forbidden(noPlaceMessage(r));
+  if (!hasLegalPlace(r)) throw forbidden(await noPlaceMessage(r));
   if (!OID.test(id)) throw notFound('الطلب القانوني غير موجود');
   const doc = await LegalRequest.findById(id);
   if (!doc || !inCircle(r, doc)) throw notFound('الطلب القانوني غير موجود');
