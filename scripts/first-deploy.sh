@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Deploy of a stage (docs/DEPLOY.md "First deploy"); safe to re-run, and the GitHub job runs it on every staging deploy.
 # APP_URL is read from SSM at deploy time but the CloudFront domain exists only after the first deploy, so:
-# placeholder → deploy → read the web URL → write it → redeploy → web → smoke. Later runs find app-url already right
-# and deploy once.
+# placeholder → deploy → read the web URL → write it → redeploy → baseline → web → smoke. Later runs find app-url
+# already right and deploy once.
 #   scripts/first-deploy.sh staging [admin-email-for-smoke]
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -27,6 +27,13 @@ if [ "${CURRENT}" != "${WEB_URL}" ]; then
   echo "app-url set → redeploy so CORS, cookies and the files-bucket CORS use it"
   pnpm dlx serverless deploy --stage "${STAGE}" --region "${REGION}"
 fi
+# Baseline before any request reaches the new code (docs/DEPLOY.md "Baseline on cold start"): the API's cold start then
+# reads one marker instead of running every upsert. The CLI's 60 s read timeout would retry a long invoke: raised.
+FN="${SERVICE}-${STAGE}-baseline"; OUT=$(mktemp)
+ERR=$(aws lambda invoke --function-name "${FN}" --cli-binary-format raw-in-base64-out --cli-read-timeout 150 \
+  --payload '{}' --query FunctionError --output text "${OUT}")
+echo "baseline: $(cat "${OUT}")"; rm -f "${OUT}"
+[ "${ERR}" = "None" ] || { echo "baseline function failed (${ERR}) — CloudWatch /aws/lambda/${FN}"; exit 1; }
 "$HERE/deploy-web.sh" "${STAGE}"
 "$HERE/smoke-staging.sh" "${WEB_URL}" "${GW}" ${SMOKE_EMAIL:+"${SMOKE_EMAIL}"}
 echo "next: pnpm dlx serverless invoke -f bootstrap --stage ${STAGE} --region ${REGION} --data '{\"adminEmail\":\"you@eayni.local\"}'"

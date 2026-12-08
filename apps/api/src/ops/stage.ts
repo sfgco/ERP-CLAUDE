@@ -1,5 +1,4 @@
 import mongoose from 'mongoose';
-import { DEPARTMENT_CODES, DEPARTMENT_NAMES_AR } from '@eayni/shared';
 import { env } from '../config';
 import { logger } from '../logger';
 import { ensureBaseline } from '../bootstrap';
@@ -32,16 +31,8 @@ export async function bootstrapStage(input: { adminEmail: string; displayNameAr?
 }> {
   const adminEmail = input.adminEmail.trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(adminEmail)) throw new Error('adminEmail is not a valid email');
-  await ensureBaseline();
-  let departments = 0;
-  for (const code of DEPARTMENT_CODES) {
-    const r = await Department.updateOne(
-      { code },
-      { $setOnInsert: { code, nameAr: DEPARTMENT_NAMES_AR[code], active: true } },
-      { upsert: true },
-    );
-    if (r.upsertedCount) departments++;
-  }
+  // The baseline upserts the official departments too (so a department added later appears with the next deploy).
+  const { departmentsCreated: departments } = await ensureBaseline();
   if (await User.exists({ 'roles.role': 'system_admin', status: 'active', deletedAt: null }))
     throw new Error('bootstrap refused: an active system admin already exists (use the users screen)');
   if (await User.exists({ email: adminEmail }))
@@ -81,6 +72,7 @@ const KEEP = new Set([
   'counters',
   'demo_records',
   'tags', // baseline config [SAL §10.4]
+  'baseline_state', // baseline marker and lock (core/baseline)
 ]);
 
 async function snapshotIds(): Promise<Map<string, Set<string>>> {
@@ -111,14 +103,7 @@ export async function seedStagingDemo(): Promise<{
   tagged: Record<string, number>;
 }> {
   assertStagingDemoAllowed();
-  await ensureBaseline();
-  for (const code of DEPARTMENT_CODES) {
-    await Department.updateOne(
-      { code },
-      { $setOnInsert: { code, nameAr: DEPARTMENT_NAMES_AR[code], active: true } },
-      { upsert: true },
-    );
-  }
+  await ensureBaseline(); // roles, workflows, lists and the official departments
   const before = await snapshotIds();
   const passwords = new Map<string, string>();
   const passwordFor = (email: string) => {

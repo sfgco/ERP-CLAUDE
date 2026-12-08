@@ -5,13 +5,15 @@
 # (b) /api/v1/auth/me through CloudFront → 401 with OUR JSON error body (not API Gateway's {"message":"Forbidden"})
 # (c) the same call on the execute-api URL directly → 403 forbidden_origin
 # (d) after a login, the session carries your public IP → CloudFront-Viewer-Address arrives
+# (e) a burst of 20 parallel requests (the dashboard's first load) → all answered by Express, none 503
 set -uo pipefail
 CDN="${1:?distribution url}"; GW="${2:?execute-api url}"; EMAIL="${3:-}"
 fail=0
 check() { if [ "$1" = "$2" ]; then echo "PASS $3"; else echo "FAIL $3 (got: $1, want: $2)"; fail=1; fi; }
 
-code=$(curl -s -o /dev/null -w '%{http_code}' "${CDN}/api/health")
-check "$code" 200 "(a) GET ${CDN}/api/health"
+# Right after a deploy (a) is the first request the new code receives: its time is the cold start.
+out=$(curl -s -o /dev/null --max-time 35 -w '%{http_code} %{time_total}' "${CDN}/api/health")
+check "${out% *}" 200 "(a) GET ${CDN}/api/health — first request, ${out#* }s"
 
 body=$(curl -s -w '\n%{http_code}' "${CDN}/api/v1/auth/me")
 code=${body##*$'\n'}; json=${body%$'\n'*}
@@ -22,6 +24,22 @@ body=$(curl -s -w '\n%{http_code}' "${GW}/api/v1/auth/me")
 code=${body##*$'\n'}; json=${body%$'\n'*}
 check "$code" 403 "(c) GET /api/v1/auth/me on execute-api directly is 403"
 echo "$json" | grep -q 'forbidden_origin' && echo "PASS (c) code forbidden_origin" || { echo "FAIL (c) body: $json"; fail=1; }
+
+# (e) the dashboard's first burst: 20 parallel requests start ~20 cold containers; every one must be answered by Express
+# (401), none cut by API Gateway at 29 s (503). A cold start reads one baseline marker (apps/api/src/core/baseline).
+burst=$(mktemp)
+for _ in $(seq 1 20); do
+  curl -s -o /dev/null --max-time 35 -w '%{http_code} %{time_total}\n' "${CDN}/api/v1/auth/me" >>"$burst" &
+done
+wait
+codes=$(cut -d' ' -f1 "$burst" | sort | uniq -c | awk '{printf "%s×%s ", $1, $2}')
+slowest=$(sort -k2 -n "$burst" | tail -1 | cut -d' ' -f2)
+if [ "$(awk '$1 != 401' "$burst" | wc -l | tr -d ' ')" = 0 ] && [ "$(wc -l <"$burst" | tr -d ' ')" = 20 ]; then
+  echo "PASS (e) 20 parallel requests: ${codes}— slowest ${slowest}s"
+else
+  echo "FAIL (e) 20 parallel requests: ${codes}— slowest ${slowest}s"; fail=1
+fi
+rm -f "$burst"
 
 if [ -n "$EMAIL" ]; then
   read -r -s -p "password for ${EMAIL}: " PASS; echo

@@ -15,6 +15,7 @@ const wrapped = serverless(app, {
 export const handler = async (event: unknown, context: { callbackWaitsForEmptyEventLoop?: boolean }) => {
   context.callbackWaitsForEmptyEventLoop = false;
   await connectDb();
+  // One findOne per cold container when the baseline marker is current (core/baseline/service.ts).
   await ensureBaselineOnce();
   return wrapped(event as Parameters<typeof wrapped>[0], context as Parameters<typeof wrapped>[1]);
 };

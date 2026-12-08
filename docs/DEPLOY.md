@@ -10,7 +10,7 @@ from a workflow or a laptop. Hosting choices and the open items are in **DECISIO
 | Job | Runs when | Does |
 |---|---|---|
 | `check` | every push to `main` and the department/`infra-*` branches, every PR | `pnpm install --frozen-lockfile`, lint, typecheck, tests, web build |
-| `deploy-staging` | after `check`, on a **push** to `main` or `infra-deploy`, only when the variable `STAGING_DEPLOY` is `on` | signs in to AWS with GitHub's OIDC token → copies `STAGING_MONGODB_URI` to SSM when set → `scripts/first-deploy.sh staging` (generates missing secrets, `serverless deploy`, web upload, smoke checks (a)–(c)) |
+| `deploy-staging` | after `check`, on a **push** to `main` or `infra-deploy`, only when the variable `STAGING_DEPLOY` is `on` | signs in to AWS with GitHub's OIDC token → copies `STAGING_MONGODB_URI` to SSM when set → `scripts/first-deploy.sh staging` (generates missing secrets, `serverless deploy`, invokes the `baseline` function, web upload, smoke checks (a)–(c) and (e)) |
 
 Until `STAGING_DEPLOY` is `on` the deploy job is **skipped**, so CI stays green while the AWS side is being prepared.
 Deploys never run in parallel (`concurrency: deploy-staging`). **No AWS access keys are stored in GitHub.**
@@ -137,6 +137,9 @@ Check (d) prints the session IP next to your public IP; an IPv6 session address 
 | (b) `GET /api/v1/auth/me` via CloudFront | 401 with **our** JSON `{ "error": { code, message } }` | the origin header arrives and Express answers (API Gateway's own `{"message":"Forbidden"}` would mean the origin header is missing or the policy forwards Host) |
 | (c) `GET /api/v1/auth/me` on the execute-api URL | 403 `forbidden_origin` | the gateway cannot be used to bypass CloudFront |
 | (d) login, then `GET /api/v1/auth/sessions` | the current session's `ip` equals your public IP | `CloudFront-Viewer-Address` is forwarded; otherwise the API is in the "ip unknown" fallback |
+| (e) 20 parallel `GET /api/v1/auth/me` via CloudFront | all 401 from Express, none 503; prints the slowest time | the dashboard's first burst after a deploy starts ~20 cold containers and none is cut at 29 s ("Baseline on cold start") |
+
+Check (a) prints its own time: right after a deploy it is the first request the new code receives, i.e. a cold start.
 
 Use an account without an authenticator for (d) (the script logs out at the end).
 
@@ -186,7 +189,35 @@ staging deploy (by hand: set `AWS_REGION` to the deployment region first):
 2. `pnpm dlx serverless deploy --stage <stage> --region <region>`;
 3. reads `WebUrl` and `HttpApiUrl` from the stack outputs;
 4. writes `WebUrl` to `app-url` and **redeploys** (CORS, cookie origin, files-bucket CORS now point at it);
-5. `scripts/deploy-web.sh <stage>` then `scripts/smoke-staging.sh …`.
+5. invokes the `baseline` function (below) and stops on its failure;
+6. `scripts/deploy-web.sh <stage>` then `scripts/smoke-staging.sh …`.
+
+### Baseline on cold start
+
+The baseline is the configuration every database needs: roles, workflow definitions, the official departments of
+`DEPARTMENT_CODES`, the materials and impact indicators, the Marketing metrics and the Sales tags
+(`apps/api/src/bootstrap.ts`, `ensureBaseline`). Until 2026-12-08 every new Lambda container ran all of it before
+serving: ~25 s on Atlas M0 when ~20 cold containers did it at once, so the dashboard's first burst after a deploy or
+an idle period answered **503** at API Gateway's 29 s limit. Now (`apps/api/src/core/baseline`):
+
+- the collection `baseline_state` keeps a **marker** — the SHA-256 of the baseline definitions last applied in full —
+  and a **lock** (holder + lease of 30 s, renewed while the apply runs);
+- a cold API container reads the marker with **one findOne**. **Equal** → nothing else, and the container never looks
+  again. **Different** (a new deploy changed the definitions), or **missing on a database that already has roles** (a
+  database from before the marker) → exactly one container takes the lock and applies; every other container serves
+  at once with the baseline already in the database and looks again after one lease. **Missing on an empty database**
+  → applied before the first request is served; parallel containers wait for the lock holder;
+- `scripts/first-deploy.sh` invokes the function `eayni-system-<stage>-baseline` (120 s timeout) right after the last
+  `serverless deploy`. It applies under the same lock, or waits for an API container that holds it, so the marker is
+  current before the smoke checks and before any user arrives;
+- local dev (`pnpm dev`), `pnpm seed`, the tests and the `bootstrap` / `seedStagingDemo` functions still call
+  `ensureBaseline()` directly; it applies everything and then writes the marker;
+- a department added to `DEPARTMENT_CODES` after the first bootstrap (legal, governance, …) changes the hash, so the
+  next deploy creates it (its name from `DEPARTMENT_NAMES_AR`; an existing department is never renamed). When an
+  `ensure*` function changes what it writes for the same data, bump `BASELINE_LOGIC_VERSION` in `bootstrap.ts`.
+
+By hand: `aws lambda invoke --function-name eayni-system-staging-baseline --cli-binary-format raw-in-base64-out
+--cli-read-timeout 150 --payload '{}' out.json && cat out.json` → `{"outcome":"current|applied","hash":…,"ms":…}`.
 
 Then create the first admin (item 1):
 

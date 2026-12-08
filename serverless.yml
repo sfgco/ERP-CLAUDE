@@ -82,6 +82,12 @@ functions:
   purgeDemo:
     handler: apps/api/src/handlers/bootstrap.purgeDemoHandler
     timeout: 300
+  # Brings the baseline (roles, workflows, lists, official departments) up to date right after a deploy, under the
+  # same marker and lock as the API's cold start (apps/api/src/core/baseline). scripts/first-deploy.sh invokes it
+  # before the web upload and the smoke checks, so no user request pays for it. Never scheduled.
+  baseline:
+    handler: apps/api/src/handlers/bootstrap.baselineHandler
+    timeout: 120
   jobs:
     handler: apps/api/src/handlers/jobs.handler
     timeout: 300
