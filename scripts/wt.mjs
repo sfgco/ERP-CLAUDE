@@ -3,7 +3,7 @@
  * Department worktrees — docs/WORKTREES.md.
  *
  *   pnpm wt:list                      every department: folder, branch, ports, database
- *   pnpm wt:new   <dept> <slice>      ../erp-1-<dept> on branch <dept>-<slice> from the latest origin/main (or an existing branch), .env, pnpm install, seed
+ *   pnpm wt:new   <dept> <slice>      ../erp-1-<dept> on branch <prefix>-<slice> (the prefix is the code unless the row names one) from the latest origin/main (or an existing branch), .env, pnpm install, seed
  *   pnpm wt:env   <dept>              (re)write that worktree's .env from the table
  *   pnpm wt:dev   <dept>              start its API + web on its own ports and database (main = the erp-1 checkout)
  *   pnpm wt:sync  <dept> [--rebase]   bring origin/main into the branch (merge by default; --rebase needs the owner's OK to force-push)
@@ -26,7 +26,9 @@ import { fileURLToPath } from 'node:url';
  * One row per department (CLAUDE.md "Modules"); ports and databases never overlap. `main` is the erp-1 checkout itself.
  * API ports 4000 + 100 per department; web ports 5200 + 10 per department — deliberately outside Vite's default range
  * (5173, 5174, …), which the owner's other local Vite projects occupy (owner decision 2026-11-25). API 5000 is skipped:
- * macOS AirPlay Receiver listens on it, so Legal takes 5100 (owner prompt 2026-12-07).
+ * macOS AirPlay Receiver listens on it, so Legal takes 5100 (owner prompt 2026-12-07). Governance takes API 5400 and web
+ * 5310: API 5200 and 5300 are already web ports (main's and Legal's), so the API goes to the next free hundred (owner
+ * prompt 2026-12-08).
  */
 export const DEPARTMENTS = {
   main: { api: 4000, web: 5200, db: 'eayni_main', nameAr: 'الفرع الرئيسي', owns: [] },
@@ -74,6 +76,16 @@ export const DEPARTMENTS = {
   it: { api: 4900, web: 5290, db: 'eayni_it', nameAr: 'التقنية', owns: ['apps/api/src/modules/it/', 'apps/api/src/seedIt.ts', 'apps/api/src/test/itFixtures.ts', 'apps/web/src/pages/it/', 'packages/shared/src/schemas/it', 'docs/IT', 'docs/prompts/it.md'] },
   // API 5100, not 5000: macOS AirPlay Receiver listens on 5000 (owner prompt 2026-12-07).
   legal: { api: 5100, web: 5300, db: 'eayni_legal', nameAr: 'الشؤون القانونية', owns: ['apps/api/src/modules/legal/', 'apps/api/src/seedLegal.ts', 'apps/api/src/test/legalFixtures.ts', 'apps/web/src/pages/legal/', 'packages/shared/src/schemas/legal', 'docs/LEGAL', 'docs/prompts/legal.md'] },
+  // API 5400 and web 5310: the next free pair after Legal's — API 5200 is main's web port and 5300 Legal's (owner prompt 2026-12-08).
+  // Branch prefix gov- (gov-g1, gov-g2, …), not the code (owner prompt 2026-12-08): `prefix` overrides `<code>-`.
+  governance: {
+    prefix: 'gov',
+    api: 5400,
+    web: 5310,
+    db: 'eayni_governance',
+    nameAr: 'الحوكمة والرقابة',
+    owns: ['apps/api/src/modules/governance/', 'apps/api/src/seedGovernance.ts', 'apps/api/src/test/govFixtures.ts', 'apps/web/src/pages/governance/', 'packages/shared/src/schemas/governance', 'docs/GOV', 'docs/prompts/governance.md'],
+  },
 };
 
 const PROTECTED_BRANCHES = ['main', 'deploy-aws'];
@@ -103,7 +115,7 @@ function fail(msg) {
 }
 function dept(code) {
   if (!code || !DEPARTMENTS[code]) fail(`unknown department "${code ?? ''}". Known: ${Object.keys(DEPARTMENTS).join(', ')}`);
-  return { code, ...DEPARTMENTS[code], folder: folderOf(code) };
+  return { code, prefix: code, ...DEPARTMENTS[code], folder: folderOf(code) };
 }
 function branchOf(folder) {
   return git(['branch', '--show-current'], { cwd: folder });
@@ -201,8 +213,8 @@ function newWorktree(code, slice) {
   assertMainStaysOnMain();
   const d = dept(code);
   if (code === 'main') fail('main is the erp-1 checkout itself');
-  if (!slice || !/^[a-z0-9][a-z0-9-]*$/.test(slice)) fail(`give the slice name: pnpm wt:new ${code} <slice>  (branch ${code}-<slice>, e.g. ${code}-s6 or ${code}-h3b)`);
-  const branch = `${code}-${slice}`;
+  if (!slice || !/^[a-z0-9][a-z0-9-]*$/.test(slice)) fail(`give the slice name: pnpm wt:new ${code} <slice>  (branch ${d.prefix}-<slice>, e.g. ${d.prefix}-s6 or ${d.prefix}-h3b)`);
+  const branch = `${d.prefix}-${slice}`;
   if (existsSync(d.folder)) fail(`${d.folder} already exists (one worktree per department). Remove it first: pnpm wt:rm ${code}`);
   console.log(`▸ fetching origin`);
   git(['fetch', '--quiet', 'origin'], { cwd: mainRoot });
@@ -295,7 +307,7 @@ function rm(code) {
   if (unpushed !== '0') fail(`${branch} has ${unpushed} commits not on origin — push first: git -C ${d.folder} push -u origin ${branch}`);
   git(['worktree', 'remove', d.folder], { cwd: mainRoot, inherit: true });
   workspaceRemove(d);
-  console.log(`✓ removed ${d.folder}. Branch ${branch} is kept (local and origin); recreate the worktree any time with: pnpm wt:new ${code} ${branch.replace(`${code}-`, '')}`);
+  console.log(`✓ removed ${d.folder}. Branch ${branch} is kept (local and origin); recreate the worktree any time with: pnpm wt:new ${code} ${branch.replace(`${d.prefix}-`, '')}`);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -4,7 +4,7 @@ on:
   push:
     # Feature branches run the full check on push too, so they are tested before a PR is opened.
     # One prefix per department (docs/WORKTREES.md) plus infra-* for platform work.
-    branches: [main, 'sales-*', 'hr-*', 'finance-*', 'cs-*', 'ops-*', 'procurement-*', 'marketing-*', 'sustainability-*', 'it-*', 'legal-*', 'infra-*']
+    branches: [main, 'sales-*', 'hr-*', 'finance-*', 'cs-*', 'ops-*', 'procurement-*', 'marketing-*', 'sustainability-*', 'it-*', 'legal-*', 'gov-*', 'infra-*']
   pull_request:
 
 jobs:
