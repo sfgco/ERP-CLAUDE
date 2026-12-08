@@ -146,9 +146,18 @@ Check (d) prints the session IP next to your public IP; an IPv6 session address 
 | (b) `GET /api/v1/auth/me` via CloudFront | 401 with **our** JSON `{ "error": { code, message } }` | the origin header arrives and Express answers (API Gateway's own `{"message":"Forbidden"}` would mean the origin header is missing or the policy forwards Host) |
 | (c) `GET /api/v1/auth/me` on the execute-api URL | 403 `forbidden_origin` | the gateway cannot be used to bypass CloudFront |
 | (d) login, then `GET /api/v1/auth/sessions` | the current session's `ip` equals your public IP | `CloudFront-Viewer-Address` is forwarded; otherwise the API is in the "ip unknown" fallback |
-| (e) 20 parallel `GET /api/v1/auth/me` via CloudFront | all 401 from Express, none 503; prints the slowest time | the dashboard's first burst after a deploy starts ~20 cold containers and none is cut at 29 s ("Baseline on cold start") |
+| (e) min(20, limit − 2) parallel `GET /api/v1/auth/me` via CloudFront, where limit = the account's Lambda concurrent executions (`aws lambda get-account-settings`) | every answer a 401 from Express within 10 s; prints the limit, the count and the slowest time | the dashboard's first burst after a deploy starts cold containers and none is cut at 29 s or slow ("Baseline on cold start"); the burst stays under the account limit so throttling is not mistaken for a cold-start failure |
 
 Check (a) prints its own time: right after a deploy it is the first request the new code receives, i.e. a cold start.
+
+### Lambda concurrency (staging, 2026-12-08)
+
+The owner's account has the new-account Lambda quota of **10 concurrent executions** (AWS default 1000, adjustable in
+Service Quotas → AWS Lambda → Concurrent executions; the owner has requested the increase). Above it Lambda throttles
+and API Gateway answers **503 at once** (`{"message":"Service Unavailable"}`, CloudWatch `Throttles`) — not the 29 s
+timeout of the old cold start. So check (e) sends at most `limit − 2` requests (the outbox and jobs functions share the
+limit), and the web client retries an idempotent `GET` refused with 429 or 503 up to 3 times with a jittered 200–800 ms
+backoff (`apps/web/src/lib/api.ts`); writes are never retried.
 
 Use an account without an authenticator for (d) (the script logs out at the end).
 

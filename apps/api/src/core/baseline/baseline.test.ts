@@ -238,6 +238,8 @@ describe('the deploy applies the baseline before any request reaches the new cod
     expect(first).toContain('--cli-read-timeout 150'); // longer than the function's 120 s, so the CLI never re-invokes
     const smoke = readFileSync(root + 'scripts/smoke-staging.sh', 'utf8');
     expect(smoke).toContain('first request');
-    expect(smoke).toContain('(e) 20 parallel requests');
+    expect(smoke).toContain('aws lambda get-account-settings --query AccountLimit.ConcurrentExecutions');
+    expect(smoke).toContain('LIMIT - 2 < 20 ? LIMIT - 2 : 20'); // min(20, limit - 2)
+    expect(smoke).toContain("$1 != 401 || $2 > 10"); // strict: any 503 or any request over 10 s fails
   });
 });
