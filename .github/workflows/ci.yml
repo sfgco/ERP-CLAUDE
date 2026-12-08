@@ -11,7 +11,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     # The full suite reached 19:56 of 20 minutes on finance-f7 (2026-12-03); F8 crossed it. Raised with headroom.
-    timeout-minutes: 30
+    # 2026-12-08: the job reached 29:58 of 30 on legal-l4 and was cancelled at 30:00 on main (8ea2e98, tests 28:29)
+    # and on infra-deploy; raised again.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       # pnpm version comes from "packageManager" in package.json
