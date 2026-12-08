@@ -68,7 +68,7 @@ import {
   ArrowLeftRight,
   History,
   UserMinus,
-  ShoppingCart, Receipt, LifeBuoy, Laptop, CreditCard, Server, AlertTriangle, Network, FileSignature, ClipboardCheck, ShieldAlert, FilePlus2 } from 'lucide-react';
+  ShoppingCart, Receipt, LifeBuoy, Laptop, CreditCard, Server, AlertTriangle, Network, FileSignature, ClipboardCheck, ShieldAlert, FilePlus2, Crosshair } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
 import { get } from '@/lib/api';
@@ -139,7 +139,7 @@ export function AppShell() {
   // «الحوكمة والرقابة» [GOV; DECISIONS §34]: Governance and the executive read; anyone responsible for a task answers it.
   const govMeta = useQuery({
     queryKey: ['governance', 'meta'],
-    queryFn: () => get<{ member: boolean; manager: boolean; executive: boolean; reader: boolean }>('/governance/meta'),
+    queryFn: () => get<{ member: boolean; manager: boolean; executive: boolean; reader: boolean; targetsReader: boolean }>('/governance/meta'),
     staleTime: 60_000,
   });
   const salesItems = [
@@ -387,6 +387,8 @@ export function AppShell() {
     { to: '/governance/notices/new', label: t('nav.govNewNotice'), icon: Send, show: !!govMeta.data?.member },
     { to: '/governance/notes', label: t('nav.govNotes'), icon: ShieldAlert, show: !!govMeta.data },
     { to: '/governance/notes/new', label: t('nav.govNewNote'), icon: FilePlus2, show: !!govMeta.data?.member },
+    { to: '/governance/targets', label: t('nav.govTargets'), icon: Target, show: !!govMeta.data?.targetsReader },
+    { to: '/governance/targets/new', label: t('nav.govNewTarget'), icon: Crosshair, show: !!govMeta.data?.member },
     { to: '/governance/my-tasks', label: t('nav.govMyTasks'), icon: ClipboardCheck, show: !!govMeta.data },
     { to: '/governance/my-notices', label: t('nav.govMyNotices'), icon: Bell, show: !!govMeta.data },
     { to: '/governance/settings', label: t('nav.govSettings'), icon: Settings, show: !!govMeta.data?.reader },

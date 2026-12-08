@@ -29,13 +29,17 @@ export function GovSettingsPage() {
   );
 }
 
+/** A key ending in `Bp` is stored in basis points and typed as a percent. */
+const scaleOf = (key: string) => (key.endsWith('Bp') ? 100 : 1);
+
 function SettingRow({ item, canEdit }: { item: Item; canEdit: boolean }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const [value, setValue] = useState(item.value === null ? '' : String(item.value));
+  const scale = scaleOf(item.key);
+  const [value, setValue] = useState(item.value === null ? '' : String(item.value / scale));
   const [refusal, setRefusal] = useState('');
   const save = useMutation({
-    mutationFn: () => put(`/governance/settings/${item.key}`, { value: value.trim() === '' ? null : Number(value) }),
+    mutationFn: () => put(`/governance/settings/${item.key}`, { value: value.trim() === '' ? null : Math.round(Number(value) * scale) }),
     onSuccess: () => {
       setRefusal('');
       void qc.invalidateQueries({ queryKey: ['governance', 'settings'] });

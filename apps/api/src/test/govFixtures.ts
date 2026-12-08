@@ -5,6 +5,7 @@ import { setSetting } from '../core/settings/service';
 import { SYSTEM_ACTOR } from '../core/http/context';
 import { Attachment } from '../core/files/model';
 import { riyadhDate } from '../core/dates/businessDays';
+import { Branch, Site } from '../core/org/model';
 
 /**
  * Shared fixtures of the Governance tests [GOV; DECISIONS §34]. Every name and text is invented (public repo rule).
@@ -40,7 +41,10 @@ export async function govSetup() {
   };
   const t = {} as Record<keyof typeof u, string>;
   for (const k of Object.keys(u) as (keyof typeof u)[]) t[k] = await loginAs(u[k].email);
-  return { u, t, dept: { governance, sales, ops } };
+  // «المناطق» [GOV §1.4; answer c]: an invented operating site.
+  const branch = await Branch.create({ code: `GB${Date.now() % 100000}`, nameAr: 'فرع تجريبي', region: 'منطقة تجريبية' });
+  const site = await Site.create({ branchId: branch._id, nameAr: 'موقع الجمع التجريبي' });
+  return { u, t, dept: { governance, sales, ops }, site };
 }
 export type GovFx = Awaited<ReturnType<typeof govSetup>>;
 

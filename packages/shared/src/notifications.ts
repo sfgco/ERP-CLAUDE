@@ -270,6 +270,8 @@ export const NOTIFICATION_TYPES = [
   'gov.action.returned', // g3 returned with a reason (the responsible)
   'gov.action.reminder', // g3 [GOV §1.9] two working days before the deadline (the responsible)
   'gov.action.overdue', // g3 [Q15] past the deadline (the responsible, his manager, the note's author)
+  'target.changed', // g4 [GOV §1.4; answer a] a target changed by someone else (Governance; Business Development later)
+  'gov.target.low', // g4 [GOV §1.6; Q19] a target below its minimum (Governance and the department's manager)
   'generic',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -530,5 +532,7 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'gov.action.returned': 'أُعيد الإجراء التصحيحي للاستكمال',
   'gov.action.reminder': 'اقترب موعد معالجة الإجراء التصحيحي',
   'gov.action.overdue': 'تجاوز الإجراء التصحيحي موعد المعالجة',
+  'target.changed': 'تعديل على مستهدف',
+  'gov.target.low': 'أداء دون المستهدف',
   generic: 'إشعار',
 };

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import mongoose from 'mongoose';
 import { seed } from './seed';
 import { GovNote, GovNotice } from './modules/governance/model';
+import { Target } from './core/targets/model';
 import { Employee } from './modules/hr/model';
 import { HrRequest } from './modules/hr/requests.model';
 import { Customer } from './modules/crm/model';
@@ -37,6 +38,8 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     // Governance samples [GOV]: g2 three notices.
     expect(await GovNotice.countDocuments()).toBe(3);
     expect(await GovNote.countDocuments()).toBe(2); // g3
+    expect(await Target.countDocuments({ source: 'governance' })).toBe(3); // g4
+    expect((await Target.findOne({ source: 'governance', measure: 'finance.revenue' }).lean())?.version).toBe(2); // the Sales manager's change
     expect(r.sampleLogins.length).toBeGreaterThan(10);
     const counts = {
       employees: await Employee.countDocuments(),

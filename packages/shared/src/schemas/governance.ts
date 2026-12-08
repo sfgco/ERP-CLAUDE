@@ -118,7 +118,14 @@ export const govBusinessDaysSchema = z
   .min(1, 'عدد أيام العمل من 1')
   .max(30, 'عدد أيام العمل حتى 30');
 export const govOptBusinessDaysSchema = govBusinessDaysSchema.nullable();
-export const GOV_SETTING_KEYS = ['gov.reminderBusinessDays', 'gov.overdueRepeatBusinessDays'] as const;
+/** g4 [GOV §1.6; DECISIONS §34 Q19]: the share of the expected pace under which a running period alerts, in basis points (owner's value, empty). */
+export const govOptPaceBpSchema = z
+  .number({ invalid_type_error: 'النسبة رقم' })
+  .int('النسبة عدد صحيح من مئة')
+  .min(100, 'النسبة من 1٪')
+  .max(10_000, 'النسبة حتى 100٪')
+  .nullable();
+export const GOV_SETTING_KEYS = ['gov.reminderBusinessDays', 'gov.overdueRepeatBusinessDays', 'gov.lowPerformancePaceBp'] as const;
 
 // ---- «خانات إرسال الإشعارات» [GOV §1.7, §4; DECISIONS §34 Q10–Q13] ---------------------------------------------------
 /** «المستلم: موظف – إدارة – جميع الموظفين». */

@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
-import { govActionInputSchema, govActionReplySchema, govApproveSchema, govNoteCloseSchema, govNoteInputSchema, govNoteListQuerySchema, govNoticeInputSchema, govNoticeListQuerySchema, govReplySchema, govReturnSchema, govTaskInputSchema, govTaskListQuerySchema } from '@eayni/shared';
+import { govActionInputSchema, govActionReplySchema, govApproveSchema, govNoteCloseSchema, govNoteInputSchema, govNoteListQuerySchema, govNoticeInputSchema, govNoticeListQuerySchema, govReplySchema, govReturnSchema, govTaskInputSchema, govTaskListQuerySchema, targetChangeSchema, targetInputSchema, targetListQuerySchema } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
@@ -10,6 +10,7 @@ import * as meta from './meta';
 import * as tasks from './tasks.service';
 import * as notices from './notices.service';
 import * as notes from './notes.service';
+import * as targets from './targets.service';
 
 /**
  * Governance and Oversight API [GOV; docs/GOV_PLAN.md], mounted at `/api/v1/governance`. Who may call a route is
@@ -74,3 +75,11 @@ r.post('/notes/:id/actions/:seq/reply', ...authed, responsible, validate(govActi
 const actionDecider = gate((req) => notes.requireActionDecider(req, req.params.id, seqOf(req)));
 r.post('/notes/:id/actions/:seq/close', ...authed, actionDecider, json((req) => notes.closeAction(req, req.params.id, seqOf(req))));
 r.post('/notes/:id/actions/:seq/return', ...authed, actionDecider, validate(govReturnSchema), json((req) => notes.returnAction(req, req.params.id, seqOf(req), (req.body as { reason: string }).reason)));
+
+// ---- Targets [GOV §1.4, §1.5; answer a] ------------------------------------------------------------------------------
+const targetsReader = gate((req) => targets.requireTargetsReader(req));
+r.get('/targets/meta', ...authed, targetsReader, json((req) => targets.targetsMeta(req)));
+r.get('/targets', ...authed, targetsReader, validate(targetListQuerySchema, 'query'), json((req) => targets.listGovTargets(req, req.query as never)));
+r.post('/targets', ...authed, member('توزيع المستهدفات'), validate(targetInputSchema), json((req) => targets.createGovTarget(req, req.body), 201));
+r.get('/targets/:id', ...authed, targetsReader, json((req) => targets.getGovTarget(req, req.params.id)));
+r.post('/targets/:id/versions', ...authed, gate((req) => targets.requireTargetEditor(req, req.params.id)), validate(targetChangeSchema), json((req) => targets.changeGovTarget(req, req.params.id, req.body), 201));

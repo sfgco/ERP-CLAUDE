@@ -20,7 +20,7 @@ import {
   legalNoReplyDaysSchema,
   type LegalNoReplyDays,
 } from './schemas/legal';
-import { govBusinessDaysSchema, govOptBusinessDaysSchema } from './schemas/governance';
+import { govBusinessDaysSchema, govOptBusinessDaysSchema, govOptPaceBpSchema } from './schemas/governance';
 import { DEFAULT_FACILITY_SIZES, DEFAULT_LOSS_REASONS } from './schemas/sales';
 import { SALES_LIST_KEYS } from './schemas/salesRequests';
 import {
@@ -1519,6 +1519,16 @@ export const SETTING_DEFINITIONS = {
     descriptionAr: 'فارغ حتى يحدده المالك: يُرسل تنبيه التجاوز مرة واحدة؛ وإن حُدد تكرر كل هذا العدد من أيام العمل ما دامت المهمة مفتوحة',
     group: 'governance',
     schema: govOptBusinessDaysSchema,
+    default: null as number | null,
+    provisional: true,
+  }),
+  // Governance g4 [GOV §1.6; DECISIONS §34 Q19]: empty — a running period never alerts until the owner sets it.
+  'gov.lowPerformancePaceBp': def({
+    key: 'gov.lowPerformancePaceBp',
+    labelAr: 'تنبيه انخفاض الأداء أثناء الفترة (٪ من المتوقع حتى اليوم)',
+    descriptionAr: 'فارغ حتى يحدده المالك: يُنبَّه عند انتهاء الفترة دون المستهدف فقط؛ وإن حُدد نُبِّه أثناء الفترة مرة واحدة حين يقل الفعلي عن هذه النسبة من المتوقع حتى اليوم',
+    group: 'governance',
+    schema: govOptPaceBpSchema,
     default: null as number | null,
     provisional: true,
   }),

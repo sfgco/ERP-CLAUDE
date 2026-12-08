@@ -152,6 +152,7 @@ import { GovSettingsPage } from './pages/governance/SettingsPage';
 import { GovHomePage } from './pages/governance/HomePage';
 import { GovMyNoticePage, GovMyNoticesPage, GovNewNoticePage, GovNoticePage, GovNoticesPage } from './pages/governance/NoticesPages';
 import { GovNewNotePage, GovNotePage, GovNotesPage } from './pages/governance/NotesPages';
+import { GovNewTargetPage, GovTargetPage, GovTargetsPage } from './pages/governance/TargetsPages';
 import { SettlementsPage } from './pages/finance/SettlementsPage';
 import { FinRequestsPage } from './pages/finance/RequestsPage';
 import { FinRequestFormPage } from './pages/finance/RequestFormPage';
@@ -440,6 +441,9 @@ export const router = createBrowserRouter([
               { path: '/governance/notes', element: <GovNotesPage /> },
               { path: '/governance/notes/new', element: <GovNewNotePage /> },
               { path: '/governance/notes/:id', element: <GovNotePage /> },
+              { path: '/governance/targets', element: <GovTargetsPage /> },
+              { path: '/governance/targets/new', element: <GovNewTargetPage /> },
+              { path: '/governance/targets/:id', element: <GovTargetPage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

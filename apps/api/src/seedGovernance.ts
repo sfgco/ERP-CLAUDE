@@ -4,9 +4,11 @@ import { Department } from './core/org/model';
 import { nextNumber } from './core/numbering/service';
 import { riyadhDate } from './core/dates/businessDays';
 import { GovEvent, GovNote, GovNotice, GovTask } from './modules/governance/model';
-import { govActionInputSchema, govNoteInputSchema, govNoticeInputSchema } from '@eayni/shared';
+import { govActionInputSchema, govNoteInputSchema, govNoticeInputSchema, targetChangeSchema, targetInputSchema } from '@eayni/shared';
 import { openMyNotice, sendNotice } from './modules/governance/notices.service';
 import { createNote, requestAction } from './modules/governance/notes.service';
+import { changeGovTarget, createGovTarget } from './modules/governance/targets.service';
+import { Target } from './core/targets/model';
 import { reqOf } from './seedLegal';
 
 /**
@@ -99,6 +101,7 @@ export async function seedGovernance(): Promise<Record<string, number>> {
   const out = await seedGovTasks();
   out.govNotices = await seedGovNotices();
   out.govNotes = await seedGovNotes();
+  out.govTargets = await seedGovTargets();
   return out;
 }
 
@@ -142,4 +145,28 @@ async function seedGovNotes(): Promise<number> {
   const a = await createNote(req, govNoteInputSchema.parse({ departmentId: String(sales._id), kind: 'administrative', title: 'عروض أسعار دون متابعة', description: 'عروض أسعار مرسلة منذ أكثر من شهر دون تسجيل متابعة في سجل العميل.' }));
   await requestAction(req, String((a as { _id: unknown })._id), govActionInputSchema.parse({ responsibleUserId: String(reem._id), required: 'تسجيل متابعة لكل عرض أو إغلاقه مع السبب', deadline: dayOffset(7) }));
   return GovNote.countDocuments();
+}
+
+/**
+ * g4 [GOV §1.4, §1.5; answer a]: Governance distributes a quarter's revenue to Sales (the Sales manager then changes it
+ * with a reason — version 2), a year's response-time limit to Customer Service and a year's processing-days limit to
+ * Procurement. Quarters and years only, so no sample cell is a module's own monthly cell. Amounts are invented.
+ */
+async function seedGovTargets(): Promise<number> {
+  if (await Target.exists({ source: 'governance' })) return Target.countDocuments({ source: 'governance' });
+  const [ziad, sultan] = await Promise.all([govUser('ziad@eayni.local'), govUser('sultan@eayni.local')]);
+  const depts = new Map((await Department.find({ code: { $in: ['sales', 'cs', 'procurement'] }, deletedAt: null }).lean()).map((d) => [d.code, d]));
+  if (!ziad || !depts.get('sales')) return 0;
+  const req = await reqOf(ziad);
+  const today = riyadhDate(new Date());
+  const year = Number(today.slice(0, 4));
+  const quarter = `${year}-Q${Math.floor((Number(today.slice(5, 7)) - 1) / 3) + 1}`;
+  const revenue = await createGovTarget(req, targetInputSchema.parse({ year, periodKind: 'quarterly', period: quarter, departmentId: String(depts.get('sales')!._id), measure: 'finance.revenue', minValue: 30_000_000, maxValue: 45_000_000, developmentActions: 'زيارة العملاء المتوقفين وعرض عقود الفرز على المجمعات السكنية' }));
+  if (sultan) {
+    const id = String((revenue as { _id: unknown })._id);
+    await changeGovTarget(await reqOf(sultan), id, targetChangeSchema.parse({ minValue: 27_000_000, maxValue: 45_000_000, reason: 'تأخر توقيع عقدين كبيرين إلى الربع التالي', version: 1 }));
+  }
+  if (depts.get('cs')) await createGovTarget(req, targetInputSchema.parse({ year, periodKind: 'yearly', period: String(year), departmentId: String(depts.get('cs')!._id), measure: 'cs.response_time', minValue: null, maxValue: 4 }));
+  if (depts.get('procurement')) await createGovTarget(req, targetInputSchema.parse({ year, periodKind: 'yearly', period: String(year), departmentId: String(depts.get('procurement')!._id), measure: 'prc.processing_days', minValue: null, maxValue: 5 }));
+  return Target.countDocuments({ source: 'governance' });
 }

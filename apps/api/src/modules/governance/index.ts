@@ -6,6 +6,7 @@ import { registerWorkSource } from '../../core/tasks/service';
 import { canReadTaskFiles, govTaskWorkItems } from './tasks.service';
 import { runActionReminders, runTaskReminders } from './jobs';
 import { canReadNoteFiles, govActionWorkItems } from './notes.service';
+import { runLowPerformance } from './targets.service';
 import { canReadNoticeFiles } from './notices.service';
 
 let registered = false;
@@ -30,4 +31,6 @@ export function registerGovernanceModule(): void {
   registerJob('gov.actionReminders', (now) => runActionReminders(now), 'frequent');
   registerRecordAccess('gov_note', (req, id) => canReadNoteFiles(req, id));
   registerRecordLock('gov_note', async () => true);
+  // g4 [GOV §1.6; Q19]: a target below its minimum at period end (or under the owner's pace during it), told once.
+  registerJob('gov.lowPerformance', (now) => runLowPerformance(now), 'daily');
 }
