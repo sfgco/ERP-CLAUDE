@@ -383,7 +383,10 @@ export function AppShell() {
     { to: '/governance', label: t('nav.govHome'), icon: LayoutDashboard, show: !!govMeta.data?.reader },
     { to: '/governance/tasks', label: t('nav.govTasks'), icon: ListChecks, show: !!govMeta.data?.reader },
     { to: '/governance/tasks/new', label: t('nav.govNewTask'), icon: FileText, show: !!govMeta.data?.member },
+    { to: '/governance/notices', label: t('nav.govNotices'), icon: Megaphone, show: !!govMeta.data?.reader },
+    { to: '/governance/notices/new', label: t('nav.govNewNotice'), icon: Send, show: !!govMeta.data?.member },
     { to: '/governance/my-tasks', label: t('nav.govMyTasks'), icon: ClipboardCheck, show: !!govMeta.data },
+    { to: '/governance/my-notices', label: t('nav.govMyNotices'), icon: Bell, show: !!govMeta.data },
     { to: '/governance/settings', label: t('nav.govSettings'), icon: Settings, show: !!govMeta.data?.reader },
   ];
   const procurementItems = [

@@ -17,7 +17,7 @@ Skeleton written 2026-12-08 before any code. The Implementation and Test columns
 | §1.4 | توزيع المستهدفات حسب الإدارات والمناطق والمواد والخدمات والمشاريع بما يتوافق مع الخطة التشغيلية | | | 🔜 g4 |
 | §1.5 | الربط التلقائي بين المستهدفات والنتائج الفعلية للإدارات، مع احتساب نسب الإنجاز والفجوات. | | | 🔜 g4 (actuals of the modules: g4, g6) |
 | §1.6 | توفير تنبيهات تلقائية عند انخفاض الأداء عن المستهدف أو تأخر تنفيذ المهام والمشاريع. | | | 🔜 g5 |
-| §1.7 | إتاحة إرسال الإشعارات والتعاميم لأي موظف أو إدارة أو لجميع موظفي الجمعية. | | | 🔜 g2 |
+| §1.7 | إتاحة إرسال الإشعارات والتعاميم لأي موظف أو إدارة أو لجميع موظفي الجمعية. | «إشعار جديد» `/governance/notices/new` → `POST /governance/notices` (`notices.service.ts`): to chosen employees, one or more departments (their active employees) or every active employee; one `gov.notice` notification per recipient, never the sender; a «تعميم» to a department or to everyone is also published in News under «الحوكمة والرقابة» (Q12) | `gov-g2.test.ts` «an employee, a department, every employee: each recipient gets one notification…»; `gov-g2.test.ts` «a «تعميم» to a department or to everyone is published in News…» | ✅ g2 |
 | §1.8 | إتاحة إنشاء المهام وإسنادها مباشرة إلى أي موظف، مع تحديد الأولوية والمدة الزمنية للتنفيذ. | «مهمة جديدة» `/governance/tasks/new` → `POST /governance/tasks` (`tasks.service.ts` `createTask`): any employee of the chosen department, priority عادي/عاجل, due date | `gov-g1.test.ts` «who may assign a task», «خانات إرسال المهام» | ✅ g1 |
 | §1.9 | إرسال تنبيهات تلقائية عند اقتراب موعد التسليم أو تجاوز المدة المحددة. (يومين عمل) | Job `gov.taskReminders` (`jobs.ts`): one reminder when the due date is `gov.reminderBusinessDays` working days away or less (owner: 2), one overdue alert to the responsible, the sender and the Governance manager; repetition `gov.overdueRepeatBusinessDays` (empty) | `gov-g1.test.ts` «reminders on working days», «settings by the Governance manager» | ✅ g1 |
 | §1.10 | إتاحة تسجيل الملاحظات الرقابية وطلب الإجراءات التصحيحية ومتابعة إغلاقها. | | | 🔜 g3 |
@@ -30,7 +30,7 @@ Skeleton written 2026-12-08 before any code. The Implementation and Test columns
 | §2 | الاطلاع على الإدارات — الوصول إلى جميع أقسام الجمعية | | | 🔜 g5 |
 | §2 | الاطلاع على الموظفين — متابعة المهام والأداء والالتزام | | | 🔜 g5 |
 | §2 | الاطلاع على التقارير — التقارير التشغيلية والإدارية والمالية | | | 🔜 g5 |
-| §2 | إرسال الإشعارات — لموظف محدد أو إدارة أو جميع الموظفين | | | 🔜 g2 |
+| §2 | إرسال الإشعارات — لموظف محدد أو إدارة أو جميع الموظفين | `POST /governance/notices` — every member of Governance (Q1); other departments, the executive and the admin get 403 with the reason before the body is read | `gov-g2.test.ts` «every member of Governance sends; another department, the executive and the system admin are refused…» | ✅ g2 |
 | §2 | إسناد المهام — لأي موظف في الجمعية مباشرة | `POST /governance/tasks` — every member of Governance (Q1); other departments, the executive and the admin get 403 with the reason | `gov-g1.test.ts` «every member of Governance assigns…» | ✅ g1 |
 | §2 | متابعة المهام — متابعة الإنجاز والتأخير | Register `/governance/tasks` (state, department, employee, late, text) and the task page with each reply | `gov-g1.test.ts` ««متأخرة» is computed from the due date…» | ✅ g1 |
 | §2 | تسجيل الملاحظات — رصد المخالفات والملاحظات الإدارية | | | 🔜 g3 |
@@ -58,13 +58,13 @@ Skeleton written 2026-12-08 before any code. The Implementation and Test columns
 
 | § | الخانة — التفاصيل | Implementation | Test | Status |
 |---|---|---|---|---|
-| §4 | المستلم — موظف – إدارة – جميع الموظفين | | | 🔜 g2 |
-| §4 | عنوان الإشعار — كتابة نص | | | 🔜 g2 |
-| §4 | محتوى الإشعار — كتابة نص | | | 🔜 g2 |
-| §4 | نوع الإشعار — تنبيه – تعميم – تذكير – ملاحظة | | | 🔜 g2 |
-| §4 | المرفقات — اختياري | | | 🔜 g2 |
-| §4 | حالة القراءة — مقروء – غير مقروء | | | 🔜 g2 |
-| §4 | تاريخ ووقت القراءة — تلقائي | | | 🔜 g2 |
+| §4 | المستلم — موظف – إدارة – جميع الموظفين | `recipientKind` employee / department / all with `recipientUserIds` or `recipientDepartmentIds` | `gov-g2.test.ts` «every missing field is named in Arabic; recipients by kind» | ✅ g2 |
+| §4 | عنوان الإشعار — كتابة نص | `title` (3–200), number `GNT-YYYY-#####` | `gov-g2.test.ts` «every missing field is named in Arabic; recipients by kind» | ✅ g2 |
+| §4 | محتوى الإشعار — كتابة نص | `body` (3–20000); never edited after sending (Q13) | `gov-g2.test.ts` «a notice is read only by its recipients, Governance and the executive; it is never edited (Q13)» | ✅ g2 |
+| §4 | نوع الإشعار — تنبيه – تعميم – تذكير – ملاحظة | `type` alert / circular / reminder / note — «تنبيه – تعميم – تذكير – ملاحظة» | `gov-g2.test.ts` «every missing field is named in Arabic; recipients by kind» | ✅ g2 |
+| §4 | المرفقات — اختياري | `attachmentIds` claimed for `gov_notice`; read by the recipients, Governance and the executive only | `gov-g2.test.ts` «attachments are optional and read by the recipients only» | ✅ g2 |
+| §4 | حالة القراءة — مقروء – غير مقروء | The recipient's notification `readAt` (Q11): «مقروء» once opened in «إشعاراتي» `/governance/my-notices/:id` or the notification center (incl. «تحديد الكل كمقروء»); the register counts read/unread per notice | `gov-g2.test.ts` «opening the notice marks it read with its time; the register counts it…» | ✅ g2 |
+| §4 | تاريخ ووقت القراءة — تلقائي | `readAt` set by the server on the first opening; shown per recipient on `/governance/notices/:id` | `gov-g2.test.ts` «opening the notice marks it read with its time; the register counts it…» | ✅ g2 |
 
 ## The owner's answers (DECISIONS §34 a–c)
 

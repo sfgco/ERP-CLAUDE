@@ -124,8 +124,9 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
   {
     code: 'governance',
     // g1 [GOV §1.8, §3; DECISIONS §34]: the home, the tasks (list, new, one task), «مهامي من الحوكمة», the settings.
-    routes: ['/governance', '/governance/tasks', '/governance/tasks/new', '/governance/tasks/:id', '/governance/my-tasks', '/governance/settings'],
-    nav: ['/governance', '/governance/tasks', '/governance/tasks/new', '/governance/my-tasks', '/governance/settings'],
+    // g2: notices and circulars, «إشعاراتي من الحوكمة».
+    routes: ['/governance', '/governance/tasks', '/governance/tasks/new', '/governance/tasks/:id', '/governance/my-tasks', '/governance/settings', '/governance/notices', '/governance/notices/new', '/governance/notices/:id', '/governance/my-notices', '/governance/my-notices/:id'],
+    nav: ['/governance', '/governance/tasks', '/governance/tasks/new', '/governance/my-tasks', '/governance/settings', '/governance/notices', '/governance/notices/new', '/governance/my-notices'],
     apiMounts: ['/governance'],
     modules: ['registerGovernanceModule'],
   },

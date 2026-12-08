@@ -119,3 +119,45 @@ export const govBusinessDaysSchema = z
   .max(30, 'عدد أيام العمل حتى 30');
 export const govOptBusinessDaysSchema = govBusinessDaysSchema.nullable();
 export const GOV_SETTING_KEYS = ['gov.reminderBusinessDays', 'gov.overdueRepeatBusinessDays'] as const;
+
+// ---- «خانات إرسال الإشعارات» [GOV §1.7, §4; DECISIONS §34 Q10–Q13] ---------------------------------------------------
+/** «المستلم: موظف – إدارة – جميع الموظفين». */
+export const GOV_RECIPIENT_KINDS = ['employee', 'department', 'all'] as const;
+export type GovRecipientKind = (typeof GOV_RECIPIENT_KINDS)[number];
+export const GOV_RECIPIENT_KIND_AR: Record<GovRecipientKind, string> = { employee: 'موظف', department: 'إدارة', all: 'جميع الموظفين' };
+/** «نوع الإشعار: تنبيه – تعميم – تذكير – ملاحظة». */
+export const GOV_NOTICE_TYPES = ['alert', 'circular', 'reminder', 'note'] as const;
+export type GovNoticeType = (typeof GOV_NOTICE_TYPES)[number];
+export const GOV_NOTICE_TYPE_AR: Record<GovNoticeType, string> = { alert: 'تنبيه', circular: 'تعميم', reminder: 'تذكير', note: 'ملاحظة' };
+/** «حالة القراءة: مقروء – غير مقروء». */
+export const GOV_READ_AR = { read: 'مقروء', unread: 'غير مقروء' } as const;
+
+export const govNoticeInputSchema = z
+  .object(
+    {
+      recipientKind: z.enum(GOV_RECIPIENT_KINDS, { errorMap: () => ({ message: 'اختر المستلم: موظف أو إدارة أو جميع الموظفين' }) }),
+      recipientUserIds: z.array(govId('موظف غير صالح'), govNeed('الموظفون قائمة')).max(200, 'الموظفون لا يتجاوزون 200').default([]),
+      recipientDepartmentIds: z.array(govId('إدارة غير صالحة'), govNeed('الإدارات قائمة')).max(50, 'الإدارات لا تتجاوز 50').default([]),
+      title: govText('عنوان الإشعار مطلوب', 3, 200, 'عنوان الإشعار لا يتجاوز 200 حرف', 'عنوان الإشعار قصير: 3 أحرف على الأقل'),
+      body: govText('محتوى الإشعار مطلوب', 3, 20_000, 'محتوى الإشعار لا يتجاوز 20000 حرف', 'محتوى الإشعار قصير: 3 أحرف على الأقل'),
+      type: z.enum(GOV_NOTICE_TYPES, { errorMap: () => ({ message: 'اختر نوع الإشعار: تنبيه أو تعميم أو تذكير أو ملاحظة' }) }),
+      attachmentIds: govFiles(),
+    },
+    govNeed('بيانات الإشعار مطلوبة'),
+  )
+  .superRefine((v, ctx) => {
+    if (v.recipientKind === 'employee' && !v.recipientUserIds.length) ctx.addIssue({ code: 'custom', path: ['recipientUserIds'], message: 'اختر موظفًا واحدًا على الأقل' });
+    if (v.recipientKind === 'department' && !v.recipientDepartmentIds.length) ctx.addIssue({ code: 'custom', path: ['recipientDepartmentIds'], message: 'اختر إدارة واحدة على الأقل' });
+  });
+export type GovNoticeInput = z.infer<typeof govNoticeInputSchema>;
+
+export const govNoticeListQuerySchema = z.object({
+  q: govOptText(200, 'نص البحث').optional(),
+  type: govBlank(z.enum(GOV_NOTICE_TYPES, { errorMap: () => ({ message: 'نوع الإشعار غير معروف' }) })),
+  recipientKind: govBlank(z.enum(GOV_RECIPIENT_KINDS, { errorMap: () => ({ message: 'نوع المستلم غير معروف' }) })),
+  from: govBlank(govDay('من تاريخ')),
+  to: govBlank(govDay('إلى تاريخ')),
+  page: govPage,
+  limit: govLimit,
+});
+export type GovNoticeListQuery = z.infer<typeof govNoticeListQuerySchema>;

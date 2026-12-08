@@ -1,5 +1,5 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
-import { GOV_ASSIGNEE_STATES, GOV_PRIORITIES } from '@eayni/shared';
+import { GOV_ASSIGNEE_STATES, GOV_NOTICE_TYPES, GOV_PRIORITIES, GOV_RECIPIENT_KINDS } from '@eayni/shared';
 
 /**
  * Governance and Oversight [GOV; docs/GOV_PLAN.md §4; DECISIONS §34]. Governance writes only these records; what it
@@ -85,3 +85,31 @@ const govEventSchema = new Schema(
 );
 govEventSchema.index({ recordType: 1, recordId: 1, at: 1 });
 export const GovEvent = model('GovEvent', govEventSchema);
+
+// ---- «الإشعارات والتعاميم» [GOV §1.7, §4] — sent once, never edited (Q13) ---------------------------------------------
+const govNoticeSchema = new Schema(
+  {
+    number: { type: String, required: true, unique: true },
+    /** «المستلم — موظف – إدارة – جميع الموظفين». */
+    recipientKind: { type: String, enum: GOV_RECIPIENT_KINDS, required: true },
+    recipientUserIds: { type: [Schema.Types.ObjectId], ref: 'User', default: [] },
+    recipientDepartmentIds: { type: [Schema.Types.ObjectId], ref: 'Department', default: [] },
+    /** Every account the notice reached when it was sent (its read status is per account). */
+    deliveredUserIds: { type: [Schema.Types.ObjectId], ref: 'User', default: [] },
+    title: { type: String, required: true },
+    body: { type: String, required: true },
+    /** «نوع الإشعار — تنبيه – تعميم – تذكير – ملاحظة». */
+    type: { type: String, enum: GOV_NOTICE_TYPES, required: true, index: true },
+    attachmentIds: { type: [Schema.Types.ObjectId], ref: 'Attachment', default: [] },
+    sentAt: { type: Date, required: true, index: true },
+    sentBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    sentByName: { type: String, required: true },
+    /** A circular to a department or to everyone is also a News item (Q12). */
+    newsId: { type: Schema.Types.ObjectId, default: null },
+    searchText: { type: String, default: '' },
+  },
+  { timestamps: true },
+);
+govNoticeSchema.index({ deliveredUserIds: 1, sentAt: -1 });
+export const GovNotice = model('GovNotice', govNoticeSchema);
+export type GovNoticeDoc = InferSchemaType<typeof govNoticeSchema> & { _id: unknown };

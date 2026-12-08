@@ -150,6 +150,7 @@ import { LegalSettingsPage } from './pages/legal/SettingsPage';
 import { GovNewTaskPage, GovTaskPage, GovTasksPage } from './pages/governance/TasksPages';
 import { GovSettingsPage } from './pages/governance/SettingsPage';
 import { GovHomePage } from './pages/governance/HomePage';
+import { GovMyNoticePage, GovMyNoticesPage, GovNewNoticePage, GovNoticePage, GovNoticesPage } from './pages/governance/NoticesPages';
 import { SettlementsPage } from './pages/finance/SettlementsPage';
 import { FinRequestsPage } from './pages/finance/RequestsPage';
 import { FinRequestFormPage } from './pages/finance/RequestFormPage';
@@ -430,6 +431,11 @@ export const router = createBrowserRouter([
               { path: '/governance/tasks/:id', element: <GovTaskPage /> },
               { path: '/governance/my-tasks', element: <GovTasksPage mine /> },
               { path: '/governance/settings', element: <GovSettingsPage /> },
+              { path: '/governance/notices', element: <GovNoticesPage /> },
+              { path: '/governance/notices/new', element: <GovNewNoticePage /> },
+              { path: '/governance/notices/:id', element: <GovNoticePage /> },
+              { path: '/governance/my-notices', element: <GovMyNoticesPage /> },
+              { path: '/governance/my-notices/:id', element: <GovMyNoticePage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

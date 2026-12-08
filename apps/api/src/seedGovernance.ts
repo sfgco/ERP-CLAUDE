@@ -3,7 +3,10 @@ import { User } from './core/auth/model';
 import { Department } from './core/org/model';
 import { nextNumber } from './core/numbering/service';
 import { riyadhDate } from './core/dates/businessDays';
-import { GovEvent, GovTask } from './modules/governance/model';
+import { GovEvent, GovNotice, GovTask } from './modules/governance/model';
+import { govNoticeInputSchema } from '@eayni/shared';
+import { openMyNotice, sendNotice } from './modules/governance/notices.service';
+import { reqOf } from './seedLegal';
 
 /**
  * Governance and Oversight samples [GOV; docs/GOV.md]. Every name and text is invented (public repo rule). The
@@ -23,7 +26,7 @@ export const GOV_DEMO_LOGINS = [
 
 const dayOffset = (n: number) => riyadhDate(new Date(Date.now() + n * 86_400_000));
 
-export async function seedGovernance(): Promise<Record<string, number>> {
+async function seedGovTasks(): Promise<Record<string, number>> {
   const gov = await Department.findOne({ code: GOV_DEPARTMENT_CODE, deletedAt: null }).lean();
   const sales = await Department.findOne({ code: 'sales', deletedAt: null }).lean();
   const ops = await Department.findOne({ code: 'ops', deletedAt: null }).lean();
@@ -88,4 +91,30 @@ export async function seedGovernance(): Promise<Record<string, number>> {
     created++;
   }
   return { govTasks: created };
+}
+
+/** The Governance samples; each slice adds its part and every part is idempotent (a second run adds nothing). */
+export async function seedGovernance(): Promise<Record<string, number>> {
+  const out = await seedGovTasks();
+  out.govNotices = await seedGovNotices();
+  return out;
+}
+
+const govUser = (email: string) => User.findOne({ email, status: 'active', deletedAt: null });
+
+/**
+ * g2 [GOV §1.7, §4]: a reminder to one employee (opened, so «مقروء» with its time), an alert to Operations and a
+ * «تعميم» to every employee (published in News under «الحوكمة والرقابة» — Q12). Sent through the service, as ziad.
+ */
+async function seedGovNotices(): Promise<number> {
+  if (await GovNotice.exists({})) return GovNotice.countDocuments();
+  const [ziad, reem] = await Promise.all([govUser('ziad@eayni.local'), govUser('reem@eayni.local')]);
+  const ops = await Department.findOne({ code: 'ops', deletedAt: null }).lean();
+  if (!ziad || !reem) return 0;
+  const req = await reqOf(ziad);
+  const reminder = await sendNotice(req, govNoticeInputSchema.parse({ recipientKind: 'employee', recipientUserIds: [String(reem._id)], title: 'تذكير بتحديث سجل العملاء', body: 'نذكّر بتحديث أسباب توقف العملاء في سجلاتهم قبل نهاية الأسبوع.', type: 'reminder' }));
+  if (ops) await sendNotice(req, govNoticeInputSchema.parse({ recipientKind: 'department', recipientDepartmentIds: [String(ops._id)], title: 'تنبيه بشأن محاضر التسليم', body: 'لوحظ نقص في محاضر تسليم الحاويات خلال الأسبوعين الماضيين؛ يُرجى استكمالها في السجل.', type: 'alert' }));
+  await sendNotice(req, govNoticeInputSchema.parse({ recipientKind: 'all', title: 'تعميم بشأن توثيق المراسلات الرسمية', body: 'تُحفظ المراسلات الرسمية مع الجهات الخارجية في سجل الطلب المعني داخل المنصة، ولا يُكتفى بالبريد الشخصي.', type: 'circular' }));
+  await openMyNotice(await reqOf(reem), String((reminder as { _id: unknown })._id));
+  return GovNotice.countDocuments();
 }

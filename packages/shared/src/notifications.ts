@@ -262,6 +262,7 @@ export const NOTIFICATION_TYPES = [
   'gov.task.replied', // [GOV §3 «رد الموظف»] a reply with proof waits for approval (the sender)
   'gov.task.approved', // [GOV §3 «اعتماد الإنجاز»] (the responsible)
   'gov.task.returned', // [DECISIONS §34 Q7] the reply was returned with a reason (the responsible)
+  'gov.notice', // g2 [GOV §1.7, §4] a notice or circular from Governance; its readAt is «حالة القراءة» (Q11)
   'generic',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -514,5 +515,6 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'gov.task.replied': 'رد على مهمة الحوكمة بانتظار الاعتماد',
   'gov.task.approved': 'اعتُمد إنجازك لمهمة الحوكمة',
   'gov.task.returned': 'أُعيد ردك على مهمة الحوكمة للاستكمال',
+  'gov.notice': 'إشعار من الحوكمة والرقابة',
   generic: 'إشعار',
 };

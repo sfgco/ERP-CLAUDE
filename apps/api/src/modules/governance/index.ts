@@ -5,6 +5,7 @@ import { registerJob } from '../../core/jobs/registry';
 import { registerWorkSource } from '../../core/tasks/service';
 import { canReadTaskFiles, govTaskWorkItems } from './tasks.service';
 import { runTaskReminders } from './jobs';
+import { canReadNoticeFiles } from './notices.service';
 
 let registered = false;
 /**
@@ -20,4 +21,7 @@ export function registerGovernanceModule(): void {
   registerRecordAccess('gov_task', (req, id) => canReadTaskFiles(req, id));
   registerRecordLock('gov_task', async () => true);
   registerJob('gov.taskReminders', (now) => runTaskReminders(now), 'frequent');
+  // g2 [GOV §4]: the files of a notice — Governance, the executive and its recipients (a circular's News readers are).
+  registerRecordAccess('gov_notice', (req, id) => canReadNoticeFiles(req, id));
+  registerRecordLock('gov_notice', async () => true);
 }

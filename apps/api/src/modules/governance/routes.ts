@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
-import { govApproveSchema, govReplySchema, govReturnSchema, govTaskInputSchema, govTaskListQuerySchema } from '@eayni/shared';
+import { govApproveSchema, govNoticeInputSchema, govNoticeListQuerySchema, govReplySchema, govReturnSchema, govTaskInputSchema, govTaskListQuerySchema } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
@@ -8,6 +8,7 @@ import { requireAuth } from '../../core/auth/middleware';
 import { requireManager, requireMember, requireReader } from './access';
 import * as meta from './meta';
 import * as tasks from './tasks.service';
+import * as notices from './notices.service';
 
 /**
  * Governance and Oversight API [GOV; docs/GOV_PLAN.md], mounted at `/api/v1/governance`. Who may call a route is
@@ -52,3 +53,10 @@ r.post('/tasks/:id/assignees/:userId/return', ...authed, decider, validate(govRe
 // ---- Settings «إعدادات الحوكمة والرقابة» [GOV §1.9; Q27] ----------------------------------------------------------
 r.get('/settings', ...authed, reader('إعدادات الحوكمة والرقابة'), json((req) => meta.listGovSettings(req)));
 r.put('/settings/:key', ...authed, manager('تعديل إعدادات الحوكمة والرقابة'), validate(z.object({ value: z.unknown() }, { required_error: 'القيمة مطلوبة', invalid_type_error: 'القيمة مطلوبة' })), json((req) => meta.setGovSetting(req, req.params.key, (req.body as { value: unknown }).value)));
+
+// ---- Notices and circulars [GOV §1.7, §4] ------------------------------------------------------------------------
+r.get('/notices', ...authed, reader('سجل الإشعارات والتعاميم'), validate(govNoticeListQuerySchema, 'query'), json((req) => notices.listNotices(req, req.query as never)));
+r.post('/notices', ...authed, member('إرسال الإشعارات والتعاميم'), validate(govNoticeInputSchema), json((req) => notices.sendNotice(req, req.body), 201));
+r.get('/notices/:id', ...authed, reader('سجل الإشعارات والتعاميم'), json((req) => notices.getNotice(req, req.params.id)));
+r.get('/my-notices', ...authed, json((req) => notices.listMyNotices(req)));
+r.get('/my-notices/:id', ...authed, json((req) => notices.openMyNotice(req, req.params.id)));
