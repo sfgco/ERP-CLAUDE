@@ -72,7 +72,9 @@ describe('BD b6 — «التنبيهات الذكية» [BD §5; Q27–Q32]', ()
     expect(a).toMatchObject({ rule: 'hr.on_time', period: month.period, scope: String(fx.dept.sales._id), value: 5000, threshold: 8000 });
     expect(a!.messageAr).toMatch(/المبيعات/);
     for (const who of ['nawaf', 'raghad', 'fahad'] as const) expect(await Notification.countDocuments({ userId: fx.u[who]._id, type: 'bd.alert' }), who).toBe(1);
-    // Once only: the next day's run finds nothing new.
+    // Once only: the next day's run finds nothing new. The operational-error rule reads Operations and Customer Service
+    // (visits not done, late and rejected requests, complaint transfers): none of them here, so a ceiling of 0 stays silent.
+    expect((await api(fx.t.nawaf).put('/bd/settings/bd.alert.opsErrorsMax', { value: 0 })).status).toBe(200);
     expect(await runBdSmartAlerts(now)).toBe(0);
     expect(await Notification.countDocuments({ userId: fx.u.raghad._id, type: 'bd.alert' })).toBe(1);
     const list = await api(fx.t.ceo).get('/bd/alerts');
@@ -80,7 +82,7 @@ describe('BD b6 — «التنبيهات الذكية» [BD §5; Q27–Q32]', ()
     expect(list.body.total).toBe(1);
     expect(list.body.items[0]).toMatchObject({ departmentAr: 'الموارد البشرية', rule: 'hr.on_time' });
     expect(list.body.rules).toHaveLength(9);
-    expect(list.body.rules.filter((r: { threshold: number | null }) => r.threshold !== null)).toHaveLength(1);
+    expect(list.body.rules.filter((r: { threshold: number | null }) => r.threshold !== null).map((r: { code: string }) => r.code)).toEqual(['ops.errors', 'hr.on_time']);
     expect(list.body.viaGovernance.map((r: { code: string }) => r.code)).toEqual(['sales.revenue', 'it.late']);
     expect((await api(fx.t.reem).get('/bd/alerts')).status).toBe(403);
     expect((await api(fx.t.raghad).post('/export', { resource: 'bd.alerts', fields: ['departmentAr', 'messageAr'], format: 'preview' })).body.rows).toHaveLength(1);

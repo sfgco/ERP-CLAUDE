@@ -24,3 +24,9 @@ export async function operationsSummary(fromDay: string, toDay: string, now = ne
 export async function visitsNotDone(fromDay: string, toDay: string): Promise<number> {
   return OpsVisit.countDocuments({ deletedAt: null, state: 'not_done', scheduledStart: { $gte: dayStart(fromDay), $lte: dayEnd(toDay) } });
 }
+
+/** Requests referred to Operations in the period and rejected by it («مرفوض») — another operational-error figure [BD §5; BD Q8]. */
+export async function rejectedRequests(fromDay: string, toDay: string): Promise<number> {
+  await syncJobs();
+  return OpsJob.countDocuments({ state: 'ops_rejected', referredAt: { $gte: dayStart(fromDay), $lte: dayEnd(toDay) } });
+}

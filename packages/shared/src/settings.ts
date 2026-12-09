@@ -1563,7 +1563,7 @@ export const SETTING_DEFINITIONS = {
   'bd.alert.opsErrorsMax': def({
     key: 'bd.alert.opsErrorsMax',
     labelAr: 'تنبيه ارتفاع الأخطاء التشغيلية (أعلى عدد في الشهر)',
-    descriptionAr: 'الزيارات «لم تتم» في الشهر المنتهي وطلبات التشغيل المتأخرة؛ فارغ = لا تنبيه',
+    descriptionAr: 'الزيارات «لم تتم» وطلبات التشغيل المتأخرة والمرفوضة وشكاوى خدمة العملاء المحالة للتشغيل في الشهر المنتهي؛ فارغ = لا تنبيه',
     group: 'business_development',
     schema: bdOptCountSchema,
     default: null as number | null,

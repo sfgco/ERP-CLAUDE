@@ -8,8 +8,8 @@ import type { AuthedRequest } from '../../core/http/context';
 import { dashboardPeriod } from '../governance/dashboards.service';
 import * as ports from '../governance/ports';
 import { marketingLeads } from '../crm/service';
-import { visitsNotDone } from '../ops/reads';
-import { complaintCount } from '../cs/reads';
+import { rejectedRequests, visitsNotDone } from '../ops/reads';
+import { complaintCount, complaintTransfersTo } from '../cs/reads';
 import { approvedSupplierInvoicesHalalas } from '../finance/reads';
 import { lateInitiatives } from '../sustainability/reads';
 import { bdUserIds, requireReader } from './access';
@@ -65,11 +65,12 @@ async function evaluate(now: Date): Promise<Hit[]> {
       if (margin < s.marginMin) hits.push({ rule: 'finance.margin', period: P, scope: 'all', value: margin, threshold: s.marginMin, unit: 'bp', messageAr: `هامش الربح ${pct(margin)} في ${at} دون الحد الأدنى ${pct(s.marginMin)}`, link: `/bd?period=${P}` });
     }
   }
-  // التشغيل — ارتفاع الأخطاء التشغيلية (visits «لم تتم» in the month and requests late now).
+  // التشغيل — ارتفاع الأخطاء التشغيلية (Q8): visits «لم تتم», requests late now, requests rejected, complaint transfers to Operations.
   if (s.opsMax !== null) {
-    const [notDone, ops] = await Promise.all([visitsNotDone(month.from, month.to), ports.operationalFacts(month.from, month.to, P, now)]);
-    const n = notDone + (ops.ops.late ?? 0);
-    if (n > s.opsMax) hits.push({ rule: 'ops.errors', period: P, scope: 'all', value: n, threshold: s.opsMax, unit: 'count', messageAr: `الأخطاء التشغيلية ${n} في ${at} (زيارات لم تتم ${notDone}، طلبات متأخرة ${ops.ops.late ?? 0}) فوق الحد ${s.opsMax}`, link: '/bd/departments/ops' });
+    const [notDone, ops, rejected, complaints] = await Promise.all([visitsNotDone(month.from, month.to), ports.operationalFacts(month.from, month.to, P, now), rejectedRequests(month.from, month.to), complaintTransfersTo('ops', month.from, month.to)]);
+    const late = ops.ops.late ?? 0;
+    const n = notDone + late + rejected + complaints;
+    if (n > s.opsMax) hits.push({ rule: 'ops.errors', period: P, scope: 'all', value: n, threshold: s.opsMax, unit: 'count', messageAr: `الأخطاء التشغيلية ${n} في ${at} (زيارات لم تتم ${notDone}، طلبات متأخرة ${late}، طلبات مرفوضة ${rejected}، شكاوى محالة للتشغيل ${complaints}) فوق الحد ${s.opsMax}`, link: '/bd/departments/ops' });
   }
   // التسويق — انخفاض معدل تحويل العملاء (Q30).
   if (s.conversionMin !== null) {
