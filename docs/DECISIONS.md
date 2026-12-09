@@ -1210,3 +1210,67 @@ The owner walked `legal-l4` (`docs/LEGAL.md`) in the browser on 2026-12-07, on `
 8. **No reply token reaches the department** [Q24]. Every `R-XXXXXXXX` in a text the department sees is masked, not only its request's own token.
 
 Merged into `main` fast-forward on 2026-12-08 after CI was green on `legal-l1` … `legal-l4`; the branches and the worktree `erp-1-legal` are kept. **Every answer Q5–Q30 stays «مؤقت حتى اعتماد المالك», and every owner value stays empty:** the representative's addresses Q14, the legal mailbox, the no-reply alert days Q20, the attachment size limit Q21. Nothing is mailed to a representative and nothing is alerted on an empty value. The email provider stays an open decision (CLAUDE.md «Open decisions»).
+
+## 35. Business Development — plan approval (2026-12-09)
+
+> Numbered 35 because §34 is Governance and Oversight's plan approval, on `gov-g1` … `gov-g5` and not yet in `main`; Governance merges first (answer d below), so the numbers line up after `pnpm wt:sync bd`.
+
+The owner added a new department, **«تطوير الأعمال»** (code `business_development`, chapter `# BD — تطوير الأعمال` of `docs/SPECS.md`, from the owner's PDF «متطلبات قسم تطوير الأعمال – منصة ERB», `docs/specs/originals/business-development.pdf`; the section numbers §1–§6 are ours, the PDF has none, and §1.7 is its menu drawn as twelve tiles), in the prompt of 2026-12-09 (`docs/prompts/business-development.md`). The department already exists in Legal's demo seed as one of Legal's sending departments (DECISIONS §33 b); it keeps its code and its member and is never created twice. It was registered as a worktree on `infra-bd` (`scripts/wt.mjs`: code `bd`, branch prefix `bd-`, API 5500, web 5320, database `eayni_bd`); it becomes an official department code (`DEPARTMENT_CODES`) in its first build slice, b1. The owner approved the plan's recommendations in advance: **a)–f) below are his decisions (2026-12-08)**; every other answer of the plan (`docs/BD_PLAN.md` §19, Q1–Q38) is taken as recommended and stays **«مؤقت حتى اعتماد المالك»**. Nothing is built until Governance is merged.
+
+**The owner's decisions (2026-12-08):**
+
+| | Decision |
+|---|---|
+| a | **Targets: one target store for the whole association.** Governance builds it (`core/targets` on `gov-g4`, with the module takeover on `gov-g6`); Business Development creates and edits the same records through the same core service, never a second copy. Every change by anyone is a new version with the reason, the editor and the time. The store already has every field in [BD §3]. «المحقق» is read from the owning module's approved figures, never typed. |
+| b | **Legal.** Business Development sees only its own legal requests (DECISIONS §33 d). Contracts come from Sales' contract register, read-only. |
+| c | **Employees.** Business Development sees performance, the org structure and job needs. Employees' personal data and salaries are hidden. Customers' personal data is hidden too, as Governance's decision b says (DECISIONS §34 b). |
+| d | **Order.** Governance first; Business Development is built on top of it after Governance is merged. |
+| e | **«المنطقة»** in [BD §3] means the operating and collection sites already in the system. |
+| f | Business Development reads every other department's records read-only [BD §1] and never edits them. |
+
+**Plan answers (Q1–Q38) — «مؤقت حتى اعتماد المالك»:**
+
+| Q | Decision («مؤقت حتى اعتماد المالك») |
+|---|---|
+| Q1 | The pieces BD shares with Governance stay in Governance's module and take the reader or editor as a parameter (ports P1–P5 of `docs/BD_PLAN.md` §4); Governance's behaviour stays as approved. |
+| Q2 | BD reads only what [BD §2] lists, through a reviewed map of each department's resources (`BD_READ_MAP`); a resource off the map is not shown. |
+| Q3 | «الرواتب» hidden (answer c) means every pay column (salary, basic, allowance, deduction, net, payslip, overtime pay, advance, settlement) and every payroll resource, by column and by resource. |
+| Q4 | «أداء الموظفين»: appraisal ratings and completion, tasks on time and attendance-compliance counts; no appraiser's free-text notes and no disciplinary records. |
+| Q5 | «الاحتياجات الوظيفية»: HR's job requisitions and training needs per department; applicants' data hidden. |
+| Q6 | Customers: organisation name, type, region, city, classification, status; never a contact person's phone, email, national ID or address; individuals by name only. |
+| Q7 | Marketing's «العملاء المحتملون» are the CRM leads that came from Marketing (no contact data); Sustainability's «الفعاليات» are its calendar events and volunteering opportunities. |
+| Q8 | «الأخطاء التشغيلية» (no such record exists): visits «لم تتم», Operations requests late past their schedule, rejected requests, and Customer Service transfers to Operations of type complaint, per period. |
+| Q9 | Every BD member creates and edits targets in the one store, with a reason from version 2; the cell rule prevents a second record. |
+| Q10 | A target change is told to Governance and BD except the editor (port P1 to Governance's rule). |
+| Q11 | «الفجوة المالية» for money; «الفجوة» in the measure's unit for any other measure. |
+| Q12 | «المحقق»: Finance's approved revenue before VAT for revenue, the owning module's figure for every other measure; never typed. |
+| Q13 | A development project has one concerned department; its responsible is an active employee of that department or of BD; a BD member follows it. |
+| Q14 | Project budget (golden rule 5): BD types only a planned budget, labelled «الميزانية المخططة»; «التكلفة المعتمدة» and the spending are Finance's figures on the FIN §3 requests linked to the project (`projectRef` type `bd_project`, read with `spentFacts`); replaced by Finance's budget line when Finance has budgets. |
+| Q15 | «نسبة الإنجاز» is computed from the project's stage tasks (done ÷ all, not cancelled); a typed figure with a reason only while the project has no tasks (IT's precedent, §32). |
+| Q16 | «حالة المشروع»: «متعثر» comes from a recorded obstacle and returns to «جارٍ» when it is resolved; «مكتمل» needs every stage done and the BD manager's approval; lateness is a computed flag, not a state. |
+| Q17 | Every BD task (project stages and assignments) is a platform task with its BD source and the core review step; a BD member may assign any active employee of the concerned department (port P6). |
+| Q18 | Reminders are the platform's (before due and on overdue) plus Governance's late-work alert; no second reminder job. |
+| Q19 | «الإشعارات»: Governance's notice machinery with a sender department (port P5) — one store, BD's own numbers (`BDN`) and register, read state from each recipient's notification, a «تعميم» published in News under «تطوير الأعمال». |
+| Q20 | An operating plan holds a header (year, scope, title, summary, document, approval) and activities (department, responsible, dates, weight, linked target cells and project, state); [BD §6] «نسبة تنفيذ الخطة التشغيلية» is computed from them. |
+| Q21 | The BD manager approves plans, development opportunities, recommendations and a project's completion; the executive reads. |
+| Q22 | «الفرص والشراكات»: BD studies a growth opportunity and, once its manager approves pursuing it, hands it to Sales as a CRM lead or to Sustainability as a partnership prospect through their services (port P8), keeping a link and showing the owner's state read-only; never a second copy. |
+| Q23 | Development opportunities: kind (تحسين إجراء / ابتكار / خدمة جديدة — a list in settings), department, source, expected benefit, measured durations before and after, saving estimate with Finance's confirmation, states مقترحة / قيد الدراسة / معتمدة / قيد التنفيذ / منفذة / مرفوضة / ملغاة. |
+| Q24 | Risks and challenges: kind (خطر / تحدٍ / معوق), likelihood and impact منخفض / متوسط / مرتفع (a list in settings), owner, treatment, deadline, states مرصود / قيد المعالجة / تمت المعالجة / مغلق دون معالجة; no score threshold shipped. |
+| Q25 | Recommendations: proposed by BD, approved by the BD manager («المعتمدة»), followed by tasks to the concerned department, «منفذة» when BD accepts the last task, «غير منفذة» with a reason. |
+| Q26 | The archive is one register of BD's documents (versions in `core/documents`) and every BD record's attachments; no file is copied. |
+| Q27 | A smart alert reads the closed month (a quarter or a year only for rules on such targets). |
+| Q28 | A smart alert tells BD's staff and manager; the concerned department's manager is told only through Governance's low-performance alert. |
+| Q29 | «ارتفاع التكاليف أو انخفاض الربحية»: approved expenses vs the same period before, and the margin (approved revenue − approved expenses) ÷ approved revenue. |
+| Q30 | «انخفاض معدل تحويل العملاء»: CRM leads converted to customers ÷ leads received in the period (Marketing-sourced); the threshold is the store's target on that measure, else an empty setting. |
+| Q31 | Savings (golden rule 5): BD records them on a development opportunity and Finance confirms (a thin Finance stage, port P9); only confirmed savings count in [BD §6]. |
+| Q32 | «انخفاض مؤشرات الإنتاجية»: platform tasks completed on time and HR's attendance compliance per department. |
+| Q33 | «ارتفاع تكلفة التوريد»: Finance-approved supplier invoices of Procurement orders vs the same period before. |
+| Q34 | «الإيرادات الناتجة عن الفرص الجديدة»: Finance's approved revenue of customers that came from BD's hand-overs; the window after conversion is an owner value (`bd.kpi.newRevenueMonths`, empty = no window). |
+| Q35 | «نسبة تحسن أداء الإدارات»: the change in the average achievement % of all departments' targets vs the same period a year before. |
+| Q36 | The executive reads BD's dashboard, registers, KPIs and alerts and writes nothing; it sees no legal request (§33 d). |
+| Q37 | Numbers: `BDP` projects, `BOP` plans, `BDI` development opportunities, `BDR` risks and challenges, `BDG` growth opportunities, `BDC` recommendations, `BDD` documents, `BDN` BD's notices. |
+| Q38 | BD's settings are edited by the BD manager from «إعدادات تطوير الأعمال»; the admin settings page refuses the group. |
+
+**Owner values — empty until the owner gives them** (nothing is flagged or alerted on an empty rule): the [BD §5] thresholds (`bd.alert.costRiseBp`, `bd.alert.marginMinBp`, `bd.alert.opsErrorsMax`, `bd.alert.conversionMinBp`, `bd.alert.onTimeMinBp`, `bd.alert.attendanceMaxBp`, `bd.alert.initiativeGraceDays`, `bd.alert.complaintsRiseBp`, `bd.alert.supplyCostRiseBp`); the targets of BD's nine [BD §6] KPIs; the new-revenue window `bd.kpi.newRevenueMonths`; every target value in the store. The Sales revenue alert and the IT project alert use the target's own bound and the project's own date (Governance's alerts), so they add no value of their own.
+
+To be built on stacked branches `bd-b1` → `bd-b6` in the worktree `erp-1-bd` after Governance is merged; not merged into `main` until the owner walks it and approves.
