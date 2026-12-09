@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { assignShards, weigh } from './durationSequencer';
+import { FILE_OVERHEAD_S, assignShards, weigh } from './durationSequencer';
 
 /** CI shard balance (docs/DEPLOY.md "CI"): every file in exactly one shard, heavy files spread, same answer every time. */
 describe('duration-weighted shards', () => {
@@ -30,14 +30,23 @@ describe('duration-weighted shards', () => {
   });
 
   it('a file without a measured duration weighs the median; with no durations at all every file weighs the same', () => {
-    expect(weigh(['x', 'y', 'z', 'new'], { x: 10, y: 20, z: 30 }).find((f) => f.path === 'new')!.weight).toBe(20);
-    expect(new Set(weigh(['x', 'y'], {}).map((f) => f.weight))).toEqual(new Set([1]));
+    expect(
+      weigh(['x', 'y', 'z', 'new'], { x: 10, y: 20, z: 30 }, 0).find((f) => f.path === 'new')!.weight,
+    ).toBe(20);
+    expect(new Set(weigh(['x', 'y'], {}).map((f) => f.weight)).size).toBe(1);
+  });
+
+  it('every file also costs the fixed per-file overhead the reporter does not count', () => {
+    expect(weigh(['x'], { x: 10 })[0]!.weight).toBe(10 + FILE_OVERHEAD_S);
   });
 
   it('vitest uses it, and the durations file is plain seconds per file', () => {
     const root = fileURLToPath(new URL('../../', import.meta.url));
     expect(readFileSync(root + 'vitest.config.ts', 'utf8')).toContain('sequencer: DurationSequencer');
-    const durations = JSON.parse(readFileSync(root + 'test-durations.json', 'utf8')) as Record<string, unknown>;
+    const durations = JSON.parse(readFileSync(root + 'test-durations.json', 'utf8')) as Record<
+      string,
+      unknown
+    >;
     for (const [file, seconds] of Object.entries(durations)) {
       expect(file).toMatch(/^src\/.+\.test\.ts$/);
       expect(typeof seconds).toBe('number');

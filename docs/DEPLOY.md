@@ -17,7 +17,8 @@ from a workflow or a laptop. Hosting choices and the open items are in **DECISIO
 Until 2026-12-09 `check` was one job of ~30 minutes (the tests alone 28:29 on 8ea2e98); split as above it takes ~10.
 The shards are cut by **measured duration**, not by vitest's hash-and-count split (which gave one shard 8.5–12 minutes
 and another 4.3): `apps/api/src/test/durationSequencer.ts` reads `apps/api/test-durations.json` (seconds per test
-file; a new file weighs the median) and puts the heaviest files first into the lightest shard. Each shard publishes
+file, plus ~4 s of setup per file that the reporter does not count; a new file weighs the median) and puts the
+heaviest files first into the lightest shard. Each shard publishes
 its per-file durations as a notice; when the shards drift apart, refresh the file from a green run with
 `node scripts/test-durations.mjs --from-run <run id>` and commit it. When a shard nears its 25-minute timeout, add a
 shard: the matrix list, the job name and the `--shard` total in `ci.yml` change together. The job log needs admin
