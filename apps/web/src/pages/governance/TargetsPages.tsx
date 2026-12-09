@@ -35,6 +35,7 @@ interface TargetRow {
   periodAr: string;
   departmentNameAr: string;
   siteNameAr: string;
+  scopeAr: string | null;
   classification: { kindAr: string; labelAr: string } | null;
   measure: string;
   measureAr: string;
@@ -192,6 +193,7 @@ export function GovTargetsPage() {
                 <Td className="min-w-40">
                   {r.measureAr}
                   {r.classification && <span className="block text-xs text-slate-500">{`${r.classification.kindAr}: ${r.classification.labelAr}`}</span>}
+                  {r.scopeAr && <span className="block text-xs text-slate-500">{r.scopeAr}</span>}
                 </Td>
                 <Td>{r.periodAr}</Td>
                 <Td>{r.departmentNameAr}</Td>
@@ -427,7 +429,7 @@ export function GovTargetPage() {
   const r = q.data;
   return (
     <div className="space-y-4">
-      <PageHeader title={r.measureAr} subtitle={`${r.departmentNameAr} · ${r.periodAr} · ${r.siteNameAr}`} actions={<Badge tone={STATUS_TONE[r.status] ?? 'slate'}>{r.statusAr}</Badge>} />
+      <PageHeader title={r.measureAr} subtitle={[r.departmentNameAr, r.periodAr, r.siteNameAr, r.scopeAr].filter(Boolean).join(' · ')} actions={<Badge tone={STATUS_TONE[r.status] ?? 'slate'}>{r.statusAr}</Badge>} />
       <Card title={<GovNumber value={r.number} />}>
         <dl className="grid gap-3 text-sm sm:grid-cols-3">
           <div>
@@ -462,6 +464,12 @@ export function GovTargetPage() {
             <div>
               <dt className="text-slate-500">{t('gov.targets.classificationKind')}</dt>
               <dd>{`${r.classification.kindAr}: ${r.classification.labelAr}`}</dd>
+            </div>
+          )}
+          {r.scopeAr && (
+            <div>
+              <dt className="text-slate-500">{t('gov.targets.scope')}</dt>
+              <dd>{r.scopeAr}</dd>
             </div>
           )}
           <div className="sm:col-span-3">

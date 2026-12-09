@@ -258,6 +258,20 @@ function achievedFrom(
   return total;
 }
 
+/**
+ * The actual of one Sales target cell for a month, computed exactly as «المستهدفات» of Sales computes it (Finance's
+ * invoices before VAT, or kilograms, by rep / service / material) — Governance reads the same record and must show the same
+ * figure [GOV §1.5; answer a; SAL §11.1]. Read over every Sales invoice: the caller already reads the whole association.
+ */
+export async function salesCellActual(
+  req: AuthedRequest,
+  cell: { period: string; scope: string; userId?: string; dimension?: string | null; dimensionKey?: string | null; metric?: string | null },
+): Promise<number> {
+  const days = periodDays(cell.period);
+  const facts = await invoiceFacts(req, { scope: 'all', departmentIds: [] }, { issuedFrom: days.from, issuedTo: days.to });
+  return achievedFrom(facts, cell);
+}
+
 export async function listTargets(
   req: AuthedRequest,
   q: { period?: string; from?: string; to?: string; userId?: string },

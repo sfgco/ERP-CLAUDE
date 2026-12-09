@@ -11,6 +11,7 @@ import { PrcTarget } from '../procurement/kpi.model';
 import { ItTarget } from '../it/security.model';
 import { MktTarget } from '../marketing/model';
 import { SusTarget } from '../sustainability/model';
+import { Invoice } from '../finance/invoices.model';
 
 /**
  * Governance g6 [GOV §1.4, §1.5; answer a; DECISIONS §34 Q16]: the six modules keep their target screens, but every
@@ -291,5 +292,51 @@ describe('GOV g6 — one target store for the six modules [GOV §1.4, §1.5; ans
     }
     expect(await Target.countDocuments()).toBe(0);
     expect(await oldRows()).toBe(0);
+  });
+
+  it('a module\'s own cell shows the module\'s actual in Governance as well: a Sales rep\'s revenue, a Marketing KPI (self-check)', async () => {
+    const fx = await setup();
+    // Sales: this month's invoices of reem's customers (500,000) and of majed's (900,000), before VAT.
+    const at = new Date();
+    for (const [owner, subtotal] of [[fx.u.reem._id, 300_000], [fx.u.reem._id, 200_000], [fx.u.majed._id, 900_000]] as const) {
+      await Invoice.collection.insertOne({ source: 'other', status: 'issued', docType: 'invoice', issueDateTime: at, subtotalHalalas: subtotal, vatTotalHalalas: Math.round(subtotal * 0.15), totalHalalas: Math.round(subtotal * 1.15), remainingHalalas: 0, collectedHalalas: 0, serviceType: 'sortingContract', salesOwnerUserId: owner, salesDepartmentId: fx.dept.sales._id, deletedAt: null, payments: [], lines: [] });
+    }
+    const set = await api(fx.mt.sales).post('/sales/management/targets', { period: month, scope: 'user', userId: String(fx.u.reem._id), metric: 'revenue', value: 1_000_000 });
+    expect(written(set.status), JSON.stringify(set.body)).toBe(true);
+    const own = ((await api(fx.mt.sales).get(`/sales/management/targets?period=${month}`)).body.items as (Row & { achieved: number | null })[]).find((i) => i.scope === 'user');
+    const rec = await Target.findOne({ measure: 'sales.revenue', period: month, 'scope.userId': { $in: [String(fx.u.reem._id), fx.u.reem._id] } }).lean();
+    expect(rec, 'one record in the store').toBeTruthy();
+    const gov = await api(fx.t.ziad).get(`/governance/targets/${rec!._id}`);
+    expect(gov.status, JSON.stringify(gov.body)).toBe(200);
+    expect(gov.body.actual).toBe(500_000);
+    // Governance names whose cell it is: the rep, not «كل الإدارة» (self-check).
+    expect(gov.body.scopeAr).toBe('المندوب: ريم');
+    const listed = ((await api(fx.t.ziad).get('/governance/targets')).body.items as { _id: string; scopeAr: string | null }[]).find((i) => i._id === String(rec!._id));
+    expect(listed?.scopeAr).toBe('المندوب: ريم');
+    expect(gov.body.actualNoteAr).toBeNull();
+    expect(own?.achieved, 'Sales shows its own achievement').toBe(500_000);
+    // Marketing: the department's «عدد المنشورات» — the same figure as Marketing's own card, not «لا يوجد مصدر».
+    const mset = await api(fx.mt.marketing).post('/marketing/targets', { metricCode: 'posts', period: month, scope: 'department', value: 20 });
+    expect(written(mset.status), JSON.stringify(mset.body)).toBe(true);
+    const card = ((await api(fx.mt.marketing).get(`/marketing/kpi?period=${month}`)).body.kpis as { code: string; actual: number | null }[]).find((k) => k.code === 'posts');
+    const mrec = await Target.findOne({ measure: 'mkt.posts', period: month }).lean();
+    const mgov = await api(fx.t.ziad).get(`/governance/targets/${mrec!._id}`);
+    expect(mgov.status, JSON.stringify(mgov.body)).toBe(200);
+    expect(card, 'Marketing shows the card').toBeTruthy();
+    expect(mgov.body.actual).toBe(card!.actual);
+    expect(mgov.body.actualNoteAr).toBeNull();
+    expect(mgov.body.scopeAr, 'a department-wide Marketing cell names no rep, campaign or platform').toBeNull();
+    // An analysis metric that is not one of Marketing's KPIs («عدد المشاهدات»): Governance shows Marketing's Arabic name and
+    // Marketing's figure, never the code «mkt.views» or «لا يوجد مصدر».
+    const vset = await api(fx.mt.marketing).post('/marketing/targets', { metricCode: 'views', period: month, scope: 'department', value: 5000 });
+    expect(written(vset.status), JSON.stringify(vset.body)).toBe(true);
+    const vrec = await Target.findOne({ measure: 'mkt.views', period: month }).lean();
+    const vgov = await api(fx.t.ziad).get(`/governance/targets/${vrec!._id}`);
+    expect(vgov.status, JSON.stringify(vgov.body)).toBe(200);
+    expect(vgov.body.measureAr).toBe('عدد المشاهدات');
+    expect(vgov.body.status).not.toBe('no_source');
+    expect(vgov.body.actualNoteAr).toBeNull();
+    const vlisted = ((await api(fx.t.ziad).get('/governance/targets')).body.items as { _id: string; measureAr: string }[]).find((i) => i._id === String(vrec!._id));
+    expect(vlisted?.measureAr).toBe('عدد المشاهدات');
   });
 });

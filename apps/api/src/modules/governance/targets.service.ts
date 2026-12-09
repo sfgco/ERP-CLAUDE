@@ -21,6 +21,8 @@ import { notify } from '../../core/notifications/service';
 import { getSetting } from '../../core/settings/service';
 import { departmentManagerUserIds } from '../../core/tasks/jobs';
 import { Department, Site } from '../../core/org/model';
+import { User } from '../../core/auth/model';
+import { campaignNames, metricNames } from '../marketing/analysis.service';
 import { Target, type TargetDoc } from '../../core/targets/model';
 import { changeTarget, createTarget, missingBound, targetPeriodBounds, targetStatus, targetVersions } from '../../core/targets/service';
 import { OID, departmentNames, governanceUserIds, govReach, requireMember, type GovReach } from './access';
@@ -71,7 +73,35 @@ async function siteNames(ids: unknown[]) {
   return new Map(rows.map((s) => [String(s._id), (s as { nameAr?: string }).nameAr ?? '']));
 }
 
-async function rowOf(req: AuthedRequest, t: TargetDoc, depts: Map<string, string>, sites: Map<string, string>, now = new Date()) {
+type Names = { sites: Map<string, string>; users: Map<string, string>; campaigns: Map<string, string>; metrics: Map<string, string> };
+/** A Marketing analysis metric that is not one of Marketing's KPIs is not in the registry: Marketing names it. */
+const unregisteredMkt = (code: string) => code.startsWith('mkt.') && !measureOf(code);
+function measureNameAr(code: string, names: Pick<Names, 'metrics'>): string {
+  return measureOf(code)?.nameAr ?? names.metrics.get(code.slice(4)) ?? code;
+}
+
+/** The rep, campaign and platform of a module's own cell (g6) — or the department-wide cell carries none of them. */
+async function scopeNames(all: TargetDoc[]): Promise<Names> {
+  const userIds = [...new Set(all.map((t) => t.scope?.userId).filter(Boolean).map(String))];
+  const [sites, users, campaigns, metrics] = await Promise.all([
+    siteNames(all.map((t) => t.siteId)),
+    userIds.length ? User.find({ _id: { $in: userIds } }).select('displayNameAr').lean() : Promise.resolve([]),
+    campaignNames(all.map((t) => t.scope?.campaignId).filter(Boolean).map(String)),
+    all.some((t) => unregisteredMkt(t.measure)) ? metricNames() : Promise.resolve(new Map<string, string>()),
+  ]);
+  return { sites, users: new Map(users.map((u) => [String(u._id), (u as { displayNameAr?: string }).displayNameAr ?? ''])), campaigns, metrics };
+}
+function scopeAr(t: TargetDoc, names: Names): string | null {
+  const parts = [
+    t.scope?.userId ? `المندوب: ${names.users.get(String(t.scope.userId)) || 'موظف غير معروف'}` : null,
+    t.scope?.campaignId ? `الحملة: ${names.campaigns.get(String(t.scope.campaignId)) || 'حملة غير معروفة'}` : null,
+    t.scope?.platform ? `المنصة: ${t.scope.platform}` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
+}
+
+async function rowOf(req: AuthedRequest, t: TargetDoc, depts: Map<string, string>, names: Names, now = new Date()) {
+  const sites = names.sites;
   const m = measureOf(t.measure);
   const read = await actualOf(req, t as never, now);
   const computed = read.source === 'none' ? { status: 'no_source' as TargetStatus, achievementBp: null, gap: null } : targetStatus(read.actual, t.minValue ?? null, t.maxValue ?? null, t.direction as 'higher' | 'lower');
@@ -93,9 +123,10 @@ async function rowOf(req: AuthedRequest, t: TargetDoc, depts: Map<string, string
     departmentNameAr: depts.get(String(t.departmentId)) ?? DEPARTMENT_NAMES_AR[t.departmentCode as keyof typeof DEPARTMENT_NAMES_AR] ?? t.departmentCode,
     siteId: t.siteId ? String(t.siteId) : null,
     siteNameAr: t.siteId ? (sites.get(String(t.siteId)) ?? '') : 'كل الجمعية',
+    scopeAr: scopeAr(t, names),
     classification: t.classification?.kind ? { kind: t.classification.kind, kindAr: TARGET_CLASSIFICATION_AR[t.classification.kind as TargetClassificationKind], ref: t.classification.ref, labelAr: t.classification.labelAr } : null,
     measure: t.measure,
-    measureAr: m?.nameAr ?? t.measure,
+    measureAr: measureNameAr(t.measure, names),
     unit: t.unit,
     direction: t.direction,
     minValue: t.minValue ?? null,
@@ -199,7 +230,7 @@ export async function changeGovTarget(req: AuthedRequest, id: string, input: Tar
     await notify({
       userIds: [...told],
       type: 'target.changed',
-      bodyAr: `${t.number} — ${measureOf(t.measure)?.nameAr ?? t.measure} — ${targetPeriodAr(t.period)} — ${r.nameAr} (${TARGET_EDITOR_ROLE_AR[role]}): ${input.reason}`,
+      bodyAr: `${t.number} — ${measureNameAr(t.measure, await scopeNames([t as TargetDoc]))} — ${targetPeriodAr(t.period)} — ${r.nameAr} (${TARGET_EDITOR_ROLE_AR[role]}): ${input.reason}`,
       link: `/governance/targets/${id}`,
       data: { targetId: id, version: out.after.version },
     });
@@ -220,9 +251,9 @@ export async function listGovTargets(req: AuthedRequest, q: TargetListQuery) {
   if (q.measure) filter.measure = q.measure;
   const all = (await Target.find(filter).sort({ year: -1, period: -1, number: -1 }).limit(1000).lean()) as unknown as TargetDoc[];
   const depts = await departmentNames(all.map((t) => t.departmentId));
-  const sites = await siteNames(all.map((t) => t.siteId));
+  const names = await scopeNames(all);
   // The status is computed, so a status filter reads every row of the other filters first (at most 1000).
-  const rows = await Promise.all(all.map((t) => rowOf(req, t, depts, sites)));
+  const rows = await Promise.all(all.map((t) => rowOf(req, t, depts, names)));
   const kept = q.status ? rows.filter((x) => x.status === q.status) : rows;
   const counts = Object.fromEntries((['below', 'achieved', 'exceeded', 'no_source', 'no_data'] as TargetStatus[]).map((s) => [s, rows.filter((x) => x.status === s).length]));
   return { items: kept.slice((q.page - 1) * q.limit, q.page * q.limit), total: kept.length, page: q.page, limit: q.limit, counts, canCreate: r.member };
@@ -231,10 +262,10 @@ export async function listGovTargets(req: AuthedRequest, q: TargetListQuery) {
 export async function getGovTarget(req: AuthedRequest, id: string) {
   const { t, r } = await loadVisible(req, id);
   const depts = await departmentNames([t.departmentId]);
-  const sites = await siteNames([t.siteId]);
+  const names = await scopeNames([t]);
   const versions = await targetVersions(id);
   return {
-    ...(await rowOf(req, t, depts, sites)),
+    ...(await rowOf(req, t, depts, names)),
     canEdit: r.member || r.managedDepartmentIds.includes(String(t.departmentId)),
     versions: versions.map((v) => ({
       version: v.version,
@@ -280,10 +311,12 @@ export async function runLowPerformance(now = new Date()): Promise<{ alerted: nu
     const claimed = await Target.updateOne({ _id: t._id, lowAlertedAt: null, version: t.version }, { $set: { lowAlertedAt: now } });
     if (claimed.modifiedCount !== 1) continue;
     const managers = t.departmentId ? await departmentManagerUserIds(String(t.departmentId)) : [];
+    const names = await scopeNames([t as TargetDoc]);
+    const cell = scopeAr(t as TargetDoc, names);
     await notify({
       userIds: [...new Set([...governance, ...managers])],
       type: 'gov.target.low',
-      bodyAr: `${t.number} — ${measureOf(t.measure)?.nameAr ?? t.measure} — ${targetPeriodAr(t.period)}${ended ? '' : ' (أثناء الفترة)'}`,
+      bodyAr: `${t.number} — ${measureNameAr(t.measure, names)}${cell ? ` (${cell})` : ''} — ${targetPeriodAr(t.period)}${ended ? '' : ' (أثناء الفترة)'}`,
       link: `/governance/targets/${t._id}`,
       data: { targetId: String(t._id) },
     });

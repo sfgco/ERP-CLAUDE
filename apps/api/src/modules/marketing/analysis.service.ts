@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { ClientSession } from 'mongoose';
+import { Types, type ClientSession } from 'mongoose';
 import {
   MKT_BUILTIN_METRICS,
   MKT_KPI_CODE,
@@ -369,6 +369,33 @@ export async function buildCards(codes: string[], period: string, scope: Scope, 
   }
   return out;
 }
+/**
+ * The actual of one Marketing target cell for a month — the same figure Marketing's card shows for that metric, project,
+ * campaign and platform — for Governance, which reads the same record [GOV §1.5; answer a; MKT §12.2]. `null` when Marketing
+ * itself shows «لا توجد بيانات».
+ */
+export async function marketingCellActual(
+  cell: { period: string; metricCode: string; projectId?: string | null; campaignId?: string | null; platform?: string | null },
+  now = new Date(),
+): Promise<number | null> {
+  const scope: Scope = { projectIds: cell.projectId ? [cell.projectId] : null, campaignId: cell.campaignId ?? undefined, platform: cell.platform ?? undefined };
+  const [card] = await buildCards([cell.metricCode], cell.period, scope, now);
+  return card ? card.actual : null;
+}
+
+/** Every Marketing metric's Arabic name by code (inactive ones too), for a module showing a Marketing target cell. */
+export async function metricNames(): Promise<Map<string, string>> {
+  return new Map((await metrics(true)).map((m) => [m.code, m.nameAr]));
+}
+
+/** Campaign names by id, for a module showing a Marketing target cell (Governance — GOV §1.4; answer a). */
+export async function campaignNames(ids: string[]): Promise<Map<string, string>> {
+  const uniq = [...new Set(ids.filter((id) => Types.ObjectId.isValid(id)))];
+  if (!uniq.length) return new Map();
+  const rows = await MktCampaign.find({ _id: { $in: uniq } }).select('nameAr').lean();
+  return new Map(rows.map((c) => [String(c._id), (c as { nameAr?: string }).nameAr ?? '']));
+}
+
 /** «عدد المشاهدات والتفاعلات» [MKT §13]: interactions = likes + comments + shares + saves (the numerator of «معدل التفاعل»). */
 const INTERACTIONS: Metric = { code: 'interactions', nameAr: 'عدد التفاعلات', unit: 'count', direction: 'higher', kind: 'builtin', formula: { numerators: ['likes', 'comments', 'shares', 'saves'], denominator: '1' } };
 
