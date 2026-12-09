@@ -35,23 +35,45 @@ export function setUnauthorizedHandler(fn: (() => void) | undefined): void {
   onUnauthorized = fn;
 }
 
+/**
+ * Answers that mean the request was turned away before the API ran it: 503 is API Gateway's answer when Lambda is
+ * throttled at the account's concurrency limit (staging, 2026-12-08), 429 a rate limit. Only GET is retried on them —
+ * a write is never sent twice.
+ */
+const RETRYABLE_STATUS = new Set([429, 503]);
+export const GET_RETRIES = 3;
+
+/** Jittered backoff before retry 1 (200–400 ms), 2 and 3 (400–800 ms), so a refused burst does not return in step. */
+export function retryDelayMs(retry: number, random: () => number = Math.random): number {
+  const base = Math.min(400, 200 * 2 ** (retry - 1));
+  return Math.round(base + random() * base);
+}
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 /** Cookie-based session (httpOnly). All calls go through the Vite proxy in dev. */
 export async function api<T = unknown>(path: string, opts: Options = {}): Promise<T> {
   const { body, raw, headers, background, ...rest } = opts;
+  const retries = (rest.method ?? 'GET').toUpperCase() === 'GET' ? GET_RETRIES : 0;
   let res: Response;
-  try {
-    res = await fetch(`/api/v1${path}`, {
-      credentials: 'include',
-      ...rest,
-      headers: {
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(background ? { [BACKGROUND_HEADER]: '1' } : {}),
-        ...(headers ?? {}),
-      },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
-  } catch {
-    throw new ApiError(0, 'network', '');
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await fetch(`/api/v1${path}`, {
+        credentials: 'include',
+        ...rest,
+        headers: {
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...(background ? { [BACKGROUND_HEADER]: '1' } : {}),
+          ...(headers ?? {}),
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      });
+    } catch {
+      throw new ApiError(0, 'network', '');
+    }
+    if (attempt >= retries || !RETRYABLE_STATUS.has(res.status)) break;
+    void res.body?.cancel().catch(() => undefined);
+    await wait(retryDelayMs(attempt + 1));
   }
   if (res.status === 204) return undefined as T;
   if (raw && res.ok) return res as unknown as T;

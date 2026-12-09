@@ -5,13 +5,15 @@
 # (b) /api/v1/auth/me through CloudFront → 401 with OUR JSON error body (not API Gateway's {"message":"Forbidden"})
 # (c) the same call on the execute-api URL directly → 403 forbidden_origin
 # (d) after a login, the session carries your public IP → CloudFront-Viewer-Address arrives
+# (e) min(20, Lambda concurrency limit - 2) parallel requests (the dashboard's first load) → all 401 within 10 s
 set -uo pipefail
 CDN="${1:?distribution url}"; GW="${2:?execute-api url}"; EMAIL="${3:-}"
 fail=0
 check() { if [ "$1" = "$2" ]; then echo "PASS $3"; else echo "FAIL $3 (got: $1, want: $2)"; fail=1; fi; }
 
-code=$(curl -s -o /dev/null -w '%{http_code}' "${CDN}/api/health")
-check "$code" 200 "(a) GET ${CDN}/api/health"
+# Right after a deploy (a) is the first request the new code receives: its time is the cold start.
+out=$(curl -s -o /dev/null --max-time 35 -w '%{http_code} %{time_total}' "${CDN}/api/health")
+check "${out% *}" 200 "(a) GET ${CDN}/api/health — first request, ${out#* }s"
 
 body=$(curl -s -w '\n%{http_code}' "${CDN}/api/v1/auth/me")
 code=${body##*$'\n'}; json=${body%$'\n'*}
@@ -22,6 +24,27 @@ body=$(curl -s -w '\n%{http_code}' "${GW}/api/v1/auth/me")
 code=${body##*$'\n'}; json=${body%$'\n'*}
 check "$code" 403 "(c) GET /api/v1/auth/me on execute-api directly is 403"
 echo "$json" | grep -q 'forbidden_origin' && echo "PASS (c) code forbidden_origin" || { echo "FAIL (c) body: $json"; fail=1; }
+
+# (e) the dashboard's first burst. Lambda runs at most the account's concurrent-executions limit at once (a new account
+# starts at 10; above it API Gateway answers 503 at once), so the burst is min(20, limit - 2), leaving room for the
+# scheduled functions. Strict: every answer must be Express's 401 within 10 s — no 503, no slow cold start.
+LIMIT=$(aws lambda get-account-settings --query AccountLimit.ConcurrentExecutions --output text 2>/dev/null || true)
+if [[ "$LIMIT" =~ ^[0-9]+$ ]]; then N=$(( LIMIT - 2 < 20 ? LIMIT - 2 : 20 )); else LIMIT="unknown (no AWS credentials?)"; N=20; fi
+[ "$N" -ge 1 ] || N=1
+burst=$(mktemp)
+for _ in $(seq 1 "$N"); do
+  curl -s -o /dev/null --max-time 35 -w '%{http_code} %{time_total}\n' "${CDN}/api/v1/auth/me" >>"$burst" &
+done
+wait
+codes=$(cut -d' ' -f1 "$burst" | sort | uniq -c | awk '{printf "%s×%s ", $1, $2}')
+slowest=$(sort -k2 -n "$burst" | tail -1 | cut -d' ' -f2)
+bad=$(awk '$1 != 401 || $2 > 10' "$burst" | wc -l | tr -d ' ')
+if [ "$bad" = 0 ] && [ "$(wc -l <"$burst" | tr -d ' ')" = "$N" ]; then
+  echo "PASS (e) Lambda concurrency limit ${LIMIT} → ${N} parallel requests: ${codes}— slowest ${slowest}s"
+else
+  echo "FAIL (e) Lambda concurrency limit ${LIMIT} → ${N} parallel requests: ${codes}— slowest ${slowest}s (any non-401 or > 10 s fails)"; fail=1
+fi
+rm -f "$burst"
 
 if [ -n "$EMAIL" ]; then
   read -r -s -p "password for ${EMAIL}: " PASS; echo

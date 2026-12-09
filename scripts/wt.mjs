@@ -28,7 +28,8 @@ import { fileURLToPath } from 'node:url';
  * (5173, 5174, …), which the owner's other local Vite projects occupy (owner decision 2026-11-25). API 5000 is skipped:
  * macOS AirPlay Receiver listens on it, so Legal takes 5100 (owner prompt 2026-12-07). Governance takes API 5400 and web
  * 5310: API 5200 and 5300 are already web ports (main's and Legal's), so the API goes to the next free hundred (owner
- * prompt 2026-12-08).
+ * prompt 2026-12-08). Business Development takes API 5500 and web 5320, the next free pair after Governance's (owner
+ * prompt 2026-12-09).
  */
 export const DEPARTMENTS = {
   main: { api: 4000, web: 5200, db: 'eayni_main', nameAr: 'الفرع الرئيسي', owns: [] },
@@ -85,6 +86,16 @@ export const DEPARTMENTS = {
     db: 'eayni_governance',
     nameAr: 'الحوكمة والرقابة',
     owns: ['apps/api/src/modules/governance/', 'apps/api/src/seedGovernance.ts', 'apps/api/src/test/govFixtures.ts', 'apps/web/src/pages/governance/', 'packages/shared/src/schemas/governance', 'docs/GOV', 'docs/prompts/governance.md'],
+  },
+  // API 5500 and web 5320: the next free pair after Governance's — every hundred from 4000 to 5400 is taken or skipped
+  // (5000 AirPlay, 5200 and 5300 web ports) and 5310 is Governance's web port (owner prompt 2026-12-09).
+  // Code bd = branch prefix bd- (bd-b1, bd-b2, …); the org-chart department it serves is `business_development`.
+  bd: {
+    api: 5500,
+    web: 5320,
+    db: 'eayni_bd',
+    nameAr: 'تطوير الأعمال',
+    owns: ['apps/api/src/modules/bd/', 'apps/api/src/seedBd.ts', 'apps/api/src/test/bdFixtures.ts', 'apps/web/src/pages/bd/', 'packages/shared/src/schemas/bd', 'docs/BD', 'docs/prompts/business-development.md'],
   },
 };
 

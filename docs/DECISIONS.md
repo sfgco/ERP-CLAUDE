@@ -25,6 +25,65 @@ Last updated: 2026-12-02 (Finance phase 1 plan approved — §29; Operations O1�
 | 11 | PDF renderer function (headless Chromium in its own Lambda) | certificates, letters, PDF exports — HTML output works meanwhile [HR §3.5, EP §14.3] |
 | 12 | Serverless Framework v4 license/account for `pnpm dlx serverless deploy` | deploy pipeline |
 
+**Status 2026-12-07 — staging hosting (owner: «ارفع انت وشف الافضل طريقه», then «ابي كل شي من حسابي انا» and
+«ستوكهولم مجاناً»; these stay «مؤقت حتى اعتماد المالك»; branch `infra-deploy` carries Ahmed Khaled's `deploy-aws` work of
+2026-11-19 forward on current `main` with pnpm — `deploy-aws` itself stays untouched):**
+- **Item 1 — account:** the owner's own AWS account, not the account used on `deploy-aws`. It is on the AWS **Free
+  plan** (new sign-up experience): one Region per project, `eu-north-1` (Stockholm); the plan ends after six months or
+  when its credits run out. Its identifiers are not written in this public repository.
+- **Item 1 — region and data residency:** staging runs in `eu-north-1` with demo data only. Bahrain or the AWS Region
+  in Saudi Arabia (announced for December 2026) needs a Paid plan with advanced features activated — irreversible,
+  removes spend limits — so it is decided by the owner before production data goes anywhere.
+- **Item 2 — database:** MongoDB Atlas free cluster `eayni-staging` (M0, AWS `eu-north-1`) in project `eayni-staging`
+  of the owner's Atlas organization; user `eayni-app`; IP access list `0.0.0.0/0` because Lambda has no fixed address
+  (staging only). The connection string reaches SSM through the GitHub secret `STAGING_MONGODB_URI`.
+- **Item 10 — secrets:** `app-secret` and `origin-secret` are generated inside SSM by `scripts/ensure-secrets.sh`;
+  nobody copies them. GitHub holds no AWS keys: the `deploy-staging` job in `ci.yml` assumes the role
+  `eayni-github-deploy-staging` (stack `eayni-github-deploy`, from `infra/aws/github-deploy-role.yml`) with GitHub's
+  OIDC token, only for pushes to `main` and `infra-deploy`.
+- **Item 12 — Serverless:** the owner's org `saudjq12`, app `eayni-backend`, service `eayni-system`; access key in the
+  secret `SERVERLESS_ACCESS_KEY`. Still open: item 3 — staging uses the CloudFront domain (a host under `eayni.info`
+  needs DNS and a certificate this account cannot hold on the Free plan); item 4 — SES.
+- The older repository secrets and variables (`AWS_ACCESS_KEY_ID`, `MONGODB_URI`, `SES_FROM`, …) belong to the
+  `deploy-aws` setup; the new job does not read them.
+
+**Status 2026-12-08 — staging only (owner):**
+- **Second factor on staging:** the owner emptied the setting «الأدوار التي يُلزم فيها التحقق الثنائي»
+  (`auth.mfaRequiredRoles`) on **staging only**. The code default is unchanged (`system_admin`, `hr_officer`, `hr_manager`, `finance_staff`,
+  `finance_manager` — §2 below), so a fresh database and production still require it. Restore the list on staging
+  before any real person or real data uses it.
+- **Secrets rotated:** the staging secrets were rotated on 2026-12-08 (the values live only in SSM and GitHub; none is
+  written here).
+- **GitHub OIDC subject:** GitHub's token for this repository names it in the ID form
+  `repo:<owner>@<owner-id>/<repo>@<repo-id>:ref:refs/heads/<branch>`, so the deploy role's `GitHubRepository`
+  parameter is given in that form (`docs/DEPLOY.md` "AWS setup"); the IDs are not written in this repository.
+- **Cold starts:** after every deploy or idle period the dashboard's first burst of ~20 parallel requests answered
+  503 (API Gateway's 29 s limit) because each new Lambda container ran the whole baseline (~25 s on Atlas M0 with ~20
+  containers at once). The baseline now keeps a marker in the database and a cold container reads it with one query;
+  a changed baseline is applied once, under a lock, by the `baseline` function the deploy invokes (or by one API
+  container) while the others serve (`docs/DEPLOY.md` "Baseline on cold start"). The baseline also upserts the
+  departments of `DEPARTMENT_CODES`, so a department registered after the first bootstrap (legal, governance, …)
+  appears on a deployed stage with the next deploy.
+
+**Status 2026-12-09 — staging (owner):**
+- **Lambda quota:** AWS approved the increase on 2026-12-09; the account's concurrent executions in `eu-north-1` are
+  now **1000** (were 10). Smoke check (e) therefore sends 20 parallel requests (`docs/DEPLOY.md` "Lambda concurrency").
+- **Free-tier guard:** the API function has a reserved concurrency of **50** (50 containers × 8 connections stay under
+  Atlas M0's 500; costs nothing — not provisioned concurrency). Above it the web client's GET retry applies.
+- **Cold starts, measured:** with the quota raised, (e) answered all 401 but the slowest took 19.2–19.5 s. The new
+  cold-start report showed the cause: Mongoose's autoCreate/autoIndex made every new container send `create` for its
+  207 models (then `createIndex` for 716 indexes) before its first query; under a 20-container burst on M0 the
+  baseline marker read finished at ~16 s. Not the cause: the Region (Atlas primary `EU_NORTH_1`, ~21 ms round trip),
+  connect (~0.7 s) or the bundle (~2.1 s Init Duration). **Changed:** deployed stages set `MONGO_INDEXES=deploy` —
+  containers connect without autoCreate/autoIndex and the post-deploy `baseline` function creates every collection
+  and index once per deploy; local dev and tests unchanged. No paid feature, no warmer. After (run 48268519079): the
+  marker read is done at 0.4 s, one command before the first answer, (e) slowest **3.1 s** (was 19.2 s) and passes.
+  Numbers in `docs/DEPLOY.md` "Cold starts".
+- **Found, not changed (HR's code):** the `PayrollRun` index `period_unique_live` uses `$ne` in a partial filter, which
+  MongoDB refuses, so the database has never enforced one live payroll run per period; autoIndex hid the error.
+- **CI:** the ~30-minute `check` job is split into `static` and four API test shards in parallel, cut by measured
+  duration (~10 minutes); `check` stays the one required status.
+
 ## 2. Login and identity [EP §3, HR §6]
 - **Username = work email.** The employee number is shown in the profile but is not a login identifier. [EP §3.2, EP §7]
 - **Email + password now.** SSO is not decided; the auth layer keeps an adapter seam so an SSO provider can be added without touching the rest.

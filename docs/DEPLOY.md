@@ -1,7 +1,78 @@
-# Deployment notes (written, not run — DECISIONS §1)
+# Deployment notes
 
-Nothing is deployed yet. This file records how the stack in `serverless.yml` is meant to run once the
-owner clears **DECISIONS §1 "Pending before staging"**. Never deploy to `prod` from a laptop.
+The stack in `serverless.yml` (service `eayni-system`, Serverless Framework v4, org `saudjq12`) is deployed to **staging**
+by the `deploy-staging` job of `.github/workflows/ci.yml` after the `check` job passes on a push to `main` (or to
+`infra-deploy`, the branch that prepared the first deploy), or by hand with the same script. Never deploy to `prod`
+from a workflow or a laptop. Hosting choices and the open items are in **DECISIONS §1** (status 2026-12-07).
+
+## GitHub Actions
+
+| Job | Runs when | Does |
+|---|---|---|
+| `static` | every push to `main` and the department/`infra-*` branches, every PR | `pnpm install --frozen-lockfile`, lint, typecheck, the web and shared tests, web build (~2 min) |
+| `api-tests (1/4)` … `(4/4)` | same, in parallel with `static` | the API suite split by file with `vitest run --shard=<n>/4`, each shard with its own in-memory replica set (~5–9 min each) |
+| `check` | after `static` and the four shards, also when one failed | green only when all of them are green — **the one required status**; branch protection and `deploy-staging` wait for it |
+| `deploy-staging` | after `check`, on a **push** to `main` or `infra-deploy`, only when the variable `STAGING_DEPLOY` is `on` | signs in to AWS with GitHub's OIDC token → copies `STAGING_MONGODB_URI` to SSM when set → `scripts/first-deploy.sh staging` (generates missing secrets, `serverless deploy`, invokes the `baseline` function, web upload, smoke checks (a)–(c) and (e)) → the smoke lines and the cold-start report ("Cold starts" below) as notice annotations on the run page |
+
+Until 2026-12-09 `check` was one job of ~30 minutes (the tests alone 28:29 on 8ea2e98); split as above it takes ~10.
+The shards are cut by **measured duration**, not by vitest's hash-and-count split (which gave one shard 8.5–12 minutes
+and another 4.3): `apps/api/src/test/durationSequencer.ts` reads `apps/api/test-durations.json` (seconds per test
+file, plus ~4 s of setup per file that the reporter does not count; a new file weighs the median) and puts the
+heaviest files first into the lightest shard. Each shard publishes
+its per-file durations as a notice; when the shards drift apart, refresh the file from a green run with
+`node scripts/test-durations.mjs --from-run <run id>` and commit it. When a shard nears its 25-minute timeout, add a
+shard: the matrix list, the job name and the `--shard` total in `ci.yml` change together. The job log needs admin
+rights to read; the annotations do not.
+
+Until `STAGING_DEPLOY` is `on` the deploy job is **skipped**, so CI stays green while the AWS side is being prepared.
+Deploys never run in parallel (`concurrency: deploy-staging`). **No AWS access keys are stored in GitHub.**
+
+Repository **variables** (Settings → Secrets and variables → Actions → Variables):
+
+| Variable | Value |
+|---|---|
+| `STAGING_DEPLOY` | `on` to enable the deploy job; anything else (or absent) skips it |
+| `AWS_DEPLOY_ROLE_ARN` | the `RoleArn` output of the stack created from `infra/aws/github-deploy-role.yml` (below) |
+| `AWS_REGION` | deployment region, `eu-north-1` (also the default in `serverless.yml`, `ci.yml` and `scripts/stage-env.sh`) |
+
+Repository **secrets** (Settings → Secrets and variables → Actions → Secrets):
+
+| Secret | Value |
+|---|---|
+| `SERVERLESS_ACCESS_KEY` | Serverless Framework Dashboard access key for the owner's org `saudjq12` (app `eayni-backend`): app.serverless.com → Settings → Access Keys |
+| `STAGING_MONGODB_URI` | Atlas connection string of the staging database (`mongodb+srv://…/eayni_staging?…`); the job writes it to SSM `/eayni/staging/mongodb-uri`. It can be removed after the first deploy; SSM keeps the value |
+
+## AWS setup (once per account)
+
+Staging runs in the owner's own AWS account (DECISIONS §1, status 2026-12-07). It was opened with the new AWS sign-up
+experience on the **Free plan**, which places every project in **one Region — `eu-north-1` (Stockholm)** — and does
+not offer other Regions (Bahrain, and the Saudi Arabia Region when it opens) until the account is upgraded to a Paid
+plan with "advanced features" activated, which cannot be undone. The Free plan ends after six months or when its
+credits run out; upgrade before then if staging must keep running.
+
+1. **Create the deploy role.** In AWS CloudShell (region `eu-north-1`):
+
+   ```bash
+   curl -fsSLO https://raw.githubusercontent.com/sfgco/ERP-CLAUDE/infra-deploy/infra/aws/github-deploy-role.yml
+   aws cloudformation deploy --template-file github-deploy-role.yml --stack-name eayni-github-deploy --capabilities CAPABILITY_NAMED_IAM \
+     --parameter-overrides GitHubRepository=sfgco@<owner-id>/ERP-CLAUDE@<repo-id>
+   aws cloudformation describe-stacks --stack-name eayni-github-deploy --query "Stacks[0].Outputs[?OutputKey=='RoleArn'].OutputValue" --output text
+   ```
+
+   **`GitHubRepository` must be given in the ID form.** GitHub's OIDC token for this repository names it with its
+   owner and repository IDs, so its subject is `repo:<owner>@<owner-id>/<repo>@<repo-id>:ref:refs/heads/<branch>`, not
+   `repo:sfgco/ERP-CLAUDE:ref:…`; a role that trusts the name form refuses the token ("Not authorized to perform
+   sts:AssumeRoleWithWebIdentity"). Read both IDs from `https://api.github.com/repos/sfgco/ERP-CLAUDE` (`owner.id` and
+   `id`) and pass `--parameter-overrides GitHubRepository=sfgco@<owner-id>/ERP-CLAUDE@<repo-id>` when creating the
+   stack (`aws cloudformation deploy` keeps the stack's current value on a later update unless it is passed again); the
+   template has no default and rejects the name form. The IDs are not written in this repository.
+
+   Pass `--parameter-overrides CreateOidcProvider=false` when IAM → Identity providers already lists
+   `token.actions.githubusercontent.com`. The role trusts only pushes to `main` and `infra-deploy` of this repository
+   and may touch only resources named `eayni-system-*` (plus the framework's deployment bucket and the `/eayni/*`,
+   `/serverless-framework/*` parameters). Done on 2026-12-07.
+2. Copy the printed role ARN into the variable `AWS_DEPLOY_ROLE_ARN`, set `AWS_REGION = eu-north-1`, add the two
+   secrets, set `STAGING_DEPLOY = on`, then push (or re-run the last `CI` run on `main`).
 
 ## Topology
 
@@ -53,21 +124,19 @@ Login rate limits, the login log, sessions and audit rows all use this address.
 
 ### Origin secret: create and rotate
 
-Generate the secret once per stage (at least 32 random characters) and store it before the first deploy:
-
-```bash
-aws ssm put-parameter --name /eayni/staging/origin-secret --type SecureString --value "$(openssl rand -base64 48)"
-aws ssm put-parameter --name /eayni/staging/origin-secret-previous --type SecureString --value ""   # empty = none
-```
+`scripts/ensure-secrets.sh <stage>` (run by `first-deploy.sh`) generates `origin-secret` and `app-secret` with
+`openssl rand -base64 48` when they are missing, writes them straight to SSM as SecureString and never prints them; it
+never overwrites an existing value. `origin-secret-previous` exists **only during a rotation** (SSM cannot hold an
+empty value; `serverless.yml` treats a missing parameter as empty).
 
 The API accepts `ORIGIN_SECRET` **and** `ORIGIN_SECRET_PREVIOUS`, so a rotation never produces 403s while
 CloudFront propagates the new header:
 
 1. `origin-secret-previous` ← current value; `origin-secret` ← new value.
-2. `pnpm dlx serverless deploy --stage staging` (Lambda now accepts both; CloudFront starts sending the new one;
+2. `pnpm dlx serverless deploy --stage staging --region "$AWS_REGION"` (Lambda now accepts both; CloudFront starts sending the new one;
    propagation takes several minutes).
 3. Wait until `aws cloudfront get-distribution --id <id>` shows `Status: Deployed`, then run the smoke check.
-4. `origin-secret-previous` ← `""` and deploy again. Old value is now refused.
+4. Delete `origin-secret-previous` and deploy again. Old value is now refused.
 
 ## Web upload: cache headers (follow-up 3)
 
@@ -89,36 +158,108 @@ Check (d) prints the session IP next to your public IP; an IPv6 session address 
 | (b) `GET /api/v1/auth/me` via CloudFront | 401 with **our** JSON `{ "error": { code, message } }` | the origin header arrives and Express answers (API Gateway's own `{"message":"Forbidden"}` would mean the origin header is missing or the policy forwards Host) |
 | (c) `GET /api/v1/auth/me` on the execute-api URL | 403 `forbidden_origin` | the gateway cannot be used to bypass CloudFront |
 | (d) login, then `GET /api/v1/auth/sessions` | the current session's `ip` equals your public IP | `CloudFront-Viewer-Address` is forwarded; otherwise the API is in the "ip unknown" fallback |
+| (e) min(20, limit − 2) parallel `GET /api/v1/auth/me` via CloudFront, where limit = the account's Lambda concurrent executions (`aws lambda get-account-settings`) | every answer a 401 from Express within 10 s; prints the limit, the count and the slowest time | the dashboard's first burst after a deploy starts cold containers and none is cut at 29 s or slow ("Baseline on cold start"); the burst stays under the account limit so throttling is not mistaken for a cold-start failure |
+
+Check (a) prints its own time: right after a deploy it is the first request the new code receives, i.e. a cold start.
+
+### Lambda concurrency (staging, updated 2026-12-09)
+
+The owner's account started with the new-account Lambda quota of 10 concurrent executions; above it Lambda throttles
+and API Gateway answers **503 at once** (`{"message":"Service Unavailable"}`, CloudWatch `Throttles`). AWS approved the
+increase on **2026-12-09**: the account limit is now **1000** in `eu-north-1`, so check (e) sends min(20, 1000 − 2) =
+**20** requests.
+
+The API function has a **reserved concurrency of 50** (`serverless.yml`), a free-tier guard rather than a speed
+setting: at most 50 API containers run at once, each holding at most `maxPoolSize` 5 connections plus one monitoring
+connection per replica-set member (3) — 50 × 8 = 400, under Atlas M0's **500** connections with room for the outbox,
+jobs and baseline functions — and a runaway loop cannot spend the free credits 1000 containers at a time. Reserved
+concurrency costs nothing (it is not provisioned concurrency) and leaves 950 for the other functions. Above 50 Lambda
+throttles; the web client retries an idempotent `GET` refused with 429 or 503 up to 3 times with a jittered 200–800 ms
+backoff (`apps/web/src/lib/api.ts`); writes are never retried.
 
 Use an account without an authenticator for (d) (the script logs out at the end).
 
 ## SSM parameters to create before the first deploy
 
-All under `/eayni/<stage>/`. `first-deploy.sh` checks the first three and creates the last two when missing.
+All under `/eayni/<stage>/` **in the deployment region**. `first-deploy.sh` generates `app-secret` and
+`origin-secret` when missing (`ensure-secrets.sh`), requires `mongodb-uri` (from the secret `STAGING_MONGODB_URI` in
+the GitHub job) and writes `app-url`.
 
 | Parameter | Type | Value |
 |---|---|---|
 | `mongodb-uri` | SecureString | Atlas connection string (`mongodb+srv://…`), database user with readWrite on the app database only |
-| `app-secret` | SecureString | ≥ 32 random chars: `openssl rand -base64 48`; rotation uses `APP_SECRET_PREVIOUS` |
-| `origin-secret` | SecureString | ≥ 32 random chars; CloudFront → API header |
-| `origin-secret-previous` | SecureString | `""` unless rotating |
-| `app-url` | String | `https://<distribution domain>`; placeholder on the very first deploy (see below) |
+| `app-secret` | SecureString | generated by `ensure-secrets.sh` (≥ 32 random chars), never overwritten; rotation uses `APP_SECRET_PREVIOUS` |
+| `origin-secret` | SecureString | generated by `ensure-secrets.sh`; CloudFront → API header |
+| `origin-secret-previous` | SecureString | absent unless rotating |
+| `app-url` | String | the stack output `WebUrl`: `https://<web-domain>` when a custom domain is set, else `https://<distribution domain>`; placeholder on the very first deploy (see below) |
+| `web-domain` | String | *optional* — custom host name for the web + API distribution, e.g. `system.eayni.info` |
+| `web-certificate-arn` | String | *optional, required with `web-domain`* — ACM certificate **in us-east-1** covering the host name |
+| `hosted-zone-id` | String | *optional* — Route 53 hosted zone id; when set the stack writes the A/AAAA alias records for `web-domain` |
+
+### Custom domain (DECISIONS §1 item 3)
+
+Without `web-domain` the app is served from `https://<id>.cloudfront.net` (staging starts there). To serve it from a
+host under `eayni.info` (the `eayni.info` hosted zone and a `*.eayni.info` certificate in us-east-1 are in another AWS
+account; the staging account first needs DNS for the host and its own certificate — not possible on a Free-plan
+project, whose resources stay in `eu-north-1`):
+
+```bash
+P=/eayni/staging
+aws ssm put-parameter --name $P/web-domain --type String --value <host>.eayni.info
+aws ssm put-parameter --name $P/web-certificate-arn --type String --value <arn of the *.eayni.info certificate, us-east-1>
+aws ssm put-parameter --name $P/hosted-zone-id --type String --value <eayni.info hosted zone id>
+aws ssm put-parameter --name $P/app-url --type String --value https://<host>.eayni.info --overwrite
+```
+
+Then deploy. The distribution gets the alias and certificate, Route 53 gets the alias records, and the API's cookie
+and CORS origin follow `app-url`. Remove the three parameters (and reset `app-url`) to go back to the CloudFront domain.
 
 ## First deploy order (staging readiness item 2)
 
 `APP_URL` is read from SSM **at deploy time**, but the CloudFront domain exists only after the first deploy.
-`scripts/first-deploy.sh <stage> [email]` resolves that:
+`scripts/first-deploy.sh <stage> [email]` resolves that; it is safe to re-run, and the GitHub job runs it on every
+staging deploy (by hand: set `AWS_REGION` to the deployment region first):
 
-1. verifies the SSM parameters above, writes `https://placeholder.invalid` to `app-url` when it is missing;
-2. `pnpm dlx serverless deploy --stage <stage>`;
-3. reads `WebDistributionDomain` and `HttpApiUrl` from the stack outputs;
-4. writes `https://<domain>` to `app-url` and **redeploys** (CORS, cookie origin, files-bucket CORS now point at it);
-5. `scripts/deploy-web.sh <stage>` then `scripts/smoke-staging.sh …`.
+1. generates the missing secrets (`ensure-secrets.sh`), verifies the SSM parameters above, writes
+   `https://placeholder.invalid` to `app-url` when it is missing;
+2. `pnpm dlx serverless deploy --stage <stage> --region <region>`;
+3. reads `WebUrl` and `HttpApiUrl` from the stack outputs;
+4. writes `WebUrl` to `app-url` and **redeploys** (CORS, cookie origin, files-bucket CORS now point at it);
+5. invokes the `baseline` function (below) and stops on its failure;
+6. `scripts/deploy-web.sh <stage>` then `scripts/smoke-staging.sh …`.
+
+### Baseline on cold start
+
+The baseline is the configuration every database needs: roles, workflow definitions, the official departments of
+`DEPARTMENT_CODES`, the materials and impact indicators, the Marketing metrics and the Sales tags
+(`apps/api/src/bootstrap.ts`, `ensureBaseline`). Until 2026-12-08 every new Lambda container ran all of it before
+serving: ~25 s on Atlas M0 when ~20 cold containers did it at once, so the dashboard's first burst after a deploy or
+an idle period answered **503** at API Gateway's 29 s limit. Now (`apps/api/src/core/baseline`):
+
+- the collection `baseline_state` keeps a **marker** — the SHA-256 of the baseline definitions last applied in full —
+  and a **lock** (holder + lease of 30 s, renewed while the apply runs);
+- a cold API container reads the marker with **one findOne**. **Equal** → nothing else, and the container never looks
+  again. **Different** (a new deploy changed the definitions), or **missing on a database that already has roles** (a
+  database from before the marker) → exactly one container takes the lock and applies; every other container serves
+  at once with the baseline already in the database and looks again after one lease. **Missing on an empty database**
+  → applied before the first request is served; parallel containers wait for the lock holder;
+- `scripts/first-deploy.sh` invokes the function `eayni-system-<stage>-baseline` (120 s timeout) right after the last
+  `serverless deploy`. It applies under the same lock, or waits for an API container that holds it, so the marker is
+  current before the smoke checks and before any user arrives;
+- local dev (`pnpm dev`), `pnpm seed`, the tests and the `bootstrap` / `seedStagingDemo` functions still call
+  `ensureBaseline()` directly; it applies everything and then writes the marker;
+- a department added to `DEPARTMENT_CODES` after the first bootstrap (legal, governance, …) changes the hash, so the
+  next deploy creates it (its name from `DEPARTMENT_NAMES_AR`; an existing department is never renamed). When an
+  `ensure*` function changes what it writes for the same data, bump `BASELINE_LOGIC_VERSION` in `bootstrap.ts`.
+
+By hand: `aws lambda invoke --function-name eayni-system-staging-baseline --cli-binary-format raw-in-base64-out
+--cli-read-timeout 150 --payload '{}' out.json && cat out.json` → `{"outcome":"current|applied","hash":…,"ms":…,
+"indexes":{"models":…,"indexes":…,"ms":…,"failed":[…]}}` (collections and indexes — "Cold starts" below).
 
 Then create the first admin (item 1):
 
 ```bash
-pnpm dlx serverless invoke -f bootstrap --stage staging --data '{"adminEmail":"you@eayni.local"}'
+pnpm dlx serverless invoke -f bootstrap --stage staging --region "$AWS_REGION" --data '{"adminEmail":"you@eayni.local"}'
 ```
 
 It creates the ten official departments (DECISIONS §3; idempotent, no sample branches, sites, positions or
@@ -126,7 +267,59 @@ people), and one `system_admin` with a random temporary password **printed once 
 first login forces a password change and the authenticator enrolment (DECISIONS §2). It refuses when an active
 system admin already exists, and writes an audit row.
 
-### MongoDB Atlas network access
+### Cold starts
+
+Every new API container writes one `cold start` line when it has answered its first request
+(`apps/api/src/handlers/coldStart.ts`): `initMs` (process start → bundle loaded), `connectMs`, `baselineMs` (marker
+read done), `requestMs` (answered), the database commands it started before answering, by name, and the Atlas
+primary's region tag and round trip. After every staging deploy `scripts/coldstart-report.sh` pairs those lines with
+Lambda's `REPORT` line (`Init Duration`) per log stream and prints the containers of this deploy plus one summary line
+per burst of the last 24 hours; the `deploy-staging` job writes the summaries and the smoke lines as notice
+annotations on the run page. By hand: `AWS_REGION=eu-north-1 scripts/coldstart-report.sh staging <epoch-ms>`.
+
+**What it measured on 2026-12-09** (staging, 20-request burst of check (e) right after a deploy, median/max):
+
+| | Before (run 48265573355) | After (run 48268519079) |
+|---|---|---|
+| Lambda `Init Duration` (bundle load) | 2.08 / 2.12 s | 2.12 / 2.15 s |
+| connect (TLS + auth to Atlas M0) | 0.74 / 0.76 s | 0.38 / 0.39 s |
+| baseline marker read done at | **16.0 / 16.4 s** | **0.40 / 0.42 s** |
+| first invocation `Duration` | 16.2 / 16.4 s | 0.42 / 0.51 s |
+| commands sent before the first answer | 210 (207 `create`, 1 `find`) | 1 (`find`) |
+| Atlas primary | `EU_NORTH_1`, AWS — same Region as the Lambdas | same |
+| check (a) first request after the deploy | 9.3 s | 3.1 s |
+| check (e) slowest of 20 answers | **19.2 s** (19.5 s on main b5ac179) — FAIL | **3.1 s** — PASS |
+
+What is left of a cold start is Lambda's ~2.1 s `Init Duration` (loading the 13 MB bundle at 1024 MB) plus ~0.4 s
+to connect; the ~0.5 s between that and what the browser sees is CloudFront and API Gateway. The `baseline` function
+now spends ~34 s per deploy creating the collections and indexes (208 models, 716 indexes), before the smoke checks.
+
+One cold container alone read the marker at 2.6 s. **Cause:** Mongoose's `autoCreate` and `autoIndex` — on connect,
+every process sends `createCollection` for each of the 207 models and then `createIndex` for each of the 716 schema
+indexes. The marker `findOne` waits behind the 207 `create` commands queued first in the container's 5-connection
+pool, and ~20 containers doing it at once (~4,000 `create` and ~14,000 `createIndex`) saturate the shared M0. The
+Region, the connect time and the bundle were not the cause.
+
+**Fix:** deployed stages set `MONGO_INDEXES=deploy` (`serverless.yml`), so every function connects with `autoIndex` and
+`autoCreate` off (`mongooseConnectOptions` in `apps/api/src/db.ts`). The `baseline` function, which `first-deploy.sh`
+invokes after the last `serverless deploy` and before the smoke checks, runs `ensureCollectionsAndIndexes()` first:
+each model's collection, then its indexes, idempotent, never dropping anything; it imports the app so it sees every
+model the API registers. The `bootstrap` function does the same on a fresh database. An index MongoDB refuses is
+reported in the baseline output (`indexes.failed`), not thrown — autoIndex only emitted it. Local dev and the tests
+keep Mongoose's default (`MONGO_INDEXES=connect`). A model or index added in a deploy exists from the moment the
+`baseline` function has run, a few seconds after `serverless deploy`.
+
+Known refused index (2026-12-09, HR's code, not changed here): `PayrollRun` `period_unique_live` uses `$ne` in its
+`partialFilterExpression`, which partial indexes do not support, so "one live payroll run per period" has never been
+enforced by the database; the baseline output lists it until HR changes the index.
+
+### MongoDB Atlas location and network access
+
+The staging database is the free Atlas cluster `eayni-staging` (M0) in project `eayni-staging`, on AWS `eu-north-1`
+beside the Lambdas (DECISIONS §1, status 2026-12-07). Staging holds demo data only (`seedStagingDemo`), never the
+cooperative's real records. The database user `eayni-app` is the application's own user; its connection string reaches
+SSM through the GitHub secret `STAGING_MONGODB_URI`. Production moves to a dedicated tier (backups need M10 or above —
+"Backups" below) in the data-residency Region decided before go-live.
 
 The Lambdas run outside a VPC, so their source addresses are not fixed. **Staging** uses an Atlas IP access list
 of `0.0.0.0/0` with a dedicated database user (long random password, `readWrite` on the application database
@@ -168,15 +361,30 @@ Prune stops and deletes nothing when `_deploy/files.txt` is missing (a bucket la
 | `/eayni/<stage>/app-secret` | API — root secret for field encryption and signing (rotate with `APP_SECRET_PREVIOUS`) |
 | `/eayni/<stage>/app-url` | API — CORS origin and cookie domain; files bucket CORS |
 | `/eayni/<stage>/origin-secret` | CloudFront origin header + API check (above) |
-| `/eayni/<stage>/origin-secret-previous` | accepted during a rotation; empty otherwise |
+| `/eayni/<stage>/origin-secret-previous` | accepted during a rotation; absent otherwise |
 
-## Deploy steps (staging)
+## Deploy steps (staging, by hand)
+
+The GitHub job runs `scripts/first-deploy.sh staging`, which does these steps. All scripts source `scripts/stage-env.sh` (service name, stack name, bucket,
+region from `AWS_REGION`), so they follow a rename of `service:` in `serverless.yml` from one place.
 
 ```bash
-pnpm dlx serverless deploy --stage staging
+export AWS_REGION=eu-north-1              # the deployment region (vars.AWS_REGION in GitHub)
+pnpm dlx serverless deploy --stage staging --region "$AWS_REGION"
 scripts/deploy-web.sh staging          # build, upload with the right cache headers, invalidate index.html
-scripts/smoke-staging.sh https://<distribution> https://<id>.execute-api.<region>.amazonaws.com you@eayni.local
+scripts/smoke-staging.sh https://<web url> https://<id>.execute-api.<region>.amazonaws.com you@eayni.local
 ```
+
+Serverless v4 needs the `saudjq12` org on the account you are logged in with (`pnpm dlx serverless login`) or
+`SERVERLESS_ACCESS_KEY` in the environment; otherwise it stops with "You are not a member of the Org".
+
+### Lambda bundle
+
+`build.esbuild` bundles each handler with esbuild as **ESM emitted as `.mjs`** (`outExtension`). `apps/api` is
+`"type": "module"`, but the `package.json` the bundler ships next to the handler is generated from the root one, which
+is not, so a `.js` bundle would be loaded as CommonJS and fail on its first `import`. Handler paths in
+`serverless.yml` keep the `.handler` form; Lambda resolves the extension. Check a build locally with
+`pnpm dlx serverless package --stage staging` and `unzip -Z1 .serverless/<function>.zip`.
 
 Scheduled jobs: every 5 minutes (`cadence: frequent`) and daily at 06:00 Asia/Riyadh (`cadence: daily`),
 see DECISIONS §19.

@@ -24,3 +24,4 @@ pnpm-debug.log*
 apps/web/dist/
 # test artifacts
 apps/api/.vitest/
+apps/api/test-results.json

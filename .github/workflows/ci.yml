@@ -4,16 +4,16 @@ on:
   push:
     # Feature branches run the full check on push too, so they are tested before a PR is opened.
     # One prefix per department (docs/WORKTREES.md) plus infra-* for platform work.
-    branches: [main, 'sales-*', 'hr-*', 'finance-*', 'cs-*', 'ops-*', 'procurement-*', 'marketing-*', 'sustainability-*', 'it-*', 'legal-*', 'gov-*', 'infra-*']
+    branches: [main, 'sales-*', 'hr-*', 'finance-*', 'cs-*', 'ops-*', 'procurement-*', 'marketing-*', 'sustainability-*', 'it-*', 'legal-*', 'gov-*', 'bd-*', 'infra-*']
   pull_request:
 
 jobs:
-  check:
+  # 2026-12-09: the single job reached ~30 minutes (tests 28:29 on 8ea2e98). It is split in three: `static` (lint,
+  # typecheck, the web and shared tests, the web build) and the API suite in four shards run in parallel; `check`
+  # gathers them into the one status that branch protection and deploy-staging wait for (docs/DEPLOY.md "CI").
+  static:
     runs-on: ubuntu-latest
-    # The full suite reached 19:56 of 20 minutes on finance-f7 (2026-12-03); F8 crossed it. Raised with headroom.
-    # 2026-12-08: the job reached 29:58 of 30 on legal-l4 and was cancelled at 30:00 on main (8ea2e98, tests 28:29)
-    # and on infra-deploy; raised again.
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       # pnpm version comes from "packageManager" in package.json
@@ -25,12 +25,129 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm --filter @eayni/shared --filter @eayni/web test
         env:
           CI: 'true'
       - run: pnpm build
 
-  # Deploy to staging is intentionally not wired: see docs/DECISIONS.md §1 "Pending before staging".
-  # When the AWS account, region and secrets exist, add a job here that runs
-  #   pnpm dlx serverless deploy --stage staging
-  # on pushes to main, after `check` passes. Never deploy to prod from this workflow or a laptop.
+  # The API suite (102 files, one in-memory replica set per runner) split by file with vitest --shard. When a shard
+  # nears its timeout, add a shard: the matrix list, the name and the --shard total change together.
+  api-tests:
+    name: api-tests (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      # mongodb-memory-server downloads mongod on first use; keep it between runs.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: mongodb-binaries-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile
+      # Split by measured duration (apps/api/src/test/durationSequencer.ts and apps/api/test-durations.json).
+      - run: pnpm --filter @eayni/api exec vitest run --shard=${{ matrix.shard }}/4 --reporter=default --reporter=json --outputFile.json=test-results.json
+        env:
+          CI: 'true'
+      # One notice with this shard's per-file durations; `node scripts/test-durations.mjs --from-run <run id>` turns a
+      # run's four notices into apps/api/test-durations.json when the shards drift apart.
+      - name: Test file durations
+        if: always()
+        run: '[ -f apps/api/test-results.json ] && node scripts/test-durations.mjs apps/api/test-results.json "${{ matrix.shard }}/4" || true'
+
+  # The one required status: green only when `static` and every shard are green.
+  check:
+    needs: [static, api-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part of the check passed
+        env:
+          STATIC: ${{ needs.static.result }}
+          API_TESTS: ${{ needs.api-tests.result }}
+        run: |
+          echo "static: ${STATIC}  api-tests: ${API_TESTS}"
+          [ "${STATIC}" = success ] && [ "${API_TESTS}" = success ]
+
+  # Staging deploy (docs/DEPLOY.md "GitHub Actions"). Runs only after `check` passed, only on a push to `main` or to
+  # `infra-deploy` (the branch that prepares the first deploy), and only when the repository variable
+  # STAGING_DEPLOY is `on` — until the AWS side exists the job is skipped, never red. Never deploys `prod`.
+  # No AWS keys are stored in GitHub: the job signs in with GitHub's OIDC token and assumes the role created by
+  # infra/aws/github-deploy-role.yml (repository variable AWS_DEPLOY_ROLE_ARN).
+  deploy-staging:
+    needs: check
+    if: >-
+      github.event_name == 'push' && vars.STAGING_DEPLOY == 'on' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/infra-deploy')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      STAGE: staging
+      AWS_REGION: ${{ vars.AWS_REGION || 'eu-north-1' }}
+      SERVERLESS_ACCESS_KEY: ${{ secrets.SERVERLESS_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check repository settings
+        env:
+          ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+        run: |
+          [ -n "$ROLE" ] || { echo "::error::repository variable AWS_DEPLOY_ROLE_ARN is missing — docs/DEPLOY.md"; exit 1; }
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: eayni-staging-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+      # The database connection string is entered once by the owner as the repository secret STAGING_MONGODB_URI;
+      # the job copies it into SSM so the Lambdas read it from there. Absent secret = keep what SSM already has.
+      - name: Store the database connection string
+        env:
+          URI: ${{ secrets.STAGING_MONGODB_URI }}
+        run: |
+          if [ -n "$URI" ]; then
+            aws ssm put-parameter --name "/eayni/${STAGE}/mongodb-uri" --type SecureString --value "$URI" --overwrite >/dev/null
+            echo "mongodb-uri stored"
+          else
+            echo "STAGING_MONGODB_URI not set — using the value already in SSM"
+          fi
+      # Generates app-secret and origin-secret when missing (never overwrites), deploys — twice on the very first run
+      # so app-url follows the CloudFront domain — uploads the web build and runs the smoke checks (a)–(c).
+      - name: Note the deploy start
+        run: echo "DEPLOY_STARTED_MS=$(date +%s%3N)" >> "$GITHUB_ENV"
+      - name: Deploy
+        id: deploy
+        shell: bash # -eo pipefail: the script's exit status survives the tee
+        run: scripts/first-deploy.sh "${STAGE}" 2>&1 | tee "${RUNNER_TEMP}/deploy.log"
+      # The job log needs admin rights to read; annotations do not. The baseline and smoke lines become notices on the
+      # run page (URLs masked), also when the smoke check failed.
+      - name: Smoke results
+        if: always() && steps.deploy.outcome != 'skipped'
+        run: |
+          grep -E '^(PASS|FAIL|SKIP|baseline:)' "${RUNNER_TEMP}/deploy.log" | sed -E 's#https://[^ ]+#<url>#g' |
+            sed 's/^/::notice title=Smoke check::/' || true
+      # Read-only: per new API container, Lambda's Init Duration and the first request's phases (docs/DEPLOY.md
+      # "Cold starts"). Runs when the deploy step ran, also when the smoke check failed — that is when it matters.
+      - name: Cold-start report
+        if: always() && steps.deploy.outcome != 'skipped' && env.DEPLOY_STARTED_MS != ''
+        run: scripts/coldstart-report.sh "${STAGE}" "${DEPLOY_STARTED_MS}"

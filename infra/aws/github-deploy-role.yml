@@ -1,0 +1,183 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Eayni ERP - the role GitHub Actions assumes to deploy the staging stack (docs/DEPLOY.md "AWS setup").
+  No access keys: GitHub signs in with its OIDC token, and only pushes to the listed branches of the repository can
+  assume the role. GitHubRepository takes the ID form of GitHub's OIDC subject (see the parameter). Create this stack once per AWS account (any region; IAM is global), then copy the RoleArn output
+  into the repository variable AWS_DEPLOY_ROLE_ARN.
+
+Parameters:
+  # GitHub's OIDC token for this repository names it in the ID form: its subject is
+  #   repo:<owner>@<owner-id>/<repo>@<repo-id>:ref:refs/heads/<branch>
+  # so this parameter is `<owner>@<owner-id>/<repo>@<repo-id>` (both IDs from https://api.github.com/repos/<owner>/<repo>:
+  # `owner.id` and `id`). The name form (`sfgco/ERP-CLAUDE`) never matches and the deploy job is refused with
+  # "Not authorized to perform sts:AssumeRoleWithWebIdentity". No default: the IDs are not written in this repository.
+  GitHubRepository:
+    Type: String
+    AllowedPattern: '^[A-Za-z0-9-]+@[0-9]+/[A-Za-z0-9._-]+@[0-9]+$'
+    ConstraintDescription: 'ID form <owner>@<owner-id>/<repo>@<repo-id>, e.g. sfgco@<owner-id>/ERP-CLAUDE@<repo-id>'
+    Description: "<owner>@<owner-id>/<repo>@<repo-id> exactly as in GitHub's OIDC subject (case-sensitive) - docs/DEPLOY.md"
+  CreateOidcProvider:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+    Description: "false when the account already has the provider token.actions.githubusercontent.com (IAM > Identity providers)"
+  ServiceName:
+    Type: String
+    Default: eayni-system
+    Description: "`service:` in serverless.yml - every resource the role may touch starts with it"
+
+Conditions:
+  MakeProvider:
+    Fn::Equals: [{ Ref: CreateOidcProvider }, 'true']
+
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: MakeProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: eayni-github-deploy-staging
+      Description: GitHub Actions deploys the Eayni staging stack with serverless (never prod)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated:
+                Fn::If:
+                  - MakeProvider
+                  - Ref: GitHubOidcProvider
+                  - Fn::Sub: arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              StringLike:
+                token.actions.githubusercontent.com:sub:
+                  - Fn::Sub: repo:${GitHubRepository}:ref:refs/heads/main
+                  - Fn::Sub: repo:${GitHubRepository}:ref:refs/heads/infra-deploy
+      Policies:
+        - PolicyName: serverless-deploy-staging
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: Identity
+                Effect: Allow
+                Action: [sts:GetCallerIdentity]
+                Resource: '*'
+              - Sid: StackOfThisService
+                Effect: Allow
+                Action: ['cloudformation:*']
+                Resource:
+                  - Fn::Sub: arn:aws:cloudformation:*:${AWS::AccountId}:stack/${ServiceName}-*/*
+              - Sid: CloudFormationReadAndValidate
+                Effect: Allow
+                Action:
+                  - cloudformation:ValidateTemplate
+                  - cloudformation:ListStacks
+                  - cloudformation:DescribeStacks
+                  - cloudformation:ListExports
+                  - cloudformation:GetTemplateSummary
+                Resource: '*'
+              - Sid: Functions
+                Effect: Allow
+                Action: ['lambda:*']
+                Resource:
+                  - Fn::Sub: arn:aws:lambda:*:${AWS::AccountId}:function:${ServiceName}-*
+              - Sid: FunctionsRead
+                Effect: Allow
+                Action: [lambda:ListFunctions, lambda:GetAccountSettings, lambda:ListTags]
+                Resource: '*'
+              - Sid: FunctionRolesOnly
+                Effect: Allow
+                Action:
+                  - iam:CreateRole
+                  - iam:DeleteRole
+                  - iam:GetRole
+                  - iam:PassRole
+                  - iam:UpdateRole
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:PutRolePolicy
+                  - iam:GetRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:ListRolePolicies
+                  - iam:AttachRolePolicy
+                  - iam:DetachRolePolicy
+                  - iam:ListAttachedRolePolicies
+                  - iam:UpdateAssumeRolePolicy
+                Resource:
+                  - Fn::Sub: arn:aws:iam::${AWS::AccountId}:role/${ServiceName}-*
+              - Sid: HttpApi
+                Effect: Allow
+                Action: ['apigateway:*']
+                Resource: 'arn:aws:apigateway:*::/*'
+              - Sid: BucketsOfThisServiceAndTheFrameworkDeploymentBucket
+                Effect: Allow
+                Action: ['s3:*']
+                Resource:
+                  - Fn::Sub: arn:aws:s3:::${ServiceName}-*
+                  - Fn::Sub: arn:aws:s3:::${ServiceName}-*/*
+                  - arn:aws:s3:::serverless-framework-deployments-*
+                  - arn:aws:s3:::serverless-framework-deployments-*/*
+              - Sid: BucketsList
+                Effect: Allow
+                Action: [s3:ListAllMyBuckets, s3:GetBucketLocation]
+                Resource: '*'
+              - Sid: WebDistribution
+                Effect: Allow
+                Action: ['cloudfront:*']
+                Resource: '*'
+              - Sid: Schedules
+                Effect: Allow
+                Action: ['events:*']
+                Resource:
+                  - Fn::Sub: arn:aws:events:*:${AWS::AccountId}:rule/${ServiceName}-*
+              - Sid: Logs
+                Effect: Allow
+                Action: ['logs:*']
+                Resource:
+                  - Fn::Sub: arn:aws:logs:*:${AWS::AccountId}:log-group:/aws/lambda/${ServiceName}-*
+                  - Fn::Sub: arn:aws:logs:*:${AWS::AccountId}:log-group:/aws/lambda/${ServiceName}-*:*
+              - Sid: LogsDescribe
+                Effect: Allow
+                Action: [logs:DescribeLogGroups]
+                Resource: '*'
+              - Sid: StageParametersAndFrameworkParameters
+                Effect: Allow
+                Action:
+                  - ssm:GetParameter
+                  - ssm:GetParameters
+                  - ssm:GetParametersByPath
+                  - ssm:PutParameter
+                  - ssm:AddTagsToResource
+                Resource:
+                  - Fn::Sub: arn:aws:ssm:*:${AWS::AccountId}:parameter/eayni/*
+                  - Fn::Sub: arn:aws:ssm:*:${AWS::AccountId}:parameter/serverless-framework/*
+              - Sid: ParametersDescribe
+                Effect: Allow
+                Action: [ssm:DescribeParameters]
+                Resource: '*'
+              - Sid: CustomDomainOptional
+                Effect: Allow
+                Action:
+                  - acm:ListCertificates
+                  - acm:DescribeCertificate
+                  - route53:GetHostedZone
+                  - route53:ListHostedZones
+                  - route53:ListResourceRecordSets
+                  - route53:ChangeResourceRecordSets
+                  - route53:GetChange
+                Resource: '*'
+
+Outputs:
+  RoleArn:
+    Description: put this value in the GitHub repository variable AWS_DEPLOY_ROLE_ARN
+    Value:
+      Fn::GetAtt: [DeployRole, Arn]

@@ -11,10 +11,27 @@ import { runEventReminders } from './core/calendar/jobs';
 import { runDocumentExpiryAlerts } from './core/documents/service';
 import { registerExportResource } from './core/export/service';
 import { User } from './core/auth/model';
+import { Department } from './core/org/model';
+import { Role } from './core/rbac/model';
+import {
+  createBaselineGate,
+  hashBaselineDefinitions,
+  writeBaselineMarker,
+  type BaselineGateOptions,
+  type BaselineOutcome,
+} from './core/baseline/service';
 import { HR_FINANCE_GRANTS, registerHrModule } from './modules/hr';
 import { HR_WORKFLOWS } from './modules/hr/workflows';
 import { registerKpiDefinitions } from './core/kpi/registry';
-import { SALES_KPI_AR, SALES_KPI_CODES } from '@eayni/shared';
+import {
+  DEFAULT_SUS_INDICATORS,
+  DEFAULT_SUS_MATERIALS,
+  DEPARTMENT_CODES,
+  DEPARTMENT_NAMES_AR,
+  MKT_BUILTIN_METRICS,
+  SALES_KPI_AR,
+  SALES_KPI_CODES,
+} from '@eayni/shared';
 import { registerTicketsModule } from './modules/tickets';
 import { registerNewsModule } from './modules/news';
 import { backfillIdentityHashes } from './modules/hr/service';
@@ -135,8 +152,17 @@ export function registerModules(): void {
 /** @deprecated name kept for the existing call sites; same as registerModules(). */
 export const registerCoreJobs = registerModules;
 
-/** Make sure configuration data exists (roles, workflow defaults). Safe to run on every start. */
-export async function ensureBaseline(): Promise<void> {
+/**
+ * Bump when an ensure* function below changes what it writes for the same definitions (the marker then differs and
+ * one container applies the baseline again after the deploy).
+ */
+const BASELINE_LOGIC_VERSION = 2; // 2: Governance's takeover of the modules' target rows (g6)
+
+/**
+ * Everything the baseline writes, as data. Its hash is the marker kept in the database (core/baseline): a deploy whose
+ * definitions are unchanged costs a cold container one findOne instead of every upsert.
+ */
+export function baselineDefinitions() {
   // Finance roles gain the invoice register (Finance phase 0) through the same never-seeded-resource rule.
   const coreWithFinance = CORE_ROLES.map((r) =>
     r.code === 'finance_staff' || r.code === 'finance_manager'
@@ -153,9 +179,49 @@ export async function ensureBaseline(): Promise<void> {
             ? { ...r, grants: [...r.grants, ...IT_STAFF_GRANTS] }
             : r,
   );
-  await ensureCoreRoles([...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES, ...SUSTAINABILITY_ROLES, ...CS_ROLES, ...OPS_ROLES, ...PROCUREMENT_ROLES, ...IT_ROLES, ...LEGAL_ROLES, ...GOV_ROLES]);
-  for (const def of [...DEFAULT_WORKFLOWS, ...SALES_WORKFLOWS, ...HR_WORKFLOWS, ...MARKETING_WORKFLOWS, ...SUSTAINABILITY_WORKFLOWS, ...CS_WORKFLOWS, ...FINANCE_WORKFLOWS, ...PROCUREMENT_WORKFLOWS])
-    await ensureWorkflow(def);
+  return {
+    logicVersion: BASELINE_LOGIC_VERSION,
+    roles: [...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES, ...SUSTAINABILITY_ROLES, ...CS_ROLES, ...OPS_ROLES, ...PROCUREMENT_ROLES, ...IT_ROLES, ...LEGAL_ROLES, ...GOV_ROLES],
+    workflows: [...DEFAULT_WORKFLOWS, ...SALES_WORKFLOWS, ...HR_WORKFLOWS, ...MARKETING_WORKFLOWS, ...SUSTAINABILITY_WORKFLOWS, ...CS_WORKFLOWS, ...FINANCE_WORKFLOWS, ...PROCUREMENT_WORKFLOWS],
+    // The official departments (DECISIONS §3): a department added to DEPARTMENT_CODES after the first bootstrap
+    // (legal, governance, …) changes the hash, so it appears on a deployed stage with the next deploy.
+    departments: DEPARTMENT_CODES.map((code) => ({ code, nameAr: DEPARTMENT_NAMES_AR[code] })),
+    materials: DEFAULT_SUS_MATERIALS,
+    susIndicators: DEFAULT_SUS_INDICATORS,
+    marketingMetrics: MKT_BUILTIN_METRICS,
+    salesTags: DEFAULT_SALES_TAGS,
+  };
+}
+export type BaselineDefinitions = ReturnType<typeof baselineDefinitions>;
+
+let currentHash: string | undefined;
+/** Hash of this code's baseline definitions (the marker value once applied). */
+export function baselineHash(): string {
+  return (currentHash ??= hashBaselineDefinitions(baselineDefinitions()));
+}
+
+/** Upserts the official departments [DECISIONS §3] by code, never renaming one that exists; returns how many it created. */
+export async function ensureDepartments(
+  departments: readonly { code: string; nameAr: string }[] = baselineDefinitions().departments,
+): Promise<number> {
+  let created = 0;
+  for (const d of departments) {
+    const r = await Department.updateOne(
+      { code: d.code },
+      { $setOnInsert: { code: d.code, nameAr: d.nameAr, active: true } },
+      { upsert: true },
+    );
+    if (r.upsertedCount) created++;
+  }
+  return created;
+}
+
+/** The upserts themselves, without the marker. Safe to run on every start and from several containers at once. */
+export async function applyBaseline(): Promise<{ departmentsCreated: number }> {
+  const defs = baselineDefinitions();
+  await ensureCoreRoles(defs.roles);
+  for (const def of defs.workflows) await ensureWorkflow(def);
+  const departmentsCreated = await ensureDepartments(defs.departments);
   await ensureSustainabilityMaterials(); // the materials SUS names (ملابس، ورق); the manager adds the rest
   await ensureSustainabilityIndicators(); // the three impact indicators of SUS §2.1, without units or factors
   await ensureMarketingMetrics(); // the fields of MKT §12.1 and the KPIs of MKT §4
@@ -163,13 +229,39 @@ export async function ensureBaseline(): Promise<void> {
   await backfillIdentityHashes();
   // g6 [GOV §1.4; answer a]: the six modules' own target rows are carried into the one target store, once (idempotent).
   await takeOverModuleTargets();
+  return { departmentsCreated };
 }
 
 /**
- * Memoised per process; a failure is forgotten so the next request retries instead of answering 500
+ * Make sure configuration data exists (roles, workflow defaults, departments, lists), then record the marker.
+ * Unconditional: local dev (server.ts), the seed, the tests and the stage operations call it directly.
+ */
+export async function ensureBaseline(): Promise<{ departmentsCreated: number }> {
+  const result = await applyBaseline();
+  await writeBaselineMarker(baselineHash());
+  return result;
+}
+
+/**
+ * The deployed API's cold-start gate (handlers/api.ts): one findOne when the marker is current; otherwise one
+ * container applies under the lock while the others serve (core/baseline/service.ts).
+ */
+export function baselineGate(options: Partial<BaselineGateOptions> = {}): () => Promise<BaselineOutcome> {
+  return createBaselineGate({
+    hash: baselineHash,
+    apply: applyBaseline,
+    hasBaseline: async () => !!(await Role.exists({})),
+    ...options,
+  });
+}
+
+/**
+ * Per process: the marker is read once; a failure is forgotten so the next request retries instead of answering 500
  * until the container is recycled (go-live review F4).
  */
-export const ensureBaselineOnce = memoiseUntilSuccess(ensureBaseline);
+export const ensureBaselineOnce = baselineGate();
+
+/** A failure is forgotten so the next call retries (go-live review F4). */
 export function memoiseUntilSuccess(fn: () => Promise<void>): () => Promise<void> {
   let pending: Promise<void> | undefined;
   return () => {

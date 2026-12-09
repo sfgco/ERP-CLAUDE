@@ -20,12 +20,14 @@ code stays one repository and one `main`; the worktrees are checkouts of departm
 | IT | `erp-1-it` | `it-<slice>` | 4900 | 5290 | `eayni_it` | `modules/it/`, `apps/api/src/seedIt.ts`, `apps/api/src/test/itFixtures.ts`, `pages/it/`, `schemas/it*.ts`, `docs/IT*.md`, `docs/prompts/it.md` |
 | Legal Affairs (الشؤون القانونية) | `erp-1-legal` | `legal-<slice>` | 5100 | 5300 | `eayni_legal` | `modules/legal/`, `apps/api/src/seedLegal.ts`, `apps/api/src/test/legalFixtures.ts`, `pages/legal/`, `schemas/legal*.ts`, `docs/LEGAL*.md`, `docs/prompts/legal.md` |
 | Governance and Oversight (الحوكمة والرقابة) | `erp-1-governance` | `gov-<slice>` (`gov-g1`, …) | 5400 | 5310 | `eayni_governance` | `modules/governance/`, `apps/api/src/seedGovernance.ts`, `apps/api/src/test/govFixtures.ts`, `pages/governance/`, `schemas/governance*.ts`, `docs/GOV*.md`, `docs/prompts/governance.md` |
+| Business Development (تطوير الأعمال) | `erp-1-bd` | `bd-<slice>` (`bd-b1`, …) | 5500 | 5320 | `eayni_bd` | `modules/bd/`, `apps/api/src/seedBd.ts`, `apps/api/src/test/bdFixtures.ts`, `pages/bd/`, `schemas/bd*.ts`, `docs/BD*.md`, `docs/prompts/business-development.md` |
 
 The table is code: `scripts/wt.mjs` (`DEPARTMENTS`). Web ports are 5200 + 10 per department, outside Vite's default range
 (5173, 5174, …) so they never collide with other local Vite projects; API ports are 4000 + 100 per department, except
 that 5000 is skipped because macOS AirPlay Receiver listens on it — Legal, the eleventh row, takes API 5100 and web 5300
 (owner prompt 2026-12-07). Governance, the twelfth, takes web 5310 and API 5400: 5200 and 5300 are already web ports
-(main's and Legal's), so its API goes to the next free hundred (owner prompt 2026-12-08). A row may name its own branch
+(main's and Legal's), so its API goes to the next free hundred (owner prompt 2026-12-08). Business Development, the
+thirteenth, takes web 5320 and API 5500, the next free pair after Governance's (owner prompt 2026-12-09). A row may name its own branch
 prefix (`prefix` in `scripts/wt.mjs`): Governance's branches are `gov-<slice>`, every other department's are
 `<code>-<slice>`. `wt:new` creates a department's folder when its work starts. CI runs on every prefix above
 plus `infra-*` (platform work).
@@ -96,7 +98,7 @@ pnpm wt:check hr               # full checks + shared-files list + ff-mergeable?
 1. Every department has its own worktree folder `../erp-1-<dept>` and its own entry in the VS Code multi-root workspace
    `../eayni-erp.code-workspace` (beside the worktrees, outside every repo, never committed) under its Arabic name:
    المبيعات، الموارد البشرية، المالية، خدمة العملاء، التشغيل، المشتريات، التسويق، الاستدامة، التقنية، الشؤون القانونية،
-   الحوكمة والرقابة; `erp-1` appears as
+   الحوكمة والرقابة، تطوير الأعمال; `erp-1` appears as
    «main — لا تعدّل هنا».
 2. A new department always starts with `pnpm wt:new <dept> <slice>`: the folder from the latest `main`, its `.env`,
    `pnpm install`, the seed, and the workspace entry (the file is created with the main entry when missing). `wt:rm` removes

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import DurationSequencer from './src/test/durationSequencer';
 
 export default defineConfig({
   test: {
@@ -17,5 +18,7 @@ export default defineConfig({
     hookTimeout: 120_000,
     fileParallelism: false,
     include: ['src/**/*.test.ts'],
+    // CI shards by measured duration (test-durations.json); no effect without --shard.
+    sequence: { sequencer: DurationSequencer },
   },
 });
