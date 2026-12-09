@@ -77,3 +77,10 @@ export const bdEmployeesQuerySchema = z.object({
   limit: govLimit,
 });
 export type BdEmployeesQuery = z.infer<typeof bdEmployeesQuerySchema>;
+
+// ---- b2: «لوحة الأداء» and «التحليل والتقارير» [BD §1.2, §1.7] ------------------------------------------------------
+export const bdAnalysisQuerySchema = z.object({
+  period: govBlank(z.string(govNeed('الفترة نص')).regex(/^\d{4}(-Q[1-4]|-(0[1-9]|1[0-2]))?$/, 'الفترة شهر (سنة-شهر) أو ربع سنة (سنة-Q1) أو سنة')),
+  departmentId: govBlank(govId('الإدارة غير صالحة')),
+});
+export type BdAnalysisQuery = z.infer<typeof bdAnalysisQuerySchema>;

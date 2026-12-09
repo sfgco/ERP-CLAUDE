@@ -1,4 +1,5 @@
 import {
+  BD_DEPARTMENT_CODE,
   DEPARTMENT_NAMES_AR,
   TARGET_CLASSIFICATION_AR,
   TARGET_EDITOR_ROLE_AR,
@@ -10,6 +11,7 @@ import {
   type TargetEditorRole,
   type TargetInput,
   type TargetListQuery,
+  type TargetSource,
   type TargetStatus,
 } from '@eayni/shared';
 import type { FilterQuery } from 'mongoose';
@@ -25,7 +27,7 @@ import { User } from '../../core/auth/model';
 import { campaignNames, metricNames } from '../marketing/analysis.service';
 import { Target, type TargetDoc } from '../../core/targets/model';
 import { changeTarget, createTarget, missingBound, targetPeriodBounds, targetStatus, targetVersions } from '../../core/targets/service';
-import { OID, departmentNames, governanceUserIds, govReach, requireMember, type GovReach } from './access';
+import { OID, departmentMemberIds, departmentNames, governanceUserIds, govReach, requireMember, type GovReach } from './access';
 import { actualOf, measureOf, measures, serviceClassifications, systemReader } from './actuals';
 import { refuse } from './errors';
 
@@ -37,33 +39,71 @@ import { refuse } from './errors';
  */
 const display = (r: GovReach) => r.member || r.executive;
 
-/** Who reads a target: Governance and the executive all of them; a department manager his department's. */
+/**
+ * The screen a target is read and written through (port P1 of docs/BD_PLAN.md, bd-b2): Governance's, or Business
+ * Development's — BD creates and edits the same records through the same core service, never a second copy (DECISIONS §35
+ * answer a). The desk decides who is a member there, the editor role written on a version, the link and the audit
+ * resource; the store, the cell rule, the actual and the history stay one.
+ */
+export interface TargetsDesk {
+  reach: (req: AuthedRequest) => GovReach;
+  requireMember: (req: AuthedRequest, step: string) => GovReach;
+  source: TargetSource;
+  role: Extract<TargetEditorRole, 'governance' | 'business_development'>;
+  link: (id: string) => string;
+  auditResource: string;
+  readersAr: string;
+}
+export const GOV_TARGETS_DESK: TargetsDesk = {
+  reach: govReach,
+  requireMember,
+  source: 'governance',
+  role: 'governance',
+  link: (id) => `/governance/targets/${id}`,
+  auditResource: 'governance.targets',
+  readersAr: 'لقسم الحوكمة والرقابة والإدارة التنفيذية',
+};
+
+/** Who reads a target: the desk's members and the executive all of them; a department manager his department's. */
 function circle(r: GovReach): FilterQuery<unknown> | null {
   if (display(r)) return null;
   return { departmentId: { $in: r.managedDepartmentIds } };
 }
-async function loadVisible(req: AuthedRequest, id: string) {
+async function loadVisible(req: AuthedRequest, id: string, desk: TargetsDesk = GOV_TARGETS_DESK) {
   if (!OID.test(id)) throw notFound('المستهدف غير موجود');
-  const r = govReach(req);
+  const r = desk.reach(req);
   const c = circle(r);
-  if (c && !r.managedDepartmentIds.length) throw forbidden('المستهدفات لقسم الحوكمة والرقابة والإدارة التنفيذية ولمدير الإدارة في مستهدفات إدارته');
+  if (c && !r.managedDepartmentIds.length) throw forbidden(`المستهدفات ${desk.readersAr} ولمدير الإدارة في مستهدفات إدارته`);
   const t = (await Target.findOne({ _id: id, ...(c ?? {}) }).lean()) as unknown as TargetDoc | null;
   if (!t) throw notFound('المستهدف غير موجود');
   return { t, r };
 }
 
-/** Who may change a target (403 before 400): Governance, or the manager of the target's department (answer a). */
-export async function requireTargetEditor(req: AuthedRequest, id: string) {
-  const r = govReach(req);
+/** Who may change a target (403 before 400): the desk's members, or the manager of the target's department (answer a). */
+export async function requireTargetEditor(req: AuthedRequest, id: string, desk: TargetsDesk = GOV_TARGETS_DESK) {
+  const r = desk.reach(req);
   if (r.executive && !r.member) throw forbidden('الإدارة التنفيذية تطّلع على المستهدفات ولا تعدّلها');
-  if (!r.member && !r.managedDepartmentIds.length) throw forbidden('تعديل المستهدفات لقسم الحوكمة والرقابة ولمدير الإدارة في مستهدفات إدارته');
-  const { t } = await loadVisible(req, id);
+  if (!r.member && !r.managedDepartmentIds.length) throw forbidden(`تعديل المستهدفات ${desk.readersAr.replace(' والإدارة التنفيذية', '')} ولمدير الإدارة في مستهدفات إدارته`);
+  const { t } = await loadVisible(req, id, desk);
   return { r, t };
 }
-export function requireTargetsReader(req: AuthedRequest) {
-  const r = govReach(req);
-  if (!display(r) && !r.managedDepartmentIds.length) throw forbidden('المستهدفات لقسم الحوكمة والرقابة والإدارة التنفيذية ولمدير الإدارة في مستهدفات إدارته');
+export function requireTargetsReader(req: AuthedRequest, desk: TargetsDesk = GOV_TARGETS_DESK) {
+  const r = desk.reach(req);
+  if (!display(r) && !r.managedDepartmentIds.length) throw forbidden(`المستهدفات ${desk.readersAr} ولمدير الإدارة في مستهدفات إدارته`);
   return r;
+}
+
+/**
+ * Who hears of a target's change or low performance besides the department's manager: Governance and Business Development
+ * (GOV answer a; DECISIONS §35 Q10, Q28), each with the link to its own screen.
+ */
+async function watchers(exceptUserId?: string, only?: TargetsDesk['role']): Promise<{ userIds: string[]; link: (id: string) => string }[]> {
+  const gov = (await governanceUserIds()).filter((u) => u !== exceptUserId);
+  const bd = (await departmentMemberIds(BD_DEPARTMENT_CODE)).filter((u) => u !== exceptUserId && !gov.includes(u));
+  return [
+    { role: 'governance', userIds: gov, link: (id: string) => `/governance/targets/${id}` },
+    { role: 'business_development', userIds: bd, link: (id: string) => `/bd/targets/${id}` },
+  ].filter((w) => w.userIds.length && (!only || w.role === only));
 }
 
 async function siteNames(ids: unknown[]) {
@@ -148,8 +188,8 @@ async function rowOf(req: AuthedRequest, t: TargetDoc, depts: Map<string, string
 }
 
 /** The catalogue a form needs: measures with their unit and direction, the classifications and the sites (answer c). */
-export async function targetsMeta(req: AuthedRequest) {
-  const r = requireTargetsReader(req);
+export async function targetsMeta(req: AuthedRequest, desk: TargetsDesk = GOV_TARGETS_DESK) {
+  const r = requireTargetsReader(req, desk);
   const sites = await Site.find({ deletedAt: null }).select('nameAr').sort({ nameAr: 1 }).lean();
   return {
     canCreate: r.member,
@@ -160,7 +200,7 @@ export async function targetsMeta(req: AuthedRequest) {
   };
 }
 
-async function cellFrom(input: TargetInput) {
+async function cellFrom(input: TargetInput, source: TargetSource = 'governance') {
   const problems: { path: string; message: string }[] = [];
   const dept = await Department.findOne({ _id: input.departmentId, deletedAt: null }).select('code nameAr').lean();
   if (!dept) problems.push({ path: 'departmentId', message: 'الإدارة غير موجودة' });
@@ -180,7 +220,7 @@ async function cellFrom(input: TargetInput) {
   if (problems.length) throw refuse(problems);
   return {
     cell: {
-      source: 'governance' as const,
+      source,
       year: input.year,
       periodKind: input.periodKind,
       period: input.period,
@@ -196,15 +236,18 @@ async function cellFrom(input: TargetInput) {
   };
 }
 
-export async function createGovTarget(req: AuthedRequest, input: TargetInput) {
-  const r = requireMember(req, 'توزيع المستهدفات');
-  const { cell } = await cellFrom(input);
+export async function createGovTarget(req: AuthedRequest, input: TargetInput, desk: TargetsDesk = GOV_TARGETS_DESK) {
+  const r = desk.requireMember(req, 'توزيع المستهدفات');
+  const { cell } = await cellFrom(input, desk.source);
   const doc = await withTransaction(async (session) => {
-    const t = await createTarget(cell, { minValue: input.minValue ?? null, maxValue: input.maxValue ?? null, developmentActions: input.developmentActions ?? '' }, { userId: r.userId, name: r.nameAr, role: 'governance' }, input.reason ?? '', session ?? undefined);
-    await recordAudit(actorFrom(req), { action: 'create', resource: 'governance.targets', resourceId: String(t._id), after: { number: t.number, key: t.key, minValue: t.minValue, maxValue: t.maxValue } }, session ?? undefined);
+    const t = await createTarget(cell, { minValue: input.minValue ?? null, maxValue: input.maxValue ?? null, developmentActions: input.developmentActions ?? '' }, { userId: r.userId, name: r.nameAr, role: desk.role }, input.reason ?? '', session ?? undefined);
+    await recordAudit(actorFrom(req), { action: 'create', resource: desk.auditResource, resourceId: String(t._id), after: { number: t.number, key: t.key, minValue: t.minValue, maxValue: t.maxValue } }, session ?? undefined);
     return t;
   });
-  return getGovTarget(req, String(doc._id));
+  // A new cell is news for the other oversight department (DECISIONS §35 Q10); its own members see it in the list.
+  for (const w of await watchers(r.userId, desk.role === 'governance' ? 'business_development' : 'governance'))
+    await notify({ userIds: w.userIds, type: 'target.changed', bodyAr: `${doc.number} — ${measureOf(doc.measure)?.nameAr ?? doc.measure} — ${targetPeriodAr(doc.period)} — ${r.nameAr} (${TARGET_EDITOR_ROLE_AR[desk.role]})`, link: w.link(String(doc._id)), data: { targetId: String(doc._id), version: 1 } });
+  return getGovTarget(req, String(doc._id), desk);
 }
 
 /**
@@ -212,33 +255,27 @@ export async function createGovTarget(req: AuthedRequest, input: TargetInput) {
  * department's bounds and actions, with a reason. Governance (and Business Development, when it exists) is told of
  * every change made by someone else.
  */
-export async function changeGovTarget(req: AuthedRequest, id: string, input: TargetChange) {
-  const { r, t } = await requireTargetEditor(req, id);
-  const role: TargetEditorRole = r.member ? 'governance' : 'department_manager';
+export async function changeGovTarget(req: AuthedRequest, id: string, input: TargetChange, desk: TargetsDesk = GOV_TARGETS_DESK) {
+  const { r, t } = await requireTargetEditor(req, id, desk);
+  const role: TargetEditorRole = r.member ? desk.role : 'department_manager';
   if (!r.member && !r.managedDepartmentIds.includes(String(t.departmentId))) throw forbidden('يعدّل مدير الإدارة مستهدفات إدارته فقط');
   const miss = missingBound(t.direction as 'higher' | 'lower', { minValue: input.minValue ?? null, maxValue: input.maxValue ?? null });
   if (miss) throw refuse([miss]);
   const out = await withTransaction(async (session) => {
     const res = await changeTarget(id, input.version, { minValue: input.minValue ?? null, maxValue: input.maxValue ?? null, developmentActions: input.developmentActions ?? t.developmentActions ?? '' }, { userId: r.userId, name: r.nameAr, role }, input.reason, session ?? undefined);
     if (!res) throw notFound('المستهدف غير موجود');
-    await recordAudit(actorFrom(req), { action: 'update', resource: 'governance.targets', resourceId: id, before: { version: res.before.version, minValue: res.before.minValue, maxValue: res.before.maxValue }, after: { version: res.after.version, minValue: res.after.minValue, maxValue: res.after.maxValue, reason: input.reason, by: role } }, session ?? undefined);
+    await recordAudit(actorFrom(req), { action: 'update', resource: desk.auditResource, resourceId: id, before: { version: res.before.version, minValue: res.before.minValue, maxValue: res.before.maxValue }, after: { version: res.after.version, minValue: res.after.minValue, maxValue: res.after.maxValue, reason: input.reason, by: role } }, session ?? undefined);
     return res;
   });
-  const told = new Set(await governanceUserIds());
-  told.delete(r.userId);
-  if (told.size)
-    await notify({
-      userIds: [...told],
-      type: 'target.changed',
-      bodyAr: `${t.number} — ${measureNameAr(t.measure, await scopeNames([t as TargetDoc]))} — ${targetPeriodAr(t.period)} — ${r.nameAr} (${TARGET_EDITOR_ROLE_AR[role]}): ${input.reason}`,
-      link: `/governance/targets/${id}`,
-      data: { targetId: id, version: out.after.version },
-    });
-  return getGovTarget(req, id);
+  // Governance and Business Development are told of every change made by someone else (GOV answer a; DECISIONS §35 Q10).
+  const bodyAr = `${t.number} — ${measureNameAr(t.measure, await scopeNames([t as TargetDoc]))} — ${targetPeriodAr(t.period)} — ${r.nameAr} (${TARGET_EDITOR_ROLE_AR[role]}): ${input.reason}`;
+  for (const w of await watchers(r.userId))
+    await notify({ userIds: w.userIds, type: 'target.changed', bodyAr, link: w.link(id), data: { targetId: id, version: out.after.version } });
+  return getGovTarget(req, id, desk);
 }
 
-export async function listGovTargets(req: AuthedRequest, q: TargetListQuery) {
-  const r = requireTargetsReader(req);
+export async function listGovTargets(req: AuthedRequest, q: TargetListQuery, desk: TargetsDesk = GOV_TARGETS_DESK) {
+  const r = requireTargetsReader(req, desk);
   const filter: FilterQuery<unknown> = { withdrawn: { $ne: true } };
   const c = circle(r);
   if (c) Object.assign(filter, c);
@@ -259,8 +296,8 @@ export async function listGovTargets(req: AuthedRequest, q: TargetListQuery) {
   return { items: kept.slice((q.page - 1) * q.limit, q.page * q.limit), total: kept.length, page: q.page, limit: q.limit, counts, canCreate: r.member };
 }
 
-export async function getGovTarget(req: AuthedRequest, id: string) {
-  const { t, r } = await loadVisible(req, id);
+export async function getGovTarget(req: AuthedRequest, id: string, desk: TargetsDesk = GOV_TARGETS_DESK) {
+  const { t, r } = await loadVisible(req, id, desk);
   const depts = await departmentNames([t.departmentId]);
   const names = await scopeNames([t]);
   const versions = await targetVersions(id);
@@ -320,6 +357,17 @@ export async function runLowPerformance(now = new Date()): Promise<{ alerted: nu
       link: `/governance/targets/${t._id}`,
       data: { targetId: String(t._id) },
     });
+    // bd-b2 [BD §1.5, §5 «المبيعات — انخفاض الإيرادات عن المستهدف»; DECISIONS §35 Q28; port P4]: Business Development is
+    // told of the same target once, with the link to its own screen — the same claim, never a second alert job.
+    const bdOnly = (await departmentMemberIds(BD_DEPARTMENT_CODE)).filter((u) => !governance.includes(u) && !managers.includes(u));
+    if (bdOnly.length)
+      await notify({
+        userIds: bdOnly,
+        type: 'gov.target.low',
+        bodyAr: `${t.number} — ${measureNameAr(t.measure, names)}${cell ? ` (${cell})` : ''} — ${targetPeriodAr(t.period)}${ended ? '' : ' (أثناء الفترة)'}`,
+        link: `/bd/targets/${t._id}`,
+        data: { targetId: String(t._id) },
+      });
     alerted++;
   }
   return { alerted };

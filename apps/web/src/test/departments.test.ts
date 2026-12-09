@@ -133,8 +133,9 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
   {
     code: 'bd',
     // b1 [BD §1, §1.7, §2; DECISIONS §35]: the menu of twelve tiles and the door to the other departments.
-    routes: ['/bd', '/bd/departments', '/bd/departments/:code', '/bd/employees'],
-    nav: ['/bd', '/bd/departments', '/bd/employees'],
+    // b2: the targets (Governance's screens through /bd), the analysis.
+    routes: ['/bd', '/bd/departments', '/bd/departments/:code', '/bd/employees', '/bd/targets', '/bd/targets/new', '/bd/targets/:id', '/bd/analysis'],
+    nav: ['/bd', '/bd/departments', '/bd/employees', '/bd/targets', '/bd/analysis'],
     apiMounts: ['/bd'],
     modules: ['registerBdModule'],
   },

@@ -405,6 +405,8 @@ export function AppShell() {
   ];
   const bdItems = [
     { to: '/bd', label: t('nav.bdHome'), icon: LayoutDashboard, show: !!bdMeta.data?.reader },
+    { to: '/bd/targets', label: t('nav.bdTargets'), icon: Target, show: !!bdMeta.data?.reader },
+    { to: '/bd/analysis', label: t('nav.bdAnalysis'), icon: BarChart3, show: !!bdMeta.data?.reader },
     { to: '/bd/departments', label: t('nav.bdDepartments'), icon: Building2, show: !!bdMeta.data?.door },
     { to: '/bd/employees', label: t('nav.bdEmployees'), icon: Users, show: !!bdMeta.data?.door },
   ];

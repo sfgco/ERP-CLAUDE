@@ -1,5 +1,5 @@
 import { Router, type RequestHandler } from 'express';
-import { bdEmployeesQuerySchema, govHubReportSchema } from '@eayni/shared';
+import { bdAnalysisQuerySchema, bdEmployeesQuerySchema, govDashboardQuerySchema, govHubReportSchema, targetChangeSchema, targetInputSchema, targetListQuerySchema } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
@@ -7,6 +7,8 @@ import { requireAuth } from '../../core/auth/middleware';
 import { requireDoor, requireManager, requireMember, requireReader } from './access';
 import * as meta from './meta';
 import * as door from './door';
+import * as targets from './targets';
+import * as dashboard from './dashboard';
 
 /**
  * Business Development API [BD; docs/BD_PLAN.md; DECISIONS §35], mounted at `/api/v1/bd`. Who may call a route is
@@ -58,3 +60,15 @@ r.post(
     else res.json(out.body);
   }),
 );
+
+// ---- «المستهدفات» [BD §3, §1.3; answers a, e; port P1] — the one store, written through the same core service ------------
+const targetsReader = gate((req) => targets.requireBdTargetsReader(req));
+r.get('/targets/meta', ...authed, targetsReader, json((req) => targets.bdTargetsMeta(req)));
+r.get('/targets', ...authed, targetsReader, validate(targetListQuerySchema, 'query'), json((req) => targets.listBdTargets(req, req.query as never)));
+r.post('/targets', ...authed, member('المستهدفات'), validate(targetInputSchema), json((req) => targets.createBdTarget(req, req.body), 201));
+r.get('/targets/:id', ...authed, targetsReader, json((req) => targets.getBdTarget(req, req.params.id)));
+r.post('/targets/:id/versions', ...authed, gate((req) => targets.requireBdTargetEditor(req, req.params.id)), validate(targetChangeSchema), json((req) => targets.changeBdTarget(req, req.params.id, req.body), 201));
+
+// ---- «لوحة الأداء» and «التحليل والتقارير» [BD §1.2, §1.7; plan §12] — BD and the executive ------------------------------
+r.get('/dashboard', ...authed, reader('لوحة الأداء'), validate(govDashboardQuerySchema, 'query'), json((req) => dashboard.bdDashboard(req, req.query as never)));
+r.get('/analysis', ...authed, reader('التحليل والتقارير'), validate(bdAnalysisQuerySchema, 'query'), json((req) => dashboard.bdAnalysis(req, req.query as never)));

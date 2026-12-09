@@ -158,6 +158,7 @@ import { GovDepartmentPage, GovDepartmentsPage, GovEmployeesPage } from './pages
 import { GovLogPage } from './pages/governance/LogPage';
 import { BdHomePage } from './pages/bd/HomePage';
 import { BdDepartmentPage, BdDepartmentsPage, BdEmployeesPage } from './pages/bd/DoorPages';
+import { BdAnalysisPage } from './pages/bd/AnalysisPage';
 import { SettlementsPage } from './pages/finance/SettlementsPage';
 import { FinRequestsPage } from './pages/finance/RequestsPage';
 import { FinRequestFormPage } from './pages/finance/RequestFormPage';
@@ -459,6 +460,11 @@ export const router = createBrowserRouter([
               { path: '/bd/departments', element: <BdDepartmentsPage /> },
               { path: '/bd/departments/:code', element: <BdDepartmentPage /> },
               { path: '/bd/employees', element: <BdEmployeesPage /> },
+              // b2 [BD §3, §1.2, §1.3]: the one target store through BD's API — Governance's screens with base '/bd'.
+              { path: '/bd/targets', element: <GovTargetsPage base="/bd" /> },
+              { path: '/bd/targets/new', element: <GovNewTargetPage base="/bd" /> },
+              { path: '/bd/targets/:id', element: <GovTargetPage base="/bd" /> },
+              { path: '/bd/analysis', element: <BdAnalysisPage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

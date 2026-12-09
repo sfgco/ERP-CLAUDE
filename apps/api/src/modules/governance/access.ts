@@ -96,6 +96,17 @@ export async function governanceManagerIds(): Promise<string[]> {
   return users.map((u) => String(u._id));
 }
 
+/**
+ * Every active member of a department by its code — Business Development hears of the one store's changes and alerts
+ * as Governance does (bd-b2, port P1/P4 of docs/BD_PLAN.md; DECISIONS §35 Q10, Q28).
+ */
+export async function departmentMemberIds(code: string): Promise<string[]> {
+  const dept = await Department.findOne({ code, deletedAt: null }).select('_id').lean();
+  if (!dept) return [];
+  const users = await User.find({ departmentId: dept._id, status: 'active', deletedAt: null }).select('_id').lean();
+  return users.map((u) => String(u._id));
+}
+
 export async function departmentNames(ids: unknown[]): Promise<Map<string, string>> {
   const uniq = [...new Set(ids.map(String))].filter((x) => OID.test(x));
   const rows = uniq.length ? await Department.find({ _id: { $in: uniq } }).select('nameAr').lean() : [];

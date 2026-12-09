@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { targetChangeSchema, targetInputSchema } from '@eayni/shared';
 import { get, post } from '@/lib/api';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
-import { useGovMeta, type Paged } from './_data';
+import { type Paged } from './_data';
 import { GovNumber, When, useGovRefusal } from './_ui';
 import { crossedTargetBounds } from './_form';
 
@@ -86,17 +86,26 @@ function periodsOf(kind: string, year: number): string[] {
   return Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
 }
 
-function useTargetsMeta() {
-  return useQuery({ queryKey: ['governance', 'targets', 'meta'], queryFn: () => get<TargetsMeta>('/governance/targets/meta') });
+/**
+ * The screens of the one target store, through Governance's API or Business Development's (`base`: '/governance' or
+ * '/bd' — port P1, bd-b2): the same pages, the same records; each API decides who reads and who writes.
+ */
+type Base = '/governance' | '/bd';
+function useTargetsMeta(base: Base) {
+  return useQuery({ queryKey: [base, 'targets', 'meta'], queryFn: () => get<TargetsMeta>(`${base}/targets/meta`) });
+}
+/** The reader flag and the departments list, from the desk's own meta (both answer the same shape). */
+function useDeskMeta(base: Base) {
+  return useQuery({ queryKey: [base === '/bd' ? 'bd' : 'governance', 'meta'], queryFn: () => get<{ reader: boolean; departments: { id: string; nameAr: string; code: string }[] }>(`${base}/meta`), staleTime: 60_000 });
 }
 
-export function GovTargetsPage() {
+export function GovTargetsPage({ base = '/governance' }: { base?: Base }) {
   const { t } = useTranslation();
-  const meta = useGovMeta();
-  const tm = useTargetsMeta();
+  const meta = useDeskMeta(base);
+  const tm = useTargetsMeta(base);
   const [sp, setSp] = useSearchParams();
   const qs = sp.toString();
-  const list = useQuery({ queryKey: ['governance', 'targets', 'list', qs], queryFn: () => get<Paged<TargetRow> & { counts: Record<string, number>; canCreate: boolean }>(`/governance/targets?${qs}`) });
+  const list = useQuery({ queryKey: [base, 'targets', 'list', qs], queryFn: () => get<Paged<TargetRow> & { counts: Record<string, number>; canCreate: boolean }>(`${base}/targets?${qs}`) });
   const set = (k: string, v: string) => {
     const n = new URLSearchParams(sp);
     if (v) n.set(k, v);
@@ -110,7 +119,7 @@ export function GovTargetsPage() {
       <PageHeader
         title={sp.get('mine') === 'true' ? t('gov.targets.mineTitle') : t('gov.targets.title')}
         subtitle={t('gov.targets.subtitle')}
-        actions={tm.data?.canCreate ? <Link to="/governance/targets/new"><Button>{t('gov.targets.new')}</Button></Link> : null}
+        actions={tm.data?.canCreate ? <Link to={`${base}/targets/new`}><Button>{t('gov.targets.new')}</Button></Link> : null}
       />
       <Card>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -189,7 +198,7 @@ export function GovTargetsPage() {
             {list.data.items.map((r) => (
               <tr key={r._id}>
                 <Td>
-                  <GovNumber value={r.number} to={`/governance/targets/${r._id}`} />
+                  <GovNumber value={r.number} to={`${base}/targets/${r._id}`} />
                 </Td>
                 <Td className="min-w-40">
                   {r.measureAr}
@@ -217,10 +226,10 @@ export function GovTargetsPage() {
   );
 }
 
-export function GovNewTargetPage() {
+export function GovNewTargetPage({ base = '/governance' }: { base?: Base }) {
   const { t } = useTranslation();
-  const meta = useGovMeta();
-  const tm = useTargetsMeta();
+  const meta = useDeskMeta(base);
+  const tm = useTargetsMeta(base);
   const nav = useNavigate();
   const qc = useQueryClient();
   const [form, setForm] = useState({ year: String(YEARS[1]), periodKind: 'monthly', period: '', departmentId: '', siteId: '', classificationKind: '', classificationRef: '', measure: '', min: '', max: '', developmentActions: '' });
@@ -241,10 +250,10 @@ export function GovNewTargetPage() {
   };
   const { errors, refusal, refused } = useGovRefusal(body, targetInputSchema, crossedTargetBounds);
   const save = useMutation({
-    mutationFn: () => post<TargetView>('/governance/targets', body),
+    mutationFn: () => post<TargetView>(`${base}/targets`, body),
     onSuccess: (r) => {
-      void qc.invalidateQueries({ queryKey: ['governance', 'targets'] });
-      nav(`/governance/targets/${r._id}`);
+      void qc.invalidateQueries({ queryKey: [base, 'targets'] });
+      nav(`${base}/targets/${r._id}`);
     },
     onError: refused,
   });
@@ -358,7 +367,7 @@ export function GovNewTargetPage() {
           <Button loading={save.isPending} onClick={() => save.mutate()}>
             {t('gov.common.save')}
           </Button>
-          <Link to="/governance/targets">
+          <Link to={`${base}/targets`}>
             <Button variant="secondary">{t('gov.common.cancel')}</Button>
           </Link>
         </div>
@@ -367,17 +376,17 @@ export function GovNewTargetPage() {
   );
 }
 
-function ChangeTarget({ target }: { target: TargetView }) {
+function ChangeTarget({ target, base }: { target: TargetView; base: Base }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [form, setForm] = useState({ min: toText(target.minValue, target.unit), max: toText(target.maxValue, target.unit), developmentActions: target.developmentActions, reason: '' });
   const body = { minValue: toStored(form.min, target.unit), maxValue: toStored(form.max, target.unit), developmentActions: form.developmentActions, reason: form.reason, version: target.version };
   const { errors, refusal, refused, clear } = useGovRefusal(body, targetChangeSchema, crossedTargetBounds);
   const save = useMutation({
-    mutationFn: () => post<TargetView>(`/governance/targets/${target._id}/versions`, body),
+    mutationFn: () => post<TargetView>(`${base}/targets/${target._id}/versions`, body),
     onSuccess: (r) => {
-      qc.setQueryData(['governance', 'target', target._id], r);
-      void qc.invalidateQueries({ queryKey: ['governance', 'targets'] });
+      qc.setQueryData([base, 'target', target._id], r);
+      void qc.invalidateQueries({ queryKey: [base, 'targets'] });
       setForm((f) => ({ ...f, reason: '' }));
       clear();
     },
@@ -413,10 +422,10 @@ function ChangeTarget({ target }: { target: TargetView }) {
   );
 }
 
-export function GovTargetPage() {
+export function GovTargetPage({ base = '/governance' }: { base?: Base }) {
   const { t } = useTranslation();
   const { id = '' } = useParams();
-  const q = useQuery({ queryKey: ['governance', 'target', id], queryFn: () => get<TargetView>(`/governance/targets/${id}`) });
+  const q = useQuery({ queryKey: [base, 'target', id], queryFn: () => get<TargetView>(`${base}/targets/${id}`) });
   if (q.isLoading) return <Spinner />;
   if (q.error || !q.data) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   const r = q.data;
@@ -473,7 +482,7 @@ export function GovTargetPage() {
         {r.actualNoteAr && r.status !== 'no_source' && <p className="mt-2 text-sm text-slate-500">{r.actualNoteAr}</p>}
         <p className="mt-2 text-xs text-slate-500">{t('gov.targets.actualFrom')}</p>
       </Card>
-      {r.canEdit && <ChangeTarget key={r.version} target={r} />}
+      {r.canEdit && <ChangeTarget key={r.version} target={r} base={base} />}
       <Card title={t('gov.targets.versions')}>
         <Table head={[t('gov.targets.version'), t('gov.targets.min'), t('gov.targets.max'), t('gov.targets.reason'), t('gov.targets.by'), t('gov.targets.at')]}>
           {r.versions.map((v) => (
