@@ -131,7 +131,15 @@ jobs:
         run: echo "DEPLOY_STARTED_MS=$(date +%s%3N)" >> "$GITHUB_ENV"
       - name: Deploy
         id: deploy
-        run: scripts/first-deploy.sh "${STAGE}"
+        shell: bash # -eo pipefail: the script's exit status survives the tee
+        run: scripts/first-deploy.sh "${STAGE}" 2>&1 | tee "${RUNNER_TEMP}/deploy.log"
+      # The job log needs admin rights to read; annotations do not. The baseline and smoke lines become notices on the
+      # run page (URLs masked), also when the smoke check failed.
+      - name: Smoke results
+        if: always() && steps.deploy.outcome != 'skipped'
+        run: |
+          grep -E '^(PASS|FAIL|SKIP|baseline:)' "${RUNNER_TEMP}/deploy.log" | sed -E 's#https://[^ ]+#<url>#g' |
+            sed 's/^/::notice title=Smoke check::/' || true
       # Read-only: per new API container, Lambda's Init Duration and the first request's phases (docs/DEPLOY.md
       # "Cold starts"). Runs when the deploy step ran, also when the smoke check failed — that is when it matters.
       - name: Cold-start report
