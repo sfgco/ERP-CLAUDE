@@ -13,7 +13,8 @@ import { Employee } from '../hr/model';
 import { periodBounds, riyadhPeriod } from '../../core/kpi/service';
 import { runPrepReminders } from '../../core/calendar/jobs';
 import { buildCards, cardStatus } from './analysis.service';
-import { MktActual, MktCampaign, MktContentItem, MktEvent, MktPlan, MktPlatformAccount, MktProject, MktTarget } from './model';
+import { MktActual, MktCampaign, MktContentItem, MktEvent, MktPlan, MktPlatformAccount, MktProject } from './model';
+import { TargetVersion } from '../../core/targets/model';
 import { runCampaignReportJob } from './service';
 
 const app = () => testApp();
@@ -632,7 +633,9 @@ describe('Marketing M1 — content, analysis builder, targets and KPIs [MKT §4,
     expect((await api(fx.t.hind).post('/marketing/targets', { ...base, reason: 'لا تغيير' })).status).toBe(400);
     const v2 = await api(fx.t.hind).post('/marketing/targets', { ...base, value: 12_000, reason: 'حملة إضافية' });
     expect(v2.body).toMatchObject({ version: 2, value: 12_000, previousValue: 10_000, reason: 'حملة إضافية', byName: 'hind' });
-    expect(await MktTarget.countDocuments({ key: v1.body.key })).toBe(2);
+    // One record in the one target store [GOV §1.4; answer a]: v1 and v2 are versions of the same cell.
+    const versionsOfCell = async () => TargetVersion.countDocuments({ targetId: (await TargetVersion.findById(v1.body._id).lean())!.targetId });
+    expect(await versionsOfCell()).toBe(2);
     const listed = await api(fx.t.lama).get(`/marketing/targets?period=${period}&history=true`);
     expect(listed.body.items).toHaveLength(1);
     expect(listed.body.items[0]).toMatchObject({ value: 12_000, metricNameAr: 'عدد المشاهدات', scopeName: 'تطبيق عيني' });
@@ -641,7 +644,7 @@ describe('Marketing M1 — content, analysis builder, targets and KPIs [MKT §4,
     expect(w.body).toMatchObject({ version: 3, withdrawn: true, previousValue: 12_000 });
     expect((await api(fx.t.hind).post(`/marketing/targets/${v2.body._id}/withdraw`, { reason: 'مرة ثانية' })).status).toBe(409);
     expect((await api(fx.t.lama).get(`/marketing/targets?period=${period}`)).body.items).toHaveLength(0);
-    expect(await MktTarget.countDocuments({ key: v1.body.key })).toBe(3);
+    expect(await versionsOfCell()).toBe(3);
   });
 
   it('actuals: typed and imported numbers are never mixed, a correction is a new entry, system-computed metrics cannot be typed [MKT §12.2]', async () => {

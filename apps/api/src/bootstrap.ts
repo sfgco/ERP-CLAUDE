@@ -58,6 +58,7 @@ import { runPrepReminders } from './core/calendar/jobs';
 import { canAccessEvent } from './core/calendar/service';
 import { registerRecordResolver } from './core/records/resolvers';
 import { CalendarEvent } from './core/calendar/model';
+import { takeOverModuleTargets } from './core/targets/takeover';
 
 let jobsRegistered = false;
 /**
@@ -160,6 +161,8 @@ export async function ensureBaseline(): Promise<void> {
   await ensureMarketingMetrics(); // the fields of MKT §12.1 and the KPIs of MKT §4
   await ensureDefaultTags('sales', DEFAULT_SALES_TAGS); // [SAL §10.4]
   await backfillIdentityHashes();
+  // g6 [GOV §1.4; answer a]: the six modules' own target rows are carried into the one target store, once (idempotent).
+  await takeOverModuleTargets();
 }
 
 /**

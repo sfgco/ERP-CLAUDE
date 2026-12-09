@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 export const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i, 'معرّف غير صالح');
+/** zod's «Required» / «Expected …» in Arabic: what a missing or mistyped field answers (CLAUDE.md "Language and locale"). */
+export const requiredAr = (message: string, typeMessage = message) => ({ required_error: message, invalid_type_error: typeMessage });
 export const emailSchema = z.string().trim().toLowerCase().email('بريد إلكتروني غير صالح');
 export const phoneSchema = z
   .string()

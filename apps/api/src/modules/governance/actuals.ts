@@ -2,6 +2,7 @@ import { SALES_SERVICE_TYPE_AR, type TargetUnit } from '@eayni/shared';
 import type { AuthedRequest } from '../../core/http/context';
 import { listKpiDefinitions } from '../../core/kpi/registry';
 import { targetMonths, targetPeriodBounds } from '../../core/targets/service';
+import { kpiFactor, toStored } from '../../core/targets/modules';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { revenueFacts } from '../finance/invoices.service';
 import { kpiActuals as csActuals } from '../cs/kpi.service';
@@ -69,7 +70,11 @@ async function monthly(m: Measure, month: string): Promise<number | null> {
   if (m.module === 'cs') return ((await csActuals(month)) as Record<string, { actual: number | null }>)[m.code]?.actual ?? null;
   if (m.module === 'procurement') return ((await prcActuals(month)) as Record<string, { actual: number | null }>)[m.code]?.actual ?? null;
   if (m.module === 'it') return ((await itActuals(month)) as Record<string, { actual: number | null }>)[m.code]?.actual ?? null;
-  if (m.module === 'sustainability') return (await susCards(month)).find((c) => c.code === m.code)?.actual ?? null;
+  if (m.module === 'sustainability') {
+    // The card shows «المواد المحولة عن المرادم» in tons; the measure (and its target) is kept in kilograms (g6).
+    const actual = (await susCards(month)).find((c) => c.code === m.code)?.actual ?? null;
+    return actual === null ? null : toStored(actual, kpiFactor(m.code));
+  }
   return null;
 }
 

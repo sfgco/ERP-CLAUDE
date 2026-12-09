@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isoDateSchema, objectIdSchema } from './common';
+import { isoDateSchema, objectIdSchema, requiredAr } from './common';
 
 /**
  * Marketing module [MKT] — slice M1 (MKT §16 «المرحلة الأولى»: المشاريع، الخطط التشغيلية، المهام، التقويم المشترك،
@@ -436,19 +436,22 @@ export const mktAnalysisFormSchema = z
   .strict();
 
 export const setMktTargetSchema = z
-  .object({
-    metricCode: z.string().trim().min(1).max(60),
-    period: periodSchema,
-    scope: z.enum(MKT_TARGET_SCOPES),
-    scopeId: objectIdSchema.optional(),
-    platform: z.string().trim().max(60).optional(),
-    value: z.number().int().min(0).max(1_000_000_000_000),
-    reason: text(1000).optional(),
-  })
-  .strict()
+  .object(
+    {
+      metricCode: z.string(requiredAr('اختر المؤشر')).trim().min(1, 'اختر المؤشر').max(60, 'اختر المؤشر من القائمة'),
+      period: z.string(requiredAr('اختر الشهر', 'الشهر بصيغة YYYY-MM')).regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الشهر بصيغة YYYY-MM'),
+      scope: z.enum(MKT_TARGET_SCOPES, { errorMap: () => ({ message: 'اختر المستهدف: للقسم أو لمشروع أو لحملة' }) }),
+      scopeId: z.string(requiredAr('حدّد المشروع أو الحملة')).regex(/^[a-f\d]{24}$/i, 'معرّف غير صالح').optional(),
+      platform: z.string(requiredAr('المنصة نص')).trim().max(60, 'اختر المنصة من القائمة').optional(),
+      value: z.number(requiredAr('القيمة مطلوبة', 'القيمة رقم')).int('القيمة عدد صحيح').min(0, 'القيمة لا تكون سالبة').max(1_000_000_000_000, 'القيمة كبيرة جداً'),
+      reason: z.string(requiredAr('السبب نص')).trim().max(1000, 'السبب لا يتجاوز 1000 حرف').optional(),
+    },
+    requiredAr('بيانات المستهدف مطلوبة'),
+  )
+  .strict('حقل غير معروف في المستهدف')
   .refine((t) => t.scope === 'department' || !!t.scopeId, { message: 'حدّد المشروع أو الحملة', path: ['scopeId'] });
 export type SetMktTargetInput = z.infer<typeof setMktTargetSchema>;
-export const withdrawMktTargetSchema = z.object({ reason: z.string().trim().min(2).max(1000) }).strict();
+export const withdrawMktTargetSchema = z.object({ reason: z.string(requiredAr('اذكر سبب السحب')).trim().min(2, 'اذكر سبب السحب').max(1000, 'السبب لا يتجاوز 1000 حرف') }, requiredAr('اذكر سبب السحب')).strict('حقل غير معروف');
 export const listMktTargetsQuerySchema = z.object({
   period: periodSchema.optional(),
   scope: z.enum(MKT_TARGET_SCOPES).optional(),

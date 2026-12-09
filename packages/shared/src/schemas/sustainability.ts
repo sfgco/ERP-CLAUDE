@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { emailSchema, isoDateSchema, objectIdSchema, phoneSchema } from './common';
+import { emailSchema, isoDateSchema, objectIdSchema, phoneSchema, requiredAr } from './common';
 
 /**
  * Sustainability & Partnerships module [SUS] — «التنمية المستدامة والشراكات». Arabic labels are the spec's own words;
@@ -355,8 +355,16 @@ export const SUS_KPI_CODES = SUS_KPIS.map((k) => k.code) as [SusKpiCode, ...SusK
 /** A KPI period: `YYYY-MM` (monthly), `YYYY-Qn` (quarterly) or `YYYY` (yearly), matching the KPI's own period. */
 export const susKpiPeriodSchema = z.string().regex(/^\d{4}(-(0[1-9]|1[0-2])|-Q[1-4])?$/, 'الفترة: YYYY-MM أو YYYY-Q1 أو YYYY');
 export const setSusTargetSchema = z
-  .object({ kpiCode: z.enum(SUS_KPI_CODES), period: susKpiPeriodSchema, value: z.number().min(0).max(1_000_000_000_000), reason: text(1000).optional() })
-  .strict();
+  .object(
+    {
+      kpiCode: z.enum(SUS_KPI_CODES, { errorMap: () => ({ message: 'اختر مؤشراً من مؤشرات التنمية المستدامة' }) }),
+      period: z.string(requiredAr('اختر الفترة', 'الفترة: YYYY-MM أو YYYY-Q1 أو YYYY')).regex(/^\d{4}(-(0[1-9]|1[0-2])|-Q[1-4])?$/, 'الفترة: YYYY-MM أو YYYY-Q1 أو YYYY'),
+      value: z.number(requiredAr('القيمة مطلوبة', 'القيمة رقم')).min(0, 'القيمة لا تكون سالبة').max(1_000_000_000_000, 'القيمة كبيرة جداً'),
+      reason: z.string(requiredAr('السبب نص')).trim().max(1000, 'السبب لا يتجاوز 1000 حرف').optional(),
+    },
+    requiredAr('بيانات المستهدف مطلوبة'),
+  )
+  .strict('حقل غير معروف في المستهدف');
 export type SetSusTargetInput = z.infer<typeof setSusTargetSchema>;
 export const susDashboardQuerySchema = z.object({ year: z.coerce.number().int().min(2000).max(2100).optional(), month: z.coerce.number().int().min(1).max(12).optional() }).strict();
 

@@ -4,7 +4,7 @@ import { AuditLog } from '../../core/audit/model';
 import { businessDaysBetween, loadHolidaySet, riyadhDayStartOf } from '../../core/dates/businessDays';
 import { listKpiDefinitions } from '../../core/kpi/registry';
 import { day, inboxAct, prcApi as api, prcSetup, sentRequest, upload, type PrcFx } from '../../test/prcFixtures';
-import { PrcTarget } from './kpi.model';
+import { Target, TargetVersion } from '../../core/targets/model';
 import { PrcCase, PrcRequest } from './model';
 import { PrcOrder } from './orders.model';
 
@@ -157,7 +157,9 @@ describe('Procurement P5 — the six KPIs and their targets [PRC §8; plan §7.1
     expect(noReason.status).toBe(400);
     expect(noReason.body.error.details[0].path).toBe('reason');
     expect((await set(fx.t.nasser, { kpiCode: 'prc.supplier_on_time', period, value: 85, reason: 'موسم رمضان' })).status).toBe(200);
-    expect(await PrcTarget.countDocuments({ kpiCode: 'prc.supplier_on_time', period })).toBe(2);
+    // One record in the one target store [GOV §1.4; answer a], two versions.
+    const cell = await Target.findOne({ measure: 'prc.supplier_on_time', period, departmentCode: 'procurement' }).lean();
+    expect(await TargetVersion.countDocuments({ targetId: cell!._id })).toBe(2);
     expect(await AuditLog.countDocuments({ resource: 'procurement.kpi' })).toBe(2);
     const k = (await api(fx.t.talal).get(`/procurement/kpi?period=${period}`)).body;
     expect(k.items.find((x: { code: string }) => x.code === 'prc.supplier_on_time')).toMatchObject({ target: 85, status: 'no_data' });

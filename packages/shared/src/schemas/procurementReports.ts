@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema } from './common';
+import { objectIdSchema, requiredAr } from './common';
 
 /**
  * Procurement P5 [PRC §7, §8, §10.6; docs/PRC_PLAN.md §7.9–§7.11; DECISIONS §31 Q20–Q22]: «لوحة التحكم» (the eight lines
@@ -45,13 +45,16 @@ export type PrcKpiCode = (typeof PRC_KPIS)[number]['code'];
 export const prcPeriodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الشهر بصيغة YYYY-MM');
 export const prcKpiQuerySchema = z.object({ period: prcPeriodSchema.optional() }).strict();
 export const setPrcTargetSchema = z
-  .object({
-    kpiCode: z.enum(PRC_KPIS.map((k) => k.code) as [PrcKpiCode, ...PrcKpiCode[]], { errorMap: () => ({ message: 'اختر مؤشراً من مؤشرات المشتريات' }) }),
-    period: prcPeriodSchema,
-    value: z.number({ invalid_type_error: 'القيمة رقم' }).min(0, 'القيمة لا تكون سالبة').max(1_000_000, 'القيمة كبيرة جداً'),
-    reason: z.string().trim().max(1000, 'السبب لا يتجاوز 1000 حرف').optional(),
-  })
-  .strict();
+  .object(
+    {
+      kpiCode: z.enum(PRC_KPIS.map((k) => k.code) as [PrcKpiCode, ...PrcKpiCode[]], { errorMap: () => ({ message: 'اختر مؤشراً من مؤشرات المشتريات' }) }),
+      period: z.string(requiredAr('اختر الشهر', 'الشهر بصيغة YYYY-MM')).regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الشهر بصيغة YYYY-MM'),
+      value: z.number(requiredAr('القيمة مطلوبة', 'القيمة رقم')).min(0, 'القيمة لا تكون سالبة').max(1_000_000, 'القيمة كبيرة جداً'),
+      reason: z.string(requiredAr('السبب نص')).trim().max(1000, 'السبب لا يتجاوز 1000 حرف').optional(),
+    },
+    requiredAr('بيانات المستهدف مطلوبة'),
+  )
+  .strict('حقل غير معروف في المستهدف');
 export type SetPrcTargetInput = z.infer<typeof setPrcTargetSchema>;
 
 // ---- Reports -------------------------------------------------------------------------------------------------

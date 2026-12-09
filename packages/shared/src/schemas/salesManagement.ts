@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema, paginationSchema, riyadhDaySchema } from './common';
+import { objectIdSchema, paginationSchema, requiredAr, riyadhDaySchema } from './common';
 import { SALES_SERVICE_TYPES } from './sales';
 
 /**
@@ -32,19 +32,23 @@ export const SALES_TARGET_DIMENSION_AR: Record<SalesTargetDimension, string> = {
 };
 
 export const setSalesTargetSchema = z
-  .object({
-    period: periodSchema,
-    scope: z.enum(SALES_TARGET_SCOPES),
-    userId: objectIdSchema.optional(),
-    dimension: z.enum(SALES_TARGET_DIMENSIONS).default('none'),
-    /** Service type for `service`, price-list item id for `material`. */
-    dimensionKey: z.string().trim().max(60).optional(),
-    metric: z.enum(SALES_TARGET_METRICS).default('revenue'),
-    /** Halalas for revenue, kilograms for quantity. */
-    value: z.number().int().min(0).max(1_000_000_000_000),
-    /** Required by the server when the target already has a version [SAL §11.1 «سبب التعديل»]. */
-    reason: z.string().trim().max(1000).optional(),
-  })
+  .object(
+    {
+      // Every missing or mistyped field answers in Arabic (the one target store's module door — GOV g6).
+      period: z.string(requiredAr('اختر الشهر', 'الفترة بصيغة YYYY-MM')).regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الفترة بصيغة YYYY-MM'),
+      scope: z.enum(SALES_TARGET_SCOPES, { errorMap: () => ({ message: 'اختر المستهدف: للقسم أو لموظف' }) }),
+      userId: z.string(requiredAr('اختر الموظف')).regex(/^[a-f\d]{24}$/i, 'معرّف غير صالح').optional(),
+      dimension: z.enum(SALES_TARGET_DIMENSIONS, { errorMap: () => ({ message: 'التوزيع إجمالي أو حسب نوع الخدمة أو المادة' }) }).default('none'),
+      /** Service type for `service`, price-list item id for `material`. */
+      dimensionKey: z.string(requiredAr('اختر نوع الخدمة أو المادة')).trim().max(60, 'اختر نوع الخدمة أو المادة').optional(),
+      metric: z.enum(SALES_TARGET_METRICS, { errorMap: () => ({ message: 'المستهدف مبيعات (ريال) أو كمية (طن)' }) }).default('revenue'),
+      /** Halalas for revenue, kilograms for quantity. */
+      value: z.number(requiredAr('القيمة مطلوبة', 'القيمة رقم')).int('القيمة عدد صحيح').min(0, 'القيمة لا تكون سالبة').max(1_000_000_000_000, 'القيمة كبيرة جداً'),
+      /** Required by the server when the target already has a version [SAL §11.1 «سبب التعديل»]. */
+      reason: z.string(requiredAr('سبب التعديل نص')).trim().max(1000, 'السبب لا يتجاوز 1000 حرف').optional(),
+    },
+    requiredAr('بيانات المستهدف مطلوبة'),
+  )
   .refine((t) => t.scope === 'department' || !!t.userId, { message: 'اختر الموظف', path: ['userId'] })
   .refine((t) => t.dimension === 'none' || !!t.dimensionKey, {
     message: 'اختر نوع الخدمة أو المادة',
@@ -64,9 +68,12 @@ export const setSalesTargetSchema = z
   });
 export type SetSalesTargetInput = z.infer<typeof setSalesTargetSchema>;
 
-export const withdrawSalesTargetSchema = z.object({
-  reason: z.string().trim().min(3, 'سبب السحب مطلوب').max(1000),
-});
+export const withdrawSalesTargetSchema = z.object(
+  {
+    reason: z.string(requiredAr('سبب السحب مطلوب')).trim().min(3, 'سبب السحب مطلوب').max(1000, 'السبب لا يتجاوز 1000 حرف'),
+  },
+  requiredAr('سبب السحب مطلوب'),
+);
 
 export const listSalesTargetsQuerySchema = z.object({
   period: periodSchema.optional(),

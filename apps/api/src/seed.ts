@@ -28,6 +28,7 @@ import { seedProcurement } from './seedProcurement';
 import { seedIt } from './seedIt';
 import { LEGAL_LOGINS, seedLegal } from './seedLegal';
 import { seedGovernance } from './seedGovernance';
+import { takeOverModuleTargets } from './core/targets/takeover';
 
 /**
  * The seed carries a default admin password and sample data. It may only ever run against the local
@@ -162,6 +163,9 @@ export async function seed(): Promise<{
   const legalData = await seedLegal(samplePassword);
   // Governance g1 [GOV §3; DECISIONS §34]: sample tasks in every state from «الحوكمة والرقابة» to Sales and Operations.
   const governanceData = await seedGovernance();
+  // g6 [GOV §1.4; answer a]: any target row left in a module's old collection is carried into the one store (idempotent).
+  const targetsTakeover = await takeOverModuleTargets();
+  logger.info({ targetsTakeover }, 'module targets carried into the one target store');
   logger.info(
     { attendance, requests, tasks, tickets, news, reports, salesData, h3a, h3b, h4, marketingData, sustainabilityData, csData, opsRoles, opsData, financeData, procurementData, itData, legalData, governanceData },
     'sample HR requests, tasks, tickets, news, reports and sales data',

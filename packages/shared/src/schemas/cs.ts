@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { emailSchema, objectIdSchema, paginationSchema, phoneSchema, riyadhDaySchema } from './common';
+import { emailSchema, objectIdSchema, paginationSchema, phoneSchema, requiredAr, riyadhDaySchema } from './common';
 import { CUSTOMER_KINDS } from './crm';
 
 /**
@@ -418,7 +418,17 @@ export const CS_KPIS = [
 ] as const;
 export type CsKpiCode = (typeof CS_KPIS)[number]['code'];
 export const csPeriodSchema = z.string().regex(/^\d{4}-\d{2}$/, 'الشهر بصيغة YYYY-MM');
-export const setCsTargetSchema = z.object({ kpiCode: z.enum(CS_KPIS.map((k) => k.code) as [CsKpiCode, ...CsKpiCode[]]), period: csPeriodSchema, value: z.number().min(0).max(1_000_000), reason: z.string().trim().max(1000).optional() }).strict();
+export const setCsTargetSchema = z
+  .object(
+    {
+      kpiCode: z.enum(CS_KPIS.map((k) => k.code) as [CsKpiCode, ...CsKpiCode[]], { errorMap: () => ({ message: 'اختر مؤشراً من مؤشرات خدمة العملاء' }) }),
+      period: z.string(requiredAr('اختر الشهر', 'الشهر بصيغة YYYY-MM')).regex(/^\d{4}-\d{2}$/, 'الشهر بصيغة YYYY-MM'),
+      value: z.number(requiredAr('القيمة مطلوبة', 'القيمة رقم')).min(0, 'القيمة لا تكون سالبة').max(1_000_000, 'القيمة كبيرة جداً'),
+      reason: z.string(requiredAr('السبب نص')).trim().max(1000, 'السبب لا يتجاوز 1000 حرف').optional(),
+    },
+    requiredAr('بيانات المستهدف مطلوبة'),
+  )
+  .strict('حقل غير معروف في المستهدف');
 export type SetCsTargetInput = z.infer<typeof setCsTargetSchema>;
 export const csDashboardQuerySchema = z.object({ period: csPeriodSchema.optional() }).strict();
 

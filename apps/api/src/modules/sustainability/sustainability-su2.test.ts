@@ -9,7 +9,8 @@ import { AuditLog } from '../../core/audit/model';
 import { Outbox as OutboxEvent } from '../../core/outbox/model';
 import { riyadhPeriod } from '../../core/kpi/service';
 import { kpiCards, kpiPeriodMonths, kpiPeriodOf } from './impact.service';
-import { SusImpactFactor, SusRevenue, SusTarget } from './model';
+import { SusImpactFactor, SusRevenue } from './model';
+import { Target } from '../../core/targets/model';
 import { WeightReceipt as SusReceipt } from '../ops/weights/model'; // the store is Operations' since O2 (DECISIONS §28 Q8)
 
 const app = () => testApp();
@@ -277,7 +278,7 @@ describe('Sustainability SU2 — KPIs and dashboard [SUS §3, §14]', () => {
     expect(report.body.totalKg / 1000).toBe(tons0.actual);
     expect(dash0.body).toMatchObject({ yearTotalKg: 2000, initiatives: { done: 1 } });
     // Targets «حسب الخطة»: the manager only; the period matches the KPI; an edit is a new version with a reason.
-    expect(await SusTarget.countDocuments({})).toBe(0);
+    expect(await Target.countDocuments({ departmentCode: 'sustainability' })).toBe(0);
     expect((await api(fx.t.sara).post('/sustainability/targets', { kpiCode: 'sus.tons_diverted', period, value: 4 })).status).toBe(403);
     expect((await api(fx.t.ceo).post('/sustainability/targets', { kpiCode: 'sus.tons_diverted', period, value: 4 })).status).toBe(403);
     expect((await api(fx.t.reem).post('/sustainability/targets', { kpiCode: 'sus.tons_diverted', period: period.slice(0, 4), value: 4 })).status).toBe(400);
