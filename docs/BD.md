@@ -49,14 +49,14 @@ Sample logins (password `Sample12345!`, sample data only; **every name, title an
 13. **Recommendations** — «التوصيات» → `BDC-2026-00001`: approved by nawaf, a follow-up task to reem; it turns «منفذة» only once the task is done.
 
 ## Walk — b5: growth, legal, archive (about 5 minutes)
-14. **Growth** — «الفرص والشراكات» → `BDG-2026-00001`: «محالة» to Sales, the lead's number, state and assignee read live; a second hand-over is refused. A partnership goes to Sustainability as a prospect (a registered entity and an owner of that department).
+14. **Growth** — «الفرص والشراكات» → `BDG-2026-00001`: «محالة» to Sales, the lead's number, state and assignee read live; a second hand-over is refused. «فرصة جديدة» with the entity «شركة المجمع التجريبي» (or «شركه المجمع التجريبي»): a warning lists `BDG-2026-00001` and `00002` with their state while the name is typed; saving is still allowed, and the record shows the same list (owner's walk, point 4). A partnership goes to Sustainability as a prospect (a registered entity and an owner of that department).
 15. **Legal** — «الشؤون القانونية» opens Legal's sender screens for BD's own requests; abdullah sees none.
 16. **Archive** — «الأرشيف»: add a study, then a new version of it (never replaced); «ملفات سجلات تطوير الأعمال» lists every BD record's attachments read-only.
 
 ## Walk — b6: alerts, KPIs, log, savings, settings (about 10 minutes)
 17. **Settings** — nawaf → «إعدادات تطوير الأعمال»: the ten values are empty and marked «مؤقت حتى اعتماد المالك»; the two lists (opportunity kinds, risk levels) editable. raghad reads only; abdullah reads only.
 18. **Smart alerts** [§5] — «التنبيهات الذكية»: the nine rules with their figure and threshold (all empty), and the two that arrive through Governance (Sales revenue, late IT projects). To see one fire: nawaf sets a threshold, e.g. «تنبيه انخفاض إنجاز المهام في موعدها (أدنى ٪ لكل إدارة)». The rule runs with the daily job (06:00 Riyadh); locally, restarting `pnpm wt:dev bd` runs it at once for the last closed month. Each alert is told to BD once per rule, month and department.
-19. **KPIs** [§6] — «مؤشرات الأداء» → a month: the nine indicators; «الوفورات» counts only what Finance confirmed, the pending estimates shown apart; targets are empty (the store's «المستهدفات» for `business_development`).
+19. **KPIs** [§6] — «مؤشرات الأداء» → the period picker (period type, then month, quarter or year — the same as «لوحة متابعة الأداء»): the nine indicators, every figure in Arabic-Indic digits; «الوفورات» counts only what Finance confirmed, the pending estimates shown apart; targets are empty (the store's «المستهدفات» for `business_development`).
 20. **Savings (Finance)** — shahad → «المالية» → «وفورات بانتظار التأكيد»: confirm an amount or decline with a reason, once; raghad and nawaf are told, the KPI counts it. raghad can read the list but not decide.
 21. **Log** — «السجل»: search `BDI-2026-00001` → every step with person and time; «التقرير» → Excel or PDF. reem and ziad (Governance) are refused.
 
@@ -70,3 +70,11 @@ Run 2026-12-09 on this folder's servers (API 5500, DB `eayni_bd`) with the sampl
 - b6: nine KPIs, savings 0 with the estimate pending apart; nine alert rules, every threshold empty; settings editable by the manager only, all empty and provisional; a staff edit refused; the log searched by number by the executive; the log export preview; BD reads savings and cannot decide; Sales and Governance refused on KPIs, log and export.
 
 The first run found one mistake in the check script itself (it read the people list's `id` instead of `userId`); after fixing the script, all 32 passed. While writing the coverage, the operational-error rule was found to count only visits not done and late requests; it now also counts requests Operations rejected and Customer Service complaint transfers to Operations, as the plan's Q8 says (`ops/reads.ts` `rejectedRequests`, `cs/reads.ts` `complaintTransfersTo`; `bd-b6.test.ts`).
+
+## After the walk (2026-12-09)
+The owner walked every flow above on this folder's servers; all passed. Five points were fixed on `bd-b6` (DECISIONS §35 «after the walk»):
+1. «مؤشرات الأداء» shows every value in Arabic-Indic digits — and so does every number on BD's pages.
+2. «مؤشرات الأداء» uses the same period picker as «لوحة متابعة الأداء».
+3. «الاطلاع على الإدارات»: the table scrolls inside its card; the page never scrolls sideways (checked headless at 1440, 1024, 820, 768, 390 and 360 px on all twenty BD pages).
+4. «الفرص والشراكات»: an entity that already has an opportunity open or handed over is warned about, with the list, on the form and on the record — never refused.
+5. A test confirms that a non-BD employee (reem, majed) sees only the BD projects, stage tasks, plan activities, risks and recommendations where they are the responsible, and acts on those only.

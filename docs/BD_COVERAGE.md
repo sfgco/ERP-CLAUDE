@@ -4,7 +4,7 @@ Rule: nothing is dropped silently. A row that is not built yet names its slice o
 
 Status legend: ✅ built · 🟡 built in part, the row says what is missing · 🔜 planned slice · ⏸ waits for an owner answer or another module.
 
-Skeleton written 2026-12-09 before any code; filled 2026-12-09 after b1–b6 and the self-check on BD's ports (`docs/BD.md` § «What the API check covered»). Every row is built; the owner's values (thresholds, KPI targets, target values, the new-revenue window) stay empty and «مؤقت حتى اعتماد المالك» — an empty threshold never alerts.
+Skeleton written 2026-12-09 before any code; filled 2026-12-09 after b1–b6 and the self-check on BD's ports (`docs/BD.md` § «What the API check covered»). The owner walked `bd-b6` on 2026-12-09 and approved the merge after five fixes (§ «The owner's walk» below; DECISIONS §35 «after the walk»). Every row is built; the owner's values (thresholds, KPI targets, target values, the new-revenue window) stay empty and «مؤقت حتى اعتماد المالك» — an empty threshold never alerts.
 
 ## §1 المتطلبات
 
@@ -122,3 +122,13 @@ Skeleton written 2026-12-09 before any code; filled 2026-12-09 after b1–b6 and
 | d | Governance first; BD is built on top of it after Governance is merged | built after Governance was merged (`main` e49a363) and synced into `bd-b1` with `wt:sync bd` | — | ✅ |
 | e | «المنطقة» means the operating and collection sites already in the system | «المنطقة» = an operating or collection site | `bd-b2.test.ts` | ✅ |
 | f | BD reads every other department's records read-only (§1) and never edits them | BD's roles open no other module; every write goes through the owner's service | `bd-b1.test.ts` «BD's roles open no other module…» | ✅ |
+
+## The owner's walk (2026-12-09 — DECISIONS §35 «after the walk»)
+
+| Point | Item | Implementation | Test | Status |
+|---|---|---|---|---|
+| 1 | «مؤشرات الأداء»: every value in Arabic-Indic digits, like the rest | one formatter for every BD figure (`pages/bd/_format.ts`: `kpiValue`, `arNum`, `arPlain`, `sar`, `pct`) — KPI values, pagers, project counts and percents, weights, versions, shown numbers | `apps/web/src/test/bd-walk.test.ts` «point 1» | ✅ |
+| 2 | «مؤشرات الأداء»: the same period picker as «لوحة متابعة الأداء» | Governance's `PeriodPicker` (period type + month / quarter / year) on `/bd/kpi` | `apps/web/src/test/bd-walk.test.ts` «point 2» | ✅ |
+| 3 | «الاطلاع على الإدارات»: the table scrolls inside its card, on desktop and phone | `AppShell.tsx`: content column `minmax(0,1fr)` + `min-w-0`, so `Table`'s own scroller scrolls; measured headless on twenty BD pages at 1440–360 px | `apps/web/src/test/bd-walk.test.ts` «point 3» | ✅ |
+| 4 | «الفرص والشراكات»: warn, not block, when the entity already has one open or handed over, and show it | `partyKey` on `BdGrowth`, `samePartyGrowth` and `GET /bd/growth/same-party` (`bd/growth.ts`); the form's notice and the record's list (`pages/bd/growth.tsx`) | `bd-walk.test.ts` «point 4» (2); `apps/web/src/test/bd-walk.test.ts` «point 4» | ✅ («مؤقت حتى اعتماد المالك») |
+| 5 | A non-BD employee sees only the BD projects, tasks and actions where they are the responsible | unchanged read rules (`bd/projects.service.ts`, `bd/kinds.ts` `isWorker` / `circle`, `bd/plans.ts` `requireActivityWorker`) | `bd-walk.test.ts` «point 5» | ✅ |
