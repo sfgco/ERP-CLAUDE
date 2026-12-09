@@ -404,3 +404,129 @@ export const bdArchiveFilesQuerySchema = z.object({
   page: govPage,
   limit: govLimit,
 });
+
+// ---- b6: «مؤشرات الأداء» [BD §6; plan §14; Q31, Q34, Q35] — measures of the one store, targets empty ----------------------
+export const BD_KPIS = [
+  { code: 'bd.plan_execution', nameAr: 'نسبة تنفيذ الخطة التشغيلية', unit: 'bp', direction: 'higher' },
+  { code: 'bd.project_execution', nameAr: 'نسبة تنفيذ المشاريع التطويرية', unit: 'bp', direction: 'higher' },
+  { code: 'bd.new_revenue', nameAr: 'الإيرادات الناتجة عن الفرص الجديدة', unit: 'halalas', direction: 'higher' },
+  { code: 'bd.savings', nameAr: 'الوفورات الناتجة عن تحسين الإجراءات', unit: 'halalas', direction: 'higher' },
+  { code: 'bd.duration_reduction', nameAr: 'نسبة تقليل مدة الإجراءات', unit: 'bp', direction: 'higher' },
+  { code: 'bd.challenges_treated', nameAr: 'عدد التحديات التي تمت معالجتها', unit: 'count', direction: 'higher' },
+  { code: 'bd.recommendations_execution', nameAr: 'نسبة تنفيذ التوصيات المعتمدة', unit: 'bp', direction: 'higher' },
+  { code: 'bd.new_services', nameAr: 'عدد الخدمات المستحدثة', unit: 'count', direction: 'higher' },
+  { code: 'bd.dept_improvement', nameAr: 'نسبة تحسن أداء الإدارات', unit: 'bp', direction: 'higher' },
+] as const;
+export type BdKpiCode = (typeof BD_KPIS)[number]['code'];
+export const bdKpiQuerySchema = z.object({
+  period: govBlank(z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]|Q[1-4]))?$/, 'الفترة شهر (2026-01) أو ربع (2026-Q1) أو سنة (2026)')),
+});
+
+// ---- b6: «التنبيهات الذكية» [BD §5; plan §13; Q27–Q30, Q32, Q33] — empty thresholds never alert ---------------------------
+export const BD_ALERT_RULES = [
+  { code: 'finance.cost_rise', departmentAr: 'المالية', reasonAr: 'ارتفاع التكاليف', setting: 'bd.alert.costRiseBp' },
+  { code: 'finance.margin', departmentAr: 'المالية', reasonAr: 'انخفاض الربحية', setting: 'bd.alert.marginMinBp' },
+  { code: 'ops.errors', departmentAr: 'التشغيل', reasonAr: 'ارتفاع الأخطاء التشغيلية', setting: 'bd.alert.opsErrorsMax' },
+  { code: 'marketing.conversion', departmentAr: 'التسويق', reasonAr: 'انخفاض معدل تحويل العملاء', setting: 'bd.alert.conversionMinBp' },
+  { code: 'hr.on_time', departmentAr: 'الموارد البشرية', reasonAr: 'انخفاض مؤشرات الإنتاجية — إنجاز المهام في موعدها', setting: 'bd.alert.onTimeMinBp' },
+  { code: 'hr.attendance', departmentAr: 'الموارد البشرية', reasonAr: 'انخفاض مؤشرات الإنتاجية — مخالفات الحضور', setting: 'bd.alert.attendanceMaxBp' },
+  { code: 'sus.initiatives', departmentAr: 'التنمية المستدامة', reasonAr: 'تأخر تنفيذ المبادرات', setting: 'bd.alert.initiativeGraceDays' },
+  { code: 'cs.complaints', departmentAr: 'خدمة العملاء', reasonAr: 'ارتفاع الشكاوى', setting: 'bd.alert.complaintsRiseBp' },
+  { code: 'procurement.supply_cost', departmentAr: 'المشتريات', reasonAr: 'ارتفاع تكلفة التوريد', setting: 'bd.alert.supplyCostRiseBp' },
+] as const;
+export type BdAlertRule = (typeof BD_ALERT_RULES)[number]['code'];
+/** The two §5 rows Governance's own alerts already cover; BD is told through them (port P4). */
+export const BD_ALERTS_VIA_GOVERNANCE = [
+  { code: 'sales.revenue', departmentAr: 'المبيعات', reasonAr: 'انخفاض الإيرادات عن المستهدف', viaAr: 'تنبيه انخفاض الأداء في مخزن المستهدفات' },
+  { code: 'it.late', departmentAr: 'التقنية', reasonAr: 'تأخر تنفيذ مشروع', viaAr: 'تنبيه تأخر المهام والمشاريع' },
+] as const;
+export const bdAlertsQuerySchema = z.object({
+  rule: govBlank(z.string().max(60, 'القاعدة غير صالحة')),
+  period: govBlank(z.string().max(20, 'الفترة غير صالحة')),
+  page: govPage,
+  limit: govLimit,
+});
+const optInt = (label: string, max: number) => z.number({ invalid_type_error: `${label} رقم` }).int(`${label} عدد صحيح`).min(0, `${label} لا يقل عن صفر`).max(max, `${label} حتى ${max}`).nullable();
+export const bdOptBpSchema = optInt('النسبة', 1_000_000);
+export const bdOptCountSchema = optInt('العدد', 100_000);
+export const bdOptDaysSchema = optInt('عدد الأيام', 3650);
+export const bdOptMonthsSchema = optInt('عدد الأشهر', 120);
+
+// ---- b6: Finance confirms a saving (port P9; Q31) ------------------------------------------------------------------------
+export const BD_SAVING_STATES = ['pending', 'confirmed', 'rejected'] as const;
+export const BD_SAVING_STATE_AR: Record<(typeof BD_SAVING_STATES)[number], string> = { pending: 'بانتظار تأكيد المالية', confirmed: 'مؤكد من المالية', rejected: 'لم تؤكده المالية' };
+export const bdSavingDecisionSchema = z
+  .object(
+    {
+      decision: z.enum(['confirmed', 'rejected'], { errorMap: () => ({ message: 'اختر: تأكيد الوفر أو عدم تأكيده' }) }),
+      confirmedHalalas: money('الوفر المؤكد'),
+      note: govBlank(govOptText(2000, 'الملاحظة')),
+    },
+    govNeed('بيانات التأكيد مطلوبة'),
+  )
+  .superRefine((v, ctx) => {
+    if (v.decision === 'confirmed' && (v.confirmedHalalas === null || v.confirmedHalalas === undefined)) ctx.addIssue({ code: 'custom', path: ['confirmedHalalas'], message: 'اكتب مبلغ الوفر الذي تؤكده المالية' });
+    if (v.decision === 'rejected' && (v.note ?? '').trim().length < 3) ctx.addIssue({ code: 'custom', path: ['note'], message: 'اذكر سبب عدم تأكيد الوفر' });
+  });
+
+// ---- b6: «السجل» [BD §1.6] — every change, action and approval, with search and export ---------------------------------
+export const BD_LOG_RECORD_TYPES = ['project', 'plan', 'improvement', 'risk', 'recommendation', 'growth', 'document'] as const;
+export const BD_LOG_RECORD_TYPE_AR: Record<(typeof BD_LOG_RECORD_TYPES)[number], string> = { project: 'مشروع تطويري', plan: 'خطة تشغيلية', improvement: 'فرصة تطوير', risk: 'خطر أو تحدٍ', recommendation: 'توصية', growth: 'فرصة نمو', document: 'مستند' };
+export const bdLogQuerySchema = z.object({
+  q: govOptText(200, 'نص البحث').optional(),
+  type: govBlank(z.enum(BD_LOG_RECORD_TYPES, { errorMap: () => ({ message: 'نوع السجل غير صالح' }) })),
+  from: govBlank(govDay('من تاريخ')),
+  to: govBlank(govDay('إلى تاريخ')),
+  page: govPage,
+  limit: govLimit,
+});
+export type BdLogQuery = z.infer<typeof bdLogQuerySchema>;
+export type BdSavingDecision = z.infer<typeof bdSavingDecisionSchema>;
+export const bdSavingsQuerySchema = z.object({
+  state: govBlank(z.enum(BD_SAVING_STATES, { errorMap: () => ({ message: 'حالة الوفر غير صالحة' }) })),
+  page: govPage,
+  limit: govLimit,
+});
+/** What a step in the log reads as in an export (the screens read `bd.events` from the locale). */
+export const BD_EVENT_TYPE_AR: Record<string, string> = {
+  created: 'إنشاء',
+  updated: 'تعديل',
+  started: 'بدء',
+  obstacle_added: 'تسجيل معوق',
+  obstacle_resolved: 'معالجة معوق',
+  progress: 'تسجيل نسبة إنجاز',
+  completed: 'اعتماد الاكتمال',
+  task_added: 'إضافة مهمة',
+  approve: 'اعتماد',
+  start: 'بدء التنفيذ',
+  close: 'إغلاق',
+  study: 'إحالة للدراسة',
+  reject: 'رفض',
+  implement: 'تسجيل التنفيذ',
+  cancel: 'إلغاء',
+  treat: 'بدء المعالجة',
+  treated: 'تمت المعالجة',
+  not_implemented: 'غير منفذة',
+  activity_added: 'إضافة نشاط',
+  activity_state: 'تحديث نشاط',
+  handover: 'إحالة',
+  drop: 'استبعاد',
+  version_added: 'إضافة نسخة',
+  saving_confirmed: 'تأكيد المالية للوفر',
+  saving_rejected: 'عدم تأكيد المالية للوفر',
+};
+/** BD's settings, read by BD and the executive, edited by BD's manager on its own page (Q38). */
+export const BD_SETTING_KEYS = [
+  'bd.alert.costRiseBp',
+  'bd.alert.marginMinBp',
+  'bd.alert.opsErrorsMax',
+  'bd.alert.conversionMinBp',
+  'bd.alert.onTimeMinBp',
+  'bd.alert.attendanceMaxBp',
+  'bd.alert.initiativeGraceDays',
+  'bd.alert.complaintsRiseBp',
+  'bd.alert.supplyCostRiseBp',
+  'bd.kpi.newRevenueMonths',
+  'bd.improvementKinds',
+  'bd.riskLevels',
+] as const;

@@ -3,6 +3,7 @@ import { revenueFacts } from './invoices.service';
 import { revenueRows, revenueTotals } from './revenue.service';
 import { duesFilter, expenseFilter, moneyTotals } from './payments.service';
 import { syncCases } from './cases.service';
+import { FinCase } from './cases.model';
 import type { FinReach } from './access';
 
 /**
@@ -38,4 +39,24 @@ export async function executiveFinanceSummary(fromDay: string, toDay: string, to
     payableHalalas: payable.remainingHalalas,
     payableOverdueHalalas: overdue.remainingHalalas,
   };
+}
+
+/** Supplier invoices approved by Finance in the period (Business Development's «ارتفاع تكلفة التوريد» [BD §5; BD Q33]). */
+export async function approvedSupplierInvoicesHalalas(fromDay: string, toDay: string): Promise<number> {
+  await syncCases();
+  const [t] = await FinCase.aggregate<{ total: number }>([
+    { $match: { kind: 'payable', requestTypeCode: 'supplier_invoice', approvedHalalas: { $ne: null }, finState: { $in: ['approved', 'awaiting_payment', 'paid', 'closed'] }, approvedAt: { $gte: new Date(`${fromDay}T00:00:00+03:00`), $lte: new Date(`${toDay}T23:59:59.999+03:00`) } } },
+    { $group: { _id: null, total: { $sum: '$approvedHalalas' } } },
+  ]);
+  return t?.total ?? 0;
+}
+
+/**
+ * Approved revenue before VAT of given customers, each in its own day range (BD §6 «الإيرادات الناتجة عن الفرص الجديدة» —
+ * BD Q34: the period, cut to the window after the customer came from Business Development's hand-over).
+ */
+export async function approvedRevenueOfCustomers(rows: readonly { customerId: string; fromDay: string; toDay: string }[]): Promise<number> {
+  let total = 0;
+  for (const r of rows) if (r.fromDay <= r.toDay) total += (await revenueFacts(OUTSIDE_READER, { scope: 'all', departmentIds: [] }, { issuedFrom: r.fromDay, issuedTo: r.toDay, customerId: r.customerId })).revenueHalalas;
+  return total;
 }

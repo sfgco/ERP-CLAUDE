@@ -11,6 +11,7 @@ import { kpiActuals as itActuals } from '../it/dashboard.service';
 import { kpiCards as susCards } from '../sustainability/impact.service';
 import { salesCellActual } from '../sales/management.service';
 import { marketingCellActual } from '../marketing/analysis.service';
+import { bdKpiMonthActual } from '../bd/reads';
 
 /**
  * «الربط التلقائي بين المستهدفات والنتائج الفعلية للإدارات» [GOV §1.5; plan §8.3; DECISIONS §34 Q18]: the actual of a
@@ -36,7 +37,7 @@ export interface Measure {
 const FINANCE_MEASURES: Measure[] = [
   { code: 'finance.revenue', nameAr: 'الإيرادات المعتمدة قبل الضريبة', unit: 'halalas', direction: 'higher', module: 'finance', cumulative: true, byService: true, sourced: true },
 ];
-const SOURCED_MODULES = new Set(['cs', 'procurement', 'it', 'sustainability', 'sales', 'marketing']);
+const SOURCED_MODULES = new Set(['cs', 'procurement', 'it', 'sustainability', 'sales', 'marketing', 'business_development']);
 const CUMULATIVE_UNITS = new Set<string>(['halalas', 'kg', 'count']);
 
 export function measures(): Measure[] {
@@ -72,6 +73,9 @@ async function monthly(m: Measure, month: string): Promise<number | null> {
   if (m.module === 'cs') return ((await csActuals(month)) as Record<string, { actual: number | null }>)[m.code]?.actual ?? null;
   if (m.module === 'procurement') return ((await prcActuals(month)) as Record<string, { actual: number | null }>)[m.code]?.actual ?? null;
   if (m.module === 'it') return ((await itActuals(month)) as Record<string, { actual: number | null }>)[m.code]?.actual ?? null;
+  // bd-b6 (port P1): Business Development's KPIs [BD §6], computed by BD; «نسبة تحسن أداء الإدارات» is read from this very store
+  // on BD's own screen only (reading it here would read the store from inside the store).
+  if (m.module === 'business_development') return m.code === 'bd.dept_improvement' ? null : bdKpiMonthActual(m.code, month);
   if (m.module === 'sustainability') {
     // The card shows «المواد المحولة عن المرادم» in tons; the measure (and its target) is kept in kilograms (g6).
     const actual = (await susCards(month)).find((c) => c.code === m.code)?.actual ?? null;

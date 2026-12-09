@@ -244,3 +244,26 @@ export const BdDocument = model(
     { timestamps: true },
   ),
 );
+
+/**
+ * «التنبيهات الذكية» register [BD §5; plan §13; Q27, Q28]: one row per rule, period and scope — the unique index is what
+ * makes a rule tell BD once. Append-only.
+ */
+const bdAlertSchema = new Schema(
+  {
+    rule: { type: String, required: true, index: true },
+    period: { type: String, required: true, index: true },
+    scope: { type: String, required: true },
+    scopeLabel: { type: String, default: '' },
+    departmentId: { type: oid, ref: 'Department', default: null },
+    value: { type: Number, default: null },
+    threshold: { type: Number, default: null },
+    unit: { type: String, default: '' },
+    messageAr: { type: String, required: true },
+    link: { type: String, default: '' },
+    at: { type: Date, required: true, index: true },
+  },
+  { timestamps: false },
+);
+bdAlertSchema.index({ rule: 1, period: 1, scope: 1 }, { unique: true });
+export const BdAlert = model('BdAlert', bdAlertSchema);

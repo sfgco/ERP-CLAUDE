@@ -19,3 +19,8 @@ export async function operationsSummary(fromDay: string, toDay: string, now = ne
   const weights = await summarize({ from: fromDay, to: toDay, groupBy: 'material' }, 'ops');
   return { incoming, open, late, completed, visitsScheduled: scheduled, visitsDone: visits.find((x) => x._id === 'done')?.n ?? 0, weightKg: weights.totalKg };
 }
+
+/** Field visits recorded «لم تتم» in the period — one of Business Development's operational-error figures [BD §5; BD Q8]. */
+export async function visitsNotDone(fromDay: string, toDay: string): Promise<number> {
+  return OpsVisit.countDocuments({ deletedAt: null, state: 'not_done', scheduledStart: { $gte: dayStart(fromDay), $lte: dayEnd(toDay) } });
+}

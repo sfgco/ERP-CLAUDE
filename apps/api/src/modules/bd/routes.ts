@@ -1,7 +1,12 @@
 import { Router, type RequestHandler } from 'express';
 import {
   bdActionSchema,
+  bdAlertsQuerySchema,
   bdArchiveFilesQuerySchema,
+  bdKpiQuerySchema,
+  bdLogQuerySchema,
+  bdSavingDecisionSchema,
+  bdSavingsQuerySchema,
   bdDocumentInputSchema,
   bdDocumentVersionSchema,
   bdGrowthInputSchema,
@@ -47,6 +52,12 @@ import * as registers from './registers';
 import * as plans from './plans';
 import { B4_KINDS } from './kinds';
 import * as growth from './growth';
+import * as alerts from './alerts';
+import * as kpi from './kpi';
+import * as log from './log';
+import * as savings from './savings';
+import * as settings from './settings';
+import { z } from 'zod';
 import type { ZodTypeAny } from 'zod';
 
 /**
@@ -157,3 +168,12 @@ mountRegister('growth', growth.GROWTH, bdGrowthInputSchema);
 r.get('/archive/files', ...authed, validate(bdArchiveFilesQuerySchema, 'query'), json((req) => growth.archiveFiles(req, req.query as never)));
 mountRegister('archive', growth.DOCUMENT, bdDocumentInputSchema);
 r.post('/archive/:id/versions', ...authed, member('إضافة نسخة إلى الأرشيف'), validate(bdDocumentVersionSchema), json((req) => growth.addVersion(req, req.params.id, req.body), 201));
+
+// ---- b6 [BD §1.6, §5, §6; Q27–Q36, Q38; port P9]: KPIs, smart alerts, Finance's saving confirmation, the log, settings ------
+r.get('/kpi', ...authed, reader('مؤشرات الأداء'), validate(bdKpiQuerySchema, 'query'), json((req) => kpi.bdKpis(req, req.query as never)));
+r.get('/alerts', ...authed, reader('التنبيهات الذكية'), validate(bdAlertsQuerySchema, 'query'), json((req) => alerts.listBdAlerts(req, req.query as never)));
+r.get('/log', ...authed, reader('سجل تطوير الأعمال'), validate(bdLogQuerySchema, 'query'), json((req) => log.bdLog(req, req.query as never)));
+r.get('/savings', ...authed, validate(bdSavingsQuerySchema, 'query'), json((req) => savings.listSavings(req, req.query as never)));
+r.post('/savings/:id/decision', ...authed, gate((req) => savings.requireFinance(req)), validate(bdSavingDecisionSchema), json((req) => savings.decideSaving(req, req.params.id, req.body)));
+r.get('/settings', ...authed, reader('إعدادات تطوير الأعمال'), json((req) => settings.listBdSettings(req)));
+r.put('/settings/:key', ...authed, manager('تعديل إعدادات تطوير الأعمال'), validate(z.object({ value: z.unknown() })), json((req) => settings.setBdSetting(req, req.params.key, (req.body as { value: unknown }).value)));

@@ -134,9 +134,9 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
     code: 'bd',
     // b1 [BD §1, §1.7, §2; DECISIONS §35]: the menu of twelve tiles and the door to the other departments.
     // b2: the targets (Governance's screens through /bd), the analysis.
-    routes: ['/bd', '/bd/departments', '/bd/departments/:code', '/bd/employees', '/bd/targets', '/bd/targets/new', '/bd/targets/:id', '/bd/analysis', '/bd/projects', '/bd/projects/new', '/bd/projects/:id', '/bd/tasks', '/bd/notices', '/bd/notices/new', '/bd/notices/:id', '/bd/my-notices', '/bd/my-notices/:id', '/bd/plans', '/bd/plans/new', '/bd/plans/:id', '/bd/improvements', '/bd/improvements/new', '/bd/improvements/:id', '/bd/risks', '/bd/risks/new', '/bd/risks/:id', '/bd/recommendations', '/bd/recommendations/new', '/bd/recommendations/:id', '/bd/growth', '/bd/growth/new', '/bd/growth/:id', '/bd/archive', '/bd/archive/new', '/bd/archive/:id'],
+    routes: ['/bd', '/bd/departments', '/bd/departments/:code', '/bd/employees', '/bd/targets', '/bd/targets/new', '/bd/targets/:id', '/bd/analysis', '/bd/projects', '/bd/projects/new', '/bd/projects/:id', '/bd/tasks', '/bd/notices', '/bd/notices/new', '/bd/notices/:id', '/bd/my-notices', '/bd/my-notices/:id', '/bd/plans', '/bd/plans/new', '/bd/plans/:id', '/bd/improvements', '/bd/improvements/new', '/bd/improvements/:id', '/bd/risks', '/bd/risks/new', '/bd/risks/:id', '/bd/recommendations', '/bd/recommendations/new', '/bd/recommendations/:id', '/bd/growth', '/bd/growth/new', '/bd/growth/:id', '/bd/archive', '/bd/archive/new', '/bd/archive/:id', '/bd/kpi', '/bd/alerts', '/bd/log', '/bd/savings', '/bd/settings'],
     // b3: projects, tasks, notices.
-    nav: ['/bd', '/bd/departments', '/bd/employees', '/bd/targets', '/bd/analysis', '/bd/projects', '/bd/tasks', '/bd/notices', '/bd/my-notices', '/bd/plans', '/bd/improvements', '/bd/risks', '/bd/recommendations', '/bd/growth', '/bd/archive'],
+    nav: ['/bd', '/bd/departments', '/bd/employees', '/bd/targets', '/bd/analysis', '/bd/projects', '/bd/tasks', '/bd/notices', '/bd/my-notices', '/bd/plans', '/bd/improvements', '/bd/risks', '/bd/recommendations', '/bd/growth', '/bd/archive', '/bd/kpi', '/bd/alerts', '/bd/log', '/bd/savings', '/bd/settings'],
     apiMounts: ['/bd'],
     modules: ['registerBdModule'],
   },

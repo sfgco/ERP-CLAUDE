@@ -21,3 +21,9 @@ export async function conversationCounts(fromDay: string, toDay: string, now = n
 export async function customerServiceActive(): Promise<boolean> {
   return !!(await Department.exists({ code: 'cs', deletedAt: null }));
 }
+
+/** Conversations of type «شكوى» received in the period (Business Development's «ارتفاع الشكاوى» [BD §5]); `null` without CS. */
+export async function complaintCount(fromDay: string, toDay: string): Promise<number | null> {
+  if (!(await Department.exists({ code: 'cs', deletedAt: null }))) return null;
+  return CsConversation.countDocuments({ type: 'complaint', receivedAt: { $gte: new Date(`${fromDay}T00:00:00+03:00`), $lte: new Date(`${toDay}T23:59:59.999+03:00`) } });
+}

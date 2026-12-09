@@ -24,6 +24,7 @@ import { bdDepartmentId } from './access';
 import { BdImprovement, BdPlan, BdProject, BdRecommendation, BdRisk } from './model';
 import { activeUserIn, userNames } from './records';
 import { refuse } from './errors';
+import { savingRecorded } from './savings';
 import type { RegisterKind } from './registers';
 
 /**
@@ -193,6 +194,8 @@ export const IMPROVEMENT: RegisterKind = {
           ...(ctx.body.savingEstimateHalalas !== undefined && ctx.body.savingEstimateHalalas !== null ? { savingEstimateHalalas: ctx.body.savingEstimateHalalas, savingConfirmation: { state: 'pending' } } : {}),
         };
       },
+      // b6 (port P9, Q31): a recorded saving waits for Finance's confirmation — Finance is told.
+      after: async (d) => savingRecorded(d),
     },
     cancel: { labelAr: 'إلغاء', from: ['proposed', 'studying', 'approved', 'running'], to: 'cancelled', who: 'member', noteRequired: 'اذكر سبب الإلغاء' },
   },

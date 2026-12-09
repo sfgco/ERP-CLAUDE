@@ -3,13 +3,18 @@ export { bdRouter } from './routes';
 import { registerRecordAccess, registerRecordLock } from '../../core/access/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
 import { riyadhDate } from '../../core/dates/businessDays';
+import { registerJob } from '../../core/jobs/registry';
+import { registerKpiDefinitions } from '../../core/kpi/registry';
+import { BD_KPIS } from '@eayni/shared';
 import { registerBdWorkCards } from './dashboard';
 import { BdProject } from './model';
 import { canReadProject, resolveProject } from './projects.service';
 import { canReadRecord, resolverOf } from './registers';
 import { B4_KINDS } from './kinds';
 import { DOCUMENT, GROWTH } from './growth';
-import { BdGrowth, BdImprovement, BdRecommendation, BdRisk } from './model';
+import { BdAlert, BdGrowth, BdImprovement, BdRecommendation, BdRisk } from './model';
+import { runBdSmartAlerts } from './alerts';
+import { registerBdExports } from './log';
 
 let registered = false;
 /**
@@ -70,6 +75,19 @@ export function registerBdModule(): void {
     return [
       { key: 'growthOpen', value: open, unit: 'count', link: '/bd/growth' },
       { key: 'growthHandedOver', value: handed, unit: 'count', link: '/bd/growth?state=handed_over' },
+    ];
+  });
+  // b6 [BD §5; plan §13; Q27–Q33]: the smart alerts, daily over the closed month; an empty threshold never alerts.
+  registerJob('bd.smartAlerts', (now) => runBdSmartAlerts(now), 'daily');
+  // b6 [BD §6; plan §14; Q35]: the nine KPIs are measures of the one target store (targets empty until the owner's values).
+  registerKpiDefinitions(BD_KPIS.map((k) => ({ code: k.code, nameAr: k.nameAr, unit: k.unit, direction: k.direction, module: 'business_development' })));
+  // b6 [BD §1.6; plan §16]: the log, the registers, the alerts and the KPIs in the export builder (BD and the executive).
+  registerBdExports();
+  registerBdWorkCards(async () => {
+    const [alerts, pendingSavings] = await Promise.all([BdAlert.countDocuments({ at: { $gte: new Date(Date.now() - 30 * 86_400_000) } }), BdImprovement.countDocuments({ deletedAt: null, 'savingConfirmation.state': 'pending' })]);
+    return [
+      { key: 'alertsRecent', value: alerts, unit: 'count', link: '/bd/alerts', ...(alerts ? { tone: 'amber' as const } : {}) },
+      { key: 'savingsPending', value: pendingSavings, unit: 'count', link: '/bd/savings' },
     ];
   });
 }

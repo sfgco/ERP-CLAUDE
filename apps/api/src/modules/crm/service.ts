@@ -1050,6 +1050,8 @@ export async function originLeads(type: string, ids: readonly unknown[]) {
     state: r.state,
     outcome: r.outcome ?? '',
     converted: !!r.customerId,
+    customerId: r.customerId ? String(r.customerId) : null,
+    registeredAt: r.registeredAt ?? null,
   }));
 }
 

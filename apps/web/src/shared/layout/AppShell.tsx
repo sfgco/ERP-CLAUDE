@@ -68,7 +68,7 @@ import {
   ArrowLeftRight,
   History,
   UserMinus,
-  ShoppingCart, Receipt, LifeBuoy, Laptop, CreditCard, Server, AlertTriangle, Network, FileSignature, ClipboardCheck, ShieldAlert, FilePlus2, Crosshair, Lightbulb } from 'lucide-react';
+  ShoppingCart, Receipt, LifeBuoy, Laptop, CreditCard, Server, AlertTriangle, Network, FileSignature, ClipboardCheck, ShieldAlert, FilePlus2, Crosshair, Lightbulb, BellRing, PiggyBank } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
 import { get } from '@/lib/api';
@@ -407,6 +407,8 @@ export function AppShell() {
     { to: '/bd', label: t('nav.bdHome'), icon: LayoutDashboard, show: !!bdMeta.data?.reader },
     { to: '/bd/targets', label: t('nav.bdTargets'), icon: Target, show: !!bdMeta.data?.reader },
     { to: '/bd/analysis', label: t('nav.bdAnalysis'), icon: BarChart3, show: !!bdMeta.data?.reader },
+    { to: '/bd/kpi', label: t('nav.bdKpi'), icon: Gauge, show: !!bdMeta.data?.reader },
+    { to: '/bd/alerts', label: t('nav.bdAlerts'), icon: BellRing, show: !!bdMeta.data?.reader },
     { to: '/bd/projects', label: t('nav.bdProjects'), icon: FolderKanban, show: !!bdMeta.data?.reader },
     { to: '/bd/plans', label: t('nav.bdPlans'), icon: ClipboardCheck, show: !!bdMeta.data?.reader },
     { to: '/bd/improvements', label: t('nav.bdImprovements'), icon: Lightbulb, show: !!bdMeta.data?.reader },
@@ -420,6 +422,9 @@ export function AppShell() {
     { to: '/bd/my-notices', label: t('nav.bdMyNotices'), icon: Bell, show: !!bdMeta.data },
     { to: '/bd/departments', label: t('nav.bdDepartments'), icon: Building2, show: !!bdMeta.data?.door },
     { to: '/bd/employees', label: t('nav.bdEmployees'), icon: Users, show: !!bdMeta.data?.door },
+    { to: '/bd/log', label: t('nav.bdLog'), icon: History, show: !!bdMeta.data?.reader },
+    { to: '/bd/savings', label: t('nav.bdSavings'), icon: PiggyBank, show: !!bdMeta.data?.reader },
+    { to: '/bd/settings', label: t('nav.bdSettings'), icon: Settings, show: !!bdMeta.data?.reader },
   ];
   const procurementItems = [
     { to: '/procurement/dashboard', label: t('nav.prcDashboard'), icon: LayoutDashboard, show: !!prcMeta.data?.reader },
@@ -438,6 +443,7 @@ export function AppShell() {
   const financeItems = [
     { to: '/finance', label: t('nav.finDashboard'), icon: LayoutDashboard, show: !!finMeta.data?.reader || !!finMeta.data?.canRaise },
     { to: '/finance/inbox', label: t('nav.finInbox'), icon: Inbox, show: !!finMeta.data?.reader },
+    { to: '/bd/savings', label: t('nav.bdSavings'), icon: PiggyBank, show: isFinance },
     { to: '/finance/payables', label: t('nav.finPayables'), icon: Wallet, show: !!finMeta.data?.reader },
     { to: '/finance/payments', label: t('nav.finPayments'), icon: Wallet, show: !!finMeta.data?.reader },
     { to: '/finance/expenses', label: t('nav.finExpenses'), icon: FileText, show: !!finMeta.data?.reader },

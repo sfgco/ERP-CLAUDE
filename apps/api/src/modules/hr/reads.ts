@@ -35,15 +35,18 @@ export interface AttendanceSummary {
   late: number;
   absent: number;
   missing: number;
+  /** The computed attendance days counted (BD's «مخالفات الحضور» rate — BD Q32). */
+  days?: number;
 }
 const ATTENDANCE_GROUP = {
+  days: { $sum: 1 },
   late: { $sum: { $cond: [{ $eq: ['$status', 'late'] }, 1, 0] } },
   absent: { $sum: { $cond: [{ $eq: ['$status', 'absent'] }, 1, 0] } },
   missing: { $sum: { $cond: [{ $and: [{ $in: ['$status', ['missing_in', 'missing_out']] }, { $eq: ['$final', true] }] }, 1, 0] } },
 };
 export async function attendanceSummaryByDepartment(fromDay: string, toDay: string): Promise<Map<string, AttendanceSummary>> {
   const rows = await AttendanceDay.aggregate<{ _id: unknown } & AttendanceSummary>([{ $match: { day: { $gte: fromDay, $lte: toDay }, departmentId: { $ne: null } } }, { $group: { _id: '$departmentId', ...ATTENDANCE_GROUP } }]);
-  return new Map(rows.map((r) => [idOf(r._id), { late: r.late, absent: r.absent, missing: r.missing }]));
+  return new Map(rows.map((r) => [idOf(r._id), { late: r.late, absent: r.absent, missing: r.missing, days: r.days }]));
 }
 export async function attendanceSummaryByEmployee(employeeIds: unknown[], fromDay: string, toDay: string): Promise<Map<string, AttendanceSummary>> {
   if (!employeeIds.length) return new Map();

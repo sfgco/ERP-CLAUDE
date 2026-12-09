@@ -21,7 +21,7 @@ import {
   type LegalNoReplyDays,
 } from './schemas/legal';
 import { govBusinessDaysSchema, govOptBusinessDaysSchema, govOptPaceBpSchema } from './schemas/governance';
-import { DEFAULT_BD_IMPROVEMENT_KINDS, DEFAULT_BD_RISK_LEVELS, bdListSchema } from './schemas/bd';
+import { DEFAULT_BD_IMPROVEMENT_KINDS, DEFAULT_BD_RISK_LEVELS, bdListSchema, bdOptBpSchema, bdOptCountSchema, bdOptDaysSchema, bdOptMonthsSchema} from './schemas/bd';
 import { DEFAULT_FACILITY_SIZES, DEFAULT_LOSS_REASONS } from './schemas/sales';
 import { SALES_LIST_KEYS } from './schemas/salesRequests';
 import {
@@ -1540,6 +1540,97 @@ export const SETTING_DEFINITIONS = {
     group: 'business_development',
     schema: bdListSchema,
     default: DEFAULT_BD_RISK_LEVELS as { code: string; labelAr: string }[],
+  }),
+  // Business Development b6 [BD §5, §6; DECISIONS §35 Q27–Q34]: the owner's thresholds — empty until given; an empty one never alerts.
+  'bd.alert.costRiseBp': def({
+    key: 'bd.alert.costRiseBp',
+    labelAr: 'تنبيه ارتفاع التكاليف (٪ زيادة المصروفات المعتمدة عن الشهر السابق)',
+    descriptionAr: 'بالنقاط الأساسية (10000 = 100٪)؛ فارغ حتى يحدده المالك: القاعدة لا تنبّه',
+    group: 'business_development',
+    schema: bdOptBpSchema,
+    default: null as number | null,
+    provisional: true,
+  }),
+  'bd.alert.marginMinBp': def({
+    key: 'bd.alert.marginMinBp',
+    labelAr: 'تنبيه انخفاض الربحية (أدنى هامش ربح ٪)',
+    descriptionAr: 'الهامش = (الإيرادات المعتمدة − المصروفات المعتمدة) ÷ الإيرادات المعتمدة للشهر المنتهي؛ فارغ = لا تنبيه',
+    group: 'business_development',
+    schema: bdOptBpSchema,
+    default: null as number | null,
+    provisional: true,
+  }),
+  'bd.alert.opsErrorsMax': def({
+    key: 'bd.alert.opsErrorsMax',
+    labelAr: 'تنبيه ارتفاع الأخطاء التشغيلية (أعلى عدد في الشهر)',
+    descriptionAr: 'الزيارات «لم تتم» في الشهر المنتهي وطلبات التشغيل المتأخرة؛ فارغ = لا تنبيه',
+    group: 'business_development',
+    schema: bdOptCountSchema,
+    default: null as number | null,
+    provisional: true,
+  }),
+  'bd.alert.conversionMinBp': def({
+    key: 'bd.alert.conversionMinBp',
+    labelAr: 'تنبيه انخفاض معدل تحويل العملاء (أدنى ٪)',
+    descriptionAr: 'العملاء المحتملون من التسويق الذين تحولوا إلى عملاء ÷ المستلمين في الشهر المنتهي؛ فارغ = لا تنبيه',
+    group: 'business_development',
+    schema: bdOptBpSchema,
+    default: null as number | null,
+    provisional: true,
+  }),
+  'bd.alert.onTimeMinBp': def({
+    key: 'bd.alert.onTimeMinBp',
+    labelAr: 'تنبيه انخفاض إنجاز المهام في موعدها (أدنى ٪ لكل إدارة)',
+    descriptionAr: 'مهام المنصة المنجزة في موعدها ÷ المهام المستحقة في الشهر المنتهي لكل إدارة؛ فارغ = لا تنبيه',
+    group: 'business_development',
+    schema: bdOptBpSchema,
+    default: null as number | null,
+    provisional: true,
+  }),
+  'bd.alert.attendanceMaxBp': def({
+    key: 'bd.alert.attendanceMaxBp',
+    labelAr: 'تنبيه مخالفات الحضور (أعلى ٪ لكل إدارة)',
+    descriptionAr: '(التأخر والغياب ونقص البصمة) ÷ أيام الحضور المحتسبة في الشهر المنتهي لكل إدارة؛ فارغ = لا تنبيه',
+    group: 'business_development',
+    schema: bdOptBpSchema,
+    default: null as number | null,
+    provisional: true,
+  }),
+  'bd.alert.initiativeGraceDays': def({
+    key: 'bd.alert.initiativeGraceDays',
+    labelAr: 'تنبيه تأخر المبادرات (أيام سماح بعد تاريخ الزيارة)',
+    descriptionAr: 'فارغ = يُنبَّه من أول يوم تأخر بعد تاريخ الزيارة ما لم تُنجز المبادرة',
+    group: 'business_development',
+    schema: bdOptDaysSchema,
+    default: null as number | null,
+    provisional: true,
+  }),
+  'bd.alert.complaintsRiseBp': def({
+    key: 'bd.alert.complaintsRiseBp',
+    labelAr: 'تنبيه ارتفاع الشكاوى (٪ زيادة عن الشهر السابق)',
+    descriptionAr: 'محادثات خدمة العملاء من نوع «شكوى»؛ فارغ = لا تنبيه',
+    group: 'business_development',
+    schema: bdOptBpSchema,
+    default: null as number | null,
+    provisional: true,
+  }),
+  'bd.alert.supplyCostRiseBp': def({
+    key: 'bd.alert.supplyCostRiseBp',
+    labelAr: 'تنبيه ارتفاع تكلفة التوريد (٪ زيادة عن الشهر السابق)',
+    descriptionAr: 'فواتير الموردين المعتمدة من المالية؛ فارغ = لا تنبيه',
+    group: 'business_development',
+    schema: bdOptBpSchema,
+    default: null as number | null,
+    provisional: true,
+  }),
+  'bd.kpi.newRevenueMonths': def({
+    key: 'bd.kpi.newRevenueMonths',
+    labelAr: 'مدة احتساب إيرادات الفرص الجديدة (أشهر بعد الإحالة)',
+    descriptionAr: 'فارغ = بلا حد زمني',
+    group: 'business_development',
+    schema: bdOptMonthsSchema,
+    default: null as number | null,
+    provisional: true,
   }),
   // Governance g4 [GOV §1.6; DECISIONS §34 Q19]: empty — a running period never alerts until the owner sets it.
   'gov.lowPerformancePaceBp': def({
