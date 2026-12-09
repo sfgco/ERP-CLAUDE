@@ -407,6 +407,10 @@ export function AppShell() {
     { to: '/bd', label: t('nav.bdHome'), icon: LayoutDashboard, show: !!bdMeta.data?.reader },
     { to: '/bd/targets', label: t('nav.bdTargets'), icon: Target, show: !!bdMeta.data?.reader },
     { to: '/bd/analysis', label: t('nav.bdAnalysis'), icon: BarChart3, show: !!bdMeta.data?.reader },
+    { to: '/bd/projects', label: t('nav.bdProjects'), icon: FolderKanban, show: !!bdMeta.data?.reader },
+    { to: '/bd/tasks', label: t('nav.bdTasks'), icon: ListChecks, show: !!bdMeta.data?.reader },
+    { to: '/bd/notices', label: t('nav.bdNotices'), icon: Megaphone, show: !!bdMeta.data?.reader },
+    { to: '/bd/my-notices', label: t('nav.bdMyNotices'), icon: Bell, show: !!bdMeta.data },
     { to: '/bd/departments', label: t('nav.bdDepartments'), icon: Building2, show: !!bdMeta.data?.door },
     { to: '/bd/employees', label: t('nav.bdEmployees'), icon: Users, show: !!bdMeta.data?.door },
   ];

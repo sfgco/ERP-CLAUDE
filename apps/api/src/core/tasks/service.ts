@@ -503,16 +503,23 @@ export async function createSystemTask(input: {
   priority?: 'low' | 'medium' | 'high' | 'urgent';
   dueAt?: Date;
   source?: { type: string; id: string; label?: string };
+  /**
+   * The person a module creates the task for (bd-b3, port P6 of docs/BD_PLAN.md): recorded as the actor of the task's
+   * history and audit instead of the system. The module has decided whom its user may assign (Business Development: any
+   * active employee of the concerned department — DECISIONS §35 Q17); the EP §16 scope is not applied here.
+   */
+  actor?: Actor;
 }) {
+  const { actor = SYSTEM_ACTOR, ...fields } = input;
   const task = await withTransaction(async (session) => {
     const [doc] = await Task.create(
-      [{ ...input, priority: input.priority ?? 'medium', number: await nextNumber('task', session) }],
+      [{ ...fields, priority: fields.priority ?? 'medium', number: await nextNumber('task', session) }],
       { session },
     );
     return doc;
   });
-  await logEvent(task, 'created', SYSTEM_ACTOR, { toStatus: 'new', toAssigneeId: task.assigneeId });
-  await recordAudit(SYSTEM_ACTOR, { action: 'create', resource: 'tasks', resourceId: String(task._id), after: task });
+  await logEvent(task, 'created', actor, { toStatus: 'new', toAssigneeId: task.assigneeId });
+  await recordAudit(actor, { action: 'create', resource: 'tasks', resourceId: String(task._id), after: task });
   await notify({
     userIds: [input.assigneeId],
     type: 'task.assigned',

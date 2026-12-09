@@ -137,7 +137,7 @@ export const FIN_EXECUTIVE_SETTING_KEYS = ['finance.authorityMatrix', 'finance.s
 export const setFinSettingSchema = z.object({ value: z.unknown() }).strict();
 
 /** «المشروع أو العقد» [FIN §3]: a link to a record of another module, named by its number — never a copy (Q7). */
-export const FIN_PROJECT_REF_TYPES = ['sales_contract', 'marketing_project', 'marketing_campaign', 'sustainability_initiative', 'sustainability_partnership', 'sustainability_grant', 'sustainability_volunteering', 'it_contract', 'it_subscription', 'it_project'] as const;
+export const FIN_PROJECT_REF_TYPES = ['sales_contract', 'marketing_project', 'marketing_campaign', 'sustainability_initiative', 'sustainability_partnership', 'sustainability_grant', 'sustainability_volunteering', 'it_contract', 'it_subscription', 'it_project', 'bd_project'] as const;
 export type FinProjectRefType = (typeof FIN_PROJECT_REF_TYPES)[number];
 export const FIN_PROJECT_REF_TYPE_AR: Record<FinProjectRefType, string> = {
   sales_contract: 'عقد مبيعات',
@@ -151,6 +151,9 @@ export const FIN_PROJECT_REF_TYPE_AR: Record<FinProjectRefType, string> = {
   it_contract: 'عقد تقني',
   it_subscription: 'اشتراك تقني',
   it_project: 'مشروع تقني',
+  // Business Development b3 [BD §4 «الميزانية — التكلفة المعتمدة»; DECISIONS §35 Q14; port P7]: the approved cost and the
+  // spending of a development project are Finance's requests linked to it.
+  bd_project: 'مشروع تطويري',
 };
 
 // ---- Inputs --------------------------------------------------------------------------------------------

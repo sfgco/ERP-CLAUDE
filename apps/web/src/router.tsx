@@ -159,6 +159,8 @@ import { GovLogPage } from './pages/governance/LogPage';
 import { BdHomePage } from './pages/bd/HomePage';
 import { BdDepartmentPage, BdDepartmentsPage, BdEmployeesPage } from './pages/bd/DoorPages';
 import { BdAnalysisPage } from './pages/bd/AnalysisPage';
+import { BdNewProjectPage, BdProjectPage, BdProjectsPage } from './pages/bd/ProjectsPages';
+import { BdTasksPage } from './pages/bd/TasksPage';
 import { SettlementsPage } from './pages/finance/SettlementsPage';
 import { FinRequestsPage } from './pages/finance/RequestsPage';
 import { FinRequestFormPage } from './pages/finance/RequestFormPage';
@@ -465,6 +467,16 @@ export const router = createBrowserRouter([
               { path: '/bd/targets/new', element: <GovNewTargetPage base="/bd" /> },
               { path: '/bd/targets/:id', element: <GovTargetPage base="/bd" /> },
               { path: '/bd/analysis', element: <BdAnalysisPage /> },
+              // b3 [BD §4, §1.4, §1.7]: development projects, «إدارة المهام», «الإشعارات» (Governance's notice screens with base '/bd').
+              { path: '/bd/projects', element: <BdProjectsPage /> },
+              { path: '/bd/projects/new', element: <BdNewProjectPage /> },
+              { path: '/bd/projects/:id', element: <BdProjectPage /> },
+              { path: '/bd/tasks', element: <BdTasksPage /> },
+              { path: '/bd/notices', element: <GovNoticesPage base="/bd" /> },
+              { path: '/bd/notices/new', element: <GovNewNoticePage base="/bd" /> },
+              { path: '/bd/notices/:id', element: <GovNoticePage base="/bd" /> },
+              { path: '/bd/my-notices', element: <GovMyNoticesPage base="/bd" /> },
+              { path: '/bd/my-notices/:id', element: <GovMyNoticePage base="/bd" /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

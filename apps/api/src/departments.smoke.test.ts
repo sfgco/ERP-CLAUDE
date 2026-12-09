@@ -93,7 +93,7 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
     roles: ['employee', 'department_manager'],
     // b1 [BD §1, §1.7, §2; DECISIONS §35]: the menu and the door to the other departments.
     // b2: targets, the dashboard, the analysis.
-    endpoints: ['/bd/meta', '/bd/departments', '/bd/employees', '/bd/reports', '/bd/targets', '/bd/targets/meta', '/bd/dashboard', '/bd/analysis'],
+    endpoints: ['/bd/meta', '/bd/departments', '/bd/employees', '/bd/reports', '/bd/targets', '/bd/targets/meta', '/bd/dashboard', '/bd/analysis', '/bd/projects', '/bd/tasks', '/bd/notices', '/bd/my-notices'],
     permissions: ['bd.records', 'bd.reports'],
   },
   {

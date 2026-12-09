@@ -1,5 +1,24 @@
 import { Router, type RequestHandler } from 'express';
-import { bdAnalysisQuerySchema, bdEmployeesQuerySchema, govDashboardQuerySchema, govHubReportSchema, targetChangeSchema, targetInputSchema, targetListQuerySchema } from '@eayni/shared';
+import {
+  bdAnalysisQuerySchema,
+  bdEmployeesQuerySchema,
+  bdNoteSchema,
+  bdObstacleSchema,
+  bdProgressSchema,
+  bdProjectInputSchema,
+  bdProjectListQuerySchema,
+  bdProjectUpdateSchema,
+  bdResolveSchema,
+  bdTaskInputSchema,
+  bdTaskListQuerySchema,
+  govDashboardQuerySchema,
+  govHubReportSchema,
+  govNoticeInputSchema,
+  govNoticeListQuerySchema,
+  targetChangeSchema,
+  targetInputSchema,
+  targetListQuerySchema,
+} from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
@@ -9,6 +28,9 @@ import * as meta from './meta';
 import * as door from './door';
 import * as targets from './targets';
 import * as dashboard from './dashboard';
+import * as projects from './projects.service';
+import * as tasks from './tasks.service';
+import * as notices from './notices';
 
 /**
  * Business Development API [BD; docs/BD_PLAN.md; DECISIONS §35], mounted at `/api/v1/bd`. Who may call a route is
@@ -72,3 +94,27 @@ r.post('/targets/:id/versions', ...authed, gate((req) => targets.requireBdTarget
 // ---- «لوحة الأداء» and «التحليل والتقارير» [BD §1.2, §1.7; plan §12] — BD and the executive ------------------------------
 r.get('/dashboard', ...authed, reader('لوحة الأداء'), validate(govDashboardQuerySchema, 'query'), json((req) => dashboard.bdDashboard(req, req.query as never)));
 r.get('/analysis', ...authed, reader('التحليل والتقارير'), validate(bdAnalysisQuerySchema, 'query'), json((req) => dashboard.bdAnalysis(req, req.query as never)));
+
+// ---- «المشاريع التطويرية» [BD §4, §1.4; Q13–Q17; ports P6, P7] ------------------------------------------------------------
+r.get('/projects', ...authed, validate(bdProjectListQuerySchema, 'query'), json((req) => projects.listProjects(req, req.query as never)));
+r.post('/projects', ...authed, member('إنشاء مشروع تطويري'), validate(bdProjectInputSchema), json((req) => projects.createProject(req, req.body), 201));
+r.get('/projects/:id', ...authed, json((req) => projects.getProject(req, req.params.id)));
+r.patch('/projects/:id', ...authed, member('تعديل المشروع التطويري'), validate(bdProjectUpdateSchema), json((req) => projects.updateProject(req, req.params.id, req.body)));
+const worker = gate((req) => projects.requireProjectWorker(req, req.params.id));
+r.post('/projects/:id/start', ...authed, worker, json((req) => projects.startProject(req, req.params.id)));
+r.post('/projects/:id/obstacles', ...authed, worker, validate(bdObstacleSchema), json((req) => projects.addObstacle(req, req.params.id, req.body), 201));
+r.post('/projects/:id/obstacles/:seq/resolve', ...authed, worker, validate(bdResolveSchema), json((req) => projects.resolveObstacle(req, req.params.id, Number(req.params.seq), (req.body as { resolution: string }).resolution)));
+r.post('/projects/:id/progress', ...authed, member('تحديث نسبة الإنجاز'), validate(bdProgressSchema), json((req) => projects.setManualProgress(req, req.params.id, req.body)));
+r.post('/projects/:id/complete', ...authed, manager('اعتماد اكتمال المشروع'), validate(bdNoteSchema), json((req) => projects.completeProject(req, req.params.id, (req.body as { note?: string }).note)));
+r.post('/projects/:id/tasks', ...authed, member('إضافة مرحلة للمشروع'), validate(bdTaskInputSchema.omit({ departmentId: true, sourceType: true, sourceId: true })), json((req) => projects.addStageTask(req, req.params.id, req.body), 201));
+
+// ---- «إدارة المهام» [BD §1.4, §1.7; Q17, Q18] — the platform's one tasks store ----------------------------------------------
+r.get('/tasks', ...authed, reader('إدارة المهام'), validate(bdTaskListQuerySchema, 'query'), json((req) => tasks.listBdTasks(req, req.query as never)));
+r.post('/tasks', ...authed, member('إسناد المهام'), validate(bdTaskInputSchema), json((req) => tasks.createBdTask(req, req.body), 201));
+
+// ---- «الإشعارات — التواصل مع الإدارات» [BD §1.7; Q19; port P5] — Governance's notice machinery, BD as the sender --------------
+r.get('/notices', ...authed, reader('سجل الإشعارات'), validate(govNoticeListQuerySchema, 'query'), json((req) => notices.listBdNotices(req, req.query as never)));
+r.post('/notices', ...authed, member('إرسال الإشعارات'), validate(govNoticeInputSchema), json((req) => notices.sendBdNotice(req, req.body), 201));
+r.get('/notices/:id', ...authed, reader('سجل الإشعارات'), json((req) => notices.getBdNotice(req, req.params.id)));
+r.get('/my-notices', ...authed, json((req) => notices.listMyBdNotices(req)));
+r.get('/my-notices/:id', ...authed, json((req) => notices.openMyBdNotice(req, req.params.id)));

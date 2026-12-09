@@ -23,6 +23,13 @@ const ROUTES: Record<string, (id: string) => string> = {
   marketing_plan: (id) => `/marketing/plans/${id}`,
   it_project: (id) => `/it/projects/${id}`,
   it_contract: (id) => `/it/contracts/${id}`,
+  // Business Development [BD; DECISIONS §35]: the records a task, a Finance request or a notification links to.
+  bd_project: (id) => `/bd/projects/${id}`,
+  bd_plan: (id) => `/bd/plans/${id}`,
+  bd_improvement: (id) => `/bd/improvements/${id}`,
+  bd_risk: (id) => `/bd/risks/${id}`,
+  bd_recommendation: (id) => `/bd/recommendations/${id}`,
+  bd_growth: (id) => `/bd/growth/${id}`,
 };
 
 export function recordLink(type: string | undefined, id: string | undefined): string | undefined {

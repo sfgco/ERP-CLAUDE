@@ -273,6 +273,18 @@ export const NOTIFICATION_TYPES = [
   'target.changed', // g4 [GOV §1.4; answer a] a target changed by someone else (Governance; Business Development later)
   'gov.target.low', // g4 [GOV §1.6; Q19] a target below its minimum (Governance and the department's manager)
   'gov.late_work', // g5 [GOV §1.6; Q20] platform tasks and projects newly past their date (Governance, once each)
+  'bd.notice', // Business Development b3 [BD §1.7 «الإشعارات»; DECISIONS §35 Q19] a notice from BD; its readAt is the read state
+  'bd.project.created', // b3 [BD §4] a development project names you responsible or concerns your department
+  'bd.project.obstacle', // b3 [BD §4 «المعوقات»] an obstacle stopped a project (BD, its manager)
+  'bd.project.completed', // b3 [BD §4 «حالة المشروع»] the BD manager approved the completion (the responsible)
+  'bd.plan.approved', // b4 [BD §1.7 «الخطط التشغيلية»; Q21] an operating plan was approved (its activities' responsible)
+  'bd.recommendation.approved', // b4 [BD §1.4; Q25] a recommendation for your department was approved (its manager)
+  'bd.improvement.decided', // b4 [BD §1.7 «فرص التطوير»] a development opportunity was approved or rejected (its proposer)
+  'bd.risk.recorded', // b4 [BD §1.7 «المخاطر والتحديات»] a risk or challenge names you its owner
+  'bd.growth.handed_over', // b5 [BD §1.7 «الفرص والشراكات»; Q22] an opportunity handed to your department (Sales or Sustainability)
+  'bd.saving.to_confirm', // b6 [BD §6; Q31] a saving waits for Finance's confirmation (Finance)
+  'bd.saving.decided', // b6 [Q31] Finance confirmed or rejected a saving (BD)
+  'bd.alert', // b6 [BD §5] a smart alert of the closed period (BD)
   'generic',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -536,5 +548,17 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'target.changed': 'تعديل على مستهدف',
   'gov.target.low': 'أداء دون المستهدف',
   'gov.late_work': 'مهام ومشاريع متأخرة',
+  'bd.notice': 'إشعار من تطوير الأعمال',
+  'bd.project.created': 'مشروع تطويري جديد',
+  'bd.project.obstacle': 'تعثر مشروع تطويري',
+  'bd.project.completed': 'اكتمل مشروع تطويري',
+  'bd.plan.approved': 'اعتُمدت خطة تشغيلية',
+  'bd.recommendation.approved': 'توصية معتمدة لإدارتك',
+  'bd.improvement.decided': 'قرار على فرصة تطوير',
+  'bd.risk.recorded': 'خطر أو تحدٍ مسند إليك',
+  'bd.growth.handed_over': 'فرصة محالة من تطوير الأعمال',
+  'bd.saving.to_confirm': 'وفر بانتظار تأكيد المالية',
+  'bd.saving.decided': 'قرار المالية على وفر',
+  'bd.alert': 'تنبيه ذكي من تطوير الأعمال',
   generic: 'إشعار',
 };

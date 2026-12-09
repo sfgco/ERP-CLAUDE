@@ -9,6 +9,7 @@ import { kpiActuals as csKpiActuals } from '../cs/kpi.service';
 import { purchaseRequestCounts } from '../procurement/reads';
 import { itProjectCounts, lateItProjects } from '../it/reads';
 import { lateMarketingProjects, marketingProjectCounts } from '../marketing/reads';
+import { lateBdProjects } from '../bd/reads';
 
 /**
  * Governance's read ports [GOV §1.1, §1.2, §1.3; answer b; plan §10 «One door»; owner 2026-12-09]. Every figure Governance
@@ -86,14 +87,17 @@ export const staffList = staffDirectory;
 /** «تأخر تنفيذ المهام والمشاريع» [GOV §1.6; Q20]: the platform's tasks and the IT and Marketing projects past their date. */
 export async function lateWork(now = new Date(), cap = 500) {
   const today = riyadhDate(now);
-  const [tasks, it, mkt] = await Promise.all([
+  const [tasks, it, mkt, bd] = await Promise.all([
     Task.find({ ...openTask, dueAt: { $ne: null, $lt: now } }).select('number title departmentId dueAt').limit(cap).lean(),
     lateItProjects(today, cap),
     lateMarketingProjects(today, cap),
+    lateBdProjects(today, cap),
   ]);
   return [
     ...tasks.map((t) => ({ kind: 'task' as const, refId: t._id, departmentId: t.departmentId ?? null, number: t.number, titleAr: t.title, due: riyadhDate(t.dueAt as Date) })),
     ...it.map((p) => ({ kind: 'it_project' as const, refId: p._id, departmentId: null, departmentCode: 'it', number: p.number, titleAr: p.nameAr, due: p.dueDate })),
     ...mkt.map((p) => ({ kind: 'mkt_project' as const, refId: p._id, departmentId: p.departmentId ?? null, number: p.number, titleAr: p.nameAr, due: p.endDate })),
+    // bd-b3 (port P4): Business Development's development projects past their end date [BD §1.5].
+    ...bd.map((p) => ({ kind: 'bd_project' as const, refId: p._id, departmentId: p.departmentId ?? null, number: p.number, titleAr: p.nameAr, due: p.endDate })),
   ];
 }

@@ -28,6 +28,14 @@ export const TASK_SOURCE_TYPES = [
   'cs_transfer',
   // IT it4 [IT §7.2 «المهام / تقسيم المشروع إلى مهام»]: a project's tasks live in the one store.
   'it_project',
+  // Business Development b3–b5 [BD §4 «المهام — مراحل تنفيذ المشروع», §1.4; DECISIONS §35 Q17]: a stage of a development
+  // project, an activity of an operating plan, the follow-up of an opportunity, a risk, a recommendation or a hand-over.
+  'bd_project',
+  'bd_plan',
+  'bd_improvement',
+  'bd_risk',
+  'bd_recommendation',
+  'bd_growth',
 ] as const;
 export type TaskSourceType = (typeof TASK_SOURCE_TYPES)[number];
 

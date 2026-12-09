@@ -84,3 +84,99 @@ export const bdAnalysisQuerySchema = z.object({
   departmentId: govBlank(govId('الإدارة غير صالحة')),
 });
 export type BdAnalysisQuery = z.infer<typeof bdAnalysisQuerySchema>;
+
+// ---- b3: «المشاريع التطويرية» [BD §4; DECISIONS §35 Q13–Q17] -----------------------------------------------------------
+/** «حالة المشروع — جديد – جارٍ – متعثر – مكتمل». */
+export const BD_PROJECT_STATES = ['new', 'running', 'stalled', 'completed'] as const;
+export type BdProjectState = (typeof BD_PROJECT_STATES)[number];
+export const BD_PROJECT_STATE_AR: Record<BdProjectState, string> = { new: 'جديد', running: 'جارٍ', stalled: 'متعثر', completed: 'مكتمل' };
+const money = (label: string) =>
+  z.preprocess((v) => (v === '' ? null : v), z.number(govNeed(`${label} رقم`)).int(`${label} بالهللات عدد صحيح`).min(0, `${label} لا تقل عن صفر`).max(1_000_000_000_000, `${label} أكبر من المسموح`).nullable().optional());
+
+export const bdProjectInputSchema = z
+  .object(
+    {
+      nameAr: govText('اسم المشروع مطلوب', 3, 200, 'اسم المشروع لا يتجاوز 200 حرف', 'اسم المشروع قصير: 3 أحرف على الأقل'),
+      goal: govText('الهدف مطلوب: النتيجة المطلوبة', 3, 5000, 'الهدف لا يتجاوز 5000 حرف', 'الهدف قصير: 3 أحرف على الأقل'),
+      departmentId: govId('اختر الإدارة المعنية'),
+      responsibleUserId: govId('اختر المسؤول عن التنفيذ'),
+      startDate: govDay('تاريخ البداية'),
+      endDate: govDay('تاريخ النهاية'),
+      plannedBudgetHalalas: money('الميزانية المخططة'),
+      attachmentIds: govFiles(),
+    },
+    govNeed('بيانات المشروع مطلوبة'),
+  )
+  .superRefine((v, ctx) => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v.startDate ?? '') && /^\d{4}-\d{2}-\d{2}$/.test(v.endDate ?? '') && v.endDate < v.startDate)
+      ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'تاريخ النهاية لا يسبق تاريخ البداية' });
+  });
+export type BdProjectInput = z.infer<typeof bdProjectInputSchema>;
+/** A change of a project's fields (the follower or any BD member); every change is an event with before and after. */
+export const bdProjectUpdateSchema = z.object(
+  {
+    nameAr: govText('اسم المشروع مطلوب', 3, 200, 'اسم المشروع لا يتجاوز 200 حرف', 'اسم المشروع قصير: 3 أحرف على الأقل').optional(),
+    goal: govText('الهدف مطلوب: النتيجة المطلوبة', 3, 5000, 'الهدف لا يتجاوز 5000 حرف', 'الهدف قصير: 3 أحرف على الأقل').optional(),
+    responsibleUserId: govId('اختر المسؤول عن التنفيذ').optional(),
+    startDate: govDay('تاريخ البداية').optional(),
+    endDate: govDay('تاريخ النهاية').optional(),
+    plannedBudgetHalalas: money('الميزانية المخططة'),
+    attachmentIds: govFiles().optional(),
+    reason: govText('اذكر سبب التعديل', 3, 1000, 'سبب التعديل لا يتجاوز 1000 حرف', 'سبب التعديل قصير: 3 أحرف على الأقل'),
+  },
+  govNeed('بيانات التعديل مطلوبة'),
+);
+export type BdProjectUpdate = z.infer<typeof bdProjectUpdateSchema>;
+export const bdObstacleSchema = z.object(
+  {
+    text: govText('اكتب المعوق: سبب التأخير', 3, 2000, 'المعوق لا يتجاوز 2000 حرف', 'المعوق قصير: 3 أحرف على الأقل'),
+    stops: z.boolean(govNeed('حدد إن كان المعوق يوقف المشروع')).default(true),
+  },
+  govNeed('بيانات المعوق مطلوبة'),
+);
+export const bdResolveSchema = z.object({ resolution: govText('اكتب كيف عولج المعوق', 3, 2000, 'المعالجة لا تتجاوز 2000 حرف', 'المعالجة قصيرة: 3 أحرف على الأقل') }, govNeed('بيانات المعالجة مطلوبة'));
+export const bdProgressSchema = z.object(
+  {
+    percent: z.number(govNeed('النسبة رقم')).int('النسبة عدد صحيح').min(0, 'النسبة من 0').max(100, 'النسبة حتى 100'),
+    reason: govText('اذكر سبب النسبة', 3, 1000, 'السبب لا يتجاوز 1000 حرف', 'السبب قصير: 3 أحرف على الأقل'),
+  },
+  govNeed('بيانات النسبة مطلوبة'),
+);
+export const bdNoteSchema = z.object({ note: govOptText(2000, 'الملاحظة').optional() }, govNeed('البيانات مطلوبة'));
+export const bdProjectListQuerySchema = z.object({
+  q: govOptText(200, 'نص البحث').optional(),
+  state: govBlank(z.enum(BD_PROJECT_STATES, { errorMap: () => ({ message: 'حالة المشروع غير معروفة' }) })),
+  departmentId: govBlank(govId('الإدارة غير صالحة')),
+  late: govFlag,
+  page: govPage,
+  limit: govLimit,
+});
+export type BdProjectListQuery = z.infer<typeof bdProjectListQuerySchema>;
+
+// ---- b3: «إدارة المهام — الإسناد والمتابعة» [BD §1.4, §1.7; Q17] — tasks in the platform's one store ----------------------
+export const BD_TASK_SOURCE_TYPES = ['bd_project', 'bd_plan', 'bd_improvement', 'bd_risk', 'bd_recommendation', 'bd_growth'] as const;
+export type BdTaskSourceType = (typeof BD_TASK_SOURCE_TYPES)[number];
+export const BD_TASK_PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
+export const bdTaskInputSchema = z.object(
+  {
+    title: govText('عنوان المهمة مطلوب', 3, 200, 'عنوان المهمة لا يتجاوز 200 حرف', 'عنوان المهمة قصير: 3 أحرف على الأقل'),
+    description: govOptText(5000, 'تفاصيل المهمة').optional(),
+    departmentId: govId('اختر الإدارة'),
+    assigneeUserId: govId('اختر الموظف المسؤول'),
+    dueDate: govDay('تاريخ التسليم'),
+    priority: z.enum(BD_TASK_PRIORITIES, { errorMap: () => ({ message: 'اختر الأولوية: منخفضة أو متوسطة أو مرتفعة أو عاجلة' }) }).default('medium'),
+    sourceType: govBlank(z.enum(BD_TASK_SOURCE_TYPES, { errorMap: () => ({ message: 'نوع السجل المرتبط غير معروف' }) })),
+    sourceId: govBlank(govId('السجل المرتبط غير صالح')),
+  },
+  govNeed('بيانات المهمة مطلوبة'),
+);
+export type BdTaskInput = z.infer<typeof bdTaskInputSchema>;
+export const BD_TASK_VIEWS = ['open', 'waiting_review', 'late', 'done', 'all'] as const;
+export const bdTaskListQuerySchema = z.object({
+  view: govBlank(z.enum(BD_TASK_VIEWS, { errorMap: () => ({ message: 'العرض غير معروف' }) })),
+  departmentId: govBlank(govId('الإدارة غير صالحة')),
+  sourceType: govBlank(z.enum(BD_TASK_SOURCE_TYPES, { errorMap: () => ({ message: 'نوع السجل المرتبط غير معروف' }) })),
+  page: govPage,
+  limit: govLimit,
+});
+export type BdTaskListQuery = z.infer<typeof bdTaskListQuerySchema>;

@@ -69,7 +69,7 @@ export function requireDoor(req: AuthedRequest, what: string): BdReach {
   return r;
 }
 
-async function bdDepartmentId(): Promise<string | null> {
+export async function bdDepartmentId(): Promise<string | null> {
   const d = await Department.findOne({ code: BD_DEPARTMENT_CODE, deletedAt: null }).select('_id').lean();
   return d ? String(d._id) : null;
 }

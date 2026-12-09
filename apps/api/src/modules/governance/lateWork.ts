@@ -1,5 +1,6 @@
 import { notify } from '../../core/notifications/service';
-import { governanceUserIds } from './access';
+import { BD_DEPARTMENT_CODE } from '@eayni/shared';
+import { departmentMemberIds, governanceUserIds } from './access';
 import { GovLateAlert } from './model';
 import { lateWork } from './ports';
 
@@ -35,6 +36,18 @@ export async function runLateWork(now = new Date()): Promise<{ alerted: number }
       bodyAr: `${fresh.length} من المهام والمشاريع تجاوزت موعدها: ${list}${fresh.length > 5 ? '…' : ''}`,
       link: '/governance/compliance',
       data: { count: fresh.length },
+    });
+  // bd-b3 [BD §1.5, §5 «التقنية — تأخر تنفيذ مشروع»; DECISIONS §35 Q28; port P4]: Business Development hears of the
+  // development and IT projects that newly passed their date — the same claim, never a second alert job.
+  const projects = fresh.filter((i) => i.kind === 'bd_project' || i.kind === 'it_project');
+  const bd = (await departmentMemberIds(BD_DEPARTMENT_CODE)).filter((u) => !ids.includes(u));
+  if (projects.length && bd.length)
+    await notify({
+      userIds: bd,
+      type: 'gov.late_work',
+      bodyAr: `${projects.length} من المشاريع تجاوزت موعدها: ${projects.slice(0, 5).map((i) => `${i.number} — ${i.titleAr}`).join('، ')}${projects.length > 5 ? '…' : ''}`,
+      link: projects.some((i) => i.kind === 'bd_project') ? '/bd/projects?late=true' : '/bd/departments/it',
+      data: { count: projects.length },
     });
   return { alerted: fresh.length };
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -7,8 +7,24 @@ import { get, post } from '@/lib/api';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { PeoplePicker } from '@/shared/ui/PeoplePicker';
-import { useGovMeta, type GovFile, type Paged } from './_data';
-import { FileList, GovNumber, ReaderOnly, When, useGovRefusal } from './_ui';
+import { type GovFile, type Paged } from './_data';
+import { FileList, GovNumber, When, useGovRefusal } from './_ui';
+
+/**
+ * The notice screens through Governance's API or Business Development's (`base` — port P5, bd-b3): one notice store, each
+ * sender with its own register; the page titles come from the desk's labels, everything else is shared.
+ */
+type Base = '/governance' | '/bd';
+const nsOf = (base: Base) => (base === '/bd' ? 'bd.notices' : 'gov.notices');
+function useDeskMeta(base: Base) {
+  return useQuery({ queryKey: [base === '/bd' ? 'bd' : 'governance', 'meta'], queryFn: () => get<{ member: boolean; reader: boolean; noPlaceAr: string | null; departments: { id: string; nameAr: string; code: string }[] }>(`${base}/meta`), staleTime: 60_000 });
+}
+function DeskReaderOnly({ base, children }: { base: Base; children: ReactNode }) {
+  const meta = useDeskMeta(base);
+  if (meta.isLoading) return <Spinner />;
+  if (!meta.data?.reader) return <Alert kind="warning">{meta.data?.noPlaceAr ?? ''}</Alert>;
+  return <>{children}</>;
+}
 
 /** «الإشعارات والتعاميم» [GOV §1.7, §2 «إرسال الإشعارات», §4; DECISIONS §34 Q10–Q13]. */
 interface NoticeRow {
@@ -48,12 +64,12 @@ interface MyNotice {
 const TYPES = ['alert', 'circular', 'reminder', 'note'] as const;
 const KINDS = ['employee', 'department', 'all'] as const;
 
-export function GovNoticesPage() {
+export function GovNoticesPage({ base = '/governance' }: { base?: Base }) {
   const { t } = useTranslation();
-  const meta = useGovMeta();
+  const meta = useDeskMeta(base);
   const [sp, setSp] = useSearchParams();
   const qs = sp.toString();
-  const list = useQuery({ queryKey: ['governance', 'notices', qs], queryFn: () => get<Paged<NoticeRow>>(`/governance/notices?${qs}`), enabled: !!meta.data?.reader });
+  const list = useQuery({ queryKey: [base, 'notices', qs], queryFn: () => get<Paged<NoticeRow>>(`${base}/notices?${qs}`), enabled: !!meta.data?.reader });
   const set = (k: string, v: string) => {
     const n = new URLSearchParams(sp);
     if (v) n.set(k, v);
@@ -61,9 +77,9 @@ export function GovNoticesPage() {
     setSp(n);
   };
   return (
-    <ReaderOnly>
+    <DeskReaderOnly base={base}>
       <div className="space-y-4">
-        <PageHeader title={t('gov.notices.title')} subtitle={t('gov.notices.subtitle')} actions={meta.data?.member ? <Link to="/governance/notices/new"><Button>{t('gov.notices.new')}</Button></Link> : null} />
+        <PageHeader title={t(`${nsOf(base)}.title`)} subtitle={t(`${nsOf(base)}.subtitle`)} actions={meta.data?.member ? <Link to={`${base}/notices/new`}><Button>{t('gov.notices.new')}</Button></Link> : null} />
         <Card>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label={t('gov.common.search')}>
@@ -103,7 +119,7 @@ export function GovNoticesPage() {
               {list.data.items.map((n) => (
                 <tr key={n._id}>
                   <Td>
-                    <GovNumber value={n.number} to={`/governance/notices/${n._id}`} />
+                    <GovNumber value={n.number} to={`${base}/notices/${n._id}`} />
                   </Td>
                   <Td className="min-w-48">{n.title}</Td>
                   <Td>
@@ -121,13 +137,13 @@ export function GovNoticesPage() {
           </Card>
         )}
       </div>
-    </ReaderOnly>
+    </DeskReaderOnly>
   );
 }
 
-export function GovNewNoticePage() {
+export function GovNewNoticePage({ base = '/governance' }: { base?: Base }) {
   const { t } = useTranslation();
-  const meta = useGovMeta();
+  const meta = useDeskMeta(base);
   const nav = useNavigate();
   const qc = useQueryClient();
   const [form, setForm] = useState({ recipientKind: '', recipientUserIds: [] as string[], recipientDepartmentIds: [] as string[], title: '', body: '', type: '' });
@@ -135,15 +151,15 @@ export function GovNewNoticePage() {
   const body = { ...form, attachmentIds: files.map((f) => f.attachmentId) };
   const { errors, refusal, refused } = useGovRefusal(body, govNoticeInputSchema);
   const send = useMutation({
-    mutationFn: () => post<Notice>('/governance/notices', body),
+    mutationFn: () => post<Notice>(`${base}/notices`, body),
     onSuccess: (n) => {
-      void qc.invalidateQueries({ queryKey: ['governance'] });
-      nav(`/governance/notices/${n._id}`);
+      void qc.invalidateQueries({ queryKey: [base] });
+      nav(`${base}/notices/${n._id}`);
     },
     onError: refused,
   });
   if (meta.isLoading) return <Spinner />;
-  if (!meta.data?.member) return <Alert kind="warning">{t('gov.notices.membersOnly')}</Alert>;
+  if (!meta.data?.member) return <Alert kind="warning">{t(`${nsOf(base)}.membersOnly`)}</Alert>;
   const upd = (k: keyof typeof form, v: unknown) => setForm((f) => ({ ...f, [k]: v }));
   const firstOf = (prefix: string) => errors[prefix] ?? Object.entries(errors).find(([k]) => k.startsWith(`${prefix}.`))?.[1];
   return (
@@ -228,7 +244,7 @@ export function GovNewNoticePage() {
           <Button loading={send.isPending} onClick={() => send.mutate()}>
             {t('gov.notices.send')}
           </Button>
-          <Link to="/governance/notices">
+          <Link to={`${base}/notices`}>
             <Button variant="secondary">{t('gov.common.cancel')}</Button>
           </Link>
         </div>
@@ -237,10 +253,10 @@ export function GovNewNoticePage() {
   );
 }
 
-export function GovNoticePage() {
+export function GovNoticePage({ base = '/governance' }: { base?: Base }) {
   const { t } = useTranslation();
   const { id = '' } = useParams();
-  const q = useQuery({ queryKey: ['governance', 'notice', id], queryFn: () => get<Notice>(`/governance/notices/${id}`) });
+  const q = useQuery({ queryKey: [base, 'notice', id], queryFn: () => get<Notice>(`${base}/notices/${id}`) });
   if (q.isLoading) return <Spinner />;
   if (q.error || !q.data) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   const n = q.data;
@@ -282,14 +298,14 @@ export function GovNoticePage() {
 }
 
 /** «إشعاراتي من الحوكمة»: what reached the signed-in employee; opening one marks it read. */
-export function GovMyNoticesPage() {
+export function GovMyNoticesPage({ base = '/governance' }: { base?: Base }) {
   const { t } = useTranslation();
-  const q = useQuery({ queryKey: ['governance', 'my-notices'], queryFn: () => get<{ items: MyNotice[] }>('/governance/my-notices') });
+  const q = useQuery({ queryKey: [base, 'my-notices'], queryFn: () => get<{ items: MyNotice[] }>(`${base}/my-notices`) });
   if (q.isLoading) return <Spinner />;
   if (q.error || !q.data) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   return (
     <div className="space-y-4">
-      <PageHeader title={t('gov.notices.mineTitle')} />
+      <PageHeader title={t(`${nsOf(base)}.mineTitle`)} />
       {!q.data.items.length ? (
         <EmptyState title={t('gov.notices.empty')} />
       ) : (
@@ -298,7 +314,7 @@ export function GovMyNoticesPage() {
             {q.data.items.map((n) => (
               <tr key={n._id}>
                 <Td>
-                  <GovNumber value={n.number} to={`/governance/my-notices/${n._id}`} />
+                  <GovNumber value={n.number} to={`${base}/my-notices/${n._id}`} />
                 </Td>
                 <Td className={n.read ? '' : 'font-semibold'}>{n.title}</Td>
                 <Td>{n.typeAr}</Td>
@@ -316,14 +332,14 @@ export function GovMyNoticesPage() {
     </div>
   );
 }
-export function GovMyNoticePage() {
+export function GovMyNoticePage({ base = '/governance' }: { base?: Base }) {
   const { t } = useTranslation();
   const { id = '' } = useParams();
   const qc = useQueryClient();
   const q = useQuery({
-    queryKey: ['governance', 'my-notice', id],
+    queryKey: [base, 'my-notice', id],
     queryFn: async () => {
-      const n = await get<MyNotice>(`/governance/my-notices/${id}`);
+      const n = await get<MyNotice>(`${base}/my-notices/${id}`);
       void qc.invalidateQueries({ queryKey: ['notifications'] });
       return n;
     },

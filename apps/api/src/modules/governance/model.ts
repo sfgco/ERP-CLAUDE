@@ -107,6 +107,12 @@ const govNoticeSchema = new Schema(
     /** A circular to a department or to everyone is also a News item (Q12). */
     newsId: { type: Schema.Types.ObjectId, default: null },
     searchText: { type: String, default: '' },
+    /**
+     * The department that sent it (bd-b3, port P5 of docs/BD_PLAN.md): Governance's notices, or Business Development's
+     * «الإشعارات — التواصل مع الإدارات» — one notice store, each sender with its own numbers and register. A row from
+     * before the field is Governance's.
+     */
+    senderDepartmentCode: { type: String, default: 'governance', index: true },
   },
   { timestamps: true },
 );
@@ -172,7 +178,8 @@ const govLateAlertSchema = new Schema(
   {
     /** `kind:id:due` — a rescheduled item that becomes late again is a new lateness. */
     key: { type: String, required: true, unique: true },
-    kind: { type: String, enum: ['task', 'it_project', 'mkt_project'], required: true },
+    // bd-b3 (port P4): Business Development's development projects join the late work.
+    kind: { type: String, enum: ['task', 'it_project', 'mkt_project', 'bd_project'], required: true },
     refId: { type: Schema.Types.ObjectId, required: true },
     departmentId: { type: Schema.Types.ObjectId, ref: 'Department', default: null },
     number: { type: String, default: '' },

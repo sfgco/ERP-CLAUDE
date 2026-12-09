@@ -9,7 +9,7 @@ import { refuse } from './errors';
  * The tiles whose screens exist on this branch [BD §1.7; plan §16]: each slice adds its own, so the menu never links to a
  * page that is not built yet. «الشؤون القانونية» opens Legal's own sender screens (answer b).
  */
-export const READY_TILES = new Set<string>(['legal', 'dashboard', 'targets', 'analysis']);
+export const READY_TILES = new Set<string>(['legal', 'dashboard', 'targets', 'analysis', 'projects', 'tasks', 'notices']);
 
 /** What the screens need to know about the caller and the lists [BD §1.7; plan §16]. */
 export async function bdMeta(req: AuthedRequest) {

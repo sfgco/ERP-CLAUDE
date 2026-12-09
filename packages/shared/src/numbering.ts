@@ -82,6 +82,16 @@ export const NUMBER_PREFIXES = {
   govNote: 'GON',
   /** g4 — the one target store [GOV §1.4; DECISIONS §34 Q16, Q26]. */
   target: 'TGT',
+  /** Business Development [BD; DECISIONS §35 Q37]: its notices (b3), development projects (b3), operating plans, development
+   * opportunities, risks and challenges, recommendations (b4), growth opportunities and documents (b5). */
+  bdNotice: 'BDN',
+  bdProject: 'BDP',
+  bdPlan: 'BOP',
+  bdImprovement: 'BDI',
+  bdRisk: 'BDR',
+  bdRecommendation: 'BDC',
+  bdGrowth: 'BDG',
+  bdDocument: 'BDD',
 } as const;
 export type NumberPrefixKey = keyof typeof NUMBER_PREFIXES;
 export const NUMBER_PATTERN = /^[A-Z]{2,5}-\d{4}-\d{5,}$/;
