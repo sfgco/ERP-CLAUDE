@@ -255,6 +255,10 @@ const partnershipSchema = new Schema(
     attachmentIds: { type: [oid], default: [] },
     requesterUserId: { type: oid, ref: 'User', required: true },
     requesterName: String,
+    /** The other department's record the prospect came from (Business Development's growth opportunity — BD P8). */
+    originType: { type: String, index: true },
+    originId: { type: String, index: true },
+    originLabel: String,
     deletedAt: Date,
   },
   { timestamps: true },

@@ -199,3 +199,48 @@ export const BdRecommendation = model(
     { timestamps: true },
   ),
 );
+
+/**
+ * «الفرص والشراكات — فرص نمو الجمعية» [BD §1.7; Q22]: BD's study of a growth opportunity until it is handed over; then
+ * the owner's record (Sales' lead, Sustainability's partnership) is the one record, and this keeps the link only.
+ */
+export const BdGrowth = model(
+  'BdGrowth',
+  new Schema(
+    {
+      ...registerFields,
+      kind: { type: String, required: true, index: true },
+      title: { type: String, required: true },
+      description: { type: String, required: true },
+      partyName: { type: String, required: true },
+      expectedValueHalalas: { type: Number, default: null },
+      feasibility: { type: String, default: '' },
+      decidedByName: { type: String, default: '' },
+      handover: {
+        type: new Schema({ to: String, refType: String, refId: String, refNumber: String, at: Date, byName: String }, { _id: false }),
+        default: null,
+      },
+    },
+    { timestamps: true },
+  ),
+);
+
+/**
+ * «الأرشيف — الدراسات والمستندات» [BD §1.7; Q26]: a document's card; each version is a `core/documents` record
+ * (`ownerType: bd_document`), added and never replaced.
+ */
+export const BdDocument = model(
+  'BdDocument',
+  new Schema(
+    {
+      ...registerFields,
+      title: { type: String, required: true },
+      kind: { type: String, required: true, index: true },
+      year: { type: Number, required: true, index: true },
+      summary: { type: String, default: '' },
+      linkedType: { type: String, default: null },
+      linkedId: { type: String, default: null },
+    },
+    { timestamps: true },
+  ),
+);

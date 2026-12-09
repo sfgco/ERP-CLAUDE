@@ -336,3 +336,71 @@ export const bdListSchema = z
   .array(z.object({ code: z.string(govNeed('الرمز نص')).trim().min(1, 'الرمز مطلوب').max(40, 'الرمز لا يتجاوز 40 حرفًا'), labelAr: z.string(govNeed('الاسم نص')).trim().min(1, 'الاسم مطلوب').max(80, 'الاسم لا يتجاوز 80 حرفًا') }), govNeed('القائمة مطلوبة'))
   .min(1, 'القائمة لا تكون فارغة')
   .max(30, 'القائمة لا تتجاوز 30 عنصرًا');
+
+// ---- b5: «الفرص والشراكات — فرص نمو الجمعية» [BD §1.7; Q22] ---------------------------------------------------------------
+export const BD_GROWTH_KINDS = ['commercial', 'partnership', 'grant', 'other'] as const;
+export const BD_GROWTH_KIND_AR: Record<(typeof BD_GROWTH_KINDS)[number], string> = { commercial: 'فرصة تجارية', partnership: 'شراكة', grant: 'منحة أو تمويل', other: 'أخرى' };
+export const BD_GROWTH_STATES = ['identified', 'studying', 'approved', 'handed_over', 'dropped'] as const;
+export type BdGrowthState = (typeof BD_GROWTH_STATES)[number];
+export const BD_GROWTH_STATE_AR: Record<BdGrowthState, string> = { identified: 'مرصودة', studying: 'قيد الدراسة', approved: 'معتمدة للمتابعة', handed_over: 'محالة', dropped: 'مستبعدة' };
+/** Who a growth opportunity is handed to once approved: Sales as a CRM lead, Sustainability as a partnership prospect (P8). */
+export const BD_HANDOVER_TARGETS = ['sales', 'sustainability'] as const;
+export const BD_HANDOVER_TARGET_AR: Record<(typeof BD_HANDOVER_TARGETS)[number], string> = { sales: 'المبيعات — عميل محتمل', sustainability: 'التنمية المستدامة — شراكة محتملة' };
+export const bdGrowthInputSchema = z.object(
+  {
+    kind: z.enum(BD_GROWTH_KINDS, { errorMap: () => ({ message: 'اختر نوع الفرصة' }) }),
+    title: govText('عنوان الفرصة مطلوب', 3, 200, 'العنوان لا يتجاوز 200 حرف', 'العنوان قصير: 3 أحرف على الأقل'),
+    description: govText('وصف الفرصة مطلوب', 3, 5000, 'الوصف لا يتجاوز 5000 حرف', 'الوصف قصير: 3 أحرف على الأقل'),
+    /** An organization only — never a person's contact data (answer c). */
+    partyName: govText('اسم الجهة مطلوب', 2, 200, 'اسم الجهة لا يتجاوز 200 حرف', 'اسم الجهة قصير: حرفان على الأقل'),
+    departmentId: govBlank(govId('الإدارة غير صالحة')),
+    expectedValueHalalas: money('القيمة التقديرية'),
+    feasibility: govOptText(5000, 'دراسة الجدوى').optional(),
+    attachmentIds: govFiles(),
+  },
+  govNeed('بيانات الفرصة مطلوبة'),
+);
+export type BdGrowthInput = z.infer<typeof bdGrowthInputSchema>;
+/** The hand-over (checked by the action itself, after the gate): Sales needs nothing more; Sustainability its entity and owner. */
+export const bdHandoverSchema = z
+  .object(
+    {
+      to: z.enum(BD_HANDOVER_TARGETS, { errorMap: () => ({ message: 'اختر جهة الإحالة: المبيعات أو التنمية المستدامة' }) }),
+      entityId: govBlank(govId('الجهة غير صالحة')),
+      ownerUserId: govBlank(govId('المسؤول غير صالح')),
+      note: govBlank(govOptText(2000, 'الملاحظة')),
+    },
+    govNeed('بيانات الإحالة مطلوبة'),
+  )
+  .superRefine((v, ctx) => {
+    if (v.to !== 'sustainability') return;
+    if (!v.entityId) ctx.addIssue({ code: 'custom', path: ['entityId'], message: 'اختر الجهة من جهات التنمية المستدامة المسجلة' });
+    if (!v.ownerUserId) ctx.addIssue({ code: 'custom', path: ['ownerUserId'], message: 'اختر مسؤول المتابعة من موظفي التنمية المستدامة' });
+  });
+
+// ---- b5: «الأرشيف — الدراسات والمستندات» [BD §1.7; Q26] ------------------------------------------------------------------
+export const BD_DOCUMENT_KINDS = ['study', 'report', 'plan', 'presentation', 'other'] as const;
+export const BD_DOCUMENT_KIND_AR: Record<(typeof BD_DOCUMENT_KINDS)[number], string> = { study: 'دراسة', report: 'تقرير', plan: 'خطة', presentation: 'عرض', other: 'أخرى' };
+/** The BD record types an archived document may be linked to (and whose attachments the archive lists). */
+export const BD_RECORD_TYPES = ['bd_project', 'bd_plan', 'bd_improvement', 'bd_risk', 'bd_recommendation', 'bd_growth'] as const;
+export const bdDocumentInputSchema = z.object(
+  {
+    title: govText('عنوان المستند مطلوب', 3, 200, 'العنوان لا يتجاوز 200 حرف', 'العنوان قصير: 3 أحرف على الأقل'),
+    kind: z.enum(BD_DOCUMENT_KINDS, { errorMap: () => ({ message: 'اختر نوع المستند' }) }),
+    departmentId: govBlank(govId('الإدارة غير صالحة')),
+    year: z.number(govNeed('السنة رقم')).int('السنة عدد صحيح').min(2020, 'السنة من 2020').max(2100, 'السنة حتى 2100'),
+    linkedType: govBlank(z.enum(BD_RECORD_TYPES, { errorMap: () => ({ message: 'نوع السجل المرتبط غير صالح' }) })),
+    linkedId: govBlank(govId('السجل المرتبط غير صالح')),
+    summary: govOptText(2000, 'الملخص').optional(),
+    fileId: govId('أرفق ملف المستند'),
+  },
+  govNeed('بيانات المستند مطلوبة'),
+);
+export type BdDocumentInput = z.infer<typeof bdDocumentInputSchema>;
+export const bdDocumentVersionSchema = z.object({ fileId: govId('أرفق ملف النسخة الجديدة'), note: govBlank(govOptText(1000, 'الملاحظة')) }, govNeed('بيانات النسخة مطلوبة'));
+export const bdArchiveFilesQuerySchema = z.object({
+  q: govOptText(200, 'نص البحث').optional(),
+  type: govBlank(z.enum(BD_RECORD_TYPES, { errorMap: () => ({ message: 'نوع السجل غير صالح' }) })),
+  page: govPage,
+  limit: govLimit,
+});

@@ -107,14 +107,19 @@ export async function listPartnerships(_req: AuthedRequest, q: ListSusPartnershi
   return { items, total: items.length, byState };
 }
 
-export async function createPartnership(req: AuthedRequest, input: CreateSusPartnershipInput) {
+/**
+ * `origin` is passed by another module only, after its own permission check: Business Development hands a growth
+ * opportunity to Sustainability as a prospect with a link back to it [BD §1.7; DECISIONS §35 Q22 — port P8]. The public
+ * route never sets it; Sustainability's own rules (a registered entity, an owner of the department) apply unchanged.
+ */
+export async function createPartnership(req: AuthedRequest, input: CreateSusPartnershipInput, origin?: { type: string; id: string; label: string }) {
   const entity = await requireEntity(input.entityId);
   await assertSustainabilityMember(input.ownerUserId);
   const kinds = await getSetting('sustainability.partnershipKinds');
   if (input.kind && kinds.length && !kinds.includes(input.kind)) throw badRequest('نوع الشراكة ليس من القائمة', [{ path: 'kind', message: 'اختر من القائمة' }]);
   const doc = await withTransaction(async (session) => {
     const [d] = await SusPartnership.create(
-      [{ number: await nextNumber('susPartnership', session), departmentId: await sustainabilityDepartmentId(), entityId: entity._id, titleAr: input.titleAr, kind: input.kind, state: 'prospect', ownerUserId: input.ownerUserId, notes: input.notes, attachmentIds: input.attachmentIds, requesterUserId: req.auth.user._id, requesterName: req.auth.user.displayNameAr }],
+      [{ number: await nextNumber('susPartnership', session), departmentId: await sustainabilityDepartmentId(), entityId: entity._id, titleAr: input.titleAr, kind: input.kind, state: 'prospect', ownerUserId: input.ownerUserId, notes: input.notes, attachmentIds: input.attachmentIds, requesterUserId: req.auth.user._id, requesterName: req.auth.user.displayNameAr, ...(origin ? { originType: origin.type, originId: origin.id, originLabel: origin.label } : {}) }],
       { session },
     );
     if (input.attachmentIds.length) await claimAttachments(input.attachmentIds, 'sustainability_partnership', String(d._id), req.auth.user._id, session);
@@ -124,6 +129,15 @@ export async function createPartnership(req: AuthedRequest, input: CreateSusPart
   });
   if (input.ownerUserId !== String(req.auth.user._id)) await notify({ userIds: [input.ownerUserId], type: 'sustainability.partnership.assigned', bodyAr: `${doc.number} — ${doc.titleAr}`, link: `/sustainability/partnerships/${doc._id}`, data: { id: String(doc._id) } });
   return getPartnership(req, String(doc._id));
+}
+
+/** Prospects raised from another department's records (BD's growth opportunities): their state comes from here. */
+export async function originPartnerships(type: string, ids: readonly unknown[]) {
+  if (!ids.length) return [];
+  const rows = await SusPartnership.find({ deletedAt: null, originType: type, originId: { $in: ids.map(String) } }).sort({ createdAt: -1 }).lean();
+  const owners = await userNames(rows.map((r) => r.ownerUserId));
+  const entities = await entityNames(rows.map((r) => r.entityId));
+  return rows.map((r) => ({ _id: String(r._id), number: r.number, originId: String(r.originId), titleAr: r.titleAr, entityNameAr: entities.get(String(r.entityId)) ?? '', ownerName: owners.get(String(r.ownerUserId)) ?? '', state: r.state as SusPartnershipState, stateAr: L[r.state as SusPartnershipState] ?? r.state }));
 }
 
 async function load(id: string) {

@@ -1,6 +1,10 @@
 import { Router, type RequestHandler } from 'express';
 import {
   bdActionSchema,
+  bdArchiveFilesQuerySchema,
+  bdDocumentInputSchema,
+  bdDocumentVersionSchema,
+  bdGrowthInputSchema,
   bdActivityInputSchema,
   bdActivityStateSchema,
   bdAnalysisQuerySchema,
@@ -42,6 +46,7 @@ import * as notices from './notices';
 import * as registers from './registers';
 import * as plans from './plans';
 import { B4_KINDS } from './kinds';
+import * as growth from './growth';
 import type { ZodTypeAny } from 'zod';
 
 /**
@@ -145,3 +150,10 @@ mountRegister('risks', B4_KINDS.risks, bdRiskInputSchema);
 mountRegister('recommendations', B4_KINDS.recommendations, bdRecommendationInputSchema);
 r.post('/plans/:id/activities', ...authed, member('إعداد الخطط التشغيلية'), validate(bdActivityInputSchema), json((req) => plans.addActivity(req, req.params.id, req.body), 201));
 r.post('/plans/:id/activities/:seq/state', ...authed, gate((req) => plans.requireActivityWorker(req, req.params.id, Number(req.params.seq))), validate(bdActivityStateSchema), json((req) => plans.setActivityState(req, req.params.id, Number(req.params.seq), req.body)));
+
+// ---- b5 [BD §1.7; Q22, Q26]: growth opportunities handed to their owners (P8), the archive with versions ------------------
+r.get('/growth/handover-options', ...authed, json((req) => growth.handoverOptions(req)));
+mountRegister('growth', growth.GROWTH, bdGrowthInputSchema);
+r.get('/archive/files', ...authed, validate(bdArchiveFilesQuerySchema, 'query'), json((req) => growth.archiveFiles(req, req.query as never)));
+mountRegister('archive', growth.DOCUMENT, bdDocumentInputSchema);
+r.post('/archive/:id/versions', ...authed, member('إضافة نسخة إلى الأرشيف'), validate(bdDocumentVersionSchema), json((req) => growth.addVersion(req, req.params.id, req.body), 201));

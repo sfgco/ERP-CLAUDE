@@ -30,6 +30,7 @@ const ROUTES: Record<string, (id: string) => string> = {
   bd_risk: (id) => `/bd/risks/${id}`,
   bd_recommendation: (id) => `/bd/recommendations/${id}`,
   bd_growth: (id) => `/bd/growth/${id}`,
+  bd_document: (id) => `/bd/archive/${id}`,
 };
 
 export function recordLink(type: string | undefined, id: string | undefined): string | undefined {

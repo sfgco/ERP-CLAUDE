@@ -57,7 +57,7 @@ export interface RegisterKind {
   detail?: (doc: Record<string, unknown>, req: AuthedRequest, r: BdReach) => Promise<Record<string, unknown>>;
   listFilter?: (q: BdRegisterQuery) => FilterQuery<unknown>;
   actions: Record<string, ActionDef>;
-  onCreated?: (doc: Record<string, unknown>, req: AuthedRequest, r: BdReach) => Promise<void>;
+  onCreated?: (doc: Record<string, unknown>, req: AuthedRequest, r: BdReach, input: Record<string, unknown>) => Promise<void>;
 }
 
 const str = (v: unknown) => (v == null ? '' : String(v));
@@ -166,7 +166,7 @@ export async function createRecord(kind: RegisterKind, req: AuthedRequest, input
     await recordAudit(actorFrom(req), { action: 'create', resource: kind.resource, resourceId: str(created._id), after: { number, state: kind.initial } }, session ?? undefined);
     return created.toObject() as Record<string, unknown>;
   });
-  if (kind.onCreated) await kind.onCreated(doc, req, r);
+  if (kind.onCreated) await kind.onCreated(doc, req, r, input);
   return getRecord(kind, req, str(doc._id));
 }
 

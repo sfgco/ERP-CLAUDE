@@ -17,7 +17,7 @@ import { usePeople } from './ProjectsPages';
  * every kind (operating plans, development opportunities, risks and challenges, recommendations, growth opportunities,
  * documents), each described by a small config; the API decides who reads, who writes and which actions show.
  */
-export type FieldKind = 'text' | 'textarea' | 'department' | 'person' | 'date' | 'money' | 'number' | 'year' | 'select';
+export type FieldKind = 'text' | 'textarea' | 'department' | 'person' | 'date' | 'money' | 'number' | 'year' | 'select' | 'file';
 export interface FieldSpec {
   key: string;
   labelKey: string;
@@ -44,6 +44,12 @@ export interface RegisterConfig {
   /** A kind's own section on its record page (a plan's activities, a recommendation's follow-up tasks…). */
   section?: (rec: Record<string, unknown>, refresh: (r: Record<string, unknown>) => void) => ReactNode;
   kindFilter?: (meta: BdMeta | undefined, t: (k: string) => string) => { value: string; label: string }[];
+  /** Actions the kind's own section renders (a hand-over with its choices) instead of the generic action card. */
+  ownActions?: string[];
+  /** The form has its own file field: no separate attachments uploader. */
+  noAttachments?: boolean;
+  /** Shown under the list (the archive's files of every BD record). */
+  listExtra?: () => ReactNode;
 }
 type Row = Record<string, unknown> & { _id: string; number: string; state: string; stateAr: string };
 type Rec = Row & { files: { attachmentId: string; fileName: string; size: number; mimeType: string }[]; events: { type: string; note: string; byName: string; at: string }[]; actions: { code: string; labelAr: string; noteRequired: boolean }[] };
@@ -136,6 +142,7 @@ export function BdRegisterPage({ cfg }: { cfg: RegisterConfig }) {
           </Table>
         </Card>
       )}
+      {cfg.listExtra?.()}
     </div>
   );
 }
@@ -188,6 +195,13 @@ export function SpecField({ spec, value, values, set, error, meta }: { spec: Fie
         );
       case 'date':
         return <Input type="date" value={value} onChange={(e) => set(spec.key, e.target.value)} />;
+      case 'file':
+        return (
+          <div className="space-y-1">
+            {value && <p className="text-sm text-slate-600">{t('bd.common.fileAttached')}</p>}
+            <FileUploader onUploaded={(x) => set(spec.key, x.attachmentId)} label={t('bd.common.attach')} />
+          </div>
+        );
       case 'money':
       case 'number':
       case 'year':
@@ -246,10 +260,12 @@ export function BdNewRecordPage({ cfg }: { cfg: RegisterConfig }) {
             <SpecField key={f.key} spec={f} value={values[f.key] ?? ''} values={values} set={set} error={errors[f.key]} meta={meta.data} />
           ))}
         </div>
-        <div className="mt-3 space-y-2">
-          <FileList files={files.map((x) => ({ ...x, size: 0, mimeType: '' }))} />
-          <FileUploader onUploaded={(x) => setFiles((s) => [...s, x])} label={t('bd.common.attach')} />
-        </div>
+        {!cfg.noAttachments && (
+          <div className="mt-3 space-y-2">
+            <FileList files={files.map((x) => ({ ...x, size: 0, mimeType: '' }))} />
+            <FileUploader onUploaded={(x) => setFiles((s) => [...s, x])} label={t('bd.common.attach')} />
+          </div>
+        )}
         <div className="mt-4 flex gap-2">
           <Button loading={save.isPending} onClick={() => save.mutate()}>
             {t('bd.common.save')}
@@ -328,10 +344,10 @@ export function BdRecordPage({ cfg }: { cfg: RegisterConfig }) {
         </dl>
       </Card>
       {cfg.section?.(rec, done)}
-      {rec.actions.length > 0 && (
+      {rec.actions.some((a) => !cfg.ownActions?.includes(a.code)) && (
         <Card title={t('bd.common.actions')}>
           <div className="grid gap-3 sm:grid-cols-2">
-            {rec.actions.map((a) => (
+            {rec.actions.filter((a) => !cfg.ownActions?.includes(a.code)).map((a) => (
               <ActionForm key={a.code} cfg={cfg} rec={rec} action={a} done={done} />
             ))}
           </div>

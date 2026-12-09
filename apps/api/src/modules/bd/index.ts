@@ -8,7 +8,8 @@ import { BdProject } from './model';
 import { canReadProject, resolveProject } from './projects.service';
 import { canReadRecord, resolverOf } from './registers';
 import { B4_KINDS } from './kinds';
-import { BdImprovement, BdRecommendation, BdRisk } from './model';
+import { DOCUMENT, GROWTH } from './growth';
+import { BdGrowth, BdImprovement, BdRecommendation, BdRisk } from './model';
 
 let registered = false;
 /**
@@ -41,7 +42,7 @@ export function registerBdModule(): void {
     ];
   });
   // b4 [BD §1.4, §1.7; Q20–Q25]: plans, development opportunities, risks and recommendations — task sources, links, files.
-  for (const kind of Object.values(B4_KINDS)) {
+  for (const kind of [...Object.values(B4_KINDS), GROWTH, DOCUMENT]) {
     registerRecordResolver(kind.sourceType, resolverOf(kind, (d) => String(d.title ?? d.text ?? '').slice(0, 120)));
     registerRecordAccess(kind.sourceType, (req, id) => canReadRecord(kind, req, id));
     registerRecordLock(kind.sourceType, async () => true);
@@ -58,6 +59,17 @@ export function registerBdModule(): void {
       { key: 'recommendationsImplemented', value: recDone, unit: 'count', link: '/bd/recommendations?state=implemented' },
       { key: 'risksOpen', value: risksOpen, unit: 'count', link: '/bd/risks', ...(risksOpen ? { tone: 'amber' as const } : {}) },
       { key: 'improvementsImplemented', value: improvementsDone, unit: 'count', link: '/bd/improvements?state=implemented' },
+    ];
+  });
+  // b5 [Q22]: growth opportunities under study and those handed to their owners.
+  registerBdWorkCards(async () => {
+    const [open, handed] = await Promise.all([
+      BdGrowth.countDocuments({ deletedAt: null, state: { $in: ['identified', 'studying', 'approved'] } }),
+      BdGrowth.countDocuments({ deletedAt: null, state: 'handed_over' }),
+    ]);
+    return [
+      { key: 'growthOpen', value: open, unit: 'count', link: '/bd/growth' },
+      { key: 'growthHandedOver', value: handed, unit: 'count', link: '/bd/growth?state=handed_over' },
     ];
   });
 }

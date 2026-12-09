@@ -163,6 +163,7 @@ import { BdNewProjectPage, BdProjectPage, BdProjectsPage } from './pages/bd/Proj
 import { BdTasksPage } from './pages/bd/TasksPage';
 import { BdNewRecordPage, BdRecordPage, BdRegisterPage } from './pages/bd/RegisterPages';
 import { IMPROVEMENTS, PLANS, RECOMMENDATIONS, RISKS } from './pages/bd/registers';
+import { ARCHIVE, GROWTH } from './pages/bd/growth';
 import { SettlementsPage } from './pages/finance/SettlementsPage';
 import { FinRequestsPage } from './pages/finance/RequestsPage';
 import { FinRequestFormPage } from './pages/finance/RequestFormPage';
@@ -492,6 +493,13 @@ export const router = createBrowserRouter([
               { path: '/bd/recommendations', element: <BdRegisterPage key="recommendations" cfg={RECOMMENDATIONS} /> },
               { path: '/bd/recommendations/new', element: <BdNewRecordPage key="recommendations-new" cfg={RECOMMENDATIONS} /> },
               { path: '/bd/recommendations/:id', element: <BdRecordPage key="recommendations-one" cfg={RECOMMENDATIONS} /> },
+              // b5 [BD §1.7; Q22, Q26]: growth opportunities and the archive.
+              { path: '/bd/growth', element: <BdRegisterPage key="growth" cfg={GROWTH} /> },
+              { path: '/bd/growth/new', element: <BdNewRecordPage key="growth-new" cfg={GROWTH} /> },
+              { path: '/bd/growth/:id', element: <BdRecordPage key="growth-one" cfg={GROWTH} /> },
+              { path: '/bd/archive', element: <BdRegisterPage key="archive" cfg={ARCHIVE} /> },
+              { path: '/bd/archive/new', element: <BdNewRecordPage key="archive-new" cfg={ARCHIVE} /> },
+              { path: '/bd/archive/:id', element: <BdRecordPage key="archive-one" cfg={ARCHIVE} /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [
