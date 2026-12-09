@@ -45,7 +45,7 @@ The seed leaves: five tasks `GTK-2026-00001` … `00005` (one late, one replied 
 ## Walk — g3: oversight notes and corrective actions (about 5 minutes)
 
 9. **Register** — ziad → «تسجيل ملاحظة»: الإدارة, النوع (مخالفة / ملاحظة إدارية), العنوان, الوصف, الموظف المعني (optional). The department's manager is told. [GOV §1.10]
-10. **Corrective action** — the note → «طلب إجراء تصحيحي»: المسؤول (an employee or the manager of that department), الإجراء المطلوب, المدة (never before today). reem → `GON-2026-00002` → «رد المسؤول» with proof → ziad «إغلاق الإجراء» or «إعادة للاستكمال» with a reason; the note closes when every action is closed. `GON-2026-00001`'s action is late (shown on «لوحة الالتزام»).
+10. **Corrective action** — the note → «طلب إجراء تصحيحي»: المسؤول (an employee or the manager of that department), الإجراء المطلوب, المدة (never before today). reem → `GON-2026-00002` → «رد المسؤول» with proof → ziad «إغلاق الإجراء» or «إعادة للاستكمال» with a reason; once every action is closed the note stays open until Governance closes it by hand — ziad «إغلاق الملاحظة» (an optional closing note); it never closes by itself (owner 2026-12-09, DECISIONS §34). `GON-2026-00001`'s action is late (shown on «لوحة الالتزام»).
 
 ## Walk — g4: targets (about 10 minutes)
 
@@ -81,6 +81,8 @@ Run on 2026-12-09 with the sample logins against this folder's servers (API 5400
 - **Read-only** — Governance's members get 403 on Finance's requests and Operations' dashboard.
 
 **Found and fixed in the self-check** (commit «self-check fix» on `gov-g6`, with tests in `gov-g6.test.ts`): Governance showed «لا يوجد مصدر للفعلي بهذا التفصيل» for a Sales cell by rep, material or tons and for Marketing's cells while the module's screen showed an achievement for the same record — Governance now reads them through Sales' and Marketing's own calculation (`salesCellActual`, `marketingCellActual`); a rep's cell looked like a second department target — it now names the rep, campaign or platform («نطاق المستهدف»), also in the low-performance alert; Marketing's analysis metrics showed their code (`mkt.views`) — they now carry Marketing's Arabic name.
+
+**After the owner's walk on 5310 (2026-12-09):** «الاطلاع على الموظفين» shows HR's job title; every report in «تقارير الإدارة» shows the department's Arabic (ذكر/أنثى, دوام كامل, على رأس العمل…) in the preview, Excel and PDF, and Finance's reports open for ziad and bassam as the executive reads them; an empty «تاريخ التسليم» says «تاريخ التسليم مطلوب»; a field's message and the banner go once the field is fixed (attach a file after «أرفق إثبات الإنجاز»); «أُخفي ٧ حقول»; a note is closed by hand after its last action (step 10).
 
 **After the owner's answers on the report (2026-12-09):** no edit crosses the bounds (Governance, the manager and all six module screens — `gov-g6.test.ts`); every read of another department by Governance goes through that department's exported read functions (`reads.ts`, `legacyTargets.ts`, service functions — `gov-reads.test.ts`); the older modules that still read other modules' collections are listed in DECISIONS §34.
 

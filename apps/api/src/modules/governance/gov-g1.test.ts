@@ -78,7 +78,7 @@ describe('GOV g1 — «خانات إرسال المهام» [GOV §3]', () => {
     const res = await api(fx.t.ziad).post('/governance/tasks', {});
     expect(res.status).toBe(400);
     const msgs = messagesOf(res.body);
-    for (const m of ['عنوان المهمة مطلوب', 'اختر الإدارة', 'اختر الموظف المسؤول', 'تفاصيل المهمة مطلوبة', 'اختر الأولوية: عادي أو عاجل', 'تاريخ التسليم مطلوب بصيغة سنة-شهر-يوم']) expect(msgs).toContain(m);
+    for (const m of ['عنوان المهمة مطلوب', 'اختر الإدارة', 'اختر الموظف المسؤول', 'تفاصيل المهمة مطلوبة', 'اختر الأولوية: عادي أو عاجل', 'تاريخ التسليم مطلوب']) expect(msgs).toContain(m);
     expect(msgs.filter(english)).toEqual([]);
     const none = await api(fx.t.ziad).post('/governance/tasks', { assigneeUserIds: [] });
     expect(messagesOf(none.body)).toContain('اختر الموظف المسؤول: موظف واحد على الأقل');

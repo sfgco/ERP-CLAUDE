@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { govActionInputSchema, govActionReplySchema, govNoteInputSchema, govReturnSchema } from '@eayni/shared';
 import { get, post } from '@/lib/api';
-import { fieldErrorsFrom } from '@/lib/errors';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { useGovMeta, type GovFile, type Paged } from './_data';
-import { Day, FileList, GovNumber, When, reason } from './_ui';
+import { Day, FileList, GovNumber, When, reason, useGovRefusal } from './_ui';
 
 /** «الملاحظات الرقابية» and «الإجراءات التصحيحية» [GOV §1.10, §2; DECISIONS §34 Q14, Q15]. */
 interface NoteRow {
@@ -178,23 +178,20 @@ export function GovNewNotePage() {
   const qc = useQueryClient();
   const [form, setForm] = useState({ departmentId: '', kind: '', title: '', description: '', employeeUserId: '' });
   const [files, setFiles] = useState<Uploaded[]>([]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [refusal, setRefusal] = useState('');
+  const body = { ...form, employeeUserId: form.employeeUserId || undefined, attachmentIds: files.map((f) => f.attachmentId) };
+  const { errors, refusal, refused } = useGovRefusal(body, govNoteInputSchema);
   const people = useQuery({
     queryKey: ['governance', 'people', form.departmentId],
     queryFn: () => get<{ items: Person[] }>(`/governance/people?departmentId=${form.departmentId}`),
     enabled: !!form.departmentId && !!meta.data?.member,
   });
   const save = useMutation({
-    mutationFn: () => post<Note>('/governance/notes', { ...form, employeeUserId: form.employeeUserId || undefined, attachmentIds: files.map((f) => f.attachmentId) }),
+    mutationFn: () => post<Note>('/governance/notes', body),
     onSuccess: (n) => {
       void qc.invalidateQueries({ queryKey: ['governance'] });
       nav(`/governance/notes/${n._id}`);
     },
-    onError: (e) => {
-      setErrors(fieldErrorsFrom(e));
-      setRefusal(reason(e));
-    },
+    onError: refused,
   });
   if (meta.isLoading) return <Spinner />;
   if (!meta.data?.member) return <Alert kind="warning">{t('gov.notes.membersOnly')}</Alert>;
@@ -263,8 +260,7 @@ function RequestAction({ note }: { note: Note }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [form, setForm] = useState({ responsibleUserId: '', required: '', deadline: '' });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [refusal, setRefusal] = useState('');
+  const { errors, refusal, refused, clear } = useGovRefusal(form, govActionInputSchema);
   const people = useQuery({ queryKey: ['governance', 'people', note.departmentId], queryFn: () => get<{ items: Person[] }>(`/governance/people?departmentId=${note.departmentId}`) });
   const send = useMutation({
     mutationFn: () => post<Note>(`/governance/notes/${note._id}/actions`, form),
@@ -272,13 +268,9 @@ function RequestAction({ note }: { note: Note }) {
       qc.setQueryData(['governance', 'note', note._id], n);
       void qc.invalidateQueries({ queryKey: ['governance', 'notes'] });
       setForm({ responsibleUserId: '', required: '', deadline: '' });
-      setErrors({});
-      setRefusal('');
+      clear();
     },
-    onError: (e) => {
-      setErrors(fieldErrorsFrom(e));
-      setRefusal(reason(e));
-    },
+    onError: refused,
   });
   return (
     <Card title={t('gov.notes.requestAction')}>
@@ -318,18 +310,13 @@ function ActionCard({ note, a }: { note: Note; a: NoteAction }) {
   const [text, setText] = useState('');
   const [files, setFiles] = useState<Uploaded[]>([]);
   const [why, setWhy] = useState('');
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [refusal, setRefusal] = useState('');
+  // The reply (what was done and its proof) and the return reason: each message goes once its field is fixed.
+  const { errors, refusal, refused: fail, clear } = useGovRefusal({ text, attachmentIds: files.map((f) => f.attachmentId), reason: why }, govActionReplySchema.merge(govReturnSchema));
   const done = (n: Note) => {
     qc.setQueryData(['governance', 'note', note._id], n);
     void qc.invalidateQueries({ queryKey: ['governance', 'notes'] });
     void qc.invalidateQueries({ queryKey: ['tasks'] });
-    setErrors({});
-    setRefusal('');
-  };
-  const fail = (e: unknown) => {
-    setErrors(fieldErrorsFrom(e));
-    setRefusal(reason(e));
+    clear();
   };
   const base = `/governance/notes/${note._id}/actions/${a.seq}`;
   const reply = useMutation({ mutationFn: () => post<Note>(`${base}/reply`, { text, attachmentIds: files.map((f) => f.attachmentId) }), onSuccess: done, onError: fail });
@@ -432,7 +419,14 @@ function CloseNote({ note }: { note: Note }) {
     <Card title={t('gov.notes.closeNote')}>
       {refusal && <Alert kind="error">{refusal}</Alert>}
       <Field label={t('gov.notes.closingNote')} required={!note.actions.length} hint={note.actions.length ? t('gov.common.optional') : t('gov.notes.closingNeeded')}>
-        <Textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} />
+        <Textarea
+          rows={3}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setRefusal(''); // the closing note is the form's one field (owner's walk 2026-12-09, point 4)
+          }}
+        />
       </Field>
       <div className="mt-3">
         <Button loading={close.isPending} onClick={() => close.mutate()}>

@@ -33,8 +33,9 @@ import { refuse } from './errors';
  * Oversight notes and corrective actions [GOV §1.10, §2 «تسجيل الملاحظات» «طلب إجراء تصحيحي»; docs/GOV_PLAN.md §7;
  * DECISIONS §34 Q14, Q15]. A Governance member registers a note on a department; its manager is told. Governance
  * requests corrective actions — the responsible (an employee of that department), the action and the deadline; the
- * responsible replies with what was done and proof; Governance closes the action or returns it with a reason. The note
- * closes when every action is closed, or with a closing note when it needs none. Nothing is deleted; every step is an event.
+ * responsible replies with what was done and proof; Governance closes the action or returns it with a reason. Once every
+ * action is closed, Governance closes the note by hand («إغلاق الملاحظة», an optional closing note) — it never closes by
+ * itself (owner 2026-12-09, DECISIONS §34). Nothing is deleted; every step is an event.
  */
 const today = (now = new Date()) => riyadhDate(now);
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

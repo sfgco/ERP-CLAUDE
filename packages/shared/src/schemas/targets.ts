@@ -18,6 +18,22 @@ export type TargetDirection = (typeof TARGET_DIRECTIONS)[number];
 /** Units of a measure; money is halalas, weights kilograms, ratios basis points (CLAUDE.md "Language and locale"). */
 export const TARGET_UNITS = ['halalas', 'kg', 'bp', 'percent', 'days', 'hours', 'count', 'halalas_per_ton'] as const;
 export type TargetUnit = (typeof TARGET_UNITS)[number];
+/**
+ * A unit as the targets screen shows it (`gov.targets.units` in the web locale; a count, shown bare on screen, reads «عدد»
+ * in a report column) [GOV §1.4; owner 2026-12-09].
+ */
+export const TARGET_UNIT_AR: Record<TargetUnit, string> = {
+  halalas: 'ر.س',
+  kg: 'كجم',
+  bp: '٪',
+  percent: '٪',
+  days: 'يوم',
+  hours: 'ساعة',
+  count: 'عدد',
+  halalas_per_ton: 'ر.س/طن',
+};
+/** Stored value → what a person reads: SAR for halalas, percent for basis points (the screen's `scale`). */
+export const targetDisplayValue = (v: number, unit: string): number => (unit === 'halalas' || unit === 'halalas_per_ton' || unit === 'bp' ? v / 100 : v);
 export const TARGET_STATUSES = ['below', 'achieved', 'exceeded', 'no_source', 'no_data'] as const;
 export type TargetStatus = (typeof TARGET_STATUSES)[number];
 export const TARGET_STATUS_AR: Record<TargetStatus, string> = {

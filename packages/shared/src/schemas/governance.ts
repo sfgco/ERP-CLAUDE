@@ -15,7 +15,15 @@ export const govText = (message: string, min: number, max: number, maxMessage = 
   return min > 1 ? base.refine((v) => v.length === 0 || v.length >= min, shortMessage) : base;
 };
 export const govOptText = (max: number, label: string) => z.string(govNeed(`${label} نص`)).trim().max(max, `${label} لا يتجاوز ${max} حرف`);
-export const govDay = (label: string) => z.string(govNeed(`${label} مطلوب بصيغة سنة-شهر-يوم`)).regex(/^\d{4}-\d{2}-\d{2}$/, `${label} بصيغة سنة-شهر-يوم`);
+/**
+ * A required day: empty or missing says «… مطلوب», a typed day in another shape says «… بصيغة سنة-شهر-يوم» — one message
+ * per field, never both [owner's walk 2026-12-09, point 3].
+ */
+export const govDay = (label: string) =>
+  z.string(govNeed(`${label} مطلوب`)).superRefine((v, ctx) => {
+    if (!v.trim()) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${label} مطلوب` });
+    else if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${label} بصيغة سنة-شهر-يوم` });
+  });
 export const govFiles = () => z.array(govId('مرفق غير صالح'), govNeed('المرفقات قائمة ملفات')).max(20, 'المرفقات لا تتجاوز 20 ملفاً').default([]);
 /** An empty filter is no filter: '' becomes undefined before the check (no zod union, whose error is English). */
 export const govBlank = <T extends z.ZodTypeAny>(schema: T) => z.preprocess((v) => (v === '' ? undefined : v), schema.optional());

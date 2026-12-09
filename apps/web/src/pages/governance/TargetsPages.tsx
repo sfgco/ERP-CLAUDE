@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { targetChangeSchema, targetInputSchema } from '@eayni/shared';
 import { get, post } from '@/lib/api';
-import { fieldErrorsFrom } from '@/lib/errors';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useGovMeta, type Paged } from './_data';
-import { GovNumber, When, reason } from './_ui';
+import { GovNumber, When, useGovRefusal } from './_ui';
+import { crossedTargetBounds } from './_form';
 
 /** «توزيع المستهدفات» and «نسب الإنجاز والفجوات» [GOV §1.4, §1.5, §1.6; answers a, c; DECISIONS §34 Q16–Q19]. */
 interface Measure {
@@ -223,33 +224,29 @@ export function GovNewTargetPage() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const [form, setForm] = useState({ year: String(YEARS[1]), periodKind: 'monthly', period: '', departmentId: '', siteId: '', classificationKind: '', classificationRef: '', measure: '', min: '', max: '', developmentActions: '' });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [refusal, setRefusal] = useState('');
   const measure = useMemo(() => tm.data?.measures.find((m) => m.code === form.measure), [tm.data, form.measure]);
   const unit = measure?.unit ?? 'count';
+  const body = {
+    year: Number(form.year),
+    periodKind: form.periodKind,
+    period: form.period,
+    departmentId: form.departmentId,
+    siteId: form.siteId,
+    classificationKind: form.classificationKind,
+    classificationRef: form.classificationRef,
+    measure: form.measure,
+    minValue: toStored(form.min, unit),
+    maxValue: toStored(form.max, unit),
+    developmentActions: form.developmentActions,
+  };
+  const { errors, refusal, refused } = useGovRefusal(body, targetInputSchema, crossedTargetBounds);
   const save = useMutation({
-    mutationFn: () =>
-      post<TargetView>('/governance/targets', {
-        year: Number(form.year),
-        periodKind: form.periodKind,
-        period: form.period,
-        departmentId: form.departmentId,
-        siteId: form.siteId,
-        classificationKind: form.classificationKind,
-        classificationRef: form.classificationRef,
-        measure: form.measure,
-        minValue: toStored(form.min, unit),
-        maxValue: toStored(form.max, unit),
-        developmentActions: form.developmentActions,
-      }),
+    mutationFn: () => post<TargetView>('/governance/targets', body),
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: ['governance', 'targets'] });
       nav(`/governance/targets/${r._id}`);
     },
-    onError: (e) => {
-      setErrors(fieldErrorsFrom(e));
-      setRefusal(reason(e));
-    },
+    onError: refused,
   });
   if (meta.isLoading || tm.isLoading) return <Spinner />;
   if (!tm.data?.canCreate || !meta.data) return <Alert kind="warning">{t('gov.targets.membersOnly')}</Alert>;
@@ -374,21 +371,17 @@ function ChangeTarget({ target }: { target: TargetView }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [form, setForm] = useState({ min: toText(target.minValue, target.unit), max: toText(target.maxValue, target.unit), developmentActions: target.developmentActions, reason: '' });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [refusal, setRefusal] = useState('');
+  const body = { minValue: toStored(form.min, target.unit), maxValue: toStored(form.max, target.unit), developmentActions: form.developmentActions, reason: form.reason, version: target.version };
+  const { errors, refusal, refused, clear } = useGovRefusal(body, targetChangeSchema, crossedTargetBounds);
   const save = useMutation({
-    mutationFn: () => post<TargetView>(`/governance/targets/${target._id}/versions`, { minValue: toStored(form.min, target.unit), maxValue: toStored(form.max, target.unit), developmentActions: form.developmentActions, reason: form.reason, version: target.version }),
+    mutationFn: () => post<TargetView>(`/governance/targets/${target._id}/versions`, body),
     onSuccess: (r) => {
       qc.setQueryData(['governance', 'target', target._id], r);
       void qc.invalidateQueries({ queryKey: ['governance', 'targets'] });
       setForm((f) => ({ ...f, reason: '' }));
-      setErrors({});
-      setRefusal('');
+      clear();
     },
-    onError: (e) => {
-      setErrors(fieldErrorsFrom(e));
-      setRefusal(reason(e));
-    },
+    onError: refused,
   });
   return (
     <Card title={t('gov.targets.change')}>

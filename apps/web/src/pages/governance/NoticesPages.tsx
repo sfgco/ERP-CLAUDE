@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { govNoticeInputSchema } from '@eayni/shared';
 import { get, post } from '@/lib/api';
-import { fieldErrorsFrom } from '@/lib/errors';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { PeoplePicker } from '@/shared/ui/PeoplePicker';
 import { useGovMeta, type GovFile, type Paged } from './_data';
-import { FileList, GovNumber, ReaderOnly, When, reason } from './_ui';
+import { FileList, GovNumber, ReaderOnly, When, useGovRefusal } from './_ui';
 
 /** «الإشعارات والتعاميم» [GOV §1.7, §2 «إرسال الإشعارات», §4; DECISIONS §34 Q10–Q13]. */
 interface NoticeRow {
@@ -132,18 +132,15 @@ export function GovNewNoticePage() {
   const qc = useQueryClient();
   const [form, setForm] = useState({ recipientKind: '', recipientUserIds: [] as string[], recipientDepartmentIds: [] as string[], title: '', body: '', type: '' });
   const [files, setFiles] = useState<{ attachmentId: string; fileName: string }[]>([]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [refusal, setRefusal] = useState('');
+  const body = { ...form, attachmentIds: files.map((f) => f.attachmentId) };
+  const { errors, refusal, refused } = useGovRefusal(body, govNoticeInputSchema);
   const send = useMutation({
-    mutationFn: () => post<Notice>('/governance/notices', { ...form, attachmentIds: files.map((f) => f.attachmentId) }),
+    mutationFn: () => post<Notice>('/governance/notices', body),
     onSuccess: (n) => {
       void qc.invalidateQueries({ queryKey: ['governance'] });
       nav(`/governance/notices/${n._id}`);
     },
-    onError: (e) => {
-      setErrors(fieldErrorsFrom(e));
-      setRefusal(reason(e));
-    },
+    onError: refused,
   });
   if (meta.isLoading) return <Spinner />;
   if (!meta.data?.member) return <Alert kind="warning">{t('gov.notices.membersOnly')}</Alert>;

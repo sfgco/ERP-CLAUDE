@@ -52,7 +52,10 @@ function SettingRow({ item, canEdit }: { item: Item; canEdit: boolean }) {
       {refusal && <Alert kind="error">{refusal}</Alert>}
       <div className="flex flex-wrap items-end gap-2">
         <Field label={t('gov.settings.value')}>
-          <Input type="number" inputMode="numeric" disabled={!canEdit} value={value} placeholder={t('gov.settings.empty')} onChange={(e) => setValue(e.target.value)} />
+          <Input type="number" inputMode="numeric" disabled={!canEdit} value={value} placeholder={t('gov.settings.empty')} onChange={(e) => {
+            setValue(e.target.value);
+            setRefusal(''); // the card's one value was refused: the message goes once it is edited (owner's walk 2026-12-09, point 4)
+          }} />
         </Field>
         {canEdit && (
           <Button loading={save.isPending} onClick={() => save.mutate()}>

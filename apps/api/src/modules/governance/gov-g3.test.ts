@@ -51,7 +51,7 @@ describe('GOV g3 — registering a note [GOV §1.10, §2 «تسجيل الملا
 });
 
 describe('GOV g3 — «طلب إجراء تصحيحي — تحديد المسؤول والمدة المطلوبة للمعالجة» [GOV §2]', () => {
-  it('the full cycle: request, reply with proof, close; the note closes when every action is closed', async () => {
+  it('the full cycle: request, reply with proof, close; Governance closes the note by hand once every action is closed (owner 2026-12-09)', async () => {
     const fx = await govSetup();
     const n = await registerNote(fx);
     const withAction = await requestAction(fx, n._id);
@@ -72,6 +72,9 @@ describe('GOV g3 — «طلب إجراء تصحيحي — تحديد المسؤ�
     const closed = await api(fx.t.bassam).post(`/governance/notes/${n._id}/actions/1/close`);
     expect(closed.body.actions[0]).toMatchObject({ state: 'closed', stateAr: 'مغلق', closedByName: 'بسام' });
     expect(closed.body.can.close).toBe(true);
+    // The last action closed: the note stays open until Governance closes it by hand.
+    expect(closed.body).toMatchObject({ state: 'open' });
+    expect((await GovNote.findById(n._id).lean())?.state).toBe('open');
     const done = await api(fx.t.ziad).post(`/governance/notes/${n._id}/close`, {});
     expect(done.body).toMatchObject({ state: 'closed', stateAr: 'مغلقة' });
     expect((await GovEvent.find({ recordId: n._id }).sort({ at: 1 }).lean()).map((e) => e.type)).toEqual(['registered', 'action_requested', 'action_replied', 'action_closed', 'closed']);
@@ -100,7 +103,7 @@ describe('GOV g3 — «طلب إجراء تصحيحي — تحديد المسؤ�
     const fx = await govSetup();
     const n = await registerNote(fx);
     const empty = await api(fx.t.ziad).post(`/governance/notes/${n._id}/actions`, {});
-    for (const m of ['اختر المسؤول عن الإجراء', 'اكتب الإجراء المطلوب', 'موعد المعالجة مطلوب بصيغة سنة-شهر-يوم']) expect(messagesOf(empty.body)).toContain(m);
+    for (const m of ['اختر المسؤول عن الإجراء', 'اكتب الإجراء المطلوب', 'موعد المعالجة مطلوب']) expect(messagesOf(empty.body)).toContain(m);
     expect(messagesOf(empty.body).filter(english)).toEqual([]);
     const wrong = await api(fx.t.ziad).post(`/governance/notes/${n._id}/actions`, { responsibleUserId: String(fx.u.rashed._id), required: 'إجراء', deadline: dayFromToday(-1) });
     expect(messagesOf(wrong.body)).toEqual(expect.arrayContaining(['راشد ليس من موظفي المبيعات', 'موعد المعالجة لا يسبق اليوم']));

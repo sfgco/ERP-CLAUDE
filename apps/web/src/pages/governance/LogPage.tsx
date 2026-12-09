@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -43,6 +43,8 @@ export function GovLogPage() {
   const [text, setText] = useState(sp.get('q') ?? '');
   const [exportKind, setExportKind] = useState<ExportKey>((sp.get('type') as ExportKey) || 'task');
   const [error, setError] = useState('');
+  // A refused download's message goes once the filters or the register change (owner's walk 2026-12-09, point 4).
+  useEffect(() => setError(''), [exportKind, sp]);
   const page = Number(sp.get('page') ?? 1);
   const params = new URLSearchParams(sp);
   params.set('limit', '25');

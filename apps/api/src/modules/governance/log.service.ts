@@ -10,6 +10,9 @@ import {
   GOV_TASK_EVENT_AR,
   GOV_TASK_STATUS_AR,
   normalizeArabic,
+  TARGET_UNIT_AR,
+  targetDisplayValue,
+  type TargetUnit,
   type GovActionState,
   type GovLogQuery,
   type GovLogType,
@@ -241,13 +244,14 @@ export function registerGovExports(): void {
       { key: 'departmentNameAr', labelAr: 'الإدارة' },
       { key: 'siteNameAr', labelAr: 'المنطقة' },
       { key: 'measureAr', labelAr: 'المؤشر' },
-      { key: 'minValue', labelAr: 'الحد الأدنى' },
-      { key: 'maxValue', labelAr: 'الحد الأعلى' },
-      { key: 'actual', labelAr: 'الفعلي' },
+      // In the unit a person reads (SAR, percent), as on «المستهدفات» [owner's walk 2026-12-09, point 2].
+      { key: 'minValue', labelAr: 'الحد الأدنى', format: shown },
+      { key: 'maxValue', labelAr: 'الحد الأعلى', format: shown },
+      { key: 'actual', labelAr: 'الفعلي', format: shown },
       { key: 'achievement', labelAr: 'نسبة الإنجاز %' },
-      { key: 'gap', labelAr: 'الفجوة' },
+      { key: 'gap', labelAr: 'الفجوة', format: shown },
       { key: 'statusAr', labelAr: 'الحالة' },
-      { key: 'unit', labelAr: 'الوحدة' },
+      { key: 'unit', labelAr: 'الوحدة', format: (v) => TARGET_UNIT_AR[v as TargetUnit] ?? v },
     ],
     query: async ({ filters, limit }) => {
       const s = (k: string) => (typeof filters[k] === 'string' && filters[k] ? String(filters[k]) : undefined);
@@ -256,6 +260,7 @@ export function registerGovExports(): void {
     },
   });
 }
+const shown = (v: unknown, row: Record<string, unknown>) => (typeof v === 'number' ? targetDisplayValue(v, String(row.unit ?? '')) : (v ?? ''));
 /** The export runs after the core route has checked `governance.reports:export`; the targets list then reads every target. */
 function systemReaderAsGovernance(): AuthedRequest {
   const r = systemReader() as unknown as { auth: { roleCodes: string[] } };

@@ -5,12 +5,13 @@ import { recordAudit } from '../../core/audit/service';
 import { buildRows, getExportResource, listExportResources, toXlsx, type ExportResource } from '../../core/export/service';
 import { escapeHtml } from '../../core/templates/render';
 import { riyadhDate } from '../../core/dates/businessDays';
-import { Department, Position } from '../../core/org/model';
+import { Department } from '../../core/org/model';
 import { Notification } from '../../core/notifications/model';
 import { GovNote, GovTask } from './model';
 import { departmentNames, requireReader } from './access';
 import { refuse } from './errors';
 import * as ports from './ports';
+import { hubLabelsFor, labelCells } from './hubLabels';
 
 /**
  * The read-only hub «الاطلاع على الإدارات / الموظفين / التقارير» [GOV §1.1, §2; answer b; plan §10]. Governance reads every
@@ -99,8 +100,12 @@ export async function runHubReport(req: AuthedRequest, resource: string, input: 
     });
   if (problems.length) throw refuse(problems);
   const def: ExportResource = getExportResource(resource);
-  const rows = await def.query({ filters: input.filters, authz: { resource: def.permissionResource, action: 'export', scope: 'all', departmentIds: [] }, userId: String(req.auth.user._id), limit: input.limit });
-  const { header, columns, data } = await buildRows(def, keys, rows, new Set());
+  // The owning department decides what an oversight reader sees (Finance: as the executive) [GOV §2; DECISIONS §34].
+  const rows = await def.query({ filters: input.filters, authz: { resource: def.permissionResource, action: 'export', scope: 'all', departmentIds: [] }, userId: String(req.auth.user._id), limit: input.limit, reader: 'oversight' });
+  const built = await buildRows(def, keys, rows, new Set());
+  const { header, columns } = built;
+  // The department's own Arabic for its codes, in the preview, Excel and PDF alike [owner's walk 2026-12-09, point 2].
+  const data = labelCells(built.data, columns, await hubLabelsFor(resource));
   await recordAudit(actorFrom(req), { action: input.format === 'preview' ? 'view' : 'export', resource: 'governance.hub', meta: { report: resource, fields: keys, filters: input.filters, rows: data.length, format: input.format } });
   if (input.format === 'xlsx') return { kind: 'xlsx', fileName: `${resource}.xlsx`, buffer: await toXlsx(def.labelAr, header, data) };
   if (input.format === 'pdf') {
@@ -192,9 +197,8 @@ export async function hubEmployees(req: AuthedRequest, q: GovEmployeesQuery) {
   const { rows, total } = await ports.staffList(q);
   const userIds = rows.map((e) => e.userId).filter(Boolean);
   const uid = (e: { userId?: unknown }) => (e.userId ? String(e.userId) : '');
-  const [names, positions, core, attendance, govOpen, govLate, actions, unread] = await Promise.all([
+  const [names, core, attendance, govOpen, govLate, actions, unread] = await Promise.all([
     departmentNames(rows.map((e) => e.departmentId)),
-    Position.find({ _id: { $in: rows.map((e) => e.positionId).filter(Boolean) } }).select('nameAr').lean(),
     ports.coreTasksByAssignee(userIds, now),
     ports.attendanceByEmployee(rows.map((e) => e._id), from, to),
     GovTask.aggregate<{ _id: unknown; n: number }>([{ $match: { stage: { $ne: 'completed' } } }, { $unwind: '$assignees' }, { $match: { 'assignees.userId': { $in: userIds }, 'assignees.state': { $ne: 'approved' } } }, { $group: { _id: '$assignees.userId', n: { $sum: 1 } } }]),
@@ -206,7 +210,6 @@ export async function hubEmployees(req: AuthedRequest, q: GovEmployeesQuery) {
     ]),
     unreadNotices(userIds),
   ]);
-  const pos = new Map(positions.map((p) => [String(p._id), (p as { nameAr?: string }).nameAr ?? '']));
   const m = (rows: { _id: unknown; n: number }[]) => new Map(rows.map((r) => [String(r._id), r.n]));
   const [go, gl] = [m(govOpen), m(govLate)];
   const act = new Map(actions.map((a) => [String(a._id), a]));
@@ -225,7 +228,7 @@ export async function hubEmployees(req: AuthedRequest, q: GovEmployeesQuery) {
         fullNameAr: e.fullNameAr,
         departmentId: String(e.departmentId),
         departmentNameAr: names.get(String(e.departmentId)) ?? '',
-        positionAr: e.positionId ? (pos.get(String(e.positionId)) ?? '') : '',
+        positionAr: e.positionTitleAr, // HR's own job title, read through HR [owner 2026-12-09]
         status: e.status,
         statusAr: EMPLOYEE_STATUS_AR[e.status as EmployeeStatus] ?? e.status,
         govTasksOpen: go.get(uid(e)) ?? 0,

@@ -1,12 +1,14 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ZodTypeAny } from 'zod';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/lib/api';
-import { errorMessage } from '@/lib/errors';
+import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Spinner } from '@/shared/ui';
 import { downloadAttachment } from '@/shared/files/FileUploader';
 import { STATUS_TONE, useGovMeta, type GovFile, type GovTaskRow } from './_data';
+import { keepUnfixed, snapshotOf } from './_form';
 
 /** A Governance refusal says why: the server's own Arabic words (the rule of every module since the IT walk). */
 export function reason(e: unknown): string {
@@ -66,4 +68,40 @@ export function ReaderOnly({ children }: { children: ReactNode }) {
   if (meta.isLoading) return <Spinner />;
   if (!meta.data?.reader) return <Alert kind="warning">{meta.data?.noPlaceAr ?? ''}</Alert>;
   return <>{children}</>;
+}
+
+// ---- Refusals on a form (owner's walk 2026-12-09, point 4 — Legal's rule, DECISIONS §33 point 6) -------------------
+/**
+ * The field messages and the banner of a refused send: each message goes as soon as its field is fixed (checked with the
+ * shared schema the API uses, plus `stillWrong` for a rule outside it), and the banner goes when no message is left.
+ * `value` is what the form sends, keyed as the API names the fields.
+ */
+export function useGovRefusal(value: Record<string, unknown>, schema: ZodTypeAny | null, stillWrong?: (value: Record<string, unknown>) => string[]) {
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [refusal, setRefusal] = useState('');
+  const refusedWith = useRef<Record<string, string>>({});
+  const key = JSON.stringify(value);
+  useEffect(() => {
+    if (!Object.keys(errors).length) return;
+    const left = keepUnfixed(errors, refusedWith.current, value, schema, stillWrong);
+    if (Object.keys(left).length === Object.keys(errors).length) return;
+    setErrors(left);
+    if (!Object.keys(left).length) setRefusal('');
+    // Re-checked when the form's values change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return {
+    errors,
+    refusal,
+    refused: (e: unknown) => {
+      const found = fieldErrorsFrom(e);
+      refusedWith.current = snapshotOf(found, value);
+      setErrors(found);
+      setRefusal(reason(e));
+    },
+    clear: () => {
+      setErrors({});
+      setRefusal('');
+    },
+  };
 }

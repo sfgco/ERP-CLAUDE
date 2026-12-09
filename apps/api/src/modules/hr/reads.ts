@@ -1,5 +1,6 @@
 import { normalizeArabic } from '@eayni/shared';
 import type { FilterQuery } from 'mongoose';
+import { Position } from '../../core/org/model';
 import { Employee } from './model';
 import { HrRequest } from './requests.model';
 import { AttendanceDay } from './attendance.model';
@@ -50,13 +51,17 @@ export async function attendanceSummaryByEmployee(employeeIds: unknown[], fromDa
   return new Map(rows.map((r) => [idOf(r._id), { late: r.late, absent: r.absent, missing: r.missing }]));
 }
 
-/** The staff directory: name, number, department, position, status and user — nothing personal. */
+/**
+ * The staff directory: name, number, department, job title, status and user — nothing personal. The job title is the
+ * one HR's own screens and «الموظفون» report show (the position's `titleAr`).
+ */
 export interface StaffDirectoryRow {
   _id: unknown;
   employeeNumber: string;
   fullNameAr: string;
   departmentId: unknown;
   positionId?: unknown;
+  positionTitleAr: string;
   status: string;
   userId?: unknown;
 }
@@ -71,5 +76,7 @@ export async function staffDirectory(q: { departmentId?: string; q?: string; pag
     Employee.find(filter).select('employeeNumber fullNameAr departmentId positionId status userId').sort({ fullNameAr: 1 }).skip((q.page - 1) * q.limit).limit(q.limit).lean(),
     Employee.countDocuments(filter),
   ]);
-  return { rows: rows as unknown as StaffDirectoryRow[], total };
+  const positionIds = [...new Set(rows.map((r) => r.positionId).filter(Boolean).map(String))];
+  const titles = new Map((await Position.find({ _id: { $in: positionIds } }).select('titleAr').lean()).map((p) => [String(p._id), String(p.titleAr ?? '')]));
+  return { rows: rows.map((r) => ({ ...r, positionTitleAr: r.positionId ? (titles.get(String(r.positionId)) ?? '') : '' })) as unknown as StaffDirectoryRow[], total };
 }

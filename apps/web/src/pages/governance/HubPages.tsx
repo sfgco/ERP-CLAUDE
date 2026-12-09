@@ -152,6 +152,8 @@ function ReportRunner({ reports }: { reports: Report[] }) {
   useEffect(() => {
     setFields(report ? report.fields.map((f) => f.key) : []);
   }, [report]);
+  // A refused preview's message goes as soon as the fields or the period change (owner's walk 2026-12-09, point 4).
+  useEffect(() => setError(''), [from, to, fields]);
   const body = (format: 'preview' | 'xlsx' | 'pdf') => ({ fields, filters: { ...(from ? { from } : {}), ...(to ? { to } : {}) }, format, limit: format === 'preview' ? 200 : 5000 });
   const preview = useMutation({ mutationFn: () => post<Preview>(`/governance/reports/${encodeURIComponent(resource)}`, body('preview')), onError: (e) => setError(reason(e)), onSuccess: () => setError('') });
   const download = async (format: 'xlsx' | 'pdf') => {
@@ -203,7 +205,7 @@ function ReportRunner({ reports }: { reports: Report[] }) {
       </div>
       {report && (
         <div className="mt-3 space-y-3">
-          {report.omitted > 0 && <Alert kind="info">{t('gov.hub.omitted', { n: report.omitted })}</Alert>}
+          {report.omitted > 0 && <Alert kind="info">{t('gov.hub.omitted', { count: report.omitted, n: nf.format(report.omitted) })}</Alert>}
           <fieldset>
             <legend className="mb-1 text-sm font-medium text-slate-700">{t('gov.hub.fields')}</legend>
             <div className="flex flex-wrap gap-x-4 gap-y-2">

@@ -157,6 +157,22 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect(await PrcSupplierEvaluation.countDocuments({ recommendStop: true })).toBe(1);
     const prc = { requests: await PrcRequest.countDocuments(), cases: await PrcCase.countDocuments(), quotes: await PrcQuote.countDocuments(), rfqs: await PrcRfq.countDocuments(), orders: await PrcOrder.countDocuments(), receipts: await PrcReceipt.countDocuments(), invoices: await FinRequest.countDocuments({ 'purchaseRef.orderId': { $ne: null } }), evaluations: await PrcSupplierEvaluation.countDocuments() };
 
+    // Governance's hub over the whole sample set [GOV §2; owner's walk 2026-12-09, point 2]: every department's report
+    // runs for a Governance member — Finance's included, as the executive reads them — and no cell shows a raw code.
+    const ziad = (await User.findOne({ email: 'ziad@eayni.local' }).lean())!;
+    const asZiad = { auth: { user: ziad, roleCodes: await roleCodesOf(ziad.roles as RoleAssignment[], String(ziad.departmentId ?? '')), ip: '', userAgent: 'test', requestId: 'test', session: {} } } as unknown as AuthedRequest;
+    const { hubReports, runHubReport } = await import('./modules/governance/hub.service');
+    const coded = /^(?:[a-z][a-z0-9]*(?:[_.][a-z0-9]+)*|[A-Z][A-Z0-9]*_[A-Z0-9_]+)$/;
+    const raw = new Set<string>();
+    const reports = (await hubReports(asZiad)).items;
+    expect(reports.length).toBeGreaterThan(100);
+    for (const r of reports) {
+      const out = await runHubReport(asZiad, r.resource, { format: 'preview', filters: {}, limit: 500 } as never);
+      if (out.kind !== 'json') throw new Error(r.resource);
+      for (const row of out.body.rows) row.forEach((v, i) => (typeof v === 'boolean' || (typeof v === 'string' && coded.test(v))) && raw.add(`${r.resource}.${out.body.columns[i].key}=${String(v)}`));
+    }
+    expect([...raw]).toEqual([]);
+
     // Idempotent: a second run against the seeded database keeps every count.
     const again = await seed();
     expect(again.sampleEmployees).toBe(0);
@@ -169,5 +185,5 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect(await Invoice.countDocuments()).toBe(invoices);
     expect(await FinReceipt.countDocuments()).toBe(receipts);
     expect({ requests: await PrcRequest.countDocuments(), cases: await PrcCase.countDocuments(), quotes: await PrcQuote.countDocuments(), rfqs: await PrcRfq.countDocuments(), orders: await PrcOrder.countDocuments(), receipts: await PrcReceipt.countDocuments(), invoices: await FinRequest.countDocuments({ 'purchaseRef.orderId': { $ne: null } }), evaluations: await PrcSupplierEvaluation.countDocuments() }).toEqual(prc);
-  }, 180_000);
+  }, 300_000);
 });

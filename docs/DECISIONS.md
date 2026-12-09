@@ -1232,4 +1232,16 @@ The owner added a new department, **«الحوكمة والرقابة»** (code 
 | Sales | `sales/reports.ts` | `crm/model` (the shared CRM module) |
 | Employee tickets | `tickets/service.ts` | `hr/model` |
 
+
+**The owner's walk on 5310 (2026-12-09)** — every flow passed; six fixes asked, and one found on the way:
+
+1. **«الاطلاع على الموظفين» shows HR's job title.** HR's `staffDirectory()` (`hr/reads.ts`) returns the position's `titleAr` — the title HR's screens and its «الموظفون» report show; the view read a field positions do not have, hence «—».
+2. **The hub's reports speak the departments' Arabic.** Preview, Excel and PDF show the labels the owning screens use instead of codes (`male`, `full_time`, `active`, `closed`, `booked`, `cs_transfer`…): fixed lists from `@eayni/shared` (two added there from the web locale: `GENDER_AR`, `REPORT_STATE_AR`), lists a department edits (recruitment channels and rejection reasons, report types) from its current setting (`governance/hubLabels.ts`). Governance's own «المستهدفات ونسب الإنجاز والفجوات» shows riyals and percent with the unit in Arabic (`TARGET_UNIT_AR`). The seed test runs every report as a Governance member over the full sample set and fails on a raw code.
+   - **Left for the later infra task, unchanged:** the departments' own Excel exports still write these codes outside the hub — HR «الموظفون», «العروض الوظيفية», «المتقدمون للوظائف», «تقارير الموظفين», «الوثائق القريبة من الانتهاء»; Operations «تقرير الأوزان», «المركبات», «الطلبات» (a request whose source has no Arabic state).
+3. **An empty required day says «… مطلوب»** (`govDay`): «تاريخ التسليم مطلوب», «موعد المعالجة مطلوب»; a day typed in another shape still says «… بصيغة سنة-شهر-يوم» — one message per field.
+4. **A field's message goes as soon as the field is fixed, the banner once none is left** — Legal's rule (§33 point 6) on every Governance form (`useGovRefusal`: the task, the reply with its proof, the return, the notice, the note, the corrective action and its reply, the target and its change; a one-field card or a report's period clears on edit).
+5. **«أُخفي … حقل» agrees with its number** — i18next's Arabic plural forms: حقل واحد، حقلان، ٣–١٠ حقول، ١١–٩٩ حقلاً، ١٠٠ حقل.
+6. **An oversight note never closes by itself** (owner's decision, 2026-12-09): once every corrective action is closed, Governance closes the note by hand («إغلاق الملاحظة», an optional closing note). The code already did; `docs/GOV.md` step 10, `GOV_PLAN.md` and `GOV_COVERAGE.md` said otherwise and are corrected; `gov-g3.test.ts` holds the note open after its last action closes.
+7. **Finance's reports in the hub are read as the executive reads them** — «مؤقت حتى اعتماد المالك», following the dashboard's «الأداء المالي» (Q20). Finance scoped them by the caller: a Governance member was refused and the Governance manager saw his own department only (0 rows). The core export's query now carries `reader: 'oversight'` from the hub only; Finance decides what that reader sees — every department, payroll files aside, as the executive (`finance/reports.ts`, `revenueReports.ts`). The export route never sets it: Governance still has no Finance export of its own.
+
 Built on stacked branches `gov-g1` → `gov-g6` in the worktree `erp-1-governance`; not merged into `main` until the owner walks it and approves.

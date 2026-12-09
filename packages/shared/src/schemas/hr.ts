@@ -35,6 +35,8 @@ export const IDENTITY_TYPE_AR: Record<(typeof IDENTITY_TYPES)[number], string> =
   other: 'أخرى',
 };
 export const GENDERS = ['male', 'female'] as const;
+/** The labels HR's screens show (`hr.genders` in the web locale) — for reports read outside HR [GOV §2; owner 2026-12-09]. */
+export const GENDER_AR: Record<(typeof GENDERS)[number], string> = { male: 'ذكر', female: 'أنثى' };
 
 /** Fields visible only to the employee and authorized HR/Finance users (EP §5.2, §8, §8.1; CLAUDE.md "Sensitive fields"). */
 export const EMPLOYEE_SENSITIVE_FIELDS = [

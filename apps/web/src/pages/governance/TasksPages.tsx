@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { govReplySchema, govReturnSchema, govTaskInputSchema } from '@eayni/shared';
 import { get, post } from '@/lib/api';
-import { fieldErrorsFrom } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { useGovMeta, type GovTask, type GovTaskRow, type Paged } from './_data';
-import { Day, FileList, GovNumber, StatusBadges, When, reason } from './_ui';
+import { Day, FileList, GovNumber, StatusBadges, When, useGovRefusal } from './_ui';
 
 /**
  * Governance tasks [GOV §1.8, §1.9, §2 «إسناد المهام» «متابعة المهام», §3; DECISIONS §34 Q1–Q9]. The list is the
@@ -126,23 +126,20 @@ export function GovNewTaskPage() {
   const qc = useQueryClient();
   const [form, setForm] = useState({ title: '', departmentId: '', assigneeUserIds: [] as string[], details: '', priority: '', dueDate: '' });
   const [files, setFiles] = useState<{ attachmentId: string; fileName: string }[]>([]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [refusal, setRefusal] = useState('');
+  const body = { ...form, attachmentIds: files.map((f) => f.attachmentId) };
+  const { errors, refusal, refused } = useGovRefusal(body, govTaskInputSchema);
   const people = useQuery({
     queryKey: ['governance', 'people', form.departmentId],
     queryFn: () => get<{ items: { userId: string; nameAr: string }[] }>(`/governance/people?departmentId=${form.departmentId}`),
     enabled: !!form.departmentId && !!meta.data?.member,
   });
   const send = useMutation({
-    mutationFn: () => post<GovTask>('/governance/tasks', { ...form, attachmentIds: files.map((f) => f.attachmentId) }),
+    mutationFn: () => post<GovTask>('/governance/tasks', body),
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: ['governance'] });
       nav(`/governance/tasks/${r._id}`);
     },
-    onError: (e) => {
-      setErrors(fieldErrorsFrom(e));
-      setRefusal(reason(e));
-    },
+    onError: refused,
   });
   if (meta.isLoading) return <Spinner />;
   if (!meta.data?.member) return <Alert kind="warning">{t('gov.tasks.membersOnly')}</Alert>;
@@ -253,18 +250,13 @@ export function GovTaskPage() {
   const task = useQuery({ queryKey: ['governance', 'task', id], queryFn: () => get<GovTask>(`/governance/tasks/${id}`) });
   const [text, setText] = useState('');
   const [files, setFiles] = useState<{ attachmentId: string; fileName: string }[]>([]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [refusal, setRefusal] = useState('');
   const [returning, setReturning] = useState<string | null>(null);
   const [returnReason, setReturnReason] = useState('');
+  // The reply (text and proof) and the return reason, as the API names them: each message goes once its field is fixed.
+  const { errors, refusal, refused: failed, clear } = useGovRefusal({ text, attachmentIds: files.map((f) => f.attachmentId), reason: returnReason }, govReplySchema.merge(govReturnSchema));
   const done = () => {
-    setErrors({});
-    setRefusal('');
+    clear();
     void qc.invalidateQueries({ queryKey: ['governance'] });
-  };
-  const failed = (e: unknown) => {
-    setErrors(fieldErrorsFrom(e));
-    setRefusal(reason(e));
   };
   const start = useMutation({ mutationFn: () => post(`/governance/tasks/${id}/start`), onSuccess: done, onError: failed });
   const reply = useMutation({

@@ -58,7 +58,9 @@ interface Scope {
   departmentIds: Types.ObjectId[] | null;
   revenue: boolean;
 }
-async function scopeOf(userId: string): Promise<Scope> {
+async function scopeOf(userId: string, reader?: 'oversight'): Promise<Scope> {
+  // An oversight reader (Governance's hub) reads as the executive: every department, payroll files aside [GOV §2].
+  if (reader === 'oversight') return { finance: false, departmentIds: null, revenue: true };
   const u = await User.findById(userId).select('roles departmentId').lean();
   if (!u) throw forbidden();
   const finance = hasRole(u as never, ...FINANCE_ROLES);
@@ -110,8 +112,8 @@ function register(resource: string, fields: ExportField[], query: (s: Scope, f: 
     labelAr: LABEL.get(resource) ?? resource,
     permissionResource: 'finance.reports',
     fields,
-    query: async ({ filters, userId, limit }) => {
-      const s = await scopeOf(userId);
+    query: async ({ filters, userId, limit, reader }) => {
+      const s = await scopeOf(userId, reader);
       await syncCases();
       return query(s, filtersOf(filters), limit);
     },
