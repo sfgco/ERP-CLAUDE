@@ -62,6 +62,11 @@ package:
 functions:
   api:
     handler: apps/api/src/handlers/api.handler
+    # Free-tier guard (docs/DEPLOY.md "Lambda concurrency"): at most 50 API containers at once. Each holds up to
+    # maxPoolSize 5 + one monitoring connection per replica-set member (3), so 50 × 8 = 400 stays under Atlas M0's 500
+    # connections with room for the outbox, jobs and baseline functions. Above 50 Lambda throttles (429/503) and the web
+    # client retries idempotent GETs. Free: reserved concurrency is not provisioned concurrency.
+    reservedConcurrency: 50
     events:
       - httpApi: '*'
   outbox:

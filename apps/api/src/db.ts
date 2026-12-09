@@ -8,13 +8,18 @@ import { logger } from './logger';
  */
 let connecting: Promise<typeof mongoose> | undefined;
 
-export async function connectDb(uri = env().MONGODB_URI): Promise<typeof mongoose> {
+export interface ConnectOptions {
+  /** Emit the driver's command events (the API's cold-start probe counts them — handlers/coldStart.ts). */
+  monitorCommands?: boolean;
+}
+
+export async function connectDb(uri = env().MONGODB_URI, options: ConnectOptions = {}): Promise<typeof mongoose> {
   if (mongoose.connection.readyState === 1) return mongoose;
   if (!connecting) {
     if (!uri) throw new Error('MONGODB_URI is not set');
     mongoose.set('strictQuery', true);
     connecting = mongoose
-      .connect(uri, { maxPoolSize: 5, serverSelectionTimeoutMS: 10_000 })
+      .connect(uri, { maxPoolSize: 5, serverSelectionTimeoutMS: 10_000, monitorCommands: options.monitorCommands ?? false })
       .then((m) => {
         logger.info({ host: m.connection.host, db: m.connection.name }, 'mongo connected');
         assertTransactionSupport(isProd(), supportsTransactions()); // review F5
