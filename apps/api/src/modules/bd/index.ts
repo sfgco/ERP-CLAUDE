@@ -6,6 +6,9 @@ import { riyadhDate } from '../../core/dates/businessDays';
 import { registerBdWorkCards } from './dashboard';
 import { BdProject } from './model';
 import { canReadProject, resolveProject } from './projects.service';
+import { canReadRecord, resolverOf } from './registers';
+import { B4_KINDS } from './kinds';
+import { BdImprovement, BdRecommendation, BdRisk } from './model';
 
 let registered = false;
 /**
@@ -35,6 +38,26 @@ export function registerBdModule(): void {
       { key: 'projectsStalled', value: stalled, unit: 'count', link: '/bd/projects?state=stalled', ...(stalled ? { tone: 'amber' as const } : {}) },
       { key: 'projectsLate', value: late, unit: 'count', link: '/bd/projects?late=true', ...(late ? { tone: 'red' as const } : {}) },
       { key: 'projectsCompleted', value: completed, unit: 'count', link: '/bd/projects?state=completed' },
+    ];
+  });
+  // b4 [BD §1.4, §1.7; Q20–Q25]: plans, development opportunities, risks and recommendations — task sources, links, files.
+  for (const kind of Object.values(B4_KINDS)) {
+    registerRecordResolver(kind.sourceType, resolverOf(kind, (d) => String(d.title ?? d.text ?? '').slice(0, 120)));
+    registerRecordAccess(kind.sourceType, (req, id) => canReadRecord(kind, req, id));
+    registerRecordLock(kind.sourceType, async () => true);
+  }
+  registerBdWorkCards(async () => {
+    const [recOpen, recDone, risksOpen, improvementsDone] = await Promise.all([
+      BdRecommendation.countDocuments({ deletedAt: null, state: { $in: ['proposed', 'executing'] } }),
+      BdRecommendation.countDocuments({ deletedAt: null, state: 'implemented' }),
+      BdRisk.countDocuments({ deletedAt: null, state: { $in: ['recorded', 'treating'] } }),
+      BdImprovement.countDocuments({ deletedAt: null, state: 'implemented' }),
+    ]);
+    return [
+      { key: 'recommendationsOpen', value: recOpen, unit: 'count', link: '/bd/recommendations' },
+      { key: 'recommendationsImplemented', value: recDone, unit: 'count', link: '/bd/recommendations?state=implemented' },
+      { key: 'risksOpen', value: risksOpen, unit: 'count', link: '/bd/risks', ...(risksOpen ? { tone: 'amber' as const } : {}) },
+      { key: 'improvementsImplemented', value: improvementsDone, unit: 'count', link: '/bd/improvements?state=implemented' },
     ];
   });
 }

@@ -68,7 +68,7 @@ import {
   ArrowLeftRight,
   History,
   UserMinus,
-  ShoppingCart, Receipt, LifeBuoy, Laptop, CreditCard, Server, AlertTriangle, Network, FileSignature, ClipboardCheck, ShieldAlert, FilePlus2, Crosshair } from 'lucide-react';
+  ShoppingCart, Receipt, LifeBuoy, Laptop, CreditCard, Server, AlertTriangle, Network, FileSignature, ClipboardCheck, ShieldAlert, FilePlus2, Crosshair, Lightbulb } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
 import { get } from '@/lib/api';
@@ -408,6 +408,10 @@ export function AppShell() {
     { to: '/bd/targets', label: t('nav.bdTargets'), icon: Target, show: !!bdMeta.data?.reader },
     { to: '/bd/analysis', label: t('nav.bdAnalysis'), icon: BarChart3, show: !!bdMeta.data?.reader },
     { to: '/bd/projects', label: t('nav.bdProjects'), icon: FolderKanban, show: !!bdMeta.data?.reader },
+    { to: '/bd/plans', label: t('nav.bdPlans'), icon: ClipboardCheck, show: !!bdMeta.data?.reader },
+    { to: '/bd/improvements', label: t('nav.bdImprovements'), icon: Lightbulb, show: !!bdMeta.data?.reader },
+    { to: '/bd/risks', label: t('nav.bdRisks'), icon: ShieldAlert, show: !!bdMeta.data?.reader },
+    { to: '/bd/recommendations', label: t('nav.bdRecommendations'), icon: FileText, show: !!bdMeta.data?.reader },
     { to: '/bd/tasks', label: t('nav.bdTasks'), icon: ListChecks, show: !!bdMeta.data?.reader },
     { to: '/bd/notices', label: t('nav.bdNotices'), icon: Megaphone, show: !!bdMeta.data?.reader },
     { to: '/bd/my-notices', label: t('nav.bdMyNotices'), icon: Bell, show: !!bdMeta.data },

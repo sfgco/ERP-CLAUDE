@@ -79,3 +79,123 @@ const bdProjectSchema = new Schema(
 );
 export const BdProject = model('BdProject', bdProjectSchema);
 export type BdProjectDoc = InferSchemaType<typeof bdProjectSchema> & { _id: unknown; createdAt?: Date; updatedAt?: Date };
+
+// ---- b4 [BD §1.4, §1.7; plan §5.2–§5.6] — the registers BD keeps ---------------------------------------------------------
+/** Fields every BD register record carries: its number, state, department, people, files, search text and author. */
+const registerFields = {
+  number: { type: String, required: true, unique: true },
+  state: { type: String, required: true, index: true },
+  stateAt: { type: Date, default: () => new Date() },
+  departmentId: { type: oid, ref: 'Department', default: null, index: true },
+  attachmentIds: { type: [oid], ref: 'Attachment', default: [] },
+  searchText: { type: String, default: '' },
+  createdBy: { type: oid, ref: 'User', required: true },
+  createdByName: { type: String, default: '' },
+  deletedAt: { type: Date, default: null },
+};
+
+const activitySchema = new Schema(
+  {
+    seq: { type: Number, required: true },
+    title: { type: String, required: true },
+    departmentId: { type: oid, ref: 'Department', required: true },
+    responsibleUserId: { type: oid, ref: 'User', required: true },
+    responsibleName: { type: String, default: '' },
+    startDate: { type: String, required: true },
+    endDate: { type: String, required: true },
+    weight: { type: Number, default: 1 },
+    /** Cells of the one target store the activity serves — read-only links (Q20). */
+    targetIds: { type: [oid], default: [] },
+    projectId: { type: oid, default: null },
+    state: { type: String, default: 'planned' },
+    doneAt: { type: Date, default: null },
+    note: { type: String, default: '' },
+  },
+  { _id: false },
+);
+/** «الخطط التشغيلية — إعداد ومتابعة الخطط» [BD §1.7; Q20, Q21]: a header and its activities. */
+export const BdPlan = model(
+  'BdPlan',
+  new Schema(
+    {
+      ...registerFields,
+      year: { type: Number, required: true, index: true },
+      /** The plan's scope: one department, or the whole association (null). */
+      scopeDepartmentId: { type: oid, ref: 'Department', default: null },
+      title: { type: String, required: true },
+      summary: { type: String, default: '' },
+      approvedByName: { type: String, default: '' },
+      approvedAt: { type: Date, default: null },
+      activities: { type: [activitySchema], default: [] },
+    },
+    { timestamps: true },
+  ),
+);
+
+/** «فرص التطوير — التحسين والابتكار» [BD §1.4, §1.7; Q23]. */
+export const BdImprovement = model(
+  'BdImprovement',
+  new Schema(
+    {
+      ...registerFields,
+      title: { type: String, required: true },
+      description: { type: String, required: true },
+      kind: { type: String, required: true },
+      source: { type: String, required: true },
+      expectedBenefit: { type: String, default: '' },
+      /** A procedure's measured duration before and after, in days, with where it was measured (§6 «نسبة تقليل مدة الإجراءات»). */
+      durationBeforeDays: { type: Number, default: null },
+      durationAfterDays: { type: Number, default: null },
+      durationSource: { type: String, default: '' },
+      /** A saving estimate and Finance's confirmation (b6, port P9 — Q31); only a confirmed saving counts in §6. */
+      savingEstimateHalalas: { type: Number, default: null },
+      savingConfirmation: { type: { state: String, confirmedHalalas: Number, byName: String, at: Date, note: String }, default: null },
+      projectId: { type: oid, default: null },
+      decidedByName: { type: String, default: '' },
+      implementedAt: { type: Date, default: null },
+    },
+    { timestamps: true },
+  ),
+);
+
+/** «المخاطر والتحديات — رصد ومعالجة المعوقات» [BD §1.4, §1.7; Q24]. */
+export const BdRisk = model(
+  'BdRisk',
+  new Schema(
+    {
+      ...registerFields,
+      kind: { type: String, required: true },
+      title: { type: String, required: true },
+      description: { type: String, required: true },
+      likelihood: { type: String, required: true },
+      impact: { type: String, required: true },
+      ownerUserId: { type: oid, ref: 'User', required: true, index: true },
+      ownerName: { type: String, default: '' },
+      treatment: { type: String, default: '' },
+      deadline: { type: String, default: null },
+      projectId: { type: oid, default: null },
+      treatedAt: { type: Date, default: null },
+    },
+    { timestamps: true },
+  ),
+);
+
+/** «التوصيات ومتابعة تنفيذها» [BD §1.4, §4 «التوصيات»; Q25]. */
+export const BdRecommendation = model(
+  'BdRecommendation',
+  new Schema(
+    {
+      ...registerFields,
+      text: { type: String, required: true },
+      source: { type: String, required: true },
+      sourceId: { type: String, default: null },
+      responsibleUserId: { type: oid, ref: 'User', required: true, index: true },
+      responsibleName: { type: String, default: '' },
+      dueDate: { type: String, required: true },
+      approvedByName: { type: String, default: '' },
+      approvedAt: { type: Date, default: null },
+      implementedAt: { type: Date, default: null },
+    },
+    { timestamps: true },
+  ),
+);

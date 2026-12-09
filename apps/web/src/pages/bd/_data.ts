@@ -19,6 +19,7 @@ export interface BdMeta {
   noPlaceAr: string | null;
   tiles: BdTile[];
   departments: { id: string; nameAr: string; code: string }[];
+  lists?: { improvementKinds: { code: string; labelAr: string }[]; riskLevels: { code: string; labelAr: string }[] };
 }
 export const useBdMeta = () => useQuery({ queryKey: ['bd', 'meta'], queryFn: () => get<BdMeta>('/bd/meta'), staleTime: 60_000 });
 

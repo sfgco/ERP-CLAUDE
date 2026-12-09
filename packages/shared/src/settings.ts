@@ -21,6 +21,7 @@ import {
   type LegalNoReplyDays,
 } from './schemas/legal';
 import { govBusinessDaysSchema, govOptBusinessDaysSchema, govOptPaceBpSchema } from './schemas/governance';
+import { DEFAULT_BD_IMPROVEMENT_KINDS, DEFAULT_BD_RISK_LEVELS, bdListSchema } from './schemas/bd';
 import { DEFAULT_FACILITY_SIZES, DEFAULT_LOSS_REASONS } from './schemas/sales';
 import { SALES_LIST_KEYS } from './schemas/salesRequests';
 import {
@@ -86,7 +87,7 @@ export interface SettingDefinition<T = unknown> {
   key: string;
   labelAr: string;
   descriptionAr?: string;
-  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability' | 'cs' | 'ops' | 'finance' | 'procurement' | 'it' | 'legal' | 'governance';
+  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability' | 'cs' | 'ops' | 'finance' | 'procurement' | 'it' | 'legal' | 'governance' | 'business_development';
   schema: z.ZodType<T>;
   default: T;
   /**
@@ -1521,6 +1522,24 @@ export const SETTING_DEFINITIONS = {
     schema: govOptBusinessDaysSchema,
     default: null as number | null,
     provisional: true,
+  }),
+  // Business Development b4 [BD §1.7; DECISIONS §35 Q23, Q24, Q38; golden rule 10]: the lists BD's records use, edited by the
+  // BD manager from «إعدادات تطوير الأعمال» only.
+  'bd.improvementKinds': def({
+    key: 'bd.improvementKinds',
+    labelAr: 'أنواع فرص التطوير',
+    descriptionAr: 'الأنواع التي تُختار لفرصة التطوير؛ «خدمة جديدة» (new_service) يُحتسب في مؤشر «عدد الخدمات المستحدثة»',
+    group: 'business_development',
+    schema: bdListSchema,
+    default: DEFAULT_BD_IMPROVEMENT_KINDS as { code: string; labelAr: string }[],
+  }),
+  'bd.riskLevels': def({
+    key: 'bd.riskLevels',
+    labelAr: 'مستويات الاحتمالية والأثر للمخاطر والتحديات',
+    descriptionAr: 'المستويات التي تُختار لاحتمالية الخطر وأثره؛ لا توجد درجة حدّية مسبقة',
+    group: 'business_development',
+    schema: bdListSchema,
+    default: DEFAULT_BD_RISK_LEVELS as { code: string; labelAr: string }[],
   }),
   // Governance g4 [GOV §1.6; DECISIONS §34 Q19]: empty — a running period never alerts until the owner sets it.
   'gov.lowPerformancePaceBp': def({

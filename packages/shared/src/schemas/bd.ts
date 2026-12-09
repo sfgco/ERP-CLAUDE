@@ -180,3 +180,159 @@ export const bdTaskListQuerySchema = z.object({
   limit: govLimit,
 });
 export type BdTaskListQuery = z.infer<typeof bdTaskListQuerySchema>;
+
+// ---- b4: «الخطط التشغيلية» [BD §1.7; Q20, Q21] -------------------------------------------------------------------------
+export const BD_PLAN_STATES = ['draft', 'approved', 'running', 'closed'] as const;
+export type BdPlanState = (typeof BD_PLAN_STATES)[number];
+export const BD_PLAN_STATE_AR: Record<BdPlanState, string> = { draft: 'مسودة', approved: 'معتمدة', running: 'قيد التنفيذ', closed: 'مغلقة' };
+export const BD_ACTIVITY_STATES = ['planned', 'running', 'done', 'not_done', 'cancelled'] as const;
+export type BdActivityState = (typeof BD_ACTIVITY_STATES)[number];
+export const BD_ACTIVITY_STATE_AR: Record<BdActivityState, string> = { planned: 'مخطط', running: 'قيد التنفيذ', done: 'منفذ', not_done: 'غير منفذ', cancelled: 'ملغى' };
+const yearOf = z.preprocess((v) => (v === undefined || v === null || v === '' ? undefined : Number(v)), z.number({ required_error: 'السنة مطلوبة', invalid_type_error: 'السنة رقم' }).int('السنة عدد صحيح').min(2020, 'السنة من 2020').max(2100, 'السنة حتى 2100'));
+export const bdPlanInputSchema = z.object(
+  {
+    year: yearOf,
+    scopeDepartmentId: govBlank(govId('الإدارة غير صالحة')),
+    title: govText('عنوان الخطة مطلوب', 3, 200, 'عنوان الخطة لا يتجاوز 200 حرف', 'عنوان الخطة قصير: 3 أحرف على الأقل'),
+    summary: govOptText(5000, 'ملخص الخطة').optional(),
+    attachmentIds: govFiles(),
+  },
+  govNeed('بيانات الخطة مطلوبة'),
+);
+export type BdPlanInput = z.infer<typeof bdPlanInputSchema>;
+export const bdActivityInputSchema = z
+  .object(
+    {
+      title: govText('النشاط مطلوب', 3, 300, 'النشاط لا يتجاوز 300 حرف', 'النشاط قصير: 3 أحرف على الأقل'),
+      departmentId: govId('اختر إدارة النشاط'),
+      responsibleUserId: govId('اختر المسؤول عن النشاط'),
+      startDate: govDay('تاريخ البداية'),
+      endDate: govDay('تاريخ النهاية'),
+      weight: z.number(govNeed('الوزن رقم')).int('الوزن عدد صحيح').min(1, 'الوزن من 1').max(100, 'الوزن حتى 100').default(1),
+      targetIds: z.array(govId('مستهدف غير صالح'), govNeed('المستهدفات قائمة')).max(20, 'المستهدفات لا تتجاوز 20').default([]),
+      projectId: govBlank(govId('المشروع غير صالح')),
+      reason: govBlank(govOptText(1000, 'سبب الإضافة')),
+    },
+    govNeed('بيانات النشاط مطلوبة'),
+  )
+  .superRefine((v, ctx) => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v.startDate ?? '') && /^\d{4}-\d{2}-\d{2}$/.test(v.endDate ?? '') && v.endDate < v.startDate)
+      ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'تاريخ النهاية لا يسبق تاريخ البداية' });
+  });
+export type BdActivityInput = z.infer<typeof bdActivityInputSchema>;
+export const bdActivityStateSchema = z.object(
+  {
+    state: z.enum(['running', 'done', 'not_done', 'cancelled'], { errorMap: () => ({ message: 'اختر حالة النشاط: قيد التنفيذ أو منفذ أو غير منفذ أو ملغى' }) }),
+    note: govBlank(govOptText(2000, 'الملاحظة')),
+  },
+  govNeed('بيانات النشاط مطلوبة'),
+);
+
+// ---- b4: «فرص التطوير — التحسين والابتكار» [BD §1.4, §1.7; Q23] -----------------------------------------------------------
+export const BD_IMPROVEMENT_STATES = ['proposed', 'studying', 'approved', 'running', 'implemented', 'rejected', 'cancelled'] as const;
+export type BdImprovementState = (typeof BD_IMPROVEMENT_STATES)[number];
+export const BD_IMPROVEMENT_STATE_AR: Record<BdImprovementState, string> = { proposed: 'مقترحة', studying: 'قيد الدراسة', approved: 'معتمدة', running: 'قيد التنفيذ', implemented: 'منفذة', rejected: 'مرفوضة', cancelled: 'ملغاة' };
+export const BD_IMPROVEMENT_SOURCES = ['analysis', 'department', 'risk', 'other'] as const;
+export const BD_IMPROVEMENT_SOURCE_AR: Record<(typeof BD_IMPROVEMENT_SOURCES)[number], string> = { analysis: 'تحليل تطوير الأعمال', department: 'اقتراح إدارة', risk: 'خطر أو تحدٍ', other: 'أخرى' };
+/** The kinds a development opportunity may be (a list in settings — golden rule 10); `new_service` counts in §6. */
+export const DEFAULT_BD_IMPROVEMENT_KINDS = [
+  { code: 'process', labelAr: 'تحسين إجراء' },
+  { code: 'innovation', labelAr: 'ابتكار' },
+  { code: 'new_service', labelAr: 'خدمة جديدة' },
+];
+const days = (label: string) => z.preprocess((v) => (v === '' ? null : v), z.number(govNeed(`${label} رقم`)).min(0, `${label} لا تقل عن صفر`).max(3650, `${label} حتى 3650 يومًا`).nullable().optional());
+export const bdImprovementInputSchema = z.object(
+  {
+    title: govText('عنوان الفرصة مطلوب', 3, 200, 'العنوان لا يتجاوز 200 حرف', 'العنوان قصير: 3 أحرف على الأقل'),
+    description: govText('وصف الفرصة مطلوب', 3, 5000, 'الوصف لا يتجاوز 5000 حرف', 'الوصف قصير: 3 أحرف على الأقل'),
+    kind: govText('اختر نوع الفرصة', 1, 40),
+    departmentId: govId('اختر الإدارة المعنية'),
+    source: z.enum(BD_IMPROVEMENT_SOURCES, { errorMap: () => ({ message: 'اختر مصدر الفرصة' }) }),
+    expectedBenefit: govOptText(2000, 'الفائدة المتوقعة').optional(),
+    durationBeforeDays: days('مدة الإجراء قبل التحسين'),
+    attachmentIds: govFiles(),
+  },
+  govNeed('بيانات الفرصة مطلوبة'),
+);
+export type BdImprovementInput = z.infer<typeof bdImprovementInputSchema>;
+
+// ---- b4: «المخاطر والتحديات — رصد ومعالجة المعوقات» [BD §1.4, §1.7; Q24] ------------------------------------------------
+export const BD_RISK_KINDS = ['risk', 'challenge', 'obstacle'] as const;
+export const BD_RISK_KIND_AR: Record<(typeof BD_RISK_KINDS)[number], string> = { risk: 'خطر', challenge: 'تحدٍ', obstacle: 'معوق' };
+export const BD_RISK_STATES = ['recorded', 'treating', 'treated', 'closed'] as const;
+export type BdRiskState = (typeof BD_RISK_STATES)[number];
+export const BD_RISK_STATE_AR: Record<BdRiskState, string> = { recorded: 'مرصود', treating: 'قيد المعالجة', treated: 'تمت المعالجة', closed: 'مغلق دون معالجة' };
+/** Likelihood and impact levels (a list in settings — Q24); no score threshold is shipped. */
+export const DEFAULT_BD_RISK_LEVELS = [
+  { code: 'low', labelAr: 'منخفض' },
+  { code: 'medium', labelAr: 'متوسط' },
+  { code: 'high', labelAr: 'مرتفع' },
+];
+export const bdRiskInputSchema = z.object(
+  {
+    kind: z.enum(BD_RISK_KINDS, { errorMap: () => ({ message: 'اختر النوع: خطر أو تحدٍ أو معوق' }) }),
+    title: govText('العنوان مطلوب', 3, 200, 'العنوان لا يتجاوز 200 حرف', 'العنوان قصير: 3 أحرف على الأقل'),
+    description: govText('الوصف مطلوب', 3, 5000, 'الوصف لا يتجاوز 5000 حرف', 'الوصف قصير: 3 أحرف على الأقل'),
+    departmentId: govId('اختر الإدارة المعنية'),
+    likelihood: govText('اختر الاحتمالية', 1, 40),
+    impact: govText('اختر الأثر', 1, 40),
+    ownerUserId: govId('اختر المسؤول عن المعالجة'),
+    treatment: govOptText(5000, 'خطة المعالجة').optional(),
+    deadline: govBlank(govDay('موعد المعالجة')),
+    projectId: govBlank(govId('المشروع غير صالح')),
+    attachmentIds: govFiles(),
+  },
+  govNeed('بيانات الخطر مطلوبة'),
+);
+export type BdRiskInput = z.infer<typeof bdRiskInputSchema>;
+
+// ---- b4: «التوصيات ومتابعة تنفيذها» [BD §1.4, §4 «التوصيات»; Q25] ---------------------------------------------------------
+export const BD_RECOMMENDATION_STATES = ['proposed', 'executing', 'implemented', 'not_implemented', 'cancelled'] as const;
+export type BdRecommendationState = (typeof BD_RECOMMENDATION_STATES)[number];
+export const BD_RECOMMENDATION_STATE_AR: Record<BdRecommendationState, string> = { proposed: 'مقترحة', executing: 'معتمدة — قيد التنفيذ', implemented: 'منفذة', not_implemented: 'غير منفذة', cancelled: 'ملغاة' };
+export const BD_RECOMMENDATION_SOURCES = ['analysis', 'project', 'plan', 'risk', 'improvement', 'target', 'other'] as const;
+export const BD_RECOMMENDATION_SOURCE_AR: Record<(typeof BD_RECOMMENDATION_SOURCES)[number], string> = { analysis: 'تحليل', project: 'مشروع تطويري', plan: 'خطة تشغيلية', risk: 'خطر أو تحدٍ', improvement: 'فرصة تطوير', target: 'مستهدف', other: 'أخرى' };
+export const bdRecommendationInputSchema = z.object(
+  {
+    text: govText('نص التوصية مطلوب', 3, 5000, 'التوصية لا تتجاوز 5000 حرف', 'التوصية قصيرة: 3 أحرف على الأقل'),
+    source: z.enum(BD_RECOMMENDATION_SOURCES, { errorMap: () => ({ message: 'اختر مصدر التوصية' }) }),
+    sourceId: govBlank(govId('السجل المصدر غير صالح')),
+    departmentId: govId('اختر الإدارة المعنية بالتنفيذ'),
+    responsibleUserId: govId('اختر المسؤول عن التنفيذ'),
+    dueDate: govDay('موعد التنفيذ'),
+  },
+  govNeed('بيانات التوصية مطلوبة'),
+);
+export type BdRecommendationInput = z.infer<typeof bdRecommendationInputSchema>;
+
+/** One action on a register record: an optional note (a reason where the action needs one), and its own fields. */
+export const bdActionSchema = z
+  .object(
+    {
+      note: govBlank(govOptText(2000, 'الملاحظة')),
+      durationBeforeDays: days('مدة الإجراء قبل التحسين'),
+      durationAfterDays: days('مدة الإجراء بعد التحسين'),
+      durationSource: govBlank(govOptText(300, 'مصدر قياس المدة')),
+      savingEstimateHalalas: money('الوفر التقديري'),
+      projectId: govBlank(govId('المشروع غير صالح')),
+    },
+    govNeed('بيانات الإجراء مطلوبة'),
+  )
+  .passthrough();
+export type BdActionInput = z.infer<typeof bdActionSchema>;
+export const bdRegisterQuerySchema = z.object({
+  q: govOptText(200, 'نص البحث').optional(),
+  state: govBlank(z.string().max(40, 'الحالة غير صالحة')),
+  departmentId: govBlank(govId('الإدارة غير صالحة')),
+  kind: govBlank(z.string().max(40, 'النوع غير صالح')),
+  year: govBlank(z.coerce.number({ invalid_type_error: 'السنة رقم' }).int('السنة عدد صحيح').min(2020, 'السنة من 2020').max(2100, 'السنة حتى 2100')),
+  page: govPage,
+  limit: govLimit,
+});
+export type BdRegisterQuery = z.infer<typeof bdRegisterQuerySchema>;
+
+/** The settings of the group «تطوير الأعمال» (edited by the BD manager — Q38). */
+export const bdListSchema = z
+  .array(z.object({ code: z.string(govNeed('الرمز نص')).trim().min(1, 'الرمز مطلوب').max(40, 'الرمز لا يتجاوز 40 حرفًا'), labelAr: z.string(govNeed('الاسم نص')).trim().min(1, 'الاسم مطلوب').max(80, 'الاسم لا يتجاوز 80 حرفًا') }), govNeed('القائمة مطلوبة'))
+  .min(1, 'القائمة لا تكون فارغة')
+  .max(30, 'القائمة لا تتجاوز 30 عنصرًا');

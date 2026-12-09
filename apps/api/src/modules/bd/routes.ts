@@ -1,6 +1,14 @@
 import { Router, type RequestHandler } from 'express';
 import {
+  bdActionSchema,
+  bdActivityInputSchema,
+  bdActivityStateSchema,
   bdAnalysisQuerySchema,
+  bdImprovementInputSchema,
+  bdPlanInputSchema,
+  bdRecommendationInputSchema,
+  bdRegisterQuerySchema,
+  bdRiskInputSchema,
   bdEmployeesQuerySchema,
   bdNoteSchema,
   bdObstacleSchema,
@@ -31,6 +39,10 @@ import * as dashboard from './dashboard';
 import * as projects from './projects.service';
 import * as tasks from './tasks.service';
 import * as notices from './notices';
+import * as registers from './registers';
+import * as plans from './plans';
+import { B4_KINDS } from './kinds';
+import type { ZodTypeAny } from 'zod';
 
 /**
  * Business Development API [BD; docs/BD_PLAN.md; DECISIONS §35], mounted at `/api/v1/bd`. Who may call a route is
@@ -118,3 +130,18 @@ r.post('/notices', ...authed, member('إرسال الإشعارات'), validate(
 r.get('/notices/:id', ...authed, reader('سجل الإشعارات'), json((req) => notices.getBdNotice(req, req.params.id)));
 r.get('/my-notices', ...authed, json((req) => notices.listMyBdNotices(req)));
 r.get('/my-notices/:id', ...authed, json((req) => notices.openMyBdNotice(req, req.params.id)));
+
+// ---- BD's registers [BD §1.4, §1.7; Q20–Q25]: plans, development opportunities, risks and challenges, recommendations ------
+/** One register mounted at `/<name>`: list, register, read, act — who may act is checked before the body (403 before 400). */
+export function mountRegister(name: string, kind: registers.RegisterKind, input: ZodTypeAny) {
+  r.get(`/${name}`, ...authed, validate(bdRegisterQuerySchema, 'query'), json((req) => registers.listRecords(kind, req, req.query as never)));
+  r.post(`/${name}`, ...authed, member(`تسجيل ${kind.nameAr}`), validate(input), json((req) => registers.createRecord(kind, req, req.body), 201));
+  r.get(`/${name}/:id`, ...authed, json((req) => registers.getRecord(kind, req, req.params.id)));
+  r.post(`/${name}/:id/actions/:action`, ...authed, gate((req) => registers.requireAction(kind, req, req.params.id, req.params.action)), validate(bdActionSchema), json((req) => registers.runAction(kind, req, req.params.id, req.params.action, req.body)));
+}
+mountRegister('plans', B4_KINDS.plans, bdPlanInputSchema);
+mountRegister('improvements', B4_KINDS.improvements, bdImprovementInputSchema);
+mountRegister('risks', B4_KINDS.risks, bdRiskInputSchema);
+mountRegister('recommendations', B4_KINDS.recommendations, bdRecommendationInputSchema);
+r.post('/plans/:id/activities', ...authed, member('إعداد الخطط التشغيلية'), validate(bdActivityInputSchema), json((req) => plans.addActivity(req, req.params.id, req.body), 201));
+r.post('/plans/:id/activities/:seq/state', ...authed, gate((req) => plans.requireActivityWorker(req, req.params.id, Number(req.params.seq))), validate(bdActivityStateSchema), json((req) => plans.setActivityState(req, req.params.id, Number(req.params.seq), req.body)));

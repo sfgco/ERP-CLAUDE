@@ -161,6 +161,8 @@ import { BdDepartmentPage, BdDepartmentsPage, BdEmployeesPage } from './pages/bd
 import { BdAnalysisPage } from './pages/bd/AnalysisPage';
 import { BdNewProjectPage, BdProjectPage, BdProjectsPage } from './pages/bd/ProjectsPages';
 import { BdTasksPage } from './pages/bd/TasksPage';
+import { BdNewRecordPage, BdRecordPage, BdRegisterPage } from './pages/bd/RegisterPages';
+import { IMPROVEMENTS, PLANS, RECOMMENDATIONS, RISKS } from './pages/bd/registers';
 import { SettlementsPage } from './pages/finance/SettlementsPage';
 import { FinRequestsPage } from './pages/finance/RequestsPage';
 import { FinRequestFormPage } from './pages/finance/RequestFormPage';
@@ -477,6 +479,19 @@ export const router = createBrowserRouter([
               { path: '/bd/notices/:id', element: <GovNoticePage base="/bd" /> },
               { path: '/bd/my-notices', element: <GovMyNoticesPage base="/bd" /> },
               { path: '/bd/my-notices/:id', element: <GovMyNoticePage base="/bd" /> },
+              // b4 [BD §1.4, §1.7]: operating plans, development opportunities, risks and challenges, recommendations.
+              { path: '/bd/plans', element: <BdRegisterPage key="plans" cfg={PLANS} /> },
+              { path: '/bd/plans/new', element: <BdNewRecordPage key="plans-new" cfg={PLANS} /> },
+              { path: '/bd/plans/:id', element: <BdRecordPage key="plans-one" cfg={PLANS} /> },
+              { path: '/bd/improvements', element: <BdRegisterPage key="improvements" cfg={IMPROVEMENTS} /> },
+              { path: '/bd/improvements/new', element: <BdNewRecordPage key="improvements-new" cfg={IMPROVEMENTS} /> },
+              { path: '/bd/improvements/:id', element: <BdRecordPage key="improvements-one" cfg={IMPROVEMENTS} /> },
+              { path: '/bd/risks', element: <BdRegisterPage key="risks" cfg={RISKS} /> },
+              { path: '/bd/risks/new', element: <BdNewRecordPage key="risks-new" cfg={RISKS} /> },
+              { path: '/bd/risks/:id', element: <BdRecordPage key="risks-one" cfg={RISKS} /> },
+              { path: '/bd/recommendations', element: <BdRegisterPage key="recommendations" cfg={RECOMMENDATIONS} /> },
+              { path: '/bd/recommendations/new', element: <BdNewRecordPage key="recommendations-new" cfg={RECOMMENDATIONS} /> },
+              { path: '/bd/recommendations/:id', element: <BdRecordPage key="recommendations-one" cfg={RECOMMENDATIONS} /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [
