@@ -54,9 +54,15 @@ jobs:
           key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: mongodb-binaries-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @eayni/api exec vitest run --shard=${{ matrix.shard }}/4
+      # Split by measured duration (apps/api/src/test/durationSequencer.ts and apps/api/test-durations.json).
+      - run: pnpm --filter @eayni/api exec vitest run --shard=${{ matrix.shard }}/4 --reporter=default --reporter=json --outputFile.json=test-results.json
         env:
           CI: 'true'
+      # One notice with this shard's per-file durations; `node scripts/test-durations.mjs --from-run <run id>` turns a
+      # run's four notices into apps/api/test-durations.json when the shards drift apart.
+      - name: Test file durations
+        if: always()
+        run: '[ -f apps/api/test-results.json ] && node scripts/test-durations.mjs apps/api/test-results.json "${{ matrix.shard }}/4" || true'
 
   # The one required status: green only when `static` and every shard are green.
   check:

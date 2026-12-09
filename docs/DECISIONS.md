@@ -76,12 +76,13 @@ Last updated: 2026-12-02 (Finance phase 1 plan approved — §29; Operations O1�
   baseline marker read finished at ~16 s. Not the cause: the Region (Atlas primary `EU_NORTH_1`, ~21 ms round trip),
   connect (~0.7 s) or the bundle (~2.1 s Init Duration). **Changed:** deployed stages set `MONGO_INDEXES=deploy` —
   containers connect without autoCreate/autoIndex and the post-deploy `baseline` function creates every collection
-  and index once per deploy; local dev and tests unchanged. No paid feature, no warmer. Numbers in `docs/DEPLOY.md`
-  "Cold starts".
+  and index once per deploy; local dev and tests unchanged. No paid feature, no warmer. After (run 48268519079): the
+  marker read is done at 0.4 s, one command before the first answer, (e) slowest **3.1 s** (was 19.2 s) and passes.
+  Numbers in `docs/DEPLOY.md` "Cold starts".
 - **Found, not changed (HR's code):** the `PayrollRun` index `period_unique_live` uses `$ne` in a partial filter, which
   MongoDB refuses, so the database has never enforced one live payroll run per period; autoIndex hid the error.
-- **CI:** the ~30-minute `check` job is split into `static` and four API test shards in parallel (~10 minutes);
-  `check` stays the one required status.
+- **CI:** the ~30-minute `check` job is split into `static` and four API test shards in parallel, cut by measured
+  duration (~10 minutes); `check` stays the one required status.
 
 ## 2. Login and identity [EP §3, HR §6]
 - **Username = work email.** The employee number is shown in the profile but is not a login identifier. [EP §3.2, EP §7]

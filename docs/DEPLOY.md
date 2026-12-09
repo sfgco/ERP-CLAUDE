@@ -15,8 +15,13 @@ from a workflow or a laptop. Hosting choices and the open items are in **DECISIO
 | `deploy-staging` | after `check`, on a **push** to `main` or `infra-deploy`, only when the variable `STAGING_DEPLOY` is `on` | signs in to AWS with GitHub's OIDC token → copies `STAGING_MONGODB_URI` to SSM when set → `scripts/first-deploy.sh staging` (generates missing secrets, `serverless deploy`, invokes the `baseline` function, web upload, smoke checks (a)–(c) and (e)) → the smoke lines and the cold-start report ("Cold starts" below) as notice annotations on the run page |
 
 Until 2026-12-09 `check` was one job of ~30 minutes (the tests alone 28:29 on 8ea2e98); split as above it takes ~10.
-When a shard nears its 25-minute timeout, add a shard: the matrix list, the job name and the `--shard` total in
-`ci.yml` change together. The job log needs admin rights to read; the annotations do not.
+The shards are cut by **measured duration**, not by vitest's hash-and-count split (which gave one shard 8.5–12 minutes
+and another 4.3): `apps/api/src/test/durationSequencer.ts` reads `apps/api/test-durations.json` (seconds per test
+file; a new file weighs the median) and puts the heaviest files first into the lightest shard. Each shard publishes
+its per-file durations as a notice; when the shards drift apart, refresh the file from a green run with
+`node scripts/test-durations.mjs --from-run <run id>` and commit it. When a shard nears its 25-minute timeout, add a
+shard: the matrix list, the job name and the `--shard` total in `ci.yml` change together. The job log needs admin
+rights to read; the annotations do not.
 
 Until `STAGING_DEPLOY` is `on` the deploy job is **skipped**, so CI stays green while the AWS side is being prepared.
 Deploys never run in parallel (`concurrency: deploy-staging`). **No AWS access keys are stored in GitHub.**
@@ -273,14 +278,20 @@ annotations on the run page. By hand: `AWS_REGION=eu-north-1 scripts/coldstart-r
 
 **What it measured on 2026-12-09** (staging, 20-request burst of check (e) right after a deploy, median/max):
 
-| | Before (run 48265573355) |
-|---|---|
-| Lambda `Init Duration` (bundle load) | 2.08 / 2.12 s |
-| connect (TLS + auth to Atlas M0) | 0.74 / 0.76 s |
-| baseline marker read done at | **16.0 / 16.4 s** |
-| commands sent before the first answer | 210 (207 `create`, 1 `find`) |
-| Atlas primary | `EU_NORTH_1`, AWS — same Region as the Lambdas, round trip ~21 ms |
-| check (e) slowest answer | **19.2 s** (19.5 s on main b5ac179) |
+| | Before (run 48265573355) | After (run 48268519079) |
+|---|---|---|
+| Lambda `Init Duration` (bundle load) | 2.08 / 2.12 s | 2.12 / 2.15 s |
+| connect (TLS + auth to Atlas M0) | 0.74 / 0.76 s | 0.38 / 0.39 s |
+| baseline marker read done at | **16.0 / 16.4 s** | **0.40 / 0.42 s** |
+| first invocation `Duration` | 16.2 / 16.4 s | 0.42 / 0.51 s |
+| commands sent before the first answer | 210 (207 `create`, 1 `find`) | 1 (`find`) |
+| Atlas primary | `EU_NORTH_1`, AWS — same Region as the Lambdas | same |
+| check (a) first request after the deploy | 9.3 s | 3.1 s |
+| check (e) slowest of 20 answers | **19.2 s** (19.5 s on main b5ac179) — FAIL | **3.1 s** — PASS |
+
+What is left of a cold start is Lambda's ~2.1 s `Init Duration` (loading the 13 MB bundle at 1024 MB) plus ~0.4 s
+to connect; the ~0.5 s between that and what the browser sees is CloudFront and API Gateway. The `baseline` function
+now spends ~34 s per deploy creating the collections and indexes (208 models, 716 indexes), before the smoke checks.
 
 One cold container alone read the marker at 2.6 s. **Cause:** Mongoose's `autoCreate` and `autoIndex` — on connect,
 every process sends `createCollection` for each of the 207 models and then `createIndex` for each of the 716 schema
