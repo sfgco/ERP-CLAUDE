@@ -33,6 +33,9 @@ provider:
     NODE_ENV: production
     STAGE: ${self:provider.stage}
     MONGODB_URI: ${ssm:/eayni/${self:provider.stage}/mongodb-uri}
+    # Containers skip Mongoose's createCollection + createIndexes for every model on connect; the `baseline` function
+    # creates them once per deploy (docs/DEPLOY.md "Cold starts").
+    MONGO_INDEXES: deploy
     APP_SECRET: ${ssm:/eayni/${self:provider.stage}/app-secret}
     FILE_STORAGE: s3
     S3_BUCKET: ${self:service}-${self:provider.stage}-files

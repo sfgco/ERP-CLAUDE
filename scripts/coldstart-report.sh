@@ -16,17 +16,20 @@ GROUP="/aws/lambda/${SERVICE}-${STAGE}-api"
 OUT=$(mktemp)
 trap 'rm -f "$OUT"' EXIT
 
-# CloudWatch makes log events searchable a few seconds after they are written: read until two reads agree.
-prev=-1
-for _ in 1 2 3 4 5 6 7 8; do
+# CloudWatch makes a new log stream searchable up to ~a minute after it is written (2026-12-09: two reads 10 s apart
+# agreed on 7 of the burst's containers): read every 15 s, at least four times, until three reads agree.
+prev=-1; same=0; tries=0
+while [ "$tries" -lt 12 ]; do
+  tries=$((tries + 1))
   if ! aws logs filter-log-events --log-group-name "$GROUP" --start-time "$SINCE" \
     --filter-pattern '?"cold start" ?"Init Duration"' --query 'events[].[logStreamName,timestamp,message]' \
     --output json >"$OUT" 2>/dev/null; then
     echo "cold-start report: cannot read ${GROUP} (no AWS credentials or no such log group)"; exit 0
   fi
   n=$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1])) or []))' "$OUT")
-  [ "$n" = "$prev" ] && [ "$n" != 0 ] && break
-  prev=$n; sleep 10
+  if [ "$n" = "$prev" ]; then same=$((same + 1)); else same=0; fi
+  [ "$same" -ge 2 ] && [ "$tries" -ge 4 ] && break
+  prev=$n; sleep 15
 done
 
 python3 - "$OUT" "$DEPLOY_START" <<'PY'

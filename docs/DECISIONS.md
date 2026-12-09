@@ -65,6 +65,24 @@ Last updated: 2026-12-02 (Finance phase 1 plan approved — §29; Operations O1�
   departments of `DEPARTMENT_CODES`, so a department registered after the first bootstrap (legal, governance, …)
   appears on a deployed stage with the next deploy.
 
+**Status 2026-12-09 — staging (owner):**
+- **Lambda quota:** AWS approved the increase on 2026-12-09; the account's concurrent executions in `eu-north-1` are
+  now **1000** (were 10). Smoke check (e) therefore sends 20 parallel requests (`docs/DEPLOY.md` "Lambda concurrency").
+- **Free-tier guard:** the API function has a reserved concurrency of **50** (50 containers × 8 connections stay under
+  Atlas M0's 500; costs nothing — not provisioned concurrency). Above it the web client's GET retry applies.
+- **Cold starts, measured:** with the quota raised, (e) answered all 401 but the slowest took 19.2–19.5 s. The new
+  cold-start report showed the cause: Mongoose's autoCreate/autoIndex made every new container send `create` for its
+  207 models (then `createIndex` for 716 indexes) before its first query; under a 20-container burst on M0 the
+  baseline marker read finished at ~16 s. Not the cause: the Region (Atlas primary `EU_NORTH_1`, ~21 ms round trip),
+  connect (~0.7 s) or the bundle (~2.1 s Init Duration). **Changed:** deployed stages set `MONGO_INDEXES=deploy` —
+  containers connect without autoCreate/autoIndex and the post-deploy `baseline` function creates every collection
+  and index once per deploy; local dev and tests unchanged. No paid feature, no warmer. Numbers in `docs/DEPLOY.md`
+  "Cold starts".
+- **Found, not changed (HR's code):** the `PayrollRun` index `period_unique_live` uses `$ne` in a partial filter, which
+  MongoDB refuses, so the database has never enforced one live payroll run per period; autoIndex hid the error.
+- **CI:** the ~30-minute `check` job is split into `static` and four API test shards in parallel (~10 minutes);
+  `check` stays the one required status.
+
 ## 2. Login and identity [EP §3, HR §6]
 - **Username = work email.** The employee number is shown in the profile but is not a login identifier. [EP §3.2, EP §7]
 - **Email + password now.** SSO is not decided; the auth layer keeps an adapter seam so an SSO provider can be added without touching the rest.

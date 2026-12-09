@@ -33,6 +33,12 @@ const envSchema = z.object({
   /** `API_PORT` in the worktree's .env (PORT still wins when set by the shell or a host). */
   PORT: z.coerce.number().int().default(apiPort),
   MONGODB_URI: z.string().optional(),
+  /**
+   * Who creates the collections and indexes of the ~200 models (docs/DEPLOY.md "Cold starts"). `connect` (local dev,
+   * tests): Mongoose does it on every connect (autoCreate/autoIndex, ~900 commands per process). `deploy` (serverless.yml):
+   * Lambda containers skip it and the post-deploy `baseline` function creates them once per deploy.
+   */
+  MONGO_INDEXES: z.enum(['connect', 'deploy']).default('connect'),
   /** Local database name on the shared dev MongoDB when MONGODB_URI is empty — one per worktree (docs/WORKTREES.md). */
   DEV_DB_NAME: z.string().regex(/^[a-z0-9_]+$/).default('eayni'),
   /** Data directory of the shared dev MongoDB; defaults to the main checkout's apps/api/.data/mongo so every worktree shares one server. */
