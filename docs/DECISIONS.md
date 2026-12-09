@@ -65,6 +65,25 @@ Last updated: 2026-12-02 (Finance phase 1 plan approved — §29; Operations O1�
   departments of `DEPARTMENT_CODES`, so a department registered after the first bootstrap (legal, governance, …)
   appears on a deployed stage with the next deploy.
 
+**Status 2026-12-09 — staging (owner):**
+- **Lambda quota:** AWS approved the increase on 2026-12-09; the account's concurrent executions in `eu-north-1` are
+  now **1000** (were 10). Smoke check (e) therefore sends 20 parallel requests (`docs/DEPLOY.md` "Lambda concurrency").
+- **Free-tier guard:** the API function has a reserved concurrency of **50** (50 containers × 8 connections stay under
+  Atlas M0's 500; costs nothing — not provisioned concurrency). Above it the web client's GET retry applies.
+- **Cold starts, measured:** with the quota raised, (e) answered all 401 but the slowest took 19.2–19.5 s. The new
+  cold-start report showed the cause: Mongoose's autoCreate/autoIndex made every new container send `create` for its
+  207 models (then `createIndex` for 716 indexes) before its first query; under a 20-container burst on M0 the
+  baseline marker read finished at ~16 s. Not the cause: the Region (Atlas primary `EU_NORTH_1`, ~21 ms round trip),
+  connect (~0.7 s) or the bundle (~2.1 s Init Duration). **Changed:** deployed stages set `MONGO_INDEXES=deploy` —
+  containers connect without autoCreate/autoIndex and the post-deploy `baseline` function creates every collection
+  and index once per deploy; local dev and tests unchanged. No paid feature, no warmer. After (run 48268519079): the
+  marker read is done at 0.4 s, one command before the first answer, (e) slowest **3.1 s** (was 19.2 s) and passes.
+  Numbers in `docs/DEPLOY.md` "Cold starts".
+- **Found, not changed (HR's code):** the `PayrollRun` index `period_unique_live` uses `$ne` in a partial filter, which
+  MongoDB refuses, so the database has never enforced one live payroll run per period; autoIndex hid the error.
+- **CI:** the ~30-minute `check` job is split into `static` and four API test shards in parallel, cut by measured
+  duration (~10 minutes); `check` stays the one required status.
+
 ## 2. Login and identity [EP §3, HR §6]
 - **Username = work email.** The employee number is shown in the profile but is not a login identifier. [EP §3.2, EP §7]
 - **Email + password now.** SSO is not decided; the auth layer keeps an adapter seam so an SSO provider can be added without touching the rest.
@@ -1211,9 +1230,88 @@ The owner walked `legal-l4` (`docs/LEGAL.md`) in the browser on 2026-12-07, on `
 
 Merged into `main` fast-forward on 2026-12-08 after CI was green on `legal-l1` … `legal-l4`; the branches and the worktree `erp-1-legal` are kept. **Every answer Q5–Q30 stays «مؤقت حتى اعتماد المالك», and every owner value stays empty:** the representative's addresses Q14, the legal mailbox, the no-reply alert days Q20, the attachment size limit Q21. Nothing is mailed to a representative and nothing is alerted on an empty value. The email provider stays an open decision (CLAUDE.md «Open decisions»).
 
+## 34. Governance and Oversight — plan approval (2026-12-08)
+
+The owner added a new department, **«الحوكمة والرقابة»** (code `governance`, chapter `# GOV — الحوكمة والرقابة` of `docs/SPECS.md`, from the owner's PDF «متطلبات قسم الحوكمة والرقابة – منصة ERB», `docs/specs/originals/governance.pdf`; the section numbers §1–§4 are ours, the PDF has none), in the prompt of 2026-12-08 (`docs/prompts/governance.md`). The department already existed in the org chart of Legal's demo seed (DECISIONS §33 b: bassam manages it, ziad works in it); it keeps its code and people and its Arabic name becomes «الحوكمة والرقابة». It became an official department code on `infra-governance` (`DEPARTMENT_CODES`, `scripts/wt.mjs`: branch prefix `gov-`, API 5400, web 5310, database `eayni_governance`). He answered three questions himself — **a)–c) below are his decisions**; every other answer of the plan (`docs/GOV_PLAN.md` §16, Q1–Q27) is taken as recommended and stays **«مؤقت حتى اعتماد المالك»**.
+
+**The owner's decisions (2026-12-07; a revised 2026-12-08):**
+
+| | Decision |
+|---|---|
+| a | **One target store for the whole association, the only source of targets.** Governance distributes targets by department, operating or collection site, material, service and project per the operating plan. Business Development (a later department with its own spec) creates and edits the same records — one record, never two copies. A department manager may change his own department's target, with a reason. Every change by anyone is a new version with reason, editor and time; Governance and Business Development are notified and see it. The store carries Business Development's fields from the start so it takes over without a migration: year, region (operating or collection site), responsible department, classification (material, service or project, and which one), minimum target, maximum target, period (monthly, quarterly, yearly), actual (read from the approved figures of the owning module, e.g. Finance's approved revenue — never typed), achievement % and gap (computed), «الإجراءات التطويرية» (free text). The KPI targets each module already lets its manager set (Sales, Customer Service, Operations, Finance, Procurement, IT, Marketing, Sustainability, HR) become these same records, taken over and never copied. |
+| b | **Confidentiality.** Governance reads every department's records, reports and dashboards, read-only, and never edits another department's record. It does **not** see the personal data of customers and employees (phone, national ID, address, personal email, bank data, personal documents: masked or left out), and does **not** see other departments' legal requests — only its own, per DECISIONS §33 d. |
+| c | **«المناطق»** in [GOV §1.4] are the operating and collection sites already in the system. |
+
+**Plan answers (Q1–Q27) — «مؤقت حتى اعتماد المالك»:**
+
+| Q | Decision («مؤقت حتى اعتماد المالك») |
+|---|---|
+| Q1 | Every member of Governance sends tasks, notices and oversight notes (§2 gives the rights to «قسم الحوكمة»). |
+| Q2 | Any member of Governance approves a reply («اعتماد الإنجاز»), never his own; the approver is recorded. |
+| Q3 | One task, one number `GTK-…`, one or more responsible employees, one reply each; «مكتملة» when every reply is approved. |
+| Q4 | The responsible employees belong to the chosen «الإدارة» (the list is filtered by it); a task for two departments is two tasks. |
+| Q5 | «حالة المهمة» is computed: «جديدة» until someone starts, «قيد التنفيذ» once someone starts or replies, «مكتملة» when every reply is approved, «متأخرة» when not complete and the due date has ended (Riyadh). |
+| Q6 | «رد الموظف — إرفاق الرد وإثبات الإنجاز»: a text and at least one proof file. |
+| Q7 | Governance may return a reply for completion with a reason; the employee replies again; both stay in the history. |
+| Q8 | «(يومين عمل)»: one reminder when the due date is two working days away or less (Fri–Sat and the holidays skipped); one overdue alert to the responsible, the sender and the Governance manager; repeated only when the owner sets `gov.overdueRepeatBusinessDays` (empty). |
+| Q9 | A task shows in the responsible's «مهامي» through a work source — never copied into core tasks. |
+| Q10 | Notice recipients: one or more employees, one or more departments, or every active account. |
+| Q11 | «حالة القراءة» and «تاريخ ووقت القراءة» are the recipient's notification `readAt`; opening the notice marks it; «تحديد الكل كمقروء» counts as read. |
+| Q12 | A «تعميم» to a department or to everyone is published at once in News under «الحوكمة والرقابة», linked, without a second notification; to named employees it stays a notice. |
+| Q13 | A sent notice is never edited; a new one is sent. |
+| Q14 | Oversight-note fields (the spec names none): number `GON-…`, department, kind (مخالفة / ملاحظة إدارية — §2's wording), title, description, employee concerned (optional), attachments, state (مفتوحة / مغلقة); corrective actions with responsible, required action and deadline. |
+| Q15 | Corrective actions are reminded like tasks: two working days before the deadline and one overdue alert (responsible, his department manager, the note's author). |
+| Q16 | The one target store lives in the platform core (`core/targets`), written by Governance, Business Development and the modules through one service; no module owns another's targets. |
+| Q17 | Achievement with a minimum and a maximum: higher-is-better actual ÷ minimum, gap = minimum − actual, «دون المستهدف» below the minimum, «محقق» between, «متجاوز» above the maximum; lower-is-better the other way round. |
+| Q18 | An actual with no source at that detail reads «لا يوجد مصدر للفعلي بهذا التفصيل»; it is never typed. |
+| Q19 | Low-performance alert at period end below the minimum; during the period only with the owner's pace threshold (empty). |
+| Q20 | Late-work alert to Governance once per newly late item, daily. |
+| Q21 | The executive reads Governance's dashboards, registers and targets and writes nothing. |
+| Q22 | Salaries are not in the owner's exclusion list: shown in the HR reports read through the hub and flagged for the owner's eye. |
+| Q23 | Free-text columns of customer conversations and communication logs are left out of the hub (they carry personal data); other free text is shown as written. |
+| Q24 | HR's employee goals stay in HR (appraisal goals, not department targets). |
+| Q25 | The modules' SLA settings stay their settings (service times, not KPI targets). |
+| Q26 | Numbers: `GTK` tasks, `GNT` notices, `GON` oversight notes, `TGT` targets. |
+| Q27 | The Governance settings are edited by the Governance manager from «إعدادات الحوكمة والرقابة» only; the admin settings page refuses the group. |
+
+**Owner values — empty until the owner gives them** (nothing is flagged or alerted on an empty rule): the target values themselves; the low-performance pace threshold `gov.lowPerformancePaceBp` (Q19); the overdue repetition `gov.overdueRepeatBusinessDays` (Q8). **The one value the owner gave:** the reminder lead time, two working days (`gov.reminderBusinessDays = 2`, [GOV §1.9]).
+
+
+**The owner's answers on the self-check report (2026-12-09) — owner decisions, not provisional:**
+
+1. **Bounds never cross.** Every edit of a target — Governance's, a department manager's (answer a) or a module's own target screen — refuses a minimum above the maximum with an Arabic message. The store guards it on every write (`core/targets/service.ts`, `crossedBounds()`); a module, which writes one bound and keeps the one Governance set, is told «المستهدف أعلى من الحد الأقصى الذي حددته الحوكمة والرقابة …» or «… أقل من الحد الأدنى …»; a withdrawal keeps the values as they are. A minimum equal to the maximum is allowed. Tests: `gov-g6.test.ts` «no edit crosses the bounds…» (all six modules, Governance and the manager).
+2. **Governance follows the architecture rule now** (CLAUDE.md «Architecture»: no cross-module model imports). Every read of another department's data by Governance — the dashboards, the compliance board, the hub, the late-work alert, the actuals and the takeover of the modules' old targets — goes through read functions the owning module exports: `reads.ts` in HR, tickets, Operations, Customer Service, Procurement, IT, Marketing and Finance (Finance decides what a reader outside it sees: the executive's view); `legacyTargets.ts` in Sales, Customer Service, Procurement, IT, Marketing and Sustainability for the takeover; and the existing service functions (`salesCellActual()`, `marketingCellActual()`, `campaignNames()`, `metricNames()`, the modules' `kpiActuals()` / `kpiCards()`, `publishCircular()`). Business Development reuses this hub on the same terms. `gov-reads.test.ts` fails if a Governance file or `core/targets` imports another module's model again.
+3. **Older modules that still read another module's collections directly** — listed here, not changed now; they get their own infra task later (scan of `apps/api/src/modules`, static imports of another module's `model`, `*.model` or `*.queries`, tests aside, on 2026-12-09):
+
+| Module | File | Reads |
+|---|---|---|
+| HR | `hr/dashboard.routes.ts` | `tickets/model` |
+| IT | `it/infra.service.ts` | `cs/model`, `tickets/model` |
+| IT | `it/assets.service.ts` | `tickets/model` |
+| Sales | `sales/reports.ts` | `crm/model` (the shared CRM module) |
+| Employee tickets | `tickets/service.ts` | `hr/model` |
+
+
+### Governance g1–g6 — approved by the owner on 2026-12-09 (after the walk)
+The owner walked `gov-g6` (`docs/GOV.md`) in the browser on 2026-12-09, on `erp-1-governance`'s servers (API 5400, web 5310) with the sample logins; every flow passed — tasks, notices and circulars with their read state, oversight notes and corrective actions, targets with the bound check, the refusals, both dashboards and the confidentiality rules. Six points were fixed on `gov-g6` (`87291fb`; point 7 was found on the way), the approval added point 8 (`c147d61`), and the owner approved the merge on 2026-12-09:
+
+1. **«الاطلاع على الموظفين» shows HR's job title.** HR's `staffDirectory()` (`hr/reads.ts`) returns the position's `titleAr` — the title HR's screens and its «الموظفون» report show; the view read a field positions do not have, hence «—».
+2. **The hub's reports speak the departments' Arabic.** Preview, Excel and PDF show the labels the owning screens use instead of codes (`male`, `full_time`, `active`, `closed`, `booked`, `cs_transfer`…): fixed lists from `@eayni/shared` (two added there from the web locale: `GENDER_AR`, `REPORT_STATE_AR`), lists a department edits (recruitment channels and rejection reasons, report types) from its current setting (`governance/hubLabels.ts`). Governance's own «المستهدفات ونسب الإنجاز والفجوات» shows riyals and percent with the unit in Arabic (`TARGET_UNIT_AR`). The seed test runs every report as a Governance member over the full sample set and fails on a raw code.
+   - **Left for the later infra task, unchanged:** the departments' own Excel exports still write these codes outside the hub — HR «الموظفون», «العروض الوظيفية», «المتقدمون للوظائف», «تقارير الموظفين», «الوثائق القريبة من الانتهاء»; Operations «تقرير الأوزان», «المركبات», «الطلبات» (a request whose source has no Arabic state).
+3. **An empty required day says «… مطلوب»** (`govDay`): «تاريخ التسليم مطلوب», «موعد المعالجة مطلوب»; a day typed in another shape still says «… بصيغة سنة-شهر-يوم» — one message per field.
+4. **A field's message goes as soon as the field is fixed**, and the banner with it (point 8) — Legal's rule (§33 point 6) on every Governance form (`useGovRefusal`: the task, the reply with its proof, the return, the notice, the note, the corrective action and its reply, the target and its change; a one-field card or a report's period clears on edit).
+5. **«أُخفي … حقل» agrees with its number** — i18next's Arabic plural forms: حقل واحد، حقلان، ٣–١٠ حقول، ١١–٩٩ حقلاً، ١٠٠ حقل.
+6. **An oversight note never closes by itself** (owner's decision, 2026-12-09): once every corrective action is closed, Governance closes the note by hand («إغلاق الملاحظة», an optional closing note). The code already did; `docs/GOV.md` step 10, `GOV_PLAN.md` and `GOV_COVERAGE.md` said otherwise and are corrected; `gov-g3.test.ts` holds the note open after its last action closes.
+7. **Finance's reports in the hub are read as the executive reads them** — «مؤقت حتى اعتماد المالك», following the dashboard's «الأداء المالي» (Q20). Finance scoped them by the caller: a Governance member was refused and the Governance manager saw his own department only (0 rows). The core export's query now carries `reader: 'oversight'` from the hub only; Finance decides what that reader sees — every department, payroll files aside, as the executive (`finance/reports.ts`, `revenueReports.ts`). The export route never sets it: Governance still has no Finance export of its own.
+8. **The top banner follows the fields** (the owner's approval, point 1): it keeps its message while the field it names is still wrong, moves to the next field still wrong once that one is fixed, and goes when none is left; a refusal that names no field goes with the first edit (`bannerAfter` in `pages/governance/_form.ts`, used by `useGovRefusal`). «عنوان المهمة مطلوب» no longer stays after the title is typed.
+
+Tested in `gov-walk2.test.ts` (API and web), `gov-g3.test.ts` and the seed test's sweep of every hub report over the sample set. Before the merge `origin/main` (`2ec5a48` — the cold-start fix, the sharded CI, reserved concurrency) was merged into `gov-g6` (`a1085a6`): Governance's roles join `baselineDefinitions()`, the one-time takeover of the six modules' target rows runs at the end of `applyBaseline()`, and `BASELINE_LOGIC_VERSION` is 2 so a deployed stage applies the baseline once more.
+
+Merged into `main` fast-forward on 2026-12-09 after CI was green on `gov-g6`; the branches `gov-g1` … `gov-g6` and the worktree `erp-1-governance` are kept. **Every answer Q1–Q27 stays «مؤقت حتى اعتماد المالك»**, and so does the Finance reader of point 7; the owner's decisions a–c, the answers on the self-check report and the walk's decisions (notes closed by hand — point 6) are the owner's. **Every owner value stays empty** except the reminder lead time (two working days): the target values themselves, the low-performance pace threshold `gov.lowPerformancePaceBp` (Q19), the overdue repetition `gov.overdueRepeatBusinessDays` (Q8). Nothing is flagged or alerted on an empty value.
+
 ## 35. Business Development — plan approval (2026-12-09)
 
-> Numbered 35 because §34 is Governance and Oversight's plan approval, on `gov-g1` … `gov-g5` and not yet in `main`; Governance merges first (answer d below), so the numbers line up after `pnpm wt:sync bd`.
+> Written on `bd-b1` while Governance (§34) was still on its branches, and numbered 35 so that it follows §34 once Governance merged first (answer d below); `bd-b1` brought `main` in with `pnpm wt:sync bd` on 2026-12-09.
 
 The owner added a new department, **«تطوير الأعمال»** (code `business_development`, chapter `# BD — تطوير الأعمال` of `docs/SPECS.md`, from the owner's PDF «متطلبات قسم تطوير الأعمال – منصة ERB», `docs/specs/originals/business-development.pdf`; the section numbers §1–§6 are ours, the PDF has none, and §1.7 is its menu drawn as twelve tiles), in the prompt of 2026-12-09 (`docs/prompts/business-development.md`). The department already exists in Legal's demo seed as one of Legal's sending departments (DECISIONS §33 b); it keeps its code and its member and is never created twice. It was registered as a worktree on `infra-bd` (`scripts/wt.mjs`: code `bd`, branch prefix `bd-`, API 5500, web 5320, database `eayni_bd`); it becomes an official department code (`DEPARTMENT_CODES`) in its first build slice, b1. The owner approved the plan's recommendations in advance: **a)–f) below are his decisions (2026-12-08)**; every other answer of the plan (`docs/BD_PLAN.md` §19, Q1–Q38) is taken as recommended and stays **«مؤقت حتى اعتماد المالك»**. Nothing is built until Governance is merged.
 

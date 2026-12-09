@@ -9,7 +9,9 @@ import { csDepartmentId, wide } from './access';
 import { loadClock, workingMinutesBetween } from './clock';
 import { conversationFilter } from './conversations.service';
 import { inactiveFilter } from './inactivity.service';
-import { CsConversation, CsInactivity, CsTarget, CsTransfer } from './model';
+import { CsConversation, CsInactivity, CsTransfer } from './model';
+import { withTransaction } from '../../db';
+import { currentModuleValue, kpiCell, kpiTargetRows, moduleTarget, moduleValue, setModuleTarget } from '../../core/targets/modules';
 import { transferFilter } from './transfers.service';
 
 /**
@@ -55,8 +57,9 @@ export async function kpiActuals(period: string): Promise<Record<CsKpiCode, { ac
   };
 }
 
+/** The current target of a KPI for a month, read from the one target store [GOV §1.4; answer a]. */
 export async function currentTarget(kpiCode: string, period: string): Promise<Num> {
-  return (await CsTarget.findOne({ kpiCode, period }).sort({ version: -1 }).select('value').lean())?.value ?? null;
+  return currentModuleValue(kpiCell('cs', kpiCode, period));
 }
 export async function kpiCards(req: AuthedRequest, period = riyadhPeriod()) {
   if (!(await wide(req, 'cs.kpi', 'view'))) throw forbidden('مؤشرات خدمة العملاء');
@@ -75,19 +78,23 @@ export async function kpiCards(req: AuthedRequest, period = riyadhPeriod()) {
   };
 }
 
+/** A new version of a month's KPI target in the one target store [CS §6.11; GOV §1.4; answer a]. */
 export async function setTarget(req: AuthedRequest, input: SetCsTargetInput) {
   if (!(await wide(req, 'cs.kpi', 'edit'))) throw forbidden('مستهدفات المؤشرات لمدير خدمة العملاء');
-  const last = await CsTarget.findOne({ kpiCode: input.kpiCode, period: input.period }).sort({ version: -1 }).lean();
-  if (last && last.value === input.value) throw badRequest('القيمة مطابقة للمستهدف الحالي');
+  const cell = kpiCell('cs', input.kpiCode, input.period);
+  const last = await moduleTarget(cell);
+  const lastValue = last ? moduleValue(last) : null;
+  if (last && lastValue === input.value) throw badRequest('القيمة مطابقة للمستهدف الحالي');
   if (last && !input.reason?.trim()) throw badRequest('اكتب سبب تعديل المستهدف', [{ path: 'reason', message: 'سبب التعديل مطلوب' }]);
-  const [doc] = await CsTarget.create([{ kpiCode: input.kpiCode, period: input.period, value: input.value, version: (last?.version ?? 0) + 1, previousValue: last?.value, reason: input.reason?.trim() || undefined, byUserId: req.auth.user._id, byName: req.auth.user.displayNameAr }]);
-  await recordAudit(actorFrom(req), { action: last ? 'update' : 'create', resource: 'cs.kpi', resourceId: String(doc._id), before: last ? { value: last.value } : undefined, after: { kpiCode: input.kpiCode, period: input.period, value: input.value, version: doc.version } });
-  return { _id: String(doc._id), version: doc.version };
+  return withTransaction(async (session) => {
+    const { version: v } = await setModuleTarget(cell, input.value, { userId: String(req.auth.user._id), name: req.auth.user.displayNameAr }, input.reason?.trim() ?? '', { expectedVersion: last?.version ?? null, session });
+    await recordAudit(actorFrom(req), { action: last ? 'update' : 'create', resource: 'cs.kpi', resourceId: v._id, before: last ? { value: lastValue } : undefined, after: { kpiCode: input.kpiCode, period: input.period, value: input.value, version: v.version } }, session);
+    return { _id: v._id, version: v.version };
+  });
 }
 export async function listTargets(req: AuthedRequest, kpiCode?: string) {
   if (!(await wide(req, 'cs.kpi', 'view'))) throw forbidden();
-  const rows = await CsTarget.find(kpiCode ? { kpiCode } : {}).sort({ period: -1, kpiCode: 1, version: -1 }).limit(500).lean();
-  return { items: rows.map((r) => ({ _id: String(r._id), kpiCode: r.kpiCode, period: r.period, value: r.value, version: r.version, previousValue: r.previousValue ?? null, reason: r.reason ?? '', byName: r.byName ?? '', at: r.at })) };
+  return { items: await kpiTargetRows('cs', kpiCode) };
 }
 
 /** «لوحة التحكم» — the twelve rows of CS §6.10; each card opens the list it counts. */

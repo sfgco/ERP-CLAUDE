@@ -70,10 +70,12 @@ import {
 } from './modules/procurement';
 import { IT_EXECUTIVE_GRANTS, IT_ROLES, IT_STAFF_GRANTS, registerItModule } from './modules/it';
 import { LEGAL_ROLES, registerLegalModule } from './modules/legal';
+import { GOV_EXECUTIVE_GRANTS, GOV_ROLES, registerGovernanceModule } from './modules/governance';
 import { runPrepReminders } from './core/calendar/jobs';
 import { canAccessEvent } from './core/calendar/service';
 import { registerRecordResolver } from './core/records/resolvers';
 import { CalendarEvent } from './core/calendar/model';
+import { takeOverModuleTargets } from './core/targets/takeover';
 
 let jobsRegistered = false;
 /**
@@ -117,6 +119,7 @@ export function registerModules(): void {
   registerProcurementModule();
   registerItModule();
   registerLegalModule();
+  registerGovernanceModule();
   // KPI registry (CLAUDE.md "KPI framework"): the codes an HR goal may point at [HR §3.7 «ربط الأهداف بمؤشرات أداء القسم»].
   registerKpiDefinitions([
     ...SALES_KPI_CODES.map((code) => ({ code, nameAr: SALES_KPI_AR[code], unit: code === 'sales.revenue' ? ('halalas' as const) : code === 'sales.tons_sold' ? ('kg' as const) : code === 'sales.avg_collection_days' ? ('days' as const) : ('bp' as const), direction: code === 'sales.avg_collection_days' ? ('lower' as const) : ('higher' as const), module: 'sales' })),
@@ -153,7 +156,7 @@ export const registerCoreJobs = registerModules;
  * Bump when an ensure* function below changes what it writes for the same definitions (the marker then differs and
  * one container applies the baseline again after the deploy).
  */
-const BASELINE_LOGIC_VERSION = 1;
+const BASELINE_LOGIC_VERSION = 2; // 2: Governance's takeover of the modules' target rows (g6)
 
 /**
  * Everything the baseline writes, as data. Its hash is the marker kept in the database (core/baseline): a deploy whose
@@ -166,7 +169,7 @@ export function baselineDefinitions() {
       ? { ...r, grants: [...r.grants, ...FINANCE_INVOICE_GRANTS, ...HR_FINANCE_GRANTS(r.code), ...FINANCE_GRANTS(r.code)] }
       : // «الإدارة العليا: الاطلاع على الخطط والتقارير ومؤشرات الأداء واعتماد الخطط» [MKT §14].
         r.code === 'executive'
-        ? { ...r, grants: [...r.grants, ...MARKETING_EXECUTIVE_GRANTS, ...SUSTAINABILITY_EXECUTIVE_GRANTS, ...CS_EXECUTIVE_GRANTS, ...OPS_EXECUTIVE_GRANTS, ...FINANCE_EXECUTIVE_GRANTS, ...PROCUREMENT_EXECUTIVE_GRANTS, ...IT_EXECUTIVE_GRANTS] }
+        ? { ...r, grants: [...r.grants, ...MARKETING_EXECUTIVE_GRANTS, ...SUSTAINABILITY_EXECUTIVE_GRANTS, ...CS_EXECUTIVE_GRANTS, ...OPS_EXECUTIVE_GRANTS, ...FINANCE_EXECUTIVE_GRANTS, ...PROCUREMENT_EXECUTIVE_GRANTS, ...IT_EXECUTIVE_GRANTS, ...GOV_EXECUTIVE_GRANTS] }
         : // «مدير القسم: رفع الفواتير والمطالبات ومتابعة طلبات قسمه» [FIN §12].
           r.code === 'department_manager'
           ? // «الأقسام: رفع طلب الشراء ومتابعة حالته» [PRC §9].
@@ -178,7 +181,7 @@ export function baselineDefinitions() {
   );
   return {
     logicVersion: BASELINE_LOGIC_VERSION,
-    roles: [...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES, ...SUSTAINABILITY_ROLES, ...CS_ROLES, ...OPS_ROLES, ...PROCUREMENT_ROLES, ...IT_ROLES, ...LEGAL_ROLES],
+    roles: [...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES, ...SUSTAINABILITY_ROLES, ...CS_ROLES, ...OPS_ROLES, ...PROCUREMENT_ROLES, ...IT_ROLES, ...LEGAL_ROLES, ...GOV_ROLES],
     workflows: [...DEFAULT_WORKFLOWS, ...SALES_WORKFLOWS, ...HR_WORKFLOWS, ...MARKETING_WORKFLOWS, ...SUSTAINABILITY_WORKFLOWS, ...CS_WORKFLOWS, ...FINANCE_WORKFLOWS, ...PROCUREMENT_WORKFLOWS],
     // The official departments (DECISIONS §3): a department added to DEPARTMENT_CODES after the first bootstrap
     // (legal, governance, …) changes the hash, so it appears on a deployed stage with the next deploy.
@@ -224,6 +227,8 @@ export async function applyBaseline(): Promise<{ departmentsCreated: number }> {
   await ensureMarketingMetrics(); // the fields of MKT §12.1 and the KPIs of MKT §4
   await ensureDefaultTags('sales', DEFAULT_SALES_TAGS); // [SAL §10.4]
   await backfillIdentityHashes();
+  // g6 [GOV §1.4; answer a]: the six modules' own target rows are carried into the one target store, once (idempotent).
+  await takeOverModuleTargets();
   return { departmentsCreated };
 }
 

@@ -23,6 +23,12 @@ export interface ExportResource {
     authz: Authz;
     userId: string;
     limit: number;
+    /**
+     * Set when a read-only oversight department (Governance's hub — GOV §2; later Business Development) runs the report
+     * for the whole organisation. The owning module decides what that reader sees; a module that scopes rows by the
+     * caller's own roles reads it as its outside-reader view (Finance: as the executive). The export route never sets it.
+     */
+    reader?: 'oversight';
   }) => Promise<Record<string, unknown>[]>;
 }
 

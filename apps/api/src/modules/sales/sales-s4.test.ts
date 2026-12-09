@@ -9,7 +9,7 @@ import { DiscussionEntry } from '../../core/discussions/model';
 import { apiOf, setup, soldAndInvoiced, upload } from '../../test/salesFixtures';
 import { CommunicationLog, Customer } from '../crm/model';
 import { registerCrmSubscribers } from '../crm/events';
-import { SalesTargetVersion } from './management.model';
+import { Target, TargetVersion } from '../../core/targets/model';
 
 const app = () => testApp();
 
@@ -98,7 +98,10 @@ describe('Sales S4 — targets, KPIs, dashboard, library, discussions, calendar 
       .send({ reason: 'انتقلت إلى مهمة أخرى' });
     expect(w.status).toBe(201);
     expect(w.body).toMatchObject({ version: 3, withdrawn: true });
-    expect(await SalesTargetVersion.countDocuments({ userId: u.reem._id })).toBe(3);
+    // One record in the one target store [GOV §1.4; answer a]: the cell of reem's target has three versions.
+    const reemTargets = await Target.find({ 'scope.userId': u.reem._id }).select('_id').lean();
+    expect(reemTargets).toHaveLength(1);
+    expect(await TargetVersion.countDocuments({ targetId: reemTargets[0]._id })).toBe(3);
     const after = await request(app())
       .get(`/api/v1/sales/management/targets?period=${period}`)
       .set(auth(t.mgr));

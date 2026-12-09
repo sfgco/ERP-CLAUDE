@@ -7,7 +7,8 @@ import { kpiStatus, periodDays, riyadhPeriod } from '../../core/kpi/service';
 import { sentPurchaseInvoiceTotals } from '../finance/share';
 import { prcReach } from './access';
 import { caseFilter, lateOrderKeys, syncCases } from './cases.service';
-import { PrcTarget } from './kpi.model';
+import { withTransaction } from '../../db';
+import { currentModuleValue, kpiCell, kpiTargetRows, moduleTarget, moduleValue, setModuleTarget } from '../../core/targets/modules';
 import { PrcCase, PrcRequest } from './model';
 import { PrcOrder, PrcReceipt } from './orders.model';
 import { requestListFilter } from './requests.service';
@@ -186,8 +187,9 @@ export async function kpiActuals(period: string): Promise<Record<PrcKpiCode, { a
   };
 }
 
+/** The current target of a KPI for a month, read from the one target store [GOV §1.4; answer a]. */
 export async function currentTarget(kpiCode: string, period: string): Promise<Num> {
-  return (await PrcTarget.findOne({ kpiCode, period }).sort({ version: -1 }).select('value').lean())?.value ?? null;
+  return currentModuleValue(kpiCell('procurement', kpiCode, period));
 }
 
 export async function kpiCards(req: AuthedRequest, period = riyadhPeriod()) {
@@ -206,20 +208,24 @@ export async function kpiCards(req: AuthedRequest, period = riyadhPeriod()) {
   };
 }
 
+/** A new version of a month's KPI target in the one target store [PRC §8; GOV §1.4; answer a]. */
 export async function setTarget(req: AuthedRequest, input: SetPrcTargetInput) {
   const r = await prcReach(req);
   if (!r.manager) throw forbidden('مستهدفات مؤشرات المشتريات لمدير المشتريات');
   if ((PRC_KPIS.find((k) => k.code === input.kpiCode)?.unit === 'percent') && input.value > 100) throw badRequest('النسبة لا تتجاوز 100', [{ path: 'value', message: 'النسبة لا تتجاوز 100' }]);
-  const last = await PrcTarget.findOne({ kpiCode: input.kpiCode, period: input.period }).sort({ version: -1 }).lean();
-  if (last && last.value === input.value) throw badRequest('القيمة مطابقة للمستهدف الحالي', [{ path: 'value', message: 'القيمة مطابقة للمستهدف الحالي' }]);
+  const cell = kpiCell('procurement', input.kpiCode, input.period);
+  const last = await moduleTarget(cell);
+  const lastValue = last ? moduleValue(last) : null;
+  if (last && lastValue === input.value) throw badRequest('القيمة مطابقة للمستهدف الحالي', [{ path: 'value', message: 'القيمة مطابقة للمستهدف الحالي' }]);
   if (last && !input.reason?.trim()) throw badRequest('اكتب سبب تعديل المستهدف', [{ path: 'reason', message: 'سبب التعديل مطلوب' }]);
-  const [doc] = await PrcTarget.create([{ kpiCode: input.kpiCode, period: input.period, value: input.value, version: (last?.version ?? 0) + 1, previousValue: last?.value, reason: input.reason?.trim() || undefined, byUserId: req.auth.user._id, byName: req.auth.user.displayNameAr }]);
-  await recordAudit(actorFrom(req), { action: last ? 'update' : 'create', resource: 'procurement.kpi', resourceId: String(doc._id), before: last ? { value: last.value } : undefined, after: { kpiCode: input.kpiCode, period: input.period, value: input.value, version: doc.version } });
-  return { _id: String(doc._id), version: doc.version };
+  return withTransaction(async (session) => {
+    const { version: v } = await setModuleTarget(cell, input.value, { userId: String(req.auth.user._id), name: req.auth.user.displayNameAr }, input.reason?.trim() ?? '', { expectedVersion: last?.version ?? null, session });
+    await recordAudit(actorFrom(req), { action: last ? 'update' : 'create', resource: 'procurement.kpi', resourceId: v._id, before: last ? { value: lastValue } : undefined, after: { kpiCode: input.kpiCode, period: input.period, value: input.value, version: v.version } }, session);
+    return { _id: v._id, version: v.version };
+  });
 }
 
 export async function listTargets(req: AuthedRequest) {
   await assertKpiReader(req);
-  const rows = await PrcTarget.find({}).sort({ period: -1, kpiCode: 1, version: -1 }).limit(500).lean();
-  return { items: rows.map((t) => ({ _id: String(t._id), kpiCode: t.kpiCode, period: t.period, value: t.value, version: t.version, previousValue: t.previousValue ?? null, reason: t.reason ?? '', byName: t.byName ?? '', at: t.at })) };
+  return { items: await kpiTargetRows('procurement') };
 }

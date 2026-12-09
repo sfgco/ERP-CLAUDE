@@ -1,4 +1,4 @@
-import { Types, type FilterQuery } from 'mongoose';
+import { Types, type ClientSession, type FilterQuery } from 'mongoose';
 import {
   OPEN_OPPORTUNITY_STAGES,
   OPEN_TASK_STATUSES,
@@ -8,7 +8,7 @@ import {
   type SalesKpiQuery,
   type SetSalesTargetInput,
 } from '@eayni/shared';
-import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
+import { AppError, badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type Authz, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
 import { notify } from '../../core/notifications/service';
@@ -50,7 +50,22 @@ import { Quote } from './quotes.model';
 import { MarketPrice, PriceItem } from './pricing.model';
 import { opportunityListFilter } from './service';
 import { quoteListFilter } from './quotes.service';
-import { SalesLibraryDoc, SalesTargetVersion } from './management.model';
+import { SalesLibraryDoc } from './management.model';
+import type { TargetDoc } from '../../core/targets/model';
+import {
+  SALES_MEASURES,
+  currentModuleValue,
+  moduleHistories,
+  moduleTarget,
+  moduleTargets,
+  moduleValue,
+  moduleVersionById,
+  salesCell,
+  salesFieldsOf,
+  setModuleTarget,
+  withdrawModuleTarget,
+  type ModuleVersion,
+} from '../../core/targets/modules';
 
 /**
  * Sales S4 — management and follow-up [SAL §17 المرحلة الرابعة]: monthly targets with versions (§11.1), the five KPIs and
@@ -83,24 +98,8 @@ function lineKg(l: { unit?: string | null; quantity?: number | null }): number {
 }
 
 // ------------------------------------------------------------------------------------------------
-// Targets [SAL §11.1]
+// Targets [SAL §11.1] — kept in the one target store [GOV §1.4; answer a; DECISIONS §34 Q16]
 // ------------------------------------------------------------------------------------------------
-const targetKey = (t: {
-  period: string;
-  scope: string;
-  userId?: string | null;
-  dimension?: string | null;
-  dimensionKey?: string | null;
-  metric?: string | null;
-}) =>
-  [
-    t.period,
-    t.scope,
-    t.userId ?? '-',
-    t.dimension ?? 'none',
-    t.dimensionKey ?? '-',
-    t.metric ?? 'revenue',
-  ].join('|');
 
 async function targetEditPermission(req: AuthedRequest): Promise<{ eff: Eff; salesDept: string }> {
   const eff = await permissionOn(req, 'sales.targets', 'edit');
@@ -111,31 +110,51 @@ async function targetEditPermission(req: AuthedRequest): Promise<{ eff: Eff; sal
   return { eff, salesDept };
 }
 
+type SalesFields = NonNullable<ReturnType<typeof salesFieldsOf>>;
+/** One version as Sales has always shown it (the store's version id is the row's `_id`). */
+function salesRow(t: TargetDoc, f: SalesFields, v: ModuleVersion) {
+  return {
+    _id: v._id,
+    key: f.key,
+    period: f.period,
+    scope: f.scope,
+    userId: f.userId,
+    departmentId: t.departmentId ? String(t.departmentId) : undefined,
+    dimension: f.dimension,
+    dimensionKey: f.dimensionKey,
+    metric: f.metric,
+    /** Halalas (revenue) or kilograms (quantity). */
+    value: v.value as number,
+    previousValue: v.previousValue,
+    version: v.version,
+    withdrawn: v.withdrawn,
+    reason: v.reason || undefined,
+    byUserId: v.byUserId,
+    byName: v.byName,
+    at: v.at,
+  };
+}
+type SalesTargetRow = ReturnType<typeof salesRow>;
+
 /** Set or change a monthly target: always a NEW version; a change needs a reason [SAL §11.1]. */
 export async function setTarget(req: AuthedRequest, input: SetSalesTargetInput) {
-  const { eff, salesDept } = await targetEditPermission(req);
+  const { eff } = await targetEditPermission(req);
   if (input.scope === 'user') await assertSalesTarget(authzOf('sales.targets', 'edit', eff), input.userId!);
-  const key = targetKey(input);
-  const last = await SalesTargetVersion.findOne({ key }).sort({ version: -1 }).lean();
+  const material =
+    input.dimension === 'material' && input.dimensionKey
+      ? (await PriceItem.findById(input.dimensionKey).select('nameAr').lean())?.nameAr
+      : undefined;
+  const cell = salesCell(input, material);
+  const last = await moduleTarget(cell);
   if (last && !input.reason?.trim())
     throw badRequest('سبب التعديل مطلوب', [{ path: 'reason', message: 'اذكر سبب تعديل المستهدف' }]);
-  if (last && !last.withdrawn && last.value === input.value) throw badRequest('القيمة لم تتغير');
-  const doc = await createVersion({
-    key,
-    period: input.period,
-    scope: input.scope,
-    userId: input.userId,
-    departmentId: salesDept,
-    dimension: input.dimension,
-    dimensionKey: input.dimensionKey,
-    metric: input.metric,
-    value: input.value,
-    previousValue: last && !last.withdrawn ? last.value : null,
-    version: (last?.version ?? 0) + 1,
-    withdrawn: false,
-    reason: input.reason?.trim(),
-    req,
-  });
+  if (last && !last.withdrawn && moduleValue(last) === input.value) throw badRequest('القيمة لم تتغير');
+  const doc = await writeVersion(req, (session) =>
+    setModuleTarget(cell, input.value, editorOf(req), input.reason?.trim() ?? '', {
+      expectedVersion: last?.version ?? null,
+      session,
+    }),
+  );
   if (input.scope === 'user' && input.userId !== String(req.auth.user._id))
     await notify({
       userIds: [input.userId!],
@@ -149,77 +168,60 @@ export async function setTarget(req: AuthedRequest, input: SetSalesTargetInput) 
 /** Withdraw a target: a new version that keeps the old value and says why [SAL §11.1 «أي تعديل أو سحب»]. */
 export async function withdrawTarget(req: AuthedRequest, versionId: string, reason: string) {
   await targetEditPermission(req);
-  const row = await SalesTargetVersion.findById(versionId).lean();
-  if (!row) throw notFound();
-  const last = await SalesTargetVersion.findOne({ key: row.key }).sort({ version: -1 }).lean();
-  if (!last || last.withdrawn) throw conflict('المستهدف مسحوب مسبقًا');
-  return createVersion({
-    key: row.key,
-    period: row.period,
-    scope: row.scope,
-    userId: row.userId ? String(row.userId) : undefined,
-    departmentId: String(row.departmentId),
-    dimension: row.dimension ?? 'none',
-    dimensionKey: row.dimensionKey ?? undefined,
-    metric: row.metric ?? 'revenue',
-    value: last.value,
-    previousValue: last.value,
-    version: last.version + 1,
-    withdrawn: true,
-    reason: reason.trim(),
-    req,
-  });
+  // An id that is not one answers as before (a cast error).
+  if (!Types.ObjectId.isValid(versionId)) throw badRequest('معرّف غير صالح');
+  const hit = await moduleVersionById(versionId);
+  if (!hit || !salesFieldsOf(hit.target)) throw notFound();
+  if (hit.target.withdrawn) throw conflict('المستهدف مسحوب مسبقًا');
+  return writeVersion(req, (session) => withdrawModuleTarget(hit.target, editorOf(req), reason.trim(), { session }));
 }
 
-async function createVersion(v: {
-  key: string;
-  period: string;
-  scope: string;
-  userId?: string;
-  departmentId: string;
-  dimension: string;
-  dimensionKey?: string;
-  metric: string;
-  value: number;
-  previousValue: number | null;
-  version: number;
-  withdrawn: boolean;
-  reason?: string;
-  req: AuthedRequest;
-}) {
-  const { req, ...data } = v;
+const editorOf = (req: AuthedRequest) => ({ userId: String(req.auth.user._id), name: req.auth.user.displayNameAr });
+
+/** The store's write and the audit in one transaction; a concurrent second write is refused (409). */
+async function writeVersion(
+  req: AuthedRequest,
+  write: (session: ClientSession | undefined) => Promise<{ target: TargetDoc; version: ModuleVersion }>,
+): Promise<SalesTargetRow> {
   try {
     return await withTransaction(async (session) => {
-      const [doc] = await SalesTargetVersion.create(
-        [{ ...data, byUserId: req.auth.user._id, byName: req.auth.user.displayNameAr, at: new Date() }],
-        { session, ordered: true },
-      );
+      const res = await write(session);
+      const v = salesRow(res.target, salesFieldsOf(res.target)!, res.version);
       await recordAudit(
         actorFrom(req),
         {
           action: v.withdrawn ? 'delete' : v.version > 1 ? 'update' : 'create',
           resource: 'sales.targets',
-          resourceId: String(doc._id),
+          resourceId: v._id,
           before: v.version > 1 ? { value: v.previousValue } : undefined,
           after: { key: v.key, value: v.value, version: v.version, withdrawn: v.withdrawn, reason: v.reason },
         },
         session,
       );
-      return doc.toObject();
+      return v;
     });
   } catch (err) {
-    if ((err as { code?: number }).code === 11000)
+    if ((err as { code?: number }).code === 11000 || (err instanceof AppError && err.status === 409))
       throw conflict('عدّل شخص آخر هذا المستهدف في الوقت نفسه، حدّث الصفحة');
     throw err;
   }
 }
 
-/** Current (latest, not withdrawn) target per key for the given periods and filter. */
-async function currentTargets(filter: FilterQuery<unknown>) {
-  const rows = await SalesTargetVersion.find(filter).sort({ key: 1, version: -1 }).lean();
-  const latest = new Map<string, (typeof rows)[number]>();
-  for (const r of rows) if (!latest.has(r.key)) latest.set(r.key, r);
-  return { latest: [...latest.values()].filter((r) => !r.withdrawn), all: rows };
+/** Current (latest, not withdrawn) target per cell for the given periods and filter, with every version. */
+async function currentTargets(periods: string[], q: { departmentIds?: string[]; userId?: unknown }) {
+  const extra: Record<string, unknown> = {};
+  if (q.departmentIds) extra.departmentId = { $in: q.departmentIds.map((d) => new Types.ObjectId(d)) };
+  if (q.userId) extra['scope.userId'] = new Types.ObjectId(String(q.userId));
+  const cells = (await moduleTargets('sales', { measures: Object.values(SALES_MEASURES), periods, extra }))
+    .map((t) => ({ t, f: salesFieldsOf(t) }))
+    .filter((x): x is { t: TargetDoc; f: SalesFields } => !!x.f)
+    .sort((a, b) => (a.f.key < b.f.key ? -1 : a.f.key > b.f.key ? 1 : 0));
+  const versions = await moduleHistories(cells.map((x) => x.t));
+  const all = cells.flatMap((x) => (versions.get(String(x.t._id)) ?? []).map((v) => salesRow(x.t, x.f, v)));
+  const latest = cells
+    .map((x) => all.find((r) => r.key === x.f.key))
+    .filter((r): r is SalesTargetRow => !!r && !r.withdrawn && r.value !== null);
+  return { latest, all };
 }
 
 /** Invoice facts of one period in the caller's scope (null when the caller can't read invoices). */
@@ -256,6 +258,20 @@ function achievedFrom(
   return total;
 }
 
+/**
+ * The actual of one Sales target cell for a month, computed exactly as «المستهدفات» of Sales computes it (Finance's
+ * invoices before VAT, or kilograms, by rep / service / material) — Governance reads the same record and must show the same
+ * figure [GOV §1.5; answer a; SAL §11.1]. Read over every Sales invoice: the caller already reads the whole association.
+ */
+export async function salesCellActual(
+  req: AuthedRequest,
+  cell: { period: string; scope: string; userId?: string; dimension?: string | null; dimensionKey?: string | null; metric?: string | null },
+): Promise<number> {
+  const days = periodDays(cell.period);
+  const facts = await invoiceFacts(req, { scope: 'all', departmentIds: [] }, { issuedFrom: days.from, issuedTo: days.to });
+  return achievedFrom(facts, cell);
+}
+
 export async function listTargets(
   req: AuthedRequest,
   q: { period?: string; from?: string; to?: string; userId?: string },
@@ -263,17 +279,15 @@ export async function listTargets(
   const eff = await permissionOn(req, 'sales.targets', 'view');
   if (!eff) throw forbidden();
   const periods = q.from && q.to ? periodsBetween(q.from, q.to) : [q.period ?? riyadhPeriod()];
-  const filter: FilterQuery<unknown> = { period: { $in: periods } };
+  const filter: { departmentIds?: string[]; userId?: unknown } = {};
   if (eff.scope === 'own' || eff.scope === 'team') {
     // A rep follows his own targets only [SAL §15 «متابعة المهام والمستهدفات الخاصة به»].
-    filter.scope = 'user';
     filter.userId = req.auth.user._id;
   } else {
-    if (eff.scope === 'department')
-      filter.departmentId = { $in: eff.departmentIds.map((d) => new Types.ObjectId(d)) };
-    if (q.userId) filter.userId = new Types.ObjectId(q.userId);
+    if (eff.scope === 'department') filter.departmentIds = eff.departmentIds;
+    if (q.userId) filter.userId = q.userId;
   }
-  const { latest, all } = await currentTargets(filter);
+  const { latest, all } = await currentTargets(periods, filter);
   const factsByPeriod = new Map<string, Facts | null>();
   for (const p of periods) factsByPeriod.set(p, await periodFacts(req, p));
   const names = await userNames([...all.map((r) => r.userId), ...all.map((r) => r.byUserId)]);
@@ -314,16 +328,16 @@ export async function revenueTarget(
   scope: { userId?: string; serviceType?: string },
   metric: 'revenue' | 'quantity' = 'revenue',
 ): Promise<number | null> {
-  const key = targetKey({
-    period,
-    scope: scope.userId ? 'user' : 'department',
-    userId: scope.userId,
-    dimension: scope.serviceType ? 'service' : 'none',
-    dimensionKey: scope.serviceType,
-    metric,
-  });
-  const last = await SalesTargetVersion.findOne({ key }).sort({ version: -1 }).lean();
-  return last && !last.withdrawn ? last.value : null;
+  return currentModuleValue(
+    salesCell({
+      period,
+      scope: scope.userId ? 'user' : 'department',
+      userId: scope.userId,
+      dimension: scope.serviceType ? 'service' : 'none',
+      dimensionKey: scope.serviceType,
+      metric,
+    }),
+  );
 }
 
 // ------------------------------------------------------------------------------------------------

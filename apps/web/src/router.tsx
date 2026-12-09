@@ -147,6 +147,15 @@ import { LegalUnmatchedPage } from './pages/legal/InboundPages';
 import { LegalResendPage } from './pages/legal/ResendPage';
 import { LegalReportsPage, LegalSummaryPage } from './pages/legal/SummaryPages';
 import { LegalSettingsPage } from './pages/legal/SettingsPage';
+import { GovNewTaskPage, GovTaskPage, GovTasksPage } from './pages/governance/TasksPages';
+import { GovSettingsPage } from './pages/governance/SettingsPage';
+import { GovHomePage } from './pages/governance/HomePage';
+import { GovMyNoticePage, GovMyNoticesPage, GovNewNoticePage, GovNoticePage, GovNoticesPage } from './pages/governance/NoticesPages';
+import { GovNewNotePage, GovNotePage, GovNotesPage } from './pages/governance/NotesPages';
+import { GovNewTargetPage, GovTargetPage, GovTargetsPage } from './pages/governance/TargetsPages';
+import { GovCompliancePage } from './pages/governance/CompliancePage';
+import { GovDepartmentPage, GovDepartmentsPage, GovEmployeesPage } from './pages/governance/HubPages';
+import { GovLogPage } from './pages/governance/LogPage';
 import { SettlementsPage } from './pages/finance/SettlementsPage';
 import { FinRequestsPage } from './pages/finance/RequestsPage';
 import { FinRequestFormPage } from './pages/finance/RequestFormPage';
@@ -420,6 +429,29 @@ export const router = createBrowserRouter([
               { path: '/legal/unmatched', element: <LegalUnmatchedPage /> },
               { path: '/legal/reports', element: <LegalReportsPage /> },
               { path: '/legal/settings', element: <LegalSettingsPage /> },
+              // Governance and Oversight [GOV; DECISIONS §34]: each page asks /governance/meta and the API decides who reaches what.
+              { path: '/governance', element: <GovHomePage /> },
+              { path: '/governance/tasks', element: <GovTasksPage /> },
+              { path: '/governance/tasks/new', element: <GovNewTaskPage /> },
+              { path: '/governance/tasks/:id', element: <GovTaskPage /> },
+              { path: '/governance/my-tasks', element: <GovTasksPage mine /> },
+              { path: '/governance/settings', element: <GovSettingsPage /> },
+              { path: '/governance/notices', element: <GovNoticesPage /> },
+              { path: '/governance/notices/new', element: <GovNewNoticePage /> },
+              { path: '/governance/notices/:id', element: <GovNoticePage /> },
+              { path: '/governance/my-notices', element: <GovMyNoticesPage /> },
+              { path: '/governance/my-notices/:id', element: <GovMyNoticePage /> },
+              { path: '/governance/notes', element: <GovNotesPage /> },
+              { path: '/governance/notes/new', element: <GovNewNotePage /> },
+              { path: '/governance/notes/:id', element: <GovNotePage /> },
+              { path: '/governance/targets', element: <GovTargetsPage /> },
+              { path: '/governance/targets/new', element: <GovNewTargetPage /> },
+              { path: '/governance/targets/:id', element: <GovTargetPage /> },
+              { path: '/governance/compliance', element: <GovCompliancePage /> },
+              { path: '/governance/departments', element: <GovDepartmentsPage /> },
+              { path: '/governance/departments/:code', element: <GovDepartmentPage /> },
+              { path: '/governance/employees', element: <GovEmployeesPage /> },
+              { path: '/governance/log', element: <GovLogPage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [

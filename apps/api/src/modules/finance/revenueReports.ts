@@ -54,7 +54,14 @@ interface Reach {
   all: boolean;
   req: AuthedRequest;
 }
-async function reachOf(userId: string): Promise<Reach> {
+/** An oversight reader (Governance's hub — GOV §2) reads the revenue side as the executive does: every invoice. */
+const OVERSIGHT_REACH: Reach = {
+  scope: {},
+  all: true,
+  req: { auth: { user: { _id: new Types.ObjectId('000000000000000000000000'), roles: [{ role: 'executive' }], departmentId: null, displayNameAr: '' }, roleCodes: ['executive'], ip: '', userAgent: 'report', requestId: 'report', session: {} } } as unknown as AuthedRequest,
+};
+async function reachOf(userId: string, reader?: 'oversight'): Promise<Reach> {
+  if (reader === 'oversight') return OVERSIGHT_REACH;
   const u = await User.findById(userId).select('roles departmentId displayNameAr').lean();
   if (!u) throw forbidden();
   const dept = u.departmentId ? String(u.departmentId) : undefined;
@@ -93,7 +100,7 @@ function register(resource: string, fields: ExportField[], query: (r: Reach, f: 
     labelAr: LABEL.get(resource) ?? resource,
     permissionResource: 'finance.revenueReports',
     fields,
-    query: async ({ filters, userId, limit }) => query(await reachOf(userId), filtersOf(filters), limit),
+    query: async ({ filters, userId, limit, reader }) => query(await reachOf(userId, reader), filtersOf(filters), limit),
   });
 }
 

@@ -20,6 +20,7 @@ import {
   legalNoReplyDaysSchema,
   type LegalNoReplyDays,
 } from './schemas/legal';
+import { govBusinessDaysSchema, govOptBusinessDaysSchema, govOptPaceBpSchema } from './schemas/governance';
 import { DEFAULT_FACILITY_SIZES, DEFAULT_LOSS_REASONS } from './schemas/sales';
 import { SALES_LIST_KEYS } from './schemas/salesRequests';
 import {
@@ -85,7 +86,7 @@ export interface SettingDefinition<T = unknown> {
   key: string;
   labelAr: string;
   descriptionAr?: string;
-  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability' | 'cs' | 'ops' | 'finance' | 'procurement' | 'it' | 'legal';
+  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability' | 'cs' | 'ops' | 'finance' | 'procurement' | 'it' | 'legal' | 'governance';
   schema: z.ZodType<T>;
   default: T;
   /**
@@ -1499,6 +1500,35 @@ export const SETTING_DEFINITIONS = {
     descriptionAr: 'فارغ حتى يحدده المالك، وعندها يسري حد المنصة فقط',
     group: 'legal',
     schema: legalMaxAttachmentMbSchema,
+    default: null as number | null,
+    provisional: true,
+  }),
+  // Governance g1 [GOV §1.9; DECISIONS §34 Q8, Q27]: edited by the Governance manager from «إعدادات الحوكمة والرقابة» only.
+  'gov.reminderBusinessDays': def({
+    key: 'gov.reminderBusinessDays',
+    labelAr: 'التنبيه قبل موعد تسليم المهمة (أيام عمل)',
+    // The owner's value: «(يومين عمل)» [GOV §1.9].
+    descriptionAr: 'يُنبَّه الموظف المسؤول مرة واحدة حين يبقى على موعد التسليم هذا العدد من أيام العمل أو أقل (تُستثنى الجمعة والسبت والإجازات الرسمية)',
+    group: 'governance',
+    schema: govBusinessDaysSchema,
+    default: 2 as number,
+  }),
+  'gov.overdueRepeatBusinessDays': def({
+    key: 'gov.overdueRepeatBusinessDays',
+    labelAr: 'تكرار تنبيه تجاوز موعد التسليم (أيام عمل)',
+    descriptionAr: 'فارغ حتى يحدده المالك: يُرسل تنبيه التجاوز مرة واحدة؛ وإن حُدد تكرر كل هذا العدد من أيام العمل ما دامت المهمة مفتوحة',
+    group: 'governance',
+    schema: govOptBusinessDaysSchema,
+    default: null as number | null,
+    provisional: true,
+  }),
+  // Governance g4 [GOV §1.6; DECISIONS §34 Q19]: empty — a running period never alerts until the owner sets it.
+  'gov.lowPerformancePaceBp': def({
+    key: 'gov.lowPerformancePaceBp',
+    labelAr: 'تنبيه انخفاض الأداء أثناء الفترة (٪ من المتوقع حتى اليوم)',
+    descriptionAr: 'فارغ حتى يحدده المالك: يُنبَّه عند انتهاء الفترة دون المستهدف فقط؛ وإن حُدد نُبِّه أثناء الفترة مرة واحدة حين يقل الفعلي عن هذه النسبة من المتوقع حتى اليوم',
+    group: 'governance',
+    schema: govOptPaceBpSchema,
     default: null as number | null,
     provisional: true,
   }),

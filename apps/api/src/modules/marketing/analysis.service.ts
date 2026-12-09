@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { Types, type ClientSession } from 'mongoose';
 import {
   MKT_BUILTIN_METRICS,
+  MKT_KPI_CODE,
   MKT_KPI_STATUS_AR,
   type ImportMktActualsInput,
   type MktActualSource,
@@ -9,7 +11,7 @@ import {
   type RecordMktActualInput,
   type SetMktTargetInput,
 } from '@eayni/shared';
-import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
+import { AppError, badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
 import { notify } from '../../core/notifications/service';
@@ -21,7 +23,9 @@ import { assertWide, canOnProject, loadProjectFor, projectFilter, reachableProje
 import { paidSpend } from './requests.service';
 import { leadsToSales } from './growth.service';
 import { trackingRollup } from './tracking.rollup';
-import { MktActual, MktAnalysisForm, MktAnalysisNote, MktCampaign, MktContentItem, MktMetric, MktPlan, MktProject, MktTarget } from './model';
+import { MktActual, MktAnalysisForm, MktAnalysisNote, MktCampaign, MktContentItem, MktMetric, MktPlan, MktProject } from './model';
+import type { TargetDoc } from '../../core/targets/model';
+import { marketingCell, marketingFieldsOf, moduleHistories, moduleTarget, moduleTargets, moduleValue, moduleVersionById, setModuleTarget, withdrawModuleTarget, type ModuleVersion } from '../../core/targets/modules';
 import { logEvent } from './service';
 
 /**
@@ -228,10 +232,7 @@ async function plannedContent(period: string, scope: Scope): Promise<number> {
 
 /** Current target of a metric for a month in a scope; `null` when none is set. */
 async function targetsFor(periods: string[], scope: Scope) {
-  const rows = await MktTarget.find({ period: { $in: periods } }).sort({ key: 1, version: -1 }).lean();
-  const latest = new Map<string, (typeof rows)[number]>();
-  for (const r of rows) if (!latest.has(r.key)) latest.set(r.key, r);
-  const current = [...latest.values()].filter((r) => !r.withdrawn);
+  const { latest: current } = await marketingTargets({ periods });
   const platform = scope.platform ?? null;
   return (metric: Metric, period: string): { value: number | null; from: 'campaign' | 'project' | 'department' | 'projects_sum' | 'spec' | null } => {
     const of = current.filter((t) => t.metricCode === metric.code && t.period === period && (t.platform ?? null) === platform);
@@ -368,6 +369,33 @@ export async function buildCards(codes: string[], period: string, scope: Scope, 
   }
   return out;
 }
+/**
+ * The actual of one Marketing target cell for a month — the same figure Marketing's card shows for that metric, project,
+ * campaign and platform — for Governance, which reads the same record [GOV §1.5; answer a; MKT §12.2]. `null` when Marketing
+ * itself shows «لا توجد بيانات».
+ */
+export async function marketingCellActual(
+  cell: { period: string; metricCode: string; projectId?: string | null; campaignId?: string | null; platform?: string | null },
+  now = new Date(),
+): Promise<number | null> {
+  const scope: Scope = { projectIds: cell.projectId ? [cell.projectId] : null, campaignId: cell.campaignId ?? undefined, platform: cell.platform ?? undefined };
+  const [card] = await buildCards([cell.metricCode], cell.period, scope, now);
+  return card ? card.actual : null;
+}
+
+/** Every Marketing metric's Arabic name by code (inactive ones too), for a module showing a Marketing target cell. */
+export async function metricNames(): Promise<Map<string, string>> {
+  return new Map((await metrics(true)).map((m) => [m.code, m.nameAr]));
+}
+
+/** Campaign names by id, for a module showing a Marketing target cell (Governance — GOV §1.4; answer a). */
+export async function campaignNames(ids: string[]): Promise<Map<string, string>> {
+  const uniq = [...new Set(ids.filter((id) => Types.ObjectId.isValid(id)))];
+  if (!uniq.length) return new Map();
+  const rows = await MktCampaign.find({ _id: { $in: uniq } }).select('nameAr').lean();
+  return new Map(rows.map((c) => [String(c._id), (c as { nameAr?: string }).nameAr ?? '']));
+}
+
 /** «عدد المشاهدات والتفاعلات» [MKT §13]: interactions = likes + comments + shares + saves (the numerator of «معدل التفاعل»). */
 const INTERACTIONS: Metric = { code: 'interactions', nameAr: 'عدد التفاعلات', unit: 'count', direction: 'higher', kind: 'builtin', formula: { numerators: ['likes', 'comments', 'shares', 'saves'], denominator: '1' } };
 
@@ -432,10 +460,46 @@ export async function marketingDashboard(req: AuthedRequest, q: { period?: strin
 }
 
 // ------------------------------------------------------------------------------------------------
-// Targets [MKT §4, §12.2] — append-only versions
+// Targets [MKT §4, §12.2] — append-only versions in the one target store [GOV §1.4; answer a; DECISIONS §34 Q16]
 // ------------------------------------------------------------------------------------------------
+/** Marketing's own key of a cell, `period|scope|scopeId|platform|metric` — still the `key` its screens and audits show. */
 const targetKey = (t: { period: string; scope: string; scopeId?: unknown; platform?: string | null; metricCode: string }) =>
   [t.period, t.scope, t.scopeId ? String(t.scopeId) : '-', t.platform || '-', t.metricCode].join('|');
+type MktFields = NonNullable<ReturnType<typeof marketingFieldsOf>>;
+/** One version as Marketing has always shown it (the store's version id is the row's `_id`). */
+function mktRow(f: MktFields, v: ModuleVersion) {
+  return {
+    _id: v._id,
+    key: f.key,
+    metricCode: f.metricCode,
+    period: f.period,
+    scope: f.scope,
+    scopeId: f.scopeId,
+    projectId: f.projectId,
+    platform: f.platform,
+    value: v.value as number,
+    previousValue: v.previousValue,
+    version: v.version,
+    withdrawn: v.withdrawn,
+    reason: v.reason || undefined,
+    byUserId: v.byUserId,
+    byName: v.byName,
+    at: v.at,
+  };
+}
+type MktTargetRow = ReturnType<typeof mktRow>;
+
+/** Every version of Marketing's targets (newest first per cell, cells by key) and the current one of each cell. */
+async function marketingTargets(q: { periods?: string[]; metricCode?: string }) {
+  const cells = (await moduleTargets('marketing', { measures: q.metricCode ? [MKT_KPI_CODE(q.metricCode)] : /^mkt\./, periods: q.periods }))
+    .map((t) => ({ t, f: marketingFieldsOf(t) }))
+    .filter((x): x is { t: TargetDoc; f: MktFields } => !!x.f)
+    .sort((a, b) => (a.f.key < b.f.key ? -1 : a.f.key > b.f.key ? 1 : 0));
+  const versions = await moduleHistories(cells.map((x) => x.t));
+  const all = cells.flatMap((x) => (versions.get(String(x.t._id)) ?? []).map((v) => mktRow(x.f, v)));
+  const latest = cells.map((x) => all.find((r) => r.key === x.f.key)).filter((r): r is MktTargetRow => !!r && !r.withdrawn && r.value !== null);
+  return { latest, all };
+}
 
 export async function setTarget(req: AuthedRequest, input: SetMktTargetInput) {
   await assertWide(req, 'marketing.kpi', 'edit', 'تحديد المستهدفات من صلاحيات مدير التسويق');
@@ -453,48 +517,51 @@ export async function setTarget(req: AuthedRequest, input: SetMktTargetInput) {
     projectId = String(c.projectId);
   }
   if (input.platform && !(await getSetting('marketing.platforms')).includes(input.platform)) throw badRequest('منصة غير معرّفة', [{ path: 'platform', message: 'اختر من القائمة' }]);
-  const key = targetKey(input);
-  const last = await MktTarget.findOne({ key }).sort({ version: -1 }).lean();
+  const p = projectId ? await MktProject.findById(projectId).select('ownerUserId nameAr').lean() : null;
+  // A project (and a campaign's project) is Governance's «مشروع» classification; the campaign and the platform are detail.
+  const cell = marketingCell({ ...input, projectId }, m, p?.nameAr);
+  const last = await moduleTarget(cell);
   // «مع إمكانية تعديلها حسب الخطة التسويقية المعتمدة» [MKT §4]: every change keeps the old value and says why.
   if (last && !input.reason?.trim()) throw badRequest('سبب التعديل مطلوب', [{ path: 'reason', message: 'اذكر سبب تعديل المستهدف' }]);
-  if (last && !last.withdrawn && last.value === input.value) throw badRequest('القيمة لم تتغير');
-  const doc = await writeTarget(req, { ...input, key, projectId, previousValue: last && !last.withdrawn ? last.value : null, version: (last?.version ?? 0) + 1, withdrawn: false });
-  if (projectId) {
-    const p = await MktProject.findById(projectId).select('ownerUserId nameAr').lean();
-    if (p && String(p.ownerUserId) !== String(req.auth.user._id))
-      await notify({ userIds: [String(p.ownerUserId)], type: 'marketing.target.changed', bodyAr: `${p.nameAr} — ${m.nameAr} — ${input.period}`, link: `/marketing/projects/${projectId}?tab=analysis&period=${input.period}` });
-  }
+  if (last && !last.withdrawn && moduleValue(last) === input.value) throw badRequest('القيمة لم تتغير');
+  const doc = await writeTarget(req, (session) => setModuleTarget(cell, input.value, editorOf(req), input.reason?.trim() ?? '', { expectedVersion: last?.version ?? null, session }));
+  if (projectId && p && String(p.ownerUserId) !== String(req.auth.user._id))
+    await notify({ userIds: [String(p.ownerUserId)], type: 'marketing.target.changed', bodyAr: `${p.nameAr} — ${m.nameAr} — ${input.period}`, link: `/marketing/projects/${projectId}?tab=analysis&period=${input.period}` });
   return doc;
 }
 
 export async function withdrawTarget(req: AuthedRequest, id: string, reason: string) {
   await assertWide(req, 'marketing.kpi', 'edit');
-  const row = /^[0-9a-f]{24}$/i.test(id) ? await MktTarget.findById(id).lean() : null;
-  if (!row) throw notFound();
-  const last = await MktTarget.findOne({ key: row.key }).sort({ version: -1 }).lean();
-  if (!last || last.withdrawn) throw conflict('المستهدف مسحوب مسبقًا');
-  return writeTarget(req, { metricCode: row.metricCode, period: row.period, scope: row.scope, scopeId: row.scopeId ? String(row.scopeId) : undefined, platform: row.platform ?? undefined, projectId: row.projectId ? String(row.projectId) : undefined, key: row.key, value: last.value, previousValue: last.value, version: last.version + 1, withdrawn: true, reason });
+  const hit = await moduleVersionById(id);
+  if (!hit || !marketingFieldsOf(hit.target)) throw notFound();
+  if (hit.target.withdrawn) throw conflict('المستهدف مسحوب مسبقًا');
+  return writeTarget(req, (session) => withdrawModuleTarget(hit.target, editorOf(req), reason.trim(), { session }));
 }
 
-async function writeTarget(req: AuthedRequest, v: { key: string; metricCode: string; period: string; scope: string; scopeId?: string; platform?: string; projectId?: string; value: number; previousValue: number | null; version: number; withdrawn: boolean; reason?: string }) {
+const editorOf = (req: AuthedRequest) => ({ userId: String(req.auth.user._id), name: req.auth.user.displayNameAr });
+
+async function writeTarget(req: AuthedRequest, write: (session: ClientSession | undefined) => Promise<{ target: TargetDoc; version: ModuleVersion }>): Promise<MktTargetRow> {
   try {
     return await withTransaction(async (session) => {
-      const [doc] = await MktTarget.create([{ ...v, reason: v.reason?.trim(), byUserId: req.auth.user._id, byName: req.auth.user.displayNameAr, at: new Date() }], { session });
-      await recordAudit(actorFrom(req), { action: v.withdrawn ? 'delete' : v.version > 1 ? 'update' : 'create', resource: 'marketing.kpi', resourceId: String(doc._id), before: v.version > 1 ? { value: v.previousValue } : undefined, after: { key: v.key, value: v.value, version: v.version, withdrawn: v.withdrawn, reason: v.reason } }, session);
-      return doc.toObject();
+      const res = await write(session);
+      const v = mktRow(marketingFieldsOf(res.target)!, res.version);
+      await recordAudit(actorFrom(req), { action: v.withdrawn ? 'delete' : v.version > 1 ? 'update' : 'create', resource: 'marketing.kpi', resourceId: v._id, before: v.version > 1 ? { value: v.previousValue } : undefined, after: { key: v.key, value: v.value, version: v.version, withdrawn: v.withdrawn, reason: v.reason } }, session);
+      return v;
     });
   } catch (err) {
-    // The unique (key, version) pair: a concurrent second write fails instead of forking the history.
-    if ((err as { code?: number }).code === 11000) throw conflict('عدّل شخص آخر هذا المستهدف في الوقت نفسه، حدّث الصفحة');
+    // A concurrent second write fails instead of forking the history.
+    if ((err as { code?: number }).code === 11000 || (err instanceof AppError && err.status === 409)) throw conflict('عدّل شخص آخر هذا المستهدف في الوقت نفسه، حدّث الصفحة');
     throw err;
   }
 }
 
 export async function listTargets(req: AuthedRequest, q: { period?: string; scope?: string; scopeId?: string; metricCode?: string; history?: boolean }) {
   const reach = await reachableProjectIds(req, 'marketing.kpi');
-  const filter: Record<string, unknown> = {};
-  for (const k of ['period', 'scope', 'scopeId', 'metricCode'] as const) if (q[k]) filter[k] = q[k];
-  const rows = (await MktTarget.find(filter).sort({ key: 1, version: -1 }).limit(5000).lean()).filter((r) => reach === null || !r.projectId || reach.includes(String(r.projectId)));
+  const { all } = await marketingTargets({ periods: q.period ? [q.period] : undefined, metricCode: q.metricCode });
+  const rows = all
+    .filter((r) => (!q.scope || r.scope === q.scope) && (!q.scopeId || r.scopeId === q.scopeId))
+    .slice(0, 5000)
+    .filter((r) => reach === null || !r.projectId || reach.includes(String(r.projectId)));
   const latest = new Map<string, (typeof rows)[number]>();
   for (const r of rows) if (!latest.has(r.key)) latest.set(r.key, r);
   const defs = new Map((await metrics(true)).map((m) => [m.code, m]));

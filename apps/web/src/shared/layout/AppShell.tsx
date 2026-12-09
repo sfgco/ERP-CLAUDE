@@ -68,7 +68,7 @@ import {
   ArrowLeftRight,
   History,
   UserMinus,
-  ShoppingCart, Receipt, LifeBuoy, Laptop, CreditCard, Server, AlertTriangle, Network, FileSignature } from 'lucide-react';
+  ShoppingCart, Receipt, LifeBuoy, Laptop, CreditCard, Server, AlertTriangle, Network, FileSignature, ClipboardCheck, ShieldAlert, FilePlus2, Crosshair } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
 import { get } from '@/lib/api';
@@ -134,6 +134,12 @@ export function AppShell() {
   const legalMeta = useQuery({
     queryKey: ['legal', 'meta'],
     queryFn: () => get<{ place: boolean; officer: boolean; manager: boolean; canSend: boolean }>('/legal/meta'),
+    staleTime: 60_000,
+  });
+  // «الحوكمة والرقابة» [GOV; DECISIONS §34]: Governance and the executive read; anyone responsible for a task answers it.
+  const govMeta = useQuery({
+    queryKey: ['governance', 'meta'],
+    queryFn: () => get<{ member: boolean; manager: boolean; executive: boolean; reader: boolean; targetsReader: boolean }>('/governance/meta'),
     staleTime: 60_000,
   });
   const salesItems = [
@@ -372,6 +378,24 @@ export function AppShell() {
     { to: '/legal/unmatched', label: t('nav.legalUnmatched'), icon: Inbox, show: !!legalMeta.data?.officer },
     { to: '/legal/reports', label: t('nav.legalReports'), icon: BarChart3, show: !!legalMeta.data?.officer },
     { to: '/legal/settings', label: t('nav.legalSettings'), icon: Settings, show: !!legalMeta.data?.officer },
+  ];
+  const govItems = [
+    { to: '/governance', label: t('nav.govHome'), icon: LayoutDashboard, show: !!govMeta.data?.reader },
+    { to: '/governance/compliance', label: t('nav.govCompliance'), icon: ShieldCheck, show: !!govMeta.data?.reader },
+    { to: '/governance/departments', label: t('nav.govDepartments'), icon: Building2, show: !!govMeta.data?.reader },
+    { to: '/governance/employees', label: t('nav.govEmployees'), icon: Users, show: !!govMeta.data?.reader },
+    { to: '/governance/tasks', label: t('nav.govTasks'), icon: ListChecks, show: !!govMeta.data?.reader },
+    { to: '/governance/tasks/new', label: t('nav.govNewTask'), icon: FileText, show: !!govMeta.data?.member },
+    { to: '/governance/notices', label: t('nav.govNotices'), icon: Megaphone, show: !!govMeta.data?.reader },
+    { to: '/governance/notices/new', label: t('nav.govNewNotice'), icon: Send, show: !!govMeta.data?.member },
+    { to: '/governance/notes', label: t('nav.govNotes'), icon: ShieldAlert, show: !!govMeta.data },
+    { to: '/governance/notes/new', label: t('nav.govNewNote'), icon: FilePlus2, show: !!govMeta.data?.member },
+    { to: '/governance/targets', label: t('nav.govTargets'), icon: Target, show: !!govMeta.data?.targetsReader },
+    { to: '/governance/targets/new', label: t('nav.govNewTarget'), icon: Crosshair, show: !!govMeta.data?.member },
+    { to: '/governance/my-tasks', label: t('nav.govMyTasks'), icon: ClipboardCheck, show: !!govMeta.data },
+    { to: '/governance/my-notices', label: t('nav.govMyNotices'), icon: Bell, show: !!govMeta.data },
+    { to: '/governance/log', label: t('nav.govLog'), icon: History, show: !!govMeta.data?.reader },
+    { to: '/governance/settings', label: t('nav.govSettings'), icon: Settings, show: !!govMeta.data?.reader },
   ];
   const procurementItems = [
     { to: '/procurement/dashboard', label: t('nav.prcDashboard'), icon: LayoutDashboard, show: !!prcMeta.data?.reader },
@@ -706,6 +730,14 @@ export function AppShell() {
             {t('nav.legal')}
           </div>
           {legalItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
+        </>
+      )}
+      {govItems.some((a) => a.show) && (
+        <>
+          <div className="mt-4 mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            {t('nav.governance')}
+          </div>
+          {govItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
         </>
       )}
       {financeItems.some((a) => a.show) && (

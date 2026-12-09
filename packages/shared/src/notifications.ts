@@ -256,6 +256,23 @@ export const NOTIFICATION_TYPES = [
   'legal.mail.not_sent', // [DECISIONS §33 c] a mail to the representative did not leave (Legal)
   'legal.request.no_reply', // [DECISIONS §33 Q20] no reply within the days the legal manager set (Legal)
   'legal.settings.changed', // [DECISIONS §33 Q14] where requests are emailed changed (Legal)
+  'gov.task.assigned', // Governance g1 [GOV §1.8, §3] a task reached its responsible employees
+  'gov.task.reminder', // [GOV §1.9] the due date is two working days away (the responsible)
+  'gov.task.overdue', // [GOV §1.9] the due date passed (the responsible, the sender, the Governance manager)
+  'gov.task.replied', // [GOV §3 «رد الموظف»] a reply with proof waits for approval (the sender)
+  'gov.task.approved', // [GOV §3 «اعتماد الإنجاز»] (the responsible)
+  'gov.task.returned', // [DECISIONS §34 Q7] the reply was returned with a reason (the responsible)
+  'gov.notice', // g2 [GOV §1.7, §4] a notice or circular from Governance; its readAt is «حالة القراءة» (Q11)
+  'gov.note.registered', // g3 [GOV §1.10] an oversight note on the department (its manager)
+  'gov.action.requested', // g3 [GOV §2] a corrective action with its deadline (the responsible)
+  'gov.action.replied', // g3 the responsible replied (the note's author)
+  'gov.action.closed', // g3 Governance closed the action (the responsible)
+  'gov.action.returned', // g3 returned with a reason (the responsible)
+  'gov.action.reminder', // g3 [GOV §1.9] two working days before the deadline (the responsible)
+  'gov.action.overdue', // g3 [Q15] past the deadline (the responsible, his manager, the note's author)
+  'target.changed', // g4 [GOV §1.4; answer a] a target changed by someone else (Governance; Business Development later)
+  'gov.target.low', // g4 [GOV §1.6; Q19] a target below its minimum (Governance and the department's manager)
+  'gov.late_work', // g5 [GOV §1.6; Q20] platform tasks and projects newly past their date (Governance, once each)
   'generic',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -502,5 +519,22 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'legal.mail.not_sent': 'لم يُرسل بريد الطلب القانوني إلى الممثل القانوني',
   'legal.request.no_reply': 'طلب قانوني بلا رد',
   'legal.settings.changed': 'تغيّرت إعدادات الشؤون القانونية',
+  'gov.task.assigned': 'مهمة جديدة من الحوكمة والرقابة',
+  'gov.task.reminder': 'اقترب موعد تسليم مهمة الحوكمة',
+  'gov.task.overdue': 'تجاوزت مهمة الحوكمة موعد التسليم',
+  'gov.task.replied': 'رد على مهمة الحوكمة بانتظار الاعتماد',
+  'gov.task.approved': 'اعتُمد إنجازك لمهمة الحوكمة',
+  'gov.task.returned': 'أُعيد ردك على مهمة الحوكمة للاستكمال',
+  'gov.notice': 'إشعار من الحوكمة والرقابة',
+  'gov.note.registered': 'ملاحظة رقابية على إدارتك',
+  'gov.action.requested': 'طُلب منك إجراء تصحيحي',
+  'gov.action.replied': 'رد على إجراء تصحيحي بانتظار الإغلاق',
+  'gov.action.closed': 'أُغلق الإجراء التصحيحي',
+  'gov.action.returned': 'أُعيد الإجراء التصحيحي للاستكمال',
+  'gov.action.reminder': 'اقترب موعد معالجة الإجراء التصحيحي',
+  'gov.action.overdue': 'تجاوز الإجراء التصحيحي موعد المعالجة',
+  'target.changed': 'تعديل على مستهدف',
+  'gov.target.low': 'أداء دون المستهدف',
+  'gov.late_work': 'مهام ومشاريع متأخرة',
   generic: 'إشعار',
 };

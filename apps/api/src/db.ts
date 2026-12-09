@@ -8,13 +8,33 @@ import { logger } from './logger';
  */
 let connecting: Promise<typeof mongoose> | undefined;
 
-export async function connectDb(uri = env().MONGODB_URI): Promise<typeof mongoose> {
+export interface ConnectOptions {
+  /** Emit the driver's command events (the API's cold-start probe counts them — handlers/coldStart.ts). */
+  monitorCommands?: boolean;
+}
+
+/**
+ * Options for mongoose.connect. With `MONGO_INDEXES=deploy` (deployed stages) a new process does not send
+ * createCollection + createIndexes for every model on connect: on Atlas M0 a burst of ~20 cold containers each sending
+ * ~900 of them delayed every container's first query by seconds (docs/DEPLOY.md "Cold starts"). The post-deploy
+ * `baseline` function creates them instead (ensureCollectionsAndIndexes).
+ */
+export function mongooseConnectOptions(indexes: 'connect' | 'deploy', options: ConnectOptions = {}) {
+  return {
+    maxPoolSize: 5,
+    serverSelectionTimeoutMS: 10_000,
+    monitorCommands: options.monitorCommands ?? false,
+    ...(indexes === 'deploy' ? { autoIndex: false, autoCreate: false } : {}),
+  };
+}
+
+export async function connectDb(uri = env().MONGODB_URI, options: ConnectOptions = {}): Promise<typeof mongoose> {
   if (mongoose.connection.readyState === 1) return mongoose;
   if (!connecting) {
     if (!uri) throw new Error('MONGODB_URI is not set');
     mongoose.set('strictQuery', true);
     connecting = mongoose
-      .connect(uri, { maxPoolSize: 5, serverSelectionTimeoutMS: 10_000 })
+      .connect(uri, mongooseConnectOptions(env().MONGO_INDEXES, options))
       .then((m) => {
         logger.info({ host: m.connection.host, db: m.connection.name }, 'mongo connected');
         assertTransactionSupport(isProd(), supportsTransactions()); // review F5
@@ -26,6 +46,48 @@ export async function connectDb(uri = env().MONGODB_URI): Promise<typeof mongoos
       });
   }
   return connecting;
+}
+
+export interface IndexSyncResult {
+  models: number;
+  indexes: number;
+  ms: number;
+  errors: { model: string; message: string }[];
+}
+
+/**
+ * What autoCreate + autoIndex do on connect, done once: every registered model's collection, then its schema indexes.
+ * Idempotent (an existing collection or an identical index is a no-op), never drops anything. A failure (e.g. an index
+ * whose options changed, or duplicates under a new unique index) is reported, not thrown — like autoIndex, which only
+ * emits it. Run by the post-deploy `baseline` function and the stage bootstrap (handlers/bootstrap.ts).
+ */
+export async function ensureCollectionsAndIndexes(concurrency = 4): Promise<IndexSyncResult> {
+  const started = Date.now();
+  const names = mongoose.modelNames();
+  const errors: IndexSyncResult['errors'] = [];
+  let indexes = 0;
+  let next = 0;
+  const worker = async () => {
+    while (next < names.length) {
+      const name = names[next++]!;
+      const model = mongoose.model(name);
+      try {
+        await model.createCollection();
+      } catch (err) {
+        if ((err as { code?: number }).code !== 48) errors.push({ model: name, message: (err as Error).message }); // 48 NamespaceExists
+      }
+      try {
+        await model.createIndexes();
+        indexes += model.schema.indexes().length;
+      } catch (err) {
+        errors.push({ model: name, message: (err as Error).message });
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, names.length) }, worker));
+  const result = { models: names.length, indexes, ms: Date.now() - started, errors };
+  if (errors.length) logger.error({ errors }, 'collections and indexes: some failed');
+  return result;
 }
 
 export async function disconnectDb(): Promise<void> {

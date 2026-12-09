@@ -5,7 +5,8 @@ import { recordAudit } from '../../core/audit/service';
 import { achievementBp, kpiStatus, periodBounds, periodsBetween, riyadhPeriod } from '../../core/kpi/service';
 import { withTransaction } from '../../db';
 import { perm, riyadhDay, wide } from './access';
-import { SusDestruction, SusImpactFactor, SusIndicator, SusInitiative, SusTarget, type SusFactorDoc } from './model';
+import { SusDestruction, SusImpactFactor, SusIndicator, SusInitiative, type SusFactorDoc } from './model';
+import { currentModuleValue, isPlainCell, kpiCell, kpiCodesOf, kpiFactor, moduleHistories, moduleTarget, moduleTargets, moduleValue, setModuleTarget } from '../../core/targets/modules';
 import { assertMaterials, listMaterials, logEvent } from './service';
 import { canReadWeights, monthlyMaterialKg } from './weights.service';
 
@@ -184,42 +185,54 @@ export function kpiPeriodOf(kind: 'month' | 'quarter' | 'year', month: string): 
   if (kind === 'year') return month.slice(0, 4);
   return `${month.slice(0, 4)}-Q${Math.ceil(Number(month.slice(5)) / 3)}`;
 }
+/** Does a period match the KPI's own periodicity (a month, a quarter or a year)? */
+function periodFits(code: string, period: string): boolean {
+  const kind = KPI.get(code)?.period;
+  return kind === 'month' ? /^\d{4}-\d{2}$/.test(period) : kind === 'quarter' ? /^\d{4}-Q[1-4]$/.test(period) : /^\d{4}$/.test(period);
+}
 function assertPeriodShape(code: string, period: string) {
   const kind = KPI.get(code)?.period;
-  const ok = kind === 'month' ? /^\d{4}-\d{2}$/.test(period) : kind === 'quarter' ? /^\d{4}-Q[1-4]$/.test(period) : /^\d{4}$/.test(period);
-  if (!ok) throw badRequest('فترة المستهدف لا تطابق دورية المؤشر', [{ path: 'period', message: kind === 'month' ? 'شهري: YYYY-MM' : kind === 'quarter' ? 'ربع سنوي: YYYY-Q1' : 'سنوي: YYYY' }]);
+  if (!periodFits(code, period)) throw badRequest('فترة المستهدف لا تطابق دورية المؤشر', [{ path: 'period', message: kind === 'month' ? 'شهري: YYYY-MM' : kind === 'quarter' ? 'ربع سنوي: YYYY-Q1' : 'سنوي: YYYY' }]);
 }
 
 export async function listTargets(req: AuthedRequest, q: { kpiCode?: string; year?: number }) {
   if (!(await perm(req, 'sustainability.kpi', 'view'))) throw forbidden();
-  const filter: Record<string, unknown> = {};
-  if (q.kpiCode) filter.kpiCode = q.kpiCode;
-  if (q.year) filter.period = new RegExp(`^${q.year}`);
-  const rows = await SusTarget.find(filter).sort({ period: -1, version: -1 }).limit(1000).lean();
+  // The one target store [GOV §1.4; answer a]; «المواد المحولة عن المرادم» is shown in tons as it was entered.
+  const targets = (await moduleTargets('sustainability', { measures: q.kpiCode ? [q.kpiCode] : kpiCodesOf('sustainability'), periodPattern: q.year ? new RegExp(`^${q.year}`) : undefined })).filter((t) => isPlainCell(t) && periodFits(t.measure, t.period));
+  const versions = await moduleHistories(targets, (t) => kpiFactor(t.measure));
+  const rows = targets
+    .flatMap((t) => (versions.get(String(t._id)) ?? []).map((v) => ({ t, v })))
+    .sort((a, b) => b.t.period.localeCompare(a.t.period) || b.v.version - a.v.version)
+    .slice(0, 1000);
   const latest = new Set<string>();
   return {
-    items: rows.map((t) => {
-      const key = `${t.kpiCode}|${t.period}`;
+    items: rows.map(({ t, v }) => {
+      const key = `${t.measure}|${t.period}`;
       const current = !latest.has(key);
       latest.add(key);
-      return { _id: String(t._id), kpiCode: t.kpiCode, kpiName: KPI.get(t.kpiCode)?.nameAr ?? t.kpiCode, period: t.period, value: t.value, version: t.version, previousValue: t.previousValue ?? null, reason: t.reason ?? '', byName: t.byName ?? '', at: t.at, current };
+      return { _id: v._id, kpiCode: t.measure, kpiName: KPI.get(t.measure)?.nameAr ?? t.measure, period: t.period, value: v.value, version: v.version, previousValue: v.previousValue, reason: v.reason, byName: v.byName ?? '', at: v.at, current };
     }),
     kpis: SUS_KPIS,
     can: { edit: await wide(req, 'sustainability.kpi', 'edit') },
   };
 }
-/** Every edit is a new version with reason and editor (CLAUDE.md «KPI framework»). */
+/** Every edit is a new version with reason and editor (CLAUDE.md «KPI framework»), in the one target store [GOV §1.4]. */
 export async function setTarget(req: AuthedRequest, input: SetSusTargetInput) {
   assertPeriodShape(input.kpiCode, input.period);
-  const last = await SusTarget.findOne({ kpiCode: input.kpiCode, period: input.period }).sort({ version: -1 }).lean();
-  if (last && last.value === input.value) throw badRequest('القيمة مطابقة للمستهدف الحالي');
+  const cell = kpiCell('sustainability', input.kpiCode, input.period);
+  const last = await moduleTarget(cell);
+  const lastValue = last ? moduleValue(last, cell.factor) : null;
+  if (last && lastValue === input.value) throw badRequest('القيمة مطابقة للمستهدف الحالي');
   if (last && !input.reason?.trim()) throw badRequest('اكتب سبب تعديل المستهدف', [{ path: 'reason', message: 'سبب التعديل مطلوب' }]);
-  const [doc] = await SusTarget.create([{ kpiCode: input.kpiCode, period: input.period, value: input.value, version: (last?.version ?? 0) + 1, previousValue: last?.value, reason: input.reason?.trim() || undefined, byUserId: req.auth.user._id, byName: req.auth.user.displayNameAr, at: new Date() }]);
-  await recordAudit(actorFrom(req), { action: last ? 'update' : 'create', resource: 'sustainability.kpi', resourceId: String(doc._id), before: last ? { value: last.value } : undefined, after: { kpiCode: input.kpiCode, period: input.period, value: input.value, version: doc.version } });
-  return { _id: String(doc._id), version: doc.version };
+  return withTransaction(async (session) => {
+    const { version: v } = await setModuleTarget(cell, input.value, { userId: String(req.auth.user._id), name: req.auth.user.displayNameAr }, input.reason?.trim() ?? '', { expectedVersion: last?.version ?? null, session });
+    await recordAudit(actorFrom(req), { action: last ? 'update' : 'create', resource: 'sustainability.kpi', resourceId: v._id, before: last ? { value: lastValue } : undefined, after: { kpiCode: input.kpiCode, period: input.period, value: input.value, version: v.version } }, session);
+    return { _id: v._id, version: v.version };
+  });
 }
+/** The current target of a KPI period, in the unit the module shows (tons for «المواد المحولة عن المرادم»). */
 export async function currentTarget(kpiCode: string, period: string): Promise<number | null> {
-  return (await SusTarget.findOne({ kpiCode, period }).sort({ version: -1 }).select('value').lean())?.value ?? null;
+  return currentModuleValue(kpiCell('sustainability', kpiCode, period));
 }
 
 export interface KpiCard {

@@ -136,7 +136,7 @@ export const setItTargetSchema = z
     value: z.number(itNeed('القيمة مطلوبة', 'القيمة رقم')).min(0, 'القيمة لا تكون سالبة').max(1_000_000, 'القيمة كبيرة جداً'),
     reason: optNote(1000, 'السبب').optional(),
   })
-  .strict();
+  .strict('حقل غير معروف في المستهدف');
 export type SetItTargetInput = z.infer<typeof setItTargetSchema>;
 
 // ---- Reports (Q30; plan §7.3) on the core export builder ------------------------------------------------------------

@@ -17,6 +17,8 @@ export const reportTypesSchema = z
 
 export const REPORT_STATES = ['submitted', 'reviewed'] as const;
 export type ReportState = (typeof REPORT_STATES)[number];
+/** The labels the reports screens show (`reports.states` in the web locale) [EP §14; GOV §2; owner 2026-12-09]. */
+export const REPORT_STATE_AR: Record<ReportState, string> = { submitted: 'مرسل', reviewed: 'تمت المراجعة' };
 
 export const createEmployeeReportSchema = z
   .object({

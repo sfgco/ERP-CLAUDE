@@ -1,4 +1,4 @@
-import type { FilterQuery } from 'mongoose';
+import type { ClientSession, FilterQuery } from 'mongoose';
 import type { CreateNewsInput, RoleAssignment } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type Actor, type Authz, type AuthedRequest } from '../../core/http/context';
@@ -358,4 +358,56 @@ export async function history(newsId: string) {
 
 export async function viewerCapabilities(user: UserDoc, news: NewsDoc) {
   return { canEdit: await canEdit(user, news), canApprove: await canApprove(user, news) };
+}
+
+/**
+ * Governance g2 [GOV §1.7; DECISIONS §34 Q12]: a «تعميم» from «الحوكمة والرقابة» to a department or to everyone is a
+ * News item published at once under Governance's department, linked to its notice. The notice has already notified
+ * its recipients, so the item is marked notified (no second notification). Its files stay the notice's: their access
+ * rule is the notice's recipients. The only way another module publishes news without the approval cycle.
+ */
+export async function publishCircular(
+  input: {
+    title: string;
+    body: string;
+    departmentId: string;
+    departmentCode: string;
+    authorUserId: string;
+    authorName: string;
+    audienceAll: boolean;
+    audienceDepartmentIds: string[];
+    attachmentIds: string[];
+    actor: Actor;
+  },
+  session?: ClientSession,
+): Promise<string> {
+  const now = new Date();
+  const opts = session ? { session } : {};
+  const [doc] = await News.create(
+    [
+      {
+        number: await nextNumber('news', session),
+        title: input.title,
+        body: input.body,
+        departmentId: input.departmentId,
+        departmentCode: input.departmentCode,
+        authorUserId: input.authorUserId,
+        authorName: input.authorName,
+        audienceAll: input.audienceAll,
+        audienceDepartmentIds: input.audienceDepartmentIds,
+        attachmentIds: input.attachmentIds,
+        state: 'published',
+        approvedBy: input.authorUserId,
+        approvedAt: now,
+        // Visible at once: News shows a published item from its publish date (visibilityFilter).
+        publishFrom: now,
+        publishedAt: now,
+        notifiedAt: now,
+      },
+    ],
+    opts,
+  );
+  await NewsAction.create([{ newsId: doc._id, action: 'published', actorUserId: input.actor.userId, actorEmail: input.actor.email, note: 'تعميم من الحوكمة والرقابة' }], opts);
+  await recordAudit(input.actor, { action: 'create', resource: 'news', resourceId: String(doc._id), after: { number: doc.number, title: doc.title, circular: true } }, session);
+  return String(doc._id);
 }

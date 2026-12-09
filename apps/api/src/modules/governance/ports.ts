@@ -1,0 +1,99 @@
+import { riyadhDate } from '../../core/dates/businessDays';
+import { Task } from '../../core/tasks/model';
+import { executiveFinanceSummary } from '../finance/reads';
+import { attendanceSummaryByDepartment, attendanceSummaryByEmployee, hrRequestCountsByDepartment, staffDirectory, staffHeadcountByDepartment, type AttendanceSummary } from '../hr/reads';
+import { ticketCountsByDepartment } from '../tickets/reads';
+import { operationsSummary } from '../ops/reads';
+import { conversationCounts, customerServiceActive } from '../cs/reads';
+import { kpiActuals as csKpiActuals } from '../cs/kpi.service';
+import { purchaseRequestCounts } from '../procurement/reads';
+import { itProjectCounts, lateItProjects } from '../it/reads';
+import { lateMarketingProjects, marketingProjectCounts } from '../marketing/reads';
+
+/**
+ * Governance's read ports [GOV §1.1, §1.2, §1.3; answer b; plan §10 «One door»; owner 2026-12-09]. Every figure Governance
+ * shows from another department is read here, and only through the read functions that department exports (its
+ * `reads.ts`, or a service function such as `kpiActuals()`) — never its models (CLAUDE.md «Architecture»). Nothing here
+ * writes another department's record; personal data is never selected. The platform's own tasks (core) are read directly.
+ */
+const DONE_TASK = ['done', 'cancelled'];
+const idOf = (x: unknown) => (x == null ? '' : String(x));
+type ByDept = Map<string, number>;
+const toMap = (rows: { _id: unknown; n: number }[]): ByDept => new Map(rows.map((r) => [idOf(r._id), r.n]));
+
+/** «الأداء المالي» [GOV §1.2]: Finance's own figures as the executive reads them. */
+export async function financeFacts(fromDay: string, toDay: string, now = new Date()) {
+  return executiveFinanceSummary(fromDay, toDay, riyadhDate(now));
+}
+
+/** Headcount on staff per department (HR's file; status only — HR §5). */
+export const headcountByDepartment = staffHeadcountByDepartment;
+
+/** HR self-service requests open and late (past the state's time), per department. */
+export const hrRequestFacts = hrRequestCountsByDepartment;
+
+/** Employee tickets [EP §9] open and late, per target department. */
+export const ticketFacts = ticketCountsByDepartment;
+
+const openTask = { deletedAt: null, status: { $nin: DONE_TASK } };
+const lateTask = (now: Date) => ({ ...openTask, $or: [{ status: 'late' }, { dueAt: { $ne: null, $lt: now } }] });
+/** The platform's tasks [EP §10] open and late, per department (or per assignee). */
+export async function coreTaskFacts(now = new Date()) {
+  const [o, l] = await Promise.all([
+    Task.aggregate([{ $match: openTask }, { $group: { _id: '$departmentId', n: { $sum: 1 } } }]),
+    Task.aggregate([{ $match: lateTask(now) }, { $group: { _id: '$departmentId', n: { $sum: 1 } } }]),
+  ]);
+  return { open: toMap(o), late: toMap(l) };
+}
+export async function coreTasksByAssignee(userIds: unknown[], now = new Date()) {
+  const [o, l] = await Promise.all([
+    Task.aggregate([{ $match: { ...openTask, assigneeId: { $in: userIds } } }, { $group: { _id: '$assigneeId', n: { $sum: 1 } } }]),
+    Task.aggregate([{ $match: { ...lateTask(now), assigneeId: { $in: userIds } } }, { $group: { _id: '$assigneeId', n: { $sum: 1 } } }]),
+  ]);
+  return { open: toMap(o), late: toMap(l) };
+}
+
+/** «الأداء التشغيلي» [GOV §1.2]: Operations' requests, visits and weights; Customer Service; Procurement; projects. */
+export async function operationalFacts(fromDay: string, toDay: string, period: string, now = new Date()) {
+  const today = riyadhDate(now);
+  // Customer Service reads need its department in the org chart (its own rule); without it the cards show «—».
+  const [ops, cs, csHere, procurement, it, mkt] = await Promise.all([
+    operationsSummary(fromDay, toDay, now),
+    conversationCounts(fromDay, toDay, now),
+    customerServiceActive(),
+    purchaseRequestCounts(fromDay, toDay),
+    itProjectCounts(today),
+    marketingProjectCounts(today),
+  ]);
+  // CS computes its KPIs per month (CS §6.10): a quarter or a year shows no response time.
+  const kpis = csHere && /^\d{4}-\d{2}$/.test(period) ? await csKpiActuals(period) : null;
+  return {
+    ops,
+    cs: { received: cs?.received ?? null, open: cs?.open ?? null, responseTime: kpis?.['cs.response_time']?.actual ?? null, withinTarget: kpis?.['cs.within_target']?.actual ?? null },
+    procurement,
+    projects: { itOpen: it.open, itLate: it.late, mktOpen: mkt.open, mktLate: mkt.late },
+  };
+}
+
+/** HR's computed attendance days [HR §3.4] in a period: late arrivals, absences and missing punches of closed days. */
+export type AttendanceFacts = AttendanceSummary;
+export const attendanceByDepartment = attendanceSummaryByDepartment;
+export const attendanceByEmployee = attendanceSummaryByEmployee;
+
+/** The employees of the hub [GOV §2 «الاطلاع على الموظفين»]: name, number, department, position and status — nothing else. */
+export const staffList = staffDirectory;
+
+/** «تأخر تنفيذ المهام والمشاريع» [GOV §1.6; Q20]: the platform's tasks and the IT and Marketing projects past their date. */
+export async function lateWork(now = new Date(), cap = 500) {
+  const today = riyadhDate(now);
+  const [tasks, it, mkt] = await Promise.all([
+    Task.find({ ...openTask, dueAt: { $ne: null, $lt: now } }).select('number title departmentId dueAt').limit(cap).lean(),
+    lateItProjects(today, cap),
+    lateMarketingProjects(today, cap),
+  ]);
+  return [
+    ...tasks.map((t) => ({ kind: 'task' as const, refId: t._id, departmentId: t.departmentId ?? null, number: t.number, titleAr: t.title, due: riyadhDate(t.dueAt as Date) })),
+    ...it.map((p) => ({ kind: 'it_project' as const, refId: p._id, departmentId: null, departmentCode: 'it', number: p.number, titleAr: p.nameAr, due: p.dueDate })),
+    ...mkt.map((p) => ({ kind: 'mkt_project' as const, refId: p._id, departmentId: p.departmentId ?? null, number: p.number, titleAr: p.nameAr, due: p.endDate })),
+  ];
+}

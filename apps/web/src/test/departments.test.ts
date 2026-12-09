@@ -122,6 +122,15 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
     modules: ['registerLegalModule'],
   },
   {
+    code: 'governance',
+    // g1 [GOV §1.8, §3; DECISIONS §34]: the home, the tasks (list, new, one task), «مهامي من الحوكمة», the settings.
+    // g2: notices and circulars, «إشعاراتي من الحوكمة».
+    routes: ['/governance', '/governance/tasks', '/governance/tasks/new', '/governance/tasks/:id', '/governance/my-tasks', '/governance/settings', '/governance/notices', '/governance/notices/new', '/governance/notices/:id', '/governance/my-notices', '/governance/my-notices/:id', '/governance/notes', '/governance/notes/new', '/governance/notes/:id', '/governance/targets', '/governance/targets/new', '/governance/targets/:id', '/governance/compliance', '/governance/departments', '/governance/departments/:code', '/governance/employees', '/governance/log'],
+    nav: ['/governance', '/governance/tasks', '/governance/tasks/new', '/governance/my-tasks', '/governance/settings', '/governance/notices', '/governance/notices/new', '/governance/my-notices', '/governance/notes', '/governance/notes/new', '/governance/targets', '/governance/targets/new', '/governance/compliance', '/governance/departments', '/governance/employees', '/governance/log'],
+    apiMounts: ['/governance'],
+    modules: ['registerGovernanceModule'],
+  },
+  {
     code: 'portal',
     routes: ['/', '/me/profile', '/me/requests', '/me/attendance', '/me/payslips', '/me/performance', '/me/training', '/me/tickets', '/tickets', '/news', '/tasks', '/tasks/board', '/calendar', '/notifications'],
     nav: ['/', '/me/profile', '/me/requests', '/me/attendance', '/me/payslips', '/me/tickets', '/tasks', '/calendar', '/news', '/notifications'],
@@ -149,6 +158,6 @@ describe('department smoke — routes, navigation, labels, API mounts and module
   }
   it('the departments table of scripts/wt.mjs names every module that exists in the API', () => {
     const wt = read('scripts/wt.mjs');
-    for (const m of ['sales', 'hr', 'finance', 'marketing', 'sustainability', 'cs', 'procurement', 'it', 'legal']) expect(wt).toContain(`apps/api/src/modules/${m}/`);
+    for (const m of ['sales', 'hr', 'finance', 'marketing', 'sustainability', 'cs', 'procurement', 'it', 'legal', 'governance']) expect(wt).toContain(`apps/api/src/modules/${m}/`);
   });
 });

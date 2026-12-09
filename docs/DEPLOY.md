@@ -9,8 +9,20 @@ from a workflow or a laptop. Hosting choices and the open items are in **DECISIO
 
 | Job | Runs when | Does |
 |---|---|---|
-| `check` | every push to `main` and the department/`infra-*` branches, every PR | `pnpm install --frozen-lockfile`, lint, typecheck, tests, web build |
-| `deploy-staging` | after `check`, on a **push** to `main` or `infra-deploy`, only when the variable `STAGING_DEPLOY` is `on` | signs in to AWS with GitHub's OIDC token → copies `STAGING_MONGODB_URI` to SSM when set → `scripts/first-deploy.sh staging` (generates missing secrets, `serverless deploy`, invokes the `baseline` function, web upload, smoke checks (a)–(c) and (e)) |
+| `static` | every push to `main` and the department/`infra-*` branches, every PR | `pnpm install --frozen-lockfile`, lint, typecheck, the web and shared tests, web build (~2 min) |
+| `api-tests (1/4)` … `(4/4)` | same, in parallel with `static` | the API suite split by file with `vitest run --shard=<n>/4`, each shard with its own in-memory replica set (~5–9 min each) |
+| `check` | after `static` and the four shards, also when one failed | green only when all of them are green — **the one required status**; branch protection and `deploy-staging` wait for it |
+| `deploy-staging` | after `check`, on a **push** to `main` or `infra-deploy`, only when the variable `STAGING_DEPLOY` is `on` | signs in to AWS with GitHub's OIDC token → copies `STAGING_MONGODB_URI` to SSM when set → `scripts/first-deploy.sh staging` (generates missing secrets, `serverless deploy`, invokes the `baseline` function, web upload, smoke checks (a)–(c) and (e)) → the smoke lines and the cold-start report ("Cold starts" below) as notice annotations on the run page |
+
+Until 2026-12-09 `check` was one job of ~30 minutes (the tests alone 28:29 on 8ea2e98); split as above it takes ~10.
+The shards are cut by **measured duration**, not by vitest's hash-and-count split (which gave one shard 8.5–12 minutes
+and another 4.3): `apps/api/src/test/durationSequencer.ts` reads `apps/api/test-durations.json` (seconds per test
+file, plus ~4 s of setup per file that the reporter does not count; a new file weighs the median) and puts the
+heaviest files first into the lightest shard. Each shard publishes
+its per-file durations as a notice; when the shards drift apart, refresh the file from a green run with
+`node scripts/test-durations.mjs --from-run <run id>` and commit it. When a shard nears its 25-minute timeout, add a
+shard: the matrix list, the job name and the `--shard` total in `ci.yml` change together. The job log needs admin
+rights to read; the annotations do not.
 
 Until `STAGING_DEPLOY` is `on` the deploy job is **skipped**, so CI stays green while the AWS side is being prepared.
 Deploys never run in parallel (`concurrency: deploy-staging`). **No AWS access keys are stored in GitHub.**
@@ -150,13 +162,19 @@ Check (d) prints the session IP next to your public IP; an IPv6 session address 
 
 Check (a) prints its own time: right after a deploy it is the first request the new code receives, i.e. a cold start.
 
-### Lambda concurrency (staging, 2026-12-08)
+### Lambda concurrency (staging, updated 2026-12-09)
 
-The owner's account has the new-account Lambda quota of **10 concurrent executions** (AWS default 1000, adjustable in
-Service Quotas → AWS Lambda → Concurrent executions; the owner has requested the increase). Above it Lambda throttles
-and API Gateway answers **503 at once** (`{"message":"Service Unavailable"}`, CloudWatch `Throttles`) — not the 29 s
-timeout of the old cold start. So check (e) sends at most `limit − 2` requests (the outbox and jobs functions share the
-limit), and the web client retries an idempotent `GET` refused with 429 or 503 up to 3 times with a jittered 200–800 ms
+The owner's account started with the new-account Lambda quota of 10 concurrent executions; above it Lambda throttles
+and API Gateway answers **503 at once** (`{"message":"Service Unavailable"}`, CloudWatch `Throttles`). AWS approved the
+increase on **2026-12-09**: the account limit is now **1000** in `eu-north-1`, so check (e) sends min(20, 1000 − 2) =
+**20** requests.
+
+The API function has a **reserved concurrency of 50** (`serverless.yml`), a free-tier guard rather than a speed
+setting: at most 50 API containers run at once, each holding at most `maxPoolSize` 5 connections plus one monitoring
+connection per replica-set member (3) — 50 × 8 = 400, under Atlas M0's **500** connections with room for the outbox,
+jobs and baseline functions — and a runaway loop cannot spend the free credits 1000 containers at a time. Reserved
+concurrency costs nothing (it is not provisioned concurrency) and leaves 950 for the other functions. Above 50 Lambda
+throttles; the web client retries an idempotent `GET` refused with 429 or 503 up to 3 times with a jittered 200–800 ms
 backoff (`apps/web/src/lib/api.ts`); writes are never retried.
 
 Use an account without an authenticator for (d) (the script logs out at the end).
@@ -235,7 +253,8 @@ an idle period answered **503** at API Gateway's 29 s limit. Now (`apps/api/src/
   `ensure*` function changes what it writes for the same data, bump `BASELINE_LOGIC_VERSION` in `bootstrap.ts`.
 
 By hand: `aws lambda invoke --function-name eayni-system-staging-baseline --cli-binary-format raw-in-base64-out
---cli-read-timeout 150 --payload '{}' out.json && cat out.json` → `{"outcome":"current|applied","hash":…,"ms":…}`.
+--cli-read-timeout 150 --payload '{}' out.json && cat out.json` → `{"outcome":"current|applied","hash":…,"ms":…,
+"indexes":{"models":…,"indexes":…,"ms":…,"failed":[…]}}` (collections and indexes — "Cold starts" below).
 
 Then create the first admin (item 1):
 
@@ -247,6 +266,52 @@ It creates the ten official departments (DECISIONS §3; idempotent, no sample br
 people), and one `system_admin` with a random temporary password **printed once in the invoke output**:
 first login forces a password change and the authenticator enrolment (DECISIONS §2). It refuses when an active
 system admin already exists, and writes an audit row.
+
+### Cold starts
+
+Every new API container writes one `cold start` line when it has answered its first request
+(`apps/api/src/handlers/coldStart.ts`): `initMs` (process start → bundle loaded), `connectMs`, `baselineMs` (marker
+read done), `requestMs` (answered), the database commands it started before answering, by name, and the Atlas
+primary's region tag and round trip. After every staging deploy `scripts/coldstart-report.sh` pairs those lines with
+Lambda's `REPORT` line (`Init Duration`) per log stream and prints the containers of this deploy plus one summary line
+per burst of the last 24 hours; the `deploy-staging` job writes the summaries and the smoke lines as notice
+annotations on the run page. By hand: `AWS_REGION=eu-north-1 scripts/coldstart-report.sh staging <epoch-ms>`.
+
+**What it measured on 2026-12-09** (staging, 20-request burst of check (e) right after a deploy, median/max):
+
+| | Before (run 48265573355) | After (run 48268519079) |
+|---|---|---|
+| Lambda `Init Duration` (bundle load) | 2.08 / 2.12 s | 2.12 / 2.15 s |
+| connect (TLS + auth to Atlas M0) | 0.74 / 0.76 s | 0.38 / 0.39 s |
+| baseline marker read done at | **16.0 / 16.4 s** | **0.40 / 0.42 s** |
+| first invocation `Duration` | 16.2 / 16.4 s | 0.42 / 0.51 s |
+| commands sent before the first answer | 210 (207 `create`, 1 `find`) | 1 (`find`) |
+| Atlas primary | `EU_NORTH_1`, AWS — same Region as the Lambdas | same |
+| check (a) first request after the deploy | 9.3 s | 3.1 s |
+| check (e) slowest of 20 answers | **19.2 s** (19.5 s on main b5ac179) — FAIL | **3.1 s** — PASS |
+
+What is left of a cold start is Lambda's ~2.1 s `Init Duration` (loading the 13 MB bundle at 1024 MB) plus ~0.4 s
+to connect; the ~0.5 s between that and what the browser sees is CloudFront and API Gateway. The `baseline` function
+now spends ~34 s per deploy creating the collections and indexes (208 models, 716 indexes), before the smoke checks.
+
+One cold container alone read the marker at 2.6 s. **Cause:** Mongoose's `autoCreate` and `autoIndex` — on connect,
+every process sends `createCollection` for each of the 207 models and then `createIndex` for each of the 716 schema
+indexes. The marker `findOne` waits behind the 207 `create` commands queued first in the container's 5-connection
+pool, and ~20 containers doing it at once (~4,000 `create` and ~14,000 `createIndex`) saturate the shared M0. The
+Region, the connect time and the bundle were not the cause.
+
+**Fix:** deployed stages set `MONGO_INDEXES=deploy` (`serverless.yml`), so every function connects with `autoIndex` and
+`autoCreate` off (`mongooseConnectOptions` in `apps/api/src/db.ts`). The `baseline` function, which `first-deploy.sh`
+invokes after the last `serverless deploy` and before the smoke checks, runs `ensureCollectionsAndIndexes()` first:
+each model's collection, then its indexes, idempotent, never dropping anything; it imports the app so it sees every
+model the API registers. The `bootstrap` function does the same on a fresh database. An index MongoDB refuses is
+reported in the baseline output (`indexes.failed`), not thrown — autoIndex only emitted it. Local dev and the tests
+keep Mongoose's default (`MONGO_INDEXES=connect`). A model or index added in a deploy exists from the moment the
+`baseline` function has run, a few seconds after `serverless deploy`.
+
+Known refused index (2026-12-09, HR's code, not changed here): `PayrollRun` `period_unique_live` uses `$ne` in its
+`partialFilterExpression`, which partial indexes do not support, so "one live payroll run per period" has never been
+enforced by the database; the baseline output lists it until HR changes the index.
 
 ### MongoDB Atlas location and network access
 
