@@ -6,6 +6,8 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 
 Skeleton written 2026-12-08 before any code. The Implementation and Test columns are filled by the slice that builds the row.
 
+**Done 2026-12-09:** every row is ✅; the owner walked `gov-g6` on 5310 and approved the merge into `main` (DECISIONS §34 «after the walk»). The walk's eight points are the last table.
+
 ## §1 المتطلبات
 
 | § | Item | Implementation | Test | Status |
@@ -42,14 +44,14 @@ Skeleton written 2026-12-08 before any code. The Implementation and Test columns
 | § | الخانة — التفاصيل | Implementation | Test | Status |
 |---|---|---|---|---|
 | §3 | رقم المهمة — تلقائي | `GTK-YYYY-#####` from `nextNumber('govTask')` | `gov-g1.test.ts` «number, assignment date and state are the system's…» | ✅ g1 |
-| §3 | عنوان المهمة — كتابة نص | `title` (3–200) | `gov-g1.test.ts` «every missing field is named in Arabic…» | ✅ g1 |
+| §3 | عنوان المهمة — كتابة نص | `title` (3–200); an empty task's refusal is headed «عنوان المهمة مطلوب», and the banner moves to the next field still wrong once the title is typed (owner 2026-12-09) | `gov-g1.test.ts` «every missing field is named in Arabic…»; `gov-walk2.test.ts` «an empty task is headed «عنوان المهمة مطلوب»…»; web `gov-walk2.test.ts` ««عنوان المهمة مطلوب» leaves the banner once the title is typed…» | ✅ g1, g6 |
 | §3 | الإدارة — قائمة منسدلة | `departmentId` from the org chart's active departments | `gov-g1.test.ts` «every missing field…», «the responsible employees belong…» | ✅ g1 |
 | §3 | الموظف المسؤول — اختيار موظف أو أكثر | `assignees[]` — one task, one number, one reply each (Q3), filtered by the department (Q4) | `gov-g1.test.ts` «the responsible employees belong to the chosen department (Q4)…» | ✅ g1 |
 | §3 | تفاصيل المهمة — كتابة نص | `details` (3–20000) | `gov-g1.test.ts` «every missing field is named in Arabic…» | ✅ g1 |
 | §3 | المرفقات — اختياري | `attachmentIds` claimed for `gov_task`; read by the task's circle only | `gov-g1.test.ts` «number, assignment date…» | ✅ g1 |
 | §3 | الأولوية — عادي – عاجل | `priority` normal/urgent — «عادي – عاجل» | `gov-g1.test.ts` «every missing field…» | ✅ g1 |
 | §3 | تاريخ الإسناد — تلقائي | `assignedAt` set by the server | `gov-g1.test.ts` «number, assignment date and state are the system's…» | ✅ g1 |
-| §3 | تاريخ التسليم — تحديد التاريخ | `dueDate` (Riyadh day), never before today | `gov-g1.test.ts` «…the due date never precedes today» | ✅ g1 |
+| §3 | تاريخ التسليم — تحديد التاريخ | `dueDate` (Riyadh day), never before today; empty → «تاريخ التسليم مطلوب», another shape → «تاريخ التسليم بصيغة سنة-شهر-يوم» (owner 2026-12-09) | `gov-g1.test.ts` «…the due date never precedes today»; `gov-walk2.test.ts` ««تاريخ التسليم» and «موعد المعالجة» empty or missing…» | ✅ g1, g6 |
 | §3 | حالة المهمة — جديدة – قيد التنفيذ – مكتملة – متأخرة | Computed (Q5): جديدة → قيد التنفيذ → مكتملة; متأخرة when not complete after the due date | `gov-g1.test.ts` ««متأخرة» is computed from the due date…» | ✅ g1 |
 | §3 | رد الموظف — إرفاق الرد وإثبات الإنجاز | `POST /governance/tasks/:id/reply` text + at least one proof file (Q6); start; a returned reply is answered again (Q7); the responsible sees his task in «مهامي» (work source `gov_tasks`, Q9) | `gov-g1.test.ts` «the responsible starts, replies with proof…», «Governance returns a reply…», «the task shows in the responsible's «مهامي»…» | ✅ g1 |
 | §3 | اعتماد الإنجاز — من قسم الحوكمة | `POST /governance/tasks/:id/assignees/:userId/approve|return` — any member of Governance, never his own reply (Q2); the approver is recorded | `gov-g1.test.ts` «who may answer and who may approve…», «…never approves his own reply (Q2)» | ✅ g1 |
@@ -75,3 +77,16 @@ Skeleton written 2026-12-08 before any code. The Implementation and Test columns
 | a | The KPI targets each module lets its manager set (Sales, CS, Operations, Finance, Procurement, IT, Marketing, Sustainability, HR) become these same records, taken over and never copied | Sales, Customer Service, Procurement, IT, Marketing and Sustainability write and read their targets through `core/targets/modules.ts` (one record per cell with Governance: the KPI registry code, Governance's classification, `scope` only for a rep, campaign or platform); their six old collections are no longer written and are carried over once by `takeOverModuleTargets()` (bootstrap and seed); module screens, numbers and messages unchanged. Operations and Finance have no target store; HR's employee goals stay HR's (Q24); the modules' SLA settings stay settings (Q25) | `gov-g6.test.ts` «Governance first: the module shows Governance's value…»; `gov-g6.test.ts` «the takeover carries every old row … once, and skips a cell already in the store»; the six modules' target tests (sales-s4/s5, cs-c4, procurement-p5, it-it5, it-walk, marketing-m1, sustainability-su2/3/4) | ✅ g6 |
 | b | Governance reads every department's records, reports and dashboards read-only and never edits another department's record; personal data of customers and employees masked or left out; no other department's legal requests | Read-only hub over the core export builder with the personal-data columns left out (`hub.service.ts` `personalField`), Legal's reports and the accounts excluded, no write route on another module; Governance's roles get no other module's grant | `gov-g5.test.ts` «every department's reports are listed except Legal's and the accounts; personal columns are left out, salaries stay»; `gov-g5.test.ts` «a report runs read-only…» | ✅ g5 (salaries stay visible — DECISIONS §34 Q22, «مؤقت حتى اعتماد المالك») |
 | c | «المناطق» in §1.4 are the operating and collection sites already in the system | `siteId` from the operating and collection sites of the org chart (`/governance/targets/meta`) | `gov-g4.test.ts` «Governance creates a target per period, department, site and classification…» | ✅ g4 |
+
+## The owner's walk on 5310 (2026-12-09, DECISIONS §34 «after the walk»)
+
+| # | Point | Implementation | Test | Status |
+|---|---|---|---|---|
+| 1 | «الاطلاع على الموظفين» shows the job title HR shows | HR's `staffDirectory()` returns the position's `titleAr` (`hr/reads.ts`) | `gov-walk2.test.ts` «the title comes from HR's read function…» | ✅ g6 |
+| 2 | The hub's reports show the departments' Arabic, not codes, in the preview, Excel and PDF | `governance/hubLabels.ts` (shared lists and the departments' settings); the targets report in riyals with the unit in Arabic | `gov-walk2.test.ts` «HR's «الموظفون» shows ذكر/أنثى…», «every code of the departments' lists has its label…», «the labels are the ones HR's and the targets' screens show…»; `seed.test.ts` (every hub report on the sample set, no raw code) | ✅ g6 |
+| 3 | An empty required day says «… مطلوب» | `govDay` in `@eayni/shared` | `gov-walk2.test.ts` ««تاريخ التسليم» and «موعد المعالجة» empty or missing…»; `gov-g1.test.ts`, `gov-g3.test.ts` | ✅ g6 |
+| 4 | A field's message goes as soon as the field is fixed | `useGovRefusal` and `keepUnfixed` on every Governance form | web `gov-walk2.test.ts` «point 4» | ✅ g6 |
+| 5 | «أُخفي … حقل» agrees with its number | i18next Arabic plural forms of `gov.hub.omitted` | web `gov-walk2.test.ts` «point 5» | ✅ g6 |
+| 6 | An oversight note is closed by Governance by hand after its last action (owner's decision) | `closeNote` only; GOV.md step 10, GOV_PLAN, this file corrected | `gov-g3.test.ts` «the full cycle…: Governance closes the note by hand…» | ✅ g6 |
+| 7 | Finance's reports in the hub read as the executive reads them («مؤقت حتى اعتماد المالك») | `reader: 'oversight'` from the hub only (`finance/reports.ts`, `revenueReports.ts`) | `gov-walk2.test.ts` «a Governance member and the Governance manager read every department's Finance reports…» | ✅ g6 |
+| 8 | The top banner follows the fields: the next one still wrong, or nothing (the owner's approval, point 1) | `bannerAfter` used by `useGovRefusal`; a refusal that names no field goes with the first edit | web `gov-walk2.test.ts` «GOV approval, point 1…»; `gov-walk2.test.ts` «an empty task is headed…» | ✅ g6 |
