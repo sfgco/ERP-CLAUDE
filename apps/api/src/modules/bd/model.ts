@@ -213,6 +213,8 @@ export const BdGrowth = model(
       title: { type: String, required: true },
       description: { type: String, required: true },
       partyName: { type: String, required: true },
+      /** The entity's name normalized (Arabic letters, spaces, case) — to warn of another opportunity for it (owner's walk). */
+      partyKey: { type: String, default: '', index: true },
       expectedValueHalalas: { type: Number, default: null },
       feasibility: { type: String, default: '' },
       decidedByName: { type: String, default: '' },

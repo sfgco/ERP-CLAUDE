@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
@@ -14,6 +15,7 @@ import { Alert, Button, Card, EmptyState, Field, Input, Select, Spinner, Table, 
 import { FileUploader } from '@/shared/files/FileUploader';
 import { FileList, When, reason } from './_ui';
 import { linkTo, sar, text, type RegisterConfig } from './RegisterPages';
+import { arNum } from './_format';
 
 /**
  * b5 on the web [BD §1.7; DECISIONS §35 Q22, Q26]: «الفرص والشراكات» with the hand-over to Sales or Sustainability and the
@@ -120,6 +122,39 @@ function GrowthHandover({ rec, refresh }: { rec: Record<string, unknown>; refres
   );
 }
 
+// ---- Owner's walk 2026-12-09, point 4: the same entity already has an opportunity — a warning, never a refusal ----------
+type SameParty = { _id: string; number: string; title: string; stateAr: string };
+export function SamePartyList({ items, titleKey }: { items: SameParty[]; titleKey: string }) {
+  const { t } = useTranslation();
+  if (!items.length) return null;
+  return (
+    <Alert kind="warning">
+      <p className="font-medium">{t(titleKey)}</p>
+      <ul className="mt-1 list-inside list-disc space-y-0.5">
+        {items.map((g) => (
+          <li key={g._id}>
+            <Link className="text-brand-700 hover:underline" to={`/bd/growth/${g._id}`}>
+              <bdi>{g.number}</bdi>
+            </Link>{' '}
+            — {g.title} ({g.stateAr})
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 text-xs">{t('bd.growth.samePartyHint')}</p>
+    </Alert>
+  );
+}
+/** On the form: asked once the entity's name has rested for a moment. */
+function SamePartyNotice({ partyName }: { partyName: string }) {
+  const [name, setName] = useState(partyName.trim());
+  useEffect(() => {
+    const h = setTimeout(() => setName(partyName.trim()), 400);
+    return () => clearTimeout(h);
+  }, [partyName]);
+  const q = useQuery({ queryKey: ['bd', 'growth', 'same-party', name], queryFn: () => get<{ items: SameParty[] }>(`/bd/growth/same-party?partyName=${encodeURIComponent(name)}`), enabled: name.length >= 2 });
+  return <SamePartyList items={name.length >= 2 ? (q.data?.items ?? []) : []} titleKey="bd.growth.samePartyForm" />;
+}
+
 export const GROWTH: RegisterConfig = {
   name: 'growth',
   ns: 'bd.growth',
@@ -150,7 +185,13 @@ export const GROWTH: RegisterConfig = {
     { labelKey: 'bd.growth.decidedBy', value: (r) => text(r.decidedByName) },
   ],
   ownActions: ['handover'],
-  section: (rec, refresh) => <GrowthHandover rec={rec} refresh={refresh} />,
+  formNotice: (values) => <SamePartyNotice partyName={values.partyName ?? ''} />,
+  section: (rec, refresh) => (
+    <>
+      <SamePartyList items={(rec.sameParty as SameParty[]) ?? []} titleKey="bd.growth.samePartyRecord" />
+      <GrowthHandover rec={rec} refresh={refresh} />
+    </>
+  ),
 };
 
 // ---- «الأرشيف» --------------------------------------------------------------------------------------------------------
@@ -176,7 +217,7 @@ function DocumentVersions({ rec, refresh }: { rec: Record<string, unknown>; refr
       <Table head={[t('bd.archive.version'), t('bd.archive.file'), t('bd.archive.uploadedBy'), t('bd.archive.at')]}>
         {versions.map((v) => (
           <tr key={v.version}>
-            <Td>{v.version}</Td>
+            <Td>{arNum(v.version)}</Td>
             <Td>
               <FileList files={[v]} />
             </Td>

@@ -5,14 +5,14 @@ import { useTranslation } from 'react-i18next';
 import { api, get, post, put } from '@/lib/api';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { BdNumber, BdReaderOnly, When, reason } from './_ui';
+import { PeriodPicker } from '../governance/HomePage';
+import { arNum, kpiValue, sar, type KpiFigure } from './_format';
 import type { Paged } from './_data';
 
 /**
  * b6 [BD §1.6, §5, §6; DECISIONS §35 Q27–Q36, Q38; port P9]: «مؤشرات الأداء», «التنبيهات الذكية», «السجل», Finance's
  * confirmation of savings and BD's settings. The server decides who reads and who acts; empty owner values read «غير محدد».
  */
-const sar = (h: number) => (h / 100).toLocaleString('ar-SA', { maximumFractionDigits: 2 });
-const pct = (bp: number) => (bp / 100).toLocaleString('ar-SA', { maximumFractionDigits: 1 });
 function useParam() {
   const [sp, setSp] = useSearchParams();
   const set = (k: string, v: string) => {
@@ -26,33 +26,25 @@ function useParam() {
 }
 
 // ---- «مؤشرات الأداء» [BD §6] -------------------------------------------------------------------------------------------
-interface Kpi {
+interface Kpi extends KpiFigure {
   code: string;
   nameAr: string;
-  unit: 'bp' | 'halalas' | 'count';
-  actual: number | null;
   detail?: Record<string, number | null>;
 }
 export function BdKpiPage() {
   const { t } = useTranslation();
   const { sp, set } = useParam();
   const period = sp.get('period') ?? '';
-  const q = useQuery({ queryKey: ['bd', 'kpi', period], queryFn: () => get<{ period: string; periodAr: string; items: Kpi[] }>(`/bd/kpi${period ? `?period=${period}` : ''}`) });
-  const value = (k: Kpi) => (k.actual === null ? t('bd.kpi.noData') : k.unit === 'halalas' ? `${sar(k.actual)} ${t('bd.common.sar')}` : k.unit === 'bp' ? `${pct(k.actual)}${t('bd.common.percent')}` : String(k.actual));
+  const q = useQuery({ queryKey: ['bd', 'kpi', period], queryFn: () => get<{ period: string; periodAr: string; from: string; to: string; items: Kpi[] }>(`/bd/kpi${period ? `?period=${encodeURIComponent(period)}` : ''}`) });
   return (
     <BdReaderOnly>
       <div className="space-y-4">
         <PageHeader title={t('bd.kpi.title')} subtitle={q.data ? t('bd.kpi.subtitle', { period: q.data.periodAr }) : ''} />
-        <Card>
-          <div className="flex flex-wrap items-end gap-3">
-            <Field label={t('bd.kpi.period')}>
-              <Input value={period} placeholder={t('bd.kpi.periodHint')} onChange={(e) => set('period', e.target.value.trim())} />
-            </Field>
-            <Link className="text-sm text-emerald-700 hover:underline" to="/bd/targets">
-              {t('bd.kpi.targets')}
-            </Link>
-          </div>
-        </Card>
+        {/* The same period picker as Governance's performance board (owner's walk 2026-12-09, point 2): period type, then month, quarter or year. */}
+        <PeriodPicker current={q.data?.period ?? period} setPeriod={(p) => set('period', p)} range={q.data ? t('gov.dash.range', { period: q.data.periodAr, from: q.data.from, to: q.data.to }) : ''} />
+        <Link className="inline-block text-sm text-emerald-700 hover:underline" to="/bd/targets">
+          {t('bd.kpi.targets')}
+        </Link>
         {q.isLoading ? (
           <Spinner />
         ) : q.error || !q.data ? (
@@ -61,7 +53,9 @@ export function BdKpiPage() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {q.data.items.map((k) => (
               <Card key={k.code} title={k.nameAr}>
-                <p className="text-2xl font-semibold">{value(k)}</p>
+                <p className="text-2xl font-semibold">
+                  <bdi>{kpiValue(k, t)}</bdi>
+                </p>
                 {k.code === 'bd.savings' && !!k.detail?.pendingHalalas && <p className="mt-1 text-sm text-amber-700">{t('bd.kpi.pending', { v: sar(k.detail.pendingHalalas) })}</p>}
                 <p className="mt-1 text-xs text-slate-500">{t(`bd.kpi.how.${k.code.slice(3)}`)}</p>
               </Card>
@@ -167,7 +161,7 @@ function Pager({ page, total, onPage }: { page: number; total: number; onPage: (
   const { t } = useTranslation();
   return (
     <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
-      <span>{t('bd.common.total', { n: total })}</span>
+      <span>{t('bd.common.total', { n: arNum(total) })}</span>
       <span className="flex gap-2">
         <Button variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>
           {t('bd.common.prev')}

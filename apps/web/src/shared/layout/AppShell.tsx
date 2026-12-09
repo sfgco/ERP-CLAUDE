@@ -817,7 +817,7 @@ export function AppShell() {
   );
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[260px_1fr]">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
       <aside className="hidden border-e border-slate-200 bg-white lg:block">{sidebar}</aside>
       {open && (
         <div className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden" onClick={() => setOpen(false)}>
@@ -826,7 +826,7 @@ export function AppShell() {
           </aside>
         </div>
       )}
-      <div className="flex min-h-dvh flex-col">
+      <div className="flex min-h-dvh min-w-0 flex-col">
         <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-slate-200 bg-white/90 px-3 py-2 backdrop-blur sm:px-5">
           <button
             className="rounded-md p-2 text-slate-600 lg:hidden"

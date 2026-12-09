@@ -11,6 +11,7 @@ import { cardValue } from '../governance/HomePage';
 import { useBdMeta, type BdMeta, type Paged } from './_data';
 import { BdNumber, Day, FileList, When, reason, useBdRefusal } from './_ui';
 import { usePeople } from './ProjectsPages';
+import { arPlain } from './_format';
 
 /**
  * BD's registers on the web [BD §1.4, §1.7; plan §16; DECISIONS §35 Q20–Q26]: one list, one form and one record page for
@@ -50,6 +51,8 @@ export interface RegisterConfig {
   noAttachments?: boolean;
   /** Shown under the list (the archive's files of every BD record). */
   listExtra?: () => ReactNode;
+  /** A notice on the new-record form above «حفظ», from what is typed (a growth opportunity's entity — owner's walk). */
+  formNotice?: (values: Record<string, string>) => ReactNode;
 }
 type Row = Record<string, unknown> & { _id: string; number: string; state: string; stateAr: string };
 type Rec = Row & { files: { attachmentId: string; fileName: string; size: number; mimeType: string }[]; events: { type: string; note: string; byName: string; at: string }[]; actions: { code: string; labelAr: string; noteRequired: boolean }[] };
@@ -59,7 +62,8 @@ const STATE_TONE: Record<string, 'slate' | 'blue' | 'amber' | 'green' | 'red'> =
 };
 export const sar = (h: unknown, t: (k: string) => string) => (typeof h === 'number' ? cardValue({ value: h, unit: 'halalas' }, t) : '—');
 export const pct = (bp: unknown, t: (k: string) => string) => (typeof bp === 'number' ? cardValue({ value: bp, unit: 'bp' }, t) : '—');
-export const text = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : String(v));
+/** A shown value; a number in Arabic-Indic digits, without grouping (years, days, weights) — owner's walk 2026-12-09. */
+export const text = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'number' ? arPlain(v) : String(v));
 
 export function BdRegisterPage({ cfg }: { cfg: RegisterConfig }) {
   const { t } = useTranslation();
@@ -266,6 +270,7 @@ export function BdNewRecordPage({ cfg }: { cfg: RegisterConfig }) {
             <FileUploader onUploaded={(x) => setFiles((s) => [...s, x])} label={t('bd.common.attach')} />
           </div>
         )}
+        {cfg.formNotice && <div className="mt-3">{cfg.formNotice(values)}</div>}
         <div className="mt-4 flex gap-2">
           <Button loading={save.isPending} onClick={() => save.mutate()}>
             {t('bd.common.save')}

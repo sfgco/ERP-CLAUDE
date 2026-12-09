@@ -20,6 +20,7 @@ import { Alert, Badge, Button, Card, Table, Td } from '@/shared/ui';
 import { useBdMeta } from './_data';
 import { reason, useBdRefusal } from './_ui';
 import { Day, SpecField, TasksCard, bodyOf, linkTo, pct, sar, text, type FieldSpec, type RegisterConfig } from './RegisterPages';
+import { arNum } from './_format';
 
 /**
  * The b4 kinds on the web [BD §1.4, §1.7; DECISIONS §35 Q20–Q25]: «الخطط التشغيلية»، «فرص التطوير»، «المخاطر والتحديات»،
@@ -72,7 +73,7 @@ function PlanActivities({ rec, refresh }: { rec: Record<string, unknown>; refres
               <Td>
                 <Day at={a.startDate} /> — <Day at={a.endDate} />
               </Td>
-              <Td>{a.weight}</Td>
+              <Td>{arNum(a.weight)}</Td>
               <Td>
                 <Badge tone={a.state === 'done' ? 'green' : a.state === 'not_done' ? 'red' : 'slate'}>{a.stateAr}</Badge>
                 {a.note && <span className="block text-xs text-slate-500">{a.note}</span>}

@@ -360,6 +360,8 @@ export const bdGrowthInputSchema = z.object(
   },
   govNeed('بيانات الفرصة مطلوبة'),
 );
+/** Owner's walk 2026-12-09, point 4: the entity's other live opportunities, asked while the form is filled. */
+export const bdSamePartyQuerySchema = z.object({ partyName: z.string({ errorMap: () => ({ message: 'اسم الجهة نص' }) }).max(200, 'اسم الجهة لا يتجاوز 200 حرف').default('') });
 export type BdGrowthInput = z.infer<typeof bdGrowthInputSchema>;
 /** The hand-over (checked by the action itself, after the gate): Sales needs nothing more; Sustainability its entity and owner. */
 export const bdHandoverSchema = z

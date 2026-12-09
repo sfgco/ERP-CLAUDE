@@ -9,6 +9,7 @@ import { FileUploader } from '@/shared/files/FileUploader';
 import { cardValue } from '../governance/HomePage';
 import { useBdMeta, type Paged } from './_data';
 import { BdNumber, Day, FileList, When, reason, useBdRefusal } from './_ui';
+import { arNum } from './_format';
 
 /**
  * «المشاريع — المشاريع التطويرية» [BD §4, §1.4; plan §7; DECISIONS §35 Q13–Q17]: the register, a new project, and one
@@ -93,7 +94,7 @@ export function BdProjectsPage() {
         </div>
         {list.data && (
           <p className="mt-2 text-sm text-slate-500">
-            {BD_PROJECT_STATES.map((s) => `${t(`bd.projects.states.${s}`)}: ${list.data.counts[s] ?? 0}`).join(' · ')} · {t('bd.projects.lateCount', { n: list.data.late })}
+            {BD_PROJECT_STATES.map((s) => `${t(`bd.projects.states.${s}`)}: ${arNum(list.data.counts[s] ?? 0)}`).join(' · ')} · {t('bd.projects.lateCount', { n: arNum(list.data.late) })}
           </p>
         )}
       </Card>
@@ -118,7 +119,7 @@ export function BdProjectsPage() {
                   <Day at={p.startDate} /> — <Day at={p.endDate} />
                 </Td>
                 <Td>
-                  <bdi>{t('bd.projects.percent', { n: p.progress })}</bdi>
+                  <bdi>{t('bd.projects.percent', { n: arNum(p.progress) })}</bdi>
                 </Td>
                 <Td>
                   <span className="flex flex-wrap gap-1">
@@ -274,7 +275,7 @@ export function BdProjectPage() {
           <div>
             <dt className="text-slate-500">{t('bd.projects.progress')}</dt>
             <dd>
-              <bdi>{t('bd.projects.percent', { n: p.progress })}</bdi> <span className="text-slate-500">({t(`bd.projects.progressFrom.${p.progressFrom}`)})</span>
+              <bdi>{t('bd.projects.percent', { n: arNum(p.progress) })}</bdi> <span className="text-slate-500">({t(`bd.projects.progressFrom.${p.progressFrom}`)})</span>
             </dd>
           </div>
           <div>

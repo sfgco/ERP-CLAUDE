@@ -10,6 +10,7 @@ import {
   bdDocumentInputSchema,
   bdDocumentVersionSchema,
   bdGrowthInputSchema,
+  bdSamePartyQuerySchema,
   bdActivityInputSchema,
   bdActivityStateSchema,
   bdAnalysisQuerySchema,
@@ -164,6 +165,8 @@ r.post('/plans/:id/activities/:seq/state', ...authed, gate((req) => plans.requir
 
 // ---- b5 [BD §1.7; Q22, Q26]: growth opportunities handed to their owners (P8), the archive with versions ------------------
 r.get('/growth/handover-options', ...authed, json((req) => growth.handoverOptions(req)));
+// Owner's walk 2026-12-09, point 4: the entity's other live opportunities — a warning on the form, never a refusal.
+r.get('/growth/same-party', ...authed, member('التحقق من فرص الجهة'), validate(bdSamePartyQuerySchema, 'query'), json((req) => growth.samePartyCheck(req, String((req.query as { partyName?: string }).partyName ?? ''))));
 mountRegister('growth', growth.GROWTH, bdGrowthInputSchema);
 r.get('/archive/files', ...authed, validate(bdArchiveFilesQuerySchema, 'query'), json((req) => growth.archiveFiles(req, req.query as never)));
 mountRegister('archive', growth.DOCUMENT, bdDocumentInputSchema);

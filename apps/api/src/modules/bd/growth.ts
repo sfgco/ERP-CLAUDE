@@ -6,6 +6,7 @@ import {
   BD_RECORD_TYPES,
   LEAD_STATE_AR,
   bdHandoverSchema,
+  normalizeArabic,
   type CreateLeadInput,
   type LeadState,
 } from '@eayni/shared';
@@ -52,6 +53,38 @@ async function ownerState(d: Record<string, unknown>) {
   return p ? { to: 'sustainability', toAr: BD_HANDOVER_TARGET_AR.sustainability, number: p.number, state: p.state, stateAr: p.stateAr, assigneeName: p.ownerName, outcome: '', converted: p.state === 'active', entityNameAr: p.entityNameAr } : null;
 }
 
+/** The states in which an opportunity is still the entity's: open or handed over (a dropped one is not). */
+const LIVE_STATES = ['identified', 'studying', 'approved', 'handed_over'];
+export const partyKeyOf = (name: unknown) => normalizeArabic(str(name)).toLowerCase().replace(/[\s\u200c-\u200f]+/g, ' ').trim();
+
+/**
+ * Owner's walk 2026-12-09, point 4: another opportunity for the same entity, open or handed over — a warning, never a
+ * refusal. Records written before `partyKey` existed are matched on their name.
+ */
+export async function samePartyGrowth(name: unknown, exceptId?: unknown) {
+  const key = partyKeyOf(name);
+  if (key.length < 2) return [];
+  const rows = await BdGrowth.find({
+    deletedAt: null,
+    state: { $in: LIVE_STATES },
+    ...(exceptId ? { _id: { $ne: exceptId } } : {}),
+    $or: [{ partyKey: key }, { partyKey: '' }, { partyKey: { $exists: false } }],
+  })
+    .sort({ createdAt: 1 })
+    .select('number title partyName state handover createdAt')
+    .lean();
+  return rows
+    .filter((g) => partyKeyOf(g.partyName) === key)
+    .map((g) => ({ _id: str(g._id), number: g.number, title: g.title, partyName: g.partyName, state: g.state, stateAr: BD_GROWTH_STATE_AR[g.state as keyof typeof BD_GROWTH_STATE_AR] ?? str(g.state), handedTo: (g.handover as { to?: string } | null)?.to ?? null }));
+}
+
+/** The form's check while the entity's name is typed — BD members only (they are the ones who register). */
+export async function samePartyCheck(req: AuthedRequest, partyName: string) {
+  const r = bdReach(req);
+  if (!r.member) throw forbidden('التحقق من فرص الجهة لقسم تطوير الأعمال فقط');
+  return { items: await samePartyGrowth(partyName) };
+}
+
 export const GROWTH: RegisterKind = {
   recordType: 'growth',
   sourceType: RECORD,
@@ -64,12 +97,20 @@ export const GROWTH: RegisterKind = {
   stateAr: BD_GROWTH_STATE_AR,
   build: async (_req, _r, i) => {
     await deptExists(i.departmentId);
-    return { kind: i.kind, title: i.title, description: i.description, partyName: i.partyName, departmentId: i.departmentId ?? null, expectedValueHalalas: i.expectedValueHalalas ?? null, feasibility: i.feasibility ?? '' };
+    return { kind: i.kind, title: i.title, description: i.description, partyName: i.partyName, partyKey: partyKeyOf(i.partyName), departmentId: i.departmentId ?? null, expectedValueHalalas: i.expectedValueHalalas ?? null, feasibility: i.feasibility ?? '' };
   },
   search: (d) => [str(d.title), str(d.description), str(d.partyName)],
   listFilter: (q) => (q.kind ? { kind: q.kind } : {}),
   row: (d) => ({ title: d.title, kind: d.kind, kindAr: BD_GROWTH_KIND_AR[d.kind as keyof typeof BD_GROWTH_KIND_AR] ?? str(d.kind), partyName: d.partyName, expectedValueHalalas: d.expectedValueHalalas ?? null, handedTo: (d.handover as { to?: string } | null)?.to ?? null }),
-  detail: async (d) => ({ description: d.description, feasibility: d.feasibility ?? '', decidedByName: d.decidedByName ?? '', handover: d.handover ?? null, owner: await ownerState(d) }),
+  detail: async (d, _req, r) => ({
+    description: d.description,
+    feasibility: d.feasibility ?? '',
+    decidedByName: d.decidedByName ?? '',
+    handover: d.handover ?? null,
+    owner: await ownerState(d),
+    // BD and the executive see the entity's other live opportunities; a concerned manager reads this record only.
+    sameParty: r.member || r.executive ? await samePartyGrowth(d.partyName, d._id) : [],
+  }),
   actions: {
     study: { labelAr: 'بدء دراسة الجدوى', from: ['identified'], to: 'studying', who: 'member' },
     approve: { labelAr: 'اعتماد متابعة الفرصة', from: ['identified', 'studying'], to: 'approved', who: 'manager', run: async (_d, ctx) => ({ decidedByName: ctx.r.nameAr }) },
