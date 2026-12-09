@@ -2,13 +2,12 @@ import { MKT_BUILTIN_METRICS } from '@eayni/shared';
 import { withTransaction } from '../../db';
 import { nextNumber } from '../numbering/service';
 import { Department } from '../org/model';
-import { SalesTargetVersion } from '../../modules/sales/management.model';
-import { PriceItem } from '../../modules/sales/pricing.model';
-import { CsTarget } from '../../modules/cs/model';
-import { PrcTarget } from '../../modules/procurement/kpi.model';
-import { ItTarget } from '../../modules/it/security.model';
-import { MktMetric, MktProject, MktTarget } from '../../modules/marketing/model';
-import { SusTarget } from '../../modules/sustainability/model';
+import { legacySalesTargetRows } from '../../modules/sales/legacyTargets';
+import { legacyKpiTargetRows as legacyCsTargets } from '../../modules/cs/legacyTargets';
+import { legacyKpiTargetRows as legacyPrcTargets } from '../../modules/procurement/legacyTargets';
+import { legacyKpiTargetRows as legacyItTargets } from '../../modules/it/legacyTargets';
+import { legacyKpiTargetRows as legacySusTargets } from '../../modules/sustainability/legacyTargets';
+import { legacyMarketingTargetRows } from '../../modules/marketing/legacyTargets';
 import { Target, TargetVersion } from './model';
 import { kpiCell, marketingCell, moduleKey, periodShape, salesCell, toStored, type ModuleCell, type ModuleSource } from './modules';
 
@@ -142,9 +141,8 @@ export async function takeOverModuleTargets(): Promise<TakeoverResult> {
   const out = {} as TakeoverResult;
 
   // Sales [SAL §11.1]: one cell per old key; a material keeps its price-list name as the classification's label.
-  const sales = await SalesTargetVersion.find({}).lean();
-  const materialIds = [...new Set(sales.filter((r) => r.dimension === 'material' && r.dimensionKey).map((r) => String(r.dimensionKey)))].filter((id) => /^[0-9a-f]{24}$/i.test(id));
-  const materials = new Map((await PriceItem.find({ _id: { $in: materialIds } }).select('nameAr').lean()).map((p) => [String(p._id), String(p.nameAr ?? '')]));
+  // Each module reads its own old rows (CLAUDE.md «Architecture»: never another module's model).
+  const { rows: sales, materialNames: materials } = await legacySalesTargetRows();
   out.sales = await carryAll(
     [...groupBy(sales, (r) => r.key).values()].map((rows) => {
       const r = rows[0];
@@ -155,23 +153,22 @@ export async function takeOverModuleTargets(): Promise<TakeoverResult> {
 
   // Customer Service, Procurement, IT and Sustainability: one cell per KPI and period.
   const kpiModules = [
-    ['cs', CsTarget],
-    ['procurement', PrcTarget],
-    ['it', ItTarget],
-    ['sustainability', SusTarget],
+    ['cs', legacyCsTargets],
+    ['procurement', legacyPrcTargets],
+    ['it', legacyItTargets],
+    ['sustainability', legacySusTargets],
   ] as const;
-  for (const [source, model] of kpiModules) {
-    const rows = (await (model as typeof CsTarget).find({}).lean()) as unknown as (OldVersion & { kpiCode: string; period: string })[];
+  for (const [source, read] of kpiModules) {
+    const rows = (await read()) as unknown as (OldVersion & { kpiCode: string; period: string })[];
     out[source] = await carryAll(
       [...groupBy(rows, (r) => `${r.kpiCode}|${r.period}`).values()].map((g) => ({ cell: kpiCell(source, g[0].kpiCode, g[0].period), rows: g, departmentId: depts.get(source) ?? null })),
     );
   }
 
   // Marketing [MKT §4, §12.2]: the metric's unit and direction; a project (a campaign's too) is the classification.
-  const mkt = await MktTarget.find({}).lean();
+  const { rows: mkt, metricDefs, projectNames: projects } = await legacyMarketingTargetRows();
   const defs = new Map<string, { unit?: string | null; direction?: string | null }>(MKT_BUILTIN_METRICS.map((m) => [m.code, m]));
-  for (const m of await MktMetric.find({}).select('code unit direction').lean()) defs.set(String(m.code), m as { unit?: string | null; direction?: string | null });
-  const projects = new Map((await MktProject.find({ _id: { $in: mkt.map((r) => r.projectId ?? (r.scope === 'project' ? r.scopeId : null)).filter(Boolean) } }).select('nameAr').lean()).map((p) => [String(p._id), String(p.nameAr ?? '')]));
+  for (const [code, d] of metricDefs) defs.set(code, d);
   out.marketing = await carryAll(
     [...groupBy(mkt, (r) => r.key).values()].map((rows) => {
       const r = rows[0];

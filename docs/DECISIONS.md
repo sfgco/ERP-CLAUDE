@@ -1217,4 +1217,19 @@ The owner added a new department, **«الحوكمة والرقابة»** (code 
 
 **Owner values — empty until the owner gives them** (nothing is flagged or alerted on an empty rule): the target values themselves; the low-performance pace threshold `gov.lowPerformancePaceBp` (Q19); the overdue repetition `gov.overdueRepeatBusinessDays` (Q8). **The one value the owner gave:** the reminder lead time, two working days (`gov.reminderBusinessDays = 2`, [GOV §1.9]).
 
+
+**The owner's answers on the self-check report (2026-12-09) — owner decisions, not provisional:**
+
+1. **Bounds never cross.** Every edit of a target — Governance's, a department manager's (answer a) or a module's own target screen — refuses a minimum above the maximum with an Arabic message. The store guards it on every write (`core/targets/service.ts`, `crossedBounds()`); a module, which writes one bound and keeps the one Governance set, is told «المستهدف أعلى من الحد الأقصى الذي حددته الحوكمة والرقابة …» or «… أقل من الحد الأدنى …»; a withdrawal keeps the values as they are. A minimum equal to the maximum is allowed. Tests: `gov-g6.test.ts` «no edit crosses the bounds…» (all six modules, Governance and the manager).
+2. **Governance follows the architecture rule now** (CLAUDE.md «Architecture»: no cross-module model imports). Every read of another department's data by Governance — the dashboards, the compliance board, the hub, the late-work alert, the actuals and the takeover of the modules' old targets — goes through read functions the owning module exports: `reads.ts` in HR, tickets, Operations, Customer Service, Procurement, IT, Marketing and Finance (Finance decides what a reader outside it sees: the executive's view); `legacyTargets.ts` in Sales, Customer Service, Procurement, IT, Marketing and Sustainability for the takeover; and the existing service functions (`salesCellActual()`, `marketingCellActual()`, `campaignNames()`, `metricNames()`, the modules' `kpiActuals()` / `kpiCards()`, `publishCircular()`). Business Development reuses this hub on the same terms. `gov-reads.test.ts` fails if a Governance file or `core/targets` imports another module's model again.
+3. **Older modules that still read another module's collections directly** — listed here, not changed now; they get their own infra task later (scan of `apps/api/src/modules`, static imports of another module's `model`, `*.model` or `*.queries`, tests aside, on 2026-12-09):
+
+| Module | File | Reads |
+|---|---|---|
+| HR | `hr/dashboard.routes.ts` | `tickets/model` |
+| IT | `it/infra.service.ts` | `cs/model`, `tickets/model` |
+| IT | `it/assets.service.ts` | `tickets/model` |
+| Sales | `sales/reports.ts` | `crm/model` (the shared CRM module) |
+| Employee tickets | `tickets/service.ts` | `hr/model` |
+
 Built on stacked branches `gov-g1` → `gov-g6` in the worktree `erp-1-governance`; not merged into `main` until the owner walks it and approves.

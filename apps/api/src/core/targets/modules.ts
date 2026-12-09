@@ -14,7 +14,14 @@ import {
 } from '@eayni/shared';
 import { Department } from '../org/model';
 import { Target, TargetVersion, type TargetDoc } from './model';
-import { changeTarget, createTarget, targetKey } from './service';
+import { badRequest } from '../http/errors';
+import { changeTarget, createTarget, crossedBounds, targetKey } from './service';
+
+/** A module's value against the other bound Governance set on the same cell (owner 2026-12-09). */
+export const CROSSED_MODULE_AR = {
+  aboveMax: 'المستهدف أعلى من الحد الأقصى الذي حددته الحوكمة والرقابة لهذا المستهدف: أدخل قيمة لا تزيد عليه',
+  belowMin: 'المستهدف أقل من الحد الأدنى الذي حددته الحوكمة والرقابة لهذا المستهدف: أدخل قيمة لا تقل عنه',
+} as const;
 
 /**
  * The module adapter of the one target store [GOV §1.4, §1.5; answer a; plan §3, §4.4, §15 g6; DECISIONS §34 Q16]. The
@@ -199,6 +206,12 @@ export async function setModuleTarget(cell: ModuleCell, value: number, by: Modul
   const current = await moduleTarget(cell, session);
   if (!current) throw new Error('module target vanished');
   const values = cell.direction === 'lower' ? { minValue: current.minValue ?? null, maxValue: stored } : { minValue: stored, maxValue: current.maxValue ?? null };
+  // Governance's other bound stays: the module's value may not cross it (owner 2026-12-09).
+  if (crossedBounds(values))
+    throw badRequest(
+      cell.direction === 'lower' ? CROSSED_MODULE_AR.belowMin : CROSSED_MODULE_AR.aboveMax,
+      [{ path: 'value', message: cell.direction === 'lower' ? CROSSED_MODULE_AR.belowMin : CROSSED_MODULE_AR.aboveMax }],
+    );
   const res = await changeTarget(String(current._id), opts.expectedVersion, { ...values, developmentActions: current.developmentActions ?? '', withdrawn: false }, editor, reason, session);
   if (!res) throw new Error('module target vanished');
   return { target: res.after, version: await versionOf(res.after, res.after.version, factor, session) };

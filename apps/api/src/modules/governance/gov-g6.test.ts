@@ -339,4 +339,44 @@ describe('GOV g6 — one target store for the six modules [GOV §1.4, §1.5; ans
     const vlisted = ((await api(fx.t.ziad).get('/governance/targets')).body.items as { _id: string; measureAr: string }[]).find((i) => i._id === String(vrec!._id));
     expect(vlisted?.measureAr).toBe('عدد المشاهدات');
   });
+
+  it('no edit crosses the bounds: Governance, the department\'s manager and every module screen are refused a minimum above the maximum, in Arabic (owner 2026-12-09)', async () => {
+    const fx = await setup();
+    for (const c of CASES) {
+      // Three values inside the module's own limits (a percentage stays under 100): Governance sets two bounds, the module
+      // tries the third one beyond Governance's other bound.
+      const [lo, mid, hi] = [...c.values].sort((a, b) => a - b).map((v) => v * c.factor);
+      const [govMin, govMax] = c.bound === 'minValue' ? [lo, mid] : [mid, hi];
+      // Governance: a new cell, then a new version, with the minimum above the maximum.
+      const cell = { year, periodKind: 'monthly', period: month, departmentId: String(fx.depts[c.mod]._id), measure: c.measure };
+      const crossedNew = await api(fx.t.ziad).post('/governance/targets', { ...cell, minValue: govMax, maxValue: govMin });
+      expect(crossedNew.status, c.mod).toBe(400);
+      expect(messagesOf(crossedNew.body as never).join(' '), c.mod).toMatch(/الحد الأقصى لا يقل عن الحد الأدنى/);
+      expect(messagesOf(crossedNew.body as never).filter(english), c.mod).toEqual([]);
+      const created = await api(fx.t.ziad).post('/governance/targets', { ...cell, minValue: govMin, maxValue: govMax });
+      expect(created.status, `${c.mod} ${JSON.stringify(created.body)}`).toBe(201);
+      const crossedEdit = await api(fx.t.ziad).post(`/governance/targets/${created.body._id}/versions`, { minValue: govMax, maxValue: govMin, reason: 'تجربة قيم متعارضة', version: 1 });
+      expect(crossedEdit.status, c.mod).toBe(400);
+      expect(messagesOf(crossedEdit.body as never).filter(english), c.mod).toEqual([]);
+      // The module's own screen writes its one bound and keeps Governance's other one: it may not cross it.
+      const crossing = (c.bound === 'minValue' ? hi : lo) / c.factor;
+      const refused = await c.set(fx, crossing, 'تعديل يتجاوز حد الحوكمة');
+      expect(refused.status, `${c.mod} ${JSON.stringify(refused.body)}`).toBe(400);
+      expect((refused.body as { error: { message: string } }).error.message, c.mod).toMatch(c.bound === 'minValue' ? /أعلى من الحد الأقصى الذي حددته الحوكمة والرقابة/ : /أقل من الحد الأدنى الذي حددته الحوكمة والرقابة/);
+      expect(messagesOf(refused.body as never).filter(english), c.mod).toEqual([]);
+      // Nothing was written: still version 1 with Governance's two bounds.
+      const after = await Target.findById(created.body._id).lean();
+      expect([after!.version, after!.minValue, after!.maxValue], c.mod).toEqual([1, govMin, govMax]);
+      expect(await TargetVersion.countDocuments({ targetId: after!._id }), c.mod).toBe(1);
+      // Up to the other bound (equal is allowed) is accepted as the next version.
+      const inside = await c.set(fx, mid / c.factor, 'تعديل يساوي حد الحوكمة الآخر');
+      expect(written(inside.status), `${c.mod} ${JSON.stringify(inside.body)}`).toBe(true);
+      expect((await Target.findById(created.body._id).lean())!.version, c.mod).toBe(2);
+    }
+    // The department's manager (answer a) on his own department's cell: the same refusal.
+    const sales = await Target.findOne({ departmentCode: 'sales' }).lean();
+    const byManager = await api(fx.t.sultan).post(`/governance/targets/${sales!._id}/versions`, { minValue: 9_000_000, maxValue: 1_000_000, reason: 'تجربة قيم متعارضة', version: sales!.version });
+    expect(byManager.status).toBe(400);
+    expect(messagesOf(byManager.body as never).filter(english)).toEqual([]);
+  });
 });

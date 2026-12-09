@@ -1,7 +1,7 @@
 import type { ClientSession } from 'mongoose';
 import type { TargetClassificationKind, TargetDirection, TargetEditorRole, TargetPeriodKind, TargetSource, TargetUnit } from '@eayni/shared';
 import { nextNumber } from '../numbering/service';
-import { conflict } from '../http/errors';
+import { badRequest, conflict } from '../http/errors';
 import { periodBounds } from '../kpi/service';
 import { Target, TargetVersion, type TargetDoc } from './model';
 
@@ -100,8 +100,22 @@ export function missingBound(direction: TargetDirection, v: { minValue: number |
   return null;
 }
 
+/**
+ * A minimum above the maximum is refused on every write of the store, whoever writes — Governance, a department's manager or
+ * a module's own target screen (owner 2026-12-09, DECISIONS §34). A module writes one bound and keeps Governance's other
+ * one, so it checks first with its own wording (modules.ts); this is the store's own guard.
+ */
+export const CROSSED_BOUNDS_AR = 'الحد الأدنى لا يزيد على الحد الأقصى: راجع القيمتين';
+export function crossedBounds(v: { minValue: number | null; maxValue: number | null }): boolean {
+  return v.minValue !== null && v.maxValue !== null && v.minValue > v.maxValue;
+}
+function refuseCrossed(v: { minValue: number | null; maxValue: number | null }, message = CROSSED_BOUNDS_AR, path = 'maxValue') {
+  if (crossedBounds(v)) throw badRequest(message, [{ path, message }]);
+}
+
 /** A new cell, version 1 (the reason is optional on the first version). */
 export async function createTarget(cell: TargetCell, values: TargetValues, by: TargetEditor, reason = '', session?: ClientSession) {
+  refuseCrossed(values);
   const key = targetKey(cell);
   if (await Target.exists({ key }).session(session ?? null)) throw conflict('يوجد مستهدف لنفس الفترة والإدارة والمنطقة والتصنيف والمؤشر: عدّل المستهدف القائم');
   const number = await nextNumber('target', session);
@@ -136,6 +150,8 @@ export async function createTarget(cell: TargetCell, values: TargetValues, by: T
 
 /** A new version of a cell: the caller's `version` must be the current one (otherwise someone saved in between). */
 export async function changeTarget(id: string, expectedVersion: number, values: TargetValues & { withdrawn?: boolean }, by: TargetEditor, reason: string, session?: ClientSession) {
+  // A withdrawal keeps the values as they are (even a pair saved before this guard existed).
+  if (!values.withdrawn) refuseCrossed(values);
   const before = (await Target.findById(id).session(session ?? null).lean()) as unknown as TargetDoc | null;
   if (!before) return null;
   if (before.version !== expectedVersion) throw conflict('عدّل غيرك هذا المستهدف قبلك: أعد فتحه لترى آخر نسخة');

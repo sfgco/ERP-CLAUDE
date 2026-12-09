@@ -4,7 +4,7 @@ import { listKpiDefinitions } from '../../core/kpi/registry';
 import { targetMonths, targetPeriodBounds } from '../../core/targets/service';
 import { kpiFactor, toStored } from '../../core/targets/modules';
 import { riyadhDate } from '../../core/dates/businessDays';
-import { revenueFacts } from '../finance/invoices.service';
+import { approvedRevenueHalalas } from '../finance/reads';
 import { kpiActuals as csActuals } from '../cs/kpi.service';
 import { kpiActuals as prcActuals } from '../procurement/dashboard.service';
 import { kpiActuals as itActuals } from '../it/dashboard.service';
@@ -130,8 +130,8 @@ export async function actualOf(req: AuthedRequest, t: Cell, now = new Date()): P
   }
   if (m.code === 'finance.revenue') {
     const last = new Date(Math.min(to.getTime(), now.getTime()) - 1);
-    const facts = await revenueFacts(req, { scope: 'all', departmentIds: [] }, { issuedFrom: riyadhDate(from), issuedTo: riyadhDate(last), serviceType: kind === 'service' ? (t.classification?.ref ?? undefined) : undefined });
-    return { actual: facts.revenueHalalas, source: 'module' };
+    const actual = await approvedRevenueHalalas(riyadhDate(from), riyadhDate(last), kind === 'service' ? (t.classification?.ref ?? undefined) : undefined);
+    return { actual, source: 'module' };
   }
   return overMonths(t, now, m.cumulative, (month) => monthly(m, month));
 }
