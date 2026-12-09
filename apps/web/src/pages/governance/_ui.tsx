@@ -8,7 +8,7 @@ import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Spinner } from '@/shared/ui';
 import { downloadAttachment } from '@/shared/files/FileUploader';
 import { STATUS_TONE, useGovMeta, type GovFile, type GovTaskRow } from './_data';
-import { keepUnfixed, snapshotOf } from './_form';
+import { bannerAfter, keepUnfixed, snapshotOf } from './_form';
 
 /** A Governance refusal says why: the server's own Arabic words (the rule of every module since the IT walk). */
 export function reason(e: unknown): string {
@@ -80,13 +80,19 @@ export function useGovRefusal(value: Record<string, unknown>, schema: ZodTypeAny
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [refusal, setRefusal] = useState('');
   const refusedWith = useRef<Record<string, string>>({});
+  const refusedAt = useRef('');
   const key = JSON.stringify(value);
   useEffect(() => {
-    if (!Object.keys(errors).length) return;
+    if (!Object.keys(errors).length) {
+      // A refusal that names no field goes with the first edit.
+      if (refusal && key !== refusedAt.current) setRefusal('');
+      return;
+    }
     const left = keepUnfixed(errors, refusedWith.current, value, schema, stillWrong);
     if (Object.keys(left).length === Object.keys(errors).length) return;
     setErrors(left);
-    if (!Object.keys(left).length) setRefusal('');
+    // The banner follows the fields: the next one still wrong, or nothing [owner's approval 2026-12-09, point 1].
+    setRefusal((r) => bannerAfter(r, left));
     // Re-checked when the form's values change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
@@ -96,6 +102,7 @@ export function useGovRefusal(value: Record<string, unknown>, schema: ZodTypeAny
     refused: (e: unknown) => {
       const found = fieldErrorsFrom(e);
       refusedWith.current = snapshotOf(found, value);
+      refusedAt.current = key;
       setErrors(found);
       setRefusal(reason(e));
     },

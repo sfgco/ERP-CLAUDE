@@ -23,6 +23,17 @@ export function keepUnfixed(
   return Object.fromEntries(Object.entries(errors).filter(([k]) => wrong.has(k) || !(k in value) || JSON.stringify(value[k]) === refusedWith[k]));
 }
 
+/**
+ * The top banner after an edit [owner's approval 2026-12-09, point 1]: it keeps its message while the field it names is still
+ * wrong (the API's headline is the first field message, with «(البند n)» on a line), moves to the next field still wrong once
+ * that one is fixed, and goes when none is left.
+ */
+export function bannerAfter(refusal: string, left: Record<string, string>): string {
+  const still = Object.values(left);
+  if (!still.length) return '';
+  return still.some((m) => refusal === m || refusal.startsWith(`${m} (`)) ? refusal : still[0];
+}
+
 /** What each field held when the server refused it. */
 export const snapshotOf = (errors: Record<string, string>, value: Record<string, unknown>) => Object.fromEntries(Object.keys(errors).map((k) => [k, JSON.stringify(value[k])]));
 

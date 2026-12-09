@@ -167,3 +167,14 @@ describe('GOV walk 2 — point 3: an empty required day says «مطلوب»', ()
     expect(dayFromToday(1)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 });
+
+describe('GOV approval, point 1 — the banner names the first field; every field keeps its own message', () => {
+  it('an empty task is headed «عنوان المهمة مطلوب», and the title\'s message is the first on its field', async () => {
+    const fx = await govSetup();
+    const res = await api(fx.t.ziad).post('/governance/tasks', {});
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toBe('عنوان المهمة مطلوب');
+    expect(res.body.error.details[0]).toEqual({ path: 'title', message: 'عنوان المهمة مطلوب' });
+    expect(new Set(res.body.error.details.map((d: { path: string }) => d.path)).size).toBeGreaterThan(3);
+  });
+});
