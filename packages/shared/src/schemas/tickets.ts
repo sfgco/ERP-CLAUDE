@@ -40,9 +40,10 @@ export const OPEN_TICKET_STATES: readonly TicketState[] = [
  * Departments that may receive tickets [EP §9.1]: the nine of EP §9.1 — everything but executive management, and not
  * the departments added later. Legal receives only legal requests, from the departments its setting names (LEG §1.4;
  * DECISIONS §33 Q5), and Governance sends tasks and circulars rather than receiving tickets (GOV §1) — «مؤقت حتى اعتماد
- * المالك» (owner prompt 2026-12-08).
+ * المالك» (owner prompt 2026-12-08). Business Development (bd-b1) is kept out the same way: its spec names no tickets
+ * to it — «مؤقت حتى اعتماد المالك» (DECISIONS §35).
  */
-export const TICKET_TARGET_CODES = DEPARTMENT_CODES.filter((c) => c !== 'executive' && c !== 'legal' && c !== 'governance');
+export const TICKET_TARGET_CODES = DEPARTMENT_CODES.filter((c) => c !== 'executive' && c !== 'legal' && c !== 'governance' && c !== 'business_development');
 
 /**
  * Targets that are not tickets [EP §9.1 ملاحظة; DECISIONS §8, §29]: choosing «المالية» opens «طلب مالي جديد» — the same

@@ -212,6 +212,8 @@ export const SALES_REPORTS: {
   { code: 'avg_prices', group: 'sales' },
   { code: 'customers', group: 'customers', segments: ['all', 'new', 'active', 'not_cooperating'] },
   { code: 'customers_by_classification', group: 'customers' },
+  // bd-b1 [BD §2; DECISIONS §35 P10]: the contract register, read by Sales and, read-only, by the oversight departments.
+  { code: 'contracts', group: 'customers' },
   { code: 'opportunities', group: 'opportunities', segments: ['new', 'in_progress', 'won', 'lost'] },
   { code: 'quotes', group: 'opportunities', segments: ['sent', 'accepted', 'rejected'] },
   { code: 'loss_reasons', group: 'opportunities' },

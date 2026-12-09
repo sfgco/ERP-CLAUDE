@@ -37,12 +37,13 @@ export const LEGAL_DEMO_DEPARTMENTS_AR: Record<string, string> = {
   // An official department since the owner's prompt of 2026-12-08 (DEPARTMENT_CODES): one department, this code,
   // renamed «الحوكمة والرقابة»; Legal's seed upserts it by code and never makes a second one.
   governance: DEPARTMENT_NAMES_AR.governance,
-  business_development: 'تطوير الأعمال',
+  // An official department since bd-b1 (DECISIONS §35): the same code Legal's seed always used, its name from the one list.
+  business_development: DEPARTMENT_NAMES_AR.business_development,
 };
 /** The four sending departments of the spec by name, for a saved code the org chart no longer holds (settings page). */
 export const LEGAL_SENDER_DEFAULT_NAMES_AR: Record<string, string> = {
   governance: DEPARTMENT_NAMES_AR.governance,
-  business_development: 'تطوير الأعمال',
+  business_development: DEPARTMENT_NAMES_AR.business_development,
   finance: 'المالية',
   hr: 'الموارد البشرية',
 };

@@ -131,6 +131,14 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
     modules: ['registerGovernanceModule'],
   },
   {
+    code: 'bd',
+    // b1 [BD §1, §1.7, §2; DECISIONS §35]: the menu of twelve tiles and the door to the other departments.
+    routes: ['/bd', '/bd/departments', '/bd/departments/:code', '/bd/employees'],
+    nav: ['/bd', '/bd/departments', '/bd/employees'],
+    apiMounts: ['/bd'],
+    modules: ['registerBdModule'],
+  },
+  {
     code: 'portal',
     routes: ['/', '/me/profile', '/me/requests', '/me/attendance', '/me/payslips', '/me/performance', '/me/training', '/me/tickets', '/tickets', '/news', '/tasks', '/tasks/board', '/calendar', '/notifications'],
     nav: ['/', '/me/profile', '/me/requests', '/me/attendance', '/me/payslips', '/me/tickets', '/tasks', '/calendar', '/news', '/notifications'],
@@ -158,6 +166,6 @@ describe('department smoke — routes, navigation, labels, API mounts and module
   }
   it('the departments table of scripts/wt.mjs names every module that exists in the API', () => {
     const wt = read('scripts/wt.mjs');
-    for (const m of ['sales', 'hr', 'finance', 'marketing', 'sustainability', 'cs', 'procurement', 'it', 'legal', 'governance']) expect(wt).toContain(`apps/api/src/modules/${m}/`);
+    for (const m of ['sales', 'hr', 'finance', 'marketing', 'sustainability', 'cs', 'procurement', 'it', 'legal', 'governance', 'bd']) expect(wt).toContain(`apps/api/src/modules/${m}/`);
   });
 });

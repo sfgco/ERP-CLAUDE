@@ -30,7 +30,7 @@ interface DeptRow extends Facts {
   nameAr: string;
   reports: number;
 }
-interface Report {
+export interface Report {
   resource: string;
   labelAr: string;
   departmentCode: string;
@@ -46,8 +46,8 @@ interface Dept extends Facts {
   noticeAr: string | null;
 }
 const nf = new Intl.NumberFormat('ar-SA');
-const FACTS: (keyof Facts)[] = ['headcount', 'tasksOpen', 'tasksLate', 'ticketsOpen', 'ticketsLate', 'hrRequestsOpen', 'hrRequestsLate', 'govTasksOpen', 'govTasksLate', 'notesOpen'];
-const lateKey = (k: string) => /Late$/.test(k);
+export const FACTS: (keyof Facts)[] = ['headcount', 'tasksOpen', 'tasksLate', 'ticketsOpen', 'ticketsLate', 'hrRequestsOpen', 'hrRequestsLate', 'govTasksOpen', 'govTasksLate', 'notesOpen'];
+export const lateKey = (k: string) => /Late$/.test(k);
 
 export function GovDepartmentsPage() {
   const { t } = useTranslation();
@@ -138,8 +138,11 @@ interface Preview {
   omitted: number;
 }
 
-/** «الاطلاع على التقارير» and «تصدير التقارير — Excel وPDF»: a department's own report, read-only, without personal data. */
-function ReportRunner({ reports }: { reports: Report[] }) {
+/**
+ * «الاطلاع على التقارير» and «تصدير التقارير — Excel وPDF»: a department's own report, read-only, without personal data.
+ * `base` is the door it runs through: Governance's, or Business Development's with its own reader rules (bd-b1, port P2).
+ */
+export function ReportRunner({ reports, base = '/governance' }: { reports: Report[]; base?: string }) {
   const { t } = useTranslation();
   const { formatDate, formatDateTime } = usePrefs();
   const [sp, setSp] = useSearchParams();
@@ -155,10 +158,10 @@ function ReportRunner({ reports }: { reports: Report[] }) {
   // A refused preview's message goes as soon as the fields or the period change (owner's walk 2026-12-09, point 4).
   useEffect(() => setError(''), [from, to, fields]);
   const body = (format: 'preview' | 'xlsx' | 'pdf') => ({ fields, filters: { ...(from ? { from } : {}), ...(to ? { to } : {}) }, format, limit: format === 'preview' ? 200 : 5000 });
-  const preview = useMutation({ mutationFn: () => post<Preview>(`/governance/reports/${encodeURIComponent(resource)}`, body('preview')), onError: (e) => setError(reason(e)), onSuccess: () => setError('') });
+  const preview = useMutation({ mutationFn: () => post<Preview>(`${base}/reports/${encodeURIComponent(resource)}`, body('preview')), onError: (e) => setError(reason(e)), onSuccess: () => setError('') });
   const download = async (format: 'xlsx' | 'pdf') => {
     try {
-      const res = await api<Response>(`/governance/reports/${encodeURIComponent(resource)}`, { method: 'POST', body: body(format), raw: true });
+      const res = await api<Response>(`${base}/reports/${encodeURIComponent(resource)}`, { method: 'POST', body: body(format), raw: true });
       const blob = await res.blob();
       const url = URL.createObjectURL(format === 'pdf' ? new Blob([blob], { type: 'text/html' }) : blob);
       if (format === 'pdf') window.open(url, '_blank', 'noopener');
@@ -271,10 +274,10 @@ export interface EmployeeRow {
 }
 const EMP_FACTS: (keyof EmployeeRow)[] = ['govTasksOpen', 'govTasksLate', 'actionsOpen', 'actionsLate', 'tasksOpen', 'tasksLate', 'unreadNotices', 'lateDays', 'absentDays', 'missingPunchDays'];
 
-export function EmployeesTable({ departmentId, from, to, q, page = 1 }: { departmentId?: string; from?: string; to?: string; q?: string; page?: number }) {
+export function EmployeesTable({ departmentId, from, to, q, page = 1, base = '/governance' }: { departmentId?: string; from?: string; to?: string; q?: string; page?: number; base?: string }) {
   const { t } = useTranslation();
   const params = new URLSearchParams({ ...(departmentId ? { departmentId } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), ...(q ? { q } : {}), page: String(page), limit: '50' });
-  const list = useQuery({ queryKey: ['governance', 'hub', 'employees', params.toString()], queryFn: () => get<{ items: EmployeeRow[]; total: number; from: string; to: string }>(`/governance/employees?${params.toString()}`) });
+  const list = useQuery({ queryKey: [base, 'hub', 'employees', params.toString()], queryFn: () => get<{ items: EmployeeRow[]; total: number; from: string; to: string }>(`${base}/employees?${params.toString()}`) });
   if (list.isLoading) return <Spinner />;
   if (list.error) return <QueryError error={list.error} onRetry={() => list.refetch()} />;
   if (!list.data?.items.length) return <EmptyState title={t('gov.hub.noEmployees')} />;

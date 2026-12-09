@@ -1,4 +1,4 @@
-import { DEPARTMENT_NAMES_AR, EMPLOYEE_STATUS_AR, GOV_DEPARTMENT_CODE, type EmployeeStatus, type GovEmployeesQuery, type GovHubReportInput } from '@eayni/shared';
+import { BD_DEPARTMENT_CODE, DEPARTMENT_NAMES_AR, EMPLOYEE_STATUS_AR, GOV_DEPARTMENT_CODE, type EmployeeStatus, type GovEmployeesQuery, type GovHubReportInput } from '@eayni/shared';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { notFound } from '../../core/http/errors';
 import { recordAudit } from '../../core/audit/service';
@@ -49,23 +49,55 @@ const OWNER: [RegExp, string][] = [
   [/^sustainability\./, 'sustainability'],
   [/^it\./, 'it'],
   [/^gov\./, GOV_DEPARTMENT_CODE],
+  // bd-b1 [BD; DECISIONS §35]: Business Development's registers are read like every other department's.
+  [/^bd\./, BD_DEPARTMENT_CODE],
 ];
 export const reportOwner = (resource: string) => OWNER.find(([re]) => re.test(resource))?.[1] ?? null;
 const deptNameAr = (code: string) => DEPARTMENT_NAMES_AR[code as keyof typeof DEPARTMENT_NAMES_AR] ?? code;
 
-function allowed(resource: string) {
-  if (excludedReport(resource)) return null;
+/**
+ * Who reads through this door (port P2 of docs/BD_PLAN.md, bd-b1): Governance, whose rules are above, or Business
+ * Development with its own stricter ones (answers b, c of DECISIONS §35 — salaries and payroll hidden, only what [BD §2]
+ * lists). The reader decides the gate, what is never listed, which columns are left out, and the audit resource; the
+ * door, the masking code and the report runner stay one.
+ */
+export interface HubReader {
+  gate: (req: AuthedRequest, what: string) => unknown;
+  /** The audit resource of a read: `governance.hub`, `bd.hub`. */
+  auditResource: string;
+  employeesAuditResource: string;
+  excluded: (resource: string) => boolean;
+  personal: (resource: string, key: string) => boolean;
+  excludedAr: string;
+  maskedFieldAr: (labelAr: string) => string;
+  printNoteAr: string;
+  legalNoticeAr: string;
+}
+export const GOV_HUB_READER: HubReader = {
+  gate: requireReader,
+  auditResource: 'governance.hub',
+  employeesAuditResource: 'governance.employees',
+  excluded: excludedReport,
+  personal: personalField,
+  excludedAr: 'هذا التقرير لا يُعرض للحوكمة: طلبات الشؤون القانونية وسجل الحسابات خارج الاطلاع',
+  maskedFieldAr: (labelAr) => `هذا الحقل من البيانات الشخصية ولا يُعرض للحوكمة: ${labelAr}`,
+  printNoteAr: 'قراءة الحوكمة والرقابة — للاطلاع فقط، دون البيانات الشخصية',
+  legalNoticeAr: 'طلبات الشؤون القانونية وتقاريرها لا تُعرض للحوكمة (قرار المالك ب)؛ تظهر هنا أعداد الموظفين والمهام فقط',
+};
+
+function allowed(resource: string, reader: HubReader = GOV_HUB_READER) {
+  if (reader.excluded(resource)) return null;
   const r = listExportResources().find((x) => x.resource === resource);
   if (!r || !reportOwner(resource)) return null;
-  const fields = r.fields.filter((f) => !personalField(resource, f.key));
+  const fields = r.fields.filter((f) => !reader.personal(resource, f.key));
   return { ...r, fields, omitted: r.fields.length - fields.length };
 }
 
 /** «الاطلاع على التقارير — التقارير التشغيلية والإدارية والمالية»: every department's reports, minus what is excluded. */
-export async function hubReports(req: AuthedRequest, department?: string) {
-  requireReader(req, 'الاطلاع على التقارير');
+export async function hubReports(req: AuthedRequest, department?: string, reader: HubReader = GOV_HUB_READER) {
+  await reader.gate(req, 'الاطلاع على التقارير');
   const items = listExportResources()
-    .map((r) => allowed(r.resource))
+    .map((r) => allowed(r.resource, reader))
     .filter((r): r is NonNullable<ReturnType<typeof allowed>> => !!r)
     .map((r) => ({ resource: r.resource, labelAr: r.labelAr, departmentCode: reportOwner(r.resource)!, departmentNameAr: deptNameAr(reportOwner(r.resource)!), fields: r.fields.map((f) => ({ key: f.key, labelAr: f.labelAr })), omitted: r.omitted }))
     .filter((r) => !department || r.departmentCode === department)
@@ -87,16 +119,16 @@ export type HubReportOut =
   | { kind: 'pdf'; html: string };
 
 /** Runs one department's report with its own query, read-only, its personal columns left out — and audits the read. */
-export async function runHubReport(req: AuthedRequest, resource: string, input: GovHubReportInput): Promise<HubReportOut> {
-  requireReader(req, 'الاطلاع على التقارير');
-  const allow = allowed(resource);
-  if (!allow) throw notFound(excludedReport(resource) ? 'هذا التقرير لا يُعرض للحوكمة: طلبات الشؤون القانونية وسجل الحسابات خارج الاطلاع' : 'التقرير غير موجود');
+export async function runHubReport(req: AuthedRequest, resource: string, input: GovHubReportInput, reader: HubReader = GOV_HUB_READER): Promise<HubReportOut> {
+  await reader.gate(req, 'الاطلاع على التقارير');
+  const allow = allowed(resource, reader);
+  if (!allow) throw notFound(reader.excluded(resource) && listExportResources().some((x) => x.resource === resource) ? reader.excludedAr : 'التقرير غير موجود');
   const keys = input.fields?.length ? input.fields : allow.fields.map((f) => f.key);
   const problems = keys
     .filter((k) => !allow.fields.some((f) => f.key === k))
     .map((k) => {
       const f = getExportResource(resource).fields.find((x) => x.key === k);
-      return { path: 'fields', message: f ? `هذا الحقل من البيانات الشخصية ولا يُعرض للحوكمة: ${f.labelAr}` : `حقل غير موجود في التقرير: ${k}` };
+      return { path: 'fields', message: f ? reader.maskedFieldAr(f.labelAr) : `حقل غير موجود في التقرير: ${k}` };
     });
   if (problems.length) throw refuse(problems);
   const def: ExportResource = getExportResource(resource);
@@ -106,11 +138,11 @@ export async function runHubReport(req: AuthedRequest, resource: string, input: 
   const { header, columns } = built;
   // The department's own Arabic for its codes, in the preview, Excel and PDF alike [owner's walk 2026-12-09, point 2].
   const data = labelCells(built.data, columns, await hubLabelsFor(resource));
-  await recordAudit(actorFrom(req), { action: input.format === 'preview' ? 'view' : 'export', resource: 'governance.hub', meta: { report: resource, fields: keys, filters: input.filters, rows: data.length, format: input.format } });
+  await recordAudit(actorFrom(req), { action: input.format === 'preview' ? 'view' : 'export', resource: reader.auditResource, meta: { report: resource, fields: keys, filters: input.filters, rows: data.length, format: input.format } });
   if (input.format === 'xlsx') return { kind: 'xlsx', fileName: `${resource}.xlsx`, buffer: await toXlsx(def.labelAr, header, data) };
   if (input.format === 'pdf') {
     const table = `<table><thead><tr>${header.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>${data.map((r) => `<tr>${r.map((v, i) => `<td>${cell(v, columns[i]?.kind)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-    const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escapeHtml(def.labelAr)}</title><style>body{font-family:system-ui,sans-serif;margin:24px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #ccc;padding:4px 6px;text-align:start}th{background:#f1f5f9}</style></head><body><h2>${escapeHtml(def.labelAr)}</h2><p style="color:#555">قراءة الحوكمة والرقابة — للاطلاع فقط، دون البيانات الشخصية</p>${table}<script>window.print()</script></body></html>`;
+    const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escapeHtml(def.labelAr)}</title><style>body{font-family:system-ui,sans-serif;margin:24px}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #ccc;padding:4px 6px;text-align:start}th{background:#f1f5f9}</style></head><body><h2>${escapeHtml(def.labelAr)}</h2><p style="color:#555">${escapeHtml(reader.printNoteAr)}</p>${table}<script>window.print()</script></body></html>`;
     return { kind: 'pdf', html };
   }
   return { kind: 'json', body: { header, columns, rows: data.slice(0, 200), total: data.length, omitted: allow.omitted } };
@@ -146,10 +178,10 @@ async function departmentFacts() {
 }
 
 /** «الاطلاع على الإدارات — الوصول إلى جميع أقسام الجمعية»: every department with its facts and its reports. */
-export async function hubDepartments(req: AuthedRequest) {
-  requireReader(req, 'الاطلاع على الإدارات');
-  const [depts, facts, reports] = await Promise.all([Department.find({ deletedAt: null }).select('code nameAr').sort({ nameAr: 1 }).lean(), departmentFacts(), hubReports(req)]);
-  await recordAudit(actorFrom(req), { action: 'view', resource: 'governance.hub', meta: { view: 'departments' } });
+export async function hubDepartments(req: AuthedRequest, reader: HubReader = GOV_HUB_READER) {
+  await reader.gate(req, 'الاطلاع على الإدارات');
+  const [depts, facts, reports] = await Promise.all([Department.find({ deletedAt: null }).select('code nameAr').sort({ nameAr: 1 }).lean(), departmentFacts(), hubReports(req, undefined, reader)]);
+  await recordAudit(actorFrom(req), { action: 'view', resource: reader.auditResource, meta: { view: 'departments' } });
   return {
     items: depts.map((d) => ({
       _id: String(d._id),
@@ -162,12 +194,12 @@ export async function hubDepartments(req: AuthedRequest) {
   };
 }
 
-export async function hubDepartment(req: AuthedRequest, code: string) {
-  requireReader(req, 'الاطلاع على الإدارات');
+export async function hubDepartment(req: AuthedRequest, code: string, reader: HubReader = GOV_HUB_READER) {
+  await reader.gate(req, 'الاطلاع على الإدارات');
   const d = await Department.findOne({ code, deletedAt: null }).select('code nameAr').lean();
   if (!d) throw notFound('الإدارة غير موجودة');
-  const [facts, reports] = await Promise.all([departmentFacts(), hubReports(req, d.code)]);
-  await recordAudit(actorFrom(req), { action: 'view', resource: 'governance.hub', resourceId: String(d._id), meta: { view: 'department', code } });
+  const [facts, reports] = await Promise.all([departmentFacts(), hubReports(req, d.code, reader)]);
+  await recordAudit(actorFrom(req), { action: 'view', resource: reader.auditResource, resourceId: String(d._id), meta: { view: 'department', code } });
   return {
     _id: String(d._id),
     code: d.code,
@@ -175,7 +207,7 @@ export async function hubDepartment(req: AuthedRequest, code: string) {
     ...facts(String(d._id)),
     reports: reports.items,
     // Answer b: Governance never reads another department's legal requests.
-    noticeAr: d.code === 'legal' ? 'طلبات الشؤون القانونية وتقاريرها لا تُعرض للحوكمة (قرار المالك ب)؛ تظهر هنا أعداد الموظفين والمهام فقط' : null,
+    noticeAr: d.code === 'legal' ? reader.legalNoticeAr : null,
   };
 }
 
@@ -187,8 +219,8 @@ const monthStart = (now = new Date()) => `${riyadhDate(now).slice(0, 8)}01`;
  * plan §9.2, §10]: name, number, department, position, status, his Governance tasks and actions, his platform tasks, the
  * notices he has not read, and HR's attendance facts for the period — never a mobile, an address, an identity or a bank.
  */
-export async function hubEmployees(req: AuthedRequest, q: GovEmployeesQuery) {
-  requireReader(req, 'الاطلاع على الموظفين');
+export async function hubEmployees(req: AuthedRequest, q: GovEmployeesQuery, reader: HubReader = GOV_HUB_READER) {
+  await reader.gate(req, 'الاطلاع على الموظفين');
   const now = new Date();
   const today = riyadhDate(now);
   const from = q.from ?? monthStart(now);
@@ -213,7 +245,7 @@ export async function hubEmployees(req: AuthedRequest, q: GovEmployeesQuery) {
   const m = (rows: { _id: unknown; n: number }[]) => new Map(rows.map((r) => [String(r._id), r.n]));
   const [go, gl] = [m(govOpen), m(govLate)];
   const act = new Map(actions.map((a) => [String(a._id), a]));
-  await recordAudit(actorFrom(req), { action: 'view', resource: 'governance.employees', meta: { departmentId: q.departmentId ?? null, from, to, rows: rows.length } });
+  await recordAudit(actorFrom(req), { action: 'view', resource: reader.employeesAuditResource, meta: { departmentId: q.departmentId ?? null, from, to, rows: rows.length } });
   return {
     from,
     to,

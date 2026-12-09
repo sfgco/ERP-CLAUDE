@@ -142,6 +142,12 @@ export function AppShell() {
     queryFn: () => get<{ member: boolean; manager: boolean; executive: boolean; reader: boolean; targetsReader: boolean }>('/governance/meta'),
     staleTime: 60_000,
   });
+  // «تطوير الأعمال» [BD; DECISIONS §35]: BD and the executive read; the door to the other departments is BD's own.
+  const bdMeta = useQuery({
+    queryKey: ['bd', 'meta'],
+    queryFn: () => get<{ member: boolean; manager: boolean; executive: boolean; reader: boolean; door: boolean }>('/bd/meta'),
+    staleTime: 60_000,
+  });
   const salesItems = [
     { to: '/sales', label: t('nav.salesHome'), icon: HandCoins, show: can('crm.customers', 'view') },
     {
@@ -396,6 +402,11 @@ export function AppShell() {
     { to: '/governance/my-notices', label: t('nav.govMyNotices'), icon: Bell, show: !!govMeta.data },
     { to: '/governance/log', label: t('nav.govLog'), icon: History, show: !!govMeta.data?.reader },
     { to: '/governance/settings', label: t('nav.govSettings'), icon: Settings, show: !!govMeta.data?.reader },
+  ];
+  const bdItems = [
+    { to: '/bd', label: t('nav.bdHome'), icon: LayoutDashboard, show: !!bdMeta.data?.reader },
+    { to: '/bd/departments', label: t('nav.bdDepartments'), icon: Building2, show: !!bdMeta.data?.door },
+    { to: '/bd/employees', label: t('nav.bdEmployees'), icon: Users, show: !!bdMeta.data?.door },
   ];
   const procurementItems = [
     { to: '/procurement/dashboard', label: t('nav.prcDashboard'), icon: LayoutDashboard, show: !!prcMeta.data?.reader },
@@ -738,6 +749,14 @@ export function AppShell() {
             {t('nav.governance')}
           </div>
           {govItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
+        </>
+      )}
+      {bdItems.some((a) => a.show) && (
+        <>
+          <div className="mt-4 mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            {t('nav.bd')}
+          </div>
+          {bdItems.filter((i) => i.show).map((i) => link(i.to, i.label, i.icon))}
         </>
       )}
       {financeItems.some((a) => a.show) && (

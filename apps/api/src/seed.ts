@@ -28,6 +28,7 @@ import { seedProcurement } from './seedProcurement';
 import { seedIt } from './seedIt';
 import { LEGAL_LOGINS, seedLegal } from './seedLegal';
 import { seedGovernance } from './seedGovernance';
+import { BD_DEMO_LOGINS, seedBd } from './seedBd';
 import { takeOverModuleTargets } from './core/targets/takeover';
 
 /**
@@ -163,15 +164,17 @@ export async function seed(): Promise<{
   const legalData = await seedLegal(samplePassword);
   // Governance g1 [GOV §3; DECISIONS §34]: sample tasks in every state from «الحوكمة والرقابة» to Sales and Operations.
   const governanceData = await seedGovernance();
+  // Business Development b1 [BD; DECISIONS §35]: its manager (its member comes from Legal's seed); later slices add samples.
+  const bdData = await seedBd(samplePassword);
   // g6 [GOV §1.4; answer a]: any target row left in a module's old collection is carried into the one store (idempotent).
   const targetsTakeover = await takeOverModuleTargets();
   logger.info({ targetsTakeover }, 'module targets carried into the one target store');
   logger.info(
-    { attendance, requests, tasks, tickets, news, reports, salesData, h3a, h3b, h4, marketingData, sustainabilityData, csData, opsRoles, opsData, financeData, procurementData, itData, legalData, governanceData },
+    { attendance, requests, tasks, tickets, news, reports, salesData, h3a, h3b, h4, marketingData, sustainabilityData, csData, opsRoles, opsData, financeData, procurementData, itData, legalData, governanceData, bdData },
     'sample HR requests, tasks, tickets, news, reports and sales data',
   );
   // Legal's six demo people are employees too (DECISIONS §33 b).
-  return { adminEmail, adminPassword, sampleEmployees: hr.created + legalData.legalPeople, sampleLogins: [...hr.logins, ...(legalData.legalPeople ? LEGAL_LOGINS : [])], samplePassword };
+  return { adminEmail, adminPassword, sampleEmployees: hr.created + legalData.legalPeople + bdData.bdPeople, sampleLogins: [...hr.logins, ...(legalData.legalPeople ? LEGAL_LOGINS : []), ...(bdData.bdPeople ? BD_DEMO_LOGINS : [])], samplePassword };
 }
 
 const isMain = process.argv[1]?.endsWith('seed.ts') || process.argv[1]?.endsWith('seed.js');

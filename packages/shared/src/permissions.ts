@@ -96,6 +96,8 @@ export const DEPARTMENT_MANAGER_IMPLIED_ROLES: Record<string, string> = {
   legal: 'legal_manager',
   // g1 [GOV §2; DECISIONS §34 Q1, Q27]: the manager of «الحوكمة والرقابة» is «مدير الحوكمة والرقابة».
   governance: 'gov_manager',
+  // b1 [BD §1; DECISIONS §35 Q21, Q38]: the manager of «تطوير الأعمال» is «مدير تطوير الأعمال».
+  business_development: 'bd_manager',
 };
 
 /**
@@ -121,6 +123,8 @@ export const DEPARTMENT_MEMBER_IMPLIED_ROLES: Record<string, string> = {
   legal: 'legal_officer',
   // g1 [GOV §2; DECISIONS §34 Q1]: every member of «الحوكمة والرقابة» is «موظف الحوكمة والرقابة».
   governance: 'gov_staff',
+  // b1 [BD §1; DECISIONS §35 Q9]: every member of «تطوير الأعمال» is «موظف تطوير الأعمال».
+  business_development: 'bd_staff',
 };
 
 export const ALL_ACTIONS: Action[] = [...ACTIONS];

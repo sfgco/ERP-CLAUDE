@@ -45,12 +45,15 @@ interface Ctx {
   scope: Scope;
   limit: number;
 }
-async function contextOf(filters: Record<string, unknown>, userId: string, limit: number): Promise<Ctx> {
+async function contextOf(filters: Record<string, unknown>, userId: string, limit: number, reader?: 'oversight'): Promise<Ctx> {
   const parsed = mktReportFiltersSchema.safeParse(filters);
   if (!parsed.success) throw badRequest('فلاتر التقرير غير صحيحة');
   const user = await User.findById(userId);
   if (!user) throw badRequest('المستخدم غير موجود');
-  const dept = user.departmentId ? String(user.departmentId) : undefined;
+  // An oversight reader (Governance's hub, Business Development's door) reads as the executive reads Marketing's reports,
+  // read-only [GOV §2; BD §2; DECISIONS §35 P10]. In memory only.
+  if (reader === 'oversight') user.set('roles', [{ role: 'employee' }, { role: 'executive' }]);
+  const dept = reader === 'oversight' ? undefined : user.departmentId ? String(user.departmentId) : undefined;
   const req = { auth: { user, roleCodes: await roleCodesOf(user.roles as RoleAssignment[], dept) } } as unknown as AuthedRequest;
   const f = parsed.data;
   const to = f.to ?? riyadhPeriod();
@@ -330,6 +333,6 @@ export function registerMarketingReports(): void {
       labelAr: def.labelAr,
       permissionResource: 'marketing.reports',
       fields: def.fields,
-      query: async ({ filters, userId, limit }) => def.rows(await contextOf(filters, userId, limit)),
+      query: async ({ filters, userId, limit, reader }) => def.rows(await contextOf(filters, userId, limit, reader)),
     });
 }

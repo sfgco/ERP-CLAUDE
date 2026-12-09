@@ -49,6 +49,7 @@ import { anyInvoices, collectedInvoiceFacts, invoiceFacts } from '../finance/inv
 import { Opportunity } from './model';
 import { Quote } from './quotes.model';
 import { opportunityListFilter } from './service';
+import { listContracts } from './contracts.service';
 import { quoteListFilter } from './quotes.service';
 import { marketAverageBetween, revenueTarget } from './management.service';
 import { PriceItem } from './pricing.model';
@@ -90,12 +91,15 @@ interface Ctx {
 }
 
 /** The caller as a request, so the list filter builders apply his own scopes. */
-async function contextOf(filters: Record<string, unknown>, userId: string, limit: number): Promise<Ctx> {
+async function contextOf(filters: Record<string, unknown>, userId: string, limit: number, reader?: 'oversight'): Promise<Ctx> {
   const parsed = salesReportFiltersSchema.safeParse(filters);
   if (!parsed.success) throw badRequest('فلاتر التقرير غير صحيحة');
   const user = await User.findById(userId);
   if (!user) throw badRequest('المستخدم غير موجود');
-  const dept = user.departmentId ? String(user.departmentId) : undefined;
+  // An oversight reader (Governance's hub, Business Development's door) reads as the executive reads Sales — every
+  // customer, opportunity and contract, read-only — like Finance's reports [GOV §2; BD §2; DECISIONS §35 P10]. In memory only.
+  if (reader === 'oversight') user.set('roles', [{ role: 'employee' }, { role: 'executive' }]);
+  const dept = reader === 'oversight' ? undefined : user.departmentId ? String(user.departmentId) : undefined;
   const req = {
     auth: { user, roleCodes: await roleCodesOf(user.roles as RoleAssignment[], dept) },
   } as unknown as AuthedRequest;
@@ -455,6 +459,41 @@ const REPORTS: ReportDef[] = [
   },
 
   // ثالثاً: تقارير الفرص البيعية
+  // bd-b1 [BD §2 «المبيعات — العقود»; DECISIONS §35 answer b, P10]: the contract register as a report, read-only — the
+  // organisation's name, never a contact person's data. Scoped like «العقود» itself (the caller's `sales.contracts`).
+  {
+    code: 'contracts',
+    labelAr: 'سجل العقود',
+    fields: [
+      plain('number', 'رقم العقد'),
+      plain('customer', 'العميل'),
+      plain('contractType', 'نوع العقد'),
+      date('startDate', 'تاريخ البداية'),
+      date('endDate', 'تاريخ النهاية'),
+      plain('durationMonths', 'المدة (أشهر)'),
+      plain('state', 'الحالة'),
+      plain('owner', 'الموظف المسؤول'),
+      plain('items', 'البنود'),
+      plain('signed', 'العقد الموقع'),
+    ],
+    rows: async (c) => {
+      const eff = await permissionOn(c.req, 'sales.contracts', 'view');
+      if (!eff) return [];
+      const list = await listContracts(c.req, { page: 1, limit: c.limit });
+      return list.items.map((r) => ({
+        number: r.number,
+        customer: r.customerName,
+        contractType: r.contractType ?? '',
+        startDate: r.startDate,
+        endDate: r.endDate,
+        durationMonths: r.durationMonths ?? '',
+        state: r.stateAr ?? r.state,
+        owner: r.ownerName,
+        items: (r.items ?? []).map((i) => i.descriptionAr).filter(Boolean).join('، '),
+        signed: r.signedFileAttachmentId ? 'مرفق' : 'لم يُرفق',
+      }));
+    },
+  },
   {
     code: 'opportunities',
     labelAr: 'الفرص البيعية (الجديدة / قيد المعالجة / الناجحة / الخاسرة)',
@@ -803,7 +842,7 @@ export function registerSalesReports(): void {
       labelAr: def.labelAr,
       permissionResource: 'sales.reports',
       fields: def.fields,
-      query: async ({ filters, userId, limit }) => def.rows(await contextOf(filters, userId, limit)),
+      query: async ({ filters, userId, limit, reader }) => def.rows(await contextOf(filters, userId, limit, reader)),
     });
   }
 }

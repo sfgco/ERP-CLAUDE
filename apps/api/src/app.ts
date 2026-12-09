@@ -46,6 +46,7 @@ import { procurementRouter } from './modules/procurement/routes';
 import { itRouter } from './modules/it/routes';
 import { legalRouter } from './modules/legal/routes';
 import { governanceRouter } from './modules/governance/routes';
+import { bdRouter } from './modules/bd/routes';
 import { hrRouter } from './modules/hr/routes';
 import { portalRouter, profileChangesRouter } from './modules/hr/portalRoutes';
 import { requestsRouter } from './modules/hr/requests.routes';
@@ -156,6 +157,8 @@ export function createApp(): Express {
   // Legal Affairs [LEG; DECISIONS §33]: the requests of the four departments and the correspondence with the representative.
   v1.use('/legal', legalRouter);
   v1.use('/governance', governanceRouter);
+  // Business Development [BD; DECISIONS §35]: its own door, records and alerts; it writes no other department's record.
+  v1.use('/bd', bdRouter);
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);

@@ -89,6 +89,13 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
     permissions: ['governance.tasks', 'governance.reports'],
   },
   {
+    code: 'business_development',
+    roles: ['employee', 'department_manager'],
+    // b1 [BD §1, §1.7, §2; DECISIONS §35]: the menu and the door to the other departments.
+    endpoints: ['/bd/meta', '/bd/departments', '/bd/employees', '/bd/reports'],
+    permissions: ['bd.records', 'bd.reports'],
+  },
+  {
     code: 'portal',
     roles: ['employee'],
     endpoints: ['/hr/requests/types', '/hr/requests', '/hr/attendance/policy', '/tickets/targets', '/tickets', '/news', '/tasks', '/calendar/events?from=2026-01-01&to=2026-01-31', '/notifications'],

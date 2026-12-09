@@ -156,6 +156,8 @@ import { GovNewTargetPage, GovTargetPage, GovTargetsPage } from './pages/governa
 import { GovCompliancePage } from './pages/governance/CompliancePage';
 import { GovDepartmentPage, GovDepartmentsPage, GovEmployeesPage } from './pages/governance/HubPages';
 import { GovLogPage } from './pages/governance/LogPage';
+import { BdHomePage } from './pages/bd/HomePage';
+import { BdDepartmentPage, BdDepartmentsPage, BdEmployeesPage } from './pages/bd/DoorPages';
 import { SettlementsPage } from './pages/finance/SettlementsPage';
 import { FinRequestsPage } from './pages/finance/RequestsPage';
 import { FinRequestFormPage } from './pages/finance/RequestFormPage';
@@ -452,6 +454,11 @@ export const router = createBrowserRouter([
               { path: '/governance/departments/:code', element: <GovDepartmentPage /> },
               { path: '/governance/employees', element: <GovEmployeesPage /> },
               { path: '/governance/log', element: <GovLogPage /> },
+              // Business Development [BD; DECISIONS §35]: each page asks /bd/meta and the API decides who reaches what.
+              { path: '/bd', element: <BdHomePage /> },
+              { path: '/bd/departments', element: <BdDepartmentsPage /> },
+              { path: '/bd/departments/:code', element: <BdDepartmentPage /> },
+              { path: '/bd/employees', element: <BdEmployeesPage /> },
               {
                 element: <RequirePermission resource="parties" action="view" />,
                 children: [
