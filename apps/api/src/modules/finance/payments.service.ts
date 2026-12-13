@@ -7,6 +7,8 @@ import {
   FIN_SOURCE_TYPE_AR,
   arabicSearchRegex,
   finPaymentState,
+  isCalendarDay,
+  strictDateSchema,
   type FinDuesQuery,
   type FinExpenseListQuery,
   type FinExpenseType,
@@ -279,13 +281,27 @@ export async function recordPayment(req: AuthedRequest, sourceType: string, sour
 }
 
 /**
+ * The Riyadh day of a source page's «تاريخ السداد» (DECISIONS §38): a day the calendar has is taken as it is; a date or a
+ * date-time is read by the shared strict date rule, so `2026-02-30` is refused on `paidAt` instead of becoming 2 March.
+ */
+function paidDayOf(paidAt: string | Date): string {
+  if (typeof paidAt === 'string' && isCalendarDay(paidAt)) return paidAt;
+  const read = strictDateSchema.safeParse(paidAt);
+  if (!read.success) {
+    const message = read.error.issues[0]?.message ?? '';
+    throw badRequest(message, [{ path: 'paidAt', message }]);
+  }
+  return riyadhDate(read.data);
+}
+
+/**
  * The payment steps the source pages already had (Marketing «تم الصرف», payroll «تسجيل الصرف», the settlement's
  * payment) are doors into the same ledger: what is left is paid by bank transfer unless the page says otherwise.
  */
 export async function recordSourcePayment(req: AuthedRequest, sourceType: FinSourceType, sourceId: string, input: { amountHalalas?: number; paidAt?: string | Date | null; method?: FinPaymentMethod; reference?: string; proofAttachmentId?: string; note?: string }) {
   const c = (await syncOne(sourceType, sourceId)) as Case | null;
   if (!c) throw notFound();
-  const day = input.paidAt ? (input.paidAt instanceof Date ? riyadhDate(input.paidAt) : /^\d{4}-\d{2}-\d{2}$/.test(input.paidAt) ? input.paidAt : riyadhDate(new Date(input.paidAt))) : riyadhDate(new Date());
+  const day = input.paidAt ? paidDayOf(input.paidAt) : riyadhDate(new Date());
   return recordPayment(req, sourceType, sourceId, { amountHalalas: input.amountHalalas ?? Math.max(1, remainingOf(c)), paidAt: day, method: input.method ?? 'bank_transfer', reference: input.reference?.trim() || undefined, proofAttachmentId: input.proofAttachmentId, note: input.note?.trim() || undefined });
 }
 

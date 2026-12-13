@@ -2,6 +2,7 @@ import {
   ATTENDANCE_DAY_STATUS_AR,
   CORRECTION_KIND_AR,
   HR_REQUEST_STATE_AR,
+  isCalendarDay,
   LEAVE_TYPE_AR,
   LEAVE_TYPES,
   PUNCH_SOURCE_AR,
@@ -49,9 +50,9 @@ function window(filters: Filters): { from: string; to: string } {
     const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
     return { from: `${filters.month}-01`, to: `${filters.month}-${String(last).padStart(2, '0')}` };
   }
-  const dayRe = /^\d{4}-\d{2}-\d{2}$/;
-  const from = typeof filters.from === 'string' && dayRe.test(filters.from) ? filters.from : `${today.slice(0, 7)}-01`;
-  const to = typeof filters.to === 'string' && dayRe.test(filters.to) ? filters.to : today;
+  // A day the calendar does not have falls back to the default, as a malformed one always did (DECISIONS §38).
+  const from = typeof filters.from === 'string' && isCalendarDay(filters.from) ? filters.from : `${today.slice(0, 7)}-01`;
+  const to = typeof filters.to === 'string' && isCalendarDay(filters.to) ? filters.to : today;
   return { from, to };
 }
 

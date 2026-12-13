@@ -1,14 +1,14 @@
 import { z } from 'zod';
 import { EVENT_STATUSES, EVENT_TYPES } from '../enums';
-import { objectIdSchema } from './common';
+import { objectIdSchema, strictDateSchema } from './common';
 
 /** Calendar events [EP §13]. */
 export const createEventSchema = z
   .object({
     title: z.string().trim().min(2).max(200),
     type: z.enum(EVENT_TYPES).default('meeting'),
-    startAt: z.coerce.date(),
-    endAt: z.coerce.date(),
+    startAt: strictDateSchema,
+    endAt: strictDateSchema,
     allDay: z.boolean().default(false),
     location: z.string().trim().max(500).optional(),
     locationUrl: z.string().url().optional(),
@@ -35,7 +35,7 @@ export const createEventSchema = z
     participatingDepartmentIds: z.array(objectIdSchema).max(20).default([]),
     /** «متطلبات التجهيز», «تاريخ بدء التجهيز», «حالة التجهيز» (`marketing.prepStatuses`). */
     prepRequirements: z.string().trim().max(5000).optional(),
-    prepStartAt: z.coerce.date().optional(),
+    prepStartAt: strictDateSchema.optional(),
     prepStatus: z.string().trim().max(80).optional(),
     /** «المرفقات». */
     attachmentIds: z.array(objectIdSchema).max(20).default([]),
@@ -44,8 +44,8 @@ export const createEventSchema = z
 export const updateEventSchema = z.object({
   title: z.string().trim().min(2).max(200).optional(),
   type: z.enum(EVENT_TYPES).optional(),
-  startAt: z.coerce.date().optional(),
-  endAt: z.coerce.date().optional(),
+  startAt: strictDateSchema.optional(),
+  endAt: strictDateSchema.optional(),
   allDay: z.boolean().optional(),
   location: z.string().trim().max(500).optional(),
   locationUrl: z.string().url().optional(),
@@ -56,7 +56,7 @@ export const updateEventSchema = z.object({
   reminderMinutes: z.array(z.number().int().min(0)).optional(),
   status: z.enum(EVENT_STATUSES).optional(),
   outcome: z.string().trim().max(5000).optional(),
-  nextFollowUpAt: z.coerce.date().nullable().optional(),
+  nextFollowUpAt: strictDateSchema.nullable().optional(),
   meetingType: z.string().trim().max(120).optional(),
   organizer: z.string().trim().max(200).optional(),
   needsMarketing: z.boolean().optional(),
@@ -64,13 +64,13 @@ export const updateEventSchema = z.object({
   responsibleDepartmentId: objectIdSchema.optional(),
   participatingDepartmentIds: z.array(objectIdSchema).max(20).optional(),
   prepRequirements: z.string().trim().max(5000).optional(),
-  prepStartAt: z.coerce.date().nullable().optional(),
+  prepStartAt: strictDateSchema.nullable().optional(),
   prepStatus: z.string().trim().max(80).optional(),
   attachmentIds: z.array(objectIdSchema).max(20).optional(),
 });
 export const listEventsQuerySchema = z.object({
-  from: z.coerce.date(),
-  to: z.coerce.date(),
+  from: strictDateSchema,
+  to: strictDateSchema,
   departmentId: objectIdSchema.optional(),
   userId: objectIdSchema.optional(),
   type: z.enum(EVENT_TYPES).optional(),

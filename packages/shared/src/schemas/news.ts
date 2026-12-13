@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema } from './common';
+import { objectIdSchema, strictDateSchema } from './common';
 
 /** News & circulars [EP §12]: draft → (approval) → published → archived. */
 export const NEWS_STATES = ['draft', 'pending_approval', 'published', 'rejected', 'archived'] as const;
@@ -13,8 +13,8 @@ export const createNewsSchema = z.object({
   audienceAll: z.boolean().default(true),
   audienceDepartmentIds: z.array(objectIdSchema).default([]),
   pinned: z.boolean().default(false),
-  publishFrom: z.coerce.date().nullable().optional(),
-  publishTo: z.coerce.date().nullable().optional(),
+  publishFrom: strictDateSchema.nullable().optional(),
+  publishTo: strictDateSchema.nullable().optional(),
   attachmentIds: z.array(objectIdSchema).default([]),
   coverAttachmentId: objectIdSchema.nullable().optional(),
 });

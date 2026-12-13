@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema } from './common';
+import { objectIdSchema, strictDateSchema } from './common';
 
 /** Files: browser → storage directly via a presigned URL (CLAUDE.md "Serverless rules"). */
 export const ALLOWED_MIME_TYPES = [
@@ -54,8 +54,8 @@ export const createDocumentSchema = z.object({
   type: z.string().min(1),
   titleAr: z.string().trim().min(1),
   attachmentId: objectIdSchema,
-  issueDate: z.coerce.date().optional(),
-  expiryDate: z.coerce.date().nullable().optional(),
+  issueDate: strictDateSchema.optional(),
+  expiryDate: strictDateSchema.nullable().optional(),
   alertOffsetsDays: z.array(z.number().int().min(0)).optional(),
   /** Omitted → decided by type on the server: identity / contract / bank_proof always, 'other' by default (HR may untick). */
   sensitive: z.boolean().optional(),

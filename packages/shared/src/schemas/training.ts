@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema } from './common';
+import { objectIdSchema, strictDateSchema } from './common';
 
 /** Training and development [HR §3.8]: the annual plan, needs per department, courses, participation and certificates. */
 
@@ -74,8 +74,8 @@ export const createTrainingSchema = z
     providerPartyId: objectIdSchema.optional(),
     providerName: z.string().trim().max(200).optional(),
     kind: z.enum(TRAINING_KINDS).default('internal'),
-    startAt: z.coerce.date(),
-    endAt: z.coerce.date(),
+    startAt: strictDateSchema,
+    endAt: strictDateSchema,
     location: z.string().trim().max(200).optional(),
     description: z.string().trim().max(3000).optional(),
     planId: objectIdSchema.optional(),
@@ -91,8 +91,8 @@ export const updateTrainingSchema = z.object({
   title: z.string().trim().min(2).max(200).optional(),
   providerName: z.string().trim().max(200).optional(),
   kind: z.enum(TRAINING_KINDS).optional(),
-  startAt: z.coerce.date().optional(),
-  endAt: z.coerce.date().optional(),
+  startAt: strictDateSchema.optional(),
+  endAt: strictDateSchema.optional(),
   location: z.string().trim().max(200).optional(),
   description: z.string().trim().max(3000).optional(),
   costHalalas: z.number().int().min(0).optional(),

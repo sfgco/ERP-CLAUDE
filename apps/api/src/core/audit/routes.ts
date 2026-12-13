@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { strictDateSchema } from '@eayni/shared';
 import { z } from 'zod';
 import { asyncHandler } from '../http/async';
 import { validate } from '../http/validate';
@@ -13,8 +14,8 @@ const querySchema = z.object({
   resourceId: z.string().optional(),
   actorUserId: z.string().optional(),
   action: z.string().optional(),
-  from: z.coerce.date().optional(),
-  to: z.coerce.date().optional(),
+  from: strictDateSchema.optional(),
+  to: strictDateSchema.optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });

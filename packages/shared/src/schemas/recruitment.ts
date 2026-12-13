@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema, riyadhDaySchema } from './common';
+import { objectIdSchema, riyadhDaySchema, strictDateSchema } from './common';
 import { CONTRACT_TYPES, EMPLOYMENT_TYPES } from './hr';
 
 /**
@@ -233,7 +233,7 @@ export const applicantNoteSchema = z.object({ note: z.string().trim().min(1).max
 
 export const scheduleInterviewSchema = z.object({
   round: z.number().int().min(1).max(5),
-  scheduledAt: z.coerce.date(),
+  scheduledAt: strictDateSchema,
   durationMinutes: z.number().int().min(15).max(480).default(60),
   mode: z.enum(INTERVIEW_MODES),
   location: z.string().trim().max(300).optional(),

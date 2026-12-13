@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema } from './common';
+import { objectIdSchema, strictDateSchema } from './common';
 
 /** Employee reports to the direct manager [EP §14]. Types are a setting (`hr.reportTypes`); these are the defaults. */
 export const DEFAULT_REPORT_TYPES = [
@@ -24,8 +24,8 @@ export const createEmployeeReportSchema = z
   .object({
     type: z.string().min(1),
     title: z.string().trim().min(2).max(200),
-    periodFrom: z.coerce.date().nullable().optional(),
-    periodTo: z.coerce.date().nullable().optional(),
+    periodFrom: strictDateSchema.nullable().optional(),
+    periodTo: strictDateSchema.nullable().optional(),
     body: z.string().trim().min(2).max(20000),
     attachmentIds: z.array(objectIdSchema).default([]),
     /** When the report answers a manager's request. */
@@ -41,15 +41,15 @@ export const reportNoteSchema = z.object({ note: z.string().trim().min(1).max(50
 export const requestReportSchema = z.object({
   employeeUserId: objectIdSchema,
   type: z.string().min(1),
-  dueDate: z.coerce.date().optional(),
+  dueDate: strictDateSchema.optional(),
   note: z.string().trim().max(1000).optional(),
 });
 export const listEmployeeReportsQuerySchema = z.object({
   view: z.enum(['mine', 'team', 'all']).default('mine'),
   employeeId: objectIdSchema.optional(),
   type: z.string().optional(),
-  from: z.coerce.date().optional(),
-  to: z.coerce.date().optional(),
+  from: strictDateSchema.optional(),
+  to: strictDateSchema.optional(),
   q: z.string().trim().max(100).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(200).default(25),

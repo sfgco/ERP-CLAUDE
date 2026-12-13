@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema, riyadhDaySchema } from './common';
+import { objectIdSchema, riyadhDaySchema, strictDateSchema } from './common';
 
 /**
  * Payroll [HR §3.6] — shared schemas and verbatim labels. Money is integer halalas, rates are basis points
@@ -80,7 +80,7 @@ export const payrollRunTransitionSchema = z.object({
   ]),
   reason: z.string().trim().max(1000).optional(),
   /** `record_payment` [HR §3.6.7, FIN §6]: what Finance did outside the system (WPS / bank) until the integration exists. */
-  paidAt: z.coerce.date().optional(),
+  paidAt: strictDateSchema.optional(),
   paymentRef: z.string().trim().max(120).optional(),
   proofAttachmentId: objectIdSchema.optional(),
 });

@@ -7,6 +7,7 @@ import {
   SALES_SERVICE_TYPE_AR,
   arabicSearchRegex,
   finReportFiltersSchema,
+  isCalendarDay,
   type FinReportFilters,
   type InvoiceSource,
   type InvoiceStatus,
@@ -34,7 +35,6 @@ const plain = (key: string, labelAr: string): ExportField => ({ key, labelAr });
 const money = (key: string, labelAr: string): ExportField => ({ key, labelAr, kind: 'money' });
 const date = (key: string, labelAr: string): ExportField => ({ key, labelAr, kind: 'date' });
 const sar = (h: number | null | undefined) => (typeof h === 'number' ? h / 100 : '');
-const day = /^\d{4}-\d{2}-\d{2}$/;
 const start = (d: string) => new Date(`${d}T00:00:00+03:00`);
 const end = (d: string) => new Date(`${d}T23:59:59.999+03:00`);
 const riyadhDay = (d: Date) => new Date(d.getTime() + 3 * 3600_000).toISOString().slice(0, 10);
@@ -138,8 +138,9 @@ export function registerRevenueReports(): void {
       const f: FilterQuery<unknown> = { deletedAt: null, docType: { $nin: ['credit_note', 'debit_note'] } };
       const status = typeof filters.status === 'string' && ['draft', 'issued', 'discarded'].includes(filters.status) ? filters.status : null;
       Object.assign(f, status ? { status } : ISSUED);
-      const from = typeof filters.from === 'string' && day.test(filters.from) ? filters.from : null;
-      const to = typeof filters.to === 'string' && day.test(filters.to) ? filters.to : null;
+      // Days the calendar has (DECISIONS §38); anything else is no bound, as a malformed day never was one.
+      const from = typeof filters.from === 'string' && isCalendarDay(filters.from) ? filters.from : null;
+      const to = typeof filters.to === 'string' && isCalendarDay(filters.to) ? filters.to : null;
       if (from || to) f.issueDateTime = { ...(from ? { $gte: new Date(`${from}T00:00:00+03:00`) } : {}), ...(to ? { $lte: new Date(`${to}T23:59:59.999+03:00`) } : {}) };
       if (typeof filters.source === 'string') f.source = filters.source;
       const scope = (authz as { scope?: string }).scope;

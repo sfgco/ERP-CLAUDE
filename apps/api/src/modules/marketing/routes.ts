@@ -51,6 +51,7 @@ import {
   publishMktContentSchema,
   recordMktActualSchema,
   setMktTargetSchema,
+  strictDateSchema,
   updateMktCampaignSchema,
   updateMktMetricSchema,
   updateMktPlanSchema,
@@ -113,7 +114,7 @@ r.post(
   ...guard('marketing.projects.file', 'edit'),
   validate(
     z
-      .object({ type: z.enum(MKT_DOCUMENT_TYPES), titleAr: z.string().trim().min(2).max(200), attachmentId: objectIdSchema, issueDate: z.coerce.date().optional(), expiryDate: z.coerce.date().nullable().optional() })
+      .object({ type: z.enum(MKT_DOCUMENT_TYPES), titleAr: z.string().trim().min(2).max(200), attachmentId: objectIdSchema, issueDate: strictDateSchema.optional(), expiryDate: strictDateSchema.nullable().optional() })
       .strict(),
   ),
   json((req) => svc.addProjectDocument(req, req.params.id, req.body), 201),

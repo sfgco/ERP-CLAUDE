@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema, riyadhDaySchema } from './common';
+import { objectIdSchema, riyadhDaySchema, strictDateSchema } from './common';
 
 /** Self-service request types [HR §3.5]. */
 export const HR_REQUEST_TYPES = [
@@ -96,7 +96,7 @@ export const EXCEPTION_SCOPE_AR: Record<ExceptionScope, string> = {
   remote: 'عمل عن بُعد',
 };
 
-const dateStr = z.coerce.date();
+const dateStr = strictDateSchema;
 const timeStr = z.string().regex(/^\d{2}:\d{2}$/, 'الوقت بصيغة HH:MM');
 const dayStr = riyadhDaySchema;
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'معرّف غير صالح');

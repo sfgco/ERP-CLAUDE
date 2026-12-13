@@ -35,6 +35,43 @@ export const calendarDaySchema = (formatMessage?: string, params?: z.RawCreatePa
     .regex(DAY_SHAPE, formatMessage)
     .refine((v) => !DAY_SHAPE.test(v) || isCalendarDay(v), NOT_A_CALENDAR_DAY);
 export const isoDateSchema = calendarDaySchema('تاريخ غير صالح (YYYY-MM-DD)');
+/** The message of a date that cannot be read, and of a required date left out — from the shared Arabic translation file. */
+export const INVALID_DATE: string = validationAr.date.invalid;
+export const DATE_REQUIRED: string = validationAr.date.required;
+/**
+ * The ISO 8601 forms a date field reads: the day alone, or the day with its time (minutes, seconds, fractions) and zone
+ * (`Z` or `±HH:mm`) — the web sends `2026-12-13T10:00:00+03:00` (`apps/web/src/lib/dates.ts`). Other shapes are left to
+ * each engine's own guessing (`2026/02/30` and `02/30/2026` both become 2 March in V8), so they are not read.
+ */
+const ISO_DATE_OR_DATE_TIME = /^(\d{4}-\d{2}-\d{2})(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+/**
+ * Every shared date or date-time field (owner's decision 2026-12-13, DECISIONS §38): what `z.coerce.date()` read before —
+ * a `Date`, a timestamp in milliseconds, the day alone (UTC midnight, as before) or the full ISO date-time — read the same
+ * way and stored the same way, except that **a day the calendar does not have is refused** with
+ * {@link NOT_A_CALENDAR_DAY} instead of rolling over (`2026-02-30` is not 2 March, `2027-02-29T10:00:00+03:00` is not
+ * 1 March). A string in another shape, a time that does not exist (`T25:00`) or an invalid `Date` answers
+ * {@link INVALID_DATE}; a required date left out answers {@link DATE_REQUIRED}. One message per field. `.optional()` and
+ * `.nullable()` chain on it as they did on `z.coerce.date()`.
+ */
+export const strictDateSchema = z.preprocess(
+  (value, ctx) => {
+    const refuse = (message: string) => {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message, fatal: true });
+      return z.NEVER;
+    };
+    let date: Date;
+    if (value instanceof Date) date = value;
+    else if (typeof value === 'number') date = new Date(value);
+    else if (typeof value === 'string') {
+      const day = ISO_DATE_OR_DATE_TIME.exec(value)?.[1];
+      if (!day) return refuse(INVALID_DATE);
+      if (!isCalendarDay(day)) return refuse(NOT_A_CALENDAR_DAY);
+      date = new Date(value);
+    } else return value;
+    return Number.isNaN(date.getTime()) ? refuse(INVALID_DATE) : date;
+  },
+  z.date({ required_error: DATE_REQUIRED, invalid_type_error: INVALID_DATE }),
+);
 export const paginationSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(200).default(25),

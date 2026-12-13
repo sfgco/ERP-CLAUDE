@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { RoleAssignment } from '@eayni/shared';
-import { HR_DASHBOARD_CHANGES_DAYS, HR_DASHBOARD_PROBATION_DAYS, OPEN_TASK_STATUSES } from '@eayni/shared';
+import { HR_DASHBOARD_CHANGES_DAYS, HR_DASHBOARD_PROBATION_DAYS, OPEN_TASK_STATUSES, isCalendarDay } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
 import { riyadhDate, riyadhDayRange, startOfRiyadhWeek } from '../../core/dates/businessDays';
 import type { AuthedRequest } from '../../core/http/context';
@@ -120,12 +120,11 @@ dashboardRouter.get(
     if (req.authz!.scope !== 'all') throw forbidden('لوحة الموارد البشرية لمن يرى كل الموظفين');
     const now = new Date();
     const d = (days: number) => new Date(now.getTime() + days * DAY);
-    // Period of the request cards [HR §5 رابعاً]: Riyadh days, default the current month.
-    const dayRe = /^\d{4}-\d{2}-\d{2}$/;
+    // Period of the request cards [HR §5 رابعاً]: Riyadh days the calendar has (DECISIONS §38), default the current month.
     const today = riyadhDate(now);
     const period = {
-      from: typeof req.query.from === 'string' && dayRe.test(req.query.from) ? req.query.from : `${today.slice(0, 7)}-01`,
-      to: typeof req.query.to === 'string' && dayRe.test(req.query.to) ? req.query.to : today,
+      from: typeof req.query.from === 'string' && isCalendarDay(req.query.from) ? req.query.from : `${today.slice(0, 7)}-01`,
+      to: typeof req.query.to === 'string' && isCalendarDay(req.query.to) ? req.query.to : today,
     };
     const createdIn = riyadhDayRange(period.from, period.to)!;
     const employees = await Employee.find({ deletedAt: null, ...ON_STAFF })

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema, riyadhDaySchema } from './common';
+import { objectIdSchema, riyadhDaySchema, strictDateSchema } from './common';
 import { LEAVE_TYPES, type LeaveType } from './hrRequests';
 
 /**
@@ -107,7 +107,7 @@ export const locationCheckSchema = z.object({ location: geoPointSchema });
 export const manualPunchSchema = z.object({
   employeeId: objectIdSchema,
   type: z.enum(PUNCH_TYPES),
-  at: z.coerce.date(),
+  at: strictDateSchema,
   siteId: objectIdSchema.nullable().optional(),
   reason: z.string().trim().min(3).max(500),
 });

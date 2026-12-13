@@ -1,5 +1,5 @@
 import { Router, type RequestHandler } from 'express';
-import { listOpsJobsQuerySchema, opsJobActionSchema, opsTeamSchema, setOpsSettingSchema, updateOpsJobSchema } from '@eayni/shared';
+import { isCalendarDay, listOpsJobsQuerySchema, opsJobActionSchema, opsTeamSchema, setOpsSettingSchema, updateOpsJobSchema } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
@@ -70,7 +70,7 @@ r.post('/requests/:type/:id/actions', ...authed, validate(opsJobActionSchema), j
 // ---- O2: visits, the field screen, weights and materials [OPS §2.2, §2.4, §3; SUS §10] ----------------------
 
 r.get('/visits', ...authed, validate(listOpsVisitsQuerySchema, 'query'), json((req) => visits.listVisits(req, req.query as never)));
-r.get('/visits/day', ...authed, json((req) => visits.myDay(req, typeof req.query.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.day) ? req.query.day : undefined)));
+r.get('/visits/day', ...authed, json((req) => visits.myDay(req, typeof req.query.day === 'string' && isCalendarDay(req.query.day) ? req.query.day : undefined)));
 r.get('/visits/:id', ...authed, json((req) => visits.getVisit(req, req.params.id)));
 r.patch('/visits/:id', ...authed, validate(opsVisitUpdateSchema), json((req) => visits.updateVisit(req, req.params.id, req.body)));
 r.post('/visits/:id/weights', ...authed, validate(opsVisitWeightsSchema), json((req) => visits.recordWeights(req, req.params.id, req.body)));

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isoDateSchema, objectIdSchema, requiredAr } from './common';
+import { isoDateSchema, objectIdSchema, requiredAr, strictDateSchema } from './common';
 
 /**
  * Marketing module [MKT] — slice M1 (MKT §16 «المرحلة الأولى»: المشاريع، الخطط التشغيلية، المهام، التقويم المشترك،
@@ -408,7 +408,7 @@ export const createMktContentSchema = z
   .strict();
 export type CreateMktContentInput = z.infer<typeof createMktContentSchema>;
 export const publishMktContentSchema = z
-  .object({ publishedAt: z.coerce.date().optional(), publishedUrl: z.string().trim().url().max(500).optional() })
+  .object({ publishedAt: strictDateSchema.optional(), publishedUrl: z.string().trim().url().max(500).optional() })
   .strict();
 export const listMktContentQuerySchema = z.object({
   projectId: objectIdSchema.optional(),
@@ -472,7 +472,7 @@ export const recordMktActualSchema = z
     source: z.enum(['manual', 'imported']).default('manual'),
     /** Imported numbers name their source (file name, tool) [MKT §12.2 ملاحظة]. */
     sourceDetail: text(300).optional(),
-    asOf: z.coerce.date().optional(),
+    asOf: strictDateSchema.optional(),
     note: text(1000).optional(),
   })
   .strict()
@@ -486,7 +486,7 @@ export const importMktActualsSchema = z
     projectId: objectIdSchema,
     period: periodSchema,
     sourceDetail: z.string().trim().min(2).max(300),
-    asOf: z.coerce.date().optional(),
+    asOf: strictDateSchema.optional(),
     rows: z
       .array(
         z
@@ -780,7 +780,7 @@ export const importMktTrackingResultsSchema = z
     period: periodSchema,
     /** The file or tool the figures came from («مع تسجيل مصدر البيانات» — MKT §12.2). */
     sourceDetail: z.string().trim().min(2).max(200),
-    asOf: z.coerce.date().optional(),
+    asOf: strictDateSchema.optional(),
     rows: z.array(z.object({ trackingId: objectIdSchema.optional(), code: z.string().trim().max(120).optional(), metricCode: z.enum(MKT_TRACKING_METRICS), value: z.number().int().min(0).max(1_000_000_000) }).strict()).min(1).max(500),
   })
   .strict();
@@ -835,7 +835,7 @@ export const listMktAssetsQuerySchema = z.object({ kind: z.enum(MKT_ASSET_KINDS)
 // ---- M4: scheduling and platform connections [MKT-06, §7.1, §15.10, §16] ----------------------------
 export const scheduleMktContentSchema = z
   .object({
-    scheduledAt: z.coerce.date(),
+    scheduledAt: strictDateSchema,
     /** Publish through the connected account when the time comes; otherwise the team is reminded to publish by hand. */
     auto: z.boolean().default(false),
     accountId: objectIdSchema.optional(),

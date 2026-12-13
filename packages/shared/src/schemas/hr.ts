@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { EMPLOYEE_STATUSES } from '../enums';
-import { emailSchema, objectIdSchema, phoneSchema } from './common';
+import { emailSchema, objectIdSchema, phoneSchema, strictDateSchema } from './common';
 
 /** Employee file [HR §3.3, EP §5–8]. HR owns it; the portal displays it (EP §20.1). */
 export const EMPLOYMENT_TYPES = ['full_time', 'part_time', 'contractor', 'intern', 'other'] as const;
@@ -87,13 +87,13 @@ export const createEmployeeSchema = z.object({
   fullNameAr: z.string().trim().min(4).optional(),
   fullNameEn: z.string().trim().optional(),
   gender: z.enum(GENDERS),
-  birthDate: z.coerce.date().optional(),
+  birthDate: strictDateSchema.optional(),
   nationality: z.string().trim().min(2),
   religion: z.string().trim().optional(),
   identity: z.object({
     type: z.enum(IDENTITY_TYPES),
     number: z.string().trim().min(5),
-    expiryDate: z.coerce.date().optional(),
+    expiryDate: strictDateSchema.optional(),
   }),
   workEmail: emailSchema,
   mobile: phoneSchema.optional(),
@@ -107,7 +107,7 @@ export const createEmployeeSchema = z.object({
   siteId: objectIdSchema.optional(),
   directManagerId: objectIdSchema.optional(),
   employmentType: z.enum(EMPLOYMENT_TYPES).default('full_time'),
-  hireDate: z.coerce.date(),
+  hireDate: strictDateSchema,
   status: z.enum(EMPLOYEE_STATUSES).default('active'),
   basicSalaryHalalas: z.number().int().min(0).optional(),
   allowances: z.array(allowanceSchema).default([]),
@@ -122,11 +122,11 @@ export const createEmployeeSchema = z.object({
     .optional(),
   medicalInsurance: z.boolean().default(false),
   /** T4 (arts. 33, 38): work permit of a non-Saudi — number, licensed profession, expiry (H3b). */
-  workPermit: z.object({ number: z.string().trim().max(40).optional(), professionAr: z.string().trim().max(120).optional(), expiryDate: z.coerce.date().nullable().optional() }).optional(),
+  workPermit: z.object({ number: z.string().trim().max(40).optional(), professionAr: z.string().trim().max(120).optional(), expiryDate: strictDateSchema.nullable().optional() }).optional(),
   /** T14: cooperative health insurance policy (H3b). */
-  medicalInsurancePolicy: z.object({ number: z.string().trim().max(60).optional(), expiryDate: z.coerce.date().nullable().optional() }).optional(),
+  medicalInsurancePolicy: z.object({ number: z.string().trim().max(60).optional(), expiryDate: strictDateSchema.nullable().optional() }).optional(),
   /** First GOSI registration date — drives the contribution-rate group (DECISIONS §21 Q8) [HR §3.6.3]. */
-  gosiJoinDate: z.coerce.date().nullable().optional(),
+  gosiJoinDate: strictDateSchema.nullable().optional(),
   /** Create the portal account now (temporary password returned once). */
   createAccount: z.boolean().default(true),
 });
@@ -153,28 +153,28 @@ export const transferEmployeeSchema = z.object({
   branchId: objectIdSchema.nullable().optional(),
   siteId: objectIdSchema.nullable().optional(),
   directManagerId: objectIdSchema,
-  effectiveDate: z.coerce.date(),
+  effectiveDate: strictDateSchema,
   reason: z.string().trim().min(2),
 });
 export const promoteEmployeeSchema = z.object({
   positionId: objectIdSchema,
   grade: z.string().trim().optional(),
   basicSalaryHalalas: z.number().int().min(0).optional(),
-  effectiveDate: z.coerce.date(),
+  effectiveDate: strictDateSchema,
   reason: z.string().trim().min(2),
 });
 export const changeManagerSchema = z.object({
   directManagerId: objectIdSchema.nullable(),
-  effectiveDate: z.coerce.date(),
+  effectiveDate: strictDateSchema,
   reason: z.string().trim().min(2),
 });
 export const changeStatusSchema = z.object({
   status: z.enum(EMPLOYEE_STATUSES),
-  effectiveDate: z.coerce.date(),
+  effectiveDate: strictDateSchema,
   reason: z.string().trim().min(2),
   /** Secondment details [EP §5.3]. */
   secondment: z
-    .object({ destination: z.string().trim().min(2), startDate: z.coerce.date(), endDate: z.coerce.date() })
+    .object({ destination: z.string().trim().min(2), startDate: strictDateSchema, endDate: strictDateSchema })
     .optional(),
 });
 
@@ -205,21 +205,21 @@ export const custodySchema = z.object({
   itemName: z.string().trim().min(2),
   assetTag: z.string().trim().optional(),
   serialNumber: z.string().trim().optional(),
-  issuedAt: z.coerce.date(),
+  issuedAt: strictDateSchema,
   notes: z.string().trim().optional(),
   attachmentId: objectIdSchema.optional(),
 });
 export const custodyReturnSchema = z.object({
-  returnedAt: z.coerce.date(),
+  returnedAt: strictDateSchema,
   condition: z.string().trim().optional(),
 });
 
 export const contractSchema = z.object({
   type: z.enum(CONTRACT_TYPES),
-  startDate: z.coerce.date(),
-  endDate: z.coerce.date().nullable().optional(),
+  startDate: strictDateSchema,
+  endDate: strictDateSchema.nullable().optional(),
   /** Legacy direct entry; when `probationDays` is given the server computes the end with the art. 53 excluded days (T7). */
-  probationEndDate: z.coerce.date().nullable().optional(),
+  probationEndDate: strictDateSchema.nullable().optional(),
   probationDays: z.number().int().min(0).max(180).optional(),
   durationMonths: z.number().int().positive().optional(),
   attachmentId: objectIdSchema.optional(),

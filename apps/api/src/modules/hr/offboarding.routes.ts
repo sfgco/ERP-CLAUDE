@@ -13,6 +13,7 @@ import {
   offboardingTransitionSchema,
   pregnancyRecordSchema,
   resignSchema,
+  riyadhDaySchema,
   settlementActionSchema,
 } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
@@ -231,8 +232,8 @@ offboardingRouter.post(
     res.json(await detail(req, await eos.issueExperienceCertificate(o, req.auth.user, actorFrom(req))));
   }),
 );
-// ---------- E22: government exit ----------
-const govExitSchema = zod.object({ gosiExitRef: zod.string().trim().max(60).optional(), gosiExitAt: zod.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), qiwaExitRef: zod.string().trim().max(60).optional(), qiwaExitAt: zod.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), finalExitRef: zod.string().trim().max(60).optional() });
+// ---------- E22: government exit ---------- (the two exit days are days the calendar has — DECISIONS §38)
+const govExitSchema = zod.object({ gosiExitRef: zod.string().trim().max(60).optional(), gosiExitAt: riyadhDaySchema.optional(), qiwaExitRef: zod.string().trim().max(60).optional(), qiwaExitAt: riyadhDaySchema.optional(), finalExitRef: zod.string().trim().max(60).optional() });
 offboardingRouter.post(
   '/:id/gov-exit',
   requireAuth(),
