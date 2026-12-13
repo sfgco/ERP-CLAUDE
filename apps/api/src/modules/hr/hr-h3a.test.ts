@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { DEFAULT_APPRAISAL_TEMPLATE, DEFAULT_DISCIPLINE_POLICY, DEFAULT_PAYROLL_POLICY } from '@eayni/shared';
 import { activateAccount, auth, loginAs, makeDepartment, makeUser, testApp } from '../../test/helpers';
@@ -27,6 +27,20 @@ import { Employee } from './model';
 const app = () => testApp();
 const DAY = 86_400_000;
 const today = () => riyadhDate(new Date());
+/**
+ * The payroll-run test's «now»: Wednesday 2026-11-18, 10:00 Riyadh, so its run is for 2026-10 and the GOSI rate of an
+ * employee registered after 2024-07-03 is the 2026-07-01 step (10.75 %) [HR §3.6; DECISIONS §21 Q8]. Only `Date` is faked
+ * (timers stay real for the database); it keeps ticking from that instant. On the real clock the expected rate knew only
+ * the 2025 and 2026 steps and failed from the 2027-07 period on, when the run rightly applies the 2027-07-01 step.
+ */
+const PAYROLL_NOW = new Date('2026-11-18T07:00:00Z');
+const fixClock = () => {
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+  vi.setSystemTime(PAYROLL_NOW);
+};
+afterEach(() => {
+  vi.useRealTimers();
+});
 const api = (token: string) => ({
   get: (p: string) => request(app()).get(`/api/v1${p}`).set(auth(token)),
   post: (p: string, body?: object) => request(app()).post(`/api/v1${p}`).set(auth(token)).send(body),
@@ -91,8 +105,10 @@ async function setup() {
 
 describe('H3a §3.6 — payroll runs, deductions, GOSI, overtime, the Finance stage and segregation of duties', () => {
   it('prepares a run from the salary master and the locked attendance window, moves through HR and Finance, and publishes payslips', async () => {
+    fixClock();
     const { hr, hro, fm, fs, admin, mgr, a, b, c } = await setup();
     const period = previousPeriod(currentPeriod());
+    expect(period).toBe('2026-10');
     const win = attendanceWindow(period, 25);
     const days = workdays(win.from, win.to);
     expect(days.length).toBeGreaterThan(15);
@@ -149,8 +165,7 @@ describe('H3a §3.6 — payroll runs, deductions, GOSI, overtime, the Finance st
     expect(slipA.flags).toContain('provisional_policy');
     // b: joined GOSI 2025 → the post-July-2026 rate 10.75 %; 2 h overtime at 150 % of 500000/30/8; the instalment.
     expect(slipB.gosiGroup).toBe('saudi_from_2024_07_03');
-    const bRate = period >= '2026-07' ? 0.1075 : 0.1025;
-    expect(slipB.gosiEmployeeHalalas).toBe(Math.round(500_000 * bRate));
+    expect(slipB.gosiEmployeeHalalas).toBe(Math.round(500_000 * 0.1075));
     expect(slipB.attendance.overtimeApprovedMinutes).toBe(120);
     expect(slipB.earnings.find((l: { code: string }) => l.code === 'overtime').amountHalalas).toBe(Math.round(2 * (500_000 / 30 / 8) * 1.5));
     expect(slipB.deductions.find((l: { code: string }) => l.code === 'advance_instalment').amountHalalas).toBe(30_000);
