@@ -1447,3 +1447,44 @@ Three follow-ups the owner asked for on 2026-12-13, after `infra-date-tests` (37
 - **The service keeps its own check and words** («يوجد مسير رواتب للفترة …», 409). The index closes the gap between the check and the write: two requests at once leave one run, and the refused one answers with the same words (the duplicate-key error on the period is turned into them), not the generic «القيمة مستخدمة مسبقًا».
 - **Deploy:** the post-deploy `baseline` function (`ensureCollectionsAndIndexes`, run by `scripts/first-deploy.sh` after `serverless deploy`, and by the stage bootstrap on a fresh database) builds it; it now reports no refused index. Local databases and the tests build it on connect (autoIndex).
 - **If staging already holds two live runs of one period** (demo data only): building a unique index over existing duplicates fails with `E11000 duplicate key`. The baseline reports it in `indexes.failed` under `PayrollRun` and does not throw — the deploy, the smoke checks and every other index go on, nothing is changed or deleted, and the service's check still stands. The index is built by the next baseline run once one of the two is cancelled («إلغاء المسير», HR manager — from مسودة, معاد, بانتظار مراجعة الموارد البشرية, معتمد من الموارد البشرية or معاد من المالية); two runs past that point (at Finance, approved, paid or closed) can only be resolved in the demo database itself. Duplicates are unlikely: the demo seed creates its two runs (last month, this month) through the service and only on an empty collection, and every later run went through the service's check; the only way past it was two requests at the same moment. Read the first baseline output after this deploy: an empty `indexes.failed` means the index is in place.
+
+## 39. Customer app integration — plan draft (2026-12-13), **not approved**
+
+**Draft.** `docs/APP_PLAN.md` on `cs-app-plan` (worktree `erp-1-cs`) plans the integration DECISIONS §36 asks for: the cooperative's existing React Native app; its backend and code location still unknown (owner, 2026-12-13). Nothing is built. **No line below is in force until the owner approves the plan; every answer, the recommendation included, stays «مؤقت حتى اعتماد المالك».** Questions marked «فريق التطبيق» are for the app team.
+
+### Proposed answers (plan §8)
+| # | Proposed |
+|---|---|
+| Q1 | The app team says where its backend runs and who can change it; an own server or a cloud-function backend is enough for pattern (A) |
+| Q2 | **Pattern (C): server to server first** — the app's backend calls `/api/portal/app/v1/*` and receives our webhooks; a direct-from-phone way in (B) may be added later on the same endpoints and DTOs |
+| Q3 | HMAC-SHA256 request signing with a timestamp and an idempotency key; two active secrets for rotation, encrypted at rest; the same signature on our webhooks |
+| Q4 | The app keeps verifying the phone; we record that it did and when; no OTP in this system |
+| Q5 | Link on the normalized phone: one individual match links; none creates an individual file (Customer Service, the CS manager responsible, source «التطبيق», «عميل نشط», segment «الأسر والأفراد»); several matches, an organization contact or a phone linked elsewhere go to «مراجعة ربط حسابات التطبيق»; pickups are accepted meanwhile |
+| Q6 | One app account ↔ one customer file |
+| Q7 | Individuals only; organizations stay with Sales and Customer Service and the undecided company portal |
+| Q8 | Field staff record visits, weights and photos on the Operations phone screen; the app's collector side, if any, stops for linked pickups; no weights through the external realm |
+| Q9 | A Customer Service record «طلب جمع من التطبيق» `APK-YYYY-#####`, a fifth Operations source through the CS port, completed by a `collect` visit with its weights |
+| Q10 | A coverage table region / city → Operations team, kept by the Operations manager, **empty until the owner gives it** (empty → the desk); no live location; collection routes later |
+| Q11 | Refuse with `OUT_OF_COVERAGE` once the table is set, with a coverage query before the form; while it is empty every request is accepted |
+| Q12 | Take the app's current fields; units and windows as settings; one materials list with a mapping from the app's materials |
+| Q13 | The 3-business-day scheduling rule (itself provisional, §28 Q10) |
+| Q14 | The customer may cancel until the visit starts |
+| Q15 | The app sees number, public state, appointment, public reason, weights by material and certificates; no staff names, internal notes, internal reasons or prices; the public reasons list empty until the owner gives it |
+| Q16 | Signed webhooks with retries **and** an events feed read by cursor; push to phones stays the app's |
+| Q17 | **Points: computed here as the target, on a versioned policy and an append-only ledger; the app keeps computing until one cut-over date; never both.** No policy number until the owner gives it |
+| Q18 | Any money paid as a reward goes through Finance as a financial request |
+| Q19 | Existing users: batch link through the same endpoint with an opening summary (last completed pickup, the points balance only if points move here); past requests stay in the app; then link on first use |
+| Q20 | Certificates issued automatically when the owner's criteria are met; criteria and impact factors empty → none issued; numbers on `CRT`; HTML until the PDF renderer |
+| Q21 | Rating 1–5 with source «التطبيق»; under `cs.satisfiedFromScore` it opens an unassigned conversation on channel «تطبيق» |
+| Q22 | A completed app pickup is activity for the 60-day rule; opening the app is not |
+| Q23 | Campaign and referral codes stored at link (A2); MKT-02 segment messages (app user ids only) and MKT-05 referrals in A8 |
+| Q24 | A consent version and time kept with each link; closing an account ends the link and keeps the file; reviewed with Legal; **no real app user's data before the production hosting decision** |
+| Q25 | No cap on open pickups per customer until the owner gives one; technical rate limits are ours, told to the app team |
+| Q26 | An OpenAPI file from the existing builder, committed, with an Arabic guide, a sandbox client and examples |
+| Q27 | `docs/APP*.md` and `docs/app-api/` join the Customer Service row of `docs/WORKTREES.md` and `scripts/wt.mjs` in A1 |
+
+### Slices proposed (plan §7)
+A1 realm foundation · A2 app accounts and linking · A3 pickups into Operations · A4 events back · A5 customer view and rating · A6 certificates · A7 points (if Q17 = here) · A8 Marketing in the app — each built and tested without the app (mock client, mock webhook receiver, contract tests, a non-production «تطبيق تجريبي» page), on its own `cs-a<n>` branch, not merged until the owner walks it.
+
+### Still open
+Everything above until approved; the app team's answers Q1, Q3, Q4, Q6, Q8, Q12, Q16, Q18, Q19; the owner's values: the coverage table, the public reasons, the points policy, the certificate criteria, the open-pickup cap; the company portal and production hosting (§36).
