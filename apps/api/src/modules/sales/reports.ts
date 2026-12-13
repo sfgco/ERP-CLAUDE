@@ -93,7 +93,8 @@ interface Ctx {
 /** The caller as a request, so the list filter builders apply his own scopes. */
 async function contextOf(filters: Record<string, unknown>, userId: string, limit: number, reader?: 'oversight'): Promise<Ctx> {
   const parsed = salesReportFiltersSchema.safeParse(filters);
-  if (!parsed.success) throw badRequest('فلاتر التقرير غير صحيحة');
+  // Each refused filter keeps its own message on its field (a day the calendar does not have says so) [SAL §12].
+  if (!parsed.success) throw badRequest('فلاتر التقرير غير صحيحة', parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
   const user = await User.findById(userId);
   if (!user) throw badRequest('المستخدم غير موجود');
   // An oversight reader (Governance's hub, Business Development's door) reads as the executive reads Sales — every

@@ -338,7 +338,7 @@ export const susImpactFactorSchema = z
   .strict();
 export type SusImpactFactorInput = z.infer<typeof susImpactFactorSchema>;
 export const susImpactQuerySchema = z
-  .object({ from: z.string().regex(/^\d{4}-\d{2}$/).optional(), to: z.string().regex(/^\d{4}-\d{2}$/).optional() })
+  .object({ from: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional(), to: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional() })
   .strict();
 
 // ---- KPIs [SUS §3] -----------------------------------------------------------------------------------------

@@ -7,7 +7,7 @@ import { SYSTEM_ACTOR } from '../../core/http/context';
 import { Notification } from '../../core/notifications/model';
 import { AuditLog } from '../../core/audit/model';
 import { Outbox as OutboxEvent } from '../../core/outbox/model';
-import { riyadhPeriod } from '../../core/kpi/service';
+import { periodDays, riyadhPeriod } from '../../core/kpi/service';
 import { kpiCards, kpiPeriodMonths, kpiPeriodOf } from './impact.service';
 import { SusImpactFactor, SusRevenue } from './model';
 import { Target } from '../../core/targets/model';
@@ -274,7 +274,10 @@ describe('Sustainability SU2 — KPIs and dashboard [SUS §3, §14]', () => {
     expect(tons0).toMatchObject({ code: 'sus.tons_diverted', periodAr: 'شهري', period, actual: 2, unit: 'طن', target: null, status: 'no_target', note: 'من المبادرات والجهات' });
     expect(co20).toMatchObject({ code: 'sus.co2e_avoided', periodAr: 'ربع سنوي', actual: null, status: 'no_data', note: 'لم يُعتمد معامل الأثر' });
     // Card value = the total of the list behind it.
-    const report = await api(fx.t.sara).get(`/sustainability/weights/summary?groupBy=material&from=${period}-01&to=${period}-31`);
+    // The month's own first and last days: «-31» does not exist in a 30-day month and is refused [SUS §10].
+    const days = periodDays(period);
+    const report = await api(fx.t.sara).get(`/sustainability/weights/summary?groupBy=material&from=${days.from}&to=${days.to}`);
+    expect(report.status, JSON.stringify(report.body)).toBe(200);
     expect(report.body.totalKg / 1000).toBe(tons0.actual);
     expect(dash0.body).toMatchObject({ yearTotalKg: 2000, initiatives: { done: 1 } });
     // Targets «حسب الخطة»: the manager only; the period matches the KPI; an edit is a new version with a reason.

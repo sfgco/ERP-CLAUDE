@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { SALES_REPORTS } from '@eayni/shared';
+import { NOT_A_CALENDAR_DAY, SALES_REPORTS } from '@eayni/shared';
 import { auth, loginAs, makeUser, testApp } from '../../test/helpers';
 import { setup, soldAndInvoiced } from '../../test/salesFixtures';
 import { AuditLog } from '../../core/audit/model';
@@ -164,19 +164,24 @@ describe('Sales S5 — reports and the API document [SAL §12, §18 (16), §18 (
     expect(summary.body.rows).toEqual([[1, 1, invoice.totalHalalas / 100]]);
 
     // Bad filters and unknown fields are refused; Excel and PDF work; every export is audited.
-    expect(
-      (
-        await request(app())
-          .post('/api/v1/export')
-          .set(auth(t.mgr))
-          .send({
-            resource: R('customers'),
-            fields: ['nameAr'],
-            filters: { from: '2026-13-01' },
-            format: 'preview',
-          })
-      ).status,
-    ).toBe(400);
+    // A day the calendar does not have is refused for what it is, on its own field — never by the «start after end»
+    // rule, so each `to` here comes after its `from` — and a real 29 February is accepted [SAL §12].
+    const preview = (filters: Record<string, string>) =>
+      request(app()).post('/api/v1/export').set(auth(t.mgr)).send({ resource: R('customers'), fields: ['nameAr'], filters, format: 'preview' });
+    for (const [field, filters] of [
+      ['from', { from: '2026-13-01', to: '2099-12-31' }],
+      ['from', { from: '2026-02-30', to: '2026-03-31' }],
+      ['from', { from: '2026-04-31', to: '2026-05-31' }],
+      ['from', { from: '2027-02-29', to: '2027-03-31' }],
+      ['to', { from: '2026-01-01', to: '2026-02-30' }],
+    ] as const) {
+      const refused = await preview(filters);
+      expect(refused.status, JSON.stringify(filters)).toBe(400);
+      expect(refused.body.error.message).toBe('فلاتر التقرير غير صحيحة');
+      expect(refused.body.error.details).toEqual([{ path: field, message: NOT_A_CALENDAR_DAY }]);
+    }
+    expect((await preview({ from: '2028-02-29', to: '2028-03-31' })).status).toBe(200);
+    expect((await preview({ from: '2026-12-31', to: '2026-12-01' })).body.error.message).toBe('بداية الفترة بعد نهايتها');
     expect(
       (
         await request(app())
@@ -211,8 +216,9 @@ describe('Sales S5 — reports and the API document [SAL §12, §18 (16), §18 (
     expect(pdf.text).toContain('أسباب خسارة الفرص');
     expect(pdf.text).toContain(`الفترة: ${from}`);
     expect(pdf.text).not.toContain('<script');
-    // 11 successful exports; the refused ones (bad filters, unknown field, no permission) wrote nothing.
-    expect(await AuditLog.countDocuments({ action: 'export', resource: 'sales.reports' })).toBe(11);
+    // 12 successful exports (the 29 February one included); the refused ones (bad filters, unknown field, no permission)
+    // wrote nothing.
+    expect(await AuditLog.countDocuments({ action: 'export', resource: 'sales.reports' })).toBe(12);
   });
 
   it('discount matrix log: every approval event of the quotes the caller may see, with the level and who decided [SAL §7.2, §18 (8)]', async () => {

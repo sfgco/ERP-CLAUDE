@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isCalendarDay, NOT_A_CALENDAR_DAY } from './common';
 
 /**
  * Governance and Oversight «الحوكمة والرقابة» [GOV; docs/GOV_PLAN.md; DECISIONS §34]. The section numbers §1–§4 are ours:
@@ -23,6 +24,7 @@ export const govDay = (label: string) =>
   z.string(govNeed(`${label} مطلوب`)).superRefine((v, ctx) => {
     if (!v.trim()) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${label} مطلوب` });
     else if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${label} بصيغة سنة-شهر-يوم` });
+    else if (!isCalendarDay(v)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: NOT_A_CALENDAR_DAY });
   });
 export const govFiles = () => z.array(govId('مرفق غير صالح'), govNeed('المرفقات قائمة ملفات')).max(20, 'المرفقات لا تتجاوز 20 ملفاً').default([]);
 /** An empty filter is no filter: '' becomes undefined before the check (no zod union, whose error is English). */

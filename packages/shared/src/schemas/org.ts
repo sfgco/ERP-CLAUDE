@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema } from './common';
+import { calendarDaySchema, objectIdSchema } from './common';
 
 /** Org structure [HR §3.1]. */
 export const departmentSchema = z.object({
@@ -68,7 +68,7 @@ export const HOLIDAY_KIND_AR: Record<HolidayKind, string> = {
   other: 'أخرى',
 };
 export const holidaySchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  date: calendarDaySchema(),
   nameAr: z.string().trim().min(2),
   kind: z.enum(HOLIDAY_KINDS).optional(),
 });

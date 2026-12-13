@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DEPARTMENT_NAMES_AR } from '../constants';
+import { calendarDaySchema } from './common';
 
 /**
  * Legal Affairs «الشؤون القانونية» [LEG; docs/LEGAL_PLAN.md; DECISIONS §33]. One request `LEG-YYYY-#####` carries every
@@ -20,7 +21,7 @@ export const legalText = (message: string, min: number, max: number, maxMessage 
   return min > 1 ? base.refine((v) => v.length === 0 || v.length >= min, shortMessage) : base;
 };
 export const legalOptText = (max: number, label: string) => z.string(legalNeed(`${label} نص`)).trim().max(max, `${label} لا يتجاوز ${max} حرف`);
-const legalDay = (label: string) => z.string(legalNeed(`${label} بصيغة سنة-شهر-يوم`)).regex(/^\d{4}-\d{2}-\d{2}$/, `${label} بصيغة سنة-شهر-يوم`);
+const legalDay = (label: string) => calendarDaySchema(`${label} بصيغة سنة-شهر-يوم`, legalNeed(`${label} بصيغة سنة-شهر-يوم`));
 const legalFiles = () =>
   z.array(legalId('مرفق غير صالح'), legalNeed('المرفقات قائمة ملفات')).max(20, 'المرفقات لا تتجاوز 20 ملفاً').default([]);
 

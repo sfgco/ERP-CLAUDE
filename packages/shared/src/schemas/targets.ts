@@ -82,7 +82,7 @@ export const targetInputSchema = z
     {
       year: z.preprocess((v) => (v === undefined || v === null || v === '' ? undefined : Number(v)), z.number({ required_error: 'السنة مطلوبة', invalid_type_error: 'السنة رقم' }).int('السنة عدد صحيح').min(2020, 'السنة من 2020').max(2100, 'السنة حتى 2100')),
       periodKind: z.enum(TARGET_PERIOD_KINDS, { errorMap: () => ({ message: 'اختر الفترة: شهري أو ربع سنوي أو سنوي' }) }),
-      period: z.string(govNeed('اختر الفترة')).regex(/^\d{4}(-Q[1-4]|-\d{2})?$/, 'اختر الفترة'),
+      period: z.string(govNeed('اختر الفترة')).regex(/^\d{4}(-Q[1-4]|-(0[1-9]|1[0-2]))?$/, 'اختر الفترة'),
       departmentId: govId('اختر الإدارة المسؤولة'),
       siteId: govBlank(govId('المنطقة غير صالحة')),
       classificationKind: govBlank(z.enum(TARGET_CLASSIFICATION_KINDS, { errorMap: () => ({ message: 'التصنيف مادة أو خدمة أو مشروع' }) })),
@@ -126,7 +126,7 @@ export type TargetChange = z.infer<typeof targetChangeSchema>;
 export const targetListQuerySchema = z.object({
   year: govBlank(z.coerce.number({ invalid_type_error: 'السنة رقم' }).int('السنة عدد صحيح').min(2020, 'السنة من 2020').max(2100, 'السنة حتى 2100')),
   periodKind: govBlank(z.enum(TARGET_PERIOD_KINDS, { errorMap: () => ({ message: 'الفترة شهري أو ربع سنوي أو سنوي' }) })),
-  period: govBlank(z.string().regex(/^\d{4}(-Q[1-4]|-\d{2})?$/, 'الفترة غير صالحة')),
+  period: govBlank(z.string().regex(/^\d{4}(-Q[1-4]|-(0[1-9]|1[0-2]))?$/, 'الفترة غير صالحة')),
   departmentId: govBlank(govId('الإدارة غير صالحة')),
   siteId: govBlank(govId('المنطقة غير صالحة')),
   measure: govBlank(z.string().max(80, 'المؤشر غير صالح')),

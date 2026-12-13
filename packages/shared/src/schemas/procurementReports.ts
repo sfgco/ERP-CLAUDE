@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema, requiredAr } from './common';
+import { calendarDaySchema, objectIdSchema, requiredAr } from './common';
 
 /**
  * Procurement P5 [PRC §7, §8, §10.6; docs/PRC_PLAN.md §7.9–§7.11; DECISIONS §31 Q20–Q22]: «لوحة التحكم» (the eight lines
@@ -71,8 +71,8 @@ export const PRC_REPORTS = [
 /** Filters: the period, the department, the supplier (a party), the source. */
 export const prcReportFiltersSchema = z
   .object({
-    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    from: calendarDaySchema().optional(),
+    to: calendarDaySchema().optional(),
     department: z.string().trim().max(40).optional(),
     supplier: objectIdSchema.optional(),
     source: z.enum(['prc_request', 'sales_request', 'mkt_ticket']).optional(),

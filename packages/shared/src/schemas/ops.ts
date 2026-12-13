@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema } from './common';
+import { calendarDaySchema, objectIdSchema } from './common';
 import { opsOrderRefSchema } from './procurementOrders';
 
 /**
@@ -109,8 +109,8 @@ export const listOpsJobsQuerySchema = z
     assigneeUserId: objectIdSchema.optional(),
     unassigned: z.enum(['true']).optional(),
     mine: z.enum(['true']).optional(),
-    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    from: calendarDaySchema().optional(),
+    to: calendarDaySchema().optional(),
     q: z.string().trim().max(120).optional(),
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(25),
@@ -270,7 +270,7 @@ export type OpsVisitUpdateInput = z.infer<typeof opsVisitUpdateSchema>;
 /** «نوع المواد المستلمة ووزنها» on a visit: one receipt row in the one weights store (Q8). */
 export const opsVisitWeightsSchema = z
   .object({
-    receivedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    receivedAt: calendarDaySchema(),
     lines: z.array(z.object({ materialCode: z.string().trim().min(1).max(40), weightKg: kgInt.min(1) }).strict()).min(1, 'أدخل وزناً واحداً على الأقل').max(30),
     photoAttachmentIds: z.array(objectIdSchema).max(30).default([]),
     notes: z.string().trim().max(2000).optional(),
@@ -282,8 +282,8 @@ export type OpsVisitWeightsInput = z.infer<typeof opsVisitWeightsSchema>;
 
 export const listOpsVisitsQuerySchema = z
   .object({
-    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    from: calendarDaySchema().optional(),
+    to: calendarDaySchema().optional(),
     state: z.enum(OPS_VISIT_STATES).optional(),
     open: z.enum(['true']).optional(),
     type: z.enum(OPS_VISIT_TYPES).optional(),
@@ -311,7 +311,7 @@ export const OPS_RECEIPT_SOURCE_AR: Record<OpsReceiptSource, string> = {
   sales_request: 'طلب من المبيعات',
   cs_transfer: 'طلب محال من خدمة العملاء',
 };
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const day = calendarDaySchema();
 const opsWeightFilters = {
   from: day.optional(),
   to: day.optional(),
@@ -420,7 +420,7 @@ export const opsSupplierReceiptSchema = z
     size: z.string().trim().max(80).optional(),
     capacity: capacity.optional(),
     ...placeSchema,
-    receivedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    receivedAt: calendarDaySchema(),
     notes: z.string().trim().max(1000).optional(),
     /** P3 [DECISIONS §31 Q18]: the purchase-order line the containers arrive on — its supplier is the order's. */
     order: opsOrderRefSchema.optional(),
@@ -509,8 +509,8 @@ export const OPS_REPORTS = [
 /** «تدعم التقارير التصفية حسب الفترة والمنطقة والمدينة ونوع الخدمة والموظف» [OPS §6]. */
 export const opsReportFiltersSchema = z
   .object({
-    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    from: calendarDaySchema().optional(),
+    to: calendarDaySchema().optional(),
     region: z.string().trim().max(60).optional(),
     city: z.string().trim().max(60).optional(),
     service: z.string().trim().max(80).optional(),
@@ -519,7 +519,7 @@ export const opsReportFiltersSchema = z
   .passthrough();
 export const opsDashboardQuerySchema = z
   .object({
-    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    from: calendarDaySchema().optional(),
+    to: calendarDaySchema().optional(),
   })
   .strict();

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema } from './common';
+import { calendarDaySchema, objectIdSchema } from './common';
 
 /**
  * IT module [IT §7; docs/IT_PLAN.md; DECISIONS §32]. it1: the IT inbox over the records that already carry IT's work —
@@ -17,7 +17,7 @@ export const itNeed = (message: string, typeMessage = message) => ({ required_er
 /** A required id of the database with the words of the thing to choose («اختر المورد»). */
 export const itId = (message: string) => z.string(itNeed(message)).regex(/^[a-f\d]{24}$/i, 'معرّف غير صالح');
 /** A required day `YYYY-MM-DD` with the words of the day («تاريخ البداية مطلوب»). */
-export const itDay = (message = 'التاريخ مطلوب') => z.string(itNeed(message)).regex(/^\d{4}-\d{2}-\d{2}$/, 'التاريخ بصيغة سنة-شهر-يوم');
+export const itDay = (message = 'التاريخ مطلوب') => calendarDaySchema('التاريخ بصيغة سنة-شهر-يوم', itNeed(message));
 /** A required amount in halalas. */
 export const itHalalas = (message = 'المبلغ مطلوب') =>
   z.number(itNeed(message, 'المبلغ رقم')).int('المبلغ بالهللات عدد صحيح').min(0, 'المبلغ لا يكون سالباً').max(10_000_000_000, 'المبلغ أكبر من المسموح');
