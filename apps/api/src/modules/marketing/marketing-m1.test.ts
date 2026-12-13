@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { auth, loginAs, makeDepartment, makeUser, testApp } from '../../test/helpers';
 import { upload } from '../../test/salesFixtures';
@@ -91,6 +91,20 @@ async function project(fx: Fx, extra: Record<string, unknown> = {}) {
 }
 const period = riyadhPeriod();
 const inPeriod = (minutes = 1) => new Date(periodBounds(period).from.getTime() + minutes * 60_000);
+/**
+ * The plan-version tests' «now»: Wednesday 2026-11-18, 10:00 Riyadh. Their items sit in January and in December of the
+ * plan's year, and adherence counts the items due by today [MKT §2, §4]; on the real clock they failed every year from
+ * 1 to 19 January, before the January items fall due. Only `Date` is faked (timers stay real for the database); it keeps
+ * ticking from that instant.
+ */
+const PLAN_NOW = new Date('2026-11-18T07:00:00Z');
+const fixClock = () => {
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+  vi.setSystemTime(PLAN_NOW);
+};
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('Marketing M1 — projects, accounts, contracts, documents [MKT §6, §7, §14, §15.11]', () => {
   it('roles are implied by the department: members are staff, the department manager is the Marketing manager, others get nothing', async () => {
@@ -374,9 +388,10 @@ describe('Marketing M1 — plans approved by top management [MKT §2.1, §6.5–
   });
 
   it('an approved plan changes only through a new version approved again; the old version stays readable; adherence = done ÷ due to date', async () => {
+    fixClock();
     const fx = await setup();
     const pid = await project(fx);
-    const year = Number(period.slice(0, 4));
+    const year = Number(riyadhPeriod().slice(0, 4));
     const op = await api(fx.t.hind).post('/marketing/plans', {
       kind: 'operating',
       year,
@@ -402,9 +417,8 @@ describe('Marketing M1 — plans approved by top management [MKT §2.1, §6.5–
     expect((await api(fx.t.lama).post(`/marketing/plans/${id}/items/${items[0]._id}/status`, { status: 'done' })).status).toBe(200);
     expect((await api(fx.t.lama).post(`/marketing/plans/${id}/items/${items[0]._id}/status`, { status: 'done' })).status).toBe(400);
     const after = await api(fx.t.hind).get(`/marketing/plans/${id}`);
-    // Two items are due by now (January), one is done → 50%; the December item is not due yet (unless today is Dec 31).
-    const dueNow = after.body.adherence.due as number;
-    expect(after.body.adherence).toMatchObject({ total: 3, done: 1, bp: Math.round(10_000 / dueNow) });
+    // Two items are due by now (January), one is done → 50%; the December item is not due yet.
+    expect(after.body.adherence).toMatchObject({ total: 3, due: 2, done: 1, bp: 5_000 });
     // New version: a draft copy that keeps what was done; a second new version is refused while one is open.
     const v2 = await api(fx.t.hind).post(`/marketing/plans/${id}/versions`);
     expect(v2.status, JSON.stringify(v2.body)).toBe(201);
@@ -422,8 +436,9 @@ describe('Marketing M1 — plans approved by top management [MKT §2.1, §6.5–
     expect((await api(fx.t.lama).post(`/marketing/plans/${id}/items/${items[1]._id}/status`, { status: 'done' })).status).toBe(400);
   });
   it('a new version keeps what was done: editing the draft does not wipe it, and marks made on the version in force meanwhile are carried on approval', async () => {
+    fixClock();
     const fx = await setup();
-    const year = Number(period.slice(0, 4));
+    const year = Number(riyadhPeriod().slice(0, 4));
     const op = await api(fx.t.hind).post('/marketing/plans', {
       kind: 'operating',
       year,

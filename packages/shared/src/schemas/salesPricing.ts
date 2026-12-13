@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { emailSchema, objectIdSchema, paginationSchema, riyadhDaySchema } from './common';
+import { calendarDaySchema, emailSchema, objectIdSchema, paginationSchema, riyadhDaySchema } from './common';
 import { SALES_SERVICE_TYPES } from './sales';
 
 /**
@@ -43,10 +43,7 @@ export const addPriceEntrySchema = z.object({
 /** Weekly market price, entered by an authorized user (Q6 default: manual) [SAL §3 م2, §7.1]. */
 export const addMarketPriceSchema = z.object({
   priceHalalas: z.number().int().min(0),
-  weekOf: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .optional(),
+  weekOf: calendarDaySchema().optional(),
   source: z.string().trim().max(200).optional(),
 });
 
@@ -192,8 +189,8 @@ export const createContractSchema = z.object({
   requestId: objectIdSchema.optional(),
   salesOrderId: objectIdSchema.optional(),
   quoteId: objectIdSchema.optional(),
-  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  startDate: calendarDaySchema(),
+  endDate: calendarDaySchema(),
   items: z.array(contractItemSchema).max(100).default([]),
   schedule: z.array(scheduleEntrySchema).max(500).default([]),
   signedFileAttachmentId: objectIdSchema.optional(),
@@ -242,7 +239,7 @@ export const ZATCA_STATE_AR: Record<(typeof ZATCA_STATES)[number], string> = {
   accepted: 'مقبول',
   rejected: 'مرفوض',
 };
-const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const dateOnly = calendarDaySchema();
 /** The invoice's source: an approved sales order (several invoices allowed, sum ≤ order total) or a periodic contract (per period or per completed schedule entries) [SAL §7.3 «بناءً على أمر البيع أو العقد المعتمد»]. */
 export const invoiceSourceSchema = z
   .object({

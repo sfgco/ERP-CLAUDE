@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { DEFAULT_SALES_TAGS } from '@eayni/shared';
 import { auth, loginAs, makeDepartment, makeUser, testApp } from '../../test/helpers';
@@ -15,6 +15,22 @@ import { Invoice } from '../finance/invoices.model';
 import { runInvoiceOverdueAlerts } from '../finance/invoices.service';
 
 const app = () => testApp();
+
+/**
+ * A fixed clock for the invoice test, which reads «now» against its invoices' due dates: Wednesday 2026-11-18, 10:00
+ * Riyadh (07:00 UTC) — after the issue date (2026-11-12) and before the due date (2026-12-12), so the new invoice reads
+ * `due` and the one due on 2026-10-31 reads `overdue` [SAL §7.3; FIN §7]. Only `Date` is faked (timers stay real for the
+ * database); it keeps ticking from that instant. On the real clock the test failed from 2026-12-13, the day after the due
+ * date (main c6ee921, CI run 49075609589).
+ */
+const FIXED_NOW = new Date('2026-11-18T07:00:00Z');
+const fixClock = () => {
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+  vi.setSystemTime(FIXED_NOW);
+};
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 async function setup() {
   await setSetting('auth.mfaRequiredRoles', [], SYSTEM_ACTOR);
@@ -287,6 +303,7 @@ describe('Sales S3 — price list, discount matrix, quotes, orders, contracts, i
   });
 
   it('acceptance → sales order; Finance registers the issued invoice (option A) with ZATCA fields, records payments; Sales reads only; notifications 11 and 12', async () => {
+    fixClock();
     const { t, u, customerId, cardboardId } = await setup();
     await setSetting('sales.discountLimitBp', { rep: 500, manager: 1500 }, SYSTEM_ACTOR);
     const q = (

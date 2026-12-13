@@ -20,9 +20,15 @@ const app = () => testApp();
  * database); it keeps ticking from that instant. Without it the test failed on any run between 16:00 and 03:00 Riyadh.
  */
 const FIXED_NOW = new Date('2026-11-18T07:00:00Z');
-const fixClock = () => {
+/**
+ * The status test's «now»: Wednesday 2026-12-02, 10:00 Riyadh — a working day after its sample week (2026-11-15…24), so
+ * every sample day is final, and «today» (the approved overtime day) is a scheduled day before 16:00. On the real clock
+ * the overtime step read 0 approved minutes on any Friday or Saturday (no shift, so no overtime beyond its end) [HR §3.4].
+ */
+const AFTER_SAMPLE_WEEK = new Date('2026-12-02T07:00:00Z');
+const fixClock = (at = FIXED_NOW) => {
   vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
-  vi.setSystemTime(FIXED_NOW);
+  vi.setSystemTime(at);
 };
 afterEach(() => {
   vi.useRealTimers();
@@ -247,6 +253,7 @@ describe('H2 §3.4 ثانياً — GPS check-in / check-out with geofences', ()
 
 describe('H2 §3.4 رابعاً — the computed day: lateness, absence, hours, overtime, leave, permission, holidays', () => {
   it('derives every status from the punches, the schedule, approved requests and holidays', async () => {
+    fixClock(AFTER_SAMPLE_WEEK);
     const { hr, mgr, a } = await setup();
     const e = await emp(a.employeeId);
     const now = new Date();

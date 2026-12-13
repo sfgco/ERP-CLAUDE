@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { emailSchema, objectIdSchema } from './common';
+import { calendarDaySchema, emailSchema, objectIdSchema } from './common';
 import { INVOICE_KINDS, PAYMENT_METHODS, PRICE_UNITS } from './salesPricing';
 
 /**
@@ -47,7 +47,7 @@ export const INVOICE_SOURCES = ['order', 'contract', 'scrap', 'initiative', 'oth
 export type InvoiceSource = (typeof INVOICE_SOURCES)[number];
 export const INVOICE_SOURCE_AR: Record<InvoiceSource, string> = { order: 'أمر بيع', contract: 'عقد', scrap: 'سكراب', initiative: 'إيراد مبادرة', other: 'أخرى' };
 
-const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'التاريخ بصيغة YYYY-MM-DD');
+const dateOnly = calendarDaySchema('التاريخ بصيغة YYYY-MM-DD');
 const text = (max: number) => z.string().trim().max(max);
 /** A quantity in its unit; tons carry up to three decimals so a weighed kilogram is never rounded away. */
 const quantity = z

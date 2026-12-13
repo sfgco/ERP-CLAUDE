@@ -417,12 +417,12 @@ export const CS_KPIS = [
   { code: 'cs.first_time_right', nameAr: 'نسبة الطلبات التي تم تحويلها للقسم الصحيح من أول مرة', unit: 'percent', direction: 'higher' },
 ] as const;
 export type CsKpiCode = (typeof CS_KPIS)[number]['code'];
-export const csPeriodSchema = z.string().regex(/^\d{4}-\d{2}$/, 'الشهر بصيغة YYYY-MM');
+export const csPeriodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الشهر بصيغة YYYY-MM');
 export const setCsTargetSchema = z
   .object(
     {
       kpiCode: z.enum(CS_KPIS.map((k) => k.code) as [CsKpiCode, ...CsKpiCode[]], { errorMap: () => ({ message: 'اختر مؤشراً من مؤشرات خدمة العملاء' }) }),
-      period: z.string(requiredAr('اختر الشهر', 'الشهر بصيغة YYYY-MM')).regex(/^\d{4}-\d{2}$/, 'الشهر بصيغة YYYY-MM'),
+      period: z.string(requiredAr('اختر الشهر', 'الشهر بصيغة YYYY-MM')).regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الشهر بصيغة YYYY-MM'),
       value: z.number(requiredAr('القيمة مطلوبة', 'القيمة رقم')).min(0, 'القيمة لا تكون سالبة').max(1_000_000, 'القيمة كبيرة جداً'),
       reason: z.string(requiredAr('السبب نص')).trim().max(1000, 'السبب لا يتجاوز 1000 حرف').optional(),
     },

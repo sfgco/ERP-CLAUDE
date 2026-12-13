@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { emailSchema, isoDateSchema, objectIdSchema, paginationSchema, phoneSchema } from './common';
+import { calendarDaySchema, emailSchema, isoDateSchema, objectIdSchema, paginationSchema, phoneSchema } from './common';
 
 /**
  * Finance, phase 1 [FIN §3–§6, §8, §12, §13; DECISIONS §29]. Money is integer halalas; a VAT rate is basis points
@@ -410,7 +410,7 @@ export type FinCaseListQuery = z.infer<typeof finCaseListQuerySchema>;
 /** The department's answer to «طلب استكمال» [FIN §15 step 4]: what was completed and any file added. */
 export const finCompletionAnswerSchema = z.object({ text: text(1000).min(2, 'اكتب ما تم استكماله'), attachments: z.array(finAttachmentSchema).max(20).default([]) }).strict();
 export type FinCompletionAnswerInput = z.infer<typeof finCompletionAnswerSchema>;
-export const finStatementOverviewQuerySchema = z.object({ month: z.string().regex(/^\d{4}-\d{2}$/, 'الشهر بصيغة YYYY-MM') });
+export const finStatementOverviewQuerySchema = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الشهر بصيغة YYYY-MM') });
 
 // ---- F3: payments, the expense register, dues and custody [FIN §6, §13; DECISIONS §29 Q8, Q13, Q15, Q17] ----
 /** «حالة الدفع» [FIN §6 أ] verbatim. */
@@ -488,7 +488,7 @@ export const finCustodyReturnSchema = z.object({ amountHalalas: z.number().int()
 export type FinCustodyReturnInput = z.infer<typeof finCustodyReturnSchema>;
 
 // ---- F4: the dashboard, the reports, the archive and the export file [FIN §2, §9, §13, §14; Q1, Q16, Q18] --------
-const dayOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const dayOnly = calendarDaySchema();
 /** «لوحة التحكم المالية» [FIN §2] — the ten indicators in the spec's words and order. */
 export const FIN_DASHBOARD_CARDS = ['incoming', 'review', 'incomplete', 'approved', 'awaiting_payment', 'paid', 'revenue', 'expenses', 'dues', 'reports'] as const;
 export type FinDashboardCard = (typeof FIN_DASHBOARD_CARDS)[number];
