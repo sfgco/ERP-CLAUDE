@@ -1,5 +1,5 @@
 import { Schema, model } from 'mongoose';
-import { PAYROLL_RUN_STATES } from '@eayni/shared';
+import { PAYROLL_RUN_STATES, type PayrollRunState } from '@eayni/shared';
 
 /**
  * Payroll [HR §3.6] — owned by `modules/hr`. A run is frozen after HR approval (only the Finance stage fields and the
@@ -51,10 +51,19 @@ const payrollRunSchema = new Schema(
   },
   { timestamps: true },
 );
-// One live run per period. Its own name: `period` was also declared `index: true`, both were named `period_1`, the plain one
-// won and Mongoose warned «Duplicate schema index on {"period":1}» — so the uniqueness was never in the database. Databases
-// created before keep a redundant plain `period_1` beside this one; it is harmless and can be dropped.
-payrollRunSchema.index({ period: 1 }, { name: 'period_unique_live', unique: true, partialFilterExpression: { state: { $ne: 'cancelled' } } });
+/**
+ * Every state but «ملغى»: a live run. «ملغى» is final (no transition leaves it), so one live run per period [HR §3.6] is
+ * «at most one run of the period in these states».
+ */
+export const LIVE_PAYROLL_RUN_STATES: readonly PayrollRunState[] = PAYROLL_RUN_STATES.filter((s) => s !== 'cancelled');
+// One live run per period, in the database (DECISIONS §38.3). Its own name: `period` was also declared `index: true`, both
+// were named `period_1`, the plain one won and Mongoose warned «Duplicate schema index on {"period":1}». Its first form
+// filtered on `state: { $ne: 'cancelled' }`, which MongoDB refuses in a partial index (DECISIONS §1, 2026-12-09), so it
+// was never built either. `$in` is accepted in a partial index since MongoDB 6.0 (Atlas and mongodb-memory-server's 7.0).
+// A new run state must be added here and the index rebuilt under a new name: an index whose filter changed under the
+// same name is refused (`IndexOptionsConflict`, reported by the baseline). Databases created before keep a redundant
+// plain `period_1` beside this one; it is harmless and can be dropped.
+payrollRunSchema.index({ period: 1 }, { name: 'period_unique_live', unique: true, partialFilterExpression: { state: { $in: LIVE_PAYROLL_RUN_STATES } } });
 export const PayrollRun = model('PayrollRun', payrollRunSchema);
 export type PayrollRunDoc = InstanceType<typeof PayrollRun>;
 

@@ -309,9 +309,12 @@ reported in the baseline output (`indexes.failed`), not thrown — autoIndex onl
 keep Mongoose's default (`MONGO_INDEXES=connect`). A model or index added in a deploy exists from the moment the
 `baseline` function has run, a few seconds after `serverless deploy`.
 
-Known refused index (2026-12-09, HR's code, not changed here): `PayrollRun` `period_unique_live` uses `$ne` in its
-`partialFilterExpression`, which partial indexes do not support, so "one live payroll run per period" has never been
-enforced by the database; the baseline output lists it until HR changes the index.
+Formerly refused index (2026-12-09 → fixed 2026-12-13, DECISIONS §38.3): `PayrollRun` `period_unique_live` used `$ne` in
+its `partialFilterExpression`, which partial indexes do not support, so "one live payroll run per period" was never
+enforced by the database. It now filters on `state: { $in: [...live states] }` and the baseline builds it;
+`indexes.failed` is expected to be empty. If it lists `PayrollRun` with `E11000 duplicate key`, the database already holds
+two live runs of one period (staging: demo data only): the deploy goes on, nothing is changed, and the index is built by
+the next baseline run once one of them is cancelled (DECISIONS §38.3).
 
 ### MongoDB Atlas location and network access
 

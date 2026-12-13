@@ -299,6 +299,8 @@ export async function createRun(period: string, user: UserDoc, actor: Actor, not
   const ctx = await computeCtx(period);
   const def = await getWorkflow('hr_payroll_run');
   const wf = await initWorkflow(def);
+  // The check above answers in words; the database index `period_unique_live` closes the gap between it and this write
+  // (two requests at once), and its refusal answers with the same words (DECISIONS §38.3).
   const run = await PayrollRun.create({
     number: await nextNumber('payrollRun'),
     period,
@@ -307,6 +309,9 @@ export async function createRun(period: string, user: UserDoc, actor: Actor, not
     preparedBy: user._id,
     notes,
     policySnapshot: { policy: ctx.policy, overtime: ctx.overtime, gosiRates: ctx.gosiRates, provisional: ctx.provisional },
+  }).catch((err: { code?: number; keyPattern?: Record<string, unknown> }) => {
+    if (err?.code === 11000 && err.keyPattern && 'period' in err.keyPattern) throw conflict(`يوجد مسير رواتب للفترة ${period}`);
+    throw err;
   });
   await recordAudit(actor, { action: 'create', resource: 'hr.payroll', resourceId: String(run._id), after: { number: run.number, period } });
   await prepareRun(run, actor);

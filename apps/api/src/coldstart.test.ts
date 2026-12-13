@@ -42,17 +42,11 @@ describe('who creates collections and indexes', () => {
     expect((await User.collection.indexes()).some((i) => i.key.email === 1 && i.unique)).toBe(false);
 
     const first = await ensureCollectionsAndIndexes();
-    // An index MongoDB refuses is reported by model (2026-12-09: PayrollRun's partial index uses $ne, which partial
-    // indexes do not support — autoIndex hid it); every other model gets all of its indexes.
-    const failed = new Set(first.errors.map((e) => e.model));
-    expect(failed.has('User')).toBe(false);
+    // Every model gets all of its indexes and MongoDB refuses none. (Until 2026-12-13 PayrollRun's partial index used
+    // $ne, which partial indexes do not support, and was reported here; it now uses $in — DECISIONS §38.3.)
+    expect(first.errors).toEqual([]);
     expect(first.models).toBe(mongoose.modelNames().length);
-    expect(first.indexes).toBe(
-      mongoose
-        .modelNames()
-        .filter((name) => !failed.has(name))
-        .reduce((n, name) => n + mongoose.model(name).schema.indexes().length, 0),
-    );
+    expect(first.indexes).toBe(mongoose.modelNames().reduce((n, name) => n + mongoose.model(name).schema.indexes().length, 0));
     expect((await User.collection.indexes()).some((i) => i.key.email === 1 && i.unique)).toBe(true);
 
     const again = await ensureCollectionsAndIndexes();
