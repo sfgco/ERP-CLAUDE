@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { SYSTEM_ACTOR } from '../../core/http/context';
 import { Department } from '../../core/org/model';
+import { setSetting } from '../../core/settings/service';
+import { loginAs, makeDepartment, makeUser } from '../../test/helpers';
 import { LegalRequest } from './model';
 import { REPRESENTATIVE, legalApi as api, legalSetup, messagesOf, sendLegal, setRepresentative, type LegalFx } from '../../test/legalFixtures';
 
@@ -140,5 +143,49 @@ describe('LEG walk 8 — no reply token reaches the department [Q24]', () => {
     }
     const legal = JSON.stringify((await api(fx.t.maha).get(`/legal/requests/${sent._id}`)).body);
     for (const t of ['R-AAAAAAAA', 'R-BBBBBBBB']) expect(legal).toContain(t);
+  });
+});
+
+describe('LEG — «الإدارة التنفيذية» is not a sending department (the owner\'s note from the Legal walk; answer d — DECISIONS §38.2)', () => {
+  it('the settings no longer offer it, and saving it is refused in Arabic on its own position', async () => {
+    const fx = await legalSetup();
+    const executive = await makeDepartment('executive', 'الإدارة التنفيذية');
+    const res = await api(fx.t.layan).get('/legal/settings');
+    expect(res.status).toBe(200);
+    const offered = res.body.departments as { code: string; nameAr: string }[];
+    expect(offered.map((d) => d.code)).not.toContain('executive');
+    expect(offered.map((d) => d.nameAr)).not.toContain('الإدارة التنفيذية');
+    expect(offered.map((d) => d.nameAr)).toEqual(expect.arrayContaining(['الحوكمة والرقابة', 'تطوير الأعمال', 'المالية', 'الموارد البشرية', 'المبيعات']));
+    expect((await Department.findById(executive._id).lean())!.active).toBe(true); // an active department of the org chart, left out on purpose
+    const refused = await putCodes(fx, ['hr', 'executive']);
+    expect(refused.status).toBe(400);
+    expect(refused.body.error.details).toEqual([{ path: 'value.1', message: 'الإدارة التنفيذية لا تطّلع على الطلبات القانونية؛ لا تُضاف إلى الإدارات المرسلة' }]);
+    expect((await api(fx.t.layan).get('/legal/settings')).body.items.find((i: { key: string }) => i.key === 'legal.senderDepartmentCodes').value).toEqual(['governance', 'business_development', 'finance', 'hr']);
+  });
+
+  it('existing records still read: a value saved with it before, and the requests already sent, from it and from the four', async () => {
+    const fx = await legalSetup();
+    const executive = await makeDepartment('executive', 'الإدارة التنفيذية');
+    await makeUser('nouf@eayni.local', [{ role: 'employee' }], { departmentId: executive._id, displayNameAr: 'نوف' });
+    // A value saved before this change (the list offered «الإدارة التنفيذية» until now), and a request sent under it.
+    await setSetting('legal.senderDepartmentCodes', ['governance', 'business_development', 'finance', 'hr', 'executive'], SYSTEM_ACTOR);
+    const older = await sendLegal(await loginAs('nouf@eayni.local'));
+    const fromFinance = await sendLegal(fx.t.jawaher);
+    // The settings still read: the saved value as it is, the offered list without «الإدارة التنفيذية».
+    const settings = await api(fx.t.layan).get('/legal/settings');
+    expect(settings.status).toBe(200);
+    expect(settings.body.items.find((i: { key: string }) => i.key === 'legal.senderDepartmentCodes').value).toContain('executive');
+    expect((settings.body.departments as { code: string }[]).map((d) => d.code)).not.toContain('executive');
+    // The requests still read for Legal, in the list and on their page, with their department's name.
+    const numbers = ((await api(fx.t.maha).get('/legal/requests')).body.items as { number: string }[]).map((x) => x.number);
+    expect(numbers).toEqual(expect.arrayContaining([older.number, fromFinance.number]));
+    const page = await api(fx.t.maha).get(`/legal/requests/${older._id}`);
+    expect(page.status).toBe(200);
+    expect(page.body).toMatchObject({ number: older.number, departmentNameAr: 'الإدارة التنفيذية' });
+    expect((await api(fx.t.jawaher).get(`/legal/requests/${fromFinance._id}`)).status).toBe(200);
+    // Saving the setting again (what the page does: the offered departments only) is accepted, and the requests stay.
+    expect((await putCodes(fx, ['governance', 'business_development', 'finance', 'hr'])).status).toBe(200);
+    expect((await api(fx.t.maha).get(`/legal/requests/${older._id}`)).status).toBe(200);
+    expect(await LegalRequest.countDocuments({ _id: { $in: [older._id, fromFinance._id] } })).toBe(2);
   });
 });

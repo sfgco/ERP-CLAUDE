@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { LEGAL_SENDER_DEFAULT_NAMES_AR } from '@eayni/shared';
+import { DEPARTMENT_NAMES_AR, LEGAL_SENDER_DEFAULT_NAMES_AR } from '@eayni/shared';
 import { get, put } from '@/lib/api';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
@@ -69,7 +69,8 @@ function Editor({ row, canEdit, departments }: { row: SettingRow; canEdit: boole
   const saved = row.key === 'legal.senderDepartmentCodes' && Array.isArray(row.value) ? (row.value as string[]) : [];
   const known = new Set(departments.map((d) => d.code));
   const [picked, setPicked] = useState<string[]>(saved.filter((c) => known.has(c)));
-  const missing = saved.filter((c) => !known.has(c)).map((c) => LEGAL_SENDER_DEFAULT_NAMES_AR[c] ?? t('legal.settings.unknownDepartment'));
+  // A code saved before it left the options (e.g. «الإدارة التنفيذية» — DECISIONS §38.2) is named, then leaves on save.
+  const missing = saved.filter((c) => !known.has(c)).map((c) => LEGAL_SENDER_DEFAULT_NAMES_AR[c] ?? (DEPARTMENT_NAMES_AR as Record<string, string>)[c] ?? t('legal.settings.unknownDepartment'));
   const valueOf = (): unknown => {
     if (row.key === 'legal.senderDepartmentCodes') return picked;
     if (row.key === 'legal.representativeEmails') return lines(text);

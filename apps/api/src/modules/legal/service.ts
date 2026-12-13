@@ -13,6 +13,7 @@ import {
   LEGAL_TOKEN_PATTERN,
   SETTING_DEFINITIONS,
   normalizeArabic,
+  type DepartmentCode,
   type LegalDelivery,
   type LegalListQuery,
   type LegalMessageKind,
@@ -478,22 +479,31 @@ export async function getOutboxMessage(req: AuthedRequest, id: string) {
 export const LEGAL_SETTING_KEYS = ['legal.representativeEmails', 'legal.mailboxAddress', 'legal.senderDepartmentCodes', 'legal.noReplyAlertDays', 'legal.maxAttachmentMb'] as const;
 const ADDRESS_KEYS = new Set<string>(['legal.representativeEmails', 'legal.mailboxAddress']);
 
+/** «الإدارة التنفيذية» does not see legal requests (answer d), so it is never a sending department (DECISIONS §38.2). */
+const EXECUTIVE_DEPARTMENT_CODE: DepartmentCode = 'executive';
+/** The departments that can never send, each with its reason. */
+const NEVER_SENDS: Record<string, string> = {
+  [LEGAL_DEPARTMENT_CODE]: 'الشؤون القانونية تستقبل الطلبات القانونية ولا ترسلها؛ لا تُضاف إلى الإدارات المرسلة',
+  [EXECUTIVE_DEPARTMENT_CODE]: 'الإدارة التنفيذية لا تطّلع على الطلبات القانونية؛ لا تُضاف إلى الإدارات المرسلة',
+};
+
 /**
  * The departments «الإدارات التي ترسل طلبات قانونية» is chosen from (the owner's walk 2026-12-07, point 1): the org
- * chart's active departments by their Arabic names, Legal itself excluded (it receives, it does not send). The setting
- * still stores codes.
+ * chart's active departments by their Arabic names, Legal itself excluded (it receives, it does not send) and
+ * «الإدارة التنفيذية» excluded (the owner's note from the same walk; answer d — DECISIONS §38.2). The setting still
+ * stores codes.
  */
 async function senderDepartmentOptions(): Promise<{ code: string; nameAr: string }[]> {
-  const rows = await Department.find({ deletedAt: null, active: { $ne: false }, code: { $ne: LEGAL_DEPARTMENT_CODE } }).select('code nameAr').sort({ nameAr: 1 }).lean();
+  const rows = await Department.find({ deletedAt: null, active: { $ne: false }, code: { $nin: Object.keys(NEVER_SENDS) } }).select('code nameAr').sort({ nameAr: 1 }).lean();
   return rows.map((d) => ({ code: d.code, nameAr: d.nameAr }));
 }
 
-/** A saved code must name an active department of the org chart, and never Legal itself. */
+/** A saved code must name an active department of the org chart, and never Legal itself or «الإدارة التنفيذية». */
 async function checkSenderDepartmentCodes(codes: string[]): Promise<void> {
   const known = new Set((await senderDepartmentOptions()).map((d) => d.code));
   const errors = codes.flatMap((code, i) =>
-    code === LEGAL_DEPARTMENT_CODE
-      ? [{ path: `value.${i}`, message: 'الشؤون القانونية تستقبل الطلبات القانونية ولا ترسلها؛ لا تُضاف إلى الإدارات المرسلة' }]
+    Object.hasOwn(NEVER_SENDS, code)
+      ? [{ path: `value.${i}`, message: NEVER_SENDS[code]! }]
       : known.has(code)
         ? []
         : [{ path: `value.${i}`, message: `الإدارة «${code}» غير موجودة في الهيكل التنظيمي أو غير نشطة` }],

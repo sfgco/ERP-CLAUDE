@@ -100,3 +100,17 @@ describe('LEG walk 7 — «اسم مقدم الطلب» is the signed-in user', 
     expect(locale.legal.new.requesterAuto).toBeUndefined();
   });
 });
+
+describe('LEG — «الإدارة التنفيذية» is not a sending department (DECISIONS §38.2)', () => {
+  it('the settings page offers only the server\'s departments, and names a code saved before it left the options', () => {
+    const settings = src('SettingsPage.tsx');
+    // The boxes are the server's list (which leaves «الإدارة التنفيذية» out); the page adds none of its own.
+    expect(settings).toMatch(/<DepartmentChecks options=\{departments\}/);
+    expect(settings).not.toMatch(/'executive'/);
+    // A saved code that is no longer offered is named from the platform's department names, then leaves on save.
+    expect(settings).toMatch(/LEGAL_SENDER_DEFAULT_NAMES_AR\[c\] \?\? \(DEPARTMENT_NAMES_AR as Record<string, string>\)\[c\]/);
+    // Its words fit a department that exists but is not offered, as well as one that left the org chart.
+    const ar = JSON.parse(readFileSync(join(__dirname, '..', 'locales', 'ar', 'common.json'), 'utf8'));
+    expect(ar.legal.settings.missingDepartments).toBe('محفوظة وليست بين الإدارات التي يمكن اختيارها: {{names}} — تُزال عند الحفظ');
+  });
+});
