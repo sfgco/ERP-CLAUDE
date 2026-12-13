@@ -2,7 +2,7 @@
 
 Answers from the product owner (Saud, IT) that settle what `docs/SPECS.md` leaves open or where two specs disagree. This file **overrides the defaults in `CLAUDE.md`**. Every decision cites the spec sections it settles. Dates are Gregorian.
 
-Last updated: 2026-12-02 (Finance phase 1 plan approved — §29; Operations O1–O4 approved and merged — §28).
+Last updated: 2026-12-13 (the owner's decisions for Phase 6 and 7 — §36; the merge check — §37).
 
 ## 1. Infrastructure and accounts — not decided yet
 - AWS account, hosting region and data-residency requirement, MongoDB Atlas cluster, staging domain, email sending domain and brand assets are **not decided**.
@@ -17,9 +17,9 @@ Last updated: 2026-12-02 (Finance phase 1 plan approved — §29; Operations O1�
 | 3 | Staging domain and TLS certificate | web + API |
 | 4 | Verified email sending domain in SES | email notification channel, password reset mail |
 | 5 | Brand assets: logo, colors, font | login page and shell [EP §3.1] |
-| 6 | SSO decision (provider or none) | auth adapter |
+| 6 | SSO decision (provider or none) — **settled 2026-12-13: Microsoft (Microsoft 365 accounts), later with the mail integration (§36)** | auth adapter |
 | 7 | Branches and operating sites with coordinates | org structure seed [HR §3.1, §3.4] |
-| 8 | Employee import from ERPNext: yes/no and source file | HR phase 1 data load |
+| 8 | Employee import from ERPNext: yes/no and source file — **settled 2026-12-13: no, nothing is migrated (§36)** | HR phase 1 data load |
 | 9 | Advance limit and approver | HR request matrix (§5 below) |
 | 10 | Secrets moved to SSM Parameter Store (no `.env` on servers) | all |
 | 11 | PDF renderer function (headless Chromium in its own Lambda) | certificates, letters, PDF exports — HTML output works meanwhile [HR §3.5, EP §14.3] |
@@ -86,14 +86,14 @@ Last updated: 2026-12-02 (Finance phase 1 plan approved — §29; Operations O1�
 
 ## 2. Login and identity [EP §3, HR §6]
 - **Username = work email.** The employee number is shown in the profile but is not a login identifier. [EP §3.2, EP §7]
-- **Email + password now.** SSO is not decided; the auth layer keeps an adapter seam so an SSO provider can be added without touching the rest.
+- **Email + password now.** SSO is not decided; the auth layer keeps an adapter seam so an SSO provider can be added without touching the rest. *(2026-12-13: Microsoft, later with the mail integration — §36.)*
 - **Second factor: authenticator app (TOTP).** Mandatory for the roles *system admin*, *HR* (officer and manager) and *Finance* (staff and manager). Optional for everyone else. [EP §3 "دعم التحقق الإضافي عند الحاجة"]
 - **Sessions:** 30 minutes idle timeout, 12 hours absolute maximum. Both are settings. [EP §3 "تحديد الجلسات النشطة"]
 
 ## 3. Master data [HR §3.1, EP §9.1]
 - **Departments:** start with the nine in EP §9.1 (الموارد البشرية، التقنية، التشغيل، المبيعات، التسويق، التنمية، خدمة العملاء، المشتريات، المالية) plus **الإدارة التنفيذية**.
 - Branches, operating sites and headcount: not decided. Seed sample data for local testing only.
-- Importing employees from the current ERPNext: not decided. The employee model stays import-friendly (external id, free-text legacy fields); **no import script now**.
+- Importing employees from the current ERPNext: not decided. The employee model stays import-friendly (external id, free-text legacy fields); **no import script now**. *(2026-12-13: nothing is migrated from ERPNext — §36.)*
 
 ## 4. Roles [HR §6, EP §16]
 Approved role list: **employee, direct manager (derived), department manager, HR officer, HR manager, executive management, system admin**, plus per-department staff/manager roles as each module arrives.
@@ -1385,3 +1385,33 @@ The owner walked `bd-b6` (`docs/BD.md`) in the browser on 2026-12-09, on `erp-1-
 Tested in `bd-walk.test.ts` (API, 3) and `apps/web/src/test/bd-walk.test.ts` (5). Before the walk, the self-check (`19370d0`) had made «الأخطاء التشغيلية» count rejected Operations requests and Customer Service complaint transfers to Operations, as Q8 says. `origin/main` had not moved since `bd-b1` was synced (`e49a363`), so nothing was merged into `bd-b6`.
 
 Merged into `main` fast-forward on 2026-12-09 by the owner after CI was green on `bd-b6`; the branches `bd-b1` … `bd-b6` and the worktree `erp-1-bd` are kept. **Every answer Q1–Q38 stays «مؤقت حتى اعتماد المالك»**, and so does the same-entity warning of point 4; the owner's answers a–f are the owner's. **Every owner value stays empty**: the nine [BD §5] thresholds, the targets of the nine [BD §6] KPIs, the new-revenue window `bd.kpi.newRevenueMonths`, every target value in the store. Nothing is flagged or alerted on an empty value.
+
+## 36. Owner decisions 2026-12-13: Phase 6 and 7
+
+The owner's answers of 2026-12-13 to the integration questions that Phase 6 and Phase 7 of the `CLAUDE.md` build order wait for. Recorded on `infra-decisions`; nothing is built by this section. Where it says «to confirm», the owner has still to confirm the spelling.
+
+| Topic | Decision | Settles |
+|---|---|---|
+| **Customer app** [CS §6.2, MKT-02, MKT-05] | **It exists today, built by the cooperative's own team (the owner). We integrate with it; we do not rebuild it.** The flow: a pickup request made in the app goes to **Operations**; an app user is linked to the **one customer file** (golden rule 2, the CRM customer of SAL §19 and CS §6.3); the **weights and the certificates go back to the app**. We design the integration API, in the external realm `/api/portal/*` (`CLAUDE.md` "Two user realms": its own auth, dedicated DTOs, no internal notes or discounts). **Still open:** where points and rewards are calculated — in the app or here. | the open item "Customer app" (whether it exists, replace or integrate); §27 Q4's wait for the decision; §25 Q2's open question whether the app exists |
+| **Company portal** [CS §6.3] | **Not decided** (owner: «مدري»). Stays open. | — |
+| **ERPNext** | **Nothing is migrated**: no employees, customers or leads. The data starts fresh in this system. | §1 item 8, §3 "Importing employees", the open item "Migrating existing leads and customers" |
+| **Production hosting and data residency** | **Decided later, before any real data** goes into the system. Staging keeps demo data only (§1, status 2026-12-07). | — (the timing is settled; the choice stays open) |
+| **Email** [SAL §10.1, CS §6.9] | **The cooperative uses Microsoft 365.** Employee and department mailboxes integrate through it, behind the email adapter. This names the email system Legal's link waits for (§33 c). The system's own outgoing mail (password reset, notifications — §1 item 4) is not part of this answer. | the email part of the open item "Email, telephony and WhatsApp providers"; the provider named in §33 c |
+| **WhatsApp** [CS §6.4] | The cooperative **already uses a WhatsApp Business provider over an API**, named by the owner **«وصله»** (spelling to confirm). The unified inbox connects to it behind its adapter (§27 Q1). | the WhatsApp part of the same open item |
+| **Accounting program** [FIN §10, §11] | **«قيود» (Qoyod)** — the owner confirmed the name on 2026-12-13. It keeps the general ledger and stays the issuer of tax invoices (§29 Q1, §30 Q1). **Still open:** its import options (which shape the period export file), and the external account codes. | the program's name in §29 Q1 and §30 Q1 |
+| **SSO** [EP §3] | **Microsoft**, with the cooperative's Microsoft 365 accounts — **later, together with the mail integration.** Until then sign-in stays email + password + TOTP (§2). | §1 item 6, §2 "SSO is not decided", the open item "SSO provider" |
+| **Maps** [OPS §7, HR §3.4] | **Google Maps Platform**, behind the maps adapter. | the maps part of the open item "Email, telephony and WhatsApp providers; maps provider" |
+| **Offline support for field staff** [OPS §7] | **Still open.** §28 Q7 stands meanwhile: online work with drafts kept on the phone and idempotent submissions. | — |
+
+Still open after this section: where the app's points and rewards are calculated; the company portal; production hosting and data residency (before any real data); Qoyod's import options and the external account codes; the telephony provider; the exact spelling of «وصله»; offline support for field staff.
+
+## 37. Merge check: the quick check locally, the full suite in CI (2026-12-13)
+
+**The owner's approval, 2026-12-13.** The full API suite takes about half an hour in one process (CI's single job before the split of §1, status 2026-12-09), and several sessions on the owner's machine ran it at the same time. CI already runs the whole suite in parallel (`static` and four `api-tests` shards). So the local merge check becomes a quick check, and the full suite moves to CI only, where it stays mandatory.
+
+- **`pnpm wt:check [<dept>]` is the quick check** (`scripts/wt.mjs`): lint; typecheck; Prettier on the files the branch changed; the web build when the branch touches `apps/web/`, `packages/shared/`, the lock file, the root `package.json` or a `tsconfig`; the web and shared test suites (seconds; they hold the web smoke test `apps/web/src/test/departments.test.ts`); the API smoke test `apps/api/src/departments.smoke.test.ts`; and **the API tests of the modules the branch changed** — every test of a module (`apps/api/src/modules/<m>/`) or core capability (`apps/api/src/core/<c>/`) it changed, every API module of a department whose own files it changed (the "Owns" column of `docs/WORKTREES.md`: pages, schemas, seed, fixtures), and every test file it changed or that imports a changed file directly. It prints how long those tests took on a CI runner (`apps/api/test-durations.json`).
+- **Format:** 638 files on `main` were never formatted with Prettier and CI does not check formatting, so the check fails only for a file the branch put out of style: a new file, or one that was in style where the branch started. A file already out of style there is counted, not failed. Markdown is in `.prettierignore`.
+- **Shared code** (the shared package, `core/`, the API's app files) reaches every department: the quick check runs its own tests and the smoke tests and names it in the summary; CI runs the rest.
+- **The full suite stays mandatory in CI before any merge:** the `check` status green, which needs `static` and all four `api-tests` shards green on the pushed branch. Then the owner's word, then the fast-forward — as before.
+- **On demand:** `pnpm wt:check --full` runs the former full check locally (every department's tests and the web build); `pnpm wt:check --plan` prints what the quick check would run without running anything. Without a department, `wt:check` checks the worktree it is run from — an `erp-1-infra-…` folder too, which owns no folder, so every file it changes is listed as shared.
+- `docs/WORKTREES.md` (§3 and §4 rule 5) and the merge rule in `CLAUDE.md` say the same.

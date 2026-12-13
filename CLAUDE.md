@@ -68,7 +68,7 @@ All thirteen department specs are in **one file: `docs/SPECS.md`** (Arabic, tran
 | Database | MongoDB Atlas |
 | Files | S3 with presigned upload/download URLs |
 | Async work | Scheduled Lambdas for time-based jobs; an outbox worker for domain events |
-| Email | Amazon SES for system mail; employee mailboxes per Open decisions |
+| Email | Amazon SES for system mail; employee and department mailboxes through Microsoft 365 (DECISIONS §36) |
 | PDF | HTML templates rendered with headless Chromium (correct Arabic shaping) in a dedicated function |
 | QR | QR generation server-side; camera scanning in the browser for containers (OPS §2.3) |
 | Tests | Vitest, Supertest, mongodb-memory-server |
@@ -121,7 +121,7 @@ Never deploy to `prod` from a local machine.
 - One worktree per department beside the repo (`erp-1-sales`, `erp-1-hr`, `erp-1-finance`, …), one branch prefix per department (`sales-*`, `hr-*`, `finance-*`, …), always created from the latest `origin/main` with `pnpm wt:new <dept> <slice>`. Each has its own ports and local database from its gitignored `.env`.
 - A department branch changes only its own folders; every shared file it touches is listed in the slice report with the reason.
 - Department smoke tests (`apps/api/src/departments.smoke.test.ts`, `apps/web/src/test/departments.test.ts`) fail CI when any department's routes, navigation, labels or modules disappear. Add the new department's row in the slice that creates it.
-- Merge into `main` only after `wt:sync`, `wt:check` (full suite), CI green and the owner's explicit approval, and only fast-forward. Never rebase or force-push a pushed branch without the owner's OK; never delete a branch, a worktree with changes, the `local-s4-attempt-2026-11-12` stash or anything on `deploy-aws`.
+- Merge into `main` only after `wt:sync`, `wt:check` (the quick check: lint, typecheck, format, the web build when touched, the smoke tests and the tests of the modules the branch changed — DECISIONS §37), CI green with the full suite (`static` and all four `api-tests` shards) and the owner's explicit approval, and only fast-forward. `wt:check --full` runs the full suite locally on demand. Never rebase or force-push a pushed branch without the owner's OK; never delete a branch, a worktree with changes, the `local-s4-attempt-2026-11-12` stash or anything on `deploy-aws`.
 
 ## Serverless rules
 - Reuse the Mongo connection across invocations: connect once outside the handler, cache the promise, small `maxPoolSize`.
@@ -381,18 +381,16 @@ Finish a phase, demo it to the user (on staging once DECISIONS §1 is cleared), 
 - Deployed and checked on staging
 
 ## Open decisions (ask, don't assume)
-Settled items live in `docs/DECISIONS.md`. Still open:
-- **Accounting program:** settled that the general ledger stays in the cooperative's current accounting program, fed by Finance's period export file (DECISIONS §29 Q1); still open: the program's name and import options, and the external account codes (empty until then)
-- **ZATCA route:** settled for now — the cooperative's current accounting program is integrated with Fatoora and stays the issuer of tax invoices through Finance phase 2 (owner, 2026-12-02 — DECISIONS §30 Q1); still open: the route for this system if it becomes the issuer in phase 3 (direct Fatoora integration or a certified solution provider), and the program's name (FIN §10)
+Settled items live in `docs/DECISIONS.md`; settled on 2026-12-13 (DECISIONS §36): nothing migrated from ERPNext, SSO (Microsoft, later with the mail integration), email (Microsoft 365), WhatsApp provider («وصله»), maps (Google Maps Platform), the accounting program (Qoyod), the customer app (exists; we integrate). Still open:
+- **Accounting program:** the general ledger stays in «قيود» (Qoyod), the cooperative's accounting program, fed by Finance's period export file (DECISIONS §29 Q1, §36); still open: its import options and the external account codes (empty until then)
+- **ZATCA route:** settled for now — Qoyod, the cooperative's accounting program, is integrated with Fatoora and stays the issuer of tax invoices through Finance phase 2 (owner, 2026-12-02 — DECISIONS §30 Q1, §36); still open: the route for this system if it becomes the issuer in phase 3 (direct Fatoora integration or a certified solution provider) (FIN §10)
 - **Finance values (the screens exist, the values are the owner's — DECISIONS §29):** approval limits per role and amount (FIN §12); statement periods and monthly cut-off date (FIN §4); custody ceiling and deadline; advance limit (DECISIONS §5); retention years; alert days and review target; paying-account labels (Finance has two people or more — DECISIONS §30, so the segregation rule Q4 stands); revenue side (DECISIONS §30): receivable alert days, default payment terms, ageing buckets, credit-note reasons, the tax category of grants and donations, how advances are treated, the seller profile
-- **Legal Affairs email provider** (DECISIONS §33 c): IT names the cooperative's email system; the outgoing port then uses it and the inbound webhook (signature, raw payload, idempotency, attachments to storage) is written for it. Waits for staging (DECISIONS §1). Until then Legal uses the dev outbox and the reply simulator locally, and a deployed stage shows «بانتظار ربط البريد»
-- **Customer app:** does it exist already, and is this backend replacing or integrating with it? (CS §6.2, MKT-02, MKT-05)
-- **Company portal:** scope and timing (CS §6.3)
-- Serverless platform (AWS Lambda assumed), hosting region and data-residency requirements; MongoDB Atlas; staging and email domains; brand assets (DECISIONS §1 "Pending before staging")
-- SSO provider (email + password now; TOTP settled — DECISIONS §2)
-- Email, telephony and WhatsApp providers; maps provider
-- Branches and operating sites; employee import from ERPNext (DECISIONS §3)
+- **Legal Affairs email link** (DECISIONS §33 c): the email system is Microsoft 365 (DECISIONS §36); still open: the outgoing port connected to it and the inbound webhook (signature, raw payload, idempotency, attachments to storage) written for it. Waits for staging (DECISIONS §1). Until then Legal uses the dev outbox and the reply simulator locally, and a deployed stage shows «بانتظار ربط البريد»
+- **Customer app** (DECISIONS §36): it exists, built by the cooperative's team, and we integrate through `/api/portal/*` (app pickup requests to Operations, app users on the one customer file, weights and certificates back to the app); still open: where points and rewards are calculated, in the app or here (CS §6.2, MKT-02, MKT-05)
+- **Company portal:** scope and timing — not decided (CS §6.3; DECISIONS §36)
+- Serverless platform (AWS Lambda assumed), hosting region and data-residency requirements (production's are decided before any real data — DECISIONS §36); MongoDB Atlas; staging and email domains; brand assets (DECISIONS §1 "Pending before staging")
+- Telephony provider (unified number, call logging — CS §6.4, §6.9); the exact spelling of the WhatsApp provider's name «وصله» (DECISIONS §36)
+- Branches and operating sites (DECISIONS §3)
 - Offline support for field staff
 - Policies with no numbers in the specs: discount limits (SAL §7.2), points/rewards (CS §6.2), certificate weight criterion (SUS §6.2 wording is unclear), impact factors and method (SUS §11), payroll deductions (HR §3.6). Geofence radius, lateness tolerance and overtime are decided in phase 2 as settings (DECISIONS §7)
 - Lists that differ between specs: settled — employee status, ticket states, Finance-stage state labels (DECISIONS §6, §8, §25 Q3) and organization types (the lead keeps the CS §6.8 list, the customer the SAL §4.1 list — DECISIONS §27 Q10)
-- Migrating existing leads and customers from the current ERPNext

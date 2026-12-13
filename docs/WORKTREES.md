@@ -76,7 +76,9 @@ DEV_DB_NAME=eayni_hr
 | `pnpm wt:new <dept> <slice>` | `git fetch`; worktree `../erp-1-<dept>` on branch `<prefix>-<slice>` (the code, or the row's `prefix`: `gov-` for `governance`) **from the latest `origin/main`** (an existing local or remote branch of that name is checked out instead, so in-progress work moves without losing a commit); writes `.env`; `pnpm install`; `pnpm seed` into the department's database |
 | `pnpm wt:dev <dept>` | `pnpm dev` in that worktree → its API and web ports, its database (`main` = the `erp-1` checkout) |
 | `pnpm wt:sync <dept>` | `git fetch`, then **merges `origin/main` into the branch** (no history rewritten, a plain push follows). `--rebase` rebases instead and prints the `--force-with-lease` command for the owner — the script never force-pushes |
-| `pnpm wt:check <dept>` | lint, typecheck, the **full test suite** (every department), web build; then: is the branch fast-forwardable onto `origin/main`, and which **shared files** it changed |
+| `pnpm wt:check [<dept>]` | **the quick check** (DECISIONS §37): lint, typecheck, Prettier on the files the branch changed (fails only for a file the branch put out of style), the web build when the branch touches `apps/web/`, `packages/shared/`, the lock file, the root `package.json` or a `tsconfig`, the web and shared tests, the department smoke tests and **the API tests of the modules the branch changed**; then: is the branch fast-forwardable onto `origin/main`, and which **shared files** it changed. Without `<dept>`: the worktree it is run from (an `erp-1-infra-…` folder too) |
+| `pnpm wt:check [<dept>] --full` | the same with the **full test suite** (every department) and the web build always — on demand; CI runs it on every push |
+| `pnpm wt:check [<dept>] --plan` | prints the changed files, the format result and the API tests the quick check would run, without running anything |
 | `pnpm wt:rm <dept>` | removes the worktree folder only when it is clean and fully pushed; **the branch is always kept** (local and origin) |
 | `pnpm wt:env <dept>` | rewrites `.env` from the table |
 | `pnpm mongo` | the shared local MongoDB on its own, for all worktrees |
@@ -89,7 +91,7 @@ pnpm wt:dev hr                 # http://localhost:5220 (API 4200, DB eayni_hr)
 # … work on erp-1-hr, commit with the spec citation …
 git -C ../erp-1-hr push -u origin hr-h3b
 pnpm wt:sync hr                # pick up what landed on main
-pnpm wt:check hr               # full checks + shared-files list + ff-mergeable?
+pnpm wt:check hr               # quick check + shared-files list + ff-mergeable? (--full: every department's tests)
 ```
 
 ## 4. Rules that protect each department
@@ -119,10 +121,14 @@ pnpm wt:check hr               # full checks + shared-files list + ff-mergeable?
    `apps/web/src/test/departments.test.ts` (routes in the router, navigation entries and their Arabic labels, API
    mounts, module registration). If any department disappears, CI fails before the branch can merge. Add a row for a
    new department in the same slice that creates it.
-5. **Before merging a department branch into `main`:** `pnpm wt:sync <dept>` so the branch contains `origin/main`;
-   `pnpm wt:check <dept>` (full suite green locally, shared files listed); push; GitHub Actions green on the branch;
-   the owner's explicit approval; then on `erp-1`: `git pull --ff-only && git merge --ff-only <branch> && git push`.
-   Never a merge commit on `main`, never a force-push, never a merge without the owner's word.
+5. **Before merging a department branch into `main`** (DECISIONS §37, owner's approval 2026-12-13): `pnpm wt:sync <dept>`
+   so the branch contains `origin/main`; `pnpm wt:check <dept>` — the quick check (lint, typecheck, format of the changed
+   files, the web build when touched, the smoke tests and the tests of the modules the branch changed; shared files
+   listed); push; **CI green on the branch with the full suite** — the `check` status, which needs `static` and all four
+   `api-tests` shards; the owner's explicit approval; then on `erp-1`:
+   `git pull --ff-only && git merge --ff-only <branch> && git push`. The full suite runs locally only on demand
+   (`pnpm wt:check <dept> --full`). Never a merge commit on `main`, never a force-push, never a merge without the
+   owner's word.
 6. **Sync often.** Run `wt:sync` after every merge into `main` so departments do not drift. The default is a merge of
    `main` into the branch, which keeps the "never rebase or force-push a pushed branch" rule; a rebase (`--rebase`) is
    only for an unpushed branch or with the owner's explicit OK for that push.

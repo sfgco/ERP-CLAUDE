@@ -7,7 +7,12 @@
  *   pnpm wt:env   <dept>              (re)write that worktree's .env from the table
  *   pnpm wt:dev   <dept>              start its API + web on its own ports and database (main = the erp-1 checkout)
  *   pnpm wt:sync  <dept> [--rebase]   bring origin/main into the branch (merge by default; --rebase needs the owner's OK to force-push)
- *   pnpm wt:check <dept>              lint + typecheck + FULL test suite + web build, the shared files it touched, ff-mergeable?
+ *   pnpm wt:check [<dept>] [--full|--plan] quick check (DECISIONS §37): lint + typecheck + format of the changed files + web
+ *                                     build when touched + the smoke tests and the tests of the modules the branch changed;
+ *                                     --full runs every department's tests instead; --plan only prints what it would run.
+ *                                     Then the shared files it touched and ff-mergeable? Without <dept>: the worktree it
+ *                                     runs from (an erp-1-infra-… folder too).
+ *                                     The full suite is mandatory in CI (static + the four api-tests shards) before a merge.
  *   pnpm wt:rm    <dept>              remove the worktree folder when clean and pushed; the branch is always kept
  *
  * wt:new also adds the folder to ../eayni-erp.code-workspace (the VS Code multi-root workspace beside the worktrees, outside
@@ -18,8 +23,8 @@
  * out another branch in the main checkout (erp-1 ALWAYS stays on main).
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, posix, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
@@ -280,28 +285,168 @@ function sync(code, flags) {
     console.log(`▸ merging origin/main into ${branch} (${behind} new commits on main) — no history rewritten, a plain push follows`);
     git(['merge', '--no-edit', 'origin/main'], { cwd: d.folder, inherit: true });
   }
-  console.log(`✓ ${branch} now contains origin/main. Rerun the full checks: pnpm wt:check ${code}`);
+  console.log(`✓ ${branch} now contains origin/main. Rerun the checks: pnpm wt:check ${code}`);
 }
 
-/** Files changed on the branch outside the department's own folders — the report must list each with its reason. */
-function sharedFilesChanged(d) {
-  const files = git(['diff', '--name-only', 'origin/main...HEAD'], { cwd: d.folder }).split('\n').filter(Boolean);
-  return files.filter((f) => !d.owns.some((o) => f.startsWith(o)));
+/** The worktree a command runs from: the main checkout, a department's folder, or a platform folder (erp-1-infra-…). */
+function currentWorktree() {
+  const top = git(['rev-parse', '--show-toplevel'], { cwd: process.cwd() });
+  if (resolve(top) === resolve(mainRoot)) return dept('main');
+  const name = basename(top);
+  const code = name.startsWith(`${mainName}-`) ? name.slice(mainName.length + 1) : name;
+  if (DEPARTMENTS[code]) return dept(code);
+  // Platform work (infra-*) has no row: it owns no folder, so every file it changes is listed as shared.
+  return { code, prefix: 'infra', nameAr: 'المنصة', owns: [], folder: top, platform: true };
 }
 
-function check(code) {
-  const d = dept(code);
+/** Every file the branch changed since it left origin/main: committed, staged, unstaged or new (deleted ones too). */
+function changedFiles(d) {
+  const base = git(['merge-base', 'origin/main', 'HEAD'], { cwd: d.folder });
+  const tracked = git(['diff', '--name-only', base], { cwd: d.folder }).split('\n');
+  const untracked = git(['ls-files', '--others', '--exclude-standard'], { cwd: d.folder }).split('\n');
+  return { base, files: [...new Set([...tracked, ...untracked].filter(Boolean))].sort() };
+}
+
+const ownedByDepartment = (file) => Object.entries(DEPARTMENTS).some(([code, row]) => code !== 'main' && row.owns.some((o) => file.startsWith(o)));
+
+/**
+ * Prettier on the files the branch changed. 638 files on main were never formatted (2026-12-13) and CI does not check
+ * formatting, so a file fails only when the branch made it so: a new file, or one that was in Prettier's style where
+ * the branch started. One already out of style there is reported, not failed. Markdown is in .prettierignore.
+ */
+function formatCheck(d, base, files) {
+  const prettier = join(d.folder, 'node_modules', '.bin', 'prettier');
+  if (!existsSync(prettier)) fail(`${prettier} is missing — run pnpm install in ${d.folder}`);
+  const present = files.filter((f) => existsSync(join(d.folder, f)));
+  if (!present.length) return { checked: 0, broken: [], inherited: [] };
+  const r = spawnSync(prettier, ['--list-different', '--ignore-unknown', '--no-error-on-unmatched-pattern', ...present], { cwd: d.folder, encoding: 'utf8' });
+  if (r.error) throw r.error;
+  if (r.status !== 0 && r.status !== 1) throw new Error(`prettier failed: ${(r.stderr || r.stdout).trim()}`);
+  const broken = [];
+  const inherited = [];
+  for (const f of r.stdout.split('\n').filter(Boolean)) {
+    const before = spawnSync('git', ['show', `${base}:${f}`], { cwd: d.folder, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    const wasInStyle = before.status === 0 && spawnSync(prettier, ['--check', '--stdin-filepath', f], { cwd: d.folder, input: before.stdout, encoding: 'utf8' }).status === 0;
+    (before.status !== 0 || wasInStyle ? broken : inherited).push(f);
+  }
+  return { checked: present.length, broken, inherited };
+}
+
+const SMOKE_API_TEST = 'apps/api/src/departments.smoke.test.ts';
+const UNIT = /^apps\/api\/src\/(modules|core)\/([^/]+)\//; // a module (modules/sales) or a core capability (core/kpi)
+const withoutExtension = (p) => p.replace(/\.(ts|tsx|mts|js|mjs)$/, '').replace(/\/index$/, '');
+
+/** Every API test file, as apps/api/src/… paths. */
+function apiTestFiles(folder) {
+  return readdirSync(join(folder, 'apps/api/src'), { recursive: true })
+    .map((p) => `apps/api/src/${String(p).split(sep).join('/')}`)
+    .filter((p) => p.endsWith('.test.ts'))
+    .sort();
+}
+
+/** The relative imports of a test file, as repo paths without their extension. */
+function importsOf(folder, testFile) {
+  const text = readFileSync(join(folder, testFile), 'utf8');
+  const dir = posix.dirname(testFile);
+  return [...text.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}\/[^'"]+)['"]/g)].map((m) => withoutExtension(posix.normalize(posix.join(dir, m[1]))));
+}
+
+/**
+ * The API tests of the quick check (DECISIONS §37): the departments' smoke test; every test of each module or core
+ * capability the branch changed — a file under apps/api/src/modules/<m>/ or core/<c>/, or a file a department owns (its
+ * pages, schemas, seed, fixtures: then every API module that department owns); and every test file that is changed
+ * itself or imports a changed file directly.
+ */
+function selectApiTests(folder, files) {
+  const all = apiTestFiles(folder);
+  const units = new Set();
+  for (const f of files) {
+    const u = UNIT.exec(f);
+    if (u) units.add(`${u[1]}/${u[2]}`);
+    for (const [code, row] of Object.entries(DEPARTMENTS)) {
+      if (code === 'main' || !row.owns.some((o) => f.startsWith(o))) continue;
+      for (const o of row.owns) {
+        const m = /^apps\/api\/src\/modules\/([^/]+)\/$/.exec(o);
+        if (m) units.add(`modules/${m[1]}`);
+      }
+    }
+  }
+  const changed = new Set(files.map(withoutExtension));
+  const tests = all.filter((t) => {
+    if (t === SMOKE_API_TEST || changed.has(withoutExtension(t))) return true;
+    const u = UNIT.exec(t);
+    if (u && units.has(`${u[1]}/${u[2]}`)) return true;
+    return importsOf(folder, t).some((i) => changed.has(i));
+  });
+  return { tests, units: [...units].sort() };
+}
+
+/** Minutes the given API test files took on a CI runner (apps/api/test-durations.json + the per-file overhead). */
+function ciMinutes(folder, tests) {
+  const file = join(folder, 'apps/api/test-durations.json');
+  const durations = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+  const known = Object.values(durations).sort((a, b) => a - b);
+  const median = known.length ? known[Math.floor(known.length / 2)] : 1;
+  const seconds = tests.reduce((s, t) => s + (durations[t.slice('apps/api/'.length)] ?? median) + 4, 0);
+  return Math.max(1, Math.round(seconds / 60));
+}
+
+const WEB_INPUTS = /^(apps\/web\/|packages\/shared\/|pnpm-lock\.yaml$|package\.json$|tsconfig[^/]*\.json$)/;
+
+function check(code, flags) {
+  const full = flags.includes('--full');
+  const d = code ? dept(code) : currentWorktree();
   if (!existsSync(d.folder)) fail(`${d.folder} does not exist`);
   const branch = branchOf(d.folder);
   git(['fetch', '--quiet', 'origin'], { cwd: d.folder });
-  console.log(`▸ ${d.nameAr} · ${branch} · full checks (every department's tests run, not only ${code}'s)`);
-  for (const step of [['lint'], ['typecheck'], ['test'], ['build']]) sh('pnpm', step, { cwd: d.folder, inherit: true });
-  const shared = code === 'main' ? [] : sharedFilesChanged(d);
-  const behind = code === 'main' ? '0' : git(['rev-list', '--count', `${branch}..origin/main`], { cwd: d.folder });
+  const { base, files } = changedFiles(d);
+  const pnpm = (args) => sh('pnpm', args, { cwd: d.folder, inherit: true });
+  if (flags.includes('--plan')) {
+    // What the quick check would do, without running anything (no lint, no build, no test).
+    const api = selectApiTests(d.folder, files);
+    const format = formatCheck(d, base, files);
+    console.log(`▸ ${d.nameAr} · ${branch} · plan of the quick check — ${files.length} files changed since origin/main:\n  ${files.join('\n  ')}`);
+    console.log(`format: ${format.broken.length ? `✗ ${format.broken.join(', ')}` : '✓'} (${format.checked} files${format.inherited.length ? `; already out of style: ${format.inherited.join(', ')}` : ''})`);
+    console.log(`web build: ${files.some((f) => WEB_INPUTS.test(f)) ? 'yes' : 'no (web not touched)'} · web + shared tests: yes`);
+    console.log(`API: ${api.tests.length} test files (${api.units.join(', ') || 'smoke only'}) — about ${ciMinutes(d.folder, api.tests)} min on a CI runner:\n  ${api.tests.join('\n  ')}`);
+    return;
+  }
+  console.log(full ? `▸ ${d.nameAr} · ${branch} · full checks (every department's tests run, not only ${d.code}'s)` : `▸ ${d.nameAr} · ${branch} · quick check (DECISIONS §37) — ${files.length} files changed since origin/main; CI runs the full suite`);
+
+  pnpm(['lint']);
+  pnpm(['typecheck']);
+  const format = formatCheck(d, base, files);
+  if (format.broken.length) fail(`not in Prettier's style (format them: pnpm exec prettier --write <file>):\n  ${format.broken.join('\n  ')}`);
+  const buildWeb = full || files.some((f) => WEB_INPUTS.test(f));
+  if (buildWeb) pnpm(['build']);
+
+  let testsLine;
+  if (full) {
+    pnpm(['test']);
+    testsLine = 'every department ✓';
+  } else {
+    // The web and shared suites are pure units (6 s in CI's static job) and hold the web smoke test, so they always run.
+    pnpm(['--filter', '@eayni/shared', '--filter', '@eayni/web', 'test']);
+    const api = selectApiTests(d.folder, files);
+    console.log(`▸ API: ${api.tests.length} test files (${api.units.join(', ') || 'smoke only'}) — about ${ciMinutes(d.folder, api.tests)} min on a CI runner`);
+    pnpm(['--filter', '@eayni/api', 'exec', 'vitest', 'run', ...api.tests.map((t) => t.slice('apps/api/'.length))]);
+    testsLine = `web + shared ✓ · API ${api.tests.length} files ✓ (smoke${api.units.length ? `, ${api.units.join(', ')}` : ''})`;
+  }
+
+  const shared = d.code === 'main' ? [] : files.filter((f) => !d.owns.some((o) => f.startsWith(o)));
+  const behind = d.code === 'main' ? '0' : git(['rev-list', '--count', `${branch}..origin/main`], { cwd: d.folder });
+  const formatted = `format ✓ (${format.checked} changed files${format.inherited.length ? `; ${format.inherited.length} already out of style where the branch started, not counted` : ''})`;
   console.log('\n──────── summary ────────');
-  console.log(`checks: lint ✓ typecheck ✓ tests ✓ web build ✓`);
-  if (code !== 'main') {
-    console.log(behind === '0' ? `fast-forward: ✓ ${branch} contains origin/main — \`git merge --ff-only ${branch}\` on main is possible` : `fast-forward: ✗ origin/main has ${behind} commits not in ${branch} — run: pnpm wt:sync ${code}`);
+  console.log(`checks: lint ✓ typecheck ✓ ${formatted} web build ${buildWeb ? '✓' : '— (web not touched)'}`);
+  console.log(`tests: ${testsLine}`);
+  if (!full) {
+    const wide = files.filter((f) => /^(apps\/api\/src|packages\/shared\/src)\//.test(f) && !/\.test\.tsx?$/.test(f) && !ownedByDepartment(f));
+    if (wide.length) console.log(`shared code that every department's tests reach — ran its own tests and the smoke tests here, the rest in CI (or: pnpm wt:check ${code ?? ''}${code ? ' ' : ''}--full):\n  ${wide.join('\n  ')}`);
+    console.log('merge: only after CI is green on the pushed branch — static and the four api-tests shards, the full suite (DECISIONS §37) — and the owner says so');
+  }
+  if (d.code !== 'main') {
+    const sync = d.platform ? `git -C ${d.folder} merge origin/main` : `pnpm wt:sync ${d.code}`;
+    console.log(behind === '0' ? `fast-forward: ✓ ${branch} contains origin/main — \`git merge --ff-only ${branch}\` on main is possible` : `fast-forward: ✗ origin/main has ${behind} commits not in ${branch} — run: ${sync}`);
     console.log(shared.length ? `shared files changed (list each with its reason in the report):\n  ${shared.join('\n  ')}` : 'shared files changed: none — the branch stays inside its own folders');
   }
 }
@@ -341,9 +486,11 @@ try {
     case 'sync':
       sync(arg1, rest);
       break;
-    case 'check':
-      check(arg1);
+    case 'check': {
+      const args = [arg1, ...rest].filter(Boolean);
+      check(args.find((a) => !a.startsWith('--')), args);
       break;
+    }
     case 'rm':
       rm(arg1);
       break;
