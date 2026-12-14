@@ -14,14 +14,21 @@ export const handler = async (event: { adminEmail?: string; displayNameAr?: stri
   return bootstrapStage({ adminEmail: event.adminEmail, displayNameAr: event.displayNameAr });
 };
 
-/** `pnpm dlx serverless invoke -f seedStagingDemo --stage staging` → sample people; passwords in the output only. */
-export const seedDemoHandler = async () => {
+/**
+ * `scripts/seed-staging-demo.sh` → every department's sample data over several calls (each runs the next steps while
+ * its time allows and returns `done: false` until all have run); each call's passwords are in its output only.
+ */
+export const seedDemoHandler = async (
+  _event?: unknown,
+  context?: { getRemainingTimeInMillis?: () => number },
+) => {
   await connectDb();
   registerModules();
-  return seedStagingDemo();
+  const remaining = context?.getRemainingTimeInMillis;
+  return seedStagingDemo(remaining ? { remainingMs: () => remaining.call(context) } : {});
 };
 
-/** `pnpm dlx serverless invoke -f purgeDemo --stage staging` → removes everything the demo seed created. */
+/** `aws lambda invoke --function-name eayni-system-staging-purgeDemo …` → removes exactly what the demo seed did. */
 export const purgeDemoHandler = async () => {
   await connectDb();
   registerModules();

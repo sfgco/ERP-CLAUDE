@@ -5,31 +5,9 @@ import { connectDb, disconnectDb } from './db';
 import { ensureBaseline, registerModules } from './bootstrap';
 import { User } from './core/auth/model';
 import { hashPassword } from './core/auth/crypto';
-import { Branch, Department, Position, Site } from './core/org/model';
-import { Holiday } from './core/dates/model';
+import { Department } from './core/org/model';
 import { startDevMongo } from './devMongo';
-import { seedHr } from './seedHr';
-import { seedRequests } from './seedRequests';
-import { seedAttendance } from './seedAttendance';
-import { seedTasks } from './seedTasks';
-import { seedTickets } from './seedTickets';
-import { seedNews } from './seedNews';
-import { seedEmployeeReports } from './seedEmployeeReports';
-import { seedSales } from './seedSales';
-import { seedH3a } from './seedH3a';
-import { seedH3b } from './seedH3b';
-import { seedH4 } from './seedH4';
-import { seedMarketing } from './seedMarketing';
-import { seedSustainability } from './seedSustainability';
-import { seedCs } from './seedCs';
-import { seedOps, seedOpsRoles } from './seedOps';
-import { seedFinance } from './seedFinance';
-import { seedProcurement } from './seedProcurement';
-import { seedIt } from './seedIt';
-import { LEGAL_LOGINS, seedLegal } from './seedLegal';
-import { seedGovernance } from './seedGovernance';
-import { BD_DEMO_LOGINS, seedBd } from './seedBd';
-import { takeOverModuleTargets } from './core/targets/takeover';
+import { seedSampleData } from './seedSample';
 
 /**
  * The seed carries a default admin password and sample data. It may only ever run against the local
@@ -46,8 +24,8 @@ export function assertLocalDatabase(uri: string | undefined): void {
 }
 
 /**
- * Local seed: departments (DECISIONS §3), sample branch/site/positions (sample data only — real
- * branches are pending), national holidays placeholders, and one system admin.
+ * Local seed: departments (DECISIONS §3), one system admin, then every department's sample data (`seedSampleData`:
+ * sample branch/site/positions — real branches are pending —, national holidays placeholders, people and records).
  * Re-runnable: existing records are kept.
  */
 export async function seed(): Promise<{
@@ -72,46 +50,11 @@ export async function seed(): Promise<{
   }
   // A database seeded before 2026-12-08 holds Legal's demo «الحوكمة»: the same department (one code, never a second
   // one) takes its official name «الحوكمة والرقابة». A name HR changed by hand is left alone.
-  await Department.updateOne({ code: 'governance', nameAr: 'الحوكمة' }, { $set: { nameAr: DEPARTMENT_NAMES_AR.governance } });
-  const hq = await Branch.findOneAndUpdate(
-    { code: 'hq' },
-    {
-      $setOnInsert: {
-        code: 'hq',
-        nameAr: 'المقر الرئيسي (بيانات تجريبية)',
-        region: 'المنطقة الشرقية',
-        city: 'الدمام',
-        active: true,
-      },
-    },
-    { upsert: true, new: true },
-  );
-  await Site.updateOne(
-    { branchId: hq!._id, nameAr: 'موقع التشغيل الرئيسي (تجريبي)' },
-    {
-      $setOnInsert: {
-        branchId: hq!._id,
-        nameAr: 'موقع التشغيل الرئيسي (تجريبي)',
-        location: { type: 'Point', coordinates: [50.1, 26.43] },
-        geofenceRadiusM: 200,
-        active: true,
-      },
-    },
-    { upsert: true },
+  await Department.updateOne(
+    { code: 'governance', nameAr: 'الحوكمة' },
+    { $set: { nameAr: DEPARTMENT_NAMES_AR.governance } },
   );
   const itDept = await Department.findOne({ code: 'it' });
-  for (const p of [
-    { code: 'sys_admin', titleAr: 'مدير النظام', departmentId: itDept?._id },
-    { code: 'it_support', titleAr: 'أخصائي دعم فني', departmentId: itDept?._id },
-  ]) {
-    await Position.updateOne({ code: p.code }, { $setOnInsert: { ...p, active: true } }, { upsert: true });
-  }
-  for (const h of [
-    { date: '2026-09-23', nameAr: 'اليوم الوطني' },
-    { date: '2026-02-22', nameAr: 'يوم التأسيس' },
-  ]) {
-    await Holiday.updateOne({ date: h.date }, { $setOnInsert: h }, { upsert: true });
-  }
 
   const adminEmail = env().SEED_ADMIN_EMAIL.toLowerCase();
   const existing = await User.findOne({ email: adminEmail });
@@ -128,53 +71,9 @@ export async function seed(): Promise<{
     });
   }
   const samplePassword = process.env.SEED_SAMPLE_PASSWORD ?? 'Sample12345!';
-  const hr = await seedHr(samplePassword);
-  // Operations roles (DECISIONS §28 Q11) before any seed acts as Operations: the sample site supervisor is «موظف التشغيل».
-  const opsRoles = await seedOpsRoles();
-  // Shifts, sites, opening leave balances and punches come before the requests so the leave checks see a balance (H2).
-  const attendance = await seedAttendance();
-  const requests = await seedRequests();
-  const tasks = await seedTasks(samplePassword);
-  const tickets = await seedTickets();
-  const news = await seedNews();
-  const reports = await seedEmployeeReports();
-  const salesData = await seedSales();
-  // Payroll, performance and training samples come last: they read the employees, the attendance and the tasks (H3a).
-  const h3a = await seedH3a();
-  // Recruitment and end of service samples (H3b): they read the departments, the employees and the H3a payroll.
-  const h3b = await seedH3b();
-  // Dashboard samples (H4): the cards the earlier seeds leave at zero [HR §5].
-  const h4 = await seedH4();
-  // Marketing M1 samples [MKT §16]: projects, campaigns, plans, content, targets and actuals, a shared event.
-  const marketingData = await seedMarketing();
-  // Sustainability samples [SUS §5, §6, §9]: entities (invented names), initiatives in every state, destruction requests.
-  const sustainabilityData = await seedSustainability();
-  // Customer Service samples [CS §6.4, §6.5]: conversations in every state on invented customers; needs the Sales customers.
-  const csData = await seedCs();
-  // Operations samples [OPS]: the intake over everything the earlier seeds sent to Operations, a team, assignments.
-  const opsData = await seedOps();
-  // Finance F1 samples [FIN §3–§5, §8]: invented suppliers, requests in every state, statements, a delegate, bank changes.
-  const financeData = await seedFinance();
-  // Procurement P1 samples [PRC §2–§4, §10.1]: purchase requests in every state; needs Finance's delegate in Operations.
-  const procurementData = await seedProcurement();
-  // IT it1 samples [IT §7.1]: Customer Service transfers to IT and the closing checklist on the end of service.
-  const itData = await seedIt();
-  // Legal l1 [LEG §1, §2; DECISIONS §33 b]: «تطوير الأعمال» (demo only; «الحوكمة والرقابة» is an official department
-  // since 2026-12-08), Legal's people, sample requests.
-  const legalData = await seedLegal(samplePassword);
-  // Governance g1 [GOV §3; DECISIONS §34]: sample tasks in every state from «الحوكمة والرقابة» to Sales and Operations.
-  const governanceData = await seedGovernance();
-  // Business Development b1 [BD; DECISIONS §35]: its manager (its member comes from Legal's seed); later slices add samples.
-  const bdData = await seedBd(samplePassword);
-  // g6 [GOV §1.4; answer a]: any target row left in a module's old collection is carried into the one store (idempotent).
-  const targetsTakeover = await takeOverModuleTargets();
-  logger.info({ targetsTakeover }, 'module targets carried into the one target store');
-  logger.info(
-    { attendance, requests, tasks, tickets, news, reports, salesData, h3a, h3b, h4, marketingData, sustainabilityData, csData, opsRoles, opsData, financeData, procurementData, itData, legalData, governanceData, bdData },
-    'sample HR requests, tasks, tickets, news, reports and sales data',
-  );
-  // Legal's six demo people are employees too (DECISIONS §33 b).
-  return { adminEmail, adminPassword, sampleEmployees: hr.created + legalData.legalPeople + bdData.bdPeople, sampleLogins: [...hr.logins, ...(legalData.legalPeople ? LEGAL_LOGINS : []), ...(bdData.bdPeople ? BD_DEMO_LOGINS : [])], samplePassword };
+  // Every department's sample data — the same list the staging demo runs (seedSample.ts, ops/stage.ts).
+  const { sampleEmployees, sampleLogins } = await seedSampleData(samplePassword);
+  return { adminEmail, adminPassword, sampleEmployees, sampleLogins, samplePassword };
 }
 
 const isMain = process.argv[1]?.endsWith('seed.ts') || process.argv[1]?.endsWith('seed.js');

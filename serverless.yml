@@ -79,17 +79,19 @@ functions:
       - schedule: rate(1 minute)
   # One-off operations (staging readiness 1 and 3). Invoke by hand, never scheduled:
   #   pnpm dlx serverless invoke -f bootstrap --stage staging --data '{"adminEmail":"you@eayni.local"}'
-  #   pnpm dlx serverless invoke -f seedStagingDemo --stage staging      (refused unless STAGE=staging)
-  #   pnpm dlx serverless invoke -f purgeDemo --stage staging
+  #   scripts/seed-staging-demo.sh staging     (calls seedStagingDemo until done; refused unless STAGE=staging)
+  #   aws lambda invoke --function-name eayni-system-staging-purgeDemo … (docs/DEPLOY.md "Staging demo data")
   bootstrap:
     handler: apps/api/src/handlers/bootstrap.handler
     timeout: 120
+  # Lambda's maximum: every department's demo data is ~63,000 operations and Atlas M0 serves 100 a second, so the seed
+  # runs over several calls of up to 15 minutes each (docs/DEPLOY.md "Staging demo data").
   seedStagingDemo:
     handler: apps/api/src/handlers/bootstrap.seedDemoHandler
-    timeout: 300
+    timeout: 900
   purgeDemo:
     handler: apps/api/src/handlers/bootstrap.purgeDemoHandler
-    timeout: 300
+    timeout: 900
   # Brings the baseline (roles, workflows, lists, official departments) up to date right after a deploy, under the
   # same marker and lock as the API's cold start (apps/api/src/core/baseline). scripts/first-deploy.sh invokes it
   # before the web upload and the smoke checks, so no user request pays for it. Never scheduled.

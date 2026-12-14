@@ -246,7 +246,7 @@ an idle period answered **503** at API Gateway's 29 s limit. Now (`apps/api/src/
 - `scripts/first-deploy.sh` invokes the function `eayni-system-<stage>-baseline` (120 s timeout) right after the last
   `serverless deploy`. It applies under the same lock, or waits for an API container that holds it, so the marker is
   current before the smoke checks and before any user arrives;
-- local dev (`pnpm dev`), `pnpm seed`, the tests and the `bootstrap` / `seedStagingDemo` functions still call
+- local dev (`pnpm dev`), `pnpm seed`, the tests and the `bootstrap` / `seedStagingDemo` functions (the latter on its first call) still call
   `ensureBaseline()` directly; it applies everything and then writes the marker;
 - a department added to `DEPARTMENT_CODES` after the first bootstrap (legal, governance, …) changes the hash, so the
   next deploy creates it (its name from `DEPARTMENT_NAMES_AR`; an existing department is never renamed). When an
@@ -332,14 +332,48 @@ peering (Lambdas inside a VPC with NAT) before go-live — DECISIONS §1.
 ## Staging demo data (item 3, staging only)
 
 ```bash
-pnpm dlx serverless invoke -f seedStagingDemo --stage staging   # sample people, tasks, tickets, news, reports
-pnpm dlx serverless invoke -f purgeDemo --stage staging         # remove exactly what the demo seed created
+aws login --profile <profile>                      # the owner's short-lived session; no access key is created
+AWS_PROFILE=<profile> scripts/seed-staging-demo.sh staging   # every department's demo data; accounts printed once
+AWS_PROFILE=<profile> AWS_MAX_ATTEMPTS=1 aws lambda invoke --function-name eayni-system-staging-purgeDemo \
+  --region eu-north-1 --cli-binary-format raw-in-base64-out --payload '{}' --cli-read-timeout 0 /dev/stdout   # remove it
 ```
 
-`seedStagingDemo` is **refused unless `STAGE=staging`** (so never prod/production, never an unnamed production
-process). Every demo account gets its own random password; the `accounts: [{ email, password }]` list is in the
-invoke output only — not stored, not logged. Every created document is tagged in `demo_records`, so `purgeDemo`
-deletes exactly that set and keeps departments, roles, settings, real users and the audit/login logs.
+**What it loads:** every department's sample people and records — the steps of `SAMPLE_STEPS`
+(`apps/api/src/seedSample.ts`), **the same list `pnpm seed` runs**: HR (people, attendance, requests, payroll,
+performance, training, recruitment, end of service), the portal (tasks, tickets, news, reports), Sales and the CRM,
+Marketing, Sustainability, Customer Service, Operations, Finance phases 1 and 2, Procurement, IT, Legal Affairs,
+Governance and Business Development. Until 2026-12-14 the staging demo had its own list, written on 2026-11-08, and
+stopped at Sales; `seed.ts` now runs no department seed of its own, so a new department added to the list reaches both
+(a test fails otherwise). Not loaded on staging: the local seed's `admin@eayni.local` with its default password —
+staging's admin is the one `bootstrap` created.
+
+**Several calls.** The whole set is ~63,000 database operations (measured 2026-12-14: attendance ~18,600, Procurement
+~9,500, Finance ~5,600, IT ~4,500…) and Atlas M0 serves **100 operations a second**, throttling above that — more than
+one call of Lambda's longest timeout (900 s, set for both functions). So `seedStagingDemo` runs over several calls:
+each call runs the next steps, starting one only while 600 s of its time are left (`DEMO_STEP_RESERVE_MS`: the longest
+step, attendance, takes 3–7 minutes on M0 at ~21 ms a round trip), delivers the domain events they published (so the notifications and hand-off rows their
+subscribers write are tagged too), tags what appeared since the first call, and answers `done: false` until every step
+has run. `scripts/seed-staging-demo.sh` calls it until `done` (expect 3–4 calls, 25–45 minutes; run it before the testers start) and prints the accounts
+grouped by department with their roles. Progress lives in `demo_seed_state`; a lock keeps two calls from running at
+once; the CLI makes one attempt per call (`AWS_MAX_ATTEMPTS=1`) so a retry never starts a second invocation. If a call
+fails, run the script again: it resumes at the next step (a step cut short by the timeout is left as it is; the
+purge still removes it).
+
+**Passwords.** `seedStagingDemo` is **refused unless `STAGE=staging`** (so never prod/production, never an unnamed
+production process). Every demo account gets its own random password, returned only by the call that set it — not
+stored, not logged. The script keeps each answer in memory (the CLI writes it to a pipe, `/dev/fd/3`, never to a file)
+and prints the table once at the end; it never writes a file. Only `lambda:InvokeFunction` on the two functions is
+needed: a short-lived `aws login` session is enough, no Serverless login and no access key. A second load is refused
+until `purgeDemo` has run; a database that already holds employees is refused (the HR sample would be skipped).
+
+**Purge.** Every created document is tagged in `demo_records`; `purgeDemo` deletes exactly that set, deletes the stored
+file of every tagged attachment (the sample PDFs and the generated certificates and quotes), and puts back the
+previous value of each field the seed set on a document that existed before it (the managers of Legal, Governance and
+Business Development, while they still hold the seeded value). Departments, roles, settings, counters, real users and
+the audit and login logs stay. A test runs the whole seed over three calls and checks that after the purge every
+document is as it was before (`apps/api/src/ops/stage.test.ts`). **What testers create on staging is theirs and
+stays** (their tickets, requests, sessions…), pointing at demo people and records that are gone; to start again
+from nothing, the staging database itself is emptied — the owner's decision.
 
 ## Web assets after a deploy (item 4)
 

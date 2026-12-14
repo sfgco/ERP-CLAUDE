@@ -85,6 +85,24 @@ Last updated: 2026-12-13 (the owner's decisions for Phase 6 and 7 — §36; the 
 - **CI:** the ~30-minute `check` job is split into `static` and four API test shards in parallel, cut by measured
   duration (~10 minutes); `check` stays the one required status.
 
+**Status 2026-12-14 — staging demo data covers every department (branch `infra-staging-demo`):**
+- **Found:** `seedStagingDemo` had its own list of sample seeds, written on 2026-11-08 (Sales added 2026-11-12), and
+  never followed the departments added after: no attendance or leave balances, payroll, performance, training,
+  recruitment, end of service, dashboard samples, Marketing, Sustainability, Customer Service, Operations, Finance
+  (phases 1 and 2), Procurement, IT, Legal, Governance or Business Development on staging, and no IT positions.
+- **Changed:** one list, `SAMPLE_STEPS` (`apps/api/src/seedSample.ts`), runs for `pnpm seed` and for the staging demo,
+  in the same order as before; `seed.ts` keeps only the departments, the admin and the settings. A test fails when a
+  seed module is not reached from the list.
+- **Several calls:** the whole set is ~63,000 database operations and Atlas M0 serves 100 a second (throttling above),
+  more than one 900 s call. `seedStagingDemo` runs the next steps while its time allows and answers `done: false`
+  until all have run; `scripts/seed-staging-demo.sh` calls it until `done` (3–4 calls) and prints the accounts once,
+  without writing a file. Both demo functions' timeout is 900 s (Lambda's maximum). A lock keeps calls from overlapping.
+- **Purge, exactly:** besides the tagged documents, `purgeDemo` now deletes the stored files of the tagged attachments
+  and puts back the department managers the Legal and BD seeds set on the official departments; a test checks that
+  every document is as it was before the seed. What testers create stays.
+- **Not changed:** `auth.mfaRequiredRoles` (empty on staging since 2026-12-08), the API's reserved concurrency (50),
+  the cluster (M0) and the AWS plan.
+
 ## 2. Login and identity [EP §3, HR §6]
 - **Username = work email.** The employee number is shown in the profile but is not a login identifier. [EP §3.2, EP §7]
 - **Email + password now.** SSO is not decided; the auth layer keeps an adapter seam so an SSO provider can be added without touching the rest. *(2026-12-13: Microsoft, later with the mail integration — §36.)*
