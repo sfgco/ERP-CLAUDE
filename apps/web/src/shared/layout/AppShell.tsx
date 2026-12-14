@@ -73,6 +73,7 @@ import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
 import { get } from '@/lib/api';
 import { cx } from '@/shared/ui';
+import { BrandLockup } from './BrandLockup';
 
 /** RTL application shell: sidebar on the start side, phone-first collapsible (EP §17, golden rule 9). */
 export function AppShell() {
@@ -688,7 +689,7 @@ export function AppShell() {
   const sidebar = (
     <nav className="flex h-full flex-col gap-1 p-3" aria-label={t('nav.mainMenu')}>
       <div className="mb-3 flex items-center justify-between px-2 py-1">
-        <div className="text-lg font-bold text-brand-800">{t('app.name')}</div>
+        <BrandLockup className="h-9 w-auto min-w-0 max-w-full object-contain" />
         <button
           className="rounded-md p-1 text-slate-500 lg:hidden"
           onClick={() => setOpen(false)}
@@ -835,7 +836,7 @@ export function AppShell() {
           >
             <Menu className="size-5" />
           </button>
-          <div className="text-sm font-semibold text-slate-700 lg:hidden">{t('app.name')}</div>
+          <BrandLockup className="h-9 w-auto min-w-0 max-w-full object-contain lg:hidden" />
           <div className="ms-auto flex items-center gap-1 sm:gap-2">
             <div
               className="flex rounded-lg border border-slate-200 p-0.5 text-xs"

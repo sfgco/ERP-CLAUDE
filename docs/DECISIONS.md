@@ -2,12 +2,12 @@
 
 Answers from the product owner (Saud, IT) that settle what `docs/SPECS.md` leaves open or where two specs disagree. This file **overrides the defaults in `CLAUDE.md`**. Every decision cites the spec sections it settles. Dates are Gregorian.
 
-Last updated: 2026-12-13 (the owner's decisions for Phase 6 and 7 — §36; the merge check — §37).
+Last updated: 2026-12-14 (the cooperative's logo — §39; before it, 2026-12-13: the owner's decisions for Phase 6 and 7 — §36; the merge check — §37).
 
 ## 1. Infrastructure and accounts — not decided yet
-- AWS account, hosting region and data-residency requirement, MongoDB Atlas cluster, staging domain, email sending domain and brand assets are **not decided**.
+- AWS account, hosting region and data-residency requirement, MongoDB Atlas cluster, staging domain, email sending domain and brand assets are **not decided**. *(2026-12-14: the owner gave the logo; the current colors stay — §39.)*
 - Until then: build and test everything **locally only**. No deploy step runs without going through the list below.
-- UI uses neutral placeholder colors and a text logo until the real identity arrives. [EP §3.1]
+- UI uses neutral placeholder colors and a text logo until the real identity arrives. [EP §3.1] *(2026-12-14: the text logo is replaced by the cooperative's logo on login, the shell and the favicon; the owner keeps the current colors, and the font stays the current one — §39.)*
 
 ### Pending before staging (remind the owner before any deploy)
 | # | Item | Needed for |
@@ -16,7 +16,7 @@ Last updated: 2026-12-13 (the owner's decisions for Phase 6 and 7 — §36; the 
 | 2 | MongoDB Atlas cluster and connection string in SSM | API |
 | 3 | Staging domain and TLS certificate | web + API |
 | 4 | Verified email sending domain in SES | email notification channel, password reset mail |
-| 5 | Brand assets: logo, colors, font | login page and shell [EP §3.1] |
+| 5 | Brand assets: logo, colors, font — **logo settled 2026-12-14: the owner's horizontal lockup, on login, the shell and the favicon; the current colors are kept (owner, 2026-12-14); the font stays the current one, IBM Plex Sans Arabic (§39)** | login page and shell [EP §3.1] |
 | 6 | SSO decision (provider or none) — **settled 2026-12-13: Microsoft (Microsoft 365 accounts), later with the mail integration (§36)** | auth adapter |
 | 7 | Branches and operating sites with coordinates | org structure seed [HR §3.1, §3.4] |
 | 8 | Employee import from ERPNext: yes/no and source file — **settled 2026-12-13: no, nothing is migrated (§36)** | HR phase 1 data load |
@@ -1465,3 +1465,15 @@ Three follow-ups the owner asked for on 2026-12-13, after `infra-date-tests` (37
 - **The service keeps its own check and words** («يوجد مسير رواتب للفترة …», 409). The index closes the gap between the check and the write: two requests at once leave one run, and the refused one answers with the same words (the duplicate-key error on the period is turned into them), not the generic «القيمة مستخدمة مسبقًا».
 - **Deploy:** the post-deploy `baseline` function (`ensureCollectionsAndIndexes`, run by `scripts/first-deploy.sh` after `serverless deploy`, and by the stage bootstrap on a fresh database) builds it; it now reports no refused index. Local databases and the tests build it on connect (autoIndex).
 - **If staging already holds two live runs of one period** (demo data only): building a unique index over existing duplicates fails with `E11000 duplicate key`. The baseline reports it in `indexes.failed` under `PayrollRun` and does not throw — the deploy, the smoke checks and every other index go on, nothing is changed or deleted, and the service's check still stands. The index is built by the next baseline run once one of the two is cancelled («إلغاء المسير», HR manager — from مسودة, معاد, بانتظار مراجعة الموارد البشرية, معتمد من الموارد البشرية or معاد من المالية); two runs past that point (at Finance, approved, paid or closed) can only be resolved in the demo database itself. Duplicates are unlikely: the demo seed creates its two runs (last month, this month) through the service and only on an empty collection, and every later run went through the service's check; the only way past it was two requests at the same moment. Read the first baseline output after this deploy: an empty `indexes.failed` means the index is in place.
+
+## 39. The cooperative's logo (2026-12-14)
+
+[EP §3.1; §1 item 5.] The owner gave the cooperative's logo on 2026-12-14 and chose the **horizontal lockup**: the wordmark «جمعية عيني لإعادة التدوير التعاونية / Eayni Recycling Association Cooperative» with the "e" mark to its right. Built on the platform branch `infra-brand`.
+
+- **The files**, prepared from the owner's files with a transparent background, are committed as they were given (not redrawn, recolored or re-encoded): `apps/web/public/brand/eayni-lockup.png` (764×104, the logo shown), `brand/eayni-mark.png` (the mark alone, 512×512) and `brand/eayni-wordmark.png` (the text alone, 619×87), kept for later use and not shown yet; `apps/web/public/favicon.ico` (16, 32 and 48) and `apple-touch-icon.png` (180, white background).
+- **Login side** (`AuthLayout`: login, forgot and reset password, the forced password change and the second factor): the lockup replaces the green square with «عيني» and the line with the organization's name, which the lockup carries; at most 360 pixels wide, its height following, centered. «بوابة الموظفين» stays under it.
+- **Shell** (`AppShell`): the lockup replaces the text «عيني ERP» at the top of the menu (the desktop sidebar and the phone drawer) and in the phone's top bar, 36 pixels high; where the space is narrower it is scaled down whole, never cropped or stretched. In the 260-pixel desktop sidebar that is about 30 pixels.
+- **Browser tab**: `index.html` links the favicon and the apple-touch-icon; the title stays «عيني ERP».
+- Every logo image has its Arabic alternative text from the locale («شعار جمعية عيني», `app.logoAlt`) and its natural width and height.
+- **Not changed:** the colors, the brand palette and `theme-color` — the owner keeps the current colors (2026-12-14); the font, still IBM Plex Sans Arabic (no new font was given); printed documents — the invoice's logo comes from Finance's seller profile (§30).
+- **Found, not changed (the web deploy):** `scripts/deploy-web.sh` uploads every file of the build except `index.html` as immutable for a year, which suits Vite's hashed file names. The files in `public/` keep fixed names, so a later replacement of the logo or the icons under the **same name** would not reach a browser that already holds the old one. Replace them under a new name, or change the deploy script first.
