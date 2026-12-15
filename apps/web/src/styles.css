@@ -34,3 +34,13 @@ textarea,
 button {
   font: inherit;
 }
+
+/* A grid whose columns are set only from a breakpoint up (`grid lg:grid-cols-2`) has one implicit `auto` column
+   below it, and an auto column grows to its widest content: a table's minimum width then widened the whole page on
+   phones (QA ERP-015, ERP-028). Below the breakpoint that column is now one that may shrink, like `grid-cols-1`.
+   Zero specificity in the base layer, so every `grid-cols-*` utility still wins where it applies. */
+@layer base {
+  :where(.grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

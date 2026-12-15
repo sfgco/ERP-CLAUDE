@@ -262,3 +262,14 @@ describe('QA 2026-12-14 — a page asks the API only what its reader may read [E
     expect(src('pages/marketing/RequestsPages.tsx')).toContain('useProjects({}, !incoming)');
   });
 });
+
+describe('QA 2026-12-14 — the page fits a phone [ERP-015, ERP-028]', () => {
+  it('a grid with no column below a breakpoint gets one column that may shrink, in the base layer', () => {
+    const css = read(join(webSrc, 'styles.css'));
+    // In the base layer, so every grid-cols-* utility still wins; :where() keeps it at zero specificity.
+    expect(css).toMatch(
+      /@layer base\s*\{\s*:where\(\.grid\)\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);/,
+    );
+  });
+});
+
