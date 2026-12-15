@@ -2,7 +2,7 @@
 
 Answers from the product owner (Saud, IT) that settle what `docs/SPECS.md` leaves open or where two specs disagree. This file **overrides the defaults in `CLAUDE.md`**. Every decision cites the spec sections it settles. Dates are Gregorian.
 
-Last updated: 2026-12-14 (the cooperative's logo — §39; before it, 2026-12-13: the owner's decisions for Phase 6 and 7 — §36; the merge check — §37).
+Last updated: 2026-12-15 (the QA findings of 2026-12-14 — §41; the portal's basic menu — §40; before them, 2026-12-14: the cooperative's logo — §39).
 
 ## 1. Infrastructure and accounts — not decided yet
 - AWS account, hosting region and data-residency requirement, MongoDB Atlas cluster, staging domain, email sending domain and brand assets are **not decided**. *(2026-12-14: the owner gave the logo; the current colors stay — §39.)*
@@ -50,8 +50,9 @@ Last updated: 2026-12-14 (the cooperative's logo — §39; before it, 2026-12-13
 **Status 2026-12-08 — staging only (owner):**
 - **Second factor on staging:** the owner emptied the setting «الأدوار التي يُلزم فيها التحقق الثنائي»
   (`auth.mfaRequiredRoles`) on **staging only**. The code default is unchanged (`system_admin`, `hr_officer`, `hr_manager`, `finance_staff`,
-  `finance_manager` — §2 below), so a fresh database and production still require it. Restore the list on staging
-  before any real person or real data uses it.
+  `finance_manager` — §2 below), so a fresh database and production still require it. *(2026-12-14, the owner, QA
+  ERP-004: it stays empty on staging, where staff test with demo data only — §41.1; this replaces the earlier note to
+  restore the list before any real person used staging. Real data never goes to staging.)*
 - **Secrets rotated:** the staging secrets were rotated on 2026-12-08 (the values live only in SSM and GitHub; none is
   written here).
 - **GitHub OIDC subject:** GitHub's token for this repository names it in the ID form
@@ -100,7 +101,7 @@ Last updated: 2026-12-14 (the cooperative's logo — §39; before it, 2026-12-13
 - **Purge, exactly:** besides the tagged documents, `purgeDemo` now deletes the stored files of the tagged attachments
   and puts back the department managers the Legal and BD seeds set on the official departments; a test checks that
   every document is as it was before the seed. What testers create stays.
-- **Not changed:** `auth.mfaRequiredRoles` (empty on staging since 2026-12-08), the API's reserved concurrency (50),
+- **Not changed:** `auth.mfaRequiredRoles` (empty on staging since 2026-12-08; it stays so — §41.1), the API's reserved concurrency (50),
   the cluster (M0) and the AWS plan.
 
 ## 2. Login and identity [EP §3, HR §6]
@@ -1513,3 +1514,23 @@ Three follow-ups the owner asked for on 2026-12-13, after `infra-date-tests` (37
 **«مؤقت حتى اعتماد المالك» — the owner's values:** `news.approvalRequired` off; the three `calendar.sharedRules` rules with their conditions and department lists; the timing of the report-request reminders (Q5). **Q22 stays «مؤقت حتى تأكيد المالك».** **Open:** the Jisr field list of «البيانات» (Q9); a field the HR record lacks becomes an HR change with its own question.
 
 **Shared code.** Most slices change shared code (`AppShell.tsx`, `router.tsx`, the `ar` locale, `apps/web/src/test/departments.test.ts`, `pages/DashboardPage.tsx`, `core/{tasks,calendar,discussions,tickets}`, `modules/news`, `packages/shared`); each slice report lists every shared file with its reason (`docs/WORKTREES.md` §4 rule 3). The read functions EP3 and EP7 need from Finance, Sales, Procurement and Marketing are small exported reads in those modules, called through their services. EP6 updates Governance's and BD's docs where they show a circular in News (`docs/GOV.md`, `docs/GOV_COVERAGE.md` §1.7).
+
+## 41. QA findings of 2026-12-14 (2026-12-15)
+
+[EP §3, §4, §15; HR §6; SAL §7.2, §15; FIN §3, §7, §12; PRC §2; OPS §2.2; golden rule 4.] The QA report of 2026-12-14 (ERP-001 to ERP-032, run on local `main` 44580c1 with the seed data) is fixed on the platform branch `infra-qa-fixes`. What the owner decided, and what the fixes settle:
+
+1. **Second factor on staging (ERP-004; the owner, 2026-12-14).** `auth.mfaRequiredRoles` stays empty on staging: staging holds demo data only (`docs/STAGING_TESTING.md`) and staff test it with the sample accounts. This replaces the note in §1 to restore the list before a real person used staging. The code default (§2: the system admin, the HR officer and manager, Finance staff and manager) is unchanged, so a fresh database and production still require the second factor for those roles. **Open, for production:** whether the executive and the department managers join the list, as the QA suggests (the executive reaches the audit log, salaries, users and approvals above the limits). This is decided before production.
+2. **Pages that opened by direct link but had no menu link (ERP-005, ERP-006, ERP-007; the owner, 2026-12-15: intended).** The server's scope was checked before any menu link was added:
+   - ERP-006 «مصفوفة الخصومات»: the API serves it to every holder of `sales.pricelist:view` (sales reps and the sales manager, Finance staff and manager, the executive). Its menu link now shows for exactly those roles.
+   - ERP-007 «كشف حساب عميل» for Sales: `finance.invoices:view` is scoped to own customers for a sales rep and to the department for the sales manager, so a rep sees only their own customers' statements. The link is now in the Sales menu for those roles. Finance and the executive already reach it from Finance's menu.
+   - ERP-005 «دليل الموظفين» for Finance staff: **stopped, not changed.** The scope is wider than a directory: `finance_staff` reads every employee's full file, including identity, the bank account (IBAN), the basic salary and the allowances. No menu link was added. The owner decides whether Finance keeps that read (for payroll and custody) or is limited to the fields it needs.
+3. **A purchase request's priority at Finance (ERP-011) — «مؤقت حتى اعتماد المالك».** On the same `PRQ-…` record, Procurement's «عاجل» stays «عاجل» at Finance and its «متوسط» and «منخفض» become «عادي» [PRC §2, FIN §3]. A medium request no longer shows a code.
+4. **Digits (ERP-013).** «العمليات التشغيلية المنفذة» now writes weights in Western digits, like its dates and the rest of the system, and names the materials in Arabic. Business Development keeps Arabic-Indic digits at the owner's request (§35, BD walk point 1). Customer Service and Governance also write Arabic-Indic digits today. **Open:** whether one digit system applies everywhere.
+5. **The audit log screen (ERP-017).** Views of sensitive data are still logged (golden rule 4); only the screen changed. Actions, resources (the department and the kind of record) and changed fields are shown in Arabic; the stored code and the record id stay in a tooltip; the system actor reads «النظام». A department filter replaces the free-text code field, and the action filter hides «اطلاع» entries by default («كل الإجراءات عدا الاطلاع»). Choosing «اطلاع» or «كل الإجراءات» shows them.
+6. **The owner's values (ERP-019): waiting for the owner.** Discount limits, approval limits and targets stay empty, so every discount and every invoice goes to the executive and no target shows. No code changes until the values are given (Open decisions «Finance values»; SAL §7.2).
+7. **Staging hosting (ERP-018, ERP-032).** CloudFront sends a response headers policy on the web and on `/api/*`:
+   - Enforced: HSTS for one year, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: strict-origin-when-cross-origin`.
+   - The content security policy is **Report-Only**. With the same policy enforced, 219 menu pages of 18 sample accounts, and the 56 pages of the IT manager's menu, loaded headless without one violation. It is not enforced yet because documents the app opens as `blob:` URLs inherit it, and the Governance hub's print document runs an inline `window.print()` that an enforced policy would block. It is enforced once no such document needs inline script, and `frame-ancestors 'none'` is added then.
+   - `scripts/deploy-web.sh` writes a `robots.txt` with `Disallow: /` on every stage except prod. Production's file is decided with production.
+   - Both take effect at the next deploy of the stack and the web.
+8. **Staging data after the merge.** Two fixes change what the seeds write: ERP-012 (a sales request's state `closed`, which no workflow has, became `closed_success`, and the model now refuses a state without an Arabic label) and ERP-011 (the priority Finance mirrors from Procurement). Rows already on staging keep the old values until the demo is purged (`purgeDemo`) and seeded again with `scripts/seed-staging-demo.sh` (`docs/DEPLOY.md` «Staging demo data»).
