@@ -7,6 +7,9 @@ import { OPS_MANAGER_SETTINGS, SETTING_DEFINITIONS } from '@eayni/shared';
 import { OPS_SETTING_KIND } from '@/pages/ops/settingKinds';
 import { describeDevice } from '@/lib/device';
 import { auditModuleOptions, auditResourceLabel } from '@/lib/auditLabels';
+import { ApiError } from '@/lib/api';
+import { isForbidden, retryQuery } from '@/lib/errors';
+import { ACCESS_GATES } from '@/lib/accessGates';
 
 /** Regression tests for the QA findings of 2026-12-14 (ERP-001 … ERP-032). */
 
@@ -323,6 +326,84 @@ describe('QA 2026-12-14 — the audit log screen names what it shows [ERP-017]',
   it('the fields the seeded log changes most are named', () => {
     for (const f of ['status', 'statusReason', 'reportOverdueNotifiedAt', 'state', 'assigneeUserId', 'note'])
       expect(audit.fieldNames[f], f).toBeTruthy();
+  });
+});
+
+describe('QA 2026-12-14 — one no-permission page, before the page loads [ERP-020]', () => {
+  const router = read(join(webSrc, 'router.tsx'));
+  const guards = read(join(webSrc, 'shared/layout/guards.tsx'));
+
+  it('a missing grant shows the no-permission page, never a silent jump home', () => {
+    const body = guards.slice(
+      guards.indexOf('export function RequirePermission'),
+      guards.indexOf('export function RequireGate'),
+    );
+    expect(body).toContain('<ForbiddenPage />');
+    expect(body).not.toContain('Navigate');
+  });
+
+  it("the pages QA opened without reach sit behind a guard that answers from the module's reach", () => {
+    const gated: Record<string, string> = {
+      '/finance/settings': 'financeReader',
+      '/finance/payments': 'financeReader',
+      '/procurement/settings': 'procurementReader',
+      '/procurement/suppliers': 'procurementSuppliers',
+      '/it/settings': 'itReader',
+      '/it/security': 'itSecurity',
+      '/governance/settings': 'governanceReader',
+      '/bd/settings': 'bdReader',
+      '/ops/weights': 'opsWeights',
+    };
+    for (const [path, gate] of Object.entries(gated))
+      expect(router, path).toMatch(
+        new RegExp(`element: <RequireGate gate="${gate}" />,\\s*children: \\[\\{ path: '${path}',`),
+      );
+    expect(router).toMatch(
+      /<RequirePermission resource="marketing\.expenses" action="view" \/>,\s*children: \[\{ path: '\/marketing\/expenses',/,
+    );
+  });
+
+  it("each gate equals the API's reach for the page", () => {
+    const none = () => false;
+    expect(ACCESS_GATES.financeReader.allow([{ reader: true }], none)).toBe(true);
+    expect(ACCESS_GATES.financeReader.allow([{ reader: false, finance: false }], none)).toBe(false);
+    // Finance edits the party master, so it reads Procurement's suppliers without being a Procurement reader
+    expect(
+      ACCESS_GATES.procurementSuppliers.allow([{ reader: false }], (r, a) => r === 'parties' && a === 'edit'),
+    ).toBe(true);
+    expect(ACCESS_GATES.procurementSuppliers.allow([{ reader: false }], none)).toBe(false);
+    expect(ACCESS_GATES.itSecurity.allow([{ reader: false, admin: true }], none)).toBe(true);
+    expect(ACCESS_GATES.itReader.allow([{ reader: false, admin: true }], none)).toBe(false);
+    expect(ACCESS_GATES.opsWeights.allow([{ reader: false }, { can: { viewWeights: true } }], none)).toBe(
+      true,
+    );
+    expect(ACCESS_GATES.opsWeights.allow([{ reader: false }, { can: {} }], none)).toBe(false);
+  });
+
+  it('a refusal is not retried: no second request, no retry button', () => {
+    const refused = new ApiError(403, 'forbidden', '');
+    expect(isForbidden(refused)).toBe(true);
+    expect(retryQuery(0, refused)).toBe(false);
+    expect(retryQuery(0, new ApiError(404, 'not_found', ''))).toBe(false);
+    expect(retryQuery(0, new ApiError(500, 'server', ''))).toBe(true);
+    expect(retryQuery(0, new ApiError(0, 'network', ''))).toBe(true);
+    expect(retryQuery(1, new ApiError(500, 'server', ''))).toBe(false);
+    const ui = read(join(webSrc, 'shared/ui/index.tsx'));
+    expect(ui).toContain('{onRetry && !isForbidden(error) && (');
+    expect(read(join(webSrc, 'main.tsx'))).toContain('retry: retryQuery');
+  });
+});
+
+describe('QA 2026-12-14 — an unknown address and a server address [ERP-029, ERP-016]', () => {
+  const router = read(join(webSrc, 'router.tsx'));
+  it('no route matches → the not-found page inside the shell, after every other route', () => {
+    expect(router).toContain("{ path: '*', element: <NotFoundPage /> }");
+    expect(router.indexOf("{ path: '*'")).toBeGreaterThan(router.indexOf("path: '/admin/outbox'"));
+  });
+  it('/api/… reached inside the app is loaded from the server, not shown as an app page', () => {
+    expect(router).toContain("{ path: '/api/*', element: <ServerAddressPage /> }");
+    const page = read(join(webSrc, 'shared/layout/StatusPages.tsx'));
+    expect(page).toContain('window.location.replace(href)');
   });
 });
 

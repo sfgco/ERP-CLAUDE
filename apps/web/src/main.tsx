@@ -8,6 +8,7 @@ import { router } from './router';
 import { AuthProvider } from './lib/auth';
 import { ToastProvider } from './shared/ui/Toast';
 import { PreferencesProvider } from './lib/preferences';
+import { retryQuery } from './lib/errors';
 
 // After a deploy a tab still running the previous build may ask for a chunk that no longer exists (or a new
 // index.html references chunks the tab never saw). Vite raises `vite:preloadError`; reload once, guarded by a
@@ -27,7 +28,7 @@ window.addEventListener('vite:preloadError', (event) => {
 });
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 15_000 } },
+  defaultOptions: { queries: { retry: retryQuery, refetchOnWindowFocus: false, staleTime: 15_000 } },
 });
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

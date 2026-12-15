@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { queryErrorMessage } from '@/lib/errors';
+import { isForbidden, queryErrorMessage } from '@/lib/errors';
 import {
   forwardRef,
   type ButtonHTMLAttributes,
@@ -287,13 +287,16 @@ export function Dialog({
   );
 }
 
-/** Failed-query state (review C19): says "no permission" / "not found" / "error" instead of "no data", with a retry. */
+/**
+ * Failed-query state (review C19): says "no permission" / "not found" / "error" instead of "no data", with a retry —
+ * except after a refusal (403), which a retry does not change (QA ERP-020).
+ */
 export function QueryError({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
       <Alert kind="error">{queryErrorMessage(error)}</Alert>
-      {onRetry && (
+      {onRetry && !isForbidden(error) && (
         <Button variant="secondary" onClick={onRetry}>
           {t('actions.retry')}
         </Button>
