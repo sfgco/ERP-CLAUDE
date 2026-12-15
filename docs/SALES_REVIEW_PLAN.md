@@ -1,10 +1,10 @@
 # Sales [SAL] — the reviewer's notes of 2026-12-15 — plan and open questions
 
-Written 2026-12-15 on `sales-review-plan` in the worktree `erp-1-sales` (the Sales row of `docs/WORKTREES.md` owns `apps/web/src/pages/sales/`, `apps/api/src/modules/{sales,crm}/`, `packages/shared/src/schemas/sales*.ts` and `docs/SALES*.md`). Sources: the reviewer's two sets of notes of 2026-12-15, the first written while signed in as the Sales department manager and the second as a sales representative (§0, both verbatim); the owner's two briefs for this plan; two images the owner attached — today's Sales home page, and the reviewer's monthly sales report template, of which **only the structure is used: none of its names or numbers is written in this repository**; the `# SAL — المبيعات` chapter of `docs/SPECS.md` (§3–§19) and the parts it touches of FIN (§7, §10–§13), PRC (§1–§3), OPS (§2.1–§2.4), CS (§6.7, §6.8), HR (§3.1, §9), GOV and BD (§1–§2); `CLAUDE.md`; `docs/WORKTREES.md`; `docs/SALES_COVERAGE.md`; `docs/STAGING_TESTING.md`; `docs/EP_REDESIGN_PLAN.md`; `docs/DECISIONS.md` (§20, §27, §28 Q1, Q10 and Q13, §29 Q5, §30 Q1, Q3, Q10 and Q11, §31 Q1–Q4, §34 Q9 and Q16, §35, §36, §40); and the code on `main` at `676f15d`.
+Written 2026-12-15 on `sales-review-plan` in the worktree `erp-1-sales` (the Sales row of `docs/WORKTREES.md` owns `apps/web/src/pages/sales/`, `apps/api/src/modules/{sales,crm}/`, `packages/shared/src/schemas/sales*.ts` and `docs/SALES*.md`). Sources: the reviewer's two sets of notes of 2026-12-15, the first written while signed in as the Sales department manager and the second as a sales representative (§0, both verbatim); the owner's two briefs for this plan; the reviewer's nine replies of 2026-12-15 to the questions sent to her and the owner's rulings on them (§5, her replies verbatim); the owner's description of the «عرض سعر» document of the previous program, whose image is not in this repository (§3.5); two images the owner attached — today's Sales home page, and the reviewer's monthly sales report template, of which **only the structure is used: none of its names or numbers is written in this repository**; the `# SAL — المبيعات` chapter of `docs/SPECS.md` (§3–§19) and the parts it touches of FIN (§7, §10–§13), PRC (§1–§3), OPS (§2.1–§2.4), CS (§6.7, §6.8), HR (§3.1, §9), GOV and BD (§1–§2); `CLAUDE.md`; `docs/WORKTREES.md`; `docs/SALES_COVERAGE.md`; `docs/STAGING_TESTING.md`; `docs/EP_REDESIGN_PLAN.md`; `docs/DECISIONS.md` (§20, §27, §28 Q1, Q10 and Q13, §29 Q5, §30 Q1, Q3, Q4, Q10 and Q11, §31 Q1–Q4, §34 Q3, Q4, Q6, Q9, Q11, Q14 and Q16, §35, §36, §39, §40, §41); and the code on `main`, first at `676f15d` and, since the sync of 2026-12-15, at `c7615be`, which carries DECISIONS §41.
 
-**Status: the owner answered on 2026-12-15; the answers are in §5.** Still waiting: the owner on Q8, Q14 and the new Q44; the reviewer on Q16, Q28, Q33, Q36, Q38, Q39 and Q42, which were sent to her. Every other reviewer question takes the plan's recommendation provisionally until she answers. No slice has started and none starts before the owner says so. No DECISIONS entry is written yet (§10). Plan only: no product code is written on this branch. Every value the notes don't give stays empty and is asked for; nothing invents a limit, a list, a price or a status.
+**Status: the reviewer answered on 2026-12-15 and the owner ruled on her answers the same day. Both are in §5, and `docs/DECISIONS.md` §42 records what is settled.** Ready to build when the owner says so: R1, R2, R3, R4, R6, R7, R10 and R11; R5 follows R4, R8 follows EP1 and R9 follows EP2 (§8). **Waiting for the owner:** Q33 — the reviewer chose «the records he entered» for the representative's scope, which contradicts SAL §15 (C17) — and with it R12; Q45 and Q46 — what «مقروء» on a Governance note or task settles and who receives it — and with them R13, which is Governance's. Q47 and Q48 are open with a provisional answer and hold nothing. No slice has started and none starts before the owner says so. Plan only: no product code is written on this branch. Every value the notes don't give stays empty and is asked for; nothing invents a limit, a list, a price or a status.
 
-**How today's screens were read.** From the code on `main` and from the owner's screenshot of the Sales home page. No browser was driven. Where a behaviour could only be confirmed by walking the screen, the plan says "to verify in the slice" or asks.
+**How today's screens were read.** From the code on `main` and from the owner's screenshot of the Sales home page. No browser was driven. The two screens the reviewer attached to her fourth reply and the previous program's quotation were described by the owner; neither image is in this repository, and no name or number of them is written here unless the seed already holds it. Where a behaviour could only be confirmed by walking the screen, the plan says "to verify in the slice" or asks.
 
 Conventions: labels in «…» are the reviewer's, the owner's or the spec's words and go into the `ar` locale unchanged. The mark on each piece describes the code on `main`:
 
@@ -88,7 +88,7 @@ Where the owner's seven checks for this set are answered: the representative's s
 
 ## 2. Today's map: what the Sales department manager sees
 
-On staging the Sales department manager is `sultan@eayni.local`; the two representatives are `reem@eayni.local` and `majed@eayni.local`. The menu entries below are the ones `AppShell.tsx` shows to that manager today (lines 153–223 for the Sales group, 390–428 for Governance and BD, 454 for the delegates, 547–554 for the org chart).
+On staging the Sales department manager is `sultan@eayni.local`; the two representatives are `reem@eayni.local` and `majed@eayni.local`. The menu entries below are the ones `AppShell.tsx` shows to that manager today: the Sales group, the Governance and BD groups, the delegates entry of the Finance group and the org chart entry. Since the sync of 2026-12-15 `main` carries DECISIONS §41.2, which gave two Sales pages a menu link they did not have: «مصفوفة الخصومات والاعتمادات» for every reader of the price list, and «كشف حساب عميل» for Sales readers of invoices. Both are in the table; this plan changes neither.
 
 | Menu entry | Route | Shown to (today's rule) | API | Note | Mark |
 |---|---|---|---|---|---|
@@ -100,9 +100,10 @@ On staging the Sales department manager is `sultan@eayni.local`; the two represe
 | «الطلبات البيعية» | `/sales/requests`, `/sales/requests/new/:type` | Sales roles | `modules/sales/requests.*` | N9 | change (container sale only) |
 | «عروض الأسعار» | `/sales/quotes`, `/sales/quotes/:id` | Sales roles | `POST /sales/quotes`, `POST /sales/quotes/preview`, `GET /sales/quotes/:id/document`, send | N3 | exists; gains a door from the customer file |
 | «قائمة الأسعار» | `/sales/pricelist` | Sales roles | `modules/sales/pricing.*` | N4 | exists |
-| «مصفوفة الخصومات والاعتمادات» | `/sales/discount-matrix` | `sales.quotes:approve` | `modules/sales/pricing.*` | N4 (Q21) | exists |
+| «مصفوفة الخصومات والاعتمادات» | `/sales/discount-matrix` | `sales.pricelist:view` since DECISIONS §41.2 (before it: `sales.quotes:approve`); the API narrows the approvals log to the reader's own | `modules/sales/pricing.*` | N4 (Q21) | exists |
 | «العقود الدورية» | `/sales/contracts` | Sales roles | `modules/sales/contracts.*` | N4 (Q21), N3 | exists |
 | «الفواتير والتحصيل» | `/sales/invoices` | `finance.invoices:view`, not a Finance role | Finance's `GET /finance/invoices`, `GET /finance/invoices/:id`, `GET /finance/invoices/:id/document` | N4, N3 | exists; the issued invoice gains actions for Sales (§3.5) |
+| «كشف حساب عميل» | `/finance/statement` | `finance.invoices:view`, not a Finance role and not the executive (DECISIONS §41.2) | Finance's statement endpoint, narrowed to the reader's customers | not mentioned | exists |
 | «مؤشرات الأداء» | `/sales/kpi` | `sales.kpi:view` | `GET /sales/kpi?period=` | N4 | exists |
 | «المستهدفات» | `/sales/targets` | `sales.targets:view` | `GET /sales/targets?period=` or `from`/`to` | N4 | exists |
 | «المهام والزيارات» | `/sales/tasks` | Sales roles | the one tasks store | not mentioned | exists |
@@ -132,7 +133,9 @@ The role is `sales_rep` (`modules/sales/roles.ts`): every grant has the scope **
 | «الفرص البيعية», «العملاء المحتملون» | `/sales/pipeline`, `/sales/leads` | own; a lead only when it is assigned to him | P4, P6 | exists |
 | «الطلبات البيعية» | `/sales/requests` | `sales.requests:view`, own | P5 ✓ | exists |
 | «عروض الأسعار», «قائمة الأسعار», «العقود الدورية» | `/sales/quotes`, `/sales/pricelist`, `/sales/contracts` | own; the price list for everyone who quotes | not mentioned | exists |
+| «مصفوفة الخصومات والاعتمادات» | `/sales/discount-matrix` | `sales.pricelist:view`; he reads the matrix and the approvals of his own quotes (DECISIONS §41.2) | not mentioned | exists |
 | «الفواتير والتحصيل» | `/sales/invoices` | `finance.invoices:view`, own | P5 ✓ | exists |
+| «كشف حساب عميل» | `/finance/statement` | `finance.invoices:view`, own: his own customers' statements (DECISIONS §41.2) | not mentioned | exists |
 | «مؤشرات الأداء» | `/sales/kpi` | `sales.kpi:view`, own | P3 | change (it receives the merge) |
 | «المستهدفات» | `/sales/targets` | `sales.targets:view`, own | P7 × | remove from the menu |
 | «المهام والزيارات» | `/sales/tasks` | `sales.dashboard:view` | not mentioned | exists |
@@ -141,7 +144,7 @@ The role is `sales_rep` (`modules/sales/roles.ts`): every grant has the scope **
 | «الملاحظات الرقابية», «مهامي من الحوكمة», «إشعاراتي من الحوكمة» | `/governance/notes`, `/governance/my-tasks`, `/governance/my-notices` | every employee | P7 × | remove from the menu (Q25; EP1) |
 | «إشعاراتي من تطوير الأعمال» | `/bd/my-notices` | every employee | P7 × | remove from the menu (EP1) |
 
-Not shown to a representative today, and unchanged: «مصفوفة الخصومات والاعتمادات», «التقارير», «طلبات الشراء», «الطلبات المالية», «الموظفون المفوضون», «الهيكل التنظيمي».
+Not shown to a representative today, and unchanged: «التقارير», «طلبات الشراء», «الطلبات المالية», «الموظفون المفوضون», «الهيكل التنظيمي».
 
 ### 2.2 The representative's scope on the server today
 
@@ -252,13 +255,15 @@ R1 also searches the whole `ar` locale and the Sales pages for «المرحلة�
 
 | Column | Source | Mark |
 |---|---|---|
-| Service line | The service types of SAL §5 that have a target or revenue in the period; invoices with no service type in one row «غير محدد» (Q8) | new (the report), existing data |
+| Service line | The service types of SAL §5 that have a target or revenue in the period; invoices with no service type in one row «غير محدد» (Q8, approved) | new (the report), existing data |
 | Target | The one target store (DECISIONS §34 a; SAL §11): the department's cell for the service and the period, read through `revenueTarget()`. **No value is shipped**: a cell the owner hasn't entered shows «—» | exists (store), new (report) |
-| Actual revenue | Finance's issued invoices by `serviceType`, the amount before VAT, by issue date in the period — the definition the dashboard already uses (DECISIONS §20), read through Finance's port. Nobody types it (golden rule 5) | exists (data), new (report) |
+| Actual revenue | Finance's revenue by `serviceType`: issued invoices less credit notes plus debit notes, the amount before VAT, by issue date in the period (DECISIONS §30 Q4) — the definition the dashboard already uses (DECISIONS §20), read through the one function of §3.16. Nobody types it (golden rule 5) | exists (data), new (report) |
 | % achieved | Computed: actual ÷ target; «—» when there is no target | new |
 | «موقع الشاهد» | Automatic: the link to the list of invoices behind the number (the report's own drill-down), and in Excel the filter that reproduces it. A typed reference beside it is Q9 | new |
 | «ملاحظات» | Typed by the Sales manager per row and period; each save is a new version with its author and time (append-only), so the note the executive read is never rewritten | new |
 | Total block | The sum of the rows' actuals; the department's total target when entered, otherwise the sum of the rows' targets (Q7) | new |
+
+**The rows (Q8, approved by the owner 2026-12-15).** The template's one line with no service type here is «البصمة الكربونية», and the reviewer says it is a project cancelled for now (§5, her ninth reply). The report has no such row and no service type is added for it. The rows are the SAL §5 types with a target or revenue in the period, plus «غير محدد»; «تأجير حاويات» and «رجيع أصول», which the template does not list, appear when they have a target or revenue.
 
 **Periods.** «شهر» (the current one), «شهر محدد» (any month), «ربع» and «سنة». A quarter or a year is the sum of its months for both the target and the actual — the targets stay monthly as SAL §11 asks; no quarterly or yearly target is added. What a quarter and a year are (calendar or fiscal) is Q5; a period in which only some months have a target is Q7.
 
@@ -273,7 +278,7 @@ R1 also searches the whole `ar` locale and the Sales pages for «المرحلة�
 > **ما تتحقق منه المراجِعة:**
 >
 > 1. sultan ← «التقارير» ← «تقرير أداء القسم» ← شهر: الأعمدة الستة بهذا الترتيب، وسطر لكل خدمة، ثم الإجمالي.
-> 2. اضغطي «موقع الشاهد» في سطر: تفتح قائمة الفواتير الصادرة لتلك الخدمة في الفترة، ومجموعها قبل الضريبة يساوي «الإيراد الفعلي» في السطر.
+> 2. اضغطي «موقع الشاهد» في سطر: تفتح قائمة الفواتير الصادرة لتلك الخدمة في الفترة ومعها إشعاراتها الدائنة والمدينة، وصافيها قبل الضريبة يساوي «الإيراد الفعلي» في السطر.
 > 3. خدمة ليس لها مستهدف مُدخل: «المستهدف» و«نسبة الإنجاز» يعرضان «—»، لا صفراً.
 > 4. لا توجد خانة تكتبين فيها الإيراد أو المستهدف داخل التقرير. الذي يُكتب «ملاحظات» فقط، وبعد الحفظ يبقى ظاهراً باسمك ووقته.
 > 5. بحساب reem لا يظهر التقرير (كما لا يظهر لها «التقارير» اليوم)، وبحساب abdullah يُقرأ ويُصدَّر.
@@ -299,10 +304,45 @@ R1 also searches the whole `ar` locale and the Sales pages for «المرحلة�
 **What the plan recommends** (the conflict and its reasons are C1 in §4):
 
 1. **A tab «العقود والمستندات» on the customer file**: the customer's contracts with their state, period and days left; quotes; requests and orders; invoices with the collection state, read-only from Finance. Every row opens its own page; nothing is copied. The customers list gains the column and the filter «حالة العقد» (Q13).
-2. **«عرض سعر» on the customer file**: the existing builder opens with the customer already chosen and the price list in front of the user. No line and no price is typed — which is how the plan reads «لا يوجد خانات بناء» (Q16). Then, as today: «احتساب», approval when the matrix asks for it, «طباعة / حفظ PDF», «إرسال للعميل».
-3. **«طلب فوترة» on the customer file, one press**: it lists the customer's orders and contracts that are ready and sends the same request the order page sends today. When nothing is ready, it opens the price list (Q17): the user picks items and quantities, the quote and the customer's acceptance are recorded in one step, and the request goes to Finance. FIN §7 stays true: the invoice comes from an approved order, with nothing re-typed.
+2. **«عرض سعر» on the customer file** (Q16, answered by the reviewer: (a)): the existing builder opens with the customer already chosen and the price list in front of the user. No line and no price is typed — which is what «لا يوجد خانات بناء» meant. Then, as today: «احتساب», approval when the matrix asks for it, «طباعة / حفظ PDF», «إرسال للعميل». The form and the document follow the previous program's order (below).
+3. **«طلب فوترة» on the customer file, one press**: it lists the customer's orders and contracts that are ready and sends the same request the order page sends today. When nothing is ready, it opens the price list (Q17): the user picks items and quantities, the quote and the customer's acceptance are recorded in one step, and the request goes to Finance. Its lines and totals are in the quote's order. FIN §7 stays true: the invoice comes from an approved order, with nothing re-typed.
 4. **After Finance has issued the invoice**, the customer's Sales owner and the Sales manager can print it, download the program's PDF and send it to the customer; each send is written in the invoice's own send log, where Finance sees it (Q18).
-5. **The previous program.** The owner sends a screenshot of the invoice screen of «البرنامج السابق» and names the program, so the quick quote and the billing request follow its order of fields (Q14).
+5. **The previous program** is «ERB القديم» in the reviewer's words — most likely the ERPNext of DECISIONS §36, from which nothing is migrated. Its «عرض سعر» document gives the order of the quote form, the quote's document and the billing request (Q14, approved; below).
+6. **The request shows its route** — the reviewer's addition to Q16 (below).
+
+**The route of the request (the reviewer's addition to Q16).** Her words are in §5: from the customer file she issues a quote or an invoice, the request says whether it must pass Procurement or goes straight to Finance, and after the approval it reaches Operations when a visit is to be scheduled. Read with Q15 and Q17, both approved: «فاتورة» there is «طلب فوترة» to Finance, and Finance issues. The route she describes is SAL §6.1's, which the sales request already walks with one number (DECISIONS §28 Q1; golden rule 6):
+
+| What she asks | Today | Mark |
+|---|---|---|
+| A quote or a billing request from the customer file | Each has its own page; neither starts from the file | new: the two doors of items 2 and 3 |
+| The request says whether it needs Procurement, and whether there is a visit | The sales request stores three answers — `needsProcurement` (true by default for a container sale), `needsFinanceApproval`, and `needsOperations` (true by default for every type except «رجيع أصول») — but **the form neither asks nor shows them**, and no transition reads them | change: the form asks «يحتاج توريداً من المشتريات؟» and «يحتاج زيارة من التشغيل؟», and the request's page shows the answers |
+| Procurement first when it needs supply | «رفع طلب إلى المشتريات» moves the same record to Procurement, then «تحويل إلى المالية للاعتماد», then Procurement's execution states (SAL §6.1, stages two to four) | exists |
+| Otherwise straight to Finance | A sorting or a cleaning contract: «تحويل إلى المالية» from «التعاقد». A container sale with no supply has no Finance approval stage; Finance receives the billing request of its order | exists for the contracts; for the container sale see C18 and Q47 |
+| After the approval, Operations when there is a visit | «إحالة إلى التشغيل», pressed by hand; automatic by Q28 (§3.9) | change (R4) |
+| The route is shown | The request's page shows «سجل المراحل»: what has already happened. Nothing shows what comes next | new: a strip «مسار الطلب» on the request's page and beside the request in the customer file's «العقود والمستندات» — the stages this request will pass, in order, with the current one marked |
+
+The strip is computed when the page is read, from the type's workflow in `modules/sales/workflows.ts` and the request's two answers. It stores nothing and adds no state, no number and no second record. The door on the customer file opens the service's own request form (`/sales/requests/new/:type`) with the customer chosen; a sale of price-list items with no supply and no visit is the direct sale of Q17, whose only stop is Finance. A quote keeps its link to its request (`requestId`), as today. To verify in the slice: that each of the seven types' workflows yields its strip without a table of routes written by hand.
+
+**The layout of the quote (Q14, approved by the owner 2026-12-15).** The owner described the previous program's «عرض سعر» document; the image is not in this repository, and no name or number of it is written here. The quote form, the quote's document and the billing request of R3 follow its order:
+
+| Part | The previous program's order | Here | Today |
+|---|---|---|---|
+| 1. The head | «عرض سعر» with «Quotation» under it; then the seller — name, address (district, city, region, postal code, country), mobile, «الرقم الضريبي»; the logo on the opposite side | The same order. The seller is the cooperative only (below) | The organisation's name, «عرض سعر», and one line with the number, the version, the date and the validity. No logo, tax number, address or phone |
+| 2. Under a rule | On one side «تفاصيل بيانات العميل» and the customer's name; on the other «المرجع» (the quote's number), «تاريخ الإصدار», «تاريخ الانتهاء» | The same. «المرجع» is the quote's number with its version; «تاريخ الانتهاء» is the quote's `validUntil` | The customer is a salutation line |
+| 3. The lines, every heading in Arabic with the English under it | # · المنتج Products (the item's name, its code under it, a description line under that) · الكمية Qty (with the unit) · سعر الوحدة Unit Price · الخصم Discount (percent and amount) · الإجمالي قبل الضريبة Total Before VAT · الضريبة % VAT% · الضريبة VAT · الإجمالي Amount | The same order, with two differences set out below: «الخصم» is on the internal form and not on the customer's copy (C19), and the price list has no item code | البند · الوحدة · الكمية · سعر الوحدة · الإجمالي · الضريبة (15%) |
+| 4. The totals | «الإجمالي قبل الضريبة», «إجمالي الضريبة», «المجموع» | The same three, as a block | One sentence |
+| 5. The foot | «الوصف», free text | The quote's note for the customer (`notesForCustomer`), under the label «الوصف» | The note, with no label |
+| Amounts | With the riyal sign | The same | «ر.س»; that the riyal sign prints in the document's font is verified in the slice |
+
+- **One order on three surfaces.** The builder's lines and totals, the customer's document, and the lines and totals of the billing request from the customer file (the price list picked for a direct sale — Q17) are listed in this order. Nothing is typed that is not typed today: a line is an item of the price list.
+- **The seller is Eayni only** (the owner, 2026-12-15): «جمعية عيني لإعادة التدوير التعاونية», its tax number, its national address, its mobile and its logo (DECISIONS §39). Nothing of the other company or of the customer on that image is used anywhere.
+- **Where the seller's data comes from.** Finance's «البيانات الرسمية للجمعية» — the setting `finance.sellerProfile` (DECISIONS §30 Q10): the legal name in Arabic and English, the tax number, the CR, the national address, the phone and the email. The Finance manager types them in «إعدادات المالية» (`/finance/settings`); they are never in the code and never in the seed. **No tax number, phone or address is committed to this repository**, and tests use made-up values that match no real registration. Sales reads them through a read Finance exports (`sellerSnapshot()` is used inside Finance only today; R6 exports it) and keeps no copy: the document sent to the customer is stored as a file when it is sent, as today, and that file is the record of what the seller's data was that day.
+- **The logo** is the lockup of DECISIONS §39, already committed with the web app; it is the cooperative's public mark, not account data. The seller profile's schema has a logo field (`logoAttachmentId`) that no screen uploads yet, and §39 says the invoice's logo comes from that profile: R6 adds the upload, and a document prints the uploaded logo when there is one and the committed lockup otherwise. To verify in the slice: how the server-rendered document carries the image.
+- **When the seller profile is empty or incomplete** — it is empty on every stage until the Finance manager fills it. The document prints the name from the setting «اسم الجهة» (`general.organizationNameAr`, as the quote does today) and the logo, and **leaves out the line of each missing field: no placeholder, no sample value, nothing from another company.** Whoever prepares the quote sees one notice above it, naming what is missing: «البيانات الرسمية للجمعية غير مكتملة: (الرقم الضريبي، العنوان الوطني، الجوال) — يُدخلها مدير المالية من «إعدادات المالية»». Sending is not blocked: a quotation is not a tax invoice, and a block would stop Sales on a value only Finance can type. This is provisional; the owner can ask for a block instead.
+- **«الخصم» and the customer's copy.** SAL §7.3 forbids showing the customer the internal discount. The column keeps its place on the form and on the billing request, which are internal; the customer's document shows the net unit price and has no discount column (C19, Q48).
+- **Prices before VAT.** On the previous program's document the unit prices had been typed VAT-inclusive (an inclusive 115 prints there as 100 before VAT). Here the price list holds prices before VAT and the VAT is added on each line (`computeLines`). The rule is not changed: «سعر الوحدة» is before VAT, and a price copied from an old document is entered without its VAT.
+- **Two things the previous layout has and this system does not.** The price list has no item code (`PriceItem` has a name, a kind, a category and a unit): the document prints the item's name and the line's description and no code line, until the owner asks for codes on the price list — a new field the Sales manager would maintain. And a line stores one text (`descriptionAr`, the item's name unless the user changed it): R3 keeps the item's name on new lines, so the name and the description print as two lines; older quotes print their one text.
+- The tax rate is read from each line (`vatRateBp`), not written into the heading as today's «الضريبة (15%)».
 
 Two things this plan cannot give yet, said plainly: a **PDF file** of a quote — the platform has no PDF function yet, so «تنزيل PDF» is the browser's «حفظ كـ PDF» from the print page (Q19); and **mail sent by the system itself** — the Microsoft 365 link is not connected (DECISIONS §36), so «إرسال» prepares a draft the user sends from their own mailbox and then confirms «أُرسلت خارج النظام» (Q20). Staging sends no mail at all.
 
@@ -320,33 +360,35 @@ Two things this plan cannot give yet, said plainly: a **PDF file** of a quote �
 > 4. عميل ليس له عقد: خانة «حالة العقد» تعرض «—»، لا حالة مخترعة.
 > 5. reem لا تفتح ملف عميل يملكه majed، كما اليوم.
 
-> **S5 — «عرض سعر» من ملف العميل** · the existing builder, opened from `/sales/customers/:id` · slice R3 · open: Q16, Q19, Q20
+> **S5 — «عرض سعر» من ملف العميل، ومستند العرض** · the existing builder, opened from `/sales/customers/:id`; the document `GET /sales/quotes/:id/document` · slice R3 (the seller's read and the logo upload: R6) · open: Q14, Q16, Q19, Q20, Q48
 >
-> **قبل:** عرض السعر يُنشأ من «عروض الأسعار» ← «عرض سعر جديد» فقط، ثم يُختار العميل.
+> **قبل:** عرض السعر يُنشأ من «عروض الأسعار» ← «عرض سعر جديد» فقط، ثم يُختار العميل. مستند العرض فيه اسم الجمعية وجدول بالأعمدة «البند، الوحدة، الكمية، سعر الوحدة، الإجمالي، الضريبة (15%)»، بلا شعار ولا رقم ضريبي ولا عنوان.
 >
-> **بعد:** زر «عرض سعر» في ملف العميل يفتح قائمة الأسعار مباشرةً والعميل محدد. تختارين البنود والكميات فقط، ثم «احتساب»، ثم «طباعة / حفظ PDF» و«إرسال للعميل».
+> **بعد:** زر «عرض سعر» في ملف العميل يفتح قائمة الأسعار مباشرةً والعميل محدد. تختارين البنود والكميات فقط، ثم «احتساب»، ثم «طباعة / حفظ PDF» و«إرسال للعميل». المستند بترتيب البرنامج السابق: «عرض سعر / Quotation» وبيانات الجمعية وشعارها، ثم «تفاصيل بيانات العميل» و«المرجع» و«تاريخ الإصدار» و«تاريخ الانتهاء»، ثم جدول البنود بالعربية والإنجليزية، ثم المجاميع الثلاثة، ثم «الوصف».
 >
 > **ما تتحقق منه المراجِعة:**
 >
 > 1. reem ← ملف عميل ← «عرض سعر»: العميل محدد مسبقاً، والبنود تُختار من قائمة الأسعار؛ لا توجد خانة لكتابة بند أو سعر.
-> 2. أضيفي «كرتون» ×10 ثم «احتساب»: الإجمالي والضريبة يظهران قبل الحفظ.
+> 2. أضيفي «كرتون» ×10 ثم «احتساب»: الأعمدة بالترتيب «#، المنتج، الكمية، سعر الوحدة، الخصم، الإجمالي قبل الضريبة، الضريبة %، الضريبة، الإجمالي»، وتحتها «الإجمالي قبل الضريبة»، «إجمالي الضريبة»، «المجموع».
 > 3. أضيفي خصماً: يظهر «الاعتماد المطلوب» كما في «عروض الأسعار» اليوم، ولا يُرسل العرض قبل الاعتماد.
-> 4. «طباعة / حفظ PDF»: يظهر للعميل السعر الصافي النهائي فقط، بلا خصم داخلي ولا سعر سابق.
+> 4. «طباعة / حفظ PDF»: في نسخة العميل «سعر الوحدة» هو السعر الصافي، ولا يوجد عمود «الخصم» ولا سعر سابق. في الرأس اسم الجمعية وشعارها؛ وإذا لم تُدخل المالية «البيانات الرسمية للجمعية» بعد، يظهر لكِ تنبيه بذلك فوق المستند، ولا يُطبع مكانها أي نص بديل.
 > 5. العرض نفسه يظهر برقمه في تبويب «العقود والمستندات» وفي «عروض الأسعار»: سجل واحد، لا نسختان.
 
-> **S6 — «طلب فوترة» من ملف العميل، ثم الفاتورة بعد صدورها** · `/sales/customers/:id`, Finance's invoice page · slices R3 (the request) and R6 (print, download, send) · open: Q14, Q15, Q17, Q18
+
+> **S6 — «طلب فوترة» من ملف العميل ومسار الطلب، ثم الفاتورة بعد صدورها** · `/sales/customers/:id`, `/sales/requests/:id`, Finance's invoice page · slices R3 (the request and the route) and R6 (print, download, send) · open: Q14–Q18, Q47
 >
-> **قبل:** «طلب فوترة» موجود في صفحة أمر البيع وصفحة العقد فقط. الفاتورة تصدرها المالية. المبيعات تفتح الفاتورة الصادرة وتطبع «نسخة داخلية»، ولا تستطيع إرسالها للعميل.
+> **قبل:** «طلب فوترة» موجود في صفحة أمر البيع وصفحة العقد فقط. صفحة الطلب البيعي تعرض «سجل المراحل» لما مضى، ولا تبيّن إلى أين يذهب الطلب بعدها. الفاتورة تصدرها المالية. المبيعات تفتح الفاتورة الصادرة وتطبع «نسخة داخلية»، ولا تستطيع إرسالها للعميل.
 >
-> **بعد:** «طلب فوترة» بضغطة من ملف العميل، وتظهر قائمة الأسعار إن لم يكن هناك أمر جاهز. الإصدار يبقى للمالية. بعد الإصدار يظهر لصاحب العميل ولمدير المبيعات: «طباعة»، «تنزيل PDF»، «إرسال للعميل».
+> **بعد:** «طلب فوترة» بضغطة من ملف العميل، وتظهر قائمة الأسعار إن لم يكن هناك أمر جاهز، ببنود ومجاميع بترتيب عرض السعر. نموذج الطلب يسأل: «يحتاج توريداً من المشتريات؟» و«يحتاج زيارة من التشغيل؟»، وصفحته تعرض «مسار الطلب»: المشتريات أولاً ثم المالية إن كان هناك توريد، وإلا المالية مباشرة، ثم التشغيل إن كانت هناك زيارة — بالرقم نفسه. الإصدار يبقى للمالية. بعد الإصدار يظهر لصاحب العميل ولمدير المبيعات: «طباعة»، «تنزيل PDF»، «إرسال للعميل».
 >
 > **ما تتحقق منه المراجِعة:**
 >
 > 1. reem ← ملف عميل له أمر بيع معتمد ← «طلب فوترة»: تظهر رسالة التأكيد، وبحساب shahad (المالية) يظهر الأمر في «جاهز للفوترة» مع إشعار «طلب فوترة من المبيعات».
-> 2. في شاشات المبيعات لا يوجد زر «إصدار فاتورة» ولا خانة لكتابة مبلغ الفاتورة.
-> 3. بعد أن تصدر shahad الفاتورة وترفق ملفها: تفتحها reem من ملف العميل فتجد «طباعة» و«تنزيل PDF» و«إرسال للعميل».
-> 4. reem ← «إرسال للعميل»: يُسجَّل الإرسال بتاريخه وعنوانه في سجل الفاتورة، وتراه shahad في الصفحة نفسها.
+> 2. طلب يحتاج توريداً: «مسار الطلب» يعرض «المشتريات ← المالية ← المشتريات ← التشغيل»، ويظهر الطلب بحساب nasser (المشتريات) بالرقم نفسه. طلب بلا توريد ولا زيارة: المسار «المالية» فقط، ولا يظهر في وارد المشتريات ولا التشغيل.
+> 3. في شاشات المبيعات لا يوجد زر «إصدار فاتورة» ولا خانة لكتابة مبلغ الفاتورة.
+> 4. بعد أن تصدر shahad الفاتورة وترفق ملفها: تفتحها reem من ملف العميل فتجد «طباعة» و«تنزيل PDF» و«إرسال للعميل»؛ والإرسال يُسجَّل بتاريخه وعنوانه في سجل الفاتورة، وتراه shahad في الصفحة نفسها.
 > 5. majed (ليس صاحب العميل) لا يفتح الفاتورة ولا يرسلها.
+
 
 ### 3.6 N4 — the items that are fine
 
@@ -370,7 +412,7 @@ The entries the notes do not mention — «الطلبات البيعية», «ع
 | The rule | new | none | A setting per department listing the types it may request; **empty means all six, as today**, so no other department changes |
 | The record and the route | exists | `PRQ-…`, Procurement's stages, quotes, comparison, Finance, receipt | Unchanged (PRC §2–§6) |
 
-The reading of «طلب للتعاون مع موردين فقط» — Sales asks Procurement to bring in a supplier for a service Sales sells, and no longer asks for general purchases through this door — is Q22. How Sales then asks for an ordinary purchase was Q23; with the owner's answer («خدمات» only) it is the open Q44. The module is Procurement's: the slice is built in `erp-1-procurement` (§8, R7).
+The reading of «طلب للتعاون مع موردين فقط» — Sales asks Procurement to bring in a supplier for a service Sales sells, and no longer asks for general purchases through this door — is Q22. How Sales then asks for an ordinary purchase was Q23; the owner's answer («خدمات» only) opened Q44, which he answered (a): Sales raises nothing else through Procurement, and a device is asked from IT by a portal ticket, as every employee does today. The module is Procurement's: the slice is built in `erp-1-procurement` (§8, R7).
 
 > **S7 — «طلب تعاون مع موردين»** · `/purchase-requests` as the Sales manager sees it · slices R7 (the form and the rule) and R8 (the menu label) · open: Q22–Q24
 >
@@ -388,7 +430,21 @@ The reading of «طلب للتعاون مع موردين فقط» — Sales asks
 
 ### 3.8 N6, N7, N8 — the menu: Governance and BD, «المفوضون», «الهيكل» (screen S8)
 
-**N6 — Governance and BD.** DECISIONS §40 Q27 already decides this for every department, and EP1 builds it: Governance's tasks reach «مهامي» through their work source (DECISIONS §34 Q9; `gov_tasks` and `gov_actions` are registered in `modules/governance/index.ts`), Governance's and BD's notices to me show in the home page's «الإشعارات» as «إشعارات رسمية» with their read state, and the groups' own entries stay for the groups' members. BD's tasks are platform tasks and are in «مهامي» already (DECISIONS §35). **This plan adds nothing to build for those three entries.** Two points are open, both in Q25: that «التطوير» in the note means «تطوير الأعمال»; and the entry «الملاحظات الرقابية» (`/governance/notes`), which today shows to every employee and which Q27 does not name.
+**N6 — Governance and BD.** DECISIONS §40 Q27 already decides this for every department, and EP1 builds it: Governance's tasks reach «مهامي» through their work source (DECISIONS §34 Q9; `gov_tasks` and `gov_actions` are registered in `modules/governance/index.ts`), Governance's and BD's notices to me show in the home page's «الإشعارات» as «إشعارات رسمية» with their read state, and the groups' own entries stay for the groups' members. BD's tasks are platform tasks and are in «مهامي» already (DECISIONS §35). **This plan adds nothing to build for those three entries.** The two points that were open are answered: «التطوير» is «تطوير الأعمال», and «الملاحظات الرقابية» (`/governance/notes`), which today shows to every employee and which Q27 does not name, is hidden outside Governance for every department (Q25, approved).
+
+**The reviewer's answer to Q42 (2026-12-15), and what it meets.** «الملاحظات الرقابية» and «مهامي من الحوكمة» are not menu entries; they appear to the department's manager only, as notifications; and the manager presses «مقروء» — he has seen it — which counts as his signature.
+
+| Her answer | Q25 and DECISIONS §40 Q27 | DECISIONS §34 and the code | Result |
+|---|---|---|---|
+| Not menu entries | The notes entry is hidden outside Governance (Q25); no personal Governance entry, tasks in «مهامي» (§40 Q27) | — | Agrees. The menu part of R8 no longer waits for Q42 |
+| A note reaches the department's manager only | A note reaches the department's manager as a notification (Q25) | `registerNote` notifies the managers of the note's department (`gov.note.registered`); outside Governance a note is read by those managers and by the employee an action names (`notes.service.ts`) | Agrees for the note. A corrective action names a responsible employee, who may be a representative, is told and must reply (§34 Q14) — Q46 |
+| A task reaches the department's manager only | The task is in the responsible employee's «مهامي» (§40 Q27) | A task `GTK-…` names one or more responsible employees of the chosen department (§34 Q3, Q4). Only they, Governance and the executive read it: **the department's manager is not told of, and cannot open, a task given to his employee** (`tasks.service.ts`) | **Differs.** Today the manager is exactly the one who is not told — Q46 |
+| As notifications, not sections | «مهامي» lists the task until it is answered | A task is answered with a text and at least one proof file, and Governance approves or returns it (§34 Q6, Q7); an action is answered with a reply | A notification alone cannot carry the reply — Q45 |
+| «مقروء» counts as a signature | Notices show their read state (§40 Q27) | Read state is the notification's `readAt`: opening the notice marks it, and «تحديد الكل كمقروء» counts as read (§34 Q11) | **New.** An explicit acknowledgment, written once with the name and the time in an append-only log that Governance reads. Opening a page, or «تحديد الكل كمقروء», signs nothing |
+
+**Taken as settled** (the owner, 2026-12-15): neither entry is in the menu; a note or a task addressed to a department reaches its manager as a notification; the button «مقروء — تم الاطلاع» on the note and on the task records who pressed it and when, append-only, and Governance sees «اطّلع (الاسم) في (التاريخ والوقت)». It cannot be undone and is not the notification's read mark.
+
+**Asked before any of it is built** (§5): whether the reply and its proof are still required after «مقروء» (Q45), and who receives — the manager beside the named employee or instead of him — and for which departments (Q46). The acknowledgment is Governance's: it is built in `modules/governance` and `pages/governance` on a Governance branch (R13, §8), and nothing of it is written in Sales' folders. `docs/EP_REDESIGN_PLAN.md` is not edited from this branch; if the answer to Q46 changes who gets a task, the rule of DECISIONS §40 Q27 gets its dated note from the EP branch.
 
 **N7 — «المفوضون».** The entry is «الموظفون المفوضون» (`/financial-requests/delegates`), in the Finance group, shown to a department manager. It is where a department manager names the «الموظف المفوض» of FIN §12 — the employee who prepares drafts, uploads documents and answers completion requests while only the manager sends (DECISIONS §29 Q5); the same delegates prepare purchase-request drafts (DECISIONS §31 Q2). The plan recommends taking the entry out of the menu and keeping the role where the spec needs it: the page stays, reached from a link inside «الطلبات المالية». What «عن طريق الايميل» means is not clear and is asked, not guessed (Q26).
 
@@ -397,25 +453,26 @@ The reading of «طلب للتعاون مع موردين فقط» — Sales asks
 | Menu entry | Mark | After | Built by |
 |---|---|---|---|
 | «مهامي من الحوكمة», «إشعاراتي من الحوكمة», «إشعاراتي من تطوير الأعمال» | change | As DECISIONS §40 Q27: tasks in «مهامي», notices in «الإشعارات»; the entries only for the groups' members | EP1 (`hr-ep1`), not this plan |
-| «الملاحظات الرقابية» for someone outside Governance | remove from the menu (Q25) | A note addressed to my department reaches its manager as a notification, and its corrective actions are in «مهامي» already. The page stays reachable by the notification's link | R8 |
+| «الملاحظات الرقابية» for someone outside Governance | remove from the menu (Q25, Q42) | A note addressed to my department reaches its manager as a notification, with «مقروء — تم الاطلاع» on its page (R13). The page stays reachable by the notification's link | R8 (the menu), R13 (the acknowledgment, Governance's) |
 | «الموظفون المفوضون» | remove from the menu (Q26) | A link «المفوضون عن القسم» inside «الطلبات المالية»; the delegates already named stay | R6 (the link), R8 (the menu) |
 | «الهيكل التنظيمي» | remove from the menu (Q27) | Hidden for the people Q27 names; the route, the API and every org record stay | R8 |
 
-To verify in R8, not assumed here: that a Governance note addressed to a department does notify that department's manager. If it does not, the notification is added in Governance's module, on a Governance branch.
+Read in the code, no longer "to verify": a Governance note addressed to a department notifies that department's managers (`gov.note.registered` in `registerNote`, `modules/governance/notes.service.ts`), with a link to the note's page.
 
-> **S8 — القائمة الجانبية لمدير المبيعات** · the menu · slice R8, after EP1 · open: Q25–Q27
+> **S8 — القائمة الجانبية لمدير المبيعات، و«مقروء» على ملاحظات الحوكمة** · the menu; `/governance/notes/:id` · slices R8 (the menu, after EP1) and R13 (the acknowledgment, Governance's) · open: Q25–Q27, Q42, Q45, Q46
 >
-> **قبل:** يرى مدير المبيعات في قائمته: «الموظفون المفوضون»، «الهيكل التنظيمي»، «الملاحظات الرقابية»، «مهامي من الحوكمة»، «إشعاراتي من الحوكمة»، «إشعاراتي من تطوير الأعمال».
+> **قبل:** يرى مدير المبيعات في قائمته: «الموظفون المفوضون»، «الهيكل التنظيمي»، «الملاحظات الرقابية»، «مهامي من الحوكمة»، «إشعاراتي من الحوكمة»، «إشعاراتي من تطوير الأعمال». الملاحظة الرقابية تُعدّ مقروءة بمجرد فتح إشعارها، ولا يُسجَّل اطلاع صريح.
 >
-> **بعد:** لا يظهر أي من هذه البنود في قائمته. مهام الحوكمة وتطوير الأعمال في «مهامي»، وإشعاراتهما في «الإشعارات» باسم «إشعارات رسمية». التفويض من داخل «الطلبات المالية». بيانات الهيكل باقية ولا تُحذف.
+> **بعد:** لا يظهر أي من هذه البنود في قائمته. ملاحظات الحوكمة ومهامها تصله إشعاراً، وفي صفحة الملاحظة زر «مقروء — تم الاطلاع» يُسجَّل باسمه ووقته ويُعدّ توقيعاً. إشعارات تطوير الأعمال في «الإشعارات» باسم «إشعارات رسمية». التفويض من داخل «الطلبات المالية». بيانات الهيكل باقية ولا تُحذف.
 >
 > **ما تتحقق منه المراجِعة:**
 >
 > 1. sultan: البنود الستة غير موجودة في القائمة.
-> 2. bassam (الحوكمة) يسند مهمة إلى قسم المبيعات: يجدها sultan في «مهامي» ويصله إشعار، دون صفحة باسم الحوكمة في قائمته.
+> 2. bassam (الحوكمة) يسجّل ملاحظة رقابية على قسم المبيعات: يصل sultan إشعار بها دون صفحة باسم الحوكمة في قائمته. يفتحها ويضغط «مقروء — تم الاطلاع»: يظهر لـbassam اسم sultan ووقت اطلاعه، ولا يمكن التراجع عنه. فتح الصفحة وحده لا يسجّل اطلاعاً.
 > 3. nawaf (تطوير الأعمال) يرسل إشعاراً إلى المبيعات: يظهر لـsultan في «الإشعارات» باسم «إشعار رسمي»، ويصير مقروءاً بعد فتحه.
 > 4. sultan ← «لوحة تحكم الفريق»: reem و majed ما زالا في فريقه، وطلب إجازة ترفعه reem يصل إليه للموافقة.
 > 5. sultan ← «الطلبات المالية» ← «المفوضون عن القسم»: المفوّض المسجَّل سابقاً ما زال موجوداً.
+
 
 ### 3.9 N9 — container sale to Operations (screen S9)
 
@@ -433,7 +490,7 @@ To verify in R8, not assumed here: that a Governance note addressed to a departm
 | The note | Today | Mark | What is missing |
 |---|---|---|---|
 | Operations is notified | Yes, once the request is handed over: the notification `sales.request.to_operations` to the Operations desk and the outbox event `sales.request.sent_to_operations` (`notifyAfterTransition` in `requests.service.ts`). On «تم بنجاح» a second notice goes to Operations (SAL §6.2) | exists | — |
-| …after the service, the follow-up and the purchase | The hand-over is a **button**, «إحالة إلى التشغيل», pressed by the request's owner, the Sales manager or Procurement, from «تم الإنجاز» or from «تمت موافقة العميل». Nothing moves or reminds by itself | change | (1) An automatic hand-over at the agreed moment (Q28) |
+| …after the service, the follow-up and the purchase | The hand-over is a **button**, «إحالة إلى التشغيل», pressed by the request's owner, the Sales manager or Procurement, from «تم الإنجاز» or from «تمت موافقة العميل». Nothing moves or reminds by itself | change | (1) An automatic hand-over once Procurement has received the containers (Q28, answered: (a)) |
 | Operations receives the request | Yes: it appears in Operations' intake over the source record (`/ops/requests`, `salesOpsPort`), with no second number | exists | — |
 | …and contacts the customer | Operations' row is built by `modules/sales/opsPort.ts`: the customer's name and file, and a contact only from `details.contactPersonName`, `contactPhone` or `mobile`. **The container-sale form has none of these fields**, so Operations gets no name and no number to call. No step records that the customer was contacted | new | (2) The contact on the request; (3) a logged «تم التواصل مع العميل» step |
 | …to set the visit time | «جدولة الزيارة» needs one date, `scheduledVisitAt`; Operations has 3 business days to reach «مجدول» (SAL §6.1; DECISIONS §28 Q10, provisional) | exists | — |
@@ -443,7 +500,8 @@ To verify in R8, not assumed here: that a Governance note addressed to a departm
 
 **What the plan recommends.**
 
-- **On the sales request (Sales, R4):** two additions to the container-sale form — «عدد الزيارات» and «جهة الاتصال في الموقع», chosen from the customer's contacts in the customer file (SAL §4.1; no second copy of a phone number). The port passes both to Operations. The hand-over to Operations happens by itself at the moment Q28 settles; the button stays for a re-send after a rejection.
+- **On the sales request (Sales, R4):** two additions to the container-sale form — «عدد الزيارات» and «جهة الاتصال في الموقع», chosen from the customer's contacts in the customer file (SAL §4.1; no second copy of a phone number). The port passes both to Operations.
+- **The moment of the hand-over (Q28, answered by the reviewer: (a) — «عند انتهاء المشتريات من استلام الحاويات»).** The request goes to Operations by itself when Procurement records the full receipt of the containers. That receipt already moves the sales request to «تم الإنجاز»: Procurement's «تم الاستلام» fires the request's `execution_done` with the receipt form and the delivery day (`modules/sales/prcPort.ts`), so the hand-over is one automatic transition after it. A partial receipt leaves the request at «قيد المعالجة» and hands nothing over. When the request needs no purchase (`needsProcurement` is no), the hand-over is at «تمت موافقة العميل». The button stays for a re-send after Operations rejects.
 - **In Operations (Operations, R5):** the request shows the contact and the count; a logged entry «تم التواصل مع العميل» (who, when, the outcome) before or with the first date; visits are scheduled up to the count, and both departments see «جُدول 1 من 4». Operations cannot change the count; Sales cannot change a visit's date. A change to the count after the hand-over goes back through the existing "change after the record left Sales" transition, with its reason.
 - **No new state and no second record.** The request keeps its number, its states and its log (golden rule 6; DECISIONS §28 Q1).
 
@@ -451,12 +509,12 @@ To verify in R8, not assumed here: that a Governance note addressed to a departm
 >
 > **قبل:** نموذج «بيع حاويات» ليس فيه «عدد الزيارات» ولا جهة اتصال. الإحالة إلى التشغيل بزر يدوي. يصل التشغيل إشعار ويجدول موعداً واحداً، ولا يرى رقماً يتواصل به ولا عدد الزيارات، ولا يسجل أنه تواصل مع العميل.
 >
-> **بعد:** المبيعات تحدد «عدد الزيارات» و«جهة الاتصال في الموقع». عند اكتمال الشرط يُحال الطلب إلى التشغيل تلقائياً مع إشعار. التشغيل يرى العميل ورقم التواصل وعدد الزيارات، يسجل «تم التواصل مع العميل»، ثم يجدول الزيارات حتى العدد المحدد. الطرفان يريان «جُدول 1 من 4».
+> **بعد:** المبيعات تحدد «عدد الزيارات» و«جهة الاتصال في الموقع». عند تسجيل المشتريات استلام الحاويات كاملة يُحال الطلب إلى التشغيل تلقائياً مع إشعار (وعند «تمت موافقة العميل» إن لم يكن هناك شراء). التشغيل يرى العميل ورقم التواصل وعدد الزيارات، يسجل «تم التواصل مع العميل»، ثم يجدول الزيارات حتى العدد المحدد. الطرفان يريان «جُدول 1 من 4».
 >
 > **ما تتحقق منه المراجِعة:**
 >
 > 1. reem ← «الخدمات» ← «بيع حاويات»: الخانتان «عدد الزيارات» و«جهة الاتصال في الموقع» موجودتان وتُحفظان مع الطلب.
-> 2. بعد اكتمال الشرط المتفق عليه: ينتقل الطلب إلى التشغيل دون ضغط زر، ويصل khalid (مدير التشغيل) إشعار بالطلب.
+> 2. nasser (المشتريات) يسجّل استلام الحاويات كاملاً: ينتقل الطلب إلى التشغيل دون ضغط زر، ويصل khalid (مدير التشغيل) إشعار بالطلب. الاستلام الجزئي لا يحيله.
 > 3. khalid يفتح الطلب من وارد التشغيل: يظهر اسم العميل ورقم التواصل وعدد الزيارات.
 > 4. fahad يسجل «تم التواصل مع العميل» ثم يجدول الزيارة الأولى: يصل reem إشعار بالموعد، وصفحة الطلب في المبيعات تعرض «جُدول 1 من 4».
 > 5. بحساب fahad لا يمكن تعديل عدد الزيارات، وبحساب reem لا يمكن تعديل موعد زيارة.
@@ -464,6 +522,8 @@ To verify in R8, not assumed here: that a Governance note addressed to a departm
 ### 3.10 P1 — the representative sees his own data; a repeated customer names the employee (screen S10)
 
 **Reading of «البيانات التي أدخلها».** The system's rule is the responsible employee — «الموظف المسؤول», `ownerUserId` — and not the person who typed the record: SAL §15 gives the representative «متابعة العملاء المسندين إليه», and SAL §8.1 lets the manager distribute and move customers. The two rules differ in two cases: a customer the manager registered and gave to the representative (he sees it though he did not enter it), and a customer he entered that the manager moved to a colleague (he no longer sees it). The plan keeps the responsible-employee rule and asks (Q33).
+
+**The reviewer's answer (2026-12-15): (b)** — the records he typed himself. It contradicts SAL §15 and the plan's recommendation, and C17 sets out exactly what it would do. **Q33 waits for the owner, and nothing of this section is built before he answers**: not the scope test, which asserts one rule or the other, and not the sentence of a duplicate, which is shown for a match outside his scope. Both are slice R12 (§8). The rest of the representative's view (§3.11–§3.13, §3.16) works inside whatever the scope is and does not wait.
 
 **The scope today.** §2.2: enforced on the server on every Sales list, file and counter that was read. One gap was found, the Customer Service queue (§3.14).
 
@@ -477,9 +537,9 @@ To verify in R8, not assumed here: that a Governance note addressed to a departm
 
 **The sentence.** «هذه الجهة مسجّلة لدى الموظف (الاسم) — راجع مدير القسم». The answer carries the employee's display name only: no file number, no phone, no status, no contact, no link, and not which field matched. When the matching file has no Sales employee responsible for it — a file Customer Service opened, for example — the sentence stays today's (Q34).
 
-**The proof on the server (R10).** One API test walks, as representative A against representative B's records: every list (customers, leads, opportunities, requests, quotes, contracts, invoices, tasks, discussions); every file by its id; every search box with the name of B's customer; every home and dashboard link with `ownerUserId=B` put in by hand; the KPI and target endpoints with `userId=B`; the reports and the export builder. Expected each time: an empty list, "not found", A's own numbers, or 403 — never B's data. The same walk as the manager expects the department's data.
+**The proof on the server (R12, after Q33).** One API test walks, as representative A against representative B's records: every list (customers, leads, opportunities, requests, quotes, contracts, invoices, tasks, discussions); every file by its id; every search box with the name of B's customer; every home and dashboard link with `ownerUserId=B` put in by hand; the KPI and target endpoints with `userId=B`; the reports and the export builder. Expected each time: an empty list, "not found", A's own numbers, or 403 — never B's data. The same walk as the manager expects the department's data. The test is written for the rule the owner approves.
 
-> **S10 — «العملاء» للمندوب: النطاق ورسالة التكرار** · `/sales/customers`, the dialog «عميل جديد / فرصة بيعية جديدة» · slice R10 · open: Q33, Q34
+> **S10 — «العملاء» للمندوب: النطاق ورسالة التكرار** · `/sales/customers`, the dialog «عميل جديد / فرصة بيعية جديدة» · slice R12 · **waits for the owner: Q33** · open: Q33, Q34
 >
 > **قبل:** المندوب يرى العملاء الذين هو الموظف المسؤول عنهم فقط. وإذا أدخل جهة مسجلة لدى زميله تظهر: «هذه الجهة مسجلة لدى موظف آخر — راجع مدير القسم»، بلا اسم.
 >
@@ -503,14 +563,14 @@ To verify in R8, not assumed here: that a Governance note addressed to a departm
 | The card «إجمالي الإيرادات» on the dashboard, and the same cell on the «مؤشرات الأداء» board | His own invoiced sales (the figure is computed with him as owner), under a label that says "total" | change: the label |
 | «مؤشرات الأداء»: the revenue KPI against his target | His own | exists |
 | «الفواتير والتحصيل», and the collection cards on his dashboard | The invoices of his own customers and their amounts | exists (P5 ✓) |
-| The customer file's link to Finance's statement | Expected: his own customer's statement, by the invoice scope. Not read line by line | to prove (the test of §3.10) |
+| The customer file's link to Finance's statement, and the menu entry «كشف حساب عميل» | His own customers' statements: `finance.invoices:view` is own for a representative, and the server's scope was checked when the entry was added (DECISIONS §41.2) | exists; still walked by the test of §3.10 |
 | «التقارير», the export builder, Finance's revenue reports | Refused on the server: he holds none of the three grants | exists |
 | The department's spending, budgets, the performance report of §3.4 | Not served to him | exists |
 
 So the department's totals and its spending are **not** sent to a representative today. What the reviewer saw is a block and two labels that read as if they were. The plan fixes both sides:
 
 1. **The API** stops sending the `budget` object to a caller whose scope is own, and the page draws the block only when it is there. Nothing depends on the screen hiding it.
-2. **The labels.** For a representative no number is labelled «إجمالي» or «القسم». His own invoiced sales appear once, as «المبيعات المحققة», beside his target (Q35).
+2. **The labels.** For a representative no number is labelled «إجمالي» or «القسم» — the reviewer's reply to Q36 says the same of «مؤشرات الأداء»: «لا تظهر الإجمالي للقسم». His own invoiced sales appear once, as «المبيعات المحققة», beside his target (Q35, re-read after Q36; provisional), and it is the one figure of §3.16.
 3. **The test.** As a representative, no answer of `/sales/home`, `/sales/dashboard`, `/sales/kpi` or `/sales/targets` holds a department total or a spending figure; the reports and the export builder answer 403.
 
 The manager's dashboard keeps the block, read-only from Finance (SAL §8.3, §15 «الاطلاع على الإيرادات والتقارير»).
@@ -525,44 +585,45 @@ The manager's dashboard keeps the block, read-only from Finance (SAL §8.3, §15
 >
 > 1. reem ← «لوحة تحكم المبيعات»: لا يوجد قسم «الإيرادات والمصروفات والميزانية»، ولا كلمة «المصروفة» في الصفحة.
 > 2. لا توجد بطاقة باسم «إجمالي الإيرادات» أو «إيرادات القسم».
-> 3. اضغطي رقم «المبيعات المحققة»: تفتح فواتير عملائها هي فقط، ومجموعها قبل الضريبة يساوي الرقم.
+> 3. اضغطي رقم «المبيعات المحققة»: تفتح فواتير عملائها هي فقط ومعها إشعاراتها الدائنة والمدينة، وصافيها قبل الضريبة يساوي الرقم.
 > 4. reem لا يظهر لها «التقارير» في القائمة، وفتح رابطه مباشرةً يُرفض.
 > 5. بحساب sultan: اللوحة كاملة، وفيها القسم المالي للقراءة فقط.
 
 ### 3.12 P3 — «مؤشرات الموظف» merged into «مؤشرات الأداء» (screen S12)
 
-**Reading.** No entry is called «مؤشرات الموظف» or «مؤشراتي». A representative meets the same figures of his own in three places:
+**The reviewer's answer (2026-12-15): (c)** — the screen she means is «مؤشرات الأداء» itself, and she attached it: these indicators are the representative's only, no department total shows, and the single representative's target shows on the same page («هذه المؤشرات للمندوب فقط لا تظهر الإجمالي للقسم، مستهدف المندوب الواحد تظهر في نفس صفحة مؤشرات الاداء»). So «مؤشرات الأداء» is the representative's one place, and what is wrong on it today is what reads as a department figure.
+
+A representative meets the same figures of his own in three places today:
 
 | Place | What it shows him |
 |---|---|
+| «مؤشرات الأداء» (the page's title is «مؤشرات الأداء الرئيسية») | The five KPIs of SAL §11 with their targets — the first card is titled «إجمالي الإيرادات», though for him it is his own sales — and a board with «المستهدف الشهري», «المبيعات المحققة», «نسبة الإنجاز», «المتبقي لتحقيق المستهدف». His sales are on the page twice, once under a title that reads as the department's total |
 | «لوحة تحكم المبيعات», the group «مؤشرات الموظفين» | One row — himself: the monthly target, the achieved sales, % achieved, open tasks, scheduled visits and meetings |
-| «مؤشرات الأداء» | The five KPIs of SAL §11 with their targets, and a board with «المستهدف الشهري», «نسبة الإنجاز», «المتبقي لتحقيق المستهدف» |
-| «المستهدفات» | His target cells, each with the achieved amount and % |
-
-The plan reads «مؤشرات الموظف» as the first of these (Q36). The portal's «أدائي وتدريبي» is HR's appraisal page — a different thing, not touched.
+| «المستهدفات» | His target cells, each with the achieved amount and % — and the achieved amount there is computed another way, so it can differ from the first page (§3.16) |
 
 | Piece | Mark | Change |
 |---|---|---|
-| The group «مؤشرات الموظفين» on a representative's dashboard | remove for the representative | Not drawn, and not sent, for a caller whose scope is own. The manager keeps it: for him it compares the team (SAL §13) |
-| «مؤشرات الأداء» for the representative | change | Gains the two numbers only the removed row had — «المهام المفتوحة» and «الزيارات والاجتماعات المجدولة» — so nothing is lost. It stays his own figures only: the server forces the employee to the caller |
-| His target against his actual | exists | Stays inside «مؤشرات الأداء» (SAL §15 «متابعة المهام والمستهدفات الخاصة به»): the target, the achieved sales, %, the remainder, and the date and reason of the target's last change |
-| «المستهدفات» | remove from his menu | §3.15 |
+| «مؤشرات الأداء» for the representative | change | No card titled «إجمالي الإيرادات» is drawn for him. His sales appear once, on the board, as «المبيعات المحققة» beside «المستهدف الشهري», «نسبة الإنجاز» and «المتبقي لتحقيق المستهدف» (Q35). The page gains the date and the reason of his target's last change, and the two numbers only his dashboard row had — «المهام المفتوحة» and «الزيارات والاجتماعات المجدولة». It stays his own figures only: the server forces the employee to the caller. The other four KPIs stay as they are |
+| His target against his actual | exists | On the same page, as the reviewer asks and as SAL §15 gives him («متابعة المهام والمستهدفات الخاصة به») |
+| The group «مؤشرات الموظفين» on a representative's dashboard | remove for the representative | Not drawn, and not sent, for a caller whose scope is own: it repeats «مؤشرات الأداء». The manager keeps it — for him it compares the team (SAL §13). Both pages stay for the representative (Q37, re-read after Q36; provisional) |
+| «المستهدفات» in the representative's menu | remove from his menu | Provisional recommendation after Q36: it does not stay. His target is on «مؤشرات الأداء», and two pages for one target is how the reviewer met two different achieved amounts. The owner approved the same on Q43; the address keeps answering him (§3.15) |
+| The achieved amount | change | One figure on every page (§3.16) |
 
-Whether the representative's two pages should become one is Q37.
 
-> **S12 — «مؤشرات الأداء» للمندوب** · `/sales/kpi` · slice R10 · open: Q36, Q37
+> **S12 — «مؤشرات الأداء» للمندوب** · `/sales/kpi` · slice R10 · open: Q35–Q37, Q43
 >
-> **قبل:** أرقام المندوب نفسها في ثلاثة أماكن: سطره في «مؤشرات الموظفين» داخل «لوحة تحكم المبيعات»، وصفحة «مؤشرات الأداء»، وصفحة «المستهدفات».
+> **قبل:** في «مؤشرات الأداء» بطاقة باسم «إجمالي الإيرادات» — وهي مبيعات المندوب نفسه — وتحتها اللوحة وفيها «المبيعات المحققة»: الرقم نفسه مرتين، مرة باسم يوحي بأنه إجمالي القسم. وأرقامه تتكرر في سطر «مؤشرات الموظفين» داخل «لوحة تحكم المبيعات» وفي صفحة «المستهدفات»، و«المحقق» في «المستهدفات» يُحسب بطريقة أخرى فيختلف.
 >
-> **بعد:** مكان واحد هو «مؤشرات الأداء»: المؤشرات الخمسة، ومستهدفه الشهري والمحقق ونسبة الإنجاز والمتبقي، ومعها «المهام المفتوحة» و«الزيارات والاجتماعات المجدولة». لا توجد قائمة لاختيار موظف آخر.
+> **بعد:** «مؤشرات الأداء» هي المكان الواحد لأرقام المندوب. لا بطاقة باسم «إجمالي الإيرادات»؛ مبيعاته تظهر مرة واحدة باسم «المبيعات المحققة» بجانب «المستهدف الشهري» و«نسبة الإنجاز» و«المتبقي لتحقيق المستهدف»، ومعها تاريخ آخر تعديل للمستهدف وسببه، و«المهام المفتوحة» و«الزيارات والاجتماعات المجدولة». لا رقم للقسم ولا قائمة لاختيار موظف آخر.
 >
 > **ما تتحقق منه المراجِعة:**
 >
 > 1. reem ← «مؤشرات الأداء»: يظهر مستهدفها الشهري والمحقق ونسبة الإنجاز والمتبقي، ورقما «المهام المفتوحة» و«الزيارات والاجتماعات المجدولة».
-> 2. لا توجد قائمة لاختيار موظف، ولا يظهر أي رقم للقسم أو لـmajed.
-> 3. reem ← «لوحة تحكم المبيعات»: لا توجد مجموعة «مؤشرات الموظفين».
+> 2. لا توجد بطاقة باسم «إجمالي الإيرادات»، ولا قائمة لاختيار موظف، ولا أي رقم للقسم أو لـmajed. وفي «لوحة تحكم المبيعات» لا توجد مجموعة «مؤشرات الموظفين».
+> 3. «المبيعات المحققة» هنا هي الرقم نفسه الذي يراه sultan لـreem في «المستهدفات» للشهر نفسه (S16).
 > 4. شهر ليس لها فيه مستهدف: يظهر «—»، لا صفر.
 > 5. sultan يعدّل مستهدف reem ويكتب السبب: يصلها إشعار، والضغط عليه يفتح «مؤشرات الأداء» وفيها المستهدف الجديد وتاريخ تعديله وسببه.
+
 
 ### 3.13 P4 — filtering the customers by opportunities, leads and status (screen S13)
 
@@ -572,8 +633,15 @@ Whether the representative's two pages should become one is Q37.
 |---|---|---|---|
 | «حالة العميل» | exists | A select with the five statuses | none |
 | «الفرص البيعية» | new | none | «له فرصة مفتوحة», and the opportunity's stage (the eight of SAL §4.2), read from the opportunities themselves |
-| «العملاء المحتملون» | Q38 | «محالون من خدمة العملاء» shows the customers that came from a Customer Service lead | Kept and named so it reads as the leads filter; what else the reviewer means is Q38 |
+| «العملاء المحتملون» | change (Q38: (a), provisional) | «محالون من خدمة العملاء» shows the customers that came from a Customer Service lead | The filter is named «العملاء المحتملون» and selects the customers that were registered from a lead. The page «العملاء المحتملون» stays for the leads not yet registered |
 | «متبقي التفاصيل الداخلية» | exists | The other columns, filters and the file's tabs | Unchanged: nothing is removed from the list or the file |
+
+**The reviewer's answer (2026-12-15):** «جمعها في صفحة واحدة», followed by the note's own sentence again. The owner reads it: the one page is «العملاء», with the three filters.
+
+- **The plan's reading of «مع مراعاة الاحتفاظ بمتبقي التفاصيل الداخلية»:** the three filters are added and nothing is taken away. The list keeps its other columns and filters; the file keeps its tabs; «الفرص البيعية» and «العملاء المحتملون» stay as pages, each with what only it holds — the stages board, the expected value and the lost reason of an opportunity; the assignment and the 24 hours of a lead. «في صفحة واحدة» is read as "I filter the three from one place", not as "the two other pages go": removing them would take out entries the first set names under «العملاء» (N3), and the board SAL §4.2 asks for.
+- **Which option «العملاء المحتملون» is: (a)** — the customers that came from a lead. (c), the status «عميل محتمل», would repeat the status filter that stands beside it. (b) would put a second kind of record in the list: a lead that is not yet a customer has no file, no status and no opportunities to filter by.
+- **Provisional**, because her reply does not choose between the three in words. No new question is opened: (a) builds what the plan already had. If she meant the leads themselves inside the page, the build changes, and it is asked then.
+
 
 The filters combine, run on the server inside the caller's scope, and are the same control for the representative and the manager — the scope is what differs.
 
@@ -581,19 +649,20 @@ The filters combine, run on the server inside the caller's scope, and are the sa
 >
 > **قبل:** التصفية بحالة العميل والمصدر والتصنيف والوسم والمتابعة المستحقة و«محالون من خدمة العملاء». لا توجد تصفية بالفرص البيعية.
 >
-> **بعد:** ثلاث تصفيات متجاورة: «الفرص البيعية» (له فرصة مفتوحة، ومرحلة الفرصة)، «العملاء المحتملون»، «حالة العميل». بقية الأعمدة والتفاصيل كما هي.
+> **بعد:** صفحة واحدة هي «العملاء»، وفيها ثلاث تصفيات متجاورة: «الفرص البيعية» (له فرصة مفتوحة، ومرحلة الفرصة)، «العملاء المحتملون» (من سُجّل من عميل محتمل)، «حالة العميل». بقية الأعمدة والتفاصيل كما هي، وصفحتا «الفرص البيعية» و«العملاء المحتملون» باقيتان بتفاصيلهما.
 >
 > **ما تتحقق منه المراجِعة:**
 >
 > 1. reem ← «العملاء» ← «له فرصة مفتوحة»: القائمة هي عملاء الفرص المفتوحة الظاهرة لها في «الفرص البيعية»، والعدد واحد.
-> 2. «حالة العميل» ← «عميل محتمل»: الحالات الخمس كما هي، والعدد يطابق.
-> 3. اجمعي تصفيتين (فرصة مفتوحة + عميل نشط): النتيجة تحقق الشرطين معاً.
-> 4. الأعمدة والتبويبات التي كانت في القائمة والملف قبل التغيير ما زالت كلها.
+> 2. «العملاء المحتملون»: تظهر العملاء الذين سُجّلوا من عميل محتمل. ومن لم يُسجَّل بعد ما زال في صفحة «العملاء المحتملون» كما اليوم.
+> 3. «حالة العميل» ← «عميل محتمل»: الحالات الخمس كما هي والعدد يطابق. اجمعي تصفيتين (فرصة مفتوحة + عميل نشط): النتيجة تحقق الشرطين معاً.
+> 4. الأعمدة والتبويبات التي كانت في القائمة والملف قبل التغيير ما زالت كلها، و«الفرص البيعية» بلوحة مراحلها كما هي.
 > 5. كل النتائج من عملاء reem فقط؛ وبحساب sultan التصفيات نفسها على عملاء القسم.
+
 
 ### 3.14 P6 — what comes from Customer Service: Customer Service → the Sales manager → the representative (screen S14)
 
-Two different records come from Customer Service to Sales, and today they follow two different routes.
+Two different records come from Customer Service to Sales, and today they follow two different routes. **Q39, answered by the reviewer (2026-12-15): (c)** — both follow the one route of the note. With Q40 and Q41 approved by the owner, R11 has every answer.
 
 **A lead** (CS §6.8; SAL §3; DECISIONS §20 Q13 and «Leads»). **Today's route is the note's route**, and nothing changes: Customer Service registers the lead → the Sales managers are notified → the manager assigns it (the lead becomes «محال للقسم المختص» and the representative is notified) → the representative registers or converts it within 24 clock hours of the referral (`crm.leadRegistrationHours`); at the breach the lead is flagged once and the representative and the managers are told. A representative sees only the leads assigned to him; the unassigned ones are the manager's.
 
@@ -632,37 +701,83 @@ The rules of the receiving queue belong to Customer Service's module (DECISIONS 
 
 ### 3.15 P7 — the representative's menu (screen S15)
 
-The five marks, as the plan reads them (Q42):
+The five marks. The reviewer confirmed the reading of the first two (Q42): «الرقابة» is «الملاحظات الرقابية» and «الحوكمة» is «مهامي من الحوكمة»; neither is a menu entry for anyone outside Governance, and what they carry goes to the department's manager (§3.8).
 
 | The reviewer's word | The entry | Mark | After | Built by |
 |---|---|---|---|---|
-| «الرقابة» | «الملاحظات الرقابية» `/governance/notes` | remove from the menu | As §3.8: hidden outside Governance (Q25) | R8 |
-| «الحوكمة» | «مهامي من الحوكمة» `/governance/my-tasks` | remove from the menu | Governance's tasks are in «مهامي» (DECISIONS §40 Q27) | EP1 |
+| «الرقابة» | «الملاحظات الرقابية» `/governance/notes` | remove from the menu | As §3.8: hidden outside Governance (Q25, Q42); a note reaches the department's manager, not the representative | R8 |
+| «الحوكمة» | «مهامي من الحوكمة» `/governance/my-tasks` | remove from the menu | No entry (DECISIONS §40 Q27; Q42). Whether a task Governance gives a representative by name still reaches his «مهامي» is Q46 | EP1 |
 | «إشعار الحوكمة» | «إشعاراتي من الحوكمة» `/governance/my-notices` | remove from the menu | In «الإشعارات» as «إشعارات رسمية» (DECISIONS §40 Q27) | EP1 |
 | «تطوير الأعمال» | «إشعاراتي من تطوير الأعمال» `/bd/my-notices` | remove from the menu | The same (DECISIONS §40 Q27) | EP1 |
 | «المستهدفات» | «المستهدفات» `/sales/targets` | remove from the representative's menu | His own target stays visible inside «مؤشرات الأداء» (§3.12) | R8 (the menu), R10 (the target inside «مؤشرات الأداء») |
 
 **Does the representative still see his own target?** Yes: inside «مؤشرات الأداء», with the achieved sales, %, the remainder, and the date and reason of the last change. The entry leaves his menu; his right does not (SAL §15). The address `/sales/targets` keeps answering him with his own targets and sends him to «مؤشرات الأداء» for the same month, so the notifications already stored keep working; new notices of a changed target link to «مؤشرات الأداء». The manager keeps «المستهدفات» as it is.
 
-> **S15 — القائمة الجانبية للمندوب** · the menu · slice R8, after EP1 · open: Q42, Q43
+> **S15 — القائمة الجانبية للمندوب** · the menu · slice R8, after EP1 · open: Q42, Q43, Q46
 >
 > **قبل:** يرى المندوب في قائمته: «الملاحظات الرقابية»، «مهامي من الحوكمة»، «إشعاراتي من الحوكمة»، «إشعاراتي من تطوير الأعمال»، «المستهدفات».
 >
-> **بعد:** لا يظهر أي من الخمسة. مستهدفه داخل «مؤشرات الأداء». مهام الحوكمة وتطوير الأعمال في «مهامي»، وإشعاراتهما في «الإشعارات».
+> **بعد:** لا يظهر أي من الخمسة. مستهدفه داخل «مؤشرات الأداء». ملاحظات الحوكمة تصل مدير القسم لا المندوب، وإشعارات الحوكمة وتطوير الأعمال في «الإشعارات».
 >
 > **ما تتحقق منه المراجِعة:**
 >
 > 1. reem: البنود الخمسة غير موجودة في القائمة.
 > 2. reem ← «مؤشرات الأداء»: مستهدفها الشهري ونسبة إنجازها ظاهران.
 > 3. فتح العنوان القديم لصفحة «المستهدفات» بحساب reem ينقلها إلى «مؤشرات الأداء» للشهر نفسه، لا إلى صفحة خطأ.
-> 4. bassam (الحوكمة) يسند مهمة إلى reem: تجدها في «مهامي» مع إشعار.
+> 4. bassam (الحوكمة) يسجّل ملاحظة رقابية على قسم المبيعات: لا يصل reem إشعار بها ولا تفتحها؛ تصل sultan فقط.
 > 5. بحساب sultan: «المستهدفات» ما زالت في قائمته ويعدّلها.
+
+
+### 3.16 One figure for «المحقق»: the two pages the reviewer compared (screen S16)
+
+With her reply to Q36 the reviewer attached two screens of one representative for the same month and the same target — in the seed, reem's revenue target of 250,000 for the current month, version 2 — and the achieved amount differed between them. The cause was read in the code; nothing was run.
+
+| Where | Function | What it sums |
+|---|---|---|
+| «مؤشرات الأداء»: the card «إجمالي الإيرادات» and the board's «المبيعات المحققة»; the same cards on «لوحة تحكم المبيعات» | `salesKpis` → Finance's `revenueFacts` | Issued invoices **less credit notes plus debit notes**, before VAT, by issue date — DECISIONS §30 Q4: one function for the Finance dashboard, the reports and the Sales KPIs |
+| «المستهدفات»: «المحقق» and «الإنجاز» | `listTargets` → `periodFacts` → Finance's `invoiceFacts` → `achievedFrom` | Issued invoices only: the list's filter leaves credit and debit notes out |
+| The manager's dashboard, the table «مؤشرات الموظفين» | `achievedFrom` | Invoices only |
+| Sales' actual as Governance and the other readers of the one target store get it | `salesCellActual` → `achievedFrom` | Invoices only |
+| Sales' revenue reports (`modules/sales/reports.ts`) | `invoiceFacts` | Invoices only |
+
+In the seed the difference is two documents of her customers, both issued in the current month: the credit note `PRG-SEED-CN01`, which returns in full the invoice `PRG-SEED-0008` (one ton of cardboard, 60,000 before VAT), and the debit note `PRG-SEED-DN01` of 1,200 on `PRG-SEED-0009`. The first page shows the invoices less 60,000 plus 1,200; the second shows the invoices alone. Each page is right by its own function. They are two definitions of one word, where DECISIONS §20 (item 6: «متوسط سعر الطن» divides "two figures of one source") and §30 Q4 allow one source.
+
+**The fix: one source.** Finance's rule is the definition — invoices less credit notes plus debit notes, before VAT, by issue date (DECISIONS §30 Q4; Q10, approved: the dashboard's number). Every revenue «المحقق» in Sales reads it:
+
+1. For a revenue target, `achievedFrom` no longer adds up invoice rows: the revenue of a cell — the department or one employee, one service or all — is asked of Finance's `revenueFacts` with the same owner, service and period. `listTargets`, the table «مؤشرات الموظفين» and `salesCellActual` then return the figure «مؤشرات الأداء» shows.
+2. Sales' revenue reports and the new «تقرير أداء القسم» (R2) read the same function. Their drill-down lists the credit and debit notes with the invoices, so the list's net equals the number on the card.
+3. One API test fixes it: for a representative and a month that hold an issued credit note and an issued debit note, the achieved amount is identical in `GET /sales/kpi`, `GET /sales/targets`, `GET /sales/dashboard` (the cards and the employees row), `salesCellActual` and the revenue reports.
+
+**Not changed**, and said so that nobody "fixes" it later:
+
+- **Tons.** «الكمية المباعة» and the material targets come from invoice lines on both pages and already agree. Whether a credit note's returned weight reduces the tons sold is decided nowhere; it is asked only if the owner wants it.
+- **Revenue by material.** A target for one material needs the note's lines to name the item, and the seeded partial note's line names none. To verify in the slice: a note that names no item is counted in the total and in its service, and listed under the material figure as not placed.
+- **Collection**, the collected amounts and the collection days are untouched.
+
+**Who it touches.** `modules/sales/management.service.ts` and `modules/sales/reports.ts`, both Sales'. Finance's function is read, not changed. Governance reads Sales' actual through `salesCellActual`, so its figure for Sales' revenue moves by the notes: if an expected value in `modules/governance/gov-*.test.ts` changes, that file is listed in the slice report as a shared file, with this reason. No stored value changes — targets, invoices and notes stay as they are; the figure is computed when it is read.
+
+**Slice: R10, as its first commit**, before the screens: S12 is where the two numbers meet, and R2's report must not be built on the invoices-only figure.
+
+> **S16 — «المستهدفات» و«مؤشرات الموظفين»: «المحقق» رقم واحد** · `/sales/targets`, `/sales/dashboard`, `/sales/kpi` · slice R10
+>
+> **قبل:** «المحقق» في «المستهدفات» وفي جدول «مؤشرات الموظفين» يجمع الفواتير الصادرة فقط، و«المبيعات المحققة» في «مؤشرات الأداء» تطرح الإشعارات الدائنة وتضيف المدينة. فيظهر للشخص نفسه والشهر نفسه والمستهدف نفسه رقمان مختلفان.
+>
+> **بعد:** رقم واحد في كل الصفحات، بتعريف المالية: الفواتير الصادرة ناقص الإشعارات الدائنة زائد الإشعارات المدينة، قبل الضريبة، حسب تاريخ الإصدار.
+>
+> **ما تتحقق منه المراجِعة:**
+>
+> 1. sultan ← «المستهدفات» ← الشهر الحالي ← سطر reem «إجمالي · المبيعات (ريال)»: «المحقق» يساوي «المبيعات المحققة» التي تراها reem في «مؤشرات الأداء» للشهر نفسه.
+> 2. sultan ← «لوحة تحكم المبيعات» ← جدول «مؤشرات الموظفين» ← سطر reem: الرقم نفسه.
+> 3. اضغطي الرقم: تفتح فواتير الشهر ومعها الإشعار الدائن `PRG-SEED-CN01` والإشعار المدين `PRG-SEED-DN01`، وصافيها قبل الضريبة يساوي الرقم.
+> 4. «نسبة الإنجاز» واحدة في الصفحتين، لأنها من الرقم نفسه والمستهدف نفسه.
+> 5. «الكمية المباعة» بالطن لم تتغير في أي صفحة.
+
 
 ## 4. Conflicts with SPECS and DECISIONS, and a recommendation for each
 
 | # | The note | What it meets | Recommendation |
 |---|---|---|---|
-| C1 | N3: issue an invoice from the customer page, print it, download it, email it, the previous program's way | **FIN §7** and **SAL §7.3**: the invoice is issued from the approved order or contract, by Finance, after the approvals. **Golden rule 5**: financial figures outside Finance are read-only. **Golden rule 6**: a financial request keeps its identity and Finance never re-creates it. **Golden rule 8**: no hand-rolled e-invoice. **DECISIONS §30 Q1**: the accounting program, already linked to Fatoora, is the issuer of tax invoices; this system prepares, Finance issues there and records the number and the PDF here. **§30 Q10**: the customer receives the program's PDF; this system's print is an internal copy. **§30 Q11** and **§20 Q5**: sending is a draft until the mail integration | Sales does not issue. Sales gets, on the customer file: (a) a quick quote from the price list, with no typed lines, that Sales prints, saves as PDF and emails; (b) a one-press «طلب فوترة» to Finance; (c) once Finance has issued the invoice, print, download of the program's PDF and send to the customer, logged on the invoice. The owner sends a screenshot of the previous program's invoice screen so the order of the fields is the one the staff know (Q14–Q20). An invoice issued by Sales in this system would be a second, non-compliant invoice beside the program's |
+| C1 | N3: issue an invoice from the customer page, print it, download it, email it, the previous program's way | **FIN §7** and **SAL §7.3**: the invoice is issued from the approved order or contract, by Finance, after the approvals. **Golden rule 5**: financial figures outside Finance are read-only. **Golden rule 6**: a financial request keeps its identity and Finance never re-creates it. **Golden rule 8**: no hand-rolled e-invoice. **DECISIONS §30 Q1**: the accounting program, already linked to Fatoora, is the issuer of tax invoices; this system prepares, Finance issues there and records the number and the PDF here. **§30 Q10**: the customer receives the program's PDF; this system's print is an internal copy. **§30 Q11** and **§20 Q5**: sending is a draft until the mail integration | Sales does not issue. Sales gets, on the customer file: (a) a quick quote from the price list, with no typed lines, that Sales prints, saves as PDF and emails; (b) a one-press «طلب فوترة» to Finance; (c) once Finance has issued the invoice, print, download of the program's PDF and send to the customer, logged on the invoice. The quote, its document and the billing request follow the order of the previous program's «عرض سعر» as the owner described it (Q14, approved; §3.5), and the request shows its route (Q16; C18). An invoice issued by Sales in this system would be a second, non-compliant invoice beside the program's |
 | C2 | N7: there are no «المفوضون»; it is done by email | **FIN §12** names «الموظف المفوض» who uploads documents and answers completion requests. **DECISIONS §29 Q5**: the department manager names delegates, who prepare and only the manager sends. **§31 Q2**: the same delegates prepare purchase-request drafts | Remove the entry from the department manager's menu and keep the role where the spec needs it: the page stays, behind a link inside «الطلبات المالية»; the delegates already named keep working. What «عن طريق الايميل» means is asked (Q26); if the owner wants delegates named by Finance after an email, that changes §29 Q5 and is decided there |
 | C3 | N8: remove «الهيكل»; it stays on the official website | **HR §3.1**: the system creates and manages the organisational structure and links employees to departments, branches and their direct manager. **HR §9 item 2** lists «واجهة الهيكل التنظيمي» as a deliverable. **BD §2** reads «الهيكل التنظيمي» from HR. The direct-manager chain drives approvals, the team scope of permissions and «لوحة تحكم الفريق» (DECISIONS §4, §15, §18) | Hide the menu entry; keep every org record, the route and the API. Recommended: hidden for department managers and the executive, kept for HR, who maintains the structure (Q27). The public website can show the structure; it cannot replace the data the approvals run on |
 | C4 | N5: the purchase request becomes a request to cooperate with suppliers only, by Sales' services | **PRC §2**: any department raises a purchase request with six types. **EP §9.1**: the Procurement door is shown to department managers. **SAL §6.1**: a sales request has its own Procurement stage. **DECISIONS §31 Q1–Q4**: one Procurement file per source; department managers raise; the six types, editable | Keep one purchase request and one number. For the Sales department only: the label «طلب تعاون مع موردين», a required Sales service, an optional link to the sales request, and the types limited by a per-department setting whose empty value means "all six, as today". The types Sales keeps are the owner's value (Q23). No other department changes |
@@ -672,41 +787,70 @@ The five marks, as the plan reads them (Q42):
 | C8 | N2, O2: a report by month, quarter and year; the template is filled by hand | **SAL §11**: targets are monthly, per employee and department, with versions. **Golden rule 5**: the actual comes from Finance. **DECISIONS §34 a**: one target store | Quarter and year are sums of months; no new target period is added. The actual and the target are computed and never typed in the report; only «ملاحظات» (and, if Q9 says so, «موقع الشاهد») is typed. A period with no target shows «—» |
 | C9 | N3: «تنزيل PDF», «ارسالها على الايميل مباشرة» | The platform's PDF function (CLAUDE.md «Stack») is not built: documents are printable pages. The mail integration is Microsoft 365, not connected (**DECISIONS §36**); until then sends are drafts (**§20 Q5**, **§30 Q11**). Staging sends no mail (`docs/STAGING_TESTING.md`) | Say it plainly on the screen: «طباعة / حفظ PDF» for a quote; the program's PDF file for an invoice; «إرسال» prepares a draft until the link exists. The PDF function and the mail link are platform work with their own slices and decisions (Q19, Q20) |
 | C10 | N1: the manager's and the team's data merged | **SAL §15**: a representative sees his own customers only | The merge and the filter are for the manager (and the executive's read). A representative's page and API answer stay his own |
-| C11 | P1: the representative sees only «البيانات التي أدخلها» | **SAL §15**: the representative follows «العملاء المسندين إليه» — assigned to him, not typed by him. **SAL §8.1**: the manager moves a customer from one employee to another and distributes customers and opportunities. **Golden rule 2**: one customer file | Keep the rule the code has: the scope is the responsible employee «الموظف المسؤول». A customer the manager gives him is his; a customer moved away is no longer his, and its history moves with it. Who typed a record stays in the audit log. "Entered by" as the scope would hide from a representative the customers his manager assigned to him (Q33) |
+| C11 | P1: the representative sees only «البيانات التي أدخلها» | **SAL §15**: the representative follows «العملاء المسندين إليه» — assigned to him, not typed by him. **SAL §8.1**: the manager moves a customer from one employee to another and distributes customers and opportunities. **Golden rule 2**: one customer file | Keep the rule the code has: the scope is the responsible employee «الموظف المسؤول». A customer the manager gives him is his; a customer moved away is no longer his, and its history moves with it. Who typed a record stays in the audit log. "Entered by" as the scope would hide from a representative the customers his manager assigned to him (Q33). The reviewer has since answered (b): C17 |
 | C12 | P1: a repeated customer shows «مسجلة من قبل الموظف (…)» | **DECISIONS §20 «Duplicates»**: a representative gets one sentence and never learns who holds the other file. **FIN §8**: the party master blocks duplicates. **SAL §19**: one unified file | The note asks for the opposite of §20 on one point, and the plan follows the note: the sentence names the responsible employee, and only his name. Everything else of §20 stands — the three matching keys, the block on the same official number, the manager's view and his confirmation. §20 gets a dated note (Q34) |
 | C13 | P2: no total revenue and no expenses for the representative | **SAL §15**: «الاطلاع على الإيرادات والتقارير» is the manager's; the representative has «بياناته وتقاريره». **SAL §13**: the dashboard's content differs by the user's permission. **SAL §8.3**: the budget figures are the manager's, read-only. **SAL §11.1**: targets per employee | The note agrees with the specs, and the server already holds the department's totals and spending back. What is wrong is a block and two labels on his screen (§3.11): fixed on the server's answer and on the page. His own invoiced sales against his own target stay, because SAL §15 gives him his targets (Q35) |
 | C14 | P7: «المستهدفات ×» | **SAL §15**: the representative follows «المهام والمستهدفات الخاصة به». **SAL §11**: targets per employee, each edit a version with its reason. The first set (N4) lists «المستهدفات» among the manager's items that are fine. **DECISIONS §34 a**: one target store | The entry leaves the representative's menu; his right to his own target does not. He reads it inside «مؤشرات الأداء» with the achieved amount, %, the remainder and the last change's date and reason. The manager keeps «المستهدفات» (Q43) |
 | C15 | P6: Customer Service → the Sales manager directs → the representative | **SAL §8.1**: the manager receives the leads from Customer Service and distributes customers to the department's employees. **CS §6.8**, **SAL §3**, **DECISIONS §20 Q13**: the lead and its 24 hours. **CS §6.7** and **DECISIONS §27**: in the receiving department a member takes a transfer nobody holds or the manager assigns, and its members see the transfer | Leads: the note is today's route; nothing changes. Transfers: the note agrees with SAL §8.1 and narrows §27 for Sales — the manager routes, a representative sees only what is assigned to him. Built as a setting of the receiving department in Customer Service's module, so the other five departments keep §27 until the owner says otherwise (Q39–Q41) |
-| C16 | P7: «الرقابة», «الحوكمة», «إشعار الحوكمة», «تطوير الأعمال» × | **DECISIONS §40 Q27**: Governance's tasks in «مهامي», Governance's and BD's notices in «الإشعارات», the groups' entries for their members only | Aligned for three of the four: EP1 removes them for every employee. «الرقابة» is read as «الملاحظات الرقابية», which Q27 does not name: it is Q25 of the first set, and the same answer serves both (Q42) |
+| C16 | P7: «الرقابة», «الحوكمة», «إشعار الحوكمة», «تطوير الأعمال» × | **DECISIONS §40 Q27**: Governance's tasks in «مهامي», Governance's and BD's notices in «الإشعارات», the groups' entries for their members only | Aligned for three of the four: EP1 removes them for every employee. «الرقابة» is read as «الملاحظات الرقابية», which Q27 does not name: it is Q25 of the first set, and the same answer serves both (Q42). The reviewer's answer adds the manager's «مقروء»: C20 |
+
+| C17 | The reviewer's answer to Q33: **(b)** — the representative sees the records he entered himself | **SAL §15**: the representative follows «العملاء المسندين إليه». **SAL §8.1**: the manager's «نقل العميل من موظف إلى موظف آخر», «إعادة توزيع العملاء والفرص البيعية», «توجيه العملاء وتوزيعهم على موظفي القسم», and he receives the leads from Customer Service. **SAL §3**: a referred lead is registered within 24 hours by the representative it is given to. **SAL §11**: targets and actuals per employee. **DECISIONS §27 Q9**: a lead is converted onto the file Customer Service opened. **Golden rule 2**: one customer file. The plan's recommendation (C11) | **What (b) does, exactly.** (1) A customer the manager assigns to him, and that he did not enter: **he does not see it.** (2) A customer he entered, and that the manager moved to another representative: **it stays visible to him, and the new representative does not see it.** From the same rule: (3) a lead Customer Service registered and the manager gave him is not his entry — he cannot open it, and the 24 hours of SAL §3 run on a record he cannot see; (4) a file Customer Service or the manager opened is visible to no representative, whoever is responsible for it; (5) the manager's transfer of SAL §8.1 changes the name on the file and nothing a representative sees, and a leaver's customers moved to a colleague stay invisible to that colleague; (6) targets, «المبيعات المحققة» and invoices follow the responsible employee (`ownerUserId`, `salesOwnerUserId`), so he would be measured on customers he cannot open and would open customers whose sales count for someone else; (7) `createdByUserId` is on the customer but is not required, so an older file with none would belong to no representative. **Recommendation: (a) stays** — the responsible employee, as SAL §15 writes it. Who typed a file stays in the audit log, and an assignment already notifies the representative, so he is not surprised by a customer he did not bring. **Q33 waits for the owner. The scope rule, its test and the sentence of a duplicate (R12) are not built before he answers** |
+| C18 | The reviewer's addition to Q16: from the customer file, a quote or an «invoice»; Procurement first when the request needs it, «او فقط تحويل الفاتورة مباشرة الى المالية»; after the approval, Operations when a visit is to be scheduled | **Q15 and Q17 (approved)**: Finance issues; Sales sends «طلب فوترة». **SAL §6.1**: stage three, Finance, reviews the price, the cost and the documents of the request Procurement transferred; stage five, Operations, follows. **`modules/sales/workflows.ts`**: a sorting or a cleaning contract can go from Sales to Finance directly; a container sale reaches Finance's approval only through Procurement, and with no supply goes from «تمت موافقة العميل» to Operations. **Q28 (a), her own answer**: the hand-over at «تمت موافقة العميل» when no purchase is needed. **DECISIONS §30 Q3**: the billing request is a mark on the order that Finance reads, not a stage of the request | Three points, none against the specs. (1) «فاتورة» in her sentence is «طلب فوترة»; nothing in Sales issues an invoice (C1). (2) The route she describes is SAL §6.1's, on the same record and the same number. What is missing is that the form asks and the page shows it; R3 builds that with no new state (§3.5). (3) For a container sale with no supply, «المالية مباشرة» is the billing request of its order: Finance prepares the invoice while Operations schedules, and neither waits for the other — which is what her answer to Q28 says. A Finance **approval** stage before Operations on that path would be a new transition and a new wait in front of the customer; it is not built unless the owner asks for it (Q47) |
+| C19 | Q14: the previous program's quotation has a column «الخصم Discount», percent and amount, on the document the customer receives | **SAL §7.3**: «يجب ألا تظهر للعميل تفاصيل الخصم الداخلية أو السعر السابق قبل التعديل أو الفرق بين السعر السابق والسعر الحالي», with the record of discounts kept internally. Today's document renders the customer's DTO only, which holds no list price and no discount (`renderCustomerQuoteHtml`) | The order is kept and the column is split by who reads it. **On the quote form and on the billing request — both internal — «الخصم» sits where the previous program had it**, between «سعر الوحدة» and «الإجمالي قبل الضريبة», as a percent and an amount; it is what the discount matrix reads. **On the customer's document the column is absent**: «سعر الوحدة» is the net price after the discount, and the columns after it close up. SAL §7.3 is written about the invoice; the plan applies it to the quote too, as DECISIONS §20 and the code do today. If the owner wants the customer to see a discount he was given, that changes SAL §7.3 and is his decision (Q48); nothing shows it until then |
+| C20 | The reviewer's answer to Q42: «الملاحظات الرقابية» and «مهامي من الحوكمة» appear to the department's manager only, as notifications and not as sections; the manager presses «مقروء», which counts as a signature | **Q25 (approved)** and **DECISIONS §40 Q27**: no personal Governance entry in the menu; tasks in «مهامي», notices in «الإشعارات». **§34 Q3, Q4, Q6, Q7, Q9**: a task names one or more responsible employees of the department — not necessarily its manager — and each answers with a text and a proof file; Governance approves or returns. **§34 Q14**: a note's corrective action names a responsible employee, who replies. **§34 Q11**: read state is the notification's `readAt`; opening marks it and «تحديد الكل كمقروء» counts | **Agrees** on the menu — both entries leave it, and R8 no longer waits for Q42 — and on the note reaching the department's manager, which the code already does. **New, and taken as decided by the owner:** an explicit acknowledgment, the button «مقروء — تم الاطلاع» on the note and on the task, recorded with the name and the time in an append-only log Governance reads; opening the page or «تحديد الكل كمقروء» signs nothing. **Differs, and asked:** a task or an action must still be answered by the employee Governance named, and today he is the only one told — the manager is not (Q45: what «مقروء» settles; Q46: who receives it, and for which departments). Built in Governance's module (R13), not on this branch; the EP plan is not edited from here |
 
 ## 5. Questions, recommendations and the answers
 
 Each question has a recommendation the build would follow if the owner writes only "approved". "Who" says whose words settle it: the owner, or the reviewer through the owner.
 
-**The owner's answers, 2026-12-15:**
+**The owner's answers, 2026-12-15 (first round):**
 
-- Every question whose «Who» includes the owner: the recommendation is approved. The exceptions: **Q8 and Q14 wait for the owner** (the template's unmatched line; the previous program's name and the screenshot of its invoice screen), and on **Q23 Sales keeps the type «خدمات» only** for «طلب تعاون مع موردين», «مؤقت حتى اعتماد المالك».
-- **Q16, Q28, Q33, Q36, Q38, Q39 and Q42 were sent to the reviewer.** Until she answers, every other reviewer question takes its recommendation, provisionally.
-- No DECISIONS entry is written yet: it is written once the reviewer has answered (§10). No slice starts.
+- Every question whose «Who» includes the owner: the recommendation is approved. On **Q23 Sales keeps the type «خدمات» only** for «طلب تعاون مع موردين», «مؤقت حتى اعتماد المالك». Q8 and Q14 waited then; both are answered below.
+- **Q16, Q28, Q33, Q36, Q38, Q39 and Q42 were sent to the reviewer**, with the previous program's name (Q14) and the template's unmatched line (Q8). Every other reviewer question takes its recommendation, provisionally.
 
-In the Answer column: **Approved** is the owner's answer. **Provisional** is the plan's recommendation, in force until the reviewer answers. **Waiting** has no answer, and what depends on it is not built. Q26, Q34 and Q43 are «reviewer, then owner»: the owner's approval covers them, and the reviewer's half was not among the seven questions sent to her. The «open:» line on each screen card of §3 names the questions that shaped the card; their state is here.
+**The reviewer's replies, received 2026-12-15** — in the order the questions were sent to her: Q16, Q28, Q33, Q36, Q38, Q39, Q42, then the previous program's name (Q14), then the template's line (Q8). Verbatim:
+
+```text
+1- أ ( عند إضافة عميل جديد واستكمال البيانات نرغب من هذه الصفحة اصدار عرض سعر او فاتورة ، مع ملاحظة اذا كان الطلب يجب مراجعة قسم المشتريات او فقط تحويل الفاتورة مباشرة الى المالية وبعد الاعتماد بحسب القسم المحال إلية ، بعد ذلك قسم التشغيل في حالة طلب جدولة زيارة )
+2- أ ( عند انتهاء المشتريات من استلام الحاويات )
+3- ب
+4- هذه المؤشرات للمندوب فقط لا تظهر الإجمالي للقسم، مستهدف المندوب الواحد تظهر في نفس صفحة مؤشرات الاداء.
+5- جمعها في صفحة واحدة. * من قسم العملاء: يمكن فرز( الفرص البيعية + العملاء المحتملين + حالة العميل ) مع مراعاة الاحتفاظ بمتبقي التفاصيل الداخلية.
+6- ج
+7- «الرقابة ×» و«الحوكمة ×»«الملاحظات الرقابية» و«مهامي من الحوكمة» فقط تظهر لمدير القسم وعلى شكل اشعارات وليست اقسام ..و المدير يضغط مقروء بانه تم الاطلاع ويعتبر توقيع..
+8- ERB القديم
+9- البصمة الكربونية مشروع ملغي حاليا..
+```
+
+With her fourth reply she attached two screens of one representative's account, «مؤشرات الأداء» and «المستهدفات», whose achieved amounts differ. They are not in this repository; §3.16 gives the cause and the fix.
+
+**The owner's rulings on her replies, 2026-12-15 (second round):**
+
+- **Q16 = (a)**, with her addition read with Q15 and Q17: «فاتورة» is «طلب فوترة», Finance issues; from the customer file a quote or a billing request, and the request shows its route — Procurement first when it needs supply, otherwise Finance directly, then Operations when there is a visit — on SAL §6's existing route, with the same number (§3.5; C18).
+- **Q28 = (a)**: the hand-over when Procurement has received the containers (§3.9).
+- **Q33 = (b) is not approved.** It contradicts SAL §15 and the recommendation; C17 writes what it does. Q33 waits for the owner, and the scope rule is not built before he answers.
+- **Q36 = (c)**: the screen is «مؤشرات الأداء» itself; the representative sees his own figures only, no department total, his target on the same page. Q35 and Q37 are re-read in its light (§3.12).
+- **Q38**: one page — «العملاء» — with the three filters (§3.13).
+- **Q39 = (c)**.
+- **Q42**: «الملاحظات الرقابية» and «مهامي من الحوكمة» are not menu entries. They reach the department's manager only, as notifications, and «مقروء» is an acknowledgment recorded as a signature — who and when, in an append-only log (§3.8; C20; Q45, Q46).
+- **Q14, approved**: the program is «ERB القديم», most likely ERPNext (DECISIONS §36). The quote form and the quote's document of R3 follow the order of its «عرض سعر» document, and the billing request the same order of lines and totals; the seller on the document is Eayni only, read from Finance's seller profile (§3.5; C19).
+- **Q8 = (a), approved, without the unmatched line**: it is «البصمة الكربونية», a cancelled project.
+- **Q44 = (a), approved.**
+
+In the Answer column: **Approved** is the owner's answer. **Answered by the reviewer** is her reply, taken by the owner in the second round. **Provisional** is the plan's recommendation, in force until the owner or the reviewer says otherwise. **Waiting for the owner** has no answer, and what depends on it is not built. Q26, Q34 and Q43 are «reviewer, then owner»: the owner's approval covers them. The «open:» line on each screen card of §3 names the questions that shaped the card; their state is here.
 
 **What still waits, and what it holds:**
 
 | Waiting | On | Holds |
 |---|---|---|
-| Q8 | the owner | The rows of «تقرير أداء القسم» (S3, in R2). The period choice of R2 does not wait |
-| Q14 | the owner | The order of the fields in the quote and billing-request forms of R3 (S5, S6) |
-| Q44 | the owner — new, opened by the answer to Q23 | Nothing: R7 is built with «خدمات» whatever the answer |
-| Q16 | the reviewer | S5 in R3: a door from the customer file, or a fix on the screen she names |
-| Q28 | the reviewer | The moment of the automatic hand-over in R4, and R5 after it |
-| Q33 | the reviewer | The scope rule of R10 and the test of §3.10 |
-| Q36 | the reviewer | S12 in R10, and Q37 with it |
-| Q38 | the reviewer | S13 in R10 |
-| Q39 | the reviewer | R11 |
-| Q42 | the reviewer | «الملاحظات الرقابية» in S15 (R8) |
+| Q33 | the owner — the reviewer answered (b), against SAL §15 (C17) | R12: the scope test and the sentence of a duplicate (S10). Nothing else — R10's screens work inside whatever the scope is |
+| Q45, Q46 | the owner — new, opened by the answer to Q42 | R13, Governance's: the «مقروء» acknowledgment. Not R8: the two entries leave the menu either way |
+| Q47 | the owner — new, opened by the addition to Q16; provisional (a) | Nothing: R3 and R4 are built on (a), which adds no transition |
+| Q48 | the owner — new, opened by the layout of Q14; provisional (a) | Nothing: R3 builds the customer's copy without the discount column |
+| EP1, EP2 | the EP slices on `main` (DECISIONS §40) | R8 (the menu), R9 (the Sales home) |
 
-Every question of R1, R6, R7 and R9 is answered, approved or provisional. R2 lacks Q8, R3 lacks Q14 and Q16, R4 and R5 lack Q28, R8 lacks Q42, R10 lacks Q33, Q36 and Q38, R11 lacks Q39. R8 also waits for EP1 and R9 for EP2 (§8).
+Every question of R1 to R7, R10 and R11 is answered — approved, answered by the reviewer, or provisional. R5 follows R4. R8 waits for EP1 and R9 for EP2 (§8). No image of the previous program is awaited any more: the owner described its quotation, and that is what R3 follows.
+
 
 | Q | About | Options | Recommendation | Who | Answer |
 |---|---|---|---|---|---|
@@ -717,43 +861,47 @@ Every question of R1, R6, R7 and R9 is answered, approved or provisional. R2 lac
 | Q5 | N2: what a quarter and a year are | (a) calendar quarters and the Gregorian year; (b) a fiscal year the owner names; also: a free range «من شهر – إلى شهر», as the template's header has | **(a)**, plus the free range — the targets endpoint already takes `from` and `to` | owner | **Approved** (owner): (a) calendar quarters and the Gregorian year, plus the free range «من شهر – إلى شهر» |
 | Q6 | N2: which screens get the period choice | (a) the performance report only; (b) the report, the dashboard and «مؤشرات الأداء», with one shared control | **(b)**, so the manager never reads two different periods side by side | owner | **Approved** (owner): (b) — one shared period control on the report, the dashboard and «مؤشرات الأداء» |
 | Q7 | A period where targets are missing, and the total | For a quarter or a year: (a) the sum of the months entered, marked «مستهدف 2 من 3 أشهر»; (b) «—» unless every month has a target. For the total row: the department's total target when entered, otherwise the sum of the rows, with a mark when the two differ | **(a)**, and the total as written | owner | **Approved** (owner): (a) the sum of the months entered, with its mark; the total as written |
-| Q8 | O2: the report's rows | The template has six service lines; SAL §5 has seven service types. Five lines match a type (سكراب، عقد فرز، عقد نظافة، بيع حاويات، إتلاف); one line of the template has no service type here; «تأجير حاويات» and «رجيع أصول» have no line in the template. (a) rows = the SAL §5 types with a target or revenue in the period, plus «غير محدد»; (b) exactly the template's six lines | **(a)**, and the owner says what the unmatched line is — a material sale would be read from the material targets and invoices, not invented as a new type | owner | **Waiting for the owner**: what the template's unmatched line is. Not approved; the report's rows are not built until it is answered |
+| Q8 | O2: the report's rows | The template has six service lines; SAL §5 has seven service types. Five lines match a type (سكراب، عقد فرز، عقد نظافة، بيع حاويات، إتلاف); one line of the template has no service type here; «تأجير حاويات» and «رجيع أصول» have no line in the template. (a) rows = the SAL §5 types with a target or revenue in the period, plus «غير محدد»; (b) exactly the template's six lines | **(a)**, and the owner says what the unmatched line is — a material sale would be read from the material targets and invoices, not invented as a new type | owner | **Approved** (owner, 2026-12-15): (a), without the unmatched line. That line is «البصمة الكربونية», which the reviewer says is a project cancelled for now: no row and no service type for it |
 | Q9 | O2: «موقع الشاهد» | (a) automatic only: the link to the invoices behind the number; (b) automatic, plus a reference the manager types (a file, a folder, a letter number) saved with its author and time | **(b)** | reviewer | **Provisional**, until the reviewer answers: (b) |
-| Q10 | O2: what "actual revenue" is | (a) issued invoices before VAT by issue date — the dashboard's definition; (b) collected amounts | **(a)**, so the report and the dashboard show the same number. How credit notes count in that number today is checked in R2 and written under the table | owner | **Approved** (owner): (a) issued invoices before VAT, by issue date |
+| Q10 | O2: what "actual revenue" is | (a) issued invoices before VAT by issue date — the dashboard's definition; (b) collected amounts | **(a)**, so the report and the dashboard show the same number. How credit notes count in that number today is checked in R2 and written under the table | owner | **Approved** (owner): (a) issued invoices before VAT, by issue date. Read in the code since: the dashboard's number is Finance's revenue — invoices less credit notes plus debit notes (DECISIONS §30 Q4) — and every «المحقق» reads it (§3.16) |
 | Q11 | O2: who reads the report | (a) the Sales manager and the executive; (b) also each representative for his own targets | **(a)**; a representative follows his own target in «مؤشرات الأداء» (§3.12), and the report carries the department's totals he may not see (P2) | owner | **Approved** (owner): (a) the Sales manager and the executive |
 | Q12 | O2: live or issued | (a) computed live for any period, exported when needed; (b) also issued each month as a numbered, frozen copy sent to the executive | **(a)** now; (b) is a new document type and gets its own question if the owner wants it | owner | **Approved** (owner): (a) computed live, exported when needed; no issued monthly copy |
 | Q13 | N3: «حالة العقد وجميع المعلومات» | The tab «العقود والمستندات» with contracts, quotes, requests and orders, invoices; the contract state as a column and a filter in the customers list. Also on the opportunity page? | The customer file and the list, as written; the opportunity page links to the file and does not repeat it | reviewer | **Provisional**, until the reviewer answers: the customer file and the list, as written |
-| Q14 | N3: «البرنامج السابق» | Which program it is, and a screenshot of its invoice screen | The owner sends the name and the screenshot; R3's forms follow its order of fields. Nothing is migrated from it (DECISIONS §36) | owner | **Waiting for the owner**: the previous program's name and the screenshot of its invoice screen. Until then the order of the fields in R3's forms is not fixed |
+| Q14 | N3: «البرنامج السابق» | Which program it is, and a screenshot of its invoice screen | The owner sends the name and the screenshot; R3's forms follow its order of fields. Nothing is migrated from it (DECISIONS §36) | owner | **Approved** (owner, 2026-12-15): the program is «ERB القديم» in the reviewer's words — most likely ERPNext (DECISIONS §36); nothing is migrated. The quote form and the quote's document of R3 follow the order of its «عرض سعر» document as the owner described it, and the billing request the same order of lines and totals. The seller is Eayni only, read from Finance's seller profile. Provisional inside it: no item-code line until the price list has codes; sending is not blocked by an incomplete seller profile (§3.5) |
 | Q15 | C1: who issues | (a) Finance issues, Sales requests and then prints, downloads and sends; (b) Sales issues invoices in this system | **(a)** — (b) contradicts FIN §7, golden rules 5, 6 and 8 and DECISIONS §30 Q1 | owner | **Approved** (owner): (a) Finance issues; Sales requests, then prints, downloads and sends |
-| Q16 | N3: «إمكانية اصدار عرض سعر لا يوجد خانات بناء» | (a) "a quote with no fields to build": items are picked from the price list, nothing typed — how the builder already works, so what is missing is the door from the customer file; (b) "I found no fields to build a quote": something is missing on the screen she used | **(a)**. If (b), the reviewer says on which screen, and it becomes a fix in R3 | reviewer | **Waiting for the reviewer** — sent to her 2026-12-15 |
+| Q16 | N3: «إمكانية اصدار عرض سعر لا يوجد خانات بناء» | (a) "a quote with no fields to build": items are picked from the price list, nothing typed — how the builder already works, so what is missing is the door from the customer file; (b) "I found no fields to build a quote": something is missing on the screen she used | **(a)**. If (b), the reviewer says on which screen, and it becomes a fix in R3 | reviewer | **Answered by the reviewer: (a)**, with an addition: from the customer file a quote or a billing request, and the request shows its route — Procurement first when it needs supply, otherwise Finance directly, then Operations when there is a visit. Taken by the owner, on SAL §6's existing route and number (§3.5; C18) |
 | Q17 | N3: the price list appears as soon as she wants an invoice | (a) a direct sale: from «طلب فوترة» on the customer file, pick items and quantities; the quote, the customer's acceptance and the order are recorded in one step, the quote's existing approval rule applies unchanged, then the request goes to Finance; (b) a billing request only from an order or a contract that already exists, as today | **(a)** | owner | **Approved** (owner): (a) the direct sale from «طلب فوترة» on the customer file |
 | Q18 | N3: Sales sends the issued invoice | (a) the customer's Sales owner and the Sales manager may send an issued invoice that has the program's PDF; every send in the invoice's send log; (b) Sales presses «طلب إرسال» and Finance sends | **(a)** — SAL §7.3 «مشاركة الفاتورة من البريد الإلكتروني الخاص بالموظف إلى بريد العميل مباشرة». It is Finance's module: the Finance manager is told before R6 | owner | **Approved** (owner): (a) the customer's Sales owner and the Sales manager send an issued invoice that has its PDF; the Finance manager is told before R6 |
 | Q19 | N3: «تنزيل PDF» for a quote | (a) «طباعة / حفظ PDF» through the browser, as today; (b) build the platform's PDF function now, so the quote is a file and can be attached | **(a)** now; (b) is shared platform work that also serves certificates and letters, scheduled by the owner | owner | **Approved** (owner): (a) «طباعة / حفظ PDF» through the browser; the platform's PDF function is not scheduled by this answer |
 | Q20 | N3: «ارسالها على الايميل مباشرة» | Until Microsoft 365 is linked: the draft opens in the user's own mailbox and the user confirms «أُرسلت خارج النظام» | Accept the interim; no second mail path is built | owner | **Approved** (owner): the interim is accepted; no second mail path |
 | Q21 | N4: «مصفوفة العقود», and the entries not mentioned | Read as «مصفوفة الخصومات والاعتمادات» and «العقود الدورية»; the unmentioned entries stay | As written | reviewer | **Provisional**, until the reviewer answers: as read |
 | Q22 | N5: what «طلب للتعاون مع موردين» is | (a) Sales asks Procurement to bring in a supplier for a service Sales sells — the same `PRQ-…` request with the service and the sales request on it; (b) a new kind of record (a supplier-cooperation agreement) beside the purchase request | **(a)** | reviewer | **Provisional**, until the reviewer answers: (a) the same `PRQ-…` request |
-| Q23 | N5: the types Sales keeps, and ordinary purchases | Which of the six PRC §2 types remain for Sales (the owner's value; empty = all six). How Sales asks for a device or a tool afterwards: (a) the same door with an allowed type; (b) a portal ticket to Procurement (EP §9.1) | The owner names the types; **(a)** for whatever he leaves allowed | owner | **Approved** (owner), «مؤقت حتى اعتماد المالك»: Sales keeps the type «خدمات» only. What that leaves without a door is the new Q44 |
+| Q23 | N5: the types Sales keeps, and ordinary purchases | Which of the six PRC §2 types remain for Sales (the owner's value; empty = all six). How Sales asks for a device or a tool afterwards: (a) the same door with an allowed type; (b) a portal ticket to Procurement (EP §9.1) | The owner names the types; **(a)** for whatever he leaves allowed | owner | **Approved** (owner), «مؤقت حتى اعتماد المالك»: Sales keeps the type «خدمات» only. What that leaves without a door was Q44, approved: (a) |
 | Q24 | N5: Sales only? | (a) the rule is a setting per department, set for Sales only; (b) every department's purchase request is tied to its own services | **(a)** | owner | **Approved** (owner): (a) a setting per department, set for Sales only |
 | Q25 | N6: «التطوير», and «الملاحظات الرقابية» | Confirm «التطوير» = «تطوير الأعمال». For the notes entry: (a) hidden from everyone outside Governance; a note reaches the department's manager as a notification and its actions are in «مهامي»; (b) it stays | Confirm; **(a)**, for every department | owner | **Approved** (owner): «التطوير» is «تطوير الأعمال»; (a) «الملاحظات الرقابية» hidden outside Governance, for every department |
 | Q26 | N7: «المفوضون» | Confirm it is «الموظفون المفوضون». What «عن طريق الايميل» means: (a) the manager keeps naming his delegate in the system, from inside «الطلبات المالية», and the entry leaves the menu; (b) the manager emails Finance and Finance records the delegate; (c) no delegates at all — documents reach Finance by email. For Sales only, or every department? | **(a)**, for every department. (b) changes DECISIONS §29 Q5; (c) contradicts FIN §12 and loses the log of who uploaded what | reviewer, then owner | **Approved** (owner): (a), for every department. DECISIONS §29 Q5 stands |
 | Q27 | N8: «الهيكل» | Hidden for: (a) department managers and the executive, kept for HR; (b) everyone, HR included. For Sales only, or every department? | **(a)**, for every department; the data, the route and the API stay in both cases | owner | **Approved** (owner): (a) hidden for department managers and the executive, kept for HR, for every department |
-| Q28 | N9: the moment of the hand-over | «شراء الحاويات» reads two ways: the customer bought (the sale is agreed), or Procurement bought and received the containers. (a) automatic when Procurement marks «تم الإنجاز», or at «تمت موافقة العميل» when the request needs no purchase; (b) automatic at «تمت موافقة العميل» always, as an early notice, the formal stage later; (c) the button stays, with a reminder to the owner | **(a)** | reviewer | **Waiting for the reviewer** — sent to her 2026-12-15 |
+| Q28 | N9: the moment of the hand-over | «شراء الحاويات» reads two ways: the customer bought (the sale is agreed), or Procurement bought and received the containers. (a) automatic when Procurement marks «تم الإنجاز», or at «تمت موافقة العميل» when the request needs no purchase; (b) automatic at «تمت موافقة العميل» always, as an early notice, the formal stage later; (c) the button stays, with a reminder to the owner | **(a)** | reviewer | **Answered by the reviewer: (a)** — «عند انتهاء المشتريات من استلام الحاويات»: automatic at Procurement's full receipt, which already moves the request to «تم الإنجاز»; at «تمت موافقة العميل» when no purchase is needed (§3.9) |
 | Q29 | N9: «عدد الزيارات» | Required on the container sale only, or on every service with visits? What a visit is for a container sale (the delivery, or follow-up visits after it)? | Required on the container sale now; shown to Operations for the cleaning contract too, where the field exists already. The reviewer says what the visits are | reviewer | **Provisional**, until the reviewer answers: required on the container sale, shown to Operations for the cleaning contract too. What a visit is stays hers to say; the field is a count either way |
 | Q30 | N9: the contact and the contact step | The contact chosen from the customer file's contacts. «تم التواصل مع العميل»: (a) a logged step Operations must record before the first date; (b) optional | **(a)** | reviewer | **Provisional**, until the reviewer answers: the contact from the customer file's contacts; (a) a logged step |
 | Q31 | N9: periodic contracts | (a) leave DECISIONS §28 Q13: Sales enters the contract's dates; (b) the same rule as the container sale: Sales enters the count, Operations the dates, written back to the contract's schedule through Sales' port | **(a)** until the owner says otherwise — (b) touches every running contract | owner | **Approved** (owner): (a) DECISIONS §28 Q13 stays |
 | Q32 | N9: the 3 business days | Counted to the first scheduled visit, as today, or to the customer contact? | To the first scheduled visit (SAL §6.1); the value stays provisional (DECISIONS §28 Q10) | owner | **Approved** (owner): to the first scheduled visit; the value stays provisional (DECISIONS §28 Q10) |
-| Q33 | P1: «البيانات التي أدخلها» | (a) the records he is responsible for — «الموظف المسؤول», as today: what the manager assigns to him is his, what the manager moves away is not; (b) the records he typed himself, whoever is responsible for them now | **(a)** — SAL §15 «العملاء المسندين إليه», SAL §8.1. With (b) he would not see a customer his manager gave him | reviewer | **Waiting for the reviewer** — sent to her 2026-12-15 |
+| Q33 | P1: «البيانات التي أدخلها» | (a) the records he is responsible for — «الموظف المسؤول», as today: what the manager assigns to him is his, what the manager moves away is not; (b) the records he typed himself, whoever is responsible for them now | **(a)** — SAL §15 «العملاء المسندين إليه», SAL §8.1. With (b) he would not see a customer his manager gave him | reviewer | **Waiting for the owner.** The reviewer answered **(b)**; it contradicts SAL §15 and the recommendation, and C17 writes what it does. Not approved: R12 is not built before the owner answers |
 | Q34 | P1: the sentence of a repeated customer | The wording: «هذه الجهة مسجّلة لدى الموظف (الاسم) — راجع مدير القسم». What it may show: (a) the employee's name only; (b) the name and the file's number. When the matching file has no Sales employee responsible (a file Customer Service opened): (a) today's sentence, no name; (b) «مسجّلة لدى خدمة العملاء». A button «اطلب من المدير» that sends the manager a notice with the typed name: yes or no | The wording as written; **(a)** the name only; **(a)** today's sentence; no button now — the manager already sees both files | reviewer, then owner (it changes DECISIONS §20) | **Approved** (owner): the wording as written; the name only; today's sentence when no Sales employee is responsible; no button |
-| Q35 | P2: the representative's own sales figure | (a) he sees his own invoiced sales in riyals against his target, labelled «المبيعات المحققة»; (b) he sees % achieved only, no amount. In both: no department total, no spending, no budget | **(a)** — the invoices of his own customers already show him their amounts (P5 ✓), and SAL §15 gives him his targets | reviewer | **Provisional**, until the reviewer answers: (a) his own invoiced sales in riyals, as «المبيعات المحققة» |
-| Q36 | P3: which screen «مؤشرات الموظف» is | No entry has that name. (a) the group «مؤشرات الموظفين» on «لوحة تحكم المبيعات», which for a representative is one row about himself; (b) the portal's «أدائي وتدريبي» (HR's appraisal, a different record); (c) another screen — she names it | **(a)**. If (b): the two are different records owned by two departments and are not merged; the answer goes to the EP plan | reviewer | **Waiting for the reviewer** — sent to her 2026-12-15 |
-| Q37 | P3: how far the merge goes for the representative | (a) the group «مؤشرات الموظفين» leaves his dashboard and «مؤشرات الأداء» gains its two numbers; both pages stay; (b) one page for the representative: «لوحة تحكم المبيعات» and «مؤشرات الأداء» become a single entry | **(a)** now. (b) removes an entry SAL §13 lists, and is taken only if the reviewer still sees repetition after (a) | reviewer | **Provisional**, until the reviewer answers: (a) both pages stay — it holds only if Q36 is (a) |
-| Q38 | P4: the filters | «الفرص البيعية»: «له فرصة مفتوحة» and the opportunity's stage — enough? «العملاء المحتملون»: (a) the customers that came from a lead («محالون من خدمة العملاء» today, to be worded as she prefers); (b) a tab that shows the leads list beside the customers; (c) the status «عميل محتمل», which the status filter already gives. Do the same three filters also go on «الفرص البيعية» and «العملاء المحتملون»? | The two opportunity filters as written; **(a)**; the same control on the customers list only, for now | reviewer | **Waiting for the reviewer** — sent to her 2026-12-15 |
-| Q39 | P6: «الطلبات الواردة من خدمة العملاء» | (a) leads only — today's route, nothing to build; (b) transferred requests `TRF-…` only; (c) both | **(c)** — one route for everything that comes from Customer Service | reviewer | **Waiting for the reviewer** — sent to her 2026-12-15 |
-| Q40 | P6: the manager routes the transfers | For: (a) Sales only, as a setting of the receiving department; (b) every receiving department. While the Sales manager is away: (a) the transfer waits, and Customer Service's overdue notice reaches him and the Customer Service managers as today; (b) the executive may assign | **(a)** and **(a)** — the other departments did not ask, and Operations' and IT's staff take their own transfers today. It is Customer Service's module: its manager is told before R11 | owner | **Approved** (owner): (a) Sales only, as a setting; (a) the transfer waits while the manager is away. The Customer Service manager is told before R11. R11 still waits for Q39 |
+| Q35 | P2: the representative's own sales figure | (a) he sees his own invoiced sales in riyals against his target, labelled «المبيعات المحققة»; (b) he sees % achieved only, no amount. In both: no department total, no spending, no budget | **(a)** — the invoices of his own customers already show him their amounts (P5 ✓), and SAL §15 gives him his targets | reviewer | **Provisional**, re-read after Q36: (a) — his own sales in riyals, once, as «المبيعات المحققة» beside his target on «مؤشرات الأداء»; no card titled «إجمالي الإيرادات» for him. Her reply to Q36 gives the rule («لا تظهر الإجمالي للقسم») and does not say amount or percent, so it stays provisional |
+| Q36 | P3: which screen «مؤشرات الموظف» is | No entry has that name. (a) the group «مؤشرات الموظفين» on «لوحة تحكم المبيعات», which for a representative is one row about himself; (b) the portal's «أدائي وتدريبي» (HR's appraisal, a different record); (c) another screen — she names it | **(a)**. If (b): the two are different records owned by two departments and are not merged; the answer goes to the EP plan | reviewer | **Answered by the reviewer: (c)** — the screen is «مؤشرات الأداء» itself: the representative's own figures only, no department total, and his target on the same page (§3.12) |
+| Q37 | P3: how far the merge goes for the representative | (a) the group «مؤشرات الموظفين» leaves his dashboard and «مؤشرات الأداء» gains its two numbers; both pages stay; (b) one page for the representative: «لوحة تحكم المبيعات» and «مؤشرات الأداء» become a single entry | **(a)** now. (b) removes an entry SAL §13 lists, and is taken only if the reviewer still sees repetition after (a) | reviewer | **Provisional**, re-read after Q36: (a) — both pages stay; the one-row group «مؤشرات الموظفين» leaves his dashboard because it repeats «مؤشرات الأداء». It no longer depends on Q36 being (a) |
+| Q38 | P4: the filters | «الفرص البيعية»: «له فرصة مفتوحة» and the opportunity's stage — enough? «العملاء المحتملون»: (a) the customers that came from a lead («محالون من خدمة العملاء» today, to be worded as she prefers); (b) a tab that shows the leads list beside the customers; (c) the status «عميل محتمل», which the status filter already gives. Do the same three filters also go on «الفرص البيعية» and «العملاء المحتملون»? | The two opportunity filters as written; **(a)**; the same control on the customers list only, for now | reviewer | **Answered by the reviewer**: one page — «العملاء» — with the three filters, as the owner reads it. **Provisional** inside it: (a) for «العملاء المحتملون», and the two other pages stay with their own details (§3.13) |
+| Q39 | P6: «الطلبات الواردة من خدمة العملاء» | (a) leads only — today's route, nothing to build; (b) transferred requests `TRF-…` only; (c) both | **(c)** — one route for everything that comes from Customer Service | reviewer | **Answered by the reviewer: (c)** — both |
+| Q40 | P6: the manager routes the transfers | For: (a) Sales only, as a setting of the receiving department; (b) every receiving department. While the Sales manager is away: (a) the transfer waits, and Customer Service's overdue notice reaches him and the Customer Service managers as today; (b) the executive may assign | **(a)** and **(a)** — the other departments did not ask, and Operations' and IT's staff take their own transfers today. It is Customer Service's module: its manager is told before R11 | owner | **Approved** (owner): (a) Sales only, as a setting; (a) the transfer waits while the manager is away. The Customer Service manager is told before R11. Q39 is answered, so R11 has every answer |
 | Q41 | P6: the 24 hours of a lead | Counted from: (a) the referral by Customer Service, as today — the manager's delay in assigning uses the representative's time, and the breach notice goes to both; (b) the manager's assignment to the representative | **(a)** — SAL §3 counts from the referral, and the customer's wait starts there. The value is the setting `crm.leadRegistrationHours` | owner | **Approved** (owner): (a) from the referral |
-| Q42 | P7: «الرقابة» and «الحوكمة» | Read as «الملاحظات الرقابية» and «مهامي من الحوكمة». If «الرقابة» is something else, she names the entry | As read; «الملاحظات الرقابية» follows Q25 | reviewer | **Waiting for the reviewer** — sent to her 2026-12-15 |
-| Q43 | P7: «المستهدفات» for the representative | (a) the entry leaves his menu; his own target is inside «مؤشرات الأداء» with the achieved amount, %, the remainder and the last change's date and reason; the old address sends him there; (b) as (a), without the change's date and reason; (c) he does not see his target at all | **(a)**. (c) contradicts SAL §15 «المستهدفات الخاصة به» and SAL §11, and a representative who cannot see his target cannot follow it | reviewer, then owner | **Approved** (owner): (a) |
-| Q44 | Opened by the answer to Q23 (added 2026-12-15): Sales and the other five types | With «خدمات» only, the Sales department has no door for a device, a tool, operating materials, maintenance or «أخرى»: the portal's «المشتريات» target opens this same form and there is no plain ticket to Procurement (DECISIONS §31 Q3), so option (b) of Q23 named a door that does not exist. (a) accepted as it is: Sales raises nothing else through Procurement; a device is asked from IT by a portal ticket, as every employee does today; (b) the Sales manager keeps a second entry, the ordinary «طلبات الشراء», for the other types, with no Sales service on it; (c) the owner names who raises those purchases for Sales | **(a)** — it is what the note's «فقط» and the owner's answer say, and it needs no build. The setting is one value: it is widened the day Sales needs a tool or materials | owner | **Open** — new, not asked yet |
+| Q42 | P7: «الرقابة» and «الحوكمة» | Read as «الملاحظات الرقابية» and «مهامي من الحوكمة». If «الرقابة» is something else, she names the entry | As read; «الملاحظات الرقابية» follows Q25 | reviewer | **Answered by the reviewer**, taken by the owner: the reading is right, and neither is a menu entry; they reach the department's manager only, as notifications, and «مقروء» is an acknowledgment recorded as a signature (who, when, append-only). What it leaves open is Q45 and Q46 (§3.8; C20) |
+| Q43 | P7: «المستهدفات» for the representative | (a) the entry leaves his menu; his own target is inside «مؤشرات الأداء» with the achieved amount, %, the remainder and the last change's date and reason; the old address sends him there; (b) as (a), without the change's date and reason; (c) he does not see his target at all | **(a)**. (c) contradicts SAL §15 «المستهدفات الخاصة به» and SAL §11, and a representative who cannot see his target cannot follow it | reviewer, then owner | **Approved** (owner): (a). Re-read after Q36 (c), the provisional recommendation is the same: «المستهدفات» does not stay in the representative's menu — his target is on «مؤشرات الأداء» |
+| Q44 | Opened by the answer to Q23 (added 2026-12-15): Sales and the other five types | With «خدمات» only, the Sales department has no door for a device, a tool, operating materials, maintenance or «أخرى»: the portal's «المشتريات» target opens this same form and there is no plain ticket to Procurement (DECISIONS §31 Q3), so option (b) of Q23 named a door that does not exist. (a) accepted as it is: Sales raises nothing else through Procurement; a device is asked from IT by a portal ticket, as every employee does today; (b) the Sales manager keeps a second entry, the ordinary «طلبات الشراء», for the other types, with no Sales service on it; (c) the owner names who raises those purchases for Sales | **(a)** — it is what the note's «فقط» and the owner's answer say, and it needs no build. The setting is one value: it is widened the day Sales needs a tool or materials | owner | **Approved** (owner, 2026-12-15): (a) |
+| Q45 | Opened by the answer to Q42: what «مقروء» settles | A Governance task asks for a reply with a proof file, and a note's corrective action asks for a reply (DECISIONS §34 Q6, Q14). (a) «مقروء — تم الاطلاع» is the receipt only: the task or the action stays open until it is answered, as §34 has it, and Governance sees both the acknowledgment and the reply; (b) «مقروء» is all that is asked of the department: no reply and no proof after it. In both: the signature is the button — opening the page or «تحديد الكل كمقروء» signs nothing | **(a)**. (b) removes the proof §34 Q6 requires and leaves Governance with a signature and no result | owner | **Waiting for the owner** — new. R13 is not built before it |
+| Q46 | Opened by the answer to Q42: who receives, and where | Today a task is told to, and read by, the employees Governance named — who may be representatives — and **not** their manager; a note is told to the department's managers; an action to the employee it names. (a) the manager is added: every task, note and action addressed to his department notifies him and asks for his «مقروء», and the named employee still finds his task in «مهامي» and answers it (§34 Q3–Q4, Q9 and §40 Q27 stand); (b) the manager only: Governance names nobody below the manager, who passes the work on himself — this changes §34 Q3–Q4 and what EP1 puts in «مهامي». For the Sales department only, or for every department | **(a)**, for every department: the acknowledgment is Governance's and the menu is EP1's, and neither has a per-department branch. Built in `erp-1-governance` (R13); if (b), the EP plan gets its note from the EP branch, not from here | owner | **Waiting for the owner** — new. R13 is not built before it |
+| Q47 | Opened by the addition to Q16: a container sale that needs no supply | (a) as built, and as her answer to Q28 says: no Finance approval stage; Finance gets the billing request of the order, Operations gets the request at «تمت موافقة العميل», and neither waits for the other; (b) a Finance approval before Operations on that path too: one new transition, and Operations waits for Finance | **(a)** — SAL §6.1's Finance stage reviews the supplier's price and cost, which this path does not have; the sale's own price is approved on the quote by the discount matrix (SAL §7.2) (C18) | owner | **Provisional**: (a), in force until the owner says otherwise. Holds nothing |
+| Q48 | Opened by the layout of Q14: «الخصم» on the customer's quotation | (a) the column on the internal form and on the billing request only; the customer's document shows the net unit price (SAL §7.3); (b) the customer's document also shows the discount he was given | **(a)** (C19) | owner | **Provisional**: (a), in force until the owner says otherwise. Holds nothing |
 
 ## 6. Permissions
 
@@ -766,15 +914,19 @@ Every rule below is enforced in the API; the screen only hides what the API refu
 | The report's typed notes | The Sales manager writes; the executive reads | Append-only versions; no edit, no delete |
 | «العقود والمستندات» | Each list by its own permission: a representative sees his own customers' rows; invoices need `finance.invoices:view` in the caller's scope, as today | The existing list endpoints with `customerId`; no new read path |
 | «طلب فوترة» from the customer file | Whoever may press it on the order or the contract today | The existing billing-request rule in `modules/sales/billing.ts` |
+| The request's two answers and «مسار الطلب» | Sales writes «يحتاج توريداً من المشتريات؟» and «يحتاج زيارة من التشغيل؟» until the hand-over; whoever may open the request reads the strip | The sales request's existing fields `needsProcurement` and `needsOperations`; the strip is computed on read and stores nothing |
+| The seller's data on a quote | Read by whoever may open the quote's document. Written by the Finance manager only, in «إعدادات المالية» | Finance's setting `finance.sellerProfile`, through a read Finance exports; Sales has no write path and keeps no copy |
+| «الخصم» on a quote | The form and the billing request: Sales, the approver and Finance. The customer's document: never (SAL §7.3; Q48) | The customer's DTO holds no list price and no discount, as today |
 | Sending an issued invoice (Q18) | Finance, as today; plus the invoice's Sales owner and the Sales manager of its department, for an issued invoice that has its PDF | Finance's service; no figure, line or state becomes editable for Sales |
 | «عدد الزيارات» and the contact | Sales, until the hand-over; afterwards through the existing change transition with a reason | The sales request's workflow |
 | «تم التواصل مع العميل», the visit dates | Operations' roles | Operations' module; the entry is append-only |
 | «طلب تعاون مع موردين» | The Sales department's manager and delegates, as for a purchase request today | Procurement's service reads the per-department setting; a type outside it is refused |
 | Hidden menu entries | Not a permission change: the API of the org chart, the delegates and the Governance notes answers exactly as today | — |
-| The representative's scope | Own records only — responsible employee (Q33) — on every list, file, search, counter and card | The scope filters of §2.2, unchanged; R10 adds the one test of §3.10 that walks them all as one representative against another |
-| The sentence of a duplicate | A representative: the responsible employee's display name and nothing else of that file. The manager: the match, as today | `checkDuplicate` and `createCustomer` in `modules/crm/service.ts`; the hidden matches still return no id, number, phone or status |
+| «مقروء — تم الاطلاع» on a Governance note or task | Whoever Q46 names — the department's manager at least; once per person, never undone | Governance's module; an append-only log that Governance and the executive read |
+| The representative's scope | Today: own records only — the responsible employee — on every list, file, search, counter and card. **The rule waits for the owner (Q33, C17)** | The scope filters of §2.2, unchanged until he answers; R12 then adds the one test of §3.10 that walks them all as one representative against another |
+| The sentence of a duplicate (R12, after Q33) | A representative: the responsible employee's display name and nothing else of that file. The manager: the match, as today | `checkDuplicate` and `createCustomer` in `modules/crm/service.ts`; the hidden matches still return no id, number, phone or status |
 | Revenue, spending, budget | The Sales manager and the executive, read-only from Finance. A representative: none of the three; his own invoiced sales against his own target only | `salesDashboard` sends no `budget` object and no employees group to a caller whose scope is own; the reports, the export builder and Finance's revenue reports keep refusing him |
-| «مؤشرات الأداء» and the target | A representative: his own KPIs and his own target, whatever `userId` the request carries. The manager: the department's or one employee's | `salesKpis` and `listTargets`, unchanged; the two task and meeting counts are added inside the same own filter |
+| «مؤشرات الأداء» and the target | A representative: his own KPIs and his own target, whatever `userId` the request carries; no card titled «إجمالي الإيرادات». The manager: the department's or one employee's | `salesKpis` and `listTargets`; the two task and meeting counts are added inside the same own filter; the achieved amount is Finance's revenue on every page (§3.16) |
 | Customer filters | Everyone who sees the list, inside his own scope | `listCustomersQuerySchema` gains the opportunity filters; the query joins the caller's own opportunities only |
 | Customer Service transfers in Sales | The Sales manager: the department's queue, and he assigns. A representative: the transfers assigned to him; he cannot take an unassigned one | `visibility` and `assignTransfer` in `modules/cs/transfers.service.ts` read the receiving department's setting (Q40); a hidden transfer answers "not found" |
 | «المستهدفات» | The manager: reads and edits, as today. A representative: reads his own (the grant stays), with no menu entry | `listTargets`, unchanged |
@@ -784,7 +936,7 @@ Every rule below is enforced in the API; the screen only hides what the API refu
 - **Nothing is deleted.** No collection loses a field or a row. The routes `/hr/org-chart`, `/financial-requests/delegates`, `/governance/notes`, `/governance/my-tasks`, `/governance/my-notices` and `/bd/my-notices` keep answering, because notifications and the audit log link to them.
 - **The org data stays whole**: departments, units, positions, `directManager`, job history.
 - **The delegates already named stay** and keep their rights.
-- **New fields are written on new rows only**: the visit count and the contact on a container sale, the Sales service and the linked request on a purchase request. Older rows show «—»; nothing is back-filled.
+- **New fields are written on new rows only**: the visit count and the contact on a container sale, the Sales service and the linked request on a purchase request, the item's name on a quote line. Older rows show «—»; nothing is back-filled. The request's two answers (`needsProcurement`, `needsOperations`) are existing fields with their existing defaults.
 - **Append-only stays append-only**: the report's notes are versions; the contact step is a log entry; target versions, stage logs, send logs and price entries are untouched.
 - **Removed from the code, not from the data**: the «المراحل التالية» card and its two locale keys.
 - **The department smoke tests** (`apps/api/src/departments.smoke.test.ts`, `apps/web/src/test/departments.test.ts`) keep every route. Where an entry leaves the menu, its row changes from "navigation entry" to "route", in the same slice and listed in its report.
@@ -792,30 +944,35 @@ Every rule below is enforced in the API; the screen only hides what the API refu
 - **The representative's changes remove no data and no grant.** `/sales/targets` keeps answering him with his own targets and sends him to «مؤشرات الأداء» for the same month, so the notifications of a changed target already stored (their link is `/sales/targets?period=`) keep working; new ones link to `/sales/kpi`. His grant `sales.targets:view` (own) stays.
 - **Transfers already taken stay with whoever took them.** The new rule of §3.14 applies to transfers not yet assigned on the day it ships; no assignee is changed, no transfer is returned, and the stage log is untouched.
 - **The duplicate check stores nothing new**: the employee's name is read at the moment of the check and written nowhere. A refused duplicate creates no file, as today.
+- **The one «المحقق» figure changes a number on the screen, not a stored value** (§3.16): targets, their versions, invoices and notes are untouched; the figure is computed when it is read. A report exported before the change keeps the number it was exported with.
+- **The seller's data is not copied into Sales.** The quote's document reads Finance's seller profile when it is drawn; the file stored when the quote is sent is the record of what was sent, as today.
+- **The acknowledgment is a new append-only log** in Governance's module — the note or the task, the person, the time. The notification's read mark stays what it is, and no existing note, task or reply is rewritten.
 
 ## 8. Slices, their order, and the menu entries after EP1
 
-**Timing.** The owner answered §5 on 2026-12-15 and said not to start a slice yet: none starts before he says so. The slices that touch neither the menu nor the home page (R1–R7, R10, R11) do not wait for EP1 or EP2; the questions each one still lacks are listed in §5. **The menu changes wait for EP1** (the menu config `shared/layout/portalNav.ts`, DECISIONS §40), so they are written once against the new config and never against the `AppShell.tsx` lines EP1 replaces. **The Sales home waits for EP2** (the new «الصفحة الرئيسية»), so its cards and its task counts are built once (§3.1).
+**Timing.** The owner answered §5 on 2026-12-15, ruled on the reviewer's replies the same day, and said not to start a slice: none starts before he says so. DECISIONS §42 records the answers. The slices that touch neither the menu nor the home page (R1–R7, R10–R13) do not wait for EP1 or EP2. **The menu changes wait for EP1** (the menu config `shared/layout/portalNav.ts`, DECISIONS §40), so they are written once against the new config and never against the `AppShell.tsx` lines EP1 replaces. **The Sales home waits for EP2** (the new «الصفحة الرئيسية»), so its cards and its task counts are built once (§3.1).
 
-**Who builds where** (`docs/WORKTREES.md` rule 3: a department branch changes only its own folders). Sales' slices are stacked branches in `erp-1-sales`. The parts that belong to Operations, Finance, Procurement and Customer Service are built in their own worktrees on their own branches. The branch names below are proposals.
+**Who builds where** (`docs/WORKTREES.md` rule 3: a department branch changes only its own folders). Sales' slices are stacked branches in `erp-1-sales`. The parts that belong to Operations, Finance, Procurement, Customer Service and Governance are built in their own worktrees on their own branches. The branch names below are proposals.
 
-**Order.** The slice numbers follow the order the notes arrived in, not the build order. Recommended order: in `erp-1-sales`, R1 → **R10** → R2 → R3 → R4, then R8 after EP1 and R9 after EP2; in the other worktrees, **R11 first**, R6 and R7 at any time, R5 after R4. R10 and R11 come early because they are about what a representative must not see; the rest adds or renames.
+**Order.** The slice numbers follow the order the notes arrived in, not the build order. Recommended order: in `erp-1-sales`, R1 → **R10** → R2 → R3 → R4, then R12 once Q33 is answered, R8 after EP1 and R9 after EP2; in the other worktrees, **R11 first**, R6 early (R3's document reads its seller data, and R8 needs its delegates link), R7 at any time, R5 after R4, R13 once Q45 and Q46 are answered. R10 and R11 come early because they are about what a representative must not see, and R10's first commit is the one «المحقق» figure that R2's report reads.
 
-| Slice | Worktree · branch | Delivers | API and data | Shared or other files, listed again in the slice report | Waits for |
+| Slice | Worktree · branch | Delivers | API and data | Shared or other files, listed again in the slice report | State on 2026-12-15 |
 |---|---|---|---|---|---|
-| **R1 — wording** | `erp-1-sales` · `sales-r1` | S1 (the «المراحل التالية» card removed), S2 (the ordinals removed), the search of §3.2 | none | `locales/ar/common.json` | Q4 |
-| **R2 — periods and the performance report** | `erp-1-sales` · `sales-r2` | S2 (the period choice), S3 | `period` as a month, a quarter, a year or `from`/`to` on `GET /sales/dashboard` and `GET /sales/kpi`; the report `sales.report.performance`; the report's notes (append-only) | `packages/shared/src/schemas/salesManagement.ts`, the `ar` locale | Q5–Q12 |
-| **R3 — the customer file** | `erp-1-sales` · `sales-r3` | S4, S5, S6 (the request) | A read for the customer's documents over the existing lists; the contract state on the customers list; the billing request from the customer file through `modules/sales/billing.ts`; the direct sale if Q17 is (a) | `packages/shared/src/schemas/{crm,salesPricing}.ts`, the `ar` locale | Q13–Q17 |
-| **R4 — container sale, Sales' side** | `erp-1-sales` · `sales-r4` | S9 (the form, the automatic hand-over, the facts passed to Operations) | `containerSaleDetailsSchema` gains the visit count and the contact; one automatic transition in `workflows.ts`; `opsPort.ts` passes both | `packages/shared/src/schemas/salesRequests.ts`, `packages/shared/src/notifications.ts` if a notice is added | Q28–Q30, Q32 |
-| **R5 — container sale, Operations' side** | `erp-1-ops` · `ops-sales-handoff` | S9 (the contact shown, «تم التواصل مع العميل», visits against the count) | `modules/ops/*`, `pages/ops/*` | `packages/shared/src/schemas/ops*.ts` | R4 on `main`; Q29–Q31 |
-| **R6 — Finance's side** | `erp-1-finance` · `finance-sales-review` | S6 (print, download, send for Sales), S8 (the link «المفوضون عن القسم» inside «الطلبات المالية») | `modules/finance/invoices.{routes,service}.ts`: the send rule of Q18; Finance's invoice page and requests page | the `ar` locale | Q18–Q20, Q26 |
-| **R7 — «طلب تعاون مع موردين»** | `erp-1-procurement` · `procurement-sales-review` | S7 (the form and the rule) | The per-department setting of allowed types; the Sales service and the linked sales request on the purchase request | `packages/shared/src/schemas/procurement*.ts`, `packages/shared/src/settings.ts` | Q22–Q24 |
+| **R1 — wording** | `erp-1-sales` · `sales-r1` | S1 (the «المراحل التالية» card removed), S2 (the ordinals removed), the search of §3.2 | none | `locales/ar/common.json` | **Ready.** Q4 provisional |
+| **R2 — periods and the performance report** | `erp-1-sales` · `sales-r2` | S2 (the period choice), S3 | `period` as a month, a quarter, a year or `from`/`to` on `GET /sales/dashboard` and `GET /sales/kpi`; the report `sales.report.performance`, its actual read from Finance's revenue function (§3.16); the report's notes (append-only) | `packages/shared/src/schemas/salesManagement.ts`, the `ar` locale | **Ready**, after R10's first commit. Q5–Q8 and Q10–Q12 approved, Q9 provisional |
+| **R3 — the customer file** | `erp-1-sales` · `sales-r3` | S4, S5, S6 (the request and the route) | A read for the customer's documents over the existing lists; the contract state on the customers list; the billing request from the customer file through `modules/sales/billing.ts`; the direct sale (Q17); the request forms ask the two answers and the page shows «مسار الطلب», computed; the quote form and the quote's document in the order of Q14, the customer's copy without «الخصم», the item's name on new quote lines | `packages/shared/src/schemas/{crm,salesPricing,salesRequests}.ts`, the `ar` locale | **Ready.** Q13 provisional; Q14, Q15, Q17 approved; Q16 answered; Q47 and Q48 provisional. The document's full head needs R6's seller read on `main`; until then it prints the name and the logo |
+| **R4 — container sale, Sales' side** | `erp-1-sales` · `sales-r4` | S9 (the form, the automatic hand-over, the facts passed to Operations) | `containerSaleDetailsSchema` gains the visit count and the contact; one automatic transition in `workflows.ts` after `execution_done`, or after «تمت موافقة العميل» when no purchase is needed; `opsPort.ts` passes both | `packages/shared/src/schemas/salesRequests.ts`, `packages/shared/src/notifications.ts` if a notice is added | **Ready.** Q28 answered; Q29, Q30 provisional; Q32 approved |
+| **R5 — container sale, Operations' side** | `erp-1-ops` · `ops-sales-handoff` | S9 (the contact shown, «تم التواصل مع العميل», visits against the count) | `modules/ops/*`, `pages/ops/*` | `packages/shared/src/schemas/ops*.ts` | **Waits for R4 on `main`.** Its questions are answered: Q29, Q30 provisional; Q31 approved |
+| **R6 — Finance's side** | `erp-1-finance` · `finance-sales-review` | S6 (print, download, send for Sales), S8 (the link «المفوضون عن القسم» inside «الطلبات المالية»), S5 (the seller's data for the quote) | `modules/finance/invoices.{routes,service}.ts`: the send rule of Q18; a read of the seller profile exported for Sales; the logo upload on «البيانات الرسمية للجمعية»; Finance's invoice page, requests page and settings page | the `ar` locale | **Ready.** Q18–Q20, Q26 approved. The Finance manager is told before it starts |
+| **R7 — «طلب تعاون مع موردين»** | `erp-1-procurement` · `procurement-sales-review` | S7 (the form and the rule) | The per-department setting of allowed types, set to «خدمات» for Sales; the Sales service and the linked sales request on the purchase request | `packages/shared/src/schemas/procurement*.ts`, `packages/shared/src/settings.ts` | **Ready.** Q22 provisional; Q23, Q24, Q44 approved |
 | — | — | **EP1 is on `main`; `pnpm wt:sync sales`** | — | — | — |
-| **R8 — the menu** | `erp-1-sales` · `sales-r5` | S8, S15, and S7's label | No data. `/sales/targets` sends a representative to «مؤشرات الأداء» for the same month; new notices of a changed target link there | The menu config EP1 creates, `apps/web/src/test/departments.test.ts`, the `ar` locale — all shared, each listed with its reason | EP1; R6 on `main` (the delegates link must exist before the entry is hidden); R10 on `main` (the target must be inside «مؤشرات الأداء» before «المستهدفات» is hidden); Q25–Q27, Q42, Q43 |
+| **R8 — the menu** | `erp-1-sales` · `sales-r5` | S8, S15, and S7's label | No data. `/sales/targets` sends a representative to «مؤشرات الأداء» for the same month; new notices of a changed target link there | The menu config EP1 creates, `apps/web/src/test/departments.test.ts`, the `ar` locale — all shared, each listed with its reason | **Waits for EP1**, and for R6 and R10 on `main` (the delegates link must exist before its entry is hidden; the target must be on «مؤشرات الأداء» before «المستهدفات» is hidden). Q25–Q27, Q43 approved; Q42 answered |
 | — | — | **EP2 is on `main`; `pnpm wt:sync sales`** | — | — | — |
-| **R9 — the Sales home** | `erp-1-sales` · `sales-r6` | S1 (the merged cards and the filter) | `GET /sales/home?scope=&userId=`; the task counts through EP2's read in `core/tasks` | The shared filter component under `apps/web/src/shared/`, the `ar` locale | EP2; Q1–Q3 |
-| **R10 — the representative's view** | `erp-1-sales` · `sales-rep-view`, stacked on `sales-r1` | S10, S11, S12, S13, and the scope test of §3.10 | `checkDuplicate` and `createCustomer` name the responsible employee for a hidden match; `salesDashboard` sends no `budget` and no employees group to a caller whose scope is own; `salesKpis` gains the two counts and the target's last change; `listCustomersQuerySchema` gains the opportunity filters. No new collection, no new grant | `packages/shared/src/schemas/{crm,salesManagement}.ts`, the `ar` locale | Q33–Q38, Q43 |
-| **R11 — Customer Service transfers routed by the Sales manager** | `erp-1-cs` · `cs-sales-routing` | S14 | A setting beside `cs.transferDepartments` that names the receiving departments whose manager routes; `visibility`, `assignTransfer` and the recipients of the transfer notices in `modules/cs/transfers.service.ts`; `pages/cs/TransfersPages.tsx` | `packages/shared/src/settings.ts`, the `ar` locale | Q39–Q41 |
+| **R9 — the Sales home** | `erp-1-sales` · `sales-r6` | S1 (the merged cards and the filter) | `GET /sales/home?scope=&userId=`; the task counts through EP2's read in `core/tasks` | The shared filter component under `apps/web/src/shared/`, the `ar` locale | **Waits for EP2.** Q1, Q2 provisional; Q3 approved |
+| **R10 — the representative's view** | `erp-1-sales` · `sales-rep-view`, stacked on `sales-r1` | S16 first, then S11, S12, S13 | The revenue «المحقق» read from Finance's `revenueFacts` in `achievedFrom`, `salesCellActual` and `reports.ts` (§3.16); `salesDashboard` sends no `budget` and no employees group to a caller whose scope is own; `salesKpis` gains the two counts and the target's last change, and draws no «إجمالي الإيرادات» card for him; `listCustomersQuerySchema` gains the opportunity filters. No new collection, no new grant, no change to any scope filter | `packages/shared/src/schemas/{crm,salesManagement}.ts`, the `ar` locale; `modules/governance/gov-*.test.ts` only if an expected Sales actual moves | **Ready.** Q35, Q37 provisional; Q36, Q38 answered; Q43 approved. S10 moved to R12 |
+| **R11 — Customer Service transfers routed by the Sales manager** | `erp-1-cs` · `cs-sales-routing` | S14 | A setting beside `cs.transferDepartments` that names the receiving departments whose manager routes; `visibility`, `assignTransfer` and the recipients of the transfer notices in `modules/cs/transfers.service.ts`; `pages/cs/TransfersPages.tsx` | `packages/shared/src/settings.ts`, the `ar` locale | **Ready.** Q39 answered; Q40, Q41 approved. The Customer Service manager is told before it starts |
+| **R12 — the representative's scope and the sentence of a duplicate** | `erp-1-sales` · `sales-rep-scope`, after R10 | S10 and the scope test of §3.10 | `checkDuplicate` and `createCustomer` name the responsible employee for a hidden match; one API test over every list, file, search, counter, card and export | `packages/shared/src/schemas/crm.ts`, the `ar` locale | **Waits for the owner: Q33** (C17). Q34 approved |
+| **R13 — «مقروء — تم الاطلاع» on a Governance note and task** | `erp-1-governance` · `gov-acknowledge` | S8, check 2 | An append-only acknowledgments log; the button on the note's and the task's page; the department's manager told as Q46 says; what Governance reads of it | `packages/shared/src/schemas/governance.ts`, `packages/shared/src/notifications.ts`, the `ar` locale | **Waits for the owner: Q45, Q46.** The Governance manager is told before it starts |
 
 **The menu entries this plan changes** — all in R8, after EP1, in the config EP1 creates:
 
@@ -823,13 +980,13 @@ Every rule below is enforced in the API; the screen only hides what the API refu
 |---|---|
 | «الموظفون المفوضون» | Leaves the department manager's menu; reached from «الطلبات المالية» (Q26) |
 | «الهيكل التنظيمي» | Hidden for the people Q27 names |
-| «الملاحظات الرقابية» | Hidden outside Governance (Q25) |
+| «الملاحظات الرقابية» | Hidden outside Governance (Q25, Q42) |
 | «طلبات الشراء» | For the Sales department's manager and delegates the label is «طلب تعاون مع موردين» |
 | «مهامي من الحوكمة», «إشعاراتي من الحوكمة», «إشعاراتي من تطوير الأعمال» | No change by this plan: EP1 does it (DECISIONS §40 Q27) |
 | «المستهدفات» | Leaves the menu of a user whose scope is own (the representative); the manager keeps it. His target is inside «مؤشرات الأداء» (Q43) |
 | «الوارد من خدمة العملاء» | The entry stays for the representative; what it lists changes (R11), not the menu |
 
-No entry is added: the performance report is inside «التقارير», and the new tab is inside the customer file.
+No entry is added: the performance report is inside «التقارير», and the new tab is inside the customer file. Two entries arrived with the sync of 2026-12-15 and are not changed by this plan: «مصفوفة الخصومات والاعتمادات» now shows to every reader of the price list, and «كشف حساب عميل» to Sales readers of invoices (DECISIONS §41.2).
 
 **Each slice ships alone** and is walked by the owner on its worktree's servers, then merged fast-forward only, after `wt:sync`, `wt:check`, CI green and the owner's approval (`docs/WORKTREES.md`). The reviewer's checks of §3 are walked on staging once that slice is on `main` and staging has been updated from it.
 
@@ -840,48 +997,25 @@ No entry is added: the performance report is inside «التقارير», and th
 | Part | Owner | Folder |
 |---|---|---|
 | The Sales home, the dashboard, the reports, the customer file, quotes, the sales request and its workflow, Sales' port to Operations | Sales | `apps/web/src/pages/sales/`, `apps/api/src/modules/{sales,crm}/`, `packages/shared/src/schemas/{sales*,crm}.ts` |
-| The invoice's send rule, the invoice page, the delegates page and «الطلبات المالية» | Finance | `apps/api/src/modules/finance/`, `apps/web/src/pages/finance/` |
+| The invoice's send rule, the invoice page, the delegates page and «الطلبات المالية»; the seller profile «البيانات الرسمية للجمعية», its screen, its logo and its read | Finance | `apps/api/src/modules/finance/`, `apps/web/src/pages/finance/` |
 | The purchase request, its form and its settings | Procurement | `apps/api/src/modules/procurement/`, `apps/web/src/pages/procurement/` |
 | The intake, the visits and the contact step | Operations | `apps/api/src/modules/ops/`, `apps/web/src/pages/ops/` |
 | The receiving queue of transfers, who may take or assign, the transfer notices, the setting | Customer Service | `apps/api/src/modules/cs/`, `apps/web/src/pages/cs/` |
+| Notes, tasks and the acknowledgment «مقروء — تم الاطلاع» | Governance | `apps/api/src/modules/governance/`, `apps/web/src/pages/governance/` |
 | The customer duplicate check, the customers list and its filters, leads | Sales (the shared CRM module is in Sales' folders) | `apps/api/src/modules/crm/`, `packages/shared/src/schemas/crm.ts` |
 | The targets | the one target store | `apps/api/src/core/targets/` — read only by this plan |
 | The menu config, the router, the `ar` locale, the smoke tests, the shared filter component, `core/tasks` | shared | listed in every slice report with the reason |
 | «الصفحة الرئيسية», «مهامي», «لوحة تحكم الفريق», the Governance and BD personal entries | the EP slices (`hr-ep1` → `hr-ep8`) | not touched here |
 | Phase wording in Marketing's locale | Marketing | reported in §3.2, not changed here |
 
-## 10. DECISIONS entry — DRAFT, not approved
+## 10. DECISIONS entry — written as §42
 
-> **Draft.** This text is not in `docs/DECISIONS.md` and decides nothing. The owner answered the plan on 2026-12-15 (§5) and said not to write the entry yet: it is written once the reviewer has answered her seven questions, from the Answer column of §5, and takes the next free number then. `main` ends at §40 and `infra-qa-fixes` takes §41 (the QA findings of 2026-12-14); `cs-app-plan` holds an unapproved draft that is renumbered at its own `wt:sync`. The text below is as it was written before the answers: where it and §5 differ — the types of Q23, the periods of Q5, the departments of Q40 — §5 is right.
+The entry is `docs/DECISIONS.md` **§42 «Sales: the reviewer's notes of 2026-12-15 — plan approval»**, written on 2026-12-15 once the reviewer had answered and `main` carried §41 (the QA findings of 2026-12-14). It records what is settled, what is provisional, and what waits for the owner: Q33, Q45 and Q46. **Nothing is built by it.**
 
-**(number not assigned — draft). Sales: the reviewer's notes of 2026-12-15 — plan approval**
+Where this plan and §42 differ, §42 wins (CLAUDE.md); this plan is the detail behind it — the notes verbatim, the map, the cards with their checks, the conflicts, the questions with their options.
 
-[SAL §3, §4, §5.1, §6.1, §7.3, §7.4, §8.1, §11, §13, §15; FIN §7, §8, §12; PRC §2; OPS §2.1; CS §6.7, §6.8; HR §3.1, §9.2.] The reviewer's two sets of notes on the Sales department, written as the Sales department manager and as a sales representative, are planned in `docs/SALES_REVIEW_PLAN.md`: the notes verbatim in its §0, today's map in §2, each note marked exists / change / new / remove in §3, the conflicts in §4, the questions in §5. **Nothing is built by this section**; the slices R1–R11 follow §8, the menu changes after EP1 and the Sales home after EP2 (DECISIONS §40).
+The earlier entries that §42 changes carry a dated note pointing to it: §20 «Duplicates» and «Routes per type», §27 «Who does what on a transfer», §29 Q5, §30 Q3, Q10 and Q11, §31 Q3, and §40 «The menu». §28 Q13 is unchanged (Q31), and §34 gets its note only when Q45 and Q46 are answered.
 
-What would be decided, each line standing only once its question is answered:
-
-- **Invoices stay with Finance** (FIN §7; §30 Q1). On the customer file Sales gets a quote from the price list, a one-press «طلب فوترة», and — once Finance has issued the invoice — print, download of the program's PDF and send, logged on the invoice (Q15, Q17, Q18). Adds to §30 Q3 (the request's door) and Q11 (who may send).
-- **The customer file** shows the customer's contracts with their state, quotes, requests and invoices as views of the same records (Q13).
-- **The Sales home**: one set of cards, a filter of whose data and of tasks for the manager, a representative's page unchanged (Q1–Q3); built after EP2 and sharing its tasks read. Changes §20 «S1 home».
-- **The dashboard**: the ordinals leave the five group titles (Q4); the period is a month, a quarter, a year or a chosen month (Q5, Q6).
-- **«تقرير أداء القسم»**: service line, target from the one target store, actual from Finance's invoices, % achieved, evidence, notes; nothing typed but the notes; a missing target shows «—» (Q7–Q12). No target value is shipped.
-- **«طلب تعاون مع موردين»**: the Sales department's purchase request carries the Sales service and only the types the owner allows Sales; the setting is empty for every other department (Q22–Q24). Adds to §31 Q3–Q4.
-- **The menu**: «الموظفون المفوضون» leaves the menu and stays behind «الطلبات المالية» (Q26; §29 Q5 stands); «الهيكل التنظيمي» is hidden for the people Q27 names and every org record stays; «الملاحظات الرقابية» is hidden outside Governance (Q25; adds to §40 Q27).
-- **Container sale to Operations**: Sales sets the number of visits and the contact; the hand-over is automatic at the moment of Q28; Operations records the customer contact and schedules up to the count (Q28–Q30). Periodic contracts keep §28 Q13 unless Q31 says otherwise.
-- **Phase wording**: «المراحل التالية» and any phase name a user can read are removed from the Sales screens.
-- **The representative's scope** is the records he is responsible for (SAL §15, §8.1; Q33), proved on the server by one test over every list, file, search, counter, card and export.
-- **A repeated customer** names the responsible employee to a representative, and nothing else of that file (Q34). Changes §20 «Duplicates» on that one point; the block on the same official number and the manager's confirmation stand (FIN §8).
-- **Revenue and spending**: a representative is sent no department total, no spending and no budget; his own invoiced sales appear once, against his own target (Q35). The manager's figures stay read-only from Finance (SAL §8.3).
-- **«مؤشرات الأداء» is the representative's one place** for his KPIs and his target; the group «مؤشرات الموظفين» is the manager's (Q36, Q37). «المستهدفات» leaves the representative's menu and his own target stays readable there (SAL §15; Q43).
-- **The customers list** filters by the customer's opportunities as well as by status and by lead origin (Q38).
-- **From Customer Service**: leads keep their route and their 24 hours from the referral (§20 Q13; Q41). A transferred request to Sales is routed by the Sales manager; a representative sees and is told of only what is assigned to him (Q39, Q40). Changes §27 «Who does what on a transfer» for the departments the setting names — Sales only, until the owner adds another.
-- **The representative's menu**: the Governance and BD personal entries leave with EP1 (§40 Q27); «الملاحظات الرقابية» follows Q25 (Q42).
-
-**«مؤقت حتى اعتماد المالك» — the owner's values, empty until he gives them:** the types Sales may request from Procurement (Q23); what a quarter and a year are (Q5); every target (SAL §11); the receiving departments whose manager routes Customer Service's transfers, beyond Sales (Q40).
-
-**Open after approval:** the previous program's invoice screen (Q14); the platform's PDF function (Q19); the Microsoft 365 mail link (Q20; DECISIONS §36).
-
-**Earlier entries that would carry a dated note pointing here:** §20 (the Sales home, the dashboard, the reports, «Duplicates»), §27 («Who does what on a transfer», «The receiving department sees the transfer only»), §28 Q13 (only if Q31 is (b)), §29 Q5 (where the delegates page is reached), §30 Q3 and Q11, §31 Q3–Q4, §40 Q27.
 
 ## 11. What the reviewer walks on staging
 
@@ -893,18 +1027,19 @@ The link and the sample accounts are in `docs/STAGING_TESTING.md`; the owner han
 | S2 «لوحة تحكم المبيعات» | §3.3 | R1, R2 | sultan, abdullah |
 | S3 «تقرير أداء القسم» | §3.4 | R2 | sultan, reem, abdullah |
 | S4 «ملف العميل» and the customers list | §3.5 | R3 | reem, majed |
-| S5 «عرض سعر» from the customer file | §3.5 | R3 | reem, abdullah (approval) |
-| S6 «طلب فوترة» and the issued invoice | §3.5 | R3, R6 | reem, majed, shahad |
+| S5 «عرض سعر» from the customer file, and the quote's document | §3.5 | R3, R6 | reem, abdullah (approval), shahad |
+| S6 «طلب فوترة», the request's route, and the issued invoice | §3.5 | R3, R6 | reem, majed, shahad, nasser |
 | S7 «طلب تعاون مع موردين» | §3.7 | R7, R8 | sultan, reem, nasser, khalid |
-| S8 the Sales manager's menu | §3.8 | R6, R8 (and EP1) | sultan, bassam, nawaf, reem |
-| S9 container sale to Operations | §3.9 | R4, R5 | reem, khalid, fahad |
-| S10 «العملاء» للمندوب: the scope and the sentence of a duplicate | §3.10 | R10 | reem, majed, sultan |
+| S8 the Sales manager's menu, and «مقروء» on a Governance note | §3.8 | R6, R8 (and EP1), R13 | sultan, bassam, nawaf, reem |
+| S9 container sale to Operations | §3.9 | R4, R5 | reem, nasser, khalid, fahad |
+| S10 «العملاء» للمندوب: the scope and the sentence of a duplicate | §3.10 | R12 — waits for Q33 | reem, majed, sultan |
 | S11 «لوحة تحكم المبيعات» as the representative sees it | §3.11 | R10 | reem, sultan |
 | S12 «مؤشرات الأداء» for the representative | §3.12 | R10 | reem, sultan |
 | S13 the customers list's filters | §3.13 | R10 | reem, sultan |
 | S14 «الوارد من خدمة العملاء» and the leads | §3.14 | R11 | arwa, sultan, reem, majed, khalid |
 | S15 the representative's menu | §3.15 | R8 (and EP1) | reem, sultan, bassam |
+| S16 «المحقق»: one figure in «المستهدفات», «مؤشرات الموظفين» and «مؤشرات الأداء» | §3.16 | R10 | sultan, reem |
 
-**Not verified in a browser.** This plan was written from the code and one screenshot. The points marked "to verify in the slice" are: the unused locale key of §3.2; the download button a Sales reader sees on an issued invoice (§3.5); the notification of a Governance note to a department's manager (§3.8); how credit notes count in the revenue figure (Q10); the scope of the shared tasks endpoint and of discussions, calendar, comments and documents for a representative (§2.2 "to prove" — the test of §3.10 settles them, and a failure there is fixed in R10 before anything else); what the customer file's link to Finance's statement shows a representative (§3.11).
+**Not verified in a browser.** This plan was written from the code, one screenshot, and the owner's descriptions of three images that are not in the repository. Since the first version, three points were settled by reading: a Governance note does notify its department's managers (§3.8); credit and debit notes are in the dashboard's revenue and not in the targets' (§3.16); a representative's statement link shows his own customers (DECISIONS §41.2). The points still marked "to verify in the slice" are: the unused locale key of §3.2; the download button a Sales reader sees on an issued invoice (§3.5); that each service type's workflow yields its «مسار الطلب» (§3.5); how the server-rendered quote carries the logo, and that the riyal sign prints in its font (§3.5); a revenue target by material when a note's line names no item (§3.16); the scope of the shared tasks endpoint and of discussions, calendar, comments and documents for a representative (§2.2 "to prove" — the test of §3.10 settles them in R12).
 
 **What the server already refuses.** Two of the representative's notes (P1's scope and P2's totals) describe things the API does not send him today, with the one exception of §3.14. They are still work in this plan: the labels that read as department figures are corrected (§3.11), and the scope is proved by one test over every surface (§3.10).
