@@ -133,11 +133,9 @@ export function ContractsPage() {
           </Table>
         )}
       </Card>
-      <ContractDialog
-        open={open}
-        onClose={() => setOpen(false)}
-        customerId={get('customerId') || undefined}
-      />
+      {/* Mounted only while open: its customer list is for those who create contracts; Finance reads the register
+          and may not list customers (ERP-009). */}
+      {open && <ContractDialog open onClose={() => setOpen(false)} customerId={get('customerId') || undefined} />}
     </>
   );
 }
@@ -625,7 +623,7 @@ export function ContractPage() {
           </ol>
         </Card>
       </div>
-      <ContractDialog open={renewOpen} onClose={() => setRenewOpen(false)} renewalOf={id} />
+      {renewOpen && <ContractDialog open onClose={() => setRenewOpen(false)} renewalOf={id} />}
       <ScheduleDoneDialog
         contract={c}
         entryId={doneFor}

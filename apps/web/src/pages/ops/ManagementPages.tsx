@@ -12,6 +12,7 @@ import { Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select,
 import { useToast } from '@/shared/ui/Toast';
 import { kg, num, query, useOpsMeta } from './_data';
 import { Stat } from './_ui';
+import { useExportResources } from '@/lib/exportResources';
 
 /** «لوحة تحكم وتقارير تشغيلية» [OPS §5, §6, §8.8] and Finance's «العمليات المنفذة» [§4]; DECISIONS §28 Q9, Q15, Q16. */
 const monthStart = () => `${riyadhToday().slice(0, 7)}-01`;
@@ -167,7 +168,7 @@ export function OpsReportsPage() {
     else n.delete(k);
     setSp(n, { replace: true });
   };
-  const resources = useQuery({ queryKey: ['export', 'resources'], queryFn: () => get<{ items: { resource: string; labelAr: string; fields: { key: string; labelAr: string }[] }[] }>('/export/resources') });
+  const resources = useExportResources<{ resource: string; labelAr: string; fields: { key: string; labelAr: string }[] }>();
   const available = useMemo(() => (resources.data?.items ?? []).filter((r) => r.resource.startsWith('ops.report.')), [resources.data]);
   const [code, setCode] = useState<string>(OPS_REPORTS[0].resource);
   const current = available.find((r) => r.resource === code) ?? available[0];

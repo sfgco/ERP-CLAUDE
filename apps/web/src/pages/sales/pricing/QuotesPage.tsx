@@ -137,13 +137,17 @@ export function QuotesPage() {
           </Table>
         )}
       </Card>
-      <QuoteBuilderDialog
-        open={open}
-        onClose={() => setOpen(false)}
-        customerId={get('customerId') || undefined}
-        opportunityId={get('opportunityId') || undefined}
-        requestId={get('requestId') || undefined}
-      />
+      {/* Mounted only while open: its customer and price lists are for those who create quotes; Finance reads the
+          register and may not list customers (ERP-009). */}
+      {open && (
+        <QuoteBuilderDialog
+          open
+          onClose={() => setOpen(false)}
+          customerId={get('customerId') || undefined}
+          opportunityId={get('opportunityId') || undefined}
+          requestId={get('requestId') || undefined}
+        />
+      )}
     </>
   );
 }

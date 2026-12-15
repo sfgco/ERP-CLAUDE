@@ -239,3 +239,26 @@ describe('QA 2026-12-14 — numbers use the digits dates use [ERP-013]', () => {
     expect(bare).toEqual([]);
   });
 });
+
+describe('QA 2026-12-14 — a page asks the API only what its reader may read [ERP-009, ERP-021, ERP-022]', () => {
+  const src = (p: string) => readFileSync(join(webSrc, p), 'utf8');
+
+  it('the export resources are asked through one hook, gated on exports:view', () => {
+    const callers = walk(webSrc)
+      .filter((p) => readFileSync(p, 'utf8').includes("'/export/resources'"))
+      .map((p) => relative(webSrc, p));
+    expect(callers).toEqual(['lib/exportResources.ts']);
+    expect(src('lib/exportResources.ts')).toContain("enabled: enabled && can('exports', 'view')");
+  });
+
+  it('the quote and contract dialogs, which list customers, are mounted only while open', () => {
+    expect(src('pages/sales/pricing/QuotesPage.tsx')).toMatch(/\{open && \(\s*<QuoteBuilderDialog/);
+    const contracts = src('pages/sales/pricing/ContractsPage.tsx');
+    expect(contracts).toMatch(/\{open && <ContractDialog/);
+    expect(contracts).toMatch(/\{renewOpen && <ContractDialog/);
+  });
+
+  it("Marketing's incoming pages do not list Marketing's projects", () => {
+    expect(src('pages/marketing/RequestsPages.tsx')).toContain('useProjects({}, !incoming)');
+  });
+});

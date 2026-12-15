@@ -169,7 +169,9 @@ function useFilters(keys: string[]) {
 
 function Filters({ incoming, states, stateKey, types, values, set, children }: { incoming: boolean; states: readonly string[]; stateKey: string; types: string[]; values: Record<string, string>; set: (k: string, v: string) => void; children?: ReactNode }) {
   const { t } = useTranslation();
-  const projects = useProjects();
+  // The project filter is Marketing's own; Finance and Procurement read the incoming rows, which carry the project's
+  // name, and may not list Marketing's projects (ERP-021).
+  const projects = useProjects({}, !incoming);
   return (
     <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
       {!incoming && (

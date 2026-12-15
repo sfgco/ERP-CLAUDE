@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { SALES_REPORTS, SALES_REPORT_GROUPS, SALES_SERVICE_TYPES } from '@eayni/shared';
-import { api, get } from '@/lib/api';
+import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import {
@@ -23,6 +23,7 @@ import {
 import { useToast } from '@/shared/ui/Toast';
 import { useSalesTeam } from '../_data';
 import { currentPeriod } from './_data';
+import { useExportResources } from '@/lib/exportResources';
 
 interface Resource {
   resource: string;
@@ -53,10 +54,7 @@ export function SalesReportsPage() {
   const { t } = useTranslation();
   const toast = useToast();
   const { formatDate, formatDateTime } = usePrefs();
-  const resources = useQuery({
-    queryKey: ['export', 'resources'],
-    queryFn: () => get<{ items: Resource[] }>('/export/resources'),
-  });
+  const resources = useExportResources<Resource>();
   const team = useSalesTeam();
   const available = useMemo(
     () =>

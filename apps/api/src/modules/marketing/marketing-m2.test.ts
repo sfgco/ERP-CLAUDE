@@ -90,6 +90,9 @@ describe('Marketing M2 — expense requests [MKT §8]', () => {
     const queue = await api(fx.t.shahad).get('/marketing/expenses?view=incoming');
     expect(queue.body.items).toHaveLength(1);
     expect(queue.body.items[0]).toMatchObject({ number, stateAr: 'تحت المراجعة', marketingStateAr: 'بانتظار اعتماد المالية' });
+    // The incoming row names its project; Finance does not list Marketing's projects, so the page never asks (ERP-021).
+    expect(queue.body.items[0].projectName).toBeTruthy();
+    expect((await api(fx.t.shahad).get('/marketing/projects')).status).toBe(403);
     expect((await api(fx.t.lama).patch(`/marketing/expenses/${id}`, { amountHalalas: 9_000_00 })).status).toBe(400);
     // Finance staff ask for completion (reason required); they cannot approve.
     expect((await act(fx.t.shahad, 'expenses', id, { action: 'finance_return' })).status).toBe(400);
@@ -227,7 +230,11 @@ describe('Marketing M2 — procurement tickets [MKT §10]', () => {
     expect((await act(fx.t.lama, 'procurement', id, { action: 'submit' })).status).toBe(403);
     expect((await act(fx.t.hind, 'procurement', id, { action: 'submit' })).body).toMatchObject({ state: 'under_review', stateAr: 'قيد المراجعة', holder: 'procurement' });
     expect(await Notification.exists({ userId: fx.u.salem._id, type: 'marketing.procurement.incoming' })).toBeTruthy();
-    expect((await api(fx.t.salem).get('/marketing/procurement?view=incoming')).body.items.map((x: { number: string }) => x.number)).toEqual([number]);
+    const incoming = await api(fx.t.salem).get('/marketing/procurement?view=incoming');
+    expect(incoming.body.items.map((x: { number: string }) => x.number)).toEqual([number]);
+    // The incoming row names its project; Procurement does not list Marketing's projects, so the page never asks (ERP-021).
+    expect(incoming.body.items[0].subjectLabel).toBe('تطبيق عيني');
+    expect((await api(fx.t.salem).get('/marketing/projects')).status).toBe(403);
     // Quotes: Procurement only [MKT §10.2 صلاحيات قسم التسويق]; a transfer to Finance needs one.
     expect((await act(fx.t.salem, 'procurement', id, { action: 'send_to_finance' })).status).toBe(400);
     const file = await upload(fx.t.hind, 'q.pdf');

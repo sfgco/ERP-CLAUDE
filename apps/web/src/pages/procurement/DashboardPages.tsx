@@ -11,6 +11,7 @@ import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, Query
 import { useToast } from '@/shared/ui/Toast';
 import { query, sar, usePrcMeta } from './_data';
 import { Sar } from './_ui';
+import { useExportResources } from '@/lib/exportResources';
 
 /**
  * «لوحة تحكم وتقارير مختصرة» [PRC §7, §8, §10.6; plan §7.9–§7.11]: the eight lines of PRC §7 (each card opens the list
@@ -237,7 +238,7 @@ export function PrcReportsPage() {
     else n.delete(k);
     setSp(n, { replace: true });
   };
-  const resources = useQuery({ queryKey: ['export', 'resources'], queryFn: () => get<{ items: { resource: string; labelAr: string; fields: { key: string; labelAr: string }[] }[] }>('/export/resources') });
+  const resources = useExportResources<{ resource: string; labelAr: string; fields: { key: string; labelAr: string }[] }>();
   const available = useMemo(() => (resources.data?.items ?? []).filter((r) => r.resource.startsWith('procurement.report.')), [resources.data]);
   const [code, setCode] = useState<string>(PRC_REPORTS[0].resource);
   const current = available.find((r) => r.resource === code) ?? available[0];

@@ -190,10 +190,12 @@ export function AppShell() {
       show: can('sales.pricelist', 'view'),
     },
     {
+      // Shown to whoever its route admits (sales.pricelist:view); the API narrows the approvals log to the reader's own
+      // (ERP-006, accepted as intended — DECISIONS §41.2).
       to: '/sales/discount-matrix',
       label: t('nav.salesDiscountMatrix'),
       icon: Percent,
-      show: can('sales.quotes', 'approve'),
+      show: can('sales.pricelist', 'view'),
     },
     {
       to: '/sales/contracts',
@@ -206,6 +208,14 @@ export function AppShell() {
       label: t('nav.invoices'),
       icon: Landmark,
       show: can('finance.invoices', 'view') && !isFinance,
+    },
+    {
+      // Sales reads its own customers' statements (the API narrows them); Finance and the executive find the page under
+      // Finance (ERP-007, accepted as intended — DECISIONS §41.2).
+      to: '/finance/statement',
+      label: t('nav.finCustomerStatement'),
+      icon: FileText,
+      show: can('finance.invoices', 'view') && !isFinance && !finMeta.data?.executive,
     },
     { to: '/sales/kpi', label: t('nav.salesKpi'), icon: Gauge, show: can('sales.kpi', 'view') },
     { to: '/sales/targets', label: t('nav.salesTargets'), icon: Target, show: can('sales.targets', 'view') },

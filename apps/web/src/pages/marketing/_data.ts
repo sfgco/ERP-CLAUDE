@@ -250,10 +250,11 @@ export const query = qs;
 
 export const useMarketingMeta = () =>
   useQuery({ queryKey: ['mkt', 'meta'], queryFn: () => get<MarketingMeta>('/marketing/meta'), staleTime: 60_000 });
-export const useProjects = (p: { state?: string; mine?: boolean; q?: string } = {}) =>
+export const useProjects = (p: { state?: string; mine?: boolean; q?: string } = {}, enabled = true) =>
   useQuery({
     queryKey: ['mkt', 'projects', p],
     queryFn: () => get<{ items: ProjectCard[]; total: number; canCreate: boolean }>(`/marketing/projects${qs(p)}`),
+    enabled,
   });
 export const useProject = (id?: string) =>
   useQuery({ queryKey: ['mkt', 'project', id], queryFn: () => get<ProjectFull>(`/marketing/projects/${id}`), enabled: !!id });

@@ -8,6 +8,7 @@ import { BdNumber, BdReaderOnly, When, reason } from './_ui';
 import { PeriodPicker } from '../governance/HomePage';
 import { arNum, kpiValue, sar, type KpiFigure } from './_format';
 import type { Paged } from './_data';
+import { useExportResources } from '@/lib/exportResources';
 
 /**
  * b6 [BD §1.6, §5, §6; DECISIONS §35 Q27–Q36, Q38; port P9]: «مؤشرات الأداء», «التنبيهات الذكية», «السجل», Finance's
@@ -200,7 +201,7 @@ export function BdLogPage() {
   const params = new URLSearchParams(sp);
   params.set('limit', '25');
   const q = useQuery({ queryKey: ['bd', 'log', params.toString()], queryFn: () => get<Paged<LogRow>>(`/bd/log?${params.toString()}`) });
-  const resources = useQuery({ queryKey: ['export', 'resources'], queryFn: () => get<{ items: { resource: string; fields: { key: string }[] }[] }>('/export/resources') });
+  const resources = useExportResources<{ resource: string; fields: { key: string }[] }>();
   const download = async (format: 'xlsx' | 'pdf') => {
     const fields = resources.data?.items.find((r) => r.resource === resource)?.fields.map((f) => f.key) ?? [];
     const filters = Object.fromEntries(['q', 'type', 'from', 'to'].map((k) => [k, sp.get(k) ?? '']).filter(([, v]) => v));

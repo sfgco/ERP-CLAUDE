@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { WORKFLOW_ACTOR_AR, WORKFLOW_FIELD_AR } from '@eayni/shared';
-import { auth, loginAs, makeUser, testApp } from '../test/helpers';
+import { auth, loginAs, makeDepartment, makeUser, testApp } from '../test/helpers';
 import { baselineDefinitions } from '../bootstrap';
 import { setSetting } from './settings/service';
 import { SYSTEM_ACTOR } from './http/context';
@@ -75,5 +75,68 @@ describe('QA 2026-12-14 — a sales request state is one the workflow labels [ER
     const err = doc.validateSync(['state']);
     expect(err?.errors.state?.kind).toBe('enum');
     expect(new SalesRequest({ state: 'closed_success' }).validateSync(['state'])).toBeUndefined();
+  });
+});
+
+describe('QA 2026-12-14 — pages ask only what the role may read [ERP-008, ERP-009, ERP-022]', () => {
+  const get = (token: string, path: string) => request(app()).get(`/api/v1${path}`).set(auth(token));
+
+  it('GET /roles: the admin reads the definitions, HR reads the names only, others are refused [ERP-008]', async () => {
+    const admin = await as('qa-admin@eayni.local', [{ role: 'system_admin' }]);
+    const full = await get(admin, '/roles');
+    expect(full.status).toBe(200);
+    expect(
+      full.body.items.find((r: { code: string }) => r.code === 'hr_officer').grants.length,
+    ).toBeGreaterThan(0);
+    for (const role of ['hr_officer', 'hr_manager']) {
+      const token = await as(`qa-${role}@eayni.local`, [{ role: 'employee' }, { role }]);
+      const res = await get(token, '/roles');
+      expect(res.status, role).toBe(200);
+      const hr = res.body.items.find((r: { code: string }) => r.code === 'hr_officer');
+      expect(hr).toMatchObject({
+        code: 'hr_officer',
+        nameAr: 'مسؤول الموارد البشرية',
+        departmentScoped: false,
+      });
+      for (const r of res.body.items)
+        expect(Object.keys(r).sort(), role).toEqual(['_id', 'code', 'departmentScoped', 'nameAr']);
+    }
+    for (const role of ['employee', 'finance_staff', 'it_staff']) {
+      const token = await as(`qa-no-roles-${role}@eayni.local`, [
+        { role: 'employee' },
+        ...(role === 'employee' ? [] : [{ role }]),
+      ]);
+      expect((await get(token, '/roles')).status, role).toBe(403);
+    }
+  });
+
+  it('Finance reads the quote and contract registers but not the customer list the create dialogs use [ERP-009]', async () => {
+    for (const role of ['finance_staff', 'finance_manager']) {
+      const token = await as(`qa-${role}-sales@eayni.local`, [{ role: 'employee' }, { role }]);
+      expect((await get(token, '/sales/quotes')).status, `${role} quotes`).toBe(200);
+      expect((await get(token, '/sales/contracts')).status, `${role} contracts`).toBe(200);
+      expect((await get(token, '/crm/customers?limit=20')).status, `${role} customers`).toBe(403);
+    }
+    const rep = await as('qa-rep@eayni.local', [{ role: 'employee' }, { role: 'sales_rep' }]);
+    expect((await get(rep, '/crm/customers?limit=20')).status).toBe(200);
+  });
+
+  it('the export resources are for those who may export: IT staff are refused, the IT manager gets the IT reports [ERP-022]', async () => {
+    // Membership of `it` implies «موظف التقنية»; its department manager is «مدير التقنية» (DECISIONS §32).
+    await setSetting('auth.mfaRequiredRoles', [], SYSTEM_ACTOR);
+    const it = await makeDepartment('it', 'التقنية');
+    await makeUser('qa-it-staff@eayni.local', [{ role: 'employee' }], { departmentId: it._id });
+    await makeUser(
+      'qa-it-manager@eayni.local',
+      [{ role: 'employee' }, { role: 'department_manager', departmentId: String(it._id) }],
+      { departmentId: it._id },
+    );
+    const staff = await loginAs('qa-it-staff@eayni.local');
+    expect((await get(staff, '/it/kpi')).status).toBe(200); // the reports page's figures stay readable
+    expect((await get(staff, '/export/resources')).status).toBe(403);
+    const manager = await loginAs('qa-it-manager@eayni.local');
+    const res = await get(manager, '/export/resources');
+    expect(res.status).toBe(200);
+    expect(res.body.items.some((r: { resource: string }) => r.resource.startsWith('it.report.'))).toBe(true);
   });
 });
