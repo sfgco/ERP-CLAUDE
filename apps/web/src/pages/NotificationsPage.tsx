@@ -32,16 +32,105 @@ const GROUPS: Record<string, string[]> = {
   ],
   meetings: ['meeting.created', 'meeting.reminder', 'training.added'],
   // Customer Service [CS §6.12]: distribution, transfers and delays.
-  cs: ['cs.conversation.assigned', 'cs.conversation.reassigned_away', 'cs.conversation.response_overdue', 'cs.conversation.resolution_overdue', 'cs.transfer.created', 'cs.transfer.assigned', 'cs.transfer.updated', 'cs.transfer.result', 'cs.transfer.returned', 'cs.transfer.sent_back', 'cs.transfer.overdue', 'cs.customer.inactive', 'cs.reactivation.requested', 'cs.reactivation.answered'],
-  ops: ['ops.job.assigned', 'ops.job.late', 'ops.visit.assigned', 'ops.visit.rescheduled', 'ops.visit.reminder', 'ops.visit.completed', 'ops.visit.not_done', 'ops.visit.late', 'ops.container.return_due', 'ops.vehicle.booked', 'ops.finance.notice'],
+  cs: [
+    'cs.conversation.assigned',
+    'cs.conversation.reassigned_away',
+    'cs.conversation.response_overdue',
+    'cs.conversation.resolution_overdue',
+    'cs.transfer.created',
+    'cs.transfer.assigned',
+    'cs.transfer.updated',
+    'cs.transfer.result',
+    'cs.transfer.returned',
+    'cs.transfer.sent_back',
+    'cs.transfer.overdue',
+    'cs.customer.inactive',
+    'cs.reactivation.requested',
+    'cs.reactivation.answered',
+  ],
+  ops: [
+    'ops.job.assigned',
+    'ops.job.late',
+    'ops.visit.assigned',
+    'ops.visit.rescheduled',
+    'ops.visit.reminder',
+    'ops.visit.completed',
+    'ops.visit.not_done',
+    'ops.visit.late',
+    'ops.container.return_due',
+    'ops.vehicle.booked',
+    'ops.finance.notice',
+  ],
   // Finance [FIN §13]: a new invoice, a statement, a delegation, the authority matrix and bank-data changes.
-  finance: ['finance.request.received', 'finance.request.withdrawn', 'finance.statement.received', 'finance.delegate.named', 'finance.authority.changed', 'finance.party.bank_change', 'finance.request.needs_completion', 'finance.request.completed', 'finance.request.awaiting_approval', 'finance.request.decided', 'finance.review.late', 'finance.request.paid', 'finance.payable.due_soon', 'finance.payable.overdue', 'finance.custody.overdue'],
+  finance: [
+    'finance.request.received',
+    'finance.request.withdrawn',
+    'finance.statement.received',
+    'finance.delegate.named',
+    'finance.authority.changed',
+    'finance.party.bank_change',
+    'finance.request.needs_completion',
+    'finance.request.completed',
+    'finance.request.awaiting_approval',
+    'finance.request.decided',
+    'finance.review.late',
+    'finance.request.paid',
+    'finance.payable.due_soon',
+    'finance.payable.overdue',
+    'finance.custody.overdue',
+  ],
   // Legal Affairs [LEG §1.6; DECISIONS §33]: a request received or re-sent, its reply, its state, a mail that did not leave.
-  legal: ['legal.request.received', 'legal.request.resent', 'legal.reply.received', 'legal.request.changes_requested', 'legal.request.completed', 'legal.reply.unmatched', 'legal.mail.not_sent', 'legal.request.no_reply', 'legal.settings.changed'],
+  legal: [
+    'legal.request.received',
+    'legal.request.resent',
+    'legal.reply.received',
+    'legal.request.changes_requested',
+    'legal.request.completed',
+    'legal.reply.unmatched',
+    'legal.mail.not_sent',
+    'legal.request.no_reply',
+    'legal.settings.changed',
+  ],
   // Business Development [BD; DECISIONS §35]: its notices, projects, plans, recommendations, hand-overs and smart alerts.
-  bd: ['bd.notice', 'bd.project.created', 'bd.project.obstacle', 'bd.project.completed', 'bd.plan.approved', 'bd.recommendation.approved', 'bd.improvement.decided', 'bd.risk.recorded', 'bd.growth.handed_over', 'bd.saving.to_confirm', 'bd.saving.decided', 'bd.alert', 'target.changed', 'gov.target.low'],
+  bd: [
+    'bd.notice',
+    'bd.project.created',
+    'bd.project.obstacle',
+    'bd.project.completed',
+    'bd.plan.approved',
+    'bd.recommendation.approved',
+    'bd.improvement.decided',
+    'bd.risk.recorded',
+    'bd.growth.handed_over',
+    'bd.saving.to_confirm',
+    'bd.saving.decided',
+    'bd.alert',
+    'target.changed',
+    'gov.target.low',
+  ],
   // Procurement [PRC §2–§4; DECISIONS §31]: a request received, completion asked and answered, refused, withdrawn, assigned.
-  procurement: ['procurement.request.received', 'procurement.request.returned', 'procurement.request.answered', 'procurement.request.rejected', 'procurement.request.withdrawn', 'procurement.case.assigned', 'procurement.request.sent_to_finance', 'procurement.request.finance_decided', 'procurement.request.finance_returned', 'procurement.supplier.requested', 'procurement.supplier.decided', 'procurement.request.cancelled', 'procurement.order.issued', 'procurement.delivery.due_soon', 'procurement.delivery.late', 'procurement.receipt.recorded', 'procurement.receipt.confirmed', 'procurement.receipt.returned', 'procurement.quote.expiring', 'procurement.supplier.stop_recommended'],
+  procurement: [
+    'procurement.request.received',
+    'procurement.request.returned',
+    'procurement.request.answered',
+    'procurement.request.rejected',
+    'procurement.request.withdrawn',
+    'procurement.case.assigned',
+    'procurement.request.sent_to_finance',
+    'procurement.request.finance_decided',
+    'procurement.request.finance_returned',
+    'procurement.supplier.requested',
+    'procurement.supplier.decided',
+    'procurement.request.cancelled',
+    'procurement.order.issued',
+    'procurement.delivery.due_soon',
+    'procurement.delivery.late',
+    'procurement.receipt.recorded',
+    'procurement.receipt.confirmed',
+    'procurement.receipt.returned',
+    'procurement.quote.expiring',
+    'procurement.supplier.stop_recommended',
+  ],
   // Marketing [MKT §15.2]: approvals, assignments, campaign reports and the shared calendar.
   marketing: [
     'marketing.plan.awaiting_approval',
@@ -207,7 +296,12 @@ export function NotificationsPage() {
                           ) : (
                             n.titleAr
                           )}
-                          <Badge tone="slate">{t(`notifications.types.${n.type}`, n.type)}</Badge>
+                          <Badge tone="slate">
+                            {/* A type without a label shows the generic label, never its key (ERP-003). */}
+                            {t(`notifications.types.${n.type}`, {
+                              defaultValue: t('notifications.types.generic'),
+                            })}
+                          </Badge>
                         </div>
                         {n.bodyAr && <div className="text-sm text-slate-600">{n.bodyAr}</div>}
                         <div className="mt-0.5 text-xs tabular text-slate-400">

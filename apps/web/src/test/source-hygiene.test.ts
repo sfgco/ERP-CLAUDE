@@ -118,12 +118,21 @@ describe('H8 — every static translation key used in code exists in the Arabic 
     expect(missing).toEqual([]);
   });
   it('every notification type has a badge label', () => {
+    // One nested tree, no flat dotted keys: i18next never finds a flat «a.b» key beside a nested «a» object (ERP-003).
     const locale = JSON.parse(read(join(webSrc, 'locales', 'ar', 'common.json'))) as {
-      notifications: { types: Record<string, string> };
+      notifications: { types: Record<string, unknown> };
     };
+    const at = (key: string): unknown =>
+      key
+        .split('.')
+        .reduce<unknown>(
+          (o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined),
+          locale.notifications.types,
+        );
     const shared = read(join(webSrc, '..', '..', '..', 'packages', 'shared', 'src', 'notifications.ts'));
-    const types = [...shared.matchAll(/^\s+'([a-z_]+\.[a-z_]+)':\s*'/gm)].map((m) => m[1]);
+    const types = [...shared.matchAll(/^\s+'([a-z_]+(?:\.[a-z_]+)+)':\s*'/gm)].map((m) => m[1]);
     expect(types.length).toBeGreaterThan(20);
-    expect(types.filter((x) => !locale.notifications.types[x])).toEqual([]);
+    expect(types.filter((x) => typeof at(x) !== 'string')).toEqual([]);
+    expect(Object.keys(locale.notifications.types).filter((k) => k.includes('.'))).toEqual([]);
   });
 });

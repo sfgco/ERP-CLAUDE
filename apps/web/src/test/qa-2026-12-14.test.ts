@@ -57,3 +57,16 @@ describe('ERP-002 — every Operations setting has an editor kind that fits its 
     expect(misfits).toEqual([]);
   });
 });
+
+describe('ERP-003 — every notification type has Arabic text', () => {
+  it('i18n resolves notifications.types.<type> for each NOTIFICATION_TYPES entry', async () => {
+    const { NOTIFICATION_TYPES } = await import('@eayni/shared');
+    const { default: i18n } = await import('@/i18n');
+    await i18n.loadLanguages('ar');
+    const missing = NOTIFICATION_TYPES.filter((type) => {
+      const v = i18n.t(`notifications.types.${type}`, { defaultValue: '' });
+      return typeof v !== 'string' || !v || /^[a-z_.]+$/.test(v);
+    });
+    expect(missing).toEqual([]);
+  });
+});
