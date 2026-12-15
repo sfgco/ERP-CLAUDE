@@ -3,9 +3,23 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { get, post, put } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  Field,
+  Input,
+  PageHeader,
+  QueryError,
+  Select,
+  Spinner,
+  Textarea,
+} from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useOpsMeta } from './_data';
+import { opsSettingKind } from './settingKinds';
 
 interface SettingRow {
   key: string;
@@ -26,8 +40,14 @@ interface Team {
 /** إعدادات التشغيل والفرق [OPS §7; DECISIONS §28 Q5, Q10, Q12]: the manager edits; staff read. */
 export function OpsSettingsPage() {
   const { t } = useTranslation();
-  const s = useQuery({ queryKey: ['ops', 'settings'], queryFn: () => get<{ canEdit: boolean; items: SettingRow[] }>('/ops/settings') });
-  const teams = useQuery({ queryKey: ['ops', 'teams'], queryFn: () => get<{ canEdit: boolean; items: Team[] }>('/ops/teams') });
+  const s = useQuery({
+    queryKey: ['ops', 'settings'],
+    queryFn: () => get<{ canEdit: boolean; items: SettingRow[] }>('/ops/settings'),
+  });
+  const teams = useQuery({
+    queryKey: ['ops', 'teams'],
+    queryFn: () => get<{ canEdit: boolean; items: Team[] }>('/ops/teams'),
+  });
   const [editing, setEditing] = useState<Team | 'new' | null>(null);
   return (
     <>
@@ -46,7 +66,14 @@ export function OpsSettingsPage() {
             </div>
           )}
         </Card>
-        <Card title={t('ops.settings.teams')} actions={teams.data?.canEdit ? <Button onClick={() => setEditing('new')}>{t('ops.settings.newTeam')}</Button> : undefined}>
+        <Card
+          title={t('ops.settings.teams')}
+          actions={
+            teams.data?.canEdit ? (
+              <Button onClick={() => setEditing('new')}>{t('ops.settings.newTeam')}</Button>
+            ) : undefined
+          }
+        >
           {teams.isError ? (
             <QueryError error={teams.error} onRetry={() => teams.refetch()} />
           ) : !teams.data ? (
@@ -62,7 +89,8 @@ export function OpsSettingsPage() {
                       {tm.nameAr} {!tm.active && <Badge tone="slate">{t('ops.settings.inactive')}</Badge>}
                     </div>
                     <div className="text-xs text-slate-500">
-                      {t('ops.settings.leader')}: {tm.leaderName || '—'} — {tm.members.map((m) => m.fullNameAr).join(t('ops.common.sep'))}
+                      {t('ops.settings.leader')}: {tm.leaderName || '—'} —{' '}
+                      {tm.members.map((m) => m.fullNameAr).join(t('ops.common.sep'))}
                     </div>
                   </div>
                   {teams.data!.canEdit && (
@@ -84,30 +112,67 @@ export function OpsSettingsPage() {
   );
 }
 
+const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
 function SettingEditor({ row, canEdit }: { row: SettingRow; canEdit: boolean }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const toast = useToast();
   const meta = useOpsMeta();
+  const kind = opsSettingKind(row.key);
   const initial = (): string => {
-    if (row.key === 'ops.cities') return '';
-    if (Array.isArray(row.value)) return row.value.join(', ');
-    if (row.value === null || row.value === undefined) return '';
-    return String(row.value);
+    switch (kind) {
+      case 'cities':
+        return '';
+      case 'boolean':
+        return String(row.value === true);
+      case 'numberList':
+        return listOf(row.value).join(', ');
+      case 'textList':
+        return listOf(row.value).join('\n');
+      default:
+        return row.value === null || row.value === undefined ? '' : String(row.value);
+    }
   };
   const [text, setText] = useState(initial);
-  const [cities, setCities] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries((row.value ?? {}) as Record<string, string[]>).map(([k, v]) => [k, v.join('\n')])));
+  const [cities, setCities] = useState<Record<string, string>>(() =>
+    kind === 'cities' && row.value && typeof row.value === 'object' && !Array.isArray(row.value)
+      ? Object.fromEntries(
+          Object.entries(row.value as Record<string, unknown>).map(([k, v]) => [k, listOf(v).join('\n')]),
+        )
+      : {},
+  );
   const m = useMutation({
     mutationFn: () => {
       let value: unknown;
-      if (row.key === 'ops.cities')
+      if (kind === 'cities')
         value = Object.fromEntries(
           Object.entries(cities)
-            .map(([k, v]) => [k, v.split('\n').map((x) => x.trim()).filter(Boolean)] as const)
+            .map(
+              ([k, v]) =>
+                [
+                  k,
+                  v
+                    .split('\n')
+                    .map((x) => x.trim())
+                    .filter(Boolean),
+                ] as const,
+            )
             .filter(([, v]) => v.length),
         );
-      else if (typeof row.value === 'boolean') value = text === 'true';
-      else if (row.key === 'ops.visitReminderMinutes') value = text.trim() ? text.split(/[\u060C,\s]+/).filter(Boolean).map(Number) : null;
+      else if (kind === 'boolean') value = text === 'true';
+      else if (kind === 'numberList')
+        value = text.trim()
+          ? text
+              .split(/[\u060C,\s]+/)
+              .filter(Boolean)
+              .map(Number)
+          : null;
+      else if (kind === 'textList')
+        value = text
+          .split('\n')
+          .map((x) => x.trim())
+          .filter(Boolean);
       else value = text.trim() ? Number(text) : null;
       return put(`/ops/settings/${row.key}`, { value });
     },
@@ -116,27 +181,50 @@ function SettingEditor({ row, canEdit }: { row: SettingRow; canEdit: boolean }) 
       toast(t('ops.job.saved'));
     },
   });
+  const inputId = `ops-setting-${row.key}`;
   return (
     <div className="space-y-1.5 border-b border-slate-100 pb-3 last:border-0">
-      <div className="text-sm font-medium">
+      <label htmlFor={kind === 'cities' ? undefined : inputId} className="block text-sm font-medium">
         {row.labelAr} {row.provisional && <Badge tone="amber">{t('ops.settings.provisional')}</Badge>}
-      </div>
+      </label>
       <p className="text-xs text-slate-500">{row.descriptionAr}</p>
-      {row.key === 'ops.cities' ? (
+      {kind === 'cities' ? (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {meta.data?.regions.map((r) => (
             <Field key={r} label={r}>
-              <Textarea rows={2} disabled={!canEdit} value={cities[r] ?? ''} onChange={(e) => setCities({ ...cities, [r]: e.target.value })} placeholder={t('ops.settings.citiesHint')} />
+              <Textarea
+                rows={2}
+                disabled={!canEdit}
+                value={cities[r] ?? ''}
+                onChange={(e) => setCities({ ...cities, [r]: e.target.value })}
+                placeholder={t('ops.settings.citiesHint')}
+              />
             </Field>
           ))}
         </div>
-      ) : typeof row.value === 'boolean' ? (
-        <Select disabled={!canEdit} value={text} onChange={(e) => setText(e.target.value)}>
+      ) : kind === 'boolean' ? (
+        <Select id={inputId} disabled={!canEdit} value={text} onChange={(e) => setText(e.target.value)}>
           <option value="false">{t('ops.settings.off')}</option>
           <option value="true">{t('ops.settings.on')}</option>
         </Select>
+      ) : kind === 'textList' ? (
+        <Textarea
+          id={inputId}
+          rows={3}
+          disabled={!canEdit}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={t('ops.settings.listHint')}
+        />
       ) : (
-        <Input dir="ltr" disabled={!canEdit} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('ops.settings.empty')} />
+        <Input
+          id={inputId}
+          dir="ltr"
+          disabled={!canEdit}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={t('ops.settings.empty')}
+        />
       )}
       {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
       {canEdit && (
@@ -192,7 +280,15 @@ function TeamDialog({ team, onClose }: { team: Team | null; onClose: () => void 
           <legend className="text-sm font-medium text-slate-700">{t('ops.settings.members')}</legend>
           {meta.data?.people.map((p) => (
             <label key={p.userId} className="flex min-h-11 items-center gap-2 text-sm">
-              <input type="checkbox" checked={members.includes(p.userId)} onChange={(e) => setMembers(e.target.checked ? [...members, p.userId] : members.filter((x) => x !== p.userId))} />
+              <input
+                type="checkbox"
+                checked={members.includes(p.userId)}
+                onChange={(e) =>
+                  setMembers(
+                    e.target.checked ? [...members, p.userId] : members.filter((x) => x !== p.userId),
+                  )
+                }
+              />
               {p.fullNameAr}
             </label>
           ))}
@@ -225,13 +321,19 @@ function MaterialsCard() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const toast = useToast();
-  const q = useQuery({ queryKey: ['ops', 'materials'], queryFn: () => get<{ items: Material[]; canEdit: boolean }>('/ops/materials') });
+  const q = useQuery({
+    queryKey: ['ops', 'materials'],
+    queryFn: () => get<{ items: Material[]; canEdit: boolean }>('/ops/materials'),
+  });
   const [draft, setDraft] = useState<Material[] | null>(null);
   const items = draft ?? q.data?.items ?? [];
   const [code, setCode] = useState('');
   const [nameAr, setNameAr] = useState('');
   const m = useMutation({
-    mutationFn: () => put('/ops/materials', { items: items.map((x) => ({ code: x.code, nameAr: x.nameAr, active: x.active })) }),
+    mutationFn: () =>
+      put('/ops/materials', {
+        items: items.map((x) => ({ code: x.code, nameAr: x.nameAr, active: x.active })),
+      }),
     onSuccess: () => {
       setDraft(null);
       qc.invalidateQueries({ queryKey: ['ops'] });
@@ -253,7 +355,14 @@ function MaterialsCard() {
               </span>
             </span>
             <label className="flex min-h-11 items-center gap-2">
-              <input type="checkbox" disabled={!canEdit} checked={x.active} onChange={(e) => setDraft(items.map((y, j) => (j === i ? { ...y, active: e.target.checked } : y)))} />
+              <input
+                type="checkbox"
+                disabled={!canEdit}
+                checked={x.active}
+                onChange={(e) =>
+                  setDraft(items.map((y, j) => (j === i ? { ...y, active: e.target.checked } : y)))
+                }
+              />
               {t('ops.materials.active')}
             </label>
           </li>
@@ -261,9 +370,26 @@ function MaterialsCard() {
       </ul>
       {canEdit && (
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <Input dir="ltr" placeholder={t('ops.materials.code')} value={code} onChange={(e) => setCode(e.target.value)} />
-          <Input placeholder={t('ops.materials.name')} value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
-          <Button variant="secondary" disabled={!code || !nameAr} onClick={() => (setDraft([...items, { code: code.trim(), nameAr: nameAr.trim(), active: true }]), setCode(''), setNameAr(''))}>
+          <Input
+            dir="ltr"
+            placeholder={t('ops.materials.code')}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+          <Input
+            placeholder={t('ops.materials.name')}
+            value={nameAr}
+            onChange={(e) => setNameAr(e.target.value)}
+          />
+          <Button
+            variant="secondary"
+            disabled={!code || !nameAr}
+            onClick={() => (
+              setDraft([...items, { code: code.trim(), nameAr: nameAr.trim(), active: true }]),
+              setCode(''),
+              setNameAr('')
+            )}
+          >
             {t('ops.materials.add')}
           </Button>
         </div>

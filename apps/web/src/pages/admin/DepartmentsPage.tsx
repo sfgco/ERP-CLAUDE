@@ -127,7 +127,8 @@ export function DepartmentsPage() {
             <Select {...form.register('parentId')}>
               <option value="">—</option>
               {depts.data?.items
-                .filter((d) => editing === 'new' || d._id !== (editing as Dept)._id)
+                // The dialog's body renders while it is closed too (editing === null, ERP-001): a department is never its own parent.
+                .filter((d) => !editing || editing === 'new' || d._id !== editing._id)
                 .map((d) => (
                   <option key={d._id} value={d._id}>
                     {d.nameAr}
