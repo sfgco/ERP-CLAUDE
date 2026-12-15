@@ -209,6 +209,7 @@ resources:
             AllowedMethods: [GET, HEAD, OPTIONS]
             Compress: true
             CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
+            ResponseHeadersPolicyId: !Ref WebSecurityHeadersPolicy # QA ERP-018
             # SPA fallback (follow-up 1): paths without a file extension are rewritten to /index.html on the web
             # behaviour only, so /api/* keeps its real 403/404 status codes and bodies.
             FunctionAssociations:
@@ -223,6 +224,42 @@ resources:
               # Managed-AllViewerExceptHostHeader (follow-up 2 of fffae18): made for API Gateway origins — forwards cookies,
               # query strings and all viewer headers except Host, plus the CloudFront viewer headers incl. CloudFront-Viewer-Address.
               OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+              ResponseHeadersPolicyId: !Ref WebSecurityHeadersPolicy # QA ERP-018
+    # Security headers on every response of the distribution, web and /api alike (QA ERP-018, DECISIONS §41.7).
+    # HSTS, nosniff, frame denial and the referrer policy are enforced. The content security policy is sent
+    # Report-Only: browsers log what it would block without blocking anything. It cannot be enforced yet because
+    # documents the app opens as blob: URLs inherit it, and the Governance hub's print document runs an inline
+    # window.print(). frame-ancestors is left out of it because browsers ignore it in Report-Only; X-Frame-Options
+    # DENY does that job.
+    WebSecurityHeadersPolicy:
+      Type: AWS::CloudFront::ResponseHeadersPolicy
+      Properties:
+        ResponseHeadersPolicyConfig:
+          Name: ${self:service}-${self:provider.stage}-security-headers
+          Comment: HSTS, nosniff, DENY framing, referrer policy; CSP Report-Only (QA ERP-018)
+          SecurityHeadersConfig:
+            StrictTransportSecurity:
+              AccessControlMaxAgeSec: 31536000
+              IncludeSubdomains: false
+              Preload: false
+              Override: true
+            ContentTypeOptions:
+              Override: true
+            FrameOptions:
+              FrameOption: DENY
+              Override: true
+            ReferrerPolicy:
+              ReferrerPolicy: strict-origin-when-cross-origin
+              Override: true
+          CustomHeadersConfig:
+            Items:
+              - Header: Content-Security-Policy-Report-Only
+                Override: true
+                Value: >-
+                  default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+                  font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.amazonaws.com;
+                  connect-src 'self' https://*.amazonaws.com; frame-src 'self' blob: https://*.amazonaws.com;
+                  worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'
     WebSpaRewriteFunction:
       Type: AWS::CloudFront::Function
       Properties:

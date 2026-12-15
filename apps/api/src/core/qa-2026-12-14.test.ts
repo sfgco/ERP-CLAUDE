@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import yaml from 'js-yaml';
 import { WORKFLOW_ACTOR_AR, WORKFLOW_FIELD_AR } from '@eayni/shared';
 import { auth, loginAs, makeDepartment, makeUser, testApp } from '../test/helpers';
 import { baselineDefinitions } from '../bootstrap';
@@ -140,3 +143,83 @@ describe('QA 2026-12-14 — pages ask only what the role may read [ERP-008, ERP-
     expect(res.body.items.some((r: { resource: string }) => r.resource.startsWith('it.report.'))).toBe(true);
   });
 });
+
+// CloudFormation short tags are opaque here: keep their payload so the structure can be asserted.
+const CFN = yaml.DEFAULT_SCHEMA.extend(
+  ['Ref', 'GetAtt', 'Sub', 'Select', 'Split', 'Join'].flatMap((tag) =>
+    (['scalar', 'sequence', 'mapping'] as const).map(
+      (kind) => new yaml.Type(`!${tag}`, { kind, construct: (data) => ({ [`Fn::${tag}`]: data }) }),
+    ),
+  ),
+);
+const root = fileURLToPath(new URL('../../../../', import.meta.url));
+
+describe('QA 2026-12-14 — staging hosting [ERP-018, ERP-032]', () => {
+  type Policy = {
+    SecurityHeadersConfig: Record<string, Record<string, unknown>>;
+    CustomHeadersConfig: { Items: { Header: string; Value: string; Override: boolean }[] };
+  };
+  const resources = () =>
+    (
+      yaml.load(readFileSync(root + 'serverless.yml', 'utf8'), { schema: CFN }) as {
+        resources: { Resources: Record<string, { Type: string; Properties: Record<string, unknown> }> };
+      }
+    ).resources.Resources;
+
+  it('every response of the distribution, web and /api, carries the security headers; the CSP is Report-Only [ERP-018]', () => {
+    const r = resources();
+    const policy = r.WebSecurityHeadersPolicy;
+    expect(policy.Type).toBe('AWS::CloudFront::ResponseHeadersPolicy');
+    const cfg = (policy.Properties as { ResponseHeadersPolicyConfig: Policy }).ResponseHeadersPolicyConfig;
+    const sec = cfg.SecurityHeadersConfig;
+    expect(sec.StrictTransportSecurity.AccessControlMaxAgeSec).toBeGreaterThanOrEqual(31536000);
+    expect(sec.StrictTransportSecurity.Override).toBe(true);
+    expect(sec.ContentTypeOptions.Override).toBe(true);
+    expect(sec.FrameOptions).toMatchObject({ FrameOption: 'DENY', Override: true });
+    expect(sec.ReferrerPolicy).toMatchObject({
+      ReferrerPolicy: 'strict-origin-when-cross-origin',
+      Override: true,
+    });
+    // Not enforced yet: blob: documents inherit the policy and the Governance print runs inline script (DECISIONS §41.7).
+    expect(sec.ContentSecurityPolicy).toBeUndefined();
+    const csp = cfg.CustomHeadersConfig.Items.find(
+      (h) => h.Header === 'Content-Security-Policy-Report-Only',
+    )!;
+    expect(csp.Override).toBe(true);
+    const directives = Object.fromEntries(
+      csp.Value.split(';').map((d) => {
+        const [name, ...values] = d.trim().split(/\s+/);
+        return [name, values];
+      }),
+    );
+    expect(directives['default-src']).toEqual(["'self'"]);
+    expect(directives['script-src']).toEqual(["'self'"]);
+    expect(directives['object-src']).toEqual(["'none'"]);
+    expect(directives['base-uri']).toEqual(["'self'"]);
+    expect(directives['frame-ancestors']).toBeUndefined(); // ignored in Report-Only; X-Frame-Options does it
+    const dist = (
+      r.WebDistribution.Properties as {
+        DistributionConfig: {
+          DefaultCacheBehavior: { ResponseHeadersPolicyId: unknown };
+          CacheBehaviors: { PathPattern: string; ResponseHeadersPolicyId: unknown }[];
+        };
+      }
+    ).DistributionConfig;
+    const ref = { 'Fn::Ref': 'WebSecurityHeadersPolicy' };
+    expect(dist.DefaultCacheBehavior.ResponseHeadersPolicyId).toEqual(ref);
+    for (const b of dist.CacheBehaviors) expect(b.ResponseHeadersPolicyId, b.PathPattern).toEqual(ref);
+  });
+
+  it('the web deploy writes a disallow-all robots.txt on every stage but prod, uncached and outside assets/ [ERP-032]', () => {
+    const deploy = readFileSync(root + 'scripts/deploy-web.sh', 'utf8');
+    const block = deploy.slice(
+      deploy.indexOf('if [ "${STAGE}" != "prod" ]'),
+      deploy.indexOf('fi', deploy.indexOf('robots.txt')),
+    );
+    expect(block).toContain("printf 'User-agent: *\\nDisallow: /\\n'");
+    expect(block).toContain('"s3://${BUCKET}/robots.txt"');
+    expect(block).toMatch(/--cache-control 'no-cache'/);
+    expect(deploy).toMatch(/create-invalidation[^\n]*'\/robots\.txt'/);
+  });
+});
+
