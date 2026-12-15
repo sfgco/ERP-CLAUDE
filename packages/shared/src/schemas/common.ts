@@ -4,7 +4,8 @@ import validationAr from '../locales/ar/validation.json';
 export const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i, 'معرّف غير صالح');
 /** zod's «Required» / «Expected …» in Arabic: what a missing or mistyped field answers (CLAUDE.md "Language and locale"). */
 export const requiredAr = (message: string, typeMessage = message) => ({ required_error: message, invalid_type_error: typeMessage });
-export const emailSchema = z.string().trim().toLowerCase().email('بريد إلكتروني غير صالح');
+// An empty address is «required», not «invalid» (QA ERP-030); the first message is the one a form shows.
+export const emailSchema = z.string().trim().toLowerCase().min(1, 'البريد الإلكتروني مطلوب').email('بريد إلكتروني غير صالح');
 export const phoneSchema = z
   .string()
   .trim()

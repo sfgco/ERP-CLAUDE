@@ -7,9 +7,12 @@ import { OPS_MANAGER_SETTINGS, SETTING_DEFINITIONS } from '@eayni/shared';
 import { OPS_SETTING_KIND } from '@/pages/ops/settingKinds';
 import { describeDevice } from '@/lib/device';
 import { auditModuleOptions, auditResourceLabel } from '@/lib/auditLabels';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { ApiError } from '@/lib/api';
 import { isForbidden, retryQuery } from '@/lib/errors';
 import { ACCESS_GATES } from '@/lib/accessGates';
+import { Field, Input, Select, Textarea } from '@/shared/ui';
 
 /** Regression tests for the QA findings of 2026-12-14 (ERP-001 … ERP-032). */
 
@@ -407,3 +410,39 @@ describe('QA 2026-12-14 — an unknown address and a server address [ERP-029, ER
   });
 });
 
+describe('QA 2026-12-14 — sign-in fields say what is wrong, to the eye and to a screen reader [ERP-030, ERP-031]', () => {
+  it('an empty email is «required»; a malformed one is «invalid»', () => {
+    const empty = shared.loginSchema.safeParse({ email: '', password: 'x' });
+    expect(empty.success).toBe(false);
+    expect(empty.error!.issues[0]).toMatchObject({ path: ['email'], message: 'البريد الإلكتروني مطلوب' });
+    const spaces = shared.forgotPasswordSchema.safeParse({ email: '   ' });
+    expect(spaces.error!.issues[0].message).toBe('البريد الإلكتروني مطلوب');
+    const bad = shared.loginSchema.safeParse({ email: 'not-an-email', password: 'x' });
+    expect(bad.error!.issues[0].message).toBe('بريد إلكتروني غير صالح');
+  });
+
+  it('a control inside a Field with an error is aria-invalid and described by the message; with a hint, by the hint', () => {
+    for (const control of [Input, Select, Textarea] as const) {
+      const html = renderToStaticMarkup(
+        createElement(Field, { label: 'L', error: 'E', children: createElement(control as never) }),
+      );
+      const id = /<span id="([^"]+)" class="[^"]*text-red-600">E<\/span>/.exec(html)?.[1];
+      expect(id, html).toBeTruthy();
+      expect(html).toContain('aria-invalid="true"');
+      expect(html).toContain(`aria-describedby="${id}"`);
+    }
+    const hinted = renderToStaticMarkup(
+      createElement(Field, { label: 'L', hint: 'H', children: createElement(Input) }),
+    );
+    expect(hinted).not.toContain('aria-invalid');
+    expect(hinted).toMatch(/aria-describedby="([^"]+)"[\s\S]*<span id="\1"[^>]*>H<\/span>/);
+    const plain = renderToStaticMarkup(createElement(Field, { label: 'L', children: createElement(Input) }));
+    expect(plain).not.toContain('aria-');
+  });
+
+  it('the forgot-password email offers the saved address [ERP-031]', () => {
+    expect(read(join(webSrc, 'pages/auth/ForgotPasswordPage.tsx'))).toMatch(
+      /<Input type="email"[^>]*autoComplete="email"/,
+    );
+  });
+});

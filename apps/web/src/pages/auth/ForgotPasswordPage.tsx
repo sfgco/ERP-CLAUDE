@@ -43,7 +43,7 @@ export function ForgotPasswordPage() {
           <p className="text-sm text-slate-600">{t('auth.forgotHint')}</p>
           {state.error && <Alert kind="error">{state.error}</Alert>}
           <Field label={t('auth.email')} error={form.formState.errors.email?.message} required>
-            <Input type="email" dir="ltr" {...form.register('email')} />
+            <Input type="email" dir="ltr" autoComplete="email" {...form.register('email')} />
           </Field>
           <Button type="submit" className="w-full" loading={form.formState.isSubmitting}>
             {t('actions.send')}

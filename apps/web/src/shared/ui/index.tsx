@@ -1,7 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { isForbidden, queryErrorMessage } from '@/lib/errors';
 import {
+  createContext,
   forwardRef,
+  useContext,
+  useId,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -46,14 +49,30 @@ export function Button({
   );
 }
 
+/**
+ * What a Field tells the control inside it (QA ERP-030): whether its value was refused, and the id of the message under
+ * it (the error, or else the hint), so a screen reader announces both with the control.
+ */
+const FieldContext = createContext<{ invalid: boolean; describedBy?: string }>({ invalid: false });
+
+/** The aria attributes a control takes from its Field, merged with its own. */
+function useFieldAria(own: { invalid?: boolean; describedBy?: string }) {
+  const field = useContext(FieldContext);
+  const invalid = own.invalid ?? field.invalid;
+  const describedBy = [own.describedBy, field.describedBy].filter(Boolean).join(' ') || undefined;
+  return { invalid, aria: { 'aria-invalid': invalid || undefined, 'aria-describedby': describedBy } };
+}
+
 export const Input = forwardRef<
   HTMLInputElement,
   InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }
->(function Input({ className, invalid, ...rest }, ref) {
+>(function Input({ className, invalid: ownInvalid, ...rest }, ref) {
+  const { invalid, aria } = useFieldAria({ invalid: ownInvalid, describedBy: rest['aria-describedby'] });
   return (
     <input
       ref={ref}
       {...rest}
+      {...aria}
       className={cx(
         'w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 min-h-11',
         invalid ? 'border-red-400' : 'border-slate-300',
@@ -67,12 +86,15 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   { className, children, ...rest },
   ref,
 ) {
+  const { invalid, aria } = useFieldAria({ describedBy: rest['aria-describedby'] });
   return (
     <select
       ref={ref}
       {...rest}
+      {...aria}
       className={cx(
-        'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 min-h-11',
+        'w-full rounded-lg border bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 min-h-11',
+        invalid ? 'border-red-400' : 'border-slate-300',
         className,
       )}
     >
@@ -83,12 +105,15 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(
   function Textarea({ className, ...rest }, ref) {
+    const { invalid, aria } = useFieldAria({ describedBy: rest['aria-describedby'] });
     return (
       <textarea
         ref={ref}
         {...rest}
+        {...aria}
         className={cx(
-          'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500',
+          'w-full rounded-lg border bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500',
+          invalid ? 'border-red-400' : 'border-slate-300',
           className,
         )}
       />
@@ -109,15 +134,27 @@ export function Field({
   children: ReactNode;
   required?: boolean;
 }) {
+  const id = useId();
+  const messageId = error || hint ? `${id}-message` : undefined;
   return (
     <label className="block space-y-1.5">
       <span className="text-sm font-medium text-slate-700">
         {label}
         {required && <span className="text-red-500 ms-1">*</span>}
       </span>
-      {children}
-      {hint && !error && <span className="block text-xs text-slate-500">{hint}</span>}
-      {error && <span className="block text-xs text-red-600">{error}</span>}
+      <FieldContext.Provider value={{ invalid: !!error, describedBy: messageId }}>
+        {children}
+      </FieldContext.Provider>
+      {hint && !error && (
+        <span id={messageId} className="block text-xs text-slate-500">
+          {hint}
+        </span>
+      )}
+      {error && (
+        <span id={messageId} className="block text-xs text-red-600">
+          {error}
+        </span>
+      )}
     </label>
   );
 }
