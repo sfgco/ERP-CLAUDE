@@ -10,6 +10,7 @@ import { setSetting } from './settings/service';
 import { SYSTEM_ACTOR } from './http/context';
 import { plainIp } from './http/origin';
 import { SalesRequest } from '../modules/sales/requests.model';
+import { AuditLog } from './audit/model';
 
 /** The QA findings of 2026-12-14 that the API answers for; the web side is in apps/web/src/test/qa-2026-12-14.test.ts. */
 const app = () => testApp();
@@ -223,3 +224,61 @@ describe('QA 2026-12-14 — staging hosting [ERP-018, ERP-032]', () => {
   });
 });
 
+describe('QA 2026-12-14 — the audit screen narrows its reading, the log keeps every view [ERP-017]', () => {
+  const actorUserId = 'qa-audit-actor';
+  async function seed() {
+    await AuditLog.create([
+      { actorUserId, action: 'view', resource: 'hr.employee', sensitive: true },
+      { actorUserId, action: 'update', resource: 'hr.employee', changedFields: ['phone'] },
+      { actorUserId, action: 'view', resource: 'finance.request', sensitive: true },
+      { actorUserId, action: 'approve', resource: 'finance.request' },
+      { actorUserId, action: 'create', resource: 'fin.payment' },
+      { actorUserId, action: 'create', resource: 'hrx.other' },
+      { actorUserId, action: 'login', resource: 'auth' },
+    ]);
+  }
+  const read = (token: string, query: string) =>
+    request(app()).get(`/api/v1/audit?actorUserId=${actorUserId}&limit=200${query}`).set(auth(token));
+  const shape = (body: { items: { action: string; resource: string }[] }) =>
+    body.items.map((i) => `${i.action} ${i.resource}`).sort();
+
+  it('with no filter every entry is listed, views included; excludeAction=view hides them; action=view shows only them', async () => {
+    const token = await as('audit-admin@eayni.local', [{ role: 'system_admin' }]);
+    await seed();
+    const all = await read(token, '');
+    expect(all.status).toBe(200);
+    expect(all.body.total).toBe(7);
+    const noViews = await read(token, '&excludeAction=view');
+    expect(noViews.body.total).toBe(5);
+    expect(shape(noViews.body).some((x) => x.startsWith('view '))).toBe(false);
+    const views = await read(token, '&action=view');
+    expect(shape(views.body)).toEqual(['view finance.request', 'view hr.employee']);
+    // action wins over excludeAction when both are sent
+    expect((await read(token, '&action=view&excludeAction=view')).body.total).toBe(2);
+  });
+
+  it("module filters by the resource code's first segment, several at once, and never by a longer word", async () => {
+    const token = await as('audit-admin2@eayni.local', [{ role: 'system_admin' }]);
+    await seed();
+    const hrFin = await read(token, '&module=hr,finance');
+    expect(shape(hrFin.body)).toEqual([
+      'approve finance.request',
+      'update hr.employee',
+      'view finance.request',
+      'view hr.employee',
+    ]);
+    const fin = await read(token, '&module=fin,finance&excludeAction=view');
+    expect(shape(fin.body)).toEqual(['approve finance.request', 'create fin.payment']);
+    expect(shape((await read(token, '&module=auth')).body)).toEqual(['login auth']);
+  });
+
+  it('an unknown action or a module outside lowercase words is refused; a reader without the grant is refused', async () => {
+    const token = await as('audit-admin3@eayni.local', [{ role: 'system_admin' }]);
+    expect((await read(token, '&action=peek')).status).toBe(400);
+    expect((await read(token, '&excludeAction=peek')).status).toBe(400);
+    expect((await read(token, `&module=${encodeURIComponent('hr|.*')}`)).status).toBe(400);
+    expect((await read(token, '&module=HR')).status).toBe(400);
+    const employee = await as('audit-employee@eayni.local', [{ role: 'employee' }]);
+    expect((await read(employee, '')).status).toBe(403);
+  });
+});

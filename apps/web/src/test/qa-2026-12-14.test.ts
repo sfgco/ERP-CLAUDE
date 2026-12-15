@@ -6,6 +6,7 @@ import * as shared from '@eayni/shared';
 import { OPS_MANAGER_SETTINGS, SETTING_DEFINITIONS } from '@eayni/shared';
 import { OPS_SETTING_KIND } from '@/pages/ops/settingKinds';
 import { describeDevice } from '@/lib/device';
+import { auditModuleOptions, auditResourceLabel } from '@/lib/auditLabels';
 
 /** Regression tests for the QA findings of 2026-12-14 (ERP-001 … ERP-032). */
 
@@ -270,6 +271,58 @@ describe('QA 2026-12-14 — the page fits a phone [ERP-015, ERP-028]', () => {
     expect(css).toMatch(
       /@layer base\s*\{\s*:where\(\.grid\)\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);/,
     );
+  });
+});
+
+describe('QA 2026-12-14 — the audit log screen names what it shows [ERP-017]', () => {
+  const audit = (
+    JSON.parse(read(join(webSrc, 'locales', 'ar', 'common.json'))) as {
+      admin: {
+        audit: Record<'actions' | 'modules' | 'resourceNames' | 'fieldNames', Record<string, string>>;
+      };
+    }
+  ).admin.audit;
+  const apiSrc = fileURLToPath(new URL('../../../api/src', import.meta.url));
+
+  it('every audit action has an Arabic name', () => {
+    expect(shared.AUDIT_ACTIONS.filter((a) => !audit.actions[a])).toEqual([]);
+  });
+
+  it('every resource code the API writes is named, after its department', () => {
+    const codes = new Set<string>();
+    const pattern =
+      /(?:\bresource|\bRESOURCE|\bRES|[aA]uditResource)\s*[:=]\s*['`]([a-z_]+(?:\.[a-z_]+)*)['`]/g;
+    for (const f of walk(apiSrc)) for (const m of read(f).matchAll(pattern)) codes.add(m[1]);
+    codes.add('sales.report.monthly_revenue'); // SALES_REPORT_RESOURCE(code) builds `sales.report.<code>`
+    expect(codes.size).toBeGreaterThan(200);
+    const named = (code: string) => {
+      const parts = code.split('.');
+      return parts.some((_, n) => audit.resourceNames[parts.slice(0, n + 1).join('.')]);
+    };
+    expect([...codes].filter((c) => !named(c) || !audit.modules[c.split('.')[0]])).toEqual([]);
+  });
+
+  it('a code reads as its department and its name; an unknown one is shown as stored', () => {
+    expect(auditResourceLabel('hr.discipline', audit.resourceNames, audit.modules)).toBe(
+      'الموارد البشرية — الإنذارات والجزاءات',
+    );
+    expect(auditResourceLabel('sales.report.monthly_revenue', audit.resourceNames, audit.modules)).toBe(
+      'المبيعات — تقرير',
+    );
+    expect(auditResourceLabel('tasks', audit.resourceNames, audit.modules)).toBe('المهام');
+    expect(auditResourceLabel('nobody.knows', audit.resourceNames, audit.modules)).toBe('nobody.knows');
+  });
+
+  it('the department filter offers each Arabic name once, with every code that carries it', () => {
+    const options = auditModuleOptions(audit.modules);
+    expect(new Set(options.map((o) => o.label)).size).toBe(options.length);
+    expect(options.find((o) => o.label === 'المالية')?.value).toBe('fin,finance');
+    for (const o of options) expect(o.value).toMatch(/^[a-z_]+(,[a-z_]+)*$/);
+  });
+
+  it('the fields the seeded log changes most are named', () => {
+    for (const f of ['status', 'statusReason', 'reportOverdueNotifiedAt', 'state', 'assigneeUserId', 'note'])
+      expect(audit.fieldNames[f], f).toBeTruthy();
   });
 });
 
