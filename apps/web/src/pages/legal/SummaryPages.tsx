@@ -9,6 +9,7 @@ import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, Query
 import { useToast } from '@/shared/ui/Toast';
 import { STATE_TONE, useLegalMeta } from './_data';
 import { Day, LegalNumber, LegalTable, When } from './_ui';
+import { useExportResources } from '@/lib/exportResources';
 
 interface Summary {
   officer: boolean;
@@ -112,7 +113,7 @@ export function LegalReportsPage() {
     else n.delete(k);
     setSp(n, { replace: true });
   };
-  const resources = useQuery({ queryKey: ['export', 'resources'], queryFn: () => get<{ items: { resource: string; labelAr: string; fields: { key: string; labelAr: string }[] }[] }>('/export/resources'), retry: false });
+  const resources = useExportResources<{ resource: string; labelAr: string; fields: { key: string; labelAr: string }[] }>();
   const available = useMemo(() => (resources.data?.items ?? []).filter((r) => r.resource.startsWith('legal.report.')), [resources.data]);
   const [code, setCode] = useState<string>(LEGAL_REPORTS[0].resource);
   const current = available.find((r) => r.resource === code) ?? available[0];

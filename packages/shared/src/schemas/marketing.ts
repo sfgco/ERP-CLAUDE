@@ -168,7 +168,7 @@ export const MKT_BUILTIN_METRICS: MktMetricSeed[] = [
   { code: 'saves', nameAr: 'عدد مرات الحفظ', unit: 'count', direction: 'higher', analysis: true },
   { code: 'visits', nameAr: 'عدد الزيارات', unit: 'count', direction: 'higher', analysis: true },
   { code: 'additions', nameAr: 'عدد الإضافات', unit: 'count', direction: 'higher', analysis: true },
-  { code: 'leads', nameAr: 'عدد العملاء المحتملين (Leads)', unit: 'count', direction: 'higher', analysis: true },
+  { code: 'leads', nameAr: 'عدد العملاء المحتملين', unit: 'count', direction: 'higher', analysis: true },
   { code: 'promo_customers', nameAr: 'عدد العملاء من الترويج', unit: 'count', direction: 'higher', analysis: true },
   { code: 'downloads', nameAr: 'التحميلات الجديدة', unit: 'count', direction: 'higher', kpi: true },
   { code: 'eligible_downloads', nameAr: 'التحميلات المؤهلة للقياس', unit: 'count', direction: 'higher' },

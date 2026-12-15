@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Types } from 'mongoose';
-import { normalizeArabic } from '@eayni/shared';
+import { FIN_PRIORITIES, normalizeArabic } from '@eayni/shared';
 import { AuditLog } from '../../core/audit/model';
 import { Notification } from '../../core/notifications/model';
 import { StageLog } from '../../core/workflow/model';
@@ -13,6 +13,7 @@ import { MktTicket } from '../marketing/model';
 import { SalesRequest } from '../sales/requests.model';
 import { FinCase } from '../finance/cases.model';
 import { day, inboxAct, prcApi as api, prcSetup, salesAtProcurement, sentRequest, ticketAtProcurement, upload, type PrcFx } from '../../test/prcFixtures';
+import { PRC_TO_FIN_PRIORITY } from './financePort';
 import { PrcCase, PrcRequest } from './model';
 import { PrcQuote, PrcRfq, PrcSupplierRequest } from './quotes.model';
 
@@ -237,6 +238,9 @@ describe('Procurement P2 — the hand-over to Finance and Finance’s decision [
     // Finance: one file, kind approval_only, the request's number and the recommended total; told on arrival.
     const row = (await api(fx.t.shahad).get('/finance/inbox?source=prc_request')).body.items[0];
     expect(row).toMatchObject({ number: r.number, kind: 'approval_only' });
+    // ERP-011: the request's «متوسط» reaches Finance as «عادي», a code of Finance's own table.
+    expect(row.priority).toBe('normal');
+    expect(Object.values(PRC_TO_FIN_PRIORITY).every((p) => (FIN_PRIORITIES as readonly string[]).includes(p))).toBe(true);
     expect(row.sourceAmountHalalas ?? row.amountHalalas).toBe(115_000);
     expect(await Notification.countDocuments({ type: 'procurement.request.sent_to_finance', userId: fx.u.aziz._id })).toBe(1);
     const fin = (await api(fx.t.aziz).get(`/finance/cases/prc_request/${r._id}`)).body;

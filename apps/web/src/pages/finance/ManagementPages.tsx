@@ -11,6 +11,7 @@ import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, Query
 import { useToast } from '@/shared/ui/Toast';
 import { finError, qs, useFinMeta, type FinArchiveList, type FinDashboard, type FinDashboardCard, type FinLedgerExportRow } from './_data';
 import { Money } from './_ui';
+import { useExportResources } from '@/lib/exportResources';
 
 /**
  * «لوحة التحكم المالية», «التقارير المالية», «الأرشيف الإلكتروني» and the export file for the accounting program
@@ -165,7 +166,7 @@ export function FinReportsPage() {
   const { formatDate } = usePrefs();
   const { sp, set } = useParamsState();
   const f = { from: sp.get('from') ?? monthStart(), to: sp.get('to') ?? riyadhToday(), department: sp.get('department') ?? '', project: sp.get('project') ?? '', supplier: sp.get('supplier') ?? '', customer: sp.get('customer') ?? '' };
-  const resources = useQuery({ queryKey: ['export', 'resources'], queryFn: () => get<{ items: { resource: string; labelAr: string; fields: { key: string; labelAr: string }[] }[] }>('/export/resources') });
+  const resources = useExportResources<{ resource: string; labelAr: string; fields: { key: string; labelAr: string }[] }>();
   // In the order of the spec's list, whatever order the server registered them in; only those the caller may export.
   const available = useMemo(() => FIN_ALL_REPORT_ORDER.map((code) => (resources.data?.items ?? []).find((x) => x.resource === code)).filter((x) => !!x), [resources.data]);
   const code = sp.get('report') ?? available[0]?.resource;

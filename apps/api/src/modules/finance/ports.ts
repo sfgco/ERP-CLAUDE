@@ -1,4 +1,4 @@
-import type { FinActionDescriptor, FinCaseKind, FinRequestState, FinSourceType } from '@eayni/shared';
+import type { FinActionDescriptor, FinCaseKind, FinPriority, FinRequestState, FinSourceType } from '@eayni/shared';
 import type { AuthedRequest } from '../../core/http/context';
 
 /**
@@ -20,7 +20,8 @@ export interface FinSourceRow {
   /** The FIN §5 name of that state (DECISIONS §25 Q3 — one table). */
   finState: FinRequestState;
   kind: FinCaseKind;
-  priority?: string;
+  /** In Finance's own table [FIN §3]: a source with other priority codes maps them in its port (ERP-011). */
+  priority?: FinPriority;
   /** When the record first reached Finance. */
   receivedAt: Date;
   /** The amount the source carries, when it has one. */

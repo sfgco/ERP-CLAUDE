@@ -6,6 +6,7 @@ import { api, get } from '@/lib/api';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
 import { useGovMeta } from './_data';
 import { GovNumber, ReaderOnly, When, reason } from './_ui';
+import { useExportResources } from '@/lib/exportResources';
 
 /** «السجل» [GOV §1.11; plan §14]: every task, notice, note and corrective action — search and export (Excel, PDF). */
 interface LogRow {
@@ -49,7 +50,7 @@ export function GovLogPage() {
   const params = new URLSearchParams(sp);
   params.set('limit', '25');
   const q = useQuery({ queryKey: ['governance', 'log', params.toString()], queryFn: () => get<{ items: LogRow[]; total: number; counts: Record<string, number> }>(`/governance/log?${params.toString()}`) });
-  const resources = useQuery({ queryKey: ['export', 'resources'], queryFn: () => get<{ items: { resource: string; fields: { key: string }[] }[] }>('/export/resources') });
+  const resources = useExportResources<{ resource: string; fields: { key: string }[] }>();
   const download = async (format: 'xlsx' | 'pdf') => {
     const resource = RESOURCE[exportKind];
     const fields = resources.data?.items.find((r) => r.resource === resource)?.fields.map((f) => f.key) ?? [];

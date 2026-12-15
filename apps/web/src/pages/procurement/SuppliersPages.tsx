@@ -291,7 +291,7 @@ export function PrcSupplierRequestsPage() {
       <div className="mb-3 flex flex-wrap gap-2">
         {(['pending', 'added', 'rejected', ''] as const).map((s) => (
           <Button key={s || 'all'} variant={state === s ? 'primary' : 'secondary'} onClick={() => setState(s)}>
-            {t(`prc.suppliers.requestStates.${s || 'all'}`)}
+            {s ? t(`prc.suppliers.requestStates.${s}`) : t('common.all')}
           </Button>
         ))}
       </div>

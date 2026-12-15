@@ -31,7 +31,8 @@ interface Data {
     byEmploymentType: Count[];
     byStatus: Count[];
   };
-  expiring: { contracts: Buckets; identities: Buckets; documents: Buckets; needsUpdate: number };
+  /** `identities` is absent for a viewer whose field rules hide the identity (Finance — ERP-005). */
+  expiring: { contracts: Buckets; identities?: Buckets; documents: Buckets; needsUpdate: number };
   requestsByState: {
     period: { from: string; to: string };
     new: number;
@@ -105,13 +106,15 @@ export function HrDashboardPage() {
           hint={t('dash.hr.bucketsHint')}
           tone="amber"
         />
-        <Kpi
-          to={to(drill.identitiesExpiring)}
-          label={t('dash.hr.identitiesExpiring')}
-          value={b(d.expiring.identities)}
-          hint={t('dash.hr.bucketsHint')}
-          tone="amber"
-        />
+        {d.expiring.identities && (
+          <Kpi
+            to={to(drill.identitiesExpiring)}
+            label={t('dash.hr.identitiesExpiring')}
+            value={b(d.expiring.identities)}
+            hint={t('dash.hr.bucketsHint')}
+            tone="amber"
+          />
+        )}
         <Kpi
           to={to(drill.documentsExpiring)}
           label={t('dash.hr.documentsExpiring')}

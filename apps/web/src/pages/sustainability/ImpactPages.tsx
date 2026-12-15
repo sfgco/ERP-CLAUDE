@@ -10,6 +10,7 @@ import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { kg, num, query, sar, tons, useEntities, useSusMeta, type Material, type Tone } from './_data';
+import { useExportResources } from '@/lib/exportResources';
 
 /**
  * التقارير ومؤشرات الأداء [SUS §5.4, §11, §14]: weights added up automatically by material, entity, initiative, region,
@@ -46,7 +47,7 @@ export function SustainabilityReportsPage() {
     setSp(next, { replace: true });
   };
   const q = useQuery({ queryKey: ['sus', 'weights', f], queryFn: () => get<Summary>(`/sustainability/weights/summary${query(f)}`) });
-  const resources = useQuery({ queryKey: ['export', 'resources'], queryFn: () => get<{ items: { resource: string; labelAr: string; fields: { key: string; labelAr: string }[] }[] }>('/export/resources'), enabled: !!meta.data?.can.exportReports });
+  const resources = useExportResources<{ resource: string; labelAr: string; fields: { key: string; labelAr: string }[] }>(!!meta.data?.can.exportReports);
   const available = useMemo(() => (resources.data?.items ?? []).filter((r) => r.resource.startsWith('sustainability.')), [resources.data]);
   const [code, setCode] = useState('sustainability.report.weights_monthly');
   const current = available.find((r) => r.resource === code) ?? available[0];

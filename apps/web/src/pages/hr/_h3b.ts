@@ -185,6 +185,9 @@ export interface OffboardingRow {
     dueAt?: string;
     computedAt?: string;
     approvedAt?: string;
+    /** The account to pay, copied when HR sends the settlement to Finance (ERP-005). */
+    bankName?: string;
+    bankLast4?: string;
     finance?: { paidAt?: string; paymentRef?: string; note?: string };
     provisional?: boolean;
     flags: string[];

@@ -301,7 +301,9 @@
     "changePassword": "تغيير كلمة المرور",
     "passwordChanged": "تم تغيير كلمة المرور.",
     "ip": "عنوان IP",
-    "device": "الجهاز"
+    "device": "الجهاز",
+    "deviceOn": "{{browser}} على {{os}}",
+    "unknownDevice": "جهاز غير معروف"
   },
   "dashboard": {
     "welcome": "مرحبًا، {{name}}",
@@ -550,9 +552,6 @@
         "created": "اجتماع جديد",
         "reminder": "تذكير باجتماع"
       },
-      "training": {
-        "added": "دورة تدريبية"
-      },
       "ticket": {
         "created": "تذكرة جديدة",
         "updated": "تحديث تذكرة",
@@ -565,13 +564,15 @@
         "closed": "إغلاق تذكرة"
       },
       "request": {
-        "decided": "البت في طلب"
+        "decided": "البت في طلب",
+        "instalments_rescheduled": "تقسيم سلفة"
       },
       "news": {
         "published": "خبر جديد"
       },
       "contract": {
-        "expiring": "انتهاء عقد"
+        "expiring": "انتهاء عقد",
+        "continuation_needed": "قرار استمرار عقد"
       },
       "probation": {
         "ending": "فترة التجربة"
@@ -580,7 +581,8 @@
         "birthday": "يوم ميلاد",
         "manager_or_department_changed": "تغيير المدير/القسم",
         "promotion": "تغيير وظيفي",
-        "data_updated": "تحديث بيانات"
+        "data_updated": "تحديث بيانات",
+        "hired": "موظف جديد"
       },
       "report": {
         "requested": "طلب تقرير"
@@ -588,241 +590,467 @@
       "secondment": {
         "report_reminder": "تقرير انتداب"
       },
+      "training": {
+        "added": "دورة تدريبية",
+        "nominated": "ترشيح لدورة",
+        "reminder": "تذكير بدورة"
+      },
       "document": {
         "expiring": "انتهاء وثيقة"
       },
-      "security": {
-        "alert": "تنبيه أمني"
+      "comment": {
+        "mention": "إشارة في تعليق"
       },
       "auth": {
         "password_reset": "إعادة تعيين كلمة المرور",
         "new_login": "دخول جديد"
       },
-      "generic": "إشعار",
-      "task.assigned": "إسناد مهمة",
-      "task.due_soon": "اقتراب موعد مهمة",
-      "task.overdue": "مهمة متأخرة",
-      "task.review_requested": "مهمة بانتظار المراجعة",
-      "task.approved": "اعتماد مهمة",
-      "task.returned": "إعادة مهمة",
-      "task.reassigned": "نقل مهمة",
-      "task.unassigned_reminder": "مهام غير مسندة",
-      "meeting.created": "اجتماع جديد",
-      "meeting.reminder": "تذكير باجتماع",
-      "training.added": "تدريب",
-      "ticket.created": "تذكرة جديدة",
-      "ticket.updated": "تحديث تذكرة",
-      "request.decided": "قرار على طلب",
-      "news.published": "خبر جديد",
-      "contract.expiring": "انتهاء عقد",
-      "probation.ending": "انتهاء فترة التجربة",
-      "employee.birthday": "عيد ميلاد",
-      "report.requested": "طلب تقرير",
-      "secondment.report_reminder": "تقرير انتداب",
-      "employee.manager_or_department_changed": "تغيير المدير أو القسم",
-      "employee.promotion": "ترقية",
-      "employee.data_updated": "تحديث بيانات",
-      "document.expiring": "انتهاء وثيقة",
-      "comment.mention": "إشارة في تعليق",
-      "auth.password_reset": "إعادة تعيين كلمة المرور",
-      "auth.new_login": "دخول جديد",
-      "security.alert": "تنبيه أمني",
-      "ticket.assigned": "إسناد تذكرة",
-      "ticket.info_requested": "طلب معلومات على تذكرة",
-      "ticket.resolved": "حل تذكرة",
-      "ticket.confirm_reminder": "تذكير بتأكيد الحل",
-      "ticket.auto_closed": "إغلاق تذكرة تلقائيًا",
-      "ticket.reopened": "إعادة فتح تذكرة",
-      "ticket.closed": "إغلاق تذكرة",
-      "crm.lead.referred": "وصول عميل جديد من خدمة العملاء",
-      "crm.customer.assigned": "إسناد عميل إلى موظف",
-      "crm.followup.due": "قرب موعد متابعة العميل",
-      "crm.owner_changed": "تغيير الموظف المسؤول عن العميل أو الطلب",
-      "crm.lead.overdue": "عميل محتمل متأخر عن التسجيل",
-      "sales.opportunity.assigned": "إسناد فرصة بيعية",
-      "sales.request.to_procurement": "وصول طلب جديد إلى المشتريات",
-      "sales.request.finance_decided": "اعتماد أو رفض الطلب من المالية",
-      "sales.request.procurement_updated": "تحديث حالة الطلب من المشتريات",
-      "sales.request.operations_completed": "اكتمال التنفيذ من التشغيل",
-      "sales.request.to_finance": "وصول طلب من المبيعات إلى المالية",
-      "sales.request.to_operations": "وصول طلب من المبيعات إلى التشغيل",
-      "sales.request.updated": "تحديث على طلب مبيعات",
-      "sales.request.closed": "إغلاق طلب مبيعات",
-      "sales.request.overdue": "طلب مبيعات تجاوز مهلة المرحلة",
-      "sales.scrap.transfer": "تحويل مبلغ سكراب",
-      "sales.assetreturn.reminder": "موعد المحادثة القادمة (رجيع أصول)",
-      "sales.quote.status": "تحديث حالة عرض السعر",
-      "sales.quote.decided": "اعتماد أو رفض عرض السعر",
-      "sales.quote.approval_requested": "عرض سعر بانتظار اعتمادك",
-      "finance.invoice.issued": "إصدار فاتورة جديدة",
-      "finance.invoice.overdue": "تأخر سداد الفاتورة",
-      "sales.contract.expiring": "اقتراب انتهاء عقد",
-      "sales.contract.renewal_due": "اقتراب موعد تجديد التعاون",
-      "discussion.opened": "نقاش من قسم آخر",
-      "discussion.replied": "رد في نقاش",
-      "discussion.state_changed": "حالة نقاش",
-      "sales.marketing_notice": "فعالية للتسويق",
-      "sales.target.changed": "المستهدف الشهري",
-      "attendance.missed_punch": "نسيان تسجيل الحضور أو الانصراف",
-      "payroll.submitted": "مسير رواتب للمراجعة",
-      "payroll.returned": "إعادة مسير رواتب",
-      "payroll.at_finance": "مسير رواتب للمالية",
-      "payroll.finance_decided": "قرار المالية في المسير",
-      "payroll.paid": "صرف مسير الرواتب",
-      "payslip.available": "قسيمة راتب",
-      "appraisal.opened": "دورة تقييم",
-      "appraisal.due": "موعد تقييم",
-      "appraisal.submitted": "تقييم للمراجعة",
-      "appraisal.returned": "إعادة تقييم",
-      "appraisal.approved": "اعتماد تقييم",
-      "improvement.review_due": "مراجعة خطة تحسين",
-      "discipline.pending": "إجراء إداري للاعتماد",
-      "discipline.delivered": "إجراء إداري",
-      "discipline.appealed": "اعتراض على إجراء",
-      "goal.assigned": "هدف وظيفي",
-      "training.nominated": "ترشيح لدورة",
-      "training.reminder": "تذكير بدورة",
-      "discipline.appeal_rejected": "رفض تظلم",
-      "discipline.appeal_escalated": "تظلم متأخر البت",
-      "discipline.court_objection": "اعتراض أمام المحكمة",
-      "discipline.final": "إجراء إداري نهائي",
-      "request.instalments_rescheduled": "تقسيم سلفة",
-      "requisition.submitted": "طلب توظيف للاعتماد",
-      "requisition.decided": "قرار في طلب توظيف",
-      "requisition.posted": "إعلان وظيفة",
-      "requisition.closed": "إغلاق طلب توظيف",
-      "interview.scheduled": "مقابلة توظيف",
-      "offer.pending": "عرض وظيفي للاعتماد",
-      "offer.accepted": "قبول عرض وظيفي",
-      "offer.declined": "رفض عرض وظيفي",
-      "employee.hired": "موظف جديد",
-      "gov.registration_overdue": "تأخر تسجيل حكومي",
-      "saudization.below_rate": "نسبة التوطين",
-      "retirement.approaching": "اقتراب التقاعد",
-      "contract.continuation_needed": "قرار استمرار عقد",
-      "offboarding.requested": "طلب إنهاء خدمة",
-      "offboarding.approved": "اعتماد إنهاء خدمة",
-      "offboarding.it_task": "إغلاق حسابات",
-      "offboarding.it_confirmed": "تأكيد التقنية",
-      "offboarding.settlement_approved": "مخالصة نهائية",
-      "offboarding.settlement_due": "استحقاق مخالصة",
-      "offboarding.completed": "اكتمال إنهاء الخدمة",
-      "resignation.submitted": "استقالة",
-      "resignation.decided": "قرار في استقالة",
-      "resignation.withdrawn": "عدول عن استقالة",
-      "resignation.deadline": "مهلة استقالة",
-      "marketing.plan.awaiting_approval": "اعتماد خطة",
-      "marketing.plan.decided": "قرار خطة",
-      "marketing.project.assigned": "مشروع تسويقي",
-      "marketing.campaign.report_due": "تقرير حملة",
-      "marketing.campaign.report_overdue": "تأخر تقرير حملة",
-      "marketing.target.changed": "مستهدف تسويقي",
-      "marketing.content.awaiting_approval": "اعتماد مادة",
-      "marketing.content.decided": "قرار مادة",
-      "marketing.asset.awaiting_approval": "مادة للمكتبة",
-      "marketing.asset.decided": "قرار مادة مكتبة",
-      "marketing.content.publish_due": "موعد نشر",
-      "marketing.content.publish_failed": "فشل نشر آلي",
-      "marketing.content.auto_published": "نشر آلي",
-      "marketing.request.review": "طلب تسويقي للمراجعة",
-      "marketing.expense.awaiting_finance": "مصروف تسويقي",
-      "marketing.expense.updated": "تحديث مصروف",
-      "marketing.procurement.incoming": "تذكرة مشتريات",
-      "marketing.procurement.awaiting_finance": "عروض أسعار للاعتماد",
-      "marketing.procurement.updated": "تحديث تذكرة",
-      "marketing.procurement.delivered": "تسليم مشتريات",
-      "calendar.shared_event.created": "مناسبة مشتركة",
-      "calendar.shared_event.prep_due": "بدء التجهيز",
-      "sustainability.initiative.to_operations": "مبادرة للتشغيل",
-      "sustainability.initiative.scheduled": "موعد زيارة مبادرة",
-      "sustainability.initiative.state_changed": "تحديث مبادرة",
-      "sustainability.initiative.completed": "إنجاز مبادرة",
-      "sustainability.destruction.to_operations": "طلب إتلاف مجاني",
-      "sustainability.destruction.state_changed": "تحديث طلب إتلاف",
-      "sustainability.certificate.issued": "شهادة جهة",
-      "sustainability.revenue.awaiting_approval": "إيراد مبادرة للاعتماد",
-      "sustainability.revenue.approved": "اعتماد إيراد مبادرة",
-      "sustainability.partnership.assigned": "متابعة شراكة",
-      "sustainability.partnership.review_due": "تقييم شراكة",
-      "sustainability.partnership.review_overdue": "تأخر تقييم شراكة",
-      "sustainability.agreement.awaiting_approval": "اعتماد اتفاقية",
-      "sustainability.agreement.decided": "قرار اتفاقية",
-      "sustainability.agreement.expiring": "انتهاء اتفاقية",
-      "sustainability.grant.deadline": "موعد منحة",
-      "sustainability.grant.decided": "نتيجة منحة",
-      "sustainability.lead.assigned": "عميل محتمل للتنمية",
-      "cs.conversation.assigned": "إسناد محادثة",
-      "cs.conversation.response_overdue": "تأخر الرد الأول",
-      "cs.conversation.resolution_overdue": "تأخر المعالجة",
-      "cs.transfer.created": "طلب محال جديد",
-      "cs.transfer.assigned": "إسناد طلب محال",
-      "cs.transfer.updated": "تحديث طلب محال",
-      "cs.transfer.result": "نتيجة معالجة",
-      "cs.transfer.returned": "إعادة طلب محال",
-      "cs.transfer.sent_back": "استكمال معالجة",
-      "cs.transfer.overdue": "تأخر طلب محال",
-      "cs.customer.inactive": "عملاء غير نشطين",
-      "cs.reactivation.requested": "طلب إعادة تنشيط",
-      "cs.reactivation.answered": "رد التسويق",
-      "cs.conversation.reassigned_away": "إعادة إسناد",
-      "ops.job.assigned": "تكليف تشغيلي",
-      "ops.job.late": "تأخر جدولة",
-      "ops.visit.assigned": "زيارة مسندة",
-      "ops.visit.rescheduled": "تعديل زيارة",
-      "ops.visit.reminder": "تذكير بزيارة",
-      "ops.visit.completed": "زيارة تمت",
-      "ops.visit.not_done": "زيارة لم تتم",
-      "ops.visit.late": "زيارة متأخرة",
-      "ops.container.return_due": "حاويات مستحقة الاستعادة",
-      "ops.vehicle.booked": "حجز مركبة",
-      "ops.finance.notice": "عملية تشغيلية منفذة",
-      "finance.request.received": "طلب مالي جديد",
-      "finance.request.withdrawn": "سحب طلب مالي",
-      "finance.statement.received": "كشف فواتير مجمع",
-      "finance.delegate.named": "تفويض مالي",
-      "finance.authority.changed": "الصلاحيات المالية",
-      "finance.party.bank_change": "بيانات بنكية",
-      "finance.request.needs_completion": "طلب استكمال من المالية",
-      "finance.request.completed": "استكمال طلب مالي",
-      "finance.request.awaiting_approval": "طلب بانتظار الاعتماد",
-      "finance.request.decided": "قرار المالية",
-      "finance.review.late": "تأخر المراجعة المالية",
-      "finance.request.paid": "سداد طلب مالي",
-      "finance.payable.due_soon": "مستحقات يقترب موعدها",
-      "finance.payable.overdue": "مستحقات متأخرة",
-      "finance.custody.overdue": "عهدة متأخرة التسوية",
-      "finance.note.awaiting_approval": "إشعار بانتظار اعتمادك",
-      "finance.note.decided": "قرار على إشعار",
-      "finance.refund.requested": "رد مبلغ لعميل",
-      "gov.task.assigned": "مهمة جديدة من الحوكمة والرقابة",
-      "gov.task.reminder": "اقترب موعد تسليم مهمة الحوكمة",
-      "gov.task.overdue": "تجاوزت مهمة الحوكمة موعد التسليم",
-      "gov.task.replied": "رد على مهمة الحوكمة بانتظار الاعتماد",
-      "gov.task.approved": "اعتُمد إنجازك لمهمة الحوكمة",
-      "gov.task.returned": "أُعيد ردك على مهمة الحوكمة للاستكمال",
-      "gov.notice": "إشعار من الحوكمة والرقابة",
-      "gov.note.registered": "ملاحظة رقابية على إدارتك",
-      "gov.action.requested": "طُلب منك إجراء تصحيحي",
-      "gov.action.replied": "رد على إجراء تصحيحي بانتظار الإغلاق",
-      "gov.action.closed": "أُغلق الإجراء التصحيحي",
-      "gov.action.returned": "أُعيد الإجراء التصحيحي للاستكمال",
-      "gov.action.reminder": "اقترب موعد معالجة الإجراء التصحيحي",
-      "gov.action.overdue": "تجاوز الإجراء التصحيحي موعد المعالجة",
-      "target.changed": "تعديل على مستهدف",
-      "gov.target.low": "أداء دون المستهدف",
-      "gov.late_work": "مهام ومشاريع متأخرة",
-      "bd.notice": "إشعار من تطوير الأعمال",
-      "bd.project.created": "مشروع تطويري",
-      "bd.project.obstacle": "تعثر مشروع تطويري",
-      "bd.project.completed": "اكتمال مشروع تطويري",
-      "bd.plan.approved": "خطة تشغيلية معتمدة",
-      "bd.recommendation.approved": "توصية معتمدة",
-      "bd.improvement.decided": "فرصة تطوير",
-      "bd.risk.recorded": "خطر أو تحدٍ",
-      "bd.growth.handed_over": "فرصة محالة",
-      "bd.saving.to_confirm": "وفر بانتظار التأكيد",
-      "bd.saving.decided": "قرار على وفر",
-      "bd.alert": "تنبيه ذكي"
+      "security": {
+        "alert": "تنبيه أمني"
+      },
+      "crm": {
+        "lead": {
+          "referred": "وصول عميل جديد من خدمة العملاء",
+          "overdue": "عميل محتمل متأخر عن التسجيل"
+        },
+        "customer": {
+          "assigned": "إسناد عميل إلى موظف"
+        },
+        "followup": {
+          "due": "قرب موعد متابعة العميل"
+        },
+        "owner_changed": "تغيير الموظف المسؤول عن العميل أو الطلب"
+      },
+      "sales": {
+        "opportunity": {
+          "assigned": "إسناد فرصة بيعية"
+        },
+        "request": {
+          "to_procurement": "وصول طلب جديد إلى المشتريات",
+          "finance_decided": "اعتماد أو رفض الطلب من المالية",
+          "procurement_updated": "تحديث حالة الطلب من المشتريات",
+          "operations_completed": "اكتمال التنفيذ من التشغيل",
+          "to_finance": "وصول طلب من المبيعات إلى المالية",
+          "to_operations": "وصول طلب من المبيعات إلى التشغيل",
+          "updated": "تحديث على طلب مبيعات",
+          "closed": "إغلاق طلب مبيعات",
+          "overdue": "طلب مبيعات تجاوز مهلة المرحلة"
+        },
+        "scrap": {
+          "transfer": "تحويل مبلغ سكراب"
+        },
+        "assetreturn": {
+          "reminder": "موعد المحادثة القادمة (رجيع أصول)"
+        },
+        "quote": {
+          "status": "تحديث حالة عرض السعر",
+          "decided": "اعتماد أو رفض عرض السعر",
+          "approval_requested": "عرض سعر بانتظار اعتمادك"
+        },
+        "contract": {
+          "expiring": "اقتراب انتهاء عقد",
+          "renewal_due": "اقتراب موعد تجديد التعاون"
+        },
+        "marketing_notice": "فعالية للتسويق",
+        "target": {
+          "changed": "المستهدف الشهري"
+        }
+      },
+      "finance": {
+        "invoice": {
+          "issued": "إصدار فاتورة جديدة",
+          "overdue": "تأخر سداد الفاتورة",
+          "due_soon": "اقتراب استحقاق فاتورة عميل",
+          "billing_requested": "طلب فوترة",
+          "other_awaiting_approval": "فاتورة بانتظار الاعتماد",
+          "other_decided": "قرار في فاتورة"
+        },
+        "receipt": {
+          "reversed": "عكس سند قبض"
+        },
+        "note": {
+          "awaiting_approval": "إشعار بانتظار اعتمادك",
+          "decided": "قرار على إشعار"
+        },
+        "refund": {
+          "requested": "رد مبلغ لعميل"
+        },
+        "request": {
+          "received": "طلب مالي جديد",
+          "withdrawn": "سحب طلب مالي",
+          "needs_completion": "طلب استكمال من المالية",
+          "completed": "استكمال طلب مالي",
+          "awaiting_approval": "طلب بانتظار الاعتماد",
+          "decided": "قرار المالية",
+          "paid": "سداد طلب مالي"
+        },
+        "statement": {
+          "received": "كشف فواتير مجمع"
+        },
+        "delegate": {
+          "named": "تفويض مالي"
+        },
+        "authority": {
+          "changed": "الصلاحيات المالية"
+        },
+        "party": {
+          "bank_change": "بيانات بنكية"
+        },
+        "review": {
+          "late": "تأخر المراجعة المالية"
+        },
+        "payable": {
+          "due_soon": "مستحقات يقترب موعدها",
+          "overdue": "مستحقات متأخرة"
+        },
+        "custody": {
+          "overdue": "عهدة متأخرة التسوية"
+        }
+      },
+      "discussion": {
+        "opened": "نقاش من قسم آخر",
+        "replied": "رد في نقاش",
+        "state_changed": "حالة نقاش"
+      },
+      "attendance": {
+        "missed_punch": "نسيان تسجيل الحضور أو الانصراف"
+      },
+      "payroll": {
+        "submitted": "مسير رواتب للمراجعة",
+        "returned": "إعادة مسير رواتب",
+        "at_finance": "مسير رواتب للمالية",
+        "finance_decided": "قرار المالية في المسير",
+        "paid": "صرف مسير الرواتب"
+      },
+      "payslip": {
+        "available": "قسيمة راتب"
+      },
+      "appraisal": {
+        "opened": "دورة تقييم",
+        "due": "موعد تقييم",
+        "submitted": "تقييم للمراجعة",
+        "returned": "إعادة تقييم",
+        "approved": "اعتماد تقييم"
+      },
+      "improvement": {
+        "review_due": "مراجعة خطة تحسين"
+      },
+      "discipline": {
+        "pending": "إجراء إداري للاعتماد",
+        "delivered": "إجراء إداري",
+        "appealed": "اعتراض على إجراء",
+        "appeal_rejected": "رفض تظلم",
+        "appeal_escalated": "تظلم متأخر البت",
+        "court_objection": "اعتراض أمام المحكمة",
+        "final": "إجراء إداري نهائي"
+      },
+      "goal": {
+        "assigned": "هدف وظيفي"
+      },
+      "requisition": {
+        "submitted": "طلب توظيف للاعتماد",
+        "decided": "قرار في طلب توظيف",
+        "posted": "إعلان وظيفة",
+        "closed": "إغلاق طلب توظيف"
+      },
+      "interview": {
+        "scheduled": "مقابلة توظيف"
+      },
+      "offer": {
+        "pending": "عرض وظيفي للاعتماد",
+        "accepted": "قبول عرض وظيفي",
+        "declined": "رفض عرض وظيفي"
+      },
+      "gov": {
+        "registration_overdue": "تأخر تسجيل حكومي",
+        "task": {
+          "assigned": "مهمة جديدة من الحوكمة والرقابة",
+          "reminder": "اقترب موعد تسليم مهمة الحوكمة",
+          "overdue": "تجاوزت مهمة الحوكمة موعد التسليم",
+          "replied": "رد على مهمة الحوكمة بانتظار الاعتماد",
+          "approved": "اعتُمد إنجازك لمهمة الحوكمة",
+          "returned": "أُعيد ردك على مهمة الحوكمة للاستكمال"
+        },
+        "notice": "إشعار من الحوكمة والرقابة",
+        "note": {
+          "registered": "ملاحظة رقابية على إدارتك"
+        },
+        "action": {
+          "requested": "طُلب منك إجراء تصحيحي",
+          "replied": "رد على إجراء تصحيحي بانتظار الإغلاق",
+          "closed": "أُغلق الإجراء التصحيحي",
+          "returned": "أُعيد الإجراء التصحيحي للاستكمال",
+          "reminder": "اقترب موعد معالجة الإجراء التصحيحي",
+          "overdue": "تجاوز الإجراء التصحيحي موعد المعالجة"
+        },
+        "target": {
+          "low": "أداء دون المستهدف"
+        },
+        "late_work": "مهام ومشاريع متأخرة"
+      },
+      "saudization": {
+        "below_rate": "نسبة التوطين"
+      },
+      "retirement": {
+        "approaching": "اقتراب التقاعد"
+      },
+      "offboarding": {
+        "requested": "طلب إنهاء خدمة",
+        "approved": "اعتماد إنهاء خدمة",
+        "it_task": "إغلاق حسابات",
+        "it_confirmed": "تأكيد التقنية",
+        "settlement_approved": "مخالصة نهائية",
+        "settlement_due": "استحقاق مخالصة",
+        "completed": "اكتمال إنهاء الخدمة"
+      },
+      "resignation": {
+        "submitted": "استقالة",
+        "decided": "قرار في استقالة",
+        "withdrawn": "عدول عن استقالة",
+        "deadline": "مهلة استقالة"
+      },
+      "marketing": {
+        "plan": {
+          "awaiting_approval": "اعتماد خطة",
+          "decided": "قرار خطة"
+        },
+        "project": {
+          "assigned": "مشروع تسويقي"
+        },
+        "campaign": {
+          "report_due": "تقرير حملة",
+          "report_overdue": "تأخر تقرير حملة"
+        },
+        "target": {
+          "changed": "مستهدف تسويقي"
+        },
+        "content": {
+          "awaiting_approval": "اعتماد مادة",
+          "decided": "قرار مادة",
+          "publish_due": "موعد نشر",
+          "publish_failed": "فشل نشر آلي",
+          "auto_published": "نشر آلي"
+        },
+        "asset": {
+          "awaiting_approval": "مادة للمكتبة",
+          "decided": "قرار مادة مكتبة"
+        },
+        "request": {
+          "review": "طلب تسويقي للمراجعة"
+        },
+        "expense": {
+          "awaiting_finance": "مصروف تسويقي",
+          "updated": "تحديث مصروف"
+        },
+        "procurement": {
+          "incoming": "تذكرة مشتريات",
+          "awaiting_finance": "عروض أسعار للاعتماد",
+          "updated": "تحديث تذكرة",
+          "delivered": "تسليم مشتريات"
+        }
+      },
+      "sustainability": {
+        "initiative": {
+          "to_operations": "مبادرة للتشغيل",
+          "scheduled": "موعد زيارة مبادرة",
+          "state_changed": "تحديث مبادرة",
+          "completed": "إنجاز مبادرة"
+        },
+        "destruction": {
+          "to_operations": "طلب إتلاف مجاني",
+          "state_changed": "تحديث طلب إتلاف"
+        },
+        "certificate": {
+          "issued": "شهادة جهة"
+        },
+        "revenue": {
+          "awaiting_approval": "إيراد مبادرة للاعتماد",
+          "approved": "اعتماد إيراد مبادرة"
+        },
+        "partnership": {
+          "assigned": "متابعة شراكة",
+          "review_due": "تقييم شراكة",
+          "review_overdue": "تأخر تقييم شراكة"
+        },
+        "agreement": {
+          "awaiting_approval": "اعتماد اتفاقية",
+          "decided": "قرار اتفاقية",
+          "expiring": "انتهاء اتفاقية"
+        },
+        "grant": {
+          "deadline": "موعد منحة",
+          "decided": "نتيجة منحة"
+        },
+        "lead": {
+          "assigned": "عميل محتمل للتنمية"
+        }
+      },
+      "cs": {
+        "conversation": {
+          "assigned": "إسناد محادثة",
+          "reassigned_away": "إعادة إسناد",
+          "response_overdue": "تأخر الرد الأول",
+          "resolution_overdue": "تأخر المعالجة"
+        },
+        "transfer": {
+          "created": "طلب محال جديد",
+          "assigned": "إسناد طلب محال",
+          "updated": "تحديث طلب محال",
+          "result": "نتيجة معالجة",
+          "returned": "إعادة طلب محال",
+          "sent_back": "استكمال معالجة",
+          "overdue": "تأخر طلب محال"
+        },
+        "customer": {
+          "inactive": "عملاء غير نشطين"
+        },
+        "reactivation": {
+          "requested": "طلب إعادة تنشيط",
+          "answered": "رد التسويق"
+        }
+      },
+      "ops": {
+        "job": {
+          "assigned": "تكليف تشغيلي",
+          "late": "تأخر جدولة"
+        },
+        "visit": {
+          "assigned": "زيارة مسندة",
+          "rescheduled": "تعديل زيارة",
+          "reminder": "تذكير بزيارة",
+          "completed": "زيارة تمت",
+          "not_done": "زيارة لم تتم",
+          "late": "زيارة متأخرة"
+        },
+        "container": {
+          "return_due": "حاويات مستحقة الاستعادة"
+        },
+        "vehicle": {
+          "booked": "حجز مركبة"
+        },
+        "finance": {
+          "notice": "عملية تشغيلية منفذة"
+        }
+      },
+      "calendar": {
+        "shared_event": {
+          "created": "مناسبة مشتركة",
+          "prep_due": "بدء التجهيز"
+        }
+      },
+      "procurement": {
+        "request": {
+          "received": "طلب شراء جديد",
+          "returned": "استكمال طلب شراء",
+          "answered": "استكمال بيانات طلب شراء",
+          "rejected": "رفض طلب شراء",
+          "withdrawn": "سحب طلب شراء",
+          "sent_to_finance": "طلب شراء للمالية",
+          "finance_decided": "قرار المالية في طلب شراء",
+          "finance_returned": "المالية تطلب استكمالًا",
+          "cancelled": "إلغاء طلب شراء"
+        },
+        "case": {
+          "assigned": "إسناد طلب شراء"
+        },
+        "supplier": {
+          "requested": "طلب إضافة مورد",
+          "decided": "قرار في طلب إضافة مورد",
+          "stop_recommended": "توصية بإيقاف مورد"
+        },
+        "order": {
+          "issued": "إصدار أمر شراء"
+        },
+        "delivery": {
+          "due_soon": "قرب موعد التوريد",
+          "late": "تأخر توريد"
+        },
+        "receipt": {
+          "recorded": "تسجيل استلام",
+          "confirmed": "تأكيد استلام",
+          "returned": "إرجاع إلى المورد"
+        },
+        "quote": {
+          "expiring": "قرب انتهاء عرض سعر"
+        }
+      },
+      "it": {
+        "asset": {
+          "assigned": "تسليم جهاز في العهدة",
+          "returned": "استرداد جهاز من العهدة",
+          "received": "أجهزة بانتظار التسجيل",
+          "warranty": "قرب انتهاء ضمان جهاز",
+          "preventive": "صيانة وقائية مستحقة"
+        },
+        "subscription": {
+          "renewal": "تجديد اشتراك تقني"
+        },
+        "contract": {
+          "renewal": "تجديد عقد تقني"
+        },
+        "outage": {
+          "started": "عطل أو انقطاع",
+          "ended": "انتهاء عطل أو انقطاع"
+        },
+        "project": {
+          "deliverable_submitted": "مُخرج مشروع للاعتماد",
+          "deliverable_decided": "قرار في مُخرج مشروع"
+        },
+        "security": {
+          "critical": "حادثة أمنية حرجة"
+        }
+      },
+      "legal": {
+        "request": {
+          "received": "طلب قانوني جديد",
+          "resent": "إعادة إرسال طلب قانوني",
+          "changes_requested": "طلب قانوني يتطلب تعديلًا",
+          "completed": "اكتمال طلب قانوني",
+          "no_reply": "طلب قانوني بلا رد"
+        },
+        "reply": {
+          "received": "وصول رد قانوني",
+          "unmatched": "رد قانوني غير مطابق"
+        },
+        "mail": {
+          "not_sent": "تعذر إرسال بريد قانوني"
+        },
+        "settings": {
+          "changed": "تغيير إعدادات قانونية"
+        }
+      },
+      "target": {
+        "changed": "تعديل على مستهدف"
+      },
+      "bd": {
+        "notice": "إشعار من تطوير الأعمال",
+        "project": {
+          "created": "مشروع تطويري",
+          "obstacle": "تعثر مشروع تطويري",
+          "completed": "اكتمال مشروع تطويري"
+        },
+        "plan": {
+          "approved": "خطة تشغيلية معتمدة"
+        },
+        "recommendation": {
+          "approved": "توصية معتمدة"
+        },
+        "improvement": {
+          "decided": "فرصة تطوير"
+        },
+        "risk": {
+          "recorded": "خطر أو تحدٍ"
+        },
+        "growth": {
+          "handed_over": "فرصة محالة"
+        },
+        "saving": {
+          "to_confirm": "وفر بانتظار التأكيد",
+          "decided": "قرار على وفر"
+        },
+        "alert": "تنبيه ذكي"
+      },
+      "generic": "إشعار"
     },
     "today": "اليوم",
     "yesterday": "أمس",
@@ -944,7 +1172,438 @@
       "who": "المستخدم",
       "action": "الإجراء",
       "resource": "المورد",
-      "changed": "الحقول المتغيرة"
+      "changed": "الحقول المتغيرة",
+      "system": "النظام",
+      "module": "القسم",
+      "allModules": "كل الأقسام",
+      "actionFilter": "الإجراء",
+      "allButViews": "كل الإجراءات عدا الاطلاع",
+      "allActions": "كل الإجراءات",
+      "modules": {
+        "api": "واجهة البرمجة",
+        "audit": "سجل التدقيق",
+        "bd": "تطوير الأعمال",
+        "calendar": "التقويم",
+        "comments": "التعليقات",
+        "crm": "العملاء",
+        "cs": "خدمة العملاء",
+        "demo_data": "البيانات التجريبية",
+        "discussions": "النقاشات",
+        "documents": "المستندات",
+        "drafts": "المسودات",
+        "employee_reports": "تقارير الموظفين",
+        "employees": "الموظفون",
+        "exports": "التصدير",
+        "files": "الملفات",
+        "fin": "المالية",
+        "finance": "المالية",
+        "gov": "الحوكمة والرقابة",
+        "governance": "الحوكمة والرقابة",
+        "holidays": "العطل الرسمية",
+        "hr": "الموارد البشرية",
+        "it": "التقنية",
+        "it_case": "التقنية",
+        "legal": "الشؤون القانونية",
+        "marketing": "التسويق",
+        "news": "الأخبار",
+        "notifications": "الإشعارات",
+        "ops": "التشغيل",
+        "org": "الهيكل التنظيمي",
+        "outbox": "صندوق الأحداث",
+        "parties": "الجهات",
+        "procurement": "المشتريات",
+        "roles": "الأدوار",
+        "sales": "المبيعات",
+        "settings": "الإعدادات",
+        "sustainability": "التنمية المستدامة",
+        "tags": "الوسوم",
+        "tasks": "المهام",
+        "tickets": "التذاكر",
+        "users": "المستخدمون",
+        "workflows": "مسارات العمل",
+        "auth": "الدخول",
+        "portal": "البوابة"
+      },
+      "resourceNames": {
+        "api.docs": "توثيق واجهة البرمجة",
+        "audit": "سجل التدقيق",
+        "bd.alerts": "التنبيهات الذكية",
+        "bd.analysis": "التحليل",
+        "bd.dashboard": "لوحة الأداء",
+        "bd.documents": "المستندات",
+        "bd.employees": "بيانات الموظفين",
+        "bd.growth": "فرص النمو",
+        "bd.hub": "بيانات الأقسام",
+        "bd.improvements": "فرص التطوير",
+        "bd.kpi": "المؤشرات",
+        "bd.log": "السجل",
+        "bd.notices": "التعاميم",
+        "bd.plans": "الخطط التشغيلية",
+        "bd.projects": "المشاريع التطويرية",
+        "bd.recommendations": "التوصيات",
+        "bd.records": "السجلات",
+        "bd.reports": "التقارير",
+        "bd.risks": "المخاطر والتحديات",
+        "bd.savings": "الوفورات",
+        "bd.targets": "المستهدفات",
+        "calendar": "التقويم",
+        "comments": "التعليقات",
+        "crm.contacts": "جهات الاتصال",
+        "crm.customers": "ملفات العملاء",
+        "crm.leads": "العملاء المحتملون",
+        "crm.logs": "سجل التواصل",
+        "cs.conversations": "المحادثات",
+        "cs.customers": "ملفات العملاء",
+        "cs.dashboard": "لوحة المتابعة",
+        "cs.kpi": "المؤشرات",
+        "cs.leads": "العملاء المحتملون",
+        "cs.lists": "القوائم",
+        "cs.messages": "الرسائل",
+        "cs.reactivation": "إعادة التنشيط",
+        "cs.reports": "التقارير",
+        "cs.share": "مشاركة بيانات العميل",
+        "cs.transfers": "التحويلات",
+        "demo_data": "البيانات التجريبية",
+        "discussions": "النقاشات",
+        "discussions.entries": "مداخلات النقاش",
+        "documents": "المستندات",
+        "drafts": "المسودات",
+        "employee_reports": "تقارير الموظفين",
+        "employees": "ملفات الموظفين",
+        "exports": "التصدير",
+        "files": "الملفات",
+        "fin.invoices.register": "سجل الفواتير",
+        "finance.archive": "الأرشيف",
+        "finance.cases": "ملفات المالية",
+        "finance.custodies": "العهد",
+        "finance.delegates": "المفوَّضون",
+        "finance.inbox": "الوارد",
+        "finance.invoices": "فواتير العملاء",
+        "finance.payments": "المدفوعات",
+        "finance.payroll": "الرواتب",
+        "finance.receipts": "سندات القبض",
+        "finance.reports": "التقارير",
+        "finance.requests": "الطلبات المالية",
+        "finance.settings": "الإعدادات",
+        "finance.settlements": "التسويات",
+        "finance.statement": "كشف حساب عميل",
+        "finance.statements": "الكشوف المجمّعة",
+        "gov.targets": "المستهدفات",
+        "governance.compliance": "الامتثال",
+        "governance.dashboard": "لوحة الأداء",
+        "governance.employees": "بيانات الموظفين",
+        "governance.hub": "بيانات الأقسام",
+        "governance.log": "السجل",
+        "governance.notes": "الملاحظات الرقابية",
+        "governance.notices": "التعاميم",
+        "governance.reports": "التقارير",
+        "governance.targets": "المستهدفات",
+        "governance.tasks": "المهام",
+        "holidays": "العطل الرسمية",
+        "hr.absence_log": "سجل الغياب",
+        "hr.applicants": "المتقدمون",
+        "hr.appraisals": "تقييمات الأداء",
+        "hr.attendance": "الحضور والانصراف",
+        "hr.attendance.refused": "البصمات المرفوضة",
+        "hr.attendance.reports": "تقارير الحضور",
+        "hr.attendance_log": "سجل الحضور",
+        "hr.attendance_monthly_employee": "الحضور الشهري للموظف",
+        "hr.attendance_totals": "إجماليات الحضور",
+        "hr.certificates": "الشهادات",
+        "hr.contracts": "العقود",
+        "hr.corrections": "طلبات تصحيح الحضور",
+        "hr.custody": "العهد",
+        "hr.discipline": "الإنذارات والجزاءات",
+        "hr.documents_expiring": "المستندات قرب الانتهاء",
+        "hr.employees": "ملفات الموظفين",
+        "hr.goals": "الأهداف",
+        "hr.hours_overtime": "الساعات والعمل الإضافي",
+        "hr.improvement_plans": "خطط التحسين",
+        "hr.lateness_log": "سجل التأخير",
+        "hr.leave": "الإجازات",
+        "hr.leave_balances": "أرصدة الإجازات",
+        "hr.leave_taken": "الإجازات المأخوذة",
+        "hr.offboarding": "إنهاء الخدمة",
+        "hr.offboardings": "إنهاء الخدمة",
+        "hr.offers": "العروض الوظيفية",
+        "hr.payroll": "مسيرات الرواتب",
+        "hr.payroll_register": "سجل الرواتب",
+        "hr.payslips": "قسائم الرواتب",
+        "hr.profile_changes": "طلبات تعديل البيانات",
+        "hr.recruitment": "التوظيف",
+        "hr.reports": "التقارير",
+        "hr.requests": "الطلبات",
+        "hr.requisitions": "طلبات التوظيف",
+        "hr.shifts": "الورديات",
+        "hr.training": "التدريب",
+        "hr.training_participants": "المشاركون في التدريب",
+        "hr.trainings": "الدورات التدريبية",
+        "it.access_reviews": "مراجعات الصلاحيات",
+        "it.assets": "الأصول",
+        "it.backups": "النسخ الاحتياطي",
+        "it.contracts": "العقود والموردون",
+        "it.contracts.ratings": "تقييم الموردين",
+        "it.kpi": "المؤشرات",
+        "it.maintenance": "الصيانة",
+        "it.offboarding": "إنهاء الخدمة",
+        "it.outages": "الأعطال والانقطاعات",
+        "it.projects": "المشاريع",
+        "it.reports": "التقارير",
+        "it.security": "الأمن والصلاحيات",
+        "it.settings": "الإعدادات",
+        "it.subscriptions": "الاشتراكات",
+        "it.support": "الدعم الفني",
+        "it.systems": "الأنظمة",
+        "it.systems.releases": "إصدارات الأنظمة",
+        "it_case": "ملفات التقنية",
+        "legal.mail": "البريد القانوني",
+        "legal.report.correspondence": "تقرير المراسلات",
+        "legal.report.requests": "تقرير الطلبات",
+        "legal.reports": "التقارير",
+        "legal.requests": "الطلبات القانونية",
+        "legal.settings": "الإعدادات",
+        "marketing.accounts": "حسابات المنصات",
+        "marketing.analysis": "التحليل",
+        "marketing.assets": "الأصول الإعلامية",
+        "marketing.campaigns": "الحملات",
+        "marketing.content": "المحتوى",
+        "marketing.contracts": "العقود",
+        "marketing.dashboard": "لوحة المتابعة",
+        "marketing.expenses": "المصروفات",
+        "marketing.kpi": "المؤشرات",
+        "marketing.leads": "العملاء المحتملون",
+        "marketing.lists": "القوائم",
+        "marketing.plans": "الخطط",
+        "marketing.procurement": "طلبات الشراء",
+        "marketing.projects": "المشاريع",
+        "marketing.projects.file": "ملف المشروع",
+        "marketing.report": "تقرير",
+        "marketing.reports": "التقارير",
+        "marketing.tracking": "روابط التتبع",
+        "news": "الأخبار",
+        "notifications": "الإشعارات",
+        "ops.containers": "الحاويات",
+        "ops.dashboard": "لوحة المتابعة",
+        "ops.jobs": "الطلبات التشغيلية",
+        "ops.lists": "القوائم",
+        "ops.receipts": "سندات الاستلام",
+        "ops.reports": "التقارير",
+        "ops.teams": "الفرق",
+        "ops.vehicles": "المركبات",
+        "ops.vehicles.bookings": "حجوزات المركبات",
+        "ops.visits": "الزيارات الميدانية",
+        "org.branches": "الفروع",
+        "org.departments": "الأقسام",
+        "org.positions": "المسميات الوظيفية",
+        "org.sites": "مواقع العمل",
+        "org.units": "الوحدات",
+        "outbox": "صندوق الأحداث",
+        "parties": "الجهات",
+        "parties.bank": "البيانات البنكية",
+        "procurement.cases": "ملفات المشتريات",
+        "procurement.evaluations": "تقييم الموردين",
+        "procurement.kpi": "المؤشرات",
+        "procurement.orders": "أوامر الشراء",
+        "procurement.quotes": "عروض الموردين",
+        "procurement.receipts": "الاستلام",
+        "procurement.reports": "التقارير",
+        "procurement.requests": "طلبات الشراء",
+        "procurement.rfqs": "طلبات عروض الأسعار",
+        "procurement.settings": "الإعدادات",
+        "procurement.supplier_requests": "طلبات تسجيل الموردين",
+        "procurement.suppliers": "الموردون",
+        "roles": "الأدوار",
+        "sales.certificates": "الشهادات",
+        "sales.contracts": "العقود",
+        "sales.dashboard": "لوحة المتابعة",
+        "sales.kpi": "المؤشرات",
+        "sales.library": "المكتبة",
+        "sales.opportunities": "الفرص",
+        "sales.orders": "أوامر البيع",
+        "sales.pricelist": "قائمة الأسعار",
+        "sales.pricelist.entries": "أسعار القائمة",
+        "sales.pricelist.market": "أسعار السوق",
+        "sales.quotes": "عروض الأسعار",
+        "sales.report": "تقرير",
+        "sales.reports": "التقارير",
+        "sales.requests": "طلبات الخدمة",
+        "sales.requests.assessments": "التقييمات",
+        "sales.requests.delay_reasons": "أسباب التأخير",
+        "sales.requests.inspections": "الفحوصات",
+        "sales.requests.tasks": "مهام الطلب",
+        "sales.targets": "المستهدفات",
+        "settings": "الإعدادات",
+        "sustainability.agreements": "الاتفاقيات",
+        "sustainability.certificates": "الشهادات",
+        "sustainability.dashboard": "لوحة المتابعة",
+        "sustainability.destruction": "طلبات الإتلاف",
+        "sustainability.entities": "الجهات",
+        "sustainability.grants": "المنح",
+        "sustainability.impact": "الأثر البيئي",
+        "sustainability.initiatives": "المبادرات",
+        "sustainability.kpi": "المؤشرات",
+        "sustainability.leads": "العملاء المحتملون",
+        "sustainability.lists": "القوائم",
+        "sustainability.partnerships": "الشراكات",
+        "sustainability.plans": "الخطط",
+        "sustainability.receipts": "سندات الاستلام",
+        "sustainability.reports": "التقارير",
+        "sustainability.revenue": "الإيرادات",
+        "sustainability.reviews": "المراجعات",
+        "sustainability.volunteering": "التطوع",
+        "tags": "الوسوم",
+        "tasks": "المهام",
+        "tickets": "التذاكر",
+        "users": "المستخدمون",
+        "users.security": "أمان الحسابات",
+        "workflows": "مسارات العمل"
+      },
+      "actions": {
+        "create": "إنشاء",
+        "update": "تعديل",
+        "delete": "حذف",
+        "view": "اطلاع",
+        "download": "تنزيل",
+        "send": "إرسال",
+        "export": "تصدير",
+        "login": "دخول",
+        "logout": "خروج",
+        "transition": "تغيير حالة",
+        "approve": "اعتماد",
+        "reject": "رفض"
+      },
+      "fieldNames": {
+        "_id": "المعرّف",
+        "action": "الإجراء",
+        "activity": "النشاط",
+        "actualParticipants": "عدد المشاركين الفعلي",
+        "actualResult": "النتيجة الفعلية",
+        "added": "الإضافة",
+        "addedValue": "القيمة المضافة",
+        "address": "العنوان",
+        "allowances": "البدلات",
+        "amountHalalas": "المبلغ",
+        "assigneeUserId": "المسؤول",
+        "attachments": "المرفقات",
+        "auto": "تلقائي",
+        "bank": "البيانات البنكية",
+        "basicSalaryHalalas": "الراتب الأساسي",
+        "beneficiaries": "المستفيدون",
+        "billingRequest": "طلب الفوترة",
+        "branchId": "الفرع",
+        "by": "بواسطة",
+        "category": "التصنيف",
+        "cause": "السبب",
+        "certificateAttachmentId": "ملف الشهادة",
+        "channel": "القناة",
+        "city": "المدينة",
+        "classification": "التصنيف",
+        "closed": "الإغلاق",
+        "code": "الرمز",
+        "completedAt": "تاريخ الإنجاز",
+        "containerRequest": "طلب الحاوية",
+        "contractId": "العقد",
+        "count": "العدد",
+        "country": "الدولة",
+        "createdByUserId": "المنشئ",
+        "creditApplied": "الرصيد المطبّق",
+        "custodyId": "العهدة",
+        "customerId": "العميل",
+        "day": "اليوم",
+        "deadline": "الموعد النهائي",
+        "deliverable": "المُخرَج",
+        "departmentId": "القسم",
+        "description": "الوصف",
+        "directManagerId": "المدير المباشر",
+        "displayNameAr": "الاسم",
+        "dueDate": "تاريخ الاستحقاق",
+        "dupKey": "مفتاح منع التكرار",
+        "email": "البريد الإلكتروني",
+        "endDate": "تاريخ الانتهاء",
+        "endedAt": "تاريخ الانتهاء",
+        "expectedDeliveryDate": "تاريخ التسليم المتوقع",
+        "externalNumber": "الرقم الخارجي",
+        "facilitySize": "حجم المنشأة",
+        "feasibility": "دراسة الجدوى",
+        "figures": "الأرقام",
+        "grade": "الدرجة",
+        "holder": "الحائز",
+        "identity": "بيانات الهوية",
+        "isActive": "الحالة",
+        "key": "المفتاح",
+        "kind": "النوع",
+        "lastContactAt": "آخر تواصل",
+        "late": "التأخر",
+        "leadId": "العميل المحتمل",
+        "leadNumber": "رقم العميل المحتمل",
+        "lines": "البنود",
+        "location": "الموقع",
+        "maxValue": "الحد الأعلى",
+        "minValue": "الحد الأدنى",
+        "mobile": "الجوال",
+        "name": "الاسم",
+        "nameAr": "الاسم",
+        "netHalalas": "الصافي",
+        "nextFollowUpAt": "المتابعة القادمة",
+        "note": "الملاحظة",
+        "notes": "الملاحظات",
+        "normalizedName": "الاسم الموحّد",
+        "number": "الرقم",
+        "organizationType": "نوع الجهة",
+        "overallScoreBp": "الدرجة الكلية",
+        "ownerUserId": "المالك",
+        "partyId": "الجهة",
+        "phone": "الهاتف",
+        "phoneDigits": "الهاتف",
+        "positionId": "المسمى الوظيفي",
+        "priority": "الأولوية",
+        "progressPercent": "نسبة الإنجاز",
+        "purchaseOrder": "أمر الشراء",
+        "purchaseRef": "مرجع الشراء",
+        "quote": "عرض السعر",
+        "rating": "التقييم",
+        "reason": "السبب",
+        "receiptIds": "سندات الاستلام",
+        "recommendation": "التوصية",
+        "region": "المنطقة",
+        "registeredVolunteers": "المتطوعون المسجلون",
+        "renewalMark": "علامة التجديد",
+        "reportOverdueNotifiedAt": "تاريخ تنبيه تأخر التقرير",
+        "reportSubmittedAt": "تاريخ رفع التقرير",
+        "responsible": "المسؤول",
+        "result": "النتيجة",
+        "retiredAt": "تاريخ الإيقاف",
+        "roles": "الأدوار",
+        "scheduledAt": "الموعد",
+        "segment": "الشريحة",
+        "settlement": "التسوية",
+        "source": "المصدر",
+        "stage": "المرحلة",
+        "startDate": "تاريخ البدء",
+        "state": "الحالة",
+        "status": "الحالة",
+        "statusReason": "سبب الحالة",
+        "submitted": "الإرسال",
+        "tags": "الوسوم",
+        "test": "تجربة",
+        "title": "العنوان",
+        "to": "إلى",
+        "total": "الإجمالي",
+        "totalHalalas": "الإجمالي",
+        "totalKg": "إجمالي الوزن",
+        "totalScore": "الدرجة الكلية",
+        "type": "النوع",
+        "userId": "المستخدم",
+        "value": "القيمة",
+        "vatHalalas": "ضريبة القيمة المضافة",
+        "vendorAnsweredAt": "تاريخ رد المورد",
+        "vendorCalledAt": "تاريخ التواصل مع المورد",
+        "version": "الإصدار",
+        "versionId": "الإصدار",
+        "warnings": "التنبيهات",
+        "withdrawn": "السحب",
+        "workEmail": "البريد الوظيفي"
+      }
     },
     "roles": {
       "title": "الأدوار والصلاحيات",
@@ -967,7 +1626,9 @@
       "from": "من",
       "to": "إلى",
       "who": "من يستطيع",
-      "requiredFields": "حقول مطلوبة"
+      "requiredFields": "حقول مطلوبة",
+      "version": "الإصدار {{version}}",
+      "reason": "السبب"
     }
   },
   "errors": {
@@ -1524,7 +2185,7 @@
       "pay": "صرف نقدي",
       "leave": "إجازة تعويضية"
     },
-    "compensationHint": "وفق سياسة العمل الإضافي (DECISIONS §21): صرف، أو إجازة تعويضية بواقع 1.5 ساعة لكل ساعة خلال 60 يوماً",
+    "compensationHint": "وفق سياسة العمل الإضافي: صرف، أو إجازة تعويضية بواقع 1.5 ساعة لكل ساعة خلال 60 يوماً",
     "compensationPolicy": "حسب السياسة المعتمدة",
     "routeManagerFinal": "المسار: المدير المباشر (اعتماد نهائي، بلا مرور على الموارد البشرية)",
     "advanceInstalmentLine": "القسط الشهري التقديري {{amount}} ر.س. الحد النظامي للقسط بلا إقرار: {{pct}}% من الأجر الشهري.",
@@ -1876,7 +2537,7 @@
       "cleaningContract": "عقد النظافة (النفايات العامة)",
       "destruction": "عقد الإتلاف",
       "containerRental": "تأجير الحاويات",
-      "scrap": "السكراب (Scrap)",
+      "scrap": "السكراب",
       "assetReturn": "عقود رجيع الأصول (المناقصات)"
     },
     "statuses": {
@@ -2057,7 +2718,7 @@
       }
     },
     "pipeline": {
-      "title": "الفرص البيعية (Sales Pipeline)",
+      "title": "الفرص البيعية",
       "views": {
         "kanban": "لوحة مراحل",
         "table": "جدول"
@@ -2066,7 +2727,7 @@
       "followUpDueOnly": "تجاوزت موعد المتابعة"
     },
     "leads": {
-      "title": "العملاء المحتملون (Leads)",
+      "title": "العملاء المحتملون",
       "subtitle": "يُسجَّل العميل أو الفرصة في النظام خلال {{hours}} ساعة من الإحالة",
       "views": {
         "department": "القسم",
@@ -2118,7 +2779,7 @@
       "done": "تم النقل وإشعار الموظفين"
     },
     "tags": {
-      "title": "التصنيفات (Hashtags)",
+      "title": "التصنيفات",
       "all": "كل التصنيفات",
       "manage": "إدارة التصنيفات",
       "new": "تصنيف جديد",
@@ -2391,7 +3052,7 @@
       "subtitle": "المواد والخدمات، سعر الوحدة أو الطن، تاريخ السريان، أسعار السوق الأسبوعية؛ كل تغيير سعري يُحفظ في السجل",
       "addItem": "إضافة مادة أو خدمة",
       "matrixTitle": "مصفوفة صلاحيات الخصم والاعتماد",
-      "limitsUnset": "حدود الخصم غير محددة — كل خصم يحتاج اعتماد المدير التنفيذي حتى يُحدد المالك الحدود (إعداد sales.discountLimitBp)",
+      "limitsUnset": "حدود الخصم غير محددة — كل خصم يحتاج اعتماد المدير التنفيذي حتى يُحدد المالك الحدود",
       "limits": "حد خصم موظف المبيعات {{rep}}% · حد خصم مدير المبيعات {{manager}}% · ما يتجاوزه يُحوَّل إلى المدير التنفيذي",
       "matrixHint": "يُسجَّل كل خصم واعتماد مع اسم المعتمد",
       "modes": {
@@ -2400,7 +3061,7 @@
       },
       "showInactive": "عرض غير النشط",
       "empty": "قائمة الأسعار فارغة",
-      "emptyHint": "يضيف الموظفون المخولون المواد والخدمات من هنا (Q6)",
+      "emptyHint": "يضيف الموظفون المخولون المواد والخدمات من هنا",
       "item": "المادة أو الخدمة",
       "kind": "النوع",
       "kinds": {
@@ -2486,7 +3147,7 @@
       "response": "الرد",
       "rejectionReason": "سبب الرفض",
       "signedFile": "العقد أو أمر البيع الموقّع",
-      "signedFileHint": "يُرفق عند موافقة العميل [SAL §3]",
+      "signedFileHint": "يُرفق عند موافقة العميل",
       "to": "إلى",
       "toHint": "عناوين بريد مفصولة بفاصلة",
       "cc": "نسخة إلى",
@@ -3539,7 +4200,7 @@
       "title": "سجل الحضور",
       "hint": "أيام الحضور لكل الموظفين مع الفلاتر؛ البصمات خلف كل يوم، والإدخال اليدوي للموارد البشرية فقط (يُسجَّل في التدقيق)",
       "total": "{{count}} سجل",
-      "manualHint": "الإدخال اليدوي للموارد البشرية فقط (Q17) مع سبب إلزامي؛ يُضاف كبصمة جديدة ويُعاد احتساب اليوم",
+      "manualHint": "الإدخال اليدوي للموارد البشرية فقط مع سبب إلزامي؛ يُضاف كبصمة جديدة ويُعاد احتساب اليوم",
       "manualSaved": "أُضيفت البصمة وأُعيد احتساب اليوم",
       "recomputed": "أُعيد احتساب {{days}} يوماً"
     },
@@ -3552,7 +4213,7 @@
   },
   "shifts": {
     "title": "الجداول والورديات",
-    "hint": "فترات الدوام وأيام العمل والإجازة الأسبوعية وساعات رمضان، وإسناد الموظفين إلى فتراتهم ومواقع تشغيلهم [HR §3.4 أولاً]",
+    "hint": "فترات الدوام وأيام العمل والإجازة الأسبوعية وساعات رمضان، وإسناد الموظفين إلى فتراتهم ومواقع تشغيلهم",
     "list": "فترات الدوام",
     "new": "وردية جديدة",
     "edit": "تعديل الوردية",
@@ -3603,7 +4264,7 @@
     "history": "سجل الإسناد",
     "saved": "حُفظت الوردية",
     "assignSaved": "تم الإسناد وأُعيد احتساب الأيام",
-    "provisionalDefault": "ساعات الدوام الافتراضي (08:00–16:00، رمضان 10:00–16:00) مؤقتة حتى اعتماد الموارد البشرية (Q1)"
+    "provisionalDefault": "ساعات الدوام الافتراضي (08:00–16:00، رمضان 10:00–16:00) مؤقتة حتى اعتماد الموارد البشرية"
   },
   "leave": {
     "title": "أرصدة الإجازات",
@@ -3645,7 +4306,7 @@
   },
   "payroll": {
     "title": "مسيرات الرواتب",
-    "hint": "مسير شهري يُعدّ من بيانات الراتب والحضور والاعتمادات، يراجعه مدير الموارد البشرية ثم يُرفع إلى المالية [HR §3.6]",
+    "hint": "مسير شهري يُعدّ من بيانات الراتب والحضور والاعتمادات، يراجعه مدير الموارد البشرية ثم يُرفع إلى المالية",
     "financeTitle": "مسيرات الرواتب الواردة من الموارد البشرية",
     "financeHint": "مرحلة المالية: اعتماد المسير أو إعادته للاستكمال، ثم تسجيل الصرف (بنفس رقم المسير)",
     "financeEmptyHint": "لا مسيرات بانتظار المالية الآن",
@@ -3713,7 +4374,7 @@
       "close": "إغلاق",
       "cancel": "إلغاء المسير"
     },
-    "sodHint": "فصل المهام: من أعدّ المسير لا يعتمده، ومن اعتمده في المالية لا يسجّل صرفه [FIN §12]",
+    "sodHint": "فصل المهام: من أعدّ المسير لا يعتمده، ومن اعتمده في المالية لا يسجّل صرفه",
     "paymentHint": "سجّل ما نفّذته المالية خارج النظام (نظام حماية الأجور / البنك): تاريخ الصرف والمرجع. تظهر القسائم للموظفين بعد التسجيل.",
     "paymentRef": "مرجع الصرف",
     "paidLine": "تم الصرف في {{at}} · المرجع {{ref}}",
@@ -3743,8 +4404,8 @@
   },
   "performance": {
     "title": "تقييم الأداء",
-    "hint": "الأهداف المرتبطة بمؤشرات الأقسام، ودورات التقييم نصف السنوية والسنوية، وخطط التحسين [HR §3.7]",
-    "provisional": "مواعيد الدورات ونموذج التقييم من مقترح الخطة (Q11) — مؤقتة حتى اعتماد الموارد البشرية",
+    "hint": "الأهداف المرتبطة بمؤشرات الأقسام، ودورات التقييم نصف السنوية والسنوية، وخطط التحسين",
+    "provisional": "مواعيد الدورات ونموذج التقييم من مقترح الخطة — مؤقتة حتى اعتماد الموارد البشرية",
     "tabs": {
       "cycles": "دورات التقييم",
       "appraisals": "التقييمات",
@@ -3894,7 +4555,7 @@
     "templateCreated": "أُنشئ نموذج التقييم الافتراضي",
     "createDefaultTemplate": "إنشاء النموذج الافتراضي",
     "noTemplates": "لا نموذج تقييم بعد",
-    "defaultTemplateHint": "النموذج الافتراضي: الأهداف 40% والكفاءات 40% والمهام والالتزام 20%، مقياس 1–5 (Q11)",
+    "defaultTemplateHint": "النموذج الافتراضي: الأهداف 40% والكفاءات 40% والمهام والالتزام 20%، مقياس 1–5",
     "scale": "المقياس",
     "threshold": "حد خطة التحسين {{n}}"
   },
@@ -4004,7 +4665,7 @@
   },
   "training": {
     "title": "التدريب والتطوير",
-    "hint": "خطة التدريب السنوية، احتياجات الأقسام، الدورات والمشاركون وشهاداتهم [HR §3.8]",
+    "hint": "خطة التدريب السنوية، احتياجات الأقسام، الدورات والمشاركون وشهاداتهم",
     "tabs": {
       "courses": "الدورات",
       "needs": "الاحتياجات التدريبية",
@@ -4102,7 +4763,7 @@
   },
   "recruitment": {
     "title": "التوظيف",
-    "hint": "طلب احتياج وظيفي → اعتماد → إعلان → مرشحون → مقابلات → عرض → تعاقد [HR §3.2]",
+    "hint": "طلب احتياج وظيفي → اعتماد → إعلان → مرشحون → مقابلات → عرض → تعاقد",
     "requisitions": "طلبات التوظيف",
     "newRequisition": "طلب توظيف جديد",
     "saveDraft": "حفظ كمسودة",
@@ -4140,7 +4801,7 @@
     "return": "إعادة للاستكمال",
     "reasonRequired": "السبب (مطلوب)",
     "empty": "لا توجد طلبات توظيف",
-    "provisional": "إعدادات التوظيف مؤقتة حتى اعتماد الموارد البشرية (Q10)",
+    "provisional": "إعدادات التوظيف مؤقتة حتى اعتماد الموارد البشرية",
     "applicants": "المرشحون",
     "newApplicant": "إضافة مرشح",
     "importCsv": "استيراد CSV",
@@ -4308,7 +4969,7 @@
   },
   "offboarding": {
     "title": "إنهاء الخدمة",
-    "hint": "طلب → السبب والتاريخ → اعتماد → (المخالصة ‖ العهد ‖ التقنية ‖ مقابلة الخروج) → شهادة الخدمة → «منتهي الخدمة» → حفظ الملف [HR §3.10]",
+    "hint": "طلب → السبب والتاريخ → اعتماد → (المخالصة ‖ العهد ‖ التقنية ‖ مقابلة الخروج) → شهادة الخدمة → «منتهي الخدمة» → حفظ الملف",
     "new": "طلب إنهاء خدمة",
     "number": "رقم الإجراء",
     "employee": "الموظف",
@@ -4417,7 +5078,7 @@
     "itNote": "ملاحظة التقنية",
     "itConfirm": "تأكيد إغلاق الحسابات والصلاحيات",
     "assetsReturned": "أُرجعت الأجهزة",
-    "itQueueHint": "موظفون منتهية خدمتهم بانتظار إغلاق الحسابات والصلاحيات وإرجاع الأجهزة [HR §3.10.6, IT §7.3]",
+    "itQueueHint": "موظفون منتهية خدمتهم بانتظار إغلاق الحسابات والصلاحيات وإرجاع الأجهزة",
     "showAll": "إظهار المكتملة",
     "exitInterview": "مقابلة الخروج",
     "interviewedAt": "تاريخ المقابلة",
@@ -4436,7 +5097,7 @@
     "qiwaExitAt": "تاريخه",
     "finalExitRef": "مرجع الخروج النهائي",
     "saveGov": "حفظ المراجع",
-    "retention": "الملف محفوظ للقراءة حتى {{date}} (Q14)",
+    "retention": "الملف محفوظ للقراءة حتى {{date}}",
     "events": "السجل",
     "empty": "لا إجراءات إنهاء خدمة",
     "open": "القائمة فقط",
@@ -6043,6 +6704,7 @@
       "active": "نشط",
       "provisional": "مؤقت حتى اعتماد المالك",
       "citiesHint": "مدينة في كل سطر",
+      "listHint": "اسم واحد في كل سطر",
       "on": "مفعّل",
       "off": "معطّل",
       "empty": "فارغ"
@@ -6324,7 +6986,7 @@
       "vehiclesAvailable": "سيارات متاحة",
       "vehiclesBusy": "سيارات مشغولة",
       "performance": "أداء الموظفين والفرق الميدانية",
-      "performanceHint": "أعداد وأزمنة فقط للزيارات المجدولة في الفترة — لا درجة ولا ترتيب ولا مستهدف (DECISIONS §28 Q15)",
+      "performanceHint": "أعداد وأزمنة فقط للزيارات المجدولة في الفترة — لا درجة ولا ترتيب ولا مستهدف",
       "cards": {
         "incoming": "إجمالي الطلبات الواردة",
         "new": "الطلبات الجديدة",
@@ -7995,7 +8657,7 @@
       "unassigned": "غير مسند",
       "empty": "لا طلبات",
       "total": "{{n}} طلب",
-      "noTargets": "المدة المستهدفة لحل الطلبات لم تُحدَّد بعد؛ لا يُعدّ طلب متأخراً إلا بتاريخ حدده مصدره (DECISIONS §32 Q3)"
+      "noTargets": "المدة المستهدفة لحل الطلبات لم تُحدَّد بعد؛ لا يُعدّ طلب متأخراً إلا بتاريخ حدده مصدره"
     },
     "file": {
       "openSource": "فتح السجل الأصلي",
@@ -9895,5 +10557,13 @@
       "remove": "حذف",
       "add": "إضافة"
     }
+  },
+  "statusPage": {
+    "home": "العودة إلى الرئيسية",
+    "forbiddenTitle": "ليست لديك صلاحية لهذه الصفحة",
+    "forbiddenBody": "هذه الصفحة أو بياناتها خارج صلاحيات حسابك. إن كنت تحتاجها في عملك فاطلبها من مدير النظام.",
+    "notFoundTitle": "الصفحة غير موجودة",
+    "notFoundBody": "لا توجد صفحة بهذا العنوان؛ ربما تغيّر الرابط أو كُتب بخطأ.",
+    "serverAddressBody": "هذا العنوان يفتحه الخادم لا التطبيق، ولم يصل ردّه."
   }
 }

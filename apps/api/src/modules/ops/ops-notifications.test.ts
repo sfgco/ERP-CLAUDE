@@ -17,6 +17,7 @@ import {
   SETTING_DEFINITIONS,
   opsStageRelations,
 } from '@eayni/shared';
+import { webBadgeLabel } from '../../test/webLocale';
 
 /**
  * OPS hygiene [OPS §3 «إرسال إشعارات بالتكليف والتعديل والتذكير», §7 «إشعارات تلقائية للأقسام والموظفين المعنيين»]: every
@@ -52,12 +53,12 @@ function sources(dir: string): string[] {
 
 describe('Operations notifications and verbatim lists [OPS §2.1, §3, §7]', () => {
   const code = sources(API_SRC).join('\n');
-  const locale = JSON.parse(readFileSync(WEB_LOCALE, 'utf8')) as { notifications: { types: Record<string, string> } };
+  const locale = JSON.parse(readFileSync(WEB_LOCALE, 'utf8')) as { notifications: { types: Record<string, unknown> } };
 
   it.each(TYPES)('%s — %s: registered, titled in Arabic, labelled in the web, emitted by the API', (type) => {
     expect(NOTIFICATION_TYPES as readonly string[]).toContain(type);
     expect(NOTIFICATION_TITLES_AR[type as (typeof NOTIFICATION_TYPES)[number]]).toMatch(/[؀-ۿ]/);
-    expect(locale.notifications.types[type], `web badge label for ${type}`).toMatch(/[؀-ۿ]/);
+    expect(webBadgeLabel(locale.notifications.types, type), `web badge label for ${type}`).toMatch(/[؀-ۿ]/);
     expect(code.includes(`'${type}'`), `no API code emits ${type}`).toBe(true);
   });
 

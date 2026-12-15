@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { get, type Paged } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
-import { Badge, Button, Card, Input, PageHeader, Spinner, Table, Td, QueryError } from '@/shared/ui';
+import { auditModuleOptions, auditResourceLabel, type LabelMap } from '@/lib/auditLabels';
+import { Badge, Button, Card, Field, PageHeader, Select, Spinner, Table, Td, QueryError } from '@/shared/ui';
 
 interface Row {
   _id: string;
@@ -17,34 +18,69 @@ interface Row {
   sensitive: boolean;
 }
 
-/** Audit log viewer (golden rule 4). Append-only on the server; read-only here. */
+/** The action filter's two broad choices; any other value is one action. */
+const ALL_BUT_VIEWS = '';
+const ALL_ACTIONS = '*';
+
+/**
+ * Audit log viewer (golden rule 4). Append-only on the server; read-only here. Views of sensitive data stay logged;
+ * the screen names actions, resources and fields in Arabic and hides «اطلاع» entries until asked (QA ERP-017).
+ */
 export function AuditPage() {
   const { t } = useTranslation();
   const { formatDateTime } = usePrefs();
-  const [resource, setResource] = useState('');
+  const [modules, setModules] = useState('');
+  const [action, setAction] = useState(ALL_BUT_VIEWS);
   const [page, setPage] = useState(1);
+  const labels = useMemo(() => {
+    const map = (key: string) => t(`admin.audit.${key}`, { returnObjects: true }) as LabelMap;
+    return {
+      actions: map('actions'),
+      modules: map('modules'),
+      resources: map('resourceNames'),
+      fields: map('fieldNames'),
+    };
+  }, [t]);
+  const moduleOptions = useMemo(() => auditModuleOptions(labels.modules), [labels.modules]);
+  const params = new URLSearchParams({ limit: '50', page: String(page) });
+  if (modules) params.set('module', modules);
+  if (action === ALL_BUT_VIEWS) params.set('excludeAction', 'view');
+  else if (action !== ALL_ACTIONS) params.set('action', action);
   const q = useQuery({
-    queryKey: ['audit', resource, page],
-    queryFn: () =>
-      get<Paged<Row>>(
-        `/audit?limit=50&page=${page}${resource ? `&resource=${encodeURIComponent(resource)}` : ''}`,
-      ),
+    queryKey: ['audit', modules, action, page],
+    queryFn: () => get<Paged<Row>>(`/audit?${params.toString()}`),
   });
   const pages = Math.max(1, Math.ceil((q.data?.total ?? 0) / 50));
+  const filter = (set: (v: string) => void) => (e: { target: { value: string } }) => {
+    setPage(1);
+    set(e.target.value);
+  };
   return (
     <>
       <PageHeader title={t('admin.audit.title')} />
       <Card>
-        <div className="mb-3 max-w-xs">
-          <Input
-            dir="ltr"
-            placeholder={t('admin.audit.resource')}
-            value={resource}
-            onChange={(e) => {
-              setPage(1);
-              setResource(e.target.value);
-            }}
-          />
+        <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:max-w-2xl">
+          <Field label={t('admin.audit.module')}>
+            <Select value={modules} onChange={filter(setModules)}>
+              <option value="">{t('admin.audit.allModules')}</option>
+              {moduleOptions.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={t('admin.audit.actionFilter')}>
+            <Select value={action} onChange={filter(setAction)}>
+              <option value={ALL_BUT_VIEWS}>{t('admin.audit.allButViews')}</option>
+              <option value={ALL_ACTIONS}>{t('admin.audit.allActions')}</option>
+              {Object.entries(labels.actions).map(([code, label]) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </Field>
         </div>
         {q.isError ? (
           <QueryError error={q.error} onRetry={() => q.refetch()} />
@@ -63,20 +99,30 @@ export function AuditPage() {
             {q.data?.items.map((r) => (
               <tr key={r._id}>
                 <Td className="tabular text-xs">{formatDateTime(r.at)}</Td>
-                <Td dir="ltr" className="text-xs">
-                  {r.system ? 'system' : r.actorEmail}
+                <Td className="text-xs">
+                  {r.system ? t('admin.audit.system') : <span dir="ltr">{r.actorEmail}</span>}
                 </Td>
                 <Td>
                   <Badge tone={r.action === 'delete' ? 'red' : r.action === 'create' ? 'green' : 'blue'}>
-                    {r.action}
+                    {labels.actions[r.action] ?? r.action}
                   </Badge>
                   {r.sensitive && <Badge tone="amber">{t('audit.sensitive')}</Badge>}
                 </Td>
-                <Td dir="ltr" className="text-xs">
-                  <code>{r.resource}</code> <span className="text-slate-400">{r.resourceId}</span>
+                {/* The stored code and the record id stay one hover away for whoever traces a record. */}
+                <Td className="text-xs" title={[r.resource, r.resourceId].filter(Boolean).join(' · ')}>
+                  {auditResourceLabel(r.resource, labels.resources, labels.modules)}
                 </Td>
-                <Td className="text-xs text-slate-600" dir="ltr">
-                  {r.changedFields.join(', ')}
+                <Td className="text-xs text-slate-600">
+                  {r.changedFields.map((f, i) => (
+                    <span key={f}>
+                      {i > 0 && t('common.listSeparator')}
+                      {labels.fields[f] ?? (
+                        <code dir="ltr" className="text-slate-500">
+                          {f}
+                        </code>
+                      )}
+                    </span>
+                  ))}
                 </Td>
               </tr>
             ))}

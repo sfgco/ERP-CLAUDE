@@ -12,6 +12,7 @@ import { Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select,
 import { useToast } from '@/shared/ui/Toast';
 import { kg, num, query, useOpsMeta } from './_data';
 import { Stat } from './_ui';
+import { useExportResources } from '@/lib/exportResources';
 
 /** «لوحة تحكم وتقارير تشغيلية» [OPS §5, §6, §8.8] and Finance's «العمليات المنفذة» [§4]; DECISIONS §28 Q9, Q15, Q16. */
 const monthStart = () => `${riyadhToday().slice(0, 7)}-01`;
@@ -167,7 +168,7 @@ export function OpsReportsPage() {
     else n.delete(k);
     setSp(n, { replace: true });
   };
-  const resources = useQuery({ queryKey: ['export', 'resources'], queryFn: () => get<{ items: { resource: string; labelAr: string; fields: { key: string; labelAr: string }[] }[] }>('/export/resources') });
+  const resources = useExportResources<{ resource: string; labelAr: string; fields: { key: string; labelAr: string }[] }>();
   const available = useMemo(() => (resources.data?.items ?? []).filter((r) => r.resource.startsWith('ops.report.')), [resources.data]);
   const [code, setCode] = useState<string>(OPS_REPORTS[0].resource);
   const current = available.find((r) => r.resource === code) ?? available[0];
@@ -289,7 +290,7 @@ export function OpsReportsPage() {
 
 interface FinanceOps {
   period: { from: string; to: string };
-  items: { number: string; departmentCode: string; serviceAr: string; beneficiaryName: string; completedNoticeAt: string; totalKg: number; byMaterial: { materialCode: string; kg: number }[]; receipts: string[]; visits: { id: string; number: string; typeAr: string; finishedAt: string | null; documents: string[] }[] }[];
+  items: { number: string; departmentCode: string; serviceAr: string; beneficiaryName: string; completedNoticeAt: string; totalKg: number; byMaterial: { materialCode: string; materialName: string; kg: number }[]; receipts: string[]; visits: { id: string; number: string; typeAr: string; finishedAt: string | null; documents: string[] }[] }[];
 }
 /** «العمليات المنفذة» for Finance [OPS §4]: weights and documents; no amount is typed by Operations (golden rule 5). */
 export function FinanceOperationsPage() {
@@ -320,7 +321,7 @@ export function FinanceOperationsPage() {
           {q.data.items.map((j) => (
             <Card key={j.number} title={`${j.number} — ${j.serviceAr} — ${j.beneficiaryName}`}>
               <p className="text-sm text-slate-600">{`${t('ops.finance.noticeAt')}: ${formatDateTime(j.completedNoticeAt)} — ${t('ops.weights.total')}: ${kg(j.totalKg)}`}</p>
-              <p className="text-sm">{j.byMaterial.map((m) => `${m.materialCode}: ${kg(m.kg)}`).join(t('ops.common.sep'))}</p>
+              <p className="text-sm">{j.byMaterial.map((m) => `${m.materialName}: ${kg(m.kg)}`).join(t('ops.common.sep'))}</p>
               <ul className="mt-2 space-y-1 text-sm">
                 {j.visits.map((v) => (
                   <li key={v.id} className="flex flex-wrap items-center gap-2">

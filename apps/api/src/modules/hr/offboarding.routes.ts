@@ -332,7 +332,8 @@ financeSettlementsRouter.get(
   asyncHandler(async (req: AuthedRequest, res) => {
     const all = req.query.all === 'true';
     const items = await Offboarding.find({ deletedAt: null, 'settlement.state': all ? { $in: ['at_finance', 'paid'] } : 'at_finance' }).sort({ 'settlement.dueAt': 1 }).select('number employeeId lastWorkingDay reason settlement state').lean();
-    const emps = new Map((await Employee.find({ _id: { $in: items.map((i) => i.employeeId) } }).select('fullNameAr employeeNumber bank.bankName bank.ibanLast4').lean()).map((e) => [String(e._id), e]));
+    // Name and number only: the account to pay is the settlement's own copy (DECISIONS §41.2, ERP-005).
+    const emps = new Map((await Employee.find({ _id: { $in: items.map((i) => i.employeeId) } }).select('fullNameAr employeeNumber').lean()).map((e) => [String(e._id), e]));
     await recordAudit(actorFrom(req), { action: 'view', resource: 'finance.settlements', sensitive: true, meta: { count: items.length } });
     res.json({ items: items.map((o) => ({ ...o, employee: emps.get(String(o.employeeId)), reasonLabel: EOS_REASON_AR[o.reason as keyof typeof EOS_REASON_AR] })) });
   }),

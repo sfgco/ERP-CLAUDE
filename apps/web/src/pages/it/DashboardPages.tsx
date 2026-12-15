@@ -11,6 +11,7 @@ import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, Query
 import { useToast } from '@/shared/ui/Toast';
 import { useAssetsMeta } from './AssetsPages';
 import { query, useItMeta, itDuration, itKpiValue, itMoney } from './_data';
+import { useExportResources } from '@/lib/exportResources';
 
 /**
  * it5 [IT §7.5, §7.1, §7.2, §7.4; plan §7.1–§7.3; DECISIONS §32 Q25–Q30]: «لوحة التحكم» — a summary and the eight
@@ -262,7 +263,6 @@ function KpiTable({ rows }: { rows: KpiRow[] }) {
             ) : (
               k.nameAr
             )}
-            <span className="ms-1 text-xs text-slate-400">{k.spec}</span>
             <div className="text-xs text-slate-500">{k.note}</div>
             {!!k.parts?.length && <div className="text-xs text-slate-500">{k.parts.map((p) => `${p.labelAr}: ${itKpiValue(p.actual, p.unit)}`).join(' · ')}</div>}
             {!!k.list?.length && <div className="text-xs text-slate-500">{k.list.map((p) => `${p.labelAr} (${fmt(p.n)})`).join(' · ')}</div>}
@@ -298,7 +298,7 @@ function Reports() {
     else n.delete(k);
     setSp(n, { replace: true });
   };
-  const resources = useQuery({ queryKey: ['export', 'resources'], queryFn: () => get<{ items: { resource: string; labelAr: string; fields: { key: string; labelAr: string }[] }[] }>('/export/resources'), retry: false });
+  const resources = useExportResources<{ resource: string; labelAr: string; fields: { key: string; labelAr: string }[] }>();
   const available = useMemo(() => (resources.data?.items ?? []).filter((r) => r.resource.startsWith('it.report.')), [resources.data]);
   const [code, setCode] = useState<string>(IT_REPORTS[0].resource);
   const current = available.find((r) => r.resource === code) ?? available[0];

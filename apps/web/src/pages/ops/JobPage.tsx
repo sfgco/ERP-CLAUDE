@@ -81,7 +81,7 @@ export function JobPage() {
             {extra.scrap && (
               <>
                 {/* OPS §2.2 step 5: Sales' agreed price, read-only (DECISIONS §28 Q2). */}
-                <Row label={t('ops.job.agreedPrice')}>{extra.scrap.agreedPriceHalalas != null ? `${(extra.scrap.agreedPriceHalalas / 100).toLocaleString('ar-SA')} ${t('common.currency')}` : t('ops.job.noPriceYet')}</Row>
+                <Row label={t('ops.job.agreedPrice')}>{extra.scrap.agreedPriceHalalas != null ? `${(extra.scrap.agreedPriceHalalas / 100).toLocaleString('ar-SA-u-nu-latn')} ${t('common.currency')}` : t('ops.job.noPriceYet')}</Row>
                 {extra.scrap.actualWeightKg != null && <Row label={t('ops.job.actualWeight')}>{extra.scrap.actualWeightKg}</Row>}
               </>
             )}

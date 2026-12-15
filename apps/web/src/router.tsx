@@ -1,6 +1,7 @@
 import { Navigate, createBrowserRouter } from 'react-router';
 import { AppShell } from './shared/layout/AppShell';
-import { RequireAuth, RequireGuest, RequirePermission } from './shared/layout/guards';
+import { RequireAuth, RequireGate, RequireGuest, RequirePermission } from './shared/layout/guards';
+import { NotFoundPage, ServerAddressPage } from './shared/layout/StatusPages';
 import { LoginPage } from './pages/auth/LoginPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
@@ -190,6 +191,9 @@ export const router = createBrowserRouter([
     // Arabic error boundary for every route (review C12).
     errorElement: <RouteError />,
     children: [
+      // An address the server answers (the API document): load it from the server, never as an app page
+      // (QA ERP-016).
+      { path: '/api/*', element: <ServerAddressPage /> },
       {
         element: <RequireGuest />,
         children: [
@@ -370,13 +374,19 @@ export const router = createBrowserRouter([
               { path: '/financial-requests/delegates', element: <FinDelegatesPage /> },
               { path: '/financial-requests/:id', element: <FinRequestPage /> },
               { path: '/financial-requests/:id/edit', element: <FinRequestFormPage /> },
-              { path: '/finance/settings', element: <FinSettingsPage /> },
+              {
+                element: <RequireGate gate="financeReader" />,
+                children: [{ path: '/finance/settings', element: <FinSettingsPage /> }],
+              },
               // Finance F2 [FIN §5, §11, §14.3]: the inbox over every source and the file of one record — Finance and the executive (the API decides).
               { path: '/finance/inbox', element: <FinInboxPage /> },
               { path: '/finance/review/:sourceType/:id', element: <FinReviewPage /> },
               { path: '/finance/expenses', element: <FinExpensesPage /> },
               { path: '/finance/payables', element: <FinPayablesPage /> },
-              { path: '/finance/payments', element: <FinPaymentsPage /> },
+              {
+                element: <RequireGate gate="financeReader" />,
+                children: [{ path: '/finance/payments', element: <FinPaymentsPage /> }],
+              },
               { path: '/finance/custodies', element: <FinCustodiesPage /> },
               { path: '/finance/custodies/:id', element: <FinCustodyPage /> },
               { path: '/finance', element: <FinDashboardPage /> },
@@ -391,10 +401,16 @@ export const router = createBrowserRouter([
               { path: '/purchase-requests/:id/edit', element: <PurchaseRequestFormPage /> },
               { path: '/procurement/requests', element: <PrcInboxPage /> },
               { path: '/procurement/requests/:type/:id', element: <PrcCasePage /> },
-              { path: '/procurement/settings', element: <PrcSettingsPage /> },
+              {
+                element: <RequireGate gate="procurementReader" />,
+                children: [{ path: '/procurement/settings', element: <PrcSettingsPage /> }],
+              },
               // P2 [PRC §3, §4, §10.2, §10.3]: suppliers, «طلب إضافة مورد» and the hand-over page.
               { path: '/procurement/to-finance', element: <PrcToFinancePage /> },
-              { path: '/procurement/suppliers', element: <PrcSuppliersPage /> },
+              {
+                element: <RequireGate gate="procurementSuppliers" />,
+                children: [{ path: '/procurement/suppliers', element: <PrcSuppliersPage /> }],
+              },
               { path: '/procurement/suppliers/:id', element: <PrcSupplierPage /> },
               { path: '/procurement/supplier-requests', element: <PrcSupplierRequestsPage /> },
               // P3 [PRC §5, §10.4]: supply follow-up and the order page (also opened by the requesting side).
@@ -407,7 +423,10 @@ export const router = createBrowserRouter([
               // IT it1 [IT §7.1; DECISIONS §32]: «طلبات الدعم الفني» over the three sources, one file, the settings.
               { path: '/it/support', element: <ItSupportPage /> },
               { path: '/it/support/:type/:id', element: <ItSupportFilePage /> },
-              { path: '/it/settings', element: <ItSettingsPage /> },
+              {
+                element: <RequireGate gate="itReader" />,
+                children: [{ path: '/it/settings', element: <ItSettingsPage /> }],
+              },
               { path: '/it/assets', element: <ItAssetsPage /> },
               { path: '/it/assets/new', element: <ItAssetNewPage /> },
               { path: '/it/assets/received', element: <ItReceivedPage /> },
@@ -425,7 +444,10 @@ export const router = createBrowserRouter([
               { path: '/it/projects/:id', element: <ItProjectPage /> },
               // it5 [IT §7.5, §7.1, §7.2, §7.4; DECISIONS §32 Q25–Q30]: the dashboard, security and access, KPIs and reports.
               { path: '/it', element: <ItDashboardPage /> },
-              { path: '/it/security', element: <ItSecurityPage /> },
+              {
+                element: <RequireGate gate="itSecurity" />,
+                children: [{ path: '/it/security', element: <ItSecurityPage /> }],
+              },
               { path: '/it/security/items/:id', element: <ItSecurityItemPage /> },
               { path: '/it/reports', element: <ItReportsPage /> },
               // Legal Affairs [LEG; DECISIONS §33]: each page asks /legal/meta and the API decides who reaches what.
@@ -444,7 +466,10 @@ export const router = createBrowserRouter([
               { path: '/governance/tasks/new', element: <GovNewTaskPage /> },
               { path: '/governance/tasks/:id', element: <GovTaskPage /> },
               { path: '/governance/my-tasks', element: <GovTasksPage mine /> },
-              { path: '/governance/settings', element: <GovSettingsPage /> },
+              {
+                element: <RequireGate gate="governanceReader" />,
+                children: [{ path: '/governance/settings', element: <GovSettingsPage /> }],
+              },
               { path: '/governance/notices', element: <GovNoticesPage /> },
               { path: '/governance/notices/new', element: <GovNewNoticePage /> },
               { path: '/governance/notices/:id', element: <GovNoticePage /> },
@@ -499,7 +524,10 @@ export const router = createBrowserRouter([
               { path: '/bd/alerts', element: <BdAlertsPage /> },
               { path: '/bd/log', element: <BdLogPage /> },
               { path: '/bd/savings', element: <BdSavingsPage /> },
-              { path: '/bd/settings', element: <BdSettingsPage /> },
+              {
+                element: <RequireGate gate="bdReader" />,
+                children: [{ path: '/bd/settings', element: <BdSettingsPage /> }],
+              },
               { path: '/bd/growth', element: <BdRegisterPage key="growth" cfg={GROWTH} /> },
               { path: '/bd/growth/new', element: <BdNewRecordPage key="growth-new" cfg={GROWTH} /> },
               { path: '/bd/growth/:id', element: <BdRecordPage key="growth-one" cfg={GROWTH} /> },
@@ -600,7 +628,10 @@ export const router = createBrowserRouter([
               // O2 (DECISIONS §28 Q19): the Sustainability queue of Operations is the Operations intake now; old links land there.
               { path: '/ops/sustainability', element: <Navigate to="/ops/requests?department=sustainability" replace /> },
               // SU2 [SUS §10, §11]: the weights form is for logged-in Operations staff (no public link); the API decides.
-              { path: '/ops/weights', element: <DailyWeightsPage /> },
+              {
+                element: <RequireGate gate="opsWeights" />,
+                children: [{ path: '/ops/weights', element: <DailyWeightsPage /> }],
+              },
               { path: '/ops/weights/new', element: <WeightsFormPage /> },
               { path: '/sustainability/reports', element: <SustainabilityReportsPage /> },
               { path: '/finance/sustainability-revenue', element: <RevenuePage finance /> },
@@ -675,7 +706,10 @@ export const router = createBrowserRouter([
               },
               // Marketing M2 [MKT §8, §10]: expenses and procurement tickets are opened by Marketing and by the
               // receiving departments (Finance, Procurement); the API decides per record.
-              { path: '/marketing/expenses', element: <ExpensesPage /> },
+              {
+                element: <RequirePermission resource="marketing.expenses" action="view" />,
+                children: [{ path: '/marketing/expenses', element: <ExpensesPage /> }],
+              },
               { path: '/marketing/expenses/:id', element: <ExpensePage /> },
               { path: '/marketing/procurement', element: <ProcurementPage /> },
               { path: '/marketing/procurement/:id', element: <TicketPage /> },
@@ -847,6 +881,8 @@ export const router = createBrowserRouter([
                 element: <RequirePermission resource="outbox" action="view" />,
                 children: [{ path: '/admin/outbox', element: <OutboxPage /> }],
               },
+              // No route matches: the not-found page inside the shell, not the error boundary (QA ERP-029).
+              { path: '*', element: <NotFoundPage /> },
             ],
           },
         ],

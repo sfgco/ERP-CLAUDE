@@ -95,6 +95,9 @@ const offboardingSchema = new Schema(
       approvedBy: Schema.Types.ObjectId,
       approvedAt: Date,
       sentToFinanceAt: Date,
+      /** The account to pay, copied from the employee file when HR sends the settlement to Finance, like the payslip's (ERP-005). */
+      bankName: String,
+      bankLast4: String,
       finance: { paidAt: Date, paidBy: Schema.Types.ObjectId, paymentRef: String, proofAttachmentId: Schema.Types.ObjectId, note: String },
       provisional: Boolean,
       flags: { type: [String], default: [] },

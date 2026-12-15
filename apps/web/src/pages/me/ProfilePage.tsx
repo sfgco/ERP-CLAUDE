@@ -221,11 +221,11 @@ export function ProfilePage() {
           <dl>
             <Row label={t('hr.nationality')} value={e.nationality} />
             <Row label={t('hr.religion')} value={e.religion} />
-            <Row label={t('hr.identityType')} value={t(`hr.identityTypes.${e.identity.type}`)} />
-            <Row label={t('hr.identityNumber')} value={e.identity.number} dir="ltr" />
+            <Row label={t('hr.identityType')} value={e.identity && t(`hr.identityTypes.${e.identity.type}`)} />
+            <Row label={t('hr.identityNumber')} value={e.identity?.number} dir="ltr" />
             <Row
               label={t('hr.identityExpiry')}
-              value={e.identity.expiryDate ? formatDate(e.identity.expiryDate) : undefined}
+              value={e.identity?.expiryDate ? formatDate(e.identity.expiryDate) : undefined}
             />
           </dl>
           <p className="mt-2 text-xs text-slate-500">{t('profile.officialHint')}</p>

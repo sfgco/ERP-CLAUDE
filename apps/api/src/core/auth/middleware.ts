@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 import { randomUUID } from 'node:crypto';
 import { forbidden, unauthorized } from '../http/errors';
 import type { AuthedRequest } from '../http/context';
+import { clientIp } from '../http/origin';
 import { getSetting } from '../settings/service';
 import { User } from './model';
 import { roleCodesOf } from '../rbac/service';
@@ -74,7 +75,7 @@ export function requireAuth(opts: RequireAuthOptions = {}): RequestHandler {
         user,
         session: loaded.session,
         roleCodes,
-        ip: req.ip ?? '',
+        ip: clientIp(req) ?? '',
         userAgent: String(req.headers['user-agent'] ?? ''),
         requestId: String(req.headers['x-request-id'] ?? randomUUID()),
       };

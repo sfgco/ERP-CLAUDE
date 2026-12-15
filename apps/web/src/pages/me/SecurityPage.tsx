@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
 import { del, get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
+import { describeDevice } from '@/lib/device';
 import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, Table, Td } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 
@@ -21,6 +22,11 @@ interface S {
 /** Active sessions, password change and TOTP management [EP §3 security requirements]. */
 export function SecurityPage() {
   const { t } = useTranslation();
+  const deviceLabel = (ua: string | undefined) => {
+    const { browser, os } = describeDevice(ua);
+    if (browser && os) return t('auth.deviceOn', { browser, os });
+    return browser ?? os ?? t('auth.unknownDevice');
+  };
   const { user, refresh } = useAuth();
   const { formatDateTime } = usePrefs();
   const toast = useToast();
@@ -130,8 +136,12 @@ export function SecurityPage() {
                 {formatDateTime(s.lastSeenAt)}{' '}
                 {s.current && <Badge tone="brand">{t('auth.currentSession')}</Badge>}
               </Td>
-              <Td className="tabular">{s.ip}</Td>
-              <Td className="max-w-xs truncate text-xs text-slate-500">{s.userAgent}</Td>
+              <Td className="tabular" dir="ltr">
+                {s.ip || '—'}
+              </Td>
+              <Td className="text-xs text-slate-500" title={s.userAgent}>
+                {deviceLabel(s.userAgent)}
+              </Td>
               <Td>
                 {!s.current && (
                   <Button variant="ghost" onClick={() => revoke.mutate(s._id)}>

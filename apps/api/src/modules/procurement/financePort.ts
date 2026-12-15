@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { PRC_EVENT_AR, PRC_PRIORITY_AR, PRC_REQUEST_STATE_AR, type FinActionDescriptor, type FinRequestState, type PrcPriority, type PrcRequestState } from '@eayni/shared';
+import { PRC_EVENT_AR, PRC_PRIORITY_AR, PRC_REQUEST_STATE_AR, type FinActionDescriptor, type FinPriority, type FinRequestState, type PrcPriority, type PrcRequestState } from '@eayni/shared';
 import { forbidden } from '../../core/http/errors';
 import type { FinSourceDetail, FinSourcePort, FinSourceRow } from '../finance/ports';
 import { departmentNames } from './access';
@@ -16,6 +16,12 @@ import { financeActionsFor, financeStep, getRequest, loadRequestForFinance, PRC_
  * supplier's invoice (P4), never against the request.
  */
 type Doc = PrcRequestDoc & { _id: Types.ObjectId; createdAt: Date; updatedAt: Date };
+
+/**
+ * A purchase request's priority [PRC §2: عاجل / متوسط / منخفض] in Finance's table [FIN §3: عادي / عاجل / عاجل جداً]
+ * (ERP-011; DECISIONS §41.3, provisional until the owner approves): «عاجل» stays urgent, the two others are «عادي» at Finance.
+ */
+export const PRC_TO_FIN_PRIORITY: Record<PrcPriority, FinPriority> = { urgent: 'urgent', medium: 'normal', low: 'normal' };
 
 function finState(d: Doc): FinRequestState {
   switch (d.state as PrcRequestState) {
@@ -60,7 +66,7 @@ async function toRows(docs: Doc[]): Promise<FinSourceRow[]> {
       stateAr: PRC_REQUEST_STATE_AR[d.state as PrcRequestState],
       finState: finState(d),
       kind: 'approval_only',
-      priority: d.priority ?? undefined,
+      priority: d.priority ? PRC_TO_FIN_PRIORITY[d.priority as PrcPriority] : undefined,
       receivedAt: f.sentAt ?? d.updatedAt,
       amountHalalas: f.approvedHalalas ?? rec?.totalHalalas ?? null,
       payee: { kind: 'supplier', partyId: f.decision === 'approved' ? (f.partyId ? String(f.partyId) : null) : (rec?.partyId ?? null), name: f.decision === 'approved' ? (f.supplierName ?? '') : (rec?.supplierName ?? '') },

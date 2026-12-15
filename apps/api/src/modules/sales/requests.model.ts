@@ -2,6 +2,7 @@ import { Schema, model, type InferSchemaType } from 'mongoose';
 import {
   REQUEST_HOLDERS,
   RENTAL_INSPECTION_PHASES,
+  SALES_REQUEST_STATE_AR,
   SALES_SERVICE_TYPES,
   SCRAP_DIRECTIONS,
   SCRAP_TRANSFER_STATUSES,
@@ -28,7 +29,9 @@ const salesRequestSchema = new Schema(
     photoIds: { type: [Schema.Types.ObjectId], default: [] },
     tags: { type: [String], default: [], index: true },
     // workflow
-    state: { type: String, required: true, index: true },
+    // Only a state with an Arabic label (every workflow state takes its label from this map): a seed wrote «closed»,
+    // which no workflow has, and the pages showed the code (ERP-012).
+    state: { type: String, required: true, index: true, enum: Object.keys(SALES_REQUEST_STATE_AR) },
     stateEnteredAt: { type: Date, required: true },
     dueAt: { type: Date },
     closedAt: { type: Date },

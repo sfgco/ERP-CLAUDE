@@ -2,7 +2,7 @@
 
 Answers from the product owner (Saud, IT) that settle what `docs/SPECS.md` leaves open or where two specs disagree. This file **overrides the defaults in `CLAUDE.md`**. Every decision cites the spec sections it settles. Dates are Gregorian.
 
-Last updated: 2026-12-14 (the cooperative's logo — §39; before it, 2026-12-13: the owner's decisions for Phase 6 and 7 — §36; the merge check — §37).
+Last updated: 2026-12-15 (the QA findings of 2026-12-14 — §41; the portal's basic menu — §40; before them, 2026-12-14: the cooperative's logo — §39).
 
 ## 1. Infrastructure and accounts — not decided yet
 - AWS account, hosting region and data-residency requirement, MongoDB Atlas cluster, staging domain, email sending domain and brand assets are **not decided**. *(2026-12-14: the owner gave the logo; the current colors stay — §39.)*
@@ -50,8 +50,10 @@ Last updated: 2026-12-14 (the cooperative's logo — §39; before it, 2026-12-13
 **Status 2026-12-08 — staging only (owner):**
 - **Second factor on staging:** the owner emptied the setting «الأدوار التي يُلزم فيها التحقق الثنائي»
   (`auth.mfaRequiredRoles`) on **staging only**. The code default is unchanged (`system_admin`, `hr_officer`, `hr_manager`, `finance_staff`,
-  `finance_manager` — §2 below), so a fresh database and production still require it. Restore the list on staging
-  before any real person or real data uses it.
+  `finance_manager` — §2 below), so a fresh database still requires it; production sets it empty when it is set up
+  (the owner, 2026-12-15 — §41.1). *(2026-12-14, the owner, QA
+  ERP-004: it stays empty on staging, where staff test with demo data only — §41.1; this replaces the earlier note to
+  restore the list before any real person used staging. Real data never goes to staging.)*
 - **Secrets rotated:** the staging secrets were rotated on 2026-12-08 (the values live only in SSM and GitHub; none is
   written here).
 - **GitHub OIDC subject:** GitHub's token for this repository names it in the ID form
@@ -100,7 +102,7 @@ Last updated: 2026-12-14 (the cooperative's logo — §39; before it, 2026-12-13
 - **Purge, exactly:** besides the tagged documents, `purgeDemo` now deletes the stored files of the tagged attachments
   and puts back the department managers the Legal and BD seeds set on the official departments; a test checks that
   every document is as it was before the seed. What testers create stays.
-- **Not changed:** `auth.mfaRequiredRoles` (empty on staging since 2026-12-08), the API's reserved concurrency (50),
+- **Not changed:** `auth.mfaRequiredRoles` (empty on staging since 2026-12-08; it stays so — §41.1), the API's reserved concurrency (50),
   the cluster (M0) and the AWS plan.
 
 ## 2. Login and identity [EP §3, HR §6]
@@ -139,7 +141,7 @@ Starting defaults. **Every route is workflow configuration that HR can change** 
 ## 7. Phase scope [HR §8, EP §18, CLAUDE.md build order]
 - **Attendance is not in phase 1.** It is **phase 2**, following HR §8 ("التشغيل اليومي"). Geofence radius, lateness tolerance, overtime and deductions are decided in that phase, all as settings. [HR §3.4, §3.6]
 - **Salary data is in phase 1:** HR enters basic salary, allowances and advances so the portal's financial details work. [EP §8] Payroll runs come later. [HR §3.6]
-- **HR owns salary data; Finance reads it.** This resolves EP §8.1 ("الموارد البشرية أو المالية"). Rule 5 of CLAUDE.md (financial figures come from Finance) applies to department budgets and revenue, not to the salary master.
+- **HR owns salary data; Finance reads it** *(from the payslips and settlements HR sends it, not from the employee file — §41.2)*. This resolves EP §8.1 ("الموارد البشرية أو المالية"). Rule 5 of CLAUDE.md (financial figures come from Finance) applies to department budgets and revenue, not to the salary master.
 - **Sales before attendance (owner decision 2026-11-12).** The Sales module [SAL] is built next, in the five SAL §17 phases (slices S1–S5), together with the shared pieces it needs (CRM core, minimal party master FIN §8, tags, KPI framework, department discussions, email adapter) and thin hand-off stages for Procurement, Finance and Operations on the same Sales record. **Phase 2 (attendance) moves after Sales.** The plan and the open questions are in `docs/SALES_PLAN.md`; coding starts only after the owner approves it (SAL closing note). [SAL §17, §19]
 - **HR is completed right after Sales (owner decision 2026-11-24).** Sales S1–S5 merged into `main` on 2026-11-24 (fast-forward to `7617a3e`). The rest of the HR module [HR] is built next, in the four HR §8 phases as slices **H1** (التأسيس — audit of phase 1 and gaps), **H2** (التشغيل اليومي — work schedules, GPS attendance, violations and alerts, leave balances, attendance reports, correction and geofence-exception requests), **H3** (الإدارة والمتابعة — payroll runs, performance, training, recruitment, end of service; split H3a/H3b if it grows) and **H4** (التقارير والتكامل — full HR dashboard, export scope, API document, integration tests, mobile readiness, government-integrations study). This **replaces "Phase 2: attendance" and the HR part of "Phase 6"** in the CLAUDE.md build order. Finance and IT get thin stages on the HR record (payroll review/approval/payment; account closing and asset collection) until their modules exist. The plan and the fifteen open questions are in `docs/HR_PLAN.md`; coverage in `docs/HR_COVERAGE.md`; demo script in `docs/HR.md`; prompt in `docs/prompts/hr.md`. Coding starts only after the owner approves the plan. [HR §8, §3.4, §3.6, §3.10, FIN §12]
 
@@ -162,7 +164,7 @@ Starting defaults. **Every route is workflow configuration that HR can change** 
 
 ## 11. Implementation notes from phase 1 slice 1 (HR core) — approved 2026-11-04 with three changes
 1. **Encryption at rest:** identity number and IBAN are stored AES-256-GCM encrypted; only the last 4 digits are kept in clear for display masks. Salary is stored as a number (needed for payroll math later) and protected by field-level permission only. [EP §5.2, §8.1, CLAUDE.md "Sensitive fields"]
-2. **Who sees sensitive fields:** the employee sees all own fields; HR officer/manager see all; Finance sees salary, allowances and IBAN but not identity number, religion or birth date; department managers and executives see the file without any sensitive field. Any sensitive view of someone else's file is audited. Directory scope: employee → own file; direct manager → own + direct reports (one level); department manager → own department; HR/executive → all. [HR §6, EP §16]
+2. **Who sees sensitive fields:** the employee sees all own fields; HR officer/manager see all; Finance sees salary, allowances and IBAN but not identity number, religion or birth date *(since 2026-12-15 Finance sees none of them, nor the identity or the bank name — §41.2)*; department managers and executives see the file without any sensitive field. Any sensitive view of someone else's file is audited. Directory scope: employee → own file; direct manager → own + direct reports (one level); department manager → own department; HR/executive → all. [HR §6, EP §16]
 3. **End of service (changed in review):** a status change to مستقيل / منتهي الخدمة records the effective date as the **last working day**. The employee keeps normal access until then; the daily job `hr.accounts.deactivate` disables the portal account and ends its sessions after the end of that day (Asia/Riyadh). Reverting the status re-enables the account. The full end-of-service checklist (settlement, custody return, exit interview, experience certificate) is phase 6. [HR §3.10, EP §3.10]
 4. **Transfer (changed in review):** a transfer always names the new direct manager in the same action. Items waiting for the old manager (HR requests, approvals) move to the new manager through a registered handler per module, each move is written to the stage log, and both managers are notified. The HR-requests module (slice 3) registers the first handler. The same applies to a plain manager change. The user account's department follows the employee so department-scoped roles stay right. [HR §3.1.8, EP §15.15]
 5. **Contracts:** renewal creates a new contract version and marks the previous one منتهي with reason "renewed"; a contract whose end date passes flips to منتهي automatically. Contract-end alerts go to HR and the employee at 90/30/7 days (the `documents.expiryAlertOffsetsDays` setting). [HR §3.9, EP §6]
@@ -283,7 +285,7 @@ Review of commit 82b0f54 before any deploy; fixed in four commits, one per group
 
 ### Sensitive fields — default deny (E1) [HR §6, EP §5.2, FIN §12]
 - A resource's sensitive fields (`SENSITIVE_FIELDS_BY_RESOURCE`: identity number, religion, birth date, salary and allowances, bank data, advances…) are **hidden unless a field rule explicitly grants `view`**. A role with a plain `hr.employees:view` grant sees the public file only.
-- Code-defined field rules for system roles: HR officer/manager see and edit everything sensitive; Finance staff/manager see bank, salary and allowances; the direct manager sees nothing sensitive (photo and secondment report attachments only); the employee sees their own. `ensureCoreRoles` upserts these rules on every start, so an edited system role keeps its grants but its field rules follow the code.
+- Code-defined field rules for system roles: HR officer/manager see and edit everything sensitive; Finance staff/manager see bank, salary and allowances *(since 2026-12-15 none of them — §41.2)*; the direct manager sees nothing sensitive (photo and secondment report attachments only); the employee sees their own. `ensureCoreRoles` upserts these rules on every start, so an edited system role keeps its grants but its field rules follow the code.
 - Sensitive documents (identity, contract, bank proof) are listed without an attachment id for viewers who may not open them (`restricted: true`); the file inherits the document's sensitivity; certificates download only for the requester and HR; pay data inside promotion events follows the same rules.
 
 ### News edit rules and direct publishing (E4) [EP §12]
@@ -1513,3 +1515,40 @@ Three follow-ups the owner asked for on 2026-12-13, after `infra-date-tests` (37
 **«مؤقت حتى اعتماد المالك» — the owner's values:** `news.approvalRequired` off; the three `calendar.sharedRules` rules with their conditions and department lists; the timing of the report-request reminders (Q5). **Q22 stays «مؤقت حتى تأكيد المالك».** **Open:** the Jisr field list of «البيانات» (Q9); a field the HR record lacks becomes an HR change with its own question.
 
 **Shared code.** Most slices change shared code (`AppShell.tsx`, `router.tsx`, the `ar` locale, `apps/web/src/test/departments.test.ts`, `pages/DashboardPage.tsx`, `core/{tasks,calendar,discussions,tickets}`, `modules/news`, `packages/shared`); each slice report lists every shared file with its reason (`docs/WORKTREES.md` §4 rule 3). The read functions EP3 and EP7 need from Finance, Sales, Procurement and Marketing are small exported reads in those modules, called through their services. EP6 updates Governance's and BD's docs where they show a circular in News (`docs/GOV.md`, `docs/GOV_COVERAGE.md` §1.7).
+
+## 41. QA findings of 2026-12-14 (2026-12-15)
+
+[EP §3, §4, §15; HR §6; SAL §7.2, §15; FIN §3, §7, §12; PRC §2; OPS §2.2; golden rule 4.] The QA report of 2026-12-14 (ERP-001 to ERP-032, run on local `main` 44580c1 with the seed data) is fixed on the platform branch `infra-qa-fixes`. What the owner decided, and what the fixes settle:
+
+1. **Second factor (ERP-004; the owner, 2026-12-14 for staging and 2026-12-15 for production).** `auth.mfaRequiredRoles` stays empty on staging: staging holds demo data only (`docs/STAGING_TESTING.md`) and staff test it with the sample accounts. This replaces the note in §1 to restore the list before a real person used staging. **Production:** the second factor is not required there either; `auth.mfaRequiredRoles` is set empty when production is set up. The code default (§2: the system admin, the HR officer and manager, Finance staff and manager) stays as it is, and anyone may still turn on TOTP for their own account.
+2. **Pages that opened by direct link but had no menu link (ERP-005, ERP-006, ERP-007; the owner, 2026-12-15: intended).** The server's scope was checked before any menu link was added:
+   - ERP-006 «مصفوفة الخصومات»: the API serves it to every holder of `sales.pricelist:view` (sales reps and the sales manager, Finance staff and manager, the executive). Its menu link now shows for exactly those roles.
+   - ERP-007 «كشف حساب عميل» for Sales: `finance.invoices:view` is scoped to own customers for a sales rep and to the department for the sales manager, so a rep sees only their own customers' statements. The link is now in the Sales menu for those roles. Finance and the executive already reach it from Finance's menu.
+   - ERP-005 «دليل الموظفين» for Finance staff. **The owner, 2026-12-15: Finance reads no identity, salary, allowances or bank account from the employee file.** The server enforces it with the field rules of `finance_staff` and `finance_manager`, which replace the rule that showed Finance the basic salary, the allowances and the full IBAN (§11 item 2, §19):
+     - The employee file, its job history and the employees export show Finance the directory fields only: name, number, department, position, status and contact.
+     - Absent for Finance: identity (type, expiry and masked number), bank (name, masked and full IBAN), basic salary, allowances, religion and birth date.
+     - The export refuses those columns.
+     - The HR dashboard shows Finance no identity-expiry card, list or export row.
+     - Finance's own flows read what they need from their own records, never from the file:
+       - payroll runs read the payslip (pay lines, bank name and the last four IBAN digits);
+       - the end-of-service settlement now copies the bank name and the last four digits when HR sends it to Finance, and settlements already at Finance get their copy in place (item 8);
+       - advances read the HR request (name and amount);
+       - custody and claims read the payee (name, number, department);
+       - approving an employee's bank change shows the requested account (name, last four digits, the proof).
+     - A role that shows a field still wins: whoever holds an HR role as well as a Finance role sees what HR sees. The department manager, the executive and the admin keep the masked identity and bank as before.
+     - Finance's work does not need the directory, so no menu link was added for `finance_staff`. `finance_manager` keeps the employees page it already reached through its export right, with the same fields.
+3. **A purchase request's priority at Finance (ERP-011) — «مؤقت حتى اعتماد المالك».** On the same `PRQ-…` record, Procurement's «عاجل» stays «عاجل» at Finance and its «متوسط» and «منخفض» become «عادي» [PRC §2, FIN §3]. A medium request no longer shows a code.
+4. **Digits (ERP-013).** «العمليات التشغيلية المنفذة» now writes weights in Western digits, like its dates and the rest of the system, and names the materials in Arabic. Business Development keeps Arabic-Indic digits at the owner's request (§35, BD walk point 1). Customer Service and Governance also write Arabic-Indic digits today. **Open:** whether one digit system applies everywhere.
+5. **The audit log screen (ERP-017).** Views of sensitive data are still logged (golden rule 4); only the screen changed. Actions, resources (the department and the kind of record) and changed fields are shown in Arabic; the stored code and the record id stay in a tooltip; the system actor reads «النظام». A department filter replaces the free-text code field, and the action filter hides «اطلاع» entries by default («كل الإجراءات عدا الاطلاع»). Choosing «اطلاع» or «كل الإجراءات» shows them.
+6. **The owner's values (ERP-019): waiting for the owner.** Discount limits, approval limits and targets stay empty, so every discount and every invoice goes to the executive and no target shows. No code changes until the values are given (Open decisions «Finance values»; SAL §7.2).
+7. **Staging hosting (ERP-018, ERP-032).** CloudFront sends a response headers policy on the web and on `/api/*`:
+   - Enforced: HSTS for one year, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: strict-origin-when-cross-origin`.
+   - The content security policy is **Report-Only**. With the same policy enforced, 219 menu pages of 18 sample accounts, and the 56 pages of the IT manager's menu, loaded headless without one violation. It is not enforced yet because documents the app opens as `blob:` URLs inherit it, and the Governance hub's print document runs an inline `window.print()` that an enforced policy would block. It is enforced once no such document needs inline script, and `frame-ancestors 'none'` is added then.
+   - `scripts/deploy-web.sh` writes a `robots.txt` with `Disallow: /` on every stage except prod. Production's file is decided with production.
+   - Both take effect at the next deploy of the stack and the web.
+8. **Staging data after the merge (ERP-012, ERP-011, ERP-005; the owner, 2026-12-15: no purge and reseed).** Purging and seeding again would reset the 33 demo passwords the reviewers use, so the rows already on staging are corrected in place. After every staging deploy, `scripts/first-deploy.sh` invokes the `baseline` function. Its logic version is now 3, so it applies once and runs three idempotent repairs:
+   - **ERP-012:** a sales request in the state `closed`, which no workflow has, becomes `closed_success`, and so do Operations' and Finance's copies of its state. The model now refuses a state without an Arabic label, so before the repair such a row could not be saved again. An API test shows the save failing before the repair and succeeding after it.
+   - **ERP-011:** Procurement's «متوسط» and «منخفض» mirrored in Finance's file become «عادي». A department request's own priority is untouched.
+   - **ERP-005:** a settlement already at Finance or paid gets the bank name and the last four digits from the employee file.
+
+   Each changed row gets one audit entry by the system that names its finding, and the counts go to the baseline function's log («baseline repaired rows»). A second run finds nothing.

@@ -10,6 +10,7 @@ import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { query, useCsMeta } from './_data';
+import { useExportResources } from '@/lib/exportResources';
 
 /**
  * Customer Service management screens [CS §6.10–§6.13.10, §6.2]: the dashboard (twelve cards, each opening its list), the
@@ -221,7 +222,7 @@ export function CsReportsPage() {
     else next.delete(k);
     setSp(next, { replace: true });
   };
-  const resources = useQuery({ queryKey: ['export', 'resources'], queryFn: () => get<{ items: { resource: string; labelAr: string; fields: { key: string; labelAr: string }[] }[] }>('/export/resources') });
+  const resources = useExportResources<{ resource: string; labelAr: string; fields: { key: string; labelAr: string }[] }>();
   const available = useMemo(() => (resources.data?.items ?? []).filter((r) => r.resource.startsWith('cs.report.')), [resources.data]);
   const [code, setCode] = useState<string>(CS_REPORTS[0].resource);
   const current = available.find((r) => r.resource === code) ?? available[0];

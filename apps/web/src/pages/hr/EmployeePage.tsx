@@ -149,9 +149,9 @@ function DataTab({ e, canEdit }: { e: EmployeeFull; canEdit: boolean }) {
       nationality: e.nationality,
       religion: e.religion ?? '',
       birthDate: e.birthDate?.slice(0, 10) ?? '',
-      identityType: e.identity.type,
-      identityNumber: e.identity.number ?? '',
-      identityExpiry: e.identity.expiryDate?.slice(0, 10) ?? '',
+      identityType: e.identity?.type ?? '',
+      identityNumber: e.identity?.number ?? '',
+      identityExpiry: e.identity?.expiryDate?.slice(0, 10) ?? '',
       workEmail: e.workEmail,
       mobile: e.mobile ?? '',
       extension: e.extension ?? '',
@@ -226,20 +226,22 @@ function DataTab({ e, canEdit }: { e: EmployeeFull; canEdit: boolean }) {
           <Row label={t('hr.religion')} value={e.religion} />
         </dl>
       </Card>
-      <Card title={t('hr.sections.identity')}>
-        <dl>
-          <Row label={t('hr.identityType')} value={t(`hr.identityTypes.${e.identity.type}`)} />
-          <Row
-            label={t('hr.identityNumber')}
-            value={e.identity.number ?? e.identity.numberMasked}
-            dir="ltr"
-          />
-          <Row
-            label={t('hr.identityExpiry')}
-            value={e.identity.expiryDate ? formatDate(e.identity.expiryDate) : undefined}
-          />
-        </dl>
-      </Card>
+      {e.identity && (
+        <Card title={t('hr.sections.identity')}>
+          <dl>
+            <Row label={t('hr.identityType')} value={t(`hr.identityTypes.${e.identity.type}`)} />
+            <Row
+              label={t('hr.identityNumber')}
+              value={e.identity.number ?? e.identity.numberMasked}
+              dir="ltr"
+            />
+            <Row
+              label={t('hr.identityExpiry')}
+              value={e.identity.expiryDate ? formatDate(e.identity.expiryDate) : undefined}
+            />
+          </dl>
+        </Card>
+      )}
       <Card title={t('hr.sections.contact')}>
         <dl>
           <Row label={t('auth.email')} value={e.workEmail} dir="ltr" />

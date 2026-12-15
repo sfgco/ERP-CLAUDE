@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SUS_VOLUNTEERING_STATE_AR, createSusVolunteeringSchema, SUS_AGREEMENT_KIND_AR, SUS_GRANT_STATE_AR, SUS_PARTNERSHIP_STATE_AR, DEFAULT_SUS_INDICATORS, DEFAULT_SUS_MATERIALS, SUS_KPIS, SUS_REPORTS, susWeightsFormTitle, NOTIFICATION_TITLES_AR, NOTIFICATION_TYPES, NUMBER_PREFIXES, SETTING_DEFINITIONS, SUS_LANDING_OPTIONS, SUS_REQUEST_STATE_AR } from '@eayni/shared';
+import { webBadgeLabel } from '../../test/webLocale';
 
 /**
  * SUS §13 hygiene «إشعارات تلقائية عند تحويل الطلبات وتحديث حالتها»: every notification the module relies on has a type
@@ -44,12 +45,12 @@ function sources(dir: string): string[] {
 
 describe('Sustainability notifications and verbatim lists [SUS §5, §6.2, §9, §13]', () => {
   const code = sources(API_SRC).join('\n');
-  const locale = JSON.parse(readFileSync(WEB_LOCALE, 'utf8')) as { notifications: { types: Record<string, string> }; sus: Record<string, Record<string, string>> };
+  const locale = JSON.parse(readFileSync(WEB_LOCALE, 'utf8')) as { notifications: { types: Record<string, unknown> }; sus: Record<string, Record<string, string>> };
 
   it.each(TYPES)('%s — %s: registered, titled in Arabic, labelled in the web, emitted by the API', (type) => {
     expect(NOTIFICATION_TYPES as readonly string[]).toContain(type);
     expect(NOTIFICATION_TITLES_AR[type as (typeof NOTIFICATION_TYPES)[number]]).toMatch(/[؀-ۿ]/);
-    expect(locale.notifications.types[type], `web badge label for ${type}`).toMatch(/[؀-ۿ]/);
+    expect(webBadgeLabel(locale.notifications.types, type), `web badge label for ${type}`).toMatch(/[؀-ۿ]/);
     // Request notifications are built as `sustainability.${kind}.<event>`; the event name must appear in the service.
     const emitted = code.includes(`'${type}'`) || (type.startsWith('sustainability.') && code.includes('`sustainability.${kind}.') && code.includes(`'${type.split('.').pop()}'`)) || code.includes(`.${type.split('.').pop()}\``);
     expect(emitted, `no API code emits ${type}`).toBe(true);

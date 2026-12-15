@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MKT_BUILTIN_METRICS, MKT_EXPENSE_STATE_AR, MKT_REPORTS, MKT_TICKET_STATE_AR, NOTIFICATION_TITLES_AR, NOTIFICATION_TYPES, NUMBER_PREFIXES, SETTING_DEFINITIONS } from '@eayni/shared';
+import { webBadgeLabel } from '../../test/webLocale';
 
 /**
  * MKT §15.2 hygiene «نظام إشعارات للطلبات والاعتمادات والمواعيد والمهام» [MKT §17 «نظام إشعارات واعتمادات»]: every
@@ -48,12 +49,12 @@ function sources(dir: string): string[] {
 
 describe('Marketing M1 notifications and verbatim lists [MKT §4, §5, §12.1, §15.2]', () => {
   const code = sources(API_SRC).join('\n');
-  const locale = JSON.parse(readFileSync(WEB_LOCALE, 'utf8')) as { notifications: { types: Record<string, string> }; mkt: Record<string, Record<string, string>> };
+  const locale = JSON.parse(readFileSync(WEB_LOCALE, 'utf8')) as { notifications: { types: Record<string, unknown> }; mkt: Record<string, Record<string, string>> };
 
   it.each(M1)('%s — %s: registered, titled in Arabic, labelled in the web, emitted by the API', (type) => {
     expect(NOTIFICATION_TYPES as readonly string[]).toContain(type);
     expect(NOTIFICATION_TITLES_AR[type as (typeof NOTIFICATION_TYPES)[number]]).toMatch(/[؀-ۿ]/);
-    expect(locale.notifications.types[type], `web badge label for ${type}`).toMatch(/[؀-ۿ]/);
+    expect(webBadgeLabel(locale.notifications.types, type), `web badge label for ${type}`).toMatch(/[؀-ۿ]/);
     expect(code.includes(`'${type}'`), `no API code emits ${type}`).toBe(true);
   });
 
@@ -66,7 +67,7 @@ describe('Marketing M1 notifications and verbatim lists [MKT §4, §5, §12.1, �
   });
 
   it('the countable optional fields of MKT §12.1 are offered in the analysis form, in the spec order', () => {
-    expect(MKT_BUILTIN_METRICS.filter((m) => m.analysis).map((m) => m.nameAr)).toEqual(['عدد المنشورات', 'عدد الصور', 'عدد الفيديوهات', 'عدد الريلز', 'عدد المشاهدات', 'عدد الإعجابات', 'عدد التعليقات', 'عدد المشاركات', 'عدد مرات الحفظ', 'عدد الزيارات', 'عدد الإضافات', 'عدد العملاء المحتملين (Leads)', 'عدد العملاء من الترويج']);
+    expect(MKT_BUILTIN_METRICS.filter((m) => m.analysis).map((m) => m.nameAr)).toEqual(['عدد المنشورات', 'عدد الصور', 'عدد الفيديوهات', 'عدد الريلز', 'عدد المشاهدات', 'عدد الإعجابات', 'عدد التعليقات', 'عدد المشاركات', 'عدد مرات الحفظ', 'عدد الزيارات', 'عدد الإضافات', 'عدد العملاء المحتملين', 'عدد العملاء من الترويج']);
   });
 
   it('the nine reports of MKT §5 are listed; the M1 ones are registered as export resources', () => {

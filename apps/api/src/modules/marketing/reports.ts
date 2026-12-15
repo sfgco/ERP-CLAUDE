@@ -117,7 +117,7 @@ async function planRows(c: Ctx, kind: 'annual' | 'content_month' | 'operating', 
 const PLAN_FIELDS: ExportField[] = [plain('planNumber', 'رقم الخطة'), plain('planTitle', 'الخطة'), plain('version', 'الإصدار'), date('approvedAt', 'تاريخ الاعتماد'), plain('approvedBy', 'اعتمدها'), plain('month', 'الشهر'), date('date', 'التاريخ'), plain('title', 'البند'), plain('project', 'المشروع'), plain('campaign', 'الحملة'), plain('owner', 'المسؤول'), plain('status', 'حالة البند'), plain('notes', 'ملاحظات')];
 
 const SUMS = ['posts', 'photos', 'videos', 'reels', 'views', 'likes', 'comments', 'shares', 'saves', 'visits', 'additions', 'leads', 'promo_customers'] as const;
-const SUM_AR: Record<(typeof SUMS)[number], string> = { posts: 'عدد المنشورات', photos: 'عدد الصور', videos: 'عدد الفيديوهات', reels: 'عدد الريلز', views: 'عدد المشاهدات', likes: 'عدد الإعجابات', comments: 'عدد التعليقات', shares: 'عدد المشاركات', saves: 'عدد مرات الحفظ', visits: 'عدد الزيارات', additions: 'عدد الإضافات', leads: 'عدد العملاء المحتملين (Leads)', promo_customers: 'عدد العملاء من الترويج' };
+const SUM_AR: Record<(typeof SUMS)[number], string> = { posts: 'عدد المنشورات', photos: 'عدد الصور', videos: 'عدد الفيديوهات', reels: 'عدد الريلز', views: 'عدد المشاهدات', likes: 'عدد الإعجابات', comments: 'عدد التعليقات', shares: 'عدد المشاركات', saves: 'عدد مرات الحفظ', visits: 'عدد الزيارات', additions: 'عدد الإضافات', leads: 'عدد العملاء المحتملين', promo_customers: 'عدد العملاء من الترويج' };
 const SUM_FIELDS: ExportField[] = [...SUMS.map((s) => plain(s, SUM_AR[s])), percent('engagementBp', 'معدل التفاعل'), plain('sources', 'مصدر الأرقام')];
 const SOURCE_AR: Record<string, string> = { manual: 'إدخال يدوي', imported: 'مستورد', computed: 'محسوب من النظام' };
 

@@ -7,7 +7,7 @@ import { actorFrom, type AuthedRequest } from '../http/context';
 import { badRequest, forbidden, notFound } from '../http/errors';
 import { requireAuth } from '../auth/middleware';
 import { recordAudit } from '../audit/service';
-import { authorize } from './authorize';
+import { authorize, can } from './authorize';
 import { Role } from './model';
 import { clearRoleCache } from './service';
 
@@ -47,12 +47,23 @@ const roleBody = z.object({
   fieldRules: z.array(fieldRuleSchema).default([]),
 });
 
+/**
+ * The role definitions (grants and field rules) are for `roles:view`. Whoever manages accounts (`users:view`) reads
+ * only each role's code, Arabic name and whether it is department-scoped: the users screen names the roles and offers
+ * the ones it may grant, and must not show role codes because the list was refused (ERP-008).
+ */
 rolesRouter.get(
   '/',
   requireAuth(),
-  authorize('roles', 'view'),
-  asyncHandler(async (_req, res) => {
-    res.json({ items: await Role.find().sort({ code: 1 }).lean() });
+  asyncHandler(async (req: AuthedRequest, res) => {
+    if (await can(req.auth.user, 'roles', 'view')) {
+      res.json({ items: await Role.find().sort({ code: 1 }).lean() });
+      return;
+    }
+    if (!(await can(req.auth.user, 'users', 'view'))) throw forbidden();
+    res.json({
+      items: await Role.find({}, { code: 1, nameAr: 1, departmentScoped: 1 }).sort({ code: 1 }).lean(),
+    });
   }),
 );
 

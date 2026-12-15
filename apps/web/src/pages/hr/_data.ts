@@ -38,7 +38,8 @@ export interface EmployeeFull extends EmployeeRow {
   birthDate?: string;
   nationality: string;
   religion?: string;
-  identity: { type: string; number?: string; numberMasked?: string; expiryDate?: string };
+  /** Absent for a viewer whose field rules hide the identity (Finance — ERP-005). */
+  identity?: { type: string; number?: string; numberMasked?: string; expiryDate?: string };
   extension?: string;
   address?: { buildingNo?: string; street?: string; district?: string; city?: string; postalCode?: string };
   siteId?: string;

@@ -77,6 +77,11 @@ import { canAccessEvent } from './core/calendar/service';
 import { registerRecordResolver } from './core/records/resolvers';
 import { CalendarEvent } from './core/calendar/model';
 import { takeOverModuleTargets } from './core/targets/takeover';
+import { repairRetiredSalesStates } from './modules/sales/repairs';
+import { logger } from './logger';
+import { repairRetiredSalesMirrors } from './modules/ops/repairs';
+import { repairFinanceMirrors } from './modules/finance/repairs';
+import { snapshotSettlementBanks } from './modules/hr/repairs';
 
 let jobsRegistered = false;
 /**
@@ -158,7 +163,8 @@ export const registerCoreJobs = registerModules;
  * Bump when an ensure* function below changes what it writes for the same definitions (the marker then differs and
  * one container applies the baseline again after the deploy).
  */
-const BASELINE_LOGIC_VERSION = 2; // 2: Governance's takeover of the modules' target rows (g6)
+// 2: Governance's takeover of the modules' target rows (g6); 3: the QA repairs of rows written before 2026-12-15 (§41.2, §41.8).
+const BASELINE_LOGIC_VERSION = 3;
 
 /**
  * Everything the baseline writes, as data. Its hash is the marker kept in the database (core/baseline): a deploy whose
@@ -219,7 +225,7 @@ export async function ensureDepartments(
 }
 
 /** The upserts themselves, without the marker. Safe to run on every start and from several containers at once. */
-export async function applyBaseline(): Promise<{ departmentsCreated: number }> {
+export async function applyBaseline(): Promise<{ departmentsCreated: number; repaired: Record<string, number> }> {
   const defs = baselineDefinitions();
   await ensureCoreRoles(defs.roles);
   for (const def of defs.workflows) await ensureWorkflow(def);
@@ -231,14 +237,28 @@ export async function applyBaseline(): Promise<{ departmentsCreated: number }> {
   await backfillIdentityHashes();
   // g6 [GOV §1.4; answer a]: the six modules' own target rows are carried into the one target store, once (idempotent).
   await takeOverModuleTargets();
-  return { departmentsCreated };
+  // QA 2026-12-14 (DECISIONS §41.2, §41.8): rows a deployed stage holds from before the fixes, corrected in place, once
+  // (idempotent) — a sales request's retired state `closed` and the copies of it, Procurement's priority codes in
+  // Finance's files, and the account to pay on settlements already sent to Finance. No purge and reseed, so the
+  // reviewers' demo accounts keep their passwords.
+  const finance = await repairFinanceMirrors();
+  const repaired = {
+    salesStates: await repairRetiredSalesStates(),
+    opsMirrorStates: await repairRetiredSalesMirrors(),
+    settlementBanks: await snapshotSettlementBanks(),
+    financeMirrorStates: finance.states,
+    financePriorities: finance.priorities,
+  };
+  // The baseline gate keeps only its outcome; the counts reach the function's log (each row also has its audit entry).
+  if (Object.values(repaired).some(Boolean)) logger.info({ repaired }, 'baseline repaired rows (QA 2026-12-14)');
+  return { departmentsCreated, repaired };
 }
 
 /**
  * Make sure configuration data exists (roles, workflow defaults, departments, lists), then record the marker.
  * Unconditional: local dev (server.ts), the seed, the tests and the stage operations call it directly.
  */
-export async function ensureBaseline(): Promise<{ departmentsCreated: number }> {
+export async function ensureBaseline(): Promise<Awaited<ReturnType<typeof applyBaseline>>> {
   const result = await applyBaseline();
   await writeBaselineMarker(baselineHash());
   return result;

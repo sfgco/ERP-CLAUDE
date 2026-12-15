@@ -126,8 +126,12 @@ export function serializeEmployee(doc: EmployeeDoc, opts: SerializeOptions): Rec
   const out = showAll
     ? o
     : redact(o, new Set([...opts.hidden].filter((f) => f !== 'bank' && f !== 'identity.number')));
-  if (!showAll && opts.hidden.has('bank') && out.bank)
-    out.bank = { bankName: bank?.bankName, ibanMasked: (out.bank as { ibanMasked?: string }).ibanMasked };
+  // Without the right to the account, its name and masked IBAN remain, unless a rule hides those too (ERP-005).
+  if (!showAll && opts.hidden.has('bank') && out.bank) {
+    const { iban: _iban, ...masked } = out.bank as { iban?: string; bankName?: string; ibanMasked?: string };
+    if (Object.keys(masked).length) out.bank = masked;
+    else delete out.bank;
+  }
   out.statusAr = EMPLOYEE_STATUS_AR[doc.status];
   return out;
 }

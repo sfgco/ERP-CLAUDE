@@ -10,7 +10,7 @@ import { Kpi } from '../dashboards/_ui';
 
 interface Dash {
   headcount: { total: number };
-  expiring: { contracts: { d30: number }; identities: { d30: number }; documents: { d30: number } };
+  expiring: { contracts: { d30: number }; identities?: { d30: number }; documents: { d30: number } };
   requestsByState: { pending: number; needsCompletion: number };
   secondmentsWithoutReport: number;
   probationEnding30: number;
@@ -57,7 +57,7 @@ export function HrHomePage() {
   // The cards shared with the dashboard open the same lists [HR §5]; the dashboard's default period is this month.
   const today = riyadhToday();
   const drill = hrDashboardDrills({ from: `${today.slice(0, 7)}-01`, to: today }, today);
-  const expiring30 = d.expiring.contracts.d30 + d.expiring.identities.d30 + d.expiring.documents.d30;
+  const expiring30 = d.expiring.contracts.d30 + (d.expiring.identities?.d30 ?? 0) + d.expiring.documents.d30;
   return (
     <>
       <PageHeader title={t('hr.home.title')} subtitle={t('hr.home.hint')} />

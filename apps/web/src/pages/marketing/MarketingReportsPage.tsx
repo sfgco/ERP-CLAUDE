@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { MKT_REPORTS } from '@eayni/shared';
-import { api, get } from '@/lib/api';
+import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { currentPeriod, useCampaigns, useContent, useMarketingMeta, useProjects } from './_data';
+import { useExportResources } from '@/lib/exportResources';
 
 interface Resource {
   resource: string;
@@ -31,7 +32,7 @@ export function MarketingReportsPage() {
   const toast = useToast();
   const { formatDate, formatDateTime } = usePrefs();
   const [params] = useSearchParams();
-  const resources = useQuery({ queryKey: ['export', 'resources'], queryFn: () => get<{ items: Resource[] }>('/export/resources') });
+  const resources = useExportResources<Resource>();
   const meta = useMarketingMeta();
   const projects = useProjects();
   const types = useContent({ state: 'rejected' });

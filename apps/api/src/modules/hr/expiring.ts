@@ -13,6 +13,11 @@ export const EXPIRING_KIND_AR: Record<ExpiringKind, string> = {
   documents: 'وثيقة',
 };
 
+/** The kinds a viewer may list: a viewer whose field rules hide the identity (Finance — ERP-005) lists no identity rows. */
+export function visibleExpiringKinds(kinds: ExpiringKind[], hidden: Set<string>): ExpiringKind[] {
+  return hidden.has('identity') ? kinds.filter((k) => k !== 'identities') : kinds;
+}
+
 export interface ExpiringRow {
   kind: ExpiringKind;
   employeeId: string;

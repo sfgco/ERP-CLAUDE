@@ -22,6 +22,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { useHrLookups } from './_data';
 import { useReportTypes } from '../reports/_data';
 import { usePrefs } from '@/lib/preferences';
+import { useExportResources } from '@/lib/exportResources';
 
 interface Resource {
   resource: string;
@@ -37,10 +38,7 @@ export function ExportPage() {
   const lk = useHrLookups();
   const reportTypes = useReportTypes();
   const { formatDate, formatDateTime } = usePrefs();
-  const resources = useQuery({
-    queryKey: ['export', 'resources'],
-    queryFn: () => get<{ items: Resource[] }>('/export/resources'),
-  });
+  const resources = useExportResources<Resource>();
   const [resource, setResource] = useState('');
   const [fields, setFields] = useState<string[]>([]);
   const [filters, setFilters] = useState<Record<string, string>>({});

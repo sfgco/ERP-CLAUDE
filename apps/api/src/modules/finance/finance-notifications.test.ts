@@ -37,6 +37,7 @@ import {
   normalizeInvoiceNumber,
   vatOf,
 } from '@eayni/shared';
+import { webBadgeLabel } from '../../test/webLocale';
 
 /**
  * Finance hygiene [FIN §13 «تنبيهات»; DECISIONS §29]: every notification the module relies on is registered, titled in
@@ -77,12 +78,12 @@ function sources(dir: string): string[] {
 
 describe('Finance notifications and verbatim lists [FIN §3–§6, §8, §13]', () => {
   const code = sources(API_SRC).join('\n');
-  const locale = JSON.parse(readFileSync(WEB_LOCALE, 'utf8')) as { notifications: { types: Record<string, string> }; fin: { pay: { states: Record<string, string>; methods: Record<string, string> }; custody: { states: Record<string, string> }; states: Record<string, string>; priorities: Record<string, string>; flags: Record<string, string>; inbox: { queues: Record<string, string> } } };
+  const locale = JSON.parse(readFileSync(WEB_LOCALE, 'utf8')) as { notifications: { types: Record<string, unknown> }; fin: { pay: { states: Record<string, string>; methods: Record<string, string> }; custody: { states: Record<string, string> }; states: Record<string, string>; priorities: Record<string, string>; flags: Record<string, string>; inbox: { queues: Record<string, string> } } };
 
   it.each(TYPES)('%s — %s: registered, titled in Arabic, labelled in the web, emitted by the API', (type) => {
     expect(NOTIFICATION_TYPES as readonly string[]).toContain(type);
     expect(NOTIFICATION_TITLES_AR[type as (typeof NOTIFICATION_TYPES)[number]]).toMatch(/[؀-ۿ]/);
-    expect(locale.notifications.types[type], `web badge label for ${type}`).toMatch(/[؀-ۿ]/);
+    expect(webBadgeLabel(locale.notifications.types, type), `web badge label for ${type}`).toMatch(/[؀-ۿ]/);
     expect(code.includes(`'${type}'`), `no API code emits ${type}`).toBe(true);
   });
 

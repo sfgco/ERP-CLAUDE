@@ -30,7 +30,17 @@ let warnedMissingViewerAddress = false;
  * viewer header did not arrive. Callers must then skip IP-keyed limits rather than share one bucket.
  */
 export function clientIp(req: Request): string | undefined {
-  return (req as Request & { [UNKNOWN_IP]?: boolean })[UNKNOWN_IP] ? undefined : req.ip;
+  return (req as Request & { [UNKNOWN_IP]?: boolean })[UNKNOWN_IP] ? undefined : plainIp(req.ip);
+}
+
+/**
+ * An IPv4 client reached over a dual-stack socket arrives as `::ffff:203.0.113.7`; sessions, logs and per-IP limits
+ * keep the plain IPv4 form, so the same client is one address and the security page shows it as people know it (ERP-027).
+ */
+export function plainIp(ip: string | undefined): string | undefined {
+  if (!ip) return ip;
+  const m = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
+  return m ? m[1] : ip;
 }
 
 /**

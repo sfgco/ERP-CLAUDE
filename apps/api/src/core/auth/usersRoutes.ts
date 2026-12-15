@@ -12,6 +12,7 @@ import { asyncHandler } from '../http/async';
 import { validate } from '../http/validate';
 import { actorFrom, type AuthedRequest } from '../http/context';
 import { badRequest, forbidden, notFound } from '../http/errors';
+import { clientIp } from '../http/origin';
 import { notifyExecutives, notifySystemAdmins } from '../notifications/alerts';
 import { recordAudit } from '../audit/service';
 import { authorize } from '../rbac/authorize';
@@ -224,7 +225,7 @@ usersRouter.post(
     const user = await User.findOne({ _id: req.params.id, deletedAt: null });
     if (!user) throw notFound();
     await resetMfaByAdmin(user, actorFrom(req), {
-      ip: req.ip,
+      ip: clientIp(req),
       userAgent: String(req.headers['user-agent'] ?? ''),
     });
     res.json({ ok: true });

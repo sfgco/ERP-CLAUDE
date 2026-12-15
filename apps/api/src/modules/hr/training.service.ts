@@ -41,7 +41,7 @@ export async function transitionPlan(plan: InstanceType<typeof TrainingPlan>, co
     Object.assign(plan, { state: 'submitted', submittedBy: user._id, submittedAt: new Date() });
   } else if (code === 'approve') {
     if (plan.state !== 'submitted') throw badRequest('الخطة ليست بانتظار الاعتماد');
-    if (!roles.includes(policy.planApproverRole)) throw forbidden('اعتماد الخطة من صلاحية مدير الموارد البشرية (Q12)');
+    if (!roles.includes(policy.planApproverRole)) throw forbidden('اعتماد الخطة من صلاحية مدير الموارد البشرية');
     if (plan.submittedBy && String(plan.submittedBy) === String(user._id)) throw forbidden('لا يعتمد من رفع الخطة خطته');
     Object.assign(plan, { state: 'approved', approvedBy: user._id, approvedAt: new Date() });
     await TrainingNeed.updateMany({ _id: { $in: plan.items.flatMap((i) => i.needIds ?? []) }, state: { $in: ['new', 'accepted'] } }, { $set: { state: 'planned' } });

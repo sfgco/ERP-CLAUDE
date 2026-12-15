@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { NOTIFICATION_TITLES_AR, NOTIFICATION_TYPES } from '@eayni/shared';
+import { webBadgeLabel } from '../../test/webLocale';
 
 /**
  * SAL §14 hygiene [SAL §18 (17) «نظام الإشعارات»]: each of the sixteen notifications the Sales spec lists has a type
@@ -43,7 +44,7 @@ function sources(dir: string): string[] {
 describe('SAL §14 notifications [SAL §14, §18 (17)]', () => {
   const code = sources(API_SRC).join('\n');
   const badges = (
-    JSON.parse(readFileSync(WEB_LOCALE, 'utf8')) as { notifications: { types: Record<string, string> } }
+    JSON.parse(readFileSync(WEB_LOCALE, 'utf8')) as { notifications: { types: Record<string, unknown> } }
   ).notifications.types;
 
   it('lists all sixteen', () => {
@@ -56,7 +57,7 @@ describe('SAL §14 notifications [SAL §14, §18 (17)]', () => {
       for (const type of types) {
         expect(NOTIFICATION_TYPES as readonly string[], type).toContain(type);
         expect(NOTIFICATION_TITLES_AR[type as (typeof NOTIFICATION_TYPES)[number]], type).toMatch(/[؀-ۿ]/);
-        expect(badges[type], `web badge label for ${type}`).toMatch(/[؀-ۿ]/);
+        expect(webBadgeLabel(badges, type), `web badge label for ${type}`).toMatch(/[؀-ۿ]/);
         // Emitted: the type appears as a string literal in the API code (outside tests and the shared registry).
         expect(code.includes(`'${type}'`), `no API code emits ${type}`).toBe(true);
       }

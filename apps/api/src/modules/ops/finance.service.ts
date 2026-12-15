@@ -7,6 +7,7 @@ import { User } from '../../core/auth/model';
 import { OID, dayEnd, dayStart, opsReach, riyadhDay } from './access';
 import { OpsJob, OpsVisit } from './model';
 import { Material, WeightReceipt } from './weights/model';
+import { materialNames } from './weights/materials';
 
 const monthBounds = (now = new Date()): { from: string; to: string } => {
   const d = riyadhDay(now);
@@ -44,9 +45,10 @@ export async function financeOperations(req: AuthedRequest, q: { from?: string; 
   else f.financeNotifiedAt = { $gte: dayStart(from), $lt: dayEnd(to) };
   const jobs = await OpsJob.find(f).sort({ financeNotifiedAt: -1 }).limit(300).lean();
   const sourceIds = jobs.map((j) => j.sourceId);
-  const [visits, receipts] = await Promise.all([
+  const [visits, receipts, names] = await Promise.all([
     OpsVisit.find({ sourceId: { $in: sourceIds }, state: 'done', deletedAt: null }).select('sourceId number type finishedAt receiptReportAttachmentId proofAttachmentId').lean(),
     WeightReceipt.find({ sourceId: { $in: sourceIds }, supersededById: null }).select('sourceId number lines totalKg receivedOn').lean(),
+    materialNames(),
   ]);
   return {
     period: { from, to },
@@ -62,7 +64,8 @@ export async function financeOperations(req: AuthedRequest, q: { from?: string; 
         beneficiaryName: j.beneficiary?.name ?? '',
         completedNoticeAt: j.financeNotifiedAt,
         totalKg: rs.reduce((s, x) => s + x.totalKg, 0),
-        byMaterial: [...byMaterial.entries()].map(([materialCode, kg]) => ({ materialCode, kg })),
+        // The material's name from «نوع المادة», as every other Operations list shows it (ERP-013).
+        byMaterial: [...byMaterial.entries()].map(([materialCode, kg]) => ({ materialCode, materialName: names.get(materialCode) ?? materialCode, kg })),
         receipts: rs.map((x) => x.number),
         visits: vs.map((v) => ({ id: String(v._id), number: v.number, typeAr: OPS_VISIT_TYPE_AR[v.type as OpsVisitType], finishedAt: v.finishedAt ?? null, documents: [v.receiptReportAttachmentId, v.proofAttachmentId].filter(Boolean).map(String) })),
       };

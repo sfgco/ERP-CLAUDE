@@ -17,6 +17,7 @@ import {
   NUMBER_PREFIXES,
   SETTING_DEFINITIONS,
 } from '@eayni/shared';
+import { webBadgeLabel } from '../../test/webLocale';
 
 /**
  * CS §6.12 hygiene «إشعارات تلقائية عند التحويل والتحديث والتأخير»: every notification the module relies on has a type
@@ -53,12 +54,12 @@ function sources(dir: string): string[] {
 describe('Customer Service notifications and verbatim lists [CS §6.4, §6.5, §6.12]', () => {
   const code = sources(API_SRC).join('\n');
   const cs = sources(join(API_SRC, 'modules', 'cs')).join('\n');
-  const locale = JSON.parse(readFileSync(WEB_LOCALE, 'utf8')) as { notifications: { types: Record<string, string> }; cs: Record<string, Record<string, unknown>> };
+  const locale = JSON.parse(readFileSync(WEB_LOCALE, 'utf8')) as { notifications: { types: Record<string, unknown> }; cs: Record<string, Record<string, unknown>> };
 
   it.each(TYPES)('%s — %s: registered, titled in Arabic, labelled in the web, emitted by the API', (type) => {
     expect(NOTIFICATION_TYPES as readonly string[]).toContain(type);
     expect(NOTIFICATION_TITLES_AR[type as (typeof NOTIFICATION_TYPES)[number]]).toMatch(/[؀-ۿ]/);
-    expect(locale.notifications.types[type], `web badge label for ${type}`).toMatch(/[؀-ۿ]/);
+    expect(webBadgeLabel(locale.notifications.types, type), `web badge label for ${type}`).toMatch(/[؀-ۿ]/);
     expect(code.includes(`'${type}'`), `no API code emits ${type}`).toBe(true);
   });
 

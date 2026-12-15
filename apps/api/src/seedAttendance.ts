@@ -33,7 +33,7 @@ export async function seedAttendance(): Promise<{ shifts: number; punches: numbe
       periods: [{ start: '08:00', end: '16:00', crossesMidnight: false }],
       ramadanPeriods: [{ start: '10:00', end: '16:00', crossesMidnight: false }],
       workDays: [0, 1, 2, 3, 4],
-      notes: 'المادتان 98 و101 من نظام العمل — مؤقت حتى اعتماد الموارد البشرية (Q1)',
+      notes: 'المادتان 98 و101 من نظام العمل — مؤقت حتى اعتماد الموارد البشرية',
     },
     {
       code: 'field',
@@ -43,7 +43,7 @@ export async function seedAttendance(): Promise<{ shifts: number; punches: numbe
       ramadanPeriods: [{ start: '09:00', end: '15:00', crossesMidnight: false }],
       workDays: [0, 1, 2, 3, 4],
       graceMinutes: 15,
-      notes: 'الفرق الميدانية والسائقون؛ عدة مواقع تشغيل لكل موظف [HR §3.4 ثانياً 8]',
+      notes: 'الفرق الميدانية والسائقون؛ عدة مواقع تشغيل لكل موظف',
     },
     {
       code: 'evening',

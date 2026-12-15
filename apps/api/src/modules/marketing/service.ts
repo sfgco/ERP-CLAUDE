@@ -754,7 +754,7 @@ export async function runCampaignReportJob(now = new Date()): Promise<{ tasks: n
     const dueAt = c.reportDueAt ?? (await reportDueFrom(c.endDate));
     const task = await createSystemTask({
       title: `التقرير التحليلي للحملة ${c.number} — ${c.nameAr}`,
-      description: 'إعداد التقرير التحليلي للحملة ورفعه في صفحة الحملة خلال المهلة [MKT §2.6]',
+      description: 'إعداد التقرير التحليلي للحملة ورفعه في صفحة الحملة خلال المهلة',
       assigneeId: String(c.ownerUserId),
       assignerId: managers[0] ?? String(c.ownerUserId),
       departmentId: String(c.departmentId),
