@@ -9,7 +9,7 @@ import { Party } from '../../core/parties/model';
 import { Notification } from '../../core/notifications/model';
 import { AuditLog } from '../../core/audit/model';
 import { EmailMessage } from '../../core/email/model';
-import { normalizeArabic } from '@eayni/shared';
+import { SALES_REQUEST_STATE_AR, normalizeArabic } from '@eayni/shared';
 import { SalesOrder } from '../sales/quotes.model';
 import { SalesRequest } from '../sales/requests.model';
 import { SalesContract } from '../sales/contracts.model';
@@ -52,10 +52,10 @@ const issue = async (token: string, id: string, externalNumber: string, extra: R
 
 /** A finished operations job on a Sales request, with 1,250 kg of cardboard and 300 kg of a material with no price item. */
 async function finishedJob(ctx: Ctx, orderId: string) {
-  const req = await SalesRequest.create({ number: 'SCR-2026-90001', type: 'containerSale', workflowType: 'containerSale', customerId: ctx.customerId, title: 'طلب تجريبي', ownerUserId: ctx.u.reem._id, departmentId: ctx.depts.sales, state: 'closed', stateEnteredAt: new Date() });
+  const req = await SalesRequest.create({ number: 'SCR-2026-90001', type: 'containerSale', workflowType: 'containerSale', customerId: ctx.customerId, title: 'طلب تجريبي', ownerUserId: ctx.u.reem._id, departmentId: ctx.depts.sales, state: 'closed_success', stateEnteredAt: new Date() });
   await SalesOrder.updateOne({ _id: orderId }, { $set: { requestId: req._id } });
   await Material.create([{ code: 'cardboard', nameAr: 'كرتون', salesPriceItemId: ctx.cardboardId }, { code: 'plastic', nameAr: 'بلاستيك' }]);
-  const job = await OpsJob.create({ sourceType: 'sales_request', sourceId: req._id, number: req.number, departmentCode: 'sales', referredAt: new Date(), beneficiary: { name: 'شركة الخليج للتغليف', customerId: ctx.customerId }, serviceAr: 'بيع حاويات', state: 'closed', phase: 'completed', financeNotifiedAt: new Date() });
+  const job = await OpsJob.create({ sourceType: 'sales_request', sourceId: req._id, number: req.number, departmentCode: 'sales', referredAt: new Date(), beneficiary: { name: 'شركة الخليج للتغليف', customerId: ctx.customerId }, serviceAr: 'بيع حاويات', state: 'closed_success', stateAr: SALES_REQUEST_STATE_AR.closed_success, phase: 'completed', financeNotifiedAt: new Date() });
   await WeightReceipt.create({ number: 'WGT-2026-90001', receivedOn: today(), period: today().slice(0, 7), sourceType: 'sales_request', sourceId: req._id, lines: [{ materialCode: 'cardboard', weightKg: 1250 }, { materialCode: 'plastic', weightKg: 300 }], totalKg: 1550, byUserId: ctx.u.shahad._id });
   return { job, request: req };
 }
@@ -237,9 +237,9 @@ describe('Finance F5 — «جاهز للفوترة» [FIN §7; DECISIONS §30 Q3
   it('a finished job with no order or contract is its own row and opens a «أخرى» draft with its weights; «أخرى» needs a reason and the Finance manager, never its preparer', async () => {
     const ctx = await setup();
     const { t } = ctx;
-    const req = await SalesRequest.create({ number: 'SRT-2026-90002', type: 'sortingContract', workflowType: 'sortingContract', customerId: ctx.customerId, title: 'فرز تجريبي', ownerUserId: ctx.u.reem._id, departmentId: ctx.depts.sales, state: 'closed', stateEnteredAt: new Date() });
+    const req = await SalesRequest.create({ number: 'SRT-2026-90002', type: 'sortingContract', workflowType: 'sortingContract', customerId: ctx.customerId, title: 'فرز تجريبي', ownerUserId: ctx.u.reem._id, departmentId: ctx.depts.sales, state: 'closed_success', stateEnteredAt: new Date() });
     await Material.create({ code: 'cardboard', nameAr: 'كرتون', salesPriceItemId: ctx.cardboardId });
-    const job = await OpsJob.create({ sourceType: 'sales_request', sourceId: req._id, number: req.number, departmentCode: 'sales', referredAt: new Date(), beneficiary: { name: 'شركة الخليج للتغليف', customerId: ctx.customerId }, serviceAr: 'عقد فرز', state: 'closed', phase: 'completed', financeNotifiedAt: new Date() });
+    const job = await OpsJob.create({ sourceType: 'sales_request', sourceId: req._id, number: req.number, departmentCode: 'sales', referredAt: new Date(), beneficiary: { name: 'شركة الخليج للتغليف', customerId: ctx.customerId }, serviceAr: 'عقد فرز', state: 'closed_success', stateAr: SALES_REQUEST_STATE_AR.closed_success, phase: 'completed', financeNotifiedAt: new Date() });
     await WeightReceipt.create({ number: 'WGT-2026-90002', receivedOn: today(), period: today().slice(0, 7), sourceType: 'sales_request', sourceId: req._id, lines: [{ materialCode: 'cardboard', weightKg: 900 }], totalKg: 900, byUserId: ctx.u.shahad._id });
     const q = await as(t.shahad).get('/finance/invoices/ready?kind=ops');
     expect(q.body.items[0]).toMatchObject({ kind: 'ops', id: String(job._id), number: 'SRT-2026-90002', customerName: 'شركة الخليج للتغليف' });

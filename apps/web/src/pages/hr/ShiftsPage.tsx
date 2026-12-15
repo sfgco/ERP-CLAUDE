@@ -104,7 +104,7 @@ export function ShiftsPage() {
         }
       />
       {shifts.data?.defaultShiftProvisional && <Alert kind="warning">{t('shifts.provisionalDefault')}</Alert>}
-      <div className="mt-3 grid gap-4 lg:grid-cols-[1.1fr_1fr]">
+      <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <Card title={t('shifts.list')}>
           {shifts.isError ? (
             <QueryError error={shifts.error} onRetry={() => shifts.refetch()} />
@@ -120,9 +120,6 @@ export function ShiftsPage() {
                     <div className="font-medium">
                       {s.nameAr} {shifts.data!.defaultShiftCode === s.code && <Badge tone="brand">{t('shifts.defaultBadge')}</Badge>}
                       {!s.active && <Badge>{t('common.inactive')}</Badge>}
-                    </div>
-                    <div className="text-xs text-slate-500" dir="ltr">
-                      {s.code} · v{s.version}
                     </div>
                   </Td>
                   <Td>{t(`shifts.kinds.${s.kind}`)}</Td>

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { workflowDefinitionSchema } from '@eayni/shared';
+import { WORKFLOW_ACTOR_AR, WORKFLOW_FIELD_AR, workflowDefinitionSchema } from '@eayni/shared';
 import { asyncHandler } from '../http/async';
 import { validate } from '../http/validate';
 import { actorFrom, type AuthedRequest } from '../http/context';
@@ -10,6 +10,28 @@ import { recordAudit } from '../audit/service';
 import { notifySystemAdmins } from '../notifications/alerts';
 import { saveWorkflow, stageHistory } from './engine';
 import { WorkflowDef } from './model';
+import { Role } from '../rbac/model';
+
+type Transition = { allow: string[]; requiredFields?: string[] };
+
+/**
+ * The definitions page shows who may fire a transition and what it requires in Arabic, not as codes (ERP-026):
+ * role codes take the role's name, other actor tokens and field paths take the shared labels; an unknown token is
+ * shown as itself so a new one is visible rather than hidden.
+ */
+async function withArabicLabels<T extends { transitions: Transition[] }>(defs: T[]) {
+  const roles = await Role.find({}, { code: 1, nameAr: 1 }).lean();
+  const roleAr = new Map(roles.map((r) => [r.code, r.nameAr]));
+  const actor = (a: string) => roleAr.get(a) ?? WORKFLOW_ACTOR_AR[a] ?? a;
+  return defs.map((d) => ({
+    ...d,
+    transitions: d.transitions.map((t) => ({
+      ...t,
+      allowAr: [...new Set(t.allow.map(actor))],
+      requiredFieldsAr: (t.requiredFields ?? []).map((f) => WORKFLOW_FIELD_AR[f] ?? f),
+    })),
+  }));
+}
 
 export const workflowsRouter = Router();
 
@@ -18,7 +40,7 @@ workflowsRouter.get(
   requireAuth(),
   authorize('workflows', 'view'),
   asyncHandler(async (_req, res) => {
-    res.json({ items: await WorkflowDef.find().sort({ type: 1 }).lean() });
+    res.json({ items: await withArabicLabels(await WorkflowDef.find().sort({ type: 1 }).lean()) });
   }),
 );
 
@@ -29,7 +51,7 @@ workflowsRouter.get(
   asyncHandler(async (req, res) => {
     const doc = await WorkflowDef.findOne({ type: req.params.type }).lean();
     if (!doc) throw notFound();
-    res.json(doc);
+    res.json((await withArabicLabels([doc]))[0]);
   }),
 );
 

@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as shared from '@eayni/shared';
 import { OPS_MANAGER_SETTINGS, SETTING_DEFINITIONS } from '@eayni/shared';
 import { OPS_SETTING_KIND } from '@/pages/ops/settingKinds';
+import { describeDevice } from '@/lib/device';
 
 /** Regression tests for the QA findings of 2026-12-14 (ERP-001 … ERP-032). */
 
@@ -68,5 +70,172 @@ describe('ERP-003 — every notification type has Arabic text', () => {
       return typeof v !== 'string' || !v || /^[a-z_.]+$/.test(v);
     });
     expect(missing).toEqual([]);
+  });
+});
+
+describe('QA 2026-12-14 — the session device reads as browser and system [ERP-027]', () => {
+  it('names the browser and system of common user agents, Chromium-based browsers before Chrome', () => {
+    const mac =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+    const iphone =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+    const edge =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0';
+    const android =
+      'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/26.0 Chrome/122.0.0.0 Mobile Safari/537.36';
+    expect(describeDevice(mac)).toEqual({ browser: 'Chrome', os: 'macOS' });
+    expect(describeDevice(iphone)).toEqual({ browser: 'Safari', os: 'iOS' });
+    expect(describeDevice(edge)).toEqual({ browser: 'Edge', os: 'Windows' });
+    expect(describeDevice(android)).toEqual({ browser: 'Samsung Internet', os: 'Android' });
+    expect(describeDevice('curl/8.7.1')).toEqual({ browser: undefined, os: undefined });
+    expect(describeDevice(undefined)).toEqual({});
+  });
+});
+
+/**
+ * Locale maps the screens read a code through (`t(`ns.${code}`)`), paired with the code list they label (ERP-003,
+ * ERP-010, ERP-011): a code added to the list without a label here fails, instead of showing the raw key on screen.
+ */
+const LOCALE_LABELS: [string, keyof typeof shared][] = [
+  ['performance.cycleStates', 'APPRAISAL_CYCLE_STATES'],
+  ['performance.states', 'APPRAISAL_STATES'],
+  ['performance.goalStates', 'GOAL_STATES'],
+  ['performance.planStates', 'IMPROVEMENT_PLAN_STATES'],
+  ['attendance.statuses', 'ATTENDANCE_DAY_STATUSES'],
+  ['hr.status', 'EMPLOYEE_STATUSES'],
+  ['hr.contractStatuses', 'CONTRACT_STATUSES'],
+  ['discipline.states', 'DISCIPLINARY_STATES'],
+  ['payroll.states', 'PAYROLL_RUN_STATES'],
+  ['recruitment.states', 'REQUISITION_STATES'],
+  ['recruitment.interviewStates', 'INTERVIEW_STATES'],
+  ['recruitment.offerStates', 'OFFER_STATES'],
+  ['training.states', 'TRAINING_STATES'],
+  ['training.planStates', 'TRAINING_PLAN_STATES'],
+  ['training.needStates', 'TRAINING_NEED_STATES'],
+  ['training.participantStatuses', 'PARTICIPANT_STATUSES'],
+  ['offboarding.states', 'OFFBOARDING_STATES'],
+  ['offboarding.settlementStates', 'SETTLEMENT_STATES'],
+  ['profile.changeStates', 'PROFILE_CHANGE_STATES'],
+  ['tickets.states', 'TICKET_STATES'],
+  ['tasks.status', 'TASK_STATUSES'],
+  ['tasks.priorities', 'PRIORITIES'],
+  ['calendar.statuses', 'EVENT_STATUSES'],
+  ['reports.states', 'REPORT_STATES'],
+  ['news.states', 'NEWS_STATES'],
+  ['sales.statuses', 'CUSTOMER_STATUSES'],
+  ['sales.leadStates', 'LEAD_STATES'],
+  ['sales.quoteStates', 'QUOTE_STATES'],
+  ['sales.orderStates', 'SALES_ORDER_STATES'],
+  ['sales.contractStates', 'CONTRACT_STATES'],
+  ['sales.collectionStates', 'COLLECTION_STATES'],
+  ['sales.contracts.scheduleStatuses', 'SCHEDULE_STATUSES'],
+  ['sales.kpi.statuses', 'KPI_STATUSES'],
+  ['cs.kpi.statuses', 'KPI_STATUSES'],
+  ['prc.kpi.statuses', 'KPI_STATUSES'],
+  ['mkt.projectStates', 'MKT_PROJECT_STATES'],
+  ['mkt.campaignStates', 'MKT_CAMPAIGN_STATES'],
+  ['mkt.contentStates', 'MKT_CONTENT_STATES'],
+  ['mkt.planStates', 'MKT_PLAN_STATES'],
+  ['mkt.plans.itemStatuses', 'MKT_PLAN_ITEM_STATUSES'],
+  ['mkt.expenseStates', 'MKT_EXPENSE_STATES'],
+  ['mkt.ticketStates', 'MKT_TICKET_STATES'],
+  ['mkt.assets.states', 'MKT_ASSET_STATES'],
+  ['fin.states', 'FIN_REQUEST_STATES'],
+  ['fin.priorities', 'FIN_PRIORITIES'],
+  ['fin.pay.states', 'FIN_PAYMENT_STATES'],
+  ['fin.custody.states', 'FIN_CUSTODY_STATES'],
+  ['fin.statements.states', 'FIN_STATEMENT_STATES'],
+  ['fin.inv.notes.states', 'INVOICE_NOTE_STATES'],
+  ['prc.states', 'PRC_REQUEST_STATES'],
+  ['prc.suppliers.requestStates', 'PRC_SUPPLIER_REQUEST_STATES'],
+  ['gov.notes.states', 'GOV_NOTE_STATES'],
+  ['gov.home.status', 'GOV_TASK_STATUSES'],
+  ['gov.targets.statuses', 'TARGET_STATUSES'],
+  ['bd.growth.states', 'BD_GROWTH_STATES'],
+  ['bd.improvements.states', 'BD_IMPROVEMENT_STATES'],
+  ['bd.plans.states', 'BD_PLAN_STATES'],
+  ['bd.projects.states', 'BD_PROJECT_STATES'],
+  ['bd.recommendations.states', 'BD_RECOMMENDATION_STATES'],
+  ['bd.risks.states', 'BD_RISK_STATES'],
+  ['bd.savings.states', 'BD_SAVING_STATES'],
+  ['bd.tasks.priorities', 'BD_TASK_PRIORITIES'],
+];
+
+describe('QA 2026-12-14 — every status, priority and state code has an Arabic label [ERP-003, ERP-010, ERP-011]', () => {
+  const locale = JSON.parse(readFileSync(join(webSrc, 'locales', 'ar', 'common.json'), 'utf8')) as Record<
+    string,
+    unknown
+  >;
+  const at = (path: string) =>
+    path
+      .split('.')
+      .reduce<unknown>(
+        (o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined),
+        locale,
+      );
+
+  it.each(LOCALE_LABELS)('%s labels every code of %s', (path, list) => {
+    const map = at(path) as Record<string, unknown> | undefined;
+    const codes = shared[list] as unknown as readonly string[];
+    expect(Array.isArray(codes), list).toBe(true);
+    expect(codes.filter((c) => typeof map?.[c] !== 'string' || !String(map[c]).trim())).toEqual([]);
+  });
+
+  it('every shared state, status and priority list with an `_AR` map labels all its codes', () => {
+    const missing: string[] = [];
+    for (const [name, value] of Object.entries(shared)) {
+      const m = /^(.*)_(STATES|STATUSES|PRIORITIES)$/.exec(name);
+      if (!m || !Array.isArray(value)) continue;
+      const mapName = `${m[1]}_${{ STATES: 'STATE', STATUSES: 'STATUS', PRIORITIES: 'PRIORITY' }[m[2]]}_AR`;
+      const map = (shared as Record<string, unknown>)[mapName] as Record<string, unknown> | undefined;
+      if (!map) continue;
+      // A map keyed by kind first (SUS_REQUEST_STATE_AR[kind][state]) labels the codes once per kind.
+      const nested = Object.values(map).every((v) => v && typeof v === 'object');
+      const maps = nested
+        ? Object.entries(map).map(([k, v]) => [`${mapName}.${k}`, v as Record<string, unknown>] as const)
+        : [[mapName, map] as const];
+      for (const [label, labels] of maps)
+        for (const c of value as string[]) if (typeof labels[c] !== 'string') missing.push(`${label}.${c}`);
+    }
+    expect(missing).toEqual([]);
+  });
+});
+
+/** Internal references (spec sections, decision numbers, plan questions) belong in code comments, never on screen. */
+const INTERNAL_REF = /§|DECISIONS|(^|[\s(«])Q\d+\b/;
+
+describe('QA 2026-12-14 — screens show no internal references [ERP-023]', () => {
+  it('no Arabic copy carries a section sign, a DECISIONS number or a plan question tag', () => {
+    const locale = JSON.parse(readFileSync(join(webSrc, 'locales', 'ar', 'common.json'), 'utf8')) as unknown;
+    const hits: string[] = [];
+    (function visit(o: unknown, path: string) {
+      if (typeof o === 'string') {
+        if (INTERNAL_REF.test(o)) hits.push(`${path}: ${o}`);
+      } else if (o && typeof o === 'object')
+        for (const [k, v] of Object.entries(o)) visit(v, path ? `${path}.${k}` : k);
+    })(locale, '');
+    expect(hits).toEqual([]);
+  });
+
+  it('no setting label or description carries one either', () => {
+    const hits = Object.values(SETTING_DEFINITIONS).flatMap((d) =>
+      [d.labelAr, d.descriptionAr]
+        .filter((s): s is string => !!s && INTERNAL_REF.test(s))
+        .map((s) => `${d.key}: ${s}`),
+    );
+    expect(hits).toEqual([]);
+  });
+});
+
+describe('QA 2026-12-14 — numbers use the digits dates use [ERP-013]', () => {
+  // Business Development shows Arabic-Indic digits at the owner's request (DECISIONS §35, BD walk point 1); Customer
+  // Service and Governance do as well. Whether one digit system applies everywhere is the owner's call (DECISIONS §41.4).
+  const ARABIC_INDIC_BY_DECISION = ['pages/bd/', 'pages/cs/', 'pages/governance/'];
+  it('outside those, no formatter asks for bare ar-SA, which renders Arabic-Indic digits beside Latin dates', () => {
+    const bare = walk(webSrc)
+      .map((p) => relative(webSrc, p))
+      .filter((p) => !ARABIC_INDIC_BY_DECISION.some((d) => p.startsWith(d)))
+      .filter((p) => /['"`]ar-SA['"`]/.test(readFileSync(join(webSrc, p), 'utf8')));
+    expect(bare).toEqual([]);
   });
 });

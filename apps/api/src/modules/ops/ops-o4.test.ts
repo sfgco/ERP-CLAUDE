@@ -96,7 +96,8 @@ describe('Operations O4 — dashboard, performance, reports, Finance notices [OP
     expect(await Notification.countDocuments({ userId: finance._id, type: 'ops.finance.notice' })).toBe(1);
     const list = await api(tFinance).get(`/ops/finance/operations?number=${rental.number}`);
     expect(list.status, JSON.stringify(list.body)).toBe(200);
-    expect(list.body.items[0]).toMatchObject({ number: rental.number, totalKg: 320, byMaterial: [{ materialCode: 'paper', kg: 320 }] });
+    // The material shows by its Arabic name, not its code (ERP-013).
+    expect(list.body.items[0]).toMatchObject({ number: rental.number, totalKg: 320, byMaterial: [{ materialCode: 'paper', materialName: 'ورق', kg: 320 }] });
     expect(JSON.stringify(list.body)).not.toMatch(/Halalas|price|amount/i);
     const doc = list.body.items[0].visits[0].documents[0];
     expect(doc).toBeTruthy();

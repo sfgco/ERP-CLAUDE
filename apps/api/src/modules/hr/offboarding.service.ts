@@ -428,7 +428,8 @@ async function onApproved(o: OffboardingDoc, employee: EmployeeDoc, opts: Transi
       {
         number: await nextNumber('task'),
         title: `إغلاق حسابات وصلاحيات: ${employee.fullNameAr} (${o.number})`,
-        description: `آخر يوم عمل ${o.lastWorkingDay}. العهد المفتوحة: ${custody.map((c) => c.itemName).join('، ') || 'لا شيء'}. يؤكَّد الإغلاق من سجل إنهاء الخدمة [HR §3.10.6, IT §7.3].`,
+        // [HR §3.10.6, IT §7.3] — kept out of the task text the employee reads (ERP-023).
+        description: `آخر يوم عمل ${o.lastWorkingDay}. العهد المفتوحة: ${custody.map((c) => c.itemName).join('، ') || 'لا شيء'}. يؤكَّد الإغلاق من سجل إنهاء الخدمة.`,
         assignerId: opts.user?._id ?? employee.userId,
         departmentId: itDept._id,
         priority: 'high',

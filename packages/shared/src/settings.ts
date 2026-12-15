@@ -106,8 +106,9 @@ export const SETTING_DEFINITIONS = {
   'crm.leadRegistrationHours': def({
     key: 'crm.leadRegistrationHours',
     labelAr: 'مهلة تسجيل العميل المحتمل المحال من خدمة العملاء (ساعات)',
+    // [SAL §3]
     descriptionAr:
-      'ساعات زمنية من وقت الإحالة؛ عند تجاوزها يُنبَّه الموظف المسؤول ومدير المبيعات مرة واحدة [SAL §3]',
+      'ساعات زمنية من وقت الإحالة؛ عند تجاوزها يُنبَّه الموظف المسؤول ومدير المبيعات مرة واحدة',
     group: 'crm',
     schema: z
       .number()
@@ -119,7 +120,8 @@ export const SETTING_DEFINITIONS = {
   'crm.organizationTypes': def({
     key: 'crm.organizationTypes',
     labelAr: 'أنواع الجهات',
-    descriptionAr: 'القائمة الأولية من SAL §4.1؛ تُضاف قيم خدمة العملاء لاحقًا (DECISIONS §20 Q8)',
+    // [SAL §4.1; DECISIONS §20 Q8]
+    descriptionAr: 'القائمة الأولية؛ تُضاف قيم خدمة العملاء لاحقًا',
     group: 'crm',
     schema: z.array(z.string().trim().min(1).max(80)).max(50),
     default: DEFAULT_ORGANIZATION_TYPES,
@@ -142,8 +144,9 @@ export const SETTING_DEFINITIONS = {
     key: 'sales.lists',
     labelAr:
       'قوائم طلبات المبيعات (أنواع الحاويات وأحجامها وألوانها، أنواع العقود، أنواع النفايات والخدمة، مواد الإتلاف، تصنيفات السكراب وأنواع مهامه، مصادر المناقصات، أنواع الاجتماعات)',
+    // [DECISIONS §20 Q7]
     descriptionAr:
-      'تبدأ فارغة قابلة للتعديل حتى يرسلها المالك (DECISIONS §20 Q7)؛ النماذج تقبل نصًا حرًا عندما تكون القائمة فارغة',
+      'تبدأ فارغة قابلة للتعديل حتى يرسلها المالك؛ النماذج تقبل نصًا حرًا عندما تكون القائمة فارغة',
     group: 'sales',
     schema: z.record(z.enum(SALES_LIST_KEYS), z.array(z.string().trim().min(1).max(120)).max(100)),
     default: Object.fromEntries(SALES_LIST_KEYS.map((k) => [k, [] as string[]])) as Record<
@@ -154,20 +157,22 @@ export const SETTING_DEFINITIONS = {
   'sales.scrapTransferRoles': def({
     key: 'sales.scrapTransferRoles',
     labelAr: 'الأدوار المخوّلة بتسجيل «حالة تحويل المبلغ» في السكراب',
+    // [DECISIONS §30 Q8]
     descriptionAr:
-      'المبلغ يكتبه القسم المالي وحده (DECISIONS §30 Q8): أدوار المالية فقط؛ طلب السكراب ذو الاتجاه يُسجَّل تحويله من دفتر المدفوعات أو سندات القبض تلقائياً',
+      'المبلغ يكتبه القسم المالي وحده: أدوار المالية فقط؛ طلب السكراب ذو الاتجاه يُسجَّل تحويله من دفتر المدفوعات أو سندات القبض تلقائياً',
     group: 'sales',
     schema: z
       .array(z.string())
       .min(1)
-      .refine((roles) => roles.every((r) => !r.startsWith('sales_')), 'لا يكتب دور من المبيعات مبلغ السكراب (DECISIONS §30 Q8)'),
+      .refine((roles) => roles.every((r) => !r.startsWith('sales_')), 'لا يكتب دور من المبيعات مبلغ السكراب'),
     default: ['finance_manager', 'finance_staff'],
   }),
   'sales.discountLimitBp': def({
     key: 'sales.discountLimitBp',
     labelAr: 'حدود الخصم (نقاط أساس من سعر القائمة): موظف المبيعات ومدير المبيعات',
+    // [SAL §7.2; Sales plan Q1; DECISIONS §20 change 7]
     descriptionAr:
-      'Q1 لم يُجَب بعد: الحدّان فارغان → كل خصم يحتاج اعتماد المدير التنفيذي ويظهر «حدود الخصم غير محددة» (DECISIONS §20 change 7). 1000 = 10%',
+      'الحدّان فارغان حتى يحددهما المالك: كل خصم يحتاج اعتماد المدير التنفيذي ويظهر «حدود الخصم غير محددة». 1000 = 10%',
     group: 'sales',
     schema: z.object({
       rep: z.number().int().min(0).max(10_000).nullable(),
@@ -206,7 +211,8 @@ export const SETTING_DEFINITIONS = {
   'sales.contractAlertDaysBefore': def({
     key: 'sales.contractAlertDaysBefore',
     labelAr: 'التنبيه قبل انتهاء العقود السنوية (أيام)',
-    descriptionAr: 'ثلاثة أشهر بنص SAL §6.3؛ شهادة التعاون تُتاح من هذا الموعد',
+    // [SAL §6.3]
+    descriptionAr: 'ثلاثة أشهر؛ شهادة التعاون تُتاح من هذا الموعد',
     group: 'sales',
     schema: z.number().int().min(1).max(365),
     default: 90,
@@ -214,8 +220,9 @@ export const SETTING_DEFINITIONS = {
   'sales.kpiTargets': def({
     key: 'sales.kpiTargets',
     labelAr: 'مستهدفات مؤشرات المبيعات الثابتة',
+    // [SAL §11]
     descriptionAr:
-      'نسبة تحويل العروض 40% ومتوسط مدة التحصيل 45 يومًا أو أقل بنص SAL §11؛ الإيرادات والكمية من المستهدفات الشهرية',
+      'نسبة تحويل العروض 40% ومتوسط مدة التحصيل 45 يومًا أو أقل؛ الإيرادات والكمية من المستهدفات الشهرية',
     group: 'sales',
     schema: z.object({
       quoteConversionBp: z.number().int().min(0).max(10_000),
@@ -226,7 +233,8 @@ export const SETTING_DEFINITIONS = {
   'sales.followUpReminderHours': def({
     key: 'sales.followUpReminderHours',
     labelAr: 'التنبيه قبل موعد متابعة العميل (ساعات)',
-    descriptionAr: 'إشعار «قرب موعد متابعة العميل» للموظف المسؤول [SAL §10.2, §14]',
+    // [SAL §10.2; §14]
+    descriptionAr: 'إشعار «قرب موعد متابعة العميل» للموظف المسؤول',
     group: 'sales',
     schema: z
       .number()
@@ -443,8 +451,9 @@ export const SETTING_DEFINITIONS = {
   'hr.attendance.defaultShiftCode': def({
     key: 'hr.attendance.defaultShiftCode',
     labelAr: 'جدول الدوام الافتراضي لمن لا إسناد له (رمز الوردية)',
+    // [HR plan Q1]
     descriptionAr:
-      'الدوام الأساسي 08:00–16:00 الأحد–الخميس ورمضان 10:00–16:00 (المادتان 98 و101) — مؤقت حتى اعتماد الموارد البشرية (Q1)',
+      'الدوام الأساسي 08:00–16:00 الأحد–الخميس ورمضان 10:00–16:00 (المادتان 98 و101 من نظام العمل) — مؤقت حتى اعتماد الموارد البشرية',
     group: 'hr',
     schema: z.string().trim().min(2).max(30).nullable(),
     default: 'standard',
@@ -461,7 +470,8 @@ export const SETTING_DEFINITIONS = {
   'hr.attendance.locationPolicy': def({
     key: 'hr.attendance.locationPolicy',
     labelAr: 'سياسة الموقع الجغرافي عند التسجيل: إلزامية الموقع، حد الدقة، والتعامل مع تعذر تحديده',
-    descriptionAr: 'Q3: الموقع إلزامي، الدقة حتى ضِعف نصف القطر، وعند التعذر يُرفض التسجيل ويُطلب استثناء',
+    // [DECISIONS §21 Q3]
+    descriptionAr: 'الموقع إلزامي، الدقة حتى ضِعف نصف القطر، وعند التعذر يُرفض التسجيل ويُطلب استثناء',
     group: 'hr',
     schema: locationPolicySchema,
     default: { requireLocation: true, maxAccuracyFactor: 2, onUnavailable: 'refuse' as const },
@@ -476,8 +486,9 @@ export const SETTING_DEFINITIONS = {
   'hr.attendance.rules': def({
     key: 'hr.attendance.rules',
     labelAr: 'قواعد التأخير والغياب والانصراف المبكر والتنبيه بنسيان التسجيل (دقائق)',
+    // [HR plan Q4; latenessCounting: from_start | beyond_grace]
     descriptionAr:
-      'Q4: سماح 10 دقائق، الغياب = لا تسجيل حضور حتى نهاية الدوام، نسيان الانصراف يُعلَّم وتنتظر ساعاته طلب تعديل. latenessCounting: from_start = كامل التأخير من بداية الدوام (20 دقيقة مع سماح 15 تُحسب 20) أو beyond_grace = ما بعد السماح فقط (5) — مؤقت حتى اعتماد الموارد البشرية',
+      'سماح 10 دقائق، الغياب = لا تسجيل حضور حتى نهاية الدوام، نسيان الانصراف يُعلَّم وتنتظر ساعاته طلب تعديل. احتساب التأخير: «كامل التأخير من بداية الدوام» (20 دقيقة مع سماح 15 تُحسب 20) أو «الدقائق بعد فترة السماح فقط» (5) — مؤقت حتى اعتماد الموارد البشرية',
     group: 'hr',
     schema: attendanceRulesSchema,
     default: {
@@ -494,8 +505,9 @@ export const SETTING_DEFINITIONS = {
   'hr.overtime': def({
     key: 'hr.overtime',
     labelAr: 'سياسة العمل الإضافي: الموافقة المسبقة، النسبة، التقريب، الحد، وطريقة التعويض',
+    // [HR plan Q5; DECISIONS §21]
     descriptionAr:
-      'Q5 + DECISIONS §21: 150% من أجر الساعة الأساسي (المادة 107)، تقريب 15 دقيقة، التعويض صرف / إجازة / اختيار الموظف (1.5 ساعة إجازة لكل ساعة، خلال 60 يوماً، حتى 30 يوماً سنوياً)',
+      '150% من أجر الساعة الأساسي (المادة 107 من نظام العمل)، تقريب 15 دقيقة، التعويض صرف / إجازة / اختيار الموظف (1.5 ساعة إجازة لكل ساعة، خلال 60 يوماً، حتى 30 يوماً سنوياً)',
     group: 'hr',
     schema: overtimePolicySchema,
     default: {
@@ -519,8 +531,9 @@ export const SETTING_DEFINITIONS = {
   'hr.leave.policies': def({
     key: 'hr.leave.policies',
     labelAr: 'سياسات الإجازات لكل نوع: الاستحقاق، الاستحقاق الشهري، الترحيل، نسبة الأجر، المرفقات، وتجاوز الرصيد',
+    // [HR plan Q7; DECISIONS §21]
     descriptionAr:
-      'Q7 + تعديلات 2025 (DECISIONS §21): أرقام نظام العمل بمواده؛ إجازات الجمعية الخاصة (اضطرارية) مؤقتة حتى اعتماد الموارد البشرية',
+      'أرقام نظام العمل بمواده وتعديلات 2025؛ إجازات الجمعية الخاصة (اضطرارية) مؤقتة حتى اعتماد الموارد البشرية',
     group: 'hr',
     schema: leavePoliciesSchema,
     default: DEFAULT_LEAVE_POLICIES,
@@ -540,7 +553,8 @@ export const SETTING_DEFINITIONS = {
   'hr.payroll.gosiRates': def({
     key: 'hr.payroll.gosiRates',
     labelAr: 'نسب التأمينات الاجتماعية بتاريخ فعالية حسب المجموعة (سعودي قبل 3 يوليو 2024 / بعده / غير سعودي)',
-    descriptionAr: 'DECISIONS §21 Q8: حصة الموظف وصاحب العمل بنقاط الأساس؛ المجموعة من الجنسية وتاريخ الانضمام للتأمينات على الملف',
+    // [DECISIONS §21 Q8]
+    descriptionAr: 'حصة الموظف وصاحب العمل بنقاط الأساس؛ المجموعة من الجنسية وتاريخ الانضمام للتأمينات على الملف',
     group: 'hr',
     schema: gosiRatesSchema,
     default: DEFAULT_GOSI_RATES,
@@ -548,7 +562,8 @@ export const SETTING_DEFINITIONS = {
   'hr.appraisal': def({
     key: 'hr.appraisal',
     labelAr: 'تقييم الأداء: الحد الأدنى للخدمة، مدة خطة التحسين، مواعيد الدورات نصف السنوية والسنوية',
-    descriptionAr: 'Q11 (مقترح): خدمة 90 يوماً، خطة تحسين 90 يوماً، النصف الأول يناير–يونيو يُفتح 1 يوليو ويُسلَّم 31 يوليو، السنوي يُفتح 1 يناير ويُسلَّم 31 يناير — مؤقت حتى اعتماد الموارد البشرية',
+    // [DECISIONS §21 Q11]
+    descriptionAr: 'مقترح: خدمة 90 يوماً، خطة تحسين 90 يوماً، النصف الأول يناير–يونيو يُفتح 1 يوليو ويُسلَّم 31 يوليو، السنوي يُفتح 1 يناير ويُسلَّم 31 يناير — مؤقت حتى اعتماد الموارد البشرية',
     group: 'hr',
     schema: appraisalPolicySchema,
     default: DEFAULT_APPRAISAL_POLICY,
@@ -567,7 +582,8 @@ export const SETTING_DEFINITIONS = {
   'hr.training': def({
     key: 'hr.training',
     labelAr: 'التدريب: من يرفع الاحتياجات، من يعتمد الخطة السنوية، التذكير قبل الدورة',
-    descriptionAr: 'Q12 (مقترح): مديرو الأقسام يرفعون الاحتياجات ومدير الموارد البشرية يعتمد الخطة',
+    // [DECISIONS §21 Q12]
+    descriptionAr: 'مقترح: مديرو الأقسام يرفعون الاحتياجات ومدير الموارد البشرية يعتمد الخطة',
     group: 'hr',
     schema: trainingPolicySchema,
     default: DEFAULT_TRAINING_POLICY,
@@ -576,8 +592,9 @@ export const SETTING_DEFINITIONS = {
   'hr.recruitment': def({
     key: 'hr.recruitment',
     labelAr: 'التوظيف: من يرفع طلب الاحتياج ومن يعتمده، قنوات الإعلان، معايير المقابلات، من يعتمد العرض، مدة حفظ السير الذاتية، أسباب الرفض المهنية، الحد الأدنى لسن العمل، حد التجربة',
+    // [HR plan Q10; DECISIONS §21; T1, T2, T7, T8]
     descriptionAr:
-      'Q10 (DECISIONS §21): مديرو الأقسام يرفعون ومدير الموارد البشرية يعتمد؛ القنوات داخلي / جدارات / لينكدإن / أخرى؛ معايير 1–5؛ السير الذاتية للمرفوضين تُحذف بعد 12 شهراً (نظام حماية البيانات). T1 (المادة 3): أسباب الرفض مهنية فقط. T2 (المادتان 162–163): لا توظيف دون 15 وتعليم دون 18. T7 (المادة 53): التجربة ≤ 180 يوماً. T8 (المادة 54): لا تجربة ثانية قبل 6 أشهر إلا لمهنة أخرى',
+      'مديرو الأقسام يرفعون ومدير الموارد البشرية يعتمد؛ القنوات داخلي / جدارات / لينكدإن / أخرى؛ معايير 1–5؛ السير الذاتية للمرفوضين تُحذف بعد 12 شهراً (نظام حماية البيانات). أسباب الرفض مهنية فقط (المادة 3). لا توظيف دون 15 ولا تعليم دون 18 (المادتان 162–163). التجربة ≤ 180 يوماً (المادة 53). لا تجربة ثانية قبل 6 أشهر إلا لمهنة أخرى (المادة 54)',
     group: 'hr',
     schema: recruitmentPolicySchema,
     default: DEFAULT_RECRUITMENT_POLICY,
@@ -586,7 +603,8 @@ export const SETTING_DEFINITIONS = {
   'hr.saudization': def({
     key: 'hr.saudization',
     labelAr: 'نسبة التوطين المطلوبة (من قوى — نطاقات) ونسبة ذوي الإعاقة',
-    descriptionAr: 'T3 (المادتان 26 و28، DECISIONS §22 Q4): لا نسبة ثابتة؛ تُدخل الموارد البشرية النسبة المطلوبة من قوى مع النطاق وتاريخ القراءة؛ فارغة = لا تحذير حتى تُملأ. 4 % لذوي الإعاقة لمن لديه 25 عاملاً فأكثر',
+    // [T3; DECISIONS §22 Q4]
+    descriptionAr: 'المادتان 26 و28 من نظام العمل: لا نسبة ثابتة؛ تُدخل الموارد البشرية النسبة المطلوبة من قوى مع النطاق وتاريخ القراءة؛ فارغة = لا تحذير حتى تُملأ. 4 % لذوي الإعاقة لمن لديه 25 عاملاً فأكثر',
     group: 'hr',
     schema: saudizationSettingSchema,
     default: DEFAULT_SAUDIZATION_SETTING,
@@ -594,7 +612,8 @@ export const SETTING_DEFINITIONS = {
   'hr.gov': def({
     key: 'hr.gov',
     labelAr: 'مهل التسجيل والإشعار في قوى والتأمينات الاجتماعية (أيام) — فارغة حتى تأكيد الموارد البشرية',
-    descriptionAr: 'T13 / E22 (DECISIONS §22 Q3): توثيق العقد في قوى، التسجيل في التأمينات عند المباشرة، إشعار التأمينات وتحديث قوى عند انتهاء الخدمة؛ التنبيه لا يعمل حتى تُدخل القيم. إدخال يدوي حتى التكامل (المرحلة 7)',
+    // [T13 / E22; DECISIONS §22 Q3; phase 7 integration]
+    descriptionAr: 'توثيق العقد في قوى، التسجيل في التأمينات عند المباشرة، إشعار التأمينات وتحديث قوى عند انتهاء الخدمة؛ التنبيه لا يعمل حتى تُدخل القيم. إدخال يدوي حتى الربط مع الجهات',
     group: 'hr',
     schema: govDeadlinesSchema,
     default: DEFAULT_GOV_DEADLINES,
@@ -602,7 +621,8 @@ export const SETTING_DEFINITIONS = {
   'hr.retirement.rules': def({
     key: 'hr.retirement.rules',
     labelAr: 'سن التقاعد وفق نظام التأمينات الاجتماعية — صفوف بتاريخ الاشتراك والجنس (فارغ حتى تملؤه الموارد البشرية)',
-    descriptionAr: 'E1 (المادة 74 بتعديل 1446هـ، DECISIONS §22): لا 60/55 في الكود؛ كل صف: من تاريخ الاشتراك في التأمينات (أو فارغ للجميع)، الجنس (أو فارغ)، السن بالسنوات. التنبيه قبل 90 يوماً (إعداد hr.eos) لا يعمل حتى يُملأ',
+    // [E1; DECISIONS §22; no 60/55 in code; the alert days come from setting hr.eos]
+    descriptionAr: 'المادة 74 من نظام العمل بتعديل 1446هـ. كل صف: من تاريخ الاشتراك في التأمينات (أو فارغ للجميع)، الجنس (أو فارغ)، السن بالسنوات. التنبيه قبل 90 يوماً لا يعمل حتى تُملأ القائمة',
     group: 'hr',
     schema: retirementRulesSchema,
     default: [] as z.infer<typeof retirementRulesSchema>,
@@ -610,8 +630,9 @@ export const SETTING_DEFINITIONS = {
   'hr.eos': def({
     key: 'hr.eos',
     labelAr: 'نهاية الخدمة: من يعتمد الطلب والمخالصة، أيام الاستقالة (30 / 60 / 7)، مهل الإشعار (المادة 75)، مهل السداد (المادة 88)، تنبيه التقاعد، متوسط العمولات، أنواع بدلات العمولة، تذكرة العودة، مدة حفظ الملف',
+    // [DECISIONS §22; O3; Q14]
     descriptionAr:
-      'DECISIONS §22: أرقام نظام العمل ثابتة بمادتها ولا تقبل أقل منها؛ متوسط العمولات 12 شهراً (أو مدة الخدمة إن أقل) يُؤكَّد من الموارد البشرية (O3)؛ الملف يُحفظ 10 سنوات (Q14)',
+      'أرقام نظام العمل ثابتة بمادتها ولا تقبل أقل منها؛ متوسط العمولات 12 شهراً (أو مدة الخدمة إن أقل) يُؤكَّد من الموارد البشرية؛ الملف يُحفظ 10 سنوات',
     group: 'hr',
     schema: eosPolicySchema,
     default: DEFAULT_EOS_POLICY,
@@ -620,7 +641,8 @@ export const SETTING_DEFINITIONS = {
   'hr.exitInterview.template': def({
     key: 'hr.exitInterview.template',
     labelAr: 'أسئلة مقابلة الخروج (نموذج مُرقَّم)',
-    descriptionAr: 'Q13 (DECISIONS §21): الإصدار الأول قابل للتعديل؛ كل مقابلة تحفظ رقم إصدار النموذج الذي أُجريت به',
+    // [DECISIONS §21 Q13]
+    descriptionAr: 'الإصدار الأول قابل للتعديل؛ كل مقابلة تحفظ رقم إصدار النموذج الذي أُجريت به',
     group: 'hr',
     schema: exitInterviewTemplateSchema,
     default: DEFAULT_EXIT_INTERVIEW_TEMPLATE,
@@ -628,7 +650,8 @@ export const SETTING_DEFINITIONS = {
   'hr.offboarding.warnNoticeDuringLeave': def({
     key: 'hr.offboarding.warnNoticeDuringLeave',
     labelAr: 'تحذير (غير حاجب) عندما يقع تاريخ الإشعار داخل إجازة معتمدة',
-    descriptionAr: 'E4 / O1 (DECISIONS §22): سياسة داخلية لا سند لها في نظام العمل (المادة 79 عن الوفاة)؛ مفعَّلة افتراضياً بقرار المالك',
+    // [E4 / O1; DECISIONS §22]
+    descriptionAr: 'سياسة داخلية لا سند لها في نظام العمل (المادة 79 عن الوفاة)؛ مفعَّلة افتراضياً بقرار المالك',
     group: 'hr',
     schema: z.boolean(),
     default: true,
@@ -693,7 +716,8 @@ export const SETTING_DEFINITIONS = {
   'marketing.platforms': def({
     key: 'marketing.platforms',
     labelAr: 'المنصات التسويقية',
-    descriptionAr: 'Instagram، X، TikTok، Snapchat وغيرها [MKT §12.1]؛ يضيف مدير التسويق ما يلزم',
+    // [MKT §12.1]
+    descriptionAr: 'Instagram، X، TikTok، Snapchat وغيرها؛ يضيف مدير التسويق ما يلزم',
     group: 'marketing',
     schema: z.array(z.string().trim().min(1).max(60)).min(1).max(40),
     default: DEFAULT_MKT_PLATFORMS,
@@ -701,7 +725,8 @@ export const SETTING_DEFINITIONS = {
   'marketing.campaignKinds': def({
     key: 'marketing.campaignKinds',
     labelAr: 'أنواع الحملات',
-    descriptionAr: 'الرقمية والميدانية والتوعوية [MKT §2.3]',
+    // [MKT §2.3]
+    descriptionAr: 'الرقمية والميدانية والتوعوية',
     group: 'marketing',
     schema: z.array(z.string().trim().min(1).max(60)).min(1).max(40),
     default: DEFAULT_MKT_CAMPAIGN_KINDS,
@@ -709,7 +734,8 @@ export const SETTING_DEFINITIONS = {
   'marketing.contractKinds': def({
     key: 'marketing.contractKinds',
     labelAr: 'أنواع عقود التعاون',
-    descriptionAr: 'عقود المؤثرين والمشاهير والجهات المتعاونة [MKT §7.1]',
+    // [MKT §7.1]
+    descriptionAr: 'عقود المؤثرين والمشاهير والجهات المتعاونة',
     group: 'marketing',
     schema: z.array(z.string().trim().min(1).max(60)).min(1).max(40),
     default: DEFAULT_MKT_CONTRACT_KINDS,
@@ -717,7 +743,8 @@ export const SETTING_DEFINITIONS = {
   'marketing.expenseTypes': def({
     key: 'marketing.expenseTypes',
     labelAr: 'أنواع طلبات المصروف',
-    descriptionAr: '«نوع الطلب» في طلب المصروف [MKT §8.1]؛ قائمة مؤقتة يعدّلها مدير التسويق',
+    // [MKT §8.1]
+    descriptionAr: '«نوع الطلب» في طلب المصروف؛ قائمة مؤقتة يعدّلها مدير التسويق',
     group: 'marketing',
     schema: z.array(z.string().trim().min(1).max(60)).min(1).max(40),
     default: DEFAULT_MKT_EXPENSE_TYPES,
@@ -726,7 +753,8 @@ export const SETTING_DEFINITIONS = {
   'marketing.procurementTypes': def({
     key: 'marketing.procurementTypes',
     labelAr: 'أنواع طلبات المشتريات والتجهيزات',
-    descriptionAr: '«نوع الطلب» في تذكرة المشتريات [MKT §10.1]؛ قائمة مؤقتة يعدّلها مدير التسويق',
+    // [MKT §10.1]
+    descriptionAr: '«نوع الطلب» في تذكرة المشتريات؛ قائمة مؤقتة يعدّلها مدير التسويق',
     group: 'marketing',
     schema: z.array(z.string().trim().min(1).max(60)).min(1).max(40),
     default: DEFAULT_MKT_PROCUREMENT_TYPES,
@@ -735,7 +763,8 @@ export const SETTING_DEFINITIONS = {
   'marketing.maxVideoMb': def({
     key: 'marketing.maxVideoMb',
     labelAr: 'الحد الأقصى لحجم ملف الفيديو (ميغابايت)',
-    descriptionAr: 'ملفات الفيديو للمحتوى ومكتبة المواد التسويقية [MKT §15.6]؛ قيمة مؤقتة حتى اعتماد المالك',
+    // [MKT §15.6]
+    descriptionAr: 'ملفات الفيديو للمحتوى ومكتبة المواد التسويقية؛ قيمة مؤقتة حتى اعتماد المالك',
     group: 'marketing',
     schema: z.number().int().min(1).max(1024),
     default: 200,
@@ -753,7 +782,8 @@ export const SETTING_DEFINITIONS = {
   'marketing.extraContentTypes': def({
     key: 'marketing.extraContentTypes',
     labelAr: 'أنواع محتوى إضافية',
-    descriptionAr: 'تضاف إلى الأنواع الأربعة: منشور، صورة، فيديو، ريلز [MKT §4، §15.9]',
+    // [MKT §4; §15.9]
+    descriptionAr: 'تضاف إلى الأنواع الأربعة: منشور، صورة، فيديو، ريلز',
     group: 'marketing',
     schema: z.array(z.string().trim().min(1).max(60)).max(40),
     default: [] as string[],
@@ -761,7 +791,8 @@ export const SETTING_DEFINITIONS = {
   'marketing.eventKinds': def({
     key: 'marketing.eventKinds',
     labelAr: 'أنواع المناسبات في التقويم المشترك',
-    descriptionAr: 'قائمة مؤقتة مأخوذة من غرض التقويم المشترك [MKT §9]؛ تُعتمد من المالك',
+    // [MKT §9]
+    descriptionAr: 'قائمة مؤقتة مأخوذة من غرض التقويم المشترك؛ تُعتمد من المالك',
     group: 'marketing',
     schema: z.array(z.string().trim().min(1).max(80)).min(1).max(40),
     default: DEFAULT_MKT_EVENT_KINDS,
@@ -770,7 +801,8 @@ export const SETTING_DEFINITIONS = {
   'marketing.prepStatuses': def({
     key: 'marketing.prepStatuses',
     labelAr: 'حالات التجهيز للمناسبات',
-    descriptionAr: 'لم تحدد الوثيقة قيمًا لحالة التجهيز [MKT §9]؛ قائمة مؤقتة حتى الاعتماد',
+    // [MKT §9]
+    descriptionAr: 'لم تحدد الوثيقة قيمًا لحالة التجهيز؛ قائمة مؤقتة حتى الاعتماد',
     group: 'marketing',
     schema: z.array(z.string().trim().min(1).max(80)).min(1).max(20),
     default: DEFAULT_MKT_PREP_STATUSES,
@@ -779,7 +811,8 @@ export const SETTING_DEFINITIONS = {
   'marketing.sharedCalendarDepartments': def({
     key: 'marketing.sharedCalendarDepartments',
     labelAr: 'أقسام التقويم المشترك (رموز الأقسام)',
-    descriptionAr: 'التسويق والمبيعات والتنمية [MKT §9]؛ «التنمية» = التنمية المستدامة والشراكات (DECISIONS §25)',
+    // [MKT §9; DECISIONS §25]
+    descriptionAr: 'التسويق والمبيعات والتنمية؛ «التنمية» = التنمية المستدامة والشراكات',
     group: 'marketing',
     schema: z.array(z.string().trim().min(1).max(40)).min(1).max(10),
     default: DEFAULT_MKT_SHARED_CALENDAR_DEPARTMENTS,
@@ -787,7 +820,8 @@ export const SETTING_DEFINITIONS = {
   'marketing.campaignReportDays': def({
     key: 'marketing.campaignReportDays',
     labelAr: 'مهلة التقرير التحليلي للحملة (أيام تقويمية)',
-    descriptionAr: 'إعداد تقرير تحليلي خلال 7 أيام من تاريخ انتهاء الحملة [MKT §2.6]',
+    // [MKT §2.6]
+    descriptionAr: 'إعداد تقرير تحليلي خلال 7 أيام من تاريخ انتهاء الحملة',
     group: 'marketing',
     schema: z.number().int().min(1).max(60),
     default: 7,
@@ -795,7 +829,8 @@ export const SETTING_DEFINITIONS = {
   'sustainability.sectors': def({
     key: 'sustainability.sectors',
     labelAr: 'قطاعات الجهات',
-    descriptionAr: 'من هدف القسم: الجهات الحكومية والقطاع الخاص والقطاع غير الربحي [SUS §1]؛ قائمة مؤقتة حتى اعتماد المالك',
+    // [SUS §1]
+    descriptionAr: 'من هدف القسم: الجهات الحكومية والقطاع الخاص والقطاع غير الربحي؛ قائمة مؤقتة حتى اعتماد المالك',
     group: 'sustainability',
     schema: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
     default: DEFAULT_SUS_SECTORS,
@@ -804,7 +839,8 @@ export const SETTING_DEFINITIONS = {
   'sustainability.regions': def({
     key: 'sustainability.regions',
     labelAr: 'المناطق',
-    descriptionAr: 'المناطق الإدارية للمملكة — قائمة واحدة للتنمية المستدامة والتشغيل [SUS §6.1، §11، §12، OPS §2.3 رابعاً؛ DECISIONS §28 Q5]',
+    // [SUS §6.1; §11; §12; OPS §2.3; DECISIONS §28 Q5]
+    descriptionAr: 'المناطق الإدارية للمملكة — قائمة واحدة للتنمية المستدامة والتشغيل',
     group: 'sustainability',
     schema: z.array(z.string().trim().min(1).max(60)).min(1).max(40),
     default: DEFAULT_SUS_REGIONS,
@@ -812,7 +848,8 @@ export const SETTING_DEFINITIONS = {
   'sustainability.certificateMinWeightKg': def({
     key: 'sustainability.certificateMinWeightKg',
     labelAr: 'شرط الوزن المعتمد لإصدار شهادة للجهة (كجم)',
-    descriptionAr: 'حد أدنى لوزن ما استُلم في المبادرة، لا يتجاوز 200 كجم [SUS §6.2]؛ يبقى فارغاً حتى يحدده المالك، وعندها تصدر الشهادات بقرار المدير (DECISIONS §26 Q3)',
+    // [SUS §6.2; DECISIONS §26 Q3]
+    descriptionAr: 'حد أدنى لوزن ما استُلم في المبادرة، لا يتجاوز 200 كجم؛ يبقى فارغاً حتى يحدده المالك، وعندها تصدر الشهادات بقرار المدير',
     group: 'sustainability',
     schema: z.number().int().min(1).max(200).nullable(),
     default: null as number | null,
@@ -820,7 +857,8 @@ export const SETTING_DEFINITIONS = {
   'sustainability.partnershipKinds': def({
     key: 'sustainability.partnershipKinds',
     labelAr: 'أنواع الشراكات',
-    descriptionAr: 'لم تحدد الوثيقة أنواعاً للشراكات [SUS §2.2]؛ القائمة تبدأ فارغة ويضيفها مدير القسم (مؤقت حتى اعتماد المالك)',
+    // [SUS §2.2]
+    descriptionAr: 'لم تحدد الوثيقة أنواعاً للشراكات؛ القائمة تبدأ فارغة ويضيفها مدير القسم (مؤقت حتى اعتماد المالك)',
     group: 'sustainability',
     schema: z.array(z.string().trim().min(1).max(80)).max(40),
     default: [] as string[],
@@ -829,7 +867,8 @@ export const SETTING_DEFINITIONS = {
   'sustainability.reviewRecommendations': def({
     key: 'sustainability.reviewRecommendations',
     labelAr: 'توصيات تقييم الشراكة',
-    descriptionAr: 'نتيجة التقييم نصف السنوي [SUS §2.2]؛ قائمة مؤقتة حتى اعتماد المالك',
+    // [SUS §2.2]
+    descriptionAr: 'نتيجة التقييم نصف السنوي؛ قائمة مؤقتة حتى اعتماد المالك',
     group: 'sustainability',
     schema: z.array(z.string().trim().min(1).max(80)).min(1).max(20),
     default: DEFAULT_SUS_REVIEW_RECOMMENDATIONS,
@@ -838,7 +877,8 @@ export const SETTING_DEFINITIONS = {
   'sustainability.partnershipReviewMonths': def({
     key: 'sustainability.partnershipReviewMonths',
     labelAr: 'دورية تقييم الشراكات (أشهر)',
-    descriptionAr: 'تقييم الشراكات كل 6 أشهر [SUS §2.2]',
+    // [SUS §2.2]
+    descriptionAr: 'تقييم الشراكات كل 6 أشهر',
     group: 'sustainability',
     schema: z.number().int().min(1).max(24),
     default: 6,
@@ -846,7 +886,8 @@ export const SETTING_DEFINITIONS = {
   'crm.leadEntityTypes': def({
     key: 'crm.leadEntityTypes',
     labelAr: 'نوع الجهة للعميل المحتمل',
-    descriptionAr: 'تحديد نوع العميل: فرد، شركة، جهة حكومية، جمعية، مؤسسة [CS §6.8]؛ قائمة مؤقتة حتى اعتماد المالك (DECISIONS §27 Q10)',
+    // [CS §6.8; DECISIONS §27 Q10]
+    descriptionAr: 'تحديد نوع العميل: فرد، شركة، جهة حكومية، جمعية، مؤسسة؛ قائمة مؤقتة حتى اعتماد المالك',
     group: 'crm',
     schema: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
     default: DEFAULT_LEAD_ENTITY_TYPES,
@@ -855,7 +896,8 @@ export const SETTING_DEFINITIONS = {
   'cs.transferDepartments': def({
     key: 'cs.transferDepartments',
     labelAr: 'الأقسام التي تُحال إليها طلبات خدمة العملاء',
-    descriptionAr: 'الأقسام المرتبطة [CS §6.7]: المبيعات، التنمية المستدامة والشراكات، التشغيل، المالية، التقنية، التسويق (رموز الأقسام في الهيكل التنظيمي)',
+    // [CS §6.7]
+    descriptionAr: 'الأقسام المرتبطة: المبيعات، التنمية المستدامة والشراكات، التشغيل، المالية، التقنية، التسويق (رموز الأقسام في الهيكل التنظيمي)',
     group: 'cs',
     schema: z.array(z.string().trim().min(1).max(40)).min(1).max(20),
     default: DEFAULT_CS_TRANSFER_DEPARTMENTS,
@@ -863,7 +905,8 @@ export const SETTING_DEFINITIONS = {
   'cs.transferTopics': def({
     key: 'cs.transferTopics',
     labelAr: 'أنواع الطلبات المحالة لكل قسم',
-    descriptionAr: 'أمثلة الطلبات المحالة لكل قسم في الوثيقة [CS §6.7]؛ قائمة مؤقتة حتى اعتماد المالك، يعدّلها مدير خدمة العملاء',
+    // [CS §6.7]
+    descriptionAr: 'أمثلة الطلبات المحالة لكل قسم في الوثيقة؛ قائمة مؤقتة حتى اعتماد المالك، يعدّلها مدير خدمة العملاء',
     group: 'cs',
     schema: csTransferTopicsSchema,
     default: DEFAULT_CS_TRANSFER_TOPICS as Record<string, string[]>,
@@ -872,7 +915,8 @@ export const SETTING_DEFINITIONS = {
   'cs.sharePolicy': def({
     key: 'cs.sharePolicy',
     labelAr: 'سياسة إتاحة بيانات العميل لخدمة العملاء',
-    descriptionAr: 'لكل نوع معلومة: من يطّلع ومن يرسل (لا أحد / الموظف / المدير) [CS §6.6]؛ يعدّلها مدير النظام أو الإدارة التنفيذية، لا مدير خدمة العملاء (DECISIONS §27 Q3)',
+    // [CS §6.6; DECISIONS §27 Q3]
+    descriptionAr: 'لكل نوع معلومة: من يطّلع ومن يرسل (لا أحد / الموظف / المدير)؛ يعدّلها مدير النظام أو الإدارة التنفيذية، لا مدير خدمة العملاء',
     group: 'cs',
     schema: csSharePolicySchema as unknown as z.ZodType<CsSharePolicy>,
     default: DEFAULT_CS_SHARE_POLICY,
@@ -880,7 +924,8 @@ export const SETTING_DEFINITIONS = {
   'cs.inactiveAfterDays': def({
     key: 'cs.inactiveAfterDays',
     labelAr: 'مدة عدم النشاط قبل التنبيه (أيام)',
-    descriptionAr: 'تنبيه آلي بالعملاء غير النشطين لأكثر من 60 يوماً [CS §6.2]',
+    // [CS §6.2]
+    descriptionAr: 'تنبيه آلي بالعملاء غير النشطين لأكثر من 60 يوماً',
     group: 'cs',
     schema: z.number().int().min(7).max(730),
     default: 60,
@@ -888,7 +933,8 @@ export const SETTING_DEFINITIONS = {
   'cs.activityKinds': def({
     key: 'cs.activityKinds',
     labelAr: 'ما يُعد نشاطاً للعميل',
-    descriptionAr: 'نشاط تشغيلي أو تجاري فقط؛ الاتصال والشكوى ليسا نشاطاً (DECISIONS §27 Q8)؛ قائمة مؤقتة حتى اعتماد المالك، تُضاف طلبات التطبيق عند وجوده',
+    // [DECISIONS §27 Q8]
+    descriptionAr: 'نشاط تشغيلي أو تجاري فقط؛ الاتصال والشكوى ليسا نشاطاً؛ قائمة مؤقتة حتى اعتماد المالك، تُضاف طلبات التطبيق عند وجوده',
     group: 'cs',
     schema: z.array(z.enum(CS_ACTIVITY_KINDS)).min(1),
     default: [...CS_ACTIVITY_KINDS] as (typeof CS_ACTIVITY_KINDS)[number][],
@@ -897,7 +943,8 @@ export const SETTING_DEFINITIONS = {
   'cs.platforms': def({
     key: 'cs.platforms',
     labelAr: 'منصات التواصل الاجتماعي',
-    descriptionAr: 'منصات التواصل الاجتماعي، مثل Instagram وX وSnapchat [CS §6.4]؛ يضيف مدير خدمة العملاء غيرها',
+    // [CS §6.4]
+    descriptionAr: 'منصات التواصل الاجتماعي، مثل Instagram وX وSnapchat؛ يضيف مدير خدمة العملاء غيرها',
     group: 'cs',
     schema: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
     default: DEFAULT_CS_PLATFORMS,
@@ -905,7 +952,8 @@ export const SETTING_DEFINITIONS = {
   'cs.responseTargetMinutes': def({
     key: 'cs.responseTargetMinutes',
     labelAr: 'المدة المستهدفة للرد الأول حسب الأولوية (دقائق)',
-    descriptionAr: 'المدة بين وصول الطلب وأول رد [CS §6.10]؛ تبقى فارغة حتى يحددها المالك، ولا تُحتسب أي محادثة متأخرة قبل ذلك (DECISIONS §27 Q6)',
+    // [CS §6.10; DECISIONS §27 Q6]
+    descriptionAr: 'المدة بين وصول الطلب وأول رد؛ تبقى فارغة حتى يحددها المالك، ولا تُحتسب أي محادثة متأخرة قبل ذلك',
     group: 'cs',
     schema: csTargetsSchema,
     default: EMPTY_CS_TARGETS as CsTargets,
@@ -913,7 +961,8 @@ export const SETTING_DEFINITIONS = {
   'cs.resolutionTargetMinutes': def({
     key: 'cs.resolutionTargetMinutes',
     labelAr: 'المدة المستهدفة لمعالجة الطلب حسب الأولوية (دقائق)',
-    descriptionAr: 'الطلبات التي تجاوزت المدة المستهدفة [CS §6.10، §6.11]؛ تبقى فارغة حتى يحددها المالك (DECISIONS §27 Q6)',
+    // [CS §6.10; §6.11; DECISIONS §27 Q6]
+    descriptionAr: 'الطلبات التي تجاوزت المدة المستهدفة؛ تبقى فارغة حتى يحددها المالك',
     group: 'cs',
     schema: csTargetsSchema,
     default: EMPTY_CS_TARGETS as CsTargets,
@@ -921,7 +970,8 @@ export const SETTING_DEFINITIONS = {
   'cs.workingHours': def({
     key: 'cs.workingHours',
     labelAr: 'ساعات عمل خدمة العملاء',
-    descriptionAr: 'تُحتسب المدد المستهدفة داخل ساعات العمل بتوقيت الرياض؛ فارغة = الاحتساب بالوقت التقويمي (DECISIONS §27 Q6)',
+    // [DECISIONS §27 Q6]
+    descriptionAr: 'تُحتسب المدد المستهدفة داخل ساعات العمل بتوقيت الرياض؛ فارغة = الاحتساب بالوقت التقويمي',
     group: 'cs',
     schema: csWorkingHoursSchema,
     default: null as CsWorkingHours,
@@ -929,7 +979,8 @@ export const SETTING_DEFINITIONS = {
   'cs.repeatComplaintDays': def({
     key: 'cs.repeatComplaintDays',
     labelAr: 'نافذة اقتراح الشكاوى السابقة (أيام)',
-    descriptionAr: 'عند تسجيل شكوى تُعرض شكاوى العميل نفسه خلال هذه المدة لربطها كشكوى متكررة [CS §6.11]؛ فارغة = تُعرض كل شكاواه السابقة (DECISIONS §27 Q14)',
+    // [CS §6.11; DECISIONS §27 Q14]
+    descriptionAr: 'عند تسجيل شكوى تُعرض شكاوى العميل نفسه خلال هذه المدة لربطها كشكوى متكررة؛ فارغة = تُعرض كل شكاواه السابقة',
     group: 'cs',
     schema: z.number().int().min(1).max(3650).nullable(),
     default: null as number | null,
@@ -937,7 +988,8 @@ export const SETTING_DEFINITIONS = {
   'cs.satisfiedFromScore': def({
     key: 'cs.satisfiedFromScore',
     labelAr: 'أدنى تقييم يُعد رضا (من 5)',
-    descriptionAr: 'نسبة رضا العملاء = نسبة التقييمات من هذه الدرجة فأعلى [CS §6.11]؛ مؤقت حتى اعتماد المالك (DECISIONS §27 Q7)',
+    // [CS §6.11; DECISIONS §27 Q7]
+    descriptionAr: 'نسبة رضا العملاء = نسبة التقييمات من هذه الدرجة فأعلى؛ مؤقت حتى اعتماد المالك',
     group: 'cs',
     schema: z.number().int().min(1).max(5),
     default: 4,
@@ -947,7 +999,8 @@ export const SETTING_DEFINITIONS = {
   'ops.scheduleWithinBusinessDays': def({
     key: 'ops.scheduleWithinBusinessDays',
     labelAr: 'مهلة جدولة الطلب لدى التشغيل (أيام عمل)',
-    descriptionAr: '«يقوم التشغيل بجدولة الزيارة خلال 3 أيام عمل» [SAL §5.4]؛ تُطبق على كل مصدر (المبيعات، التنمية، خدمة العملاء) — مؤقت حتى اعتماد المالك (DECISIONS §28 Q10)',
+    // [SAL §5.4; DECISIONS §28 Q10]
+    descriptionAr: '«يقوم التشغيل بجدولة الزيارة خلال 3 أيام عمل»؛ تُطبق على كل مصدر (المبيعات، التنمية، خدمة العملاء) — مؤقت حتى اعتماد المالك',
     group: 'ops',
     schema: z.number().int().min(1).max(60).nullable(),
     default: 3 as number | null,
@@ -956,7 +1009,8 @@ export const SETTING_DEFINITIONS = {
   'ops.lateGraceHours': def({
     key: 'ops.lateGraceHours',
     labelAr: 'مهلة السماح بعد يوم الزيارة قبل اعتبارها متأخرة (ساعات)',
-    descriptionAr: 'فارغة = لا تُعد الزيارة متأخرة بعد يومها حتى يحدد المالك القيمة؛ لا شيء يتأخر على قاعدة فارغة (DECISIONS §28 Q10)',
+    // [DECISIONS §28 Q10]
+    descriptionAr: 'فارغة = لا تُعد الزيارة متأخرة بعد يومها حتى يحدد المالك القيمة؛ لا شيء يتأخر على قاعدة فارغة',
     group: 'ops',
     schema: z.number().int().min(0).max(720).nullable(),
     default: null as number | null,
@@ -964,7 +1018,8 @@ export const SETTING_DEFINITIONS = {
   'ops.visitReminderMinutes': def({
     key: 'ops.visitReminderMinutes',
     labelAr: 'التذكير قبل موعد الزيارة (دقائق)',
-    descriptionAr: 'فارغة = يُستخدم إعداد تذكيرات التقويم (DECISIONS §28 Q10)',
+    // [DECISIONS §28 Q10]
+    descriptionAr: 'فارغة = يُستخدم إعداد تذكيرات التقويم',
     group: 'ops',
     schema: z.array(z.number().int().min(5).max(10080)).max(5).nullable(),
     default: null as number[] | null,
@@ -972,7 +1027,8 @@ export const SETTING_DEFINITIONS = {
   'ops.cities': def({
     key: 'ops.cities',
     labelAr: 'المدن والمحافظات لكل منطقة',
-    descriptionAr: 'المدن التي تعمل فيها الجمعية لكل منطقة إدارية [OPS §2.3 رابعاً]؛ فارغة حتى يحددها المالك ويُقبل النص الحر حتى ذلك الحين (DECISIONS §28 Q5)',
+    // [OPS §2.3; DECISIONS §28 Q5]
+    descriptionAr: 'المدن التي تعمل فيها الجمعية لكل منطقة إدارية؛ فارغة حتى يحددها المالك ويُقبل النص الحر حتى ذلك الحين',
     group: 'ops',
     schema: opsCitiesSchema,
     default: {} as Record<string, string[]>,
@@ -980,7 +1036,8 @@ export const SETTING_DEFINITIONS = {
   'ops.containerTypes': def({
     key: 'ops.containerTypes',
     labelAr: 'أنواع الحاويات',
-    descriptionAr: 'النوعان اللذان تسميهما الوثيقة وأنواع أخرى تتم إضافتها [OPS §2.3 أولاً]؛ قائمة واحدة للتشغيل والمبيعات — مؤقت حتى اعتماد المالك (DECISIONS §28 Q3)',
+    // [OPS §2.3; DECISIONS §28 Q3]
+    descriptionAr: 'النوعان اللذان تسميهما الوثيقة وأنواع أخرى تتم إضافتها؛ قائمة واحدة للتشغيل والمبيعات — مؤقت حتى اعتماد المالك',
     group: 'ops',
     schema: z.array(z.string().trim().min(1).max(80)).min(1).max(40),
     default: DEFAULT_OPS_CONTAINER_TYPES,
@@ -989,7 +1046,8 @@ export const SETTING_DEFINITIONS = {
   'ops.vehicleTypes': def({
     key: 'ops.vehicleTypes',
     labelAr: 'أنواع المركبات',
-    descriptionAr: 'فارغة حتى يحددها المالك؛ يُقبل النص الحر حتى ذلك الحين (DECISIONS §28 Q4)',
+    // [DECISIONS §28 Q4]
+    descriptionAr: 'فارغة حتى يحددها المالك؛ يُقبل النص الحر حتى ذلك الحين',
     group: 'ops',
     schema: z.array(z.string().trim().min(1).max(80)).max(40),
     default: [] as string[],
@@ -997,7 +1055,8 @@ export const SETTING_DEFINITIONS = {
   'ops.requireLocation': def({
     key: 'ops.requireLocation',
     labelAr: 'اشتراط تحديد الموقع لبدء الزيارة وإنهائها',
-    descriptionAr: 'معطّل: إن رفض الموظف إذن الموقع تُسجل الزيارة مع «لم يُسمح بتحديد الموقع» (DECISIONS §28 Q6)',
+    // [DECISIONS §28 Q6]
+    descriptionAr: 'معطّل: إن رفض الموظف إذن الموقع تُسجل الزيارة مع «لم يُسمح بتحديد الموقع»',
     group: 'ops',
     schema: z.boolean(),
     default: false,
@@ -1007,7 +1066,8 @@ export const SETTING_DEFINITIONS = {
   'finance.requestTypes': def({
     key: 'finance.requestTypes',
     labelAr: 'أنواع الطلب المالي',
-    descriptionAr: '«نوع الطلب» [FIN §3]: فاتورة مورد، مصروف تشغيلي، عهدة، تعويض، اشتراك، أخرى — قابلة للتعديل (DECISIONS §29 Q7)',
+    // [FIN §3; DECISIONS §29 Q7]
+    descriptionAr: '«نوع الطلب»: فاتورة مورد، مصروف تشغيلي، عهدة، تعويض، اشتراك، أخرى — قابلة للتعديل',
     group: 'finance',
     schema: finRequestTypesSchema,
     default: DEFAULT_FIN_REQUEST_TYPES,
@@ -1015,7 +1075,8 @@ export const SETTING_DEFINITIONS = {
   'finance.expenseTypes': def({
     key: 'finance.expenseTypes',
     labelAr: 'أنواع المصروف',
-    descriptionAr: '«نوع المصروف» [FIN §6 أ]: تشغيلي، إداري، تسويقي، صيانة، رواتب، أخرى؛ رمز الحساب الخارجي فارغ حتى يُسمّى البرنامج المحاسبي (Q1)',
+    // [FIN §6; Q1]
+    descriptionAr: '«نوع المصروف»: تشغيلي، إداري، تسويقي، صيانة، رواتب، أخرى؛ رمز الحساب الخارجي فارغ حتى يُسمّى البرنامج المحاسبي',
     group: 'finance',
     schema: finExpenseTypesSchema,
     default: DEFAULT_FIN_EXPENSE_TYPES,
@@ -1023,7 +1084,8 @@ export const SETTING_DEFINITIONS = {
   'finance.taxCategories': def({
     key: 'finance.taxCategories',
     labelAr: 'التصنيفات الضريبية لفواتير الموردين',
-    descriptionAr: 'الفئات الأربع لمعيار الفوترة الإلكترونية مع خانة «ضريبة قابلة للاسترداد» لكل بند — مؤقت حتى اعتماد المالك (Q6)',
+    // [DECISIONS §29 Q6]
+    descriptionAr: 'الفئات الأربع لمعيار الفوترة الإلكترونية مع خانة «ضريبة قابلة للاسترداد» لكل بند — مؤقت حتى اعتماد المالك',
     group: 'finance',
     schema: finTaxCategoriesSchema,
     default: DEFAULT_FIN_TAX_CATEGORIES,
@@ -1032,7 +1094,8 @@ export const SETTING_DEFINITIONS = {
   'finance.payingAccounts': def({
     key: 'finance.payingAccounts',
     labelAr: 'حسابات الصرف (بالاسم فقط)',
-    descriptionAr: 'تسمية الحساب الذي صُرف منه فقط؛ لا يُحفظ أي آيبان للجمعية (Q8)',
+    // [DECISIONS §29 Q8]
+    descriptionAr: 'تسمية الحساب الذي صُرف منه فقط؛ لا يُحفظ أي آيبان للجمعية',
     group: 'finance',
     schema: finPayingAccountsSchema,
     default: [] as FinPayingAccount[],
@@ -1040,7 +1103,8 @@ export const SETTING_DEFINITIONS = {
   'finance.authorityMatrix': def({
     key: 'finance.authorityMatrix',
     labelAr: 'مصفوفة الصلاحيات المالية',
-    descriptionAr: 'سقف المبلغ (شامل الضريبة) وصاحب صلاحية الاعتماد [FIN §12]. فارغة: يعتمد مدير المالية أي مبلغ ويظهر «حدود الاعتماد غير محددة» — مؤقت حتى اعتماد المالك (Q3). تعدّلها الإدارة التنفيذية فقط',
+    // [FIN §12; Q3]
+    descriptionAr: 'سقف المبلغ (شامل الضريبة) وصاحب صلاحية الاعتماد. فارغة: يعتمد مدير المالية أي مبلغ ويظهر «حدود الاعتماد غير محددة» — مؤقت حتى اعتماد المالك. تعدّلها الإدارة التنفيذية فقط',
     group: 'finance',
     schema: finAuthorityMatrixSchema,
     default: [] as FinAuthorityRow[],
@@ -1049,7 +1113,8 @@ export const SETTING_DEFINITIONS = {
   'finance.sod': def({
     key: 'finance.sod',
     labelAr: 'فصل المهام: المراجِع والسداد، ومسجل الفاتورة والتحصيل',
-    descriptionAr: 'القواعد الثابتة في الخادم: صاحب الطلب لا يراجعه ولا يعتمده ولا يصرفه، ومدخل أرقام المالية لا يعتمدها، والمعتمِد لا يسجل السداد. والمسجل لسند القبض لا يعكسه. قابلان للتغيير: هل يسجل المراجِع السداد، وهل يسجل من سجّل الفاتورة تحصيلها (المرحلة الثانية Q6 — أكد المالك أن في المالية موظفَين أو أكثر)',
+    // [DECISIONS §30 Q6]
+    descriptionAr: 'القواعد الثابتة في الخادم: صاحب الطلب لا يراجعه ولا يعتمده ولا يصرفه، ومدخل أرقام المالية لا يعتمدها، والمعتمِد لا يسجل السداد. والمسجل لسند القبض لا يعكسه. قابلان للتغيير: هل يسجل المراجِع السداد، وهل يسجل من سجّل الفاتورة تحصيلها (المرحلة الثانية — أكد المالك أن في المالية موظفَين أو أكثر)',
     group: 'finance',
     schema: finSodSchema,
     default: { reviewerMayPay: true, issuerMayCollect: true },
@@ -1058,7 +1123,8 @@ export const SETTING_DEFINITIONS = {
   'finance.statementPeriods': def({
     key: 'finance.statementPeriods',
     labelAr: 'الأقسام المطالبة بكشف فواتير ودوريته',
-    descriptionAr: 'رمز القسم ← أسبوعي أو شهري [FIN §4 ب]. فارغ: لا يُعد أي قسم متأخراً عن كشفه — مؤقت حتى اعتماد المالك (Q11)',
+    // [FIN §4; Q11]
+    descriptionAr: 'رمز القسم ← أسبوعي أو شهري. فارغ: لا يُعد أي قسم متأخراً عن كشفه — مؤقت حتى اعتماد المالك',
     group: 'finance',
     schema: finStatementPeriodsSchema,
     default: {} as Record<string, FinStatementPeriod>,
@@ -1067,7 +1133,8 @@ export const SETTING_DEFINITIONS = {
   'finance.monthlyCutoffDay': def({
     key: 'finance.monthlyCutoffDay',
     labelAr: 'يوم الإغلاق الشهري لاستقبال مستندات الفترة',
-    descriptionAr: '«موعد إغلاق شهري» [FIN §4]: يوم من الشهر التالي. فارغ: لا يُعلَّم أي طلب «بعد موعد الإغلاق» — مؤقت حتى اعتماد المالك (Q12)',
+    // [FIN §4; Q12]
+    descriptionAr: '«موعد إغلاق شهري»: يوم من الشهر التالي. فارغ: لا يُعلَّم أي طلب «بعد موعد الإغلاق» — مؤقت حتى اعتماد المالك',
     group: 'finance',
     schema: z.number().int().min(1).max(28).nullable(),
     default: null as number | null,
@@ -1076,7 +1143,8 @@ export const SETTING_DEFINITIONS = {
   'finance.dueAlertDaysBefore': def({
     key: 'finance.dueAlertDaysBefore',
     labelAr: 'التنبيه قبل موعد الاستحقاق (أيام)',
-    descriptionAr: '«تنبيه قبل موعد استحقاق الفواتير» [FIN §13]. فارغة: لا تنبيه قبل الموعد؛ تنبيه التأخر بعد الموعد لا يحتاج قيمة — مؤقت حتى اعتماد المالك (Q17)',
+    // [FIN §13; Q17]
+    descriptionAr: '«تنبيه قبل موعد استحقاق الفواتير». فارغة: لا تنبيه قبل الموعد؛ تنبيه التأخر بعد الموعد لا يحتاج قيمة — مؤقت حتى اعتماد المالك',
     group: 'finance',
     schema: z.array(z.number().int().min(1).max(120)).max(6),
     default: [] as number[],
@@ -1085,7 +1153,8 @@ export const SETTING_DEFINITIONS = {
   'finance.reviewSlaBusinessDays': def({
     key: 'finance.reviewSlaBusinessDays',
     labelAr: 'المدة المستهدفة لمراجعة الطلب (أيام عمل)',
-    descriptionAr: 'فارغة: لا يُعد أي طلب متأخراً في المراجعة — مؤقت حتى اعتماد المالك (Q17)',
+    // [DECISIONS §29 Q17]
+    descriptionAr: 'فارغة: لا يُعد أي طلب متأخراً في المراجعة — مؤقت حتى اعتماد المالك',
     group: 'finance',
     schema: z.number().int().min(1).max(60).nullable(),
     default: null as number | null,
@@ -1094,7 +1163,8 @@ export const SETTING_DEFINITIONS = {
   'finance.duplicateWarnDays': def({
     key: 'finance.duplicateWarnDays',
     labelAr: 'نافذة تحذير «نفس المورد ونفس المبلغ» (أيام حول تاريخ الفاتورة)',
-    descriptionAr: 'فارغة: يُحذَّر دائماً ويؤكد المرسل بسبب [FIN §13] — مؤقت حتى اعتماد المالك (Q10)',
+    // [FIN §13; Q10]
+    descriptionAr: 'فارغة: يُحذَّر دائماً ويؤكد المرسل بسبب — مؤقت حتى اعتماد المالك',
     group: 'finance',
     schema: z.number().int().min(1).max(730).nullable(),
     default: null as number | null,
@@ -1103,7 +1173,8 @@ export const SETTING_DEFINITIONS = {
   'finance.paymentProofRequired': def({
     key: 'finance.paymentProofRequired',
     labelAr: 'اشتراط إثبات الدفع لكل عملية سداد',
-    descriptionAr: '«يرفق إثبات التحويل» [FIN §3 الخطوة 10، §6] (Q8)',
+    // [FIN §3 step 10; FIN §6; DECISIONS §29 Q8]
+    descriptionAr: '«يرفق إثبات التحويل»',
     group: 'finance',
     schema: z.boolean(),
     default: true,
@@ -1111,7 +1182,8 @@ export const SETTING_DEFINITIONS = {
   'finance.invoicePdfRequired': def({
     key: 'finance.invoicePdfRequired',
     labelAr: 'اشتراط ملف الفاتورة من البرنامج المحاسبي عند تسجيل الإصدار',
-    descriptionAr: 'ملف البرنامج هو فاتورة العميل ويُحفظ نسخة إلكترونية منها [FIN §7 ب؛ DECISIONS §30 Q1]. عند الإيقاف تُعلَّم الفاتورة «بلا ملف البرنامج» ويُرفق الملف لاحقًا مرة واحدة',
+    // [FIN §7; DECISIONS §30 Q1]
+    descriptionAr: 'ملف البرنامج هو فاتورة العميل ويُحفظ نسخة إلكترونية منها. عند الإيقاف تُعلَّم الفاتورة «بلا ملف البرنامج» ويُرفق الملف لاحقًا مرة واحدة',
     group: 'finance',
     schema: z.boolean(),
     default: true,
@@ -1119,7 +1191,8 @@ export const SETTING_DEFINITIONS = {
   'finance.archiveRetentionYears': def({
     key: 'finance.archiveRetentionYears',
     labelAr: 'مدة حفظ المستندات في الأرشيف (سنوات)',
-    descriptionAr: 'لا يُحذف شيء في المرحلة الأولى؛ القيمة تُسجَّل لقرار لاحق — مؤقت حتى اعتماد المالك (Q16)',
+    // [DECISIONS §29 Q16]
+    descriptionAr: 'لا يُحذف شيء في المرحلة الأولى؛ القيمة تُسجَّل لقرار لاحق — مؤقت حتى اعتماد المالك',
     group: 'finance',
     schema: z.number().int().min(1).max(50).nullable(),
     default: null as number | null,
@@ -1128,7 +1201,8 @@ export const SETTING_DEFINITIONS = {
   'finance.custodyCeilingHalalas': def({
     key: 'finance.custodyCeilingHalalas',
     labelAr: 'سقف العهدة النقدية للموظف (هللة)',
-    descriptionAr: 'فارغ: لا سقف مطبّق — مؤقت حتى اعتماد المالك (Q13)',
+    // [DECISIONS §29 Q13]
+    descriptionAr: 'فارغ: لا سقف مطبّق — مؤقت حتى اعتماد المالك',
     group: 'finance',
     schema: z.number().int().positive().nullable(),
     default: null as number | null,
@@ -1137,7 +1211,8 @@ export const SETTING_DEFINITIONS = {
   'finance.custodySettleWithinDays': def({
     key: 'finance.custodySettleWithinDays',
     labelAr: 'مهلة تسوية العهدة (أيام)',
-    descriptionAr: 'فارغة: لا تُعد أي عهدة متأخرة التسوية — مؤقت حتى اعتماد المالك (Q13)',
+    // [DECISIONS §29 Q13]
+    descriptionAr: 'فارغة: لا تُعد أي عهدة متأخرة التسوية — مؤقت حتى اعتماد المالك',
     group: 'finance',
     schema: z.number().int().min(1).max(365).nullable(),
     default: null as number | null,
@@ -1147,7 +1222,8 @@ export const SETTING_DEFINITIONS = {
   'finance.sellerProfile': def({
     key: 'finance.sellerProfile',
     labelAr: 'البيانات الرسمية للجمعية',
-    descriptionAr: 'الاسم النظامي والرقم الضريبي والسجل والعنوان الوطني والهاتف والشعار — يدخلها مدير المالية من الشاشة ولا تُكتب في المستودع؛ تظهر على النسخة الداخلية للفاتورة وتُجمَّد على كل فاتورة عند تسجيلها (Q10)',
+    // [DECISIONS §30 Q10]
+    descriptionAr: 'الاسم النظامي والرقم الضريبي والسجل والعنوان الوطني والهاتف والشعار — يدخلها مدير المالية من الشاشة ولا تُكتب في المستودع؛ تظهر على النسخة الداخلية للفاتورة وتُجمَّد على كل فاتورة عند تسجيلها',
     group: 'finance',
     schema: sellerProfileSchema,
     default: {} as SellerProfile,
@@ -1156,7 +1232,8 @@ export const SETTING_DEFINITIONS = {
   'finance.defaultPaymentTermsDays': def({
     key: 'finance.defaultPaymentTermsDays',
     labelAr: 'مدة السداد الافتراضية لفواتير العملاء (أيام)',
-    descriptionAr: 'تُقترح بها «تاريخ الاستحقاق» عند إعداد الفاتورة. فارغة: يُكتب تاريخ الاستحقاق لكل فاتورة — مؤقت حتى اعتماد المالك (Q12)',
+    // [DECISIONS §30 Q12]
+    descriptionAr: 'تُقترح بها «تاريخ الاستحقاق» عند إعداد الفاتورة. فارغة: يُكتب تاريخ الاستحقاق لكل فاتورة — مؤقت حتى اعتماد المالك',
     group: 'finance',
     schema: z.number().int().min(1).max(365).nullable(),
     default: null as number | null,
@@ -1166,7 +1243,8 @@ export const SETTING_DEFINITIONS = {
   'finance.receiptProofRequired': def({
     key: 'finance.receiptProofRequired',
     labelAr: 'إثبات التحصيل إلزامي في سند القبض',
-    descriptionAr: 'لا يُسجَّل سند قبض بلا إثبات (صورة الحوالة أو الإيصال) ما دام هذا الخيار مفعّلاً [FIN §7؛ Q5]',
+    // [FIN §7]
+    descriptionAr: 'لا يُسجَّل سند قبض بلا إثبات (صورة الحوالة أو الإيصال) ما دام هذا الخيار مفعّلاً',
     group: 'finance',
     schema: z.boolean(),
     default: true,
@@ -1174,7 +1252,8 @@ export const SETTING_DEFINITIONS = {
   'finance.receivableAlertDays': def({
     key: 'finance.receivableAlertDays',
     labelAr: 'تنبيه قبل استحقاق فواتير العملاء (أيام)',
-    descriptionAr: 'يُنبَّه القسم المالي ومسؤول المبيعات قبل موعد استحقاق الفاتورة بهذه الأيام. فارغة: لا تنبيه قبل الموعد؛ تنبيه التأخر يصدر مرة واحدة دون قيمة — مؤقت حتى اعتماد المالك (Q12)',
+    // [DECISIONS §30 Q12]
+    descriptionAr: 'يُنبَّه القسم المالي ومسؤول المبيعات قبل موعد استحقاق الفاتورة بهذه الأيام. فارغة: لا تنبيه قبل الموعد؛ تنبيه التأخر يصدر مرة واحدة دون قيمة — مؤقت حتى اعتماد المالك',
     group: 'finance',
     schema: z.array(z.number().int().min(1).max(120)).max(6),
     default: [] as number[],
@@ -1183,7 +1262,8 @@ export const SETTING_DEFINITIONS = {
   'finance.ageingBucketsDays': def({
     key: 'finance.ageingBucketsDays',
     labelAr: 'فئات أعمار الذمم (أيام التأخر)',
-    descriptionAr: 'حدود الفئات بالأيام بعد تاريخ الاستحقاق، مثل 30، 60، 90 (المقترح في Q13). فارغة: يظهر «غير مستحق بعد» و«متأخر» فقط — مؤقت حتى اعتماد المالك (Q13)',
+    // [DECISIONS §30 Q13]
+    descriptionAr: 'حدود الفئات بالأيام بعد تاريخ الاستحقاق، مثل 30، 60، 90 (مقترحة). فارغة: يظهر «غير مستحق بعد» و«متأخر» فقط — مؤقت حتى اعتماد المالك',
     group: 'finance',
     schema: z.array(z.number().int().min(1).max(3650)).max(8),
     default: [] as number[],
@@ -1192,7 +1272,8 @@ export const SETTING_DEFINITIONS = {
   'finance.creditNoteReasons': def({
     key: 'finance.creditNoteReasons',
     labelAr: 'أسباب الإشعارات الدائنة والمدينة',
-    descriptionAr: 'القائمة المقترحة في Q7: إرجاع مواد، تصحيح سعر، تصحيح كمية، إلغاء الفاتورة، خصم بعد البيع. فارغة: يُكتب السبب نصاً — مؤقت حتى اعتماد المالك (DECISIONS §30 Q7)',
+    // [DECISIONS §30 Q7]
+    descriptionAr: 'القائمة المقترحة: إرجاع مواد، تصحيح سعر، تصحيح كمية، إلغاء الفاتورة، خصم بعد البيع. فارغة: يُكتب السبب نصاً — مؤقت حتى اعتماد المالك',
     group: 'finance',
     schema: z.array(z.string().trim().min(2).max(80)).max(30),
     default: [] as string[],
@@ -1210,7 +1291,8 @@ export const SETTING_DEFINITIONS = {
   'procurement.requestTypes': def({
     key: 'procurement.requestTypes',
     labelAr: 'أنواع طلب الشراء',
-    descriptionAr: '«أجهزة، أدوات، مواد تشغيلية، خدمات، صيانة، أخرى» [PRC §2]؛ تُضاف أنواع وتُعطّل ولا يُحذف نوع استُخدم (DECISIONS §31 Q4)',
+    // [PRC §2; DECISIONS §31 Q4]
+    descriptionAr: '«أجهزة، أدوات، مواد تشغيلية، خدمات، صيانة، أخرى»؛ تُضاف أنواع وتُعطّل ولا يُحذف نوع استُخدم',
     group: 'procurement',
     schema: prcRequestTypesSchema,
     default: DEFAULT_PRC_REQUEST_TYPES,
@@ -1227,7 +1309,8 @@ export const SETTING_DEFINITIONS = {
   'procurement.stageTargetDays': def({
     key: 'procurement.stageTargetDays',
     labelAr: 'المدة المستهدفة لكل مرحلة (أيام عمل)',
-    descriptionAr: 'فارغة حتى يحددها المالك؛ لا تتأخر مرحلة على قاعدة فارغة (DECISIONS §31 Q17)',
+    // [DECISIONS §31 Q17]
+    descriptionAr: 'فارغة حتى يحددها المالك؛ لا تتأخر مرحلة على قاعدة فارغة',
     group: 'procurement',
     schema: prcStageTargetsSchema,
     default: {} as PrcStageTargets,
@@ -1236,7 +1319,8 @@ export const SETTING_DEFINITIONS = {
   'procurement.quoteRules': def({
     key: 'procurement.quoteRules',
     labelAr: 'عدد عروض الأسعار المطلوبة حسب القيمة',
-    descriptionAr: 'صفوف «من قيمة — أقل عدد عروض»؛ فارغة حتى يحددها المالك: عرض واحد يكفي ويظهر «قاعدة عدد العروض غير محددة» (DECISIONS §31 Q5)',
+    // [DECISIONS §31 Q5]
+    descriptionAr: 'صفوف «من قيمة — أقل عدد عروض»؛ فارغة حتى يحددها المالك: عرض واحد يكفي ويظهر «قاعدة عدد العروض غير محددة»',
     group: 'procurement',
     schema: prcQuoteRulesSchema,
     default: [] as PrcQuoteRule[],
@@ -1245,7 +1329,8 @@ export const SETTING_DEFINITIONS = {
   'procurement.directPurchaseCeilingHalalas': def({
     key: 'procurement.directPurchaseCeilingHalalas',
     labelAr: 'سقف الشراء المباشر (هللة)',
-    descriptionAr: 'ما دونه يكفي عرض واحد دون مقارنة؛ فارغ حتى يحدده المالك (DECISIONS §31 Q6)',
+    // [DECISIONS §31 Q6]
+    descriptionAr: 'ما دونه يكفي عرض واحد دون مقارنة؛ فارغ حتى يحدده المالك',
     group: 'procurement',
     schema: z.number({ invalid_type_error: 'المبلغ بالهللات رقم' }).int('هللات كاملة').min(1, 'هللة واحدة على الأقل').nullable(),
     default: null as number | null,
@@ -1255,7 +1340,8 @@ export const SETTING_DEFINITIONS = {
   'procurement.deliveryAlertDays': def({
     key: 'procurement.deliveryAlertDays',
     labelAr: 'تنبيه قرب موعد التوريد قبل (أيام)',
-    descriptionAr: 'فارغ حتى يحدده المالك: لا تنبيه قبل الموعد؛ تنبيه التأخر بعد التاريخ المتوقع لا يحتاج قيمة (DECISIONS §31 Q17)',
+    // [DECISIONS §31 Q17]
+    descriptionAr: 'فارغ حتى يحدده المالك: لا تنبيه قبل الموعد؛ تنبيه التأخر بعد التاريخ المتوقع لا يحتاج قيمة',
     group: 'procurement',
     schema: z.number({ invalid_type_error: 'عدد الأيام رقم' }).int('أيام كاملة').min(1, 'يوم واحد على الأقل').max(90, 'لا يتجاوز 90 يوماً').nullable(),
     default: null as number | null,
@@ -1264,7 +1350,8 @@ export const SETTING_DEFINITIONS = {
   'procurement.quoteExpiryAlertDays': def({
     key: 'procurement.quoteExpiryAlertDays',
     labelAr: 'تنبيه قرب انتهاء صلاحية العرض قبل (أيام)',
-    descriptionAr: 'فارغ حتى يحدده المالك (DECISIONS §31 Q17)',
+    // [DECISIONS §31 Q17]
+    descriptionAr: 'فارغ حتى يحدده المالك',
     group: 'procurement',
     schema: z.number({ invalid_type_error: 'عدد الأيام رقم' }).int('أيام كاملة').min(1, 'يوم واحد على الأقل').max(90, 'لا يتجاوز 90 يوماً').nullable(),
     default: null as number | null,
@@ -1273,7 +1360,8 @@ export const SETTING_DEFINITIONS = {
   'procurement.receiptTolerancePercent': def({
     key: 'procurement.receiptTolerancePercent',
     labelAr: 'نسبة التجاوز المسموحة في الاستلام %',
-    descriptionAr: 'فارغة = لا يُقبل أكثر من كمية أمر الشراء (DECISIONS §31 Q11)',
+    // [DECISIONS §31 Q11]
+    descriptionAr: 'فارغة = لا يُقبل أكثر من كمية أمر الشراء',
     group: 'procurement',
     schema: z.number({ invalid_type_error: 'النسبة رقم' }).min(0, 'النسبة لا تكون سالبة').max(50, 'النسبة لا تتجاوز 50٪').nullable(),
     default: null as number | null,
@@ -1282,7 +1370,8 @@ export const SETTING_DEFINITIONS = {
   'procurement.buyerMayReceive': def({
     key: 'procurement.buyerMayReceive',
     labelAr: 'يسجّل المشتري استلام أمره',
-    descriptionAr: 'مفعّل حتى يحدد المالك عدد موظفي المشتريات (DECISIONS §31 Q19)',
+    // [DECISIONS §31 Q19]
+    descriptionAr: 'مفعّل حتى يحدد المالك عدد موظفي المشتريات',
     group: 'procurement',
     schema: z.boolean(),
     default: true,
@@ -1292,7 +1381,8 @@ export const SETTING_DEFINITIONS = {
   'procurement.matchToleranceHalalas': def({
     key: 'procurement.matchToleranceHalalas',
     labelAr: 'فرق المطابقة المسموح (هللة)',
-    descriptionAr: 'فارغ = مطابقة تامة بين قيمة الفواتير وقيمة المقبول (DECISIONS §31 Q13)',
+    // [DECISIONS §31 Q13]
+    descriptionAr: 'فارغ = مطابقة تامة بين قيمة الفواتير وقيمة المقبول',
     group: 'procurement',
     schema: z.number({ invalid_type_error: 'الفرق بالهللات رقم' }).int('هللات كاملة').min(0, 'الفرق لا يكون سالباً').nullable(),
     default: null as number | null,
@@ -1301,7 +1391,8 @@ export const SETTING_DEFINITIONS = {
   'procurement.orderRequiredAboveHalalas': def({
     key: 'procurement.orderRequiredAboveHalalas',
     labelAr: 'فاتورة مورد فوق هذه القيمة بلا أمر شراء تُعلَّم للمالية (هللة)',
-    descriptionAr: 'فارغ حتى يحدده المالك: لا تُعلَّم فاتورة (DECISIONS §31 Q24)',
+    // [DECISIONS §31 Q24]
+    descriptionAr: 'فارغ حتى يحدده المالك: لا تُعلَّم فاتورة',
     group: 'procurement',
     schema: z.number({ invalid_type_error: 'المبلغ بالهللات رقم' }).int('هللات كاملة').min(1, 'هللة واحدة على الأقل').nullable(),
     default: null as number | null,
@@ -1310,7 +1401,8 @@ export const SETTING_DEFINITIONS = {
   'procurement.evaluationCriteria': def({
     key: 'procurement.evaluationCriteria',
     labelAr: 'معايير تقييم المورد',
-    descriptionAr: 'تقييم اختياري من 1 إلى 5 لكل معيار بعد اكتمال الأمر؛ لا درجة كلية ولا ترتيب ولا إيقاف تلقائي (DECISIONS §31 Q16)',
+    // [DECISIONS §31 Q16]
+    descriptionAr: 'تقييم اختياري من 1 إلى 5 لكل معيار بعد اكتمال الأمر؛ لا درجة كلية ولا ترتيب ولا إيقاف تلقائي',
     group: 'procurement',
     schema: z.array(z.string().trim().min(1, 'اسم المعيار مطلوب').max(80, 'اسم المعيار لا يتجاوز 80 حرفاً')).max(20, 'عشرون معياراً على الأكثر'),
     default: DEFAULT_PRC_EVALUATION_CRITERIA,
@@ -1320,7 +1412,8 @@ export const SETTING_DEFINITIONS = {
   'it.support.targetHours': def({
     key: 'it.support.targetHours',
     labelAr: 'المدة المستهدفة لحل طلب التقنية حسب الأولوية (ساعات)',
-    descriptionAr: 'ساعات من إنشاء الطلب حتى «تم الحل» لكل أولوية (عاجل، مرتفع، متوسط، منخفض)؛ فارغة حتى يحددها المالك ولا يتأخر طلب على قاعدة فارغة (DECISIONS §32 Q3)',
+    // [DECISIONS §32 Q3]
+    descriptionAr: 'ساعات من إنشاء الطلب حتى «تم الحل» لكل أولوية (عاجل، مرتفع، متوسط، منخفض)؛ فارغة حتى يحددها المالك ولا يتأخر طلب على قاعدة فارغة',
     group: 'it',
     schema: itTargetHoursSchema,
     default: {} as ItTargetHours,
@@ -1329,7 +1422,8 @@ export const SETTING_DEFINITIONS = {
   'it.offboarding.checklist': def({
     key: 'it.offboarding.checklist',
     labelAr: 'الحسابات التي تُغلق عند إنهاء الخدمة',
-    descriptionAr: 'تؤشّر التقنية كل بند أو تذكر سبب عدم إغلاقه قبل تأكيد الإغلاق (DECISIONS §32 Q31)',
+    // [DECISIONS §32 Q31]
+    descriptionAr: 'تؤشّر التقنية كل بند أو تذكر سبب عدم إغلاقه قبل تأكيد الإغلاق',
     group: 'it',
     schema: itChecklistSchema,
     default: DEFAULT_IT_OFFBOARDING_CHECKLIST,
@@ -1339,7 +1433,8 @@ export const SETTING_DEFINITIONS = {
   'it.assetTypes': def({
     key: 'it.assetTypes',
     labelAr: 'أنواع الأجهزة والأصول التقنية',
-    descriptionAr: 'كمبيوتر، لابتوب، طابعة، شاشة وأجهزة الشبكة (IT §7.3، §7.6)؛ «بنية تحتية» تُظهر النوع في بطاقة الفرع؛ قائمة مؤقتة حتى اعتماد المالك',
+    // [IT §7.3; §7.6]
+    descriptionAr: 'كمبيوتر، لابتوب، طابعة، شاشة وأجهزة الشبكة؛ «بنية تحتية» تُظهر النوع في بطاقة الفرع؛ قائمة مؤقتة حتى اعتماد المالك',
     group: 'it',
     schema: itAssetTypesSchema,
     default: DEFAULT_IT_ASSET_TYPES,
@@ -1348,7 +1443,8 @@ export const SETTING_DEFINITIONS = {
   'it.assets.warrantyAlertDays': def({
     key: 'it.assets.warrantyAlertDays',
     labelAr: 'التنبيه قبل انتهاء الضمان (أيام)',
-    descriptionAr: 'فارغ حتى يحدده المالك؛ «الضمان منتهٍ» يظهر حقيقةً بلا تنبيه (DECISIONS §32 Q16)',
+    // [DECISIONS §32 Q16]
+    descriptionAr: 'فارغ حتى يحدده المالك؛ «الضمان منتهٍ» يظهر حقيقةً بلا تنبيه',
     group: 'it',
     schema: itAlertDaysSchema,
     default: null as number | null,
@@ -1357,7 +1453,8 @@ export const SETTING_DEFINITIONS = {
   'it.assets.preventiveIntervalDays': def({
     key: 'it.assets.preventiveIntervalDays',
     labelAr: 'الصيانة الوقائية كل (أيام) حسب نوع الجهاز',
-    descriptionAr: 'فارغة حتى يحددها المالك؛ لا صيانة مستحقة ولا تنبيه على نوع بلا أيام (DECISIONS §32 Q16)',
+    // [DECISIONS §32 Q16]
+    descriptionAr: 'فارغة حتى يحددها المالك؛ لا صيانة مستحقة ولا تنبيه على نوع بلا أيام',
     group: 'it',
     schema: itPreventiveDaysSchema,
     default: {} as Record<string, number | null>,
@@ -1367,7 +1464,8 @@ export const SETTING_DEFINITIONS = {
   'it.assets.deviceRequestTypes': def({
     key: 'it.assets.deviceRequestTypes',
     labelAr: 'أنواع طلبات الشراء التي تُعد أجهزة تقنية',
-    descriptionAr: 'استلامات طلبات هذه الأنواع تظهر في «أجهزة مستلمة بانتظار التسجيل» مع ما طلبته التقنية نفسها؛ فارغة حتى يحددها المالك، وبقية الاستلامات تحت «كل الاستلامات» (DECISIONS §32 Q13)',
+    // [DECISIONS §32 Q13]
+    descriptionAr: 'استلامات طلبات هذه الأنواع تظهر في «أجهزة مستلمة بانتظار التسجيل» مع ما طلبته التقنية نفسها؛ فارغة حتى يحددها المالك، وبقية الاستلامات تحت «كل الاستلامات»',
     group: 'it',
     schema: itDeviceRequestTypesSchema,
     default: [] as string[],
@@ -1384,7 +1482,8 @@ export const SETTING_DEFINITIONS = {
   'it.subscriptions.renewalAlertDays': def({
     key: 'it.subscriptions.renewalAlertDays',
     labelAr: 'التنبيه قبل تجديد الاشتراك (أيام)',
-    descriptionAr: 'فارغ حتى يحدده المالك (DECISIONS §32 Q21)',
+    // [DECISIONS §32 Q21]
+    descriptionAr: 'فارغ حتى يحدده المالك',
     group: 'it',
     schema: itAlertDaysSchema,
     default: null as number | null,
@@ -1394,7 +1493,8 @@ export const SETTING_DEFINITIONS = {
   'it.contracts.services': def({
     key: 'it.contracts.services',
     labelAr: 'خدمات العقود التقنية',
-    descriptionAr: 'استضافة، تطوير، صيانة (IT §7.4) وإنترنت لعقود الفروع (IT §7.6)؛ قائمة مؤقتة حتى اعتماد المالك',
+    // [IT §7.4; IT §7.6]
+    descriptionAr: 'استضافة، تطوير، صيانة وإنترنت لعقود الفروع؛ قائمة مؤقتة حتى اعتماد المالك',
     group: 'it',
     schema: itCodeListSchema,
     default: DEFAULT_IT_CONTRACT_SERVICES,
@@ -1403,7 +1503,8 @@ export const SETTING_DEFINITIONS = {
   'it.contracts.renewalAlertDays': def({
     key: 'it.contracts.renewalAlertDays',
     labelAr: '«يحتاج تجديد» قبل انتهاء العقد (أيام)',
-    descriptionAr: 'فارغ حتى يحدده المالك؛ العقد «ساري» حتى تاريخ انتهائه ما لم يعلّمه مدير التقنية (DECISIONS §32 Q18)',
+    // [DECISIONS §32 Q18]
+    descriptionAr: 'فارغ حتى يحدده المالك؛ العقد «ساري» حتى تاريخ انتهائه ما لم يعلّمه مدير التقنية',
     group: 'it',
     schema: itAlertDaysSchema,
     default: null as number | null,
@@ -1428,7 +1529,8 @@ export const SETTING_DEFINITIONS = {
   'it.infra.camerasOwnedByIt': def({
     key: 'it.infra.camerasOwnedByIt',
     labelAr: 'الكاميرات وأنظمة المراقبة ضمن مسؤولية التقنية',
-    descriptionAr: '«إن كانت ضمن مسؤولية التقنية» (IT §7.6)؛ مفعّل مؤقتاً حتى اعتماد المالك (DECISIONS §32 Q23)',
+    // [IT §7.6; DECISIONS §32 Q23]
+    descriptionAr: '«إن كانت ضمن مسؤولية التقنية»؛ مفعّل مؤقتاً حتى اعتماد المالك',
     group: 'it',
     schema: z.boolean(),
     default: true as boolean,
@@ -1438,7 +1540,8 @@ export const SETTING_DEFINITIONS = {
   'it.backups.expectedEveryDays': def({
     key: 'it.backups.expectedEveryDays',
     labelAr: 'تكرار النسخ الاحتياطي المتوقع لكل نظام (أيام)',
-    descriptionAr: 'لكل نظام: عدد الأيام التي يُتوقع خلالها نسخة ناجحة؛ فارغ حتى يحدده المالك ولا تُعد نسخة «فائتة» على قاعدة فارغة (DECISIONS §32 Q26)',
+    // [DECISIONS §32 Q26]
+    descriptionAr: 'لكل نظام: عدد الأيام التي يُتوقع خلالها نسخة ناجحة؛ فارغ حتى يحدده المالك ولا تُعد نسخة «فائتة» على قاعدة فارغة',
     group: 'it',
     schema: itBackupFrequencySchema,
     default: {} as ItBackupFrequency,
@@ -1447,7 +1550,8 @@ export const SETTING_DEFINITIONS = {
   'it.accessReviews.everyDays': def({
     key: 'it.accessReviews.everyDays',
     labelAr: 'تكرار مراجعة الصلاحيات (أيام)',
-    descriptionAr: 'فارغ حتى يحدده المالك؛ لا تُعد مراجعة مستحقة على قاعدة فارغة (DECISIONS §32 Q27)',
+    // [DECISIONS §32 Q27]
+    descriptionAr: 'فارغ حتى يحدده المالك؛ لا تُعد مراجعة مستحقة على قاعدة فارغة',
     group: 'it',
     schema: itAlertDaysSchema,
     default: null as number | null,

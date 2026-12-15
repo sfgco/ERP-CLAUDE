@@ -2,6 +2,7 @@ export * from './constants';
 export * from './enums';
 export * from './permissions';
 export * from './workflow';
+export * from './workflowLabels';
 export * from './numbering';
 export * from './settings';
 export * from './notifications';

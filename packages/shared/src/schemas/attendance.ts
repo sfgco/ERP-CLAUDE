@@ -446,7 +446,7 @@ export const DEFAULT_LEAVE_POLICIES: LeavePolicies = {
     overBalance: 'refuse',
     startWithinDaysOfEvent: null,
     minDaysAfterEvent: null,
-    articleAr: 'تعديل 2025: 1.5 ساعة إجازة لكل ساعة عمل إضافي (DECISIONS §21 Q5)',
+    articleAr: 'تعديل 2025: 1.5 ساعة إجازة لكل ساعة عمل إضافي', // [DECISIONS §21 Q5]
     provisional: false,
   },
   other: {

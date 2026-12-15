@@ -289,7 +289,7 @@ export function OpsReportsPage() {
 
 interface FinanceOps {
   period: { from: string; to: string };
-  items: { number: string; departmentCode: string; serviceAr: string; beneficiaryName: string; completedNoticeAt: string; totalKg: number; byMaterial: { materialCode: string; kg: number }[]; receipts: string[]; visits: { id: string; number: string; typeAr: string; finishedAt: string | null; documents: string[] }[] }[];
+  items: { number: string; departmentCode: string; serviceAr: string; beneficiaryName: string; completedNoticeAt: string; totalKg: number; byMaterial: { materialCode: string; materialName: string; kg: number }[]; receipts: string[]; visits: { id: string; number: string; typeAr: string; finishedAt: string | null; documents: string[] }[] }[];
 }
 /** «العمليات المنفذة» for Finance [OPS §4]: weights and documents; no amount is typed by Operations (golden rule 5). */
 export function FinanceOperationsPage() {
@@ -320,7 +320,7 @@ export function FinanceOperationsPage() {
           {q.data.items.map((j) => (
             <Card key={j.number} title={`${j.number} — ${j.serviceAr} — ${j.beneficiaryName}`}>
               <p className="text-sm text-slate-600">{`${t('ops.finance.noticeAt')}: ${formatDateTime(j.completedNoticeAt)} — ${t('ops.weights.total')}: ${kg(j.totalKg)}`}</p>
-              <p className="text-sm">{j.byMaterial.map((m) => `${m.materialCode}: ${kg(m.kg)}`).join(t('ops.common.sep'))}</p>
+              <p className="text-sm">{j.byMaterial.map((m) => `${m.materialName}: ${kg(m.kg)}`).join(t('ops.common.sep'))}</p>
               <ul className="mt-2 space-y-1 text-sm">
                 {j.visits.map((v) => (
                   <li key={v.id} className="flex flex-wrap items-center gap-2">

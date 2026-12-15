@@ -49,7 +49,7 @@ export const SALES_SERVICE_TYPE_AR: Record<SalesServiceType, string> = {
   cleaningContract: 'عقد النظافة (النفايات العامة)',
   destruction: 'عقد الإتلاف',
   containerRental: 'تأجير الحاويات',
-  scrap: 'السكراب (Scrap)',
+  scrap: 'السكراب',
   assetReturn: 'عقود رجيع الأصول (المناقصات)',
 };
 

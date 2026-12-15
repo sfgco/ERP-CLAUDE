@@ -1,16 +1,22 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import type { WorkflowDefinition } from '@eayni/shared';
+import type { TransitionDef, WorkflowDefinition } from '@eayni/shared';
 import { get } from '@/lib/api';
 import { Badge, Card, PageHeader, Spinner, Table, Td, QueryError } from '@/shared/ui';
+
+/** A transition as the API returns it: who may fire it and what it requires, already in Arabic (ERP-026). */
+type LabelledWorkflow = Omit<WorkflowDefinition, 'transitions'> & {
+  transitions: (TransitionDef & { allowAr: string[]; requiredFieldsAr: string[] })[];
+};
 
 /** Workflow definitions (states, SLA, transitions). Read-only view; the JSON editor comes with phase 1 admin screens. */
 export function WorkflowsPage() {
   const { t } = useTranslation();
   const q = useQuery({
     queryKey: ['workflows'],
-    queryFn: () => get<{ items: WorkflowDefinition[] }>('/workflows'),
+    queryFn: () => get<{ items: LabelledWorkflow[] }>('/workflows'),
   });
+  const sep = t('common.listSeparator');
   const tone = { open: 'blue', waiting: 'amber', done: 'green', cancelled: 'slate' } as const;
   return (
     <>
@@ -27,9 +33,9 @@ export function WorkflowsPage() {
               title={
                 <span>
                   {w.nameAr}{' '}
-                  <code className="ms-2 text-xs text-slate-400">
-                    {w.type} v{w.version}
-                  </code>
+                  <span className="ms-2 text-xs font-normal text-slate-400">
+                    {t('admin.workflows.version', { version: w.version })}
+                  </span>
                 </span>
               }
             >
@@ -63,19 +69,15 @@ export function WorkflowsPage() {
               >
                 {w.transitions.map((tr) => (
                   <tr key={tr.code}>
-                    <Td className="font-medium">
-                      {tr.labelAr} <code className="text-xs text-slate-400">{tr.code}</code>
-                    </Td>
-                    <Td className="text-xs">
-                      {tr.from.map((f) => w.states[f]?.labelAr ?? f).join(t('common.listSeparator'))}
-                    </Td>
+                    <Td className="font-medium">{tr.labelAr}</Td>
+                    <Td className="text-xs">{tr.from.map((f) => w.states[f]?.labelAr ?? f).join(sep)}</Td>
                     <Td className="text-xs">{w.states[tr.to]?.labelAr ?? tr.to}</Td>
-                    <Td className="text-xs" dir="ltr">
-                      {tr.allow.join(', ')}
-                    </Td>
-                    <Td className="text-xs" dir="ltr">
-                      {tr.requiredFields.join(', ')}
-                      {tr.requireReason ? ' + reason' : ''}
+                    <Td className="text-xs">{tr.allowAr.join(sep)}</Td>
+                    <Td className="text-xs">
+                      {[
+                        ...tr.requiredFieldsAr,
+                        ...(tr.requireReason ? [t('admin.workflows.reason')] : []),
+                      ].join(sep) || '—'}
                     </Td>
                   </tr>
                 ))}

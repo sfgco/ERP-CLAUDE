@@ -262,7 +262,6 @@ function KpiTable({ rows }: { rows: KpiRow[] }) {
             ) : (
               k.nameAr
             )}
-            <span className="ms-1 text-xs text-slate-400">{k.spec}</span>
             <div className="text-xs text-slate-500">{k.note}</div>
             {!!k.parts?.length && <div className="text-xs text-slate-500">{k.parts.map((p) => `${p.labelAr}: ${itKpiValue(p.actual, p.unit)}`).join(' · ')}</div>}
             {!!k.list?.length && <div className="text-xs text-slate-500">{k.list.map((p) => `${p.labelAr} (${fmt(p.n)})`).join(' · ')}</div>}

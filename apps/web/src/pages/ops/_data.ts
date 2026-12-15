@@ -80,7 +80,7 @@ export const jobPath = (j: Pick<JobCard, 'sourceType' | 'sourceId'>) => `/ops/re
 export const mapsLink = (lat: number | null | undefined, lng: number | null | undefined, fallback?: string): string | null =>
   lat != null && lng != null ? `https://www.google.com/maps/search/?api=1&query=${lat},${lng}` : fallback || null;
 
-const nf = new Intl.NumberFormat('ar-SA');
+const nf = new Intl.NumberFormat('ar-SA-u-nu-latn');
 export const num = (v: number): string => nf.format(v);
 export const kg = (v: number): string => `${nf.format(v)} ${i18n.t('ops.units.kg')}`;
 export function query(params: Record<string, string | number | boolean | undefined | null>): string {
