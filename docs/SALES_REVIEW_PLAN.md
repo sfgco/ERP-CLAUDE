@@ -217,10 +217,21 @@ Two more things reach a representative that the notes object to, both of present
 |---|---|---|---|
 | `SalesHomePage.tsx`, the last card; locale keys `sales.home.nextSlices` and `sales.home.nextSlicesHint` (`locales/ar/common.json` lines 1868–1869) | «المراحل التالية» and a sentence listing the second to the fifth phases | remove (the card and both keys) | Sales — R1 |
 | `SalesDashboardPage.tsx`, the five group titles (locale lines 2644–2650) | «أولاً: مؤشرات المبيعات» … «خامساً: مؤشرات التحصيل» | change — §3.3 | Sales — R1 |
-| Locale line 313, key `phaseNote` | «يُفعَّل في شريحة لاحقة من المرحلة الأولى» | No `.tsx` file uses the key (searched). To verify in R1 and delete if unused | shared locale — R1 |
+| The portal locale, key `dashboard.phaseNote` | «يُفعَّل في شريحة لاحقة من المرحلة الأولى» | remove — no page used the key (searched again in R1), so it is deleted | shared locale — R1 |
 | Marketing's locale, lines 5198–5199 and 5247–5248 | sentences that name «المرحلة الثانية» and «المرحلة الثالثة» | **Reported, not changed here**: Marketing owns them | Marketing — a `marketing-*` branch when the owner asks |
 
 R1 also searches the whole `ar` locale and the Sales pages for «المرحلة», «الشريحة», «S1…S5» and similar words, and lists what it finds in its report. A phase name in a code comment or a commit message is not user-visible and stays.
+
+**The search, done in R1 (2026-12-15).** Removed, all three Sales' or unused: the card with its two keys, and `dashboard.phaseNote`. A test in `apps/web/src/pages/sales/review-wording.test.ts` keeps any sentence that names a build phase or slice out of the Sales locale and the Sales pages. «المرحلة» as the stage of a request or an opportunity («مهلة المرحلة», «كل المراحل») is the workflow's word and stays. Found outside Sales and **not changed here** — each is its owner's:
+
+| Where | Text | Owner |
+|---|---|---|
+| `dashboard.soon`, on the portal's home page | «قريبًا» | the portal — EP2 rebuilds that page (DECISIONS §40) |
+| `hr.endOfServiceWarning`, on the employee file | «… إجراءات إنهاء الخدمة الكاملة … تأتي في مرحلة لاحقة» — end of service has been built since (DECISIONS §22) | HR |
+| `mkt.kpi.pending.M2`, `.M3`; `mkt.reports.later.M1`–`.M3` | «(المرحلة الثانية)», «(المرحلة الثالثة)», «قريبًا» | Marketing |
+| `sus.home.soon`, `sus.dashboard.status.later` | «قريباً» | Sustainability |
+
+**Ordinals on two other Sales screens**, which the note does not name: the five group titles of «التقارير» («أولاً: تقارير المبيعات» … «خامساً: التقارير المالية», SAL §12's own headings) and the two section titles of the customer form («أولاً: معلومات الجهة», «ثانياً: الأشخاص المسؤولون في الجهة», SAL §4.1's). R1 leaves them as they are and asks (Q49).
 
 ### 3.3 N2 — «لوحة تحكم المبيعات» (screen S2)
 
@@ -843,13 +854,14 @@ With her fourth reply she attached two screens of one representative's account, 
 - **Q46 = (a)**: the department's managers are added beside the named employee, for every department; the named employee still answers.
 - **The build starts**: R1, then R10 stacked on it, in `erp-1-sales`, each on its own branch with its check, its push and its CI; R2 does not start before the owner says so, and nothing merges into `main` before his approval.
 
-In the Answer column: **Approved** is the owner's answer. **Answered by the reviewer** is her reply, taken by the owner in the second round. **Provisional** is the plan's recommendation, in force until the owner or the reviewer says otherwise. **Waiting for the owner** has no answer, and what depends on it is not built. Q26, Q34 and Q43 are «reviewer, then owner»: the owner's approval covers them. The «open:» line on each screen card of §3 names the questions that shaped the card; their state is here.
+In the Answer column: **Approved** is the owner's answer. **Answered by the reviewer** is her reply, taken by the owner in the second round. **Provisional** is the plan's recommendation, in force until the owner or the reviewer says otherwise. **Waiting for the owner** has no answer, and what depends on it is not built. **Open** has no answer and holds nothing. Q26, Q34 and Q43 are «reviewer, then owner»: the owner's approval covers them. The «open:» line on each screen card of §3 names the questions that shaped the card; their state is here.
 
 **What still waits, and what it holds:**
 
 | Waiting | On | Holds |
 |---|---|---|
 | Q33 | the owner — the reviewer answered (b), against SAL §15 (C17) | R12: the scope test and the sentence of a duplicate (S10). Nothing else — R10's screens work inside whatever the scope is |
+| Q49 | the reviewer, through the owner — new, opened by R1's search | Nothing: the ordinals on «التقارير» and on the customer form stay until it is answered |
 | Q47 | the owner — new, opened by the addition to Q16; provisional (a) | Nothing: R3 and R4 are built on (a), which adds no transition |
 | Q48 | the owner — new, opened by the layout of Q14; provisional (a) | Nothing: R3 builds the customer's copy without the discount column |
 | EP1, EP2 | the EP slices on `main` (DECISIONS §40) | R8 (the menu), R9 (the Sales home) |
@@ -907,6 +919,7 @@ Every question of R1 to R7, R10, R11 and R13 is answered — approved, answered 
 | Q46 | Opened by the answer to Q42: who receives, and where | Today a task is told to, and read by, the employees Governance named — who may be representatives — and **not** their manager; a note is told to the department's managers; an action to the employee it names. (a) the manager is added: every task, note and action addressed to his department notifies him and asks for his «مقروء», and the named employee still finds his task in «مهامي» and answers it (§34 Q3–Q4, Q9 and §40 Q27 stand); (b) the manager only: Governance names nobody below the manager, who passes the work on himself — this changes §34 Q3–Q4 and what EP1 puts in «مهامي». For the Sales department only, or for every department | **(a)**, for every department: the acknowledgment is Governance's and the menu is EP1's, and neither has a per-department branch. Built in `erp-1-governance` (R13); if (b), the EP plan gets its note from the EP branch, not from here | owner | **Approved** (owner, 2026-12-15): (a), for every department — the department's managers are told, may open and acknowledge; the named employee still answers |
 | Q47 | Opened by the addition to Q16: a container sale that needs no supply | (a) as built, and as her answer to Q28 says: no Finance approval stage; Finance gets the billing request of the order, Operations gets the request at «تمت موافقة العميل», and neither waits for the other; (b) a Finance approval before Operations on that path too: one new transition, and Operations waits for Finance | **(a)** — SAL §6.1's Finance stage reviews the supplier's price and cost, which this path does not have; the sale's own price is approved on the quote by the discount matrix (SAL §7.2) (C18) | owner | **Provisional**: (a), in force until the owner says otherwise. Holds nothing |
 | Q48 | Opened by the layout of Q14: «الخصم» on the customer's quotation | (a) the column on the internal form and on the billing request only; the customer's document shows the net unit price (SAL §7.3); (b) the customer's document also shows the discount he was given | **(a)** (C19) | owner | **Provisional**: (a), in force until the owner says otherwise. Holds nothing |
+| Q49 | Opened by R1's search (2026-12-15): the ordinals on «التقارير» and on the customer form | The note asks to remove the numbering on «لوحة تحكم المبيعات» only. The same ordinals stand on the five group titles of «التقارير» and on the two section titles of the customer form. (a) remove them there too — a wording change, the groups and sections stay in the specs' order; (b) keep them | **(a)** — one rule for the department's screens; it is two lines of the locale and a line of the wording test | reviewer, through the owner | **Open** — nothing waits for it: R1 changed the dashboard only |
 
 ## 6. Permissions
 
@@ -963,7 +976,7 @@ Every rule below is enforced in the API; the screen only hides what the API refu
 
 | Slice | Worktree · branch | Delivers | API and data | Shared or other files, listed again in the slice report | State on 2026-12-15 |
 |---|---|---|---|---|---|
-| **R1 — wording** | `erp-1-sales` · `sales-r1` | S1 (the «المراحل التالية» card removed), S2 (the ordinals removed), the search of §3.2 | none | `locales/ar/common.json` | **Ready.** Q4 provisional |
+| **R1 — wording** | `erp-1-sales` · `sales-r1` | S1 (the «المراحل التالية» card removed), S2 (the ordinals removed), the search of §3.2 | none | `locales/ar/common.json` | **Built on `sales-r1` (2026-12-15)**, waiting for the owner's walk and his word to merge. Q4 provisional; Q49 opened |
 | **R2 — periods and the performance report** | `erp-1-sales` · `sales-r2` | S2 (the period choice), S3 | `period` as a month, a quarter, a year or `from`/`to` on `GET /sales/dashboard` and `GET /sales/kpi`; the report `sales.report.performance`, its actual read from Finance's revenue function (§3.16); the report's notes (append-only) | `packages/shared/src/schemas/salesManagement.ts`, the `ar` locale | **Ready**, after R10's first commit. Q5–Q8 and Q10–Q12 approved, Q9 provisional |
 | **R3 — the customer file** | `erp-1-sales` · `sales-r3` | S4, S5, S6 (the request and the route) | A read for the customer's documents over the existing lists; the contract state on the customers list; the billing request from the customer file through `modules/sales/billing.ts`; the direct sale (Q17); the request forms ask the two answers and the page shows «مسار الطلب», computed; the quote form and the quote's document in the order of Q14, the customer's copy without «الخصم», the item's name on new quote lines | `packages/shared/src/schemas/{crm,salesPricing,salesRequests}.ts`, the `ar` locale | **Ready.** Q13 provisional; Q14, Q15, Q17 approved; Q16 answered; Q47 and Q48 provisional. The document's full head needs R6's seller read on `main`; until then it prints the name and the logo |
 | **R4 — container sale, Sales' side** | `erp-1-sales` · `sales-r4` | S9 (the form, the automatic hand-over, the facts passed to Operations) | `containerSaleDetailsSchema` gains the visit count and the contact; one automatic transition in `workflows.ts` after `execution_done`, or after «تمت موافقة العميل» when no purchase is needed; `opsPort.ts` passes both | `packages/shared/src/schemas/salesRequests.ts`, `packages/shared/src/notifications.ts` if a notice is added | **Ready.** Q28 answered; Q29, Q30 provisional; Q32 approved |
