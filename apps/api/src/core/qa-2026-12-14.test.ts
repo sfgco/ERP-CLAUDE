@@ -3,14 +3,19 @@ import request from 'supertest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
-import { WORKFLOW_ACTOR_AR, WORKFLOW_FIELD_AR } from '@eayni/shared';
+import { SALES_REQUEST_STATE_AR, WORKFLOW_ACTOR_AR, WORKFLOW_FIELD_AR } from '@eayni/shared';
 import { activateAccount, auth, loginAs, makeDepartment, makeUser, testApp } from '../test/helpers';
-import { baselineDefinitions } from '../bootstrap';
+import { applyBaseline, baselineDefinitions } from '../bootstrap';
 import { setSetting } from './settings/service';
 import { SYSTEM_ACTOR } from './http/context';
 import { plainIp } from './http/origin';
 import { SalesRequest } from '../modules/sales/requests.model';
 import { AuditLog } from './audit/model';
+import { Types } from 'mongoose';
+import { OpsJob } from '../modules/ops/model';
+import { FinCase } from '../modules/finance/cases.model';
+import { Employee } from '../modules/hr/model';
+import { Offboarding } from '../modules/hr/offboarding.model';
 
 /** The QA findings of 2026-12-14 that the API answers for; the web side is in apps/web/src/test/qa-2026-12-14.test.ts. */
 const app = () => testApp();
@@ -280,6 +285,153 @@ describe('QA 2026-12-14 — the audit screen narrows its reading, the log keeps 
     expect((await read(token, '&module=HR')).status).toBe(400);
     const employee = await as('audit-employee@eayni.local', [{ role: 'employee' }]);
     expect((await read(employee, '')).status).toBe(403);
+  });
+});
+
+describe('QA 2026-12-14 — rows a deployed stage holds from before the fixes are repaired in place by the baseline [ERP-005, ERP-011, ERP-012]', () => {
+  const oid = () => new Types.ObjectId();
+  async function oldRows() {
+    // A sales request as the old seed left it: valid when written, `closed` since — written past the model, as staging has it.
+    const sr = await SalesRequest.create({
+      number: 'SRT-2026-90001',
+      type: 'sortingContract',
+      workflowType: 'sortingContract',
+      customerId: oid(),
+      title: 'old seeded request',
+      ownerUserId: oid(),
+      departmentId: oid(),
+      state: 'closed_success',
+      stateEnteredAt: new Date(),
+    });
+    await SalesRequest.collection.updateOne({ _id: sr._id }, { $set: { state: 'closed' } });
+    const job = (state: string, sourceType: string) => ({
+      sourceType,
+      sourceId: sr._id,
+      number: sr.number,
+      departmentCode: 'sales',
+      referredAt: new Date(),
+      state,
+      phase: 'completed',
+    });
+    const opsSales = await OpsJob.create(job('closed', 'sales_request'));
+    const opsOther = await OpsJob.create(job('closed', 'sus_initiative'));
+    const fin = (sourceType: string, extra: Record<string, unknown>) =>
+      FinCase.create({
+        sourceType,
+        sourceId: String(oid()),
+        number: `N-${String(oid())}`,
+        kind: 'approval_only',
+        finState: 'under_review',
+        receivedAt: new Date(),
+        ...extra,
+      });
+    const medium = await fin('prc_request', { priority: 'medium' });
+    const low = await fin('prc_request', { priority: 'low' });
+    const urgent = await fin('prc_request', { priority: 'urgent' });
+    const otherMedium = await fin('fin_request', { priority: 'medium' });
+    const finSales = await fin('sales_request', { state: 'closed', stateAr: '' });
+    // Settlements HR sent to Finance before the settlement kept its own copy of the account to pay (ERP-005).
+    const employeeId = oid();
+    await Employee.collection.insertOne({
+      _id: employeeId,
+      fullNameAr: 'موظف سابق',
+      bank: { bankName: 'الراجحي', ibanEnc: 'x', ibanLast4: '7519' },
+    });
+    const eos = async (number: string, settlement: Record<string, unknown>) =>
+      (
+        await Offboarding.collection.insertOne({
+          number,
+          employeeId,
+          state: 'approved',
+          deletedAt: null,
+          settlement,
+        })
+      ).insertedId;
+    const eosAtFinance = await eos('EOS-2026-90001', { state: 'at_finance', netHalalas: 100 });
+    const eosPaid = await eos('EOS-2026-90002', { state: 'paid', netHalalas: 100 });
+    const eosComputed = await eos('EOS-2026-90003', { state: 'computed', netHalalas: 100 });
+    const eosCopied = await eos('EOS-2026-90004', {
+      state: 'at_finance',
+      netHalalas: 100,
+      bankName: 'الأهلي',
+      bankLast4: '1111',
+    });
+    return {
+      sr,
+      opsSales,
+      opsOther,
+      medium,
+      low,
+      urgent,
+      otherMedium,
+      finSales,
+      eosAtFinance,
+      eosPaid,
+      eosComputed,
+      eosCopied,
+    };
+  }
+
+  it('an old `closed` request fails to save before the repair and saves after it; Finance and Operations copies follow', async () => {
+    const r = await oldRows();
+    const before = (await SalesRequest.findById(r.sr._id))!;
+    before.title = 'edited before the repair';
+    await expect(before.save()).rejects.toThrow(/state/);
+
+    const first = await applyBaseline();
+    expect(first.repaired).toEqual({
+      salesStates: 1,
+      opsMirrorStates: 1,
+      settlementBanks: 2,
+      financeMirrorStates: 1,
+      financePriorities: 2,
+    });
+
+    const after = (await SalesRequest.findById(r.sr._id))!;
+    expect(after.state).toBe('closed_success');
+    after.title = 'edited after the repair';
+    await expect(after.save()).resolves.toBeTruthy();
+
+    const ops = await OpsJob.findById(r.opsSales._id).lean();
+    expect(ops).toMatchObject({ state: 'closed_success', stateAr: SALES_REQUEST_STATE_AR.closed_success });
+    // Another source's `closed` is its own state, not a retired sales state: untouched.
+    expect((await OpsJob.findById(r.opsOther._id).lean())!.state).toBe('closed');
+    const pri = async (id: unknown) => (await FinCase.findById(id).lean())!.priority;
+    expect([await pri(r.medium._id), await pri(r.low._id), await pri(r.urgent._id)]).toEqual([
+      'normal',
+      'normal',
+      'urgent',
+    ]);
+    // Only Procurement's codes are mapped; a department request's own value is Finance's and stays.
+    expect(await pri(r.otherMedium._id)).toBe('medium');
+    expect(await FinCase.findById(r.finSales._id).lean()).toMatchObject({
+      state: 'closed_success',
+      stateAr: SALES_REQUEST_STATE_AR.closed_success,
+    });
+
+    // A settlement at Finance or paid gets the account from the file; one HR has not sent, or one already copied, keeps its own.
+    const bankOf = async (id: unknown) => (await Offboarding.findById(id).lean())!.settlement;
+    expect(await bankOf(r.eosAtFinance)).toMatchObject({ bankName: 'الراجحي', bankLast4: '7519' });
+    expect(await bankOf(r.eosPaid)).toMatchObject({ bankName: 'الراجحي', bankLast4: '7519' });
+    expect((await bankOf(r.eosComputed))!.bankLast4).toBeUndefined();
+    expect(await bankOf(r.eosCopied)).toMatchObject({ bankName: 'الأهلي', bankLast4: '1111' });
+
+    // Each repaired row has one system audit entry naming the finding.
+    const repairs = ['ERP-005', 'ERP-011', 'ERP-012'];
+    const audits = await AuditLog.find({ 'meta.repair': { $in: repairs } }).lean();
+    expect(audits).toHaveLength(7);
+    for (const a of audits) expect(a).toMatchObject({ system: true, action: 'update' });
+
+    // Idempotent: the next deploy's baseline finds nothing and writes nothing.
+    const second = await applyBaseline();
+    expect(second.repaired).toEqual({
+      salesStates: 0,
+      opsMirrorStates: 0,
+      settlementBanks: 0,
+      financeMirrorStates: 0,
+      financePriorities: 0,
+    });
+    expect(await AuditLog.countDocuments({ 'meta.repair': { $in: repairs } })).toBe(7);
   });
 });
 
