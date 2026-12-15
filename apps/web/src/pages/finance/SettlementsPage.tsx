@@ -22,7 +22,7 @@ export function SettlementsPage() {
   const [ref, setRef] = useState('');
   const [proof, setProof] = useState('');
   const [note, setNote] = useState('');
-  const q = useQuery({ queryKey: ['finance', 'settlements', all], queryFn: () => get<{ items: (OffboardingRow & { employee?: { fullNameAr: string; employeeNumber: string; bank?: { bankName?: string; ibanLast4?: string } } })[] }>(`/finance/settlements${all ? '?all=true' : ''}`) });
+  const q = useQuery({ queryKey: ['finance', 'settlements', all], queryFn: () => get<{ items: (OffboardingRow & { employee?: { fullNameAr: string; employeeNumber: string } })[] }>(`/finance/settlements${all ? '?all=true' : ''}`) });
   const pay = useMutation({
     mutationFn: () => post(`/finance/settlements/${target!._id}/pay`, { action: 'record_payment', paidAt, paymentRef: ref || undefined, proofAttachmentId: proof || undefined, note: note || undefined }),
     onSuccess: () => {
@@ -57,7 +57,7 @@ export function SettlementsPage() {
                 <Td className="tabular text-xs">{formatDate(o.lastWorkingDay)}</Td>
                 <Td className="tabular text-xs">{o.settlement?.dueAt ? formatDate(o.settlement.dueAt) : '—'}</Td>
                 <Td className="tabular font-semibold">{riyals(o.settlement?.netHalalas)}</Td>
-                <Td className="text-xs">{o.employee?.bank?.bankName ? `${o.employee.bank.bankName} ••••${o.employee.bank.ibanLast4 ?? ''}` : '—'}</Td>
+                <Td className="text-xs">{o.settlement?.bankLast4 ? `${o.settlement.bankName ?? ''} ••••${o.settlement.bankLast4}` : '—'}</Td>
                 <Td>{o.settlement && <Badge tone={settlementTone[o.settlement.state]}>{t(`offboarding.settlementStates.${o.settlement.state}`)}</Badge>}</Td>
                 <Td>{o.settlement?.state === 'at_finance' && <Button onClick={() => setTarget(o)}>{t('offboarding.finance.pay')}</Button>}</Td>
               </tr>

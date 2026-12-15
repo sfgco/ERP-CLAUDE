@@ -6,18 +6,34 @@ const HIDE_SENSITIVE = {
   view: false,
   edit: false,
 };
-/** HR sees and edits every sensitive employee field (HR §6). */
+/**
+ * Parts of the employee file every viewer otherwise sees in masked or plain form: the identity (type, expiry, masked
+ * number), the bank's name and masked IBAN, and the export's identity columns. Named so a role can hide them outright.
+ */
+const EMPLOYEE_FILE_MASKED_PARTS = [
+  'identity',
+  'identityType',
+  'identityExpiry',
+  'bank.bankName',
+  'bank.ibanMasked',
+];
+/** HR sees and edits every sensitive employee field (HR §6), and the masked parts too, whatever other role it holds. */
 const HR_SENSITIVE = {
   resource: 'hr.employees',
-  fields: [...EMPLOYEE_SENSITIVE_FIELDS],
+  fields: [...EMPLOYEE_SENSITIVE_FIELDS, ...EMPLOYEE_FILE_MASKED_PARTS],
   view: true,
   edit: true,
 };
-/** Finance sees pay and bank data only (FIN §12, DECISIONS §7); identity, religion and birth date stay hidden. */
-const FINANCE_SENSITIVE = {
+/**
+ * Finance reads no identity, salary, allowances or bank account from the employee file (owner, 2026-12-15 —
+ * DECISIONS §41.2, ERP-005). Its flows read what they need from their own records: the payslip and the settlement
+ * (bank name and last four digits, pay lines), the advance request, and the custody and claim payee (name, number,
+ * department).
+ */
+const FINANCE_EMPLOYEE_FILE = {
   resource: 'hr.employees',
-  fields: ['basicSalaryHalalas', 'allowances', 'bank'],
-  view: true,
+  fields: [...EMPLOYEE_SENSITIVE_FIELDS, ...EMPLOYEE_FILE_MASKED_PARTS],
+  view: false,
   edit: false,
 };
 
@@ -251,7 +267,7 @@ export const CORE_ROLES: RoleDefinition[] = [
       { resource: 'hr.profile_changes', actions: ['view', 'approve'], scope: 'all' },
       { resource: 'hr.requests', actions: ['view'], scope: 'all' },
     ],
-    fieldRules: [FINANCE_SENSITIVE],
+    fieldRules: [FINANCE_EMPLOYEE_FILE],
   },
   {
     code: 'finance_manager',
@@ -268,7 +284,7 @@ export const CORE_ROLES: RoleDefinition[] = [
       { resource: 'hr.profile_changes', actions: ['view', 'approve'], scope: 'all' },
       { resource: 'hr.requests', actions: ['view', 'approve'], scope: 'all' },
     ],
-    fieldRules: [FINANCE_SENSITIVE],
+    fieldRules: [FINANCE_EMPLOYEE_FILE],
   },
   {
     code: 'executive',

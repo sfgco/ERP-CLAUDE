@@ -639,11 +639,13 @@ export async function approveSettlement(o: OffboardingDoc, user: UserDoc, actor:
   if (!roleCodes(user).includes(policy.settlementApproverRole)) throw forbidden('اعتماد المخالصة من صلاحية مدير الموارد البشرية');
   if (o.settlement.computedBy && String(o.settlement.computedBy) === String(user._id)) throw forbidden('لا يعتمد من حسب المخالصة اعتمادها (فصل المهام)');
   if (o.settlement.flags?.includes('return_ticket_amount_needed')) throw badRequest('أدخل قيمة تذكرة العودة قبل الاعتماد (المادة 40)');
-  const employee = await Employee.findById(o.employeeId).select('fullNameAr userId').lean();
+  const employee = await Employee.findById(o.employeeId).select('fullNameAr userId bank.bankName bank.ibanLast4').lean();
   const now = new Date();
   const settlement = o.settlement!;
   await withTransaction(async (session) => {
-    const r = await Offboarding.updateOne({ _id: o._id, 'settlement.state': 'computed' }, { $set: { 'settlement.state': 'at_finance', 'settlement.approvedBy': user._id, 'settlement.approvedAt': now, 'settlement.sentToFinanceAt': now, 'steps.settlement.done': true, 'steps.settlement.at': now, 'steps.settlement.by': user._id } }, { session });
+    // Finance pays from the settlement and never reads the employee file's bank (DECISIONS §41.2, ERP-005).
+    const payTo = employee?.bank?.ibanLast4 ? { 'settlement.bankName': employee.bank.bankName, 'settlement.bankLast4': employee.bank.ibanLast4 } : {};
+    const r = await Offboarding.updateOne({ _id: o._id, 'settlement.state': 'computed' }, { $set: { 'settlement.state': 'at_finance', 'settlement.approvedBy': user._id, 'settlement.approvedAt': now, 'settlement.sentToFinanceAt': now, ...payTo, 'steps.settlement.done': true, 'steps.settlement.at': now, 'steps.settlement.by': user._id } }, { session });
     if (!r.modifiedCount) throw conflict('تغيّرت حالة المخالصة');
     // The adjustments and schedules the settlement took are closed so a later run never deducts them again.
     const adjIds = (settlement.lines ?? []).filter((l) => l.sourceType === 'payroll_adjustment').map((l) => l.sourceId);

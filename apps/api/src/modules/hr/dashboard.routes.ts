@@ -7,7 +7,7 @@ import type { AuthedRequest } from '../../core/http/context';
 import { badRequest, forbidden } from '../../core/http/errors';
 import { requireAuth } from '../../core/auth/middleware';
 import { authorize } from '../../core/rbac/authorize';
-import { effectivePermission } from '../../core/rbac/service';
+import { effectivePermission, fieldRestrictions } from '../../core/rbac/service';
 import { Task } from '../../core/tasks/model';
 import { CalendarEvent } from '../../core/calendar/model';
 import { DocumentRecord } from '../../core/documents/model';
@@ -17,7 +17,7 @@ import { teamTicketsFilter } from '../tickets/service';
 import { Contract, Employee, EmployeeEvent } from './model';
 import { HrRequest } from './requests.model';
 import { PENDING_STATES } from './requests.routes';
-import { EXPIRING_KINDS, expiringRows, type ExpiringKind } from './expiring';
+import { EXPIRING_KINDS, expiringRows, visibleExpiringKinds, type ExpiringKind } from './expiring';
 import { EmployeeReport } from './reports.model';
 import { AttendanceDay } from './attendance.model';
 import { Appraisal, AppraisalCycle, Goal } from './performance.model';
@@ -127,6 +127,9 @@ dashboardRouter.get(
       to: typeof req.query.to === 'string' && isCalendarDay(req.query.to) ? req.query.to : today,
     };
     const createdIn = riyadhDayRange(period.from, period.to)!;
+    // A viewer whose field rules hide the identity (Finance — ERP-005) gets no identity card or count.
+    const { hidden } = await fieldRestrictions(req.auth.user.roles as RoleAssignment[], 'hr.employees');
+    const identityHidden = hidden.has('identity');
     const employees = await Employee.find({ deletedAt: null, ...ON_STAFF })
       .select('departmentId branchId nationality employmentType status secondment identity.expiryDate')
       .lean();
@@ -236,12 +239,12 @@ dashboardRouter.get(
       },
       expiring: {
         contracts: buckets(liveContracts.map((c) => c.endDate)),
-        identities: buckets(employees.map((e) => e.identity?.expiryDate)),
+        identities: identityHidden ? undefined : buckets(employees.map((e) => e.identity?.expiryDate)),
         documents: buckets(liveDocuments.map((x) => x.expiryDate)),
         // «المستندات التي تحتاج إلى تحديث» [HR §5 ثالثاً]: already past their expiry (documents and identities).
         needsUpdate:
           liveDocuments.filter((x) => x.expiryDate && x.expiryDate < now).length +
-          employees.filter((e) => e.identity?.expiryDate && e.identity.expiryDate < now).length,
+          (identityHidden ? 0 : employees.filter((e) => e.identity?.expiryDate && e.identity.expiryDate < now).length),
       },
       // «الطلبات الجديدة، المعلقة، المعتمدة، المرفوضة، التي تحتاج إلى استكمال» [HR §5 رابعاً]: new / approved / rejected
       // are counted in the period, pending and needs-completion are the live backlog whatever the submission date.
@@ -302,17 +305,19 @@ dashboardRouter.get(
   authorize('hr.employees', 'view'),
   asyncHandler(async (req: AuthedRequest, res) => {
     if (req.authz!.scope !== 'all') throw forbidden('لوحة الموارد البشرية لمن يرى كل الموظفين');
+    const { hidden } = await fieldRestrictions(req.auth.user.roles as RoleAssignment[], 'hr.employees');
     // `expired` = «المستندات التي تحتاج إلى تحديث» [HR §5 ثالثاً]: identities and documents already past their expiry.
     if (req.query.kind === 'expired') {
       const now = new Date();
-      const rows = (await expiringRows(['identities', 'documents'], 0, {}, now)).filter((r) => r.expiryDate < now);
+      const kinds = visibleExpiringKinds(['identities', 'documents'], hidden);
+      const rows = (await expiringRows(kinds, 0, {}, now)).filter((r) => r.expiryDate < now);
       res.json({ kind: 'expired', within: 0, items: rows, total: rows.length });
       return;
     }
     const kind = String(req.query.kind ?? 'contracts') as ExpiringKind;
     if (!EXPIRING_KINDS.includes(kind)) throw badRequest('نوع غير معروف');
     const within = Math.min(Math.max(Number(req.query.within ?? 90) || 90, 1), 365);
-    const rows = await expiringRows([kind], within, {});
+    const rows = await expiringRows(visibleExpiringKinds([kind], hidden), within, {});
     res.json({ kind, within, items: rows, total: rows.length });
   }),
 );

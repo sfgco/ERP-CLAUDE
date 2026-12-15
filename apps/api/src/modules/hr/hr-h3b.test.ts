@@ -895,7 +895,11 @@ describe('H3b §3.10 — end of service: reasons, gates, notice, resignation, se
     expect(await notifCount('offboarding.settlement_approved')).toBeGreaterThanOrEqual(1);
     // Finance: the staff records the payment; HR cannot; the employee is told.
     expect((await api(hro).post(`/finance/settlements/${r.body._id}/pay`, { action: 'record_payment', paidAt: today(), paymentRef: 'TRF-1' })).status).toBe(403);
-    expect((await api(fs).get('/finance/settlements')).body.items).toHaveLength(1);
+    const atFinance = (await api(fs).get('/finance/settlements')).body.items;
+    expect(atFinance).toHaveLength(1);
+    // ERP-005 (DECISIONS §41.2): the account to pay is the settlement's copy, taken at approval; the file's bank is not read.
+    expect(atFinance[0].settlement).toMatchObject({ bankName: 'الراجحي', bankLast4: '7519' });
+    expect(atFinance[0].employee.bank).toBeUndefined();
     const paid = await api(fm).post(`/finance/settlements/${r.body._id}/pay`, { action: 'record_payment', paidAt: today(), paymentRef: 'TRF-1', proofAttachmentId: await upload(fm, 'transfer.pdf') });
     expect(paid.status, JSON.stringify(paid.body)).toBe(200);
     expect(paid.body.settlement.state).toBe('paid');

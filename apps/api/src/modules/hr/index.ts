@@ -15,7 +15,7 @@ import { EmployeeReport } from './reports.model';
 import { visibilityFilter as reportsVisibility } from './reports.service';
 import { registerExportResource } from '../../core/export/service';
 import { Employee } from './model';
-import { EXPIRING_KINDS, EXPIRING_KIND_AR, expiringRows, type ExpiringKind } from './expiring';
+import { EXPIRING_KINDS, EXPIRING_KIND_AR, expiringRows, visibleExpiringKinds, type ExpiringKind } from './expiring';
 import { employeeScopeFilter, hrUserIds, teamUserIdsOf } from './service';
 import {
   registerRequestHandlers,
@@ -418,7 +418,9 @@ export function registerHrModule(): void {
       const { Department } = await import('../../core/org/model');
       const depts = await Department.find().select('nameAr').lean();
       const dn = new Map(depts.map((x) => [String(x._id), x.nameAr]));
-      const rows = await expiringRows(kinds, within, scope);
+      const { fieldRestrictions } = await import('../../core/rbac/service');
+      const hidden = user ? (await fieldRestrictions(user.roles as RoleAssignment[], 'hr.employees')).hidden : new Set(['identity']);
+      const rows = await expiringRows(visibleExpiringKinds(kinds, hidden), within, scope);
       return rows.slice(0, limit).map((r) => ({
         ...r,
         kindAr: EXPIRING_KIND_AR[r.kind],

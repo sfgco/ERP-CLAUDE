@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 import { WORKFLOW_ACTOR_AR, WORKFLOW_FIELD_AR } from '@eayni/shared';
-import { auth, loginAs, makeDepartment, makeUser, testApp } from '../test/helpers';
+import { activateAccount, auth, loginAs, makeDepartment, makeUser, testApp } from '../test/helpers';
 import { baselineDefinitions } from '../bootstrap';
 import { setSetting } from './settings/service';
 import { SYSTEM_ACTOR } from './http/context';
@@ -280,5 +280,158 @@ describe('QA 2026-12-14 — the audit screen narrows its reading, the log keeps 
     expect((await read(token, '&module=HR')).status).toBe(400);
     const employee = await as('audit-employee@eayni.local', [{ role: 'employee' }]);
     expect((await read(employee, '')).status).toBe(403);
+  });
+});
+
+describe('QA 2026-12-14 — Finance reads no identity, salary, allowances or bank from the employee file [ERP-005]', () => {
+  const api = (token: string) => ({
+    get: (path: string) => request(app()).get(`/api/v1${path}`).set(auth(token)),
+    post: (path: string, body: object) => request(app()).post(`/api/v1${path}`).set(auth(token)).send(body),
+  });
+  // Owner, 2026-12-15 (DECISIONS §41.2): the field rules of finance_staff and finance_manager, enforced by the server.
+  const HIDDEN = ['identity', 'bank', 'basicSalaryHalalas', 'allowances', 'religion', 'birthDate'];
+  const ALLOWED = ['fullNameAr', 'employeeNumber', 'departmentId', 'status', 'workEmail'];
+
+  async function setup() {
+    await setSetting('auth.mfaRequiredRoles', [], SYSTEM_ACTOR);
+    const ops = await makeDepartment('ops', 'التشغيل');
+    const hr = await as('qa5-hr@eayni.local', [{ role: 'employee' }, { role: 'hr_officer' }]);
+    const soon = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+    const created = await api(hr).post('/hr/employees', {
+      firstNameAr: 'عمر',
+      lastNameAr: 'الدوسري',
+      gender: 'male',
+      nationality: 'سعودي',
+      religion: 'مسلم',
+      birthDate: '1990-05-01',
+      workEmail: 'qa5-emp@eayni.local',
+      identity: { type: 'national_id', number: '1030000001', expiryDate: soon },
+      hireDate: '2024-01-10',
+      departmentId: String(ops._id),
+      basicSalaryHalalas: 900_000,
+      allowances: [{ type: 'سكن', amountHalalas: 200_000 }],
+      bank: { bankName: 'الراجحي', iban: 'SA0380000000608010167519' },
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    await activateAccount('qa5-emp@eayni.local', created.body.temporaryPassword);
+    return {
+      employeeId: created.body._id as string,
+      hr,
+      finance: {
+        finance_staff: await as('qa5-fs@eayni.local', [{ role: 'employee' }, { role: 'finance_staff' }]),
+        finance_manager: await as('qa5-fm@eayni.local', [{ role: 'employee' }, { role: 'finance_manager' }]),
+      },
+      hrAndFinance: await as('qa5-hrfs@eayni.local', [
+        { role: 'employee' },
+        { role: 'hr_officer' },
+        { role: 'finance_staff' },
+      ]),
+      deptMgr: await as('qa5-dm@eayni.local', [
+        { role: 'employee' },
+        { role: 'department_manager', departmentId: String(ops._id) },
+      ]),
+    };
+  }
+
+  it('the employee file shows Finance the directory fields only; HR, HR with Finance, and the department manager are unchanged', async () => {
+    const { employeeId, hr, finance, hrAndFinance, deptMgr } = await setup();
+    for (const [role, token] of Object.entries(finance)) {
+      const res = await api(token).get(`/hr/employees/${employeeId}`);
+      expect(res.status, role).toBe(200);
+      for (const k of ALLOWED) expect(res.body[k], `${role} ${k}`).toBeDefined();
+      for (const k of HIDDEN) expect(res.body[k], `${role} ${k}`).toBeUndefined();
+      // Nothing masked is left either: no bank name, masked IBAN, identity type or masked number.
+      const body = JSON.stringify(res.body);
+      for (const s of ['الراجحي', '••••', 'national_id']) expect(body, `${role} ${s}`).not.toContain(s);
+      // The job history follows the same rules.
+      const hist = await api(token).get(`/hr/employees/${employeeId}/history`);
+      expect(hist.status, role).toBe(200);
+      for (const e of hist.body.items)
+        for (const side of [e.from, e.to])
+          for (const k of HIDDEN) expect(side?.[k], `${role} history ${k}`).toBeUndefined();
+    }
+    // A role that reveals a field wins over Finance's rule: HR with Finance sees what HR sees.
+    for (const token of [hr, hrAndFinance]) {
+      const res = await api(token).get(`/hr/employees/${employeeId}`);
+      expect(res.body.identity).toMatchObject({ type: 'national_id', number: '1030000001' });
+      expect(res.body.bank).toMatchObject({ bankName: 'الراجحي', iban: 'SA0380000000608010167519' });
+      expect(res.body.basicSalaryHalalas).toBe(900_000);
+      expect(res.body.allowances).toHaveLength(1);
+    }
+    // The department manager keeps the masked identity and bank, and no pay (go-live review E1).
+    const dm = await api(deptMgr).get(`/hr/employees/${employeeId}`);
+    expect(dm.body.identity).toMatchObject({ type: 'national_id', numberMasked: '••••••0001' });
+    expect(dm.body.identity.number).toBeUndefined();
+    expect(dm.body.bank).toEqual({ bankName: 'الراجحي', ibanMasked: 'SA••••••••••••••••••7519' });
+    expect(dm.body.basicSalaryHalalas).toBeUndefined();
+  });
+
+  it('the employees export offers Finance no identity, salary, religion or birth date column, and refuses one asked for', async () => {
+    const { finance } = await setup();
+    const resources = async (token: string) =>
+      (await api(token).get('/export/resources')).body.items as {
+        resource: string;
+        fields: { key: string }[];
+      }[];
+    // finance_staff has no export right on employees; finance_manager has, without the hidden columns.
+    expect((await resources(finance.finance_staff)).find((r) => r.resource === 'employees')).toBeUndefined();
+    const keys = (await resources(finance.finance_manager))
+      .find((r) => r.resource === 'employees')!
+      .fields.map((f) => f.key);
+    expect(keys).toEqual(
+      expect.arrayContaining(['employeeNumber', 'fullNameAr', 'departmentName', 'status']),
+    );
+    for (const k of [
+      'identityType',
+      'identityExpiry',
+      'identity.number',
+      'basicSalaryHalalas',
+      'birthDate',
+      'religion',
+    ])
+      expect(keys, k).not.toContain(k);
+    for (const k of ['identityType', 'basicSalaryHalalas']) {
+      const refused = await api(finance.finance_manager).post('/export', {
+        resource: 'employees',
+        fields: ['fullNameAr', k],
+      });
+      expect(refused.status, k).toBe(400);
+    }
+    const ok = await api(finance.finance_manager).post('/export', {
+      resource: 'employees',
+      fields: ['employeeNumber', 'fullNameAr'],
+    });
+    expect(ok.status).toBe(200);
+    expect(ok.body.total).toBeGreaterThanOrEqual(1);
+  });
+
+  it('the HR dashboard shows Finance no identity expiry, in its card, its list or its export; HR still sees them', async () => {
+    const { hr, finance } = await setup();
+    const hrDash = await api(hr).get('/hr/dashboard/hr');
+    expect(hrDash.body.expiring.identities.d30).toBeGreaterThanOrEqual(1);
+    expect(
+      (await api(hr).get('/hr/dashboard/expiring?kind=identities')).body.items.length,
+    ).toBeGreaterThanOrEqual(1);
+    for (const [role, token] of Object.entries(finance)) {
+      const dash = await api(token).get('/hr/dashboard/hr');
+      expect(dash.status, role).toBe(200);
+      expect(dash.body.expiring.identities, role).toBeUndefined();
+      expect(dash.body.expiring.contracts, role).toBeDefined();
+      const list = await api(token).get('/hr/dashboard/expiring?kind=identities');
+      expect(list.status, role).toBe(200);
+      expect(list.body.items, role).toEqual([]);
+      const expired = await api(token).get('/hr/dashboard/expiring?kind=expired');
+      expect(
+        expired.body.items.filter((r: { kind: string }) => r.kind === 'identities'),
+        role,
+      ).toEqual([]);
+    }
+    const rows = await api(finance.finance_manager).post('/export', {
+      resource: 'hr.documents_expiring',
+      fields: ['kindAr', 'fullNameAr'],
+      filters: { kind: 'identities' },
+    });
+    expect(rows.status).toBe(200);
+    expect(rows.body.total).toBe(0);
   });
 });

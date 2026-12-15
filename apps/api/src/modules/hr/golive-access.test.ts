@@ -75,7 +75,7 @@ async function setup() {
 }
 
 describe('go-live review E — access control', () => {
-  it('E1: sensitive fields are default-deny — team lead and department manager never see them, HR sees all, Finance sees pay and bank only', async () => {
+  it('E1: sensitive fields are default-deny — team lead and department manager never see them, HR sees all, Finance none (ERP-005)', async () => {
     const { hr, fin, exec, deptMgr, lead, emp } = await setup();
     await request(app())
       .post(`/api/v1/hr/employees/${emp.employeeId}/promote`)
@@ -105,11 +105,11 @@ describe('go-live review E — access control', () => {
     expect(forHr.body.identity.number).toMatch(/^10/);
     expect(forHr.body.bank.iban).toBe('SA0380000000608010167519');
     expect(forHr.body.basicSalaryHalalas).toBe(900_000);
+    // Owner, 2026-12-15 (DECISIONS §41.2, ERP-005): Finance reads no identity, salary, allowances or bank from the file.
     const forFin = await request(app()).get(`/api/v1/hr/employees/${emp.employeeId}`).set(auth(fin));
-    expect(forFin.body.bank.iban).toBe('SA0380000000608010167519');
-    expect(forFin.body.basicSalaryHalalas).toBe(900_000);
-    expect(forFin.body.identity.number).toBeUndefined();
-    expect(forFin.body.religion).toBeUndefined();
+    expect(forFin.status).toBe(200);
+    for (const k of ['identity', 'bank', 'basicSalaryHalalas', 'allowances', 'religion', 'birthDate'])
+      expect(forFin.body[k], k).toBeUndefined();
     // History: pay inside promotion events follows the same rule.
     const hist = await request(app())
       .get(`/api/v1/hr/employees/${emp.employeeId}/history`)
