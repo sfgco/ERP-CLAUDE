@@ -24,6 +24,8 @@ import { withTransaction } from '../../db';
 import { riyadhDayEndOf, riyadhDayRange, riyadhDayStartOf } from '../../core/dates/businessDays';
 import {
   canAccessCustomer,
+  andAlso,
+  asId,
   customerLabels,
   permissionOn,
   salesDepartmentId,
@@ -375,8 +377,10 @@ export function quoteListFilter(
   query: Partial<ListQuotesQuery>,
 ): FilterQuery<unknown> {
   const filter: FilterQuery<unknown> = { deletedAt: null, ...scopeFilter(req, eff) };
-  for (const k of ['state', 'customerId', 'opportunityId', 'requestId', 'ownerUserId'] as const)
+  for (const k of ['state', 'customerId', 'opportunityId', 'requestId'] as const)
     if (query[k]) filter[k] = query[k];
+  // Beside the scope, never over it: the scope of a representative is this same key [SAL §15].
+  if (query.ownerUserId) andAlso(filter, { ownerUserId: asId(query.ownerUserId) });
   const sent = riyadhDayRange(query.sentFrom, query.sentTo);
   if (sent) filter.sentAt = sent;
   if (query.latest) filter.supersededById = null;
