@@ -13,7 +13,9 @@ const webSrc = fileURLToPath(new URL('..', import.meta.url));
 const repo = join(webSrc, '..', '..', '..');
 const read = (p: string) => readFileSync(join(repo, p), 'utf8');
 const router = read('apps/web/src/router.tsx');
-const nav = read('apps/web/src/shared/layout/AppShell.tsx');
+// The menu's one config (DECISIONS §40, EP1): the seven sections, their tabs, the bottom bar and the department groups.
+const nav = read('apps/web/src/shared/layout/portalNav.ts');
+const home = read('apps/web/src/pages/DashboardPage.tsx');
 const app = read('apps/api/src/app.ts');
 const bootstrap = read('apps/api/src/bootstrap.ts');
 
@@ -142,15 +144,16 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
   },
   {
     code: 'portal',
-    routes: ['/', '/me/profile', '/me/requests', '/me/attendance', '/me/payslips', '/me/performance', '/me/training', '/me/tickets', '/tickets', '/news', '/tasks', '/tasks/board', '/calendar', '/notifications'],
-    nav: ['/', '/me/profile', '/me/requests', '/me/attendance', '/me/payslips', '/me/tickets', '/tasks', '/calendar', '/news', '/notifications'],
+    // EP1 (DECISIONS §40): the seven sections and their tabs; the old addresses stay as routes that lead to their tab.
+    routes: ['/', '/me/profile', '/me/profile/data', '/me/profile/finance', '/me/profile/requests', '/me/profile/attendance', '/me/profile/performance', '/me/profile/security', '/me/requests', '/me/attendance', '/me/payslips', '/me/performance', '/me/training', '/me/tickets', '/me/security', '/me/offboarding', '/me/reports', '/tickets', '/news', '/tasks', '/tasks/board', '/manager', '/manager/dashboard', '/manager/requests', '/manager/team', '/manager/attendance', '/manager/appraisals', '/calendar', '/calendar/shared', '/discussions', '/notifications'],
+    nav: ['/', '/me/profile', '/me/profile/data', '/me/profile/finance', '/me/profile/requests', '/me/profile/attendance', '/me/profile/performance', '/me/profile/security', '/tasks', '/tasks/board', '/manager', '/manager/dashboard', '/manager/requests', '/manager/team', '/manager/attendance', '/manager/appraisals', '/calendar', '/calendar/shared', '/discussions', '/notifications'],
     apiMounts: ['/tickets', '/news', '/tasks', '/calendar', '/notifications'],
     modules: ['registerTicketsModule', 'registerNewsModule'],
   },
 ];
 
 const routePaths = new Set([...router.matchAll(/path:\s*'([^']+)'/g)].map((m) => m[1]));
-const navEntries = [...nav.matchAll(/to:\s*'([^']+)'[^}]*?label:\s*t\('([^']+)'\)/gs)].map((m) => ({ to: m[1], label: m[2] }));
+const navEntries = [...nav.matchAll(/to:\s*'([^']+)'[^}]*?label:\s*'([^']+)'/gs)].map((m) => ({ to: m[1], label: m[2] }));
 const navPaths = new Set(navEntries.map((e) => e.to));
 const mounts = new Set([...app.matchAll(/v1\.use\('([^']+)'/g)].map((m) => m[1]));
 const label = (key: string) => key.split('.').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), ar);
@@ -159,13 +162,35 @@ describe('department smoke — routes, navigation, labels, API mounts and module
   for (const d of DEPARTMENTS) {
     it(`${d.code} is present everywhere`, () => {
       expect(d.routes.filter((r) => !routePaths.has(r)), `${d.code} routes missing from router.tsx`).toEqual([]);
-      expect(d.nav.filter((r) => !navPaths.has(r)), `${d.code} navigation entries missing from AppShell.tsx`).toEqual([]);
+      expect(d.nav.filter((r) => !navPaths.has(r)), `${d.code} navigation entries missing from portalNav.ts`).toEqual([]);
       const unlabeled = navEntries.filter((e) => d.nav.includes(e.to) && typeof label(e.label) !== 'string').map((e) => `${e.to} → ${e.label}`);
       expect(unlabeled, `${d.code} navigation labels missing from the Arabic locale`).toEqual([]);
       expect(d.apiMounts.filter((m) => !mounts.has(m)), `${d.code} API routers not mounted in app.ts`).toEqual([]);
       expect(d.modules.filter((m) => !bootstrap.includes(`${m}(`)), `${d.code} modules not registered in bootstrap.ts`).toEqual([]);
     });
   }
+  it('every address the portal menu listed before EP1 is still reached (DECISIONS §40 «Nothing is deleted»)', () => {
+    // A tab now: the old address leads to it.
+    const moved: Record<string, string> = {
+      '/me/requests': '/me/profile/requests',
+      '/me/attendance': '/me/profile/attendance',
+      '/me/payslips': '/me/profile/finance',
+      '/me/performance': '/me/profile/performance',
+      '/me/training': '/me/profile/performance?list=training',
+      '/me/tickets': '/me/profile/requests?list=tickets',
+      '/me/security': '/me/profile/security',
+    };
+    for (const [from, to] of Object.entries(moved)) expect(router, `${from} → ${to}`).toContain(`{ path: '${from}', element: <MovedTo to="${to}" /> }`);
+    // A section or a tab of the menu.
+    for (const p of ['/', '/me/profile', '/manager/attendance', '/manager/appraisals', '/manager/requests', '/manager/team', '/manager/dashboard', '/tasks', '/tasks/board', '/calendar', '/calendar/shared', '/discussions'])
+      expect(navPaths.has(p), p).toBe(true);
+    // The resignation: its own page and a list of «طلباتي».
+    expect(routePaths.has('/me/offboarding')).toBe(true);
+    expect(read('apps/web/src/pages/me/ProfileTabs.tsx')).toContain('<MyOffboardingPage />');
+    // Home tiles until EP2's cards (Q3, Q6–Q8, Q19); the notifications also keep the bell and the bottom bar.
+    for (const p of ['/me/reports', '/news', '/notifications']) expect(home, p).toContain(`'${p}'`);
+    expect(read('apps/web/src/shared/layout/AppShell.tsx')).toContain('to="/notifications"');
+  });
   it('the departments table of scripts/wt.mjs names every module that exists in the API', () => {
     const wt = read('scripts/wt.mjs');
     for (const m of ['sales', 'hr', 'finance', 'marketing', 'sustainability', 'cs', 'procurement', 'it', 'legal', 'governance', 'bd']) expect(wt).toContain(`apps/api/src/modules/${m}/`);

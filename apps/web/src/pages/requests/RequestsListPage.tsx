@@ -88,7 +88,7 @@ export function RequestsListPage({ view: routeView }: { view: View }) {
             {drill.open && <Badge tone="blue">{t('requests.filterOpen')}</Badge>}
             {drill.pendingWith && <Badge tone="blue">{t('requests.filterPendingWith', { who: t(`requests.pendingWith.${drill.pendingWith}`, drill.pendingWith) })}</Badge>}
             {(drill.minAgeDays || drill.maxAgeDays) && <Badge tone="blue">{t('requests.filterAge', { range: drill.maxAgeDays ? `${drill.minAgeDays ?? 0}–${drill.maxAgeDays}` : `${drill.minAgeDays}+` })}</Badge>}
-            <Link to={routeView === 'queue' ? '/hr/requests' : routeView === 'inbox' ? '/manager/requests' : '/me/requests'} className="text-brand-700 hover:underline">
+            <Link to={routeView === 'queue' ? '/hr/requests' : routeView === 'inbox' ? '/manager/requests' : '/me/profile/requests'} className="text-brand-700 hover:underline">
               {t('requests.clearFilters')}
             </Link>
           </div>

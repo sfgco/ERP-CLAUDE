@@ -152,17 +152,17 @@ export function DashboardPage() {
             : '—',
         )}
         {can('hr.attendance', 'create') &&
-          tile('/me/attendance', Fingerprint, t('dashboard.sections.attendance'), t('dashboard.attendanceHint'))}
-        {can('hr.payslips', 'view') && tile('/me/payslips', Wallet, t('dashboard.sections.payslips'), t('dashboard.payslipsHint'))}
-        {can('hr.goals', 'view') && tile('/me/performance', Award, t('dashboard.sections.performance'), t('dashboard.performanceHint'))}
+          tile('/me/profile/attendance', Fingerprint, t('dashboard.sections.attendance'), t('dashboard.attendanceHint'))}
+        {can('hr.payslips', 'view') && tile('/me/profile/finance', Wallet, t('dashboard.sections.payslips'), t('dashboard.payslipsHint'))}
+        {can('hr.goals', 'view') && tile('/me/profile/performance', Award, t('dashboard.sections.performance'), t('dashboard.performanceHint'))}
         {tile(
-          '/me/requests',
+          '/me/profile/requests',
           Ticket,
           t('dashboard.sections.requests'),
           countBody(myReq, t('dashboard.openRequests')),
         )}
         {tile(
-          '/me/tickets',
+          '/me/profile/requests?list=tickets',
           Ticket,
           t('dashboard.sections.tickets'),
           countBody(myTickets, t('dashboard.openTickets')),

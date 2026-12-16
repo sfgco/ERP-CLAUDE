@@ -118,7 +118,7 @@ export function RequestDetailPage() {
           <>
             <Badge tone={stateTone[r.state] ?? 'slate'}>{t(`requests.states.${r.state}`)}</Badge>
             {r.handoff?.status === 'waiting' && <Badge tone="brand">{t('requests.withFinance')}</Badge>}
-            <Link to="/me/requests" className="text-sm text-brand-700 hover:underline">
+            <Link to="/me/profile/requests" className="text-sm text-brand-700 hover:underline">
               {t('actions.back')}
             </Link>
           </>
