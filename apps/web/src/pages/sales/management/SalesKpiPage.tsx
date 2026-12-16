@@ -2,6 +2,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { SALES_SERVICE_TYPES } from '@eayni/shared';
 import { useAuth } from '@/lib/auth';
+import { usePrefs } from '@/lib/preferences';
 import {
   Alert,
   Badge,
@@ -27,6 +28,7 @@ import { Progress } from './SalesDashboardPage';
 export function SalesKpiPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const { formatDate } = usePrefs();
   const [params, setParams] = useSearchParams();
   const get = (k: string) => params.get(k) ?? '';
   const set = (k: string, v: string) => {
@@ -93,7 +95,9 @@ export function SalesKpiPage() {
       ) : (
         <div className="space-y-5">
           {!d.financeDataAvailable && <Alert kind="info">{t('sales.kpi.noFinanceData')}</Alert>}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div
+            className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${d.kpis.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-5'}`}
+          >
             {d.kpis.map((k) => (
               <div key={k.code} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-1">
@@ -145,7 +149,7 @@ export function SalesKpiPage() {
                   <LinkOr c={b.quotesRejected} className="text-red-700" />
                 </div>
               </div>
-              <Cell label={t('sales.dashboard.revenue')} c={b.revenue} f={(v) => sar(v)} />
+              {b.revenue && <Cell label={t('sales.dashboard.revenue')} c={b.revenue} f={(v) => sar(v)} />}
               <Cell
                 label={t('sales.kpi.unpaid')}
                 c={b.unpaidInvoices}
@@ -154,7 +158,19 @@ export function SalesKpiPage() {
                 }
               />
               <Cell label={t('sales.dashboard.avgCollection')} c={b.avgCollectionDays} f={(v) => days(v)} />
+              {b.openTasks && <Cell label={t('sales.dashboard.openTasks')} c={b.openTasks} />}
+              {b.scheduledMeetings && (
+                <Cell label={t('sales.dashboard.scheduledMeetings')} c={b.scheduledMeetings} />
+              )}
             </div>
+            {d.targetChange && (
+              <p className="mt-3 text-xs text-slate-600">
+                {t(d.targetChange.withdrawn ? 'sales.targets.withdrawn' : 'sales.kpi.targetLastChange')}:{' '}
+                <span className="tabular">{formatDate(d.targetChange.at, { dateStyle: 'medium' })}</span>
+                {d.targetChange.byName ? ` — ${t('sales.targets.by')}: ${d.targetChange.byName}` : ''}
+                {d.targetChange.reason ? ` — ${t('sales.targets.reason')}: ${d.targetChange.reason}` : ''}
+              </p>
+            )}
             {get('serviceType') && (
               <p className="mt-3 text-xs text-slate-500">{t('sales.kpi.serviceFilterNote')}</p>
             )}
@@ -212,6 +228,17 @@ export function SalesKpiPage() {
                   );
                 })}
               </Table>
+            )}
+            {!!d.notesHalalas && (
+              <p className="mt-3 text-xs text-slate-500">
+                {t('sales.kpi.notesNotPlaced')}:{' '}
+                <Link
+                  to={b.achieved.link ?? '/sales/achieved'}
+                  className="tabular text-brand-700 hover:underline"
+                >
+                  <span dir="ltr">{sar(d.notesHalalas)}</span>
+                </Link>
+              </p>
             )}
           </Card>
         </div>

@@ -43,7 +43,9 @@ import {
   invoiceFacts,
   revenueFacts,
   invoiceListFilter,
+  scopeFilter as invoiceScopeFilter,
 } from '../finance/invoices.service';
+import { revenueRows } from '../finance/revenue.service';
 import { spentFacts } from '../finance/share';
 import { Opportunity } from './model';
 import { Quote } from './quotes.model';
@@ -160,7 +162,8 @@ export async function setTarget(req: AuthedRequest, input: SetSalesTargetInput) 
       userIds: [input.userId!],
       type: 'sales.target.changed',
       bodyAr: `${input.period}: ${input.metric === 'quantity' ? `${(input.value / 1000).toLocaleString('ar-SA-u-nu-latn')} طن` : `${(input.value / 100).toLocaleString('ar-SA-u-nu-latn')} ر.س`}${input.reason ? ` — ${input.reason}` : ''}`,
-      link: `/sales/targets?period=${input.period}`,
+      // «مؤشرات الأداء» is where a representative reads his target, with the date and the reason of its last change.
+      link: `/sales/kpi?period=${input.period}`,
     });
   return doc;
 }
@@ -224,52 +227,90 @@ async function currentTargets(periods: string[], q: { departmentIds?: string[]; 
   return { latest, all };
 }
 
-/** Invoice facts of one period in the caller's scope (null when the caller can't read invoices). */
-async function periodFacts(req: AuthedRequest, period: string, serviceType?: string) {
-  const eff = await permissionOn(req, 'finance.invoices', 'view');
-  if (!eff) return null;
+/** Invoice facts of one period in the caller's scope: the lines the kilograms and the material figures are read from. */
+async function periodFacts(req: AuthedRequest, eff: Eff, period: string) {
   const days = periodDays(period);
-  return invoiceFacts(req, eff, { issuedFrom: days.from, issuedTo: days.to, serviceType });
+  return invoiceFacts(req, eff, { issuedFrom: days.from, issuedTo: days.to });
 }
-type Facts = NonNullable<Awaited<ReturnType<typeof periodFacts>>>;
+type Facts = Awaited<ReturnType<typeof periodFacts>>;
 
-/** Achievement of a target from Finance invoice data: revenue before VAT or kilograms, by rep / service / material. */
-function achievedFrom(
-  facts: Facts,
-  t: {
-    scope: string;
-    userId?: unknown;
-    dimension?: string | null;
-    dimensionKey?: string | null;
-    metric?: string | null;
-  },
-): number {
+type TargetCell = {
+  period: string;
+  scope: string;
+  userId?: unknown;
+  dimension?: string | null;
+  dimensionKey?: string | null;
+  metric?: string | null;
+};
+/** A revenue cell — the department or one employee, one service or all — is a figure Finance's revenue function answers. */
+const isRevenueCell = (t: { dimension?: string | null; metric?: string | null }) =>
+  t.dimension !== 'material' && t.metric !== 'quantity';
+
+/**
+ * «المحقق» in riyals, one figure on every page [SAL §11, §11.1, §13; DECISIONS §30 Q4, §42]: Finance's one revenue function —
+ * issued invoices less credit notes plus debit notes, before VAT, by issue date — asked with the cell's month, employee
+ * and service. Sales adds nothing up itself, so «مؤشرات الأداء», «المستهدفات», «مؤشرات الموظفين», the reports and what
+ * Governance reads cannot differ. One call answers each (month, employee, service) once.
+ */
+function revenueReader(req: AuthedRequest, eff: Eff) {
+  const asked = new Map<string, Promise<number>>();
+  return (period: string, cell: { userId?: string; serviceType?: string } = {}): Promise<number> => {
+    const key = `${period}|${cell.userId ?? ''}|${cell.serviceType ?? ''}`;
+    let hit = asked.get(key);
+    if (!hit) {
+      const days = periodDays(period);
+      hit = revenueFacts(req, eff, {
+        issuedFrom: days.from,
+        issuedTo: days.to,
+        ownerUserId: cell.userId,
+        serviceType: cell.serviceType,
+      }).then((r) => r.revenueHalalas);
+      asked.set(key, hit);
+    }
+    return hit;
+  };
+}
+type RevenueReader = ReturnType<typeof revenueReader>;
+
+/**
+ * Kilograms, or the revenue of one material, from invoice lines. Not changed by the one revenue figure: a credit or debit
+ * note is not placed on a material, and whether a returned weight lowers the tons sold is decided nowhere [DECISIONS §42].
+ */
+function linesAchieved(facts: Facts, t: Omit<TargetCell, 'period'>): number {
   let total = 0;
   for (const inv of facts) {
     if (t.scope === 'user' && String(inv.salesOwnerUserId) !== String(t.userId)) continue;
     if (t.dimension === 'service' && inv.serviceType !== t.dimensionKey) continue;
-    if (t.dimension === 'material' || t.metric === 'quantity') {
-      for (const l of inv.lines ?? []) {
-        if (t.dimension === 'material' && String(l.itemId ?? '') !== t.dimensionKey) continue;
-        total += t.metric === 'quantity' ? lineKg(l) : (l.lineTotalHalalas ?? 0);
-      }
-    } else total += inv.subtotalHalalas ?? 0;
+    for (const l of inv.lines ?? []) {
+      if (t.dimension === 'material' && String(l.itemId ?? '') !== t.dimensionKey) continue;
+      total += t.metric === 'quantity' ? lineKg(l) : (l.lineTotalHalalas ?? 0);
+    }
   }
   return total;
 }
 
+/** Achievement of one target cell: riyals from Finance's revenue function, kilograms and material figures from invoice lines. */
+async function cellAchieved(revenue: RevenueReader, facts: () => Promise<Facts>, t: TargetCell): Promise<number> {
+  if (!isRevenueCell(t)) return linesAchieved(await facts(), t);
+  if (t.scope === 'user' && !t.userId) return 0;
+  return revenue(t.period, {
+    userId: t.scope === 'user' ? String(t.userId) : undefined,
+    serviceType: t.dimension === 'service' && t.dimensionKey ? t.dimensionKey : undefined,
+  });
+}
+
 /**
- * The actual of one Sales target cell for a month, computed exactly as «المستهدفات» of Sales computes it (Finance's
- * invoices before VAT, or kilograms, by rep / service / material) — Governance reads the same record and must show the same
- * figure [GOV §1.5; answer a; SAL §11.1]. Read over every Sales invoice: the caller already reads the whole association.
+ * The actual of one Sales target cell for a month, computed exactly as «المستهدفات» of Sales computes it (Finance's revenue
+ * before VAT — invoices less credit notes plus debit notes — or kilograms, by rep / service / material) — Governance reads
+ * the same record and must show the same figure [GOV §1.5; answer a; SAL §11.1; DECISIONS §42]. Read over every Sales
+ * invoice: the caller already reads the whole association.
  */
 export async function salesCellActual(
   req: AuthedRequest,
   cell: { period: string; scope: string; userId?: string; dimension?: string | null; dimensionKey?: string | null; metric?: string | null },
 ): Promise<number> {
-  const days = periodDays(cell.period);
-  const facts = await invoiceFacts(req, { scope: 'all', departmentIds: [] }, { issuedFrom: days.from, issuedTo: days.to });
-  return achievedFrom(facts, cell);
+  const all: Eff = { scope: 'all', departmentIds: [] };
+  return cellAchieved(revenueReader(req, all), () => periodFacts(req, all, cell.period), cell);
 }
 
 export async function listTargets(
@@ -288,13 +329,20 @@ export async function listTargets(
     if (q.userId) filter.userId = q.userId;
   }
   const { latest, all } = await currentTargets(periods, filter);
-  const factsByPeriod = new Map<string, Facts | null>();
-  for (const p of periods) factsByPeriod.set(p, await periodFacts(req, p));
+  // Finance data in the caller's own reach (null when he cannot read invoices): riyals from the one revenue function,
+  // kilograms and material figures from the lines of the month's invoices, read once per month and only when asked.
+  const invEff = await permissionOn(req, 'finance.invoices', 'view');
+  const revenue = invEff ? revenueReader(req, invEff) : null;
+  const factsByPeriod = new Map<string, Promise<Facts>>();
+  const factsOf = (p: string) => {
+    let hit = factsByPeriod.get(p);
+    if (!hit && invEff) factsByPeriod.set(p, (hit = periodFacts(req, invEff, p)));
+    return hit ?? Promise.resolve([] as Facts);
+  };
   const names = await userNames([...all.map((r) => r.userId), ...all.map((r) => r.byUserId)]);
   const items = await Promise.all(
     latest.map(async (t) => {
-      const facts = factsByPeriod.get(t.period) ?? null;
-      const achieved = facts ? achievedFrom(facts, t) : null;
+      const achieved = revenue ? await cellAchieved(revenue, () => factsOf(t.period), t) : null;
       return {
         ...t,
         userName: t.userId ? names.get(String(t.userId)) : undefined,
@@ -303,6 +351,15 @@ export async function listTargets(
             ? ((await PriceItem.findById(t.dimensionKey).select('nameAr').lean())?.nameAr ?? t.dimensionKey)
             : undefined,
         achieved,
+        // A figure in riyals opens the invoices and notes it is made of; kilograms and material figures have no such list.
+        achievedLink:
+          achieved !== null && isRevenueCell(t)
+            ? achievedDocumentsLink({
+                period: t.period,
+                userId: t.scope === 'user' && t.userId ? String(t.userId) : undefined,
+                serviceType: t.dimension === 'service' && t.dimensionKey ? t.dimensionKey : undefined,
+              })
+            : undefined,
         achievementBp: achieved === null ? null : achievementBp(achieved, t.value),
         met: achieved === null ? null : achieved >= t.value,
         history: all
@@ -323,21 +380,27 @@ export async function listTargets(
   };
 }
 
+/** The store's cell of a month's target: an employee's or the department's, whole or of one service. */
+const revenueCell = (
+  period: string,
+  scope: { userId?: string; serviceType?: string },
+  metric: 'revenue' | 'quantity' = 'revenue',
+) =>
+  salesCell({
+    period,
+    scope: scope.userId ? 'user' : 'department',
+    userId: scope.userId,
+    dimension: scope.serviceType ? 'service' : 'none',
+    dimensionKey: scope.serviceType,
+    metric,
+  });
+
 export async function revenueTarget(
   period: string,
   scope: { userId?: string; serviceType?: string },
   metric: 'revenue' | 'quantity' = 'revenue',
 ): Promise<number | null> {
-  return currentModuleValue(
-    salesCell({
-      period,
-      scope: scope.userId ? 'user' : 'department',
-      userId: scope.userId,
-      dimension: scope.serviceType ? 'service' : 'none',
-      dimensionKey: scope.serviceType,
-      metric,
-    }),
-  );
+  return currentModuleValue(revenueCell(period, scope, metric));
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -384,7 +447,17 @@ export interface SalesKpiResult {
     pricePerTonHalalas: number | null;
     marketPerTonHalalas: number | null;
   }[];
+  /** Credit notes (negative) and debit notes of the month, before VAT: inside the revenue, outside every material figure. */
+  notesHalalas: number | null;
   board: Record<string, { value: number | null; link?: string; amountHalalas?: number | null }>;
+  /** The last version of the revenue target the board shows: when it was set or changed, by whom and why [SAL §11.1]. */
+  targetChange: {
+    at: Date;
+    reason: string | null;
+    byName: string | null;
+    version: number;
+    withdrawn: boolean;
+  } | null;
 }
 
 /**
@@ -441,6 +514,10 @@ export async function salesKpis(
         m.amount += l.lineTotalHalalas ?? 0;
         byMaterial.set(k, m);
       }
+  // Credit and debit notes are in the revenue and in no material figure: the difference is said beside the materials,
+  // so the table and the card can be reconciled [DECISIONS §42 «not placed»].
+  const notesHalalas =
+    facts && revenue !== null ? revenue - facts.reduce((a, f) => a + (f.subtotalHalalas ?? 0), 0) : null;
   const totalKg = facts ? [...byMaterial.values()].reduce((a, m) => a + m.kg, 0) : null;
   const tonAmount = [...byMaterial.values()].reduce((a, m) => a + m.amount, 0);
   const pricePerTon = totalKg ? Math.round((tonAmount * 1000) / totalKg) : null;
@@ -509,8 +586,10 @@ export async function salesKpis(
     direction,
     cumulative,
   });
+  // A representative's sales are on the board once, as «المبيعات المحققة» beside his target: no card titled
+  // «إجمالي الإيرادات» is sent to him — the title reads as the department's total [SAL §15; DECISIONS §42 Q35, Q36].
   const kpis: KpiValue[] = [
-    kpiValue(def('sales.revenue', 'halalas', 'higher', true), revenue, revTarget, period, now),
+    ...(ownOnly ? [] : [kpiValue(def('sales.revenue', 'halalas', 'higher', true), revenue, revTarget, period, now)]),
     kpiValue(def('sales.tons_sold', 'kg', 'higher', true), totalKg, qtyTarget, period, now),
     kpiValue(
       def('sales.quote_conversion', 'bp', 'higher'),
@@ -558,12 +637,47 @@ export async function salesKpis(
   const remaining = revTarget !== null && revenue !== null ? Math.max(0, revTarget - revenue) : null;
   const owner = userId ? { ownerUserId: userId } : {};
   const svc = q.serviceType ? { serviceType: q.serviceType } : {};
+  // The figure opens the documents it is made of — invoices, credit notes and debit notes [SAL §13 «الضغط على أي مؤشر»].
+  const achievedLink = achievedDocumentsLink({ period, userId, serviceType: q.serviceType });
+  // One employee's open tasks and scheduled visits and meetings, as the dashboard's employees table counts them: his own
+  // for a representative, a member of Sales for the manager who picked one [SAL §13 رابعاً; DECISIONS §42 Q37].
+  const member =
+    !userId || ownOnly
+      ? userId
+      : (await User.exists({ _id: userId, departmentId: await salesDepartmentId(), deletedAt: null }))
+        ? userId
+        : undefined;
+  const [openTasks, scheduledMeetings] = member
+    ? await Promise.all([
+        Task.countDocuments({ assigneeId: member, status: { $in: OPEN_TASK_STATUSES }, deletedAt: null }),
+        CalendarEvent.countDocuments({
+          deletedAt: null,
+          type: { $in: ['meeting', 'visit'] },
+          status: { $in: ['scheduled', 'rescheduled'] },
+          startAt: { $gte: from, $lt: to },
+          $or: [{ ownerId: member }, { participantIds: member }],
+        }),
+      ])
+    : [null, null];
+  // The last version of the target the board shows — set, changed or withdrawn — with its date and its reason.
+  const targetDoc = await moduleTarget(revenueCell(period, { userId, serviceType: q.serviceType }));
+  const lastVersion = targetDoc
+    ? (await moduleHistories([targetDoc])).get(String(targetDoc._id))?.[0]
+    : undefined;
+  const targetChange: SalesKpiResult['targetChange'] = lastVersion
+    ? {
+        at: lastVersion.at,
+        reason: lastVersion.reason || null,
+        byName:
+          lastVersion.byName ?? (await userNames([lastVersion.byUserId])).get(String(lastVersion.byUserId)) ?? null,
+        version: lastVersion.version,
+        withdrawn: lastVersion.withdrawn,
+      }
+    : null;
   const board: SalesKpiResult['board'] = {
-    monthlyTarget: { value: revTarget, link: listLink('/sales/targets', { period }) },
-    achieved: {
-      value: revenue,
-      link: listLink('/sales/invoices', { issuedFrom: days.from, issuedTo: days.to, ...owner, ...svc }),
-    },
+    // A representative's target is on this page: «المستهدفات» is the manager's list.
+    monthlyTarget: { value: revTarget, ...(ownOnly ? {} : { link: listLink('/sales/targets', { period }) }) },
+    achieved: { value: revenue, link: achievedLink },
     achievementBp: { value: revenue === null ? null : achievementBp(revenue, revTarget) },
     remaining: { value: remaining },
     newCustomers: {
@@ -589,16 +703,19 @@ export async function salesKpis(
       value: rejected,
       link: listLink('/sales/quotes', { ...quoteQuery, state: 'rejected' }),
     },
-    revenue: {
-      value: revenue,
-      link: listLink('/sales/invoices', { issuedFrom: days.from, issuedTo: days.to, ...owner, ...svc }),
-    },
+    ...(ownOnly ? {} : { revenue: { value: revenue, link: achievedLink } }),
     unpaidInvoices: {
       value: unpaid ? unpaid.length : null,
       amountHalalas: unpaid ? unpaid.reduce((a, u) => a + (u.remainingHalalas ?? 0), 0) : null,
       link: listLink('/sales/invoices', { unpaid: true, ...owner, ...svc }),
     },
     avgCollectionDays: { value: avgCollectionDays },
+    ...(member
+      ? {
+          openTasks: { value: openTasks, link: listLink('/sales/tasks', { assigneeId: member }) },
+          scheduledMeetings: { value: scheduledMeetings },
+        }
+      : {}),
   };
   return {
     period,
@@ -606,7 +723,84 @@ export async function salesKpis(
     financeDataAvailable: financeDataAvailable && !!invEff,
     kpis,
     materials,
+    notesHalalas,
     board,
+    targetChange,
+  };
+}
+
+/** The web address of «مستندات المبيعات المحققة» for one month, employee and service. */
+const achievedDocumentsLink = (q: { period: string; userId?: string; serviceType?: string }) =>
+  listLink('/sales/achieved', { period: q.period, userId: q.userId, serviceType: q.serviceType });
+
+/**
+ * «مستندات المبيعات المحققة» [SAL §13 «الضغط على أي مؤشر لعرض التفاصيل»; DECISIONS §30 Q4, §42]: the documents one achieved
+ * figure is made of — Finance's signed revenue rows (an invoice and a debit note count up, a credit note counts down),
+ * before VAT, by issue date — in the caller's own reach on Finance's invoices, for one month, employee and service. The
+ * net is Finance's revenue function itself, so the list under a figure adds up to it. A representative gets his own only.
+ */
+export async function achievedDocuments(req: AuthedRequest, q: SalesKpiQuery, now = new Date()) {
+  const eff = await permissionOn(req, 'sales.kpi', 'view');
+  if (!eff) throw forbidden();
+  const period = q.period ?? riyadhPeriod(now);
+  const days = periodDays(period);
+  const ownOnly = eff.scope === 'own' || eff.scope === 'team';
+  const userId = ownOnly ? String(req.auth.user._id) : q.userId;
+  const [invEff, financeDataAvailable, names] = await Promise.all([
+    permissionOn(req, 'finance.invoices', 'view'),
+    anyInvoices(),
+    userNames(userId ? [userId] : []),
+  ]);
+  const head = {
+    period,
+    userId: userId ?? null,
+    userName: userId ? (names.get(userId) ?? '') : null,
+    serviceType: q.serviceType ?? null,
+    financeDataAvailable: financeDataAvailable && !!invEff,
+  };
+  if (!invEff || !financeDataAvailable) return { ...head, items: [], netHalalas: null };
+  const [rows, net] = await Promise.all([
+    revenueRows(
+      { from: days.from, to: days.to },
+      { scope: revenueDocumentsScope(req, invEff, { ownerUserId: userId, serviceType: q.serviceType }), other: false },
+    ),
+    revenueFacts(req, invEff, { issuedFrom: days.from, issuedTo: days.to, ownerUserId: userId, serviceType: q.serviceType }),
+  ]);
+  return {
+    ...head,
+    items: rows.map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      kindAr: r.kindAr,
+      number: r.number,
+      externalNumber: r.externalNumber,
+      date: r.date,
+      customerName: r.customerName,
+      reference: r.reference,
+      serviceAr: r.serviceAr,
+      /** Before VAT, signed: a credit note is negative. */
+      subtotalHalalas: r.subtotalHalalas,
+      link: `/sales/invoices/${r.id}`,
+    })),
+    netHalalas: net.revenueHalalas,
+  };
+}
+
+/**
+ * The reach of Finance's revenue rows for a Sales reader: the caller's own scope on Finance's invoices, and beside it —
+ * never instead of it — one employee and one service.
+ */
+export function revenueDocumentsScope(
+  req: AuthedRequest,
+  eff: Eff,
+  q: { ownerUserId?: string; serviceType?: string },
+): FilterQuery<unknown> {
+  return {
+    $and: [
+      invoiceScopeFilter(req, eff),
+      ...(q.ownerUserId ? [{ salesOwnerUserId: new Types.ObjectId(q.ownerUserId) }] : []),
+      ...(q.serviceType ? [{ serviceType: q.serviceType }] : []),
+    ],
   };
 }
 
@@ -676,9 +870,13 @@ export async function salesDashboard(req: AuthedRequest, q: { period?: string },
     : null;
 
   const salesGroup = {
-    revenue: kpi.board.revenue,
+    // «إجمالي الإيرادات» is the department's card: a representative's sales are «المبيعات المحققة» beside his target.
+    ...(ownOnly ? {} : { revenue: kpi.board.revenue }),
     achieved: kpi.board.achieved,
-    monthlyTarget: kpi.board.monthlyTarget,
+    // A representative's target opens «مؤشرات الأداء», where its last change and its reason are.
+    monthlyTarget: ownOnly
+      ? { ...kpi.board.monthlyTarget, link: listLink('/sales/kpi', { period }) }
+      : kpi.board.monthlyTarget,
     achievementBp: kpi.board.achievementBp,
     remaining: kpi.board.remaining,
     openDealsValue: {
@@ -784,22 +982,21 @@ export async function salesDashboard(req: AuthedRequest, q: { period?: string },
     avgCollectionDays: kpi.board.avgCollectionDays,
   };
 
-  // Employees [SAL §13 رابعاً]: the manager and the executive see every Sales member; a rep sees his own row.
-  let members: { _id: unknown; displayNameAr?: string | null }[];
-  if (ownOnly) members = [{ _id: req.auth.user._id, displayNameAr: req.auth.user.displayNameAr }];
-  else {
-    const salesDept = await salesDepartmentId();
-    members = await User.find({ departmentId: salesDept, status: 'active', deletedAt: null })
-      .select('displayNameAr')
-      .sort({ displayNameAr: 1 })
-      .lean();
-  }
-  const facts = invEff && financeDataAvailable ? await periodFacts(req, period) : null;
+  // Employees [SAL §13 رابعاً]: the manager and the executive compare every Sales member. A representative gets no
+  // such group: his one row repeated «مؤشرات الأداء», which is where his figures are [DECISIONS §42 Q37].
+  const members = ownOnly
+    ? []
+    : await User.find({ departmentId: await salesDepartmentId(), status: 'active', deletedAt: null })
+        .select('displayNameAr')
+        .sort({ displayNameAr: 1 })
+        .lean();
+  // «المحقق» of each employee is the figure «مؤشرات الأداء» and «المستهدفات» show for him [DECISIONS §30 Q4, §42].
+  const revenueOf = invEff && financeDataAvailable ? revenueReader(req, invEff) : null;
   const employees = await Promise.all(
     members.map(async (m) => {
       const uid = String(m._id);
       const target = await revenueTarget(period, { userId: uid });
-      const achieved = facts ? achievedFrom(facts, { scope: 'user', userId: uid }) : null;
+      const achieved = revenueOf ? await revenueOf(period, { userId: uid }) : null;
       const [openTasks, meetings] = await Promise.all([
         Task.countDocuments({ assigneeId: m._id, status: { $in: OPEN_TASK_STATUSES }, deletedAt: null }),
         CalendarEvent.countDocuments({
@@ -820,6 +1017,7 @@ export async function salesDashboard(req: AuthedRequest, q: { period?: string },
         scheduledMeetings: meetings,
         links: {
           customers: `/sales/customers${qs({ ownerUserId: uid })}`,
+          achieved: achievedDocumentsLink({ period, userId: uid }),
           invoices: `/sales/invoices${qs({ ...issuedWindow, ownerUserId: uid })}`,
           tasks: `/sales/tasks${qs({ assigneeId: uid })}`,
         },
@@ -829,14 +1027,18 @@ export async function salesDashboard(req: AuthedRequest, q: { period?: string },
 
   // Budget [SAL §8.3]: read-only from Finance. «المبالغ المصروفة» is what Finance paid of the department's approved
   // expenses in the period (its expense register — FIN §6; DECISIONS §29 Q19); budgets are not set in Finance yet.
-  // A rep sees his own numbers only: the department's spending is for the manager and the executive.
-  const spent = ownOnly ? null : await spentFacts({ departmentId: await salesDepartmentId(), from: days.from, to: days.to });
-  const budget = {
-    revenueHalalas: kpi.board.revenue.value,
-    spentHalalas: spent ? spent.paidHalalas : null,
-    remainingBudgetHalalas: null as number | null,
-    budgetsAvailable: false,
-  };
+  // The department's revenue and spending are for the manager and the executive [SAL §15 «الاطلاع على الإيرادات
+  // والتقارير»]: nothing of the block is sent to a representative, so no screen has to hide it [DECISIONS §42 Q35].
+  const budget = ownOnly
+    ? undefined
+    : {
+        revenueHalalas: kpi.board.revenue.value,
+        spentHalalas:
+          (await spentFacts({ departmentId: await salesDepartmentId(), from: days.from, to: days.to }))
+            ?.paidHalalas ?? null,
+        remainingBudgetHalalas: null as number | null,
+        budgetsAvailable: false,
+      };
   return {
     period,
     scope: eff.scope,
@@ -844,9 +1046,9 @@ export async function salesDashboard(req: AuthedRequest, q: { period?: string },
     sales: salesGroup,
     customers: customersGroup,
     opportunities: opportunitiesGroup,
-    employees,
+    ...(ownOnly ? {} : { employees }),
     collection: collectionGroup,
-    budget,
+    ...(budget ? { budget } : {}),
     kpis: kpi.kpis,
   };
 }

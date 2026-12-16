@@ -77,6 +77,7 @@ import { FinInvoicePage, FinInvoicesPage, FinInvoicesReadyPage, SalesInvoicesRed
 import { FinAgeingPage, FinCustomerStatementPage, FinOtherReceiptNewPage, FinReceiptNewPage, FinReceiptPage, FinReceiptsPage } from './pages/finance/ReceiptsPages';
 import { FinRevenuePage } from './pages/finance/RevenuePage';
 import { SalesDashboardPage } from './pages/sales/management/SalesDashboardPage';
+import { SalesAchievedPage } from './pages/sales/management/SalesAchievedPage';
 import { SalesKpiPage } from './pages/sales/management/SalesKpiPage';
 import { SalesTargetsPage } from './pages/sales/management/SalesTargetsPage';
 import { SalesLibraryPage } from './pages/sales/management/SalesLibraryPage';
@@ -630,7 +631,11 @@ export const router = createBrowserRouter([
               },
               {
                 element: <RequirePermission resource="sales.kpi" action="view" />,
-                children: [{ path: '/sales/kpi', element: <SalesKpiPage /> }],
+                children: [
+                  { path: '/sales/kpi', element: <SalesKpiPage /> },
+                  // The invoices and notes behind one «المحقق» figure [SAL §13; DECISIONS §42].
+                  { path: '/sales/achieved', element: <SalesAchievedPage /> },
+                ],
               },
               {
                 element: <RequirePermission resource="sales.targets" action="view" />,
