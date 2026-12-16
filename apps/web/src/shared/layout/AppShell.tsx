@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -20,27 +20,43 @@ import {
 import { useNavContext } from './useNavContext';
 
 const GROUPS_KEY = 'eayni.nav.groups';
+type GroupState = Partial<Record<GroupCode, boolean>>;
 
-/** Which department groups the user opened or closed, kept in this browser (DECISIONS §40 Q26). */
-function useGroupState() {
-  const [state, setState] = useState<Partial<Record<GroupCode, boolean>>>(() => {
+const readGroups = (key: string): GroupState => {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? '{}') as GroupState;
+  } catch {
+    return {};
+  }
+};
+
+/**
+ * Which department groups the user opened or closed, kept in this browser for that user (DECISIONS §40 Q26): another
+ * user signing in on the same browser starts with their own department open. Held by the shell, so the desktop column
+ * and the phone drawer show the same state.
+ */
+function useGroupState(userId: string | undefined) {
+  const key = `${GROUPS_KEY}.${userId ?? 'anonymous'}`;
+  const [state, setState] = useState(() => ({ key, groups: readGroups(key) }));
+  const groups = state.key === key ? state.groups : readGroups(key);
+  useEffect(() => {
+    // The first EP1 build kept one state for the whole browser; it is not anyone's choice.
     try {
-      return JSON.parse(localStorage.getItem(GROUPS_KEY) ?? '{}') as Partial<Record<GroupCode, boolean>>;
+      localStorage.removeItem(GROUPS_KEY);
     } catch {
-      return {};
+      /* storage blocked: nothing to clean */
     }
-  });
-  const set = (code: GroupCode, open: boolean) =>
-    setState((s) => {
-      const next = { ...s, [code]: open };
-      try {
-        localStorage.setItem(GROUPS_KEY, JSON.stringify(next));
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
-  return [state, set] as const;
+  }, []);
+  const set = (code: GroupCode, open: boolean) => {
+    const next = { ...groups, [code]: open };
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      /* storage blocked or full: the choice still holds for this visit */
+    }
+    setState({ key, groups: next });
+  };
+  return [groups, set] as const;
 }
 
 const ITEM = 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition';
@@ -54,7 +70,9 @@ const itemTone = (on: boolean) => (on ? 'bg-brand-50 text-brand-800' : 'text-sla
 export function AppShell() {
   const { t } = useTranslation();
   const { calendar, setCalendar } = usePrefs();
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
+  const [groupState, setGroup] = useGroupState(user?.id);
   const unread = useQuery({
     queryKey: ['notifications', 'unread'],
     queryFn: () => get<{ unread: number }>('/notifications?limit=1', { background: true }),
@@ -77,7 +95,7 @@ export function AppShell() {
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
       <aside className="hidden border-e border-slate-200 bg-white lg:block">
-        <Sidebar onNavigate={() => setOpen(false)} />
+        <Sidebar onNavigate={() => setOpen(false)} groupState={groupState} setGroup={setGroup} />
       </aside>
       {open && (
         <div className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden" onClick={() => setOpen(false)}>
@@ -85,7 +103,12 @@ export function AppShell() {
             className="h-full w-72 max-w-[85vw] overflow-y-auto bg-white shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <Sidebar onNavigate={() => setOpen(false)} onClose={() => setOpen(false)} />
+            <Sidebar
+              onNavigate={() => setOpen(false)}
+              onClose={() => setOpen(false)}
+              groupState={groupState}
+              setGroup={setGroup}
+            />
           </aside>
         </div>
       )}
@@ -138,14 +161,23 @@ export function AppShell() {
 }
 
 /** The menu: the seven sections, then the department groups (portalNav.ts). Drawn twice: the desktop column and the phone drawer. */
-function Sidebar({ onNavigate, onClose }: { onNavigate: () => void; onClose?: () => void }) {
+function Sidebar({
+  onNavigate,
+  onClose,
+  groupState,
+  setGroup,
+}: {
+  onNavigate: () => void;
+  onClose?: () => void;
+  groupState: GroupState;
+  setGroup: (code: GroupCode, open: boolean) => void;
+}) {
   const { t } = useTranslation();
   const { user, logout } = useAuth();
   const nav = useNavigate();
   const { pathname } = useLocation();
   const c = useNavContext();
   const id = useId();
-  const [groupState, setGroup] = useGroupState();
   const sections = visibleSections(c);
   const groups = visibleGroups(c);
   // One highlighted place: the longest address that holds the current page, across the sections and the groups.
@@ -200,9 +232,10 @@ function Sidebar({ onNavigate, onClose }: { onNavigate: () => void; onClose?: ()
               onClick={() => setGroup(g.code, !isOpen)}
               aria-expanded={isOpen}
               aria-controls={panel}
-              className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-3 text-start text-xs font-semibold tracking-wide text-slate-500 transition hover:bg-slate-50"
+              className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-3 text-start text-slate-500 transition hover:bg-slate-50"
             >
-              <span>{t(g.label)}</span>
+              {/* The size sits on the text: the global `button { font: inherit }` outranks a button's own text-* classes. */}
+              <span className="text-xs font-semibold tracking-wide">{t(g.label)}</span>
               <ChevronDown
                 className={cx('size-4 shrink-0 transition-transform', isOpen && 'rotate-180')}
                 aria-hidden
@@ -242,8 +275,9 @@ function BottomBar({ onMenu, badge }: { onMenu: () => void; badge: (className: s
     entries.map((e) => e.to),
   );
   // The bar's «مهامي» and «التقويم» also stay lit on their tabs and detail pages.
-  const cell =
-    'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium';
+  const cell = 'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-1';
+  // On the labels, not the cells: the global `button { font: inherit }` outranks the «القائمة» button's own classes.
+  const caption = 'truncate text-[11px] font-medium';
   return (
     <nav
       aria-label={t('nav.bottomBar')}
@@ -263,7 +297,7 @@ function BottomBar({ onMenu, badge }: { onMenu: () => void; badge: (className: s
                   <e.icon className="size-5" aria-hidden />
                   {e.to === '/notifications' && badge('-top-2 -end-3')}
                 </span>
-                <span className="truncate">{t(e.label)}</span>
+                <span className={caption}>{t(e.label)}</span>
               </Link>
             </li>
           );
@@ -271,7 +305,7 @@ function BottomBar({ onMenu, badge }: { onMenu: () => void; badge: (className: s
         <li className="flex flex-1">
           <button type="button" onClick={onMenu} className={cx(cell, 'text-slate-600')}>
             <Menu className="size-5" aria-hidden />
-            <span className="truncate">{t('nav.menu')}</span>
+            <span className={caption}>{t('nav.menu')}</span>
           </button>
         </li>
       </ul>

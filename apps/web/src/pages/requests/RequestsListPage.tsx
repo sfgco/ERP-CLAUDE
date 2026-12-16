@@ -128,7 +128,7 @@ export function RequestsListPage({ view: routeView }: { view: View }) {
             head={[
               '#',
               t('requests.type'),
-              ...(view !== 'mine' ? [t('hr.directory')] : []),
+              ...(view !== 'mine' ? [t('hr.employee')] : []),
               t('common.date'),
               t('requests.dueAt'),
               t('common.status'),

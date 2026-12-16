@@ -351,3 +351,51 @@ describe('the highlighted address', () => {
     expect(activeAddress('/sales', ['/', '/tasks'])).toBeUndefined();
   });
 });
+
+describe("the owner's EP1 walk (2026-12-16)", () => {
+  const webSrc = fileURLToPath(new URL('../..', import.meta.url));
+  const src = (p: string) => readFileSync(join(webSrc, p), 'utf8');
+  const shell = src('shared/layout/AppShell.tsx');
+
+  it('1 — «القائمة» in the bottom bar has the same caption size as the links', () => {
+    // The global `button { font: inherit }` outranks a button's own classes, so the size sits on the caption.
+    expect(shell).toContain("const caption = 'truncate text-[11px] font-medium';");
+    expect(shell).toContain("<span className={caption}>{t('nav.menu')}</span>");
+    expect(shell.match(/<span className=\{caption\}>/g)).toHaveLength(2);
+  });
+
+  it("2 — the groups' open state is kept per user, not for the whole browser (Q26)", () => {
+    expect(shell).toContain('const key = `${GROUPS_KEY}.${userId');
+    expect(shell).toContain('useGroupState(user?.id)');
+    expect(shell).not.toMatch(/localStorage\.(getItem|setItem)\(GROUPS_KEY/);
+  });
+
+  it('3 — the tab bar scrolls sideways only', () => {
+    const bar = src('shared/layout/PortalSection.tsx');
+    expect(bar).toContain('overflow-x-auto overflow-y-hidden');
+    expect(bar).not.toContain('-mb-px');
+  });
+
+  it('4 — «مهامي» has no second switcher beside the tabs', () => {
+    const tasks = src('pages/tasks/TasksPage.tsx');
+    expect(tasks).not.toContain('to="/tasks/board"');
+    expect(tasks).toContain('{wideReader && (');
+  });
+
+  it("5 — the team page carries the section's name", () => {
+    expect((ar as { dash: { manager: { title: string } } }).dash.manager.title).toBe(
+      label('nav.portal.team'),
+    );
+  });
+
+  it('6 — the personal card stacks the photo over the fields on a phone', () => {
+    const profile = src('pages/me/ProfilePage.tsx');
+    expect(profile).toContain('flex flex-col items-start gap-4 sm:flex-row');
+    expect(profile).toContain('grid-cols-[140px_minmax(0,1fr)]');
+  });
+
+  it('7 — the employee column is «الموظف», not the directory', () => {
+    for (const f of ['pages/requests/RequestsListPage.tsx', 'pages/hr/ProfileChangesPage.tsx'])
+      expect(src(f), f).not.toContain("t('hr.directory')");
+  });
+});

@@ -29,21 +29,23 @@ export function PortalSection({ section }: { section: SectionKey }) {
   return (
     <>
       {tabs.length > 1 && (
+        // Sideways only: the baseline is a shadow inside the bar and the open tab's line covers it, so nothing hangs
+        // below the bar to start a vertical scroll.
         <nav
           aria-label={t(s.label)}
-          className="-mx-4 mb-5 overflow-x-auto border-b border-slate-200 px-4 sm:mx-0 sm:px-0"
+          className="-mx-4 mb-5 overflow-x-auto overflow-y-hidden px-4 shadow-[inset_0_-1px_0_var(--color-slate-200)] sm:mx-0 sm:px-0"
         >
           <ul className="flex min-w-max gap-1">
             {tabs.map((tab) => {
               const on = tab.to === active;
               return (
-                <li key={tab.to}>
+                <li key={tab.to} className="flex">
                   <Link
                     ref={on ? activeRef : undefined}
                     to={tab.to}
                     aria-current={on ? 'page' : undefined}
                     className={cx(
-                      '-mb-px inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 text-sm font-medium transition',
+                      'inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 text-sm font-medium transition',
                       on
                         ? 'border-brand-700 text-brand-800'
                         : 'border-transparent text-slate-600 hover:text-slate-900',
