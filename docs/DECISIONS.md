@@ -2,7 +2,7 @@
 
 Answers from the product owner (Saud, IT) that settle what `docs/SPECS.md` leaves open or where two specs disagree. This file **overrides the defaults in `CLAUDE.md`**. Every decision cites the spec sections it settles. Dates are Gregorian.
 
-Last updated: 2026-12-16 (Sales: R10 built, and a list filter beside the caller's scope — §42; the owner's rulings on the reviewer's further replies — §42; 2026-12-15: the reviewer's notes on Sales — §42; the QA findings of 2026-12-14 — §41; the portal's basic menu — §40; before them, 2026-12-14: the cooperative's logo — §39).
+Last updated: 2026-12-16 (Sustainability: the reviewer's notes, ruled by the owner — §43; Sales: R10 built, and a list filter beside the caller's scope — §42; the owner's rulings on the reviewer's further replies — §42; 2026-12-15: the reviewer's notes on Sales — §42; the QA findings of 2026-12-14 — §41; the portal's basic menu — §40; before them, 2026-12-14: the cooperative's logo — §39).
 
 ## 1. Infrastructure and accounts — not decided yet
 - AWS account, hosting region and data-residency requirement, MongoDB Atlas cluster, staging domain, email sending domain and brand assets are **not decided**. *(2026-12-14: the owner gave the logo; the current colors stay — §39.)*
@@ -732,7 +732,7 @@ Everything in the "Open decisions" section of `CLAUDE.md` that is not settled ab
 | Q10 | **Material list** is a Sustainability list edited by the manager, each material optionally linked to a Sales price item. Seeded only with «ملابس» and «ورق». |
 | Q11 | **Grant value**: Sustainability records the awarded amount from the award letter (file required), labelled «حسب خطاب المنحة»; the collected amount comes read-only from Finance later. |
 | Q12 | **Free destruction request**: OPS §2.1 states; no field for serial numbers of the materials; the request keeps its automatic reference `FDR-…`. |
-| Q13 | **Lists the spec does not give — مؤقت حتى اعتماد المالك** (`provisional: true`, editable by the manager): partnership states محتملة / قيد الدراسة / بانتظار الاعتماد / فعالة / متوقفة / منتهية; sector حكومي / قطاع خاص / غير ربحي; review recommendation استمرار / تطوير / إنهاء; grant states فرصة / قيد الإعداد / تم التقديم / مقبولة / مرفوضة; volunteering states مخططة / منشورة / قيد التنفيذ / مكتملة / ملغاة. Partnership kinds start empty. |
+| Q13 | **Lists the spec does not give — مؤقت حتى اعتماد المالك** (`provisional: true`, editable by the manager): partnership states محتملة / قيد الدراسة / بانتظار الاعتماد / فعالة / متوقفة / منتهية; sector حكومي / قطاع خاص / غير ربحي *(2026-12-16: the five sectors of §43, with the old values moved or marked «قيمة سابقة» — §43 Q1–Q3)*; review recommendation استمرار / تطوير / إنهاء; grant states فرصة / قيد الإعداد / تم التقديم / مقبولة / مرفوضة; volunteering states مخططة / منشورة / قيد التنفيذ / مكتملة / ملغاة. Partnership kinds start empty. |
 | Q14 | Volunteering keeps two figures: «عدد المتطوعين» = registered, «العدد الفعلي للمشاركين» = attended; achievement = attended ÷ target. |
 | Q15 | «الخطة التشغيلية والاستراتيجية» = plan files with versions plus KPI targets «حسب الخطة». |
 | Q16 | «عدد المستفيدين من برامج التوعية» = typed per quarter by the manager with its source, plus beneficiaries recorded on volunteering opportunities. |
@@ -1498,7 +1498,7 @@ Three follow-ups the owner asked for on 2026-12-13, after `infra-date-tests` (37
 
 **What is decided:**
 
-- **The menu.** Seven basic sections on top of the right-hand menu, the same for every role: «الصفحة الرئيسية»، «الملف الشخصي»، «مهامي»، «لوحة تحكم الفريق»، «التقويم»، «التقويم المشترك»، «النقاشات (مساحة التعاون)». The department groups stay below, unchanged in content; each is collapsible, the user's own department open by default, the open or closed state kept in the browser (Q26). A section or a tab is shown only to whom the API lets read it, and a section with no data for a user is hidden, never shown as zeros (Q29, §18). Governance tasks reach «مهامي» through their work source (§34 Q9); Governance and BD notices to me show in the home page's «الإشعارات» as «إشعارات رسمية» with their read state; the group items stay for the groups' members (Q27). *(2026-12-15: for every department «الملاحظات الرقابية» is hidden outside Governance, «الموظفون المفوضون» is reached from «الطلبات المالية», and «الهيكل التنظيمي» is hidden for department managers and the executive; a department's managers are also told of the Governance tasks, notes and actions addressed to their department and acknowledge them, while a task stays in its responsible employee's «مهامي» — §42 Q25–Q27, Q46.)*
+- **The menu.** Seven basic sections on top of the right-hand menu, the same for every role: «الصفحة الرئيسية»، «الملف الشخصي»، «مهامي»، «لوحة تحكم الفريق»، «التقويم»، «التقويم المشترك»، «النقاشات (مساحة التعاون)». The department groups stay below, unchanged in content; each is collapsible, the user's own department open by default, the open or closed state kept in the browser (Q26). A section or a tab is shown only to whom the API lets read it, and a section with no data for a user is hidden, never shown as zeros (Q29, §18). Governance tasks reach «مهامي» through their work source (§34 Q9); Governance and BD notices to me show in the home page's «الإشعارات» as «إشعارات رسمية» with their read state; the group items stay for the groups' members (Q27). *(2026-12-15: for every department «الملاحظات الرقابية» is hidden outside Governance, «الموظفون المفوضون» is reached from «الطلبات المالية», and «الهيكل التنظيمي» is hidden for department managers and the executive; a department's managers are also told of the Governance tasks, notes and actions addressed to their department and acknowledge them, while a task stays in its responsible employee's «مهامي» — §42 Q25–Q27, Q46.)* *(2026-12-16: a department manager, outside the department that owns the entry, also loses «لوحة التحكم المالية», «العهد», «كشوف الفواتير المجمعة» and «التقارير المالية» from the menu — the last three inside «الطلبات المالية» — keeps «الأرشيف الإلكتروني», reads his team's attendance, leave balances and disciplinary actions in «لوحة تحكم الفريق», and loses Governance's «المستهدفات»; the Sustainability group is eight entries — §43 Q7, Q18–Q20.)*
 - **«الصفحة الرئيسية»** [EP §4; changes §12 «Dashboard»]: the employee's photo, name, weekday and date in the chosen calendar; «المهام المسندة» = open tasks I assigned to someone else (Q1); «مهامي» = tasks assigned to me plus «أعمال مسندة إليّ من الأقسام» (Q2); «التقارير الشخصية»; «التقارير المطلوبة للإدارة العليا»; «الإشعارات»; «الاجتماعات» (today's and the next meetings); the news at the bottom, with the circulars still in their window above it. Quick actions: «تسجيل الحضور / الانصراف» for holders of `hr.attendance:create` (Q17), «رفع طلب» [EP §11] (Q10), «رفع تقرير». The birthday banner stays.
 - **«الملف الشخصي»**, one page `/me/profile/:tab`, one URL per tab, every tab a view of the HR record (§12): «البيانات» (EP §5–§8 as built; the Jisr list is Q9); «المالية» (financial details, bank-change requests, payslips — Q16); «طلباتي» (HR requests, the resignation, and the tickets I opened, with «رفع طلب» and «فتح تذكرة» — Q10–Q12); «الحضور والانصراف»; «الأداء والتدريب» (approved appraisals read-only with the acknowledgement, the courses the association assigned, the employee's own certificate upload — Q15); «الإنذارات» (Q13); «العهدة» (the HR register, IT devices included, then the Finance custodies the employee holds, read-only through a Finance read function — Q14); «الأمان والإعدادات» (password, second factor, sessions, and the Gregorian/Hijri preference only — Q18).
 - **«مهامي»**: «المسندة إليّ»; «المسندة» (tasks I assigned); «تقارير الانتداب» — one door for the EP §5.3 report (same endpoint, fields and reminders as §12) and the EP §14 reports of type «انتداب» (Q19); «لوحة مهام القسم» for holders of `tasks:create` (Q21). Tickets assigned to me reach it through a tickets work source (Q12).
@@ -1613,3 +1613,111 @@ Three follow-ups the owner asked for on 2026-12-13, after `infra-date-tests` (37
 **The slices** (the plan's §8). Built and waiting for the owner's walk: R1 wording; R10 the representative's view (2026-12-16, on `sales-rep-view`). Ready when the owner says so: R2 periods and the report; R3 the customer file, the quote and the route; R4 the container sale, Sales' side; R6 Finance's side (the send rule, the delegates link, the seller read and the logo upload); R7 «طلب تعاون مع موردين», in Procurement's worktree; R11 the transfers' route, in Customer Service's worktree. R5, Operations' side, follows R4. R13, the acknowledgment, in Governance's worktree, is ready too. R8, the menu, follows EP1; R9, the Sales home, follows EP2. R12 — the scope test, the sentence of a duplicate and the mark of a new assignment — is ready since the ruling of 2026-12-16 on Q33.
 
 **Shared code and other modules.** Each slice is built in the worktree of the module it changes — Sales, Operations, Finance, Procurement, Customer Service, Governance — and its report lists every shared file with its reason (`docs/WORKTREES.md` §4 rule 3): the `ar` locale, `packages/shared` schemas and settings, the menu config and `apps/web/src/test/departments.test.ts`. The Finance, Customer Service and Governance managers are told before the slice that changes their module starts.
+
+## 43. Sustainability: the reviewer's notes of 2026-12-16 — the owner's rulings (2026-12-16)
+
+[SUS §1, §2.1, §2.2, §3, §4, §5, §6, §8, §9, §11, §13, §14; FIN §3, §4, §7, §8; EP §9.1; HR §3.5; MKT §9.] A reviewer walked the Sustainability department on staging on 2026-12-16, signed in as its manager, and wrote one set of notes with eight images. The plan is `docs/SUS_REVIEW_PLAN.md`. It holds:
+
+- in §0, the notes verbatim and the owner's description of the images, with no name or number from them;
+- in §2, today's map;
+- in §3, every note marked exists / change / new / remove, with a card per screen («قبل / بعد / ما تتحقق منه المراجِعة»);
+- in §4, the conflicts;
+- in §5, twenty-three questions;
+- in §8, the slices.
+
+**The owner decided not to send the questions to the reviewer and ruled all of them on 2026-12-16.**
+
+| Q | Ruling |
+|---|---|
+| Q3, Q4, Q8, Q9, Q17, Q19, Q20, Q23 | Owner. The plan's recommendation is approved. |
+| Q1, Q2, Q5–Q7, Q10–Q16, Q21, Q22 | The reviewer's questions, ruled by the owner on the plan's recommendation — **«مؤقتة حتى تمشيها المراجِعة على رابط التجربة»**. |
+| Q18 | The reviewer's question, ruled by the owner: **(a)**, not the plan's (b). She asked to keep only the archive; «لوحة التحكم المالية» was most likely highlighted because it was the open page. Provisional in the same way. |
+
+**What is decided:**
+
+- **Sectors** [SUS §1; changes §26 Q13] (Q1–Q4).
+  - Five sectors replace the three: «جمعية أهلية، جمعية غير أهلية، قطاع حكومي، قطاع خاص، قطاع عام». The value goes into the setting `sustainability.sectors`, never into the code or the seed, and stays «مؤقت حتى اعتماد المالك».
+  - No entity is rewritten silently. «حكومي» → «قطاع حكومي» and «قطاع خاص» → «قطاع خاص» move in one audited repair. The entities marked «غير ربحي» are listed for the manager, who picks one of the two association sectors for each. Until then an old value shows marked «قيمة سابقة» and stays a filter value.
+  - The customer's `crm.organizationTypes` and the lead's `crm.leadEntityTypes` are unchanged, and §27 Q10 stands.
+- **Agreements** [SUS §2.2; §26 Q7] (Q5).
+  - «ملف الوثيقة» becomes «الوثيقة قبل التوقيع» and «النسخة الموقعة» becomes «الوثيقة بعد التوقيع», each with one line saying what it is.
+  - Before signing, the second shows «لم تُرفع بعد — تُرفع عند التوقيع».
+  - No file, version or state changes.
+- **One place for an entity** [SUS §2.2, §6, §9] (Q6).
+  - The entity's page lists every record linked to it: initiatives, destruction requests, partnerships with their agreements, the grants it funds, weights by material and certificates. Each line opens its record.
+  - «تسجيل جديد لهذه الجهة» opens any of those forms with the entity filled in.
+  - The department's home has one «تسجيل جديد» that asks the type, and a line saying what each type is.
+  - No record is merged. Volunteering is linked to no entity and keeps its own page.
+- **The department's menu** [SUS §5] (Q7). Eight entries:
+  - «الصفحة الرئيسية للقسم».
+  - «الجهات».
+  - «المبادرات», with «طلبات إتلاف المواد مجاناً» as a tab.
+  - «الشراكات والمسؤولية المجتمعية», with «مذكرات التفاهم والاتفاقيات», «المنح والدعم» and «الوارد من خدمة العملاء».
+  - «التطوع».
+  - «التقارير ومؤشرات الأداء», with «التقرير الشهري», «لوحة مؤشرات الأداء», «التقارير والأوزان», «تقرير الاستدامة السنوي» and «معاملات الأثر البيئي».
+  - «الخطة التشغيلية والاستراتيجية».
+  - «الشهادات والإيرادات».
+
+  Every address stays and opens its tab, and each tab shows by today's grants. The menu is written once, against the menu config EP1 creates.
+- **Revenue: target, achieved, remaining** [SUS §3, §6.2, §13; golden rule 5] (Q8, Q9).
+  - A new measure «إيرادات المبادرات» in the one target store (§34 a): monthly, kept in halalas, set by the Sustainability manager on «لوحة مؤشرات الأداء» with a reason for every change. **Its value stays empty.**
+  - «المحقق» is Finance's register for initiatives: an invoice drafted from an initiative counts by its issue date, and initiative revenue without an invoice counts by the date Finance records its receipt (§30 Q4). It is read through one function Finance exports. It is the figure Finance and the executive read, as §42 Q10 rules for Sales.
+  - «المتبقي» = target − achieved. Above the target it reads «تجاوز المستهدف بـ…»; with no target it shows «—».
+  - «إيرادات المبادرات» gets the period control of §42 Q5 and keeps its four cards. The page says which figure counts toward the target.
+- **The monthly report** [SUS §11; the reviewer's template] (Q10–Q17). A tab «التقرير الشهري» in «التقارير ومؤشرات الأداء», laid out as the template «التقرير الشهري لقسم التنمية». It is computed live, with no issued copy (as §42 Q12).
+  - **Head:** year, month, period, and «المسؤول», which is the department's manager read from the org chart.
+  - **Columns:** البند · المستهدف الشهري · المحقق الفعلي · نسبة الإنجاز · تفاصيل المواد (نوع المادة · الوزن · الإيراد) · موقع الشاهد · ملاحظات.
+  - **Rows, in the template's order:**
+    - «التوعية والمبادرات»: the initiatives completed in the month, with their weights and revenue by material.
+    - «الفعاليات المجتمعية»: the shared-calendar events (SUS §8, MKT §9) for which Sustainability is responsible, against an annual target.
+    - «الشراكات المجتمعية»: the agreements and MoUs signed in the month.
+    - «أوزان الجمعيات» and «أوزان بقية الجهات»: the receipts of destruction requests and entity drop-offs, split by the entity's sector, with the two association sectors in the first.
+    - «الإيراد الشهري»: the same figure as «المحقق» above.
+  - **Each weight is counted once.** An initiative's receipts count only under «التوعية والمبادرات». Receipts for Sales or Customer Service customers are left out (§26 Q18).
+  - **Measures.** The three counts are measures of the one store: monthly, except «الفعاليات المجتمعية», which is yearly. **Their values stay empty.**
+  - **Revenue per material** shows «—». Each initiative's revenue sits in its row's total, and nothing computes revenue from prices.
+  - **Materials** are the one list (§26 Q10, §28 Q8): its active entries, in its order. The template's names are not added; the manager adds them, knowing that Operations' weights form uses the same list.
+  - **«موقع الشاهد»** is the records behind the number as links, plus a typed reference (as §42 Q9).
+  - **«ملاحظات»** are typed by the manager per row and month, as append-only versions.
+  - **No impact row.**
+  - The department reads the report; the manager and the executive export it to Excel in the same layout. The platform's export gains a fixed layout (head lines, a two-row header, totals), which Sales' report of §42 can use too.
+- **The annual report** [SUS §4, §14] (Q10).
+  - «تقرير الاستدامة السنوي» gains an Excel export of its sections, without «الأثر البيئي».
+  - **The impact stays everywhere else:** its factors, its page, its KPI and the annual page's section (SUS §2.1, §3, §11; §26 Q4).
+- **Operations' photos and documents on the request** [SUS §6.2, §9, §13; OPS §2.4; §28 Q1] (Q21–Q23).
+  - The initiative and the free destruction request show «صور الزيارة ومستنداتها». For each visit: its type, date, state and result; photos before and after; inspection photos; weight photos; «محضر الاستلام والتسليم»; and «إثبات الاستلام». All read-only.
+  - They are read through one function Operations exports, for a user who may open the request. Nothing is copied to the request, and Sustainability writes nothing on a visit.
+  - The attachments of an initiative or a destruction request keep reaching Operations, with the line «يراها قسم التشغيل». One added after the request was sent notifies Operations' desk and the visit's assignee, and is marked new on Operations' request page.
+  - The named photo fields and thumbnails are slice OR10 of the Operations plan, and show here as they come.
+- **The menu outside the department** [FIN §3, §4; EP §9.1; HR §3.5; adds to §40 «The menu» and §42 Q25–Q27] (Q18–Q20). It applies to **every department manager**, outside the department that owns each entry, and is written against EP1's config.
+  - **Finance:** he keeps «الطلبات المالية», with «العهد», «كشوف الفواتير المجمعة», «الموظفون المفوضون» (§42 Q26) and his department's «التقارير المالية» inside it, and he keeps «الأرشيف الإلكتروني». «لوحة التحكم المالية» leaves his menu, and its address keeps answering.
+  - **HR:**
+    - «دليل الموظفين» → «لوحة تحكم الفريق» › «الفريق».
+    - «سجل الحضور» → «حضور الفريق» (§40 Q20).
+    - «أرصدة الإجازات» → a column in «الفريق», and beside a leave request in «طلبات الفريق».
+    - «الإجراءات الإدارية» → read-only on the employee's line in «الفريق».
+    - «الهيكل التنظيمي» as §42 Q27.
+    - HR keeps its own entries.
+  - **Governance:** «المستهدفات» leaves a department manager's menu, since he sets his department's targets in his own department, in the same store. Its address keeps answering. The Governance and BD personal entries are as §40 Q27 and §42 Q42.
+- **Nothing is deleted.** No route, record, grant, file or history row is removed. Old sector values stay on the entities that carry them until they are moved. The department smoke tests keep every route.
+
+**«مؤقتة حتى تمشيها المراجِعة على رابط التجربة».** This applies to the owner's rulings on the reviewer's questions: Q1, Q2, Q5–Q7, Q10–Q16, Q18, Q21 and Q22. Each becomes final when the reviewer walks its card on staging (the plan's §11); a card she does not accept goes back to the owner. **«مؤقت حتى اعتماد المالك»:** the sector list. **Values stay empty until the owner gives them:** the target of «إيرادات المبادرات» and the targets of the monthly report's three counts. Nothing is coloured or flagged on an empty target.
+
+**The slices** (the plan's §8). None is built; each starts when the owner says so.
+
+- SR1: sectors and the documents' labels.
+- SR2: the entity's page and «تسجيل جديد».
+- FIN-s, in `erp-1-finance`: comes before SR4 (the revenue target) and SR5 (the monthly report and the annual Excel).
+- OPS-s, in `erp-1-ops`: comes before SR7 (the request's visits and documents).
+- SR3 (the department's menu) and the menu outside the department (in `erp-1-hr`, with EP1) follow EP1.
+
+**Shared code and other modules.** Each slice is built in the worktree of the module it changes: Sustainability, Finance, Operations or the portal. Its report lists every shared file with its reason (`docs/WORKTREES.md` §4 rule 3):
+
+- the `ar` locale;
+- `packages/shared` schemas and settings;
+- `core/export/`;
+- `core/targets/`, if the store needs the new measures registered;
+- the menu config;
+- `apps/web/src/test/departments.test.ts`.
+
+The Finance and Operations managers are told before FIN-s and OPS-s start. `docs/EP_REDESIGN_PLAN.md` is not edited from the Sustainability branch.
