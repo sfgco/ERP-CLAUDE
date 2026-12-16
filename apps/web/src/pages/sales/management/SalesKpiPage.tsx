@@ -213,6 +213,14 @@ export function SalesKpiPage() {
                 })}
               </Table>
             )}
+            {!!d.notesHalalas && (
+              <p className="mt-3 text-xs text-slate-500">
+                {t('sales.kpi.notesNotPlaced')}:{' '}
+                <Link to={b.achieved.link ?? '/sales/achieved'} className="tabular text-brand-700 hover:underline">
+                  <span dir="ltr">{sar(d.notesHalalas)}</span>
+                </Link>
+              </p>
+            )}
           </Card>
         </div>
       )}

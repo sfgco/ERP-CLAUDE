@@ -60,6 +60,17 @@ salesManagementRouter.get(
   }),
 );
 
+// «مستندات المبيعات المحققة»: the invoices and notes behind one achieved figure [SAL §13; DECISIONS §42].
+salesManagementRouter.get(
+  '/achieved',
+  requireAuth(),
+  authorize('sales.kpi', 'view'),
+  validate(salesKpiQuerySchema, 'query'),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await svc.achievedDocuments(req, req.query as z.infer<typeof salesKpiQuerySchema>));
+  }),
+);
+
 salesManagementRouter.get(
   '/dashboard',
   requireAuth(),

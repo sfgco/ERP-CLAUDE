@@ -10,6 +10,7 @@ import {
   PRICE_UNIT_AR,
   QUOTE_STATE_AR,
   SALES_REPORTS,
+  SALES_SERVICE_TYPES,
   SALES_SERVICE_TYPE_AR,
   salesReportFiltersSchema,
   type CustomerClassification,
@@ -45,13 +46,14 @@ import {
   userNames,
 } from '../crm/service';
 import { Customer } from '../crm/model';
-import { anyInvoices, collectedInvoiceFacts, invoiceFacts } from '../finance/invoices.service';
+import { anyInvoices, collectedInvoiceFacts, invoiceFacts, revenueFacts } from '../finance/invoices.service';
+import { revenueRows } from '../finance/revenue.service';
 import { Opportunity } from './model';
 import { Quote } from './quotes.model';
 import { opportunityListFilter } from './service';
 import { listContracts } from './contracts.service';
 import { quoteListFilter } from './quotes.service';
-import { marketAverageBetween, revenueTarget } from './management.service';
+import { marketAverageBetween, revenueDocumentsScope, revenueTarget } from './management.service';
 import { PriceItem } from './pricing.model';
 
 /**
@@ -60,6 +62,10 @@ import { PriceItem } from './pricing.model';
  * through the caller's own view permission on the underlying list (customers, opportunities, quotes, invoices) —
  * «مراعاة صلاحيات المستخدم عند استخراج البيانات» — and every financial figure comes from the Finance invoice register
  * (golden rule 5). Filters: period, employee, service, plus the report's own variant (segment / granularity).
+ *
+ * Revenue before VAT is Finance's one figure in every report [DECISIONS §30 Q4, §42]: issued invoices less credit notes
+ * plus debit notes, by issue date — the same «المحقق» the KPI board, the targets and the dashboard show. Counts of
+ * invoices, collected money, kilograms and the material figures stay on the invoices themselves.
  */
 
 type Row = Record<string, unknown>;
@@ -132,6 +138,36 @@ async function issuedInvoices(c: Ctx, extra: Record<string, unknown> = {}) {
   });
 }
 type Facts = Awaited<ReturnType<typeof issuedInvoices>>;
+
+/**
+ * Finance's signed revenue rows of the window — invoices, credit notes (negative) and debit notes, before VAT — in the
+ * caller's reach, for the report's employee and service. What a report splits by day, week, month or customer.
+ */
+async function revenueDocuments(c: Ctx) {
+  const eff = await permissionOn(c.req, 'finance.invoices', 'view');
+  if (!eff || !(await anyInvoices())) return [];
+  return revenueRows(
+    { from: c.f.from, to: c.f.to },
+    {
+      scope: revenueDocumentsScope(c.req, eff, { ownerUserId: c.f.ownerUserId, serviceType: c.f.serviceType }),
+      other: false,
+    },
+  );
+}
+/** Finance's revenue of the window for one employee or one service (the report's own filters unless overridden). */
+async function revenueOf(c: Ctx, over: { ownerUserId?: string; serviceType?: string } = {}) {
+  const eff = await permissionOn(c.req, 'finance.invoices', 'view');
+  if (!eff || !(await anyInvoices())) return { count: 0, revenueHalalas: 0, vatHalalas: 0, totalHalalas: 0 };
+  return revenueFacts(c.req, eff, {
+    issuedFrom: c.f.from,
+    issuedTo: c.f.to,
+    ownerUserId: c.f.ownerUserId,
+    serviceType: c.f.serviceType,
+    ...over,
+  });
+}
+/** The label of the notes row under the material figures: notes are in the revenue and on no material. */
+const NOTES_NOT_PLACED_AR = 'إشعارات دائنة ومدينة — غير موزعة على المواد';
 
 const lineKg = (l: { unit?: string | null; quantity?: number | null }) =>
   l.unit === 'ton' ? Math.round((l.quantity ?? 0) * 1000) : l.unit === 'kg' ? Math.round(l.quantity ?? 0) : 0;
@@ -228,16 +264,23 @@ const REPORTS: ReportDef[] = [
           kg: number;
         }
       >();
-      for (const f of await issuedInvoices(c)) {
-        const k = periodKey(new Date(f.issueDateTime), g);
+      const row = (k: string) => {
         const r = by.get(k) ?? { period: k, invoices: 0, subtotal: 0, vat: 0, total: 0, collected: 0, kg: 0 };
+        by.set(k, r);
+        return r;
+      };
+      for (const f of await issuedInvoices(c)) {
+        const r = row(periodKey(new Date(f.issueDateTime), g));
         r.invoices += 1;
-        r.subtotal += f.subtotalHalalas ?? 0;
-        r.vat += f.vatTotalHalalas ?? 0;
-        r.total += f.totalHalalas ?? 0;
         r.collected += f.collectedHalalas ?? 0;
         r.kg += (f.lines ?? []).reduce((a, l) => a + lineKg(l), 0);
-        by.set(k, r);
+      }
+      // The money columns are Finance's signed rows: a credit note lowers its day, a debit note raises it.
+      for (const d of await revenueDocuments(c)) {
+        const r = row(periodKey(new Date(`${d.date}T12:00:00+03:00`), g));
+        r.subtotal += d.subtotalHalalas;
+        r.vat += d.vatHalalas;
+        r.total += d.totalHalalas;
       }
       return [...by.values()].sort((a, b) => String(a.period).localeCompare(String(b.period)));
     },
@@ -265,9 +308,21 @@ const REPORTS: ReportDef[] = [
         by.set(k, r);
       }
       const total = [...by.values()].reduce((a, r) => a + r.revenue, 0);
-      return [...by.values()]
+      const rows: Row[] = [...by.values()]
         .map((r) => ({ ...r, shareBp: total ? Math.round((r.revenue * 10_000) / total) : 0 }))
         .sort((a, b) => b.revenue - a.revenue);
+      // A credit or debit note is in the revenue and on no material: its net is listed under the materials, not placed,
+      // so the report adds up to «المبيعات قبل الضريبة» [DECISIONS §42].
+      const notes = (await revenueDocuments(c)).filter((d) => d.kind !== 'invoice');
+      if (notes.length)
+        rows.push({
+          material: NOTES_NOT_PLACED_AR,
+          kg: null,
+          revenue: notes.reduce((a, d) => a + d.subtotalHalalas, 0),
+          shareBp: null,
+          invoices: notes.length,
+        });
+      return rows;
     },
   },
   {
@@ -282,28 +337,42 @@ const REPORTS: ReportDef[] = [
       percent('shareBp', 'النسبة من الإيرادات'),
     ],
     rows: async (c) => {
-      const by = new Map<
-        string,
-        { service: string; invoices: number; subtotal: number; total: number; collected: number }
-      >();
-      for (const f of await issuedInvoices(c)) {
-        const k = f.serviceType ?? '';
-        const r = by.get(k) ?? {
+      // Collected money stays on the invoices; revenue and its total are Finance's figure of each service.
+      const collected = new Map<string, number>();
+      for (const f of await issuedInvoices(c))
+        collected.set(f.serviceType ?? '', (collected.get(f.serviceType ?? '') ?? 0) + (f.collectedHalalas ?? 0));
+      const rows: { service: string; invoices: number; subtotal: number; total: number; collected: number }[] = [];
+      const add = (k: string, r: { count: number; revenueHalalas: number; totalHalalas: number }) => {
+        if (!r.count && !r.revenueHalalas && !r.totalHalalas && !collected.get(k)) return;
+        rows.push({
           service: k ? SALES_SERVICE_TYPE_AR[k as SalesServiceType] : 'غير محدد',
-          invoices: 0,
-          subtotal: 0,
-          total: 0,
-          collected: 0,
-        };
-        r.invoices += 1;
-        r.subtotal += f.subtotalHalalas ?? 0;
-        r.total += f.totalHalalas ?? 0;
-        r.collected += f.collectedHalalas ?? 0;
-        by.set(k, r);
+          invoices: r.count,
+          subtotal: r.revenueHalalas,
+          total: r.totalHalalas,
+          collected: collected.get(k) ?? 0,
+        });
+      };
+      const types: readonly string[] = c.f.serviceType ? [c.f.serviceType] : SALES_SERVICE_TYPES;
+      const named = { count: 0, revenueHalalas: 0, totalHalalas: 0 };
+      for (const k of types) {
+        const r = await revenueOf(c, { serviceType: k });
+        named.count += r.count;
+        named.revenueHalalas += r.revenueHalalas;
+        named.totalHalalas += r.totalHalalas;
+        add(k, r);
       }
-      const sum = [...by.values()].reduce((a, r) => a + r.subtotal, 0);
-      return [...by.values()]
-        .map((r) => ({ ...r, shareBp: sum ? Math.round((r.subtotal * 10_000) / sum) : 0 }))
+      // What carries no service is the whole less the named services.
+      if (!c.f.serviceType) {
+        const all = await revenueOf(c);
+        add('', {
+          count: all.count - named.count,
+          revenueHalalas: all.revenueHalalas - named.revenueHalalas,
+          totalHalalas: all.totalHalalas - named.totalHalalas,
+        });
+      }
+      const sum = rows.reduce((a, r) => a + r.subtotal, 0);
+      return rows
+        .map((r) => ({ ...r, shareBp: sum > 0 ? Math.round((r.subtotal * 10_000) / sum) : 0 }))
         .sort((a, b) => b.subtotal - a.subtotal);
     },
   },
@@ -431,7 +500,7 @@ const REPORTS: ReportDef[] = [
       const base = customerListFilter(c.req.auth.user, authzOf('crm.customers', eff), {
         ownerUserId: c.f.ownerUserId,
       });
-      const facts = await issuedInvoices(c);
+      const facts = await revenueDocuments(c);
       const ids = [...new Set(facts.map((f) => String(f.customerId)))];
       const classOf = new Map(
         (
@@ -443,7 +512,7 @@ const REPORTS: ReportDef[] = [
       const revenue = new Map<string, number>();
       for (const f of facts) {
         const k = classOf.get(String(f.customerId)) ?? '';
-        revenue.set(k, (revenue.get(k) ?? 0) + (f.subtotalHalalas ?? 0));
+        revenue.set(k, (revenue.get(k) ?? 0) + f.subtotalHalalas);
       }
       const out: Row[] = [];
       for (const k of [...CUSTOMER_CLASSIFICATIONS, ''] as string[]) {
@@ -655,14 +724,12 @@ const REPORTS: ReportDef[] = [
         permissionOn(c.req, 'crm.customers', 'view'),
         permissionOn(c.req, 'sales.quotes', 'view'),
       ]);
-      const facts = await issuedInvoices(c, { ownerUserId: undefined });
       const periods = periodsBetween(c.f.from.slice(0, 7), c.f.to.slice(0, 7));
       const out: Row[] = [];
       for (const m of members) {
         const uid = String(m._id);
-        const achieved = facts
-          .filter((f) => String(f.salesOwnerUserId) === uid)
-          .reduce((a, f) => a + (f.subtotalHalalas ?? 0), 0);
+        // «المبيعات المحققة»: Finance's revenue of the window for this employee — the figure of his KPI board.
+        const achieved = (await revenueOf(c, { ownerUserId: uid })).revenueHalalas;
         // The target of the months the period touches (monthly targets, SAL §11.1).
         let target: number | null = null;
         for (const p of periods) {

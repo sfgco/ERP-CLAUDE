@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
@@ -175,7 +175,15 @@ export function SalesTargetsPage() {
                           </span>
                         )}
                       </Td>
-                      <Td className="tabular">{fmtValue(r.metric, r.achieved)}</Td>
+                      <Td className="tabular">
+                        {r.achievedLink ? (
+                          <Link to={r.achievedLink} className="text-brand-700 hover:underline">
+                            {fmtValue(r.metric, r.achieved)}
+                          </Link>
+                        ) : (
+                          fmtValue(r.metric, r.achieved)
+                        )}
+                      </Td>
                       <Td>
                         <Progress bp={r.achievementBp} />
                       </Td>

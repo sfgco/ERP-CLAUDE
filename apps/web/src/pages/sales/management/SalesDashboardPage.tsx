@@ -121,7 +121,7 @@ export function SalesDashboardPage() {
                   </Td>
                   <Td className="tabular">{e.target === null ? '—' : sar(e.target)}</Td>
                   <Td className="tabular">
-                    <Link to={e.links.invoices} className="hover:underline">
+                    <Link to={e.links.achieved} className="hover:underline">
                       {e.achieved === null ? '—' : sar(e.achieved)}
                     </Link>
                   </Td>
