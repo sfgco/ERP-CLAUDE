@@ -124,4 +124,18 @@ describe('Sales review R10 — the pages draw only what the server sent', () => 
     expect(kpi).toMatch(/d\.targetChange && \(/);
     expect(ar.sales.kpi.targetLastChange).toBe('آخر تعديل للمستهدف');
   });
+
+  it('«العملاء»: three filters side by side — «حالة العميل», «الفرص البيعية», «العملاء المحتملون»', () => {
+    const customers = readFileSync(join(here, 'CustomersPage.tsx'), 'utf8');
+    const order = [
+      'sales.customers.allStatuses',
+      'sales.customers.opportunityFilter',
+      'sales.customers.referredFromCs',
+    ].map((key) => customers.indexOf(key));
+    expect(order.every((i) => i > 0)).toBe(true);
+    expect([...order].sort((x, y) => x - y)).toEqual(order);
+    expect(ar.sales.customers.opportunityFilter).toBe('الفرص البيعية');
+    expect(ar.sales.customers.hasOpenOpportunity).toBe('له فرصة مفتوحة');
+    expect(ar.sales.customers.referredFromCs).toMatch(/^العملاء المحتملون/);
+  });
 });

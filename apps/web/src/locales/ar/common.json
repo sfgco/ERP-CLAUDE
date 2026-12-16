@@ -2628,7 +2628,11 @@
       "allClassifications": "كل التصنيفات",
       "allOwners": "كل الموظفين",
       "followUpDueOnly": "متابعة مستحقة فقط",
-      "referredFromCs": "المحالون من خدمة العملاء",
+      "referredFromCs": "العملاء المحتملون (سُجّلوا من عميل محتمل)",
+      "opportunityFilter": "الفرص البيعية",
+      "allOpportunities": "الفرص البيعية: الكل",
+      "hasOpenOpportunity": "له فرصة مفتوحة",
+      "opportunityInStage": "فرصة: {{stage}}",
       "sort": "الترتيب",
       "sorts": {
         "recent": "الأحدث",

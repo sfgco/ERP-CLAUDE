@@ -9,6 +9,7 @@ import { User } from '../../core/auth/model';
 import { CalendarEvent } from '../../core/calendar/model';
 import { Notification } from '../../core/notifications/model';
 import { Task } from '../../core/tasks/model';
+import { getSetting } from '../../core/settings/service';
 import { Lead } from '../crm/model';
 import { Invoice } from '../finance/invoices.model';
 import { salesCellActual } from './management.service';
@@ -539,5 +540,79 @@ describe('Sales R10 — what a representative is sent [SAL §8.3, §11.1, §13, 
     expect(mgrDash.body.employees.map((e: { userId: string }) => e.userId)).toEqual(
       expect.arrayContaining([reem, String(u.majed._id)]),
     );
+  });
+});
+
+describe('Sales R10 — the customers list filtered by «الفرص البيعية» [SAL §4.2, §15; DECISIONS §42 Q38]', () => {
+  it('«له فرصة مفتوحة» and the stage answer with the customers of the opportunities the caller sees, inside his scope and beside his other filters', async () => {
+    const ctx = await setup();
+    const { t, u } = ctx;
+    const customer = async (tok: string, nameAr: string, phone: string, opportunity?: string) => {
+      const res = await as(tok).post('/crm/customers', {
+        nameAr,
+        source: 'field_visits',
+        phone,
+        ...(opportunity ? { opportunity: { title: opportunity } } : {}),
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      return String(res.body._id);
+    };
+    const ids = async (tok: string, query: string) => {
+      const res = await as(tok).get(`/crm/customers?limit=100&${query}`);
+      expect(res.status, `${query} ${JSON.stringify(res.body)}`).toBe(200);
+      expect(res.body.total).toBe(res.body.items.length);
+      return (res.body.items as { _id: string }[]).map((c) => String(c._id)).sort();
+    };
+    // reem: the fixture's customer has one open opportunity; one customer with none; one whose only opportunity is
+    // lost; one with two open opportunities. majed: one customer with an open opportunity.
+    const withOpen = ctx.customerId;
+    const none = await customer(t.reem, 'مؤسسة تجريبية للخدمات', '0500000002');
+    const lost = await customer(t.reem, 'مطعم تجريبي للوجبات', '0500000003', 'عقد نظافة');
+    const twice = await customer(t.reem, 'مدرسة تجريبية أهلية', '0500000004', 'حاويات فرز');
+    const his = await customer(t.majed, 'مصنع تجريبي للبلاستيك', '0500000005', 'توريد بلاستيك');
+    expect(
+      (await as(t.reem).post('/sales/opportunities', { customerId: twice, title: 'عقد فرز سنوي' })).status,
+    ).toBe(201);
+    const lostOpportunity = (await as(t.reem).get(`/sales/opportunities?customerId=${lost}`)).body.items[0];
+    const moved = await as(t.reem).post(`/sales/opportunities/${lostOpportunity._id}/stage`, {
+      stage: 'lost',
+      lostReason: (await getSetting('sales.lossReasons')).find((r: string) => !r.startsWith('أخرى')),
+    });
+    expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+
+    // «له فرصة مفتوحة»: the customers of the open opportunities she sees in «الفرص البيعية» — each once.
+    const open = await as(t.reem).get('/sales/opportunities?open=true&limit=100');
+    expect(open.body.total).toBe(3);
+    const customersOfOpen = [
+      ...new Set((open.body.items as { customerId: string }[]).map((o) => String(o.customerId))),
+    ].sort();
+    expect(await ids(t.reem, 'hasOpenOpportunity=true')).toEqual(customersOfOpen);
+    expect(customersOfOpen).toEqual([withOpen, twice].sort());
+    // The stage: lost is not open; the two together ask for an open opportunity at that stage.
+    expect(await ids(t.reem, 'opportunityStage=lost')).toEqual([lost]);
+    expect(await ids(t.reem, 'opportunityStage=new')).toEqual([withOpen, twice].sort());
+    expect(await ids(t.reem, 'hasOpenOpportunity=true&opportunityStage=new')).toEqual(
+      [withOpen, twice].sort(),
+    );
+    expect(await ids(t.reem, 'hasOpenOpportunity=true&opportunityStage=lost')).toEqual([]);
+    // Beside the other filters: the status, the search, and «العملاء المحتملون» (none of these came from a lead).
+    expect(await ids(t.reem, 'hasOpenOpportunity=true&status=potential')).toEqual([withOpen, twice].sort());
+    expect(await ids(t.reem, 'hasOpenOpportunity=true&status=active')).toEqual([]);
+    expect(await ids(t.reem, `hasOpenOpportunity=true&q=${encodeURIComponent('الخليج')}`)).toEqual([
+      withOpen,
+    ]);
+    expect(await ids(t.reem, 'hasOpenOpportunity=true&referredFromCs=true')).toEqual([]);
+    // Without the filter the list is as it was: nothing is taken away.
+    expect(await ids(t.reem, '')).toEqual([withOpen, none, lost, twice].sort());
+
+    // Inside the caller's scope: majed gets his own, the manager the department's — and one employee's when he asks.
+    expect(await ids(t.majed, 'hasOpenOpportunity=true')).toEqual([his]);
+    expect(await ids(t.majed, `hasOpenOpportunity=true&ownerUserId=${u.reem._id}`)).toEqual([]);
+    expect(await ids(t.mgr, 'hasOpenOpportunity=true')).toEqual([withOpen, twice, his].sort());
+    expect(await ids(t.mgr, `hasOpenOpportunity=true&ownerUserId=${u.reem._id}`)).toEqual(
+      [withOpen, twice].sort(),
+    );
+    // A stage that is not one of the eight is refused.
+    expect((await as(t.reem).get('/crm/customers?opportunityStage=archived')).status).toBe(400);
   });
 });

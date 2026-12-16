@@ -197,6 +197,23 @@ export function opportunityListFilter(
   return filter;
 }
 
+/**
+ * The customers of the opportunities the caller may see — one that is open, one at a stage, or one that is open at
+ * that stage — for the filter «الفرص البيعية» of the customers list [SAL §4.2; DECISIONS §42 Q38]. The same filter the
+ * opportunities list uses, so the customers it answers with are the customers of the rows that list shows him.
+ */
+export async function opportunityCustomerIds(
+  user: UserDoc,
+  authz: Authz,
+  q: { open?: boolean; stage?: string },
+): Promise<unknown[]> {
+  const filter = opportunityListFilter(user, authz, {});
+  const open = OPEN_OPPORTUNITY_STAGES as readonly string[];
+  if (q.open) filter.stage = q.stage ? (open.includes(q.stage) ? q.stage : { $in: [] }) : { $in: open };
+  else if (q.stage) filter.stage = q.stage;
+  return Opportunity.distinct('customerId', filter);
+}
+
 export async function listOpportunities(req: AuthedRequest, q: ListOpportunitiesQuery) {
   const filter = opportunityListFilter(req.auth.user, req.authz!, q);
   const [rows, total] = await Promise.all([

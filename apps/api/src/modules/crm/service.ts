@@ -322,6 +322,18 @@ const leadConvertedHooks: LeadConvertedHook[] = [];
 export function registerLeadConvertedHook(fn: LeadConvertedHook): void {
   leadConvertedHooks.push(fn);
 }
+/**
+ * «الفرص البيعية» on the customers list [SAL §4.2; DECISIONS §42 Q38]. An opportunity is Sales' record, so Sales
+ * registers the read: the customers of the opportunities the caller may see, or null when he may see none.
+ */
+export type OpportunityCustomersReader = (
+  req: AuthedRequest,
+  q: { open?: boolean; stage?: string },
+) => Promise<unknown[] | null>;
+let opportunityCustomersReader: OpportunityCustomersReader | null = null;
+export function registerOpportunityCustomersReader(fn: OpportunityCustomersReader): void {
+  opportunityCustomersReader = fn;
+}
 
 // ------------------------------------------------------------------------------------------------
 // Customers
@@ -520,6 +532,9 @@ export interface ListCustomersQuery {
   tag?: string;
   followUpDue?: boolean;
   referredFromCs?: boolean;
+  /** «الفرص البيعية»: read by `listCustomers` through the read Sales registers, not by `customerListFilter`. */
+  hasOpenOpportunity?: boolean;
+  opportunityStage?: string;
   createdFrom?: string;
   createdTo?: string;
   sort: 'recent' | 'name' | 'followUp' | 'lastContact';
@@ -561,6 +576,12 @@ export function customerListFilter(
 
 export async function listCustomers(req: AuthedRequest, q: ListCustomersQuery) {
   const filter = customerListFilter(req.auth.user, req.authz!, q);
+  // Beside the caller's scope and his other filters, never in place of them.
+  if (q.hasOpenOpportunity || q.opportunityStage) {
+    const ids = await opportunityCustomersReader?.(req, { open: q.hasOpenOpportunity, stage: q.opportunityStage });
+    if (!ids) throw forbidden('التصفية بالفرص البيعية متاحة لمن يطّلع على الفرص البيعية');
+    andAlso(filter, { _id: { $in: ids } });
+  }
   const sort: Record<string, 1 | -1> =
     q.sort === 'name'
       ? { nameAr: 1 }
