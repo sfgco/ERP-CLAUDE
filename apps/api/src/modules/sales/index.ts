@@ -4,8 +4,10 @@ import { registerRecordResolver } from '../../core/records/resolvers';
 import { registerTagRenamer } from '../../core/tags/service';
 import { registerTaskSourceResolver } from '../../core/tasks/service';
 import {
+  permissionOn,
   registerCustomerCreatedHook,
   registerLeadConvertedHook,
+  registerOpportunityCustomersReader,
   registerOwnerChangeHook,
 } from '../crm/service';
 import { Opportunity } from './model';
@@ -22,6 +24,7 @@ import {
   canAccessOpportunity,
   createOpportunityIn,
   followCustomerTransfer,
+  opportunityCustomerIds,
   runOpportunityFollowUps,
 } from './service';
 
@@ -75,6 +78,13 @@ export function registerSalesModule(): void {
     );
   });
   registerOwnerChangeHook((args) => followCustomerTransfer(args));
+  // «الفرص البيعية» on the customers list: the customers of the opportunities the caller may see [DECISIONS §42 Q38].
+  registerOpportunityCustomersReader(async (req, q) => {
+    const eff = await permissionOn(req, 'sales.opportunities', 'view');
+    return eff
+      ? opportunityCustomerIds(req.auth.user, { resource: 'sales.opportunities', action: 'view', ...eff }, q)
+      : null;
+  });
   registerTagRenamer(async (scope, from, to) => {
     if (scope !== 'sales') return;
     if (to)

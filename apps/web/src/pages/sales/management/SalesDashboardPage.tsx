@@ -53,7 +53,7 @@ export function SalesDashboardPage() {
           <KpiStrip kpis={d.kpis} />
 
           <Group title={t('sales.dashboard.groups.sales')}>
-            <Stat label={t('sales.dashboard.revenue')} card={d.sales.revenue} money />
+            {d.sales.revenue && <Stat label={t('sales.dashboard.revenue')} card={d.sales.revenue} money />}
             <Stat label={t('sales.dashboard.achieved')} card={d.sales.achieved} money />
             <Stat label={t('sales.dashboard.monthlyTarget')} card={d.sales.monthlyTarget} money />
             <Stat
@@ -101,43 +101,45 @@ export function SalesDashboardPage() {
             />
           </Group>
 
-          <Card title={t('sales.dashboard.groups.employees')}>
-            <Table
-              head={[
-                t('sales.customers.owner'),
-                t('sales.dashboard.monthlyTarget'),
-                t('sales.dashboard.achieved'),
-                t('sales.dashboard.achievementPct'),
-                t('sales.dashboard.openTasks'),
-                t('sales.dashboard.scheduledMeetings'),
-              ]}
-            >
-              {d.employees.map((e) => (
-                <tr key={e.userId}>
-                  <Td className="font-medium">
-                    <Link to={e.links.customers} className="text-brand-700 hover:underline">
-                      {e.name}
-                    </Link>
-                  </Td>
-                  <Td className="tabular">{e.target === null ? '—' : sar(e.target)}</Td>
-                  <Td className="tabular">
-                    <Link to={e.links.invoices} className="hover:underline">
-                      {e.achieved === null ? '—' : sar(e.achieved)}
-                    </Link>
-                  </Td>
-                  <Td>
-                    <Progress bp={e.achievementBp} />
-                  </Td>
-                  <Td className="tabular">
-                    <Link to={e.links.tasks} className="hover:underline">
-                      {e.openTasks}
-                    </Link>
-                  </Td>
-                  <Td className="tabular">{e.scheduledMeetings}</Td>
-                </tr>
-              ))}
-            </Table>
-          </Card>
+          {d.employees && (
+            <Card title={t('sales.dashboard.groups.employees')}>
+              <Table
+                head={[
+                  t('sales.customers.owner'),
+                  t('sales.dashboard.monthlyTarget'),
+                  t('sales.dashboard.achieved'),
+                  t('sales.dashboard.achievementPct'),
+                  t('sales.dashboard.openTasks'),
+                  t('sales.dashboard.scheduledMeetings'),
+                ]}
+              >
+                {d.employees.map((e) => (
+                  <tr key={e.userId}>
+                    <Td className="font-medium">
+                      <Link to={e.links.customers} className="text-brand-700 hover:underline">
+                        {e.name}
+                      </Link>
+                    </Td>
+                    <Td className="tabular">{e.target === null ? '—' : sar(e.target)}</Td>
+                    <Td className="tabular">
+                      <Link to={e.links.achieved} className="hover:underline">
+                        {e.achieved === null ? '—' : sar(e.achieved)}
+                      </Link>
+                    </Td>
+                    <Td>
+                      <Progress bp={e.achievementBp} />
+                    </Td>
+                    <Td className="tabular">
+                      <Link to={e.links.tasks} className="hover:underline">
+                        {e.openTasks}
+                      </Link>
+                    </Td>
+                    <Td className="tabular">{e.scheduledMeetings}</Td>
+                  </tr>
+                ))}
+              </Table>
+            </Card>
+          )}
 
           <Group title={t('sales.dashboard.groups.collection')}>
             <Stat label={t('sales.dashboard.invoicesTotal')} card={d.collection.invoices} withAmount />
@@ -166,26 +168,28 @@ export function SalesDashboardPage() {
             />
           </Group>
 
-          <Card
-            title={
-              <span className="inline-flex items-center gap-2">
-                <Lock className="size-4 text-slate-400" aria-hidden /> {t('sales.dashboard.groups.budget')}
-              </span>
-            }
-          >
-            <p className="mb-3 text-xs text-slate-500">{t('sales.dashboard.budgetReadOnly')}</p>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <ReadOnly label={t('sales.dashboard.deptRevenue')} value={d.budget.revenueHalalas} />
-              <ReadOnly label={t('sales.dashboard.spent')} value={d.budget.spentHalalas} />
-              <ReadOnly
-                label={t('sales.dashboard.budgetRemaining')}
-                value={d.budget.remainingBudgetHalalas}
-              />
-            </div>
-            {!d.budget.budgetsAvailable && (
-              <p className="mt-3 text-xs text-slate-500">{t('sales.dashboard.noBudgetYet')}</p>
-            )}
-          </Card>
+          {d.budget && (
+            <Card
+              title={
+                <span className="inline-flex items-center gap-2">
+                  <Lock className="size-4 text-slate-400" aria-hidden /> {t('sales.dashboard.groups.budget')}
+                </span>
+              }
+            >
+              <p className="mb-3 text-xs text-slate-500">{t('sales.dashboard.budgetReadOnly')}</p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <ReadOnly label={t('sales.dashboard.deptRevenue')} value={d.budget.revenueHalalas} />
+                <ReadOnly label={t('sales.dashboard.spent')} value={d.budget.spentHalalas} />
+                <ReadOnly
+                  label={t('sales.dashboard.budgetRemaining')}
+                  value={d.budget.remainingBudgetHalalas}
+                />
+              </div>
+              {!d.budget.budgetsAvailable && (
+                <p className="mt-3 text-xs text-slate-500">{t('sales.dashboard.noBudgetYet')}</p>
+              )}
+            </Card>
+          )}
         </div>
       )}
     </>
@@ -293,7 +297,7 @@ export function Progress({ bp }: { bp: number | null }) {
 export function KpiStrip({ kpis }: { kpis: KpiValue[] }) {
   const { t } = useTranslation();
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+    <div className={`grid grid-cols-2 gap-3 ${kpis.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-5'}`}>
       {kpis.map((k) => (
         <Link
           key={k.code}

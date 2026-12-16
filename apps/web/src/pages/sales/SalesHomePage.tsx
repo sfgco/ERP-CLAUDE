@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Building2, ChevronDown, Inbox, KanbanSquare, PhoneCall, UserPlus } from 'lucide-react';
 import { SALES_SERVICE_TYPES } from '@eayni/shared';
-import { Badge, Button, Card, PageHeader, QueryError, Spinner } from '@/shared/ui';
+import { Badge, Button, PageHeader, QueryError, Spinner } from '@/shared/ui';
 import { NewCustomerDialog } from './NewCustomerDialog';
 import { useSalesHome } from './_data';
 
@@ -133,9 +133,6 @@ export function SalesHomePage() {
                 'amber',
               )}
           </div>
-          <Card title={t('sales.home.nextSlices')}>
-            <p className="text-sm text-slate-600">{t('sales.home.nextSlicesHint')}</p>
-          </Card>
         </div>
       )}
       <NewCustomerDialog open={newOpen} onClose={() => setNewOpen(false)} />

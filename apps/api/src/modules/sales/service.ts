@@ -23,6 +23,8 @@ import {
   canAccessCustomer,
   countCustomers,
   countLeads,
+  andAlso,
+  asId,
   customerLabels,
   permissionOn,
   salesDepartmentId,
@@ -178,7 +180,7 @@ export function opportunityListFilter(
   if (q.stage) filter.stage = q.stage;
   if (q.open) filter.stage = { $in: OPEN_OPPORTUNITY_STAGES };
   if (q.customerId) filter.customerId = q.customerId;
-  if (q.ownerUserId) filter.ownerUserId = q.ownerUserId;
+  if (q.ownerUserId) andAlso(filter, { ownerUserId: asId(q.ownerUserId) });
   if (q.serviceType) filter.serviceType = q.serviceType;
   if (q.tag) filter.tags = q.tag;
   if (q.followUpDue) {
@@ -186,17 +188,30 @@ export function opportunityListFilter(
     filter.stage = { $in: OPEN_OPPORTUNITY_STAGES };
   }
   // $and, not $or: a manager's department scope is an $or and must survive the search.
-  if (q.q) filter.$and = [{ $or: [{ title: arabicSearchRegex(q.q) }, { number: q.q.toUpperCase() }] }];
+  if (q.q) andAlso(filter, { $or: [{ title: arabicSearchRegex(q.q) }, { number: q.q.toUpperCase() }] });
   const created = riyadhDayRange(q.createdFrom, q.createdTo);
   if (created) filter.createdAt = created;
   // Won / lost in a window: the date the deal closed (wonAt / lostAt), whatever the stage filter says.
   const closed = riyadhDayRange(q.closedFrom, q.closedTo);
-  if (closed)
-    filter.$and = [
-      ...((filter.$and as FilterQuery<unknown>[] | undefined) ?? []),
-      { $or: [{ wonAt: closed }, { lostAt: closed }] },
-    ];
+  if (closed) andAlso(filter, { $or: [{ wonAt: closed }, { lostAt: closed }] });
   return filter;
+}
+
+/**
+ * The customers of the opportunities the caller may see — one that is open, one at a stage, or one that is open at
+ * that stage — for the filter «الفرص البيعية» of the customers list [SAL §4.2; DECISIONS §42 Q38]. The same filter the
+ * opportunities list uses, so the customers it answers with are the customers of the rows that list shows him.
+ */
+export async function opportunityCustomerIds(
+  user: UserDoc,
+  authz: Authz,
+  q: { open?: boolean; stage?: string },
+): Promise<unknown[]> {
+  const filter = opportunityListFilter(user, authz, {});
+  const open = OPEN_OPPORTUNITY_STAGES as readonly string[];
+  if (q.open) filter.stage = q.stage ? (open.includes(q.stage) ? q.stage : { $in: [] }) : { $in: open };
+  else if (q.stage) filter.stage = q.stage;
+  return Opportunity.distinct('customerId', filter);
 }
 
 export async function listOpportunities(req: AuthedRequest, q: ListOpportunitiesQuery) {
@@ -470,7 +485,7 @@ export async function pipelineSummary(req: AuthedRequest, ownerUserId?: string) 
     deletedAt: null,
     ...opportunityScopeFilter(req.auth.user, req.authz!),
   };
-  if (ownerUserId) filter.ownerUserId = ownerUserId;
+  if (ownerUserId) andAlso(filter, { ownerUserId: asId(ownerUserId) });
   const rows = await Opportunity.aggregate<{ _id: string; count: number; value: number; overdue: number }>([
     { $match: filter },
     {

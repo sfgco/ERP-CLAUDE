@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { emailSchema, objectIdSchema, paginationSchema, phoneSchema, riyadhDaySchema } from './common';
+import { OPPORTUNITY_STAGES } from './sales';
 
 /**
  * CRM core shared by Sales, Customer Service, Operations and Sustainability [SAL §4.1, §19; CS §6.2–6.3, §6.8].
@@ -185,6 +186,12 @@ export const listCustomersQuerySchema = paginationSchema.extend({
   /** Customers whose next follow-up date has passed [SAL §13 ثانياً]. */
   followUpDue: z.coerce.boolean().optional(),
   referredFromCs: z.coerce.boolean().optional(),
+  /**
+   * «الفرص البيعية» [SAL §4.2; DECISIONS §42 Q38]: the customers of the opportunities the caller may see — one that is
+   * open, one at a stage, or (both given) one that is open at that stage.
+   */
+  hasOpenOpportunity: z.coerce.boolean().optional(),
+  opportunityStage: z.enum(OPPORTUNITY_STAGES).optional(),
   /** Created between two Riyadh days, inclusive (dashboard «العملاء الجدد» drill-down, SAL §13). */
   createdFrom: riyadhDaySchema.optional(),
   createdTo: riyadhDaySchema.optional(),
