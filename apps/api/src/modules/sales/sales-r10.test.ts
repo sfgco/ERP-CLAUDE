@@ -6,6 +6,9 @@ import { setup, soldAndInvoiced, upload } from '../../test/salesFixtures';
 import type { AuthedRequest } from '../../core/http/context';
 import { periodDays } from '../../core/kpi/service';
 import { User } from '../../core/auth/model';
+import { CalendarEvent } from '../../core/calendar/model';
+import { Notification } from '../../core/notifications/model';
+import { Task } from '../../core/tasks/model';
 import { Lead } from '../crm/model';
 import { Invoice } from '../finance/invoices.model';
 import { salesCellActual } from './management.service';
@@ -345,5 +348,196 @@ describe('Sales R10 — a filter the caller asks for never replaces his scope [S
     expect(
       count((await as(t.mgr).get(`/sales/opportunities/pipeline?ownerUserId=${String(u.majed._id)}`)).body),
     ).toBe(0);
+  });
+});
+
+describe('Sales R10 — what a representative is sent [SAL §8.3, §11.1, §13, §15; DECISIONS §42 Q35–Q37, Q43]', () => {
+  it('his own sales once beside his target, its last change, his tasks and meetings — and no department total, no spending, no employees group; the manager keeps them', async () => {
+    const ctx = await setup();
+    const { t, u } = ctx;
+    const reem = String(u.reem._id);
+    // majed's customer and sale, so the department's total differs from reem's own.
+    const hers = await soldAndInvoiced(ctx, { tons: 2, externalNumber: 'PRG-R10-V1' });
+    const period = hers.period;
+    const other = await as(t.majed).post('/crm/customers', {
+      nameAr: 'مصنع تجريبي للورق',
+      source: 'field_visits',
+      phone: '0500000001',
+    });
+    expect(other.status, JSON.stringify(other.body)).toBe(201);
+    await soldAndInvoiced(
+      { ...ctx, t: { ...t, reem: t.majed }, customerId: other.body._id },
+      { tons: 3, externalNumber: 'PRG-R10-V2' },
+    );
+    // Three tons for majed: no figure of reem's own (her price per ton is 60,000.00) can equal his by chance.
+    const OWN = 120_000_00;
+    const MAJED = 180_000_00;
+    const DEPARTMENT = OWN + MAJED;
+    const DEPARTMENT_TARGET = 400_000_00;
+
+    // The manager sets her target, then changes it with a reason: the notice opens «مؤشرات الأداء».
+    const target = { period, scope: 'user', userId: reem };
+    expect((await as(t.mgr).post('/sales/management/targets', { ...target, value: 200_000_00 })).status).toBe(
+      201,
+    );
+    expect(
+      (
+        await as(t.mgr).post('/sales/management/targets', {
+          ...target,
+          value: 150_000_00,
+          reason: 'إعادة توزيع المستهدف',
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (
+        await as(t.mgr).post('/sales/management/targets', {
+          period,
+          scope: 'department',
+          value: DEPARTMENT_TARGET,
+        })
+      ).status,
+    ).toBe(201);
+    const notices = await Notification.find({ userId: u.reem._id, type: 'sales.target.changed' }).lean();
+    expect(notices).toHaveLength(2);
+    for (const n of notices) expect(n.link).toBe(`/sales/kpi?period=${period}`);
+
+    // One open task and one scheduled meeting of hers in the month; one of each for majed.
+    const inMonth = new Date(`${periodDays(period).from}T09:00:00+03:00`);
+    for (const [who, n] of [
+      [u.reem, 1],
+      [u.majed, 2],
+    ] as const) {
+      await Task.create({
+        number: `TSK-R10-${n}`,
+        title: 'متابعة عرض سعر',
+        assignerId: u.mgr._id,
+        assigneeId: who._id,
+        departmentId: ctx.depts.sales,
+        status: 'in_progress',
+      });
+      await CalendarEvent.create({
+        number: `EVT-R10-${n}`,
+        title: 'اجتماع مع عميل',
+        type: 'meeting',
+        status: 'scheduled',
+        startAt: inMonth,
+        endAt: new Date(inMonth.getTime() + 3_600_000),
+        ownerId: who._id,
+      });
+    }
+
+    // «مؤشرات الأداء» — hers, whatever employee she asks for.
+    for (const path of [
+      `/sales/management/kpi?period=${period}`,
+      `/sales/management/kpi?period=${period}&userId=${u.majed._id}`,
+    ]) {
+      const kpi = await as(t.reem).get(path);
+      expect(kpi.status, JSON.stringify(kpi.body)).toBe(200);
+      expect(kpi.body.kpis.map((k: { code: string }) => k.code)).toEqual([
+        'sales.tons_sold',
+        'sales.quote_conversion',
+        'sales.avg_price_per_ton',
+        'sales.avg_collection_days',
+      ]);
+      expect(kpi.body.board.revenue).toBeUndefined();
+      expect(kpi.body.board.achieved.value).toBe(OWN);
+      // Her target is on this page: the cell opens no other list.
+      expect(kpi.body.board.monthlyTarget).toEqual({ value: 150_000_00 });
+      expect(kpi.body.board.remaining.value).toBe(150_000_00 - OWN);
+      expect(kpi.body.board.openTasks).toEqual({ value: 1, link: `/sales/tasks?assigneeId=${reem}` });
+      expect(kpi.body.board.scheduledMeetings).toEqual({ value: 1 });
+      expect(kpi.body.targetChange).toMatchObject({
+        reason: 'إعادة توزيع المستهدف',
+        byName: u.mgr.displayNameAr,
+        version: 2,
+        withdrawn: false,
+      });
+    }
+    // A month with no target of hers: no value, not a zero, and no change to tell.
+    const empty = await as(t.reem).get('/sales/management/kpi?period=2031-01');
+    expect(empty.body.board.monthlyTarget.value).toBeNull();
+    expect(empty.body.board.remaining.value).toBeNull();
+    expect(empty.body.targetChange).toBeNull();
+
+    // «لوحة تحكم المبيعات» — no budget block, no employees group, no card of the department's revenue.
+    const dash = await as(t.reem).get(`/sales/management/dashboard?period=${period}`);
+    expect(dash.status, JSON.stringify(dash.body)).toBe(200);
+    expect(dash.body.budget).toBeUndefined();
+    expect(dash.body.employees).toBeUndefined();
+    expect(dash.body.sales.revenue).toBeUndefined();
+    expect(dash.body.sales.achieved.value).toBe(OWN);
+    expect(dash.body.sales.monthlyTarget).toEqual({ value: 150_000_00, link: `/sales/kpi?period=${period}` });
+    expect(dash.body.kpis.map((k: { code: string }) => k.code)).not.toContain('sales.revenue');
+
+    // Nothing she is sent holds the department's total, a colleague's sales, the department's target or a spending
+    // figure — on the home, the dashboard, the KPI page and her targets.
+    const numbers = (
+      v: unknown,
+      keys: string[] = [],
+      out: number[] = [],
+    ): { keys: string[]; out: number[] } => {
+      if (typeof v === 'number') out.push(v);
+      else if (Array.isArray(v)) v.forEach((x) => numbers(x, keys, out));
+      else if (v && typeof v === 'object')
+        for (const [k, x] of Object.entries(v)) {
+          keys.push(k);
+          numbers(x, keys, out);
+        }
+      return { keys, out };
+    };
+    for (const path of [
+      '/sales/home',
+      `/sales/management/dashboard?period=${period}`,
+      `/sales/management/kpi?period=${period}`,
+      `/sales/management/targets?period=${period}`,
+    ]) {
+      const res = await as(t.reem).get(path);
+      expect(res.status, path).toBe(200);
+      const { keys, out } = numbers(res.body);
+      for (const n of [DEPARTMENT, MAJED, DEPARTMENT_TARGET]) expect(out, `${path} ${n}`).not.toContain(n);
+      expect(
+        keys.filter((k) => /budget|spent|employees/i.test(k)),
+        path,
+      ).toEqual([]);
+    }
+    // The reports and the export builder stay refused to her.
+    expect((await as(t.reem).get('/export/resources')).status).toBe(403);
+    expect(
+      (
+        await as(t.reem).post('/export', {
+          resource: R('sales_by_period'),
+          fields: ['period', 'subtotal'],
+          filters: {},
+          format: 'preview',
+        })
+      ).status,
+    ).toBe(403);
+
+    // The manager keeps all of it: the department's card, the employees group and the read-only budget block.
+    const mgrKpi = await as(t.mgr).get(`/sales/management/kpi?period=${period}`);
+    expect(mgrKpi.body.kpis[0]).toMatchObject({
+      code: 'sales.revenue',
+      actual: DEPARTMENT,
+      target: DEPARTMENT_TARGET,
+    });
+    expect(mgrKpi.body.board.revenue.value).toBe(DEPARTMENT);
+    expect(mgrKpi.body.board.monthlyTarget.link).toBe(`/sales/targets?period=${period}`);
+    // The two counts are one employee's: none for the whole department, hers when the manager picks her.
+    expect(mgrKpi.body.board.openTasks).toBeUndefined();
+    const picked = await as(t.mgr).get(`/sales/management/kpi?period=${period}&userId=${reem}`);
+    expect(picked.body.board.openTasks.value).toBe(1);
+    expect(picked.body.board.scheduledMeetings.value).toBe(1);
+    expect(picked.body.targetChange).toMatchObject({ version: 2, reason: 'إعادة توزيع المستهدف' });
+    // Someone outside Sales: no count of his tasks is told.
+    const outside = await as(t.mgr).get(`/sales/management/kpi?period=${period}&userId=${u.lama._id}`);
+    expect(outside.status).toBe(200);
+    expect(outside.body.board.openTasks).toBeUndefined();
+    const mgrDash = await as(t.mgr).get(`/sales/management/dashboard?period=${period}`);
+    expect(mgrDash.body.budget).toMatchObject({ revenueHalalas: DEPARTMENT, budgetsAvailable: false });
+    expect(mgrDash.body.sales.revenue.value).toBe(DEPARTMENT);
+    expect(mgrDash.body.employees.map((e: { userId: string }) => e.userId)).toEqual(
+      expect.arrayContaining([reem, String(u.majed._id)]),
+    );
   });
 });

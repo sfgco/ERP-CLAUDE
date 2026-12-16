@@ -102,3 +102,26 @@ describe('Sales review R1 — no build phase is named to a Sales user', () => {
     expect(ar.dashboard).not.toHaveProperty('phaseNote');
   });
 });
+
+/**
+ * Slice R10 — the representative's view [SAL §8.3, §13, §15; DECISIONS §42 Q35–Q38]. What a representative is sent is
+ * decided and tested on the server (`sales-r10.test.ts`); here: the pages draw a block only when it was sent.
+ */
+describe('Sales review R10 — the pages draw only what the server sent', () => {
+  const dashboard = readFileSync(join(here, 'management', 'SalesDashboardPage.tsx'), 'utf8');
+  const kpi = readFileSync(join(here, 'management', 'SalesKpiPage.tsx'), 'utf8');
+
+  it('the dashboard: the budget block, the employees group and the card «إجمالي الإيرادات» are conditional', () => {
+    expect(dashboard).toMatch(/\{d\.budget && \(/);
+    expect(dashboard).toMatch(/\{d\.employees && \(/);
+    expect(dashboard).toMatch(/\{d\.sales\.revenue && </);
+  });
+
+  it('«مؤشرات الأداء»: the revenue cell is conditional; the two counts and the target’s last change are drawn', () => {
+    expect(kpi).toMatch(/\{b\.revenue && </);
+    expect(kpi).toMatch(/b\.openTasks && </);
+    expect(kpi).toMatch(/b\.scheduledMeetings && \(/);
+    expect(kpi).toMatch(/d\.targetChange && \(/);
+    expect(ar.sales.kpi.targetLastChange).toBe('آخر تعديل للمستهدف');
+  });
+});

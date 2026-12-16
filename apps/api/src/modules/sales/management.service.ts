@@ -162,7 +162,8 @@ export async function setTarget(req: AuthedRequest, input: SetSalesTargetInput) 
       userIds: [input.userId!],
       type: 'sales.target.changed',
       bodyAr: `${input.period}: ${input.metric === 'quantity' ? `${(input.value / 1000).toLocaleString('ar-SA-u-nu-latn')} طن` : `${(input.value / 100).toLocaleString('ar-SA-u-nu-latn')} ر.س`}${input.reason ? ` — ${input.reason}` : ''}`,
-      link: `/sales/targets?period=${input.period}`,
+      // «مؤشرات الأداء» is where a representative reads his target, with the date and the reason of its last change.
+      link: `/sales/kpi?period=${input.period}`,
     });
   return doc;
 }
@@ -379,21 +380,27 @@ export async function listTargets(
   };
 }
 
+/** The store's cell of a month's target: an employee's or the department's, whole or of one service. */
+const revenueCell = (
+  period: string,
+  scope: { userId?: string; serviceType?: string },
+  metric: 'revenue' | 'quantity' = 'revenue',
+) =>
+  salesCell({
+    period,
+    scope: scope.userId ? 'user' : 'department',
+    userId: scope.userId,
+    dimension: scope.serviceType ? 'service' : 'none',
+    dimensionKey: scope.serviceType,
+    metric,
+  });
+
 export async function revenueTarget(
   period: string,
   scope: { userId?: string; serviceType?: string },
   metric: 'revenue' | 'quantity' = 'revenue',
 ): Promise<number | null> {
-  return currentModuleValue(
-    salesCell({
-      period,
-      scope: scope.userId ? 'user' : 'department',
-      userId: scope.userId,
-      dimension: scope.serviceType ? 'service' : 'none',
-      dimensionKey: scope.serviceType,
-      metric,
-    }),
-  );
+  return currentModuleValue(revenueCell(period, scope, metric));
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -443,6 +450,14 @@ export interface SalesKpiResult {
   /** Credit notes (negative) and debit notes of the month, before VAT: inside the revenue, outside every material figure. */
   notesHalalas: number | null;
   board: Record<string, { value: number | null; link?: string; amountHalalas?: number | null }>;
+  /** The last version of the revenue target the board shows: when it was set or changed, by whom and why [SAL §11.1]. */
+  targetChange: {
+    at: Date;
+    reason: string | null;
+    byName: string | null;
+    version: number;
+    withdrawn: boolean;
+  } | null;
 }
 
 /**
@@ -571,8 +586,10 @@ export async function salesKpis(
     direction,
     cumulative,
   });
+  // A representative's sales are on the board once, as «المبيعات المحققة» beside his target: no card titled
+  // «إجمالي الإيرادات» is sent to him — the title reads as the department's total [SAL §15; DECISIONS §42 Q35, Q36].
   const kpis: KpiValue[] = [
-    kpiValue(def('sales.revenue', 'halalas', 'higher', true), revenue, revTarget, period, now),
+    ...(ownOnly ? [] : [kpiValue(def('sales.revenue', 'halalas', 'higher', true), revenue, revTarget, period, now)]),
     kpiValue(def('sales.tons_sold', 'kg', 'higher', true), totalKg, qtyTarget, period, now),
     kpiValue(
       def('sales.quote_conversion', 'bp', 'higher'),
@@ -622,8 +639,44 @@ export async function salesKpis(
   const svc = q.serviceType ? { serviceType: q.serviceType } : {};
   // The figure opens the documents it is made of — invoices, credit notes and debit notes [SAL §13 «الضغط على أي مؤشر»].
   const achievedLink = achievedDocumentsLink({ period, userId, serviceType: q.serviceType });
+  // One employee's open tasks and scheduled visits and meetings, as the dashboard's employees table counts them: his own
+  // for a representative, a member of Sales for the manager who picked one [SAL §13 رابعاً; DECISIONS §42 Q37].
+  const member =
+    !userId || ownOnly
+      ? userId
+      : (await User.exists({ _id: userId, departmentId: await salesDepartmentId(), deletedAt: null }))
+        ? userId
+        : undefined;
+  const [openTasks, scheduledMeetings] = member
+    ? await Promise.all([
+        Task.countDocuments({ assigneeId: member, status: { $in: OPEN_TASK_STATUSES }, deletedAt: null }),
+        CalendarEvent.countDocuments({
+          deletedAt: null,
+          type: { $in: ['meeting', 'visit'] },
+          status: { $in: ['scheduled', 'rescheduled'] },
+          startAt: { $gte: from, $lt: to },
+          $or: [{ ownerId: member }, { participantIds: member }],
+        }),
+      ])
+    : [null, null];
+  // The last version of the target the board shows — set, changed or withdrawn — with its date and its reason.
+  const targetDoc = await moduleTarget(revenueCell(period, { userId, serviceType: q.serviceType }));
+  const lastVersion = targetDoc
+    ? (await moduleHistories([targetDoc])).get(String(targetDoc._id))?.[0]
+    : undefined;
+  const targetChange: SalesKpiResult['targetChange'] = lastVersion
+    ? {
+        at: lastVersion.at,
+        reason: lastVersion.reason || null,
+        byName:
+          lastVersion.byName ?? (await userNames([lastVersion.byUserId])).get(String(lastVersion.byUserId)) ?? null,
+        version: lastVersion.version,
+        withdrawn: lastVersion.withdrawn,
+      }
+    : null;
   const board: SalesKpiResult['board'] = {
-    monthlyTarget: { value: revTarget, link: listLink('/sales/targets', { period }) },
+    // A representative's target is on this page: «المستهدفات» is the manager's list.
+    monthlyTarget: { value: revTarget, ...(ownOnly ? {} : { link: listLink('/sales/targets', { period }) }) },
     achieved: { value: revenue, link: achievedLink },
     achievementBp: { value: revenue === null ? null : achievementBp(revenue, revTarget) },
     remaining: { value: remaining },
@@ -650,13 +703,19 @@ export async function salesKpis(
       value: rejected,
       link: listLink('/sales/quotes', { ...quoteQuery, state: 'rejected' }),
     },
-    revenue: { value: revenue, link: achievedLink },
+    ...(ownOnly ? {} : { revenue: { value: revenue, link: achievedLink } }),
     unpaidInvoices: {
       value: unpaid ? unpaid.length : null,
       amountHalalas: unpaid ? unpaid.reduce((a, u) => a + (u.remainingHalalas ?? 0), 0) : null,
       link: listLink('/sales/invoices', { unpaid: true, ...owner, ...svc }),
     },
     avgCollectionDays: { value: avgCollectionDays },
+    ...(member
+      ? {
+          openTasks: { value: openTasks, link: listLink('/sales/tasks', { assigneeId: member }) },
+          scheduledMeetings: { value: scheduledMeetings },
+        }
+      : {}),
   };
   return {
     period,
@@ -666,6 +725,7 @@ export async function salesKpis(
     materials,
     notesHalalas,
     board,
+    targetChange,
   };
 }
 
@@ -810,9 +870,13 @@ export async function salesDashboard(req: AuthedRequest, q: { period?: string },
     : null;
 
   const salesGroup = {
-    revenue: kpi.board.revenue,
+    // «إجمالي الإيرادات» is the department's card: a representative's sales are «المبيعات المحققة» beside his target.
+    ...(ownOnly ? {} : { revenue: kpi.board.revenue }),
     achieved: kpi.board.achieved,
-    monthlyTarget: kpi.board.monthlyTarget,
+    // A representative's target opens «مؤشرات الأداء», where its last change and its reason are.
+    monthlyTarget: ownOnly
+      ? { ...kpi.board.monthlyTarget, link: listLink('/sales/kpi', { period }) }
+      : kpi.board.monthlyTarget,
     achievementBp: kpi.board.achievementBp,
     remaining: kpi.board.remaining,
     openDealsValue: {
@@ -918,16 +982,14 @@ export async function salesDashboard(req: AuthedRequest, q: { period?: string },
     avgCollectionDays: kpi.board.avgCollectionDays,
   };
 
-  // Employees [SAL §13 رابعاً]: the manager and the executive see every Sales member; a rep sees his own row.
-  let members: { _id: unknown; displayNameAr?: string | null }[];
-  if (ownOnly) members = [{ _id: req.auth.user._id, displayNameAr: req.auth.user.displayNameAr }];
-  else {
-    const salesDept = await salesDepartmentId();
-    members = await User.find({ departmentId: salesDept, status: 'active', deletedAt: null })
-      .select('displayNameAr')
-      .sort({ displayNameAr: 1 })
-      .lean();
-  }
+  // Employees [SAL §13 رابعاً]: the manager and the executive compare every Sales member. A representative gets no
+  // such group: his one row repeated «مؤشرات الأداء», which is where his figures are [DECISIONS §42 Q37].
+  const members = ownOnly
+    ? []
+    : await User.find({ departmentId: await salesDepartmentId(), status: 'active', deletedAt: null })
+        .select('displayNameAr')
+        .sort({ displayNameAr: 1 })
+        .lean();
   // «المحقق» of each employee is the figure «مؤشرات الأداء» and «المستهدفات» show for him [DECISIONS §30 Q4, §42].
   const revenueOf = invEff && financeDataAvailable ? revenueReader(req, invEff) : null;
   const employees = await Promise.all(
@@ -965,14 +1027,18 @@ export async function salesDashboard(req: AuthedRequest, q: { period?: string },
 
   // Budget [SAL §8.3]: read-only from Finance. «المبالغ المصروفة» is what Finance paid of the department's approved
   // expenses in the period (its expense register — FIN §6; DECISIONS §29 Q19); budgets are not set in Finance yet.
-  // A rep sees his own numbers only: the department's spending is for the manager and the executive.
-  const spent = ownOnly ? null : await spentFacts({ departmentId: await salesDepartmentId(), from: days.from, to: days.to });
-  const budget = {
-    revenueHalalas: kpi.board.revenue.value,
-    spentHalalas: spent ? spent.paidHalalas : null,
-    remainingBudgetHalalas: null as number | null,
-    budgetsAvailable: false,
-  };
+  // The department's revenue and spending are for the manager and the executive [SAL §15 «الاطلاع على الإيرادات
+  // والتقارير»]: nothing of the block is sent to a representative, so no screen has to hide it [DECISIONS §42 Q35].
+  const budget = ownOnly
+    ? undefined
+    : {
+        revenueHalalas: kpi.board.revenue.value,
+        spentHalalas:
+          (await spentFacts({ departmentId: await salesDepartmentId(), from: days.from, to: days.to }))
+            ?.paidHalalas ?? null,
+        remainingBudgetHalalas: null as number | null,
+        budgetsAvailable: false,
+      };
   return {
     period,
     scope: eff.scope,
@@ -980,9 +1046,9 @@ export async function salesDashboard(req: AuthedRequest, q: { period?: string },
     sales: salesGroup,
     customers: customersGroup,
     opportunities: opportunitiesGroup,
-    employees,
+    ...(ownOnly ? {} : { employees }),
     collection: collectionGroup,
-    budget,
+    ...(budget ? { budget } : {}),
     kpis: kpi.kpis,
   };
 }

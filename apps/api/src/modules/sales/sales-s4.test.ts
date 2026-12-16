@@ -159,11 +159,13 @@ describe('Sales S4 — targets, KPIs, dashboard, library, discussions, calendar 
     const majed = await request(app())
       .get(`/api/v1/sales/management/kpi?period=${period}`)
       .set(auth(t.majed));
-    expect(majed.body.kpis.find((k: { code: string }) => k.code === 'sales.revenue').actual).toBe(0);
+    expect(majed.body.board.achieved.value).toBe(0);
+    // The card «إجمالي الإيرادات» is the department's: a rep's sales are «المبيعات المحققة» on the board [DECISIONS §42].
+    expect(majed.body.kpis.map((k: { code: string }) => k.code)).not.toContain('sales.revenue');
     const reem = await request(app())
       .get(`/api/v1/sales/management/kpi?period=${period}&userId=${ctx.u.majed._id}`)
       .set(auth(t.reem));
-    expect(reem.body.kpis.find((k: { code: string }) => k.code === 'sales.revenue').actual).toBe(120_000_00);
+    expect(reem.body.board.achieved.value).toBe(120_000_00);
     // A service filter that matches nothing gives zero, not someone else's figure.
     const svc = await request(app())
       .get(`/api/v1/sales/management/kpi?period=${period}&serviceType=destruction`)
@@ -183,7 +185,9 @@ describe('Sales S4 — targets, KPIs, dashboard, library, discussions, calendar 
         .get(`/api/v1/sales/management/dashboard?period=${period}`)
         .set(auth(t[who]));
       expect(d.status, JSON.stringify(d.body)).toBe(200);
-      expect(d.body.budget).toMatchObject({ budgetsAvailable: false, spentHalalas: null });
+      // The budget block is the manager's and the executive's; nothing of it is sent to a rep [SAL §8.3, §15].
+      if (who === 'reem') expect(d.body.budget).toBeUndefined();
+      else expect(d.body.budget).toMatchObject({ budgetsAvailable: false, spentHalalas: null });
       const cards: { value: number | null; link?: string }[] = [
         ...Object.values(d.body.customers as Record<string, { value: number; link: string }>),
         d.body.sales.won,
@@ -200,7 +204,7 @@ describe('Sales S4 — targets, KPIs, dashboard, library, discussions, calendar 
         expect(list.status, `${who} ${c.link}`).toBe(200);
         expect(list.body.total, `${who} ${c.link}`).toBe(c.value);
       }
-      if (who === 'reem') expect(d.body.employees).toHaveLength(1);
+      if (who === 'reem') expect(d.body.employees).toBeUndefined();
       else expect(d.body.employees.length).toBeGreaterThanOrEqual(3);
     }
     const mgr = await request(app())

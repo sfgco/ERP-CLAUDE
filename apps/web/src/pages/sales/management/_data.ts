@@ -48,11 +48,23 @@ export interface KpiResponse {
     | 'quotesSent'
     | 'quotesAccepted'
     | 'quotesRejected'
-    | 'revenue'
     | 'unpaidInvoices'
     | 'avgCollectionDays',
     BoardCard
-  >;
+  > &
+    /**
+     * «إجمالي الإيرادات» is not sent to a representative: his sales are `achieved`, once. The two counts are sent when
+     * one employee is in view — the representative himself, or the employee the manager picked [SAL §13, §15].
+     */
+    Partial<Record<'revenue' | 'openTasks' | 'scheduledMeetings', BoardCard>>;
+  /** The last version of the target the board shows — set, changed or withdrawn: when, by whom and why [SAL §11.1]. */
+  targetChange?: {
+    at: string;
+    reason: string | null;
+    byName: string | null;
+    version: number;
+    withdrawn: boolean;
+  } | null;
 }
 export interface DashboardEmployee {
   userId: string;
@@ -69,24 +81,19 @@ export interface DashboardResponse {
   scope: string;
   financeDataAvailable: boolean;
   sales: Record<
-    | 'revenue'
-    | 'achieved'
-    | 'monthlyTarget'
-    | 'achievementBp'
-    | 'remaining'
-    | 'openDealsValue'
-    | 'won'
-    | 'lost',
+    'achieved' | 'monthlyTarget' | 'achievementBp' | 'remaining' | 'openDealsValue' | 'won' | 'lost',
     BoardCard
-  >;
+  > & { /** Not sent to a representative [SAL §15]. */ revenue?: BoardCard };
   customers: Record<'total' | 'new' | 'potential' | 'active' | 'followUpDue' | 'referredFromCs', BoardCard>;
   opportunities: Record<
     'new' | 'inProgress' | 'quotesSent' | 'quotesAccepted' | 'quotesRejected' | 'followUpOverdue',
     BoardCard
   >;
-  employees: DashboardEmployee[];
+  /** The team's table: the manager's and the executive's. A representative's own figures are on «مؤشرات الأداء». */
+  employees?: DashboardEmployee[];
   collection: Record<'invoices' | 'paid' | 'unpaid' | 'overdue' | 'avgCollectionDays', BoardCard>;
-  budget: {
+  /** The department's revenue, spending and budget, read-only from Finance [SAL §8.3]: never sent to a representative. */
+  budget?: {
     revenueHalalas: number | null;
     spentHalalas: number | null;
     remainingBudgetHalalas: number | null;

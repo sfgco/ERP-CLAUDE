@@ -1,7 +1,18 @@
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Card, EmptyState, Input, PageHeader, QueryError, Spinner, Table, Td } from '@/shared/ui';
+import {
+  Alert,
+  Badge,
+  Card,
+  EmptyState,
+  Input,
+  PageHeader,
+  QueryError,
+  Spinner,
+  Table,
+  Td,
+} from '@/shared/ui';
 import { sar } from '../../hr/_data';
 import { currentPeriod, useSalesAchieved, type AchievedDocument } from './_data';
 
@@ -62,7 +73,9 @@ export function SalesAchievedPage() {
           {!d.financeDataAvailable && <Alert kind="info">{t('sales.kpi.noFinanceData')}</Alert>}
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="text-xs text-slate-600">{t('sales.achieved.net')}</div>
-            <div className="mt-1 text-2xl font-bold tabular">{d.netHalalas === null ? '—' : sar(d.netHalalas)}</div>
+            <div className="mt-1 text-2xl font-bold tabular">
+              {d.netHalalas === null ? '—' : sar(d.netHalalas)}
+            </div>
             <p className="mt-2 text-xs leading-5 text-slate-500">{t('sales.achieved.how')}</p>
           </div>
           <Card>
@@ -97,7 +110,9 @@ export function SalesAchievedPage() {
                     </Td>
                     <Td>{r.customerName || '—'}</Td>
                     <Td className="tabular whitespace-nowrap">{formatDate(r.date)}</Td>
-                    <Td className={`tabular whitespace-nowrap ${r.subtotalHalalas < 0 ? 'text-red-700' : ''}`}>
+                    <Td
+                      className={`tabular whitespace-nowrap ${r.subtotalHalalas < 0 ? 'text-red-700' : ''}`}
+                    >
                       <span dir="ltr">{sar(r.subtotalHalalas)}</span>
                     </Td>
                   </tr>
