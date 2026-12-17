@@ -62,4 +62,3 @@ describe('Sales home — «متابعات مستحقة» counts to the end of th
     expect((await salesHome(req, new Date('2026-12-10T20:59:59.999Z'))).followUpsDue).toBe(1);
   });
 });
-
