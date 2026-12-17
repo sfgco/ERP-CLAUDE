@@ -94,15 +94,13 @@ export function AppShell() {
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
-      <aside className="hidden border-e border-slate-200 bg-white lg:block">
+      {/* Pinned to the screen's height: the page scrolls beside it, the menu scrolls inside it (walk 8). */}
+      <aside className="sticky top-0 hidden h-dvh self-start border-e border-slate-200 bg-white lg:block">
         <Sidebar onNavigate={() => setOpen(false)} groupState={groupState} setGroup={setGroup} />
       </aside>
       {open && (
         <div className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden" onClick={() => setOpen(false)}>
-          <aside
-            className="h-full w-72 max-w-[85vw] overflow-y-auto bg-white shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <aside className="h-full w-72 max-w-[85vw] bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
             <Sidebar
               onNavigate={() => setOpen(false)}
               onClose={() => setOpen(false)}
@@ -205,9 +203,11 @@ function Sidebar({
       </Link>
     );
 
+  // Three rows at the full height: the logo on top and the user with «تسجيل الخروج» at the bottom stay put; only the
+  // links and groups between them scroll, without carrying the scroll on to the page behind (walk 8).
   return (
-    <nav className="flex min-h-full flex-col gap-1 p-3" aria-label={t('nav.mainMenu')}>
-      <div className="mb-3 flex items-center justify-between px-2 py-1">
+    <div className="flex h-full flex-col">
+      <div className="flex shrink-0 items-center justify-between px-5 pt-4 pb-3">
         <BrandLockup className="h-9 w-auto min-w-0 max-w-full object-contain" />
         {onClose && (
           <button
@@ -219,37 +219,42 @@ function Sidebar({
           </button>
         )}
       </div>
-      {sections.map((s) => link(s, !!current && sectionAddresses(s).includes(current)))}
-      {groups.length > 0 && <div className="my-2 border-t border-slate-200" role="separator" />}
-      {groups.map((g) => {
-        const holdsCurrent = g.items.some((i) => i.to === current);
-        const isOpen = groupState[g.code] ?? (g.openFor(c) || holdsCurrent);
-        const panel = `${id}-${g.code}`;
-        return (
-          <div key={g.code}>
-            <button
-              type="button"
-              onClick={() => setGroup(g.code, !isOpen)}
-              aria-expanded={isOpen}
-              aria-controls={panel}
-              className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-3 text-start text-slate-500 transition hover:bg-slate-50"
-            >
-              {/* The size sits on the text: the global `button { font: inherit }` outranks a button's own text-* classes. */}
-              <span className="text-xs font-semibold tracking-wide">{t(g.label)}</span>
-              <ChevronDown
-                className={cx('size-4 shrink-0 transition-transform', isOpen && 'rotate-180')}
-                aria-hidden
-              />
-            </button>
-            {isOpen && (
-              <div id={panel} className="flex flex-col gap-1 pb-2">
-                {g.items.map((i) => link(i, i.to === current))}
-              </div>
-            )}
-          </div>
-        );
-      })}
-      <div className="mt-auto border-t border-slate-200 pt-3">
+      <nav
+        className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-3 pb-3"
+        aria-label={t('nav.mainMenu')}
+      >
+        {sections.map((s) => link(s, !!current && sectionAddresses(s).includes(current)))}
+        {groups.length > 0 && <div className="my-2 border-t border-slate-200" role="separator" />}
+        {groups.map((g) => {
+          const holdsCurrent = g.items.some((i) => i.to === current);
+          const isOpen = groupState[g.code] ?? (g.openFor(c) || holdsCurrent);
+          const panel = `${id}-${g.code}`;
+          return (
+            <div key={g.code}>
+              <button
+                type="button"
+                onClick={() => setGroup(g.code, !isOpen)}
+                aria-expanded={isOpen}
+                aria-controls={panel}
+                className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-3 text-start text-slate-500 transition hover:bg-slate-50"
+              >
+                {/* The size sits on the text: the global `button { font: inherit }` outranks a button's own text-* classes. */}
+                <span className="text-xs font-semibold tracking-wide">{t(g.label)}</span>
+                <ChevronDown
+                  className={cx('size-4 shrink-0 transition-transform', isOpen && 'rotate-180')}
+                  aria-hidden
+                />
+              </button>
+              {isOpen && (
+                <div id={panel} className="flex flex-col gap-1 pb-2">
+                  {g.items.map((i) => link(i, i.to === current))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </nav>
+      <div className="shrink-0 border-t border-slate-200 p-3">
         <div className="truncate px-3 text-sm font-medium text-slate-800">{user?.displayNameAr}</div>
         <div className="truncate px-3 text-xs text-slate-500">{user?.email}</div>
         <button
@@ -260,7 +265,7 @@ function Sidebar({
           {t('actions.logout')}
         </button>
       </div>
-    </nav>
+    </div>
   );
 }
 

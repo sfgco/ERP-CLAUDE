@@ -398,4 +398,16 @@ describe("the owner's EP1 walk (2026-12-16)", () => {
     for (const f of ['pages/requests/RequestsListPage.tsx', 'pages/hr/ProfileChangesPage.tsx'])
       expect(src(f), f).not.toContain("t('hr.directory')");
   });
+
+  it('8 — the menu is pinned to the screen; only its links scroll, the logo and the sign-out stay put', () => {
+    // The desktop column holds the screen's height while the page scrolls beside it.
+    expect(shell).toContain('sticky top-0 hidden h-dvh self-start');
+    // Logo, links, user: the links alone scroll, in the column and in the phone drawer alike.
+    expect(shell).toContain('<div className="flex h-full flex-col">');
+    expect(shell).toContain('min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain');
+    expect(shell).toContain('<div className="shrink-0 border-t border-slate-200 p-3">');
+    // The drawer no longer scrolls as a whole, which would carry the logo and the sign-out away.
+    expect(shell).not.toContain('max-w-[85vw] overflow-y-auto');
+    expect(shell).not.toContain('mt-auto border-t');
+  });
 });
