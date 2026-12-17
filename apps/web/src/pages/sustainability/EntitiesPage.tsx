@@ -21,20 +21,82 @@ interface EntityFull extends EntityCard {
 }
 const emptyContact = (): Contact => ({ name: '', mobile: '' });
 
+/** The sector as stored, with «قيمة سابقة» when the list no longer carries it [DECISIONS §43 Q3]. */
+export function SectorText({ sector, legacy }: { sector: string; legacy: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      {sector}
+      {legacy && <Badge tone="amber">{t('sus.entities.legacy')}</Badge>}
+    </span>
+  );
+}
+
+/**
+ * «جهات تحتاج اختيار قطاع» [DECISIONS §43 Q3]: for the department's manager, the count of entities whose sector the list
+ * no longer has, a way to list them, and the one audited move of the values whose new name is plain («حكومي» →
+ * «قطاع حكومي»). «غير ربحي» is never guessed: the manager opens each entity and picks one of the two association sectors.
+ */
+function NeedsSectorBanner({ showing, onShow }: { showing: boolean; onShow: (on: boolean) => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const meta = useSusMeta();
+  const move = useMutation({
+    mutationFn: () => post<{ moved: number; left: number }>('/sustainability/entities/sector-moves'),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['sus'] });
+      toast(t('sus.entities.moved', { n: r.moved }));
+    },
+    onError: (err) => toast(errorMessage(err), 'error'),
+  });
+  const m = meta.data;
+  if (!m?.can.editLists || !m.needsSector) return null;
+  return (
+    <Alert kind="warning">
+      <div className="space-y-2">
+        <p>{t('sus.entities.needsSector', { n: m.needsSector, values: m.legacySectors.map((v) => `«${v.value}»`).join(' · ') })}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => onShow(!showing)}>
+            {showing ? t('sus.entities.showAll') : t('sus.entities.showNeedsSector')}
+          </Button>
+          {m.sectorMoves.map((x) => (
+            <Button key={x.from} variant="secondary" loading={move.isPending} onClick={() => window.confirm(t('sus.entities.moveConfirm', { from: x.from, to: x.to, n: x.count })) && move.mutate()}>
+              {t('sus.entities.move', { from: x.from, to: x.to, n: x.count })}
+            </Button>
+          ))}
+        </div>
+      </div>
+    </Alert>
+  );
+}
+
 export function EntitiesPage() {
   const { t } = useTranslation();
   const meta = useSusMeta();
-  const [f, setF] = useState({ q: '', sector: '', region: '' });
+  const [f, setF] = useState({ q: '', sector: '', region: '', needsSector: '' });
   const [creating, setCreating] = useState(false);
   const q = useQuery({ queryKey: ['sus', 'entities', f], queryFn: () => get<{ items: EntityCard[]; total: number }>(`/sustainability/entities${query(f)}`) });
   return (
     <>
-      <PageHeader title={t('sus.entities.title')} subtitle={t('sus.entities.subtitle')} actions={meta.data?.can.createEntity && <Button onClick={() => setCreating(true)}>{t('sus.entities.add')}</Button>} />
+      <PageHeader
+        title={f.needsSector ? t('sus.entities.needsSectorTitle') : t('sus.entities.title')}
+        subtitle={t('sus.entities.subtitle')}
+        actions={meta.data?.can.createEntity && <Button onClick={() => setCreating(true)}>{t('sus.entities.add')}</Button>}
+      />
+      <div className="mb-3">
+        <NeedsSectorBanner showing={!!f.needsSector} onShow={(on) => setF((s) => ({ ...s, needsSector: on ? '1' : '' }))} />
+      </div>
       <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
         <Input placeholder={t('sus.entities.search')} value={f.q} onChange={(e) => setF((s) => ({ ...s, q: e.target.value }))} />
         <Select value={f.sector} onChange={(e) => setF((s) => ({ ...s, sector: e.target.value }))} aria-label={t('sus.entities.sector')}>
           <option value="">{t('sus.entities.allSectors')}</option>
           {meta.data?.sectors.map((x) => <option key={x}>{x}</option>)}
+          {meta.data?.legacySectors.map((x) => (
+            <option key={`legacy-${x.value}`} value={x.value}>
+              {`${x.value} (${t('sus.entities.legacy')})`}
+            </option>
+          ))}
         </Select>
         <Select value={f.region} onChange={(e) => setF((s) => ({ ...s, region: e.target.value }))} aria-label={t('sus.common.region')}>
           <option value="">{t('sus.common.allRegions')}</option>
@@ -56,7 +118,9 @@ export function EntitiesPage() {
                   {e.nameAr}
                 </Link>
               </Td>
-              <Td>{e.sector}</Td>
+              <Td>
+                <SectorText sector={e.sector} legacy={e.sectorLegacy} />
+              </Td>
               <Td>{[e.region, e.city].filter(Boolean).join(' — ')}</Td>
               <Td>{e.contacts[0] ? `${e.contacts[0].name} · ${e.contacts[0].mobile}` : '—'}</Td>
             </tr>
@@ -73,7 +137,9 @@ export function EntityDialog({ entity, onClose, onCreated, prefill }: { entity?:
   const toast = useToast();
   const qc = useQueryClient();
   const meta = useSusMeta();
-  const [f, setF] = useState({ legalNameAr: entity?.nameAr ?? prefill?.legalNameAr ?? '', crNumber: '', unifiedNumber: '', sector: entity?.sector ?? '', region: entity?.region ?? '', city: entity?.city ?? '', notes: entity?.notes ?? '' });
+  // An old sector value is not offered again: the entity is saved with a sector from the list (§43 Q3).
+  const legacySector = entity?.sectorLegacy ? entity.sector : null;
+  const [f, setF] = useState({ legalNameAr: entity?.nameAr ?? prefill?.legalNameAr ?? '', crNumber: '', unifiedNumber: '', sector: legacySector ? '' : (entity?.sector ?? ''), region: entity?.region ?? '', city: entity?.city ?? '', notes: entity?.notes ?? '' });
   const [contacts, setContacts] = useState<Contact[]>(entity?.contacts.length ? entity.contacts : [{ name: prefill?.contactName ?? '', mobile: prefill?.mobile ?? '' }]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [same, setSame] = useState<{ partyId: string; legalNameAr: string }[] | null>(null);
@@ -136,7 +202,7 @@ export function EntityDialog({ entity, onClose, onCreated, prefill }: { entity?:
           </Alert>
         )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Field label={t('sus.entities.sector')} required error={errors.sector}>
+          <Field label={t('sus.entities.sector')} required error={errors.sector} hint={legacySector ? t('sus.entities.legacyHint', { value: legacySector }) : undefined}>
             <Select value={f.sector} onChange={set('sector')}>
               <option value="">{t('sus.common.choose')}</option>
               {meta.data?.sectors.map((x) => <option key={x}>{x}</option>)}
@@ -230,7 +296,9 @@ export function EntityPage() {
           <Row label={t('sus.entities.name')}>{e.nameAr}</Row>
           {e.crNumber && <Row label={t('sus.entities.crNumber')}>{<span className="tabular">{e.crNumber}</span>}</Row>}
           {e.unifiedNumber && <Row label={t('sus.entities.unifiedNumber')}>{<span className="tabular">{e.unifiedNumber}</span>}</Row>}
-          <Row label={t('sus.entities.sector')}>{e.sector}</Row>
+          <Row label={t('sus.entities.sector')}>
+            <SectorText sector={e.sector} legacy={e.sectorLegacy} />
+          </Row>
           <Row label={t('sus.common.region')}>{[e.region, e.city].filter(Boolean).join(' — ')}</Row>
           {e.notes && <Row label={t('sus.common.notes')}>{e.notes}</Row>}
           <div className="pt-3">
