@@ -546,6 +546,14 @@ export interface ListInvoicesQuery {
   missingPdf?: boolean;
 }
 /**
+ * A condition the caller asked for, added beside what the filter already holds and never in place of it. Writing
+ * `filter.salesOwnerUserId = …` on a filter built from an own scope replaced the scope's key of the same name, so a
+ * Sales representative who put a colleague's id in the address read that colleague's invoices [SAL §15; FIN §12].
+ */
+function andAlso(filter: FilterQuery<unknown>, cond: FilterQuery<unknown>): void {
+  filter.$and = [...((filter.$and as FilterQuery<unknown>[] | undefined) ?? []), cond];
+}
+/**
  * The invoice list filter, shared by the list and the Sales dashboard so a card's number is exactly the list it opens
  * (SAL §13 «إمكانية الضغط على أي مؤشر لعرض التفاصيل»).
  */
@@ -579,7 +587,8 @@ export function invoiceListFilter(
   if (query.salesOrderId) filter.salesOrderId = query.salesOrderId;
   if (query.contractId) filter.contractId = query.contractId;
   if (query.collectionState) filter.collectionState = query.collectionState;
-  if (query.ownerUserId) filter.salesOwnerUserId = new Types.ObjectId(query.ownerUserId);
+  // Beside the scope, never on its key: a representative's scope is `salesOwnerUserId: himself` [SAL §15].
+  if (query.ownerUserId) andAlso(filter, { salesOwnerUserId: new Types.ObjectId(query.ownerUserId) });
   if (query.unpaid) filter.remainingHalalas = { $gt: 0 };
   if (query.overdue) Object.assign(filter, { remainingHalalas: { $gt: 0 }, dueDate: { $lt: now } });
   if (query.issuedFrom || query.issuedTo)
@@ -591,7 +600,7 @@ export function invoiceListFilter(
   // «بلا ملف البرنامج»: issued invoices whose program PDF is not attached yet (walk point 3).
   if (query.missingPdf) Object.assign(filter, { ...ISSUED, pdfAttachmentId: null });
   // $and, not $or: the department scope already uses $or and must not be replaced by the search.
-  if (query.q) filter.$and = [{ $or: [{ number: query.q.toUpperCase() }, { externalNumber: query.q }] }];
+  if (query.q) andAlso(filter, { $or: [{ number: query.q.toUpperCase() }, { externalNumber: query.q }] });
   return filter;
 }
 
