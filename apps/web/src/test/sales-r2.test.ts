@@ -100,3 +100,18 @@ describe('Sales periods and «تقرير أداء القسم» [SAL §13; DECISI
     );
   });
 });
+
+/**
+ * The owner's walk of 2026-12-16 [SAL §10.4; DECISIONS §42 Q56]: two lists on «العملاء» both read «كل التصنيفات». The
+ * tags filter's first option is his own word, «كل الوسوم», and did not wait; the rest of Q56 is R12's.
+ */
+describe('«كل الوسوم» on the tags filter [SAL §10.4; DECISIONS §42 Q56]', () => {
+  it('the tags filter and the classification filter no longer read the same', () => {
+    const sales = ar.sales as { tags: Record<string, string>; customers: Record<string, string> };
+    expect(sales.tags.all).toBe('كل الوسوم');
+    expect(sales.customers.allClassifications).toBe('كل التصنيفات');
+    const page = src('pages/sales/CustomersPage.tsx');
+    expect(page).toContain('<option value="">{t(\'sales.tags.all\')}</option>');
+    expect(page).toContain('<option value="">{t(\'sales.customers.allClassifications\')}</option>');
+  });
+});
