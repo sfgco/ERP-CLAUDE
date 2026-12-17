@@ -3,9 +3,10 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { OPS_RECEIPT_SOURCES, OPS_RECEIPT_SOURCE_AR, SUS_RECEIPT_SOURCE_AR } from '@eayni/shared';
-import { get, post } from '@/lib/api';
+import { api, get, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
+import { useExportResources } from '@/lib/exportResources';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
@@ -152,12 +153,94 @@ export function WeightsFormPage() {
   );
 }
 
+type MaterialKg = { materialCode: string; materialName: string; kg: number };
+/** `countedKg`: what the row adds to the totals — the receipt, or the chosen material's kilograms. */
+type DailyRow = ReceiptCard & { countedKg: number };
 interface Daily {
-  items: ReceiptCard[];
+  items: DailyRow[];
+  /** Live receipts of the whole filter; the rows shown stop at a thousand (`truncated`). */
   total: number;
   totalKg: number;
-  byMaterial: { materialCode: string; materialName: string; kg: number }[];
-  can: { add: boolean; correct: boolean };
+  byMaterial: MaterialKg[];
+  bySource: { sourceType: string; labelAr: string; receipts: number; kg: number; byMaterial: MaterialKg[] }[];
+  /** Corrected rows shown on request; they are in no total. */
+  corrected: number;
+  truncated: boolean;
+  can: { add: boolean; correct: boolean; export: boolean };
+}
+const tonFormat = new Intl.NumberFormat('ar-SA-u-nu-latn', { maximumFractionDigits: 3 });
+
+/**
+ * The page's export [OPS §5, §6; DECISIONS §44 N6 — Q31–Q35]: the core export builder with the page's own filters. The
+ * file carries what the page shows — a row for each receipt, a column for each material received in the period — and
+ * the rest is offered in «الحقول المصدَّرة». The column «صُحّح بسجل أحدث» goes with the box that shows those rows.
+ */
+const DAILY_EXPORT = 'ops.weights.daily';
+const OFFERED_ONLY = ['sourceLabel', 'at', 'notes', 'correctionReason'];
+function DailyExport({ filters, materials }: { filters: Record<string, string>; materials: string[] }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const resources = useExportResources();
+  const def = resources.data?.items.find((r) => r.resource === DAILY_EXPORT);
+  const withCorrected = filters.includeCorrected === 'true';
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const [open, setOpen] = useState(false);
+  const offered = (def?.fields ?? []).filter((x) => x.key !== 'corrected');
+  const chosen = picked ?? offered.filter((x) => (x.key.startsWith('m:') ? materials.includes(x.key.slice(2)) : !OFFERED_ONLY.includes(x.key))).map((x) => x.key);
+  const fields = (def?.fields ?? []).filter((x) => (x.key === 'corrected' ? withCorrected : chosen.includes(x.key))).map((x) => x.key);
+  const download = useMutation({
+    mutationFn: async (format: 'xlsx' | 'pdf') => {
+      const { includeCorrected: _box, ...rest } = filters;
+      const body = { resource: DAILY_EXPORT, fields, filters: { ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v)), ...(withCorrected ? { includeCorrected: true } : {}) }, format, limit: 5000 };
+      const res = await api<Response>('/export', { method: 'POST', body, raw: true });
+      const blob = await res.blob();
+      const url = URL.createObjectURL(format === 'pdf' ? new Blob([blob], { type: 'text/html' }) : blob);
+      if (format === 'pdf') window.open(url, '_blank', 'noopener');
+      else {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `daily-weights-${filters.from}-${filters.to}.xlsx`;
+        a.click();
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    },
+    onError: (e) => toast(errorMessage(e), 'error'),
+  });
+  if (!def) return null;
+  return (
+    <div className="mb-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-slate-600">{t('sus.weights.exportHint')}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {t('sus.weights.exportFields', { n: fields.length })}
+          </Button>
+          <Button variant="secondary" loading={download.isPending && download.variables === 'xlsx'} disabled={!chosen.length || download.isPending} onClick={() => download.mutate('xlsx')}>
+            {t('ops.reports.excel')}
+          </Button>
+          <Button variant="secondary" loading={download.isPending && download.variables === 'pdf'} disabled={!chosen.length || download.isPending} onClick={() => download.mutate('pdf')}>
+            {t('ops.reports.pdf')}
+          </Button>
+        </div>
+      </div>
+      {open && (
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-100 pt-3">
+          {offered.map((x) => (
+            <label key={x.key} className="flex items-center gap-1 text-sm">
+              <input type="checkbox" checked={chosen.includes(x.key)} onChange={(e) => setPicked(e.target.checked ? [...chosen, x.key] : chosen.filter((k) => k !== x.key))} />
+              {x.labelAr}
+            </label>
+          ))}
+          {withCorrected && (
+            <label className="flex items-center gap-1 text-sm text-slate-500">
+              <input type="checkbox" checked disabled />
+              {t('sus.receipt.corrected')}
+            </label>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 export function DailyWeightsPage() {
   const { t } = useTranslation();
@@ -165,6 +248,7 @@ export function DailyWeightsPage() {
   const meta = useSusMeta();
   const [sp, setSp] = useSearchParams();
   const today = riyadhToday();
+  const ton = (v: number) => `${tonFormat.format(v / 1000)} ${t('sus.units.ton')}`;
   const f = { from: sp.get('from') ?? today, to: sp.get('to') ?? today, region: sp.get('region') ?? '', materialCode: sp.get('materialCode') ?? '', sourceType: sp.get('sourceType') ?? '', includeCorrected: sp.get('includeCorrected') ?? '' };
   const set = (k: string, v: string) => {
     const next = new URLSearchParams(sp);
@@ -177,6 +261,8 @@ export function DailyWeightsPage() {
   const q = useQuery({ queryKey: ['sus', 'receipts', f], queryFn: () => get<Daily>(`/ops/weights${query({ ...f, includeCorrected: f.includeCorrected === 'true' ? true : undefined })}`) });
   const [fixing, setFixing] = useState<ReceiptCard | null>(null);
   const [open, setOpen] = useState<ReceiptCard | null>(null);
+  // With a material chosen the page speaks of that material alone: its lines, its kilograms, its totals (DECISIONS §44 N6).
+  const chosenMaterial = f.materialCode ? (meta.data?.materials.find((m) => m.code === f.materialCode)?.nameAr ?? f.materialCode) : '';
   // Every source of the one store (Q8): Sustainability records open their page; Sales and CS records open the Operations request.
   const link = (r: ReceiptCard) => (r.sourceType === 'entity' || !r.sourceId ? null : r.sourceType === 'initiative' || r.sourceType === 'destruction' ? `/sustainability/${KIND_PATH[r.sourceType]}/${r.sourceId}` : `/ops/requests/${r.sourceType}/${r.sourceId}`);
   return (
@@ -216,25 +302,46 @@ export function DailyWeightsPage() {
           ))}
         </Select>
       </div>
+      {q.data?.can.export && <DailyExport filters={f} materials={q.data.byMaterial.map((m) => m.materialCode)} />}
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
         <Spinner />
       ) : (
         <div className="space-y-4">
+          {chosenMaterial && <Alert kind="info">{t('sus.weights.materialOnly', { name: chosenMaterial })}</Alert>}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
               <div className="text-xs text-slate-500">{t('sus.weights.totalReceived')}</div>
               <div className="text-xl font-bold tabular">{kg(q.data.totalKg)}</div>
+              <div className="text-sm text-slate-600 tabular">{ton(q.data.totalKg)}</div>
               <div className="text-xs text-slate-500">{t('sus.weights.receipts', { n: q.data.total })}</div>
             </div>
             {q.data.byMaterial.map((m) => (
               <div key={m.materialCode} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
                 <div className="text-xs text-slate-500">{m.materialName}</div>
                 <div className="text-xl font-bold tabular">{kg(m.kg)}</div>
+                <div className="text-sm text-slate-600 tabular">{ton(m.kg)}</div>
               </div>
             ))}
           </div>
+          {q.data.bySource.length > 0 && (
+            <section aria-label={t('sus.weights.bySource')}>
+              <h2 className="mb-2 text-sm font-semibold text-slate-700">{t('sus.weights.bySource')}</h2>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                {q.data.bySource.map((s) => (
+                  <div key={s.sourceType} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                    <div className="text-xs text-slate-500">{s.labelAr}</div>
+                    <div className="text-lg font-bold tabular">{kg(s.kg)}</div>
+                    <div className="text-sm text-slate-600 tabular">{ton(s.kg)}</div>
+                    <div className="text-xs text-slate-500">{t('sus.weights.receipts', { n: s.receipts })}</div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          {q.data.truncated && <Alert kind="info">{t('sus.weights.truncated', { shown: q.data.items.length, n: q.data.total })}</Alert>}
+          {q.data.corrected > 0 && <Alert kind="info">{t('sus.weights.correctedShown', { n: q.data.corrected })}</Alert>}
           {!q.data.items.length ? (
             <EmptyState title={t('sus.weights.empty')} />
           ) : (
@@ -251,8 +358,10 @@ export function DailyWeightsPage() {
                   <Td>{link(r) ? <Link className="text-brand-700 hover:underline" to={link(r)!}>{`${r.sourceNumber} — ${r.sourceLabel ?? ''}`}</Link> : OPS_RECEIPT_SOURCE_AR.entity}</Td>
                   <Td>{r.entityName}</Td>
                   <Td>{r.region}</Td>
-                  <Td>{r.lines.map((l) => `${l.materialName}: ${kg(l.weightKg)}`).join(' · ')}</Td>
-                  <Td className="font-semibold tabular">{kg(r.totalKg)}</Td>
+                  <Td>
+                    {(f.materialCode ? r.lines.filter((l) => l.materialCode === f.materialCode) : r.lines).map((l) => `${l.materialName}: ${kg(l.weightKg)}`).join(' · ')}
+                  </Td>
+                  <Td className="font-semibold tabular">{kg(r.countedKg)}</Td>
                   <Td>{r.byName}</Td>
                   <Td>
                     {q.data!.can.correct && !r.corrected && (
