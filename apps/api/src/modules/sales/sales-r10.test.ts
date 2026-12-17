@@ -444,7 +444,7 @@ describe('Sales R10 — what a representative is sent [SAL §8.3, §11.1, §13, 
       expect(kpi.body.board.revenue).toBeUndefined();
       expect(kpi.body.board.achieved.value).toBe(OWN);
       // Her target is on this page: the cell opens no other list.
-      expect(kpi.body.board.monthlyTarget).toEqual({ value: 150_000_00 });
+      expect(kpi.body.board.monthlyTarget).toEqual({ value: 150_000_00, monthsEntered: 1, months: 1 });
       expect(kpi.body.board.remaining.value).toBe(150_000_00 - OWN);
       expect(kpi.body.board.openTasks).toEqual({ value: 1, link: `/sales/tasks?assigneeId=${reem}` });
       expect(kpi.body.board.scheduledMeetings).toEqual({ value: 1 });
@@ -468,7 +468,12 @@ describe('Sales R10 — what a representative is sent [SAL §8.3, §11.1, §13, 
     expect(dash.body.employees).toBeUndefined();
     expect(dash.body.sales.revenue).toBeUndefined();
     expect(dash.body.sales.achieved.value).toBe(OWN);
-    expect(dash.body.sales.monthlyTarget).toEqual({ value: 150_000_00, link: `/sales/kpi?period=${period}` });
+    expect(dash.body.sales.monthlyTarget).toEqual({
+      value: 150_000_00,
+      monthsEntered: 1,
+      months: 1,
+      link: `/sales/kpi?period=${period}`,
+    });
     expect(dash.body.kpis.map((k: { code: string }) => k.code)).not.toContain('sales.revenue');
 
     // Nothing she is sent holds the department's total, a colleague's sales, the department's target or a spending
