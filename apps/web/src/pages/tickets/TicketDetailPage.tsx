@@ -118,7 +118,7 @@ export function TicketDetailPage() {
           <>
             <Badge tone={ticketTone[r.state]}>{t(`tickets.states.${r.state}`)}</Badge>
             <Link
-              to={r.requesterUserId === user?.id ? '/me/tickets' : '/tickets'}
+              to={r.requesterUserId === user?.id ? '/me/profile/requests?list=tickets' : '/tickets'}
               className="text-sm text-brand-700 hover:underline"
             >
               {t('actions.back')}

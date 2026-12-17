@@ -99,7 +99,7 @@ export function ProfileChangesPage() {
           <Table
             head={[
               '#',
-              t('hr.directory'),
+              t('hr.employee'),
               t('profileChanges.change'),
               t('profile.proof'),
               t('common.date'),

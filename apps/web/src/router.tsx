@@ -1,5 +1,7 @@
 import { Navigate, createBrowserRouter } from 'react-router';
 import { AppShell } from './shared/layout/AppShell';
+import { MovedTo, PortalSection, SectionIndex } from './shared/layout/PortalSection';
+import { MyPerformanceTab, MyRequestsTab } from './pages/me/ProfileTabs';
 import { RequireAuth, RequireGate, RequireGuest, RequirePermission } from './shared/layout/guards';
 import { NotFoundPage, ServerAddressPage } from './shared/layout/StatusPages';
 import { LoginPage } from './pages/auth/LoginPage';
@@ -124,11 +126,9 @@ import { PerformancePage } from './pages/hr/PerformancePage';
 import { AppraisalPage } from './pages/hr/AppraisalPage';
 import { ImprovementPlanPage } from './pages/hr/ImprovementPlanPage';
 import { TeamAppraisalsPage } from './pages/manager/TeamAppraisalsPage';
-import { MyPerformancePage } from './pages/me/PerformancePage';
 import { DisciplinaryActionPage, DisciplinePage } from './pages/hr/DisciplinePage';
 import { TrainingPage } from './pages/hr/TrainingPage';
 import { TrainingCoursePage } from './pages/hr/TrainingCoursePage';
-import { MyTrainingPage } from './pages/me/TrainingPage';
 import { RecruitmentPage } from './pages/hr/RecruitmentPage';
 import { RequisitionPage } from './pages/hr/RequisitionPage';
 import { OfferPage } from './pages/hr/OfferPage';
@@ -213,28 +213,48 @@ export const router = createBrowserRouter([
             children: [
               { path: '/', element: <DashboardPage /> },
               { path: '/notifications', element: <NotificationsPage /> },
-              { path: '/me/security', element: <SecurityPage /> },
-              { path: '/me/profile', element: <ProfilePage /> },
-              { path: '/me/requests', element: <RequestsListPage view="mine" /> },
+              // «الملف الشخصي» [EP §5–8, §11; HR §3.4–3.10] (DECISIONS §40 Q10–Q18): one URL per tab, the section's own
+              // address opens the first tab the user sees. The old addresses below lead to their tab.
+              {
+                element: <PortalSection section="profile" />,
+                children: [
+                  { path: '/me/profile', element: <SectionIndex section="profile" /> },
+                  { path: '/me/profile/data', element: <ProfilePage /> },
+                  { path: '/me/profile/finance', element: <PayslipsPage /> },
+                  { path: '/me/profile/requests', element: <MyRequestsTab /> },
+                  { path: '/me/profile/attendance', element: <AttendancePage /> },
+                  { path: '/me/profile/performance', element: <MyPerformanceTab /> },
+                  { path: '/me/profile/security', element: <SecurityPage /> },
+                ],
+              },
+              { path: '/me/security', element: <MovedTo to="/me/profile/security" /> },
+              { path: '/me/requests', element: <MovedTo to="/me/profile/requests" /> },
+              { path: '/me/attendance', element: <MovedTo to="/me/profile/attendance" /> },
+              { path: '/me/payslips', element: <MovedTo to="/me/profile/finance" /> },
+              { path: '/me/performance', element: <MovedTo to="/me/profile/performance" /> },
+              { path: '/me/training', element: <MovedTo to="/me/profile/performance?list=training" /> },
+              { path: '/me/tickets', element: <MovedTo to="/me/profile/requests?list=tickets" /> },
               { path: '/me/requests/:id', element: <RequestDetailPage /> },
               { path: '/hr/requests/:id', element: <RequestDetailPage /> },
-              { path: '/manager/requests', element: <RequestsListPage view="inbox" /> },
-              { path: '/manager/team', element: <TeamPage /> },
-              // H2 attendance [HR §3.4]: the employee's screen, the manager's team view; HR screens below.
-              { path: '/me/attendance', element: <AttendancePage /> },
-              { path: '/manager/attendance', element: <TeamAttendancePage /> },
-              // H3a [HR §3.6–3.8]: own payslips, own performance and training; the manager's appraisals.
-              { path: '/me/payslips', element: <PayslipsPage /> },
-              { path: '/me/performance', element: <MyPerformancePage /> },
-              { path: '/me/training', element: <MyTrainingPage /> },
+              // «لوحة تحكم الفريق» [EP §4; HR §3.4, §3.5, §3.7] (DECISIONS §40 Q19–Q20): the manager's pages as tabs.
+              {
+                element: <PortalSection section="team" />,
+                children: [
+                  { path: '/manager', element: <SectionIndex section="team" /> },
+                  { path: '/manager/dashboard', element: <ManagerDashboardPage /> },
+                  { path: '/manager/requests', element: <RequestsListPage view="inbox" /> },
+                  { path: '/manager/team', element: <TeamPage /> },
+                  { path: '/manager/attendance', element: <TeamAttendancePage /> },
+                  { path: '/manager/appraisals', element: <TeamAppraisalsPage /> },
+                ],
+              },
+              // The resignation / end of service keeps its own page; it is also a list of «طلباتي» (Q12).
               { path: '/me/offboarding', element: <MyOffboardingPage /> },
-              { path: '/manager/appraisals', element: <TeamAppraisalsPage /> },
               // Appraisal, plan and action details: the API decides per record (employee / manager / HR).
               { path: '/hr/performance/appraisals/:id', element: <AppraisalPage /> },
               { path: '/hr/performance/plans/:id', element: <ImprovementPlanPage /> },
               { path: '/hr/discipline/:id', element: <DisciplinaryActionPage /> },
               { path: '/hr/training/:id', element: <TrainingCoursePage /> },
-              { path: '/me/tickets', element: <TicketsListPage view="mine" /> },
               { path: '/tickets', element: <TicketsListPage view="assigned" /> },
               { path: '/tickets/:id', element: <TicketDetailPage /> },
               { path: '/news', element: <NewsPage /> },
@@ -242,14 +262,19 @@ export const router = createBrowserRouter([
               { path: '/me/reports', element: <ReportsListPage view="mine" /> },
               { path: '/reports', element: <ReportsListPage view="team" /> },
               { path: '/reports/:id', element: <ReportDetailPage /> },
-              { path: '/manager/dashboard', element: <ManagerDashboardPage /> },
               { path: '/hr/requests', element: <RequestsListPage view="queue" /> },
               {
                 element: <RequirePermission resource="tasks" action="view" />,
                 children: [
-                  { path: '/tasks', element: <TasksPage /> },
-                  { path: '/tasks/board', element: <BoardPage /> },
-                  { path: '/tasks/:id', element: <TasksPage /> },
+                  // «مهامي» [EP §10] (DECISIONS §40 Q2, Q21): assigned to me, and the department's board for who assigns.
+                  {
+                    element: <PortalSection section="tasks" />,
+                    children: [
+                      { path: '/tasks', element: <TasksPage /> },
+                      { path: '/tasks/board', element: <BoardPage /> },
+                      { path: '/tasks/:id', element: <TasksPage /> },
+                    ],
+                  },
                 ],
               },
               {

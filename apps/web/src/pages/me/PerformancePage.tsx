@@ -48,15 +48,8 @@ export function MyPerformancePage() {
   const d = q.data;
   return (
     <>
-      <PageHeader
-        title={t('performance.myTitle')}
-        subtitle={t('performance.myHint')}
-        actions={
-          <Link to="/me/training" className="text-sm text-brand-700 hover:underline">
-            {t('nav.myTraining')}
-          </Link>
-        }
-      />
+      {/* The training list sits beside this page in the profile's performance tab (DECISIONS §40): no link here. */}
+      <PageHeader title={t('performance.myTitle')} subtitle={t('performance.myHint')} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t('performance.tabs.goals')}>
           {!d.goals.length ? (

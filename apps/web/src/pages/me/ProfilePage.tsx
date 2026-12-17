@@ -73,9 +73,9 @@ interface ChangeReq {
 
 function Row({ label, value, dir }: { label: string; value?: ReactNode; dir?: 'ltr' | 'rtl' }) {
   return (
-    <div className="grid grid-cols-[140px_1fr] gap-2 py-1.5 text-sm">
+    <div className="grid grid-cols-[140px_minmax(0,1fr)] gap-2 py-1.5 text-sm">
       <dt className="text-slate-500">{label}</dt>
-      <dd dir={dir} className={cx('text-slate-900', dir === 'ltr' && 'break-all text-start')}>
+      <dd dir={dir} className={cx('break-words text-slate-900', dir === 'ltr' && 'break-all text-start')}>
         {value || '—'}
       </dd>
     </div>
@@ -192,7 +192,8 @@ export function ProfilePage() {
       <div className="grid gap-4 lg:grid-cols-2">
         {/* 5.1 personal */}
         <Card title={t('hr.sections.personal')}>
-          <div className="flex items-start gap-4">
+          {/* The photo above the fields on a phone: beside it, the 140px labels left the values too narrow. */}
+          <div className="flex flex-col items-start gap-4 sm:flex-row">
             <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-50 text-2xl font-bold text-brand-800">
               {photoUrl ? (
                 <img src={photoUrl} alt="" className="size-full object-cover" />
@@ -200,7 +201,7 @@ export function ProfilePage() {
                 e.fullNameAr.slice(0, 1)
               )}
             </div>
-            <div className="flex-1">
+            <div className="w-full min-w-0 flex-1">
               <dl>
                 <Row label={t('common.name')} value={e.fullNameAr} />
                 <Row label={t('hr.gender')} value={t(`hr.genders.${e.gender}`)} />
