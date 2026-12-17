@@ -1,5 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import type { KpiStatus, SalesLibraryCategory, SalesTargetDimension, SalesTargetMetric } from '@eayni/shared';
+import type {
+  KpiStatus,
+  SalesLibraryCategory,
+  SalesPerformanceNoteKind,
+  SalesPerformanceRowKey,
+  SalesPeriodKind,
+  SalesTargetDimension,
+  SalesTargetMetric,
+} from '@eayni/shared';
 import { get } from '@/lib/api';
 import i18n from '@/i18n';
 import { sar } from '../../hr/_data';
@@ -22,9 +30,26 @@ export interface BoardCard {
   value: number | null;
   link?: string;
   amountHalalas?: number | null;
+  /** `period`: invoices issued in the period. `open`: everything not collected to date, whatever its month. */
+  basis?: 'period' | 'open';
+  /** A target over several months: how many of them have one. */
+  monthsEntered?: number;
+  months?: number;
+}
+/** The period an answer is for, as the server resolved it. */
+export interface PeriodWindow {
+  kind: SalesPeriodKind;
+  key: string;
+  months: number;
+  firstMonth: string;
+  lastMonth: string;
+  /** Riyadh days, inclusive. */
+  from: string;
+  to: string;
 }
 export interface KpiResponse {
   period: string;
+  window: PeriodWindow;
   scope: string;
   financeDataAvailable: boolean;
   kpis: KpiValue[];
@@ -70,6 +95,7 @@ export interface DashboardEmployee {
   userId: string;
   name: string;
   target: number | null;
+  targetMonthsEntered: number;
   achieved: number | null;
   achievementBp: number | null;
   openTasks: number;
@@ -78,6 +104,7 @@ export interface DashboardEmployee {
 }
 export interface DashboardResponse {
   period: string;
+  window: PeriodWindow;
   scope: string;
   financeDataAvailable: boolean;
   sales: Record<
@@ -151,12 +178,60 @@ export interface AchievedDocument {
 }
 export interface AchievedResponse {
   period: string;
+  window: PeriodWindow;
   userId: string | null;
   userName: string | null;
   serviceType: string | null;
+  /** The documents that carry no service type: the row «غير محدد» of the performance report. */
+  noService: boolean;
   financeDataAvailable: boolean;
   items: AchievedDocument[];
   netHalalas: number | null;
+}
+/** One version of what the Sales manager typed on a row of «تقرير أداء القسم». */
+export interface PerformanceNoteVersion {
+  text: string;
+  version: number;
+  byName: string;
+  at: string;
+}
+export interface PerformanceNoteCell {
+  /** The wording in force; null when none was written or it was withdrawn. */
+  current: PerformanceNoteVersion | null;
+  versions: PerformanceNoteVersion[];
+}
+export interface PerformanceRow {
+  key: SalesPerformanceRowKey;
+  serviceAr: string;
+  targetHalalas: number | null;
+  targetMonthsEntered: number;
+  actualHalalas: number | null;
+  achievementBp: number | null;
+  evidenceLink: string | null;
+  evidence: PerformanceNoteCell;
+  note: PerformanceNoteCell;
+}
+export interface PerformanceResponse {
+  period: string;
+  window: PeriodWindow;
+  responsible: string[];
+  generatedAt: string;
+  canWriteNotes: boolean;
+  financeDataAvailable: boolean;
+  rows: PerformanceRow[];
+  total: PerformanceRow & {
+    targetSource: 'department' | 'rows' | null;
+    rowsTargetHalalas: number | null;
+    targetsDiffer: boolean;
+  };
+}
+export interface SavePerformanceNote {
+  period?: string;
+  from?: string;
+  to?: string;
+  rowKey: SalesPerformanceRowKey;
+  kind: SalesPerformanceNoteKind;
+  text: string;
 }
 export interface LibraryDoc {
   _id: string;
@@ -176,20 +251,30 @@ const qs = (p: Record<string, string | number | boolean | undefined>) =>
     .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
     .join('&');
 
-export const useSalesKpi = (p: { period?: string; userId?: string; serviceType?: string }) =>
+/** A period as the API takes it: a month, a quarter or a year in `period`, or `from` and `to` together. */
+type PeriodParams = { period?: string; from?: string; to?: string };
+export const useSalesKpi = (p: PeriodParams & { userId?: string; serviceType?: string }) =>
   useQuery({
     queryKey: ['sales', 'kpi', p],
     queryFn: () => get<KpiResponse>(`/sales/management/kpi?${qs(p)}`),
   });
-export const useSalesAchieved = (p: { period?: string; userId?: string; serviceType?: string }) =>
+export const useSalesAchieved = (
+  p: PeriodParams & { userId?: string; serviceType?: string; noService?: string },
+) =>
   useQuery({
     queryKey: ['sales', 'achieved', p],
     queryFn: () => get<AchievedResponse>(`/sales/management/achieved?${qs(p)}`),
   });
-export const useSalesDashboard = (period?: string) =>
+export const useSalesDashboard = (p: PeriodParams) =>
   useQuery({
-    queryKey: ['sales', 'dashboard', period ?? ''],
-    queryFn: () => get<DashboardResponse>(`/sales/management/dashboard?${qs({ period })}`),
+    queryKey: ['sales', 'dashboard', p],
+    queryFn: () => get<DashboardResponse>(`/sales/management/dashboard?${qs(p)}`),
+  });
+export const useSalesPerformance = (p: PeriodParams, enabled = true) =>
+  useQuery({
+    queryKey: ['sales', 'performance', p],
+    queryFn: () => get<PerformanceResponse>(`/sales/management/performance?${qs(p)}`),
+    enabled,
   });
 export const useSalesTargets = (p: { period?: string; from?: string; to?: string; userId?: string }) =>
   useQuery({

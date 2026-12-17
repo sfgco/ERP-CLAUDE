@@ -11,6 +11,7 @@ import { Alert, Badge, Button, Card, PageHeader, QueryError, Spinner, Table, Td,
 import { useToast } from '@/shared/ui/Toast';
 import { NewRequestDialog } from '../requests/NewRequestDialog';
 import { clock, dayStatusTone, hm, hours, useAttendancePolicy, type AttendanceDayRow, type DaysSummary, type PunchRow } from '../hr/_attendance';
+import { readLocation, sendPunch, type Verdict } from './punch';
 
 interface Me {
   today: string;
@@ -24,27 +25,6 @@ interface Me {
   month: DaysSummary & { from: string; to: string };
   provisional: boolean;
 }
-interface Verdict {
-  reason: 'ok' | 'outside' | 'no_location' | 'inaccurate' | 'no_site';
-  siteName?: string;
-  distanceM?: number;
-  radiusM?: number;
-  within: boolean | null;
-}
-type Geo = { lat: number; lng: number; accuracyM?: number };
-
-function readLocation(): Promise<{ location?: Geo; error?: 'denied' | 'unavailable' | 'timeout' }> {
-  return new Promise((resolve) => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) return resolve({ error: 'unavailable' });
-    navigator.geolocation.getCurrentPosition(
-      (pos) => resolve({ location: { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracyM: Math.round(pos.coords.accuracy) } }),
-      (err) => resolve({ error: err.code === 1 ? 'denied' : err.code === 3 ? 'timeout' : 'unavailable' }),
-      { enableHighAccuracy: true, timeout: 12_000, maximumAge: 0 },
-    );
-  });
-}
-const newKey = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-
 /**
  * «واجهة تسجيل الحضور والانصراف» [HR §3.4 ثالثاً], phone-first: the two buttons, live clock, location check, today's
  * state, hours / lateness / overtime, the history, and the correction request. Location is read only when a button is
@@ -85,13 +65,7 @@ export function AttendancePage() {
         const check = await post<Verdict>('/hr/attendance/me/check', { location: loc.location }).catch(() => null);
         if (check) setVerdict(check);
       }
-      return post<{ punch: PunchRow; day: AttendanceDayRow; verdict: Verdict; duplicate: boolean }>('/hr/attendance/me/punch', {
-        type,
-        location: loc.location ?? null,
-        locationError: loc.error,
-        idempotencyKey: newKey(),
-        source: /Mobi|Android/i.test(navigator.userAgent) ? 'mobile' : 'web',
-      });
+      return sendPunch(type, loc);
     },
     onSuccess: (r) => {
       setVerdict(r.verdict);

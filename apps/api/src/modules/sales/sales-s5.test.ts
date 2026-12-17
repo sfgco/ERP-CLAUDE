@@ -17,7 +17,7 @@ const binary = (r: request.Test) =>
   });
 
 describe('Sales S5 — reports and the API document [SAL §12, §18 (16), §18 (20)]', () => {
-  it('reports: the manager and the executive get the thirteen reports, reps and other departments none; figures come from Finance invoices', async () => {
+  it('reports: the manager and the executive get every report of the list, reps and other departments none; figures come from Finance invoices', async () => {
     const ctx = await setup();
     const { t, u } = ctx;
     const { invoice, period } = await soldAndInvoiced(ctx, { tons: 2, externalNumber: 'INV-S5-1' });

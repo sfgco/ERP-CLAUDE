@@ -54,6 +54,8 @@ import { opportunityListFilter } from './service';
 import { listContracts } from './contracts.service';
 import { quoteListFilter } from './quotes.service';
 import { marketAverageBetween, revenueDocumentsScope, revenueTarget } from './management.service';
+import { buildPerformance } from './performance.service';
+import { salesWindow } from './periods';
 import { PriceItem } from './pricing.model';
 
 /**
@@ -228,7 +230,7 @@ async function materialRows(c: Ctx, facts: Facts) {
 const days = (from: Date, to: Date) => Math.round(((to.getTime() - from.getTime()) / 86_400_000) * 10) / 10;
 
 // ------------------------------------------------------------------------------------------------
-// The thirteen reports
+// The reports
 // ------------------------------------------------------------------------------------------------
 interface ReportDef {
   code: string;
@@ -423,6 +425,48 @@ const REPORTS: ReportDef[] = [
               : null,
         };
       }),
+  },
+
+  // R2 — «تقرير أداء القسم» [SAL §12, §13; DECISIONS §42 Q5–Q12]: the sheet and the printable page of the report the
+  // screen shows. Whole months only (targets are monthly); the department's report, so no employee and no service filter.
+  {
+    code: 'performance',
+    labelAr: 'تقرير أداء القسم',
+    fields: [
+      plain('service', 'خط الخدمة'),
+      money('target', 'المستهدف'),
+      plain('targetMonths', 'أشهر المستهدف المدخلة'),
+      money('actual', 'الإيراد الفعلي'),
+      percent('achievementBp', 'نسبة الإنجاز'),
+      plain('evidence', 'موقع الشاهد'),
+      plain('note', 'ملاحظات'),
+    ],
+    rows: async (c) => {
+      const first = c.f.from.slice(0, 7);
+      const last = c.f.to.slice(0, 7);
+      if (c.f.from !== periodDays(first).from || c.f.to !== periodDays(last).to)
+        throw badRequest('تقرير أداء القسم يُستخرج لأشهر كاملة: من أول يوم في شهر إلى آخر يوم في شهر', [
+          { path: 'from', message: 'اختر أشهراً كاملة' },
+        ]);
+      if (c.f.ownerUserId || c.f.serviceType)
+        throw badRequest('تقرير أداء القسم للقسم كاملاً بكل خطوط الخدمة: أزل فلتر الموظف ونوع الخدمة');
+      const months = periodsBetween(first, last);
+      if (months[months.length - 1] !== last) throw badRequest('الفترة لا تتجاوز 24 شهراً');
+      const w = salesWindow({ from: first, to: last });
+      const report = await buildPerformance(c.req, w);
+      return [...report.rows, report.total].map((r) => ({
+        service: r.serviceAr,
+        target: r.targetHalalas ?? '',
+        targetMonths:
+          w.months.length > 1 && r.targetHalalas !== null
+            ? `${r.targetMonthsEntered} من ${w.months.length}`
+            : '',
+        actual: r.actualHalalas ?? '',
+        achievementBp: r.achievementBp ?? '',
+        evidence: [r.evidence.current?.text, r.evidenceFilterAr].filter(Boolean).join(' — '),
+        note: r.note.current?.text ?? '',
+      }));
+    },
   },
 
   // ثانياً: تقارير العملاء

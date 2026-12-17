@@ -82,6 +82,9 @@ export const SALES_ROLES: RoleDefinition[] = [
       { resource: 'sales.dashboard', actions: ['view'], scope: 'department' },
       // S5 [SAL §12 «نظام تقارير يسمح لمدير المبيعات والإدارة التنفيذية»]
       { resource: 'sales.reports', actions: ['view', 'export'], scope: 'department' },
+      // R2 [SAL §12, §13; DECISIONS §42 Q9, Q11]: the typed notes of «تقرير أداء القسم» — the Sales manager adds a version,
+      // the executive reads. A resource of its own, so the grant reaches databases whose roles are already seeded.
+      { resource: 'sales.report_notes', actions: ['create'], scope: 'department' },
       { resource: 'sales.library', actions: ['view', 'create', 'edit', 'delete'], scope: 'department' },
     ],
     fieldRules: [],

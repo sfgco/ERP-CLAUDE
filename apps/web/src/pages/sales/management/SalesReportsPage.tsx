@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { SALES_REPORTS, SALES_REPORT_GROUPS, SALES_SERVICE_TYPES } from '@eayni/shared';
@@ -24,6 +25,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { useSalesTeam } from '../_data';
 import { currentPeriod } from './_data';
 import { useExportResources } from '@/lib/exportResources';
+import { PerformanceReportPanel } from './PerformanceReportPanel';
 
 interface Resource {
   resource: string;
@@ -38,6 +40,8 @@ interface Preview {
   total: number;
 }
 const PREFIX = 'sales.report.';
+/** «تقرير أداء القسم» has its own screen (head, total, notes) in place of the fields and the preview [SAL §13]. */
+const PERFORMANCE = 'performance';
 
 function monthBounds(period: string) {
   const [y, m] = period.split('-').map(Number);
@@ -49,6 +53,7 @@ function monthBounds(period: string) {
  * التقارير والمخرجات [SAL §12]: the five report groups for the Sales manager and the executive. Choose a report, the
  * period, the employee, the service and the report's own variant; pick the fields; preview; export to Excel or PDF.
  * The server applies the caller's permissions to every row (SAL §12 «مراعاة صلاحيات المستخدم»).
+ * The report chosen is in the address (`?report=`), so a link from the dashboard opens it directly.
  */
 export function SalesReportsPage() {
   const { t } = useTranslation();
@@ -65,7 +70,17 @@ export function SalesReportsPage() {
       ),
     [resources.data],
   );
-  const [code, setCode] = useState(SALES_REPORTS[0].code);
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('report');
+  const code = SALES_REPORTS.find((r) => r.code === asked)?.code ?? SALES_REPORTS[0].code;
+  const setCode = (next: string) => {
+    const out = new URLSearchParams(params);
+    out.set('report', next);
+    // The months of the performance report's period belong to it alone; the other reports take days below.
+    if (next !== PERFORMANCE) for (const k of ['period', 'from', 'to']) out.delete(k);
+    setParams(out, { replace: true });
+  };
+  const performance = code === PERFORMANCE;
   const def = SALES_REPORTS.find((r) => r.code === code)!;
   const current = available.get(PREFIX + code);
   const month = monthBounds(currentPeriod());
@@ -166,150 +181,162 @@ export function SalesReportsPage() {
                 ))}
               </div>
             </Card>
-            <Card title={t('sales.reports.filters')}>
-              <div className="space-y-2">
-                <div className="grid grid-cols-2 gap-2">
-                  <Field label={t('sales.reports.from')}>
-                    <Input
-                      type="date"
-                      dir="ltr"
-                      value={filters.from ?? ''}
-                      onChange={(e) => set('from', e.target.value)}
-                    />
-                  </Field>
-                  <Field label={t('sales.reports.to')}>
-                    <Input
-                      type="date"
-                      dir="ltr"
-                      value={filters.to ?? ''}
-                      onChange={(e) => set('to', e.target.value)}
-                    />
-                  </Field>
+            {!performance && (
+              <>
+                <Card title={t('sales.reports.filters')}>
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-2">
+                      <Field label={t('sales.reports.from')}>
+                        <Input
+                          type="date"
+                          dir="ltr"
+                          value={filters.from ?? ''}
+                          onChange={(e) => set('from', e.target.value)}
+                        />
+                      </Field>
+                      <Field label={t('sales.reports.to')}>
+                        <Input
+                          type="date"
+                          dir="ltr"
+                          value={filters.to ?? ''}
+                          onChange={(e) => set('to', e.target.value)}
+                        />
+                      </Field>
+                    </div>
+                    {def.granularity && (
+                      <Field label={t('sales.reports.granularity')}>
+                        <Select
+                          value={filters.granularity ?? 'day'}
+                          onChange={(e) => set('granularity', e.target.value)}
+                        >
+                          {(['day', 'week', 'month'] as const).map((g) => (
+                            <option key={g} value={g}>
+                              {t(`sales.reports.granularities.${g}`)}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                    )}
+                    {def.segments && (
+                      <Field label={t('sales.reports.segment')}>
+                        <Select
+                          value={filters.segment ?? def.segments[0]}
+                          onChange={(e) => set('segment', e.target.value)}
+                        >
+                          {def.segments.map((s) => (
+                            <option key={s} value={s}>
+                              {t(`sales.reports.segments.${code}.${s}`)}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                    )}
+                    <Field label={t('sales.kpi.employee')}>
+                      <Select
+                        value={filters.ownerUserId ?? ''}
+                        onChange={(e) => set('ownerUserId', e.target.value)}
+                      >
+                        <option value="">{t('sales.kpi.wholeDepartment')}</option>
+                        {team.data?.items.map((p) => (
+                          <option key={p.userId} value={p.userId}>
+                            {p.fullNameAr}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <Field label={t('sales.kpi.service')}>
+                      <Select
+                        value={filters.serviceType ?? ''}
+                        onChange={(e) => set('serviceType', e.target.value)}
+                      >
+                        <option value="">{t('sales.kpi.allServices')}</option>
+                        {SALES_SERVICE_TYPES.map((s) => (
+                          <option key={s} value={s}>
+                            {t(`sales.services.${s}`)}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  </div>
+                </Card>
+                <Card title={t('export.fields')}>
+                  <ul className="space-y-1 text-sm">
+                    {current?.fields.map((f) => (
+                      <li key={f.key}>
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={fields.includes(f.key)}
+                            onChange={() => toggle(f.key)}
+                          />
+                          <span>{f.labelAr}</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    onClick={() => preview.mutate()}
+                    disabled={!fields.length}
+                    loading={preview.isPending}
+                  >
+                    {t('export.preview')}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => download.mutate('xlsx')}
+                    disabled={!fields.length}
+                    loading={download.isPending && download.variables === 'xlsx'}
+                  >
+                    {t('export.excel')}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => download.mutate('pdf')}
+                    disabled={!fields.length}
+                    loading={download.isPending && download.variables === 'pdf'}
+                  >
+                    {t('sales.reports.pdf')}
+                  </Button>
                 </div>
-                {def.granularity && (
-                  <Field label={t('sales.reports.granularity')}>
-                    <Select
-                      value={filters.granularity ?? 'day'}
-                      onChange={(e) => set('granularity', e.target.value)}
-                    >
-                      {(['day', 'week', 'month'] as const).map((g) => (
-                        <option key={g} value={g}>
-                          {t(`sales.reports.granularities.${g}`)}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                )}
-                {def.segments && (
-                  <Field label={t('sales.reports.segment')}>
-                    <Select
-                      value={filters.segment ?? def.segments[0]}
-                      onChange={(e) => set('segment', e.target.value)}
-                    >
-                      {def.segments.map((s) => (
-                        <option key={s} value={s}>
-                          {t(`sales.reports.segments.${code}.${s}`)}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                )}
-                <Field label={t('sales.kpi.employee')}>
-                  <Select
-                    value={filters.ownerUserId ?? ''}
-                    onChange={(e) => set('ownerUserId', e.target.value)}
-                  >
-                    <option value="">{t('sales.kpi.wholeDepartment')}</option>
-                    {team.data?.items.map((p) => (
-                      <option key={p.userId} value={p.userId}>
-                        {p.fullNameAr}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label={t('sales.kpi.service')}>
-                  <Select
-                    value={filters.serviceType ?? ''}
-                    onChange={(e) => set('serviceType', e.target.value)}
-                  >
-                    <option value="">{t('sales.kpi.allServices')}</option>
-                    {SALES_SERVICE_TYPES.map((s) => (
-                      <option key={s} value={s}>
-                        {t(`sales.services.${s}`)}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              </div>
-            </Card>
-            <Card title={t('export.fields')}>
-              <ul className="space-y-1 text-sm">
-                {current?.fields.map((f) => (
-                  <li key={f.key}>
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={fields.includes(f.key)}
-                        onChange={() => toggle(f.key)}
-                      />
-                      <span>{f.labelAr}</span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => preview.mutate()} disabled={!fields.length} loading={preview.isPending}>
-                {t('export.preview')}
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => download.mutate('xlsx')}
-                disabled={!fields.length}
-                loading={download.isPending && download.variables === 'xlsx'}
-              >
-                {t('export.excel')}
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => download.mutate('pdf')}
-                disabled={!fields.length}
-                loading={download.isPending && download.variables === 'pdf'}
-              >
-                {t('sales.reports.pdf')}
-              </Button>
-            </div>
-          </div>
-          <Card
-            className="self-start"
-            title={
-              preview.data
-                ? t('export.previewOf', { shown: preview.data.rows.length, total: preview.data.total })
-                : current?.labelAr
-            }
-          >
-            {preview.isPending ? (
-              <Spinner />
-            ) : preview.data ? (
-              preview.data.rows.length ? (
-                <Table head={preview.data.header}>
-                  {preview.data.rows.map((r, i) => (
-                    <tr key={i}>
-                      {r.map((v, j) => (
-                        <Td key={j} className="whitespace-nowrap text-xs tabular">
-                          {cell(v, preview.data!.columns[j]?.kind)}
-                        </Td>
-                      ))}
-                    </tr>
-                  ))}
-                </Table>
-              ) : (
-                <EmptyState title={t('sales.reports.noRows')} />
-              )
-            ) : (
-              <p className="text-sm text-slate-500">{t('sales.reports.previewHint')}</p>
+              </>
             )}
-          </Card>
+          </div>
+          {performance ? (
+            <PerformanceReportPanel />
+          ) : (
+            <Card
+              className="self-start"
+              title={
+                preview.data
+                  ? t('export.previewOf', { shown: preview.data.rows.length, total: preview.data.total })
+                  : current?.labelAr
+              }
+            >
+              {preview.isPending ? (
+                <Spinner />
+              ) : preview.data ? (
+                preview.data.rows.length ? (
+                  <Table head={preview.data.header}>
+                    {preview.data.rows.map((r, i) => (
+                      <tr key={i}>
+                        {r.map((v, j) => (
+                          <Td key={j} className="whitespace-nowrap text-xs tabular">
+                            {cell(v, preview.data!.columns[j]?.kind)}
+                          </Td>
+                        ))}
+                      </tr>
+                    ))}
+                  </Table>
+                ) : (
+                  <EmptyState title={t('sales.reports.noRows')} />
+                )
+              ) : (
+                <p className="text-sm text-slate-500">{t('sales.reports.previewHint')}</p>
+              )}
+            </Card>
+          )}
         </div>
       )}
     </>

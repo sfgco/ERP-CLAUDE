@@ -17,7 +17,7 @@ import { claimAttachments } from '../../core/files/service';
 import { canonicalTags } from '../../core/tags/service';
 import type { UserDoc } from '../../core/auth/model';
 import { withTransaction } from '../../db';
-import { riyadhDayRange } from '../../core/dates/businessDays';
+import { riyadhDate, riyadhDayEndOf, riyadhDayRange } from '../../core/dates/businessDays';
 import {
   assertSalesTarget,
   canAccessCustomer,
@@ -538,12 +538,16 @@ export async function runOpportunityFollowUps(now = new Date()): Promise<{ notif
   return { notified };
 }
 
-/** The Sales landing page [SAL §18 «الواجهة الرئيسية»]: my follow-ups, my open opportunities, my customers. */
-export async function salesHome(req: AuthedRequest) {
+/**
+ * The Sales landing page [SAL §18 «الواجهة الرئيسية»]: my follow-ups, my open opportunities, my customers.
+ *
+ * «متابعات مستحقة» counts what is due up to the end of today in Riyadh [SAL §10.2; CLAUDE.md «Time zone Asia/Riyadh»]. The
+ * end of the UTC day is 02:59 in Riyadh: counted to it, a follow-up due this afternoon was missing between midnight and
+ * 03:00, and tomorrow's early follow-ups were counted for the rest of the day.
+ */
+export async function salesHome(req: AuthedRequest, now = new Date()) {
   const me = req.auth.user._id;
-  const now = new Date();
-  const endOfToday = new Date(now);
-  endOfToday.setUTCHours(23, 59, 59, 999);
+  const endOfToday = riyadhDayEndOf(riyadhDate(now));
   const custScope = opportunityScopeFilter(req.auth.user, req.authz!);
   const [myCustomers, followUpsDue, openOpportunities, overdueOpportunities, leadsForMe, deptCustomers] =
     await Promise.all([
