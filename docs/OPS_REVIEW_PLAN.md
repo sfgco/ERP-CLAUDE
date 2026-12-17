@@ -1,8 +1,8 @@
 # Operations: plan for the reviewer's notes
 
-Written 2026-12-15 on `ops-review-plan` in the worktree `erp-1-ops`, from `origin/main` at `c7615be`, and synced to `afbfc8e` before the push. Sources: the reviewer's notes on the Operations department, written as the Operations manager on staging (§0); the owner's brief that came with them and the owner's two corrections of the same day; `docs/SPECS.md` (OPS whole; SAL §5, §6 and §10.3; SUS §6 and §9–§11; CS §6.2 and §6.4–§6.8); `docs/DECISIONS.md`; `docs/OPS_PLAN.md` and `docs/OPS_COVERAGE.md`; `docs/SALES_REVIEW_PLAN.md`, approved in DECISIONS §42 and merged into `main` while this plan was being written; `docs/EP_REDESIGN_PLAN.md` on `origin/hr-ep-plan` (DECISIONS §40); `docs/APP_PLAN.md` on `origin/cs-app-plan` (a draft, not approved); the code on `main`. **Added on 2026-12-16:** the reviewer's second group of notes, written under the heading «مشرف التشغيل» (§0.2), read against OPS §2.2–§3 and §8, SAL §5.6, §7.1 and §9, MKT §9, FIN §7, DECISIONS §25, §28 Q8 and Q17, §30 Q8 and §40 «التقويم المشترك», and the portal plan's §3.6 on `origin/hr-ep-plan`. **Added later the same day:** the owner's written description of the two images, which the owner says is the template itself and final (§0.1); §3.5 is matched to it.
+Written 2026-12-15 on `ops-review-plan` in the worktree `erp-1-ops`, from `origin/main` at `c7615be`, and synced to `afbfc8e` before the push. Sources: the reviewer's notes on the Operations department, written as the Operations manager on staging (§0); the owner's brief that came with them and the owner's two corrections of the same day; `docs/SPECS.md` (OPS whole; SAL §5, §6 and §10.3; SUS §6 and §9–§11; CS §6.2 and §6.4–§6.8); `docs/DECISIONS.md`; `docs/OPS_PLAN.md` and `docs/OPS_COVERAGE.md`; `docs/SALES_REVIEW_PLAN.md`, approved in DECISIONS §42 and merged into `main` while this plan was being written; `docs/EP_REDESIGN_PLAN.md` on `origin/hr-ep-plan` (DECISIONS §40); `docs/APP_PLAN.md` on `origin/cs-app-plan` (a draft, not approved); the code on `main`. **Added on 2026-12-16:** the reviewer's second group of notes, written under the heading «مشرف التشغيل» (§0.2), read against OPS §2.2–§3 and §8, SAL §5.6, §7.1 and §9, MKT §9, FIN §7, DECISIONS §25, §28 Q8 and Q17, §30 Q8 and §40 «التقويم المشترك», and the portal plan's §3.6 on `origin/hr-ep-plan`. **Added later the same day:** the owner's written description of the two images, which the owner says is the template itself and final (§0.1); §3.5 is matched to it. **Added on 2026-12-17:** the reviewer's answers to the message — thirty, as the owner sent it — matched to the questions by their text (§5); the owner's two rulings held since 2026-12-16 (Q44, Q48); the branch synced to `origin/main` at `5371d53`, which brought DECISIONS §43, the Sustainability review plan and the portal's EP1; the entry DECISIONS §44.
 
-**Status.** A plan only. This branch changes no product code, no setting, no seed and no DECISIONS entry; its only file is this one. **The owner's questions were answered on 2026-12-16** (§5): every recommendation is approved, the values stay empty until the owner gives them, and the areas of the monthly report are the ones written in the template. The owner also said: no merge and no build. **The second group** adds N7–N13 (§3.7–§3.13), cards S7–S12, questions Q36–Q47 and §12 «لخطط أخرى». The owner answered its owner questions the same day: Q45 and the owner's parts of Q43 and Q44 are approved on the recommendations; Q40 waits for the reviewer's answer about selling paper. **The template is matched** (§3.5), from the owner's written description: Q16 and Q19 are settled, the questions about the template are reworded, and three are new — Q48, Q49 and Q50. The owner then sent Q48 on to the reviewer, as question 29 of the message. The reviewer's message is twenty-nine questions (§5). No slice starts before the owner says so.
+**Status.** A plan only. This branch changes no product code, no setting and no seed. Its files are this one and `docs/DECISIONS.md`, a shared file, for the entry §44 the owner asked for on 2026-12-17. **The owner's questions were answered on 2026-12-16** (§5): every recommendation is approved, the values stay empty until the owner gives them, and the areas of the monthly report are the ones written in the template. **The second group** adds N7–N13 (§3.7–§3.13), cards S7–S12, questions Q36–Q47 and §12 «لخطط أخرى». **The template is matched** (§3.5), from the owner's written description: Q16 and Q19 are settled, and Q48, Q49 and Q50 were added. **The reviewer answered on 2026-12-17** (§5): thirty answers, as the message was sent, each matched to its question by the question's text. Four points were left without an answer — the definition of an operational error (Q24), Q32, Q36 and Q50 — and take the plan's recommendation, «مؤقتة حتى تمشيها المراجِعة على رابط التجربة»; no second message is sent (the owner's instruction). The answers change twelve slices and open five conflicts (§4 C22–C26; §8). **Eight points wait for the owner** (§5, O1–O8). The owner also said: no merge and no build. No slice starts before the owner says so.
 
 **The two images were never seen; the owner described them in writing.** The brief names two images: (1) the monthly report the reviewer keeps today in Excel, (2) the page «التقرير اليومي لعمليات الاستلام والأوزان» on staging. Neither reached the session, on 2026-12-15 or on 2026-12-16: every message arrived as text only. On 2026-12-16 the owner wrote that the images do not attach, described both in words, asked that they not be looked for, and then said that the description is the template itself and final. That description is in §0.1, and **§3.5 is matched to it**: the template's head, its three sections, their columns and rows, and its eight areas. The description of image (2) says what the page's code says (§3.6). From the template only the structure is taken: no person's name and no figure from it appears anywhere in this plan, and the target percentages written in it are not copied.
 
@@ -102,6 +102,8 @@ The first line names the seat: the Operations manager («مدير التشغيل
 | N12 | «التقويم المشترك: التشغيل (التنمية + المبيعات + خدمة العملاء (الأفراد))» | A calendar Operations shares with the three departments that send it requests | §3.12, S12 |
 | N13 | «التقويم المشترك: المبيعات (التسويق + التشغيل + المشتريات)» | Sales' shared calendar: DECISIONS §40 and the portal's slice EP7 | §3.13, §12 |
 
+**After the reviewer's answers (2026-12-17), three readings changed.** N1: the table is «الإشعارات», the notification centre, not the intake (Q1). N7: the list's filters go into the calendar, in one view (Q37). N10: the vehicles list is grouped by region, and the two entries stay two (Q42). §3 carries each.
+
 ## 2. Today's map on `main`
 
 ### 2.1 Who is who
@@ -129,7 +131,7 @@ The first line names the seat: the Operations manager («مدير التشغيل
 | «توصيل الحاويات» | `/ops/deliveries` | yes | yes | no | Deliveries and returns | exists |
 | «مخزون الحاويات» | `/ops/containers` | yes | yes | no | The container registry | **change** (§3.11) |
 | «السيارات» | `/ops/vehicles` | yes | yes | no | Vehicles and bookings | **change** (§3.10) |
-| «التوفر حسب المنطقة» | `/ops/availability` | yes | yes | no | Availability search | **change** (§3.10) |
+| «التوفر حسب المنطقة» | `/ops/availability` | yes | yes | no | Availability search | exists (§3.10) |
 | «مسح رمز حاوية» | `/ops/scan` | yes | yes | yes | QR scan | exists |
 | «التقارير التشغيلية» | `/ops/reports` | yes | no | no | The seven OPS §6 reports on the export builder | **change** (§3.6) |
 | «نموذج أوزان الجمعيات والمبادرات» | `/ops/weights/new` | yes | yes | no | The weights form (SUS §10) | exists |
@@ -148,7 +150,7 @@ The first line names the seat: the Operations manager («مدير التشغيل
 | «لوحة مهام القسم» | main | `/tasks/board` | the desk | The department's task board | exists |
 | «التقويم» | main | `/calendar` | every employee | The platform calendar: a visit shows here for its assignees, its team and the source's follower | exists |
 | «التقويم المشترك» | main | `/calendar/shared` | members of Marketing, Sales and Sustainability (MKT §9); **not Operations** | The shared calendar of N12 and N13 | **change** (§3.12) |
-| «الإشعارات» | main | `/notifications` | every employee | The notification centre: the referral notices land here | exists |
+| «الإشعارات» | main | `/notifications` | every employee | The notification centre, titled «مركز الإشعارات»: the referral notices land here. The table the note N1 means (Q1) | **change** (§3.1) |
 | «المستهدفات» | «الحوكمة والرقابة» | `/governance/targets` | department managers | The one target store, as a department manager reads it. Operations has no measure in it today (§3.5) | exists |
 
 DECISIONS §42 (Q25–Q27, Q42) decided for every department that «الملاحظات الرقابية» and «مهامي من الحوكمة» are not menu entries of a department and reach its manager as notifications, that «الموظفون المفوضون» is reached from «الطلبات المالية», and that «الهيكل التنظيمي» is hidden for department managers. They leave the Operations manager's menu with the slices of that decision (R8 after EP1, R13); this plan does not repeat them.
@@ -208,22 +210,35 @@ Nothing of the app exists in the code today: `/api/portal` is a comment in `apps
 | «خدمة العملاء (للأفراد)» | Transfers only; the customer's kind is not shown; address and phone are empty | **change** | The kind as a column and a filter; phone and address from the customer file |
 | The app's requests | not in the system | **new**, not in this plan | The fifth source, with the app integration (A3) |
 | Narrowing the table | Period and service filter only by link | **change** | Two controls on the screen |
-| The notice itself | Sent to the desk on every referral | exists | — |
+| The notice itself | Sent to the desk on every referral. In «مركز الإشعارات» the referrals have no group of their own | **change** | A group for what is referred to Operations (Q1 (b)) |
 
 **What the plan recommends.**
 
-- «الطلبات الواردة» stays the one table. The reviewer confirms it is the table meant and says what the review found wrong in it (Q1).
+- «الطلبات الواردة» stays the one table of requests, with what the owner approved in Q2–Q5. The reviewer's answer to Q1 names another screen, «الإشعارات»: the part after these points.
 - A column and a filter for the customer's kind, read from the one customer file by the request's customer; a Sustainability entity shows «—» (Q3). The period and the service type get controls.
 - A transferred request shows the customer's phone and address, read through Customer Service's port within its share policy (DECISIONS §27); built in Customer Service's folder (Q4).
 - The two older entries leave the desk's menu (Q2). The routes stay; for a member of the desk they open the intake filtered to that source. Other receiving departments keep «الوارد من خدمة العملاء» unchanged. To verify in the slice, before the entries leave: every action the older pages give the desk exists on the Operations request page.
 - For a transfer, the assignee picker lists the desk only: the server already refuses a field employee there, and the dialog still offers them.
 - Nothing is built for the app here, and no request is copied by hand into Operations meanwhile (Q5). The Operations side of A3 is one more source in this table.
 
-> **S1 — «الطلبات الواردة»** · `/ops/requests` · slices OR1, and OR7 for the menu · open: Q1–Q5
+**The reviewer's answer (2026-12-17): the table meant is «الإشعارات».** Q1 (b). The note then reads: review the notification centre, where the notices of the three departments land. The answer names nothing missing in it. What the code says of it today (`apps/web/src/pages/NotificationsPage.tsx`; EP §15):
+
+- «مركز الإشعارات» is a history, newest first, grouped by day. Each line has its title, its text and its time, and opens its record. It has one box, «غير المقروءة فقط», and one filter by group of notice types.
+- **No group holds what is referred to Operations.** The three notices «وصول طلب من المبيعات إلى التشغيل», «مبادرة جديدة من التنمية المستدامة بانتظار التشغيل» and «طلب إتلاف مواد مجاناً بانتظار التشغيل» belong to no group of the filter. The transfer's notice, «طلب جديد محال من خدمة العملاء», sits in the group «خدمة العملاء». The group «التشغيل» holds Operations' own notices: an assignment, a late request, the visits.
+- So the manager finds the referrals only by reading the whole history. A line names its sender in the title's words only, and nothing marks an individual's request.
+
+**Recommendation — «مؤقتة حتى تمشيها المراجِعة على رابط التجربة».**
+
+- One more group in the centre's filter, «الوارد إلى التشغيل» (name proposed), holding the four referral notices. Each of its lines names the referring department and, for a transfer, the customer's kind (Q3).
+- The centre stays a history: nothing leaves it, and no second table is built. Requests are worked in the intake; the centre tells.
+- To verify in the slice: where each of the four notices opens today. The aim is the request on Operations' page. A notice's link is written by the module that sends it, so a link that must change is changed in that module's folder.
+- Built in OR1. The page is a shared file, listed in the slice report (C22).
+
+> **S1 — «الطلبات الواردة» و«مركز الإشعارات»** · `/ops/requests`, `/notifications` · slices OR1, and OR7 for the menu · open: none — Q1 answered, Q2–Q5 approved
 >
 > **قبل:** جدول واحد يجمع طلبات المبيعات والمبادرات وطلبات الإتلاف المجاني والطلبات المحالة من خدمة العملاء، بأعمدة: رقم الطلب، القسم المحيل، الجهة المستفيدة، نوع الخدمة، المنطقة، تاريخ الإحالة، الموظف المسؤول عن التنفيذ، حالة الطلب. لا يظهر هل العميل فرد أو منشأة، ولا يوجد فلتر ظاهر للفترة ولا لنوع الخدمة. الطلب المحال من خدمة العملاء يصل بلا جوال وبلا عنوان. وفي القائمة صفحتان أقدم تعرضان السجلات نفسها: «الطلبات الواردة من المبيعات» و«الوارد من خدمة العملاء».
 >
-> **بعد:** الجدول نفسه، ومعه عمود وفلتر لنوع العميل، وفلتر للفترة ولنوع الخدمة. الطلب المحال من خدمة العملاء يعرض جوال العميل وعنوانه من ملف العميل. تخرج الصفحتان الأقدم من قائمة التشغيل، ورابط كل واحدة يفتح «الطلبات الواردة» على مصدرها. طلبات عملاء التطبيق تدخل الجدول نفسه مصدراً خامساً عند ربط التطبيق، وليست ضمن هذه الخطة.
+> **بعد:** الجدول نفسه، ومعه عمود وفلتر لنوع العميل، وفلتر للفترة ولنوع الخدمة. الطلب المحال من خدمة العملاء يعرض جوال العميل وعنوانه من ملف العميل. تخرج الصفحتان الأقدم من قائمة التشغيل، ورابط كل واحدة يفتح «الطلبات الواردة» على مصدرها. طلبات عملاء التطبيق تدخل الجدول نفسه مصدراً خامساً عند ربط التطبيق، وليست ضمن هذه الخطة. وفي «مركز الإشعارات» مجموعة «الوارد إلى التشغيل» (اسم مقترح) تعرض إشعارات الإحالة إلى التشغيل وحدها، من المبيعات والتنمية وخدمة العملاء، وكل إشعار يسمّي القسم المحيل.
 >
 > **ما تتحقق منه المراجِعة:**
 > 1. بحساب khalid: «الطلبات الواردة» تعرض طلباً من المبيعات ومبادرة وطلب إتلاف مجاني وطلباً محالاً من خدمة العملاء في جدول واحد، وكل طلب برقمه وحالته من قسمه.
@@ -231,6 +246,7 @@ Nothing of the app exists in the code today: `/api/portal` is a comment in `apps
 > 3. بحساب arwa (خدمة العملاء): تحويل طلب عميل إلى التشغيل، ثم بحساب khalid يظهر الطلب في الجدول ومعه جوال العميل وعنوانه.
 > 4. قائمة khalid وقائمة fahad لا تعرضان «الطلبات الواردة من المبيعات» ولا «الوارد من خدمة العملاء»، وكل ما كان يُعمل فيهما يُعمل من صفحة الطلب في التشغيل.
 > 5. بحساب rashed (ميداني): الجدول لا يظهر في القائمة، ورابطه المباشر يُرفض.
+> 6. بحساب khalid: في «مركز الإشعارات» اختيار «الوارد إلى التشغيل» يعرض إشعارات إحالة طلب المبيعات والمبادرة وطلب الإتلاف المجاني والطلب المحال فقط، وكل إشعار يسمّي القسم المحيل ويفتح طلبه.
 
 ### 3.2 N2 — «مساحة التعاون»
 
@@ -255,6 +271,7 @@ Nothing of the app exists in the code today: `/api/portal` is a comment in `apps
 
 **What the plan recommends.**
 
+- **The reviewer's answer (Q6 (a)):** a specific request or visit, with the referring department. That is this card. A new thread opens addressed to the referring department, and another department may be chosen. The general thread without a record stays the portal's (EP8).
 - A discussions panel on the Operations request page, **tied to the source record**, not to Operations' own file: a thread opened by Operations on a Sales request is the same thread Sales sees on its page. One request, one list of threads (Q7).
 - The panel on a Sales request, an initiative and a free destruction request. A Customer Service transfer keeps its own question and answer, which is the same thing under another name; no second channel is added there (Q7).
 - A panel on the visit page, tied to the visit, for matters of that visit.
@@ -262,7 +279,7 @@ Nothing of the app exists in the code today: `/api/portal` is a comment in `apps
 - A panel on the initiative page or the destruction request page of Sustainability is Sustainability's to add, in its folder. Until then Sustainability finds the thread in «النقاشات» and through its notice.
 - To verify in the slice: that the desk may open and read a thread on each source record in every state the intake shows it.
 
-> **S2 — «النقاشات» على طلب التشغيل** · `/ops/requests/:type/:id`, `/ops/visits/:id` · slice OR2 · open: Q6–Q8
+> **S2 — «النقاشات» على طلب التشغيل** · `/ops/requests/:type/:id`, `/ops/visits/:id` · slice OR2 · open: none — Q6 answered, Q7 and Q8 approved
 >
 > **قبل:** «النقاشات بين الأقسام» موجودة في القائمة الرئيسية، لكن لا يمكن فتح نقاش من صفحات التشغيل. لمناقشة طلب مبيعات يخرج مدير التشغيل إلى صفحة الطلب في المبيعات، ولا يوجد باب لمناقشة مبادرة أو طلب إتلاف مجاني.
 >
@@ -302,9 +319,9 @@ Nothing of the app exists in the code today: `/api/portal` is a comment in `apps
 - For the desk the page opens on the team's day: every visit of the department for the chosen day, grouped by employee and team, each with its state, and the earlier visits still open. A switch brings back the caller's own visits. The server gives the team's day to the desk only (today the endpoint checks no role) (Q9).
 - One line under the title says where a visit comes from, with a link to «الطلبات الواردة», where it is created. No second door for creating a visit is added.
 - The manager may move a visit that has not started to another employee or team, with a reason, logged, and both sides told (Q11).
-- The name is asked (Q10). The recommendation keeps «مهامي اليوم» for field staff and shows the desk the same page titled by what it holds.
+- **The name stays (Q10 (c), the reviewer):** «مهامي اليوم» for everyone, in the menu and on the page. The desk's team day opens under the same title, and the line under the title says what the page holds.
 
-> **S3 — «مهامي اليوم»** · `/ops/field` · slice OR3, and OR7 for the name in the menu · open: Q9–Q11
+> **S3 — «مهامي اليوم»** · `/ops/field` · slice OR3 · open: none — Q10 answered (the name stays), Q9 and Q11 approved
 >
 > **قبل:** الصفحة تعرض زيارات اليوم المسندة إلى صاحب الحساب أو إلى فريقه. مدير التشغيل يجدها فارغة: «لا توجد زيارات مسندة إليك في هذا اليوم». لا يوجد زر إضافة، لأن الزيارة تُنشأ من صفحة الطلب («زيارات الطلب» ← «زيارة جديدة»). ومن أُسندت إليه زيارة لا يمكن تغييره بعد إنشائها.
 >
@@ -341,14 +358,14 @@ Nothing of the app exists in the code today: `/api/portal` is a comment in `apps
 - **R4** (`erp-1-sales` · `sales-r4`, ready): the container-sale form gains «عدد الزيارات» and «جهة الاتصال في الموقع»; the request goes to Operations by itself when Procurement records the full receipt of the containers, or at «تمت موافقة العميل» when no purchase is needed (its Q28, answered by the reviewer); the port passes both facts.
 - **R5** (`erp-1-ops` · `ops-sales-handoff`, after R4): Operations shows the contact and the count, records «تم التواصل مع العميل», and schedules visits against the count («جُدول 1 من 4»). Operations does not change the count, and Sales does not change a visit's date.
 - The Sales request's form asks «يحتاج زيارة من التشغيل؟» and its page shows «مسار الطلب» (its Q16). Nothing of that is Operations' to build.
-- **Its Q29** asks whether the count is required on the container sale only or on every service with visits. The provisional answer: required on the container sale, and shown to Operations for the cleaning contract, where the field exists. **Q12 here is Operations' side of the same question**; one answer serves both plans.
+- **Its Q29** asks whether the count is required on the container sale only or on every service with visits. The provisional answer: required on the container sale, and shown to Operations for the cleaning contract, where the field exists. **Q12 here is Operations' side of the same question**; one answer serves both plans. **The reviewer answered it here on 2026-12-17:** every service, and a visit is a collection, a follow-up or a sorting visit, not a delivery. The Sales plan records it on its own branch (§12).
 - **Its Q31** keeps DECISIONS §28 Q13 for periodic contracts (approved): Sales enters the contract's dates.
 
 | The note | Today | Mark | What is missing |
 |---|---|---|---|
-| «عدد الزيارات المطلوبة» | On the cleaning contract only, and not passed | **change** (pass it) and **new** (container sale, in R4) | The port line; other types by Q12 |
-| «نوع العقد» | On the sorting contract and on the periodic contract; not passed | **change** | The port line; what the words mean for the other types (Q13) |
-| «ذكر المواد لو كانت مواد محددة» | Reaches for sorting, destruction and scrap; the cleaning contract's waste type does not; the contract's items do not | **change** | The port lines; one row on the Operations page |
+| «عدد الزيارات المطلوبة» | On the cleaning contract only, and not passed | **change** (pass it) and **new** (container sale, in R4) | The port line; the field on every type that reaches Operations (Q12 (b); O1) |
+| «نوع العقد» | On the sorting contract and on the periodic contract; not passed | **change** | The port line; three lines on the page — the contract's type with its duration and dates, the service, one-off or periodic (Q13) |
+| «ذكر المواد لو كانت مواد محددة» | Reaches for sorting, destruction and scrap; the cleaning contract's waste type does not; the contract's items do not | **change** | The port lines; one row on the Operations page; a required field on every type, with «لا يوجد» (Q14 (b); O1) |
 | Where Operations reads them | scattered rows under the request's facts | **change** | One block on the request page |
 
 **What the plan recommends.**
@@ -356,14 +373,17 @@ Nothing of the app exists in the code today: `/api/portal` is a comment in `apps
 - The three facts stay fields of the Sales record. Operations displays them and never types them (rule 1: only the owning module writes its record).
 - Sales' port passes what exists and is not passed: the cleaning contract's visit count, service type, mode, waste type, duration and dates; the sorting contract's type and duration; and, for a request under a periodic contract, the contract's type, items and dates beside its schedule. This is a change in Sales' folder and belongs in R4, so the port changes once (Q15).
 - The Operations request page shows one block with the three facts in fixed places: the visits required and how many are scheduled and done (R5's counter), the contract type, the named materials. A fact Sales did not record shows «—»; older requests are not back-filled.
-- Which types need a count at all is Q12. The recommendation: the container sale (R4), the cleaning contract (exists) and the sorting contract (new, optional); for destruction, rental and scrap the visits follow from the service itself and no count is typed.
-- No list is shipped. The values of «نوع العقد» and of the materials are Sales' lists, given by the owner; until then the fields stay free text.
+- **The count (Q12 (b), the reviewer):** on every service, destruction, container rental and scrap among them. Of the six types that reach Operations, only the cleaning contract has the field today, and the container sale gains it in R4. The other four need it on Sales' form: a change in Sales' folder, for the owner to rule (O1).
+- **What a visit is (Q12):** asked, the reviewer marked «جمع», «متابعة» and «فرز», and left «تسليم» unmarked. So a delivery is not a counted visit: the counter of R5 counts the request's visits of every type but «تسليم». «متابعة» and «فرز» are not visit types: OPS §2.4 names four — «جمع», «معاينة», «استلام», «تسليم» — and the code holds them as a fixed list. Whether the list grows is the owner's (O2; C23).
+- **The contract type (Q13, «جميع ما سبق»):** the block shows all three: the contract's type as Sales records it, with its duration and dates; the service; and «لمرة واحدة» or «دوري», read from whether the request sits under a periodic contract. Nothing is typed in Operations.
+- **The materials (Q14 (b), the reviewer):** naming them is required of Sales on every request, with «لا يوجد» for a service that has no named material, from a list that can grow. Three types have no materials field today, and the others are free text. A change to Sales' forms (O1). The list recommended is the one materials list (DECISIONS §26 Q10, §28 Q8), which the Operations and Sustainability managers already add to: what Sales names is then what Operations weighs.
+- No list is shipped. The values of «نوع العقد» are Sales' list, given by the owner; until then the field stays free text (DECISIONS §20).
 
-> **S4 — «بيانات المبيعات» في طلب التشغيل** · `/ops/requests/sales_request/:id` · slices R4 (Sales) and OR4 · open: Q12–Q15, and Q29–Q30 of the Sales plan (provisional)
+> **S4 — «بيانات المبيعات» في طلب التشغيل** · `/ops/requests/sales_request/:id` · slices R4 (Sales) and OR4 · open: O1 and O2, the owner's; Q30 of the Sales plan (provisional)
 >
 > **قبل:** طلب المبيعات يصل إلى التشغيل ببعض حقوله فقط. عقد النظافة فيه «عدد الزيارات» عند المبيعات ولا يصل إلى التشغيل. عقد الفرز فيه «نوع العقد» ولا يصل. «نوع النفايات» في عقد النظافة لا يصل. بيع الحاويات لا يحمل عدد زيارات أصلاً. وبيانات العقد الدوري (نوعه وبنوده ومدته) لا تظهر في التشغيل، ويظهر منه جدول المواعيد فقط عند إنشاء زيارة.
 >
-> **بعد:** في صفحة الطلب في التشغيل قسم واحد يعرض ما سجلته المبيعات: «عدد الزيارات المطلوبة» ومعه ما جُدول وما نُفذ، و«نوع العقد» ومدته، و«المواد المحددة». ما لم تسجله المبيعات يظهر «—». التشغيل يقرأ هذه الحقول ولا يعدلها، وتعديلها من المبيعات يظهر في التشغيل مباشرة.
+> **بعد:** في صفحة الطلب في التشغيل قسم واحد يعرض ما سجلته المبيعات: «عدد الزيارات المطلوبة» ومعه ما جُدول وما نُفذ (زيارة «تسليم» لا تُحسب)، و«نوع العقد» ومدته وتواريخه ومعه نوع الخدمة وهل الطلب «لمرة واحدة» أو «دوري»، و«المواد المحددة». ما لم تسجله المبيعات يظهر «—». التشغيل يقرأ هذه الحقول ولا يعدلها، وتعديلها من المبيعات يظهر في التشغيل مباشرة. وبعد حكم المالك (O1): نموذج كل خدمة عند المبيعات يطلب «عدد الزيارات» و«المواد»، ومع المواد خيار «لا يوجد».
 >
 > **ما تتحقق منه المراجِعة:**
 > 1. بحساب reem (المبيعات): طلب «عقد نظافة» بعدد زيارات ونوع نفايات، ثم إحالته إلى التشغيل. بحساب khalid يظهر العدد ونوع النفايات في صفحة الطلب.
@@ -371,25 +391,27 @@ Nothing of the app exists in the code today: `/api/portal` is a comment in `apps
 > 3. بحساب khalid: لا يوجد في صفحة الطلب حقل لتعديل العدد أو نوع العقد أو المواد، ومحاولة تعديلها ترفضها الخدمة.
 > 4. بحساب reem: تغيير عدد الزيارات في طلب محال. بحساب khalid يظهر العدد الجديد، وعدّاد «جُدول … من …» يتبعه.
 > 5. طلب قديم بلا عدد زيارات يعرض «—» ولا يمنع الجدولة.
+> 6. طلب «بيع حاويات» فيه زيارة «تسليم» وزيارة «جمع»: العدّاد يحسب زيارة الجمع وحدها.
+> 7. بعد حكم المالك (O1)، بحساب reem: طلب «تأجير حاويات» لا يُحال إلى التشغيل بلا «عدد الزيارات» أو بلا «المواد»، واختيار «لا يوجد» في المواد يكفي. بحساب khalid: يظهر العدد و«لا يوجد» في صفحة الطلب.
 
 ### 3.5 N5 — the monthly report
 
 **What the note asks.** The table the reviewer keeps for following the weights collected from the departments — Sustainability, Sales, the app, scrap, paper — produced by the system. Image (1) is that table: «التقرير الشهري لقسم إدارة المشاريع» (§0.1).
 
-**The template against the note.** The five names of the note are the template's own parts. «التطبيق», «التنمية» and «المبيعات» are the three blocks of «تنفيذ الطلبات في الوقت»; «السكراب» and «الورق» are the two rows of «مبيعات السكراب والورق». The only weights in the template are the weights **sold**, of scrap and of cardboard and paper. It has no table of collected weights by source. So the section "weights by source and material" of this plan's earlier draft leaves the page, and Q19 (paper counted twice beside the sources) no longer arises. Collected weights by source stay in the daily report, which gains a subtotal for each source (§3.6); whether that is enough is asked (Q50).
+**The template against the note.** The five names of the note are the template's own parts. «التطبيق», «التنمية» and «المبيعات» are the three blocks of «تنفيذ الطلبات في الوقت»; «السكراب» and «الورق» are the two rows of «مبيعات السكراب والورق». The only weights in the template are the weights **sold**, of scrap and of cardboard and paper. It has no table of collected weights by source. So the section "weights by source and material" of this plan's earlier draft leaves the page, and Q19 (paper counted twice beside the sources) no longer arises. Collected weights by source stay in the daily report, which gains a subtotal for each source (§3.6). Whether that is enough was asked (Q50) and not answered («لم أفهم»): the recommendation stands, «مؤقتة حتى تمشيها المراجِعة على رابط التجربة».
 
 **Today.** No page produces the report. Part by part:
 
 | Part of the template | Its source in the system | Who owns the figure | Today | Mark |
 |---|---|---|---|---|
 | The head: «السنة», «الشهر», «الفترة الزمنية للتقرير» | The page's own period | — | — | **new** |
-| The head: «المسؤول» | The org chart: the Operations manager | HR | exists | Q17 |
+| The head: «المسؤول» | The org chart: the Operations manager (Q17 (a), the reviewer) | HR | exists | — |
 | «رضاء العملاء»: «إجمالي مراجعات العملاء», «عدد المراجعات السلبية», «نسبة رضاء العملاء» | Nothing in the system is named a review. The nearest: the customer's rating on a Customer Service conversation, 1–5, recorded once at closing. The measure «نسبة رضا العملاء» is the share at or above a level that is provisional (DECISIONS §27 Q7) | **Customer Service** | For Customer Service only. No rating is tied to an Operations request or visit | **new** read; Q23 |
 | «رضاء العملاء»: «عدد المراجعات السلبية المكررة», «نسبة تكرار المراجعات السلبية» | No repeated rating exists. The nearest: Customer Service's «شكوى متكررة», a complaint that points at an earlier complaint of the same customer, with its measure «عدد الشكاوى المتكررة» | **Customer Service** | A complaint, not a rating | Q23 |
 | «تنفيذ الطلبات في الوقت»: the block «المبيعات» | The Sales requests routed to Operations, scrap among them | Operations | In the intake, by the source filter; no monthly count | **new**; Q49 |
 | The block «التنمية» | Sustainability's initiatives and free destruction requests | Operations | The same | **new**; Q49 |
 | The block «التطبيق» | Nothing today. With the integration: the fifth source, and its visits (APP_PLAN A3) | Customer Service owns the request; Operations the visit | Not in the system | **new**, waits for the app; Q29, Q30 |
-| Customer Service's transfers to Operations | The fourth source of the intake | Operations | The template has no block for them | Q49 |
+| Customer Service's transfers to Operations | The fourth source of the intake | Operations | The template has no block for them. The reviewer adds a fourth block, «التشغيل», read as these (Q49) | **new**; O3 |
 | «إجمالي الطلبات» | The requests of the block's source that reached Operations in the period | Operations | Countable from the records | **new** |
 | «الطلبات المنفذة في الوقت», «نسبة الالتزام بالوقت» | «متأخر» on a request: a live flag while it waits for a date, gone once scheduled. «تمت في يومها»: per employee and team only | Operations | Not computed per source; nothing stores that a request was on time | **new**; Q21 |
 | The target percentage at the head of each block | The one target store (DECISIONS §34 a): year, region, department, classification, minimum and maximum, by month, quarter or year; the actual is read from the owning module, never typed. **Operations has no measure in it** | Governance creates a target; a department manager may change the department's own, with a reason | Nothing for Operations | **new**; Q20, Q22 |
@@ -407,55 +429,60 @@ Nothing of the app exists in the code today: `/api/portal` is a comment in `apps
 - The owner approved (Q30 (b)) that the Operations manager types the block's three counts each month — «إجمالي الطلبات», «الطلبات المنفذة في الوقت», «عدد الأخطاء التشغيلية» — with their source and time, marked as typed. The two rates are computed from them, and the computed figures replace the typed ones when A3 ships. Where the counts come from today is asked (Q29).
 - The template is a reason to put the pickups slice (A3) early among the app's slices once the system is approved, because it closes a block Operations fills every month.
 
-**The template's title, «التقرير الشهري لقسم إدارة المشاريع».** The evidence says «قسم إدارة المشاريع» is Operations under an older name: the spec's PDF is named «قسم التشغيل - المشاريع», and the Sales spec writes «المشاريع (التشغيل)» (SAL §5.6, §6.1). It is still asked (Q17), because a different unit would change who reads the report and who «المسؤول» is.
+**The template's title, «التقرير الشهري لقسم إدارة المشاريع».** The evidence says «قسم إدارة المشاريع» is Operations under an older name: the spec's PDF is named «قسم التشغيل - المشاريع», and the Sales spec writes «المشاريع (التشغيل)» (SAL §5.6, §6.1). The reviewer confirmed it on 2026-12-17 (Q17 (a)): it is Operations, and «المسؤول» is the Operations manager.
 
 **What the plan recommends.**
 
-- **A page in Operations, «التقرير الشهري»** (name proposed: the template's own word; the department's name in the title waits for Q17), for the Operations manager and the executive. It keeps the template's three sections, in the template's order, under the template's headings.
+- **A page in Operations, «التقرير الشهري»** (name proposed: the template's own word), for the Operations manager and the executive. The department is «التشغيل» (Q17 (a)). It keeps the template's three sections, in the template's order, under the template's headings.
 - **The head.** «السنة» and «الشهر» are chosen. «الفترة الزمنية للتقرير» is that month's first and last day, shown by the period control DECISIONS §42 gave Sales' report, opening on a month. «المسؤول» is read from the org chart and is not typed.
-- **What is typed, and nothing else:** «ملاحظات» under a section; the three counts of the block «التطبيق» until the app is linked (Q30); a reference beside «موقع الشاهد» if Q28 says so. Each is kept as versions, with its author and time. Every other figure is computed from the records and opens them.
+- **What is typed, and nothing else:** «ملاحظات» under a section; the three counts of the block «التطبيق» until the app is linked (Q30); a reference and a file beside «موقع الشاهد» (Q28). Each is kept as versions, with its author and time. Every other figure is computed from the records and opens them.
+- **Where the app's counts come from (Q29, the reviewer):** a report the app's team sends, and a count by hand. Each typed entry says which of the two it came from, and the team's report may be attached to it.
 - **«رضاء العملاء»** is read from Customer Service, its owner; Operations opens no rating of its own. The owner approved the source (Q23): the ratings Customer Service records on the conversations transferred to Operations, and the app's rating when A5 ships.
   - The first three columns are read as: the ratings recorded in the period; those below the level that counts as satisfied; the share at or above it, as Customer Service's own measure computes it. The level is Customer Service's provisional setting, not a new one.
-  - The two repeated figures have no rule in the system. They show «—» until the reviewer says what makes a review repeated (Q23); none is invented.
-- **«تنفيذ الطلبات في الوقت».** Three blocks, as the template: «التطبيق», «التنمية», «المبيعات».
-  - What each counts is asked (Q49). The plan's reading: every Sales request routed to Operations, scrap among them, for «المبيعات»; initiatives and free destruction requests for «التنمية»; Customer Service's transfers outside the report, where the template leaves them.
+  - The two repeated figures have no rule in the system. They show «—»; none is invented.
+  - **The reviewer's answer (Q23): «كلها صحيحة».** The reviews counted today come from all three sources: what is transferred to Operations, Customer Service's ratings as a whole, and others. The answer does not say what makes a review negative or repeated. It is wider than the source the owner approved, so it goes back to the owner (O4). The recommendation: Customer Service's ratings as a whole, which is its own measure, and the app's with A5.
+- **«تنفيذ الطلبات في الوقت».** Four blocks: the template's three, «التطبيق», «التنمية» and «المبيعات», and a fourth the reviewer adds, «التشغيل» (Q49: «مطلوب حساب كتلة كل قسم بشكل منفصل»).
+  - «المبيعات» counts every Sales request routed to Operations, scrap among them; «التنمية» counts initiatives and free destruction requests.
+  - **«التشغيل»:** the answer does not say what it counts. It is read as what reaches Operations from none of the other three, which today is Customer Service's transfers. Every request of the intake is then in one block, and the four add up to the intake's total. «مؤقتة حتى تمشيها المراجِعة على رابط التجربة», and for the owner to rule, since it changes the template (O3; C26).
   - A request is counted in the month it reached Operations.
-  - «الطلبات المنفذة في الوقت» is one figure, as the template has one column. Its rule is asked (Q21). The plan's reading: the request's first visit was scheduled within the rule's days of the referral, and done on its scheduled day. Opening the figure shows which of the two a late request missed.
+  - «الطلبات المنفذة في الوقت» is one figure, as the template has one column. Its rule (Q21, answered «جميعها»): the request's first visit was scheduled within the rule's days of the referral, and done on its scheduled day. Opening the figure shows which of the two a late request missed.
   - The on-time facts are stored when they happen, on new requests only; older ones show «—». The rule's values are the owner's (Q22): three business days, provisional, and an empty grace, so nothing is late on an empty rule.
-  - «نسبة الالتزام بالوقت» and «معدل الأخطاء» are computed: the count over the block's «إجمالي الطلبات».
-  - «عدد الأخطاء التشغيلية» uses one definition for this report and for Business Development's alert (Q24), counted on the block's own requests.
+  - «نسبة الالتزام بالوقت» and «معدل الأخطاء» are computed: the count over the block's «إجمالي الطلبات». The reviewer confirmed the error rate so (Q24).
+  - «عدد الأخطاء التشغيلية» uses one definition for this report and for Business Development's alert (Q24), counted on the block's own requests. The reviewer chose no definition, so the approved one stands, «مؤقتة حتى تمشيها المراجِعة على رابط التجربة».
 - **Targets** come from the one target store and nowhere else. Operations registers its department measures there: the on-time rate of each block, which the percentage at a block's head is read as the target of (Q21), and the error rate, which has no target in the template. Governance creates the targets and the Operations manager may change them with a reason, as for every department. A measure with no target shows the actual and «—»; no rating of achieved or below is shown without a target (Q20). **No value is shipped: the percentages written in the template are not copied.**
 - **«مبيعات السكراب والورق».**
-  - **The row «السكراب»** is the scrap the cooperative sold: the scrap requests whose direction is «بيع للعميل — يدفع العميل». The weight is the actual weight Operations recorded; the revenue is Finance's, from the invoices of those requests. Scrap the cooperative bought is a payment and stays in «تقرير عمليات بيع السكراب» (Q25).
-  - **The row «الكرتون والورق»** is the material sales. Until a sale has an Operations step, its weight is the weight on Finance's invoice lines for the price-list items the row covers. With «بيع مواد» (§3.9, Q40) it becomes the weight Operations recorded when the load left. Which items the row covers is a setting, empty until the owner gives it.
-  - **«الوزن (كيلو / طن)»:** kilograms, as stored everywhere, until the reviewer says in which unit the report is read (Q25).
+  - **The row «السكراب»** is the scrap the cooperative sold: the scrap requests whose direction is «بيع للعميل — يدفع العميل». The weight is the actual weight Operations recorded; the revenue is Finance's, from the invoices of those requests.
+  - **The scrap the cooperative bought.** The reviewer's «جميع ما سبق» (Q25) keeps it in the row too. A purchase is a payment, not revenue (DECISIONS §30 Q8), so it cannot be added to a row whose second line is «الإيراد». The recommendation: one more weight line under «السكراب», «وزن السكراب المشترى» (label proposed), with no amount. The owner rules (O5; C24).
+  - **The row «الكرتون والورق»** is the material sales. Until a sale has an Operations step, its weight is the weight on Finance's invoice lines for the price-list items the row covers. With «بيع مواد» (§3.9, Q40) it becomes the weight Operations recorded when the load left. Which items the row covers is a setting, empty until the owner gives it; the reviewer's answer is every cardboard and paper item (Q25).
+  - **«الوزن (كيلو / طن)»: the ton** (Q25, the reviewer). Kilograms stay what is stored; the page shows tons to three decimals, so no kilogram is lost. The weight that left is the figure; where the invoiced weight differs, opening the figure shows both.
   - **«الإيراد»** is read from Finance through a new read, built in Finance's folder on the one revenue function of DECISIONS §42, so the figure equals Sales' and Finance's. Until it exists the cell shows «—». No revenue is typed in Operations (Q26).
-  - **The areas** are the eight written in the template, in its order, as a setting of this report — «مؤقت حتى اعتماد المالك» (Q27). Every other screen keeps the one list of the thirteen regions.
-  - **What falls under each area** — which regions and cities — is the owner's value, empty until given (Q48). The owner asked the reviewer which cities are counted under each today, «الجنوب» in particular (question 29 of the message). It needs the cities list, which is also empty (DECISIONS §28 Q5). A sale that falls under no area is shown in a column of its own, «غير محددة» (label proposed), and counted in «المجموع», so the total always equals Finance's.
-  - **Which place gives a sale its area** is asked (Q25). A scrap request has a site. A material order has only its customer, so until «بيع مواد» exists its area is the buyer's.
-  - **«موقع الشاهد»** is the evidence of the row's figures: the link to the records behind them, automatic, with a typed reference beside it as in Sales' report (Q28).
+  - **The areas** are a list of this report, in «إعدادات التشغيل والفرق». It ships with the eight written in the template, in its order — «مؤقت حتى اعتماد المالك» (Q27) — and each is a column of its own. Every other screen keeps the one list of the thirteen regions.
+  - **The list can grow** (Q48, the reviewer: «كل منطقة منفصلة، ومع إمكانية زيادة عدد المناطق»). The Operations manager adds an area, renames one or stops one; a stopped area keeps its past months. This rewording of the approved (a) waits for the owner (O8).
+  - **What falls under each area** is still empty: the owner asked the reviewer which cities are counted under each, «الجنوب» in particular, and the answer names none. The cities are placed under an area on the same settings screen, from the cities list, which is also empty (DECISIONS §28 Q5). A sale that falls under no area is shown in a column of its own, «غير محددة» (label proposed), and counted in «المجموع», so the total always equals Finance's.
+  - **Which place gives a sale its area** (Q25, «جميع ما سبق»): the site the load left from where the record has one, the buyer's otherwise. A scrap request has a site. A material order has only its customer, so until «بيع مواد» exists its area is the buyer's.
+  - **«موقع الشاهد»** is the evidence of the row's figures: the link to the records behind them, automatic, with a typed reference and a file beside it (Q28, «جميع ما سبق»). The reviewer adds: «في كل متابعة أو زيارة يكون نموذج يتم تعبئته ويظهر تلقائي للموظف». That form is the visit's own page — its site, its photos, its weights and its files — which opens for the employee from «مهامي اليوم»; the link of «موقع الشاهد» opens those filled records. No second form is built. «مؤقتة حتى تمشيها المراجِعة على رابط التجربة».
 - **«ملاحظات»** is one note for each of the two sections each month, kept as versions.
 - The page exports through the shared export builder, with the page's period.
 
-> **S5 — «التقرير الشهري»** · new page in the Operations group · slices OR6, with the Governance, Finance and Customer Service parts of §8 · open: Q17, Q21, Q23–Q25, Q28, Q29, Q48–Q50
+> **S5 — «التقرير الشهري»** · new page in the Operations group · slices OR6, with the Governance, Finance and Customer Service parts of §8 · open: O3, O4, O5 and O8, the owner's
 >
 > **قبل:** لا توجد صفحة. «التقرير الشهري لقسم إدارة المشاريع» يُعدّ في Excel خارج النظام. «متأخر» حالة لحظية، ولا تُحسب نسبة الالتزام بالوقت لكل قسم محيل. لا يوجد مستهدف للتشغيل، ولا رقم للأخطاء التشغيلية، ولا تقييم عميل مرتبط بالتشغيل، ولا وزن أو إيراد للمبيعات حسب المنطقة.
 >
 > **بعد:** صفحة «التقرير الشهري» بالسنة والشهر، في رأسها «المسؤول» و«الفترة الزمنية للتقرير»، وفيها أقسام القالب الثلاثة بعناوينها وترتيبها:
 >
 > - «رضاء العملاء»: إجمالي مراجعات العملاء، عدد المراجعات السلبية، نسبة رضاء العملاء، عدد المراجعات السلبية المكررة، نسبة تكرار المراجعات السلبية. تُقرأ من خدمة العملاء ولا تُكتب.
-> - «تنفيذ الطلبات في الوقت»: ثلاث كتل «التطبيق» و«التنمية» و«المبيعات»، في رأس كل كتلة مستهدفها. في كل كتلة: إجمالي الطلبات، الطلبات المنفذة في الوقت، نسبة الالتزام بالوقت، عدد الأخطاء التشغيلية، معدل الأخطاء. وتحتها «ملاحظات». كتلة «التطبيق» يكتب مدير التشغيل أعدادها الثلاثة كل شهر وعليها «إدخال يدوي» حتى يُربط التطبيق.
-> - «مبيعات السكراب والورق»: أعمدة المناطق الثماني، ثم «المجموع»، ثم «موقع الشاهد». وصفّان: «السكراب» و«الكرتون والورق»، لكل صف سطر «الوزن» وسطر «الإيراد». وتحتها «ملاحظات». الإيراد من المالية للقراءة فقط.
+> - «تنفيذ الطلبات في الوقت»: أربع كتل «التطبيق» و«التنمية» و«المبيعات» و«التشغيل»، كل كتلة محسوبة وحدها، وفي رأس كل كتلة مستهدفها. كتلة «التشغيل» تعدّ ما يصل إلى التشغيل من غير الثلاث، وهو اليوم الطلبات المحالة من خدمة العملاء (قراءة مؤقتة). في كل كتلة: إجمالي الطلبات، الطلبات المنفذة في الوقت، نسبة الالتزام بالوقت، عدد الأخطاء التشغيلية، معدل الأخطاء. وتحتها «ملاحظات». كتلة «التطبيق» يكتب مدير التشغيل أعدادها الثلاثة كل شهر وعليها «إدخال يدوي» ومصدرها (تقرير فريق التطبيق أو عدّ يدوي) حتى يُربط التطبيق.
+> - «مبيعات السكراب والورق»: عمود لكل منطقة من قائمة المناطق (تبدأ بالثماني المكتوبة في القالب، ويمكن الإضافة إليها من الإعدادات)، ثم «المجموع»، ثم «موقع الشاهد». وصفّان: «السكراب» و«الكرتون والورق»، لكل صف سطر «الوزن» بالطن وسطر «الإيراد». وتحتها «ملاحظات». الإيراد من المالية للقراءة فقط.
 >
 > كل رقم محسوب يفتح سجلاته عند الضغط عليه. والمستهدف الذي لم يُحدَّد يظهر «—».
 >
 > **ما تتحقق منه المراجِعة:**
 > 1. بحساب khalid: اختيار السنة والشهر. تظهر الأقسام الثلاثة بعناوين القالب وترتيبه، و«المسؤول» و«الفترة الزمنية للتقرير» في الرأس دون كتابة.
-> 2. «إجمالي الطلبات» في كتلة «المبيعات» يساوي عدد طلبات المبيعات في «الطلبات الواردة» للفترة نفسها. والضغط على أي رقم يفتح قائمة سجلاته، وعددها يساوي الرقم.
+> 2. «إجمالي الطلبات» في كتلة «المبيعات» يساوي عدد طلبات المبيعات في «الطلبات الواردة» للفترة نفسها. ومجموع «إجمالي الطلبات» في كتل «التنمية» و«المبيعات» و«التشغيل» يساوي عدد «الطلبات الواردة» للفترة. والضغط على أي رقم يفتح قائمة سجلاته، وعددها يساوي الرقم.
 > 3. كتلة بلا مستهدف تعرض «—» في رأسها، بلا عبارة «أقل من المستهدف». بحساب ziad (الحوكمة): إدخال مستهدف «نسبة الالتزام بالوقت» لكتلة «المبيعات»، فيظهر في رأسها ومعه حالة التحقق.
-> 4. بحساب khalid: كتابة أعداد كتلة «التطبيق» الثلاثة للشهر. تُحسب النسبتان، وتظهر «إدخال يدوي» واسم الكاتب والوقت. وتعديلها يبقي النسخة السابقة ظاهرة في السجل.
-> 5. «مبيعات السكراب والورق»: مجموع أعمدة المناطق يساوي «المجموع». سطر «الإيراد» يعرض رقم المالية أو «—»، ولا يوجد حقل لكتابته. بحساب shahad (المالية): الرقم نفسه في تقرير الإيرادات.
-> 6. بيع في مدينة لا تتبع أي منطقة يظهر في عمود «غير محددة» ويدخل في «المجموع». و«موقع الشاهد» يفتح سجلات الصف.
+> 4. بحساب khalid: كتابة أعداد كتلة «التطبيق» الثلاثة للشهر. تُحسب النسبتان، وتظهر «إدخال يدوي» والمصدر واسم الكاتب والوقت. وتعديلها يبقي النسخة السابقة ظاهرة في السجل.
+> 5. «مبيعات السكراب والورق»: الأوزان بالطن، ومجموع أعمدة المناطق يساوي «المجموع». سطر «الإيراد» يعرض رقم المالية أو «—»، ولا يوجد حقل لكتابته. بحساب shahad (المالية): الرقم نفسه في تقرير الإيرادات.
+> 6. بيع في مدينة لا تتبع أي منطقة يظهر في عمود «غير محددة» ويدخل في «المجموع». وإضافة منطقة من «إعدادات التشغيل والفرق» تظهر عموداً جديداً. و«موقع الشاهد» يفتح سجلات الصف، وكل سجل زيارة بموقعه وصوره ومستنداته.
 > 7. «ملاحظات» تحت القسم تُحفظ باسم كاتبها ووقتها، وتعديلها يبقي النسخة السابقة ظاهرة في السجل. والتصدير إلى Excel يحمل الأرقام نفسها.
 
 ### 3.6 N6 — the daily report and the weight export
@@ -492,20 +519,22 @@ Nothing of the app exists in the code today: `/api/portal` is a comment in `apps
 **What the plan recommends.**
 
 - The export goes through the shared export builder (`core/export`), as the owner said, with the filters the page has at that moment: Excel, and the printable page the builder calls «PDF (طباعة)». The platform has no PDF renderer (DECISIONS §1 item 11), and DECISIONS §42 (Q19 of the Sales plan) already settled printing through the browser until the owner schedules one.
-- One row for each receipt, as on the page, a column for each material and the receipt's total, and a totals line; numbers are numeric cells headed «(كجم)», so they add up in Excel (Q32, Q33). This needs two small abilities in the builder — columns taken from the materials list, and a totals line — a shared change, listed in §8.
+- One row for each receipt, as on the page, a column for each material and the receipt's total, and a totals line; numbers are numeric cells headed «(كجم)», so they add up in Excel. This needs two small abilities in the builder — columns taken from the materials list, and a totals line — a shared change, listed in §8. The layout was not answered (Q32): the recommendation stands, «مؤقتة حتى تمشيها المراجِعة على رابط التجربة».
+- **The unit (Q33 (b), the reviewer):** kilograms in the cells, and the totals in tons too. The totals line of the file and the total cards of the page show each total in kilograms and in tons.
+- **What is exported (Q31, the reviewer): «التصدير لأي معلومة نرغب بالحصول عليها، وبالتاريخ».** The answer names nothing wrong; it asks for an export of whatever is wanted, by date. The export takes the page's period and filters and offers the builder's choice of fields. The seven reports of «التقارير التشغيلية» already export by period; a list found without an export at the walk is added then.
 - Corrected rows are exported only when the box is on, in a column that says so, and never added to a total (Q34).
 - The export follows the right that exists: the Operations manager and the executive (Q35). The Operations employee and Sustainability's readers keep reading the page.
 - Findings 1–3 are fixed with the export, because the file must equal the page. Finding 4 is fixed in Sales' folder. The existing report prints Arabic source names.
 
-> **S6 — «التقرير اليومي لعمليات الاستلام والأوزان»** · `/ops/weights` · slice OR5 · open: Q31–Q35
+> **S6 — «التقرير اليومي لعمليات الاستلام والأوزان»** · `/ops/weights` · slice OR5 · open: none — Q32 stands on the recommendation, provisional
 >
 > **قبل:** الصفحة تعرض الاستلامات والأوزان بفلاتر الفترة والمصدر والمنطقة والمادة، ومجموعاً لكل مادة، بالكيلوجرام. لا يوجد فيها تصدير ولا طباعة. تصدير الأوزان الموجود في «التقارير التشغيلية» يطبع رمز المصدر بالإنجليزية وبلا سطر مجموع. والمجموع في الصفحة يقف عند أول ألف استلام دون تنبيه.
 >
-> **بعد:** في الصفحة زرّان: «Excel» و«PDF (طباعة)»، يصدّران ما تعرضه الصفحة بالفلاتر نفسها. في الملف سطر لكل استلام، وعمود لكل مادة بالكيلوجرام كرقم يُجمع، وإجمالي الاستلام، وسطر مجموع في الأسفل، ومجموع لكل مصدر. السجلات المصحّحة لا تدخل في أي مجموع، وتظهر في الملف فقط إذا طُلب عرضها، وبعمود يبيّن أنها صُحّحت. والمجموع يُحسب على الفترة كلها مهما طالت.
+> **بعد:** في الصفحة زرّان: «Excel» و«PDF (طباعة)»، يصدّران ما تعرضه الصفحة بالفلاتر نفسها. في الملف سطر لكل استلام، وعمود لكل مادة بالكيلوجرام كرقم يُجمع، وإجمالي الاستلام، وسطر مجموع في الأسفل بالكيلوجرام وبالطن، ومجموع لكل مصدر. ويمكن اختيار الحقول المصدَّرة. السجلات المصحّحة لا تدخل في أي مجموع، وتظهر في الملف فقط إذا طُلب عرضها، وبعمود يبيّن أنها صُحّحت. والمجموع يُحسب على الفترة كلها مهما طالت.
 >
 > **ما تتحقق منه المراجِعة:**
 > 1. بحساب khalid: اختيار فترة ومصدر، ثم «Excel». عدد السطور في الملف يساوي «عدد الاستلامات» في الصفحة، وسطر المجموع يساوي «إجمالي المستلم»، ومجموع كل مادة يساوي بطاقتها.
-> 2. عمود المصدر في الملف بالعربية («طلب من المبيعات»…)، والأوزان أرقام تُجمع في Excel ورأس العمود «(كجم)».
+> 2. عمود المصدر في الملف بالعربية («طلب من المبيعات»…)، والأوزان أرقام تُجمع في Excel ورأس العمود «(كجم)»، وسطر المجموع بالكيلوجرام وبالطن، وبطاقة «إجمالي المستلم» في الصفحة كذلك.
 > 3. تصحيح وزن استلام (بحساب khalid)، ثم التصدير: السجل القديم خارج المجموع. ومع «إظهار السجلات التي صُحّحت» يظهر في الملف وعليه أنه صُحّح، والمجموع لا يتغير.
 > 4. فترة شهر كامل فيها أكثر من ألف استلام: المجموع في الصفحة وفي الملف واحد، ومجموع كل مصدر استلام ظاهر في الاثنين.
 > 5. بحساب fahad: يقرأ الصفحة ولا يرى زرّي التصدير، وطلب التصدير بالرابط يُرفض. بحساب abdullah: يصدّر.
@@ -527,18 +556,32 @@ Nothing of the app exists in the code today: `/api/portal` is a comment in `apps
 | The note | Today | Mark | What is missing |
 |---|---|---|---|
 | Visits in the operational calendar | Every visit, by day, week and month | exists | — |
-| One entry for both | Two entries over the same records | **change** | One entry «التقويم التشغيلي», with two views: «التقويم» and «القائمة» |
+| One entry for both | Two entries over the same records | **change** | One entry «التقويم التشغيلي», one view: the calendar with the list's filters and boxes (Q37 (c)) |
 | The whole month | Cut at 200 without a sign; the arrows can skip a month | **change** | Every visit of the period, and one month at a press |
 | Tasks in the calendar | Not shown | exists elsewhere | They stay in «مهامي» and «التقويم» (C15) |
 
 **What the plan recommends.**
 
-- One entry, «التقويم التشغيلي», with two views on one page: «التقويم» (today's page) and «القائمة» (today's «الزيارات الميدانية», with its filters and boxes). The filters are shared by both views and kept in the link (Q37).
-- The route `/ops/visits` stays and opens the list view, so stored links and notifications keep working.
-- The list view stays for the desk and the executive, as today. A field employee sees the calendar view only, scoped as today, and a direct link to the list opens the calendar view for them. No right changes.
+- **The reviewer's answer (Q37 (c)):** the list's filters are added to the calendar, in one view. So one entry, «التقويم التشغيلي», and one page: the calendar, with its own filters and the list's — the state, and the three boxes «المفتوحة فقط», «المتأخرة فقط» and «المسندة إليّ». The period is the calendar's day, week or month. The filters are kept in the link.
+- «الزيارات الميدانية» leaves the menu. The route `/ops/visits` stays, with no entry of its own: it is the list of records a figure, a report line or a stored link opens (OPS §5; C25). Which cards open it today is to verify in the slice.
+- A field employee sees the calendar scoped as today, and the filters work inside that scope. No right changes.
 - The day view grouped by employee and team is the same read as the desk's team day of Q9. It is built once, in OR3, and both pages show it.
 - The calendar shows every visit of the period, and «شهري» moves one month at a press (the two findings above).
 - No task is added to this calendar (C15).
+
+> **S7 — «التقويم التشغيلي» بفلاتر القائمة في عرض واحد** · `/ops/calendar`, `/ops/visits` · slice OR8, and OR7 for the menu · open: none — Q37 answered (c); Q36 stands on the recommendation, provisional
+>
+> **قبل:** في القائمة مدخلان للسجلات نفسها. «الزيارات الميدانية» قائمة بفلاتر الفترة والحالة والنوع والمنطقة والموظف، ومربعات «المفتوحة فقط» و«المتأخرة فقط» و«المسندة إليّ». و«التقويم التشغيلي» يعرض الزيارات نفسها يومياً وأسبوعياً وشهرياً، بلون لكل نوع. الزيارات تظهر في التقويم اليوم. والعرض الشهري يقف عند 200 زيارة دون تنبيه.
+>
+> **بعد:** مدخل واحد «التقويم التشغيلي» بعرض واحد: التقويم، وفيه مع فلاتره الحالية (القسم المحيل، المنطقة، الموظف، الفريق، نوع الزيارة) فلاتر القائمة: الحالة، ومربعات «المفتوحة فقط» و«المتأخرة فقط» و«المسندة إليّ». الفلاتر تبقى محفوظة في الرابط. «الزيارات الميدانية» تخرج من القائمة، ورابطها القديم يبقى يعمل قائمةً للسجلات. الموظف الميداني يرى التقويم بزياراته وزيارات فريقه فقط. والعرض الشهري يعرض كل زيارات الشهر، وسهم التنقل ينتقل شهراً واحداً.
+>
+> **ما تتحقق منه المراجِعة:**
+> 1. بحساب fahad: في القائمة «التقويم التشغيلي»، ولا يوجد «الزيارات الميدانية» مدخلاً مستقلاً.
+> 2. بحساب fahad: في «التقويم التشغيلي» فلتر الحالة والمربعات الثلاثة مع فلاتر التقويم. اختيار «المتأخرة فقط» يُبقي الزيارات المتأخرة وحدها، وتحديث الصفحة يُبقي الاختيار.
+> 3. بحساب fahad: زيارة جديدة من طلب وارد تظهر في يومها بلون نوعها وبحالتها.
+> 4. بحساب rashed (ميداني): يرى التقويم بزياراته وزيارات فريقه فقط، والفلاتر تعمل على زياراته.
+> 5. بحساب fahad: الرابط القديم لـ«الزيارات الميدانية» يفتح قائمة السجلات، وعدد زيارات الشهر فيها يساوي عددها في العرض الشهري. (الشهر الذي فيه أكثر من 200 زيارة يُختبر في الاختبار الآلي، لأن بيانات العيّنة أقل من ذلك.)
+> 6. في «شهري»: الضغط على السهم من 31 يناير يعرض فبراير.
 
 > **S7 — «التقويم التشغيلي» والزيارات في مدخل واحد** · `/ops/calendar`, `/ops/visits` · slice OR8, and OR7 for the menu · open: Q36, Q37
 >
@@ -576,6 +619,7 @@ Nothing of the app exists in the code today: `/api/portal` is a comment in `apps
 
 **What the plan recommends.**
 
+- **The reviewer's answer (Q38 (c)):** both, «وتكون في صفحة المبيعات والتشغيل». Sales' page holds both today; the lines below bring them to Operations' pages.
 - The scrap page gets a fifth column, «المتابعة المالية», after «تم الاستلام». It holds the requests at Finance, each with the state Sales and Finance give it; then the closed ones (Q38).
 - **No amount is shown in Operations**, as today: Sales' agreed price stays the only figure, read-only (golden rule 5; DECISIONS §30 Q8).
 - The Operations request page of a scrap request shows the SAL §5.6 tasks (assignee, type, visit date, done or not, transfer state), with «رفع مهمة» for the desk.
@@ -583,7 +627,7 @@ Nothing of the app exists in the code today: `/api/portal` is a comment in `apps
 - Sales' port passes the money state and the tasks: a change in Sales' folder (§8).
 - The smaller findings are fixed in the slice.
 
-> **S8 — «خدمة بيع السكراب» ومتابعتها** · `/ops/scrap`, `/ops/requests/sales_request/:id` · slice OR9, with a Sales part · open: Q38
+> **S8 — «خدمة بيع السكراب» ومتابعتها** · `/ops/scrap`, `/ops/requests/sales_request/:id` · slice OR9, with a Sales part · open: none — Q38 answered (c)
 >
 > **قبل:** صفحة «خدمة بيع السكراب» تعرض طلبات السكراب في أربع خانات: «زيارة المعاينة»، «بانتظار سعر المبيعات»، «الجمع والنقل»، «تم الاستلام». بعد الاستلام لا تبيّن أين وصل المبلغ، والطلب الذي عند المالية لا يظهر في أي خانة. مهام المتابعة («رفع مهمة»: الموظف المكلف، حالة المهمة، حالة تحويل المبلغ) في صفحة الطلب عند المبيعات فقط. والوزن الفعلي في صفحة الطلب يظهر بلا «كجم».
 >
@@ -612,25 +656,25 @@ Nothing of the app exists in the code today: `/api/portal` is a comment in `apps
 | The note | Today | Mark | What is missing |
 |---|---|---|---|
 | Paper collected | The material «ورق» in the weights store | exists | — |
-| Paper sold | A Sales quote and order, invoiced by Finance; no Operations step | **new** for Operations | Depends on Q39 and Q40 |
-| Following a sale | Nothing in Operations | **new** | One responsible employee per sale (Q41) |
+| Paper sold | A Sales quote and order, invoiced by Finance; no Operations step | **new** for Operations | Q39 answered: as scrap. Where the sale lives is the owner's (Q40; O6) |
+| Following a sale | Nothing in Operations | **new** | One responsible employee per sale, set by the manager (Q41 (a)) |
 | Per employee | Kilograms recorded per employee, on the dashboard | exists | — |
 
 **What the plan recommends.**
 
-- **First the facts (Q39):** who sells, to whom, from where the paper leaves, who loads and weighs, with what document, how often, and how the buyer pays.
-- **Where the sale lives (Q40, the owner).** Recommendation **(a)**: a Sales record of a new service type, «بيع مواد», paper first. It holds the buyer, the material and the price per ton from the price list. Its Operations stage (loading, the outgoing weight, the delivery note) is on the same record, which then reaches Finance's «جاهز للفوترة» as a scrap sale does. One record per sale; the money stays with Finance. **(c)**, as today, stands if Q39 says Operations takes no part.
+- **The facts (Q39, the reviewer): «مشابه لآلية السكراب».** A paper sale is followed as a scrap sale is: Sales and Operations on one record, in steps, each step telling the other department, and the money followed to its end. The answer names no seller, place or document; they are read from the scrap sale's steps and walked on the link.
+- **Where the sale lives (Q40, the owner).** Recommendation **(a)**: a Sales record of a new service type, «بيع مواد», paper first. It holds the buyer, the material and the price per ton from the price list. Its Operations stage (loading, the outgoing weight, the delivery note) is on the same record, which then reaches Finance's «جاهز للفوترة» as a scrap sale does. One record per sale; the money stays with Finance. Its steps follow the scrap sale's, without the inspection at a customer's site: the agreed price, the scheduled load, the actual weight and the delivery note, then Finance's invoice. The reviewer's answer supports (a): a scrap request is exactly a Sales record with an Operations stage. (c) no longer fits, since the answer gives Operations a part. The owner rules (O6).
 - **The outgoing weight** is a fact of the sale record, not a receipt: the weights store stays as it is (DECISIONS §28 Q8). The row «الكرتون والورق» of the monthly report (§3.5) then takes its weight and its area from this record: the weight that left and the site it left from, in place of the invoiced weight and the buyer's area (Q25).
-- **Follow-up (Q41).** Each sale has one responsible Operations employee, set by the manager as for every request. The sale reaches that employee's «مهامي». The manager follows every sale on the page, and each employee on the dashboard.
-- Nothing is built before Q39 and Q40 are answered. The Sales part is built in Sales' folder.
+- **Follow-up (Q41 (a), the reviewer).** Each sale has one responsible Operations employee, set by the manager as for every request. The sale reaches that employee's «مهامي». The manager follows every sale on the page, and each employee on the dashboard.
+- Nothing is built before the owner rules Q40 (O6). The Sales part is built in Sales' folder.
 
-> **S9 — «بيع الورق»** · new · slices SAL-c and OR11, only if Q40 is (a) · open: Q39–Q41
+> **S9 — «بيع الورق»** · new · slices SAL-c and OR11, only if Q40 is (a) · open: O6, the owner's
 >
 > **قبل:** لا يوجد في النظام بيع للورق باسمه. الورق المستلم يُسجَّل وزنه مادةً في «التقرير اليومي». بيع المواد يتم من المبيعات بعرض سعر ثم أمر بيع ثم فاتورة من المالية، ولا يصل إلى التشغيل، ولا يُسجَّل وزن ما يخرج، ولا يُسند إلى موظف في التشغيل.
 >
-> **بعد (بحسب التوصية، بعد جواب Q39 وQ40):** طلب «بيع مواد» عند المبيعات، الورق أولاً، يُحال إلى التشغيل مثل بقية الطلبات، ويُسند إلى موظف من التشغيل يتابعه. يسجل التشغيل التحميل والوزن الخارج ومحضر التسليم على الطلب نفسه، ثم يصل الطلب إلى المالية للفوترة. السعر من قائمة الأسعار، والمبلغ للمالية وحدها.
+> **بعد (بحسب التوصية، بعد حكم المالك في Q40):** طلب «بيع مواد» عند المبيعات، الورق أولاً، بخطوات مشابهة لبيع السكراب، يُحال إلى التشغيل مثل بقية الطلبات، ويُسند إلى موظف من التشغيل يتابعه. يسجل التشغيل التحميل والوزن الخارج ومحضر التسليم على الطلب نفسه، ثم يصل الطلب إلى المالية للفوترة. السعر من قائمة الأسعار، والمبلغ للمالية وحدها.
 >
-> **ما تتحقق منه المراجِعة** (بعد الجواب والبناء):
+> **ما تتحقق منه المراجِعة** (بعد حكم المالك والبناء):
 > 1. بحساب reem: طلب «بيع مواد» للورق بالمشتري والكمية التقديرية، ثم إحالته إلى التشغيل. بحساب fahad: يظهر في «الطلبات الواردة» بنوعه.
 > 2. بحساب khalid: إسناده إلى omar. بحساب omar: يظهر في «مهامي».
 > 3. بحساب omar: تسجيل الوزن الخارج ومحضر التسليم. بحساب reem: الوزن ظاهر في الطلب، ولا تستطيع تعديله.
@@ -650,29 +694,31 @@ Nothing of the app exists in the code today: `/api/portal` is a comment in `apps
 
 | The note | Today | Mark | What is missing |
 |---|---|---|---|
-| Vehicles by region | A region filter on the registry; each vehicle has a home region and service areas | exists | — |
-| One entry | Two entries | **change** | One page with two tabs |
-| Container availability | In the same search | exists | Stays in the merged page |
+| Vehicles by region | A region filter on the registry; each vehicle has a home region and service areas | **change** | The list grouped by region, the type on each row (Q42 (b)) |
+| One entry | Two entries | exists | The two entries stay: the reviewer chose no merge (Q42 (b)) |
+| Container availability | In the same search | exists | — |
 
 **What the plan recommends.**
 
-- One entry, «السيارات والتوفر حسب المنطقة» (name proposed), with two tabs: «سجل السيارات» and «التوفر حسب المنطقة». The region chosen in one tab carries to the other (Q42).
-- The search keeps its container half: it answers the same question for containers. «مخزون الحاويات» keeps its own entry.
-- The two routes stay and open their tab. The menu change is made with OR7, after EP1.
+- **The reviewer's answer (Q42 (b)):** the vehicles list grouped by region, «التوفر حسب المنطقة» kept apart, «مع ذكر نوع السيارة». So nothing is merged.
+- «السيارات» shows the vehicles under a heading for each region, by the vehicle's home region, with the count of each group. A vehicle with no home region sits under «غير محددة». The region filter stays, and still matches a vehicle by a region it serves.
+- Each row names the vehicle's type, as the list does today. The result of «التوفر حسب المنطقة» names the type of each vehicle it returns; to verify in the slice.
+- «التوفر حسب المنطقة» stays its own entry and page, with its container half.
+- The menu does not change for vehicles: OR7 carries nothing for them (C18).
 - No data changes: each vehicle keeps its region and service areas.
 
-> **S10 — «السيارات» و«التوفر حسب المنطقة» في مدخل واحد** · `/ops/vehicles`, `/ops/availability` · slice OR8, and OR7 for the menu · open: Q42
+> **S10 — «السيارات» مجمّعة حسب المنطقة** · `/ops/vehicles`, `/ops/availability` · slice OR8 · open: none — Q42 answered (b)
 >
-> **قبل:** مدخلان في القائمة. «السيارات» سجل المركبات بفلتر المنطقة والحالة وجدول الحجوزات. و«التوفر حسب المنطقة» بحث عن الحاويات والسيارات المتاحة في منطقة ومدينة وموعد، مع ما في المناطق الأخرى. ولكل مركبة منطقتها والمناطق التي تعمل فيها.
+> **قبل:** مدخلان في القائمة. «السيارات» سجل المركبات في قائمة واحدة بفلتر المنطقة والحالة وجدول الحجوزات. و«التوفر حسب المنطقة» بحث عن الحاويات والسيارات المتاحة في منطقة ومدينة وموعد، مع ما في المناطق الأخرى. ولكل مركبة منطقتها والمناطق التي تعمل فيها.
 >
-> **بعد:** مدخل واحد فيه تبويبان: «سجل السيارات» و«التوفر حسب المنطقة». المنطقة المختارة في تبويب تبقى مختارة في الآخر. والروابط القديمة تفتح تبويبها.
+> **بعد:** قائمة «السيارات» مجمّعة حسب المنطقة: عنوان لكل منطقة وتحته مركباتها وعددها، وفي كل سطر نوع السيارة. «التوفر حسب المنطقة» يبقى مدخلاً مستقلاً كما هو، ونتيجته تذكر نوع كل سيارة. لا دمج بين المدخلين.
 >
 > **ما تتحقق منه المراجِعة:**
-> 1. بحساب fahad: مدخل واحد في القائمة بدل اثنين، وفيه التبويبان.
-> 2. بحساب fahad: اختيار «المنطقة الشرقية» في «سجل السيارات» ثم الانتقال إلى «التوفر حسب المنطقة»: المنطقة نفسها مختارة.
-> 3. بحساب fahad: حجز مركبة من السجل، ثم البحث عن التوفر في موعد الحجز: المركبة لا تظهر متاحة فيه.
-> 4. البحث يعرض الحاويات المتاحة مع السيارات كما اليوم.
-> 5. بحساب rashed (ميداني): لا يرى المدخل، ورابطه المباشر يُرفض.
+> 1. بحساب fahad: «السيارات» و«التوفر حسب المنطقة» مدخلان في القائمة كما اليوم.
+> 2. بحساب fahad: في «السيارات» المركبات تحت عنوان منطقتها، وعدد كل مجموعة ظاهر، وفي كل سطر نوع السيارة.
+> 3. بحساب fahad: فلتر المنطقة يعرض مركبات المنطقة المختارة، والمركبة التي تعمل فيها من منطقة أخرى تظهر تحت منطقتها.
+> 4. بحساب fahad: حجز مركبة من السجل، ثم البحث عن التوفر في موعد الحجز: المركبة لا تظهر متاحة فيه، ونتيجة البحث تذكر نوع كل سيارة.
+> 5. بحساب rashed (ميداني): لا يرى المدخلين، ورابطهما المباشر يُرفض.
 
 ### 3.11 N11 — photo fields on a visit, and photos of every container
 
@@ -697,33 +743,35 @@ Nothing of the app exists in the code today: `/api/portal` is a comment in `apps
 | The note | Today | Mark | What is missing |
 |---|---|---|---|
 | Photos at a visit | Two fields, before and after, any number; photos with the weights; the report and the proof at finishing | exists | — |
-| Named photo fields («خانات») | Two general fields | **change** | A field for each thing to photograph, by visit type, from a setting |
+| Named photo fields («خانات») | Two general fields | **change** | The photos under the visit type's name, with today's two fields; more fields from a setting (Q43) |
 | Seeing the photos | Download buttons «مرفق 1» | **change** | Thumbnails under the field's name |
-| Photos of every container | At creation only, by the manager | **change** | A photo for each container on every movement; adding photos on the container page |
-| Movement photos | Accepted by the API, sent by no screen | **change** | The photo field in every movement dialog |
+| Photos of every container | At creation only, by the manager | **change** | «إضافة صور» on the container page, for the desk, and the filter «بلا صورة» (Q44 (b)) |
+| Movement photos | Accepted by the API, sent by no screen | **change**, only if the owner keeps it | Not asked by the reviewer (Q44 (b)); the owner rules (O7) |
 
 **What the plan recommends.**
 
 - **The visit.** Named photo fields for each visit type, from a setting the owner fills: for each type, a list of fields, each with a name and whether it is required to finish (Q43). The reviewer names the fields expected; the owner says which are required. The owner approved this on 2026-12-16; which fields are required stays the owner's value, empty until given.
+- **The reviewer's answer (Q43): «سمّها بما سبق»** — the four visit types. No field is named beyond them. So the photos of a visit are shown under its type's name: «صور الجمع», «صور المعاينة», «صور الاستلام», «صور التسليم», each with today's two fields. «مؤقتة حتى تمشيها المراجِعة على رابط التجربة».
 - The setting ships with today's two fields, «صور قبل التنفيذ» and «صور بعد التنفيذ», both optional. Nothing new becomes required on an empty setting, and the finishing rule of §28 Q17 stays as it is until the owner changes it.
 - The visit page shows thumbnails grouped by field; a tap opens the photo. On «مهامي اليوم» a visit opens the camera on its first empty field.
-- **The container.** A photo field for each container in the delivery and recovery dialogs of a visit and in every movement dialog. The photo is stored on that container's movement, which is append-only, and the container page shows its latest photos with the movement each came from (Q44).
-- Whether a photo is required on delivery is an owner's setting; empty means optional. The owner approved this on 2026-12-16, so a photo on delivery is optional until the owner sets it.
-- **Adding photos on the container page:** «إضافة صور» for the desk. Today only the manager edits a container; the owner approved the recommendation on 2026-12-16, so the Operations employee may add photos, and nothing else on a container (Q44). A filter «بلا صورة» in «مخزون الحاويات» finds the containers still without one.
-- The finding is fixed in the slice: each container's photos stay with that container.
+- **The container (Q44 (b), the reviewer):** a photo of each container, on its record. «إضافة صور» on the container page and the filter «بلا صورة» deliver it.
+- **The movement photos.** A photo field for each container in the delivery and recovery dialogs and in every movement dialog was the other half of (c), which the owner approved on 2026-12-16. The reviewer did not ask for it. The recommendation follows the reviewer: the movement fields leave OR10, and a delivery's photos stay on the visit as today. The owner rules (O7).
+- Whether a photo is required on delivery is an owner's setting; empty means optional (the owner, 2026-12-16). It applies only if the movement photos stay (O7).
+- **Adding photos on the container page:** «إضافة صور» for the desk. Today only the manager edits a container; the owner approved the recommendation on 2026-12-16, so the Operations employee may add photos, and nothing else on a container (Q44). The owner confirmed this reading on 2026-12-16. A filter «بلا صورة» in «مخزون الحاويات» finds the containers still without one.
+- The finding is fixed in the slice, whatever O7 says: the API accepts the photos, so each container's photos stay with that container.
 - Photos go to the platform's file store from the browser, as today. A photo is never deleted or replaced.
 
-> **S11 — خانات التصوير في الزيارة وصور الحاويات** · `/ops/visits/:id`, `/ops/field`, `/ops/containers/:id` · slice OR10 · open: Q43, Q44
+> **S11 — خانات التصوير في الزيارة وصور الحاويات** · `/ops/visits/:id`, `/ops/field`, `/ops/containers/:id` · slice OR10 · open: O7, the owner's
 >
-> **قبل:** في الزيارة نافذة «الصور والملاحظات والنتيجة» فيها حقلان: «صور قبل التنفيذ» و«صور بعد التنفيذ» (الثاني أثناء التنفيذ فقط)، وفي تسجيل الأوزان «الصور التوثيقية». تظهر الصور أزراراً باسم «مرفق 1» و«مرفق 2» بلا معاينة. صور الحاوية تُرفع عند إضافتها فقط، ومدير التشغيل وحده يضيف الحاوية، والحاويات المستلمة من مورد أو من ملف الاستيراد بلا صور. ولا توجد خانة صورة عند تسليم الحاوية أو استعادتها أو نقلها.
+> **قبل:** في الزيارة نافذة «الصور والملاحظات والنتيجة» فيها حقلان: «صور قبل التنفيذ» و«صور بعد التنفيذ» (الثاني أثناء التنفيذ فقط)، وفي تسجيل الأوزان «الصور التوثيقية». تظهر الصور أزراراً باسم «مرفق 1» و«مرفق 2» بلا معاينة. صور الحاوية تُرفع عند إضافتها فقط، ومدير التشغيل وحده يضيف الحاوية، والحاويات المستلمة من مورد أو من ملف الاستيراد بلا صور.
 >
-> **بعد:** في الزيارة خانة لكل ما يُصوَّر، بحسب نوع الزيارة، بأسماء يحددها المالك، ويظهر ما هو مطلوب منها لإنهاء الزيارة. تظهر الصور مصغّرة تحت اسم خانتها. في التسليم والاستعادة والنقل خانة صورة لكل حاوية، تُحفظ في سجل حركتها وتظهر في صفحتها. في صفحة الحاوية «إضافة صور»، وفي «مخزون الحاويات» فلتر «بلا صورة».
+> **بعد:** صور الزيارة تظهر تحت اسم نوعها: «صور الجمع» أو «صور المعاينة» أو «صور الاستلام» أو «صور التسليم»، وفيها خانتا اليوم «قبل التنفيذ» و«بعد التنفيذ»، والصور مصغّرة تحت اسم خانتها. ويمكن إضافة خانات أخرى من الإعدادات وتحديد المطلوب منها لإنهاء الزيارة. في صفحة الحاوية «إضافة صور» لمدير التشغيل وموظف التشغيل، وفي «مخزون الحاويات» فلتر «بلا صورة»، فتكون لكل حاوية صورة في سجلها. أما خانة صورة لكل حاوية عند التسليم والاستعادة والنقل فلا تُبنى إلا بحكم المالك (O7).
 >
 > **ما تتحقق منه المراجِعة:**
-> 1. بحساب omar (ميداني، بعرض الجوال): زيارة «جمع» قيد التنفيذ تعرض خانات التصوير بأسمائها. التقاط صورة في كل خانة بالكاميرا، فتظهر مصغّرة تحت اسم خانتها.
+> 1. بحساب omar (ميداني، بعرض الجوال): زيارة «جمع» قيد التنفيذ تعرض «صور الجمع» بخانتيها. التقاط صورة في كل خانة بالكاميرا، فتظهر مصغّرة تحت اسم خانتها. وزيارة «تسليم» تعرض «صور التسليم».
 > 2. إذا حدد المالك خانة مطلوبة: إنهاء الزيارة دون صورتها يُرفض برسالة تسمّي الخانة.
-> 3. بحساب fahad: زيارة «تسليم» لحاويتين، وصورة لكل حاوية. في صفحة كل حاوية صورتها مع حركة «تم التسليم».
-> 4. بحساب khalid: «إضافة صور» لحاوية بلا صورة، ثم فلتر «بلا صورة» في «مخزون الحاويات» لا يعرضها. وبحساب fahad: «إضافة صور» متاحة له، ولا يستطيع تعديل بقية بيانات الحاوية.
+> 3. بحساب khalid: «إضافة صور» لحاوية بلا صورة، ثم فلتر «بلا صورة» في «مخزون الحاويات» لا يعرضها.
+> 4. بحساب fahad: «إضافة صور» متاحة له، ولا يستطيع تعديل بقية بيانات الحاوية.
 > 5. الصور السابقة لا تُحذف ولا تُستبدل، وكل صورة باسم من رفعها ووقت رفعها.
 
 ### 3.12 N12 — Operations' shared calendar
@@ -743,7 +791,7 @@ Nothing of the app exists in the code today: `/api/portal` is a comment in `apps
 | A shared calendar for Operations | Operations is in no shared calendar | **new** | A rule of `calendar.sharedRules` for Operations |
 | With Sales | One Sales person sees the visit in «التقويم»; §40 adds Sales + Operations for a signed contract | **change** | The visits of every Sales request routed to Operations, for Sales |
 | With Sustainability | One requester sees the visit | **change** | The same, for Sustainability |
-| With Customer Service, individuals | One follow-up employee sees the visit; nothing marks an individual | **change** | The same, for individuals' requests from Customer Service (Q46) |
+| With Customer Service, individuals | One follow-up employee sees the visit; nothing marks an individual | **change** | The same, for every transfer Customer Service sends to Operations, with the weight recorded (Q46 (b)) |
 
 **What the plan recommends.**
 
@@ -752,21 +800,21 @@ Nothing of the app exists in the code today: `/api/portal` is a comment in `apps
   - Operations' members see the shared events linked to a request routed to Operations.
 - With this rule, Operations' members get the «التقويم المشترك» entry, by the membership rule of §40 Q24.
 - **The shared calendar copies nothing.** It reads the visits through a read function of Operations (`visitCalendarItems` already builds the items). A visit is moved or cancelled in Operations only.
-- **Customer Service:** only the requests of individual customers (Q46), by the customer's kind of Q3. With the app (A3), every pickup is an individual's.
+- **Customer Service (Q46 (b), the reviewer):** everything Customer Service transfers to Operations, «من زيارات وأوزان». No filter by the customer's kind. A done visit's line shows the weight recorded on it, read from the weights store. The app's pickups (A3) join by the app's own slices.
 - **Where it is built.** The rule with EP7 in `erp-1-hr`, where `calendar.sharedRules` is built; Operations' read function in `erp-1-ops`. Nothing is built before EP7 is on `main`.
 - MKT §9's own events stay as they are. Operations does not join the MKT §9 list, which would show Operations every marketing occasion.
 
-> **S12 — «التقويم المشترك» للتشغيل** · `/calendar/shared` · slices EP7 (the portal) and CAL-ops · open: Q46 (Q45 approved)
+> **S12 — «التقويم المشترك» للتشغيل** · `/calendar/shared` · slices EP7 (the portal) and CAL-ops · open: none — Q46 answered (b), Q45 approved
 >
 > **قبل:** «التقويم المشترك» للتسويق والمبيعات والتنمية، ولا يراه أحد من التشغيل. زيارة التشغيل تظهر في «التقويم» لمن أُسندت إليه ولفريقه، ولموظف واحد من القسم المحيل فقط: صاحب طلب المبيعات، أو مقدم طلب التنمية، أو موظف المتابعة في خدمة العملاء.
 >
-> **بعد:** يظهر «التقويم المشترك» لأعضاء التشغيل. زيارات التشغيل لطلبات المبيعات والتنمية، ولطلبات الأفراد من خدمة العملاء، تظهر فيه لأعضاء القسم المحيل للقراءة فقط، وتفتح الطلب. المناسبات المشتركة المرتبطة بطلب محال إلى التشغيل يراها التشغيل. ونقل الزيارة أو إلغاؤها من التشغيل وحده.
+> **بعد:** يظهر «التقويم المشترك» لأعضاء التشغيل. زيارات التشغيل لطلبات المبيعات والتنمية، ولكل ما تحيله خدمة العملاء إلى التشغيل، تظهر فيه لأعضاء القسم المحيل للقراءة فقط، وتفتح الطلب. والزيارة المنفذة تعرض وزنها المسجَّل. المناسبات المشتركة المرتبطة بطلب محال إلى التشغيل يراها التشغيل. ونقل الزيارة أو إلغاؤها من التشغيل وحده.
 >
 > **ما تتحقق منه المراجِعة:**
 > 1. بحساب fahad: «التقويم المشترك» في القائمة، وفيه زيارات التشغيل لطلبات الأقسام الثلاثة.
 > 2. بحساب sultan (المبيعات): زيارة لطلب مبيعات تظهر في «التقويم المشترك» بموعدها ونوعها، ولا يستطيع تعديلها، والضغط عليها يفتح الطلب.
 > 3. بحساب dana (التنمية): زيارة مبادرة تظهر، وزيارات طلبات المبيعات لا تظهر.
-> 4. بحساب arwa (خدمة العملاء): زيارة طلب محال لعميل فرد تظهر، وزيارة طلب لمنشأة لا تظهر.
+> 4. بحساب arwa (خدمة العملاء): زيارة كل طلب محال إلى التشغيل تظهر، لعميل فرد أو لمنشأة، والزيارة المنفذة تعرض وزنها المسجَّل.
 > 5. بحساب fahad: إعادة جدولة الزيارة من صفحتها، فيتغير موعدها في «التقويم المشترك» عند القسم المحيل.
 > 6. بحساب hind (التسويق): زيارات التشغيل لا تظهر.
 
@@ -774,7 +822,7 @@ Nothing of the app exists in the code today: `/api/portal` is a comment in `apps
 
 **What the note asks.** A shared calendar of Sales with Marketing, Operations and Procurement.
 
-This line is Sales' calendar, decided in DECISIONS §40 and built by the portal's EP7. It is not planned here. §12 carries it, with a recommendation, to the portal plan and the Sales plan; its one question to the reviewer is Q47.
+This line is Sales' calendar, decided in DECISIONS §40 and built by the portal's EP7. It is not planned here. §12 carries it, with a recommendation, to the portal plan and the Sales plan; its one question to the reviewer, Q47, is answered: «هذا يكفي» — §40 as it is.
 
 ## 4. Conflicts with SPECS and DECISIONS, and a recommendation for each
 
@@ -784,23 +832,28 @@ This line is Sales' calendar, decided in DECISIONS §40 and built by the portal'
 | C2 | N1: «خدمة العملاء (للأفراد)» | **OPS §2.1** lists «طلبات الجمع» among what Customer Service sends. **CS §6.2** puts the individual's collection request in the app. **DECISIONS §36**: the app exists; a pickup made in it goes to Operations, through `/api/portal`. **DECISIONS §27 Q4**: the app's part of Customer Service waits. `docs/APP_PLAN.md` is a draft, deferred by the owner until the system is approved | Today the table shows transfers, and this plan says so on the card. The app's requests enter the same table as a fifth source, by the app's own slices. Nothing is built ahead of them and no request is retyped by hand (Q5) |
 | C3 | N2: «مساحة التعاون» | **DECISIONS §40**: the label «النقاشات (مساحة التعاون)», a basic section for every role (EP1), and general threads (EP8). **SAL §10.3** defines the discussions. `docs/OPS_PLAN.md` intended them on Operations records; no Operations page has the panel | This plan adds only the door from an Operations record (S2). The label and the general thread stay with EP1 and EP8; nothing is built twice |
 | C4 | N2: a discussion on an incoming request | **DECISIONS §28 Q1**: the request is the source's record and Operations keeps no second one. A thread tied to Operations' own file would make a second list for one request | Tie the thread to the source record; a Customer Service transfer keeps its own question and answer (Q7) |
-| C5 | N3: «مهامي اليوم» | **OPS §7** gives the field employee «عرض المهام المسندة إليه». **DECISIONS §40** makes «مهامي» the one place for a person's tasks; the portal plan keeps `/ops/field` in the Operations group. A manager then has two entries with nearly one name, the second empty | Keep the field employee's page. Give the desk the team's day there, which is what a manager follows (Q9), and settle the name (Q10). A manager's own tasks stay in «مهامي» |
-| C6 | N4: the number of visits, the contract type, the materials | **SAL §5** puts these fields on the Sales request, type by type; §5.1 has no visit count for a container sale. **DECISIONS §42** adds it (R4) and shows it in Operations (R5): Operations does not change the count, Sales does not change a visit's date; Q29 of the Sales plan is provisional. **DECISIONS §28 Q13** and the Sales plan's Q31: Sales enters a periodic contract's dates | One port change, in Sales' folder, inside R4 (Q15). Operations displays and never types. Q12 here and Q29 there get one answer |
+| C5 | N3: «مهامي اليوم» | **OPS §7** gives the field employee «عرض المهام المسندة إليه». **DECISIONS §40** makes «مهامي» the one place for a person's tasks; the portal plan keeps `/ops/field` in the Operations group. A manager then has two entries with nearly one name, the second empty | Keep the field employee's page. Give the desk the team's day there, which is what a manager follows (Q9), and settle the name (Q10). A manager's own tasks stay in «مهامي» **Answered (Q10 (c)):** the name stays «مهامي اليوم» |
+| C6 | N4: the number of visits, the contract type, the materials | **SAL §5** puts these fields on the Sales request, type by type; §5.1 has no visit count for a container sale. **DECISIONS §42** adds it (R4) and shows it in Operations (R5): Operations does not change the count, Sales does not change a visit's date; Q29 of the Sales plan is provisional. **DECISIONS §28 Q13** and the Sales plan's Q31: Sales enters a periodic contract's dates | One port change, in Sales' folder, inside R4 (Q15). Operations displays and never types. Q12 here and Q29 there get one answer. **Answered (Q12 (b), Q14 (b)):** the count and the materials on every service: C23 |
 | C7 | N5: targets for Operations | **The OPS chapter has no KPI section.** **DECISIONS §28 Q15**: performance per employee and team is counts and times, "no score, ranking or target". **DECISIONS §34 a**: one target store, fed by the owning modules; Operations is not among its sources. The template writes a target percentage at the head of each block | Department measures for Operations in the one store, with targets created by Governance as for every department. §28 Q15 stays as it is for employees and teams. No value is shipped, and the template's percentages are not copied (Q20, Q22) |
-| C8 | N5: «الإيراد» of scrap and of cardboard and paper, by area | **Golden rule 5**, **FIN §7**, **SAL §8.3**: revenue is Finance's and read-only elsewhere. **DECISIONS §42**: every revenue figure reads Finance's one revenue function. It splits by service type, not by area or material; invoices carry no region. **DECISIONS §30 Q8**: scrap goes both ways, and a scrap bought from a customer is a payment, not revenue | A read built by Finance, in Finance's folder, returning totals only, for the scrap the cooperative sold and for the material sales. Until it exists the cell shows «—». Nothing is typed (Q25, Q26) |
-| C9 | N5: «الأخطاء التشغيلية» | **DECISIONS §35 Q8** defines them for Business Development's alert, provisionally; no record of that name exists | One definition for both. If the reviewer counts something else today, the definition changes in §35 too, not beside it (Q24) |
-| C10 | N5: «رضاء العملاء» | **CS §6.4–§6.5** and **DECISIONS §27 Q7**: the customer's rating is recorded by Customer Service on a conversation; the level that counts as satisfied is provisional. The template counts «مراجعات», negative ones and repeated negative ones: the system has no record named a review, and its only repeated thing is Customer Service's «شكوى متكررة». The app's rating is in the app plan (A5) | Customer Service stays the owner; Operations reads. No rating store in Operations, and no rule for a repeated review is invented: the two repeated figures show «—» until the reviewer says what they count (Q23) |
-| C11 | N5: the template's eight areas | **DECISIONS §28 Q5**: one list of the thirteen administrative regions, shared; cities empty until the owner gives them. **DECISIONS §3**: branches and operating sites are open. The template's columns are not that list: «الأحساء», «الخبر» and «الدمام» lie inside one administrative region, two columns name two cities together, «الجنوب» names a direction, and the northern regions have no column | The owner, 2026-12-16: the monthly report uses the eight areas written in the template, as they are, provisionally (Q27). They are a setting of this report only; the one list of the thirteen regions stays for every other screen. Which regions and cities fall under each area is the owner's value, empty until given (Q48) |
-| C12 | N5: the block «التطبيق» | **DECISIONS §36**: the app exists; the integration plan is deferred. The platform's rule for integrations: manual entry first, the integration fills the same fields later | The owner approved Q30 (b): the Operations manager types the block's three counts each month, marked as typed, until A3 computes them. The two rates are computed from them |
+| C8 | N5: «الإيراد» of scrap and of cardboard and paper, by area | **Golden rule 5**, **FIN §7**, **SAL §8.3**: revenue is Finance's and read-only elsewhere. **DECISIONS §42**: every revenue figure reads Finance's one revenue function. It splits by service type, not by area or material; invoices carry no region. **DECISIONS §30 Q8**: scrap goes both ways, and a scrap bought from a customer is a payment, not revenue | A read built by Finance, in Finance's folder, returning totals only, for the scrap the cooperative sold and for the material sales. Until it exists the cell shows «—». Nothing is typed (Q25, Q26). **Answered (Q25):** the ton; the bought scrap in the row is C24 |
+| C9 | N5: «الأخطاء التشغيلية» | **DECISIONS §35 Q8** defines them for Business Development's alert, provisionally; no record of that name exists | One definition for both. If the reviewer counts something else today, the definition changes in §35 too, not beside it (Q24). **Answered:** the rate is confirmed and no other definition was named, so the one definition stands, provisional until walked |
+| C10 | N5: «رضاء العملاء» | **CS §6.4–§6.5** and **DECISIONS §27 Q7**: the customer's rating is recorded by Customer Service on a conversation; the level that counts as satisfied is provisional. The template counts «مراجعات», negative ones and repeated negative ones: the system has no record named a review, and its only repeated thing is Customer Service's «شكوى متكررة». The app's rating is in the app plan (A5) | Customer Service stays the owner; Operations reads. No rating store in Operations, and no rule for a repeated review is invented: the two repeated figures show «—» until the reviewer says what they count (Q23). **Answered («كلها صحيحة»):** the reviews come from all three sources today; which of them the report counts goes back to the owner (O4) |
+| C11 | N5: the template's eight areas | **DECISIONS §28 Q5**: one list of the thirteen administrative regions, shared; cities empty until the owner gives them. **DECISIONS §3**: branches and operating sites are open. The template's columns are not that list: «الأحساء», «الخبر» and «الدمام» lie inside one administrative region, two columns name two cities together, «الجنوب» names a direction, and the northern regions have no column | The owner, 2026-12-16: the monthly report uses the eight areas written in the template, as they are, provisionally (Q27). They are a setting of this report only; the one list of the thirteen regions stays for every other screen. Which regions and cities fall under each area is the owner's value, empty until given (Q48). **Answered (Q48):** each area a column of its own, and the list can grow; no city was named. The reworded setting waits for the owner (O8) |
+| C12 | N5: the block «التطبيق» | **DECISIONS §36**: the app exists; the integration plan is deferred. The platform's rule for integrations: manual entry first, the integration fills the same fields later | The owner approved Q30 (b): the Operations manager types the block's three counts each month, marked as typed, until A3 computes them. The two rates are computed from them. **Answered (Q29):** the counts come from a report the app's team sends and from a count by hand; each typed entry names its source |
 | C13 | N6: export to PDF | **OPS §6**: «التصدير بصيغتي Excel وPDF». **DECISIONS §1 item 11**: the platform has no PDF renderer. **DECISIONS §42** (Q19 of the Sales plan): print through the browser until the owner schedules the renderer | Excel and the printable page «PDF (طباعة)», as every report today. The renderer is not scheduled by this plan |
 | C14 | N6: who exports | **DECISIONS §28 Q15**: reports are for the Operations manager and the executive. The Operations employee reads the page and holds no export right | Keep the right as it is (Q35) |
-| C15 | N7: the visits in the operational calendar | **OPS §8** lists «صفحة الزيارات والمهام الميدانية» (item 6) and «تقويم تشغيلي موحد» (item 7) as two outputs. **OPS §3**: the calendar shows «جميع المهام والزيارات والتسليمات والاستلامات». **DECISIONS §40**: «مهامي» is the one place for a person's tasks | Both outputs stay, as two views of one page under one entry; no route goes. Tasks stay in «مهامي» and «التقويم»; the operational calendar shows the visits, deliveries and pickups among them (Q37) |
+| C15 | N7: the visits in the operational calendar | **OPS §8** lists «صفحة الزيارات والمهام الميدانية» (item 6) and «تقويم تشغيلي موحد» (item 7) as two outputs. **OPS §3**: the calendar shows «جميع المهام والزيارات والتسليمات والاستلامات». **DECISIONS §40**: «مهامي» is the one place for a person's tasks | **Answered (Q37 (c)):** one entry and one view, the calendar with the list's filters. Both outputs of OPS §8 stay as routes: C25. Tasks stay in «مهامي» and «التقويم»; the operational calendar shows the visits, deliveries and pickups among them |
 | C16 | N8: following scrap to the money | **SAL §5.6**: «متابعة حالة الشراء والتحويل المالي حتى إغلاق العملية», and the tasks of «ثانياً». **DECISIONS §30 Q8**: only Finance types the amount; Sales keeps a read copy. **DECISIONS §28 Q2**: the agreed price is Sales'. **Golden rule 5** | Operations shows the state of the money, never an amount. The tasks stay Sales' records, shown and raised in Operations through Sales' service (Q38) |
-| C17 | N9: selling paper | **The specs are silent.** **SAL §5** has seven services, none a sale of the cooperative's own materials; **SAL §7.1** prices materials per ton; **FIN §7** invoices orders. **DECISIONS §28 Q8**: the one weights store holds receipts. **Golden rule 11**: ask | Ask (Q39, Q40). Recommendation (a): a Sales service type «بيع مواد» with an Operations stage on the same record; the outgoing weight on the sale record, not in the store |
-| C18 | N10: vehicles and availability | **OPS §8 item 5**: «صفحة إدارة السيارات وتوفرها ومواقعها», one page. **OPS §2.3 «رابعاً»**: the search covers containers and vehicles | One entry with two tabs; the container half of the search stays (Q42) |
-| C19 | N11: photo fields and container photos | **OPS §2.3**: «صور الحاوية وملاحظات الحالة» and «توثيق التسليم بالصور». **OPS §2.4**: «صور قبل وبعد التنفيذ عند الحاجة». **DECISIONS §28 Q17**: what finishing a visit requires, provisional. **Golden rule 10**: lists come from settings | Photo fields per visit type from a setting the owner fills; nothing becomes required on an empty setting beyond §28 Q17; a container's photo is kept on its movement (Q43, Q44) |
-| C20 | N12: a shared calendar for Operations | **MKT §9**: Marketing, Sales and «التنمية». **DECISIONS §25**: the shared events. **DECISIONS §40** (Q23, Q24): rules by the linked record, all three starting from Sales; owner's values, provisional. **OPS §2.4**: «إظهار الزيارة في التقويم التشغيلي»; the source is told the result | A fourth rule in `calendar.sharedRules`, from Operations' visits to the source departments, built with EP7. Operations does not join the MKT §9 list (Q45, Q46) |
-| C21 | N13: Sales' shared calendar | **DECISIONS §40 Q23** already gives Sales these three partners, by the linked record | No change here. §12 carries it to the portal plan and the Sales plan (Q47) |
+| C17 | N9: selling paper | **The specs are silent.** **SAL §5** has seven services, none a sale of the cooperative's own materials; **SAL §7.1** prices materials per ton; **FIN §7** invoices orders. **DECISIONS §28 Q8**: the one weights store holds receipts. **Golden rule 11**: ask | Ask (Q39, Q40). Recommendation (a): a Sales service type «بيع مواد» with an Operations stage on the same record; the outgoing weight on the sale record, not in the store. **Answered (Q39):** «مشابه لآلية السكراب». Q40 is the owner's (O6) |
+| C18 | N10: vehicles and availability | **OPS §8 item 5**: «صفحة إدارة السيارات وتوفرها ومواقعها», one page. **OPS §2.3 «رابعاً»**: the search covers containers and vehicles | **Answered (Q42 (b)):** no merge. The vehicles list is grouped by region and names each vehicle's type; the availability search keeps its own entry and its container half. The spec's one page stays two entries, as they were built, by the reviewer's choice |
+| C19 | N11: photo fields and container photos | **OPS §2.3**: «صور الحاوية وملاحظات الحالة» and «توثيق التسليم بالصور». **OPS §2.4**: «صور قبل وبعد التنفيذ عند الحاجة». **DECISIONS §28 Q17**: what finishing a visit requires, provisional. **Golden rule 10**: lists come from settings | Photo fields per visit type from a setting the owner fills; nothing becomes required on an empty setting beyond §28 Q17; a container's photo is kept on its movement (Q43, Q44). **Answered:** the photos are named by the visit type (Q43); a photo of each container on its record (Q44 (b)). The movement photos go back to the owner (O7) |
+| C20 | N12: a shared calendar for Operations | **MKT §9**: Marketing, Sales and «التنمية». **DECISIONS §25**: the shared events. **DECISIONS §40** (Q23, Q24): rules by the linked record, all three starting from Sales; owner's values, provisional. **OPS §2.4**: «إظهار الزيارة في التقويم التشغيلي»; the source is told the result | A fourth rule in `calendar.sharedRules`, from Operations' visits to the source departments, built with EP7. Operations does not join the MKT §9 list (Q45, Q46). **Answered (Q46 (b)):** every Customer Service transfer, not individuals only |
+| C21 | N13: Sales' shared calendar | **DECISIONS §40 Q23** already gives Sales these three partners, by the linked record | No change here. §12 carries it to the portal plan and the Sales plan (Q47). **Answered (Q47 (a)):** «هذا يكفي» |
+| C22 | N1, as answered: the table is «الإشعارات» | **EP §15**: the notification centre, its types and its history. **DECISIONS §40**: the portal's plan owns the centre; EP1 is on `main`. The page (`apps/web/src/pages/NotificationsPage.tsx`) is a shared file, and a notice's link is written by the module that sends it. The reviewer named nothing missing in it | One more group in the centre's filter, for the four referral notices, built in OR1 and listed as a shared file. The centre stays a history, and the intake stays the one table of requests. Provisional until walked |
+| C23 | N4, as answered: the visit count and the materials on every Sales request; a visit is «جمع», «متابعة» or «فرز» | **SAL §5** gives each service its own fields: four of the types that reach Operations have no visit count, three have no materials field. **DECISIONS §42** adds the count to the container sale only (R4); Q29 of the Sales plan is provisional. **DECISIONS §20**: Sales' lists are the owner's. **OPS §2.4** names four visit types, «متابعة» and «فرز» not among them | The two fields on every Sales form are a change in Sales' folder, for the owner to rule (O1), carried to the Sales plan (§12). No visit type is added: the answer says what is counted, and the counter leaves «تسليم» out (O2) |
+| C24 | N5, as answered: the row «السكراب» also holds the scrap the cooperative bought | **DECISIONS §30 Q8**: a scrap bought is a payment, not revenue. **Golden rule 5**: no amount outside Finance. The row's second line is «الإيراد» | The row stays what was sold. The bought scrap is one more weight line, with no amount; the payment stays in Finance and in «تقرير عمليات بيع السكراب» (O5) |
+| C25 | N7, as answered: one view | **OPS §8** item 6 names a visits page. **OPS §5**: a dashboard figure opens its records | The calendar is the one entry and the one working view. `/ops/visits` stays a route with no entry: the list a figure, a report line or a stored link opens |
+| C26 | N5, as answered: a fourth block, «التشغيل» | The template, which the owner called final on 2026-12-16, has three blocks. The answer does not say what the fourth counts | Read as the requests that reach Operations from none of the three, today Customer Service's transfers, so the four add up to the intake. Provisional; the owner rules, since it changes the template (O3) |
 
 ## 5. Questions, recommendations and the answers
 
@@ -811,76 +864,115 @@ Each question has a recommendation the build would follow if the owner writes on
 - Every question whose «Who» includes the owner: the recommendation is approved, Q9, Q20, Q26 and Q30 among them. Every value stays empty until the owner gives it.
 - **Q27:** the regions are the list written in the template, as it is — «مؤقت حتى اعتماد المالك».
 - **Q16:** settled. The images do not attach; the owner described both in writing and said the description is the template itself and final. §3.5 is matched to it (§0.1). It settles Q19, rewords Q17, Q21, Q23–Q25, Q28 and Q29, and raises three new questions: Q48 (the make-up of the areas), Q49 and Q50 (the reviewer's).
-- The reviewer's questions are not answered yet. Twenty-nine go to the reviewer in one message, numbered 1–29; the table after the questions maps the message's numbers to the plan's.
-- **The second group, answered by the owner on 2026-12-16:** Q45 and the owner's parts of Q43 and Q44 are approved on the recommendations. Q40 waits for the reviewer's answer about selling paper (Q39), and its recommendation stays provisional. The rest of Q36–Q47 are the reviewer's.
-- **Q48:** the owner, 2026-12-16, sent it on to the reviewer as question 29 of the message, in the owner's own words: which cities fall under each of the eight areas, «الجنوب» in particular. The value stays empty until the reviewer answers and the owner approves the list. The setting itself, (a) of its recommendation, is not answered yet.
-- No DECISIONS entry is written yet (§10). No merge and no build.
+- The reviewer's questions went in one message, sent by the owner. The answers came on 2026-12-17: the part after this list.
+- **The second group, answered by the owner on 2026-12-16:** Q45 and the owner's parts of Q43 and Q44 are approved on the recommendations. On Q44 the owner also confirmed the reading: the Operations employee adds a container's photos and edits nothing else. Q40 waited for the reviewer's answer about selling paper (Q39), which has come (O6). The rest of Q36–Q47 were the reviewer's.
+- **Q48:** the owner approved (a) on 2026-12-16 and sent the cities on to the reviewer, in the owner's own words: which cities fall under each of the eight areas, «الجنوب» in particular. The answer names no city (O8).
+- The entry is DECISIONS §44, written on 2026-12-17 (§10). No merge and no build.
+
+**The reviewer's answers, 2026-12-17.**
+
+- Thirty answers, as the message was sent. The owner sent the question about the visits as two — on which services, and what a visit is — and both are Q12. Each answer is matched to its question by the question's text; the table after the questions maps the numbers.
+- An answer stands as the reviewer's. Where it is wider than the question's options, or names something no spec has, the Answer column says how it is read.
+- **Not answered:** the definition of an operational error (Q24), Q32, Q36, and Q50 («لم أفهم»). Each takes the plan's recommendation, «مؤقتة حتى تمشيها المراجِعة على رابط التجربة». No second message is sent (the owner's instruction).
+- **Read, not chosen**, and provisional the same way: the group in «مركز الإشعارات» (Q1), the sub-points of Q21, the form of Q28, the export of Q31, the photo names of Q43, the fourth block of Q49.
+
+**Waiting for the owner.** Eight points the answers open. Nothing below is decided; each has a recommendation the plan follows if the owner writes only "approved".
+
+| # | From | What the answer opens | Recommendation |
+|---|---|---|---|
+| O1 | Q12 (b), Q14 (b) | «عدد الزيارات» and «المواد» on every Sales service that reaches Operations. Four types have no count field today and three have no materials field: a change to Sales' forms, in Sales' folder. It also answers Q29 of the Sales plan, which is provisional | Approve it for R4, extended: both fields on every type that reaches Operations; the count required when the request needs an Operations visit; the materials required, with «لا يوجد», chosen from the one materials list (DECISIONS §26 Q10, §28 Q8). Carried to the Sales plan (§12) |
+| O2 | Q12 | The reviewer calls a visit «جمع», «متابعة» or «فرز». The last two are not visit types (OPS §2.4) | No new visit type. The answer says what is counted: every visit of the request but «تسليم» |
+| O3 | Q49 | A fourth block, «التشغيل», in a template the owner called final. What it counts is not said | The block counts what reaches Operations from none of the three, today Customer Service's transfers; the four then add up to the intake. Not a total of the three, which would count every request twice |
+| O4 | Q23 | «كلها صحيحة»: the reviews come from all three sources. The owner approved (a) now and (c) with A5 | Customer Service's ratings as a whole, read from its own measure, and the app's with A5. The transferred conversations are inside that measure already |
+| O5 | Q25 | «جميع ما سبق» puts the scrap the cooperative bought in the row «السكراب», whose second line is revenue | The row stays what was sold. The bought scrap is one more weight line, «وزن السكراب المشترى» (label proposed), with no amount |
+| O6 | Q39, Q40 | Selling paper is «مشابه لآلية السكراب». Q40 was waiting for this | **(a)**: the Sales type «بيع مواد», paper first, on the scrap sale's steps without the inspection at a customer's site. (c) no longer fits |
+| O7 | Q44 | The owner approved (c): a photo on the container's record and on every movement. The reviewer chose (b): on the record | Follow the reviewer: «إضافة صور» and «بلا صورة» only. The movement photo fields leave OR10; a delivery's photos stay on the visit |
+| O8 | Q48 | The owner approved (a), the cities to come from the reviewer. The answer: «كل منطقة منفصلة، ومع إمكانية زيادة عدد المناطق», and no city | The reworded (a), after this table. The cities stay empty: the owner gives them, or lets the Operations manager place them on the settings screen |
+
+**Q48, reworded (proposed, for O8).** The areas of the monthly report are a list in «إعدادات التشغيل والفرق», each area a column of its own. The list ships with the eight written in the template, in its order. The Operations manager adds an area, renames one, or stops one; an area with sales in a past month is stopped, never removed. The cities under each area are chosen on the same screen from the cities list (`ops.cities`, empty today — DECISIONS §28 Q5). A sale in a city under no area shows in «غير محددة» and counts in «المجموع».
+
+«كل منطقة منفصلة» may also mean that the two columns naming two cities, «المدينة وينبع» and «مكة وجدة», become four. The list ships as the template has it; once it can be edited, the manager splits a column without a new slice.
+
+**What the answers change, one line each.**
+
+- OR1 — gains the group «الوارد إلى التشغيل» in «مركز الإشعارات», a shared page (Q1; C22).
+- OR7 — smaller: no new name (Q10) and the vehicles entries stay two (Q42); «الزيارات الميدانية» leaves the menu (Q37). EP1 is on `main`, so it no longer waits for the portal.
+- R4 of the Sales plan, extended — the two fields on every Sales form, if the owner approves O1.
+- OR4 — three contract lines (Q13); the counter leaves «تسليم» out (Q12).
+- OR5 — totals in kilograms and in tons (Q33); the choice of fields (Q31). It waits for nothing.
+- OR6 — four blocks (O3); tons; the areas as a list that can grow (O8); the source of the typed counts (Q29); the bought-scrap weight line (O5).
+- OR8 — one view, not two (Q37); the vehicles list grouped by region, no tabs (Q42).
+- OR10 — the photos named by the visit type (Q43); the movement photo fields only if the owner keeps them (O7).
+- CAL-ops — every Customer Service transfer, with the weight (Q46).
+- SAL-c and OR11 — on the scrap sale's steps, after O6.
+- CS-b — waits for O4.
+- Unchanged: OR2, OR3, OR9 and its Sales part, CS-a, GOV-a, FIN-a.
 
 | Q | About | Options | Recommendation | Who | Answer |
 |---|---|---|---|---|---|
-| Q1 | N1: which table, and what the review found | (a) «الطلبات الواردة» in the Operations group; (b) «الإشعارات», the notification centre; (c) one of the two older pages | **(a)**; the reviewer says what is wrong or missing in it: a column, an order, a source that did not arrive | reviewer | Waiting for the reviewer |
+| Q1 | N1: which table, and what the review found | (a) «الطلبات الواردة» in the Operations group; (b) «الإشعارات», the notification centre; (c) one of the two older pages | **(a)**; the reviewer says what is wrong or missing in it: a column, an order, a source that did not arrive | reviewer | **Answered** (reviewer, 2026-12-17): (b) — the table meant is «الإشعارات». Nothing was named missing in it. The intake keeps what the owner approved in Q2–Q5; «مركز الإشعارات» gains a group for the referral notices (§3.1; C22), «مؤقتة حتى تمشيها المراجِعة على رابط التجربة» |
 | Q2 | N1: one table for every source | (a) the two older entries leave the desk's menu and their links open the intake; (b) all three stay; (c) they stay, marked as older | **(a)** — it completes DECISIONS §28 | owner | **Approved** (owner): (a) |
 | Q3 | N1: the customer's kind in the table | (a) a column and a filter, read from the customer file; (b) a filter only; (c) neither | **(a)** | owner | **Approved** (owner): (a) |
 | Q4 | N1: the phone and the address on a transferred request | (a) read from the customer file through Customer Service's port, within its share policy; (b) the agent types them on the transfer; (c) as today: Operations asks Customer Service | **(a)** | owner | **Approved** (owner): (a) |
 | Q5 | N1: individuals' collection requests until the app is linked | (a) nothing new: transfers as today, and the app's requests arrive with A3 as a fifth source in the same table; (b) Customer Service retypes each app request as a transfer; (c) a hand-typed collection request in Operations | **(a)**; (b) and (c) make a second record of what the app already holds | owner | **Approved** (owner): (a) |
-| Q6 | N2: what is to be discussed | (a) a specific request or visit; (b) general matters with no record; (c) both | **(c)**: (a) by S2, (b) by the portal's EP8 | reviewer | Waiting for the reviewer |
+| Q6 | N2: what is to be discussed | (a) a specific request or visit; (b) general matters with no record; (c) both | **(c)**: (a) by S2, (b) by the portal's EP8 | reviewer | **Answered** (reviewer, 2026-12-17): (a) — a specific request or visit, with the referring department. S2 as written; the general thread stays the portal's EP8 |
 | Q7 | N2: the panel on Operations' pages | (a) on the request page, tied to the source record, and on the visit page; none on a transfer; (b) the same, and on a transfer too; (c) tied to Operations' own file | **(a)** | owner | **Approved** (owner): (a) |
 | Q8 | N2: comments on Operations records | (a) none: discussions are the one place; (b) a comments thread too | **(a)**; «ملاحظات التشغيل» already serves notes inside Operations | owner | **Approved** (owner): (a) |
 | Q9 | N3: «مهامي اليوم» for the manager and the Operations employee, read with «مهامي» of DECISIONS §40 | (a) the team's day, own visits one press away; (b) hidden from whoever has no visit assigned; (c) as today | **(a)** | owner | **Approved** (owner): (a) — the team's day for the desk |
-| Q10 | N3: the name of the entry | (a) «مهامي اليوم» stays for field staff, and the desk's page is titled «زيارات اليوم»; (b) «زيارات اليوم» for everyone; (c) as today | **(a)** | reviewer | Waiting for the reviewer |
+| Q10 | N3: the name of the entry | (a) «مهامي اليوم» stays for field staff, and the desk's page is titled «زيارات اليوم»; (b) «زيارات اليوم» for everyone; (c) as today | **(a)** | reviewer | **Answered** (reviewer, 2026-12-17): (c) — the name stays as it is |
 | Q11 | N3: moving a visit to another employee | (a) the Operations manager, before the visit starts, with a reason, logged; (b) the Operations employee too; (c) no: cancel and create again, as today | **(a)** | owner | **Approved** (owner): (a) |
-| Q12 | N4: «عدد الزيارات» — on which services. Operations' side of Q29 in the Sales plan | (a) the container sale, the cleaning contract and the sorting contract; (b) every service, destruction, rental and scrap included; (c) the container sale only | **(a)**; the reviewer also says what a visit is for each | reviewer | Waiting for the reviewer |
-| Q13 | N4: what «نوع العقد» means | (a) the contract's type as Sales records it, with its duration and dates; (b) the service, which Operations already sees as «نوع الخدمة»; (c) one-off or periodic | **(a)**; the reviewer names the types expected, so the owner can give Sales its list | reviewer | Waiting for the reviewer |
-| Q14 | N4: the named materials | (a) show what Sales recorded, for every type that has it, «—» otherwise; (b) a required materials field on every Sales request | **(a)** | reviewer | Waiting for the reviewer |
+| Q12 | N4: «عدد الزيارات» — on which services. Operations' side of Q29 in the Sales plan | (a) the container sale, the cleaning contract and the sorting contract; (b) every service, destruction, rental and scrap included; (c) the container sale only | **(a)**; the reviewer also says what a visit is for each | reviewer | **Answered** (reviewer, 2026-12-17): (b) — every service, destruction, container rental and scrap among them. Asked what a visit is, the reviewer marked «جمع», «متابعة» and «فرز», and not «تسليم». The fields on Sales' forms and the visit types go to the owner (O1, O2) |
+| Q13 | N4: what «نوع العقد» means | (a) the contract's type as Sales records it, with its duration and dates; (b) the service, which Operations already sees as «نوع الخدمة»; (c) one-off or periodic | **(a)**; the reviewer names the types expected, so the owner can give Sales its list | reviewer | **Answered** (reviewer, 2026-12-17): «جميع ما سبق» — all three are shown: the contract's type with its duration and dates, the service, and one-off or periodic. No type was named, so Sales' list stays the owner's |
+| Q14 | N4: the named materials | (a) show what Sales recorded, for every type that has it, «—» otherwise; (b) a required materials field on every Sales request | **(a)** | reviewer | **Answered** (reviewer, 2026-12-17): (b) — required of Sales on every request, with «لا يوجد» where the service has no named material, and the list can grow. A change to Sales' forms (O1) |
 | Q15 | N4: where Sales' port changes | (a) inside R4 of the Sales plan, once; (b) a separate Sales slice after R4 | **(a)**; **(b)** if R4, which is ready, has started before this plan is answered. The three lists of materials — Sales' price items, Sales' material types, the weights store's materials — are not merged by this plan | owner | **Approved** (owner): (a), or (b) if R4 has started |
 | Q16 | N5: the template itself — the image did not arrive | (a) the owner sends it again and §3.5 is checked against it before the slice starts; (b) the reviewer confirms the structure of §0 in words | **(a)** | owner, reviewer | **Settled** (owner, 2026-12-16): the images do not attach. The owner described both in writing and said the description is the template itself and final; §3.5 is matched to it (§0.1). Not sent to the reviewer |
-| Q17 | N5: the title «التقرير الشهري لقسم إدارة المشاريع», and «المسؤول» in its head | (a) «قسم إدارة المشاريع» is Operations, under an older name, and «المسؤول» is the Operations manager; (b) a unit inside Operations; (c) another department | **(a)**: the page is named «التقرير الشهري» and reads «المسؤول» from the org chart | reviewer | Waiting for the reviewer |
+| Q17 | N5: the title «التقرير الشهري لقسم إدارة المشاريع», and «المسؤول» in its head | (a) «قسم إدارة المشاريع» is Operations, under an older name, and «المسؤول» is the Operations manager; (b) a unit inside Operations; (c) another department | **(a)**: the page is named «التقرير الشهري» and reads «المسؤول» from the org chart | reviewer | **Answered** (reviewer, 2026-12-17): (a) |
 | Q18 | N5: where the table lives | (a) a page in Operations, computed from the records; (b) it stays in Excel and the system only exports; (c) inside Governance's performance dashboard | **(a)**; Governance's dashboard reads the same measures | owner | **Approved** (owner): (a) |
 | Q19 | N5: «الورق» beside the sources | (a) sources as rows and materials as columns, so paper is a column; (b) paper is a stream of its own, counted apart — then what marks a receipt as that stream; (c) as the template has it | **(a)** | reviewer | **Settled by the template:** it has no table of weights by source. Paper appears once, in the row «الكرتون والورق» of «مبيعات السكراب والورق», so no kilogram is counted twice. Not sent to the reviewer; what the note calls «الأوزان المحصلة من الأقسام» is asked in Q50 |
 | Q20 | N5: targets for Operations | (a) Operations' department measures in the one target store; DECISIONS §28 Q15 stays for employees and teams; (b) no targets: actuals only; (c) targets typed in the Operations page | **(a)**; (c) is a second target store, against DECISIONS §34 a | owner | **Approved** (owner): (a); no target value is shipped |
-| Q21 | N5: what «الطلبات المنفذة في الوقت» counts, and the percentage at each block's head | (a) the first visit scheduled within the rule's business days of the referral; (b) the visit done on its scheduled day; (c) both together, as the one figure the template has: scheduled within the rule and done on its day. And whether a contract with repeated visits counts once or visit by visit | **(c)**, the request counted once, by its first visit; opening the figure shows which of the two a late request missed. The percentage at a block's head is read as the target of «نسبة الالتزام بالوقت» | reviewer | Waiting for the reviewer |
+| Q21 | N5: what «الطلبات المنفذة في الوقت» counts, and the percentage at each block's head | (a) the first visit scheduled within the rule's business days of the referral; (b) the visit done on its scheduled day; (c) both together, as the one figure the template has: scheduled within the rule and done on its day. And whether a contract with repeated visits counts once or visit by visit | **(c)**, the request counted once, by its first visit; opening the figure shows which of the two a late request missed. The percentage at a block's head is read as the target of «نسبة الالتزام بالوقت» | reviewer | **Answered** (reviewer, 2026-12-17): «جميعها» — read as (c), both together. The sub-points stand on the recommendation: the request counted once, by its first visit, and the percentage at a block's head read as the target. «مؤقتة حتى تمشيها المراجِعة على رابط التجربة» |
 | Q22 | N5: the values — each measure's target, the scheduling rule's days per source, the grace after a visit's day | (a) the owner gives them before the slice; (b) shipped empty and entered later in «المستهدفات» and «إعدادات التشغيل والفرق» | **(b)**: an empty target shows «—», and nothing is late on an empty rule | owner | **Approved** (owner): (b) — shipped empty. The percentages written in the template are figures of the template and are not copied |
-| Q23 | N5: «رضاء العملاء» — what a «مراجعة» is, when it is «سلبية», when it is «مكررة» | (a) Customer Service's rating of the conversations transferred to Operations; (b) Customer Service's overall measure; (c) a rating asked after an Operations visit, recorded by Customer Service or sent by the app (A5) | **(a)** now, and (c) through the app when A5 ships. A negative review is read as a rating below Customer Service's satisfied level. A repeated one has no rule in the system: «—» until the reviewer gives it | reviewer, owner | **Approved** (owner): (a) now, and (c) through the app with A5. The reviewer still says where the reviews come from today, what makes one negative, and what makes one repeated |
-| Q24 | N5: «عدد الأخطاء التشغيلية» and «معدل الأخطاء», in each block | (a) the definition of DECISIONS §35 Q8, counted on the block's requests; (b) a record the manager enters, with a type from a list the owner gives; (c) (a) and the corrected weights. And whether the rate is the errors over «إجمالي الطلبات» | **(a)**, one definition; the rate over the block's «إجمالي الطلبات». The reviewer says what is counted today | reviewer, owner | **Approved** (owner): (a), one definition. The reviewer still says what is counted today and how the rate is computed; a different answer goes back to the owner |
-| Q25 | N5: what the rows «السكراب» and «الكرتون والورق» count | (a) what the cooperative sold, with the weight that actually left; (b) the same, with the invoiced weight; (c) the row «السكراب» also holds the scrap the cooperative bought. And: the unit, the materials of each row, and whether a sale's area is the site the material left from or the buyer's | **(a)**: scrap requests of the direction «بيع للعميل — يدفع العميل», with the weight Operations recorded. For cardboard and paper, the invoiced weight and the buyer's area until «بيع مواد» records the load and the site it left from (§3.9). Kilograms, as stored | reviewer | Waiting for the reviewer |
+| Q23 | N5: «رضاء العملاء» — what a «مراجعة» is, when it is «سلبية», when it is «مكررة» | (a) Customer Service's rating of the conversations transferred to Operations; (b) Customer Service's overall measure; (c) a rating asked after an Operations visit, recorded by Customer Service or sent by the app (A5) | **(a)** now, and (c) through the app when A5 ships. A negative review is read as a rating below Customer Service's satisfied level. A repeated one has no rule in the system: «—» until the reviewer gives it | reviewer, owner | **Approved** (owner): (a) now, and (c) through the app with A5. **Answered** (reviewer, 2026-12-17): «كلها صحيحة» — the reviews come from all three sources. What makes one negative or repeated was not said: negative stays a rating below Customer Service's satisfied level, and repeated stays «—». The wider source goes back to the owner (O4) |
+| Q24 | N5: «عدد الأخطاء التشغيلية» and «معدل الأخطاء», in each block | (a) the definition of DECISIONS §35 Q8, counted on the block's requests; (b) a record the manager enters, with a type from a list the owner gives; (c) (a) and the corrected weights. And whether the rate is the errors over «إجمالي الطلبات» | **(a)**, one definition; the rate over the block's «إجمالي الطلبات». The reviewer says what is counted today | reviewer, owner | **Approved** (owner): (a), one definition. **Answered** (reviewer, 2026-12-17): the rate is the errors over the block's «إجمالي الطلبات». No definition was chosen: (a) stands, «مؤقتة حتى تمشيها المراجِعة على رابط التجربة» |
+| Q25 | N5: what the rows «السكراب» and «الكرتون والورق» count | (a) what the cooperative sold, with the weight that actually left; (b) the same, with the invoiced weight; (c) the row «السكراب» also holds the scrap the cooperative bought. And: the unit, the materials of each row, and whether a sale's area is the site the material left from or the buyer's | **(a)**: scrap requests of the direction «بيع للعميل — يدفع العميل», with the weight Operations recorded. For cardboard and paper, the invoiced weight and the buyer's area until «بيع مواد» records the load and the site it left from (§3.9). Kilograms, as stored | reviewer | **Answered** (reviewer, 2026-12-17): «جميع ما سبق»; the unit is the ton; the materials and the area, «جميع ما سبق». Read: tons, shown to three decimals from the stored kilograms; the weight that left, with the invoiced weight where it differs; every scrap material and every cardboard and paper item; the site the load left from where the record has one, the buyer's otherwise. The bought scrap in the row goes to the owner (O5) |
 | Q26 | N5: revenue by region and by material | (a) a new read in Finance, the region taken from the invoice's source request; «—» until it exists; (b) no revenue in the table, a link to Finance's report | **(a)** | owner | **Approved** (owner): (a). With the template read: totals for its two rows, grouped under its eight areas |
 | Q27 | N5: the regions | (a) the thirteen administrative regions, as today; (b) operating areas of Operations' own, a setting the owner fills, each mapped to regions; (c) cities | The owner sends the template's list first. **(a)** if it is the same list; **(b)**, empty until filled, if it is not | owner | **Answered** (owner): the areas written in the template, as they are — «مؤقت حتى اعتماد المالك». In the template's order: «الأحساء», «المدينة وينبع», «القصيم», «مكة وجدة», «الرياض», «الخبر», «الدمام», «الجنوب». They are a setting of the monthly report only. What falls under each is Q48 |
-| Q28 | N5: the column «موقع الشاهد» | (a) the evidence of the row's figures: the link to its records, automatic, with a typed reference beside it as in Sales' report (Q9 of the Sales plan, provisional); (b) a site on the ground; (c) a file attached to the row | **(a)**, the reading DECISIONS §42 took for the same column of Sales' report. The notes are settled by the template: one «ملاحظات» under each of two sections, kept as versions | reviewer | Waiting for the reviewer |
-| Q29 | N5: where the monthly figures of the block «التطبيق» come from today | (a) the app's own panel; (b) a report the app's team sends; (c) counted by hand | A fact, not a choice: the reviewer says which | reviewer | Waiting for the reviewer |
+| Q28 | N5: the column «موقع الشاهد» | (a) the evidence of the row's figures: the link to its records, automatic, with a typed reference beside it as in Sales' report (Q9 of the Sales plan, provisional); (b) a site on the ground; (c) a file attached to the row | **(a)**, the reading DECISIONS §42 took for the same column of Sales' report. The notes are settled by the template: one «ملاحظات» under each of two sections, kept as versions | reviewer | **Answered** (reviewer, 2026-12-17): «جميع ما سبق», and «في كل متابعة أو زيارة يكون نموذج يتم تعبئته ويظهر تلقائي للموظف». Read: the automatic link to the row's records, a typed reference and a file. The form is the visit's own page, filled by the employee; no second form. «مؤقتة حتى تمشيها المراجِعة على رابط التجربة» |
+| Q29 | N5: where the monthly figures of the block «التطبيق» come from today | (a) the app's own panel; (b) a report the app's team sends; (c) counted by hand | A fact, not a choice: the reviewer says which | reviewer | **Answered** (reviewer, 2026-12-17): (b) and (c) — a report the app's team sends, and a count by hand. Each typed entry names which |
 | Q30 | N5: the app's figures until the app is linked | (a) the column shows «بانتظار ربط التطبيق» and nothing is typed; (b) typed each month by the Operations manager, with its source and time, marked as typed, replaced by the computed figure when A3 ships; (c) as (b), typed by Customer Service | **(b)** | owner | **Approved** (owner): (b). With the template read: the typed figures are the block's three counts — «إجمالي الطلبات», «الطلبات المنفذة في الوقت», «عدد الأخطاء التشغيلية» — and the two rates are computed |
-| Q31 | N6: which export was reviewed, and what was wrong | (a) none: the page has no export and one is wanted; (b) «تقرير الأوزان والمواد المستلمة» under «التقارير التشغيلية»; (c) Sustainability's export of the same name | The plan fixes (a) and (b). The reviewer names what was wrong: the unit, a total, a column, missing rows | reviewer | Waiting for the reviewer |
-| Q32 | N6: the file's layout | (a) a row for each receipt, a column for each material, a totals line; (b) a row for each material of each receipt; (c) both, as two sheets | **(a)** | reviewer | Waiting for the reviewer |
-| Q33 | N6: the unit | (a) kilograms only; (b) kilograms, and tons in the totals; (c) tons | **(a)**, as stored. The template's «(كيلو / طن)» belongs to its sales rows and is asked in Q25 | reviewer | Waiting for the reviewer |
+| Q31 | N6: which export was reviewed, and what was wrong | (a) none: the page has no export and one is wanted; (b) «تقرير الأوزان والمواد المستلمة» under «التقارير التشغيلية»; (c) Sustainability's export of the same name | The plan fixes (a) and (b). The reviewer names what was wrong: the unit, a total, a column, missing rows | reviewer | **Answered** (reviewer, 2026-12-17): «التصدير لأي معلومة نرغب بالحصول عليها، وبالتاريخ». Nothing was named wrong. The export takes the page's period and filters and offers the choice of fields. «مؤقتة حتى تمشيها المراجِعة على رابط التجربة» |
+| Q32 | N6: the file's layout | (a) a row for each receipt, a column for each material, a totals line; (b) a row for each material of each receipt; (c) both, as two sheets | **(a)** | reviewer | **No answer** (2026-12-17). (a) stands, «مؤقتة حتى تمشيها المراجِعة على رابط التجربة» |
+| Q33 | N6: the unit | (a) kilograms only; (b) kilograms, and tons in the totals; (c) tons | **(a)**, as stored. The template's «(كيلو / طن)» belongs to its sales rows and is asked in Q25 | reviewer | **Answered** (reviewer, 2026-12-17): (b) — kilograms, and the totals in tons too |
 | Q34 | N6: corrected rows in the file | (a) only when the box is on, marked, out of every total; (b) never; (c) always, on a second sheet | **(a)** | owner | **Approved** (owner): (a) |
 | Q35 | N6: who exports | (a) the Operations manager and the executive, as the reports today; (b) the Operations employee too; (c) Sustainability's readers too | **(a)**; Sustainability keeps its own export | owner | **Approved** (owner): (a) |
-| Q36 | N7–N12: who «مشرف التشغيل» is | (a) the account `fahad`: «موظف التشغيل», job title «مشرف موقع»; (b) the Operations manager, under another name; (c) a seat of its own between the manager and the employee — a new role, whose rights the owner then names | **(a)**; the cards S7–S12 are written from that seat | reviewer | Waiting for the reviewer |
-| Q37 | N7: what "merge" means | (a) one entry «التقويم التشغيلي» with two views, «التقويم» and «القائمة», sharing their filters; (b) the list leaves and only the calendar stays; (c) the list's filters and boxes added to the calendar, one view only | **(a)**; (b) loses the list the desk works from, and OPS §8 names both pages | reviewer | Waiting for the reviewer |
-| Q38 | N8: what is missing in following scrap | (a) where the money stands, on the Operations scrap page; (b) the SAL §5.6 follow-up tasks on the Operations request page; (c) both | **(c)**; the reviewer names anything else: a step, a document, a notice | reviewer | Waiting for the reviewer |
-| Q39 | N9: how paper is sold today | Who sells (Sales or Operations); to whom; from where the paper leaves (a store, a site, the containers); who loads and weighs it, with what document; how often; how the buyer pays | A fact, not a choice: the reviewer describes it | reviewer | Waiting for the reviewer |
-| Q40 | N9: where a paper sale lives | (a) a Sales request of a new type «بيع مواد», paper first, with an Operations stage on the same record and Finance's invoice from it; (b) a record of Operations' own; (c) as today: a Sales quote and order, invoiced by Finance, with no Operations step | **(a)**; (b) puts a sale and its price outside Sales; **(c)** if Q39 says Operations takes no part | owner, after Q39 | Waiting for the reviewer's Q39 (owner, 2026-12-16); the recommendation stays provisional until then |
-| Q41 | N9: «في جميع موظفين التشغيل» | (a) one responsible Operations employee per sale, set by the manager; the manager follows every sale on the page and each employee on the dashboard; (b) every Operations employee sees every sale; (c) one fixed employee for every paper sale | **(a)** | reviewer | Waiting for the reviewer |
-| Q42 | N10: what «دمج السيارات + المنطقة» means | (a) one entry with two tabs, «سجل السيارات» and «التوفر حسب المنطقة», the region carried between them; (b) the vehicles list grouped by region, the availability entry kept apart; (c) another meaning the reviewer names | **(a)**; OPS §8 item 5 names one page | reviewer | Waiting for the reviewer |
-| Q43 | N11: the photo fields of a visit | For each visit type («جمع», «معاينة», «استلام», «تسليم»): the things to photograph, and which of them a visit cannot finish without | A setting per visit type, shipped with today's two fields, both optional. The reviewer names the fields; the owner says which are required. Nothing new is required on an empty setting (§28 Q17 stands) | reviewer (the fields), owner (what is required) | **Approved** (owner, 2026-12-16), the owner's part: the setting per visit type, shipped with today's two fields, both optional. Which fields are required is the owner's value, empty until given. The reviewer still names the fields |
-| Q44 | N11: «صور للحاويات جميعها» | (a) a photo of each container on each of its movements: delivery, recovery, transfer, maintenance; (b) one photo of each container, kept on its record; (c) both, with «إضافة صور» on the container page and the filter «بلا صورة» | **(c)**. The owner says whether the Operations employee may add photos (today only the manager edits a container), and whether a photo is required on delivery | reviewer, owner | **Approved** (owner, 2026-12-16), the owner's part: (c), with «إضافة صور» for the desk — the Operations employee adds photos and edits nothing else on a container — and a photo on delivery optional until the owner sets it. The reviewer's part is still asked |
+| Q36 | N7–N12: who «مشرف التشغيل» is | (a) the account `fahad`: «موظف التشغيل», job title «مشرف موقع»; (b) the Operations manager, under another name; (c) a seat of its own between the manager and the employee — a new role, whose rights the owner then names | **(a)**; the cards S7–S12 are written from that seat | reviewer | **No answer** (2026-12-17). (a) stands: the cards are written from the seat of `fahad`, «مؤقتة حتى تمشيها المراجِعة على رابط التجربة» |
+| Q37 | N7: what "merge" means | (a) one entry «التقويم التشغيلي» with two views, «التقويم» and «القائمة», sharing their filters; (b) the list leaves and only the calendar stays; (c) the list's filters and boxes added to the calendar, one view only | **(a)**; (b) loses the list the desk works from, and OPS §8 names both pages | reviewer | **Answered** (reviewer, 2026-12-17): (c) — the list's filters added to the calendar, in one view. «الزيارات الميدانية» leaves the menu; `/ops/visits` stays a route with no entry (C25) |
+| Q38 | N8: what is missing in following scrap | (a) where the money stands, on the Operations scrap page; (b) the SAL §5.6 follow-up tasks on the Operations request page; (c) both | **(c)**; the reviewer names anything else: a step, a document, a notice | reviewer | **Answered** (reviewer, 2026-12-17): (c) — both, on Sales' page and on Operations' pages |
+| Q39 | N9: how paper is sold today | Who sells (Sales or Operations); to whom; from where the paper leaves (a store, a site, the containers); who loads and weighs it, with what document; how often; how the buyer pays | A fact, not a choice: the reviewer describes it | reviewer | **Answered** (reviewer, 2026-12-17): «مشابه لآلية السكراب». No seller, place or document was named; they are read from the scrap sale's steps |
+| Q40 | N9: where a paper sale lives | (a) a Sales request of a new type «بيع مواد», paper first, with an Operations stage on the same record and Finance's invoice from it; (b) a record of Operations' own; (c) as today: a Sales quote and order, invoiced by Finance, with no Operations step | **(a)**; (b) puts a sale and its price outside Sales; **(c)** if Q39 says Operations takes no part | owner, after Q39 | **Waiting for the owner** (O6). The reviewer's Q39 has come: as scrap. The recommendation is (a) |
+| Q41 | N9: «في جميع موظفين التشغيل» | (a) one responsible Operations employee per sale, set by the manager; the manager follows every sale on the page and each employee on the dashboard; (b) every Operations employee sees every sale; (c) one fixed employee for every paper sale | **(a)** | reviewer | **Answered** (reviewer, 2026-12-17): (a) |
+| Q42 | N10: what «دمج السيارات + المنطقة» means | (a) one entry with two tabs, «سجل السيارات» and «التوفر حسب المنطقة», the region carried between them; (b) the vehicles list grouped by region, the availability entry kept apart; (c) another meaning the reviewer names | **(a)**; OPS §8 item 5 names one page | reviewer | **Answered** (reviewer, 2026-12-17): (b) — the vehicles list grouped by region, «التوفر حسب المنطقة» kept apart, «مع ذكر نوع السيارة». No merge |
+| Q43 | N11: the photo fields of a visit | For each visit type («جمع», «معاينة», «استلام», «تسليم»): the things to photograph, and which of them a visit cannot finish without | A setting per visit type, shipped with today's two fields, both optional. The reviewer names the fields; the owner says which are required. Nothing new is required on an empty setting (§28 Q17 stands) | reviewer (the fields), owner (what is required) | **Approved** (owner, 2026-12-16), the owner's part: the setting per visit type, shipped with today's two fields, both optional. Which fields are required is the owner's value, empty until given. The reviewer still names the fields. **Answered** (reviewer, 2026-12-17): «سمّها بما سبق» — the four visit types. Read: the photos are shown under the visit type's name, «صور الجمع», «صور المعاينة», «صور الاستلام», «صور التسليم», with today's two fields. «مؤقتة حتى تمشيها المراجِعة على رابط التجربة» |
+| Q44 | N11: «صور للحاويات جميعها» | (a) a photo of each container on each of its movements: delivery, recovery, transfer, maintenance; (b) one photo of each container, kept on its record; (c) both, with «إضافة صور» on the container page and the filter «بلا صورة» | **(c)**. The owner says whether the Operations employee may add photos (today only the manager edits a container), and whether a photo is required on delivery | reviewer, owner | **Approved** (owner, 2026-12-16), the owner's part: (c), with «إضافة صور» for the desk — the Operations employee adds photos and edits nothing else on a container, a reading the owner confirmed — and a photo on delivery optional until the owner sets it. **Answered** (reviewer, 2026-12-17): (b) — a photo of each container, on its record. The movement photos of (c) go back to the owner (O7) |
 | Q45 | N12: Operations' shared calendar | (a) a fourth rule in `calendar.sharedRules`: a visit on a source's request shown read-only to that source department's members, and the shared events linked to a request routed to Operations shown to Operations; (b) Operations joins the MKT §9 list (`marketing.sharedCalendarDepartments`); (c) nothing new: a visit stays in «التقويم» for the one follower | **(a)**, built with EP7, provisional like §40's three rules; (b) shows Operations every marketing occasion and shares no visit | owner | **Approved** (owner, 2026-12-16): (a), provisional like §40's three rules |
-| Q46 | N12: Customer Service «للأفراد» | (a) only the requests of individual customers, by the customer's kind (Q3); (b) every Customer Service transfer to Operations | **(a)**, as the note says | reviewer | Waiting for the reviewer |
-| Q47 | N13: Sales' shared calendar | (a) as DECISIONS §40: Sales + Procurement + Marketing, Sales + Procurement, Sales + Operations, each by the linked record; (b) one calendar in which the four departments see each other's events | **(a)**; the reviewer says what is missing from it. Carried to the other plans (§12) | reviewer | Waiting for the reviewer |
-| Q48 | N5: what falls under each of the eight areas | (a) a setting: for each area, the regions and cities under it; a sale under none shows in a column of its own and counts in «المجموع»; (b) each record is given its area by hand when it is created; (c) the areas replace the thirteen regions on every screen | **(a)**, shipped with the eight names and nothing under them: the cities under each come from the reviewer's answer, approved by the owner, and the cities list with them (DECISIONS §28 Q5). (c) would undo the one list of regions | reviewer (the cities), owner (the value and the setting) | **Sent to the reviewer** (owner, 2026-12-16), as question 29 of the message: which cities fall under each area, «الجنوب» in particular. Waiting for the reviewer; the owner then approves the list. (a) itself is not answered yet |
-| Q49 | N5: what each of the three blocks counts, and Customer Service's transfers | (a) «المبيعات»: every Sales request routed to Operations, scrap among them; «التنمية»: initiatives and free destruction requests; the transfers stay outside the report, as in the template; (b) as (a), with a fourth block for the transfers; (c) the transfers are counted with «التطبيق» | **(a)**, the template as it is | reviewer | Waiting for the reviewer |
-| Q50 | N5: «الأوزان المحصلة من الأقسام» — the template has no table for them | (a) the daily report over the month, with a subtotal for each source (S6), is enough; (b) a fourth section in the monthly report, weights collected by source; (c) not needed | **(a)**: one place for collected weights, and the monthly report stays the template | reviewer | Waiting for the reviewer |
+| Q46 | N12: Customer Service «للأفراد» | (a) only the requests of individual customers, by the customer's kind (Q3); (b) every Customer Service transfer to Operations | **(a)**, as the note says | reviewer | **Answered** (reviewer, 2026-12-17): (b) — everything Customer Service transfers to Operations, «من زيارات وأوزان» |
+| Q47 | N13: Sales' shared calendar | (a) as DECISIONS §40: Sales + Procurement + Marketing, Sales + Procurement, Sales + Operations, each by the linked record; (b) one calendar in which the four departments see each other's events | **(a)**; the reviewer says what is missing from it. Carried to the other plans (§12) | reviewer | **Answered** (reviewer, 2026-12-17): (a) — «هذا يكفي» |
+| Q48 | N5: what falls under each of the eight areas | (a) a setting: for each area, the regions and cities under it; a sale under none shows in a column of its own and counts in «المجموع»; (b) each record is given its area by hand when it is created; (c) the areas replace the thirteen regions on every screen | **(a)**, shipped with the eight names and nothing under them: the cities under each come from the reviewer's answer, approved by the owner, and the cities list with them (DECISIONS §28 Q5). (c) would undo the one list of regions | reviewer (the cities), owner (the value and the setting) | **Approved** (owner, 2026-12-16): (a), the cities to come from the reviewer's answer. **Answered** (reviewer, 2026-12-17): «كل منطقة منفصلة، ومع إمكانية زيادة عدد المناطق». No city was named. The reworded (a) is proposed before this table and waits for the owner (O8); the cities stay empty |
+| Q49 | N5: what each of the three blocks counts, and Customer Service's transfers | (a) «المبيعات»: every Sales request routed to Operations, scrap among them; «التنمية»: initiatives and free destruction requests; the transfers stay outside the report, as in the template; (b) as (a), with a fourth block for the transfers; (c) the transfers are counted with «التطبيق» | **(a)**, the template as it is | reviewer | **Answered** (reviewer, 2026-12-17): an amendment — «مطلوب حساب كتلة كل قسم بشكل منفصل (التطبيق - التنمية - المبيعات - التشغيل)»: four blocks. What «التشغيل» counts was not said; it is read as Customer Service's transfers. Goes to the owner (O3) |
+| Q50 | N5: «الأوزان المحصلة من الأقسام» — the template has no table for them | (a) the daily report over the month, with a subtotal for each source (S6), is enough; (b) a fourth section in the monthly report, weights collected by source; (c) not needed | **(a)**: one place for collected weights, and the monthly report stays the template | reviewer | **No answer** («لم أفهم», 2026-12-17). (a) stands, «مؤقتة حتى تمشيها المراجِعة على رابط التجربة» |
 
-**The reviewer's message of 2026-12-16, rewritten once the template was read.** Twenty-nine questions, numbered 1–29 in the message: 1–18 about the first group, in the template's order where they touch it, 19–28 about the second, and 29, which the owner added afterwards in the owner's own words, about the eight areas. Q16 and Q19 are settled and left out; Q40 and Q45 are the owner's; Q43, Q44 and Q48 go to the reviewer for their reviewer part only. The message itself is not kept in this file: the owner sends it.
+**The reviewer's message, as sent.** Thirty questions, numbered 1–30: 1–19 about the first group, in the template's order where they touch it, 20–29 about the second, and 30, which the owner added in the owner's own words, about the eight areas. The owner sent the question about the visits as two, 4 and 5, so every number after it is one higher than in this file's earlier table. Q16 and Q19 are settled and were left out; Q40 and Q45 are the owner's; Q43, Q44 and Q48 went for their reviewer part only. The message itself is not kept in this file.
 
 | In the message | In this plan | In the message | In this plan | In the message | In this plan | In the message | In this plan |
 |---|---|---|---|---|---|---|---|
-| 1 | Q1 | 8 | Q23 | 15 | Q50 | 22 | Q39 |
-| 2 | Q6 | 9 | Q49 | 16 | Q31 | 23 | Q41 |
-| 3 | Q10 | 10 | Q21 | 17 | Q32 | 24 | Q42 |
-| 4 | Q12 | 11 | Q24 | 18 | Q33 | 25 | Q43 |
-| 5 | Q13 | 12 | Q29 | 19 | Q36 | 26 | Q44 |
-| 6 | Q14 | 13 | Q25 | 20 | Q37 | 27 | Q46 |
-| 7 | Q17 | 14 | Q28 | 21 | Q38 | 28 | Q47 |
-| 29 | Q48 | | | | | | |
+| 1 | Q1 | 9 | Q23 | 17 | Q31 | 25 | Q42 |
+| 2 | Q6 | 10 | Q49 | 18 | Q32 | 26 | Q43 |
+| 3 | Q10 | 11 | Q21 | 19 | Q33 | 27 | Q44 |
+| 4 | Q12 (which services) | 12 | Q24 | 20 | Q36 | 28 | Q46 |
+| 5 | Q12 (what a visit is) | 13 | Q29 | 21 | Q37 | 29 | Q47 |
+| 6 | Q13 | 14 | Q25 | 22 | Q38 | 30 | Q48 |
+| 7 | Q14 | 15 | Q28 | 23 | Q39 | | |
+| 8 | Q17 | 16 | Q50 | 24 | Q41 | | |
 
 ## 6. Permissions
 
@@ -889,6 +981,7 @@ Every rule below is enforced in the API; the screen only hides what the API refu
 | Rule | Who | Where it is enforced |
 |---|---|---|
 | The intake, with the new filter and column | The desk and the executive, as today. A field employee is refused | `GET /ops/requests`; the customer's kind is filtered on the server |
+| The group «الوارد إلى التشغيل» in «مركز الإشعارات» (Q1) | Every user reads own notices only, as today; the group only filters them | The notifications read — unchanged; the group is a list of notice types |
 | A transfer's phone and address | The desk, for transfers addressed to Operations, and only the fields Customer Service's share policy allows | Customer Service's port to Operations |
 | Opening and reading a discussion on a source record | Whoever may open that record: for the records in the intake, the desk. Closing stays with the requester | `core/discussions`, by the record's own access check — unchanged |
 | The team's day | The desk. A field employee gets own visits and own teams' only, whatever the request asks | `GET /ops/visits/day`: the team scope is refused outside the desk |
@@ -900,17 +993,17 @@ Every rule below is enforced in the API; the screen only hides what the API refu
 | «الإيراد» in the monthly report | Read from Finance; totals only, no invoice and no customer | Finance's read function |
 | «رضاء العملاء» in the monthly report | Read from Customer Service; counts and rates only, no conversation text and no customer | Customer Service's read function |
 | The three typed counts of the block «التطبيق» (Q30 (b), approved) | Typed by the Operations manager; read with the page | Append-only, with source, time and author |
-| The areas of the monthly report, and what falls under each (Q27, Q48) | Edited by the Operations manager in «إعدادات التشغيل والفرق», with the owner's values; read with the page | The settings service, as Operations' other lists |
+| The areas of the monthly report, and what falls under each (Q27, Q48) | Added, renamed, stopped and filled by the Operations manager in «إعدادات التشغيل والفرق», with the owner's values (O8); read with the page | The settings service, as Operations' other lists |
 | Exporting the daily report | The Operations manager and the executive (Q35) | `POST /export`, by `ops.reports:export` and `exports:create`, audited |
-| The merged «التقويم التشغيلي» (Q37) | The calendar view: every Operations member, a field employee scoped to own and own teams' visits as today. The list view: the desk and the executive, as today | `GET /ops/visits`: the scope is the server's, whatever the view asks |
-| «السيارات والتوفر حسب المنطقة» (Q42) | The desk and the executive, as the two entries today. A field employee is refused | The vehicles and availability routes — unchanged |
+| «التقويم التشغيلي» with the list's filters (Q37 (c)) | Every Operations member, a field employee scoped to own and own teams' visits as today. The records list at `/ops/visits`: the desk and the executive, as today | `GET /ops/visits`: the scope is the server's, whatever the filters ask |
+| «السيارات», grouped by region, and «التوفر حسب المنطقة» (Q42 (b)) | The desk and the executive, as today. A field employee is refused | The vehicles and availability routes — unchanged |
 | The money state of a scrap request on Operations' pages | Read by the desk and the executive. No amount but Sales' agreed price, read-only | Sales' port to Operations returns the state, never an amount |
 | The SAL §5.6 follow-up tasks from an Operations page | Raised by the desk; marked done by the assignee or a manager; the transfer state set only by the roles of `sales.scrapTransferRoles` — the rights of today | Sales' scrap-task service, called by Operations' route; the check stays in Sales |
 | A paper sale, if Q40 is (a) | Created and priced by Sales. Its Operations stage — loading, the outgoing weight, the delivery note — by the responsible Operations employee and the desk. Invoiced by Finance | Sales' service for the record; Operations' stage through Sales' port, as for the other services |
 | A visit's photo fields (Q43) | Added by the visit's assignees and the desk, while the visit is open. The list of fields and what is required: the Operations manager, in «إعدادات التشغيل والفرق», with the owner's values | The visits service: a required field is checked at finishing |
-| A container's photo on a movement (Q44) | Whoever makes the movement: the desk, or the visit's assignees on a delivery or recovery | The containers service, per container |
+| A container's photo on a movement (Q44), only if the owner keeps it (O7) | Whoever makes the movement: the desk, or the visit's assignees on a delivery or recovery | The containers service, per container |
 | «إضافة صور» on the container page (Q44) | The desk: the Operations manager, and the Operations employee for adding photos only (the owner, 2026-12-16) | `PATCH /ops/containers/:id` with `addPhotoIds`: the new right is checked on the server, not only hidden; every other field stays the manager's |
-| Operations' visits in «التقويم المشترك» (Q45, Q46) | Read-only for the members of the request's source department; Customer Service only for individuals' requests. Moved or cancelled in Operations only | The rule of `calendar.sharedRules` (EP7) and Operations' read function |
+| Operations' visits in «التقويم المشترك» (Q45, Q46) | Read-only for the members of the request's source department; Customer Service for every transfer it sent to Operations (Q46 (b)). Moved or cancelled in Operations only | The rule of `calendar.sharedRules` (EP7) and Operations' read function |
 
 ## 7. History and data
 
@@ -924,66 +1017,64 @@ Every rule below is enforced in the API; the screen only hides what the API refu
 - **No value is shipped**, with one exception the owner gave: the names of the eight areas of the monthly report, provisional (Q27). No target, no percentage of the template, no region or city under an area, no threshold, no list of contract types or materials. An empty target shows «—»; nothing is late or flagged on an empty rule.
 - **The department smoke tests** (`apps/api/src/departments.smoke.test.ts`, `apps/web/src/test/departments.test.ts`) keep every route. Where an entry leaves the menu, its row changes from a navigation entry to a route, in the same slice.
 - **The second group (§3.7–§3.12) adds no copy either.**
-  - The merged calendar and the merged vehicles page read the same records through the same routes. `/ops/visits`, `/ops/vehicles` and `/ops/availability` keep answering and open their view or tab.
+  - The calendar with the list's filters and the grouped vehicles list read the same records through the same routes. `/ops/visits`, `/ops/vehicles` and `/ops/availability` keep answering.
   - The money state and the scrap tasks stay on the Sales record; Operations reads them through Sales' port and writes a task through Sales' service.
   - A paper sale, if Q40 is (a), is one Sales record. Its outgoing weight is a fact of that record, never a row of the weights store, which keeps receipts only (DECISIONS §28 Q8).
-  - «التقويم المشترك» reads Operations' visits when it opens; it stores nothing of them.
-- **Photos are added, never replaced or deleted.** A visit's photo is stored under its field's key; older visits keep their two fields and show as they are. A container's photo is stored on that container's movement, which is append-only; the finding of §3.11 is fixed for new movements, and older rows are not rewritten.
+  - «التقويم المشترك» reads Operations' visits, and a done visit's weight, when it opens; it stores nothing of them.
+  - The fourth block, the tons and the bought-scrap weight line (O3, O5) are reads of what is stored. An area added to the list (O8) is a setting's value, audited as every setting.
+- **Photos are added, never replaced or deleted.** A visit's photo is stored under its field's key; older visits keep their two fields and show as they are. A container's photo is added to its record, with who added it and when. If the owner keeps the movement photos (O7), each is stored on that container's movement, which is append-only. The finding of §3.11 is fixed for new movements, and older rows are not rewritten.
 - **No list is shipped by the second group.** The photo fields per visit type and what is required stay empty beyond today's two optional fields until the owner gives them. The shared-calendar rule is a value of `calendar.sharedRules`, provisional like §40's three.
 
 ## 8. Slices, their order, and who owns each
 
-**Timing.** No slice starts before the owner says so. The menu changes wait for EP1 (the menu config `shared/layout/portalNav.ts`, DECISIONS §40), so they are written once against the new config and never against the `AppShell.tsx` lines EP1 replaces. The other slices do not wait for the portal.
+**Timing.** No slice starts before the owner says so. EP1 is on `main` since the sync of 2026-12-17 (the menu config `shared/layout/portalNav.ts`, DECISIONS §40): the menu change is written against that config and waits for the portal no longer. The other slices do not wait for the portal, except CAL-ops, which waits for EP7.
 
 **Who builds where** (`docs/WORKTREES.md` rule 3: a department branch changes only its own folders). Operations' slices are branches in `erp-1-ops`. A part that sits in another department's module is built in that department's worktree, on its own branch. The branch names are proposals.
 
 | Slice | Worktree · branch | Delivers | API and data | Shared or other files | Waits for |
 |---|---|---|---|---|---|
-| **OR5 — the daily report** | `erp-1-ops` · `ops-or5` | S6: the export with the page's filters, totals by source, findings 1–3, Arabic source names in the existing weights report | `modules/ops/weights/service.ts`, `modules/ops/reports.ts`, `pages/ops/WeightsPages.tsx` | `core/export/`: columns taken from a list, and a totals line — so the file equals the page | Q31–Q35 |
-| **OR1 — the intake** | `erp-1-ops` · `ops-or1` | S1 without the menu: the customer's kind, the period and service controls, the transfer's assignee picker, the dashboard card of §2.4 | `modules/ops/jobs.service.ts`, `pages/ops/IntakePages.tsx` | `packages/shared/src/schemas/ops.ts`, the `ar` locale | Q1, Q3 |
-| **CS-a — a transfer's phone and address** | `erp-1-cs` · `cs-ops-facts` | The two facts on a transfer | `modules/cs/opsPort.ts`, within the share policy | — | Q4 |
-| **OR2 — discussions on Operations records** | `erp-1-ops` · `ops-or2` | S2 | No API change expected: the record types are registered | The discussions panel the customer page and the Sales request page use; if it sits in Sales' pages it moves to `src/shared/` | Q6–Q8 |
-| **OR3 — the day** | `erp-1-ops` · `ops-or3` | S3: the team's day for the desk, the role check, moving a visit | `modules/ops/visits.service.ts`, `pages/ops/VisitsPages.tsx` | `packages/shared/src/schemas/ops.ts`, `packages/shared/src/notifications.ts` for the notice of a move | Q9–Q11 |
-| **R4 of the Sales plan, extended** | `erp-1-sales` · `sales-r4` | The port lines of §3.4, with R4's own container-sale fields; the visit count on the sorting contract if Q12 says so | `modules/sales/opsPort.ts`, the contract read Operations uses | `packages/shared/src/schemas/salesRequests.ts` | Q12–Q15. R4 itself is ready (DECISIONS §42); if it starts first, these lines are a small Sales slice after it |
+| **OR5 — the daily report** | `erp-1-ops` · `ops-or5` | S6: the export with the page's filters and the choice of fields (Q31), totals by source, totals in kilograms and in tons (Q33), findings 1–3, Arabic source names in the existing weights report | `modules/ops/weights/service.ts`, `modules/ops/reports.ts`, `pages/ops/WeightsPages.tsx` | `core/export/`: columns taken from a list, and a totals line — so the file equals the page | Nothing. Q32 stands on the recommendation, provisional |
+| **OR1 — the intake** | `erp-1-ops` · `ops-or1` | S1 without the menu: the customer's kind, the period and service controls, the transfer's assignee picker, the dashboard card of §2.4; the group «الوارد إلى التشغيل» in «مركز الإشعارات» (Q1) | `modules/ops/jobs.service.ts`, `pages/ops/IntakePages.tsx` | `packages/shared/src/schemas/ops.ts`, the `ar` locale; `apps/web/src/pages/NotificationsPage.tsx`, the portal's page, where the notice groups are declared | Nothing |
+| **CS-a — a transfer's phone and address** | `erp-1-cs` · `cs-ops-facts` | The two facts on a transfer | `modules/cs/opsPort.ts`, within the share policy | — | Nothing |
+| **OR2 — discussions on Operations records** | `erp-1-ops` · `ops-or2` | S2 | No API change expected: the record types are registered | The discussions panel the customer page and the Sales request page use; if it sits in Sales' pages it moves to `src/shared/` | Nothing |
+| **OR3 — the day** | `erp-1-ops` · `ops-or3` | S3: the team's day for the desk, the role check, moving a visit | `modules/ops/visits.service.ts`, `pages/ops/VisitsPages.tsx` | `packages/shared/src/schemas/ops.ts`, `packages/shared/src/notifications.ts` for the notice of a move | Nothing |
+| **R4 of the Sales plan, extended** | `erp-1-sales` · `sales-r4` | The port lines of §3.4, with R4's own container-sale fields; «عدد الزيارات» and «المواد» (required, with «لا يوجد») on every type that reaches Operations, if the owner approves O1 | `modules/sales/opsPort.ts`, the contract read Operations uses | `packages/shared/src/schemas/salesRequests.ts`; Sales' request forms, in Sales' pages | O1. R4 itself is ready (DECISIONS §42); if it starts first, these lines are a small Sales slice after it |
 | **Sales — the scrap weight after a correction** | `erp-1-sales` · with R4 | Finding 4 of §3.6 | Sales' side of the weights port | — | — |
-| **OR4 — Sales' facts shown** | `erp-1-ops` · `ops-sales-handoff` (the Sales plan's R5; one branch for both) | S4, with R5's contact step and counter | `pages/ops/JobPage.tsx`, the request read | `packages/shared/src/schemas/ops.ts` | R4 on `main` |
-| **GOV-a — Operations in the target store** | `erp-1-governance` · `gov-ops-measures` | Operations accepted as a source of measures by the store and by Governance's dashboards | `core/targets/modules.ts`, `modules/governance/actuals.ts` | `core/targets/` is shared | Q20 |
-| **FIN-a — revenue for the monthly report** | `erp-1-finance` · `finance-revenue-by-region` | A read function for a period: revenue and invoiced weight, totals only, for the scrap the cooperative sold and for the material sales, each by the region and city of the invoice's source record. The page groups them under the eight areas | `modules/finance/` reads, on the one revenue function of DECISIONS §42 | — | Q25. The regions and cities under each area (Q48) are a value of Operations' setting and may come later |
-| **CS-b — «رضاء العملاء» for Operations** | `erp-1-cs` · `cs-ops-facts` | A read of the section's figures, counts and rates only, for the ratings Q23 names | `modules/cs/reads.ts` | — | Q23 |
-| **OR6 — the monthly report** | `erp-1-ops` · `ops-or6` | S5: the page with the template's head and three sections; Operations' measures and the on-time facts; the three blocks, with the typed counts of «التطبيق»; the two sales rows under the eight areas; «موقع الشاهد»; the notes; the export | `modules/ops/`: the measures, a monthly read, the areas setting, an append-only collection for the notes, the typed counts and the typed references | The router, the `ar` locale, `packages/shared/src/settings.ts` (the areas setting), the smoke tests' row for the new page | GOV-a, FIN-a, CS-b; Q17, Q21, Q23–Q25, Q28, Q29, Q49, Q50. Q48 is a value and may come later |
-| **OR8 — one calendar, one vehicles page** | `erp-1-ops` · `ops-or8` | S7 and S10 without the menu: «التقويم» and «القائمة» as two views of one page with shared filters kept in the link; every visit of the period (the 200 cut); the two tabs «سجل السيارات» and «التوفر حسب المنطقة», the region carried between them | `pages/ops/CalendarPage.tsx`, `pages/ops/VisitsPages.tsx`, `pages/ops/VehiclesPages.tsx`; `modules/ops/visits.service.ts` for the period read | The router, the `ar` locale | Q37, Q42; the day by team comes from OR3 |
-| **Sales — scrap for Operations** | `erp-1-sales` · `sales-scrap-ops` | The money state and the SAL §5.6 tasks in Sales' port to Operations; the task service callable from Operations' route, with today's checks kept in Sales | `modules/sales/opsPort.ts`, `modules/sales/requests.service.ts` | `packages/shared/src/schemas/salesRequests.ts` | Q38 |
-| **OR9 — following scrap** | `erp-1-ops` · `ops-or9` | S8: the column «المتابعة المالية» and a place for every state; the tasks and «رفع مهمة» on the request page; «كجم» on the actual weight; the 100-request cut | `pages/ops/ScrapPage.tsx`, `pages/ops/JobPage.tsx`, `modules/ops/jobs.service.ts` | `packages/shared/src/schemas/ops.ts`, the `ar` locale | The Sales part on `main`; Q38 |
-| **OR10 — photos** | `erp-1-ops` · `ops-or10` | S11: photo fields per visit type from a setting, required ones checked at finishing; thumbnails by field; the camera on the first empty field from «مهامي اليوم»; a photo per container on every movement; «إضافة صور» and the filter «بلا صورة»; the finding of §3.11 | `modules/ops/visits.service.ts`, `modules/ops/containers.service.ts`, `pages/ops/VisitsPages.tsx`, `pages/ops/VisitResources.tsx`, `pages/ops/ContainersPages.tsx`, `pages/ops/SettingsPage.tsx` | `packages/shared/src/settings.ts` (the new setting key), `packages/shared/src/schemas/ops.ts`, a thumbnail component in `src/shared/` if none exists, the `ar` locale | The reviewer's part of Q43 and Q44. The owner's parts are values of a setting and may come later |
-| **SAL-c — «بيع مواد»**, only if Q40 is (a) | `erp-1-sales` · `sales-material-sale` | The Sales service type, paper first: buyer, material, price per ton from the price list; its workflow with an Operations stage; its port to Operations; its way to Finance's «جاهز للفوترة» | `modules/sales/workflows.ts`, `modules/sales/requests.service.ts`, `modules/sales/opsPort.ts` | `packages/shared/src/schemas/salesRequests.ts`. If Finance's invoice needs a source of its own, that line of `financeRevenue.ts` is Finance's, in `erp-1-finance` | Q39; Q40 (a) |
-| **OR11 — the paper sale in Operations**, only if Q40 is (a) | `erp-1-ops` · `ops-or11` | S9's Operations side: the type in the intake, the responsible employee, the loading, the outgoing weight and the delivery note on the stage | `modules/ops/jobs.service.ts`, `modules/ops/sources.ts`, `pages/ops/JobPage.tsx` | `packages/shared/src/schemas/ops.ts` | SAL-c on `main`; Q41 |
-| **CAL-ops — Operations in «التقويم المشترك»** | `erp-1-hr` · with EP7 (the rule); `erp-1-ops` · `ops-cal-shared` (the read) | S12: the fourth rule of `calendar.sharedRules`; the entry for Operations' members; Operations' visits read for the source departments, Customer Service's for individuals only | `modules/ops/visits.service.ts`: a read for the shared calendar, built from `visitCalendarItems` | `core/calendar/` (EP7's), the setting's value; `apps/web/src/lib/links.ts`, a shared file, for the route of a visit's link (the finding of §3.12) | EP7 on `main`; Q46 (Q45 is approved) |
-| **OR7 — the menu** | `erp-1-ops` · `ops-or7` | The two older entries leave the desk's menu and their links open the intake; the name of Q10; the new entry; «الزيارات الميدانية» folded into «التقويم التشغيلي» (Q37); «السيارات» and «التوفر حسب المنطقة» as one entry (Q42) | — | `shared/layout/portalNav.ts`, the router, `docs/STAGING_TESTING.md`, the smoke tests' rows | EP1 on `main`; Q2, Q10, Q37, Q42 |
+| **OR4 — Sales' facts shown** | `erp-1-ops` · `ops-sales-handoff` (the Sales plan's R5; one branch for both) | S4, with R5's contact step and counter; the three contract lines (Q13); the counter leaves «تسليم» out (Q12) | `pages/ops/JobPage.tsx`, the request read | `packages/shared/src/schemas/ops.ts` | R4 on `main`; O2 for what the counter counts |
+| **GOV-a — Operations in the target store** | `erp-1-governance` · `gov-ops-measures` | Operations accepted as a source of measures by the store and by Governance's dashboards | `core/targets/modules.ts`, `modules/governance/actuals.ts` | `core/targets/` is shared | Nothing |
+| **FIN-a — revenue for the monthly report** | `erp-1-finance` · `finance-revenue-by-region` | A read function for a period: revenue and invoiced weight, totals only, for the scrap the cooperative sold and for the material sales, each by the region and city of the invoice's source record. The page groups them under its areas | `modules/finance/` reads, on the one revenue function of DECISIONS §42 | — | Nothing. The cities under each area (O8) are a value of Operations' setting and may come later |
+| **CS-b — «رضاء العملاء» for Operations** | `erp-1-cs` · `cs-ops-facts` | A read of the section's figures, counts and rates only, for the ratings the owner names (O4) | `modules/cs/reads.ts` | — | O4 |
+| **OR6 — the monthly report** | `erp-1-ops` · `ops-or6` | S5: the page with the template's head and three sections; Operations' measures and the on-time facts; the four blocks (O3), with the typed counts of «التطبيق» and their source; the two sales rows, in tons, under the areas list; the bought-scrap weight line if the owner approves O5; «موقع الشاهد»; the notes; the export; its entry in the menu | `modules/ops/`: the measures, a monthly read, the areas setting, an append-only collection for the notes, the typed counts and the typed references | The router, `shared/layout/portalNav.ts` for its entry, the `ar` locale, `packages/shared/src/settings.ts` (the areas list), the smoke tests' row for the new page | GOV-a, FIN-a, CS-b; O3, O4, O5 and O8. The cities are a value and may come later |
+| **OR8 — the calendar with the list's filters; the vehicles list by region** | `erp-1-ops` · `ops-or8` | S7 and S10 without the menu: the list's state filter and three boxes added to the calendar, kept in the link; every visit of the period (the 200 cut); one month at a press; «السيارات» grouped by home region, with the type on each row; the type in the availability result | `pages/ops/CalendarPage.tsx`, `pages/ops/VisitsPages.tsx`, `pages/ops/VehiclesPages.tsx`; `modules/ops/visits.service.ts` for the period read | The `ar` locale | Nothing; the day by team comes from OR3 |
+| **Sales — scrap for Operations** | `erp-1-sales` · `sales-scrap-ops` | The money state and the SAL §5.6 tasks in Sales' port to Operations; the task service callable from Operations' route, with today's checks kept in Sales | `modules/sales/opsPort.ts`, `modules/sales/requests.service.ts` | `packages/shared/src/schemas/salesRequests.ts` | Nothing |
+| **OR9 — following scrap** | `erp-1-ops` · `ops-or9` | S8: the column «المتابعة المالية» and a place for every state; the tasks and «رفع مهمة» on the request page; «كجم» on the actual weight; the 100-request cut | `pages/ops/ScrapPage.tsx`, `pages/ops/JobPage.tsx`, `modules/ops/jobs.service.ts` | `packages/shared/src/schemas/ops.ts`, the `ar` locale | The Sales part on `main` |
+| **OR10 — photos** | `erp-1-ops` · `ops-or10` | S11: the photos under the visit type's name, with today's two fields, from a setting that takes more fields and marks the required ones, checked at finishing; thumbnails by field; the camera on the first empty field from «مهامي اليوم»; «إضافة صور» for the desk and the filter «بلا صورة»; the finding of §3.11. A photo per container on every movement only if the owner keeps it (O7) | `modules/ops/visits.service.ts`, `modules/ops/containers.service.ts`, `pages/ops/VisitsPages.tsx`, `pages/ops/VisitResources.tsx`, `pages/ops/ContainersPages.tsx`, `pages/ops/SettingsPage.tsx` | `packages/shared/src/settings.ts` (the new setting key), `packages/shared/src/schemas/ops.ts`, a thumbnail component in `src/shared/` if none exists, the `ar` locale | O7, for the movement photos only. The owner's values of the setting may come later |
+| **SAL-c — «بيع مواد»**, only if Q40 is (a) | `erp-1-sales` · `sales-material-sale` | The Sales service type, paper first: buyer, material, price per ton from the price list; its workflow on the scrap sale's steps, without the inspection at a customer's site, with an Operations stage; its port to Operations; its way to Finance's «جاهز للفوترة» | `modules/sales/workflows.ts`, `modules/sales/requests.service.ts`, `modules/sales/opsPort.ts` | `packages/shared/src/schemas/salesRequests.ts`. If Finance's invoice needs a source of its own, that line of `financeRevenue.ts` is Finance's, in `erp-1-finance` | The owner's Q40 (O6) |
+| **OR11 — the paper sale in Operations**, only if Q40 is (a) | `erp-1-ops` · `ops-or11` | S9's Operations side: the type in the intake, the responsible employee, the loading, the outgoing weight and the delivery note on the stage | `modules/ops/jobs.service.ts`, `modules/ops/sources.ts`, `pages/ops/JobPage.tsx` | `packages/shared/src/schemas/ops.ts` | SAL-c on `main` |
+| **CAL-ops — Operations in «التقويم المشترك»** | `erp-1-hr` · with EP7 (the rule); `erp-1-ops` · `ops-cal-shared` (the read) | S12: the fourth rule of `calendar.sharedRules`; the entry for Operations' members; Operations' visits read for the source departments, Customer Service's for every transfer, a done visit with its recorded weight (Q46 (b)) | `modules/ops/visits.service.ts`: a read for the shared calendar, built from `visitCalendarItems` | `core/calendar/` (EP7's), the setting's value; `apps/web/src/lib/links.ts`, a shared file, for the route of a visit's link (the finding of §3.12) | EP7 on `main` |
+| **OR7 — the menu** | `erp-1-ops` · `ops-or7` | The two older entries leave the desk's menu and their links open the intake; «الزيارات الميدانية» leaves the menu (Q37 (c)). No name changes (Q10 (c)), and the vehicles entries stay two (Q42 (b)) | — | `shared/layout/portalNav.ts`, the router, `docs/STAGING_TESTING.md`, the smoke tests' rows | OR1 and OR8 on `main`, so an entry leaves only once what replaces it works. EP1 is on `main` |
 
 **Not in this plan, and linked from it:**
 
 - **The app** — `docs/APP_PLAN.md`, slices A3 (pickups into the intake, the fifth source) and A5 (the customer's view and the rating), in `erp-1-cs`. Deferred by the owner until the system is approved. They touch Operations' source registry; that part is built in `erp-1-ops` when they start.
 - **The Sales review plan** — DECISIONS §42: R8 (the menu entries that decision removes for every department, after EP1) and R13 (Governance's acknowledgment of a note or a task).
-- **The portal** — `docs/EP_REDESIGN_PLAN.md`, slices EP1 (the menu and the label «النقاشات (مساحة التعاون)»), EP7 (the shared calendar rule for Sales and Operations) and EP8 (general threads), in `erp-1-hr`. The fourth rule of §3.12 is built with EP7 (Q45 (a), approved); §12 says what that plan would carry.
+- **The portal** — `docs/EP_REDESIGN_PLAN.md`, slices EP1 (the menu and the label «النقاشات (مساحة التعاون)»), EP7 (the shared calendar rule for Sales and Operations) and EP8 (general threads), in `erp-1-hr`; EP1 is on `main` since 2026-12-17. The fourth rule of §3.12 is built with EP7 (Q45 (a), approved); §12 says what that plan would carry.
+- **The Sustainability review plan** — `docs/SUS_REVIEW_PLAN.md`, DECISIONS §43: its slice OPS-s, built in `erp-1-ops` before Sustainability's SR7, reads a request's visits and documents from Operations. It is planned there, not here. It meets OR10: the photo names of Q43 are what that read returns with each photo.
 
-**What each slice still waits for, after the owner's answers of 2026-12-16.** The owner's word to start, for all of them, and:
+**What each slice still waits for, after the reviewer's answers of 2026-12-17.** The owner's word to start, for all of them, and:
 
-- OR5 — the reviewer's Q31–Q33.
-- OR1 — Q1. CS-a — nothing.
-- OR2 — Q6. OR3 — Q10 for the name only.
-- The port lines in Sales' folder — Q12–Q14. OR4 — R4 on `main`.
-- GOV-a — nothing. FIN-a — Q25. CS-b — the reviewer's part of Q23.
-- OR6 — Q17, Q21, Q23–Q25, Q28, Q29, Q49 and Q50. Q48 is a value, given after the reviewer's answer: until then, every sale shows in the column «غير محددة».
-- OR7 — EP1 on `main`, and Q10; with the second group, Q37 and Q42 too.
-- **The second group:**
-  - OR8 — Q37, Q42; OR3 for the day by team.
-  - The Sales part of scrap and OR9 — Q38.
-  - OR10 — the reviewer's part of Q43 and Q44. The owner's parts are approved.
-  - SAL-c and OR11 — Q39, then the owner's Q40, then Q41. Nothing of them is built if Q40 is (c).
-  - CAL-ops — EP7 on `main`, and Q46. Q45 is approved.
-  - Q36 holds no slice. If its answer is (c), a seat of its own, the new role is a question for the owner before any slice of the second group.
+- OR5, OR1, CS-a, OR2, OR3, GOV-a, FIN-a — nothing else.
+- R4, extended — O1, for the two fields on every form. OR4 — R4 on `main`, and O2 for what the counter counts.
+- CS-b — O4.
+- OR6 — GOV-a, FIN-a and CS-b; O3, O4, O5 and O8. The cities under each area are a value: until given, every sale shows in the column «غير محددة».
+- OR8 — OR3, for the day by team. OR7 — OR1 and OR8 on `main`.
+- The Sales part of scrap — nothing else. OR9 — the Sales part on `main`.
+- OR10 — O7, for the movement photos only.
+- SAL-c and OR11 — O6. Nothing of them is built if the owner rules (c).
+- CAL-ops — EP7 on `main`.
+- Q36 holds no slice. It was not answered; if the walk shows a seat of its own, the new role is a question for the owner then.
 
-**Order.** OR5 first: it is inside Operations, it is the most concrete of the notes, and it waits for nothing but its answers. Then OR1 with CS-a, OR2 and OR3, in any order. R4 before OR4. GOV-a, FIN-a and CS-b before OR6. OR7 after EP1. **The second group:** OR8 after OR3; the Sales part before OR9; OR10 at any point after OR5. CAL-ops after EP7. SAL-c and OR11 last, and only if Q40 is (a).
+**Order.** OR5 first: it is inside Operations, it is the most concrete of the notes, and it waits for nothing. Then OR1 with CS-a, OR2 and OR3, in any order. R4 before OR4. GOV-a, FIN-a and CS-b before OR6. **The second group:** OR8 after OR3; OR7 after OR1 and OR8; the Sales part before OR9; OR10 at any point after OR5. CAL-ops after EP7. SAL-c and OR11 last, and only if the owner rules Q40 (a).
 
 ## 9. Who owns what
 
@@ -1002,41 +1093,15 @@ Every rule below is enforced in the API; the screen only hides what the API refu
 | The visits, their photo fields and photos; the containers and their movement photos; the vehicles and availability pages; the operational calendar; Operations' read for the shared calendar | Operations | `apps/api/src/modules/ops/`, `apps/web/src/pages/ops/` |
 | `calendar.sharedRules` and «التقويم المشترك» | the platform calendar, built by EP7 | `apps/api/src/core/calendar/` — Operations adds a read, not a rule engine |
 
-## 10. DECISIONS entry — DRAFT, not approved
+## 10. The DECISIONS entry
 
-> **Draft.** This text is not in `docs/DECISIONS.md` and decides nothing. The owner's questions were answered on 2026-12-16 (§5); the entry is written once the reviewer's have been answered, from the Answer column, and takes the next free number then. `main` ends at §42, the Sales review plan's approval. The app plan holds a draft of its own that is numbered at its own approval.
+The entry is **DECISIONS §44**, written on 2026-12-17 in `docs/DECISIONS.md` on this branch, at the owner's instruction. `docs/DECISIONS.md` is a shared file.
 
-**(number not assigned — draft). Operations: the reviewer's notes of 2026-12-15 — plan approval**
-
-[OPS §2.1, §2.4, §5, §6, §7, §8; SAL §5, §6.1, §10.3; SUS §10; CS §6.2, §6.7; FIN §7.] The reviewer's notes on the Operations department, written as the Operations manager, are planned in `docs/OPS_REVIEW_PLAN.md`: the notes verbatim in its §0, today's map in §2, each note marked exists / change / new / remove in §3, the conflicts in §4, the questions in §5. **Nothing is built by this section**; the slices follow §8.
-
-What would be decided, each line standing only once its question is answered:
-
-- **One intake table.** «الطلبات الواردة» is the one table for every source; the two older entries leave the desk's menu (Q2). Completes §28 «Screens» of slice O1. The table shows the customer's kind (Q3), and a transferred request carries the customer's phone and address through Customer Service's port (Q4; adds to §27).
-- **Individuals' collection requests** reach the same table with the app integration, as a fifth source; nothing is retyped meanwhile (Q5; §36).
-- **Discussions from Operations.** A thread opened on an incoming request is tied to the source record; a transfer keeps its question and answer; no comments thread (Q7, Q8). Adds to §40 «النقاشات (مساحة التعاون)».
-- **«مهامي اليوم»** stays the field employee's page and shows the desk the team's day (Q9); the manager may move a visit that has not started (Q11). Adds to §28 on visits.
-- **Sales' facts on a request** — the number of visits, the contract type, the named materials — stay on the Sales record and are shown read-only in Operations; the port changes once, in the Sales plan's R4 (Q12–Q15). Adds to §42 «Container sale to Operations».
-- **«التقرير الشهري».** A page computed from the records (Q18), in the template's three sections: «رضاء العملاء» read from Customer Service (Q23); «تنفيذ الطلبات في الوقت» in the blocks «التطبيق», «التنمية» and «المبيعات» (Q49), with one on-time rule (Q21) and errors by one definition (Q24; §35 Q8); «مبيعات السكراب والورق» under eight areas, with revenue read from Finance (Q25, Q26), the evidence as a link (Q28) and notes as versions. Collected weights by source stay in the daily report (Q50).
-- **Targets for Operations** live in the one target store as department measures; §28 Q15 stands for employees and teams (Q20). Adds to §34 a.
-- **The daily report exports** through the shared export builder with the page's filters; one layout (Q32), kilograms (Q33), corrected rows marked and out of every total (Q34), the manager and the executive (Q35).
-
-**«مؤقت حتى اعتماد المالك» — the owner's values, empty until given:** every target of Operations' measures; the scheduling rule's days per source and the grace after a visit's day (§28 Q10); the eight areas of the monthly report, which are the template's as they are (Q27), and the regions and cities under each (Q48); the price-list items the row «الكرتون والورق» covers; Sales' lists of contract types and materials (§20).
-
-- **The second group (2026-12-16), «مشرف التشغيل».** [OPS §2.2, §2.3, §2.4, §3, §8; SAL §5.6, §7.1, §9; MKT §9; FIN §7.] Read from the seat of the sample account `fahad` (Q36).
-  - **One operational calendar:** «الزيارات الميدانية» and «التقويم التشغيلي» are two views of one entry; every visit of the period is shown (Q37).
-  - **Scrap followed to the money:** Operations shows the state of the money, never an amount; the SAL §5.6 tasks are shown and raised from Operations through Sales' service (Q38). Adds to §30 Q8.
-  - **Paper sold:** as Q40 says — a Sales type «بيع مواد» with an Operations stage and one responsible Operations employee (Q41), or nothing new. The outgoing weight is not a receipt (§28 Q8).
-  - **Vehicles and the region:** one entry with two tabs (Q42).
-  - **Photos:** photo fields per visit type from a setting; a photo per container on each movement; photos are added, never replaced (Q43, Q44). Adds to §28 Q17.
-  - **Operations' shared calendar:** a fourth rule of `calendar.sharedRules`, from Operations' visits to the source departments, Customer Service for individuals only (Q45, Q46). Adds to §40 «التقويم المشترك»; MKT §9's list (§25) is unchanged.
-  - **Sales' shared calendar** stays as §40 decided (Q47).
-
-**«مؤقت حتى اعتماد المالك» — the second group's values, empty until given:** the photo fields of each visit type and which are required to finish (Q43); whether a photo is required on a delivery (Q44); the departments of the fourth shared-calendar rule (Q45).
-
-**Open after approval:** the regions and cities under each area (Q48); where a paper sale lives (Q40, after Q39); the app integration and where its figures come from until then (Q29, Q30; §36); the platform's PDF function (§1 item 11).
-
-**Earlier entries that would carry a dated note pointing here:** §25 (the MKT §9 list stays as it is beside Operations' rule), §27 (what a transfer carries to the receiving department), §28 (the older incoming pages; Q15 beside the department measures; moving a visit; Q17's finishing rule beside the photo fields), §30 Q8 (the money state shown in Operations), §34 a (Operations as a source of the target store), §35 Q8 (only if Q24 changes the definition), §40 (the door to a discussion from an Operations record; the fourth rule of «التقويم المشترك»), §42 (the port lines added to R4; «موقع الشاهد» read the same way in Operations' table).
+- It records the owner's rulings of 2026-12-16 and the reviewer's answers of 2026-12-17, from the Answer column of §5.
+- It marks what is provisional: the four points left without an answer and the readings of §5, each «مؤقتة حتى تمشيها المراجِعة على رابط التجربة».
+- It lists the eight points that wait for the owner (O1–O8) as not decided. When the owner rules them, the rulings are added to §44 in a docs commit of their own.
+- It approves no slice and builds nothing.
+- It edits no earlier entry. It names the entries it adds to: §25, §27, §28, §30 Q8, §34 a, §35 Q8, §40, §42 and §43.
 
 ## 11. What the reviewer walks on staging
 
@@ -1044,31 +1109,29 @@ The link and the sample accounts are in `docs/STAGING_TESTING.md`; the owner han
 
 | Screen | The checks | Slice | Accounts |
 |---|---|---|---|
-| S1 «الطلبات الواردة» | §3.1 | OR1, CS-a, OR7 | khalid, fahad, rashed, arwa |
+| S1 «الطلبات الواردة» and «مركز الإشعارات» | §3.1 | OR1, CS-a, OR7 | khalid, fahad, rashed, arwa |
 | S2 «النقاشات» on an Operations request | §3.2 | OR2 | khalid, sultan, dana |
-| S3 «مهامي اليوم» | §3.3 | OR3, OR7 | khalid, fahad, omar, yousef |
+| S3 «مهامي اليوم» | §3.3 | OR3 | khalid, fahad, omar, yousef |
 | S4 Sales' facts on the request | §3.4 | R4, OR4 | reem, khalid |
 | S5 «التقرير الشهري» | §3.5 | OR6, GOV-a, FIN-a, CS-b | khalid, abdullah, ziad, shahad |
 | S6 «التقرير اليومي لعمليات الاستلام والأوزان» | §3.6 | OR5 | khalid, fahad, abdullah |
-| S7 «التقويم التشغيلي» and the visits in one entry | §3.7 | OR8, OR7 | fahad, rashed |
+| S7 «التقويم التشغيلي» with the list's filters | §3.7 | OR8, OR7 | fahad, rashed |
 | S8 «خدمة بيع السكراب» and its follow-up | §3.8 | OR9 and its Sales part | fahad, rashed, abdulaziz, shahad |
 | S9 «بيع الورق» — only if Q40 is (a) | §3.9 | SAL-c, OR11 | reem, khalid, omar, shahad |
-| S10 «السيارات» and «التوفر حسب المنطقة» in one entry | §3.10 | OR8, OR7 | fahad, rashed |
+| S10 «السيارات» grouped by region | §3.10 | OR8 | fahad, rashed |
 | S11 Photo fields on a visit, and container photos | §3.11 | OR10 | omar, fahad, khalid |
 | S12 «التقويم المشترك» for Operations | §3.12 | EP7, CAL-ops | fahad, sultan, dana, arwa, hind |
 
-**What the reviewer can open today, before any slice,** to answer the questions: «الطلبات الواردة» for Q1; «النقاشات بين الأقسام» in the main menu for Q6; «التقويم التشغيلي» → «يومي» for what Q9 would put in «مهامي اليوم»; «التقارير التشغيلية» → «تقرير الأوزان والمواد المستلمة» for Q31.
+**Walked first on the link, since the reviewer left them without an answer** (the owner's instruction: no second message). Each stands on the recommendation until then:
 
-For the second group, with the account `fahad`:
+- The definition of an operational error (Q24): on the error figures of «التقرير الشهري», once OR6 is on the link.
+- «الأوزان المحصلة من الأقسام» (Q50): on «التقرير اليومي» over a month, with its subtotal for each source.
+- The file's layout (Q32): on the first export of OR5.
+- Who «مشرف التشغيل» is (Q36): on the account `fahad`.
 
-- «الزيارات الميدانية» and «التقويم التشغيلي» side by side, for Q37.
-- «خدمة بيع السكراب», and «رفع مهمة» on a scrap request's page in «المبيعات», for Q38.
-- «السيارات» and «التوفر حسب المنطقة», for Q42.
-- «الصور والملاحظات والنتيجة» on a visit's page, for Q43.
-- «مخزون الحاويات» and a container's page, for Q44.
-- «التقويم» in the main menu, where a visit shows to its source's follower, for Q45 and Q46.
+The readings marked provisional in §5 — Q1's group, Q21, Q28, Q31, Q43, Q49 — are walked the same way, each on its card's checks.
 
-**Not verified in a browser.** This plan was written from the code; no screen was opened and neither image was seen: §3.5 is matched to the owner's written description of the template (§0.1), not to the file. The points marked "to verify in the slice" are: that every action of the two older pages exists on the Operations request page before their entries leave (§3.1); that the desk may open and read a thread on each source record in every state the intake shows (§3.2); where the discussions panel component sits (§8); whether the on-time facts can be derived for requests older than the slice (§3.5); that Finance's invoice lines give the weight sold of every material item (§3.5); whether the export builder can take its columns from the materials list as it is (§3.6); how the corrected weight reaches the scrap request (§3.6 finding 4). For the second group: whether the scrap list returns the requests at Finance and the closed ones (§3.8); that Sales' scrap-task service can be called from an Operations route with its checks kept in Sales (§3.8); whether the platform has a thumbnail component (§3.11); and who «مشرف التشغيل» is, which only the reviewer can say (Q36).
+**Not verified in a browser.** This plan was written from the code; no screen was opened and neither image was seen: §3.5 is matched to the owner's written description of the template (§0.1), not to the file. The points marked "to verify in the slice" are: that every action of the two older pages exists on the Operations request page before their entries leave (§3.1); that the desk may open and read a thread on each source record in every state the intake shows (§3.2); where the discussions panel component sits (§8); whether the on-time facts can be derived for requests older than the slice (§3.5); that Finance's invoice lines give the weight sold of every material item (§3.5); whether the export builder can take its columns from the materials list as it is (§3.6); how the corrected weight reaches the scrap request (§3.6 finding 4). For the second group: whether the scrap list returns the requests at Finance and the closed ones (§3.8); that Sales' scrap-task service can be called from an Operations route with its checks kept in Sales (§3.8); whether the platform has a thumbnail component (§3.11); and who «مشرف التشغيل» is, which the reviewer left without an answer (Q36). After the answers of 2026-12-17: where each of the four referral notices opens (§3.1); which figures and report lines open `/ops/visits` (§3.7); that the availability result shows each vehicle's type (§3.10).
 
 ## 12. For other plans («لخطط أخرى»)
 
@@ -1089,13 +1152,14 @@ These lines belong to other plans. This branch does not edit them (the owner's i
 **Recommendation.** No change to §40; EP7 builds it as decided. Two remarks for the plans that own it:
 
 1. **With N12's rule** (Q45 (a)), Sales also sees Operations' visits on every Sales request routed to Operations, not only on a signed contract. §40's rule shares the events linked to a contract; N12's rule shares the visits. A visit is shown once.
-2. **If the reviewer's answer to Q47 names something missing** (a Procurement delivery date, a Marketing occasion), it becomes a value of `calendar.sharedRules` in the portal plan, never a calendar of its own.
+2. **The reviewer's answer to Q47 is «هذا يكفي»:** nothing is missing from §40's three rules, and nothing is added to `calendar.sharedRules` for N13.
 
 ### 12.2 What each other plan would carry
 
 | Plan | What it would carry | From |
 |---|---|---|
-| The portal — `docs/EP_REDESIGN_PLAN.md` on `origin/hr-ep-plan`, slice EP7 | The fourth rule of `calendar.sharedRules` (Q45 (a), approved by the owner on 2026-12-16): its departments, Customer Service for individuals only (Q46), the visit read-only and opening the source record, Operations' members in the entry by §40 Q24. N13 as §40 has it (Q47) | N12, N13 |
-| Sales — `docs/SALES_REVIEW_PLAN.md` (DECISIONS §42) | The scrap lines of Sales' port to Operations: the money state and the SAL §5.6 tasks (`sales-scrap-ops`, Q38). The type «بيع مواد» if Q40 is (a) (SAL-c) | N8, N9 |
-| The app — `docs/APP_PLAN.md` on `origin/cs-app-plan` (a draft) | A3's pickups count as individuals' requests: in the intake's customer kind (Q3) and in the shared-calendar rule (Q46) | N12 |
+| The portal — `docs/EP_REDESIGN_PLAN.md` on `origin/hr-ep-plan`, slice EP7 | The fourth rule of `calendar.sharedRules` (Q45 (a), approved by the owner on 2026-12-16): its departments, Customer Service for every transfer it sent to Operations with a done visit's weight (Q46 (b)), the visit read-only and opening the source record, Operations' members in the entry by §40 Q24. N13 as §40 has it (Q47 (a), «هذا يكفي»). The group «الوارد إلى التشغيل» in «مركز الإشعارات» (Q1 (b)) touches the portal's page; OR1 builds it and lists the file | N12, N13 |
+| Sales — `docs/SALES_REVIEW_PLAN.md` (DECISIONS §42) | **The reviewer's answer to its Q29, given here** (Q12): the visit count on every service, and a visit is «جمع», «متابعة» or «فرز», not «تسليم». «عدد الزيارات» and «المواد», required with «لا يوجد», on every form that reaches Operations, in R4, once the owner rules O1. The scrap lines of Sales' port to Operations: the money state and the SAL §5.6 tasks (`sales-scrap-ops`, Q38 (c)). The type «بيع مواد», on the scrap sale's steps, if the owner rules Q40 (a) (SAL-c; O6) | N4, N8, N9 |
+| The app — `docs/APP_PLAN.md` on `origin/cs-app-plan` (a draft) | A3's pickups count as individuals' requests in the intake's customer kind (Q3). They join «التقويم المشترك» as a source of their own, since the rule no longer filters by the customer's kind (Q46 (b)). The block «التطبيق» of the monthly report is typed from the app team's report until A3 computes it (Q29) | N5, N12 |
 | Finance, in `erp-1-finance` | Only if a paper sale's invoice needs a source of its own beside «أمر بيع», «عقد», «سكراب», «إيراد مبادرة», «أخرى» | N9 |
+| Sustainability — `docs/SUS_REVIEW_PLAN.md` (DECISIONS §43) | Its slice OPS-s reads a request's visits and documents from Operations. The photo names of Q43 are what that read returns with each photo | N11 |
