@@ -1835,3 +1835,90 @@ The Finance and Operations managers are told before FIN-s and OPS-s start. `docs
 **Shared code and other modules.** Each slice is built in the worktree of the module it changes, and its report lists every shared file with its reason: the `ar` locale; `packages/shared` schemas and settings; `core/export/`; `core/targets/`; the menu config; the notification centre's page; `apps/web/src/lib/links.ts`; the department smoke tests. The Sales plan and the portal plan are not edited from the Operations branch; what each would carry is in the plan's §12.
 
 **Entries this one adds to, without editing them:** §25 (the MKT §9 list stays beside Operations' rule), §27 (what a transfer carries to Operations), §28 (the older incoming pages; Q15 beside the department measures; moving a visit; Q17 beside the photo fields), §30 Q8 (the money's state shown in Operations), §34 a (Operations as a source of the target store), §35 Q8 (one definition of an operational error), §40 (the notices group; the door to a discussion; the fourth rule of «التقويم المشترك»), §42 (the port lines in R4; the reviewer's answer to its Q29) and §43 (OPS-s beside OR10).
+
+## 45. Insights: six features from the individuals' app admin panel — plan approval (2026-12-17)
+
+[HR §3.4; EP §15; SAL §11.1, §16, §19; CS §6.6, §6.10; OPS §3, §5, §7; FIN §13; MKT §12.2; LEG §1.8; GOV §1, §2; BD §5; §33 answer d, §34, §36, §38.1, §40 Q29, §41.2, §41.4, §41.7.] On 2026-12-17 the owner added six features, described from the individuals' app admin panel. Nothing was opened or copied from that panel. None of the six is in the specs. The plan is `docs/INSIGHTS_PLAN.md`:
+- §0: the request verbatim;
+- §2: today's map, by file;
+- §3: each feature, with its permissions, audit, indexes, phone layout and tests;
+- §4: every prefix of the numbering system;
+- §5: the conflicts;
+- §7: the questions and the rulings;
+- §9: the slices.
+
+It was planned on `infra-insights-plan` in the temporary worktree `erp-1-infra-insights` and approved by the owner on 2026-12-17. The Operations session writes §44 the same day, so this entry is §45 by the owner's word. **Nothing is built by this section.** The slices I1–I9 each start from the latest `main` in their own worktree, and none merges without the owner's word.
+
+**The owner's rulings (2026-12-17):**
+
+| Q | Ruling |
+|---|---|
+| Q1–Q4, Q6–Q9 | **(a)**, the plan's recommendation. |
+| Q5 | **(a)**. The Google Maps key is for staging only, restricted to the system's domain, in the cooperative's own Google Cloud account. It is an action on the owner or IT before the map is walked on staging, never on the team. The page works without it. |
+| Q10, Q11 | **No AI for now: (d).** The weekly summary is written by fixed rules from the same figures, and nothing leaves the system. It is written behind an interface so an AI writer can be added later without rebuilding. **No code for any AI provider is written now.** |
+| Q12, Q13 | **Postponed** with the AI: what may leave the system, and a cost ceiling. |
+| Q14 | **(a)**. |
+| Q15–Q30 | The plan's recommendations are approved. |
+
+**What is decided:**
+
+- **Search by number in the top bar** [SAL §16, §19; FIN §13; LEG §1.8; GOV §1.11]: document numbers of the numbering system only (`PREFIX-YYYY-#####`). Container, asset and vehicle numbers, the accounting program's invoice number and phone numbers stay out (Q15).
+  - **One answer for «not found» and «not allowed»:** `200 { results: [] }`, with the same body, and «لا توجد نتيجة لهذا الرقم» on the screen. A result appears only when its owning module's access check passes. A record type with no access check is not searchable: the search fails closed and never falls back to scope `all`. `LEG-` resolves for Legal's circle only (§33 d).
+  - **One result opens directly.** Several, when one number is carried by the source and the department files kept over it, show a chooser with the caller's department first (Q18).
+  - **The number is normalized** before the lookup: Arabic-Indic and Persian digits, bidi marks, tatweel, dash variants, case, zero padding, a missing year, and the Arabic keyboard layout of the prefix (Q16, Q17). `normalizeArabic` is unchanged.
+  - **Every search writes one audit entry** «بحث» with the number and the count of results. The limit is 60 searches a minute per user (Q19).
+  - The search box goes in EP1's header, and a full-width field opens on the phone.
+- **Previous period on KPI cards** [SAL §11.1; MKT §12.2]:
+  - The comparison is with the same calendar period before, cut at the same number of days: 1–17 December against 1–17 November, and a full month against the month before (Q1).
+  - The colour comes from the KPI's declared direction, and is grey when none is declared. There is no arrow when the previous value is 0 or empty, or the current one has no data.
+  - Rates change in points; counts, money, kilograms and days in percent, with one decimal (Q20).
+  - Cards that count «الآن» get no arrow and the mark «لقطة حالية». No daily snapshots are stored (Q2).
+  - «آخر تحديث» is the server's read time, or the source's time for manual or imported numbers (Q21). Each dashboard gets a refresh button, and no automatic refresh is added (Q22).
+  - Sustainability's KPIs declare `direction: 'higher'` instead of having it forced.
+- **Time heatmap** [OPS §5; CS §6.10]: weekday × hour in Riyadh time, Sunday first, with the dashboard's scope. Operations counts arrivals (`OpsJob.referredAt`) and Customer Service counts conversations (`receivedAt`, with a channel filter). The default is the last four full weeks (Q23).
+- **Today's operations map** [OPS §3, §7; HR §3.4]: a new Operations screen behind the Google Maps adapter, disabled until the key exists.
+  - It shows today's visits, plus earlier ones still open marked «متأخرة» (Q25). Colour shows the type, the outline shows the state, and each point has a direction link.
+  - **Planned work sites only** (Q3). A visit without coordinates is listed as «بدون موقع على الخريطة», and addresses are not geocoded (Q4).
+  - **No location of any person:** no attendance position, no start or finish position, no path, no "last seen". The page never calls the browser's geolocation.
+  - Field staff see their own visits; other departments see no map (Q24). Each load of the map is audited as one view.
+- **Stuck requests** [CS §6.10; EP §9.5; GOV §1.6]: a record in a non-final state whose state has not changed for X business days (Fri–Sat and the holidays skipped).
+  - X is the setting `insights.stale.businessDays`, one value for every department (Q6). It is empty and «مؤقت حتى اعتماد المالك»: **while it is empty nothing is stuck, nothing is counted, and the card is hidden** (§40 Q29).
+  - Every non-final state counts, waiting states included, with the state shown (Q7).
+  - A record shows at the department that holds it, and in its owning department's list marked «عند <القسم>». Governance counts it once (Q8).
+  - Governance sees the count per department and the list: number, type, state, days and the responsible person's name, read-only, without Legal (Q9). Legal's stay on Legal's own summary.
+  - The responsible person is shown by name, or «غير مسند — <القسم>» (Q27). No notification is added (Q28).
+  - `stateEnteredAt` is added to the records that lack it, written by their owning modules. It is backfilled only from each record's own event log, and stays `null` (never stuck) when the log does not tell; `updatedAt` is never used (Q26).
+  - «واقفة» is a measure apart from every «متأخر», whose cards, alerts and values do not change.
+- **Weekly summary by fixed rules** (Q10, Q11 (d), Q14 (a)):
+  - **The interface.** The summary is written inside the system by `SummaryWriter`, whose only implementation is the fixed-rules writer. Nothing leaves the system, and no AI provider code exists.
+  - **The rules** (Q30):
+    - the changes that carry an arrow, «سيئ» first;
+    - the stuck count, only while X has a value;
+    - for Operations and Customer Service, the three busiest hours;
+    - counts and changes only, with no names and no advice.
+  - **The store.** The job runs on Sunday at 06:00 Riyadh for the week just ended. Each summary is stored append-only with its facts, one per department and week.
+  - **The readers** are told by a new notification «الملخص الأسبوعي جاهز».
+    - The department manager reads their department's, and Legal's manager reads Legal's.
+    - The `executive` reads every department's except Legal's.
+    - The system admin reads none.
+  - **Adding an AI writer later** is a new decision of the owner. It covers the provider, what may leave (Q12), a cost ceiling (Q13) and the production data residency (§36). It adds one writer class, and the facts, the job, the store and the page stay.
+
+**«مؤقت حتى اعتماد المالك» — the owner's values:** X (`insights.stale.businessDays`, empty).
+
+**Actions on the owner or IT, not the team:** the Google Maps browser key for staging (Q5), stored by IT in SSM.
+
+**Found, not changed:** the Sales landing page's «متابعات مستحقة» cut-off follows the UTC day, not the Riyadh day (`apps/api/src/modules/sales/service.ts:545-546`). It is reported for the next Sales slice.
+
+**Slices** (plan §9; each from the latest `main`, in its own worktree, merged fast-forward only on the owner's word). Shared files (`docs/WORKTREES.md` §4 rule 3) are listed in each slice's report with the reason.
+
+| # | Slice | Branch and folder | Starts after |
+|---|---|---|---|
+| I1 | Search by number | `infra-search`, `../erp-1-infra-search` | `hr-ep1` (on `main` since `5371d53`) |
+| I2 | Search: the remaining prefixes | `infra-search-2`, `../erp-1-infra-search-2` | I1 |
+| I3 | Comparison: core, Sales, Customer Service, Operations, Finance | `infra-kpi-compare`, `../erp-1-infra-kpi-compare` | I1 |
+| I4 | Comparison: the other dashboards | `infra-kpi-compare-2`, `../erp-1-infra-kpi-compare-2` | I3 |
+| I5 | Heatmap | `infra-heatmap`, `../erp-1-infra-heatmap` | I3 |
+| I6 | Maps adapter | `infra-maps`, `../erp-1-infra-maps` | — |
+| I7 | Today's operations map | `ops-map`, in the Operations worktree `erp-1-ops` | I6 |
+| I8 | Stuck requests | `infra-stale`, `../erp-1-infra-stale` | I3 |
+| I9 | Weekly summary by fixed rules | `infra-weekly-summary`, `../erp-1-infra-weekly-summary` | I3, I5, I8 |

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { TASK_SOURCE_TYPES } from '@eayni/shared';
+import ar from '../../locales/ar/common.json';
 import { awayNotice, taskTone } from './_data';
 
 const now = new Date('2026-11-05T09:00:00Z');
@@ -32,5 +34,15 @@ describe('away notice before assigning (follow-up 3)', () => {
       until: null,
     });
     expect(awayNotice({ status: 'active', awayKind: null, awayUntil: null })).toBeNull();
+  });
+});
+
+describe('«مرتبطة بسجل» in «إسناد مهمة» [EP §10]', () => {
+  it('every record type a task may link to has its Arabic label, never the raw key', () => {
+    const labels: Record<string, string> = ar.tasks.sources;
+    const missing = TASK_SOURCE_TYPES.filter((s) => !labels[s]);
+    expect(missing).toEqual([]);
+    expect(labels.improvement_plan).toBe('خطة تحسين');
+    expect(labels.disciplinary).toBe('إجراء تأديبي');
   });
 });

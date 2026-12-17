@@ -187,8 +187,8 @@ describe('department smoke — routes, navigation, labels, API mounts and module
     // The resignation: its own page and a list of «طلباتي».
     expect(routePaths.has('/me/offboarding')).toBe(true);
     expect(read('apps/web/src/pages/me/ProfileTabs.tsx')).toContain('<MyOffboardingPage />');
-    // Home tiles until EP2's cards (Q3, Q6–Q8, Q19); the notifications also keep the bell and the bottom bar.
-    for (const p of ['/me/reports', '/news', '/notifications']) expect(home, p).toContain(`'${p}'`);
+    // The home cards of EP2 open the full pages (Q3, Q6–Q8, Q19); the notifications also keep the bell and the bottom bar.
+    for (const p of ['/me/reports', '/news', '/notifications']) expect(home, p).toContain(`to="${p}"`);
     expect(read('apps/web/src/shared/layout/AppShell.tsx')).toContain('to="/notifications"');
   });
   it('the departments table of scripts/wt.mjs names every module that exists in the API', () => {

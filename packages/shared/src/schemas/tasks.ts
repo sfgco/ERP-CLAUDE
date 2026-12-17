@@ -92,6 +92,13 @@ export const listTasksQuerySchema = z.object({
   /** Open tasks past their due date (go-live review H5). */
   overdue: z.coerce.boolean().optional(),
   mine: z.coerce.boolean().optional(),
+  /**
+   * `assigned`: the tasks the caller assigned to someone else — «المهام المسندة» [DECISIONS §40 Q1]. A self-assigned
+   * task and a task still in the department queue are left out; `assigneeId` narrows it to one person.
+   */
+  view: z.enum(['assigned']).optional(),
+  /** `urgency`: dated tasks first, the earliest due first (so the late ones lead), then the undated ones [§40 Q1, Q2]. */
+  sort: z.enum(['urgency']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(500).default(25),
 });

@@ -48,14 +48,25 @@ tasksRouter.get(
       filter.status = { $in: [...OPEN_TASK_STATUSES] };
       filter.dueAt = { ...((filter.dueAt as object | undefined) ?? {}), $lt: new Date() };
     }
-    const [items, total] = await Promise.all([
-      Task.find(filter)
-        .sort({ dueAt: 1, createdAt: -1 })
-        .skip((q.page - 1) * q.limit)
-        .limit(q.limit)
-        .lean(),
-      Task.countDocuments(filter),
-    ]);
+    if (q.view === 'assigned') {
+      // «المهام المسندة» [DECISIONS §40 Q1]: what I gave to someone else. Asking it together with my own or the queue's
+      // tasks, or with another assigner, can only answer nothing, so the request is refused rather than answered empty.
+      if (q.mine || q.unassigned || (q.assignerId && q.assignerId !== userId) || q.assigneeId === userId)
+        throw badRequest('عرض «المهام المسندة» يخص المهام التي أسندتها إلى غيرك');
+      filter.assignerId = userId;
+      filter.assigneeId = q.assigneeId ?? { $nin: [userId, null] };
+    }
+    const [items, total] =
+      q.sort === 'urgency'
+        ? await svc.listByUrgency(filter, q.page, q.limit)
+        : await Promise.all([
+            Task.find(filter)
+              .sort({ dueAt: 1, createdAt: -1 })
+              .skip((q.page - 1) * q.limit)
+              .limit(q.limit)
+              .lean(),
+            Task.countDocuments(filter),
+          ]);
     res.json({ items, total, page: q.page, limit: q.limit });
   }),
 );
