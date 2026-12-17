@@ -232,11 +232,11 @@ export const SECTIONS: NavSection[] = [
     tabs: [
       // A user without an employee file has no data to show (Q29).
       { to: '/me/profile/data', label: 'nav.portal.tabs.data', show: (c) => c.employee },
-      // Payslips [HR §3.6.9] (Q16); the financial details join them in EP3.
+      // The financial details and bank-change requests [EP §8], then the payslips [HR §3.6.9] (Q16).
       {
         to: '/me/profile/finance',
         label: 'nav.portal.tabs.finance',
-        show: (c) => c.can('hr.payslips', 'view'),
+        show: (c) => c.employee || c.can('hr.payslips', 'view'),
       },
       // HR requests, the tickets I opened and the resignation [EP §9, §11; HR §3.10] (Q10–Q12).
       {
@@ -255,6 +255,18 @@ export const SECTIONS: NavSection[] = [
         to: '/me/profile/performance',
         label: 'nav.portal.tabs.performance',
         show: (c) => c.can('hr.goals', 'view') || c.can('hr.training', 'view'),
+      },
+      // The actions delivered to me, with «إقرار بالاستلام» and «تظلم» inside the legal window [HR §3.7] (Q13).
+      {
+        to: '/me/profile/warnings',
+        label: 'nav.portal.tabs.warnings',
+        show: (c) => c.employee && c.can('hr.discipline', 'view'),
+      },
+      // The HR custody register, then the Finance custodies I hold, read-only [HR §3.3; FIN §3] (Q14).
+      {
+        to: '/me/profile/custody',
+        label: 'nav.portal.tabs.custody',
+        show: (c) => c.employee && c.can('hr.custody', 'view'),
       },
       // Password, second factor, sessions [EP §3] and the Gregorian/Hijri preference (Q18).
       { to: '/me/profile/security', label: 'nav.portal.tabs.security', show: always },

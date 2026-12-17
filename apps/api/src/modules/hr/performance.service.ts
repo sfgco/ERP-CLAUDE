@@ -588,13 +588,13 @@ export async function transitionDisciplinary(d: DisciplinaryActionDoc, code: str
   const subject = employee?.userId ? [String(employee.userId)] : [];
   const weekendNote = policy.employeeDeadlinesExcludeWeekend ? 'عدا العطل الرسمية ونهاية الأسبوع' : 'عدا العطل الرسمية';
   if (code === 'submit') await notify({ userIds: approvers, type: 'discipline.pending', bodyAr: `${doc.kindLabelAr} — ${employee?.fullNameAr ?? ''} (${doc.number})`, link: `/hr/discipline/${doc._id}` });
-  if (code === 'deliver') await notify({ userIds: subject, type: 'discipline.delivered', bodyAr: `${doc.kindLabelAr} (${doc.number}) — يمكنك التظلم خلال ${policy.appealDays} يوماً ${weekendNote} (حتى ${riyadhDate(doc.appealDeadline!)})`, link: '/me/performance' });
+  if (code === 'deliver') await notify({ userIds: subject, type: 'discipline.delivered', bodyAr: `${doc.kindLabelAr} (${doc.number}) — يمكنك التظلم خلال ${policy.appealDays} يوماً ${weekendNote} (حتى ${riyadhDate(doc.appealDeadline!)})`, link: '/me/profile/warnings' });
   if (code === 'appeal') await notify({ userIds: approvers, type: 'discipline.appealed', bodyAr: `${doc.number} — ${employee?.fullNameAr ?? ''}: ${opts.note ?? ''} — يُبت فيه كتابياً قبل ${riyadhDate(doc.appealDecisionDueAt!)}`, link: `/hr/discipline/${doc._id}` });
   if (code === 'reject_appeal')
-    await notify({ userIds: subject, type: 'discipline.appeal_rejected', bodyAr: `${doc.kindLabelAr} (${doc.number}): ${opts.note ?? ''} — لك الاعتراض أمام المحكمة العمالية خلال ${policy.courtObjectionDays} يوماً ${weekendNote} (حتى ${riyadhDate(doc.courtObjectionDeadline!)})؛ لا يُنفَّذ الجزاء قبل ذلك`, link: '/me/performance' });
+    await notify({ userIds: subject, type: 'discipline.appeal_rejected', bodyAr: `${doc.kindLabelAr} (${doc.number}): ${opts.note ?? ''} — لك الاعتراض أمام المحكمة العمالية خلال ${policy.courtObjectionDays} يوماً ${weekendNote} (حتى ${riyadhDate(doc.courtObjectionDeadline!)})؛ لا يُنفَّذ الجزاء قبل ذلك`, link: '/me/profile/warnings' });
   if (code === 'court_objection') await notify({ userIds: [...approvers, ...subject], type: 'discipline.court_objection', bodyAr: `${doc.kindLabelAr} (${doc.number}) — ${opts.note ?? ''}؛ الجزاء موقوف حتى تسجيل الحكم`, link: `/hr/discipline/${doc._id}` });
   if (code === 'court_uphold' || code === 'court_cancel' || code === 'finalize')
-    await notify({ userIds: subject, type: 'discipline.final', bodyAr: `${doc.kindLabelAr} (${doc.number}) — ${doc.state === 'upheld' ? 'أصبح الجزاء نهائياً' : 'أُلغي الجزاء'}${opts.note ? `: ${opts.note}` : ''}`, link: '/me/performance' });
+    await notify({ userIds: subject, type: 'discipline.final', bodyAr: `${doc.kindLabelAr} (${doc.number}) — ${doc.state === 'upheld' ? 'أصبح الجزاء نهائياً' : 'أُلغي الجزاء'}${opts.note ? `: ${opts.note}` : ''}`, link: '/me/profile/warnings' });
   return doc;
 }
 

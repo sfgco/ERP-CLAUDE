@@ -6,6 +6,9 @@ import { syncCases } from './cases.service';
 import { FinCase } from './cases.model';
 import type { FinReach } from './access';
 
+/** The Finance custodies an employee holds — read by HR for the employee's own «العهدة» (DECISIONS §40 Q14). */
+export { custodiesHeldBy } from './custody.service';
+
 /**
  * Finance's read functions for other modules [FIN §2, §9; CLAUDE.md «Architecture» and golden rule 5: financial figures
  * outside Finance are read-only and come from Finance]. Finance decides what a reader outside it sees: the executive's

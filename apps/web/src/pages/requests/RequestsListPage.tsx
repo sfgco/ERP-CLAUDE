@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { HR_REQUEST_TYPES } from '@eayni/shared';
 import { get, type Paged } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
 import {
   Badge,
@@ -20,6 +21,7 @@ import {
 } from '@/shared/ui';
 import { HR_DRILL_PARAMS } from '@eayni/shared';
 import { drillParams } from '../hr/_drill';
+import { offboardingTone, type OffboardingRow } from '../hr/_h3b';
 import { NewRequestDialog } from './NewRequestDialog';
 import { stateTone, type HrRequestRow } from './_data';
 
@@ -50,6 +52,16 @@ export function RequestsListPage({ view: routeView }: { view: View }) {
     ...(state ? { state } : {}),
   });
   const extraFilters = Object.keys(drill).length > 0;
+  // «طلباتي» lists my resignation / end of service among my requests [HR §3.10] (DECISIONS §40 Q11): still the `EOS-…`
+  // record with its own page and legal dates (§22 note 1), so only while no type, state or drill filter narrows the list.
+  const { can } = useAuth();
+  const withEos = view === 'mine' && can('hr.offboarding', 'create') && !type && !state && !extraFilters;
+  const eos = useQuery({
+    queryKey: ['me', 'offboarding'],
+    queryFn: () => get<{ items: OffboardingRow[] }>('/me/offboarding'),
+    enabled: withEos,
+  });
+  const eosRows = withEos ? (eos.data?.items ?? []) : [];
   const q = useQuery({
     queryKey: ['hr-requests', view, type, state, JSON.stringify(drill)],
     queryFn: () => get<Paged<HrRequestRow>>(`/hr/requests?${params}`),
@@ -121,7 +133,7 @@ export function RequestsListPage({ view: routeView }: { view: View }) {
           <QueryError error={q.error} onRetry={() => q.refetch()} />
         ) : q.isLoading ? (
           <Spinner />
-        ) : !q.data?.items.length ? (
+        ) : !q.data?.items.length && !eosRows.length ? (
           <EmptyState title={t('requests.empty')} />
         ) : (
           <Table
@@ -134,7 +146,24 @@ export function RequestsListPage({ view: routeView }: { view: View }) {
               t('common.status'),
             ]}
           >
-            {q.data.items.map((r) => (
+            {eosRows.map((o) => (
+              <tr key={o._id}>
+                <Td className="tabular text-xs">
+                  <Link to="/me/offboarding" className="text-brand-800 hover:underline">
+                    {o.number}
+                  </Link>
+                </Td>
+                <Td className="font-medium">{o.reasonLabel}</Td>
+                <Td className="tabular text-xs">{formatDate(o.resignation?.submittedAt ?? o.createdAt)}</Td>
+                <Td className="tabular text-xs">
+                  <span className="text-slate-500">{t('profile.resignationDates')}</span> {formatDate(o.lastWorkingDay)}
+                </Td>
+                <Td>
+                  <Badge tone={offboardingTone[o.state] ?? 'slate'}>{t(`offboarding.states.${o.state}`)}</Badge>
+                </Td>
+              </tr>
+            ))}
+            {(q.data?.items ?? []).map((r) => (
               <tr key={r._id}>
                 <Td className="tabular text-xs">
                   <Link to={`/me/requests/${r._id}`} className="text-brand-800 hover:underline">

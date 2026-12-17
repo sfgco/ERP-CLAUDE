@@ -6,8 +6,11 @@ import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Card, EmptyState, PageHeader, QueryError, Spinner, Table, Td, cx } from '@/shared/ui';
 import { riyals, type PayslipRow } from '../hr/_h3a';
 
-/** «قسيمة الراتب» for the employee [HR §3.6.9]: own payslips once paid, phone-first; the document prints as RTL HTML. */
-export function PayslipsPage() {
+/**
+ * «قسيمة الراتب» for the employee [HR §3.6.9]: own payslips once paid, phone-first; the document prints as RTL HTML.
+ * `embedded` sits it in «المالية» under the financial details (DECISIONS §40 Q16).
+ */
+export function PayslipsPage({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
   const q = useQuery({ queryKey: ['payslips', 'me'], queryFn: () => get<{ items: PayslipRow[] }>('/hr/payslips/me') });
@@ -17,7 +20,11 @@ export function PayslipsPage() {
   const items = q.data.items;
   return (
     <>
-      <PageHeader title={t('payslips.title')} subtitle={t('payslips.hint')} />
+      {embedded ? (
+        <h2 className="mb-3 mt-6 text-base font-semibold text-slate-900">{t('payslips.title')}</h2>
+      ) : (
+        <PageHeader title={t('payslips.title')} subtitle={t('payslips.hint')} />
+      )}
       {!items.length ? (
         <EmptyState title={t('payslips.empty')} hint={t('payslips.emptyHint')} />
       ) : (

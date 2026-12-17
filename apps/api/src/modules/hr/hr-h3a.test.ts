@@ -379,7 +379,9 @@ describe('H3a §3.7 — goals linked to KPIs, appraisal cycles, scoring, approva
     expect(goal.status).toBe(201);
     expect(goal.body.kpiNameAr).toBe('نسبة الحضور');
     expect(await Notification.countDocuments({ userId: a.userId, type: 'goal.assigned' })).toBe(1);
-    expect((await api(a.token).post(`/hr/performance/goals/${goal.body._id}/progress`, { percent: 50, note: 'نصف الطريق' })).body.percent).toBe(50);
+    // DECISIONS §40 Q15: the direct manager records the progress; the goal's own employee no longer does.
+    expect((await api(a.token).post(`/hr/performance/goals/${goal.body._id}/progress`, { percent: 50, note: 'نصف الطريق' })).status).toBe(403);
+    expect((await api(mgr.token).post(`/hr/performance/goals/${goal.body._id}/progress`, { percent: 50, note: 'نصف الطريق' })).body.percent).toBe(50);
     expect((await api(b.token).post(`/hr/performance/goals/${goal.body._id}/progress`, { percent: 90 })).status).toBe(404);
     const me = await api(a.token).get('/hr/performance/me');
     expect(me.body.goals).toHaveLength(1);

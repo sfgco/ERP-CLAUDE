@@ -162,6 +162,17 @@ export async function getCustody(req: AuthedRequest, id: string) {
   };
 }
 
+/**
+ * The custodies one employee holds, for «العهدة» in their own profile [FIN §3; DECISIONS §29 Q13, §40 Q14]: read-only,
+ * open ones first. The caller passes the employee's own file (HR's `GET /hr/me/custody`); the holder's name and the
+ * request behind the custody stay inside Finance.
+ */
+export async function custodiesHeldBy(employeeId: unknown) {
+  if (!employeeId) return [];
+  const rows = await FinCustody.find({ holderEmployeeId: employeeId }).sort({ state: 1, openedAt: -1 }).limit(100).lean();
+  return (await shape(rows as unknown as Custody[])).map(({ holderName: _holder, requestId: _request, ...c }) => c);
+}
+
 /** The open custodies a department may settle an invoice from — for «تُسدَّد من العهدة» on the request form. */
 export async function openCustodies(req: AuthedRequest, departmentId: string) {
   const r = await finReach(req);
