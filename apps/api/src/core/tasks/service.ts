@@ -399,6 +399,39 @@ export async function reviewTask(
   return updated;
 }
 
+/**
+ * A page of tasks in the order of the home cards «مهامي» and «المهام المسندة» [DECISIONS §40 Q1, Q2]: the dated tasks
+ * first, the earliest due first (so the late ones lead), then the tasks without a due date, newest first. MongoDB sorts a
+ * missing date before every date, so the two parts are read one after the other and the page is cut across them.
+ */
+export async function listByUrgency(
+  filter: FilterQuery<TaskDoc>,
+  page: number,
+  limit: number,
+): Promise<[TaskDoc[], number]> {
+  // A due-date condition already leaves the undated tasks out.
+  const dated: FilterQuery<TaskDoc> = filter.dueAt ? filter : { ...filter, dueAt: { $ne: null } };
+  const undated: FilterQuery<TaskDoc> | null = filter.dueAt ? null : { ...filter, dueAt: null };
+  const skip = (page - 1) * limit;
+  const [datedCount, undatedCount] = await Promise.all([
+    Task.countDocuments(dated),
+    undated ? Task.countDocuments(undated) : 0,
+  ]);
+  const first =
+    skip < datedCount
+      ? await Task.find(dated).sort({ dueAt: 1, createdAt: -1 }).skip(skip).limit(limit).lean<TaskDoc[]>()
+      : [];
+  const rest =
+    undated && first.length < limit
+      ? await Task.find(undated)
+          .sort({ createdAt: -1 })
+          .skip(Math.max(0, skip - datedCount))
+          .limit(limit - first.length)
+          .lean<TaskDoc[]>()
+      : [];
+  return [[...first, ...rest], datedCount + undatedCount];
+}
+
 /** Open / late counts per assignee inside the caller's scope (workload view, EP §16). */
 export async function workload(req: AuthedRequest, departmentId?: string, now = new Date()) {
   const scope = await scopeFilter(req.authz!, String(req.auth.user._id), TASK_SCOPE_FIELDS);
