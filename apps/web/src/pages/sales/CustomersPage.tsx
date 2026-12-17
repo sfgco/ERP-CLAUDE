@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { CUSTOMER_CLASSIFICATIONS, CUSTOMER_SOURCES, CUSTOMER_STATUSES } from '@eayni/shared';
+import {
+  CUSTOMER_CLASSIFICATIONS,
+  CUSTOMER_SOURCES,
+  CUSTOMER_STATUSES,
+  OPPORTUNITY_STAGES,
+} from '@eayni/shared';
 import { del, patch, post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
@@ -39,12 +44,25 @@ export function CustomersPage() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const manager = (user?.permissions.find((p) => p.resource === 'crm.customers')?.scope ?? 'own') !== 'own';
+  // The opportunities filter reads the opportunities the caller may see; the server refuses it to anyone else.
+  const seesOpportunities = !!user?.permissions.some(
+    (p) => p.resource === 'sales.opportunities' && p.actions.includes('view'),
+  );
   const get = (k: string) => params.get(k) ?? '';
   const setParam = (key: string, value: string | boolean) => {
     const next = new URLSearchParams(params);
     if (value === '' || value === false) next.delete(key);
     else next.set(key, String(value));
     next.delete('page');
+    setParams(next, { replace: true });
+  };
+  // «الفرص البيعية»: one control for «له فرصة مفتوحة» and for the opportunity's stage [SAL §4.2].
+  const opportunityFilter = get('hasOpenOpportunity') === 'true' ? 'open' : get('opportunityStage');
+  const setOpportunityFilter = (value: string) => {
+    const next = new URLSearchParams(params);
+    for (const k of ['hasOpenOpportunity', 'opportunityStage', 'page']) next.delete(k);
+    if (value === 'open') next.set('hasOpenOpportunity', 'true');
+    else if (value) next.set('opportunityStage', value);
     setParams(next, { replace: true });
   };
   const [q, setQ] = useState(get('q'));
@@ -64,6 +82,8 @@ export function CustomersPage() {
     ownerUserId: get('view') === 'mine' ? user?.id : get('ownerUserId') || undefined,
     followUpDue: get('followUpDue') === 'true',
     referredFromCs: get('referredFromCs') === 'true',
+    hasOpenOpportunity: get('hasOpenOpportunity') === 'true',
+    opportunityStage: get('opportunityStage') || undefined,
     sort: get('sort') || 'recent',
     page,
     limit: 50,
@@ -122,6 +142,29 @@ export function CustomersPage() {
             </option>
           ))}
         </Select>
+        {seesOpportunities && (
+          <Select
+            value={opportunityFilter}
+            onChange={(e) => setOpportunityFilter(e.target.value)}
+            aria-label={t('sales.customers.opportunityFilter')}
+          >
+            <option value="">{t('sales.customers.allOpportunities')}</option>
+            <option value="open">{t('sales.customers.hasOpenOpportunity')}</option>
+            {OPPORTUNITY_STAGES.map((s) => (
+              <option key={s} value={s}>
+                {t('sales.customers.opportunityInStage', { stage: t(`sales.stages.${s}`) })}
+              </option>
+            ))}
+          </Select>
+        )}
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={get('referredFromCs') === 'true'}
+            onChange={(e) => setParam('referredFromCs', e.target.checked)}
+          />{' '}
+          {t('sales.customers.referredFromCs')}
+        </label>
         <Select
           value={get('source')}
           onChange={(e) => setParam('source', e.target.value)}
@@ -179,14 +222,6 @@ export function CustomersPage() {
             onChange={(e) => setParam('followUpDue', e.target.checked)}
           />{' '}
           {t('sales.customers.followUpDueOnly')}
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={get('referredFromCs') === 'true'}
-            onChange={(e) => setParam('referredFromCs', e.target.checked)}
-          />{' '}
-          {t('sales.customers.referredFromCs')}
         </label>
         <Select
           value={get('sort') || 'recent'}

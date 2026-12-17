@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
@@ -20,6 +20,13 @@ export function TasksPage() {
   const [assignOpen, setAssignOpen] = useState(false);
   const tasks = useTasks({ limit: 200, mine });
   const canAssign = can('tasks', 'create');
+  // «المسندة إليّ» and «لوحة مهام القسم» are the section's tabs (DECISIONS §40 Q2, Q21); the board lists every task in
+  // the assigner's scope. A reader with a wider scope and no board (the executive without a team) keeps the switch.
+  const wideReader =
+    !canAssign &&
+    !!user?.permissions.some(
+      (p) => p.resource === 'tasks' && p.actions.includes('view') && p.scope !== 'own',
+    );
 
   return (
     <>
@@ -27,14 +34,11 @@ export function TasksPage() {
         title={t('tasks.title')}
         actions={
           <>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />{' '}
-              {t('tasks.mine')}
-            </label>
-            {canAssign && (
-              <Link to="/tasks/board" className="text-sm text-brand-700 hover:underline">
-                {t('tasks.board')}
-              </Link>
+            {wideReader && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />{' '}
+                {t('tasks.mine')}
+              </label>
             )}
             {canAssign && <Button onClick={() => setAssignOpen(true)}>{t('tasks.assign')}</Button>}
           </>

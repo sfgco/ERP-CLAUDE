@@ -167,6 +167,17 @@ export function customerScopeFilter(user: UserDoc, authz: Authz): FilterQuery<un
   return { ownerUserId: user._id };
 }
 
+/**
+ * A condition the caller asked for, added beside what the filter already holds and never in place of it. Writing
+ * `filter.ownerUserId = …` on a filter built from an own scope replaced the scope's key of the same name, so a
+ * representative who put a colleague's id in the address read that colleague's list [SAL §15].
+ */
+export function andAlso(filter: FilterQuery<unknown>, cond: FilterQuery<unknown>): void {
+  filter.$and = [...((filter.$and as FilterQuery<unknown>[] | undefined) ?? []), cond];
+}
+/** The id as it is stored, so the condition also matches inside an aggregation, which casts nothing. */
+export const asId = (v: unknown): unknown => (typeof v === 'string' && Types.ObjectId.isValid(v) ? new Types.ObjectId(v) : v);
+
 export async function permissionOn(
   req: AuthedRequest,
   resource: string,
@@ -310,6 +321,18 @@ export type LeadConvertedHook = (args: {
 const leadConvertedHooks: LeadConvertedHook[] = [];
 export function registerLeadConvertedHook(fn: LeadConvertedHook): void {
   leadConvertedHooks.push(fn);
+}
+/**
+ * «الفرص البيعية» on the customers list [SAL §4.2; DECISIONS §42 Q38]. An opportunity is Sales' record, so Sales
+ * registers the read: the customers of the opportunities the caller may see, or null when he may see none.
+ */
+export type OpportunityCustomersReader = (
+  req: AuthedRequest,
+  q: { open?: boolean; stage?: string },
+) => Promise<unknown[] | null>;
+let opportunityCustomersReader: OpportunityCustomersReader | null = null;
+export function registerOpportunityCustomersReader(fn: OpportunityCustomersReader): void {
+  opportunityCustomersReader = fn;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -509,6 +532,9 @@ export interface ListCustomersQuery {
   tag?: string;
   followUpDue?: boolean;
   referredFromCs?: boolean;
+  /** «الفرص البيعية»: read by `listCustomers` through the read Sales registers, not by `customerListFilter`. */
+  hasOpenOpportunity?: boolean;
+  opportunityStage?: string;
   createdFrom?: string;
   createdTo?: string;
   sort: 'recent' | 'name' | 'followUp' | 'lastContact';
@@ -527,7 +553,7 @@ export function customerListFilter(
   if (q.status) filter.status = q.status;
   if (q.source) filter.source = q.source;
   if (q.classification) filter.classification = q.classification;
-  if (q.ownerUserId) filter.ownerUserId = q.ownerUserId;
+  if (q.ownerUserId) andAlso(filter, { ownerUserId: asId(q.ownerUserId) });
   if (q.tag) filter.tags = q.tag;
   if (q.followUpDue) filter.nextFollowUpAt = { $lt: now };
   if (q.referredFromCs) filter.leadId = { $ne: null };
@@ -535,23 +561,27 @@ export function customerListFilter(
   if (created) filter.createdAt = created;
   if (q.q) {
     const d = digits(q.q);
-    filter.$and = [
-      {
-        $or: [
-          { nameAr: arabicSearchRegex(q.q) },
-          { number: q.q.toUpperCase() },
-          { city: arabicSearchRegex(q.q) },
-          { activity: arabicSearchRegex(q.q) },
-          ...(d && d.length >= 4 ? [{ phoneDigits: new RegExp(d) }] : []),
-        ],
-      },
-    ];
+    andAlso(filter, {
+      $or: [
+        { nameAr: arabicSearchRegex(q.q) },
+        { number: q.q.toUpperCase() },
+        { city: arabicSearchRegex(q.q) },
+        { activity: arabicSearchRegex(q.q) },
+        ...(d && d.length >= 4 ? [{ phoneDigits: new RegExp(d) }] : []),
+      ],
+    });
   }
   return filter;
 }
 
 export async function listCustomers(req: AuthedRequest, q: ListCustomersQuery) {
   const filter = customerListFilter(req.auth.user, req.authz!, q);
+  // Beside the caller's scope and his other filters, never in place of them.
+  if (q.hasOpenOpportunity || q.opportunityStage) {
+    const ids = await opportunityCustomersReader?.(req, { open: q.hasOpenOpportunity, stage: q.opportunityStage });
+    if (!ids) throw forbidden('التصفية بالفرص البيعية متاحة لمن يطّلع على الفرص البيعية');
+    andAlso(filter, { _id: { $in: ids } });
+  }
   const sort: Record<string, 1 | -1> =
     q.sort === 'name'
       ? { nameAr: 1 }
@@ -1149,7 +1179,7 @@ export async function listLeads(req: AuthedRequest, q: ListLeadsQuery) {
   };
   if (q.state) filter.state = q.state;
   if (q.open) filter.state = { $in: OPEN_LEAD_STATES };
-  if (q.assigneeUserId) filter.assigneeUserId = q.assigneeUserId;
+  if (q.assigneeUserId) andAlso(filter, { assigneeUserId: asId(q.assigneeUserId) });
   if (q.targetDepartment) filter.targetDepartment = q.targetDepartment;
   if (q.overdue) {
     const hours = await getSetting('crm.leadRegistrationHours');

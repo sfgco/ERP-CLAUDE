@@ -262,7 +262,7 @@ export function AttendancePage() {
               </Table>
             )}
             <p className="mt-2 text-xs text-slate-500">
-              <Link to="/me/requests" className="text-brand-700 hover:underline">
+              <Link to="/me/profile/requests" className="text-brand-700 hover:underline">
                 {t('attendance.myRequestsLink')}
               </Link>
               {policy.data && ` · ${t('attendance.correctionDeadline', { days: policy.data.correction.deadlineDays })}`}
