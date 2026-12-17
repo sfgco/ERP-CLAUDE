@@ -1027,7 +1027,7 @@ Every rule below is enforced in the API; the screen only hides what the API refu
 
 ## 8. Slices, their order, and who owns each
 
-**Timing.** The owner approved the start of the first slice, OR5, on 2026-12-17; it is not merged before the owner's approval. No later slice starts before the owner says so. EP1 is on `main` since the sync of 2026-12-17 (the menu config `shared/layout/portalNav.ts`, DECISIONS §40): the menu change is written against that config and waits for the portal no longer. The other slices do not wait for the portal, except CAL-ops, which waits for EP7.
+**Timing.** The owner approved the start of the first slice, OR5, on 2026-12-17, walked it through the API and approved its merge the same day. **From then on (the owner's advance approval, DECISIONS §44 «The slices as they are built»):** each of Operations' slices whose conditions are on `main` is built and merged in the order of this section, one at a time, each merged before the next starts; a slice that waits for another department's slice, for the owner or for the reviewer is skipped until what it waits for is on `main`. EP1 is on `main` since the sync of 2026-12-17 (the menu config `shared/layout/portalNav.ts`, DECISIONS §40): the menu change is written against that config and waits for the portal no longer. The other slices do not wait for the portal, except CAL-ops, which waits for EP7.
 
 **Who builds where** (`docs/WORKTREES.md` rule 3: a department branch changes only its own folders). Operations' slices are branches in `erp-1-ops`. A part that sits in another department's module is built in that department's worktree, on its own branch. The branch names are proposals.
 
