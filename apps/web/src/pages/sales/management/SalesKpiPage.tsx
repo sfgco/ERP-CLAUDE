@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { SALES_SERVICE_TYPES } from '@eayni/shared';
@@ -8,7 +9,6 @@ import {
   Badge,
   Card,
   EmptyState,
-  Input,
   PageHeader,
   QueryError,
   Select,
@@ -18,12 +18,14 @@ import {
 } from '@/shared/ui';
 import { sar } from '../../hr/_data';
 import { useSalesTeam } from '../_data';
-import { currentPeriod, days, formatKpi, kpiTone, pct, tons, useSalesKpi, type BoardCard } from './_data';
+import { days, formatKpi, kpiTone, pct, tons, useSalesKpi, type BoardCard } from './_data';
 import { Progress } from './SalesDashboardPage';
+import { SalesPeriodControl, TargetMonthsMark, periodQuery, useSalesPeriod } from './period';
 
 /**
  * لوحة متابعة مؤشرات الأداء [SAL §11, §11.2]: the five KPIs with target, status and pace, the §11.2 board, and the
- * average price per ton against the weekly market average per material. Filters: employee, service, period.
+ * average price per ton against the weekly market average per material. Filters: employee, service, and the period —
+ * a month, a quarter, a year or a range of months, the same choice as the dashboard's [DECISIONS §42 Q5, Q6].
  */
 export function SalesKpiPage() {
   const { t } = useTranslation();
@@ -37,14 +39,14 @@ export function SalesKpiPage() {
     else next.delete(k);
     setParams(next, { replace: true });
   };
-  const period = get('period') || currentPeriod();
+  const { value: period, set: setPeriod } = useSalesPeriod();
   const managerView = !!user?.permissions.some(
     (p) =>
       p.resource === 'sales.kpi' && p.actions.includes('view') && p.scope !== 'own' && p.scope !== 'team',
   );
   const team = useSalesTeam(managerView);
   const q = useSalesKpi({
-    period,
+    ...periodQuery(period),
     userId: get('userId') || undefined,
     serviceType: get('serviceType') || undefined,
   });
@@ -53,16 +55,8 @@ export function SalesKpiPage() {
   return (
     <>
       <PageHeader title={t('sales.kpi.title')} subtitle={t('sales.kpi.subtitle')} />
-      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <label className="space-y-1 text-sm text-slate-600">
-          <span>{t('sales.kpi.period')}</span>
-          <Input
-            type="month"
-            dir="ltr"
-            value={period}
-            onChange={(e) => e.target.value && set('period', e.target.value)}
-          />
-        </label>
+      <div className="mb-4 flex flex-wrap items-end gap-2">
+        <SalesPeriodControl value={period} onChange={setPeriod} />
         {managerView && (
           <label className="space-y-1 text-sm text-slate-600">
             <span>{t('sales.kpi.employee')}</span>
@@ -130,7 +124,16 @@ export function SalesKpiPage() {
 
           <Card title={t('sales.kpi.board')}>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <Cell label={t('sales.dashboard.monthlyTarget')} c={b.monthlyTarget} f={(v) => sar(v)} />
+              <Cell
+                label={t(
+                  d.window.months > 1 ? 'sales.dashboard.periodTarget' : 'sales.dashboard.monthlyTarget',
+                )}
+                c={b.monthlyTarget}
+                f={(v) => sar(v)}
+                mark={
+                  <TargetMonthsMark entered={b.monthlyTarget.monthsEntered} months={b.monthlyTarget.months} />
+                }
+              />
               <Cell label={t('sales.kpi.achievedSales')} c={b.achieved} f={(v) => sar(v)} />
               <div className="rounded-lg bg-slate-50 p-3">
                 <div className="text-xs text-slate-600">{t('sales.dashboard.achievementPct')}</div>
@@ -152,6 +155,7 @@ export function SalesKpiPage() {
               {b.revenue && <Cell label={t('sales.dashboard.revenue')} c={b.revenue} f={(v) => sar(v)} />}
               <Cell
                 label={t('sales.kpi.unpaid')}
+                caption={b.unpaidInvoices.basis === 'open' ? t('sales.dashboard.basisOpen') : undefined}
                 c={b.unpaidInvoices}
                 extra={
                   b.unpaidInvoices.amountHalalas != null ? sar(b.unpaidInvoices.amountHalalas) : undefined
@@ -260,21 +264,28 @@ function LinkOr({ c, className }: { c: BoardCard; className?: string }) {
 
 function Cell({
   label,
+  caption,
   c,
   f,
   extra,
+  mark,
 }: {
   label: string;
+  /** What the figure covers, when it is not the period on screen. */
+  caption?: string;
   c: BoardCard;
   f?: (v: number) => string;
   extra?: string;
+  mark?: ReactNode;
 }) {
   const v = c.value === null ? '—' : f ? f(c.value) : c.value.toLocaleString('ar-SA-u-nu-latn');
   const inner = (
     <>
+      {caption && <div className="mb-0.5 text-[11px] font-medium text-slate-500">{caption}</div>}
       <div className="text-xs text-slate-600">{label}</div>
       <div className="mt-1 text-lg font-semibold tabular">{v}</div>
       {extra && <div className="text-xs text-slate-500 tabular">{extra}</div>}
+      {mark}
     </>
   );
   return c.link ? (

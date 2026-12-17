@@ -1,20 +1,10 @@
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { usePrefs } from '@/lib/preferences';
-import {
-  Alert,
-  Badge,
-  Card,
-  EmptyState,
-  Input,
-  PageHeader,
-  QueryError,
-  Spinner,
-  Table,
-  Td,
-} from '@/shared/ui';
+import { Alert, Badge, Card, EmptyState, PageHeader, QueryError, Spinner, Table, Td } from '@/shared/ui';
 import { sar } from '../../hr/_data';
-import { currentPeriod, useSalesAchieved, type AchievedDocument } from './_data';
+import { useSalesAchieved, type AchievedDocument } from './_data';
+import { SalesPeriodControl, periodQuery, useSalesPeriod } from './period';
 
 const KIND_TONE: Record<AchievedDocument['kind'], 'slate' | 'red' | 'amber'> = {
   invoice: 'slate',
@@ -24,25 +14,27 @@ const KIND_TONE: Record<AchievedDocument['kind'], 'slate' | 'red' | 'amber'> = {
 
 /**
  * مستندات المبيعات المحققة [SAL §13 «الضغط على أي مؤشر لعرض التفاصيل»; DECISIONS §30 Q4, §42]: the invoices, credit notes
- * and debit notes one «المحقق» figure is made of — for a month, an employee and a service — with the net before VAT, which
- * is the figure itself. Read-only, from Finance; a representative sees his own documents only (the server decides).
+ * and debit notes one «المحقق» figure is made of — for a period, an employee and a service — with the net before VAT, which
+ * is the figure itself. Read-only, from Finance; a representative sees his own documents only (the server decides). The
+ * row «غير محدد» of «تقرير أداء القسم» opens it for the documents that carry no service type.
  */
 export function SalesAchievedPage() {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
-  const [params, setParams] = useSearchParams();
-  const period = params.get('period') || currentPeriod();
+  const [params] = useSearchParams();
+  const { value: period, set: setPeriod } = useSalesPeriod();
   const serviceType = params.get('serviceType') || undefined;
-  const q = useSalesAchieved({ period, userId: params.get('userId') || undefined, serviceType });
+  const noService = !serviceType && params.get('noService') === '1' ? '1' : undefined;
+  const q = useSalesAchieved({
+    ...periodQuery(period),
+    userId: params.get('userId') || undefined,
+    serviceType,
+    noService,
+  });
   const d = q.data;
-  const setPeriod = (v: string) => {
-    const next = new URLSearchParams(params);
-    next.set('period', v);
-    setParams(next, { replace: true });
-  };
   const scope = [
     d ? (d.userName ?? t('sales.kpi.wholeDepartment')) : null,
-    serviceType ? t(`sales.services.${serviceType}`) : null,
+    serviceType ? t(`sales.services.${serviceType}`) : noService ? t('sales.performance.unspecified') : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -51,18 +43,7 @@ export function SalesAchievedPage() {
       <PageHeader
         title={t('sales.achieved.title')}
         subtitle={scope ? `${t('sales.achieved.subtitle')} — ${scope}` : t('sales.achieved.subtitle')}
-        actions={
-          <label className="flex items-center gap-2 text-sm text-slate-600">
-            {t('sales.kpi.period')}
-            <Input
-              type="month"
-              dir="ltr"
-              className="w-40"
-              value={period}
-              onChange={(e) => e.target.value && setPeriod(e.target.value)}
-            />
-          </label>
-        }
+        actions={<SalesPeriodControl value={period} onChange={setPeriod} />}
       />
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />

@@ -1,6 +1,8 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
 import {
   SALES_LIBRARY_CATEGORIES,
+  SALES_PERFORMANCE_NOTE_KINDS,
+  SALES_PERFORMANCE_ROW_KEYS,
   SALES_TARGET_DIMENSIONS,
   SALES_TARGET_METRICS,
   SALES_TARGET_SCOPES,
@@ -60,3 +62,34 @@ const libraryDocSchema = new Schema(
 );
 export type SalesLibraryDocDoc = InferSchemaType<typeof libraryDocSchema>;
 export const SalesLibraryDoc = model('SalesLibraryDoc', libraryDocSchema);
+
+/**
+ * What the Sales manager types on «تقرير أداء القسم» [SAL §12, §13; DECISIONS §42 Q9, Q12]: «ملاحظات» and a reference beside
+ * «موقع الشاهد», per row and per period. APPEND-ONLY (golden rule 3): each save is a new version with its author and time,
+ * so the wording the executive read is never rewritten; an empty text withdraws the wording and keeps what was before it.
+ * The service only inserts — there is no update and no delete. A period is its first and last month, so a quarter and the
+ * same three months asked as a range are one period.
+ */
+const reportNoteSchema = new Schema(
+  {
+    report: { type: String, enum: ['performance'], default: 'performance' },
+    firstMonth: { type: String, required: true },
+    lastMonth: { type: String, required: true },
+    rowKey: { type: String, enum: SALES_PERFORMANCE_ROW_KEYS, required: true },
+    kind: { type: String, enum: SALES_PERFORMANCE_NOTE_KINDS, required: true },
+    text: { type: String, default: '' },
+    version: { type: Number, required: true },
+    departmentId: { type: Schema.Types.ObjectId, ref: 'Department', required: true },
+    byUserId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    byName: { type: String },
+    at: { type: Date, default: () => new Date() },
+  },
+  { versionKey: false },
+);
+// The unique version makes a concurrent second save fail (409) instead of forking the history.
+reportNoteSchema.index(
+  { report: 1, firstMonth: 1, lastMonth: 1, rowKey: 1, kind: 1, version: 1 },
+  { unique: true },
+);
+export type SalesReportNoteDoc = InferSchemaType<typeof reportNoteSchema>;
+export const SalesReportNote = model('SalesReportNote', reportNoteSchema);

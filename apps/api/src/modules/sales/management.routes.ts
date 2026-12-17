@@ -3,8 +3,11 @@ import type { z } from 'zod';
 import {
   createLibraryDocSchema,
   listSalesTargetsQuerySchema,
+  salesAchievedQuerySchema,
   salesDashboardQuerySchema,
   salesKpiQuerySchema,
+  salesPerformanceQuerySchema,
+  saveSalesPerformanceNoteSchema,
   setSalesTargetSchema,
   withdrawSalesTargetSchema,
 } from '@eayni/shared';
@@ -14,6 +17,7 @@ import type { AuthedRequest } from '../../core/http/context';
 import { requireAuth } from '../../core/auth/middleware';
 import { authorize } from '../../core/rbac/authorize';
 import * as svc from './management.service';
+import { performanceReport, savePerformanceNote } from './performance.service';
 
 /**
  * Sales management and follow-up [SAL §17 المرحلة الرابعة]: targets (§11.1), KPIs (§11, §11.2), dashboard (§13),
@@ -65,9 +69,9 @@ salesManagementRouter.get(
   '/achieved',
   requireAuth(),
   authorize('sales.kpi', 'view'),
-  validate(salesKpiQuerySchema, 'query'),
+  validate(salesAchievedQuerySchema, 'query'),
   asyncHandler(async (req: AuthedRequest, res) => {
-    res.json(await svc.achievedDocuments(req, req.query as z.infer<typeof salesKpiQuerySchema>));
+    res.json(await svc.achievedDocuments(req, req.query as z.infer<typeof salesAchievedQuerySchema>));
   }),
 );
 
@@ -78,6 +82,30 @@ salesManagementRouter.get(
   validate(salesDashboardQuerySchema, 'query'),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json(await svc.salesDashboard(req, req.query as z.infer<typeof salesDashboardQuerySchema>));
+  }),
+);
+
+// «تقرير أداء القسم» [SAL §12, §13; DECISIONS §42 Q5–Q12]: read by the Sales manager and the executive; its Excel and its
+// printable page are the export resource `sales.report.performance`.
+salesManagementRouter.get(
+  '/performance',
+  requireAuth(),
+  authorize('sales.reports', 'view'),
+  validate(salesPerformanceQuerySchema, 'query'),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await performanceReport(req, req.query as z.infer<typeof salesPerformanceQuerySchema>));
+  }),
+);
+// «ملاحظات» and the typed «موقع الشاهد»: the Sales manager adds a version; nothing edits or deletes one.
+salesManagementRouter.post(
+  '/performance/notes',
+  requireAuth(),
+  authorize('sales.report_notes', 'create'),
+  validate(saveSalesPerformanceNoteSchema),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res
+      .status(201)
+      .json(await savePerformanceNote(req, req.body as z.infer<typeof saveSalesPerformanceNoteSchema>));
   }),
 );
 
