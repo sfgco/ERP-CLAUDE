@@ -212,7 +212,7 @@ Status legend: ✅ built · 🔜 planned slice · ⏸ waits for an owner answer 
 | 13 | واجهة التواصل الداخلي بين الأقسام | `/discussions`, `/discussions/:id`, the panel on the customer file and the request | `sales-s4.test.ts` discussions | ✅ S4 |
 | 14 | لوحة تحكم مدير المبيعات | `/sales/dashboard` | `sales-s4.test.ts` dashboard | ✅ S4 |
 | 15 | لوحة مؤشرات الأداء (KPIs) | `/sales/kpi`, `/sales/targets` | `sales-s4.test.ts` KPIs, targets; `core/kpi/service.test.ts` | ✅ S4 |
-| 16 | نظام التقارير والتصدير | `/sales/reports` (13 reports, five groups) | `sales-s5.test.ts` | ✅ S5 |
+| 16 | نظام التقارير والتصدير | `/sales/reports` (14 reports, five groups; «تقرير أداء القسم» added by R2 — DECISIONS §42) | `sales-s5.test.ts`, `sales-r2.test.ts` | ✅ S5 |
 | 17 | نظام الإشعارات | the sixteen §14 types in the notification center | `sal14-notifications.test.ts` + each flow's test | ✅ S1–S5 |
 | 18 | نظام الصلاحيات | `sales_rep` / `sales_manager` / executive, field rules, `/admin/roles` | `rbac-sales.test.ts`, every test's forbidden cases | ✅ S1 |
 | 19 | الربط مع الأقسام الأخرى داخل ERP | `/incoming` queues for المشتريات / المالية / التشغيل, CS referral, Marketing notice, discussions, outbox events | `sales-s2.test.ts`, `crm.test.ts`, `sales-s4.test.ts` | ✅ S2–S4 (thin stages until those modules — phase 4) |
