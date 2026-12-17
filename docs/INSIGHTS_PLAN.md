@@ -9,7 +9,12 @@ Written 2026-12-17 on `infra-insights-plan`, in the temporary platform worktree 
 
 The app's admin panel was not opened, and no code or data was copied from it. The owner's description in §0 is the only source for the features.
 
-**Status: plan only, waiting for the owner's answers (§7).** Nothing is built on this branch: no product code, setting, sample data or merge. The first slice (the search) starts after `hr-ep1` has merged into `main`, because EP1 rewrites `AppShell.tsx`, and the search box lives in its header (§9).
+**Status: approved by the owner on 2026-12-17: DECISIONS §45, with the rulings in §7.** Nothing is built on this branch: no product code, setting, sample data or merge. The first slice (the search) starts once `hr-ep1` has merged into `main`, because EP1 rewrites `AppShell.tsx` and the search box lives in its header (§9). EP1 is on `main` since `5371d53`.
+
+**The owner's rulings of 2026-12-17, in short:**
+- Q1–Q9: (a), with the Google key of Q5 created by IT, not by the team (§9 "Actions on the owner or IT").
+- The weekly summary is written by fixed rules from the same figures, with no AI, and nothing leaves the system (Q11 (d)). It sits behind an interface so an AI provider can be added later without rebuilding; no provider code is written now (Q10). Q12 and Q13 wait with the AI. Q14 is (a).
+- Q15–Q30: the recommendations.
 
 Conventions: labels in «…» are the owner's or the spec's words and go into the `ar` locale unchanged. Each piece is marked against the code on `main`:
 - **exists**: built, and reused as it is;
@@ -34,7 +39,7 @@ Eight rules run through the whole plan:
 5. **History stays append-only.** No event log, stage log or audit row is changed. A backfill reads the logs and never writes to them.
 6. **No tracking of people.** A location is taken only at attendance check-in and check-out [HR §3.4] and when a visit is started or finished [OPS §7], as today. The map shows where the work is, never where a person is or was (§3.4).
 7. **Phones first** [golden rule 9]. Every new screen is designed at 375 px, inside EP1's bottom bar.
-8. **What leaves the system is the owner's decision.** The Google map receives the coordinates on the screen. The AI provider receives nothing until the owner chooses it, what it may see, and its cost limit (§3.6).
+8. **What leaves the system is the owner's decision.** The Google map receives the coordinates on the screen. The weekly summary is written inside the system by fixed rules, and nothing is sent to any AI provider (Q11 (d), §3.6). Adding one later is a new decision of the owner.
 
 ## 0. The owner's request (source, verbatim)
 
@@ -60,7 +65,8 @@ Eight rules run through the whole plan:
 - **«خريطة الأوقات»** counts when each item **arrived**: a request at Operations, a conversation at Customer Service (Q23).
 - **«خريطة العمليات اليوم»**: in this code, deliveries and pickups of containers are visits of type `deliver`, `receive` or `collect` (`ops/model.ts:105`; finishing a `deliver` visit delivers its reserved containers, `visits.service.ts:553`). So the map is today's visits, coloured by type and state.
 - **«الطلبات الواقفة»**: a record in a state that is not final, whose state has not changed for X business days (Fri–Sat and the `holidays` collection skipped). An edit that leaves the state as it was does not reset the clock. This is a different measure from «متأخر», which is measured against a due date or a target time (§5 C5).
-- **«المدير والإدارة التنفيذية»**: the department manager reads their own department's summary. The `executive` role reads every department's, except Legal's (DECISIONS §33 answer d). The system admin configures the provider but reads no summary (Q14).
+- **«المدير والإدارة التنفيذية»**: the department manager reads their own department's summary. The `executive` role reads every department's, except Legal's (DECISIONS §33 answer d). The system admin reads no summary (Q14).
+- **«بالذكاء الاصطناعي»**: ruled out for now (Q11 (d)). The summary is written by fixed rules from the same figures, behind an interface that an AI writer can implement later (§3.6).
 
 ## 2. Today's map — what exists, by feature
 
@@ -71,7 +77,7 @@ Eight rules run through the whole plan:
 | 3 Time heatmap | `OpsJob.referredAt`, required and indexed (`ops/model.ts:18`; meaning per source in `sales/opsPort.ts:67`, `sustainability/opsPort.ts:48`, `cs/opsPort.ts:39`). `CsConversation.receivedAt`, required and indexed (`cs/model.ts:39`). | No per-hour or per-weekday report anywhere. No `$hour`, `$dayOfWeek` or `$dateToParts` in the code; the only Mongo date expressions are Finance's two `$dateToString`, both with `timezone: 'Asia/Riyadh'` (`finance/reports.ts:151,173`). |
 | 4 Today's operations map | `OpsVisit` with `type`, `state`, `scheduledStart` (indexed with `state`), `assigneeUserIds` and `site` {region, city, address, locationUrl, lat, lng} (`ops/model.ts:97-147`). `mapsLink()` builds a Google Maps search link (`pages/ops/_data.ts:80`). «مهامي اليوم» `myDay()` (`visits.service.ts:185`). DECISIONS §36 chose Google Maps Platform behind an adapter. | No map rendering, maps adapter, maps setting or key. Sources send no coordinates: Sales and CS send `locationUrl: ''`, and Sustainability sends a typed URL. Coordinates exist only when Operations typed them or pressed «استخدام موقعي» (`jobs.service.ts:272`). The visit copies the job's site once at creation (`visits.service.ts:305`). |
 | 5 Stuck requests | The workflow engine sets `stateEnteredAt` on every move and writes an append-only `StageLog` (`core/workflow/engine.ts:127-140`, `model.ts:21`). Business-day helpers `addBusinessDays` and `businessDaysBetween` (`core/dates/businessDays.ts:41,52`). Owner values stored as `null`, with the "empty never alerts" pattern (`bd/alerts.ts:58`, `ops/visits.service.ts:637`, `finance/cases.service.ts:490`). Governance reads other modules through their `reads.ts` (`governance/ports.ts`), and its hub hides Legal and personal columns (`hub.service.ts:16-38`). | No "no state change for X days" measure anywhere. `stateEnteredAt` is missing on opportunities, quotes, leads, Ops visits, Finance statements and invoices, Marketing projects, partnerships, Legal requests, Governance tasks and notes (§3.5 table). There are no `reads.ts` files for Sales, CRM, Legal or Governance. |
-| 6 Weekly AI summary | Adapter seams with a disabled default: the mailbox (`core/email/service.ts`), CS channels (`cs/channels.ts`), Marketing social (`marketing/adapters.ts`) and PDF (`core/templates/pdf.ts`). A daily job cadence at 06:00 Riyadh (`core/jobs/registry.ts`; `serverless.yml` cron 03:00 UTC). | Everything: the port, the facts pack, the job, the store, the page, and the owner's decisions (Q10–Q14). |
+| 6 Weekly summary (fixed rules now, AI later) | Adapter seams with a disabled default: the mailbox (`core/email/service.ts`), CS channels (`cs/channels.ts`), Marketing social (`marketing/adapters.ts`) and PDF (`core/templates/pdf.ts`). A daily job cadence at 06:00 Riyadh (`core/jobs/registry.ts`; `serverless.yml` cron 03:00 UTC). | Everything: the writer interface, the fixed-rules writer, the facts pack, the job, the store, the page and the notification. |
 
 ## 3. Feature by feature
 
@@ -141,10 +147,16 @@ Each feature lists: what exists and what is new; where it is built; permissions;
 
 **Which cards get an arrow.** Only **period cards**: counts of things that happened in the period, sums, averages and rates over it.
 
-Cards that count «الآن» have no past value to compare: open, pending, late, unpaid, containers available, vehicles busy. They get no arrow and a small «لقطة حالية» instead (Q2). Dashboards with no period at all have only such cards: Procurement's dashboard, the HR manager dashboard and Legal's summary. Procurement's KPI page has a period and gets arrows.
+Cards that count «الآن» have no past value to compare: open, pending, late, unpaid, containers available, vehicles busy. They get no arrow and a small «لقطة حالية» instead (Q2 (a)). No daily snapshots are stored. Dashboards with no period at all have only such cards: Procurement's dashboard, the HR manager dashboard and Legal's summary. Procurement's KPI page has a period and gets arrows.
 
 **The rules the owner gave.**
-- **Same length** (Q1).
+- **Same length** (Q1 (a)). The same calendar period before, cut at the same number of days:
+  - 1–17 December against 1–17 November;
+  - a full month against the full month before;
+  - a free range of N days against the N days just before it;
+  - when the previous month is shorter than the elapsed days, all of it.
+
+  The card's tooltip shows both ranges.
 - **Colour from the definition.**
   - Up on a `higher` KPI, or down on a `lower` one: «جيد», green.
   - The reverse: «سيئ», red.
@@ -245,14 +257,14 @@ Slice I5.
 - **Each point** opens a card with: the visit number, the customer or entity label, the planned time, the state, the assignee's name, the container count to deliver or receive, «فتح الزيارة», and «فتح في خرائط Google». The last is a direction link, opened in the phone's own app, with no API cost.
 - **The location of a point** is the visit's planned `site`: coordinates when stored, or read from its `locationUrl` by `coordsFromMapsUrl`.
 - **Visits without coordinates** — most of today's from Sales and CS — are listed under the map as «بدون موقع على الخريطة», with the address text and the existing «استخدام موقعي» / manual entry on the job (Q4).
-- **No geocoding** of addresses unless the owner chooses it (Q4 (b)), because that sends the customers' addresses to Google.
+- **No geocoding** of addresses (Q4 (a)), because it would send the customers' addresses to Google.
 - **Correction:** the job's corrected site is read when the visit's own site has no coordinates. Today the visit copies the job's site only once, when it is created.
 
 **What is never shown** [HR §3.4 note «عدم تتبع مواقعهم خارج عملية التسجيل»; OPS §7]:
 - any attendance location;
 - any "last seen" of a person;
 - any path;
-- the positions captured on a visit's start and finish (`startLocation`, `finishLocation`, `ops/model.ts:121,123`), unless the owner chooses Q3 (b).
+- the positions captured on a visit's start and finish (`startLocation`, `finishLocation`, `ops/model.ts:121,123`) (Q3 (a)).
 
 The response is a dedicated DTO with no person-location field. The page never calls the browser's geolocation API: it only offers the existing button on the job.
 
@@ -267,7 +279,12 @@ The response is a dedicated DTO with no person-location field. The page never ca
 
 **Phones.** The map at 60 % of the screen height with the list below it, or the list first for field staff. «فتح في خرائط Google» on every row. Without network the page shows the last list it loaded; offline support stays open (DECISIONS §36).
 
-**Prerequisite.** A Google Cloud key restricted to the system's domains and to the Maps JavaScript API, created by IT (Q5). Until then the adapter is disabled and the page shows the list and the links: useful, and nothing is sent to Google.
+**Prerequisite — an action on the owner or IT, never on the team** (Q5 (a)). IT creates a browser key in the cooperative's own Google Cloud account:
+- for **staging only**;
+- restricted to the system's staging domain (HTTP referrer) and to the Maps JavaScript API;
+- stored in SSM by IT.
+
+The team creates no key and no Google account. The page works without the key: the adapter stays disabled, and the page shows the list and the «فتح في خرائط Google» links, with nothing sent to Google (§9 "Actions on the owner or IT").
 
 **Tests.**
 - Field staff see only their visits; another department is refused.
@@ -284,7 +301,7 @@ The response is a dedicated DTO with no person-location field. The page never ca
 - `stateEnteredAt` is earlier than now minus X business days, computed once per request with `addBusinessDays` backwards over Fri–Sat and the `holidays` collection;
 - it is not deleted.
 
-**X** is the setting `insights.stale.businessDays`: `null`, `provisional: true`, «مؤقت حتى اعتماد المالك» (Q6). While it is `null` nothing is stuck, nothing is counted, and the card is hidden for everyone. A settings editor sees on the settings page that it is empty (Q28).
+**X** is the setting `insights.stale.businessDays`: `null`, `provisional: true`, «مؤقت حتى اعتماد المالك»: one value for every department (Q6 (a)). While it is `null` nothing is stuck, nothing is counted, and the card is hidden for everyone. A settings editor sees on the settings page that it is empty (Q28).
 
 **Where it is built.**
 - **core** `apps/api/src/core/insights/stale.ts`:
@@ -370,33 +387,53 @@ Read-only: no action can be taken from it. No customer or entity names appear. L
 - Governance sees every department but Legal; the executive and the admin never see Legal.
 - One row for a Sales request at Operations, counted once at Governance.
 
-### 3.6 Weekly AI summary — new, off by default; the owner decides (Q10–Q14)
+### 3.6 Weekly summary — written by fixed rules, no AI (Q10, Q11 (d), Q14 (a))
 
-**What this plan decides.** Only the seam, and that it stays off. It does not choose the provider, the data that leaves, the cost, or the audience. Those are the owner's (§7). No provider is wired, and no network call exists in the code until the owner answers.
+**What the owner decided.** No AI for now. The summary is written inside the system by fixed rules from the same figures the dashboards show, and nothing leaves the system (Q11 (d)). It is written behind an interface, so an AI writer can be added later without rebuilding the job, the store or the page (Q10). **No code for any AI provider is written now.** Q12 (what may leave) and Q13 (a cost ceiling) wait until an AI provider is decided.
 
-**Where it is built** (slice I9, only after the owner answers Q10–Q14):
-- **core** `apps/api/src/core/ai/`:
-  - `SummaryProvider { name; enabled; summarize(facts, opts) }`;
-  - `DisabledSummaryProvider`, the default, as `core/email/service.ts` does for mail;
-  - `setSummaryProvider()`, used only from the bootstrap with the stage's configuration.
+**Where it is built** (slice I9):
+- **core** `apps/api/src/core/insights/summary/`:
+  - the interface `SummaryWriter { name; write(facts) }`, which returns the text in Arabic;
+  - `RuleBasedSummaryWriter`: the only implementation, and the default;
+  - `setSummaryWriter()`, the one place a later writer would be set, from the bootstrap. The job, the store and the page never name a writer.
 - **core** `apps/api/src/core/insights/weeklySummary.ts`:
-  - `buildFacts(department, week)` reads the same functions as the dashboards: KPI values with their comparison (§3.2), the stuck counts (§3.5) and the heatmap's busiest hours (§3.3);
-  - the job `insights.weeklySummary`, daily cadence, acting only on the first business day of the Riyadh week (Sunday) at 06:00;
-  - the append-only collection `WeeklySummary`: department, week, the **exact facts sent**, the text received, provider, model, size, cost, time.
-- **settings**:
-  - `insights.ai.enabled`: false;
-  - `insights.ai.monthlyCapHalalas`: `null`. While it is `null`, no call is made even when enabled.
-- **web** `/insights/weekly`: shown only when enabled and to the audience the owner chooses. The text is labelled «مولّد آليًا — للاسترشاد», with the facts table beside it so every number can be checked.
+  - `buildFacts(department, week)` reads the same functions as the dashboards: the period cards with their comparison (§3.2), the stuck count (§3.5) and, for Operations and Customer Service, the busiest hours (§3.3);
+  - the job `insights.weeklySummary`, daily cadence, acting only on Sunday, the first day of the Riyadh week, at 06:00. The week summarized is the Sunday–Saturday just ended, in Riyadh time, compared with the seven days before it (Q1 (a));
+  - the append-only collection `WeeklySummary`: department, week, the facts, the text, the writer's name and the time. One per department and week; running the job twice writes nothing new.
+- **notifications**: a new type «الملخص الأسبوعي جاهز» to each reader of a summary (Q14 (a)), added to the shared list of notification types.
+- **web** `/insights/weekly`: the reader's latest summary and the weeks before it. The text sits beside the facts table, and each line opens its dashboard card.
 
-**Safeguards whatever the owner chooses.**
-- While disabled, the job returns at its first line, and a test spies that the provider is never called.
-- The facts pack is built from an allow-list of fields. A test runs it on the seed and fails on any personal key (name, phone, email, address, identity, IBAN, salary) or any seeded person's name. Option Q12 (c) would change that test deliberately.
-- Legal is never in a facts pack (DECISIONS §33 d).
-- Finance's identity, salary and bank fields are never in one (§41.2).
-- Every call writes an audit entry with the size and a hash of the payload, and the payload itself is kept on the summary. What left the system is always known.
-- Secrets in SSM. One call per department and week, idempotent on `(department, week)`. The job stops when the month's cost reaches the cap.
+**The fixed rules** (the team's; Q30). Each sentence is a template in the `ar` locale filled with the facts, in this order:
+1. Each period card that has an arrow (§3.2): «ارتفع / انخفض <المؤشر> بنسبة <التغير> عن الأسبوع السابق», or «بـ <النقاط> نقطة» for a rate. Cards marked «سيئ» come first, then «جيد», then the cards without a direction. A card without an arrow is not mentioned.
+2. The stuck count, only while X has a value (§3.5): «<العدد> طلبات واقفة منذ <X> أيام عمل أو أكثر».
+3. For Operations and Customer Service: the three busiest hours of the week (§3.3).
+4. Nothing else. There is no advice, no ranking of people and no names: counts and changes only.
 
-**Permissions** (as Q14 decides). The department manager reads their department's, and the executive every department's but Legal's. The system admin configures the provider and reads none (golden rule 7 spirit: configuration is not access to business data).
+A department with nothing to say gets «لا تغييرات تستحق الذكر هذا الأسبوع», never a page of zeros (DECISIONS §40 Q29).
+
+**Safeguards.**
+- **Nothing leaves the system.** The writer makes no network call. A guard test fails if a file under `core/insights/summary/` imports an HTTP client or reads a provider key.
+- **No personal data.** The facts pack is built from an allow-list of fields. A test runs it on the seed and fails on any personal key (name, phone, email, address, identity, IBAN, salary) or any seeded person's name.
+- **Legal's figures never reach another reader** (DECISIONS §33 d). Finance's identity, salary and bank fields are never read (§41.2).
+- The job writes one audit entry per run, as a system actor, with the departments and the number of summaries written.
+
+**Adding an AI writer later** is a new decision of the owner: the provider (Q11 (a)–(c)), what may leave (Q12), a cost ceiling (Q13), and the production data-residency decision (DECISIONS §36). It adds one class implementing `SummaryWriter`, with its own settings and secrets. The facts pack, the job, the store and the page stay as they are.
+
+**Permissions** (Q14 (a)).
+- The department manager reads their department's summary; Legal's manager reads Legal's.
+- The `executive` reads every department's except Legal's.
+- The system admin reads none.
+
+The server checks the reader on every request, and the notification goes only to those readers.
+
+**Tests.**
+- The job on a Sunday at 06:00 Riyadh writes one summary per department, and a second run writes none.
+- A Saturday-evening item (23:30 Riyadh) counts in the week just ended.
+- The order of the sentences.
+- X empty: no stuck sentence.
+- The personal-key test, and the network guard.
+- The executive never receives Legal's summary, and the admin receives none.
+- The notification reaches only the readers.
 
 ## 4. Document numbers — every prefix of the numbering system
 
@@ -493,14 +530,14 @@ The search returns each of these files the caller may read, under its department
 
 | # | Point | Spec / decision / code | Recommendation |
 |---|---|---|---|
-| C1 | None of the six features is in the specs | The anchors closest to them: SAL §16 «البحث والتصفية المتقدمة», SAL §19 «رقم مرجعي تلقائي يسهل تتبعه بين الأقسام», FIN §13 «بحث برقم الفاتورة», LEG §1.8, GOV §1.11; SAL §11.1 «مقارنة أداء الموظفين بين الأشهر», MKT §12.2 «الاحتفاظ بالبيانات التاريخية للمقارنة بين الأشهر»; OPS §5, §7 «دعم تحديد المواقع والخرائط»; OPS §3 «عرض المهام المتأخرة», GOV §1.6, BD §5; nothing on AI | Record them as the owner's additions (DECISIONS §44 draft, §8). Every spec text above keeps its own screen. |
+| C1 | None of the six features is in the specs | The anchors closest to them: SAL §16 «البحث والتصفية المتقدمة», SAL §19 «رقم مرجعي تلقائي يسهل تتبعه بين الأقسام», FIN §13 «بحث برقم الفاتورة», LEG §1.8, GOV §1.11; SAL §11.1 «مقارنة أداء الموظفين بين الأشهر», MKT §12.2 «الاحتفاظ بالبيانات التاريخية للمقارنة بين الأشهر»; OPS §5, §7 «دعم تحديد المواقع والخرائط»; OPS §3 «عرض المهام المتأخرة», GOV §1.6, BD §5; nothing on AI | Record them as the owner's additions (DECISIONS §45; §8). Every spec text above keeps its own screen. |
 | C2 | Per-module searches | CS §6.6 (customer by phone, number or entity name) and FIN §5 / §13 (supplier, invoice number, department) are module searches | They stay. The header search is by document number only, with no free text (Q15). |
 | C3 | Legal and the executive | DECISIONS §33 d, §38.2: the executive and the system admin do not see legal requests; §34: Governance's hub leaves Legal out | `LEG-` resolves for Legal's circle only. Legal's stuck requests show on Legal's own summary (`/legal/summary`), never at Governance. Legal is never in an AI facts pack. |
 | C4 | Finance and the employee file | DECISIONS §41.2: Finance reads no identity, salary, allowances or bank on the file | `EMP-` opens the file with the same field rules. The search label is the name and number only. No insight shows those fields. |
 | C5 | «متأخر» already means something | GOV §1.6 and `gov.lateWork` (due dates); CS §6.10 «الطلبات المتأخرة» (target times, empty — DECISIONS §27 Q6); Ops late (grace, empty — §28 Q10); Procurement «متأخر» (supply state); the engine's SLA `overdue` | «واقفة» is a separate measure with its own word and its own value. No existing «متأخر» card, alert or value changes. |
 | C6 | Empty values and empty cards | DECISIONS §40 Q29 and §18: a section without data for a user is hidden, never shown as zeros | The stuck card is hidden while X is empty. The heatmap and the map say «لا توجد بيانات في الفترة» to whoever may read them. Cards without a previous value show no arrow, as the owner asked. |
 | C7 | Location privacy | HR §3.4 note «عدم تتبع مواقعهم خارج عملية التسجيل»; OPS §7 «تسجيل الزيارات … والموقع»; DECISIONS §28 Q6 (start, finish and photo — photo capture was not built) | The map shows planned work sites only (Q3). No attendance location, no path, no "last seen". The guard test on `watchPosition` and `getCurrentPosition` (§3.4). |
-| C8 | Integrations not yet decided | DECISIONS §36: Google Maps behind an adapter (decided); offline (open); production hosting and data residency (open, before real data); the system's mail | The maps adapter starts disabled and works without a key. The AI provider cannot be enabled on production before the residency decision, whatever is chosen for staging (Q11). |
+| C8 | Integrations not yet decided | DECISIONS §36: Google Maps behind an adapter (decided); offline (open); production hosting and data residency (open, before real data); the system's mail | The maps adapter starts disabled and works without a key (Q5 (a)). No AI provider now (Q11 (d)); one added later follows the production residency decision. |
 | C9 | Digits | DECISIONS §41.4: CS, Governance and BD write Arabic-Indic digits; whether one system applies everywhere is open | Deltas follow each page's digits; the search accepts both. Not settled here. |
 | C10 | The content security policy | DECISIONS §41.7: Report-Only on staging, to be enforced later | I6 adds the Google Maps domains to the policy, so enforcing it later does not break the map. |
 | C11 | Months that accept month 13 | DECISIONS §38.1 "Not changed, reported": five month checks inside modules (Governance's CS KPI period in `governance/ports.ts`, Sustainability's impact period, two Marketing `period`s, attendance exports) | A comparison that reads one of these periods goes through the shared strict month schema. The slice that touches it fixes it and says so in its report. |
@@ -509,7 +546,7 @@ The search returns each of these files the caller may read, under its department
 | C14 | UTC reports | The owner: the app panel computes its reports in UTC; not repeated here. **Found, not changed:** the Sales landing page counts «متابعات مستحقة» up to the end of the **UTC** day (`sales/service.ts:545-546`, `setUTCHours(23,59,59,999)`): between 00:00 and 03:00 Riyadh it misses follow-ups due later that Riyadh day | Every insight follows rule 3 and its tests. The Sales line belongs to Sales' folder and is outside this plan. It is reported to the owner for the next Sales slice (§10). |
 | C15 | Arabic normalization | `normalizeArabic` folds letters and tashkeel, not digits or bidi marks | `normalizeDocNumber` sits beside it for numbers. `normalizeArabic` is unchanged, because names rely on it. |
 | C16 | Sustainability's KPI direction | `SUS_KPIS` (`packages/shared/src/schemas/sustainability.ts:346`) has no `direction`; it is forced to `higher` in `sustainability/index.ts:53` and `impact.service.ts:290` | Declare `higher` on each definition [SUS §3]. Same behaviour, one source. |
-| C17 | Notifications | EP §15 lists eighteen types | Search, comparison, heatmap, map and stuck list add none. The AI summary would add one («الملخص الأسبوعي جاهز»), only if the owner turns it on (Q14). |
+| C17 | Notifications | EP §15 lists eighteen types | Search, comparison, heatmap, map and stuck list add none. The weekly summary adds one, «الملخص الأسبوعي جاهز», to its readers only (Q14 (a)). |
 | C18 | Reading other modules | `governance/gov-reads.test.ts` allows only `reads` and service exports; Sales, CRM, Legal and Governance have no `reads.ts` | I8 adds `reads.ts` to those four folders, each listed in its report with the reason. |
 | C19 | Department branches own their folders | `docs/WORKTREES.md` §4 rule 3 | Platform slices touch a module only through a small registration or read function in that module, and a card on its dashboard page. Each one is listed. The map is a new Operations screen, so it is built in the Operations worktree (Q29). |
 
@@ -522,34 +559,34 @@ The search returns each of these files the caller may read, under its department
 | Heatmap | Ops dashboard readers; CS manager; a CS agent over the conversations the agent may read | `ops/reads.ts`, CS service, the existing reach helpers |
 | Today's map | Ops manager and Ops staff: all of today's; field staff: their own and their team's; other departments: none | `ops/map.service.ts` over the visit scope |
 | Stuck list | Each department: its own list scope. Governance: all but Legal, read-only. Legal: its own summary. The admin: none | `core/insights/stale.ts` + each module's visibility helper; Governance through `reads.ts` |
-| Weekly summary | Per Q14; the system admin configures and reads none | `core/insights/weeklySummary.ts` |
+| Weekly summary | Department manager: their department's (Legal's manager: Legal's); executive: every department's but Legal's; system admin: none (Q14 (a)) | `core/insights/weeklySummary.ts` |
 
 Every rule gets an API test with one allowed and one refused role (Definition of done).
 
 ## 7. Questions
 
-The plan's own Q numbers stay fixed; new questions are appended. **Q1–Q14 need the owner** (§11 holds the message). **Q15–Q30 the team can settle**: each carries its recommendation, which the plan follows unless the owner says otherwise.
+The plan's own Q numbers stay fixed; new questions are appended. **Q1–Q14 were the owner's** (§11 holds the message he answered), and **his rulings of 2026-12-17 are in the last column of §7.1**. **Q15–Q30 the team settles**: the owner approved every recommendation on 2026-12-17.
 
 ### 7.1 The owner's questions
 
-| Q | Question | Options | Recommendation |
-|---|---|---|---|
-| Q1 | «نفس طول الفترة السابقة»: what is the previous period of a month still in progress, and of a full month? | (a) The same calendar period before, cut at the same number of days: 1–17 December against 1–17 November; a full month against the full month before; a free range of N days against the N days just before; when the previous month is shorter than the elapsed days, all of it. (b) Always the N days just before the start: 1–17 December against 14–30 November; December against 31 October–30 November. | **(a)**. It reads naturally on monthly cards and keeps the same length, except full months of 28–31 days. The card shows both ranges in its tooltip. |
-| Q2 | Cards that count «الآن» (open, pending, late, unpaid, containers available) have no past value. | (a) No arrow on them, marked «لقطة حالية»; arrows on period cards only. (b) Also save these numbers every day from the build on (a new store), and compare them once a full previous period is saved. | **(a)** now. (b) can be added later without changing (a). |
-| Q3 | What does a point on the operations map show? | (a) The planned work site of the visit only. (b) Also the position captured from the phone when the visit was started or finished, as «سُجّلت هنا». | **(a)**. (b) shows where an employee stood, which is close to the tracking HR §3.4 forbids. |
-| Q4 | Requests without coordinates (most from Sales and CS)? | (a) Listed under the map as «بدون موقع على الخريطة»; coordinates read from a Google Maps link only when the link itself carries them; Operations can set the site as today. (b) Send the addresses to Google to find their coordinates (paid per address; customers' addresses leave the system). | **(a)**. |
-| Q5 | The Google Maps key | (a) IT creates it now in the cooperative's Google Cloud account, restricted to the system's domains, for staging (demo data only). (b) Wait for production; until then the map page shows the list and the links. | **(a)**. Nothing real is sent from staging. |
-| Q6 | X for stuck requests | (a) One value for every department. (b) A value per department, each empty until set. | **(a)**. It matches «X قيمة المالك»; (b) can be added later without changing data. |
-| Q7 | Which states count as stuck? | (a) Every state that is not final, including states waiting on someone else («بانتظار رد العميل», «يحتاج استكمال»), with the state shown. (b) Only states where the department itself must act. | **(a)**. «أي سجل» in the request. |
-| Q8 | A record handed to another department (a Sales request at Operations): where does it show? | (a) On the dashboard of the department that holds it now, and in its owning department's list marked «عند التشغيل»; Governance counts it once. (b) Only in its owning department. | **(a)**. |
-| Q9 | What Governance sees | (a) The count per department and the list (number, type, state, days, responsible person's name, department), read-only. (b) Counts only. | **(a)**. GOV §2 «متابعة المهام والأداء والالتزام». |
-| Q10 | AI summary: build the switched-off seam now? | (a) Yes, after Q11–Q14 are answered: the port off, the facts pack, the page hidden; nothing sent until it is switched on. (b) Build nothing until the provider is chosen. | Either is safe: nothing leaves under (a) until it is switched on. Your call. |
-| Q11 | AI provider | (a) Through the hosting platform (AWS), in the region the production data-residency decision chooses. (b) Microsoft, inside the cooperative's Microsoft 365 tenant. (c) A provider's own API. (d) No AI: a summary written by fixed rules from the same facts, and nothing leaves. | **No recommendation.** It depends on the residency decision (DECISIONS §36) and on a review of the Personal Data Protection Law for transfers outside the Kingdom. |
-| Q12 | What may leave the system | (a) Numbers per department only: counts, totals, % changes, stuck counts; no names and no record numbers. (b) (a) plus record numbers and states. (c) (b) plus employees' names. | If it is switched on: **(a)**. |
-| Q13 | Cost | (a) A monthly ceiling you set; while it is empty, no call is made; the job stops at the ceiling. (b) No ceiling. | **(a)**. |
-| Q14 | Who receives it, and when | (a) The department manager gets their department's; the executive gets every department's except Legal's; Sunday 06:00 Riyadh; a notification «الملخص الأسبوعي جاهز». (b) The executive only. | **(a)**. The system admin configures it and reads none. |
+| Q | Question | Options | Recommendation | Ruling (2026-12-17) |
+|---|---|---|---|---|
+| Q1 | «نفس طول الفترة السابقة»: what is the previous period of a month still in progress, and of a full month? | (a) The same calendar period before, cut at the same number of days: 1–17 December against 1–17 November; a full month against the full month before; a free range of N days against the N days just before; when the previous month is shorter than the elapsed days, all of it. (b) Always the N days just before the start: 1–17 December against 14–30 November; December against 31 October–30 November. | **(a)**. It reads naturally on monthly cards and keeps the same length, except full months of 28–31 days. The card shows both ranges in its tooltip. | **(a)** |
+| Q2 | Cards that count «الآن» (open, pending, late, unpaid, containers available) have no past value. | (a) No arrow on them, marked «لقطة حالية»; arrows on period cards only. (b) Also save these numbers every day from the build on (a new store), and compare them once a full previous period is saved. | **(a)** now. (b) can be added later without changing (a). | **(a)** |
+| Q3 | What does a point on the operations map show? | (a) The planned work site of the visit only. (b) Also the position captured from the phone when the visit was started or finished, as «سُجّلت هنا». | **(a)**. (b) shows where an employee stood, which is close to the tracking HR §3.4 forbids. | **(a)** |
+| Q4 | Requests without coordinates (most from Sales and CS)? | (a) Listed under the map as «بدون موقع على الخريطة»; coordinates read from a Google Maps link only when the link itself carries them; Operations can set the site as today. (b) Send the addresses to Google to find their coordinates (paid per address; customers' addresses leave the system). | **(a)**. | **(a)** |
+| Q5 | The Google Maps key | (a) IT creates it now in the cooperative's Google Cloud account, restricted to the system's domains, for staging (demo data only). (b) Wait for production; until then the map page shows the list and the links. | **(a)**. Nothing real is sent from staging. | **(a)**: staging only, restricted to the system's domain, in the cooperative's Google Cloud account. Created by the owner or IT, never by the team; the page works without it (§9 "Actions on the owner or IT"). |
+| Q6 | X for stuck requests | (a) One value for every department. (b) A value per department, each empty until set. | **(a)**. It matches «X قيمة المالك»; (b) can be added later without changing data. | **(a)** |
+| Q7 | Which states count as stuck? | (a) Every state that is not final, including states waiting on someone else («بانتظار رد العميل», «يحتاج استكمال»), with the state shown. (b) Only states where the department itself must act. | **(a)**. «أي سجل» in the request. | **(a)** |
+| Q8 | A record handed to another department (a Sales request at Operations): where does it show? | (a) On the dashboard of the department that holds it now, and in its owning department's list marked «عند التشغيل»; Governance counts it once. (b) Only in its owning department. | **(a)**. | **(a)** |
+| Q9 | What Governance sees | (a) The count per department and the list (number, type, state, days, responsible person's name, department), read-only. (b) Counts only. | **(a)**. GOV §2 «متابعة المهام والأداء والالتزام». | **(a)** |
+| Q10 | AI summary: build the switched-off seam now? | (a) Yes, after Q11–Q14 are answered: the port off, the facts pack, the page hidden; nothing sent until it is switched on. (b) Build nothing until the provider is chosen. | Either is safe: nothing leaves under (a) until it is switched on. Your call. | **Build the interface now**, with the fixed-rules writer of Q11 (d) as its only implementation; no code for any AI provider (§3.6). |
+| Q11 | AI provider | (a) Through the hosting platform (AWS), in the region the production data-residency decision chooses. (b) Microsoft, inside the cooperative's Microsoft 365 tenant. (c) A provider's own API. (d) No AI: a summary written by fixed rules from the same facts, and nothing leaves. | **No recommendation.** It depends on the residency decision (DECISIONS §36) and on a review of the Personal Data Protection Law for transfers outside the Kingdom. | **(d) for now**: no AI; a summary written by fixed rules from the same figures, and nothing leaves the system. (a)–(c) come back as a new decision when AI is added. |
+| Q12 | What may leave the system | (a) Numbers per department only: counts, totals, % changes, stuck counts; no names and no record numbers. (b) (a) plus record numbers and states. (c) (b) plus employees' names. | If it is switched on: **(a)**. | **Postponed** with the AI. |
+| Q13 | Cost | (a) A monthly ceiling you set; while it is empty, no call is made; the job stops at the ceiling. (b) No ceiling. | **(a)**. | **Postponed** with the AI. |
+| Q14 | Who receives it, and when | (a) The department manager gets their department's; the executive gets every department's except Legal's; Sunday 06:00 Riyadh; a notification «الملخص الأسبوعي جاهز». (b) The executive only. | **(a)**. The system admin configures it and reads none. | **(a)** |
 
-### 7.2 Questions the team settles (the plan follows the recommendation unless the owner says otherwise)
+### 7.2 Questions the team settles (every recommendation approved by the owner on 2026-12-17)
 
 | Q | Question | Recommendation |
 |---|---|---|
@@ -566,33 +603,13 @@ The plan's own Q numbers stay fixed; new questions are appended. **Q1–Q14 need
 | Q25 | Which visits | Today's by `scheduledStart` (Riyadh day), plus earlier visits still open marked «متأخرة», as «مهامي اليوم». |
 | Q26 | Missing «entered at» | A new field written on each change. Backfill from the record's own event log; otherwise `null`, and `null` is never stuck. Never `updatedAt`. |
 | Q27 | Responsible person | The person when there is one; otherwise «غير مسند — <القسم>». |
-| Q28 | Empty X; notifications | The card is hidden while X is empty; no notification type is added. |
+| Q28 | Empty X; notifications | The card is hidden while X is empty; no notification type is added for stuck requests. |
 | Q29 | Who builds what | Platform branches for the shared pieces, touching modules only through registrations, read functions and a dashboard card (listed). The map page in the Operations worktree. The dashboards' adoption (I3, I4, I5, I8) waits until the department's open review slices on the same pages have merged, or syncs with them first (§9). |
-| Q30 | AI guardrails, if switched on | The facts table beside the text, «مولّد آليًا — للاسترشاد», the payload kept and hashed in the audit, the personal-key test, the cost stop, Legal never included. |
+| Q30 | The weekly summary's rules | The fixed rules of §3.6: changes with an arrow, «سيئ» first; the stuck count only while X has a value; the busiest hours for Operations and Customer Service; counts and changes only, no names and no advice; the facts table beside the text; Legal never in another reader's summary. The guardrails of an AI writer (payload kept and hashed, personal-key test, cost stop) are decided with the AI. |
 
-## 8. DECISIONS entry — DRAFT, not approved
+## 8. DECISIONS entry
 
-> **Draft.** This text is not in `docs/DECISIONS.md` and decides nothing. `main` ends at §43 (Sustainability's rulings, 2026-12-16), so this entry takes **§44**, the next free number. The Operations review plan (`ops-review-plan`) and the app plan (`cs-app-plan`) hold drafts of their own that take the next free number when they are approved. Whichever reaches `main` first takes §44, and the others are renumbered at their `wt:sync`. The entry is written into `docs/DECISIONS.md` only after the owner's answers, with each answer in place of the recommendation.
-
-**44. Insights: six features from the individuals' app admin panel — plan approval (date of the owner's answers)**
-
-[HR §3.4; EP §15; SAL §11.1, §16, §19; CS §6.6, §6.10; OPS §3, §5, §7; FIN §13; MKT §12.2; LEG §1.8; GOV §1, §2; BD §5; DECISIONS §33 d, §34, §36, §38.1, §40 Q29, §41.2, §41.4, §41.7.] The owner added six features on 2026-12-17, described from the individuals' app admin panel. None of them is in the specs. The plan is `docs/INSIGHTS_PLAN.md`: the request verbatim in §0, today's map in §2, each feature in §3, the numbering prefixes in §4, the conflicts in §5, the questions in §7. Planned on `infra-insights-plan` in the temporary worktree `erp-1-infra-insights`.
-
-**The owner's answers:** (Q1–Q14, filled in from the owner's message.)
-
-**What is decided:**
-- **Search by number** in the top bar. Document numbers of the numbering system only. The same answer for «not found» and «not allowed». Fail closed for a type without an access check. Normalization of digits, marks, dashes, case and padding. One audit entry per search. 60 a minute per user. Built after `hr-ep1`.
-- **Previous period** on period cards, by the rule of Q1. Colour from the KPI's declared direction. No arrow when the previous value is 0, empty or without data. Points for rates. «لقطة حالية» on «now» cards (Q2). «آخر تحديث» from the server's read time, or the source's time for manual or imported numbers. A refresh button.
-- **Heatmap**: weekday × hour in Riyadh time, Sunday first, for Operations' arrivals (`referredAt`) and Customer Service's conversations (`receivedAt`), with the dashboard's scope.
-- **Today's operations map** behind the Google Maps adapter, disabled until the key exists (Q5). Planned work sites only (Q3). No geocoding (Q4). No location of any person.
-- **Stuck requests**: `insights.stale.businessDays`, empty («مؤقت حتى اعتماد المالك»). Nothing is stuck while it is empty. Non-final states (Q7). Counted at the holding department (Q8). Gathered at Governance without Legal (Q9). `stateEnteredAt` added where missing, backfilled only from the records' own logs.
-- **Weekly AI summary**: a seam that is off (`insights.ai.enabled` false, `insights.ai.monthlyCapHalalas` empty). Provider, data, cost and audience as the owner answers Q10–Q14. Never Legal, never Finance's restricted fields. Every call audited with its payload kept.
-
-**«مؤقت حتى اعتماد المالك» — the owner's values:** X; the monthly AI ceiling; the Google key (IT).
-
-**Found, not changed:** the Sales landing page's «متابعات مستحقة» cut-off follows the UTC day (`sales/service.ts:545-546`), reported for the next Sales slice.
-
-**Shared code.** Every slice lists the shared files it changes, with the reason (`docs/WORKTREES.md` §4 rule 3).
+Written into `docs/DECISIONS.md` as **§45** on 2026-12-17, with the owner's rulings in place of the recommendations. The Operations session writes §44 the same day, so this entry takes §45 by the owner's word. The text there is the record, and this plan keeps no second copy.
 
 ## 9. Slices
 
@@ -611,15 +628,15 @@ Each slice is pushed alone; CI runs on `infra-*` and `ops-*`. The owner walks it
 
 | # | Slice — branch | Folder | Starts after | Content | Shared files it touches (listed again in its report) |
 |---|---|---|---|---|---|
-| I1 | Search — `infra-search` | `../erp-1-infra-search` | **`hr-ep1` merged** (EP1 rewrites `AppShell.tsx`'s header) | `normalizeDocNumber`; prefix owners; the number-lookup registry and route; fail-closed access; the «بحث» audit action; rate limit; the header box and phone sheet; `/search` chooser; the I1 prefixes of §4.1 and the department files of §4.2 | `apps/web/src/shared/layout/AppShell.tsx`, `router.tsx`, `lib/links.ts`, `lib/auditLabels.ts`, `locales/ar/common.json`; `packages/shared/src/{numbering.ts,arabic.ts}` and the audit action enum; `apps/api/src/core/records/`, `core/access/registry.ts`, `app.ts`; the `index.ts` lookup registrations in `modules/{tickets,news,hr,crm,sales,cs,ops,procurement,finance,marketing,sustainability,it,legal,governance,bd}` and `core/{tasks,calendar,discussions}` |
+| I1 | Search — `infra-search` | `../erp-1-infra-search` | **`hr-ep1` merged** (EP1 rewrites `AppShell.tsx`'s header) — done: on `main` since `5371d53` | `normalizeDocNumber`; prefix owners; the number-lookup registry and route; fail-closed access; the «بحث» audit action; rate limit; the header box and phone sheet; `/search` chooser; the I1 prefixes of §4.1 and the department files of §4.2 | `apps/web/src/shared/layout/AppShell.tsx`, `router.tsx`, `lib/links.ts`, `lib/auditLabels.ts`, `locales/ar/common.json`; `packages/shared/src/{numbering.ts,arabic.ts}` and the audit action enum; `apps/api/src/core/records/`, `core/access/registry.ts`, `app.ts`; the `index.ts` lookup registrations in `modules/{tickets,news,hr,crm,sales,cs,ops,procurement,finance,marketing,sustainability,it,legal,governance,bd}` and `core/{tasks,calendar,discussions}` |
 | I2 | Search, the rest — `infra-search-2` | `../erp-1-infra-search-2` | I1 merged | New access checks and lookups for PCR, HR's CNT, CRT, PAY, DIS, TRN, REQ, SO, RAC, WGT, PO, PMT, RCT, FLX, MOU, OUT, SEC, BDN, TGT (or "not searchable" with a reason); `lib/links.ts` paths | the same module folders (new checkers in their `access` files) and `core/targets/`; `lib/links.ts`; the guard test |
 | I3 | Comparison, core — `infra-kpi-compare` | `../erp-1-infra-kpi-compare` | I1 merged; Q1, Q2 answered | `core/kpi/compare.ts`; `KpiComparison`, `computedAt`; `KpiDelta`, `DashboardFreshness`; adoption on **Sales, Customer Service, Operations, Finance** | `core/kpi/`, `packages/shared/src/` (types), `shared/ui/`, `locales/ar/common.json`; module dashboard services and pages of `sales`, `cs`, `ops`, `finance` — after the Sales, Ops and Sustainability review slices on those pages merge (Q29) |
 | I4 | Comparison, the rest — `infra-kpi-compare-2` | `../erp-1-infra-kpi-compare-2` | I3 merged | Adoption on HR, Procurement (KPI page), IT, Marketing, Sustainability (and its declared direction), Governance, BD; the §38.1 month checks met on the way | module dashboard services and pages of `hr`, `procurement`, `it`, `marketing`, `sustainability`, `governance`, `bd`; `packages/shared/src/schemas/sustainability.ts` |
 | I5 | Heatmap — `infra-heatmap` | `../erp-1-infra-heatmap` | I3 merged | `core/insights/heatmap.ts`; `WeekHourHeatmap`; Ops and CS reads, routes and cards | `core/insights/`, `packages/shared/src/` (schema), `shared/ui/`, `locales`; `modules/ops/reads.ts`, `modules/cs/` (read + route), `pages/ops/ManagementPages.tsx`, `pages/cs/ManagementPages.tsx` |
-| I6 | Maps adapter — `infra-maps` | `../erp-1-infra-maps` | — (independent); Q3–Q5 answered | The web adapter (Google, disabled); `/api/v1/maps/config` with the SSM key; `coordsFromMapsUrl`; the content-security-policy domains | `apps/web/src/shared/maps/`, `apps/api/src/core/maps/`, `app.ts`, `config.ts`, `packages/shared/src/`; `serverless.yml` (SSM parameter, the CloudFront headers policy); `docs/DEPLOY.md` |
+| I6 | Maps adapter — `infra-maps` | `../erp-1-infra-maps` | — (independent). The Google key is an action on the owner or IT (below), not a prerequisite: the adapter ships disabled | The web adapter (Google, disabled until the key exists); `/api/v1/maps/config` reading the key IT stores in SSM; `coordsFromMapsUrl`; the content-security-policy domains | `apps/web/src/shared/maps/`, `apps/api/src/core/maps/`, `app.ts`, `config.ts`, `packages/shared/src/`; `serverless.yml` (SSM parameter, the CloudFront headers policy); `docs/DEPLOY.md` |
 | I7 | Today's operations map — `ops-map` | `erp-1-ops` (the Operations worktree) | I6 merged; the Ops review slices merged or synced | `GET /ops/map/today`, the page `/ops/map`, the menu item, the tests and the no-tracking guard | in Operations' folders; shared: the menu config (`portalNav.ts` after EP1), `router.tsx`, `locales/ar/common.json` |
 | I8 | Stuck requests — `infra-stale` | `../erp-1-infra-stale` | I3 merged; Q6–Q9 answered (the code ships with X empty either way) | `core/insights/stale.ts`; `insights.stale.businessDays`; `stateEnteredAt` and backfills; `reads.ts` for Sales, CRM, Legal, Governance; the card on every dashboard; Governance's card and page; the indexes | `core/insights/`, `packages/shared/src/settings.ts`, `shared/ui/`, `locales`; every module listed in §3.5's table (models, services, `index.ts`, dashboard page); `modules/governance/`, `pages/governance/`; the baseline's index list |
-| I9 | Weekly summary — `infra-ai-summary` | `../erp-1-infra-ai-summary` | **Q10–Q14 answered**; I8 merged | `core/ai/` (disabled), `core/insights/weeklySummary.ts`, the job, the store, the page, the settings | `core/ai/`, `core/insights/`, `packages/shared/src/{settings.ts,notifications.ts}`, `serverless.yml` (secrets, if a provider is chosen), `pages/` (a new page), `locales` |
+| I9 | Weekly summary by fixed rules — `infra-weekly-summary` | `../erp-1-infra-weekly-summary` | I3, I5 and I8 merged | The `SummaryWriter` interface and the fixed-rules writer (no AI provider code); `core/insights/weeklySummary.ts`; the job; the append-only store; the page `/insights/weekly`; the notification type «الملخص الأسبوعي جاهز» | `core/insights/`, `core/jobs` (registration), `packages/shared/src/notifications.ts` and the schema of the facts, `router.tsx`, the menu config (`portalNav.ts`), `pages/insights/` (new), `locales/ar/common.json`, `apps/web/src/test/departments.test.ts` |
 
 **Collisions to expect.** `AppShell.tsx` and the menu config with the EP slices. The department dashboard pages with the open review branches:
 - Sales: `sales-r1`, `sales-rep-view`;
@@ -627,6 +644,10 @@ Each slice is pushed alone; CI runs on `infra-*` and `ops-*`. The owner walks it
 - Sustainability: the slices of DECISIONS §43.
 
 Each slice runs `wt:sync` first and names every collision in its report.
+
+**Actions on the owner or IT** (never the team's; nothing waits on them to build):
+1. **The Google Maps key for staging** (Q5 (a)). IT creates a browser key in the cooperative's own Google Cloud account. It is for staging only, restricted to the system's staging domain (HTTP referrer) and to the Maps JavaScript API, and stored by IT in SSM under the name I6 documents in `docs/DEPLOY.md`. Wanted before I7 is walked on staging; until then the map page shows the list and the links. A production key is a later decision, with the production hosting (DECISIONS §36).
+2. **X for stuck requests** (Q6 (a)). The owner types it on the settings page when he wants records flagged; it ships empty.
 
 **Definition of done for every slice** (`CLAUDE.md`):
 - typecheck, lint and tests, with an API test for each rule with an allowed and a refused role;
@@ -653,11 +674,13 @@ Each slice runs `wt:sync` first and names every collision in its report.
   - «فتح في خرائط Google» on the phone;
   - no person's position anywhere.
 - **I8**: with X empty, no card; with X set on the walk database, the stuck list per department with names, and Governance's gathering without Legal.
-- **I9**: only if the owner switches it on.
+- **I9**: the Sunday job run by hand on the walk database; a department manager's summary and its notification; the executive's, without Legal; the system admin sees none; each line opens its card.
 
 **Reported for the next Sales slice:** the UTC cut-off of «متابعات مستحقة» (C14).
 
 ## 11. Message to the owner (Arabic; only the questions that need him — Q1–Q14)
+
+**Answered by the owner on 2026-12-17.** The rulings are in §7.1 and in DECISIONS §45. The message is kept as it was sent.
 
 > سعود، خطة المزايا الست جاهزة في `docs/INSIGHTS_PLAN.md`. أحتاج منك 14 جواب. الباقي (Q15–Q30) يحسمه الفريق بالتوصيات المكتوبة في الخطة، إلا إذا عندك رأي ثاني. التوصية مكتوب جنبها «(التوصية)».
 >
