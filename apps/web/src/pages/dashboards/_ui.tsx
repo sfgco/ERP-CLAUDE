@@ -2,13 +2,17 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cx } from '@/shared/ui';
 
-/** KPI tile: a number with a label; the whole tile opens the filtered list behind it. */
-export function Kpi({ to, label, value, tone = 'slate', hint }: { to: string; label: string; value: ReactNode; tone?: 'slate' | 'red' | 'amber' | 'green' | 'blue'; hint?: string }) {
+/**
+ * KPI tile: a number with a label; the whole tile opens the filtered list behind it. `footer` is the line under the value
+ * — the change against the previous period or «لقطة حالية» (DECISIONS §45 Q1, Q2).
+ */
+export function Kpi({ to, label, value, tone = 'slate', hint, footer }: { to: string; label: string; value: ReactNode; tone?: 'slate' | 'red' | 'amber' | 'green' | 'blue'; hint?: string; footer?: ReactNode }) {
   const tones = { slate: 'text-slate-900', red: 'text-red-700', amber: 'text-amber-700', green: 'text-emerald-700', blue: 'text-sky-700' };
   return (
     <Link to={to} className="block rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-500">
       <div className="text-xs text-slate-500">{label}</div>
       <div className={cx('mt-1 text-2xl font-bold tabular', tones[tone])}>{value}</div>
+      {footer}
       {hint && <div className="mt-0.5 text-xs text-slate-400">{hint}</div>}
     </Link>
   );

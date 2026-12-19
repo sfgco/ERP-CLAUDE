@@ -60,6 +60,7 @@ import * as savings from './savings';
 import * as settings from './settings';
 import { z } from 'zod';
 import type { ZodTypeAny } from 'zod';
+import { noStore } from '../../core/http/cache';
 
 /**
  * Business Development API [BD; docs/BD_PLAN.md; DECISIONS §35], mounted at `/api/v1/bd`. Who may call a route is
@@ -121,7 +122,7 @@ r.get('/targets/:id', ...authed, targetsReader, json((req) => targets.getBdTarge
 r.post('/targets/:id/versions', ...authed, gate((req) => targets.requireBdTargetEditor(req, req.params.id)), validate(targetChangeSchema), json((req) => targets.changeBdTarget(req, req.params.id, req.body), 201));
 
 // ---- «لوحة الأداء» and «التحليل والتقارير» [BD §1.2, §1.7; plan §12] — BD and the executive ------------------------------
-r.get('/dashboard', ...authed, reader('لوحة الأداء'), validate(govDashboardQuerySchema, 'query'), json((req) => dashboard.bdDashboard(req, req.query as never)));
+r.get('/dashboard', ...authed, noStore, reader('لوحة الأداء'), validate(govDashboardQuerySchema, 'query'), json((req) => dashboard.bdDashboard(req, req.query as never)));
 r.get('/analysis', ...authed, reader('التحليل والتقارير'), validate(bdAnalysisQuerySchema, 'query'), json((req) => dashboard.bdAnalysis(req, req.query as never)));
 
 // ---- «المشاريع التطويرية» [BD §4, §1.4; Q13–Q17; ports P6, P7] ------------------------------------------------------------
@@ -173,7 +174,7 @@ mountRegister('archive', growth.DOCUMENT, bdDocumentInputSchema);
 r.post('/archive/:id/versions', ...authed, member('إضافة نسخة إلى الأرشيف'), validate(bdDocumentVersionSchema), json((req) => growth.addVersion(req, req.params.id, req.body), 201));
 
 // ---- b6 [BD §1.6, §5, §6; Q27–Q36, Q38; port P9]: KPIs, smart alerts, Finance's saving confirmation, the log, settings ------
-r.get('/kpi', ...authed, reader('مؤشرات الأداء'), validate(bdKpiQuerySchema, 'query'), json((req) => kpi.bdKpis(req, req.query as never)));
+r.get('/kpi', ...authed, noStore, reader('مؤشرات الأداء'), validate(bdKpiQuerySchema, 'query'), json((req) => kpi.bdKpis(req, req.query as never)));
 r.get('/alerts', ...authed, reader('التنبيهات الذكية'), validate(bdAlertsQuerySchema, 'query'), json((req) => alerts.listBdAlerts(req, req.query as never)));
 r.get('/log', ...authed, reader('سجل تطوير الأعمال'), validate(bdLogQuerySchema, 'query'), json((req) => log.bdLog(req, req.query as never)));
 r.get('/savings', ...authed, validate(bdSavingsQuerySchema, 'query'), json((req) => savings.listSavings(req, req.query as never)));

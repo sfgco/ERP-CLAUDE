@@ -13,6 +13,7 @@ import * as notes from './notes.service';
 import * as acks from './acknowledgments.service';
 import * as targets from './targets.service';
 import * as dashboards from './dashboards.service';
+import { noStore } from '../../core/http/cache';
 import * as hub from './hub.service';
 import * as log from './log.service';
 
@@ -92,7 +93,7 @@ r.get('/targets/:id', ...authed, targetsReader, json((req) => targets.getGovTarg
 r.post('/targets/:id/versions', ...authed, gate((req) => targets.requireTargetEditor(req, req.params.id)), validate(targetChangeSchema), json((req) => targets.changeGovTarget(req, req.params.id, req.body), 201));
 
 // ---- Dashboards [GOV §1.2, §1.3; plan §9] — Governance and the executive (Q21) ------------------------------------------
-r.get('/dashboard', ...authed, reader('لوحة متابعة الأداء'), validate(govDashboardQuerySchema, 'query'), json((req) => dashboards.performanceDashboard(req, req.query as never)));
+r.get('/dashboard', ...authed, noStore, reader('لوحة متابعة الأداء'), validate(govDashboardQuerySchema, 'query'), json((req) => dashboards.performanceDashboard(req, req.query as never)));
 r.get('/compliance', ...authed, reader('لوحة الالتزام'), validate(govComplianceQuerySchema, 'query'), json((req) => dashboards.complianceDashboard(req, req.query as never)));
 
 // ---- The read-only hub [GOV §1.1, §2; answer b; plan §10] — one door, personal data left out, every read audited --------

@@ -48,6 +48,7 @@ import * as dash from './dashboard.service';
 import * as invoices from './invoices.service';
 import * as evaluations from './evaluations.service';
 import { sendHtml } from '../../core/templates/render';
+import { noStore } from '../../core/http/cache';
 
 /**
  * Procurement API [PRC], mounted at `/api/v1/procurement`. The services decide who may do what (the department
@@ -68,8 +69,8 @@ const r = procurementRouter;
 // ---- P1: meta and settings ---------------------------------------------------------------------------------
 r.get('/meta', ...authed, json((req) => svc.prcMeta(req)));
 // ---- P5: «لوحة التحكم» and «مؤشرات الأداء» [PRC §7, §8] --------------------------------------------------------
-r.get('/dashboard', ...authed, json((req) => dash.dashboard(req)));
-r.get('/kpi', ...authed, validate(prcKpiQuerySchema, 'query'), json((req) => dash.kpiCards(req, (req.query as { period?: string }).period)));
+r.get('/dashboard', ...authed, noStore, json((req) => dash.dashboard(req)));
+r.get('/kpi', ...authed, noStore, validate(prcKpiQuerySchema, 'query'), json((req) => dash.kpiCards(req, (req.query as { period?: string }).period)));
 r.get('/targets', ...authed, json((req) => dash.listTargets(req)));
 r.post('/targets', ...authed, validate(setPrcTargetSchema), json((req) => dash.setTarget(req, req.body)));
 r.get('/settings', ...authed, json((req) => svc.listPrcSettings(req)));

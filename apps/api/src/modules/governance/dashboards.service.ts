@@ -1,4 +1,5 @@
-import { targetPeriodAr, type GovComplianceQuery, type GovDashboardQuery } from '@eayni/shared';
+import { CS_KPIS, targetPeriodAr, type GovComplianceQuery, type GovDashboardQuery, type KpiComparison, type KpiComparisonWindow, type KpiDayRange } from '@eayni/shared';
+import { compareKpi, freshness, previousWindow } from '../../core/kpi/compare';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
 import { riyadhDate } from '../../core/dates/businessDays';
@@ -23,6 +24,9 @@ export interface Card {
   unit: 'count' | 'halalas' | 'kg' | 'hours' | 'bp';
   link: string | null;
   tone?: 'red' | 'amber' | 'green' | 'slate';
+  /** Against the same days of the period before (DECISIONS §45 Q1); a card that counts «الآن» has `snapshot` instead (Q2). */
+  compare?: KpiComparison | null;
+  snapshot?: true;
 }
 const card = (key: string, value: number | null, unit: Card['unit'], link: string | null, tone?: Card['tone']): Card => ({ key, value, unit, link, ...(tone ? { tone } : {}) });
 const sum = (m: Map<string, number>) => [...m.values()].reduce((s, n) => s + n, 0);
@@ -33,6 +37,59 @@ export function dashboardPeriod(period: string | undefined, now = new Date()) {
   const p = period ?? riyadhDate(now).slice(0, 7);
   const { from, to } = targetPeriodBounds(p);
   return { period: p, periodAr: targetPeriodAr(p), from: riyadhDate(from), to: riyadhDate(new Date(to.getTime() - 1)) };
+}
+
+/**
+ * The figures of the boards that happened in a run of Riyadh days [GOV §1.2; BD §1.2] — Finance's revenue and expenses,
+ * Operations' arrivals, completions, visits and kilograms, Customer Service's conversations and response time,
+ * Procurement's arrivals — read through the same ports, with the same period kind, as the cards. What counts «الآن» on
+ * those ports (open, late, receivable, payable) is not a period figure and is left out.
+ */
+export async function windowFigures(range: KpiDayRange, period: string, now: Date): Promise<Record<string, number | null>> {
+  const [fin, ops] = await Promise.all([ports.financeFacts(range.from, range.to, now), ports.operationalFacts(range.from, range.to, period, now)]);
+  return {
+    revenue: fin.revenueHalalas,
+    expensesApproved: fin.expensesApprovedHalalas,
+    expensesPaid: fin.expensesPaidHalalas,
+    opsIncoming: ops.ops.incoming,
+    opsCompleted: ops.ops.completed,
+    visitsScheduled: ops.ops.visitsScheduled,
+    visitsDone: ops.ops.visitsDone,
+    weightKg: ops.ops.weightKg,
+    csReceived: ops.cs.received,
+    csResponse: ops.cs.responseTime,
+    prcReceived: ops.procurement.received,
+  };
+}
+const PERIOD_KEYS = ['revenue', 'expensesApproved', 'expensesPaid', 'opsIncoming', 'opsCompleted', 'visitsScheduled', 'visitsDone', 'weightKg', 'csReceived', 'csResponse', 'prcReceived'];
+/** The one declared direction among these cards: «متوسط وقت الاستجابة» reports CS §6.11's KPI (Q20); the rest are grey. */
+const DIRECTION: Record<string, 'higher' | 'lower'> = { csResponse: CS_KPIS.find((k) => k.code === 'cs.response_time')!.direction };
+
+/**
+ * The previous period of a board [DECISIONS §45 Q1, Q2, Q20; INSIGHTS_PLAN §3.2]: the period cut at today against the same
+ * calendar period before — a month, a quarter or a year back, cut at the same number of days — read with windowFigures.
+ * `extra` adds figures derived from them (Business Development's profit and margin). `mark` gives each period card its
+ * change and each card that counts «الآن» its «لقطة حالية»; the target cards are read against a target and get neither.
+ */
+export async function previousPeriodOf(
+  p: { period: string; from: string; to: string },
+  now: Date,
+  extra: { keys: string[]; derive: (f: Record<string, number | null>) => Record<string, number | null> } = { keys: [], derive: () => ({}) },
+): Promise<{ window: KpiComparisonWindow | null; mark: <C extends Card>(cards: C[]) => C[] }> {
+  const window = previousWindow(p.from, p.to, now);
+  const read = async (range: KpiDayRange) => {
+    const f = await windowFigures(range, p.period, now);
+    return { ...f, ...extra.derive(f) };
+  };
+  const [cur, prev] = window ? await Promise.all([read(window.current), read(window.previous)]) : [null, null];
+  const keys = new Set([...PERIOD_KEYS, ...extra.keys]);
+  const mark = <C extends Card>(cards: C[]): C[] =>
+    cards.map((c) =>
+      keys.has(c.key)
+        ? { ...c, compare: cur && prev ? compareKpi(cur[c.key], prev[c.key], { unit: c.unit, direction: DIRECTION[c.key] }) : null }
+        : { ...c, snapshot: true as const },
+    );
+  return { window, mark };
 }
 
 export async function performanceDashboard(req: AuthedRequest, q: GovDashboardQuery) {
@@ -57,19 +114,22 @@ export async function performanceDashboard(req: AuthedRequest, q: GovDashboardQu
     listGovTargets(req, { period: p.period, page: 1, limit: 1, mine: false } as never),
   ]);
   const depts = await Department.find({ deletedAt: null }).select('code nameAr').sort({ nameAr: 1 }).lean();
+  // The previous period (DECISIONS §45 Q1): the same days of the period before, through the same ports.
+  const { window, mark } = await previousPeriodOf(p, now);
   await recordAudit(actorFrom(req), { action: 'view', resource: 'governance.dashboard', meta: { period: p.period } });
   const tp = encodeURIComponent(p.period);
   return {
     ...p,
-    financial: [
+    ...freshness(window, now),
+    financial: mark([
       card('revenue', fin.revenueHalalas, 'halalas', report('finance', 'fin.report.revenue')),
       card('expensesApproved', fin.expensesApprovedHalalas, 'halalas', report('finance', 'fin.report.expenses')),
       card('expensesPaid', fin.expensesPaidHalalas, 'halalas', report('finance', 'fin.report.payments')),
       card('receivable', fin.receivableHalalas, 'halalas', report('finance', 'fin.report.ageing')),
       card('payable', fin.payableHalalas, 'halalas', report('finance', 'fin.report.outgoing')),
       card('payableOverdue', fin.payableOverdueHalalas, 'halalas', report('finance', 'fin.report.outgoing'), fin.payableOverdueHalalas ? 'red' : undefined),
-    ],
-    administrative: [
+    ]),
+    administrative: mark([
       card('headcount', sum(heads), 'count', '/governance/employees'),
       card('hrRequestsOpen', sum(hr.open), 'count', report('hr', 'hr.requests')),
       card('hrRequestsLate', sum(hr.late), 'count', report('hr', 'hr.requests'), sum(hr.late) ? 'red' : undefined),
@@ -77,8 +137,8 @@ export async function performanceDashboard(req: AuthedRequest, q: GovDashboardQu
       card('ticketsLate', sum(tickets.late), 'count', '/governance/compliance', sum(tickets.late) ? 'red' : undefined),
       card('tasksOpen', sum(core.open), 'count', '/governance/compliance'),
       card('tasksLate', sum(core.late), 'count', '/governance/compliance', sum(core.late) ? 'red' : undefined),
-    ],
-    operational: [
+    ]),
+    operational: mark([
       card('opsIncoming', ops.ops.incoming, 'count', report('ops', 'ops.report.requests')),
       card('opsOpen', ops.ops.open, 'count', report('ops', 'ops.report.requests')),
       card('opsLate', ops.ops.late, 'count', report('ops', 'ops.report.delays'), ops.ops.late ? 'red' : undefined),
@@ -93,15 +153,15 @@ export async function performanceDashboard(req: AuthedRequest, q: GovDashboardQu
       card('prcOpen', ops.procurement.open, 'count', report('procurement', 'procurement.report.requests')),
       card('itProjectsLate', ops.projects.itLate, 'count', report('it', 'it.report.projects'), ops.projects.itLate ? 'red' : undefined),
       card('mktProjectsLate', ops.projects.mktLate, 'count', report('marketing', 'marketing.projects'), ops.projects.mktLate ? 'red' : undefined),
-    ],
-    governance: [
+    ]),
+    governance: mark([
       card('govTasksNew', govNew, 'count', '/governance/tasks?status=new'),
       card('govTasksInProgress', govProgress, 'count', '/governance/tasks?status=in_progress'),
       card('govTasksLate', govLate, 'count', '/governance/tasks?status=late', govLate ? 'red' : undefined),
       card('govTasksCompleted', govDone, 'count', '/governance/tasks?status=completed'),
       card('notesOpen', notesOpen, 'count', '/governance/notes?state=open'),
       card('actionsLate', actionsLate, 'count', '/governance/log?type=action&late=true', actionsLate ? 'red' : undefined),
-    ],
+    ]),
     targets: (['below', 'achieved', 'exceeded', 'no_data', 'no_source'] as const).map((s) => card(`target_${s}`, (targets.counts as Record<string, number>)[s] ?? 0, 'count', `/governance/targets?period=${tp}&status=${s}`, s === 'below' && (targets.counts as Record<string, number>)[s] ? 'red' : undefined)),
     headcountByDepartment: depts.map((d) => ({ code: d.code, nameAr: d.nameAr, headcount: heads.get(String(d._id)) ?? 0 })).filter((d) => d.headcount > 0),
   };

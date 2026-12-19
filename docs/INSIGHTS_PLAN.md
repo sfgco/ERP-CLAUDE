@@ -9,7 +9,7 @@ Written 2026-12-17 on `infra-insights-plan`, in the temporary platform worktree 
 
 The app's admin panel was not opened, and no code or data was copied from it. The owner's description in §0 is the only source for the features.
 
-**Status: approved by the owner on 2026-12-17: DECISIONS §45, with the rulings in §7. I1 built on 2026-12-19 on `infra-search-cloud`, I2 on `infra-search-2` and I3 on `infra-kpi-compare` (DECISIONS §45 "I1 built", "I2 built", "I3 built"); `DIS`, `TGT`, `WGT`, `PMT`, `FLX`, IT's file and «الوارد من خدمة العملاء» stay out of the search, each with its reason.** Nothing is built on this branch: no product code, setting, sample data or merge. The first slice (the search) starts once `hr-ep1` has merged into `main`, because EP1 rewrites `AppShell.tsx` and the search box lives in its header (§9). EP1 is on `main` since `5371d53`.
+**Status: approved by the owner on 2026-12-17: DECISIONS §45, with the rulings in §7. I1 built on 2026-12-19 on `infra-search-cloud`, I2 on `infra-search-2`, I3 on `infra-kpi-compare` and I4 on `infra-kpi-compare-2` (DECISIONS §45 "I1 built", "I2 built", "I3 built", "I4 built"); `DIS`, `TGT`, `WGT`, `PMT`, `FLX`, IT's file and «الوارد من خدمة العملاء» stay out of the search, each with its reason.** Nothing is built on this branch: no product code, setting, sample data or merge. The first slice (the search) starts once `hr-ep1` has merged into `main`, because EP1 rewrites `AppShell.tsx` and the search box lives in its header (§9). EP1 is on `main` since `5371d53`.
 
 **The owner's rulings of 2026-12-17, in short:**
 - Q1–Q9: (a), with the Google key of Q5 created by IT, not by the team (§9 "Actions on the owner or IT").
