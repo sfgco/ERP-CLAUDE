@@ -91,6 +91,8 @@ r.get('/operations/staff', ...authed, json((req) => requests.operationsStaff(req
 
 // ---- Entities on the party master [SUS §2.2, §6.1; FIN §8] ----------------------------------------
 r.get('/entities', ...guard('sustainability.entities', 'view'), validate(listSusEntitiesQuerySchema, 'query'), json((req) => svc.listEntities(req, req.query as never)));
+// §43 Q3 (b): the one audited move of the one-to-one old sector values, by the department's manager.
+r.post('/entities/sector-moves', ...guard('sustainability.lists', 'edit'), json((req) => svc.moveLegacySectors(req)));
 r.post('/entities', ...guard('sustainability.entities', 'create'), validate(createSusEntitySchema), json((req) => svc.createEntity(req, req.body), 201));
 r.get('/entities/:id', ...guard('sustainability.entities', 'view'), json((req) => svc.getEntity(req, req.params.id)));
 r.patch('/entities/:id', ...guard('sustainability.entities', 'edit'), validate(updateSusEntitySchema), json((req) => svc.updateEntity(req, req.params.id, req.body)));

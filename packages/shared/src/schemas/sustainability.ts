@@ -96,7 +96,13 @@ export const updateSusEntitySchema = z
   .strict();
 export type UpdateSusEntityInput = z.infer<typeof updateSusEntitySchema>;
 export const listSusEntitiesQuerySchema = z
-  .object({ q: z.string().trim().max(120).optional(), sector: z.string().trim().max(60).optional(), region: z.string().trim().max(60).optional() })
+  .object({
+    q: z.string().trim().max(120).optional(),
+    sector: z.string().trim().max(60).optional(),
+    region: z.string().trim().max(60).optional(),
+    /** «جهات تحتاج اختيار قطاع» [DECISIONS §43 Q3]: only the entities whose sector is no longer on the list. */
+    needsSector: z.enum(['1']).optional(),
+  })
   .strict();
 
 // ---- Initiative [SUS §6.1] -------------------------------------------------------------------------

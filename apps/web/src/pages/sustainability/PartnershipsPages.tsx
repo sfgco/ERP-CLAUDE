@@ -392,6 +392,9 @@ export function PartnershipPage() {
   );
 }
 
+/** The states in which the signed copy can still come («لم تُرفع بعد — تُرفع عند التوقيع»). */
+const UNSIGNED_STATES: string[] = ['draft', 'awaiting_approval', 'approved', 'returned'];
+
 function AgreementItem({ a, onAct, onRevise, showPartnership = false }: { a: AgreementCard; onAct: (action: ActionView) => void; onRevise?: () => void; showPartnership?: boolean }) {
   const { t } = useTranslation();
   const { formatDate, formatDateTime } = usePrefs();
@@ -418,14 +421,17 @@ function AgreementItem({ a, onAct, onRevise, showPartnership = false }: { a: Agr
       </div>
       {a.returnReason && a.state === 'returned' && <p className="mt-1 text-red-700">{`${t('sus.agreements.returnReason')}: ${a.returnReason}`}</p>}
       {a.terminationReason && <p className="mt-1 text-slate-600">{`${t('sus.common.reason')}: ${a.terminationReason}`}</p>}
-      <div className="mt-2 flex flex-wrap gap-2">
+      {/* §43 Q5: the two documents say what they are; before signing the second says it is not uploaded yet. */}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         <Button variant="secondary" onClick={() => downloadAttachment(a.fileAttachmentId)}>
           {t('sus.agreements.file')}
         </Button>
-        {a.signedAttachmentId && (
+        {a.signedAttachmentId ? (
           <Button variant="secondary" onClick={() => downloadAttachment(a.signedAttachmentId!)}>
             {t('sus.agreements.signedFile')}
           </Button>
+        ) : (
+          UNSIGNED_STATES.includes(a.state) && <span className="rounded-lg border border-dashed border-slate-300 px-3 py-1.5 text-xs text-slate-500">{t('sus.agreements.notSignedYet')}</span>
         )}
         {a.actions.map((x) => (
           <Button key={x.code} variant={['return', 'terminate'].includes(x.code) ? 'secondary' : 'primary'} onClick={() => onAct(x)}>
@@ -438,6 +444,7 @@ function AgreementItem({ a, onAct, onRevise, showPartnership = false }: { a: Agr
           </Button>
         )}
       </div>
+      <p className="mt-1 text-xs text-slate-500">{t('sus.agreements.filesHint')}</p>
     </li>
   );
 }
@@ -555,7 +562,7 @@ function AgreementDialog({ partnershipId, revise, onClose }: { partnershipId: st
             <Input value={f.title} onChange={(e) => setF((s) => ({ ...s, title: e.target.value }))} />
           </Field>
         </div>
-        <Field label={t('sus.agreements.file')} required error={errors.fileAttachmentId}>
+        <Field label={t('sus.agreements.file')} hint={t('sus.agreements.fileHint')} required error={errors.fileAttachmentId}>
           <FilesInput files={files} onChange={setFiles} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
@@ -594,7 +601,7 @@ function AgreementActionDialog({ agreement, action, onClose }: { agreement: Agre
         )}
         {sign && (
           <>
-            <Field label={t('sus.agreements.signedFile')} required error={errors.signedAttachmentId}>
+            <Field label={t('sus.agreements.signedFile')} hint={t('sus.agreements.signedFileHint')} required error={errors.signedAttachmentId}>
               <FilesInput files={files} onChange={setFiles} />
             </Field>
             <div className="grid grid-cols-2 gap-3">

@@ -36,6 +36,53 @@ export async function assertListValue(key: 'sustainability.sectors' | 'sustainab
 }
 
 // ------------------------------------------------------------------------------------------------
+// Sectors: the list and the values it no longer carries [SUS §1; DECISIONS §43 Q1–Q3]
+// ------------------------------------------------------------------------------------------------
+/** The setting `sustainability.sectors` — its value is the owner's, entered in the settings, never in the code. */
+export const sectorList = async () => (await getSetting('sustainability.sectors')) as string[];
+
+/**
+ * The one-to-one moves of §43 Q3 (b): an old value whose new name is plain. Applied only while the list carries the new
+ * value and no longer the old one; «غير ربحي» has two possible successors and is never guessed — the manager decides.
+ */
+export const SUS_SECTOR_MOVES: readonly { from: string; to: string }[] = [{ from: 'حكومي', to: 'قطاع حكومي' }];
+
+/** The values entities carry that the list no longer has («قيمة سابقة»), each with its count, and the moves open now. */
+export async function legacySectors(sectors?: string[]) {
+  const list = sectors ?? (await sectorList());
+  const rows = await SusEntity.aggregate<{ _id: string; n: number }>([{ $match: { deletedAt: null, sector: { $nin: list } } }, { $group: { _id: '$sector', n: { $sum: 1 } } }, { $sort: { _id: 1 } }]);
+  const values = rows.map((r) => ({ value: r._id, count: r.n }));
+  const moves = SUS_SECTOR_MOVES.filter((m) => list.includes(m.to) && !list.includes(m.from))
+    .map((m) => ({ ...m, count: values.find((v) => v.value === m.from)?.count ?? 0 }))
+    .filter((m) => m.count > 0);
+  return { values, total: values.reduce((n, v) => n + v.count, 0), moves };
+}
+
+/**
+ * §43 Q3 (b): one audited move of the one-to-one old values, run by the department's manager once the list carries the
+ * new names. Each entity moved has its audit entry (before / after) and a line in its log. Idempotent: a second run
+ * finds nothing. The entities left («غير ربحي» and any other old value) wait for the manager's choice, one by one.
+ */
+export async function moveLegacySectors(req: AuthedRequest) {
+  const sectors = await sectorList();
+  const { moves } = await legacySectors(sectors);
+  let moved = 0;
+  for (const m of moves) {
+    const rows = await SusEntity.find({ deletedAt: null, sector: m.from }).select('_id').lean();
+    for (const r of rows) {
+      await withTransaction(async (session) => {
+        const res = await SusEntity.updateOne({ _id: r._id, sector: m.from }, { $set: { sector: m.to } }, { session });
+        if (!res.modifiedCount) return;
+        moved++;
+        await logEvent(req, { recordType: 'entity', recordId: r._id, type: 'edited', fields: ['sector'], from: m.from, to: m.to, note: 'نقل القطاع إلى القائمة الجديدة' }, session);
+        await recordAudit(actorFrom(req), { action: 'update', resource: 'sustainability.entities', resourceId: String(r._id), before: { sector: m.from }, after: { sector: m.to }, meta: { repair: 'sectors', decision: 'DECISIONS §43 Q3' } }, session);
+      });
+    }
+  }
+  return { moved, left: (await legacySectors(sectors)).total };
+}
+
+// ------------------------------------------------------------------------------------------------
 // Materials [SUS §6.1, §9, §11; DECISIONS §26 Q10]
 // ------------------------------------------------------------------------------------------------
 // The list moved to Operations with the weights store in O2 (DECISIONS §28 Q8): one list for every source; the
@@ -50,7 +97,8 @@ export async function setMaterials(req: AuthedRequest, input: SusMaterialsInput)
 // Entities: one party, one Sustainability profile [SUS §2.2, §6.1; FIN §8; DECISIONS §26 Q9]
 // ------------------------------------------------------------------------------------------------
 type EntityRow = { _id: unknown; partyId: unknown; sector: string; region: string; city?: string | null; contacts?: { name: string; mobile: string; altPhone?: string | null; jobTitle?: string | null }[] | null; notes?: string | null; createdAt?: Date };
-async function entityCards(rows: EntityRow[]) {
+async function entityCards(rows: EntityRow[], sectors?: string[]) {
+  const list = sectors ?? (await sectorList());
   const parties = await Party.find({ _id: { $in: rows.map((r) => r.partyId) } }).select('legalNameAr crNumber unifiedNumber phone email roles status').lean();
   const byId = new Map(parties.map((p) => [String(p._id), p]));
   return rows.map((e) => {
@@ -65,6 +113,8 @@ async function entityCards(rows: EntityRow[]) {
       email: p?.email ?? null,
       partyRoles: p?.roles ?? [],
       sector: e.sector,
+      /** «قيمة سابقة»: the sector is no longer on the list (§43 Q3); editing the entity asks for one that is. */
+      sectorLegacy: !list.includes(e.sector),
       region: e.region,
       city: e.city ?? '',
       contacts: (e.contacts ?? []).map((c) => ({ name: c.name, mobile: c.mobile, altPhone: c.altPhone ?? undefined, jobTitle: c.jobTitle ?? undefined })),
@@ -87,16 +137,19 @@ export async function requireEntity(id: string, path = 'entityId') {
   return e;
 }
 
-export async function listEntities(_req: AuthedRequest, q: { q?: string; sector?: string; region?: string }) {
+export async function listEntities(_req: AuthedRequest, q: { q?: string; sector?: string; region?: string; needsSector?: string }) {
+  const sectors = await sectorList();
   const filter: Record<string, unknown> = { deletedAt: null };
   if (q.sector) filter.sector = q.sector;
+  // «جهات تحتاج اختيار قطاع» (§43 Q3): the entities whose sector is an old value.
+  if (q.needsSector === '1') filter.sector = q.sector ? { $eq: q.sector, $nin: sectors } : { $nin: sectors };
   if (q.region) filter.region = q.region;
   if (q.q) {
     const parties = await Party.find({ deletedAt: null, $or: [{ legalNameAr: arabicSearchRegex(q.q) }, { crNumber: q.q }, { unifiedNumber: q.q }] }).select('_id').limit(500).lean();
     filter.partyId = { $in: parties.map((p) => p._id) };
   }
   const rows = await SusEntity.find(filter).sort({ createdAt: -1 }).limit(500).lean();
-  const items = (await entityCards(rows)).sort((a, b) => a.nameAr.localeCompare(b.nameAr, 'ar'));
+  const items = (await entityCards(rows, sectors)).sort((a, b) => a.nameAr.localeCompare(b.nameAr, 'ar'));
   return { items, total: items.length };
 }
 
@@ -147,10 +200,15 @@ export async function updateEntity(req: AuthedRequest, id: string, input: Update
   await assertListValue('sustainability.regions', input.region, 'region');
   const fields = Object.keys(input);
   if (!fields.length) return getEntity(req, id);
+  // §43 Q3: an entity whose sector is an old value is saved only with a sector from the list — nothing is rewritten silently.
+  if (input.sector === undefined && !(await sectorList()).includes(e.sector))
+    throw badRequest(`قطاع الجهة «${e.sector}» قيمة سابقة لم تعد في القائمة`, [{ path: 'sector', message: 'اختر قطاعاً من القائمة' }]);
   const before = { sector: e.sector, region: e.region, city: e.city, notes: e.notes };
   await withTransaction(async (session) => {
     await SusEntity.updateOne({ _id: e._id }, { $set: input }, { session });
-    await logEvent(req, { recordType: 'entity', recordId: e._id, type: 'edited', fields }, session);
+    // A changed sector names its old and new value in the entity's log (§43 Q3: the manager's choice, with his name and time).
+    const sectorChange = input.sector !== undefined && input.sector !== e.sector ? { from: e.sector, to: input.sector } : {};
+    await logEvent(req, { recordType: 'entity', recordId: e._id, type: 'edited', fields, ...sectorChange }, session);
     await recordAudit(actorFrom(req), { action: 'update', resource: 'sustainability.entities', resourceId: id, before, after: input }, session);
   });
   return getEntity(req, id);
@@ -177,13 +235,19 @@ const AVAILABLE: Record<string, boolean> = { initiatives: true, partnerships: tr
 export async function sustainabilityMeta(req: AuthedRequest) {
   const rel = await stageRelations(req);
   const [initiatives, destruction, entities] = await Promise.all([perm(req, 'sustainability.initiatives', 'view'), perm(req, 'sustainability.destruction', 'view'), perm(req, 'sustainability.entities', 'view')]);
+  const sectors = await sectorList();
+  const legacy = entities ? await legacySectors(sectors) : { values: [], total: 0, moves: [] };
   return {
     member: !!initiatives || !!entities,
     operations: rel.includes('ops_staff'),
     opsManager: rel.includes('ops_manager'),
     finance: rel.includes('finance_staff'),
     materials: await listMaterials(),
-    sectors: await getSetting('sustainability.sectors'),
+    sectors,
+    // §43 Q3: the old values still on entities, shown as «قيمة سابقة» and kept as filter values while any entity has one.
+    legacySectors: legacy.values,
+    needsSector: legacy.total,
+    sectorMoves: legacy.moves,
     regions: await getSetting('sustainability.regions'),
     can: {
       viewInitiatives: !!initiatives,
