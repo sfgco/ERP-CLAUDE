@@ -108,8 +108,12 @@ export interface QuoteDetail extends QuoteRow {
   canRespond: boolean;
   canRevise: boolean;
   canCompleteDirectSale?: boolean;
+  /** «مواصفات الحاوية» of the container sale this quote serves (R4, Q52): the quote's own copy once sent. */
+  containerSpec?: ContainerSpec | null;
   rejectionReasons: string[];
 }
+export const CONTAINER_SPEC_FIELDS = ['containerType', 'size', 'dimensions', 'color', 'containerMaterial', 'count'] as const;
+export type ContainerSpec = Partial<Record<(typeof CONTAINER_SPEC_FIELDS)[number], string | number>>;
 export interface ContractRow {
   _id: string;
   number: string;

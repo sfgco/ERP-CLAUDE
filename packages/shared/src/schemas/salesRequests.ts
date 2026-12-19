@@ -191,6 +191,16 @@ const text = (max = 2000) => z.string().trim().max(max);
 const dateStr = z.string().datetime({ offset: true });
 
 /** Per-service field sets, verbatim from SAL §5.1–§5.7 (the customer, owner and attachments are common). */
+/**
+ * «عدد الزيارات» and «المواد» on every Sales service that reaches Operations (R4, DECISIONS §44 O1): the materials from
+ * the one materials list (§26 Q10, §28 Q8), or «لا يوجد». Stored on new rows only; required before the request reaches
+ * Operations (and, for a container sale, before it is raised to Procurement — R4, DECISIONS §42 Q53).
+ */
+export const OPS_MATERIAL_NONE = 'none';
+const opsFacts = {
+  visitCount: z.number().int().min(0).max(1000).optional(),
+  materialCodes: z.array(z.string().trim().min(1).max(40)).max(30).optional(),
+};
 export const containerSaleDetailsSchema = z.object({
   region: text(80).optional(),
   containerType: text(80).optional(),
@@ -198,10 +208,19 @@ export const containerSaleDetailsSchema = z.object({
   count: z.number().int().min(1),
   color: text(40).optional(),
   dimensions: text(120).optional(),
+  /** «مادة الحاوية» — what the container is made of, free text like the type and the colour (Q52). */
+  containerMaterial: text(80).optional(),
   requestDate: dateStr.optional(),
+  /** «موعد التسليم للعميل» (Q53): the key the rental uses; Procurement reads it as its need date, Operations as the requested date. */
+  requestedDeliveryDate: dateStr.optional(),
+  /** «جهة الاتصال في الموقع»: one of the customer file's contacts (SAL §4.1) — no second copy of a phone number. */
+  siteContactId: objectIdSchema.optional(),
   agreedPriceHalalas: money.optional(),
   notes: text().optional(),
+  ...opsFacts,
 });
+/** The specification the customer approves on a container sale's quote (Q52): read-only from «تمت موافقة العميل». */
+export const CONTAINER_SPEC_KEYS = ['containerType', 'size', 'dimensions', 'color', 'containerMaterial', 'count'] as const;
 export const sortingContractDetailsSchema = z.object({
   contractType: text(80).optional(),
   materialTypes: z.array(text(80)).default([]),
@@ -210,6 +229,7 @@ export const sortingContractDetailsSchema = z.object({
   contractDurationMonths: z.number().int().min(1).optional(),
   pickupSchedule: text(500).optional(),
   notes: text().optional(),
+  ...opsFacts,
 });
 export const cleaningContractDetailsSchema = z.object({
   serviceLocation: text(500).optional(),
@@ -221,6 +241,7 @@ export const cleaningContractDetailsSchema = z.object({
   contractDurationMonths: z.number().int().min(1).optional(),
   contractStart: dateStr.optional(),
   contractEnd: dateStr.optional(),
+  materialCodes: opsFacts.materialCodes,
 });
 export const destructionDetailsSchema = z.object({
   contactPersonName: text(120).optional(),
@@ -229,6 +250,7 @@ export const destructionDetailsSchema = z.object({
   materialType: text(80).optional(),
   estimatedQuantityKg: kg.optional(),
   notes: text().optional(),
+  ...opsFacts,
 });
 export const containerRentalDetailsSchema = z.object({
   contactPhone: phoneSchema.optional(),
@@ -246,6 +268,7 @@ export const containerRentalDetailsSchema = z.object({
   containerNumbers: z.array(text(40)).default([]),
   agreedPriceHalalas: money.optional(),
   notes: text().optional(),
+  ...opsFacts,
 });
 export const scrapDetailsSchema = z.object({
   region: text(80).optional(),
@@ -258,6 +281,7 @@ export const scrapDetailsSchema = z.object({
   proposedPriceHalalas: money.optional(),
   agreedPriceHalalas: money.optional(),
   followUpUserId: objectIdSchema.optional(),
+  ...opsFacts,
 });
 export const assetReturnDetailsSchema = z.object({
   region: text(80).optional(),
