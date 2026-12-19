@@ -4,8 +4,10 @@ import { registerExpiryRecipients } from '../../core/documents/service';
 import { registerJob } from '../../core/jobs/registry';
 import { PARTY_BANK_OWNER, canAccessBankChange, mayEditParties } from '../../core/parties/finance.service';
 import { registerRecordResolver } from '../../core/records/resolvers';
+import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
 import { financeUserIds, hasRole } from './access';
-import { runReviewLateAlerts } from './cases.service';
+import { canAccessCase, runReviewLateAlerts } from './cases.service';
+import { FinCase } from './cases.model';
 import { canAccessCustodyFiles, runCustodyAlerts } from './custody.service';
 import { canAccessPaymentFiles, runDueAlerts } from './payments.service';
 import { Invoice } from './invoices.model';
@@ -32,7 +34,7 @@ export function registerFinanceModule(): void {
   registered = true;
   registerRecordAccess('invoice', (req, id) => canAccessInvoice(req, id));
   registerSensitiveOwnerType('invoice');
-  registerRecordResolver('invoice', async (idOrNumber) => {
+  const resolveInvoice = async (idOrNumber: string) => {
     const i = await Invoice.findOne({
       deletedAt: null,
       $or: [
@@ -44,6 +46,13 @@ export function registerFinanceModule(): void {
       .select('number externalNumber')
       .lean();
     return i ? { id: String(i._id), label: i.number ? `${i.number} (${i.externalNumber})` : 'مسودة فاتورة' } : null;
+  };
+  registerRecordResolver('invoice', resolveInvoice);
+  // The search by number [DECISIONS §45 Q15–Q19]: the system's own number only (the program's number stays in
+  // Finance's own search — Q15), so a draft without a number is never found.
+  registerNumberLookup('invoice', 'finance', async (n) => {
+    const i = await Invoice.findOne({ deletedAt: null, number: n }).select('number externalNumber').lean();
+    return i ? [{ id: String(i._id), label: `${i.number} (${i.externalNumber ?? ''})` }] : [];
   });
   registerJob('finance.invoices.overdue', (now) => runInvoiceOverdueAlerts(now), 'daily');
 
@@ -51,6 +60,18 @@ export function registerFinanceModule(): void {
   registerRecordAccess('fin_request', (req, id) => canAccessFinRequest(req, id));
   registerRecordAccess('fin_statement', (req, id) => canAccessFinStatement(req, id));
   registerRecordResolver('fin_request', finRequestLabel);
+  registerNumberLookup('fin_request', 'finance', singleHit(finRequestLabel));
+  registerNumberLookup('fin_statement', 'finance', async (n) => {
+    const st = await FinStatement.findOne({ deletedAt: null, number: n }).select('number').lean();
+    return st ? [{ id: String(st._id), label: st.number }] : [];
+  });
+  // Finance's file over another department's record carries the source's number (INSIGHTS_PLAN §4.2): a Finance user
+  // searching that number opens Finance's review page. Finance's own request is found as itself, not twice.
+  registerRecordAccess('fin_case', (req) => canAccessCase(req));
+  registerNumberLookup('fin_case', 'finance', async (n) => {
+    const cases = await FinCase.find({ number: n, sourceType: { $ne: 'fin_request' } }).select('number title sourceType sourceId').lean();
+    return cases.map((c) => ({ id: String(c._id), linkId: String(c.sourceId), sub: c.sourceType, label: `${c.number} — ${c.title ?? ''}` }));
+  });
   // Party documents [FIN §8 «المستندات»]: the Finance roles; the executive reads. The IBAN letter and the proof of a
   // bank change are sensitive — Finance only, every download audited (FIN §13 «الحسابات البنكية»).
   registerRecordAccess('party', async (req) => (await mayEditParties(req)) || (req.method === 'GET' && hasRole(req.auth.user, 'executive')));

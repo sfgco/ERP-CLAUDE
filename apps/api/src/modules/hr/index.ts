@@ -25,6 +25,9 @@ import {
 } from './requests.service';
 import { registerAssigneeDirectory, registerTaskSourceResolver } from '../../core/tasks/service';
 import { registerPeopleSearch } from '../../core/records/resolvers';
+import { registerNumberLookup } from '../../core/records/numberSearch';
+import { HR_REQUEST_TYPE_AR, type HrRequestType } from '@eayni/shared';
+import { Offer } from './recruitment.model';
 import { registerCalendarSource } from '../../core/calendar/sources';
 import { arabicSearchRegex } from '@eayni/shared';
 import { ON_DUTY_STATUSES } from './service';
@@ -287,6 +290,32 @@ export function registerHrModule(): void {
     return !!(await Offboarding.exists({ _id: id, $or: [{ requestedBy: req.auth.user._id }, ...(me ? [{ employeeId: me._id }] : [])] }));
   });
   for (const t of ['applicant', 'offer', 'offboarding']) registerSensitiveOwnerType(t);
+  // The search by number [DECISIONS §45 Q15–Q19; INSIGHTS_PLAN §5 C4]: each behind HR's own checks (the employee
+  // themself and the direct manager included); an employee file is labelled by its number and name only, and opening it
+  // keeps the field rules of DECISIONS §41.2. A number HR typed by hand stays as typed: only `EMP-YYYY-#####` is found.
+  registerNumberLookup('employee', 'hr', async (n) => {
+    const e = await Employee.findOne({ employeeNumber: n, deletedAt: null }).select('employeeNumber fullNameAr').lean();
+    return e ? [{ id: String(e._id), label: `${e.employeeNumber} — ${e.fullNameAr}` }] : [];
+  });
+  // One's own request opens on «طلباتي» (`/me/requests/:id`).
+  registerNumberLookup('hr_request', 'hr', async (n, req) => {
+    const r = await HrRequest.findOne({ number: n, deletedAt: null }).select('number type requesterUserId').lean();
+    if (!r) return [];
+    const mine = String(r.requesterUserId) === String(req.auth.user._id);
+    return [{ id: String(r._id), label: `${r.number} — ${HR_REQUEST_TYPE_AR[r.type as HrRequestType] ?? ''}`, ...(mine ? { sub: 'mine' } : {}) }];
+  });
+  registerNumberLookup('employee_report', 'hr', async (n) => {
+    const r = await EmployeeReport.findOne({ number: n, deletedAt: null }).select('number').lean();
+    return r ? [{ id: String(r._id), label: r.number }] : [];
+  });
+  registerNumberLookup('offer', 'hr', async (n) => {
+    const o = await Offer.findOne({ number: n, deletedAt: null }).select('number').lean();
+    return o ? [{ id: String(o._id), label: o.number }] : [];
+  });
+  registerNumberLookup('offboarding', 'hr', async (n) => {
+    const o = await Offboarding.findOne({ number: n, deletedAt: null }).select('number').lean();
+    return o ? [{ id: String(o._id), label: o.number }] : [];
+  });
   registerTaskSourceResolver('training', async (idOrNumber) => {
     const t = await Training.findOne({ deletedAt: null, $or: [...(/^[0-9a-f]{24}$/i.test(idOrNumber) ? [{ _id: idOrNumber }] : []), { number: idOrNumber }] }).select('number title').lean();
     return t ? { id: String(t._id), label: `${t.number} ${t.title}` } : null;

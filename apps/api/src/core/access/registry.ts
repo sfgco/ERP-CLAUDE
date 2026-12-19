@@ -17,6 +17,11 @@ export function registerRecordAccess(recordType: string, fn: RecordAccessChecker
   checkers.set(recordType, fn);
 }
 
+/** Whether the owning module registered a check for the type (the number search is fail-closed on types without one). */
+export function hasRecordAccess(recordType: string): boolean {
+  return checkers.has(recordType);
+}
+
 export async function canAccessRecord(
   req: AuthedRequest,
   recordType: string,

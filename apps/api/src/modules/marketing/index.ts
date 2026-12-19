@@ -3,6 +3,7 @@ import { registerRecordAccess } from '../../core/access/registry';
 import { registerJob } from '../../core/jobs/registry';
 import { registerKpiDefinitions } from '../../core/kpi/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
+import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
 import { registerTaskSourceResolver } from '../../core/tasks/service';
 import { registerExpiryRecipients } from '../../core/documents/service';
 import { canOnProject, marketingManagerUserIds, perm } from './access';
@@ -46,6 +47,10 @@ export function registerMarketingModule(): void {
     const plan = await MktPlan.findOne({ _id: id, deletedAt: null }).select('projectId').lean();
     return !!plan && canReadProjectPlan(req, plan.projectId);
   });
+  registerNumberLookup('marketing_plan', 'marketing', async (n) => {
+    const plan = await MktPlan.findOne({ number: n, deletedAt: null }).select('number title').lean();
+    return plan ? [{ id: String(plan._id), label: `${plan.number} — ${plan.title}` }] : [];
+  });
   // Files of an expense or a ticket open for whoever may open the request (Marketing reach, Finance, Procurement).
   // Library files: approved material for every reader of the library; a pending upload for its uploader and the manager.
   registerRecordAccess('marketing_asset', (req, id) => canReadAsset(req, id));
@@ -53,6 +58,10 @@ export function registerMarketingModule(): void {
   registerRecordAccess('marketing_ticket', (req, id) => canReadRequest(req, 'ticket', id));
   registerRecordResolver('marketing_expense', (id) => requestLabel('expense', id));
   registerRecordResolver('marketing_ticket', (id) => requestLabel('ticket', id));
+  // The search by number [DECISIONS §45 Q15–Q19]: an expense draws `FRQ` and a ticket `PRQ` (shared with Finance and
+  // Procurement); each is found by its own module.
+  registerNumberLookup('marketing_expense', 'marketing', singleHit((n) => requestLabel('expense', n)));
+  registerNumberLookup('marketing_ticket', 'marketing', singleHit((n) => requestLabel('ticket', n)));
   // «إمكانية ربط المهمة بمشروع أو حملة» [MKT §11]: tasks and calendar events link to a project or a campaign.
   const resolveProject = async (idOrNumber: string) => {
     const p = await MktProject.findOne(byIdOrNumber(idOrNumber)).select('number nameAr').lean();
@@ -63,8 +72,10 @@ export function registerMarketingModule(): void {
     return c ? { id: String(c._id), label: `${c.number} — ${c.nameAr}` } : null;
   };
   registerRecordResolver('marketing_project', resolveProject);
+  registerNumberLookup('marketing_project', 'marketing', singleHit(resolveProject));
   registerTaskSourceResolver('marketing_project', resolveProject);
   registerRecordResolver('marketing_campaign', resolveCampaign);
+  registerNumberLookup('marketing_campaign', 'marketing', singleHit(resolveCampaign));
   registerTaskSourceResolver('marketing_campaign', resolveCampaign);
   // Contract expiry alerts (core documents job) go to the project owner and the Marketing managers.
   registerExpiryRecipients('marketing_project', async (ownerId) => {

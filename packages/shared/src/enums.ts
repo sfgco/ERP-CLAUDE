@@ -51,6 +51,8 @@ export const AUDIT_ACTIONS = [
   'transition',
   'approve',
   'reject',
+  // The search by document number [DECISIONS §45 Q19]: one entry per search, the number and the result count.
+  'search',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

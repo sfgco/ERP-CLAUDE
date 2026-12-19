@@ -2,6 +2,9 @@ export { GOV_ROLES, GOV_EXECUTIVE_GRANTS } from './roles';
 export { governanceRouter } from './routes';
 import { registerRecordAccess, registerRecordLock } from '../../core/access/registry';
 import { registerJob } from '../../core/jobs/registry';
+import { registerNumberLookup } from '../../core/records/numberSearch';
+import { GovNote, GovNotice, GovTask } from './model';
+import { govReach } from './access';
 import { registerWorkSource } from '../../core/tasks/service';
 import { canReadTaskFiles, govTaskWorkItems } from './tasks.service';
 import { runActionReminders, runTaskReminders } from './jobs';
@@ -33,6 +36,22 @@ export function registerGovernanceModule(): void {
   registerJob('gov.actionReminders', (now) => runActionReminders(now), 'frequent');
   registerRecordAccess('gov_note', (req, id) => canReadNoteFiles(req, id));
   registerRecordLock('gov_note', async () => true);
+  // The search by number [DECISIONS §45 Q15–Q19]: each behind the same check as its files. A notice opens on
+  // Governance's page for Governance and the executive, and on «تعاميمي» for a recipient.
+  registerNumberLookup('gov_task', 'governance', async (n) => {
+    const d = await GovTask.findOne({ number: n }).select('number title').lean();
+    return d ? [{ id: String(d._id), label: `${d.number} — ${d.title}` }] : [];
+  });
+  registerNumberLookup('gov_notice', 'governance', async (n, req) => {
+    const d = await GovNotice.findOne({ number: n }).select('number title').lean();
+    if (!d) return [];
+    const r = govReach(req);
+    return [{ id: String(d._id), label: `${d.number} — ${d.title}`, ...(r.member || r.executive ? {} : { sub: 'mine' }) }];
+  });
+  registerNumberLookup('gov_note', 'governance', async (n) => {
+    const d = await GovNote.findOne({ number: n }).select('number title').lean();
+    return d ? [{ id: String(d._id), label: `${d.number} — ${d.title}` }] : [];
+  });
   // g4 [GOV §1.6; Q19]: a target below its minimum at period end (or under the owner's pace during it), told once.
   registerJob('gov.lowPerformance', (now) => runLowPerformance(now), 'daily');
   // g5 [GOV §1.6; Q20]: platform tasks and IT and Marketing projects newly past their date, told to Governance once.

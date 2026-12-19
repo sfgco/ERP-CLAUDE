@@ -70,6 +70,12 @@ async function sidesOf(req: AuthedRequest, d: Lean): Promise<Sides> {
   return { requester, handler, view };
 }
 
+/** A discussion by its number, for the search by number [DECISIONS §45 Q15–Q19]; access is checked by the caller. */
+export async function discussionByNumber(number: string): Promise<{ id: string; label: string } | null> {
+  const d = await Discussion.findOne({ number }).select('number title').lean();
+  return d ? { id: String(d._id), label: `${d.number} — ${d.title}` } : null;
+}
+
 export async function canAccessDiscussion(req: AuthedRequest, id: string): Promise<boolean> {
   if (!Types.ObjectId.isValid(id)) return false;
   const d = (await Discussion.findById(id).lean()) as Lean | null;

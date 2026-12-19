@@ -1,6 +1,7 @@
 import { registerRecordAccess } from '../../core/access/registry';
 import { registerJob } from '../../core/jobs/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
+import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
 import { registerTagRenamer } from '../../core/tags/service';
 import { registerTaskSourceResolver } from '../../core/tasks/service';
 import {
@@ -49,6 +50,8 @@ export function registerSalesModule(): void {
     return o ? { id: String(o._id), label: `${o.number} — ${o.title}` } : null;
   };
   registerRecordResolver('opportunity', resolve);
+  // The search by number [DECISIONS §45 Q15–Q19]: Sales' records, each behind its own access check.
+  registerNumberLookup('opportunity', 'sales', singleHit(resolve));
   registerTaskSourceResolver('opportunity', resolve);
   // «عميل جديد / فرصة بيعية جديدة»: the first opportunity is created with the customer, in the same transaction.
   registerCustomerCreatedHook(async ({ customer, input, req, session }) => {
@@ -117,6 +120,7 @@ export function registerSalesModule(): void {
     return r ? { id: String(r._id), label: `${r.number} — ${r.title}` } : null;
   };
   registerRecordResolver('sales_request', resolveRequest);
+  registerNumberLookup('sales_request', 'sales', singleHit(resolveRequest));
   registerTaskSourceResolver('sales_request', resolveRequest);
   registerTagRenamer(async (scope, from, to) => {
     if (scope !== 'sales') return;
@@ -132,7 +136,7 @@ export function registerSalesModule(): void {
   // Quotes and contracts [SAL §6.3, §7]: files hang on them; contract alerts run daily.
   registerRecordAccess('quote', (req, id) => canAccessQuote(req, id));
   registerRecordAccess('sales_contract', (req, id) => canAccessContract(req, id));
-  registerRecordResolver('quote', async (idOrNumber) => {
+  const resolveQuote = async (idOrNumber: string) => {
     const q = await Quote.findOne({
       deletedAt: null,
       $or: [
@@ -143,8 +147,10 @@ export function registerSalesModule(): void {
       .select('number')
       .lean();
     return q ? { id: String(q._id), label: q.number } : null;
-  });
-  registerRecordResolver('sales_contract', async (idOrNumber) => {
+  };
+  registerRecordResolver('quote', resolveQuote);
+  registerNumberLookup('quote', 'sales', singleHit(resolveQuote));
+  const resolveContract = async (idOrNumber: string) => {
     const c = await SalesContract.findOne({
       deletedAt: null,
       $or: [
@@ -155,7 +161,9 @@ export function registerSalesModule(): void {
       .select('number')
       .lean();
     return c ? { id: String(c._id), label: c.number } : null;
-  });
+  };
+  registerRecordResolver('sales_contract', resolveContract);
+  registerNumberLookup('sales_contract', 'sales', singleHit(resolveContract));
   registerJob('sales.contracts.alerts', (now) => runContractAlerts(now), 'daily');
   // Documents library [SAL §8.2]: the PDF hangs on its library row; old versions stay readable.
   registerRecordAccess('sales_library', (req, id) => canAccessLibraryDoc(req, id));

@@ -6,7 +6,7 @@ import { registerJob } from './core/jobs/registry';
 import { runTaskReminders, runUnassignedTaskReminders } from './core/tasks/jobs';
 import { registerTaskAccess } from './core/tasks/service';
 import { registerRecordAccess } from './core/access/registry';
-import { canAccessDiscussion } from './core/discussions/service';
+import { canAccessDiscussion, discussionByNumber } from './core/discussions/service';
 import { runEventReminders } from './core/calendar/jobs';
 import { runDocumentExpiryAlerts } from './core/documents/service';
 import { registerExportResource } from './core/export/service';
@@ -75,6 +75,7 @@ import { BD_EXECUTIVE_GRANTS, BD_ROLES, registerBdModule } from './modules/bd';
 import { runPrepReminders } from './core/calendar/jobs';
 import { canAccessEvent } from './core/calendar/service';
 import { registerRecordResolver } from './core/records/resolvers';
+import { registerNumberLookup, singleHit } from './core/records/numberSearch';
 import { CalendarEvent } from './core/calendar/model';
 import { takeOverModuleTargets } from './core/targets/takeover';
 import { repairRetiredSalesStates } from './modules/sales/repairs';
@@ -97,6 +98,8 @@ export function registerModules(): void {
   registerTaskAccess();
   // Department discussions [SAL §10.3]: files on a discussion follow the discussion's circle.
   registerRecordAccess('discussion', (req, id) => canAccessDiscussion(req, id));
+  // The search by number [DECISIONS §45 Q15–Q19]: discussions and events, each behind its own access check.
+  registerNumberLookup('discussion', 'discussions', singleHit(discussionByNumber));
   registerJob('calendar.reminders', (now) => runEventReminders(now), 'frequent');
   // Shared calendar [MKT §9]: the preparation-start reminder; files and linked tasks hang on the event.
   registerJob('calendar.prep_reminders', (now) => runPrepReminders(now), 'frequent');
@@ -109,6 +112,10 @@ export function registerModules(): void {
       .select('number title')
       .lean();
     return ev ? { id: String(ev._id), label: `${ev.number} — ${ev.title}` } : null;
+  });
+  registerNumberLookup('calendar_event', 'calendar', async (n) => {
+    const ev = await CalendarEvent.findOne({ deletedAt: null, number: n }).select('number title').lean();
+    return ev ? [{ id: String(ev._id), label: `${ev.number} — ${ev.title}` }] : [];
   });
   registerJob('documents.expiry', (now) => runDocumentExpiryAlerts(now), 'daily');
   registerJob('outbox.retention', (now) => purgeDeliveredEvents(now), 'daily'); // review G8

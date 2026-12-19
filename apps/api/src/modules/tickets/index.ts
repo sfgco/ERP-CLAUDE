@@ -3,6 +3,7 @@ import { registerJob } from '../../core/jobs/registry';
 import { registerRecordAccess, registerSensitiveOwnerType } from '../../core/access/registry';
 import { effectivePermission } from '../../core/rbac/service';
 import { registerTaskSourceResolver } from '../../core/tasks/service';
+import { registerNumberLookup } from '../../core/records/numberSearch';
 import { Ticket } from './model';
 import { visibilityFilter } from './service';
 import { runTicketFollowUps } from './jobs';
@@ -25,6 +26,11 @@ export function registerTicketsModule(): void {
     return !!(await Ticket.exists({ _id: id, deletedAt: null, ...filter }));
   });
   registerSensitiveOwnerType('ticket');
+  // The search by number [DECISIONS §45 Q15–Q19]: the ticket sits with its target department.
+  registerNumberLookup('ticket', 'portal', async (n) => {
+    const t = await Ticket.findOne({ number: n, deletedAt: null }).select('number subject departmentCode').lean();
+    return t ? [{ id: String(t._id), label: `${t.number} — ${t.subject}`, departmentCode: t.departmentCode }] : [];
+  });
   registerTaskSourceResolver('ticket', async (idOrNumber) => {
     const t = await Ticket.findOne({
       deletedAt: null,
