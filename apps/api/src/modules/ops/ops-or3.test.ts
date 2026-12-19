@@ -17,11 +17,13 @@ const here = { lat: 24.71, lng: 46.67, accuracyM: 12 };
 async function twoVisits(fx: OpsFx) {
   const rental = await rentalAtOps(fx);
   await rebuildJobs();
-  const start = at(30);
+  // Two days ahead, both in the same Riyadh day whatever the hour the test runs.
+  const day = riyadhDay(at(48));
+  const onDay = (hh: number) => new Date(`${day}T${String(hh).padStart(2, '0')}:00:00+03:00`).toISOString();
   const mk = async (userId: string, h: number) => {
     const v = await api(fx.t.khalid).post(`/ops/requests/sales_request/${rental.id}/visits`, {
       type: 'deliver',
-      scheduledStart: at(30 + h),
+      scheduledStart: onDay(9 + h),
       assigneeUserIds: [userId],
     });
     expect(v.status, JSON.stringify(v.body)).toBe(201);
@@ -29,7 +31,7 @@ async function twoVisits(fx: OpsFx) {
   };
   const forFahad = await mk(String(fx.u.fahad._id), 0);
   const forYousef = await mk(String(fx.u.yousef._id), 1);
-  return { day: riyadhDay(start), forFahad, forYousef };
+  return { day, forFahad, forYousef };
 }
 const numbers = (items: { number: string }[]) => items.map((i) => i.number);
 
@@ -52,7 +54,7 @@ describe('Operations OR3 — the day [OPS §2.4, §7; DECISIONS §44 Q9–Q11]',
     expect(numbers(byName(fx.u.yousef.displayNameAr)!.items)).toEqual([forYousef.number]);
     expect(byName(fx.u.fahad.displayNameAr)!.items[0].stateAr).toBe('مجدولة');
     // Another day shows another day.
-    const other = await api(fx.t.khalid).get(`/ops/visits/day?view=team&day=${riyadhDay(at(30 + 72))}`);
+    const other = await api(fx.t.khalid).get(`/ops/visits/day?view=team&day=${riyadhDay(at(48 + 72))}`);
     expect(numbers(other.body.items)).not.toContain(forFahad.number);
 
     // «موظف التشغيل» sees the department's day and may not move.
@@ -139,7 +141,7 @@ describe('Operations OR3 — the day [OPS §2.4, §7; DECISIONS §44 Q9–Q11]',
     expect(team.status, JSON.stringify(team.body)).toBe(201);
     const toTeam = await move(fx.t.khalid, {
       assigneeUserIds: [],
-      teamId: team.body._id,
+      teamId: team.body.items.find((x: { nameAr: string }) => x.nameAr === 'فريق التسليم')._id,
       reason: 'يتولاها الفريق',
     });
     expect(toTeam.status, JSON.stringify(toTeam.body)).toBe(200);
