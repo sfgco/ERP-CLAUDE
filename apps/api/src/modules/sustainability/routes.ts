@@ -7,6 +7,8 @@ import {
   listSusVolunteeringQuerySchema,
   recordSusKpiActualSchema,
   saveSusAnnualReportSchema,
+  saveSusReportNoteSchema,
+  susMonthlyReportQuerySchema,
   susVolunteeringStateSchema,
   updateSusVolunteeringSchema,
   uploadSusPlanSchema,
@@ -66,6 +68,16 @@ import { sendHtml } from '../../core/templates/render';
 import { badRequest } from '../../core/http/errors';
 import { z } from 'zod';
 import { entityRecords } from './entityFile';
+import * as monthly from './monthlyReport';
+
+/** An Excel file to download, named by the server. */
+const xlsx = (fn: (req: AuthedRequest) => Promise<{ file: Buffer; name: string }>): RequestHandler =>
+  asyncHandler(async (req, res) => {
+    const { file, name } = await fn(req as AuthedRequest);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+    res.send(file);
+  });
 
 /**
  * Sustainability API [SUS], mounted at `/api/v1/sustainability`. `authorize` checks that the caller holds the
@@ -192,6 +204,12 @@ const yearOf = (raw: string): number => {
   if (!Number.isInteger(y) || y < 2000 || y > 2100) throw badRequest('السنة غير صحيحة');
   return y;
 };
+// SR5 [SUS §11; DECISIONS §43 Q10–Q17]: «التقرير الشهري» — read by the department and the executive; notes by the manager;
+// its Excel and the annual report's, without the impact, by the manager and the executive.
+r.get('/reports/monthly', ...guard('sustainability.reports', 'view'), validate(susMonthlyReportQuerySchema, 'query'), json((req) => monthly.monthlyReport(req, req.query as { period?: string })));
+r.post('/reports/monthly/notes', ...guard('sustainability.kpi', 'edit'), validate(saveSusReportNoteSchema), json((req) => monthly.saveReportNote(req, req.body), 201));
+r.get('/reports/monthly/xlsx', ...guard('sustainability.reports', 'export'), validate(susMonthlyReportQuerySchema, 'query'), xlsx((req) => monthly.monthlyReportXlsx(req, req.query as { period?: string })));
+r.get('/annual-report/:year/xlsx', ...guard('sustainability.reports', 'export'), xlsx((req) => monthly.annualReportXlsx(req, yearOf(req.params.year))));
 r.get('/annual-report/:year', ...guard('sustainability.reports', 'view'), json((req) => community.annualReport(req, yearOf(req.params.year))));
 r.put('/annual-report/:year', ...guard('sustainability.reports', 'export'), validate(saveSusAnnualReportSchema), json((req) => community.saveAnnualReport(req, yearOf(req.params.year), req.body)));
 r.get(

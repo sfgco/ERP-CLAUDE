@@ -74,7 +74,7 @@ describe('Sustainability notifications and verbatim lists [SUS §5, §6.2, §9, 
   });
 
   it('the five KPIs of SUS §3 with the spec names and periods, and SR4’s «إيرادات المبادرات»; the form title of §10; nothing invented for impact', () => {
-    expect(SUS_KPIS.map((k) => [k.nameAr, k.periodAr])).toEqual([['المواد المحولة عن المرادم (طن)', 'شهري'], ['الانبعاثات المتجنبة (طن CO₂e)', 'ربع سنوي'], ['عدد الشراكات الفعالة', 'ربع سنوي'], ['قيمة المنح والدعم المستقطب', 'سنوي'], ['عدد المستفيدين من برامج التوعية', 'ربع سنوي'], ['إيرادات المبادرات', 'شهري']]);
+    expect(SUS_KPIS.map((k) => [k.nameAr, k.periodAr])).toEqual([['المواد المحولة عن المرادم (طن)', 'شهري'], ['الانبعاثات المتجنبة (طن CO₂e)', 'ربع سنوي'], ['عدد الشراكات الفعالة', 'ربع سنوي'], ['قيمة المنح والدعم المستقطب', 'سنوي'], ['عدد المستفيدين من برامج التوعية', 'ربع سنوي'], ['إيرادات المبادرات', 'شهري'], ['التوعية والمبادرات', 'شهري'], ['الفعاليات المجتمعية', 'سنوي'], ['الشراكات المجتمعية', 'شهري']]);
     expect(susWeightsFormTitle(2026)).toBe('أوزان الجمعيات والمبادرات 2026');
     expect(DEFAULT_SUS_INDICATORS.map((i) => i.nameAr)).toEqual(['الانبعاثات المتجنبة', 'المياه الموفرة', 'الطاقة الموفرة']);
     expect(DEFAULT_SUS_INDICATORS.some((i) => 'unit' in i || 'value' in i)).toBe(false);

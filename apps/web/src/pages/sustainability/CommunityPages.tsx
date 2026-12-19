@@ -704,6 +704,18 @@ export function AnnualReportPage() {
     },
     onError: (err) => toast(errorMessage(err), 'error'),
   });
+  const excel = useMutation({
+    mutationFn: async () => {
+      const res = await api<Response>(`/sustainability/annual-report/${year}/xlsx`, { raw: true });
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `annual-report-${year}.xlsx`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    },
+    onError: (err) => toast(errorMessage(err), 'error'),
+  });
   const d = q.data;
   return (
     <>
@@ -716,6 +728,12 @@ export function AnnualReportPage() {
             <Button variant="secondary" onClick={() => print.mutate()} loading={print.isPending} disabled={!d}>
               {t('sus.annual.print')}
             </Button>
+            {/* SR5 [DECISIONS §43 Q10 (c)]: the page's sections in Excel, without the impact section. */}
+            {d?.can.edit && (
+              <Button variant="secondary" onClick={() => excel.mutate()} loading={excel.isPending}>
+                {t('sus.annual.excel')}
+              </Button>
+            )}
           </>
         }
       />

@@ -360,6 +360,10 @@ export const SUS_KPIS = [
   { code: 'sus.grants_value', nameAr: 'قيمة المنح والدعم المستقطب', unit: 'halalas', period: 'year', periodAr: 'سنوي', slice: 'SU3' },
   { code: 'sus.awareness_beneficiaries', nameAr: 'عدد المستفيدين من برامج التوعية', unit: 'count', period: 'quarter', periodAr: 'ربع سنوي', slice: 'SU4' },
   { code: 'sus.initiative_revenue', nameAr: 'إيرادات المبادرات', unit: 'halalas', period: 'month', periodAr: 'شهري', slice: 'SR4' },
+  // SR5 [DECISIONS §43 Q11–Q13]: the three counts of «التقرير الشهري», measures of the one store whose values stay empty.
+  { code: 'sus.awareness_initiatives', nameAr: 'التوعية والمبادرات', unit: 'count', period: 'month', periodAr: 'شهري', slice: 'SR5' },
+  { code: 'sus.community_events', nameAr: 'الفعاليات المجتمعية', unit: 'count', period: 'year', periodAr: 'سنوي', slice: 'SR5' },
+  { code: 'sus.community_partnerships', nameAr: 'الشراكات المجتمعية', unit: 'count', period: 'month', periodAr: 'شهري', slice: 'SR5' },
 ] as const;
 export type SusKpiCode = (typeof SUS_KPIS)[number]['code'];
 export const SUS_KPI_CODES = SUS_KPIS.map((k) => k.code) as [SusKpiCode, ...SusKpiCode[]];
@@ -651,3 +655,32 @@ export const saveSusAnnualReportSchema = z
   .object({ sections: z.object(Object.fromEntries(SUS_ANNUAL_SECTIONS.map((s) => [s, text(8000).optional()])) as Record<SusAnnualSection, z.ZodOptional<z.ZodString>>).strict() })
   .strict();
 export type SaveSusAnnualReportInput = z.infer<typeof saveSusAnnualReportSchema>;
+
+// ---- «التقرير الشهري» [SUS §11; DECISIONS §43 Q10–Q17] --------------------------------------------------------
+/** The rows of the template «التقرير الشهري لقسم التنمية», in its order. No impact row. */
+export const SUS_MONTHLY_ROWS = ['awareness', 'events', 'partnerships', 'associations', 'others', 'revenue'] as const;
+export type SusMonthlyRow = (typeof SUS_MONTHLY_ROWS)[number];
+export const SUS_MONTHLY_ROW_AR: Record<SusMonthlyRow, string> = {
+  awareness: 'التوعية والمبادرات',
+  events: 'الفعاليات المجتمعية',
+  partnerships: 'الشراكات المجتمعية',
+  associations: 'أوزان الجمعيات',
+  others: 'أوزان بقية الجهات',
+  revenue: 'الإيراد الشهري',
+};
+/** «ملاحظات» and the typed reference beside «موقع الشاهد». */
+export const SUS_REPORT_NOTE_KINDS = ['note', 'evidence'] as const;
+export type SusReportNoteKind = (typeof SUS_REPORT_NOTE_KINDS)[number];
+const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الشهر بصيغة YYYY-MM');
+export const susMonthlyReportQuerySchema = z.object({ period: monthSchema.optional() }).strict();
+export type SusMonthlyReportQuery = z.infer<typeof susMonthlyReportQuerySchema>;
+/** A new version of a row's note or typed reference; an empty text withdraws the wording, and the versions stay. */
+export const saveSusReportNoteSchema = z
+  .object({
+    period: z.string(requiredAr('اختر الشهر', 'الشهر بصيغة YYYY-MM')).regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الشهر بصيغة YYYY-MM'),
+    rowKey: z.enum(SUS_MONTHLY_ROWS, { errorMap: () => ({ message: 'اختر بنداً من التقرير' }) }),
+    kind: z.enum(SUS_REPORT_NOTE_KINDS, { errorMap: () => ({ message: 'نوع النص غير معروف' }) }),
+    text: z.string(requiredAr('النص مطلوب', 'النص نص')).trim().max(2000, 'النص لا يتجاوز 2000 حرف'),
+  })
+  .strict();
+export type SaveSusReportNoteInput = z.infer<typeof saveSusReportNoteSchema>;

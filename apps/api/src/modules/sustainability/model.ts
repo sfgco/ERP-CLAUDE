@@ -435,3 +435,24 @@ const annualSchema = new Schema(
   { timestamps: true },
 );
 export const SusAnnualReport = model('SusAnnualReport', annualSchema);
+
+/**
+ * «ملاحظات» and the typed reference beside «موقع الشاهد» of «التقرير الشهري» [SUS §11; DECISIONS §43 Q10–Q17]: one row
+ * and month, written by the department's manager as append-only versions — never edited or deleted (golden rule 3).
+ */
+const reportNoteSchema = new Schema(
+  {
+    report: { type: String, enum: ['monthly'], required: true },
+    period: { type: String, required: true },
+    rowKey: { type: String, required: true },
+    kind: { type: String, enum: ['note', 'evidence'], required: true },
+    text: { type: String, default: '' },
+    version: { type: Number, required: true },
+    byUserId: { type: oid, ref: 'User', required: true },
+    byName: String,
+    at: { type: Date, required: true },
+  },
+  { versionKey: false },
+);
+reportNoteSchema.index({ report: 1, period: 1, rowKey: 1, kind: 1, version: 1 }, { unique: true });
+export const SusReportNote = model('SusReportNote', reportNoteSchema);
