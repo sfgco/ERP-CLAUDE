@@ -4,6 +4,7 @@ import {
   OPS_DEPARTMENT_AR,
   OPS_MOVEMENT_AR,
   OPS_PHASE_AR,
+  OPS_RECEIPT_SOURCE_AR,
   OPS_REPORTS,
   OPS_VISIT_STATE_AR,
   OPS_VISIT_TYPE_AR,
@@ -11,6 +12,7 @@ import {
   type OpsContainerStatus,
   type OpsMovementKind,
   type OpsPhase,
+  type OpsReceiptSource,
   type OpsVisitState,
   type OpsVisitType,
 } from '@eayni/shared';
@@ -18,6 +20,7 @@ import { badRequest } from '../../core/http/errors';
 import { registerExportResource, type ExportField } from '../../core/export/service';
 import { dayEnd, dayStart, userNames } from './access';
 import { OpsContainer, OpsContainerMovement, OpsJob, OpsVehicle, OpsVehicleBooking, OpsVisit } from './model';
+import { registerDailyWeightsExport } from './weights/export';
 import { materialNames } from './weights/materials';
 import { WeightReceipt } from './weights/model';
 
@@ -68,6 +71,8 @@ const ar = (m: Record<string, string>, k: unknown) => m[String(k)] ?? String(k ?
 export const OPS_REPORT_RESOURCES = OPS_REPORTS.map((r) => r.resource);
 
 export function registerOpsReports(): void {
+  // The export of the daily report page, beside the seven reports (DECISIONS §44 N6).
+  registerDailyWeightsExport();
   // 1. «تقرير الطلبات التشغيلية حسب القسم والحالة»
   register(
     'ops.report.requests',
@@ -87,14 +92,14 @@ export function registerOpsReports(): void {
   };
   const findVisits = (where: Row, limit: number) => OpsVisit.find(where).sort({ scheduledStart: 1 }).limit(limit).lean();
   register('ops.report.visits', visitFields, async (f, limit) => visitRows(await findVisits(visitWhere(f, f.service ? { type: f.service } : {}), limit)));
-  // 3. «تقرير الأوزان والمواد المستلمة»
+  // 3. «تقرير الأوزان والمواد المستلمة» — the source by its Arabic name, as the daily report shows it (DECISIONS §44 N6).
   register(
     'ops.report.weights',
     [plain('receivedOn', 'تاريخ الاستلام'), plain('number', 'رقم السجل'), plain('source', 'المصدر'), plain('sourceNumber', 'رقم الطلب'), plain('label', 'الجهة'), plain('region', 'المنطقة'), plain('material', 'نوع المادة'), plain('kg', 'الوزن (كجم)'), plain('by', 'سجّله')],
     async (f, limit) => {
       const where: Row = { supersededById: null, ...(f.from || f.to ? { receivedOn: { ...(f.from ? { $gte: f.from } : {}), ...(f.to ? { $lte: f.to } : {}) } } : {}), ...(f.region ? { region: f.region } : {}), ...(f.employee ? { byUserId: new Types.ObjectId(f.employee) } : {}), ...(f.service ? { sourceType: f.service } : {}) };
       const [rows, names] = await Promise.all([WeightReceipt.find(where).sort({ receivedOn: 1 }).limit(limit).lean(), materialNames()]);
-      return rows.flatMap((r) => r.lines.map((l) => ({ receivedOn: r.receivedOn, number: r.number, source: r.sourceType, sourceNumber: r.sourceNumber ?? '', label: r.sourceLabel ?? '', region: r.region ?? '', material: names.get(l.materialCode) ?? l.materialCode, kg: l.weightKg, by: r.byName ?? '' })));
+      return rows.flatMap((r) => r.lines.map((l) => ({ receivedOn: r.receivedOn, number: r.number, source: OPS_RECEIPT_SOURCE_AR[r.sourceType as OpsReceiptSource] ?? r.sourceType, sourceNumber: r.sourceNumber ?? '', label: r.sourceLabel ?? '', region: r.region ?? '', material: names.get(l.materialCode) ?? l.materialCode, kg: l.weightKg, by: r.byName ?? '' })));
     },
   );
   // 4. «تقرير مخزون الحاويات وحركتها»

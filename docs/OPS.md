@@ -51,6 +51,7 @@ Sample logins (password `Sample12345!`, sample data only; **every person, entity
 20. **«مهامي»** — rashed → «المهام»: the card «أعمال مسندة إليّ من الأقسام» lists his open visits (no task row is created for them). [EP §10, plan §11 item 5]
 21. **Reminders and late** — a visit within the reminder time tells its people once («تذكير بموعد زيارة ميدانية»; the calendar's default 60 minutes while `ops.visitReminderMinutes` is empty). Nothing is marked late until the manager sets «مهلة السماح بعد يوم الزيارة». [OPS §3, Q10]
 22. **Weights store** — khalid → «التقرير اليومي للأوزان» (menu «التشغيل»): every source of the one store (initiatives, destruction requests, entities, Sales requests, Customer Service transfers); «تصحيح» is the manager's only. Sustainability's own report still shows its sources only. «إعدادات التشغيل والفرق» → «قائمة المواد»: one list for every source; khalid adds a material. [SUS §10, OPS §5, Q8]
+    - **The export of the daily report (OR5 — DECISIONS §44 N6)** — khalid → «التقرير اليومي للأوزان», period 2026-10-01 to today: the cards show each total in kilograms and in tons, and «المجموع حسب مصدر الاستلام» a card for each source. «Excel» and «PDF (طباعة)» export what the page shows with the same filters: a row for each receipt, a column for each material in kilograms, the totals line in kilograms and in tons, a subtotal for each source; «الحقول المصدَّرة» chooses the columns. fahad reads the page and has no export; abdullah exports. [OPS §5, §6; SUS §10]
 
 ## Walk — O3 (about 15 minutes)
 
