@@ -22,7 +22,11 @@ export function registerCsStaleSources(): void {
     key: 'cs_conversation',
     async find(req, q) {
       if (!(await reach(req)).view) return null;
-      const docs = await staleDocs(CsConversation, { cutoff: q.cutoff, finalStates: ['completed', 'closed'], visibility: {} });
+      const docs = await staleDocs(CsConversation, {
+        cutoff: q.cutoff,
+        finalStates: ['completed', 'closed'],
+        visibility: {},
+      });
       return docs.map((c) => ({
         id: String(c._id),
         number: c.number,

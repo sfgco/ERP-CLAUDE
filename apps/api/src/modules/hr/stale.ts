@@ -1,4 +1,9 @@
-import { HR_REQUEST_STATE_AR, HR_REQUEST_TYPE_AR, type HrRequestType, type RoleAssignment } from '@eayni/shared';
+import {
+  HR_REQUEST_STATE_AR,
+  HR_REQUEST_TYPE_AR,
+  type HrRequestType,
+  type RoleAssignment,
+} from '@eayni/shared';
 import { effectivePermission } from '../../core/rbac/service';
 import { departmentCodesById, registerStaleSource, staleDocs } from '../../core/insights/stale';
 import { HrRequest } from './requests.model';
@@ -24,14 +29,22 @@ export function registerHrStaleSource(): void {
       if (!eff) return null;
       const visibility = await visibilityFilter(user, { resource: 'hr.requests', action: 'view', ...eff });
       const [docs, codes] = await Promise.all([
-        staleDocs(HrRequest, { cutoff: q.cutoff, finalStates: ['approved', 'rejected', 'closed'], visibility }),
+        staleDocs(HrRequest, {
+          cutoff: q.cutoff,
+          finalStates: ['approved', 'rejected', 'closed'],
+          visibility,
+        }),
         departmentCodesById(),
       ]);
       return docs.map((r) => {
         const own = (r.departmentId && codes.get(String(r.departmentId))) || 'hr';
         const holder = r.pendingWith === 'hr' ? 'hr' : r.pendingWith === 'finance' ? 'finance' : own;
         const responsible =
-          r.pendingWith === 'manager' ? r.directManagerUserId : r.pendingWith === 'requester' ? r.requesterUserId : null;
+          r.pendingWith === 'manager'
+            ? r.directManagerUserId
+            : r.pendingWith === 'requester'
+              ? r.requesterUserId
+              : null;
         return {
           id: String(r._id),
           number: r.number,

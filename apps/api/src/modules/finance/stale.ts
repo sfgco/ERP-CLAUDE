@@ -16,7 +16,11 @@ export function registerFinanceStaleSource(): void {
       const scope = listScope(await finReach(req));
       if (!scope) return null;
       const [docs, codes] = await Promise.all([
-        staleDocs(FinRequest, { cutoff: q.cutoff, finalStates: ['draft', 'rejected', 'closed', 'cancelled'], visibility: scope }),
+        staleDocs(FinRequest, {
+          cutoff: q.cutoff,
+          finalStates: ['draft', 'rejected', 'closed', 'cancelled'],
+          visibility: scope,
+        }),
         departmentCodesById(),
       ]);
       return docs.map((d) => {

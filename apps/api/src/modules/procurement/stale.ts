@@ -17,12 +17,20 @@ export function registerProcurementStaleSource(): void {
       const scope = listScope(await prcReach(req));
       if (!scope) return null;
       const [docs, codes] = await Promise.all([
-        staleDocs(PrcRequest, { cutoff: q.cutoff, finalStates: ['draft', 'rejected', 'received', 'cancelled'], visibility: scope }),
+        staleDocs(PrcRequest, {
+          cutoff: q.cutoff,
+          finalStates: ['draft', 'rejected', 'received', 'cancelled'],
+          visibility: scope,
+        }),
         departmentCodesById(),
       ]);
       return docs.map((d) => {
         const holder =
-          d.state === 'needs_info' ? (codes.get(String(d.departmentId)) ?? 'procurement') : d.state === 'at_finance' ? 'finance' : 'procurement';
+          d.state === 'needs_info'
+            ? (codes.get(String(d.departmentId)) ?? 'procurement')
+            : d.state === 'at_finance'
+              ? 'finance'
+              : 'procurement';
         return {
           id: String(d._id),
           number: d.number,

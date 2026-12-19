@@ -54,7 +54,13 @@ export const staleSourceKeys = (): string[] => [...sources.keys()];
 export async function staleDocs<R = any>(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   model: Model<any>,
-  q: { cutoff: Date; finalStates: readonly string[]; visibility: FilterQuery<unknown>; stateField?: string; dateField?: string },
+  q: {
+    cutoff: Date;
+    finalStates: readonly string[];
+    visibility: FilterQuery<unknown>;
+    stateField?: string;
+    dateField?: string;
+  },
 ): Promise<R[]> {
   const date = q.dateField ?? 'stateEnteredAt';
   const filter: FilterQuery<unknown> = {
@@ -63,11 +69,17 @@ export async function staleDocs<R = any>(
     [date]: { $ne: null, $lt: q.cutoff },
     $and: [q.visibility],
   };
-  return model.find(filter).sort({ [date]: 1 }).limit(500).lean<R[]>();
+  return model
+    .find(filter)
+    .sort({ [date]: 1 })
+    .limit(500)
+    .lean<R[]>();
 }
 
 /** The workflow's own state labels for the records' workflow types (records on the engine carry `workflowType`). */
-export async function workflowStateLabels(types: Iterable<string>): Promise<(type: string, state: string) => string> {
+export async function workflowStateLabels(
+  types: Iterable<string>,
+): Promise<(type: string, state: string) => string> {
   const byType = new Map<string, Record<string, { labelAr?: string }>>();
   for (const t of new Set(types)) {
     try {
@@ -80,7 +92,9 @@ export async function workflowStateLabels(types: Iterable<string>): Promise<(typ
 }
 
 /** The cutoff for X business days before `now`, or null while X is empty. */
-export async function staleCutoff(now = new Date()): Promise<{ x: number; cutoff: Date; holidays: Set<string> } | null> {
+export async function staleCutoff(
+  now = new Date(),
+): Promise<{ x: number; cutoff: Date; holidays: Set<string> } | null> {
   const x = (await getSetting('insights.stale.businessDays')) as number | null;
   if (!x) return null;
   const holidays = await loadHolidaySet();
@@ -116,10 +130,17 @@ export async function staleFor(
     await Promise.all(
       [...sources.values()]
         .filter((s) => !q.only || q.only(s.key))
-        .map(async (s) => ((await s.find(req, { cutoff: c.cutoff, department: q.department })) ?? []).map((h) => ({ ...h, source: s.key }))),
+        .map(async (s) =>
+          ((await s.find(req, { cutoff: c.cutoff, department: q.department })) ?? []).map((h) => ({
+            ...h,
+            source: s.key,
+          })),
+        ),
     )
   ).flat();
-  const rows = q.department ? hits.filter((h) => h.holder === q.department || h.owner === q.department) : hits;
+  const rows = q.department
+    ? hits.filter((h) => h.holder === q.department || h.owner === q.department)
+    : hits;
   rows.sort((a, b) => a.enteredAt.getTime() - b.enteredAt.getTime());
   const [names, depts] = await Promise.all([
     User.find({ _id: { $in: [...new Set(rows.map((r) => r.responsibleUserId).filter(Boolean))] } })

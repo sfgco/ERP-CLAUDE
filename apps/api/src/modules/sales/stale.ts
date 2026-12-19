@@ -23,7 +23,10 @@ export function registerSalesStaleSources(): void {
       const docs = await staleDocs(SalesRequest, {
         cutoff: q.cutoff,
         finalStates: FINAL_STATES,
-        visibility: q.department && q.department !== 'sales' ? { $and: [visibility, { holder: q.department }] } : visibility,
+        visibility:
+          q.department && q.department !== 'sales'
+            ? { $and: [visibility, { holder: q.department }] }
+            : visibility,
       });
       return docs.map((r) => ({
         id: String(r._id),
