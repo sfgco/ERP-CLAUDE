@@ -5,7 +5,8 @@ import { registerJob } from '../../core/jobs/registry';
 import { PARTY_BANK_OWNER, canAccessBankChange, mayEditParties } from '../../core/parties/finance.service';
 import { registerRecordResolver } from '../../core/records/resolvers';
 import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
-import { financeUserIds, hasRole } from './access';
+import { finReach, financeUserIds, hasRole } from './access';
+import { SELLER_LOGO_OWNER } from './seller';
 import { canAccessCase, runReviewLateAlerts } from './cases.service';
 import { FinCase } from './cases.model';
 import { FinReceipt } from './receipts.model';
@@ -97,6 +98,10 @@ export function registerFinanceModule(): void {
   });
   registerSensitiveOwnerType('fin_receipt');
   registerRecordLock('fin_receipt', async () => true);
+  // R6 [DECISIONS §39, §42 Q14]: the logo of «البيانات الرسمية للجمعية» is read by whoever reads Finance's settings; the
+  // documents carry it inline. A logo once used is kept, like what was sent with it.
+  registerRecordAccess(SELLER_LOGO_OWNER, async (req) => (await finReach(req)).reader);
+  registerRecordLock(SELLER_LOGO_OWNER, async () => true);
   // «تنبيهات … قبل موعد الاستحقاق وبعد تجاوز موعد الاستحقاق» [FIN §13]; the custody deadline (silent while empty).
   registerJob('finance.payables.due', (now) => runDueAlerts(now), 'daily');
   registerJob('finance.custody.overdue', (now) => runCustodyAlerts(now), 'daily');

@@ -142,13 +142,30 @@ invoicesRouter.post(
     res.json(await drafts.attachProgramPdf(req, req.params.id, (req.body as { pdfAttachmentId: string }).pdfAttachmentId));
   }),
 );
+/**
+ * «إرسال للعميل» [SAL §7.3; FIN §7 ب; DECISIONS §42 Q18 — R6]: Finance, the customer's Sales owner and the Sales manager.
+ * The rule is checked before the body (walk point 5): a reader the rule leaves out is 403 or 404, never 400.
+ */
 invoicesRouter.post(
   '/:id/send',
   requireAuth(),
-  authorize('finance.invoices', 'edit'),
+  authorize('finance.invoices', 'view'),
+  asyncHandler(async (req: AuthedRequest, _res, next) => {
+    await drafts.invoiceToSend(req, req.params.id);
+    next();
+  }),
   validate(invoiceSendSchema),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json(await drafts.sendInvoice(req, req.params.id, req.body as z.infer<typeof invoiceSendSchema>));
+  }),
+);
+/** «أُرسلت خارج النظام» (Q20): the sender of one send confirms it went out from his own mailbox. */
+invoicesRouter.post(
+  '/:id/sends/:messageId/sent-externally',
+  requireAuth(),
+  authorize('finance.invoices', 'view'),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await drafts.confirmInvoiceSent(req, req.params.id, req.params.messageId));
   }),
 );
 invoicesRouter.get(
