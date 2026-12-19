@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
@@ -36,16 +36,29 @@ import { useSalesTeam } from '../_data';
 import { usePriceList } from '../pricing/_data';
 import { currentPeriod, tons, useSalesTargets, type TargetRow, type TargetVersion } from './_data';
 import { Progress } from './SalesDashboardPage';
+import { kpiAddressForOwnTargets } from './targetsRedirect';
 
 const fmtValue = (metric: SalesTargetMetric, v: number | null | undefined) =>
   v === null || v === undefined ? '—' : metric === 'quantity' ? tons(v) : sar(v);
+
+/**
+ * `/sales/targets` [SAL §11.1, §15; DECISIONS §42 Q43 (a)]: the manager's and the executive's «المستهدفات»; a
+ * representative is sent to «مؤشرات الأداء» for the same month (R8), where his own target is (R10).
+ */
+export function SalesTargetsPage() {
+  const { user, can } = useAuth();
+  const { search } = useLocation();
+  const scope = user?.permissions.find((p) => p.resource === 'sales.targets')?.scope;
+  const kpi = kpiAddressForOwnTargets(scope, can('sales.kpi', 'view'), search);
+  return kpi ? <Navigate to={kpi} replace /> : <SalesTargetsManager />;
+}
 
 /**
  * إدارة المستهدفات [SAL §11.1]: monthly targets for the department and each rep, by service or material, with the
  * actual achievement from Finance invoices. A change or withdrawal is a new version (old value, new value, editor,
  * time, reason) — nothing is overwritten. Compare months with a range.
  */
-export function SalesTargetsPage() {
+function SalesTargetsManager() {
   const { t } = useTranslation();
   const { can } = useAuth();
   const [params, setParams] = useSearchParams();

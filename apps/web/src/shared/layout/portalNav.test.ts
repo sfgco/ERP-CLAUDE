@@ -17,12 +17,12 @@ import {
   visibleSections,
   visibleTabs,
   type NavContext,
-  type NavRule,
 } from './portalNav';
 
 /**
  * EP1 «القائمة» (DECISIONS §40 «The menu», Q26–Q29; §42 «The menu»): the seven sections and their tabs by role, the
- * department groups, the owner's menu rules, and the vocabulary slice R8 writes the Sales review's rules in.
+ * department groups, the owner's menu rules, and the Sales review's rules slice R8 wrote in that vocabulary (the menus
+ * per role are in `test/sales-r8.test.ts`).
  */
 
 type Grants = Record<string, string>; // 'resource:action' → scope
@@ -269,43 +269,17 @@ describe('the department groups (Q26, Q27)', () => {
   });
 });
 
-describe('menu rules (DECISIONS §42 «The menu»): the vocabulary slice R8 writes in', () => {
-  // The Sales review's five menu changes, written as R8 will add them to MENU_RULES. EP1 ships none of them.
-  const R8: NavRule[] = [
-    {
-      to: '/governance/notes',
-      in: 'governance',
-      when: { notDepartments: ['governance'] },
-      hide: true,
-      why: 'DECISIONS §42 Q25',
-    },
-    { to: '/financial-requests/delegates', hide: true, why: 'DECISIONS §42 Q26' },
-    {
-      to: '/hr/org-chart',
-      when: { roles: ['department_manager', 'executive'], notRoles: ['hr_officer', 'hr_manager'] },
-      hide: true,
-      why: 'DECISIONS §42 Q27',
-    },
-    // The entry is shown to department managers and their delegates (Procurement's `canRaise`); the rule picks Sales.
-    {
-      to: '/purchase-requests',
-      in: 'procurement',
-      when: { departments: ['sales'] },
-      label: 'nav.prcRequests',
-      why: 'DECISIONS §42 «طلب تعاون مع موردين»',
-    },
-    {
-      to: '/sales/targets',
-      when: { scope: { resource: 'sales.targets', in: ['own'] } },
-      hide: true,
-      why: 'DECISIONS §42 Q43',
-    },
-  ];
+describe('menu rules (DECISIONS §42 «The menu»): the Sales review’s five, written by slice R8', () => {
+  // The rules R8 added to MENU_RULES; each test below resolves an entry with the shipped rules (the default argument).
+  const R8 = ['/governance/notes', '/financial-requests/delegates', '/hr/org-chart', '/purchase-requests', '/sales/targets'];
   const govMeta = { member: false, manager: false, executive: false, reader: false, targetsReader: false };
 
-  it('EP1 applies none of them', () => {
-    const shipped = MENU_RULES.map((r) => r.to);
-    for (const r of R8) expect(shipped).not.toContain(r.to);
+  it('R8 ships them, one rule per entry, each naming its decision', () => {
+    for (const to of R8) {
+      const rules = MENU_RULES.filter((r) => r.to === to);
+      expect(rules, to).toHaveLength(1);
+      expect(rules[0].why, to).toMatch(/^DECISIONS §42 /);
+    }
   });
 
   it('every rule names the decision it records', () => {
@@ -314,11 +288,9 @@ describe('menu rules (DECISIONS §42 «The menu»): the vocabulary slice R8 writ
 
   it('Q25 — «الملاحظات الرقابية» hidden outside Governance', () => {
     const e = entry('governance', '/governance/notes');
+    expect(resolve(e, 'governance', ctx({ department: 'sales', meta: { governance: govMeta } }))).toBeNull();
     expect(
-      resolve(e, 'governance', ctx({ department: 'sales', meta: { governance: govMeta } }), R8),
-    ).toBeNull();
-    expect(
-      resolve(e, 'governance', ctx({ department: 'governance', meta: { governance: govMeta } }), R8),
+      resolve(e, 'governance', ctx({ department: 'governance', meta: { governance: govMeta } })),
     ).not.toBeNull();
   });
 
@@ -327,46 +299,45 @@ describe('menu rules (DECISIONS §42 «The menu»): the vocabulary slice R8 writ
     const c = ctx({
       meta: { finance: { finance: false, executive: false, reader: false, canRaise: true, canSend: true } },
     });
-    expect(resolve(e, 'finance', c)).not.toBeNull();
-    expect(resolve(e, 'finance', c, R8)).toBeNull();
+    expect(e.show(c)).toBe(true);
+    expect(resolve(e, 'finance', c)).toBeNull();
+    expect(resolve(e, 'finance', c, [])).not.toBeNull();
   });
 
   it('Q27 — «الهيكل التنظيمي» hidden for department managers and the executive, kept for HR', () => {
     const e = entry('hr', '/hr/org-chart');
     const grants = { 'hr.employees:view': 'department' };
-    expect(resolve(e, 'hr', ctx({ grants, roles: ['department_manager'] }), R8)).toBeNull();
+    expect(resolve(e, 'hr', ctx({ grants, roles: ['department_manager'], department: 'sales' }))).toBeNull();
     expect(
-      resolve(e, 'hr', ctx({ grants: { 'hr.employees:view': 'all' }, roles: ['executive'] }), R8),
+      resolve(e, 'hr', ctx({ grants: { 'hr.employees:view': 'all' }, roles: ['executive'] })),
     ).toBeNull();
     const hr = ctx({
       grants: { 'hr.employees:view': 'all', 'hr.employees:create': 'all' },
       roles: ['hr_officer', 'department_manager'],
     });
-    expect(resolve(e, 'hr', hr, R8)).not.toBeNull();
+    expect(resolve(e, 'hr', hr)).not.toBeNull();
+    // HR's own department manager keeps it, with or without «مدير الموارد البشرية».
+    expect(resolve(e, 'hr', ctx({ grants, roles: ['department_manager'], department: 'hr' }))).not.toBeNull();
   });
 
   it('«طلب تعاون مع موردين» — another label for the Sales department only', () => {
     const e = entry('procurement', '/purchase-requests');
-    const rules: NavRule[] = [{ ...R8[3], label: 'nav.portal.tasks' }]; // any existing key stands in for R8's new one
     const meta = { procurement: { reader: false, canRaise: true } };
-    expect(resolve(e, 'procurement', ctx({ department: 'sales', meta }), rules)?.label).toBe(
-      'nav.portal.tasks',
+    expect(resolve(e, 'procurement', ctx({ department: 'sales', meta }))?.label).toBe(
+      'nav.prcSupplierCooperation',
     );
-    expect(resolve(e, 'procurement', ctx({ department: 'marketing', meta }), rules)?.label).toBe(e.label);
+    expect(label('nav.prcSupplierCooperation')).toBe('طلب تعاون مع موردين');
+    expect(resolve(e, 'procurement', ctx({ department: 'marketing', meta }))?.label).toBe(e.label);
     expect(
-      resolve(
-        e,
-        'procurement',
-        ctx({ department: 'sales', meta: { procurement: { reader: false, canRaise: false } } }),
-        rules,
-      ),
+      resolve(e, 'procurement', ctx({ department: 'sales', meta: { procurement: { reader: false, canRaise: false } } })),
     ).toBeNull();
   });
 
   it('Q43 — «المستهدفات» leaves the menu of a user whose scope is own', () => {
     const e = entry('sales', '/sales/targets');
-    expect(resolve(e, 'sales', ctx({ grants: { 'sales.targets:view': 'own' } }), R8)).toBeNull();
-    expect(resolve(e, 'sales', ctx({ grants: { 'sales.targets:view': 'all' } }), R8)).not.toBeNull();
+    expect(resolve(e, 'sales', ctx({ grants: { 'sales.targets:view': 'own' } }))).toBeNull();
+    expect(resolve(e, 'sales', ctx({ grants: { 'sales.targets:view': 'department' } }))).not.toBeNull();
+    expect(resolve(e, 'sales', ctx({ grants: { 'sales.targets:view': 'all' } }))).not.toBeNull();
   });
 
   it('a rule never shows what `show` hides', () => {

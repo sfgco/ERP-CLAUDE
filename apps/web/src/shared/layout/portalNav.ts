@@ -1387,7 +1387,7 @@ export const GROUPS: NavGroup[] = [
 /**
  * The owner's menu decisions over the entries above (DECISIONS §40 Q26; §42 «The menu»). A rule hides or renames an
  * entry for the users its `when` describes; the page, its route and its API stay. The Sales review's menu changes
- * (DECISIONS §42 Q25–Q27, Q43 and «طلب تعاون مع موردين») are added here by slice R8, after EP1.
+ * (DECISIONS §42 Q25–Q27, Q43 and «طلب تعاون مع موردين») are slice R8's, for every department where the ruling says so.
  */
 export const MENU_RULES: NavRule[] = [
   {
@@ -1395,6 +1395,54 @@ export const MENU_RULES: NavRule[] = [
     when: { can: { resource: 'sustainability.agreements', action: 'approve' } },
     label: 'nav.susAgreementApprovals',
     why: 'DECISIONS §26 Q7: the executive approves agreements [SUS §2.2]',
+  },
+  // R8 [SAL §15; DECISIONS §42 Q25, Q42]: «الملاحظات الرقابية» is Governance's register. A note addressed to a department
+  // reaches its managers as a notification, whose link opens the note's page (R13); the executive opens the register from
+  // the card «ملاحظات رقابية مفتوحة» of «لوحة متابعة الأداء».
+  {
+    to: '/governance/notes',
+    in: 'governance',
+    when: { notDepartments: ['governance'] },
+    hide: true,
+    why: 'DECISIONS §42 Q25, Q42: hidden outside Governance, for every department',
+  },
+  // R8 [FIN §12; DECISIONS §42 Q26 (a)]: a department manager names his delegates from «الطلبات المالية» (R6's link).
+  {
+    to: '/financial-requests/delegates',
+    in: 'finance',
+    hide: true,
+    why: 'DECISIONS §42 Q26 (a): reached from the financial requests page, for every department',
+  },
+  // R8 [HR §3.1; DECISIONS §42 Q27 (a)]: HR keeps the entry it maintains the structure from; the data, the route and the API
+  // stay for everyone the API lets read them (approvals, the team scope and «لوحة تحكم الفريق» run on them).
+  {
+    to: '/hr/org-chart',
+    in: 'hr',
+    when: {
+      roles: ['department_manager', 'executive'],
+      notRoles: ['hr_officer', 'hr_manager'],
+      notDepartments: ['hr'],
+    },
+    hide: true,
+    why: 'DECISIONS §42 Q27 (a): hidden for department managers and the executive, kept for HR',
+  },
+  // R8 [SAL §5; PRC §2; DECISIONS §42 «The menu», Q22–Q24]: the entry shows to the department managers and delegates who
+  // raise a purchase request (`canRaise`); for the Sales department it is «طلب تعاون مع موردين» (R7's form).
+  {
+    to: '/purchase-requests',
+    in: 'procurement',
+    when: { departments: ['sales'] },
+    label: 'nav.prcSupplierCooperation',
+    why: 'DECISIONS §42 «The menu»: the supplier-cooperation label for the Sales department',
+  },
+  // R8 [SAL §11, §15; DECISIONS §42 Q43 (a)]: the representative reads his own target inside «مؤشرات الأداء» (R10), and the
+  // address `/sales/targets` sends him there for the same month; the manager and the executive keep the entry.
+  {
+    to: '/sales/targets',
+    in: 'sales',
+    when: { scope: { resource: 'sales.targets', in: ['own'] } },
+    hide: true,
+    why: 'DECISIONS §42 Q43 (a): out of the menu of a user whose scope is own',
   },
 ];
 
