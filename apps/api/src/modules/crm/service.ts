@@ -1552,6 +1552,19 @@ export async function csCustomerCards(ids: readonly unknown[]): Promise<Map<stri
   const rows = await Customer.find({ _id: { $in: unique }, deletedAt: null }).lean();
   return new Map((await csCards(rows)).map((c) => [c._id, c]));
 }
+/**
+ * The phone and the national address of customer files, for a Customer Service transfer that reaches Operations [OPS
+ * §2.1; DECISIONS §44 Q4]: the phone of the file and, for an organization, the national address of its party (FIN §8).
+ * An individual's file has no address field: the app brings it (A3).
+ */
+export async function customerContactsOf(ids: readonly unknown[]): Promise<Map<string, { phone: string | null; address: string | null; kind: string }>> {
+  const unique = [...new Set(ids.filter(Boolean).map(String))].filter((x) => /^[0-9a-f]{24}$/i.test(x));
+  if (!unique.length) return new Map();
+  const rows = await Customer.find({ _id: { $in: unique }, deletedAt: null }).select('phone kind partyId').lean();
+  const parties = await Party.find({ _id: { $in: rows.map((c) => c.partyId).filter(Boolean) } }).select('nationalAddress').lean();
+  const address = new Map(parties.map((p) => [String(p._id), p.nationalAddress ?? null]));
+  return new Map(rows.map((c) => [String(c._id), { phone: c.phone ?? null, address: c.partyId ? (address.get(String(c.partyId)) ?? null) : null, kind: c.kind ?? 'organization' }]));
+}
 /** Base data and the contact persons of one file; `null` when it does not exist. */
 export async function csCustomerBase(id: string) {
   if (!/^[0-9a-f]{24}$/i.test(id)) return null;
