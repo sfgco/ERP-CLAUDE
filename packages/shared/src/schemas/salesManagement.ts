@@ -265,15 +265,37 @@ export const DISCUSSION_STATE_AR: Record<DiscussionState, string> = {
   resolved: 'تم الحل',
   closed: 'مغلقة',
 };
-export const createDiscussionSchema = z.object({
-  recordType: z.string().trim().min(1).max(40),
-  recordId: z.string().trim().min(1).max(60),
-  title: z.string().trim().min(3).max(200),
-  details: z.string().trim().min(3).max(5000),
-  targetDepartmentId: objectIdSchema,
-  participantUserIds: z.array(objectIdSchema).max(20).default([]),
-  attachmentIds: z.array(objectIdSchema).max(20).default([]),
-});
+/**
+ * `record`: a thread on a record (SAL §10.3, unchanged). `general`: «موضوع عام» — a thread addressed to a department
+ * without a record, seen only by the opener, the target department and the participants [DECISIONS §40 Q25]. A row
+ * stored before EP8 has no kind and reads as `record`.
+ */
+export const DISCUSSION_KINDS = ['record', 'general'] as const;
+export type DiscussionKind = (typeof DISCUSSION_KINDS)[number];
+export const createDiscussionSchema = z
+  .object({
+    kind: z.enum(DISCUSSION_KINDS).default('record'),
+    recordType: z.string().trim().min(1).max(40).optional(),
+    recordId: z.string().trim().min(1).max(60).optional(),
+    title: z.string().trim().min(3).max(200),
+    details: z.string().trim().min(3).max(5000),
+    targetDepartmentId: objectIdSchema,
+    participantUserIds: z.array(objectIdSchema).max(20).default([]),
+    attachmentIds: z.array(objectIdSchema).max(20).default([]),
+  })
+  .superRefine((v, ctx) => {
+    if (v.kind === 'record') {
+      // A record thread names its record, as before EP8.
+      if (!v.recordType) ctx.addIssue({ code: 'custom', path: ['recordType'], message: 'مطلوب' });
+      if (!v.recordId) ctx.addIssue({ code: 'custom', path: ['recordId'], message: 'مطلوب' });
+    } else {
+      // A general thread has no record; one sent with a record is refused rather than silently dropped.
+      if (v.recordType)
+        ctx.addIssue({ code: 'custom', path: ['recordType'], message: 'الموضوع العام لا يرتبط بسجل' });
+      if (v.recordId)
+        ctx.addIssue({ code: 'custom', path: ['recordId'], message: 'الموضوع العام لا يرتبط بسجل' });
+    }
+  });
 export type CreateDiscussionInput = z.infer<typeof createDiscussionSchema>;
 export const discussionMessageSchema = z.object({
   body: z.string().trim().min(1).max(5000),
@@ -291,6 +313,8 @@ export const listDiscussionsQuerySchema = paginationSchema.extend({
   view: z.enum(['mine', 'department']).default('mine'),
   state: z.enum(DISCUSSION_STATES).optional(),
   open: z.coerce.boolean().optional(),
+  /** Only general threads, or only threads on a record [DECISIONS §40 Q25]; both when absent. */
+  kind: z.enum(DISCUSSION_KINDS).optional(),
   recordType: z.string().trim().max(40).optional(),
   recordId: z.string().trim().max(60).optional(),
 });
