@@ -7,9 +7,9 @@ import { api as apiFetch, get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { downloadAttachment } from '@/shared/files/FileUploader';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { PhotoThumbs } from '@/shared/ui/PhotoThumbs';
 import { mapsLink, query, useOpsMeta, type Tone } from './_data';
 import { FilesInput, Row, Stat, type Picked } from './_ui';
 
@@ -62,7 +62,7 @@ export function ContainersPage() {
   const { formatDate } = usePrefs();
   const meta = useOpsMeta();
   const [sp, setSp] = useSearchParams();
-  const f = { status: sp.get('status') ?? '', typeLabel: sp.get('typeLabel') ?? '', region: sp.get('region') ?? '', q: sp.get('q') ?? '', returnDue: sp.get('returnDue') ?? '', inUse: sp.get('inUse') ?? '' };
+  const f = { status: sp.get('status') ?? '', typeLabel: sp.get('typeLabel') ?? '', region: sp.get('region') ?? '', q: sp.get('q') ?? '', returnDue: sp.get('returnDue') ?? '', inUse: sp.get('inUse') ?? '', noPhoto: sp.get('noPhoto') ?? '' };
   const set = (k: string, v: string) => {
     const n = new URLSearchParams(sp);
     if (v) n.set(k, v);
@@ -125,6 +125,11 @@ export function ContainersPage() {
           <label className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm">
             <input type="checkbox" checked={f.inUse === 'true'} onChange={(e) => set('inUse', e.target.checked ? 'true' : '')} />
             {t('ops.containers.onlyInUse')}
+          </label>
+          {/* OR10 (Q44 (b)): the containers still without a photo. */}
+          <label className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm">
+            <input type="checkbox" checked={f.noPhoto === 'true'} onChange={(e) => set('noPhoto', e.target.checked ? 'true' : '')} />
+            {t('ops.containers.noPhoto')}
           </label>
         </div>
       </Card>
@@ -432,7 +437,32 @@ interface ContainerFull extends ContainerCard {
   qrSvg: string;
   photoIds: string[];
   movements: { _id: string; kind: string; kindAr: string; fromStatusAr: string; toStatusAr: string; to: Place | null; holderName: string; condition: string; reason: string; supplierName: string; visitId: string | null; byName: string; at: string }[];
-  can: { edit: boolean; move: boolean; unfit: boolean };
+  can: { edit: boolean; move: boolean; unfit: boolean; photos?: boolean };
+}
+
+/** «إضافة صور» (OR10; Q44 (b)): the desk adds photos to the container's record; nothing is replaced or removed. */
+function AddContainerPhotos({ id, onClose }: { id: string; onClose: () => void }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [files, setFiles] = useState<Picked[]>([]);
+  const m = useMutation({
+    mutationFn: () => post(`/ops/containers/${id}/photos`, { attachmentIds: files.map((f) => f.attachmentId) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['ops'] });
+      onClose();
+    },
+  });
+  return (
+    <Dialog open onClose={onClose} title={t('ops.containers.addPhotos')}>
+      <div className="space-y-3">
+        <FilesInput files={files} onChange={setFiles} label={t('ops.visits.takePhoto')} camera />
+        {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
+        <Button disabled={!files.length || m.isPending} onClick={() => m.mutate()}>
+          {t('actions.save')}
+        </Button>
+      </div>
+    </Dialog>
+  );
 }
 
 export function ContainerPage() {
@@ -441,6 +471,7 @@ export function ContainerPage() {
   const { formatDate, formatDateTime } = usePrefs();
   const q = useQuery({ queryKey: ['ops', 'container', id], queryFn: () => get<ContainerFull>(`/ops/containers/${id}`) });
   const [move, setMove] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const c = q.data;
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   if (!c) return <Spinner />;
@@ -499,13 +530,16 @@ export function ContainerPage() {
             <Row label={t('ops.containers.expectedReturnAt')}>{c.expectedReturnAt ? formatDate(c.expectedReturnAt) : '—'}</Row>
             <Row label={t('ops.containers.returnedAt')}>{c.returnedAt ? formatDate(c.returnedAt) : '—'}</Row>
             <Row label={t('ops.containers.condition')}>{c.conditionNote || '—'}</Row>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {c.photoIds.map((p, i) => (
-                <Button key={p} variant="secondary" onClick={() => downloadAttachment(p)}>
-                  {t('ops.common.attachment', { n: i + 1 })}
+            <div className="mt-2 space-y-2">
+              <div className="text-xs text-slate-500">{t('ops.containers.photos')}</div>
+              {c.photoIds.length ? <PhotoThumbs ids={c.photoIds} /> : <p className="text-xs text-slate-400">{t('ops.containers.noPhotoYet')}</p>}
+              {c.can.photos && (
+                <Button variant="secondary" onClick={() => setAdding(true)}>
+                  {t('ops.containers.addPhotos')}
                 </Button>
-              ))}
+              )}
             </div>
+            {adding && <AddContainerPhotos id={c._id} onClose={() => setAdding(false)} />}
           </Card>
           <Card title={t('ops.containers.movements')}>
             <ol className="space-y-2 text-sm">

@@ -20,6 +20,13 @@ import {
 import { useToast } from '@/shared/ui/Toast';
 import { useOpsMeta } from './_data';
 import { opsSettingKind } from './settingKinds';
+import {
+  DEFAULT_OPS_VISIT_PHOTO_FIELDS,
+  OPS_VISIT_PHOTO_TITLE_AR,
+  OPS_VISIT_TYPES,
+  type OpsPhotoField,
+  type OpsVisitType,
+} from '@eayni/shared';
 
 interface SettingRow {
   key: string;
@@ -67,6 +74,8 @@ export function OpsSettingsPage() {
                   <AreasEditor key={row.key} row={row} canEdit={s.data.canEdit} />
                 ) : opsSettingKind(row.key) === 'itemList' ? (
                   <ItemsEditor key={row.key} row={row} canEdit={s.data.canEdit} />
+                ) : opsSettingKind(row.key) === 'photoFields' ? (
+                  <PhotoFieldsEditor key={row.key} row={row} canEdit={s.data.canEdit} />
                 ) : (
                   <SettingEditor key={row.key} row={row} canEdit={s.data.canEdit} />
                 ),
@@ -143,6 +152,69 @@ function SettingHead({ row }: { row: SettingRow }) {
       </div>
       <p className="text-xs text-slate-500">{row.descriptionAr}</p>
     </>
+  );
+}
+
+/**
+ * «خانات التصوير في الزيارة لكل نوع» (OR10; DECISIONS §44 N11, Q43): for each visit type its fields, each with a name and
+ * whether finishing needs it. Today's two fields stay (their names may change); a field added gets a code once saved.
+ */
+type PhotoFieldRow = OpsPhotoField;
+function PhotoFieldsEditor({ row, canEdit }: { row: SettingRow; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const save = useSaveSetting(row.key);
+  const [value, setValue] = useState<Record<OpsVisitType, PhotoFieldRow[]>>(
+    () => ({ ...DEFAULT_OPS_VISIT_PHOTO_FIELDS, ...((row.value ?? {}) as Partial<Record<OpsVisitType, PhotoFieldRow[]>>) }),
+  );
+  const set = (type: OpsVisitType, list: PhotoFieldRow[]) => setValue({ ...value, [type]: list });
+  const nextKey = (list: PhotoFieldRow[]) => {
+    let n = list.length + 1;
+    while (list.some((f) => f.key === `field${n}`)) n += 1;
+    return `field${n}`;
+  };
+  return (
+    <div className="space-y-2 border-b border-slate-100 pb-3 last:border-0">
+      <SettingHead row={row} />
+      {OPS_VISIT_TYPES.map((type) => (
+        <fieldset key={type} className="space-y-1 rounded-lg border border-slate-100 p-2">
+          <legend className="px-1 text-sm font-medium">{OPS_VISIT_PHOTO_TITLE_AR[type]}</legend>
+          {value[type].map((f, i) => (
+            <div key={f.key} className="flex flex-wrap items-center gap-2">
+              <Input
+                aria-label={t('ops.settings.photoFieldName')}
+                className="min-w-0 flex-1"
+                disabled={!canEdit}
+                value={f.labelAr}
+                onChange={(e) => set(type, value[type].map((x, j) => (j === i ? { ...x, labelAr: e.target.value } : x)))}
+              />
+              <label className="flex items-center gap-1 text-xs text-slate-600">
+                <input
+                  type="checkbox"
+                  disabled={!canEdit}
+                  checked={f.required}
+                  onChange={(e) => set(type, value[type].map((x, j) => (j === i ? { ...x, required: e.target.checked } : x)))}
+                />
+                {t('ops.settings.photoFieldRequired')}
+              </label>
+            </div>
+          ))}
+          {canEdit && (
+            <Button
+              variant="ghost"
+              onClick={() => set(type, [...value[type], { key: nextKey(value[type]), labelAr: '', required: false }])}
+            >
+              {t('ops.settings.photoFieldAdd')}
+            </Button>
+          )}
+        </fieldset>
+      ))}
+      {save.isError && <Alert kind="error">{errorMessage(save.error)}</Alert>}
+      {canEdit && (
+        <Button variant="secondary" disabled={save.isPending} onClick={() => save.mutate(value)}>
+          {t('actions.save')}
+        </Button>
+      )}
+    </div>
   );
 }
 

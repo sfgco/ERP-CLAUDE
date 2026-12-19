@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +10,7 @@ import { usePrefs } from '@/lib/preferences';
 import { downloadAttachment } from '@/shared/files/FileUploader';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { PhotoThumbs } from '@/shared/ui/PhotoThumbs';
 import { jobPath, kg, mapsLink, query, useOpsMeta, type Tone } from './_data';
 import { FilesInput, LogList, Row, Stat, WeightLines, toLines, type Picked } from './_ui';
 import { VisitResources } from './VisitResources';
@@ -66,6 +67,9 @@ interface VisitFull extends VisitCard {
   findings: { materialType?: string; estimatedQuantity?: string; estimatedWeightKg?: number; result?: string };
   photosBefore: string[];
   photosAfter: string[];
+  /** OR10 [DECISIONS §44 N11, Q43]: «صور الجمع» … and its named fields with their photos. */
+  photoTitleAr: string;
+  photoFields: { key: string; labelAr: string; required: boolean; attachmentIds: string[] }[];
   receiptReportAttachmentId: string | null;
   proofAttachmentId: string | null;
   startLocation: { lat?: number; lng?: number; denied?: boolean; at: string } | null;
@@ -125,6 +129,12 @@ export function VisitItem({ v }: { v: VisitCard }) {
           <a href={map} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-lg border border-slate-200 px-3">
             {t('ops.job.openMaps')}
           </a>
+        )}
+        {v.state === 'in_progress' && (
+          // OR10: the camera on the visit's first empty photo field.
+          <Link to={`/ops/visits/${v._id}?photo=1`} className="inline-flex min-h-11 items-center rounded-lg border border-brand-600 px-3 text-brand-700">
+            {t('ops.visits.takePhoto')}
+          </Link>
         )}
         <Link to={`/ops/visits/${v._id}`} className="inline-flex min-h-11 items-center rounded-lg bg-brand-600 px-3 text-white">
           {t('ops.visits.open')}
@@ -388,6 +398,12 @@ export function VisitPage() {
   const q = useQuery({ queryKey: ['ops', 'visit', id], queryFn: () => get<VisitFull>(`/ops/visits/${id}`) });
   const [dialog, setDialog] = useState<'finish' | 'not_done' | 'postpone' | 'reschedule' | 'cancel' | 'weights' | 'docs' | null>(null);
   const [moving, setMoving] = useState(false);
+  // OR10: «التقاط صورة» from «مهامي اليوم» opens the photos on the first empty field.
+  const [sp] = useSearchParams();
+  const wantsPhoto = sp.get('photo') === '1';
+  useEffect(() => {
+    if (wantsPhoto && q.data?.can.work) setDialog('docs');
+  }, [wantsPhoto, q.data?.can.work]);
   const done = (v: VisitFull) => {
     qc.setQueryData(['ops', 'visit', id], v);
     qc.invalidateQueries({ queryKey: ['ops', 'visits'] });
@@ -468,8 +484,7 @@ export function VisitPage() {
             {v.findings.estimatedWeightKg != null && <Row label={t('ops.visits.estimatedWeight')}>{kg(v.findings.estimatedWeightKg)}</Row>}
             {v.notes && <Row label={t('ops.visits.notes')}>{v.notes}</Row>}
             {v.recommendations && <Row label={t('ops.visits.recommendations')}>{v.recommendations}</Row>}
-            <Photos title={t('ops.visits.photosBefore')} ids={v.photosBefore} />
-            <Photos title={t('ops.visits.photosAfter')} ids={v.photosAfter} />
+            <PhotoFields v={v} />
             {v.receiptReportAttachmentId && <Photos title={t('ops.visits.receiptReport')} ids={[v.receiptReportAttachmentId]} />}
             {v.proofAttachmentId && <Photos title={t('ops.visits.proof')} ids={[v.proofAttachmentId]} />}
           </Card>
@@ -562,6 +577,30 @@ function MoveDialog({ v, onClose, onDone }: { v: VisitFull; onClose: () => void;
   );
 }
 
+/** OR10: the photos under the visit type's name, a field each, as thumbnails (Q43). */
+function PhotoFields({ v }: { v: VisitFull }) {
+  const { t } = useTranslation();
+  return (
+    <div className="mt-3">
+      <div className="text-sm font-medium text-slate-700">{v.photoTitleAr}</div>
+      {v.photoFields.map((f) => (
+        <div key={f.key} className="mt-2">
+          <div className="text-xs text-slate-500">
+            {f.labelAr}
+            {f.required && <span className="ms-1 text-red-700">{t('ops.visits.photoRequired')}</span>}
+          </div>
+          {f.attachmentIds.length ? (
+            <div className="mt-1">
+              <PhotoThumbs ids={f.attachmentIds} />
+            </div>
+          ) : (
+            <p className="mt-1 text-xs text-slate-400">{t('ops.visits.noPhoto')}</p>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
 function Photos({ title, ids }: { title: string; ids: string[] }) {
   const { t } = useTranslation();
   if (!ids.length) return null;
@@ -590,8 +629,7 @@ function VisitDialog({ v, kind, onClose, onDone }: { v: VisitFull; kind: 'finish
   const [recommendations, setRecommendations] = useState(v.recommendations);
   const [report, setReport] = useState<Picked[]>([]);
   const [proof, setProof] = useState<Picked[]>([]);
-  const [before, setBefore] = useState<Picked[]>([]);
-  const [after, setAfter] = useState<Picked[]>([]);
+  const [fieldFiles, setFieldFiles] = useState<Record<string, Picked[]>>({});
   const [findings, setFindings] = useState({ materialType: v.findings.materialType ?? '', estimatedWeightKg: v.findings.estimatedWeightKg != null ? String(v.findings.estimatedWeightKg) : '', result: v.findings.result ?? '' });
   const [lines, setLines] = useState<Record<string, string>>({});
   const [photos, setPhotos] = useState<Picked[]>([]);
@@ -601,8 +639,9 @@ function VisitDialog({ v, kind, onClose, onDone }: { v: VisitFull; kind: 'finish
       if (kind === 'weights') return post<VisitFull>(`/ops/visits/${v._id}/weights`, { receivedAt, lines: toLines(lines), photoAttachmentIds: photos.map((p) => p.attachmentId), idempotencyKey: idem });
       if (kind === 'docs')
         return patch<VisitFull>(`/ops/visits/${v._id}`, {
-          ...(before.length ? { photosBefore: before.map((p) => p.attachmentId) } : {}),
-          ...(after.length ? { photosAfter: after.map((p) => p.attachmentId) } : {}),
+          ...(Object.values(fieldFiles).some((l) => l.length)
+            ? { photos: Object.entries(fieldFiles).filter(([, l]) => l.length).map(([field, l]) => ({ field, attachmentIds: l.map((p) => p.attachmentId) })) }
+            : {}),
           findings: { ...(findings.materialType ? { materialType: findings.materialType } : {}), ...(findings.estimatedWeightKg ? { estimatedWeightKg: Number(findings.estimatedWeightKg) } : {}), ...(findings.result ? { result: findings.result } : {}) },
           notes,
           recommendations,
@@ -637,14 +676,17 @@ function VisitDialog({ v, kind, onClose, onDone }: { v: VisitFull; kind: 'finish
         )}
         {kind === 'docs' && (
           <>
-            <Field label={t('ops.visits.photosBefore')}>
-              <FilesInput files={before} onChange={setBefore} label={t('ops.visits.takePhoto')} camera />
-            </Field>
-            {v.state === 'in_progress' && (
-              <Field label={t('ops.visits.photosAfter')}>
-                <FilesInput files={after} onChange={setAfter} label={t('ops.visits.takePhoto')} camera />
-              </Field>
-            )}
+            <div className="text-sm font-medium text-slate-700">{v.photoTitleAr}</div>
+            {v.photoFields
+              // «بعد التنفيذ» is taken while the visit runs, as before.
+              .filter((f) => f.key !== 'after' || v.state === 'in_progress')
+              .map((f, _i, shown) => (
+                <div key={f.key} className={f.key === shown.find((x) => !x.attachmentIds.length)?.key ? 'rounded-lg ring-2 ring-brand-300 p-1' : ''}>
+                  <Field label={f.labelAr} required={f.required} error={errors[`photos.${f.key}`]}>
+                    <FilesInput files={fieldFiles[f.key] ?? []} onChange={(l) => setFieldFiles({ ...fieldFiles, [f.key]: l })} label={t('ops.visits.takePhoto')} camera />
+                  </Field>
+                </div>
+              ))}
             {v.type === 'inspect' && (
               <>
                 <Field label={t('ops.visits.result')} error={errors['findings.result']}>

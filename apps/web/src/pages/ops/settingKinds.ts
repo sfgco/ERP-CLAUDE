@@ -16,6 +16,8 @@ export const OPS_SETTING_KIND = {
   // OR6 [DECISIONS §44 Q25, Q27, Q48; O8]: the monthly report's areas and the items of «الكرتون والورق».
   'ops.reportAreas': 'areas',
   'ops.reportPaperItems': 'itemList',
+  // OR10 [DECISIONS §44 N11, Q43]: the visit's photo fields per type.
+  'ops.visitPhotoFields': 'photoFields',
 } as const satisfies Record<(typeof OPS_MANAGER_SETTINGS)[number], string>;
 
 export type OpsSettingKind = (typeof OPS_SETTING_KIND)[keyof typeof OPS_SETTING_KIND];

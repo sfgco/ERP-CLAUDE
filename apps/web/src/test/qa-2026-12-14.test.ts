@@ -65,6 +65,16 @@ describe('ERP-002 — every Operations setting has an editor kind that fits its 
           );
         case 'itemList':
           return Array.isArray(v) && v.every((x) => typeof x === 'string');
+        // OR10: each visit type's photo fields.
+        case 'photoFields':
+          return (
+            !!v &&
+            typeof v === 'object' &&
+            !Array.isArray(v) &&
+            Object.values(v).every(
+              (l) => Array.isArray(l) && l.every((f) => !!f && typeof f.key === 'string' && typeof f.required === 'boolean'),
+            )
+          );
         default:
           return false;
       }

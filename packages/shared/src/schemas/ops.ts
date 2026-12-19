@@ -166,7 +166,7 @@ export type OpsTeamInput = z.infer<typeof opsTeamSchema>;
 
 /** Settings the Operations manager edits on `/ops/settings` (the others stay with the system admin). */
 // OR6 [DECISIONS §44 Q25, Q27, Q48; O8]: the monthly report's areas and the items of «الكرتون والورق».
-export const OPS_MANAGER_SETTINGS = ['ops.cities', 'ops.scheduleWithinBusinessDays', 'ops.lateGraceHours', 'ops.visitReminderMinutes', 'ops.requireLocation', 'ops.containerTypes', 'ops.vehicleTypes', 'ops.reportAreas', 'ops.reportPaperItems'] as const;
+export const OPS_MANAGER_SETTINGS = ['ops.cities', 'ops.scheduleWithinBusinessDays', 'ops.lateGraceHours', 'ops.visitReminderMinutes', 'ops.requireLocation', 'ops.containerTypes', 'ops.vehicleTypes', 'ops.reportAreas', 'ops.reportPaperItems', 'ops.visitPhotoFields'] as const;
 export const setOpsSettingSchema = z.object({ value: z.unknown() }).strict();
 
 // ---- O2: field visits [OPS §2.4, §2.2, §3; DECISIONS §28 Q6, Q7, Q8, Q12, Q13, Q17] -------------------
