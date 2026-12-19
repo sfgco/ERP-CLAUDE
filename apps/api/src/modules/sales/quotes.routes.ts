@@ -55,6 +55,16 @@ quotesRouter.post(
   }),
 );
 /** «سجل الخصومات والاعتمادات» [SAL §7.2, §18 (8)] — before `/:id`. */
+/** A direct sale whose discount needed approval: its owner completes it once approved [DECISIONS §42 Q17]. */
+quotesRouter.post(
+  '/:id/direct-sale/complete',
+  requireAuth(),
+  authorize('sales.quotes', 'edit'),
+  validate(billingRequestSchema),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await svc.completeDirectSale(req, req.params.id, req.body as { note?: string }));
+  }),
+);
 quotesRouter.get(
   '/approvals-log',
   requireAuth(),

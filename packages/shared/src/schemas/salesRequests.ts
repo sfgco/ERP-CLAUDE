@@ -106,6 +106,42 @@ export const STATE_HOLDER: Record<string, RequestHolder> = {
   cancelled: 'sales',
 };
 
+/**
+ * The two questions of «مسار الطلب» on a request's form [SAL §6.1; DECISIONS §42 Q16, Q51]: «يحتاج توريداً من
+ * المشتريات؟» and «يحتاج زيارة من التشغيل؟». `ask` — the form asks it; `always` — fixed «نعم», shown and not asked, and
+ * the API refuses "no" (a container sale always passes through Procurement — owner, 2026-12-16); `inherent` — the
+ * type's own route passes there whatever is answered; `none` — the type's route never passes there.
+ */
+export const ROUTE_QUESTION_MODES = ['ask', 'always', 'inherent', 'none'] as const;
+export type RouteQuestionMode = (typeof ROUTE_QUESTION_MODES)[number];
+export const REQUEST_ROUTE_QUESTIONS: Record<
+  SalesServiceType,
+  { procurement: RouteQuestionMode; operations: RouteQuestionMode }
+> = {
+  containerSale: { procurement: 'always', operations: 'ask' },
+  sortingContract: { procurement: 'ask', operations: 'ask' },
+  cleaningContract: { procurement: 'ask', operations: 'ask' },
+  destruction: { procurement: 'none', operations: 'inherent' },
+  containerRental: { procurement: 'none', operations: 'inherent' },
+  scrap: { procurement: 'none', operations: 'inherent' },
+  assetReturn: { procurement: 'none', operations: 'none' },
+};
+/**
+ * «مسار الطلب» as the request's page shows it: the departments outside Sales the request passes, in order — the ones
+ * it already passed (`done`), the one holding it now (`current`) and the ones still ahead (`next`). Computed when read
+ * from the type's workflow, the two answers and the request's own log; nothing of it is stored (DECISIONS §42 Q16).
+ */
+export interface RequestRouteStage {
+  holder: Exclude<RequestHolder, 'sales'>;
+  status: 'done' | 'current' | 'next';
+}
+export interface RequestRoute {
+  stages: RequestRouteStage[];
+  /** Sales holds the request now (no stage is `current`). */
+  atSales: boolean;
+  closed: boolean;
+}
+
 export const CLOSING_STATES = ['closed_success', 'closed_incomplete', 'suspended', 'cancelled'] as const;
 export const FINAL_STATES = [...CLOSING_STATES, 'cooperated', 'not_cooperated'] as const;
 

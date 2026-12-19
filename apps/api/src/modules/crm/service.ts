@@ -334,6 +334,19 @@ let opportunityCustomersReader: OpportunityCustomersReader | null = null;
 export function registerOpportunityCustomersReader(fn: OpportunityCustomersReader): void {
   opportunityCustomersReader = fn;
 }
+/**
+ * «حالة العقد» on the customers list [SAL §6.3; DECISIONS §42 Q13]. A contract is Sales' record, so Sales registers the
+ * read over the contracts the caller may see: the state that stands for each listed customer, and the customers in a
+ * state (or with none). Null when the caller may see no contract: the column is left out and the filter refused.
+ */
+export interface CustomerContractsReader {
+  states(req: AuthedRequest, customerIds: unknown[]): Promise<Map<string, string> | null>;
+  customersIn(req: AuthedRequest, state: string): Promise<{ ids: unknown[]; none: boolean } | null>;
+}
+let customerContractsReader: CustomerContractsReader | null = null;
+export function registerCustomerContractsReader(fn: CustomerContractsReader): void {
+  customerContractsReader = fn;
+}
 
 // ------------------------------------------------------------------------------------------------
 // Customers
@@ -535,6 +548,8 @@ export interface ListCustomersQuery {
   /** «الفرص البيعية»: read by `listCustomers` through the read Sales registers, not by `customerListFilter`. */
   hasOpenOpportunity?: boolean;
   opportunityStage?: string;
+  /** «حالة العقد»: read by `listCustomers` through the read Sales registers (Q13). */
+  contractState?: string;
   createdFrom?: string;
   createdTo?: string;
   sort: 'recent' | 'name' | 'followUp' | 'lastContact';
@@ -582,6 +597,11 @@ export async function listCustomers(req: AuthedRequest, q: ListCustomersQuery) {
     if (!ids) throw forbidden('التصفية بالفرص البيعية متاحة لمن يطّلع على الفرص البيعية');
     andAlso(filter, { _id: { $in: ids } });
   }
+  if (q.contractState) {
+    const hit = await customerContractsReader?.customersIn(req, q.contractState);
+    if (!hit) throw forbidden('التصفية بحالة العقد متاحة لمن يطّلع على العقود');
+    andAlso(filter, hit.none ? { _id: { $nin: hit.ids } } : { _id: { $in: hit.ids } });
+  }
   const sort: Record<string, 1 | -1> =
     q.sort === 'name'
       ? { nameAr: 1 }
@@ -598,9 +618,17 @@ export async function listCustomers(req: AuthedRequest, q: ListCustomersQuery) {
       .lean(),
     Customer.countDocuments(filter),
   ]);
-  const names = await userNames(rows.map((r) => r.ownerUserId));
+  const [names, contracts] = await Promise.all([
+    userNames(rows.map((r) => r.ownerUserId)),
+    customerContractsReader?.states(req, rows.map((r) => r._id)) ?? null,
+  ]);
   return {
-    items: rows.map((r) => ({ ...r, ownerName: names.get(String(r.ownerUserId)) ?? '' })),
+    items: rows.map((r) => ({
+      ...r,
+      ownerName: names.get(String(r.ownerUserId)) ?? '',
+      // «—» for a customer with no contract; absent when the caller may see no contract (Q13).
+      ...(contracts ? { contractState: contracts.get(String(r._id)) ?? null } : {}),
+    })),
     total,
     page: q.page,
     limit: q.limit,

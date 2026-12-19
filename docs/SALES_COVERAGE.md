@@ -235,3 +235,5 @@ Status legend: ✅ built · 🔜 planned slice · ⏸ waits for an owner answer 
 | 11 | إمكانية إرسال البريد الإلكتروني من داخل النظام مع حفظ المراسلات | messages saved on the record; the adapter sends once the provider is chosen | `sales-s3.test.ts` send | ⏸ Q5 (saved now; sending waits for the provider) |
 | 12 | التقارير قابلة للتصفية والتصدير حسب الحاجة | `/sales/reports` filters, fields, Excel, PDF; the lists export through the same builder | `sales-s5.test.ts` | ✅ |
 | 13 | النظام قابل للتطوير مستقبلاً دون التأثير على البيانات والعمليات الحالية | modular monolith (each module owns its collections), versioned API `/api/v1`, the API document, append-only history, the thin stages are taken over by the full modules on the same records (phase 4) | — (architecture) | ✅ |
+
+**Review slice R3 (2026-12-19, DECISIONS §42 «R3 as built»):** the customer file's «العقود والمستندات», «حالة العقد» on the customers list, «عرض سعر» and «طلب فوترة» from the file with the direct sale (Q17), the quote's lines and document in the previous program's order (Q14, Q48), the request form's two questions and «مسار الطلب» (Q16, Q51) — `sales-r3.test.ts`.
