@@ -10,7 +10,9 @@ export interface PrcMeta {
   reader: boolean;
   canRaise: boolean;
   canSend: boolean;
-  departments: { _id: string; nameAr: string; manager: boolean }[];
+  /** R7: `typeCodes` — the types the department may ask for (`null`: all); `salesService` — it names a Sales service. */
+  departments: { _id: string; nameAr: string; manager: boolean; typeCodes?: string[] | null; salesService?: boolean }[];
+  salesServices?: { code: string; labelAr: string }[];
   types: PrcRequestType[];
   units: string[];
   priorities: { code: PrcPriority; labelAr: string }[];
@@ -63,6 +65,10 @@ export interface PrcRequestFull extends PrcRequestRow {
   attachmentIds: string[];
   projectRef: { type: string; typeAr: string; id: string; label: string } | null;
   notes: string;
+  /** R7 «طلب تعاون مع موردين»: the Sales service it serves and the Sales request, by number. */
+  salesServiceType?: string | null;
+  salesServiceAr?: string;
+  salesRequest?: { id: string; label: string } | null;
   /** P3: the order of the request, once issued (the department confirms receipts on its page). */
   order?: PrcOrderCard | null;
   completion: { askedBy: 'procurement' | 'finance'; reason: string; askedByName: string; askedAt: string | null; answeredAt: string | null; answerNote: string } | null;

@@ -12,7 +12,8 @@ import { actOnCase as finActOnCase, saveFigures } from './modules/finance/cases.
 import { Attachment } from './core/files/model';
 import { Party } from './core/parties/model';
 import { createParty } from './core/parties/finance.service';
-import { getSetting } from './core/settings/service';
+import { clearSettingsCache, getSetting } from './core/settings/service';
+import { Setting } from './core/settings/model';
 import { PrcOrder, PrcReceipt } from './modules/procurement/orders.model';
 import { amendOrder, confirmReceipt, issueOrder, recordOrderSend, recordReceipt, recordReturn, startSupply } from './modules/procurement/orders.service';
 import { linkInvoice, raiseInvoice, sendInvoice } from './modules/procurement/invoices.service';
@@ -47,11 +48,24 @@ const day = (offset: number) => new Date(Date.now() + 3 * 3600_000 + offset * 86
 
 /** Every Procurement slice's samples, each run once on its own (a database seeded with P1 gains P2 and so on). */
 export async function seedProcurement(): Promise<Record<string, number>> {
-  const p1 = await seedProcurementP1();
-  const p2 = await seedProcurementP2();
-  const p3 = await seedProcurementP3();
-  const p4 = await seedProcurementP4();
-  return { ...p1, ...p2, ...p3, ...p4, cases: await rebuildCases() };
+  // R7 [DECISIONS §42 Q23]: the Sales samples below stand for requests raised before «طلب تعاون مع موردين» kept Sales to
+  // «خدمات»; like every record made before a rule, they keep their types. The rule is lifted while they are written and
+  // put back as it was (the stored row removed when there was none), so a new Sales request meets it.
+  const key = 'procurement.departmentRequestTypes';
+  const stored = await Setting.findOne({ key }).lean();
+  await Setting.updateOne({ key }, { $set: { value: {} } }, { upsert: true });
+  clearSettingsCache();
+  try {
+    const p1 = await seedProcurementP1();
+    const p2 = await seedProcurementP2();
+    const p3 = await seedProcurementP3();
+    const p4 = await seedProcurementP4();
+    return { ...p1, ...p2, ...p3, ...p4, cases: await rebuildCases() };
+  } finally {
+    if (stored) await Setting.updateOne({ key }, { $set: { value: stored.value } });
+    else await Setting.deleteOne({ key });
+    clearSettingsCache();
+  }
 }
 
 async function seedProcurementP1(): Promise<Record<string, number>> {

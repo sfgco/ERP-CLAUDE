@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { PRC_EVENT_AR, PRC_PRIORITY_AR, PRC_REQUEST_STATE_AR, type PrcPhase, type PrcPriority, type PrcRequestState } from '@eayni/shared';
+import { PRC_EVENT_AR, PRC_PRIORITY_AR, PRC_REQUEST_STATE_AR, SALES_SERVICE_TYPE_AR, type PrcPhase, type PrcPriority, type PrcRequestState, type SalesServiceType } from '@eayni/shared';
 import { departmentNames } from './access';
 import { PrcRequest, type PrcRequestDoc } from './model';
 import type { PrcSourceDetail, PrcSourcePort, PrcSourceRow } from './ports';
@@ -33,7 +33,8 @@ async function toRows(docs: Doc[]): Promise<PrcSourceRow[]> {
     departmentId: String(d.departmentId),
     departmentCode: depts.get(String(d.departmentId))?.code ?? '',
     title: d.items?.[0]?.description ?? '',
-    typeAr: d.typeCode ? (typeAr.get(d.typeCode) ?? d.typeCode) : '',
+    // R7: a Sales request for a supplier names the Sales service it serves beside its type.
+    typeAr: [d.typeCode ? (typeAr.get(d.typeCode) ?? d.typeCode) : '', d.salesServiceType ? SALES_SERVICE_TYPE_AR[d.salesServiceType as SalesServiceType] : ''].filter(Boolean).join(' — '),
     neededBy: d.neededBy ?? null,
     priority: (d.priority ?? null) as PrcPriority | null,
     estimatedBudgetHalalas: d.estimatedBudgetHalalas ?? null,
@@ -79,6 +80,8 @@ export const prcRequestPort: PrcSourcePort = {
       { labelAr: 'تاريخ الحاجة', value: view.neededBy ?? '—' },
       { labelAr: 'الأولوية', value: view.priority ? PRC_PRIORITY_AR[view.priority] : '—' },
     ];
+    if (view.salesServiceAr) facts.push({ labelAr: 'الخدمة البيعية', value: view.salesServiceAr });
+    if (view.salesRequest) facts.push({ labelAr: 'طلب المبيعات المرتبط', value: view.salesRequest.label || view.salesRequest.id });
     if (view.projectRef) facts.push({ labelAr: view.projectRef.typeAr, value: view.projectRef.label || view.projectRef.id });
     if (view.notes) facts.push({ labelAr: 'ملاحظات', value: view.notes });
     if (view.completion) facts.push({ labelAr: 'طلب الاستكمال', value: [view.completion.reason, view.completion.answerNote ? `الرد: ${view.completion.answerNote}` : ''].filter(Boolean).join(' — ') });

@@ -7,7 +7,11 @@ import {
   PRC_SOURCE_TYPES,
   PRC_TARGET_STAGES,
   PRC_TARGET_STAGE_AR,
+  PRC_SALES_SERVICE_DEPARTMENT,
+  SALES_SERVICE_TYPES,
+  SALES_SERVICE_TYPE_AR,
   SETTING_DEFINITIONS,
+  type PrcDepartmentRequestTypes,
   type PrcRequestType,
   type SettingKey,
 } from '@eayni/shared';
@@ -22,11 +26,12 @@ import { refuse } from './errors';
 /** `/procurement/meta`: what the caller is for Procurement and the lists every Procurement screen needs. */
 export async function prcMeta(req: AuthedRequest) {
   const r = await prcReach(req);
-  const [types, units, depts, people] = await Promise.all([
+  const [types, units, depts, people, rules] = await Promise.all([
     getSetting('procurement.requestTypes') as Promise<PrcRequestType[]>,
     getSetting('procurement.units') as Promise<string[]>,
     departmentNames(r.raise),
     r.reader ? procurementPeople() : [],
+    getSetting('procurement.departmentRequestTypes') as Promise<PrcDepartmentRequestTypes>,
   ]);
   return {
     staff: r.staff,
@@ -35,7 +40,13 @@ export async function prcMeta(req: AuthedRequest) {
     reader: r.reader,
     canRaise: r.raise.length > 0,
     canSend: r.managed.length > 0,
-    departments: r.raise.map((id) => ({ _id: id, nameAr: depts.get(id)?.nameAr ?? '', manager: r.managed.includes(id) })),
+    // R7 [DECISIONS §42 Q22–Q24]: the types each department may ask for (`null`: all) and whether it names a Sales service.
+    departments: r.raise.map((id) => {
+      const code = depts.get(id)?.code ?? '';
+      const typeCodes = rules[code]?.length ? rules[code] : null;
+      return { _id: id, nameAr: depts.get(id)?.nameAr ?? '', manager: r.managed.includes(id), typeCodes, salesService: !!typeCodes && code === PRC_SALES_SERVICE_DEPARTMENT };
+    }),
+    salesServices: SALES_SERVICE_TYPES.map((code) => ({ code, labelAr: SALES_SERVICE_TYPE_AR[code] })),
     types,
     units,
     priorities: PRC_PRIORITIES.map((code) => ({ code, labelAr: PRC_PRIORITY_AR[code] })),

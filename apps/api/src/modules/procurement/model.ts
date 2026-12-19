@@ -1,5 +1,5 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
-import { FIN_PROJECT_REF_TYPES, PRC_PHASES, PRC_PRIORITIES, PRC_REQUEST_STATES, PRC_SOURCE_TYPES } from '@eayni/shared';
+import { FIN_PROJECT_REF_TYPES, PRC_PHASES, PRC_PRIORITIES, PRC_REQUEST_STATES, PRC_SOURCE_TYPES, SALES_SERVICE_TYPES } from '@eayni/shared';
 
 const oid = Schema.Types.ObjectId;
 
@@ -40,6 +40,9 @@ const prcRequestSchema = new Schema(
     estimatedBudgetHalalas: { type: Number, default: null },
     projectRef: { type: { type: String, enum: FIN_PROJECT_REF_TYPES }, id: { type: String }, label: { type: String } },
     notes: { type: String },
+    /** R7 «طلب تعاون مع موردين» [SAL §5]: the Sales service a Sales request for a supplier serves, and the Sales request. */
+    salesServiceType: { type: String, enum: [...SALES_SERVICE_TYPES, null], default: null },
+    salesRequestRef: { id: { type: String }, label: { type: String } },
     state: { type: String, enum: PRC_REQUEST_STATES, default: 'draft', index: true },
     stateEnteredAt: { type: Date, default: () => new Date() },
     dueAt: { type: Date, default: null },

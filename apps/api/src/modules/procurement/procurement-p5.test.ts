@@ -22,8 +22,10 @@ const total = async (token: string, link: string) => {
   return res.body as { total: number };
 };
 
-async function approved(fx: PrcFx, token = fx.t.khalid) {
-  const r = await sentRequest(token);
+/** R7: Sales asks Procurement for a supplier of a service it sells — «خدمات» with the Sales service. */
+const SALES_SUPPLIER = { typeCode: 'services', salesServiceType: 'containerSale' };
+async function approved(fx: PrcFx, token = fx.t.khalid, extra: Record<string, unknown> = {}) {
+  const r = await sentRequest(token, extra);
   expect((await inboxAct(fx.t.talal, 'prc_request', r._id, { action: 'take' })).status).toBe(200);
   const q = await api(fx.t.talal).post(`/procurement/inbox/prc_request/${r._id}/quotes`, { supplier: { partyId: String(fx.p.paper._id) }, netHalalas: 100_000, vatRateBp: 1500, vatHalalas: 15_000, totalHalalas: 115_000, deliveryDays: 7, validUntil: day(30), attachmentId: await upload(fx.t.talal) });
   expect(q.status, JSON.stringify(q.body)).toBe(201);
@@ -32,8 +34,8 @@ async function approved(fx: PrcFx, token = fx.t.khalid) {
   expect((await finStep(fx.t.aziz, 'prc_request', r._id, 'finance_approve')).status).toBe(200);
   return r;
 }
-async function ordered(fx: PrcFx, expected = 7, token = fx.t.khalid) {
-  const r = await approved(fx, token);
+async function ordered(fx: PrcFx, expected = 7, token = fx.t.khalid, extra: Record<string, unknown> = {}) {
+  const r = await approved(fx, token, extra);
   const o = await api(fx.t.nasser).post(`/procurement/inbox/prc_request/${r._id}/order`, { lines: [{ description: 'أوراق تغليف', quantity: 20, unit: 'كرتون', unitPriceHalalas: 5_000 }], vatRatePercent: 15, expectedDeliveryDate: day(expected), deliveryPlace: 'مستودع تجريبي' });
   expect(o.status, JSON.stringify(o.body)).toBe(201);
   return { r, o: o.body as { _id: string; number: string; lines: { _id: string }[] } };
@@ -48,11 +50,11 @@ describe('Procurement P5 — «لوحة التحكم» [PRC §7; plan §7.9]', (
     const fx = await prcSetup();
     const { o } = await ordered(fx);
     await receive(fx, o, 10);
-    await ordered(fx, 5, fx.t.sultan);
+    await ordered(fx, 5, fx.t.sultan, SALES_SUPPLIER);
     await approved(fx);
     const fresh = await sentRequest(fx.t.khalid);
     expect((await inboxAct(fx.t.talal, 'prc_request', fresh._id, { action: 'take' })).status).toBe(200);
-    await sentRequest(fx.t.sultan);
+    await sentRequest(fx.t.sultan, SALES_SUPPLIER);
     const rejected = await sentRequest(fx.t.khalid);
     expect((await inboxAct(fx.t.nasser, 'prc_request', rejected._id, { action: 'take' })).status).toBe(200);
     expect(PRC_DASHBOARD_LINES.flatMap((l) => l.keys)).toEqual(['total', 'new', 'pending', 'at_finance', 'approved', 'rejected', 'not_supplied', 'received', 'partial', 'value', 'invoices']);

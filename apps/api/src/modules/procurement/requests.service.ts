@@ -4,6 +4,10 @@ import {
   PRC_PRIORITY_AR,
   PRC_REQUEST_DEPARTMENT_ACTIONS,
   PRC_REQUEST_STATE_AR,
+  PRC_SALES_SERVICE_DEPARTMENT,
+  SALES_SERVICE_TYPE_AR,
+  type PrcDepartmentRequestTypes,
+  type SalesServiceType,
   arabicSearchRegex,
   type PrcCaseActionInput,
   type PrcRequestActionInput,
@@ -69,6 +73,17 @@ const EVENT: Record<string, string> = {
 
 export async function typesList(): Promise<PrcRequestType[]> {
   return (await getSetting('procurement.requestTypes')) as PrcRequestType[];
+}
+
+/**
+ * R7 [SAL §5; DECISIONS §42 Q22–Q24]: what one department may ask Procurement for — the types its setting allows (`null`:
+ * all, as for every department not listed) — and whether its request names the Sales service it serves: Sales, while its
+ * rule stands («طلب تعاون مع موردين»; with no rule it raises an ordinary purchase request again).
+ */
+export async function departmentRule(departmentId: unknown): Promise<{ allowed: string[] | null; salesService: boolean }> {
+  const [code, rules] = await Promise.all([departmentNames([departmentId]).then((m) => m.get(String(departmentId))?.code ?? ''), getSetting('procurement.departmentRequestTypes') as Promise<PrcDepartmentRequestTypes>]);
+  const allowed = rules[code]?.length ? rules[code] : null;
+  return { allowed, salesService: !!allowed && code === PRC_SALES_SERVICE_DEPARTMENT };
 }
 
 // ---- Who is who on one request ----------------------------------------------------------------------------
@@ -140,12 +155,17 @@ export async function prcRequestLabel(idOrNumber: string) {
 }
 
 // ---- Completeness ------------------------------------------------------------------------------------------
-/** What «إرسال» needs [PRC §2]: the type, at least one line, the need date (not past) and the priority. */
-async function missingForSend(d: Pick<Doc, 'typeCode' | 'items' | 'neededBy' | 'priority'>): Promise<{ path: string; message: string }[]> {
+/**
+ * What «إرسال» needs [PRC §2]: the type, at least one line, the need date (not past) and the priority — and, R7, a type
+ * the department may ask for and, for Sales, «الخدمة البيعية».
+ */
+async function missingForSend(d: Pick<Doc, 'departmentId' | 'typeCode' | 'items' | 'neededBy' | 'priority' | 'salesServiceType'>): Promise<{ path: string; message: string }[]> {
   const out: { path: string; message: string }[] = [];
-  const types = await typesList();
+  const [types, rule] = await Promise.all([typesList(), departmentRule(d.departmentId)]);
   if (!d.typeCode) out.push({ path: 'typeCode', message: 'اختر نوع الطلب' });
   else if (!types.some((t) => t.code === d.typeCode && t.active)) out.push({ path: 'typeCode', message: 'نوع الطلب غير متاح' });
+  else if (rule.allowed && !rule.allowed.includes(d.typeCode)) out.push({ path: 'typeCode', message: 'هذا النوع غير متاح لطلبات قسمك' });
+  if (rule.salesService && !d.salesServiceType) out.push({ path: 'salesServiceType', message: 'اختر الخدمة البيعية' });
   if (!d.items?.length) out.push({ path: 'items', message: 'أضف سطراً واحداً على الأقل: وصف الاحتياج والكمية' });
   if (!d.neededBy) out.push({ path: 'neededBy', message: 'حدّد تاريخ الحاجة' });
   else if (d.neededBy < riyadhDate(new Date())) out.push({ path: 'neededBy', message: 'تاريخ الحاجة مضى' });
@@ -183,6 +203,8 @@ function cardOf(ctx: Ctx, d: Doc) {
     sentAt: d.sentAt ?? null,
     typeCode: d.typeCode ?? null,
     typeAr: d.typeCode ? (ctx.typeAr.get(d.typeCode) ?? d.typeCode) : '',
+    salesServiceType: (d.salesServiceType ?? null) as SalesServiceType | null,
+    salesServiceAr: d.salesServiceType ? SALES_SERVICE_TYPE_AR[d.salesServiceType as SalesServiceType] : '',
     title: d.items?.[0]?.description ?? '',
     itemsCount: d.items?.length ?? 0,
     neededBy: d.neededBy ?? null,
@@ -211,6 +233,7 @@ async function fullOf(ctx: Ctx, r: PrcReach, d: Doc) {
     attachmentIds: (d.attachmentIds ?? []).map(String),
     projectRef: d.projectRef?.id ? { type: d.projectRef.type as string, typeAr: FIN_PROJECT_REF_TYPE_AR[d.projectRef.type as keyof typeof FIN_PROJECT_REF_TYPE_AR] ?? (d.projectRef.type as string), id: d.projectRef.id, label: d.projectRef.label ?? '' } : null,
     notes: d.notes ?? '',
+    salesRequest: d.salesRequestRef?.id ? { id: d.salesRequestRef.id, label: d.salesRequestRef.label ?? '' } : null,
     completion: d.completion?.askedBy
       ? { askedBy: d.completion.askedBy, reason: d.completion.reason ?? '', askedByName: d.completion.askedByName ?? '', askedAt: d.completion.askedAt ?? null, answeredAt: d.completion.answeredAt ?? null, answerNote: d.completion.answerNote ?? '' }
       : null,
@@ -280,13 +303,29 @@ export async function getRequest(req: AuthedRequest, id: string) {
 }
 
 // ---- Draft and edits ---------------------------------------------------------------------------------------
-async function resolveFields(req: AuthedRequest, input: PrcRequestInput) {
+async function resolveFields(req: AuthedRequest, input: PrcRequestInput, departmentId: unknown) {
   const set: Record<string, unknown> = {};
   const unset: string[] = [];
+  const rule = await departmentRule(departmentId);
   if (input.typeCode !== undefined) {
     const types = await typesList();
     if (!types.some((t) => t.code === input.typeCode && t.active)) throw badRequest('نوع الطلب غير متاح', [{ path: 'typeCode', message: 'اختر من القائمة' }]);
+    if (rule.allowed && !rule.allowed.includes(input.typeCode as string)) throw badRequest('هذا النوع غير متاح لطلبات قسمك', [{ path: 'typeCode', message: 'اختر من الأنواع المسموحة لقسمك' }]);
     set.typeCode = input.typeCode;
+  }
+  if (input.salesServiceType !== undefined) {
+    if (input.salesServiceType && !rule.salesService) throw badRequest('الخدمة البيعية لطلبات قسم المبيعات', [{ path: 'salesServiceType', message: 'غير متاح لهذا القسم' }]);
+    if (input.salesServiceType) set.salesServiceType = input.salesServiceType;
+    else set.salesServiceType = null;
+  }
+  if (input.salesRequestNumber !== undefined) {
+    if (!input.salesRequestNumber) unset.push('salesRequestRef');
+    else {
+      if (!rule.salesService) throw badRequest('ربط طلب المبيعات لطلبات قسم المبيعات', [{ path: 'salesRequestNumber', message: 'غير متاح لهذا القسم' }]);
+      const found = await resolveRecord('sales_request', input.salesRequestNumber, req);
+      if (!found) throw badRequest('طلب المبيعات غير موجود', [{ path: 'salesRequestNumber', message: 'لم يُعثر على طلب بهذا الرقم' }]);
+      set.salesRequestRef = { id: found.id, label: found.label };
+    }
   }
   if (input.items !== undefined) set.items = input.items;
   if (input.neededBy !== undefined) set.neededBy = input.neededBy;
@@ -310,7 +349,7 @@ export async function createRequest(req: AuthedRequest, input: PrcRequestInput) 
   const departmentId = input.departmentId ?? (r.raise.length === 1 ? r.raise[0] : undefined);
   if (!departmentId) throw badRequest('اختر القسم مقدم الطلب', [{ path: 'departmentId', message: 'مطلوب' }]);
   if (!r.raise.includes(departmentId)) throw forbidden('لا ترفع طلبات شراء لهذا القسم');
-  const { set } = await resolveFields(req, input);
+  const { set } = await resolveFields(req, input, departmentId);
   const def = await getWorkflow(PRC_REQUEST_WORKFLOW);
   const now = new Date();
   const doc = await withTransaction(async (session) => {
@@ -343,7 +382,7 @@ export async function updateRequest(req: AuthedRequest, id: string, input: PrcRe
   const completing = d.state === 'needs_info' && d.completion?.askedBy === 'procurement' && !!s;
   if (!draftEditor && !completing) throw d.state === 'draft' || s ? badRequest('لا يُعدَّل الطلب بعد إرساله إلا عند طلب الاستكمال من المشتريات') : forbidden();
   if (input.departmentId && input.departmentId !== String(d.departmentId)) throw badRequest('لا يتغير القسم مقدم الطلب', [{ path: 'departmentId', message: 'أنشئ طلباً جديداً للقسم الآخر' }]);
-  const { set, unset } = await resolveFields(req, input);
+  const { set, unset } = await resolveFields(req, input, d.departmentId);
   const touched = [...Object.keys(set), ...unset];
   const add = input.attachmentIds?.filter((a) => !(d.attachmentIds ?? []).some((x) => String(x) === a)) ?? [];
   if (!touched.length && !add.length) return getRequest(req, id);

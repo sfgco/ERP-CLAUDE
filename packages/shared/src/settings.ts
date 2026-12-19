@@ -5,7 +5,7 @@ import { DEFAULT_HR_REQUEST_ROUTES, hrRequestRoutesSchema } from './schemas/hrRe
 import { DEFAULT_TICKET_DEPARTMENT_FIELDS, ticketDepartmentFieldsSchema } from './schemas/tickets';
 import { DEFAULT_REPORT_TYPES, reportTypesSchema } from './schemas/hrReports';
 import { DEFAULT_ORGANIZATION_TYPES } from './schemas/crm';
-import { DEFAULT_PRC_REQUEST_TYPES, DEFAULT_PRC_UNITS, prcRequestTypesSchema, prcStageTargetsSchema, type PrcStageTargets } from './schemas/procurement';
+import { DEFAULT_PRC_REQUEST_TYPES, DEFAULT_PRC_UNITS, prcDepartmentRequestTypesSchema, prcRequestTypesSchema, prcStageTargetsSchema, type PrcDepartmentRequestTypes, type PrcStageTargets } from './schemas/procurement';
 import { prcQuoteRulesSchema, type PrcQuoteRule } from './schemas/procurementQuotes';
 import { DEFAULT_IT_OFFBOARDING_CHECKLIST, itChecklistSchema, itTargetHoursSchema, type ItTargetHours } from './schemas/it';
 import { DEFAULT_IT_ASSET_TYPES, DEFAULT_IT_SUBSCRIPTION_KINDS, itAlertDaysSchema, itAssetTypesSchema, itDeviceRequestTypesSchema, itPreventiveDaysSchema, itSubscriptionKindsSchema } from './schemas/itAssets';
@@ -1305,6 +1305,16 @@ export const SETTING_DEFINITIONS = {
     group: 'procurement',
     schema: prcRequestTypesSchema,
     default: DEFAULT_PRC_REQUEST_TYPES,
+  }),
+  'procurement.departmentRequestTypes': def<PrcDepartmentRequestTypes>({
+    key: 'procurement.departmentRequestTypes',
+    labelAr: 'أنواع طلب الشراء المسموحة لكل قسم',
+    // [PRC §2; SAL §5] R7: Sales asks Procurement only to bring in a supplier for a service it sells.
+    descriptionAr: 'رمز القسم في الهيكل التنظيمي ورموز الأنواع التي يطلبها؛ القسم غير المذكور يطلب كل الأنواع. المبيعات: «خدمات» فقط — مؤقت حتى اعتماد المالك',
+    group: 'procurement',
+    schema: prcDepartmentRequestTypesSchema,
+    default: { sales: ['services'] },
+    provisional: true,
   }),
   'procurement.units': def({
     key: 'procurement.units',

@@ -8512,7 +8512,11 @@
       "projectType": "مرتبط بـ",
       "projectNumber": "رقم المرجع",
       "buyer": "موظف المشتريات",
-      "buyerShort": "موظف المشتريات: {{name}}"
+      "buyerShort": "موظف المشتريات: {{name}}",
+      "salesService": "الخدمة البيعية",
+      "salesServiceHint": "الخدمة التي تقدّمها المبيعات ويُطلب لها مورد",
+      "salesRequest": "طلب المبيعات المرتبط",
+      "salesRequestHint": "رقم طلب الخدمة في المبيعات إن وُجد"
     },
     "requests": {
       "title": "طلبات الشراء",

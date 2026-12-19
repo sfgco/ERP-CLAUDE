@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isoDateSchema, objectIdSchema } from './common';
 import { FIN_PROJECT_REF_TYPES } from './finance';
+import { SALES_SERVICE_TYPES } from './sales';
 
 /**
  * Procurement [PRC; docs/PRC_PLAN.md; DECISIONS §31]. The purchase request of a department (PRC §2), Procurement's file
@@ -216,9 +217,18 @@ export const prcRequestInputSchema = z
     estimatedBudgetHalalas: halalas.nullable().optional(),
     projectRef: z.object({ type: z.enum(FIN_PROJECT_REF_TYPES), id: z.string().trim().min(1).max(40) }).nullable().optional(),
     notes: text(2000).optional(),
+    /** R7 «طلب تعاون مع موردين» [SAL §5; DECISIONS §42 Q22–Q24]: the Sales service it serves — required for Sales. */
+    salesServiceType: z.enum(SALES_SERVICE_TYPES).nullable().optional(),
+    /** R7: the Sales request it serves, by its number (optional). */
+    salesRequestNumber: z.string().trim().max(40).nullable().optional(),
   })
   .strict();
 export type PrcRequestInput = z.infer<typeof prcRequestInputSchema>;
+/** R7 [DECISIONS §42 Q23, Q24]: the request types each department may ask for (a department not listed asks for all). */
+export const prcDepartmentRequestTypesSchema = z.record(z.string().trim().min(1).max(40), z.array(code).max(40));
+export type PrcDepartmentRequestTypes = z.infer<typeof prcDepartmentRequestTypesSchema>;
+/** The department whose purchase request names the Sales service it serves (SAL §5). */
+export const PRC_SALES_SERVICE_DEPARTMENT = 'sales';
 
 /** The department's steps on its own request page. */
 export const PRC_REQUEST_DEPARTMENT_ACTIONS = ['send', 'answer', 'withdraw'] as const;

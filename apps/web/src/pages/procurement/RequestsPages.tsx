@@ -184,6 +184,8 @@ export function PurchaseRequestFormPage() {
   const [refType, setRefType] = useState('');
   const [refId, setRefId] = useState('');
   const [notes, setNotes] = useState('');
+  const [salesService, setSalesService] = useState('');
+  const [salesRequestNumber, setSalesRequestNumber] = useState('');
   const [files, setFiles] = useState<Picked[]>([]);
   const [loaded, setLoaded] = useState(false);
 
@@ -204,9 +206,13 @@ export function PurchaseRequestFormPage() {
     setRefType(r.projectRef?.type ?? '');
     setRefId(r.projectRef?.id ?? '');
     setNotes(r.notes);
+    setSalesService(r.salesServiceType ?? '');
+    setSalesRequestNumber(r.salesRequest?.label.split(' — ')[0] ?? '');
     setLoaded(true);
   }, [id, loaded, meta.data, current.data]);
 
+  const deptId = id ? current.data?.departmentId : departmentId;
+  const dept = meta.data?.departments.find((d) => d._id === deptId);
   const save = useMutation({
     mutationFn: () => {
       const items = lines
@@ -221,6 +227,7 @@ export function PurchaseRequestFormPage() {
         estimatedBudgetHalalas: budget,
         projectRef: refType && refId.trim() ? { type: refType, id: refId.trim() } : null,
         notes: notes.trim(),
+        ...(dept?.salesService ? { salesServiceType: salesService || null, salesRequestNumber: salesRequestNumber.trim() || null } : {}),
         attachmentIds: files.map((f) => f.attachmentId),
       };
       return id ? patch<PrcRequestFull>(`/procurement/requests/${id}`, body) : post<PrcRequestFull>('/procurement/requests', body);
@@ -241,7 +248,8 @@ export function PurchaseRequestFormPage() {
   if (!m.canRaise) return <EmptyState title={t('prc.requests.noReach')} hint={t('prc.requests.noReachHint')} />;
   if (id && current.data && !current.data.can.edit) return <EmptyState title={t('prc.form.notEditable')} />;
   const completing = current.data?.state === 'needs_info';
-  const types = m.types.filter((x) => x.active || x.code === typeCode);
+  // R7: only the types the department may ask for (a department with no rule asks for all).
+  const types = m.types.filter((x) => (x.active && (!dept?.typeCodes || dept.typeCodes.includes(x.code))) || x.code === typeCode);
 
   return (
     <>
@@ -283,6 +291,23 @@ export function PurchaseRequestFormPage() {
                 ))}
               </Select>
             </Field>
+            {dept?.salesService && (
+              <Field label={t('prc.fields.salesService')} required error={errors.salesServiceType} hint={t('prc.fields.salesServiceHint')}>
+                <Select value={salesService} onChange={(e) => setSalesService(e.target.value)}>
+                  <option value="">—</option>
+                  {(m.salesServices ?? []).map((x) => (
+                    <option key={x.code} value={x.code}>
+                      {x.labelAr}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+            {dept?.salesService && (
+              <Field label={t('prc.fields.salesRequest')} error={errors.salesRequestNumber} hint={t('prc.fields.salesRequestHint')}>
+                <Input dir="ltr" value={salesRequestNumber} onChange={(e) => setSalesRequestNumber(e.target.value)} />
+              </Field>
+            )}
             <Field label={t('prc.fields.neededBy')} required error={errors.neededBy}>
               <Input dir="ltr" type="date" min={riyadhToday()} value={neededBy} onChange={(e) => setNeededBy(e.target.value)} />
             </Field>
@@ -542,6 +567,14 @@ export function PurchaseRequestPage() {
             {r.sentByName && <Row label={t('prc.fields.sentBy')}>{r.sentByName}</Row>}
             {r.sentAt && <Row label={t('prc.fields.sentAt')}>{formatDateTime(r.sentAt)}</Row>}
             <Row label={t('prc.fields.type')}>{r.typeAr || '—'}</Row>
+            {r.salesServiceAr && <Row label={t('prc.fields.salesService')}>{r.salesServiceAr}</Row>}
+            {r.salesRequest && (
+              <Row label={t('prc.fields.salesRequest')}>
+                <Link className="text-brand-700 hover:underline" to={`/sales/requests/${r.salesRequest.id}`}>
+                  {r.salesRequest.label}
+                </Link>
+              </Row>
+            )}
             <Row label={t('prc.fields.neededBy')}>{r.neededBy ? formatDate(r.neededBy) : '—'}</Row>
             <Row label={t('prc.fields.priority')}>{r.priorityAr || '—'}</Row>
             <Row label={t('prc.fields.estimatedBudget')}>{r.estimatedBudgetHalalas != null ? `${sar(r.estimatedBudgetHalalas)} ${t('common.currency')}` : '—'}</Row>
