@@ -239,7 +239,7 @@ function EventDialog({ meta, onClose }: { meta: SharedMeta; onClose: () => void 
         <Field label={t('mkt.shared.participating')} hint={t('mkt.shared.participatingHint')}>
           <CheckList options={meta.departments.filter((d) => d._id !== f.responsibleDepartmentId).map((d) => ({ value: d._id, label: d.nameAr }))} value={depts} onChange={setDepts} />
         </Field>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <Field label={t('mkt.shared.startAt')} required>
             <Input type="datetime-local" dir="ltr" value={f.startAt} onChange={up('startAt')} required />
           </Field>
@@ -259,7 +259,7 @@ function EventDialog({ meta, onClose }: { meta: SharedMeta; onClose: () => void 
         <Field label={t('mkt.shared.people')}>
           <PeoplePicker value={people} onChange={setPeople} />
         </Field>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <Field label={t('mkt.shared.prepStart')}>
             <Input type="datetime-local" dir="ltr" value={f.prepStartAt} max={f.startAt} onChange={up('prepStartAt')} />
           </Field>
@@ -361,7 +361,7 @@ function EventView({ ev, meta, onClose }: { ev: SharedEvent; meta: SharedMeta; o
             <Field label={t('mkt.shared.prepRequirements')}>
               <Textarea rows={2} value={prepRequirements} onChange={(e) => setPrepReq(e.target.value)} />
             </Field>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Field label={t('mkt.shared.prepStart')}>
                 <Input type="datetime-local" dir="ltr" value={prepStartAt} onChange={(e) => setPrepStart(e.target.value)} />
               </Field>

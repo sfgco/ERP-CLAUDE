@@ -17,6 +17,7 @@ import {
   opsVisitMoveSchema,
   opsVisitUpdateSchema,
   opsVisitWeightsSchema,
+  opsVisitsPeriodQuerySchema,
   opsWeightsSummaryQuerySchema,
   susMaterialsSchema,
 } from '@eayni/shared';
@@ -81,6 +82,8 @@ r.post('/requests/:type/:id/contacted', ...authed, validate(opsCustomerContactSc
 // ---- O2: visits, the field screen, weights and materials [OPS §2.2, §2.4, §3; SUS §10] ----------------------
 
 r.get('/visits', ...authed, validate(listOpsVisitsQuerySchema, 'query'), json((req) => visits.listVisits(req, req.query as never)));
+// OR8 [OPS §3; DECISIONS §44 Q37 (c)]: «التقويم التشغيلي» — every visit of the period with the list's filters, in the caller's scope.
+r.get('/visits/calendar', ...authed, validate(opsVisitsPeriodQuerySchema, 'query'), json((req) => visits.periodVisits(req, req.query as never)));
 r.get(
   '/visits/day',
   ...authed,
@@ -97,6 +100,9 @@ r.post('/visits/:id/actions', ...authed, validate(opsVisitActionSchema), json((r
 r.post('/visits/:id/move', ...authed, validate(opsVisitMoveSchema), json((req) => visits.moveVisit(req, req.params.id, req.body)));
 r.get('/requests/:type/:id/schedule', ...authed, json((req) => visits.jobSchedule(req, req.params.type, req.params.id)));
 r.post('/requests/:type/:id/visits', ...authed, validate(createOpsVisitSchema), json((req) => visits.createVisit(req, req.params.type, req.params.id, req.body), 201));
+// OPS-s [SUS §6.2, §9; OPS §2.4; DECISIONS §43 Q21–Q23]: «صور الزيارة ومستنداتها» — a source request's visits and their files,
+// read-only, for whoever the source module lets open the request (an initiative, a free destruction request); 404 otherwise.
+r.get('/sources/:type/:id/visits', ...authed, json((req) => visits.visitsOfSource(req, { sourceType: req.params.type, sourceId: req.params.id })));
 // The one weights store (Q8): the form «أوزان الجمعيات والمبادرات», the daily report over every source, corrections.
 r.get('/weights/sources', ...authed, json((req) => weights.receiptSources(req)));
 r.get('/weights/summary', ...authed, validate(opsWeightsSummaryQuerySchema, 'query'), json((req) => weights.weightsSummary(req, req.query as never, 'ops')));

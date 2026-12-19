@@ -1456,6 +1456,25 @@ export const MENU_RULES: NavRule[] = [
     hide: true,
     why: "DECISIONS §43 Q20 (a): his department's targets are set in his own department",
   },
+  // ---- R8: the rest of the Sales review's menu ----
+  // R8 [SAL §5; PRC §2; DECISIONS §42 «The menu», Q22–Q24]: the entry shows to the department managers and delegates who
+  // raise a purchase request (`canRaise`); for the Sales department it is «طلب تعاون مع موردين» (R7's form).
+  {
+    to: '/purchase-requests',
+    in: 'procurement',
+    when: { departments: ['sales'] },
+    label: 'nav.prcSupplierCooperation',
+    why: 'DECISIONS §42 «The menu»: the supplier-cooperation label for the Sales department',
+  },
+  // R8 [SAL §11, §15; DECISIONS §42 Q43 (a)]: the representative reads his own target inside «مؤشرات الأداء» (R10), and the
+  // address `/sales/targets` sends him there for the same month; the manager and the executive keep the entry.
+  {
+    to: '/sales/targets',
+    in: 'sales',
+    when: { scope: { resource: 'sales.targets', in: ['own'] } },
+    hide: true,
+    why: 'DECISIONS §42 Q43 (a): out of the menu of a user whose scope is own',
+  },
 ];
 
 // ---- Resolution -------------------------------------------------------------------------------------------------

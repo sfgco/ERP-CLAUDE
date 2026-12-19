@@ -1,17 +1,26 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
-import { DISCUSSION_STATES } from '@eayni/shared';
+import { DISCUSSION_KINDS, DISCUSSION_STATES } from '@eayni/shared';
 
 /**
  * Department discussions [SAL §10.3 «الدردشة الداخلية بين الأقسام»]: a thread tied to a record (customer, request,
  * quote, contract, invoice…), routed to the department that must act. Core capability: any module's record type that
  * registers a resolver and an access checker can carry discussions. The thread itself lives in `DiscussionEntry`
  * (append-only, golden rule 3); the discussion row holds the routing and the processing state.
+ *
+ * EP8 [DECISIONS §40 Q25]: a discussion may also be a general thread («موضوع عام») addressed to a department with no
+ * record — `kind: 'general'`, no `recordType` / `recordId` / `recordLabel`, the same states, entries and `DSC-…`
+ * numbers. A row stored before EP8 has no `kind` and is a record thread (`kind !== 'general'` everywhere).
  */
+function isRecordThread(this: { kind?: string }): boolean {
+  return this.kind !== 'general';
+}
+
 const discussionSchema = new Schema(
   {
     number: { type: String, required: true, unique: true },
-    recordType: { type: String, required: true },
-    recordId: { type: String, required: true },
+    kind: { type: String, enum: DISCUSSION_KINDS, default: 'record' },
+    recordType: { type: String, required: isRecordThread },
+    recordId: { type: String, required: isRecordThread },
     /** Label of the record at opening (number or name), so the target department reads it without record access. */
     recordLabel: { type: String },
     title: { type: String, required: true },

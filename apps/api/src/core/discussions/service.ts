@@ -2,6 +2,7 @@ import { Types, type FilterQuery } from 'mongoose';
 import {
   DISCUSSION_STATE_AR,
   type CreateDiscussionInput,
+  type DiscussionKind,
   type DiscussionState,
   type RoleAssignment,
 } from '@eayni/shared';
@@ -28,10 +29,20 @@ import { Discussion, DiscussionEntry, type DiscussionDoc } from './model';
  *   the requester's department, takes part on that side;
  * - `discussions:view` with scope all (executive) reads everything, writes nothing.
  * Every message, state change and added participant is an append-only entry; a closed discussion is read-only.
+ *
+ * A general thread («موضوع عام», EP8 [DECISIONS §40 Q25]) has no record, so nobody reaches it through one: its circle is
+ * the opener (the requester side), the target department's members and managers and the participants (the handling
+ * side) — nobody else, not the opener's department managers and not `view` scope all. The same rule answers the
+ * list, the thread, replies, state changes, participants, the files on it (`canAccessDiscussion`) and the search by
+ * number.
  */
 
 const OPEN_STATES: DiscussionState[] = ['new', 'in_progress', 'awaiting_reply'];
 type Lean = DiscussionDoc & { _id: Types.ObjectId };
+/** A row stored before EP8 has no kind: only `general` is a general thread. */
+const isGeneral = (d: { kind?: string | null }) => d.kind === 'general';
+/** Matches the threads on a record, old rows (no kind) included. */
+const RECORD_THREADS: FilterQuery<unknown> = { kind: { $ne: 'general' } };
 
 async function perm(req: AuthedRequest, action: 'view' | 'create'): Promise<Effective | null> {
   return effectivePermission(
@@ -62,9 +73,15 @@ async function sidesOf(req: AuthedRequest, d: Lean): Promise<Sides> {
   const origin = d.openedByDepartmentId ? String(d.openedByDepartmentId) : undefined;
   const handler =
     dept === target || managed.includes(target) || d.participantUserIds.some((p) => String(p) === me);
+  if (isGeneral(d)) {
+    // No record to reach it through, no wider reader (Q25): the opener, the target department, the participants.
+    const requester = String(d.openedByUserId) === me;
+    return { requester, handler, view: requester || handler };
+  }
   let requester = String(d.openedByUserId) === me || (!!origin && managed.includes(origin));
   let viaRecord = false;
-  if (!requester && !handler) viaRecord = await canAccessRecord(req, d.recordType, d.recordId);
+  if (!requester && !handler && d.recordType && d.recordId)
+    viaRecord = await canAccessRecord(req, d.recordType, d.recordId);
   if (viaRecord && origin && dept === origin) requester = true;
   const view = requester || handler || viaRecord || eff?.scope === 'all';
   return { requester, handler, view };
@@ -112,14 +129,22 @@ async function assertActiveUsers(ids: string[]) {
 // ------------------------------------------------------------------------------------------------
 // Open
 // ------------------------------------------------------------------------------------------------
-export async function openDiscussion(req: AuthedRequest, input: CreateDiscussionInput) {
+/** The route passes the parsed body; the seed calls it without `kind` (a record thread). */
+export type OpenDiscussionInput = Omit<CreateDiscussionInput, 'kind'> & { kind?: DiscussionKind };
+
+export async function openDiscussion(req: AuthedRequest, input: OpenDiscussionInput) {
   if (!(await perm(req, 'create'))) throw forbidden();
-  // The caller must be able to open the record the discussion is about [SAL §10.3 «مرتبطة بالعميل أو الطلب»].
-  const record = await resolveRecord(input.recordType, input.recordId, req);
-  if (!record)
+  const general = input.kind === 'general';
+  // The caller must be able to open the record the discussion is about [SAL §10.3 «مرتبطة بالعميل أو الطلب»]; a general
+  // thread has none [DECISIONS §40 Q25] (the schema refuses one sent with a record).
+  const record = general ? null : await resolveRecord(input.recordType ?? '', input.recordId ?? '', req);
+  if (!general && !record)
     throw badRequest('السجل المرتبط غير موجود أو لا تملك صلاحية عليه', [
       { path: 'recordId', message: 'غير موجود' },
     ]);
+  const recordFields = record
+    ? { recordType: input.recordType, recordId: record.id, recordLabel: record.label }
+    : {};
   const target = await Department.findOne({
     _id: input.targetDepartmentId,
     deletedAt: null,
@@ -140,9 +165,8 @@ export async function openDiscussion(req: AuthedRequest, input: CreateDiscussion
       [
         {
           number,
-          recordType: input.recordType,
-          recordId: record.id,
-          recordLabel: record.label,
+          kind: general ? 'general' : 'record',
+          ...recordFields,
           title: input.title,
           details: input.details,
           openedByUserId: req.auth.user._id,
@@ -184,8 +208,8 @@ export async function openDiscussion(req: AuthedRequest, input: CreateDiscussion
         resourceId: String(d._id),
         after: {
           number,
-          recordType: input.recordType,
-          recordId: record.id,
+          kind: general ? 'general' : 'record',
+          ...(record ? { recordType: input.recordType, recordId: record.id } : {}),
           targetDepartmentId: input.targetDepartmentId,
           participants,
         },
@@ -194,14 +218,16 @@ export async function openDiscussion(req: AuthedRequest, input: CreateDiscussion
     );
     return d.toObject();
   });
-  // «إشعار القسم المعني بوجود طلب متابعة» (SAL §10.3, notification 15 of SAL §14).
+  // «إشعار القسم المعني بوجود طلب متابعة» (SAL §10.3, notification 15 of SAL §14); a general thread reaches the target
+  // department the same way, with the same type (Q25).
   const people = await departmentPeople(input.targetDepartmentId);
+  const about = record ? (record.label ? ` (${record.label})` : '') : ' (موضوع عام)';
   await notify({
     userIds: [...people.managers, ...people.members, ...participants].filter((u) => u !== me),
     type: 'discussion.opened',
-    bodyAr: `${doc.number} — ${input.title}${record.label ? ` (${record.label})` : ''} — من ${req.auth.user.displayNameAr}`,
+    bodyAr: `${doc.number} — ${input.title}${about} — من ${req.auth.user.displayNameAr}`,
     link: `/discussions/${doc._id}`,
-    data: { recordType: input.recordType, recordId: record.id },
+    data: record ? { recordType: input.recordType, recordId: record.id } : { kind: 'general' },
   });
   return doc;
 }
@@ -215,6 +241,7 @@ export interface ListDiscussionsQuery {
   view: 'mine' | 'department';
   state?: DiscussionState;
   open?: boolean;
+  kind?: DiscussionKind;
   recordType?: string;
   recordId?: string;
 }
@@ -229,10 +256,12 @@ export async function listDiscussions(req: AuthedRequest, q: ListDiscussionsQuer
   );
   const filter: FilterQuery<unknown> = {};
   const and: FilterQuery<unknown>[] = [];
+  const managedIds = managedDepts(eff).map((d) => new Types.ObjectId(d));
   const recordPanel = q.recordType && q.recordId;
   if (recordPanel) {
     filter.recordType = q.recordType;
     filter.recordId = q.recordId;
+    and.push(RECORD_THREADS);
     // The panel on a record: whoever may open the record sees all its threads.
     if (eff.scope !== 'all' && !(await canAccessRecord(req, q.recordType!, q.recordId!)))
       and.push({
@@ -240,21 +269,35 @@ export async function listDiscussions(req: AuthedRequest, q: ListDiscussionsQuer
           { openedByUserId: me },
           { participantUserIds: me },
           { targetDepartmentId: { $in: depts } },
-          { openedByDepartmentId: { $in: managedDepts(eff).map((d) => new Types.ObjectId(d)) } },
+          { openedByDepartmentId: { $in: managedIds } },
         ],
       });
   } else if (q.view === 'mine') {
     and.push({ $or: [{ openedByUserId: me }, { participantUserIds: me }] });
   } else if (eff.scope !== 'all') {
-    const managed = managedDepts(eff).map((d) => new Types.ObjectId(d));
-    // The department inbox: threads routed to my department, and for managers those opened by their department.
+    // The department inbox: threads routed to my department, and for managers the record threads opened by their
+    // department (a general thread opened there stays with its opener — Q25).
     and.push({
       $or: [
         { targetDepartmentId: { $in: depts } },
-        ...(managed.length ? [{ openedByDepartmentId: { $in: managed } }] : []),
+        ...(managedIds.length ? [{ ...RECORD_THREADS, openedByDepartmentId: { $in: managedIds } }] : []),
+      ],
+    });
+  } else {
+    // Scope all (the executive) reads every record thread, and a general thread only in its circle (Q25): as its
+    // opener, a participant or a member of the target department.
+    and.push({
+      $or: [
+        RECORD_THREADS,
+        {
+          kind: 'general',
+          $or: [{ openedByUserId: me }, { participantUserIds: me }, { targetDepartmentId: { $in: depts } }],
+        },
       ],
     });
   }
+  if (q.kind === 'general') filter.kind = 'general';
+  else if (q.kind === 'record') and.push(RECORD_THREADS);
   if (q.state) filter.state = q.state;
   else if (q.open) filter.state = { $in: OPEN_STATES };
   if (and.length) filter.$and = and;
@@ -272,6 +315,7 @@ export async function listDiscussions(req: AuthedRequest, q: ListDiscussionsQuer
   return {
     items: rows.map((r) => ({
       ...r,
+      kind: isGeneral(r) ? 'general' : 'record',
       targetDepartmentName: deptNames.get(String(r.targetDepartmentId)),
       openedByDepartmentName: r.openedByDepartmentId
         ? deptNames.get(String(r.openedByDepartmentId))
@@ -329,6 +373,7 @@ export async function getDiscussion(req: AuthedRequest, id: string) {
   const canWrite = d.state !== 'closed' && (sides.requester || sides.handler);
   return {
     ...d,
+    kind: isGeneral(d) ? 'general' : 'record',
     targetDepartmentName: deptNames.get(String(d.targetDepartmentId)),
     openedByDepartmentName: d.openedByDepartmentId
       ? deptNames.get(String(d.openedByDepartmentId))

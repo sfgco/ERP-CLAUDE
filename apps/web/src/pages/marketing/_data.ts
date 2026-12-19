@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { MktActualSource, MktKpiStatus, MktMetricUnit } from '@eayni/shared';
+import type { KpiComparison, MktActualSource, MktKpiStatus, MktMetricUnit } from '@eayni/shared';
 import { get } from '@/lib/api';
 import i18n from '@/i18n';
 
@@ -182,6 +182,11 @@ export interface KpiCard {
   expectedNow: number | null;
   pace: 'ahead' | 'behind' | null;
   sources: MktActualSource[];
+  /** «آخر إدخال» of a typed or imported figure (DECISIONS §45 Q21). */
+  enteredAt?: string | null;
+  /** Against the whole month before once the month is complete (Q1); `untilEnd` while it runs. */
+  compare?: KpiComparison | null;
+  untilEnd?: boolean;
   pendingSlice: string | null;
   link: string | null;
 }

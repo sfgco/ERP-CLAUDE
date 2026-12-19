@@ -20,6 +20,13 @@ function shiftMonth(day: string, n: number): string {
   const index = Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1 + n;
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}-01`;
 }
+/**
+ * The month `n` months from a month `YYYY-MM` (negative goes back) — the one month shift BD, Marketing and payroll reuse
+ * (INSIGHTS_PLAN §3.2), in place of their local copies when a slice touches them.
+ */
+export function shiftMonthPeriod(period: string, n: number): string {
+  return shiftMonth(`${period}-01`, n).slice(0, 7);
+}
 /** Calendar months from the month of `from` to the month of `to`, inclusive. */
 const monthsSpan = (from: string, to: string) =>
   Number(to.slice(0, 4)) * 12 +
@@ -59,6 +66,24 @@ export function previousWindow(from: string, to: string, now = new Date()): KpiC
     };
   }
   return { current, previous: { from: addDays(from, -elapsed), to: addDays(from, -1) } };
+}
+
+/**
+ * The window of figures kept per whole period — Marketing's monthly cells [MKT §12.2] and Sustainability's monthly,
+ * quarterly and yearly KPIs [SUS §3] — whose typed or imported numbers have no day to cut at: the whole period against
+ * the whole period before (Q1 (a): a full month against the full month before), once the period is complete. While it
+ * runs there is no window and `untilEnd` is set, so a period in progress is never set against a whole one; before it
+ * begins there is neither.
+ */
+export function completedPeriodWindow(
+  current: KpiDayRange,
+  previous: KpiDayRange,
+  now = new Date(),
+): { window: KpiComparisonWindow | null; untilEnd: boolean } {
+  const today = riyadhDate(now);
+  if (current.from > today) return { window: null, untilEnd: false };
+  if (current.to >= today) return { window: null, untilEnd: true };
+  return { window: { current, previous }, untilEnd: false };
 }
 
 /** The first instant of a Riyadh day and the first instant after the last one — what a date filter on a field takes. */

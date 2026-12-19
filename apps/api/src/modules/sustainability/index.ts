@@ -63,7 +63,8 @@ export function registerSustainabilityModule(): void {
   registerRecordAccess('sustainability_receipt', (req) => canReadReceiptFiles(req));
   registerRecordAccess('sustainability_certificate', (req) => canReadCertificateFile(req));
   // The KPIs of SUS §3 (and SR4's «إيرادات المبادرات») in the core registry, so an HR goal may point at one [HR §3.7].
-  registerKpiDefinitions(SUS_KPIS.map((k) => ({ code: k.code, nameAr: k.nameAr, unit: k.unit, direction: 'higher' as const, module: 'sustainability' })));
+  // Each KPI's direction is the one SUS_KPIS declares [SUS §3; DECISIONS §45; INSIGHTS_PLAN §5 C16], no longer forced here.
+  registerKpiDefinitions(SUS_KPIS.map((k) => ({ code: k.code, nameAr: k.nameAr, unit: k.unit, direction: k.direction, module: 'sustainability' })));
   registerSustainabilityReports();
   // SU3 [SUS §2.2]: files, task and calendar links of partnerships and grants; reviews, expiry and deadline jobs; KPIs.
   registerRecordAccess('sustainability_partnership', (req, id) => canReadPartnership(req, id));
@@ -96,7 +97,7 @@ export function registerSustainabilityModule(): void {
   registerKpiProvider('sus.awareness_beneficiaries', async (period) => {
     const a = await awarenessBeneficiaries(period);
     const parts = [a.typed !== null ? `مُدخل: ${a.typed}${a.source ? ` (${a.source})` : ''}` : '', a.fromVolunteering ? `من الفرص التطوعية: ${a.fromVolunteering}` : ''].filter(Boolean);
-    return { actual: a.actual, unit: '', note: parts.join(' · ') || undefined, drill: '/sustainability/plans' };
+    return { actual: a.actual, unit: '', note: parts.join(' · ') || undefined, drill: '/sustainability/plans', enteredAt: a.typedAt };
   });
   registerCalendarSource('sustainability_volunteering', async (req, from, to) =>
     (await volunteeringBetween(req, from, to)).map((v) => ({

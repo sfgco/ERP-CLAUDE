@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { compareKpi, dayRangeBounds, previousWindow } from './compare';
+import {
+  compareKpi,
+  completedPeriodWindow,
+  dayRangeBounds,
+  previousWindow,
+  shiftMonthPeriod,
+} from './compare';
 
 /** The previous period on KPI cards [DECISIONS §45 Q1, Q20; INSIGHTS_PLAN §3.2]. Pure functions, no database. */
 describe('previousWindow — the same calendar period before, cut at the same number of days (Q1 (a))', () => {
@@ -156,5 +162,51 @@ describe('compareKpi — how the change is written (Q20)', () => {
 
   it('a negative previous value changes against its size', () => {
     expect(compareKpi(-50, -100)).toMatchObject({ change: 50, trend: 'up' });
+  });
+});
+
+/** I4 [DECISIONS §45 «I4 built»]: the month shift, and the window of figures kept per whole period. */
+describe('shiftMonthPeriod — the one month shift', () => {
+  it('back and forth across the year', () => {
+    expect(shiftMonthPeriod('2026-01', -1)).toBe('2025-12');
+    expect(shiftMonthPeriod('2026-12', 1)).toBe('2027-01');
+    expect(shiftMonthPeriod('2026-11', -5)).toBe('2026-06');
+    expect(shiftMonthPeriod('2028-03', -12)).toBe('2027-03');
+  });
+});
+
+describe('completedPeriodWindow — a whole period against the whole period before, once complete', () => {
+  const nov = { from: '2026-11-01', to: '2026-11-30' };
+  const oct = { from: '2026-10-01', to: '2026-10-31' };
+  it('a finished month against the whole month before', () => {
+    expect(completedPeriodWindow(nov, oct, new Date('2026-12-01T09:00:00Z'))).toEqual({
+      window: { current: nov, previous: oct },
+      untilEnd: false,
+    });
+  });
+  it('a month in progress, its last day included: no window, compared at its end', () => {
+    expect(completedPeriodWindow(nov, oct, new Date('2026-11-17T09:00:00Z'))).toEqual({
+      window: null,
+      untilEnd: true,
+    });
+    // 23:30 Riyadh on the 30th is still the 30th (20:30 UTC).
+    expect(completedPeriodWindow(nov, oct, new Date('2026-11-30T20:30:00Z')).untilEnd).toBe(true);
+    // 00:30 Riyadh on the 1st is the next month (21:30 UTC the day before): November is complete.
+    expect(completedPeriodWindow(nov, oct, new Date('2026-11-30T21:30:00Z')).window).toEqual({
+      current: nov,
+      previous: oct,
+    });
+  });
+  it('a period not begun: neither', () => {
+    expect(completedPeriodWindow(nov, oct, new Date('2026-10-15T09:00:00Z'))).toEqual({
+      window: null,
+      untilEnd: false,
+    });
+  });
+  it('a quarter and a year', () => {
+    const q4 = { from: '2026-10-01', to: '2026-12-31' };
+    const q3 = { from: '2026-07-01', to: '2026-09-30' };
+    expect(completedPeriodWindow(q4, q3, new Date('2026-12-19T09:00:00Z')).untilEnd).toBe(true);
+    expect(completedPeriodWindow(q4, q3, new Date('2027-01-02T09:00:00Z')).window?.previous).toEqual(q3);
   });
 });
