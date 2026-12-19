@@ -111,22 +111,20 @@ describe('GOV g2 — «حالة القراءة» and «تاريخ ووقت ال�
   });
 });
 
-describe('GOV g2 — circulars in News [GOV §1.7; Q12]', () => {
-  it('a «تعميم» to a department or to everyone is published in News under «الحوكمة والرقابة» at once, with no second notification', async () => {
+describe('GOV g2 — circulars in News [GOV §1.7; Q12; EP6 — DECISIONS §40 Q8 (a)]', () => {
+  it('a «تعميم» reaches its recipients with its read state and is no longer published in News: Governance is not top management', async () => {
     const fx = await govSetup();
     const sent = (await api(fx.t.ziad).post('/governance/notices', notice(fx, { recipientKind: 'all', type: 'circular', title: 'تعميم بشأن ساعات العمل' }))).body;
-    expect(sent.newsId).toBeTruthy();
-    const news = await News.findById(sent.newsId).lean();
-    expect(news).toMatchObject({ state: 'published', departmentCode: 'governance', audienceAll: true, title: 'تعميم بشأن ساعات العمل' });
-    expect(news!.notifiedAt).toBeTruthy();
+    expect(sent.newsId).toBeNull();
+    expect(await News.countDocuments({})).toBe(0);
     expect(await Notification.countDocuments({ type: 'news.published' })).toBe(0);
     expect(await Notification.countDocuments({ type: 'gov.notice', userId: fx.u.reem._id })).toBe(1);
-    expect((await api(fx.t.reem).get(`/news/${sent.newsId}`)).status).toBe(200);
-    // To a department: News for that department only. To named employees: a notice only.
+    // To a department and to named employees alike: a notice only.
     const dept = (await api(fx.t.ziad).post('/governance/notices', notice(fx, { recipientKind: 'department', recipientDepartmentIds: [String(fx.dept.ops._id)], type: 'circular' }))).body;
-    expect((await News.findById(dept.newsId).lean())!.audienceAll).toBe(false);
+    expect(dept.newsId).toBeNull();
     const named = (await api(fx.t.ziad).post('/governance/notices', notice(fx, { type: 'circular' }))).body;
     expect(named.newsId).toBeNull();
+    expect(await News.countDocuments({})).toBe(0);
   });
 });
 

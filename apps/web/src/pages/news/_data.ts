@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import type { NewsState } from '@eayni/shared';
+import type { NewsKind, NewsState } from '@eayni/shared';
 import { get, type Paged } from '@/lib/api';
 
 export interface NewsRow {
   _id: string;
   number: string;
+  /** EP6: «تعميم» or «خبر»; an older item with none is «خبر». */
+  kind?: NewsKind;
   title: string;
   body?: string;
   departmentCode: string;
@@ -50,7 +52,7 @@ export const useNews = (params: Record<string, string | number | undefined>) => 
 export const usePublishableDepartments = (enabled = true) =>
   useQuery({
     queryKey: ['news', 'departments'],
-    queryFn: () => get<{ items: { code: string; departmentId: string; nameAr: string }[] }>('/news/departments'),
+    queryFn: () => get<{ items: { code: string; departmentId: string; nameAr: string }[]; canCircular?: boolean }>('/news/departments'),
     enabled,
     staleTime: 60_000,
   });

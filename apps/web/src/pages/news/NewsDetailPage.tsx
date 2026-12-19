@@ -64,6 +64,7 @@ export function NewsDetailPage() {
         actions={
           <>
             {n.pinned && <Pin className="size-4 text-amber-600" aria-hidden />}
+            {n.kind === 'circular' && <Badge tone="blue">{t('news.kinds.circular')}</Badge>}
             {n.state !== 'published' && <Badge tone={newsTone[n.state]}>{t(`news.states.${n.state}`)}</Badge>}
             <Link to="/news" className="text-sm text-brand-700 hover:underline">
               {t('actions.back')}

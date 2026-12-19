@@ -16,6 +16,7 @@ interface F {
   title: string;
   body: string;
   departmentCode: string;
+  kind: 'news' | 'circular';
   audience: 'all' | 'departments';
   audienceDepartmentIds: string[];
   pinned: boolean;
@@ -54,6 +55,7 @@ export function NewsEditorDialog({
         title: existing.title,
         body: existing.body,
         departmentCode: existing.departmentCode,
+        kind: existing.kind ?? 'news',
         audience: existing.audienceAll ? 'all' : 'departments',
         audienceDepartmentIds: existing.audienceDepartmentIds,
         pinned: existing.pinned,
@@ -66,6 +68,7 @@ export function NewsEditorDialog({
         audience: 'all',
         pinned: false,
         audienceDepartmentIds: [],
+        kind: 'news',
         departmentCode: depts.data?.items[0]?.code,
       });
       setCover(undefined);
@@ -80,6 +83,8 @@ export function NewsEditorDialog({
       title: v.title,
       body: v.body,
       departmentCode: v.departmentCode || undefined,
+      // EP6: only the executive sends a kind; the server refuses a circular from anyone else.
+      ...(depts.data?.canCircular ? { kind: v.kind } : {}),
       audienceAll: v.audience === 'all',
       audienceDepartmentIds: v.audience === 'all' ? [] : v.audienceDepartmentIds,
       pinned: v.pinned,
@@ -111,6 +116,14 @@ export function NewsEditorDialog({
         <Field label={t('news.titleField')} required error={form.formState.errors.title?.message}>
           <Input {...form.register('title', { required, minLength: { value: 2, message: required } })} />
         </Field>
+        {depts.data?.canCircular && (
+          <Field label={t('news.kind')} hint={t('news.circularHint')}>
+            <Select {...form.register('kind')}>
+              <option value="news">{t('news.kinds.news')}</option>
+              <option value="circular">{t('news.kinds.circular')}</option>
+            </Select>
+          </Field>
+        )}
         <Field label={t('news.publisher')} required>
           <Select {...form.register('departmentCode', { required })}>
             {depts.data?.items.map((d) => (

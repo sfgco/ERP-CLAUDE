@@ -11,6 +11,8 @@ const app = () => testApp();
 
 async function setup() {
   await setSetting('auth.mfaRequiredRoles', [], SYSTEM_ACTOR);
+  // These tests walk the approval cycle, which runs when the owner turns approval on (EP6 turned it off by default).
+  await setSetting('news.approvalRequired', true, SYSTEM_ACTOR);
   const ops = await makeDepartment('ops', 'التشغيل');
   const sales = await makeDepartment('sales', 'المبيعات');
   const hrDept = await makeDepartment('hr', 'الموارد البشرية');

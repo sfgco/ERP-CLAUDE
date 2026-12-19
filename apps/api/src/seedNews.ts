@@ -45,7 +45,8 @@ export async function seedNews(): Promise<number> {
   const abdullah = await reqOf('abdullah@eayni.local'); // executive
 
   const c1 = await createNews(noura, {
-    title: 'تعميم: مواعيد العمل خلال شهر رمضان',
+    // EP6 [DECISIONS §40 Q7]: a circular is the executive's; HR's announcement is HR news.
+    title: 'مواعيد العمل خلال شهر رمضان',
     body: 'تُعتمد ساعات العمل من 10 صباحًا إلى 4 عصرًا لجميع الإدارات، وفرق الميدان بحسب جداول التشغيل.',
     audienceAll: true,
     audienceDepartmentIds: [],
@@ -55,6 +56,7 @@ export async function seedNews(): Promise<number> {
   await submitNews(noura, c1);
   n++;
   const c2 = await createNews(abdullah, {
+    kind: 'circular',
     title: 'قرار: اعتماد الهيكل التنظيمي المحدّث',
     body: 'اعتمدت الإدارة التنفيذية الهيكل التنظيمي لعام 2026 ويُعمل به من بداية الشهر القادم.',
     departmentCode: 'executive',

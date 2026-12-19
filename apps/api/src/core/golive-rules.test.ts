@@ -96,6 +96,8 @@ async function setup() {
 describe('go-live review E — rules', () => {
   it('E4: authors edit drafts/rejected only; editing a pending item returns it to draft; published items are edited by approvers; pinned needs an approver; direct publish needs a role', async () => {
     const { a, opsMgr, opsMgr2, hr } = await setup();
+    // The approval cycle these rules guard runs when the owner turns approval on (EP6 turned it off by default).
+    await setSetting('news.approvalRequired', true, SYSTEM_ACTOR);
     const draft = await request(app())
       .post('/api/v1/news')
       .set(auth(a.token))
