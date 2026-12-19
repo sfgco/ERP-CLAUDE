@@ -39,6 +39,7 @@ function TransfersList({ incoming }: { incoming: boolean }) {
   const { t } = useTranslation();
   const { formatDate, formatDateTime } = usePrefs();
   const meta = useTransfersMeta();
+  const routed = incoming && !!meta.data?.routed;
   const [sp, setSp] = useSearchParams();
   const f = { state: sp.get('state') ?? '', open: sp.get('open') ?? '', pending: sp.get('pending') ?? (incoming && !sp.get('state') && !sp.get('open') ? 'true' : ''), department: sp.get('department') ?? '', overdue: sp.get('overdue') ?? '', misrouted: sp.get('misrouted') ?? '', mine: sp.get('mine') ?? '', q: sp.get('q') ?? '', from: sp.get('from') ?? '', to: sp.get('to') ?? '' };
   const set = (k: string, v: string) => {
@@ -96,17 +97,20 @@ function TransfersList({ incoming }: { incoming: boolean }) {
           <Button variant={f.overdue ? 'primary' : 'secondary'} onClick={() => set('overdue', f.overdue ? '' : 'true')}>
             {t('cs.transfer.lateOnly')}
           </Button>
-          <Button variant={f.mine ? 'primary' : 'secondary'} onClick={() => set('mine', f.mine ? '' : 'true')}>
-            {t('cs.transfer.mineOnly')}
-          </Button>
+          {!routed && (
+            <Button variant={f.mine ? 'primary' : 'secondary'} onClick={() => set('mine', f.mine ? '' : 'true')}>
+              {t('cs.transfer.mineOnly')}
+            </Button>
+          )}
         </div>
       </div>
+      {routed && <p className="mb-3 text-sm text-slate-600">{t('cs.transfer.routedHint')}</p>}
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
         <Spinner />
       ) : !q.data.items.length ? (
-        <EmptyState title={t(incoming ? 'cs.transfer.emptyIncoming' : 'cs.transfer.empty')} />
+        <EmptyState title={t(routed ? 'cs.transfer.emptyRouted' : incoming ? 'cs.transfer.emptyIncoming' : 'cs.transfer.empty')} />
       ) : (
         <>
           <ul className="space-y-2 lg:hidden">

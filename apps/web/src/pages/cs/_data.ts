@@ -135,6 +135,8 @@ export interface TransfersMeta {
   manager: boolean;
   receiving: string | null;
   receivingManager: boolean;
+  /** R11: a member of a department whose manager directs every transfer — he sees only what is assigned to him. */
+  routed?: boolean;
   departments: { code: string; nameAr: string; topics: string[] }[];
 }
 export const useTransfersMeta = () => useQuery({ queryKey: ['cs', 'transfers', 'meta'], queryFn: () => get<TransfersMeta>('/cs/transfers/meta'), staleTime: 5 * 60_000 });

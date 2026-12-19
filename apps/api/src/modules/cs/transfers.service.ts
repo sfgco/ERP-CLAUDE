@@ -62,13 +62,23 @@ interface Reach {
   /** Receiving side: the caller's department code when it is one Customer Service transfers to. */
   receiving: string | null;
   receivingManager: boolean;
+  /**
+   * R11 [SAL §3; CS §6.7; DECISIONS §42 Q39, Q40]: a member, not the manager, of a receiving department whose manager
+   * directs every transfer («cs.managerRoutedDepartments» — Sales): he sees only what is assigned to him and takes nothing.
+   */
+  routed: boolean;
+  userId: string;
 }
 export async function transferDepartments(): Promise<string[]> {
   return (await getSetting('cs.transferDepartments')) as string[];
 }
+/** The receiving departments whose manager directs every transfer to a member (R11; Sales by default). */
+export async function routedDepartments(): Promise<string[]> {
+  return (await getSetting('cs.managerRoutedDepartments')) as string[];
+}
 export async function transferReach(req: AuthedRequest): Promise<Reach> {
   const dept = await csDepartmentId();
-  const [v, e, a, code, targets] = await Promise.all([perm(req, RESOURCE, 'view'), perm(req, RESOURCE, 'edit'), perm(req, RESOURCE, 'approve'), departmentCodeOf(req), transferDepartments()]);
+  const [v, e, a, code, targets, routedCodes] = await Promise.all([perm(req, RESOURCE, 'view'), perm(req, RESOURCE, 'edit'), perm(req, RESOURCE, 'approve'), departmentCodeOf(req), transferDepartments(), routedDepartments()]);
   let receiving = code && targets.includes(code) ? code : null;
   let receivingManager = !!receiving && req.auth.roleCodes.includes('department_manager');
   // O1 [OPS §7, DECISIONS §28 Q11]: in Operations the desk receives transfers («موظف التشغيل», «مدير التشغيل»), not field
@@ -83,12 +93,16 @@ export async function transferReach(req: AuthedRequest): Promise<Reach> {
   if (receiving === 'finance' && !fin.length) receiving = null;
   if (!receiving && targets.includes('finance') && fin.length) receiving = 'finance';
   if (receiving === 'finance') receivingManager = fin.includes('finance_manager');
-  return { view: isWide(v, dept), agent: isWide(e, dept), manager: isWide(a, dept), receiving, receivingManager };
+  const routed = !!receiving && !receivingManager && routedCodes.includes(receiving);
+  return { view: isWide(v, dept), agent: isWide(e, dept), manager: isWide(a, dept), receiving, receivingManager, routed, userId: String(req.auth.user._id) };
 }
-/** What the caller may see: everything for Customer Service and the executive, its own queue for a receiving department. */
+/**
+ * What the caller may see: everything for Customer Service and the executive, its own queue for a receiving department —
+ * and, in a department whose manager routes (R11), only what is assigned to the member.
+ */
 function visibility(r: Reach, view: 'cs' | 'incoming' | 'any'): Record<string, unknown> | null {
   if (view !== 'incoming' && r.view) return {};
-  if (view !== 'cs' && r.receiving) return { toDepartmentCode: r.receiving };
+  if (view !== 'cs' && r.receiving) return r.routed ? { toDepartmentCode: r.receiving, assigneeUserId: r.userId } : { toDepartmentCode: r.receiving };
   return null;
 }
 async function load(req: AuthedRequest, id: string): Promise<{ t: Row; r: Reach }> {
@@ -212,6 +226,7 @@ export async function transfersMeta(req: AuthedRequest) {
     manager: r.manager,
     receiving: r.receiving,
     receivingManager: r.receivingManager,
+    routed: r.routed,
     departments: r.view || r.receiving ? departments.map((code) => ({ code, nameAr: deptName(code), topics: topics[code] ?? [] })) : [],
     provisionalStates: ['returned'],
   };
@@ -235,6 +250,8 @@ async function tell(type: NotificationType, userIds: string[], t: { _id: unknown
 const receivingMembers = (code: string) => (code === 'ops' ? opsDeskUserIds() : code === 'finance' ? financeUserIds() : membersOf(code));
 const receivingManagers = (code: string) => (code === 'ops' ? opsManagerUserIds() : code === 'finance' ? financeUserIds(true) : managersOf(code));
 const departmentPeople = async (code: string) => [...new Set([...(await receivingMembers(code)), ...(await receivingManagers(code))])];
+/** Who hears of a transfer nobody holds yet: the department's people, or only its manager where he routes (R11). */
+const queuePeople = async (code: string) => ((await routedDepartments()).includes(code) ? receivingManagers(code) : departmentPeople(code));
 
 export async function createTransfer(req: AuthedRequest, conversationId: string, input: CreateCsTransferInput) {
   const r = await transferReach(req);
@@ -296,7 +313,7 @@ export async function createTransfer(req: AuthedRequest, conversationId: string,
     return doc;
   });
   // «إشعار القسم المستلم بوجود طلب جديد» [CS §6.7 step 6]
-  await tell('cs.transfer.created', await departmentPeople(input.toDepartment), t, `${CS_IMPORTANCE_AR[input.priority]} — ${customerName}${kindAr ? ` (${kindAr})` : ''}`, me);
+  await tell('cs.transfer.created', await queuePeople(input.toDepartment), t, `${CS_IMPORTANCE_AR[input.priority]} — ${customerName}${kindAr ? ` (${kindAr})` : ''}`, me);
   return getTransfer(req, String(t._id));
 }
 
@@ -326,7 +343,7 @@ export async function getTransfer(req: AuthedRequest, id: string) {
       // Customer Service side
       follow: rel.includes('cs_followup'),
       // Receiving side
-      take: rel.includes('receiving_staff') && card.pending && !t.assigneeUserId,
+      take: rel.includes('receiving_staff') && card.pending && !t.assigneeUserId && !r.routed,
       assign: rel.includes('receiving_manager') && card.pending,
     },
     side,
@@ -410,7 +427,7 @@ export async function transferAction(req: AuthedRequest, id: string, input: CsTr
 
   // §6.12 «إشعارات تلقائية عند التحويل والتحديث»
   const followers = [String(t.followUpUserId)];
-  const handlers = t.assigneeUserId || set.assigneeUserId ? [String(t.assigneeUserId ?? set.assigneeUserId), ...(await receivingManagers(t.toDepartmentCode))] : await departmentPeople(t.toDepartmentCode);
+  const handlers = t.assigneeUserId || set.assigneeUserId ? [String(t.assigneeUserId ?? set.assigneeUserId), ...(await receivingManagers(t.toDepartmentCode))] : await queuePeople(t.toDepartmentCode);
   if (code === 'complete') await tell('cs.transfer.result', followers, t, input.result?.trim(), me);
   else if (code === 'return_misrouted') await tell('cs.transfer.returned', [...followers, ...(await csManagerUserIds())], t, reason, me);
   else if (code === 'send_back') await tell('cs.transfer.sent_back', handlers, t, reason, me);
@@ -431,13 +448,17 @@ async function moveLinkedConversation(req: AuthedRequest, c: Row | null, t: Row,
   else if (out && ['new', 'in_progress', 'awaiting_reply'].includes(c.state)) await moveConversation(c, { code: 'transfer', actor: actorFrom(req), relations: ['cs_system'], set: { transferredToCode: t.toDepartmentCode }, req, note }, session);
 }
 
-/** «الأقسام المستلمة»: a member takes a transfer nobody holds; the department's manager assigns it to a member. */
+/**
+ * «الأقسام المستلمة»: a member takes a transfer nobody holds; the department's manager assigns it to a member. Where the
+ * manager routes (R11 — Sales), only he assigns.
+ */
 export async function assignTransfer(req: AuthedRequest, id: string, assigneeUserId: string) {
   const { t, r } = await load(req, id);
   const rel = relations(req, t, r);
   const me = String(req.auth.user._id);
   if (!rel.includes('receiving_staff')) throw forbidden('إسناد الطلب للقسم المستلم');
   if (!(CS_PENDING_TRANSFER_STATES as readonly string[]).includes(t.state)) throw badRequest('الطلب ليس لدى القسم الآن');
+  if (!rel.includes('receiving_manager') && r.routed) throw forbidden('يوجّه مدير القسم الطلبات المحالة من خدمة العملاء إلى الموظفين');
   if (!rel.includes('receiving_manager') && !(assigneeUserId === me && !t.assigneeUserId)) throw forbidden('إسناد الطلبات لمدير القسم؛ يمكنك استلام طلب غير مسند');
   if (!(await receivingMembers(t.toDepartmentCode)).includes(assigneeUserId)) throw badRequest('الموظف ليس من القسم المستلم', [{ path: 'assigneeUserId', message: 'اختر من موظفي القسم' }]);
   const previous = t.assigneeUserId ? String(t.assigneeUserId) : null;

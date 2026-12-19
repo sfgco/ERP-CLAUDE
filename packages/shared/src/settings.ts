@@ -902,6 +902,15 @@ export const SETTING_DEFINITIONS = {
     schema: z.array(z.string().trim().min(1).max(40)).min(1).max(20),
     default: DEFAULT_CS_TRANSFER_DEPARTMENTS,
   }),
+  'cs.managerRoutedDepartments': def({
+    key: 'cs.managerRoutedDepartments',
+    labelAr: 'الأقسام التي يوجّه مديرها الطلبات المحالة من خدمة العملاء',
+    // [SAL §3; CS §6.7] R11: the Sales manager directs every transfer, as he directs the leads.
+    descriptionAr: 'في هذه الأقسام يصل الطلب المحال إلى مدير القسم وحده فيسنده إلى موظف؛ لا يرى الموظف إلا ما أُسند إليه ولا يستلم طلباً بنفسه (رموز الأقسام في الهيكل التنظيمي)',
+    group: 'cs',
+    schema: z.array(z.string().trim().min(1).max(40)).max(20),
+    default: ['sales'],
+  }),
   'cs.transferTopics': def({
     key: 'cs.transferTopics',
     labelAr: 'أنواع الطلبات المحالة لكل قسم',
