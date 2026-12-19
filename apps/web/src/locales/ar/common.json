@@ -2362,7 +2362,11 @@
     "openTasks": "المهام المفتوحة",
     "pendingRequests": "طلبات معلّقة",
     "directReport": "مباشر",
-    "openTickets": "تذاكر مسندة"
+    "openTickets": "تذاكر مسندة",
+    "annualLeave": "رصيد الإجازة السنوية",
+    "actions": "الإجراءات الإدارية",
+    "days": "{{n}} يوم",
+    "balanceBeside": "رصيد الإجازة السنوية: {{n}} يوم"
   },
   "routeError": {
     "title": "تعذر عرض هذه الصفحة",
