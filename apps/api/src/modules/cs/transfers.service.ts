@@ -112,6 +112,10 @@ async function load(req: AuthedRequest, id: string): Promise<{ t: Row; r: Reach 
   if (!t) throw notFound();
   return { t, r };
 }
+/** What the caller may read of the transfers, as one filter (null: none) — for «الطلبات الواقفة» (DECISIONS §45). */
+export async function transferVisibility(req: AuthedRequest): Promise<Record<string, unknown> | null> {
+  return visibility(await transferReach(req), 'any');
+}
 export async function canReadTransfer(req: AuthedRequest, id: string): Promise<boolean> {
   if (!OID.test(id)) return false;
   const vis = visibility(await transferReach(req), 'any');

@@ -13,6 +13,7 @@ import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { finError, qs, useFinMeta, type FinArchiveList, type FinDashboard, type FinDashboardCard, type FinLedgerExportRow } from './_data';
 import { Money } from './_ui';
 import { useExportResources } from '@/lib/exportResources';
+import { StaleCard } from '@/shared/ui/StaleCard';
 
 /**
  * «لوحة التحكم المالية», «التقارير المالية», «الأرشيف الإلكتروني» and the export file for the accounting program
@@ -106,6 +107,7 @@ export function FinDashboardPage() {
         subtitle={d?.side === 'department' ? t('fin.dash.subtitleDepartment') : t('fin.dash.subtitle')}
         actions={<DashboardFreshness computedAt={d?.computedAt} fetching={q.isFetching} onRefresh={() => void q.refetch()} />}
       />
+      <StaleCard department="finance" />
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : !d ? (

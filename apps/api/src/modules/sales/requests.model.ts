@@ -107,6 +107,8 @@ salesRequestSchema.index({ ownerUserId: 1, state: 1 });
 salesRequestSchema.index({ departmentId: 1, type: 1, state: 1 });
 salesRequestSchema.index({ title: 'text' });
 export type SalesRequestDoc = InferSchemaType<typeof salesRequestSchema>;
+// «الطلبات الواقفة» reads by state and the time it entered it [INSIGHTS_PLAN §3.5].
+salesRequestSchema.index({ state: 1, stateEnteredAt: 1 });
 export const SalesRequest = model('SalesRequest', salesRequestSchema);
 
 /** Append-only action log of a request (who did what, with the stage payload summary). */

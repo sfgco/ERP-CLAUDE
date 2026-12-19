@@ -80,7 +80,8 @@ export function relationsFor(req: AuthedRequest, r: FinReach, d: Pick<Doc, 'depa
   if (!own) rel.push(...financeRelations(req.auth.user));
   return rel;
 }
-function listScope(r: FinReach): Record<string, unknown> | null {
+/** The list's scope for the caller's reach — also read by «الطلبات الواقفة» (DECISIONS §45). */
+export function listScope(r: FinReach): Record<string, unknown> | null {
   const or: Record<string, unknown>[] = [];
   if (r.reader) or.push({ state: { $ne: 'draft' } });
   if (r.managed.length) or.push({ departmentId: { $in: r.managed }, 'purchaseRef.raised': { $ne: true } });

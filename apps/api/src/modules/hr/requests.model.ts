@@ -42,6 +42,8 @@ const hrRequestSchema = new Schema(
 );
 hrRequestSchema.index({ requesterUserId: 1, createdAt: -1 });
 hrRequestSchema.index({ pendingWith: 1, state: 1 });
+// «الطلبات الواقفة» reads by state and the time it entered it [INSIGHTS_PLAN §3.5].
+hrRequestSchema.index({ state: 1, stateEnteredAt: 1 });
 export const HrRequest = model('HrRequest', hrRequestSchema);
 export type HrRequestDoc = InstanceType<typeof HrRequest>;
 

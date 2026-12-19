@@ -1,4 +1,5 @@
 import { registerJob } from '../../core/jobs/registry';
+import { registerHrStaleSource } from './stale';
 import { registerTeamResolver } from '../../core/rbac/scope';
 import { registerExpiryRecipients } from '../../core/documents/service';
 import {
@@ -67,6 +68,8 @@ export function registerHrModule(): void {
 
   registerTeamResolver(teamUserIdsOf);
   registerHrApiAccess();
+  // «الطلبات الواقفة» [DECISIONS §45 Q7, Q8; INSIGHTS_PLAN §3.5].
+  registerHrStaleSource();
   registerRequestHandlers();
   // Tasks: who may be assigned work comes from the employee file (EP §16); requests can be a task's source.
   registerAssigneeDirectory({

@@ -13,6 +13,7 @@ import { DashboardFreshness, KpiDelta, LastEntry } from '@/shared/ui/KpiDelta';
 import { kg, num, query, sar, tons, useEntities, useSusMeta, type Material, type Tone } from './_data';
 import { useExportResources } from '@/lib/exportResources';
 import { SusTabs } from './_ui';
+import { StaleCard } from '@/shared/ui/StaleCard';
 
 /**
  * التقارير ومؤشرات الأداء [SUS §5.4, §11, §14]: weights added up automatically by material, entity, initiative, region,
@@ -605,6 +606,7 @@ export function SustainabilityDashboardPage() {
           </>
         }
       />
+      <StaleCard department="sustainability" />
       <SusTabs group="reports" />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {d.cards.map((c) => (

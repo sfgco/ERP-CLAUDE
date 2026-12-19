@@ -1,4 +1,5 @@
 import { registerRecordAccess } from '../../core/access/registry';
+import { registerCsStaleSources } from './stale';
 import { registerJob } from '../../core/jobs/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
 import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
@@ -37,6 +38,8 @@ export function registerCsModule(): void {
   // a transfer past its target date is told once.
   setConversationLinks(async (c) => ({ transfers: await transfersOfConversation(c._id), lead: await leadOfConversation(c.leadId) }));
   registerRecordAccess('cs_transfer', (req, id) => canReadTransfer(req, id));
+  // «الطلبات الواقفة» [DECISIONS §45 Q7, Q8; INSIGHTS_PLAN §3.5].
+  registerCsStaleSources();
   registerRecordResolver('cs_transfer', transferLabel);
   registerNumberLookup('cs_transfer', 'cs', singleHit(transferLabel));
   // I2: a reactivation request («إعادة تنشيط») for Customer Service and Marketing.

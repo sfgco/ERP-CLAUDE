@@ -13,6 +13,7 @@ import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { HeatmapCard } from '@/shared/ui/WeekHourHeatmap';
 import { query, useCsMeta } from './_data';
 import { useExportResources } from '@/lib/exportResources';
+import { StaleCard } from '@/shared/ui/StaleCard';
 
 /**
  * Customer Service management screens [CS §6.10–§6.13.10, §6.2]: the dashboard (twelve cards, each opening its list), the
@@ -54,6 +55,7 @@ export function CsDashboardPage() {
           </div>
         }
       />
+      <StaleCard department="cs" />
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (

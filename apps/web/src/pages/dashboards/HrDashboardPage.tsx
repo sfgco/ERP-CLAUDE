@@ -10,6 +10,7 @@ import { Card, PageHeader, QueryError, Spinner } from '@/shared/ui';
 import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { useHrLookups } from '../hr/_data';
 import { Bars, Kpi } from './_ui';
+import { StaleCard } from '@/shared/ui/StaleCard';
 
 interface Count {
   key: string;
@@ -90,6 +91,7 @@ export function HrDashboardPage() {
         subtitle={t('dash.hr.hint')}
         actions={<DashboardFreshness computedAt={d.computedAt} fetching={q.isFetching} onRefresh={() => void q.refetch()} />}
       />
+      <StaleCard department="hr" />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi to={to(drill.headcount)} label={t('dash.hr.headcount')} value={d.headcount.total} footer={delta('headcount.total', d.headcount.total)} />
         <Kpi

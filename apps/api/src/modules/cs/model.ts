@@ -60,6 +60,8 @@ const conversationSchema = new Schema(
 );
 conversationSchema.index({ state: 1, assigneeUserId: 1, receivedAt: -1 });
 conversationSchema.index({ 'external.adapter': 1, 'external.threadId': 1 }, { partialFilterExpression: { 'external.threadId': { $type: 'string' } } });
+// «الطلبات الواقفة» reads by state and the time it entered it [INSIGHTS_PLAN §3.5].
+conversationSchema.index({ state: 1, stateEnteredAt: 1 });
 export const CsConversation = model('CsConversation', conversationSchema);
 
 /** Messages, calls and internal notes of a conversation — append-only: no update or delete path exists [CS §6.4, §6.9]. */
@@ -152,6 +154,8 @@ const transferSchema = new Schema(
   { timestamps: true },
 );
 transferSchema.index({ toDepartmentCode: 1, state: 1, transferredAt: -1 });
+// «الطلبات الواقفة» reads by state and the time it entered it [INSIGHTS_PLAN §3.5].
+transferSchema.index({ state: 1, stateEnteredAt: 1 });
 export const CsTransfer = model('CsTransfer', transferSchema);
 
 /**

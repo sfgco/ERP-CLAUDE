@@ -1,4 +1,5 @@
 import { MKT_BUILTIN_METRICS, MKT_KPI_CODE } from '@eayni/shared';
+import { registerMarketingStaleSources } from './stale';
 import { registerRecordAccess } from '../../core/access/registry';
 import { registerJob } from '../../core/jobs/registry';
 import { registerKpiDefinitions } from '../../core/kpi/registry';
@@ -29,6 +30,8 @@ const byIdOrNumber = (idOrNumber: string) => ({
 let registered = false;
 /** Wire the Marketing module into the platform (record access, task links, KPI registry, jobs, reports). Idempotent. */
 export function registerMarketingModule(): void {
+  // «الطلبات الواقفة» [DECISIONS §45 Q7, Q8; INSIGHTS_PLAN §3.5].
+  registerMarketingStaleSources();
   if (registered) return;
   registered = true;
   // Files and documents of a project follow the project FILE (owner, members, manager, all-scope readers) — Q13.

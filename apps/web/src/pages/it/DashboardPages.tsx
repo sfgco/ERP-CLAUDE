@@ -13,6 +13,7 @@ import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { useAssetsMeta } from './AssetsPages';
 import { query, useItMeta, itDuration, itKpiValue, itMoney } from './_data';
 import { useExportResources } from '@/lib/exportResources';
+import { StaleCard } from '@/shared/ui/StaleCard';
 
 /**
  * it5 [IT §7.5, §7.1, §7.2, §7.4; plan §7.1–§7.3; DECISIONS §32 Q25–Q30]: «لوحة التحكم» — a summary and the eight
@@ -178,6 +179,7 @@ export function ItDashboardPage() {
   return (
     <ItWindow.Provider value={d.comparison}>
       <PageHeader title={t('it.dashboard.title')} subtitle={t('it.dashboard.subtitle')} actions={freshness} />
+      <StaleCard department="it" />
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {sum.map(({ k, c }) => (
           <Link key={k} to={c.link} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm hover:border-brand-300">

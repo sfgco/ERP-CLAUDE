@@ -122,6 +122,9 @@ async function visibility(req: AuthedRequest, kind: Kind, view: 'marketing' | 'i
   return or.length ? { $or: or } : null;
 }
 
+/** What the caller may read of one kind, as one filter (null: none) — for «الطلبات الواقفة» (DECISIONS §45). */
+export const staleVisibility = (req: AuthedRequest, kind: Kind) => visibility(req, kind, 'any');
+
 async function assertListValue(key: SettingKey, value: string | undefined, path: string) {
   if (value === undefined) return;
   if (!((await getSetting(key)) as string[]).includes(value)) throw badRequest('القيمة ليست من القائمة', [{ path, message: 'اختر من القائمة' }]);

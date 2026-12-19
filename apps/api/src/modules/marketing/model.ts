@@ -421,6 +421,8 @@ const expenseSchema = new Schema(
   { timestamps: true },
 );
 export type MktExpenseDoc = InferSchemaType<typeof expenseSchema>;
+// «الطلبات الواقفة» reads by state and the time it entered it [INSIGHTS_PLAN §3.5].
+expenseSchema.index({ state: 1, stateEnteredAt: 1 });
 export const MktExpense = model('MktExpense', expenseSchema);
 
 /**
@@ -477,6 +479,8 @@ const ticketSchema = new Schema(
   { timestamps: true },
 );
 export type MktTicketDoc = InferSchemaType<typeof ticketSchema>;
+// «الطلبات الواقفة» reads by state and the time it entered it [INSIGHTS_PLAN §3.5].
+ticketSchema.index({ state: 1, stateEnteredAt: 1 });
 export const MktTicket = model('MktTicket', ticketSchema);
 
 // ---- M3: tracking, asset library ----------------------------------------------------------------

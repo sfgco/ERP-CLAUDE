@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
-import { govAcknowledgeSchema, govActionInputSchema, govActionReplySchema, govApproveSchema, govComplianceQuerySchema, govDashboardQuerySchema, govEmployeesQuerySchema, govHubReportSchema, govLogQuerySchema, govNoteCloseSchema, govNoteInputSchema, govNoteListQuerySchema, govNoticeInputSchema, govNoticeListQuerySchema, govReplySchema, govReturnSchema, govTaskInputSchema, govTaskListQuerySchema, targetChangeSchema, targetInputSchema, targetListQuerySchema } from '@eayni/shared';
+import { govAcknowledgeSchema, govActionInputSchema, govActionReplySchema, govApproveSchema, govComplianceQuerySchema, govDashboardQuerySchema, govEmployeesQuerySchema, govHubReportSchema, govLogQuerySchema, govNoteCloseSchema, govNoteInputSchema, govNoteListQuerySchema, govNoticeInputSchema, govNoticeListQuerySchema, govReplySchema, govReturnSchema, govTaskInputSchema, govTaskListQuerySchema, staleQuerySchema, targetChangeSchema, targetInputSchema, targetListQuerySchema } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
@@ -16,6 +16,7 @@ import * as dashboards from './dashboards.service';
 import { noStore } from '../../core/http/cache';
 import * as hub from './hub.service';
 import * as log from './log.service';
+import { staleForGovernance } from '../../core/insights/stale';
 
 /**
  * Governance and Oversight API [GOV; docs/GOV_PLAN.md], mounted at `/api/v1/governance`. Who may call a route is
@@ -95,6 +96,9 @@ r.post('/targets/:id/versions', ...authed, gate((req) => targets.requireTargetEd
 // ---- Dashboards [GOV §1.2, §1.3; plan §9] — Governance and the executive (Q21) ------------------------------------------
 r.get('/dashboard', ...authed, noStore, reader('لوحة متابعة الأداء'), validate(govDashboardQuerySchema, 'query'), json((req) => dashboards.performanceDashboard(req, req.query as never)));
 r.get('/compliance', ...authed, reader('لوحة الالتزام'), validate(govComplianceQuerySchema, 'query'), json((req) => dashboards.complianceDashboard(req, req.query as never)));
+
+// ---- «الطلبات الواقفة في الإدارات» [INSIGHTS_PLAN §3.5; DECISIONS §45 Q8, Q9] — read-only, Legal left out, counted under the holder
+r.get('/stale', ...authed, noStore, reader('الطلبات الواقفة في الإدارات'), validate(staleQuerySchema, 'query'), json((req) => staleForGovernance(req, req.query as never)));
 
 // ---- The read-only hub [GOV §1.1, §2; answer b; plan §10] — one door, personal data left out, every read audited --------
 r.get('/departments', ...authed, reader('الاطلاع على الإدارات'), json((req) => hub.hubDepartments(req)));
