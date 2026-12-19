@@ -7,6 +7,7 @@ export * from './numbering';
 export * from './settings';
 export * from './notifications';
 export * from './kpiCompare';
+export * from './heatmap';
 export * from './schemas/common';
 export * from './schemas/auth';
 export * from './schemas/users';

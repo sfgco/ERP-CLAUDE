@@ -10,6 +10,8 @@ import { OpsJob, OpsTeam, OpsVehicle, OpsVisit } from './model';
 import { vehicleCards } from './vehicles.service';
 import { summarize } from './weights/service';
 import { WeightReceipt } from './weights/model';
+import { heatmapRange } from '../../core/insights/heatmap';
+import { arrivalHeatmap } from './reads';
 
 /**
  * «لوحة تحكم قسم التشغيل» [OPS §5, §8.8; DECISIONS §28 Q15] and the Finance notices [§4; Q9]. Every card is counted with
@@ -27,6 +29,12 @@ export const monthBounds = (now = new Date()): { from: string; to: string } => {
 async function assertDashboard(req: AuthedRequest) {
   const eff = await perm(req, 'ops.dashboard', 'view');
   if (!eff) throw forbidden('لوحة التشغيل لمدير التشغيل والإدارة التنفيذية');
+}
+
+/** The dashboard's weekday × hour card [DECISIONS §45 Q23]: the dashboard's own readers; the last four full weeks by default. */
+export async function heatmap(req: AuthedRequest, q: { from?: string; to?: string }, now = new Date()) {
+  await assertDashboard(req);
+  return arrivalHeatmap(heatmapRange(q, now), now);
 }
 
 /**
