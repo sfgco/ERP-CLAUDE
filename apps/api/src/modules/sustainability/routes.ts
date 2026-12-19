@@ -31,6 +31,7 @@ import {
   issueSusCertificateSchema,
   listSusReceiptsQuerySchema,
   listSusRevenueQuerySchema,
+  susRevenueTargetQuerySchema,
   setSusTargetSchema,
   susCertificateSendSchema,
   susDashboardQuerySchema,
@@ -142,6 +143,7 @@ r.post('/certificates/:id/sends', ...guard('sustainability.certificates', 'appro
 
 // ---- SU2: initiative revenue — entered and approved by Finance only [SUS §6.2, §13; FIN §12; Q5] ---------------
 r.get('/revenue', ...authed, validate(listSusRevenueQuerySchema, 'query'), json((req) => outcomes.listRevenue(req, req.query as never)));
+r.get('/revenue/target', ...authed, validate(susRevenueTargetQuerySchema, 'query'), json((req) => outcomes.revenueTarget(req, req.query as never)));
 r.post('/initiatives/:id/revenue', ...authed, validate(enterSusRevenueSchema), json((req) => outcomes.enterRevenue(req, req.params.id, req.body), 201));
 r.post('/revenue/:id/decision', ...authed, validate(decideSusRevenueSchema), json((req) => outcomes.decideRevenue(req, req.params.id, req.body)));
 

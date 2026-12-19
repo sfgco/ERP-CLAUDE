@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { emailSchema, isoDateSchema, objectIdSchema, phoneSchema, requiredAr } from './common';
+import { refineSalesPeriod, salesPeriodFields } from './salesManagement';
 
 /**
  * Sustainability & Partnerships module [SUS] — «التنمية المستدامة والشراكات». Arabic labels are the spec's own words;
@@ -348,13 +349,17 @@ export const susImpactQuerySchema = z
   .strict();
 
 // ---- KPIs [SUS §3] -----------------------------------------------------------------------------------------
-/** The five KPIs of SUS §3, with the spec's names and periods. Targets are «حسب الخطة»: entered as versions, none seeded. */
+/**
+ * The five KPIs of SUS §3, with the spec's names and periods, and «إيرادات المبادرات» (SR4: SUS §3.5 N5 — its achieved
+ * figure is Finance's register, read through Finance's function). Targets are «حسب الخطة»: entered as versions, none seeded.
+ */
 export const SUS_KPIS = [
   { code: 'sus.tons_diverted', nameAr: 'المواد المحولة عن المرادم (طن)', unit: 'kg', period: 'month', periodAr: 'شهري', slice: 'SU2' },
   { code: 'sus.co2e_avoided', nameAr: 'الانبعاثات المتجنبة (طن CO₂e)', unit: 'count', period: 'quarter', periodAr: 'ربع سنوي', slice: 'SU2' },
   { code: 'sus.active_partnerships', nameAr: 'عدد الشراكات الفعالة', unit: 'count', period: 'quarter', periodAr: 'ربع سنوي', slice: 'SU3' },
   { code: 'sus.grants_value', nameAr: 'قيمة المنح والدعم المستقطب', unit: 'halalas', period: 'year', periodAr: 'سنوي', slice: 'SU3' },
   { code: 'sus.awareness_beneficiaries', nameAr: 'عدد المستفيدين من برامج التوعية', unit: 'count', period: 'quarter', periodAr: 'ربع سنوي', slice: 'SU4' },
+  { code: 'sus.initiative_revenue', nameAr: 'إيرادات المبادرات', unit: 'halalas', period: 'month', periodAr: 'شهري', slice: 'SR4' },
 ] as const;
 export type SusKpiCode = (typeof SUS_KPIS)[number]['code'];
 export const SUS_KPI_CODES = SUS_KPIS.map((k) => k.code) as [SusKpiCode, ...SusKpiCode[]];
@@ -395,6 +400,8 @@ export type EnterSusRevenueInput = z.infer<typeof enterSusRevenueSchema>;
 export const decideSusRevenueSchema = z.object({ decision: z.enum(['approve', 'reject']), reason: text(1000).optional() }).strict();
 export type DecideSusRevenueInput = z.infer<typeof decideSusRevenueSchema>;
 export const listSusRevenueQuerySchema = z.object({ view: z.enum(['sustainability', 'finance']).default('sustainability'), year: z.coerce.number().int().min(2000).max(2100).optional() }).strict();
+/** SR4 [DECISIONS §43 Q8, Q9]: «المستهدف، المحقق، المتبقي» for a month, a quarter, a year or «من شهر – إلى شهر» (§42 Q5). */
+export const susRevenueTargetQuerySchema = z.object({ ...salesPeriodFields }).strict().superRefine(refineSalesPeriod);
 
 /** Reports of SUS §4 and §11 on the export builder. */
 export const SUS_REPORTS = [

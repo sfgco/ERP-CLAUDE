@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { SUS_REVENUE_STATE_AR, type DecideSusRevenueInput, type EnterSusRevenueInput, type SusCertificateSendInput, type SusRevenueState } from '@eayni/shared';
+import { SUS_REVENUE_STATE_AR, salesPeriodMonths, type DecideSusRevenueInput, type EnterSusRevenueInput, type SusCertificateSendInput, type SusRevenueState } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
@@ -16,6 +16,9 @@ import { OID, financeUserIds, perm, stageRelations, sustainabilityManagerUserIds
 import { SusCertificate, SusInitiative, SusRevenue } from './model';
 import { findReceipts } from '../ops/weights/receipts';
 import { entityNames, logEvent, materialNames } from './service';
+import { currentTarget } from './impact.service';
+import { initiativeRevenue } from '../finance/reads';
+import { riyadhPeriod } from '../../core/kpi/service';
 
 /**
  * What follows a finished initiative [SUS §6.2 متطلبات إضافية]:
@@ -216,6 +219,43 @@ export async function listRevenue(req: AuthedRequest, q: { view: 'sustainability
     };
   });
   return { items, total: items.length, totalApprovedHalalas: items.reduce((s, i) => s + (i.revenue?.state === 'approved' ? (i.revenue.amountHalalas ?? 0) : 0), 0), totalCollectedHalalas: items.reduce((s, i) => s + (i.revenue?.collection?.collectedHalalas ?? 0), 0), awaiting: items.filter((i) => i.revenue?.state === 'awaiting_approval').length, finance };
+}
+
+/** The last Riyadh day of a month `YYYY-MM`. */
+const lastDayOf = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
+/** «إيرادات المبادرات» of one month, as Finance's register counts it (FIN-s) — the KPI card's and Governance's figure. */
+export async function initiativeRevenueOfMonth(month: string): Promise<number> {
+  return (await initiativeRevenue(`${month}-01`, lastDayOf(month))).totalHalalas;
+}
+
+/**
+ * SR4 «المستهدف، المحقق، المتبقي» [SUS §3.5 N5; DECISIONS §43 Q8, Q9 (a), §42 Q5, Q7]. The target is the monthly measure
+ * «إيرادات المبادرات» in the one store, a longer period the sum of its months with the months that have none named; the
+ * achieved figure is Finance's register for initiatives (FIN-s), never a figure of this module; remaining = target −
+ * achieved, and above the target the excess. No target: target, remaining and excess are empty and nothing is judged.
+ */
+export async function revenueTarget(req: AuthedRequest, q: { period?: string; from?: string; to?: string }) {
+  await assertRevenueReader(req);
+  const { kind, months } = salesPeriodMonths(q, riyadhPeriod());
+  const from = `${months[0]}-01`;
+  const to = lastDayOf(months[months.length - 1]);
+  const [achieved, targets] = await Promise.all([initiativeRevenue(from, to), Promise.all(months.map((m) => currentTarget('sus.initiative_revenue', m)))]);
+  const set = targets.filter((v): v is number => v !== null);
+  const targetHalalas = set.length ? set.reduce((a, b) => a + b, 0) : null;
+  const achievedHalalas = achieved.totalHalalas;
+  return {
+    kind,
+    months,
+    from,
+    to,
+    targetHalalas,
+    /** Months of the period with no target, while at least one has one (§42 Q7). */
+    monthsWithoutTarget: targetHalalas === null ? [] : months.filter((_, i) => targets[i] === null),
+    achievedHalalas,
+    remainingHalalas: targetHalalas === null ? null : Math.max(0, targetHalalas - achievedHalalas),
+    exceededHalalas: targetHalalas === null ? null : Math.max(0, achievedHalalas - targetHalalas),
+    achievementBp: targetHalalas ? Math.round((achievedHalalas * 10_000) / targetHalalas) : null,
+  };
 }
 
 export async function enterRevenue(req: AuthedRequest, initiativeId: string, input: EnterSusRevenueInput) {

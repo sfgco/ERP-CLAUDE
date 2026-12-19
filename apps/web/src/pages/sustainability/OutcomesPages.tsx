@@ -10,6 +10,7 @@ import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeade
 import { useToast } from '@/shared/ui/Toast';
 import { REVENUE_TONE, kg, sar, type CertificateCard, type RevenueCard } from './_data';
 import { SusTabs } from './_ui';
+import { SalesPeriodControl, periodLabel, periodQuery, useSalesPeriod } from '@/pages/sales/management/period';
 
 /**
  * الشهادات والإيرادات [SUS §5.6, §6.2]. Certificates: finished initiatives whose weight meets the approved condition
@@ -157,6 +158,63 @@ interface RevenueList {
 }
 type RevenueItem = RevenueList['items'][number];
 
+interface RevenueTargetFacts {
+  months: string[];
+  targetHalalas: number | null;
+  monthsWithoutTarget: string[];
+  achievedHalalas: number;
+  remainingHalalas: number | null;
+  exceededHalalas: number | null;
+  achievementBp: number | null;
+}
+
+/**
+ * SR4 «المستهدف، المحقق، المتبقي» [SUS §3.5; DECISIONS §43 Q8, Q9]: the period control of §42 Q5, the target from the one
+ * store, the achieved figure from Finance's register, and what remains — «—» while there is no target.
+ */
+function RevenueTarget() {
+  const { t } = useTranslation();
+  const { value, set } = useSalesPeriod();
+  const qs = new URLSearchParams(periodQuery(value)).toString();
+  const q = useQuery({ queryKey: ['sus', 'revenue', 'target', qs], queryFn: () => get<RevenueTargetFacts>(`/sustainability/revenue/target${qs ? `?${qs}` : ''}`) });
+  const d = q.data;
+  const box = 'rounded-xl border border-slate-200 bg-white p-3 shadow-sm';
+  return (
+    <Card className="my-4 space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <h2 className="text-base font-semibold">{t('sus.revenue.targetTitle', { period: periodLabel(t, value) })}</h2>
+        <SalesPeriodControl value={value} onChange={set} />
+      </div>
+      {q.isError ? (
+        <QueryError error={q.error} onRetry={() => q.refetch()} />
+      ) : !d ? (
+        <Spinner />
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className={box}>
+              <div className="text-xs text-slate-500">{t('sus.revenue.target')}</div>
+              <div className="text-xl font-bold tabular">{d.targetHalalas === null ? '—' : sar(d.targetHalalas)}</div>
+            </div>
+            <div className={box}>
+              <div className="text-xs text-slate-500">{t('sus.revenue.achieved')}</div>
+              <div className="text-xl font-bold tabular">{sar(d.achievedHalalas)}</div>
+              {d.achievementBp !== null && <div className="text-xs text-slate-500 tabular">{t('sus.revenue.achievement', { pct: `${(d.achievementBp / 100).toFixed(1)}%` })}</div>}
+            </div>
+            <div className={box}>
+              <div className="text-xs text-slate-500">{t('sus.revenue.remaining')}</div>
+              <div className={`text-xl font-bold tabular ${d.exceededHalalas ? 'text-emerald-700' : ''}`}>{d.remainingHalalas === null ? '—' : d.exceededHalalas ? t('sus.revenue.exceededBy', { amount: sar(d.exceededHalalas) }) : sar(d.remainingHalalas)}</div>
+            </div>
+          </div>
+          {d.targetHalalas === null && <p className="text-sm text-slate-600">{t('sus.revenue.noTarget')}</p>}
+          {d.monthsWithoutTarget.length > 0 && <p className="text-sm text-amber-700 tabular">{t('sus.revenue.monthsWithoutTarget', { months: d.monthsWithoutTarget.join(t('common.listSeparator')) })}</p>}
+          <p className="text-xs text-slate-500">{t('sus.revenue.countsToward')}</p>
+        </>
+      )}
+    </Card>
+  );
+}
+
 /** `finance`: the Finance screen «إيرادات المبادرات» (enter, approve); otherwise the department's read-only list. */
 export function RevenuePage({ finance = false }: { finance?: boolean }) {
   const { t } = useTranslation();
@@ -172,6 +230,7 @@ export function RevenuePage({ finance = false }: { finance?: boolean }) {
       <PageHeader title={t(finance ? 'sus.revenue.financeTitle' : 'sus.revenue.title')} subtitle={t(finance ? 'sus.revenue.financeSubtitle' : 'sus.revenue.subtitle')} />
       {!finance && <SusTabs group="outcomes" />}
       {!finance && <Alert kind="info">{t('sus.revenue.fromFinance')}</Alert>}
+      {!finance && <RevenueTarget />}
       <div className="my-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
           <div className="text-xs text-slate-500">{t('sus.revenue.totalApproved')}</div>

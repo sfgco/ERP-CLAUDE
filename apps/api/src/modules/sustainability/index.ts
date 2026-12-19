@@ -6,7 +6,7 @@ import { registerTaskSourceResolver } from '../../core/tasks/service';
 import { SUS_KPIS } from '@eayni/shared';
 import { registerKpiDefinitions } from '../../core/kpi/registry';
 import { OID, perm } from './access';
-import { canReadCertificateFile } from './outcomes.service';
+import { canReadCertificateFile, initiativeRevenueOfMonth } from './outcomes.service';
 import { registerSustainabilityReports } from './reports';
 import { canReadReceiptFiles } from './weights.service';
 import { registerJob } from '../../core/jobs/registry';
@@ -61,7 +61,7 @@ export function registerSustainabilityModule(): void {
   // SU2: photos of a receipt taken straight from an entity, and the certificate file.
   registerRecordAccess('sustainability_receipt', (req) => canReadReceiptFiles(req));
   registerRecordAccess('sustainability_certificate', (req) => canReadCertificateFile(req));
-  // The five KPIs of SUS §3 in the core registry, so an HR goal may point at one [HR §3.7].
+  // The KPIs of SUS §3 (and SR4's «إيرادات المبادرات») in the core registry, so an HR goal may point at one [HR §3.7].
   registerKpiDefinitions(SUS_KPIS.map((k) => ({ code: k.code, nameAr: k.nameAr, unit: k.unit, direction: 'higher' as const, module: 'sustainability' })));
   registerSustainabilityReports();
   // SU3 [SUS §2.2]: files, task and calendar links of partnerships and grants; reviews, expiry and deadline jobs; KPIs.
@@ -112,6 +112,8 @@ export function registerSustainabilityModule(): void {
     })),
   );
   registerKpiProvider('sus.grants_value', async (period) => ({ actual: await grantsValue(period), unit: 'halalas', note: 'حسب خطابات المنح', drill: `/sustainability/grants?state=accepted&year=${period}` }));
+  // SR4 [DECISIONS §43 Q9 (a)]: «إيرادات المبادرات» is Finance's register for initiatives, read through Finance's function.
+  registerKpiProvider('sus.initiative_revenue', async (period) => ({ actual: await initiativeRevenueOfMonth(period), unit: 'halalas', note: 'رقم المالية', drill: `/sustainability/revenue?period=${period}` }));
   // The appointments Operations sets show on the calendar of whoever may open the record [SUS §8, OPS §3].
   registerCalendarSource('sustainability', async (req, from, to) =>
     (await scheduledBetween(req, from, to)).map((v) => ({
