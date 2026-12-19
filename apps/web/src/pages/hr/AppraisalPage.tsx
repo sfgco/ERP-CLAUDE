@@ -208,11 +208,33 @@ export function AppraisalPage() {
               </div>
             </Card>
           )}
+          {/* The plan shows inside the appraisal that opened it, objectives included [HR §3.7] (DECISIONS §40 Q15). */}
           {a.plan && (
             <Card title={t('performance.tabs.plans')}>
-              <Link to={`/hr/performance/plans/${a.plan._id}`} className="text-sm text-brand-700 hover:underline">
-                {t('performance.planLink', { to: formatDate(a.plan.to) })}
-              </Link>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Link to={`/hr/performance/plans/${a.plan._id}`} className="text-sm text-brand-700 hover:underline">
+                  {t('performance.planLink', { to: formatDate(a.plan.to) })}
+                </Link>
+                <Badge tone={a.plan.state === 'active' ? 'amber' : a.plan.state === 'completed' ? 'green' : 'slate'}>{t(`performance.planStates.${a.plan.state}`)}</Badge>
+              </div>
+              {a.plan.objectives.length > 0 && (
+                <>
+                  <h3 className="mt-3 text-xs font-semibold text-slate-500">{t('performance.objectives')}</h3>
+                  <ul className="mt-1 space-y-1 text-sm">
+                    {a.plan.objectives.map((o, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <span aria-hidden className={o.done ? 'text-emerald-600' : 'text-slate-400'}>
+                          {o.done ? '✓' : '•'}
+                        </span>
+                        <span className="min-w-0">
+                          {o.text}
+                          {o.measure && <span className="block text-xs text-slate-500">{t('performance.measure')}: {o.measure}</span>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </Card>
           )}
         </div>

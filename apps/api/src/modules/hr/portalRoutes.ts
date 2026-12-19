@@ -24,12 +24,13 @@ import { Task } from '../../core/tasks/model';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { summarizeWorkload } from '../../core/tasks/service';
 import { openTicketCounts } from '../tickets/service';
+import { custodiesHeldBy } from '../finance/reads';
 import { HrRequest } from './requests.model';
 import { OPEN_TASK_STATUSES, type RoleAssignment } from '@eayni/shared';
 import { withTransaction } from '../../db';
 import { decrypt, encrypt } from '../../core/auth/crypto';
 import { Branch, Department, Position, Site, Unit } from '../../core/org/model';
-import { Contract, Employee } from './model';
+import { Contract, Custody, Employee } from './model';
 import { ProfileChangeRequest } from './profileChanges.model';
 import { employeeOfUser, hrUserIds, serializeEmployee, updateEmployee } from './service';
 
@@ -276,6 +277,28 @@ portalRouter.post(
         link: '/manager/team', // the direct manager's team page (review C18)
       });
     res.json({ ok: true });
+  }),
+);
+
+/**
+ * «العهدة» in the employee's own profile [HR §3.3; FIN §3; DECISIONS §40 Q14]: the HR custody register (IT devices
+ * included — DECISIONS §11.8, §32 Q14), then the Finance custodies the employee holds, read through Finance's read
+ * function. Own file only, read-only; the same grant as `GET /hr/employees/:id/custody` at scope `own`.
+ */
+portalRouter.get(
+  '/me/custody',
+  requireAuth(),
+  authorize('hr.custody', 'view'),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const e = await myEmployee(req);
+    const [items, finance] = await Promise.all([
+      Custody.find({ employeeId: e._id })
+        .select('itemName assetTag serialNumber issuedAt returnedAt condition notes')
+        .sort({ returnedAt: 1, issuedAt: -1 })
+        .lean(),
+      custodiesHeldBy(e._id),
+    ]);
+    res.json({ items, finance });
   }),
 );
 

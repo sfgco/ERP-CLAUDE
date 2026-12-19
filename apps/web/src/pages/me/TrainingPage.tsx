@@ -8,8 +8,11 @@ import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { participantTone, type ParticipantRow } from '../hr/_h3a';
 
-/** «تدريبي» [HR §3.8.6–3.8.7]: my courses with their state, and the certificate I upload. */
-export function MyTrainingPage() {
+/**
+ * «تدريبي» [HR §3.8.6–3.8.7]: my courses with their state, and the certificate I upload — the one write the employee
+ * keeps in «الأداء والتدريب» (DECISIONS §40 Q15). `embedded` sits it under the appraisals with a section title.
+ */
+export function MyTrainingPage({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation();
   const { formatDateTime } = usePrefs();
   const toast = useToast();
@@ -27,7 +30,11 @@ export function MyTrainingPage() {
   if (!q.data) return <Spinner />;
   return (
     <>
-      <PageHeader title={t('training.myTitle')} subtitle={t('training.myHint')} />
+      {embedded ? (
+        <h2 className="mb-3 mt-6 text-base font-semibold text-slate-900">{t('training.coursesTitle')}</h2>
+      ) : (
+        <PageHeader title={t('training.myTitle')} subtitle={t('training.myHint')} />
+      )}
       {!q.data.items.length ? (
         <EmptyState title={t('training.noMyCourses')} />
       ) : (

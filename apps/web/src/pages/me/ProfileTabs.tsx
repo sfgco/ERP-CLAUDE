@@ -6,8 +6,9 @@ import { cx } from '@/shared/ui';
 import { ForbiddenPage } from '@/shared/layout/StatusPages';
 import { RequestsListPage } from '../requests/RequestsListPage';
 import { TicketsListPage } from '../tickets/TicketsListPage';
+import { PageHeader } from '@/shared/ui';
 import { MyOffboardingPage } from './OffboardingPage';
-import { MyPerformancePage } from './PerformancePage';
+import { MyAppraisalsCard } from './PerformancePage';
 import { MyTrainingPage } from './TrainingPage';
 
 interface SubList {
@@ -55,8 +56,9 @@ function SubLists({ label, lists }: { label: string; lists: SubList[] }) {
 }
 
 /**
- * «طلباتي» [EP §9, §11; HR §3.5, §3.10] (DECISIONS §40 Q10–Q12): my HR requests with «رفع طلب», the tickets I opened
- * and my resignation / end of service — still the `EOS-…` record (§22 note 1), whose own page `/me/offboarding` stays.
+ * «طلباتي» [EP §9, §11; HR §3.5, §3.10] (DECISIONS §40 Q10–Q12): my HR requests with «رفع طلب» — my resignation / end of
+ * service listed among them, still the `EOS-…` record (§22 note 1) whose own page `/me/offboarding` stays — then the
+ * tickets I opened. The end-of-service list stands alone only for a user who cannot raise an HR request.
  */
 export function MyRequestsTab() {
   const { can } = useAuth();
@@ -79,7 +81,7 @@ export function MyRequestsTab() {
         {
           key: 'offboarding',
           label: 'nav.myOffboarding',
-          show: can('hr.offboarding', 'create'),
+          show: can('hr.offboarding', 'create') && !can('hr.requests', 'create'),
           element: <MyOffboardingPage />,
         },
       ]}
@@ -87,26 +89,22 @@ export function MyRequestsTab() {
   );
 }
 
-/** «الأداء والتدريب» [HR §3.7, §3.8] (DECISIONS §40 Q15): my performance page and my courses with their certificates. */
+/**
+ * «الأداء والتدريب» [HR §3.7, §3.8] (DECISIONS §40 Q15): my approved appraisals, read-only but for the acknowledgement,
+ * then my courses with their certificates. Goals and improvement plans are not cards of their own: the direct manager
+ * records goal progress, and a plan shows inside the appraisal that opened it.
+ */
 export function MyPerformanceTab() {
+  const { t } = useTranslation();
   const { can } = useAuth();
+  const appraisals = can('hr.goals', 'view');
+  const training = can('hr.training', 'view');
+  if (!appraisals && !training) return <ForbiddenPage />;
   return (
-    <SubLists
-      label="nav.portal.tabs.performance"
-      lists={[
-        {
-          key: 'performance',
-          label: 'nav.portal.lists.performance',
-          show: can('hr.goals', 'view'),
-          element: <MyPerformancePage />,
-        },
-        {
-          key: 'training',
-          label: 'nav.myTraining',
-          show: can('hr.training', 'view'),
-          element: <MyTrainingPage />,
-        },
-      ]}
-    />
+    <>
+      <PageHeader title={t('nav.portal.tabs.performance')} subtitle={t('performance.myTabHint')} />
+      {appraisals && <MyAppraisalsCard />}
+      {training && <MyTrainingPage embedded />}
+    </>
   );
 }
