@@ -1,4 +1,5 @@
-import { CS_KPIS, type CsKpiCode, type KpiDayRange, type SetCsTargetInput } from '@eayni/shared';
+import { CS_KPIS, type CsChannel, type CsKpiCode, type KpiDayRange, type SetCsTargetInput, type WeekHourHeatmap } from '@eayni/shared';
+import { foldHeatmap, heatmapRange, heatmapStages } from '../../core/insights/heatmap';
 import { badRequest, forbidden } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
@@ -8,7 +9,7 @@ import { getSetting } from '../../core/settings/service';
 import { csCustomerCounts, csReferredLeadsFilter, countLeads } from '../crm/service';
 import { csDepartmentId, wide } from './access';
 import { loadClock, workingMinutesBetween } from './clock';
-import { conversationFilter } from './conversations.service';
+import { conversationFilter, reach } from './conversations.service';
 import { inactiveFilter } from './inactivity.service';
 import { CsConversation, CsInactivity, CsTransfer } from './model';
 import { withTransaction } from '../../db';
@@ -194,4 +195,24 @@ export async function dashboard(req: AuthedRequest, period = riyadhPeriod()) {
       { key: 'response_time', labelAr: 'متوسط وقت الاستجابة', value: actuals['cs.response_time'].actual, unit: 'ساعة', note: actuals['cs.response_time'].note, drill: actuals['cs.response_time'].drill, compare: compare('response_time') },
     ],
   };
+}
+
+/**
+ * When conversations arrive, by Riyadh weekday and hour [CS §6.10; DECISIONS §45 Q23]: `receivedAt` — the message time a
+ * channel sets, or the time an agent typed — for one channel or all, the last four full weeks by default. Whoever may read
+ * the conversations reads their counts: every agent reads the department inbox (§27 Q11), so an agent's grid is the
+ * manager's. Counts only, nothing about a customer.
+ */
+export async function arrivalHeatmap(
+  req: AuthedRequest,
+  q: { from?: string; to?: string; channel?: CsChannel },
+  now = new Date(),
+): Promise<WeekHourHeatmap> {
+  if (!(await reach(req)).view) throw forbidden('خريطة أوقات المحادثات لموظفي خدمة العملاء');
+  const range = heatmapRange(q, now);
+  const rows = await CsConversation.aggregate<{ _id: { d: number; h: number }; n: number }>([
+    { $match: conversationFilter({ from: range.from, to: range.to, channel: q.channel }, String(req.auth.user._id), now) },
+    ...heatmapStages('receivedAt'),
+  ]);
+  return foldHeatmap(rows, range, now);
 }

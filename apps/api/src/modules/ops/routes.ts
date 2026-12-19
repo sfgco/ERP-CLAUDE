@@ -1,5 +1,5 @@
 import { Router, type RequestHandler } from 'express';
-import { isCalendarDay, listOpsJobsQuerySchema, opsJobActionSchema, opsTeamSchema, setOpsSettingSchema, updateOpsJobSchema } from '@eayni/shared';
+import { heatmapQuerySchema, isCalendarDay, listOpsJobsQuerySchema, opsJobActionSchema, opsTeamSchema, setOpsSettingSchema, updateOpsJobSchema } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
@@ -153,6 +153,8 @@ r.get('/deliveries', ...authed, json((req) => vehicles.deliveries(req)));
 
 // ---- O4: dashboard, Finance notices [OPS §4, §5, §8.8; DECISIONS §28 Q9, Q15] — reports run on the core export builder.
 r.get('/dashboard', ...authed, noStore, validate(opsDashboardQuerySchema, 'query'), json((req) => dash.dashboard(req, req.query as never)));
+// I5 [DECISIONS §45 Q23]: when requests reach Operations, weekday × hour in Riyadh — counts only.
+r.get('/dashboard/heatmap', ...authed, noStore, validate(heatmapQuerySchema, 'query'), json((req) => dash.heatmap(req, req.query as never)));
 r.get('/finance/operations', ...authed, json((req) => finance.financeOperations(req, { from: typeof req.query.from === 'string' ? req.query.from : undefined, to: typeof req.query.to === 'string' ? req.query.to : undefined, number: typeof req.query.number === 'string' ? req.query.number : undefined })));
 
 // ---- OR6: «التقرير الشهري» [OPS §5, §6; DECISIONS §44 N5] — read by the Operations manager and the executive; what is

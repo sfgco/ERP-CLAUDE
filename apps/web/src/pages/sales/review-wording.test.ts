@@ -41,17 +41,21 @@ describe('Sales review R1 — the Sales home', () => {
     expect(ar.sales.home).not.toHaveProperty('nextSlicesHint');
   });
 
-  it('keeps its counters: the seven cards of today are still labelled', () => {
+  it('labels each card once (R9): no pair of cards says the same thing', () => {
     for (const key of [
-      'myCustomers',
+      'customers',
       'followUpsDue',
       'openOpportunities',
       'overdueOpportunities',
-      'leadsForMe',
-      'deptCustomers',
-      'unassignedLeads',
+      'leads',
+      'unassignedOf',
+      'openTasks',
+      'lateTasks',
     ])
       expect(ar.sales.home).toHaveProperty(key);
+    // «عملائي» / «عملاء القسم» and «مسندون إليّ» / «بلا موظف» were two cards each; now one card follows the filter.
+    for (const key of ['myCustomers', 'deptCustomers', 'leadsForMe', 'unassignedLeads'])
+      expect(ar.sales.home).not.toHaveProperty(key);
   });
 });
 

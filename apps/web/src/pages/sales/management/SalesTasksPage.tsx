@@ -64,10 +64,22 @@ export function SalesTasksPage() {
   const [params, setParams] = useSearchParams();
   const view = params.get('view') === 'visits' ? 'visits' : 'tasks';
   const assigneeId = params.get('assigneeId') ?? '';
+  // «مدير القسم» / «أعضاء الفريق فقط» and the late ones, as the Sales home's two task cards open it [DECISIONS §42 R9].
+  const groupParam = params.get('group');
+  const group = groupParam === 'manager' || groupParam === 'team' ? groupParam : '';
+  const overdue = params.get('overdue') === 'true';
   const set = (k: string, v: string) => {
     const next = new URLSearchParams(params);
     if (v) next.set(k, v);
     else next.delete(k);
+    setParams(next, { replace: true });
+  };
+  const setWho = (v: string) => {
+    const next = new URLSearchParams(params);
+    next.delete('assigneeId');
+    next.delete('group');
+    if (v.startsWith('group:')) next.set('group', v.slice(6));
+    else if (v) next.set('assigneeId', v);
     setParams(next, { replace: true });
   };
   const managerView = !!user?.permissions.some(
@@ -77,13 +89,26 @@ export function SalesTasksPage() {
   const depts = useDepartments();
   const salesDept = depts.data?.items.find((d) => d.code === 'sales')?._id;
   const who = managerView ? assigneeId : (user?.id ?? '');
+  const managers = team.data?.managerUserIds ?? [];
+  const byGroup = managerView && !who && !!group;
+  const whoQuery = who
+    ? `&assigneeId=${who}`
+    : byGroup && salesDept
+      ? `&departmentId=${salesDept}&${group === 'manager' ? 'assigneeIds' : 'exceptAssigneeIds'}=${managers.join(',')}`
+      : salesDept
+        ? `&departmentId=${salesDept}`
+        : '&mine=true';
   const tasks = useQuery({
-    queryKey: ['sales', 'tasks', salesDept, who],
+    queryKey: ['sales', 'tasks', salesDept, who, group, overdue, managers.join(',')],
     queryFn: () =>
-      get<Paged<Task>>(
-        `/tasks?open=true&limit=200${who ? `&assigneeId=${who}` : salesDept ? `&departmentId=${salesDept}` : '&mine=true'}`,
-      ),
-    enabled: view === 'tasks' && (!!who || !!salesDept || !managerView),
+      byGroup && group === 'manager' && !managers.length
+        ? Promise.resolve<Paged<Task>>({ items: [], total: 0, page: 1, limit: 200 })
+        : get<Paged<Task>>(
+            `/tasks?${overdue ? 'overdue=true' : 'open=true'}&limit=200${
+              byGroup && !managers.length ? `&departmentId=${salesDept}` : whoQuery
+            }`,
+          ),
+    enabled: view === 'tasks' && (!!who || !!salesDept || !managerView) && (!byGroup || team.isSuccess),
   });
   const range = useMemo(() => {
     const from = new Date(Date.now() - 7 * 86_400_000);
@@ -138,14 +163,30 @@ export function SalesTasksPage() {
           ))}
         </div>
         {managerView && (
-          <Select className="w-56" value={assigneeId} onChange={(e) => set('assigneeId', e.target.value)}>
+          <Select
+            className="w-56"
+            value={assigneeId || (group ? `group:${group}` : '')}
+            onChange={(e) => setWho(e.target.value)}
+          >
             <option value="">{t('sales.kpi.wholeDepartment')}</option>
+            <option value="group:manager">{t('whoseData.scopes.manager')}</option>
+            <option value="group:team">{t('whoseData.scopes.team')}</option>
             {team.data?.items.map((p) => (
               <option key={p.userId} value={p.userId}>
                 {p.fullNameAr}
               </option>
             ))}
           </Select>
+        )}
+        {view === 'tasks' && (
+          <label className="inline-flex min-h-9 items-center gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={overdue}
+              onChange={(e) => set('overdue', e.target.checked ? 'true' : '')}
+            />
+            {t('sales.tasksPage.overdueOnly')}
+          </label>
         )}
       </div>
       {view === 'tasks' ? (
