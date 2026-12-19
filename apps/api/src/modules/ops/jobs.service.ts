@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import {
+  OPS_CONTACT_FIRST_SERVICES,
   OPS_DEPARTMENT_AR,
   OPS_OPEN_PHASES,
   OPS_PHASE_AR,
@@ -7,6 +8,7 @@ import {
   OPS_SOURCE_TYPES,
   arabicSearchRegex,
   type ListOpsJobsQuery,
+  type OpsCustomerContactInput,
   type OpsJobActionInput,
   type OpsSourceType,
   type UpdateOpsJobInput,
@@ -238,10 +240,46 @@ export async function getJob(req: AuthedRequest, sourceType: string, sourceId: s
     attachmentIds: (job.attachmentIds ?? []).map(String),
     siteCorrected: !!job.siteCorrected,
     source: { facts: detail.facts, attachmentIds: detail.attachmentIds, log: detail.log, link: detail.sourceLink, extra: { ...detail.extra, lastVisit } },
+    ...(await contactAndPlan(job, detail.extra)),
     actions: r.desk ? detail.actions : [],
     can: { edit: r.desk, assign: r.desk, act: r.desk },
     events: events.map((e) => ({ _id: String(e._id), type: e.type, from: e.from ?? null, to: e.to ?? null, note: e.note ?? '', byName: e.byName ?? '', at: e.at })),
   };
+}
+
+/** Whether a job needs «تم التواصل مع العميل» before its first visit and keeps its visits within the count (R5). */
+export const contactFirst = (job: { sourceType?: string | null; serviceType?: string | null }) =>
+  job.sourceType === 'sales_request' && (OPS_CONTACT_FIRST_SERVICES as readonly string[]).includes(job.serviceType ?? '');
+/** The count Sales set («عدد الزيارات»), read from the source's port; null when the request has none. */
+export const visitCountOf = (extra: Record<string, unknown> | undefined): number | null => (typeof extra?.visitCount === 'number' ? (extra.visitCount as number) : null);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function contactAndPlan(job: any, extra: Record<string, unknown> | undefined) {
+  const { visitPlanOf } = await import('./reads');
+  const count = visitCountOf(extra);
+  const plan = await visitPlanOf(job.sourceType, String(job.sourceId));
+  const contact = contactFirst(job) ? await OpsJobEvent.findOne({ jobId: job._id, type: 'customer_contacted' }).sort({ at: -1 }).lean() : null;
+  return {
+    visitPlan: count === null ? null : { count, scheduled: plan.scheduled, done: plan.done },
+    contactFirst: contactFirst(job),
+    customerContacted: contact ? { at: contact.at, byName: contact.byName ?? '', outcome: contact.note ?? '' } : null,
+  };
+}
+
+/**
+ * «تم التواصل مع العميل» (R5; DECISIONS §42 Q30, provisional): the desk records that it reached the customer, with the
+ * outcome — a job event (append-only), audited. Required on a container sale before its first visit date.
+ */
+export async function recordCustomerContact(req: AuthedRequest, sourceType: string, sourceId: string, input: OpsCustomerContactInput) {
+  const type = assertType(sourceType);
+  await assertDesk(req);
+  if (!OID.test(sourceId)) throw notFound();
+  await PORTS[type].detail(req, sourceId); // the caller may open the source
+  const job = await OpsJob.findOne({ sourceType: type, sourceId }).lean();
+  if (!job) throw notFound();
+  if (job.phase === 'closed') throw badRequest('الطلب مغلق لدى التشغيل');
+  await logJobEvent(req, { jobId: job._id, type: 'customer_contacted', note: input.outcome });
+  await recordAudit(actorFrom(req), { action: 'create', resource: 'ops.jobs', resourceId: String(job._id), after: { customerContacted: input.outcome } });
+  return getJob(req, type, sourceId);
 }
 
 export async function updateJob(req: AuthedRequest, sourceType: string, sourceId: string, input: UpdateOpsJobInput) {

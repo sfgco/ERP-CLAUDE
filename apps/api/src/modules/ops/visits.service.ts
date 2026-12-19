@@ -34,8 +34,9 @@ import { withTransaction } from '../../db';
 import { assertScheduleEntryOfRequest, contractScheduleForRequest, markScheduleDoneByVisit } from '../sales/contracts.service';
 import { onReceipt } from '../sustainability/weightsPort';
 import { OID, assertDesk, dayEnd, dayStart, opsReach, riyadhDay, userNames } from './access';
-import { upsertRows } from './jobs.service';
-import { OpsIdempotency, OpsJob, OpsTeam, OpsVehicle, OpsVehicleBooking, OpsVisit, OpsVisitEvent } from './model';
+import { contactFirst, upsertRows, visitCountOf } from './jobs.service';
+import { visitPlanOf } from './reads';
+import { OpsIdempotency, OpsJob, OpsJobEvent, OpsTeam, OpsVehicle, OpsVehicleBooking, OpsVisit, OpsVisitEvent } from './model';
 import { opsDeskUserIds, opsManagerUserIds, opsPeopleIds } from './people';
 import { PORTS } from './sources';
 import { teamIdsOf } from './service';
@@ -305,11 +306,18 @@ export async function createVisit(req: AuthedRequest, sourceType: string, source
   await assertDesk(req);
   if (!OID.test(sourceId) || !(sourceType in PORTS)) throw notFound();
   const type = sourceType as OpsSourceType;
-  await PORTS[type].detail(req, sourceId); // the caller may open the source
+  const detail = await PORTS[type].detail(req, sourceId); // the caller may open the source
   await upsertRows(await PORTS[type].rows({ ids: [sourceId] }));
   const job = await OpsJob.findOne({ sourceType: type, sourceId });
   if (!job) throw notFound();
   if (job.phase === 'closed') throw badRequest('الطلب مغلق لدى التشغيل');
+  // R5 (DECISIONS §42 Q29–Q31, provisional): a container sale's first date follows «تم التواصل مع العميل», and its visits
+  // stay within «عدد الزيارات» Sales set — Operations does not change the count; Sales changes it through its own step.
+  if (contactFirst(job)) {
+    if (!(await OpsJobEvent.exists({ jobId: job._id, type: 'customer_contacted' }))) throw conflict('سجّل «تم التواصل مع العميل» قبل جدولة أول زيارة');
+    const count = visitCountOf(detail.extra);
+    if (count !== null && (await visitPlanOf(type, sourceId)).scheduled >= count) throw conflict(`جُدولت كل الزيارات المطلوبة (${count} من ${count})؛ تغيير العدد لدى المبيعات`);
+  }
   await assertPeople(input.assigneeUserIds);
   if (input.teamId && !(await OpsTeam.exists({ _id: input.teamId, deletedAt: null, active: true }))) throw badRequest('الفريق غير موجود', [{ path: 'teamId', message: 'اختر فريقاً' }]);
   if (!input.assigneeUserIds.length && !input.teamId) throw badRequest('عيّن الموظف أو الفريق المسؤول', [{ path: 'assigneeUserIds', message: 'اختر موظفاً أو فريقاً' }]);

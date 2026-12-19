@@ -144,6 +144,11 @@ export function RequestDetailPage() {
       </div>
 
       <RoutePanel r={r} onSaved={refresh} />
+      {r.opsVisitPlan && (
+        <p className="mt-2 text-sm text-slate-700">
+          {t('sales.requests.opsVisitPlan', { scheduled: r.opsVisitPlan.scheduled, count: r.opsVisitPlan.count, done: r.opsVisitPlan.done })}
+        </p>
+      )}
       {factsOpen && <FactsDialog r={r} onClose={() => setFactsOpen(false)} onSaved={refresh} />}
 
       {!!r.actions.length && (
