@@ -1514,6 +1514,15 @@ Three follow-ups the owner asked for on 2026-12-13, after `infra-date-tests` (37
 
 **«مؤقت حتى اعتماد المالك» — the owner's values:** `news.approvalRequired` off; the three `calendar.sharedRules` rules with their conditions and department lists; the timing of the report-request reminders (Q5). **Q22 stays «مؤقت حتى تأكيد المالك».** **Open:** the Jisr field list of «البيانات» (Q9); a field the HR record lacks becomes an HR change with its own question.
 
+**EP4 as built (2026-12-19, on `hr-ep4`), built and merged under the owner's written advance approval of 2026-12-19 while he is away — he has not walked it.** What the rulings left to the build, every point **«مؤقت حتى اعتماد المالك»**:
+
+- **Who counts as «الإدارة العليا»** is read from the requester's roles when he asks: the `executive` role makes the request `executive`, anything else `manager`. A request made before EP4 has no kind and reads as a manager's.
+- **The executive's door** (Q4) is «طلب تقرير» in the head of the employee file, for a holder of the `executive` role, on an employee with an account other than himself; it opens the dialog the team page uses.
+- **The home card «التقارير المطلوبة للإدارة العليا»** shows only when the executive has asked me for a report I have not sent: the type, who asked, the due date, «متأخر» once the due day (Riyadh) has ended, and «رفع التقرير», which answers that request. Every other request stays in «تقارير مطلوبة منك».
+- **The report that answers a request** carries `requestedByUserId`; the requester reads it (the visibility rule gains it) and is told «وصل التقرير المطلوب» when he is not the direct manager, who still receives it as before.
+- **The reminders** (Q5) run as a job, once each and never twice: «اقترب موعد تقرير مطلوب» from `notifications.taskReminderDaysBefore` days before the due day — the tasks' own value, no new one — and «تأخر تقرير مطلوب» once the due day has ended, to the employee and to the one who asked. A request with no due date, or already answered, is never reminded. Three notification types are added in the HR group of «مركز الإشعارات».
+- **Not walked in a browser**: the session that built it has no database; the screens were checked by typecheck, lint and the web tests only.
+
 **Shared code.** Most slices change shared code (`AppShell.tsx`, `router.tsx`, the `ar` locale, `apps/web/src/test/departments.test.ts`, `pages/DashboardPage.tsx`, `core/{tasks,calendar,discussions,tickets}`, `modules/news`, `packages/shared`); each slice report lists every shared file with its reason (`docs/WORKTREES.md` §4 rule 3). The read functions EP3 and EP7 need from Finance, Sales, Procurement and Marketing are small exported reads in those modules, called through their services. EP6 updates Governance's and BD's docs where they show a circular in News (`docs/GOV.md`, `docs/GOV_COVERAGE.md` §1.7).
 
 ## 41. QA findings of 2026-12-14 (2026-12-15)

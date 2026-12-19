@@ -9,7 +9,7 @@ import { notify } from '../../core/notifications/service';
 import { getSetting } from '../../core/settings/service';
 import { claimAttachments } from '../../core/files/service';
 import { htmlDocument } from '../../core/templates/render';
-import { riyadhDate } from '../../core/dates/businessDays';
+import { riyadhDate, riyadhDayStartOf } from '../../core/dates/businessDays';
 import { assertAssignable } from '../../core/tasks/service';
 import { withTransaction } from '../../db';
 import { Department } from '../../core/org/model';
@@ -64,6 +64,7 @@ export async function submitReport(
           body: input.body,
           attachmentIds: input.attachmentIds,
           requestId: request?._id,
+          requestedByUserId: request?.managerUserId,
         },
       ],
       { session },
@@ -97,6 +98,15 @@ export async function submitReport(
       titleAr: 'تقرير جديد من موظفك',
       bodyAr: `${employee.fullNameAr}: ${report.title} (${report.number})`,
       link: `/reports/${report._id}`,
+    });
+  // The one who asked hears it arrived and may open it (EP4, DECISIONS §40 Q3) — when he is not the direct manager.
+  if (request && String(request.managerUserId) !== String(manager?.userId ?? ''))
+    await notify({
+      userIds: [String(request.managerUserId)],
+      type: 'report.request.submitted',
+      bodyAr: `${employee.fullNameAr}: ${report.title} (${report.number})`,
+      link: `/reports/${report._id}`,
+      data: { requestId: String(request._id), reportId: String(report._id) },
     });
   return report;
 }
@@ -144,7 +154,9 @@ export async function requestReport(
   const type = types.find((t) => t.code === input.type);
   if (!type) throw badRequest('نوع التقرير غير معروف');
   await assertAssignable(req, input.employeeUserId); // same reach as assigning work: own department or direct report
-  const r = await ReportRequest.create({ ...input, managerUserId: req.auth.user._id });
+  // «الإدارة العليا» is the executive role only (DECISIONS §40 Q3, Q7): a snapshot, kept as it was when asked.
+  const requesterKind = req.auth.roleCodes.includes('executive') ? 'executive' : 'manager';
+  const r = await ReportRequest.create({ ...input, managerUserId: req.auth.user._id, requesterKind });
   await notify({
     userIds: [input.employeeUserId],
     type: 'report.requested',
@@ -155,9 +167,19 @@ export async function requestReport(
   return r;
 }
 
+/** A requested report is late once its due day (Riyadh) has ended. */
+export function requestOverdue(dueDate: Date | null | undefined, now = new Date()): boolean {
+  return !!dueDate && dueDate < riyadhDayStartOf(riyadhDate(now));
+}
+
 export async function visibilityFilter(user: UserDoc, authz: Authz): Promise<FilterQuery<unknown>> {
   if (authz.scope === 'all') return {};
-  const or: Record<string, unknown>[] = [{ userId: user._id }, { managerUserId: user._id }];
+  // The one who asked for a report reads the report that answers it (EP4, DECISIONS §40 Q3).
+  const or: Record<string, unknown>[] = [
+    { userId: user._id },
+    { managerUserId: user._id },
+    { requestedByUserId: user._id },
+  ];
   if (authz.scope === 'department') or.push({ departmentId: { $in: authz.departmentIds } });
   if (authz.scope === 'team') or.push({ userId: { $in: await teamUserIdsOf(String(user._id)) } });
   return { $or: or };
@@ -246,4 +268,61 @@ export async function renderReportXlsx(report: EmployeeReportDoc): Promise<Buffe
   for (const [k, v] of rows) ws.addRow({ k, v });
   ws.getRow(1).font = { bold: true };
   return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+/**
+ * Q5 (DECISIONS §40), by the tasks' rule (§15): one reminder before the due date — `notifications.taskReminderDaysBefore`
+ * days, the tasks' own value — and one overdue notice, each once, to the employee and the one who asked. An answered
+ * request is never reminded.
+ */
+export async function runReportRequestReminders(
+  now = new Date(),
+): Promise<{ dueSoon: number; overdue: number }> {
+  const days = await getSetting('notifications.taskReminderDaysBefore');
+  const horizon = new Date(now.getTime() + days * 86_400_000);
+  // A due date is a day: it is late once that Riyadh day has ended.
+  const todayStart = riyadhDayStartOf(riyadhDate(now));
+  const open = { fulfilledReportId: null, dueDate: { $ne: null } };
+  const types = await reportTypes();
+  const label = (r: { type: string; dueDate?: Date | null }) =>
+    `${types.find((t) => t.code === r.type)?.labelAr ?? r.type}${r.dueDate ? ` — ${riyadhDate(r.dueDate)}` : ''}`;
+  const names = async (ids: unknown[]) =>
+    new Map(
+      (
+        await User.find({ _id: { $in: ids } })
+          .select('displayNameAr')
+          .lean()
+      ).map((u) => [String(u._id), u.displayNameAr]),
+    );
+  let dueSoon = 0;
+  let overdue = 0;
+  for (const [flag, cond, type] of [
+    ['remindedDueSoon', { $gte: todayStart, $lte: horizon }, 'report.request.due_soon'],
+    ['remindedOverdue', { $lt: todayStart }, 'report.request.overdue'],
+  ] as const) {
+    const rows = await ReportRequest.find({ ...open, [flag]: false, dueDate: cond }).lean();
+    const who = await names(rows.map((r) => r.employeeUserId));
+    for (const r of rows) {
+      // Once: the flag is set where it was still unset, so two runs never send twice.
+      const won = await ReportRequest.updateOne({ _id: r._id, [flag]: false }, { $set: { [flag]: true } });
+      if (!won.modifiedCount) continue;
+      await notify({
+        userIds: [String(r.employeeUserId)],
+        type,
+        bodyAr: label(r),
+        link: '/me/reports',
+        data: { requestId: String(r._id) },
+      });
+      await notify({
+        userIds: [String(r.managerUserId)],
+        type,
+        bodyAr: `${who.get(String(r.employeeUserId)) ?? ''}: ${label(r)}`,
+        link: '/reports',
+        data: { requestId: String(r._id) },
+      });
+      if (flag === 'remindedDueSoon') dueSoon++;
+      else overdue++;
+    }
+  }
+  return { dueSoon, overdue };
 }
