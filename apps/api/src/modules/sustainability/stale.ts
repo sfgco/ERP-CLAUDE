@@ -19,21 +19,21 @@ export function registerSustainabilityStaleSources(): void {
     kind: SusRequestKind;
     model: typeof SusInitiative | typeof SusDestruction;
     typeAr: string;
-    path: string;
+    link: (id: string) => string;
   }[] = [
     {
       key: 'sustainability_initiative',
       kind: 'initiative',
       model: SusInitiative,
       typeAr: 'مبادرة',
-      path: 'initiatives',
+      link: (id: string) => `/sustainability/initiatives/${id}`,
     },
     {
       key: 'sustainability_destruction',
       kind: 'destruction',
       model: SusDestruction,
       typeAr: 'طلب إتلاف مجاني',
-      path: 'destruction',
+      link: (id: string) => `/sustainability/destruction/${id}`,
     },
   ];
   for (const k of kinds)
@@ -59,7 +59,7 @@ export function registerSustainabilityStaleSources(): void {
             responsibleUserId: responsible ? String(responsible) : null,
             holder,
             owner: 'sustainability',
-            link: `/sustainability/${k.path}/${String(d._id)}`,
+            link: k.link(String(d._id)),
           };
         });
       },

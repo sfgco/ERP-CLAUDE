@@ -15,6 +15,7 @@ import { HeatmapCard } from '@/shared/ui/WeekHourHeatmap';
 import { kg, num, query, useOpsMeta } from './_data';
 import { Stat } from './_ui';
 import { useExportResources } from '@/lib/exportResources';
+import { StaleCard } from '@/shared/ui/StaleCard';
 
 /** «لوحة تحكم وتقارير تشغيلية» [OPS §5, §6, §8.8] and Finance's «العمليات المنفذة» [§4]; DECISIONS §28 Q9, Q15, Q16. */
 const monthStart = () => `${riyadhToday().slice(0, 7)}-01`;
@@ -50,6 +51,7 @@ export function OpsDashboardPage() {
   return (
     <>
       <PageHeader title={t('ops.dashboard.title')} subtitle={t('ops.dashboard.subtitle')} actions={<DashboardFreshness computedAt={d?.computedAt} fetching={q.isFetching} onRefresh={() => void q.refetch()} />} />
+      <StaleCard department="ops" />
       <div className="mb-3 flex flex-wrap gap-2">
         <Input type="date" dir="ltr" className="max-w-44" value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t('ops.visits.from')} />
         <Input type="date" dir="ltr" className="max-w-44" value={to} onChange={(e) => setTo(e.target.value)} aria-label={t('ops.visits.to')} />

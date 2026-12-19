@@ -35,6 +35,7 @@ import {
   Headphones,
   History,
   Home,
+  Hourglass,
   IdCard,
   Images,
   Inbox,
@@ -937,6 +938,12 @@ export const GROUPS: NavGroup[] = [
         to: '/governance/compliance',
         label: 'nav.govCompliance',
         icon: ShieldCheck,
+        show: (c) => !!c.meta.governance?.reader,
+      },
+      {
+        to: '/governance/stale',
+        label: 'nav.govStale',
+        icon: Hourglass,
         show: (c) => !!c.meta.governance?.reader,
       },
       {

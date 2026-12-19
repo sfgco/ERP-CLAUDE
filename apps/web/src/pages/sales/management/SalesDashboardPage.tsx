@@ -9,6 +9,7 @@ import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { sar } from '../../hr/_data';
 import { days, formatKpi, kpiTone, pct, useSalesDashboard, type BoardCard, type KpiValue } from './_data';
 import { SalesPeriodControl, TargetMonthsMark, periodQuery, useSalesPeriod } from './period';
+import { StaleCard } from '@/shared/ui/StaleCard';
 
 /** The window the page's cards are compared over, for the tooltips [DECISIONS §45 Q1]. */
 const CompareWindow = createContext<KpiComparisonWindow | null>(null);
@@ -59,6 +60,7 @@ export function SalesDashboardPage() {
           </div>
         }
       />
+      <StaleCard department="sales" />
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !d ? (

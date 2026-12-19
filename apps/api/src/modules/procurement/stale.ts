@@ -39,7 +39,8 @@ export function registerProcurementStaleSource(): void {
           enteredAt: new Date(d.stateEnteredAt),
           responsibleUserId: d.state === 'needs_info' && d.requesterUserId ? String(d.requesterUserId) : null,
           holder,
-          owner: 'procurement',
+          // The requesting department follows its own request wherever it waits (Q8).
+          owner: codes.get(String(d.departmentId)) ?? 'procurement',
           link: `/purchase-requests/${String(d._id)}`,
         };
       });

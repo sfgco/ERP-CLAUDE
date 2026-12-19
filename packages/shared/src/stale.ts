@@ -21,6 +21,8 @@ export interface StaleRow {
   responsibleAr: string;
   /** The department that holds it now (its dashboard counts it) and the one that owns it (Q8). */
   holder: string;
+  /** The holder's name, for «عند <القسم>». */
+  holderAr: string;
   owner: string;
   /** The record's page in the web app. */
   link: string;

@@ -6,6 +6,7 @@ import { get } from '@/lib/api';
 import { Card, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
 import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { ReaderOnly } from './_ui';
+import { GovStaleCard } from './StalePage';
 
 /** «لوحة تحكم شاملة لمتابعة الأداء المالي والإداري والتشغيلي» [GOV §1.2; plan §9.1; Q21]: every card opens the list behind it. */
 export interface DashCard {
@@ -131,6 +132,7 @@ export function GovHomePage() {
       <div className="space-y-4">
         <PageHeader title={t('gov.dash.title')} subtitle={t('gov.dash.subtitle')} actions={<DashboardFreshness computedAt={q.data?.computedAt} fetching={q.isFetching} onRefresh={() => void q.refetch()} />} />
         <PeriodPicker current={current} setPeriod={setPeriod} range={q.data ? t('gov.dash.range', { period: q.data.periodAr, from: q.data.from, to: q.data.to }) : ''} />
+        <GovStaleCard />
         {q.isLoading ? (
           <Spinner />
         ) : q.error ? (

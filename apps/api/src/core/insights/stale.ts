@@ -161,6 +161,7 @@ async function pageOf(rows: Hit[], page: number, now: Date, holidays: Set<string
       (r.responsibleUserId && userName.get(r.responsibleUserId)) ||
       `غير مسند — ${depts.get(r.holder) ?? r.holder}`,
     holder: r.holder,
+    holderAr: depts.get(r.holder) ?? r.holder,
     owner: r.owner,
     link: r.link,
   }));

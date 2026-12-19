@@ -33,7 +33,8 @@ export function registerFinanceStaleSource(): void {
           enteredAt: new Date(d.stateEnteredAt),
           responsibleUserId: back && d.requesterUserId ? String(d.requesterUserId) : null,
           holder: back ? (codes.get(String(d.departmentId)) ?? 'finance') : 'finance',
-          owner: 'finance',
+          // The requesting department follows its own request wherever it waits (Q8).
+          owner: codes.get(String(d.departmentId)) ?? 'finance',
           link: `/financial-requests/${String(d._id)}`,
         };
       });
