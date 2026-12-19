@@ -96,6 +96,12 @@ export async function ownerGroupCond(group: SalesOwnerGroup, field: string): Pro
   return group === 'manager' ? { [field]: { $in: managers } } : { [field]: { $nin: [...managers, null] } };
 }
 
+/** Whom «موظف واحد» of the Sales home may name: a user of the Sales department, or one of its managers. */
+export async function isSalesPerson(userId: string, salesId: string, managers: readonly string[]): Promise<boolean> {
+  if (managers.includes(userId)) return true;
+  return !!(await User.exists({ _id: userId, departmentId: salesId, deletedAt: null }));
+}
+
 export async function userNames(ids: readonly unknown[]): Promise<Map<string, string>> {
   const unique = [...new Set(ids.filter(Boolean).map(String))];
   if (!unique.length) return new Map();

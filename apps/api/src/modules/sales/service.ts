@@ -30,6 +30,7 @@ import {
   asId,
   customerLabels,
   customerListFilter,
+  isSalesPerson,
   leadListFilter,
   leadListScope,
   NOT_SALES_STAFF,
@@ -41,7 +42,6 @@ import {
   TAG_SCOPE,
 } from '../crm/service';
 import { taskCountsFor } from '../../core/tasks/service';
-import { searchPeople } from '../../core/records/resolvers';
 import { Opportunity, OpportunityEvent, type OpportunityDoc } from './model';
 
 const isManagerScope = (scope: string) => scope === 'department' || scope === 'all';
@@ -580,12 +580,8 @@ export async function salesHome(req: AuthedRequest, q: SalesHomeQuery = {}, now 
   const scope: SalesHomeScope | 'me' = canFilter ? (q.scope ?? 'all') : 'me';
   const salesId = await salesDepartmentId();
   const managers = await salesManagerUserIds(salesId);
-  if (scope === 'user') {
-    const people = await searchPeople('', 500);
-    const inSales =
-      managers.includes(q.userId!) || people.some((p) => p.userId === q.userId && p.departmentId === salesId);
-    if (!inSales) throw badRequest(NOT_SALES_STAFF, { code: 'not_sales_staff' });
-  }
+  if (scope === 'user' && !(await isSalesPerson(q.userId!, salesId, managers)))
+    throw badRequest(NOT_SALES_STAFF, { code: 'not_sales_staff' });
   const group = scope === 'manager' || scope === 'team' ? scope : undefined;
   const owner = scope === 'user' ? q.userId : undefined;
 
