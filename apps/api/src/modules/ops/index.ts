@@ -5,6 +5,8 @@ import { canReadJob, jobLabel, runJobLateAlerts } from './jobs.service';
 import { canReadContainerFiles, runReturnDueAlerts } from './containers.service';
 import { registerOpsReports } from './reports';
 import { registerCalendarSource } from '../../core/calendar/sources';
+import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
+import { OpsJob } from './model';
 import { registerTaskSourceResolver, registerWorkSource } from '../../core/tasks/service';
 import { canReadVisit, migrateLegacyVisits, runVisitLateAlerts, runVisitReminders, visitCalendarItems, visitLabel, visitWorkItems } from './visits.service';
 
@@ -18,11 +20,18 @@ export function registerOpsModule(): void {
   // O1 [OPS §2.1, §5; DECISIONS §28 Q10]: files on Operations' own file of a request; the late-to-schedule notice.
   registerRecordAccess('ops_job', (req, id) => canReadJob(req, id));
   registerRecordResolver('ops_job', jobLabel);
+  // The search by number [DECISIONS §45 Q15–Q19; INSIGHTS_PLAN §4.2]: Operations' file carries its source's number and
+  // opens on the source's key (`/ops/requests/:type/:id`); a visit has its own number.
+  registerNumberLookup('ops_job', 'ops', async (n) => {
+    const jobs = await OpsJob.find({ number: n }).select('number serviceAr beneficiary sourceType sourceId').lean();
+    return jobs.map((j) => ({ id: String(j._id), linkId: String(j.sourceId), sub: j.sourceType, label: `${j.number} — ${j.serviceAr ?? ''} — ${j.beneficiary?.name ?? ''}` }));
+  });
   registerJob('ops.jobs.late', (now) => runJobLateAlerts(now), 'frequent');
   // O2 [OPS §2.4, §3; DECISIONS §28 Q1, Q10, plan §11 item 5]: visits — files, labels, the calendar, «مهامي», reminders,
   // late visits (only when the grace is set) and the takeover of the appointments the thin stages had set.
   registerRecordAccess('ops_visit', (req, id) => canReadVisit(req, id));
   registerRecordResolver('ops_visit', visitLabel);
+  registerNumberLookup('ops_visit', 'ops', singleHit(visitLabel));
   registerTaskSourceResolver('ops_visit', visitLabel);
   registerCalendarSource('ops_visits', (req, from, to) => visitCalendarItems(req, from, to));
   registerWorkSource('ops_visits', (req) => visitWorkItems(req));

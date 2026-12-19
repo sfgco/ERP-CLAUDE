@@ -2,6 +2,7 @@ export { BD_ROLES, BD_EXECUTIVE_GRANTS } from './roles';
 export { bdRouter } from './routes';
 import { registerRecordAccess, registerRecordLock } from '../../core/access/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
+import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { registerJob } from '../../core/jobs/registry';
 import { registerKpiDefinitions } from '../../core/kpi/registry';
@@ -27,6 +28,8 @@ export function registerBdModule(): void {
   // b3 [BD §4; Q14, Q17; ports P6, P7]: a development project is a task source and a Finance «المشروع أو العقد»; its files
   // open for BD, the executive, its responsible, the concerned department's manager and Finance; none is deleted.
   registerRecordResolver('bd_project', resolveProject);
+  // The search by number [DECISIONS §45 Q15–Q19]: the project and each register's records.
+  registerNumberLookup('bd_project', 'business_development', singleHit(resolveProject));
   registerRecordAccess('bd_project', (req, id) => canReadProject(req, id));
   registerRecordLock('bd_project', async () => true);
   // b3: BD's projects on «لوحة الأداء».
@@ -48,7 +51,9 @@ export function registerBdModule(): void {
   });
   // b4 [BD §1.4, §1.7; Q20–Q25]: plans, development opportunities, risks and recommendations — task sources, links, files.
   for (const kind of [...Object.values(B4_KINDS), GROWTH, DOCUMENT]) {
-    registerRecordResolver(kind.sourceType, resolverOf(kind, (d) => String(d.title ?? d.text ?? '').slice(0, 120)));
+    const resolveKind = resolverOf(kind, (d) => String(d.title ?? d.text ?? '').slice(0, 120));
+    registerRecordResolver(kind.sourceType, resolveKind);
+    registerNumberLookup(kind.sourceType, 'business_development', singleHit(resolveKind));
     registerRecordAccess(kind.sourceType, (req, id) => canReadRecord(kind, req, id));
     registerRecordLock(kind.sourceType, async () => true);
   }

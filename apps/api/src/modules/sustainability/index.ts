@@ -1,6 +1,7 @@
 import { registerRecordAccess } from '../../core/access/registry';
 import { registerCalendarSource } from '../../core/calendar/sources';
 import { registerRecordResolver } from '../../core/records/resolvers';
+import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
 import { registerTaskSourceResolver } from '../../core/tasks/service';
 import { SUS_KPIS } from '@eayni/shared';
 import { registerKpiDefinitions } from '../../core/kpi/registry';
@@ -41,8 +42,11 @@ export function registerSustainabilityModule(): void {
     return e ? { id: String(e._id), label: (await entityNames([e._id])).get(String(e._id)) ?? '' } : null;
   };
   registerRecordResolver('sustainability_initiative', initiative);
+  // The search by number [DECISIONS §45 Q15–Q19].
+  registerNumberLookup('sustainability_initiative', 'sustainability', singleHit(initiative));
   registerTaskSourceResolver('sustainability_initiative', initiative);
   registerRecordResolver('sustainability_destruction', destruction);
+  registerNumberLookup('sustainability_destruction', 'sustainability', singleHit(destruction));
   registerTaskSourceResolver('sustainability_destruction', destruction);
   registerRecordResolver('sustainability_entity', entity);
   registerRecordAccess('sustainability_entity', async (req) => !!(await perm(req, 'sustainability.entities', 'view')));
@@ -57,8 +61,10 @@ export function registerSustainabilityModule(): void {
   registerRecordAccess('sustainability_agreement', (req, id) => canReadAgreement(req, id));
   registerRecordAccess('sustainability_grant', (req, id) => canReadGrant(req, id));
   registerRecordResolver('sustainability_partnership', partnershipLabel);
+  registerNumberLookup('sustainability_partnership', 'sustainability', singleHit(partnershipLabel));
   registerTaskSourceResolver('sustainability_partnership', partnershipLabel);
   registerRecordResolver('sustainability_grant', grantLabel);
+  registerNumberLookup('sustainability_grant', 'sustainability', singleHit(grantLabel));
   registerTaskSourceResolver('sustainability_grant', grantLabel);
   registerJob('sustainability.partnerships.reviews', (now) => runPartnershipReviewJob(now), 'daily');
   registerJob('sustainability.agreements.expiry', (now) => runAgreementExpiryJob(now), 'daily');
@@ -72,6 +78,7 @@ export function registerSustainabilityModule(): void {
   registerRecordAccess('sustainability_volunteering', (req, id) => canReadVolunteering(req, id));
   registerRecordAccess('sustainability_plan', (req) => canReadPlanFile(req));
   registerRecordResolver('sustainability_volunteering', volunteeringLabel);
+  registerNumberLookup('sustainability_volunteering', 'sustainability', singleHit(volunteeringLabel));
   registerKpiProvider('sus.awareness_beneficiaries', async (period) => {
     const a = await awarenessBeneficiaries(period);
     const parts = [a.typed !== null ? `مُدخل: ${a.typed}${a.source ? ` (${a.source})` : ''}` : '', a.fromVolunteering ? `من الفرص التطوعية: ${a.fromVolunteering}` : ''].filter(Boolean);

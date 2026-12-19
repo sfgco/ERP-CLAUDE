@@ -2,6 +2,7 @@ import type { RoleAssignment } from '@eayni/shared';
 import { registerJob } from '../../core/jobs/registry';
 import { registerRecordAccess } from '../../core/access/registry';
 import { effectivePermission } from '../../core/rbac/service';
+import { registerNumberLookup } from '../../core/records/numberSearch';
 import { News } from './model';
 import { visibilityFilter } from './service';
 import { runNewsWindows } from './jobs';
@@ -25,6 +26,11 @@ export function registerNewsModule(): void {
       deletedAt: null,
       ...(await visibilityFilter(req.auth.user, { resource: 'news', action: 'view', ...eff })),
     }));
+  });
+  // The search by number [DECISIONS §45 Q15–Q19]: an item's audience and drafts rules decide who finds it.
+  registerNumberLookup('news', 'portal', async (n) => {
+    const item = await News.findOne({ number: n, deletedAt: null }).select('number title').lean();
+    return item ? [{ id: String(item._id), label: `${item.number} — ${item.title}` }] : [];
   });
   registerJob('news.windows', (now) => runNewsWindows(now), 'frequent');
 }

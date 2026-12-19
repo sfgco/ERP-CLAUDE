@@ -24,6 +24,7 @@ import { documentsRouter } from './core/documents/routes';
 import { draftsRouter } from './core/drafts/routes';
 import { commentsRouter } from './core/comments/routes';
 import { discussionsRouter } from './core/discussions/routes';
+import { recordsRouter } from './core/records/routes';
 import { openApiRouter } from './core/openapi/routes';
 import { exportRouter } from './core/export/routes';
 import { registerModules } from './bootstrap';
@@ -102,6 +103,8 @@ export function createApp(): Express {
   v1.use('/drafts', draftsRouter);
   v1.use('/comments', commentsRouter);
   v1.use('/discussions', discussionsRouter);
+  // The search by document number in the top bar [DECISIONS §45 Q15–Q19].
+  v1.use('/records', recordsRouter);
   // The API document of this app [SAL §18 (20)]; built from the mounted routes on first request.
   v1.use(openApiRouter(app));
   v1.use('/export', exportRouter);

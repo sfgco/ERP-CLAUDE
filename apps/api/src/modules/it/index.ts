@@ -6,6 +6,7 @@ import { registerKpiDefinitions } from '../../core/kpi/registry';
 import { subscribe } from '../../core/outbox/service';
 import { registerRecordAccess } from '../../core/access/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
+import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
 import { ensureSubscriptionNumbers, notifyReceivedDevices, runItAssetAlerts } from './assets.service';
 import { resolveContract, runItContractAlerts } from './infra.service';
 import { resolveProject } from './projects.service';
@@ -36,8 +37,11 @@ export function registerItModule(): void {
   registerRecordAccess('it_project', financeOrIt);
   // «المشروع أو العقد» of a Finance request [FIN §11 «التقنية»; plan §3.12]: IT contracts and subscriptions by number.
   registerRecordResolver('it_contract', resolveContract);
+  // The search by number [DECISIONS §45 Q15–Q19].
+  registerNumberLookup('it_contract', 'it', singleHit(resolveContract));
   // One registry serves Finance's «المشروع أو العقد» and the tasks store's source (registerTaskSourceResolver is the same).
   registerRecordResolver('it_project', resolveProject);
+  registerNumberLookup('it_project', 'it', singleHit(resolveProject));
   registerRecordResolver('it_subscription', async (idOrNumber) => {
     await ensureSubscriptionNumbers();
     const key = idOrNumber.trim();

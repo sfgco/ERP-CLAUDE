@@ -10,6 +10,7 @@ import { scopeFilter } from '../rbac/scope';
 import { effectivePermission } from '../rbac/service';
 import { registerRecordAccess } from '../access/registry';
 import { registerRecordResolver, resolveRecord } from '../records/resolvers';
+import { registerNumberLookup, singleHit } from '../records/numberSearch';
 import { registerCalendarSource } from '../calendar/sources';
 import { claimAttachments } from '../files/service';
 import { withTransaction } from '../../db';
@@ -474,7 +475,7 @@ let registered = false;
 export function registerTaskAccess(): void {
   if (registered) return;
   registered = true;
-  registerRecordResolver('task', async (idOrNumber) => {
+  const resolveTask = async (idOrNumber: string) => {
     const t = await Task.findOne({
       deletedAt: null,
       $or: [...(/^[0-9a-f]{24}$/i.test(idOrNumber) ? [{ _id: idOrNumber }] : []), { number: idOrNumber }],
@@ -482,7 +483,10 @@ export function registerTaskAccess(): void {
       .select('number title')
       .lean();
     return t ? { id: String(t._id), label: `${t.number} — ${t.title}` } : null;
-  });
+  };
+  registerRecordResolver('task', resolveTask);
+  // The search by number [DECISIONS §45 Q15–Q19]: one tasks store, behind the task's own visibility.
+  registerNumberLookup('task', 'tasks', singleHit(resolveTask));
   registerCalendarSource('tasks', async (req, from, to) => {
     const tasks = await Task.find({
       assigneeId: req.auth.user._id,

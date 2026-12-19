@@ -2,6 +2,8 @@ export { LEGAL_ROLES } from './roles';
 export { legalRouter } from './routes';
 import { registerRecordAccess, registerRecordLock, registerSensitiveOwnerType } from '../../core/access/registry';
 import { registerJob } from '../../core/jobs/registry';
+import { registerNumberLookup } from '../../core/records/numberSearch';
+import { LegalRequest } from './model';
 import { registerLegalReports, runLegalNoReplyAlerts } from './reports';
 import { canReadRequestFiles } from './access';
 import { canReadInboundFiles } from './inbound';
@@ -18,6 +20,12 @@ export function registerLegalModule(): void {
   registerRecordAccess('legal_request', (req, id) => canReadRequestFiles(req, id));
   registerSensitiveOwnerType('legal_request');
   registerRecordLock('legal_request', async () => true);
+  // The search by number [DECISIONS §45 Q15–Q19; INSIGHTS_PLAN §5 C3]: `LEG-` opens for the request's circle only —
+  // never for the executive or the system admin (DECISIONS §33 d, §38.2) — through the same check as its files.
+  registerNumberLookup('legal_request', 'legal', async (n) => {
+    const d = await LegalRequest.findOne({ number: n }).select('number title').lean();
+    return d ? [{ id: String(d._id), label: `${d.number} — ${d.title}` }] : [];
+  });
   // l2 [answer c]: the files of a mail that reached the port — Legal, and the request's circle once it is attached.
   registerRecordAccess('legal_inbound', (req, id) => canReadInboundFiles(req, id));
   registerSensitiveOwnerType('legal_inbound');

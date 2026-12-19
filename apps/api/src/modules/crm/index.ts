@@ -1,6 +1,7 @@
 import { registerRecordAccess } from '../../core/access/registry';
 import { registerJob } from '../../core/jobs/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
+import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
 import { registerTagRenamer } from '../../core/tags/service';
 import { registerTaskSourceResolver } from '../../core/tasks/service';
 import { Customer, Lead } from './model';
@@ -27,8 +28,10 @@ export function registerCrmModule(): void {
     return c ? { id: String(c._id), label: `${c.number} — ${c.nameAr}` } : null;
   };
   registerRecordResolver('customer', resolveCustomer);
+  // The search by number [DECISIONS §45 Q15–Q19].
+  registerNumberLookup('customer', 'sales', singleHit(resolveCustomer));
   registerTaskSourceResolver('customer', resolveCustomer);
-  registerRecordResolver('lead', async (idOrNumber) => {
+  const resolveLead = async (idOrNumber: string) => {
     const l = await Lead.findOne({
       deletedAt: null,
       $or: [
@@ -39,7 +42,9 @@ export function registerCrmModule(): void {
       .select('number customerName')
       .lean();
     return l ? { id: String(l._id), label: `${l.number} — ${l.customerName}` } : null;
-  });
+  };
+  registerRecordResolver('lead', resolveLead);
+  registerNumberLookup('lead', 'sales', singleHit(resolveLead));
   registerTagRenamer(async (scope, from, to) => {
     if (scope !== 'sales') return;
     if (to)

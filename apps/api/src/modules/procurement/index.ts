@@ -1,5 +1,8 @@
 import { registerRecordAccess } from '../../core/access/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
+import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
+import { prcReach } from './access';
+import { PrcCase } from './model';
 import { registerJob } from '../../core/jobs/registry';
 import { registerKpiDefinitions } from '../../core/kpi/registry';
 import { PRC_KPIS } from '@eayni/shared';
@@ -19,6 +22,15 @@ export function registerProcurementModule(): void {
   // P1 [PRC §2]: files on a purchase request follow the request's reach; its number resolves for links.
   registerRecordAccess('prc_request', (req, id) => canAccessPrcRequest(req, id));
   registerRecordResolver('prc_request', prcRequestLabel);
+  // The search by number [DECISIONS §45 Q15–Q19; INSIGHTS_PLAN §4.2]: the purchase request itself, and Procurement's
+  // file over a Sales request or a Marketing ticket (opened on the source's key). Procurement's own request is found as
+  // itself, not twice.
+  registerNumberLookup('prc_request', 'procurement', singleHit(prcRequestLabel));
+  registerRecordAccess('prc_case', async (req) => (await prcReach(req)).reader);
+  registerNumberLookup('prc_case', 'procurement', async (n) => {
+    const cases = await PrcCase.find({ number: n, sourceType: { $ne: 'prc_request' } }).select('number title sourceType sourceId').lean();
+    return cases.map((c) => ({ id: String(c._id), linkId: String(c.sourceId), sub: c.sourceType, label: `${c.number} — ${c.title ?? ''}` }));
+  });
   // P2 [DECISIONS §31 Q8]: the files of «طلب إضافة مورد» (CR, VAT certificate) open for Procurement and Finance.
   registerRecordAccess(SUPPLIER_REQUEST_OWNER, (req) => canAccessSupplierRequest(req));
   // P3 [PRC §5; plan §7.8, §7.12; Q17]: «متأخر» once per order; due-soon and quote-expiry only once their settings have values.

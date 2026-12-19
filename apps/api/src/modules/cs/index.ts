@@ -1,6 +1,7 @@
 import { registerRecordAccess } from '../../core/access/registry';
 import { registerJob } from '../../core/jobs/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
+import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
 import { registerTaskSourceResolver } from '../../core/tasks/service';
 import { canReadConversation, conversationLabel, runOverdueJob, setConversationLinks } from './conversations.service';
 import { leadOfConversation } from './leads.service';
@@ -27,6 +28,8 @@ export function registerCsModule(): void {
   registerRecordAccess('cs_conversation', (req, id) => canReadConversation(req, id));
   // «إنشاء طلب متابعة من المكالمة» [CS §6.9]: a task links to its conversation.
   registerRecordResolver('cs_conversation', conversationLabel);
+  // The search by number [DECISIONS §45 Q15–Q19]: behind the CS §6.6 share policy (`canReadConversation`).
+  registerNumberLookup('cs_conversation', 'cs', singleHit(conversationLabel));
   registerTaskSourceResolver('cs_conversation', conversationLabel);
   // «الطلبات التي تجاوزت المدة المستهدفة» [CS §6.10]: marked and told once, only when the owner has set the target.
   registerJob('cs.conversations.overdue', (now) => runOverdueJob(now), 'frequent');
@@ -35,6 +38,7 @@ export function registerCsModule(): void {
   setConversationLinks(async (c) => ({ transfers: await transfersOfConversation(c._id), lead: await leadOfConversation(c.leadId) }));
   registerRecordAccess('cs_transfer', (req, id) => canReadTransfer(req, id));
   registerRecordResolver('cs_transfer', transferLabel);
+  registerNumberLookup('cs_transfer', 'cs', singleHit(transferLabel));
   registerTaskSourceResolver('cs_transfer', transferLabel);
   registerJob('cs.transfers.overdue', (now) => runTransferOverdueJob(now), 'frequent');
   // C4 [CS §6.2, §6.10–§6.12]: the daily inactivity scan, the ten KPIs in the core registry, the nine reports.
