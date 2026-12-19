@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { OPS_VISIT_STATES, OPS_VISIT_STATE_AR, OPS_VISIT_TYPES, OPS_VISIT_TYPE_AR } from '@eayni/shared';
+import { OPS_SOURCE_DEPARTMENT, OPS_VISIT_STATES, OPS_VISIT_STATE_AR, OPS_VISIT_TYPES, OPS_VISIT_TYPE_AR, type OpsSourceType } from '@eayni/shared';
 import { get, patch, post, type Paged } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { isoToLocalInput, localInputToIso, riyadhToday } from '@/lib/dates';
@@ -13,6 +13,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { jobPath, kg, mapsLink, query, useOpsMeta, type Tone } from './_data';
 import { FilesInput, LogList, Row, Stat, WeightLines, toLines, type Picked } from './_ui';
 import { VisitResources } from './VisitResources';
+import { DiscussionPanel } from '../discussions/DiscussionsPage';
 
 /**
  * «صفحة الزيارات والمهام الميدانية» [OPS §2.4, §8.6] and the field employee's phone screen (DECISIONS §28 Q6, Q7, Q17).
@@ -382,6 +383,8 @@ export function VisitPage() {
             {v.proofAttachmentId && <Photos title={t('ops.visits.proof')} ids={[v.proofAttachmentId]} />}
           </Card>
           <VisitResources v={v} />
+          {/* OR2 [DECISIONS §44 Q6]: the matters of this visit, with the referring department by default. */}
+          <DiscussionPanel recordType="ops_visit" recordId={v._id} defaultDepartmentCode={OPS_SOURCE_DEPARTMENT[v.sourceType as OpsSourceType]} />
           <Card title={t('ops.visits.weightsTitle')}>
             <Stat label={t('ops.weights.total')} value={kg(v.totalKg)} />
             <ul className="mt-2 divide-y divide-slate-100 text-sm">
