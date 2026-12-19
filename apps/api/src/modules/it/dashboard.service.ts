@@ -10,6 +10,8 @@ import {
   itAssetListQuerySchema,
   itSupportListQuerySchema,
   type ItKpiCode,
+  type KpiComparison,
+  type KpiDayRange,
   type SetItTargetInput,
   type SettingKey,
 } from '@eayni/shared';
@@ -17,6 +19,7 @@ import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { badRequest, forbidden } from '../../core/http/errors';
 import { recordAudit } from '../../core/audit/service';
 import { kpiStatus, periodBounds, periodDays, riyadhPeriod } from '../../core/kpi/service';
+import { compareKpi, dayRangeBounds, freshness, previousWindow } from '../../core/kpi/compare';
 import { getSetting } from '../../core/settings/service';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { Task } from '../../core/tasks/model';
@@ -49,6 +52,11 @@ const pct = (num: number, den: number): Num => (den ? Math.round((num * 1000) / 
 const inRange = (d: Date | string | null | undefined, from: Date, to: Date) => !!d && new Date(d) >= from && new Date(d) <= to;
 const addDays = (day: string, n: number) => new Date(new Date(`${day}T00:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10);
 const card = (value: number | null, link: string, extra: Record<string, unknown> = {}) => ({ value, link, ...extra });
+/** A figure that counts what stands «الآن»: no past value, no arrow — «لقطة حالية» (DECISIONS §45 Q2 (a)). */
+const nowCard = (value: number | null, link: string, extra: Record<string, unknown> = {}) => card(value, link, { ...extra, snapshot: true });
+/** The KPIs that count the open projects as they stand now (plan §7.2): «لقطة حالية» on the dashboard and the KPI page. */
+const NOW_KPIS: readonly ItKpiCode[] = ['it.p1_off_schedule', 'it.p2_late_tasks', 'it.p3_missing_requirements'];
+const kpiDef = (code: ItKpiCode) => IT_KPIS.find((k) => k.code === code)!;
 const support = (req: AuthedRequest, q: Record<string, unknown>) => listSupport(req, itSupportListQuerySchema.parse({ ...q, limit: 1 }));
 const assets = (req: AuthedRequest, q: Record<string, unknown>) => listAssets(req, itAssetListQuerySchema.parse({ ...q, limit: 1 }));
 const qs = (q: Record<string, string>) => `?${new URLSearchParams(q)}`;
@@ -66,9 +74,13 @@ type KpiActual = { actual: Num; basis: number; note: string; drill?: string; par
 
 /** Plan §7.2 — the sixteen measures for one Riyadh month (the current month runs to now). */
 export async function kpiActuals(period: string): Promise<Record<ItKpiCode, KpiActual>> {
-  const { from, to: end } = periodBounds(period);
-  const to = new Date(Math.min(end.getTime(), Date.now()));
-  const days = periodDays(period);
+  return kpiActualsBetween(periodDays(period));
+}
+
+/** The sixteen measures over any run of Riyadh days — a month, or the window it is compared with [DECISIONS §45 Q1]. */
+export async function kpiActualsBetween(days: KpiDayRange, now = new Date()): Promise<Record<ItKpiCode, KpiActual>> {
+  const { from, to: end } = dayRangeBounds(days);
+  const to = new Date(Math.min(end.getTime(), now.getTime()));
   const { rows: all, targets } = await supportRows();
   // The support KPIs read the employees' tickets to IT (plan §7.2 «tickets to IT»).
   const tickets = all.filter((r) => r.sourceType === 'ticket');
@@ -249,7 +261,13 @@ async function currentTarget(kpiCode: string, period: string): Promise<Num> {
 export async function kpiCards(req: AuthedRequest, period = riyadhPeriod()) {
   const r = secReach(req);
   if (!r.reader) throw forbidden('مؤشرات التقنية لقسم التقنية والإدارة التنفيذية');
-  const actuals = await kpiActuals(period);
+  const now = new Date();
+  const days = periodDays(period);
+  // The previous period [DECISIONS §45 Q1]: the month cut at today against the same days of the month before, read with
+  // the same function; the open-project KPIs count now and are «لقطة حالية» (Q2 (a)).
+  const cmp = previousWindow(days.from, days.to, now);
+  const [actuals, previous] = await Promise.all([kpiActuals(period), cmp ? kpiActualsBetween(cmp.previous, now) : null]);
+  const current = cmp && cmp.current.to !== days.to ? await kpiActualsBetween(cmp.current, now) : actuals;
   // P1 and K7's part read the project cards (the same figures as the projects list).
   const projects = await listProjects(req, {});
   actuals['it.p1_off_schedule'].actual = projects.counts.offSchedule;
@@ -257,15 +275,38 @@ export async function kpiCards(req: AuthedRequest, period = riyadhPeriod()) {
   actuals['it.k7_project_completion'].parts = [{ labelAr: 'متوسط نسبة إنجاز المشاريع المفتوحة', actual: avg(open.map((p) => p.progress.value as number)), unit: 'percent' }];
   return {
     period,
+    ...freshness(cmp, now),
     canSetTargets: r.manager,
     items: await Promise.all(
       IT_KPIS.map(async (k) => {
         const a = actuals[k.code];
         const target = await currentTarget(k.code, period);
-        return { ...k, ...a, target, status: kpiStatus(a.actual, target, k.direction) };
+        const mark = NOW_KPIS.includes(k.code)
+          ? { snapshot: true as const }
+          : { compare: previous ? compareKpi(current[k.code].actual, previous[k.code].actual, { direction: k.direction, unit: k.unit }) : null };
+        return { ...k, ...a, target, status: kpiStatus(a.actual, target, k.direction), ...mark };
       }),
     ),
   };
+}
+
+/**
+ * The figures of the dashboard that happened in a run of days [IT §7.5] — what a card compares with its previous window
+ * [DECISIONS §45 Q1]: the KPIs behind «متوسط مدة المعالجة», «متوسط التقييم» and «جاهزية الأنظمة», the maintenance and
+ * the releases recorded, the outages that started (the rule of «أعطال هذا الشهر») and what Finance approved on IT's
+ * contracts (read from Finance's function — golden rule 5). Counted the way the cards are.
+ */
+async function itPeriodFigures(range: KpiDayRange, now: Date) {
+  const { from, to } = dayRangeBounds(range);
+  const itContracts = await ItContract.find({}).select('_id').lean();
+  const [k, maintenance, releases, outages, spend] = await Promise.all([
+    kpiActualsBetween(range, now),
+    ItMaintenance.countDocuments({ day: { $gte: range.from, $lte: range.to } }),
+    ItSystemRelease.countDocuments({ day: { $gte: range.from, $lte: range.to } }),
+    ItOutage.countDocuments({ startedAt: { $gte: from, $lt: to } }),
+    Promise.all(itContracts.map((c) => spentFacts({ projectRef: { type: 'it_contract', id: String(c._id) }, from: range.from, to: range.to }))).then((xs) => xs.reduce((n, s) => n + (s?.approvedHalalas ?? 0), 0)),
+  ]);
+  return { k, maintenance, releases, outages, spend };
 }
 
 /** Targets are the IT manager's (plan §5.2); checked before the body is read. */
@@ -304,19 +345,19 @@ async function securityPanel(req: AuthedRequest) {
   return {
     accountFacts: facts
       ? {
-          failedSignIns: card(facts.failedSignIns, '/it/security?tab=facts'),
-          lockedAccounts: card(facts.lockedAccounts, '/it/security?tab=facts'),
-          withoutSecondFactor: card(facts.withoutSecondFactor, '/it/security?tab=facts'),
-          endedServiceActive: card(facts.endedServiceActive, '/it/security?tab=facts'),
+          failedSignIns: nowCard(facts.failedSignIns, '/it/security?tab=facts'),
+          lockedAccounts: nowCard(facts.lockedAccounts, '/it/security?tab=facts'),
+          withoutSecondFactor: nowCard(facts.withoutSecondFactor, '/it/security?tab=facts'),
+          endedServiceActive: nowCard(facts.endedServiceActive, '/it/security?tab=facts'),
           // The same figure as «حقائق الحسابات» for the executive (point 3): one count, read in one place.
-          failedEvents: card(facts.failedEvents, '/it/security?tab=facts'),
+          failedEvents: nowCard(facts.failedEvents, '/it/security?tab=facts'),
         }
       : null,
-    openVulnerabilities: card(items.counts.vulnerabilities, '/it/security?kind=vulnerability&open=true'),
-    bySeverity: Object.fromEntries(IT_SEC_SEVERITIES.map((s) => [s, card(items.counts.bySeverity[s] ?? 0, `/it/security${qs({ severity: s, open: 'true' })}`)])),
-    incidents: card(items.counts.incidents, '/it/security?kind=incident&open=true'),
+    openVulnerabilities: nowCard(items.counts.vulnerabilities, '/it/security?kind=vulnerability&open=true'),
+    bySeverity: Object.fromEntries(IT_SEC_SEVERITIES.map((s) => [s, nowCard(items.counts.bySeverity[s] ?? 0, `/it/security${qs({ severity: s, open: 'true' })}`)])),
+    incidents: nowCard(items.counts.incidents, '/it/security?kind=incident&open=true'),
     backups: backups.map((b) => ({ systemId: b.systemId, nameAr: b.nameAr, lastDay: b.lastDay, lastSuccess: b.lastSuccess, missed: b.missed })),
-    missedBackups: card(backups.filter((b) => b.missed).length, '/it/security?tab=backups'),
+    missedBackups: nowCard(backups.filter((b) => b.missed).length, '/it/security?tab=backups'),
     lastAccessReview: lastReview?.day ?? null,
   };
 }
@@ -324,8 +365,9 @@ async function securityPanel(req: AuthedRequest) {
 export async function dashboard(req: AuthedRequest) {
   const r = requireDashboard(req);
   // The system admin reads the security panel only (plan §7.1).
-  if (!r.reader) return { scope: 'admin' as const, security: await securityPanel(req) };
-  const period = riyadhPeriod();
+  if (!r.reader) return { scope: 'admin' as const, security: await securityPanel(req), ...freshness(null) };
+  const now = new Date();
+  const period = riyadhPeriod(now);
   const { from, to } = periodBounds(period);
   const days = periodDays(period);
   const [open, late, unassigned, allSupport, needsMaint, held, free, warrantySoon, warrantyExpired, received, outages, projects, systems, contracts, infra, security] = await Promise.all([
@@ -346,16 +388,24 @@ export async function dashboard(req: AuthedRequest) {
     infrastructure(req),
     securityPanel(req),
   ]);
-  const byStatus = await Promise.all(IT_STATUSES.map(async (s) => [s, card((await support(req, { status: s })).total, `/it/support?status=${s}`)] as const));
-  const byPriority = await Promise.all(IT_PRIORITIES.map(async (p) => [p, card((await support(req, { priority: p, open: 'true' })).total, `/it/support${qs({ priority: p, open: 'true' })}`, { labelAr: IT_PRIORITY_AR[p] })] as const));
+  const byStatus = await Promise.all(IT_STATUSES.map(async (s) => [s, nowCard((await support(req, { status: s })).total, `/it/support?status=${s}`)] as const));
+  const byPriority = await Promise.all(IT_PRIORITIES.map(async (p) => [p, nowCard((await support(req, { priority: p, open: 'true' })).total, `/it/support${qs({ priority: p, open: 'true' })}`, { labelAr: IT_PRIORITY_AR[p] })] as const));
   const types = [...new Map(allSupport.rows.filter((x) => x.typeCode).map((x) => [x.typeCode, x.typeAr])).entries()];
-  const byType = await Promise.all(types.map(async ([code, labelAr]) => [code, card((await support(req, { type: code })).total, `/it/support?type=${encodeURIComponent(code)}`, { labelAr })] as const));
+  const byType = await Promise.all(types.map(async ([code, labelAr]) => [code, nowCard((await support(req, { type: code })).total, `/it/support?type=${encodeURIComponent(code)}`, { labelAr })] as const));
   const k = await kpiActuals(period);
   k['it.p1_off_schedule'].actual = projects.counts.offSchedule;
-  const assetStatus = await Promise.all(IT_ASSET_STATUSES.map(async (s) => [s, card((await assets(req, { status: s })).total, `/it/assets?status=${s}`)] as const));
+  // The previous period [DECISIONS §45 Q1]: this month cut at today against the same days of the month before. The
+  // directions are IT_KPIS' (Q20); the counts of maintenance, releases and outages and Finance's amount declare none.
+  const cmp = previousWindow(days.from, days.to, now);
+  const [cur, prev] = cmp ? await Promise.all([itPeriodFigures(cmp.current, now), itPeriodFigures(cmp.previous, now)]) : [null, null];
+  const versus = (pick: (f: Awaited<ReturnType<typeof itPeriodFigures>>) => number | null, opts: { direction?: 'higher' | 'lower'; unit?: string } = {}): { compare: KpiComparison | null } => ({
+    compare: cur && prev ? compareKpi(pick(cur), pick(prev), opts) : null,
+  });
+  const kpiVersus = (code: ItKpiCode, pick = (f: Awaited<ReturnType<typeof itPeriodFigures>>) => f.k[code].actual, unit: string = kpiDef(code).unit) => versus(pick, { direction: kpiDef(code).direction, unit });
+  const assetStatus = await Promise.all(IT_ASSET_STATUSES.map(async (s) => [s, nowCard((await assets(req, { status: s })).total, `/it/assets?status=${s}`)] as const));
   const typeCodes = [...new Set((await ItAsset.find({ retiredAt: null }).select('typeCode').lean()).map((a) => a.typeCode))];
   const typeLabels = new Map((((await getSetting('it.assetTypes' as SettingKey)) ?? []) as { code: string; labelAr: string }[]).map((x) => [x.code, x.labelAr]));
-  const assetType = await Promise.all(typeCodes.map(async (t) => [t, card((await assets(req, { typeCode: t })).total, `/it/assets?typeCode=${encodeURIComponent(t)}`, { labelAr: typeLabels.get(t) ?? t })] as const));
+  const assetType = await Promise.all(typeCodes.map(async (t) => [t, nowCard((await assets(req, { typeCode: t })).total, `/it/assets?typeCode=${encodeURIComponent(t)}`, { labelAr: typeLabels.get(t) ?? t })] as const));
   const maintenanceThisMonth = await ItMaintenance.countDocuments({ day: { $gte: days.from, $lte: days.to } });
   const releases = await ItSystemRelease.countDocuments({ day: { $gte: days.from, $lte: days.to } });
   const warrantyDays = await getSetting('it.assets.warrantyAlertDays' as SettingKey);
@@ -368,59 +418,61 @@ export async function dashboard(req: AuthedRequest) {
     scope: 'it' as const,
     period,
     summary: {
-      openRequests: card(open.total, '/it/support?open=true'),
+      openRequests: nowCard(open.total, '/it/support?open=true'),
       // «متأخر» only with the owner's target times (Q3).
-      lateRequests: card(late.total, '/it/support?late=true', { targetsSet: late.targetsSet }),
-      openOutages: card(outages.counts.ongoing, '/it/outages?state=ongoing'),
-      projectsInProgress: card(projects.counts.in_progress, '/it/projects?state=in_progress'),
-      devicesNeedingMaintenance: card(needsMaint.total, '/it/assets?status=needs_maintenance'),
-      openSecurityItems: card(security.openVulnerabilities.value! + security.incidents.value!, '/it/security?open=true'),
+      lateRequests: nowCard(late.total, '/it/support?late=true', { targetsSet: late.targetsSet }),
+      openOutages: nowCard(outages.counts.ongoing, '/it/outages?state=ongoing'),
+      projectsInProgress: nowCard(projects.counts.in_progress, '/it/projects?state=in_progress'),
+      devicesNeedingMaintenance: nowCard(needsMaint.total, '/it/assets?status=needs_maintenance'),
+      openSecurityItems: nowCard(security.openVulnerabilities.value! + security.incidents.value!, '/it/security?open=true'),
     },
     support: {
       byStatus: Object.fromEntries(byStatus),
       byType: Object.fromEntries(byType),
       byPriority: Object.fromEntries(byPriority),
-      unassigned: card(unassigned.total, '/it/support?unassigned=true'),
-      averageHours: card(k['it.k1_resolution_hours'].actual, '/it/reports'),
-      averageRating: card(k['it.k10_satisfaction'].parts?.[0]?.actual ?? null, '/it/reports'),
-      maintenanceThisMonth: card(maintenanceThisMonth, '/it/assets'),
+      unassigned: nowCard(unassigned.total, '/it/support?unassigned=true'),
+      averageHours: card(k['it.k1_resolution_hours'].actual, '/it/reports', kpiVersus('it.k1_resolution_hours')),
+      // The average rating is a part of «رضا الموظفين» and takes that KPI's direction.
+      averageRating: card(k['it.k10_satisfaction'].parts?.[0]?.actual ?? null, '/it/reports', kpiVersus('it.k10_satisfaction', (f) => f.k['it.k10_satisfaction'].parts?.[0]?.actual ?? null, 'rating')),
+      maintenanceThisMonth: card(maintenanceThisMonth, '/it/assets', versus((f) => f.maintenance)),
     },
     assets: {
       byStatus: Object.fromEntries(assetStatus),
       byType: Object.fromEntries(assetType),
-      held: card(held.total, '/it/assets?holder=held'),
-      inStock: card(free.total, '/it/assets?holder=free'),
+      held: nowCard(held.total, '/it/assets?holder=held'),
+      inStock: nowCard(free.total, '/it/assets?holder=free'),
       // «ينتهي الضمان قريباً» needs the owner's days (Q16).
-      warrantySoon: card(warrantyDays ? warrantySoon.total : null, '/it/assets?warranty=soon'),
-      warrantyExpired: card(warrantyExpired.total, '/it/assets?warranty=expired'),
-      waitingRegistration: card(received.items.reduce((n, i) => n + i.remaining, 0), '/it/assets/received'),
+      warrantySoon: nowCard(warrantyDays ? warrantySoon.total : null, '/it/assets?warranty=soon'),
+      warrantyExpired: nowCard(warrantyExpired.total, '/it/assets?warranty=expired'),
+      waitingRegistration: nowCard(received.items.reduce((n, i) => n + i.remaining, 0), '/it/assets/received'),
     },
     systems: {
-      byState: { up: card(systems.counts.total - systems.counts.down, '/it/systems?state=up'), down: card(systems.counts.down, '/it/systems?state=down') },
-      byKind: Object.fromEntries(systemKinds.map((kc) => [kc, card(systems.items.filter((s) => s.kindCode === kc).length, `/it/systems?kindCode=${encodeURIComponent(kc)}`, { labelAr: systems.items.find((s) => s.kindCode === kc)?.kindAr ?? kc })])),
-      releasesThisMonth: card(releases, '/it/systems'),
-      availability: card(k['it.k8_availability'].actual, '/it/reports'),
+      byState: { up: nowCard(systems.counts.total - systems.counts.down, '/it/systems?state=up'), down: nowCard(systems.counts.down, '/it/systems?state=down') },
+      byKind: Object.fromEntries(systemKinds.map((kc) => [kc, nowCard(systems.items.filter((s) => s.kindCode === kc).length, `/it/systems?kindCode=${encodeURIComponent(kc)}`, { labelAr: systems.items.find((s) => s.kindCode === kc)?.kindAr ?? kc })])),
+      releasesThisMonth: card(releases, '/it/systems', versus((f) => f.releases)),
+      availability: card(k['it.k8_availability'].actual, '/it/reports', kpiVersus('it.k8_availability')),
     },
     projects: {
-      byState: Object.fromEntries(IT_PROJECT_STATES.map((s) => [s, card(projects.counts[s] ?? 0, `/it/projects?state=${s}`)])),
-      offSchedule: card(projects.counts.offSchedule, '/it/projects?offSchedule=true'),
-      lateTasks: card(k['it.p2_late_tasks'].actual, '/it/projects'),
-      missingRequirements: card(k['it.p3_missing_requirements'].actual, '/it/projects'),
-      waitingApproval: card(projects.items.reduce((n, p) => n + p.health.deliverables.waiting, 0), '/it/projects'),
+      byState: Object.fromEntries(IT_PROJECT_STATES.map((s) => [s, nowCard(projects.counts[s] ?? 0, `/it/projects?state=${s}`)])),
+      offSchedule: nowCard(projects.counts.offSchedule, '/it/projects?offSchedule=true'),
+      lateTasks: nowCard(k['it.p2_late_tasks'].actual, '/it/projects'),
+      missingRequirements: nowCard(k['it.p3_missing_requirements'].actual, '/it/projects'),
+      waitingApproval: nowCard(projects.items.reduce((n, p) => n + p.health.deliverables.waiting, 0), '/it/projects'),
     },
     networks: {
       sites: infra.cards.map((c) => ({ key: c.key, nameAr: c.nameAr, branchNameAr: c.branchNameAr, internet: c.internet.length, networkDevices: c.network.count + c.wifi.count, servers: c.servers.count, openOutages: c.outages.open.length, outagesThisMonth: c.outages.thisMonth })),
-      outagesThisMonth: card(outages.counts.thisMonth, '/it/outages'),
+      outagesThisMonth: card(outages.counts.thisMonth, '/it/outages', versus((f) => f.outages)),
       link: '/it/infrastructure',
     },
     security,
     vendors: {
-      byState: Object.fromEntries(IT_CONTRACT_STATES.map((s) => [s, card(contracts.items.filter((c) => c.state === s).length, `/it/contracts?state=${s}`)])),
-      endingSoon: card(renewalDays ? contracts.items.filter((c) => c.state === 'needs_renewal').length : null, '/it/contracts?state=needs_renewal'),
-      activeValueHalalas: card(activeContracts.reduce((n, c) => n + (c.valueHalalas ?? 0), 0), '/it/contracts', { count: activeContracts.length }),
-      financeApprovedThisMonthHalalas: card(spend, '/it/contracts'),
+      byState: Object.fromEntries(IT_CONTRACT_STATES.map((s) => [s, nowCard(contracts.items.filter((c) => c.state === s).length, `/it/contracts?state=${s}`)])),
+      endingSoon: nowCard(renewalDays ? contracts.items.filter((c) => c.state === 'needs_renewal').length : null, '/it/contracts?state=needs_renewal'),
+      activeValueHalalas: nowCard(activeContracts.reduce((n, c) => n + (c.valueHalalas ?? 0), 0), '/it/contracts', { count: activeContracts.length }),
+      financeApprovedThisMonthHalalas: card(spend, '/it/contracts', versus((f) => f.spend, { unit: 'halalas' })),
     },
-    reports: { link: '/it/reports', kpis: IT_KPIS.map((x) => ({ code: x.code, nameAr: x.nameAr, unit: x.unit, actual: k[x.code].actual })) },
+    reports: { link: '/it/reports', kpis: IT_KPIS.map((x) => ({ code: x.code, nameAr: x.nameAr, unit: x.unit, actual: k[x.code].actual, ...(NOW_KPIS.includes(x.code) ? { snapshot: true as const } : kpiVersus(x.code)) })) },
     window: { from, to },
+    ...freshness(cmp, now),
   };
 }
