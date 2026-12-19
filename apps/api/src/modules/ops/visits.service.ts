@@ -17,6 +17,7 @@ import {
   type OpsVisitType,
   type OpsVisitUpdateInput,
   type OpsVisitWeightsInput,
+  type OpsVisitsPeriodQuery,
 } from '@eayni/shared';
 import type { AuthedRequest } from '../../core/http/context';
 import { actorFrom } from '../../core/http/context';
@@ -112,7 +113,19 @@ async function firstTime(key: string | undefined, scope: string): Promise<boolea
     throw err;
   }
 }
-const lateOf = (v: Row, grace: number | null, now = new Date()) => grace !== null && OPEN.includes(v.state) && v.state !== 'postponed' && dayEnd(riyadhDay(new Date(v.scheduledStart))).getTime() + grace * 3600_000 < now.getTime();
+const lateOf = (v: Row, grace: number | null, now = new Date()) => grace != null && OPEN.includes(v.state) && v.state !== 'postponed' && dayEnd(riyadhDay(new Date(v.scheduledStart))).getTime() + grace * 3600_000 < now.getTime();
+/** The states a visit can be late in: open and not postponed — as `lateOf`. */
+const LATE_STATES = OPEN.filter((s) => s !== 'postponed');
+/**
+ * «المتأخرة فقط» as a condition of the query (OR8), the same rule as each card's «متأخرة»: a visit is late once the
+ * Riyadh day it is set for, extended by the grace, has ended. That holds exactly when it starts before the Riyadh day
+ * of the instant just before `now − grace`. Null while the grace is empty: nothing is late on an empty value (§28 Q10).
+ */
+export function lateCondition(grace: number | null | undefined, now = new Date()): Record<string, unknown> | null {
+  if (grace == null) return null;
+  const before = dayStart(riyadhDay(new Date(now.getTime() - grace * 3600_000 - 1)));
+  return { state: { $in: LATE_STATES }, scheduledStart: { $lt: before } };
+}
 
 // ------------------------------------------------------------------------------------------------
 // Cards
@@ -176,14 +189,41 @@ export function visitFilter(q: Partial<ListOpsVisitsQuery>, userId: string): Rec
   if (q.jobSourceId) f.sourceId = new Types.ObjectId(q.jobSourceId);
   return f;
 }
+/**
+ * The list's filters inside the caller's scope (golden rule 1): field staff reach their own visits and their teams',
+ * whatever the filters ask; the desk and all-scope readers reach every visit. Null when «المتأخرة فقط» is asked while
+ * the grace is empty — then nothing is late, so nothing is listed.
+ */
+async function scopedFilter(req: AuthedRequest, q: Partial<ListOpsVisitsQuery>, now: Date): Promise<Record<string, unknown> | null> {
+  const f: Record<string, unknown> = { ...visitFilter(q, String(req.auth.user._id)), ...(await scopeFilter(req)) };
+  if (q.late) {
+    const late = lateCondition((await getSetting('ops.lateGraceHours')) as number | null, now);
+    if (!late) return null;
+    // Beside the state and period the caller chose, never in their place (OR8: «المتأخرة» now in the query, so the page and its total agree).
+    f.$and = [late];
+  }
+  return f;
+}
 export async function listVisits(req: AuthedRequest, q: ListOpsVisitsQuery) {
-  const scope = await scopeFilter(req);
-  const f = { ...visitFilter(q, String(req.auth.user._id)), ...scope };
-  const rows = await OpsVisit.find(f).sort({ scheduledStart: 1 }).skip((q.page - 1) * q.limit).limit(q.limit).lean();
-  let items = await visitCards(rows);
-  // «المتأخرة» is computed (the grace setting decides); filtered after the cards.
-  if (q.late) items = items.filter((i) => i.late);
-  return { items, total: q.late ? items.length : await OpsVisit.countDocuments(f), page: q.page, limit: q.limit };
+  const now = new Date();
+  const f = await scopedFilter(req, q, now);
+  if (!f) return { items: [], total: 0, page: q.page, limit: q.limit };
+  const [rows, total] = await Promise.all([OpsVisit.find(f).sort({ scheduledStart: 1, _id: 1 }).skip((q.page - 1) * q.limit).limit(q.limit).lean(), OpsVisit.countDocuments(f)]);
+  return { items: await visitCards(rows, now), total, page: q.page, limit: q.limit };
+}
+
+/**
+ * «التقويم التشغيلي» (OR8, DECISIONS §44 Q37 (c)) [OPS §3, §8.7]: every visit of the period — a day, a week or a month,
+ * at most 31 days by the schema — with the calendar's filters and the list's, in the caller's scope, with no page cut
+ * (the 200 cut of the old read). A one-day period read by the desk also carries the day by employee and team, the same
+ * grouping as «زيارات القسم» (OR3, Q9), of the visits the filters keep.
+ */
+export async function periodVisits(req: AuthedRequest, q: OpsVisitsPeriodQuery) {
+  const now = new Date();
+  const f = await scopedFilter(req, q, now);
+  const items = f ? await visitCards(await OpsVisit.find(f).sort({ scheduledStart: 1, _id: 1 }).lean(), now) : [];
+  const desk = (await opsReach(req, 'ops.visits')).desk;
+  return { from: q.from, to: q.to, items, total: items.length, ...(desk && q.from === q.to ? { groups: dayGroups(items) } : {}) };
 }
 
 /** «مهامي اليوم» for the phone (Q7): today's visits of the caller and of their teams, in time order. */
@@ -218,6 +258,20 @@ export async function teamDay(req: AuthedRequest, day?: string) {
       .lean(),
   ]);
   const items = await visitCards(rows);
+  return {
+    day: d,
+    view: 'team' as const,
+    items,
+    groups: dayGroups(items),
+    earlierOpen: await visitCards(overdue),
+    canMove: reach.manager,
+  };
+}
+/**
+ * A day's visits under each employee named on them and under their team, then «غير مسندة» — the one grouping of the
+ * desk's day (OR3, Q9), shown on «مهامي اليوم» and in the operational calendar's day (OR8).
+ */
+export function dayGroups(items: VisitCard[]) {
   const groups = new Map<string, { key: string; kind: 'employee' | 'team' | 'none'; nameAr: string; items: VisitCard[] }>();
   const into = (key: string, kind: 'employee' | 'team' | 'none', nameAr: string, v: VisitCard) => {
     if (!groups.has(key)) groups.set(key, { key, kind, nameAr, items: [] });
@@ -229,14 +283,7 @@ export async function teamDay(req: AuthedRequest, day?: string) {
     if (!v.assignees.length && !v.teamId) into('none', 'none', 'غير مسندة', v);
   }
   const order = { employee: 0, team: 1, none: 2 } as const;
-  return {
-    day: d,
-    view: 'team' as const,
-    items,
-    groups: [...groups.values()].sort((a, b) => order[a.kind] - order[b.kind] || a.nameAr.localeCompare(b.nameAr, 'ar')),
-    earlierOpen: await visitCards(overdue),
-    canMove: reach.manager,
-  };
+  return [...groups.values()].sort((a, b) => order[a.kind] - order[b.kind] || a.nameAr.localeCompare(b.nameAr, 'ar'));
 }
 
 export async function getVisit(req: AuthedRequest, id: string) {

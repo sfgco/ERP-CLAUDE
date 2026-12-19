@@ -17,6 +17,7 @@ import {
   opsVisitMoveSchema,
   opsVisitUpdateSchema,
   opsVisitWeightsSchema,
+  opsVisitsPeriodQuerySchema,
   opsWeightsSummaryQuerySchema,
   susMaterialsSchema,
 } from '@eayni/shared';
@@ -81,6 +82,8 @@ r.post('/requests/:type/:id/contacted', ...authed, validate(opsCustomerContactSc
 // ---- O2: visits, the field screen, weights and materials [OPS §2.2, §2.4, §3; SUS §10] ----------------------
 
 r.get('/visits', ...authed, validate(listOpsVisitsQuerySchema, 'query'), json((req) => visits.listVisits(req, req.query as never)));
+// OR8 [OPS §3; DECISIONS §44 Q37 (c)]: «التقويم التشغيلي» — every visit of the period with the list's filters, in the caller's scope.
+r.get('/visits/calendar', ...authed, validate(opsVisitsPeriodQuerySchema, 'query'), json((req) => visits.periodVisits(req, req.query as never)));
 r.get(
   '/visits/day',
   ...authed,
