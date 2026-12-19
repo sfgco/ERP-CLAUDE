@@ -49,16 +49,16 @@ describe('Sales home — «متابعات مستحقة» counts to the end of th
     } as unknown as AuthedRequest;
     // 00:30 in Riyadh on the 11th — still the 10th in UTC, where the old count stopped at 02:59 Riyadh and missed
     // this morning's follow-up.
-    expect((await salesHome(req, new Date('2026-12-10T21:30:00.000Z'))).followUpsDue).toBe(3);
+    expect((await salesHome(req, {}, new Date('2026-12-10T21:30:00.000Z'))).followUpsDue).toBe(3);
     // 02:59 and 03:00 in Riyadh: the UTC day turns between them; the count does not.
-    expect((await salesHome(req, new Date('2026-12-10T23:59:00.000Z'))).followUpsDue).toBe(3);
-    expect((await salesHome(req, new Date('2026-12-11T00:00:00.000Z'))).followUpsDue).toBe(3);
+    expect((await salesHome(req, {}, new Date('2026-12-10T23:59:00.000Z'))).followUpsDue).toBe(3);
+    expect((await salesHome(req, {}, new Date('2026-12-11T00:00:00.000Z'))).followUpsDue).toBe(3);
     // Noon, and the last instant of the day.
-    expect((await salesHome(req, new Date('2026-12-11T09:00:00.000Z'))).followUpsDue).toBe(3);
-    expect((await salesHome(req, new Date('2026-12-11T20:59:59.999Z'))).followUpsDue).toBe(3);
+    expect((await salesHome(req, {}, new Date('2026-12-11T09:00:00.000Z'))).followUpsDue).toBe(3);
+    expect((await salesHome(req, {}, new Date('2026-12-11T20:59:59.999Z'))).followUpsDue).toBe(3);
     // The first instant of the 12th: its midnight follow-up is due now.
-    expect((await salesHome(req, new Date('2026-12-11T21:00:00.000Z'))).followUpsDue).toBe(4);
+    expect((await salesHome(req, {}, new Date('2026-12-11T21:00:00.000Z'))).followUpsDue).toBe(4);
     // The evening before (the 10th in Riyadh): only yesterday's.
-    expect((await salesHome(req, new Date('2026-12-10T20:59:59.999Z'))).followUpsDue).toBe(1);
+    expect((await salesHome(req, {}, new Date('2026-12-10T20:59:59.999Z'))).followUpsDue).toBe(1);
   });
 });

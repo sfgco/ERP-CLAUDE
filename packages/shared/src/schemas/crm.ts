@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { emailSchema, objectIdSchema, paginationSchema, phoneSchema, riyadhDaySchema } from './common';
-import { OPPORTUNITY_STAGES } from './sales';
+import { OPPORTUNITY_STAGES, SALES_OWNER_GROUPS } from './sales';
 import { CONTRACT_STATES } from './salesPricing';
 
 /**
@@ -183,9 +183,13 @@ export const listCustomersQuerySchema = paginationSchema.extend({
   source: z.enum(CUSTOMER_SOURCES).optional(),
   classification: z.enum(CUSTOMER_CLASSIFICATIONS).optional(),
   ownerUserId: objectIdSchema.optional(),
+  /** «مدير القسم» / «أعضاء الفريق فقط» from the Sales home [DECISIONS §42 Q1, Q2]: beside the scope, never in its place. */
+  ownerGroup: z.enum(SALES_OWNER_GROUPS).optional(),
   tag: z.string().trim().max(60).optional(),
   /** Customers whose next follow-up date has passed [SAL §13 ثانياً]. */
   followUpDue: z.coerce.boolean().optional(),
+  /** Due by the end of today in Riyadh — the Sales home's «متابعات مستحقة اليوم», so its list matches its number. */
+  followUpToday: z.coerce.boolean().optional(),
   referredFromCs: z.coerce.boolean().optional(),
   /**
    * «الفرص البيعية» [SAL §4.2; DECISIONS §42 Q38]: the customers of the opportunities the caller may see — one that is
@@ -267,6 +271,10 @@ export const listLeadsQuerySchema = paginationSchema.extend({
   open: z.coerce.boolean().optional(),
   overdue: z.coerce.boolean().optional(),
   assigneeUserId: objectIdSchema.optional(),
+  /** «مدير القسم» / «أعضاء الفريق فقط» from the Sales home [DECISIONS §42 Q1, Q2]: assigned leads only. */
+  ownerGroup: z.enum(SALES_OWNER_GROUPS).optional(),
+  /** The leads nobody holds yet — the second number of the Sales home's «العملاء المحتملون». */
+  unassigned: z.coerce.boolean().optional(),
   targetDepartment: z.enum(LEAD_TARGET_DEPARTMENTS).optional(),
   view: z.enum(['mine', 'department', 'referred']).optional(),
 });

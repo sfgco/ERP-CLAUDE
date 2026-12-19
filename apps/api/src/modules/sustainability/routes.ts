@@ -69,6 +69,7 @@ import { badRequest } from '../../core/http/errors';
 import { z } from 'zod';
 import { entityRecords } from './entityFile';
 import * as monthly from './monthlyReport';
+import { noStore } from '../../core/http/cache';
 
 /** An Excel file to download, named by the server. */
 const xlsx = (fn: (req: AuthedRequest) => Promise<{ file: Buffer; name: string }>): RequestHandler =>
@@ -146,7 +147,7 @@ r.post('/impact/factors', ...guard('sustainability.impact', 'edit'), validate(su
 // ---- SU2: KPI targets and dashboard [SUS §3, §14] ----------------------------------------------------------
 r.get('/targets', ...guard('sustainability.kpi', 'view'), validate(z.object({ kpiCode: z.string().max(60).optional(), year: z.coerce.number().int().optional() }).strict(), 'query'), json((req) => impact.listTargets(req, req.query as never)));
 r.post('/targets', ...guard('sustainability.kpi', 'edit'), validate(setSusTargetSchema), json((req) => impact.setTarget(req, req.body), 201));
-r.get('/dashboard', ...guard('sustainability.dashboard', 'view'), validate(susDashboardQuerySchema, 'query'), json((req) => impact.dashboard(req, req.query as never)));
+r.get('/dashboard', ...guard('sustainability.dashboard', 'view'), noStore, validate(susDashboardQuerySchema, 'query'), json((req) => impact.dashboard(req, req.query as never)));
 
 // ---- SU2: certificates [SUS §6.2; Q3] --------------------------------------------------------------------------
 r.get('/certificates', ...guard('sustainability.certificates', 'view'), json((req) => outcomes.listCertificates(req)));

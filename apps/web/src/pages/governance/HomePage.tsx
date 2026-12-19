@@ -1,8 +1,10 @@
 import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import type { KpiComparison, KpiComparisonWindow, KpiFreshness } from '@eayni/shared';
 import { get } from '@/lib/api';
 import { Card, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
+import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { ReaderOnly } from './_ui';
 
 /** «لوحة تحكم شاملة لمتابعة الأداء المالي والإداري والتشغيلي» [GOV §1.2; plan §9.1; Q21]: every card opens the list behind it. */
@@ -12,8 +14,11 @@ export interface DashCard {
   unit: 'count' | 'halalas' | 'kg' | 'hours' | 'bp';
   link: string | null;
   tone?: 'red' | 'amber' | 'green' | 'slate';
+  /** Against the same days of the period before (DECISIONS §45 Q1), or «لقطة حالية» for what counts now (Q2). */
+  compare?: KpiComparison | null;
+  snapshot?: boolean;
 }
-interface Dashboard {
+interface Dashboard extends KpiFreshness {
   period: string;
   periodAr: string;
   from: string;
@@ -38,7 +43,8 @@ export function cardValue(c: Pick<DashCard, 'value' | 'unit'>, t: (k: string) =>
 }
 const TONE: Record<string, string> = { red: 'border-red-300 bg-red-50', amber: 'border-amber-300 bg-amber-50', green: 'border-green-300 bg-green-50', slate: '' };
 
-export function DashCardView({ c, labels = 'gov.dash.cards' }: { c: DashCard; labels?: string }) {
+/** A card of the board; its change follows the page's Arabic-Indic digits (DECISIONS §41.4, §45). */
+export function DashCardView({ c, labels = 'gov.dash.cards', window }: { c: DashCard; labels?: string; window?: KpiComparisonWindow | null }) {
   const { t } = useTranslation();
   const body = (
     <Card className={`h-full ${c.tone ? TONE[c.tone] : ''}`}>
@@ -46,6 +52,7 @@ export function DashCardView({ c, labels = 'gov.dash.cards' }: { c: DashCard; la
       <p className={`mt-1 text-2xl font-semibold ${c.tone === 'red' ? 'text-red-700' : ''}`}>
         <bdi>{cardValue(c, t)}</bdi>
       </p>
+      <KpiDelta compare={c.compare} value={c.value} snapshot={c.snapshot} window={window} digits="arab" />
     </Card>
   );
   return c.link ? (
@@ -116,13 +123,13 @@ export function GovHomePage() {
   const { t } = useTranslation();
   const [sp, setSp] = useSearchParams();
   const period = sp.get('period') ?? '';
-  const q = useQuery({ queryKey: ['governance', 'dashboard', period], queryFn: () => get<Dashboard>(`/governance/dashboard${period ? `?period=${encodeURIComponent(period)}` : ''}`) });
+  const q = useQuery({ queryKey: ['governance', 'dashboard', period], queryFn: () => get<Dashboard>(`/governance/dashboard${period ? `?period=${encodeURIComponent(period)}` : ''}`, { cache: 'no-store' }) });
   const current = q.data?.period ?? period;
   const setPeriod = (p: string) => setSp(p ? { period: p } : {}, { replace: true });
   return (
     <ReaderOnly>
       <div className="space-y-4">
-        <PageHeader title={t('gov.dash.title')} subtitle={t('gov.dash.subtitle')} />
+        <PageHeader title={t('gov.dash.title')} subtitle={t('gov.dash.subtitle')} actions={<DashboardFreshness computedAt={q.data?.computedAt} fetching={q.isFetching} onRefresh={() => void q.refetch()} />} />
         <PeriodPicker current={current} setPeriod={setPeriod} range={q.data ? t('gov.dash.range', { period: q.data.periodAr, from: q.data.from, to: q.data.to }) : ''} />
         {q.isLoading ? (
           <Spinner />
@@ -136,7 +143,7 @@ export function GovHomePage() {
                   <h2 className="text-lg font-semibold">{t(`gov.dash.sections.${s}`)}</h2>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     {q.data[s].map((c) => (
-                      <DashCardView key={c.key} c={c} />
+                      <DashCardView key={c.key} c={c} window={q.data.comparison} />
                     ))}
                   </div>
                 </section>

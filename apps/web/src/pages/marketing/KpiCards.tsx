@@ -1,6 +1,8 @@
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import type { KpiComparisonWindow } from '@eayni/shared';
 import { Badge, cx } from '@/shared/ui';
+import { KpiDelta, LastEntry } from '@/shared/ui/KpiDelta';
 import { figure, pct, sourceTone, statusTone, type KpiCard } from './_data';
 
 /** Progress bar capped at 100% (the number beside it shows the real ratio). */
@@ -18,7 +20,7 @@ export function Progress({ bp, tone = 'bg-brand-600' }: { bp: number | null; ton
  * (محقق / أقل من المستهدف / متجاوز للمستهدف, or قيد التنفيذ while the month is open), the pace against the elapsed
  * days, the source of the figure, and a link to the project, campaign or report behind it.
  */
-export function KpiCardView({ card }: { card: KpiCard }) {
+export function KpiCardView({ card, window }: { card: KpiCard; window?: KpiComparisonWindow | null }) {
   const { t } = useTranslation();
   const body = (
     <div className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-300">
@@ -29,6 +31,8 @@ export function KpiCardView({ card }: { card: KpiCard }) {
         </span>
       </div>
       <div className="mt-2 text-2xl font-bold tabular text-slate-900">{figure(card.unit, card.actual)}</div>
+      <KpiDelta compare={card.compare} value={card.actual} untilEnd={card.untilEnd} window={window} />
+      <LastEntry at={card.enteredAt} />
       <dl className="mt-1 grid grid-cols-2 gap-x-2 text-xs text-slate-500 tabular">
         <dt>{t('mkt.kpi.target')}</dt>
         <dd className="text-end text-slate-700">
@@ -83,11 +87,11 @@ export function KpiCardView({ card }: { card: KpiCard }) {
   );
 }
 
-export function KpiGrid({ cards }: { cards: KpiCard[] }) {
+export function KpiGrid({ cards, window }: { cards: KpiCard[]; window?: KpiComparisonWindow | null }) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {cards.map((c) => (
-        <KpiCardView key={c.code} card={c} />
+        <KpiCardView key={c.code} card={c} window={window} />
       ))}
     </div>
   );

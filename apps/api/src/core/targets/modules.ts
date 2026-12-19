@@ -272,7 +272,7 @@ export function salesFieldsOf(t: TargetDoc) {
 }
 
 type KpiModule = 'cs' | 'procurement' | 'it' | 'sustainability';
-const KPI_LISTS: Record<KpiModule, readonly { code: string; unit: string; direction?: string }[]> = { cs: CS_KPIS, procurement: PRC_KPIS, it: IT_KPIS, sustainability: SUS_KPIS };
+const KPI_LISTS: Record<KpiModule, readonly { code: string; unit: string; direction: string }[]> = { cs: CS_KPIS, procurement: PRC_KPIS, it: IT_KPIS, sustainability: SUS_KPIS };
 /** The KPI codes a module sets monthly (or by its own period) targets for — the registry codes themselves. */
 export function kpiCodesOf(source: KpiModule): string[] {
   return KPI_LISTS[source].map((k) => k.code);
@@ -288,7 +288,7 @@ export function kpiCell(source: KpiModule, kpiCode: string, period: string): Mod
     period,
     measure: kpiCode,
     unit: (k?.unit ?? 'count') as TargetUnit,
-    // Sustainability's five KPIs are all higher-is-better (the module registers them so).
+    // Every list declares its KPIs' direction — Sustainability's too, all higher-is-better [SUS §3; INSIGHTS_PLAN §5 C16].
     direction: (k?.direction ?? 'higher') as TargetDirection,
     factor: kpiFactor(kpiCode),
   };

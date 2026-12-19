@@ -45,7 +45,7 @@ import {
 } from './_data';
 import { DrillBanner, useDrill, type DrillKey } from './DrillFilters';
 
-const DRILL: DrillKey[] = ['createdFrom', 'createdTo', 'closedFrom', 'closedTo'];
+const DRILL: DrillKey[] = ['createdFrom', 'createdTo', 'closedFrom', 'closedTo', 'ownerGroup'];
 
 /** إدارة الفرص البيعية (Sales Pipeline) [SAL §4.2]: Kanban by stage or a table; filters; expected value, owner, last contact, next follow-up. */
 export function PipelinePage() {
@@ -75,7 +75,7 @@ export function PipelinePage() {
     q: get('q') || undefined,
     limit: 200,
   });
-  const summary = usePipeline(get('ownerUserId') || undefined);
+  const summary = usePipeline(get('ownerUserId') || undefined, get('ownerGroup') || undefined);
   const team = useSalesTeam(manager);
   const tags = useSalesTags();
   const openId = params.get('opportunity');

@@ -27,6 +27,10 @@ import {
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { leadTone, useCrmMeta, useLead, useLeads, useSalesTeam, type LeadRow } from './_data';
+import { DrillBanner, useDrill, type DrillKey } from './DrillFilters';
+
+/** The Sales home's cards open this list with the same choice [DECISIONS §42 Q1, Q2]. */
+const DRILL: DrillKey[] = ['assigneeUserId', 'ownerGroup', 'unassigned'];
 
 /** استقبال وتوزيع العملاء المحتملين [SAL §3, §8.1, §18]: the manager assigns, the rep registers within the configured hours. */
 export function LeadsPage() {
@@ -43,7 +47,9 @@ export function LeadsPage() {
     setParams(next, { replace: true });
   };
   const view = get('view') || (manager ? 'department' : 'mine');
+  const drill = useDrill(DRILL);
   const list = useLeads({
+    ...drill,
     view,
     state: get('state') || undefined,
     open: get('open') === 'true',
@@ -52,6 +58,8 @@ export function LeadsPage() {
   });
   const meta = useCrmMeta();
   const openId = params.get('lead');
+  const people = useSalesTeam(manager && !!params.get('assigneeUserId'));
+  const teamNames = Object.fromEntries((people.data?.items ?? []).map((p) => [p.userId, p.fullNameAr]));
   return (
     <>
       <PageHeader
@@ -74,6 +82,7 @@ export function LeadsPage() {
           </div>
         }
       />
+      <DrillBanner keys={DRILL} names={teamNames} />
       <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Select
           value={get('state')}

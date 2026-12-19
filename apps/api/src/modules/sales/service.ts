@@ -5,6 +5,9 @@ import {
   arabicSearchRegex,
   type CreateOpportunityInput,
   type OpportunityStageInput,
+  type SalesHomeQuery,
+  type SalesHomeScope,
+  type SalesOwnerGroup,
 } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type Actor, type Authz, type AuthedRequest } from '../../core/http/context';
@@ -17,7 +20,7 @@ import { claimAttachments } from '../../core/files/service';
 import { canonicalTags } from '../../core/tags/service';
 import type { UserDoc } from '../../core/auth/model';
 import { withTransaction } from '../../db';
-import { riyadhDate, riyadhDayEndOf, riyadhDayRange } from '../../core/dates/businessDays';
+import { riyadhDayRange } from '../../core/dates/businessDays';
 import {
   assertSalesTarget,
   canAccessCustomer,
@@ -26,11 +29,19 @@ import {
   andAlso,
   asId,
   customerLabels,
+  customerListFilter,
+  isSalesPerson,
+  leadListFilter,
+  leadListScope,
+  NOT_SALES_STAFF,
+  ownerGroupCond,
   permissionOn,
   salesDepartmentId,
+  salesManagerUserIds,
   userNames,
   TAG_SCOPE,
 } from '../crm/service';
+import { taskCountsFor } from '../../core/tasks/service';
 import { Opportunity, OpportunityEvent, type OpportunityDoc } from './model';
 
 const isManagerScope = (scope: string) => scope === 'department' || scope === 'all';
@@ -157,6 +168,8 @@ export interface ListOpportunitiesQuery {
   open?: boolean;
   customerId?: string;
   ownerUserId?: string;
+  /** «مدير القسم» / «أعضاء الفريق فقط»: read by the list through `ownerGroupCond`, not by `opportunityListFilter`. */
+  ownerGroup?: SalesOwnerGroup;
   serviceType?: string;
   tag?: string;
   followUpDue?: boolean;
@@ -216,6 +229,7 @@ export async function opportunityCustomerIds(
 
 export async function listOpportunities(req: AuthedRequest, q: ListOpportunitiesQuery) {
   const filter = opportunityListFilter(req.auth.user, req.authz!, q);
+  if (q.ownerGroup) andAlso(filter, await ownerGroupCond(q.ownerGroup, 'ownerUserId'));
   const [rows, total] = await Promise.all([
     Opportunity.find(filter)
       .sort({ updatedAt: -1 })
@@ -480,12 +494,17 @@ export async function followCustomerTransfer(args: {
 }
 
 /** Pipeline columns [SAL §4.2]: counts and expected value per stage, within the caller's scope. */
-export async function pipelineSummary(req: AuthedRequest, ownerUserId?: string) {
+export async function pipelineSummary(
+  req: AuthedRequest,
+  ownerUserId?: string,
+  ownerGroup?: SalesOwnerGroup,
+) {
   const filter: FilterQuery<unknown> = {
     deletedAt: null,
     ...opportunityScopeFilter(req.auth.user, req.authz!),
   };
   if (ownerUserId) andAlso(filter, { ownerUserId: asId(ownerUserId) });
+  if (ownerGroup) andAlso(filter, await ownerGroupCond(ownerGroup, 'ownerUserId'));
   const rows = await Opportunity.aggregate<{ _id: string; count: number; value: number; overdue: number }>([
     { $match: filter },
     {
@@ -539,52 +558,89 @@ export async function runOpportunityFollowUps(now = new Date()): Promise<{ notif
 }
 
 /**
- * The Sales landing page [SAL §18 «الواجهة الرئيسية»]: my follow-ups, my open opportunities, my customers.
+ * The Sales landing page «الواجهة الرئيسية للمبيعات» [SAL §13, §15, §18; DECISIONS §42 Q1–Q3, R9]: Sales' records only —
+ * customers, follow-ups due today, open and late opportunities, leads — each card once, plus the two task counts read
+ * from the one tasks store. The personal cards are the portal's «الصفحة الرئيسية» (§40).
+ *
+ * `scope` is whose data (Q1, Q2 — provisional): «الكل» the caller's whole scope, «مدير القسم» the records held by a manager
+ * of the Sales department, «أعضاء الفريق فقط» the records held by anyone else, «موظف واحد» one employee's. Only a caller
+ * whose scope reaches the department may choose it; a representative's home is his own records, whatever he asks.
+ *
+ * Every number is counted with the filter of the list its card opens — `customerListFilter`, `opportunityListFilter`,
+ * `leadListFilter`, and the tasks list's own rule — so the card and the list always say the same.
  *
  * «متابعات مستحقة» counts what is due up to the end of today in Riyadh [SAL §10.2; CLAUDE.md «Time zone Asia/Riyadh»]. The
  * end of the UTC day is 02:59 in Riyadh: counted to it, a follow-up due this afternoon was missing between midnight and
- * 03:00, and tomorrow's early follow-ups were counted for the rest of the day.
+ * 03:00, and tomorrow's early follow-ups were counted for the rest of the day. Its list reads the same rule.
  */
-export async function salesHome(req: AuthedRequest, now = new Date()) {
-  const me = req.auth.user._id;
-  const endOfToday = riyadhDayEndOf(riyadhDate(now));
-  const custScope = opportunityScopeFilter(req.auth.user, req.authz!);
-  const [myCustomers, followUpsDue, openOpportunities, overdueOpportunities, leadsForMe, deptCustomers] =
+export async function salesHome(req: AuthedRequest, q: SalesHomeQuery = {}, now = new Date()) {
+  const user = req.auth.user;
+  const canFilter = isManagerScope(req.authz!.scope);
+  if (q.scope && !canFilter) throw forbidden('اختيار بيانات الفريق من صلاحيات مدير القسم');
+  const scope: SalesHomeScope | 'me' = canFilter ? (q.scope ?? 'all') : 'me';
+  const salesId = await salesDepartmentId();
+  const managers = await salesManagerUserIds(salesId);
+  if (scope === 'user' && !(await isSalesPerson(q.userId!, salesId, managers)))
+    throw badRequest(NOT_SALES_STAFF, { code: 'not_sales_staff' });
+  const group = scope === 'manager' || scope === 'team' ? scope : undefined;
+  const owner = scope === 'user' ? q.userId : undefined;
+
+  // Customers, through the list's own filter and the caller's own scope on customers.
+  const custEff = await permissionOn(req, 'crm.customers', 'view');
+  const custAuthz: Authz | null = custEff ? { resource: 'crm.customers', action: 'view', ...custEff } : null;
+  const customerCount = async (extra: { followUpToday?: boolean }) => {
+    if (!custAuthz) return null;
+    const filter = customerListFilter(user, custAuthz, { ownerUserId: owner, ...extra }, now);
+    if (group) andAlso(filter, await ownerGroupCond(group, 'ownerUserId'));
+    return countCustomers(filter);
+  };
+  // Opportunities, through the list's filter and the permission the route checked.
+  const opportunityCount = async (extra: { open?: boolean; followUpDue?: boolean }) => {
+    const filter = opportunityListFilter(user, req.authz!, { ownerUserId: owner, ...extra }, now);
+    if (group) andAlso(filter, await ownerGroupCond(group, 'ownerUserId'));
+    return Opportunity.countDocuments(filter);
+  };
+  // Leads, through the list's filter; the ones nobody holds are the card's second number, under «الكل» only.
+  const leadScope = await leadListScope(req);
+  const leadCount = async (extra: { unassigned?: boolean }) =>
+    leadScope
+      ? countLeads(
+          await leadListFilter({ open: true, assigneeUserId: owner, ownerGroup: group, ...extra }, leadScope),
+        )
+      : null;
+  // Tasks, from the one store, with the rule of «المهام والزيارات» (the department's tasks, or one person's).
+  const managerIds = managers.map((id) => new Types.ObjectId(id));
+  const taskCond: FilterQuery<unknown> =
+    scope === 'me'
+      ? { assigneeId: user._id }
+      : scope === 'user'
+        ? { assigneeId: asId(q.userId) }
+        : scope === 'manager'
+          ? { departmentId: asId(salesId), assigneeId: { $in: managerIds } }
+          : scope === 'team'
+            ? { departmentId: asId(salesId), assigneeId: { $nin: [...managerIds, null] } }
+            : { departmentId: asId(salesId) };
+
+  const [customers, followUpsDue, openOpportunities, overdueOpportunities, leads, unassignedLeads, tasks] =
     await Promise.all([
-      countCustomers({ ownerUserId: me }),
-      countCustomers({ ownerUserId: me, nextFollowUpAt: { $lte: endOfToday } }),
-      Opportunity.countDocuments({
-        deletedAt: null,
-        ownerUserId: me,
-        stage: { $in: OPEN_OPPORTUNITY_STAGES },
-      }),
-      Opportunity.countDocuments({
-        deletedAt: null,
-        ownerUserId: me,
-        stage: { $in: OPEN_OPPORTUNITY_STAGES },
-        nextFollowUpAt: { $lt: now },
-      }),
-      countLeads({
-        assigneeUserId: me,
-        state: { $in: ['new', 'referred', 'contacted', 'following_up', 'opportunity'] },
-      }),
-      isManagerScope(req.authz!.scope) ? countCustomers(custScope) : Promise.resolve(null),
+      customerCount({}),
+      customerCount({ followUpToday: true }),
+      opportunityCount({ open: true }),
+      opportunityCount({ followUpDue: true }),
+      leadCount({}),
+      scope === 'all' ? leadCount({ unassigned: true }) : Promise.resolve(null),
+      taskCountsFor(req, taskCond as never, now),
     ]);
-  const unassignedLeads = isManagerScope(req.authz!.scope)
-    ? await countLeads({
-        targetDepartment: 'sales',
-        assigneeUserId: null,
-        state: { $in: ['new', 'referred'] },
-      })
-    : null;
   return {
-    myCustomers,
+    scope,
+    userId: owner ?? null,
+    canFilter,
+    customers,
     followUpsDue,
     openOpportunities,
     overdueOpportunities,
-    leadsForMe,
-    deptCustomers,
+    leads,
     unassignedLeads,
-    isManager: isManagerScope(req.authz!.scope),
+    tasks,
   };
 }

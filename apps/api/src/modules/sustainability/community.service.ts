@@ -239,7 +239,7 @@ export async function volunteeringBetween(req: AuthedRequest, from: Date, to: Da
 // «عدد المستفيدين من برامج التوعية» [SUS §3; Q16]
 // ------------------------------------------------------------------------------------------------
 /** The typed figure of the quarter (latest entry) plus the beneficiaries of the volunteering opportunities that ended in it. */
-export async function awarenessBeneficiaries(period: string): Promise<{ actual: number | null; typed: number | null; fromVolunteering: number; source: string | null }> {
+export async function awarenessBeneficiaries(period: string): Promise<{ actual: number | null; typed: number | null; fromVolunteering: number; source: string | null; typedAt: Date | null }> {
   const { from, to } = kpiPeriodMonths(period);
   const [latest, vol] = await Promise.all([
     SusKpiActual.findOne({ kpiCode: 'sus.awareness_beneficiaries', period }).sort({ at: -1 }).lean(),
@@ -247,7 +247,8 @@ export async function awarenessBeneficiaries(period: string): Promise<{ actual: 
   ]);
   const fromVolunteering = vol[0]?.n ?? 0;
   const typed = latest?.value ?? null;
-  return { actual: typed === null && !fromVolunteering ? null : (typed ?? 0) + fromVolunteering, typed, fromVolunteering, source: latest?.source ?? null };
+  // `typedAt`: when the typed figure was entered — «آخر إدخال» on the card (DECISIONS §45 Q21).
+  return { actual: typed === null && !fromVolunteering ? null : (typed ?? 0) + fromVolunteering, typed, fromVolunteering, source: latest?.source ?? null, typedAt: latest?.at ?? null };
 }
 export async function recordKpiActual(req: AuthedRequest, input: RecordSusKpiActualInput) {
   const last = await SusKpiActual.findOne({ kpiCode: input.kpiCode, period: input.period }).sort({ at: -1 }).lean();

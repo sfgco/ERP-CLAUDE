@@ -1,4 +1,5 @@
-import { BD_KPIS, targetPeriodAr, type BdKpiCode } from '@eayni/shared';
+import { BD_KPIS, targetPeriodAr, type BdKpiCode, type KpiDayRange } from '@eayni/shared';
+import { compareKpi, freshness, previousWindow } from '../../core/kpi/compare';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
 import { getSetting } from '../../core/settings/service';
@@ -22,6 +23,8 @@ const range = (period: string): Range => {
   const p = dashboardPeriod(period);
   return { period: p.period, from: p.from, to: p.to, fromAt: new Date(`${p.from}T00:00:00+03:00`), toAt: new Date(`${p.to}T23:59:59.999+03:00`) };
 };
+/** A run of Riyadh days inside a period — the window a KPI is compared over [DECISIONS §45 Q1]. */
+const rangeOfDays = (period: string, d: KpiDayRange): Range => ({ period, from: d.from, to: d.to, fromAt: new Date(`${d.from}T00:00:00+03:00`), toAt: new Date(`${d.to}T23:59:59.999+03:00`) });
 const ratio = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 10_000) : null);
 const during = (r: Range) => ({ $gte: r.fromAt, $lte: r.toAt });
 const addMonths = (day: string, months: number) => {
@@ -107,12 +110,33 @@ export async function bdKpiActual(code: string, period: string, req?: AuthedRequ
   return (await fn(range(period), req)).actual;
 }
 
-/** «مؤشرات الأداء» [BD §6]: the nine KPIs of a period, for BD and the executive (Q36). */
+/**
+ * «نسبة تحسن أداء الإدارات» is itself a change between periods of the target store (Q35), read against targets: no
+ * comparison of its own and no «لقطة حالية» — as the target cards (DECISIONS §45 «I3 built»).
+ */
+const AGAINST_TARGETS: readonly BdKpiCode[] = ['bd.dept_improvement'];
+
+/**
+ * «مؤشرات الأداء» [BD §6]: the nine KPIs of a period, for BD and the executive (Q36). Each one is compared with the same
+ * days of the period before (DECISIONS §45 Q1): a month, a quarter or a year back, cut at today while it runs, computed
+ * by the same function; the colour is BD_KPIS' declared direction (Q20), rates in points.
+ */
 export async function bdKpis(req: AuthedRequest, q: { period?: string | null }) {
   requireReader(req, 'مؤشرات أداء تطوير الأعمال');
-  const r = range(q.period ?? riyadhDate(new Date()).slice(0, 7));
+  const now = new Date();
+  const r = range(q.period ?? riyadhDate(now).slice(0, 7));
+  const cmp = previousWindow(r.from, r.to, now);
   const items = [];
-  for (const k of BD_KPIS) items.push({ code: k.code, nameAr: k.nameAr, unit: k.unit, direction: k.direction, ...(await COMPUTE[k.code](r, req)) });
+  for (const k of BD_KPIS) {
+    const shown = await COMPUTE[k.code](r, req);
+    let compare = null;
+    if (cmp && !AGAINST_TARGETS.includes(k.code)) {
+      const current = cmp.current.to !== r.to ? await COMPUTE[k.code](rangeOfDays(r.period, cmp.current), req) : shown;
+      const previous = await COMPUTE[k.code](rangeOfDays(r.period, cmp.previous), req);
+      compare = compareKpi(current.actual, previous.actual, { direction: k.direction, unit: k.unit });
+    }
+    items.push({ code: k.code, nameAr: k.nameAr, unit: k.unit, direction: k.direction, ...shown, ...(AGAINST_TARGETS.includes(k.code) ? {} : { compare }) });
+  }
   await recordAudit(actorFrom(req), { action: 'view', resource: 'bd.kpi', meta: { period: r.period } });
-  return { period: r.period, periodAr: targetPeriodAr(r.period), from: r.from, to: r.to, items };
+  return { period: r.period, periodAr: targetPeriodAr(r.period), from: r.from, to: r.to, ...freshness(cmp, now), items };
 }

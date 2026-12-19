@@ -20,6 +20,7 @@ import {
   answerCsReactivationSchema,
   createCsReactivationSchema,
   csDashboardQuerySchema,
+  csHeatmapQuerySchema,
   listCsInactiveQuerySchema,
   setCsTargetSchema,
   createCsCustomerSchema,
@@ -126,6 +127,8 @@ r.post('/reactivation/:id/answer', ...authed, validate(answerCsReactivationSchem
 
 // ---- C4: dashboard, KPIs and targets [CS §6.10, §6.11] ------------------------------------------------------------
 r.get('/dashboard', ...guard('cs.dashboard', 'view'), noStore, validate(csDashboardQuerySchema, 'query'), json((req) => kpi.dashboard(req, (req.query as { period?: string }).period)));
+// I5 [DECISIONS §45 Q23]: when conversations arrive, weekday × hour in Riyadh, with a channel filter — counts only.
+r.get('/dashboard/heatmap', ...guard('cs.conversations', 'view'), noStore, validate(csHeatmapQuerySchema, 'query'), json((req) => kpi.arrivalHeatmap(req, req.query as never)));
 r.get('/kpi', ...guard('cs.kpi', 'view'), validate(csDashboardQuerySchema, 'query'), json((req) => kpi.kpiCards(req, (req.query as { period?: string }).period)));
 r.get('/targets', ...guard('cs.kpi', 'view'), validate(z.object({ kpiCode: z.string().max(60).optional() }).strict(), 'query'), json((req) => kpi.listTargets(req, (req.query as { kpiCode?: string }).kpiCode)));
 r.post('/targets', ...guard('cs.kpi', 'edit'), validate(setCsTargetSchema), json((req) => kpi.setTarget(req, req.body), 201));

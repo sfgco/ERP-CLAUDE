@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import type { KpiComparison, KpiFreshness } from '@eayni/shared';
 import { api, get, post, put } from '@/lib/api';
+import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { BdNumber, BdReaderOnly, When, reason } from './_ui';
 import { PeriodPicker } from '../governance/HomePage';
@@ -31,16 +33,22 @@ interface Kpi extends KpiFigure {
   code: string;
   nameAr: string;
   detail?: Record<string, number | null>;
+  /** Against the same days of the period before (DECISIONS §45 Q1); absent on «نسبة تحسن أداء الإدارات». */
+  compare?: KpiComparison | null;
 }
 export function BdKpiPage() {
   const { t } = useTranslation();
   const { sp, set } = useParam();
   const period = sp.get('period') ?? '';
-  const q = useQuery({ queryKey: ['bd', 'kpi', period], queryFn: () => get<{ period: string; periodAr: string; from: string; to: string; items: Kpi[] }>(`/bd/kpi${period ? `?period=${encodeURIComponent(period)}` : ''}`) });
+  const q = useQuery({ queryKey: ['bd', 'kpi', period], queryFn: () => get<{ period: string; periodAr: string; from: string; to: string; items: Kpi[] } & KpiFreshness>(`/bd/kpi${period ? `?period=${encodeURIComponent(period)}` : ''}`, { cache: 'no-store' }) });
   return (
     <BdReaderOnly>
       <div className="space-y-4">
-        <PageHeader title={t('bd.kpi.title')} subtitle={q.data ? t('bd.kpi.subtitle', { period: q.data.periodAr }) : ''} />
+        <PageHeader
+          title={t('bd.kpi.title')}
+          subtitle={q.data ? t('bd.kpi.subtitle', { period: q.data.periodAr }) : ''}
+          actions={<DashboardFreshness computedAt={q.data?.computedAt} fetching={q.isFetching} onRefresh={() => void q.refetch()} />}
+        />
         {/* The same period picker as Governance's performance board (owner's walk 2026-12-09, point 2): period type, then month, quarter or year. */}
         <PeriodPicker current={q.data?.period ?? period} setPeriod={(p) => set('period', p)} range={q.data ? t('gov.dash.range', { period: q.data.periodAr, from: q.data.from, to: q.data.to }) : ''} />
         <Link className="inline-block text-sm text-emerald-700 hover:underline" to="/bd/targets">
@@ -57,6 +65,7 @@ export function BdKpiPage() {
                 <p className="text-2xl font-semibold">
                   <bdi>{kpiValue(k, t)}</bdi>
                 </p>
+                <KpiDelta compare={k.compare} value={k.actual} window={q.data.comparison} digits="arab" />
                 {k.code === 'bd.savings' && !!k.detail?.pendingHalalas && <p className="mt-1 text-sm text-amber-700">{t('bd.kpi.pending', { v: sar(k.detail.pendingHalalas) })}</p>}
                 <p className="mt-1 text-xs text-slate-500">{t(`bd.kpi.how.${k.code.slice(3)}`)}</p>
               </Card>

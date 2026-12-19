@@ -1,42 +1,99 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Building2, ChevronDown, Inbox, KanbanSquare, PhoneCall, UserPlus } from 'lucide-react';
+import {
+  AlarmClock,
+  Building2,
+  ChevronDown,
+  Inbox,
+  KanbanSquare,
+  ListTodo,
+  PhoneCall,
+  UserPlus,
+} from 'lucide-react';
 import { SALES_SERVICE_TYPES } from '@eayni/shared';
 import { Badge, Button, PageHeader, QueryError, Spinner } from '@/shared/ui';
+import { WhoseDataFilter, readWhoseData, writeWhoseData, type WhoseData } from '@/shared/ui/WhoseDataFilter';
 import { NewCustomerDialog } from './NewCustomerDialog';
-import { useSalesHome } from './_data';
+import { useSalesHome, useSalesTeam } from './_data';
+
+const WHOSE_KEY = 'sales.home.whose';
 
 /**
- * الواجهة الرئيسية لقسم المبيعات [SAL §18]: the two main buttons «عميل جديد / فرصة بيعية جديدة» and «الخدمات»
- * (dropdown of the seven services [SAL §5]; the service screens arrive in S2), plus my follow-ups and queues.
+ * الواجهة الرئيسية لقسم المبيعات [SAL §13, §18; DECISIONS §42 Q1–Q3]: the two main buttons «عميل جديد / فرصة بيعية جديدة»
+ * and «الخدمات» (the seven services [SAL §5]), then Sales' records only — each card once, its number following the
+ * filter, its link carrying the same filter so the list it opens has the same length. The personal cards are the
+ * portal's «الصفحة الرئيسية». A representative sees his own records and no filter.
  */
 export function SalesHomePage() {
   const { t } = useTranslation();
   const nav = useNavigate();
-  const home = useSalesHome();
+  const [whose, setWhoseState] = useState<WhoseData>(() => readWhoseData(WHOSE_KEY));
+  const setWhose = (v: WhoseData) => {
+    setWhoseState(v);
+    writeWhoseData(WHOSE_KEY, v);
+  };
+  // A representative's first answer says he may not filter; the choice is then never sent.
+  const probe = useSalesHome();
+  const canFilter = !!probe.data?.canFilter;
+  const asked = canFilter && (whose.scope !== 'user' || whose.userId);
+  const chosen = useSalesHome(
+    asked ? { scope: whose.scope, userId: whose.scope === 'user' ? whose.userId : undefined } : {},
+  );
+  const home = asked ? chosen : probe;
+  const team = useSalesTeam(canFilter);
   const [newOpen, setNewOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
+  const data = home.data;
+  // The same choice on every list a card opens [DECISIONS §42 R9].
+  const scope = data?.scope ?? 'me';
+  const uid = data?.userId ?? '';
+  const ownerQ =
+    scope === 'user'
+      ? `ownerUserId=${uid}`
+      : scope === 'manager' || scope === 'team'
+        ? `ownerGroup=${scope}`
+        : '';
+  const leadQ =
+    scope === 'user'
+      ? `assigneeUserId=${uid}`
+      : scope === 'manager' || scope === 'team'
+        ? `ownerGroup=${scope}`
+        : '';
+  const taskQ =
+    scope === 'user' ? `assigneeId=${uid}` : scope === 'manager' || scope === 'team' ? `group=${scope}` : '';
+  const link = (path: string, ...parts: string[]) => {
+    const q = parts.filter(Boolean).join('&');
+    return q ? `${path}?${q}` : path;
+  };
   const card = (
     to: string,
     icon: typeof Inbox,
     label: string,
     value: number | null | undefined,
     tone?: 'red' | 'amber',
+    extra?: { to: string; label: string },
   ) => {
     const Icon = icon;
     return (
-      <Link to={to} className="block rounded-xl border border-slate-200 bg-white p-4 hover:bg-slate-50">
-        <div className="flex items-center justify-between">
-          <Icon className="size-5 text-slate-500" aria-hidden />
-          {tone && value ? (
-            <Badge tone={tone}>{value}</Badge>
-          ) : (
-            <span className="text-2xl font-bold tabular">{value ?? '—'}</span>
-          )}
-        </div>
-        <div className="mt-2 text-sm text-slate-700">{label}</div>
-      </Link>
+      <div className="relative rounded-xl border border-slate-200 bg-white p-4 hover:bg-slate-50">
+        <Link to={to} className="block">
+          <div className="flex items-center justify-between">
+            <Icon className="size-5 text-slate-500" aria-hidden />
+            {tone && value ? (
+              <Badge tone={tone}>{value}</Badge>
+            ) : (
+              <span className="text-2xl font-bold tabular">{value ?? '—'}</span>
+            )}
+          </div>
+          <div className="mt-2 text-sm text-slate-700">{label}</div>
+        </Link>
+        {extra && (
+          <Link to={extra.to} className="mt-1 block text-xs text-amber-800 hover:underline">
+            {extra.label}
+          </Link>
+        )}
+      </div>
     );
   };
   return (
@@ -83,56 +140,72 @@ export function SalesHomePage() {
           </>
         }
       />
+      {canFilter && (
+        <WhoseDataFilter
+          value={whose}
+          onChange={setWhose}
+          people={(team.data?.items ?? []).map((p) => ({ userId: p.userId, fullNameAr: p.fullNameAr }))}
+        />
+      )}
       {home.isError ? (
         <QueryError error={home.error} onRetry={() => home.refetch()} />
-      ) : home.isLoading ? (
+      ) : home.isLoading || !data ? (
         <Spinner />
       ) : (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {card(
-              '/sales/customers?view=mine',
-              Building2,
-              t('sales.home.myCustomers'),
-              home.data!.myCustomers,
-            )}
-            {card(
-              '/sales/customers?followUpDue=true',
-              PhoneCall,
-              t('sales.home.followUpsDue'),
-              home.data!.followUpsDue,
-              'amber',
-            )}
-            {card(
-              '/sales/pipeline?open=true',
-              KanbanSquare,
-              t('sales.home.openOpportunities'),
-              home.data!.openOpportunities,
-            )}
-            {card(
-              '/sales/pipeline?followUpDue=true',
-              KanbanSquare,
-              t('sales.home.overdueOpportunities'),
-              home.data!.overdueOpportunities,
-              'red',
-            )}
-            {card(
-              '/sales/leads?view=mine&open=true',
-              Inbox,
-              t('sales.home.leadsForMe'),
-              home.data!.leadsForMe,
-            )}
-            {home.data!.isManager &&
-              card('/sales/customers', Building2, t('sales.home.deptCustomers'), home.data!.deptCustomers)}
-            {home.data!.isManager &&
-              card(
-                '/sales/leads?open=true',
-                Inbox,
-                t('sales.home.unassignedLeads'),
-                home.data!.unassignedLeads,
-                'amber',
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {!(canFilter && whose.tasksOnly) && (
+            <>
+              {data.customers !== null &&
+                card(link('/sales/customers', ownerQ), Building2, t('sales.home.customers'), data.customers)}
+              {data.followUpsDue !== null &&
+                card(
+                  link('/sales/customers', 'followUpToday=true', ownerQ),
+                  PhoneCall,
+                  t('sales.home.followUpsDue'),
+                  data.followUpsDue,
+                  'amber',
+                )}
+              {card(
+                link('/sales/pipeline', 'open=true', ownerQ),
+                KanbanSquare,
+                t('sales.home.openOpportunities'),
+                data.openOpportunities,
               )}
-          </div>
+              {card(
+                link('/sales/pipeline', 'followUpDue=true', ownerQ),
+                KanbanSquare,
+                t('sales.home.overdueOpportunities'),
+                data.overdueOpportunities,
+                'red',
+              )}
+              {data.leads !== null &&
+                card(
+                  link('/sales/leads', 'open=true', leadQ),
+                  Inbox,
+                  t('sales.home.leads'),
+                  data.leads,
+                  undefined,
+                  data.unassignedLeads
+                    ? {
+                        to: '/sales/leads?open=true&unassigned=true',
+                        label: t('sales.home.unassignedOf', { count: data.unassignedLeads }),
+                      }
+                    : undefined,
+                )}
+            </>
+          )}
+          {data.tasks && (
+            <>
+              {card(link('/sales/tasks', taskQ), ListTodo, t('sales.home.openTasks'), data.tasks.open)}
+              {card(
+                link('/sales/tasks', 'overdue=true', taskQ),
+                AlarmClock,
+                t('sales.home.lateTasks'),
+                data.tasks.late,
+                'red',
+              )}
+            </>
+          )}
         </div>
       )}
       <NewCustomerDialog open={newOpen} onClose={() => setNewOpen(false)} />

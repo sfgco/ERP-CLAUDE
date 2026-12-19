@@ -2,6 +2,8 @@ import { Types, type ClientSession } from 'mongoose';
 import {
   OPS_DEPARTMENT_AR,
   OPS_OPEN_VISIT_STATES,
+  OPS_VISIT_FILE_GROUP_AR,
+  OPS_VISIT_FILE_GROUPS,
   OPS_VISIT_FINISH_RULE_AR,
   OPS_VISIT_MOVABLE_STATES,
   OPS_VISIT_STATE_AR,
@@ -11,6 +13,7 @@ import {
   type NotificationType,
   type OpsLocationInput,
   type OpsSourceType,
+  type OpsVisitFileGroup,
   type OpsVisitActionInput,
   type OpsVisitMoveInput,
   type OpsVisitState,
@@ -25,6 +28,8 @@ import { badRequest, conflict, forbidden, notFound } from '../../core/http/error
 import { recordAudit } from '../../core/audit/service';
 import { notify } from '../../core/notifications/service';
 import { claimAttachments } from '../../core/files/service';
+import { Attachment } from '../../core/files/model';
+import type { AccessContext } from '../../core/access/registry';
 import { nextNumber } from '../../core/numbering/service';
 import { publish } from '../../core/outbox/service';
 import { getSetting } from '../../core/settings/service';
@@ -40,6 +45,7 @@ import { visitPlanOf } from './reads';
 import { OpsIdempotency, OpsJob, OpsJobEvent, OpsTeam, OpsVehicle, OpsVehicleBooking, OpsVisit, OpsVisitEvent } from './model';
 import { opsDeskUserIds, opsManagerUserIds, opsPeopleIds } from './people';
 import { PORTS } from './sources';
+import { opensVisitsToSource, sourceMayOpen } from './ports';
 import { teamIdsOf } from './service';
 import { assertReceiptInput, insertReceipt, receiptCards, type ReceiptSource } from './weights/receipts';
 import { WeightReceipt } from './weights/model';
@@ -800,15 +806,116 @@ export async function runVisitLateAlerts(now = new Date()): Promise<{ notified: 
   return { notified };
 }
 
-export async function canReadVisit(req: AuthedRequest, id: string): Promise<boolean> {
+export async function canReadVisit(req: AuthedRequest, id: string, ctx?: AccessContext): Promise<boolean> {
   // §4: Finance opens the documents of a finished visit of a request it was told about.
   if (await financeMayReadVisit(req, id)) return true;
   try {
     await load(req, id);
     return true;
   } catch {
-    return false;
+    // OPS-s: one of the visit's files, for whoever the source module lets open the visit's request — only with the file in
+    // hand (the file store's download), never the visit itself, its threads or an upload onto it.
+    return !!ctx?.attachmentId && sourceReaderMayReadFile(req, id, ctx.attachmentId);
   }
+}
+
+// ------------------------------------------------------------------------------------------------
+// OPS-s — a source's visits [SUS §6.2, §9; OPS §2.4; DECISIONS §43 Q21–Q23]
+// ------------------------------------------------------------------------------------------------
+/** One file of a visit, downloaded through the file store (`/files/:attachmentId/url`), which logs it as any download. */
+export interface SourceVisitFile {
+  attachmentId: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  uploadedAt: Date | null;
+}
+export interface SourceVisitFileGroup {
+  key: OpsVisitFileGroup;
+  labelAr: string;
+  files: SourceVisitFile[];
+}
+export interface SourceVisit {
+  _id: string;
+  number: string;
+  type: OpsVisitType;
+  typeAr: string;
+  scheduledStart: Date;
+  scheduledEnd: Date;
+  startedAt: Date | null;
+  finishedAt: Date | null;
+  state: OpsVisitState;
+  stateAr: string;
+  /** «النتيجة»: what the visit found (an inspection's result), and the reason of one not done, postponed or cancelled. */
+  result: string;
+  reason: string;
+  /** The weight received on the visit (kg), the receipts nobody corrected. */
+  totalKg: number;
+  /** Every group of `OPS_VISIT_FILE_GROUPS`, in its order, empty when the visit has none. */
+  files: SourceVisitFileGroup[];
+}
+
+/** The attachment ids of a visit by group: its own fields and the photos of its weight receipts. Nothing is copied. */
+function visitFileIds(v: Row, receipts: Row[]): Record<OpsVisitFileGroup, string[]> {
+  const before = (v.photosBefore ?? []).map(String) as string[];
+  const after = (v.photosAfter ?? []).map(String) as string[];
+  // Today's two photo fields; an «معاينة» visit's photos are its inspection photos (OR10 names the fields per type).
+  const inspect = v.type === 'inspect';
+  return {
+    before: inspect ? [] : before,
+    after: inspect ? [] : after,
+    inspection: inspect ? [...new Set([...before, ...after])] : [],
+    // A correction carries the photos of the row it replaces: each photo once.
+    weights: [...new Set(receipts.flatMap((r) => (r.photoAttachmentIds ?? []).map(String) as string[]))],
+    receiptReport: v.receiptReportAttachmentId ? [String(v.receiptReportAttachmentId)] : [],
+    proof: v.proofAttachmentId ? [String(v.proofAttachmentId)] : [],
+  };
+}
+
+async function sourceReaderMayReadFile(req: AuthedRequest, visitId: string, attachmentId: string): Promise<boolean> {
+  if (!OID.test(visitId) || !OID.test(attachmentId)) return false;
+  const v = await OpsVisit.findOne({ _id: visitId, deletedAt: null }).select('type sourceType sourceId photosBefore photosAfter receiptReportAttachmentId proofAttachmentId').lean();
+  if (!v || !opensVisitsToSource(v.sourceType)) return false;
+  const receipts = await WeightReceipt.find({ visitId: v._id }).select('photoAttachmentIds').lean();
+  if (!Object.values(visitFileIds(v, receipts)).some((ids) => ids.includes(attachmentId))) return false;
+  return sourceMayOpen(req, v.sourceType, String(v.sourceId));
+}
+
+/**
+ * «صور الزيارة ومستنداتها» (OPS-s; DECISIONS §43 Q21–Q23): the visits of one source request — each with its type, dates,
+ * state and result, and its files by group — for a user the source module lets open that request (404 otherwise, and for
+ * a source Operations does not open this way). Read-only: nothing is written on the visit or copied to the request; the
+ * files are downloaded through the file store, which accepts this reader for these files only (`canReadVisit`).
+ */
+export async function visitsOfSource(req: AuthedRequest, q: { sourceType: string; sourceId: string }): Promise<{ sourceType: OpsSourceType; sourceId: string; items: SourceVisit[] }> {
+  if (!(await sourceMayOpen(req, q.sourceType, q.sourceId))) throw notFound();
+  const rows = await OpsVisit.find({ sourceType: q.sourceType, sourceId: new Types.ObjectId(q.sourceId), deletedAt: null }).sort({ scheduledStart: 1, _id: 1 }).lean();
+  const receipts = rows.length ? await WeightReceipt.find({ visitId: { $in: rows.map((v) => v._id) } }).select('visitId totalKg supersededById photoAttachmentIds').lean() : [];
+  const receiptsOf = (v: Row) => receipts.filter((r) => String(r.visitId) === String(v._id));
+  const ids = new Map(rows.map((v) => [String(v._id), visitFileIds(v, receiptsOf(v))]));
+  const all = [...new Set([...ids.values()].flatMap((g) => Object.values(g).flat()))];
+  const atts = all.length ? await Attachment.find({ _id: { $in: all }, deletedAt: null, status: 'uploaded' }).select('originalName mimeType size uploadedAt').lean() : [];
+  const file = new Map(atts.map((a) => [String(a._id), { attachmentId: String(a._id), name: a.originalName, mimeType: a.mimeType, size: a.size, uploadedAt: a.uploadedAt ?? null }]));
+  const items = rows.map((v): SourceVisit => {
+    const groups = ids.get(String(v._id))!;
+    return {
+      _id: String(v._id),
+      number: v.number,
+      type: v.type as OpsVisitType,
+      typeAr: OPS_VISIT_TYPE_AR[v.type as OpsVisitType],
+      scheduledStart: v.scheduledStart,
+      scheduledEnd: v.scheduledEnd,
+      startedAt: v.startedAt ?? null,
+      finishedAt: v.finishedAt ?? null,
+      state: v.state as OpsVisitState,
+      stateAr: OPS_VISIT_STATE_AR[v.state as OpsVisitState],
+      result: v.findings?.result ?? '',
+      reason: v.reason ?? '',
+      totalKg: receiptsOf(v).filter((r) => !r.supersededById).reduce((s, r) => s + r.totalKg, 0),
+      files: OPS_VISIT_FILE_GROUPS.map((key) => ({ key, labelAr: OPS_VISIT_FILE_GROUP_AR[key], files: groups[key].map((a) => file.get(a)).filter((f): f is SourceVisitFile => !!f) })),
+    };
+  });
+  return { sourceType: q.sourceType as OpsSourceType, sourceId: q.sourceId, items };
 }
 export async function visitLabel(idOrNumber: string) {
   const v = await OpsVisit.findOne(OID.test(idOrNumber) ? { _id: idOrNumber } : { number: idOrNumber.toUpperCase() }).select('number type beneficiaryName').lean();

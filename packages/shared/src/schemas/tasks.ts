@@ -79,6 +79,11 @@ export const reviewTaskSchema = z.object({
   approve: z.boolean(),
   note: z.string().trim().max(1000).optional(),
 });
+/** Ids in one query parameter, comma-separated: at most 100, each a valid id. */
+const taskIdListSchema = z
+  .string()
+  .transform((s) => s.split(',').filter(Boolean))
+  .pipe(z.array(objectIdSchema).min(1).max(100));
 export const listTasksQuerySchema = z.object({
   status: z.enum(TASK_STATUSES).optional(),
   assigneeId: objectIdSchema.optional(),
@@ -92,6 +97,14 @@ export const listTasksQuerySchema = z.object({
   /** Open tasks past their due date (go-live review H5). */
   overdue: z.coerce.boolean().optional(),
   mine: z.coerce.boolean().optional(),
+  /**
+   * A group of people, comma-separated ids [DECISIONS §42 Q1, Q2 — the Sales home's «مدير القسم» and «أعضاء الفريق فقط»]:
+   * `assigneeIds` — the tasks of these people; `exceptAssigneeIds` — the tasks assigned to anyone else (a task still in
+   * the department queue is in neither). Each is added beside the caller's scope and is refused with another assignee
+   * filter.
+   */
+  assigneeIds: taskIdListSchema.optional(),
+  exceptAssigneeIds: taskIdListSchema.optional(),
   /**
    * `assigned`: the tasks the caller assigned to someone else — «المهام المسندة» [DECISIONS §40 Q1]. A self-assigned
    * task and a task still in the department queue are left out; `assigneeId` narrows it to one person.

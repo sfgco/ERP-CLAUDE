@@ -11,6 +11,7 @@ import { downloadAttachment } from '@/shared/files/FileUploader';
 import { Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
+import { HeatmapCard } from '@/shared/ui/WeekHourHeatmap';
 import { kg, num, query, useOpsMeta } from './_data';
 import { Stat } from './_ui';
 import { useExportResources } from '@/lib/exportResources';
@@ -151,6 +152,7 @@ export function OpsDashboardPage() {
               ))}
             </Table>
           </Card>
+          <HeatmapCard title={t('ops.dashboard.heatmap')} hint={t('ops.dashboard.heatmapHint')} path="/ops/dashboard/heatmap" />
         </div>
       )}
     </>
