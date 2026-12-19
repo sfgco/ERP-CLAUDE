@@ -96,7 +96,8 @@ interface InvoiceFile extends InvoiceListRow {
   issuedByName: string;
   ownerName: string;
   discarded?: { reason: string; at: string; byName?: string };
-  sendLog: { at: string; to: string[]; byName?: string; note?: string }[];
+  /** R6 (DECISIONS §42 Q18, Q20): each send's e-mail state; its sender confirms «أُرسلت خارج النظام». */
+  sendLog: { at: string; to: string[]; byName?: string; note?: string; emailMessageId?: string; emailState?: EmailState | null; canConfirm?: boolean }[];
   history: { at: string; type: string; byName?: string; note?: string }[];
   payments: { amountHalalas: number; paidAt: string; methodAr?: string; reference?: string; receiptId?: string; receiptNumber?: string }[];
   canRecordPayment: boolean;
@@ -113,6 +114,8 @@ interface InvoiceFile extends InvoiceListRow {
   notesOnInvoice?: { _id: string; number: string | null; externalNumber: string | null; docType: string; docTypeAr: string; status: string; totalHalalas: number; reason: string }[];
   noteReasons?: string[];
 }
+type EmailState = 'draft_unsent' | 'sent_externally' | 'sent' | 'failed';
+const EMAIL_TONE: Record<EmailState, 'amber' | 'green' | 'red'> = { draft_unsent: 'amber', sent_externally: 'green', sent: 'green', failed: 'red' };
 interface ReadyRow {
   key: string;
   kind: (typeof INVOICE_READY_KINDS)[number];
@@ -421,12 +424,13 @@ export function FinInvoicePage() {
         subtitle={`${inv.docTypeAr} · ${inv.sourceAr}${inv.sourceNumber ? ` ${inv.sourceNumber}` : ''} · ${customerOf(inv)}`}
         actions={
           <div className="flex flex-wrap gap-2">
+            {/* R6 (DECISIONS §42 Q18): for Sales the same three actions read «print», «download PDF», «send». */}
             <Button variant="secondary" onClick={() => openSignedUrl(() => Promise.resolve(`/api/v1/finance/invoices/${inv._id}/document`))}>
-              {inv.status === 'draft' ? t('fin.inv.draftPrint') : t('fin.inv.internalCopy')}
+              {inv.status === 'draft' ? t('fin.inv.draftPrint') : finance ? t('fin.inv.internalCopy') : t('fin.inv.print')}
             </Button>
             {inv.pdfAttachmentId && (
               <Button variant="secondary" onClick={() => downloadAttachment(inv.pdfAttachmentId!)}>
-                {t('fin.inv.programPdf')}
+                {finance ? t('fin.inv.programPdf') : t('fin.inv.downloadPdf')}
               </Button>
             )}
             {inv.can.issue && <Button onClick={() => setDialog('issue')}>{t('fin.inv.issue')}</Button>}
@@ -470,6 +474,7 @@ export function FinInvoicePage() {
       <div className="space-y-4">
         {inv.status === 'draft' && <Alert kind="info">{t('fin.inv.draftHint')}</Alert>}
         {inv.status === 'issued' && <Alert kind="info">{t('fin.inv.issuedByProgramHint')}</Alert>}
+        {inv.status === 'issued' && !finance && (inv.docType ?? 'invoice') === 'invoice' && <Alert kind={inv.pdfAttachmentId ? 'info' : 'warning'}>{inv.pdfAttachmentId ? t('fin.inv.salesSendHint') : t('fin.inv.noPdfForSales')}</Alert>}
         {!!state?.unmatched?.length && (
           <Alert kind="warning">
             {t('fin.inv.unmatched')}: {state.unmatched.map((m) => `${m.nameAr} (${m.kg.toLocaleString('en-US')} ${t('fin.inv.kg')})`).join(t('common.listSeparator'))}
@@ -650,10 +655,14 @@ export function FinInvoicePage() {
           ) : (
             <ul className="space-y-1 text-sm">
               {inv.sendLog.map((s, i) => (
-                <li key={i}>
-                  <span className="tabular">{formatDateTime(s.at)}</span> — <span dir="ltr">{s.to.join(', ')}</span>
-                  {s.byName ? ` · ${s.byName}` : ''}
-                  {s.note ? ` · ${s.note}` : ''}
+                <li key={i} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span>
+                    <span className="tabular">{formatDateTime(s.at)}</span> — <span dir="ltr">{s.to.join(', ')}</span>
+                    {s.byName ? ` · ${s.byName}` : ''}
+                    {s.note ? ` · ${s.note}` : ''}
+                  </span>
+                  {s.emailState && <Badge tone={EMAIL_TONE[s.emailState]}>{t(`fin.inv.emailStates.${s.emailState}`)}</Badge>}
+                  {s.canConfirm && s.emailMessageId && <ConfirmSentButton invoiceId={inv._id} messageId={s.emailMessageId} />}
                 </li>
               ))}
             </ul>
@@ -984,31 +993,57 @@ function DecideOtherDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => 
   );
 }
 
-/** «إرسال للعميل» — the program's PDF, composed here as «مسوّدة لم تُرسل» with mailto: until a provider exists [Q11]. */
+/** «أُرسلت خارج النظام» on one send of the log — its sender only (DECISIONS §20 Q5, §42 Q20). */
+function ConfirmSentButton({ invoiceId, messageId, onDone }: { invoiceId: string; messageId: string; onDone?: () => void }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const m = useMutation({
+    mutationFn: () => post(`/finance/invoices/${invoiceId}/sends/${messageId}/sent-externally`),
+    onSuccess: () => {
+      toast(t('fin.inv.markSentDone'));
+      qc.invalidateQueries({ queryKey: ['finance'] });
+      onDone?.();
+    },
+    onError: (e) => toast(finError(e), 'error'),
+  });
+  return (
+    <Button variant="secondary" loading={m.isPending} onClick={() => m.mutate()}>
+      {t('fin.inv.markSent')}
+    </Button>
+  );
+}
+
+/**
+ * «إرسال للعميل» — the program's PDF, composed here as «مسوّدة لم تُرسل» with mailto: until a provider exists [Q11];
+ * Finance, the customer's Sales owner and the Sales manager send it (DECISIONS §42 Q18), then confirm it went out (Q20).
+ */
 function SendDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [to, setTo] = useState('');
   const [note, setNote] = useState('');
-  const [mailto, setMailto] = useState<string>();
+  const [sent, setSent] = useState<{ mailto: string; emailState: EmailState; emailMessageId: string }>();
   const [error, setError] = useState<string>();
   const m = useMutation({
-    mutationFn: () => post<{ mailto: string }>(`/finance/invoices/${inv._id}/send`, { to: to.split(/[,\s]+/).filter(Boolean), note: note || undefined }),
+    mutationFn: () => post<{ mailto: string; emailState: EmailState; emailMessageId: string }>(`/finance/invoices/${inv._id}/send`, { to: to.split(/[,\s]+/).filter(Boolean), note: note || undefined }),
     onSuccess: (r) => {
-      setMailto(r.mailto);
+      setSent(r);
       qc.invalidateQueries({ queryKey: ['finance'] });
     },
     onError: (e) => setError(finError(e)),
   });
   return (
     <Dialog open onClose={onClose} title={t('fin.inv.send')}>
-      {mailto ? (
+      {sent ? (
         <div className="space-y-3">
           <Alert kind="success">{t('fin.inv.sendDraftReady')}</Alert>
-          <div className="flex justify-end gap-2">
-            <a href={mailto}>
+          {sent.emailState === 'draft_unsent' && <p className="text-sm text-slate-600">{t('fin.inv.sendConfirmHint')}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <a href={sent.mailto}>
               <Button>{t('fin.inv.openMail')}</Button>
             </a>
+            {sent.emailState === 'draft_unsent' && <ConfirmSentButton invoiceId={inv._id} messageId={sent.emailMessageId} onDone={onClose} />}
             <Button variant="secondary" onClick={onClose}>
               {t('actions.close')}
             </Button>

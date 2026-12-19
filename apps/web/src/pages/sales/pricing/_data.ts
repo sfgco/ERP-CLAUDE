@@ -111,6 +111,8 @@ export interface QuoteDetail extends QuoteRow {
   /** «مواصفات الحاوية» of the container sale this quote serves (R4, Q52): the quote's own copy once sent. */
   containerSpec?: ContainerSpec | null;
   rejectionReasons: string[];
+  /** R6 (DECISIONS §42 Q14): the seller's lines Finance has not entered yet — named above the document, never blocking. */
+  sellerMissing?: ('vatNumber' | 'nationalAddress' | 'phone')[];
 }
 export const CONTAINER_SPEC_FIELDS = ['containerType', 'size', 'dimensions', 'color', 'containerMaterial', 'count'] as const;
 export type ContainerSpec = Partial<Record<(typeof CONTAINER_SPEC_FIELDS)[number], string | number>>;

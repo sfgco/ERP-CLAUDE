@@ -7,6 +7,7 @@ import { get, post, put } from '@/lib/api';
 import { fieldErrorsFrom } from '@/lib/errors';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { FileUploader } from '@/shared/files/FileUploader';
 import { finError, useFinMeta, type CostCentre, type FinDepartment, type FinSettingRow } from './_data';
 import { MoneyInput } from './_ui';
 
@@ -156,6 +157,13 @@ function ScalarEditor({ row, departments, onSave, saving }: { row: FinSettingRow
       ['phone', 'ltr'],
       ['email', 'ltr'],
     ] as const;
+    // R6 [DECISIONS §39, §42 Q14]: the logo the documents print; without one they print the committed lockup.
+    const stored = row.logo && row.logo.attachmentId === v.logoAttachmentId ? row.logo : null;
+    const dropLogo = () => {
+      const next = { ...v };
+      delete next.logoAttachmentId;
+      touch(next);
+    };
     return (
       <div className="space-y-2">
         <div className="grid gap-2 sm:grid-cols-2">
@@ -174,6 +182,23 @@ function ScalarEditor({ row, departments, onSave, saving }: { row: FinSettingRow
             </Field>
           ))}
         </div>
+        <Field label={t('fin.settings.seller.logo')} hint={t('fin.settings.seller.logoHint')}>
+          <div className="flex flex-wrap items-center gap-3">
+            {stored ? (
+              <img src={stored.dataUri} alt={t('fin.settings.seller.logoAlt')} className="h-14 max-w-full rounded border border-slate-200 bg-white object-contain p-1" />
+            ) : v.logoAttachmentId ? (
+              <span className="text-sm text-amber-700">{t('fin.settings.seller.logoPending')}</span>
+            ) : (
+              <span className="text-sm text-slate-500">{t('fin.settings.seller.logoDefault')}</span>
+            )}
+            {row.canEdit && <FileUploader label={v.logoAttachmentId ? t('fin.settings.seller.logoReplace') : t('fin.settings.seller.logoUpload')} onUploaded={(a) => touch({ ...v, logoAttachmentId: a.attachmentId })} />}
+            {row.canEdit && v.logoAttachmentId && (
+              <Button type="button" variant="secondary" onClick={dropLogo}>
+                {t('fin.settings.seller.logoRemove')}
+              </Button>
+            )}
+          </div>
+        </Field>
         {saveButton}
       </div>
     );
