@@ -24,6 +24,7 @@ import { canAccessLibraryDoc } from './management.service';
 import { registerSalesReports } from './reports';
 import { customerContractStates, customersInContractState } from './customerFile';
 import { financeMayReadSource } from '../ops/share';
+import { registerSalesStaleSources } from './stale';
 import {
   mayReadContractInCalendar,
   salesContractCalendarConditions,
@@ -128,6 +129,8 @@ export function registerSalesModule(): void {
   registerRecordResolver('sales_request', resolveRequest);
   registerNumberLookup('sales_request', 'sales', singleHit(resolveRequest));
   registerTaskSourceResolver('sales_request', resolveRequest);
+  // «الطلبات الواقفة» [DECISIONS §45 Q7, Q8; INSIGHTS_PLAN §3.5].
+  registerSalesStaleSources();
   registerTagRenamer(async (scope, from, to) => {
     if (scope !== 'sales') return;
     if (to)

@@ -1027,6 +1027,17 @@ export const SETTING_DEFINITIONS = {
     provisional: true,
   }),
   // ---- Operations [OPS; DECISIONS §28]
+  'insights.stale.businessDays': def({
+    key: 'insights.stale.businessDays',
+    labelAr: '«الطلبات الواقفة»: عدد أيام العمل دون تغيّر الحالة',
+    // [DECISIONS §45 Q6 (a), Q28; INSIGHTS_PLAN §3.5]
+    descriptionAr:
+      'قيمة واحدة لكل الإدارات. فارغة: لا يُعدّ أي سجل واقفاً ولا تظهر البطاقة — قيمة المالك، مؤقت حتى اعتماد المالك',
+    group: 'general',
+    schema: z.number().int().min(1).max(60).nullable(),
+    default: null as number | null,
+    provisional: true,
+  }),
   'ops.scheduleWithinBusinessDays': def({
     key: 'ops.scheduleWithinBusinessDays',
     labelAr: 'مهلة جدولة الطلب لدى التشغيل (أيام عمل)',

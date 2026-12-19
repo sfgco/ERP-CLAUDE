@@ -1,0 +1,151 @@
+import type { FilterQuery, Model } from 'mongoose';
+import { STALE_PAGE, type StaleAnswer, type StaleRow } from '@eayni/shared';
+import type { AuthedRequest } from '../http/context';
+import { getSetting } from '../settings/service';
+import { businessDaysBetween, loadHolidaySet, subtractBusinessDays } from '../dates/businessDays';
+import { Department } from '../org/model';
+import { User } from '../auth/model';
+import { getWorkflow } from '../workflow/engine';
+
+/**
+ * «الطلبات الواقفة» [DECISIONS §45 Q6–Q9, Q26–Q28; INSIGHTS_PLAN §3.5]: a record in a non-final state whose state has not
+ * changed for X business days, X being `insights.stale.businessDays` (one value; empty = nothing is stuck and the card is
+ * hidden). Each module registers its records here with its own visibility, so a representative reads his own and a
+ * manager his department's; core never imports a module's model. A record whose «entered at» is unknown (`null`) is never
+ * stuck (Q26), and `updatedAt` is never read. «واقفة» is a measure apart from every «متأخر».
+ */
+
+/** One stuck record as its module reads it; core adds the days and the names. */
+export interface StaleHit {
+  id: string;
+  number: string;
+  typeAr: string;
+  stateAr: string;
+  enteredAt: Date;
+  /** A person's user id, or null when the state waits on a queue (shown «غير مسند — <القسم>»). */
+  responsibleUserId: string | null;
+  holder: string;
+  owner: string;
+  link: string;
+}
+export interface StaleSource {
+  /** e.g. `sales_request`. */
+  key: string;
+  /**
+   * The caller's stuck records of this source — entered before `cutoff`, not final, not deleted — within the module's
+   * own list visibility; `null` when the caller may not read the list at all. `department` narrows to the records held
+   * or owned by that department code.
+   */
+  find(req: AuthedRequest, q: { cutoff: Date; department?: string }): Promise<StaleHit[] | null>;
+}
+
+const sources = new Map<string, StaleSource>();
+export function registerStaleSource(src: StaleSource): void {
+  sources.set(src.key, src);
+}
+export const staleSourceKeys = (): string[] => [...sources.keys()];
+
+/**
+ * A module's records entered before the cutoff, in a state that is not final (Q7: waiting states count too), inside its
+ * visibility filter: one query, oldest first, at most 500 per source (the page is cut after the sources are merged).
+ * `dateField` is where the module dates its state.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function staleDocs<R = any>(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  model: Model<any>,
+  q: { cutoff: Date; finalStates: readonly string[]; visibility: FilterQuery<unknown>; stateField?: string; dateField?: string },
+): Promise<R[]> {
+  const date = q.dateField ?? 'stateEnteredAt';
+  const filter: FilterQuery<unknown> = {
+    deletedAt: null,
+    [q.stateField ?? 'state']: { $nin: [...q.finalStates] },
+    [date]: { $ne: null, $lt: q.cutoff },
+    $and: [q.visibility],
+  };
+  return model.find(filter).sort({ [date]: 1 }).limit(500).lean<R[]>();
+}
+
+/** The workflow's own state labels for the records' workflow types (records on the engine carry `workflowType`). */
+export async function workflowStateLabels(types: Iterable<string>): Promise<(type: string, state: string) => string> {
+  const byType = new Map<string, Record<string, { labelAr?: string }>>();
+  for (const t of new Set(types)) {
+    try {
+      byType.set(t, (await getWorkflow(t)).states as Record<string, { labelAr?: string }>);
+    } catch {
+      byType.set(t, {});
+    }
+  }
+  return (type, state) => byType.get(type)?.[state]?.labelAr ?? state;
+}
+
+/** The cutoff for X business days before `now`, or null while X is empty. */
+export async function staleCutoff(now = new Date()): Promise<{ x: number; cutoff: Date; holidays: Set<string> } | null> {
+  const x = (await getSetting('insights.stale.businessDays')) as number | null;
+  if (!x) return null;
+  const holidays = await loadHolidaySet();
+  return { x, cutoff: subtractBusinessDays(now, x, holidays), holidays };
+}
+
+async function departmentNames(): Promise<Map<string, string>> {
+  const rows = await Department.find({ deletedAt: null }).select('code nameAr').lean();
+  return new Map(rows.map((d) => [d.code as string, d.nameAr as string]));
+}
+
+/**
+ * Every stuck record the caller may read, merged across the sources. With `department`: the records that department
+ * holds (the card's number) and those it owns but another holds (marked «عند <القسم>»), each once (Q8). `only` limits
+ * the sources (Governance leaves Legal out — Q9).
+ */
+export async function staleFor(
+  req: AuthedRequest,
+  q: { department?: string; page?: number; only?: (key: string) => boolean },
+  now = new Date(),
+): Promise<StaleAnswer> {
+  const page = q.page ?? 1;
+  const c = await staleCutoff(now);
+  const empty = { count: 0, elsewhere: 0, items: [], page, limit: STALE_PAGE, computedAt: now.toISOString() };
+  if (!c) return { enabled: false, businessDays: null, ...empty };
+  const hits = (
+    await Promise.all(
+      [...sources.values()]
+        .filter((s) => !q.only || q.only(s.key))
+        .map(async (s) => ((await s.find(req, { cutoff: c.cutoff, department: q.department })) ?? []).map((h) => ({ ...h, source: s.key }))),
+    )
+  ).flat();
+  const rows = q.department ? hits.filter((h) => h.holder === q.department || h.owner === q.department) : hits;
+  rows.sort((a, b) => a.enteredAt.getTime() - b.enteredAt.getTime());
+  const [names, depts] = await Promise.all([
+    User.find({ _id: { $in: [...new Set(rows.map((r) => r.responsibleUserId).filter(Boolean))] } })
+      .select('displayNameAr')
+      .lean(),
+    departmentNames(),
+  ]);
+  const userName = new Map(names.map((u) => [String(u._id), u.displayNameAr as string]));
+  const items: StaleRow[] = rows.slice((page - 1) * STALE_PAGE, page * STALE_PAGE).map((r) => ({
+    source: r.source,
+    id: r.id,
+    number: r.number,
+    typeAr: r.typeAr,
+    stateAr: r.stateAr,
+    enteredAt: r.enteredAt.toISOString(),
+    businessDays: businessDaysBetween(r.enteredAt, now, c.holidays),
+    responsibleAr:
+      (r.responsibleUserId && userName.get(r.responsibleUserId)) ||
+      `غير مسند — ${depts.get(r.holder) ?? r.holder}`,
+    holder: r.holder,
+    owner: r.owner,
+    link: r.link,
+  }));
+  const held = q.department ? rows.filter((r) => r.holder === q.department).length : rows.length;
+  return {
+    enabled: true,
+    businessDays: c.x,
+    count: held,
+    elsewhere: rows.length - held,
+    items,
+    page,
+    limit: STALE_PAGE,
+    computedAt: now.toISOString(),
+  };
+}
