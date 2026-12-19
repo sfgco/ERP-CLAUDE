@@ -34,6 +34,7 @@ import {
   opsAvailabilityQuerySchema,
   opsBookingSchema,
   opsContainerMoveSchema,
+  opsContainerPhotosSchema,
   opsSupplierReceiptSchema,
   opsVehicleStatusSchema,
   updateOpsContainerSchema,
@@ -131,6 +132,7 @@ r.get(
     res.send(buf);
   }),
 );
+r.post('/containers/:id/photos', ...authed, validate(opsContainerPhotosSchema), json((req) => containers.addContainerPhotos(req, req.params.id, req.body.attachmentIds)));
 r.post('/containers/labels', ...authed, validate(z.object({ ids: z.array(z.string()).min(1).max(300) }).strict()), json((req) => containers.labels(req, req.body.ids)));
 r.get('/containers/by-token/:token', ...authed, json((req) => containers.containerByToken(req, req.params.token)));
 r.get(

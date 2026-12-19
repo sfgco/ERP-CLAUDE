@@ -111,6 +111,8 @@ export function containerFilter(q: Partial<ListOpsContainersQuery>, now = new Da
   if (q.q) f.$and = [{ $or: [{ number: q.q.toUpperCase() }, { number: arabicSearchRegex(q.q) }, { 'holder.name': arabicSearchRegex(q.q) }] }];
   // «الحاويات المستخدمة» = reserved + delivered, the same sum as the dashboard card [OPS §5].
   if (q.inUse) f.$and = [...((f.$and as unknown[]) ?? []), { status: { $in: OPS_CONTAINERS_IN_USE } }];
+  // OR10 (Q44 (b)): «بلا صورة».
+  if (q.noPhoto) f.$and = [...((f.$and as unknown[]) ?? []), { $or: [{ photoIds: { $exists: false } }, { photoIds: { $size: 0 } }] }];
   return f;
 }
 /** «العدد المتاح» per type, status and region — computed, never typed. */
@@ -141,7 +143,7 @@ export async function listContainers(req: AuthedRequest, q: ListOpsContainersQue
     f.$or = [{ 'reservedFor.visitId': { $in: visits.map((v) => v._id) } }, { 'holder.sourceId': { $in: visits.map((v) => v.sourceId) } }];
   }
   const [rows, total, counts, types] = await Promise.all([OpsContainer.find(f).sort({ number: 1 }).skip((q.page - 1) * q.limit).limit(q.limit).lean(), OpsContainer.countDocuments(f), r.reader ? containerCounts() : null, containerTypes()]);
-  return { items: await containerCards(rows), total, page: q.page, limit: q.limit, counts, types, can: { add: r.manager, move: r.desk, unfit: r.manager } };
+  return { items: await containerCards(rows), total, page: q.page, limit: q.limit, counts, types, can: { add: r.manager, move: r.desk, unfit: r.manager, photos: r.desk } };
 }
 
 export async function getContainer(req: AuthedRequest, id: string) {
@@ -157,8 +159,24 @@ export async function getContainer(req: AuthedRequest, id: string) {
     qrSvg: await QRCode.toString(qrUrl(c.qrToken), { type: 'svg', margin: 1, width: 160 }),
     photoIds: (c.photoIds ?? []).map(String),
     movements: moves.map((m) => ({ _id: String(m._id), kind: m.kind as OpsMovementKind, kindAr: OPS_MOVEMENT_AR[m.kind as OpsMovementKind], fromStatusAr: m.fromStatus ? OPS_CONTAINER_STATUS_AR[m.fromStatus as OpsContainerStatus] : '', toStatusAr: m.toStatus ? OPS_CONTAINER_STATUS_AR[m.toStatus as OpsContainerStatus] : '', to: m.to ?? null, holderName: m.holder?.name ?? '', condition: m.condition ?? '', reason: m.reason ?? '', supplierName: m.supplier?.name ?? '', visitId: m.visitId ? String(m.visitId) : null, photoIds: (m.photoIds ?? []).map(String), byName: m.byName ?? '', at: m.at })),
-    can: { edit: r.manager, move: r.desk, unfit: r.manager },
+    can: { edit: r.manager, move: r.desk, unfit: r.manager, photos: r.desk },
   };
+}
+
+/**
+ * «إضافة صور» (OR10; Q44 (b), the owner 2026-12-16): the desk — the Operations manager and the Operations employee — adds
+ * photos to a container's record and changes nothing else on it. Photos are added, never replaced or removed.
+ */
+export async function addContainerPhotos(req: AuthedRequest, id: string, attachmentIds: string[]) {
+  if (!(await opsReach(req)).desk) throw forbidden('إضافة صور الحاوية لمدير التشغيل وموظف التشغيل');
+  const c = OID.test(id) ? await OpsContainer.findOne({ _id: id, deletedAt: null }).select('_id photoIds').lean() : null;
+  if (!c) throw notFound();
+  await withTransaction(async (session) => {
+    await claimAttachments(attachmentIds, 'ops_container', id, req.auth.user._id, session);
+    await OpsContainer.updateOne({ _id: id }, { $addToSet: { photoIds: { $each: attachmentIds } } }, { session });
+    await recordAudit(actorFrom(req), { action: 'update', resource: 'ops.containers', resourceId: id, before: { photos: (c.photoIds ?? []).length }, after: { addPhotoIds: attachmentIds } }, session);
+  });
+  return getContainer(req, id);
 }
 /** What a QR code opens: the container card, after login. */
 export async function containerByToken(req: AuthedRequest, qrToken: string) {
@@ -358,6 +376,8 @@ export async function moveContainers(req: AuthedRequest, input: OpsContainerMove
   const visit = input.visitId ? await visitHolder(req, input.visitId) : null;
   const byVisitHolder = !!visit?.holder && (input.kind === 'delivered' || input.kind === 'recovered');
   if (input.kind === 'unfit' ? !r.manager : !(r.desk || byVisitHolder || opts.fromVisit)) throw forbidden(input.kind === 'unfit' ? 'إخراج الحاوية من الخدمة لمدير التشغيل' : 'حركات الحاويات لموظفي التشغيل أو المكلّفين بالزيارة');
+  // OR10, the finding of §3.11: a movement's photos belong to one container, never to the first of several.
+  if (input.photoIds?.length && input.containerIds.length > 1) throw badRequest('صور الحركة لحاوية واحدة؛ أضف صور كل حاوية من صفحتها', [{ path: 'photoIds', message: 'حاوية واحدة لكل صور' }]);
   if (['reserved', 'delivered', 'recovered'].includes(input.kind) && !visit) throw badRequest('الحجز والتسليم والاستعادة على زيارة', [{ path: 'visitId', message: 'اختر الزيارة' }]);
   if (['to_maintenance', 'unfit'].includes(input.kind) && !input.reason?.trim()) throw badRequest('اذكر السبب', [{ path: 'reason', message: 'السبب مطلوب' }]);
   if (input.kind === 'recovered' && !input.condition?.trim()) throw badRequest('سجّل حالة الحاوية عند الاستعادة', [{ path: 'condition', message: 'الحالة مطلوبة' }]);

@@ -6,6 +6,9 @@ import {
   OPS_VISIT_FILE_GROUPS,
   OPS_VISIT_FINISH_RULE_AR,
   OPS_VISIT_MOVABLE_STATES,
+  OPS_VISIT_PHOTO_TITLE_AR,
+  type OpsPhotoField,
+  type OpsVisitPhotoFields,
   OPS_VISIT_STATE_AR,
   OPS_VISIT_TYPE_AR,
   type CreateOpsVisitInput,
@@ -311,6 +314,8 @@ export async function getVisit(req: AuthedRequest, id: string) {
     findings: v.findings ?? {},
     photosBefore: (v.photosBefore ?? []).map(String),
     photosAfter: (v.photosAfter ?? []).map(String),
+    photoTitleAr: OPS_VISIT_PHOTO_TITLE_AR[v.type as OpsVisitType],
+    photoFields: photoFieldsOf(v, await photoFieldsFor(v.type as OpsVisitType)),
     receiptReportAttachmentId: v.receiptReportAttachmentId ? String(v.receiptReportAttachmentId) : null,
     proofAttachmentId: v.proofAttachmentId ? String(v.proofAttachmentId) : null,
     startedAt: v.startedAt ?? null,
@@ -496,22 +501,58 @@ async function assertHolder(req: AuthedRequest, id: string) {
 }
 const photoOwner = (v: Row) => ({ type: 'ops_visit', id: String(v._id) });
 
+/** OR10: the setting's fields for a visit type (today's two when the setting has none for it). */
+async function photoFieldsFor(type: OpsVisitType): Promise<OpsPhotoField[]> {
+  const all = (await getSetting('ops.visitPhotoFields')) as OpsVisitPhotoFields;
+  return all?.[type]?.length ? all[type] : [{ key: 'before', labelAr: 'قبل التنفيذ', required: false }, { key: 'after', labelAr: 'بعد التنفيذ', required: false }];
+}
+/** Each field with its photos, in the setting's order; a field the setting no longer names still shows its photos. */
+function photoFieldsOf(v: Row, fields: OpsPhotoField[]) {
+  const ids = (key: string): string[] =>
+    key === 'before' ? (v.photosBefore ?? []).map(String) : key === 'after' ? (v.photosAfter ?? []).map(String) : (v.fieldPhotos ?? []).filter((p: { field: string }) => p.field === key).map((p: { attachmentId: unknown }) => String(p.attachmentId));
+  const known = new Set(fields.map((f) => f.key));
+  const stored: string[] = (v.fieldPhotos ?? []).map((p: { field: string }) => String(p.field));
+  const orphans = [...new Set(stored)].filter((k) => !known.has(k));
+  return [...fields, ...orphans.map((k) => ({ key: k, labelAr: k, required: false }))].map((f) => ({ key: f.key, labelAr: f.labelAr, required: f.required, attachmentIds: ids(f.key) }));
+}
+/** Folds `photos` into today's two fields and the named ones; a field the visit type does not have is refused. */
+async function splitPhotos(v: Row, input: OpsVisitUpdateInput) {
+  const before = [...(input.photosBefore ?? [])];
+  const after = [...(input.photosAfter ?? [])];
+  const named: { field: string; attachmentId: string }[] = [];
+  if (input.photos?.length) {
+    const fields = await photoFieldsFor(v.type as OpsVisitType);
+    for (const p of input.photos) {
+      const f = fields.find((x) => x.key === p.field);
+      if (!f) throw badRequest('هذه الخانة ليست من خانات تصوير هذا النوع من الزيارات', [{ path: `photos.${p.field}`, message: 'اختر خانة من القائمة' }]);
+      if (p.field === 'before') before.push(...p.attachmentIds);
+      else if (p.field === 'after') after.push(...p.attachmentIds);
+      else named.push(...p.attachmentIds.map((a) => ({ field: p.field, attachmentId: a })));
+    }
+  }
+  return { before, after, named };
+}
+
 export async function updateVisit(req: AuthedRequest, id: string, input: OpsVisitUpdateInput) {
   const { v } = await assertHolder(req, id);
   if (!['scheduled', 'confirmed', 'in_progress'].includes(v.state)) throw badRequest('الزيارة ليست قيد العمل');
-  if (input.photosAfter?.length && v.state !== 'in_progress') throw badRequest('صور ما بعد التنفيذ تُرفع أثناء الزيارة');
+  const photos = await splitPhotos(v, input);
+  if (photos.after.length && v.state !== 'in_progress') throw badRequest('صور ما بعد التنفيذ تُرفع أثناء الزيارة');
   if (!(await firstTime(input.idempotencyKey, `update:${id}`))) return getVisit(req, id);
   const set: Record<string, unknown> = {};
   const push: Record<string, unknown> = {};
   if (input.findings) for (const [k, val] of Object.entries(input.findings)) if (val !== undefined) set[`findings.${k}`] = val;
   if (input.notes !== undefined) set.notes = input.notes;
   if (input.recommendations !== undefined) set.recommendations = input.recommendations;
-  if (input.photosBefore?.length) push.photosBefore = { $each: input.photosBefore };
-  if (input.photosAfter?.length) push.photosAfter = { $each: input.photosAfter };
+  if (photos.before.length) push.photosBefore = { $each: photos.before };
+  if (photos.after.length) push.photosAfter = { $each: photos.after };
+  const at = new Date();
   await withTransaction(async (session) => {
-    const files = [...(input.photosBefore ?? []), ...(input.photosAfter ?? [])];
+    const files = [...photos.before, ...photos.after, ...photos.named.map((p) => p.attachmentId)];
     if (files.length) await claimAttachments(files, photoOwner(v).type, photoOwner(v).id, req.auth.user._id, session);
     await OpsVisit.updateOne({ _id: v._id }, { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(push).length ? { $addToSet: push } : {}) }, { session });
+    // Added, never replaced (Q43, O7): one row per photo with who added it and when.
+    if (photos.named.length) await OpsVisit.updateOne({ _id: v._id }, { $push: { fieldPhotos: { $each: photos.named.map((p) => ({ ...p, by: req.auth.user._id, at })) } } }, { session });
     if (files.length) await logVisit(req, { visitId: v._id, type: 'photos', note: String(files.length) }, session);
     if (input.findings) await logVisit(req, { visitId: v._id, type: 'findings', note: input.findings.result }, session);
     if (input.notes !== undefined || input.recommendations !== undefined) await logVisit(req, { visitId: v._id, type: 'notes' }, session);
@@ -562,13 +603,16 @@ async function assertLocation(l: OpsLocationInput | undefined) {
 /** What finishing requires per visit type (Q17, provisional). */
 async function assertFinishable(v: Row, input: OpsVisitActionInput) {
   const receipts = await WeightReceipt.countDocuments({ visitId: v._id, supersededById: null });
-  const photos = (v.photosBefore?.length ?? 0) + (v.photosAfter?.length ?? 0);
+  const photos = (v.photosBefore?.length ?? 0) + (v.photosAfter?.length ?? 0) + (v.fieldPhotos?.length ?? 0);
   const rule = OPS_VISIT_FINISH_RULE_AR[v.type as OpsVisitType];
   const fail = (path: string) => badRequest(`لإنهاء الزيارة: ${rule}`, [{ path, message: rule }]);
   if (v.type === 'collect' && !receipts) throw fail('weights');
   if (v.type === 'receive' && !receipts && !(v.containerMovementIds?.length ?? 0)) throw fail('weights');
   if (v.type === 'inspect' && (!v.findings?.result || !photos)) throw fail('findings');
   if (v.type === 'deliver' && (!photos || !(input.proofAttachmentId ?? v.proofAttachmentId))) throw fail('proofAttachmentId');
+  // OR10 (Q43): a field the owner marked required needs a photo; nothing is required on today's setting.
+  for (const f of photoFieldsOf(v, await photoFieldsFor(v.type as OpsVisitType)))
+    if (f.required && !f.attachmentIds.length) throw badRequest(`لإنهاء الزيارة: أضف صورة في خانة «${f.labelAr}»`, [{ path: `photos.${f.key}`, message: `صورة «${f.labelAr}» مطلوبة` }]);
 }
 
 /** Finishing «آخر زيارة للطلب» completes the Operations stage of the source (its own rules decide). A finished «معاينة» on a

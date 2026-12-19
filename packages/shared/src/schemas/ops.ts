@@ -178,6 +178,47 @@ export const OPS_VISIT_TYPE_AR: Record<OpsVisitType, string> = { collect: 'جم�
  * What finishing a visit requires (Q17, «مؤقت حتى اعتماد المالك»): جمع — weights; معاينة — findings and a photo;
  * استلام — weights or a container recovery; تسليم — photos and a proof of receipt.
  */
+/**
+ * OR10 [DECISIONS §44 N11; Q43]: a visit's photos are shown under its type's name, in named fields from the setting
+ * `ops.visitPhotoFields`. It ships with today's two fields for every type, both optional; which fields are required is the
+ * owner's value. A field's photos are added, never replaced or removed.
+ */
+export const OPS_VISIT_PHOTO_TITLE_AR: Record<OpsVisitType, string> = {
+  collect: 'صور الجمع',
+  inspect: 'صور المعاينة',
+  receive: 'صور الاستلام',
+  deliver: 'صور التسليم',
+};
+/** Today's two fields: their photos stay where they always were (`photosBefore`, `photosAfter`). */
+export const OPS_BUILTIN_PHOTO_FIELDS = ['before', 'after'] as const;
+export const opsPhotoFieldSchema = z
+  .object({
+    key: z.string().trim().regex(/^[a-z][a-zA-Z0-9]{0,39}$/, 'رمز الخانة: حروف لاتينية وأرقام تبدأ بحرف صغير'),
+    labelAr: z.string().trim().min(2, 'اكتب اسم الخانة').max(60),
+    required: z.boolean(),
+  })
+  .strict();
+export type OpsPhotoField = z.infer<typeof opsPhotoFieldSchema>;
+const photoFieldList = z
+  .array(opsPhotoFieldSchema)
+  .max(12)
+  .refine((l) => new Set(l.map((f) => f.key)).size === l.length, 'رمز كل خانة مرة واحدة')
+  .refine((l) => OPS_BUILTIN_PHOTO_FIELDS.every((k) => l.some((f) => f.key === k)), 'تبقى خانتا «قبل التنفيذ» و«بعد التنفيذ»');
+export const opsVisitPhotoFieldsSchema = z
+  .object({ collect: photoFieldList, inspect: photoFieldList, receive: photoFieldList, deliver: photoFieldList })
+  .strict();
+export type OpsVisitPhotoFields = z.infer<typeof opsVisitPhotoFieldsSchema>;
+const TODAYS_FIELDS: OpsPhotoField[] = [
+  { key: 'before', labelAr: 'قبل التنفيذ', required: false },
+  { key: 'after', labelAr: 'بعد التنفيذ', required: false },
+];
+export const DEFAULT_OPS_VISIT_PHOTO_FIELDS: OpsVisitPhotoFields = {
+  collect: TODAYS_FIELDS,
+  inspect: TODAYS_FIELDS,
+  receive: TODAYS_FIELDS,
+  deliver: TODAYS_FIELDS,
+};
+
 export const OPS_VISIT_FINISH_RULE_AR: Record<OpsVisitType, string> = {
   collect: 'تسجيل الأوزان',
   inspect: 'نتيجة المعاينة وصورة واحدة على الأقل',
@@ -296,6 +337,11 @@ export const opsVisitUpdateSchema = z
   .object({
     photosBefore: z.array(objectIdSchema).max(30).optional(),
     photosAfter: z.array(objectIdSchema).max(30).optional(),
+    /** OR10: photos added to the named fields of `ops.visitPhotoFields` (today's two included). */
+    photos: z
+      .array(z.object({ field: z.string().trim().min(1).max(40), attachmentIds: z.array(objectIdSchema).min(1).max(30) }).strict())
+      .max(12)
+      .optional(),
     findings: z
       .object({
         materialType: z.string().trim().max(200).optional(),
@@ -520,6 +566,8 @@ export const listOpsContainersQuerySchema = z
     returnDue: z.enum(['true']).optional(),
     /** «الحاويات المستخدمة» on the dashboard: reserved + delivered [OPS §5]. */
     inUse: z.enum(['true']).optional(),
+    /** OR10 (Q44 (b)): «بلا صورة» — the containers still without a photo on their record. */
+    noPhoto: z.enum(['true']).optional(),
     q: z.string().trim().max(60).optional(),
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(500).default(100),
@@ -724,3 +772,6 @@ export const DEFAULT_OPS_REPORT_AREAS: OpsReportArea[] = [
 ];
 /** The price-list items the row «الكرتون والورق» covers (Q25): empty until the owner gives them; nothing is read meanwhile. */
 export const opsReportPaperItemsSchema = z.array(objectIdSchema).max(100);
+
+/** OR10 (Q44 (b)): «إضافة صور» on a container — the desk adds photos to its record and changes nothing else. */
+export const opsContainerPhotosSchema = z.object({ attachmentIds: z.array(objectIdSchema).min(1).max(30) }).strict();

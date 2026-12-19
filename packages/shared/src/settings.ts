@@ -36,7 +36,7 @@ import {
   DEFAULT_MKT_SHARED_CALENDAR_DEPARTMENTS,
 } from './schemas/marketing';
 import { CS_ACTIVITY_KINDS, DEFAULT_CS_SHARE_POLICY, csSharePolicySchema, type CsSharePolicy, DEFAULT_CS_PLATFORMS, DEFAULT_CS_TRANSFER_DEPARTMENTS, DEFAULT_CS_TRANSFER_TOPICS, DEFAULT_LEAD_ENTITY_TYPES, EMPTY_CS_TARGETS, csTransferTopicsSchema, csTargetsSchema, csWorkingHoursSchema, type CsTargets, type CsWorkingHours } from './schemas/cs';
-import { DEFAULT_OPS_CONTAINER_TYPES, DEFAULT_OPS_REPORT_AREAS, opsCitiesSchema, opsReportAreasSchema, opsReportPaperItemsSchema } from './schemas/ops';
+import { DEFAULT_OPS_CONTAINER_TYPES, DEFAULT_OPS_REPORT_AREAS, DEFAULT_OPS_VISIT_PHOTO_FIELDS, opsCitiesSchema, opsReportAreasSchema, opsReportPaperItemsSchema, opsVisitPhotoFieldsSchema } from './schemas/ops';
 import {
   DEFAULT_FIN_EXPENSE_TYPES,
   DEFAULT_FIN_REQUEST_TYPES,
@@ -1112,6 +1112,17 @@ export const SETTING_DEFINITIONS = {
     group: 'ops',
     schema: opsReportAreasSchema,
     default: DEFAULT_OPS_REPORT_AREAS,
+    provisional: true,
+  }),
+  'ops.visitPhotoFields': def({
+    key: 'ops.visitPhotoFields',
+    labelAr: 'خانات التصوير في الزيارة لكل نوع',
+    // [OPS §2.4; DECISIONS §44 N11, Q43]
+    descriptionAr:
+      'لكل نوع زيارة خاناته: اسم الخانة وهل هي مطلوبة لإنهاء الزيارة. تبدأ بخانتي اليوم «قبل التنفيذ» و«بعد التنفيذ» غير مطلوبتين، وتبقيان؛ وتحديد المطلوب قيمة المالك — مؤقت حتى اعتماد المالك',
+    group: 'ops',
+    schema: opsVisitPhotoFieldsSchema,
+    default: DEFAULT_OPS_VISIT_PHOTO_FIELDS,
     provisional: true,
   }),
   'ops.reportPaperItems': def({

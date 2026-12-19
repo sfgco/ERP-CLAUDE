@@ -142,6 +142,11 @@ const visitSchema = new Schema(
     finishLocation: location,
     photosBefore: { type: [oid], default: [] },
     photosAfter: { type: [oid], default: [] },
+    /** OR10 [DECISIONS §44 N11]: photos of the named fields beyond today's two, each with who added it and when. */
+    fieldPhotos: {
+      type: [{ _id: false, field: { type: String, required: true }, attachmentId: { type: oid, required: true }, by: oid, at: Date }],
+      default: [],
+    },
     receiptIds: { type: [oid], default: [] },
     findings: { materialType: String, estimatedQuantity: String, estimatedWeightKg: Number, categories: [String], result: String },
     notes: String,
