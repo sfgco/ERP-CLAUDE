@@ -18,6 +18,10 @@ export const NOTIFICATION_TYPES = [
   'employee.promotion', // 16 اعتماد ترقية أو تغيير وظيفي
   'training.added', // 17 إضافة دورة تدريبية
   'employee.data_updated', // 18 تحديث بيانات الموظف
+  // reports requested by top management [EP §14, §15.13; DECISIONS §40 Q3, Q5]
+  'report.request.submitted',
+  'report.request.due_soon',
+  'report.request.overdue',
   // platform
   'document.expiring',
   'comment.mention',
@@ -304,6 +308,9 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'employee.birthday': 'كل عام وأنت بخير',
   'report.requested': 'مطلوب منك رفع تقرير',
   'secondment.report_reminder': 'تذكير برفع تقرير الانتداب',
+  'report.request.submitted': 'وصل التقرير الذي طلبته',
+  'report.request.due_soon': 'اقترب موعد تقرير مطلوب',
+  'report.request.overdue': 'تأخر تقرير مطلوب عن موعده',
   'employee.manager_or_department_changed': 'تم تغيير المدير المباشر أو القسم',
   'employee.promotion': 'تم اعتماد تغيير وظيفي',
   'training.added': 'تمت إضافة دورة تدريبية',

@@ -13,7 +13,13 @@ import { useToast } from '@/shared/ui/Toast';
 import { NewRequestDialog } from './requests/NewRequestDialog';
 import { NewReportDialog } from './reports/NewReportDialog';
 import type { NewsRow } from './news/_data';
-import type { ReportRow } from './reports/_data';
+import {
+  typeLabel,
+  useReportRequests,
+  useReportTypes,
+  type ReportRequestRow,
+  type ReportRow,
+} from './reports/_data';
 import { TONE_BADGE, taskTone, type Task, type TeamMember } from './tasks/_data';
 import { clock } from './hr/_attendance';
 import { readLocation, sendPunch } from './me/punch';
@@ -69,6 +75,8 @@ export function DashboardPage() {
   const { formatDate } = usePrefs();
   const [requestOpen, setRequestOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  // EP4 (DECISIONS §40 Q3): answering a report the executive asked for.
+  const [answering, setAnswering] = useState<ReportRequestRow | null>(null);
   const me = useQuery({ queryKey: ['me', 'profile'], queryFn: () => get<MyProfile>('/hr/me'), retry: false });
   const p = me.data;
   const photo = useQuery({
@@ -126,11 +134,13 @@ export function DashboardPage() {
         <AssignedCard />
         <MeetingsCard />
         <ReportsCard onNew={canReport ? () => setReportOpen(true) : undefined} />
+        <TopManagementReportsCard onAnswer={canReport ? setAnswering : undefined} />
         <NotificationsCard />
       </div>
       <NewsFeed />
       <NewRequestDialog open={requestOpen} onClose={() => setRequestOpen(false)} />
       <NewReportDialog open={reportOpen} onClose={() => setReportOpen(false)} />
+      <NewReportDialog open={!!answering} onClose={() => setAnswering(null)} answering={answering} />
     </>
   );
 }
@@ -384,6 +394,51 @@ function ReportsCard({ onNew }: { onNew?: () => void }) {
           ))}
         </ul>
       ) : null}
+    </HomeCard>
+  );
+}
+
+/**
+ * «التقارير المطلوبة للإدارة العليا» (EP4, DECISIONS §40 Q3): the reports the executive asked me for and I have not sent
+ * yet, the nearest due date first, the late ones marked; «رفع التقرير» answers one. A manager's requests stay in
+ * «تقارير مطلوبة منك» on the reports page. Shown only when there is one.
+ */
+function TopManagementReportsCard({ onAnswer }: { onAnswer?: (r: ReportRequestRow) => void }) {
+  const { t } = useTranslation();
+  const { can } = useAuth();
+  const { formatDate } = usePrefs();
+  const types = useReportTypes();
+  const q = useReportRequests('executive', can('hr.reports', 'view'));
+  if (!q.data?.items.length) return null;
+  return (
+    <HomeCard title={t('dashboard.cards.topManagementReports')} to="/me/reports" q={q}>
+      <ul className="divide-y divide-slate-100">
+        {q.data.items.map((r) => (
+          <li key={r._id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+            <span className="min-w-0">
+              <span className="block font-medium text-slate-900">{typeLabel(types.data?.items, r.type)}</span>
+              <span className="block text-xs text-slate-500">
+                {r.managerName}
+                {r.dueDate && (
+                  <>
+                    {' · '}
+                    {t('reports.due')} <span className="tabular">{formatDate(r.dueDate)}</span>
+                  </>
+                )}
+                {r.note && ` — ${r.note}`}
+              </span>
+            </span>
+            <span className="flex items-center gap-2">
+              {r.overdue && <Badge tone="red">{t('dashboard.lateReport')}</Badge>}
+              {onAnswer && (
+                <Button variant="secondary" onClick={() => onAnswer(r)}>
+                  {t('reports.answer')}
+                </Button>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
     </HomeCard>
   );
 }
