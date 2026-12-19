@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { FinArchiveKind, FinActionDescriptor, FinAttachmentKind, FinCaseKind, FinCustodyState, FinPaymentState, FinExpenseType, FinInboxQueue, FinPriority, FinRequestState, FinRequestType, FinSourceType, FinStatementPeriod, FinStatementState, FinTaxCategory } from '@eayni/shared';
+import type { FinArchiveKind, FinActionDescriptor, FinAttachmentKind, FinCaseKind, FinCustodyState, FinPaymentState, FinExpenseType, FinInboxQueue, FinPriority, FinRequestState, FinRequestType, FinSourceType, FinStatementPeriod, FinStatementState, FinTaxCategory, KpiComparison, KpiFreshness } from '@eayni/shared';
 import { ApiError, get } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 
@@ -465,8 +465,12 @@ export interface FinDashboardCard {
   link: string | null;
   parts?: { labelAr: string; count: number | null; amountHalalas: number | null; link: string | null }[];
   noteAr?: string;
+  /** Against the same days of the previous period, on the amount when the card has one (DECISIONS §45 Q1). */
+  compare?: KpiComparison | null;
+  /** «لقطة حالية»: what waits now (Q2 (a)). */
+  snapshot?: boolean;
 }
-export interface FinDashboard {
+export interface FinDashboard extends KpiFreshness {
   side: 'finance' | 'department';
   from: string;
   to: string;

@@ -19,6 +19,7 @@ import {
 import { sar } from '../../hr/_data';
 import { useSalesTeam } from '../_data';
 import { days, formatKpi, kpiTone, pct, tons, useSalesKpi, type BoardCard } from './_data';
+import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { Progress } from './SalesDashboardPage';
 import { SalesPeriodControl, TargetMonthsMark, periodQuery, useSalesPeriod } from './period';
 
@@ -54,7 +55,17 @@ export function SalesKpiPage() {
   const b = d?.board;
   return (
     <>
-      <PageHeader title={t('sales.kpi.title')} subtitle={t('sales.kpi.subtitle')} />
+      <PageHeader
+        title={t('sales.kpi.title')}
+        subtitle={t('sales.kpi.subtitle')}
+        actions={
+          <DashboardFreshness
+            computedAt={d?.computedAt}
+            fetching={q.isFetching}
+            onRefresh={() => void q.refetch()}
+          />
+        }
+      />
       <div className="mb-4 flex flex-wrap items-end gap-2">
         <SalesPeriodControl value={period} onChange={setPeriod} />
         {managerView && (
@@ -101,6 +112,7 @@ export function SalesKpiPage() {
                   </span>
                 </div>
                 <div className="mt-2 text-2xl font-bold tabular">{formatKpi(k.unit, k.actual)}</div>
+                <KpiDelta compare={k.compare} value={k.actual} window={d.comparison} />
                 <div className="mt-1 text-xs text-slate-500 tabular">
                   {t('sales.kpi.target')}: {formatKpi(k.unit, k.target)}
                   {k.direction === 'lower' && k.target !== null ? ` ${t('sales.kpi.orLess')}` : ''}
@@ -286,6 +298,7 @@ function Cell({
       <div className="mt-1 text-lg font-semibold tabular">{v}</div>
       {extra && <div className="text-xs text-slate-500 tabular">{extra}</div>}
       {mark}
+      <KpiDelta compare={c.compare} value={c.value} snapshot={c.snapshot} />
     </>
   );
   return c.link ? (

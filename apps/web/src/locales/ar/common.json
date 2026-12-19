@@ -2575,6 +2575,23 @@
       "ageBucket": "{{range}} يومًا",
       "appraisalsDoneLink": "المكتملة: {{n}}",
       "queues": "التوظيف وإنهاء الخدمة"
+    },
+    "compare": {
+      "snapshot": "لقطة حالية",
+      "snapshotHint": "يعدّ ما هو قائم الآن، فلا قيمة سابقة له",
+      "noPrevious": "لا توجد قيمة سابقة للمقارنة",
+      "flat": "بدون تغيير",
+      "points": "{{value}} نقاط",
+      "point": "{{value}} نقطة",
+      "pct": "{{value}}%",
+      "good": "جيد",
+      "bad": "سيئ",
+      "versus": "{{current}} مقابل {{previous}}",
+      "range": "{{from}} – {{to}}",
+      "previousValue": "الفترة السابقة: {{value}}",
+      "lastUpdated": "آخر تحديث: {{time}}",
+      "refresh": "تحديث",
+      "refreshing": "جارٍ التحديث"
     }
   },
   "export": {

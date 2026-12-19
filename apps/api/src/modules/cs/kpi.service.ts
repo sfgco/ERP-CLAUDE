@@ -1,8 +1,9 @@
-import { CS_KPIS, type CsKpiCode, type SetCsTargetInput } from '@eayni/shared';
+import { CS_KPIS, type CsKpiCode, type KpiDayRange, type SetCsTargetInput } from '@eayni/shared';
 import { badRequest, forbidden } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
-import { elapsedShare, kpiStatus, periodBounds, periodDays, riyadhPeriod } from '../../core/kpi/service';
+import { elapsedShare, kpiStatus, periodDays, riyadhPeriod } from '../../core/kpi/service';
+import { compareKpi, dayRangeBounds, freshness, previousWindow } from '../../core/kpi/compare';
 import { getSetting } from '../../core/settings/service';
 import { csCustomerCounts, csReferredLeadsFilter, countLeads } from '../crm/service';
 import { csDepartmentId, wide } from './access';
@@ -26,8 +27,12 @@ const round1 = (x: Num): Num => (x === null ? null : Math.round(x * 10) / 10);
 const pct = (num: number, den: number): Num => (den ? Math.round((num * 1000) / den) / 10 : null);
 
 export async function kpiActuals(period: string): Promise<Record<CsKpiCode, { actual: Num; note?: string; drill?: string }>> {
-  const { from, to } = periodBounds(period);
-  const days = periodDays(period);
+  return kpiActualsBetween(periodDays(period));
+}
+
+/** The KPIs over any run of Riyadh days — a month, or the window a dashboard card is compared with [DECISIONS §45 Q1]. */
+export async function kpiActualsBetween(days: KpiDayRange): Promise<Record<CsKpiCode, { actual: Num; note?: string; drill?: string }>> {
+  const { from, to } = dayRangeBounds(days);
   const departmentId = await csDepartmentId();
   const clock = await loadClock();
   const satisfied = (await getSetting('cs.satisfiedFromScore')) as number;
@@ -97,46 +102,96 @@ export async function listTargets(req: AuthedRequest, kpiCode?: string) {
   return { items: await kpiTargetRows('cs', kpiCode) };
 }
 
+/**
+ * The figures of the dashboard that happened in a run of days — what a card compares with its previous window
+ * [DECISIONS §45 Q1, Q2]. Counted with the same filters, and the same caller, as the cards.
+ */
+async function periodFigures(req: AuthedRequest, d: KpiDayRange, departmentId: Awaited<ReturnType<typeof csDepartmentId>>) {
+  const { from, to } = dayRangeBounds(d);
+  const count = (q: Parameters<typeof conversationFilter>[0]) => CsConversation.countDocuments(conversationFilter(q, String(req.auth.user._id)));
+  const [newCustomers, incoming, complaints, transferred, leads, converted, rated, actuals] = await Promise.all([
+    csCustomerCounts({ createdAt: { $gte: from, $lt: to } }),
+    count({ from: d.from, to: d.to }),
+    count({ type: 'complaint', from: d.from, to: d.to }),
+    CsTransfer.countDocuments(transferFilter({ from: d.from, to: d.to }, '')),
+    countLeads(csReferredLeadsFilter({ departmentId, from: d.from, to: d.to })),
+    countLeads(csReferredLeadsFilter({ departmentId, from: d.from, to: d.to, converted: true })),
+    CsConversation.find({ deletedAt: null, 'rating.at': { $gte: from, $lt: to } }).select('rating.score').lean(),
+    kpiActualsBetween(d),
+  ]);
+  return {
+    new_customers: newCustomers,
+    incoming,
+    complaints,
+    transferred,
+    leads,
+    lead_conversion: converted,
+    satisfaction: round1(avg(rated.map((c) => c.rating?.score as number))),
+    response_time: actuals['cs.response_time'].actual,
+    rated: rated.length,
+    actuals,
+  };
+}
+type CsFigures = Awaited<ReturnType<typeof periodFigures>>;
+type CsFigureKey = Exclude<keyof CsFigures, 'rated' | 'actuals'>;
+/**
+ * The KPI each period card reports, for its declared direction (Q20): the direction comes from CS §6.11's list, never
+ * from the figure. «الطلبات الواردة», «الشكاوى» and «الطلبات المحالة» report no KPI, so their arrows are grey.
+ */
+const CARD_KPI: Partial<Record<CsFigureKey, CsKpiCode>> = {
+  new_customers: 'cs.new_customers',
+  leads: 'cs.leads_referred',
+  lead_conversion: 'cs.lead_conversion',
+  satisfaction: 'cs.satisfaction',
+  response_time: 'cs.response_time',
+};
+const cardDirection = (k: CsFigureKey) => CS_KPIS.find((x) => x.code === CARD_KPI[k])?.direction ?? null;
+
 /** «لوحة التحكم» — the twelve rows of CS §6.10; each card opens the list it counts. */
 export async function dashboard(req: AuthedRequest, period = riyadhPeriod()) {
   if (!(await wide(req, 'cs.dashboard', 'view'))) throw forbidden('لوحة خدمة العملاء');
-  const { from, to } = periodBounds(period);
   const d = periodDays(period);
   const departmentId = await csDepartmentId();
   const count = (q: Parameters<typeof conversationFilter>[0]) => CsConversation.countDocuments(conversationFilter(q, String(req.auth.user._id)));
-  const actuals = await kpiActuals(period);
-  const [individuals, organizations, newCustomers, incoming, open, complaints, complaintsOpen, transferred, late, leads, inactive] = await Promise.all([
+  // The previous period [DECISIONS §45 Q1]: the month cut at today, against the same days of the month before.
+  const cmp = previousWindow(d.from, d.to);
+  const [shown, individuals, organizations, open, complaintsOpen, late, inactive, previous] = await Promise.all([
+    periodFigures(req, d, departmentId),
     csCustomerCounts({ kind: 'individual' }),
     csCustomerCounts({ kind: 'organization' }),
-    csCustomerCounts({ createdAt: { $gte: from, $lt: to } }),
-    count({ from: d.from, to: d.to }),
     count({ open: 'true' }),
-    count({ type: 'complaint', from: d.from, to: d.to }),
     count({ type: 'complaint', open: 'true' }),
-    CsTransfer.countDocuments(transferFilter({ from: d.from, to: d.to }, '')),
     count({ overdue: 'any' }),
-    countLeads(csReferredLeadsFilter({ departmentId, from: d.from, to: d.to })),
     CsInactivity.countDocuments(inactiveFilter({ open: 'true' })),
+    cmp ? periodFigures(req, cmp.previous, departmentId) : null,
   ]);
-  const converted = await countLeads(csReferredLeadsFilter({ departmentId, from: d.from, to: d.to, converted: true }));
-  const rated = await CsConversation.find({ deletedAt: null, 'rating.at': { $gte: from, $lt: to } }).select('rating.score').lean();
-  const avgRating = round1(avg(rated.map((c) => c.rating?.score as number)));
+  const current = cmp && cmp.current.to !== d.to ? await periodFigures(req, cmp.current, departmentId) : shown;
+  const compare = (k: CsFigureKey) => (previous ? compareKpi(current[k], previous[k], { direction: cardDirection(k), unit: k === 'response_time' ? 'hours' : 'count' }) : null);
+  const { actuals, newCustomers, incoming, complaints, transferred, leads, converted, avgRating } = {
+    ...shown,
+    newCustomers: shown.new_customers,
+    converted: shown.lead_conversion,
+    avgRating: shown.satisfaction,
+  };
   const targetsSet = Object.values(((await loadClock()).response)).some(Boolean);
+  // «لقطة حالية» (Q2 (a)): what is open, late or inactive now has no past value and no arrow.
+  const snap = { snapshot: true as const };
   return {
     period,
+    ...freshness(cmp),
     cards: [
-      { key: 'customers', labelAr: 'إجمالي العملاء', value: individuals + organizations, detail: { individuals, organizations }, drill: '/cs/customers' },
-      { key: 'new_customers', labelAr: 'العملاء الجدد', value: newCustomers, drill: `/cs/customers?from=${d.from}&to=${d.to}` },
-      { key: 'incoming', labelAr: 'الطلبات الواردة', value: incoming, drill: `/cs/inbox?from=${d.from}&to=${d.to}` },
-      { key: 'open', labelAr: 'المحادثات المفتوحة', value: open, drill: '/cs/inbox?open=true' },
-      { key: 'complaints', labelAr: 'الشكاوى', value: complaints, detail: { open: complaintsOpen }, drill: `/cs/inbox?type=complaint&from=${d.from}&to=${d.to}` },
-      { key: 'transferred', labelAr: 'الطلبات المحالة', value: transferred, drill: `/cs/transfers?from=${d.from}&to=${d.to}` },
-      { key: 'late', labelAr: 'الطلبات المتأخرة', value: late, note: targetsSet ? undefined : 'لم تُحدد المدة المستهدفة', drill: '/cs/inbox?overdue=any' },
-      { key: 'leads', labelAr: 'العملاء المحتملون', value: leads, drill: `/cs/leads?from=${d.from}&to=${d.to}` },
-      { key: 'lead_conversion', labelAr: 'تحويل العملاء المحتملين', value: converted, detail: { percent: actuals['cs.lead_conversion'].actual }, drill: `/cs/leads?converted=true&from=${d.from}&to=${d.to}` },
-      { key: 'inactive', labelAr: 'العملاء غير النشطين', value: inactive, drill: '/cs/inactive' },
-      { key: 'satisfaction', labelAr: 'رضا العملاء', value: avgRating, unit: 'من 5', note: rated.length ? undefined : 'لا توجد تقييمات في الفترة', drill: '/cs/inbox?rated=true' },
-      { key: 'response_time', labelAr: 'متوسط وقت الاستجابة', value: actuals['cs.response_time'].actual, unit: 'ساعة', note: actuals['cs.response_time'].note, drill: actuals['cs.response_time'].drill },
+      { key: 'customers', labelAr: 'إجمالي العملاء', value: individuals + organizations, detail: { individuals, organizations }, drill: '/cs/customers', ...snap },
+      { key: 'new_customers', labelAr: 'العملاء الجدد', value: newCustomers, drill: `/cs/customers?from=${d.from}&to=${d.to}`, compare: compare('new_customers') },
+      { key: 'incoming', labelAr: 'الطلبات الواردة', value: incoming, drill: `/cs/inbox?from=${d.from}&to=${d.to}`, compare: compare('incoming') },
+      { key: 'open', labelAr: 'المحادثات المفتوحة', value: open, drill: '/cs/inbox?open=true', ...snap },
+      { key: 'complaints', labelAr: 'الشكاوى', value: complaints, detail: { open: complaintsOpen }, drill: `/cs/inbox?type=complaint&from=${d.from}&to=${d.to}`, compare: compare('complaints') },
+      { key: 'transferred', labelAr: 'الطلبات المحالة', value: transferred, drill: `/cs/transfers?from=${d.from}&to=${d.to}`, compare: compare('transferred') },
+      { key: 'late', labelAr: 'الطلبات المتأخرة', value: late, note: targetsSet ? undefined : 'لم تُحدد المدة المستهدفة', drill: '/cs/inbox?overdue=any', ...snap },
+      { key: 'leads', labelAr: 'العملاء المحتملون', value: leads, drill: `/cs/leads?from=${d.from}&to=${d.to}`, compare: compare('leads') },
+      { key: 'lead_conversion', labelAr: 'تحويل العملاء المحتملين', value: converted, detail: { percent: actuals['cs.lead_conversion'].actual }, drill: `/cs/leads?converted=true&from=${d.from}&to=${d.to}`, compare: compare('lead_conversion') },
+      { key: 'inactive', labelAr: 'العملاء غير النشطين', value: inactive, drill: '/cs/inactive', ...snap },
+      { key: 'satisfaction', labelAr: 'رضا العملاء', value: avgRating, unit: 'من 5', note: shown.rated ? undefined : 'لا توجد تقييمات في الفترة', drill: '/cs/inbox?rated=true', compare: compare('satisfaction') },
+      { key: 'response_time', labelAr: 'متوسط وقت الاستجابة', value: actuals['cs.response_time'].actual, unit: 'ساعة', note: actuals['cs.response_time'].note, drill: actuals['cs.response_time'].drill, compare: compare('response_time') },
     ],
   };
 }

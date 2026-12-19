@@ -9,6 +9,7 @@ import { usePrefs } from '@/lib/preferences';
 import { downloadAttachment } from '@/shared/files/FileUploader';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { finError, qs, useFinMeta, type FinArchiveList, type FinDashboard, type FinDashboardCard, type FinLedgerExportRow } from './_data';
 import { Money } from './_ui';
 import { useExportResources } from '@/lib/exportResources';
@@ -36,7 +37,7 @@ function useParamsState() {
 }
 
 // ---- «لوحة التحكم المالية» [FIN §2] ----------------------------------------------------------------------------
-function DashCard({ card }: { card: FinDashboardCard }) {
+function DashCard({ card, window }: { card: FinDashboardCard; window: FinDashboard['comparison'] }) {
   const { t } = useTranslation();
   const body = (
     <>
@@ -48,6 +49,7 @@ function DashCard({ card }: { card: FinDashboardCard }) {
         </div>
       )}
       {card.count === null && card.amountHalalas === null && !card.parts && <div className="mt-1 text-sm text-slate-500">{card.code === 'reports' ? t('fin.dash.reportsHint') : t('fin.dash.noData')}</div>}
+      <KpiDelta compare={card.compare} value={card.amountHalalas ?? card.count} snapshot={card.snapshot} window={window} />
     </>
   );
   return (
@@ -94,12 +96,16 @@ export function FinDashboardPage() {
   const { t } = useTranslation();
   const { sp, set } = useParamsState();
   const params = { from: sp.get('from'), to: sp.get('to'), department: sp.get('department') };
-  const q = useQuery({ queryKey: ['finance', 'dashboard', params], queryFn: () => get<FinDashboard>(`/finance/dashboard${qs(params)}`) });
+  const q = useQuery({ queryKey: ['finance', 'dashboard', params], queryFn: () => get<FinDashboard>(`/finance/dashboard${qs(params)}`, { cache: 'no-store' }) });
   const d = q.data;
   const quick = (from: string) => set({ from, to: riyadhToday() });
   return (
     <>
-      <PageHeader title={t('fin.dash.title')} subtitle={d?.side === 'department' ? t('fin.dash.subtitleDepartment') : t('fin.dash.subtitle')} />
+      <PageHeader
+        title={t('fin.dash.title')}
+        subtitle={d?.side === 'department' ? t('fin.dash.subtitleDepartment') : t('fin.dash.subtitle')}
+        actions={<DashboardFreshness computedAt={d?.computedAt} fetching={q.isFetching} onRefresh={() => void q.refetch()} />}
+      />
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : !d ? (
@@ -143,7 +149,7 @@ export function FinDashboardPage() {
           </Card>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {d.cards.map((c) => (
-              <DashCard key={c.code} card={c} />
+              <DashCard key={c.code} card={c} window={d.comparison} />
             ))}
           </div>
         </div>

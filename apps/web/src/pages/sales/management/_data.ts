@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type {
+  KpiComparison,
+  KpiFreshness,
   KpiStatus,
   SalesLibraryCategory,
   SalesPerformanceNoteKind,
@@ -25,11 +27,17 @@ export interface KpiValue {
   status: KpiStatus;
   expectedNow?: number | null;
   pace?: 'ahead' | 'behind' | null;
+  /** Against the same days of the previous period (DECISIONS §45 Q1). */
+  compare?: KpiComparison | null;
 }
 export interface BoardCard {
   value: number | null;
   link?: string;
   amountHalalas?: number | null;
+  /** Against the same days of the previous period (DECISIONS §45 Q1); on the amount for the invoices' cards. */
+  compare?: KpiComparison | null;
+  /** «لقطة حالية»: what is open now (Q2 (a)). */
+  snapshot?: boolean;
   /** `period`: invoices issued in the period. `open`: everything not collected to date, whatever its month. */
   basis?: 'period' | 'open';
   /** A target over several months: how many of them have one. */
@@ -47,7 +55,7 @@ export interface PeriodWindow {
   from: string;
   to: string;
 }
-export interface KpiResponse {
+export interface KpiResponse extends KpiFreshness {
   period: string;
   window: PeriodWindow;
   scope: string;
@@ -102,7 +110,7 @@ export interface DashboardEmployee {
   scheduledMeetings: number;
   links: { customers: string; achieved: string; invoices: string; tasks: string };
 }
-export interface DashboardResponse {
+export interface DashboardResponse extends KpiFreshness {
   period: string;
   window: PeriodWindow;
   scope: string;
@@ -256,7 +264,7 @@ type PeriodParams = { period?: string; from?: string; to?: string };
 export const useSalesKpi = (p: PeriodParams & { userId?: string; serviceType?: string }) =>
   useQuery({
     queryKey: ['sales', 'kpi', p],
-    queryFn: () => get<KpiResponse>(`/sales/management/kpi?${qs(p)}`),
+    queryFn: () => get<KpiResponse>(`/sales/management/kpi?${qs(p)}`, { cache: 'no-store' }),
   });
 export const useSalesAchieved = (
   p: PeriodParams & { userId?: string; serviceType?: string; noService?: string },
@@ -268,7 +276,7 @@ export const useSalesAchieved = (
 export const useSalesDashboard = (p: PeriodParams) =>
   useQuery({
     queryKey: ['sales', 'dashboard', p],
-    queryFn: () => get<DashboardResponse>(`/sales/management/dashboard?${qs(p)}`),
+    queryFn: () => get<DashboardResponse>(`/sales/management/dashboard?${qs(p)}`, { cache: 'no-store' }),
   });
 export const useSalesPerformance = (p: PeriodParams, enabled = true) =>
   useQuery({

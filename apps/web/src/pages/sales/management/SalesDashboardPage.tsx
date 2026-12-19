@@ -1,12 +1,17 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
+import type { KpiComparisonWindow } from '@eayni/shared';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FileBarChart, Lock } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { Alert, Badge, Card, PageHeader, QueryError, Spinner, Table, Td, cx } from '@/shared/ui';
+import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { sar } from '../../hr/_data';
 import { days, formatKpi, kpiTone, pct, useSalesDashboard, type BoardCard, type KpiValue } from './_data';
 import { SalesPeriodControl, TargetMonthsMark, periodQuery, useSalesPeriod } from './period';
+
+/** The window the page's cards are compared over, for the tooltips [DECISIONS §45 Q1]. */
+const CompareWindow = createContext<KpiComparisonWindow | null>(null);
 
 /**
  * لوحة التحكم الرئيسية لقسم المبيعات [SAL §13]: five groups, contents by permission (a rep sees his own), every card
@@ -37,6 +42,11 @@ export function SalesDashboardPage() {
         actions={
           <div className="flex flex-wrap items-end gap-2">
             <SalesPeriodControl value={period} onChange={setPeriod} />
+            <DashboardFreshness
+              computedAt={d?.computedAt}
+              fetching={q.isFetching}
+              onRefresh={() => void q.refetch()}
+            />
             {can('sales.reports', 'view') && (
               <Link
                 to={`/sales/reports?${new URLSearchParams({ report: 'performance', ...periodQuery(period) })}`}
@@ -54,160 +64,163 @@ export function SalesDashboardPage() {
       ) : q.isLoading || !d ? (
         <Spinner />
       ) : (
-        <div className="space-y-5">
-          {!d.financeDataAvailable && <Alert kind="info">{t('sales.kpi.noFinanceData')}</Alert>}
-          <KpiStrip kpis={d.kpis} search={search} />
+        <CompareWindow.Provider value={d.comparison}>
+          <div className="space-y-5">
+            {!d.financeDataAvailable && <Alert kind="info">{t('sales.kpi.noFinanceData')}</Alert>}
+            <KpiStrip kpis={d.kpis} search={search} window={d.comparison} />
 
-          <Group title={t('sales.dashboard.groups.sales')}>
-            {d.sales.revenue && <Stat label={t('sales.dashboard.revenue')} card={d.sales.revenue} money />}
-            <Stat label={t('sales.dashboard.achieved')} card={d.sales.achieved} money />
-            <Stat label={targetLabel} card={d.sales.monthlyTarget} money />
-            <Stat
-              label={t('sales.dashboard.achievementPct')}
-              card={d.sales.achievementBp}
-              format={(v) => pct(v)}
-            />
-            <Stat label={t('sales.dashboard.remaining')} card={d.sales.remaining} money />
-            <Stat label={t('sales.dashboard.openDealsValue')} card={d.sales.openDealsValue} money />
-            <Stat label={t('sales.dashboard.won')} card={d.sales.won} tone="green" />
-            <Stat label={t('sales.dashboard.lost')} card={d.sales.lost} tone="red" />
-          </Group>
+            <Group title={t('sales.dashboard.groups.sales')}>
+              {d.sales.revenue && <Stat label={t('sales.dashboard.revenue')} card={d.sales.revenue} money />}
+              <Stat label={t('sales.dashboard.achieved')} card={d.sales.achieved} money />
+              <Stat label={targetLabel} card={d.sales.monthlyTarget} money />
+              <Stat
+                label={t('sales.dashboard.achievementPct')}
+                card={d.sales.achievementBp}
+                format={(v) => pct(v)}
+              />
+              <Stat label={t('sales.dashboard.remaining')} card={d.sales.remaining} money />
+              <Stat label={t('sales.dashboard.openDealsValue')} card={d.sales.openDealsValue} money />
+              <Stat label={t('sales.dashboard.won')} card={d.sales.won} tone="green" />
+              <Stat label={t('sales.dashboard.lost')} card={d.sales.lost} tone="red" />
+            </Group>
 
-          <Group title={t('sales.dashboard.groups.customers')}>
-            <Stat label={t('sales.dashboard.customersTotal')} card={d.customers.total} />
-            <Stat label={t('sales.dashboard.customersNew')} card={d.customers.new} />
-            <Stat label={t('sales.dashboard.customersPotential')} card={d.customers.potential} />
-            <Stat label={t('sales.dashboard.customersActive')} card={d.customers.active} />
-            <Stat
-              label={t('sales.dashboard.customersFollowUp')}
-              card={d.customers.followUpDue}
-              tone="amber"
-            />
-            <Stat label={t('sales.dashboard.customersFromCs')} card={d.customers.referredFromCs} />
-          </Group>
+            <Group title={t('sales.dashboard.groups.customers')}>
+              <Stat label={t('sales.dashboard.customersTotal')} card={d.customers.total} />
+              <Stat label={t('sales.dashboard.customersNew')} card={d.customers.new} />
+              <Stat label={t('sales.dashboard.customersPotential')} card={d.customers.potential} />
+              <Stat label={t('sales.dashboard.customersActive')} card={d.customers.active} />
+              <Stat
+                label={t('sales.dashboard.customersFollowUp')}
+                card={d.customers.followUpDue}
+                tone="amber"
+              />
+              <Stat label={t('sales.dashboard.customersFromCs')} card={d.customers.referredFromCs} />
+            </Group>
 
-          <Group title={t('sales.dashboard.groups.opportunities')}>
-            <Stat label={t('sales.dashboard.oppNew')} card={d.opportunities.new} />
-            <Stat label={t('sales.dashboard.oppInProgress')} card={d.opportunities.inProgress} />
-            <Stat label={t('sales.dashboard.quotesSent')} card={d.opportunities.quotesSent} />
-            <Stat
-              label={t('sales.dashboard.quotesAccepted')}
-              card={d.opportunities.quotesAccepted}
-              tone="green"
-            />
-            <Stat
-              label={t('sales.dashboard.quotesRejected')}
-              card={d.opportunities.quotesRejected}
-              tone="red"
-            />
-            <Stat
-              label={t('sales.dashboard.oppFollowUpOverdue')}
-              card={d.opportunities.followUpOverdue}
-              tone="amber"
-            />
-          </Group>
+            <Group title={t('sales.dashboard.groups.opportunities')}>
+              <Stat label={t('sales.dashboard.oppNew')} card={d.opportunities.new} />
+              <Stat label={t('sales.dashboard.oppInProgress')} card={d.opportunities.inProgress} />
+              <Stat label={t('sales.dashboard.quotesSent')} card={d.opportunities.quotesSent} />
+              <Stat
+                label={t('sales.dashboard.quotesAccepted')}
+                card={d.opportunities.quotesAccepted}
+                tone="green"
+              />
+              <Stat
+                label={t('sales.dashboard.quotesRejected')}
+                card={d.opportunities.quotesRejected}
+                tone="red"
+              />
+              <Stat
+                label={t('sales.dashboard.oppFollowUpOverdue')}
+                card={d.opportunities.followUpOverdue}
+                tone="amber"
+              />
+            </Group>
 
-          {d.employees && (
-            <Card title={t('sales.dashboard.groups.employees')}>
-              <Table
-                head={[
-                  t('sales.customers.owner'),
-                  targetLabel,
-                  t('sales.dashboard.achieved'),
-                  t('sales.dashboard.achievementPct'),
-                  t('sales.dashboard.openTasks'),
-                  t('sales.dashboard.scheduledMeetings'),
-                ]}
+            {d.employees && (
+              <Card title={t('sales.dashboard.groups.employees')}>
+                <Table
+                  head={[
+                    t('sales.customers.owner'),
+                    targetLabel,
+                    t('sales.dashboard.achieved'),
+                    t('sales.dashboard.achievementPct'),
+                    t('sales.dashboard.openTasks'),
+                    t('sales.dashboard.scheduledMeetings'),
+                  ]}
+                >
+                  {d.employees.map((e) => (
+                    <tr key={e.userId}>
+                      <Td className="font-medium">
+                        <Link to={e.links.customers} className="text-brand-700 hover:underline">
+                          {e.name}
+                        </Link>
+                      </Td>
+                      <Td className="tabular">
+                        {e.target === null ? '—' : sar(e.target)}
+                        <TargetMonthsMark entered={e.targetMonthsEntered} months={d.window.months} />
+                      </Td>
+                      <Td className="tabular">
+                        <Link to={e.links.achieved} className="hover:underline">
+                          {e.achieved === null ? '—' : sar(e.achieved)}
+                        </Link>
+                      </Td>
+                      <Td>
+                        <Progress bp={e.achievementBp} />
+                      </Td>
+                      <Td className="tabular">
+                        <Link to={e.links.tasks} className="hover:underline">
+                          {e.openTasks}
+                        </Link>
+                      </Td>
+                      <Td className="tabular">{e.scheduledMeetings}</Td>
+                    </tr>
+                  ))}
+                </Table>
+              </Card>
+            )}
+
+            <Group title={t('sales.dashboard.groups.collection')}>
+              <Stat
+                label={t('sales.dashboard.invoicesTotal')}
+                caption={basis(d.collection.invoices)}
+                card={d.collection.invoices}
+                withAmount
+              />
+              <Stat
+                label={t('sales.dashboard.invoicesPaid')}
+                caption={basis(d.collection.paid)}
+                card={d.collection.paid}
+                withAmount
+                tone="green"
+              />
+              <Stat
+                label={t('sales.dashboard.invoicesUnpaid')}
+                caption={basis(d.collection.unpaid)}
+                card={d.collection.unpaid}
+                withAmount
+                tone="amber"
+              />
+              <Stat
+                label={t('sales.dashboard.invoicesOverdue')}
+                caption={basis(d.collection.overdue)}
+                card={d.collection.overdue}
+                withAmount
+                tone="red"
+              />
+              <Stat
+                label={t('sales.dashboard.avgCollection')}
+                card={d.collection.avgCollectionDays}
+                format={(v) => days(v)}
+              />
+            </Group>
+
+            {d.budget && (
+              <Card
+                title={
+                  <span className="inline-flex items-center gap-2">
+                    <Lock className="size-4 text-slate-400" aria-hidden />{' '}
+                    {t('sales.dashboard.groups.budget')}
+                  </span>
+                }
               >
-                {d.employees.map((e) => (
-                  <tr key={e.userId}>
-                    <Td className="font-medium">
-                      <Link to={e.links.customers} className="text-brand-700 hover:underline">
-                        {e.name}
-                      </Link>
-                    </Td>
-                    <Td className="tabular">
-                      {e.target === null ? '—' : sar(e.target)}
-                      <TargetMonthsMark entered={e.targetMonthsEntered} months={d.window.months} />
-                    </Td>
-                    <Td className="tabular">
-                      <Link to={e.links.achieved} className="hover:underline">
-                        {e.achieved === null ? '—' : sar(e.achieved)}
-                      </Link>
-                    </Td>
-                    <Td>
-                      <Progress bp={e.achievementBp} />
-                    </Td>
-                    <Td className="tabular">
-                      <Link to={e.links.tasks} className="hover:underline">
-                        {e.openTasks}
-                      </Link>
-                    </Td>
-                    <Td className="tabular">{e.scheduledMeetings}</Td>
-                  </tr>
-                ))}
-              </Table>
-            </Card>
-          )}
-
-          <Group title={t('sales.dashboard.groups.collection')}>
-            <Stat
-              label={t('sales.dashboard.invoicesTotal')}
-              caption={basis(d.collection.invoices)}
-              card={d.collection.invoices}
-              withAmount
-            />
-            <Stat
-              label={t('sales.dashboard.invoicesPaid')}
-              caption={basis(d.collection.paid)}
-              card={d.collection.paid}
-              withAmount
-              tone="green"
-            />
-            <Stat
-              label={t('sales.dashboard.invoicesUnpaid')}
-              caption={basis(d.collection.unpaid)}
-              card={d.collection.unpaid}
-              withAmount
-              tone="amber"
-            />
-            <Stat
-              label={t('sales.dashboard.invoicesOverdue')}
-              caption={basis(d.collection.overdue)}
-              card={d.collection.overdue}
-              withAmount
-              tone="red"
-            />
-            <Stat
-              label={t('sales.dashboard.avgCollection')}
-              card={d.collection.avgCollectionDays}
-              format={(v) => days(v)}
-            />
-          </Group>
-
-          {d.budget && (
-            <Card
-              title={
-                <span className="inline-flex items-center gap-2">
-                  <Lock className="size-4 text-slate-400" aria-hidden /> {t('sales.dashboard.groups.budget')}
-                </span>
-              }
-            >
-              <p className="mb-3 text-xs text-slate-500">{t('sales.dashboard.budgetReadOnly')}</p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <ReadOnly label={t('sales.dashboard.deptRevenue')} value={d.budget.revenueHalalas} />
-                <ReadOnly label={t('sales.dashboard.spent')} value={d.budget.spentHalalas} />
-                <ReadOnly
-                  label={t('sales.dashboard.budgetRemaining')}
-                  value={d.budget.remainingBudgetHalalas}
-                />
-              </div>
-              {!d.budget.budgetsAvailable && (
-                <p className="mt-3 text-xs text-slate-500">{t('sales.dashboard.noBudgetYet')}</p>
-              )}
-            </Card>
-          )}
-        </div>
+                <p className="mb-3 text-xs text-slate-500">{t('sales.dashboard.budgetReadOnly')}</p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <ReadOnly label={t('sales.dashboard.deptRevenue')} value={d.budget.revenueHalalas} />
+                  <ReadOnly label={t('sales.dashboard.spent')} value={d.budget.spentHalalas} />
+                  <ReadOnly
+                    label={t('sales.dashboard.budgetRemaining')}
+                    value={d.budget.remainingBudgetHalalas}
+                  />
+                </div>
+                {!d.budget.budgetsAvailable && (
+                  <p className="mt-3 text-xs text-slate-500">{t('sales.dashboard.noBudgetYet')}</p>
+                )}
+              </Card>
+            )}
+          </div>
+        </CompareWindow.Provider>
       )}
     </>
   );
@@ -240,6 +253,7 @@ function Stat({
   tone?: 'green' | 'red' | 'amber';
   format?: (v: number | null) => string;
 }) {
+  const window = useContext(CompareWindow);
   const value =
     card.value === null
       ? '—'
@@ -266,6 +280,13 @@ function Stat({
         <div className="mt-0.5 text-xs text-slate-500 tabular">{sar(card.amountHalalas ?? undefined)}</div>
       )}
       <TargetMonthsMark entered={card.monthsEntered} months={card.months} />
+      {/* The invoices' cards are compared on their amount, the others on their figure (DECISIONS §45 Q1). */}
+      <KpiDelta
+        compare={card.compare}
+        value={withAmount ? card.amountHalalas : card.value}
+        snapshot={card.snapshot}
+        window={window}
+      />
     </>
   );
   return card.link ? (
@@ -316,7 +337,15 @@ export function Progress({ bp }: { bp: number | null }) {
 }
 
 /** The five SAL §11 KPIs as a compact strip; the full board is on /sales/kpi. */
-export function KpiStrip({ kpis, search }: { kpis: KpiValue[]; search?: string }) {
+export function KpiStrip({
+  kpis,
+  search,
+  window,
+}: {
+  kpis: KpiValue[];
+  search?: string;
+  window?: KpiComparisonWindow | null;
+}) {
   const { t } = useTranslation();
   return (
     <div className={`grid grid-cols-2 gap-3 ${kpis.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-5'}`}>
@@ -333,6 +362,7 @@ export function KpiStrip({ kpis, search }: { kpis: KpiValue[]; search?: string }
             </span>
           </div>
           <div className="mt-1 text-lg font-bold tabular">{formatKpi(k.unit, k.actual)}</div>
+          <KpiDelta compare={k.compare} value={k.actual} window={window} />
           <div className="text-xs text-slate-500 tabular">
             {t('sales.kpi.target')}: {formatKpi(k.unit, k.target)}
             {k.direction === 'lower' && k.target !== null ? ` ${t('sales.kpi.orLess')}` : ''}

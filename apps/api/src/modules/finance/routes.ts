@@ -55,6 +55,7 @@ import * as statements from './statements.service';
 import * as receipts from './receipts.service';
 import * as revenue from './revenue.service';
 import { sendHtml } from '../../core/templates/render';
+import { noStore } from '../../core/http/cache';
 
 /**
  * Finance API, phase 1 [FIN], mounted at `/api/v1/finance` beside the phase-0 routers (`/finance/invoices`) and the
@@ -128,7 +129,7 @@ r.post('/custodies/:id/return', ...authed, validate(finCustodyReturnSchema), jso
 
 // ---- F4: the dashboard, the archive and the export file [FIN §2, §13, §14.1, §14.9; DECISIONS §29 Q1, Q16, Q18] ----
 // The reports of FIN §9 run on the core export builder (`POST /export`, resources `fin.report.*`).
-r.get('/dashboard', ...authed, validate(finDashboardQuerySchema, 'query'), json((req) => dashboard.financeDashboard(req, req.query as never)));
+r.get('/dashboard', ...authed, noStore, validate(finDashboardQuerySchema, 'query'), json((req) => dashboard.financeDashboard(req, req.query as never)));
 r.get('/archive', ...authed, validate(finArchiveQuerySchema, 'query'), json((req) => archive.listArchive(req, req.query as never)));
 r.get('/ledger-exports', ...authed, validate(finLedgerExportListQuerySchema, 'query'), json((req) => ledgerExports.listLedgerExports(req, req.query as never)));
 r.get('/ledger-exports/preview', ...authed, validate(finLedgerExportInputSchema, 'query'), json((req) => ledgerExports.previewLedgerExport(req, String(req.query.from), String(req.query.to))));

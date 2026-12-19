@@ -15,11 +15,12 @@ export function Row({ label, children }: { label: string; children: ReactNode })
     </div>
   );
 }
-export function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: 'red' | 'amber' }) {
+export function Stat({ label, value, tone, footer }: { label: string; value: ReactNode; tone?: 'red' | 'amber'; footer?: ReactNode }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
       <div className="text-xs text-slate-500">{label}</div>
       <div className={`text-2xl font-bold tabular ${tone === 'red' ? 'text-red-700' : tone === 'amber' ? 'text-amber-700' : ''}`}>{value}</div>
+      {footer}
     </div>
   );
 }

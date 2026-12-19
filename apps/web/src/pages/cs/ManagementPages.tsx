@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { CS_KPIS, CS_REPORTS, CS_CHANNELS, CS_CHANNEL_AR, CS_CONVERSATION_TYPES, CS_CONVERSATION_TYPE_AR } from '@eayni/shared';
+import { CS_KPIS, CS_REPORTS, CS_CHANNELS, CS_CHANNEL_AR, CS_CONVERSATION_TYPES, CS_CONVERSATION_TYPE_AR, type KpiComparison, type KpiFreshness } from '@eayni/shared';
 import { api, get, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { query, useCsMeta } from './_data';
 import { useExportResources } from '@/lib/exportResources';
 
@@ -30,15 +31,28 @@ interface DashCard {
   note?: string;
   detail?: Record<string, number | null>;
   drill: string;
+  /** Against the same days of the month before [DECISIONS §45 Q1]. */
+  compare?: KpiComparison | null;
+  /** «لقطة حالية»: what is open now (Q2 (a)). */
+  snapshot?: boolean;
 }
 export function CsDashboardPage() {
   const { t } = useTranslation();
   const [period, setPeriod] = useState(monthOf());
-  const q = useQuery({ queryKey: ['cs', 'dashboard', period], queryFn: () => get<{ cards: DashCard[] }>(`/cs/dashboard${query({ period })}`) });
+  const q = useQuery({ queryKey: ['cs', 'dashboard', period], queryFn: () => get<{ cards: DashCard[] } & KpiFreshness>(`/cs/dashboard${query({ period })}`, { cache: 'no-store' }) });
   const kpi = useQuery({ queryKey: ['cs', 'kpi', period], queryFn: () => get<{ items: KpiRow[] }>(`/cs/kpi${query({ period })}`) });
   return (
     <>
-      <PageHeader title={t('cs.dash.title')} subtitle={t('cs.dash.subtitle')} actions={<Input type="month" dir="ltr" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} aria-label={t('cs.dash.period')} />} />
+      <PageHeader
+        title={t('cs.dash.title')}
+        subtitle={t('cs.dash.subtitle')}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Input type="month" dir="ltr" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} aria-label={t('cs.dash.period')} />
+            <DashboardFreshness computedAt={q.data?.computedAt} fetching={q.isFetching || kpi.isFetching} onRefresh={() => void Promise.all([q.refetch(), kpi.refetch()])} />
+          </div>
+        }
+      />
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
@@ -57,6 +71,7 @@ export function CsDashboardPage() {
                 {c.key === 'complaints' && c.detail && <div className="text-xs text-slate-500">{t('cs.dash.openComplaints', { n: c.detail.open })}</div>}
                 {c.key === 'lead_conversion' && c.detail && <div className="text-xs text-slate-500">{c.detail.percent === null ? '—' : t('cs.kpi.percent', { n: fmt(c.detail.percent) })}</div>}
                 {c.note && <div className="text-xs text-amber-700">{c.note}</div>}
+                <KpiDelta compare={c.compare} value={c.value} snapshot={c.snapshot} window={q.data.comparison} digits="arab" />
               </Link>
             ))}
           </div>

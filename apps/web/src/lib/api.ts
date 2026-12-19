@@ -88,7 +88,7 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
   return data as T;
 }
 
-export const get = <T>(path: string, opts?: Pick<Options, 'background'>) => api<T>(path, opts);
+export const get = <T>(path: string, opts?: Pick<Options, 'background' | 'cache'>) => api<T>(path, opts);
 export const post = <T>(path: string, body?: unknown) => api<T>(path, { method: 'POST', body });
 export const patch = <T>(path: string, body?: unknown) => api<T>(path, { method: 'PATCH', body });
 export const put = <T>(path: string, body?: unknown) => api<T>(path, { method: 'PUT', body });

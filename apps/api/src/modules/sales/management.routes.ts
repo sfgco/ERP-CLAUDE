@@ -16,6 +16,7 @@ import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
 import { requireAuth } from '../../core/auth/middleware';
 import { authorize } from '../../core/rbac/authorize';
+import { noStore } from '../../core/http/cache';
 import * as svc from './management.service';
 import { performanceReport, savePerformanceNote } from './performance.service';
 
@@ -58,6 +59,7 @@ salesManagementRouter.get(
   '/kpi',
   requireAuth(),
   authorize('sales.kpi', 'view'),
+  noStore,
   validate(salesKpiQuerySchema, 'query'),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json(await svc.salesKpis(req, req.query as z.infer<typeof salesKpiQuerySchema>));
@@ -79,6 +81,7 @@ salesManagementRouter.get(
   '/dashboard',
   requireAuth(),
   authorize('sales.dashboard', 'view'),
+  noStore,
   validate(salesDashboardQuerySchema, 'query'),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json(await svc.salesDashboard(req, req.query as z.infer<typeof salesDashboardQuerySchema>));
