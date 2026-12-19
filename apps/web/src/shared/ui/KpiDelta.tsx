@@ -14,6 +14,7 @@ export function KpiDelta({
   compare,
   value,
   snapshot,
+  untilEnd,
   window,
   digits,
   className,
@@ -21,13 +22,18 @@ export function KpiDelta({
   compare?: KpiComparison | null;
   value: number | null | undefined;
   snapshot?: boolean;
+  /**
+   * A figure kept per whole period (a monthly cell, a quarter's KPI) while its period runs: it is compared with the period
+   * before once complete, never a part against a whole (Q1 (a)).
+   */
+  untilEnd?: boolean;
   window?: KpiComparisonWindow | null;
   digits?: Digits;
   className?: string;
 }) {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
-  const view = deltaView(compare, value, snapshot, digits);
+  const view = untilEnd && !snapshot ? ({ kind: 'until_end' } as const) : deltaView(compare, value, snapshot, digits);
   const range = (r: KpiDayRange) =>
     t('dash.compare.range', {
       from: formatDate(`${r.from}T12:00:00+03:00`, { day: 'numeric', month: 'short' }),
@@ -38,6 +44,8 @@ export function KpiDelta({
     : undefined;
   const base = 'mt-0.5 flex items-center gap-1 text-[11px] leading-4';
   if (view.kind === 'none') return null;
+  if (view.kind === 'until_end')
+    return <div className={cx(base, 'text-slate-400', className)}>{t('dash.compare.untilEnd')}</div>;
   if (view.kind === 'snapshot')
     return (
       <div className={cx(base, 'text-slate-400', className)} title={t('dash.compare.snapshotHint')}>
@@ -62,6 +70,21 @@ export function KpiDelta({
       <Arrow className="size-3.5 shrink-0" aria-hidden />
       <span>{t(`dash.compare.${view.unitKey}`, { value: view.label })}</span>
       {view.tone !== 'neutral' && <span className="sr-only">{t(`dash.compare.${view.tone}`)}</span>}
+    </div>
+  );
+}
+
+/**
+ * «آخر إدخال» (Q21): on a card fed by a typed or imported number, the time that number was last entered — when the
+ * figure last changed — in the user's calendar. Nothing for a figure the system counts.
+ */
+export function LastEntry({ at, className }: { at?: string | null; className?: string }) {
+  const { t } = useTranslation();
+  const { formatDateTime } = usePrefs();
+  if (!at) return null;
+  return (
+    <div className={cx('mt-0.5 text-[11px] leading-4 text-slate-500 tabular', className)}>
+      {t('dash.compare.lastEntry', { time: formatDateTime(at) })}
     </div>
   );
 }

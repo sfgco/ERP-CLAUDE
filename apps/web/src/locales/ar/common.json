@@ -2617,7 +2617,9 @@
       "previousValue": "الفترة السابقة: {{value}}",
       "lastUpdated": "آخر تحديث: {{time}}",
       "refresh": "تحديث",
-      "refreshing": "جارٍ التحديث"
+      "refreshing": "جارٍ التحديث",
+      "lastEntry": "آخر إدخال: {{time}}",
+      "untilEnd": "تُقارن بالفترة السابقة بعد اكتمال الفترة"
     }
   },
   "export": {
