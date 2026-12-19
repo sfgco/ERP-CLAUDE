@@ -75,7 +75,10 @@ export interface JobFull extends JobCard {
   siteCorrected: boolean;
   source: { facts: { labelAr: string; value: string }[]; attachmentIds: string[]; log: LogRow[]; link: string; extra: Record<string, unknown> };
   actions: OpsActionDescriptor[];
-  can: { edit: boolean; assign: boolean; act: boolean };
+  /** OR9 (Q38 (c)): `tasks` — the desk raises a scrap follow-up task here; `markTasks` — the manager marks any of them. */
+  can: { edit: boolean; assign: boolean; act: boolean; tasks?: boolean; markTasks?: boolean };
+  /** The caller, so the assignee of a follow-up task may mark it. */
+  userId?: string;
   /** «جُدول 1 من 4» (R5): the visits against «عدد الزيارات» Sales set; null when the request has no count. */
   visitPlan?: { count: number; scheduled: number; done: number } | null;
   /** A container sale: «تم التواصل مع العميل» before the first visit date (R5, Q30). */

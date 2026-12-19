@@ -1,5 +1,5 @@
 import { Router, type RequestHandler } from 'express';
-import { heatmapQuerySchema, isCalendarDay, listOpsJobsQuerySchema, opsJobActionSchema, opsTeamSchema, setOpsSettingSchema, updateOpsJobSchema } from '@eayni/shared';
+import { heatmapQuerySchema, isCalendarDay, listOpsJobsQuerySchema, opsJobActionSchema, opsScrapTaskSchema, opsScrapTaskUpdateSchema, opsTeamSchema, setOpsSettingSchema, updateOpsJobSchema } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
@@ -77,6 +77,9 @@ r.get('/requests', ...authed, validate(listOpsJobsQuerySchema, 'query'), json((r
 r.get('/requests/:type/:id', ...authed, json((req) => jobs.getJob(req, req.params.type, req.params.id)));
 r.patch('/requests/:type/:id', ...authed, validate(updateOpsJobSchema), json((req) => jobs.updateJob(req, req.params.type, req.params.id, req.body)));
 r.post('/requests/:type/:id/actions', ...authed, validate(opsJobActionSchema), json((req) => jobs.actOnJob(req, req.params.type, req.params.id, req.body)));
+// OR9 [SAL §5.6; DECISIONS §44 Q38 (c)]: a scrap request's follow-up tasks, raised and marked through Sales' service.
+r.post('/requests/:type/:id/tasks', ...authed, validate(opsScrapTaskSchema), json((req) => jobs.addJobTask(req, req.params.type, req.params.id, req.body), 201));
+r.patch('/requests/:type/:id/tasks/:taskId', ...authed, validate(opsScrapTaskUpdateSchema), json((req) => jobs.updateJobTask(req, req.params.type, req.params.id, req.params.taskId, req.body)));
 r.post('/requests/:type/:id/contacted', ...authed, validate(opsCustomerContactSchema), json((req) => jobs.recordCustomerContact(req, req.params.type, req.params.id, req.body)));
 
 // ---- O2: visits, the field screen, weights and materials [OPS §2.2, §2.4, §3; SUS §10] ----------------------
