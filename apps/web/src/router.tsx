@@ -109,6 +109,7 @@ import { ScrapPage } from './pages/ops/ScrapPage';
 import { ContainerPage, ContainersPage, LabelsPage, QrLandingPage, ScanPage } from './pages/ops/ContainersPages';
 import { AvailabilityPage, DeliveriesPage, VehiclePage, VehiclesPage } from './pages/ops/VehiclesPages';
 import { FinanceOperationsPage, OpsDashboardPage, OpsReportsPage } from './pages/ops/ManagementPages';
+import { OpsMonthlyReportPage } from './pages/ops/MonthlyReportPage';
 import { ImpactPage, SustainabilityDashboardPage, SustainabilityReportsPage, SustainabilityTargetsPage } from './pages/sustainability/ImpactPages';
 import { CertificatesPage, RevenuePage } from './pages/sustainability/OutcomesPages';
 import { AgreementsPage, PartnershipPage, PartnershipsPage } from './pages/sustainability/PartnershipsPages';
@@ -878,6 +879,11 @@ export const router = createBrowserRouter([
               {
                 element: <RequirePermission resource="ops.reports" action="export" />,
                 children: [{ path: '/ops/reports', element: <OpsReportsPage /> }],
+              },
+              // OR6 [OPS §5, §6; DECISIONS §44 N5]: «التقرير الشهري» — the Operations manager and the executive.
+              {
+                element: <RequirePermission resource="ops.reports" action="view" />,
+                children: [{ path: '/ops/monthly-report', element: <OpsMonthlyReportPage /> }],
               },
               // The policy page: Customer Service reads it, the executive and the system admin change it — the API decides.
               { path: '/cs/share-policy', element: <SharePolicyPage /> },

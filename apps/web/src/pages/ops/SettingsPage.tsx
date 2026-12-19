@@ -27,6 +27,8 @@ interface SettingRow {
   descriptionAr: string;
   value: unknown;
   provisional: boolean;
+  /** OR6: what the monthly report's areas may hold (the cities list) and its paper items (the price list's materials). */
+  options?: { value: string; labelAr: string }[];
 }
 interface Team {
   _id: string;
@@ -60,9 +62,15 @@ export function OpsSettingsPage() {
             <Spinner />
           ) : (
             <div className="space-y-4">
-              {s.data.items.map((row) => (
-                <SettingEditor key={row.key} row={row} canEdit={s.data.canEdit} />
-              ))}
+              {s.data.items.map((row) =>
+                opsSettingKind(row.key) === 'areas' ? (
+                  <AreasEditor key={row.key} row={row} canEdit={s.data.canEdit} />
+                ) : opsSettingKind(row.key) === 'itemList' ? (
+                  <ItemsEditor key={row.key} row={row} canEdit={s.data.canEdit} />
+                ) : (
+                  <SettingEditor key={row.key} row={row} canEdit={s.data.canEdit} />
+                ),
+              )}
             </div>
           )}
         </Card>
@@ -113,6 +121,187 @@ export function OpsSettingsPage() {
 }
 
 const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+function useSaveSetting(key: string) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: (value: unknown) => put(`/ops/settings/${key}`, { value }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['ops'] });
+      toast(t('ops.job.saved'));
+    },
+  });
+}
+function SettingHead({ row }: { row: SettingRow }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <div className="block text-sm font-medium">
+        {row.labelAr} {row.provisional && <Badge tone="amber">{t('ops.settings.provisional')}</Badge>}
+      </div>
+      <p className="text-xs text-slate-500">{row.descriptionAr}</p>
+    </>
+  );
+}
+
+interface Area {
+  key: string;
+  nameAr: string;
+  active: boolean;
+  cities: string[];
+}
+/**
+ * «مناطق التقرير الشهري» (OR6; DECISIONS §44 Q27, Q48 reworded, O8): an area is added, renamed or stopped — a saved one is
+ * never removed (the server refuses it) — and its cities are chosen from the cities list, each under one area only.
+ */
+function AreasEditor({ row, canEdit }: { row: SettingRow; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const saved = listOf(row.value) as Area[];
+  const [areas, setAreas] = useState<Area[]>(() =>
+    saved.map((a) => ({ ...a, cities: [...(a.cities ?? [])] })),
+  );
+  const m = useSaveSetting(row.key);
+  const savedKeys = new Set(saved.map((a) => a.key));
+  const options = row.options ?? [];
+  const holder = (city: string, self: string) => areas.find((a) => a.key !== self && a.cities.includes(city));
+  const patch = (i: number, next: Partial<Area>) =>
+    setAreas(areas.map((a, j) => (j === i ? { ...a, ...next } : a)));
+  return (
+    <div className="space-y-1.5 border-b border-slate-100 pb-3 last:border-0">
+      <SettingHead row={row} />
+      {!options.length && <p className="text-xs text-amber-700">{t('ops.settings.noCities')}</p>}
+      <ul className="space-y-2">
+        {areas.map((a, i) => (
+          <li key={a.key} className="rounded-lg border border-slate-200 p-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                className="min-w-0 flex-1"
+                aria-label={t('ops.settings.areaName')}
+                disabled={!canEdit}
+                value={a.nameAr}
+                onChange={(e) => patch(i, { nameAr: e.target.value })}
+              />
+              <label className="flex min-h-11 items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  disabled={!canEdit}
+                  checked={a.active}
+                  onChange={(e) => patch(i, { active: e.target.checked })}
+                />
+                {t('ops.settings.areaActive')}
+              </label>
+              {canEdit && !savedKeys.has(a.key) && (
+                <button
+                  type="button"
+                  className="text-xs text-red-700 hover:underline"
+                  onClick={() => setAreas(areas.filter((_, j) => j !== i))}
+                >
+                  {t('actions.remove')}
+                </button>
+              )}
+            </div>
+            {options.length > 0 && (
+              <details className="mt-1">
+                <summary className="min-h-8 cursor-pointer text-xs text-slate-600">
+                  {t('ops.settings.areaCities')} ({a.cities.length})
+                </summary>
+                <div className="mt-1 grid grid-cols-2 gap-1 sm:grid-cols-3">
+                  {options.map((o) => {
+                    const other = holder(o.value, a.key);
+                    return (
+                      <label
+                        key={o.value}
+                        className={`flex min-h-9 items-center gap-2 text-xs ${other ? 'text-slate-400' : ''}`}
+                      >
+                        <input
+                          type="checkbox"
+                          disabled={!canEdit || !!other}
+                          checked={a.cities.includes(o.value)}
+                          onChange={(e) =>
+                            patch(i, {
+                              cities: e.target.checked
+                                ? [...a.cities, o.value]
+                                : a.cities.filter((c) => c !== o.value),
+                            })
+                          }
+                        />
+                        {o.labelAr}
+                        {other && ` (${other.nameAr})`}
+                      </label>
+                    );
+                  })}
+                </div>
+              </details>
+            )}
+          </li>
+        ))}
+      </ul>
+      {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
+      {canEdit && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            onClick={() =>
+              setAreas([
+                ...areas,
+                { key: `area_${Date.now().toString(36)}`, nameAr: '', active: true, cities: [] },
+              ])
+            }
+          >
+            {t('ops.settings.addArea')}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={m.isPending}
+            onClick={() => m.mutate(areas.map((a) => ({ ...a, nameAr: a.nameAr.trim() })))}
+          >
+            {t('actions.save')}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** «أصناف الكرتون والورق» (OR6; DECISIONS §44 Q25): the price list's material items the row covers — empty until chosen. */
+function ItemsEditor({ row, canEdit }: { row: SettingRow; canEdit: boolean }) {
+  const { t } = useTranslation();
+  const [ids, setIds] = useState<string[]>(() => listOf(row.value).map(String));
+  const m = useSaveSetting(row.key);
+  const options = row.options ?? [];
+  return (
+    <div className="space-y-1.5 border-b border-slate-100 pb-3 last:border-0">
+      <SettingHead row={row} />
+      {!options.length ? (
+        <p className="text-xs text-slate-500">{t('ops.settings.noItems')}</p>
+      ) : (
+        <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+          {options.map((o) => (
+            <label key={o.value} className="flex min-h-9 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                disabled={!canEdit}
+                checked={ids.includes(o.value)}
+                onChange={(e) =>
+                  setIds(e.target.checked ? [...ids, o.value] : ids.filter((x) => x !== o.value))
+                }
+              />
+              {o.labelAr}
+            </label>
+          ))}
+        </div>
+      )}
+      {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
+      {canEdit && options.length > 0 && (
+        <Button variant="secondary" disabled={m.isPending} onClick={() => m.mutate(ids)}>
+          {t('actions.save')}
+        </Button>
+      )}
+    </div>
+  );
+}
 
 function SettingEditor({ row, canEdit }: { row: SettingRow; canEdit: boolean }) {
   const { t } = useTranslation();

@@ -55,6 +55,16 @@ describe('ERP-002 — every Operations setting has an editor kind that fits its 
           return v === null || (Array.isArray(v) && v.every((x) => typeof x === 'number'));
         case 'textList':
           return Array.isArray(v) && v.every((x) => typeof x === 'string');
+        // OR6: the monthly report's areas and the ids of its paper items.
+        case 'areas':
+          return (
+            Array.isArray(v) &&
+            v.every(
+              (x) => !!x && typeof x === 'object' && typeof x.key === 'string' && Array.isArray(x.cities),
+            )
+          );
+        case 'itemList':
+          return Array.isArray(v) && v.every((x) => typeof x === 'string');
         default:
           return false;
       }
