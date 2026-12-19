@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import {
   DELIVERY_ZONE_AR,
+  OPS_MATERIAL_NONE,
   SALES_REQUEST_STATE_AR,
   SALES_SERVICE_TYPE_AR,
   type OpsActionDescriptor,
@@ -10,7 +11,9 @@ import {
 } from '@eayni/shared';
 import { badRequest, forbidden } from '../../core/http/errors';
 import { getWorkflow } from '../../core/workflow/engine';
-import { csCustomerCards } from '../crm/service';
+import { csCustomerCards, customerContact } from '../crm/service';
+import { riyadhDate } from '../../core/dates/businessDays';
+import { materialNames } from '../ops/weights/materials';
 import type { OpsSourceDetail, OpsSourcePort, OpsSourceRow } from '../ops/ports';
 import { SalesRequest, SalesRequestAction, type SalesRequestDoc } from './requests.model';
 import { addAssessment, getRequest, transitionRequest } from './requests.service';
@@ -47,18 +50,21 @@ const dateOrNull = (v: unknown) => (typeof v === 'string' || v instanceof Date ?
 async function toRows(docs: SalesRequestDoc[]): Promise<OpsSourceRow[]> {
   if (!docs.length) return [];
   const ids = docs.map((d) => (d as unknown as { _id: Types.ObjectId })._id);
-  const [customers, firstOps] = await Promise.all([
+  const [customers, firstOps, siteContacts] = await Promise.all([
     csCustomerCards(docs.map((d) => d.customerId)),
     SalesRequestAction.aggregate<{ _id: Types.ObjectId; at: Date }>([
       { $match: { requestId: { $in: ids }, holderTo: 'ops' } },
       { $group: { _id: '$requestId', at: { $min: '$at' } } },
     ]),
+    // «جهة الاتصال في الموقع» (R4): read from the customer file, never copied onto the request.
+    Promise.all(docs.map((d) => customerContact(d.customerId, details(d).siteContactId))),
   ]);
   const referred = new Map(firstOps.map((x) => [String(x._id), x.at]));
-  return docs.map((r) => {
+  return docs.map((r, i) => {
     const id = String((r as unknown as { _id: unknown })._id);
     const d = details(r);
     const c = customers.get(String(r.customerId));
+    const site = siteContacts[i];
     return {
       sourceType: 'sales_request',
       sourceId: id,
@@ -81,7 +87,11 @@ async function toRows(docs: SalesRequestDoc[]): Promise<OpsSourceRow[]> {
       sourceAssigneeUserId: null,
       followerUserIds: [String(r.ownerUserId)],
       rentalDays: typeof d.rentalDurationDays === 'number' ? d.rentalDurationDays : undefined,
-      contact: str(d.contactPersonName) || str(d.contactPhone) || str(d.mobile) ? { name: str(d.contactPersonName), phone: str(d.contactPhone) || str(d.mobile) } : undefined,
+      contact: site
+        ? { name: site.name, phone: site.phone }
+        : str(d.contactPersonName) || str(d.contactPhone) || str(d.mobile)
+          ? { name: str(d.contactPersonName), phone: str(d.contactPhone) || str(d.mobile) }
+          : undefined,
       updatedAt: (r as unknown as { updatedAt: Date }).updatedAt,
     };
   });
@@ -171,6 +181,17 @@ export const salesOpsPort: OpsSourcePort = {
     show('الشخص المسؤول', d.contactPersonName);
     show('وصف المواد', d.materialDescription);
     show('ملاحظات', d.notes);
+    // R4 [SAL §5.1; DECISIONS §42 Q29, Q52, Q53, §44 O1]: what Sales set, read-only for Operations.
+    show('عدد الزيارات', d.visitCount);
+    if (Array.isArray(d.materialCodes) && d.materialCodes.length) {
+      const names = await materialNames();
+      show('المواد', (d.materialCodes as string[]).map((c) => (c === OPS_MATERIAL_NONE ? 'لا يوجد' : (names.get(c) ?? c))));
+    }
+    show('مادة الحاوية', d.containerMaterial);
+    if (r.type === 'containerSale') {
+      show('موعد التسليم للعميل', typeof d.requestedDeliveryDate === 'string' ? riyadhDate(new Date(d.requestedDeliveryDate)) : undefined);
+      show('تاريخ استلام المشتريات للحاويات', r.procurement?.deliveryDate ? riyadhDate(new Date(r.procurement.deliveryDate)) : undefined);
+    }
     const extra: Record<string, unknown> = {
       operations: r.operations ?? null,
       // «توثيق السعر المتفق عليه بالتنسيق مع المبيعات» [OPS §2.2 step 5; Q2]: Sales' price, read-only here.
