@@ -6,6 +6,7 @@ import { businessDaysBetween, loadHolidaySet, subtractBusinessDays } from '../da
 import { Department } from '../org/model';
 import { User } from '../auth/model';
 import { getWorkflow } from '../workflow/engine';
+import { AppError } from '../http/errors';
 
 /**
  * «الطلبات الواقفة» [DECISIONS §45 Q6–Q9, Q26–Q28; INSIGHTS_PLAN §3.5]: a record in a non-final state whose state has not
@@ -118,6 +119,23 @@ async function departmentNames(): Promise<Map<string, string>> {
 
 type Hit = StaleHit & { source: string };
 
+/**
+ * One source's hits. A module that refuses the caller (403/404) or is not set up yet — its department missing from the
+ * org chart (400) — simply has nothing to show here; only a server error stops the answer.
+ */
+async function readSource(
+  s: StaleSource,
+  req: AuthedRequest,
+  q: { cutoff: Date; department?: string; all?: boolean },
+): Promise<StaleHit[] | null> {
+  try {
+    return await s.find(req, q);
+  } catch (e) {
+    if (e instanceof AppError && e.status < 500) return null;
+    throw e;
+  }
+}
+
 /** Every registered source's hits for the caller, oldest first. */
 async function collect(
   req: AuthedRequest,
@@ -129,7 +147,7 @@ async function collect(
       [...sources.values()]
         .filter((s) => !q.only || q.only(s.key))
         .map(async (s) =>
-          ((await s.find(req, { cutoff, department: q.department, all: q.all })) ?? []).map((h) => ({
+          ((await readSource(s, req, { cutoff, department: q.department, all: q.all })) ?? []).map((h) => ({
             ...h,
             source: s.key,
           })),
