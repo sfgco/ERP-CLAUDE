@@ -43,7 +43,8 @@ export const TARGET_STATUS_AR: Record<TargetStatus, string> = {
   no_source: 'لا يوجد مصدر للفعلي بهذا التفصيل',
   no_data: 'لا توجد بيانات فعلية بعد',
 };
-export const TARGET_SOURCES = ['governance', 'business_development', 'sales', 'cs', 'procurement', 'it', 'marketing', 'sustainability'] as const;
+/** GOV-a [DECISIONS §44]: Operations is a source of measures too («ops»), its targets set by its manager in the one store. */
+export const TARGET_SOURCES = ['governance', 'business_development', 'sales', 'cs', 'procurement', 'it', 'marketing', 'sustainability', 'ops'] as const;
 export type TargetSource = (typeof TARGET_SOURCES)[number];
 /** Who made a version: Governance, the department's manager (answer a), Business Development or a module's own role. */
 export const TARGET_EDITOR_ROLES = ['governance', 'department_manager', 'business_development', 'module'] as const;

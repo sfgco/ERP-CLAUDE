@@ -28,7 +28,8 @@ interface OldVersion {
   byName?: string | null;
   at?: Date | null;
 }
-export type TakeoverResult = Record<ModuleSource, { cells: number; versions: number }>;
+/** The six modules that had targets of their own before the one store; Operations never had any (GOV-a). */
+export type TakeoverResult = Record<Exclude<ModuleSource, 'ops'>, { cells: number; versions: number }>;
 
 async function departmentIds(): Promise<Map<string, string>> {
   const rows = await Department.find({ code: { $in: ['sales', 'cs', 'procurement', 'it', 'marketing', 'sustainability'] }, deletedAt: null }).select('code').lean();

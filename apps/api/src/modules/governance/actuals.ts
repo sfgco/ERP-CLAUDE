@@ -1,6 +1,6 @@
 import { SALES_SERVICE_TYPE_AR, type TargetUnit } from '@eayni/shared';
 import type { AuthedRequest } from '../../core/http/context';
-import { listKpiDefinitions } from '../../core/kpi/registry';
+import { kpiReader, listKpiDefinitions } from '../../core/kpi/registry';
 import { targetMonths, targetPeriodBounds } from '../../core/targets/service';
 import { kpiFactor, toStored } from '../../core/targets/modules';
 import { riyadhDate } from '../../core/dates/businessDays';
@@ -49,7 +49,8 @@ export function measures(): Measure[] {
     module: d.module,
     cumulative: CUMULATIVE_UNITS.has(d.unit),
     byService: d.module === 'sales',
-    sourced: SOURCED_MODULES.has(d.module),
+    // GOV-a: a module that registered a month reader (Operations) is a source too.
+    sourced: SOURCED_MODULES.has(d.module) || !!kpiReader(d.module),
   }));
   return [...FINANCE_MEASURES, ...registered.filter((m) => !FINANCE_MEASURES.some((f) => f.code === m.code))];
 }
@@ -76,6 +77,8 @@ async function monthly(m: Measure, month: string): Promise<number | null> {
   // bd-b6 (port P1): Business Development's KPIs [BD §6], computed by BD; «نسبة تحسن أداء الإدارات» is read from this very store
   // on BD's own screen only (reading it here would read the store from inside the store).
   if (m.module === 'business_development') return m.code === 'bd.dept_improvement' ? null : bdKpiMonthActual(m.code, month);
+  const reader = kpiReader(m.module);
+  if (reader) return (await reader(month))[m.code]?.actual ?? null;
   if (m.module === 'sustainability') {
     // The card shows «المواد المحولة عن المرادم» in tons; the measure (and its target) is kept in kilograms (g6).
     const actual = (await susCards(month)).find((c) => c.code === m.code)?.actual ?? null;
