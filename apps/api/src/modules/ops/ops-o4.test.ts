@@ -65,8 +65,8 @@ describe('Operations O4 — dashboard, performance, reports, Finance notices [OP
     await api(fx.t.khalid).post('/ops/vehicles', { plate: 'تجريبي-٩٠٢', typeLabel: 'شاحنة', homeSiteId: site, serviceAreas: [{ region: 'الرياض' }] });
     expect((await api(fx.t.turki).post('/ops/vehicles/bookings', { vehicleId: car._id, from: new Date(Date.now() - 3600_000).toISOString(), to: new Date(Date.now() + 2 * 3600_000).toISOString() })).status).toBe(201);
     const cards = (await api(fx.t.khalid).get('/ops/dashboard')).body.cards;
-    expect(cards.containersInUse).toEqual({ value: 2, link: '/ops/containers?inUse=true' });
-    expect(cards.vehiclesBusy).toEqual({ value: 1, link: '/ops/vehicles?status=on_mission' });
+    expect(cards.containersInUse).toEqual({ value: 2, link: '/ops/containers?inUse=true', snapshot: true });
+    expect(cards.vehiclesBusy).toEqual({ value: 1, link: '/ops/vehicles?status=on_mission', snapshot: true });
     const inUse = (await api(fx.t.khalid).get(cards.containersInUse.link)).body;
     expect(inUse.total).toBe(2);
     expect(inUse.items.map((c: { status: string }) => c.status)).toEqual(['reserved', 'reserved']);
