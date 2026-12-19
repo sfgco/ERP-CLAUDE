@@ -9,6 +9,7 @@ import { isoToLocalInput, localInputToIso, riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { downloadAttachment } from '@/shared/files/FileUploader';
 import { PHASE_TONE, mapsLink, useOpsMeta, type JobFull } from './_data';
 import { JobContact } from './JobContact';
 import { Attachments, FilesInput, LogList, Row, WeightLines, toLines, type Picked } from './_ui';
@@ -39,7 +40,11 @@ export function JobPage() {
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   if (q.isLoading || !j) return <Spinner />;
   const map = mapsLink(j.lat, j.lng, j.locationUrl);
-  const extra = j.source.extra as { scrap?: { agreedPriceHalalas: number | null; actualWeightKg: number | null } | null };
+  const extra = j.source.extra as {
+    scrap?: { agreedPriceHalalas: number | null; actualWeightKg: number | null } | null;
+    /** SR7 [DECISIONS §43 Q22]: files the source added after sending the request, with who added them and when. */
+    newFiles?: { attachmentId: string; name: string; byName: string; at: string }[];
+  };
   return (
     <>
       <PageHeader
@@ -98,6 +103,20 @@ export function JobPage() {
             <div className="mt-3">
               <Attachments ids={j.source.attachmentIds} />
             </div>
+            {!!extra.newFiles?.length && (
+              <div className="mt-3 space-y-1">
+                <div className="text-sm text-slate-500">{t('ops.job.newFiles')}</div>
+                {extra.newFiles.map((f) => (
+                  <div key={f.attachmentId} className="flex flex-wrap items-center gap-2 text-sm">
+                    <Badge tone="amber">{t('ops.job.newFile')}</Badge>
+                    <Button variant="ghost" onClick={() => downloadAttachment(f.attachmentId)}>
+                      <span className="max-w-[14rem] truncate">{f.name}</span>
+                    </Button>
+                    <span className="text-xs text-slate-500">{t('ops.job.addedBy', { name: f.byName, at: formatDateTime(f.at) })}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </Card>
           <JobContact job={j} />
           {/* OR9 (Q38 (c)): where the money stands and the SAL §5.6 follow-up tasks, Sales' records. */}

@@ -158,6 +158,8 @@ export const NOTIFICATION_TYPES = [
   'sustainability.initiative.completed', // SUS §6.2.4–6
   'sustainability.destruction.to_operations', // SUS §9
   'sustainability.destruction.state_changed', // SUS §9
+  'sustainability.initiative.document_added', // SR7 — DECISIONS §43 Q22
+  'sustainability.destruction.document_added', // SR7 — DECISIONS §43 Q22
   'sustainability.certificate.issued', // SUS §6.2
   'sustainability.revenue.awaiting_approval', // SUS §13, FIN §12
   'sustainability.revenue.approved', // SUS §6.2.5
@@ -443,6 +445,8 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'sustainability.initiative.completed': 'تم إنجاز المبادرة ورُفعت الصور والأوزان',
   'sustainability.destruction.to_operations': 'طلب إتلاف مواد مجاناً بانتظار التشغيل',
   'sustainability.destruction.state_changed': 'تحديث على حالة طلب إتلاف مجاني',
+  'sustainability.initiative.document_added': 'مستند جديد على مبادرة لدى التشغيل',
+  'sustainability.destruction.document_added': 'مستند جديد على طلب إتلاف مجاني لدى التشغيل',
   'sustainability.certificate.issued': 'صدرت شهادة لجهة مشاركة في مبادرة',
   'sustainability.revenue.awaiting_approval': 'إيراد مبادرة بانتظار اعتماد مدير المالية',
   'sustainability.revenue.approved': 'اعتمدت المالية إيراد مبادرة',

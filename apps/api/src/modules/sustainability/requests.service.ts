@@ -34,6 +34,7 @@ import { SusDestruction, SusInitiative } from './model';
 import { certificateOf, revenueOf } from './outcomes.service';
 import { assertReceiptInput, insertReceipt, receiptsOf } from './receipts.service';
 import { findReceipts } from '../ops/weights/receipts';
+import { visitAssigneesOfSource } from '../ops/reads';
 import { assertListValue, assertMaterials, entityNames, eventsOf, logEvent, materialNames, requireEntity } from './service';
 import { SUS_WORKFLOW } from './workflows';
 
@@ -310,8 +311,31 @@ export async function updateRequest(req: AuthedRequest, kind: SusRequestKind, id
     await M(kind).updateOne({ _id: r._id }, { ...(Object.keys(fields).length ? { $set: fields } : {}), ...(addAttachmentIds?.length ? { $addToSet: { attachmentIds: { $each: addAttachmentIds } } } : {}) }, { session });
     await logEvent(req, { recordType: kind, recordId: r._id, type: 'edited', fields: changed }, session);
     await recordAudit(actorFrom(req), { action: 'update', resource: RESOURCE[kind], resourceId: id, before, after: fields }, session);
+    // SR7 [DECISIONS §43 Q22]: a file added once the request has reached Operations is a hand-off of its own.
+    if (addAttachmentIds?.length)
+      await publish({ type: `sustainability.${kind}.document_added`, aggregateType: RECORD[kind], aggregateId: String(r._id), actorUserId: String(req.auth.user._id), payload: { id: String(r._id), number: r.number, attachmentIds: addAttachmentIds } }, session);
   });
+  if (addAttachmentIds?.length) await tellOperationsOfDocument(kind, r, String(req.auth.user._id));
   return getRequest(req, kind, id);
+}
+
+/**
+ * «مستند جديد على INI-…» (SR7 [DECISIONS §43 Q22]): Operations' desk, on Operations' request page, and the people named on
+ * the request's open visits, on their visit. The one who added it is not told.
+ */
+async function tellOperationsOfDocument(kind: SusRequestKind, r: { _id: unknown; number: string }, me: string) {
+  const sourceType = kind === 'initiative' ? 'sus_initiative' : 'sus_destruction';
+  const type = `sustainability.${kind}.document_added` as NotificationType;
+  const bodyAr = `مستند جديد على ${r.number}`;
+  const data = { id: String(r._id), kind };
+  const desk = (await operationsUserIds()).filter((u) => u !== me);
+  if (desk.length) await notify({ userIds: desk, type, bodyAr, link: `/ops/requests/${sourceType}/${String(r._id)}`, data });
+  const told = new Set([...desk, me]);
+  for (const v of await visitAssigneesOfSource(sourceType, String(r._id))) {
+    const userIds = v.userIds.filter((u) => !told.has(u));
+    userIds.forEach((u) => told.add(u));
+    if (userIds.length) await notify({ userIds, type, bodyAr, link: `/ops/visits/${v.visitId}`, data: { ...data, visitId: v.visitId } });
+  }
 }
 
 // ------------------------------------------------------------------------------------------------

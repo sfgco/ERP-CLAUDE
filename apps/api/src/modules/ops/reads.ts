@@ -61,3 +61,23 @@ export async function arrivalHeatmap(range: { from: string; to: string }, now = 
   ]);
   return foldHeatmap(rows, range, now);
 }
+
+/**
+ * The people named on a source request's open visits (SR7 [DECISIONS §43 Q22]): a document added on the request after
+ * it was sent reaches them with Operations' desk. Visits done, not done or cancelled are left out.
+ */
+export async function visitAssigneesOfSource(
+  sourceType: string,
+  sourceId: string,
+): Promise<{ visitId: string; userIds: string[] }[]> {
+  if (!Types.ObjectId.isValid(sourceId)) return [];
+  const rows = await OpsVisit.find({
+    sourceType,
+    sourceId: new Types.ObjectId(sourceId),
+    deletedAt: null,
+    state: { $nin: ['done', 'not_done', 'cancelled'] },
+  })
+    .select('assigneeUserIds')
+    .lean();
+  return rows.map((v) => ({ visitId: String(v._id), userIds: (v.assigneeUserIds ?? []).map(String) }));
+}
