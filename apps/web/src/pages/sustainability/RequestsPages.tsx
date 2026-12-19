@@ -11,7 +11,7 @@ import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeade
 import { useToast } from '@/shared/ui/Toast';
 import { downloadAttachment } from '@/shared/files/FileUploader';
 import { KIND_PATH, REQUEST_TONE, REVENUE_TONE, kg, query, sar, useEntities, useSusMeta, type ActionView, type RequestCard, type RequestFull, type RequestKind } from './_data';
-import { Attachments, FilesInput, LogList, Row, useFiles } from './_ui';
+import { Attachments, FilesInput, LogList, Row, SusTabs, useFiles } from './_ui';
 import { EntityDialog } from './EntitiesPage';
 
 /**
@@ -144,6 +144,7 @@ export function InitiativesPage() {
   return (
     <>
       <PageHeader title={t('sus.initiative.title')} subtitle={t('sus.initiative.subtitle')} />
+      <SusTabs group="initiatives" />
       <RequestsList kind="initiative" incoming={false} />
     </>
   );
@@ -153,6 +154,7 @@ export function DestructionRequestsPage() {
   return (
     <>
       <PageHeader title={t('sus.destruction.title')} subtitle={t('sus.destruction.subtitle')} />
+      <SusTabs group="initiatives" />
       <RequestsList kind="destruction" incoming={false} />
     </>
   );

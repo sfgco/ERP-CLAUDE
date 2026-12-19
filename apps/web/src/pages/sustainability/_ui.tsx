@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { Button } from '@/shared/ui';
@@ -83,5 +85,53 @@ export function Stat({ label, value, tone }: { label: string; value: ReactNode; 
       <div className="text-xs text-slate-500">{label}</div>
       <div className={`text-2xl font-bold tabular ${tone === 'red' ? 'text-red-700' : tone === 'amber' ? 'text-amber-700' : ''}`}>{value}</div>
     </div>
+  );
+}
+
+/**
+ * SR3 [SUS §5; DECISIONS §43 Q7 (a)]: the department's menu holds eight entries; what left it is a tab on its page. Every
+ * address stays and opens its page on its tab; each tab shows by the grant that showed its entry before.
+ */
+const SUS_TABS = {
+  initiatives: [
+    { to: '/sustainability/initiatives', label: 'nav.susInitiatives', resource: 'sustainability.initiatives' },
+    { to: '/sustainability/destruction', label: 'nav.susDestruction', resource: 'sustainability.destruction' },
+  ],
+  reports: [
+    { to: '/sustainability/dashboard', label: 'nav.susDashboard', resource: 'sustainability.dashboard' },
+    { to: '/sustainability/reports', label: 'nav.susReports', resource: 'sustainability.receipts' },
+    { to: '/sustainability/annual-report', label: 'nav.susAnnualReport', resource: 'sustainability.reports' },
+    { to: '/sustainability/impact', label: 'nav.susImpact', resource: 'sustainability.impact' },
+  ],
+  outcomes: [
+    { to: '/sustainability/revenue', label: 'sus.tabs.revenue', resource: 'sustainability.revenue' },
+    { to: '/sustainability/certificates', label: 'nav.susCertificates', resource: 'sustainability.certificates' },
+  ],
+} as const;
+export type SusTabGroup = keyof typeof SUS_TABS;
+export const susTabAddresses = (group: SusTabGroup): string[] => SUS_TABS[group].map((x) => x.to);
+
+export function SusTabs({ group }: { group: SusTabGroup }) {
+  const { t } = useTranslation();
+  const { can } = useAuth();
+  const here = useLocation().pathname;
+  const tabs = SUS_TABS[group].filter((x) => can(x.resource, 'view'));
+  if (tabs.length < 2) return null;
+  return (
+    <nav className="mb-4 flex flex-wrap gap-2" aria-label={t(`sus.tabs.${group}`)}>
+      {tabs.map((x) => {
+        const on = here === x.to || here.startsWith(`${x.to}/`);
+        return (
+          <Link
+            key={x.to}
+            to={x.to}
+            aria-current={on ? 'page' : undefined}
+            className={`rounded-lg border px-3 py-1.5 text-sm ${on ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-brand-300'}`}
+          >
+            {t(x.label)}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

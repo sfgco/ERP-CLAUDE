@@ -94,7 +94,6 @@ function Tabs() {
     { to: '/sustainability/agreements', label: t('sus.agreements.title'), show: true },
     { to: '/sustainability/grants', label: t('sus.grants.title'), show: !!meta.data?.can.viewGrants },
     { to: '/sustainability/leads', label: t('sus.leads.title'), show: !!meta.data?.can.viewLeads },
-    { to: '/sustainability/partners', label: t('nav.susEntities'), show: true },
   ];
   return (
     <nav className="mb-4 flex flex-wrap gap-2" aria-label={t('sus.partnerships.section')}>

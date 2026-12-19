@@ -228,14 +228,35 @@ describe('the department groups (Q26, Q27)', () => {
     ).toBe(true);
   });
 
-  it('the agreements entry is «اعتماد الاتفاقيات» for whoever approves them (§26 Q7)', () => {
+  it('the agreements entry is «اعتماد الاتفاقيات» for whoever approves them (§26 Q7); the others reach them as a tab (§43 Q7)', () => {
     const viewer = ctx({ grants: { 'sustainability.agreements:view': 'all' } });
     const approver = ctx({
       grants: { 'sustainability.agreements:view': 'all', 'sustainability.agreements:approve': 'all' },
     });
     const e = entry('sustainability', '/sustainability/agreements');
-    expect(resolve(e, 'sustainability', viewer)?.label).toBe('nav.susAgreements');
+    expect(resolve(e, 'sustainability', viewer)).toBeNull();
     expect(resolve(e, 'sustainability', approver)?.label).toBe('nav.susAgreementApprovals');
+  });
+
+  it('SR3: the department’s menu is eight entries in SUS §5’s order, each tab page under its entry (§43 Q7 (a))', () => {
+    const all = ['initiatives', 'destruction', 'entities', 'partnerships', 'agreements', 'grants', 'leads', 'volunteering', 'plans', 'dashboard', 'receipts', 'reports', 'impact', 'certificates', 'revenue'];
+    const member = ctx({ grants: Object.fromEntries(all.map((r) => [`sustainability.${r}:view`, 'department'])) });
+    const group = visibleGroups(member).find((g) => g.code === 'sustainability')!;
+    expect(group.items.map((i) => i.label)).toEqual([
+      'nav.susHome',
+      'nav.susEntities',
+      'nav.susInitiatives',
+      'nav.susPartnerships',
+      'nav.susVolunteering',
+      'nav.susKpiReports',
+      'nav.susPlans',
+      'nav.susCertsRevenue',
+    ]);
+    const byTo = (to: string) => group.items.find((i) => i.to === to)!;
+    expect(byTo('/sustainability/initiatives').also).toEqual(['/sustainability/destruction']);
+    expect(byTo('/sustainability/partnerships').also).toEqual(['/sustainability/agreements', '/sustainability/grants', '/sustainability/leads']);
+    expect(byTo('/sustainability/dashboard').also).toEqual(expect.arrayContaining(['/sustainability/reports', '/sustainability/annual-report', '/sustainability/impact']));
+    expect(byTo('/sustainability/revenue').also).toEqual(['/sustainability/certificates']);
   });
 });
 

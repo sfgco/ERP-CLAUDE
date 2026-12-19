@@ -9,6 +9,7 @@ import { downloadAttachment } from '@/shared/files/FileUploader';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { REVENUE_TONE, kg, sar, type CertificateCard, type RevenueCard } from './_data';
+import { SusTabs } from './_ui';
 
 /**
  * الشهادات والإيرادات [SUS §5.6, §6.2]. Certificates: finished initiatives whose weight meets the approved condition
@@ -42,7 +43,8 @@ export function CertificatesPage() {
   const d = q.data;
   return (
     <>
-      <PageHeader title={t('sus.cert.title')} subtitle={t('sus.cert.subtitle')} actions={<Link to="/sustainability/revenue"><Button variant="secondary">{t('nav.susRevenue')}</Button></Link>} />
+      <PageHeader title={t('sus.cert.title')} subtitle={t('sus.cert.subtitle')} />
+      <SusTabs group="outcomes" />
       <Alert kind={d.criterionKg === null ? 'warning' : 'info'}>{d.criterionKg === null ? t('sus.cert.noCriterion') : t('sus.cert.criterion', { kg: d.criterionKg })}</Alert>
       <div className="mt-4 space-y-4">
         <Card title={t('sus.cert.candidates')}>
@@ -167,7 +169,8 @@ export function RevenuePage({ finance = false }: { finance?: boolean }) {
   const d = q.data;
   return (
     <>
-      <PageHeader title={t(finance ? 'sus.revenue.financeTitle' : 'sus.revenue.title')} subtitle={t(finance ? 'sus.revenue.financeSubtitle' : 'sus.revenue.subtitle')} actions={!finance && <Link to="/sustainability/certificates"><Button variant="secondary">{t('nav.susCertificates')}</Button></Link>} />
+      <PageHeader title={t(finance ? 'sus.revenue.financeTitle' : 'sus.revenue.title')} subtitle={t(finance ? 'sus.revenue.financeSubtitle' : 'sus.revenue.subtitle')} />
+      {!finance && <SusTabs group="outcomes" />}
       {!finance && <Alert kind="info">{t('sus.revenue.fromFinance')}</Alert>}
       <div className="my-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">

@@ -52,7 +52,9 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
   {
     code: 'sustainability',
     routes: ['/sustainability', '/sustainability/initiatives', '/sustainability/initiatives/:id', '/sustainability/destruction', '/sustainability/destruction/:id', '/sustainability/partners', '/sustainability/partners/:id', '/ops/sustainability', '/ops/weights', '/ops/weights/new', '/sustainability/reports', '/sustainability/impact', '/sustainability/dashboard', '/sustainability/targets', '/sustainability/certificates', '/sustainability/revenue', '/finance/sustainability-revenue', '/sustainability/partnerships', '/sustainability/partnerships/:id', '/sustainability/agreements', '/sustainability/grants', '/sustainability/grants/:id', '/sustainability/leads', '/sustainability/volunteering', '/sustainability/volunteering/:id', '/sustainability/plans', '/sustainability/annual-report'],
-    nav: ['/sustainability', '/sustainability/initiatives', '/sustainability/destruction', '/sustainability/partners', '/sustainability/dashboard', '/sustainability/reports', '/sustainability/impact', '/sustainability/certificates', '/sustainability/revenue', '/finance/sustainability-revenue', '/sustainability/partnerships', '/sustainability/grants', '/sustainability/leads', '/sustainability/volunteering', '/sustainability/plans', '/sustainability/annual-report'],
+    // SR3 [DECISIONS §43 Q7 (a)]: eight entries; destruction, agreements, grants, leads, reports, impact, the annual report and
+    // the certificates are tabs of their entries' pages (their routes stay above).
+    nav: ['/sustainability', '/sustainability/partners', '/sustainability/initiatives', '/sustainability/partnerships', '/sustainability/agreements', '/sustainability/volunteering', '/sustainability/dashboard', '/sustainability/plans', '/sustainability/revenue', '/finance/sustainability-revenue'],
     apiMounts: ['/sustainability'],
     modules: ['registerSustainabilityModule'],
   },

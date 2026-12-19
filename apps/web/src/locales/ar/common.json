@@ -173,6 +173,8 @@
     "susGrants": "المنح والدعم",
     "susLeads": "الوارد من خدمة العملاء",
     "susAgreementApprovals": "اعتماد اتفاقيات الشراكات",
+    "susKpiReports": "التقارير ومؤشرات الأداء",
+    "susCertsRevenue": "الشهادات والإيرادات",
     "susVolunteering": "التطوع",
     "susPlans": "الخطة التشغيلية والاستراتيجية",
     "susAnnualReport": "تقرير الاستدامة السنوي",
@@ -6232,6 +6234,12 @@
     }
   },
   "sus": {
+    "tabs": {
+      "initiatives": "المبادرات وطلبات الإتلاف",
+      "reports": "التقارير ومؤشرات الأداء",
+      "outcomes": "الشهادات والإيرادات",
+      "revenue": "الإيرادات"
+    },
     "common": {
       "saved": "تم الحفظ",
       "choose": "اختر…",

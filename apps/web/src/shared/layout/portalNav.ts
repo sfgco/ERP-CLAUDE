@@ -68,7 +68,6 @@ import {
   ShoppingCart,
   Sprout,
   Target,
-  Trash2,
   Truck,
   UserMinus,
   UserPlus,
@@ -137,6 +136,8 @@ export interface NavEntry {
   label: string;
   icon: LucideIcon;
   show: (c: NavContext) => boolean;
+  /** The addresses of the tabs inside the entry's page (SR3): the entry is the current one on each of them. */
+  also?: string[];
 }
 
 export interface NavTab {
@@ -534,7 +535,9 @@ export const GROUPS: NavGroup[] = [
     ],
   },
   {
-    // Sustainability SU1 [SUS §5, §13].
+    // Sustainability SU1 [SUS §5, §13]; SR3 [DECISIONS §43 Q7 (a)]: the home page, «الجهات», and SUS §5's six options in
+    // their order — eight entries; what left the menu is a tab of its page (`pages/sustainability/_ui.tsx` SusTabs), and
+    // every address still opens its page.
     code: 'sustainability',
     label: 'nav.sustainability',
     openFor: own('sustainability'),
@@ -546,47 +549,31 @@ export const GROUPS: NavGroup[] = [
         show: (c) => c.can('sustainability.initiatives', 'view'),
       },
       {
+        to: '/sustainability/partners',
+        label: 'nav.susEntities',
+        icon: Building2,
+        show: (c) => c.can('sustainability.entities', 'view'),
+      },
+      {
         to: '/sustainability/initiatives',
         label: 'nav.susInitiatives',
         icon: Sprout,
         show: (c) => c.can('sustainability.initiatives', 'view'),
-      },
-      {
-        to: '/sustainability/destruction',
-        label: 'nav.susDestruction',
-        icon: Trash2,
-        show: (c) => c.can('sustainability.destruction', 'view'),
+        also: ['/sustainability/destruction'],
       },
       {
         to: '/sustainability/partnerships',
         label: 'nav.susPartnerships',
         icon: Handshake,
         show: (c) => c.can('sustainability.partnerships', 'view'),
+        also: ['/sustainability/agreements', '/sustainability/grants', '/sustainability/leads'],
       },
-      // The approver reads it as «اعتماد اتفاقيات الشراكات»: MENU_RULES.
+      // The approver (the executive) keeps his own door to the agreements, read as «اعتماد اتفاقيات الشراكات»: MENU_RULES.
       {
         to: '/sustainability/agreements',
         label: 'nav.susAgreements',
         icon: ScrollText,
-        show: (c) => c.can('sustainability.agreements', 'view'),
-      },
-      {
-        to: '/sustainability/grants',
-        label: 'nav.susGrants',
-        icon: HandCoins,
-        show: (c) => c.can('sustainability.grants', 'view'),
-      },
-      {
-        to: '/sustainability/leads',
-        label: 'nav.susLeads',
-        icon: Send,
-        show: (c) => c.can('sustainability.leads', 'view'),
-      },
-      {
-        to: '/sustainability/partners',
-        label: 'nav.susEntities',
-        icon: Building2,
-        show: (c) => c.can('sustainability.entities', 'view'),
+        show: (c) => c.can('sustainability.agreements', 'approve'),
       },
       {
         to: '/sustainability/volunteering',
@@ -595,46 +582,24 @@ export const GROUPS: NavGroup[] = [
         show: (c) => c.can('sustainability.volunteering', 'view'),
       },
       {
+        to: '/sustainability/dashboard',
+        label: 'nav.susKpiReports',
+        icon: Gauge,
+        show: (c) => c.can('sustainability.dashboard', 'view'),
+        also: ['/sustainability/reports', '/sustainability/annual-report', '/sustainability/impact', '/sustainability/targets'],
+      },
+      {
         to: '/sustainability/plans',
         label: 'nav.susPlans',
         icon: ScrollText,
         show: (c) => c.can('sustainability.plans', 'view'),
       },
       {
-        to: '/sustainability/annual-report',
-        label: 'nav.susAnnualReport',
-        icon: FileText,
-        show: (c) => c.can('sustainability.reports', 'view'),
-      },
-      {
-        to: '/sustainability/dashboard',
-        label: 'nav.susDashboard',
-        icon: Gauge,
-        show: (c) => c.can('sustainability.dashboard', 'view'),
-      },
-      {
-        to: '/sustainability/reports',
-        label: 'nav.susReports',
-        icon: BarChart3,
-        show: (c) => c.can('sustainability.receipts', 'view'),
-      },
-      {
-        to: '/sustainability/impact',
-        label: 'nav.susImpact',
-        icon: Leaf,
-        show: (c) => c.can('sustainability.impact', 'view'),
-      },
-      {
-        to: '/sustainability/certificates',
-        label: 'nav.susCertificates',
-        icon: Award,
-        show: (c) => c.can('sustainability.certificates', 'view'),
-      },
-      {
         to: '/sustainability/revenue',
-        label: 'nav.susRevenue',
+        label: 'nav.susCertsRevenue',
         icon: Wallet,
         show: (c) => c.can('sustainability.revenue', 'view'),
+        also: ['/sustainability/certificates'],
       },
     ],
   },

@@ -11,7 +11,7 @@ import { downloadAttachment } from '@/shared/files/FileUploader';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { kg, num, query, sar, tons, useSusMeta, type LogRow, type Tone } from './_data';
-import { Attachments, FilesInput, LogList, Row, Stat, useFiles } from './_ui';
+import { Attachments, FilesInput, LogList, Row, Stat, SusTabs, useFiles } from './_ui';
 
 /**
  * التطوع [SUS §12]، الخطة التشغيلية والاستراتيجية [SUS §5.5]، وتقرير الاستدامة السنوي [SUS §4]. Volunteering
@@ -719,6 +719,7 @@ export function AnnualReportPage() {
           </>
         }
       />
+      <SusTabs group="reports" />
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !d ? (

@@ -11,6 +11,7 @@ import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeade
 import { useToast } from '@/shared/ui/Toast';
 import { kg, num, query, sar, tons, useEntities, useSusMeta, type Material, type Tone } from './_data';
 import { useExportResources } from '@/lib/exportResources';
+import { SusTabs } from './_ui';
 
 /**
  * التقارير ومؤشرات الأداء [SUS §5.4, §11, §14]: weights added up automatically by material, entity, initiative, region,
@@ -80,14 +81,9 @@ export function SustainabilityReportsPage() {
       <PageHeader
         title={t('sus.reports.title')}
         subtitle={t('sus.reports.subtitle')}
-        actions={
-          <>
-            {meta.data?.can.viewDashboard && <Link to="/sustainability/dashboard"><Button variant="secondary">{t('nav.susDashboard')}</Button></Link>}
-            {meta.data?.can.viewImpact && <Link to="/sustainability/impact"><Button variant="secondary">{t('nav.susImpact')}</Button></Link>}
-            <Link to="/ops/weights"><Button variant="secondary">{t('sus.weights.daily')}</Button></Link>
-          </>
-        }
+        actions={<Link to="/ops/weights"><Button variant="secondary">{t('sus.weights.daily')}</Button></Link>}
       />
+      <SusTabs group="reports" />
       <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-6">
         <Field label={t('sus.reports.from')}>
           <Input type="date" dir="ltr" value={f.from} onChange={(e) => set('from', e.target.value)} />
@@ -285,6 +281,7 @@ export function ImpactPage() {
   return (
     <>
       <PageHeader title={t('sus.impact.title')} subtitle={t('sus.impact.subtitle')} />
+      <SusTabs group="reports" />
       {none && <Alert kind="warning">{t('sus.impact.noFactors')}</Alert>}
       <div className="mt-4 space-y-4">
         <Card
@@ -599,6 +596,7 @@ export function SustainabilityDashboardPage() {
           </>
         }
       />
+      <SusTabs group="reports" />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {d.cards.map((c) => (
           <section key={c.code} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">

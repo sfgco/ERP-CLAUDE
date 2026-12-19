@@ -184,7 +184,7 @@ function Sidebar({
   // One highlighted place: the longest address that holds the current page, across the sections and the groups.
   const current = activeAddress(pathname, [
     ...sections.flatMap(sectionAddresses),
-    ...groups.flatMap((g) => g.items.map((i) => i.to)),
+    ...groups.flatMap((g) => g.items.flatMap((i) => [i.to, ...(i.also ?? [])])),
   ]);
 
   const link = (e: NavEntry, on: boolean) =>
@@ -250,7 +250,7 @@ function Sidebar({
               </button>
               {isOpen && (
                 <div id={panel} className="flex flex-col gap-1 pb-2">
-                  {g.items.map((i) => link(i, i.to === current))}
+                  {g.items.map((i) => link(i, i.to === current || (!!current && !!i.also?.includes(current))))}
                 </div>
               )}
             </div>
