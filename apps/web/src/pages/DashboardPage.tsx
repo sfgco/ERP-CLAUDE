@@ -286,7 +286,7 @@ function AssignedCard() {
   return (
     <HomeCard
       title={t('dashboard.cards.assigned')}
-      to={canAssign ? '/tasks/board' : undefined}
+      to="/tasks/assigned"
       q={q}
       empty={t('dashboard.noAssigned')}
       actions={q.data && q.data.total > 0 && <Badge tone="brand">{q.data.total}</Badge>}

@@ -283,6 +283,10 @@ export const SECTIONS: NavSection[] = [
     tabs: [
       // Tasks assigned to me and «أعمال مسندة إليّ من الأقسام» [EP §10] (Q2).
       { to: '/tasks', label: 'nav.portal.tabs.assignedToMe', show: (c) => c.can('tasks', 'view') },
+      // What I gave to someone else — the home card «المهام المسندة» opens it (EP5; Q1).
+      { to: '/tasks/assigned', label: 'nav.portal.tabs.assignedByMe', show: (c) => c.can('tasks', 'create') },
+      // My secondments and their reports, one door (EP5; Q19 (a)).
+      { to: '/tasks/secondments', label: 'nav.portal.tabs.secondments', show: (c) => c.can('tasks', 'view') },
       // The department's board for whoever assigns tasks (Q21).
       { to: '/tasks/board', label: 'nav.portal.tabs.board', show: (c) => c.can('tasks', 'create') },
     ],
@@ -305,6 +309,8 @@ export const SECTIONS: NavSection[] = [
       { to: '/manager/team', label: 'nav.portal.tabs.team', show: (c) => c.team },
       { to: '/manager/attendance', label: 'nav.portal.tabs.teamAttendance', show: (c) => c.team },
       { to: '/manager/appraisals', label: 'nav.portal.tabs.teamAppraisals', show: (c) => c.team },
+      // The team's secondments and their reports (EP5; Q19).
+      { to: '/manager/secondments', label: 'nav.portal.tabs.teamSecondments', show: (c) => c.team },
     ],
   },
   {
