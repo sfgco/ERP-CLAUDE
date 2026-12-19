@@ -1,7 +1,9 @@
 import { Router } from 'express';
-import type { RoleAssignment } from '@eayni/shared';
+import type { KpiComparison, KpiDayRange, RoleAssignment } from '@eayni/shared';
 import { HR_DASHBOARD_CHANGES_DAYS, HR_DASHBOARD_PROBATION_DAYS, OPEN_TASK_STATUSES, isCalendarDay } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
+import { noStore } from '../../core/http/cache';
+import { compareKpi, freshness, previousWindow } from '../../core/kpi/compare';
 import { riyadhDate, riyadhDayRange, startOfRiyadhWeek } from '../../core/dates/businessDays';
 import type { AuthedRequest } from '../../core/http/context';
 import { badRequest, forbidden } from '../../core/http/errors';
@@ -35,12 +37,45 @@ const CHANGE_TYPES = ['transfer', 'promotion'];
 const DAY = 86_400_000;
 
 /**
+ * The figures of the HR dashboard that happened in a run of Riyadh days [HR §5 ثانياً، رابعاً، خامساً] — what a card
+ * compares with its previous window [DECISIONS §45 Q1, Q2]. Counted with the same filters, over the same employees, as
+ * the cards themselves: requests submitted and decided, the computed attendance days (days nobody opened yet are computed
+ * first, as the list does) and the trainings that ended.
+ */
+async function hrPeriodFigures(range: KpiDayRange, employeeIds: string[], now: Date) {
+  const inRange = riyadhDayRange(range.from, range.to)!;
+  await ensureDaysComputed(employeeIds, range.from, range.to, now);
+  const [created, decided, dayRows, trainingsCompleted] = await Promise.all([
+    HrRequest.countDocuments({ deletedAt: null, createdAt: inRange }),
+    HrRequest.find({ deletedAt: null, 'decision.at': inRange }).select('decision.outcome').lean(),
+    AttendanceDay.find({ day: { $gte: range.from, $lte: range.to }, employeeId: { $in: employeeIds } })
+      .select('status scheduled workedMinutes lateMinutes overtimeMinutes overtimeApprovedMinutes earlyLeaveMinutes final')
+      .lean(),
+    Training.countDocuments({ deletedAt: null, state: 'completed', endAt: inRange }),
+  ]);
+  const att = summarizeDays(dayRows as never);
+  return {
+    requestsNew: created,
+    requestsApproved: decided.filter((r) => r.decision?.outcome === 'approved').length,
+    requestsRejected: decided.filter((r) => r.decision?.outcome === 'rejected').length,
+    absent: att.absentDays,
+    late: att.lateDays,
+    missingPunches: att.missingPunchDays,
+    workedMinutes: att.workedMinutes,
+    overtimeApprovedMinutes: att.overtimeApprovedMinutes,
+    trainingsCompleted,
+  };
+}
+type HrFigures = Awaited<ReturnType<typeof hrPeriodFigures>>;
+
+/**
  * Direct-manager dashboard [EP §16]: my team (direct reports, plus the department for a department manager),
  * their tasks by status and overdue, requests waiting on me, reports awaiting review, team meetings this week.
  */
 dashboardRouter.get(
   '/manager',
   requireAuth(),
+  noStore,
   asyncHandler(async (req: AuthedRequest, res) => {
     const user = req.auth.user;
     const me = await Employee.findOne({ userId: user._id, deletedAt: null }).select('_id').lean();
@@ -103,6 +138,10 @@ dashboardRouter.get(
       requestsPending,
       reportsPending,
       meetingsThisWeek: meetings,
+      // No period on this dashboard [DECISIONS §45 Q2 (a); INSIGHTS_PLAN §3.2]: every card counts «الآن» — «لقطة حالية» —
+      // and «آخر تحديث» is the server's read time.
+      snapshotCards: ['team', 'onLeave', 'seconded', 'tasksOpen', 'tasksOverdue', 'requestsPending', 'reportsPending', 'meetingsThisWeek', 'ticketsOpen'],
+      ...freshness(null, now),
     });
   }),
 );
@@ -115,6 +154,7 @@ dashboardRouter.get(
 dashboardRouter.get(
   '/hr',
   requireAuth(),
+  noStore,
   authorize('hr.employees', 'view'),
   asyncHandler(async (req: AuthedRequest, res) => {
     if (req.authz!.scope !== 'all') throw forbidden('لوحة الموارد البشرية لمن يرى كل الموظفين');
@@ -126,14 +166,13 @@ dashboardRouter.get(
       from: typeof req.query.from === 'string' && isCalendarDay(req.query.from) ? req.query.from : `${today.slice(0, 7)}-01`,
       to: typeof req.query.to === 'string' && isCalendarDay(req.query.to) ? req.query.to : today,
     };
-    const createdIn = riyadhDayRange(period.from, period.to)!;
     // A viewer whose field rules hide the identity (Finance — ERP-005) gets no identity card or count.
     const { hidden } = await fieldRestrictions(req.auth.user.roles as RoleAssignment[], 'hr.employees');
     const identityHidden = hidden.has('identity');
     const employees = await Employee.find({ deletedAt: null, ...ON_STAFF })
       .select('departmentId branchId nationality employmentType status secondment identity.expiryDate')
       .lean();
-    const [depts, branches, contracts, documents, requests, probation, events, created, decided, pending, needsCompletion] = await Promise.all([
+    const [depts, branches, contracts, documents, requests, probation, events, pending, needsCompletion] = await Promise.all([
       Department.find().select('nameAr').lean(),
       Branch.find().select('nameAr').lean(),
       Contract.find({ status: { $in: ['active', 'renewing'] } })
@@ -156,8 +195,6 @@ dashboardRouter.get(
       EmployeeEvent.find({ type: { $in: ['transfer', 'promotion'] }, at: { $gte: d(-HR_DASHBOARD_CHANGES_DAYS) } })
         .sort({ at: -1 })
         .lean(),
-      HrRequest.countDocuments({ deletedAt: null, createdAt: createdIn }),
-      HrRequest.find({ deletedAt: null, 'decision.at': createdIn }).select('decision.outcome').lean(),
       HrRequest.countDocuments({ deletedAt: null, closedAt: null, state: { $in: PENDING_STATES } }),
       HrRequest.countDocuments({ deletedAt: null, state: 'needs_completion' }),
     ]);
@@ -185,23 +222,26 @@ dashboardRouter.get(
     const contractHolders = liveContracts.filter(
       (c, i, arr) => arr.findIndex((x) => String(x.employeeId) === String(c.employeeId) && x.type === c.type) === i,
     );
-    // The attendance cards read the computed days; days nobody opened yet are computed first, as the list does.
-    await ensureDaysComputed([...employeeIds], period.from, period.to, now);
-    // «الحضور والانصراف» [HR §5 ثانياً] over the same period, from the computed days; «في إجازة» = approved leave today.
-    const [dayRows, onLeaveToday] = await Promise.all([
-      AttendanceDay.find({ day: { $gte: period.from, $lte: period.to }, employeeId: { $in: [...employeeIds] } })
-        .select('status scheduled workedMinutes lateMinutes overtimeMinutes overtimeApprovedMinutes earlyLeaveMinutes final')
-        .lean(),
-      HrRequest.countDocuments({ deletedAt: null, employeeId: { $in: [...employeeIds] }, ...leaveActiveOnFilter(today) }),
+    // «الحضور والانصراف» [HR §5 ثانياً] over the period, from the computed days, with the requests and trainings of the
+    // period (hrPeriodFigures); «في إجازة» = approved leave today.
+    // The previous period [DECISIONS §45 Q1]: the period cut at today, against the same days of the period before, read
+    // with the same function over the same employees. HR declares no direction for these counts, so their arrows are grey.
+    const ids = [...employeeIds];
+    const cmp = previousWindow(period.from, period.to, now);
+    const shown = await hrPeriodFigures(period, ids, now);
+    const [onLeaveToday, previous, current] = await Promise.all([
+      HrRequest.countDocuments({ deletedAt: null, employeeId: { $in: ids }, ...leaveActiveOnFilter(today) }),
+      cmp ? hrPeriodFigures(cmp.previous, ids, now) : null,
+      cmp && cmp.current.to !== period.to ? hrPeriodFigures(cmp.current, ids, now) : shown,
     ]);
-    const att = summarizeDays(dayRows as never);
+    const versus = (k: keyof HrFigures): KpiComparison | null =>
+      previous ? compareKpi(current[k], previous[k], { unit: /Minutes$/.test(k) ? 'minutes' : 'count' }) : null;
     // «مؤشرات الأداء» [HR §5 خامساً]: appraisal completion of the open cycles, employees with goals, trainings done in the period.
     const openCycles = await AppraisalCycle.find({ state: 'open' }).select('_id').lean();
-    const [apprTotal, apprDone, withGoals, trainingsDone] = await Promise.all([
+    const [apprTotal, apprDone, withGoals] = await Promise.all([
       Appraisal.countDocuments({ cycleId: { $in: openCycles.map((c) => c._id) }, state: { $ne: 'cancelled' } }),
       Appraisal.countDocuments({ cycleId: { $in: openCycles.map((c) => c._id) }, state: { $in: ['approved', 'acknowledged'] } }),
       Goal.distinct('employeeId', { deletedAt: null, state: { $in: ['active', 'achieved'] }, employeeId: { $in: [...employeeIds] } }).then((x) => x.length),
-      Training.countDocuments({ deletedAt: null, state: 'completed', endAt: createdIn }),
     ]);
     res.json({
       performance: {
@@ -209,16 +249,16 @@ dashboardRouter.get(
         appraisalsTotal: apprTotal,
         appraisalsDone: apprDone,
         employeesWithGoals: withGoals,
-        trainingsCompleted: trainingsDone,
+        trainingsCompleted: shown.trainingsCompleted,
         promotions: events.filter((e) => e.type === 'promotion').length,
       },
       attendance: {
         period,
-        absent: att.absentDays,
-        late: att.lateDays,
-        missingPunches: att.missingPunchDays,
-        workedMinutes: att.workedMinutes,
-        overtimeApprovedMinutes: att.overtimeApprovedMinutes,
+        absent: shown.absent,
+        late: shown.late,
+        missingPunches: shown.missingPunches,
+        workedMinutes: shown.workedMinutes,
+        overtimeApprovedMinutes: shown.overtimeApprovedMinutes,
         onLeaveToday,
       },
       headcount: {
@@ -250,10 +290,10 @@ dashboardRouter.get(
       // are counted in the period, pending and needs-completion are the live backlog whatever the submission date.
       requestsByState: {
         period,
-        new: created,
+        new: shown.requestsNew,
         pending,
-        approved: decided.filter((r) => r.decision?.outcome === 'approved').length,
-        rejected: decided.filter((r) => r.decision?.outcome === 'rejected').length,
+        approved: shown.requestsApproved,
+        rejected: shown.requestsRejected,
         needsCompletion,
       },
       requests: {
@@ -287,6 +327,35 @@ dashboardRouter.get(
       saudization: await saudizationStatus().then((s) => ({ ratePct: s.ratePct, requiredRatePct: s.setting.requiredRatePct, below: s.below })),
       legalSettings: await legalSettingsStatus(),
       recentChangesTotal: events.length,
+      // The period cards against the same days of the period before (Q1), by the card's place in the answer; the figures
+      // themselves keep their shape. The cards that count «الآن» are named in `snapshotCards` (Q2 (a)). The rolling
+      // «الترقيات والتغييرات الوظيفية» (the last days, not the period) and the appraisal completion of the open cycles
+      // have neither.
+      compare: {
+        'requestsByState.new': versus('requestsNew'),
+        'requestsByState.approved': versus('requestsApproved'),
+        'requestsByState.rejected': versus('requestsRejected'),
+        'attendance.absent': versus('absent'),
+        'attendance.late': versus('late'),
+        'attendance.missingPunches': versus('missingPunches'),
+        'attendance.workedMinutes': versus('workedMinutes'),
+        'performance.trainingsCompleted': versus('trainingsCompleted'),
+      },
+      snapshotCards: [
+        'headcount.total',
+        'requests.open',
+        'secondmentsWithoutReport',
+        'probationEnding30',
+        'expiring.contracts',
+        'expiring.identities',
+        'expiring.documents',
+        'expiring.needsUpdate',
+        'requestsByState.pending',
+        'requestsByState.needsCompletion',
+        'attendance.onLeaveToday',
+        'performance.employeesWithGoals',
+      ],
+      ...freshness(cmp, now),
       recentChanges: events.slice(0, 20).map((e) => ({
         _id: e._id,
         employeeId: e.employeeId,

@@ -1,9 +1,10 @@
-import { PRC_KPIS, PRC_NOT_SUPPLIED_PHASES, PRC_NOT_SUPPLIED_STATES, PRC_PENDING_PHASES, PRC_PENDING_STATES, type PrcKpiCode, type SetPrcTargetInput } from '@eayni/shared';
+import { PRC_KPIS, PRC_NOT_SUPPLIED_PHASES, PRC_NOT_SUPPLIED_STATES, PRC_PENDING_PHASES, PRC_PENDING_STATES, type KpiDayRange, type PrcKpiCode, type SetPrcTargetInput } from '@eayni/shared';
 import { recordAudit } from '../../core/audit/service';
 import { businessDaysBetween, loadHolidaySet, riyadhDayStartOf } from '../../core/dates/businessDays';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { badRequest, forbidden } from '../../core/http/errors';
 import { kpiStatus, periodDays, riyadhPeriod } from '../../core/kpi/service';
+import { compareKpi, freshness, previousWindow } from '../../core/kpi/compare';
 import { sentPurchaseInvoiceTotals } from '../finance/share';
 import { prcReach } from './access';
 import { caseFilter, lateOrderKeys, syncCases } from './cases.service';
@@ -27,9 +28,15 @@ const pct = (num: number, den: number): Num => (den ? Math.round((num * 1000) / 
 
 export async function dashboard(req: AuthedRequest) {
   const r = await prcReach(req);
-  if (r.reader) return procurementDashboard(req);
-  if (r.managed.length) return departmentDashboard(req);
-  throw forbidden('لوحة المشتريات لقسم المشتريات والإدارة التنفيذية ومديري الأقسام');
+  const now = new Date();
+  const answer = r.reader ? await procurementDashboard(req) : r.managed.length ? await departmentDashboard(req) : null;
+  if (!answer) throw forbidden('لوحة المشتريات لقسم المشتريات والإدارة التنفيذية ومديري الأقسام');
+  // The dashboard has no period [INSIGHTS_PLAN §3.2]: every line counts what stands «الآن» — «لقطة حالية», no arrow
+  // (DECISIONS §45 Q2 (a)) — and «آخر تحديث» is the server's read time. The KPI page has a period and compares.
+  const cards = Object.fromEntries(Object.entries(answer.cards).map(([k, c]) => [k, { ...c, snapshot: true as const }])) as {
+    [K in keyof typeof answer.cards]: (typeof answer.cards)[K] & { snapshot: true };
+  };
+  return { ...answer, cards, ...freshness(null, now) };
 }
 
 async function procurementDashboard(req: AuthedRequest) {
@@ -131,8 +138,13 @@ async function sentAtOf(rows: { sourceType: string; sourceId: unknown }[]): Prom
 const keyOf = (c: { sourceType: string; sourceId: unknown }) => `${c.sourceType}:${String(c.sourceId)}`;
 
 type KpiPart = { labelAr: string; actual: Num };
-export async function kpiActuals(period: string): Promise<Record<PrcKpiCode, { actual: Num; basis: number; note?: string; drill?: string; parts?: KpiPart[] }>> {
-  const days = periodDays(period);
+type KpiActuals = Record<PrcKpiCode, { actual: Num; basis: number; note?: string; drill?: string; parts?: KpiPart[] }>;
+export async function kpiActuals(period: string): Promise<KpiActuals> {
+  return kpiActualsBetween(periodDays(period));
+}
+
+/** The six measures over any run of Riyadh days — a month, or the window a KPI is compared with [DECISIONS §45 Q1]. */
+export async function kpiActualsBetween(days: KpiDayRange): Promise<KpiActuals> {
   const holidays = await loadHolidaySet();
   // Orders received in full whose last receipt day falls in the month.
   const done = await PrcOrder.find({ supplyState: 'received' }).select('sourceType sourceId expectedDeliveryDate').lean();
@@ -192,17 +204,33 @@ export async function currentTarget(kpiCode: string, period: string): Promise<Nu
   return currentModuleValue(kpiCell('procurement', kpiCode, period));
 }
 
+/**
+ * «عدد الطلبات المتأخرة» is the inbox's «متأخر» list as it stands now (plan §7.10): «لقطة حالية», no arrow (DECISIONS §45
+ * Q2 (a)). The five others happened in the month and compare with the same days of the month before (Q1), coloured by
+ * the direction PRC_KPIS declares (Q20).
+ */
+const NOW_KPIS: readonly PrcKpiCode[] = ['prc.late_requests'];
+
 export async function kpiCards(req: AuthedRequest, period = riyadhPeriod()) {
   await assertKpiReader(req);
   await syncCases();
-  const actuals = await kpiActuals(period);
+  const now = new Date();
+  const days = periodDays(period);
+  const cmp = previousWindow(days.from, days.to, now);
+  const [actuals, previous] = await Promise.all([kpiActuals(period), cmp ? kpiActualsBetween(cmp.previous) : null]);
+  // The current side of a comparison is the month cut at today: a need date later this month is not compared with a past one.
+  const current = cmp && cmp.current.to !== days.to ? await kpiActualsBetween(cmp.current) : actuals;
   return {
     period,
+    ...freshness(cmp, now),
     items: await Promise.all(
       PRC_KPIS.map(async (k) => {
         const a = actuals[k.code];
         const target = await currentTarget(k.code, period);
-        return { ...k, ...a, target, status: kpiStatus(a.actual, target, k.direction) };
+        const mark = NOW_KPIS.includes(k.code)
+          ? { snapshot: true as const }
+          : { compare: previous ? compareKpi(current[k.code].actual, previous[k.code].actual, { direction: k.direction, unit: k.unit }) : null };
+        return { ...k, ...a, target, status: kpiStatus(a.actual, target, k.direction), ...mark };
       }),
     ),
   };

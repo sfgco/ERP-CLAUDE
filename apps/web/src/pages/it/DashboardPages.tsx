@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { IT_ASSET_STATUS_AR, IT_CONTRACT_STATE_AR, IT_KPIS, IT_PROJECT_STATE_AR, IT_REPORTS, IT_SEC_SEVERITY_AR, IT_STATUS_AR, IT_SYSTEM_STATE_AR } from '@eayni/shared';
+import { IT_ASSET_STATUS_AR, IT_CONTRACT_STATE_AR, IT_KPIS, IT_PROJECT_STATE_AR, IT_REPORTS, IT_SEC_SEVERITY_AR, IT_STATUS_AR, IT_SYSTEM_STATE_AR, type KpiComparison, type KpiComparisonWindow, type KpiFreshness } from '@eayni/shared';
 import { api, get, post } from '@/lib/api';
 import { riyadhToday } from '@/lib/dates';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { useAssetsMeta } from './AssetsPages';
 import { query, useItMeta, itDuration, itKpiValue, itMoney } from './_data';
 import { useExportResources } from '@/lib/exportResources';
@@ -24,6 +25,9 @@ interface ItCard {
   labelAr?: string;
   targetsSet?: boolean;
   count?: number;
+  /** Against the same days of the month before (DECISIONS §45 Q1), or «لقطة حالية» for what counts now (Q2). */
+  compare?: KpiComparison | null;
+  snapshot?: boolean;
 }
 type Cards = Record<string, ItCard>;
 interface SecurityPanel {
@@ -35,7 +39,7 @@ interface SecurityPanel {
   missedBackups: ItCard;
   lastAccessReview: string | null;
 }
-interface Dashboard {
+interface Dashboard extends KpiFreshness {
   scope: 'it' | 'admin';
   period?: string;
   summary: Record<'openRequests' | 'lateRequests' | 'openOutages' | 'projectsInProgress' | 'devicesNeedingMaintenance' | 'openSecurityItems', ItCard>;
@@ -46,9 +50,11 @@ interface Dashboard {
   networks: { sites: { key: string; nameAr: string; branchNameAr: string; internet: number; networkDevices: number; servers: number; openOutages: number; outagesThisMonth: number }[]; outagesThisMonth: ItCard; link: string };
   security: SecurityPanel;
   vendors: { byState: Cards; endingSoon: ItCard; activeValueHalalas: ItCard; financeApprovedThisMonthHalalas: ItCard };
-  reports: { link: string; kpis: { code: string; nameAr: string; unit: string; actual: number | null }[] };
+  reports: { link: string; kpis: { code: string; nameAr: string; unit: string; actual: number | null; compare?: KpiComparison | null; snapshot?: boolean }[] };
 }
 interface KpiRow {
+  compare?: KpiComparison | null;
+  snapshot?: boolean;
   code: string;
   nameAr: string;
   spec: string;
@@ -67,16 +73,25 @@ const nf = new Intl.NumberFormat('ar-SA-u-nu-latn', { maximumFractionDigits: 1 }
 const fmt = (v: number | null | undefined) => (v === null || v === undefined ? '—' : nf.format(v));
 const monthOf = () => riyadhToday().slice(0, 7);
 
-/** One figure that opens the list it counts. */
+/**
+ * One figure that opens the list it counts. A figure of the month carries its change under the value (DECISIONS §45 Q1);
+ * the panels' figures that count now carry no line of their own — the six summary cards say «لقطة حالية».
+ */
 function Figure({ label, c, money, percent, hours }: { label: string; c: ItCard; money?: boolean; percent?: boolean; hours?: boolean }) {
   const { t } = useTranslation();
+  const window = useContext(ItWindow);
   return (
     <Link to={c.link} className="flex items-baseline justify-between gap-2 rounded-md px-2 py-1 hover:bg-slate-50">
       <span className="text-sm text-slate-600">{label}</span>
-      <span className="font-semibold tabular text-slate-900">{c.value === null ? '—' : money ? itMoney(c.value) : percent ? t('it.kpi.percent', { n: fmt(c.value) }) : hours ? itDuration(c.value) : fmt(c.value)}</span>
+      <span className="flex flex-col items-end">
+        <span className="font-semibold tabular text-slate-900">{c.value === null ? '—' : money ? itMoney(c.value) : percent ? t('it.kpi.percent', { n: fmt(c.value) }) : hours ? itDuration(c.value) : fmt(c.value)}</span>
+        {c.compare !== undefined && <KpiDelta compare={c.compare} value={c.value} window={window} />}
+      </span>
     </Link>
   );
 }
+/** The dashboard's comparison window, for the tooltip of each figure's change. */
+const ItWindow = createContext<KpiComparisonWindow | null>(null);
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="mt-2">
@@ -145,14 +160,15 @@ function SecurityCard({ s }: { s: SecurityPanel }) {
 
 export function ItDashboardPage() {
   const { t } = useTranslation();
-  const q = useQuery({ queryKey: ['it', 'dashboard'], queryFn: () => get<Dashboard>('/it/dashboard'), refetchInterval: 120_000 });
+  const q = useQuery({ queryKey: ['it', 'dashboard'], queryFn: () => get<Dashboard>('/it/dashboard', { cache: 'no-store' }), refetchInterval: 120_000 });
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   if (q.isLoading || !q.data) return <Spinner />;
   const d = q.data;
+  const freshness = <DashboardFreshness computedAt={d.computedAt} fetching={q.isFetching} onRefresh={() => void q.refetch()} />;
   if (d.scope === 'admin')
     return (
       <>
-        <PageHeader title={t('it.dashboard.title')} subtitle={t('it.dashboard.adminSubtitle')} />
+        <PageHeader title={t('it.dashboard.title')} subtitle={t('it.dashboard.adminSubtitle')} actions={freshness} />
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <SecurityCard s={d.security} />
         </div>
@@ -160,13 +176,14 @@ export function ItDashboardPage() {
     );
   const sum = (['openRequests', 'lateRequests', 'openOutages', 'projectsInProgress', 'devicesNeedingMaintenance', 'openSecurityItems'] as const).map((k) => ({ k, c: d.summary[k] }));
   return (
-    <>
-      <PageHeader title={t('it.dashboard.title')} subtitle={t('it.dashboard.subtitle')} />
+    <ItWindow.Provider value={d.comparison}>
+      <PageHeader title={t('it.dashboard.title')} subtitle={t('it.dashboard.subtitle')} actions={freshness} />
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {sum.map(({ k, c }) => (
           <Link key={k} to={c.link} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm hover:border-brand-300">
             <div className="text-xs text-slate-500">{t(`it.dashboard.summary.${k}`)}</div>
             <div className="mt-1 text-2xl font-bold tabular">{fmt(c.value)}</div>
+            <KpiDelta compare={c.compare} value={c.value} snapshot={c.snapshot} />
             {k === 'lateRequests' && !c.targetsSet && <div className="text-xs text-slate-500">{t('it.dashboard.noTargets')}</div>}
           </Link>
         ))}
@@ -238,17 +255,20 @@ export function ItDashboardPage() {
           {d.reports.kpis.map((k) => (
             <Link key={k.code} to={d.reports.link} className="flex items-baseline justify-between gap-2 rounded-md px-2 py-1 hover:bg-slate-50">
               <span className="text-sm text-slate-600">{k.nameAr}</span>
-              <span className="font-semibold tabular">{itKpiValue(k.actual, k.unit)}</span>
+              <span className="flex flex-col items-end">
+                <span className="font-semibold tabular">{itKpiValue(k.actual, k.unit)}</span>
+                {k.compare !== undefined && <KpiDelta compare={k.compare} value={k.actual} window={d.comparison} />}
+              </span>
             </Link>
           ))}
         </Panel>
       </div>
-    </>
+    </ItWindow.Provider>
   );
 }
 
 // ---- «التقارير ومؤشرات الأداء» ------------------------------------------------------------------------------------------
-function KpiTable({ rows }: { rows: KpiRow[] }) {
+function KpiTable({ rows, window }: { rows: KpiRow[]; window?: KpiComparisonWindow | null }) {
   const { t } = useTranslation();
   const val = (v: number | null, unit: KpiRow['unit']) => itKpiValue(v, unit);
   return (
@@ -267,7 +287,10 @@ function KpiTable({ rows }: { rows: KpiRow[] }) {
             {!!k.parts?.length && <div className="text-xs text-slate-500">{k.parts.map((p) => `${p.labelAr}: ${itKpiValue(p.actual, p.unit)}`).join(' · ')}</div>}
             {!!k.list?.length && <div className="text-xs text-slate-500">{k.list.map((p) => `${p.labelAr} (${fmt(p.n)})`).join(' · ')}</div>}
           </Td>
-          <Td className="tabular">{val(k.actual, k.unit)}</Td>
+          <Td className="tabular">
+            {val(k.actual, k.unit)}
+            <KpiDelta compare={k.compare} value={k.actual} snapshot={k.snapshot} window={window} />
+          </Td>
           <Td className="tabular">{fmt(k.basis)}</Td>
           <Td className="tabular">{val(k.target, k.unit)}</Td>
           <Td>
@@ -402,7 +425,7 @@ export function ItReportsPage() {
   const meta = useItMeta();
   const [period, setPeriod] = useState(monthOf());
   const reader = !!meta.data?.reader;
-  const kpi = useQuery({ queryKey: ['it', 'kpi', period], queryFn: () => get<{ items: KpiRow[]; canSetTargets: boolean }>(`/it/kpi${query({ period })}`), enabled: reader });
+  const kpi = useQuery({ queryKey: ['it', 'kpi', period], queryFn: () => get<{ items: KpiRow[]; canSetTargets: boolean } & KpiFreshness>(`/it/kpi${query({ period })}`, { cache: 'no-store' }), enabled: reader });
   const targets = useQuery({ queryKey: ['it', 'targets'], queryFn: () => get<{ items: TargetRow[] }>('/it/targets'), enabled: reader });
   const [f, setF] = useState({ kpiCode: IT_KPIS[0].code as string, value: '', reason: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -423,10 +446,10 @@ export function ItReportsPage() {
   if (!reader) return <Alert kind="warning">{t('it.kpi.forbidden')}</Alert>;
   return (
     <>
-      <PageHeader title={t('it.kpi.pageTitle')} subtitle={t('it.kpi.subtitle')} />
+      <PageHeader title={t('it.kpi.pageTitle')} subtitle={t('it.kpi.subtitle')} actions={<DashboardFreshness computedAt={kpi.data?.computedAt} fetching={kpi.isFetching} onRefresh={() => void kpi.refetch()} />} />
       <div className="space-y-4">
         <Card title={t('it.kpi.title')} actions={<Input type="month" dir="ltr" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} aria-label={t('it.kpi.period')} />}>
-          {kpi.isError ? <QueryError error={kpi.error} onRetry={() => kpi.refetch()} /> : kpi.data ? <KpiTable rows={kpi.data.items} /> : <Spinner />}
+          {kpi.isError ? <QueryError error={kpi.error} onRetry={() => kpi.refetch()} /> : kpi.data ? <KpiTable rows={kpi.data.items} window={kpi.data.comparison} /> : <Spinner />}
           <p className="mt-2 text-xs text-slate-500">{t('it.kpi.hint')}</p>
         </Card>
         {kpi.data?.canSetTargets && (

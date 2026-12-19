@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { SUS_KPIS, SUS_REPORTS, SUS_WEIGHT_GROUPS, SUS_WEIGHT_GROUP_AR, type SusWeightGroup } from '@eayni/shared';
+import { SUS_KPIS, SUS_REPORTS, SUS_WEIGHT_GROUPS, SUS_WEIGHT_GROUP_AR, type KpiComparison, type KpiComparisonWindow, type KpiFreshness, type SusWeightGroup } from '@eayni/shared';
 import { api, get, post, put } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { DashboardFreshness, KpiDelta, LastEntry } from '@/shared/ui/KpiDelta';
 import { kg, num, query, sar, tons, useEntities, useSusMeta, type Material, type Tone } from './_data';
 import { useExportResources } from '@/lib/exportResources';
 import { SusTabs } from './_ui';
@@ -559,8 +560,15 @@ interface KpiCard {
   pace: 'ahead' | 'behind' | null;
   note?: string;
   drill?: string;
+  /** Against the KPI's previous period once complete (DECISIONS §45 Q1); `untilEnd` while it runs. */
+  compare?: KpiComparison | null;
+  untilEnd?: boolean;
+  window?: KpiComparisonWindow | null;
+  /** «آخر إدخال» of a typed figure (Q21). */
+  enteredAt?: string | null;
 }
-interface Dashboard {
+interface Dashboard extends KpiFreshness {
+  snapshotCards?: string[];
   year: number;
   month: string;
   cards: KpiCard[];
@@ -578,7 +586,7 @@ export function SustainabilityDashboardPage() {
   const { t } = useTranslation();
   const [sp, setSp] = useSearchParams();
   const month = sp.get('month') ?? riyadhToday().slice(0, 7);
-  const q = useQuery({ queryKey: ['sus', 'dashboard', month], queryFn: () => get<Dashboard>(`/sustainability/dashboard?year=${month.slice(0, 4)}&month=${Number(month.slice(5))}`) });
+  const q = useQuery({ queryKey: ['sus', 'dashboard', month], queryFn: () => get<Dashboard>(`/sustainability/dashboard?year=${month.slice(0, 4)}&month=${Number(month.slice(5))}`, { cache: 'no-store' }) });
   const [target, setTarget] = useState<KpiCard | null>(null);
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   if (q.isLoading || !q.data) return <Spinner />;
@@ -591,6 +599,7 @@ export function SustainabilityDashboardPage() {
         subtitle={t('sus.dashboard.subtitle')}
         actions={
           <>
+            <DashboardFreshness computedAt={d.computedAt} fetching={q.isFetching} onRefresh={() => void q.refetch()} />
             <Input type="month" dir="ltr" aria-label={t('sus.reports.month')} value={month} onChange={(e) => e.target.value && setSp({ month: e.target.value }, { replace: true })} />
             <Link to="/sustainability/targets"><Button variant="secondary">{t('nav.susTargets')}</Button></Link>
           </>
@@ -606,6 +615,8 @@ export function SustainabilityDashboardPage() {
             </div>
             <div className="mt-1 text-xs text-slate-500">{`${c.periodAr} · ${c.period}`}</div>
             <div className="mt-2 text-3xl font-bold tabular">{c.status === 'later' ? '—' : value(c, c.actual)}</div>
+            {c.status !== 'later' && <KpiDelta compare={c.compare} value={c.actual} untilEnd={c.untilEnd} window={c.window} />}
+            <LastEntry at={c.enteredAt} />
             <dl className="mt-2 grid grid-cols-3 gap-2 text-xs">
               <div>
                 <dt className="text-slate-500">{t('sus.dashboard.target')}</dt>
@@ -664,6 +675,7 @@ export function SustainabilityDashboardPage() {
                 <Link key={s} to={`/sustainability/initiatives?state=${s}`} className="rounded-lg border border-slate-200 p-2 hover:border-brand-300">
                   <div className="text-xs text-slate-500">{t(`sus.dashboard.state.${s}`)}</div>
                   <div className="text-xl font-bold tabular">{d.initiatives[s] ?? 0}</div>
+                  <KpiDelta value={d.initiatives[s] ?? 0} snapshot={d.snapshotCards?.includes('initiatives')} />
                 </Link>
               ))}
             </div>

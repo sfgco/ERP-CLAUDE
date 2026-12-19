@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
-import { OPS_VISIT_UNCOUNTED_STATES } from '@eayni/shared';
+import { OPS_VISIT_UNCOUNTED_STATES, type WeekHourHeatmap } from '@eayni/shared';
+import { foldHeatmap, heatmapStages } from '../../core/insights/heatmap';
 import { OpsJob, OpsVisit } from './model';
 import { jobFilter, syncJobs } from './jobs.service';
 import { summarize } from './weights/service';
@@ -45,4 +46,18 @@ export async function visitPlanOf(sourceType: string, sourceId: string): Promise
     OpsVisit.countDocuments({ ...base, state: 'done' }),
   ]);
   return { scheduled, done };
+}
+
+/**
+ * When requests reached Operations, by Riyadh weekday and hour [OPS §5; DECISIONS §45 Q23]: `referredAt` — Sales' first
+ * hand-off, a Sustainability record's creation, a Customer Service transfer's time — never `createdAt`, which is when the
+ * sync copied the record. The intake's own filter for the range, so the grid's total is the intake list for those days.
+ */
+export async function arrivalHeatmap(range: { from: string; to: string }, now = new Date()): Promise<WeekHourHeatmap> {
+  await syncJobs();
+  const rows = await OpsJob.aggregate<{ _id: { d: number; h: number }; n: number }>([
+    { $match: jobFilter({ from: range.from, to: range.to }, '', now) },
+    ...heatmapStages('referredAt'),
+  ]);
+  return foldHeatmap(rows, range, now);
 }

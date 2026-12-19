@@ -2,6 +2,8 @@ import { Types, type ClientSession } from 'mongoose';
 import {
   OPS_DEPARTMENT_AR,
   OPS_OPEN_VISIT_STATES,
+  OPS_VISIT_FILE_GROUP_AR,
+  OPS_VISIT_FILE_GROUPS,
   OPS_VISIT_FINISH_RULE_AR,
   OPS_VISIT_MOVABLE_STATES,
   OPS_VISIT_STATE_AR,
@@ -11,12 +13,14 @@ import {
   type NotificationType,
   type OpsLocationInput,
   type OpsSourceType,
+  type OpsVisitFileGroup,
   type OpsVisitActionInput,
   type OpsVisitMoveInput,
   type OpsVisitState,
   type OpsVisitType,
   type OpsVisitUpdateInput,
   type OpsVisitWeightsInput,
+  type OpsVisitsPeriodQuery,
 } from '@eayni/shared';
 import type { AuthedRequest } from '../../core/http/context';
 import { actorFrom } from '../../core/http/context';
@@ -24,6 +28,8 @@ import { badRequest, conflict, forbidden, notFound } from '../../core/http/error
 import { recordAudit } from '../../core/audit/service';
 import { notify } from '../../core/notifications/service';
 import { claimAttachments } from '../../core/files/service';
+import { Attachment } from '../../core/files/model';
+import type { AccessContext } from '../../core/access/registry';
 import { nextNumber } from '../../core/numbering/service';
 import { publish } from '../../core/outbox/service';
 import { getSetting } from '../../core/settings/service';
@@ -39,6 +45,7 @@ import { visitPlanOf } from './reads';
 import { OpsIdempotency, OpsJob, OpsJobEvent, OpsTeam, OpsVehicle, OpsVehicleBooking, OpsVisit, OpsVisitEvent } from './model';
 import { opsDeskUserIds, opsManagerUserIds, opsPeopleIds } from './people';
 import { PORTS } from './sources';
+import { opensVisitsToSource, sourceMayOpen } from './ports';
 import { teamIdsOf } from './service';
 import { assertReceiptInput, insertReceipt, receiptCards, type ReceiptSource } from './weights/receipts';
 import { WeightReceipt } from './weights/model';
@@ -112,7 +119,19 @@ async function firstTime(key: string | undefined, scope: string): Promise<boolea
     throw err;
   }
 }
-const lateOf = (v: Row, grace: number | null, now = new Date()) => grace !== null && OPEN.includes(v.state) && v.state !== 'postponed' && dayEnd(riyadhDay(new Date(v.scheduledStart))).getTime() + grace * 3600_000 < now.getTime();
+const lateOf = (v: Row, grace: number | null, now = new Date()) => grace != null && OPEN.includes(v.state) && v.state !== 'postponed' && dayEnd(riyadhDay(new Date(v.scheduledStart))).getTime() + grace * 3600_000 < now.getTime();
+/** The states a visit can be late in: open and not postponed — as `lateOf`. */
+const LATE_STATES = OPEN.filter((s) => s !== 'postponed');
+/**
+ * «المتأخرة فقط» as a condition of the query (OR8), the same rule as each card's «متأخرة»: a visit is late once the
+ * Riyadh day it is set for, extended by the grace, has ended. That holds exactly when it starts before the Riyadh day
+ * of the instant just before `now − grace`. Null while the grace is empty: nothing is late on an empty value (§28 Q10).
+ */
+export function lateCondition(grace: number | null | undefined, now = new Date()): Record<string, unknown> | null {
+  if (grace == null) return null;
+  const before = dayStart(riyadhDay(new Date(now.getTime() - grace * 3600_000 - 1)));
+  return { state: { $in: LATE_STATES }, scheduledStart: { $lt: before } };
+}
 
 // ------------------------------------------------------------------------------------------------
 // Cards
@@ -176,14 +195,41 @@ export function visitFilter(q: Partial<ListOpsVisitsQuery>, userId: string): Rec
   if (q.jobSourceId) f.sourceId = new Types.ObjectId(q.jobSourceId);
   return f;
 }
+/**
+ * The list's filters inside the caller's scope (golden rule 1): field staff reach their own visits and their teams',
+ * whatever the filters ask; the desk and all-scope readers reach every visit. Null when «المتأخرة فقط» is asked while
+ * the grace is empty — then nothing is late, so nothing is listed.
+ */
+async function scopedFilter(req: AuthedRequest, q: Partial<ListOpsVisitsQuery>, now: Date): Promise<Record<string, unknown> | null> {
+  const f: Record<string, unknown> = { ...visitFilter(q, String(req.auth.user._id)), ...(await scopeFilter(req)) };
+  if (q.late) {
+    const late = lateCondition((await getSetting('ops.lateGraceHours')) as number | null, now);
+    if (!late) return null;
+    // Beside the state and period the caller chose, never in their place (OR8: «المتأخرة» now in the query, so the page and its total agree).
+    f.$and = [late];
+  }
+  return f;
+}
 export async function listVisits(req: AuthedRequest, q: ListOpsVisitsQuery) {
-  const scope = await scopeFilter(req);
-  const f = { ...visitFilter(q, String(req.auth.user._id)), ...scope };
-  const rows = await OpsVisit.find(f).sort({ scheduledStart: 1 }).skip((q.page - 1) * q.limit).limit(q.limit).lean();
-  let items = await visitCards(rows);
-  // «المتأخرة» is computed (the grace setting decides); filtered after the cards.
-  if (q.late) items = items.filter((i) => i.late);
-  return { items, total: q.late ? items.length : await OpsVisit.countDocuments(f), page: q.page, limit: q.limit };
+  const now = new Date();
+  const f = await scopedFilter(req, q, now);
+  if (!f) return { items: [], total: 0, page: q.page, limit: q.limit };
+  const [rows, total] = await Promise.all([OpsVisit.find(f).sort({ scheduledStart: 1, _id: 1 }).skip((q.page - 1) * q.limit).limit(q.limit).lean(), OpsVisit.countDocuments(f)]);
+  return { items: await visitCards(rows, now), total, page: q.page, limit: q.limit };
+}
+
+/**
+ * «التقويم التشغيلي» (OR8, DECISIONS §44 Q37 (c)) [OPS §3, §8.7]: every visit of the period — a day, a week or a month,
+ * at most 31 days by the schema — with the calendar's filters and the list's, in the caller's scope, with no page cut
+ * (the 200 cut of the old read). A one-day period read by the desk also carries the day by employee and team, the same
+ * grouping as «زيارات القسم» (OR3, Q9), of the visits the filters keep.
+ */
+export async function periodVisits(req: AuthedRequest, q: OpsVisitsPeriodQuery) {
+  const now = new Date();
+  const f = await scopedFilter(req, q, now);
+  const items = f ? await visitCards(await OpsVisit.find(f).sort({ scheduledStart: 1, _id: 1 }).lean(), now) : [];
+  const desk = (await opsReach(req, 'ops.visits')).desk;
+  return { from: q.from, to: q.to, items, total: items.length, ...(desk && q.from === q.to ? { groups: dayGroups(items) } : {}) };
 }
 
 /** «مهامي اليوم» for the phone (Q7): today's visits of the caller and of their teams, in time order. */
@@ -218,6 +264,20 @@ export async function teamDay(req: AuthedRequest, day?: string) {
       .lean(),
   ]);
   const items = await visitCards(rows);
+  return {
+    day: d,
+    view: 'team' as const,
+    items,
+    groups: dayGroups(items),
+    earlierOpen: await visitCards(overdue),
+    canMove: reach.manager,
+  };
+}
+/**
+ * A day's visits under each employee named on them and under their team, then «غير مسندة» — the one grouping of the
+ * desk's day (OR3, Q9), shown on «مهامي اليوم» and in the operational calendar's day (OR8).
+ */
+export function dayGroups(items: VisitCard[]) {
   const groups = new Map<string, { key: string; kind: 'employee' | 'team' | 'none'; nameAr: string; items: VisitCard[] }>();
   const into = (key: string, kind: 'employee' | 'team' | 'none', nameAr: string, v: VisitCard) => {
     if (!groups.has(key)) groups.set(key, { key, kind, nameAr, items: [] });
@@ -229,14 +289,7 @@ export async function teamDay(req: AuthedRequest, day?: string) {
     if (!v.assignees.length && !v.teamId) into('none', 'none', 'غير مسندة', v);
   }
   const order = { employee: 0, team: 1, none: 2 } as const;
-  return {
-    day: d,
-    view: 'team' as const,
-    items,
-    groups: [...groups.values()].sort((a, b) => order[a.kind] - order[b.kind] || a.nameAr.localeCompare(b.nameAr, 'ar')),
-    earlierOpen: await visitCards(overdue),
-    canMove: reach.manager,
-  };
+  return [...groups.values()].sort((a, b) => order[a.kind] - order[b.kind] || a.nameAr.localeCompare(b.nameAr, 'ar'));
 }
 
 export async function getVisit(req: AuthedRequest, id: string) {
@@ -753,15 +806,116 @@ export async function runVisitLateAlerts(now = new Date()): Promise<{ notified: 
   return { notified };
 }
 
-export async function canReadVisit(req: AuthedRequest, id: string): Promise<boolean> {
+export async function canReadVisit(req: AuthedRequest, id: string, ctx?: AccessContext): Promise<boolean> {
   // §4: Finance opens the documents of a finished visit of a request it was told about.
   if (await financeMayReadVisit(req, id)) return true;
   try {
     await load(req, id);
     return true;
   } catch {
-    return false;
+    // OPS-s: one of the visit's files, for whoever the source module lets open the visit's request — only with the file in
+    // hand (the file store's download), never the visit itself, its threads or an upload onto it.
+    return !!ctx?.attachmentId && sourceReaderMayReadFile(req, id, ctx.attachmentId);
   }
+}
+
+// ------------------------------------------------------------------------------------------------
+// OPS-s — a source's visits [SUS §6.2, §9; OPS §2.4; DECISIONS §43 Q21–Q23]
+// ------------------------------------------------------------------------------------------------
+/** One file of a visit, downloaded through the file store (`/files/:attachmentId/url`), which logs it as any download. */
+export interface SourceVisitFile {
+  attachmentId: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  uploadedAt: Date | null;
+}
+export interface SourceVisitFileGroup {
+  key: OpsVisitFileGroup;
+  labelAr: string;
+  files: SourceVisitFile[];
+}
+export interface SourceVisit {
+  _id: string;
+  number: string;
+  type: OpsVisitType;
+  typeAr: string;
+  scheduledStart: Date;
+  scheduledEnd: Date;
+  startedAt: Date | null;
+  finishedAt: Date | null;
+  state: OpsVisitState;
+  stateAr: string;
+  /** «النتيجة»: what the visit found (an inspection's result), and the reason of one not done, postponed or cancelled. */
+  result: string;
+  reason: string;
+  /** The weight received on the visit (kg), the receipts nobody corrected. */
+  totalKg: number;
+  /** Every group of `OPS_VISIT_FILE_GROUPS`, in its order, empty when the visit has none. */
+  files: SourceVisitFileGroup[];
+}
+
+/** The attachment ids of a visit by group: its own fields and the photos of its weight receipts. Nothing is copied. */
+function visitFileIds(v: Row, receipts: Row[]): Record<OpsVisitFileGroup, string[]> {
+  const before = (v.photosBefore ?? []).map(String) as string[];
+  const after = (v.photosAfter ?? []).map(String) as string[];
+  // Today's two photo fields; an «معاينة» visit's photos are its inspection photos (OR10 names the fields per type).
+  const inspect = v.type === 'inspect';
+  return {
+    before: inspect ? [] : before,
+    after: inspect ? [] : after,
+    inspection: inspect ? [...new Set([...before, ...after])] : [],
+    // A correction carries the photos of the row it replaces: each photo once.
+    weights: [...new Set(receipts.flatMap((r) => (r.photoAttachmentIds ?? []).map(String) as string[]))],
+    receiptReport: v.receiptReportAttachmentId ? [String(v.receiptReportAttachmentId)] : [],
+    proof: v.proofAttachmentId ? [String(v.proofAttachmentId)] : [],
+  };
+}
+
+async function sourceReaderMayReadFile(req: AuthedRequest, visitId: string, attachmentId: string): Promise<boolean> {
+  if (!OID.test(visitId) || !OID.test(attachmentId)) return false;
+  const v = await OpsVisit.findOne({ _id: visitId, deletedAt: null }).select('type sourceType sourceId photosBefore photosAfter receiptReportAttachmentId proofAttachmentId').lean();
+  if (!v || !opensVisitsToSource(v.sourceType)) return false;
+  const receipts = await WeightReceipt.find({ visitId: v._id }).select('photoAttachmentIds').lean();
+  if (!Object.values(visitFileIds(v, receipts)).some((ids) => ids.includes(attachmentId))) return false;
+  return sourceMayOpen(req, v.sourceType, String(v.sourceId));
+}
+
+/**
+ * «صور الزيارة ومستنداتها» (OPS-s; DECISIONS §43 Q21–Q23): the visits of one source request — each with its type, dates,
+ * state and result, and its files by group — for a user the source module lets open that request (404 otherwise, and for
+ * a source Operations does not open this way). Read-only: nothing is written on the visit or copied to the request; the
+ * files are downloaded through the file store, which accepts this reader for these files only (`canReadVisit`).
+ */
+export async function visitsOfSource(req: AuthedRequest, q: { sourceType: string; sourceId: string }): Promise<{ sourceType: OpsSourceType; sourceId: string; items: SourceVisit[] }> {
+  if (!(await sourceMayOpen(req, q.sourceType, q.sourceId))) throw notFound();
+  const rows = await OpsVisit.find({ sourceType: q.sourceType, sourceId: new Types.ObjectId(q.sourceId), deletedAt: null }).sort({ scheduledStart: 1, _id: 1 }).lean();
+  const receipts = rows.length ? await WeightReceipt.find({ visitId: { $in: rows.map((v) => v._id) } }).select('visitId totalKg supersededById photoAttachmentIds').lean() : [];
+  const receiptsOf = (v: Row) => receipts.filter((r) => String(r.visitId) === String(v._id));
+  const ids = new Map(rows.map((v) => [String(v._id), visitFileIds(v, receiptsOf(v))]));
+  const all = [...new Set([...ids.values()].flatMap((g) => Object.values(g).flat()))];
+  const atts = all.length ? await Attachment.find({ _id: { $in: all }, deletedAt: null, status: 'uploaded' }).select('originalName mimeType size uploadedAt').lean() : [];
+  const file = new Map(atts.map((a) => [String(a._id), { attachmentId: String(a._id), name: a.originalName, mimeType: a.mimeType, size: a.size, uploadedAt: a.uploadedAt ?? null }]));
+  const items = rows.map((v): SourceVisit => {
+    const groups = ids.get(String(v._id))!;
+    return {
+      _id: String(v._id),
+      number: v.number,
+      type: v.type as OpsVisitType,
+      typeAr: OPS_VISIT_TYPE_AR[v.type as OpsVisitType],
+      scheduledStart: v.scheduledStart,
+      scheduledEnd: v.scheduledEnd,
+      startedAt: v.startedAt ?? null,
+      finishedAt: v.finishedAt ?? null,
+      state: v.state as OpsVisitState,
+      stateAr: OPS_VISIT_STATE_AR[v.state as OpsVisitState],
+      result: v.findings?.result ?? '',
+      reason: v.reason ?? '',
+      totalKg: receiptsOf(v).filter((r) => !r.supersededById).reduce((s, r) => s + r.totalKg, 0),
+      files: OPS_VISIT_FILE_GROUPS.map((key) => ({ key, labelAr: OPS_VISIT_FILE_GROUP_AR[key], files: groups[key].map((a) => file.get(a)).filter((f): f is SourceVisitFile => !!f) })),
+    };
+  });
+  return { sourceType: q.sourceType as OpsSourceType, sourceId: q.sourceId, items };
 }
 export async function visitLabel(idOrNumber: string) {
   const v = await OpsVisit.findOne(OID.test(idOrNumber) ? { _id: idOrNumber } : { number: idOrNumber.toUpperCase() }).select('number type beneficiaryName').lean();

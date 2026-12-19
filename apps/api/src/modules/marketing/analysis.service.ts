@@ -5,6 +5,7 @@ import {
   MKT_KPI_CODE,
   MKT_KPI_STATUS_AR,
   type ImportMktActualsInput,
+  type KpiComparison,
   type MktActualSource,
   type MktKpiStatus,
   type MktMetricUnit,
@@ -18,6 +19,7 @@ import { notify } from '../../core/notifications/service';
 import { getSetting } from '../../core/settings/service';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { achievementBp, kpiPace, kpiStatus, periodBounds, periodDays, periodsBetween, riyadhPeriod } from '../../core/kpi/service';
+import { compareKpi, completedPeriodWindow, freshness, shiftMonthPeriod } from '../../core/kpi/compare';
 import { withTransaction } from '../../db';
 import { assertWide, canOnProject, loadProjectFor, projectFilter, reachableProjectIds, userNames, wide } from './access';
 import { paidSpend } from './requests.service';
@@ -275,6 +277,11 @@ export interface MktCard {
   pace: 'ahead' | 'behind' | null;
   /** Which sources feed the figure, so a typed number is never read as a system one. */
   sources: MktActualSource[];
+  /**
+   * «آخر إدخال» [DECISIONS §45 Q21; MKT §12.2]: when the typed or imported number behind the figure was last entered —
+   * the time it last changed; null for a figure the system counts.
+   */
+  enteredAt: Date | null;
   pendingSlice: string | null;
   link: string | null;
 }
@@ -312,11 +319,14 @@ export async function buildCards(codes: string[], period: string, scope: Scope, 
   const defs = await metrics(true);
   const byCode = new Map(defs.map((m) => [m.code, m]));
   const all = await cells([period], scope);
-  const sums = new Map<string, { value: number; sources: Set<MktActualSource> }>();
+  const sums = new Map<string, { value: number; sources: Set<MktActualSource>; enteredAt: Date | null }>();
+  const later = (a: Date | null, b: Date | null | undefined) => (b && (!a || b > a) ? b : a);
   for (const c of all) {
-    const cur = sums.get(c.metricCode) ?? { value: 0, sources: new Set<MktActualSource>() };
+    const cur = sums.get(c.metricCode) ?? { value: 0, sources: new Set<MktActualSource>(), enteredAt: null };
     cur.value += c.value;
     cur.sources.add(c.source);
+    // The shown entry of a typed or imported cell says when it was entered (Q21).
+    if (c.source !== 'computed') cur.enteredAt = later(cur.enteredAt, c.all[0]?.at ?? null);
     sums.set(c.metricCode, cur);
   }
   const target = await targetsFor([period], scope);
@@ -326,9 +336,11 @@ export async function buildCards(codes: string[], period: string, scope: Scope, 
     if (!m) continue;
     let actual: number | null = null;
     let sources: MktActualSource[] = [];
+    let enteredAt: Date | null = null;
     if (m.formula?.denominator) {
       const den = sums.get(m.formula.denominator);
       const nums = (m.formula.numerators ?? []).map((n) => sums.get(n));
+      enteredAt = [den, ...nums].reduce<Date | null>((a, x) => later(a, x?.enteredAt), null);
       if (m.formula.denominator === '1') {
         // A plain sum of other metrics («عدد التفاعلات»).
         if (nums.some(Boolean)) actual = nums.reduce((s, n) => s + (n?.value ?? 0), 0);
@@ -342,6 +354,7 @@ export async function buildCards(codes: string[], period: string, scope: Scope, 
       // A counted metric with nothing published is a real zero; a typed metric with no entry is «لا توجد بيانات».
       actual = s ? s.value : m.computeKey ? 0 : null;
       sources = s ? [...s.sources] : m.computeKey ? ['computed'] : [];
+      enteredAt = s?.enteredAt ?? null;
     }
     const t = target(m, period);
     const status = cardStatus(actual, t.value, m.direction, period, now);
@@ -363,6 +376,7 @@ export async function buildCards(codes: string[], period: string, scope: Scope, 
       expectedNow: pace.expectedNow,
       pace: pace.pace,
       sources,
+      enteredAt,
       pendingSlice: m.computeKey ? (PENDING_SLICE[m.computeKey] ?? null) : null,
       link: cardLink(m, period, scope),
     });
@@ -414,6 +428,22 @@ async function scopeFrom(req: AuthedRequest, resource: string, q: { projectId?: 
   return { projectIds, campaignId: q.campaignId, platform: q.platform };
 }
 
+/**
+ * The previous period of Marketing's cards [DECISIONS §45 Q1, Q20; MKT §12.2 «المقارنة بين الأشهر»]. Every figure is a
+ * monthly cell, and a typed or imported number has no day to cut at, so a month is compared with the whole month before
+ * once it is complete (completedPeriodWindow); while it runs each card says it is compared at the month's end
+ * (`untilEnd`). The previous month is read with the same function, metrics and scope — a project owner's previous month
+ * is his own projects' too. The colour is the metric's declared direction; rates (`bp`) change in points.
+ */
+async function withPrevious(cards: MktCard[], period: string, scope: Scope, now: Date) {
+  const prevPeriod = shiftMonthPeriod(period, -1);
+  const { window, untilEnd } = completedPeriodWindow(periodDays(period), periodDays(prevPeriod), now);
+  const before = window ? new Map((await buildCards(cards.map((c) => c.code), prevPeriod, scope, now)).map((c) => [c.code, c])) : null;
+  const versus = (c: MktCard): { compare: KpiComparison | null; untilEnd?: true } =>
+    untilEnd ? { compare: null, untilEnd: true } : { compare: before ? compareKpi(c.actual, before.get(c.code)?.actual ?? null, { direction: c.direction, unit: c.unit }) : null };
+  return { cards: cards.map((c) => ({ ...c, ...versus(c) })), window };
+}
+
 /** The ten KPIs of MKT §4 (plus the operating-plan adherence of §6.6) and the per-platform content boxes. */
 export async function marketingKpis(req: AuthedRequest, q: { period?: string; projectId?: string; campaignId?: string }, now = new Date()) {
   const period = q.period ?? riyadhPeriod(now);
@@ -421,9 +451,11 @@ export async function marketingKpis(req: AuthedRequest, q: { period?: string; pr
   const defs = (await metrics()).filter((m) => m.kpi);
   const platforms = await getSetting('marketing.platforms');
   const content = (await cells([period], scope)).filter((c) => ['posts', 'photos', 'videos', 'reels'].includes(c.metricCode));
+  const kpis = await withPrevious(await buildCards(defs.map((m) => m.code), period, scope, now), period, scope, now);
   return {
     period,
-    kpis: await buildCards(defs.map((m) => m.code), period, scope, now),
+    ...freshness(kpis.window, now),
+    kpis: kpis.cards,
     // «خانات مستقلة لتسجيل عدد الصور والفيديوهات والريلز المنشورة لكل منصة» [MKT §4].
     contentByPlatform: [...new Set([...platforms, ...content.map((c) => c.platform ?? '')])].filter(Boolean).map((platform) => ({
       platform,
@@ -440,7 +472,7 @@ const DASHBOARD_CODES = ['operating_plan_adherence', 'content_adherence', 'campa
 export async function marketingDashboard(req: AuthedRequest, q: { period?: string; projectId?: string; campaignId?: string }, now = new Date()) {
   const period = q.period ?? riyadhPeriod(now);
   const scope = await scopeFrom(req, 'marketing.dashboard', q);
-  const cards = await buildCards(DASHBOARD_CODES, period, scope, now);
+  const compared = await withPrevious(await buildCards(DASHBOARD_CODES, period, scope, now), period, scope, now);
   const projectRows = await MktProject.find({ deletedAt: null, ...projectFilter(scope.projectIds, '_id') }).select('number nameAr state').sort({ nameAr: 1 }).lean();
   // «مقارنة النتائج الفعلية بالمستهدف الشهري»: one line per project — content published against its target.
   const perProject = await Promise.all(
@@ -452,7 +484,8 @@ export async function marketingDashboard(req: AuthedRequest, q: { period?: strin
   return {
     period,
     elapsedDay: riyadhDate(now),
-    cards,
+    ...freshness(compared.window, now),
+    cards: compared.cards,
     projects: perProject,
     filters: { projects: projectRows.map((p) => ({ _id: String(p._id), nameAr: p.nameAr })) },
     scopeWide: scope.projectIds === null,
@@ -613,7 +646,7 @@ export async function projectAnalysis(req: AuthedRequest, projectId: string, q: 
   const shown = [...new Set([...codes, ...derived])];
   const cards = await buildCards(shown, period, scope, now);
   const breakdown = (await cells([period], scope)).filter((c) => shown.includes(c.metricCode));
-  const months = periodsBetween(q.from ?? shiftPeriod(period, -5), q.to ?? period);
+  const months = periodsBetween(q.from ?? shiftMonthPeriod(period, -5), q.to ?? period);
   const history = await Promise.all(months.map(async (m) => ({ period: m, values: Object.fromEntries((await buildCards(shown, m, scope, now)).map((c) => [c.code, { actual: c.actual, target: c.target, status: c.status }])) })));
   const [campaigns, note] = await Promise.all([
     MktCampaign.find({ projectId: p._id, deletedAt: null }).select('number nameAr').sort({ startDate: -1 }).lean(),
@@ -638,11 +671,6 @@ export async function projectAnalysis(req: AuthedRequest, projectId: string, q: 
       setTargets: await wide(req, 'marketing.kpi', 'edit'),
     },
   };
-}
-function shiftPeriod(period: string, delta: number): string {
-  const [y, m] = period.split('-').map(Number);
-  const n = y * 12 + (m - 1) + delta;
-  return `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, '0')}`;
 }
 
 async function assertCell(projectId: unknown, r: { metricCode: string; campaignId?: string; platform?: string }, defs: Metric[], path = '') {

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { emailSchema, objectIdSchema, paginationSchema, phoneSchema, requiredAr, riyadhDaySchema } from './common';
 import { CUSTOMER_KINDS } from './crm';
+import { checkHeatmapRange, heatmapRangeShape } from '../heatmap';
 
 /**
  * Customer Service [CS §6] — shared enums, labels and request schemas. Arabic labels are the spec's words, verbatim;
@@ -431,6 +432,10 @@ export const setCsTargetSchema = z
   .strict('حقل غير معروف في المستهدف');
 export type SetCsTargetInput = z.infer<typeof setCsTargetSchema>;
 export const csDashboardQuerySchema = z.object({ period: csPeriodSchema.optional() }).strict();
+/** The dashboard's weekday × hour heatmap [DECISIONS §45 Q23]: conversations by when they arrived, one channel or all. */
+export const csHeatmapQuerySchema = z
+  .object({ ...heatmapRangeShape, channel: z.enum(CS_CHANNELS).optional() })
+  .superRefine(checkHeatmapRange);
 
 /** «دعم تصدير التقارير بصيغتي Excel وPDF» [CS §6.12] — the nine reports of plan §7.4 (DECISIONS §27 Q17). */
 export const CS_REPORTS = [

@@ -32,7 +32,8 @@ export function registerOpsModule(): void {
   registerJob('ops.jobs.late', (now) => runJobLateAlerts(now), 'frequent');
   // O2 [OPS §2.4, §3; DECISIONS §28 Q1, Q10, plan §11 item 5]: visits — files, labels, the calendar, «مهامي», reminders,
   // late visits (only when the grace is set) and the takeover of the appointments the thin stages had set.
-  registerRecordAccess('ops_visit', (req, id) => canReadVisit(req, id));
+  // OPS-s [DECISIONS §43 Q21–Q23]: with the file in hand, one of the visit's files also opens for the source's reader.
+  registerRecordAccess('ops_visit', (req, id, ctx) => canReadVisit(req, id, ctx));
   registerRecordResolver('ops_visit', visitLabel);
   registerNumberLookup('ops_visit', 'ops', singleHit(visitLabel));
   registerTaskSourceResolver('ops_visit', visitLabel);
