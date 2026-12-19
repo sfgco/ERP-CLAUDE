@@ -24,6 +24,8 @@ import { canAccessLibraryDoc } from './management.service';
 import { registerSalesReports } from './reports';
 import { customerContractStates, customersInContractState } from './customerFile';
 import { financeMayReadSource } from '../ops/share';
+import { registerReceiptHandler } from '../sustainability/weightsPort';
+import { onScrapReceipt } from './scrapOps';
 import {
   mayReadContractInCalendar,
   salesContractCalendarConditions,
@@ -128,6 +130,8 @@ export function registerSalesModule(): void {
   registerRecordResolver('sales_request', resolveRequest);
   registerNumberLookup('sales_request', 'sales', singleHit(resolveRequest));
   registerTaskSourceResolver('sales_request', resolveRequest);
+  // A corrected weight on a scrap request reaches the weight Sales copied [OPS_REVIEW_PLAN §3.6 finding 4].
+  registerReceiptHandler('sales_request', onScrapReceipt);
   registerTagRenamer(async (scope, from, to) => {
     if (scope !== 'sales') return;
     if (to)

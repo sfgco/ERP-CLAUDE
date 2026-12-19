@@ -45,8 +45,24 @@ export async function resolveSource(input: { sourceType: 'initiative' | 'destruc
 }
 
 /** A receipt was added to (or corrected on) an initiative or a destruction request: the read copy and the log. */
+/**
+ * Another module's side of a receipt on its own record [DECISIONS §44, finding 4 of OPS_REVIEW_PLAN §3.6]: Sales keeps
+ * the weight copied onto a scrap request, so a correction reaches it as it reaches an initiative. The module registers
+ * its handler at start; Sustainability writes only its own records.
+ */
+export type ReceiptChange = { addKg: number; photoIds?: string[]; note: string; corrected?: boolean };
+type ReceiptHandler = (req: AuthedRequest, sourceId: unknown, change: ReceiptChange, session?: ClientSession) => Promise<void>;
+const handlers = new Map<string, ReceiptHandler>();
+export function registerReceiptHandler(sourceType: string, fn: ReceiptHandler): void {
+  handlers.set(sourceType, fn);
+}
+
 export async function onReceipt(req: AuthedRequest, source: { type: string; id?: unknown }, change: { addKg: number; photoIds?: string[]; note: string; corrected?: boolean }, session?: ClientSession): Promise<void> {
-  if (source.type !== 'initiative' && source.type !== 'destruction') return;
+  if (source.type !== 'initiative' && source.type !== 'destruction') {
+    const handler = handlers.get(source.type);
+    if (handler && source.id) await handler(req, source.id, change, session);
+    return;
+  }
   if (!source.id) return;
   await requestModel(source.type).updateOne({ _id: source.id }, { $inc: { receivedKg: change.addKg }, ...(change.photoIds?.length ? { $addToSet: { 'ops.photoAttachmentIds': { $each: change.photoIds } } } : {}) }, { session });
   await logEvent(req, { recordType: source.type, recordId: source.id, type: change.corrected ? 'receipt_corrected' : 'receipt_added', note: change.note }, session);
