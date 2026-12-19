@@ -35,6 +35,8 @@ export const performanceRouter = Router();
 export const disciplineRouter = Router();
 
 const HR_ROLES = ['hr_officer', 'hr_manager'];
+/** The states an action's employee sees: delivered to them, and after (HR_PLAN §6). */
+const DELIVERED_STATES = ['delivered', 'appealed', 'objection_window', 'court_objection', 'upheld'];
 const isHr = (req: AuthedRequest) => req.auth.roleCodes.some((c) => HR_ROLES.includes(c));
 const employeeNames = async (ids: unknown[]) => {
   const rows = await Employee.find({ _id: { $in: ids } }).select('fullNameAr employeeNumber departmentId positionId').lean();
@@ -114,7 +116,10 @@ performanceRouter.patch(
     res.json(await perf.updateGoal(req.params.id, req.body as Record<string, unknown>, actorFrom(req)));
   }),
 );
-/** «متابعة نسبة الإنجاز»: the employee updates their own progress; the manager and HR may too. */
+/**
+ * «متابعة نسبة الإنجاز» [HR §3.7]: the direct manager, the department manager and HR record a goal's progress. Since
+ * DECISIONS §40 Q15 the goal's own employee no longer does (403); the entries already recorded stay (append-only).
+ */
 performanceRouter.post(
   '/goals/:id/progress',
   requireAuth(),
@@ -123,6 +128,8 @@ performanceRouter.post(
   asyncHandler(async (req: AuthedRequest, res) => {
     const goal = await Goal.findOne({ _id: req.params.id, deletedAt: null });
     if (!goal || !(await allInScope(req, [String(goal.employeeId)]))) throw notFound('الهدف غير موجود');
+    const self = await employeeOfUser(String(req.auth.user._id));
+    if (self && String(self._id) === String(goal.employeeId)) throw forbidden('يسجّل مديرك المباشر نسبة إنجاز أهدافك');
     const body = req.body as z.infer<typeof goalProgressSchema>;
     res.json(await perf.addGoalProgress(req.params.id, body.percent, body.note, actorFrom(req)));
   }),
@@ -359,6 +366,22 @@ disciplineRouter.get(
   asyncHandler(async (_req, res) => {
     const { policy, provisional } = await perf.disciplinePolicy();
     res.json({ ...policy, provisional });
+  }),
+);
+/**
+ * «الإنذارات» in the employee's own profile [HR §3.7; DECISIONS §40 Q13]: the actions delivered to me, whatever my
+ * role — never one still being prepared, even for an HR officer reading their own file. Acknowledge and appeal go
+ * through `POST /:id/transition` as before.
+ */
+disciplineRouter.get(
+  '/me',
+  requireAuth(),
+  authorize('hr.discipline', 'view'),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const e = await employeeOfUser(String(req.auth.user._id));
+    if (!e) throw notFound('لا يوجد ملف موظف مرتبط بحسابك');
+    const items = await DisciplinaryAction.find({ employeeId: e._id, deletedAt: null, state: { $in: DELIVERED_STATES } }).sort({ deliveredAt: -1 }).lean();
+    res.json({ items: items.map((d) => ({ ...d, evidenceAttachmentIds: undefined })) });
   }),
 );
 disciplineRouter.get(

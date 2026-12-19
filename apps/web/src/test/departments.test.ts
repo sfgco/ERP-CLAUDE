@@ -145,8 +145,9 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
   {
     code: 'portal',
     // EP1 (DECISIONS §40): the seven sections and their tabs; the old addresses stay as routes that lead to their tab.
-    routes: ['/', '/me/profile', '/me/profile/data', '/me/profile/finance', '/me/profile/requests', '/me/profile/attendance', '/me/profile/performance', '/me/profile/security', '/me/requests', '/me/attendance', '/me/payslips', '/me/performance', '/me/training', '/me/tickets', '/me/security', '/me/offboarding', '/me/reports', '/tickets', '/news', '/tasks', '/tasks/board', '/manager', '/manager/dashboard', '/manager/requests', '/manager/team', '/manager/attendance', '/manager/appraisals', '/calendar', '/calendar/shared', '/discussions', '/notifications'],
-    nav: ['/', '/me/profile', '/me/profile/data', '/me/profile/finance', '/me/profile/requests', '/me/profile/attendance', '/me/profile/performance', '/me/profile/security', '/tasks', '/tasks/board', '/manager', '/manager/dashboard', '/manager/requests', '/manager/team', '/manager/attendance', '/manager/appraisals', '/calendar', '/calendar/shared', '/discussions', '/notifications'],
+    // EP3 adds «الإنذارات» and «العهدة» (Q13, Q14).
+    routes: ['/', '/me/profile', '/me/profile/data', '/me/profile/finance', '/me/profile/requests', '/me/profile/attendance', '/me/profile/performance', '/me/profile/warnings', '/me/profile/custody', '/me/profile/security', '/me/requests', '/me/attendance', '/me/payslips', '/me/performance', '/me/training', '/me/tickets', '/me/security', '/me/offboarding', '/me/reports', '/tickets', '/news', '/tasks', '/tasks/board', '/manager', '/manager/dashboard', '/manager/requests', '/manager/team', '/manager/attendance', '/manager/appraisals', '/calendar', '/calendar/shared', '/discussions', '/notifications'],
+    nav: ['/', '/me/profile', '/me/profile/data', '/me/profile/finance', '/me/profile/requests', '/me/profile/attendance', '/me/profile/performance', '/me/profile/warnings', '/me/profile/custody', '/me/profile/security', '/tasks', '/tasks/board', '/manager', '/manager/dashboard', '/manager/requests', '/manager/team', '/manager/attendance', '/manager/appraisals', '/calendar', '/calendar/shared', '/discussions', '/notifications'],
     apiMounts: ['/tickets', '/news', '/tasks', '/calendar', '/notifications'],
     modules: ['registerTicketsModule', 'registerNewsModule'],
   },
@@ -176,7 +177,8 @@ describe('department smoke — routes, navigation, labels, API mounts and module
       '/me/attendance': '/me/profile/attendance',
       '/me/payslips': '/me/profile/finance',
       '/me/performance': '/me/profile/performance',
-      '/me/training': '/me/profile/performance?list=training',
+      // EP3: one page, the courses under the appraisals (Q15).
+      '/me/training': '/me/profile/performance',
       '/me/tickets': '/me/profile/requests?list=tickets',
       '/me/security': '/me/profile/security',
     };

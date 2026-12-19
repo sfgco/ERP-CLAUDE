@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ApiError, get, patch, post } from '@/lib/api';
@@ -16,19 +16,17 @@ import {
   Input,
   PageHeader,
   Spinner,
-  Table,
-  Td,
   Textarea,
   cx,
   QueryError,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
-import { sar, type EmployeeFull } from '../hr/_data';
+import { type EmployeeFull } from '../hr/_data';
 import { needsSecondmentReport } from '@/lib/secondment';
 import { statusTone } from '../hr/EmployeesPage';
 
-interface MyProfile extends EmployeeFull {
+export interface MyProfile extends EmployeeFull {
   photoAttachmentId?: string;
   labels: {
     department?: string;
@@ -59,7 +57,7 @@ interface MyProfile extends EmployeeFull {
     reportAttachmentId?: string;
   };
 }
-interface ChangeReq {
+export interface ChangeReq {
   _id: string;
   number: string;
   type: string;
@@ -71,7 +69,7 @@ interface ChangeReq {
   createdAt: string;
 }
 
-function Row({ label, value, dir }: { label: string; value?: ReactNode; dir?: 'ltr' | 'rtl' }) {
+export function Row({ label, value, dir }: { label: string; value?: ReactNode; dir?: 'ltr' | 'rtl' }) {
   return (
     <div className="grid grid-cols-[140px_minmax(0,1fr)] gap-2 py-1.5 text-sm">
       <dt className="text-slate-500">{label}</dt>
@@ -82,17 +80,16 @@ function Row({ label, value, dir }: { label: string; value?: ReactNode; dir?: 'l
   );
 }
 
-/** Portal profile [EP §5–8]: a view on the HR record (never a copy). Edit rules per DECISIONS §10. */
+/**
+ * Portal profile [EP §5–8]: a view on the HR record (never a copy). Edit rules per DECISIONS §10. The financial details
+ * and the bank changes live in «المالية» (`FinanceTab`, DECISIONS §40 Q16).
+ */
 export function ProfilePage() {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
   const qc = useQueryClient();
   const toast = useToast();
   const me = useQuery({ queryKey: ['me', 'profile'], queryFn: () => get<MyProfile>('/hr/me') });
-  const changes = useQuery({
-    queryKey: ['me', 'changes'],
-    queryFn: () => get<{ items: ChangeReq[] }>('/hr/me/change-requests'),
-  });
   const [photoUrl, setPhotoUrl] = useState<string>();
   useEffect(() => {
     const id = me.data?.photoAttachmentId;
@@ -130,29 +127,6 @@ export function ProfilePage() {
     }
   });
 
-  // bank change
-  const [bankOpen, setBankOpen] = useState(false);
-  const [bankError, setBankError] = useState<string>();
-  const [proofId, setProofId] = useState<string>();
-  const bank = useForm<{ bankName: string; iban: string; notes?: string }>();
-  const submitBank = bank.handleSubmit(async (v) => {
-    if (!proofId) return setBankError(t('profile.proofRequired'));
-    try {
-      await post('/hr/me/bank-change', { ...v, proofAttachmentId: proofId });
-      refresh();
-      toast(t('profile.bankRequested'));
-      setBankOpen(false);
-      bank.reset();
-      setProofId(undefined);
-    } catch (e) {
-      setBankError(errorMessage(e));
-    }
-  });
-  const cancelChange = useMutation({
-    mutationFn: (id: string) => post(`/hr/me/change-requests/${id}/cancel`),
-    onSuccess: refresh,
-  });
-
   // secondment report
   const [reportOpen, setReportOpen] = useState(false);
   const [reportAtt, setReportAtt] = useState<string>();
@@ -176,12 +150,6 @@ export function ProfilePage() {
   if (!me.data) return <Alert kind="warning">{t('profile.noFile')}</Alert>;
   const e = me.data;
   const c = e.currentContract;
-  const stateTone: Record<ChangeReq['state'], 'amber' | 'green' | 'red' | 'slate'> = {
-    pending: 'amber',
-    approved: 'green',
-    rejected: 'red',
-    cancelled: 'slate',
-  };
 
   return (
     <>
@@ -421,77 +389,6 @@ export function ProfilePage() {
             <Row label={t('hr.endDate')} value={e.endDate ? formatDate(e.endDate) : undefined} />
           </dl>
         </Card>
-        {/* 8 financial (read-only) */}
-        <Card title={t('hr.sections.financial')}>
-          <dl>
-            <Row label={t('hr.basicSalary')} value={sar(e.basicSalaryHalalas)} />
-            <Row
-              label={t('hr.allowances')}
-              value={
-                e.allowances?.length ? (
-                  <ul>
-                    {e.allowances.map((a, i) => (
-                      <li key={i}>
-                        {a.type}: {sar(a.amountHalalas)}
-                      </li>
-                    ))}
-                  </ul>
-                ) : undefined
-              }
-            />
-            <Row label={t('profile.advances')} value={t('profile.noAdvances')} />
-          </dl>
-          <p className="mt-2 text-xs text-slate-500">{t('profile.financialHint')}</p>
-        </Card>
-        {/* 8.1 bank */}
-        <Card
-          title={t('profile.bank')}
-          actions={
-            <Button
-              variant="secondary"
-              disabled={e.pendingChanges.some((p) => p.type === 'bank')}
-              onClick={() => {
-                setBankError(undefined);
-                setBankOpen(true);
-              }}
-            >
-              {t('profile.requestBankChange')}
-            </Button>
-          }
-        >
-          <dl>
-            <Row label={t('hr.bank')} value={e.bank?.bankName} />
-            <Row label={t('hr.iban')} value={e.bank?.iban} dir="ltr" />
-          </dl>
-          {changes.data?.items.length ? (
-            <Table head={[t('common.number'), t('hr.bank'), t('common.status'), t('common.date'), '']}>
-              {changes.data.items.map((r) => (
-                <tr key={r._id}>
-                  <Td className="tabular text-xs">{r.number}</Td>
-                  <Td>
-                    {r.bankName}{' '}
-                    <span className="text-xs text-slate-500" dir="ltr">
-                      ••••{r.ibanLast4}
-                    </span>
-                  </Td>
-                  <Td>
-                    <Badge tone={stateTone[r.state]}>{t(`profile.changeStates.${r.state}`)}</Badge>
-                    {r.decisionReason && <div className="text-xs text-slate-500">{r.decisionReason}</div>}
-                  </Td>
-                  <Td className="tabular text-xs">{formatDate(r.decidedAt ?? r.createdAt)}</Td>
-                  <Td>
-                    {r.state === 'pending' && (
-                      <Button variant="ghost" onClick={() => cancelChange.mutate(r._id)}>
-                        {t('actions.cancel')}
-                      </Button>
-                    )}
-                  </Td>
-                </tr>
-              ))}
-            </Table>
-          ) : null}
-          <p className="mt-2 text-xs text-slate-500">{t('profile.bankHint')}</p>
-        </Card>
       </div>
 
       <Dialog open={editContact} onClose={() => setEditContact(false)} title={t('hr.sections.contact')}>
@@ -528,37 +425,6 @@ export function ProfilePage() {
             </Button>
             <Button type="submit" loading={contact.formState.isSubmitting}>
               {t('actions.save')}
-            </Button>
-          </div>
-        </form>
-      </Dialog>
-
-      <Dialog open={bankOpen} onClose={() => setBankOpen(false)} title={t('profile.requestBankChange')}>
-        <form onSubmit={submitBank} className="space-y-3" noValidate>
-          <Alert kind="info">{t('profile.bankHint')}</Alert>
-          {bankError && <Alert kind="error">{bankError}</Alert>}
-          <Field label={t('hr.bank')} required>
-            <Input {...bank.register('bankName', { required: true })} />
-          </Field>
-          <Field label={t('hr.iban')} required>
-            <Input
-              dir="ltr"
-              placeholder={t('hr.ibanPlaceholder')}
-              {...bank.register('iban', { required: true })}
-            />
-          </Field>
-          <Field label={t('profile.proof')} required>
-            <FileUploader sensitive onUploaded={(a) => setProofId(a.attachmentId)} />
-          </Field>
-          <Field label={t('hr.notes')}>
-            <Textarea rows={2} {...bank.register('notes')} />
-          </Field>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setBankOpen(false)}>
-              {t('actions.cancel')}
-            </Button>
-            <Button type="submit" loading={bank.formState.isSubmitting}>
-              {t('actions.send')}
             </Button>
           </div>
         </form>

@@ -121,7 +121,9 @@ import { ShiftsPage } from './pages/hr/ShiftsPage';
 import { LeaveBalancesPage } from './pages/hr/LeaveBalancesPage';
 import { PayrollPage } from './pages/hr/PayrollPage';
 import { PayrollRunPage } from './pages/hr/PayrollRunPage';
-import { PayslipsPage } from './pages/me/PayslipsPage';
+import { MyFinanceTab } from './pages/me/FinanceTab';
+import { MyWarningsTab } from './pages/me/WarningsTab';
+import { MyCustodyTab } from './pages/me/CustodyTab';
 import { PerformancePage } from './pages/hr/PerformancePage';
 import { AppraisalPage } from './pages/hr/AppraisalPage';
 import { ImprovementPlanPage } from './pages/hr/ImprovementPlanPage';
@@ -220,10 +222,12 @@ export const router = createBrowserRouter([
                 children: [
                   { path: '/me/profile', element: <SectionIndex section="profile" /> },
                   { path: '/me/profile/data', element: <ProfilePage /> },
-                  { path: '/me/profile/finance', element: <PayslipsPage /> },
+                  { path: '/me/profile/finance', element: <MyFinanceTab /> },
                   { path: '/me/profile/requests', element: <MyRequestsTab /> },
                   { path: '/me/profile/attendance', element: <AttendancePage /> },
                   { path: '/me/profile/performance', element: <MyPerformanceTab /> },
+                  { path: '/me/profile/warnings', element: <MyWarningsTab /> },
+                  { path: '/me/profile/custody', element: <MyCustodyTab /> },
                   { path: '/me/profile/security', element: <SecurityPage /> },
                 ],
               },
@@ -232,7 +236,7 @@ export const router = createBrowserRouter([
               { path: '/me/attendance', element: <MovedTo to="/me/profile/attendance" /> },
               { path: '/me/payslips', element: <MovedTo to="/me/profile/finance" /> },
               { path: '/me/performance', element: <MovedTo to="/me/profile/performance" /> },
-              { path: '/me/training', element: <MovedTo to="/me/profile/performance?list=training" /> },
+              { path: '/me/training', element: <MovedTo to="/me/profile/performance" /> },
               { path: '/me/tickets', element: <MovedTo to="/me/profile/requests?list=tickets" /> },
               { path: '/me/requests/:id', element: <RequestDetailPage /> },
               { path: '/hr/requests/:id', element: <RequestDetailPage /> },

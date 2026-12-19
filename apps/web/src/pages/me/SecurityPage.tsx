@@ -7,7 +7,7 @@ import { usePrefs } from '@/lib/preferences';
 import { del, get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { describeDevice } from '@/lib/device';
-import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, Table, Td } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, Table, Td, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 
 interface S {
@@ -19,7 +19,10 @@ interface S {
   current: boolean;
 }
 
-/** Active sessions, password change and TOTP management [EP §3 security requirements]. */
+/**
+ * Active sessions, password change and TOTP management [EP §3 security requirements], then the one per-user setting
+ * there is: the Gregorian/Hijri preference [EP §13, §17.4], the same one the header toggles (DECISIONS §40 Q18).
+ */
 export function SecurityPage() {
   const { t } = useTranslation();
   const deviceLabel = (ua: string | undefined) => {
@@ -28,7 +31,7 @@ export function SecurityPage() {
     return browser ?? os ?? t('auth.unknownDevice');
   };
   const { user, refresh } = useAuth();
-  const { formatDateTime } = usePrefs();
+  const { formatDateTime, calendar, setCalendar } = usePrefs();
   const toast = useToast();
   const qc = useQueryClient();
   const sessions = useQuery({ queryKey: ['sessions'], queryFn: () => get<{ items: S[] }>('/auth/sessions') });
@@ -74,7 +77,7 @@ export function SecurityPage() {
 
   return (
     <>
-      <PageHeader title={t('nav.security')} />
+      <PageHeader title={t('nav.portal.tabs.security')} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t('auth.mfaTitle')}>
           <div className="flex items-center justify-between gap-3">
@@ -127,6 +130,35 @@ export function SecurityPage() {
           </form>
         </Card>
       </div>
+
+      <Card title={t('profile.settings')} className="mt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="text-sm">
+            <div className="font-medium text-slate-900">{t('nav.calendarKind')}</div>
+            <p className="text-xs text-slate-500">{t('profile.settingsHint')}</p>
+          </div>
+          <div
+            className="flex rounded-lg border border-slate-200 p-0.5 text-sm"
+            role="group"
+            aria-label={t('nav.calendarKind')}
+          >
+            {(['gregorian', 'hijri'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={calendar === k}
+                onClick={() => setCalendar(k)}
+                className={cx(
+                  'min-h-10 rounded-md px-3.5',
+                  calendar === k ? 'bg-brand-700 text-white' : 'text-slate-600',
+                )}
+              >
+                {k === 'gregorian' ? t('common.calendarG') : t('common.calendarH')}
+              </button>
+            ))}
+          </div>
+        </div>
+      </Card>
 
       <Card title={t('auth.sessions')} className="mt-4">
         <Table head={[t('auth.lastSeen'), t('auth.ip'), t('auth.device'), '']}>

@@ -51,6 +51,8 @@ const EMPLOYEE = own(
   'hr.payslips:view',
   'hr.goals:view',
   'hr.training:view',
+  'hr.discipline:view',
+  'hr.custody:view',
   'tasks:view',
   'calendar:view',
   'discussions:view',
@@ -90,10 +92,30 @@ describe('the seven sections (DECISIONS §40 «The menu», Q29)', () => {
       '/me/profile/requests',
       '/me/profile/attendance',
       '/me/profile/performance',
+      '/me/profile/warnings',
+      '/me/profile/custody',
       '/me/profile/security',
     ]);
     expect(tabs('tasks', c)).toEqual(['/tasks']);
     expect(landingOf(sectionByKey('profile'), c)).toBe('/me/profile/data');
+  });
+
+  it('EP3: «الإنذارات» and «العهدة» need an employee file and their own grant; «المالية» shows the file to whoever has one', () => {
+    // A file without the payslip, discipline or custody grants: the financial details and bank changes still show.
+    const bare = ctx({ grants: own('tasks:view') });
+    expect(tabs('profile', bare)).toEqual([
+      '/me/profile/data',
+      '/me/profile/finance',
+      '/me/profile/security',
+    ]);
+    // The grants without a file: there is nothing of mine to list (Q29).
+    const noFile = ctx({ grants: own('hr.discipline:view', 'hr.custody:view'), employee: false });
+    expect(tabs('profile', noFile)).toEqual(['/me/profile/security']);
+    // Payslips alone, without a file, still open «المالية».
+    expect(tabs('profile', ctx({ grants: own('hr.payslips:view'), employee: false }))).toEqual([
+      '/me/profile/finance',
+      '/me/profile/security',
+    ]);
   });
 
   it('a direct manager: the team section opens on «نظرة عامة»; «لوحة مهام القسم» for whoever assigns tasks', () => {
