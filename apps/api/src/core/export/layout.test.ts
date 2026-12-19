@@ -9,7 +9,11 @@ describe('toLayoutXlsx', () => {
       {
         title: 'تقرير تجريبي',
         head: [['السنة', '2026']],
-        columns: [{ labelAr: 'البند' }, { labelAr: 'تفاصيل المواد', children: ['نوع المادة', 'الوزن'] }, { labelAr: 'ملاحظات' }],
+        columns: [
+          { labelAr: 'البند' },
+          { labelAr: 'تفاصيل المواد', children: ['نوع المادة', 'الوزن'] },
+          { labelAr: 'ملاحظات' },
+        ],
         rows: [['بند ١', 'ملابس', 100, '']],
         totals: [['الإجمالي', '', 100, '']],
       },

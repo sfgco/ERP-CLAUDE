@@ -163,7 +163,8 @@ export interface LayoutBlock {
 export async function toLayoutXlsx(sheetName: string, blocks: LayoutBlock[]): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(sheetName.slice(0, 31), { views: [{ rightToLeft: true }] });
-  const cell = (v: unknown) => (v instanceof Date ? v : typeof v === 'object' && v !== null ? JSON.stringify(v) : v);
+  const cell = (v: unknown) =>
+    v instanceof Date ? v : typeof v === 'object' && v !== null ? JSON.stringify(v) : v;
   let width = 1;
   blocks.forEach((block, i) => {
     if (i > 0) ws.addRow([]);
@@ -175,7 +176,11 @@ export async function toLayoutXlsx(sheetName: string, blocks: LayoutBlock[]): Pr
     const leaves = block.columns.flatMap((c) => (c.children?.length ? c.children : [c.labelAr]));
     width = Math.max(width, leaves.length);
     const grouped = block.columns.some((c) => c.children?.length);
-    const top = ws.addRow(block.columns.flatMap((c) => (c.children?.length ? [c.labelAr, ...c.children.slice(1).map(() => '')] : [c.labelAr])));
+    const top = ws.addRow(
+      block.columns.flatMap((c) =>
+        c.children?.length ? [c.labelAr, ...c.children.slice(1).map(() => '')] : [c.labelAr],
+      ),
+    );
     top.font = { bold: true };
     if (grouped) {
       const sub = ws.addRow(block.columns.flatMap((c) => (c.children?.length ? c.children : [''])));

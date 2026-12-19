@@ -728,7 +728,7 @@ export function AnnualReportPage() {
             <Button variant="secondary" onClick={() => print.mutate()} loading={print.isPending} disabled={!d}>
               {t('sus.annual.print')}
             </Button>
-            {/* SR5 [DECISIONS §43 Q10 (c)]: the page's sections in Excel, without «الأثر البيئي». */}
+            {/* SR5 [DECISIONS §43 Q10 (c)]: the page's sections in Excel, without the impact section. */}
             {d?.can.edit && (
               <Button variant="secondary" onClick={() => excel.mutate()} loading={excel.isPending}>
                 {t('sus.annual.excel')}
