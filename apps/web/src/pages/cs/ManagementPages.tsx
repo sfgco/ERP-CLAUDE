@@ -94,6 +94,7 @@ function CsHeatmap() {
       hint={t('cs.dash.heatmapHint')}
       path="/cs/dashboard/heatmap"
       params={{ channel: channel || undefined }}
+      digits="arab"
       filters={
         <Select className="max-w-44" value={channel} onChange={(e) => setChannel(e.target.value)} aria-label={t('cs.dash.heatmapChannel')}>
           <option value="">{t('cs.dash.allChannels')}</option>

@@ -46,6 +46,8 @@ describe('I5 — the heatmap on the screen', () => {
   it('writes an hour as its span, midnight closing the day', () => {
     expect(hourSpan(9)).toBe('9–10');
     expect(hourSpan(23)).toBe('23–0');
+    // Customer Service's pages write Arabic-Indic digits (§45 I3 «Digits»).
+    expect(hourSpan(9, 'arab')).toBe('٩–١٠');
   });
 
   it('draws a desktop table of 7 × 24 and a phone table of 24 × 7, each count in a tooltip, empty cells empty', () => {

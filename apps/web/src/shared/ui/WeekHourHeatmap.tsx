@@ -11,24 +11,32 @@ import { Card, Input, QueryError, Spinner, cx } from '@/shared/ui';
  * desktop the days are the rows and the hours the columns; on a phone it turns — 24 rows of hours, 7 columns of days —
  * so nothing scrolls sideways. The busiest three moments are written under it.
  */
-const nf = new Intl.NumberFormat('ar-SA-u-nu-latn');
+/** The page's digits (DECISIONS §45 I3 «Digits»): Latin by default, Arabic-Indic on Customer Service's pages. */
+export type HeatmapDigits = 'latn' | 'arab';
+const formats: Record<HeatmapDigits, Intl.NumberFormat> = {
+  latn: new Intl.NumberFormat('ar-SA-u-nu-latn'),
+  arab: new Intl.NumberFormat('ar-SA-u-nu-arab'),
+};
 // Five steps of one hue (the brand), static classes so the stylesheet keeps them.
 const STEPS = ['bg-brand-700/15', 'bg-brand-700/30', 'bg-brand-700/50', 'bg-brand-700/75', 'bg-brand-700'];
 const step = (count: number, max: number) =>
   count <= 0 || max <= 0 ? -1 : Math.min(4, Math.ceil((count / max) * 5) - 1);
 
-export function hourSpan(hour: number): string {
+export function hourSpan(hour: number, digits: HeatmapDigits = 'latn'): string {
+  const nf = formats[digits];
   return `${nf.format(hour)}–${nf.format((hour + 1) % 24)}`;
 }
 
-export function WeekHourHeatmap({ grid }: { grid: Grid }) {
+export function WeekHourHeatmap({ grid, digits = 'latn' }: { grid: Grid; digits?: HeatmapDigits }) {
   const { t } = useTranslation();
+  const nf = formats[digits];
+  const span = (h: number) => hourSpan(h, digits);
   const max = Math.max(0, ...grid.cells.flat());
   const day = (d: number) => t(`heatmap.days.${HEATMAP_DAYS[d]}`);
   const cell = (d: number, h: number, key: string) => {
     const count = grid.cells[d]?.[h] ?? 0;
     const s = step(count, max);
-    const label = t('heatmap.cell', { day: day(d), hours: hourSpan(h), n: nf.format(count) });
+    const label = t('heatmap.cell', { day: day(d), hours: span(h), n: nf.format(count) });
     return (
       <td
         key={key}
@@ -42,7 +50,7 @@ export function WeekHourHeatmap({ grid }: { grid: Grid }) {
         {count > 0 ? (
           <span className="sr-only">{label}</span>
         ) : (
-          <span className="sr-only">{t('heatmap.none', { day: day(d), hours: hourSpan(h) })}</span>
+          <span className="sr-only">{t('heatmap.none', { day: day(d), hours: span(h) })}</span>
         )}
       </td>
     );
@@ -97,7 +105,7 @@ export function WeekHourHeatmap({ grid }: { grid: Grid }) {
             {hours.map((h) => (
               <tr key={h}>
                 <th scope="row" className="pe-1 text-start text-[10px] font-normal text-slate-500 tabular">
-                  {hourSpan(h)}
+                  {span(h)}
                 </th>
                 {days.map((d) => cell(d, h, `${h}-${d}`))}
               </tr>
@@ -120,7 +128,7 @@ export function WeekHourHeatmap({ grid }: { grid: Grid }) {
                 .map((b) =>
                   t('heatmap.moment', {
                     day: day(b.day),
-                    hours: hourSpan(b.hour),
+                    hours: span(b.hour),
                     n: nf.format(b.count),
                   }),
                 )
@@ -142,12 +150,14 @@ export function HeatmapCard({
   path,
   params = {},
   filters,
+  digits,
 }: {
   title: string;
   hint?: string;
   path: string;
   params?: Record<string, string | undefined>;
   filters?: ReactNode;
+  digits?: HeatmapDigits;
 }) {
   const { t } = useTranslation();
   const [from, setFrom] = useState('');
@@ -201,7 +211,7 @@ export function HeatmapCard({
               to: q.data.range.to,
             })}
           </p>
-          <WeekHourHeatmap grid={q.data} />
+          <WeekHourHeatmap grid={q.data} digits={digits} />
         </>
       )}
     </Card>
