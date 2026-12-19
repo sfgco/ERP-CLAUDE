@@ -62,6 +62,9 @@ const GROUPS: Record<string, string[]> = {
     'ops.container.return_due',
     'ops.vehicle.booked',
     'ops.finance.notice',
+    // SR7 [DECISIONS §43 Q22]: a document added on an initiative or a destruction request after it was sent.
+    'sustainability.initiative.document_added',
+    'sustainability.destruction.document_added',
   ],
   // Finance [FIN §13]: a new invoice, a statement, a delegation, the authority matrix and bank-data changes.
   finance: [

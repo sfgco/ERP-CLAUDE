@@ -16,6 +16,8 @@ const TYPES: [string, string][] = [
   ['sustainability.initiative.completed', 'رفع الصور والأوزان — تم الإنجاز بنجاح [SUS §6.2.4–6]'],
   ['sustainability.destruction.to_operations', 'تحويل طلب الإتلاف إلى التشغيل [SUS §9]'],
   ['sustainability.destruction.state_changed', 'إظهار حالة الطلب لقسم التنمية [SUS §9]'],
+  ['sustainability.initiative.document_added', 'مستند جديد على المبادرة يصل التشغيل [DECISIONS §43 Q22]'],
+  ['sustainability.destruction.document_added', 'مستند جديد على طلب الإتلاف يصل التشغيل [DECISIONS §43 Q22]'],
   ['sustainability.certificate.issued', 'إصدار شهادة للجهة [SUS §6.2]'],
   ['sustainability.revenue.awaiting_approval', 'إيراد مبادرة بانتظار اعتماد المالية [SUS §13, FIN §12]'],
   ['sustainability.revenue.approved', 'تظهر الإيرادات المرتبطة بالمبادرة لقسم التنمية [SUS §6.2.5]'],
