@@ -159,7 +159,7 @@ describe('Sales S2 — service requests and the route between departments [SAL �
     const r = await request(app())
       .post('/api/v1/sales/requests')
       .set(auth(t.reem))
-      .send({ type: 'containerSale', customerId, details: { count: 50, containerType: 'حاوية 1100 لتر' } });
+      .send({ type: 'containerSale', customerId, details: { count: 50, containerType: 'حاوية 1100 لتر', visitCount: 1, materialCodes: ['none'], requestedDeliveryDate: '2026-12-30T09:00:00+03:00' } });
     const id = r.body._id as string;
     for (const step of ['start_quote', 'send_quote', 'customer_approve'])
       expect((await move(t.reem, id, step)).status, step).toBe(200);
@@ -229,10 +229,8 @@ describe('Sales S2 — service requests and the route between departments [SAL �
       await Notification.exists({ userId: u.reem._id, type: 'sales.request.procurement_updated' }),
     ).toBeTruthy();
     const receipt = await upload(t.nasser, 'receipt.pdf');
-    expect(
-      (await move(t.nasser, id, 'execution_done', { payload: { receiptFormAttachmentId: receipt } })).status,
-    ).toBe(200);
-    const toOps = await move(t.nasser, id, 'send_to_operations');
+    // R4 (Q28): the full receipt hands the sale to Operations by itself — no button.
+    const toOps = await move(t.nasser, id, 'execution_done', { payload: { receiptFormAttachmentId: receipt } });
     expect(toOps.status).toBe(200);
     expect(toOps.body.state).toBe('ops_new');
     expect(toOps.body.stateAr).toBe('جديد');
@@ -332,7 +330,7 @@ describe('Sales S2 — service requests and the route between departments [SAL �
       .send({
         type: 'destruction',
         customerId,
-        details: { materialType: 'أرشيف', estimatedQuantityKg: 500 },
+        details: { materialType: 'أرشيف', estimatedQuantityKg: 500, visitCount: 1, materialCodes: ['none'] },
         photoIds: [photo],
       });
     const id = r.body._id as string;
@@ -365,6 +363,7 @@ describe('Sales S2 — service requests and the route between departments [SAL �
           containerCount: 2,
           deliveryZone: 'outside_eastern',
           requestedDeliveryDate: '2026-12-01T09:00:00+03:00',
+          visitCount: 1, materialCodes: ['none'],
         },
       });
     const id = r.body._id as string;
@@ -422,7 +421,7 @@ describe('Sales S2 — service requests and the route between departments [SAL �
       .send({
         type: 'scrap',
         customerId,
-        details: { materialType: 'حديد', estimatedQuantityKg: 3000, mobile: '0551234567' },
+        details: { materialType: 'حديد', estimatedQuantityKg: 3000, mobile: '0551234567', visitCount: 1, materialCodes: ['none'] },
       });
     const id = r.body._id as string;
     // Operations sees a scrap request even before any hand-off [SAL §5.6].
@@ -604,7 +603,7 @@ describe('S2 approval fixes [DECISIONS §20]', () => {
     const r = await request(app())
       .post('/api/v1/sales/requests')
       .set(auth(t.reem))
-      .send({ type: 'containerSale', customerId, details: { count: 10, agreedPriceHalalas: 1_000_00 } });
+      .send({ type: 'containerSale', customerId, details: { count: 10, agreedPriceHalalas: 1_000_00, visitCount: 1, materialCodes: ['none'], requestedDeliveryDate: '2026-12-30T09:00:00+03:00' } });
     const id = r.body._id as string;
     // Editable while Sales holds it.
     expect(
@@ -695,7 +694,7 @@ describe('S2 approval fixes [DECISIONS §20]', () => {
       .send({
         type: 'containerRental',
         customerId,
-        details: { containerCount: 1, deliveryZone: 'inside_eastern' },
+        details: { containerCount: 1, deliveryZone: 'inside_eastern', visitCount: 1, materialCodes: ['none'] },
       });
     const id = r.body._id as string;
     await move(t.reem, id, 'send_to_operations');
@@ -739,7 +738,7 @@ describe('S2 approval fixes [DECISIONS §20]', () => {
     const r = await request(app())
       .post('/api/v1/sales/requests')
       .set(auth(t.reem))
-      .send({ type: 'containerSale', customerId, details: { count: 1 } });
+      .send({ type: 'containerSale', customerId, details: { count: 1, visitCount: 1, materialCodes: ['none'], requestedDeliveryDate: '2026-12-30T09:00:00+03:00' } });
     const id = r.body._id as string;
     for (const step of ['start_quote', 'send_quote', 'customer_approve', 'send_to_procurement'])
       await move(t.reem, id, step);

@@ -758,6 +758,16 @@ export async function updateCustomer(req: AuthedRequest, id: string, input: Upda
 // ------------------------------------------------------------------------------------------------
 // Contacts (≤ 3) [SAL §4.1 ثانياً]
 // ------------------------------------------------------------------------------------------------
+/** One contact of a customer's file (R4: «جهة الاتصال في الموقع» on a Sales request, shown to Operations); null if not his. */
+export async function customerContact(
+  customerId: unknown,
+  contactId: unknown,
+): Promise<{ name: string; phone: string; jobTitle: string } | null> {
+  if (!contactId || !Types.ObjectId.isValid(String(contactId))) return null;
+  const c = await Contact.findOne({ _id: contactId, customerId, deletedAt: null }).select('nameAr phone jobTitle').lean();
+  return c ? { name: c.nameAr, phone: c.phone ?? '', jobTitle: c.jobTitle ?? '' } : null;
+}
+
 export async function addContact(req: AuthedRequest, customerId: string, input: ContactInput) {
   const { customer } = await loadCustomerFor(req, customerId, 'edit');
   const actor = actorFrom(req);

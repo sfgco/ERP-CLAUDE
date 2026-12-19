@@ -4,6 +4,7 @@ import {
   PRICE_UNIT_AR,
   QUOTE_STATE_AR,
   VAT_RATE_BP,
+  CONTAINER_SPEC_KEYS,
   type CreateQuoteInput,
   type DirectSaleInput,
   type QuoteApprovalLevel,
@@ -241,6 +242,31 @@ async function validateLinks(
     if (!r || String(r.customerId) !== customerId)
       throw badRequest('الطلب لعميل آخر', [{ path: 'requestId', message: 'يجب أن يكون للعميل نفسه' }]);
   }
+}
+
+/** «مواصفات الحاوية» of the container sale a quote serves, live from the request (R4, Q52); null for any other quote. */
+export interface ContainerSpec {
+  containerType?: string;
+  size?: string;
+  dimensions?: string;
+  color?: string;
+  containerMaterial?: string;
+  count?: number;
+}
+async function liveContainerSpec(requestId: unknown): Promise<ContainerSpec | null> {
+  if (!requestId) return null;
+  const r = await SalesRequest.findById(requestId).select('type details').lean();
+  if (r?.type !== 'containerSale') return null;
+  const d = (r.details ?? {}) as Record<string, unknown>;
+  const spec: ContainerSpec = {};
+  for (const k of CONTAINER_SPEC_KEYS)
+    if (d[k] !== undefined && d[k] !== null && d[k] !== '') (spec as Record<string, unknown>)[k] = d[k];
+  return spec;
+}
+/** The specification a quote shows: its own copy once sent, the request's until then. */
+async function specOf(q: Pick<QuoteDoc, 'requestId' | 'containerSpec' | 'sentAt'>): Promise<ContainerSpec | null> {
+  if (q.containerSpec) return q.containerSpec as ContainerSpec;
+  return liveContainerSpec(q.requestId);
 }
 
 export async function createQuote(
@@ -495,6 +521,8 @@ export async function getQuote(req: AuthedRequest, id: string) {
     canRevise: isOwner && !q.directSale && ['sent', 'negotiating', 'rejected'].includes(q.state),
     // A direct sale whose discount needed approval is completed by its owner once approved (Q17).
     canCompleteDirectSale: isOwner && !!q.directSale && q.state === 'approved',
+    // R4 (Q52): the container sale's specification above the lines — the request's until sent, the quote's own after.
+    containerSpec: await specOf(q),
     rejectionReasons,
   });
 }
@@ -760,11 +788,14 @@ export interface CustomerQuoteDto {
   vatTotalHalalas: number;
   totalHalalas: number;
   notes?: string;
+  /** «مواصفات الحاوية» of a container sale (R4, Q52): printed above the lines; no price in it. */
+  containerSpec?: ContainerSpec | null;
 }
 export function toCustomerQuoteDto(
   q: QuoteDoc,
   customer: { nameAr: string; number?: string },
   issuedAt = new Date(),
+  containerSpec: ContainerSpec | null = null,
 ): CustomerQuoteDto {
   const validUntil = q.validUntil ?? new Date(issuedAt.getTime() + q.validityDays * 86_400_000);
   return {
@@ -788,6 +819,7 @@ export function toCustomerQuoteDto(
     vatTotalHalalas: q.vatTotalHalalas,
     totalHalalas: q.totalHalalas,
     notes: q.notesForCustomer ?? undefined,
+    containerSpec,
   };
 }
 const sar = (h: number) => `${(h / 100).toLocaleString('ar-SA-u-nu-latn', { minimumFractionDigits: 2 })} ر.س`;
@@ -799,6 +831,24 @@ const pct = (bp: number) => `${(bp / 100).toLocaleString('en-US', { maximumFract
 /** A heading in Arabic with its English under it, as the previous program's quotation has it (Q14). */
 const bi = (ar: string, en: string) =>
   `${ar}<br><span style="font-size:11px;font-weight:normal;color:#555" dir="ltr">${en}</span>`;
+/** «مواصفات الحاوية» (R4, Q52): the type, size, dimensions, colour, material and count the customer approves. */
+const SPEC_LABELS: [keyof ContainerSpec, string, string][] = [
+  ['containerType', 'نوع الحاوية', 'Type'],
+  ['size', 'الحجم', 'Size'],
+  ['dimensions', 'المقاسات', 'Dimensions'],
+  ['color', 'اللون', 'Colour'],
+  ['containerMaterial', 'المادة', 'Material'],
+  ['count', 'العدد', 'Count'],
+];
+function specBlock(spec: ContainerSpec | null | undefined): string {
+  if (!spec) return '';
+  const cells = SPEC_LABELS.filter(([k]) => spec[k] !== undefined && spec[k] !== null && spec[k] !== '')
+    .map(([k, ar, en]) => `<tr><th>${bi(ar, en)}</th><td>${escapeHtml(spec[k])}</td></tr>`)
+    .join('');
+  return cells
+    ? `<section style="margin-bottom:16px"><div style="font-weight:bold;margin-bottom:4px">${bi('مواصفات الحاوية', 'Container specification')}</div><table style="width:auto"><tbody>${cells}</tbody></table></section>`
+    : '';
+}
 /**
  * The customer's copy of a quote, in the order of the previous program's «عرض سعر» (DECISIONS §42 Q14): the head
  * («عرض سعر / Quotation», the seller, the logo opposite); under a rule the customer on one side and «المرجع»,
@@ -830,7 +880,7 @@ export function renderCustomerQuoteHtml(dto: CustomerQuoteDto, orgName: string):
 <div><div style="color:#555">تفاصيل بيانات العميل</div><div style="font-size:18px"><strong>${escapeHtml(dto.customer.nameAr)}</strong></div></div>
 <table style="width:auto">${meta('المرجع', `${escapeHtml(dto.number)} · النسخة ${dto.version}`)}${meta('تاريخ الإصدار', fmtDate(dto.issuedAt))}${dto.validUntil ? meta('تاريخ الانتهاء', fmtDate(dto.validUntil)) : ''}</table>
 </section>
-<table><thead><tr><th>#</th><th>${bi('المنتج', 'Products')}</th><th>${bi('الكمية', 'Qty')}</th><th>${bi('سعر الوحدة', 'Unit Price')}</th><th>${bi('الإجمالي قبل الضريبة', 'Total Before VAT')}</th><th>${bi('الضريبة %', 'VAT%')}</th><th>${bi('الضريبة', 'VAT')}</th><th>${bi('الإجمالي', 'Amount')}</th></tr></thead><tbody>${rows}</tbody></table>
+${specBlock(dto.containerSpec)}<table><thead><tr><th>#</th><th>${bi('المنتج', 'Products')}</th><th>${bi('الكمية', 'Qty')}</th><th>${bi('سعر الوحدة', 'Unit Price')}</th><th>${bi('الإجمالي قبل الضريبة', 'Total Before VAT')}</th><th>${bi('الضريبة %', 'VAT%')}</th><th>${bi('الضريبة', 'VAT')}</th><th>${bi('الإجمالي', 'Amount')}</th></tr></thead><tbody>${rows}</tbody></table>
 <table style="width:auto;margin-top:12px;margin-inline-start:auto"><tbody>
 <tr><th>الإجمالي قبل الضريبة</th><td>${money(dto.subtotalHalalas)}</td></tr>
 <tr><th>إجمالي الضريبة</th><td>${money(dto.vatTotalHalalas)}</td></tr>
@@ -854,7 +904,9 @@ export async function sendQuote(
   };
   const orgName = await getSetting('general.organizationNameAr');
   const now = new Date();
-  const dto = toCustomerQuoteDto(q, customer, now);
+  // R4 (Q52): the container's specification is copied onto the quote as it is sent — what the customer accepts.
+  const containerSpec = await liveContainerSpec(q.requestId);
+  const dto = toCustomerQuoteDto(q, customer, now, containerSpec);
   const html = renderCustomerQuoteHtml(dto, orgName);
   const key = `quotes/${now.getUTCFullYear()}/${q.number}-v${q.version}-${randomUUID().slice(0, 8)}.html`;
   await storage().putObject(key, Buffer.from(html, 'utf8'), 'text/html; charset=utf-8');
@@ -898,6 +950,7 @@ export async function sendQuote(
     validUntil: new Date(dto.validUntil!),
     documentAttachmentId: att._id,
     emailMessageId: msg._id,
+    ...(containerSpec ? { containerSpec } : {}),
   });
   await logAndAudit(q, 'sent', 'approved', 'sent', req, undefined, { to: input.to, via: msg.state });
   // The opportunity moves to «عرض سعر مرسل» [SAL §3, §4.1]; the linked request too when it is at the quoting stage.
@@ -1215,7 +1268,7 @@ export async function customerDocument(req: AuthedRequest, id: string): Promise<
     meta: { customerDocument: true },
   });
   return renderCustomerQuoteHtml(
-    toCustomerQuoteDto(q, customer, q.sentAt ?? new Date()),
+    toCustomerQuoteDto(q, customer, q.sentAt ?? new Date(), await specOf(q)),
     await getSetting('general.organizationNameAr'),
   );
 }

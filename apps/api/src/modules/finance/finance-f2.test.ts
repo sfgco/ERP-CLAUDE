@@ -409,7 +409,7 @@ describe('Finance F2 — the thin stages of other departments through their port
     const procurement = await makeDepartment('procurement', 'المشتريات');
     await makeUser('talal@eayni.local', [{ role: 'employee' }], { departmentId: procurement._id });
     const talal = await loginAs('talal@eayni.local');
-    const made = await request(testApp()).post('/api/v1/sales/requests').set(auth(fx.t.reem)).send({ type: 'containerSale', customerId: fx.customerId, details: { count: 50, containerType: 'حاوية 1100 لتر' } });
+    const made = await request(testApp()).post('/api/v1/sales/requests').set(auth(fx.t.reem)).send({ type: 'containerSale', customerId: fx.customerId, details: { count: 50, containerType: 'حاوية 1100 لتر', visitCount: 1, materialCodes: ['none'], requestedDeliveryDate: '2026-12-30T09:00:00+03:00' } });
     const id = made.body._id as string;
     for (const s of ['start_quote', 'send_quote', 'customer_approve', 'send_to_procurement']) expect((await sales(fx.t.reem).move(id, s)).status, s).toBe(200);
     // Not with Finance yet: no file.
@@ -453,7 +453,7 @@ describe('Finance F2 — the thin stages of other departments through their port
 
     // With a matrix that names the executive for this amount, the manager is refused on the Sales page too, and the
     // executive decides in his seat through the inbox.
-    const second = await request(testApp()).post('/api/v1/sales/requests').set(auth(fx.t.reem)).send({ type: 'containerSale', customerId: fx.customerId, details: { count: 5, containerType: 'حاوية 240 لتر' } });
+    const second = await request(testApp()).post('/api/v1/sales/requests').set(auth(fx.t.reem)).send({ type: 'containerSale', customerId: fx.customerId, details: { count: 5, containerType: 'حاوية 240 لتر', visitCount: 1, materialCodes: ['none'], requestedDeliveryDate: '2026-12-30T09:00:00+03:00' } });
     const id2 = second.body._id as string;
     for (const s of ['start_quote', 'send_quote', 'customer_approve', 'send_to_procurement']) await sales(fx.t.reem).move(id2, s);
     await sales(talal).move(id2, 'procurement_to_finance', { payload: { supplierName: 'مصنع حاويات تجريبي' } });

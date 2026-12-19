@@ -24,7 +24,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { openSignedUrl } from '@/lib/download';
 import { sar } from '../../hr/_data';
-import { quoteTone, useQuote } from './_data';
+import { CONTAINER_SPEC_FIELDS, quoteTone, useQuote } from './_data';
 import { QuoteLinesTable } from './QuoteLinesTable';
 
 type Mode = 'send' | 'respond' | 'approve' | 'cancel' | null;
@@ -174,6 +174,16 @@ export function QuotePage() {
           </Button>
         )}
       </div>
+      {d.containerSpec && CONTAINER_SPEC_FIELDS.some((k) => d.containerSpec?.[k] !== undefined) && (
+        <Card title={t('sales.quotes.containerSpec')} className="mt-3">
+          <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
+            {CONTAINER_SPEC_FIELDS.filter((k) => d.containerSpec?.[k] !== undefined).map((k) => (
+              <Row key={k} k={t(`sales.requestFields.${k}`)} v={String(d.containerSpec?.[k])} />
+            ))}
+          </dl>
+          <p className="mt-2 text-xs text-slate-500">{t('sales.quotes.containerSpecHint')}</p>
+        </Card>
+      )}
       <Card title={t('sales.quotes.lines')} className="mt-3">
         <QuoteLinesTable lines={d.lines} totals={d} internal={internal} />
         {internal && !!d.discountTotalHalalas && (
