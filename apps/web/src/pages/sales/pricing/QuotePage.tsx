@@ -137,6 +137,16 @@ export function QuotePage() {
       {d.directSale && d.state !== 'accepted' && (
         <Alert kind="info">{t('sales.quotes.directSaleHint')}</Alert>
       )}
+      {/* R6 (DECISIONS §42 Q14): the seller's lines Finance has not entered — named, and sending stays open. */}
+      {!!d.sellerMissing?.length && (
+        <Alert kind="warning">
+          {t('sales.quotes.sellerIncomplete', {
+            fields: d.sellerMissing
+              .map((f) => t(`sales.quotes.sellerFields.${f}`))
+              .join(t('common.listSeparator')),
+          })}
+        </Alert>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         {d.canSubmit && (
           <Button onClick={() => act.mutate({ path: 'submit' })} loading={act.isPending}>

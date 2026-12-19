@@ -21,6 +21,7 @@ import { Attachment } from '../../core/files/model';
 import { storage } from '../../core/files/storage';
 import { escapeHtml, htmlDocument } from '../../core/templates/render';
 import { BRAND_LOCKUP } from '../../core/templates/brandLogo';
+import { sellerForDocuments, type SellerForDocuments } from '../finance/reads';
 import { composeAndSend } from '../../core/email/service';
 import { User } from '../../core/auth/model';
 import { withTransaction } from '../../db';
@@ -524,6 +525,8 @@ export async function getQuote(req: AuthedRequest, id: string) {
     // R4 (Q52): the container sale's specification above the lines — the request's until sent, the quote's own after.
     containerSpec: await specOf(q),
     rejectionReasons,
+    // R6 (Q14): what Finance has not entered yet of the seller's lines; the page names them above the document.
+    sellerMissing: (await sellerForDocuments()).missing,
   });
 }
 
@@ -853,12 +856,33 @@ function specBlock(spec: ContainerSpec | null | undefined): string {
  * The customer's copy of a quote, in the order of the previous program's «عرض سعر» (DECISIONS §42 Q14): the head
  * («عرض سعر / Quotation», the seller, the logo opposite); under a rule the customer on one side and «المرجع»,
  * «تاريخ الإصدار», «تاريخ الانتهاء» on the other; the lines with bilingual headings; the three totals; «الوصف».
- * Renders ONLY the DTO: there is no list price, discount or previous price to leak (Q48). The seller is the
- * cooperative's name from «اسم الجهة» until Finance's seller read reaches Sales (R6) — no address, phone or tax number
- * is printed from anywhere else, and no placeholder stands in for them.
+ * Renders ONLY the DTO: there is no list price, discount or previous price to leak (Q48). The seller is read from
+ * Finance's «البيانات الرسمية للجمعية» (`sellerForDocuments`, R6): its name — «اسم الجهة» while the legal name is empty —
+ * its national address, mobile and «الرقم الضريبي», each line left out while it is empty (no placeholder), and the logo
+ * the profile holds, else the committed lockup (DECISIONS §39). Without `seller`, the name and the lockup only.
  */
-export function renderCustomerQuoteHtml(dto: CustomerQuoteDto, orgName: string): string {
+export function renderCustomerQuoteHtml(
+  dto: CustomerQuoteDto,
+  orgName: string,
+  seller?: Pick<SellerForDocuments, 'nameAr' | 'nationalAddress' | 'phone' | 'vatNumber' | 'logo'>,
+): string {
   const money = (h: number) => `<span style="white-space:nowrap">${sar(h)}</span>`;
+  const sellerLines = seller
+    ? [
+        seller.nationalAddress && `<div>${escapeHtml(seller.nationalAddress)}</div>`,
+        seller.phone && `<div>الجوال: <span dir="ltr">${escapeHtml(seller.phone)}</span></div>`,
+        seller.vatNumber && `<div>الرقم الضريبي: <span dir="ltr">${escapeHtml(seller.vatNumber)}</span></div>`,
+      ]
+        .filter(Boolean)
+        .join('')
+    : '';
+  const logo = seller?.logo ?? {
+    dataUri: BRAND_LOCKUP.dataUri,
+    altAr: BRAND_LOCKUP.altAr,
+    width: BRAND_LOCKUP.width,
+    height: BRAND_LOCKUP.height,
+  };
+  const logoSize = logo.width ? ` width="${logo.width}" height="${logo.height}"` : '';
   const rows = dto.lines
     .map((l, i) => {
       const name = l.itemNameAr ?? l.descriptionAr;
@@ -872,8 +896,8 @@ export function renderCustomerQuoteHtml(dto: CustomerQuoteDto, orgName: string):
   const meta = (k: string, v: string) =>
     `<tr><th style="border:0;padding:2px 8px;color:#555;font-weight:normal">${k}</th><td style="border:0;padding:2px 8px"><strong>${v}</strong></td></tr>`;
   const body = `<header style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px">
-<div><div style="font-size:26px;font-weight:bold">عرض سعر</div><div style="font-size:14px;color:#555" dir="ltr">Quotation</div><div style="margin-top:10px;font-weight:bold">${escapeHtml(orgName)}</div></div>
-<img src="${BRAND_LOCKUP.dataUri}" alt="${BRAND_LOCKUP.altAr}" width="${BRAND_LOCKUP.width}" height="${BRAND_LOCKUP.height}" style="height:56px;width:auto">
+<div><div style="font-size:26px;font-weight:bold">عرض سعر</div><div style="font-size:14px;color:#555" dir="ltr">Quotation</div><div style="margin-top:10px;font-weight:bold">${escapeHtml(seller?.nameAr || orgName)}</div>${sellerLines ? `<div style="font-size:13px;color:#333">${sellerLines}</div>` : ''}</div>
+<img src="${logo.dataUri}" alt="${escapeHtml(logo.altAr)}"${logoSize} style="height:56px;width:auto">
 </header>
 <hr style="border:0;border-top:2px solid #0f766e;margin:16px 0">
 <section style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:16px">
@@ -902,12 +926,14 @@ export async function sendQuote(
     nameAr: '',
     number: '',
   };
-  const orgName = await getSetting('general.organizationNameAr');
+  // R6 [DECISIONS §42 Q14]: the seller read from Finance as it is that day; the stored copy keeps it, Sales keeps none.
+  const seller = await sellerForDocuments();
+  const orgName = seller.nameAr;
   const now = new Date();
   // R4 (Q52): the container's specification is copied onto the quote as it is sent — what the customer accepts.
   const containerSpec = await liveContainerSpec(q.requestId);
   const dto = toCustomerQuoteDto(q, customer, now, containerSpec);
-  const html = renderCustomerQuoteHtml(dto, orgName);
+  const html = renderCustomerQuoteHtml(dto, orgName, seller);
   const key = `quotes/${now.getUTCFullYear()}/${q.number}-v${q.version}-${randomUUID().slice(0, 8)}.html`;
   await storage().putObject(key, Buffer.from(html, 'utf8'), 'text/html; charset=utf-8');
   const [att] = await Attachment.create([
@@ -1267,9 +1293,11 @@ export async function customerDocument(req: AuthedRequest, id: string): Promise<
     resourceId: id,
     meta: { customerDocument: true },
   });
+  const seller = await sellerForDocuments();
   return renderCustomerQuoteHtml(
     toCustomerQuoteDto(q, customer, q.sentAt ?? new Date(), await specOf(q)),
-    await getSetting('general.organizationNameAr'),
+    seller.nameAr,
+    seller,
   );
 }
 

@@ -308,8 +308,9 @@ describe('Finance F5 — the internal copy, sending, the seller profile and the 
     expect(doc.text).toContain('Tax Invoice');
     expect(doc.text).toContain('جمعية تجريبية');
 
-    // Sending: Finance only; the program's PDF is what the customer receives.
-    expect((await as(t.reem).post(`/finance/invoices/${d.body._id}/send`, { to: ['ap@customer.example'] })).status).toBe(403);
+    // Sending: Finance — and since R6 the customer's Sales owner and the Sales manager (DECISIONS §42 Q18, finance-r6.test.ts);
+    // the executive and other departments are refused. The program's PDF is what the customer receives.
+    for (const tok of [t.ceo, t.lama]) expect((await as(tok).post(`/finance/invoices/${d.body._id}/send`, { to: ['ap@customer.example'] })).status).toBe(403);
     expect((await as(t.shahad).post(`/finance/invoices/${d.body._id}/send`, { to: ['not-an-email'] })).status).toBe(400);
     const sent = await as(t.shahad).post(`/finance/invoices/${d.body._id}/send`, { to: ['ap@customer.example'], note: 'مع الشكر' });
     expect(sent.status, JSON.stringify(sent.body)).toBe(200);

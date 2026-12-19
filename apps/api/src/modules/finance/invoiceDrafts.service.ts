@@ -21,9 +21,9 @@ import { notify } from '../../core/notifications/service';
 import { publish } from '../../core/outbox/service';
 import { getSetting } from '../../core/settings/service';
 import { claimAttachments } from '../../core/files/service';
-import { composeAndSend } from '../../core/email/service';
+import { composeAndSend, markSentExternally } from '../../core/email/service';
 import { withTransaction } from '../../db';
-import { customerIdOfParty, customerLabels, salesManagerUserIds } from '../crm/service';
+import { customerIdOfParty, customerLabels, permissionOn, salesManagerUserIds } from '../crm/service';
 import { attachInvoiceToOrder, orderForInvoicing, serviceTypeOfSource } from '../sales/orders.service';
 import { claimScheduleEntries } from '../sales/contracts.service';
 import { contractsAwaitingInvoice, ordersAwaitingInvoice, salesLinksOfRequests } from '../sales/billing';
@@ -32,7 +32,7 @@ import { linkRevenueInvoice, revenueAwaitingInvoice, revenueForInvoicing } from 
 import { linkScrapInvoice, scrapAwaitingInvoice, scrapForInvoicing, scrapWithDirection } from '../sales/scrapFinance';
 import { financeUserIds, userNames } from './access';
 import { ISSUED, Invoice } from './invoices.model';
-import { assertUnits, collectionState, customerSnapshot, getInvoice, lineFrom, prefillInvoice, sellerSnapshot, totalsOf, type InvoiceLine } from './invoices.service';
+import { assertUnits, collectionState, customerSnapshot, getInvoice, lineFrom, prefillInvoice, salesMaySendInvoice, scopeFilter, sellerSnapshot, totalsOf, type InvoiceLine } from './invoices.service';
 
 /**
  * The prepared invoice and the «جاهز للفوترة» queue [FIN §7 ب, §10; DECISIONS §30 Q1–Q3, Q10, Q11]. The current program
@@ -449,14 +449,30 @@ export async function attachProgramPdf(req: AuthedRequest, id: string, pdfAttach
 }
 
 /**
- * «إرسال للعميل» [FIN §7 ب «إرسال الفاتورة إلى العميل بالبريد الإلكتروني»; DECISIONS §20 Q5, §30 Q11]: the program's PDF,
- * composed here and kept as «مسوّدة لم تُرسل» with a `mailto:` link until the employee confirms it went out.
+ * Who may send this issued invoice, checked before the body is read (walk point 5) [FIN §12; DECISIONS §42 Q18 — R6]:
+ * the Finance roles any issued record, as before; anyone else reads it through his own `finance.invoices` reach first —
+ * an invoice he may not read is «غير موجود» — and then must be its customer's Sales owner or the Sales manager.
+ */
+export async function invoiceToSend(req: AuthedRequest, id: string) {
+  if (!OID.test(id)) throw notFound();
+  const finance = isFinance(req);
+  const eff = finance ? null : await permissionOn(req, 'finance.invoices', 'view');
+  if (!finance && !eff) throw forbidden();
+  const inv = await Invoice.findOne({ _id: id, deletedAt: null, ...ISSUED, ...(eff ? scopeFilter(req, eff) : {}) }).lean();
+  if (!inv) throw notFound();
+  if (!finance && !(await salesMaySendInvoice(req, inv)))
+    throw forbidden('يرسل الفاتورة إلى العميل القسمُ المالي وصاحبُ العميل في المبيعات ومديرُ المبيعات');
+  return inv;
+}
+
+/**
+ * «إرسال للعميل» [FIN §7 ب «إرسال الفاتورة إلى العميل بالبريد الإلكتروني»; SAL §7.3; DECISIONS §20 Q5, §30 Q11, §42 Q18,
+ * Q20]: the program's PDF, composed here from the sender's own mailbox and kept as «مسوّدة لم تُرسل» with a `mailto:`
+ * link until the sender confirms it went out. Finance, the customer's Sales owner and the Sales manager send; every send
+ * is a row of the invoice's send log, which Finance and Sales read on the same page.
  */
 export async function sendInvoice(req: AuthedRequest, id: string, input: InvoiceSendInput) {
-  assertFinance(req);
-  if (!OID.test(id)) throw notFound();
-  const inv = await Invoice.findOne({ _id: id, deletedAt: null, ...ISSUED }).lean();
-  if (!inv) throw notFound();
+  const inv = await invoiceToSend(req, id);
   if (!inv.pdfAttachmentId) throw badRequest('أرفق ملف الفاتورة الصادرة من البرنامج المحاسبي أولاً — هو ما يستلمه العميل', [{ path: 'pdfAttachmentId', message: 'ملف الفاتورة مطلوب' }]);
   const orgName = (await sellerSnapshot()).legalNameAr || (await getSetting('general.organizationNameAr'));
   const sar = (h: number) => `${(h / 100).toLocaleString('ar-SA-u-nu-latn', { minimumFractionDigits: 2 })} ر.س`;
@@ -473,8 +489,25 @@ export async function sendInvoice(req: AuthedRequest, id: string, input: Invoice
     },
   );
   await Invoice.updateOne({ _id: id }, { $push: { sendLog: { at: new Date(), to: input.to, byUserId: req.auth.user._id, byName: req.auth.user.displayNameAr, emailMessageId: msg._id, note: input.note }, history: historyRow(req, 'sent', input.to.join('، ')) } });
-  await recordAudit(actorFrom(req), { action: 'send', resource: 'finance.invoices', resourceId: id, sensitive: true, meta: { to: input.to, via: msg.state } });
+  await recordAudit(actorFrom(req), { action: 'send', resource: 'finance.invoices', resourceId: id, sensitive: true, meta: { to: input.to, via: msg.state, finance: isFinance(req) } });
   return { ...(await getInvoice(req, id)), mailto: msg.mailto, emailState: msg.state, emailMessageId: String(msg._id) };
+}
+
+/**
+ * «أُرسلت خارج النظام» [DECISIONS §20 Q5, §42 Q20 — R6]: the sender of one row of the send log sent the draft from his own
+ * mail client. The e-mail's own record changes state once; the send log stays as it was written (append-only), the
+ * invoice's history gains a row, and the confirmation is audited. Nobody confirms another person's send.
+ */
+export async function confirmInvoiceSent(req: AuthedRequest, id: string, emailMessageId: string) {
+  if (!OID.test(id) || !OID.test(emailMessageId)) throw notFound();
+  const me = String(req.auth.user._id);
+  const inv = await Invoice.findOne({ _id: id, deletedAt: null, ...ISSUED, 'sendLog.emailMessageId': new Types.ObjectId(emailMessageId) }).select('sendLog').lean();
+  const row = inv?.sendLog.find((x) => String(x.emailMessageId) === emailMessageId);
+  if (!row || String(row.byUserId) !== me) throw notFound();
+  if (!(await markSentExternally(emailMessageId, me))) throw conflict('سُجّل إرسال هذه الرسالة من قبل', { code: 'already_confirmed' });
+  await Invoice.updateOne({ _id: id }, { $push: { history: historyRow(req, 'sent_externally', (row.to ?? []).join('، ')) } });
+  await recordAudit(actorFrom(req), { action: 'update', resource: 'finance.invoices', resourceId: id, sensitive: true, before: { emailState: 'draft_unsent' }, after: { emailState: 'sent_externally' }, meta: { emailMessageId } });
+  return getInvoice(req, id);
 }
 
 // ------------------------------------------------------------------------------------------------
