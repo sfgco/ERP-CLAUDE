@@ -184,13 +184,14 @@ describe('Sales S1 — opportunities and pipeline [SAL §4.1 رابعاً, §4.2
     });
     const home = await request(app()).get('/api/v1/sales/home').set(auth(t.repA));
     expect(home.body).toMatchObject({
-      myCustomers: 2,
+      scope: 'me',
+      customers: 2,
       openOpportunities: 1,
       overdueOpportunities: 1,
-      isManager: false,
+      canFilter: false,
     });
     const mgrHome = await request(app()).get('/api/v1/sales/home').set(auth(t.mgr));
-    expect(mgrHome.body).toMatchObject({ deptCustomers: 2, isManager: true });
+    expect(mgrHome.body).toMatchObject({ scope: 'all', customers: 2, canFilter: true });
     // Follow-up filter [SAL §13 ثالثاً «الفرص التي تجاوزت موعد المتابعة»].
     expect(
       (await request(app()).get('/api/v1/sales/opportunities?followUpDue=true').set(auth(t.repA))).body.total,

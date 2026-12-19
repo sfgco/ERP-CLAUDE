@@ -400,6 +400,19 @@
     "deleteConfirm": "هل تريد الحذف؟",
     "loadFailed": "تعذّر التحميل"
   },
+  "whoseData": {
+    "label": "عرض بيانات",
+    "scopes": {
+      "all": "الكل (المدير والفريق)",
+      "manager": "مدير القسم",
+      "team": "أعضاء الفريق فقط",
+      "user": "موظف واحد"
+    },
+    "employee": "الموظف",
+    "pickEmployee": "اختر الموظف",
+    "everything": "الكل",
+    "tasksOnly": "المهام فقط"
+  },
   "tasks": {
     "title": "المهام",
     "new": "مهمة جديدة",
@@ -2658,13 +2671,14 @@
     "home": {
       "title": "المبيعات",
       "subtitle": "متابعة العميل والطلب من أول تواصل حتى إغلاق الصفقة",
-      "myCustomers": "عملائي",
+      "customers": "العملاء",
       "followUpsDue": "متابعات مستحقة اليوم",
-      "openOpportunities": "فرصي المفتوحة",
+      "openOpportunities": "الفرص المفتوحة",
       "overdueOpportunities": "فرص تجاوزت موعد المتابعة",
-      "leadsForMe": "عملاء محتملون مسندون إليّ",
-      "deptCustomers": "عملاء القسم",
-      "unassignedLeads": "عملاء محتملون بلا موظف"
+      "leads": "العملاء المحتملون",
+      "unassignedOf": "منها بلا موظف: {{count}}",
+      "openTasks": "مهام مفتوحة",
+      "lateTasks": "مهام متأخرة"
     },
     "services": {
       "title": "الخدمات",
@@ -3544,6 +3558,8 @@
       "unpaid": "غير مسددة",
       "owner": "موظف: {{name}}",
       "oneEmployee": "موظف محدد",
+      "followUpToday": "متابعة مستحقة حتى نهاية اليوم",
+      "unassigned": "بلا موظف",
       "clear": "إزالة التصفية"
     },
     "dashboard": {
@@ -3801,7 +3817,8 @@
         "visits": "الاجتماعات والزيارات"
       },
       "noTasks": "لا توجد مهام مفتوحة",
-      "noVisits": "لا توجد اجتماعات أو زيارات في هذه الفترة"
+      "noVisits": "لا توجد اجتماعات أو زيارات في هذه الفترة",
+      "overdueOnly": "المتأخرة فقط"
     },
     "reports": {
       "title": "تقارير المبيعات",

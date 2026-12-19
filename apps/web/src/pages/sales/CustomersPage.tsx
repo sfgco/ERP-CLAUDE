@@ -33,7 +33,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { NewCustomerDialog } from './NewCustomerDialog';
 import { DrillBanner, useDrill, type DrillKey } from './DrillFilters';
 
-const DRILL: DrillKey[] = ['createdFrom', 'createdTo'];
+const DRILL: DrillKey[] = ['createdFrom', 'createdTo', 'ownerGroup', 'followUpToday'];
 import { statusTone, useCustomers, useSalesTags, useSalesTeam, type TagRow } from './_data';
 
 /** قاعدة بيانات العملاء [SAL §4, §12 ثانياً]: search with Arabic normalization, filters, tags; the manager transfers in bulk and manages tags. */
