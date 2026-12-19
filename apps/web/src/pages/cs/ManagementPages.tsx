@@ -10,6 +10,7 @@ import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
+import { HeatmapCard } from '@/shared/ui/WeekHourHeatmap';
 import { query, useCsMeta } from './_data';
 import { useExportResources } from '@/lib/exportResources';
 
@@ -76,9 +77,34 @@ export function CsDashboardPage() {
             ))}
           </div>
           {kpi.data && <KpiTable rows={kpi.data.items} />}
+          <CsHeatmap />
         </div>
       )}
     </>
+  );
+}
+
+/** «أوقات وصول المحادثات» [CS §6.10; DECISIONS §45 Q23]: weekday × hour in Riyadh, one channel or all. */
+function CsHeatmap() {
+  const { t } = useTranslation();
+  const [channel, setChannel] = useState('');
+  return (
+    <HeatmapCard
+      title={t('cs.dash.heatmap')}
+      hint={t('cs.dash.heatmapHint')}
+      path="/cs/dashboard/heatmap"
+      params={{ channel: channel || undefined }}
+      filters={
+        <Select className="max-w-44" value={channel} onChange={(e) => setChannel(e.target.value)} aria-label={t('cs.dash.heatmapChannel')}>
+          <option value="">{t('cs.dash.allChannels')}</option>
+          {CS_CHANNELS.map((c) => (
+            <option key={c} value={c}>
+              {CS_CHANNEL_AR[c]}
+            </option>
+          ))}
+        </Select>
+      }
+    />
   );
 }
 
