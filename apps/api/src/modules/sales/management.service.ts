@@ -1109,12 +1109,12 @@ export async function salesDashboard(req: AuthedRequest, q: SalesDashboardQuery,
     },
     won: {
       value: shownFigures.won,
-      link: `/sales/pipeline${qs({ stage: 'won', closedFrom: days.from, closedTo: days.to, view: 'table', ...owner })}`,
+      link: listLink('/sales/pipeline', { stage: 'won', closedFrom: days.from, closedTo: days.to, view: 'table', ...owner }),
       compare: versus('won', 'count'),
     },
     lost: {
       value: shownFigures.lost,
-      link: `/sales/pipeline${qs({ stage: 'lost', closedFrom: days.from, closedTo: days.to, view: 'table', ...owner })}`,
+      link: listLink('/sales/pipeline', { stage: 'lost', closedFrom: days.from, closedTo: days.to, view: 'table', ...owner }),
       compare: versus('lost', 'count'),
     },
   };

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { OPS_REPORTS } from '@eayni/shared';
+import { OPS_REPORTS, type KpiComparison, type KpiFreshness } from '@eayni/shared';
 import { api, get } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
@@ -10,6 +10,7 @@ import { usePrefs } from '@/lib/preferences';
 import { downloadAttachment } from '@/shared/files/FileUploader';
 import { Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { kg, num, query, useOpsMeta } from './_data';
 import { Stat } from './_ui';
 import { useExportResources } from '@/lib/exportResources';
@@ -27,10 +28,12 @@ interface Perf {
   avgHoursToFinish: number | null;
   openPastDay: number;
 }
-interface Dashboard {
+/** A card's change against the days before (DECISIONS §45 Q1), or «لقطة حالية» for what is open or available now (Q2). */
+type Compared = { compare?: KpiComparison | null; snapshot?: boolean };
+interface Dashboard extends KpiFreshness {
   period: { from: string; to: string };
-  cards: Record<(typeof CARD_KEYS)[number], { value: number; link: string }>;
-  weights: { totalKg: number; byMaterial: { materialCode: string; materialName: string; kg: number }[]; link: string };
+  cards: Record<(typeof CARD_KEYS)[number], { value: number; link: string } & Compared>;
+  weights: { totalKg: number; byMaterial: { materialCode: string; materialName: string; kg: number }[]; link: string } & Compared;
   distribution: { requests: { region: string; city: string; open: number }[]; containers: ({ region: string } & Record<string, number>)[]; vehicles: { region: string; available: number; busy: number }[] };
   performance: { employees: (Perf & { userId: string; fullNameAr: string; kgRecorded: number; link: string })[]; teams: (Perf & { teamId: string; nameAr: string })[] };
 }
@@ -41,11 +44,11 @@ export function OpsDashboardPage() {
   const { t } = useTranslation();
   const [from, setFrom] = useState(monthStart());
   const [to, setTo] = useState(riyadhToday());
-  const q = useQuery({ queryKey: ['ops', 'dashboard', from, to], queryFn: () => get<Dashboard>(`/ops/dashboard${query({ from, to })}`), refetchInterval: 120_000 });
+  const q = useQuery({ queryKey: ['ops', 'dashboard', from, to], queryFn: () => get<Dashboard>(`/ops/dashboard${query({ from, to })}`, { cache: 'no-store' }), refetchInterval: 120_000 });
   const d = q.data;
   return (
     <>
-      <PageHeader title={t('ops.dashboard.title')} subtitle={t('ops.dashboard.subtitle')} />
+      <PageHeader title={t('ops.dashboard.title')} subtitle={t('ops.dashboard.subtitle')} actions={<DashboardFreshness computedAt={d?.computedAt} fetching={q.isFetching} onRefresh={() => void q.refetch()} />} />
       <div className="mb-3 flex flex-wrap gap-2">
         <Input type="date" dir="ltr" className="max-w-44" value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t('ops.visits.from')} />
         <Input type="date" dir="ltr" className="max-w-44" value={to} onChange={(e) => setTo(e.target.value)} aria-label={t('ops.visits.to')} />
@@ -59,13 +62,19 @@ export function OpsDashboardPage() {
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
             {CARD_KEYS.map((k) => (
               <Link key={k} to={d.cards[k].link}>
-                <Stat label={t(`ops.dashboard.cards.${k}`)} value={num(d.cards[k].value)} tone={k === 'late' && d.cards[k].value ? 'red' : undefined} />
+                <Stat
+                  label={t(`ops.dashboard.cards.${k}`)}
+                  value={num(d.cards[k].value)}
+                  tone={k === 'late' && d.cards[k].value ? 'red' : undefined}
+                  footer={<KpiDelta compare={d.cards[k].compare} value={d.cards[k].value} snapshot={d.cards[k].snapshot} window={d.comparison} />}
+                />
               </Link>
             ))}
           </div>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card title={t('ops.dashboard.weights')} actions={<Link className="text-sm text-brand-700 hover:underline" to={d.weights.link}>{t('ops.dashboard.open')}</Link>}>
               <div className="text-2xl font-bold tabular">{kg(d.weights.totalKg)}</div>
+              <KpiDelta compare={d.weights.compare} value={d.weights.totalKg} window={d.comparison} />
               <ul className="mt-2 divide-y divide-slate-100 text-sm">
                 {d.weights.byMaterial.map((m) => (
                   <li key={m.materialCode} className="flex justify-between py-1">
