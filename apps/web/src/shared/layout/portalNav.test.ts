@@ -96,7 +96,8 @@ describe('the seven sections (DECISIONS §40 «The menu», Q29)', () => {
       '/me/profile/custody',
       '/me/profile/security',
     ]);
-    expect(tabs('tasks', c)).toEqual(['/tasks']);
+    // EP5: «تقارير الانتداب» for everyone with «مهامي»; «المسندة» only for whoever assigns tasks.
+    expect(tabs('tasks', c)).toEqual(['/tasks', '/tasks/secondments']);
     expect(landingOf(sectionByKey('profile'), c)).toBe('/me/profile/data');
   });
 
@@ -127,9 +128,10 @@ describe('the seven sections (DECISIONS §40 «The menu», Q29)', () => {
       '/manager/team',
       '/manager/attendance',
       '/manager/appraisals',
+      '/manager/secondments',
     ]);
     expect(landingOf(sectionByKey('team'), c)).toBe('/manager/dashboard');
-    expect(tabs('tasks', c)).toEqual(['/tasks', '/tasks/board']);
+    expect(tabs('tasks', c)).toEqual(['/tasks', '/tasks/assigned', '/tasks/secondments', '/tasks/board']);
   });
 
   it('a user with no team but a request waiting on them (the executive) keeps «طلبات الفريق» only', () => {

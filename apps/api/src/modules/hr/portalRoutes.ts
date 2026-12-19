@@ -302,6 +302,99 @@ portalRouter.get(
   }),
 );
 
+// ---------- «تقارير الانتداب» [EP §5.3, §14; DECISIONS §40 Q19] (EP5) ----------
+interface SecondmentFields {
+  destination?: string | null;
+  startDate?: Date | null;
+  endDate?: Date | null;
+  reportAttachmentId?: unknown;
+  reportedAt?: Date | null;
+  reportNotes?: string | null;
+  remindersSent?: number[];
+}
+/**
+ * One secondment as «مهامي» and the team dashboard show it: its report state — «رُفع التقرير», «التقرير مستحق» once the
+ * mission ended (the Riyadh day after its end), «جارٍ» before — and, for the current one, the reminder stages sent.
+ */
+function secondmentView(s: SecondmentFields, now: Date, current: boolean) {
+  const ended = !!s.endDate && riyadhDate(new Date(s.endDate)) < riyadhDate(now);
+  return {
+    current,
+    destination: s.destination ?? '',
+    startDate: s.startDate ?? null,
+    endDate: s.endDate ?? null,
+    reportAttachmentId: s.reportAttachmentId ? String(s.reportAttachmentId) : null,
+    reportedAt: s.reportedAt ?? null,
+    reportNotes: s.reportNotes ?? '',
+    reportState: s.reportedAt ? ('reported' as const) : ended ? ('due' as const) : ('running' as const),
+    remindersSent: current ? (s.remindersSent ?? []) : [],
+  };
+}
+function secondmentsOf(e: { secondment?: SecondmentFields | null; secondmentHistory?: SecondmentFields[] | null }, now: Date) {
+  return [
+    ...(e.secondment?.destination ? [secondmentView(e.secondment, now, true)] : []),
+    ...[...(e.secondmentHistory ?? [])].reverse().map((s) => secondmentView(s, now, false)),
+  ];
+}
+
+/** «مهامي» › «تقارير الانتداب»: the caller's current and past secondments; the upload stays `POST /me/secondment-report`. */
+portalRouter.get(
+  '/me/secondments',
+  requireAuth(),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const e = await Employee.findOne({ userId: req.auth.user._id, deletedAt: null })
+      .select('secondment secondmentHistory')
+      .lean();
+    res.json({ items: e ? secondmentsOf(e, new Date()) : [], canUpload: !!e?.secondment?.destination });
+  }),
+);
+
+/**
+ * «لوحة تحكم الفريق» › «تقارير الانتداب»: the team's secondments — the population of `GET /hr/team` (direct reports;
+ * a department manager's department) — each with its report state and the reminders sent. Of an employee's files the
+ * direct manager opens only the photo and the secondment report (DECISIONS §19); nothing else is returned here.
+ */
+portalRouter.get(
+  '/team/secondments',
+  requireAuth(),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    const user = req.auth.user;
+    const me = await Employee.findOne({ userId: user._id, deletedAt: null }).select('_id').lean();
+    const eff = await effectivePermission(
+      user.roles as RoleAssignment[],
+      user.departmentId ? String(user.departmentId) : undefined,
+      'hr.employees',
+      'view',
+      String(user._id),
+    );
+    const or: Record<string, unknown>[] = [];
+    if (me) or.push({ directManagerId: me._id });
+    if (eff?.scope === 'department' && eff.departmentIds.length)
+      or.push({ departmentId: { $in: eff.departmentIds } });
+    if (!or.length) return res.json({ items: [] });
+    const docs = await Employee.find({
+      $or: or,
+      deletedAt: null,
+      _id: { $ne: me?._id },
+      $and: [{ $or: [{ 'secondment.destination': { $nin: [null, ''] } }, { 'secondmentHistory.0': { $exists: true } }] }],
+    })
+      .select('fullNameAr employeeNumber departmentId status secondment secondmentHistory')
+      .sort({ fullNameAr: 1 })
+      .lean();
+    const now = new Date();
+    res.json({
+      items: docs.map((d) => ({
+        employeeId: String(d._id),
+        fullNameAr: d.fullNameAr,
+        employeeNumber: d.employeeNumber,
+        departmentId: d.departmentId ? String(d.departmentId) : null,
+        status: d.status,
+        secondments: secondmentsOf(d, now),
+      })),
+    });
+  }),
+);
+
 /**
  * "فريقي" [HR §6.2, EP §16]: direct reports (org chart) plus, for a department manager, everyone in the
  * departments they manage — with open / late tasks and pending requests per person.
