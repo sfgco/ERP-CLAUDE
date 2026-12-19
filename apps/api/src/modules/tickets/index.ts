@@ -9,6 +9,7 @@ import { registerNumberLookup } from '../../core/records/numberSearch';
 import { Ticket } from './model';
 import { visibilityFilter } from './service';
 import { runTicketFollowUps } from './jobs';
+import { registerTicketStaleSource } from './stale';
 
 let registered = false;
 /** Wire the tickets module into the platform core (record access, task source, jobs). Idempotent. */
@@ -44,6 +45,8 @@ export function registerTicketsModule(): void {
   });
   registerJob('tickets.followups', (now) => runTicketFollowUps(now), 'frequent');
   registerWorkSource('tickets', ticketWorkItems);
+  // «الطلبات الواقفة» [DECISIONS §45 Q7; INSIGHTS_PLAN §3.5].
+  registerTicketStaleSource();
 }
 
 /**

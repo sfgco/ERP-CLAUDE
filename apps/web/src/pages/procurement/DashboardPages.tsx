@@ -13,6 +13,7 @@ import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { query, sar, usePrcMeta } from './_data';
 import { Sar } from './_ui';
 import { useExportResources } from '@/lib/exportResources';
+import { StaleCard } from '@/shared/ui/StaleCard';
 
 /**
  * «لوحة تحكم وتقارير مختصرة» [PRC §7, §8, §10.6; plan §7.9–§7.11]: the eight lines of PRC §7 (each card opens the list
@@ -165,6 +166,7 @@ export function PrcDashboardPage() {
           />
         }
       />
+      <StaleCard department="procurement" />
       <div className="space-y-4">
         {dash.isError ? <QueryError error={dash.error} onRetry={() => dash.refetch()} /> : dash.data ? <DashboardCards d={dash.data} /> : <Spinner />}
         {reader && (

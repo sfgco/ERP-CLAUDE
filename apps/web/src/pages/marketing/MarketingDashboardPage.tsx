@@ -7,6 +7,7 @@ import { DashboardFreshness } from '@/shared/ui/KpiDelta';
 import { Badge, Card, EmptyState, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
 import { currentPeriod, figure, pct, projectTone, query, statusTone, type KpiCard } from './_data';
 import { KpiGrid } from './KpiCards';
+import { StaleCard } from '@/shared/ui/StaleCard';
 
 interface Dashboard extends KpiFreshness {
   period: string;
@@ -48,6 +49,7 @@ export function MarketingDashboardPage() {
         subtitle={t('mkt.dashboard.subtitle')}
         actions={<DashboardFreshness computedAt={q.data?.computedAt} fetching={q.isFetching} onRefresh={() => void q.refetch()} />}
       />
+      <StaleCard department="marketing" />
       <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
         <label className="space-y-1 text-sm text-slate-600">
           <span>{t('mkt.common.period')}</span>

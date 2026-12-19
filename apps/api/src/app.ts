@@ -25,6 +25,7 @@ import { draftsRouter } from './core/drafts/routes';
 import { commentsRouter } from './core/comments/routes';
 import { discussionsRouter } from './core/discussions/routes';
 import { recordsRouter } from './core/records/routes';
+import { insightsRouter } from './core/insights/routes';
 import { openApiRouter } from './core/openapi/routes';
 import { exportRouter } from './core/export/routes';
 import { registerModules } from './bootstrap';
@@ -94,6 +95,7 @@ export function createApp(): Express {
   v1.use('/outbox', outboxRouter);
   v1.use('/org', orgRouter);
   v1.use('/holidays', holidaysRouter);
+  v1.use('/insights', insightsRouter);
   v1.use('/workflows', workflowsRouter);
   v1.use('/files', filesRouter);
   v1.use('/notifications', notificationsRouter);

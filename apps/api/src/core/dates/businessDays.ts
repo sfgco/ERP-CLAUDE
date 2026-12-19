@@ -48,6 +48,20 @@ export function addBusinessDays(start: Date, n: number, holidays: Set<string>): 
   return d;
 }
 
+/**
+ * The instant `n` business days before `start` (Fri–Sat and the holidays skipped), at the same time of day — the cutoff
+ * of «الطلبات الواقفة» [DECISIONS §45 Q6]: a record whose state is older than it has not changed for `n` business days.
+ */
+export function subtractBusinessDays(start: Date, n: number, holidays: Set<string>): Date {
+  let d = new Date(start);
+  let remaining = n;
+  while (remaining > 0) {
+    d = new Date(d.getTime() - DAY_MS);
+    if (isBusinessDay(d, holidays)) remaining -= 1;
+  }
+  return d;
+}
+
 /** Whole business days strictly between two instants' Riyadh dates (from excluded, to included). */
 export function businessDaysBetween(from: Date, to: Date, holidays: Set<string>): number {
   if (to <= from) return 0;

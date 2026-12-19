@@ -94,6 +94,8 @@ const prcRequestSchema = new Schema(
 prcRequestSchema.index({ departmentId: 1, state: 1 });
 prcRequestSchema.index({ updatedAt: 1 });
 export type PrcRequestDoc = InferSchemaType<typeof prcRequestSchema>;
+// «الطلبات الواقفة» reads by state and the time it entered it [INSIGHTS_PLAN §3.5].
+prcRequestSchema.index({ state: 1, stateEnteredAt: 1 });
 export const PrcRequest = model('PrcRequest', prcRequestSchema);
 
 /**

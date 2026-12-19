@@ -1,4 +1,5 @@
 import type { RoleDefinition } from '@eayni/shared';
+import { registerFinanceStaleSource } from './stale';
 import { registerRecordAccess, registerRecordLock, registerSensitiveOwnerType, registerSensitiveViewer } from '../../core/access/registry';
 import { registerExpiryRecipients } from '../../core/documents/service';
 import { registerJob } from '../../core/jobs/registry';
@@ -32,6 +33,8 @@ export { ensureDepartmentCostCentres } from './lists.service';
  */
 let registered = false;
 export function registerFinanceModule(): void {
+  // «الطلبات الواقفة» [DECISIONS §45 Q7, Q8; INSIGHTS_PLAN §3.5].
+  registerFinanceStaleSource();
   if (registered) return;
   registered = true;
   registerRecordAccess('invoice', (req, id) => canAccessInvoice(req, id));

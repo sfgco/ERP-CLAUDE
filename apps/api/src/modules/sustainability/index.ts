@@ -1,4 +1,5 @@
 import { registerRecordAccess } from '../../core/access/registry';
+import { registerSustainabilityStaleSources } from './stale';
 import { registerCalendarSource } from '../../core/calendar/sources';
 import { registerRecordResolver } from '../../core/records/resolvers';
 import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
@@ -29,6 +30,8 @@ export { ensureSustainabilityIndicators } from './impact.service';
 let registered = false;
 /** Wire the Sustainability module into the platform (record access, calendar, task and event links). Idempotent. */
 export function registerSustainabilityModule(): void {
+  // «الطلبات الواقفة» [DECISIONS §45 Q7, Q8; INSIGHTS_PLAN §3.5].
+  registerSustainabilityStaleSources();
   if (registered) return;
   registered = true;
   // Files of an initiative or a destruction request open for whoever may open the record (Sustainability, Operations).

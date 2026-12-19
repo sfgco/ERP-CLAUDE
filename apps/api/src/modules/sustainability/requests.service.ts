@@ -85,6 +85,8 @@ async function visibility(req: AuthedRequest, kind: SusRequestKind, view: 'susta
   if (kind === 'initiative' && view === 'any' && rel.includes('finance_staff')) or.push({ state: 'done' });
   return or.length ? { $or: or } : null;
 }
+/** What the caller may read of one kind, as one filter (null: none) — for «الطلبات الواقفة» (DECISIONS §45). */
+export const staleVisibility = (req: AuthedRequest, kind: SusRequestKind) => visibility(req, kind, 'any');
 export async function canReadRequest(req: AuthedRequest, kind: SusRequestKind, id: string): Promise<boolean> {
   if (!OID.test(id)) return false;
   const vis = await visibility(req, kind, 'any');

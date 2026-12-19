@@ -121,7 +121,8 @@ export function relationsFor(r: PrcReach, d: Parameters<typeof side>[1] & Pick<D
   if (r.financeManager) rel.push('finance_manager');
   return rel;
 }
-function listScope(r: PrcReach): Record<string, unknown> | null {
+/** The list's scope for the caller's reach — also read by «الطلبات الواقفة» (DECISIONS §45). */
+export function listScope(r: PrcReach): Record<string, unknown> | null {
   const or: Record<string, unknown>[] = [];
   if (r.reader) or.push({ state: { $ne: 'draft' } });
   if (r.managed.length) or.push({ departmentId: { $in: r.managed.map((x) => new Types.ObjectId(x)) } });

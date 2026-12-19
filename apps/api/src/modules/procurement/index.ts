@@ -1,4 +1,5 @@
 import { registerRecordAccess } from '../../core/access/registry';
+import { registerProcurementStaleSource } from './stale';
 import { registerRecordResolver } from '../../core/records/resolvers';
 import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
 import { prcReach } from './access';
@@ -18,6 +19,8 @@ export { PROCUREMENT_WORKFLOWS } from './workflows';
 let registered = false;
 /** Wire the Procurement module into the platform (record access for files, labels). Idempotent. */
 export function registerProcurementModule(): void {
+  // «الطلبات الواقفة» [DECISIONS §45 Q7, Q8; INSIGHTS_PLAN §3.5].
+  registerProcurementStaleSource();
   if (registered) return;
   registered = true;
   // P1 [PRC §2]: files on a purchase request follow the request's reach; its number resolves for links.
