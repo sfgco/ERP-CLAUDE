@@ -7,6 +7,7 @@ import { SUS_KPIS } from '@eayni/shared';
 import { registerKpiDefinitions } from '../../core/kpi/registry';
 import { OID, perm } from './access';
 import { canReadCertificateFile, initiativeRevenueOfMonth } from './outcomes.service';
+import { awarenessInitiativesOf, communityEventsOf, communityPartnershipsOf } from './monthlyReport';
 import { registerSustainabilityReports } from './reports';
 import { canReadReceiptFiles } from './weights.service';
 import { registerJob } from '../../core/jobs/registry';
@@ -114,6 +115,10 @@ export function registerSustainabilityModule(): void {
   registerKpiProvider('sus.grants_value', async (period) => ({ actual: await grantsValue(period), unit: 'halalas', note: 'حسب خطابات المنح', drill: `/sustainability/grants?state=accepted&year=${period}` }));
   // SR4 [DECISIONS §43 Q9 (a)]: «إيرادات المبادرات» is Finance's register for initiatives, read through Finance's function.
   registerKpiProvider('sus.initiative_revenue', async (period) => ({ actual: await initiativeRevenueOfMonth(period), unit: 'halalas', note: 'رقم المالية', drill: `/sustainability/revenue?period=${period}` }));
+  // SR5 [DECISIONS §43 Q11–Q13]: the three counts of «التقرير الشهري», measures of the one store.
+  registerKpiProvider('sus.awareness_initiatives', async (period) => ({ actual: await awarenessInitiativesOf(period), unit: '', note: 'المبادرات المنجزة في الشهر', drill: `/sustainability/monthly-report?period=${period}` }));
+  registerKpiProvider('sus.community_events', async (period) => ({ actual: await communityEventsOf(period), unit: '', note: 'فعاليات التقويم المشترك التي يتولاها القسم', drill: '/calendar/shared' }));
+  registerKpiProvider('sus.community_partnerships', async (period) => ({ actual: await communityPartnershipsOf(period), unit: '', note: 'مذكرات التفاهم والاتفاقيات الموقعة في الشهر', drill: `/sustainability/monthly-report?period=${period}` }));
   // The appointments Operations sets show on the calendar of whoever may open the record [SUS §8, OPS §3].
   registerCalendarSource('sustainability', async (req, from, to) =>
     (await scheduledBetween(req, from, to)).map((v) => ({

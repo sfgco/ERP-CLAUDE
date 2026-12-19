@@ -114,6 +114,7 @@ import { CertificatesPage, RevenuePage } from './pages/sustainability/OutcomesPa
 import { AgreementsPage, PartnershipPage, PartnershipsPage } from './pages/sustainability/PartnershipsPages';
 import { GrantPage, GrantsPage, SustainabilityLeadsPage } from './pages/sustainability/GrantsPages';
 import { AnnualReportPage, SustainabilityPlansPage, VolunteeringOpportunityPage, VolunteeringPage } from './pages/sustainability/CommunityPages';
+import { MonthlyReportPage } from './pages/sustainability/MonthlyReportPage';
 import { DestructionRequestPage, DestructionRequestsPage, InitiativePage, InitiativesPage } from './pages/sustainability/RequestsPages';
 import { DiscussionPage, DiscussionsPage } from './pages/discussions/DiscussionsPage';
 import { AttendancePage } from './pages/me/AttendancePage';
@@ -707,7 +708,10 @@ export const router = createBrowserRouter([
               },
               {
                 element: <RequirePermission resource="sustainability.reports" action="view" />,
-                children: [{ path: '/sustainability/annual-report', element: <AnnualReportPage /> }],
+                children: [
+                  { path: '/sustainability/annual-report', element: <AnnualReportPage /> },
+                  { path: '/sustainability/monthly-report', element: <MonthlyReportPage /> },
+                ],
               },
               // SU3 [SUS §2.2]: partnerships, agreements (the executive approves), grants, leads from Customer Service.
               {

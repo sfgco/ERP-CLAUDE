@@ -98,6 +98,8 @@ const SUS_TABS = {
     { to: '/sustainability/destruction', label: 'nav.susDestruction', resource: 'sustainability.destruction' },
   ],
   reports: [
+    // SR5 [DECISIONS §43 Q10]: «التقرير الشهري» joins the tabs of «التقارير ومؤشرات الأداء».
+    { to: '/sustainability/monthly-report', label: 'nav.susMonthlyReport', resource: 'sustainability.reports' },
     { to: '/sustainability/dashboard', label: 'nav.susDashboard', resource: 'sustainability.dashboard' },
     { to: '/sustainability/reports', label: 'nav.susReports', resource: 'sustainability.receipts' },
     { to: '/sustainability/annual-report', label: 'nav.susAnnualReport', resource: 'sustainability.reports' },

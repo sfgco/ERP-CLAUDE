@@ -136,3 +136,61 @@ export async function toXlsx(
   });
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
+
+/**
+ * A column of a fixed layout: a leaf, or a group whose label spans its children in a two-row header («تفاصيل المواد» over
+ * «نوع المادة · الوزن · الإيراد»).
+ */
+export interface LayoutColumn {
+  labelAr: string;
+  children?: string[];
+}
+/** One block of a fixed-layout sheet: a title, «label: value» head lines, its header, its rows and its totals. */
+export interface LayoutBlock {
+  title?: string;
+  head?: [string, string][];
+  columns: LayoutColumn[];
+  /** Values in leaf order — a group contributes one value per child. */
+  rows: unknown[][];
+  totals?: unknown[][];
+}
+
+/**
+ * A sheet laid out like a printed report (DECISIONS §43 Q10, «التقرير الشهري»): head lines, a two-row header when a
+ * column groups others, the rows, and the totals in bold — blocks one under the other with an empty line between.
+ * The flat field-picker export (`toXlsx`) is unchanged; Sales' «تقرير أداء القسم» (§42) can use this one too.
+ */
+export async function toLayoutXlsx(sheetName: string, blocks: LayoutBlock[]): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet(sheetName.slice(0, 31), { views: [{ rightToLeft: true }] });
+  const cell = (v: unknown) => (v instanceof Date ? v : typeof v === 'object' && v !== null ? JSON.stringify(v) : v);
+  let width = 1;
+  blocks.forEach((block, i) => {
+    if (i > 0) ws.addRow([]);
+    if (block.title) ws.addRow([block.title]).font = { bold: true, size: 13 };
+    for (const [label, value] of block.head ?? []) {
+      const r = ws.addRow([label, value]);
+      r.getCell(1).font = { bold: true };
+    }
+    const leaves = block.columns.flatMap((c) => (c.children?.length ? c.children : [c.labelAr]));
+    width = Math.max(width, leaves.length);
+    const grouped = block.columns.some((c) => c.children?.length);
+    const top = ws.addRow(block.columns.flatMap((c) => (c.children?.length ? [c.labelAr, ...c.children.slice(1).map(() => '')] : [c.labelAr])));
+    top.font = { bold: true };
+    if (grouped) {
+      const sub = ws.addRow(block.columns.flatMap((c) => (c.children?.length ? c.children : [''])));
+      sub.font = { bold: true };
+      let col = 1;
+      for (const c of block.columns) {
+        const span = c.children?.length ?? 0;
+        if (span > 1) ws.mergeCells(top.number, col, top.number, col + span - 1);
+        if (!span) ws.mergeCells(top.number, col, sub.number, col);
+        col += Math.max(1, span);
+      }
+    }
+    for (const row of block.rows) ws.addRow(row.map(cell));
+    for (const row of block.totals ?? []) ws.addRow(row.map(cell)).font = { bold: true };
+  });
+  for (let c = 1; c <= width; c++) ws.getColumn(c).width = 22;
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
