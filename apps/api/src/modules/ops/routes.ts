@@ -40,6 +40,7 @@ import {
   opsDashboardQuerySchema,
 } from '@eayni/shared';
 import { z } from 'zod';
+import { noStore } from '../../core/http/cache';
 
 /**
  * Operations API [OPS], mounted at `/api/v1/ops`. The services decide who may do what (desk, manager, field staff,
@@ -141,5 +142,5 @@ r.get('/availability', ...authed, validate(opsAvailabilityQuerySchema, 'query'),
 r.get('/deliveries', ...authed, json((req) => vehicles.deliveries(req)));
 
 // ---- O4: dashboard, Finance notices [OPS §4, §5, §8.8; DECISIONS §28 Q9, Q15] — reports run on the core export builder.
-r.get('/dashboard', ...authed, validate(opsDashboardQuerySchema, 'query'), json((req) => dash.dashboard(req, req.query as never)));
+r.get('/dashboard', ...authed, noStore, validate(opsDashboardQuerySchema, 'query'), json((req) => dash.dashboard(req, req.query as never)));
 r.get('/finance/operations', ...authed, json((req) => finance.financeOperations(req, { from: typeof req.query.from === 'string' ? req.query.from : undefined, to: typeof req.query.to === 'string' ? req.query.to : undefined, number: typeof req.query.number === 'string' ? req.query.number : undefined })));

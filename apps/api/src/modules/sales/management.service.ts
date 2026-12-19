@@ -5,6 +5,9 @@ import {
   SALES_KPI_AR,
   SALES_SERVICE_TYPES,
   type CreateLibraryDocInput,
+  type KpiComparison,
+  type KpiDayRange,
+  type KpiFreshness,
   type SalesAchievedQuery,
   type SalesDashboardQuery,
   type SalesKpiCode,
@@ -29,6 +32,7 @@ import {
   riyadhPeriod,
   type KpiValue,
 } from '../../core/kpi/service';
+import { compareKpi, dayRangeBounds, freshness, previousWindow } from '../../core/kpi/compare';
 import { withTransaction } from '../../db';
 import {
   assertSalesTarget,
@@ -456,15 +460,19 @@ export interface SalesBoardCard {
   /** A target over several months: how many of them have one [DECISIONS §42 Q7]. */
   monthsEntered?: number;
   months?: number;
+  /** Against the same days of the previous period [DECISIONS §45 Q1, Q20]. */
+  compare?: KpiComparison | null;
+  /** «لقطة حالية» (Q2 (a)): the card counts what is open now and has no past value. */
+  snapshot?: true;
 }
 
-export interface SalesKpiResult {
+export interface SalesKpiResult extends KpiFreshness {
   /** The period's key: `YYYY-MM`, `YYYY-Qn`, `YYYY`, or `YYYY-MM..YYYY-MM`. */
   period: string;
   window: ReturnType<typeof windowFacts>;
   scope: string;
   financeDataAvailable: boolean;
-  kpis: KpiValue[];
+  kpis: (KpiValue & { compare?: KpiComparison | null })[];
   materials: {
     itemId: string | null;
     nameAr: string;
@@ -486,6 +494,96 @@ export interface SalesKpiResult {
   } | null;
 }
 
+type SalesEff = Awaited<ReturnType<typeof permissionOn>>;
+/**
+ * The figures of the KPIs and of the board's period cards over a run of Riyadh days, with the caller's reach — one
+ * function for the period shown and for the window it is compared with [DECISIONS §45 Q1], so the previous month of a
+ * representative is his own too. Finance's figures are read through Finance's functions (golden rule 5).
+ */
+async function salesFigures(
+  req: AuthedRequest,
+  ctx: { invEff: SalesEff; quoteEff: SalesEff; custEff: SalesEff; oppEff: SalesEff; financeDataAvailable: boolean },
+  days: KpiDayRange,
+  scope: { userId?: string; serviceType?: string },
+) {
+  const { from, to } = dayRangeBounds(days);
+  const invEff = ctx.financeDataAvailable ? ctx.invEff : null;
+  const invQuery = { issuedFrom: days.from, issuedTo: days.to, ownerUserId: scope.userId, serviceType: scope.serviceType };
+  // Quotes: one offer per chain (the newest version) sent in the period [SAL §11 «نسبة تحويل العروض»].
+  const quoteQuery = { sentFrom: days.from, sentTo: days.to, ownerUserId: scope.userId, latest: true };
+  const quoteFilter = ctx.quoteEff ? quoteListFilter(req, ctx.quoteEff, quoteQuery) : null;
+  const custFilter = ctx.custEff
+    ? customerListFilter(req.auth.user, authzOf('crm.customers', 'view', ctx.custEff), {
+        createdFrom: days.from,
+        createdTo: days.to,
+        ownerUserId: scope.userId,
+      })
+    : null;
+  const oppFilter = ctx.oppEff
+    ? opportunityListFilter(req.auth.user, authzOf('sales.opportunities', 'view', ctx.oppEff), {
+        createdFrom: days.from,
+        createdTo: days.to,
+        ownerUserId: scope.userId,
+        serviceType: scope.serviceType,
+      })
+    : null;
+  const [facts, revenueRead, collected, sent, accepted, rejected, newCustomers, opportunities] = await Promise.all([
+    invEff ? invoiceFacts(req, invEff, invQuery) : null,
+    // One revenue function for Finance and Sales (DECISIONS §30 Q4): before VAT, by issue date.
+    invEff ? revenueFacts(req, invEff, invQuery) : null,
+    // Collection days: invoices fully collected in the period, from issue to the last payment.
+    invEff ? collectedInvoiceFacts(req, invEff, from, to, { ownerUserId: scope.userId, serviceType: scope.serviceType }) : null,
+    quoteFilter ? Quote.countDocuments(quoteFilter) : 0,
+    quoteFilter ? Quote.countDocuments({ ...quoteFilter, state: 'accepted' }) : 0,
+    quoteFilter ? Quote.countDocuments({ ...quoteFilter, state: 'rejected' }) : 0,
+    custFilter ? countCustomers(custFilter) : null,
+    oppFilter ? Opportunity.countDocuments(oppFilter) : null,
+  ]);
+  const revenue = revenueRead ? revenueRead.revenueHalalas : null;
+  const byMaterial = new Map<string, { itemId: string | null; nameAr: string; kg: number; amount: number }>();
+  if (facts)
+    for (const f of facts)
+      for (const l of f.lines ?? []) {
+        const kg = lineKg(l);
+        if (!kg) continue;
+        const k = l.itemId ? String(l.itemId) : `desc:${l.descriptionAr ?? ''}`;
+        const m = byMaterial.get(k) ?? {
+          itemId: l.itemId ? String(l.itemId) : null,
+          nameAr: l.descriptionAr ?? '',
+          kg: 0,
+          amount: 0,
+        };
+        m.kg += kg;
+        m.amount += l.lineTotalHalalas ?? 0;
+        byMaterial.set(k, m);
+      }
+  const totalKg = facts ? [...byMaterial.values()].reduce((a, m) => a + m.kg, 0) : null;
+  const tonAmount = [...byMaterial.values()].reduce((a, m) => a + m.amount, 0);
+  const avgCollectionDays =
+    collected && collected.length
+      ? Math.round(
+          (collected.reduce((a, c) => a + (c.lastPaidAt.getTime() - new Date(c.issueDateTime).getTime()), 0) /
+            collected.length /
+            86_400_000) *
+            10,
+        ) / 10
+      : null;
+  return {
+    facts,
+    revenue,
+    byMaterial,
+    totalKg,
+    pricePerTon: totalKg ? Math.round((tonAmount * 1000) / totalKg) : null,
+    avgCollectionDays,
+    quoteQuery,
+    sent,
+    accepted,
+    rejected,
+    conversionBp: sent ? Math.round((accepted * 10_000) / sent) : null,
+    newCustomers,
+    opportunities,
+  };
+}
 /**
  * The five SAL §11 KPIs plus the §11.2 board for one period — a month, a quarter, a year or a range of months — filtered by
  * employee and service [SAL §11.2 «الفلترة»; DECISIONS §42 Q5, Q6]. Revenue = Finance's revenue of the period, before VAT
@@ -511,42 +609,21 @@ export async function salesKpis(
     anyInvoices(),
   ]);
 
-  // Finance data (read-only).
-  const facts =
-    invEff && financeDataAvailable
-      ? await invoiceFacts(req, invEff, {
-          issuedFrom: days.from,
-          issuedTo: days.to,
-          ownerUserId: userId,
-          serviceType: q.serviceType,
-        })
-      : null;
-  // One revenue function for Finance and Sales (DECISIONS §30 Q4): before VAT, by issue date.
-  const revenue = facts && invEff ? (await revenueFacts(req, invEff, { issuedFrom: days.from, issuedTo: days.to, ownerUserId: userId, serviceType: q.serviceType })).revenueHalalas : null;
-  const byMaterial = new Map<string, { itemId: string | null; nameAr: string; kg: number; amount: number }>();
-  if (facts)
-    for (const f of facts)
-      for (const l of f.lines ?? []) {
-        const kg = lineKg(l);
-        if (!kg) continue;
-        const k = l.itemId ? String(l.itemId) : `desc:${l.descriptionAr ?? ''}`;
-        const m = byMaterial.get(k) ?? {
-          itemId: l.itemId ? String(l.itemId) : null,
-          nameAr: l.descriptionAr ?? '',
-          kg: 0,
-          amount: 0,
-        };
-        m.kg += kg;
-        m.amount += l.lineTotalHalalas ?? 0;
-        byMaterial.set(k, m);
-      }
+  // Finance data (read-only), quotes, customers and opportunities of the period — and of the window it is compared with
+  // [DECISIONS §45 Q1]: the same days of the previous period, cut at today while the period runs.
+  const ctx = { invEff, quoteEff, custEff, oppEff, financeDataAvailable };
+  const scopeOf = { userId, serviceType: q.serviceType };
+  const cmp = previousWindow(days.from, days.to, now);
+  const [fig, previous] = await Promise.all([
+    salesFigures(req, ctx, days, scopeOf),
+    cmp ? salesFigures(req, ctx, cmp.previous, scopeOf) : null,
+  ]);
+  const current = cmp && cmp.current.to !== days.to ? await salesFigures(req, ctx, cmp.current, scopeOf) : fig;
+  const { facts, revenue, byMaterial, totalKg, pricePerTon, avgCollectionDays, quoteQuery, sent, accepted, rejected, conversionBp } = fig;
   // Credit and debit notes are in the revenue and in no material figure: the difference is said beside the materials,
   // so the table and the card can be reconciled [DECISIONS §42 «not placed»].
   const notesHalalas =
     facts && revenue !== null ? revenue - facts.reduce((a, f) => a + (f.subtotalHalalas ?? 0), 0) : null;
-  const totalKg = facts ? [...byMaterial.values()].reduce((a, m) => a + m.kg, 0) : null;
-  const tonAmount = [...byMaterial.values()].reduce((a, m) => a + m.amount, 0);
-  const pricePerTon = totalKg ? Math.round((tonAmount * 1000) / totalKg) : null;
   const ids = [...byMaterial.values()].map((m) => m.itemId).filter((x): x is string => !!x);
   const market = ids.length ? await marketAverageBetween(ids, from, to) : null;
   const materials = [...byMaterial.values()].map((m) => ({
@@ -565,36 +642,12 @@ export async function salesKpis(
           weighted.reduce((a, m) => a + m.kg, 0),
       )
     : null;
-
-  // Collection days: invoices fully collected in the period, from issue to the last payment.
-  const collected =
-    invEff && financeDataAvailable
-      ? await collectedInvoiceFacts(req, invEff, from, to, {
-          ownerUserId: userId,
-          serviceType: q.serviceType,
-        })
-      : null;
-  const avgCollectionDays =
-    collected && collected.length
-      ? Math.round(
-          (collected.reduce((a, c) => a + (c.lastPaidAt.getTime() - new Date(c.issueDateTime).getTime()), 0) /
-            collected.length /
-            86_400_000) *
-            10,
-        ) / 10
-      : null;
-
-  // Quotes: one offer per chain (the newest version) sent in the period [SAL §11 «نسبة تحويل العروض»].
-  const quoteQuery = { sentFrom: days.from, sentTo: days.to, ownerUserId: userId, latest: true };
-  const quoteFilter = quoteEff ? quoteListFilter(req, quoteEff, quoteQuery) : null;
-  const [sent, accepted, rejected] = quoteFilter
-    ? await Promise.all([
-        Quote.countDocuments(quoteFilter),
-        Quote.countDocuments({ ...quoteFilter, state: 'accepted' }),
-        Quote.countDocuments({ ...quoteFilter, state: 'rejected' }),
-      ])
-    : [0, 0, 0];
-  const conversionBp = sent ? Math.round((accepted * 10_000) / sent) : null;
+  /** One figure against its previous window; the direction is the KPI's declared one, grey when none (Q20). */
+  const versus = (
+    k: 'revenue' | 'totalKg' | 'conversionBp' | 'pricePerTon' | 'avgCollectionDays' | 'sent' | 'accepted' | 'rejected' | 'newCustomers' | 'opportunities',
+    unit: string,
+    direction?: 'higher' | 'lower',
+  ) => (previous ? compareKpi(current[k], previous[k], { unit, direction }) : null);
 
   // Targets are monthly: a longer period is the sum of the months entered [SAL §11.1; DECISIONS §42 Q7].
   const [revTargetOver, qtyTargetOver] = await Promise.all([
@@ -617,60 +670,60 @@ export async function salesKpis(
   });
   // A representative's sales are on the board once, as «المبيعات المحققة» beside his target: no card titled
   // «إجمالي الإيرادات» is sent to him — the title reads as the department's total [SAL §15; DECISIONS §42 Q35, Q36].
-  const kpis: KpiValue[] = [
+  const kpis: SalesKpiResult['kpis'] = [
     ...(ownOnly
       ? []
       : [
-          windowKpi(
-            def('sales.revenue', 'halalas', 'higher', true),
-            revenue,
-            revTarget,
-            w,
-            now,
-            revTargetOver.expectedNow,
-          ),
+          {
+            ...windowKpi(
+              def('sales.revenue', 'halalas', 'higher', true),
+              revenue,
+              revTarget,
+              w,
+              now,
+              revTargetOver.expectedNow,
+            ),
+            compare: versus('revenue', 'halalas', 'higher'),
+          },
         ]),
-    windowKpi(
-      def('sales.tons_sold', 'kg', 'higher', true),
-      totalKg,
-      qtyTarget,
-      w,
-      now,
-      qtyTargetOver.expectedNow,
-    ),
-    windowKpi(
-      def('sales.quote_conversion', 'bp', 'higher'),
-      conversionBp,
-      settings.quoteConversionBp,
-      w,
-      now,
-    ),
-    windowKpi(def('sales.avg_price_per_ton', 'halalas_per_ton', 'higher'), pricePerTon, marketTarget, w, now),
-    windowKpi(
-      def('sales.avg_collection_days', 'days', 'lower'),
-      avgCollectionDays,
-      settings.collectionDays,
-      w,
-      now,
-    ),
+    {
+      ...windowKpi(
+        def('sales.tons_sold', 'kg', 'higher', true),
+        totalKg,
+        qtyTarget,
+        w,
+        now,
+        qtyTargetOver.expectedNow,
+      ),
+      compare: versus('totalKg', 'kg', 'higher'),
+    },
+    {
+      ...windowKpi(
+        def('sales.quote_conversion', 'bp', 'higher'),
+        conversionBp,
+        settings.quoteConversionBp,
+        w,
+        now,
+      ),
+      compare: versus('conversionBp', 'bp', 'higher'),
+    },
+    {
+      ...windowKpi(def('sales.avg_price_per_ton', 'halalas_per_ton', 'higher'), pricePerTon, marketTarget, w, now),
+      compare: versus('pricePerTon', 'halalas_per_ton', 'higher'),
+    },
+    {
+      ...windowKpi(
+        def('sales.avg_collection_days', 'days', 'lower'),
+        avgCollectionDays,
+        settings.collectionDays,
+        w,
+        now,
+      ),
+      compare: versus('avgCollectionDays', 'days', 'lower'),
+    },
   ];
 
   // The §11.2 board: every number with the list it opens.
-  const custFilter = custEff
-    ? customerListFilter(req.auth.user, authzOf('crm.customers', 'view', custEff), {
-        createdFrom: days.from,
-        createdTo: days.to,
-        ownerUserId: userId,
-      })
-    : null;
-  const oppFilter = oppEff
-    ? opportunityListFilter(req.auth.user, authzOf('sales.opportunities', 'view', oppEff), {
-        createdFrom: days.from,
-        createdTo: days.to,
-        ownerUserId: userId,
-        serviceType: q.serviceType,
-      })
-    : null;
   const unpaid =
     invEff && financeDataAvailable
       ? await invoiceFacts(req, invEff, { unpaid: true, ownerUserId: userId, serviceType: q.serviceType })
@@ -730,15 +783,17 @@ export async function salesKpis(
       months: revTargetOver.months,
       ...(ownOnly ? {} : { link: listLink('/sales/targets', targetsListParams(w)) }),
     },
-    achieved: { value: revenue, link: achievedLink },
+    achieved: { value: revenue, link: achievedLink, compare: versus('revenue', 'halalas', 'higher') },
     achievementBp: { value: revenue === null ? null : achievementBp(revenue, revTarget) },
     remaining: { value: remaining },
     newCustomers: {
-      value: custFilter ? await countCustomers(custFilter) : null,
+      value: fig.newCustomers,
       link: listLink('/sales/customers', { createdFrom: days.from, createdTo: days.to, ...owner }),
+      compare: versus('newCustomers', 'count'),
     },
     opportunities: {
-      value: oppFilter ? await Opportunity.countDocuments(oppFilter) : null,
+      value: fig.opportunities,
+      compare: versus('opportunities', 'count'),
       link: listLink('/sales/pipeline', {
         createdFrom: days.from,
         createdTo: days.to,
@@ -747,24 +802,33 @@ export async function salesKpis(
         ...svc,
       }),
     },
-    quotesSent: { value: sent, link: listLink('/sales/quotes', { ...quoteQuery, ownerUserId: userId }) },
+    quotesSent: {
+      value: sent,
+      link: listLink('/sales/quotes', { ...quoteQuery, ownerUserId: userId }),
+      compare: versus('sent', 'count'),
+    },
     quotesAccepted: {
       value: accepted,
       link: listLink('/sales/quotes', { ...quoteQuery, state: 'accepted' }),
+      compare: versus('accepted', 'count'),
     },
     quotesRejected: {
       value: rejected,
       link: listLink('/sales/quotes', { ...quoteQuery, state: 'rejected' }),
+      compare: versus('rejected', 'count'),
     },
-    ...(ownOnly ? {} : { revenue: { value: revenue, link: achievedLink } }),
+    ...(ownOnly
+      ? {}
+      : { revenue: { value: revenue, link: achievedLink, compare: versus('revenue', 'halalas', 'higher') } }),
     // Every invoice with a remainder, whatever month it was issued in: a receivable is followed until it is collected.
     unpaidInvoices: {
       value: unpaid ? unpaid.length : null,
       amountHalalas: unpaid ? unpaid.reduce((a, u) => a + (u.remainingHalalas ?? 0), 0) : null,
       link: listLink('/sales/invoices', { unpaid: true, ...owner, ...svc }),
       basis: 'open',
+      snapshot: true,
     },
-    avgCollectionDays: { value: avgCollectionDays },
+    avgCollectionDays: { value: avgCollectionDays, compare: versus('avgCollectionDays', 'days', 'lower') },
     ...(member
       ? {
           openTasks: { value: openTasks, link: listLink('/sales/tasks', { assigneeId: member }) },
@@ -775,6 +839,7 @@ export async function salesKpis(
   return {
     period: w.key,
     window: windowFacts(w),
+    ...freshness(cmp, new Date()),
     scope: eff.scope,
     financeDataAvailable: financeDataAvailable && !!invEff,
     kpis,
@@ -980,6 +1045,42 @@ export async function salesDashboard(req: AuthedRequest, q: SalesDashboardQuery,
       ? Quote.countDocuments(quoteListFilter(req, quoteEff, { ...owner, latest: true, ...extra }))
       : Promise.resolve(null);
 
+  // The dashboard's own period cards against the same days of the previous period [DECISIONS §45 Q1] — the deals closed,
+  // and the invoices issued and collected in the window — read with the same scoped filters as the cards. The board's
+  // cards (sales, customers, quotes, collection days) carry their comparison from «مؤشرات الأداء».
+  const inv = (query: Record<string, unknown>) =>
+    invEff && financeDataAvailable
+      ? invoiceFacts(req, invEff, { ...owner, ...query })
+      : Promise.resolve(null);
+  const sum = (
+    rows: { totalHalalas?: number | null }[] | null,
+    k: 'totalHalalas' | 'remainingHalalas' | 'collectedHalalas',
+  ) => (rows ? rows.reduce((a, r) => a + ((r as Record<string, number | undefined>)[k] ?? 0), 0) : null);
+  const dashboardFigures = async (d: KpiDayRange) => {
+    const [won, lost, issued] = await Promise.all([
+      opp({ stage: 'won', closedFrom: d.from, closedTo: d.to }),
+      opp({ stage: 'lost', closedFrom: d.from, closedTo: d.to }),
+      inv({ issuedFrom: d.from, issuedTo: d.to }),
+    ]);
+    return {
+      won,
+      lost,
+      issued,
+      invoicesAmount: sum(issued, 'totalHalalas'),
+      paidAmount: sum(issued, 'collectedHalalas'),
+    };
+  };
+  const cmp = kpi.comparison;
+  const [shownFigures, previousFigures] = await Promise.all([
+    dashboardFigures(days),
+    cmp ? dashboardFigures(cmp.previous) : null,
+  ]);
+  const currentFigures =
+    cmp && cmp.current.to !== days.to ? await dashboardFigures(cmp.current) : shownFigures;
+  const versus = (k: 'won' | 'lost' | 'invoicesAmount' | 'paidAmount', unit: string) =>
+    previousFigures ? compareKpi(currentFigures[k], previousFigures[k], { unit }) : null;
+  const snapshot = { snapshot: true as const };
+
   const openDeals = oppEff
     ? await Opportunity.find(
         opportunityListFilter(req.auth.user, authzOf('sales.opportunities', 'view', oppEff), {
@@ -1004,37 +1105,45 @@ export async function salesDashboard(req: AuthedRequest, q: SalesDashboardQuery,
     openDealsValue: {
       value: openDeals ? openDeals.reduce((a, o) => a + (o.expectedValueHalalas ?? 0), 0) : null,
       link: listLink('/sales/pipeline', { open: true, view: 'table', ...owner }),
+      ...snapshot,
     },
-    won: await card(
-      () => opp({ stage: 'won', closedFrom: days.from, closedTo: days.to }),
-      `/sales/pipeline${qs({ stage: 'won', closedFrom: days.from, closedTo: days.to, view: 'table', ...owner })}`,
-    ),
-    lost: await card(
-      () => opp({ stage: 'lost', closedFrom: days.from, closedTo: days.to }),
-      `/sales/pipeline${qs({ stage: 'lost', closedFrom: days.from, closedTo: days.to, view: 'table', ...owner })}`,
-    ),
+    won: {
+      value: shownFigures.won,
+      link: `/sales/pipeline${qs({ stage: 'won', closedFrom: days.from, closedTo: days.to, view: 'table', ...owner })}`,
+      compare: versus('won', 'count'),
+    },
+    lost: {
+      value: shownFigures.lost,
+      link: `/sales/pipeline${qs({ stage: 'lost', closedFrom: days.from, closedTo: days.to, view: 'table', ...owner })}`,
+      compare: versus('lost', 'count'),
+    },
   };
   const customersGroup = {
-    total: await card(() => cust({}), `/sales/customers${qs(owner)}`),
+    total: await card(() => cust({}), `/sales/customers${qs(owner)}`, snapshot),
     new: await card(
       () => cust({ createdFrom: days.from, createdTo: days.to }),
       `/sales/customers${qs({ createdFrom: days.from, createdTo: days.to, ...owner })}`,
+      { compare: kpi.board.newCustomers.compare ?? null },
     ),
     potential: await card(
       () => cust({ status: 'potential' }),
       `/sales/customers${qs({ status: 'potential', ...owner })}`,
+      snapshot,
     ),
     active: await card(
       () => cust({ status: 'active' }),
       `/sales/customers${qs({ status: 'active', ...owner })}`,
+      snapshot,
     ),
     followUpDue: await card(
       () => cust({ followUpDue: true }),
       `/sales/customers${qs({ followUpDue: true, ...owner })}`,
+      snapshot,
     ),
     referredFromCs: await card(
       () => cust({ referredFromCs: true }),
       `/sales/customers${qs({ referredFromCs: true, ...owner })}`,
+      snapshot,
     ),
   };
   const sentWindow = { sentFrom: days.from, sentTo: days.to };
@@ -1042,45 +1151,40 @@ export async function salesDashboard(req: AuthedRequest, q: SalesDashboardQuery,
     new: await card(
       () => opp({ stage: 'new' }),
       `/sales/pipeline${qs({ stage: 'new', view: 'table', ...owner })}`,
+      snapshot,
     ),
     inProgress: await card(
       () => opp({ stage: 'in_progress' }),
       `/sales/pipeline${qs({ stage: 'in_progress', view: 'table', ...owner })}`,
+      snapshot,
     ),
     quotesSent: await card(
       () => quotes(sentWindow),
       `/sales/quotes${qs({ ...sentWindow, latest: true, ...owner })}`,
+      { compare: kpi.board.quotesSent.compare ?? null },
     ),
     quotesAccepted: await card(
       () => quotes({ ...sentWindow, state: 'accepted' }),
       `/sales/quotes${qs({ ...sentWindow, latest: true, state: 'accepted', ...owner })}`,
+      { compare: kpi.board.quotesAccepted.compare ?? null },
     ),
     quotesRejected: await card(
       () => quotes({ ...sentWindow, state: 'rejected' }),
       `/sales/quotes${qs({ ...sentWindow, latest: true, state: 'rejected', ...owner })}`,
+      { compare: kpi.board.quotesRejected.compare ?? null },
     ),
     followUpOverdue: await card(
       () => opp({ followUpDue: true }),
       `/sales/pipeline${qs({ followUpDue: true, view: 'table', ...owner })}`,
+      snapshot,
     ),
   };
 
   // Collection [SAL §13 خامساً] — Finance data, read-only. Two scopes, each said on its card [DECISIONS §42 Q55 (a)]:
   // «إجمالي الفواتير» and «المسددة» are the invoices issued in the period; «غير المسددة» and «المتأخرة» are every invoice
   // with a remainder to date, whatever month it was issued in — a receivable is followed until it is collected.
-  const inv = (query: Record<string, unknown>) =>
-    invEff && financeDataAvailable
-      ? invoiceFacts(req, invEff, { ...owner, ...query })
-      : Promise.resolve(null);
-  const [issued, unpaid, overdue] = await Promise.all([
-    inv({ issuedFrom: days.from, issuedTo: days.to }),
-    inv({ unpaid: true }),
-    inv({ overdue: true }),
-  ]);
-  const sum = (
-    rows: { totalHalalas?: number | null }[] | null,
-    k: 'totalHalalas' | 'remainingHalalas' | 'collectedHalalas',
-  ) => (rows ? rows.reduce((a, r) => a + ((r as Record<string, number | undefined>)[k] ?? 0), 0) : null);
+  const issued = shownFigures.issued;
+  const [unpaid, overdue] = await Promise.all([inv({ unpaid: true }), inv({ overdue: true })]);
   const issuedWindow = { issuedFrom: days.from, issuedTo: days.to };
   const collectionGroup = {
     invoices: {
@@ -1088,24 +1192,29 @@ export async function salesDashboard(req: AuthedRequest, q: SalesDashboardQuery,
       amountHalalas: sum(issued, 'totalHalalas'),
       link: listLink('/sales/invoices', { ...issuedWindow, ...owner }),
       basis: 'period' as const,
+      // On the amount: the card's money is what changes between two months.
+      compare: versus('invoicesAmount', 'halalas'),
     },
     paid: {
       value: issued ? issued.filter((i) => i.collectionState === 'collected').length : null,
       amountHalalas: sum(issued, 'collectedHalalas'),
       link: listLink('/sales/invoices', { ...issuedWindow, collectionState: 'collected', ...owner }),
       basis: 'period' as const,
+      compare: versus('paidAmount', 'halalas'),
     },
     unpaid: {
       value: unpaid ? unpaid.length : null,
       amountHalalas: sum(unpaid, 'remainingHalalas'),
       link: listLink('/sales/invoices', { unpaid: true, ...owner }),
       basis: 'open' as const,
+      ...snapshot,
     },
     overdue: {
       value: overdue ? overdue.length : null,
       amountHalalas: sum(overdue, 'remainingHalalas'),
       link: listLink('/sales/invoices', { overdue: true, ...owner }),
       basis: 'open' as const,
+      ...snapshot,
     },
     avgCollectionDays: kpi.board.avgCollectionDays,
   };
@@ -1171,6 +1280,8 @@ export async function salesDashboard(req: AuthedRequest, q: SalesDashboardQuery,
   return {
     period: w.key,
     window: windowFacts(w),
+    computedAt: kpi.computedAt,
+    comparison: kpi.comparison,
     scope: eff.scope,
     financeDataAvailable: financeDataAvailable && !!invEff,
     sales: salesGroup,

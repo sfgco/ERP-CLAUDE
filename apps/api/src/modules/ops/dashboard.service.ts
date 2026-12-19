@@ -1,5 +1,7 @@
 import { type Types } from 'mongoose';
+import type { KpiDayRange } from '@eayni/shared';
 import type { AuthedRequest } from '../../core/http/context';
+import { compareKpi, freshness, previousWindow } from '../../core/kpi/compare';
 import { forbidden } from '../../core/http/errors';
 import { dayEnd, dayStart, perm, riyadhDay, userNames } from './access';
 import { containerCounts } from './containers.service';
@@ -27,6 +29,35 @@ async function assertDashboard(req: AuthedRequest) {
   if (!eff) throw forbidden('لوحة التشغيل لمدير التشغيل والإدارة التنفيذية');
 }
 
+/**
+ * The figures of a period that happened in it — what a card compares with its previous window [DECISIONS §45 Q1, Q2]:
+ * arrivals and completions at the intake, visits by their scheduled day, and the kilograms received. Counted with the
+ * same filters as the cards, so the previous window is read the way the current one is.
+ */
+async function periodFigures(range: KpiDayRange, me: string) {
+  const count = (f: Record<string, unknown>) => OpsJob.countDocuments(jobFilter(f, me));
+  const window = { $gte: dayStart(range.from), $lt: dayEnd(range.to) };
+  const [incoming, completed, visits, weights] = await Promise.all([
+    count({ from: range.from, to: range.to }),
+    count({ ...range, phase: 'completed' }),
+    OpsVisit.aggregate<{ _id: { state: string; type: string }; n: number }>([{ $match: { deletedAt: null, scheduledStart: window } }, { $group: { _id: { state: '$state', type: '$type' }, n: { $sum: 1 } } }]),
+    summarize({ from: range.from, to: range.to, groupBy: 'material' }, 'ops'),
+  ]);
+  const sum = (pred: (k: { state: string; type: string }) => boolean) => visits.filter((v) => pred(v._id)).reduce((s, v) => s + v.n, 0);
+  return {
+    incoming,
+    completed,
+    visitsScheduled: sum((k) => k.state !== 'cancelled'),
+    visitsDone: sum((k) => k.state === 'done'),
+    collections: sum((k) => k.state === 'done' && k.type === 'collect'),
+    receipts: sum((k) => k.state === 'done' && k.type === 'receive'),
+    weightsKg: weights.totalKg as number,
+    weights,
+  };
+}
+type PeriodFigures = Awaited<ReturnType<typeof periodFigures>>;
+type FigureKey = Exclude<keyof PeriodFigures, 'weights'>;
+
 export async function dashboard(req: AuthedRequest, q: { from?: string; to?: string }) {
   await assertDashboard(req);
   await syncJobs();
@@ -34,18 +65,23 @@ export async function dashboard(req: AuthedRequest, q: { from?: string; to?: str
   const me = String(req.auth.user._id);
   const count = (f: Record<string, unknown>) => OpsJob.countDocuments(jobFilter(f, me));
   const period = { from, to };
-  const window = { $gte: dayStart(from), $lt: dayEnd(to) };
-  const [incoming, fresh, open, late, completed, waiting] = await Promise.all([
-    count(period),
+  // The previous period [DECISIONS §45 Q1]: the current window cut at today, against the same calendar period before.
+  // Operations declares no direction for its counts (no score or target — Q15), so their arrows are grey (Q20).
+  const cmp = previousWindow(from, to);
+  const [shown, fresh, open, late, waiting, previous] = await Promise.all([
+    periodFigures(period, me),
     count({ phase: 'new' }),
     count({ open: 'true' }),
     count({ late: 'true' }),
-    count({ ...period, phase: 'completed' }),
     count({ phase: 'waiting' }),
+    cmp ? periodFigures(cmp.previous, me) : null,
   ]);
-  const visits = await OpsVisit.aggregate<{ _id: { state: string; type: string }; n: number }>([{ $match: { deletedAt: null, scheduledStart: window } }, { $group: { _id: { state: '$state', type: '$type' }, n: { $sum: 1 } } }]);
-  const sum = (pred: (k: { state: string; type: string }) => boolean) => visits.filter((v) => pred(v._id)).reduce((s, v) => s + v.n, 0);
-  const weights = await summarize({ from, to, groupBy: 'material' }, 'ops');
+  // The current side of a comparison is the window cut at today: a visit scheduled for later this month is not compared
+  // with a past one.
+  const current = cmp && cmp.current.to !== to ? await periodFigures(cmp.current, me) : shown;
+  const compare = (k: FigureKey) => (previous ? compareKpi(current[k], previous[k], { unit: k === 'weightsKg' ? 'kg' : 'count' }) : null);
+  const { incoming, completed } = shown;
+  const weights = shown.weights;
   const containers = await containerCounts();
   const vehicles = await vehicleCards(await OpsVehicle.find({ deletedAt: null }).lean());
   const byRegion = await OpsJob.aggregate<{ _id: { region: string; city: string }; n: number }>([{ $match: jobFilter({ open: 'true' }, me) }, { $group: { _id: { region: '$site.region', city: '$site.city' }, n: { $sum: 1 } } }, { $sort: { n: -1 } }]);
@@ -56,33 +92,36 @@ export async function dashboard(req: AuthedRequest, q: { from?: string; to?: str
     if (v.status === 'on_mission') g.busy++;
     vehiclesByRegion.set(v.homeRegion, g);
   }
+  // «لقطة حالية» (Q2 (a)): a card that counts what is open, late or available now has no past value and no arrow.
+  const snap = { snapshot: true as const };
   return {
     period,
+    ...freshness(cmp),
     cards: {
       // «إجمالي الطلبات الواردة» and «الطلبات الجديدة والمعلقة والمتأخرة والمكتملة» — each opens the intake with its filter.
-      incoming: { value: incoming, link: `/ops/requests?from=${from}&to=${to}` },
-      new: { value: fresh, link: '/ops/requests?phase=new' },
-      open: { value: open, link: '/ops/requests?open=true' },
-      waiting: { value: waiting, link: '/ops/requests?phase=waiting' },
-      late: { value: late, link: '/ops/requests?late=true' },
-      completed: { value: completed, link: `/ops/requests?phase=completed&from=${from}&to=${to}` },
+      incoming: { value: incoming, link: `/ops/requests?from=${from}&to=${to}`, compare: compare('incoming') },
+      new: { value: fresh, link: '/ops/requests?phase=new', ...snap },
+      open: { value: open, link: '/ops/requests?open=true', ...snap },
+      waiting: { value: waiting, link: '/ops/requests?phase=waiting', ...snap },
+      late: { value: late, link: '/ops/requests?late=true', ...snap },
+      completed: { value: completed, link: `/ops/requests?phase=completed&from=${from}&to=${to}`, compare: compare('completed') },
       // «عدد الزيارات المجدولة والمنفذة»
       // OR1 (OPS_REVIEW_PLAN §2.4): the list it opens leaves the cancelled visits out too, so the two numbers agree.
-      visitsScheduled: { value: sum((k) => k.state !== 'cancelled'), link: `/ops/visits?from=${from}&to=${to}&notCancelled=true` },
-      visitsDone: { value: sum((k) => k.state === 'done'), link: `/ops/visits?from=${from}&to=${to}&state=done` },
+      visitsScheduled: { value: shown.visitsScheduled, link: `/ops/visits?from=${from}&to=${to}&notCancelled=true`, compare: compare('visitsScheduled') },
+      visitsDone: { value: shown.visitsDone, link: `/ops/visits?from=${from}&to=${to}&state=done`, compare: compare('visitsDone') },
       // «عدد عمليات الجمع والاستلام»
-      collections: { value: sum((k) => k.state === 'done' && k.type === 'collect'), link: `/ops/visits?from=${from}&to=${to}&state=done&type=collect` },
-      receipts: { value: sum((k) => k.state === 'done' && k.type === 'receive'), link: `/ops/visits?from=${from}&to=${to}&state=done&type=receive` },
+      collections: { value: shown.collections, link: `/ops/visits?from=${from}&to=${to}&state=done&type=collect`, compare: compare('collections') },
+      receipts: { value: shown.receipts, link: `/ops/visits?from=${from}&to=${to}&state=done&type=receive`, compare: compare('receipts') },
       // «عدد الحاويات المتاحة والمستخدمة وتحت الصيانة»
-      containersAvailable: { value: containers.byStatus.available ?? 0, link: '/ops/containers?status=available' },
-      containersInUse: { value: (containers.byStatus.reserved ?? 0) + (containers.byStatus.delivered ?? 0), link: '/ops/containers?inUse=true' },
-      containersMaintenance: { value: containers.byStatus.maintenance ?? 0, link: '/ops/containers?status=maintenance' },
+      containersAvailable: { value: containers.byStatus.available ?? 0, link: '/ops/containers?status=available', ...snap },
+      containersInUse: { value: (containers.byStatus.reserved ?? 0) + (containers.byStatus.delivered ?? 0), link: '/ops/containers?inUse=true', ...snap },
+      containersMaintenance: { value: containers.byStatus.maintenance ?? 0, link: '/ops/containers?status=maintenance', ...snap },
       // «عدد السيارات المتاحة والمشغولة»
-      vehiclesAvailable: { value: vehicles.filter((v) => v.status === 'available').length, link: '/ops/vehicles?status=available' },
-      vehiclesBusy: { value: vehicles.filter((v) => v.status === 'on_mission').length, link: '/ops/vehicles?status=on_mission' },
+      vehiclesAvailable: { value: vehicles.filter((v) => v.status === 'available').length, link: '/ops/vehicles?status=available', ...snap },
+      vehiclesBusy: { value: vehicles.filter((v) => v.status === 'on_mission').length, link: '/ops/vehicles?status=on_mission', ...snap },
     },
     // «إجمالي الأوزان المستلمة حسب نوع المادة»
-    weights: { totalKg: weights.totalKg, byMaterial: weights.byMaterial, link: `/ops/weights?from=${from}&to=${to}` },
+    weights: { totalKg: weights.totalKg, byMaterial: weights.byMaterial, link: `/ops/weights?from=${from}&to=${to}`, compare: compare('weightsKg') },
     // «توزيع الطلبات والموارد حسب المنطقة والمدينة»
     distribution: {
       requests: byRegion.map((r) => ({ region: r._id.region ?? '', city: r._id.city ?? '', open: r.n })),

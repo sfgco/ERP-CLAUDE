@@ -1,8 +1,9 @@
 import { Types } from 'mongoose';
-import { FIN_DASHBOARD_CARD_AR, FIN_REQUEST_STATES, FIN_REQUEST_STATE_AR, type FinDashboardCard, type FinDashboardQuery, type FinRequestListQuery, type RoleAssignment } from '@eayni/shared';
+import { FIN_DASHBOARD_CARD_AR, FIN_REQUEST_STATES, FIN_REQUEST_STATE_AR, type FinDashboardCard, type FinDashboardQuery, type FinRequestListQuery, type KpiComparison, type KpiComparisonWindow, type RoleAssignment } from '@eayni/shared';
 import type { AuthedRequest } from '../../core/http/context';
 import { badRequest, forbidden } from '../../core/http/errors';
 import { riyadhDate } from '../../core/dates/businessDays';
+import { compareKpi, freshness, previousWindow } from '../../core/kpi/compare';
 import { effectivePermission } from '../../core/rbac/service';
 import { departmentNames, finReach, type FinReach } from './access';
 import { FinCase } from './cases.model';
@@ -41,48 +42,95 @@ interface Card {
   parts?: { labelAr: string; count: number | null; amountHalalas: number | null; link: string | null }[];
   /** Where the number comes from when it is not Finance phase 1's own data. */
   noteAr?: string;
+  /** Against the same days of the previous period [DECISIONS §45 Q1]; on the amount when the card has one. */
+  compare?: KpiComparison | null;
+  /** «لقطة حالية» (Q2 (a)): the card counts what is waiting now and has no past value. */
+  snapshot?: true;
 }
+
+/**
+ * The figures of the reader's side that happened in a window — what a period card compares with its previous window
+ * [DECISIONS §45 Q1, Q2]. The same filters and the same reach as the cards.
+ */
+async function readerPeriod(req: AuthedRequest, r: FinReach, revenue: boolean, q: { from: string; to: string; department?: string }) {
+  const { from, to, department } = q;
+  const period = { from, to, department };
+  const [incoming, approved, paid, invoiced, other, receipts] = await Promise.all([
+    FinCase.countDocuments(caseFilter(req, { queue: 'all', department, from, to })),
+    moneyTotals(expenseFilter(r, period)),
+    moneyTotals(expenseFilter(r, { ...period, paymentState: 'paid' })),
+    revenue ? revenueRows({ from, to, side: 'invoiced' }) : null,
+    revenue ? revenueRows({ from, to, side: 'other' }) : null,
+    revenue ? listReceipts(req, { from, to, page: 1, limit: 1 }) : null,
+  ]);
+  return {
+    incoming,
+    approved,
+    paid,
+    invoiced: invoiced ? { count: invoiced.length, amount: revenueTotals(invoiced).netHalalas } : null,
+    other: other ? { count: other.length, amount: revenueTotals(other).netHalalas } : null,
+    collected: receipts ? { count: receipts.total, amount: receipts.totals.netHalalas } : null,
+  };
+}
+type ReaderPeriod = Awaited<ReturnType<typeof readerPeriod>>;
+/** The figure of a period card that is compared: its amount when it has one, else its count. Finance declares no
+ * direction for these cards, so the arrows are grey (Q20). */
+const READER_FIGURE: Record<string, (p: ReaderPeriod) => number | null> = {
+  incoming: (p) => p.incoming,
+  approved: (p) => p.approved.count,
+  paid: (p) => p.paid.paidHalalas,
+  revenue: (p) => p.invoiced?.amount ?? null,
+  expenses: (p) => p.approved.approvedHalalas,
+};
+const READER_UNIT: Record<string, string> = { incoming: 'count', approved: 'count', paid: 'halalas', revenue: 'halalas', expenses: 'halalas' };
+const READER_SNAPSHOTS = new Set(['review', 'incomplete', 'awaiting_payment', 'dues']);
 
 async function invoiceReach(req: AuthedRequest) {
   const u = req.auth.user;
   return effectivePermission(u.roles as RoleAssignment[], u.departmentId ? String(u.departmentId) : undefined, 'finance.invoices', 'view', String(u._id));
 }
 
-async function readerCards(req: AuthedRequest, r: FinReach, q: Required<Pick<FinDashboardQuery, 'from' | 'to'>> & { department?: string }): Promise<Card[]> {
+async function readerCards(req: AuthedRequest, r: FinReach, q: Required<Pick<FinDashboardQuery, 'from' | 'to'>> & { department?: string }, cmp: KpiComparisonWindow | null): Promise<Card[]> {
   const { from, to, department } = q;
   const today = riyadhDate(new Date());
-  const count = (queue: 'all' | 'review' | 'completion', window = false) => FinCase.countDocuments(caseFilter(req, { queue, department, ...(window ? { from, to } : {}) }));
+  const count = (queue: 'all' | 'review' | 'completion') => FinCase.countDocuments(caseFilter(req, { queue, department }));
   const period = { from, to, department };
-  const [incoming, review, incomplete, approved, paid, due, overdue, invEff] = await Promise.all([
-    count('all', true),
-    count('review'),
-    count('completion'),
-    moneyTotals(expenseFilter(r, period)),
-    moneyTotals(expenseFilter(r, { ...period, paymentState: 'paid' })),
-    moneyTotals(duesFilter(r, { department }, today, await soonDaysOf())),
-    moneyTotals(duesFilter(r, { view: 'overdue', department }, today, await soonDaysOf())),
-    invoiceReach(req),
-  ]);
+  const invEff = await invoiceReach(req);
   // The revenue side reads Finance's registers through the reader's own `finance.invoices` reach; a department filter does
   // not apply to it (an issued invoice belongs to a customer, not to a department's expenses).
-  const register = invEff
-    ? await Promise.all([
-        revenueRows({ from, to, side: 'invoiced' }),
-        revenueRows({ from, to, side: 'other' }),
-        listReceipts(req, { from, to, page: 1, limit: 1 }),
-        ageing(req, { groupBy: 'customer' }),
-      ]).then(([invoiced, other, receipts, aged]) => ({
-        // «إجمالي الإيرادات» is before VAT (DECISIONS §30 Q4): the Sales revenue KPI reads the same figure (`revenueFacts`).
-        invoiced: { count: invoiced.length, amount: revenueTotals(invoiced).netHalalas },
-        other: { count: other.length, amount: revenueTotals(other).netHalalas },
-        collected: { count: receipts.total, amount: receipts.totals.netHalalas },
-        due: { count: aged.totals.count, amount: aged.totals.totalHalalas },
-        late: { count: null, amount: aged.totals.buckets.reduce((s, b) => s + b, 0) },
-      }))
-    : null;
+  const [shown, review, incomplete, due, overdue, aged, previous] = await Promise.all([
+    readerPeriod(req, r, !!invEff, period),
+    count('review'),
+    count('completion'),
+    moneyTotals(duesFilter(r, { department }, today, await soonDaysOf())),
+    moneyTotals(duesFilter(r, { view: 'overdue', department }, today, await soonDaysOf())),
+    invEff ? ageing(req, { groupBy: 'customer' }) : null,
+    cmp ? readerPeriod(req, r, !!invEff, { ...cmp.previous, department }) : null,
+  ]);
+  const current = cmp && cmp.current.to !== to ? await readerPeriod(req, r, !!invEff, { ...cmp.current, department }) : shown;
+  const { incoming, approved, paid } = shown;
+  const register =
+    invEff && shown.invoiced && shown.other && shown.collected && aged
+      ? {
+          // «إجمالي الإيرادات» is before VAT (DECISIONS §30 Q4): the Sales revenue KPI reads the same figure (`revenueFacts`).
+          invoiced: shown.invoiced,
+          other: shown.other,
+          collected: shown.collected,
+          due: { count: aged.totals.count, amount: aged.totals.totalHalalas },
+          late: { count: null, amount: aged.totals.buckets.reduce((s, b) => s + b, 0) },
+        }
+      : null;
+  const withCompare = (cards: Card[]): Card[] =>
+    cards.map((c) =>
+      READER_SNAPSHOTS.has(String(c.code))
+        ? { ...c, snapshot: true as const }
+        : READER_FIGURE[String(c.code)]
+          ? { ...c, compare: previous ? compareKpi(READER_FIGURE[String(c.code)](current), READER_FIGURE[String(c.code)](previous), { unit: READER_UNIT[String(c.code)] }) : null }
+          : c,
+    );
   const AR = FIN_DASHBOARD_CARD_AR;
   const revenueNote = 'قبل ضريبة القيمة المضافة — الإشعار الدائن يُخصم والمدين يُضاف؛ المنح والتبرعات سطر مستقل';
-  return [
+  return withCompare([
     { code: 'incoming', labelAr: AR.incoming, count: incoming, amountHalalas: null, link: listLink('/finance/inbox', { queue: 'all', from, to, department }) },
     { code: 'review', labelAr: AR.review, count: review, amountHalalas: null, link: listLink('/finance/inbox', { queue: 'review', department }) },
     { code: 'incomplete', labelAr: AR.incomplete, count: incomplete, amountHalalas: null, link: listLink('/finance/inbox', { queue: 'completion', department }) },
@@ -119,7 +167,7 @@ async function readerCards(req: AuthedRequest, r: FinReach, q: Required<Pick<Fin
       noteAr: 'على العملاء: المتبقي على الفواتير والإشعارات المدينة الصادرة كما في «أعمار الذمم»',
     },
     { code: 'reports', labelAr: AR.reports, count: null, amountHalalas: null, link: listLink('/finance/reports', { from, to, department }) },
-  ];
+  ]);
 }
 
 /**
@@ -127,12 +175,9 @@ async function readerCards(req: AuthedRequest, r: FinReach, q: Required<Pick<Fin
  * opens, taken from that list's own filter (a delegate counts only what they may see) — and what was approved and paid
  * for the department in the period.
  */
-async function departmentCards(req: AuthedRequest, r: FinReach, q: { from: string; to: string }): Promise<Card[]> {
-  // An aggregation does not cast: the ids are given as the ids they are.
-  const ids = r.raise.map((d) => new Types.ObjectId(d));
-  const [totals, spent] = await Promise.all([
-    Promise.all(FIN_REQUEST_STATES.map((state) => listRequests(req, { state, view: 'department', page: 1, limit: 1 } as FinRequestListQuery).then((x) => x.total))),
-    FinCase.aggregate<{ approved: number; paid: number; count: number }>([
+/** What was approved and paid for the departments in a window (FIN §12). */
+async function departmentSpent(ids: Types.ObjectId[], q: { from: string; to: string }) {
+  const rows = await FinCase.aggregate<{ approved: number; paid: number; count: number }>([
       {
         $match: {
           sourceType: 'fin_request',
@@ -145,12 +190,23 @@ async function departmentCards(req: AuthedRequest, r: FinReach, q: { from: strin
         },
       },
       { $group: { _id: null, approved: { $sum: '$approvedHalalas' }, paid: { $sum: PAID_EXPR }, count: { $sum: 1 } } },
-    ]),
   ]);
-  const s = spent[0] ?? { approved: 0, paid: 0, count: 0 };
+  return rows[0] ?? { approved: 0, paid: 0, count: 0 };
+}
+
+async function departmentCards(req: AuthedRequest, r: FinReach, q: { from: string; to: string }, cmp: KpiComparisonWindow | null): Promise<Card[]> {
+  // An aggregation does not cast: the ids are given as the ids they are.
+  const ids = r.raise.map((d) => new Types.ObjectId(d));
+  const [totals, s, previous] = await Promise.all([
+    Promise.all(FIN_REQUEST_STATES.map((state) => listRequests(req, { state, view: 'department', page: 1, limit: 1 } as FinRequestListQuery).then((x) => x.total))),
+    departmentSpent(ids, q),
+    cmp ? departmentSpent(ids, cmp.previous) : null,
+  ]);
+  const current = cmp && cmp.current.to !== q.to ? await departmentSpent(ids, cmp.current) : s;
   return [
-    ...FIN_REQUEST_STATES.map((state, i) => ({ code: `state:${state}`, labelAr: FIN_REQUEST_STATE_AR[state], count: totals[i], amountHalalas: null, link: listLink('/financial-requests', { state, view: 'department' }) })).filter((c) => (c.count ?? 0) > 0),
-    { code: 'expenses', labelAr: 'المعتمد لقسمك في الفترة', count: s.count, amountHalalas: s.approved, link: null, parts: [{ labelAr: 'المدفوع منه', count: null, amountHalalas: s.paid, link: null }, { labelAr: 'المتبقي', count: null, amountHalalas: s.approved - s.paid, link: null }] },
+    // A request's state is where it is now: «لقطة حالية» (Q2 (a)).
+    ...FIN_REQUEST_STATES.map((state, i) => ({ code: `state:${state}`, labelAr: FIN_REQUEST_STATE_AR[state], count: totals[i], amountHalalas: null, link: listLink('/financial-requests', { state, view: 'department' }), snapshot: true as const })).filter((c) => (c.count ?? 0) > 0),
+    { code: 'expenses', labelAr: 'المعتمد لقسمك في الفترة', count: s.count, amountHalalas: s.approved, link: null, parts: [{ labelAr: 'المدفوع منه', count: null, amountHalalas: s.paid, link: null }, { labelAr: 'المتبقي', count: null, amountHalalas: s.approved - s.paid, link: null }], compare: previous ? compareKpi(current.approved, previous.approved, { unit: 'halalas' }) : null },
   ];
 }
 
@@ -163,13 +219,16 @@ export async function financeDashboard(req: AuthedRequest, q: FinDashboardQuery)
   if (from > to) throw badRequest('بداية الفترة بعد نهايتها', [{ path: 'from', message: 'بعد النهاية' }]);
   await syncCases();
   const depts = await departmentNames();
+  // The previous period [DECISIONS §45 Q1]: 1–19 December against 1–19 November; a free range against the days before it.
+  const cmp = previousWindow(from, to);
   if (r.reader) {
     return {
       side: 'finance' as const,
       from,
       to,
+      ...freshness(cmp),
       department: q.department ?? '',
-      cards: await readerCards(req, r, { from, to, department: q.department }),
+      cards: await readerCards(req, r, { from, to, department: q.department }, cmp),
       departments: [...depts].map(([, d]) => ({ code: d.code, nameAr: d.nameAr })),
       finance: r.finance,
       executive: r.executive,
@@ -179,8 +238,9 @@ export async function financeDashboard(req: AuthedRequest, q: FinDashboardQuery)
     side: 'department' as const,
     from,
     to,
+    ...freshness(cmp),
     department: '',
-    cards: await departmentCards(req, r, { from, to }),
+    cards: await departmentCards(req, r, { from, to }, cmp),
     departments: r.raise.map((id) => ({ code: depts.get(id)?.code ?? '', nameAr: depts.get(id)?.nameAr ?? '' })),
     finance: false,
     executive: false,

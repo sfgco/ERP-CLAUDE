@@ -48,6 +48,7 @@ import { ingest } from './conversations.service';
 import { sandboxAvailable } from './channels';
 import { notFound } from '../../core/http/errors';
 import { z } from 'zod';
+import { noStore } from '../../core/http/cache';
 
 /**
  * Customer Service API [CS §6], mounted at `/api/v1/cs`. `authorize` checks that the caller holds the resource × action
@@ -124,7 +125,7 @@ r.get('/reactivation/:id', ...authed, json((req) => inactivity.getReactivation(r
 r.post('/reactivation/:id/answer', ...authed, validate(answerCsReactivationSchema), json((req) => inactivity.answerReactivation(req, req.params.id, req.body)));
 
 // ---- C4: dashboard, KPIs and targets [CS §6.10, §6.11] ------------------------------------------------------------
-r.get('/dashboard', ...guard('cs.dashboard', 'view'), validate(csDashboardQuerySchema, 'query'), json((req) => kpi.dashboard(req, (req.query as { period?: string }).period)));
+r.get('/dashboard', ...guard('cs.dashboard', 'view'), noStore, validate(csDashboardQuerySchema, 'query'), json((req) => kpi.dashboard(req, (req.query as { period?: string }).period)));
 r.get('/kpi', ...guard('cs.kpi', 'view'), validate(csDashboardQuerySchema, 'query'), json((req) => kpi.kpiCards(req, (req.query as { period?: string }).period)));
 r.get('/targets', ...guard('cs.kpi', 'view'), validate(z.object({ kpiCode: z.string().max(60).optional() }).strict(), 'query'), json((req) => kpi.listTargets(req, (req.query as { kpiCode?: string }).kpiCode)));
 r.post('/targets', ...guard('cs.kpi', 'edit'), validate(setCsTargetSchema), json((req) => kpi.setTarget(req, req.body), 201));
