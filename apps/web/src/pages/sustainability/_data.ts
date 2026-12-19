@@ -18,6 +18,11 @@ export interface SusMeta {
   finance: boolean;
   materials: Material[];
   sectors: string[];
+  /** Old sector values still on entities [DECISIONS §43 Q3], each with its count; shown as «قيمة سابقة». */
+  legacySectors: { value: string; count: number }[];
+  needsSector: number;
+  /** The one-to-one moves open now (old value → its new name on the list). */
+  sectorMoves: { from: string; to: string; count: number }[];
   regions: string[];
   can: Record<'viewInitiatives' | 'viewDestruction' | 'createInitiative' | 'createDestruction' | 'viewEntities' | 'createEntity' | 'deleteEntity' | 'editLists', boolean> & Record<string, boolean>;
 }
@@ -38,6 +43,8 @@ export interface EntityCard {
   phone: string | null;
   email: string | null;
   sector: string;
+  /** The sector is no longer on the list: «قيمة سابقة» until a sector from the list is picked. */
+  sectorLegacy: boolean;
   region: string;
   city: string;
   contacts: Contact[];
