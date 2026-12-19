@@ -75,7 +75,8 @@ export function VolunteeringPage() {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
   const [sp, setSp] = useSearchParams();
-  const [creating, setCreating] = useState(false);
+  // «تسجيل جديد» (SR2, DECISIONS §43 Q6): `?new=1` opens the form.
+  const [creating, setCreating] = useState(() => sp.get('new') === '1');
   const f = { state: sp.get('state') ?? '', year: sp.get('year') ?? riyadhToday().slice(0, 4), q: sp.get('q') ?? '' };
   const set = (k: string, v: string) => {
     const next = new URLSearchParams(sp);

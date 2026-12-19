@@ -1,11 +1,13 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Award, BarChart3, Building2, HandHeart, Handshake, Leaf, ScrollText, Trash2 } from 'lucide-react';
 import { get } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
-import { Badge, Card, EmptyState, PageHeader, QueryError, Spinner } from '@/shared/ui';
+import { Badge, Button, Card, EmptyState, PageHeader, QueryError, Spinner } from '@/shared/ui';
 import { Stat } from './_ui';
+import { NewRecordDialog, RecordTypesGuide, useNewRecordTypes } from './NewRecord';
 
 interface Home {
   titleAr: string;
@@ -23,10 +25,17 @@ export function SustainabilityHomePage() {
   const { t } = useTranslation();
   const { formatDateTime } = usePrefs();
   const q = useQuery({ queryKey: ['sus', 'home'], queryFn: () => get<Home>('/sustainability/home') });
+  // «تسجيل جديد» asks the type (SR2, DECISIONS §43 Q6 (c)); the existing buttons on each page stay.
+  const [adding, setAdding] = useState(false);
+  const canAdd = useNewRecordTypes().length > 0;
   const d = q.data;
   return (
     <>
-      <PageHeader title={t('sus.home.title')} subtitle={t('sus.home.subtitle')} />
+      <PageHeader
+        title={t('sus.home.title')}
+        subtitle={t('sus.home.subtitle')}
+        actions={canAdd && <Button onClick={() => setAdding(true)}>{t('sus.newRecord.button')}</Button>}
+      />
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !d ? (
@@ -83,6 +92,10 @@ export function SustainabilityHomePage() {
                 </ul>
               )}
             </Card>
+            <Card title={t('sus.newRecord.guideTitle')} className="lg:col-span-2">
+              <p className="mb-2 text-xs text-slate-500">{t('sus.newRecord.guideHint')}</p>
+              <RecordTypesGuide />
+            </Card>
             <Card title={t('sus.home.more')}>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <Link to="/sustainability/destruction" className="flex items-center gap-2 rounded-lg border border-slate-200 p-3 text-sm font-medium hover:border-brand-300">
@@ -98,6 +111,7 @@ export function SustainabilityHomePage() {
           </div>
         </div>
       )}
+      {adding && <NewRecordDialog onClose={() => setAdding(false)} />}
     </>
   );
 }

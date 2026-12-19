@@ -256,6 +256,10 @@ export async function sustainabilityMeta(req: AuthedRequest) {
       createDestruction: !!(await perm(req, 'sustainability.destruction', 'create')),
       viewEntities: !!entities,
       createEntity: !!(await perm(req, 'sustainability.entities', 'create')),
+      // «تسجيل جديد» (SR2, DECISIONS §43 Q6) offers only the types the caller may create.
+      createPartnership: !!(await perm(req, 'sustainability.partnerships', 'create')),
+      createGrant: !!(await perm(req, 'sustainability.grants', 'create')),
+      createVolunteering: !!(await perm(req, 'sustainability.volunteering', 'create')),
       deleteEntity: !!(await perm(req, 'sustainability.entities', 'delete')),
       editLists: await wide(req, 'sustainability.lists', 'edit'),
       viewWeights: !!(await perm(req, 'sustainability.receipts', 'view')) || rel.includes('ops_staff'),
