@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { sellerProfileSchema, type SellerProfile } from './schemas/financeRevenue';
 import { DEFAULT_HR_REQUEST_ROUTES, hrRequestRoutesSchema } from './schemas/hrRequests';
 import { DEFAULT_TICKET_DEPARTMENT_FIELDS, ticketDepartmentFieldsSchema } from './schemas/tickets';
+import { DEFAULT_CALENDAR_SHARED_RULES, calendarSharedRulesSchema, type CalendarSharedRule } from './schemas/calendar';
 import { DEFAULT_REPORT_TYPES, reportTypesSchema } from './schemas/hrReports';
 import { DEFAULT_ORGANIZATION_TYPES } from './schemas/crm';
 import { DEFAULT_PRC_REQUEST_TYPES, DEFAULT_PRC_UNITS, prcDepartmentRequestTypesSchema, prcRequestTypesSchema, prcStageTargetsSchema, type PrcDepartmentRequestTypes, type PrcStageTargets } from './schemas/procurement';
@@ -353,6 +354,17 @@ export const SETTING_DEFINITIONS = {
     group: 'general',
     schema: z.boolean(),
     default: false,
+    provisional: true,
+  }),
+  'calendar.sharedRules': def<CalendarSharedRule[]>({
+    key: 'calendar.sharedRules',
+    labelAr: 'قواعد التقويم المشترك بحسب الطلب المرتبط',
+    // EP7 [EP §13; MKT §9; DECISIONS §40 Q23, Q24]: the three rules of the owner's note; their conditions and lists are his.
+    descriptionAr:
+      'لكل قاعدة: نوع السجل المرتبط وشرطه والأقسام التي يظهر لها الموعد، ويُضاف قسم المنظّم دائمًا؛ ولا يرى الموعد من الأقسام المضافة إلا من يحق له الاطلاع على السجل المرتبط. مؤقت حتى اعتماد المالك',
+    group: 'general',
+    schema: calendarSharedRulesSchema,
+    default: DEFAULT_CALENDAR_SHARED_RULES,
     provisional: true,
   }),
   'news.staffAuthoringDepartments': def({

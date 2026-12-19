@@ -7,6 +7,7 @@ import { effectivePermission } from '../rbac/service';
 import { departmentManagerUserIds } from '../tasks/jobs';
 import { Department } from '../org/model';
 import { CalendarEvent } from './model';
+import { mayReadSharedLink, sharedRuleDepartmentCodes } from './sharedRules';
 
 /**
  * Shared calendar of Marketing, Sales and «التنمية» [MKT §9; DECISIONS §25 Q14]. It lives in the one events store: a
@@ -20,13 +21,93 @@ export const PREP_KEYS = ['prepRequirements', 'prepStartAt', 'prepStatus'] as co
 
 type UserLike = { _id: unknown; departmentId?: unknown };
 
-/** Events the caller may see: own, invited, the department calendars in scope, and shared events of the caller's department. */
+/**
+ * Events the caller acts on as before EP7: own, invited, the department calendars in scope, and shared events of the
+ * caller's department. Department meetings and rule-shared events add readers on top of this (below).
+ */
 export function eventVisibilityFilter(user: UserLike, authz: Pick<Authz, 'scope' | 'departmentIds'>) {
   if (authz.scope === 'all') return {};
   const or: Record<string, unknown>[] = [{ ownerId: user._id }, { participantIds: user._id }];
   if (authz.scope === 'department') or.push({ departmentIds: { $in: authz.departmentIds } });
   if (user.departmentId) or.push({ shared: true, departmentIds: user.departmentId });
   return { $or: or };
+}
+
+/** The same rule as `eventVisibilityFilter`, on an event in hand. */
+function actsOn(
+  ev: { ownerId: unknown; participantIds?: unknown[]; departmentIds?: unknown[]; shared?: boolean | null },
+  user: UserLike,
+  authz: Pick<Authz, 'scope' | 'departmentIds'>,
+): boolean {
+  if (authz.scope === 'all') return true;
+  const me = String(user._id);
+  if (String(ev.ownerId) === me || (ev.participantIds ?? []).some((p) => String(p) === me)) return true;
+  const depts = (ev.departmentIds ?? []).map(String);
+  if (authz.scope === 'department' && depts.some((d) => authz.departmentIds.includes(d))) return true;
+  return !!user.departmentId && !!ev.shared && depts.includes(String(user.departmentId));
+}
+
+/**
+ * How the caller sees an event [EP §13; DECISIONS §40 Q22 (b), Q23]: `edit` — as before EP7 (the organizer, the
+ * participants, the department calendars in scope, MKT §9's shared events); `department` — a member of the department of
+ * a «اجتماع داخلي للقسم», who reads it; `rule` — a member of a department the shared-calendar rules added, who reads it
+ * while the linked record's module says he may read that record. `null` — he does not see it.
+ */
+export type EventAccess = 'edit' | 'department' | 'rule';
+export async function eventAccess(
+  req: AuthedRequest,
+  authz: Pick<Authz, 'scope' | 'departmentIds'>,
+  ev: {
+    ownerId: unknown;
+    participantIds?: unknown[];
+    departmentIds?: unknown[];
+    shared?: boolean | null;
+    departmentMeeting?: boolean | null;
+    ruleDepartmentIds?: unknown[];
+    link?: { type?: string | null; id?: string | null } | null;
+  },
+  linkCache?: Map<string, boolean>,
+): Promise<EventAccess | null> {
+  const user = req.auth.user as UserLike;
+  if (actsOn(ev, user, authz)) return 'edit';
+  const mine = user.departmentId ? String(user.departmentId) : '';
+  if (!mine) return null;
+  if (ev.departmentMeeting && (ev.departmentIds ?? []).some((d) => String(d) === mine)) return 'department';
+  if (!(ev.ruleDepartmentIds ?? []).some((d) => String(d) === mine) || !ev.link?.type || !ev.link.id) return null;
+  const key = `${ev.link.type}:${ev.link.id}`;
+  let ok = linkCache?.get(key);
+  if (ok === undefined) {
+    ok = await mayReadSharedLink(req, ev.link);
+    linkCache?.set(key, ok);
+  }
+  return ok ? 'rule' : null;
+}
+
+/** The read filter of the events store: what `eventAccess` may let through (it decides each row). */
+export function eventReadFilter(user: UserLike, authz: Pick<Authz, 'scope' | 'departmentIds'>) {
+  if (authz.scope === 'all') return {};
+  const base = eventVisibilityFilter(user, authz) as { $or: Record<string, unknown>[] };
+  if (!user.departmentId) return base;
+  return {
+    $or: [
+      ...base.$or,
+      { departmentMeeting: true, departmentIds: user.departmentId },
+      { ruleDepartmentIds: user.departmentId },
+    ],
+  };
+}
+
+/** One event for the caller, with how he sees it; null when he does not see it (the caller answers 404). */
+export async function findEventFor(
+  req: AuthedRequest,
+  authz: Pick<Authz, 'scope' | 'departmentIds'>,
+  id: string,
+) {
+  if (!/^[0-9a-f]{24}$/i.test(id)) return null;
+  const ev = await CalendarEvent.findOne({ _id: id, deletedAt: null, ...eventReadFilter(req.auth.user, authz) });
+  if (!ev) return null;
+  const access = await eventAccess(req, authz, ev);
+  return access ? { ev, access } : null;
 }
 
 /** Record access for files and task links that hang on an event (`calendar_event`). */
@@ -40,7 +121,15 @@ export async function canAccessEvent(req: AuthedRequest, id: string): Promise<bo
     String(req.auth.user._id),
   );
   if (!eff) return false;
-  return !!(await CalendarEvent.exists({ _id: id, deletedAt: null, ...eventVisibilityFilter(req.auth.user, eff) }));
+  return !!(await findEventFor(req, eff, id));
+}
+
+/** The active members of a department: the audience of its «اجتماع داخلي للقسم» [DECISIONS §40 Q22 (b)]. */
+export async function departmentMemberIds(departmentId: unknown): Promise<string[]> {
+  if (!departmentId) return [];
+  const { User } = await import('../auth/model');
+  const rows = await User.find({ departmentId, status: 'active', deletedAt: null }).select('_id').lean();
+  return rows.map((u) => String(u._id));
 }
 
 export async function sharingDepartments(): Promise<{ _id: string; code: string; nameAr: string }[]> {
@@ -49,12 +138,35 @@ export async function sharingDepartments(): Promise<{ _id: string; code: string;
   return rows.map((d) => ({ _id: String(d._id), code: d.code, nameAr: d.nameAr }));
 }
 
+/**
+ * «التقويم المشترك» [MKT §9; DECISIONS §40 Q24]: `member` — the caller's department shares MKT §9's calendar (he adds
+ * occasions); `reader` — the menu entry: a member, a member of a department a rule of `calendar.sharedRules` names, or
+ * the organizer or a participant of a shared event.
+ */
 export async function sharedCalendarMeta(req: AuthedRequest) {
   const departments = await sharingDepartments();
   const mine = req.auth.user.departmentId ? String(req.auth.user.departmentId) : '';
+  const member = departments.some((d) => d._id === mine);
+  const ruleCodes = await sharedRuleDepartmentCodes();
+  const ruleDepartments = (await Department.find({ code: { $in: ruleCodes }, deletedAt: null }).select('code nameAr').lean()).map(
+    (d) => ({ _id: String(d._id), code: d.code, nameAr: d.nameAr }),
+  );
+  const me = req.auth.user._id;
+  const reader =
+    member ||
+    ruleDepartments.some((d) => d._id === mine) ||
+    !!(await CalendarEvent.exists({
+      deletedAt: null,
+      $and: [
+        { $or: [{ ownerId: me }, { participantIds: me }] },
+        { $or: [{ shared: true }, { 'ruleDepartmentIds.0': { $exists: true } }] },
+      ],
+    }));
   return {
     departments,
-    member: departments.some((d) => d._id === mine),
+    member,
+    reader,
+    ruleDepartments,
     myDepartmentId: mine || null,
     eventKinds: await getSetting('marketing.eventKinds'),
     prepStatuses: await getSetting('marketing.prepStatuses'),
