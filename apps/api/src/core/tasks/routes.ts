@@ -41,6 +41,12 @@ tasksRouter.get(
     if (q.priority) filter.priority = q.priority;
     if (q.unassigned) filter.assigneeId = null;
     if (q.mine) filter.assigneeId = userId;
+    if (q.assigneeIds || q.exceptAssigneeIds) {
+      // A group of people [DECISIONS §42 Q1, Q2]: beside the scope, never with another assignee filter.
+      if (q.assigneeId || q.mine || q.unassigned || q.view || (q.assigneeIds && q.exceptAssigneeIds))
+        throw badRequest('اختر مجموعة واحدة من الموظفين أو موظفاً واحداً');
+      filter.assigneeId = q.assigneeIds ? { $in: q.assigneeIds } : { $nin: [...q.exceptAssigneeIds!, null] };
+    }
     if (q.dueFrom || q.dueTo)
       filter.dueAt = { ...(q.dueFrom ? { $gte: q.dueFrom } : {}), ...(q.dueTo ? { $lte: q.dueTo } : {}) };
     if (q.overdue) {

@@ -442,6 +442,44 @@ export async function workload(req: AuthedRequest, departmentId?: string, now = 
   return summarizeWorkload(tasks, now);
 }
 
+/**
+ * Open and late counts of the tasks matching `cond`, inside the caller's own scope on `tasks:view` — the same rule the
+ * list `GET /tasks?open=true` and `?overdue=true` applies, so a card that shows these counts opens a list of the same
+ * length [DECISIONS §42 Q3: the Sales home reads its two task counts from the one store]. `cond` holds no `$or`: the
+ * scope's own `$or` stays. `null` when the caller may not read tasks at all.
+ */
+export async function taskCountsFor(
+  req: AuthedRequest,
+  cond: FilterQuery<TaskDoc>,
+  now = new Date(),
+): Promise<{ open: number; late: number } | null> {
+  const user = req.auth.user;
+  const eff = await effectivePermission(
+    user.roles as RoleAssignment[],
+    user.departmentId ? String(user.departmentId) : undefined,
+    'tasks',
+    'view',
+    String(user._id),
+  );
+  if (!eff) return null;
+  const scope = await scopeFilter(
+    { resource: 'tasks', action: 'view', ...eff },
+    String(user._id),
+    TASK_SCOPE_FIELDS,
+  );
+  const open = {
+    deletedAt: null,
+    ...scope,
+    ...cond,
+    status: { $in: [...OPEN_TASK_STATUSES] },
+  } as FilterQuery<TaskDoc>;
+  const [openCount, late] = await Promise.all([
+    Task.countDocuments(open),
+    Task.countDocuments({ ...open, dueAt: { $lt: now } } as FilterQuery<TaskDoc>),
+  ]);
+  return { open: openCount, late };
+}
+
 /** Open / late per assignee; null assignee = the department queue. Late = status late or due date passed. */
 export function summarizeWorkload(
   tasks: { assigneeId?: unknown; status: string; dueAt?: Date | null }[],

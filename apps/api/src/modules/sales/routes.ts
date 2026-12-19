@@ -7,9 +7,13 @@ import {
   listOpportunitiesQuerySchema,
   opportunityStageSchema,
   reassignOpportunitiesSchema,
+  SALES_OWNER_GROUPS,
+  salesHomeQuerySchema,
   updateOpportunitySchema,
   type CreateOpportunityInput,
   type OpportunityStageInput,
+  type SalesHomeQuery,
+  type SalesOwnerGroup,
 } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
@@ -22,13 +26,17 @@ import { directSale } from './quotes.service';
 
 export const salesRouter = Router();
 
-/** Landing counters [SAL §18 «الواجهة الرئيسية لقسم المبيعات»]. */
+/**
+ * Landing counters [SAL §18 «الواجهة الرئيسية لقسم المبيعات»], with whose data for a manager [DECISIONS §42 Q1, Q2]:
+ * `?scope=all|manager|team|user&userId=` — refused to a representative, whose home is his own.
+ */
 salesRouter.get(
   '/home',
   requireAuth(),
   authorize('sales.opportunities', 'view'),
+  validate(salesHomeQuerySchema, 'query'),
   asyncHandler(async (req: AuthedRequest, res) => {
-    res.json(await svc.salesHome(req));
+    res.json(await svc.salesHome(req, req.query as unknown as SalesHomeQuery));
   }),
 );
 
@@ -58,7 +66,10 @@ salesRouter.get(
   authorize('sales.opportunities', 'view'),
   asyncHandler(async (req: AuthedRequest, res) => {
     const owner = typeof req.query.ownerUserId === 'string' ? req.query.ownerUserId : undefined;
-    res.json({ stages: await svc.pipelineSummary(req, owner) });
+    const group = (SALES_OWNER_GROUPS as readonly string[]).includes(String(req.query.ownerGroup))
+      ? (req.query.ownerGroup as SalesOwnerGroup)
+      : undefined;
+    res.json({ stages: await svc.pipelineSummary(req, owner, group) });
   }),
 );
 salesRouter.post(

@@ -100,11 +100,35 @@ export const reassignOpportunitiesSchema = z.object({
   reason: z.string().trim().min(2).max(500),
 });
 
+/**
+ * The Sales home's filter «لمن البيانات» [SAL §13; DECISIONS §42 Q1, Q2 — provisional]: «الكل (المدير والفريق)» is the
+ * caller's whole scope, «مدير القسم» the records held by a manager of the Sales department, «أعضاء الفريق فقط» the records
+ * held by anyone else, «موظف واحد» one employee's. Only a caller whose scope reaches the department may ask for it; a
+ * representative's home is always his own.
+ */
+export const SALES_HOME_SCOPES = ['all', 'manager', 'team', 'user'] as const;
+export type SalesHomeScope = (typeof SALES_HOME_SCOPES)[number];
+/** The two groups of people a list can be narrowed to from the Sales home: «مدير القسم» and «أعضاء الفريق فقط». */
+export const SALES_OWNER_GROUPS = ['manager', 'team'] as const;
+export type SalesOwnerGroup = (typeof SALES_OWNER_GROUPS)[number];
+export const salesHomeQuerySchema = z
+  .object({
+    scope: z.enum(SALES_HOME_SCOPES).optional(),
+    userId: objectIdSchema.optional(),
+  })
+  .refine((v) => (v.scope === 'user') === !!v.userId, {
+    message: 'اختر الموظف مع «موظف واحد» فقط',
+    path: ['userId'],
+  });
+export type SalesHomeQuery = z.infer<typeof salesHomeQuerySchema>;
+
 export const listOpportunitiesQuerySchema = paginationSchema.extend({
   stage: z.enum(OPPORTUNITY_STAGES).optional(),
   open: z.coerce.boolean().optional(),
   customerId: objectIdSchema.optional(),
   ownerUserId: objectIdSchema.optional(),
+  /** «مدير القسم» / «أعضاء الفريق فقط» from the Sales home [DECISIONS §42 Q1, Q2]: beside the scope, never in its place. */
+  ownerGroup: z.enum(SALES_OWNER_GROUPS).optional(),
   serviceType: z.enum(SALES_SERVICE_TYPES).optional(),
   tag: z.string().trim().max(60).optional(),
   followUpDue: z.coerce.boolean().optional(),
