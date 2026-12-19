@@ -93,6 +93,8 @@ finRequestSchema.index({ departmentId: 1, state: 1, createdAt: -1 });
 finRequestSchema.index({ departmentId: 1, invoiceDate: 1 });
 finRequestSchema.index({ 'purchaseRef.orderId': 1 }, { sparse: true });
 export type FinRequestDoc = InferSchemaType<typeof finRequestSchema>;
+// «الطلبات الواقفة» reads by state and the time it entered it [INSIGHTS_PLAN §3.5].
+finRequestSchema.index({ state: 1, stateEnteredAt: 1 });
 export const FinRequest = model('FinRequest', finRequestSchema);
 
 /** «مع الاحتفاظ بسجل التعديلات» [FIN §5] — append-only; the state changes themselves are the core stage log. */

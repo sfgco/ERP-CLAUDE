@@ -83,6 +83,8 @@ const initiativeSchema = new Schema(
 );
 initiativeSchema.index({ holder: 1, state: 1 });
 export type SusInitiativeDoc = InferSchemaType<typeof initiativeSchema>;
+// «الطلبات الواقفة» reads by state and the time it entered it [INSIGHTS_PLAN §3.5].
+initiativeSchema.index({ state: 1, stateEnteredAt: 1 });
 export const SusInitiative = model('SusInitiative', initiativeSchema);
 
 /** طلب إتلاف المواد مجاناً [SUS §9] — no serial-number field (Q12). */
@@ -97,6 +99,8 @@ const destructionSchema = new Schema(
 );
 destructionSchema.index({ holder: 1, state: 1 });
 export type SusDestructionDoc = InferSchemaType<typeof destructionSchema>;
+// «الطلبات الواقفة» reads by state and the time it entered it [INSIGHTS_PLAN §3.5].
+destructionSchema.index({ state: 1, stateEnteredAt: 1 });
 export const SusDestruction = model('SusDestruction', destructionSchema);
 
 // The weights store (`SusReceipt`, `WGT-…`) is Operations' since O2: `modules/ops/weights/model.ts`.

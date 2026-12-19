@@ -51,6 +51,8 @@ const ticketSchema = new Schema(
 );
 ticketSchema.index({ departmentId: 1, state: 1, assigneeId: 1 });
 ticketSchema.index({ requesterUserId: 1, createdAt: -1 });
+// «الطلبات الواقفة» reads by state and the time it entered it [INSIGHTS_PLAN §3.5].
+ticketSchema.index({ state: 1, stateEnteredAt: 1 });
 export const Ticket = model('Ticket', ticketSchema);
 export type TicketDoc = InstanceType<typeof Ticket>;
 
