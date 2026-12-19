@@ -3,6 +3,7 @@ import {
   createWriteStream,
   existsSync,
   mkdirSync,
+  readFileSync,
   statSync,
   unlinkSync,
   writeFileSync,
@@ -35,6 +36,11 @@ export interface StorageAdapter {
   delete(key: string): Promise<void>;
   /** Server-side write (generated documents such as certificates). */
   putObject(key: string, body: Buffer, mimeType: string): Promise<void>;
+  /**
+   * Server-side read of a small stored file, for an image a server-rendered document carries inline — the seller's
+   * logo of Finance's «البيانات الرسمية للجمعية» [DECISIONS §39, §42 Q14]. Never used to stream a download.
+   */
+  getObject(key: string): Promise<Buffer>;
 }
 
 const TTL_MS = 15 * 60_000;
@@ -91,6 +97,9 @@ export class LocalStorageAdapter implements StorageAdapter {
     const p = this.pathFor(key);
     mkdirSync(dirname(p), { recursive: true });
     writeFileSync(p, body);
+  }
+  async getObject(key: string): Promise<Buffer> {
+    return readFileSync(this.pathFor(key));
   }
 }
 
@@ -151,6 +160,12 @@ export class S3StorageAdapter implements StorageAdapter {
     await (
       await this.s3()
     ).send(new PutObjectCommand({ Bucket: env().S3_BUCKET, Key: key, Body: body, ContentType: mimeType }));
+  }
+  async getObject(key: string): Promise<Buffer> {
+    const { GetObjectCommand } = await import('@aws-sdk/client-s3');
+    const out = await (await this.s3()).send(new GetObjectCommand({ Bucket: env().S3_BUCKET, Key: key }));
+    if (!out.Body) throw new Error('empty object');
+    return Buffer.from(await out.Body.transformToByteArray());
   }
 }
 

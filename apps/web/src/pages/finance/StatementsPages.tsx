@@ -459,7 +459,16 @@ export function FinDelegatesPage() {
   const free = (list.data?.candidates ?? []).filter((c) => !taken.has(`${c.departmentId}:${c.userId}`));
   return (
     <>
-      <PageHeader title={t('fin.delegates.title')} subtitle={t('fin.delegates.subtitle')} />
+      <PageHeader
+        title={t('fin.delegates.title')}
+        subtitle={t('fin.delegates.subtitle')}
+        actions={
+          // R6 (DECISIONS §42 Q26): the page is reached from «الطلبات المالية», and leads back to it.
+          <Link to="/financial-requests">
+            <Button variant="secondary">{t('fin.delegates.backToRequests')}</Button>
+          </Link>
+        }
+      />
       <div className="space-y-4">
         {error && <Alert kind="error">{error}</Alert>}
         {m.canSend && (

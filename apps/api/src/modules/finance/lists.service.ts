@@ -17,6 +17,7 @@ import { Department } from '../../core/org/model';
 import { withTransaction } from '../../db';
 import { OID, departmentNames, executiveUserIds, finReach, financeUserIds, userNames, type FinReach } from './access';
 import { FinCostCentre, FinDelegate } from './requests.model';
+import { claimSellerLogo, sellerLogoPreview } from './seller';
 
 /**
  * Finance lists and settings [FIN §3, §6, §12; DECISIONS §29 Q3, Q5, Q7]. The lists belong to the Finance manager; the
@@ -60,7 +61,9 @@ export async function listFinSettings(req: AuthedRequest) {
       ALL_KEYS.map(async (key) => {
         const d = SETTING_DEFINITIONS[key as SettingKey];
         const meta = await getSettingMeta(key as SettingKey);
-        return { key, labelAr: d.labelAr, descriptionAr: d.descriptionAr ?? '', value: meta.value, provisional: !!meta.provisional, canEdit: mayEdit(r, key), owner: EXECUTIVE_KEYS.includes(key) ? 'executive' : 'finance_manager' };
+        // R6 [DECISIONS §42 Q14]: the seller profile carries its uploaded logo's file name and image for the page.
+        const logo = key === 'finance.sellerProfile' ? { logo: await sellerLogoPreview() } : {};
+        return { key, labelAr: d.labelAr, descriptionAr: d.descriptionAr ?? '', value: meta.value, provisional: !!meta.provisional, canEdit: mayEdit(r, key), owner: EXECUTIVE_KEYS.includes(key) ? 'executive' : 'finance_manager', ...logo };
       }),
     ),
   };
@@ -77,6 +80,11 @@ export async function setFinSetting(req: AuthedRequest, key: string, value: unkn
     const after = new Set((parsed.data as { code: string }[]).map((x) => x.code));
     const dropped = before.filter((x) => !after.has(x.code)).map((x) => x.code);
     if (dropped.length) throw badRequest('لا يُحذف عنصر من القائمة؛ عطّله بدلاً من حذفه', [{ path: 'value', message: dropped.join('، ') }]);
+  }
+  // R6 [DECISIONS §39, §42 Q14]: a new logo is an image the Finance manager uploaded, claimed by the profile.
+  if (key === 'finance.sellerProfile') {
+    const before = (await getSetting('finance.sellerProfile')) as { logoAttachmentId?: string };
+    await claimSellerLogo(req, before?.logoAttachmentId, (parsed.data as { logoAttachmentId?: string }).logoAttachmentId);
   }
   await setSetting(key as SettingKey, parsed.data as never, actorFrom(req));
   // «every edit is a new version, audited and announced» (Q3): the audit row holds before and after.

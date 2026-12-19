@@ -13,6 +13,11 @@ import type { FinReach } from './access';
 
 /** The Finance custodies an employee holds — read by HR for the employee's own «العهدة» (DECISIONS §40 Q14). */
 export { custodiesHeldBy } from './custody.service';
+/**
+ * «البيانات الرسمية للجمعية» for a document another module prints — Sales' quotation (SAL §7.3; DECISIONS §42 Q14, R6):
+ * the name, tax number, national address, mobile and logo, read live; the reader keeps no copy.
+ */
+export { sellerForDocuments, SELLER_DOCUMENT_FIELDS, type SellerDocumentField, type SellerForDocuments } from './seller';
 
 /**
  * Finance's read functions for other modules [FIN §2, §9; CLAUDE.md «Architecture» and golden rule 5: financial figures

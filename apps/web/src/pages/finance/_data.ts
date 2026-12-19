@@ -293,6 +293,8 @@ export interface FinSettingRow {
   provisional: boolean;
   canEdit: boolean;
   owner: 'executive' | 'finance_manager';
+  /** R6 (DECISIONS §42 Q14): «البيانات الرسمية للجمعية» only — the uploaded logo, shown beside the profile. */
+  logo?: { attachmentId: string; fileName: string; dataUri: string } | null;
 }
 
 export const useFinMeta = () => useQuery({ queryKey: ['finance', 'meta'], queryFn: () => get<FinMeta>('/finance/meta'), staleTime: 60_000 });

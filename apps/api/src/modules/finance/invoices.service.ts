@@ -9,7 +9,9 @@ import { notify } from '../../core/notifications/service';
 import { publish } from '../../core/outbox/service';
 import { getSetting } from '../../core/settings/service';
 import { claimAttachments } from '../../core/files/service';
+import { EmailMessage } from '../../core/email/model';
 import { financeUserIds } from './access';
+import { sellerLogo } from './seller';
 import { escapeHtml, htmlDocument } from '../../core/templates/render';
 import { Party } from '../../core/parties/model';
 import { withTransaction } from '../../db';
@@ -50,6 +52,22 @@ export async function canAccessInvoice(req: AuthedRequest, id: string): Promise<
   const eff = await permissionOn(req, 'finance.invoices', 'view');
   // A draft is Finance's working paper: only the Finance roles see it (F5, Q2).
   return !!eff && !!(await Invoice.exists({ _id: id, deletedAt: null, ...(isFinance(req) ? {} : ISSUED), ...scopeFilter(req, eff) }));
+}
+
+/**
+ * Who sends an issued invoice to the customer besides Finance [SAL §7.3 «مشاركة الفاتورة من البريد الإلكتروني الخاص
+ * بالموظف إلى بريد العميل مباشرة»; DECISIONS §42 Q18 — R6]: the customer's Sales owner on the invoice — the one whose own
+ * reach reads it — and the Sales manager of its department. An invoice only: a credit or debit note is sent by Finance.
+ * The caller must already read the invoice; the program's PDF is required by the send itself.
+ */
+export async function salesMaySendInvoice(
+  req: AuthedRequest,
+  inv: { docType?: string | null; salesOwnerUserId?: unknown; salesDepartmentId?: unknown },
+): Promise<boolean> {
+  if ((inv.docType ?? 'invoice') !== 'invoice') return false;
+  const me = String(req.auth.user._id);
+  if (inv.salesOwnerUserId && String(inv.salesOwnerUserId) === me) return true;
+  return !!inv.salesDepartmentId && (await salesManagerUserIds(String(inv.salesDepartmentId))).includes(me);
 }
 
 /** «البيانات الرسمية للجمعية» as the Finance manager entered them — frozen on each invoice when it is recorded (Q10). */
@@ -746,6 +764,12 @@ export async function getInvoice(req: AuthedRequest, id: string) {
   const docType = inv.docType ?? 'invoice';
   const approvalNeeded = inv.source === 'other' || docType !== 'invoice';
   const names = await userNames([inv.preparedByUserId, inv.issuedByUserId, inv.salesOwnerUserId]);
+  // R6 [DECISIONS §42 Q18, Q20]: each send shows its e-mail's state; its sender confirms «أُرسلت خارج النظام».
+  const mailIds = (inv.sendLog ?? []).map((x) => x.emailMessageId).filter(Boolean);
+  const mailStates = new Map(
+    (mailIds.length ? await EmailMessage.find({ _id: { $in: mailIds } }).select('state').lean() : []).map((m) => [String(m._id), m.state as string]),
+  );
+  const maySend = status === 'issued' && !!inv.pdfAttachmentId && (finance || (await salesMaySendInvoice(req, inv)));
   // F7: the notes on this invoice, so its file shows every correction.
   const notes = docType === 'invoice' && status === 'issued' ? await Invoice.find({ originalInvoiceId: inv._id, deletedAt: null, status: { $ne: 'discarded' } }).select('number externalNumber docType status totalHalalas noteReason').lean() : [];
   return {
@@ -764,6 +788,10 @@ export async function getInvoice(req: AuthedRequest, id: string) {
       methodAr: PAYMENT_METHOD_AR[p.method as keyof typeof PAYMENT_METHOD_AR],
     })),
     // Sales reads the send log's dates and addresses; the history (who prepared and recorded what) is Finance's.
+    sendLog: (inv.sendLog ?? []).map((x) => {
+      const emailState = x.emailMessageId ? (mailStates.get(String(x.emailMessageId)) ?? null) : null;
+      return { ...x, emailState, canConfirm: emailState === 'draft_unsent' && String(x.byUserId) === me };
+    }),
     history: finance ? inv.history : [],
     notesOnInvoice: notes.filter((n) => finance || n.status === 'issued').map((n) => ({ _id: String(n._id), number: n.number ?? null, externalNumber: n.externalNumber ?? null, docType: n.docType, docTypeAr: INVOICE_DOC_TYPE_AR[n.docType as InvoiceDocType], status: n.status, totalHalalas: n.totalHalalas, reason: n.noteReason ?? '' })),
     // The refund request is Finance's working detail.
@@ -777,7 +805,8 @@ export async function getInvoice(req: AuthedRequest, id: string) {
       issue: finance && status === 'draft' && (!approvalNeeded || inv.otherApproval?.decision === 'approved'),
       // «أخرى» and every note are approved by a Finance manager, never the one who prepared them (FIN §12; Q7).
       decideOther: isManager && status === 'draft' && approvalNeeded && !inv.otherApproval?.decision && String(inv.preparedByUserId) !== me,
-      send: finance && status === 'issued' && !!inv.pdfAttachmentId,
+      // Finance, and since R6 the customer's Sales owner and the Sales manager, with the program's PDF (Q18).
+      send: maySend,
       // F7: an issued invoice is corrected only by a note; a credit note's credit is set against an invoice or refunded.
       note: finance && status === 'issued' && docType === 'invoice',
       applyCredit: finance && status === 'issued' && docType === 'credit_note' && (inv.creditAvailableHalalas ?? 0) > 0,
@@ -799,6 +828,9 @@ export async function invoiceDocument(req: AuthedRequest, id: string): Promise<s
   const inv = await getInvoice(req, id);
   const seller = inv.status === 'issued' && inv.seller?.legalNameAr ? inv.seller : await sellerSnapshot();
   const orgName = seller.legalNameAr || (await getSetting('general.organizationNameAr'));
+  // R6 [DECISIONS §39, §42 Q14]: the profile's uploaded logo, else the committed lockup — inline, as documents allow.
+  const logo = await sellerLogo();
+  const logoImg = `<img src="${logo.dataUri}" alt="${escapeHtml(logo.altAr)}"${logo.width ? ` width="${logo.width}" height="${logo.height}"` : ''} style="height:56px;width:auto">`;
   const sar = (h: number) => `${(h / 100).toLocaleString('ar-SA-u-nu-latn', { minimumFractionDigits: 2 })} ر.س`;
   const d = (x?: Date | null) => (x ? new Intl.DateTimeFormat('ar-SA-u-nu-latn', { timeZone: 'Asia/Riyadh', dateStyle: 'medium' }).format(x) : '—');
   const pct = (bp?: number | null) => `${((bp ?? 0) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`;
@@ -819,7 +851,7 @@ export async function invoiceDocument(req: AuthedRequest, id: string): Promise<s
     .join('');
   const sellerLine = [seller.vatNumber && `الرقم الضريبي ${escapeHtml(seller.vatNumber)}`, seller.crNumber && `السجل ${escapeHtml(seller.crNumber)}`, seller.nationalAddress && escapeHtml(seller.nationalAddress), seller.phone && escapeHtml(seller.phone)].filter(Boolean).join(' · ');
   const body = `<p style="border:2px dashed #b45309;color:#b45309;padding:6px;text-align:center;font-weight:bold">${banner}</p>
-<div style="text-align:center"><h2>${escapeHtml(orgName)}</h2>${seller.legalNameEn ? `<div>${escapeHtml(seller.legalNameEn)}</div>` : ''}${sellerLine ? `<div style="font-size:12px">${sellerLine}</div>` : '<div style="font-size:12px;color:#888">البيانات الرسمية للجمعية لم تُدخل بعد في إعدادات المالية</div>'}<h3>${title}</h3>
+<div style="text-align:center">${logoImg}<h2>${escapeHtml(orgName)}</h2>${seller.legalNameEn ? `<div>${escapeHtml(seller.legalNameEn)}</div>` : ''}${sellerLine ? `<div style="font-size:12px">${sellerLine}</div>` : '<div style="font-size:12px;color:#888">البيانات الرسمية للجمعية لم تُدخل بعد في إعدادات المالية</div>'}<h3>${title}</h3>
 <p>${inv.externalNumber ? `رقم الفاتورة في البرنامج: ${escapeHtml(inv.externalNumber)} · ` : ''}${inv.number ? `مرجع النظام: ${escapeHtml(inv.number)} · ` : ''}تاريخ الإصدار: ${d(inv.issueDateTime)} · تاريخ التوريد: ${d(inv.supplyDate)} · تاريخ الاستحقاق: ${d(inv.dueDate)}</p></div>
 <p>${inv.source === 'contract' && inv.periodFrom && inv.periodTo ? `الفترة: ${d(inv.periodFrom)} – ${d(inv.periodTo)} · ` : ''}${inv.sourceNumber || inv.sourceRef?.number ? `المصدر: ${escapeHtml(inv.sourceAr ?? '')} ${escapeHtml(inv.sourceNumber ?? inv.sourceRef?.number ?? '')} · ` : ''}العميل: <strong>${escapeHtml(inv.customer?.legalNameAr ?? inv.customer?.nameAr ?? '')}</strong>${inv.customer?.vatNumber ? ` · الرقم الضريبي ${escapeHtml(inv.customer.vatNumber)}` : ''}${inv.customer?.nationalAddress ? ` · ${escapeHtml(inv.customer.nationalAddress)}` : ''}</p>
 <table><thead><tr><th>${label('رمز المنتج', 'Product code')}</th><th>${label('الوصف', 'Description')}</th><th>${label('الوحدة', 'Unit')}</th><th>${label('الكمية', 'Quantity')}</th><th>${label('سعر الوحدة', 'Unit price')}</th><th>${label('المبلغ الخاضع للضريبة', 'Taxable amount')}</th><th>${label('نسبة الضريبة', 'VAT rate')}</th><th>${label('مبلغ الضريبة', 'VAT amount')}</th><th>${label('الإجمالي شامل الضريبة', 'Total incl. VAT')}</th></tr></thead><tbody>${rows}</tbody></table>

@@ -51,6 +51,12 @@ export function FinRequestsPage() {
             <Link to="/financial-requests/statements">
               <Button variant="secondary">{t('fin.statements.title')}</Button>
             </Link>
+            {/* R6 (DECISIONS §42 Q26 (a), every department): the delegates page is reached from here; R8 hides its menu entry. */}
+            {m.canSend && (
+              <Link to="/financial-requests/delegates">
+                <Button variant="secondary">{t('fin.delegates.linkFromRequests')}</Button>
+              </Link>
+            )}
             {m.canRaise && (
               <Link to="/financial-requests/new">
                 <Button>{t('fin.requests.new')}</Button>
