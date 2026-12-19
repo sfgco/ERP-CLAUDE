@@ -621,7 +621,7 @@ The API enforces each line; a screen only hides what the API refuses.
 | Slice | Worktree · branch | Delivers | API and data | Shared or other files | Waits for |
 |---|---|---|---|---|---|
 | **SR1 — sectors and the documents' labels** | `erp-1-sustainability` · `sus-sr1` | S1, S2 | `modules/sustainability/service.ts` (old values, the list of entities to decide, the repair of Q3), `pages/sustainability/EntitiesPage.tsx`, `PartnershipsPages.tsx` | The `ar` locale; a repair in the baseline if Q3 is (b) | Q1–Q5 |
-| **SR2 — the entity's page and «تسجيل جديد»** | `erp-1-sustainability` · `sus-sr2` | S3 | Sustainability's reads by entity, the weights read it already uses | The `ar` locale | Q6 |
+| **SR2 — the entity's page and «تسجيل جديد»** | `erp-1-sustainability` · `sus-sr2` (built as `sustainability-sr2`, 2026-12-19 — DECISIONS §43 «Built») | S3 | Sustainability's reads by entity, the weights read it already uses | The `ar` locale | Q6 |
 | **SR3 — the department's menu** | `erp-1-sustainability` · `sus-sr3` | S4 | No API change | The menu config EP1 creates; `apps/web/src/test/departments.test.ts` | Q7, EP1 on `main` |
 | **FIN-s — initiative revenue for a period** | `erp-1-finance` · `finance-sus-revenue-read` | One read Finance exports: initiative revenue for a period, its rows and its total, from Finance's register | `modules/finance/reads.ts` | — | Q9 |
 | **SR4 — the revenue target** | `erp-1-sustainability` · `sus-sr4` | S5 | The measure «إيرادات المبادرات» in Sustainability's measures; the revenue page's period, target, achieved and remaining | `packages/shared/src/schemas/sustainability.ts`; `core/targets/modules.ts` only if the store needs the measure registered | Q8, Q9, FIN-s |
