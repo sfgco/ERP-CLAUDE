@@ -112,3 +112,29 @@ export function useGovRefusal(value: Record<string, unknown>, schema: ZodTypeAny
     },
   };
 }
+
+/**
+ * R13 «مقروء — تم الاطلاع» [DECISIONS §42 Q45, Q46]: who of the department's managers signed that they have seen a task,
+ * a note or a corrective action, and the button for a manager who has not yet. Opening the page signs nothing.
+ */
+export function Acknowledgments({ acks, canAck, onAck, pending }: { acks: { nameAr: string; at: string }[]; canAck: boolean; onAck: () => void; pending?: boolean }) {
+  const { t } = useTranslation();
+  if (!acks.length && !canAck) return null;
+  return (
+    <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
+      {acks.map((a, i) => (
+        <p key={i} className="text-slate-700">
+          {t('gov.ack.by', { name: a.nameAr })} <When at={a.at} />
+        </p>
+      ))}
+      {canAck && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button loading={pending} onClick={onAck}>
+            {t('gov.ack.button')}
+          </Button>
+          <span className="text-xs text-slate-500">{t('gov.ack.hint')}</span>
+        </div>
+      )}
+    </div>
+  );
+}

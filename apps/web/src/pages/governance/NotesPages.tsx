@@ -7,7 +7,7 @@ import { get, post } from '@/lib/api';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { useGovMeta, type GovFile, type Paged } from './_data';
-import { Day, FileList, GovNumber, When, reason, useGovRefusal } from './_ui';
+import { Acknowledgments, Day, FileList, GovNumber, When, reason, useGovRefusal } from './_ui';
 
 /** «الملاحظات الرقابية» and «الإجراءات التصحيحية» [GOV §1.10, §2; DECISIONS §34 Q14, Q15]. */
 interface NoteRow {
@@ -40,6 +40,8 @@ interface NoteAction {
   closedAt: string | null;
   canReply: boolean;
   canClose: boolean;
+  acknowledgments?: { nameAr: string; at: string }[];
+  canAcknowledge?: boolean;
 }
 interface Note extends NoteRow {
   departmentId: string;
@@ -50,7 +52,8 @@ interface Note extends NoteRow {
   closedByName: string | null;
   actions: NoteAction[];
   events: { type: string; typeAr: string; actionSeq: number | null; note: string; byName: string; at: string }[];
-  can: { addAction: boolean; close: boolean; governance: boolean };
+  can: { addAction: boolean; close: boolean; governance: boolean; acknowledge?: boolean };
+  acknowledgments?: { nameAr: string; at: string }[];
 }
 interface Person {
   userId: string;
@@ -322,6 +325,11 @@ function ActionCard({ note, a }: { note: Note; a: NoteAction }) {
   const reply = useMutation({ mutationFn: () => post<Note>(`${base}/reply`, { text, attachmentIds: files.map((f) => f.attachmentId) }), onSuccess: done, onError: fail });
   const close = useMutation({ mutationFn: () => post<Note>(`${base}/close`), onSuccess: done, onError: fail });
   const back = useMutation({ mutationFn: () => post<Note>(`${base}/return`, { reason: why }), onSuccess: done, onError: fail });
+  const ack = useMutation({
+    mutationFn: () => post(`/governance/notes/${note._id}/acknowledge`, { actionSeq: a.seq }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['governance', 'note', note._id] }),
+    onError: fail,
+  });
   return (
     <Card
       title={t('gov.notes.actionNo', { n: a.seq })}
@@ -333,6 +341,7 @@ function ActionCard({ note, a }: { note: Note; a: NoteAction }) {
       }
     >
       {refusal && <Alert kind="error">{refusal}</Alert>}
+      <Acknowledgments acks={a.acknowledgments ?? []} canAck={!!a.canAcknowledge} onAck={() => ack.mutate()} pending={ack.isPending} />
       <dl className="grid gap-2 text-sm sm:grid-cols-3">
         <div>
           <dt className="text-slate-500">{t('gov.notes.responsible')}</dt>
@@ -441,6 +450,8 @@ export function GovNotePage() {
   const { t } = useTranslation();
   const { id = '' } = useParams();
   const q = useQuery({ queryKey: ['governance', 'note', id], queryFn: () => get<Note>(`/governance/notes/${id}`) });
+  const qc = useQueryClient();
+  const ack = useMutation({ mutationFn: () => post(`/governance/notes/${id}/acknowledge`, {}), onSuccess: () => void qc.invalidateQueries({ queryKey: ['governance', 'note', id] }) });
   if (q.isLoading) return <Spinner />;
   if (q.error || !q.data) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   const n = q.data;
@@ -462,6 +473,8 @@ export function GovNotePage() {
         </div>
         {n.closingNote && <Alert kind="success">{t('gov.notes.closedWith', { note: n.closingNote })}</Alert>}
       </Card>
+      {ack.isError && <Alert kind="error">{reason(ack.error)}</Alert>}
+      <Acknowledgments acks={n.acknowledgments ?? []} canAck={!!n.can.acknowledge} onAck={() => ack.mutate()} pending={ack.isPending} />
       {n.actions.map((a) => (
         <ActionCard key={a.seq} note={n} a={a} />
       ))}

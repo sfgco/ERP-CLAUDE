@@ -22,6 +22,7 @@ import { nextNumber } from '../../core/numbering/service';
 import { notify } from '../../core/notifications/service';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { departmentManagerUserIds } from '../../core/tasks/jobs';
+import { acknowledgmentsOf, managesDepartment } from './acknowledgments.service';
 import { User } from '../../core/auth/model';
 import { Department } from '../../core/org/model';
 import type { WorkItem } from '../../core/tasks/service';
@@ -91,7 +92,13 @@ async function noteView(n: GovNoteDoc, r: GovReach) {
   const governance = r.member || r.executive;
   const now = new Date();
   const events = await GovEvent.find({ recordType: 'note', recordId: n._id }).sort({ at: 1 }).lean();
+  // R13: the managers' «مقروء — تم الاطلاع» on the note and on each action, read by Governance, the executive and them.
+  const manager = managesDepartment(r, n.departmentId);
+  const acks = governance || manager ? await acknowledgmentsOf('note', n._id) : [];
+  const acksOf = (seq: number | null) => acks.filter((a) => a.actionSeq === seq).map((a) => ({ userId: a.userId, nameAr: a.nameAr, at: a.at }));
+  const signed = (seq: number | null) => acks.some((a) => a.actionSeq === seq && a.userId === r.userId);
   return {
+    acknowledgments: acksOf(null),
     ...rowOf(n, names, now),
     description: n.description,
     employeeName: n.employeeName ?? null,
@@ -116,11 +123,13 @@ async function noteView(n: GovNoteDoc, r: GovReach) {
           closedAt: a.closedAt ?? null,
           canReply: mine && ['requested', 'returned'].includes(a.state) && n.state === 'open',
           canClose: r.member && a.state === 'replied' && !mine,
+          acknowledgments: acksOf(a.seq),
+          canAcknowledge: manager && !signed(a.seq),
         };
       }),
     ),
     events: events.map((e) => ({ type: e.type, typeAr: GOV_NOTE_EVENT_AR[e.type] ?? e.type, actionSeq: e.actionSeq ?? null, note: e.note ?? '', byName: e.byName ?? '', at: e.at })),
-    can: { addAction: r.member && n.state === 'open', close: r.member && n.state === 'open' && n.actions.every((a) => a.state === 'closed'), governance },
+    can: { addAction: r.member && n.state === 'open', close: r.member && n.state === 'open' && n.actions.every((a) => a.state === 'closed'), governance, acknowledge: manager && !signed(null) },
   };
 }
 
@@ -191,6 +200,9 @@ export async function requestAction(req: AuthedRequest, id: string, input: GovAc
   await logEvent({ recordType: 'note', recordId: n._id, type: 'action_requested', actionSeq: seq, note: input.required, byUserId: r.userId, byName: r.nameAr });
   await recordAudit(actorFrom(req), { action: 'update', resource: 'governance.notes', resourceId: String(n._id), after: { number: n.number, action: seq, responsible: input.responsibleUserId, deadline: input.deadline } });
   await notify({ userIds: [String(u!._id)], type: 'gov.action.requested', bodyAr: `${n.number} — ${input.required}`, link: `/governance/notes/${n._id}`, data: { noteId: String(n._id), seq } });
+  // R13 (Q46): the department's managers are told of the action too, for their «مقروء» (not the responsible himself).
+  const managers = (await departmentManagerUserIds(String(n.departmentId))).filter((m) => m !== String(u!._id) && m !== r.userId);
+  await notify({ userIds: managers, type: 'gov.action.department', bodyAr: `${n.number} — ${input.required}`, link: `/governance/notes/${n._id}`, data: { noteId: String(n._id), seq } });
   return noteView(res.toObject() as never, r);
 }
 

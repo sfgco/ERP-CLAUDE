@@ -67,6 +67,7 @@ export const GOV_TASK_EVENT_AR: Record<string, string> = {
   returned: 'إعادة للاستكمال',
   reminded: 'تذكير باقتراب موعد التسليم',
   overdue_alerted: 'تنبيه تجاوز موعد التسليم',
+  acknowledged: 'مقروء — تم الاطلاع',
 };
 
 // ---- «خانات إرسال المهام» [GOV §3]: the number, «تاريخ الإسناد» and the state are the system's ---------------------
@@ -199,7 +200,11 @@ export const GOV_NOTE_EVENT_AR: Record<string, string> = {
   action_reminded: 'تذكير باقتراب موعد المعالجة',
   action_overdue_alerted: 'تنبيه تجاوز موعد المعالجة',
   closed: 'إغلاق الملاحظة',
+  acknowledged: 'مقروء — تم الاطلاع',
+  action_acknowledged: 'مقروء — تم الاطلاع على الإجراء',
 };
+/** R13 «مقروء — تم الاطلاع» [DECISIONS §42 Q45, Q46]: what a department manager acknowledges — a task, a note, an action. */
+export const govAcknowledgeSchema = z.object({ actionSeq: z.coerce.number().int().min(1).optional() }).strict();
 
 export const govNoteInputSchema = z.object(
   {

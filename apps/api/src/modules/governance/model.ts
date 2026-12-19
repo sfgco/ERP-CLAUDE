@@ -86,6 +86,27 @@ const govEventSchema = new Schema(
 govEventSchema.index({ recordType: 1, recordId: 1, at: 1 });
 export const GovEvent = model('GovEvent', govEventSchema);
 
+/**
+ * R13 «مقروء — تم الاطلاع» [DECISIONS §42 Q45, Q46]: a department manager's receipt of a Governance task, note or
+ * corrective action addressed to his department — written once per person, never changed or removed (append-only). It is
+ * not the notification's read mark: opening a page or «تحديد الكل كمقروء» signs nothing.
+ */
+const govAcknowledgmentSchema = new Schema(
+  {
+    recordType: { type: String, enum: ['task', 'note'], required: true },
+    recordId: { type: Schema.Types.ObjectId, required: true },
+    /** The corrective action acknowledged on a note (its sequence), or null for the note or the task itself. */
+    actionSeq: { type: Number, default: null },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    nameAr: { type: String },
+    departmentId: { type: Schema.Types.ObjectId, ref: 'Department' },
+    at: { type: Date, required: true, default: () => new Date() },
+  },
+  { versionKey: false },
+);
+govAcknowledgmentSchema.index({ recordType: 1, recordId: 1, actionSeq: 1, userId: 1 }, { unique: true });
+export const GovAcknowledgment = model('GovAcknowledgment', govAcknowledgmentSchema);
+
 // ---- «الإشعارات والتعاميم» [GOV §1.7, §4] — sent once, never edited (Q13) ---------------------------------------------
 const govNoticeSchema = new Schema(
   {

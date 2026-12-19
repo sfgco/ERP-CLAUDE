@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
-import { govActionInputSchema, govActionReplySchema, govApproveSchema, govComplianceQuerySchema, govDashboardQuerySchema, govEmployeesQuerySchema, govHubReportSchema, govLogQuerySchema, govNoteCloseSchema, govNoteInputSchema, govNoteListQuerySchema, govNoticeInputSchema, govNoticeListQuerySchema, govReplySchema, govReturnSchema, govTaskInputSchema, govTaskListQuerySchema, targetChangeSchema, targetInputSchema, targetListQuerySchema } from '@eayni/shared';
+import { govAcknowledgeSchema, govActionInputSchema, govActionReplySchema, govApproveSchema, govComplianceQuerySchema, govDashboardQuerySchema, govEmployeesQuerySchema, govHubReportSchema, govLogQuerySchema, govNoteCloseSchema, govNoteInputSchema, govNoteListQuerySchema, govNoticeInputSchema, govNoticeListQuerySchema, govReplySchema, govReturnSchema, govTaskInputSchema, govTaskListQuerySchema, targetChangeSchema, targetInputSchema, targetListQuerySchema } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
@@ -10,6 +10,7 @@ import * as meta from './meta';
 import * as tasks from './tasks.service';
 import * as notices from './notices.service';
 import * as notes from './notes.service';
+import * as acks from './acknowledgments.service';
 import * as targets from './targets.service';
 import * as dashboards from './dashboards.service';
 import * as hub from './hub.service';
@@ -48,6 +49,8 @@ r.get('/people', ...authed, member('اختيار الموظف المسؤول'), 
 r.get('/tasks', ...authed, validate(govTaskListQuerySchema, 'query'), json((req) => tasks.listTasks(req, req.query as never)));
 r.post('/tasks', ...authed, member('إسناد المهام'), validate(govTaskInputSchema), json((req) => tasks.createTask(req, req.body), 201));
 r.get('/tasks/:id', ...authed, json((req) => tasks.getTask(req, req.params.id)));
+// R13 «مقروء — تم الاطلاع» [DECISIONS §42 Q45, Q46]: the department's manager, once; the service checks who he is.
+r.post('/tasks/:id/acknowledge', ...authed, json((req) => acks.acknowledge(req, 'task', req.params.id)));
 const assignee = gate((req) => tasks.requireAssignee(req, req.params.id));
 r.post('/tasks/:id/start', ...authed, assignee, json((req) => tasks.startTask(req, req.params.id)));
 r.post('/tasks/:id/reply', ...authed, assignee, validate(govReplySchema), json((req) => tasks.replyTask(req, req.params.id, req.body)));
@@ -70,6 +73,7 @@ r.get('/my-notices/:id', ...authed, json((req) => notices.openMyNotice(req, req.
 r.get('/notes', ...authed, validate(govNoteListQuerySchema, 'query'), json((req) => notes.listNotes(req, req.query as never)));
 r.post('/notes', ...authed, member('تسجيل الملاحظات الرقابية'), validate(govNoteInputSchema), json((req) => notes.createNote(req, req.body), 201));
 r.get('/notes/:id', ...authed, json((req) => notes.getNote(req, req.params.id)));
+r.post('/notes/:id/acknowledge', ...authed, validate(govAcknowledgeSchema), json((req) => acks.acknowledge(req, 'note', req.params.id, (req.body as { actionSeq?: number }).actionSeq)));
 r.post('/notes/:id/actions', ...authed, member('طلب إجراء تصحيحي'), validate(govActionInputSchema), json((req) => notes.requestAction(req, req.params.id, req.body), 201));
 r.post('/notes/:id/close', ...authed, member('إغلاق الملاحظة الرقابية'), validate(govNoteCloseSchema), json((req) => notes.closeNote(req, req.params.id, (req.body as { note?: string }).note)));
 const seqOf = (req: AuthedRequest) => Number(req.params.seq);
