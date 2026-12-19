@@ -10,6 +10,7 @@ import {
   type CreateCustomerInput,
   type CreateLeadInput,
   type RoleAssignment,
+  type SalesOwnerGroup,
   type TransferCustomersInput,
   type UpdateCustomerInput,
 } from '@eayni/shared';
@@ -31,7 +32,7 @@ import { departmentManagerUserIds } from '../../core/tasks/jobs';
 import { lookupAssignee } from '../../core/tasks/service';
 import { roleCodesOf } from '../../core/rbac/service';
 import { withTransaction } from '../../db';
-import { riyadhDayRange } from '../../core/dates/businessDays';
+import { riyadhDate, riyadhDayEndOf, riyadhDayRange } from '../../core/dates/businessDays';
 import {
   CommunicationLog,
   Contact,
@@ -82,6 +83,23 @@ export async function salesManagerUserIds(departmentId?: string): Promise<string
     .select('_id')
     .lean();
   return [...new Set([...(await departmentManagerUserIds(deptId)), ...explicit.map((u) => String(u._id))])];
+}
+
+/**
+ * «مدير القسم» / «أعضاء الفريق فقط» on the Sales home and the lists it opens [DECISIONS §42 Q1, Q2 — provisional]: the
+ * records held by a manager of the Sales department (`salesManagerUserIds`), or by anyone else. It is added beside the
+ * caller's scope (`andAlso`), never in its place, so a representative who asks for a group still reads his own records
+ * only. `team` leaves out a record nobody holds — a lead still in the queue — so «الكل» is the two groups plus the queue.
+ */
+export async function ownerGroupCond(group: SalesOwnerGroup, field: string): Promise<FilterQuery<unknown>> {
+  const managers = (await salesManagerUserIds()).map((id) => new Types.ObjectId(id));
+  return group === 'manager' ? { [field]: { $in: managers } } : { [field]: { $nin: [...managers, null] } };
+}
+
+/** Whom «موظف واحد» of the Sales home may name: a user of the Sales department, or one of its managers. */
+export async function isSalesPerson(userId: string, salesId: string, managers: readonly string[]): Promise<boolean> {
+  if (managers.includes(userId)) return true;
+  return !!(await User.exists({ _id: userId, departmentId: salesId, deletedAt: null }));
 }
 
 export async function userNames(ids: readonly unknown[]): Promise<Map<string, string>> {
@@ -559,8 +577,11 @@ export interface ListCustomersQuery {
   source?: string;
   classification?: string;
   ownerUserId?: string;
+  /** «مدير القسم» / «أعضاء الفريق فقط»: read by `listCustomers` through `ownerGroupCond`, not by `customerListFilter`. */
+  ownerGroup?: SalesOwnerGroup;
   tag?: string;
   followUpDue?: boolean;
+  followUpToday?: boolean;
   referredFromCs?: boolean;
   /** «الفرص البيعية»: read by `listCustomers` through the read Sales registers, not by `customerListFilter`. */
   hasOpenOpportunity?: boolean;
@@ -588,6 +609,8 @@ export function customerListFilter(
   if (q.ownerUserId) andAlso(filter, { ownerUserId: asId(q.ownerUserId) });
   if (q.tag) filter.tags = q.tag;
   if (q.followUpDue) filter.nextFollowUpAt = { $lt: now };
+  // To the end of today in Riyadh — the rule of the Sales home's «متابعات مستحقة اليوم» [SAL §10.2; DECISIONS §42 R2].
+  else if (q.followUpToday) filter.nextFollowUpAt = { $lte: riyadhDayEndOf(riyadhDate(now)) };
   if (q.referredFromCs) filter.leadId = { $ne: null };
   const created = riyadhDayRange(q.createdFrom, q.createdTo);
   if (created) filter.createdAt = created;
@@ -609,6 +632,7 @@ export function customerListFilter(
 export async function listCustomers(req: AuthedRequest, q: ListCustomersQuery) {
   const filter = customerListFilter(req.auth.user, req.authz!, q);
   // Beside the caller's scope and his other filters, never in place of them.
+  if (q.ownerGroup) andAlso(filter, await ownerGroupCond(q.ownerGroup, 'ownerUserId'));
   if (q.hasOpenOpportunity || q.opportunityStage) {
     const ids = await opportunityCustomersReader?.(req, { open: q.hasOpenOpportunity, stage: q.opportunityStage });
     if (!ids) throw forbidden('التصفية بالفرص البيعية متاحة لمن يطّلع على الفرص البيعية');
@@ -1207,6 +1231,8 @@ export interface ListLeadsQuery {
   open?: boolean;
   overdue?: boolean;
   assigneeUserId?: string;
+  ownerGroup?: SalesOwnerGroup;
+  unassigned?: boolean;
   targetDepartment?: string;
   view?: 'mine' | 'department' | 'referred';
 }
@@ -1221,20 +1247,20 @@ async function leadScopeFilter(req: AuthedRequest, view?: string): Promise<Filte
       : { $or: [{ targetDepartmentId: { $in: eff.departmentIds } }, { assigneeUserId: req.auth.user._id }] };
   return { assigneeUserId: req.auth.user._id };
 }
-export async function listLeads(req: AuthedRequest, q: ListLeadsQuery) {
-  const scope = await leadScopeFilter(req, q.view);
-  if (!scope) {
-    // Without a Sales grant only the caller's own referrals are visible (Customer Service users).
-    if (!(await canReferLeads(req))) throw forbidden();
-    q.view = 'referred';
-  }
-  const filter: FilterQuery<unknown> = {
-    deletedAt: null,
-    ...(scope ?? { referredByUserId: req.auth.user._id }),
-  };
+/**
+ * The leads list filter, shared by the list and the Sales home so a card opens exactly the leads it counts [SAL §13].
+ * Every condition the caller asks for is added beside his scope, never in its place.
+ */
+export async function leadListFilter(
+  q: Partial<ListLeadsQuery>,
+  scope: FilterQuery<unknown>,
+): Promise<FilterQuery<unknown>> {
+  const filter: FilterQuery<unknown> = { deletedAt: null, ...scope };
   if (q.state) filter.state = q.state;
   if (q.open) filter.state = { $in: OPEN_LEAD_STATES };
   if (q.assigneeUserId) andAlso(filter, { assigneeUserId: asId(q.assigneeUserId) });
+  if (q.ownerGroup) andAlso(filter, await ownerGroupCond(q.ownerGroup, 'assigneeUserId'));
+  if (q.unassigned) andAlso(filter, { assigneeUserId: null });
   if (q.targetDepartment) filter.targetDepartment = q.targetDepartment;
   if (q.overdue) {
     const hours = await getSetting('crm.leadRegistrationHours');
@@ -1242,6 +1268,19 @@ export async function listLeads(req: AuthedRequest, q: ListLeadsQuery) {
     filter.state = { $in: OPEN_LEAD_STATES };
     filter.referredAt = { $lt: new Date(Date.now() - hours * 3_600_000) };
   }
+  return filter;
+}
+/** The caller's scope on the leads list (`null` without a Sales grant on leads) — what `listLeads` starts from. */
+export const leadListScope = (req: AuthedRequest, view?: string) => leadScopeFilter(req, view);
+
+export async function listLeads(req: AuthedRequest, q: ListLeadsQuery) {
+  const scope = await leadScopeFilter(req, q.view);
+  if (!scope) {
+    // Without a Sales grant only the caller's own referrals are visible (Customer Service users).
+    if (!(await canReferLeads(req))) throw forbidden();
+    q.view = 'referred';
+  }
+  const filter = await leadListFilter(q, scope ?? { referredByUserId: req.auth.user._id });
   const [rows, total, hours] = await Promise.all([
     Lead.find(filter)
       .sort({ referredAt: -1 })

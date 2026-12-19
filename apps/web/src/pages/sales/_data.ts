@@ -174,15 +174,22 @@ export interface TagRow {
   name: string;
   color?: string;
 }
+/**
+ * The Sales home [DECISIONS §42 Q1–Q3]: each card once, counted for whose data was chosen — `me` for a representative,
+ * whose home is his own. A count is `null` when the caller may not read that list at all.
+ */
 export interface SalesHome {
-  myCustomers: number;
-  followUpsDue: number;
+  scope: 'all' | 'manager' | 'team' | 'user' | 'me';
+  userId: string | null;
+  canFilter: boolean;
+  customers: number | null;
+  followUpsDue: number | null;
   openOpportunities: number;
   overdueOpportunities: number;
-  leadsForMe: number;
-  deptCustomers: number | null;
+  leads: number | null;
+  /** The leads nobody holds yet — under «الكل» only. */
   unassignedLeads: number | null;
-  isManager: boolean;
+  tasks: { open: number; late: number } | null;
 }
 
 const qs = (params: Record<string, string | number | boolean | undefined>) =>
@@ -196,7 +203,7 @@ export const useCrmMeta = () =>
 export const useSalesTeam = (enabled = true) =>
   useQuery({
     queryKey: ['crm', 'sales-team'],
-    queryFn: () => get<{ items: Person[] }>('/crm/sales-team'),
+    queryFn: () => get<{ items: Person[]; managerUserIds: string[] }>('/crm/sales-team'),
     enabled,
     staleTime: 60_000,
   });
@@ -238,12 +245,12 @@ export const useOpportunity = (id: string | null) =>
     queryFn: () => get<OpportunityDetail>(`/sales/opportunities/${id}`),
     enabled: !!id,
   });
-export const usePipeline = (ownerUserId?: string) =>
+export const usePipeline = (ownerUserId?: string, ownerGroup?: string) =>
   useQuery({
-    queryKey: ['sales', 'pipeline', ownerUserId ?? ''],
+    queryKey: ['sales', 'pipeline', ownerUserId ?? '', ownerGroup ?? ''],
     queryFn: () =>
       get<{ stages: Record<string, { count: number; valueHalalas: number; overdue: number }> }>(
-        `/sales/opportunities/pipeline${ownerUserId ? `?ownerUserId=${ownerUserId}` : ''}`,
+        `/sales/opportunities/pipeline${ownerUserId || ownerGroup ? `?${qs({ ownerUserId, ownerGroup })}` : ''}`,
       ),
   });
 export const useLeads = (params: Record<string, string | number | boolean | undefined>) =>
@@ -257,8 +264,11 @@ export const useLead = (id: string | null) =>
     queryFn: () => get<LeadDetail>(`/crm/leads/${id}`),
     enabled: !!id,
   });
-export const useSalesHome = () =>
-  useQuery({ queryKey: ['sales', 'home'], queryFn: () => get<SalesHome>('/sales/home') });
+export const useSalesHome = (params: { scope?: string; userId?: string } = {}) =>
+  useQuery({
+    queryKey: ['sales', 'home', params.scope ?? '', params.userId ?? ''],
+    queryFn: () => get<SalesHome>(`/sales/home${params.scope ? `?${qs(params)}` : ''}`),
+  });
 
 export const statusTone: Record<CustomerStatus, 'slate' | 'green' | 'red' | 'amber' | 'blue' | 'brand'> = {
   active: 'green',

@@ -61,15 +61,21 @@ crmRouter.get(
   }),
 );
 
-/** Sales department people, for owner / assignee pickers [SAL §8.1]. */
+/**
+ * Sales department people, for owner / assignee pickers [SAL §8.1], and which of them manage the department — the
+ * group «مدير القسم» of the Sales home and of «المهام والزيارات» [DECISIONS §42 Q1, Q2].
+ */
 crmRouter.get(
   '/sales-team',
   requireAuth(),
   authorize('crm.customers', 'view'),
   asyncHandler(async (_req, res) => {
     const salesId = await svc.salesDepartmentId();
-    const people = (await searchPeople('', 500)).filter((p) => p.departmentId === salesId);
-    res.json({ items: people });
+    const [people, managerUserIds] = await Promise.all([
+      searchPeople('', 500),
+      svc.salesManagerUserIds(salesId),
+    ]);
+    res.json({ items: people.filter((p) => p.departmentId === salesId), managerUserIds });
   }),
 );
 

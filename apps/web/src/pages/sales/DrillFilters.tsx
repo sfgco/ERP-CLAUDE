@@ -20,9 +20,14 @@ export type DrillKey =
   | 'issuedTo'
   | 'unpaid'
   | 'ownerUserId'
-  | 'serviceType';
+  | 'serviceType'
+  // From the Sales home [DECISIONS §42 Q1, Q2]: a group of people, one lead assignee, follow-ups due today, the queue.
+  | 'ownerGroup'
+  | 'assigneeUserId'
+  | 'followUpToday'
+  | 'unassigned';
 
-const BOOLEAN: DrillKey[] = ['latest', 'unpaid'];
+const BOOLEAN: DrillKey[] = ['latest', 'unpaid', 'followUpToday', 'unassigned'];
 
 export function useDrill(keys: DrillKey[]): Record<string, string | boolean | undefined> {
   const [params] = useSearchParams();
@@ -56,6 +61,18 @@ export function DrillBanner({ keys, names }: { keys: DrillKey[]; names?: Record<
     active.includes('ownerUserId')
       ? t('sales.drill.owner', { name: names?.[params.get('ownerUserId')!] ?? t('sales.drill.oneEmployee') })
       : null,
+    active.includes('assigneeUserId')
+      ? t('sales.drill.owner', {
+          name: names?.[params.get('assigneeUserId')!] ?? t('sales.drill.oneEmployee'),
+        })
+      : null,
+    active.includes('ownerGroup') && ['manager', 'team'].includes(params.get('ownerGroup')!)
+      ? t(`whoseData.scopes.${params.get('ownerGroup')}`)
+      : null,
+    params.get('followUpToday') === 'true' && active.includes('followUpToday')
+      ? t('sales.drill.followUpToday')
+      : null,
+    params.get('unassigned') === 'true' && active.includes('unassigned') ? t('sales.drill.unassigned') : null,
     active.includes('serviceType') ? t(`sales.services.${params.get('serviceType')}`) : null,
   ].filter(Boolean);
   return (
