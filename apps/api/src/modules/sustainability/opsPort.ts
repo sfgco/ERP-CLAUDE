@@ -2,6 +2,8 @@ import { Types } from 'mongoose';
 import { susRequestActionSchema, type OpsActionDescriptor, type OpsActionField, type OpsPhase, type SusRequestKind } from '@eayni/shared';
 import { badRequest } from '../../core/http/errors';
 import { getWorkflow } from '../../core/workflow/engine';
+import { Attachment } from '../../core/files/model';
+import { User } from '../../core/auth/model';
 import type { OpsSourceDetail, OpsSourcePort, OpsSourceRow } from '../ops/ports';
 import { SusDestruction, SusEntity, SusInitiative } from './model';
 import { cards, getRequest, requestAction } from './requests.service';
@@ -15,6 +17,23 @@ import { SUS_WORKFLOW } from './workflows';
 const OPS_ACTIONS = ['ops_review', 'ops_schedule', 'ops_start', 'ops_complete', 'ops_postpone', 'ops_reject'];
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const M = (kind: SusRequestKind): any => (kind === 'initiative' ? SusInitiative : SusDestruction);
+
+/**
+ * The files Sustainability added once the request had reached Operations (SR7 [DECISIONS §43 Q22]): marked «جديد» on
+ * Operations' request page with who added them and when. The request is sent on registering, so a file uploaded after
+ * the request's creation is one added after sending.
+ */
+async function filesAddedAfterSending(doc: { createdAt?: Date; attachmentIds?: unknown[] } | null) {
+  if (!doc?.createdAt || !doc.attachmentIds?.length) return [];
+  const files = await Attachment.find({ _id: { $in: doc.attachmentIds }, deletedAt: null, uploadedAt: { $gt: doc.createdAt } })
+    .select('originalName uploadedBy uploadedAt')
+    .sort({ uploadedAt: 1 })
+    .lean();
+  const names = new Map(
+    (await User.find({ _id: { $in: files.map((f) => f.uploadedBy) } }).select('displayNameAr').lean()).map((u) => [String(u._id), u.displayNameAr as string]),
+  );
+  return files.map((f) => ({ attachmentId: String(f._id), name: f.originalName, byName: names.get(String(f.uploadedBy)) ?? '', at: f.uploadedAt }));
+}
 
 export function susPhase(state: string): OpsPhase {
   if (state === 'ops_new') return 'new';
@@ -100,7 +119,7 @@ function port(kind: SusRequestKind): OpsSourcePort {
         log: r.log.map((e: { at: Date; byName: string; type: string; to: string | null; note: string }) => ({ at: e.at, byName: e.byName, labelAr: e.to ?? e.type, note: e.note })),
         actions,
         sourceLink: `/sustainability/${kind === 'initiative' ? 'initiatives' : 'destruction'}/${id}`,
-        extra: { ops: r.ops, receipts: r.receipts, receivedKg: r.receivedKg, materials: r.materialCodes },
+        extra: { ops: r.ops, receipts: r.receipts, receivedKg: r.receivedKg, materials: r.materialCodes, newFiles: await filesAddedAfterSending(doc) },
       };
     },
     async act(req, id, input) {

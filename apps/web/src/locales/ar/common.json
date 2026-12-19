@@ -965,11 +965,13 @@
           "to_operations": "مبادرة للتشغيل",
           "scheduled": "موعد زيارة مبادرة",
           "state_changed": "تحديث مبادرة",
-          "completed": "إنجاز مبادرة"
+          "completed": "إنجاز مبادرة",
+          "document_added": "مستند جديد على مبادرة"
         },
         "destruction": {
           "to_operations": "طلب إتلاف مجاني",
-          "state_changed": "تحديث طلب إتلاف"
+          "state_changed": "تحديث طلب إتلاف",
+          "document_added": "مستند جديد على طلب إتلاف"
         },
         "certificate": {
           "issued": "شهادة جهة"
@@ -7109,6 +7111,13 @@
         "evidence": "موقع الشاهد",
         "notes": "ملاحظات"
       }
+    },
+    "visitFiles": {
+      "title": "صور الزيارة ومستنداتها",
+      "none": "لا توجد زيارات لهذا الطلب بعد",
+      "noFiles": "لا توجد صور أو مستندات على هذه الزيارة",
+      "weight": "الوزن المستلم",
+      "seenByOps": "يراها قسم التشغيل"
     }
   },
   "ops": {
@@ -7214,7 +7223,10 @@
         "notes": "ملاحظات",
         "files": "مرفقات",
         "customer_contacted": "تم التواصل مع العميل"
-      }
+      },
+      "newFiles": "أُضيفت بعد إرسال الطلب",
+      "newFile": "جديد",
+      "addedBy": "أضافه {{name}} — {{at}}"
     },
     "weights": {
       "addMaterial": "إضافة مادة",

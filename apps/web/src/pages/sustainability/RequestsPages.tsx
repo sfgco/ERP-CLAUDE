@@ -13,6 +13,7 @@ import { downloadAttachment } from '@/shared/files/FileUploader';
 import { KIND_PATH, REQUEST_TONE, REVENUE_TONE, kg, query, sar, useEntities, useSusMeta, type ActionView, type RequestCard, type RequestFull, type RequestKind } from './_data';
 import { Attachments, FilesInput, LogList, Row, SusTabs, useFiles } from './_ui';
 import { EntityDialog } from './EntitiesPage';
+import { VisitFiles } from './VisitFiles';
 
 /**
  * المبادرات [SUS §6] وطلبات إتلاف المواد مجاناً [SUS §9]. The same pages serve Sustainability and the Operations
@@ -641,6 +642,7 @@ function RequestPage({ kind }: { kind: RequestKind }) {
             <div className="pt-2">
               <div className="mb-1 text-sm text-slate-500">{t('sus.common.attachments')}</div>
               <Attachments ids={r.attachmentIds} />
+              <p className="mt-1 text-xs text-slate-500">{t('sus.visitFiles.seenByOps')}</p>
             </div>
           </Card>
           {kind === 'initiative' && r.containerRequest && (
@@ -698,6 +700,7 @@ function RequestPage({ kind }: { kind: RequestKind }) {
               <Attachments ids={r.ops.photoAttachmentIds} labelKey="sus.receipt.photo" />
             </div>
           </Card>
+          <VisitFiles kind={kind} id={r._id} />
           {kind === 'initiative' && r.state === 'done' && (r.certificate !== undefined || r.revenue !== undefined) && (
             <Card title={t('sus.outcomes.card')}>
               {r.certificate !== undefined && (
