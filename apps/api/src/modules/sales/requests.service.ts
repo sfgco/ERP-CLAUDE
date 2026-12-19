@@ -4,6 +4,7 @@ import {
   DETAILS_SCHEMAS,
   FINAL_STATES,
   REQUEST_HOLDER_AR,
+  REQUEST_ROUTE_QUESTIONS,
   SALES_REQUEST_STATE_AR,
   SALES_SERVICE_TYPE_AR,
   STATE_HOLDER,
@@ -70,6 +71,7 @@ import {
   type SalesRequestDoc,
 } from './requests.model';
 import { workflowTypeFor } from './workflows';
+import { planRoute } from './route';
 import { Opportunity } from './model';
 import { canAccessOpportunity } from './service';
 import { opsDeskUserIds } from '../ops/people';
@@ -176,7 +178,46 @@ function parseDetails(type: SalesServiceType, details: unknown) {
 const defaultTitle = (type: SalesServiceType, customer: string) =>
   `${SALES_SERVICE_TYPE_AR[type]} — ${customer}`;
 
+/**
+ * Q51 [DECISIONS §42; SAL §5.1, §6.1]: a container sale always passes through Procurement — «يحتاج توريداً» is fixed
+ * «نعم» for the type, shown and not asked, and "no" is refused on a new or an edited request. A request already
+ * recorded with no supply keeps its path; nothing is back-filled.
+ */
+function assertRouteAnswers(type: SalesServiceType, input: { needsProcurement?: unknown }) {
+  if (REQUEST_ROUTE_QUESTIONS[type].procurement === 'always' && input.needsProcurement === false)
+    throw badRequest('طلب بيع الحاويات يمر بالمشتريات دائماً', [
+      { path: 'needsProcurement', message: 'يمر بالمشتريات — لا يُختار «لا» لهذا النوع' },
+    ]);
+}
+
+/** «مسار الطلب» of each request [DECISIONS §42 Q16]: computed from its workflow, its two answers and its log. */
+export async function routesOf(
+  rows: (Pick<SalesRequestDoc, 'type' | 'state' | 'holder' | 'needsProcurement' | 'needsOperations' | 'workflowType' | 'scrap'> & { _id: unknown })[],
+) {
+  if (!rows.length) return new Map<string, ReturnType<typeof planRoute>>();
+  const [log, defs] = await Promise.all([
+    SalesRequestAction.find({ requestId: { $in: rows.map((r) => r._id) } })
+      .sort({ at: 1 })
+      .select('requestId holderTo')
+      .lean(),
+    Promise.all([...new Set(rows.map((r) => r.workflowType))].map(async (w) => [w, await getWorkflow(w)] as const)),
+  ]);
+  const byType = new Map(defs);
+  const holders = new Map<string, (string | null | undefined)[]>();
+  for (const a of log) {
+    const k = String(a.requestId);
+    holders.set(k, [...(holders.get(k) ?? []), a.holderTo]);
+  }
+  return new Map(
+    rows.map((r) => [
+      String(r._id),
+      planRoute(byType.get(r.workflowType)!, r as never, holders.get(String(r._id)) ?? []),
+    ]),
+  );
+}
+
 export async function createRequest(req: AuthedRequest, input: CreateSalesRequestInput) {
+  assertRouteAnswers(input.type, input);
   if (!(await canAccessCustomer(req, input.customerId))) throw notFound('العميل غير موجود');
   const authz = req.authz!;
   let owner: UserDoc = req.auth.user;
@@ -291,6 +332,7 @@ export async function updateRequest(req: AuthedRequest, id: string, input: Recor
   );
   if (structural && (r.holder !== 'sales' || r.finance?.decision === 'approved'))
     throw conflict(EDIT_LOCKED, { code: 'edit_locked' });
+  assertRouteAnswers(r.type as SalesServiceType, input);
   const set: Record<string, unknown> = { lastActivityAt: new Date() };
   if (input.details !== undefined)
     set.details = parseDetails(r.type as SalesServiceType, {
@@ -525,6 +567,9 @@ export async function getRequest(req: AuthedRequest, id: string) {
     files,
     overdue: !!r.dueAt && r.dueAt < new Date() && !(FINAL_STATES as readonly string[]).includes(r.state),
     states: def.states,
+    // «مسار الطلب» and the two questions of its form [DECISIONS §42 Q16, Q51].
+    route: planRoute(def, r, actions.map((a) => a.holderTo)),
+    routeQuestions: REQUEST_ROUTE_QUESTIONS[r.type as SalesServiceType],
   };
 }
 

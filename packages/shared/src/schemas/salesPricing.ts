@@ -94,6 +94,33 @@ export const createQuoteSchema = z.object({
   contactId: objectIdSchema.optional(),
 });
 export type CreateQuoteInput = z.infer<typeof createQuoteSchema>;
+/**
+ * «بيع مباشر» from «طلب فوترة» on the customer file [DECISIONS §42 Q17]: items and quantities from the price list —
+ * nothing typed — then the quote, the customer's acceptance and the order in one step, the discount matrix unchanged,
+ * and the order goes to Finance as a billing request. `note` is the note to Finance.
+ */
+export const directSaleSchema = z.object({
+  lines: createQuoteSchema.shape.lines,
+  notesForCustomer: z.string().trim().max(2000).optional(),
+  note: z.string().trim().max(1000).optional(),
+});
+export type DirectSaleInput = z.infer<typeof directSaleSchema>;
+/**
+ * The contract state that stands for the customer on the customers list and the customer file [DECISIONS §42 Q13]:
+ * among the customer's contracts, the first state of this order — a contract near its end first, so the list shows
+ * what the system alerted about. A customer with no contract has none («—»).
+ */
+export const CUSTOMER_CONTRACT_STATE_ORDER = [
+  'expiring',
+  'active',
+  'draft',
+  'expired',
+  'terminated',
+  'renewed',
+] as const;
+export function customerContractState(states: readonly string[]): (typeof CONTRACT_STATES)[number] | null {
+  return CUSTOMER_CONTRACT_STATE_ORDER.find((s) => states.includes(s)) ?? null;
+}
 export const updateQuoteSchema = createQuoteSchema.omit({ customerId: true }).partial();
 export const quoteDecisionSchema = z.object({ note: z.string().trim().max(1000).optional() });
 export const quoteSendSchema = z.object({
