@@ -171,7 +171,9 @@ describe('EP8 — who sees a general thread', () => {
         expect(r.body.total, `${who} ${view}`).toBe(0);
       }
     // A record panel never lists a general thread.
-    expect(ids(await api(fx.t.reem).get('/discussions?recordType=customer&recordId=x1'))).toEqual([]);
+    expect(
+      ids(await api(fx.t.reem).get('/discussions?recordType=customer&recordId=64b000000000000000000001')),
+    ).toEqual([]);
   });
 
   it('the executive reads a general thread once he is a participant, as a handler', async () => {
