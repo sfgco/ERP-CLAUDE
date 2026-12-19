@@ -198,6 +198,23 @@ export const OPS_VISIT_STATE_AR: Record<OpsVisitState, string> = {
 };
 export const OPS_OPEN_VISIT_STATES: readonly OpsVisitState[] = ['scheduled', 'confirmed', 'in_progress', 'postponed'];
 
+/**
+ * OPS-s [SUS §6.2, §9; OPS §2.4; DECISIONS §43 Q21–Q23]: a visit's files as the reader of its source request reads them,
+ * in this order — today's two photo fields (an «معاينة» visit's both under «صور المعاينة»), the photos of its weight
+ * receipts, «محضر الاستلام والتسليم» and «إثبات الاستلام». OR10's named photo fields take the photo groups' place as
+ * they come (DECISIONS §44 Q43). Read-only: the files stay the visit's.
+ */
+export const OPS_VISIT_FILE_GROUPS = ['before', 'after', 'inspection', 'weights', 'receiptReport', 'proof'] as const;
+export type OpsVisitFileGroup = (typeof OPS_VISIT_FILE_GROUPS)[number];
+export const OPS_VISIT_FILE_GROUP_AR: Record<OpsVisitFileGroup, string> = {
+  before: 'صور قبل التنفيذ',
+  after: 'صور بعد التنفيذ',
+  inspection: 'صور المعاينة',
+  weights: 'صور الأوزان',
+  receiptReport: 'محضر الاستلام والتسليم',
+  proof: 'إثبات الاستلام',
+};
+
 const iso = z.string().datetime({ offset: true });
 const kgInt = z.number().int().min(0).max(10_000_000);
 const geo = z
