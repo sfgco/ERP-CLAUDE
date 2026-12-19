@@ -14,6 +14,7 @@ import { NotificationsPage } from './pages/NotificationsPage';
 import { SearchPage } from './pages/search/SearchPage';
 import { SecurityPage } from './pages/me/SecurityPage';
 import { TasksPage } from './pages/tasks/TasksPage';
+import { MySecondmentsPage, TeamSecondmentsPage } from './pages/tasks/Secondments';
 import { CalendarPage } from './pages/calendar/CalendarPage';
 import { UsersPage } from './pages/admin/UsersPage';
 import { RolesPage } from './pages/admin/RolesPage';
@@ -253,6 +254,7 @@ export const router = createBrowserRouter([
                   { path: '/manager/team', element: <TeamPage /> },
                   { path: '/manager/attendance', element: <TeamAttendancePage /> },
                   { path: '/manager/appraisals', element: <TeamAppraisalsPage /> },
+                  { path: '/manager/secondments', element: <TeamSecondmentsPage /> },
                 ],
               },
               // The resignation / end of service keeps its own page; it is also a list of «طلباتي» (Q12).
@@ -278,6 +280,10 @@ export const router = createBrowserRouter([
                     element: <PortalSection section="tasks" />,
                     children: [
                       { path: '/tasks', element: <TasksPage /> },
+                      // «المسندة» and «تقارير الانتداب» (EP5; DECISIONS §40 Q1, Q19).
+                      { path: '/tasks/assigned', element: <TasksPage view="assigned" /> },
+                      { path: '/tasks/assigned/:id', element: <TasksPage view="assigned" /> },
+                      { path: '/tasks/secondments', element: <MySecondmentsPage /> },
                       { path: '/tasks/board', element: <BoardPage /> },
                       { path: '/tasks/:id', element: <TasksPage /> },
                     ],

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -16,7 +17,6 @@ import {
   Input,
   PageHeader,
   Spinner,
-  Textarea,
   cx,
   QueryError,
 } from '@/shared/ui';
@@ -127,21 +127,6 @@ export function ProfilePage() {
     }
   });
 
-  // secondment report
-  const [reportOpen, setReportOpen] = useState(false);
-  const [reportAtt, setReportAtt] = useState<string>();
-  const [reportNotes, setReportNotes] = useState('');
-  const sendReport = async () => {
-    if (!reportAtt) return;
-    try {
-      await post('/hr/me/secondment-report', { attachmentId: reportAtt, notes: reportNotes || undefined });
-      refresh();
-      toast(t('profile.reportSent'));
-      setReportOpen(false);
-    } catch (e) {
-      toast(errorMessage(e), 'error');
-    }
-  };
 
   if (me.isLoading) return <Spinner />;
   // "No employee file" only when the server says so (404); any other failure is shown as such (review H9).
@@ -203,10 +188,11 @@ export function ProfilePage() {
         <Card
           title={t('profile.employmentStatus')}
           actions={
+            // The upload moved to «مهامي» › «تقارير الانتداب» (EP5; DECISIONS §40 Q19 (a)).
             needsSecondmentReport(e) && (
-              <Button variant="secondary" onClick={() => setReportOpen(true)}>
+              <Link to="/tasks/secondments" className="text-sm text-brand-700 hover:underline">
                 {t('profile.uploadSecondmentReport')}
-              </Button>
+              </Link>
             )
           }
         >
@@ -237,14 +223,10 @@ export function ProfilePage() {
                             {t('files.download')}
                           </button>
                         )}
-                        {/* A new upload replaces the old report (review H11) */}
-                        <button
-                          type="button"
-                          className="text-brand-700 underline"
-                          onClick={() => setReportOpen(true)}
-                        >
+                        {/* A new upload replaces the old report (review H11), from the tasks section secondments tab. */}
+                        <Link to="/tasks/secondments" className="text-brand-700 underline">
                           {t('profile.replaceSecondmentReport')}
-                        </button>
+                        </Link>
                       </span>
                     ) : (
                       t('profile.notReported')
@@ -428,29 +410,6 @@ export function ProfilePage() {
             </Button>
           </div>
         </form>
-      </Dialog>
-
-      <Dialog
-        open={reportOpen}
-        onClose={() => setReportOpen(false)}
-        title={t('profile.uploadSecondmentReport')}
-      >
-        <div className="space-y-3">
-          <Field label={t('files.attachment')} required>
-            <FileUploader onUploaded={(a) => setReportAtt(a.attachmentId)} />
-          </Field>
-          <Field label={t('hr.notes')}>
-            <Textarea rows={3} value={reportNotes} onChange={(ev) => setReportNotes(ev.target.value)} />
-          </Field>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setReportOpen(false)}>
-              {t('actions.cancel')}
-            </Button>
-            <Button onClick={sendReport} disabled={!reportAtt}>
-              {t('actions.send')}
-            </Button>
-          </div>
-        </div>
       </Dialog>
     </>
   );
