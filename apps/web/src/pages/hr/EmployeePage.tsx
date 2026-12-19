@@ -31,6 +31,7 @@ import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { sar, useHrLookups, type EmployeeFull } from './_data';
 import { riyadhToday } from '@/lib/dates';
 import { typeLabel, useReportTypes, useReports } from '../reports/_data';
+import { RequestReportDialog } from '../reports/RequestReportDialog';
 import { EmployeeAttendanceTab, EmployeeLeaveTab } from './EmployeeAttendanceTabs';
 import { EmployeeDisciplineTab, EmployeePayrollTab, EmployeePerformanceTab } from './EmployeeH3aTabs';
 import { EmployeeOffboardingTab } from './EmployeeH3bTabs';
@@ -47,6 +48,9 @@ export function EmployeePage() {
   const { can, user } = useAuth();
   const lk = useHrLookups();
   const [tab, setTab] = useState<Tab>('data');
+  // EP4 (DECISIONS §40 Q4): the executive asks for a report from the employee file.
+  const [askReport, setAskReport] = useState(false);
+  const isExecutive = !!user?.roles.some((r) => r.role === 'executive');
   const emp = useQuery({
     queryKey: ['employee', id],
     queryFn: () => get<EmployeeFull>(`/hr/employees/${id}`),
@@ -81,6 +85,11 @@ export function EmployeePage() {
         actions={
           <>
             <Badge tone={statusTone[e.status]}>{t(`hr.status.${e.status}`)}</Badge>
+            {isExecutive && e.userId && e.userId !== user?.id && (
+              <Button variant="secondary" onClick={() => setAskReport(true)}>
+                {t('reports.request')}
+              </Button>
+            )}
             <Link to="/hr/employees" className="text-sm text-brand-700 hover:underline">
               {t('actions.back')}
             </Link>
@@ -117,6 +126,9 @@ export function EmployeePage() {
       {tab === 'performance' && <EmployeePerformanceTab employeeId={e._id} fullNameAr={e.fullNameAr} employeeNumber={e.employeeNumber} />}
       {tab === 'discipline' && <EmployeeDisciplineTab employeeId={e._id} />}
       {tab === 'offboarding' && <EmployeeOffboardingTab employeeId={e._id} gender={e.gender} pregnancy={(e as { pregnancy?: { declaredAt?: string; expectedDeliveryDate?: string; endedAt?: string | null; note?: string } | null }).pregnancy ?? null} />}
+      {askReport && e.userId && (
+        <RequestReportDialog target={{ userId: e.userId, name: e.fullNameAr }} onClose={() => setAskReport(false)} />
+      )}
     </>
   );
 }

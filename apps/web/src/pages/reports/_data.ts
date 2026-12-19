@@ -36,17 +36,34 @@ export interface ReportRequestRow {
   note?: string;
   managerName?: string;
   createdAt: string;
+  /** EP4 (DECISIONS §40 Q3): who asked — «الإدارة العليا» (the executive) or a manager. */
+  requesterKind?: 'executive' | 'manager';
+  /** Its due day (Riyadh) has ended. */
+  overdue?: boolean;
 }
 
 export const useReportTypes = () =>
-  useQuery({ queryKey: ['reports', 'types'], queryFn: () => get<{ items: ReportType[] }>('/hr/employee-reports/types'), staleTime: 60_000 });
+  useQuery({
+    queryKey: ['reports', 'types'],
+    queryFn: () => get<{ items: ReportType[] }>('/hr/employee-reports/types'),
+    staleTime: 60_000,
+  });
 export const useReports = (params: Record<string, string | number | undefined>) => {
   const qs = Object.entries(params)
     .filter(([, v]) => v !== undefined && v !== '')
     .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
     .join('&');
-  return useQuery({ queryKey: ['reports', params], queryFn: () => get<Paged<ReportRow>>(`/hr/employee-reports?${qs}`) });
+  return useQuery({
+    queryKey: ['reports', params],
+    queryFn: () => get<Paged<ReportRow>>(`/hr/employee-reports?${qs}`),
+  });
 };
-export const useReportRequests = () =>
-  useQuery({ queryKey: ['reports', 'requests'], queryFn: () => get<{ items: ReportRequestRow[] }>('/hr/employee-reports/requests') });
-export const typeLabel = (types: ReportType[] | undefined, code: string) => types?.find((t) => t.code === code)?.labelAr ?? code;
+export const useReportRequests = (kind?: 'executive', enabled = true) =>
+  useQuery({
+    queryKey: ['reports', 'requests', kind ?? 'all'],
+    queryFn: () =>
+      get<{ items: ReportRequestRow[] }>(`/hr/employee-reports/requests${kind ? `?kind=${kind}` : ''}`),
+    enabled,
+  });
+export const typeLabel = (types: ReportType[] | undefined, code: string) =>
+  types?.find((t) => t.code === code)?.labelAr ?? code;
