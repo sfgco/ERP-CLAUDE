@@ -6,7 +6,7 @@ import { setSetting } from '../../core/settings/service';
 import { SYSTEM_ACTOR } from '../../core/http/context';
 import { loginAs } from '../../test/helpers';
 import { MktTicket } from '../marketing/model';
-import { SalesRequest } from '../sales/requests.model';
+import { SalesRequest, SalesRequestAction } from '../sales/requests.model';
 import { OpsContainer, OpsContainerMovement } from '../ops/model';
 import { day, inboxAct, prcApi as api, prcSetup, salesAtProcurement, sentRequest, ticketAtProcurement, upload, type PrcFx } from '../../test/prcFixtures';
 import { PrcCase, PrcRequest } from './model';
@@ -388,7 +388,9 @@ describe('Procurement P3 — the source workflows follow the order [SAL §6.1; M
     const got = await orderPost(fx.t.talal, o._id, 'receipts', body);
     expect(got.status, JSON.stringify(got.body)).toBe(201);
     const s = (await SalesRequest.findById(sale.id).lean())!;
-    expect(s.state).toBe('execution_done');
+    // «تم الإنجاز», then to Operations by itself (Sales R4, DECISIONS §42 Q28): the receipt is the one trigger.
+    expect(s.state).toBe('ops_new');
+    expect(await SalesRequestAction.exists({ requestId: sale.id, action: 'execution_done' })).toBeTruthy();
     expect(String(s.procurement?.receiptFormAttachmentId)).toBe(body.documentAttachmentIds[0]);
     expect((await PrcCase.findOne({ sourceType: 'sales_request', sourceId: sale.id }).lean())!.phase).toBe('received');
     // The rep reads the order from his request.
