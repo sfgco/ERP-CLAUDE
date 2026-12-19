@@ -1,9 +1,11 @@
 import { Types, type FilterQuery, type HydratedDocument } from 'mongoose';
 import {
   CLOSING_TRANSITIONS,
+  CONTAINER_SPEC_KEYS,
   DETAILS_SCHEMAS,
   FINAL_STATES,
   REQUEST_HOLDER_AR,
+  OPS_MATERIAL_NONE,
   REQUEST_ROUTE_QUESTIONS,
   SALES_REQUEST_STATE_AR,
   SALES_SERVICE_TYPE_AR,
@@ -54,6 +56,7 @@ import { cancelOrderOf } from '../procurement/supply.share';
 import {
   assertSalesTarget,
   canAccessCustomer,
+  customerContact,
   customerLabels,
   departmentIdByCode,
   permissionOn,
@@ -76,6 +79,7 @@ import { Opportunity } from './model';
 import { canAccessOpportunity } from './service';
 import { opsDeskUserIds } from '../ops/people';
 import { containerByNumber } from '../ops/share';
+import { assertMaterials, materialNames } from '../ops/weights/materials';
 
 const isManagerScope = (scope: string) => scope === 'department' || scope === 'all';
 const HOLDER_CODE: Record<RequestHolder, string> = {
@@ -178,6 +182,50 @@ function parseDetails(type: SalesServiceType, details: unknown) {
 const defaultTitle = (type: SalesServiceType, customer: string) =>
   `${SALES_SERVICE_TYPE_AR[type]} — ${customer}`;
 
+/** «المواد» by name, «لا يوجد» for the none choice (R4). */
+async function materialsAr(codes: unknown): Promise<string[]> {
+  if (!Array.isArray(codes) || !codes.length) return [];
+  const names = await materialNames();
+  return (codes as string[]).map((c) => (c === OPS_MATERIAL_NONE ? 'لا يوجد' : (names.get(c) ?? c)));
+}
+/** The steps that hand a request to Operations (R4, DECISIONS §44 O1). */
+const TO_OPERATIONS = ['send_to_operations', 'send_for_estimate', 'request_visit'];
+/**
+ * R4 [SAL §5.1, §6.1; OPS §2.1; DECISIONS §42 Q51–Q53, §44 O1]: what a request must carry before it moves on.
+ * - Every service that reaches Operations carries «عدد الزيارات» and «المواد» (the one materials list, or «لا يوجد»).
+ * - A container sale carries them, and «موعد التسليم للعميل», before «رفع طلب إلى المشتريات», so the automatic hand-over
+ *   after Procurement's receipt always has them; and it reaches Operations only through that receipt — «إحالة إلى
+ *   التشغيل» from «تمت موافقة العميل» stays only for a sale recorded with no supply before Q51 (nothing back-filled).
+ */
+function assertOpsFactsFor(r: Pick<SalesRequestDoc, 'type' | 'state' | 'details' | 'needsProcurement'>, code: string) {
+  const d = (r.details ?? {}) as Record<string, unknown>;
+  const container = r.type === 'containerSale';
+  if (container && code === 'send_to_operations' && r.state === 'customer_approved' && r.needsProcurement !== false)
+    throw conflict('طلب بيع الحاويات يُحال إلى التشغيل تلقائياً عند استلام المشتريات للحاويات كاملة');
+  if (!TO_OPERATIONS.includes(code) && !(container && code === 'send_to_procurement')) return;
+  const missing: { path: string; message: string }[] = [];
+  if (typeof d.visitCount !== 'number') missing.push({ path: 'details.visitCount', message: 'عدد الزيارات مطلوب' });
+  if (!Array.isArray(d.materialCodes) || !d.materialCodes.length)
+    missing.push({ path: 'details.materialCodes', message: 'اختر المواد، أو «لا يوجد»' });
+  if (container && code === 'send_to_procurement' && !d.requestedDeliveryDate)
+    missing.push({ path: 'details.requestedDeliveryDate', message: 'موعد التسليم للعميل مطلوب قبل الرفع إلى المشتريات' });
+  if (missing.length) throw badRequest('أكمل بيانات الطلب قبل إحالته', missing);
+}
+/** «المواد» from the one list, or «لا يوجد» alone; «جهة الاتصال في الموقع» from the customer file (R4). */
+async function assertDetailsRefs(customerId: unknown, details: Record<string, unknown>) {
+  const codes = details.materialCodes as string[] | undefined;
+  if (codes?.length) {
+    if (codes.includes(OPS_MATERIAL_NONE)) {
+      if (codes.length > 1)
+        throw badRequest('«لا يوجد» لا تُختار مع مواد أخرى', [{ path: 'details.materialCodes', message: 'إما مواد أو «لا يوجد»' }]);
+    } else await assertMaterials(codes, 'details.materialCodes');
+  }
+  if (details.siteContactId) {
+    if (!(await customerContact(customerId, details.siteContactId)))
+      throw badRequest('جهة الاتصال ليست من ملف العميل', [{ path: 'details.siteContactId', message: 'اختر من جهات اتصال العميل' }]);
+  }
+}
+
 /**
  * Q51 [DECISIONS §42; SAL §5.1, §6.1]: a container sale always passes through Procurement — «يحتاج توريداً» is fixed
  * «نعم» for the type, shown and not asked, and "no" is refused on a new or an edited request. A request already
@@ -226,6 +274,7 @@ export async function createRequest(req: AuthedRequest, input: CreateSalesReques
     owner = await assertSalesTarget(authz, input.ownerUserId);
   }
   const details = parseDetails(input.type, input.details);
+  await assertDetailsRefs(input.customerId, details);
   const tags = await canonicalTags(TAG_SCOPE, input.tags);
   const def = await getWorkflow(workflowTypeFor(input.type));
   const wf = await initWorkflow(def);
@@ -334,11 +383,33 @@ export async function updateRequest(req: AuthedRequest, id: string, input: Recor
     throw conflict(EDIT_LOCKED, { code: 'edit_locked' });
   assertRouteAnswers(r.type as SalesServiceType, input);
   const set: Record<string, unknown> = { lastActivityAt: new Date() };
-  if (input.details !== undefined)
+  if (input.details !== undefined) {
     set.details = parseDetails(r.type as SalesServiceType, {
       ...(r.details as Record<string, unknown>),
       ...(input.details as Record<string, unknown>),
     });
+    await assertDetailsRefs(r.customerId, set.details as Record<string, unknown>);
+    // Q52: what the customer accepted is what Procurement orders — the container's specification is read-only once
+    // the customer approved (the lock of S2 approval fix 1 starts one step earlier for this type).
+    if (r.type === 'containerSale' && !['new', 'quoting', 'quote_sent', 'negotiating'].includes(r.state)) {
+      const before = (r.details ?? {}) as Record<string, unknown>;
+      const after = set.details as Record<string, unknown>;
+      const changed = CONTAINER_SPEC_KEYS.filter((k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null));
+      // «إعادة إلى المبيعات للتعديل» (its reason required) reopens the specification: the change then goes back through
+      // Procurement and Finance again, as every change after the record left Sales does.
+      const lastStep = changed.length
+        ? await SalesRequestAction.findOne({ requestId: r._id, toState: { $exists: true } })
+            .sort({ at: -1 })
+            .select('action')
+            .lean()
+        : null;
+      if (changed.length && lastStep?.action !== 'return_to_sales')
+        throw conflict('مواصفات الحاوية اعتمدها العميل ولا تُعدَّل بعد موافقته', {
+          code: 'spec_locked',
+          fields: changed,
+        });
+    }
+  }
   if (input.title !== undefined) set.title = input.title;
   if (input.tags !== undefined) set.tags = await canonicalTags(TAG_SCOPE, input.tags as string[]);
   for (const k of [
@@ -516,6 +587,8 @@ export async function getRequest(req: AuthedRequest, id: string) {
   const scrapDir = r.type === 'scrap' ? r.scrap?.direction : undefined;
   const available = availableTransitions(def, r.state, rel)
     .filter((t) => !(scrapDir && t.code === 'record_transfer') && !(r.type === 'scrap' && t.code === 'send_to_finance' && scrapDir !== 'buy'))
+    // R4 (Q51): a container sale reaches Operations through Procurement's receipt, not from «تمت موافقة العميل».
+    .filter((t) => !(r.type === 'containerSale' && t.code === 'send_to_operations' && r.state === 'customer_approved' && r.needsProcurement !== false))
     .map((t) => ({
     code: t.code,
     labelAr: t.labelAr,
@@ -569,6 +642,9 @@ export async function getRequest(req: AuthedRequest, id: string) {
     states: def.states,
     // «مسار الطلب» and the two questions of its form [DECISIONS §42 Q16, Q51].
     route: planRoute(def, r, actions.map((a) => a.holderTo)),
+    // R4: the site contact read from the customer file, and the materials by name.
+    siteContact: await customerContact(r.customerId, (r.details as Record<string, unknown> | undefined)?.siteContactId),
+    materialsAr: await materialsAr((r.details as Record<string, unknown> | undefined)?.materialCodes),
     routeQuestions: REQUEST_ROUTE_QUESTIONS[r.type as SalesServiceType],
   };
 }
@@ -699,6 +775,7 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
     if (code === 'record_transfer' && r.scrap?.direction)
       throw forbidden('يُسجَّل التحويل تلقائياً من دفتر المدفوعات (شراء) أو من سندات القبض (بيع) — لا يُكتب المبلغ يدوياً');
   }
+  assertOpsFactsFor(r, code);
   const now = new Date();
   const actor = actorFrom(req);
   const set: Record<string, unknown> = { lastActivityAt: now };
@@ -921,6 +998,22 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
     return d;
   });
   await notifyAfterTransition(updated, r.holder as RequestHolder, holderTo, code, toState, input.reason, req);
+  // Q28 (R4) [SAL §5.1, §6.1; DECISIONS §42]: a container sale goes to Operations by itself when Procurement records the
+  // full receipt of the containers — the one trigger, since it always passes through Procurement. The same record and
+  // number, the usual notice to Operations; «إحالة إلى التشغيل» stays for a re-send.
+  if (r.type === 'containerSale' && code === 'execution_done' && toState === 'execution_done' && r.needsOperations !== false) {
+    try {
+      return await transitionRequest(req, id, {
+        transition: 'send_to_operations',
+        payload: {},
+        attachmentIds: [],
+        note: 'إحالة تلقائية بعد استلام الحاويات كاملة',
+      });
+    } catch {
+      // A sale recorded before R4 may lack the visit count or the materials: it stays at «تم الإنجاز», and Sales
+      // completes it and presses «إحالة إلى التشغيل» — the receipt itself is never undone by it.
+    }
+  }
   return getRequest(req, id);
 }
 
