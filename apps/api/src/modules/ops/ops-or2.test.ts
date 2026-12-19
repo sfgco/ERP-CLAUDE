@@ -31,8 +31,8 @@ describe('OR2 — discussions from Operations’ pages [DECISIONS §44 Q6–Q8]'
     expect(onSales.status).toBe(200);
     expect(onSales.body.items.map((x: { _id: string }) => x._id)).toEqual([d.body._id]);
     expect((await api(fx.t.saleh).post(`/discussions/${d.body._id}/messages`, { body: 'الموعد مؤكد يوم الأحد' })).status).toBe(201);
-    expect((await api(fx.t.saleh).post(`/discussions/${d.body._id}/state`, { state: 'closed' })).status).not.toBe(200);
-    const closed = await api(fx.t.khalid).post(`/discussions/${d.body._id}/state`, { state: 'closed' });
+    expect((await api(fx.t.saleh).post(`/discussions/${d.body._id}/state`, { state: 'closed', note: 'انتهى' })).status).not.toBe(200);
+    const closed = await api(fx.t.khalid).post(`/discussions/${d.body._id}/state`, { state: 'closed', note: 'تأكد الموعد' });
     expect(closed.status, JSON.stringify(closed.body)).toBe(200);
     expect(closed.body.state).toBe('closed');
   });
