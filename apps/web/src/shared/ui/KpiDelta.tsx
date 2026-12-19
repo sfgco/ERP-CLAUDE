@@ -33,7 +33,8 @@ export function KpiDelta({
 }) {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
-  const view = untilEnd && !snapshot ? ({ kind: 'until_end' } as const) : deltaView(compare, value, snapshot, digits);
+  const view =
+    untilEnd && !snapshot ? ({ kind: 'until_end' } as const) : deltaView(compare, value, snapshot, digits);
   const range = (r: KpiDayRange) =>
     t('dash.compare.range', {
       from: formatDate(`${r.from}T12:00:00+03:00`, { day: 'numeric', month: 'short' }),
