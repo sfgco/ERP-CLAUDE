@@ -113,7 +113,8 @@ export function PartnershipsPage() {
   const { formatDate } = usePrefs();
   const meta = usePartnershipsMeta();
   const [sp, setSp] = useSearchParams();
-  const [creating, setCreating] = useState(false);
+  // «تسجيل جديد» (SR2, DECISIONS §43 Q6): `?new=1` opens the form, with the entity of `entityId` filled in.
+  const [creating, setCreating] = useState(() => sp.get('new') === '1');
   const f = { state: sp.get('state') ?? '', reviewDue: sp.get('reviewDue') ?? '', q: sp.get('q') ?? '' };
   const set = (k: string, v: string) => {
     const next = new URLSearchParams(sp);
@@ -169,19 +170,19 @@ export function PartnershipsPage() {
           ))}
         </Table>
       )}
-      {creating && <PartnershipDialog onClose={() => setCreating(false)} />}
+      {creating && <PartnershipDialog entityId={sp.get('entityId') ?? undefined} onClose={() => setCreating(false)} />}
     </>
   );
 }
 
-function PartnershipDialog({ record, onClose }: { record?: PartnershipFull; onClose: () => void }) {
+function PartnershipDialog({ record, entityId, onClose }: { record?: PartnershipFull; entityId?: string; onClose: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const nav = useNavigate();
   const qc = useQueryClient();
   const meta = usePartnershipsMeta();
   const entities = useEntities(!record);
-  const [f, setF] = useState({ entityId: record?.entityId ?? '', titleAr: record?.titleAr ?? '', kind: record?.kind ?? '', ownerUserId: record?.ownerUserId ?? '', startDate: record?.startDate ?? '', endDate: record?.endDate ?? '', notes: record?.notes ?? '' });
+  const [f, setF] = useState({ entityId: record?.entityId ?? entityId ?? '', titleAr: record?.titleAr ?? '', kind: record?.kind ?? '', ownerUserId: record?.ownerUserId ?? '', startDate: record?.startDate ?? '', endDate: record?.endDate ?? '', notes: record?.notes ?? '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
   const opt = (v: string) => (v.trim() ? v.trim() : undefined);

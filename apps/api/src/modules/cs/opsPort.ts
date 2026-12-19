@@ -1,10 +1,11 @@
 import { Types } from 'mongoose';
 import type { OpsActionDescriptor, OpsActionField, OpsPhase } from '@eayni/shared';
 import { badRequest } from '../../core/http/errors';
-import { csCustomerCards } from '../crm/service';
+import { csCustomerCards, customerContactsOf } from '../crm/service';
 import type { OpsSourceDetail, OpsSourcePort, OpsSourceRow } from '../ops/ports';
-import { CsTransfer } from './model';
+import { CsConversation, CsTransfer } from './model';
 import { assignTransfer, cards, getTransfer, transferAction } from './transfers.service';
+import { sharePolicy } from './share.service';
 
 /**
  * Customer Service transfers to «التشغيل» in the Operations intake [OPS §2.1 «خدمة العملاء: طلبات الجمع والاستفسارات
@@ -24,10 +25,32 @@ export function csPhase(state: string, t: { misrouted?: { at?: Date | null } | n
 const F = (key: string, kind: OpsActionField['kind'], labelAr: string, required = false): OpsActionField => ({ key, kind, labelAr, required });
 const fieldsFor = (code: string): OpsActionField[] => (code === 'complete' ? [F('result', 'textarea', 'نتيجة المعالجة', true), F('attachmentIds', 'files', 'المرفقات')] : []);
 
+/**
+ * CS-a [OPS §2.1; CS §6.6, §6.7; DECISIONS §44 Q4]: the customer's phone and address reach Operations from the one
+ * customer file — the phone of the file, or the one the caller gave while there is no file; for an organization the
+ * national address of its party — within the share policy: nothing while «بيانات العميل الأساسية ووسائل التواصل» is
+ * shared with no one. Never typed on the transfer, never copied into it.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function contactsFor(docs: any[]): Promise<Map<string, { phone: string; address: string }>> {
+  const out = new Map<string, { phone: string; address: string }>();
+  if (!docs.length || (await sharePolicy()).basic?.view === 'none') return out;
+  const [files, conversations] = await Promise.all([
+    customerContactsOf(docs.map((d) => d.customerId)),
+    CsConversation.find({ _id: { $in: docs.filter((d) => !d.customerId).map((d) => d.conversationId) } }).select('contact').lean(),
+  ]);
+  const typed = new Map(conversations.map((c) => [String(c._id), c.contact?.phone ?? '']));
+  for (const d of docs) {
+    const file = d.customerId ? files.get(String(d.customerId)) : undefined;
+    out.set(String(d._id), { phone: file ? (file.phone ?? '') : (typed.get(String(d.conversationId)) ?? ''), address: file?.address ?? '' });
+  }
+  return out;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function toRows(docs: any[]): Promise<OpsSourceRow[]> {
   if (!docs.length) return [];
-  const [items, customers] = await Promise.all([cards(docs, 'receiving'), csCustomerCards(docs.map((d) => d.customerId))]);
+  const [items, customers, contacts] = await Promise.all([cards(docs, 'receiving'), csCustomerCards(docs.map((d) => d.customerId)), contactsFor(docs)]);
   return items.map((c, i) => {
     const d = docs[i];
     const cust = d.customerId ? customers.get(String(d.customerId)) : undefined;
@@ -42,8 +65,9 @@ async function toRows(docs: any[]): Promise<OpsSourceRow[]> {
       serviceAr: c.topic,
       region: cust?.region ?? '',
       city: cust?.city ?? '',
-      address: '',
+      address: contacts.get(String(d._id))?.address ?? '',
       locationUrl: '',
+      ...(contacts.get(String(d._id))?.phone ? { contact: { name: c.customerName, phone: contacts.get(String(d._id))!.phone } } : {}),
       requestedAt: c.targetDate ? new Date(`${c.targetDate}T00:00:00+03:00`) : null,
       scheduledAt: null,
       state: c.state,
@@ -67,7 +91,9 @@ export const csTransferOpsPort: OpsSourcePort = {
   },
   async detail(req, id): Promise<OpsSourceDetail> {
     const t = await getTransfer(req, id);
-    const [row] = await toRows([await CsTransfer.findById(id).lean()]);
+    const doc = await CsTransfer.findById(id).lean();
+    const [[row], contacts] = await Promise.all([toRows([doc]), contactsFor([doc])]);
+    const contact = contacts.get(id);
     const actions: OpsActionDescriptor[] = t.actions
       .filter((a) => RECEIVING.includes(a.code))
       .map((a) => ({ code: a.code, labelAr: a.labelAr, requireReason: a.requireReason, fields: fieldsFor(a.code) }));
@@ -76,6 +102,8 @@ export const csTransferOpsPort: OpsSourcePort = {
       row,
       facts: [
         { labelAr: 'العميل', value: `${t.customerName}${t.customerNumber ? ` — ${t.customerNumber}` : ''}` },
+        { labelAr: 'جوال العميل', value: contact?.phone ?? '' },
+        { labelAr: 'عنوان العميل', value: contact?.address ?? '' },
         { labelAr: 'نوع الطلب', value: t.topic },
         { labelAr: 'مستوى الأهمية', value: t.importanceAr },
         { labelAr: 'الوصف', value: t.description },

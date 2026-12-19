@@ -196,7 +196,7 @@ function ActionDialog({ job, action, onClose }: { job: JobFull; action: OpsActio
             ) : f.kind === 'user' ? (
               <Select value={values[f.key] ?? job.assigneeUserId ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}>
                 <option value="">{t('ops.job.unassigned')}</option>
-                {meta.data?.people.map((p) => (
+                {meta.data?.people.filter((p) => job.sourceType !== 'cs_transfer' || p.desk || p.userId === job.assigneeUserId).map((p) => (
                   <option key={p.userId} value={p.userId}>
                     {p.fullNameAr}
                   </option>
@@ -292,7 +292,8 @@ function EditDialog({ job, onClose }: { job: JobFull; onClose: () => void }) {
         <Field label={t('ops.jobs.assignee')} error={errors.assigneeUserId}>
           <Select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
             <option value="">{t('ops.job.unassigned')}</option>
-            {meta.data?.people.map((p) => (
+            {/* OR1: a Customer Service transfer is handled by the desk only — the server refuses a field employee there. */}
+            {meta.data?.people.filter((p) => job.sourceType !== 'cs_transfer' || p.desk || p.userId === job.assigneeUserId).map((p) => (
               <option key={p.userId} value={p.userId}>
                 {p.fullNameAr}
                 {p.desk ? '' : ` — ${t('ops.job.fieldStaff')}`}

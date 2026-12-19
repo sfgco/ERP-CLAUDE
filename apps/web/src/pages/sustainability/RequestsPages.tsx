@@ -32,7 +32,8 @@ function RequestsList({ kind, incoming }: { kind: RequestKind; incoming: boolean
   const { formatDate, formatDateTime } = usePrefs();
   const meta = useSusMeta();
   const [sp, setSp] = useSearchParams();
-  const [creating, setCreating] = useState(false);
+  // «تسجيل جديد» (SR2, DECISIONS §43 Q6): `?new=1` opens the form, with the entity of `entityId` filled in.
+  const [creating, setCreating] = useState(() => !incoming && sp.get('new') === '1');
   const f = { state: sp.get('state') ?? '', open: sp.get('open') ?? (incoming ? 'true' : ''), entityId: sp.get('entityId') ?? '', region: sp.get('region') ?? '', materialCode: sp.get('materialCode') ?? '', q: sp.get('q') ?? '' };
   const set = (k: string, v: string) => {
     const next = new URLSearchParams(sp);
@@ -133,7 +134,7 @@ function RequestsList({ kind, incoming }: { kind: RequestKind; incoming: boolean
           </p>
         </>
       )}
-      {creating && <RequestDialog kind={kind} onClose={() => setCreating(false)} />}
+      {creating && <RequestDialog kind={kind} entityId={f.entityId || undefined} onClose={() => setCreating(false)} />}
     </>
   );
 }
@@ -177,7 +178,7 @@ export function OpsSustainabilityPage() {
 }
 
 // ---- Create / edit ------------------------------------------------------------------------------------
-function RequestDialog({ kind, record, onClose }: { kind: RequestKind; record?: RequestFull; onClose: () => void }) {
+function RequestDialog({ kind, record, entityId, onClose }: { kind: RequestKind; record?: RequestFull; entityId?: string; onClose: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const nav = useNavigate();
@@ -189,7 +190,7 @@ function RequestDialog({ kind, record, onClose }: { kind: RequestKind; record?: 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [f, setF] = useState({
     nameAr: record?.nameAr ?? '',
-    entityId: record?.entityId ?? '',
+    entityId: record?.entityId ?? entityId ?? '',
     contactName: record?.contact.name ?? '',
     mobile: record?.contact.mobile ?? '',
     altPhone: record?.contact.altPhone ?? '',

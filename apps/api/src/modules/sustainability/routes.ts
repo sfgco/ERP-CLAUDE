@@ -64,6 +64,7 @@ import * as community from './community.service';
 import { sendHtml } from '../../core/templates/render';
 import { badRequest } from '../../core/http/errors';
 import { z } from 'zod';
+import { entityRecords } from './entityFile';
 
 /**
  * Sustainability API [SUS], mounted at `/api/v1/sustainability`. `authorize` checks that the caller holds the
@@ -95,6 +96,8 @@ r.get('/entities', ...guard('sustainability.entities', 'view'), validate(listSus
 r.post('/entities/sector-moves', ...guard('sustainability.lists', 'edit'), json((req) => svc.moveLegacySectors(req)));
 r.post('/entities', ...guard('sustainability.entities', 'create'), validate(createSusEntitySchema), json((req) => svc.createEntity(req, req.body), 201));
 r.get('/entities/:id', ...guard('sustainability.entities', 'view'), json((req) => svc.getEntity(req, req.params.id)));
+// SR2 (DECISIONS §43 Q6): everything linked to the entity, each list under the caller's own right on it.
+r.get('/entities/:id/records', ...guard('sustainability.entities', 'view'), json((req) => entityRecords(req, req.params.id)));
 r.patch('/entities/:id', ...guard('sustainability.entities', 'edit'), validate(updateSusEntitySchema), json((req) => svc.updateEntity(req, req.params.id, req.body)));
 r.delete('/entities/:id', ...guard('sustainability.entities', 'delete'), json(async (req) => void (await svc.deleteEntity(req, req.params.id))));
 

@@ -161,6 +161,7 @@ export function visitFilter(q: Partial<ListOpsVisitsQuery>, userId: string): Rec
   if (q.from || q.to) f.scheduledStart = { ...(q.from ? { $gte: dayStart(q.from) } : {}), ...(q.to ? { $lt: dayEnd(q.to) } : {}) };
   if (q.state) f.state = q.state;
   else if (q.open) f.state = { $in: OPEN };
+  else if (q.notCancelled) f.state = { $ne: 'cancelled' };
   if (q.type) f.type = q.type;
   if (q.department) f.departmentCode = q.department;
   if (q.region) f['site.region'] = q.region;

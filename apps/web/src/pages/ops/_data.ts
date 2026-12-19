@@ -23,6 +23,8 @@ export interface OpsMeta {
   teams: { _id: string; nameAr: string }[];
   people: Person[];
   sources: { code: string; labelAr: string }[];
+  /** OR1: the service types the intake holds (desk readers only). */
+  services?: { code: string; labelAr: string }[];
   materials?: { code: string; nameAr: string; active: boolean }[];
 }
 export const useOpsMeta = () => useQuery({ queryKey: ['ops', 'meta'], queryFn: () => get<OpsMeta>('/ops/meta'), staleTime: 5 * 60_000 });
@@ -37,6 +39,8 @@ export interface JobCard {
   departmentAr: string;
   referredAt: string;
   beneficiaryName: string;
+  /** OR1 [DECISIONS §44 Q3]: from the one customer file; null for an entity or a caller with no file. */
+  customerKind: 'individual' | 'organization' | null;
   serviceType: string;
   serviceAr: string;
   region: string;
