@@ -14,7 +14,7 @@ export function registerProcurementStaleSource(): void {
   registerStaleSource({
     key: 'prc_request',
     async find(req, q) {
-      const scope = listScope(await prcReach(req));
+      const scope = q.all ? {} : listScope(await prcReach(req));
       if (!scope) return null;
       const [docs, codes] = await Promise.all([
         staleDocs(PrcRequest, {

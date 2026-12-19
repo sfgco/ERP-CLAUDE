@@ -38,6 +38,10 @@ export interface StaleAnswer {
   limit: number;
   computedAt: string;
 }
+/** Governance's gathering: the same page, plus the count per holding department (Legal left out — Q9). */
+export interface StaleGovernanceAnswer extends StaleAnswer {
+  byDepartment: { code: string; nameAr: string; count: number }[];
+}
 export const STALE_PAGE = 50;
 export const staleQuerySchema = z.object({
   department: z.string().trim().max(40).optional(),

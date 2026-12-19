@@ -18,7 +18,7 @@ export function registerSalesStaleSources(): void {
   registerStaleSource({
     key: 'sales_request',
     async find(req, q) {
-      const visibility = await visibilityFilter(req);
+      const visibility = q.all ? {} : await visibilityFilter(req);
       if (!visibility) return null;
       const docs = await staleDocs(SalesRequest, {
         cutoff: q.cutoff,

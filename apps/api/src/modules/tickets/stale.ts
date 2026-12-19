@@ -1,4 +1,5 @@
 import { TICKET_TYPE_AR, type RoleAssignment, type TicketType } from '@eayni/shared';
+import type { AuthedRequest } from '../../core/http/context';
 import { effectivePermission } from '../../core/rbac/service';
 import { registerStaleSource, staleDocs, workflowStateLabels } from '../../core/insights/stale';
 import { Ticket } from './model';
@@ -13,16 +14,8 @@ export function registerTicketStaleSource(): void {
   registerStaleSource({
     key: 'ticket',
     async find(req, q) {
-      const user = req.auth.user;
-      const eff = await effectivePermission(
-        user.roles as RoleAssignment[],
-        user.departmentId ? String(user.departmentId) : undefined,
-        'tickets',
-        'view',
-        String(user._id),
-      );
-      if (!eff) return null;
-      const visibility = await visibilityFilter(user, { resource: 'tickets', action: 'view', ...eff });
+      const visibility = q.all ? {} : await listVisibility(req);
+      if (!visibility) return null;
       const docs = await staleDocs(Ticket, {
         cutoff: q.cutoff,
         finalStates: ['closed'],
@@ -42,4 +35,18 @@ export function registerTicketStaleSource(): void {
       }));
     },
   });
+}
+
+/** The list's own visibility for the caller, or null when he may not read the list. */
+async function listVisibility(req: AuthedRequest) {
+  const user = req.auth.user;
+  const eff = await effectivePermission(
+    user.roles as RoleAssignment[],
+    user.departmentId ? String(user.departmentId) : undefined,
+    'tickets',
+    'view',
+    String(user._id),
+  );
+  if (!eff) return null;
+  return visibilityFilter(user, { resource: 'tickets', action: 'view', ...eff });
 }

@@ -38,7 +38,7 @@ export function registerMarketingStaleSources(): void {
     registerStaleSource({
       key: k.key,
       async find(req, q) {
-        const visibility = await staleVisibility(req, k.kind);
+        const visibility = q.all ? {} : await staleVisibility(req, k.kind);
         if (!visibility) return null;
         const docs = await staleDocs(k.model, { cutoff: q.cutoff, finalStates: k.finals, visibility });
         return docs.map((d) => ({

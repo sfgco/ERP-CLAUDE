@@ -34,9 +34,13 @@ export interface StaleSource {
   /**
    * The caller's stuck records of this source — entered before `cutoff`, not final, not deleted — within the module's
    * own list visibility; `null` when the caller may not read the list at all. `department` narrows to the records held
-   * or owned by that department code.
+   * or owned by that department code. `all` is Governance's gathering (§3.5): every record, whatever the caller's lists —
+   * only `staleForGovernance` sets it, behind Governance's own reader gate.
    */
-  find(req: AuthedRequest, q: { cutoff: Date; department?: string }): Promise<StaleHit[] | null>;
+  find(
+    req: AuthedRequest,
+    q: { cutoff: Date; department?: string; all?: boolean },
+  ): Promise<StaleHit[] | null>;
 }
 
 const sources = new Map<string, StaleSource>();
@@ -112,10 +116,71 @@ async function departmentNames(): Promise<Map<string, string>> {
   return new Map(rows.map((d) => [d.code as string, d.nameAr as string]));
 }
 
+type Hit = StaleHit & { source: string };
+
+/** Every registered source's hits for the caller, oldest first. */
+async function collect(
+  req: AuthedRequest,
+  cutoff: Date,
+  q: { department?: string; only?: (key: string) => boolean; all?: boolean },
+): Promise<Hit[]> {
+  const hits = (
+    await Promise.all(
+      [...sources.values()]
+        .filter((s) => !q.only || q.only(s.key))
+        .map(async (s) =>
+          ((await s.find(req, { cutoff, department: q.department, all: q.all })) ?? []).map((h) => ({
+            ...h,
+            source: s.key,
+          })),
+        ),
+    )
+  ).flat();
+  return hits.sort((a, b) => a.enteredAt.getTime() - b.enteredAt.getTime());
+}
+
+/** One page of rows with the names and the business days. */
+async function pageOf(rows: Hit[], page: number, now: Date, holidays: Set<string>): Promise<StaleRow[]> {
+  const slice = rows.slice((page - 1) * STALE_PAGE, page * STALE_PAGE);
+  const [names, depts] = await Promise.all([
+    User.find({ _id: { $in: [...new Set(slice.map((r) => r.responsibleUserId).filter(Boolean))] } })
+      .select('displayNameAr')
+      .lean(),
+    departmentNames(),
+  ]);
+  const userName = new Map(names.map((u) => [String(u._id), u.displayNameAr as string]));
+  return slice.map((r) => ({
+    source: r.source,
+    id: r.id,
+    number: r.number,
+    typeAr: r.typeAr,
+    stateAr: r.stateAr,
+    enteredAt: r.enteredAt.toISOString(),
+    businessDays: businessDaysBetween(r.enteredAt, now, holidays),
+    responsibleAr:
+      (r.responsibleUserId && userName.get(r.responsibleUserId)) ||
+      `غير مسند — ${depts.get(r.holder) ?? r.holder}`,
+    holder: r.holder,
+    owner: r.owner,
+    link: r.link,
+  }));
+}
+
+const emptyAnswer = (page: number, now: Date): StaleAnswer => ({
+  enabled: false,
+  businessDays: null,
+  count: 0,
+  elsewhere: 0,
+  items: [],
+  page,
+  limit: STALE_PAGE,
+  computedAt: now.toISOString(),
+});
+
 /**
  * Every stuck record the caller may read, merged across the sources. With `department`: the records that department
  * holds (the card's number) and those it owns but another holds (marked «عند <القسم>»), each once (Q8). `only` limits
- * the sources (Governance leaves Legal out — Q9).
+ * the sources.
  */
 export async function staleFor(
   req: AuthedRequest,
@@ -124,55 +189,59 @@ export async function staleFor(
 ): Promise<StaleAnswer> {
   const page = q.page ?? 1;
   const c = await staleCutoff(now);
-  const empty = { count: 0, elsewhere: 0, items: [], page, limit: STALE_PAGE, computedAt: now.toISOString() };
-  if (!c) return { enabled: false, businessDays: null, ...empty };
-  const hits = (
-    await Promise.all(
-      [...sources.values()]
-        .filter((s) => !q.only || q.only(s.key))
-        .map(async (s) =>
-          ((await s.find(req, { cutoff: c.cutoff, department: q.department })) ?? []).map((h) => ({
-            ...h,
-            source: s.key,
-          })),
-        ),
-    )
-  ).flat();
+  if (!c) return emptyAnswer(page, now);
+  const hits = await collect(req, c.cutoff, q);
   const rows = q.department
     ? hits.filter((h) => h.holder === q.department || h.owner === q.department)
     : hits;
-  rows.sort((a, b) => a.enteredAt.getTime() - b.enteredAt.getTime());
-  const [names, depts] = await Promise.all([
-    User.find({ _id: { $in: [...new Set(rows.map((r) => r.responsibleUserId).filter(Boolean))] } })
-      .select('displayNameAr')
-      .lean(),
-    departmentNames(),
-  ]);
-  const userName = new Map(names.map((u) => [String(u._id), u.displayNameAr as string]));
-  const items: StaleRow[] = rows.slice((page - 1) * STALE_PAGE, page * STALE_PAGE).map((r) => ({
-    source: r.source,
-    id: r.id,
-    number: r.number,
-    typeAr: r.typeAr,
-    stateAr: r.stateAr,
-    enteredAt: r.enteredAt.toISOString(),
-    businessDays: businessDaysBetween(r.enteredAt, now, c.holidays),
-    responsibleAr:
-      (r.responsibleUserId && userName.get(r.responsibleUserId)) ||
-      `غير مسند — ${depts.get(r.holder) ?? r.holder}`,
-    holder: r.holder,
-    owner: r.owner,
-    link: r.link,
-  }));
   const held = q.department ? rows.filter((r) => r.holder === q.department).length : rows.length;
   return {
     enabled: true,
     businessDays: c.x,
     count: held,
     elsewhere: rows.length - held,
-    items,
+    items: await pageOf(rows, page, now, c.holidays),
     page,
     limit: STALE_PAGE,
     computedAt: now.toISOString(),
+  };
+}
+
+/** Legal's sources and records never reach Governance (Q9; the hub's rule, DECISIONS §34). */
+const LEGAL = /^legal/;
+
+/**
+ * Governance's gathering «الطلبات الواقفة في الإدارات» [INSIGHTS_PLAN §3.5; DECISIONS §45 Q9]: every department's stuck
+ * records but Legal's, each counted once under the department that holds it (Q8), read-only. The caller has passed
+ * Governance's reader gate; nothing else is granted. `department` narrows the list to what that department holds.
+ */
+export async function staleForGovernance(
+  req: AuthedRequest,
+  q: { department?: string; page?: number },
+  now = new Date(),
+): Promise<StaleAnswer & { byDepartment: { code: string; nameAr: string; count: number }[] }> {
+  const page = q.page ?? 1;
+  const c = await staleCutoff(now);
+  if (!c) return { ...emptyAnswer(page, now), byDepartment: [] };
+  const hits = (await collect(req, c.cutoff, { only: (k) => !LEGAL.test(k), all: true })).filter(
+    (h) => h.holder !== 'legal' && h.owner !== 'legal',
+  );
+  const counts = new Map<string, number>();
+  for (const h of hits) counts.set(h.holder, (counts.get(h.holder) ?? 0) + 1);
+  const names = await departmentNames();
+  const byDepartment = [...counts.entries()]
+    .map(([code, count]) => ({ code, nameAr: names.get(code) ?? code, count }))
+    .sort((a, b) => b.count - a.count || a.nameAr.localeCompare(b.nameAr, 'ar'));
+  const rows = q.department ? hits.filter((h) => h.holder === q.department) : hits;
+  return {
+    enabled: true,
+    businessDays: c.x,
+    count: rows.length,
+    elsewhere: 0,
+    items: await pageOf(rows, page, now, c.holidays),
+    page,
+    limit: STALE_PAGE,
+    computedAt: now.toISOString(),
+    byDepartment,
   };
 }

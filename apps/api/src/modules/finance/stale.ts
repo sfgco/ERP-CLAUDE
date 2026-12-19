@@ -13,7 +13,7 @@ export function registerFinanceStaleSource(): void {
   registerStaleSource({
     key: 'fin_request',
     async find(req, q) {
-      const scope = listScope(await finReach(req));
+      const scope = q.all ? {} : listScope(await finReach(req));
       if (!scope) return null;
       const [docs, codes] = await Promise.all([
         staleDocs(FinRequest, {

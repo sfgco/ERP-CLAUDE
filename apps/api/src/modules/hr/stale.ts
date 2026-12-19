@@ -4,6 +4,7 @@ import {
   type HrRequestType,
   type RoleAssignment,
 } from '@eayni/shared';
+import type { AuthedRequest } from '../../core/http/context';
 import { effectivePermission } from '../../core/rbac/service';
 import { departmentCodesById, registerStaleSource, staleDocs } from '../../core/insights/stale';
 import { HrRequest } from './requests.model';
@@ -18,16 +19,8 @@ export function registerHrStaleSource(): void {
   registerStaleSource({
     key: 'hr_request',
     async find(req, q) {
-      const user = req.auth.user;
-      const eff = await effectivePermission(
-        user.roles as RoleAssignment[],
-        user.departmentId ? String(user.departmentId) : undefined,
-        'hr.requests',
-        'view',
-        String(user._id),
-      );
-      if (!eff) return null;
-      const visibility = await visibilityFilter(user, { resource: 'hr.requests', action: 'view', ...eff });
+      const visibility = q.all ? {} : await listVisibility(req);
+      if (!visibility) return null;
       const [docs, codes] = await Promise.all([
         staleDocs(HrRequest, {
           cutoff: q.cutoff,
@@ -59,4 +52,18 @@ export function registerHrStaleSource(): void {
       });
     },
   });
+}
+
+/** The list's own visibility for the caller, or null when he may not read the list. */
+async function listVisibility(req: AuthedRequest) {
+  const user = req.auth.user;
+  const eff = await effectivePermission(
+    user.roles as RoleAssignment[],
+    user.departmentId ? String(user.departmentId) : undefined,
+    'hr.requests',
+    'view',
+    String(user._id),
+  );
+  if (!eff) return null;
+  return visibilityFilter(user, { resource: 'hr.requests', action: 'view', ...eff });
 }

@@ -21,7 +21,7 @@ export function registerCsStaleSources(): void {
   registerStaleSource({
     key: 'cs_conversation',
     async find(req, q) {
-      if (!(await reach(req)).view) return null;
+      if (!q.all && !(await reach(req)).view) return null;
       const docs = await staleDocs(CsConversation, {
         cutoff: q.cutoff,
         finalStates: ['completed', 'closed'],
@@ -43,7 +43,7 @@ export function registerCsStaleSources(): void {
   registerStaleSource({
     key: 'cs_transfer',
     async find(req, q) {
-      const visibility = await transferVisibility(req);
+      const visibility = q.all ? {} : await transferVisibility(req);
       if (!visibility) return null;
       const docs = await staleDocs(CsTransfer, { cutoff: q.cutoff, finalStates: ['closed'], visibility });
       return docs.map((t) => {
