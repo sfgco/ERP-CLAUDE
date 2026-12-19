@@ -3,6 +3,7 @@ import type { AuthedRequest } from '../../core/http/context';
 import { roleCodesOf } from '../../core/rbac/service';
 import type { RoleAssignment } from '@eayni/shared';
 import { opsApi as api, opsSetup, scrapAtOps, type OpsFx } from '../../test/opsFixtures';
+import { makeEmployee } from '../../test/financeFixtures';
 import { onReceipt } from '../sustainability/weightsPort';
 import { salesOpsPort } from './opsPort';
 import { SalesRequest, SalesRequestAction } from './requests.model';
@@ -27,6 +28,8 @@ const detail = (token: string, id: string) => api(token).get(`/ops/requests/sale
 describe('Sales — scrap for Operations: the money state and the SAL §5.6 tasks in the port', () => {
   it('the desk raises a task through Sales’ service; Operations reads it with no price; the checks stay Sales’', async () => {
     const fx = await opsSetup();
+    // The task's assignee is an employee on duty (EP §16): the desk's own file.
+    await makeEmployee(fx.u.turki, fx.dept.ops._id, 951);
     const scrap = await scrapAtOps(fx);
     await api(fx.t.turki).get('/ops/requests');
     const before = await detail(fx.t.turki, scrap.id);
