@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { ChevronLeft, ChevronRight, Link as LinkIcon } from 'lucide-react';
-import { EVENT_STATUSES, EVENT_TYPES, type EventStatus, type EventType } from '@eayni/shared';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { EVENT_TYPES, type EventType } from '@eayni/shared';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
-import { get, patch, post } from '@/lib/api';
+import { get, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
-import { recordLink } from '@/lib/links';
+import { lookupName, useDepartments } from '@/lib/lookups';
 import {
   addDays,
   localInputToIso,
@@ -36,57 +36,15 @@ import {
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useRequestsMeta } from '../sales/requests/_data';
+import { EventDialog, statusTone, typeColor, type Ev } from './EventDialog';
+import { LINK_TYPES, eventLineParts, joinLine } from './eventLine';
 
-interface Ev {
-  _id: string;
-  title: string;
-  type: EventType;
-  status: EventStatus;
-  startAt: string;
-  endAt: string;
-  allDay?: boolean;
-  location?: string;
-  locationUrl?: string;
-  meetingUrl?: string;
-  description?: string;
-  outcome?: string;
-  nextFollowUpAt?: string | null;
-  /** SAL §9: «نوع الاجتماع», the organizer of an event, and the one-time Marketing notice. */
-  meetingType?: string;
-  organizer?: string;
-  needsMarketing?: boolean;
-  marketingNotifiedAt?: string | null;
-  participantIds?: string[];
-  ownerId?: string;
-  readOnly: boolean;
-  source: 'event' | 'module';
-  link?: { type: string; id: string; label?: string };
-  startHijri: string;
-}
 interface Person {
   userId: string;
   fullNameAr: string;
 }
 type View = 'day' | 'week' | 'month';
 
-const typeColor: Record<EventType, string> = {
-  meeting: 'bg-sky-500',
-  visit: 'bg-amber-500',
-  training: 'bg-violet-500',
-  interview: 'bg-teal-500', // H3b recruitment interviews [HR §3.2.6]
-  secondment: 'bg-fuchsia-500',
-  follow_up: 'bg-emerald-500',
-  event: 'bg-rose-500',
-  task: 'bg-slate-500',
-  other: 'bg-slate-400',
-};
-const statusTone: Record<EventStatus, 'slate' | 'green' | 'red' | 'amber' | 'blue'> = {
-  scheduled: 'blue',
-  done: 'green',
-  not_done: 'red',
-  rescheduled: 'amber',
-  cancelled: 'slate',
-};
 const OFFSET_MS = 3 * 3_600_000;
 const DAY_MS = 86_400_000;
 
@@ -95,7 +53,6 @@ function startOfRiyadhMonth(offset: number, now = new Date()): Date {
   const { year, month } = riyadhParts(now);
   return new Date(Date.UTC(year, month - 1 + offset, 1) - OFFSET_MS);
 }
-const linkTo = (l?: { type: string; id: string }) => recordLink(l?.type, l?.id); // review H6
 
 /**
  * One calendar [EP §13]: day / week / month views in Riyadh time, Gregorian or Hijri labels (global toggle),
@@ -197,33 +154,47 @@ export function CalendarPage() {
         ? formatDate(range.start, { dateStyle: 'full' })
         : `${formatDate(range.start, { day: 'numeric', month: 'short' })} – ${formatDate(addDays(range.end, -1), { day: 'numeric', month: 'short', year: 'numeric' })}`;
 
-  const chip = (e: Ev, compact = false) => (
-    <button
-      key={e._id}
-      type="button"
-      onClick={() => setSelected(e)}
-      className={cx(
-        'flex w-full items-start gap-1.5 rounded-md px-1.5 py-1 text-start text-xs hover:bg-slate-100',
-        compact && 'truncate',
-      )}
-      title={e.title}
-    >
-      <span className={cx('mt-1 size-2 shrink-0 rounded-full', typeColor[e.type])} aria-hidden />
-      <span className="min-w-0 flex-1">
-        {!e.allDay && (
-          <span className="tabular text-slate-500">{formatDate(e.startAt, { timeStyle: 'short' })} </span>
-        )}
-        <span className={cx('font-medium', e.status === 'cancelled' && 'text-slate-400 line-through')}>
-          {e.title}
-        </span>
-        {!compact && (
-          <span className="ms-1">
-            <Badge tone={statusTone[e.status]}>{t(`calendar.statuses.${e.status}`)}</Badge>
+  // «خط العنوان» [DECISIONS §40 Q22 (a)]: time · title on the first line, type · place or organizer on the second.
+  const chip = (e: Ev, compact = false) => {
+    const line = eventLineParts(
+      e,
+      (iso) => formatDate(iso, { timeStyle: 'short' }),
+      (type) => t(`calendar.types.${type}`),
+    );
+    return (
+      <button
+        key={e._id}
+        type="button"
+        onClick={() => setSelected(e)}
+        className="flex w-full min-w-0 items-start gap-1.5 rounded-md px-1.5 py-1 text-start text-xs hover:bg-slate-100"
+        title={joinLine(line)}
+        aria-label={joinLine(line)}
+      >
+        <span className={cx('mt-1 size-2 shrink-0 rounded-full', typeColor[e.type])} aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate">
+            {line.time && <span className="tabular text-slate-500">{line.time} · </span>}
+            <span className={cx('font-medium', e.status === 'cancelled' && 'text-slate-400 line-through')}>
+              {e.title}
+            </span>
           </span>
-        )}
-      </span>
-    </button>
-  );
+          <span className={cx('block truncate text-[11px] text-slate-500', compact && 'hidden lg:block')}>
+            {line.type}
+            {line.where && ` · ${line.where}`}
+          </span>
+          {!compact && (
+            <span className="mt-0.5 flex flex-wrap gap-1">
+              <Badge tone={statusTone[e.status]}>{t(`calendar.statuses.${e.status}`)}</Badge>
+              {e.departmentMeeting && <Badge tone="brand">{t('calendar.departmentMeetingBadge')}</Badge>}
+              {!!e.ruleDepartmentIds?.length && <Badge>{t('calendar.sharedBadge')}</Badge>}
+            </span>
+          )}
+        </span>
+      </button>
+    );
+  };
+  // A phone shows the month as a list of the days that have items: seven columns are too narrow to read (Q22 (a)).
+  const monthDays = days.filter((d) => inMonth(d) && dayItems(d).length);
 
   return (
     <>
@@ -285,45 +256,63 @@ export function CalendarPage() {
       ) : q.isLoading ? (
         <Spinner />
       ) : view === 'month' ? (
-        <div className="grid grid-cols-7 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200">
-          {days.slice(0, 7).map((d) => (
-            <div
-              key={`h${d.toISOString()}`}
-              className="bg-slate-50 px-2 py-1 text-center text-xs font-semibold text-slate-600"
-            >
-              {formatDate(d, { weekday: 'short' })}
-            </div>
-          ))}
-          {days.map((d) => {
-            const list = dayItems(d);
-            return (
+        <>
+          <div className="space-y-2 sm:hidden">
+            {monthDays.length === 0 ? (
+              <Card>
+                <div className="text-xs text-slate-400">{t('calendar.noEvents')}</div>
+              </Card>
+            ) : (
+              monthDays.map((d) => (
+                <Card key={`a${d.toISOString()}`} className={cx(sameRiyadhDay(d) && 'ring-2 ring-brand-500')}>
+                  <div className="mb-2 text-sm font-semibold">
+                    {formatDate(d, { weekday: 'long', day: 'numeric', month: 'long' })}
+                  </div>
+                  <div className="space-y-1">{dayItems(d).map((e) => chip(e))}</div>
+                </Card>
+              ))
+            )}
+          </div>
+          <div className="hidden grid-cols-7 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 sm:grid">
+            {days.slice(0, 7).map((d) => (
               <div
-                key={d.toISOString()}
-                className={cx(
-                  'min-h-24 bg-white p-1',
-                  !inMonth(d) && 'bg-slate-50 text-slate-400',
-                  sameRiyadhDay(d) && 'ring-2 ring-inset ring-brand-500',
-                )}
+                key={`h${d.toISOString()}`}
+                className="bg-slate-50 px-2 py-1 text-center text-xs font-semibold text-slate-600"
               >
-                <div className="mb-1 text-end text-xs tabular">{formatDate(d, { day: 'numeric' })}</div>
-                <div className="space-y-0.5">
-                  {list.slice(0, 3).map((e) => chip(e, true))}
-                  {list.length > 3 && (
-                    <button
-                      className="text-[11px] text-brand-700"
-                      onClick={() => {
-                        setView('day');
-                        setOffset(Math.round((d.getTime() - startOfRiyadhDay().getTime()) / DAY_MS));
-                      }}
-                    >
-                      +{list.length - 3}
-                    </button>
-                  )}
-                </div>
+                {formatDate(d, { weekday: 'short' })}
               </div>
-            );
-          })}
-        </div>
+            ))}
+            {days.map((d) => {
+              const list = dayItems(d);
+              return (
+                <div
+                  key={d.toISOString()}
+                  className={cx(
+                    'min-h-24 bg-white p-1',
+                    !inMonth(d) && 'bg-slate-50 text-slate-400',
+                    sameRiyadhDay(d) && 'ring-2 ring-inset ring-brand-500',
+                  )}
+                >
+                  <div className="mb-1 text-end text-xs tabular">{formatDate(d, { day: 'numeric' })}</div>
+                  <div className="space-y-0.5">
+                    {list.slice(0, 3).map((e) => chip(e, true))}
+                    {list.length > 3 && (
+                      <button
+                        className="text-[11px] text-brand-700"
+                        onClick={() => {
+                          setView('day');
+                          setOffset(Math.round((d.getTime() - startOfRiyadhDay().getTime()) / DAY_MS));
+                        }}
+                      >
+                        +{list.length - 3}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
       ) : (
         <div className={cx('grid gap-3', view === 'week' && 'md:grid-cols-2 xl:grid-cols-4')}>
           {days.map((d) => {
@@ -366,309 +355,6 @@ export function CalendarPage() {
   );
 }
 
-/** Event details: status / outcome for owner and participants, reschedule, linked record [EP §13.11–13.12]. */
-function EventDialog({
-  ev,
-  onClose,
-  meId,
-  onChanged,
-}: {
-  ev: Ev | null;
-  onClose: () => void;
-  meId?: string;
-  onChanged: () => void;
-}) {
-  const { t } = useTranslation();
-  const { formatDate } = usePrefs();
-  const toast = useToast();
-  const [mode, setMode] = useState<'status' | 'reschedule' | 'marketing' | null>(null);
-  const [status, setStatus] = useState<EventStatus>('done');
-  const [outcome, setOutcome] = useState('');
-  const [nextFollowUp, setNextFollowUp] = useState('');
-  const [organizer, setOrganizer] = useState('');
-  const [mLocation, setMLocation] = useState('');
-  const [startAt, setStartAt] = useState('');
-  const [endAt, setEndAt] = useState('');
-  const save = useMutation({
-    mutationFn: (body: Record<string, unknown>) =>
-      patch<{ marketingNotice?: string }>(`/calendar/events/${ev!._id}`, body),
-    onSuccess: (r) => {
-      onChanged();
-      setMode(null);
-      toast(
-        r?.marketingNotice === 'sent'
-          ? t('calendar.marketingSent')
-          : r?.marketingNotice === 'no_department'
-            ? t('calendar.marketingNoDept')
-            : t('actions.save'),
-        r?.marketingNotice === 'no_department' ? 'error' : undefined,
-      );
-      onClose();
-    },
-    onError: (e) => toast(errorMessage(e), 'error'),
-  });
-  if (!ev) return null;
-  const mine = ev.ownerId === meId || ev.participantIds?.includes(meId ?? '');
-  const href = linkTo(ev.link);
-  return (
-    <Dialog open onClose={onClose} title={ev.title}>
-      <div className="space-y-3 text-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={cx('size-2.5 rounded-full', typeColor[ev.type])} aria-hidden />
-          <span>{t(`calendar.types.${ev.type}`)}</span>
-          <Badge tone={statusTone[ev.status]}>{t(`calendar.statuses.${ev.status}`)}</Badge>
-        </div>
-        <dl className="grid grid-cols-[110px_1fr] gap-x-2 gap-y-1">
-          <dt className="text-slate-500">{t('calendar.start')}</dt>
-          <dd className="tabular">
-            {formatDate(
-              ev.startAt,
-              ev.allDay ? { dateStyle: 'full' } : { dateStyle: 'full', timeStyle: 'short' },
-            )}
-            <span className="ms-2 text-xs text-slate-500">({ev.startHijri})</span>
-          </dd>
-          <dt className="text-slate-500">{t('calendar.end')}</dt>
-          <dd className="tabular">
-            {formatDate(
-              ev.endAt,
-              ev.allDay ? { dateStyle: 'medium' } : { dateStyle: 'medium', timeStyle: 'short' },
-            )}
-          </dd>
-          {ev.meetingType && (
-            <>
-              <dt className="text-slate-500">{t('calendar.meetingType')}</dt>
-              <dd>{ev.meetingType}</dd>
-            </>
-          )}
-          {ev.location && (
-            <>
-              <dt className="text-slate-500">{t('calendar.location')}</dt>
-              <dd>{ev.location}</dd>
-            </>
-          )}
-          {ev.locationUrl && (
-            <>
-              <dt className="text-slate-500">{t('calendar.locationUrl')}</dt>
-              <dd>
-                <a
-                  href={ev.locationUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="break-all text-brand-700 hover:underline"
-                  dir="ltr"
-                >
-                  {ev.locationUrl}
-                </a>
-              </dd>
-            </>
-          )}
-          {ev.organizer && (
-            <>
-              <dt className="text-slate-500">{t('calendar.organizer')}</dt>
-              <dd>{ev.organizer}</dd>
-            </>
-          )}
-          {ev.meetingUrl && (
-            <>
-              <dt className="text-slate-500">{t('calendar.meetingUrl')}</dt>
-              <dd>
-                <a
-                  href={ev.meetingUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="break-all text-brand-700 hover:underline"
-                  dir="ltr"
-                >
-                  {ev.meetingUrl}
-                </a>
-              </dd>
-            </>
-          )}
-          {ev.description && (
-            <>
-              <dt className="text-slate-500">{t('tasks.description')}</dt>
-              <dd className="whitespace-pre-wrap">{ev.description}</dd>
-            </>
-          )}
-          {ev.outcome && (
-            <>
-              <dt className="text-slate-500">{t('calendar.outcome')}</dt>
-              <dd className="whitespace-pre-wrap">{ev.outcome}</dd>
-            </>
-          )}
-          {ev.nextFollowUpAt && (
-            <>
-              <dt className="text-slate-500">{t('calendar.nextFollowUp')}</dt>
-              <dd className="tabular">
-                {formatDate(ev.nextFollowUpAt, { dateStyle: 'medium', timeStyle: 'short' })}
-              </dd>
-            </>
-          )}
-          {ev.link && (
-            <>
-              <dt className="text-slate-500">{t('calendar.linkedRecord')}</dt>
-              <dd>
-                {href ? (
-                  <a href={href} className="inline-flex items-center gap-1 text-brand-700 hover:underline">
-                    <LinkIcon className="size-3" aria-hidden /> {ev.link.label ?? ev.link.id}
-                  </a>
-                ) : (
-                  (ev.link.label ?? ev.link.id)
-                )}
-              </dd>
-            </>
-          )}
-        </dl>
-        {ev.marketingNotifiedAt && (
-          <Alert kind="success">
-            {t('calendar.marketingNotifiedOn', {
-              date: formatDate(ev.marketingNotifiedAt, { dateStyle: 'medium' }),
-            })}
-          </Alert>
-        )}
-        {!ev.readOnly && mine && ev.status !== 'cancelled' && (
-          <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-            <Button variant="secondary" onClick={() => setMode('status')}>
-              {t('calendar.setStatus')}
-            </Button>
-            {ev.ownerId === meId && (
-              <Button variant="secondary" onClick={() => setMode('reschedule')}>
-                {t('calendar.reschedule')}
-              </Button>
-            )}
-            {ev.ownerId === meId && !ev.marketingNotifiedAt && (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setOrganizer(ev.organizer ?? '');
-                  setMLocation(ev.location ?? '');
-                  setMode('marketing');
-                }}
-              >
-                {t('calendar.notifyMarketing')}
-              </Button>
-            )}
-            {ev.ownerId === meId && (
-              <Button
-                variant="ghost"
-                onClick={() =>
-                  window.confirm(t('calendar.cancelConfirm')) && save.mutate({ status: 'cancelled' })
-                }
-              >
-                {t('calendar.cancelEvent')}
-              </Button>
-            )}
-          </div>
-        )}
-        {mode === 'status' && (
-          <div className="space-y-2 rounded-lg bg-slate-50 p-3">
-            <Field label={t('common.status')}>
-              <Select value={status} onChange={(e) => setStatus(e.target.value as EventStatus)}>
-                {EVENT_STATUSES.filter((s) => s !== 'rescheduled').map((s) => (
-                  <option key={s} value={s}>
-                    {t(`calendar.statuses.${s}`)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field
-              label={t('calendar.outcome')}
-              hint={ev.link?.type === 'customer' ? t('calendar.outcomeToLogHint') : undefined}
-            >
-              <Textarea rows={2} value={outcome} onChange={(e) => setOutcome(e.target.value)} />
-            </Field>
-            <Field label={t('calendar.nextFollowUp')}>
-              <Input
-                type="datetime-local"
-                dir="ltr"
-                value={nextFollowUp}
-                onChange={(e) => setNextFollowUp(e.target.value)}
-              />
-            </Field>
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setMode(null)}>
-                {t('actions.cancel')}
-              </Button>
-              <Button
-                loading={save.isPending}
-                onClick={() =>
-                  save.mutate({
-                    status,
-                    outcome: outcome || undefined,
-                    nextFollowUpAt: nextFollowUp ? localInputToIso(nextFollowUp) : undefined,
-                  })
-                }
-              >
-                {t('actions.save')}
-              </Button>
-            </div>
-          </div>
-        )}
-        {mode === 'marketing' && (
-          <div className="space-y-2 rounded-lg bg-slate-50 p-3">
-            <p className="text-xs text-slate-600">{t('calendar.marketingHint')}</p>
-            <Field label={t('calendar.location')} required>
-              <Input value={mLocation} onChange={(e) => setMLocation(e.target.value)} />
-            </Field>
-            <Field label={t('calendar.organizer')} required>
-              <Input value={organizer} onChange={(e) => setOrganizer(e.target.value)} />
-            </Field>
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setMode(null)}>
-                {t('actions.cancel')}
-              </Button>
-              <Button
-                disabled={!organizer.trim() || !mLocation.trim()}
-                loading={save.isPending}
-                onClick={() => save.mutate({ needsMarketing: true, organizer, location: mLocation })}
-              >
-                {t('calendar.notifyMarketing')}
-              </Button>
-            </div>
-          </div>
-        )}
-        {mode === 'reschedule' && (
-          <div className="space-y-2 rounded-lg bg-slate-50 p-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label={t('calendar.start')} required>
-                <Input
-                  type="datetime-local"
-                  dir="ltr"
-                  value={startAt}
-                  onChange={(e) => setStartAt(e.target.value)}
-                />
-              </Field>
-              <Field label={t('calendar.end')} required>
-                <Input
-                  type="datetime-local"
-                  dir="ltr"
-                  value={endAt}
-                  onChange={(e) => setEndAt(e.target.value)}
-                />
-              </Field>
-            </div>
-            <p className="text-xs text-slate-500">{t('calendar.rescheduleHint')}</p>
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setMode(null)}>
-                {t('actions.cancel')}
-              </Button>
-              <Button
-                disabled={!startAt || !endAt}
-                loading={save.isPending}
-                onClick={() =>
-                  save.mutate({ startAt: localInputToIso(startAt), endAt: localInputToIso(endAt) })
-                }
-              >
-                {t('calendar.reschedule')}
-              </Button>
-            </div>
-          </div>
-        )}
-      </div>
-    </Dialog>
-  );
-}
-
 interface NewEventForm {
   title: string;
   type: EventType;
@@ -684,6 +370,7 @@ interface NewEventForm {
   organizer?: string;
   locationUrl?: string;
   needsMarketing?: boolean;
+  departmentMeeting?: boolean;
 }
 
 /** New meeting / visit / training with participants (name search) and an optional linked record [EP §13.8, §13.12]. */
@@ -700,6 +387,8 @@ function NewEventDialog({
 }) {
   const { t } = useTranslation();
   const toast = useToast();
+  const { user } = useAuth();
+  const depts = useDepartments();
   const [error, setError] = useState<string>();
   const [pq, setPq] = useState('');
   const [participants, setParticipants] = useState<Person[]>([]);
@@ -711,6 +400,8 @@ function NewEventDialog({
   const form = useForm<NewEventForm>({ defaultValues: { type: 'meeting' } });
   const meetingTypes = useRequestsMeta().data?.lists.meetingTypes ?? [];
   const needsMarketing = form.watch('needsMarketing');
+  const type = form.watch('type');
+  const departmentMeeting = form.watch('departmentMeeting');
   useEffect(() => {
     if (open && preset) {
       form.setValue('linkType', preset.linkType);
@@ -722,7 +413,7 @@ function NewEventDialog({
   const create = form.handleSubmit(async (v) => {
     setError(undefined);
     try {
-      const r = await post<{ marketingNotice?: string }>('/calendar/events', {
+      const r = await post<{ marketingNotice?: string; ruleDepartmentIds?: string[] }>('/calendar/events', {
         title: v.title,
         type: v.type,
         startAt: localInputToIso(v.startAt),
@@ -737,13 +428,21 @@ function NewEventDialog({
         meetingType: v.meetingType || undefined,
         organizer: v.organizer || undefined,
         needsMarketing: !!v.needsMarketing,
+        departmentMeeting: v.type === 'meeting' && !!v.departmentMeeting,
       });
+      // The server decides who else sees it; the organizer is told which departments the rules added (Q23).
+      const sharedWith = (r.ruleDepartmentIds ?? [])
+        .filter((d) => d !== user?.departmentId)
+        .map((d) => lookupName(depts.data?.items, d))
+        .filter(Boolean);
       toast(
         r.marketingNotice === 'sent'
           ? t('calendar.marketingSent')
           : r.marketingNotice === 'no_department'
             ? t('calendar.marketingNoDept')
-            : t('actions.save'),
+            : sharedWith.length
+              ? t('calendar.sharedToast', { names: sharedWith.join(t('common.listSeparator')) })
+              : t('actions.save'),
         r.marketingNotice === 'no_department' ? 'error' : undefined,
       );
       onCreated();
@@ -785,7 +484,23 @@ function NewEventDialog({
             <Input type="datetime-local" dir="ltr" {...form.register('endAt', { required })} />
           </Field>
         </div>
-        <Field label={t('calendar.participants')} hint={t('calendar.participantsHint')}>
+        {type === 'meeting' && user?.departmentId && (
+          <label className="flex items-start gap-2 rounded-lg border border-slate-200 p-3 text-sm">
+            <input type="checkbox" className="mt-1" {...form.register('departmentMeeting')} />
+            <span>
+              <span className="font-medium">{t('calendar.departmentMeeting')}</span>
+              <span className="block text-xs text-slate-500">
+                {t('calendar.departmentMeetingHint', {
+                  name: lookupName(depts.data?.items, user.departmentId) || t('calendar.yourDepartment'),
+                })}
+              </span>
+            </span>
+          </label>
+        )}
+        <Field
+          label={t('calendar.participants')}
+          hint={departmentMeeting ? t('calendar.participantsMeetingHint') : t('calendar.participantsHint')}
+        >
           <div className="space-y-2">
             <Input value={pq} onChange={(e) => setPq(e.target.value)} placeholder={t('actions.search')} />
             {people.data?.items.length ? (
@@ -862,15 +577,17 @@ function NewEventDialog({
           <Field label={t('calendar.linkedRecord')}>
             <Select {...form.register('linkType')}>
               <option value="">—</option>
-              <option value="customer">{t('tasks.sources.customer')}</option>
-              <option value="opportunity">{t('tasks.sources.opportunity')}</option>
-              <option value="sales_request">{t('tasks.sources.sales_request')}</option>
-              <option value="task">{t('tasks.sources.task')}</option>
-              <option value="ticket">{t('tasks.sources.ticket')}</option>
-              <option value="hr_request">{t('tasks.sources.hr_request')}</option>
+              {LINK_TYPES.map((x) => (
+                <option key={x} value={x}>
+                  {t(`calendar.linkTypes.${x}`)}
+                </option>
+              ))}
             </Select>
           </Field>
-          <Field label={t('tasks.sourceId')} hint={t('tasks.sourceHint')}>
+          <Field
+            label={t('tasks.sourceId')}
+            hint={departmentMeeting ? t('tasks.sourceHint') : t('calendar.linkSharedHint')}
+          >
             <Input dir="ltr" {...form.register('linkId')} />
           </Field>
         </div>

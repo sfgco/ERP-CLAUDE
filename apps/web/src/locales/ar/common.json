@@ -570,7 +570,32 @@
     "marketingNotified": "أُشعر التسويق",
     "marketingNotifiedOn": "أُشعر قسم التسويق بتاريخ {{date}}",
     "nextFollowUp": "موعد المتابعة القادمة",
-    "outcomeToLogHint": "النتيجة تُسجَّل تلقائيًا في سجل التواصل للعميل"
+    "outcomeToLogHint": "النتيجة تُسجَّل تلقائيًا في سجل التواصل للعميل",
+    "organizerName": "المنظِّم",
+    "departmentMeeting": "اجتماع داخلي للقسم",
+    "departmentMeetingHint": "يظهر لكل موظفي {{name}} ويصلهم الإشعار والتذكير دون تسمية كل واحد منهم",
+    "yourDepartment": "قسمك",
+    "departmentMeetingBadge": "اجتماع القسم",
+    "participantsMeetingHint": "موظفو القسم مدعوون كلهم؛ أضف هنا من خارج القسم إن لزم",
+    "sharedWith": "يظهر في التقويم المشترك لـ",
+    "sharedBadge": "مشترك",
+    "readOnlyDepartment": "يظهر لك لأنك من موظفي القسم؛ يعدّله منظّمه.",
+    "readOnlyRule": "يظهر لك في التقويم المشترك بحسب الطلب المرتبط، للاطلاع فقط.",
+    "sharedToast": "حُفظ الموعد، ويظهر في التقويم المشترك لـ: {{names}}",
+    "linkSharedHint": "رقم السجل. قد يظهر الموعد في التقويم المشترك لأقسام أخرى بحسب نوع السجل المرتبط، لمن يحق له الاطلاع عليه",
+    "linkTypes": {
+      "customer": "عميل",
+      "opportunity": "فرصة بيعية",
+      "sales_request": "طلب مبيعات",
+      "sales_contract": "عقد مبيعات",
+      "prc_request": "طلب شراء",
+      "marketing_ticket": "تذكرة مشتريات تسويقية",
+      "task": "مهمة",
+      "ticket": "تذكرة",
+      "hr_request": "طلب موظف"
+    },
+    "sharedReaderNote": "تظهر لك هنا مواعيد مرتبطة بطلبات يحق لك الاطلاع عليها، بحسب قواعد التقويم المشترك، للاطلاع فقط.",
+    "byLinkedRequest": "بحسب الطلب المرتبط"
   },
   "notifications": {
     "title": "مركز الإشعارات",

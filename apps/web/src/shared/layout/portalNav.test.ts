@@ -162,6 +162,13 @@ describe('the seven sections (DECISIONS §40 «The menu», Q29)', () => {
     expect(keys(ctx({ grants: EMPLOYEE, meta: { sharedCalendar: { member: false } } }))).not.toContain(
       'sharedCalendar',
     );
+    // EP7 (Q24): a department a shared-calendar rule names, or a participant of a shared event.
+    expect(
+      keys(ctx({ grants: EMPLOYEE, meta: { sharedCalendar: { member: false, reader: true } } })),
+    ).toContain('sharedCalendar');
+    expect(
+      keys(ctx({ grants: EMPLOYEE, meta: { sharedCalendar: { member: false, reader: false } } })),
+    ).not.toContain('sharedCalendar');
   });
 
   it('the bottom bar: الرئيسية · مهامي · التقويم · الإشعارات (Q28; the menu button is the fifth)', () => {

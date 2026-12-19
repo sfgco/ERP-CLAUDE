@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { get, patch, post } from '@/lib/api';
@@ -15,10 +15,14 @@ import { Alert, Badge, Button, Dialog, Field, Input, PageHeader, QueryError, Sel
 import { useToast } from '@/shared/ui/Toast';
 import { CalendarGrid, CalendarToolbar, useCalendarRange } from './CalendarGrid';
 import { CheckList } from './ProjectsPage';
+import { recordLink } from '@/lib/links';
+import { EventDialog as LinkedEventDialog, type Ev } from '../calendar/EventDialog';
 
 interface SharedMeta {
   departments: { _id: string; code: string; nameAr: string }[];
   member: boolean;
+  /** EP7 [DECISIONS §40 Q24]: the caller reads «التقويم المشترك» — a member, a department a rule names, a participant. */
+  reader?: boolean;
   myDepartmentId: string | null;
   eventKinds: string[];
   prepStatuses: string[];
@@ -44,6 +48,11 @@ interface SharedEvent {
   attachmentIds: string[];
   startHijri?: string;
   tasks?: { _id: string; number: string; title: string; status: string; dueAt?: string }[];
+  /** MKT §9's occasion; otherwise an event the rules of «التقويم المشترك» shared by its linked request (EP7, Q23). */
+  shared?: boolean;
+  ruleDepartmentIds?: string[];
+  source?: 'event' | 'module';
+  link?: { type: string; id: string; label?: string };
 }
 const prepTone = (status: string | undefined, list: string[]) => (!status ? 'slate' : status === list[list.length - 1] ? 'green' : status === list[0] ? 'slate' : 'amber') as 'slate' | 'green' | 'amber';
 
@@ -55,6 +64,9 @@ const prepTone = (status: string | undefined, list: string[]) => (!status ? 'sla
 export function SharedCalendarPage() {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const cal = useCalendarRange('month');
   const meta = useQuery({ queryKey: ['calendar', 'shared', 'meta'], queryFn: () => get<SharedMeta>('/calendar/shared/meta'), staleTime: 60_000 });
@@ -96,7 +108,7 @@ export function SharedCalendarPage() {
       />
       {m && !m.member && (
         <div className="mb-3">
-          <Alert kind="info">{t('mkt.shared.notMember')}</Alert>
+          <Alert kind="info">{m.reader ? t('calendar.sharedReaderNote') : t('mkt.shared.notMember')}</Alert>
         </div>
       )}
       {q.isError ? (
@@ -110,7 +122,26 @@ export function SharedCalendarPage() {
           items={q.data.items.map((e) => ({
             id: e._id,
             at: e.startAt,
-            node: (
+            node: !e.shared ? (
+              // EP7 [DECISIONS §40 Q23]: shared by its linked request — read only; a module's own item opens its record.
+              <button
+                type="button"
+                onClick={() => {
+                  const href = e.source === 'module' ? recordLink(e.link?.type, e.link?.id) : undefined;
+                  if (href) navigate(href);
+                  else if (e.source !== 'module') select(e._id);
+                }}
+                title={e.title}
+                className={cx('block w-full rounded-md border-s-4 border-s-sky-600 bg-sky-50 px-1.5 py-1 text-start text-xs hover:bg-sky-100', e.status === 'cancelled' && 'text-slate-400 line-through')}
+              >
+                <span className="block truncate font-medium">{e.title}</span>
+                {cal.view !== 'month' && (
+                  <span className="block truncate text-slate-600 tabular">
+                    {formatDate(e.startAt, { timeStyle: 'short' })} · {t('calendar.byLinkedRequest')}
+                  </span>
+                )}
+              </button>
+            ) : (
               <button type="button" onClick={() => select(e._id)} title={e.title} className={cx('block w-full rounded-md border-s-4 border-s-brand-600 bg-brand-50 px-1.5 py-1 text-start text-xs hover:bg-brand-100', e.status === 'cancelled' && 'text-slate-400 line-through')}>
                 <span className="block truncate font-medium">{e.title}</span>
                 {cal.view !== 'month' && (
@@ -125,7 +156,10 @@ export function SharedCalendarPage() {
         />
       )}
       {creating && m && <EventDialog meta={m} onClose={() => setCreating(false)} />}
-      {selected && m && deep.data && <EventView ev={deep.data} meta={m} onClose={() => select(null)} />}
+      {selected && m && deep.data && deep.data.shared && <EventView ev={deep.data} meta={m} onClose={() => select(null)} />}
+      {selected && deep.data && !deep.data.shared && (
+        <LinkedEventDialog ev={deep.data as unknown as Ev} meId={user?.id} onClose={() => select(null)} onChanged={() => qc.invalidateQueries({ queryKey: ['calendar'] })} />
+      )}
     </>
   );
 }
