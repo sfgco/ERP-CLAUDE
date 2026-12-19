@@ -345,6 +345,16 @@ export const SETTING_DEFINITIONS = {
     schema: z.number().int().min(1),
     default: 1, // EP §16: the manager distributes department work
   }),
+  'news.approvalRequired': def({
+    key: 'news.approvalRequired',
+    labelAr: 'أخبار الأقسام تحتاج اعتماد مدير القسم قبل النشر',
+    // EP6 [EP §12; DECISIONS §40 Q6]: «لا حاجة للاعتمادات» — off: a department's news publishes on «إرسال للنشر».
+    descriptionAr: 'عند الإيقاف يُنشر خبر القسم عند إرساله؛ وما كان بانتظار الاعتماد يبقى لمدير القسم. مؤقت حتى اعتماد المالك',
+    group: 'general',
+    schema: z.boolean(),
+    default: false,
+    provisional: true,
+  }),
   'news.staffAuthoringDepartments': def({
     key: 'news.staffAuthoringDepartments',
     labelAr: 'موظفو القسم يكتبون أخبار قسمهم ويرسلونها لاعتماد المدير (لكل قسم؛ الافتراضي مفعّل)',

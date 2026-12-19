@@ -17,7 +17,8 @@ newsRouter.get(
   '/departments',
   requireAuth(),
   asyncHandler(async (req: AuthedRequest, res) => {
-    res.json({ items: await svc.publishableDepartments(req.auth.user) });
+    // EP6: whether this user may issue a circular (the executive only — the server checks it again on every write).
+    res.json({ items: await svc.publishableDepartments(req.auth.user), canCircular: svc.mayIssueCircular(req) });
   }),
 );
 
@@ -35,6 +36,9 @@ newsRouter.get(
     if (q.view === 'pending') filter.state = 'pending_approval';
     if (q.view === 'manage') filter.state = { $ne: 'archived' };
     if (q.departmentCode) filter.departmentCode = q.departmentCode;
+    // EP6: an item with no kind is «خبر».
+    if (q.kind === 'circular') filter.kind = 'circular';
+    if (q.kind === 'news') filter.kind = { $ne: 'circular' };
     if (q.q) filter.title = arabicSearchRegex(q.q);
     const sort: Record<string, 1 | -1> = q.view === 'feed' ? { pinned: -1, publishedAt: -1 } : { updatedAt: -1 };
     const [items, total] = await Promise.all([
@@ -66,7 +70,7 @@ newsRouter.get(
     const [attachments, dept, caps, hist] = await Promise.all([
       Attachment.find({ _id: { $in: [...n.attachmentIds, ...(n.coverAttachmentId ? [n.coverAttachmentId] : [])] } }).select('originalName mimeType size').lean(),
       Department.findById(n.departmentId).select('nameAr').lean(),
-      svc.viewerCapabilities(req.auth.user, n),
+      svc.viewerCapabilities(req.auth.user, n, req),
       svc.history(String(n._id)),
     ]);
     res.json({ ...n.toObject(), attachments, departmentName: dept?.nameAr, ...caps, history: hist });

@@ -1,11 +1,14 @@
+import { Types } from 'mongoose';
 import type { AuthedRequest } from '../../core/http/context';
 import { revenueFacts } from './invoices.service';
 import { revenueRows, revenueTotals } from './revenue.service';
 import { duesFilter, expenseFilter, moneyTotals } from './payments.service';
 import { syncCases } from './cases.service';
 import { FinCase } from './cases.model';
-import { Invoice } from './invoices.model';
+import { ISSUED, Invoice } from './invoices.model';
 import { FinReceipt } from './receipts.model';
+import { scrapPlacesOf } from '../sales/scrapFinance';
+import { customerPlacesOf } from '../crm/service';
 import type { FinReach } from './access';
 
 /** The Finance custodies an employee holds — read by HR for the employee's own «العهدة» (DECISIONS §40 Q14). */
@@ -115,4 +118,64 @@ export async function initiativeRevenue(fromDay: string, toDay: string): Promise
     }))
     .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : x.number.localeCompare(y.number)));
   return { rows, totalHalalas: rows.reduce((s, r) => s + r.amountHalalas, 0) };
+}
+
+/** One place's sales in a period (FIN-a): revenue before VAT and the invoiced weight, totals only. */
+export interface SoldByPlaceRow {
+  /** «السكراب»: scrap the cooperative sold; «الكرتون والورق»: the material sales of the items asked for. */
+  kind: 'scrap' | 'material';
+  region: string;
+  city: string;
+  revenueHalalas: number;
+  weightKg: number;
+  /** Finance's documents behind the figure, for «موقع الشاهد». */
+  invoiceIds: string[];
+}
+
+const KG_PER_UNIT: Record<string, number> = { ton: 1000, kg: 1 };
+const riyadhBounds = (fromDay: string, toDay: string) => ({ $gte: new Date(`${fromDay}T00:00:00+03:00`), $lte: new Date(`${toDay}T23:59:59.999+03:00`) });
+
+/**
+ * FIN-a [OPS §5 «مبيعات السكراب والورق»; DECISIONS §44 Q25, Q26, O8]: what Operations' monthly report reads of Finance —
+ * revenue and invoiced weight in a period, totals only, by the region and city of the invoice's source. The revenue is the
+ * one rule of «الإيرادات» (§30 Q4): issued invoices and notes by issue date (Riyadh), before VAT, a credit note negative.
+ * - «السكراب»: the invoices of sold scrap requests; the place is where the load left (the request's region, else the
+ *   customer's), the weight the invoice lines' tons or kilograms.
+ * - «الكرتون والورق»: the lines of the price-list items given (`materialItemIds` — Operations' setting, empty until the owner
+ *   gives it; nothing is read while it is empty); until a material sale has an Operations step its place is the buyer's.
+ * The weight counts the invoices only — a note changes the money, not what left. A sale with no place keeps empty strings.
+ */
+export async function soldRevenueByPlace(fromDay: string, toDay: string, opts: { materialItemIds?: readonly string[] } = {}): Promise<{ rows: SoldByPlaceRow[]; totals: Record<'scrap' | 'material', { revenueHalalas: number; weightKg: number }> }> {
+  const items = (opts.materialItemIds ?? []).filter((x) => /^[0-9a-f]{24}$/i.test(x));
+  const base = { deletedAt: null, ...ISSUED, issueDateTime: riyadhBounds(fromDay, toDay) };
+  const [scrap, material] = await Promise.all([
+    Invoice.find({ ...base, source: 'scrap' }).select('docType subtotalHalalas lines sourceRef customerId').lean(),
+    items.length ? Invoice.find({ ...base, source: { $ne: 'scrap' }, 'lines.itemId': { $in: items.map((x) => new Types.ObjectId(x)) } }).select('docType lines customerId').lean() : [],
+  ]);
+  const [scrapPlaces, buyerPlaces] = await Promise.all([scrapPlacesOf(scrap.map((i) => i.sourceRef?.id)), customerPlacesOf(material.map((i) => i.customerId))]);
+  const byPlace = new Map<string, SoldByPlaceRow>();
+  const add = (kind: SoldByPlaceRow['kind'], place: { region: string; city: string } | undefined, id: unknown, revenue: number, weight: number) => {
+    const p = place ?? { region: '', city: '' };
+    const key = `${kind}|${p.region}|${p.city}`;
+    const row = byPlace.get(key) ?? { kind, region: p.region, city: p.city, revenueHalalas: 0, weightKg: 0, invoiceIds: [] };
+    row.revenueHalalas += revenue;
+    row.weightKg += weight;
+    if (!row.invoiceIds.includes(String(id))) row.invoiceIds.push(String(id));
+    byPlace.set(key, row);
+  };
+  const sign = (d?: string | null) => (d === 'credit_note' ? -1 : 1);
+  const kgOf = (l: { unit?: string | null; quantity?: number | null }) => Math.round((l.quantity ?? 0) * (KG_PER_UNIT[l.unit ?? ''] ?? 0));
+  for (const i of scrap) {
+    const weight = (i.docType ?? 'invoice') === 'invoice' ? i.lines.reduce((s, l) => s + kgOf(l), 0) : 0;
+    add('scrap', scrapPlaces.get(String(i.sourceRef?.id)), i._id, sign(i.docType) * i.subtotalHalalas, weight);
+  }
+  const wanted = new Set(items);
+  for (const i of material) {
+    const lines = i.lines.filter((l) => l.itemId && wanted.has(String(l.itemId)));
+    const weight = (i.docType ?? 'invoice') === 'invoice' ? lines.reduce((s, l) => s + kgOf(l), 0) : 0;
+    add('material', buyerPlaces.get(String(i.customerId)), i._id, sign(i.docType) * lines.reduce((s, l) => s + (l.lineTotalHalalas ?? 0), 0), weight);
+  }
+  const rows = [...byPlace.values()].sort((a, b) => a.kind.localeCompare(b.kind) || a.region.localeCompare(b.region, 'ar') || a.city.localeCompare(b.city, 'ar'));
+  const total = (k: SoldByPlaceRow['kind']) => rows.filter((r) => r.kind === k).reduce((t, r) => ({ revenueHalalas: t.revenueHalalas + r.revenueHalalas, weightKg: t.weightKg + r.weightKg }), { revenueHalalas: 0, weightKg: 0 });
+  return { rows, totals: { scrap: total('scrap'), material: total('material') } };
 }

@@ -33,8 +33,9 @@ export const CROSSED_MODULE_AR = {
  * classification Governance uses, and only the detail Governance has no notion of (a Sales rep, a Marketing campaign or
  * platform) goes in `scope`. Every write is a new version (golden rule 3), made by the module's role (`module`).
  */
-export type ModuleSource = 'sales' | 'cs' | 'procurement' | 'it' | 'marketing' | 'sustainability';
-export const MODULE_SOURCES: readonly ModuleSource[] = ['sales', 'cs', 'procurement', 'it', 'marketing', 'sustainability'];
+export type ModuleSource = 'sales' | 'cs' | 'procurement' | 'it' | 'marketing' | 'sustainability' | 'ops';
+/** GOV-a [DECISIONS §44]: Operations joins the six — its measures come with its monthly report (OR6). */
+export const MODULE_SOURCES: readonly ModuleSource[] = ['sales', 'cs', 'procurement', 'it', 'marketing', 'sustainability', 'ops'];
 
 export interface ModuleCell {
   /** The module; it is also the code of the module's department (the responsible department of the cell). */

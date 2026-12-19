@@ -156,6 +156,13 @@ export async function customerKindsOf(ids: readonly unknown[]): Promise<Map<stri
   const rows = await Customer.find({ _id: { $in: unique }, deletedAt: null }).select('kind').lean();
   return new Map(rows.map((c) => [String(c._id), (c.kind ?? 'organization') as 'individual' | 'organization']));
 }
+/** The region and city of each customer file — for Finance's sales by place (FIN-a, DECISIONS §44 Q25, O8) — never copied. */
+export async function customerPlacesOf(ids: readonly unknown[]): Promise<Map<string, { region: string; city: string }>> {
+  const unique = [...new Set(ids.filter(Boolean).map(String))].filter((x) => /^[0-9a-f]{24}$/i.test(x));
+  if (!unique.length) return new Map();
+  const rows = await Customer.find({ _id: { $in: unique } }).select('region city').lean();
+  return new Map(rows.map((c) => [String(c._id), { region: c.region ?? '', city: c.city ?? '' }]));
+}
 export const countCustomers = (filter: FilterQuery<unknown>) =>
   Customer.countDocuments({ deletedAt: null, ...filter });
 export const countLeads = (filter: FilterQuery<unknown>) =>

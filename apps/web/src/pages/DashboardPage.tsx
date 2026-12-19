@@ -552,13 +552,14 @@ function NewsFeed() {
   const { formatDate } = usePrefs();
   // The news page's own query key, so the two share the cache.
   const q = useQuery({
-    queryKey: ['news', { view: 'feed', limit: 5 }],
-    queryFn: () => get<Paged<NewsRow>>('/news?view=feed&limit=5'),
+    queryKey: ['news', { view: 'feed', kind: 'news', limit: 5 }],
+    queryFn: () => get<Paged<NewsRow>>('/news?view=feed&kind=news&limit=5'),
     enabled: can('news', 'view'),
   });
   if (!can('news', 'view')) return null;
   return (
     <div className="mt-4">
+      <CircularsStrip />
       <HomeCard
         title={t('dashboard.cards.news')}
         q={q}
@@ -589,6 +590,32 @@ function NewsFeed() {
         ) : null}
       </HomeCard>
     </div>
+  );
+}
+
+/** EP6 [DECISIONS §40 Q7]: the executive's circulars still inside their publishing window, above the news feed. */
+function CircularsStrip() {
+  const { t } = useTranslation();
+  const { formatDate } = usePrefs();
+  const q = useQuery({
+    queryKey: ['news', { view: 'feed', kind: 'circular', limit: 5 }],
+    queryFn: () => get<Paged<NewsRow>>('/news?view=feed&kind=circular&limit=5'),
+  });
+  if (!q.data?.items.length) return null;
+  return (
+    <section className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-3" aria-label={t('dashboard.circulars')}>
+      <h2 className="mb-1 text-sm font-semibold text-blue-900">{t('dashboard.circulars')}</h2>
+      <ul className="space-y-1">
+        {q.data.items.map((n) => (
+          <li key={n._id} className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <Link to={`/news/${n._id}`} className="font-medium text-blue-900 hover:underline">
+              {n.title}
+            </Link>
+            <span className="text-xs text-blue-800 tabular">{formatDate(n.publishedAt ?? n.createdAt, { dateStyle: 'medium' })}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

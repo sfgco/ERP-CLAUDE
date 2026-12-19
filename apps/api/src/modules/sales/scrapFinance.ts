@@ -3,6 +3,7 @@ import { SALES_REQUEST_STATE_AR, type ScrapDirection } from '@eayni/shared';
 import { notify } from '../../core/notifications/service';
 import { publish } from '../../core/outbox/service';
 import { SalesRequest, SalesRequestAction } from './requests.model';
+import { customerPlacesOf } from '../crm/service';
 
 /**
  * Scrap money through Finance [SAL §5.6 «حالة تحويل المبلغ»; OPS §2.2 step 8; DECISIONS §30 Q8]. The owner: scrap goes
@@ -115,4 +116,22 @@ export async function scrapWithDirection(ids: string[]): Promise<Set<string>> {
   if (!valid.length) return new Set();
   const rows = await SalesRequest.find({ _id: { $in: valid }, type: 'scrap', 'scrap.direction': { $in: ['buy', 'sell'] } }).select('_id').lean();
   return new Set(rows.map((r) => String(r._id)));
+}
+
+/**
+ * Where each scrap request's load left from — FIN-a [DECISIONS §44 Q25 «جميع ما سبق»]: the request's own region, else its
+ * customer's; the customer's city. The same reading as Operations' intake (`opsPort`).
+ */
+export async function scrapPlacesOf(ids: readonly unknown[]): Promise<Map<string, { region: string; city: string }>> {
+  const unique = [...new Set(ids.filter(Boolean).map(String))].filter((x) => Types.ObjectId.isValid(x));
+  if (!unique.length) return new Map();
+  const rows = await SalesRequest.find({ _id: { $in: unique } }).select('customerId details.region').lean();
+  const customers = await customerPlacesOf(rows.map((r) => r.customerId));
+  return new Map(
+    rows.map((r) => {
+      const c = customers.get(String(r.customerId));
+      const own = (r.details as { region?: unknown } | undefined)?.region;
+      return [String(r._id), { region: (typeof own === 'string' && own.trim()) || c?.region || '', city: c?.city ?? '' }];
+    }),
+  );
 }

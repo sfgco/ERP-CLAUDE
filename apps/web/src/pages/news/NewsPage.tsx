@@ -19,10 +19,11 @@ export function NewsPage({ view: initial = 'feed' }: { view?: View }) {
   const nav = useNavigate();
   const [view, setView] = useState<View>(initial);
   const [dept, setDept] = useState('');
+  const [kind, setKind] = useState('');
   const [q, setQ] = useState('');
   const [editor, setEditor] = useState(false);
   const depts = useDepartments(true);
-  const list = useNews({ view, departmentCode: dept || undefined, q: q || undefined, limit: 50 });
+  const list = useNews({ view, departmentCode: dept || undefined, kind: kind || undefined, q: q || undefined, limit: 50 });
   const publisher = can('news', 'create');
   const views: View[] = publisher ? ['feed', 'archive', 'manage', 'pending'] : ['feed', 'archive'];
   return (
@@ -55,6 +56,11 @@ export function NewsPage({ view: initial = 'feed' }: { view?: View }) {
             </option>
           ))}
         </Select>
+        <Select value={kind} onChange={(e) => setKind(e.target.value)} aria-label={t('news.kind')}>
+          <option value="">{t('news.allKinds')}</option>
+          <option value="news">{t('news.kinds.news')}</option>
+          <option value="circular">{t('news.kinds.circular')}</option>
+        </Select>
         <Input placeholder={t('actions.search')} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       {list.isError ? (
@@ -75,7 +81,10 @@ export function NewsPage({ view: initial = 'feed' }: { view?: View }) {
                   {n.pinned && <Pin className="me-1 inline size-4 text-amber-600" aria-hidden />}
                   {n.title}
                 </Link>
-                {view !== 'feed' && <Badge tone={newsTone[n.state]}>{t(`news.states.${n.state}`)}</Badge>}
+                <span className="flex shrink-0 gap-1">
+                  {n.kind === 'circular' && <Badge tone="blue">{t('news.kinds.circular')}</Badge>}
+                  {view !== 'feed' && <Badge tone={newsTone[n.state]}>{t(`news.states.${n.state}`)}</Badge>}
+                </span>
               </div>
               <div className="mt-1 text-xs text-slate-500">
                 {n.departmentName ?? t(`departments.${n.departmentCode}`, n.departmentCode)} · {n.authorName}{' '}

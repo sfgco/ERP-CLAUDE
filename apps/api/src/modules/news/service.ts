@@ -79,8 +79,15 @@ async function canEdit(user: UserDoc, news: NewsDoc): Promise<boolean> {
   );
 }
 
+/** EP6 [EP §12.1; DECISIONS §40 Q7 (a)]: «التعاميم فقط من الإدارة العليا» — a circular is the executive's alone. */
+export const mayIssueCircular = (req: AuthedRequest) => req.auth.roleCodes.includes('executive');
+function assertCircularRight(req: AuthedRequest, kinds: (string | null | undefined)[]) {
+  if (kinds.includes('circular') && !mayIssueCircular(req)) throw forbidden('التعاميم من الإدارة العليا فقط؛ انشر خبراً لقسمك');
+}
+
 export async function createNews(req: AuthedRequest, input: CreateNewsInput): Promise<NewsDoc> {
   const user = req.auth.user;
+  assertCircularRight(req, [input.kind]);
   const allowed = await publishableDepartments(user);
   const code =
     input.departmentCode ??
@@ -98,6 +105,7 @@ export async function createNews(req: AuthedRequest, input: CreateNewsInput): Pr
       [
         {
           ...rest,
+          kind: input.kind ?? 'news',
           pinned: canPin ? pinned : false,
           number: await nextNumber('news', session),
           departmentId: dept.departmentId,
@@ -130,10 +138,12 @@ export async function updateNews(
   const user = req.auth.user;
   const approver = await canApprove(user, news);
   if (!(await canEdit(user, news))) throw forbidden();
+  assertCircularRight(req, [news.kind, input.kind]);
   if (news.state === 'archived') throw badRequest('الخبر مؤرشف');
   // Go-live review E4: authors edit drafts and rejected items; a pending item goes back to draft when edited;
-  // a published item is edited only by an approver (and the change is logged with before/after).
-  if (news.state === 'published' && !approver) throw forbidden('تعديل خبر منشور من صلاحية معتمِد القسم');
+  // a published item is edited only by an approver (and the change is logged with before/after). EP6 (Q6): with
+  // approval off, the author edits their own published item too.
+  if (news.state === 'published' && !approver && (await getSetting('news.approvalRequired'))) throw forbidden('تعديل خبر منشور من صلاحية معتمِد القسم');
   const before = news.toObject();
   const { departmentCode: _c, pinned, ...rest } = input;
   Object.assign(news, rest);
@@ -161,7 +171,10 @@ export async function updateNews(
 /** Submit for approval; HR and executive circulars (setting) and approvers themselves publish directly [DECISIONS §10]. */
 export async function submitNews(req: AuthedRequest, news: NewsDoc): Promise<NewsDoc> {
   if (!(await canEdit(req.auth.user, news))) throw forbidden();
+  assertCircularRight(req, [news.kind]);
   if (!['draft', 'rejected'].includes(news.state)) throw badRequest('الخبر ليس مسودة');
+  // EP6 [DECISIONS §40 Q6, Q30]: «لا حاجة للاعتمادات» — with approval off, a department's item publishes on submit.
+  if (!(await getSetting('news.approvalRequired'))) return publish(news, actorFrom(req), 'direct_publish');
   // Direct publishing needs both a direct-publish department and a role listed in news.directPublishRoles (review E4).
   const directDept = (await getSetting('news.directPublishDepartments')).includes(news.departmentCode);
   const directRole = (await getSetting('news.directPublishRoles')).some((r) =>
@@ -284,6 +297,7 @@ export async function announce(news: NewsDoc, now = new Date()): Promise<boolean
 
 export async function archiveNews(req: AuthedRequest, news: NewsDoc): Promise<NewsDoc> {
   if (!(await canEdit(req.auth.user, news))) throw forbidden();
+  assertCircularRight(req, [news.kind]);
   // Conditional on the current state and audited (review G7).
   const updated = await News.findOneAndUpdate(
     { _id: news._id, state: news.state, deletedAt: null },
@@ -304,6 +318,7 @@ export async function archiveNews(req: AuthedRequest, news: NewsDoc): Promise<Ne
 
 export async function setPinned(req: AuthedRequest, news: NewsDoc, pinned: boolean): Promise<NewsDoc> {
   if (!(await canApprove(req.auth.user, news))) throw forbidden('تثبيت الأخبار من صلاحية مدير القسم');
+  assertCircularRight(req, [news.kind]);
   const updated = await News.findOneAndUpdate(
     { _id: news._id, state: news.state, pinned: !pinned, deletedAt: null },
     { $set: { pinned } },
@@ -356,8 +371,10 @@ export async function history(newsId: string) {
   return NewsAction.find({ newsId }).sort({ at: 1 }).lean();
 }
 
-export async function viewerCapabilities(user: UserDoc, news: NewsDoc) {
-  return { canEdit: await canEdit(user, news), canApprove: await canApprove(user, news) };
+export async function viewerCapabilities(user: UserDoc, news: NewsDoc, req?: AuthedRequest) {
+  // EP6: a circular is edited, archived and pinned by the executive only.
+  const circularBlocked = news.kind === 'circular' && !!req && !mayIssueCircular(req);
+  return { canEdit: !circularBlocked && (await canEdit(user, news)), canApprove: !circularBlocked && (await canApprove(user, news)) };
 }
 
 /**
@@ -365,6 +382,10 @@ export async function viewerCapabilities(user: UserDoc, news: NewsDoc) {
  * News item published at once under Governance's department, linked to its notice. The notice has already notified
  * its recipients, so the item is marked notified (no second notification). Its files stay the notice's: their access
  * rule is the notice's recipients. The only way another module publishes news without the approval cycle.
+ *
+ * EP6 [DECISIONS §40 Q8 (a)]: Governance and Business Development are not top management. A circular is published in
+ * News only when its sender holds the executive role; otherwise nothing is published (`null`) and the notice keeps
+ * reaching its recipients with its read state, as before.
  */
 export async function publishCircular(
   input: {
@@ -380,13 +401,16 @@ export async function publishCircular(
     actor: Actor;
   },
   session?: ClientSession,
-): Promise<string> {
+): Promise<string | null> {
+  const sender = await User.findById(input.authorUserId).select('roles').lean();
+  if (!sender?.roles?.some((r) => r.role === 'executive')) return null;
   const now = new Date();
   const opts = session ? { session } : {};
   const [doc] = await News.create(
     [
       {
         number: await nextNumber('news', session),
+        kind: 'circular',
         title: input.title,
         body: input.body,
         departmentId: input.departmentId,

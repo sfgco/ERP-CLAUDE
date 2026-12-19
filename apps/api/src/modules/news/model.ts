@@ -1,10 +1,12 @@
 import { Schema, model } from 'mongoose';
-import { NEWS_STATES } from '@eayni/shared';
+import { NEWS_KINDS, NEWS_STATES } from '@eayni/shared';
 
 /** News & circulars [EP §12]: per-department publishing, approval (DECISIONS §10), pin, audience, window, archive. */
 const newsSchema = new Schema(
   {
     number: { type: String, required: true, unique: true },
+    /** EP6: «خبر» or «تعميم» (the executive's); an older item with none reads as «خبر» — nothing is back-filled. */
+    kind: { type: String, enum: NEWS_KINDS },
     title: { type: String, required: true },
     body: { type: String, required: true },
     departmentId: { type: Schema.Types.ObjectId, ref: 'Department', required: true, index: true },
