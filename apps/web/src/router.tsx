@@ -11,6 +11,7 @@ import { MfaPage } from './pages/auth/MfaPage';
 import { ChangePasswordPage } from './pages/auth/ChangePasswordPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { NotificationsPage } from './pages/NotificationsPage';
+import { SearchPage } from './pages/search/SearchPage';
 import { SecurityPage } from './pages/me/SecurityPage';
 import { TasksPage } from './pages/tasks/TasksPage';
 import { CalendarPage } from './pages/calendar/CalendarPage';
@@ -215,6 +216,8 @@ export const router = createBrowserRouter([
             children: [
               { path: '/', element: <DashboardPage /> },
               { path: '/notifications', element: <NotificationsPage /> },
+              // The chooser of the search by document number [DECISIONS §45 Q18].
+              { path: '/search', element: <SearchPage /> },
               // «الملف الشخصي» [EP §5–8, §11; HR §3.4–3.10] (DECISIONS §40 Q10–Q18): one URL per tab, the section's own
               // address opens the first tab the user sees. The old addresses below lead to their tab.
               {

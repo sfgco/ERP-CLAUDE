@@ -8,6 +8,7 @@ import { usePrefs } from '@/lib/preferences';
 import { get } from '@/lib/api';
 import { cx } from '@/shared/ui';
 import { BrandLockup } from './BrandLockup';
+import { HeaderSearch } from './HeaderSearch';
 import {
   BOTTOM_BAR,
   activeAddress,
@@ -121,6 +122,8 @@ export function AppShell() {
           </button>
           <BrandLockup className="h-9 w-auto min-w-0 max-w-full object-contain lg:hidden" />
           <div className="ms-auto flex items-center gap-1 sm:gap-2">
+            {/* The search by document number [DECISIONS §45 Q15–Q19]. */}
+            <HeaderSearch />
             <div
               className="flex rounded-lg border border-slate-200 p-0.5 text-xs"
               role="group"

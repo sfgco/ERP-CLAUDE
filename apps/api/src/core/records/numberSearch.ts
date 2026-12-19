@@ -92,44 +92,51 @@ async function allowed(req: AuthedRequest, type: string, id: string): Promise<bo
   }
 }
 
+/**
+ * The records of `types` that carry one of `numbers` and that the caller may read, the caller's own department first.
+ * Every lookup runs, found or not, so the work does not depend on what the caller may see.
+ */
+export async function findByNumber(req: AuthedRequest, numbers: string[], types: readonly string[]): Promise<NumberResult[]> {
+  const found = await Promise.all(
+    numbers.flatMap((n) =>
+      types.map(async (type) => {
+        const reg = lookups.get(type);
+        if (!reg) return [];
+        let hits: NumberHit[] = [];
+        try {
+          hits = await reg.lookup(n, req);
+        } catch (err) {
+          logger.warn({ err, type }, 'number search: lookup failed');
+        }
+        const kept = await Promise.all(hits.map(async (h) => ((await allowed(req, type, h.id)) ? h : null)));
+        return kept
+          .filter((h): h is NumberHit => !!h)
+          .map((h) => ({
+            type,
+            id: h.id,
+            ...(h.linkId ? { linkId: h.linkId } : {}),
+            ...(h.sub ? { sub: h.sub } : {}),
+            label: h.label,
+            departmentCode: h.departmentCode ?? reg.departmentCode,
+          }));
+      }),
+    ),
+  );
+  const results = found.flat();
+  // The caller's own department first, then the order of the prefix's table (Q18).
+  const mine = await callerDepartmentCode(req);
+  const rank = (r: NumberResult) => (r.departmentCode === mine ? 0 : 1);
+  return results.sort((a, b) => rank(a) - rank(b));
+}
+
 export async function searchByNumber(req: AuthedRequest, raw: string): Promise<NumberSearchResponse> {
   const q = normalizeDocNumber(raw);
   const shown = q.ok ? (q.number ?? `${q.prefix}-${q.seq}`) : null;
   const types = q.ok ? (DOC_NUMBER_RECORDS[q.prefix] ?? []) : [];
-  const results: NumberResult[] = [];
+  let results: NumberResult[] = [];
   if (q.ok && types.length) {
     const numbers = q.number ? [q.number] : (await yearsOf(q.prefix, Number(q.seq))).map((y) => `${q.prefix}-${y}-${q.seq}`);
-    // Every lookup of the prefix runs, found or not, so the work does not depend on what the caller may see.
-    const found = await Promise.all(
-      numbers.flatMap((n) =>
-        types.map(async (type) => {
-          const reg = lookups.get(type);
-          if (!reg) return [];
-          let hits: NumberHit[] = [];
-          try {
-            hits = await reg.lookup(n, req);
-          } catch (err) {
-            logger.warn({ err, type }, 'number search: lookup failed');
-          }
-          const kept = await Promise.all(hits.map(async (h) => ((await allowed(req, type, h.id)) ? h : null)));
-          return kept
-            .filter((h): h is NumberHit => !!h)
-            .map((h) => ({
-              type,
-              id: h.id,
-              ...(h.linkId ? { linkId: h.linkId } : {}),
-              ...(h.sub ? { sub: h.sub } : {}),
-              label: h.label,
-              departmentCode: h.departmentCode ?? reg.departmentCode,
-            }));
-        }),
-      ),
-    );
-    results.push(...found.flat());
-    // The caller's own department first, then the order of the prefix's table (Q18).
-    const mine = await callerDepartmentCode(req);
-    const rank = (r: NumberResult) => (r.departmentCode === mine ? 0 : 1);
-    results.sort((a, b) => rank(a) - rank(b));
+    results = await findByNumber(req, numbers, types);
   }
   // One entry per search (Q19): the number and how many results, never a record's content.
   await recordAudit(actorFrom(req), {
