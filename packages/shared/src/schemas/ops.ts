@@ -245,6 +245,20 @@ export const opsVisitActionSchema = z
   .strict();
 export type OpsVisitActionInput = z.infer<typeof opsVisitActionSchema>;
 
+/**
+ * «نقل الزيارة» (OR3, DECISIONS §44 Q11): the Operations manager moves a visit that has not started to other employees
+ * of Operations or to a team, with a reason; logged, and both sides are told.
+ */
+export const OPS_VISIT_MOVABLE_STATES = ['scheduled', 'confirmed', 'postponed'] as const;
+export const opsVisitMoveSchema = z
+  .object({
+    assigneeUserIds: z.array(objectIdSchema).max(10).default([]),
+    teamId: objectIdSchema.nullable().optional(),
+    reason: z.string().trim().min(1, 'اذكر سبب النقل').max(2000),
+  })
+  .strict();
+export type OpsVisitMoveInput = z.infer<typeof opsVisitMoveSchema>;
+
 /** Photos before / after and the findings of an inspection, added while the visit runs. */
 export const opsVisitUpdateSchema = z
   .object({
