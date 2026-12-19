@@ -249,7 +249,9 @@ describe('Operations O2 — field visits, the field screen, weights, scrap, cale
     await setSetting('ops.lateGraceHours', 0, SYSTEM_ACTOR);
     expect((await runVisitLateAlerts(later)).notified).toBe(1);
     expect((await runVisitLateAlerts(later)).notified).toBe(0);
-    const day = await api(fx.t.fahad).get('/ops/visits/day');
+    // The field screen of the visit's own Riyadh day: 30 minutes from now is tomorrow after 23:30 Riyadh.
+    const visitDay = new Date(new Date(soon.scheduledStart).getTime() + 3 * 3600_000).toISOString().slice(0, 10);
+    const day = await api(fx.t.fahad).get(`/ops/visits/day?day=${visitDay}`);
     expect(day.body.items.map((i: { number: string }) => i.number)).toContain(soon.number);
   });
 });
