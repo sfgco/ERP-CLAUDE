@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { emailSchema, objectIdSchema, paginationSchema, phoneSchema, riyadhDaySchema } from './common';
 import { OPPORTUNITY_STAGES } from './sales';
+import { CONTRACT_STATES } from './salesPricing';
 
 /**
  * CRM core shared by Sales, Customer Service, Operations and Sustainability [SAL §4.1, §19; CS §6.2–6.3, §6.8].
@@ -192,6 +193,11 @@ export const listCustomersQuerySchema = paginationSchema.extend({
    */
   hasOpenOpportunity: z.coerce.boolean().optional(),
   opportunityStage: z.enum(OPPORTUNITY_STAGES).optional(),
+  /**
+   * «حالة العقد» [SAL §6.3; DECISIONS §42 Q13]: the customers whose contract — of those the caller may see — is in this
+   * state, or `none` for the customers with none. A customer with several shows the state of `customerContractState`.
+   */
+  contractState: z.enum([...CONTRACT_STATES, 'none']).optional(),
   /** Created between two Riyadh days, inclusive (dashboard «العملاء الجدد» drill-down, SAL §13). */
   createdFrom: riyadhDaySchema.optional(),
   createdTo: riyadhDaySchema.optional(),

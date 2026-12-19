@@ -9,6 +9,8 @@ import { QUOTE_APPROVAL_LEVELS, QUOTE_STATES, SALES_ORDER_STATES } from '@eayni/
 const quoteLineSchema = new Schema(
   {
     itemId: { type: Schema.Types.ObjectId, ref: 'PriceItem', required: true },
+    /** The price-list item's name, kept on new lines (R3, DECISIONS §42 Q14): the document prints it over the line's text. */
+    itemNameAr: { type: String },
     descriptionAr: { type: String, required: true },
     unit: { type: String, required: true },
     quantity: { type: Number, required: true },
@@ -74,6 +76,11 @@ const quoteSchema = new Schema(
       byUserId: { type: Schema.Types.ObjectId },
     },
     salesOrderId: { type: Schema.Types.ObjectId, ref: 'SalesOrder' },
+    /**
+     * «بيع مباشر» [DECISIONS §42 Q17]: made from «طلب فوترة» on the customer file — the customer accepted at the counter,
+     * so the quote is recorded accepted with no document sent, and its order goes to Finance as a billing request.
+     */
+    directSale: { type: Boolean },
     notesForCustomer: { type: String },
     internalNotes: { type: String },
     attachmentIds: { type: [Schema.Types.ObjectId], default: [] },

@@ -58,6 +58,14 @@ async function loadFor(
   if (!c) throw notFound();
   return { c, eff };
 }
+/** The contracts the caller may see or edit, as a filter; null when none (the customer file and list read it — Q13). */
+export async function contractScopeFilter(
+  req: AuthedRequest,
+  action: 'view' | 'edit' = 'view',
+): Promise<FilterQuery<unknown> | null> {
+  const eff = await permissionOn(req, 'sales.contracts', action);
+  return eff ? { deletedAt: null, ...scopeFilter(req, eff) } : null;
+}
 export async function canAccessContract(req: AuthedRequest, id: string): Promise<boolean> {
   const eff = await permissionOn(req, 'sales.contracts', 'view');
   return !!eff && !!(await SalesContract.exists({ _id: id, deletedAt: null, ...scopeFilter(req, eff) }));

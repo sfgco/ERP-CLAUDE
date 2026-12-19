@@ -2,6 +2,8 @@ import { Router } from 'express';
 import type { z } from 'zod';
 import {
   createOpportunitySchema,
+  directSaleSchema,
+  type DirectSaleInput,
   listOpportunitiesQuerySchema,
   opportunityStageSchema,
   reassignOpportunitiesSchema,
@@ -15,6 +17,8 @@ import type { AuthedRequest } from '../../core/http/context';
 import { requireAuth } from '../../core/auth/middleware';
 import { authorize } from '../../core/rbac/authorize';
 import * as svc from './service';
+import { customerDocuments } from './customerFile';
+import { directSale } from './quotes.service';
 
 export const salesRouter = Router();
 
@@ -25,6 +29,26 @@ salesRouter.get(
   authorize('sales.opportunities', 'view'),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json(await svc.salesHome(req));
+  }),
+);
+
+/** «العقود والمستندات» on the customer file [DECISIONS §42 Q13] — each list under the caller's own scope on it. */
+salesRouter.get(
+  '/customers/:id/documents',
+  requireAuth(),
+  authorize('crm.customers', 'view'),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.json(await customerDocuments(req, req.params.id));
+  }),
+);
+/** «طلب فوترة» when nothing is ready: the direct sale from the price list [DECISIONS §42 Q17; FIN §7]. */
+salesRouter.post(
+  '/customers/:id/direct-sale',
+  requireAuth(),
+  authorize('sales.quotes', 'create'),
+  validate(directSaleSchema),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    res.status(201).json(await directSale(req, req.params.id, req.body as DirectSaleInput));
   }),
 );
 

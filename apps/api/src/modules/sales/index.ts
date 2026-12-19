@@ -5,6 +5,7 @@ import { registerTagRenamer } from '../../core/tags/service';
 import { registerTaskSourceResolver } from '../../core/tasks/service';
 import {
   permissionOn,
+  registerCustomerContractsReader,
   registerCustomerCreatedHook,
   registerLeadConvertedHook,
   registerOpportunityCustomersReader,
@@ -19,6 +20,7 @@ import { canAccessContract, runContractAlerts } from './contracts.service';
 import { SalesContract } from './contracts.model';
 import { canAccessLibraryDoc } from './management.service';
 import { registerSalesReports } from './reports';
+import { customerContractStates, customersInContractState } from './customerFile';
 import { financeMayReadSource } from '../ops/share';
 import {
   canAccessOpportunity,
@@ -85,6 +87,8 @@ export function registerSalesModule(): void {
       ? opportunityCustomerIds(req.auth.user, { resource: 'sales.opportunities', action: 'view', ...eff }, q)
       : null;
   });
+  // «حالة العقد» on the customers list: over the contracts the caller may see [DECISIONS §42 Q13].
+  registerCustomerContractsReader({ states: customerContractStates, customersIn: customersInContractState });
   registerTagRenamer(async (scope, from, to) => {
     if (scope !== 'sales') return;
     if (to)

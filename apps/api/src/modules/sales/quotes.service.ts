@@ -5,6 +5,7 @@ import {
   QUOTE_STATE_AR,
   VAT_RATE_BP,
   type CreateQuoteInput,
+  type DirectSaleInput,
   type QuoteApprovalLevel,
 } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
@@ -18,6 +19,7 @@ import { claimAttachments } from '../../core/files/service';
 import { Attachment } from '../../core/files/model';
 import { storage } from '../../core/files/storage';
 import { escapeHtml, htmlDocument } from '../../core/templates/render';
+import { BRAND_LOCKUP } from '../../core/templates/brandLogo';
 import { composeAndSend } from '../../core/email/service';
 import { User } from '../../core/auth/model';
 import { withTransaction } from '../../db';
@@ -37,6 +39,7 @@ import { effectivePrices } from './pricing.service';
 import { Quote, QuoteEvent, SalesOrder, type QuoteDoc } from './quotes.model';
 import { SalesRequest } from './requests.model';
 import { transitionRequest } from './requests.service';
+import { requestBilling } from './billing';
 
 type QuoteHydrated = HydratedDocument<QuoteDoc>;
 const isManagerScope = (s: string) => s === 'department' || s === 'all';
@@ -47,6 +50,7 @@ const roundHalfUp = (n: number) => Math.floor(n + 0.5);
 // ------------------------------------------------------------------------------------------------
 export interface ComputedLine {
   itemId: string;
+  itemNameAr: string;
   descriptionAr: string;
   unit: string;
   quantity: number;
@@ -87,6 +91,7 @@ export async function computeLines(lines: CreateQuoteInput['lines']) {
     const vat = roundHalfUp((lineTotal * VAT_RATE_BP) / 10_000);
     out.push({
       itemId: l.itemId,
+      itemNameAr: p.nameAr,
       descriptionAr: l.descriptionAr ?? p.nameAr,
       unit: p.unit,
       quantity: l.quantity,
@@ -163,6 +168,14 @@ async function loadFor(
   if (!q) throw notFound();
   return { q, eff };
 }
+/** The quotes (and their orders, which carry the same keys) the caller may see or edit, as a filter; null when none. */
+export async function quoteScopeFilter(
+  req: AuthedRequest,
+  action: 'view' | 'edit' = 'view',
+): Promise<FilterQuery<unknown> | null> {
+  const eff = await permissionOn(req, 'sales.quotes', action);
+  return eff ? { deletedAt: null, ...scopeFilter(req, eff) } : null;
+}
 export async function canAccessQuote(req: AuthedRequest, id: string): Promise<boolean> {
   const eff = await permissionOn(req, 'sales.quotes', 'view');
   return !!eff && !!(await Quote.exists({ _id: id, deletedAt: null, ...scopeFilter(req, eff) }));
@@ -193,11 +206,13 @@ function serialize(
   if (seesInternal(req, q, eff)) return o;
   for (const k of INTERNAL_KEYS) delete o[k];
   o.lines = q.lines.map((l) => ({
+    itemNameAr: l.itemNameAr,
     descriptionAr: l.descriptionAr,
     unit: l.unit,
     quantity: l.quantity,
     netUnitPriceHalalas: l.netUnitPriceHalalas,
     lineTotalHalalas: l.lineTotalHalalas,
+    vatRateBp: l.vatRateBp,
     vatHalalas: l.vatHalalas,
   }));
   delete o.events;
@@ -231,7 +246,7 @@ async function validateLinks(
 export async function createQuote(
   req: AuthedRequest,
   input: CreateQuoteInput,
-  opts: { previousQuoteId?: string; version?: number } = {},
+  opts: { previousQuoteId?: string; version?: number; directSale?: boolean } = {},
 ) {
   await validateLinks(req, input.customerId, input.opportunityId, input.requestId);
   const computed = await computeLines(input.lines);
@@ -256,6 +271,7 @@ export async function createQuote(
           ...computed,
           approval: { requiredLevel: level, limitsUnset },
           validityDays,
+          ...(opts.directSale ? { directSale: true } : {}),
           notesForCustomer: input.notesForCustomer,
           internalNotes: input.internalNotes,
           attachmentIds: input.attachmentIds,
@@ -474,9 +490,11 @@ export async function getQuote(req: AuthedRequest, id: string) {
     canEdit: isOwner && q.state === 'draft',
     canSubmit: isOwner && q.state === 'draft',
     canApprove,
-    canSend: isOwner && q.state === 'approved',
+    canSend: isOwner && !q.directSale && q.state === 'approved',
     canRespond: isOwner && (q.state === 'sent' || q.state === 'negotiating'),
-    canRevise: isOwner && ['sent', 'negotiating', 'rejected'].includes(q.state),
+    canRevise: isOwner && !q.directSale && ['sent', 'negotiating', 'rejected'].includes(q.state),
+    // A direct sale whose discount needed approval is completed by its owner once approved (Q17).
+    canCompleteDirectSale: isOwner && !!q.directSale && q.state === 'approved',
     rejectionReasons,
   });
 }
@@ -728,11 +746,14 @@ export interface CustomerQuoteDto {
   validUntil?: string;
   customer: { nameAr: string; number?: string };
   lines: {
+    /** The price-list item's name; absent on lines made before R3, whose one text is `descriptionAr`. */
+    itemNameAr?: string;
     descriptionAr: string;
     unit: string;
     quantity: number;
     unitPriceHalalas: number;
     lineTotalHalalas: number;
+    vatRateBp: number;
     vatHalalas: number;
   }[];
   subtotalHalalas: number;
@@ -753,11 +774,14 @@ export function toCustomerQuoteDto(
     validUntil: validUntil.toISOString(),
     customer,
     lines: q.lines.map((l) => ({
+      itemNameAr: l.itemNameAr ?? undefined,
       descriptionAr: l.descriptionAr,
       unit: PRICE_UNIT_AR[l.unit as keyof typeof PRICE_UNIT_AR] ?? l.unit,
       quantity: l.quantity,
+      // The net unit price only: no list price, no discount, no previous price [SAL §7.3; DECISIONS §42 Q48].
       unitPriceHalalas: l.netUnitPriceHalalas,
       lineTotalHalalas: l.lineTotalHalalas,
+      vatRateBp: l.vatRateBp ?? VAT_RATE_BP,
       vatHalalas: l.vatHalalas,
     })),
     subtotalHalalas: q.subtotalHalalas,
@@ -771,19 +795,47 @@ const fmtDate = (d: string) =>
   new Intl.DateTimeFormat('ar-SA-u-nu-latn', { timeZone: 'Asia/Riyadh', dateStyle: 'medium' }).format(
     new Date(d),
   );
-/** Renders ONLY the DTO: there is no list price, discount or previous price to leak. */
+const pct = (bp: number) => `${(bp / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`;
+/** A heading in Arabic with its English under it, as the previous program's quotation has it (Q14). */
+const bi = (ar: string, en: string) =>
+  `${ar}<br><span style="font-size:11px;font-weight:normal;color:#555" dir="ltr">${en}</span>`;
+/**
+ * The customer's copy of a quote, in the order of the previous program's «عرض سعر» (DECISIONS §42 Q14): the head
+ * («عرض سعر / Quotation», the seller, the logo opposite); under a rule the customer on one side and «المرجع»,
+ * «تاريخ الإصدار», «تاريخ الانتهاء» on the other; the lines with bilingual headings; the three totals; «الوصف».
+ * Renders ONLY the DTO: there is no list price, discount or previous price to leak (Q48). The seller is the
+ * cooperative's name from «اسم الجهة» until Finance's seller read reaches Sales (R6) — no address, phone or tax number
+ * is printed from anywhere else, and no placeholder stands in for them.
+ */
 export function renderCustomerQuoteHtml(dto: CustomerQuoteDto, orgName: string): string {
   const rows = dto.lines
-    .map(
-      (l) =>
-        `<tr><td>${escapeHtml(l.descriptionAr)}</td><td>${escapeHtml(l.unit)}</td><td>${l.quantity}</td><td>${sar(l.unitPriceHalalas)}</td><td>${sar(l.lineTotalHalalas)}</td><td>${sar(l.vatHalalas)}</td></tr>`,
-    )
+    .map((l, i) => {
+      const name = l.itemNameAr ?? l.descriptionAr;
+      const desc =
+        l.itemNameAr && l.descriptionAr && l.descriptionAr !== l.itemNameAr
+          ? `<div style="font-size:12px;color:#555">${escapeHtml(l.descriptionAr)}</div>`
+          : '';
+      return `<tr><td>${i + 1}</td><td><strong>${escapeHtml(name)}</strong>${desc}</td><td>${l.quantity.toLocaleString('en-US')} ${escapeHtml(l.unit)}</td><td>${sar(l.unitPriceHalalas)}</td><td>${sar(l.lineTotalHalalas)}</td><td>${pct(l.vatRateBp)}</td><td>${sar(l.vatHalalas)}</td><td>${sar(l.lineTotalHalalas + l.vatHalalas)}</td></tr>`;
+    })
     .join('');
-  const body = `<div style="text-align:center"><h2>${escapeHtml(orgName)}</h2><h3>عرض سعر</h3><p>رقم: ${escapeHtml(dto.number)} · النسخة ${dto.version} · التاريخ: ${fmtDate(dto.issuedAt)}${dto.validUntil ? ` · ساري حتى ${fmtDate(dto.validUntil)}` : ''}</p></div>
-<p>السادة / ${escapeHtml(dto.customer.nameAr)} المحترمين،</p>
-<table><thead><tr><th>البند</th><th>الوحدة</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>الضريبة (15%)</th></tr></thead><tbody>${rows}</tbody></table>
-<p>الإجمالي قبل الضريبة: <strong>${sar(dto.subtotalHalalas)}</strong> · ضريبة القيمة المضافة: <strong>${sar(dto.vatTotalHalalas)}</strong> · الإجمالي: <strong>${sar(dto.totalHalalas)}</strong></p>
-${dto.notes ? `<p>${escapeHtml(dto.notes)}</p>` : ''}<p style="margin-top:48px">قسم المبيعات</p>`;
+  const meta = (k: string, v: string) =>
+    `<tr><th style="border:0;padding:2px 8px;color:#555;font-weight:normal">${k}</th><td style="border:0;padding:2px 8px"><strong>${v}</strong></td></tr>`;
+  const body = `<header style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px">
+<div><div style="font-size:26px;font-weight:bold">عرض سعر</div><div style="font-size:14px;color:#555" dir="ltr">Quotation</div><div style="margin-top:10px;font-weight:bold">${escapeHtml(orgName)}</div></div>
+<img src="${BRAND_LOCKUP.dataUri}" alt="${BRAND_LOCKUP.altAr}" width="${BRAND_LOCKUP.width}" height="${BRAND_LOCKUP.height}" style="height:56px;width:auto">
+</header>
+<hr style="border:0;border-top:2px solid #0f766e;margin:16px 0">
+<section style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:16px">
+<div><div style="color:#555">تفاصيل بيانات العميل</div><div style="font-size:18px"><strong>${escapeHtml(dto.customer.nameAr)}</strong></div></div>
+<table style="width:auto">${meta('المرجع', `${escapeHtml(dto.number)} · النسخة ${dto.version}`)}${meta('تاريخ الإصدار', fmtDate(dto.issuedAt))}${dto.validUntil ? meta('تاريخ الانتهاء', fmtDate(dto.validUntil)) : ''}</table>
+</section>
+<table><thead><tr><th>#</th><th>${bi('المنتج', 'Products')}</th><th>${bi('الكمية', 'Qty')}</th><th>${bi('سعر الوحدة', 'Unit Price')}</th><th>${bi('الإجمالي قبل الضريبة', 'Total Before VAT')}</th><th>${bi('الضريبة %', 'VAT%')}</th><th>${bi('الضريبة', 'VAT')}</th><th>${bi('الإجمالي', 'Amount')}</th></tr></thead><tbody>${rows}</tbody></table>
+<table style="width:auto;margin-top:12px;margin-inline-start:auto"><tbody>
+<tr><th>الإجمالي قبل الضريبة</th><td>${sar(dto.subtotalHalalas)}</td></tr>
+<tr><th>إجمالي الضريبة</th><td>${sar(dto.vatTotalHalalas)}</td></tr>
+<tr><th>المجموع</th><td><strong>${sar(dto.totalHalalas)}</strong></td></tr>
+</tbody></table>
+${dto.notes ? `<section style="margin-top:16px"><div style="color:#555">الوصف</div><p style="white-space:pre-wrap;margin:4px 0">${escapeHtml(dto.notes)}</p></section>` : ''}`;
   return htmlDocument(body, dto.number);
 }
 
@@ -1107,6 +1159,45 @@ export async function cancelQuote(req: AuthedRequest, id: string, reason: string
   await moveState(q, q.state, 'cancelled');
   await logAndAudit(q, 'cancelled', q.state, 'cancelled', req, reason);
   return getQuote(req, id);
+}
+
+// ------------------------------------------------------------------------------------------------
+// «بيع مباشر» from «طلب فوترة» on the customer file [DECISIONS §42 Q17; FIN §7]
+// ------------------------------------------------------------------------------------------------
+/**
+ * Items and quantities from the price list; the quote is made and submitted as any quote, so the discount matrix
+ * applies unchanged (SAL §7.2). With no approval to wait for, the customer's acceptance, the order and the billing
+ * request follow in the same step; otherwise the quote waits for its approver and its owner completes it after.
+ */
+export async function directSale(req: AuthedRequest, customerId: string, input: DirectSaleInput) {
+  const created = (await createQuote(
+    req,
+    { customerId, lines: input.lines, notesForCustomer: input.notesForCustomer, attachmentIds: [] },
+    { directSale: true },
+  )) as { _id: unknown };
+  const id = String(created._id);
+  const submitted = (await submitQuote(req, id)) as { state: string };
+  if (submitted.state !== 'approved') return { completed: false, quote: submitted };
+  return completeDirectSale(req, id, { note: input.note });
+}
+/**
+ * The rest of a direct sale: recorded «مرسل» with no document and no send date — nothing went to the customer, so the
+ * conversion of quotes does not count it — then accepted (the order), then «طلب فوترة» to Finance (FIN §7: the
+ * invoice comes from an approved order, nothing re-typed; Finance issues it).
+ */
+export async function completeDirectSale(req: AuthedRequest, id: string, input: { note?: string } = {}) {
+  const { q } = await loadFor(req, id, 'edit');
+  if (!q.directSale) throw conflict('هذا العرض ليس بيعاً مباشراً');
+  if (q.state !== 'approved') throw conflict('يُتمّ البيع المباشر بعد اعتماد العرض');
+  const validUntil = q.validUntil ?? new Date(Date.now() + q.validityDays * 86_400_000);
+  await moveState(q, 'approved', 'sent', { sentVia: 'direct', validUntil });
+  await logAndAudit(q, 'direct_sale', 'approved', 'sent', req, input.note);
+  const accepted = (await respondQuote(req, id, { response: 'accepted', note: 'بيع مباشر' })) as {
+    salesOrder?: { _id: unknown } | null;
+  };
+  const orderId = String(accepted.salesOrder!._id);
+  await requestBilling(req, 'order', orderId, input.note ?? 'بيع مباشر');
+  return { completed: true, quote: await getQuote(req, id), salesOrderId: orderId };
 }
 
 /** Customer-facing HTML of a quote (owner / Sales / Finance), generated on demand before sending. */
