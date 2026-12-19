@@ -23,6 +23,7 @@ import { HR_DRILL_PARAMS } from '@eayni/shared';
 import { drillParams } from '../hr/_drill';
 import { offboardingTone, type OffboardingRow } from '../hr/_h3b';
 import { NewRequestDialog } from './NewRequestDialog';
+import { annualBalances, useTeamLeaveBalances, wide } from '../manager/teamLeave';
 import { stateTone, type HrRequestRow } from './_data';
 
 type View = 'mine' | 'inbox' | 'queue' | 'all';
@@ -54,7 +55,7 @@ export function RequestsListPage({ view: routeView }: { view: View }) {
   const extraFilters = Object.keys(drill).length > 0;
   // «طلباتي» lists my resignation / end of service among my requests [HR §3.10] (DECISIONS §40 Q11): still the `EOS-…`
   // record with its own page and legal dates (§22 note 1), so only while no type, state or drill filter narrows the list.
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const withEos = view === 'mine' && can('hr.offboarding', 'create') && !type && !state && !extraFilters;
   const eos = useQuery({
     queryKey: ['me', 'offboarding'],
@@ -66,6 +67,9 @@ export function RequestsListPage({ view: routeView }: { view: View }) {
     queryKey: ['hr-requests', view, type, state, JSON.stringify(drill)],
     queryFn: () => get<Paged<HrRequestRow>>(`/hr/requests?${params}`),
   });
+  const leaveScope = user?.permissions.find((p) => p.resource === 'hr.leave')?.scope;
+  const leave = useTeamLeaveBalances(view === 'inbox' && wide(leaveScope) && !!q.data?.items.some((r) => r.type === 'leave'));
+  const balances = annualBalances(leave.data);
   const titles: Record<View, string> = {
     mine: t('requests.mine'),
     inbox: t('requests.inbox'),
@@ -173,6 +177,12 @@ export function RequestsListPage({ view: routeView }: { view: View }) {
                 <Td className="font-medium">
                   {t(`requests.types.${r.type}`)}
                   {r.flags?.length > 0 && <span className="ms-1 text-xs text-amber-700">⚑</span>}
+                  {/* DECISIONS §43 Q19 (a): the requester's annual balance beside a leave request, in the team's requests. */}
+                  {r.type === 'leave' && r.employee && balances.has(r.employee.employeeNumber) && (
+                    <div className="text-xs font-normal text-slate-500 tabular">
+                      {t('team.balanceBeside', { n: balances.get(r.employee.employeeNumber) })}
+                    </div>
+                  )}
                 </Td>
                 {view !== 'mine' && (
                   <Td>

@@ -111,10 +111,12 @@ export function createBaselineGate(opts: BaselineGateOptions): () => Promise<Bas
   /** 'busy' when another container holds the lock. Errors propagate (the lock is released first). */
   async function applyUnderLock(): Promise<BaselineOutcome | 'busy'> {
     if (!(await tryAcquireBaselineLock(holder, target(), leaseMs))) return 'busy';
-    const heartbeat = setInterval(
-      () => void renewBaselineLock(holder, leaseMs).catch(() => undefined),
-      leaseMs / 3,
-    );
+    // The last renewal sent is awaited before the release: one still in flight would otherwise land after it and hold
+    // the lock for one more lease (CI 2026-12-19: the next container could not take it, baseline.test.ts).
+    let renewing: Promise<void> = Promise.resolve();
+    const heartbeat = setInterval(() => {
+      renewing = renewBaselineLock(holder, leaseMs).catch(() => undefined);
+    }, leaseMs / 3);
     try {
       // Another container may have finished between our marker read and the lock.
       if ((await readBaselineMarker()) === target()) return 'current';
@@ -125,6 +127,7 @@ export function createBaselineGate(opts: BaselineGateOptions): () => Promise<Bas
       return 'applied';
     } finally {
       clearInterval(heartbeat);
+      await renewing;
       await releaseBaselineLock(holder).catch(() => undefined);
     }
   }

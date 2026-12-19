@@ -303,9 +303,11 @@ describe('menu rules (DECISIONS §42 «The menu»): the vocabulary slice R8 writ
   ];
   const govMeta = { member: false, manager: false, executive: false, reader: false, targetsReader: false };
 
-  it('EP1 applies none of them', () => {
+  it('Q25–Q27 ship with §43 S9 for every department; R8 adds the other two', () => {
     const shipped = MENU_RULES.map((r) => r.to);
-    for (const r of R8) expect(shipped).not.toContain(r.to);
+    for (const to of ['/governance/notes', '/financial-requests/delegates', '/hr/org-chart'])
+      expect(shipped).toContain(to);
+    for (const to of ['/purchase-requests', '/sales/targets']) expect(shipped).not.toContain(to);
   });
 
   it('every rule names the decision it records', () => {
@@ -327,8 +329,9 @@ describe('menu rules (DECISIONS §42 «The menu»): the vocabulary slice R8 writ
     const c = ctx({
       meta: { finance: { finance: false, executive: false, reader: false, canRaise: true, canSend: true } },
     });
-    expect(resolve(e, 'finance', c)).not.toBeNull();
+    expect(resolve(e, 'finance', c, [])).not.toBeNull();
     expect(resolve(e, 'finance', c, R8)).toBeNull();
+    expect(resolve(e, 'finance', c)).toBeNull();
   });
 
   it('Q27 — «الهيكل التنظيمي» hidden for department managers and the executive, kept for HR', () => {
@@ -461,5 +464,100 @@ describe("the owner's EP1 walk (2026-12-16)", () => {
     // The drawer no longer scrolls as a whole, which would carry the logo and the sign-out away.
     expect(shell).not.toContain('max-w-[85vw] overflow-y-auto');
     expect(shell).not.toContain('mt-auto border-t');
+  });
+});
+
+describe('the menu outside the department (DECISIONS §43 Q18–Q20, the Sustainability plan S9)', () => {
+  // A department manager of Sustainability, as the seed's role gives him, who may raise his department's financial requests.
+  const MANAGER_GRANTS: Grants = {
+    ...EMPLOYEE,
+    'hr.employees:view': 'department',
+    'hr.attendance:view': 'department',
+    'hr.leave:view': 'department',
+    'hr.discipline:view': 'department',
+    'finance.reports:view': 'department',
+    'exports:create': 'department',
+  };
+  const finance = { finance: false, executive: false, reader: false, canRaise: true, canSend: true };
+  const governance = { member: false, manager: false, executive: false, reader: false, targetsReader: true };
+  const manager = ctx({
+    grants: MANAGER_GRANTS,
+    roles: ['employee', 'department_manager'],
+    department: 'sustainability',
+    team: true,
+    meta: { finance, governance },
+  });
+  const items = (c: NavContext, code: string) =>
+    visibleGroups(c)
+      .find((g) => g.code === code)
+      ?.items.map((i) => i.to) ?? [];
+
+  it('Finance: he keeps «الطلبات المالية» and «الأرشيف الإلكتروني» only', () => {
+    expect(items(manager, 'finance')).toEqual(
+      ['/financial-requests', '/finance/archive'].filter((to) =>
+        GROUPS.find((g) => g.code === 'finance')!.items.some((i) => i.to === to && i.show(manager)),
+      ),
+    );
+    for (const to of [
+      '/finance',
+      '/finance/custodies',
+      '/financial-requests/statements',
+      '/financial-requests/delegates',
+      '/finance/reports',
+    ])
+      expect(items(manager, 'finance'), to).not.toContain(to);
+    expect(items(manager, 'finance')).toContain('/financial-requests');
+  });
+
+  it('HR: his people, their attendance, leave and actions leave the menu; HR keeps its entries', () => {
+    for (const to of ['/hr/employees', '/hr/attendance', '/hr/leave', '/hr/discipline', '/hr/org-chart'])
+      expect(items(manager, 'hr'), to).not.toContain(to);
+    const officer = ctx({
+      grants: {
+        ...MANAGER_GRANTS,
+        'hr.employees:view': 'all',
+        'hr.employees:create': 'all',
+        'hr.attendance:view': 'all',
+        'hr.leave:view': 'all',
+      },
+      roles: ['employee', 'hr_officer', 'department_manager'],
+      department: 'hr',
+    });
+    // (attendance's own rule reads the first grant of the resource, the employee's own check-in: not this rule's to test)
+    for (const to of ['/hr/employees', '/hr/leave', '/hr/org-chart'])
+      expect(items(officer, 'hr'), to).toContain(to);
+  });
+
+  it('Governance: «المستهدفات» and «الملاحظات الرقابية» leave his menu; Governance keeps them', () => {
+    expect(items(manager, 'governance')).not.toContain('/governance/targets');
+    expect(items(manager, 'governance')).not.toContain('/governance/notes');
+    const gov = ctx({
+      grants: MANAGER_GRANTS,
+      roles: ['employee', 'department_manager'],
+      department: 'governance',
+      meta: { governance: { ...governance, member: true } },
+    });
+    expect(items(gov, 'governance')).toEqual(
+      expect.arrayContaining(['/governance/notes', '/governance/targets']),
+    );
+  });
+
+  it('Finance keeps its own menu; an employee who is not a manager is not touched by the rule', () => {
+    const staff = ctx({
+      grants: { ...MANAGER_GRANTS, 'finance.reports:view': 'all' },
+      roles: ['employee', 'finance_staff'],
+      department: 'finance',
+      meta: { finance: { ...finance, finance: true, reader: true } },
+    });
+    for (const to of ['/finance', '/finance/custodies', '/financial-requests/statements'])
+      expect(items(staff, 'finance'), to).toContain(to);
+    // A delegate who is not a department manager keeps the statements (the ruling is about department managers).
+    const delegate = ctx({
+      grants: EMPLOYEE,
+      roles: ['employee'],
+      department: 'sustainability',
+      meta: { finance: { ...finance, canSend: false } },
+    });
+    expect(items(delegate, 'finance')).toContain('/financial-requests/statements');
   });
 });
