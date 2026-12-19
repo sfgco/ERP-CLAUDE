@@ -3,6 +3,7 @@ import { DEFAULT_CS_SHARE_POLICY } from '@eayni/shared';
 import { conversation, transfer } from '../../test/csFixtures';
 import { opsApi as api, opsSetup } from '../../test/opsFixtures';
 import { setSetting } from '../../core/settings/service';
+import { Notification } from '../../core/notifications/model';
 import { SYSTEM_ACTOR } from '../../core/http/context';
 
 /**
@@ -76,5 +77,14 @@ describe('CS-a — a transfer’s phone and address in Operations [DECISIONS §4
     const fx = await opsSetup();
     const t = await transferOf(fx, { contact: { name: 'متصل تجريبي', phone: '0500000063' } });
     expect((await api(fx.t.fahad).get(`/ops/requests/cs_transfer/${t._id}`)).status).toBe(404);
+  });
+
+  it('the notice to Operations names the customer’s kind (Q3)', async () => {
+    const fx = await opsSetup();
+    const customerId = await orgCustomer(fx);
+    const t = await transferOf(fx, { customerId, contact: undefined });
+    const n = await Notification.findOne({ type: 'cs.transfer.created', userId: fx.u.khalid._id }).lean();
+    expect(n?.bodyAr).toContain(t.number);
+    expect(n?.bodyAr).toContain('(منشأة)');
   });
 });
