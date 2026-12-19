@@ -13,6 +13,7 @@ import {
   listOpsReceiptsQuerySchema,
   listOpsVisitsQuerySchema,
   opsVisitActionSchema,
+  opsVisitMoveSchema,
   opsVisitUpdateSchema,
   opsVisitWeightsSchema,
   opsWeightsSummaryQuerySchema,
@@ -70,11 +71,20 @@ r.post('/requests/:type/:id/actions', ...authed, validate(opsJobActionSchema), j
 // ---- O2: visits, the field screen, weights and materials [OPS §2.2, §2.4, §3; SUS §10] ----------------------
 
 r.get('/visits', ...authed, validate(listOpsVisitsQuerySchema, 'query'), json((req) => visits.listVisits(req, req.query as never)));
-r.get('/visits/day', ...authed, json((req) => visits.myDay(req, typeof req.query.day === 'string' && isCalendarDay(req.query.day) ? req.query.day : undefined)));
+r.get(
+  '/visits/day',
+  ...authed,
+  json((req) => {
+    const day = typeof req.query.day === 'string' && isCalendarDay(req.query.day) ? req.query.day : undefined;
+    // OR3 (Q9): «زيارات القسم» for the desk; anyone else is refused it, whatever the address says.
+    return req.query.view === 'team' ? visits.teamDay(req, day) : visits.myDay(req, day);
+  }),
+);
 r.get('/visits/:id', ...authed, json((req) => visits.getVisit(req, req.params.id)));
 r.patch('/visits/:id', ...authed, validate(opsVisitUpdateSchema), json((req) => visits.updateVisit(req, req.params.id, req.body)));
 r.post('/visits/:id/weights', ...authed, validate(opsVisitWeightsSchema), json((req) => visits.recordWeights(req, req.params.id, req.body)));
 r.post('/visits/:id/actions', ...authed, validate(opsVisitActionSchema), json((req) => visits.visitAction(req, req.params.id, req.body)));
+r.post('/visits/:id/move', ...authed, validate(opsVisitMoveSchema), json((req) => visits.moveVisit(req, req.params.id, req.body)));
 r.get('/requests/:type/:id/schedule', ...authed, json((req) => visits.jobSchedule(req, req.params.type, req.params.id)));
 r.post('/requests/:type/:id/visits', ...authed, validate(createOpsVisitSchema), json((req) => visits.createVisit(req, req.params.type, req.params.id, req.body), 201));
 // The one weights store (Q8): the form «أوزان الجمعيات والمبادرات», the daily report over every source, corrections.

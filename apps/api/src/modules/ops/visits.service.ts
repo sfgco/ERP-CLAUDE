@@ -3,6 +3,7 @@ import {
   OPS_DEPARTMENT_AR,
   OPS_OPEN_VISIT_STATES,
   OPS_VISIT_FINISH_RULE_AR,
+  OPS_VISIT_MOVABLE_STATES,
   OPS_VISIT_STATE_AR,
   OPS_VISIT_TYPE_AR,
   type CreateOpsVisitInput,
@@ -11,6 +12,7 @@ import {
   type OpsLocationInput,
   type OpsSourceType,
   type OpsVisitActionInput,
+  type OpsVisitMoveInput,
   type OpsVisitState,
   type OpsVisitType,
   type OpsVisitUpdateInput,
@@ -194,7 +196,45 @@ export async function myDay(req: AuthedRequest, day?: string) {
     .sort({ scheduledStart: 1 })
     .limit(20)
     .lean();
-  return { day: d, items: await visitCards(rows), earlierOpen: await visitCards(overdue) };
+  return { day: d, view: 'mine' as const, items: await visitCards(rows), earlierOpen: await visitCards(overdue) };
+}
+
+/**
+ * «مهامي اليوم» for the desk (OR3, DECISIONS §44 Q9) [OPS §2.4, §3, §7]: every visit of the department on the chosen day,
+ * grouped by employee and by team, each with its state, and the earlier visits still open. The desk only — the field
+ * employee keeps his own day (403 on the team's). A visit assigned to two employees and a team is under each of them.
+ */
+export async function teamDay(req: AuthedRequest, day?: string) {
+  const reach = await opsReach(req, 'ops.visits');
+  if (!reach.desk) throw forbidden('زيارات القسم لموظفي التشغيل ومديره');
+  const d = day ?? riyadhDay(new Date());
+  const [rows, overdue] = await Promise.all([
+    OpsVisit.find({ deletedAt: null, scheduledStart: { $gte: dayStart(d), $lt: dayEnd(d) } }).sort({ scheduledStart: 1 }).lean(),
+    OpsVisit.find({ deletedAt: null, scheduledStart: { $lt: dayStart(d) }, state: { $in: ['scheduled', 'confirmed', 'in_progress'] } })
+      .sort({ scheduledStart: 1 })
+      .limit(50)
+      .lean(),
+  ]);
+  const items = await visitCards(rows);
+  const groups = new Map<string, { key: string; kind: 'employee' | 'team' | 'none'; nameAr: string; items: VisitCard[] }>();
+  const into = (key: string, kind: 'employee' | 'team' | 'none', nameAr: string, v: VisitCard) => {
+    if (!groups.has(key)) groups.set(key, { key, kind, nameAr, items: [] });
+    groups.get(key)!.items.push(v);
+  };
+  for (const v of items) {
+    for (const a of v.assignees) into(`employee:${a.userId}`, 'employee', a.fullNameAr, v);
+    if (v.teamId) into(`team:${v.teamId}`, 'team', v.teamName, v);
+    if (!v.assignees.length && !v.teamId) into('none', 'none', 'غير مسندة', v);
+  }
+  const order = { employee: 0, team: 1, none: 2 } as const;
+  return {
+    day: d,
+    view: 'team' as const,
+    items,
+    groups: [...groups.values()].sort((a, b) => order[a.kind] - order[b.kind] || a.nameAr.localeCompare(b.nameAr, 'ar')),
+    earlierOpen: await visitCards(overdue),
+    canMove: reach.manager,
+  };
 }
 
 export async function getVisit(req: AuthedRequest, id: string) {
@@ -237,6 +277,7 @@ export async function getVisit(req: AuthedRequest, id: string) {
       postpone: reach.desk && ['scheduled', 'confirmed', 'in_progress'].includes(state),
       reschedule: reach.desk && ['scheduled', 'confirmed', 'postponed', 'not_done'].includes(state),
       cancel: reach.desk && OPEN.includes(state),
+      move: (await opsReach(req, 'ops.visits')).manager && (OPS_VISIT_MOVABLE_STATES as readonly string[]).includes(state),
       openJob: reach.reader,
     },
     events: events.map((e) => ({ _id: String(e._id), type: e.type, from: e.from ?? null, to: e.to ?? null, note: e.note ?? '', byName: e.byName ?? '', at: e.at })),
@@ -330,6 +371,55 @@ export async function createVisit(req: AuthedRequest, sourceType: string, source
 async function tellHolders(v: Row, type: NotificationType, body: string, req: AuthedRequest | null) {
   const me = req ? String(req.auth.user._id) : '';
   await notify({ userIds: (await holders(v)).filter((u) => u !== me), type, bodyAr: body, link: `/ops/visits/${v._id}`, data: { visitId: String(v._id) } });
+}
+
+/**
+ * «نقل الزيارة» (OR3, DECISIONS §44 Q11): the Operations manager moves a visit that has not started — scheduled,
+ * confirmed or postponed — to other employees of Operations and/or a team, with a reason. The visit keeps its number,
+ * date and request; the move is in its log and the audit, the people it left are told «نُقلت زيارة ميدانية إلى غيرك»
+ * and the people it reached «أُسندت إليك زيارة ميدانية». The Operations employee and field staff may not move it.
+ */
+export async function moveVisit(req: AuthedRequest, id: string, input: OpsVisitMoveInput) {
+  const reach = await opsReach(req, 'ops.visits');
+  if (!reach.manager) throw forbidden('نقل الزيارة لمدير التشغيل');
+  const { v } = await load(req, id);
+  if (!(OPS_VISIT_MOVABLE_STATES as readonly string[]).includes(v.state))
+    throw conflict('لا تُنقل إلا زيارة لم تبدأ: مجدولة أو مؤكدة أو مؤجلة');
+  const assigneeUserIds = [...new Set(input.assigneeUserIds)];
+  const teamId = input.teamId ?? null;
+  if (!assigneeUserIds.length && !teamId) throw badRequest('اختر الموظف أو الفريق الذي تُنقل إليه الزيارة', [{ path: 'assigneeUserIds', message: 'اختر موظفاً أو فريقاً' }]);
+  await assertPeople(assigneeUserIds);
+  if (teamId && !(await OpsTeam.exists({ _id: teamId, deletedAt: null, active: true }))) throw badRequest('الفريق غير موجود', [{ path: 'teamId', message: 'اختر فريقاً' }]);
+  const beforeIds = (v.assigneeUserIds as unknown[]).map(String);
+  const beforeTeam = v.teamId ? String(v.teamId) : null;
+  if (beforeTeam === teamId && beforeIds.length === assigneeUserIds.length && beforeIds.every((u) => assigneeUserIds.includes(u)))
+    throw badRequest('الزيارة مسندة إليهم أصلاً', [{ path: 'assigneeUserIds', message: 'اختر غير المسندين الآن' }]);
+  const holdersBefore = await holders(v);
+  const teamIds = [beforeTeam, teamId].filter(Boolean) as string[];
+  const [names, teams] = await Promise.all([userNames([...beforeIds, ...assigneeUserIds]), OpsTeam.find({ _id: { $in: teamIds } }).select('nameAr').lean()]);
+  const teamName = new Map(teams.map((t) => [String(t._id), t.nameAr as string]));
+  const label = (ids: string[], team: string | null) => [team ? teamName.get(team) : '', ...ids.map((u) => names.get(u) ?? '')].filter(Boolean).join('، ') || '—';
+  const fromAr = label(beforeIds, beforeTeam);
+  const toAr = label(assigneeUserIds, teamId);
+  await withTransaction(async (session) => {
+    await OpsVisit.updateOne(
+      { _id: v._id },
+      { $set: { assigneeUserIds: assigneeUserIds.map((u) => new Types.ObjectId(u)), ...(teamId ? { teamId: new Types.ObjectId(teamId) } : {}) }, ...(teamId ? {} : { $unset: { teamId: 1 } }) },
+      { session },
+    );
+    await logVisit(req, { visitId: v._id, type: 'moved', from: fromAr, to: toAr, note: input.reason }, session);
+    await recordAudit(actorFrom(req), { action: 'update', resource: 'ops.visits', resourceId: String(v._id), before: { assigneeUserIds: beforeIds, teamId: beforeTeam }, after: { assigneeUserIds, teamId, reason: input.reason } }, session);
+    await publish({ type: 'ops.visit.moved', aggregateType: 'ops_visit', aggregateId: String(v._id), actorUserId: String(req.auth.user._id), payload: { id: String(v._id), number: v.number, from: { assigneeUserIds: beforeIds, teamId: beforeTeam }, to: { assigneeUserIds, teamId } } }, session);
+  });
+  const moved = await OpsVisit.findById(v._id).lean();
+  const holdersAfter = await holders(moved);
+  const me = String(req.auth.user._id);
+  const body = `${v.number} — ${OPS_VISIT_TYPE_AR[v.type as OpsVisitType]} — ${v.beneficiaryName ?? ''}`;
+  const left = holdersBefore.filter((u) => !holdersAfter.includes(u) && u !== me);
+  const reached = holdersAfter.filter((u) => !holdersBefore.includes(u) && u !== me);
+  if (left.length) await notify({ userIds: left, type: 'ops.visit.moved', bodyAr: `${body} — إلى ${toAr} — ${input.reason}`, link: `/ops/visits/${v._id}`, data: { visitId: String(v._id) } });
+  if (reached.length) await notify({ userIds: reached, type: 'ops.visit.assigned', bodyAr: body, link: `/ops/visits/${v._id}`, data: { visitId: String(v._id) } });
+  return getVisit(req, id);
 }
 
 // ------------------------------------------------------------------------------------------------

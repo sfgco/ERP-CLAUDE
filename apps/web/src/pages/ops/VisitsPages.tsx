@@ -43,6 +43,7 @@ export interface VisitCard {
   scheduledStart: string;
   scheduledEnd: string;
   assignees: { userId: string; fullNameAr: string }[];
+  teamId: string | null;
   teamName: string;
   final: boolean;
   state: string;
@@ -74,7 +75,7 @@ interface VisitFull extends VisitCard {
   receipts: Receipt[];
   totalKg: number;
   requireLocation: boolean;
-  can: Record<'confirm' | 'start' | 'work' | 'finish' | 'notDone' | 'postpone' | 'reschedule' | 'cancel' | 'openJob', boolean>;
+  can: Record<'confirm' | 'start' | 'work' | 'finish' | 'notDone' | 'postpone' | 'reschedule' | 'cancel' | 'move' | 'openJob', boolean>;
   events: { _id: string; type: string; from: string | null; to: string | null; note: string; byName: string; at: string }[];
 }
 
@@ -111,6 +112,9 @@ export function VisitItem({ v }: { v: VisitCard }) {
       <div className="text-xs text-slate-500">
         {formatDateTime(v.scheduledStart)} — {[v.region, v.city, v.address].filter(Boolean).join(' — ')}
       </div>
+      {(v.teamName || v.assignees.length > 0) && (
+        <div className="text-xs text-slate-500">{[v.teamName, ...v.assignees.map((a) => a.fullNameAr)].filter(Boolean).join(t('ops.common.sep'))}</div>
+      )}
       <div className="mt-2 flex flex-wrap gap-2 text-sm">
         {v.contact.phone && (
           <a href={`tel:${v.contact.phone}`} className="inline-flex min-h-11 items-center rounded-lg border border-slate-200 px-3" dir="ltr">
@@ -130,16 +134,65 @@ export function VisitItem({ v }: { v: VisitCard }) {
   );
 }
 
-/** «مهامي اليوم» — the field employee's phone screen. */
+interface DayGroup {
+  key: string;
+  kind: 'employee' | 'team' | 'none';
+  nameAr: string;
+  items: VisitCard[];
+}
+interface DayView {
+  day: string;
+  view: 'mine' | 'team';
+  items: VisitCard[];
+  earlierOpen: VisitCard[];
+  groups?: DayGroup[];
+  canMove?: boolean;
+}
+
+/**
+ * «مهامي اليوم» — the field employee's phone screen; for the desk (the manager and «موظف التشغيل») it opens on the
+ * department's day by employee and team, one press away from their own visits (OR3, DECISIONS §44 Q9, Q10). A visit is
+ * created from its request, never here.
+ */
 export function FieldDayPage() {
   const { t } = useTranslation();
+  const meta = useOpsMeta();
   const [day, setDay] = useState(riyadhToday());
-  const q = useQuery({ queryKey: ['ops', 'day', day], queryFn: () => get<{ day: string; items: VisitCard[]; earlierOpen: VisitCard[] }>(`/ops/visits/day?day=${day}`), refetchInterval: 60_000 });
+  const [mine, setMine] = useState(false);
+  const desk = !!meta.data?.desk;
+  const view = desk && !mine ? 'team' : 'mine';
+  const q = useQuery({
+    queryKey: ['ops', 'day', day, view],
+    queryFn: () => get<DayView>(`/ops/visits/day?day=${day}${view === 'team' ? '&view=team' : ''}`),
+    enabled: !!meta.data,
+    refetchInterval: 60_000,
+  });
+  const groupName = (g: DayGroup) => (g.kind === 'none' ? t('ops.field.unassigned') : g.kind === 'team' ? t('ops.field.teamGroup', { name: g.nameAr }) : g.nameAr);
   return (
     <>
-      <PageHeader title={t('ops.field.title')} subtitle={t('ops.field.subtitle')} />
-      <div className="mb-3 max-w-xs">
-        <Input type="date" dir="ltr" value={day} onChange={(e) => setDay(e.target.value || riyadhToday())} aria-label={t('ops.field.day')} />
+      <PageHeader title={t('ops.field.title')} subtitle={view === 'team' ? t('ops.field.deskSubtitle') : t('ops.field.subtitle')} />
+      {desk && (
+        <p className="mb-3 text-sm text-slate-600">
+          {t('ops.field.where')}{' '}
+          <Link to="/ops/requests" className="text-brand-700 hover:underline">
+            {t('ops.field.openIntake')}
+          </Link>
+        </p>
+      )}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="w-full max-w-xs">
+          <Input type="date" dir="ltr" value={day} onChange={(e) => setDay(e.target.value || riyadhToday())} aria-label={t('ops.field.day')} />
+        </div>
+        {desk && (
+          <div className="flex gap-2" role="group">
+            <Button variant={view === 'team' ? 'primary' : 'secondary'} onClick={() => setMine(false)} aria-pressed={view === 'team'}>
+              {t('ops.field.viewTeam')}
+            </Button>
+            <Button variant={view === 'mine' ? 'primary' : 'secondary'} onClick={() => setMine(true)} aria-pressed={view === 'mine'}>
+              {t('ops.field.viewMine')}
+            </Button>
+          </div>
+        )}
       </div>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
@@ -148,7 +201,19 @@ export function FieldDayPage() {
       ) : (
         <div className="space-y-4">
           {!q.data.items.length ? (
-            <EmptyState title={t('ops.field.none')} />
+            <EmptyState title={view === 'team' ? t('ops.field.noneTeam') : t('ops.field.none')} />
+          ) : view === 'team' && q.data.groups ? (
+            q.data.groups.map((g) => (
+              <Card key={g.key} title={`${groupName(g)} — ${t('ops.field.count', { count: g.items.length })}`}>
+                <ul className="space-y-2">
+                  {g.items.map((v) => (
+                    <li key={v._id}>
+                      <VisitItem v={v} />
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            ))
           ) : (
             <ul className="space-y-2">
               {q.data.items.map((v) => (
@@ -299,6 +364,7 @@ export function VisitPage() {
   const toast = useToast();
   const q = useQuery({ queryKey: ['ops', 'visit', id], queryFn: () => get<VisitFull>(`/ops/visits/${id}`) });
   const [dialog, setDialog] = useState<'finish' | 'not_done' | 'postpone' | 'reschedule' | 'cancel' | 'weights' | 'docs' | null>(null);
+  const [moving, setMoving] = useState(false);
   const done = (v: VisitFull) => {
     qc.setQueryData(['ops', 'visit', id], v);
     qc.invalidateQueries({ queryKey: ['ops', 'visits'] });
@@ -352,6 +418,7 @@ export function VisitPage() {
               {v.can.notDone && <Button variant="secondary" onClick={() => setDialog('not_done')}>{t('ops.visits.notDone')}</Button>}
               {v.can.postpone && <Button variant="secondary" onClick={() => setDialog('postpone')}>{t('ops.visits.postpone')}</Button>}
               {v.can.reschedule && <Button variant="secondary" onClick={() => setDialog('reschedule')}>{t('ops.visits.reschedule')}</Button>}
+              {v.can.move && <Button variant="secondary" onClick={() => setMoving(true)}>{t('ops.visits.move')}</Button>}
               {v.can.cancel && <Button variant="danger" onClick={() => setDialog('cancel')}>{t('ops.visits.cancel')}</Button>}
             </div>
           </Card>
@@ -405,7 +472,70 @@ export function VisitPage() {
         </Card>
       </div>
       {dialog && <VisitDialog v={v} kind={dialog} onClose={() => setDialog(null)} onDone={done} />}
+      {moving && <MoveDialog v={v} onClose={() => setMoving(false)} onDone={(x) => (done(x), setMoving(false), toast(t('ops.visits.moved')))} />}
     </>
+  );
+}
+
+/** «نقل الزيارة» (OR3, Q11): the manager, before the visit starts, to other employees and/or a team, with a reason. */
+function MoveDialog({ v, onClose, onDone }: { v: VisitFull; onClose: () => void; onDone: (v: VisitFull) => void }) {
+  const { t } = useTranslation();
+  const meta = useOpsMeta();
+  const [people, setPeople] = useState<string[]>(v.assignees.map((a) => a.userId));
+  const [teamId, setTeamId] = useState(v.teamId ?? '');
+  const [reason, setReason] = useState('');
+  const m = useMutation({
+    mutationFn: () => post<VisitFull>(`/ops/visits/${v._id}/move`, { assigneeUserIds: people, teamId: teamId || null, reason: reason.trim() }),
+    onSuccess: onDone,
+  });
+  const errors = fieldErrorsFrom(m.error);
+  return (
+    <Dialog open onClose={onClose} title={t('ops.visits.moveTitle')}>
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          m.mutate();
+        }}
+      >
+        <p className="text-sm text-slate-600">{t('ops.visits.moveHint')}</p>
+        <fieldset className="space-y-1">
+          <legend className="text-sm font-medium text-slate-700">{t('ops.visits.people')}</legend>
+          {meta.data?.people.map((p) => (
+            <label key={p.userId} className="flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" checked={people.includes(p.userId)} onChange={(e) => setPeople(e.target.checked ? [...people, p.userId] : people.filter((x) => x !== p.userId))} />
+              {p.fullNameAr}
+              {!p.desk && <span className="text-xs text-slate-500">— {t('ops.job.fieldStaff')}</span>}
+            </label>
+          ))}
+          {errors.assigneeUserIds && <p className="text-xs text-red-600">{errors.assigneeUserIds}</p>}
+        </fieldset>
+        {!!meta.data?.teams.length && (
+          <Field label={t('ops.job.team')} error={errors.teamId}>
+            <Select value={teamId} onChange={(e) => setTeamId(e.target.value)}>
+              <option value="">—</option>
+              {meta.data.teams.map((tm) => (
+                <option key={tm._id} value={tm._id}>
+                  {tm.nameAr}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+        <Field label={t('ops.visits.moveReason')} required error={errors.reason}>
+          <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+        {m.error && !Object.keys(errors).length && <Alert kind="error">{errorMessage(m.error)}</Alert>}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            {t('actions.cancel')}
+          </Button>
+          <Button type="submit" loading={m.isPending} disabled={!reason.trim()}>
+            {t('ops.visits.move')}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 
