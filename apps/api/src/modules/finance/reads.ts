@@ -4,6 +4,8 @@ import { revenueRows, revenueTotals } from './revenue.service';
 import { duesFilter, expenseFilter, moneyTotals } from './payments.service';
 import { syncCases } from './cases.service';
 import { FinCase } from './cases.model';
+import { Invoice } from './invoices.model';
+import { FinReceipt } from './receipts.model';
 import type { FinReach } from './access';
 
 /** The Finance custodies an employee holds — read by HR for the employee's own «العهدة» (DECISIONS §40 Q14). */
@@ -62,4 +64,55 @@ export async function approvedRevenueOfCustomers(rows: readonly { customerId: st
   let total = 0;
   for (const r of rows) if (r.fromDay <= r.toDay) total += (await revenueFacts(OUTSIDE_READER, { scope: 'all', departmentIds: [] }, { issuedFrom: r.fromDay, issuedTo: r.toDay, customerId: r.customerId })).revenueHalalas;
   return total;
+}
+
+/** One line of initiative revenue as Finance's register counts it (FIN-s). */
+export interface InitiativeRevenueRow {
+  /** An invoice or note drafted from an initiative, or a receipt of initiative revenue without an invoice. */
+  kind: 'invoice' | 'credit_note' | 'debit_note' | 'initiative';
+  id: string;
+  /** Finance's document number; `externalNumber` is the accounting program's number of an invoice or note. */
+  number: string;
+  externalNumber: string;
+  /** A Riyadh day: an invoice's or note's issue date, a receipt's date. */
+  date: string;
+  initiativeNumber: string;
+  /** Before VAT: a credit note negative, a reversed receipt nothing — exactly the register's line. */
+  amountHalalas: number;
+  reversed: boolean;
+}
+
+/**
+ * FIN-s [SUS §3.5 N5; DECISIONS §43 Q9 (a), §30 Q4]: initiative revenue in a period, read from Finance's own register
+ * («الإيرادات», `revenueRows`) so Sustainability's «المحقق» is the figure Finance and the executive see. An invoice drafted
+ * from an initiative — and its notes — counts on its issue date, before VAT; initiative revenue without an invoice counts
+ * on the date Finance recorded its receipt; a reversed receipt counts nothing. An initiative's revenue is either invoiced
+ * or received without an invoice, never both (§30 Q9), so nothing is counted twice. Days are Riyadh days, both included.
+ */
+export async function initiativeRevenue(fromDay: string, toDay: string): Promise<{ rows: InitiativeRevenueRow[]; totalHalalas: number }> {
+  const [invoiced, received] = await Promise.all([
+    revenueRows({ from: fromDay, to: toDay, side: 'invoiced' }, { scope: { source: 'initiative' } }),
+    revenueRows({ from: fromDay, to: toDay, kind: 'initiative' }),
+  ]);
+  const [invoices, receipts] = await Promise.all([
+    invoiced.length ? Invoice.find({ _id: { $in: invoiced.map((r) => r.id) } }).select('sourceRef').lean() : [],
+    received.length ? FinReceipt.find({ _id: { $in: received.map((r) => r.id) } }).select('allocations').lean() : [],
+  ]);
+  const initiativeOf = new Map<string, string>([
+    ...invoices.map((i) => [String(i._id), i.sourceRef?.number ?? ''] as [string, string]),
+    ...receipts.map((r) => [String(r._id), r.allocations.find((a) => a.targetType === 'initiative')?.number ?? ''] as [string, string]),
+  ]);
+  const rows: InitiativeRevenueRow[] = [...invoiced, ...received]
+    .map((r) => ({
+      kind: r.kind as InitiativeRevenueRow['kind'],
+      id: r.id,
+      number: r.number,
+      externalNumber: r.externalNumber,
+      date: r.date,
+      initiativeNumber: initiativeOf.get(r.id) ?? '',
+      amountHalalas: r.subtotalHalalas,
+      reversed: r.reversed,
+    }))
+    .sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : x.number.localeCompare(y.number)));
+  return { rows, totalHalalas: rows.reduce((s, r) => s + r.amountHalalas, 0) };
 }
