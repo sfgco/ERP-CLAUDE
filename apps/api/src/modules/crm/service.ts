@@ -146,6 +146,16 @@ export async function customerIdOfParty(partyId: unknown): Promise<string | null
   const c = await Customer.findOne({ partyId, deletedAt: null }).select('_id').lean();
   return c ? String(c._id) : null;
 }
+/**
+ * The kind of each customer file — «فرد» or «منشأة» [CS §6.2, §6.3] — for Operations' intake (OR1, DECISIONS §44 Q3),
+ * read from the one file every time, never copied.
+ */
+export async function customerKindsOf(ids: readonly unknown[]): Promise<Map<string, 'individual' | 'organization'>> {
+  const unique = [...new Set(ids.filter(Boolean).map(String))].filter((x) => /^[0-9a-f]{24}$/i.test(x));
+  if (!unique.length) return new Map();
+  const rows = await Customer.find({ _id: { $in: unique }, deletedAt: null }).select('kind').lean();
+  return new Map(rows.map((c) => [String(c._id), (c.kind ?? 'organization') as 'individual' | 'organization']));
+}
 export const countCustomers = (filter: FilterQuery<unknown>) =>
   Customer.countDocuments({ deletedAt: null, ...filter });
 export const countLeads = (filter: FilterQuery<unknown>) =>

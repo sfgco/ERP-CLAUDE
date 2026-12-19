@@ -73,7 +73,7 @@ export function OpsHomePage() {
   );
 }
 
-const FILTERS = ['source', 'department', 'phase', 'open', 'late', 'region', 'city', 'unassigned', 'mine', 'assigneeUserId', 'q', 'from', 'to'] as const;
+const FILTERS = ['source', 'department', 'phase', 'open', 'late', 'region', 'city', 'unassigned', 'mine', 'assigneeUserId', 'q', 'from', 'to', 'service', 'kind'] as const;
 
 /** «صفحة استقبال الطلبات والإشعارات من الأقسام المرتبطة» [OPS §2.1, §8.1]. */
 export function IntakePage() {
@@ -138,6 +138,31 @@ export function IntakePage() {
           ) : (
             <Input placeholder={t('ops.jobs.city')} value={filters.city} onChange={(e) => set('city', e.target.value)} />
           )}
+          {/* OR1 [DECISIONS §44 Q3]: the customer's kind, the period of referral and the service type. */}
+          <Select value={filters.kind} onChange={(e) => set('kind', e.target.value)} aria-label={t('ops.jobs.kind')}>
+            <option value="">{t('ops.jobs.allKinds')}</option>
+            {(['individual', 'organization'] as const).map((k) => (
+              <option key={k} value={k}>
+                {t(`ops.jobs.kinds.${k}`)}
+              </option>
+            ))}
+          </Select>
+          <Select value={filters.service} onChange={(e) => set('service', e.target.value)} aria-label={t('ops.jobs.service')}>
+            <option value="">{t('ops.jobs.allServices')}</option>
+            {meta.data?.services?.map((s) => (
+              <option key={s.code} value={s.code}>
+                {s.labelAr}
+              </option>
+            ))}
+          </Select>
+          <label className="flex items-center gap-2 text-sm text-slate-600">
+            <span className="shrink-0">{t('ops.jobs.from')}</span>
+            <Input type="date" dir="ltr" value={filters.from} max={filters.to || undefined} onChange={(e) => set('from', e.target.value)} aria-label={t('ops.jobs.from')} />
+          </label>
+          <label className="flex items-center gap-2 text-sm text-slate-600">
+            <span className="shrink-0">{t('ops.jobs.to')}</span>
+            <Input type="date" dir="ltr" value={filters.to} min={filters.from || undefined} onChange={(e) => set('to', e.target.value)} aria-label={t('ops.jobs.to')} />
+          </label>
           {meta.data?.reader && (
             <Select value={filters.assigneeUserId} onChange={(e) => set('assigneeUserId', e.target.value)} aria-label={t('ops.jobs.assignee')}>
               <option value="">{t('ops.jobs.anyAssignee')}</option>
@@ -176,7 +201,7 @@ export function IntakePage() {
               ))}
             </ul>
             <div className="hidden md:block">
-              <Table head={[t('ops.jobs.number'), t('ops.jobs.department'), t('ops.jobs.beneficiary'), t('ops.jobs.service'), t('ops.jobs.region'), t('ops.jobs.referredAt'), t('ops.jobs.assignee'), t('ops.jobs.state')]}>
+              <Table head={[t('ops.jobs.number'), t('ops.jobs.department'), t('ops.jobs.beneficiary'), t('ops.jobs.kind'), t('ops.jobs.service'), t('ops.jobs.region'), t('ops.jobs.referredAt'), t('ops.jobs.assignee'), t('ops.jobs.state')]}>
                 {q.data.items.map((j) => (
                   <tr key={j._id} className="hover:bg-slate-50">
                     <Td>
@@ -186,6 +211,7 @@ export function IntakePage() {
                     </Td>
                     <Td>{j.departmentAr}</Td>
                     <Td>{j.beneficiaryName}</Td>
+                    <Td>{j.customerKind ? t(`ops.jobs.kinds.${j.customerKind}`) : '—'}</Td>
                     <Td>{j.serviceAr}</Td>
                     <Td>{[j.region, j.city].filter(Boolean).join(' — ')}</Td>
                     <Td>{formatDate(j.referredAt)}</Td>

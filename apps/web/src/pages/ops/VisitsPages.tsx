@@ -180,7 +180,7 @@ export function VisitsPage() {
   const { formatDateTime } = usePrefs();
   const meta = useOpsMeta();
   const [sp, setSp] = useSearchParams();
-  const f = { from: sp.get('from') ?? '', to: sp.get('to') ?? '', state: sp.get('state') ?? '', type: sp.get('type') ?? '', region: sp.get('region') ?? '', assigneeUserId: sp.get('assigneeUserId') ?? '', open: sp.get('open') ?? '', late: sp.get('late') ?? '', mine: sp.get('mine') ?? '' };
+  const f = { from: sp.get('from') ?? '', to: sp.get('to') ?? '', state: sp.get('state') ?? '', type: sp.get('type') ?? '', region: sp.get('region') ?? '', assigneeUserId: sp.get('assigneeUserId') ?? '', open: sp.get('open') ?? '', late: sp.get('late') ?? '', mine: sp.get('mine') ?? '', notCancelled: sp.get('notCancelled') ?? '' };
   const set = (k: string, v: string) => {
     const n = new URLSearchParams(sp);
     if (v) n.set(k, v);
@@ -231,7 +231,8 @@ export function VisitsPage() {
           )}
         </div>
         <div className="mt-2 flex flex-wrap gap-2 text-sm">
-          {(['open', 'late', 'mine'] as const).map((k) => (
+          {/* OR1: "not cancelled" is what the dashboard card of scheduled visits counts, so the card and its list agree. */}
+          {(['open', 'late', 'mine', 'notCancelled'] as const).map((k) => (
             <label key={k} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3">
               <input type="checkbox" checked={f[k] === 'true'} onChange={(e) => set(k, e.target.checked ? 'true' : '')} />
               {t(`ops.visits.only.${k}`)}
