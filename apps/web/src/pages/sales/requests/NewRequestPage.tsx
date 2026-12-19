@@ -1,14 +1,19 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { REQUEST_ROUTE_QUESTIONS, SALES_SERVICE_TYPES, type SalesServiceType } from '@eayni/shared';
+import {
+  OPS_MATERIAL_NONE,
+  REQUEST_ROUTE_QUESTIONS,
+  SALES_SERVICE_TYPES,
+  type SalesServiceType,
+} from '@eayni/shared';
 import { post } from '@/lib/api';
 import { localInputToIso } from '@/lib/dates';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select, Textarea, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
-import { useCustomers, useSalesTags } from '../_data';
+import { useCustomer, useCustomers, useSalesTags } from '../_data';
 import { SERVICE_FIELDS, useRequestsMeta, type FieldDef } from './_data';
 
 /** One screen per service [SAL §5 «لكل خدمة واجهة مستقلة»]: the service's own fields, the customer, attachments, photos, tags. */
@@ -25,6 +30,8 @@ export function NewRequestPage() {
   const [customerId, setCustomerId] = useState(params.get('customerId') ?? '');
   const [values, setValues] = useState<Record<string, string>>({});
   const [tagValues, setTagValues] = useState<Record<string, string[]>>({});
+  // R4: the customer's contacts for «جهة الاتصال في الموقع».
+  const customer = useCustomer(customerId);
   const [picked, setPicked] = useState<string[]>([]);
   const [atts, setAtts] = useState<{ attachmentId: string; fileName: string }[]>([]);
   const [photos, setPhotos] = useState<{ attachmentId: string; fileName: string }[]>([]);
@@ -41,13 +48,19 @@ export function NewRequestPage() {
   const unanswered =
     (questions.procurement === 'ask' && answers.needsProcurement === undefined) ||
     (questions.operations === 'ask' && answers.needsOperations === undefined);
+  // R4 (DECISIONS §44 O1): the visit count and the materials are asked on every service that reaches Operations.
+  const missingFacts = fields.some(
+    (f) =>
+      f.required &&
+      (f.kind === 'materials' ? !(tagValues[f.key]?.length ?? 0) : f.key === 'visitCount' && !values[f.key]),
+  );
   const set = (k: string, v: string) => setValues((s) => ({ ...s, [k]: v }));
 
   const buildDetails = () => {
     const d: Record<string, unknown> = {};
     for (const f of fields) {
-      if (f.kind === 'tags') {
-        d[f.key] = tagValues[f.key] ?? [];
+      if (f.kind === 'tags' || f.kind === 'materials') {
+        if (f.kind === 'tags' || tagValues[f.key]?.length) d[f.key] = tagValues[f.key] ?? [];
         continue;
       }
       const v = values[f.key];
@@ -146,6 +159,30 @@ export function NewRequestPage() {
             {...common}
           />
         );
+      case 'materials':
+        return (
+          <MaterialsPicker
+            value={tagValues[f.key] ?? []}
+            options={meta.data?.materials ?? []}
+            onChange={(v) => setTagValues((st) => ({ ...st, [f.key]: v }))}
+          />
+        );
+      case 'contact':
+        return !customerId ? (
+          <p className="text-xs text-slate-500">{t('sales.requests.facts.pickCustomerFirst')}</p>
+        ) : customer.data && !customer.data.contacts.length ? (
+          <p className="text-xs text-slate-500">{t('sales.requests.facts.noContacts')}</p>
+        ) : (
+          <Select value={values[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)} {...common}>
+            <option value="">—</option>
+            {customer.data?.contacts.map((c) => (
+              <option key={c._id} value={c._id}>
+                {c.nameAr}
+                {c.phone ? ` — ${c.phone}` : ''}
+              </option>
+            ))}
+          </Select>
+        );
       case 'number':
       case 'kg':
         return (
@@ -212,7 +249,7 @@ export function NewRequestPage() {
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (customerId && !unanswered) void submit();
+          if (customerId && !unanswered && !missingFacts) void submit();
         }}
       >
         {error && <Alert kind="error">{error}</Alert>}
@@ -361,11 +398,55 @@ export function NewRequestPage() {
               {t('sales.requests.route.answerRequired')}
             </span>
           )}
-          <Button type="submit" loading={saving} disabled={!customerId || unanswered}>
+          <Button type="submit" loading={saving} disabled={!customerId || unanswered || missingFacts}>
             {t('sales.requests.submit')}
           </Button>
         </div>
       </form>
     </>
+  );
+}
+
+/**
+ * «المواد» (R4, DECISIONS §44 O1): from the one materials list, or «لا يوجد» alone — choosing it clears the others, and
+ * choosing a material clears it.
+ */
+export function MaterialsPicker({
+  value,
+  options,
+  onChange,
+}: {
+  value: string[];
+  options: { code: string; nameAr: string }[];
+  onChange: (v: string[]) => void;
+}) {
+  const { t } = useTranslation();
+  const toggle = (code: string) => {
+    if (code === OPS_MATERIAL_NONE) return onChange(value.includes(code) ? [] : [code]);
+    const rest = value.filter((x) => x !== OPS_MATERIAL_NONE);
+    onChange(rest.includes(code) ? rest.filter((x) => x !== code) : [...rest, code]);
+  };
+  const chip = (code: string, label: string) => (
+    <button
+      key={code}
+      type="button"
+      role="checkbox"
+      aria-checked={value.includes(code)}
+      onClick={() => toggle(code)}
+      className={cx(
+        'min-h-9 rounded-full border px-3 py-1 text-xs',
+        value.includes(code)
+          ? 'border-brand-600 bg-brand-50 text-brand-800'
+          : 'border-slate-200 text-slate-600',
+      )}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {options.map((m) => chip(m.code, m.nameAr))}
+      {chip(OPS_MATERIAL_NONE, t('sales.requests.facts.none'))}
+    </div>
   );
 }

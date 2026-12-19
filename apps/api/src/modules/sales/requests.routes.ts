@@ -23,6 +23,7 @@ import { requireAuth } from '../../core/auth/middleware';
 import { authorize } from '../../core/rbac/authorize';
 import { getSetting } from '../../core/settings/service';
 import * as svc from './requests.service';
+import { listMaterials } from '../ops/weights/materials';
 
 /**
  * Sales service requests [SAL §5, §6]. Sales roles create and edit; the receiving departments (Procurement, Finance,
@@ -36,7 +37,12 @@ salesRequestsRouter.get(
   '/meta',
   requireAuth(),
   asyncHandler(async (req: AuthedRequest, res) => {
-    res.json({ lists: await getSetting('sales.lists'), incomingHolders: await svc.incomingHoldersFor(req) });
+    res.json({
+      lists: await getSetting('sales.lists'),
+      incomingHolders: await svc.incomingHoldersFor(req),
+      // «المواد» (R4, DECISIONS §44 O1): the one materials list, active entries only; «لا يوجد» is the form's own choice.
+      materials: (await listMaterials(true)).map((m) => ({ code: m.code, nameAr: m.nameAr })),
+    });
   }),
 );
 
