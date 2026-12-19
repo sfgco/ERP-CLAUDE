@@ -28,6 +28,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { sar } from '../../hr/_data';
 import { useCustomers } from '../_data';
 import { quoteTone, usePriceList, useQuotes } from './_data';
+import { QuoteLinesTable } from './QuoteLinesTable';
 import { DrillBanner, useDrill, type DrillKey } from '../DrillFilters';
 
 const DRILL: DrillKey[] = ['sentFrom', 'sentTo', 'latest', 'ownerUserId'];
@@ -152,20 +153,34 @@ export function QuotesPage() {
   );
 }
 
-interface LineDraft {
+export interface LineDraft {
   itemId: string;
   quantity: string;
   discountPercent: string;
 }
-interface Preview {
+export const emptyLine = (): LineDraft => ({ itemId: '', quantity: '1', discountPercent: '' });
+/** The lines the server computes from a draft (`POST /sales/quotes/preview`) — nothing is priced in the browser. */
+export const linesPayload = (lines: LineDraft[]) =>
+  lines
+    .filter((l) => l.itemId)
+    .map((l) => ({
+      itemId: l.itemId,
+      quantity: Number(l.quantity) || 1,
+      discountPercentBp: l.discountPercent ? Math.round(Number(l.discountPercent) * 100) : undefined,
+    }));
+export interface Preview {
   lines: {
+    itemNameAr?: string;
     descriptionAr: string;
     unit: string;
+    quantity: number;
     listPriceHalalas: number;
     marketPriceHalalas?: number;
     discountPercentBp: number;
+    discountHalalas: number;
     netUnitPriceHalalas: number;
     lineTotalHalalas: number;
+    vatRateBp: number;
     vatHalalas: number;
   }[];
   subtotalHalalas: number;
@@ -197,7 +212,7 @@ export function QuoteBuilderDialog({
   const [customerQ, setCustomerQ] = useState('');
   const customers = useCustomers({ q: customerQ || undefined, limit: 20 });
   const [customerId, setCustomerId] = useState(presetCustomer ?? '');
-  const [lines, setLines] = useState<LineDraft[]>([{ itemId: '', quantity: '1', discountPercent: '' }]);
+  const [lines, setLines] = useState<LineDraft[]>([emptyLine()]);
   const [notes, setNotes] = useState('');
   const [internal, setInternal] = useState('');
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -205,14 +220,7 @@ export function QuoteBuilderDialog({
   useEffect(() => {
     if (presetCustomer) setCustomerId(presetCustomer);
   }, [presetCustomer]);
-  const payloadLines = () =>
-    lines
-      .filter((l) => l.itemId)
-      .map((l) => ({
-        itemId: l.itemId,
-        quantity: Number(l.quantity) || 1,
-        discountPercentBp: l.discountPercent ? Math.round(Number(l.discountPercent) * 100) : undefined,
-      }));
+  const payloadLines = () => linesPayload(lines);
   const doPreview = useMutation({
     mutationFn: () => post<Preview>('/sales/quotes/preview', { lines: payloadLines() }),
     onSuccess: (p) => {
@@ -239,7 +247,6 @@ export function QuoteBuilderDialog({
     },
     onError: (e) => setError(errorMessage(e)),
   });
-  const items = prices.data?.items.filter((i) => i.active && i.priceHalalas != null) ?? [];
   return (
     <Dialog open={open} onClose={onClose} title={t('sales.quotes.new')}>
       <div className="space-y-3">
@@ -267,70 +274,13 @@ export function QuoteBuilderDialog({
             </Select>
           </div>
         )}
-        {!items.length && <Alert kind="info">{t('sales.quotes.noPricedItems')}</Alert>}
-        <div className="space-y-2">
-          {lines.map((l, i) => (
-            <div key={i} className="grid grid-cols-[1fr_80px_90px_auto] items-end gap-2">
-              <Field label={t('sales.pricelist.item')}>
-                <Select
-                  value={l.itemId}
-                  onChange={(e) =>
-                    setLines(lines.map((x, j) => (j === i ? { ...x, itemId: e.target.value } : x)))
-                  }
-                >
-                  <option value="">—</option>
-                  {items.map((it) => (
-                    <option key={it._id} value={it._id}>
-                      {it.nameAr} — {sar(it.priceHalalas!)}/{t(`sales.pricelist.units.${it.unit}`)}
-                      {it.marketPriceHalalas != null
-                        ? ` (${t('sales.pricelist.market')} ${sar(it.marketPriceHalalas)})`
-                        : ''}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label={t('sales.quotes.quantity')}>
-                <Input
-                  type="number"
-                  min={1}
-                  dir="ltr"
-                  value={l.quantity}
-                  onChange={(e) =>
-                    setLines(lines.map((x, j) => (j === i ? { ...x, quantity: e.target.value } : x)))
-                  }
-                />
-              </Field>
-              <Field label={t('sales.quotes.discountPercent')}>
-                <Input
-                  type="number"
-                  min={0}
-                  max={100}
-                  step="0.1"
-                  dir="ltr"
-                  value={l.discountPercent}
-                  onChange={(e) =>
-                    setLines(lines.map((x, j) => (j === i ? { ...x, discountPercent: e.target.value } : x)))
-                  }
-                />
-              </Field>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setLines(lines.filter((_, j) => j !== i))}
-                disabled={lines.length === 1}
-              >
-                {t('actions.delete')}
-              </Button>
-            </div>
-          ))}
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => setLines([...lines, { itemId: '', quantity: '1', discountPercent: '' }])}
-          >
-            {t('sales.quotes.addLine')}
-          </Button>
-        </div>
+        <QuoteLinesPicker
+          lines={lines}
+          onChange={(next) => {
+            setLines(next);
+            setPreview(null);
+          }}
+        />
         <Field label={t('sales.quotes.notesForCustomer')}>
           <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
@@ -349,10 +299,7 @@ export function QuoteBuilderDialog({
           </Button>
           {preview && (
             <div className="text-sm">
-              <span className="tabular">
-                {t('sales.quotes.total')}: <strong>{sar(preview.totalHalalas)}</strong>
-              </span>
-              <span className="ms-3">
+              <span>
                 {t('sales.quotes.requiredApproval')}:{' '}
                 <Badge tone={preview.approval.level === 'none' ? 'green' : 'amber'}>
                   {t(`sales.quotes.levels.${preview.approval.level}`)}
@@ -364,6 +311,7 @@ export function QuoteBuilderDialog({
             </div>
           )}
         </div>
+        {preview && <QuoteLinesTable lines={preview.lines} totals={preview} internal />}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
@@ -379,6 +327,91 @@ export function QuoteBuilderDialog({
         </div>
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * The lines of a quote, picked from the approved price list [SAL §7.1; DECISIONS §42 Q16]: an item, a quantity and a
+ * discount — no line or price is typed. Used by the quote builder and by the direct sale of «طلب فوترة».
+ */
+export function QuoteLinesPicker({
+  lines,
+  onChange,
+}: {
+  lines: LineDraft[];
+  onChange: (lines: LineDraft[]) => void;
+}) {
+  const { t } = useTranslation();
+  const prices = usePriceList();
+  const items = prices.data?.items.filter((i) => i.active && i.priceHalalas != null) ?? [];
+  const setLines = onChange;
+  return (
+    <>
+      {!items.length && <Alert kind="info">{t('sales.quotes.noPricedItems')}</Alert>}
+      <div className="space-y-2">
+        {lines.map((l, i) => (
+          <div key={i} className="grid grid-cols-[1fr_80px_90px_auto] items-end gap-2">
+            <Field label={t('sales.pricelist.item')}>
+              <Select
+                value={l.itemId}
+                onChange={(e) =>
+                  setLines(lines.map((x, j) => (j === i ? { ...x, itemId: e.target.value } : x)))
+                }
+              >
+                <option value="">—</option>
+                {items.map((it) => (
+                  <option key={it._id} value={it._id}>
+                    {it.nameAr} — {sar(it.priceHalalas!)}/{t(`sales.pricelist.units.${it.unit}`)}
+                    {it.marketPriceHalalas != null
+                      ? ` (${t('sales.pricelist.market')} ${sar(it.marketPriceHalalas)})`
+                      : ''}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label={t('sales.quotes.quantity')}>
+              <Input
+                type="number"
+                min={1}
+                dir="ltr"
+                value={l.quantity}
+                onChange={(e) =>
+                  setLines(lines.map((x, j) => (j === i ? { ...x, quantity: e.target.value } : x)))
+                }
+              />
+            </Field>
+            <Field label={t('sales.quotes.discountPercent')}>
+              <Input
+                type="number"
+                min={0}
+                max={100}
+                step="0.1"
+                dir="ltr"
+                value={l.discountPercent}
+                onChange={(e) =>
+                  setLines(lines.map((x, j) => (j === i ? { ...x, discountPercent: e.target.value } : x)))
+                }
+              />
+            </Field>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setLines(lines.filter((_, j) => j !== i))}
+              disabled={lines.length === 1}
+            >
+              {t('actions.delete')}
+            </Button>
+          </div>
+        ))}
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => setLines([...lines, { itemId: '', quantity: '1', discountPercent: '' }])}
+        >
+          {t('sales.quotes.addLine')}
+        </Button>
+      </div>
+    </>
   );
 }
 

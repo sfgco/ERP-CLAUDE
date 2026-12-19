@@ -2706,7 +2706,8 @@
         "history": "السجل",
         "requests": "الطلبات",
         "documents": "العروض والعقود والفواتير",
-        "discussions": "النقاشات"
+        "discussions": "النقاشات",
+        "contracts": "العقود والمستندات"
       },
       "events": {
         "created": "إنشاء",
@@ -2716,7 +2717,49 @@
         "updated": "تعديل",
         "lead_linked": "ربط بإحالة"
       },
-      "scheduleMeeting": "جدولة اجتماع"
+      "scheduleMeeting": "جدولة اجتماع",
+      "contractState": "حالة العقد",
+      "allContractStates": "حالة العقد: الكل",
+      "noContract": "بلا عقد",
+      "newQuote": "عرض سعر",
+      "docs": {
+        "contracts": "العقود",
+        "quotes": "عروض الأسعار",
+        "requests": "الطلبات",
+        "orders": "أوامر البيع",
+        "invoices": "الفواتير",
+        "empty": "لا يوجد",
+        "noAccess": "لا تملك صلاحية الاطلاع على هذه القائمة",
+        "period": "المدة",
+        "daysLeft": "متبقٍ {{count}} يوم",
+        "ended": "انتهى",
+        "invoiceNumber": "رقم الفاتورة",
+        "collected": "المحصَّل",
+        "remaining": "المتبقي",
+        "collection": "حالة التحصيل",
+        "dueDate": "تاريخ الاستحقاق",
+        "invoicesReadOnly": "تُصدر المالية الفواتير؛ تظهر هنا للاطلاع فقط",
+        "directSale": "بيع مباشر",
+        "route": "مسار الطلب",
+        "invoiced": "المفوتر"
+      },
+      "billing": {
+        "open": "طلب فوترة",
+        "title": "طلب فوترة — {{name}}",
+        "readyHint": "ما هو جاهز للفوترة لهذا العميل. الإرسال يبلغ القسم المالي، والمالية تُصدر الفاتورة.",
+        "order": "أمر البيع {{number}} — المتبقي {{amount}}",
+        "contract": "العقد {{number}} — {{count}} زيارة أو تسليم منجز لم يُفوتر",
+        "askedBefore": "طُلبت الفوترة سابقاً — {{name}}",
+        "send": "إرسال طلب الفوترة",
+        "noteToFinance": "ملاحظة للمالية",
+        "nothingReady": "لا يوجد أمر بيع أو عقد جاهز للفوترة لهذا العميل.",
+        "directTitle": "بيع مباشر من قائمة الأسعار",
+        "directHint": "اختر البنود والكميات من قائمة الأسعار؛ يُسجَّل عرض السعر وموافقة العميل وأمر البيع معاً، ثم يذهب طلب الفوترة إلى المالية. الخصم يمرّ بالاعتماد كما في «عروض الأسعار».",
+        "directSubmit": "تسجيل البيع وطلب الفوترة",
+        "directDone": "سُجّل البيع وأُرسل طلب الفوترة إلى المالية",
+        "directPending": "الخصم يحتاج اعتماداً: العرض {{number}} بانتظار الاعتماد، ثم تُتمّ البيع من صفحته",
+        "noIssue": "لا تُصدر المبيعات الفاتورة ولا تكتب مبلغها"
+      }
     },
     "contacts": {
       "title": "الأشخاص المسؤولون في الجهة",
@@ -3062,7 +3105,27 @@
         "markTransferred": "تسجيل التحويل"
       },
       "updateDelayReason": "تحديث سبب التأخر",
-      "delayReasonHistory": "سجل الأسباب ({{count}})"
+      "delayReasonHistory": "سجل الأسباب ({{count}})",
+      "route": {
+        "title": "مسار الطلب",
+        "hint": "الأقسام التي يمر بها الطلب بالرقم نفسه، محسوبة من نوع الخدمة وإجابتي النموذج",
+        "atSales": "الطلب الآن لدى المبيعات",
+        "closed": "الطلب مغلق",
+        "none": "لا يمر الطلب بأقسام أخرى",
+        "statuses": {
+          "done": "تم",
+          "current": "الآن",
+          "next": "التالي"
+        },
+        "needsProcurement": "يحتاج توريداً من المشتريات؟",
+        "needsOperations": "يحتاج زيارة من التشغيل؟",
+        "alwaysProcurement": "يمر بالمشتريات",
+        "inherentOperations": "يمر بالتشغيل",
+        "yes": "نعم",
+        "no": "لا",
+        "answerRequired": "أجب عن سؤالي «مسار الطلب»",
+        "saved": "حُفظت الإجابة"
+      }
     },
     "quoteStates": {
       "draft": "مسودة",
@@ -3225,7 +3288,34 @@
       },
       "escalated": "صُعِّد من مستوى «{{from}}» إلى المدير التنفيذي لأن مُعِدّ العرض هو المعتمد الوحيد في مستواه",
       "approvedAtLevel": "اعتُمد بصلاحية: {{level}}",
-      "unitPrice": "سعر الوحدة"
+      "unitPrice": "سعر الوحدة",
+      "cols": {
+        "n": "#",
+        "product": "المنتج",
+        "productEn": "Products",
+        "qty": "الكمية",
+        "qtyEn": "Qty",
+        "unitPrice": "سعر الوحدة",
+        "unitPriceEn": "Unit Price",
+        "discount": "الخصم",
+        "discountEn": "Discount",
+        "beforeVat": "الإجمالي قبل الضريبة",
+        "beforeVatEn": "Total Before VAT",
+        "vatPct": "الضريبة %",
+        "vatPctEn": "VAT%",
+        "vat": "الضريبة",
+        "vatEn": "VAT",
+        "amount": "الإجمالي",
+        "amountEn": "Amount"
+      },
+      "totals": {
+        "beforeVat": "الإجمالي قبل الضريبة",
+        "vat": "إجمالي الضريبة",
+        "total": "المجموع"
+      },
+      "completeDirectSale": "إتمام البيع المباشر وطلب الفوترة",
+      "directSaleBadge": "بيع مباشر",
+      "directSaleHint": "بيع مباشر: لا يُرسل للعميل؛ بعد الاعتماد تُتمّ البيع فيُسجَّل أمر البيع ويذهب طلب الفوترة إلى المالية"
     },
     "contracts": {
       "title": "العقود الدورية",

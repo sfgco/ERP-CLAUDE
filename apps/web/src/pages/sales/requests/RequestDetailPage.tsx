@@ -29,6 +29,7 @@ import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { sar } from '../../hr/_data';
 import { useSalesTeam } from '../_data';
 import { DiscussionPanel } from '../../discussions/DiscussionsPage';
+import { RouteStrip } from './RouteStrip';
 import {
   SERVICE_FIELDS,
   SINGLE_FILE_KEYS,
@@ -129,8 +130,10 @@ export function RequestDetailPage() {
         />
       </div>
 
+      <RoutePanel r={r} onSaved={refresh} />
+
       {!!r.actions.length && (
-        <Card title={t('sales.requests.actions')}>
+        <Card title={t('sales.requests.actions')} className="mt-3">
           <div className="flex flex-wrap gap-2">
             {r.actions.map((a) => (
               <Button
@@ -321,9 +324,16 @@ export function RequestDetailPage() {
               <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
                 <Row k={t('sales.requests.scrap.proposedPrice')} v={sar(r.scrap?.proposedPriceHalalas)} />
                 <Row k={t('sales.requests.scrap.agreedPrice')} v={sar(r.scrap?.agreedPriceHalalas)} />
-                <Row k={t('sales.requestFields.direction')} v={r.scrap?.direction ? t(`sales.scrapDirection.${r.scrap.direction}`) : '—'} />
-                {r.scrap?.invoiceNumber && <Row k={t('sales.requests.scrap.invoice')} v={r.scrap.invoiceNumber} />}
-                {r.scrap?.transferredHalalas != null && <Row k={t('sales.requests.scrap.transferredAmount')} v={sar(r.scrap.transferredHalalas)} />}
+                <Row
+                  k={t('sales.requestFields.direction')}
+                  v={r.scrap?.direction ? t(`sales.scrapDirection.${r.scrap.direction}`) : '—'}
+                />
+                {r.scrap?.invoiceNumber && (
+                  <Row k={t('sales.requests.scrap.invoice')} v={r.scrap.invoiceNumber} />
+                )}
+                {r.scrap?.transferredHalalas != null && (
+                  <Row k={t('sales.requests.scrap.transferredAmount')} v={sar(r.scrap.transferredHalalas)} />
+                )}
                 <Row
                   k={t('sales.requests.scrap.actualWeightKg')}
                   v={
@@ -490,6 +500,75 @@ export function RequestDetailPage() {
   );
 }
 
+/**
+ * «مسار الطلب» on the request's page [DECISIONS §42 Q16, Q51]: the strip the server computed, and the form's two
+ * answers — editable while Sales holds the request and before Finance approved it, as the service data is.
+ */
+function RoutePanel({ r, onSaved }: { r: RequestDetail; onSaved: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const save = useMutation({
+    mutationFn: (body: Record<string, boolean>) => patch(`/sales/requests/${r._id}`, body),
+    onSuccess: () => {
+      toast(t('sales.requests.route.saved'));
+      onSaved();
+    },
+    onError: (e) => toast(errorMessage(e), 'error'),
+  });
+  const editable = r.canEdit && r.holder === 'sales' && r.finance?.decision !== 'approved';
+  const question = (
+    key: 'needsProcurement' | 'needsOperations',
+    mode: 'ask' | 'always' | 'inherent' | 'none',
+    fixedLabel: string,
+  ) => {
+    if (mode === 'none') return null;
+    const value = r[key];
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-slate-600">{t(`sales.requests.route.${key}`)}</span>
+        {mode === 'ask' ? (
+          editable ? (
+            <Select
+              value={value === undefined ? '' : value ? 'yes' : 'no'}
+              onChange={(e) => e.target.value && save.mutate({ [key]: e.target.value === 'yes' })}
+              aria-label={t(`sales.requests.route.${key}`)}
+              className="w-24"
+            >
+              <option value="">—</option>
+              <option value="yes">{t('sales.requests.route.yes')}</option>
+              <option value="no">{t('sales.requests.route.no')}</option>
+            </Select>
+          ) : (
+            <strong>{value ? t('sales.requests.route.yes') : t('sales.requests.route.no')}</strong>
+          )
+        ) : (
+          <Badge tone="slate">{fixedLabel}</Badge>
+        )}
+      </div>
+    );
+  };
+  return (
+    <Card title={t('sales.requests.route.title')}>
+      <div className="space-y-3 text-sm">
+        <RouteStrip route={r.route} />
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          {question(
+            'needsProcurement',
+            r.routeQuestions.procurement,
+            t('sales.requests.route.alwaysProcurement'),
+          )}
+          {question(
+            'needsOperations',
+            r.routeQuestions.operations,
+            t('sales.requests.route.inherentOperations'),
+          )}
+        </div>
+        <p className="text-xs text-slate-500">{t('sales.requests.route.hint')}</p>
+      </div>
+    </Card>
+  );
+}
+
 function Info({ label, value, tone }: { label: string; value?: ReactNode; tone?: 'red' }) {
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-2">
@@ -597,7 +676,11 @@ function ActionDialog({
                 onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
               />
             ) : f.kind === 'select' ? (
-              <Select value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} required={f.required}>
+              <Select
+                value={values[f.key] ?? ''}
+                onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
+                required={f.required}
+              >
                 <option value="">—</option>
                 {(f.options ?? []).map((o) => (
                   <option key={o} value={o}>

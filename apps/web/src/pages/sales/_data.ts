@@ -35,6 +35,8 @@ export interface CustomerRow {
   lastContactAt?: string;
   nextFollowUpAt?: string;
   createdAt: string;
+  /** «حالة العقد» on the list [DECISIONS §42 Q13]: null with no contract; absent when the caller reads no contract. */
+  contractState?: string | null;
 }
 export interface ContactRow {
   _id: string;
