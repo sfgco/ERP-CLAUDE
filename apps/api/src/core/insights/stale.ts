@@ -87,6 +87,12 @@ export async function staleCutoff(now = new Date()): Promise<{ x: number; cutoff
   return { x, cutoff: subtractBusinessDays(now, x, holidays), holidays };
 }
 
+/** Department codes by id, for records that keep a department id rather than its code. */
+export async function departmentCodesById(): Promise<Map<string, string>> {
+  const rows = await Department.find({}).select('code').lean();
+  return new Map(rows.map((d) => [String(d._id), d.code as string]));
+}
+
 async function departmentNames(): Promise<Map<string, string>> {
   const rows = await Department.find({ deletedAt: null }).select('code nameAr').lean();
   return new Map(rows.map((d) => [d.code as string, d.nameAr as string]));
