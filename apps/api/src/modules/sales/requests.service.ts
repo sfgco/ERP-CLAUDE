@@ -389,7 +389,15 @@ export async function updateRequest(req: AuthedRequest, id: string, input: Recor
       const before = (r.details ?? {}) as Record<string, unknown>;
       const after = set.details as Record<string, unknown>;
       const changed = CONTAINER_SPEC_KEYS.filter((k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null));
-      if (changed.length)
+      // «إعادة إلى المبيعات للتعديل» (its reason required) reopens the specification: the change then goes back through
+      // Procurement and Finance again, as every change after the record left Sales does.
+      const lastStep = changed.length
+        ? await SalesRequestAction.findOne({ requestId: r._id, toState: { $exists: true } })
+            .sort({ at: -1 })
+            .select('action')
+            .lean()
+        : null;
+      if (changed.length && lastStep?.action !== 'return_to_sales')
         throw conflict('مواصفات الحاوية اعتمدها العميل ولا تُعدَّل بعد موافقته', {
           code: 'spec_locked',
           fields: changed,
