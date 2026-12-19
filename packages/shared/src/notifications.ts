@@ -267,6 +267,7 @@ export const NOTIFICATION_TYPES = [
   'gov.task.replied', // [GOV §3 «رد الموظف»] a reply with proof waits for approval (the sender)
   'gov.task.approved', // [GOV §3 «اعتماد الإنجاز»] (the responsible)
   'gov.task.returned', // [DECISIONS §34 Q7] the reply was returned with a reason (the responsible)
+  'gov.task.department', // R13 [DECISIONS §42 Q46] a task to an employee of the department (its managers, for «مقروء»)
   'gov.notice', // g2 [GOV §1.7, §4] a notice or circular from Governance; its readAt is «حالة القراءة» (Q11)
   'gov.note.registered', // g3 [GOV §1.10] an oversight note on the department (its manager)
   'gov.action.requested', // g3 [GOV §2] a corrective action with its deadline (the responsible)
@@ -275,6 +276,7 @@ export const NOTIFICATION_TYPES = [
   'gov.action.returned', // g3 returned with a reason (the responsible)
   'gov.action.reminder', // g3 [GOV §1.9] two working days before the deadline (the responsible)
   'gov.action.overdue', // g3 [Q15] past the deadline (the responsible, his manager, the note's author)
+  'gov.action.department', // R13 [DECISIONS §42 Q46] a corrective action on the department (its managers, for «مقروء»)
   'target.changed', // g4 [GOV §1.4; answer a] a target changed by someone else (Governance; Business Development later)
   'gov.target.low', // g4 [GOV §1.6; Q19] a target below its minimum (Governance and the department's manager)
   'gov.late_work', // g5 [GOV §1.6; Q20] platform tasks and projects newly past their date (Governance, once each)
@@ -546,6 +548,7 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'gov.task.replied': 'رد على مهمة الحوكمة بانتظار الاعتماد',
   'gov.task.approved': 'اعتُمد إنجازك لمهمة الحوكمة',
   'gov.task.returned': 'أُعيد ردك على مهمة الحوكمة للاستكمال',
+  'gov.task.department': 'مهمة من الحوكمة والرقابة لموظف في إدارتك',
   'gov.notice': 'إشعار من الحوكمة والرقابة',
   'gov.note.registered': 'ملاحظة رقابية على إدارتك',
   'gov.action.requested': 'طُلب منك إجراء تصحيحي',
@@ -554,6 +557,7 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'gov.action.returned': 'أُعيد الإجراء التصحيحي للاستكمال',
   'gov.action.reminder': 'اقترب موعد معالجة الإجراء التصحيحي',
   'gov.action.overdue': 'تجاوز الإجراء التصحيحي موعد المعالجة',
+  'gov.action.department': 'إجراء تصحيحي مطلوب من إدارتك',
   'target.changed': 'تعديل على مستهدف',
   'gov.target.low': 'أداء دون المستهدف',
   'gov.late_work': 'مهام ومشاريع متأخرة',

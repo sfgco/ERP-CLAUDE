@@ -58,7 +58,9 @@ export interface GovTask extends Omit<GovTaskRow, 'assignees'> {
     canApprove: boolean;
   }[];
   events: { type: string; typeAr: string; userId: string | null; note: string; byName: string; at: string }[];
-  can: { start: boolean; reply: boolean; approve: boolean };
+  can: { start: boolean; reply: boolean; approve: boolean; acknowledge?: boolean };
+  /** R13: the department managers' «مقروء — تم الاطلاع». */
+  acknowledgments?: { userId: string; nameAr: string; at: string }[];
 }
 export interface Paged<T> {
   items: T[];

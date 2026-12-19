@@ -8,7 +8,7 @@ import { riyadhToday } from '@/lib/dates';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { useGovMeta, type GovTask, type GovTaskRow, type Paged } from './_data';
-import { Day, FileList, GovNumber, StatusBadges, When, useGovRefusal } from './_ui';
+import { Acknowledgments, Day, FileList, GovNumber, StatusBadges, When, useGovRefusal } from './_ui';
 
 /**
  * Governance tasks [GOV §1.8, §1.9, §2 «إسناد المهام» «متابعة المهام», §3; DECISIONS §34 Q1–Q9]. The list is the
@@ -269,6 +269,7 @@ export function GovTaskPage() {
     onError: failed,
   });
   const approve = useMutation({ mutationFn: (userId: string) => post(`/governance/tasks/${id}/assignees/${userId}/approve`, {}), onSuccess: done, onError: failed });
+  const ack = useMutation({ mutationFn: () => post(`/governance/tasks/${id}/acknowledge`), onSuccess: done, onError: failed });
   const back = useMutation({
     mutationFn: (userId: string) => post(`/governance/tasks/${id}/assignees/${userId}/return`, { reason: returnReason }),
     onSuccess: () => {
@@ -285,6 +286,7 @@ export function GovTaskPage() {
     <div className="space-y-4">
       <PageHeader title={r.title} subtitle={t('gov.tasks.from', { name: r.createdByName })} actions={<StatusBadges r={r} />} />
       {refusal && <Alert kind="error">{refusal}</Alert>}
+      <Acknowledgments acks={r.acknowledgments ?? []} canAck={!!r.can.acknowledge} onAck={() => ack.mutate()} pending={ack.isPending} />
       <Card title={<GovNumber value={r.number} />}>
         <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>

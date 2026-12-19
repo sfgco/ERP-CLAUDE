@@ -27,6 +27,8 @@ import type { WorkItem } from '../../core/tasks/service';
 import { GovEvent, GovTask, type GovTaskDoc } from './model';
 import { OID, departmentNames, govReach, logEvent, requireMember, type GovReach } from './access';
 import { refuse } from './errors';
+import { acknowledgmentsOf, managesDepartment } from './acknowledgments.service';
+import { departmentManagerUserIds } from '../../core/tasks/jobs';
 
 /**
  * Governance tasks [GOV §1.8, §1.9, §3; docs/GOV_PLAN.md §5; DECISIONS §34 Q2–Q9]. One task, one number `GTK-…`, one or
@@ -64,12 +66,15 @@ async function fileRows(ids: unknown[]) {
 function isAssignee(t: Pick<GovTaskDoc, 'assignees'>, userId: string) {
   return t.assignees.some((a) => String(a.userId) === userId);
 }
-/** Governance and the executive read every task; a responsible employee reads his own; anyone else gets 404. */
+/**
+ * Governance and the executive read every task; a responsible employee reads his own; R13 (Q46): the managers of the
+ * task's department read it too, to acknowledge it — they do not answer it. Anyone else gets 404.
+ */
 async function loadVisible(req: AuthedRequest, id: string) {
   if (!OID.test(id)) throw notFound('المهمة غير موجودة');
   const t = await GovTask.findById(id).lean();
   const r = govReach(req);
-  if (!t || !(r.member || r.executive || isAssignee(t as never, r.userId))) throw notFound('المهمة غير موجودة');
+  if (!t || !(r.member || r.executive || isAssignee(t as never, r.userId) || managesDepartment(r, t.departmentId))) throw notFound('المهمة غير موجودة');
   return { t: t as unknown as GovTaskDoc & { _id: unknown }, r };
 }
 /** The responsible gate (403 before 400): only a responsible employee of the task answers it. */
@@ -133,9 +138,13 @@ async function taskView(t: GovTaskDoc & { _id: unknown }, viewer: GovReach) {
     .sort({ at: 1 })
     .lean();
   const mine = t.assignees.find((a) => String(a.userId) === viewer.userId);
+  // R13: the managers' «مقروء — تم الاطلاع», read by Governance, the executive and the department's managers.
+  const manager = managesDepartment(viewer, t.departmentId);
+  const acks = governance || manager ? await acknowledgmentsOf('task', t._id) : [];
   return {
     ...rowOf(t, names, viewer),
     details: t.details,
+    acknowledgments: acks.map((a) => ({ userId: a.userId, nameAr: a.nameAr, at: a.at })),
     files: await fileRows(t.attachmentIds ?? []),
     assignees,
     events: events.map((e) => ({ type: e.type, typeAr: GOV_TASK_EVENT_AR[e.type] ?? e.type, userId: e.userId ? String(e.userId) : null, note: e.note ?? '', byName: e.byName ?? '', at: e.at })),
@@ -143,6 +152,7 @@ async function taskView(t: GovTaskDoc & { _id: unknown }, viewer: GovReach) {
       start: !!mine && ['new', 'returned'].includes(mine.state),
       reply: !!mine && ['new', 'in_progress', 'returned'].includes(mine.state),
       approve: viewer.member,
+      acknowledge: manager && !acks.some((a) => a.userId === viewer.userId),
     },
   };
 }
@@ -194,6 +204,9 @@ export async function createTask(req: AuthedRequest, input: GovTaskInput) {
     return created;
   });
   await notify({ userIds: ids, type: 'gov.task.assigned', bodyAr: `${doc.number} — ${doc.title}`, link: `/governance/tasks/${doc._id}`, data: { taskId: String(doc._id) } });
+  // R13 (Q46): the department's managers are told too, for their «مقروء» — not the ones already named, not the sender.
+  const managers = (await departmentManagerUserIds(input.departmentId)).filter((u) => !ids.includes(u) && u !== r.userId);
+  await notify({ userIds: managers, type: 'gov.task.department', bodyAr: `${doc.number} — ${doc.title}`, link: `/governance/tasks/${doc._id}`, data: { taskId: String(doc._id) } });
   return taskView(doc.toObject() as never, r);
 }
 
@@ -364,5 +377,5 @@ export async function canReadTaskFiles(req: AuthedRequest, id: string): Promise<
   if (!OID.test(id)) return false;
   const r = govReach(req);
   if (r.member || r.executive) return !!(await GovTask.exists({ _id: id }));
-  return !!(await GovTask.exists({ _id: id, 'assignees.userId': r.userId }));
+  return !!(await GovTask.exists({ _id: id, $or: [{ 'assignees.userId': r.userId }, { departmentId: { $in: r.managedDepartmentIds } }] }));
 }
