@@ -10872,7 +10872,19 @@
       "bd_risk": "خطر أو تحدٍّ",
       "bd_recommendation": "توصية",
       "bd_growth": "فرصة نمو",
-      "bd_document": "مستند"
+      "bd_document": "مستند",
+      "sustainability_agreement": "مذكرة تفاهم أو اتفاقية",
+      "fin_receipt": "سند قبض",
+      "profile_change": "طلب تحديث بيانات",
+      "hr_contract": "عقد عمل",
+      "hr_payroll_run": "مسير رواتب",
+      "hr_training": "دورة تدريبية",
+      "hr_requisition": "طلب توظيف",
+      "prc_order": "أمر شراء",
+      "it_outage": "عطل أو انقطاع",
+      "it_security_item": "بند أمني",
+      "bd_notice": "تعميم تطوير الأعمال",
+      "cs_reactivation": "طلب إعادة تنشيط"
     },
     "departments": {
       "hr": "الموارد البشرية",

@@ -16,9 +16,9 @@ import { Opportunity } from './model';
 import { SalesRequest } from './requests.model';
 import { canAccessRequest, runAssetReturnReminders, runRequestOverdueAlerts } from './requests.service';
 import { canAccessQuote } from './quotes.service';
-import { Quote } from './quotes.model';
+import { Quote, SalesOrder } from './quotes.model';
 import { canAccessContract, runContractAlerts } from './contracts.service';
-import { SalesContract } from './contracts.model';
+import { CooperationCertificate, SalesContract } from './contracts.model';
 import { canAccessLibraryDoc } from './management.service';
 import { registerSalesReports } from './reports';
 import { customerContractStates, customersInContractState } from './customerFile';
@@ -149,7 +149,15 @@ export function registerSalesModule(): void {
     return q ? { id: String(q._id), label: q.number } : null;
   };
   registerRecordResolver('quote', resolveQuote);
-  registerNumberLookup('quote', 'sales', singleHit(resolveQuote));
+  // A sales order (`SO-`) has no page of its own: it opens on its quote, behind the quote's check (I2).
+  registerNumberLookup('quote', 'sales', async (n) => {
+    if (n.startsWith('SO-')) {
+      const o = await SalesOrder.findOne({ number: n }).select('number quoteId').lean();
+      return o ? [{ id: String(o.quoteId), label: o.number }] : [];
+    }
+    const q = await resolveQuote(n);
+    return q ? [q] : [];
+  });
   const resolveContract = async (idOrNumber: string) => {
     const c = await SalesContract.findOne({
       deletedAt: null,
@@ -163,7 +171,15 @@ export function registerSalesModule(): void {
     return c ? { id: String(c._id), label: c.number } : null;
   };
   registerRecordResolver('sales_contract', resolveContract);
-  registerNumberLookup('sales_contract', 'sales', singleHit(resolveContract));
+  // I2: a cooperation certificate (`CRT-`) opens on its contract, behind the contract's check.
+  registerNumberLookup('sales_contract', 'sales', async (n) => {
+    if (n.startsWith('CRT-')) {
+      const c = await CooperationCertificate.findOne({ number: n }).select('number contractId').lean();
+      return c ? [{ id: String(c.contractId), label: c.number }] : [];
+    }
+    const c = await resolveContract(n);
+    return c ? [c] : [];
+  });
   registerJob('sales.contracts.alerts', (now) => runContractAlerts(now), 'daily');
   // Documents library [SAL §8.2]: the PDF hangs on its library row; old versions stay readable.
   registerRecordAccess('sales_library', (req, id) => canAccessLibraryDoc(req, id));

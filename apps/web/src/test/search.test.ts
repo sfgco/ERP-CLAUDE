@@ -54,6 +54,16 @@ describe('I1 — the page a result opens', () => {
     expect(numberResultLink(result('gov_notice', { sub: 'mine' }))).toBe(`/governance/my-notices/${ID}`);
     expect(numberResultLink(result('gov_notice'))).toBe(`/governance/notices/${ID}`);
   });
+  it('I2: another department’s view and the record a number opens through', () => {
+    expect(numberResultLink(result('hr_payroll_run', { sub: 'finance' }))).toBe(`/finance/payroll/${ID}`);
+    expect(numberResultLink(result('hr_payroll_run'))).toBe(`/hr/payroll/${ID}`);
+    expect(numberResultLink(result('bd_notice', { sub: 'mine' }))).toBe(`/bd/my-notices/${ID}`);
+    expect(numberResultLink(result('profile_change', { sub: 'mine' }))).toBe('/me/profile/data');
+    expect(numberResultLink(result('profile_change'))).toBe('/hr/profile-changes');
+    expect(numberResultLink(result('hr_contract', { id: 'contract', linkId: 'employee' }))).toBe('/hr/employees/employee');
+    expect(numberResultLink(result('sustainability_agreement', { id: 'a', linkId: 'p' }))).toBe('/sustainability/partnerships/p');
+    for (const path of [`/finance/payroll/${ID}`, `/bd/my-notices/${ID}`, '/me/profile/data']) expect(served(path), path).toBe(true);
+  });
   it('an unknown type has no page', () => {
     expect(numberResultLink(result('unknown_type'))).toBeUndefined();
   });

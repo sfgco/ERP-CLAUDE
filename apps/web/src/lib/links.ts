@@ -51,6 +51,20 @@ const ROUTES: Record<string, (id: string) => string> = {
   gov_task: (id) => `/governance/tasks/${id}`,
   gov_notice: (id) => `/governance/notices/${id}`,
   gov_note: (id) => `/governance/notes/${id}`,
+  // I2: a sales order opens on its quote (the result carries the quote's id), an agreement on its partnership (the
+  // partnership's id), a receipt on its page, a profile change on HR's list.
+  sustainability_agreement: (id) => `/sustainability/partnerships/${id}`,
+  fin_receipt: (id) => `/finance/receipts/${id}`,
+  profile_change: () => '/hr/profile-changes',
+  hr_contract: (id) => `/hr/employees/${id}`,
+  hr_payroll_run: (id) => `/hr/payroll/${id}`,
+  hr_training: (id) => `/hr/training/${id}`,
+  hr_requisition: (id) => `/hr/recruitment/requisitions/${id}`,
+  prc_order: (id) => `/procurement/orders/${id}`,
+  it_outage: (id) => `/it/outages/${id}`,
+  it_security_item: (id) => `/it/security/items/${id}`,
+  bd_notice: (id) => `/bd/notices/${id}`,
+  cs_reactivation: (id) => `/cs/reactivation/${id}`,
 };
 
 export function recordLink(type: string | undefined, id: string | undefined): string | undefined {
@@ -81,9 +95,15 @@ const FILE_ROUTES: Record<string, (sub: string, id: string) => string> = {
   prc_case: (sub, id) => `/procurement/requests/${sub}/${id}`,
   fin_case: (sub, id) => `/finance/review/${sub}/${id}`,
 };
+/** Another department's view of a record (`sub` names it): Finance's page of a payroll run. */
+const VIEW_ROUTES: Record<string, Record<string, (id: string) => string>> = {
+  hr_payroll_run: { finance: (id) => `/finance/payroll/${id}` },
+};
 /** The caller's own view of a record (`sub: 'mine'`): one's own HR request, a notice one received. */
 const MINE_ROUTES: Record<string, (id: string) => string> = {
+  bd_notice: (id) => `/bd/my-notices/${id}`,
   hr_request: (id) => `/me/requests/${id}`,
+  profile_change: () => '/me/profile/data',
   gov_notice: (id) => `/governance/my-notices/${id}`,
 };
 
@@ -94,5 +114,7 @@ export function numberResultLink(r: NumberResult): string | undefined {
   if (file) return r.sub ? file(encodeURIComponent(r.sub), id) : undefined;
   const mine = r.sub === 'mine' ? MINE_ROUTES[r.type] : undefined;
   if (mine) return mine(id);
+  const view = r.sub ? VIEW_ROUTES[r.type]?.[r.sub] : undefined;
+  if (view) return view(id);
   return recordLink(r.type, r.linkId ?? r.id);
 }

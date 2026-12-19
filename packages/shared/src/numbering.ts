@@ -104,8 +104,9 @@ export const NUMBER_PATTERN = /^[A-Z]{2,5}-\d{4}-\d{5,}$/;
  * The record types a document number may lead to, by prefix (INSIGHTS_PLAN §4.1, §4.2). A prefix listed here is
  * searchable; each type needs a number lookup and a record-access check registered by its owning module, or the search
  * leaves it out (fail closed). The department files that carry their source's number (Operations, Procurement, Finance)
- * are listed beside the source; IT's file over a ticket, a transfer or an end of service, and each department's «الوارد من
- * خدمة العملاء», come with I2 (IT's file has no number field to look up).
+ * are listed beside the source. IT's file over a ticket, a transfer or an end of service has no number field to look
+ * up, and each department's «الوارد من خدمة العملاء» is a page per department: their readers find the ticket or the
+ * transfer itself (DECISIONS §45 "I2 built").
  */
 export const DOC_NUMBER_RECORDS: Readonly<Record<string, readonly string[]>> = {
   TSK: ['task'],
@@ -116,7 +117,7 @@ export const DOC_NUMBER_RECORDS: Readonly<Record<string, readonly string[]>> = {
   EMP: ['employee'],
   HRQ: ['hr_request', 'fin_case'],
   RPT: ['employee_report'],
-  CNT: ['sales_contract'],
+  CNT: ['sales_contract', 'hr_contract'],
   OFR: ['offer'],
   EOS: ['offboarding', 'fin_case'],
   CUS: ['customer'],
@@ -160,31 +161,36 @@ export const DOC_NUMBER_RECORDS: Readonly<Record<string, readonly string[]>> = {
   BDC: ['bd_recommendation'],
   BDG: ['bd_growth'],
   BDD: ['bd_document'],
+  // I2 [INSIGHTS_PLAN §4.1]: a sales order opens on its quote, an agreement on its partnership, a profile change on the
+  // list that decides it (one's own on «الملف الشخصي»), a receipt on its page.
+  SO: ['quote'],
+  MOU: ['sustainability_agreement'],
+  RCT: ['fin_receipt'],
+  PCR: ['profile_change'],
+  // A certificate opens on the record it was issued on: an HR request, an end of service (experience certificate), a
+  // sales contract (cooperation certificate), an initiative (thank-you certificate).
+  CRT: ['hr_request', 'offboarding', 'sales_contract', 'sustainability_initiative'],
+  // HR: a payroll run (HR's page, or Finance's once it reached Finance), a training, a requisition.
+  PAY: ['hr_payroll_run'],
+  TRN: ['hr_training'],
+  REQ: ['hr_requisition'],
+  PO: ['prc_order'],
+  OUT: ['it_outage'],
+  SEC: ['it_security_item'],
+  BDN: ['bd_notice'],
+  RAC: ['cs_reactivation'],
 };
 
 /**
- * Prefixes that are issued but not searchable yet, with the reason (INSIGHTS_PLAN §4.1, slice I2). A guard test keeps
- * every issued prefix either in DOC_NUMBER_RECORDS or here.
+ * Prefixes that are issued but not searchable, with the reason (INSIGHTS_PLAN §4.1; DECISIONS §45 "I2 built"). A guard
+ * test keeps every issued prefix either in DOC_NUMBER_RECORDS or here.
  */
 export const DOC_NUMBER_NOT_SEARCHABLE: Readonly<Record<string, string>> = {
-  TGT: 'I2: the target store has no lookup or access check yet',
-  PCR: 'I2: a profile change has no detail page',
-  CRT: 'I2: a certificate opens through the record it was issued on',
-  PAY: 'I2: payroll runs need an access check',
-  DIS: 'I2: disciplinary actions need an access check',
-  TRN: 'I2: trainings need an access check',
-  REQ: 'I2: requisitions need an access check',
-  SO: 'I2: a sales order opens through its quote',
-  RAC: 'I2: reactivations need an access check',
-  WGT: 'I2: weights receipts have no page of their own',
-  PO: 'I2: purchase orders need an access check',
-  PMT: 'I2: a payment has no page of its own',
-  RCT: 'I2: receipts are checked by role only',
-  FLX: 'I2: the ledger export file has no page',
-  MOU: 'I2: an agreement opens through its partnership',
-  OUT: 'I2: outages need an access check',
-  SEC: 'I2: security items need an access check',
-  BDN: "I2: Business Development's notices need their check confirmed",
+  TGT: "a target is read through its bounds on Governance's, Business Development's and each module's pages; no one page opens it for every reader",
+  DIS: "a disciplinary action's visibility depends on the employee's relation to it and the policy: it needs HR's own check",
+  WGT: 'a weights receipt has no page of its own: it is read in the daily weights report',
+  PMT: 'a payment has no page of its own: it is read on the record it paid',
+  FLX: "the ledger export is a file in Finance's export list, with no page",
   DOC: 'declared, never issued',
   EXP: 'declared, never issued',
 };

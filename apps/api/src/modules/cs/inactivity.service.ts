@@ -188,6 +188,15 @@ export async function listReactivations(req: AuthedRequest) {
  * One request: Customer Service sees its customers with their file numbers; Marketing sees the selection and the
  * customers' names and segments only — no phone or email is copied (Q18). Marketing reaches them through its own channels.
  */
+/** I2 [DECISIONS §45 Q15–Q19]: who may open a reactivation request — Customer Service with the right, and Marketing. */
+export async function canReadReactivation(req: AuthedRequest, id: string): Promise<boolean> {
+  if (!OID.test(id) || !((await wide(req, 'cs.reactivation', 'view')) || (await marketingReach(req)))) return false;
+  return !!(await CsReactivation.exists({ _id: id }));
+}
+export async function reactivationByNumber(number: string): Promise<{ id: string; label: string } | null> {
+  const r = await CsReactivation.findOne({ number }).select('number').lean();
+  return r ? { id: String(r._id), label: r.number } : null;
+}
 export async function getReactivation(req: AuthedRequest, id: string) {
   const cs = await wide(req, 'cs.reactivation', 'view');
   const mkt = await marketingReach(req);
