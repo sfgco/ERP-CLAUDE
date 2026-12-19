@@ -348,7 +348,8 @@
       "reports": "التقارير الشخصية",
       "notifications": "الإشعارات",
       "meetings": "الاجتماعات",
-      "news": "الأخبار"
+      "news": "الأخبار",
+      "topManagementReports": "التقارير المطلوبة للإدارة العليا"
     },
     "viewAll": "عرض الكل",
     "allNews": "كل الأخبار",
@@ -360,7 +361,8 @@
     "noMeetings": "لا توجد اجتماعات قادمة",
     "noReports": "لم ترفع تقارير بعد",
     "official": "إشعارات رسمية",
-    "punchLog": "السجل"
+    "punchLog": "السجل",
+    "lateReport": "متأخر"
   },
   "common": {
     "loading": "جارٍ التحميل…",
@@ -613,7 +615,12 @@
         "hired": "موظف جديد"
       },
       "report": {
-        "requested": "طلب تقرير"
+        "requested": "طلب تقرير",
+        "request": {
+          "submitted": "وصل التقرير المطلوب",
+          "due_soon": "اقترب موعد تقرير مطلوب",
+          "overdue": "تأخر تقرير مطلوب"
+        }
       },
       "secondment": {
         "report_reminder": "تقرير انتداب"

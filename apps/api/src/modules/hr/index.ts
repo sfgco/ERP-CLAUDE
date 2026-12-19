@@ -12,7 +12,7 @@ import type { AuthedRequest } from '../../core/http/context';
 import { ProfileChangeRequest } from './profileChanges.model';
 import { HrRequest } from './requests.model';
 import { EmployeeReport } from './reports.model';
-import { visibilityFilter as reportsVisibility } from './reports.service';
+import { runReportRequestReminders, visibilityFilter as reportsVisibility } from './reports.service';
 import { registerExportResource } from '../../core/export/service';
 import { Contract, Employee } from './model';
 import { EXPIRING_KINDS, EXPIRING_KIND_AR, expiringRows, visibleExpiringKinds, type ExpiringKind } from './expiring';
@@ -101,6 +101,8 @@ export function registerHrModule(): void {
     return r ? { id: String(r._id), label: r.number } : null;
   });
   registerJob('hr.requests.overdue', (now) => runRequestOverdueReminders(now));
+  // EP4 (DECISIONS §40 Q5): a requested report's reminder before its due date and its overdue notice.
+  registerJob('hr.reportRequests.reminders', (now) => runReportRequestReminders(now));
   registerJob('hr.requests.autoclose', (now) => runRequestAutoClose(now));
 
   // Employee documents: expiry recipients and who may read them [HR §3.9, EP §5.2].
