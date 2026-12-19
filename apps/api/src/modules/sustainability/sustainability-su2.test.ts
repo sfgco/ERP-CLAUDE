@@ -269,7 +269,7 @@ describe('Sustainability SU2 — KPIs and dashboard [SUS §3, §14]', () => {
     await doneInitiative(fx, [{ materialCode: 'clothes', weightKg: 1500 }, { materialCode: 'paper', weightKg: 500 }]);
     const dash0 = await api(fx.t.sara).get('/sustainability/dashboard');
     expect(dash0.status, JSON.stringify(dash0.body)).toBe(200);
-    expect(dash0.body.cards.map((c: { nameAr: string }) => c.nameAr)).toEqual(['المواد المحولة عن المرادم (طن)', 'الانبعاثات المتجنبة (طن CO₂e)', 'عدد الشراكات الفعالة', 'قيمة المنح والدعم المستقطب', 'عدد المستفيدين من برامج التوعية']);
+    expect(dash0.body.cards.map((c: { nameAr: string }) => c.nameAr)).toEqual(['المواد المحولة عن المرادم (طن)', 'الانبعاثات المتجنبة (طن CO₂e)', 'عدد الشراكات الفعالة', 'قيمة المنح والدعم المستقطب', 'عدد المستفيدين من برامج التوعية', 'إيرادات المبادرات']);
     const [tons0, co20] = dash0.body.cards;
     expect(tons0).toMatchObject({ code: 'sus.tons_diverted', periodAr: 'شهري', period, actual: 2, unit: 'طن', target: null, status: 'no_target', note: 'من المبادرات والجهات' });
     expect(co20).toMatchObject({ code: 'sus.co2e_avoided', periodAr: 'ربع سنوي', actual: null, status: 'no_data', note: 'لم يُعتمد معامل الأثر' });
