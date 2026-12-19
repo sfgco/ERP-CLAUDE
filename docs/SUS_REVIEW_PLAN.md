@@ -628,7 +628,7 @@ The API enforces each line; a screen only hides what the API refuses.
 | **SR5 — the monthly report** | `erp-1-sustainability` · `sus-sr5` (built as `sustainability-sr5`, 2026-12-19 — DECISIONS §43 «Built») | S6 and S7 (Q10 (c)) | The report's read, its notes, its measures (Q11–Q13), its Excel | `core/export/`: a fixed layout (head lines, a two-row header, totals) — shared with Sales' report of §42 | Q10–Q17, FIN-s |
 | **OPS-s — a source's visits** | `erp-1-ops` · `ops-visits-by-source` | One read Operations exports: the visits of a source request with their files, for a user the source module says may open it; downloads allowed to that user | `modules/ops/visits.service.ts`, `modules/ops/ports.ts` | The file store's download check, if it must accept the source's reader | Q21, Q23 |
 | **SR7 — the initiative's visits and documents** | `erp-1-sustainability` · `sus-sr7` | S8 | `pages/sustainability/RequestsPages.tsx`; the notice of a new attachment as a domain event | Operations' notification of it (with OPS-s); `packages/shared/src/notifications.ts` | Q21–Q23, OPS-s |
-| **EP — the menu outside the department** | `erp-1-hr` · with EP1 | S9 (§12) | — | The menu config | Q18–Q20, EP1 |
+| **EP — the menu outside the department** | `erp-1-hr` · with EP1 (built as `hr-menu-outside`, 2026-12-19 — DECISIONS §43 «Built», S9) | S9 (§12) | — | The menu config | Q18–Q20, EP1 |
 
 **Order.** SR1 first: it waits only for its answers. Then SR2. FIN-s before SR4 and SR5; OPS-s before SR7. SR3 and the EP part after EP1.
 

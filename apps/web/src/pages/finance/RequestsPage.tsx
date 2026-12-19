@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { FIN_PRIORITIES, FIN_REQUEST_STATES } from '@eayni/shared';
 import { get } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
 import { Badge, Button, Card, EmptyState, Input, PageHeader, QueryError, Select, Spinner } from '@/shared/ui';
 import { STATE_TONE, qs, useFinMeta, type FinRequestRow } from './_data';
@@ -19,6 +20,7 @@ export function FinRequestsPage() {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
   const meta = useFinMeta();
+  const { can } = useAuth();
   const [sp, setSp] = useSearchParams();
   const [term, setTerm] = useState(sp.get('q') ?? '');
   const page = Number(sp.get('page') ?? '1') || 1;
@@ -51,6 +53,17 @@ export function FinRequestsPage() {
             <Link to="/financial-requests/statements">
               <Button variant="secondary">{t('fin.statements.title')}</Button>
             </Link>
+            {/* DECISIONS §43 Q18 (a): a department manager reaches his custodies and his department's reports from here. */}
+            {m.canRaise && (
+              <Link to="/finance/custodies">
+                <Button variant="secondary">{t('nav.finCustodies')}</Button>
+              </Link>
+            )}
+            {(can('finance.reports', 'view') || can('finance.revenueReports', 'view')) && can('exports', 'create') && (
+              <Link to="/finance/reports">
+                <Button variant="secondary">{t('nav.finReports')}</Button>
+              </Link>
+            )}
             {/* R6 (DECISIONS §42 Q26 (a), every department): the delegates page is reached from here; R8 hides its menu entry. */}
             {m.canSend && (
               <Link to="/financial-requests/delegates">

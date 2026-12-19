@@ -1385,9 +1385,22 @@ export const GROUPS: NavGroup[] = [
 ];
 
 /**
- * The owner's menu decisions over the entries above (DECISIONS §40 Q26; §42 «The menu»). A rule hides or renames an
- * entry for the users its `when` describes; the page, its route and its API stay. The Sales review's menu changes
- * (DECISIONS §42 Q25–Q27, Q43 and «طلب تعاون مع موردين») are added here by slice R8, after EP1.
+ * A department manager outside the department that owns an entry [DECISIONS §43 Q18–Q20, S9]: the owner's ruling keeps
+ * what his work needs there and moves the rest into his own pages. The owning department's people keep every entry.
+ */
+const managerOutside = (dept: string, ownRoles: readonly string[]): NavWhen => ({
+  roles: ['department_manager'],
+  notDepartments: [dept],
+  notRoles: ownRoles,
+});
+const FINANCE_ROLES = ['finance_staff', 'finance_manager'] as const;
+const HR_ROLES = ['hr_officer', 'hr_manager'] as const;
+
+/**
+ * The owner's menu decisions over the entries above (DECISIONS §40 Q26; §42 «The menu»; §43 «The menu outside the
+ * department»). A rule hides or renames an entry for the users its `when` describes; the page, its route and its API
+ * stay. §42 Q25–Q27 are written here with §43's S9, for every department; slice R8 adds the rest of the Sales review's
+ * menu (Q43 and «طلب تعاون مع موردين»).
  */
 export const MENU_RULES: NavRule[] = [
   {
@@ -1395,6 +1408,53 @@ export const MENU_RULES: NavRule[] = [
     when: { can: { resource: 'sustainability.agreements', action: 'approve' } },
     label: 'nav.susAgreementApprovals',
     why: 'DECISIONS §26 Q7: the executive approves agreements [SUS §2.2]',
+  },
+  // ---- §42 Q25–Q27, every department ----
+  {
+    to: '/governance/notes',
+    in: 'governance',
+    when: { notDepartments: ['governance'], notRoles: ['executive'] },
+    hide: true,
+    why: 'DECISIONS §42 Q25, Q42: hidden outside Governance; a note reaches the department manager as a notification',
+  },
+  {
+    to: '/financial-requests/delegates',
+    in: 'finance',
+    hide: true,
+    why: 'DECISIONS §42 Q26: reached from the financial requests page (its delegates link)',
+  },
+  {
+    to: '/hr/org-chart',
+    in: 'hr',
+    when: { roles: ['department_manager', 'executive'], notDepartments: ['hr'], notRoles: HR_ROLES },
+    hide: true,
+    why: 'DECISIONS §42 Q27: hidden for department managers and the executive, kept for HR',
+  },
+  // ---- §43 Q18–Q20 (S9): a department manager outside Finance keeps «الطلبات المالية» and «الأرشيف الإلكتروني» ----
+  ...(['/finance', '/finance/custodies', '/financial-requests/statements', '/finance/reports'] as const).map(
+    (to): NavRule => ({
+      to,
+      in: 'finance',
+      when: managerOutside('finance', FINANCE_ROLES),
+      hide: true,
+      why: 'DECISIONS §43 Q18 (a): inside the financial requests page; the Finance dashboard leaves the menu',
+    }),
+  ),
+  // ---- outside HR: his people, their attendance, leave and actions are in «لوحة تحكم الفريق» ----
+  ...(['/hr/employees', '/hr/attendance', '/hr/leave', '/hr/discipline'] as const).map((to): NavRule => ({
+    to,
+    in: 'hr',
+    when: managerOutside('hr', HR_ROLES),
+    hide: true,
+    why: 'DECISIONS §43 Q19 (a), §40 Q20: the team pages carry his people, attendance, leave and actions',
+  })),
+  // ---- outside Governance: he sets his department's targets in his own department, in the same store ----
+  {
+    to: '/governance/targets',
+    in: 'governance',
+    when: managerOutside('governance', []),
+    hide: true,
+    why: "DECISIONS §43 Q20 (a): his department's targets are set in his own department",
   },
 ];
 
