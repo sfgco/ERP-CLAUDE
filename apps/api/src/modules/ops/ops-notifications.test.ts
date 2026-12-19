@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_OPS_VISIT_PHOTO_FIELDS,
   DEPARTMENT_MANAGER_IMPLIED_ROLES,
   DEPARTMENT_MEMBER_IMPLIED_ROLES,
   NOTIFICATION_TITLES_AR,
@@ -96,7 +97,11 @@ describe('Operations notifications and verbatim lists [OPS §2.1, §3, §7]', ()
     expect(SETTING_DEFINITIONS['ops.visitReminderMinutes'].default).toBeNull();
     expect(SETTING_DEFINITIONS['ops.cities'].default).toEqual({});
     expect(SETTING_DEFINITIONS['ops.requireLocation'].default).toBe(false);
-    // Q7: no separate photo size limit for Operations.
-    expect(Object.keys(SETTING_DEFINITIONS).filter((k) => k.startsWith('ops.') && /photo|size/i.test(k))).toEqual([]);
+    // Q7: no separate photo size limit for Operations. OR10's photo fields name the fields, they limit nothing
+    // (DECISIONS §44 N11).
+    expect(
+      Object.keys(SETTING_DEFINITIONS).filter((k) => k.startsWith('ops.') && /photo|size/i.test(k) && k !== 'ops.visitPhotoFields'),
+    ).toEqual([]);
+    expect(SETTING_DEFINITIONS['ops.visitPhotoFields'].default).toEqual(DEFAULT_OPS_VISIT_PHOTO_FIELDS);
   });
 });
