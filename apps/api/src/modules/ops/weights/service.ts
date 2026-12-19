@@ -1,10 +1,13 @@
+import { Types } from 'mongoose';
 import {
   OPS_RECEIPT_SOURCES,
+  OPS_RECEIPT_SOURCE_AR,
   SUS_RECEIPT_SOURCES,
   susWeightsFormTitle,
   type CorrectSusReceiptInput,
   type CreateSusReceiptInput,
   type ListSusReceiptsQuery,
+  type OpsReceiptSource,
   type SusMaterialsInput,
   type SusWeightGroup,
   type SusWeightsSummaryQuery,
@@ -16,7 +19,7 @@ import { claimAttachments } from '../../../core/files/service';
 import { publish } from '../../../core/outbox/service';
 import { withTransaction } from '../../../db';
 import { canReadSusWeights, entityNames, onReceipt, receivableSources, resolveSource } from '../../sustainability/weightsPort';
-import { OID, opsReach } from '../access';
+import { OID, opsReach, perm } from '../access';
 import { listMaterials, materialNames, saveMaterials } from './materials';
 import { WeightReceipt } from './model';
 import { assertReceiptInput, insertReceipt, receiptCards } from './receipts';
@@ -94,7 +97,9 @@ export async function correctReceipt(req: AuthedRequest, id: string, input: Corr
   return getReceipt(req, String(doc._id));
 }
 
-export function receiptFilter(q: Partial<ListSusReceiptsQuery> & { sourceType?: string; customerId?: string }, scope: Scope = 'sustainability'): Record<string, unknown> {
+/** The filters of the store: Sustainability's, with every source of Operations and the customer file. */
+export type ReceiptQuery = Omit<Partial<ListSusReceiptsQuery>, 'sourceType'> & { sourceType?: string; customerId?: string };
+export function receiptFilter(q: ReceiptQuery, scope: Scope = 'sustainability'): Record<string, unknown> {
   const f: Record<string, unknown> = {};
   if (!q.includeCorrected) f.supersededById = null;
   if (q.from || q.to) f.receivedOn = { ...(q.from ? { $gte: q.from } : {}), ...(q.to ? { $lte: q.to } : {}) };
@@ -119,17 +124,86 @@ function materialTotals(rows: { lines: { materialCode: string; weightKg: number 
   return [...by.entries()].map(([materialCode, kg]) => ({ materialCode, materialName: names.get(materialCode) ?? materialCode, kg })).sort((a, b) => b.kg - a.kg);
 }
 
-/** «تقرير يومي من قسم التشغيل يوضح عمليات الاستلام والأوزان» [SUS §10]: the rows of a day or a range, with totals. */
+const kgRows = (by: Map<string, number>, names: Map<string, string>) =>
+  [...by.entries()].map(([materialCode, kg]) => ({ materialCode, materialName: names.get(materialCode) ?? materialCode, kg })).sort((a, b) => b.kg - a.kg);
+const sourceAr = (code: string) => OPS_RECEIPT_SOURCE_AR[code as OpsReceiptSource] ?? code;
+
+/**
+ * The totals of a filter, read from the store itself and not from the rows a page or a file happens to hold
+ * [OPS §5, §6; SUS §10; DECISIONS §44 N6, findings 1–3]: the receipts nobody corrected, their kilograms for each
+ * material, and the same for each source. With a material chosen, only that material's kilograms are counted.
+ */
+export async function receiptTotals(q: ReceiptQuery, scope: Scope = 'sustainability') {
+  const match = receiptFilter({ ...q, includeCorrected: false }, scope);
+  // An aggregation does not cast as `find` does: the ids of the filter are made ObjectIds here.
+  for (const k of ['entityId', 'customerId', 'sourceId']) if (typeof match[k] === 'string') match[k] = new Types.ObjectId(match[k] as string);
+  const [kg, counts, names] = await Promise.all([
+    WeightReceipt.aggregate<{ _id: { s: string; m: string }; kg: number }>([
+      { $match: match },
+      { $unwind: '$lines' },
+      ...(q.materialCode ? [{ $match: { 'lines.materialCode': q.materialCode } }] : []),
+      { $group: { _id: { s: '$sourceType', m: '$lines.materialCode' }, kg: { $sum: '$lines.weightKg' } } },
+    ]),
+    WeightReceipt.aggregate<{ _id: string; n: number }>([{ $match: match }, { $group: { _id: '$sourceType', n: { $sum: 1 } } }]),
+    materialNames(),
+  ]);
+  const all = new Map<string, number>();
+  const perSource = new Map<string, Map<string, number>>();
+  for (const r of kg) {
+    all.set(r._id.m, (all.get(r._id.m) ?? 0) + r.kg);
+    const m = perSource.get(r._id.s) ?? new Map<string, number>();
+    m.set(r._id.m, r.kg);
+    perSource.set(r._id.s, m);
+  }
+  const order = OPS_RECEIPT_SOURCES as readonly string[];
+  const bySource = counts
+    .map((c) => {
+      const byMaterial = kgRows(perSource.get(c._id) ?? new Map(), names);
+      return { sourceType: c._id, labelAr: sourceAr(c._id), receipts: c.n, kg: byMaterial.reduce((s, m) => s + m.kg, 0), byMaterial };
+    })
+    .sort((a, b) => order.indexOf(a.sourceType) - order.indexOf(b.sourceType));
+  const byMaterial = kgRows(all, names);
+  return { receipts: counts.reduce((s, c) => s + c.n, 0), totalKg: byMaterial.reduce((s, m) => s + m.kg, 0), byMaterial, bySource };
+}
+/** What a row adds to the totals of its filter: the whole receipt, or the chosen material's kilograms. */
+export const countedKg = (r: { lines: { materialCode: string; weightKg: number }[]; totalKg: number }, materialCode?: string) =>
+  materialCode ? r.lines.reduce((s, l) => s + (l.materialCode === materialCode ? l.weightKg : 0), 0) : r.totalKg;
+
+/** The page shows this many rows; its totals cover the whole filter, and the export carries the rest. */
+const LIST_ROWS = 1000;
+
+/**
+ * «تقرير يومي من قسم التشغيل يوضح عمليات الاستلام والأوزان» [SUS §10; OPS §5]: the rows of a day or a range, with totals.
+ * The totals and the count are of the whole filter and of live receipts only (DECISIONS §44 N6): a long period is not
+ * cut at the rows shown, and a corrected row that is shown on request is counted apart, never in a total.
+ */
 export async function listReceipts(req: AuthedRequest, q: ListSusReceiptsQuery & { customerId?: string }, scope: Scope = 'sustainability') {
   await assertRead(req);
   if (q.sourceType && !(OPS_RECEIPT_SOURCES as readonly string[]).includes(q.sourceType)) throw notFound();
-  const rows = await WeightReceipt.find(receiptFilter(q, scope)).sort({ receivedOn: -1, at: -1 }).limit(1000).lean();
-  const items = await withEntities(await receiptCards(rows));
-  const names = await materialNames();
-  const live = rows.filter((r) => !r.supersededById);
-  const byMaterial = materialTotals(live, names, q.materialCode);
-  const r = await opsReach(req);
-  return { items, total: items.length, totalKg: byMaterial.reduce((s, m) => s + m.kg, 0), byMaterial, can: { add: r.desk, correct: r.manager } };
+  const filter = receiptFilter(q, scope);
+  const [found, totals, corrected, r, mayExport, mayRun] = await Promise.all([
+    WeightReceipt.find(filter).sort({ receivedOn: -1, at: -1 }).limit(LIST_ROWS + 1).lean(),
+    receiptTotals(q, scope),
+    q.includeCorrected ? WeightReceipt.countDocuments({ ...filter, supersededById: { $ne: null } }) : 0,
+    opsReach(req),
+    perm(req, 'ops.reports', 'export'),
+    perm(req, 'exports', 'create'),
+  ]);
+  const rows = found.slice(0, LIST_ROWS);
+  const items = (await withEntities(await receiptCards(rows))).map((c) => ({ ...c, countedKg: countedKg(c, q.materialCode) }));
+  // Sustainability's own route answers as before the move (DECISIONS §26 Q18, §28 Q8): its count is of the rows it
+  // returns and it carries no export flag. No screen reads it since O2; the page is Operations' `/ops/weights`.
+  const ops = scope === 'ops';
+  return {
+    items,
+    total: ops ? totals.receipts : items.length,
+    totalKg: totals.totalKg,
+    byMaterial: totals.byMaterial,
+    bySource: totals.bySource,
+    corrected,
+    truncated: found.length > LIST_ROWS,
+    can: ops ? { add: r.desk, correct: r.manager, export: !!mayExport && !!mayRun } : { add: r.desk, correct: r.manager },
+  };
 }
 export async function getReceipt(req: AuthedRequest, id: string) {
   await assertRead(req);

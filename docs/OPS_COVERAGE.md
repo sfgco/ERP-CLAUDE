@@ -166,7 +166,8 @@ Status legend: ✅ built · 🟡 built in part, the row says what is missing · 
 |---|---|---|---|---|
 | §6 | تقرير الطلبات التشغيلية حسب القسم والحالة. | `ops.report.requests` | `ops-o4.test.ts` «the seven reports…» | ✅ O4 |
 | §6 | تقرير الزيارات الميدانية. | `ops.report.visits` | `ops-o4.test.ts` | ✅ O4 |
-| §6 | تقرير الأوزان والمواد المستلمة. | `ops.report.weights` (one row per material line) | `ops-o4.test.ts` | ✅ O4 |
+| §6 | تقرير الأوزان والمواد المستلمة. | `ops.report.weights` (one row per material line; the source by its Arabic name since OR5) | `ops-o4.test.ts` | ✅ O4 |
+| §5, §6 · SUS §10 | «التقرير اليومي لعمليات الاستلام والأوزان»: تصديره، والمجاميع. (the reviewer's note N6 — DECISIONS §44) | the page `/ops/weights` exports itself through the core export builder with its own filters and a choice of fields (`ops.weights.daily`, right `ops.reports:export`): a row per receipt, a numeric column per material in kilograms, totals in kilograms and tons, a subtotal per source; totals and the count read from the store over the whole filter, live receipts only; with a material chosen only its kilograms are shown and added; a corrected row only on request, marked, in no total | `ops-or5.test.ts`, `core/export/export.test.ts` | ✅ OR5 |
 | §6 | تقرير مخزون الحاويات وحركتها. | `ops.report.containers` (movements with the container's state) | `ops-o4.test.ts` | ✅ O4 |
 | §6 | تقرير السيارات والمهام التشغيلية. | `ops.report.vehicles` (bookings and their visits) | `ops-o4.test.ts` | ✅ O4 |
 | §6 | تقرير عمليات بيع السكراب. | `ops.report.scrap` (inspections, pickups, actual weight; the price stays Sales') | `ops-o4.test.ts` | ✅ O4 |
