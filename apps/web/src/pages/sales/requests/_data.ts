@@ -1,5 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import type { RequestHolder, SalesListKey, SalesServiceType } from '@eayni/shared';
+import type {
+  RequestHolder,
+  RequestRoute,
+  RouteQuestionMode,
+  SalesListKey,
+  SalesServiceType,
+} from '@eayni/shared';
 import { get, type Paged } from '@/lib/api';
 
 export interface RequestRow {
@@ -57,6 +63,9 @@ export interface FileRow {
 }
 export interface RequestDetail extends RequestRow {
   typeAr: string;
+  /** «مسار الطلب» and the form's two questions, computed by the server [DECISIONS §42 Q16, Q51]. */
+  route: RequestRoute;
+  routeQuestions: { procurement: RouteQuestionMode; operations: RouteQuestionMode };
   details: Record<string, unknown>;
   attachmentIds: string[];
   photoIds: string[];
@@ -376,7 +385,13 @@ export const TRANSITION_FIELDS: Record<string, FieldDef[]> = {
   // F7 [DECISIONS §30 Q8]: scrap goes both ways — buy (the cooperative pays) or sell (the customer pays).
   agree_price: [
     { key: 'agreedPriceHalalas', kind: 'money', required: true },
-    { key: 'direction', kind: 'select', required: true, options: ['buy', 'sell'], optionLabelKey: 'sales.scrapDirection' },
+    {
+      key: 'direction',
+      kind: 'select',
+      required: true,
+      options: ['buy', 'sell'],
+      optionLabelKey: 'sales.scrapDirection',
+    },
   ],
   record_collection: [
     { key: 'actualWeightKg', kind: 'kg', required: true },

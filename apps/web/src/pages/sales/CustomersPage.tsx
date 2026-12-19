@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
+  CONTRACT_STATES,
   CUSTOMER_CLASSIFICATIONS,
   CUSTOMER_SOURCES,
   CUSTOMER_STATUSES,
@@ -48,6 +49,10 @@ export function CustomersPage() {
   const seesOpportunities = !!user?.permissions.some(
     (p) => p.resource === 'sales.opportunities' && p.actions.includes('view'),
   );
+  // «حالة العقد» reads the contracts the caller may see [DECISIONS §42 Q13]; the server refuses it to anyone else.
+  const seesContracts = !!user?.permissions.some(
+    (p) => p.resource === 'sales.contracts' && p.actions.includes('view'),
+  );
   const get = (k: string) => params.get(k) ?? '';
   const setParam = (key: string, value: string | boolean) => {
     const next = new URLSearchParams(params);
@@ -84,6 +89,7 @@ export function CustomersPage() {
     referredFromCs: get('referredFromCs') === 'true',
     hasOpenOpportunity: get('hasOpenOpportunity') === 'true',
     opportunityStage: get('opportunityStage') || undefined,
+    contractState: get('contractState') || undefined,
     sort: get('sort') || 'recent',
     page,
     limit: 50,
@@ -155,6 +161,21 @@ export function CustomersPage() {
                 {t('sales.customers.opportunityInStage', { stage: t(`sales.stages.${s}`) })}
               </option>
             ))}
+          </Select>
+        )}
+        {seesContracts && (
+          <Select
+            value={get('contractState')}
+            onChange={(e) => setParam('contractState', e.target.value)}
+            aria-label={t('sales.customers.contractState')}
+          >
+            <option value="">{t('sales.customers.allContractStates')}</option>
+            {CONTRACT_STATES.map((s) => (
+              <option key={s} value={s}>
+                {t(`sales.contractStates.${s}`)}
+              </option>
+            ))}
+            <option value="none">{t('sales.customers.noContract')}</option>
           </Select>
         )}
         <label className="flex items-center gap-2 text-sm">
@@ -255,6 +276,7 @@ export function CustomersPage() {
                   t('sales.customers.nameAr'),
                   t('sales.customers.city'),
                   t('sales.customers.status'),
+                  ...(seesContracts ? [t('sales.customers.contractState')] : []),
                   t('sales.customers.owner'),
                   t('sales.customers.lastContact'),
                   t('sales.customers.nextFollowUp'),
@@ -286,6 +308,11 @@ export function CustomersPage() {
                     <Td>
                       <Badge tone={statusTone[c.status]}>{t(`sales.statuses.${c.status}`)}</Badge>
                     </Td>
+                    {seesContracts && (
+                      <Td className="text-xs">
+                        {c.contractState ? t(`sales.contractStates.${c.contractState}`) : '—'}
+                      </Td>
+                    )}
                     <Td>{c.ownerName}</Td>
                     <Td className="tabular">{c.lastContactAt ? formatDate(c.lastContactAt) : '—'}</Td>
                     <Td
@@ -317,6 +344,8 @@ export function CustomersPage() {
                     </div>
                     <div className="mt-0.5 text-xs text-slate-500">
                       {c.number} · {c.ownerName}
+                      {c.contractState &&
+                        ` · ${t('sales.customers.contractState')}: ${t(`sales.contractStates.${c.contractState}`)}`}
                       {c.nextFollowUpAt &&
                         ` · ${t('sales.customers.nextFollowUp')}: ${formatDate(c.nextFollowUpAt)}`}
                     </div>

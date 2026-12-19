@@ -18,8 +18,6 @@ import {
   QueryError,
   Select,
   Spinner,
-  Table,
-  Td,
   Textarea,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
@@ -27,6 +25,7 @@ import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { openSignedUrl } from '@/lib/download';
 import { sar } from '../../hr/_data';
 import { quoteTone, useQuote } from './_data';
+import { QuoteLinesTable } from './QuoteLinesTable';
 
 type Mode = 'send' | 'respond' | 'approve' | 'cancel' | null;
 
@@ -101,6 +100,7 @@ export function QuotePage() {
         actions={
           <>
             <Badge tone={quoteTone[d.state]}>{d.stateAr}</Badge>
+            {d.directSale && <Badge tone="brand">{t('sales.quotes.directSaleBadge')}</Badge>}
             {d.approval?.limitsUnset && ['draft', 'pending_approval'].includes(d.state) && (
               <Badge tone="amber">{t('sales.quotes.limitsUnset')}</Badge>
             )}
@@ -134,6 +134,9 @@ export function QuotePage() {
           {d.customerResponse.note ? ` — ${d.customerResponse.note}` : ''}
         </Alert>
       )}
+      {d.directSale && d.state !== 'accepted' && (
+        <Alert kind="info">{t('sales.quotes.directSaleHint')}</Alert>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         {d.canSubmit && (
           <Button onClick={() => act.mutate({ path: 'submit' })} loading={act.isPending}>
@@ -142,6 +145,15 @@ export function QuotePage() {
         )}
         {d.canApprove && <Button onClick={() => setMode('approve')}>{t('sales.quotes.approve')}</Button>}
         {d.canSend && <Button onClick={() => setMode('send')}>{t('sales.quotes.send')}</Button>}
+        {/* A direct sale whose discount needed approval: completed by its owner once approved (Q17). */}
+        {d.canCompleteDirectSale && (
+          <Button
+            onClick={() => act.mutate({ path: 'direct-sale/complete', body: {} })}
+            loading={act.isPending}
+          >
+            {t('sales.quotes.completeDirectSale')}
+          </Button>
+        )}
         {d.canRespond && (
           <Button onClick={() => setMode('respond')}>{t('sales.quotes.recordResponse')}</Button>
         )}
@@ -163,42 +175,12 @@ export function QuotePage() {
         )}
       </div>
       <Card title={t('sales.quotes.lines')} className="mt-3">
-        <Table
-          head={[
-            t('sales.pricelist.item'),
-            t('sales.pricelist.unit'),
-            t('sales.quotes.quantity'),
-            ...(internal ? [t('sales.pricelist.price'), t('sales.quotes.discount')] : []),
-            t('sales.quotes.netUnitPrice'),
-            t('sales.quotes.lineTotal'),
-            t('sales.quotes.vat'),
-          ]}
-        >
-          {d.lines.map((l, i) => (
-            <tr key={i}>
-              <Td className="font-medium">{l.descriptionAr}</Td>
-              <Td>{t(`sales.pricelist.units.${l.unit}`, { defaultValue: l.unit })}</Td>
-              <Td className="tabular">{l.quantity}</Td>
-              {internal && (
-                <Td className="tabular">{l.listPriceHalalas != null ? sar(l.listPriceHalalas) : '—'}</Td>
-              )}
-              {internal && (
-                <Td className="tabular">
-                  {l.discountPercentBp ? `${(l.discountPercentBp / 100).toFixed(1)}%` : '—'}
-                </Td>
-              )}
-              <Td className="tabular">{sar(l.netUnitPriceHalalas)}</Td>
-              <Td className="tabular">{sar(l.lineTotalHalalas)}</Td>
-              <Td className="tabular">{sar(l.vatHalalas)}</Td>
-            </tr>
-          ))}
-        </Table>
-        <div className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-          <Stat k={t('sales.quotes.subtotal')} v={sar(d.subtotalHalalas)} />
-          {internal && <Stat k={t('sales.quotes.discountTotal')} v={sar(d.discountTotalHalalas ?? 0)} />}
-          <Stat k={t('sales.quotes.vat')} v={sar(d.vatTotalHalalas)} />
-          <Stat k={t('sales.quotes.total')} v={sar(d.totalHalalas)} strong />
-        </div>
+        <QuoteLinesTable lines={d.lines} totals={d} internal={internal} />
+        {internal && !!d.discountTotalHalalas && (
+          <p className="mt-1 text-xs text-slate-500">
+            {t('sales.quotes.discountTotal')}: <span className="tabular">{sar(d.discountTotalHalalas)}</span>
+          </p>
+        )}
         <p className="mt-2 text-xs text-slate-500">{t('sales.quotes.netOnlyHint')}</p>
       </Card>
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
@@ -475,14 +457,6 @@ export function QuotePage() {
         </div>
       </Dialog>
     </>
-  );
-}
-function Stat({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
-  return (
-    <div className="rounded-lg border border-slate-200 p-2">
-      <div className="text-xs text-slate-500">{k}</div>
-      <div className={strong ? 'font-bold tabular' : 'tabular'}>{v}</div>
-    </div>
   );
 }
 function Row({ k, v }: { k: string; v: ReactNode }) {

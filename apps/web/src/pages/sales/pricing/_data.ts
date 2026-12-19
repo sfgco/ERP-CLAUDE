@@ -26,6 +26,8 @@ export interface PriceListResponse {
 }
 export interface QuoteLine {
   itemId: string;
+  /** The price-list item's name, on lines made since R3 (DECISIONS §42 Q14). */
+  itemNameAr?: string;
   descriptionAr: string;
   unit: string;
   quantity: number;
@@ -35,6 +37,7 @@ export interface QuoteLine {
   discountHalalas?: number;
   netUnitPriceHalalas: number;
   lineTotalHalalas: number;
+  vatRateBp?: number;
   vatHalalas: number;
 }
 export interface QuoteRow {
@@ -75,6 +78,8 @@ export interface QuoteRow {
   internalNotes?: string;
   attachmentIds: string[];
   documentAttachmentId?: string;
+  /** «بيع مباشر» from the customer file (Q17): never sent; completed into an order and a billing request. */
+  directSale?: boolean;
   updatedAt: string;
 }
 export interface QuoteDetail extends QuoteRow {
@@ -102,6 +107,7 @@ export interface QuoteDetail extends QuoteRow {
   canSend: boolean;
   canRespond: boolean;
   canRevise: boolean;
+  canCompleteDirectSale?: boolean;
   rejectionReasons: string[];
 }
 export interface ContractRow {

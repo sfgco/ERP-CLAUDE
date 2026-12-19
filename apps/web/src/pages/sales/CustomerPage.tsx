@@ -31,6 +31,8 @@ import { sar } from '../hr/_data';
 import { TransferDialog } from './CustomersPage';
 import { OpportunityDialog } from './PipelinePage';
 import { DiscussionPanel } from '../discussions/DiscussionsPage';
+import { BillingDialog, CustomerDocumentsTab } from './CustomerDocuments';
+import { QuoteBuilderDialog } from './pricing/QuotesPage';
 import {
   stageTone,
   statusTone,
@@ -41,8 +43,8 @@ import {
   type ContactRow,
 } from './_data';
 
-type Tab = 'log' | 'contacts' | 'opportunities' | 'discussions' | 'data' | 'history';
-const TABS: Tab[] = ['log', 'contacts', 'opportunities', 'discussions', 'data', 'history'];
+type Tab = 'log' | 'contacts' | 'opportunities' | 'contracts' | 'discussions' | 'data' | 'history';
+const TABS: Tab[] = ['log', 'contacts', 'opportunities', 'contracts', 'discussions', 'data', 'history'];
 
 /** ملف العميل وسجل التواصل [SAL §4.1, §18]: one file per organization; the log is chronological and append-only. */
 export function CustomerPage() {
@@ -63,6 +65,9 @@ export function CustomerPage() {
   const [oppOpen, setOppOpen] = useState<string | 'new' | null>(null);
   const [contact, setContact] = useState<Partial<ContactRow> | null>(null);
   const [editTags, setEditTags] = useState(false);
+  // «عرض سعر» and «طلب فوترة» start from the file [DECISIONS §42 Q15–Q17].
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  const [billingOpen, setBillingOpen] = useState(false);
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['crm'] });
     qc.invalidateQueries({ queryKey: ['sales'] });
@@ -109,6 +114,7 @@ export function CustomerPage() {
   const c = q.data;
   const overdue = c.nextFollowUpAt && new Date(c.nextFollowUpAt) < new Date();
   const canStatement = can('finance.invoices', 'view');
+  const canQuote = can('sales.quotes', 'create');
 
   return (
     <>
@@ -133,6 +139,16 @@ export function CustomerPage() {
             <Link to={`/calendar?new=customer:${id}`}>
               <Button variant="secondary">{t('sales.customers.scheduleMeeting')}</Button>
             </Link>
+            {canQuote && (
+              <Button variant="secondary" onClick={() => setQuoteOpen(true)}>
+                {t('sales.customers.newQuote')}
+              </Button>
+            )}
+            {can('sales.quotes', 'edit') && (
+              <Button variant="secondary" onClick={() => setBillingOpen(true)}>
+                {t('sales.customers.billing.open')}
+              </Button>
+            )}
             <Button onClick={() => setOppOpen('new')}>{t('sales.opportunities.new')}</Button>
           </>
         }
@@ -242,6 +258,8 @@ export function CustomerPage() {
       )}
 
       {tab === 'discussions' && <DiscussionPanel recordType="customer" recordId={id} />}
+
+      {tab === 'contracts' && <CustomerDocumentsTab customerId={id} />}
 
       {tab === 'contacts' && (
         <Card
@@ -427,6 +445,11 @@ export function CustomerPage() {
         />
       )}
       <OpportunityDialog id={oppOpen} customerId={id} onClose={() => setOppOpen(null)} />
+      {/* Mounted only while open: the builder reads the price list, as on the quotes page. */}
+      {quoteOpen && <QuoteBuilderDialog open customerId={id} onClose={() => setQuoteOpen(false)} />}
+      {billingOpen && (
+        <BillingDialog customerId={id} customerName={c.nameAr} onClose={() => setBillingOpen(false)} />
+      )}
       <Dialog
         open={!!contact}
         onClose={() => setContact(null)}

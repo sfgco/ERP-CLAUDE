@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { SALES_SERVICE_TYPES, type SalesServiceType } from '@eayni/shared';
+import { REQUEST_ROUTE_QUESTIONS, SALES_SERVICE_TYPES, type SalesServiceType } from '@eayni/shared';
 import { post } from '@/lib/api';
 import { localInputToIso } from '@/lib/dates';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
-import { Alert, Button, Card, Field, Input, PageHeader, Select, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select, Textarea, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { useCustomers, useSalesTags } from '../_data';
@@ -31,10 +31,16 @@ export function NewRequestPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
+  // «مسار الطلب» [DECISIONS §42 Q16, Q51]: the two answers the form asks; a fixed one is shown, not asked.
+  const [answers, setAnswers] = useState<{ needsProcurement?: boolean; needsOperations?: boolean }>({});
   if (!(SALES_SERVICE_TYPES as readonly string[]).includes(type))
     return <Alert kind="error">{t('errors.not_found')}</Alert>;
   const svc = type as SalesServiceType;
   const fields = SERVICE_FIELDS[svc];
+  const questions = REQUEST_ROUTE_QUESTIONS[svc];
+  const unanswered =
+    (questions.procurement === 'ask' && answers.needsProcurement === undefined) ||
+    (questions.operations === 'ask' && answers.needsOperations === undefined);
   const set = (k: string, v: string) => setValues((s) => ({ ...s, [k]: v }));
 
   const buildDetails = () => {
@@ -66,6 +72,9 @@ export function NewRequestPage() {
         attachmentIds: atts.map((a) => a.attachmentId),
         photoIds: photos.map((a) => a.attachmentId),
         tags: picked,
+        ...(questions.procurement === 'ask' ? { needsProcurement: answers.needsProcurement } : {}),
+        ...(questions.procurement === 'always' ? { needsProcurement: true } : {}),
+        ...(questions.operations === 'ask' ? { needsOperations: answers.needsOperations } : {}),
       });
       toast(t('sales.requests.created'));
       nav(`/sales/requests/${r._id}`);
@@ -203,7 +212,7 @@ export function NewRequestPage() {
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (customerId) void submit();
+          if (customerId && !unanswered) void submit();
         }}
       >
         {error && <Alert kind="error">{error}</Alert>}
@@ -251,6 +260,54 @@ export function NewRequestPage() {
             ))}
           </div>
         </Card>
+        {(questions.procurement !== 'none' || questions.operations !== 'none') && (
+          <Card title={t('sales.requests.route.title')}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(
+                [
+                  ['needsProcurement', questions.procurement, t('sales.requests.route.alwaysProcurement')],
+                  ['needsOperations', questions.operations, t('sales.requests.route.inherentOperations')],
+                ] as const
+              ).map(([key, mode, fixed]) =>
+                mode === 'none' ? null : (
+                  <div key={key} className="space-y-1">
+                    <div className="text-sm font-medium text-slate-700">
+                      {t(`sales.requests.route.${key}`)}
+                    </div>
+                    {mode === 'ask' ? (
+                      <div
+                        className="flex gap-1"
+                        role="radiogroup"
+                        aria-label={t(`sales.requests.route.${key}`)}
+                      >
+                        {([true, false] as const).map((v) => (
+                          <button
+                            key={String(v)}
+                            type="button"
+                            role="radio"
+                            aria-checked={answers[key] === v}
+                            onClick={() => setAnswers((a) => ({ ...a, [key]: v }))}
+                            className={cx(
+                              'min-h-10 min-w-16 rounded-md border px-3 py-1.5 text-sm',
+                              answers[key] === v
+                                ? 'border-brand-700 bg-brand-700 text-white'
+                                : 'border-slate-200 text-slate-600',
+                            )}
+                          >
+                            {v ? t('sales.requests.route.yes') : t('sales.requests.route.no')}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <Badge tone="slate">{fixed}</Badge>
+                    )}
+                  </div>
+                ),
+              )}
+            </div>
+            <p className="mt-2 text-xs text-slate-500">{t('sales.requests.route.hint')}</p>
+          </Card>
+        )}
         <Card title={t('sales.requests.attachments')}>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
@@ -299,7 +356,12 @@ export function NewRequestPage() {
           <Button type="button" variant="secondary" onClick={() => nav(-1)}>
             {t('actions.cancel')}
           </Button>
-          <Button type="submit" loading={saving} disabled={!customerId}>
+          {unanswered && (
+            <span className="self-center text-xs text-amber-700">
+              {t('sales.requests.route.answerRequired')}
+            </span>
+          )}
+          <Button type="submit" loading={saving} disabled={!customerId || unanswered}>
             {t('sales.requests.submit')}
           </Button>
         </div>
