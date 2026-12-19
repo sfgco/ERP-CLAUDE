@@ -1107,8 +1107,10 @@
       "finance": "المالية",
       "procurement": "المشتريات",
       "legal": "الشؤون القانونية",
-      "bd": "تطوير الأعمال"
-    }
+      "bd": "تطوير الأعمال",
+      "opsIncoming": "الوارد إلى التشغيل"
+    },
+    "referredBy": "من {{department}}"
   },
   "admin": {
     "users": {
@@ -2981,7 +2983,10 @@
       "receiptReportAttachmentIds": "محاضر الاستلام",
       "deliveryReportAttachmentIds": "محاضر التسليم",
       "transferProofAttachmentId": "إثبات التحويل",
-      "direction": "اتجاه السكراب"
+      "direction": "اتجاه السكراب",
+      "materialCodes": "المواد",
+      "containerMaterial": "مادة الحاوية",
+      "siteContactId": "جهة الاتصال في الموقع"
     },
     "requests": {
       "title": "الطلبات البيعية",
@@ -3134,6 +3139,17 @@
         "no": "لا",
         "answerRequired": "أجب عن سؤالي «مسار الطلب»",
         "saved": "حُفظت الإجابة"
+      },
+      "facts": {
+        "title": "بيانات الإحالة",
+        "hint": "عدد الزيارات والمواد مطلوبة قبل وصول الطلب إلى التشغيل، وموعد التسليم قبل رفع بيع الحاويات إلى المشتريات",
+        "none": "لا يوجد",
+        "noContacts": "لا توجد جهات اتصال في ملف العميل — أضفها من ملف العميل",
+        "pickCustomerFirst": "اختر العميل أولاً",
+        "edit": "تعديل",
+        "saved": "حُفظت البيانات",
+        "specLocked": "مواصفات الحاوية اعتمدها العميل ولا تُعدَّل",
+        "autoHandover": "يُحال إلى التشغيل تلقائياً عند استلام المشتريات للحاويات كاملة"
       }
     },
     "quoteStates": {
@@ -3244,6 +3260,8 @@
       "netUnitPrice": "سعر الوحدة النهائي",
       "lineTotal": "الإجمالي",
       "netOnlyHint": "يرى العميل السعر النهائي المعتمد فقط؛ أسعار القائمة والخصومات داخلية للمراجعة",
+      "containerSpec": "مواصفات الحاوية",
+      "containerSpecHint": "تظهر في عرض السعر فوق البنود، ويعتمدها العميل مع السعر؛ تُقفل على الطلب بعد موافقة العميل",
       "addLine": "إضافة بند",
       "notesForCustomer": "ملاحظات تظهر للعميل",
       "internalNotes": "ملاحظات داخلية",
@@ -6941,6 +6959,15 @@
       "allCities": "كل المدن",
       "assignee": "الموظف المسؤول عن التنفيذ",
       "anyAssignee": "أي موظف",
+      "kind": "نوع العميل",
+      "allKinds": "كل أنواع العملاء",
+      "kinds": {
+        "individual": "فرد",
+        "organization": "منشأة"
+      },
+      "allServices": "كل أنواع الخدمة",
+      "from": "من",
+      "to": "إلى",
       "only": {
         "open": "المعلقة فقط",
         "late": "المتأخرة فقط",
@@ -7042,7 +7069,8 @@
       "only": {
         "open": "المفتوحة فقط",
         "late": "المتأخرة فقط",
-        "mine": "المسندة إليّ"
+        "mine": "المسندة إليّ",
+        "notCancelled": "دون الملغاة"
       },
       "empty": "لا توجد زيارات بهذه التصفية",
       "number": "رقم الزيارة",
@@ -10941,7 +10969,19 @@
       "bd_risk": "خطر أو تحدٍّ",
       "bd_recommendation": "توصية",
       "bd_growth": "فرصة نمو",
-      "bd_document": "مستند"
+      "bd_document": "مستند",
+      "sustainability_agreement": "مذكرة تفاهم أو اتفاقية",
+      "fin_receipt": "سند قبض",
+      "profile_change": "طلب تحديث بيانات",
+      "hr_contract": "عقد عمل",
+      "hr_payroll_run": "مسير رواتب",
+      "hr_training": "دورة تدريبية",
+      "hr_requisition": "طلب توظيف",
+      "prc_order": "أمر شراء",
+      "it_outage": "عطل أو انقطاع",
+      "it_security_item": "بند أمني",
+      "bd_notice": "تعميم تطوير الأعمال",
+      "cs_reactivation": "طلب إعادة تنشيط"
     },
     "departments": {
       "hr": "الموارد البشرية",

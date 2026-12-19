@@ -170,10 +170,15 @@ export interface RequestDetail extends RequestRow {
   }[];
   files: FileRow[];
   states: Record<string, { labelAr: string; category: string }>;
+  /** R4: «جهة الاتصال في الموقع» read from the customer file; «المواد» by name. */
+  siteContact?: { name: string; phone: string; jobTitle: string } | null;
+  materialsAr?: string[];
 }
 export interface RequestsMeta {
   lists: Record<SalesListKey, string[]>;
   incomingHolders: RequestHolder[];
+  /** The one materials list (R4, DECISIONS §44 O1). */
+  materials: { code: string; nameAr: string }[];
 }
 
 const qs = (params: Record<string, string | number | boolean | undefined>) =>
@@ -244,7 +249,11 @@ export type FieldKind =
   | 'textarea'
   | 'list'
   | 'select'
-  | 'tags';
+  | 'tags'
+  /** R4: one of the customer file's contacts. */
+  | 'contact'
+  /** R4: the one materials list, or «لا يوجد» alone (DECISIONS §44 O1). */
+  | 'materials';
 export interface FieldDef {
   key: string;
   kind: FieldKind;
@@ -264,6 +273,12 @@ export const SERVICE_FIELDS: Record<SalesServiceType, FieldDef[]> = {
     { key: 'dimensions', kind: 'text' },
     { key: 'requestDate', kind: 'date' },
     { key: 'agreedPriceHalalas', kind: 'money' },
+    // R4 (DECISIONS §42 Q29, Q52, Q53; §44 O1)
+    { key: 'containerMaterial', kind: 'text' },
+    { key: 'requestedDeliveryDate', kind: 'date' },
+    { key: 'siteContactId', kind: 'contact' },
+    { key: 'visitCount', kind: 'number', required: true },
+    { key: 'materialCodes', kind: 'materials', required: true },
     { key: 'notes', kind: 'textarea' },
   ],
   sortingContract: [
@@ -273,6 +288,8 @@ export const SERVICE_FIELDS: Record<SalesServiceType, FieldDef[]> = {
     { key: 'customerLocation', kind: 'text' },
     { key: 'contractDurationMonths', kind: 'number' },
     { key: 'pickupSchedule', kind: 'text' },
+    { key: 'visitCount', kind: 'number', required: true },
+    { key: 'materialCodes', kind: 'materials', required: true },
     { key: 'notes', kind: 'textarea' },
   ],
   cleaningContract: [
@@ -287,7 +304,8 @@ export const SERVICE_FIELDS: Record<SalesServiceType, FieldDef[]> = {
       optionLabelKey: 'cleaningModes',
     },
     { key: 'containerCount', kind: 'number' },
-    { key: 'visitCount', kind: 'number' },
+    { key: 'visitCount', kind: 'number', required: true },
+    { key: 'materialCodes', kind: 'materials', required: true },
     { key: 'contractDurationMonths', kind: 'number' },
     { key: 'contractStart', kind: 'date' },
     { key: 'contractEnd', kind: 'date' },
@@ -298,6 +316,8 @@ export const SERVICE_FIELDS: Record<SalesServiceType, FieldDef[]> = {
     { key: 'customerLocation', kind: 'text' },
     { key: 'materialType', kind: 'list', list: 'destructionMaterials' },
     { key: 'estimatedQuantityKg', kind: 'kg' },
+    { key: 'visitCount', kind: 'number', required: true },
+    { key: 'materialCodes', kind: 'materials', required: true },
     { key: 'notes', kind: 'textarea' },
   ],
   containerRental: [
@@ -318,6 +338,8 @@ export const SERVICE_FIELDS: Record<SalesServiceType, FieldDef[]> = {
     { key: 'requestDate', kind: 'date' },
     { key: 'requestedDeliveryDate', kind: 'date' },
     { key: 'rentalDurationDays', kind: 'number' },
+    { key: 'visitCount', kind: 'number', required: true },
+    { key: 'materialCodes', kind: 'materials', required: true },
     { key: 'agreedPriceHalalas', kind: 'money' },
     { key: 'notes', kind: 'textarea' },
   ],
@@ -331,6 +353,8 @@ export const SERVICE_FIELDS: Record<SalesServiceType, FieldDef[]> = {
     { key: 'estimatedQuantityKg', kind: 'kg' },
     { key: 'proposedPriceHalalas', kind: 'money' },
     { key: 'agreedPriceHalalas', kind: 'money' },
+    { key: 'visitCount', kind: 'number', required: true },
+    { key: 'materialCodes', kind: 'materials', required: true },
   ],
   assetReturn: [
     { key: 'region', kind: 'text' },

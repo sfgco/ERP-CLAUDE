@@ -27,7 +27,7 @@ import {
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { sar } from '../../hr/_data';
-import { useSalesTeam } from '../_data';
+import { useCustomer, useSalesTeam } from '../_data';
 import { DiscussionPanel } from '../../discussions/DiscussionsPage';
 import { RouteStrip } from './RouteStrip';
 import {
@@ -38,9 +38,11 @@ import {
   holderTone,
   stateTone,
   useRequest,
+  useRequestsMeta,
   type ActionDef,
   type RequestDetail,
 } from './_data';
+import { MaterialsPicker } from './NewRequestPage';
 
 type Panel = 'inspection' | 'assessment' | 'task' | null;
 
@@ -57,6 +59,7 @@ export function RequestDetailPage() {
   const [action, setAction] = useState<ActionDef | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [delayRow, setDelayRow] = useState<string | null>(null);
+  const [factsOpen, setFactsOpen] = useState(false);
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['sales'] });
     qc.invalidateQueries({ queryKey: ['tasks'] });
@@ -92,8 +95,18 @@ export function RequestDetailPage() {
     if (f?.kind === 'date') return formatDate(v as string);
     if (f?.kind === 'datetime') return formatDateTime(v as string);
     if (f?.kind === 'select') return t(`sales.${f.optionLabelKey}.${v}`);
+    // R4: the materials by name, the site contact from the customer file.
+    if (f?.kind === 'materials') return r.materialsAr?.join(t('common.listSeparator')) || '—';
+    if (f?.kind === 'contact')
+      return r.siteContact ? [r.siteContact.name, r.siteContact.phone].filter(Boolean).join(' — ') : '—';
     return String(v);
   };
+  // R4: the facts of the hand-over are edited while Sales holds the request, before Finance approved it.
+  const factsEditable =
+    r.canEdit &&
+    r.holder === 'sales' &&
+    r.finance?.decision !== 'approved' &&
+    SERVICE_FIELDS[r.type].some((f) => f.kind === 'materials');
   const isOps = r.relations.some((x) => x.startsWith('ops_'));
   const isSales = r.relations.includes('owner') || r.relations.includes('sales_manager');
   return (
@@ -131,6 +144,7 @@ export function RequestDetailPage() {
       </div>
 
       <RoutePanel r={r} onSaved={refresh} />
+      {factsOpen && <FactsDialog r={r} onClose={() => setFactsOpen(false)} onSaved={refresh} />}
 
       {!!r.actions.length && (
         <Card title={t('sales.requests.actions')} className="mt-3">
@@ -156,7 +170,16 @@ export function RequestDetailPage() {
       )}
 
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
-        <Card title={t('sales.requests.serviceData')}>
+        <Card
+          title={t('sales.requests.serviceData')}
+          actions={
+            factsEditable && (
+              <Button variant="secondary" onClick={() => setFactsOpen(true)}>
+                {t('sales.requests.facts.edit')}
+              </Button>
+            )
+          }
+        >
           <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
             {SERVICE_FIELDS[r.type].map((f) => (
               <Row
@@ -497,6 +520,133 @@ export function RequestDetailPage() {
       />
       <DelayReasonDialog rowId={delayRow} requestId={id} onClose={() => setDelayRow(null)} onDone={refresh} />
     </>
+  );
+}
+
+/**
+ * R4 (DECISIONS §42 Q29, Q52, Q53; §44 O1): «عدد الزيارات» and «المواد» on every service that reaches Operations; on a
+ * container sale also «موعد التسليم للعميل», «جهة الاتصال في الموقع» (a contact of the customer file) and «مادة الحاوية»
+ * — the last read-only once the customer approved the specification.
+ */
+function FactsDialog({
+  r,
+  onClose,
+  onSaved,
+}: {
+  r: RequestDetail;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const meta = useRequestsMeta();
+  const customer = useCustomer(r.customerId);
+  const d = r.details as Record<string, unknown>;
+  const container = r.type === 'containerSale';
+  const specOpen = ['new', 'quoting', 'quote_sent', 'negotiating'].includes(r.state);
+  const [visitCount, setVisitCount] = useState(typeof d.visitCount === 'number' ? String(d.visitCount) : '');
+  const [materials, setMaterials] = useState<string[]>(
+    Array.isArray(d.materialCodes) ? (d.materialCodes as string[]) : [],
+  );
+  const [delivery, setDelivery] = useState(
+    typeof d.requestedDeliveryDate === 'string' ? (d.requestedDeliveryDate as string).slice(0, 10) : '',
+  );
+  const [contactId, setContactId] = useState(
+    typeof d.siteContactId === 'string' ? (d.siteContactId as string) : '',
+  );
+  const [containerMaterial, setContainerMaterial] = useState(
+    typeof d.containerMaterial === 'string' ? (d.containerMaterial as string) : '',
+  );
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const save = useMutation({
+    mutationFn: () =>
+      patch(`/sales/requests/${r._id}`, {
+        details: {
+          ...(visitCount !== '' ? { visitCount: Number(visitCount) } : {}),
+          ...(materials.length ? { materialCodes: materials } : {}),
+          ...(container && delivery
+            ? { requestedDeliveryDate: new Date(`${delivery}T09:00:00+03:00`).toISOString() }
+            : {}),
+          ...(container && contactId ? { siteContactId: contactId } : {}),
+          ...(container && specOpen && containerMaterial ? { containerMaterial } : {}),
+        },
+      }),
+    onSuccess: () => {
+      toast(t('sales.requests.facts.saved'));
+      onSaved();
+      onClose();
+    },
+    onError: (e) => {
+      setErrors(
+        Object.fromEntries(
+          Object.entries(fieldErrorsFrom(e)).map(([k, v]) => [k.replace(/^details\./, ''), v]),
+        ),
+      );
+      toast(errorMessage(e), 'error');
+    },
+  });
+  return (
+    <Dialog open onClose={onClose} title={t('sales.requests.facts.title')}>
+      <div className="space-y-3">
+        <p className="text-xs text-slate-500">{t('sales.requests.facts.hint')}</p>
+        <Field label={t('sales.requestFields.visitCount')} required error={errors.visitCount}>
+          <Input
+            type="number"
+            min={0}
+            dir="ltr"
+            value={visitCount}
+            onChange={(e) => setVisitCount(e.target.value)}
+          />
+        </Field>
+        <Field label={t('sales.requestFields.materialCodes')} required error={errors.materialCodes}>
+          <MaterialsPicker value={materials} options={meta.data?.materials ?? []} onChange={setMaterials} />
+        </Field>
+        {container && (
+          <>
+            <Field
+              label={t('sales.requestFields.requestedDeliveryDate')}
+              error={errors.requestedDeliveryDate}
+            >
+              <Input type="date" dir="ltr" value={delivery} onChange={(e) => setDelivery(e.target.value)} />
+            </Field>
+            <Field label={t('sales.requestFields.siteContactId')} error={errors.siteContactId}>
+              {customer.data && !customer.data.contacts.length ? (
+                <p className="text-xs text-slate-500">{t('sales.requests.facts.noContacts')}</p>
+              ) : (
+                <Select value={contactId} onChange={(e) => setContactId(e.target.value)}>
+                  <option value="">—</option>
+                  {customer.data?.contacts.map((c) => (
+                    <option key={c._id} value={c._id}>
+                      {c.nameAr}
+                      {c.phone ? ` — ${c.phone}` : ''}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field
+              label={t('sales.requestFields.containerMaterial')}
+              hint={specOpen ? undefined : t('sales.requests.facts.specLocked')}
+            >
+              <Input
+                value={containerMaterial}
+                onChange={(e) => setContainerMaterial(e.target.value)}
+                disabled={!specOpen}
+              />
+            </Field>
+            <p className="text-xs text-slate-500">{t('sales.requests.facts.autoHandover')}</p>
+          </>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            {t('actions.cancel')}
+          </Button>
+          <Button onClick={() => save.mutate()} loading={save.isPending}>
+            {t('actions.save')}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
   );
 }
 

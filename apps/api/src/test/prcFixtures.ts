@@ -103,7 +103,7 @@ export const deptAct = (token: string, id: string, body: Record<string, unknown>
 export async function salesAtProcurement(fx: PrcFx) {
   const customer = await prcApi(fx.t.reem).post('/crm/customers', { nameAr: 'شركة تجريبية للحاويات', source: 'field_visits', phone: '0500000091', crNumber: '2050000091', opportunity: { title: 'توريد حاويات' } });
   expect(customer.status, JSON.stringify(customer.body)).toBe(201);
-  const made = await prcApi(fx.t.reem).post('/sales/requests', { type: 'containerSale', customerId: customer.body._id, details: { count: 30, containerType: 'حاوية 1100 لتر' } });
+  const made = await prcApi(fx.t.reem).post('/sales/requests', { type: 'containerSale', customerId: customer.body._id, details: { count: 30, containerType: 'حاوية 1100 لتر', visitCount: 1, materialCodes: ['none'], requestedDeliveryDate: '2026-12-30T09:00:00+03:00' } });
   expect(made.status, JSON.stringify(made.body)).toBe(201);
   for (const transition of ['start_quote', 'send_quote', 'customer_approve', 'send_to_procurement']) {
     const res = await prcApi(fx.t.reem).post(`/sales/requests/${made.body._id}/transition`, { transition });

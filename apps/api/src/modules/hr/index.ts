@@ -14,7 +14,7 @@ import { HrRequest } from './requests.model';
 import { EmployeeReport } from './reports.model';
 import { runReportRequestReminders, visibilityFilter as reportsVisibility } from './reports.service';
 import { registerExportResource } from '../../core/export/service';
-import { Employee } from './model';
+import { Contract, Employee } from './model';
 import { EXPIRING_KINDS, EXPIRING_KIND_AR, expiringRows, visibleExpiringKinds, type ExpiringKind } from './expiring';
 import { employeeScopeFilter, hrUserIds, teamUserIdsOf } from './service';
 import {
@@ -27,7 +27,10 @@ import { registerAssigneeDirectory, registerTaskSourceResolver } from '../../cor
 import { registerPeopleSearch } from '../../core/records/resolvers';
 import { registerNumberLookup } from '../../core/records/numberSearch';
 import { HR_REQUEST_TYPE_AR, type HrRequestType } from '@eayni/shared';
-import { Offer } from './recruitment.model';
+import { JobRequisition, Offer } from './recruitment.model';
+import { PayrollRun } from './payroll.model';
+import { requisitionVisibility } from './h3b.visibility';
+import { canAccessRecord } from '../../core/access/registry';
 import { registerCalendarSource } from '../../core/calendar/sources';
 import { arabicSearchRegex } from '@eayni/shared';
 import { ON_DUTY_STATUSES } from './service';
@@ -301,10 +304,57 @@ export function registerHrModule(): void {
   });
   // One's own request opens on «طلباتي» (`/me/requests/:id`).
   registerNumberLookup('hr_request', 'hr', async (n, req) => {
-    const r = await HrRequest.findOne({ number: n, deletedAt: null }).select('number type requesterUserId').lean();
+    // I2: a salary or experience certificate (`CRT-`) opens on the request it was issued on.
+    const r = await HrRequest.findOne({ ...(n.startsWith('CRT-') ? { 'certificate.number': n } : { number: n }), deletedAt: null }).select('number type requesterUserId').lean();
     if (!r) return [];
     const mine = String(r.requesterUserId) === String(req.auth.user._id);
     return [{ id: String(r._id), label: `${r.number} — ${HR_REQUEST_TYPE_AR[r.type as HrRequestType] ?? ''}`, ...(mine ? { sub: 'mine' } : {}) }];
+  });
+  // I2: a profile change opens on the list that decides it; one's own on «الملف الشخصي» (`sub: mine`).
+  registerNumberLookup('profile_change', 'hr', async (n, req) => {
+    const c = await ProfileChangeRequest.findOne({ number: n }).select('number userId').lean();
+    if (!c) return [];
+    return [{ id: String(c._id), label: c.number, ...(String(c.userId) === String(req.auth.user._id) ? { sub: 'mine' } : {}) }];
+  });
+  // I2 [INSIGHTS_PLAN §4.1]: an employment contract opens on its employee's file, behind the file's own check (the field
+  // rules of DECISIONS §41.2 apply there); a payroll run on HR's page, or on Finance's once it reached Finance; a
+  // training and a requisition on their pages, each behind the visibility its list applies.
+  registerRecordAccess('hr_contract', async (req, id) => {
+    if (!/^[0-9a-f]{24}$/i.test(id)) return false;
+    const c = await Contract.findById(id).select('employeeId').lean();
+    return !!c && canAccessRecord(req, 'employee', String(c.employeeId));
+  });
+  registerNumberLookup('hr_contract', 'hr', async (n) => {
+    const c = await Contract.findOne({ number: n }).select('number employeeId').lean();
+    return c ? [{ id: String(c._id), linkId: String(c.employeeId), label: c.number }] : [];
+  });
+  const PAYROLL_AT_FINANCE = ['at_finance', 'finance_returned', 'finance_approved', 'paid', 'closed'];
+  registerRecordAccess('hr_payroll_run', async (req, id) => {
+    if (!/^[0-9a-f]{24}$/i.test(id)) return false;
+    if (await permissionOn(req, 'hr.payroll')) return !!(await PayrollRun.exists({ _id: id, deletedAt: null }));
+    if (await permissionOn(req, 'finance.payroll')) return !!(await PayrollRun.exists({ _id: id, deletedAt: null, state: { $in: PAYROLL_AT_FINANCE } }));
+    return false;
+  });
+  registerNumberLookup('hr_payroll_run', 'hr', async (n, req) => {
+    const r = await PayrollRun.findOne({ number: n, deletedAt: null }).select('number period').lean();
+    if (!r) return [];
+    const finance = !(await permissionOn(req, 'hr.payroll'));
+    return [{ id: String(r._id), label: `${r.number} — ${r.period}`, ...(finance ? { sub: 'finance', departmentCode: 'finance' } : {}) }];
+  });
+  registerRecordAccess('hr_training', async (req, id) => !!(await permissionOn(req, 'hr.training')) && /^[0-9a-f]{24}$/i.test(id) && !!(await Training.exists({ _id: id, deletedAt: null })));
+  registerNumberLookup('hr_training', 'hr', async (n) => {
+    const t = await Training.findOne({ number: n, deletedAt: null }).select('number title').lean();
+    return t ? [{ id: String(t._id), label: `${t.number} — ${t.title}` }] : [];
+  });
+  registerRecordAccess('hr_requisition', async (req, id) => {
+    const eff = await permissionOn(req, 'hr.recruitment');
+    if (!eff || !/^[0-9a-f]{24}$/i.test(id)) return false;
+    const filter = requisitionVisibility(req.auth.user, { resource: 'hr.recruitment', action: 'view', ...eff });
+    return !!(await JobRequisition.exists({ _id: id, deletedAt: null, ...filter }));
+  });
+  registerNumberLookup('hr_requisition', 'hr', async (n) => {
+    const r = await JobRequisition.findOne({ number: n, deletedAt: null }).select('number titleAr').lean();
+    return r ? [{ id: String(r._id), label: `${r.number} — ${r.titleAr}` }] : [];
   });
   registerNumberLookup('employee_report', 'hr', async (n) => {
     const r = await EmployeeReport.findOne({ number: n, deletedAt: null }).select('number').lean();
@@ -315,7 +365,8 @@ export function registerHrModule(): void {
     return o ? [{ id: String(o._id), label: o.number }] : [];
   });
   registerNumberLookup('offboarding', 'hr', async (n) => {
-    const o = await Offboarding.findOne({ number: n, deletedAt: null }).select('number').lean();
+    // I2: the experience certificate of an end of service (`CRT-`) opens on the end of service.
+    const o = await Offboarding.findOne({ ...(n.startsWith('CRT-') ? { 'experienceCertificate.number': n } : { number: n }), deletedAt: null }).select('number').lean();
     return o ? [{ id: String(o._id), label: o.number }] : [];
   });
   registerTaskSourceResolver('training', async (idOrNumber) => {

@@ -16,7 +16,7 @@ import { kpiPeriodMonths, registerKpiProvider } from './impact.service';
 import { activePartnershipsOn, canReadAgreement, canReadPartnership, partnershipLabel, runAgreementExpiryJob, runPartnershipReviewJob } from './partnerships.service';
 import { riyadhDay } from './access';
 import { awarenessBeneficiaries, canReadPlanFile, canReadVolunteering, volunteeringBetween, volunteeringLabel } from './community.service';
-import { SusEntity } from './model';
+import { SusAgreement, SusCertificate, SusEntity } from './model';
 import { canReadRequest, requestLabel, scheduledBetween } from './requests.service';
 import { entityNames } from './service';
 
@@ -43,7 +43,15 @@ export function registerSustainabilityModule(): void {
   };
   registerRecordResolver('sustainability_initiative', initiative);
   // The search by number [DECISIONS §45 Q15–Q19].
-  registerNumberLookup('sustainability_initiative', 'sustainability', singleHit(initiative));
+  // I2: the entity's certificate (`CRT-`) opens on its initiative, behind the initiative's check.
+  registerNumberLookup('sustainability_initiative', 'sustainability', async (n) => {
+    if (n.startsWith('CRT-')) {
+      const c = await SusCertificate.findOne({ number: n }).select('number initiativeId').lean();
+      return c ? [{ id: String(c.initiativeId), label: c.number }] : [];
+    }
+    const i = await initiative(n);
+    return i ? [i] : [];
+  });
   registerTaskSourceResolver('sustainability_initiative', initiative);
   registerRecordResolver('sustainability_destruction', destruction);
   registerNumberLookup('sustainability_destruction', 'sustainability', singleHit(destruction));
@@ -65,6 +73,11 @@ export function registerSustainabilityModule(): void {
   registerTaskSourceResolver('sustainability_partnership', partnershipLabel);
   registerRecordResolver('sustainability_grant', grantLabel);
   registerNumberLookup('sustainability_grant', 'sustainability', singleHit(grantLabel));
+  // I2: an agreement keeps its number across versions and opens on its partnership, behind the agreement's own check.
+  registerNumberLookup('sustainability_agreement', 'sustainability', async (n) => {
+    const a = await SusAgreement.findOne({ number: n }).sort({ version: -1 }).select('number title partnershipId').lean();
+    return a ? [{ id: String(a._id), linkId: String(a.partnershipId), label: `${a.number} — ${a.title}` }] : [];
+  });
   registerTaskSourceResolver('sustainability_grant', grantLabel);
   registerJob('sustainability.partnerships.reviews', (now) => runPartnershipReviewJob(now), 'daily');
   registerJob('sustainability.agreements.expiry', (now) => runAgreementExpiryJob(now), 'daily');

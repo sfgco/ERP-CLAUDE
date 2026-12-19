@@ -67,7 +67,8 @@ export async function dashboard(req: AuthedRequest, q: { from?: string; to?: str
       late: { value: late, link: '/ops/requests?late=true' },
       completed: { value: completed, link: `/ops/requests?phase=completed&from=${from}&to=${to}` },
       // «عدد الزيارات المجدولة والمنفذة»
-      visitsScheduled: { value: sum((k) => k.state !== 'cancelled'), link: `/ops/visits?from=${from}&to=${to}` },
+      // OR1 (OPS_REVIEW_PLAN §2.4): the list it opens leaves the cancelled visits out too, so the two numbers agree.
+      visitsScheduled: { value: sum((k) => k.state !== 'cancelled'), link: `/ops/visits?from=${from}&to=${to}&notCancelled=true` },
       visitsDone: { value: sum((k) => k.state === 'done'), link: `/ops/visits?from=${from}&to=${to}&state=done` },
       // «عدد عمليات الجمع والاستلام»
       collections: { value: sum((k) => k.state === 'done' && k.type === 'collect'), link: `/ops/visits?from=${from}&to=${to}&state=done&type=collect` },

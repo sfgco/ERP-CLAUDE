@@ -13,7 +13,7 @@ import { registerKpiDefinitions } from '../../core/kpi/registry';
 import { isProd } from '../../config';
 import { registerChannelAdapter } from './channels';
 import { SANDBOX_ADAPTER } from './channels.sandbox';
-import { runInactivityJob } from './inactivity.service';
+import { canReadReactivation, reactivationByNumber, runInactivityJob } from './inactivity.service';
 import { registerCsReports } from './reports';
 
 export { CS_EXECUTIVE_GRANTS, CS_ROLES } from './roles';
@@ -39,6 +39,9 @@ export function registerCsModule(): void {
   registerRecordAccess('cs_transfer', (req, id) => canReadTransfer(req, id));
   registerRecordResolver('cs_transfer', transferLabel);
   registerNumberLookup('cs_transfer', 'cs', singleHit(transferLabel));
+  // I2: a reactivation request («إعادة تنشيط») for Customer Service and Marketing.
+  registerRecordAccess('cs_reactivation', (req, id) => canReadReactivation(req, id));
+  registerNumberLookup('cs_reactivation', 'cs', singleHit(reactivationByNumber));
   registerTaskSourceResolver('cs_transfer', transferLabel);
   registerJob('cs.transfers.overdue', (now) => runTransferOverdueJob(now), 'frequent');
   // C4 [CS §6.2, §6.10–§6.12]: the daily inactivity scan, the ten KPIs in the core registry, the nine reports.

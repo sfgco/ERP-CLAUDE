@@ -81,6 +81,24 @@ const quoteSchema = new Schema(
      * so the quote is recorded accepted with no document sent, and its order goes to Finance as a billing request.
      */
     directSale: { type: Boolean },
+    /**
+     * «مواصفات الحاوية» of a container sale's quote (R4, DECISIONS §42 Q52): copied from the request when the quote is
+     * sent — an issued document keeps its own copy, so a later edit of the request does not change what was accepted.
+     */
+    containerSpec: {
+      type: new Schema(
+        {
+          containerType: String,
+          size: String,
+          dimensions: String,
+          color: String,
+          containerMaterial: String,
+          count: Number,
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
     notesForCustomer: { type: String },
     internalNotes: { type: String },
     attachmentIds: { type: [Schema.Types.ObjectId], default: [] },

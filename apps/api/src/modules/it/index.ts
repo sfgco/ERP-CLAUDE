@@ -12,6 +12,9 @@ import { resolveContract, runItContractAlerts } from './infra.service';
 import { resolveProject } from './projects.service';
 import { ItSubscription } from './assets.model';
 import { itReach } from './access';
+import { ItOutage } from './infra.model';
+import { ItSecurityItem } from './security.model';
+import { secReach } from './security.service';
 import { registerItReports } from './reports';
 
 let registered = false;
@@ -42,6 +45,20 @@ export function registerItModule(): void {
   // One registry serves Finance's «المشروع أو العقد» and the tasks store's source (registerTaskSourceResolver is the same).
   registerRecordResolver('it_project', resolveProject);
   registerNumberLookup('it_project', 'it', singleHit(resolveProject));
+  // I2: an outage for IT's readers, a security item for IT, the executive and the system admin — the checks of their pages.
+  registerRecordAccess('it_outage', async (req, id) => itReach(req).reader && /^[0-9a-f]{24}$/i.test(id) && !!(await ItOutage.exists({ _id: id })));
+  registerNumberLookup('it_outage', 'it', async (n) => {
+    const o = await ItOutage.findOne({ number: n }).select('number title').lean();
+    return o ? [{ id: String(o._id), label: `${o.number} — ${o.title}` }] : [];
+  });
+  registerRecordAccess('it_security_item', async (req, id) => {
+    const r = secReach(req);
+    return (r.reader || r.admin) && /^[0-9a-f]{24}$/i.test(id) && !!(await ItSecurityItem.exists({ _id: id }));
+  });
+  registerNumberLookup('it_security_item', 'it', async (n) => {
+    const x = await ItSecurityItem.findOne({ number: n }).select('number title').lean();
+    return x ? [{ id: String(x._id), label: `${x.number} — ${x.title}` }] : [];
+  });
   registerRecordResolver('it_subscription', async (idOrNumber) => {
     await ensureSubscriptionNumbers();
     const key = idOrNumber.trim();

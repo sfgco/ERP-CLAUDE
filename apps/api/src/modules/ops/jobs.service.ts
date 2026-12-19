@@ -27,6 +27,7 @@ import type { OpsSourceRow } from './ports';
 import { PORTS } from './sources';
 import { listMaterials } from './weights/materials';
 import { noticeFinance } from './finance.service';
+import { customerKindsOf } from '../crm/service';
 
 /**
  * «صفحة استقبال الطلبات والإشعارات من الأقسام المرتبطة» [OPS §2.1, §8.1; DECISIONS §28 Q1, Q10, Q14].
@@ -150,7 +151,11 @@ export function jobFilter(q: Partial<ListOpsJobsQuery>, userId: string, now = ne
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function jobCards(rows: any[], now = new Date()) {
-  const [names, teams] = await Promise.all([userNames(rows.map((j) => j.assigneeUserId)), OpsTeam.find({ _id: { $in: rows.map((j) => j.teamId).filter(Boolean) } }).select('nameAr').lean()]);
+  const [names, teams, kinds] = await Promise.all([
+    userNames(rows.map((j) => j.assigneeUserId)),
+    OpsTeam.find({ _id: { $in: rows.map((j) => j.teamId).filter(Boolean) } }).select('nameAr').lean(),
+    customerKindsOf(rows.map((j) => j.beneficiary?.customerId)),
+  ]);
   const teamName = new Map(teams.map((t) => [String(t._id), t.nameAr]));
   return rows.map((j) => ({
     _id: String(j._id),
@@ -162,6 +167,8 @@ export async function jobCards(rows: any[], now = new Date()) {
     departmentAr: OPS_DEPARTMENT_AR[j.departmentCode] ?? j.departmentCode,
     referredAt: j.referredAt as Date,
     beneficiaryName: (j.beneficiary?.name ?? '') as string,
+    /** OR1 [DECISIONS §44 Q3]: «فرد» or «منشأة», from the one customer file; null for an entity or a caller with no file. */
+    customerKind: (j.beneficiary?.customerId ? (kinds.get(String(j.beneficiary.customerId)) ?? null) : null) as 'individual' | 'organization' | null,
     serviceType: (j.serviceType ?? '') as string,
     serviceAr: (j.serviceAr ?? '') as string,
     region: (j.site?.region ?? '') as string,
@@ -195,10 +202,22 @@ async function scopeFilter(req: AuthedRequest): Promise<Record<string, unknown>>
   throw forbidden('صفحة الطلبات الواردة لقسم التشغيل');
 }
 
+/**
+ * OR1 [DECISIONS §44 Q3]: the customer's kind is the file's, read live (never copied into the intake), so the filter
+ * keeps the requests whose customer file is of that kind.
+ */
+async function kindFilter(kind: string | undefined, base: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (!kind) return {};
+  const ids = (await OpsJob.distinct('beneficiary.customerId', { ...base, 'beneficiary.customerId': { $ne: null } })).filter(Boolean);
+  const kinds = await customerKindsOf(ids);
+  return { 'beneficiary.customerId': { $in: ids.filter((id) => kinds.get(String(id)) === kind) } };
+}
+
 export async function listJobs(req: AuthedRequest, q: ListOpsJobsQuery) {
   const scope = await scopeFilter(req);
   await syncJobs();
-  const f = { ...jobFilter(q, String(req.auth.user._id)), ...scope };
+  const base = { ...jobFilter(q, String(req.auth.user._id)), ...scope };
+  const f = { ...base, ...(await kindFilter(q.kind, base)) };
   const [rows, total] = await Promise.all([
     OpsJob.find(f)
       .sort({ referredAt: -1 })
@@ -319,11 +338,13 @@ export async function actOnJob(req: AuthedRequest, sourceType: string, sourceId:
 // ------------------------------------------------------------------------------------------------
 export async function opsMeta(req: AuthedRequest) {
   const r = await opsReach(req);
-  const [regions, cities, teams, people] = await Promise.all([
+  const [regions, cities, teams, people, services] = await Promise.all([
     getSetting('sustainability.regions') as Promise<string[]>,
     getSetting('ops.cities') as Promise<Record<string, string[]>>,
     r.reader ? OpsTeam.find({ deletedAt: null, active: true }).select('nameAr').sort({ nameAr: 1 }).lean() : [],
     r.reader ? opsPeople() : [],
+    // OR1: the service types the intake holds, for its «نوع الخدمة» control (each source names its own services).
+    r.reader ? OpsJob.aggregate<{ _id: string; labelAr: string }>([{ $match: { serviceType: { $nin: [null, ''] } } }, { $group: { _id: '$serviceType', labelAr: { $first: '$serviceAr' } } }, { $sort: { labelAr: 1 } }]) : [],
   ]);
   return {
     member: r.desk || r.field,
@@ -338,6 +359,7 @@ export async function opsMeta(req: AuthedRequest) {
     teams: teams.map((t) => ({ _id: String(t._id), nameAr: t.nameAr })),
     people,
     sources: OPS_SOURCE_TYPES.map((code) => ({ code, labelAr: OPS_SOURCE_AR[code] })),
+    services: services.map((x) => ({ code: x._id, labelAr: x.labelAr || x._id })),
     // O2 [Q8]: the one materials list, for the weights on a visit.
     materials: r.reader || r.field ? await listMaterials(true) : [],
   };

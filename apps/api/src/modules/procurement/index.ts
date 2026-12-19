@@ -7,7 +7,8 @@ import { registerJob } from '../../core/jobs/registry';
 import { registerKpiDefinitions } from '../../core/kpi/registry';
 import { PRC_KPIS } from '@eayni/shared';
 import { registerPrcReports } from './reports';
-import { runSupplyAlerts } from './orders.service';
+import { reachOrder, runSupplyAlerts } from './orders.service';
+import { PrcOrder } from './orders.model';
 import { canAccessPrcRequest, prcRequestLabel } from './requests.service';
 import { SUPPLIER_REQUEST_OWNER, canAccessSupplierRequest } from './suppliers.service';
 
@@ -27,6 +28,20 @@ export function registerProcurementModule(): void {
   // itself, not twice.
   registerNumberLookup('prc_request', 'procurement', singleHit(prcRequestLabel));
   registerRecordAccess('prc_case', async (req) => (await prcReach(req)).reader);
+  // I2: a purchase order opens on its page for whoever `reachOrder` lets in (Procurement, Finance, the requesting side,
+  // the desk for containers and equipment it receives).
+  registerRecordAccess('prc_order', async (req, id) => {
+    try {
+      await reachOrder(req, id);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  registerNumberLookup('prc_order', 'procurement', async (n) => {
+    const o = await PrcOrder.findOne({ number: n }).select('number').lean();
+    return o ? [{ id: String(o._id), label: o.number }] : [];
+  });
   registerNumberLookup('prc_case', 'procurement', async (n) => {
     const cases = await PrcCase.find({ number: n, sourceType: { $ne: 'prc_request' } }).select('number title sourceType sourceId').lean();
     return cases.map((c) => ({ id: String(c._id), linkId: String(c.sourceId), sub: c.sourceType, label: `${c.number} — ${c.title ?? ''}` }));

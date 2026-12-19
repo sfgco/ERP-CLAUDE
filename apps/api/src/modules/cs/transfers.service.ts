@@ -256,6 +256,9 @@ export async function createTransfer(req: AuthedRequest, conversationId: string,
   if (await CsTransfer.exists({ conversationId: c._id, deletedAt: null, state: { $in: CS_PENDING_TRANSFER_STATES } })) throw conflict('للمحادثة تحويل قائم لدى قسم آخر؛ أغلقه أو اسحبه أولاً');
   const customers = await csCustomerCards([c.customerId]);
   const customerName = c.customerId ? (customers.get(String(c.customerId))?.nameAr ?? '') : (c.contact?.name ?? '');
+  // CS-a [DECISIONS §44 Q3]: the notice names the customer's kind, read from the one file (none while there is no file).
+  const kind = c.customerId ? customers.get(String(c.customerId))?.kind : undefined;
+  const kindAr = kind === 'individual' ? 'فرد' : kind === 'organization' ? 'منشأة' : '';
   const def = await getWorkflow(CS_TRANSFER_WORKFLOW);
   const now = new Date();
   const t = await withTransaction(async (session) => {
@@ -293,7 +296,7 @@ export async function createTransfer(req: AuthedRequest, conversationId: string,
     return doc;
   });
   // «إشعار القسم المستلم بوجود طلب جديد» [CS §6.7 step 6]
-  await tell('cs.transfer.created', await departmentPeople(input.toDepartment), t, `${CS_IMPORTANCE_AR[input.priority]} — ${customerName}`, me);
+  await tell('cs.transfer.created', await departmentPeople(input.toDepartment), t, `${CS_IMPORTANCE_AR[input.priority]} — ${customerName}${kindAr ? ` (${kindAr})` : ''}`, me);
   return getTransfer(req, String(t._id));
 }
 

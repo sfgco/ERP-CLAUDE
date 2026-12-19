@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { OPS_VISIT_STATES, OPS_VISIT_STATE_AR, OPS_VISIT_TYPES, OPS_VISIT_TYPE_AR } from '@eayni/shared';
+import { OPS_SOURCE_DEPARTMENT, OPS_VISIT_STATES, OPS_VISIT_STATE_AR, OPS_VISIT_TYPES, OPS_VISIT_TYPE_AR, type OpsSourceType } from '@eayni/shared';
 import { get, patch, post, type Paged } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { isoToLocalInput, localInputToIso, riyadhToday } from '@/lib/dates';
@@ -13,6 +13,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { jobPath, kg, mapsLink, query, useOpsMeta, type Tone } from './_data';
 import { FilesInput, LogList, Row, Stat, WeightLines, toLines, type Picked } from './_ui';
 import { VisitResources } from './VisitResources';
+import { DiscussionPanel } from '../discussions/DiscussionsPage';
 
 /**
  * «صفحة الزيارات والمهام الميدانية» [OPS §2.4, §8.6] and the field employee's phone screen (DECISIONS §28 Q6, Q7, Q17).
@@ -180,7 +181,7 @@ export function VisitsPage() {
   const { formatDateTime } = usePrefs();
   const meta = useOpsMeta();
   const [sp, setSp] = useSearchParams();
-  const f = { from: sp.get('from') ?? '', to: sp.get('to') ?? '', state: sp.get('state') ?? '', type: sp.get('type') ?? '', region: sp.get('region') ?? '', assigneeUserId: sp.get('assigneeUserId') ?? '', open: sp.get('open') ?? '', late: sp.get('late') ?? '', mine: sp.get('mine') ?? '' };
+  const f = { from: sp.get('from') ?? '', to: sp.get('to') ?? '', state: sp.get('state') ?? '', type: sp.get('type') ?? '', region: sp.get('region') ?? '', assigneeUserId: sp.get('assigneeUserId') ?? '', open: sp.get('open') ?? '', late: sp.get('late') ?? '', mine: sp.get('mine') ?? '', notCancelled: sp.get('notCancelled') ?? '' };
   const set = (k: string, v: string) => {
     const n = new URLSearchParams(sp);
     if (v) n.set(k, v);
@@ -231,7 +232,8 @@ export function VisitsPage() {
           )}
         </div>
         <div className="mt-2 flex flex-wrap gap-2 text-sm">
-          {(['open', 'late', 'mine'] as const).map((k) => (
+          {/* OR1: "not cancelled" is what the dashboard card of scheduled visits counts, so the card and its list agree. */}
+          {(['open', 'late', 'mine', 'notCancelled'] as const).map((k) => (
             <label key={k} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3">
               <input type="checkbox" checked={f[k] === 'true'} onChange={(e) => set(k, e.target.checked ? 'true' : '')} />
               {t(`ops.visits.only.${k}`)}
@@ -382,6 +384,8 @@ export function VisitPage() {
             {v.proofAttachmentId && <Photos title={t('ops.visits.proof')} ids={[v.proofAttachmentId]} />}
           </Card>
           <VisitResources v={v} />
+          {/* OR2 [DECISIONS §44 Q6]: the matters of this visit, with the referring department by default. */}
+          <DiscussionPanel recordType="ops_visit" recordId={v._id} defaultDepartmentCode={OPS_SOURCE_DEPARTMENT[v.sourceType as OpsSourceType]} />
           <Card title={t('ops.visits.weightsTitle')}>
             <Stat label={t('ops.weights.total')} value={kg(v.totalKg)} />
             <ul className="mt-2 divide-y divide-slate-100 text-sm">

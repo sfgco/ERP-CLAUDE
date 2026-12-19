@@ -488,7 +488,16 @@ function AddParticipantsDialog({
  * The discussion panel on a record (customer, request…) [SAL §10.3 «فتح محادثة مرتبطة بالعميل أو الطلب»]: its threads
  * and the «فتح نقاش مع قسم» dialog.
  */
-export function DiscussionPanel({ recordType, recordId }: { recordType: string; recordId: string }) {
+export function DiscussionPanel({
+  recordType,
+  recordId,
+  defaultDepartmentCode,
+}: {
+  recordType: string;
+  recordId: string;
+  /** OR2 [DECISIONS §44 Q6]: the department a new thread is addressed to unless another is chosen (the referring one). */
+  defaultDepartmentCode?: string;
+}) {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
   const [open, setOpen] = useState(false);
@@ -516,7 +525,12 @@ export function DiscussionPanel({ recordType, recordId }: { recordType: string; 
         <DiscussionList items={list.data.items} formatDate={formatDate} />
       )}
       {open && (
-        <OpenDiscussionDialog recordType={recordType} recordId={recordId} onClose={() => setOpen(false)} />
+        <OpenDiscussionDialog
+          recordType={recordType}
+          recordId={recordId}
+          defaultDepartmentCode={defaultDepartmentCode}
+          onClose={() => setOpen(false)}
+        />
       )}
     </Card>
   );
@@ -525,17 +539,22 @@ export function DiscussionPanel({ recordType, recordId }: { recordType: string; 
 function OpenDiscussionDialog({
   recordType,
   recordId,
+  defaultDepartmentCode,
   onClose,
 }: {
   recordType: string;
   recordId: string;
+  defaultDepartmentCode?: string;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const qc = useQueryClient();
   const depts = useDepartments(false);
-  const [f, setF] = useState({ title: '', details: '', targetDepartmentId: '' });
+  const [chosen, setF] = useState({ title: '', details: '', targetDepartmentId: '' });
+  // The referring department is chosen until the user picks another.
+  const preset = defaultDepartmentCode ? (depts.data?.items.find((d) => d.code === defaultDepartmentCode)?._id ?? '') : '';
+  const f = { ...chosen, targetDepartmentId: chosen.targetDepartmentId || preset };
   const [people, setPeople] = useState<PersonHit[]>([]);
   const [files, setFiles] = useState<{ attachmentId: string; fileName: string }[]>([]);
   const [error, setError] = useState<string>();

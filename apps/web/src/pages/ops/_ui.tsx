@@ -88,7 +88,10 @@ export function JobItem({ j }: { j: JobCard }) {
           {j.late && <Badge tone="red">{t('ops.jobs.late')}</Badge>}
         </span>
       </div>
-      <div className="mt-1 text-sm font-medium text-slate-900">{j.beneficiaryName || '—'}</div>
+      <div className="mt-1 flex flex-wrap items-center gap-2 text-sm font-medium text-slate-900">
+        {j.beneficiaryName || '—'}
+        {j.customerKind && <Badge>{t(`ops.jobs.kinds.${j.customerKind}`)}</Badge>}
+      </div>
       <div className="text-xs text-slate-500">
         {j.departmentAr} — {j.serviceAr}
       </div>

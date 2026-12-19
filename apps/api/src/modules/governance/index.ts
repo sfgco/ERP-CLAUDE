@@ -48,6 +48,16 @@ export function registerGovernanceModule(): void {
     const r = govReach(req);
     return [{ id: String(d._id), label: `${d.number} — ${d.title}`, ...(r.member || r.executive ? {} : { sub: 'mine' }) }];
   });
+  // I2: Business Development's notices (`BDN-`) sit in the same store, behind the same check; they open on BD's desk for
+  // BD and the executive, and on «تعاميمي» of BD for a recipient.
+  registerRecordAccess('bd_notice', (req, id) => canReadNoticeFiles(req, id));
+  registerNumberLookup('bd_notice', 'business_development', async (n, req) => {
+    const d = await GovNotice.findOne({ number: n, senderDepartmentCode: 'business_development' }).select('number title').lean();
+    if (!d) return [];
+    const codes = req.auth.roleCodes ?? [];
+    const desk = codes.includes('bd_staff') || codes.includes('bd_manager') || codes.includes('executive');
+    return [{ id: String(d._id), label: `${d.number} — ${d.title}`, ...(desk ? {} : { sub: 'mine' }) }];
+  });
   registerNumberLookup('gov_note', 'governance', async (n) => {
     const d = await GovNote.findOne({ number: n }).select('number title').lean();
     return d ? [{ id: String(d._id), label: `${d.number} — ${d.title}` }] : [];

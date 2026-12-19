@@ -146,6 +146,16 @@ export async function customerIdOfParty(partyId: unknown): Promise<string | null
   const c = await Customer.findOne({ partyId, deletedAt: null }).select('_id').lean();
   return c ? String(c._id) : null;
 }
+/**
+ * The kind of each customer file — «فرد» or «منشأة» [CS §6.2, §6.3] — for Operations' intake (OR1, DECISIONS §44 Q3),
+ * read from the one file every time, never copied.
+ */
+export async function customerKindsOf(ids: readonly unknown[]): Promise<Map<string, 'individual' | 'organization'>> {
+  const unique = [...new Set(ids.filter(Boolean).map(String))].filter((x) => /^[0-9a-f]{24}$/i.test(x));
+  if (!unique.length) return new Map();
+  const rows = await Customer.find({ _id: { $in: unique }, deletedAt: null }).select('kind').lean();
+  return new Map(rows.map((c) => [String(c._id), (c.kind ?? 'organization') as 'individual' | 'organization']));
+}
 export const countCustomers = (filter: FilterQuery<unknown>) =>
   Customer.countDocuments({ deletedAt: null, ...filter });
 export const countLeads = (filter: FilterQuery<unknown>) =>
@@ -758,6 +768,16 @@ export async function updateCustomer(req: AuthedRequest, id: string, input: Upda
 // ------------------------------------------------------------------------------------------------
 // Contacts (≤ 3) [SAL §4.1 ثانياً]
 // ------------------------------------------------------------------------------------------------
+/** One contact of a customer's file (R4: «جهة الاتصال في الموقع» on a Sales request, shown to Operations); null if not his. */
+export async function customerContact(
+  customerId: unknown,
+  contactId: unknown,
+): Promise<{ name: string; phone: string; jobTitle: string } | null> {
+  if (!contactId || !Types.ObjectId.isValid(String(contactId))) return null;
+  const c = await Contact.findOne({ _id: contactId, customerId, deletedAt: null }).select('nameAr phone jobTitle').lean();
+  return c ? { name: c.nameAr, phone: c.phone ?? '', jobTitle: c.jobTitle ?? '' } : null;
+}
+
 export async function addContact(req: AuthedRequest, customerId: string, input: ContactInput) {
   const { customer } = await loadCustomerFor(req, customerId, 'edit');
   const actor = actorFrom(req);
@@ -1541,6 +1561,19 @@ export async function csCustomerCards(ids: readonly unknown[]): Promise<Map<stri
   if (!unique.length) return new Map();
   const rows = await Customer.find({ _id: { $in: unique }, deletedAt: null }).lean();
   return new Map((await csCards(rows)).map((c) => [c._id, c]));
+}
+/**
+ * The phone and the national address of customer files, for a Customer Service transfer that reaches Operations [OPS
+ * §2.1; DECISIONS §44 Q4]: the phone of the file and, for an organization, the national address of its party (FIN §8).
+ * An individual's file has no address field: the app brings it (A3).
+ */
+export async function customerContactsOf(ids: readonly unknown[]): Promise<Map<string, { phone: string | null; address: string | null; kind: string }>> {
+  const unique = [...new Set(ids.filter(Boolean).map(String))].filter((x) => /^[0-9a-f]{24}$/i.test(x));
+  if (!unique.length) return new Map();
+  const rows = await Customer.find({ _id: { $in: unique }, deletedAt: null }).select('phone kind partyId').lean();
+  const parties = await Party.find({ _id: { $in: rows.map((c) => c.partyId).filter(Boolean) } }).select('nationalAddress').lean();
+  const address = new Map(parties.map((p) => [String(p._id), p.nationalAddress ?? null]));
+  return new Map(rows.map((c) => [String(c._id), { phone: c.phone ?? null, address: c.partyId ? (address.get(String(c.partyId)) ?? null) : null, kind: c.kind ?? 'organization' }]));
 }
 /** Base data and the contact persons of one file; `null` when it does not exist. */
 export async function csCustomerBase(id: string) {

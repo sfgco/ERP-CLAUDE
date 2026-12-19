@@ -8,6 +8,7 @@ import { registerNumberLookup, singleHit } from '../../core/records/numberSearch
 import { financeUserIds, hasRole } from './access';
 import { canAccessCase, runReviewLateAlerts } from './cases.service';
 import { FinCase } from './cases.model';
+import { FinReceipt } from './receipts.model';
 import { canAccessCustodyFiles, runCustodyAlerts } from './custody.service';
 import { canAccessPaymentFiles, runDueAlerts } from './payments.service';
 import { Invoice } from './invoices.model';
@@ -89,6 +90,11 @@ export function registerFinanceModule(): void {
   registerSensitiveOwnerType('fin_custody');
   // F6 [FIN §7 أ; DECISIONS §30 Q5]: a receipt's proof is for the Finance roles and the executive, and is never deleted.
   registerRecordAccess('fin_receipt', async (req) => req.auth.roleCodes.some((c) => ['finance_staff', 'finance_manager', 'executive'].includes(c)));
+  // I2 [DECISIONS §45 Q15–Q19]: a receipt («سند قبض») opens on its page, for the Finance roles and the executive.
+  registerNumberLookup('fin_receipt', 'finance', async (n) => {
+    const r = await FinReceipt.findOne({ number: n }).select('number').lean();
+    return r ? [{ id: String(r._id), label: r.number }] : [];
+  });
   registerSensitiveOwnerType('fin_receipt');
   registerRecordLock('fin_receipt', async () => true);
   // «تنبيهات … قبل موعد الاستحقاق وبعد تجاوز موعد الاستحقاق» [FIN §13]; the custody deadline (silent while empty).
