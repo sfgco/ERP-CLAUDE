@@ -97,7 +97,7 @@ export function registerSustainabilityModule(): void {
   registerKpiProvider('sus.awareness_beneficiaries', async (period) => {
     const a = await awarenessBeneficiaries(period);
     const parts = [a.typed !== null ? `مُدخل: ${a.typed}${a.source ? ` (${a.source})` : ''}` : '', a.fromVolunteering ? `من الفرص التطوعية: ${a.fromVolunteering}` : ''].filter(Boolean);
-    return { actual: a.actual, unit: '', note: parts.join(' · ') || undefined, drill: '/sustainability/plans' };
+    return { actual: a.actual, unit: '', note: parts.join(' · ') || undefined, drill: '/sustainability/plans', enteredAt: a.typedAt };
   });
   registerCalendarSource('sustainability_volunteering', async (req, from, to) =>
     (await volunteeringBetween(req, from, to)).map((v) => ({

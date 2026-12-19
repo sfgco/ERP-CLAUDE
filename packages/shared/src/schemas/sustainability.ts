@@ -673,7 +673,9 @@ export const SUS_MONTHLY_ROW_AR: Record<SusMonthlyRow, string> = {
 /** «ملاحظات» and the typed reference beside «موقع الشاهد». */
 export const SUS_REPORT_NOTE_KINDS = ['note', 'evidence'] as const;
 export type SusReportNoteKind = (typeof SUS_REPORT_NOTE_KINDS)[number];
-const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الشهر بصيغة YYYY-MM');
+/** A month `YYYY-MM` that exists: month 13 and 00 are refused (DECISIONS §38.1; INSIGHTS_PLAN §5 C11). */
+export const susMonthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الشهر بصيغة YYYY-MM');
+const monthSchema = susMonthSchema;
 export const susMonthlyReportQuerySchema = z.object({ period: monthSchema.optional() }).strict();
 export type SusMonthlyReportQuery = z.infer<typeof susMonthlyReportQuerySchema>;
 /** A new version of a row's note or typed reference; an empty text withdraws the wording, and the versions stay. */

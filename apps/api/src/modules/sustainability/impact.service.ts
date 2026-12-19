@@ -1,8 +1,9 @@
-import { DEFAULT_SUS_INDICATORS, SUS_KPIS, type SetSusTargetInput, type SusImpactFactorInput, type SusIndicatorInput, type SusKpiCode } from '@eayni/shared';
+import { DEFAULT_SUS_INDICATORS, SUS_KPIS, susMonthSchema, type KpiComparison, type KpiComparisonWindow, type KpiDayRange, type SetSusTargetInput, type SusImpactFactorInput, type SusIndicatorInput, type SusKpiCode } from '@eayni/shared';
+import { compareKpi, completedPeriodWindow, freshness, shiftMonthPeriod } from '../../core/kpi/compare';
 import { badRequest, forbidden } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
-import { achievementBp, kpiStatus, periodBounds, periodsBetween, riyadhPeriod } from '../../core/kpi/service';
+import { achievementBp, kpiStatus, periodBounds, periodDays, periodsBetween, riyadhPeriod } from '../../core/kpi/service';
 import { withTransaction } from '../../db';
 import { perm, riyadhDay, wide } from './access';
 import { SusDestruction, SusImpactFactor, SusIndicator, SusInitiative, type SusFactorDoc } from './model';
@@ -185,10 +186,13 @@ export function kpiPeriodOf(kind: 'month' | 'quarter' | 'year', month: string): 
   if (kind === 'year') return month.slice(0, 4);
   return `${month.slice(0, 4)}-Q${Math.ceil(Number(month.slice(5)) / 3)}`;
 }
-/** Does a period match the KPI's own periodicity (a month, a quarter or a year)? */
+/**
+ * Does a period match the KPI's own periodicity (a month, a quarter or a year)? A month goes through the shared strict
+ * month schema — month 13 and 00 are not months (DECISIONS §38.1; INSIGHTS_PLAN §5 C11: the comparison reads these periods).
+ */
 function periodFits(code: string, period: string): boolean {
   const kind = KPI.get(code)?.period;
-  return kind === 'month' ? /^\d{4}-\d{2}$/.test(period) : kind === 'quarter' ? /^\d{4}-Q[1-4]$/.test(period) : /^\d{4}$/.test(period);
+  return kind === 'month' ? susMonthSchema.safeParse(period).success : kind === 'quarter' ? /^\d{4}-Q[1-4]$/.test(period) : /^\d{4}$/.test(period);
 }
 function assertPeriodShape(code: string, period: string) {
   const kind = KPI.get(code)?.period;
@@ -251,8 +255,10 @@ export interface KpiCard {
   pace: 'ahead' | 'behind' | null;
   note?: string;
   drill?: string;
+  /** «آخر إدخال» of a figure typed by an employee (DECISIONS §45 Q21); none for what the system counts. */
+  enteredAt?: Date | null;
 }
-type Provider = (period: string) => Promise<{ actual: number | null; unit: string; note?: string; drill?: string }>;
+type Provider = (period: string) => Promise<{ actual: number | null; unit: string; note?: string; drill?: string; enteredAt?: Date | null }>;
 const providers = new Map<string, Provider>();
 /** Later slices plug in the figures of their KPIs (partnerships, grants, awareness). */
 export function registerKpiProvider(code: SusKpiCode, fn: Provider): void {
@@ -266,6 +272,7 @@ async function card(k: (typeof SUS_KPIS)[number], month: string, now: Date): Pro
   let unit = '';
   let note: string | undefined;
   let drill: string | undefined;
+  let enteredAt: Date | null | undefined;
   let later = false;
   if (k.code === 'sus.tons_diverted') {
     const kg = [...(await monthlyMaterialKg(from, to)).values()].reduce((s, m) => s + [...m.values()].reduce((a, b) => a + b, 0), 0);
@@ -282,7 +289,7 @@ async function card(k: (typeof SUS_KPIS)[number], month: string, now: Date): Pro
     drill = `/sustainability/impact?from=${from}&to=${to}`;
   } else {
     const p = providers.get(k.code);
-    if (p) ({ actual, unit, note, drill } = await p(period));
+    if (p) ({ actual, unit, note, drill, enteredAt } = await p(period));
     else later = true;
   }
   const target = await currentTarget(k.code, period);
@@ -308,11 +315,39 @@ async function card(k: (typeof SUS_KPIS)[number], month: string, now: Date): Pro
     pace: expectedNow === null || actual === null ? null : actual >= expectedNow ? 'ahead' : 'behind',
     note,
     drill,
+    ...(enteredAt ? { enteredAt } : {}),
   };
 }
 
 export async function kpiCards(month: string, now = new Date()): Promise<KpiCard[]> {
   return Promise.all(SUS_KPIS.map((k) => card(k, month, now)));
+}
+
+/** The Riyadh days a KPI period covers, and the first month of the period of the same kind just before it. */
+function periodSpan(kind: 'month' | 'quarter' | 'year', month: string): { days: KpiDayRange; previousMonth: string } {
+  const { from, to } = kpiPeriodMonths(kpiPeriodOf(kind, month));
+  const span = kind === 'month' ? 1 : kind === 'quarter' ? 3 : 12;
+  return { days: { from: `${from}-01`, to: periodDays(to).to }, previousMonth: shiftMonthPeriod(from, -span) };
+}
+
+/**
+ * The previous period of each KPI card [DECISIONS §45 Q1, Q20; SUS §3]: the period of the KPI's own kind before it — the
+ * month, the quarter or the year — read with the same function. The figures are kept per whole period (monthly weights,
+ * a quarter's typed beneficiaries, a year's grants), so a period is compared once complete (completedPeriodWindow) and
+ * says so while it runs (`untilEnd`). The colour is the direction SUS_KPIS declares (C16).
+ */
+async function withPrevious(cards: KpiCard[], month: string, now: Date) {
+  return Promise.all(
+    SUS_KPIS.map(async (k, i) => {
+      const c = cards[i];
+      const span = periodSpan(k.period, month);
+      const { window, untilEnd } = completedPeriodWindow(span.days, periodSpan(k.period, span.previousMonth).days, now);
+      if (untilEnd) return { ...c, compare: null, untilEnd: true as const, window: null };
+      const before = window ? await card(k, span.previousMonth, now) : null;
+      const compare: KpiComparison | null = before ? compareKpi(c.actual, before.actual, { direction: k.direction, unit: k.unit }) : null;
+      return { ...c, compare, window: window as KpiComparisonWindow | null };
+    }),
+  );
 }
 
 /** لوحة مؤشرات أداء للقسم [SUS §14]: the KPI cards of §3 for a month, the year's weights by month, and the queues. */
@@ -323,17 +358,22 @@ export async function dashboard(req: AuthedRequest, q: { year?: number; month?: 
   const year = q.year ?? Number(current.slice(0, 4));
   const month = `${year}-${String(q.month ?? (year === Number(current.slice(0, 4)) ? Number(current.slice(5)) : 12)).padStart(2, '0')}`;
   const [cards, impact, initiatives, destruction] = await Promise.all([
-    kpiCards(month, now),
+    kpiCards(month, now).then((c) => withPrevious(c, month, now)),
     computeImpact(`${year}-01`, `${year}-12`),
     SusInitiative.aggregate<{ _id: string; n: number }>([{ $match: { deletedAt: null } }, { $group: { _id: '$state', n: { $sum: 1 } } }]),
     SusDestruction.aggregate<{ _id: string; n: number }>([{ $match: { deletedAt: null } }, { $group: { _id: '$state', n: { $sum: 1 } } }]),
   ]);
   const byMaterial = new Map<string, { materialCode: string; materialName: string; kg: number }>();
   for (const m of impact.months) for (const r of m.materials) byMaterial.set(r.materialCode, { materialCode: r.materialCode, materialName: r.materialName, kg: (byMaterial.get(r.materialCode)?.kg ?? 0) + r.kg });
+  const days = periodDays(month);
   return {
     year,
     month,
+    // «آخر تحديث» is the server's read time; the window is the month's (each card carries its own period's window).
+    ...freshness(completedPeriodWindow(days, periodDays(shiftMonthPeriod(month, -1)), now).window, now),
     cards,
+    // The queues count what stands «الآن» (Q2 (a)).
+    snapshotCards: ['initiatives', 'destruction'],
     months: impact.months.map((m) => ({ period: m.period, totalKg: m.totalKg, materials: m.materials.map((r) => ({ materialCode: r.materialCode, materialName: r.materialName, kg: r.kg })) })),
     yearTotalKg: impact.totalKg,
     byMaterial: [...byMaterial.values()].sort((a, b) => b.kg - a.kg),
