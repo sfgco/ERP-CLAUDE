@@ -76,6 +76,11 @@ export interface JobFull extends JobCard {
   source: { facts: { labelAr: string; value: string }[]; attachmentIds: string[]; log: LogRow[]; link: string; extra: Record<string, unknown> };
   actions: OpsActionDescriptor[];
   can: { edit: boolean; assign: boolean; act: boolean };
+  /** «جُدول 1 من 4» (R5): the visits against «عدد الزيارات» Sales set; null when the request has no count. */
+  visitPlan?: { count: number; scheduled: number; done: number } | null;
+  /** A container sale: «تم التواصل مع العميل» before the first visit date (R5, Q30). */
+  contactFirst?: boolean;
+  customerContacted?: { at: string; byName: string; outcome: string } | null;
   events: { _id: string; type: string; from: string | null; to: string | null; note: string; byName: string; at: string }[];
 }
 

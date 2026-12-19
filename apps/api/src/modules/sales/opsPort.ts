@@ -194,6 +194,8 @@ export const salesOpsPort: OpsSourcePort = {
     }
     const extra: Record<string, unknown> = {
       operations: r.operations ?? null,
+      // «عدد الزيارات» as a number, so Operations keeps its visits within it (R5).
+      visitCount: typeof d.visitCount === 'number' ? d.visitCount : null,
       // «توثيق السعر المتفق عليه بالتنسيق مع المبيعات» [OPS §2.2 step 5; Q2]: Sales' price, read-only here.
       scrap: r.type === 'scrap' ? { agreedPriceHalalas: r.scrap?.agreedPriceHalalas ?? (d.agreedPriceHalalas as number | undefined) ?? null, actualWeightKg: r.scrap?.actualWeightKg ?? null, transferStatus: r.scrap?.transferStatus ?? null } : null,
     };

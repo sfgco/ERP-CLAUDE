@@ -78,6 +78,7 @@ import { planRoute } from './route';
 import { Opportunity } from './model';
 import { canAccessOpportunity } from './service';
 import { opsDeskUserIds } from '../ops/people';
+import { visitPlanOf } from '../ops/reads';
 import { containerByNumber } from '../ops/share';
 import { assertMaterials, materialNames } from '../ops/weights/materials';
 
@@ -210,6 +211,13 @@ function assertOpsFactsFor(r: Pick<SalesRequestDoc, 'type' | 'state' | 'details'
   if (container && code === 'send_to_procurement' && !d.requestedDeliveryDate)
     missing.push({ path: 'details.requestedDeliveryDate', message: 'موعد التسليم للعميل مطلوب قبل الرفع إلى المشتريات' });
   if (missing.length) throw badRequest('أكمل بيانات الطلب قبل إحالته', missing);
+}
+/** «جُدول 1 من 4» (R5) [SAL §5.1]: a container sale's visits scheduled against its count, from Operations' read. */
+async function opsVisitPlan(r: Pick<SalesRequestDoc, 'type' | 'details'> & { _id: unknown }) {
+  const count = (r.details as Record<string, unknown> | undefined)?.visitCount;
+  if (r.type !== 'containerSale' || typeof count !== 'number') return null;
+  const plan = await visitPlanOf('sales_request', String(r._id));
+  return { count, scheduled: plan.scheduled, done: plan.done };
 }
 /** «المواد» from the one list, or «لا يوجد» alone; «جهة الاتصال في الموقع» from the customer file (R4). */
 async function assertDetailsRefs(customerId: unknown, details: Record<string, unknown>) {
@@ -645,6 +653,8 @@ export async function getRequest(req: AuthedRequest, id: string) {
     // R4: the site contact read from the customer file, and the materials by name.
     siteContact: await customerContact(r.customerId, (r.details as Record<string, unknown> | undefined)?.siteContactId),
     materialsAr: await materialsAr((r.details as Record<string, unknown> | undefined)?.materialCodes),
+    // «جُدول 1 من 4» (R5): the container sale's visits against «عدد الزيارات», read from Operations.
+    opsVisitPlan: await opsVisitPlan(r),
     routeQuestions: REQUEST_ROUTE_QUESTIONS[r.type as SalesServiceType],
   };
 }

@@ -249,6 +249,17 @@ export const opsVisitActionSchema = z
 export type OpsVisitActionInput = z.infer<typeof opsVisitActionSchema>;
 
 /**
+ * «تم التواصل مع العميل» (R5; DECISIONS §42 Q30, provisional): a logged step — who, when, the outcome — that
+ * Operations records on a container sale before its first visit date. Append-only.
+ */
+export const opsCustomerContactSchema = z.object({ outcome: z.string().trim().min(1, 'اذكر نتيجة التواصل').max(2000) }).strict();
+export type OpsCustomerContactInput = z.infer<typeof opsCustomerContactSchema>;
+/** The source types whose request needs «تم التواصل مع العميل» and keeps its visits within «عدد الزيارات» (R5). */
+export const OPS_CONTACT_FIRST_SERVICES = ['containerSale'] as const;
+/** Visits that count against «عدد الزيارات»: every one but a cancelled visit or one that did not take place. */
+export const OPS_VISIT_UNCOUNTED_STATES = ['cancelled', 'not_done'] as const;
+
+/**
  * «نقل الزيارة» (OR3, DECISIONS §44 Q11): the Operations manager moves a visit that has not started to other employees
  * of Operations or to a team, with a reason; logged, and both sides are told.
  */

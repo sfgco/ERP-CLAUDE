@@ -10,6 +10,7 @@ import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { PHASE_TONE, mapsLink, useOpsMeta, type JobFull } from './_data';
+import { JobContact } from './JobContact';
 import { Attachments, FilesInput, LogList, Row, WeightLines, toLines, type Picked } from './_ui';
 import { JobVisits } from './JobVisits';
 import { DiscussionPanel } from '../discussions/DiscussionsPage';
@@ -97,6 +98,7 @@ export function JobPage() {
               <Attachments ids={j.source.attachmentIds} />
             </div>
           </Card>
+          <JobContact job={j} />
           <JobVisits job={j} />
           <Card title={t('ops.job.sourceLog')}>
             <LogList items={j.source.log} />

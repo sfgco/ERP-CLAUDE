@@ -12,6 +12,7 @@ import {
   createSusReceiptSchema,
   listOpsReceiptsQuerySchema,
   listOpsVisitsQuerySchema,
+  opsCustomerContactSchema,
   opsVisitActionSchema,
   opsVisitMoveSchema,
   opsVisitUpdateSchema,
@@ -67,6 +68,7 @@ r.get('/requests', ...authed, validate(listOpsJobsQuerySchema, 'query'), json((r
 r.get('/requests/:type/:id', ...authed, json((req) => jobs.getJob(req, req.params.type, req.params.id)));
 r.patch('/requests/:type/:id', ...authed, validate(updateOpsJobSchema), json((req) => jobs.updateJob(req, req.params.type, req.params.id, req.body)));
 r.post('/requests/:type/:id/actions', ...authed, validate(opsJobActionSchema), json((req) => jobs.actOnJob(req, req.params.type, req.params.id, req.body)));
+r.post('/requests/:type/:id/contacted', ...authed, validate(opsCustomerContactSchema), json((req) => jobs.recordCustomerContact(req, req.params.type, req.params.id, req.body)));
 
 // ---- O2: visits, the field screen, weights and materials [OPS §2.2, §2.4, §3; SUS §10] ----------------------
 

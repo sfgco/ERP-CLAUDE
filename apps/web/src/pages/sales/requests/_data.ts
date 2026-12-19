@@ -173,6 +173,8 @@ export interface RequestDetail extends RequestRow {
   /** R4: «جهة الاتصال في الموقع» read from the customer file; «المواد» by name. */
   siteContact?: { name: string; phone: string; jobTitle: string } | null;
   materialsAr?: string[];
+  /** «جُدول 1 من 4» (R5): a container sale's Operations visits against «عدد الزيارات». */
+  opsVisitPlan?: { count: number; scheduled: number; done: number } | null;
 }
 export interface RequestsMeta {
   lists: Record<SalesListKey, string[]>;

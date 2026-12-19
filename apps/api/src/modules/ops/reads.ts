@@ -1,3 +1,5 @@
+import { Types } from 'mongoose';
+import { OPS_VISIT_UNCOUNTED_STATES } from '@eayni/shared';
 import { OpsJob, OpsVisit } from './model';
 import { jobFilter, syncJobs } from './jobs.service';
 import { summarize } from './weights/service';
@@ -29,4 +31,18 @@ export async function visitsNotDone(fromDay: string, toDay: string): Promise<num
 export async function rejectedRequests(fromDay: string, toDay: string): Promise<number> {
   await syncJobs();
   return OpsJob.countDocuments({ state: 'ops_rejected', referredAt: { $gte: dayStart(fromDay), $lte: dayEnd(toDay) } });
+}
+
+/**
+ * «جُدول 1 من 4» (R5) [SAL §5.1; OPS §2.4]: the visits of one source request that count against its «عدد الزيارات» —
+ * every visit but a cancelled one or one that did not take place — and how many took place. Read by Sales' request page.
+ */
+export async function visitPlanOf(sourceType: string, sourceId: string): Promise<{ scheduled: number; done: number }> {
+  if (!Types.ObjectId.isValid(sourceId)) return { scheduled: 0, done: 0 };
+  const base = { sourceType, sourceId: new Types.ObjectId(sourceId), deletedAt: null };
+  const [scheduled, done] = await Promise.all([
+    OpsVisit.countDocuments({ ...base, state: { $nin: [...OPS_VISIT_UNCOUNTED_STATES] } }),
+    OpsVisit.countDocuments({ ...base, state: 'done' }),
+  ]);
+  return { scheduled, done };
 }
