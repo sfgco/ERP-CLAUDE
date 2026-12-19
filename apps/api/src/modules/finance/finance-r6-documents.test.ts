@@ -111,7 +111,7 @@ describe('R6 — a stored file read back by the server (core storage)', () => {
     const root = mkdtempSync(join(tmpdir(), 'r6-'));
     try {
       const s = new LocalStorageAdapter(root);
-      await s.putObject('logos/a.png', Buffer.from([0x89, 0x50, 0x4e, 0x47]), 'image/png');
+      await s.putObject('logos/a.png', Buffer.from([0x89, 0x50, 0x4e, 0x47]));
       expect([...(await s.getObject('logos/a.png'))]).toEqual([0x89, 0x50, 0x4e, 0x47]);
       await expect(s.getObject('logos/missing.png')).rejects.toThrow();
     } finally {
