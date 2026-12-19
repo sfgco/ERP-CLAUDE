@@ -30,7 +30,7 @@ export async function salesCustomer(fx: OpsFx, nameAr = 'شركة تجريبية
 /** A container rental sent straight to Operations [SAL §5.5]. */
 export async function rentalAtOps(fx: OpsFx, customerId?: string) {
   const cid = customerId ?? (await salesCustomer(fx));
-  const r = await opsApi(fx.t.sami).post('/sales/requests', { type: 'containerRental', customerId: cid, details: { containerCount: 2, deliveryZone: 'inside_eastern', region: 'الرياض', address: 'حي تجريبي — موقع العمل', rentalDurationDays: 30 } });
+  const r = await opsApi(fx.t.sami).post('/sales/requests', { type: 'containerRental', customerId: cid, details: { containerCount: 2, deliveryZone: 'inside_eastern', region: 'الرياض', address: 'حي تجريبي — موقع العمل', rentalDurationDays: 30, visitCount: 1, materialCodes: ['none'] } });
   expect(r.status, JSON.stringify(r.body)).toBe(201);
   const sent = await opsApi(fx.t.sami).post(`/sales/requests/${r.body._id}/transition`, { transition: 'send_to_operations' });
   expect(sent.status, JSON.stringify(sent.body)).toBe(200);
@@ -39,7 +39,7 @@ export async function rentalAtOps(fx: OpsFx, customerId?: string) {
 /** A scrap request with an assessment visit asked from Operations [SAL §5.6, OPS §2.2]. */
 export async function scrapAtOps(fx: OpsFx, customerId?: string) {
   const cid = customerId ?? (await salesCustomer(fx, 'مصنع تجريبي', '0500000072'));
-  const r = await opsApi(fx.t.sami).post('/sales/requests', { type: 'scrap', customerId: cid, details: { region: 'الرياض', materialType: 'حديد', estimatedQuantityKg: 3000, address: 'منطقة صناعية تجريبية' } });
+  const r = await opsApi(fx.t.sami).post('/sales/requests', { type: 'scrap', customerId: cid, details: { region: 'الرياض', materialType: 'حديد', estimatedQuantityKg: 3000, address: 'منطقة صناعية تجريبية', visitCount: 1, materialCodes: ['none'] } });
   expect(r.status, JSON.stringify(r.body)).toBe(201);
   expect((await opsApi(fx.t.sami).post(`/sales/requests/${r.body._id}/transition`, { transition: 'request_visit' })).status).toBe(200);
   return { id: r.body._id as string, number: r.body.number as string, customerId: cid };
