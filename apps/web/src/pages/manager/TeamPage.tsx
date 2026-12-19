@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { get } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { annualBalances, useTeamLeaveBalances, wide } from './teamLeave';
 import { usePrefs } from '@/lib/preferences';
 import { usePositions, lookupName } from '@/lib/lookups';
 import { Badge, Button, Card, EmptyState, PageHeader, QueryError, Spinner, Table, Td } from '@/shared/ui';
@@ -11,14 +15,28 @@ import { useTeam } from '../tasks/_data';
 
 /**
  * "فريقي" [HR §6.2, EP §16]: my direct reports and, for a department manager, the whole department —
- * position, status, open / late tasks, pending requests, secondment report; each row opens the
- * employee's page within my rights, and work can be assigned from here.
+ * position, status, open / late tasks, pending requests, the annual leave balance and the administrative actions
+ * (read-only, DECISIONS §43 Q19), secondment report; each row opens the employee's page within my rights, and work
+ * can be assigned from here.
  */
 export function TeamPage() {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
+  const { user } = useAuth();
+  const scopeOf = (resource: string) => user?.permissions.find((p) => p.resource === resource)?.scope;
   const positions = usePositions();
   const q = useTeam();
+  const leave = useTeamLeaveBalances(wide(scopeOf('hr.leave')));
+  const actions = useQuery({
+    queryKey: ['team', 'discipline'],
+    queryFn: () => get<{ items: { employeeId: string }[] }>('/hr/discipline'),
+    enabled: wide(scopeOf('hr.discipline')),
+    staleTime: 60_000,
+  });
+  const balances = annualBalances(leave.data);
+  const actionCount = new Map<string, number>();
+  for (const a of actions.data?.items ?? [])
+    actionCount.set(String(a.employeeId), (actionCount.get(String(a.employeeId)) ?? 0) + 1);
   const [assignTo, setAssignTo] = useState<string | null>(null);
   const [reportFrom, setReportFrom] = useState<{ userId: string; name: string } | null>(null);
   return (
@@ -48,6 +66,8 @@ export function TeamPage() {
               t('team.openTasks'),
               t('team.pendingRequests'),
               t('team.openTickets'),
+              t('team.annualLeave'),
+              t('team.actions'),
               t('team.secondment'),
               '',
             ]}
@@ -77,6 +97,12 @@ export function TeamPage() {
                 </Td>
                 <Td className="tabular">{r.pendingRequests || '—'}</Td>
                 <Td className="tabular">{r.openTickets || '—'}</Td>
+                <Td className="tabular">
+                  {balances.has(r.employeeNumber)
+                    ? t('team.days', { n: balances.get(r.employeeNumber) })
+                    : '—'}
+                </Td>
+                <Td className="tabular">{actions.data ? actionCount.get(String(r._id)) || '—' : '—'}</Td>
                 <Td className="text-xs">
                   {r.secondment ? (
                     <span>
