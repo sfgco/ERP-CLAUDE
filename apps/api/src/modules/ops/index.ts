@@ -9,6 +9,9 @@ import { registerNumberLookup, singleHit } from '../../core/records/numberSearch
 import { OpsJob } from './model';
 import { registerTaskSourceResolver, registerWorkSource } from '../../core/tasks/service';
 import { canReadVisit, migrateLegacyVisits, runVisitLateAlerts, runVisitReminders, visitCalendarItems, visitLabel, visitWorkItems } from './visits.service';
+import { OPS_KPIS } from '@eayni/shared';
+import { registerKpiDefinitions, registerKpiReader } from '../../core/kpi/registry';
+import { canReadReportFiles, opsKpiMonth } from './monthlyReport';
 
 export { OPS_EXECUTIVE_GRANTS, OPS_ROLES } from './roles';
 
@@ -44,4 +47,9 @@ export function registerOpsModule(): void {
   registerJob('ops.containers.return_due', (now) => runReturnDueAlerts(now), 'daily');
   // O4 [OPS §6]: the seven reports on the core export builder.
   registerOpsReports();
+  // OR6 [OPS §5; DECISIONS §44 Q20, Q21; GOV-a]: «التقرير الشهري» — Operations' measures in the one target store (the on-time
+  // rate and the error rate of each block; no value shipped), their month reader for Governance, and the report's files.
+  registerKpiDefinitions(OPS_KPIS.map((k) => ({ code: k.code, nameAr: k.nameAr, unit: k.unit, direction: k.direction, module: 'ops' })));
+  registerKpiReader('ops', (month) => opsKpiMonth(month));
+  registerRecordAccess('ops_monthly_report', (req) => canReadReportFiles(req));
 }
