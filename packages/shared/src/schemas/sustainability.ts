@@ -352,18 +352,20 @@ export const susImpactQuerySchema = z
 /**
  * The five KPIs of SUS §3, with the spec's names and periods, and «إيرادات المبادرات» (SR4: SUS §3.5 N5 — its achieved
  * figure is Finance's register, read through Finance's function). Targets are «حسب الخطة»: entered as versions, none seeded.
+ * Every one is higher-is-better, declared here once [SUS §3: tons diverted, CO₂e avoided, partnerships, grants,
+ * beneficiaries; DECISIONS §45; INSIGHTS_PLAN §5 C16] — the registry, the status and the previous-period arrow read it.
  */
 export const SUS_KPIS = [
-  { code: 'sus.tons_diverted', nameAr: 'المواد المحولة عن المرادم (طن)', unit: 'kg', period: 'month', periodAr: 'شهري', slice: 'SU2' },
-  { code: 'sus.co2e_avoided', nameAr: 'الانبعاثات المتجنبة (طن CO₂e)', unit: 'count', period: 'quarter', periodAr: 'ربع سنوي', slice: 'SU2' },
-  { code: 'sus.active_partnerships', nameAr: 'عدد الشراكات الفعالة', unit: 'count', period: 'quarter', periodAr: 'ربع سنوي', slice: 'SU3' },
-  { code: 'sus.grants_value', nameAr: 'قيمة المنح والدعم المستقطب', unit: 'halalas', period: 'year', periodAr: 'سنوي', slice: 'SU3' },
-  { code: 'sus.awareness_beneficiaries', nameAr: 'عدد المستفيدين من برامج التوعية', unit: 'count', period: 'quarter', periodAr: 'ربع سنوي', slice: 'SU4' },
-  { code: 'sus.initiative_revenue', nameAr: 'إيرادات المبادرات', unit: 'halalas', period: 'month', periodAr: 'شهري', slice: 'SR4' },
+  { code: 'sus.tons_diverted', nameAr: 'المواد المحولة عن المرادم (طن)', unit: 'kg', direction: 'higher', period: 'month', periodAr: 'شهري', slice: 'SU2' },
+  { code: 'sus.co2e_avoided', nameAr: 'الانبعاثات المتجنبة (طن CO₂e)', unit: 'count', direction: 'higher', period: 'quarter', periodAr: 'ربع سنوي', slice: 'SU2' },
+  { code: 'sus.active_partnerships', nameAr: 'عدد الشراكات الفعالة', unit: 'count', direction: 'higher', period: 'quarter', periodAr: 'ربع سنوي', slice: 'SU3' },
+  { code: 'sus.grants_value', nameAr: 'قيمة المنح والدعم المستقطب', unit: 'halalas', direction: 'higher', period: 'year', periodAr: 'سنوي', slice: 'SU3' },
+  { code: 'sus.awareness_beneficiaries', nameAr: 'عدد المستفيدين من برامج التوعية', unit: 'count', direction: 'higher', period: 'quarter', periodAr: 'ربع سنوي', slice: 'SU4' },
+  { code: 'sus.initiative_revenue', nameAr: 'إيرادات المبادرات', unit: 'halalas', direction: 'higher', period: 'month', periodAr: 'شهري', slice: 'SR4' },
   // SR5 [DECISIONS §43 Q11–Q13]: the three counts of «التقرير الشهري», measures of the one store whose values stay empty.
-  { code: 'sus.awareness_initiatives', nameAr: 'التوعية والمبادرات', unit: 'count', period: 'month', periodAr: 'شهري', slice: 'SR5' },
-  { code: 'sus.community_events', nameAr: 'الفعاليات المجتمعية', unit: 'count', period: 'year', periodAr: 'سنوي', slice: 'SR5' },
-  { code: 'sus.community_partnerships', nameAr: 'الشراكات المجتمعية', unit: 'count', period: 'month', periodAr: 'شهري', slice: 'SR5' },
+  { code: 'sus.awareness_initiatives', nameAr: 'التوعية والمبادرات', unit: 'count', direction: 'higher', period: 'month', periodAr: 'شهري', slice: 'SR5' },
+  { code: 'sus.community_events', nameAr: 'الفعاليات المجتمعية', unit: 'count', direction: 'higher', period: 'year', periodAr: 'سنوي', slice: 'SR5' },
+  { code: 'sus.community_partnerships', nameAr: 'الشراكات المجتمعية', unit: 'count', direction: 'higher', period: 'month', periodAr: 'شهري', slice: 'SR5' },
 ] as const;
 export type SusKpiCode = (typeof SUS_KPIS)[number]['code'];
 export const SUS_KPI_CODES = SUS_KPIS.map((k) => k.code) as [SusKpiCode, ...SusKpiCode[]];

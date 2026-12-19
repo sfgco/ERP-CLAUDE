@@ -71,6 +71,7 @@ import * as requests from './requests.service';
 import * as growth from './growth.service';
 import * as social from './social.service';
 import { MARKETING_REPORT_RESOURCES } from './reports';
+import { noStore } from '../../core/http/cache';
 
 /**
  * Marketing API [MKT] — slice M1, mounted at `/api/v1/marketing`. `authorize` checks that the caller holds the
@@ -181,8 +182,8 @@ r.post('/targets', ...guard('marketing.kpi', 'edit'), validate(setMktTargetSchem
 r.post('/targets/:id/withdraw', ...guard('marketing.kpi', 'edit'), validate(withdrawMktTargetSchema), json((req) => analysis.withdrawTarget(req, req.params.id, req.body.reason), 201));
 r.post('/actuals', ...guard('marketing.analysis', 'create'), validate(recordMktActualSchema), json((req) => analysis.recordActual(req, req.body), 201));
 r.post('/actuals/import', ...guard('marketing.analysis', 'create'), validate(importMktActualsSchema), json((req) => analysis.importActuals(req, req.body), 201));
-r.get('/kpi', ...guard('marketing.kpi', 'view'), validate(mktDashboardQuerySchema, 'query'), json((req) => analysis.marketingKpis(req, req.query as never)));
-r.get('/dashboard', ...guard('marketing.dashboard', 'view'), validate(mktDashboardQuerySchema, 'query'), json((req) => analysis.marketingDashboard(req, req.query as never)));
+r.get('/kpi', ...guard('marketing.kpi', 'view'), noStore, validate(mktDashboardQuerySchema, 'query'), json((req) => analysis.marketingKpis(req, req.query as never)));
+r.get('/dashboard', ...guard('marketing.dashboard', 'view'), noStore, validate(mktDashboardQuerySchema, 'query'), json((req) => analysis.marketingDashboard(req, req.query as never)));
 r.get('/reports', ...guard('marketing.reports', 'view'), json(async () => ({ items: MARKETING_REPORT_RESOURCES })));
 
 // ---- M2: expenses [MKT §8] and procurement tickets [MKT §10] --------------------------------------

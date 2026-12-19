@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { hrDashboardDrills, hrDrillHref, type HrRequestAgeBucket } from '@eayni/shared';
+import { hrDashboardDrills, hrDrillHref, type HrRequestAgeBucket, type KpiComparison, type KpiFreshness } from '@eayni/shared';
 import { get } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
 import { Card, PageHeader, QueryError, Spinner } from '@/shared/ui';
+import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { useHrLookups } from '../hr/_data';
 import { Bars, Kpi } from './_ui';
 
@@ -21,7 +22,11 @@ interface Buckets {
   d60: number;
   d90: number;
 }
-interface Data {
+interface Data extends KpiFreshness {
+  /** The period cards against the same days of the period before, by the card's place (DECISIONS §45 Q1). */
+  compare?: Record<string, KpiComparison | null>;
+  /** The cards that count «الآن» (Q2 (a)). */
+  snapshotCards?: string[];
   headcount: {
     total: number;
     byDepartment: Count[];
@@ -67,23 +72,31 @@ export function HrDashboardPage() {
   const range = periodRange(period);
   const q = useQuery({
     queryKey: ['dashboard', 'hr', range.from, range.to],
-    queryFn: () => get<Data>(`/hr/dashboard/hr?from=${range.from}&to=${range.to}`),
+    queryFn: () => get<Data>(`/hr/dashboard/hr?from=${range.from}&to=${range.to}`, { cache: 'no-store' }),
   });
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   if (!q.data) return <Spinner />;
   const d = q.data;
+  const delta = (key: string, value: number) => (
+    <KpiDelta compare={d.compare?.[key]} value={value} snapshot={d.snapshotCards?.includes(key)} window={d.comparison} />
+  );
   const drill = hrDashboardDrills(range, riyadhToday());
   const to = hrDrillHref;
   const b = (x: Buckets) => `${x.d30} / ${x.d60} / ${x.d90}`;
   return (
     <>
-      <PageHeader title={t('dash.hr.title')} subtitle={t('dash.hr.hint')} />
+      <PageHeader
+        title={t('dash.hr.title')}
+        subtitle={t('dash.hr.hint')}
+        actions={<DashboardFreshness computedAt={d.computedAt} fetching={q.isFetching} onRefresh={() => void q.refetch()} />}
+      />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi to={to(drill.headcount)} label={t('dash.hr.headcount')} value={d.headcount.total} />
+        <Kpi to={to(drill.headcount)} label={t('dash.hr.headcount')} value={d.headcount.total} footer={delta('headcount.total', d.headcount.total)} />
         <Kpi
           to={to(drill.reqOpen)}
           label={t('dash.hr.openRequests')}
           value={d.requests.open}
+          footer={delta('requests.open', d.requests.open)}
           tone={d.requests.open ? 'amber' : 'slate'}
           hint={`${t('dash.hr.age8')}: ${d.requests.byAge.d8plus}`}
         />
@@ -91,18 +104,21 @@ export function HrDashboardPage() {
           to={to(drill.secondments)}
           label={t('dash.hr.secondmentsNoReport')}
           value={d.secondmentsWithoutReport}
+          footer={delta('secondmentsWithoutReport', d.secondmentsWithoutReport)}
           tone={d.secondmentsWithoutReport ? 'red' : 'green'}
         />
         <Kpi
           to={to(drill.probation)}
           label={t('dash.hr.probation30')}
           value={d.probationEnding30}
+          footer={delta('probationEnding30', d.probationEnding30)}
           tone="blue"
         />
         <Kpi
           to={to(drill.contractsExpiring)}
           label={t('dash.hr.contractsExpiring')}
           value={b(d.expiring.contracts)}
+          footer={delta('expiring.contracts', d.expiring.contracts.d30)}
           hint={t('dash.hr.bucketsHint')}
           tone="amber"
         />
@@ -111,6 +127,7 @@ export function HrDashboardPage() {
             to={to(drill.identitiesExpiring)}
             label={t('dash.hr.identitiesExpiring')}
             value={b(d.expiring.identities)}
+            footer={delta('expiring.identities', d.expiring.identities.d30)}
             hint={t('dash.hr.bucketsHint')}
             tone="amber"
           />
@@ -119,6 +136,7 @@ export function HrDashboardPage() {
           to={to(drill.documentsExpiring)}
           label={t('dash.hr.documentsExpiring')}
           value={b(d.expiring.documents)}
+          footer={delta('expiring.documents', d.expiring.documents.d30)}
           hint={t('dash.hr.bucketsHint')}
           tone="amber"
         />
@@ -126,6 +144,7 @@ export function HrDashboardPage() {
           to={to(drill.needsUpdate)}
           label={t('dash.hr.needsUpdate')}
           value={d.expiring.needsUpdate}
+          footer={delta('expiring.needsUpdate', d.expiring.needsUpdate)}
           hint={t('dash.hr.needsUpdateHint')}
           tone={d.expiring.needsUpdate ? 'red' : 'green'}
         />
@@ -152,12 +171,14 @@ export function HrDashboardPage() {
           to={to(drill.reqNew)}
           label={t('dash.hr.reqNew')}
           value={d.requestsByState.new}
+          footer={delta('requestsByState.new', d.requestsByState.new)}
           tone="blue"
         />
         <Kpi
           to={to(drill.reqPending)}
           label={t('dash.hr.reqPending')}
           value={d.requestsByState.pending}
+          footer={delta('requestsByState.pending', d.requestsByState.pending)}
           tone={d.requestsByState.pending ? 'amber' : 'slate'}
           hint={t('dash.hr.reqPendingHint')}
         />
@@ -165,18 +186,21 @@ export function HrDashboardPage() {
           to={to(drill.reqApproved)}
           label={t('dash.hr.reqApproved')}
           value={d.requestsByState.approved}
+          footer={delta('requestsByState.approved', d.requestsByState.approved)}
           tone="green"
         />
         <Kpi
           to={to(drill.reqRejected)}
           label={t('dash.hr.reqRejected')}
           value={d.requestsByState.rejected}
+          footer={delta('requestsByState.rejected', d.requestsByState.rejected)}
           tone={d.requestsByState.rejected ? 'red' : 'slate'}
         />
         <Kpi
           to={to(drill.reqNeedsCompletion)}
           label={t('dash.hr.reqNeedsCompletion')}
           value={d.requestsByState.needsCompletion}
+          footer={delta('requestsByState.needsCompletion', d.requestsByState.needsCompletion)}
           tone={d.requestsByState.needsCompletion ? 'amber' : 'slate'}
           hint={t('dash.hr.reqNeedsHint')}
         />
@@ -184,18 +208,18 @@ export function HrDashboardPage() {
       {/* Attendance cards [HR §5 second group]: absences, lateness, worked hours, missing punches, on leave today */}
       <h2 className="mt-4 text-sm font-semibold text-slate-700">{t('dash.hr.attendance')}</h2>
       <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Kpi to={to(drill.attAbsent)} label={t('dash.hr.attAbsent')} value={d.attendance.absent} tone={d.attendance.absent ? 'red' : 'slate'} />
-        <Kpi to={to(drill.attLate)} label={t('dash.hr.attLate')} value={d.attendance.late} tone={d.attendance.late ? 'amber' : 'slate'} />
-        <Kpi to={to(drill.attHours)} label={t('dash.hr.attHours')} value={Math.round(d.attendance.workedMinutes / 60)} hint={`${t('attendance.overtimeApproved')}: ${Math.round(d.attendance.overtimeApprovedMinutes / 60)}`} />
-        <Kpi to={to(drill.attMissing)} label={t('dash.hr.attMissing')} value={d.attendance.missingPunches} tone={d.attendance.missingPunches ? 'amber' : 'slate'} />
-        <Kpi to={to(drill.onLeaveToday)} label={t('dash.hr.attOnLeave')} value={d.attendance.onLeaveToday} tone="blue" />
+        <Kpi to={to(drill.attAbsent)} label={t('dash.hr.attAbsent')} value={d.attendance.absent} tone={d.attendance.absent ? 'red' : 'slate'} footer={delta('attendance.absent', d.attendance.absent)} />
+        <Kpi to={to(drill.attLate)} label={t('dash.hr.attLate')} value={d.attendance.late} tone={d.attendance.late ? 'amber' : 'slate'} footer={delta('attendance.late', d.attendance.late)} />
+        <Kpi to={to(drill.attHours)} label={t('dash.hr.attHours')} value={Math.round(d.attendance.workedMinutes / 60)} hint={`${t('attendance.overtimeApproved')}: ${Math.round(d.attendance.overtimeApprovedMinutes / 60)}`} footer={delta('attendance.workedMinutes', d.attendance.workedMinutes)} />
+        <Kpi to={to(drill.attMissing)} label={t('dash.hr.attMissing')} value={d.attendance.missingPunches} tone={d.attendance.missingPunches ? 'amber' : 'slate'} footer={delta('attendance.missingPunches', d.attendance.missingPunches)} />
+        <Kpi to={to(drill.onLeaveToday)} label={t('dash.hr.attOnLeave')} value={d.attendance.onLeaveToday} tone="blue" footer={delta('attendance.onLeaveToday', d.attendance.onLeaveToday)} />
       </div>
       {/* Performance cards [HR §5 fifth group] */}
       <h2 className="mt-4 text-sm font-semibold text-slate-700">{t('dash.hr.performance')}</h2>
       <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi to={to(drill.perfAppraisals)} label={t('dash.hr.perfCompletion')} value={d.performance.appraisalCompletionBp === null ? '—' : `${Math.round(d.performance.appraisalCompletionBp / 100)}%`} hint={`${d.performance.appraisalsDone} / ${d.performance.appraisalsTotal}`} tone="blue" />
-        <Kpi to={to(drill.perfWithGoals)} label={t('dash.hr.perfWithGoals')} value={d.performance.employeesWithGoals} hint={t('dash.hr.perfOf', { n: d.headcount.total })} />
-        <Kpi to={to(drill.perfTrainings)} label={t('dash.hr.perfTrainings')} value={d.performance.trainingsCompleted} tone="green" />
+        <Kpi to={to(drill.perfWithGoals)} label={t('dash.hr.perfWithGoals')} value={d.performance.employeesWithGoals} hint={t('dash.hr.perfOf', { n: d.headcount.total })} footer={delta('performance.employeesWithGoals', d.performance.employeesWithGoals)} />
+        <Kpi to={to(drill.perfTrainings)} label={t('dash.hr.perfTrainings')} value={d.performance.trainingsCompleted} tone="green" footer={delta('performance.trainingsCompleted', d.performance.trainingsCompleted)} />
         <Kpi to={to(drill.perfPromotions)} label={t('dash.hr.perfPromotions')} value={d.performance.promotions} hint={t('dash.hr.recentChanges')} />
       </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">

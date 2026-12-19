@@ -287,7 +287,8 @@ async function card(k: (typeof SUS_KPIS)[number], month: string, now: Date): Pro
   }
   const target = await currentTarget(k.code, period);
   const open = now < periodBounds(to).to;
-  const base = kpiStatus(actual, target, 'higher');
+  // The KPI's declared direction [SUS §3; INSIGHTS_PLAN §5 C16] — every one is higher-is-better, said once in SUS_KPIS.
+  const base = kpiStatus(actual, target, k.direction);
   // While the period is open and the target is not yet met the card says «قيد التنفيذ»; the final statuses apply after.
   const status: KpiCard['status'] = later ? 'later' : base === 'below' && open ? 'in_progress' : base;
   const elapsed = now >= periodBounds(to).to ? 1 : now <= periodBounds(from).from ? 0 : (now.getTime() - periodBounds(from).from.getTime()) / (periodBounds(to).to.getTime() - periodBounds(from).from.getTime());
