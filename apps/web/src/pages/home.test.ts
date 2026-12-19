@@ -17,6 +17,8 @@ describe('EP2 «الصفحة الرئيسية» [EP §4; DECISIONS §40]', () =>
       notifications: 'الإشعارات',
       meetings: 'الاجتماعات',
       news: 'الأخبار',
+      // EP4 (DECISIONS §40 Q3): the owner's words of EP §3.1.
+      topManagementReports: 'التقارير المطلوبة للإدارة العليا',
     });
   });
 

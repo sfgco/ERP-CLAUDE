@@ -32,6 +32,11 @@ const employeeReportSchema = new Schema(
     },
     reviewedAt: { type: Date },
     requestId: { type: Schema.Types.ObjectId },
+    /**
+     * Who asked for this report (EP4, DECISIONS §40 Q3): copied from the request at submission and never edited. The
+     * requester reads the report and is told it arrived; the direct manager still receives it (EP §14.2.6).
+     */
+    requestedByUserId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
     submittedAt: { type: Date, default: () => new Date(), index: true },
     deletedAt: { type: Date },
   },
@@ -46,10 +51,18 @@ const reportRequestSchema = new Schema(
   {
     employeeUserId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     managerUserId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    /**
+     * «الإدارة العليا» or a manager (EP4, DECISIONS §40 Q3): a snapshot of the requester's roles when asking — the home
+     * card «التقارير المطلوبة للإدارة العليا» lists the `executive` ones. Absent on older requests: a manager's.
+     */
+    requesterKind: { type: String, enum: ['executive', 'manager'] },
     type: { type: String, required: true },
     dueDate: { type: Date },
     note: { type: String },
     fulfilledReportId: { type: Schema.Types.ObjectId },
+    /** The reminders of Q5, once each (the tasks' rule, DECISIONS §15). */
+    remindedDueSoon: { type: Boolean, default: false },
+    remindedOverdue: { type: Boolean, default: false },
     createdAt: { type: Date, default: () => new Date() },
   },
   { versionKey: false },

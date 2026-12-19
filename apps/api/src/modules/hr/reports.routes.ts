@@ -35,14 +35,27 @@ employeeReportsRouter.get(
   '/requests',
   requireAuth(),
   asyncHandler(async (req: AuthedRequest, res) => {
-    const items = await ReportRequest.find({ employeeUserId: req.auth.user._id, fulfilledReportId: null })
-      .sort({ createdAt: -1 })
+    // `?kind=executive`: the home card «التقارير المطلوبة للإدارة العليا» (EP4, DECISIONS §40 Q3).
+    const kind = req.query.kind === 'executive' ? 'executive' : undefined;
+    const items = await ReportRequest.find({
+      employeeUserId: req.auth.user._id,
+      fulfilledReportId: null,
+      ...(kind ? { requesterKind: kind } : {}),
+    })
+      .sort({ dueDate: 1, createdAt: -1 })
       .lean();
     const mgrs = await User.find({ _id: { $in: items.map((i) => i.managerUserId) } })
       .select('displayNameAr')
       .lean();
     const names = new Map(mgrs.map((m) => [String(m._id), m.displayNameAr]));
-    res.json({ items: items.map((i) => ({ ...i, managerName: names.get(String(i.managerUserId)) })) });
+    res.json({
+      items: items.map((i) => ({
+        ...i,
+        requesterKind: i.requesterKind ?? 'manager',
+        managerName: names.get(String(i.managerUserId)),
+        overdue: svc.requestOverdue(i.dueDate),
+      })),
+    });
   }),
 );
 
