@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { calendarDaySchema, isCalendarDay, objectIdSchema, requiredAr } from './common';
 import { opsOrderRefSchema } from './procurementOrders';
 import { CUSTOMER_KINDS } from './crm';
+import { scrapTaskSchema, scrapTaskUpdateSchema } from './salesRequests';
 
 /**
  * Operations [OPS; docs/OPS_PLAN.md; DECISIONS §28]. Shared enums, labels and request schemas of the department.
@@ -313,6 +314,18 @@ export type OpsVisitActionInput = z.infer<typeof opsVisitActionSchema>;
  */
 export const opsCustomerContactSchema = z.object({ outcome: z.string().trim().min(1, 'اذكر نتيجة التواصل').max(2000) }).strict();
 export type OpsCustomerContactInput = z.infer<typeof opsCustomerContactSchema>;
+/**
+ * OR9 [SAL §5.6 ثانياً; OPS §2.2; DECISIONS §44 Q38 (c)]: «رفع مهمة» from Operations' request page — Sales' task, with no
+ * price (Sales' agreed price is the one figure Operations reads; a price sent here is refused).
+ */
+export const opsScrapTaskSchema = scrapTaskSchema.omit({ agreedPriceHalalas: true }).strict();
+export type OpsScrapTaskInput = z.infer<typeof opsScrapTaskSchema>;
+/** «تمت / لم تتم» and the notes; the transfer state stays with the roles of `sales.scrapTransferRoles`, on their pages. */
+export const opsScrapTaskUpdateSchema = scrapTaskUpdateSchema
+  .pick({ taskStatus: true, notes: true })
+  .strict()
+  .refine((v) => v.taskStatus !== undefined || v.notes !== undefined, { message: 'لا يوجد ما يُحدَّث' });
+export type OpsScrapTaskUpdateInput = z.infer<typeof opsScrapTaskUpdateSchema>;
 /** The source types whose request needs «تم التواصل مع العميل» and keeps its visits within «عدد الزيارات» (R5). */
 export const OPS_CONTACT_FIRST_SERVICES = ['containerSale'] as const;
 /** Visits that count against «عدد الزيارات»: every one but a cancelled visit or one that did not take place. */

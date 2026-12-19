@@ -14,6 +14,7 @@ import { PHASE_TONE, mapsLink, useOpsMeta, type JobFull } from './_data';
 import { JobContact } from './JobContact';
 import { Attachments, FilesInput, LogList, Row, WeightLines, toLines, type Picked } from './_ui';
 import { JobVisits } from './JobVisits';
+import { JobScrapTasks } from './JobScrapTasks';
 import { DiscussionPanel } from '../discussions/DiscussionsPage';
 
 /** The record type a discussion on each source is tied to (Q7); a Customer Service transfer has none. */
@@ -96,7 +97,7 @@ export function JobPage() {
               <>
                 {/* OPS §2.2 step 5: Sales' agreed price, read-only (DECISIONS §28 Q2). */}
                 <Row label={t('ops.job.agreedPrice')}>{extra.scrap.agreedPriceHalalas != null ? `${(extra.scrap.agreedPriceHalalas / 100).toLocaleString('ar-SA-u-nu-latn')} ${t('common.currency')}` : t('ops.job.noPriceYet')}</Row>
-                {extra.scrap.actualWeightKg != null && <Row label={t('ops.job.actualWeight')}>{extra.scrap.actualWeightKg}</Row>}
+                {extra.scrap.actualWeightKg != null && <Row label={t('ops.job.actualWeight')}>{t('ops.job.kg', { n: extra.scrap.actualWeightKg.toLocaleString('ar-SA-u-nu-latn') })}</Row>}
               </>
             )}
             <div className="mt-3">
@@ -118,6 +119,8 @@ export function JobPage() {
             )}
           </Card>
           <JobContact job={j} />
+          {/* OR9 (Q38 (c)): where the money stands and the SAL §5.6 follow-up tasks, Sales' records. */}
+          <JobScrapTasks job={j} />
           <JobVisits job={j} />
           <Card title={t('ops.job.sourceLog')}>
             <LogList items={j.source.log} />

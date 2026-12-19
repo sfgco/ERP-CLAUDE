@@ -10,6 +10,8 @@ import {
   type ListOpsJobsQuery,
   type OpsCustomerContactInput,
   type OpsJobActionInput,
+  type OpsScrapTaskInput,
+  type OpsScrapTaskUpdateInput,
   type OpsSourceType,
   type UpdateOpsJobInput,
 } from '@eayni/shared';
@@ -261,7 +263,10 @@ export async function getJob(req: AuthedRequest, sourceType: string, sourceId: s
     source: { facts: detail.facts, attachmentIds: detail.attachmentIds, log: detail.log, link: detail.sourceLink, extra: { ...detail.extra, lastVisit } },
     ...(await contactAndPlan(job, detail.extra)),
     actions: r.desk ? detail.actions : [],
-    can: { edit: r.desk, assign: r.desk, act: r.desk },
+    // OR9 (Q38 (c)): the desk raises a follow-up task where the source has them (Sales' scrap); Sales' service lets the
+    // assignee or a manager mark it — `markTasks` is the manager's, the assignee is told by `userId`.
+    can: { edit: r.desk, assign: r.desk, act: r.desk, tasks: r.desk && !!PORTS[type].addTask && card.serviceType === 'scrap', markTasks: r.manager },
+    userId: r.userId,
     events: events.map((e) => ({ _id: String(e._id), type: e.type, from: e.from ?? null, to: e.to ?? null, note: e.note ?? '', byName: e.byName ?? '', at: e.at })),
   };
 }
@@ -368,6 +373,43 @@ export async function actOnJob(req: AuthedRequest, sourceType: string, sourceId:
   if (!OID.test(sourceId)) throw notFound();
   await PORTS[type].act(req, sourceId, input);
   await syncOne(type, sourceId);
+  return getJob(req, type, sourceId);
+}
+
+// ------------------------------------------------------------------------------------------------
+// OR9: the SAL §5.6 follow-up tasks of a scrap request on Operations' page
+// ------------------------------------------------------------------------------------------------
+/**
+ * «رفع مهمة» from Operations' request page [SAL §5.6 ثانياً; OPS §2.2; DECISIONS §44 Q38 (c)]. The task stays Sales'
+ * record: the port calls Sales' own service, whose checks decide — the desk raises a task, the assignee or a manager
+ * marks it, only the roles of `sales.scrapTransferRoles` set the transfer (on their own pages), and Operations never
+ * types a price. Operations' log keeps a line for it (append-only).
+ */
+export async function addJobTask(req: AuthedRequest, sourceType: string, sourceId: string, input: OpsScrapTaskInput) {
+  const type = assertType(sourceType);
+  await assertDesk(req);
+  if (!OID.test(sourceId)) throw notFound();
+  const port = PORTS[type];
+  if (!port.addTask) throw notFound();
+  const t = await port.addTask(req, sourceId, input);
+  await syncOne(type, sourceId);
+  const job = await OpsJob.findOne({ sourceType: type, sourceId }).select('_id').lean();
+  if (job) await logJobEvent(req, { jobId: job._id, type: 'scrap_task', note: [input.taskType, t.taskNumber].filter(Boolean).join(' — ') });
+  return getJob(req, type, sourceId);
+}
+
+/** «تمت / لم تتم» (and the notes) on a follow-up task, through Sales' service and its checks (Q38 (c)). */
+export async function updateJobTask(req: AuthedRequest, sourceType: string, sourceId: string, taskId: string, input: OpsScrapTaskUpdateInput) {
+  const type = assertType(sourceType);
+  await assertDesk(req);
+  if (!OID.test(sourceId) || !OID.test(taskId)) throw notFound();
+  const port = PORTS[type];
+  if (!port.updateTask) throw notFound();
+  await port.updateTask(req, sourceId, taskId, input);
+  if (input.taskStatus) {
+    const job = await OpsJob.findOne({ sourceType: type, sourceId }).select('_id').lean();
+    if (job) await logJobEvent(req, { jobId: job._id, type: input.taskStatus === 'done' ? 'scrap_task_done' : 'scrap_task_not_done' });
+  }
   return getJob(req, type, sourceId);
 }
 
