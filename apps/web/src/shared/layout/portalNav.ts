@@ -105,7 +105,7 @@ export interface NavMetas {
     targetsReader: boolean;
   };
   bd?: { member: boolean; manager: boolean; executive: boolean; reader: boolean; door: boolean };
-  sharedCalendar?: { member: boolean };
+  sharedCalendar?: { member: boolean; reader?: boolean };
   marketingRequests?: { incomingHolders: string[] };
   csTransfers?: { receiving: string | null };
   cs?: { marketing: boolean };
@@ -321,12 +321,16 @@ export const SECTIONS: NavSection[] = [
     show: (c) => c.can('calendar', 'view'),
   },
   {
-    // MKT §9 for the members of its departments; the API decides who sees which event (Q24).
+    // MKT §9's members, the departments the shared-calendar rules name and the participants of a shared event — the
+    // meta's `reader` (EP7, Q24); the API decides who sees which event.
     key: 'sharedCalendar',
     to: '/calendar/shared',
     label: 'nav.portal.sharedCalendar',
     icon: CalendarHeart,
-    show: (c) => !!c.meta.sharedCalendar?.member || c.can('marketing.plans', 'approve'),
+    show: (c) =>
+      !!c.meta.sharedCalendar?.member ||
+      !!c.meta.sharedCalendar?.reader ||
+      c.can('marketing.plans', 'approve'),
   },
   {
     key: 'discussions',

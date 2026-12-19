@@ -29,16 +29,27 @@ import { Task } from '../tasks/model';
 import {
   PREP_KEYS,
   assertSharedEvent,
-  eventVisibilityFilter,
+  departmentMemberIds,
+  eventAccess,
+  type EventAccess,
+  eventReadFilter,
+  findEventFor,
   noticeSharedEvent,
   sharedCalendarMeta,
 } from './service';
+import { applySharedRules, collectSharedSourceItems } from './sharedRules';
 
 export const calendarRouter = Router();
 
-const visibilityFilter = (req: AuthedRequest) => eventVisibilityFilter(req.auth.user, req.authz!);
-
 const eventLink = (id: unknown) => `/calendar?event=${id}`;
+
+async function ownerNames(ids: unknown[]): Promise<Map<string, string>> {
+  const unique = [...new Set(ids.map(String))];
+  if (!unique.length) return new Map();
+  const { User } = await import('../auth/model');
+  const rows = await User.find({ _id: { $in: unique } }).select('displayNameAr').lean();
+  return new Map(rows.map((u) => [String(u._id), u.displayNameAr]));
+}
 
 /** Department calendars: an event may be tagged only with the creator's own department or departments in their authz scope (review E6). */
 function assertDepartmentsAllowed(req: AuthedRequest, departmentIds: string[] | undefined) {
@@ -51,6 +62,35 @@ function assertDepartmentsAllowed(req: AuthedRequest, departmentIds: string[] | 
   if (departmentIds.some((d) => !allowed.has(d))) throw forbidden('لا يمكنك إضافة موعد إلى تقويم قسم آخر');
 }
 
+/**
+ * «اجتماع داخلي للقسم» [EP §13; DECISIONS §40 Q22 (b)]: a meeting for a department's own team. The department is the
+ * organizer's own, or the one department he names within his scope (the E6 rule); it is not an MKT §9 occasion.
+ */
+function departmentMeetingFields(
+  req: AuthedRequest,
+  body: { type?: string; shared?: boolean; departmentIds?: string[] },
+): { departmentMeeting: true; departmentIds: string[] } {
+  if (body.shared) throw badRequest('الاجتماع الداخلي للقسم ليس مناسبة في التقويم المشترك');
+  if (body.type !== 'meeting')
+    throw badRequest('الاجتماع الداخلي للقسم يكون من نوع اجتماع', [{ path: 'type', message: 'اختر «اجتماع»' }]);
+  if ((body.departmentIds?.length ?? 0) > 1)
+    throw badRequest('الاجتماع الداخلي لقسم واحد', [{ path: 'departmentIds', message: 'قسم واحد فقط' }]);
+  const dept = body.departmentIds?.[0] ?? (req.auth.user.departmentId ? String(req.auth.user.departmentId) : undefined);
+  if (!dept)
+    throw badRequest('لا يوجد قسم في ملفك ليُعقد له الاجتماع الداخلي', [
+      { path: 'departmentMeeting', message: 'لا يوجد قسم' },
+    ]);
+  assertDepartmentsAllowed(req, [dept]);
+  return { departmentMeeting: true, departmentIds: [dept] };
+}
+
+/** The organizer's department: the rules start from it and always include it (DECISIONS §40 Q23). */
+async function ownerDepartment(ownerId: unknown): Promise<string | undefined> {
+  const { User } = await import('../auth/model');
+  const owner = await User.findById(ownerId).select('departmentId').lean();
+  return owner?.departmentId ? String(owner.departmentId) : undefined;
+}
+
 async function ownerInDepartments(ownerId: unknown, departmentIds: string[]): Promise<boolean> {
   const { User } = await import('../auth/model');
   const owner = await User.findById(ownerId).select('departmentId').lean();
@@ -58,6 +98,14 @@ async function ownerInDepartments(ownerId: unknown, departmentIds: string[]): Pr
 }
 const participantsOf = (ev: { ownerId: unknown; participantIds: unknown[] }, except?: string) =>
   [...new Set([String(ev.ownerId), ...ev.participantIds.map(String)])].filter((id) => id !== except);
+/** Who a meeting's notices reach: its participants, and every member of the department of a «اجتماع داخلي للقسم». */
+async function meetingAudience(
+  ev: { ownerId: unknown; participantIds: unknown[]; departmentMeeting?: boolean | null; departmentIds: unknown[] },
+  except?: string,
+) {
+  const members = ev.departmentMeeting ? await departmentMemberIds(ev.departmentIds[0]) : [];
+  return [...new Set([...participantsOf(ev), ...members])].filter((id) => id !== except);
+}
 
 /** An event that needs Marketing names the event, its date, its place and the organizer [SAL §9]. */
 function assertMarketingFields(ev: {
@@ -188,21 +236,41 @@ calendarRouter.get(
   validate(listEventsQuerySchema, 'query'),
   asyncHandler(async (req: AuthedRequest, res) => {
     const q = req.query as unknown as z.infer<typeof listEventsQuerySchema>;
+    const and: Record<string, unknown>[] = [eventReadFilter(req.auth.user, req.authz!)];
+    // «التقويم المشترك»: MKT §9's shared events and the events the rules of `calendar.sharedRules` shared (Q23).
+    if (q.shared) and.push({ $or: [{ shared: true }, { 'ruleDepartmentIds.0': { $exists: true } }] });
+    if (q.userId) and.push({ $or: [{ ownerId: q.userId }, { participantIds: q.userId }] });
     const filter: Record<string, unknown> = {
       deletedAt: null,
       startAt: { $lt: q.to },
       endAt: { $gte: q.from },
-      ...(await visibilityFilter(req)),
+      $and: and,
     };
     if (q.type) filter.type = q.type;
-    if (q.shared) filter.shared = true;
     if (q.departmentId) filter.departmentIds = q.departmentId;
-    if (q.userId) filter.$and = [{ $or: [{ ownerId: q.userId }, { participantIds: q.userId }] }];
-    const events = await CalendarEvent.find(filter).sort({ startAt: 1 }).lean();
+    const rows = await CalendarEvent.find(filter).sort({ startAt: 1 }).lean();
+    // Each row is decided on its own: a rule-shared event only while its record's module lets the caller read it.
+    const cache = new Map<string, boolean>();
+    const events: ((typeof rows)[number] & { viewAs: EventAccess })[] = [];
+    for (const e of rows) {
+      const access = await eventAccess(req, req.authz!, e, cache);
+      if (access) events.push({ ...e, viewAs: access });
+    }
     const only = q.include === undefined ? undefined : q.include.split(',').filter(Boolean);
-    const extra = q.include === 'none' || q.type || q.shared ? [] : await collectCalendarItems(req, q.from, q.to, only);
+    const extra = q.shared
+      ? await collectSharedSourceItems(req, q.from, q.to)
+      : q.include === 'none' || q.type
+        ? []
+        : await collectCalendarItems(req, q.from, q.to, only);
+    // «خط العنوان» [DECISIONS §40 Q22 (a)]: the organizer's name beside the time, title and type.
+    const owners = await ownerNames(events.map((e) => e.ownerId));
     const items = [
-      ...events.map((e) => ({ ...e, source: 'event' as const, readOnly: false })),
+      ...events.map((e) => ({
+        ...e,
+        ownerNameAr: owners.get(String(e.ownerId)),
+        source: 'event' as const,
+        readOnly: e.viewAs !== 'edit',
+      })),
       ...extra.map((e) => ({ ...e, source: 'module' as const })),
     ]
       .sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime())
@@ -244,21 +312,35 @@ calendarRouter.post(
       if (!found) throw badRequest('السجل المرتبط غير موجود');
       link = { type: link.type, ...found };
     }
-    const { participatingDepartmentIds, attachmentIds, ...fields } = body;
+    const { participatingDepartmentIds, attachmentIds, departmentMeeting, ...fields } = body;
     // Shared calendar [MKT §9]: the server decides the departments; a plain event keeps the E6 rule.
     const sharedFields = body.shared ? await assertSharedEvent(req, { ...body, participatingDepartmentIds }) : undefined;
+    // «اجتماع داخلي للقسم» [EP §13; DECISIONS §40 Q22 (b)]: one department, the organizer's own or one in his scope.
+    const meetingFields = departmentMeeting ? departmentMeetingFields(req, body) : undefined;
     if (!body.shared) {
       if (body.eventKind || body.responsibleDepartmentId || participatingDepartmentIds.length || body.prepRequirements || body.prepStartAt || body.prepStatus)
         throw badRequest('حقول التجهيز خاصة بمناسبات التقويم المشترك');
-      assertDepartmentsAllowed(req, body.departmentIds);
+      if (!meetingFields) assertDepartmentsAllowed(req, body.departmentIds);
     }
     assertMarketingFields(body);
+    // «التقويم المشترك» by the linked request [DECISIONS §40 Q23]: MKT §9's own events and a department's internal
+    // meeting stay as they are; any other linked event takes the departments of the rules that hold.
+    const ruleFields =
+      link && !body.shared && !departmentMeeting
+        ? await applySharedRules({
+            link,
+            needsMarketing: body.needsMarketing,
+            organizerDepartmentId: req.auth.user.departmentId,
+          })
+        : undefined;
     const ev = await withTransaction(async (session) => {
       const [doc] = await CalendarEvent.create(
         [
           {
             ...fields,
             ...(sharedFields ?? {}),
+            ...(meetingFields ?? {}),
+            ...(ruleFields ?? {}),
             attachmentIds,
             link,
             number: await nextNumber('event', session ?? undefined),
@@ -277,7 +359,7 @@ calendarRouter.post(
       resourceId: String(ev._id),
       after: ev,
     });
-    const others = participantsOf(ev, String(req.auth.user._id));
+    const others = await meetingAudience(ev, String(req.auth.user._id));
     if (others.length)
       await notify({
         userIds: others,
@@ -298,18 +380,24 @@ calendarRouter.get(
   requireAuth(),
   authorize('calendar', 'view'),
   asyncHandler(async (req: AuthedRequest, res) => {
-    const ev = await CalendarEvent.findOne({
-      _id: req.params.id,
-      deletedAt: null,
-      ...(await visibilityFilter(req)),
-    }).lean();
-    if (!ev) throw notFound();
+    const found = await findEventFor(req, req.authz!, String(req.params.id));
+    if (!found) throw notFound();
+    const ev = found.ev.toObject();
     // «إمكانية إرفاق المهام المرتبطة بالمناسبة» [MKT §9]: tasks whose source is this event.
     const tasks = await Task.find({ 'source.type': 'calendar_event', 'source.id': String(ev._id), deletedAt: null })
       .select('number title status assigneeId dueAt priority')
       .sort({ dueAt: 1 })
       .lean();
-    res.json({ ...ev, tasks, source: 'event', readOnly: false, startHijri: formatHijri(new Date(ev.startAt)) });
+    const owners = await ownerNames([ev.ownerId]);
+    res.json({
+      ...ev,
+      tasks,
+      ownerNameAr: owners.get(String(ev.ownerId)),
+      source: 'event',
+      viewAs: found.access,
+      readOnly: found.access !== 'edit',
+      startHijri: formatHijri(new Date(ev.startAt)),
+    });
   }),
 );
 
@@ -320,19 +408,23 @@ calendarRouter.patch(
   validate(updateEventSchema),
   asyncHandler(async (req: AuthedRequest, res) => {
     const body = req.body as z.infer<typeof updateEventSchema>;
-    const ev = await CalendarEvent.findOne({
-      _id: req.params.id,
-      deletedAt: null,
-      ...(await visibilityFilter(req)),
-    });
-    if (!ev) throw notFound();
+    const found = await findEventFor(req, req.authz!, String(req.params.id));
+    if (!found) throw notFound();
+    // A department's members and the departments the rules added read the event; they change nothing on it (Q22, Q23).
+    if (found.access !== 'edit')
+      throw forbidden(
+        found.access === 'department'
+          ? 'الاجتماع الداخلي للقسم يعدّله منظّمه؛ يظهر لك للاطلاع'
+          : 'الموعد يظهر لك في التقويم المشترك للاطلاع فقط',
+      );
+    const ev = found.ev;
     // Go-live review E6: the owner (or a manager whose scope covers the owner's department) edits the event;
     // participants may only set status and outcome (DECISIONS §17).
     const isOwner = String(ev.ownerId) === String(req.auth.user._id);
     const managerOverOwner =
       req.authz!.scope === 'all' ||
       (req.authz!.scope === 'department' && (await ownerInDepartments(ev.ownerId, req.authz!.departmentIds)));
-    const { participatingDepartmentIds, attachmentIds: newAttachmentIds, ...patchFields } = body;
+    const { participatingDepartmentIds, attachmentIds: newAttachmentIds, link: newLink, ...patchFields } = body;
     const prepKeys = Object.keys(body).filter((k) => (PREP_KEYS as readonly string[]).includes(k));
     const sharedOnly = ['eventKind', 'responsibleDepartmentId', 'participatingDepartmentIds', ...PREP_KEYS];
     if (!ev.shared && Object.keys(body).some((k) => sharedOnly.includes(k)))
@@ -360,8 +452,18 @@ calendarRouter.patch(
       throw badRequest('أُرسل إشعار التسويق لهذه الفعالية؛ لا يمكن سحبه');
     if (contentKeys.length && !isOwner && !managerOverOwner)
       throw forbidden('تعديل الموعد من صلاحية منظّمه؛ يمكنك تحديث الحالة والنتيجة فقط');
+    if (ev.departmentMeeting && body.departmentIds)
+      throw badRequest('قسم الاجتماع الداخلي يُحدَّد عند إنشائه');
     if (body.departmentIds && !ev.shared) assertDepartmentsAllowed(req, body.departmentIds);
     if (ev.shared && body.departmentIds) throw badRequest('أقسام المناسبة المشتركة تُحدَّد من القسم المسؤول والأقسام المشاركة');
+    // A new link is resolved for the caller like a new event's (same 400 when missing or not allowed) [EP §13.12].
+    let linkPatch: { type: string; id: string; label: string } | null | undefined;
+    if (newLink === null) linkPatch = null;
+    else if (newLink) {
+      const resolved = await resolveRecord(newLink.type, newLink.id, req);
+      if (!resolved) throw badRequest('السجل المرتبط غير موجود');
+      linkPatch = { type: newLink.type, ...resolved };
+    }
     const before = ev.toObject();
     const sharedPatch =
       ev.shared && (body.eventKind !== undefined || body.responsibleDepartmentId || participatingDepartmentIds || body.prepStatus !== undefined)
@@ -386,6 +488,19 @@ calendarRouter.patch(
       (body.nextFollowUpAt !== undefined &&
         (body.nextFollowUpAt?.getTime() ?? null) !== (ev.nextFollowUpAt?.getTime() ?? null));
     Object.assign(ev, patchFields, sharedPatch ?? {});
+    // «التقويم المشترك» [DECISIONS §40 Q23]: the rules apply again when the link changes, or the event's own «يحتاج
+    // مشاركة قسم التسويق» that a rule reads; MKT §9's events and a department's internal meeting stay as they are.
+    if (linkPatch !== undefined) ev.set('link', linkPatch ?? undefined);
+    if ((linkPatch !== undefined || body.needsMarketing !== undefined) && !ev.shared && !ev.departmentMeeting) {
+      const owner = await ownerDepartment(ev.ownerId);
+      const applied = await applySharedRules({
+        link: ev.link?.type && ev.link.id ? { type: ev.link.type, id: ev.link.id } : null,
+        needsMarketing: ev.needsMarketing,
+        organizerDepartmentId: owner,
+      });
+      ev.set('ruleDepartmentIds', applied.ruleDepartmentIds);
+      ev.set('sharedRuleKeys', applied.sharedRuleKeys);
+    }
     if (body.prepStartAt !== undefined) ev.prepNotifiedAt = null; // a new preparation date is announced again
     if (ev.endAt < ev.startAt) ev.endAt = ev.startAt;
     if (timeChanged) {
@@ -408,7 +523,7 @@ calendarRouter.patch(
       before,
       after: ev,
     });
-    const others = participantsOf(ev, String(req.auth.user._id));
+    const others = await meetingAudience(ev, String(req.auth.user._id));
     if (others.length && (timeChanged || body.status === 'cancelled'))
       await notify({
         userIds: others,

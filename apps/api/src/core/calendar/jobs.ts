@@ -1,6 +1,6 @@
 import { notify } from '../notifications/service';
 import { CalendarEvent } from './model';
-import { sharedEventAudience } from './service';
+import { departmentMemberIds, sharedEventAudience } from './service';
 
 /** Reminders before events [EP §13.10, §15.5]. Each reminder offset fires once. */
 export async function runEventReminders(now = new Date()): Promise<number> {
@@ -15,8 +15,17 @@ export async function runEventReminders(now = new Date()): Promise<number> {
     const minutesLeft = (ev.startAt.getTime() - now.getTime()) / 60_000;
     for (const m of ev.reminderMinutes) {
       if (minutesLeft <= m && !ev.remindersSent.includes(m)) {
-        // A shared event also reminds the managers of its departments [MKT §9 «إرسال إشعارات قبل موعد المناسبة»].
-        const ids = ev.shared ? await sharedEventAudience(ev) : [String(ev.ownerId), ...ev.participantIds.map(String)];
+        // A shared event also reminds the managers of its departments [MKT §9 «إرسال إشعارات قبل موعد المناسبة»]; a
+        // department's internal meeting reminds every member of the department [DECISIONS §40 Q22 (b)].
+        const ids = ev.shared
+          ? await sharedEventAudience(ev)
+          : [
+              ...new Set([
+                String(ev.ownerId),
+                ...ev.participantIds.map(String),
+                ...(ev.departmentMeeting ? await departmentMemberIds(ev.departmentIds[0]) : []),
+              ]),
+            ];
         await notify({
           userIds: ids,
           type: 'meeting.reminder',

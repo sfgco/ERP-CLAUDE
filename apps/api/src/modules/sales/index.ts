@@ -4,6 +4,7 @@ import { registerRecordResolver } from '../../core/records/resolvers';
 import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
 import { registerTagRenamer } from '../../core/tags/service';
 import { registerTaskSourceResolver } from '../../core/tasks/service';
+import { registerSharedCalendarLink } from '../../core/calendar/sharedRules';
 import {
   permissionOn,
   registerCustomerContractsReader,
@@ -23,6 +24,11 @@ import { canAccessLibraryDoc } from './management.service';
 import { registerSalesReports } from './reports';
 import { customerContractStates, customersInContractState } from './customerFile';
 import { financeMayReadSource } from '../ops/share';
+import {
+  mayReadContractInCalendar,
+  salesContractCalendarConditions,
+  salesRequestCalendarConditions,
+} from './calendarShare';
 import {
   canAccessOpportunity,
   createOpportunityIn,
@@ -181,6 +187,13 @@ export function registerSalesModule(): void {
     return c ? [c] : [];
   });
   registerJob('sales.contracts.alerts', (now) => runContractAlerts(now), 'daily');
+  // «التقويم المشترك» by the linked request [EP §13; DECISIONS §40 Q23]: what holds for a linked request or contract, and
+  // who reads it there; a request's readers are its record access, a contract's add the readers of its request.
+  registerSharedCalendarLink('sales_request', { conditions: salesRequestCalendarConditions });
+  registerSharedCalendarLink('sales_contract', {
+    conditions: salesContractCalendarConditions,
+    mayRead: mayReadContractInCalendar,
+  });
   // Documents library [SAL §8.2]: the PDF hangs on its library row; old versions stay readable.
   registerRecordAccess('sales_library', (req, id) => canAccessLibraryDoc(req, id));
   // Reports [SAL §12]: the five groups on the core export builder.

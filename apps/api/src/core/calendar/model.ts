@@ -42,6 +42,19 @@ const eventSchema = new Schema(
     prepStatus: { type: String },
     prepNotifiedAt: { type: Date, default: null },
     attachmentIds: { type: [Schema.Types.ObjectId], default: [] },
+    /**
+     * «اجتماع داخلي للقسم» [EP §13; DECISIONS §40 Q22 (b)]: every member of the department in `departmentIds` (one) sees
+     * it and is invited without being named; the organizer and the named participants act on it as on any meeting.
+     */
+    departmentMeeting: { type: Boolean, default: false },
+    /**
+     * «التقويم المشترك» by the linked request [DECISIONS §40 Q23]: the departments the rules of `calendar.sharedRules`
+     * added when the event was created or its link changed (the organizer's department included), and the rules that
+     * matched. Kept apart from `departmentIds` (the department calendars, read by department-scope managers): a member
+     * of these departments sees the event only while the linked record's module says he may read that record.
+     */
+    ruleDepartmentIds: { type: [Schema.Types.ObjectId], default: [], index: true },
+    sharedRuleKeys: { type: [String], default: [] },
     deletedAt: { type: Date },
   },
   { timestamps: true },
