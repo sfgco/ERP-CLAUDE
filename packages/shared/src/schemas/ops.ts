@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { calendarDaySchema, objectIdSchema } from './common';
 import { opsOrderRefSchema } from './procurementOrders';
+import { CUSTOMER_KINDS } from './crm';
 
 /**
  * Operations [OPS; docs/OPS_PLAN.md; DECISIONS §28]. Shared enums, labels and request schemas of the department.
@@ -106,6 +107,8 @@ export const listOpsJobsQuerySchema = z
     region: z.string().trim().max(60).optional(),
     city: z.string().trim().max(60).optional(),
     service: z.string().trim().max(80).optional(),
+    /** OR1 [DECISIONS §44 Q3]: the customer's kind, read from the one customer file (an entity has none). */
+    kind: z.enum(CUSTOMER_KINDS).optional(),
     assigneeUserId: objectIdSchema.optional(),
     unassigned: z.enum(['true']).optional(),
     mine: z.enum(['true']).optional(),
@@ -286,6 +289,8 @@ export const listOpsVisitsQuerySchema = z
     to: calendarDaySchema().optional(),
     state: z.enum(OPS_VISIT_STATES).optional(),
     open: z.enum(['true']).optional(),
+    /** OR1 (OPS_REVIEW_PLAN §2.4): every state but «ملغاة» — what the card «الزيارات المجدولة» counts. */
+    notCancelled: z.enum(['true']).optional(),
     type: z.enum(OPS_VISIT_TYPES).optional(),
     department: z.string().trim().max(40).optional(),
     region: z.string().trim().max(60).optional(),

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useState, type ReactNode } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { del, get, patch, post, ApiError } from '@/lib/api';
@@ -8,6 +8,9 @@ import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeade
 import { useToast } from '@/shared/ui/Toast';
 import { kg, query, useSusMeta, type Contact, type EntityCard, type LogRow } from './_data';
 import { LogList, Row } from './_ui';
+import { NewRecordDialog, useNewRecordTypes } from './NewRecord';
+import { usePrefs } from '@/lib/preferences';
+import { downloadAttachment } from '@/shared/files/FileUploader';
 
 /**
  * الجهات [SUS §2.2, §6.1]: beneficiary entities and partners. Each is one record in the party master (FIN §8) with the
@@ -75,7 +78,9 @@ export function EntitiesPage() {
   const { t } = useTranslation();
   const meta = useSusMeta();
   const [f, setF] = useState({ q: '', sector: '', region: '', needsSector: '' });
-  const [creating, setCreating] = useState(false);
+  // «تسجيل جديد» (SR2, DECISIONS §43 Q6): `?new=1` opens the form.
+  const [sp] = useSearchParams();
+  const [creating, setCreating] = useState(() => sp.get('new') === '1');
   const q = useQuery({ queryKey: ['sus', 'entities', f], queryFn: () => get<{ items: EntityCard[]; total: number }>(`/sustainability/entities${query(f)}`) });
   return (
     <>
@@ -258,6 +263,8 @@ export function EntityPage() {
   const qc = useQueryClient();
   const meta = useSusMeta();
   const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const canAdd = useNewRecordTypes(id).length > 0;
   const q = useQuery({ queryKey: ['sus', 'entity', id], queryFn: () => get<EntityFull>(`/sustainability/entities/${id}`), enabled: !!id });
   const remove = useMutation({
     mutationFn: () => del(`/sustainability/entities/${id}`),
@@ -278,6 +285,7 @@ export function EntityPage() {
         actions={
           <>
             {e.partyRoles.includes('customer') && <Badge tone="blue">{t('sus.entities.alsoCustomer')}</Badge>}
+            {canAdd && <Button onClick={() => setAdding(true)}>{t('sus.newRecord.forEntity')}</Button>}
             {meta.data?.can.createEntity && (
               <Button variant="secondary" onClick={() => setEditing(true)}>
                 {t('actions.edit')}
@@ -332,7 +340,126 @@ export function EntityPage() {
           </Card>
         </div>
       </div>
+      <EntityRecords entityId={e._id} />
       {editing && <EntityDialog entity={e} onClose={() => setEditing(false)} />}
+      {adding && <NewRecordDialog entityId={e._id} onClose={() => setAdding(false)} />}
     </>
+  );
+}
+
+interface EntityRecordsData {
+  initiatives: { _id: string; number: string; nameAr: string; stateAr: string; receivedKg: number }[] | null;
+  destruction: { _id: string; number: string; stateAr: string; receivedKg: number }[] | null;
+  partnerships:
+    | {
+        _id: string;
+        number: string;
+        titleAr: string;
+        stateAr: string;
+        agreements: { _id: string; number: string; version: number; title: string; stateAr: string }[] | null;
+      }[]
+    | null;
+  grants: { _id: string; number: string; programName: string; stateAr: string; awardedHalalas: number | null }[] | null;
+  certificates: { _id: string; number: string; initiativeId: string; initiativeNumber: string; weightKg: number; issuedAt: string; attachmentId: string }[] | null;
+  weightsByMaterial: { materialCode: string; materialName: string; kg: number }[];
+}
+
+/**
+ * Everything linked to the entity [SUS §2.2, §6, §9; DECISIONS §43 Q6 (c)]: each list read under the caller's own right
+ * on it, each line opening its own record; nothing is copied into the entity.
+ */
+function EntityRecords({ entityId }: { entityId: string }) {
+  const { t } = useTranslation();
+  const { formatDate } = usePrefs();
+  const q = useQuery({ queryKey: ['sus', 'entity', entityId, 'records'], queryFn: () => get<EntityRecordsData>(`/sustainability/entities/${entityId}/records`) });
+  if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
+  if (!q.data) return <Spinner />;
+  const d = q.data;
+  const list = <T,>(title: string, rows: T[] | null, render: (r: T) => ReactNode) => (
+    <Card title={title}>
+      {rows === null ? (
+        <p className="text-xs text-slate-500">{t('sus.entities.records.noAccess')}</p>
+      ) : !rows.length ? (
+        <p className="text-xs text-slate-500">{t('sus.entities.records.none')}</p>
+      ) : (
+        <ul className="divide-y divide-slate-100 text-sm">{rows.map(render)}</ul>
+      )}
+    </Card>
+  );
+  return (
+    <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      {list(t('sus.entities.records.initiatives'), d.initiatives, (r) => (
+        <li key={r._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+          <Link to={`/sustainability/initiatives/${r._id}`} className="min-w-0 hover:underline">
+            <span className="tabular text-xs text-slate-500">{r.number}</span> <span className="font-medium">{r.nameAr}</span>
+          </Link>
+          <span className="flex items-center gap-2 text-xs">
+            {r.receivedKg > 0 && <span className="tabular">{kg(r.receivedKg)}</span>}
+            <Badge tone="slate">{r.stateAr}</Badge>
+          </span>
+        </li>
+      ))}
+      {list(t('sus.entities.records.destruction'), d.destruction, (r) => (
+        <li key={r._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+          <Link to={`/sustainability/destruction/${r._id}`} className="tabular hover:underline">
+            {r.number}
+          </Link>
+          <span className="flex items-center gap-2 text-xs">
+            {r.receivedKg > 0 && <span className="tabular">{kg(r.receivedKg)}</span>}
+            <Badge tone="slate">{r.stateAr}</Badge>
+          </span>
+        </li>
+      ))}
+      {list(t('sus.entities.records.partnerships'), d.partnerships, (p) => (
+        <li key={p._id} className="space-y-1 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Link to={`/sustainability/partnerships/${p._id}`} className="min-w-0 hover:underline">
+              <span className="tabular text-xs text-slate-500">{p.number}</span> <span className="font-medium">{p.titleAr}</span>
+            </Link>
+            <Badge tone="slate">{p.stateAr}</Badge>
+          </div>
+          {!!p.agreements?.length && (
+            <ul className="ms-4 space-y-0.5 text-xs text-slate-600">
+              {p.agreements.map((a) => (
+                <li key={a._id} className="flex flex-wrap items-center justify-between gap-2">
+                  <Link to={`/sustainability/partnerships/${p._id}`} className="hover:underline">
+                    <span className="tabular">{a.number}</span> — {a.title} ({t('sus.entities.records.version', { n: a.version })})
+                  </Link>
+                  <span>{a.stateAr}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </li>
+      ))}
+      {list(t('sus.entities.records.grants'), d.grants, (g) => (
+        <li key={g._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+          <Link to={`/sustainability/grants/${g._id}`} className="min-w-0 hover:underline">
+            <span className="tabular text-xs text-slate-500">{g.number}</span> <span className="font-medium">{g.programName}</span>
+          </Link>
+          <Badge tone="slate">{g.stateAr}</Badge>
+        </li>
+      ))}
+      {list(t('sus.entities.records.weights'), d.weightsByMaterial, (w) => (
+        <li key={w.materialCode} className="flex items-center justify-between gap-2 py-2">
+          <span>{w.materialName}</span>
+          <span className="tabular">{kg(w.kg)}</span>
+        </li>
+      ))}
+      {list(t('sus.entities.records.certificates'), d.certificates, (c) => (
+        <li key={c._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+          <button type="button" className="tabular text-brand-700 hover:underline" onClick={() => downloadAttachment(c.attachmentId)}>
+            {c.number}
+          </button>
+          <span className="flex items-center gap-2 text-xs text-slate-600">
+            <Link to={`/sustainability/initiatives/${c.initiativeId}`} className="tabular hover:underline">
+              {c.initiativeNumber}
+            </Link>
+            <span className="tabular">{kg(c.weightKg)}</span>
+            <span className="tabular">{formatDate(c.issuedAt)}</span>
+          </span>
+        </li>
+      ))}
+    </div>
   );
 }

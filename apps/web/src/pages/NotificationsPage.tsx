@@ -7,6 +7,7 @@ import { get, post } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
 import { Badge, Button, Card, EmptyState, PageHeader, QueryError, Spinner, cx } from '@/shared/ui';
+import { OPS_REFERRALS, referralLink } from '@/lib/notificationLinks';
 
 interface N {
   _id: string;
@@ -14,11 +15,11 @@ interface N {
   titleAr: string;
   bodyAr?: string;
   link?: string;
+  data?: Record<string, unknown>;
   readAt?: string;
   createdAt: string;
 }
 
-/** EP §15 groups of the 18 notification types (plus platform ones). */
 const GROUPS: Record<string, string[]> = {
   tasks: [
     'task.assigned',
@@ -185,6 +186,8 @@ const GROUPS: Record<string, string[]> = {
   ],
   news: ['news.published'],
   security: ['security.alert', 'auth.password_reset', 'auth.new_login'],
+  // OR1 [DECISIONS §44 Q1 (b)]: what is referred to Operations, from Sales, Sustainability and Customer Service.
+  opsIncoming: Object.keys(OPS_REFERRALS),
 };
 const PAGE = 30;
 
@@ -196,6 +199,7 @@ export function NotificationsPage() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [group, setGroup] = useState<string>('');
   const [limit, setLimit] = useState(PAGE);
+  const opsReader = !!useQuery({ queryKey: ['ops', 'meta'], queryFn: () => get<{ reader: boolean }>('/ops/meta'), staleTime: 5 * 60_000 }).data?.reader;
   const types = group ? GROUPS[group].join(',') : '';
   const q = useQuery({
     queryKey: ['notifications', 'list', unreadOnly, group, limit],
@@ -288,9 +292,9 @@ export function NotificationsPage() {
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-900">
-                          {n.link ? (
+                          {referralLink(n, opsReader) ? (
                             <Link
-                              to={n.link}
+                              to={referralLink(n, opsReader)!}
                               onClick={() => !n.readAt && readOne.mutate(n._id)}
                               className="hover:underline"
                             >
@@ -305,6 +309,11 @@ export function NotificationsPage() {
                               defaultValue: t('notifications.types.generic'),
                             })}
                           </Badge>
+                          {OPS_REFERRALS[n.type] && (
+                            <Badge tone="brand">
+                              {t('notifications.referredBy', { department: t(`departments.${OPS_REFERRALS[n.type]!.department}`) })}
+                            </Badge>
+                          )}
                         </div>
                         {n.bodyAr && <div className="text-sm text-slate-600">{n.bodyAr}</div>}
                         <div className="mt-0.5 text-xs tabular text-slate-400">

@@ -12,6 +12,14 @@ import { useToast } from '@/shared/ui/Toast';
 import { PHASE_TONE, mapsLink, useOpsMeta, type JobFull } from './_data';
 import { Attachments, FilesInput, LogList, Row, WeightLines, toLines, type Picked } from './_ui';
 import { JobVisits } from './JobVisits';
+import { DiscussionPanel } from '../discussions/DiscussionsPage';
+
+/** The record type a discussion on each source is tied to (Q7); a Customer Service transfer has none. */
+const DISCUSSION_TYPE: Record<string, string | undefined> = {
+  sales_request: 'sales_request',
+  sus_initiative: 'sustainability_initiative',
+  sus_destruction: 'sustainability_destruction',
+};
 
 /**
  * One request in Operations [OPS §2.1, §8.1; DECISIONS §28 Q1]: the source record read-only (its own number, data, files
@@ -93,6 +101,11 @@ export function JobPage() {
           <Card title={t('ops.job.sourceLog')}>
             <LogList items={j.source.log} />
           </Card>
+          {/* OR2 [DECISIONS §44 Q6, Q7]: the source record's own threads — the same list its department sees on its page,
+              addressed to the referring department unless another is chosen. A transfer keeps its question and answer. */}
+          {DISCUSSION_TYPE[j.sourceType] && (
+            <DiscussionPanel recordType={DISCUSSION_TYPE[j.sourceType]!} recordId={j.sourceId} defaultDepartmentCode={j.departmentCode} />
+          )}
         </div>
         <div className="space-y-4">
           <Card title={t('ops.job.opsFile')} actions={j.can.edit ? <Button variant="secondary" onClick={() => setEditing(true)}>{t('actions.edit')}</Button> : undefined}>
@@ -183,7 +196,7 @@ function ActionDialog({ job, action, onClose }: { job: JobFull; action: OpsActio
             ) : f.kind === 'user' ? (
               <Select value={values[f.key] ?? job.assigneeUserId ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}>
                 <option value="">{t('ops.job.unassigned')}</option>
-                {meta.data?.people.map((p) => (
+                {meta.data?.people.filter((p) => job.sourceType !== 'cs_transfer' || p.desk || p.userId === job.assigneeUserId).map((p) => (
                   <option key={p.userId} value={p.userId}>
                     {p.fullNameAr}
                   </option>
@@ -279,7 +292,8 @@ function EditDialog({ job, onClose }: { job: JobFull; onClose: () => void }) {
         <Field label={t('ops.jobs.assignee')} error={errors.assigneeUserId}>
           <Select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
             <option value="">{t('ops.job.unassigned')}</option>
-            {meta.data?.people.map((p) => (
+            {/* OR1: a Customer Service transfer is handled by the desk only — the server refuses a field employee there. */}
+            {meta.data?.people.filter((p) => job.sourceType !== 'cs_transfer' || p.desk || p.userId === job.assigneeUserId).map((p) => (
               <option key={p.userId} value={p.userId}>
                 {p.fullNameAr}
                 {p.desk ? '' : ` — ${t('ops.job.fieldStaff')}`}

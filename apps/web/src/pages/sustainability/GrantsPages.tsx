@@ -55,7 +55,8 @@ export function GrantsPage() {
   const { formatDate } = usePrefs();
   const meta = usePartnershipsMeta();
   const [sp, setSp] = useSearchParams();
-  const [creating, setCreating] = useState(false);
+  // «تسجيل جديد» (SR2, DECISIONS §43 Q6): `?new=1` opens the form, with the funder of `entityId` filled in.
+  const [creating, setCreating] = useState(() => sp.get('new') === '1');
   const f = { state: sp.get('state') ?? '', year: sp.get('year') ?? '' };
   const q = useQuery({ queryKey: ['sus', 'grants', f], queryFn: () => get<{ items: GrantCard[]; total: number; totalAwardedHalalas: number; open: number }>(`/sustainability/grants${query(f)}`) });
   return (
@@ -116,19 +117,19 @@ export function GrantsPage() {
           )}
         </>
       )}
-      {creating && <GrantDialog onClose={() => setCreating(false)} />}
+      {creating && <GrantDialog entityId={sp.get('entityId') ?? undefined} onClose={() => setCreating(false)} />}
     </>
   );
 }
 
-function GrantDialog({ record, onClose }: { record?: GrantFull; onClose: () => void }) {
+function GrantDialog({ record, entityId, onClose }: { record?: GrantFull; entityId?: string; onClose: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const nav = useNavigate();
   const qc = useQueryClient();
   const meta = usePartnershipsMeta();
   const entities = useEntities(!record);
-  const [f, setF] = useState({ funderEntityId: record?.funderEntityId ?? '', programName: record?.programName ?? '', description: record?.description ?? '', deadline: record?.deadline ?? '', ownerUserId: record?.ownerUserId ?? '', requested: record?.requestedHalalas ? String(record.requestedHalalas / 100) : '', notes: record?.notes ?? '' });
+  const [f, setF] = useState({ funderEntityId: record?.funderEntityId ?? entityId ?? '', programName: record?.programName ?? '', description: record?.description ?? '', deadline: record?.deadline ?? '', ownerUserId: record?.ownerUserId ?? '', requested: record?.requestedHalalas ? String(record.requestedHalalas / 100) : '', notes: record?.notes ?? '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
   const opt = (v: string) => (v.trim() ? v.trim() : undefined);
