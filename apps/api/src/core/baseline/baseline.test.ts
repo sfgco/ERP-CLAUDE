@@ -147,9 +147,10 @@ describe('baseline marker on cold start', () => {
 
     // A container killed mid-apply (Lambda timeout) never releases: its lease ends and another one applies.
     await writeBaselineMarker('OLDER');
-    expect(await tryAcquireBaselineLock('killed-container', 'NEW', 60)).toBe(true);
+    // A lease long enough that a loaded CI runner still asks within it, and a wait just past it.
+    expect(await tryAcquireBaselineLock('killed-container', 'NEW', 300)).toBe(true);
     expect(await container(other.apply)()).toBe('deferred');
-    await sleep(80);
+    await sleep(350);
     expect(await container(other.apply)()).toBe('applied');
     expect(other.c.runs).toBe(1);
   });
