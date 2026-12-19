@@ -248,8 +248,26 @@ describe('the department groups (Q26, Q27)', () => {
   });
 
   it('SR3: the department’s menu is eight entries in SUS §5’s order, each tab page under its entry (§43 Q7 (a))', () => {
-    const all = ['initiatives', 'destruction', 'entities', 'partnerships', 'agreements', 'grants', 'leads', 'volunteering', 'plans', 'dashboard', 'receipts', 'reports', 'impact', 'certificates', 'revenue'];
-    const member = ctx({ grants: Object.fromEntries(all.map((r) => [`sustainability.${r}:view`, 'department'])) });
+    const all = [
+      'initiatives',
+      'destruction',
+      'entities',
+      'partnerships',
+      'agreements',
+      'grants',
+      'leads',
+      'volunteering',
+      'plans',
+      'dashboard',
+      'receipts',
+      'reports',
+      'impact',
+      'certificates',
+      'revenue',
+    ];
+    const member = ctx({
+      grants: Object.fromEntries(all.map((r) => [`sustainability.${r}:view`, 'department'])),
+    });
     const group = visibleGroups(member).find((g) => g.code === 'sustainability')!;
     expect(group.items.map((i) => i.label)).toEqual([
       'nav.susHome',
@@ -263,8 +281,18 @@ describe('the department groups (Q26, Q27)', () => {
     ]);
     const byTo = (to: string) => group.items.find((i) => i.to === to)!;
     expect(byTo('/sustainability/initiatives').also).toEqual(['/sustainability/destruction']);
-    expect(byTo('/sustainability/partnerships').also).toEqual(['/sustainability/agreements', '/sustainability/grants', '/sustainability/leads']);
-    expect(byTo('/sustainability/dashboard').also).toEqual(expect.arrayContaining(['/sustainability/reports', '/sustainability/annual-report', '/sustainability/impact']));
+    expect(byTo('/sustainability/partnerships').also).toEqual([
+      '/sustainability/agreements',
+      '/sustainability/grants',
+      '/sustainability/leads',
+    ]);
+    expect(byTo('/sustainability/dashboard').also).toEqual(
+      expect.arrayContaining([
+        '/sustainability/reports',
+        '/sustainability/annual-report',
+        '/sustainability/impact',
+      ]),
+    );
     expect(byTo('/sustainability/revenue').also).toEqual(['/sustainability/certificates']);
   });
 });
@@ -305,9 +333,14 @@ describe('menu rules (DECISIONS §42 «The menu»): the vocabulary slice R8 writ
 
   it('Q25–Q27 ship with §43 S9 for every department; R8 adds the other two', () => {
     const shipped = MENU_RULES.map((r) => r.to);
-    for (const to of ['/governance/notes', '/financial-requests/delegates', '/hr/org-chart'])
+    for (const to of [
+      '/governance/notes',
+      '/financial-requests/delegates',
+      '/hr/org-chart',
+      '/purchase-requests',
+      '/sales/targets',
+    ])
       expect(shipped).toContain(to);
-    for (const to of ['/purchase-requests', '/sales/targets']) expect(shipped).not.toContain(to);
   });
 
   it('every rule names the decision it records', () => {

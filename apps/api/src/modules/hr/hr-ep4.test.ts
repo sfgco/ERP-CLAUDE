@@ -150,7 +150,10 @@ describe('EP4 — reports requested by top management [EP §14, §15.13; DECISIO
       (await pending(b.token)).body.items.find((i: { _id: string }) => i._id === late.body._id).overdue,
     ).toBe(true);
 
-    const first = await runReportRequestReminders();
+    // The job runs at 06:00 Riyadh (core/jobs): a due date typed as a day is stored at 00:00 UTC (03:00 Riyadh), so a run
+    // between 00:00 and 03:00 Riyadh would not yet reach tomorrow's due date within one day.
+    const at = new Date(`${day(0)}T06:00:00+03:00`);
+    const first = await runReportRequestReminders(at);
     expect(first.overdue).toBe(1);
     expect(first.dueSoon).toBeGreaterThanOrEqual(1);
     expect(await Notification.countDocuments({ userId: a.userId, type: 'report.request.due_soon' })).toBe(1);
@@ -160,7 +163,7 @@ describe('EP4 — reports requested by top management [EP §14, §15.13; DECISIO
       first.dueSoon,
     );
     // Never twice.
-    expect(await runReportRequestReminders()).toEqual({ dueSoon: 0, overdue: 0 });
+    expect(await runReportRequestReminders(at)).toEqual({ dueSoon: 0, overdue: 0 });
     expect(await Notification.countDocuments({ userId: a.userId, type: 'report.request.due_soon' })).toBe(1);
     // The answered one was never reminded.
     const done = await ReportRequest.findById(answered.body._id).lean();
