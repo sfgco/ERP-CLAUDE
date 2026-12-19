@@ -150,8 +150,8 @@ describe('EP4 — reports requested by top management [EP §14, §15.13; DECISIO
       (await pending(b.token)).body.items.find((i: { _id: string }) => i._id === late.body._id).overdue,
     ).toBe(true);
 
-    // The job runs at 06:00 Riyadh (core/jobs): a due date typed as a day is stored at 00:00 UTC (03:00 Riyadh), so a run
-    // between 00:00 and 03:00 Riyadh would not yet reach tomorrow's due date within one day.
+    // The job runs at 06:00 Riyadh (core/jobs). The horizon is counted in Riyadh days, so a run just after midnight
+    // reaches tomorrow's due date too (the next test).
     const at = new Date(`${day(0)}T06:00:00+03:00`);
     const first = await runReportRequestReminders(at);
     expect(first.overdue).toBe(1);
