@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { calendarDaySchema, objectIdSchema } from './common';
+import { calendarDaySchema, objectIdSchema, requiredAr } from './common';
 import { opsOrderRefSchema } from './procurementOrders';
 import { CUSTOMER_KINDS } from './crm';
 
@@ -165,7 +165,8 @@ export const opsTeamSchema = z
 export type OpsTeamInput = z.infer<typeof opsTeamSchema>;
 
 /** Settings the Operations manager edits on `/ops/settings` (the others stay with the system admin). */
-export const OPS_MANAGER_SETTINGS = ['ops.cities', 'ops.scheduleWithinBusinessDays', 'ops.lateGraceHours', 'ops.visitReminderMinutes', 'ops.requireLocation', 'ops.containerTypes', 'ops.vehicleTypes'] as const;
+// OR6 [DECISIONS §44 Q25, Q27, Q48; O8]: the monthly report's areas and the items of «الكرتون والورق».
+export const OPS_MANAGER_SETTINGS = ['ops.cities', 'ops.scheduleWithinBusinessDays', 'ops.lateGraceHours', 'ops.visitReminderMinutes', 'ops.requireLocation', 'ops.containerTypes', 'ops.vehicleTypes', 'ops.reportAreas', 'ops.reportPaperItems'] as const;
 export const setOpsSettingSchema = z.object({ value: z.unknown() }).strict();
 
 // ---- O2: field visits [OPS §2.4, §2.2, §3; DECISIONS §28 Q6, Q7, Q8, Q12, Q13, Q17] -------------------
@@ -553,3 +554,126 @@ export const opsDashboardQuerySchema = z
     to: calendarDaySchema().optional(),
   })
   .strict();
+
+// ---- OR6: «التقرير الشهري» [OPS §5, §6; DECISIONS §44 N5 — Q17–Q30, Q48–Q50, O3–O5, O8] ----------------------------
+/**
+ * The four blocks of «تنفيذ الطلبات في الوقت», in the reviewer's order (Q49; O3): the template's «التطبيق», «التنمية» and
+ * «المبيعات», and «التشغيل» — what reaches Operations from none of the other three, today Customer Service's transfers.
+ * «التطبيق» is typed by the Operations manager until the app is linked (Q30 (b)).
+ */
+export const OPS_MONTHLY_BLOCKS = ['app', 'sustainability', 'sales', 'ops'] as const;
+export type OpsMonthlyBlock = (typeof OPS_MONTHLY_BLOCKS)[number];
+export const OPS_MONTHLY_BLOCK_AR: Record<OpsMonthlyBlock, string> = { app: 'التطبيق', sustainability: 'التنمية', sales: 'المبيعات', ops: 'التشغيل' };
+/** The referring departments whose requests make a block; «التشغيل» takes every other one. */
+export const OPS_MONTHLY_BLOCK_DEPARTMENTS: Record<'sustainability' | 'sales', string> = { sustainability: 'sustainability', sales: 'sales' };
+
+/**
+ * Operations' department measures in the one target store (Q20 (a), Q21; DECISIONS §34 a): the on-time rate and the error
+ * rate of each block, in basis points. No target value is shipped (Q22): the percentages written in the template are not
+ * copied.
+ */
+export const OPS_KPIS = OPS_MONTHLY_BLOCKS.flatMap((block) => [
+  { code: `ops.on_time_${block}`, nameAr: `نسبة الالتزام بالوقت — ${OPS_MONTHLY_BLOCK_AR[block]}`, unit: 'bp' as const, direction: 'higher' as const, block },
+  { code: `ops.error_rate_${block}`, nameAr: `معدل الأخطاء التشغيلية — ${OPS_MONTHLY_BLOCK_AR[block]}`, unit: 'bp' as const, direction: 'lower' as const, block },
+]);
+export const opsOnTimeMeasure = (block: OpsMonthlyBlock) => `ops.on_time_${block}`;
+export const opsErrorRateMeasure = (block: OpsMonthlyBlock) => `ops.error_rate_${block}`;
+
+/** «ملاحظات» under the two sections that carry them in the template, kept as versions. */
+export const OPS_MONTHLY_NOTE_SECTIONS = ['onTime', 'sales'] as const;
+export type OpsMonthlyNoteSection = (typeof OPS_MONTHLY_NOTE_SECTIONS)[number];
+/** The two rows of «مبيعات السكراب والورق» whose «موقع الشاهد» carries a typed reference and a file (Q28). */
+export const OPS_MONTHLY_SALES_ROWS = ['scrap', 'paper'] as const;
+export type OpsMonthlySalesRow = (typeof OPS_MONTHLY_SALES_ROWS)[number];
+export const OPS_MONTHLY_SALES_ROW_AR: Record<OpsMonthlySalesRow, string> = { scrap: 'السكراب', paper: 'الكرتون والورق' };
+/** Where the typed counts of «التطبيق» come from (Q29, the reviewer): a report the app's team sends, or a count by hand. */
+export const OPS_APP_COUNT_SOURCES = ['app_team_report', 'hand_count'] as const;
+export type OpsAppCountSource = (typeof OPS_APP_COUNT_SOURCES)[number];
+export const OPS_APP_COUNT_SOURCE_AR: Record<OpsAppCountSource, string> = { app_team_report: 'تقرير فريق التطبيق', hand_count: 'عدّ يدوي' };
+/** «غير محددة»: the column of a sale whose city falls under no area (Q48, reworded; O8). */
+export const OPS_UNPLACED_AREA = 'unplaced';
+
+const opsMonth = z.string(requiredAr('اختر الشهر', 'الشهر بصيغة YYYY-MM')).regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الشهر بصيغة YYYY-MM');
+export const opsMonthlyReportQuerySchema = z.object({ period: opsMonth.optional() }).strict();
+export type OpsMonthlyReportQuery = z.infer<typeof opsMonthlyReportQuerySchema>;
+/** A new version of a section's «ملاحظات»; an empty text withdraws the wording, and the versions stay. */
+export const saveOpsMonthlyNoteSchema = z
+  .object({
+    period: opsMonth,
+    section: z.enum(OPS_MONTHLY_NOTE_SECTIONS, { errorMap: () => ({ message: 'اختر قسماً من التقرير' }) }),
+    text: z.string(requiredAr('النص مطلوب', 'النص نص')).trim().max(2000, 'النص لا يتجاوز 2000 حرف'),
+  })
+  .strict();
+export type SaveOpsMonthlyNoteInput = z.infer<typeof saveOpsMonthlyNoteSchema>;
+/** A new version of a row's typed reference and files beside «موقع الشاهد» (Q28). */
+export const saveOpsMonthlyEvidenceSchema = z
+  .object({
+    period: opsMonth,
+    row: z.enum(OPS_MONTHLY_SALES_ROWS, { errorMap: () => ({ message: 'اختر صفاً من التقرير' }) }),
+    text: z.string(requiredAr('النص مطلوب', 'النص نص')).trim().max(2000, 'النص لا يتجاوز 2000 حرف'),
+    attachmentIds: z.array(objectIdSchema).max(10, 'عشرة ملفات على الأكثر').default([]),
+  })
+  .strict();
+export type SaveOpsMonthlyEvidenceInput = z.infer<typeof saveOpsMonthlyEvidenceSchema>;
+const appCount = (label: string) =>
+  z.number(requiredAr(`${label} مطلوب`, `${label} رقم`)).int(`${label} عدد صحيح`).min(0, `${label} لا يقل عن صفر`).max(1_000_000, `${label} أكبر من المسموح`);
+/** The three counts of «التطبيق», typed with their source (Q29, Q30 (b)); the two rates are computed from them. */
+export const saveOpsAppCountsSchema = z
+  .object({
+    period: opsMonth,
+    total: appCount('إجمالي الطلبات'),
+    onTime: appCount('الطلبات المنفذة في الوقت'),
+    errors: appCount('عدد الأخطاء التشغيلية'),
+    source: z.enum(OPS_APP_COUNT_SOURCES, { errorMap: () => ({ message: 'اختر مصدر الأعداد' }) }),
+    note: z.string().trim().max(1000, 'الملاحظة لا تتجاوز 1000 حرف').default(''),
+    attachmentIds: z.array(objectIdSchema).max(10, 'عشرة ملفات على الأكثر').default([]),
+  })
+  .strict()
+  .refine((v) => v.onTime <= v.total, { path: ['onTime'], message: 'الطلبات المنفذة في الوقت لا تزيد على إجمالي الطلبات' });
+export type SaveOpsAppCountsInput = z.infer<typeof saveOpsAppCountsSchema>;
+
+/**
+ * «المناطق» of «مبيعات السكراب والورق» (Q27, Q48 reworded; O8): a list of this report only, in «إعدادات التشغيل والفرق».
+ * It ships with the eight written in the template, in its order — «مؤقت حتى اعتماد المالك» — and nothing under them: the
+ * Operations manager adds, renames or stops an area and places the cities under each, from the cities list (`ops.cities`).
+ * An area is stopped, never removed. Every other screen keeps the one list of the thirteen regions.
+ */
+export const opsReportAreaSchema = z
+  .object({
+    key: z.string().regex(/^[a-z0-9_]{1,40}$/, 'رمز المنطقة غير صالح'),
+    nameAr: z.string().trim().min(1, 'اسم المنطقة مطلوب').max(60, 'اسم المنطقة لا يتجاوز 60 حرفاً'),
+    active: z.boolean().default(true),
+    cities: z.array(z.string().trim().min(1).max(60)).max(300).default([]),
+  })
+  .strict();
+export type OpsReportArea = z.infer<typeof opsReportAreaSchema>;
+export const opsReportAreasSchema = z
+  .array(opsReportAreaSchema)
+  .max(40, 'أربعون منطقة على الأكثر')
+  .superRefine((areas, ctx) => {
+    const keys = new Set<string>();
+    const names = new Set<string>();
+    const cities = new Map<string, string>();
+    areas.forEach((a, i) => {
+      if (a.key === OPS_UNPLACED_AREA || keys.has(a.key)) ctx.addIssue({ code: 'custom', path: [i, 'key'], message: 'رمز المنطقة مكرر' });
+      keys.add(a.key);
+      if (names.has(a.nameAr)) ctx.addIssue({ code: 'custom', path: [i, 'nameAr'], message: 'اسم المنطقة مكرر' });
+      names.add(a.nameAr);
+      for (const c of a.cities) {
+        if (cities.has(c) && cities.get(c) !== a.key) ctx.addIssue({ code: 'custom', path: [i, 'cities'], message: `المدينة «${c}» تحت منطقة أخرى` });
+        cities.set(c, a.key);
+      }
+    });
+  });
+export const DEFAULT_OPS_REPORT_AREAS: OpsReportArea[] = [
+  { key: 'ahsa', nameAr: 'الأحساء', active: true, cities: [] },
+  { key: 'madinah_yanbu', nameAr: 'المدينة وينبع', active: true, cities: [] },
+  { key: 'qassim', nameAr: 'القصيم', active: true, cities: [] },
+  { key: 'makkah_jeddah', nameAr: 'مكة وجدة', active: true, cities: [] },
+  { key: 'riyadh', nameAr: 'الرياض', active: true, cities: [] },
+  { key: 'khobar', nameAr: 'الخبر', active: true, cities: [] },
+  { key: 'dammam', nameAr: 'الدمام', active: true, cities: [] },
+  { key: 'south', nameAr: 'الجنوب', active: true, cities: [] },
+];
+/** The price-list items the row «الكرتون والورق» covers (Q25): empty until the owner gives them; nothing is read meanwhile. */
+export const opsReportPaperItemsSchema = z.array(objectIdSchema).max(100);

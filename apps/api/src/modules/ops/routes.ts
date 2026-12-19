@@ -39,8 +39,15 @@ import {
   updateOpsVehicleSchema,
   opsDashboardQuerySchema,
 } from '@eayni/shared';
+import {
+  opsMonthlyReportQuerySchema,
+  saveOpsAppCountsSchema,
+  saveOpsMonthlyEvidenceSchema,
+  saveOpsMonthlyNoteSchema,
+} from '@eayni/shared';
 import { z } from 'zod';
 import { noStore } from '../../core/http/cache';
+import * as monthly from './monthlyReport';
 
 /**
  * Operations API [OPS], mounted at `/api/v1/ops`. The services decide who may do what (desk, manager, field staff,
@@ -144,3 +151,21 @@ r.get('/deliveries', ...authed, json((req) => vehicles.deliveries(req)));
 // ---- O4: dashboard, Finance notices [OPS §4, §5, §8.8; DECISIONS §28 Q9, Q15] — reports run on the core export builder.
 r.get('/dashboard', ...authed, noStore, validate(opsDashboardQuerySchema, 'query'), json((req) => dash.dashboard(req, req.query as never)));
 r.get('/finance/operations', ...authed, json((req) => finance.financeOperations(req, { from: typeof req.query.from === 'string' ? req.query.from : undefined, to: typeof req.query.to === 'string' ? req.query.to : undefined, number: typeof req.query.number === 'string' ? req.query.number : undefined })));
+
+// ---- OR6: «التقرير الشهري» [OPS §5, §6; DECISIONS §44 N5] — read by the Operations manager and the executive; what is
+// typed (notes, «موقع الشاهد», the counts of «التطبيق») by the manager; the Excel by whoever exports Operations' reports.
+r.get('/reports/monthly', ...authed, noStore, validate(opsMonthlyReportQuerySchema, 'query'), json((req) => monthly.monthlyReport(req, req.query as { period?: string })));
+r.post('/reports/monthly/notes', ...authed, validate(saveOpsMonthlyNoteSchema), json((req) => monthly.saveMonthlyNote(req, req.body), 201));
+r.post('/reports/monthly/evidence', ...authed, validate(saveOpsMonthlyEvidenceSchema), json((req) => monthly.saveMonthlyEvidence(req, req.body), 201));
+r.post('/reports/monthly/app-counts', ...authed, validate(saveOpsAppCountsSchema), json((req) => monthly.saveAppCounts(req, req.body), 201));
+r.get(
+  '/reports/monthly/xlsx',
+  ...authed,
+  validate(opsMonthlyReportQuerySchema, 'query'),
+  asyncHandler(async (req, res) => {
+    const { file, name } = await monthly.monthlyReportXlsx(req as AuthedRequest, req.query as { period?: string });
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+    res.send(file);
+  }),
+);

@@ -42,10 +42,10 @@ describe('GOV-a — Operations as a source of measures', () => {
     expect(String(stored?.departmentId)).toBe(String(fx.dept.ops._id));
     expect(await currentModuleValue(cell)).toBe(12);
 
-    // No reader yet: Governance shows the target with no source for its actual, and computes nothing.
+    // OR6 registers Operations' reader at start: a code it does not compute has no actual yet, and nothing is computed.
     const before = await api(fx.t.ziad).get(`/governance/targets/${target._id}`);
     expect(before.status, JSON.stringify(before.body)).toBe(200);
-    expect(before.body).toMatchObject({ actual: null, status: 'no_source' });
+    expect(before.body).toMatchObject({ actual: null, status: 'no_data' });
 
     // Operations registers its month reader: the same target now shows the module's actual.
     registerKpiReader('ops', async (m) => ({ [MEASURE]: { actual: m === month ? 9 : null } }));

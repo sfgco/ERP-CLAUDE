@@ -657,6 +657,13 @@ export const GROUPS: NavGroup[] = [
         icon: FileBarChart,
         show: (c) => c.can('ops.reports', 'export'),
       },
+      // OR6 [OPS §5, §6; DECISIONS §44 N5]: «التقرير الشهري», for the Operations manager and the executive.
+      {
+        to: '/ops/monthly-report',
+        label: 'nav.opsMonthlyReport',
+        icon: FileBarChart,
+        show: (c) => c.can('ops.reports', 'view'),
+      },
       // O2 (Q8, Q19): the weights form and the daily report moved from the Sustainability group.
       { to: '/ops/weights/new', label: 'nav.susWeightsForm', icon: Scale, show: (c) => !!c.meta.ops?.desk },
       {

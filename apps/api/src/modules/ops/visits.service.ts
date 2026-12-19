@@ -45,6 +45,7 @@ import { WeightReceipt } from './weights/model';
 import { deliverReservedOnVisit } from './containers.service';
 import { followVisitBooking } from './vehicles.service';
 import { financeMayReadVisit } from './finance.service';
+import { recordFirstVisit, recordFirstVisitOutcome } from './onTime';
 
 /**
  * «خدمة الزيارات الميدانية» [OPS §2.4], the scrap steps on visits [§2.2], the operational calendar's items [§3];
@@ -368,6 +369,8 @@ export async function createVisit(req: AuthedRequest, sourceType: string, source
       { session },
     );
     await logVisit(req, { visitId: doc._id, type: 'created', to: start.toISOString(), note: scheduled ? `الطلب ${job.number}: مجدول` : undefined }, session);
+    // OR6 [DECISIONS §44 Q21]: the request's on-time facts, by its first visit, stored now and never rewritten.
+    await recordFirstVisit(job, { _id: doc._id, number, scheduledStart: start }, new Date(), session);
     await recordAudit(actorFrom(req), { action: 'create', resource: 'ops.visits', resourceId: String(doc._id), after: { number, type: input.type, sourceType: type, sourceId, scheduledStart: start, assigneeUserIds: input.assigneeUserIds, teamId: input.teamId } }, session);
     await publish({ type: 'ops.visit.scheduled', aggregateType: 'ops_visit', aggregateId: String(doc._id), actorUserId: String(req.auth.user._id), payload: { id: String(doc._id), number, sourceType: type, sourceId, scheduledStart: start.toISOString() } }, session);
     return doc;
@@ -645,6 +648,8 @@ export async function visitAction(req: AuthedRequest, id: string, input: OpsVisi
     if (to === 'cancelled') await followVisitBooking(v._id, 'cancelled', session);
     if (to === 'done') await publish({ type: 'ops.visit.completed', aggregateType: 'ops_visit', aggregateId: String(v._id), actorUserId: String(req.auth.user._id), payload: { id: String(v._id), number: v.number, sourceType: v.sourceType, sourceId: String(v.sourceId), type: v.type } }, session);
   });
+  // OR6 [DECISIONS §44 Q21]: «تمت في يومها» of the request's first visit, once.
+  await recordFirstVisitOutcome(v, to, now);
 
   // After the visit is recorded: the containers reserved for a «تسليم» visit are delivered (OPS §2.3 خامساً 6–7); the final
   // visit completes the source; a contract date is marked «تم» (Q13).

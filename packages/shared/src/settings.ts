@@ -36,7 +36,7 @@ import {
   DEFAULT_MKT_SHARED_CALENDAR_DEPARTMENTS,
 } from './schemas/marketing';
 import { CS_ACTIVITY_KINDS, DEFAULT_CS_SHARE_POLICY, csSharePolicySchema, type CsSharePolicy, DEFAULT_CS_PLATFORMS, DEFAULT_CS_TRANSFER_DEPARTMENTS, DEFAULT_CS_TRANSFER_TOPICS, DEFAULT_LEAD_ENTITY_TYPES, EMPTY_CS_TARGETS, csTransferTopicsSchema, csTargetsSchema, csWorkingHoursSchema, type CsTargets, type CsWorkingHours } from './schemas/cs';
-import { DEFAULT_OPS_CONTAINER_TYPES, opsCitiesSchema } from './schemas/ops';
+import { DEFAULT_OPS_CONTAINER_TYPES, DEFAULT_OPS_REPORT_AREAS, opsCitiesSchema, opsReportAreasSchema, opsReportPaperItemsSchema } from './schemas/ops';
 import {
   DEFAULT_FIN_EXPENSE_TYPES,
   DEFAULT_FIN_REQUEST_TYPES,
@@ -1091,6 +1091,26 @@ export const SETTING_DEFINITIONS = {
     group: 'ops',
     schema: z.boolean(),
     default: false,
+  }),
+  'ops.reportAreas': def({
+    key: 'ops.reportAreas',
+    labelAr: 'مناطق التقرير الشهري (مبيعات السكراب والورق)',
+    // [OPS §5; DECISIONS §44 Q27, Q48 reworded, O8]
+    descriptionAr:
+      'كل منطقة عمود في «مبيعات السكراب والورق»؛ تبدأ بالمناطق الثماني المكتوبة في القالب، وتُضاف إليها مناطق أو تُعاد تسميتها أو تُوقف ولا تُحذف. المدن تحت كل منطقة من قائمة المدن، والبيع في مدينة لا تتبع أي منطقة يظهر في «غير محددة» — مؤقت حتى اعتماد المالك',
+    group: 'ops',
+    schema: opsReportAreasSchema,
+    default: DEFAULT_OPS_REPORT_AREAS,
+    provisional: true,
+  }),
+  'ops.reportPaperItems': def({
+    key: 'ops.reportPaperItems',
+    labelAr: 'أصناف «الكرتون والورق» في التقرير الشهري',
+    // [OPS §5; DECISIONS §44 Q25]
+    descriptionAr: 'أصناف قائمة الأسعار التي يعدّها صف «الكرتون والورق»؛ فارغة حتى يحددها المالك، ولا يُقرأ شيء للصف حتى ذلك الحين',
+    group: 'ops',
+    schema: opsReportPaperItemsSchema,
+    default: [] as string[],
   }),
   // ---- Finance, phase 1 [FIN §3–§6, §12, §13; DECISIONS §29]. Every value the owner has not given is empty, and
   // nothing is flagged or late on an empty rule. These keys are edited from «إعدادات المالية», never from the admin page.

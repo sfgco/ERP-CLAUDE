@@ -46,6 +46,25 @@ const jobSchema = new Schema(
     rentalDays: Number,
     /** «المالية: إشعارها بالعمليات المنفذة» (§4): told once when Operations finished its part. */
     financeNotifiedAt: Date,
+    /**
+     * OR6 «الطلبات المنفذة في الوقت» [OPS §5; DECISIONS §44 Q21, Q22]: the request's on-time facts, stored when they happen
+     * and never rewritten — by its first visit only, on a request that had no visit before. Older requests have none
+     * and show «—»; nothing is back-filled.
+     */
+    onTime: {
+      firstVisitId: { type: oid },
+      firstVisitNumber: String,
+      /** When the first visit was set, the deadline of the scheduling rule then (none on an empty rule), and the verdict. */
+      scheduledAt: Date,
+      dueAt: Date,
+      scheduledWithinRule: Boolean,
+      /** The Riyadh day the first visit was set for. */
+      visitDay: String,
+      /** Set once, when the first visit is done, not done or cancelled. */
+      outcome: String,
+      outcomeAt: Date,
+      doneOnDay: Boolean,
+    },
   },
   { timestamps: true },
 );
@@ -269,3 +288,30 @@ const vehicleEventSchema = new Schema(
   { versionKey: false },
 );
 export const OpsVehicleEvent = model('OpsVehicleEvent', vehicleEventSchema);
+
+// ---- OR6: «التقرير الشهري» [OPS §5, §6; DECISIONS §44 N5 — Q28–Q30] ------------------------------------------------
+/**
+ * What the Operations manager types on «التقرير الشهري» — a section's «ملاحظات», the typed reference and files beside a
+ * row's «موقع الشاهد», and the three counts of «التطبيق» with their source — one cell per month, as append-only versions
+ * with author and time; never edited or deleted (golden rule 3). Every other figure of the report is computed live.
+ */
+const reportEntrySchema = new Schema(
+  {
+    report: { type: String, enum: ['monthly'], required: true },
+    period: { type: String, required: true },
+    kind: { type: String, enum: ['note', 'evidence', 'app_counts'], required: true },
+    /** The section (`onTime`, `sales`), the row (`scrap`, `paper`) or the block (`app`). */
+    key: { type: String, required: true },
+    text: { type: String, default: '' },
+    counts: { total: Number, onTime: Number, errors: Number },
+    source: String,
+    attachmentIds: { type: [oid], default: [] },
+    version: { type: Number, required: true },
+    byUserId: { type: oid, ref: 'User', required: true },
+    byName: String,
+    at: { type: Date, required: true },
+  },
+  { versionKey: false },
+);
+reportEntrySchema.index({ report: 1, period: 1, kind: 1, key: 1, version: 1 }, { unique: true });
+export const OpsReportEntry = model('OpsReportEntry', reportEntrySchema);
