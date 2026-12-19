@@ -1,45 +1,53 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { useMemo } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { OPS_VISIT_TYPES, OPS_VISIT_TYPE_AR } from '@eayni/shared';
-import { get, type Paged } from '@/lib/api';
-import { addDays, riyadhParts, riyadhToday, startOfRiyadhWeek } from '@/lib/dates';
+import { OPS_VISIT_STATES, OPS_VISIT_STATE_AR, OPS_VISIT_TYPES, OPS_VISIT_TYPE_AR } from '@eayni/shared';
+import { get } from '@/lib/api';
+import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { Badge, Button, Card, EmptyState, Input, PageHeader, QueryError, Select, Spinner } from '@/shared/ui';
 import { query, useOpsMeta } from './_data';
 import { TYPE_TONE, VISIT_TONE, type VisitCard } from './VisitsPages';
+import { CALENDAR_BOXES, RANGES, bounds, calendarView, stepDay } from './calendarPeriod';
 
-type Range = 'day' | 'week' | 'month';
-/** Riyadh calendar arithmetic through the shared helpers (no browser-zone dates — review C13). */
-const noonOf = (day: string) => new Date(`${day}T12:00:00+03:00`);
-const shift = (day: string, n: number) => riyadhToday(addDays(noonOf(day), n));
-function bounds(day: string, range: Range): [string, string] {
-  if (range === 'day') return [day, day];
-  if (range === 'week') {
-    // Sunday-first week in Riyadh (Friday–Saturday weekend).
-    const from = riyadhToday(startOfRiyadhWeek(0, noonOf(day)));
-    return [from, shift(from, 6)];
-  }
-  const { year, month } = riyadhParts(noonOf(day));
-  const from = `${year}-${String(month).padStart(2, '0')}-01`;
-  const nextMonth = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`;
-  return [from, shift(nextMonth, -1)];
+interface DayGroup {
+  key: string;
+  kind: 'employee' | 'team' | 'none';
+  nameAr: string;
+  items: VisitCard[];
+}
+/** `GET /ops/visits/calendar`: every visit of the period; the day by employee and team for the desk (OR3, OR8). */
+interface Period {
+  from: string;
+  to: string;
+  items: VisitCard[];
+  total: number;
+  groups?: DayGroup[];
 }
 
 /**
  * «تقويم تشغيلي موحد» [OPS §3, §8.7]: every visit, delivery and pickup by day, week or month; filters by department,
- * region and employee; a colour per type; late and done marked; reschedule from the visit (the desk).
+ * region, employee, team and type, and the list's — the state, «المفتوحة فقط», «المتأخرة فقط», «المسندة إليّ» — in one
+ * view (OR8, DECISIONS §44 Q37 (c)). Every visit of the period, one month at a press; the view and its filters are kept
+ * in the link. The scope is the server's: a field employee sees his visits and his teams'.
  */
 export function OpsCalendarPage() {
   const { t } = useTranslation();
   const { formatDate, formatDateTime } = usePrefs();
   const meta = useOpsMeta();
-  const [range, setRange] = useState<Range>('week');
-  const [day, setDay] = useState(riyadhToday());
-  const [f, setF] = useState({ department: '', region: '', assigneeUserId: '', teamId: '', type: '' });
+  const [sp, setSp] = useSearchParams();
+  const { range, day, filters: f } = calendarView(sp);
   const [from, to] = bounds(day, range);
-  const q = useQuery({ queryKey: ['ops', 'calendar', from, to, f], queryFn: () => get<Paged<VisitCard>>(`/ops/visits${query({ from, to, ...f, limit: 200 })}`), refetchInterval: 60_000 });
+  const set = (changes: Record<string, string>) => {
+    const n = new URLSearchParams(sp);
+    for (const [k, v] of Object.entries(changes)) {
+      if (v) n.set(k, v);
+      else n.delete(k);
+    }
+    setSp(n, { replace: true });
+  };
+  const q = useQuery({ queryKey: ['ops', 'calendar', from, to, f], queryFn: () => get<Period>(`/ops/visits/calendar${query({ from, to, ...f })}`), refetchInterval: 60_000 });
   const byDay = useMemo(() => {
     const m = new Map<string, VisitCard[]>();
     for (const v of q.data?.items ?? []) {
@@ -48,28 +56,49 @@ export function OpsCalendarPage() {
     }
     return [...m.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [q.data]);
-  const step = range === 'day' ? 1 : range === 'week' ? 7 : 31;
+  const groups = range === 'day' ? q.data?.groups : undefined;
+  const groupName = (g: DayGroup) => (g.kind === 'none' ? t('ops.field.unassigned') : g.kind === 'team' ? t('ops.field.teamGroup', { name: g.nameAr }) : g.nameAr);
+  const lines = (items: VisitCard[]) => (
+    <ul className="divide-y divide-slate-100">
+      {items.map((v) => (
+        <li key={v._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+          <div className="min-w-0">
+            <Link to={`/ops/visits/${v._id}`} className="text-sm font-medium text-brand-700 hover:underline">
+              {`${formatDateTime(v.scheduledStart)} — ${v.beneficiaryName}`}
+            </Link>
+            <div className="text-xs text-slate-500">{[v.departmentAr, v.region, v.city, v.teamName, ...v.assignees.map((a) => a.fullNameAr)].filter(Boolean).join(' — ')}</div>
+          </div>
+          <span className="flex flex-wrap gap-1">
+            <Badge tone={TYPE_TONE[v.type] ?? 'slate'}>{v.typeAr}</Badge>
+            <Badge tone={VISIT_TONE[v.state] ?? 'slate'}>{v.stateAr}</Badge>
+            {v.late && <Badge tone="red">{t('ops.visits.late')}</Badge>}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <>
       <PageHeader title={t('ops.calendar.title')} subtitle={t('ops.calendar.subtitle')} />
       <Card>
         <div className="flex flex-wrap items-center gap-2">
-          {(['day', 'week', 'month'] as const).map((r) => (
-            <Button key={r} variant={r === range ? 'primary' : 'secondary'} onClick={() => setRange(r)}>
+          {RANGES.map((r) => (
+            <Button key={r} variant={r === range ? 'primary' : 'secondary'} onClick={() => set({ range: r })} aria-pressed={r === range}>
               {t(`ops.calendar.${r}`)}
             </Button>
           ))}
-          <Button variant="secondary" onClick={() => setDay(shift(day, -step))}>
+          <Button variant="secondary" onClick={() => set({ day: stepDay(day, range, -1) })}>
             {t('ops.common.previous')}
           </Button>
-          <Input type="date" dir="ltr" className="max-w-44" value={day} onChange={(e) => setDay(e.target.value || riyadhToday())} aria-label={t('ops.field.day')} />
-          <Button variant="secondary" onClick={() => setDay(shift(day, step))}>
+          <Input type="date" dir="ltr" className="max-w-44" value={day} onChange={(e) => set({ day: e.target.value || riyadhToday() })} aria-label={t('ops.field.day')} />
+          <Button variant="secondary" onClick={() => set({ day: stepDay(day, range, 1) })}>
             {t('ops.common.next')}
           </Button>
           <span className="text-sm text-slate-600">{`${formatDate(from)} — ${formatDate(to)}`}</span>
+          {q.data && <span className="text-sm font-medium text-slate-700">{t('ops.calendar.count', { count: q.data.total })}</span>}
         </div>
-        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-          <Select value={f.department} onChange={(e) => setF({ ...f, department: e.target.value })} aria-label={t('ops.jobs.department')}>
+        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          <Select value={f.department} onChange={(e) => set({ department: e.target.value })} aria-label={t('ops.jobs.department')}>
             <option value="">{t('ops.calendar.allDepartments')}</option>
             {['sales', 'sustainability', 'cs'].map((d) => (
               <option key={d} value={d}>
@@ -77,7 +106,7 @@ export function OpsCalendarPage() {
               </option>
             ))}
           </Select>
-          <Select value={f.region} onChange={(e) => setF({ ...f, region: e.target.value })} aria-label={t('ops.jobs.region')}>
+          <Select value={f.region} onChange={(e) => set({ region: e.target.value })} aria-label={t('ops.jobs.region')}>
             <option value="">{t('ops.jobs.allRegions')}</option>
             {meta.data?.regions.map((r) => (
               <option key={r} value={r}>
@@ -86,7 +115,7 @@ export function OpsCalendarPage() {
             ))}
           </Select>
           {meta.data?.reader && (
-            <Select value={f.assigneeUserId} onChange={(e) => setF({ ...f, assigneeUserId: e.target.value })} aria-label={t('ops.jobs.assignee')}>
+            <Select value={f.assigneeUserId} onChange={(e) => set({ assigneeUserId: e.target.value })} aria-label={t('ops.jobs.assignee')}>
               <option value="">{t('ops.jobs.anyAssignee')}</option>
               {meta.data.people.map((p) => (
                 <option key={p.userId} value={p.userId}>
@@ -96,7 +125,7 @@ export function OpsCalendarPage() {
             </Select>
           )}
           {!!meta.data?.teams.length && (
-            <Select value={f.teamId} onChange={(e) => setF({ ...f, teamId: e.target.value })} aria-label={t('ops.job.team')}>
+            <Select value={f.teamId} onChange={(e) => set({ teamId: e.target.value })} aria-label={t('ops.job.team')}>
               <option value="">{t('ops.calendar.allTeams')}</option>
               {meta.data.teams.map((tm) => (
                 <option key={tm._id} value={tm._id}>
@@ -105,7 +134,7 @@ export function OpsCalendarPage() {
               ))}
             </Select>
           )}
-          <Select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} aria-label={t('ops.visits.type')}>
+          <Select value={f.type} onChange={(e) => set({ type: e.target.value })} aria-label={t('ops.visits.type')}>
             <option value="">{t('ops.visits.allTypes')}</option>
             {OPS_VISIT_TYPES.map((x) => (
               <option key={x} value={x}>
@@ -113,6 +142,22 @@ export function OpsCalendarPage() {
               </option>
             ))}
           </Select>
+          <Select value={f.state} onChange={(e) => set({ state: e.target.value })} aria-label={t('ops.visits.state')}>
+            <option value="">{t('ops.visits.allStates')}</option>
+            {OPS_VISIT_STATES.map((s) => (
+              <option key={s} value={s}>
+                {OPS_VISIT_STATE_AR[s]}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-2 text-sm">
+          {CALENDAR_BOXES.map((k) => (
+            <label key={k} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3">
+              <input type="checkbox" checked={f[k] === 'true'} onChange={(e) => set({ [k]: e.target.checked ? 'true' : '' })} />
+              {t(`ops.visits.only.${k}`)}
+            </label>
+          ))}
         </div>
         <div className="mt-2 flex flex-wrap gap-2 text-xs">
           {OPS_VISIT_TYPES.map((x) => (
@@ -127,29 +172,21 @@ export function OpsCalendarPage() {
           <QueryError error={q.error} onRetry={() => q.refetch()} />
         ) : !q.data ? (
           <Spinner />
-        ) : !byDay.length ? (
+        ) : !q.data.items.length ? (
           <EmptyState title={t('ops.calendar.empty')} />
+        ) : groups ? (
+          <div className="space-y-3">
+            {groups.map((g) => (
+              <Card key={g.key} title={`${groupName(g)} — ${t('ops.field.count', { count: g.items.length })}`}>
+                {lines(g.items)}
+              </Card>
+            ))}
+          </div>
         ) : (
           <div className="space-y-3">
             {byDay.map(([d, items]) => (
               <Card key={d} title={formatDate(d, { weekday: 'long', day: 'numeric', month: 'long' })}>
-                <ul className="divide-y divide-slate-100">
-                  {items.map((v) => (
-                    <li key={v._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                      <div className="min-w-0">
-                        <Link to={`/ops/visits/${v._id}`} className="text-sm font-medium text-brand-700 hover:underline">
-                          {`${formatDateTime(v.scheduledStart)} — ${v.beneficiaryName}`}
-                        </Link>
-                        <div className="text-xs text-slate-500">{[v.departmentAr, v.region, v.city, v.teamName, ...v.assignees.map((a) => a.fullNameAr)].filter(Boolean).join(' — ')}</div>
-                      </div>
-                      <span className="flex flex-wrap gap-1">
-                        <Badge tone={TYPE_TONE[v.type] ?? 'slate'}>{v.typeAr}</Badge>
-                        <Badge tone={VISIT_TONE[v.state] ?? 'slate'}>{v.stateAr}</Badge>
-                        {v.late && <Badge tone="red">{t('ops.visits.late')}</Badge>}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                {lines(items)}
               </Card>
             ))}
           </div>

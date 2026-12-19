@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import type { KpiFreshness } from '@eayni/shared';
 import { get, patch, post, put } from '@/lib/api';
+import { DashboardFreshness } from '@/shared/ui/KpiDelta';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Table, Td, Textarea } from '@/shared/ui';
@@ -11,7 +13,7 @@ import { currentPeriod, figure, query, sourceTone, useMarketingMeta, type KpiCar
 import { KpiGrid } from './KpiCards';
 import { TargetDialog } from './ProjectAnalysisTab';
 
-interface KpiResponse {
+interface KpiResponse extends KpiFreshness {
   period: string;
   kpis: KpiCard[];
   contentByPlatform: { platform: string; posts: number; photos: number; videos: number; reels: number; sources: ('manual' | 'imported' | 'computed')[] }[];
@@ -32,7 +34,7 @@ export function MarketingKpiPage() {
   const [params, setParams] = useSearchParams();
   const period = params.get('period') || currentPeriod();
   const meta = useMarketingMeta();
-  const q = useQuery({ queryKey: ['mkt', 'kpi', period], queryFn: () => get<KpiResponse>(`/marketing/kpi${query({ period })}`) });
+  const q = useQuery({ queryKey: ['mkt', 'kpi', period], queryFn: () => get<KpiResponse>(`/marketing/kpi${query({ period })}`, { cache: 'no-store' }) });
   const targets = useQuery({ queryKey: ['mkt', 'targets', period], queryFn: () => get<{ items: TargetRow[]; history?: TargetRow[]; canEdit: boolean }>(`/marketing/targets${query({ period, history: true })}`) });
   const metrics = useQuery({ queryKey: ['mkt', 'metrics'], queryFn: () => get<{ items: MetricRow[]; canEdit: boolean }>('/marketing/metrics') });
   const [target, setTarget] = useState<KpiCard | null>(null);
@@ -52,7 +54,7 @@ export function MarketingKpiPage() {
   const toggle = useMutation({ mutationFn: (m: MetricRow) => patch(`/marketing/metrics/${m.code}`, { active: !m.active }), ...done });
   return (
     <>
-      <PageHeader title={t('mkt.kpi.title')} subtitle={t('mkt.kpi.subtitle')} />
+      <PageHeader title={t('mkt.kpi.title')} subtitle={t('mkt.kpi.subtitle')} actions={<DashboardFreshness computedAt={q.data?.computedAt} fetching={q.isFetching} onRefresh={() => void q.refetch()} />} />
       <div className="mb-4 max-w-xs">
         <label className="space-y-1 text-sm text-slate-600">
           <span>{t('mkt.common.period')}</span>
@@ -75,7 +77,7 @@ export function MarketingKpiPage() {
         <Spinner />
       ) : (
         <div className="space-y-5">
-          <KpiGrid cards={q.data.kpis} />
+          <KpiGrid cards={q.data.kpis} window={q.data.comparison} />
           {q.data.canSetTargets && (
             <Card title={t('mkt.kpi.setDepartmentTargets')}>
               <div className="flex flex-wrap gap-2">

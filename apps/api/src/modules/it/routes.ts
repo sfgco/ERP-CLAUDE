@@ -58,6 +58,7 @@ import * as infra from './infra.service';
 import * as projects from './projects.service';
 import * as security from './security.service';
 import * as dash from './dashboard.service';
+import { noStore } from '../../core/http/cache';
 
 /**
  * IT API [IT §7], mounted at `/api/v1/it` (beside HR's `/it/offboarding`, kept as it is). Who may call a route is
@@ -180,8 +181,8 @@ const secReader = gate((req) => security.requireSecurityReader(req));
 const secWriter = gate((req) => security.requireSecurityWriter(req));
 const accountFacts = gate((req) => security.requireAccountFacts(req));
 const reviewer = gate((req) => security.requireReviewer(req));
-r.get('/dashboard', ...authed, json((req) => dash.dashboard(req)));
-r.get('/kpi', ...authed, validate(itKpiQuerySchema, 'query'), json((req) => dash.kpiCards(req, (req.query as { period?: string }).period)));
+r.get('/dashboard', ...authed, noStore, json((req) => dash.dashboard(req)));
+r.get('/kpi', ...authed, noStore, validate(itKpiQuerySchema, 'query'), json((req) => dash.kpiCards(req, (req.query as { period?: string }).period)));
 r.get('/targets', ...authed, json((req) => dash.listTargets(req)));
 r.post('/targets', ...authed, gate((req) => dash.assertTargetSetter(req)), validate(setItTargetSchema), json((req) => dash.setTarget(req, req.body), 201));
 r.get('/security/meta', ...authed, secReader, json((req) => security.securityMeta(req)));

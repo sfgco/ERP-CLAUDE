@@ -80,8 +80,8 @@ export function SecurityPage() {
       <PageHeader title={t('nav.portal.tabs.security')} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title={t('auth.mfaTitle')}>
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               <Badge tone={user?.mfaEnabled ? 'green' : 'amber'}>
                 {user?.mfaEnabled ? t('auth.mfaEnabled') : t('auth.mfaDisabled')}
               </Badge>
@@ -196,7 +196,7 @@ export function SecurityPage() {
           {mfaDialog === 'enable' && enroll && (
             <div className="flex flex-col items-center gap-2">
               <img src={enroll.qrDataUrl} alt="QR" className="size-44 rounded-lg border" />
-              <code dir="ltr" className="rounded bg-slate-100 px-2 py-1 text-sm">
+              <code dir="ltr" className="break-all rounded bg-slate-100 px-2 py-1 text-sm">
                 {enroll.manualKey}
               </code>
             </div>

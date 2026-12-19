@@ -10,8 +10,12 @@ import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { jobPath, query, useOpsMeta, type Tone } from './_data';
 import { LogList, Row } from './_ui';
+import { groupByHomeRegion } from './vehicleGroups';
 
-/** «صفحة إدارة السيارات وتوفرها ومواقعها» [OPS §2.3 ثالثاً, §8.5], availability [§2.3 رابعاً], deliveries [§2.3 خامساً, §8.3]. */
+/**
+ * «صفحة إدارة السيارات وتوفرها ومواقعها» [OPS §2.3 ثالثاً, §8.5], availability [§2.3 رابعاً], deliveries [§2.3 خامساً, §8.3].
+ * OR8 [DECISIONS §44 Q42 (b)]: the vehicles list grouped by home region; «التوفر حسب المنطقة» stays its own page.
+ */
 export const VEHICLE_TONE: Record<string, Tone> = { available: 'green', on_mission: 'blue', maintenance: 'amber', unavailable: 'slate' };
 
 export interface VehicleCard {
@@ -85,25 +89,32 @@ export function VehiclesPage() {
       ) : !q.data.items.length ? (
         <EmptyState title={t('ops.vehicles.empty')} />
       ) : (
-        <Table head={[t('ops.vehicles.plate'), t('ops.vehicles.type'), t('ops.vehicles.capacity'), t('ops.vehicles.home'), t('ops.vehicles.areas'), t('ops.vehicles.driver'), t('ops.vehicles.status')]}>
-          {q.data.items.map((v) => (
-            <tr key={v._id}>
-              <Td>
-                <Link to={`/ops/vehicles/${v._id}`} className="text-brand-700 hover:underline">
-                  {v.plate}
-                </Link>
-              </Td>
-              <Td>{v.typeLabel}</Td>
-              <Td>{v.capacity ? `${v.capacity.value} ${v.capacity.unit}` : '—'}</Td>
-              <Td>{[v.homeRegion, v.homeCity].filter(Boolean).join(' — ')}</Td>
-              <Td>{v.serviceAreas.map((a) => [a.region, a.city].filter(Boolean).join(' — ')).join(t('ops.common.sep'))}</Td>
-              <Td>{v.driverName || '—'}</Td>
-              <Td>
-                <Badge tone={VEHICLE_TONE[v.status] ?? 'slate'}>{v.statusAr}</Badge>
-              </Td>
-            </tr>
+        // OR8 [DECISIONS §44 Q42 (b)]: under a heading for each home region, with its count; the type on every row.
+        <div className="space-y-4">
+          {groupByHomeRegion(q.data.items, meta.data?.regions).map((g) => (
+            <Card key={g.region || '-'} title={`${g.region || t('ops.vehicles.noRegion')} — ${t('ops.vehicles.groupCount', { count: g.items.length })}`}>
+              <Table head={[t('ops.vehicles.plate'), t('ops.vehicles.type'), t('ops.vehicles.capacity'), t('ops.vehicles.home'), t('ops.vehicles.areas'), t('ops.vehicles.driver'), t('ops.vehicles.status')]}>
+                {g.items.map((v) => (
+                  <tr key={v._id}>
+                    <Td>
+                      <Link to={`/ops/vehicles/${v._id}`} className="text-brand-700 hover:underline">
+                        {v.plate}
+                      </Link>
+                    </Td>
+                    <Td>{v.typeLabel}</Td>
+                    <Td>{v.capacity ? `${v.capacity.value} ${v.capacity.unit}` : '—'}</Td>
+                    <Td>{[v.homeRegion, v.homeCity].filter(Boolean).join(' — ') || '—'}</Td>
+                    <Td>{v.serviceAreas.map((a) => [a.region, a.city].filter(Boolean).join(' — ')).join(t('ops.common.sep')) || '—'}</Td>
+                    <Td>{v.driverName || '—'}</Td>
+                    <Td>
+                      <Badge tone={VEHICLE_TONE[v.status] ?? 'slate'}>{v.statusAr}</Badge>
+                    </Td>
+                  </tr>
+                ))}
+              </Table>
+            </Card>
           ))}
-        </Table>
+        </div>
       )}
       {adding && q.data && <AddVehicle types={q.data.types} onClose={() => setAdding(false)} />}
     </>
@@ -442,8 +453,12 @@ export function AvailabilityPage() {
             </ul>
             <h3 className="mt-3 text-sm font-semibold">{t('ops.availability.vehiclesOther')}</h3>
             <ul className="text-sm">
+              {/* OR8 (Q42 (b)): the type of every vehicle the search returns, in the other regions too. */}
               {q.data.vehicles.otherRegions.map((v) => (
-                <li key={v._id}>{`${v.plate} — ${v.homeRegion}${v.km != null ? ` — ${t('ops.availability.km', { n: v.km })}` : ''}`}</li>
+                <li key={v._id}>
+                  <Link className="text-brand-700 hover:underline" to={`/ops/vehicles/${v._id}`}>{[v.plate, v.typeLabel, v.homeRegion || t('ops.vehicles.noRegion')].join(' — ')}</Link>
+                  {v.km != null && ` — ${t('ops.availability.km', { n: v.km })}`}
+                </li>
               ))}
             </ul>
           </Card>

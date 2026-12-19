@@ -1,12 +1,14 @@
 import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import type { KpiFreshness } from '@eayni/shared';
 import { get } from '@/lib/api';
+import { DashboardFreshness } from '@/shared/ui/KpiDelta';
 import { Badge, Card, EmptyState, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
 import { currentPeriod, figure, pct, projectTone, query, statusTone, type KpiCard } from './_data';
 import { KpiGrid } from './KpiCards';
 
-interface Dashboard {
+interface Dashboard extends KpiFreshness {
   period: string;
   cards: KpiCard[];
   projects: { _id: string; number: string; nameAr: string; state: string; posts: KpiCard; link: string }[];
@@ -31,7 +33,7 @@ export function MarketingDashboardPage() {
   };
   const q = useQuery({
     queryKey: ['mkt', 'dashboard', period, projectId],
-    queryFn: () => get<Dashboard>(`/marketing/dashboard${query({ period, projectId })}`),
+    queryFn: () => get<Dashboard>(`/marketing/dashboard${query({ period, projectId })}`, { cache: 'no-store' }),
   });
   const all = useQuery({
     queryKey: ['mkt', 'dashboard', 'projects'],
@@ -41,7 +43,11 @@ export function MarketingDashboardPage() {
   const projects = (projectId ? all.data : q.data)?.filters.projects ?? [];
   return (
     <>
-      <PageHeader title={t('mkt.dashboard.title')} subtitle={t('mkt.dashboard.subtitle')} />
+      <PageHeader
+        title={t('mkt.dashboard.title')}
+        subtitle={t('mkt.dashboard.subtitle')}
+        actions={<DashboardFreshness computedAt={q.data?.computedAt} fetching={q.isFetching} onRefresh={() => void q.refetch()} />}
+      />
       <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
         <label className="space-y-1 text-sm text-slate-600">
           <span>{t('mkt.common.period')}</span>
@@ -66,7 +72,7 @@ export function MarketingDashboardPage() {
       ) : (
         <div className="space-y-5">
           {!q.data.scopeWide && <p className="text-xs text-slate-500">{t('mkt.dashboard.ownScope')}</p>}
-          <KpiGrid cards={q.data.cards} />
+          <KpiGrid cards={q.data.cards} window={q.data.comparison} />
           <Card title={t('mkt.dashboard.byProject')}>
             {!q.data.projects.length ? (
               <EmptyState title={t('mkt.projects.empty')} />

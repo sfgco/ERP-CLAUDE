@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { PRC_DASHBOARD_LINES, PRC_KPIS, PRC_REPORTS, PRC_SOURCE_AR, type PrcDashboardKey, type PrcSourceType } from '@eayni/shared';
+import { PRC_DASHBOARD_LINES, PRC_KPIS, PRC_REPORTS, PRC_SOURCE_AR, type KpiComparison, type KpiComparisonWindow, type KpiFreshness, type PrcDashboardKey, type PrcSourceType } from '@eayni/shared';
 import { api, get, post } from '@/lib/api';
 import { riyadhToday } from '@/lib/dates';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { query, sar, usePrcMeta } from './_data';
 import { Sar } from './_ui';
 import { useExportResources } from '@/lib/exportResources';
@@ -22,12 +23,17 @@ interface Card1 {
   link: string;
   count?: number;
   amountHalalas?: number;
+  /** «لقطة حالية»: the dashboard has no period, every line counts now (DECISIONS §45 Q2 (a)). */
+  snapshot?: boolean;
 }
-interface Dashboard {
+interface Dashboard extends KpiFreshness {
   scope: 'procurement' | 'department';
   cards: Record<PrcDashboardKey, Card1>;
 }
 interface KpiRow {
+  /** Against the same days of the month before (Q1), or «لقطة حالية» for «عدد الطلبات المتأخرة» (Q2). */
+  compare?: KpiComparison | null;
+  snapshot?: boolean;
   code: string;
   nameAr: string;
   unit: 'days' | 'percent' | 'count';
@@ -59,6 +65,7 @@ export function DashboardCards({ d }: { d: Dashboard }) {
               <Link key={k} to={d.cards[k].link} className="hover:underline">
                 <div className="text-2xl font-bold tabular">{show(k)}</div>
                 {l.keys.length > 1 && <div className="text-xs text-slate-600">{t(`prc.dashboard.cards.${k}`)}</div>}
+                <KpiDelta value={d.cards[k].value} snapshot={d.cards[k].snapshot} />
               </Link>
             ))}
           </div>
@@ -74,7 +81,7 @@ export function DashboardCards({ d }: { d: Dashboard }) {
 /** A department manager's own figures, above his purchase-request list. */
 export function DepartmentFigures() {
   const { t } = useTranslation();
-  const q = useQuery({ queryKey: ['procurement', 'dashboard'], queryFn: () => get<Dashboard>('/procurement/dashboard') });
+  const q = useQuery({ queryKey: ['procurement', 'dashboard'], queryFn: () => get<Dashboard>('/procurement/dashboard', { cache: 'no-store' }) });
   if (!q.data || q.data.scope !== 'department') return null;
   return (
     <Card title={t('prc.dashboard.departmentTitle')}>
@@ -83,7 +90,7 @@ export function DepartmentFigures() {
   );
 }
 
-function KpiTable({ rows }: { rows: KpiRow[] }) {
+function KpiTable({ rows, window }: { rows: KpiRow[]; window?: KpiComparisonWindow | null }) {
   const { t } = useTranslation();
   const val = (v: number | null, unit: KpiRow['unit']) => (v === null ? '—' : unit === 'percent' ? t('prc.kpi.percent', { n: fmt(v) }) : unit === 'days' ? t('prc.kpi.days', { n: fmt(v) }) : fmt(v));
   return (
@@ -101,7 +108,10 @@ function KpiTable({ rows }: { rows: KpiRow[] }) {
             {k.note && <div className="text-xs text-slate-500">{k.note}</div>}
             {k.parts && <div className="text-xs text-slate-500">{k.parts.map((p) => `${p.labelAr}: ${fmt(p.actual)}`).join(' · ')}</div>}
           </Td>
-          <Td className="tabular">{val(k.actual, k.unit)}</Td>
+          <Td className="tabular">
+            {val(k.actual, k.unit)}
+            <KpiDelta compare={k.compare} value={k.actual} snapshot={k.snapshot} window={window} />
+          </Td>
           <Td className="tabular">{fmt(k.basis)}</Td>
           <Td className="tabular">{val(k.target, k.unit)}</Td>
           <Td>
@@ -120,9 +130,9 @@ export function PrcDashboardPage() {
   const qc = useQueryClient();
   const meta = usePrcMeta();
   const [period, setPeriod] = useState(monthOf());
-  const dash = useQuery({ queryKey: ['procurement', 'dashboard'], queryFn: () => get<Dashboard>('/procurement/dashboard'), refetchInterval: 120_000 });
+  const dash = useQuery({ queryKey: ['procurement', 'dashboard'], queryFn: () => get<Dashboard>('/procurement/dashboard', { cache: 'no-store' }), refetchInterval: 120_000 });
   const reader = !!meta.data?.reader;
-  const kpi = useQuery({ queryKey: ['procurement', 'kpi', period], queryFn: () => get<{ items: KpiRow[] }>(`/procurement/kpi${query({ period })}`), enabled: reader });
+  const kpi = useQuery({ queryKey: ['procurement', 'kpi', period], queryFn: () => get<{ items: KpiRow[] } & KpiFreshness>(`/procurement/kpi${query({ period })}`, { cache: 'no-store' }), enabled: reader });
   const targets = useQuery({ queryKey: ['procurement', 'targets'], queryFn: () => get<{ items: { _id: string; kpiCode: string; period: string; value: number; version: number; previousValue: number | null; reason: string; byName: string; at: string }[] }>('/procurement/targets'), enabled: reader });
   const [f, setF] = useState({ kpiCode: PRC_KPIS[0].code as string, value: '', reason: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -141,12 +151,25 @@ export function PrcDashboardPage() {
   if (meta.isError) return <QueryError error={meta.error} onRetry={() => meta.refetch()} />;
   return (
     <>
-      <PageHeader title={t('prc.dashboard.title')} subtitle={t('prc.dashboard.subtitle')} />
+      <PageHeader
+        title={t('prc.dashboard.title')}
+        subtitle={t('prc.dashboard.subtitle')}
+        actions={
+          <DashboardFreshness
+            computedAt={dash.data?.computedAt}
+            fetching={dash.isFetching || kpi.isFetching}
+            onRefresh={() => {
+              void dash.refetch();
+              if (reader) void kpi.refetch();
+            }}
+          />
+        }
+      />
       <div className="space-y-4">
         {dash.isError ? <QueryError error={dash.error} onRetry={() => dash.refetch()} /> : dash.data ? <DashboardCards d={dash.data} /> : <Spinner />}
         {reader && (
           <Card title={t('prc.kpi.title')} actions={<Input type="month" dir="ltr" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} aria-label={t('prc.kpi.period')} />}>
-            {kpi.isError ? <QueryError error={kpi.error} onRetry={() => kpi.refetch()} /> : kpi.data ? <KpiTable rows={kpi.data.items} /> : <Spinner />}
+            {kpi.isError ? <QueryError error={kpi.error} onRetry={() => kpi.refetch()} /> : kpi.data ? <KpiTable rows={kpi.data.items} window={kpi.data.comparison} /> : <Spinner />}
             <p className="mt-2 text-xs text-slate-500">{t('prc.kpi.hint')}</p>
           </Card>
         )}

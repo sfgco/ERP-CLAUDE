@@ -1,3 +1,4 @@
+import { csPeriodSchema } from '@eayni/shared';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { Task } from '../../core/tasks/model';
 import { executiveFinanceSummary } from '../finance/reads';
@@ -5,7 +6,7 @@ import { attendanceSummaryByDepartment, attendanceSummaryByEmployee, hrRequestCo
 import { ticketCountsByDepartment } from '../tickets/reads';
 import { operationsSummary } from '../ops/reads';
 import { conversationCounts, customerServiceActive } from '../cs/reads';
-import { kpiActuals as csKpiActuals } from '../cs/kpi.service';
+import { kpiActualsBetween as csKpiActualsBetween } from '../cs/kpi.service';
 import { purchaseRequestCounts } from '../procurement/reads';
 import { itProjectCounts, lateItProjects } from '../it/reads';
 import { lateMarketingProjects, marketingProjectCounts } from '../marketing/reads';
@@ -66,8 +67,11 @@ export async function operationalFacts(fromDay: string, toDay: string, period: s
     itProjectCounts(today),
     marketingProjectCounts(today),
   ]);
-  // CS computes its KPIs per month (CS §6.10): a quarter or a year shows no response time.
-  const kpis = csHere && /^\d{4}-\d{2}$/.test(period) ? await csKpiActuals(period) : null;
+  // CS computes its KPIs per month (CS §6.10): a quarter or a year shows no response time. The month goes through CS's
+  // shared strict month schema — month 13 and 00 are not months (DECISIONS §38.1; INSIGHTS_PLAN §5 C11). The KPIs are
+  // read over the days asked: the whole month for the card, the same days of the month before for its comparison
+  // (DECISIONS §45 Q1) — for a whole month the same figure as CS's monthly one.
+  const kpis = csHere && csPeriodSchema.safeParse(period).success ? await csKpiActualsBetween({ from: fromDay, to: toDay }) : null;
   return {
     ops,
     cs: { received: cs?.received ?? null, open: cs?.open ?? null, responseTime: kpis?.['cs.response_time']?.actual ?? null, withinTarget: kpis?.['cs.within_target']?.actual ?? null },

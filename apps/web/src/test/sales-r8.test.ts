@@ -126,12 +126,13 @@ describe('R8 — the Sales manager’s menu (S8, check 1)', () => {
       expect(m.has(gone), gone).toBe(false);
   });
 
-  it('keeps «المستهدفات», «الطلبات المالية» (where the delegates are named) and the employee files; the routes stay', () => {
+  it('keeps «المستهدفات» and «الطلبات المالية» (where the delegates are named); the routes stay', () => {
     const m = menu(sultan);
     expect(m.get('sales /sales/targets')).toBe('nav.salesTargets');
     expect(m.get('sales /sales/kpi')).toBe('nav.salesKpi');
     expect(m.get('finance /financial-requests')).toBe('nav.finRequests');
-    expect(m.get('hr /hr/employees')).toBe('nav.employees');
+    // His people's files are in «لوحة تحكم الفريق» outside HR (§43 Q18–Q20, S9): the entry leaves his menu, the route stays.
+    expect(m.has('hr /hr/employees')).toBe(false);
     const router = readFileSync(join(__dirname, '..', 'router.tsx'), 'utf8');
     for (const route of [
       '/financial-requests/delegates',
@@ -203,7 +204,7 @@ describe('R8 — the other departments (every department where the ruling says s
       expect(m.has(gone), gone).toBe(false);
   });
 
-  it('Governance keeps «الملاحظات الرقابية»; the executive reaches it from «لوحة متابعة الأداء»', () => {
+  it('Governance and the executive keep «الملاحظات الرقابية» (§43 S9 shipped Q25 so)', () => {
     const ziad = person({
       grants: {},
       roles: ['employee', 'gov_staff'],
@@ -220,7 +221,7 @@ describe('R8 — the other departments (every department where the ruling says s
       meta: { governance: gov({ executive: true, reader: true, targetsReader: true }) },
     });
     const m = menu(ceo);
-    expect(m.has('governance /governance/notes')).toBe(false);
+    expect(m.get('governance /governance/notes')).toBe('nav.govNotes');
     expect(m.get('governance /governance')).toBe('nav.govHome');
     // Q27 and Q43: no org chart in his menu; «المستهدفات» stays (his scope is all).
     expect(m.has('hr /hr/org-chart')).toBe(false);

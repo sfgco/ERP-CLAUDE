@@ -1,13 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
-import type { DiscussionState } from '@eayni/shared';
+import type { DiscussionKind, DiscussionState } from '@eayni/shared';
 import { get, type Paged } from '@/lib/api';
 
-/** Department discussions [SAL §10.3]. */
+/**
+ * Department discussions [SAL §10.3]. `kind: 'general'` is a «موضوع عام» with no record [DECISIONS §40 Q25]; the API
+ * returns the kind on every row (an old row reads as `record`).
+ */
 export interface DiscussionRow {
   _id: string;
   number: string;
-  recordType: string;
-  recordId: string;
+  kind: DiscussionKind;
+  recordType?: string;
+  recordId?: string;
   recordLabel?: string;
   title: string;
   details: string;

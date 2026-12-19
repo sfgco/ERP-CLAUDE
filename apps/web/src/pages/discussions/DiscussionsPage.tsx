@@ -3,8 +3,9 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { MessagesSquare, Paperclip } from 'lucide-react';
-import { DISCUSSION_STATES, DISCUSSION_STATE_AR, type DiscussionState } from '@eayni/shared';
+import { DISCUSSION_KINDS, DISCUSSION_STATES, DISCUSSION_STATE_AR, type DiscussionState } from '@eayni/shared';
 import { get, post } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { errorMessage } from '@/lib/errors';
 import { recordLink } from '@/lib/links';
 import { useDepartments } from '@/lib/lookups';
@@ -29,24 +30,45 @@ import {
 import { useToast } from '@/shared/ui/Toast';
 import { discussionTone, useDiscussion, useDiscussions, type DiscussionRow } from './_data';
 
-/** النقاشات بين الأقسام [SAL §10.3]: my threads and my department's inbox. */
+/**
+ * «النقاشات (مساحة التعاون)» [SAL §10.3]: my threads and my department's inbox, and «موضوع عام جديد» — a thread addressed
+ * to a department with no record [DECISIONS §40 Q25]. The API decides who sees each thread.
+ */
 export function DiscussionsPage() {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
+  const { can } = useAuth();
   const [params, setParams] = useSearchParams();
+  const [newGeneral, setNewGeneral] = useState(false);
   const view = params.get('view') === 'department' ? 'department' : 'mine';
   const state = params.get('state') ?? '';
   const open = params.get('open') !== 'false';
+  const kindParam = params.get('kind') ?? '';
+  const kind = (DISCUSSION_KINDS as readonly string[]).includes(kindParam) ? kindParam : '';
   const set = (k: string, v: string) => {
     const next = new URLSearchParams(params);
     if (v) next.set(k, v);
     else next.delete(k);
     setParams(next, { replace: true });
   };
-  const list = useDiscussions({ view, state: state || undefined, open: !state && open, limit: 100 });
+  const list = useDiscussions({
+    view,
+    state: state || undefined,
+    open: !state && open,
+    kind: kind || undefined,
+    limit: 100,
+  });
   return (
     <>
-      <PageHeader title={t('discussions.title')} subtitle={t('discussions.subtitle')} />
+      <PageHeader
+        title={t('discussions.title')}
+        subtitle={t('discussions.subtitle')}
+        actions={
+          can('discussions', 'create') ? (
+            <Button onClick={() => setNewGeneral(true)}>{t('discussions.newGeneral')}</Button>
+          ) : undefined
+        }
+      />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1" role="tablist">
           {(['mine', 'department'] as const).map((v) => (
@@ -66,7 +88,7 @@ export function DiscussionsPage() {
           ))}
         </div>
         <Select
-          className="w-48"
+          className="w-full sm:w-48"
           value={state}
           onChange={(e) => set('state', e.target.value)}
           aria-label={t('common.status')}
@@ -75,6 +97,19 @@ export function DiscussionsPage() {
           {DISCUSSION_STATES.map((s) => (
             <option key={s} value={s}>
               {DISCUSSION_STATE_AR[s]}
+            </option>
+          ))}
+        </Select>
+        <Select
+          className="w-full sm:w-48"
+          value={kind}
+          onChange={(e) => set('kind', e.target.value)}
+          aria-label={t('discussions.kindFilter')}
+        >
+          <option value="">{t('discussions.allKinds')}</option>
+          {DISCUSSION_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {t(`discussions.kinds.${k}`)}
             </option>
           ))}
         </Select>
@@ -100,6 +135,7 @@ export function DiscussionsPage() {
           <DiscussionList items={list.data.items} formatDate={formatDate} />
         )}
       </Card>
+      {newGeneral && <OpenDiscussionDialog onClose={() => setNewGeneral(false)} />}
     </>
   );
 }
@@ -118,9 +154,14 @@ export function DiscussionList({
         <li key={d._id} className="py-3">
           <Link to={`/discussions/${d._id}`} className="block rounded-lg px-1 hover:bg-slate-50">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-medium text-slate-900">
+              <span className="min-w-0 break-words font-medium text-slate-900">
                 <span className="me-2 text-xs text-slate-500 tabular">{d.number}</span>
                 {d.title}
+                {d.kind === 'general' && (
+                  <span className="ms-2">
+                    <Badge tone="brand">{t('discussions.kinds.general')}</Badge>
+                  </span>
+                )}
               </span>
               <Badge tone={discussionTone[d.state]}>{DISCUSSION_STATE_AR[d.state]}</Badge>
             </div>
@@ -171,7 +212,8 @@ export function DiscussionPage() {
     onError: (e) => toast(errorMessage(e), 'error'),
   });
   const d = q.data;
-  const href = d ? recordLink(d.recordType, d.recordId) : undefined;
+  const general = d?.kind === 'general';
+  const href = d && !general ? recordLink(d.recordType, d.recordId) : undefined;
   return (
     <>
       <PageHeader
@@ -304,8 +346,13 @@ export function DiscussionPage() {
               <dl className="space-y-2 text-sm">
                 <div>
                   <dt className="text-xs text-slate-500">{t('discussions.record')}</dt>
-                  <dd>
-                    {href ? (
+                  <dd className="break-words">
+                    {general ? (
+                      <>
+                        <Badge tone="brand">{t('discussions.kinds.general')}</Badge>
+                        <p className="mt-1 text-xs text-slate-500">{t('discussions.generalCircle')}</p>
+                      </>
+                    ) : href ? (
                       <Link to={href} className="text-brand-700 hover:underline">
                         {d.recordLabel ?? d.recordId}
                       </Link>
@@ -536,17 +583,22 @@ export function DiscussionPanel({
   );
 }
 
+/**
+ * «فتح نقاش مع قسم» on a record, or «موضوع عام جديد» without one (no `recordType` / `recordId` — DECISIONS §40 Q25):
+ * the same fields, the same notice to the target department.
+ */
 function OpenDiscussionDialog({
   recordType,
   recordId,
   defaultDepartmentCode,
   onClose,
 }: {
-  recordType: string;
-  recordId: string;
+  recordType?: string;
+  recordId?: string;
   defaultDepartmentCode?: string;
   onClose: () => void;
 }) {
+  const general = !recordType || !recordId;
   const { t } = useTranslation();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -561,8 +613,7 @@ function OpenDiscussionDialog({
   const go = useMutation({
     mutationFn: () =>
       post<{ _id: string }>('/discussions', {
-        recordType,
-        recordId,
+        ...(general ? { kind: 'general' } : { recordType, recordId }),
         ...f,
         participantUserIds: people.map((p) => p.userId),
         attachmentIds: files.map((x) => x.attachmentId),
@@ -575,9 +626,10 @@ function OpenDiscussionDialog({
     onError: (e) => setError(errorMessage(e)),
   });
   return (
-    <Dialog open onClose={onClose} title={t('discussions.open')}>
+    <Dialog open onClose={onClose} title={general ? t('discussions.newGeneral') : t('discussions.open')}>
       <div className="space-y-3">
         {error && <Alert kind="error">{error}</Alert>}
+        {general && <Alert kind="info">{t('discussions.generalCircle')}</Alert>}
         <Field label={t('discussions.targetDepartment')} required hint={t('discussions.targetHint')}>
           <Select
             value={f.targetDepartmentId}

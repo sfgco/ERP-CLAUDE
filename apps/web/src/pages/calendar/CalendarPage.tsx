@@ -476,7 +476,7 @@ function NewEventDialog({
             <input type="checkbox" {...form.register('allDay')} /> {t('calendar.allDay')}
           </label>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={t('calendar.start')} required error={err('startAt')}>
             <Input type="datetime-local" dir="ltr" {...form.register('startAt', { required })} />
           </Field>

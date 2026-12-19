@@ -2,7 +2,8 @@ import { targetPeriodAr, type TargetStatus } from '@eayni/shared';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
 import { Department } from '../../core/org/model';
-import { dashboardPeriod, type Card } from '../governance/dashboards.service';
+import { freshness } from '../../core/kpi/compare';
+import { dashboardPeriod, previousPeriodOf, type Card } from '../governance/dashboards.service';
 import * as ports from '../governance/ports';
 import { requireReader } from './access';
 import { listBdTargets } from './targets';
@@ -46,12 +47,22 @@ export async function bdDashboard(req: AuthedRequest, q: { period?: string }) {
   const work = (await Promise.all(workSources.map((fn) => fn(p, now)))).flat();
   const profit = fin.revenueHalalas - fin.expensesApprovedHalalas;
   const margin = marginBp(fin.revenueHalalas, fin.expensesApprovedHalalas);
+  // The previous period (DECISIONS §45 Q1): Governance's figures through the same ports, and BD's profit and margin derived
+  // from them the same way; the margin is a rate and changes in points (Q20). BD's own work counts «الآن».
+  const { window, mark } = await previousPeriodOf(p, now, {
+    keys: ['profit', 'marginBp'],
+    derive: (f) => ({
+      profit: f.revenue === null || f.expensesApproved === null ? null : f.revenue - f.expensesApproved,
+      marginBp: f.revenue === null || f.expensesApproved === null ? null : marginBp(f.revenue, f.expensesApproved),
+    }),
+  });
   await recordAudit(actorFrom(req), { action: 'view', resource: 'bd.dashboard', meta: { period: p.period } });
   const tp = encodeURIComponent(p.period);
   const counts = targets.counts as Record<string, number>;
   return {
     ...p,
-    financial: [
+    ...freshness(window, now),
+    financial: mark([
       card('revenue', fin.revenueHalalas, 'halalas', report('finance', 'fin.report.revenue')),
       card('expensesApproved', fin.expensesApprovedHalalas, 'halalas', report('finance', 'fin.report.expenses')),
       card('expensesPaid', fin.expensesPaidHalalas, 'halalas', report('finance', 'fin.report.expenses')),
@@ -59,8 +70,8 @@ export async function bdDashboard(req: AuthedRequest, q: { period?: string }) {
       card('marginBp', margin, 'bp', report('finance', 'fin.report.monthly'), margin !== null && margin < 0 ? 'red' : undefined),
       card('receivable', fin.receivableHalalas, 'halalas', report('finance', 'fin.report.revenue')),
       card('payable', fin.payableHalalas, 'halalas', report('finance', 'fin.report.expenses')),
-    ],
-    administrative: [
+    ]),
+    administrative: mark([
       card('headcount', sum(heads), 'count', '/bd/employees'),
       card('hrRequestsOpen', sum(hr.open), 'count', '/bd/departments/hr'),
       card('hrRequestsLate', sum(hr.late), 'count', '/bd/departments/hr', sum(hr.late) ? 'red' : undefined),
@@ -68,8 +79,8 @@ export async function bdDashboard(req: AuthedRequest, q: { period?: string }) {
       card('ticketsLate', sum(tickets.late), 'count', '/bd/departments', sum(tickets.late) ? 'red' : undefined),
       card('tasksOpen', sum(core.open), 'count', '/bd/departments'),
       card('tasksLate', sum(core.late), 'count', '/bd/departments', sum(core.late) ? 'red' : undefined),
-    ],
-    operational: [
+    ]),
+    operational: mark([
       card('opsIncoming', ops.ops.incoming, 'count', report('ops', 'ops.report.requests')),
       card('opsLate', ops.ops.late, 'count', report('ops', 'ops.report.delays'), ops.ops.late ? 'red' : undefined),
       card('opsCompleted', ops.ops.completed, 'count', report('ops', 'ops.report.requests')),
@@ -81,9 +92,9 @@ export async function bdDashboard(req: AuthedRequest, q: { period?: string }) {
       card('prcReceived', ops.procurement.received, 'count', report('procurement', 'procurement.report.requests')),
       card('itProjectsLate', ops.projects.itLate, 'count', report('it', 'it.report.projects'), ops.projects.itLate ? 'red' : undefined),
       card('mktProjectsLate', ops.projects.mktLate, 'count', '/bd/departments/marketing', ops.projects.mktLate ? 'red' : undefined),
-    ],
+    ]),
     targets: (['below', 'achieved', 'exceeded', 'no_data', 'no_source'] as const).map((s) => card(`target_${s}`, counts[s] ?? 0, 'count', `/bd/targets?period=${tp}&status=${s}`, s === 'below' && counts[s] ? 'red' : undefined)),
-    work,
+    work: mark(work),
   };
 }
 

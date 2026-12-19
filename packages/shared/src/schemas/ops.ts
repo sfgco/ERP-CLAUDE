@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { calendarDaySchema, objectIdSchema, requiredAr } from './common';
+import { calendarDaySchema, isCalendarDay, objectIdSchema, requiredAr } from './common';
 import { opsOrderRefSchema } from './procurementOrders';
 import { CUSTOMER_KINDS } from './crm';
 
@@ -198,6 +198,23 @@ export const OPS_VISIT_STATE_AR: Record<OpsVisitState, string> = {
 };
 export const OPS_OPEN_VISIT_STATES: readonly OpsVisitState[] = ['scheduled', 'confirmed', 'in_progress', 'postponed'];
 
+/**
+ * OPS-s [SUS §6.2, §9; OPS §2.4; DECISIONS §43 Q21–Q23]: a visit's files as the reader of its source request reads them,
+ * in this order — today's two photo fields (an «معاينة» visit's both under «صور المعاينة»), the photos of its weight
+ * receipts, «محضر الاستلام والتسليم» and «إثبات الاستلام». OR10's named photo fields take the photo groups' place as
+ * they come (DECISIONS §44 Q43). Read-only: the files stay the visit's.
+ */
+export const OPS_VISIT_FILE_GROUPS = ['before', 'after', 'inspection', 'weights', 'receiptReport', 'proof'] as const;
+export type OpsVisitFileGroup = (typeof OPS_VISIT_FILE_GROUPS)[number];
+export const OPS_VISIT_FILE_GROUP_AR: Record<OpsVisitFileGroup, string> = {
+  before: 'صور قبل التنفيذ',
+  after: 'صور بعد التنفيذ',
+  inspection: 'صور المعاينة',
+  weights: 'صور الأوزان',
+  receiptReport: 'محضر الاستلام والتسليم',
+  proof: 'إثبات الاستلام',
+};
+
 const iso = z.string().datetime({ offset: true });
 const kgInt = z.number().int().min(0).max(10_000_000);
 const geo = z
@@ -331,6 +348,36 @@ export const listOpsVisitsQuerySchema = z
   })
   .strict();
 export type ListOpsVisitsQuery = z.infer<typeof listOpsVisitsQuerySchema>;
+
+/**
+ * OR8 [OPS §3; DECISIONS §44 Q37 (c)]: «التقويم التشغيلي» reads every visit of its period — a day, a week or a month —
+ * with its own filters and the list's (the state and the three boxes), and no page cut. The longest period is the
+ * calendar's month, so the span is at most 31 days.
+ */
+export const OPS_CALENDAR_MAX_DAYS = 31;
+const DAY_MS = 86_400_000;
+export const opsVisitsPeriodQuerySchema = z
+  .object({
+    from: calendarDaySchema(),
+    to: calendarDaySchema(),
+    state: z.enum(OPS_VISIT_STATES).optional(),
+    open: z.enum(['true']).optional(),
+    late: z.enum(['true']).optional(),
+    mine: z.enum(['true']).optional(),
+    type: z.enum(OPS_VISIT_TYPES).optional(),
+    department: z.string().trim().max(40).optional(),
+    region: z.string().trim().max(60).optional(),
+    assigneeUserId: objectIdSchema.optional(),
+    teamId: objectIdSchema.optional(),
+  })
+  .strict()
+  .superRefine((q, ctx) => {
+    if (!isCalendarDay(q.from) || !isCalendarDay(q.to)) return; // the day's own message is enough
+    const days = (Date.parse(`${q.to}T00:00:00Z`) - Date.parse(`${q.from}T00:00:00Z`)) / DAY_MS + 1;
+    if (!(days >= 1)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['to'], message: 'نهاية الفترة بعد بدايتها أو في يومها' });
+    else if (days > OPS_CALENDAR_MAX_DAYS) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['to'], message: `الفترة يوم أو أسبوع أو شهر، ${OPS_CALENDAR_MAX_DAYS} يوماً على الأكثر` });
+  });
+export type OpsVisitsPeriodQuery = z.infer<typeof opsVisitsPeriodQuerySchema>;
 
 /** The one weights store [SUS §10–11; OPS §2.4, §5; Q8]: every source Operations receives for. */
 export const OPS_RECEIPT_SOURCES = ['initiative', 'destruction', 'entity', 'sales_request', 'cs_transfer'] as const;

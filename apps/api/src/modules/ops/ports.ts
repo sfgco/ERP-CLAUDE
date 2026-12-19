@@ -1,6 +1,28 @@
 import type { ClientSession } from 'mongoose';
 import type { OpsActionDescriptor, OpsPhase, OpsSourceType } from '@eayni/shared';
 import type { AuthedRequest } from '../../core/http/context';
+import { canAccessRecord, hasRecordAccess } from '../../core/access/registry';
+
+/**
+ * OPS-s — a source's visits [SUS §6.2, §9; OPS §2.4; DECISIONS §43 Q21–Q23]: the sources whose readers read the visits of
+ * their request and the visits' files, each with the record type under which the source module registered who may open
+ * its record (the platform's record-access registry). The source module decides; Operations never re-implements its
+ * rule. A source not listed here opens nothing (fail closed): Sales receives the report and the proof of its final visit
+ * as files of its own request (plan C8), and no ruling opens Customer Service's transfers.
+ */
+export const SOURCE_VISIT_READERS: Readonly<Partial<Record<OpsSourceType, string>>> = {
+  sus_initiative: 'sustainability_initiative',
+  sus_destruction: 'sustainability_destruction',
+};
+export const opensVisitsToSource = (sourceType: string): boolean =>
+  Object.prototype.hasOwnProperty.call(SOURCE_VISIT_READERS, sourceType);
+
+/** Whether the source module lets the caller open this record. False for a source not listed or with no registered check. */
+export async function sourceMayOpen(req: AuthedRequest, sourceType: string, sourceId: string): Promise<boolean> {
+  const recordType = opensVisitsToSource(sourceType) ? SOURCE_VISIT_READERS[sourceType as OpsSourceType] : undefined;
+  if (!recordType || !hasRecordAccess(recordType) || !/^[0-9a-f]{24}$/i.test(sourceId)) return false;
+  return canAccessRecord(req, recordType, sourceId);
+}
 
 /**
  * The port each source module exports so Operations acts on its record without owning it [OPS §2.1; DECISIONS §28

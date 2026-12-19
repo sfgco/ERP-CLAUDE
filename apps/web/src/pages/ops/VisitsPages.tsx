@@ -240,20 +240,29 @@ export function FieldDayPage() {
   );
 }
 
-/** «صفحة الزيارات والمهام الميدانية» — the list. */
+const LIST_LIMIT = 100;
+/**
+ * «صفحة الزيارات والمهام الميدانية» — the list of records a dashboard figure, a report line or a stored link opens
+ * (OR8, DECISIONS §44 N7: the menu's view is «التقويم التشغيلي», which carries the same filters). Its count is the
+ * server's total, so a month here counts what the calendar's month shows.
+ */
 export function VisitsPage() {
   const { t } = useTranslation();
   const { formatDateTime } = usePrefs();
   const meta = useOpsMeta();
   const [sp, setSp] = useSearchParams();
   const f = { from: sp.get('from') ?? '', to: sp.get('to') ?? '', state: sp.get('state') ?? '', type: sp.get('type') ?? '', region: sp.get('region') ?? '', assigneeUserId: sp.get('assigneeUserId') ?? '', open: sp.get('open') ?? '', late: sp.get('late') ?? '', mine: sp.get('mine') ?? '', notCancelled: sp.get('notCancelled') ?? '' };
+  // OR8: the page is in the link too, and a new filter starts again at its first page; the total is the server's.
+  const page = Math.max(1, Math.floor(Number(sp.get('page'))) || 1);
   const set = (k: string, v: string) => {
     const n = new URLSearchParams(sp);
     if (v) n.set(k, v);
     else n.delete(k);
+    if (k !== 'page') n.delete('page');
     setSp(n, { replace: true });
   };
-  const q = useQuery({ queryKey: ['ops', 'visits', f], queryFn: () => get<Paged<VisitCard>>(`/ops/visits${query({ ...f, limit: 100 })}`), refetchInterval: 60_000 });
+  const q = useQuery({ queryKey: ['ops', 'visits', f, page], queryFn: () => get<Paged<VisitCard>>(`/ops/visits${query({ ...f, page, limit: LIST_LIMIT })}`), refetchInterval: 60_000 });
+  const pages = q.data ? Math.max(1, Math.ceil(q.data.total / q.data.limit)) : 1;
   return (
     <>
       <PageHeader title={t('ops.visits.title')} subtitle={t('ops.visits.subtitle')} />
@@ -315,6 +324,20 @@ export function VisitsPage() {
           <EmptyState title={t('ops.visits.empty')} />
         ) : (
           <>
+            <div className="mb-2 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+              <span className="font-medium text-slate-700">{t('ops.visits.total', { count: q.data.total })}</span>
+              {pages > 1 && (
+                <>
+                  <Button variant="secondary" disabled={page <= 1} onClick={() => set('page', String(page - 1))}>
+                    {t('ops.common.previous')}
+                  </Button>
+                  <span>{t('ops.visits.page', { page, pages })}</span>
+                  <Button variant="secondary" disabled={page >= pages} onClick={() => set('page', String(page + 1))}>
+                    {t('ops.common.next')}
+                  </Button>
+                </>
+              )}
+            </div>
             <ul className="space-y-2 md:hidden">
               {q.data.items.map((v) => (
                 <li key={v._id}>
