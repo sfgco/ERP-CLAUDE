@@ -808,6 +808,7 @@ const bi = (ar: string, en: string) =>
  * is printed from anywhere else, and no placeholder stands in for them.
  */
 export function renderCustomerQuoteHtml(dto: CustomerQuoteDto, orgName: string): string {
+  const money = (h: number) => `<span style="white-space:nowrap">${sar(h)}</span>`;
   const rows = dto.lines
     .map((l, i) => {
       const name = l.itemNameAr ?? l.descriptionAr;
@@ -815,7 +816,7 @@ export function renderCustomerQuoteHtml(dto: CustomerQuoteDto, orgName: string):
         l.itemNameAr && l.descriptionAr && l.descriptionAr !== l.itemNameAr
           ? `<div style="font-size:12px;color:#555">${escapeHtml(l.descriptionAr)}</div>`
           : '';
-      return `<tr><td>${i + 1}</td><td><strong>${escapeHtml(name)}</strong>${desc}</td><td>${l.quantity.toLocaleString('en-US')} ${escapeHtml(l.unit)}</td><td>${sar(l.unitPriceHalalas)}</td><td>${sar(l.lineTotalHalalas)}</td><td>${pct(l.vatRateBp)}</td><td>${sar(l.vatHalalas)}</td><td>${sar(l.lineTotalHalalas + l.vatHalalas)}</td></tr>`;
+      return `<tr><td>${i + 1}</td><td><strong>${escapeHtml(name)}</strong>${desc}</td><td>${l.quantity.toLocaleString('en-US')} ${escapeHtml(l.unit)}</td><td>${money(l.unitPriceHalalas)}</td><td>${money(l.lineTotalHalalas)}</td><td>${pct(l.vatRateBp)}</td><td>${money(l.vatHalalas)}</td><td>${money(l.lineTotalHalalas + l.vatHalalas)}</td></tr>`;
     })
     .join('');
   const meta = (k: string, v: string) =>
@@ -831,9 +832,9 @@ export function renderCustomerQuoteHtml(dto: CustomerQuoteDto, orgName: string):
 </section>
 <table><thead><tr><th>#</th><th>${bi('المنتج', 'Products')}</th><th>${bi('الكمية', 'Qty')}</th><th>${bi('سعر الوحدة', 'Unit Price')}</th><th>${bi('الإجمالي قبل الضريبة', 'Total Before VAT')}</th><th>${bi('الضريبة %', 'VAT%')}</th><th>${bi('الضريبة', 'VAT')}</th><th>${bi('الإجمالي', 'Amount')}</th></tr></thead><tbody>${rows}</tbody></table>
 <table style="width:auto;margin-top:12px;margin-inline-start:auto"><tbody>
-<tr><th>الإجمالي قبل الضريبة</th><td>${sar(dto.subtotalHalalas)}</td></tr>
-<tr><th>إجمالي الضريبة</th><td>${sar(dto.vatTotalHalalas)}</td></tr>
-<tr><th>المجموع</th><td><strong>${sar(dto.totalHalalas)}</strong></td></tr>
+<tr><th>الإجمالي قبل الضريبة</th><td>${money(dto.subtotalHalalas)}</td></tr>
+<tr><th>إجمالي الضريبة</th><td>${money(dto.vatTotalHalalas)}</td></tr>
+<tr><th>المجموع</th><td><strong>${money(dto.totalHalalas)}</strong></td></tr>
 </tbody></table>
 ${dto.notes ? `<section style="margin-top:16px"><div style="color:#555">الوصف</div><p style="white-space:pre-wrap;margin:4px 0">${escapeHtml(dto.notes)}</p></section>` : ''}`;
   return htmlDocument(body, dto.number);
