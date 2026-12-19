@@ -42,7 +42,15 @@ describe('OR9 — the follow-up tasks of a scrap request on Operations’ page',
       (await addTask(fx.t.fahad, scrap.id, { assigneeUserId: String(fx.u.fahad._id), taskType: 'x' })).status,
     ).toBe(403);
 
-    const added = await addTask(fx.t.turki, scrap.id, {
+    // The platform's assignee rules hold (EP §16): «موظف التشغيل» assigns to himself or his direct reports only.
+    const outOfScope = await addTask(fx.t.turki, scrap.id, {
+      assigneeUserId: String(fx.u.fahad._id),
+      taskType: 'متابعة الجمع',
+    });
+    expect(outOfScope.status).toBe(403);
+    expect(outOfScope.body.error.code).toBe('assignee_out_of_scope');
+    // The Operations manager assigns anyone of his department.
+    const added = await addTask(fx.t.khalid, scrap.id, {
       assigneeUserId: String(fx.u.fahad._id),
       taskType: 'متابعة الجمع',
       customersToContact: 3,
