@@ -79,7 +79,7 @@ import { Opportunity } from './model';
 import { canAccessOpportunity } from './service';
 import { opsDeskUserIds } from '../ops/people';
 import { containerByNumber } from '../ops/share';
-import { assertMaterials } from '../ops/weights/materials';
+import { assertMaterials, materialNames } from '../ops/weights/materials';
 
 const isManagerScope = (scope: string) => scope === 'department' || scope === 'all';
 const HOLDER_CODE: Record<RequestHolder, string> = {
@@ -182,6 +182,12 @@ function parseDetails(type: SalesServiceType, details: unknown) {
 const defaultTitle = (type: SalesServiceType, customer: string) =>
   `${SALES_SERVICE_TYPE_AR[type]} — ${customer}`;
 
+/** «المواد» by name, «لا يوجد» for the none choice (R4). */
+async function materialsAr(codes: unknown): Promise<string[]> {
+  if (!Array.isArray(codes) || !codes.length) return [];
+  const names = await materialNames();
+  return (codes as string[]).map((c) => (c === OPS_MATERIAL_NONE ? 'لا يوجد' : (names.get(c) ?? c)));
+}
 /** The steps that hand a request to Operations (R4, DECISIONS §44 O1). */
 const TO_OPERATIONS = ['send_to_operations', 'send_for_estimate', 'request_visit'];
 /**
@@ -636,6 +642,9 @@ export async function getRequest(req: AuthedRequest, id: string) {
     states: def.states,
     // «مسار الطلب» and the two questions of its form [DECISIONS §42 Q16, Q51].
     route: planRoute(def, r, actions.map((a) => a.holderTo)),
+    // R4: the site contact read from the customer file, and the materials by name.
+    siteContact: await customerContact(r.customerId, (r.details as Record<string, unknown> | undefined)?.siteContactId),
+    materialsAr: await materialsAr((r.details as Record<string, unknown> | undefined)?.materialCodes),
     routeQuestions: REQUEST_ROUTE_QUESTIONS[r.type as SalesServiceType],
   };
 }
