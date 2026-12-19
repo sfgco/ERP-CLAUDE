@@ -1656,6 +1656,13 @@ Three follow-ups the owner asked for on 2026-12-13, after `infra-date-tests` (37
 - **«بيع مواد»** (§44 N9, O6) is not in this slice: it is the slice SAL-c of the Operations plan, on its own branch `sales-material-sale`, which the queue runs last.
 - **Not walked in a browser**: the session that built it has no database; the screens were checked by typecheck, lint and the web tests only.
 
+**R5 as built (2026-12-19, on `ops-sales-handoff`), built and merged under the owner's written advance approval of 2026-12-19 for the slices of this plan while he is away — he has not walked it.** What the rulings left to the build, every point **«مؤقت حتى اعتماد المالك»**:
+
+- **«تم التواصل مع العميل»** (Q30 (a)): on a container sale at Operations, the desk (the manager and «موظف التشغيل») records the step with its outcome — required text; who and when come from the session. It is a line of the request's Operations log (append-only) and an audit entry; it can be recorded again, and the latest is shown. Until it is recorded, «زيارة جديدة» is refused (409) on a container sale. Field staff and other departments may not record it.
+- **The visits against the count** (Q29, Q31): a container sale's visits count against «عدد الزيارات» Sales set — every visit but a cancelled one or one «لم تتم»; a visit above the count is refused (409), and the count changes only on Sales' request, through its existing step. Other types keep today's rule (no step, no limit) until a ruling extends it.
+- **«جُدول n من N»** shows on Operations' request page, with the contact step, and on Sales' request page as «زيارات التشغيل: جُدول n من N — تمت m», read through Operations' read function `visitPlanOf`; Sales' port passes «عدد الزيارات» as a number for it.
+- **Not walked in a browser**: the session that built it has no database; the screens were checked by typecheck, lint and the web tests only.
+
 **Shared code and other modules.** Each slice is built in the worktree of the module it changes — Sales, Operations, Finance, Procurement, Customer Service, Governance — and its report lists every shared file with its reason (`docs/WORKTREES.md` §4 rule 3): the `ar` locale, `packages/shared` schemas and settings, the menu config and `apps/web/src/test/departments.test.ts`. The Finance, Customer Service and Governance managers are told before the slice that changes their module starts.
 
 ## 43. Sustainability: the reviewer's notes of 2026-12-16 — the owner's rulings (2026-12-16)
