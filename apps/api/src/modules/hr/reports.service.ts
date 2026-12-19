@@ -9,7 +9,7 @@ import { notify } from '../../core/notifications/service';
 import { getSetting } from '../../core/settings/service';
 import { claimAttachments } from '../../core/files/service';
 import { htmlDocument } from '../../core/templates/render';
-import { riyadhDate, riyadhDayStartOf } from '../../core/dates/businessDays';
+import { riyadhDate, riyadhDayEndOf, riyadhDayStartOf } from '../../core/dates/businessDays';
 import { assertAssignable } from '../../core/tasks/service';
 import { withTransaction } from '../../db';
 import { Department } from '../../core/org/model';
@@ -279,7 +279,8 @@ export async function runReportRequestReminders(
   now = new Date(),
 ): Promise<{ dueSoon: number; overdue: number }> {
   const days = await getSetting('notifications.taskReminderDaysBefore');
-  const horizon = new Date(now.getTime() + days * 86_400_000);
+  // Counted in Riyadh days, like the due date itself: «N days before» reaches the end of that day, whatever the hour.
+  const horizon = riyadhDayEndOf(riyadhDate(new Date(now.getTime() + days * 86_400_000)));
   // A due date is a day: it is late once that Riyadh day has ended.
   const todayStart = riyadhDayStartOf(riyadhDate(now));
   const open = { fulfilledReportId: null, dueDate: { $ne: null } };

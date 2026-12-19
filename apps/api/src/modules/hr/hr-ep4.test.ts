@@ -5,7 +5,7 @@ import { setSetting } from '../../core/settings/service';
 import { SYSTEM_ACTOR } from '../../core/http/context';
 import { Notification } from '../../core/notifications/model';
 import { User } from '../../core/auth/model';
-import { riyadhDate } from '../../core/dates/businessDays';
+import { riyadhDate, riyadhDayStartOf } from '../../core/dates/businessDays';
 import { Employee } from './model';
 import { EmployeeReport, ReportRequest } from './reports.model';
 import { runReportRequestReminders } from './reports.service';
@@ -150,8 +150,8 @@ describe('EP4 — reports requested by top management [EP §14, §15.13; DECISIO
       (await pending(b.token)).body.items.find((i: { _id: string }) => i._id === late.body._id).overdue,
     ).toBe(true);
 
-    // The job runs at 06:00 Riyadh (core/jobs): a due date typed as a day is stored at 00:00 UTC (03:00 Riyadh), so a run
-    // between 00:00 and 03:00 Riyadh would not yet reach tomorrow's due date within one day.
+    // The job runs at 06:00 Riyadh (core/jobs). The horizon is counted in Riyadh days, so a run just after midnight
+    // reaches tomorrow's due date too (the next test).
     const at = new Date(`${day(0)}T06:00:00+03:00`);
     const first = await runReportRequestReminders(at);
     expect(first.overdue).toBe(1);
@@ -169,5 +169,19 @@ describe('EP4 — reports requested by top management [EP §14, §15.13; DECISIO
     const done = await ReportRequest.findById(answered.body._id).lean();
     expect(done!.remindedOverdue).toBe(false);
     expect((await ReportRequest.findById(soon.body._id).lean())!.remindedDueSoon).toBe(true);
+  });
+
+  it('«a day before» is counted in Riyadh days: just after midnight a report due tomorrow is reminded, one due the day after is not', async () => {
+    const { ceo, a } = await setup();
+    const start = riyadhDayStartOf(day(0)).getTime();
+    const plus = (n: number) => riyadhDate(new Date(start + n * 86_400_000 + 12 * 3_600_000));
+    const tomorrow = await ask(ceo.token, { employeeUserId: a.userId, type: 'visit', dueDate: plus(1) });
+    const later = await ask(ceo.token, { employeeUserId: a.userId, type: 'weekly', dueDate: plus(2) });
+    expect(tomorrow.status, JSON.stringify(tomorrow.body)).toBe(201);
+    expect(later.status, JSON.stringify(later.body)).toBe(201);
+    // 00:07 in Riyadh: the clock is barely past midnight, the day is what counts.
+    expect(await runReportRequestReminders(new Date(start + 7 * 60_000))).toEqual({ dueSoon: 1, overdue: 0 });
+    expect((await ReportRequest.findById(tomorrow.body._id).lean())!.remindedDueSoon).toBe(true);
+    expect((await ReportRequest.findById(later.body._id).lean())!.remindedDueSoon).toBe(false);
   });
 });

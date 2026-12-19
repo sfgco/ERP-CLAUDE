@@ -8,6 +8,7 @@ import {
   type OpsActionField,
   type OpsPhase,
   type SalesServiceType,
+  type ScrapTaskInput,
 } from '@eayni/shared';
 import { badRequest, forbidden } from '../../core/http/errors';
 import { getWorkflow } from '../../core/workflow/engine';
@@ -16,7 +17,8 @@ import { riyadhDate } from '../../core/dates/businessDays';
 import { materialNames } from '../ops/weights/materials';
 import type { OpsSourceDetail, OpsSourcePort, OpsSourceRow } from '../ops/ports';
 import { SalesRequest, SalesRequestAction, type SalesRequestDoc } from './requests.model';
-import { addAssessment, getRequest, transitionRequest } from './requests.service';
+import { addAssessment, addScrapTask, getRequest, transitionRequest, updateScrapTask } from './requests.service';
+import { scrapMoney, scrapTasksForOps } from './scrapOps';
 
 /**
  * The Sales side of the Operations takeover [OPS §2.1, §2.2, §4; SAL §5, §6.1 «المرحلة الخامسة»; DECISIONS §28 Q1].
@@ -197,7 +199,17 @@ export const salesOpsPort: OpsSourcePort = {
       // «عدد الزيارات» as a number, so Operations keeps its visits within it (R5).
       visitCount: typeof d.visitCount === 'number' ? d.visitCount : null,
       // «توثيق السعر المتفق عليه بالتنسيق مع المبيعات» [OPS §2.2 step 5; Q2]: Sales' price, read-only here.
-      scrap: r.type === 'scrap' ? { agreedPriceHalalas: r.scrap?.agreedPriceHalalas ?? (d.agreedPriceHalalas as number | undefined) ?? null, actualWeightKg: r.scrap?.actualWeightKg ?? null, transferStatus: r.scrap?.transferStatus ?? null } : null,
+      // Q38 (c) [SAL §5.6]: where the money stands (no amount) and the follow-up tasks (no price), Sales' own records.
+      scrap:
+        r.type === 'scrap'
+          ? {
+              agreedPriceHalalas: r.scrap?.agreedPriceHalalas ?? (d.agreedPriceHalalas as number | undefined) ?? null,
+              actualWeightKg: r.scrap?.actualWeightKg ?? null,
+              transferStatus: r.scrap?.transferStatus ?? null,
+              money: scrapMoney(r),
+              tasks: scrapTasksForOps((r as unknown as { scrapTasks?: unknown[] }).scrapTasks ?? []),
+            }
+          : null,
     };
     return {
       row,
@@ -220,6 +232,18 @@ export const salesOpsPort: OpsSourcePort = {
     const allowed = new Set([...fieldsFor(input.action, defs[0].requiredFields ?? []).map((f) => f.key), 'opsVisitNumber', 'receiptReportAttachmentIds', 'deliveryReportAttachmentIds']);
     const payload = Object.fromEntries(Object.entries(input.values).filter(([k]) => allowed.has(k)));
     await transitionRequest(req, id, { transition: input.action, payload, reason: input.reason, note: input.note, attachmentIds: [] } as never);
+  },
+  // «رفع مهمة» from Operations' request page [SAL §5.6 ثانياً; DECISIONS §44 Q38 (c)]: Sales' own service and checks —
+  // the desk raises a task, the assignee or a manager marks it, only `sales.scrapTransferRoles` set the transfer, and
+  // Operations never types a price (the task repeats Sales' agreed price).
+  async addTask(req, id, input) {
+    const { agreedPriceHalalas: _price, ...rest } = input as ScrapTaskInput;
+    void _price;
+    const t = await addScrapTask(req, id, { ...rest, attachmentIds: rest.attachmentIds ?? [] } as ScrapTaskInput);
+    return { _id: String(t._id), taskNumber: t.task.number };
+  },
+  async updateTask(req, id, taskId, input) {
+    await updateScrapTask(req, id, taskId, input as Parameters<typeof updateScrapTask>[3]);
   },
   // «تسجيل نتيجة التقييم» [SAL §5.6 ثالثاً, OPS §2.2 steps 3–4]: an Operations inspection visit is one assessment row
   // on the Sales record («الاحتفاظ بسجل لجميع الزيارات والتقييمات»); the photos stay on the visit.
