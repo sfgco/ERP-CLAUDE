@@ -1,5 +1,7 @@
 import { registerJob } from '../../core/jobs/registry';
 import { registerHrStaleSource } from './stale';
+import { registerSummarySource } from '../../core/insights/weeklySummary';
+import { weeklyFigures } from './dashboard.routes';
 import { registerTeamResolver } from '../../core/rbac/scope';
 import { registerExpiryRecipients } from '../../core/documents/service';
 import {
@@ -70,6 +72,9 @@ export function registerHrModule(): void {
   registerHrApiAccess();
   // «الطلبات الواقفة» [DECISIONS §45 Q7, Q8; INSIGHTS_PLAN §3.5].
   registerHrStaleSource();
+  // I9 part 3a [INSIGHTS_PLAN §3.6; DECISIONS §45 Q30]: «الملخص الأسبوعي» reads the dashboard's period cards over its
+  // employee list; «مدير الموارد البشرية» reads it as the department's manager.
+  registerSummarySource({ department: 'hr', figures: (week, now) => weeklyFigures(week, now), managerRoles: ['hr_manager'] });
   registerRequestHandlers();
   // Tasks: who may be assigned work comes from the employee file (EP §16); requests can be a task's source.
   registerAssigneeDirectory({

@@ -87,7 +87,7 @@ describe('I9 — «الملخص الأسبوعي» on the web', () => {
     expect(figureValue({ value: 4.2, unit: 'rating' }, u)).toBe('4.2');
   });
 
-  it('the menu entry is in the groups of Operations, Customer Service, Procurement and IT for their manager and the executive', () => {
+  it('the menu entry is in the groups of Operations, Customer Service, Procurement, IT, Sales, Finance and HR for their manager and the executive', () => {
     const ctx = (roles: string[], department: string): NavContext => ({
       can: () => false,
       scope: () => undefined,
@@ -112,6 +112,21 @@ describe('I9 — «الملخص الأسبوعي» on the web', () => {
     expect(entries(ctx(['procurement_staff'], 'procurement'), 'procurement')).not.toContain(
       '/insights/weekly',
     );
+    // Part 3a: the groups of Sales, Finance and HR, for their manager and the executive.
+    expect(entries(ctx(['sales_manager'], 'sales'), 'sales')).toContain('/insights/weekly');
+    expect(entries(ctx(['finance_manager'], 'finance'), 'finance')).toContain('/insights/weekly');
+    expect(entries(ctx(['department_manager'], 'finance'), 'finance')).toContain('/insights/weekly');
+    expect(entries(ctx(['hr_manager'], 'hr'), 'hr')).toContain('/insights/weekly');
+    expect(entries(ctx(['department_manager'], 'hr'), 'hr')).toContain('/insights/weekly');
+    for (const code of ['sales', 'finance', 'hr'])
+      expect(entries(ctx(['executive'], code), code)).toContain('/insights/weekly');
+    expect(entries(ctx(['sales_rep'], 'sales'), 'sales')).not.toContain('/insights/weekly');
+    expect(entries(ctx(['finance_staff'], 'finance'), 'finance')).not.toContain('/insights/weekly');
+    expect(entries(ctx(['hr_officer'], 'hr'), 'hr')).not.toContain('/insights/weekly');
+    // Another department's manager does not read Finance's or HR's.
+    expect(entries(ctx(['department_manager'], 'sales'), 'finance')).not.toContain('/insights/weekly');
+    expect(entries(ctx(['department_manager'], 'sales'), 'hr')).not.toContain('/insights/weekly');
+    expect(entries(ctx(['system_admin'], 'hr'), 'hr')).not.toContain('/insights/weekly');
     expect(entries(ctx(['executive'], 'ops'), 'ops')).toContain('/insights/weekly');
     expect(entries(ctx(['ops_staff'], 'ops'), 'ops')).not.toContain('/insights/weekly');
     expect(entries(ctx(['system_admin'], 'cs'), 'cs')).not.toContain('/insights/weekly');

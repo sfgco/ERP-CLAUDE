@@ -1,5 +1,7 @@
 import type { RoleDefinition } from '@eayni/shared';
 import { registerFinanceStaleSource } from './stale';
+import { registerSummarySource } from '../../core/insights/weeklySummary';
+import { weeklyFigures } from './dashboard.service';
 import { registerRecordAccess, registerRecordLock, registerSensitiveOwnerType, registerSensitiveViewer } from '../../core/access/registry';
 import { registerExpiryRecipients } from '../../core/documents/service';
 import { registerJob } from '../../core/jobs/registry';
@@ -37,6 +39,9 @@ export function registerFinanceModule(): void {
   registerFinanceStaleSource();
   if (registered) return;
   registered = true;
+  // I9 part 3a [INSIGHTS_PLAN §3.6; DECISIONS §45 Q30]: «الملخص الأسبوعي» reads the dashboard's period cards in the
+  // executive's view; «مدير المالية» reads it as the department's manager.
+  registerSummarySource({ department: 'finance', figures: (week) => weeklyFigures(week), managerRoles: ['finance_manager'] });
   registerRecordAccess('invoice', (req, id) => canAccessInvoice(req, id));
   registerSensitiveOwnerType('invoice');
   const resolveInvoice = async (idOrNumber: string) => {

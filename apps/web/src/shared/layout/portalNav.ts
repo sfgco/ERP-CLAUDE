@@ -226,6 +226,8 @@ export interface NavRule {
 const wider = (c: NavContext, resource: string) => (c.scope(resource) ?? 'own') !== 'own';
 const isFinance = (c: NavContext) => c.hasRole('finance_staff', 'finance_manager');
 const own = (code: string) => (c: NavContext) => c.department === code;
+/** The manager of the user's own department — a reader of its «الملخص الأسبوعي» (DECISIONS §45 Q14 (a)). */
+const managesOwn = (c: NavContext, code: string) => c.hasRole('department_manager') && c.department === code;
 const always = () => true;
 /** A member of Governance and Oversight (staff or manager), as `/governance/meta` answers it. */
 const govMember = (c: NavContext) => !!c.meta.governance?.member;
@@ -467,6 +469,13 @@ export const GROUPS: NavGroup[] = [
         label: 'nav.salesReports',
         icon: FileBarChart,
         show: (c) => c.can('sales.reports', 'export'),
+      },
+      // I9 part 3a [INSIGHTS_PLAN §3.6; DECISIONS §45 Q14 (a)]: «الملخص الأسبوعي» for the Sales manager and the executive.
+      {
+        to: '/insights/weekly',
+        label: 'nav.weeklySummary',
+        icon: ScrollText,
+        show: (c) => c.hasRole('sales_manager', 'executive'),
       },
     ],
   },
@@ -1325,6 +1334,13 @@ export const GROUPS: NavGroup[] = [
         icon: Settings,
         show: (c) => !!c.meta.finance?.finance || !!c.meta.finance?.executive,
       },
+      // I9 part 3a: «الملخص الأسبوعي» for «مدير المالية» (or the department's manager) and the executive.
+      {
+        to: '/insights/weekly',
+        label: 'nav.weeklySummary',
+        icon: ScrollText,
+        show: (c) => c.hasRole('finance_manager', 'executive') || managesOwn(c, 'finance'),
+      },
     ],
   },
   {
@@ -1445,6 +1461,13 @@ export const GROUPS: NavGroup[] = [
         label: 'nav.profileChanges',
         icon: FileCheck2,
         show: (c) => wider(c, 'hr.profile_changes'),
+      },
+      // I9 part 3a: «الملخص الأسبوعي» for «مدير الموارد البشرية» (or the department's manager) and the executive.
+      {
+        to: '/insights/weekly',
+        label: 'nav.weeklySummary',
+        icon: ScrollText,
+        show: (c) => c.hasRole('hr_manager', 'executive') || managesOwn(c, 'hr'),
       },
     ],
   },

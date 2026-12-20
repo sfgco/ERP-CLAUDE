@@ -1,6 +1,14 @@
 import { Router } from 'express';
-import type { KpiComparison, KpiDayRange, RoleAssignment } from '@eayni/shared';
-import { HR_DASHBOARD_CHANGES_DAYS, HR_DASHBOARD_PROBATION_DAYS, OPEN_TASK_STATUSES, isCalendarDay } from '@eayni/shared';
+import type { HrDrill, KpiComparison, KpiDayRange, RoleAssignment } from '@eayni/shared';
+import {
+  HR_DASHBOARD_CHANGES_DAYS,
+  HR_DASHBOARD_PROBATION_DAYS,
+  OPEN_TASK_STATUSES,
+  hrDashboardDrills,
+  hrDrillHref,
+  isCalendarDay,
+} from '@eayni/shared';
+import type { SummaryFigureInput } from '../../core/insights/weeklySummary';
 import { asyncHandler } from '../../core/http/async';
 import { noStore } from '../../core/http/cache';
 import { compareKpi, freshness, previousWindow } from '../../core/kpi/compare';
@@ -67,6 +75,37 @@ async function hrPeriodFigures(range: KpiDayRange, employeeIds: string[], now: D
   };
 }
 type HrFigures = Awaited<ReturnType<typeof hrPeriodFigures>>;
+
+/**
+ * The dashboard's period cards for one week — what «الملخص الأسبوعي» compares with the week before [INSIGHTS_PLAN §3.6;
+ * DECISIONS §45 Q30, «I9 built — part 3a»]: `hrPeriodFigures` over the dashboard's own employee list — every file on staff,
+ * the list of whoever sees all employees — with the cards' labels and lists (`hrDashboardDrills`). HR declares no direction
+ * for these counts, so every change is grey (Q20). Of the employee file only the id is read: no name, salary, identity or
+ * bank field, and nothing of the payroll.
+ */
+export async function weeklyFigures(range: KpiDayRange, now = new Date()): Promise<SummaryFigureInput[]> {
+  const ids = (await Employee.find({ deletedAt: null, ...ON_STAFF }).select('_id').lean()).map((e) => String(e._id));
+  const f = await hrPeriodFigures(range, ids, now);
+  const drill = hrDashboardDrills(range, riyadhDate(now));
+  const card = (key: keyof HrFigures, labelAr: string, d: HrDrill): SummaryFigureInput => ({
+    key,
+    labelAr,
+    unit: 'count',
+    value: f[key],
+    link: hrDrillHref(d),
+  });
+  return [
+    card('requestsNew', 'الطلبات الجديدة', drill.reqNew),
+    card('requestsApproved', 'الطلبات المعتمدة', drill.reqApproved),
+    card('requestsRejected', 'الطلبات المرفوضة', drill.reqRejected),
+    card('absent', 'عدد حالات الغياب', drill.attAbsent),
+    card('late', 'عدد حالات التأخير', drill.attLate),
+    // The card shows hours; the change is the same as on the minutes it compares.
+    { key: 'workedHours', labelAr: 'إجمالي ساعات العمل', unit: 'hours', value: f.workedMinutes / 60, link: hrDrillHref(drill.attHours) },
+    card('missingPunches', 'حالات عدم تسجيل الحضور أو الانصراف', drill.attMissing),
+    card('trainingsCompleted', 'الدورات التدريبية المنفذة', drill.perfTrainings),
+  ];
+}
 
 /**
  * Direct-manager dashboard [EP §16]: my team (direct reports, plus the department for a department manager),

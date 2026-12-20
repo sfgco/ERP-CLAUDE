@@ -47,6 +47,12 @@ export interface SummarySource {
   figures(days: KpiDayRange, now: Date): Promise<SummaryFigureInput[]>;
   /** The three busiest hours of the days (§3.3), and where the heatmap is. */
   busiest?(days: KpiDayRange, now: Date): Promise<{ cells: HeatmapCell[]; link: string | null }>;
+  /**
+   * The department's own manager role where `department_manager` does not carry it (DEPARTMENT_MANAGER_IMPLIED_ROLES):
+   * «مدير المالية» (`finance_manager`) and «مدير الموارد البشرية» (`hr_manager`) — I9 part 3a. Its holders read the
+   * summary as the department's manager does (Q14 (a)).
+   */
+  managerRoles?: readonly string[];
 }
 
 const sources = new Map<string, SummarySource>();
@@ -122,19 +128,27 @@ export async function buildFacts(
   };
 }
 
+/** The department's own manager roles: the one `department_manager` implies, and those its source names (part 3a). */
+const managerRolesOf = (code: string): string[] => [
+  ...new Set([
+    ...(DEPARTMENT_MANAGER_IMPLIED_ROLES[code] ? [DEPARTMENT_MANAGER_IMPLIED_ROLES[code]] : []),
+    ...(sources.get(code)?.managerRoles ?? []),
+  ]),
+];
+
 /**
  * Who reads a department's summary (Q14 (a)), and so who is notified: its department managers — the role scoped to it,
- * or the department's own manager role («مدير التشغيل») — and the executive, who reads every department's but Legal's
- * (DECISIONS §33 d). The system admin reads none.
+ * or the department's own manager role («مدير التشغيل», «مدير المالية») — and the executive, who reads every department's
+ * but Legal's (DECISIONS §33 d). The system admin reads none.
  */
 export async function summaryReaders(department: { _id: unknown; code: string }): Promise<string[]> {
   const id = String(department._id);
-  const implied = DEPARTMENT_MANAGER_IMPLIED_ROLES[department.code];
+  const own = managerRolesOf(department.code);
   const or: Record<string, unknown>[] = [
     { roles: { $elemMatch: { role: 'department_manager', departmentId: id } } },
     { departmentId: id, roles: { $elemMatch: { role: 'department_manager', departmentId: null } } },
   ];
-  if (implied) or.push({ 'roles.role': implied });
+  if (own.length) or.push({ 'roles.role': { $in: own } });
   if (department.code !== 'legal') or.push({ 'roles.role': 'executive' });
   const users = await User.find({ status: 'active', deletedAt: null, $or: or }).select('_id').lean();
   return users.map((u) => String(u._id));
@@ -157,12 +171,10 @@ async function readableDepartments(req: AuthedRequest): Promise<{ code: string; 
   return depts
     .filter((d) => {
       const id = String(d._id);
-      const implied = DEPARTMENT_MANAGER_IMPLIED_ROLES[d.code as string];
       const manages =
         assignments.some(
           (a) => a.role === 'department_manager' && String(a.departmentId ?? user.departmentId ?? '') === id,
-        ) ||
-        (!!implied && roles.includes(implied));
+        ) || managerRolesOf(d.code as string).some((r) => roles.includes(r));
       return manages || (executive && d.code !== 'legal');
     })
     .map((d) => ({ code: d.code as string, nameAr: d.nameAr as string }));

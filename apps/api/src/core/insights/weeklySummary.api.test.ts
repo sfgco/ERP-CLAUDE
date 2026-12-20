@@ -22,35 +22,39 @@ const get = (token: string, path: string) => request(app()).get(`/api/v1${path}`
 const SUNDAY = new Date('2026-12-20T06:00:00+03:00');
 const SATURDAY = new Date('2026-12-19T22:00:00+03:00');
 
-// Two test departments beside the registered ones: HR with figures that move, Legal with one figure.
-registerSummarySource({
-  department: 'hr',
-  figures: async (d) => [
-    {
-      key: 'up',
-      labelAr: 'الطلبات المقدمة',
-      unit: 'count',
-      value: d.from === '2026-12-13' ? 12 : 10,
-      link: '/hr/requests',
-    },
-    { key: 'same', labelAr: 'الطلبات المعتمدة', unit: 'count', value: 4, link: null },
-  ],
-});
-registerSummarySource({
-  department: 'legal',
-  figures: async (d) => [
-    {
-      key: 'n',
-      labelAr: 'الطلبات القانونية',
-      unit: 'count',
-      value: d.from === '2026-12-13' ? 2 : 1,
-      link: null,
-    },
-  ],
-});
+// Two test departments beside the registered ones: HR with figures that move, Legal with one figure. Registered after the
+// app, so the fixed HR source replaces the module's own (I9 part 3a registers HR's dashboard; its test is part3a's).
+const registerTestSources = () => {
+  registerSummarySource({
+    department: 'hr',
+    figures: async (d) => [
+      {
+        key: 'up',
+        labelAr: 'الطلبات المقدمة',
+        unit: 'count',
+        value: d.from === '2026-12-13' ? 12 : 10,
+        link: '/hr/requests',
+      },
+      { key: 'same', labelAr: 'الطلبات المعتمدة', unit: 'count', value: 4, link: null },
+    ],
+  });
+  registerSummarySource({
+    department: 'legal',
+    figures: async (d) => [
+      {
+        key: 'n',
+        labelAr: 'الطلبات القانونية',
+        unit: 'count',
+        value: d.from === '2026-12-13' ? 2 : 1,
+        link: null,
+      },
+    ],
+  });
+};
 
 async function setup() {
   app();
+  registerTestSources();
   await setSetting('auth.mfaRequiredRoles', [], SYSTEM_ACTOR);
   const hr = await makeDepartment('hr', 'الموارد البشرية');
   const legal = await makeDepartment('legal', 'الشؤون القانونية');

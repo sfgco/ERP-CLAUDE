@@ -20,7 +20,8 @@ import { canAccessQuote } from './quotes.service';
 import { Quote, SalesOrder } from './quotes.model';
 import { canAccessContract, runContractAlerts } from './contracts.service';
 import { CooperationCertificate, SalesContract } from './contracts.model';
-import { canAccessLibraryDoc } from './management.service';
+import { canAccessLibraryDoc, weeklyFigures } from './management.service';
+import { registerSummarySource } from '../../core/insights/weeklySummary';
 import { registerSalesReports } from './reports';
 import { customerContractStates, customersInContractState } from './customerFile';
 import { financeMayReadSource } from '../ops/share';
@@ -133,6 +134,9 @@ export function registerSalesModule(): void {
   registerTaskSourceResolver('sales_request', resolveRequest);
   // «الطلبات الواقفة» [DECISIONS §45 Q7, Q8; INSIGHTS_PLAN §3.5].
   registerSalesStaleSources();
+  // I9 part 3a [INSIGHTS_PLAN §3.6; DECISIONS §45 Q30]: «الملخص الأسبوعي» reads the dashboard's period cards at the
+  // department's reach — the Sales manager's — since the job has no caller.
+  registerSummarySource({ department: 'sales', figures: (week, now) => weeklyFigures(week, now) });
   // A corrected weight on a scrap request reaches the weight Sales copied [OPS_REVIEW_PLAN §3.6 finding 4].
   registerReceiptHandler('sales_request', onScrapReceipt);
   registerTagRenamer(async (scope, from, to) => {
