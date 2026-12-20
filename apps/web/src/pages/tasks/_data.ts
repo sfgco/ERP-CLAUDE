@@ -94,6 +94,53 @@ export const useTeam = (enabled = true) =>
     staleTime: 60_000,
   });
 
+/**
+ * One person of a task board's lists — its «الموظف» filter, «إسناد مهمة» and «إعادة الإسناد» [EP §16]: nothing personal.
+ */
+export type Assignee = Pick<
+  TeamMember,
+  | '_id'
+  | 'userId'
+  | 'fullNameAr'
+  | 'employeeNumber'
+  | 'positionId'
+  | 'departmentId'
+  | 'directReport'
+  | 'status'
+  | 'awayKind'
+  | 'awayUntil'
+  | 'openTasks'
+  | 'lateTasks'
+>;
+/**
+ * Whom the caller's board lists and may assign [DECISIONS §35 BD-r (a)]: `scope: 'organization'` — a member of Business
+ * Development or Governance and Oversight who assigns tasks, every active employee of the organisation; otherwise the
+ * people of «فريقي», as before. The API decides; the list only shows its answer.
+ */
+export const useAssignees = (enabled = true) =>
+  useQuery({
+    queryKey: ['team', 'assignees'],
+    queryFn: () => get<{ items: Assignee[]; scope: string }>('/hr/team/assignees'),
+    enabled,
+    staleTime: 60_000,
+  });
+
+/** An organisation-wide list grouped by department, departments and people in Arabic order; the rest under ''. */
+export function groupByDepartment(
+  people: Assignee[],
+  departments: { _id: string; nameAr?: string }[] | undefined,
+): { departmentId: string; nameAr: string; people: Assignee[] }[] {
+  const nameOf = new Map((departments ?? []).map((d) => [d._id, d.nameAr ?? '']));
+  const groups = new Map<string, Assignee[]>();
+  for (const p of people) {
+    const key = p.departmentId && nameOf.has(p.departmentId) ? p.departmentId : '';
+    groups.set(key, [...(groups.get(key) ?? []), p]);
+  }
+  return [...groups.entries()]
+    .map(([departmentId, list]) => ({ departmentId, nameAr: nameOf.get(departmentId) ?? '', people: list }))
+    .sort((a, b) => (!a.departmentId ? 1 : !b.departmentId ? -1 : a.nameAr.localeCompare(b.nameAr, 'ar')));
+}
+
 export const useTasks = (params: Record<string, string | number | boolean | undefined>, enabled = true) => {
   const qs = Object.entries(params)
     .filter(([, v]) => v !== undefined && v !== '' && v !== false)

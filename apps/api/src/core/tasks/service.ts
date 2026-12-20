@@ -61,11 +61,41 @@ export const lookupAssignee = (userId: string) => directory.lookup(userId);
 /** Source records a task may link to; the owning module registers a resolver (core records registry). */
 export const registerTaskSourceResolver = registerRecordResolver;
 
+// ------------------------------------------------------------------------------------------------
+// «لوحة مهام القسم» across the organisation [DECISIONS §35 BD-r (a)]: the members of the departments that register here
+// (Business Development and Governance and Oversight) who may assign tasks — `tasks:create` beyond their own tasks, i.e.
+// the department manager and a direct manager — may assign a task to any active employee of the organisation, not only
+// their department or team. The module registers its members' role codes; the core knows no department.
+// ------------------------------------------------------------------------------------------------
+const organizationWideAssignerRoles = new Set<string>();
+export function registerOrganizationWideAssigners(roleCodes: readonly string[]): void {
+  for (const code of roleCodes) organizationWideAssignerRoles.add(code);
+}
+/** Whether the caller's task board lists, and may assign, every active employee of the organisation. */
+export async function assignsOrganizationWide(req: AuthedRequest): Promise<boolean> {
+  if (!(req.auth.roleCodes ?? []).some((c) => organizationWideAssignerRoles.has(c))) return false;
+  const user = req.auth.user;
+  const eff = await effectivePermission(
+    user.roles as RoleAssignment[],
+    user.departmentId ? String(user.departmentId) : undefined,
+    'tasks',
+    'create',
+    String(user._id),
+  );
+  return !!eff && eff.scope !== 'own';
+}
+
 /**
  * The assignee must be an active employee in a department the actor manages, or one of the actor's
  * direct reports (EP §16). 'all' scope (HR, admin…) may assign anyone; self-assignment is always fine.
+ * `task: true` is a task's assignment (create, assign, reassign): a board that assigns across the organisation also
+ * accepts any active employee there [DECISIONS §35 BD-r (a)]; the other callers (tickets, report requests) keep this reach.
  */
-export async function assertAssignable(req: AuthedRequest, assigneeUserId: string): Promise<AssigneeInfo> {
+export async function assertAssignable(
+  req: AuthedRequest,
+  assigneeUserId: string,
+  opts: { task?: boolean } = {},
+): Promise<AssigneeInfo> {
   const info = await directory.lookup(assigneeUserId);
   if (!info || !info.active) throw badRequest('المكلّف ليس موظفًا على رأس العمل');
   const actor = String(req.auth.user._id);
@@ -76,6 +106,7 @@ export async function assertAssignable(req: AuthedRequest, assigneeUserId: strin
   const inDept = !!info.departmentId && (req.authz?.departmentIds ?? []).includes(info.departmentId);
   if (scope === 'department' && (inDept || isReport)) return info;
   if (scope === 'team' && isReport) return info;
+  if (opts.task && scope !== 'own' && (await assignsOrganizationWide(req))) return info;
   throw forbidden('لا يمكنك إسناد مهام خارج قسمك أو فريقك', 'assignee_out_of_scope');
 }
 
@@ -114,7 +145,7 @@ export async function createTask(req: AuthedRequest, body: CreateTaskInput) {
   const actor = actorFrom(req);
   let departmentId: string | undefined;
   if (body.assigneeId) {
-    const info = await assertAssignable(req, body.assigneeId);
+    const info = await assertAssignable(req, body.assigneeId, { task: true });
     departmentId =
       info.departmentId ?? (req.auth.user.departmentId ? String(req.auth.user.departmentId) : undefined);
   } else {
@@ -217,7 +248,7 @@ export async function assignTask(
   const previous = task.assigneeId ? String(task.assigneeId) : undefined;
   if (previous === assigneeId) throw badRequest('المهمة مسندة لهذا الموظف أصلًا');
   if (previous && !reason?.trim()) throw badRequest('سبب إعادة الإسناد مطلوب');
-  await assertAssignable(req, assigneeId);
+  await assertAssignable(req, assigneeId, { task: true });
   const before = task.toObject();
   const updated = await withTransaction(async (session) => {
     const set: Record<string, unknown> = { assigneeId };

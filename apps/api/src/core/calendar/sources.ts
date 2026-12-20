@@ -15,6 +15,11 @@ export interface CalendarItem {
   readOnly: true;
   location?: string;
   link?: { type: string; id: string; label?: string };
+  /**
+   * The departments the item belongs to in «التقويم المشترك» — what its «القسم» filter matches [DECISIONS §35 BD-r (b)];
+   * an item without any is shown only when no department is chosen.
+   */
+  departmentIds?: string[];
 }
 export type CalendarSource = (req: AuthedRequest, from: Date, to: Date) => Promise<CalendarItem[]>;
 const sources = new Map<string, CalendarSource>();

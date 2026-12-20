@@ -855,6 +855,9 @@ export async function visitSharedItems(req: AuthedRequest, from: Date, to: Date)
   if (done.length)
     for (const w of await WeightReceipt.find({ visitId: { $in: done }, supersededById: null }).select('visitId totalKg').lean())
       kg.set(String(w.visitId), (kg.get(String(w.visitId)) ?? 0) + (w.totalKg ?? 0));
+  // «القسم» of «التقويم المشترك» [DECISIONS §35 BD-r (b)]: a visit is Operations' and its source department's.
+  const codes = [...new Set(['ops', ...rows.map((v) => v.departmentCode).filter((c): c is string => !!c)])];
+  const deptId = new Map((await Department.find({ code: { $in: codes }, deletedAt: null }).select('code').lean()).map((d) => [d.code, String(d._id)]));
   return rows.map((v) => {
     const weight = kg.get(String(v._id));
     const own = code === 'ops';
@@ -871,6 +874,7 @@ export async function visitSharedItems(req: AuthedRequest, from: Date, to: Date)
       link: own
         ? { type: 'ops_visit', id: String(v._id), label: v.number }
         : { type: SOURCE_RECORD_TYPE[v.sourceType], id: String(v.sourceId), label: v.sourceNumber ?? v.number },
+      departmentIds: [...new Set([deptId.get('ops'), v.departmentCode ? deptId.get(v.departmentCode) : undefined].filter((d): d is string => !!d))],
     };
   });
 }

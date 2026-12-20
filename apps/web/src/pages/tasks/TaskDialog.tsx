@@ -11,7 +11,16 @@ import { errorMessage } from '@/lib/errors';
 import { Alert, Badge, Button, Dialog, Field, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { downloadAttachment } from '@/shared/files/FileUploader';
-import { TONE_BADGE, taskTone, useTeam, type Task, type TaskEvent } from './_data';
+import { useDepartments } from '@/lib/lookups';
+import {
+  TONE_BADGE,
+  groupByDepartment,
+  taskTone,
+  useAssignees,
+  type Assignee,
+  type Task,
+  type TaskEvent,
+} from './_data';
 
 interface Att {
   _id: string;
@@ -40,7 +49,10 @@ export function TaskDialog({ id, onClose }: { id: string | null; onClose: () => 
   });
   const managerScope =
     (user?.permissions.find((p) => p.resource === 'tasks')?.scope ?? 'own') !== 'own' && can('tasks', 'edit');
-  const team = useTeam(managerScope && !!id);
+  // «إعادة الإسناد» lists whom the API lets the caller assign — the organisation for Business Development and Governance
+  // and Oversight [DECISIONS §35 BD-r (a)], the team otherwise.
+  const team = useAssignees(managerScope && !!id);
+  const departments = useDepartments();
   const [mode, setMode] = useState<'return' | 'reassign' | null>(null);
   const [note, setNote] = useState('');
   const [target, setTarget] = useState('');
@@ -69,6 +81,12 @@ export function TaskDialog({ id, onClose }: { id: string | null; onClose: () => 
   const canReview = task?.status === 'waiting_review' && (isAssigner || managerScope);
   const canReassign = managerScope && open;
   const nameOf = (uid?: string | null) => team.data?.items.find((m) => m.userId === uid)?.fullNameAr;
+  const candidates = (team.data?.items ?? []).filter((m) => m.userId && m.userId !== task?.assigneeId);
+  const option = (m: Assignee) => (
+    <option key={m._id} value={m.userId}>
+      {m.fullNameAr} ({t('tasks.openCount', { count: m.openTasks })})
+    </option>
+  );
 
   return (
     <Dialog
@@ -196,13 +214,13 @@ export function TaskDialog({ id, onClose }: { id: string | null; onClose: () => 
               <Field label={t('tasks.assignee')} required>
                 <Select value={target} onChange={(e) => setTarget(e.target.value)}>
                   <option value="">—</option>
-                  {(team.data?.items ?? [])
-                    .filter((m) => m.userId && m.userId !== task.assigneeId)
-                    .map((m) => (
-                      <option key={m._id} value={m.userId}>
-                        {m.fullNameAr} ({t('tasks.openCount', { count: m.openTasks })})
-                      </option>
-                    ))}
+                  {team.data?.scope === 'organization'
+                    ? groupByDepartment(candidates, departments.data?.items).map((g) => (
+                        <optgroup key={g.departmentId || 'none'} label={g.nameAr || t('tasks.noDepartment')}>
+                          {g.people.map(option)}
+                        </optgroup>
+                      ))
+                    : candidates.map(option)}
                 </Select>
               </Field>
               {task.assigneeId && (

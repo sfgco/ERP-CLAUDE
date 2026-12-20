@@ -5,7 +5,7 @@ import { registerJob } from '../../core/jobs/registry';
 import { registerNumberLookup } from '../../core/records/numberSearch';
 import { GovNote, GovNotice, GovTask } from './model';
 import { govReach } from './access';
-import { registerWorkSource } from '../../core/tasks/service';
+import { registerOrganizationWideAssigners, registerWorkSource } from '../../core/tasks/service';
 import { canReadTaskFiles, govTaskWorkItems } from './tasks.service';
 import { runActionReminders, runTaskReminders } from './jobs';
 import { canReadNoteFiles, govActionWorkItems } from './notes.service';
@@ -26,6 +26,8 @@ let registered = false;
 export function registerGovernanceModule(): void {
   if (registered) return;
   registered = true;
+  // BD-r (a) [DECISIONS §35]: «لوحة مهام القسم» of Governance lists and assigns every active employee of the organisation.
+  registerOrganizationWideAssigners(['gov_staff', 'gov_manager']);
   registerWorkSource('gov_tasks', (req) => govTaskWorkItems(req));
   registerRecordAccess('gov_task', (req, id) => canReadTaskFiles(req, id));
   registerRecordLock('gov_task', async () => true);

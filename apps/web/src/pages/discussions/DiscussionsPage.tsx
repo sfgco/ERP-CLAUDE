@@ -31,8 +31,9 @@ import { useToast } from '@/shared/ui/Toast';
 import { discussionTone, useDiscussion, useDiscussions, type DiscussionRow } from './_data';
 
 /**
- * «النقاشات (مساحة التعاون)» [SAL §10.3]: my threads and my department's inbox, and «موضوع عام جديد» — a thread addressed
- * to a department with no record [DECISIONS §40 Q25]. The API decides who sees each thread.
+ * «مساحة التعاون» [SAL §10.3; DECISIONS §35 BD-r (c) — formerly «النقاشات (مساحة التعاون)»]: my threads and my
+ * department's inbox, and «موضوع عام جديد» — a thread addressed to a department with no record [DECISIONS §40 Q25].
+ * The API decides who sees each thread.
  */
 export function DiscussionsPage() {
   const { t } = useTranslation();

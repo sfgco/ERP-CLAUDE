@@ -22,7 +22,7 @@ import { claimAttachments } from '../../core/files/service';
 import { effectivePermission } from '../../core/rbac/service';
 import { Task } from '../../core/tasks/model';
 import { riyadhDate } from '../../core/dates/businessDays';
-import { summarizeWorkload } from '../../core/tasks/service';
+import { assignsOrganizationWide, summarizeWorkload } from '../../core/tasks/service';
 import { openTicketCounts } from '../tickets/service';
 import { custodiesHeldBy } from '../finance/reads';
 import { HrRequest } from './requests.model';
@@ -32,7 +32,7 @@ import { decrypt, encrypt } from '../../core/auth/crypto';
 import { Branch, Department, Position, Site, Unit } from '../../core/org/model';
 import { Contract, Custody, Employee } from './model';
 import { ProfileChangeRequest } from './profileChanges.model';
-import { employeeOfUser, hrUserIds, serializeEmployee, updateEmployee } from './service';
+import { ON_DUTY_STATUSES, employeeOfUser, hrUserIds, serializeEmployee, updateEmployee } from './service';
 
 export const portalRouter = Router();
 
@@ -396,6 +396,134 @@ portalRouter.get(
 );
 
 /**
+ * The population of «فريقي» [HR §6.2, EP §16]: direct reports (org chart) plus, for a department manager, everyone in
+ * the departments they manage — never the caller. `null` when the caller has nobody.
+ */
+async function teamPopulation(req: AuthedRequest) {
+  const user = req.auth.user;
+  const me = await Employee.findOne({ userId: user._id, deletedAt: null }).select('_id').lean();
+  const eff = await effectivePermission(
+    user.roles as RoleAssignment[],
+    user.departmentId ? String(user.departmentId) : undefined,
+    'hr.employees',
+    'view',
+    String(user._id),
+  );
+  const or: Record<string, unknown>[] = [];
+  if (me) or.push({ directManagerId: me._id });
+  if (eff?.scope === 'department' && eff.departmentIds.length)
+    or.push({ departmentId: { $in: eff.departmentIds } });
+  return { me, scope: eff?.scope ?? 'own', filter: or.length ? { $or: or, deletedAt: null, _id: { $ne: me?._id } } : null };
+}
+
+const TEAM_FIELDS =
+  'fullNameAr employeeNumber positionId departmentId directManagerId status secondment workEmail mobile userId';
+type TeamDoc = {
+  _id: unknown;
+  userId?: unknown;
+  fullNameAr: string;
+  employeeNumber: string;
+  positionId?: unknown;
+  departmentId?: unknown;
+  directManagerId?: unknown;
+  status: string;
+  workEmail?: string | null;
+  mobile?: string | null;
+  secondment?: {
+    destination?: string | null;
+    startDate?: Date | null;
+    endDate?: Date | null;
+    reportedAt?: Date | null;
+    reportAttachmentId?: unknown;
+  } | null;
+};
+
+/**
+ * One row per person: open / late tasks and, until when, a leave or a secondment (follow-up 3). `personal` adds what only
+ * «فريقي» shows — the work email, the mobile, the pending requests, the open tickets and the secondment's details; the
+ * assignee list of a board that assigns across the organisation never carries them [DECISIONS §35 BD-r (a); §34 b].
+ */
+async function teamRows(reports: TeamDoc[], meId: unknown, personal: boolean) {
+  const userIds = reports.map((r) => r.userId).filter(Boolean);
+  const now = new Date();
+  const [taskDocs, requestDocs] = await Promise.all([
+    Task.find({ assigneeId: { $in: userIds }, deletedAt: null, status: { $in: [...OPEN_TASK_STATUSES] } })
+      .select('assigneeId status dueAt')
+      .lean(),
+    personal
+      ? HrRequest.find({ requesterUserId: { $in: userIds }, deletedAt: null, closedAt: null })
+          .select('requesterUserId')
+          .lean()
+      : [],
+  ]);
+  // Away until (follow-up 3): secondment end, or the end of the latest approved leave that is still running.
+  const onLeave = reports.filter((r) => r.status === 'on_leave').map((r) => r.userId).filter(Boolean);
+  const leaves = onLeave.length
+    ? await HrRequest.find({
+        requesterUserId: { $in: onLeave },
+        type: 'leave',
+        state: { $in: ['approved', 'closed'] },
+        deletedAt: null,
+        'details.endDate': { $gte: new Date(now.getTime() - 2 * 86_400_000) },
+      })
+        .select('requesterUserId details')
+        .lean()
+    : [];
+  // details.endDate is stored as a Date; compare Riyadh calendar dates (review G10).
+  const todayStr = riyadhDate(now);
+  const leaveUntil = new Map<string, string>();
+  for (const l of leaves) {
+    const raw = (l.details as { endDate?: Date | string }).endDate;
+    if (!raw) continue;
+    const end = raw instanceof Date ? riyadhDate(raw) : String(raw).slice(0, 10);
+    if (end < todayStr) continue;
+    const k = String(l.requesterUserId);
+    if (!leaveUntil.get(k) || leaveUntil.get(k)! < end) leaveUntil.set(k, end);
+  }
+  const tasksBy = new Map(summarizeWorkload(taskDocs, now).items.map((r) => [r.userId, r]));
+  const ticketsBy = personal ? await openTicketCounts(userIds) : new Map<string, number>();
+  const reqBy = new Map<string, number>();
+  for (const r of requestDocs)
+    reqBy.set(String(r.requesterUserId), (reqBy.get(String(r.requesterUserId)) ?? 0) + 1);
+  return reports.map((r) => ({
+    _id: r._id,
+    userId: r.userId,
+    fullNameAr: r.fullNameAr,
+    employeeNumber: r.employeeNumber,
+    positionId: r.positionId,
+    departmentId: r.departmentId,
+    directReport: !!meId && String(r.directManagerId) === String(meId),
+    status: r.status,
+    awayKind: r.status === 'seconded' ? 'seconded' : r.status === 'on_leave' ? 'on_leave' : null,
+    awayUntil:
+      r.status === 'seconded'
+        ? (r.secondment?.endDate ?? null)
+        : r.status === 'on_leave'
+          ? (leaveUntil.get(String(r.userId)) ?? null)
+          : null,
+    openTasks: tasksBy.get(String(r.userId))?.open ?? 0,
+    lateTasks: tasksBy.get(String(r.userId))?.late ?? 0,
+    ...(personal
+      ? {
+          workEmail: r.workEmail,
+          mobile: r.mobile,
+          pendingRequests: reqBy.get(String(r.userId)) ?? 0,
+          openTickets: ticketsBy.get(String(r.userId)) ?? 0,
+          secondment: r.secondment?.destination
+            ? {
+                destination: r.secondment.destination,
+                startDate: r.secondment.startDate,
+                endDate: r.secondment.endDate,
+                reportedAt: r.secondment.reportedAt,
+                reportAttachmentId: r.secondment.reportAttachmentId,
+              }
+            : null,
+        }
+      : {}),
+  }));
+}
+
+/**
  * "فريقي" [HR §6.2, EP §16]: direct reports (org chart) plus, for a department manager, everyone in the
  * departments they manage — with open / late tasks and pending requests per person.
  */
@@ -403,97 +531,41 @@ portalRouter.get(
   '/team',
   requireAuth(),
   asyncHandler(async (req: AuthedRequest, res) => {
-    const user = req.auth.user;
-    const me = await Employee.findOne({ userId: user._id, deletedAt: null }).select('_id').lean();
-    const eff = await effectivePermission(
-      user.roles as RoleAssignment[],
-      user.departmentId ? String(user.departmentId) : undefined,
-      'hr.employees',
-      'view',
-      String(user._id),
-    );
-    const or: Record<string, unknown>[] = [];
-    if (me) or.push({ directManagerId: me._id });
-    if (eff?.scope === 'department' && eff.departmentIds.length)
-      or.push({ departmentId: { $in: eff.departmentIds } });
-    if (!or.length) return res.json({ items: [], scope: eff?.scope ?? 'own' });
-    const reports = await Employee.find({ $or: or, deletedAt: null, _id: { $ne: me?._id } })
-      .select(
-        'fullNameAr employeeNumber positionId departmentId directManagerId status secondment workEmail mobile userId',
-      )
-      .sort({ fullNameAr: 1 })
-      .lean();
-    const userIds = reports.map((r) => r.userId).filter(Boolean);
-    const now = new Date();
-    const [taskDocs, requestDocs] = await Promise.all([
-      Task.find({ assigneeId: { $in: userIds }, deletedAt: null, status: { $in: [...OPEN_TASK_STATUSES] } })
-        .select('assigneeId status dueAt')
-        .lean(),
-      HrRequest.find({ requesterUserId: { $in: userIds }, deletedAt: null, closedAt: null })
-        .select('requesterUserId')
-        .lean(),
-    ]);
-    // Away until (follow-up 3): secondment end, or the end of the latest approved leave that is still running.
-    const leaves = await HrRequest.find({
-      requesterUserId: { $in: userIds },
-      type: 'leave',
-      state: { $in: ['approved', 'closed'] },
-      deletedAt: null,
-      'details.endDate': { $gte: new Date(now.getTime() - 2 * 86_400_000) },
-    })
-      .select('requesterUserId details')
-      .lean();
-    // details.endDate is stored as a Date; compare Riyadh calendar dates (review G10).
-    const todayStr = riyadhDate(now);
-    const leaveUntil = new Map<string, string>();
-    for (const l of leaves) {
-      const raw = (l.details as { endDate?: Date | string }).endDate;
-      if (!raw) continue;
-      const end = raw instanceof Date ? riyadhDate(raw) : String(raw).slice(0, 10);
-      if (end < todayStr) continue;
-      const k = String(l.requesterUserId);
-      if (!leaveUntil.get(k) || leaveUntil.get(k)! < end) leaveUntil.set(k, end);
+    const { me, scope, filter } = await teamPopulation(req);
+    if (!filter) return res.json({ items: [], scope });
+    const reports = await Employee.find(filter).select(TEAM_FIELDS).sort({ fullNameAr: 1 }).lean<TeamDoc[]>();
+    res.json({ scope, items: await teamRows(reports, me?._id, true) });
+  }),
+);
+
+/**
+ * The people of «لوحة مهام القسم» — its «الموظف» filter and the assignee lists of «إسناد مهمة» and «إعادة الإسناد»
+ * [EP §16; DECISIONS §35 BD-r (a)]. For a member of Business Development or Governance and Oversight who may assign
+ * tasks (the core's `assignsOrganizationWide`), every active employee of the organisation (`scope: 'organization'`), by
+ * name, number, job and department with the open and late counts, nothing personal; for anyone else the population of
+ * «فريقي», as before. The API decides the assignment itself (`assertAssignable`).
+ */
+portalRouter.get(
+  '/team/assignees',
+  requireAuth(),
+  asyncHandler(async (req: AuthedRequest, res) => {
+    if (await assignsOrganizationWide(req)) {
+      const me = await Employee.findOne({ userId: req.auth.user._id, deletedAt: null }).select('_id').lean();
+      const everyone = await Employee.find({
+        deletedAt: null,
+        status: { $in: [...ON_DUTY_STATUSES] },
+        userId: { $ne: null },
+        ...(me ? { _id: { $ne: me._id } } : {}),
+      })
+        .select(TEAM_FIELDS)
+        .sort({ fullNameAr: 1 })
+        .lean<TeamDoc[]>();
+      return res.json({ scope: 'organization', items: await teamRows(everyone, me?._id, false) });
     }
-    const tasksBy = new Map(summarizeWorkload(taskDocs, now).items.map((r) => [r.userId, r]));
-    const ticketsBy = await openTicketCounts(userIds);
-    const reqBy = new Map<string, number>();
-    for (const r of requestDocs)
-      reqBy.set(String(r.requesterUserId), (reqBy.get(String(r.requesterUserId)) ?? 0) + 1);
-    res.json({
-      scope: eff?.scope ?? 'own',
-      items: reports.map((r) => ({
-        _id: r._id,
-        userId: r.userId,
-        fullNameAr: r.fullNameAr,
-        employeeNumber: r.employeeNumber,
-        positionId: r.positionId,
-        departmentId: r.departmentId,
-        directReport: !!me && String(r.directManagerId) === String(me._id),
-        status: r.status,
-        workEmail: r.workEmail,
-        mobile: r.mobile,
-        awayKind: r.status === 'seconded' ? 'seconded' : r.status === 'on_leave' ? 'on_leave' : null,
-        awayUntil:
-          r.status === 'seconded'
-            ? (r.secondment?.endDate ?? null)
-            : r.status === 'on_leave'
-              ? (leaveUntil.get(String(r.userId)) ?? null)
-              : null,
-        openTasks: tasksBy.get(String(r.userId))?.open ?? 0,
-        lateTasks: tasksBy.get(String(r.userId))?.late ?? 0,
-        pendingRequests: reqBy.get(String(r.userId)) ?? 0,
-        openTickets: ticketsBy.get(String(r.userId)) ?? 0,
-        secondment: r.secondment?.destination
-          ? {
-              destination: r.secondment.destination,
-              startDate: r.secondment.startDate,
-              endDate: r.secondment.endDate,
-              reportedAt: r.secondment.reportedAt,
-              reportAttachmentId: r.secondment.reportAttachmentId,
-            }
-          : null,
-      })),
-    });
+    const { me, scope, filter } = await teamPopulation(req);
+    if (!filter) return res.json({ items: [], scope });
+    const reports = await Employee.find(filter).select(TEAM_FIELDS).sort({ fullNameAr: 1 }).lean<TeamDoc[]>();
+    res.json({ scope, items: await teamRows(reports, me?._id, false) });
   }),
 );
 
