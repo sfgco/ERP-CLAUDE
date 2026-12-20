@@ -974,6 +974,9 @@
           "awaiting_finance": "عروض أسعار للاعتماد",
           "updated": "تحديث تذكرة",
           "delivered": "تسليم مشتريات"
+        },
+        "campaign_file": {
+          "shared": "ملف حملة للمبيعات"
         }
       },
       "sustainability": {
