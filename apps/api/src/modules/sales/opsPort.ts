@@ -37,9 +37,10 @@ const SCRAP_WORKING = ['price_agreed', 'pickup_scheduled'];
 const SCRAP_DONE = ['collected', 'transferred'];
 
 /** Where the request stands for Operations (OPS_PHASES). */
-export function salesPhase(r: Pick<SalesRequestDoc, 'state' | 'holder'> & { operations?: { completedAt?: Date | null } | null; scrap?: { actualWeightKg?: number | null } | null }): OpsPhase {
+export function salesPhase(r: Pick<SalesRequestDoc, 'state' | 'holder'> & { type?: string | null; operations?: { completedAt?: Date | null } | null; scrap?: { actualWeightKg?: number | null } | null }): OpsPhase {
   const s = r.state;
-  if (s === 'ops_new') return 'new';
+  // SAL-c: a material sale reaches Operations when its price is agreed — new to Operations there.
+  if (s === 'ops_new' || (r.type === 'materialSale' && s === 'price_agreed')) return 'new';
   if (['ops_review', 'ops_scheduled', 'ops_in_progress', 'ops_postponed', ...SCRAP_WORKING].includes(s)) return 'in_progress';
   if (s === 'ops_completed' || SCRAP_DONE.includes(s)) return 'completed';
   if (s === 'ops_cancelled' || s === 'ops_rejected') return 'closed';
@@ -163,8 +164,14 @@ async function toRows(docs: SalesRequestDoc[]): Promise<OpsSourceRow[]> {
 
 const F = (key: string, kind: OpsActionField['kind'], labelAr: string, required = false): OpsActionField => ({ key, kind, labelAr, required });
 /** The fields each Operations transition asks for (the Sales payload keys; Operations never sees a price field). */
-function fieldsFor(code: string, required: string[]): OpsActionField[] {
+function fieldsFor(code: string, required: string[], type?: string | null): OpsActionField[] {
   const req = (k: string) => required.includes(k);
+  // SAL-c [DECISIONS §44 Q40 (a)]: a material sale's load and the weight that leaves, with its delivery note.
+  if (type === 'materialSale') {
+    if (code === 'schedule_pickup') return [F('scheduledVisitAt', 'datetime', 'موعد التحميل', true)];
+    if (code === 'record_collection')
+      return [F('actualWeightKg', 'kg', 'الوزن الخارج (كجم)', true), F('deliveryReportAttachmentIds', 'files', 'محضر التسليم', true)];
+  }
   switch (code) {
     case 'ops_schedule':
     case 'schedule_pickup':
@@ -222,7 +229,7 @@ export const salesOpsPort: OpsSourcePort = {
     const actions: OpsActionDescriptor[] = def.transitions
       .filter((t) => t.from.includes(r.state) && t.allow.some((a) => OPS_RELATIONS.includes(a)) && t.allow.some((a) => rel.includes(a)))
       .filter((t, i, all) => all.findIndex((x) => x.code === t.code) === i)
-      .map((t) => ({ code: t.code, labelAr: t.labelAr, requireReason: t.requireReason, fields: fieldsFor(t.code, t.requiredFields ?? []) }));
+      .map((t) => ({ code: t.code, labelAr: t.labelAr, requireReason: t.requireReason, fields: fieldsFor(t.code, t.requiredFields ?? [], r.type) }));
     const sales = await salesFactsOf(r);
     const facts: { labelAr: string; value: string }[] = [
       { labelAr: 'نوع الخدمة', value: r.typeAr },
@@ -250,6 +257,8 @@ export const salesOpsPort: OpsSourcePort = {
     // R4 [SAL §5.1; DECISIONS §42 Q29, Q52, Q53, §44 O1]: what Sales set, read-only for Operations. «عدد الزيارات» and
     // «المواد» moved to the block «بيانات المبيعات» (OR4), in `extra.salesFacts`.
     show('مادة الحاوية', d.containerMaterial);
+    // SAL-c: the material sold, as the price list names it (the price itself stays with Sales and Finance).
+    show('المادة المباعة', (r as unknown as { materialSale?: { priceItemNameAr?: string } }).materialSale?.priceItemNameAr);
     if (r.type === 'containerSale') {
       show('موعد التسليم للعميل', typeof d.requestedDeliveryDate === 'string' ? riyadhDate(new Date(d.requestedDeliveryDate)) : undefined);
       show('تاريخ استلام المشتريات للحاويات', r.procurement?.deliveryDate ? riyadhDate(new Date(r.procurement.deliveryDate)) : undefined);
@@ -284,14 +293,14 @@ export const salesOpsPort: OpsSourcePort = {
     };
   },
   async act(req, id, input) {
-    const r = await SalesRequest.findOne({ _id: Types.ObjectId.isValid(id) ? id : undefined, deletedAt: null }).select('workflowType').lean();
+    const r = await SalesRequest.findOne({ _id: Types.ObjectId.isValid(id) ? id : undefined, deletedAt: null }).select('workflowType type').lean();
     if (!r) throw badRequest('الطلب غير موجود');
     const def = await loadDef(r);
     const defs = def.transitions.filter((t) => t.code === input.action);
     if (!defs.length) throw badRequest('إجراء غير معروف');
     // Only the Operations transitions go through this port; Sales' own steps stay on the Sales page.
     if (!defs.some((t) => t.allow.some((a) => OPS_RELATIONS.includes(a)))) throw forbidden('هذا الإجراء من صلاحيات القسم المحيل');
-    const allowed = new Set([...fieldsFor(input.action, defs[0].requiredFields ?? []).map((f) => f.key), 'opsVisitNumber', 'receiptReportAttachmentIds', 'deliveryReportAttachmentIds']);
+    const allowed = new Set([...fieldsFor(input.action, defs[0].requiredFields ?? [], r.type).map((f) => f.key), 'opsVisitNumber', 'receiptReportAttachmentIds', 'deliveryReportAttachmentIds']);
     const payload = Object.fromEntries(Object.entries(input.values).filter(([k]) => allowed.has(k)));
     await transitionRequest(req, id, { transition: input.action, payload, reason: input.reason, note: input.note, attachmentIds: [] } as never);
   },

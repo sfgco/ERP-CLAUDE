@@ -23,6 +23,7 @@ import { requireAuth } from '../../core/auth/middleware';
 import { authorize } from '../../core/rbac/authorize';
 import { getSetting } from '../../core/settings/service';
 import * as svc from './requests.service';
+import { PriceItem } from './pricing.model';
 import { listMaterials } from '../ops/weights/materials';
 
 /**
@@ -42,6 +43,10 @@ salesRequestsRouter.get(
       incomingHolders: await svc.incomingHoldersFor(req),
       // «المواد» (R4, DECISIONS §44 O1): the one materials list, active entries only; «لا يوجد» is the form's own choice.
       materials: (await listMaterials(true)).map((m) => ({ code: m.code, nameAr: m.nameAr })),
+      // «بيع مواد» (SAL-c, DECISIONS §44 Q40 (a)): the price list's active materials priced by the ton, names only.
+      tonMaterials: (
+        await PriceItem.find({ deletedAt: null, active: true, kind: 'material', unit: 'ton' }).sort({ category: 1, nameAr: 1 }).select('nameAr category').lean()
+      ).map((i) => ({ _id: String(i._id), nameAr: i.nameAr, category: i.category ?? '' })),
     });
   }),
 );

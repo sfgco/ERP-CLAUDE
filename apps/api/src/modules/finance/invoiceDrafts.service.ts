@@ -99,6 +99,8 @@ export async function createDraft(req: AuthedRequest, input: InvoiceDraftInput) 
   const weights = input.opsJobId ? await jobWeights(input.opsJobId) : null;
   if (input.opsJobId && !weights) throw badRequest('العملية التشغيلية غير منفذة أو لا أوزان مسجلة عليها', [{ path: 'opsJobId', message: 'اختر عملية منفذة بأوزان' }]);
   if (weights && (await jobAlreadyInvoiced(weights.jobId))) throw conflict('فُوترت أوزان هذه العملية التشغيلية مسبقًا', { code: 'ops_job_invoiced' });
+  // SAL-c: the Sales type of a request sold by weight — scrap, or «بيع مواد» — is the invoice's service.
+  let soldType = 'scrap';
   if (input.source === 'order') {
     const pre = await prefillInvoice({ salesOrderId: input.salesOrderId });
     let lines = pre.lines;
@@ -117,6 +119,7 @@ export async function createDraft(req: AuthedRequest, input: InvoiceDraftInput) 
     // F7 [DECISIONS §30 Q8]: scrap the cooperative sells — the actual weight from Operations, the price Sales agreed.
     if (weights) throw badRequest('وزن السكراب الفعلي مسجَّل على الطلب نفسه', [{ path: 'opsJobId', message: 'غير متاح للسكراب' }]);
     const sc = await scrapForInvoicing(input.salesRequestId!);
+    soldType = sc?.type ?? 'scrap';
     if (!sc) throw notFound('طلب السكراب غير موجود أو ليس بيعاً مستلماً بوزنه الفعلي');
     if (sc.invoiceId) throw conflict('فُوتر طلب السكراب هذا مسبقًا', { code: 'scrap_invoiced' });
     const tons = (sc.actualWeightKg ?? 0) / 1000;
@@ -129,7 +132,8 @@ export async function createDraft(req: AuthedRequest, input: InvoiceDraftInput) 
       customerId: sc.customerId,
       ownerUserId: sc.ownerUserId,
       departmentId: sc.departmentId,
-      lines: [lineFrom({ descriptionAr: `سكراب — ${sc.title}`, unit: 'ton', quantity: Math.round(tons * 1000) / 1000, unitPriceHalalas: unitPrice })],
+      // SAL-c: a material sale («بيع مواد») is billed on the same path; Sales' read names its line.
+      lines: [lineFrom({ descriptionAr: sc.lineAr, unit: 'ton', quantity: Math.round(tons * 1000) / 1000, unitPriceHalalas: unitPrice })],
       sourceRemainingHalalas: null,
       sourceRef: { type: 'sales_request', id: new Types.ObjectId(sc._id), number: sc.number },
       opsJobIds: [],
@@ -176,7 +180,7 @@ export async function createDraft(req: AuthedRequest, input: InvoiceDraftInput) 
   const terms = await getSetting('finance.defaultPaymentTermsDays');
   const dueDay = input.dueDate ?? (terms ? addDays(riyadhToday(), terms) : undefined);
   const snap = await customerSnapshot(base.customerId, base.partyId);
-  const serviceType = base.source === 'order' || base.source === 'contract' ? await serviceTypeOfSource({ salesOrderId: base.salesOrderId, contractId: base.contractId }) : base.source === 'scrap' ? 'scrap' : undefined;
+  const serviceType = base.source === 'order' || base.source === 'contract' ? await serviceTypeOfSource({ salesOrderId: base.salesOrderId, contractId: base.contractId }) : base.source === 'scrap' ? soldType : undefined;
   const actor = actorFrom(req);
   const doc = await withTransaction(async (session) => {
     const [d] = await Invoice.create(
@@ -698,7 +702,7 @@ export async function readyQueue(req: AuthedRequest, q: { kind?: InvoiceReadyKin
     rows.push({ key: `ops:${j.jobId}`, kind: 'ops', kindAr: INVOICE_READY_KIND_AR.ops, id: j.jobId, number: link?.number ?? j.number, customerId: link?.customerId ?? j.customerId, customerName: j.beneficiaryName, amountHalalas: null, at: j.completedNoticeAt, detailAr: `${j.serviceAr} — ${j.totalKg.toLocaleString('en-US')} كجم`, billingRequest: null, draftIds: draftsOf((d) => d.opsJobIds.some((x) => String(x) === j.jobId)), opsJob: jobOf(j), entryIds: [], ownerUserId: null });
   }
   for (const sc of scrap)
-    rows.push({ key: `scrap:${sc._id}`, kind: 'scrap', kindAr: INVOICE_READY_KIND_AR.scrap, id: sc._id, number: sc.number, customerId: sc.customerId, customerName: '', amountHalalas: sc.agreedPriceHalalas, at: sc.collectedAt, detailAr: `${sc.title} — ${(sc.actualWeightKg ?? 0).toLocaleString('en-US')} كجم`, billingRequest: null, draftIds: draftsOf((d) => d.sourceRef?.type === 'sales_request' && String(d.sourceRef.id) === sc._id), opsJob: null, entryIds: [], ownerUserId: sc.ownerUserId });
+    rows.push({ key: `scrap:${sc._id}`, kind: 'scrap', kindAr: sc.type === 'materialSale' ? sc.kindAr : INVOICE_READY_KIND_AR.scrap, id: sc._id, number: sc.number, customerId: sc.customerId, customerName: '', amountHalalas: sc.agreedPriceHalalas, at: sc.collectedAt, detailAr: `${sc.title} — ${(sc.actualWeightKg ?? 0).toLocaleString('en-US')} كجم`, billingRequest: null, draftIds: draftsOf((d) => d.sourceRef?.type === 'sales_request' && String(d.sourceRef.id) === sc._id), opsJob: null, entryIds: [], ownerUserId: sc.ownerUserId });
   for (const r of revenue)
     rows.push({ key: `initiative:${r._id}`, kind: 'initiative', kindAr: INVOICE_READY_KIND_AR.initiative, id: r._id, number: r.initiativeNumber, customerId: null, customerName: r.entityName, amountHalalas: r.amountHalalas, at: r.decidedAt, detailAr: `${r.initiativeName} — ${r.basis}`, billingRequest: null, draftIds: draftsOf((d) => d.sourceRef?.type === 'initiative' && String(d.sourceRef.id) === r._id), opsJob: null, entryIds: [], ownerUserId: null });
   const names = await customerLabels(rows.map((r) => r.customerId).filter(Boolean));

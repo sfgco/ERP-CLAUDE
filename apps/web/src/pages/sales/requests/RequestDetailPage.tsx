@@ -33,7 +33,7 @@ import { RouteStrip } from './RouteStrip';
 import {
   SERVICE_FIELDS,
   SINGLE_FILE_KEYS,
-  TRANSITION_FIELDS,
+  transitionFields,
   TRANSITION_FILES,
   holderTone,
   stateTone,
@@ -99,6 +99,8 @@ export function RequestDetailPage() {
     if (f?.kind === 'materials') return r.materialsAr?.join(t('common.listSeparator')) || '—';
     if (f?.kind === 'contact')
       return r.siteContact ? [r.siteContact.name, r.siteContact.phone].filter(Boolean).join(' — ') : '—';
+    // SAL-c: the material by its price-list name (copied when the price is agreed).
+    if (f?.kind === 'priceItem') return r.materialSale?.priceItemNameAr || '—';
     return String(v);
   };
   // R4: the facts of the hand-over are edited while Sales holds the request, before Finance approved it.
@@ -345,6 +347,34 @@ export function RequestDetailPage() {
                   )}
                 </div>
               )}
+            </Card>
+          )}
+          {/* SAL-c [DECISIONS §44 Q40 (a)]: the price per ton from the price list, the weight that left and the money —
+              read-only; Operations records the weight, Finance invoices and collects. */}
+          {r.type === 'materialSale' && (
+            <Card title={t('sales.requests.materialSale.panel')}>
+              <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+                <Row k={t('sales.requests.materialSale.pricePerTon')} v={sar(r.materialSale?.pricePerTonHalalas)} />
+                <Row
+                  k={t('sales.requests.materialSale.validFrom')}
+                  v={r.materialSale?.priceValidFrom ? formatDate(r.materialSale.priceValidFrom) : '—'}
+                />
+                <Row
+                  k={t('sales.requests.materialSale.weightOut')}
+                  v={r.scrap?.actualWeightKg != null ? `${r.scrap.actualWeightKg.toLocaleString('ar-SA-u-nu-latn')} ${t('sales.requests.kg')}` : '—'}
+                />
+                <Row k={t('sales.requests.materialSale.amount')} v={sar(r.scrap?.agreedPriceHalalas)} />
+                <Row k={t('sales.requests.materialSale.deliveryNote')} v={files(r.operations?.deliveryReportAttachmentIds)} />
+                <Row k={t('sales.requests.scrap.invoice')} v={r.scrap?.invoiceNumber ?? '—'} />
+                <Row
+                  k={t('sales.requests.scrap.transferStatus')}
+                  v={
+                    <Badge tone={r.scrap?.transferStatus === 'transferred' ? 'green' : 'amber'}>
+                      {t(`sales.scrapTransfer.${r.scrap?.transferStatus ?? 'not_transferred'}`)}
+                    </Badge>
+                  }
+                />
+              </dl>
             </Card>
           )}
           {r.type === 'scrap' && (
@@ -763,7 +793,7 @@ function ActionDialog({
   const m = useMutation({
     mutationFn: () => {
       const payload: Record<string, unknown> = {};
-      for (const f of TRANSITION_FIELDS[action!.code] ?? []) {
+      for (const f of transitionFields(request.type, action!.code)) {
         const v = values[f.key];
         if (!v) continue;
         if (f.kind === 'number' || f.kind === 'kg') payload[f.key] = Number(v);
@@ -799,7 +829,7 @@ function ActionDialog({
     },
   });
   if (!action) return null;
-  const fields = TRANSITION_FIELDS[action.code] ?? [];
+  const fields = transitionFields(request.type, action.code);
   const fileSlots = TRANSITION_FILES[action.code] ?? [];
   return (
     <Dialog open onClose={onClose} title={action.labelAr}>

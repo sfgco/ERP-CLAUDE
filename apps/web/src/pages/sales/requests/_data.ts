@@ -113,6 +113,8 @@ export interface RequestDetail extends RequestRow {
     transferredAt?: string;
   };
   assetReturn?: { nextConversationAt?: string; nonCooperationReason?: string };
+  /** SAL-c «بيع مواد»: the price per ton read from the price list when the price was agreed. */
+  materialSale?: { priceItemId?: string; priceItemNameAr?: string; pricePerTonHalalas?: number; priceValidFrom?: string; priceAgreedAt?: string };
   relations: string[];
   actions: ActionDef[];
   canEdit: boolean;
@@ -181,6 +183,8 @@ export interface RequestsMeta {
   incomingHolders: RequestHolder[];
   /** The one materials list (R4, DECISIONS §44 O1). */
   materials: { code: string; nameAr: string }[];
+  /** SAL-c: the price list's materials sold by the ton, for «بيع مواد». */
+  tonMaterials?: { _id: string; nameAr: string; category: string }[];
 }
 
 const qs = (params: Record<string, string | number | boolean | undefined>) =>
@@ -255,7 +259,9 @@ export type FieldKind =
   /** R4: one of the customer file's contacts. */
   | 'contact'
   /** R4: the one materials list, or «لا يوجد» alone (DECISIONS §44 O1). */
-  | 'materials';
+  | 'materials'
+  /** SAL-c: a material of the price list sold by the ton. */
+  | 'priceItem';
 export interface FieldDef {
   key: string;
   kind: FieldKind;
@@ -358,6 +364,17 @@ export const SERVICE_FIELDS: Record<SalesServiceType, FieldDef[]> = {
     { key: 'visitCount', kind: 'number', required: true },
     { key: 'materialCodes', kind: 'materials', required: true },
   ],
+  // SAL-c «بيع مواد» [DECISIONS §44 Q40 (a), O6]: the buyer is the customer; the price per ton comes from the price list.
+  materialSale: [
+    { key: 'priceItemId', kind: 'priceItem', required: true },
+    { key: 'estimatedQuantityKg', kind: 'kg' },
+    { key: 'region', kind: 'text' },
+    { key: 'address', kind: 'text' },
+    { key: 'siteContactId', kind: 'contact' },
+    { key: 'visitCount', kind: 'number', required: true },
+    { key: 'materialCodes', kind: 'materials', required: true },
+    { key: 'notes', kind: 'textarea' },
+  ],
   assetReturn: [
     { key: 'region', kind: 'text' },
     { key: 'facilitySize', kind: 'text' },
@@ -370,6 +387,12 @@ export const SERVICE_FIELDS: Record<SalesServiceType, FieldDef[]> = {
   ],
 };
 
+/**
+ * The fields of one transition on one type: a material sale's «اعتماد سعر الطن» carries none — the price per ton is read
+ * from the price list (SAL-c, DECISIONS §44 Q40 (a)).
+ */
+export const transitionFields = (type: string, code: string): FieldDef[] =>
+  type === 'materialSale' && code === 'agree_price' ? [] : (TRANSITION_FIELDS[code] ?? []);
 /** Payload fields a transition may carry, by transition code (the service validates them). */
 export const TRANSITION_FIELDS: Record<string, FieldDef[]> = {
   procurement_to_finance: [

@@ -170,11 +170,18 @@ export async function soldRevenueByPlace(fromDay: string, toDay: string, opts: {
   };
   const sign = (d?: string | null) => (d === 'credit_note' ? -1 : 1);
   const kgOf = (l: { unit?: string | null; quantity?: number | null }) => Math.round((l.quantity ?? 0) * (KG_PER_UNIT[l.unit ?? ''] ?? 0));
+  const wanted = new Set(items);
   for (const i of scrap) {
     const weight = (i.docType ?? 'invoice') === 'invoice' ? i.lines.reduce((s, l) => s + kgOf(l), 0) : 0;
-    add('scrap', scrapPlaces.get(String(i.sourceRef?.id)), i._id, sign(i.docType) * i.subtotalHalalas, weight);
+    const place = scrapPlaces.get(String(i.sourceRef?.id));
+    // SAL-c [DECISIONS §44 Q25, Q40 (a)]: a material sale («بيع مواد») is billed on the scrap path, and counts with the
+    // materials asked for, at the site the load left from; a material sale of another item is in neither row.
+    if (place?.type === 'materialSale') {
+      if (place.priceItemId && wanted.has(place.priceItemId)) add('material', place, i._id, sign(i.docType) * i.subtotalHalalas, weight);
+      continue;
+    }
+    add('scrap', place, i._id, sign(i.docType) * i.subtotalHalalas, weight);
   }
-  const wanted = new Set(items);
   for (const i of material) {
     const lines = i.lines.filter((l) => l.itemId && wanted.has(String(l.itemId)));
     const weight = (i.docType ?? 'invoice') === 'invoice' ? lines.reduce((s, l) => s + kgOf(l), 0) : 0;

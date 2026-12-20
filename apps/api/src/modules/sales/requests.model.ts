@@ -92,6 +92,18 @@ const salesRequestSchema = new Schema(
       transferredAt: { type: Date },
       transferredByUserId: { type: Schema.Types.ObjectId },
     },
+    /**
+     * «بيع مواد» (SAL-c) [DECISIONS §44 Q40 (a); SAL §7.1]: the price per ton read from the price list when the price is
+     * agreed — a copy, so a later price entry does not change a sale already agreed. The weight, the invoice and the money
+     * follow the scrap sale's fields (`scrap`, direction «بيع»).
+     */
+    materialSale: {
+      priceItemId: { type: Schema.Types.ObjectId },
+      priceItemNameAr: { type: String },
+      pricePerTonHalalas: { type: Number },
+      priceValidFrom: { type: Date },
+      priceAgreedAt: { type: Date },
+    },
     assetReturn: {
       nextConversationAt: { type: Date },
       reminderSentFor: { type: Date },

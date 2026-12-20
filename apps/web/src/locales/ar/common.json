@@ -3046,6 +3046,7 @@
       "not_done": "لم تتم"
     },
     "requestFields": {
+      "priceItemId": "المادة (من قائمة الأسعار بالطن)",
       "region": "المنطقة",
       "containerType": "نوع الحاوية",
       "size": "الحجم",
@@ -3191,6 +3192,15 @@
         "weightsKg": "الأوزان",
         "receiptReports": "محاضر الاستلام",
         "deliveryReports": "محاضر التسليم"
+      },
+      "materialSale": {
+        "panel": "بيع المواد",
+        "noItems": "لا توجد مادة بالطن في قائمة الأسعار بعد؛ يضيفها مسؤول الأسعار",
+        "pricePerTon": "سعر الطن (من قائمة الأسعار)",
+        "validFrom": "السعر ساري من",
+        "weightOut": "الوزن الخارج",
+        "amount": "المبلغ التقديري للفوترة",
+        "deliveryNote": "محضر التسليم"
       },
       "scrap": {
         "proposedPrice": "السعر المقترح",

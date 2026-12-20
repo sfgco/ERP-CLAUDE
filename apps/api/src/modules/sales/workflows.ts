@@ -372,6 +372,43 @@ const SCRAP_BASE = build(
 );
 /** Version 2 (Finance F7, DECISIONS §30 Q8): the Finance stage of a scrap purchase; stored v1 defaults upgrade. */
 const SCRAP: WorkflowDefinitionInput = { ...SCRAP_BASE, version: 2 };
+/**
+ * «بيع مواد» (SAL-c) [DECISIONS §44 N9, Q39, Q40 (a), O6; SAL §5.6, §7.1; OPS §2.2]: the scrap sale's steps without the
+ * inspection at a customer's site — the price per ton read from the price list, which hands the request to Operations;
+ * the scheduled load; the outgoing weight and the delivery note; then Finance's invoice from «جاهز للفوترة» and the
+ * receipt that moves it to «تم التحويل». The cooperative sells: the money is never typed on the request.
+ */
+const MATERIAL_SALE = build(
+  'materialSale',
+  'طلب بيع مواد',
+  {
+    ...states(S('new', { owner: 'requester' })),
+    ...states(
+      S('price_agreed', { slaBusinessDays: 3, owner: 'department' }),
+      S('pickup_scheduled', { owner: 'department' }),
+      S('ops_postponed', { category: 'waiting', owner: 'department' }),
+      S('ops_cancelled', { owner: 'requester' }),
+      S('ops_rejected', { owner: 'requester' }),
+      S('collected', { owner: 'requester' }),
+      S('transferred', { owner: 'requester' }),
+    ),
+  },
+  [
+    T('agree_price', 'اعتماد سعر الطن من قائمة الأسعار وإحالة الطلب إلى التشغيل', ['new'], 'price_agreed', SALES),
+    T('schedule_pickup', 'جدولة التحميل', ['price_agreed', 'ops_postponed'], 'pickup_scheduled', OPS, {
+      requiredFields: ['scheduledVisitAt'],
+    }),
+    T('record_collection', 'تسجيل الوزن الخارج ومحضر التسليم', ['pickup_scheduled'], 'collected', OPS, {
+      requiredFields: ['actualWeightKg', 'deliveryReportAttachmentIds'],
+    }),
+    T('ops_postpone', 'مؤجل', ['pickup_scheduled'], 'ops_postponed', OPS, { requireReason: true }),
+    T('ops_cancel', 'ملغي', ['price_agreed', 'pickup_scheduled', 'ops_postponed'], 'ops_cancelled', OPS, {
+      requireReason: true,
+    }),
+    T('ops_reject', 'مرفوض', ['price_agreed'], 'ops_rejected', OPS, { requireReason: true }),
+    T('resend_to_operations', 'إعادة الإحالة إلى التشغيل', ['ops_cancelled', 'ops_rejected'], 'price_agreed', SALES),
+  ],
+);
 /** §5.7 رجيع الأصول: the cooperation status is the state; a reason is required for «لم يتم التعاون». */
 const ASSET_RETURN: WorkflowDefinitionInput = {
   type: workflowTypeFor('assetReturn'),
@@ -402,6 +439,7 @@ export const SALES_WORKFLOWS: WorkflowDefinitionInput[] = [
   RENTAL,
   SCRAP,
   ASSET_RETURN,
+  MATERIAL_SALE,
 ];
 export const SALES_WORKFLOW_BY_TYPE: Record<SalesServiceType, WorkflowDefinitionInput> = Object.fromEntries(
   SALES_SERVICE_TYPES.map((t) => [t, SALES_WORKFLOWS.find((w) => w.type === workflowTypeFor(t))!]),

@@ -26,6 +26,8 @@ import {
   opsStageRelations,
 } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
+import { PriceItem } from './pricing.model';
+import { effectivePrices } from './pricing.service';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
 import { nextNumber } from '../../core/numbering/service';
@@ -152,7 +154,7 @@ export async function visibilityFilter(req: AuthedRequest): Promise<FilterQuery<
   const holders = await incomingHoldersFor(req);
   if (holders.length) or.push({ holdersInvolved: { $in: holders } });
   // Scrap is visible to Sales and Operations at every state [SAL §5.6 «ظهور جميع طلبات السكراب لدى المبيعات والمشاريع»].
-  if (holders.includes('ops')) or.push({ type: 'scrap' });
+  if (holders.includes('ops')) or.push({ type: { $in: SOLD_BY_WEIGHT } });
   return or.length ? { $or: or } : null;
 }
 export async function canAccessRequest(req: AuthedRequest, id: string): Promise<boolean> {
@@ -203,7 +205,9 @@ function assertOpsFactsFor(r: Pick<SalesRequestDoc, 'type' | 'state' | 'details'
   const container = r.type === 'containerSale';
   if (container && code === 'send_to_operations' && r.state === 'customer_approved' && r.needsProcurement !== false)
     throw conflict('طلب بيع الحاويات يُحال إلى التشغيل تلقائياً عند استلام المشتريات للحاويات كاملة');
-  if (!TO_OPERATIONS.includes(code) && !(container && code === 'send_to_procurement')) return;
+  // SAL-c: a material sale reaches Operations when its price is agreed.
+  const toOps = TO_OPERATIONS.includes(code) || (r.type === 'materialSale' && code === 'agree_price');
+  if (!toOps && !(container && code === 'send_to_procurement')) return;
   const missing: { path: string; message: string }[] = [];
   if (typeof d.visitCount !== 'number') missing.push({ path: 'details.visitCount', message: 'عدد الزيارات مطلوب' });
   if (!Array.isArray(d.materialCodes) || !d.materialCodes.length)
@@ -227,6 +231,12 @@ async function assertDetailsRefs(customerId: unknown, details: Record<string, un
       if (codes.length > 1)
         throw badRequest('«لا يوجد» لا تُختار مع مواد أخرى', [{ path: 'details.materialCodes', message: 'إما مواد أو «لا يوجد»' }]);
     } else await assertMaterials(codes, 'details.materialCodes');
+  }
+  if (details.priceItemId !== undefined) {
+    // SAL-c [SAL §7.1]: a material of the price list, priced by the ton.
+    const item = await PriceItem.findOne({ _id: details.priceItemId, deletedAt: null, active: true }).select('kind unit').lean();
+    if (!item || item.kind !== 'material' || item.unit !== 'ton')
+      throw badRequest('اختر مادة من قائمة الأسعار تُسعَّر بالطن', [{ path: 'details.priceItemId', message: 'مادة بالطن من قائمة الأسعار' }]);
   }
   if (details.siteContactId) {
     if (!(await customerContact(customerId, details.siteContactId)))
@@ -311,6 +321,8 @@ export async function createRequest(req: AuthedRequest, input: CreateSalesReques
           needsProcurement: input.needsProcurement ?? input.type === 'containerSale',
           needsFinanceApproval: input.needsFinanceApproval ?? false,
           needsOperations: input.needsOperations ?? input.type !== 'assetReturn',
+          // SAL-c: the cooperative sells — the money follows the scrap sale's «بيع» path (invoice, then a receipt).
+          ...(input.type === 'materialSale' ? { scrap: { direction: 'sell' }, materialSale: { priceItemId: details.priceItemId } } : {}),
           assetReturn:
             input.type === 'assetReturn' && details.nextConversationAt
               ? { nextConversationAt: new Date(details.nextConversationAt as string) }
@@ -692,6 +704,46 @@ async function salesSide(r: SalesRequestDoc): Promise<string[]> {
   return [...new Set([String(r.ownerUserId), ...(await salesManagerUserIds(String(r.departmentId)))])];
 }
 
+/** The Sales types sold by weight whose money follows the «بيع» path: invoiced by Finance, then a receipt. */
+const SOLD_BY_WEIGHT = ['scrap', 'materialSale'];
+/**
+ * «بيع مواد» (SAL-c) [DECISIONS §44 Q40 (a), O6; SAL §7.1]: what a step writes on a material sale.
+ * - «اعتماد سعر الطن»: the effective price of the price-list item, read at that moment and kept on the request; no
+ *   price → refused (409). Sales never types it.
+ * - «تسجيل الوزن الخارج ومحضر التسليم»: the weight above zero and the delivery note are required; the amount Finance
+ *   starts its invoice from is the weight × the agreed price per ton (Finance alone issues and collects it).
+ */
+async function materialSaleStep(
+  r: Pick<SalesRequestDoc, 'details' | 'materialSale'>,
+  code: string,
+  payload: Record<string, unknown>,
+): Promise<Record<string, unknown> | null> {
+  if (code === 'agree_price') {
+    if (payload.agreedPriceHalalas !== undefined || payload.proposedPriceHalalas !== undefined)
+      throw badRequest('سعر الطن يُقرأ من قائمة الأسعار ولا يُكتب في الطلب', [{ path: 'agreedPriceHalalas', message: 'من قائمة الأسعار' }]);
+    const itemId = String((r.details as Record<string, unknown>)?.priceItemId ?? '');
+    const price = Types.ObjectId.isValid(itemId) ? (await effectivePrices([itemId])).get(itemId) : undefined;
+    if (!price || price.unit !== 'ton') throw badRequest('المادة ليست من قائمة الأسعار بالطن', [{ path: 'details.priceItemId', message: 'اختر مادة بالطن' }]);
+    if (!price.priceHalalas) throw conflict('لا يوجد سعر ساري لهذه المادة في قائمة الأسعار؛ يضيفه مسؤول الأسعار أولاً');
+    return {
+      'materialSale.priceItemId': new Types.ObjectId(itemId),
+      'materialSale.priceItemNameAr': price.nameAr,
+      'materialSale.pricePerTonHalalas': price.priceHalalas,
+      'materialSale.priceValidFrom': price.validFrom,
+      'materialSale.priceAgreedAt': new Date(),
+    };
+  }
+  if (code === 'record_collection') {
+    const kg = payload.actualWeightKg;
+    if (typeof kg !== 'number' || kg <= 0) throw badRequest('الوزن الخارج مطلوب', [{ path: 'actualWeightKg', message: 'أكبر من صفر' }]);
+    if (!Array.isArray(payload.deliveryReportAttachmentIds) || !payload.deliveryReportAttachmentIds.length)
+      throw badRequest('محضر التسليم مطلوب', [{ path: 'deliveryReportAttachmentIds', message: 'أرفق محضر التسليم' }]);
+    const perTon = r.materialSale?.pricePerTonHalalas;
+    return typeof perTon === 'number' ? { 'scrap.agreedPriceHalalas': Math.round((perTon * kg) / 1000) } : {};
+  }
+  return null;
+}
+
 function validatePayload(code: string, payload: Record<string, unknown>) {
   const pick = (schema: {
     safeParse: (v: unknown) => {
@@ -786,6 +838,7 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
       throw forbidden('يُسجَّل التحويل تلقائياً من دفتر المدفوعات (شراء) أو من سندات القبض (بيع) — لا يُكتب المبلغ يدوياً');
   }
   assertOpsFactsFor(r, code);
+  const sale = r.type === 'materialSale' ? await materialSaleStep(r, code, payload) : null;
   const now = new Date();
   const actor = actorFrom(req);
   const set: Record<string, unknown> = { lastActivityAt: now };
@@ -845,7 +898,7 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
       (payload.receiptReportAttachmentIds as string[]).length
     )
       push['scrap.receiptReportAttachmentIds'] = { $each: payload.receiptReportAttachmentIds };
-    if (code === 'agree_price') set['details.agreedPriceHalalas'] = payload.agreedPriceHalalas;
+    if (code === 'agree_price' && payload.agreedPriceHalalas !== undefined) set['details.agreedPriceHalalas'] = payload.agreedPriceHalalas;
     if (code === 'agree_price' && payload.direction) set['scrap.direction'] = payload.direction;
     if (code === 'record_transfer') {
       if (!payload.transferProofAttachmentId)
@@ -859,6 +912,7 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
       });
     }
   }
+  if (sale) Object.assign(set, sale);
   if (r.type === 'assetReturn') {
     if (payload.nextConversationAt) {
       set['assetReturn.nextConversationAt'] = new Date(payload.nextConversationAt as string);

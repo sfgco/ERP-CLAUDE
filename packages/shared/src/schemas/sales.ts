@@ -32,7 +32,10 @@ export const OPEN_OPPORTUNITY_STAGES: readonly OpportunityStage[] = [
   'negotiating',
 ];
 
-/** The seven services [SAL §5]; requests arrive in S2, the key is used on opportunities from S1. */
+/**
+ * The seven services [SAL §5]; requests arrive in S2, the key is used on opportunities from S1. SAL-c adds «بيع مواد»
+ * (DECISIONS §44 N9, Q40 (a), O6): the cooperative's own materials sold by the ton, paper first, on the scrap sale's steps.
+ */
 export const SALES_SERVICE_TYPES = [
   'containerSale',
   'sortingContract',
@@ -41,6 +44,7 @@ export const SALES_SERVICE_TYPES = [
   'containerRental',
   'scrap',
   'assetReturn',
+  'materialSale',
 ] as const;
 export type SalesServiceType = (typeof SALES_SERVICE_TYPES)[number];
 export const SALES_SERVICE_TYPE_AR: Record<SalesServiceType, string> = {
@@ -51,6 +55,7 @@ export const SALES_SERVICE_TYPE_AR: Record<SalesServiceType, string> = {
   containerRental: 'تأجير الحاويات',
   scrap: 'السكراب',
   assetReturn: 'عقود رجيع الأصول (المناقصات)',
+  materialSale: 'بيع مواد',
 };
 
 /** Provisional loss reasons and facility sizes (DECISIONS §20, Q7 pending): settings, editable by the admin. */

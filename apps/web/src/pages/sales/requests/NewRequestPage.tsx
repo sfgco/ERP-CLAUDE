@@ -167,6 +167,19 @@ export function NewRequestPage() {
             onChange={(v) => setTagValues((st) => ({ ...st, [f.key]: v }))}
           />
         );
+      case 'priceItem':
+        return meta.data?.tonMaterials?.length ? (
+          <Select value={values[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)} {...common}>
+            <option value="">—</option>
+            {meta.data.tonMaterials.map((m) => (
+              <option key={m._id} value={m._id}>
+                {m.category ? `${m.category} — ${m.nameAr}` : m.nameAr}
+              </option>
+            ))}
+          </Select>
+        ) : (
+          <p className="text-xs text-slate-500">{t('sales.requests.materialSale.noItems')}</p>
+        );
       case 'contact':
         return !customerId ? (
           <p className="text-xs text-slate-500">{t('sales.requests.facts.pickCustomerFirst')}</p>

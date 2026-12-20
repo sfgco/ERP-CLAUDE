@@ -125,6 +125,7 @@ export const REQUEST_ROUTE_QUESTIONS: Record<
   containerRental: { procurement: 'none', operations: 'inherent' },
   scrap: { procurement: 'none', operations: 'inherent' },
   assetReturn: { procurement: 'none', operations: 'none' },
+  materialSale: { procurement: 'none', operations: 'inherent' },
 };
 /**
  * «مسار الطلب» as the request's page shows it: the departments outside Sales the request passes, in order — the ones
@@ -283,6 +284,21 @@ export const scrapDetailsSchema = z.object({
   followUpUserId: objectIdSchema.optional(),
   ...opsFacts,
 });
+/**
+ * «بيع مواد» (SAL-c) [DECISIONS §44 N9, Q40 (a), O6; SAL §7.1]: the buyer is the request's customer; the material is a
+ * price-list item sold by the ton, whose price Sales does not type — the service reads it from the price list when the
+ * price is agreed. The site the material leaves from, the estimated quantity, and the two facts every request that
+ * reaches Operations carries (R4).
+ */
+export const materialSaleDetailsSchema = z.object({
+  priceItemId: objectIdSchema,
+  region: text(80).optional(),
+  address: text(500).optional(),
+  siteContactId: objectIdSchema.optional(),
+  estimatedQuantityKg: kg.optional(),
+  notes: text().optional(),
+  ...opsFacts,
+});
 export const assetReturnDetailsSchema = z.object({
   region: text(80).optional(),
   facilitySize: text(80).optional(),
@@ -301,6 +317,7 @@ export const DETAILS_SCHEMAS: Record<SalesServiceType, z.ZodTypeAny> = {
   containerRental: containerRentalDetailsSchema,
   scrap: scrapDetailsSchema,
   assetReturn: assetReturnDetailsSchema,
+  materialSale: materialSaleDetailsSchema,
 };
 
 export const createSalesRequestSchema = z.object({

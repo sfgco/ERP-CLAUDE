@@ -95,7 +95,8 @@ const move = (token: string, id: string, transition: string, extra: Record<strin
 describe('Sales S2 — service requests and the route between departments [SAL §5, §6, §14, §19]', () => {
   it('seven workflow definitions, one prefix per service, every request hangs off a customer', async () => {
     const { t, customerId } = await setup();
-    expect(SALES_WORKFLOWS).toHaveLength(7);
+    // Eight with «بيع مواد» (SAL-c, DECISIONS §44 Q40 (a)); its request needs a price-list item — sales-material-sale.test.ts.
+    expect(SALES_WORKFLOWS).toHaveLength(8);
     const prefixes: Record<string, string> = {
       containerSale: 'CSR',
       sortingContract: 'SRT',
@@ -104,6 +105,7 @@ describe('Sales S2 — service requests and the route between departments [SAL �
       containerRental: 'RNT',
       scrap: 'SCR',
       assetReturn: 'ARO',
+      materialSale: 'MSL',
     };
     const details: Record<string, Record<string, unknown>> = {
       containerSale: { count: 10, containerType: 'حاوية 1100 لتر', color: 'أخضر' },
@@ -114,7 +116,7 @@ describe('Sales S2 — service requests and the route between departments [SAL �
       scrap: { materialType: 'حديد', estimatedQuantityKg: 2000 },
       assetReturn: { tenderSource: 'منصة اعتماد', assetType: 'أثاث' },
     };
-    for (const type of SALES_SERVICE_TYPES) {
+    for (const type of SALES_SERVICE_TYPES.filter((x) => x !== 'materialSale')) {
       const r = await request(app())
         .post('/api/v1/sales/requests')
         .set(auth(t.reem))

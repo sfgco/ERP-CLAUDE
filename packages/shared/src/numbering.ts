@@ -25,6 +25,8 @@ export const NUMBER_PREFIXES = {
   containerRental: 'RNT',
   scrap: 'SCR',
   assetReturn: 'ARO',
+  // SAL-c [DECISIONS §44 Q40 (a)]: «بيع مواد».
+  materialSale: 'MSL',
   quote: 'QUO',
   salesOrder: 'SO',
   invoice: 'INV',
@@ -130,6 +132,7 @@ export const DOC_NUMBER_RECORDS: Readonly<Record<string, readonly string[]>> = {
   RNT: ['sales_request', 'ops_job', 'prc_case', 'fin_case'],
   SCR: ['sales_request', 'ops_job', 'prc_case', 'fin_case'],
   ARO: ['sales_request', 'ops_job', 'prc_case', 'fin_case'],
+  MSL: ['sales_request', 'ops_job', 'fin_case'],
   QUO: ['quote'],
   INV: ['invoice'],
   CRN: ['invoice'],
