@@ -495,3 +495,27 @@ export async function jobLabel(idOrNumber: string) {
   const j = await OpsJob.findOne(OID.test(idOrNumber) ? { _id: idOrNumber } : { number: idOrNumber.toUpperCase() }).select('number serviceAr beneficiary').lean();
   return j ? { id: String(j._id), label: `${j.number} — ${j.serviceAr ?? ''} — ${j.beneficiary?.name ?? ''}` } : null;
 }
+
+/**
+ * OR11 — «بيع مواد» in «مهامي» [OPS §2.1, §7; DECISIONS §44 Q41 (a), Q40 (a)]: each sale has one responsible Operations
+ * employee, set by the manager as for every request, and the open sale reaches that employee's «مهامي» › «أعمال مسندة
+ * إليّ من الأقسام» — read from the intake, no task row copied. A finished or closed sale leaves it.
+ */
+export async function materialSaleWorkItems(req: AuthedRequest, now = new Date()) {
+  await syncJobs(['sales_request']);
+  const rows = await OpsJob.find({ sourceType: 'sales_request', serviceType: 'materialSale', assigneeUserId: req.auth.user._id, phase: { $in: ['new', 'in_progress', 'waiting'] } })
+    .sort({ scheduledAt: 1, referredAt: 1 })
+    .limit(100)
+    .lean();
+  return rows.map((j) => ({
+    id: String(j._id),
+    source: 'ops_job',
+    number: j.number,
+    titleAr: [j.beneficiary?.name, j.site?.region].filter(Boolean).join(' — '),
+    kindAr: 'بيع مواد — تحميل',
+    dueAt: j.scheduledAt ?? null,
+    stateAr: j.stateAr ?? '',
+    link: `/ops/requests/sales_request/${String(j.sourceId)}`,
+    late: !!j.scheduleDueAt && new Date(j.scheduleDueAt) < now,
+  }));
+}

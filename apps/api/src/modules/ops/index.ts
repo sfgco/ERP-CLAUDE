@@ -1,7 +1,7 @@
 import { registerRecordAccess } from '../../core/access/registry';
 import { registerJob } from '../../core/jobs/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
-import { canReadJob, jobLabel, runJobLateAlerts } from './jobs.service';
+import { canReadJob, jobLabel, materialSaleWorkItems, runJobLateAlerts } from './jobs.service';
 import { canReadContainerFiles, runReturnDueAlerts } from './containers.service';
 import { registerOpsReports } from './reports';
 import { registerCalendarSource } from '../../core/calendar/sources';
@@ -39,6 +39,8 @@ export function registerOpsModule(): void {
   registerTaskSourceResolver('ops_visit', visitLabel);
   registerCalendarSource('ops_visits', (req, from, to) => visitCalendarItems(req, from, to));
   registerWorkSource('ops_visits', (req) => visitWorkItems(req));
+  // OR11 (DECISIONS §44 Q41 (a)): a material sale reaches its responsible employee's «مهامي».
+  registerWorkSource('ops_material_sales', (req) => materialSaleWorkItems(req));
   registerJob('ops.visits.reminders', (now) => runVisitReminders(now), 'frequent');
   registerJob('ops.visits.late', (now) => runVisitLateAlerts(now), 'frequent');
   registerJob('ops.visits.migrate', () => migrateLegacyVisits(), 'daily');

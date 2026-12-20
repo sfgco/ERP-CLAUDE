@@ -269,6 +269,17 @@ export const salesOpsPort: OpsSourcePort = {
       visitCount: typeof d.visitCount === 'number' ? d.visitCount : null,
       // OR4: the block «بيانات المبيعات» — the visits asked, the contract and the named materials, read-only.
       salesFacts: sales.facts,
+      // OR11 [DECISIONS §44 Q40 (a)]: a material sale's stage in Operations — the load, the weight that left and the
+      // delivery note, as Operations recorded them on the Sales record; never the price.
+      materialSale:
+        r.type === 'materialSale'
+          ? {
+              materialAr: (r as unknown as { materialSale?: { priceItemNameAr?: string } }).materialSale?.priceItemNameAr ?? '',
+              loadAt: r.operations?.scheduledVisitAt ?? null,
+              weightOutKg: r.scrap?.actualWeightKg ?? null,
+              deliveryReportAttachmentIds: (r.operations?.deliveryReportAttachmentIds ?? []).map(String),
+            }
+          : null,
       // «توثيق السعر المتفق عليه بالتنسيق مع المبيعات» [OPS §2.2 step 5; Q2]: Sales' price, read-only here.
       // Q38 (c) [SAL §5.6]: where the money stands (no amount) and the follow-up tasks (no price), Sales' own records.
       scrap:
