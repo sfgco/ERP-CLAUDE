@@ -162,11 +162,20 @@ export async function sharedCalendarMeta(req: AuthedRequest) {
         { $or: [{ shared: true }, { 'ruleDepartmentIds.0': { $exists: true } }] },
       ],
     }));
+  // «القسم» [DECISIONS §35 BD-r (b)]: every department of the org structure, by its Arabic name, for every reader.
+  const filterDepartments = (
+    await Department.find({ deletedAt: null, active: { $ne: false } })
+      .select('code nameAr')
+      .lean()
+  )
+    .map((d) => ({ _id: String(d._id), code: d.code ?? '', nameAr: d.nameAr }))
+    .sort((a, b) => a.nameAr.localeCompare(b.nameAr, 'ar'));
   return {
     departments,
     member,
     reader,
     ruleDepartments,
+    filterDepartments,
     myDepartmentId: mine || null,
     eventKinds: await getSetting('marketing.eventKinds'),
     prepStatuses: await getSetting('marketing.prepStatuses'),

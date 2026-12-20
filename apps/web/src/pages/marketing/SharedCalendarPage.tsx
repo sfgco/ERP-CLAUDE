@@ -17,12 +17,15 @@ import { CalendarGrid, CalendarToolbar, useCalendarRange } from './CalendarGrid'
 import { CheckList } from './ProjectsPage';
 import { recordLink } from '@/lib/links';
 import { EventDialog as LinkedEventDialog, type Ev } from '../calendar/EventDialog';
+import { departmentNames, sharedEventsPath, sharedItemDepartmentIds } from '../calendar/sharedDepartments';
 
 interface SharedMeta {
   departments: { _id: string; code: string; nameAr: string }[];
   member: boolean;
   /** EP7 [DECISIONS §40 Q24]: the caller reads «التقويم المشترك» — a member, a department a rule names, a participant. */
   reader?: boolean;
+  /** «القسم» [DECISIONS §35 BD-r (b)]: every department of the org structure, by its Arabic name. */
+  filterDepartments?: { _id: string; code: string; nameAr: string }[];
   myDepartmentId: string | null;
   eventKinds: string[];
   prepStatuses: string[];
@@ -59,7 +62,9 @@ const prepTone = (status: string | undefined, list: string[]) => (!status ? 'sla
 /**
  * التقويم المشترك [MKT §9] between Marketing, Sales and «التنمية» (التنمية المستدامة والشراكات): events, exhibitions,
  * conferences, environmental events and joint campaigns with their preparation — requirements, the date preparation
- * starts and its status — so every department is ready before the day. Day, week and month views.
+ * starts and its status — so every department is ready before the day. Day, week and month views. With the events the
+ * rules shared and the modules' items, it shows every department's shared events the reader may read, and «القسم»
+ * narrows them to one department on the server [DECISIONS §35 BD-r (b)]; each item names its departments.
  */
 export function SharedCalendarPage() {
   const { t } = useTranslation();
@@ -72,9 +77,16 @@ export function SharedCalendarPage() {
   const meta = useQuery({ queryKey: ['calendar', 'shared', 'meta'], queryFn: () => get<SharedMeta>('/calendar/shared/meta'), staleTime: 60_000 });
   const from = new Date(cal.range.start.getTime() - 7 * 86_400_000);
   const to = new Date(cal.range.end.getTime() + 7 * 86_400_000);
+  const department = params.get('department') ?? '';
+  const setDepartment = (id: string) => {
+    const next = new URLSearchParams(params);
+    if (id) next.set('department', id);
+    else next.delete('department');
+    setParams(next, { replace: true });
+  };
   const q = useQuery({
-    queryKey: ['calendar', 'shared', cal.view, cal.range.start.toISOString()],
-    queryFn: () => get<{ items: SharedEvent[] }>(`/calendar/events?shared=true&from=${from.toISOString()}&to=${to.toISOString()}`),
+    queryKey: ['calendar', 'shared', cal.view, cal.range.start.toISOString(), department],
+    queryFn: () => get<{ items: SharedEvent[] }>(sharedEventsPath(from, to, department)),
   });
   const [creating, setCreating] = useState(false);
   const selected = params.get('event');
@@ -94,11 +106,14 @@ export function SharedCalendarPage() {
     }
   }, [deep.data, jumped, cal]);
   const m = meta.data;
+  const deptList = m?.filterDepartments;
+  const chosen = deptList?.find((d) => d._id === department)?.nameAr;
+  const namesOf = (e: SharedEvent) => departmentNames(sharedItemDepartmentIds(e), deptList).join(t('common.listSeparator'));
   return (
     <>
       <PageHeader
         title={t('mkt.shared.title')}
-        subtitle={`${cal.title} · ${m?.departments.map((d) => d.nameAr).join(t('common.listSeparator')) ?? ''}`}
+        subtitle={`${cal.title} · ${chosen ?? t('calendar.allDepartments')}`}
         actions={
           <>
             <CalendarToolbar cal={cal} />
@@ -111,6 +126,22 @@ export function SharedCalendarPage() {
           <Alert kind="info">{m.reader ? t('calendar.sharedReaderNote') : t('mkt.shared.notMember')}</Alert>
         </div>
       )}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Select
+          className="w-full sm:w-64"
+          value={department}
+          onChange={(e) => setDepartment(e.target.value)}
+          aria-label={t('calendar.departmentFilter')}
+        >
+          <option value="">{t('calendar.allDepartments')}</option>
+          {(deptList ?? []).map((d) => (
+            <option key={d._id} value={d._id}>
+              {d.nameAr}
+            </option>
+          ))}
+        </Select>
+        <span className="text-xs text-slate-500">{t('calendar.sharedDepartmentsHint')}</span>
+      </div>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
@@ -131,24 +162,28 @@ export function SharedCalendarPage() {
                   if (href) navigate(href);
                   else if (e.source !== 'module') select(e._id);
                 }}
-                title={e.title}
+                title={[e.title, namesOf(e)].filter(Boolean).join(' — ')}
                 className={cx('block w-full rounded-md border-s-4 border-s-sky-600 bg-sky-50 px-1.5 py-1 text-start text-xs hover:bg-sky-100', e.status === 'cancelled' && 'text-slate-400 line-through')}
               >
                 <span className="block truncate font-medium">{e.title}</span>
                 {cal.view !== 'month' && (
                   <span className="block truncate text-slate-600 tabular">
-                    {formatDate(e.startAt, { timeStyle: 'short' })} · {t('calendar.byLinkedRequest')}
+                    {formatDate(e.startAt, { timeStyle: 'short' })} · {e.source === 'module' ? namesOf(e) : t('calendar.byLinkedRequest')}
                   </span>
+                )}
+                {cal.view !== 'month' && e.source !== 'module' && namesOf(e) && (
+                  <span className="block truncate text-slate-500">{namesOf(e)}</span>
                 )}
               </button>
             ) : (
-              <button type="button" onClick={() => select(e._id)} title={e.title} className={cx('block w-full rounded-md border-s-4 border-s-brand-600 bg-brand-50 px-1.5 py-1 text-start text-xs hover:bg-brand-100', e.status === 'cancelled' && 'text-slate-400 line-through')}>
+              <button type="button" onClick={() => select(e._id)} title={[e.title, namesOf(e)].filter(Boolean).join(' — ')} className={cx('block w-full rounded-md border-s-4 border-s-brand-600 bg-brand-50 px-1.5 py-1 text-start text-xs hover:bg-brand-100', e.status === 'cancelled' && 'text-slate-400 line-through')}>
                 <span className="block truncate font-medium">{e.title}</span>
                 {cal.view !== 'month' && (
                   <span className="block truncate text-slate-600 tabular">
                     {formatDate(e.startAt, { timeStyle: 'short' })} {e.location && `· ${e.location}`}
                   </span>
                 )}
+                {cal.view !== 'month' && namesOf(e) && <span className="block truncate text-slate-500">{namesOf(e)}</span>}
                 {e.prepStatus && cal.view !== 'month' && <Badge tone={prepTone(e.prepStatus, m?.prepStatuses ?? [])}>{e.prepStatus}</Badge>}
               </button>
             ),

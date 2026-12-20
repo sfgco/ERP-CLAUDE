@@ -98,3 +98,40 @@ describe('CAL-ops — Operations in «التقويم المشترك»', () => {
     expect((await api(fx.t.fahad).get('/calendar/shared/meta')).body).toMatchObject({ reader: true });
   });
 });
+
+describe('BD-r (b) — «القسم» on Operations’ items in «التقويم المشترك» [DECISIONS §35 BD-r (b)]', () => {
+  it('a visit is Operations’ and its source department’s: the filter keeps it for those two only, for each reader', async () => {
+    const fx = await opsSetup();
+    const rental = await rentalAtOps(fx);
+    const ini = await initiativeAtOps(fx);
+    await rebuildJobs();
+    const vs = await visit(fx, 'sales_request', rental.id, 'deliver');
+    const vi = await visit(fx, 'sus_initiative', ini.id);
+    const visits = async (token: string, departmentId?: unknown) => {
+      const r = await api(token).get(
+        `/calendar/events?${range()}&shared=true${departmentId ? `&departmentId=${String(departmentId)}` : ''}`,
+      );
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      return (r.body.items as (Item & { departmentIds?: string[] })[]).filter((i) =>
+        i._id.startsWith('shared-visit-'),
+      );
+    };
+    const mine = await visits(fx.t.turki);
+    expect(mine.find((i) => i.link?.id === vs._id)?.departmentIds?.sort()).toEqual(
+      [String(fx.dept.ops._id), String(fx.dept.sales._id)].sort(),
+    );
+    expect(mine.find((i) => i.link?.id === vi._id)?.departmentIds?.sort()).toEqual(
+      [String(fx.dept.ops._id), String(fx.dept.sustainability._id)].sort(),
+    );
+    // Operations reads both: «المبيعات» keeps the Sales visit, «التنمية» the initiative's, «التشغيل» both, Marketing none.
+    expect((await visits(fx.t.turki, fx.dept.sales._id)).map((i) => i.link?.id)).toEqual([vs._id]);
+    expect((await visits(fx.t.turki, fx.dept.sustainability._id)).map((i) => i.link?.id)).toEqual([vi._id]);
+    expect((await visits(fx.t.turki, fx.dept.ops._id)).map((i) => i.link?.id).sort()).toEqual(
+      [vs._id, vi._id].sort(),
+    );
+    expect(await visits(fx.t.turki, fx.dept.marketing._id)).toEqual([]);
+    // Sales reads its own visit only, under «التشغيل» too — never the initiative's.
+    expect((await visits(fx.t.sami, fx.dept.ops._id)).map((i) => i.link?.id)).toEqual([rental.id]);
+    expect(await visits(fx.t.sami, fx.dept.sustainability._id)).toEqual([]);
+  });
+});

@@ -16,6 +16,7 @@ import { DOCUMENT, GROWTH } from './growth';
 import { BdAlert, BdGrowth, BdImprovement, BdRecommendation, BdRisk } from './model';
 import { runBdSmartAlerts } from './alerts';
 import { registerBdExports } from './log';
+import { registerOrganizationWideAssigners } from '../../core/tasks/service';
 
 let registered = false;
 /**
@@ -25,6 +26,9 @@ let registered = false;
 export function registerBdModule(): void {
   if (registered) return;
   registered = true;
+  // BD-r (a) [DECISIONS §35]: «لوحة مهام القسم» of Business Development lists and assigns every active employee of the
+  // organisation, through the platform's task rules.
+  registerOrganizationWideAssigners(['bd_staff', 'bd_manager']);
   // b3 [BD §4; Q14, Q17; ports P6, P7]: a development project is a task source and a Finance «المشروع أو العقد»; its files
   // open for BD, the executive, its responsible, the concerned department's manager and Finance; none is deleted.
   registerRecordResolver('bd_project', resolveProject);

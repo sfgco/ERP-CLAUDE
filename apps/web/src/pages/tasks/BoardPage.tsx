@@ -22,7 +22,18 @@ import {
 } from '@/shared/ui';
 import { AssignTaskDialog } from './AssignTaskDialog';
 import { TaskDialog } from './TaskDialog';
-import { OPEN, TONE_BADGE, TONE_CLASS, taskTone, useTasks, useTeam, type Task } from './_data';
+import { useDepartments } from '@/lib/lookups';
+import {
+  OPEN,
+  TONE_BADGE,
+  TONE_CLASS,
+  groupByDepartment,
+  taskTone,
+  useAssignees,
+  useTasks,
+  useTeam,
+  type Task,
+} from './_data';
 import { Link } from 'react-router';
 import { ticketTone, useTickets } from '../tickets/_data';
 
@@ -31,6 +42,9 @@ const COLUMNS: TaskStatus[] = ['new', 'in_progress', 'waiting_review', 'late', '
 /**
  * Department task board [EP §16, MKT §11]: unassigned queue on top, Kanban by status or a table,
  * filters by employee / priority / due date, colours per MKT §11, and the workload per employee.
+ * The «الموظف» filter lists whom the API lets the caller assign: for Business Development and Governance and Oversight
+ * every active employee of the organisation, grouped by department [DECISIONS §35 BD-r (a)]; the workload stays the
+ * department's own team.
  */
 export function BoardPage() {
   const { t } = useTranslation();
@@ -46,6 +60,9 @@ export function BoardPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [assignOpen, setAssignOpen] = useState<{ assigneeId?: string } | null>(null);
   const team = useTeam();
+  const assignees = useAssignees();
+  const wide = assignees.data?.scope === 'organization';
+  const departments = useDepartments();
   // The queue of THIS board (review H2): the department the manager role is scoped to, else the user's own.
   const boardDepartmentId =
     user?.roles.find((r) => r.role === 'department_manager' && r.departmentId)?.departmentId ??
@@ -71,7 +88,10 @@ export function BoardPage() {
   const nameOf = (uid?: string | null) =>
     uid === user?.id
       ? user?.displayNameAr
-      : (team.data?.items.find((m) => m.userId === uid)?.fullNameAr ?? '—');
+      : (assignees.data?.items.find((m) => m.userId === uid)?.fullNameAr ??
+        team.data?.items.find((m) => m.userId === uid)?.fullNameAr ??
+        '—');
+  const people = (assignees.data?.items ?? []).filter((m) => m.userId);
   const items = useMemo(() => tasks.data?.items ?? [], [tasks.data]);
   const queue = useMemo(() => items.filter((x) => !x.assigneeId && OPEN.includes(x.status)), [items]);
   const byStatus = useMemo(() => {
@@ -133,13 +153,21 @@ export function BoardPage() {
           aria-label={t('tasks.assignee')}
         >
           <option value="">{t('tasks.allEmployees')}</option>
-          {(team.data?.items ?? [])
-            .filter((m) => m.userId)
-            .map((m) => (
-              <option key={m._id} value={m.userId}>
-                {m.fullNameAr}
-              </option>
-            ))}
+          {wide
+            ? groupByDepartment(people, departments.data?.items).map((g) => (
+                <optgroup key={g.departmentId || 'none'} label={g.nameAr || t('tasks.noDepartment')}>
+                  {g.people.map((m) => (
+                    <option key={m._id} value={m.userId}>
+                      {m.fullNameAr}
+                    </option>
+                  ))}
+                </optgroup>
+              ))
+            : people.map((m) => (
+                <option key={m._id} value={m.userId}>
+                  {m.fullNameAr}
+                </option>
+              ))}
         </Select>
         <Select
           value={priority}
@@ -173,6 +201,7 @@ export function BoardPage() {
           {t('tasks.overdueOnly')}
         </label>
       </div>
+      {wide && <p className="-mt-1 mb-3 text-xs text-slate-500">{t('tasks.organizationWideHint')}</p>}
 
       {tasks.isError ? (
         <QueryError error={tasks.error} onRetry={() => tasks.refetch()} />

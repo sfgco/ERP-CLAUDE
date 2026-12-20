@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { DISCUSSION_KINDS } from '@eayni/shared';
 
 /**
- * EP8, web side [SAL §10.3; DECISIONS §40 Q25, Q28]: «موضوع عام جديد» on «النقاشات (مساحة التعاون)» opens the same dialog
+ * EP8, web side [SAL §10.3; DECISIONS §40 Q25, Q28]: «موضوع عام جديد» on «مساحة التعاون» opens the same dialog
  * without a record and sends `kind: 'general'`; the list filters by kind and marks a general thread; the thread page
  * says who sees it. The phone pass: the date-and-time pairs of the calendar dialogs stack under the `sm` width.
  */
@@ -15,7 +15,7 @@ const locale = JSON.parse(read('../locales/ar/common.json')) as {
 
 describe('EP8 — «موضوع عام»', () => {
   it('every label is in the ar locale, in the owner’s words', () => {
-    expect(locale.discussions.title).toBe('النقاشات (مساحة التعاون)');
+    expect(locale.discussions.title).toBe('مساحة التعاون'); // DECISIONS §35 BD-r (c)
     expect(locale.discussions.newGeneral).toBe('موضوع عام جديد');
     expect(locale.discussions.kinds.general).toBe('موضوع عام');
     expect(DISCUSSION_KINDS.filter((k) => !locale.discussions.kinds[k])).toEqual([]);

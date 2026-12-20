@@ -7,12 +7,12 @@ import { PRIORITIES, TASK_SOURCE_TYPES, type Priority } from '@eayni/shared';
 import { post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { localInputToIso } from '@/lib/dates';
-import { usePositions, lookupName } from '@/lib/lookups';
+import { useDepartments, usePositions, lookupName } from '@/lib/lookups';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Button, Dialog, Field, Input, QueryError, Select, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
-import { awayNotice, useTeam, type TeamMember } from './_data';
+import { awayNotice, useAssignees, type Assignee } from './_data';
 
 interface FormValues {
   title: string;
@@ -27,7 +27,8 @@ interface FormValues {
 /**
  * "إسناد مهمة" [EP §16, EP §10]: pick the employee from my team / department by name (no ids), or
  * leave the task in the department queue; dates are sent with the Riyadh offset; attachments and an
- * optional link to a record.
+ * optional link to a record. For Business Development and Governance and Oversight the list is every active employee
+ * of the organisation, each with his department, searchable by it too [DECISIONS §35 BD-r (a)].
  */
 export function AssignTaskDialog({
   open,
@@ -43,8 +44,10 @@ export function AssignTaskDialog({
   const { t } = useTranslation();
   const toast = useToast();
   const qc = useQueryClient();
-  const team = useTeam(open);
+  const team = useAssignees(open);
+  const wide = team.data?.scope === 'organization';
   const positions = usePositions();
+  const departments = useDepartments();
   const { formatDate } = usePrefs();
   const [q, setQ] = useState('');
   const [awayConfirmed, setAwayConfirmed] = useState(false);
@@ -66,8 +69,15 @@ export function AssignTaskDialog({
   const members = useMemo(() => {
     const items = team.data?.items ?? [];
     const needle = q.trim();
-    return items.filter((m) => !needle || m.fullNameAr.includes(needle) || m.employeeNumber.includes(needle));
-  }, [team.data, q]);
+    const dept = (m: Assignee) => (wide ? lookupName(departments.data?.items, m.departmentId) : '');
+    return items.filter(
+      (m) =>
+        !needle ||
+        m.fullNameAr.includes(needle) ||
+        m.employeeNumber.includes(needle) ||
+        dept(m).includes(needle),
+    );
+  }, [team.data, q, wide, departments.data]);
   const selected = team.data?.items.find((m) => m.userId === assigneeId);
   const away = selected ? awayNotice(selected) : null;
   const required = t('common.requiredField');
@@ -105,7 +115,7 @@ export function AssignTaskDialog({
     }
   });
 
-  const row = (m: TeamMember) => (
+  const row = (m: Assignee) => (
     <button
       key={m._id}
       type="button"
@@ -119,7 +129,14 @@ export function AssignTaskDialog({
     >
       <span>
         <span className="font-medium">{m.fullNameAr}</span>
-        <span className="ms-2 text-xs text-slate-500">{lookupName(positions.data?.items, m.positionId)}</span>
+        <span className="ms-2 text-xs text-slate-500">
+          {[
+            lookupName(positions.data?.items, m.positionId),
+            wide ? lookupName(departments.data?.items, m.departmentId) : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
       </span>
       <span className="text-xs tabular text-slate-500">
         {t('tasks.openCount', { count: m.openTasks })}
@@ -135,7 +152,10 @@ export function AssignTaskDialog({
       <form onSubmit={submit} className="space-y-3" noValidate>
         {error && <Alert kind="error">{error}</Alert>}
         {team.isError && <QueryError error={team.error} onRetry={() => team.refetch()} />}
-        <Field label={t('tasks.assignee')} hint={t('tasks.assigneeHint')}>
+        <Field
+          label={t('tasks.assignee')}
+          hint={t(wide ? 'tasks.assigneeHintOrganization' : 'tasks.assigneeHint')}
+        >
           <div className="space-y-2">
             <Input placeholder={t('actions.search')} value={q} onChange={(e) => setQ(e.target.value)} />
             <div className="max-h-48 space-y-1 overflow-y-auto">

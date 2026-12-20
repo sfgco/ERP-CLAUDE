@@ -240,6 +240,17 @@ calendarRouter.get(
     // «التقويم المشترك»: MKT §9's shared events and the events the rules of `calendar.sharedRules` shared (Q23).
     if (q.shared) and.push({ $or: [{ shared: true }, { 'ruleDepartmentIds.0': { $exists: true } }] });
     if (q.userId) and.push({ $or: [{ ownerId: q.userId }, { participantIds: q.userId }] });
+    // «القسم» of «التقويم المشترك» [DECISIONS §35 BD-r (b)]: a department of the org structure; an event of that
+    // department is one it shares — MKT §9's responsible or participating department, or a department the rules added
+    // (the organizer's included). It only narrows what the caller reads. The department calendars («التقويم») keep
+    // their own filter: the event's `departmentIds`.
+    if (q.shared && q.departmentId) {
+      if (!(await Department.exists({ _id: q.departmentId, deletedAt: null })))
+        throw badRequest('القسم غير موجود في الهيكل التنظيمي', [
+          { path: 'departmentId', message: 'اختر قسمًا من القائمة' },
+        ]);
+      and.push({ $or: [{ departmentIds: q.departmentId }, { ruleDepartmentIds: q.departmentId }] });
+    }
     const filter: Record<string, unknown> = {
       deletedAt: null,
       startAt: { $lt: q.to },
@@ -247,7 +258,7 @@ calendarRouter.get(
       $and: and,
     };
     if (q.type) filter.type = q.type;
-    if (q.departmentId) filter.departmentIds = q.departmentId;
+    if (q.departmentId && !q.shared) filter.departmentIds = q.departmentId;
     const rows = await CalendarEvent.find(filter).sort({ startAt: 1 }).lean();
     // Each row is decided on its own: a rule-shared event only while its record's module lets the caller read it.
     const cache = new Map<string, boolean>();
@@ -258,7 +269,10 @@ calendarRouter.get(
     }
     const only = q.include === undefined ? undefined : q.include.split(',').filter(Boolean);
     const extra = q.shared
-      ? await collectSharedSourceItems(req, q.from, q.to)
+      ? (await collectSharedSourceItems(req, q.from, q.to)).filter(
+          // A module's item is of the departments its module names on it (Operations: itself and the source's).
+          (e) => !q.departmentId || (e.departmentIds ?? []).includes(q.departmentId),
+        )
       : q.include === 'none' || q.type
         ? []
         : await collectCalendarItems(req, q.from, q.to, only);
