@@ -13,6 +13,7 @@ import { runLowPerformance } from './targets.service';
 import { runLateWork } from './lateWork';
 import { registerGovExports } from './log.service';
 import { canReadNoticeFiles } from './notices.service';
+import { APPROVED_ATTACHMENT_OWNER } from './attachments.service';
 
 let registered = false;
 /**
@@ -62,6 +63,11 @@ export function registerGovernanceModule(): void {
     const d = await GovNote.findOne({ number: n }).select('number title').lean();
     return d ? [{ id: String(d._id), label: `${d.number} — ${d.title}` }] : [];
   });
+  // BD-r د [DECISIONS §35 «BD-r part 2»]: the files of «المرفقات الإدارية المعتمدة» open only through the place's own
+  // download, which checks the reader's department and logs every download; the platform's generic file and documents
+  // doors refuse them (the uploader of a file aside — the files core's own rule), and none is ever deleted.
+  registerRecordAccess(APPROVED_ATTACHMENT_OWNER, async () => false);
+  registerRecordLock(APPROVED_ATTACHMENT_OWNER, async () => true);
   // g4 [GOV §1.6; Q19]: a target below its minimum at period end (or under the owner's pace during it), told once.
   registerJob('gov.lowPerformance', (now) => runLowPerformance(now), 'daily');
   // g5 [GOV §1.6; Q20]: platform tasks and IT and Marketing projects newly past their date, told to Governance once.

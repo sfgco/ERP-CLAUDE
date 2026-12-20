@@ -5,7 +5,7 @@ import type { KpiFreshness } from '@eayni/shared';
 import { get } from '@/lib/api';
 import { Badge, Card, PageHeader, QueryError, Spinner } from '@/shared/ui';
 import { DashboardFreshness } from '@/shared/ui/KpiDelta';
-import { DashCardView, PeriodPicker, type DashCard } from '../governance/HomePage';
+import { DashCardView, DepartmentsAchievement, OID, PeriodPicker, type DashCard, type DepartmentAchievement } from '../governance/HomePage';
 import { useBdMeta, type BdTile } from './_data';
 import { BdReaderOnly } from './_ui';
 
@@ -53,6 +53,7 @@ interface Dashboard extends KpiFreshness {
   operational: DashCard[];
   targets: DashCard[];
   work: DashCard[];
+  departments: DepartmentAchievement[];
 }
 const SECTIONS = ['work', 'financial', 'administrative', 'operational', 'targets'] as const;
 
@@ -98,6 +99,7 @@ export function BdHomePage() {
                   </div>
                 </section>
               ))}
+              <DepartmentsAchievement rows={q.data.departments ?? []} linkOf={(d) => `/bd/analysis?period=${encodeURIComponent(q.data.period)}${OID.test(d.departmentId) ? `&departmentId=${d.departmentId}` : ''}`} />
               <p className="text-xs text-slate-500">{t('bd.dash.readOnly')}</p>
             </>
           )

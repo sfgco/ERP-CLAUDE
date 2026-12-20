@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { get } from '@/lib/api';
 import { Card, EmptyState, Field, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
-import { PeriodPicker, cardValue } from '../governance/HomePage';
+import { OID, PeriodPicker, cardValue } from '../governance/HomePage';
 import { useBdMeta } from './_data';
 import { BdReaderOnly } from './_ui';
 
@@ -22,6 +22,8 @@ interface DeptResult {
   noActual: number;
   achievementBp: number | null;
   moneyGap: number;
+  /** BD-r هـ: every department of the org structure is listed; one with no target in the period says so. */
+  noTargets: boolean;
 }
 interface TargetRow {
   _id: string;
@@ -101,21 +103,33 @@ export function BdAnalysisPage() {
                     {q.data.departments.map((d) => (
                       <tr key={d.departmentId}>
                         <Td className="min-w-36">
-                          <button type="button" className="text-brand-700 hover:underline" onClick={() => set('departmentId', d.departmentId)}>
-                            {d.departmentNameAr}
-                          </button>
+                          {OID.test(d.departmentId) ? (
+                            <button type="button" className="text-brand-700 hover:underline" onClick={() => set('departmentId', d.departmentId)}>
+                              {d.departmentNameAr}
+                            </button>
+                          ) : (
+                            d.departmentNameAr
+                          )}
                         </Td>
-                        <Td>{nf.format(d.targets)}</Td>
-                        <Td className={d.below ? 'font-semibold text-red-700' : ''}>{nf.format(d.below)}</Td>
-                        <Td>{nf.format(d.achieved)}</Td>
-                        <Td>{nf.format(d.exceeded)}</Td>
-                        <Td>{nf.format(d.noActual)}</Td>
-                        <Td>
-                          <bdi>{pct(d.achievementBp, t)}</bdi>
-                        </Td>
-                        <Td>
-                          <bdi>{cardValue({ value: d.moneyGap, unit: 'halalas' }, t)}</bdi>
-                        </Td>
+                        {d.noTargets ? (
+                          <Td colSpan={7} className="text-slate-500">
+                            {t('bd.analysis.noTargets')}
+                          </Td>
+                        ) : (
+                          <>
+                            <Td>{nf.format(d.targets)}</Td>
+                            <Td className={d.below ? 'font-semibold text-red-700' : ''}>{nf.format(d.below)}</Td>
+                            <Td>{nf.format(d.achieved)}</Td>
+                            <Td>{nf.format(d.exceeded)}</Td>
+                            <Td>{nf.format(d.noActual)}</Td>
+                            <Td>
+                              <bdi>{pct(d.achievementBp, t)}</bdi>
+                            </Td>
+                            <Td>
+                              <bdi>{cardValue({ value: d.moneyGap, unit: 'halalas' }, t)}</bdi>
+                            </Td>
+                          </>
+                        )}
                       </tr>
                     ))}
                   </Table>

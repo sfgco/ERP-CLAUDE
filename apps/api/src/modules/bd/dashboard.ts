@@ -1,9 +1,9 @@
-import { targetPeriodAr, type TargetStatus } from '@eayni/shared';
+import { targetPeriodAr } from '@eayni/shared';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
 import { Department } from '../../core/org/model';
 import { freshness } from '../../core/kpi/compare';
-import { dashboardPeriod, previousPeriodOf, type Card } from '../governance/dashboards.service';
+import { achievementByDepartment, activeDepartments, dashboardPeriod, previousPeriodOf, type Card, type DepartmentAchievement } from '../governance/dashboards.service';
 import * as ports from '../governance/ports';
 import { requireReader } from './access';
 import { listBdTargets } from './targets';
@@ -35,7 +35,7 @@ export async function bdDashboard(req: AuthedRequest, q: { period?: string }) {
   requireReader(req, 'لوحة الأداء');
   const now = new Date();
   const p = dashboardPeriod(q.period, now);
-  const [fin, heads, hr, tickets, core, ops, targets] = await Promise.all([
+  const [fin, heads, hr, tickets, core, ops, targets, active] = await Promise.all([
     ports.financeFacts(p.from, p.to, now),
     ports.headcountByDepartment(),
     ports.hrRequestFacts(now),
@@ -43,6 +43,7 @@ export async function bdDashboard(req: AuthedRequest, q: { period?: string }) {
     ports.coreTaskFacts(now),
     ports.operationalFacts(p.from, p.to, p.period, now),
     listBdTargets(req, { period: p.period, page: 1, limit: 1000, mine: false } as never),
+    activeDepartments(),
   ]);
   const work = (await Promise.all(workSources.map((fn) => fn(p, now)))).flat();
   const profit = fin.revenueHalalas - fin.expensesApprovedHalalas;
@@ -95,46 +96,20 @@ export async function bdDashboard(req: AuthedRequest, q: { period?: string }) {
     ]),
     targets: (['below', 'achieved', 'exceeded', 'no_data', 'no_source'] as const).map((s) => card(`target_${s}`, counts[s] ?? 0, 'count', `/bd/targets?period=${tp}&status=${s}`, s === 'below' && counts[s] ? 'red' : undefined)),
     work: mark(work),
+    // BD-r هـ: every department of the org structure with its achievement; «لا توجد مستهدفات» rather than hidden.
+    departments: achievementByDepartment(targets.items, active),
   };
 }
 
 // ---- «التحليل والتقارير — تحليل نتائج الإدارات» [BD §1.7; plan §12.2] -------------------------------------------------
 type Row = Awaited<ReturnType<typeof listBdTargets>>['items'][number];
-interface DeptResult {
-  departmentId: string;
-  departmentNameAr: string;
-  targets: number;
-  below: number;
-  achieved: number;
-  exceeded: number;
-  noActual: number;
-  /** The average achievement of the targets with an actual, in basis points (10000 = 100%). */
-  achievementBp: number | null;
-  /** What is missing to the minimum on money targets (halalas). */
-  moneyGap: number;
-}
-export function resultsByDepartment(rows: Row[]): DeptResult[] {
-  const by = new Map<string, DeptResult & { sumBp: number; nBp: number }>();
-  for (const t of rows) {
-    const id = t.departmentId ?? t.departmentNameAr;
-    const r = by.get(id) ?? { departmentId: id, departmentNameAr: t.departmentNameAr, targets: 0, below: 0, achieved: 0, exceeded: 0, noActual: 0, achievementBp: null, moneyGap: 0, sumBp: 0, nBp: 0 };
-    r.targets += 1;
-    const s = t.status as TargetStatus;
-    if (s === 'below') r.below += 1;
-    else if (s === 'achieved') r.achieved += 1;
-    else if (s === 'exceeded') r.exceeded += 1;
-    else r.noActual += 1;
-    if (t.achievementBp !== null && t.achievementBp !== undefined) {
-      r.sumBp += t.achievementBp;
-      r.nBp += 1;
-    }
-    if (t.unit === 'halalas' && t.gap) r.moneyGap += t.gap;
-    by.set(id, r);
-  }
-  return [...by.values()]
-    .map(({ sumBp, nBp, ...r }) => ({ ...r, achievementBp: nBp ? Math.round(sumBp / nBp) : null }))
-    .sort((a, b) => a.departmentNameAr.localeCompare(b.departmentNameAr, 'ar'));
-}
+/**
+ * Per department, its targets of the period (BD-r هـ): every active department of the org structure — one with no target
+ * in the period says so (`noTargets`, «لا توجد مستهدفات») instead of being left out — the same rows as the boards'
+ * (Governance's `achievementByDepartment`).
+ */
+export type DeptResult = DepartmentAchievement;
+export const resultsByDepartment = (rows: Row[], departments: { _id: string; code: string; nameAr: string }[]): DeptResult[] => achievementByDepartment(rows, departments);
 /** The average achievement of every target with an actual in a period (basis points) — §6 «نسبة تحسن أداء الإدارات» reads it. */
 export const averageAchievementBp = (rows: Row[]) => {
   const v = rows.map((r) => r.achievementBp).filter((x): x is number => typeof x === 'number');
@@ -163,11 +138,11 @@ export async function bdAnalysis(req: AuthedRequest, q: { period?: string; depar
   const p = dashboardPeriod(q.period);
   if (q.departmentId && !(await Department.exists({ _id: q.departmentId, deletedAt: null }))) throw refuse([{ path: 'departmentId', message: 'الإدارة غير موجودة' }]);
   const list = async (period: string) => (await listBdTargets(req, { period, page: 1, limit: 1000, mine: false, ...(q.departmentId ? { departmentId: q.departmentId } : {}) } as never)).items;
-  const rows = await list(p.period);
+  const [rows, active] = await Promise.all([list(p.period), activeDepartments(q.departmentId)]);
   // The trend over the last periods of the same kind: the average achievement of each one.
   const trend = await Promise.all(
     [...previousPeriods(p.period, 5), p.period].map(async (period) => ({ period, periodAr: targetPeriodAr(period), achievementBp: averageAchievementBp(period === p.period ? rows : await list(period)) })),
   );
   await recordAudit(actorFrom(req), { action: 'view', resource: 'bd.analysis', meta: { period: p.period, departmentId: q.departmentId ?? null } });
-  return { ...p, departments: resultsByDepartment(rows), trend, targets: q.departmentId ? rows : [] };
+  return { ...p, departments: resultsByDepartment(rows, active), trend, targets: q.departmentId ? rows : [] };
 }
