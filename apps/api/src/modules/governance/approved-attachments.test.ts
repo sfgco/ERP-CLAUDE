@@ -406,7 +406,7 @@ describe('BD-r د — every upload and download is logged [DECISIONS §35 «BD-r
     const reemDownload = await AuditLog.findOne({
       resource: 'governance.attachments',
       action: 'download',
-      actorUserId: fx.u.reem._id,
+      actorUserId: String(fx.u.reem._id),
     }).lean();
     expect(reemDownload!.meta).toMatchObject({ version: 1, category: 'regulations' });
     expect(await GovApprovedAttachmentEvent.countDocuments({ attachmentId: a._id, type: 'downloaded' })).toBe(
