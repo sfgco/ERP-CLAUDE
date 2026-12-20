@@ -214,6 +214,7 @@ describe('GOV-r (ب) — Governance reads no attendance and sees tasks done and 
 
   it('the hub lists and runs no attendance report and no warnings report; the other HR reports stay', async () => {
     const fx = await govSetup();
+    await makeDepartment('hr', 'الموارد البشرية');
     await salesFacts(fx);
     const list = await api(fx.t.ziad).get('/governance/reports?department=hr');
     expect(list.status).toBe(200);
@@ -288,7 +289,7 @@ describe('GOV-r (ب) — Governance reads no attendance and sees tasks done and 
     // The grants the screens read are the same narrowed ones.
     const me = await request(testApp()).get('/api/v1/auth/me').set(auth(fx.t.bassam));
     expect(me.status).toBe(200);
-    const perms = me.body.permissions as { resource: string; scope: string }[];
+    const perms = me.body.user.permissions as { resource: string; scope: string }[];
     expect(perms.find((p) => p.resource === 'hr.attendance')?.scope).toBe('own');
     expect(perms.find((p) => p.resource === 'hr.attendance.reports')).toBeUndefined();
     // His own screen still answers.
@@ -300,7 +301,7 @@ describe('GOV-r (ب) — Governance reads no attendance and sees tasks done and 
       (await api(fx.t.sultan).get(`/hr/attendance/days?employeeId=${reemFile._id}&from=${first}&to=${today}`))
         .status,
     ).toBe(200);
-    const sultan = (await request(testApp()).get('/api/v1/auth/me').set(auth(fx.t.sultan))).body
+    const sultan = (await request(testApp()).get('/api/v1/auth/me').set(auth(fx.t.sultan))).body.user
       .permissions as { resource: string; scope: string }[];
     expect(sultan.find((p) => p.resource === 'hr.attendance')?.scope).toBe('department');
     expect(sultan.find((p) => p.resource === 'hr.attendance.reports')?.scope).toBe('department');
