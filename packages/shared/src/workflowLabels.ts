@@ -41,6 +41,7 @@ export const WORKFLOW_FIELD_AR: Record<string, string> = {
   actualWeightKg: 'الوزن الفعلي',
   agreedPriceHalalas: 'السعر المتفق عليه',
   receiptReportAttachmentIds: 'محضر الاستلام',
+  deliveryReportAttachmentIds: 'محضر التسليم',
   transferProofAttachmentId: 'إثبات التحويل',
   paymentProofAttachmentId: 'إثبات السداد',
   signedAttachmentId: 'الملف الموقَّع',

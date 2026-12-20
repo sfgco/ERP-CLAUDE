@@ -46,7 +46,8 @@ export async function prcMeta(req: AuthedRequest) {
       const typeCodes = rules[code]?.length ? rules[code] : null;
       return { _id: id, nameAr: depts.get(id)?.nameAr ?? '', manager: r.managed.includes(id), typeCodes, salesService: !!typeCodes && code === PRC_SALES_SERVICE_DEPARTMENT };
     }),
-    salesServices: SALES_SERVICE_TYPES.map((code) => ({ code, labelAr: SALES_SERVICE_TYPE_AR[code] })),
+    // R7: the seven services of SAL §5 — «بيع مواد» (SAL-c) sells the cooperative's own material and brings in no supplier.
+    salesServices: SALES_SERVICE_TYPES.filter((c) => c !== 'materialSale').map((code) => ({ code, labelAr: SALES_SERVICE_TYPE_AR[code] })),
     types,
     units,
     priorities: PRC_PRIORITIES.map((code) => ({ code, labelAr: PRC_PRIORITY_AR[code] })),

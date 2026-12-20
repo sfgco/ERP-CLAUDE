@@ -13,11 +13,11 @@ import { rebuildJobs } from '../ops/jobs.service';
  */
 const at = (h: number) => new Date(Date.now() + h * 3600_000).toISOString();
 
-async function paper(price: number | null = 40_000) {
+async function paper(price: number | null = 40_000, nameAr = 'ورق') {
   const item = await PriceItem.create({
     kind: 'material',
-    nameAr: 'ورق',
-    normalizedName: 'ورق',
+    nameAr,
+    normalizedName: nameAr,
     category: 'ورق',
     unit: 'ton',
     active: true,
@@ -51,7 +51,6 @@ async function sale(fx: OpsFx, priceItemId: string, extra: Record<string, unknow
   return r;
 }
 const step = (
-  fx: OpsFx,
   token: string,
   id: string,
   transition: string,
@@ -86,22 +85,20 @@ describe('SAL-c — «بيع مواد» [DECISIONS §44 Q40 (a); SAL §7.1]', ()
     expect(r.body.number).toMatch(/^MSL-\d{4}-\d{5}$/);
     expect(r.body).toMatchObject({ state: 'new', holder: 'sales' });
     // R4: no hand-over to Operations without «عدد الزيارات» and «المواد».
-    expect((await step(fx, fx.t.sami, r.body._id, 'agree_price')).status).toBe(400);
+    expect((await step(fx.t.sami, r.body._id, 'agree_price')).status).toBe(400);
   });
 
   it('the price per ton is the price list’s, never typed; agreeing it hands the request to Operations as new', async () => {
     const fx = await opsSetup();
-    const none = await paper(null);
+    const none = await paper(null, 'كرتون');
     const r0 = await sale(fx, none);
-    expect((await step(fx, fx.t.sami, r0.body._id, 'agree_price')).status).toBe(409);
+    expect((await step(fx.t.sami, r0.body._id, 'agree_price')).status).toBe(409);
 
     const itemId = await paper(45_000);
     const r = await sale(fx, itemId);
-    expect((await step(fx, fx.t.sami, r.body._id, 'agree_price', { agreedPriceHalalas: 1 })).status).toBe(
-      400,
-    );
-    expect((await step(fx, fx.t.turki, r.body._id, 'agree_price')).status).toBe(403);
-    const ok = await step(fx, fx.t.sami, r.body._id, 'agree_price');
+    expect((await step(fx.t.sami, r.body._id, 'agree_price', { agreedPriceHalalas: 1 })).status).toBe(400);
+    expect((await step(fx.t.turki, r.body._id, 'agree_price')).status).toBe(403);
+    const ok = await step(fx.t.sami, r.body._id, 'agree_price');
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
     const doc = await SalesRequest.findById(r.body._id).lean();
     expect(doc).toMatchObject({
@@ -123,7 +120,7 @@ describe('SAL-c — «بيع مواد» [DECISIONS §44 Q40 (a); SAL §7.1]', ()
     const fx = await opsSetup();
     const itemId = await paper(40_000);
     const r = await sale(fx, itemId);
-    await step(fx, fx.t.sami, r.body._id, 'agree_price');
+    await step(fx.t.sami, r.body._id, 'agree_price');
     await rebuildJobs();
     const job = await api(fx.t.turki).get(`/ops/requests/sales_request/${r.body._id}`);
     expect(job.status, JSON.stringify(job.body)).toBe(200);
@@ -139,9 +136,9 @@ describe('SAL-c — «بيع مواد» [DECISIONS §44 Q40 (a); SAL §7.1]', ()
     const scheduled = await act('schedule_pickup', { scheduledVisitAt: at(30) });
     expect(scheduled.status, JSON.stringify(scheduled.body)).toBe(200);
     // Sales does not record Operations' weight.
-    expect(
-      (await step(fx, fx.t.sami, r.body._id, 'record_collection', { actualWeightKg: 2500 })).status,
-    ).toBe(403);
+    expect((await step(fx.t.sami, r.body._id, 'record_collection', { actualWeightKg: 2500 })).status).toBe(
+      403,
+    );
     expect((await act('record_collection', { actualWeightKg: 2500 })).status).toBe(400);
     const note = await upload(fx.t.turki, 'delivery.pdf');
     const done = await act('record_collection', {
