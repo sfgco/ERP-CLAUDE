@@ -172,7 +172,7 @@ describe('OR4 — «بيانات المبيعات» in Operations [OPS §2.1; SA
     });
     expect(j.body.visitPlan).toMatchObject({ count: 4 });
 
-    const rental = await rentalAtOps(fx);
+    const rental = await rentalAtOps(fx, r.customerId);
     await SalesRequest.updateOne(
       { _id: rental.id },
       { $unset: { 'details.visitCount': 1, 'details.materialCodes': 1 } },
