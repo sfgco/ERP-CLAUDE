@@ -634,12 +634,14 @@ export const GROUPS: NavGroup[] = [
       },
       { to: '/ops/field', label: 'nav.opsField', icon: CalendarDays, show: (c) => !!c.meta.ops?.member },
       { to: '/ops/requests', label: 'nav.opsRequests', icon: Inbox, show: (c) => !!c.meta.ops?.reader },
-      { to: '/ops/visits', label: 'nav.opsVisits', icon: ClipboardList, show: (c) => !!c.meta.ops?.reader },
+      // OR7 [OPS §3, §8; DECISIONS §44 Q37 (c)]: «الزيارات الميدانية» left the menu — the list's filters are in the calendar.
+      // `/ops/visits` stays the list a figure, a report line or a stored link opens; the calendar's entry is current there.
       {
         to: '/ops/calendar',
         label: 'nav.opsCalendar',
         icon: CalendarDays,
         show: (c) => !!c.meta.ops?.member || !!c.meta.ops?.reader,
+        also: ['/ops/visits'],
       },
       { to: '/ops/scrap', label: 'nav.opsScrap', icon: Inbox, show: (c) => !!c.meta.ops?.reader },
       { to: '/ops/deliveries', label: 'nav.opsDeliveries', icon: Truck, show: (c) => !!c.meta.ops?.reader },
@@ -1472,6 +1474,24 @@ export const MENU_RULES: NavRule[] = [
     when: { departments: ['sales'] },
     label: 'nav.prcSupplierCooperation',
     why: 'DECISIONS §42 «The menu»: the supplier-cooperation label for the Sales department',
+  },
+  // ---- OR7: one table for every source in Operations ----
+  // OR7 [OPS §2.1; DECISIONS §44 Q2 (a)]: the Operations desk works Sales' requests and Customer Service's transfers in
+  // «الطلبات الواردة»; the two older pages leave its menu, and their addresses open the intake on that source (the
+  // router's `OpsDeskToIntake`). The other receiving departments keep both entries.
+  {
+    to: '/incoming',
+    in: 'sales',
+    when: { departments: ['ops'] },
+    hide: true,
+    why: 'DECISIONS §44 Q2 (a): the Operations desk works these requests in its intake (/ops/requests)',
+  },
+  {
+    to: '/incoming/cs',
+    in: 'cs',
+    when: { departments: ['ops'] },
+    hide: true,
+    why: 'DECISIONS §44 Q2 (a): the Operations desk works these transfers in its intake (/ops/requests)',
   },
   // R8 [SAL §11, §15; DECISIONS §42 Q43 (a)]: the representative reads his own target inside «مؤشرات الأداء» (R10), and the
   // address `/sales/targets` sends him there for the same month; the manager and the executive keep the entry.

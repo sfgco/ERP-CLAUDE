@@ -61,6 +61,7 @@ import { ReferLeadPage } from './pages/cs/ReferLeadPage';
 import { CsHomePage } from './pages/cs/CsHomePage';
 import { IntakePage, OpsHomePage } from './pages/ops/IntakePages';
 import { JobPage } from './pages/ops/JobPage';
+import { OpsDeskToIntake } from './pages/ops/OpsDeskToIntake';
 import { OpsSettingsPage } from './pages/ops/SettingsPage';
 import { InboxPage } from './pages/cs/InboxPage';
 import { ConversationPage } from './pages/cs/ConversationPage';
@@ -601,7 +602,15 @@ export const router = createBrowserRouter([
               // Requests are visible to Sales and to the receiving departments; the API decides per record.
               { path: '/sales/requests', element: <RequestsPage /> },
               { path: '/sales/requests/:id', element: <SalesRequestDetailPage /> },
-              { path: '/incoming', element: <RequestsPage incoming /> },
+              // OR7 (DECISIONS §44 Q2 (a)): the Operations desk is sent to «الطلبات الواردة» on Sales' requests.
+              {
+                path: '/incoming',
+                element: (
+                  <OpsDeskToIntake source="sales_request">
+                    <RequestsPage incoming />
+                  </OpsDeskToIntake>
+                ),
+              },
               {
                 element: <RequirePermission resource="sales.pricelist" action="view" />,
                 children: [
@@ -857,7 +866,15 @@ export const router = createBrowserRouter([
               },
               // C2 [CS §6.7, §6.8]: the transfer page and «الوارد من خدمة العملاء» serve the receiving departments too — the API decides.
               { path: '/cs/transfers/:id', element: <TransferPage /> },
-              { path: '/incoming/cs', element: <IncomingTransfersPage /> },
+              // OR7 (DECISIONS §44 Q2 (a)): the Operations desk is sent to «الطلبات الواردة» on the transfers.
+              {
+                path: '/incoming/cs',
+                element: (
+                  <OpsDeskToIntake source="cs_transfer">
+                    <IncomingTransfersPage />
+                  </OpsDeskToIntake>
+                ),
+              },
               // Operations O1 [OPS §2.1, §7, §8.1; DECISIONS §28]: the desk, field staff and readers — the API decides who sees what.
               { path: '/ops', element: <OpsHomePage /> },
               { path: '/ops/requests', element: <IntakePage /> },
