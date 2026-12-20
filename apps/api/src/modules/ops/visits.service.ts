@@ -10,6 +10,7 @@ import {
   type OpsPhotoField,
   type OpsVisitPhotoFields,
   OPS_VISIT_STATE_AR,
+  OPS_VISIT_UNCOUNTED_TYPES,
   OPS_VISIT_TYPE_AR,
   type CreateOpsVisitInput,
   type ListOpsVisitsQuery,
@@ -376,7 +377,9 @@ export async function createVisit(req: AuthedRequest, sourceType: string, source
   if (contactFirst(job)) {
     if (!(await OpsJobEvent.exists({ jobId: job._id, type: 'customer_contacted' }))) throw conflict('سجّل «تم التواصل مع العميل» قبل جدولة أول زيارة');
     const count = visitCountOf(detail.extra);
-    if (count !== null && (await visitPlanOf(type, sourceId)).scheduled >= count) throw conflict(`جُدولت كل الزيارات المطلوبة (${count} من ${count})؛ تغيير العدد لدى المبيعات`);
+    // OR4 (Q12): a delivery is not a counted visit, so the count never refuses one.
+    const counted = !(OPS_VISIT_UNCOUNTED_TYPES as readonly string[]).includes(input.type);
+    if (counted && count !== null && (await visitPlanOf(type, sourceId)).scheduled >= count) throw conflict(`جُدولت كل الزيارات المطلوبة (${count} من ${count})؛ تغيير العدد لدى المبيعات`);
   }
   await assertPeople(input.assigneeUserIds);
   if (input.teamId && !(await OpsTeam.exists({ _id: input.teamId, deletedAt: null, active: true }))) throw badRequest('الفريق غير موجود', [{ path: 'teamId', message: 'اختر فريقاً' }]);

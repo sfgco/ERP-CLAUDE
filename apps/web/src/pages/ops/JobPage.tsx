@@ -12,6 +12,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { downloadAttachment } from '@/shared/files/FileUploader';
 import { PHASE_TONE, mapsLink, useOpsMeta, type JobFull } from './_data';
 import { JobContact } from './JobContact';
+import { JobSalesFacts } from './JobSalesFacts';
 import { Attachments, FilesInput, LogList, Row, WeightLines, toLines, type Picked } from './_ui';
 import { JobVisits } from './JobVisits';
 import { JobScrapTasks } from './JobScrapTasks';
@@ -118,6 +119,8 @@ export function JobPage() {
               </div>
             )}
           </Card>
+          {/* OR4 (Q12–Q14): what Sales recorded — the visits asked, the contract, the named materials — in one block. */}
+          <JobSalesFacts job={j} />
           <JobContact job={j} />
           {/* OR9 (Q38 (c)): where the money stands and the SAL §5.6 follow-up tasks, Sales' records. */}
           <JobScrapTasks job={j} />

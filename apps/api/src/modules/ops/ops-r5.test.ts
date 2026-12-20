@@ -88,7 +88,8 @@ describe('R5 — the container sale on Operations’ side [SAL §5.1; OPS §2.4;
     await api(fx.t.turki).post(`/ops/requests/sales_request/${sale.id}/contacted`, { outcome: 'تم التنسيق' });
     const mk = (h: number) =>
       api(fx.t.turki).post(`/ops/requests/sales_request/${sale.id}/visits`, {
-        type: 'deliver',
+        // A collection: a delivery is not a counted visit (OR4, DECISIONS §44 Q12).
+        type: 'collect',
         scheduledStart: at(h),
         assigneeUserIds: [String(fx.u.fahad._id)],
       });

@@ -330,6 +330,36 @@ export type OpsScrapTaskUpdateInput = z.infer<typeof opsScrapTaskUpdateSchema>;
 export const OPS_CONTACT_FIRST_SERVICES = ['containerSale'] as const;
 /** Visits that count against «عدد الزيارات»: every one but a cancelled visit or one that did not take place. */
 export const OPS_VISIT_UNCOUNTED_STATES = ['cancelled', 'not_done'] as const;
+/**
+ * OR4 (DECISIONS §44 Q12, O2): a delivery is not a counted visit — the reviewer marked «جمع», «متابعة» and «فرز» and left
+ * «تسليم» out, so «جُدول n من N» counts every visit type but «تسليم», and a delivery is never refused by the count.
+ */
+export const OPS_VISIT_UNCOUNTED_TYPES = ['deliver'] as const;
+
+/**
+ * OR4 — «بيانات المبيعات» on Operations' request page [OPS §2.1; SAL §5, §7.4; DECISIONS §44 Q12–Q14]: what Sales
+ * recorded, read through Sales' port and never typed in Operations — the visits asked, the contract (its type with its
+ * duration and dates, the service, one-off or periodic) and the named materials. A fact Sales did not record is null
+ * (or an empty list) and shows «—»; older requests are not back-filled.
+ */
+export interface OpsSalesFacts {
+  visitCount: number | null;
+  contract: {
+    typeAr: string | null;
+    durationMonths: number | null;
+    start: string | null;
+    end: string | null;
+    /** The periodic contract the request sits under, when there is one (SAL §7.4): its number and its items, no price. */
+    number: string | null;
+    items: { descriptionAr: string; quantity: number | null; unitAr: string }[];
+  };
+  /** The service as Sales names it, with the cleaning contract's own service type and mode. */
+  serviceAr: string;
+  /** «دوري» when the request sits under a periodic contract, «لمرة واحدة» otherwise (Q13 (c)). */
+  periodic: boolean;
+  /** The named materials, «لا يوجد» kept; empty when Sales recorded none. */
+  materials: string[];
+}
 
 /**
  * «نقل الزيارة» (OR3, DECISIONS §44 Q11): the Operations manager moves a visit that has not started to other employees

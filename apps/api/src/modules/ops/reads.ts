@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { OPS_VISIT_UNCOUNTED_STATES, type WeekHourHeatmap } from '@eayni/shared';
+import { OPS_VISIT_UNCOUNTED_STATES, OPS_VISIT_UNCOUNTED_TYPES, type WeekHourHeatmap } from '@eayni/shared';
 import { foldHeatmap, heatmapStages } from '../../core/insights/heatmap';
 import { OpsJob, OpsVisit } from './model';
 import { jobFilter, syncJobs } from './jobs.service';
@@ -37,10 +37,11 @@ export async function rejectedRequests(fromDay: string, toDay: string): Promise<
 /**
  * «جُدول 1 من 4» (R5) [SAL §5.1; OPS §2.4]: the visits of one source request that count against its «عدد الزيارات» —
  * every visit but a cancelled one or one that did not take place — and how many took place. Read by Sales' request page.
+ * A delivery («تسليم») is not a counted visit (OR4, DECISIONS §44 Q12): it is left out of both figures.
  */
 export async function visitPlanOf(sourceType: string, sourceId: string): Promise<{ scheduled: number; done: number }> {
   if (!Types.ObjectId.isValid(sourceId)) return { scheduled: 0, done: 0 };
-  const base = { sourceType, sourceId: new Types.ObjectId(sourceId), deletedAt: null };
+  const base = { sourceType, sourceId: new Types.ObjectId(sourceId), deletedAt: null, type: { $nin: [...OPS_VISIT_UNCOUNTED_TYPES] } };
   const [scheduled, done] = await Promise.all([
     OpsVisit.countDocuments({ ...base, state: { $nin: [...OPS_VISIT_UNCOUNTED_STATES] } }),
     OpsVisit.countDocuments({ ...base, state: 'done' }),

@@ -1,12 +1,16 @@
 import { Types } from 'mongoose';
 import {
+  CLEANING_MODE_AR,
   DELIVERY_ZONE_AR,
   OPS_MATERIAL_NONE,
+  PRICE_UNIT_AR,
   SALES_REQUEST_STATE_AR,
   SALES_SERVICE_TYPE_AR,
   type OpsActionDescriptor,
   type OpsActionField,
   type OpsPhase,
+  type OpsSalesFacts,
+  type PriceUnit,
   type SalesServiceType,
   type ScrapTaskInput,
 } from '@eayni/shared';
@@ -16,6 +20,7 @@ import { csCustomerCards, customerContact } from '../crm/service';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { materialNames } from '../ops/weights/materials';
 import type { OpsSourceDetail, OpsSourcePort, OpsSourceRow } from '../ops/ports';
+import { SalesContract } from './contracts.model';
 import { SalesRequest, SalesRequestAction, type SalesRequestDoc } from './requests.model';
 import { addAssessment, addScrapTask, getRequest, transitionRequest, updateScrapTask } from './requests.service';
 import { scrapMoney, scrapTasksForOps } from './scrapOps';
@@ -48,6 +53,63 @@ export function salesPhase(r: Pick<SalesRequestDoc, 'state' | 'holder'> & { oper
 const details = (r: SalesRequestDoc) => (r.details ?? {}) as Record<string, unknown>;
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const dateOrNull = (v: unknown) => (typeof v === 'string' || v instanceof Date ? new Date(v) : null);
+
+const iso = (v: unknown) => {
+  const d = dateOrNull(v);
+  return d && !Number.isNaN(d.getTime()) ? d.toISOString() : null;
+};
+const num = (v: unknown) => (typeof v === 'number' ? v : null);
+
+/**
+ * OR4 — «بيانات المبيعات» [OPS §2.1; SAL §5, §7.4; DECISIONS §44 Q12–Q15]: the three facts Operations reads in one
+ * block — the visits asked, the contract (Q13: its type with its duration and dates, the service, one-off or periodic)
+ * and the named materials (Q14). The periodic contract is the request's own (SAL §7.4), its items without a price.
+ * Returns the legacy free-text material keys it used, so the flat facts do not show them twice.
+ */
+async function salesFactsOf(r: SalesRequestDoc & { _id: unknown; typeAr: string }): Promise<{ facts: OpsSalesFacts; usedKeys: string[] }> {
+  const d = details(r);
+  const [contract, names] = await Promise.all([
+    SalesContract.findOne({ requestId: r._id, deletedAt: null, state: { $ne: 'draft' } })
+      .sort({ startDate: -1 })
+      .select('number contractType startDate endDate durationMonths items')
+      .lean(),
+    Array.isArray(d.materialCodes) && d.materialCodes.length ? materialNames() : Promise.resolve(null),
+  ]);
+  let materials: string[] = [];
+  const usedKeys: string[] = [];
+  if (names) materials = (d.materialCodes as string[]).map((c) => (c === OPS_MATERIAL_NONE ? 'لا يوجد' : (names.get(c) ?? c)));
+  else {
+    // A request recorded before R4: the free-text field Sales had for its type, when there is one.
+    for (const k of ['materialTypes', 'materialType'] as const) {
+      const v = d[k];
+      const list = (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === 'string' && !!x.trim());
+      if (list.length) {
+        materials = list;
+        usedKeys.push(k);
+        break;
+      }
+    }
+  }
+  const service = [r.typeAr, str(d.serviceType), d.mode ? CLEANING_MODE_AR[d.mode as keyof typeof CLEANING_MODE_AR] : ''].filter(Boolean).join(' — ');
+  const items = (contract?.items ?? []) as { descriptionAr?: string | null; quantity?: number | null; unit?: string | null }[];
+  return {
+    usedKeys,
+    facts: {
+      visitCount: num(d.visitCount),
+      contract: {
+        typeAr: str(contract?.contractType) || str(d.contractType) || null,
+        durationMonths: num(contract?.durationMonths) ?? num(d.contractDurationMonths),
+        start: iso(contract?.startDate) ?? iso(d.contractStart),
+        end: iso(contract?.endDate) ?? iso(d.contractEnd),
+        number: contract?.number ?? null,
+        items: items.map((i) => ({ descriptionAr: i.descriptionAr ?? '', quantity: num(i.quantity), unitAr: i.unit ? (PRICE_UNIT_AR[i.unit as PriceUnit] ?? i.unit) : '' })),
+      },
+      serviceAr: service,
+      periodic: !!contract,
+      materials,
+    },
+  };
+}
 
 async function toRows(docs: SalesRequestDoc[]): Promise<OpsSourceRow[]> {
   if (!docs.length) return [];
@@ -161,6 +223,7 @@ export const salesOpsPort: OpsSourcePort = {
       .filter((t) => t.from.includes(r.state) && t.allow.some((a) => OPS_RELATIONS.includes(a)) && t.allow.some((a) => rel.includes(a)))
       .filter((t, i, all) => all.findIndex((x) => x.code === t.code) === i)
       .map((t) => ({ code: t.code, labelAr: t.labelAr, requireReason: t.requireReason, fields: fieldsFor(t.code, t.requiredFields ?? []) }));
+    const sales = await salesFactsOf(r);
     const facts: { labelAr: string; value: string }[] = [
       { labelAr: 'نوع الخدمة', value: r.typeAr },
       { labelAr: 'العنوان', value: r.title },
@@ -176,19 +239,16 @@ export const salesOpsPort: OpsSourcePort = {
     show('عدد الحاويات', d.containerCount ?? d.count);
     show('موقع التسليم', d.deliveryZone ? DELIVERY_ZONE_AR[d.deliveryZone as keyof typeof DELIVERY_ZONE_AR] : undefined);
     show('مدة التأجير (أيام)', d.rentalDurationDays);
-    show('نوع المادة', d.materialType);
-    show('أنواع المواد', d.materialTypes);
+    if (!sales.usedKeys.includes('materialType')) show('نوع المادة', d.materialType);
+    if (!sales.usedKeys.includes('materialTypes')) show('أنواع المواد', d.materialTypes);
+    show('نوع النفايات', d.wasteType);
     show('الكمية التقديرية (كجم)', d.estimatedQuantityKg ?? d.expectedQuantityKg);
     show('مواعيد الاستلام', d.pickupSchedule);
     show('الشخص المسؤول', d.contactPersonName);
     show('وصف المواد', d.materialDescription);
     show('ملاحظات', d.notes);
-    // R4 [SAL §5.1; DECISIONS §42 Q29, Q52, Q53, §44 O1]: what Sales set, read-only for Operations.
-    show('عدد الزيارات', d.visitCount);
-    if (Array.isArray(d.materialCodes) && d.materialCodes.length) {
-      const names = await materialNames();
-      show('المواد', (d.materialCodes as string[]).map((c) => (c === OPS_MATERIAL_NONE ? 'لا يوجد' : (names.get(c) ?? c))));
-    }
+    // R4 [SAL §5.1; DECISIONS §42 Q29, Q52, Q53, §44 O1]: what Sales set, read-only for Operations. «عدد الزيارات» and
+    // «المواد» moved to the block «بيانات المبيعات» (OR4), in `extra.salesFacts`.
     show('مادة الحاوية', d.containerMaterial);
     if (r.type === 'containerSale') {
       show('موعد التسليم للعميل', typeof d.requestedDeliveryDate === 'string' ? riyadhDate(new Date(d.requestedDeliveryDate)) : undefined);
@@ -198,6 +258,8 @@ export const salesOpsPort: OpsSourcePort = {
       operations: r.operations ?? null,
       // «عدد الزيارات» as a number, so Operations keeps its visits within it (R5).
       visitCount: typeof d.visitCount === 'number' ? d.visitCount : null,
+      // OR4: the block «بيانات المبيعات» — the visits asked, the contract and the named materials, read-only.
+      salesFacts: sales.facts,
       // «توثيق السعر المتفق عليه بالتنسيق مع المبيعات» [OPS §2.2 step 5; Q2]: Sales' price, read-only here.
       // Q38 (c) [SAL §5.6]: where the money stands (no amount) and the follow-up tasks (no price), Sales' own records.
       scrap:

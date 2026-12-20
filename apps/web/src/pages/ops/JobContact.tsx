@@ -8,25 +8,17 @@ import { Badge, Button, Card, Dialog, Field, Textarea } from '@/shared/ui';
 import type { JobFull } from './_data';
 
 /**
- * R5 — a container sale on Operations' side [SAL §5.1; OPS §2.4; DECISIONS §42 Q29–Q31]: «جُدول 1 من 4» against the
- * count Sales set, and «تم التواصل مع العميل» (who, when, the outcome) recorded before the first visit date.
+ * R5 — a container sale on Operations' side [SAL §5.1; OPS §2.4; DECISIONS §42 Q29–Q31]: «تم التواصل مع العميل» (who,
+ * when, the outcome) recorded before the first visit date. «جُدول 1 من 4» moved to «بيانات المبيعات» (OR4).
  */
 export function JobContact({ job }: { job: JobFull }) {
   const { t } = useTranslation();
   const { formatDateTime } = usePrefs();
   const [open, setOpen] = useState(false);
-  if (!job.visitPlan && !job.contactFirst) return null;
+  if (!job.contactFirst) return null;
   const c = job.customerContacted;
   return (
     <Card title={t('ops.contact.title')}>
-      {job.visitPlan && (
-        <p className="text-sm">
-          <Badge tone={job.visitPlan.scheduled >= job.visitPlan.count ? 'green' : 'blue'}>
-            {t('ops.contact.plan', { scheduled: job.visitPlan.scheduled, count: job.visitPlan.count })}
-          </Badge>{' '}
-          <span className="text-xs text-slate-500">{t('ops.contact.planHint')}</span>
-        </p>
-      )}
       {job.contactFirst && (
         <div className="mt-2 text-sm">
           {c ? (
