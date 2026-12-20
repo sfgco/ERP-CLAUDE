@@ -22,6 +22,7 @@ import {
   type LegalNoReplyDays,
 } from './schemas/legal';
 import { govBusinessDaysSchema, govOptBusinessDaysSchema, govOptPaceBpSchema } from './schemas/governance';
+import { GOV_LETTER_SETTING_DEFINITIONS } from './schemas/govLetters';
 import { DEFAULT_BD_IMPROVEMENT_KINDS, DEFAULT_BD_RISK_LEVELS, bdListSchema, bdOptBpSchema, bdOptCountSchema, bdOptDaysSchema, bdOptMonthsSchema} from './schemas/bd';
 import { DEFAULT_FACILITY_SIZES, DEFAULT_LOSS_REASONS } from './schemas/sales';
 import { SALES_LIST_KEYS } from './schemas/salesRequests';
@@ -1829,6 +1830,8 @@ export const SETTING_DEFINITIONS = {
     default: null as number | null,
     provisional: true,
   }),
+  // GOV-r د «الخطابات الصادرة» [DECISIONS §34 GOV-r]: edited by the Governance manager from «إعدادات الحوكمة والرقابة».
+  ...GOV_LETTER_SETTING_DEFINITIONS,
   'general.organizationNameAr': def({
     key: 'general.organizationNameAr',
     labelAr: 'اسم الجهة',

@@ -108,6 +108,8 @@ export interface NavMetas {
     attachments?: boolean;
     /** The categories of the «الحوكمة» menu the user reads a file in — all five for Governance, BD and the executive (GOV-r ج). */
     library?: string[];
+    /** «الخطابات الصادرة» (DECISIONS §34 GOV-r): Governance, the executive and every department manager. */
+    letters?: boolean;
   };
   bd?: { member: boolean; manager: boolean; executive: boolean; reader: boolean; door: boolean };
   sharedCalendar?: { member: boolean; reader?: boolean };
@@ -1091,6 +1093,8 @@ export const GROUPS: NavGroup[] = [
         icon: Library,
         show: (c) => !!c.meta.governance?.attachments,
       },
+      // GOV-r د «الخطابات الصادرة» [DECISIONS §34 GOV-r]: Governance, the executive and every department manager.
+      { to: '/governance/letters', label: 'nav.govLetters', icon: FileText, show: (c) => !!c.meta.governance?.letters },
       {
         to: '/governance/settings',
         label: 'nav.govSettings',

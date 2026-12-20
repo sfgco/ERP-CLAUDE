@@ -109,8 +109,8 @@ describe('internal tickets [EP §9, DECISIONS §8]', () => {
     expect((await open(emp.token, { departmentCode: 'finance' })).status).toBe(400);
   });
 
-  it('opens in the department queue, notifies its managers, is visible to the requester and the department only', async () => {
-    const { emp, other, itMgr, opsMgr } = await setup();
+  it('opens in the department queue, notifies its managers and members (MKT-r ج), is visible to the requester and the department only', async () => {
+    const { emp, other, itMgr, opsMgr, tech } = await setup();
     const r = await open(emp.token, {});
     expect(r.status).toBe(201);
     expect(r.body.number).toMatch(/^TKT-\d{4}-00001$/);
@@ -119,7 +119,10 @@ describe('internal tickets [EP §9, DECISIONS §8]', () => {
     expect(r.body.workflowType).toBe('ticket_it');
     expect(r.body.requester.employeeNumber).toBeTruthy();
     expect(await Notification.countDocuments({ userId: itMgr.userId, type: 'ticket.created' })).toBe(1);
+    // DECISIONS §25 MKT-r (c): the receiving department's members are told too, never another department.
+    expect(await Notification.countDocuments({ userId: tech.userId, type: 'ticket.created' })).toBe(1);
     expect(await Notification.countDocuments({ userId: opsMgr.userId, type: 'ticket.created' })).toBe(0);
+    expect(await Notification.countDocuments({ userId: other.userId, type: 'ticket.created' })).toBe(0);
     expect((await request(app()).get(`/api/v1/tickets/${r.body._id}`).set(auth(emp.token))).status).toBe(200);
     expect((await request(app()).get(`/api/v1/tickets/${r.body._id}`).set(auth(other.token))).status).toBe(
       404,

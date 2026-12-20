@@ -10,9 +10,13 @@ import { openSignedUrl } from '@/lib/download';
 import { Alert, Badge, Button, Card, Field, PageHeader, QueryError, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { downloadAttachment } from '@/shared/files/FileUploader';
+import { PhotoThumbs } from '@/shared/ui/PhotoThumbs';
 import { typeLabel, useReportTypes, type ReportDetail } from './_data';
 
-/** One report [EP §14]: header, body, attachments, manager notes (append-only), export HTML (print → PDF) or Excel [EP §14.3]. */
+/**
+ * One report [EP §14]: header, body, attachments, manager notes (append-only), export HTML (print → PDF) or Excel [EP §14.3].
+ * «حضور مؤتمر أو فعالية» (MKT-r ب) shows the event's name, date and place and its photos as thumbnails.
+ */
 export function ReportDetailPage() {
   const { id = '' } = useParams();
   const { t } = useTranslation();
@@ -60,12 +64,35 @@ export function ReportDetailPage() {
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <Card>
           <dl className="mb-3 grid grid-cols-[130px_1fr] gap-x-2 gap-y-1 text-sm">
-            <dt className="text-slate-500">{t('reports.period')}</dt>
-            <dd className="tabular">{r.periodFrom || r.periodTo ? `${formatDate(r.periodFrom)} – ${formatDate(r.periodTo)}` : '—'}</dd>
+            {r.event ? (
+              <>
+                <dt className="text-slate-500">{t('reports.event.name')}</dt>
+                <dd>{r.event.name ?? '—'}</dd>
+                <dt className="text-slate-500">{t('reports.event.date')}</dt>
+                <dd className="tabular">{r.event.date ? formatDate(r.event.date) : '—'}</dd>
+                <dt className="text-slate-500">{t('reports.event.place')}</dt>
+                <dd>{r.event.place ?? '—'}</dd>
+              </>
+            ) : (
+              <>
+                <dt className="text-slate-500">{t('reports.period')}</dt>
+                <dd className="tabular">{r.periodFrom || r.periodTo ? `${formatDate(r.periodFrom)} – ${formatDate(r.periodTo)}` : '—'}</dd>
+              </>
+            )}
             <dt className="text-slate-500">{t('reports.manager')}</dt>
             <dd>{r.managerName ?? '—'}</dd>
           </dl>
           <div className="whitespace-pre-wrap text-[15px] leading-7 text-slate-800">{r.body}</div>
+          {r.event && (
+            <section className="mt-4" aria-label={t('reports.event.photos')}>
+              <div className="mb-1 text-sm font-medium text-slate-700">{t('reports.event.photos')}</div>
+              {r.photoIds?.length ? (
+                <PhotoThumbs ids={r.photoIds} />
+              ) : (
+                <p className="text-xs text-slate-500">{t('reports.event.noPhotos')}</p>
+              )}
+            </section>
+          )}
           {r.attachments.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-2">
               {r.attachments.map((a) => (

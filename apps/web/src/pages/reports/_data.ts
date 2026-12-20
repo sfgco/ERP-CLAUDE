@@ -18,6 +18,9 @@ export interface ReportRow {
   managerUserId?: string;
   notes: { by: string; byName?: string; byEmail?: string; note: string; at: string }[];
   attachmentIds: string[];
+  /** «حضور مؤتمر أو فعالية» (MKT-r ب): the event's fields and its photos. */
+  event?: { name?: string; date?: string; place?: string } | null;
+  photoIds?: string[];
 }
 export interface ReportDetail extends ReportRow {
   body: string;
