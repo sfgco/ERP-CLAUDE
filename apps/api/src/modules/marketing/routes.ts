@@ -15,6 +15,9 @@ import {
   importMktTrackingResultsSchema,
   listMktAssetsQuerySchema,
   listMktLeadsQuerySchema,
+  listMktCampaignFilesQuerySchema,
+  createMktCampaignFileSchema,
+  addMktCampaignFileVersionSchema,
   mktContentAnalysisQuerySchema,
   mktContentDecisionSchema,
   mktTrackingResultSchema,
@@ -70,6 +73,7 @@ import * as analysis from './analysis.service';
 import * as requests from './requests.service';
 import * as growth from './growth.service';
 import * as social from './social.service';
+import * as campaignFiles from './campaignFiles.service';
 import { MARKETING_REPORT_RESOURCES } from './reports';
 import { noStore } from '../../core/http/cache';
 
@@ -214,6 +218,13 @@ r.post('/tracking/:id/active', ...guard('marketing.tracking', 'edit'), validate(
 r.get('/integrations', ...guard('marketing.projects', 'view'), json(async () => ({ items: growth.marketingIntegrations() })));
 r.get('/leads', ...guard('marketing.leads', 'view'), validate(listMktLeadsQuerySchema, 'query'), json((req) => growth.listLeads(req, req.query as never)));
 r.post('/leads', ...guard('marketing.leads', 'create'), validate(referMktLeadSchema), json((req) => growth.referLead(req, req.body), 201));
+// MKT-r (a): «ملفات الحملات للمبيعات» [MKT §4, §14; DECISIONS §25 MKT-r] — Sales reads them without a Marketing grant, so
+// the routes ask for a session only and the service decides (Marketing within its reach, Sales, nobody else).
+r.get('/campaign-files', ...authed, noStore, validate(listMktCampaignFilesQuerySchema, 'query'), json((req) => campaignFiles.listCampaignFiles(req, req.query as never)));
+r.post('/campaign-files', ...authed, validate(createMktCampaignFileSchema), json((req) => campaignFiles.createCampaignFile(req, req.body), 201));
+r.get('/campaign-files/:id', ...authed, noStore, json((req) => campaignFiles.getCampaignFile(req, req.params.id)));
+r.post('/campaign-files/:id/versions', ...authed, validate(addMktCampaignFileVersionSchema), json((req) => campaignFiles.addCampaignFileVersion(req, req.params.id, req.body), 201));
+r.get('/campaign-files/:id/versions/:version/url', ...authed, noStore, json((req) => campaignFiles.campaignFileUrl(req, req.params.id, req.params.version)));
 r.get('/content/analysis', ...guard('marketing.content', 'view'), validate(mktContentAnalysisQuerySchema, 'query'), json((req) => growth.contentAnalysis(req, req.query as never)));
 r.post('/content/:id/submit', ...guard('marketing.content', 'edit'), json((req) => growth.submitContent(req, req.params.id)));
 r.post('/content/:id/decision', ...guard('marketing.content', 'approve'), validate(mktContentDecisionSchema), json((req) => growth.decideContent(req, req.params.id, req.body)));

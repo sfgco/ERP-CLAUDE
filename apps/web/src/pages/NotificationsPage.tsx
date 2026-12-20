@@ -158,6 +158,7 @@ const GROUPS: Record<string, string[]> = {
     'marketing.procurement.awaiting_finance',
     'marketing.procurement.updated',
     'marketing.procurement.delivered',
+    'marketing.campaign_file.shared',
     'calendar.shared_event.created',
     'calendar.shared_event.prep_due',
     'sales.marketing_notice',

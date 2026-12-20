@@ -10,6 +10,7 @@ import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { pct, query, useCampaigns, useProjects } from './_data';
+import { CampaignFilesPanel } from './CampaignFilesPanel';
 
 /**
  * Marketing M3 screens: tracking links and promo codes of a campaign with their results [MKT §2.4, MKT-01], leads
@@ -444,6 +445,10 @@ export function MarketingLeadsPage() {
           <p className="mt-2 text-sm text-slate-600">{t('mkt.leads.total', { count: q.data.toSales })}</p>
         </>
       )}
+      {/* MKT-r (a) [DECISIONS §25 MKT-r]: the campaigns' Excel files of leads for Sales. */}
+      <div className="mt-6">
+        <CampaignFilesPanel side="marketing" />
+      </div>
       {adding && <ReferLeadDialog projectId={filters.projectId || undefined} campaignId={filters.campaignId || undefined} onClose={() => setAdding(false)} />}
     </>
   );
