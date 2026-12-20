@@ -264,3 +264,23 @@ export async function staleForGovernance(
     byDepartment,
   };
 }
+
+/**
+ * The stuck records a department holds now, for its weekly summary [INSIGHTS_PLAN §3.6 rule 2]: every source read in full,
+ * as Governance's gathering reads them, each record once under the department that holds it (Q8). Legal's records count
+ * in Legal's own summary only (DECISIONS §33 d). Null while X is empty. Called by the job, with no caller: a source reads
+ * nothing of the request when `all` is set.
+ */
+export async function staleHeldCount(
+  department: string,
+  now = new Date(),
+): Promise<{ businessDays: number; count: number } | null> {
+  const c = await staleCutoff(now);
+  if (!c) return null;
+  const legal = department === 'legal';
+  const hits = await collect({} as AuthedRequest, c.cutoff, {
+    only: (k) => legal || !LEGAL.test(k),
+    all: true,
+  });
+  return { businessDays: c.x, count: hits.filter((h) => h.holder === department).length };
+}

@@ -13,6 +13,9 @@ import { canReadVisit, migrateLegacyVisits, runVisitLateAlerts, runVisitReminder
 import { OPS_KPIS } from '@eayni/shared';
 import { registerKpiDefinitions, registerKpiReader } from '../../core/kpi/registry';
 import { canReadReportFiles, opsKpiMonth } from './monthlyReport';
+import { registerSummarySource } from '../../core/insights/weeklySummary';
+import { weeklyFigures } from './dashboard.service';
+import { arrivalHeatmap } from './reads';
 
 export { OPS_EXECUTIVE_GRANTS, OPS_ROLES } from './roles';
 
@@ -31,6 +34,13 @@ export function registerOpsModule(): void {
     return jobs.map((j) => ({ id: String(j._id), linkId: String(j.sourceId), sub: j.sourceType, label: `${j.number} — ${j.serviceAr ?? ''} — ${j.beneficiary?.name ?? ''}` }));
   });
   registerJob('ops.jobs.late', (now) => runJobLateAlerts(now), 'frequent');
+  // I9 [INSIGHTS_PLAN §3.6; DECISIONS §45 Q30]: «الملخص الأسبوعي» reads the dashboard's period cards and, from the
+  // dashboard's heatmap, the three busiest hours of the week.
+  registerSummarySource({
+    department: 'ops',
+    figures: (week) => weeklyFigures(week),
+    busiest: async (week, now) => ({ cells: (await arrivalHeatmap(week, now)).busiest, link: '/ops/dashboard' }),
+  });
   // O2 [OPS §2.4, §3; DECISIONS §28 Q1, Q10, plan §11 item 5]: visits — files, labels, the calendar, «مهامي», reminders,
   // late visits (only when the grace is set) and the takeover of the appointments the thin stages had set.
   // OPS-s [DECISIONS §43 Q21–Q23]: with the file in hand, one of the visit's files also opens for the source's reader.

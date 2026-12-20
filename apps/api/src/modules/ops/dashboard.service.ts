@@ -12,6 +12,7 @@ import { summarize } from './weights/service';
 import { WeightReceipt } from './weights/model';
 import { heatmapRange } from '../../core/insights/heatmap';
 import { arrivalHeatmap } from './reads';
+import type { SummaryFigureInput } from '../../core/insights/weeklySummary';
 
 /**
  * «لوحة تحكم قسم التشغيل» [OPS §5, §8.8; DECISIONS §28 Q15] and the Finance notices [§4; Q9]. Every card is counted with
@@ -64,6 +65,26 @@ async function periodFigures(range: KpiDayRange, me: string) {
   };
 }
 type PeriodFigures = Awaited<ReturnType<typeof periodFigures>>;
+
+/**
+ * The dashboard's period cards for one week — what «الملخص الأسبوعي» compares with the week before [INSIGHTS_PLAN §3.6;
+ * DECISIONS §45 Q30]: the same figures, labels and lists as the cards. Operations declares no direction (Q15), so every
+ * change is grey (Q20).
+ */
+export async function weeklyFigures(range: KpiDayRange): Promise<SummaryFigureInput[]> {
+  const f = await periodFigures(range, '');
+  const { from, to } = range;
+  const visits = `/ops/visits?from=${from}&to=${to}`;
+  return [
+    { key: 'incoming', labelAr: 'إجمالي الطلبات الواردة', unit: 'count', value: f.incoming, link: `/ops/requests?from=${from}&to=${to}` },
+    { key: 'completed', labelAr: 'الطلبات المكتملة', unit: 'count', value: f.completed, link: `/ops/requests?phase=completed&from=${from}&to=${to}` },
+    { key: 'visitsScheduled', labelAr: 'الزيارات المجدولة', unit: 'count', value: f.visitsScheduled, link: `${visits}&notCancelled=true` },
+    { key: 'visitsDone', labelAr: 'الزيارات المنفذة', unit: 'count', value: f.visitsDone, link: `${visits}&state=done` },
+    { key: 'collections', labelAr: 'عمليات الجمع', unit: 'count', value: f.collections, link: `${visits}&state=done&type=collect` },
+    { key: 'receipts', labelAr: 'عمليات الاستلام', unit: 'count', value: f.receipts, link: `${visits}&state=done&type=receive` },
+    { key: 'weightsKg', labelAr: 'إجمالي الأوزان المستلمة', unit: 'kg', value: f.weightsKg, link: `/ops/weights?from=${from}&to=${to}` },
+  ];
+}
 type FigureKey = Exclude<keyof PeriodFigures, 'weights'>;
 
 export async function dashboard(req: AuthedRequest, q: { from?: string; to?: string }) {

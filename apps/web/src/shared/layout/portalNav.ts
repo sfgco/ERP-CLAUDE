@@ -676,6 +676,14 @@ export const GROUPS: NavGroup[] = [
         show: (c) => !!c.meta.ops?.reader,
       },
       { to: '/ops/settings', label: 'nav.opsSettings', icon: Settings, show: (c) => !!c.meta.ops?.desk },
+      // I9 [INSIGHTS_PLAN §3.6; DECISIONS §45 Q14 (a)]: «الملخص الأسبوعي» for the department's manager and the executive;
+      // the API decides which summaries each reads.
+      {
+        to: '/insights/weekly',
+        label: 'nav.weeklySummary',
+        icon: ScrollText,
+        show: (c) => c.hasRole('ops_manager', 'executive'),
+      },
     ],
   },
   {
@@ -757,6 +765,13 @@ export const GROUPS: NavGroup[] = [
         show: (c) => !!c.meta.crm?.canReferLeads && !c.can('crm.leads', 'view'),
       },
       { to: '/cs/settings', label: 'nav.csSettings', icon: Settings, show: (c) => c.can('cs.lists', 'view') },
+      // I9 [INSIGHTS_PLAN §3.6; DECISIONS §45 Q14 (a)]: «الملخص الأسبوعي», as in the Operations group.
+      {
+        to: '/insights/weekly',
+        label: 'nav.weeklySummary',
+        icon: ScrollText,
+        show: (c) => c.hasRole('cs_manager', 'executive'),
+      },
       // «الأقسام المستلمة» [CS §6.12]: members of a department Customer Service transfers to.
       {
         to: '/incoming/cs',

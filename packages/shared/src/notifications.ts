@@ -294,6 +294,8 @@ export const NOTIFICATION_TYPES = [
   'bd.saving.to_confirm', // b6 [BD §6; Q31] a saving waits for Finance's confirmation (Finance)
   'bd.saving.decided', // b6 [Q31] Finance confirmed or rejected a saving (BD)
   'bd.alert', // b6 [BD §5] a smart alert of the closed period (BD)
+  // The weekly summary [DECISIONS §45 Q14 (a); INSIGHTS_PLAN §3.6]: to each reader of a department's summary.
+  'insights.weekly_summary',
   'generic',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -577,5 +579,6 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'bd.saving.to_confirm': 'وفر بانتظار تأكيد المالية',
   'bd.saving.decided': 'قرار المالية على وفر',
   'bd.alert': 'تنبيه ذكي من تطوير الأعمال',
+  'insights.weekly_summary': 'الملخص الأسبوعي جاهز',
   generic: 'إشعار',
 };

@@ -16,6 +16,8 @@ import { registerChannelAdapter } from './channels';
 import { SANDBOX_ADAPTER } from './channels.sandbox';
 import { canReadReactivation, reactivationByNumber, runInactivityJob } from './inactivity.service';
 import { registerCsReports } from './reports';
+import { registerSummarySource } from '../../core/insights/weeklySummary';
+import { conversationHeatmap, weeklyFigures } from './kpi.service';
 
 export { CS_EXECUTIVE_GRANTS, CS_ROLES } from './roles';
 export { CS_WORKFLOWS } from './workflows';
@@ -40,6 +42,13 @@ export function registerCsModule(): void {
   registerRecordAccess('cs_transfer', (req, id) => canReadTransfer(req, id));
   // «الطلبات الواقفة» [DECISIONS §45 Q7, Q8; INSIGHTS_PLAN §3.5].
   registerCsStaleSources();
+  // I9 [INSIGHTS_PLAN §3.6; DECISIONS §45 Q30]: «الملخص الأسبوعي» reads the dashboard's period cards and, from the
+  // dashboard's heatmap (every channel), the three busiest hours of the week.
+  registerSummarySource({
+    department: 'cs',
+    figures: (week) => weeklyFigures(week),
+    busiest: async (week, now) => ({ cells: (await conversationHeatmap(week, undefined, '', now)).busiest, link: '/cs/dashboard' }),
+  });
   registerRecordResolver('cs_transfer', transferLabel);
   registerNumberLookup('cs_transfer', 'cs', singleHit(transferLabel));
   // I2: a reactivation request («إعادة تنشيط») for Customer Service and Marketing.

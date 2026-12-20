@@ -3,6 +3,7 @@ import { ensureWorkflow } from './core/workflow/engine';
 import { DEFAULT_WORKFLOWS } from './core/workflow/defaults';
 import { purgeDeliveredEvents } from './core/outbox/service';
 import { registerJob } from './core/jobs/registry';
+import { runWeeklySummaries } from './core/insights/weeklySummary';
 import { runTaskReminders, runUnassignedTaskReminders } from './core/tasks/jobs';
 import { registerTaskAccess } from './core/tasks/service';
 import { registerRecordAccess } from './core/access/registry';
@@ -95,6 +96,8 @@ export function registerModules(): void {
   registerSubscribers();
   registerJob('tasks.reminders', (now) => runTaskReminders(now), 'frequent');
   registerJob('tasks.unassigned', (now) => runUnassignedTaskReminders(now), 'daily');
+  // I9 [INSIGHTS_PLAN §3.6; DECISIONS §45 Q14 (a)]: «الملخص الأسبوعي», acting on Sunday — the week just ended in Riyadh.
+  registerJob('insights.weeklySummary', (now) => runWeeklySummaries(now), 'daily');
   registerTaskAccess();
   // Department discussions [SAL §10.3]: files on a discussion follow the discussion's circle.
   registerRecordAccess('discussion', (req, id) => canAccessDiscussion(req, id));

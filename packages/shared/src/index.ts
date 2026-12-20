@@ -9,6 +9,7 @@ export * from './notifications';
 export * from './kpiCompare';
 export * from './heatmap';
 export * from './stale';
+export * from './weeklySummary';
 export * from './schemas/common';
 export * from './schemas/auth';
 export * from './schemas/users';

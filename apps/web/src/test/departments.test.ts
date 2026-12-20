@@ -60,17 +60,17 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
   },
   {
     code: 'cs',
-    routes: ['/cs', '/cs/inbox', '/cs/conversations/:id', '/cs/customers', '/cs/customers/:id', '/cs/settings', '/cs/refer-lead', '/cs/transfers', '/cs/transfers/:id', '/incoming/cs', '/cs/leads', '/cs/individuals', '/cs/organizations', '/cs/share-log', '/cs/share-policy', '/cs/dashboard', '/cs/kpi', '/cs/reports', '/cs/inactive', '/cs/reactivation', '/cs/reactivation/:id'],
-    nav: ['/cs', '/cs/inbox', '/cs/customers', '/cs/settings', '/cs/refer-lead', '/cs/transfers', '/incoming/cs', '/cs/leads', '/cs/individuals', '/cs/organizations', '/cs/share-log', '/cs/share-policy', '/cs/dashboard', '/cs/kpi', '/cs/reports', '/cs/inactive', '/cs/reactivation'],
+    routes: ['/cs', '/cs/inbox', '/cs/conversations/:id', '/cs/customers', '/cs/customers/:id', '/cs/settings', '/cs/refer-lead', '/cs/transfers', '/cs/transfers/:id', '/incoming/cs', '/cs/leads', '/cs/individuals', '/cs/organizations', '/cs/share-log', '/cs/share-policy', '/cs/dashboard', '/cs/kpi', '/cs/reports', '/cs/inactive', '/cs/reactivation', '/cs/reactivation/:id', '/insights/weekly'],
+    nav: ['/cs', '/cs/inbox', '/cs/customers', '/cs/settings', '/cs/refer-lead', '/cs/transfers', '/incoming/cs', '/cs/leads', '/cs/individuals', '/cs/organizations', '/cs/share-log', '/cs/share-policy', '/cs/dashboard', '/cs/kpi', '/cs/reports', '/cs/inactive', '/cs/reactivation', '/insights/weekly'],
     apiMounts: ['/cs'],
     modules: ['registerCsModule'],
   },
   {
     code: 'ops',
-    routes: ['/ops', '/ops/requests', '/ops/requests/:type/:id', '/ops/settings', '/ops/visits', '/ops/visits/:id', '/ops/field', '/ops/calendar', '/ops/scrap', '/ops/sustainability', '/ops/weights', '/ops/weights/new', '/ops/containers', '/ops/containers/:id', '/ops/containers/labels', '/ops/c/:token', '/ops/scan', '/ops/vehicles', '/ops/vehicles/:id', '/ops/availability', '/ops/deliveries', '/ops/dashboard', '/ops/reports', '/ops/finance', '/ops/monthly-report'],
+    routes: ['/ops', '/ops/requests', '/ops/requests/:type/:id', '/ops/settings', '/ops/visits', '/ops/visits/:id', '/ops/field', '/ops/calendar', '/ops/scrap', '/ops/sustainability', '/ops/weights', '/ops/weights/new', '/ops/containers', '/ops/containers/:id', '/ops/containers/labels', '/ops/c/:token', '/ops/scan', '/ops/vehicles', '/ops/vehicles/:id', '/ops/availability', '/ops/deliveries', '/ops/dashboard', '/ops/reports', '/ops/finance', '/ops/monthly-report', '/insights/weekly'],
     // O2: the weights form and the daily report moved here from the Sustainability group (DECISIONS §28 Q19).
     // OR7: «الزيارات الميدانية» left the menu (DECISIONS §44 Q37 (c)); `/ops/visits` stays a route above.
-    nav: ['/ops', '/ops/requests', '/ops/settings', '/ops/field', '/ops/calendar', '/ops/scrap', '/ops/weights/new', '/ops/weights', '/ops/deliveries', '/ops/containers', '/ops/vehicles', '/ops/availability', '/ops/scan', '/ops/dashboard', '/ops/reports', '/ops/finance', '/ops/monthly-report'],
+    nav: ['/ops', '/ops/requests', '/ops/settings', '/ops/field', '/ops/calendar', '/ops/scrap', '/ops/weights/new', '/ops/weights', '/ops/deliveries', '/ops/containers', '/ops/vehicles', '/ops/availability', '/ops/scan', '/ops/dashboard', '/ops/reports', '/ops/finance', '/ops/monthly-report', '/insights/weekly'],
     apiMounts: ['/ops'],
     modules: ['registerOpsModule'],
   },

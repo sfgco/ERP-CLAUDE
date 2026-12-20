@@ -13,6 +13,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { SearchPage } from './pages/search/SearchPage';
 import { StalePage } from './pages/insights/StalePage';
+import { WeeklySummaryPage } from './pages/insights/WeeklySummaryPage';
 import { GovStalePage } from './pages/governance/StalePage';
 import { SecurityPage } from './pages/me/SecurityPage';
 import { TasksPage } from './pages/tasks/TasksPage';
@@ -226,6 +227,7 @@ export const router = createBrowserRouter([
               { path: '/search', element: <SearchPage /> },
               // «الطلبات الواقفة» [DECISIONS §45 Q6–Q9]: each caller within his own lists; the API decides.
               { path: '/insights/stale', element: <StalePage /> },
+              { path: '/insights/weekly', element: <WeeklySummaryPage /> },
               // «الملف الشخصي» [EP §5–8, §11; HR §3.4–3.10] (DECISIONS §40 Q10–Q18): one URL per tab, the section's own
               // address opens the first tab the user sees. The old addresses below lead to their tab.
               {

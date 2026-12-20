@@ -15,6 +15,7 @@ import { CsConversation, CsInactivity, CsTransfer } from './model';
 import { withTransaction } from '../../db';
 import { currentModuleValue, kpiCell, kpiTargetRows, moduleTarget, moduleValue, setModuleTarget } from '../../core/targets/modules';
 import { transferFilter } from './transfers.service';
+import type { SummaryFigureInput } from '../../core/insights/weeklySummary';
 
 /**
  * Customer Service KPIs [CS §6.11] and dashboard [CS §6.10]. Computed on read, never stored, so a card is always live.
@@ -107,9 +108,9 @@ export async function listTargets(req: AuthedRequest, kpiCode?: string) {
  * The figures of the dashboard that happened in a run of days — what a card compares with its previous window
  * [DECISIONS §45 Q1, Q2]. Counted with the same filters, and the same caller, as the cards.
  */
-async function periodFigures(req: AuthedRequest, d: KpiDayRange, departmentId: Awaited<ReturnType<typeof csDepartmentId>>) {
+async function periodFigures(me: string, d: KpiDayRange, departmentId: Awaited<ReturnType<typeof csDepartmentId>>) {
   const { from, to } = dayRangeBounds(d);
-  const count = (q: Parameters<typeof conversationFilter>[0]) => CsConversation.countDocuments(conversationFilter(q, String(req.auth.user._id)));
+  const count = (q: Parameters<typeof conversationFilter>[0]) => CsConversation.countDocuments(conversationFilter(q, me));
   const [newCustomers, incoming, complaints, transferred, leads, converted, rated, actuals] = await Promise.all([
     csCustomerCounts({ createdAt: { $gte: from, $lt: to } }),
     count({ from: d.from, to: d.to }),
@@ -148,25 +149,54 @@ const CARD_KPI: Partial<Record<CsFigureKey, CsKpiCode>> = {
 };
 const cardDirection = (k: CsFigureKey) => CS_KPIS.find((x) => x.code === CARD_KPI[k])?.direction ?? null;
 
+/**
+ * The dashboard's period cards for one week — what «الملخص الأسبوعي» compares with the week before [INSIGHTS_PLAN §3.6;
+ * DECISIONS §45 Q30]: the same figures, labels, lists and declared directions as the cards (Q20). The counts read the
+ * department's inbox, as the dashboard's reader does (§27 Q11).
+ */
+export async function weeklyFigures(d: KpiDayRange): Promise<SummaryFigureInput[]> {
+  const f = await periodFigures('', d, await csDepartmentId());
+  const range = `from=${d.from}&to=${d.to}`;
+  const row = (key: CsFigureKey, labelAr: string, link: string | null): SummaryFigureInput => ({
+    key,
+    labelAr,
+    unit: key === 'response_time' ? 'hours' : 'count',
+    value: f[key],
+    direction: cardDirection(key),
+    link,
+  });
+  return [
+    row('new_customers', 'العملاء الجدد', `/cs/customers?${range}`),
+    row('incoming', 'الطلبات الواردة', `/cs/inbox?${range}`),
+    row('complaints', 'الشكاوى', `/cs/inbox?type=complaint&${range}`),
+    row('transferred', 'الطلبات المحالة', `/cs/transfers?${range}`),
+    row('leads', 'العملاء المحتملون', `/cs/leads?${range}`),
+    row('lead_conversion', 'تحويل العملاء المحتملين', `/cs/leads?converted=true&${range}`),
+    row('satisfaction', 'رضا العملاء', '/cs/inbox?rated=true'),
+    row('response_time', 'متوسط وقت الاستجابة', f.actuals['cs.response_time'].drill ?? null),
+  ];
+}
+
 /** «لوحة التحكم» — the twelve rows of CS §6.10; each card opens the list it counts. */
 export async function dashboard(req: AuthedRequest, period = riyadhPeriod()) {
   if (!(await wide(req, 'cs.dashboard', 'view'))) throw forbidden('لوحة خدمة العملاء');
   const d = periodDays(period);
   const departmentId = await csDepartmentId();
-  const count = (q: Parameters<typeof conversationFilter>[0]) => CsConversation.countDocuments(conversationFilter(q, String(req.auth.user._id)));
+  const me = String(req.auth.user._id);
+  const count = (q: Parameters<typeof conversationFilter>[0]) => CsConversation.countDocuments(conversationFilter(q, me));
   // The previous period [DECISIONS §45 Q1]: the month cut at today, against the same days of the month before.
   const cmp = previousWindow(d.from, d.to);
   const [shown, individuals, organizations, open, complaintsOpen, late, inactive, previous] = await Promise.all([
-    periodFigures(req, d, departmentId),
+    periodFigures(me, d, departmentId),
     csCustomerCounts({ kind: 'individual' }),
     csCustomerCounts({ kind: 'organization' }),
     count({ open: 'true' }),
     count({ type: 'complaint', open: 'true' }),
     count({ overdue: 'any' }),
     CsInactivity.countDocuments(inactiveFilter({ open: 'true' })),
-    cmp ? periodFigures(req, cmp.previous, departmentId) : null,
+    cmp ? periodFigures(me, cmp.previous, departmentId) : null,
   ]);
-  const current = cmp && cmp.current.to !== d.to ? await periodFigures(req, cmp.current, departmentId) : shown;
+  const current = cmp && cmp.current.to !== d.to ? await periodFigures(me, cmp.current, departmentId) : shown;
   const compare = (k: CsFigureKey) => (previous ? compareKpi(current[k], previous[k], { direction: cardDirection(k), unit: k === 'response_time' ? 'hours' : 'count' }) : null);
   const { actuals, newCustomers, incoming, complaints, transferred, leads, converted, avgRating } = {
     ...shown,
@@ -209,9 +239,18 @@ export async function arrivalHeatmap(
   now = new Date(),
 ): Promise<WeekHourHeatmap> {
   if (!(await reach(req)).view) throw forbidden('خريطة أوقات المحادثات لموظفي خدمة العملاء');
-  const range = heatmapRange(q, now);
+  return conversationHeatmap(heatmapRange(q, now), q.channel, String(req.auth.user._id), now);
+}
+
+/** The grid of a range of Riyadh days, counted with the inbox's own filter — also «الملخص الأسبوعي»'s busiest hours. */
+export async function conversationHeatmap(
+  range: { from: string; to: string },
+  channel: CsChannel | undefined,
+  me: string,
+  now = new Date(),
+): Promise<WeekHourHeatmap> {
   const rows = await CsConversation.aggregate<{ _id: { d: number; h: number }; n: number }>([
-    { $match: conversationFilter({ from: range.from, to: range.to, channel: q.channel }, String(req.auth.user._id), now) },
+    { $match: conversationFilter({ from: range.from, to: range.to, channel }, me, now) },
     ...heatmapStages('receivedAt'),
   ]);
   return foldHeatmap(rows, range, now);
