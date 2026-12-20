@@ -16,7 +16,7 @@ import { User } from '../../core/auth/model';
 import { Department } from '../../core/org/model';
 import { OID, govReach, requireManager, requireReader } from './access';
 import { refuse } from './errors';
-import { approvedAttachmentsEntry } from './attachments.service';
+import { approvedAttachmentsEntry, approvedAttachmentsLibrary } from './attachments.service';
 
 /** What the screens need to know about the caller and the lists [GOV §2; plan §12]. */
 export async function govMeta(req: AuthedRequest) {
@@ -35,6 +35,8 @@ export async function govMeta(req: AuthedRequest) {
     // BD-r د: «المرفقات الإدارية المعتمدة» in the menu — Governance, the executive, and every employee once something is shared
     // with their department (Business Development's members find it in their own menu).
     attachments: await approvedAttachmentsEntry(req),
+    // GOV-r ج: the «الحوكمة» menu — one entry per category the caller reads something in (all five for the keepers).
+    library: await approvedAttachmentsLibrary(req),
     departmentNameAr: DEPARTMENT_NAMES_AR[GOV_DEPARTMENT_CODE as keyof typeof DEPARTMENT_NAMES_AR] ?? 'الحوكمة والرقابة',
     noPlaceAr: r.member || r.executive ? null : 'لوحات الحوكمة وسجلاتها لقسم الحوكمة والرقابة والإدارة التنفيذية؛ تجد ما أُسند إليك في «مهامي» وفي «مهامي من الحوكمة»',
     departments: departments.map((d) => ({ id: String(d._id), nameAr: d.nameAr, code: d.code ?? '' })),

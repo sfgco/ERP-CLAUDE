@@ -106,6 +106,8 @@ export interface NavMetas {
     targetsReader: boolean;
     /** «المرفقات الإدارية المعتمدة» belongs in the user's Governance menu (BD-r د). */
     attachments?: boolean;
+    /** The categories of the «الحوكمة» menu the user reads a file in — all five for Governance, BD and the executive (GOV-r ج). */
+    library?: string[];
   };
   bd?: { member: boolean; manager: boolean; executive: boolean; reader: boolean; door: boolean };
   sharedCalendar?: { member: boolean; reader?: boolean };
@@ -170,6 +172,7 @@ export type GroupCode =
   | 'procurement'
   | 'it'
   | 'legal'
+  | 'governanceLibrary'
   | 'governance'
   | 'bd'
   | 'finance'
@@ -222,6 +225,10 @@ const wider = (c: NavContext, resource: string) => (c.scope(resource) ?? 'own') 
 const isFinance = (c: NavContext) => c.hasRole('finance_staff', 'finance_manager');
 const own = (code: string) => (c: NavContext) => c.department === code;
 const always = () => true;
+/** A member of Governance and Oversight (staff or manager), as `/governance/meta` answers it. */
+const govMember = (c: NavContext) => !!c.meta.governance?.member;
+/** An entry of the «الحوكمة» menu (GOV-r ج): one category of «المرفقات الإدارية المعتمدة», for whoever reads a file in it. */
+const reads = (category: string) => (c: NavContext) => !!c.meta.governance?.library?.includes(category);
 
 /** The seven basic sections, the same for every department and every role (DECISIONS §40 «The menu», Q26, Q29). */
 export const SECTIONS: NavSection[] = [
@@ -299,17 +306,19 @@ export const SECTIONS: NavSection[] = [
     to: '/manager',
     label: 'nav.portal.team',
     icon: Users,
-    // Whoever has a team by the rule of `GET /hr/team`, or a request waiting on them (DECISIONS §15, §18; Q20).
-    show: (c) => c.team || c.teamInbox > 0,
+    // Whoever has a team by the rule of `GET /hr/team`, or a request waiting on them (DECISIONS §15, §18; Q20). A member of
+    // Governance and Oversight has the whole organisation for a team (GOV-r (a), DECISIONS §34): «نظرة عامة» and «الفريق»
+    // show every department and employee through Governance's own API; his direct reports keep the other tabs.
+    show: (c) => c.team || c.teamInbox > 0 || govMember(c),
     tabs: [
-      { to: '/manager/dashboard', label: 'nav.portal.tabs.overview', show: (c) => c.team },
+      { to: '/manager/dashboard', label: 'nav.portal.tabs.overview', show: (c) => c.team || govMember(c) },
       // Always present in the section, with its empty state.
       {
         to: '/manager/requests',
         label: 'nav.portal.tabs.teamRequests',
         show: (c) => c.team || c.teamInbox > 0,
       },
-      { to: '/manager/team', label: 'nav.portal.tabs.team', show: (c) => c.team },
+      { to: '/manager/team', label: 'nav.portal.tabs.team', show: (c) => c.team || govMember(c) },
       { to: '/manager/attendance', label: 'nav.portal.tabs.teamAttendance', show: (c) => c.team },
       { to: '/manager/appraisals', label: 'nav.portal.tabs.teamAppraisals', show: (c) => c.team },
       // The team's secondments and their reports (EP5; Q19).
@@ -956,6 +965,31 @@ export const GROUPS: NavGroup[] = [
     ],
   },
   {
+    // «الحوكمة» [GOV-r ج, the reviewer's note of 2026-12-20; DECISIONS §34]: one entry per category of «المرفقات الإدارية
+    // المعتمدة», each the list of its files' names — for whoever reads a file in it (Governance, BD and the executive: all
+    // five). The API decides who reads which file.
+    code: 'governanceLibrary',
+    label: 'nav.govLibrary.group',
+    openFor: own('governance'),
+    items: [
+      {
+        to: '/governance/library/regulations',
+        label: 'nav.govLibrary.regulations',
+        icon: ScrollText,
+        show: reads('regulations'),
+      },
+      { to: '/governance/library/policies', label: 'nav.govLibrary.policies', icon: FileCheck2, show: reads('policies') },
+      { to: '/governance/library/bylaws', label: 'nav.govLibrary.bylaws', icon: Landmark, show: reads('bylaws') },
+      {
+        to: '/governance/library/financial_statements',
+        label: 'nav.govLibrary.financialStatements',
+        icon: Receipt,
+        show: reads('financial_statements'),
+      },
+      { to: '/governance/library/surveys', label: 'nav.govLibrary.surveys', icon: ClipboardCheck, show: reads('surveys') },
+    ],
+  },
+  {
     // «الحوكمة والرقابة» [GOV; DECISIONS §34]: Governance and the executive read.
     code: 'governance',
     label: 'nav.governance',
@@ -1498,6 +1532,14 @@ export const MENU_RULES: NavRule[] = [
     hide: true,
     why: 'DECISIONS §43 Q19 (a), §40 Q20: the team pages carry his people, attendance, leave and actions',
   })),
+  // ---- GOV-r (b): Governance and Oversight reads no attendance (the API caps its grants to its own days) ----
+  {
+    to: '/manager/attendance',
+    in: 'team',
+    when: { departments: ['governance'] },
+    hide: true,
+    why: 'DECISIONS §34 GOV-r (b): Governance does not see attendance, lateness or absence; the API refuses it too',
+  },
   // ---- outside Governance: he sets his department's targets in his own department, in the same store ----
   {
     to: '/governance/targets',

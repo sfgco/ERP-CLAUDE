@@ -4,7 +4,7 @@ import { notFound } from '../../core/http/errors';
 import { recordAudit } from '../../core/audit/service';
 import { buildRows, getExportResource, listExportResources, toXlsx, type ExportResource } from '../../core/export/service';
 import { escapeHtml } from '../../core/templates/render';
-import { riyadhDate } from '../../core/dates/businessDays';
+import { riyadhDate, riyadhDayRange } from '../../core/dates/businessDays';
 import { Department } from '../../core/org/model';
 import { Notification } from '../../core/notifications/model';
 import { GovNote, GovTask } from './model';
@@ -26,6 +26,21 @@ import { hubLabelsFor, labelCells } from './hubLabels';
 
 // ---- What is excluded ------------------------------------------------------------------------------------------------
 export const excludedReport = (resource: string) => resource === 'users' || resource.startsWith('legal.');
+/**
+ * GOV-r (b) [DECISIONS §34, the reviewer's note of 2026-12-20]: Governance reads no attendance — every report HR files
+ * under its attendance reports (`hr.attendance.reports`: the punches, lateness, absence, hours and overtime, corrections,
+ * the monthly sheets) — and no warning's details: «الإنذارات والإجراءات الإدارية» is out, the count per employee stays.
+ */
+export const GOV_WARNINGS_REPORT = 'hr.discipline';
+export const attendanceReport = (resource: string) => {
+  try {
+    return getExportResource(resource).permissionResource === 'hr.attendance.reports';
+  } catch {
+    return false; // not a report at all: «التقرير غير موجود» follows
+  }
+};
+export const governanceExcluded = (resource: string) =>
+  excludedReport(resource) || attendanceReport(resource) || resource === GOV_WARNINGS_REPORT;
 const PERSONAL = ['phone', 'mobile', 'email', 'address', 'location', 'coord', 'latitude', 'longitude', 'geo', 'gps', 'identity', 'nationalid', 'iqama', 'passport', 'birth', 'religion', 'pregnan', 'iban', 'bank', 'accountnumber', 'accountno'];
 const FREE_TEXT = ['body', 'message', 'text', 'summary', 'details', 'note', 'content', 'reply', 'description', 'transcript'];
 const flat = (key: string) => key.toLowerCase().replace(/[^a-z]/g, '');
@@ -69,6 +84,12 @@ export interface HubReader {
   excluded: (resource: string) => boolean;
   personal: (resource: string, key: string) => boolean;
   excludedAr: string;
+  /** Why a report is out, when a reader has more than one reason (Governance: attendance, warnings). */
+  excludedReasonAr?: (resource: string) => string;
+  /** «الاطلاع على الموظفين» carries HR's attendance counts (Business Development) or not (Governance — GOV-r (b)). */
+  attendance: boolean;
+  /** … and the count of warnings delivered to each employee, never their details (Governance — GOV-r (b)). */
+  warnings: boolean;
   maskedFieldAr: (labelAr: string) => string;
   printNoteAr: string;
   legalNoticeAr: string;
@@ -77,9 +98,17 @@ export const GOV_HUB_READER: HubReader = {
   gate: requireReader,
   auditResource: 'governance.hub',
   employeesAuditResource: 'governance.employees',
-  excluded: excludedReport,
+  excluded: governanceExcluded,
   personal: personalField,
   excludedAr: 'هذا التقرير لا يُعرض للحوكمة: طلبات الشؤون القانونية وسجل الحسابات خارج الاطلاع',
+  excludedReasonAr: (resource) =>
+    attendanceReport(resource)
+      ? 'هذا التقرير لا يُعرض للحوكمة: الحوكمة والرقابة لا تطّلع على الحضور والانصراف والتأخير'
+      : resource === GOV_WARNINGS_REPORT
+        ? 'هذا التقرير لا يُعرض للحوكمة: يظهر للحوكمة عدد الإنذارات لكل موظف فقط، دون تفاصيلها'
+        : 'هذا التقرير لا يُعرض للحوكمة: طلبات الشؤون القانونية وسجل الحسابات خارج الاطلاع',
+  attendance: false,
+  warnings: true,
   maskedFieldAr: (labelAr) => `هذا الحقل من البيانات الشخصية ولا يُعرض للحوكمة: ${labelAr}`,
   printNoteAr: 'قراءة الحوكمة والرقابة — للاطلاع فقط، دون البيانات الشخصية',
   legalNoticeAr: 'طلبات الشؤون القانونية وتقاريرها لا تُعرض للحوكمة (قرار المالك ب)؛ تظهر هنا أعداد الموظفين والمهام فقط',
@@ -122,7 +151,7 @@ export type HubReportOut =
 export async function runHubReport(req: AuthedRequest, resource: string, input: GovHubReportInput, reader: HubReader = GOV_HUB_READER): Promise<HubReportOut> {
   await reader.gate(req, 'الاطلاع على التقارير');
   const allow = allowed(resource, reader);
-  if (!allow) throw notFound(reader.excluded(resource) && listExportResources().some((x) => x.resource === resource) ? reader.excludedAr : 'التقرير غير موجود');
+  if (!allow) throw notFound(reader.excluded(resource) && listExportResources().some((x) => x.resource === resource) ? (reader.excludedReasonAr?.(resource) ?? reader.excludedAr) : 'التقرير غير موجود');
   const keys = input.fields?.length ? input.fields : allow.fields.map((f) => f.key);
   const problems = keys
     .filter((k) => !allow.fields.some((f) => f.key === k))
@@ -216,8 +245,10 @@ const monthStart = (now = new Date()) => `${riyadhDate(now).slice(0, 8)}01`;
 
 /**
  * «الاطلاع على الموظفين — متابعة المهام والأداء والالتزام» and the per-employee view of «لوحة الالتزام» [GOV §1.3, §2;
- * plan §9.2, §10]: name, number, department, position, status, his Governance tasks and actions, his platform tasks, the
- * notices he has not read, and HR's attendance facts for the period — never a mobile, an address, an identity or a bank.
+ * plan §9.2, §10]: name, number, department, position, status, his Governance tasks and actions, his platform tasks open,
+ * late and done in the period, the notices he has not read — never a mobile, an address, an identity or a bank. Governance
+ * adds the count of warnings delivered to him and reads no attendance (GOV-r (b)); Business Development keeps HR's
+ * attendance counts for the period and no warning (its reader decides).
  */
 export async function hubEmployees(req: AuthedRequest, q: GovEmployeesQuery, reader: HubReader = GOV_HUB_READER) {
   await reader.gate(req, 'الاطلاع على الموظفين');
@@ -229,12 +260,17 @@ export async function hubEmployees(req: AuthedRequest, q: GovEmployeesQuery, rea
   const { rows, total } = await ports.staffList(q);
   const userIds = rows.map((e) => e.userId).filter(Boolean);
   const uid = (e: { userId?: unknown }) => (e.userId ? String(e.userId) : '');
-  const [names, core, attendance, govOpen, govLate, actions, unread] = await Promise.all([
+  const none = Promise.resolve(new Map());
+  const [names, core, done, attendance, warnings, govOpen, govLate, govDone, actions, unread] = await Promise.all([
     departmentNames(rows.map((e) => e.departmentId)),
     ports.coreTasksByAssignee(userIds, now),
-    ports.attendanceByEmployee(rows.map((e) => e._id), from, to),
+    ports.coreTasksDone(from, to, userIds),
+    reader.attendance ? ports.attendanceByEmployee(rows.map((e) => e._id), from, to) : none,
+    reader.warnings ? ports.warningsByEmployee(rows.map((e) => e._id)) : none,
     GovTask.aggregate<{ _id: unknown; n: number }>([{ $match: { stage: { $ne: 'completed' } } }, { $unwind: '$assignees' }, { $match: { 'assignees.userId': { $in: userIds }, 'assignees.state': { $ne: 'approved' } } }, { $group: { _id: '$assignees.userId', n: { $sum: 1 } } }]),
     GovTask.aggregate<{ _id: unknown; n: number }>([{ $match: { stage: { $ne: 'completed' }, dueDate: { $lt: today } } }, { $unwind: '$assignees' }, { $match: { 'assignees.userId': { $in: userIds }, 'assignees.state': { $ne: 'approved' } } }, { $group: { _id: '$assignees.userId', n: { $sum: 1 } } }]),
+    // «المنجزة»: his part of a Governance task approved in the period («اعتماد الإنجاز»).
+    GovTask.aggregate<{ _id: unknown; n: number }>([{ $unwind: '$assignees' }, { $match: { 'assignees.userId': { $in: userIds }, 'assignees.state': 'approved', 'assignees.approvedAt': riyadhDayRange(from, to) } }, { $group: { _id: '$assignees.userId', n: { $sum: 1 } } }]),
     GovNote.aggregate<{ _id: unknown; open: number; late: number }>([
       { $unwind: '$actions' },
       { $match: { 'actions.responsibleUserId': { $in: userIds }, 'actions.state': { $ne: 'closed' } } },
@@ -243,7 +279,7 @@ export async function hubEmployees(req: AuthedRequest, q: GovEmployeesQuery, rea
     unreadNotices(userIds),
   ]);
   const m = (rows: { _id: unknown; n: number }[]) => new Map(rows.map((r) => [String(r._id), r.n]));
-  const [go, gl] = [m(govOpen), m(govLate)];
+  const [go, gl, gd] = [m(govOpen), m(govLate), m(govDone)];
   const act = new Map(actions.map((a) => [String(a._id), a]));
   await recordAudit(actorFrom(req), { action: 'view', resource: reader.employeesAuditResource, meta: { departmentId: q.departmentId ?? null, from, to, rows: rows.length } });
   return {
@@ -252,8 +288,10 @@ export async function hubEmployees(req: AuthedRequest, q: GovEmployeesQuery, rea
     total,
     page: q.page,
     limit: q.limit,
+    attendance: reader.attendance,
+    warnings: reader.warnings,
     items: rows.map((e) => {
-      const a = attendance.get(String(e._id)) ?? { late: 0, absent: 0, missing: 0 };
+      const a = (attendance as Map<string, { late: number; absent: number; missing: number }>).get(String(e._id)) ?? { late: 0, absent: 0, missing: 0 };
       return {
         _id: String(e._id),
         employeeNumber: e.employeeNumber,
@@ -265,14 +303,15 @@ export async function hubEmployees(req: AuthedRequest, q: GovEmployeesQuery, rea
         statusAr: EMPLOYEE_STATUS_AR[e.status as EmployeeStatus] ?? e.status,
         govTasksOpen: go.get(uid(e)) ?? 0,
         govTasksLate: gl.get(uid(e)) ?? 0,
+        govTasksDone: gd.get(uid(e)) ?? 0,
         actionsOpen: act.get(uid(e))?.open ?? 0,
         actionsLate: act.get(uid(e))?.late ?? 0,
         tasksOpen: core.open.get(uid(e)) ?? 0,
         tasksLate: core.late.get(uid(e)) ?? 0,
+        tasksDone: done.byAssignee.get(uid(e)) ?? 0,
         unreadNotices: unread.get(uid(e)) ?? 0,
-        lateDays: a.late,
-        absentDays: a.absent,
-        missingPunchDays: a.missing,
+        ...(reader.warnings ? { warnings: (warnings as Map<string, number>).get(String(e._id)) ?? 0 } : {}),
+        ...(reader.attendance ? { lateDays: a.late, absentDays: a.absent, missingPunchDays: a.missing } : {}),
       };
     }),
   };

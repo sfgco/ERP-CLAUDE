@@ -169,6 +169,7 @@ import { GovCompliancePage } from './pages/governance/CompliancePage';
 import { GovDepartmentPage, GovDepartmentsPage, GovEmployeesPage } from './pages/governance/HubPages';
 import { GovLogPage } from './pages/governance/LogPage';
 import { ApprovedAttachmentPage, ApprovedAttachmentsPage } from './pages/governance/AttachmentsPage';
+import { GovLibraryPage } from './pages/governance/LibraryPage';
 import { BdHomePage } from './pages/bd/HomePage';
 import { BdDepartmentPage, BdDepartmentsPage, BdEmployeesPage } from './pages/bd/DoorPages';
 import { BdAnalysisPage } from './pages/bd/AnalysisPage';
@@ -540,6 +541,8 @@ export const router = createBrowserRouter([
               // employee reads here what names their department (`?category=` opens one category).
               { path: '/governance/attachments', element: <ApprovedAttachmentsPage /> },
               { path: '/governance/attachments/:id', element: <ApprovedAttachmentPage /> },
+              // GOV-r ج [DECISIONS §34]: the «الحوكمة» menu — one category's file names, each opening its file.
+              { path: '/governance/library/:category', element: <GovLibraryPage /> },
               // Business Development [BD; DECISIONS §35]: each page asks /bd/meta and the API decides who reaches what.
               { path: '/bd', element: <BdHomePage /> },
               { path: '/bd/departments', element: <BdDepartmentsPage /> },

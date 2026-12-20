@@ -22,6 +22,9 @@ export const BD_HUB_READER: HubReader = {
   employeesAuditResource: 'bd.employees',
   excluded: (resource) => excludedReport(resource) || bdPayResource(resource) || !BD_READ_RESOURCES.has(resource),
   personal: (resource, key) => personalField(resource, key) || bdPayField(key),
+  // «أداء الموظفين» keeps HR's attendance counts for BD; the warnings count is Governance's alone (GOV-r (b), DECISIONS §34).
+  attendance: true,
+  warnings: false,
   excludedAr: 'هذا التقرير خارج ما يطّلع عليه تطوير الأعمال: تُعرض بيانات «صلاحية الاطلاع على الإدارات» فقط، دون الرواتب وطلبات الشؤون القانونية',
   maskedFieldAr: (labelAr) => `هذا الحقل من البيانات المحجوبة عن تطوير الأعمال: ${labelAr}`,
   printNoteAr: 'قراءة تطوير الأعمال — للاطلاع فقط، دون البيانات الشخصية والرواتب',
