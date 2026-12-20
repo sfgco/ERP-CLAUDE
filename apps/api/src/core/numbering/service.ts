@@ -22,3 +22,16 @@ export async function nextNumber(
   const seq = doc!.seq;
   return `${key}-${String(seq).padStart(5, '0')}`;
 }
+
+/**
+ * The next value of an atomic counter, for a series whose shape is not `PREFIX-YYYY-#####` (Governance's outgoing
+ * numbers `NNNNN/ع`, one counter per year — DECISIONS §34 GOV-r د). The key names the series and its year.
+ */
+export async function nextSequence(key: string, session?: ClientSession): Promise<number> {
+  const doc = await Counter.findOneAndUpdate(
+    { key },
+    { $inc: { seq: 1 } },
+    { upsert: true, new: true, session: session ?? null },
+  ).lean();
+  return doc!.seq;
+}

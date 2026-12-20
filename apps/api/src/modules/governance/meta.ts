@@ -35,6 +35,8 @@ export async function govMeta(req: AuthedRequest) {
     // BD-r د: «المرفقات الإدارية المعتمدة» in the menu — Governance, the executive, and every employee once something is shared
     // with their department (Business Development's members find it in their own menu).
     attachments: await approvedAttachmentsEntry(req),
+    // GOV-r د «الخطابات الصادرة» [DECISIONS §34 GOV-r]: Governance, the executive and every department manager.
+    letters: r.member || r.executive || r.managedDepartmentIds.length > 0,
     departmentNameAr: DEPARTMENT_NAMES_AR[GOV_DEPARTMENT_CODE as keyof typeof DEPARTMENT_NAMES_AR] ?? 'الحوكمة والرقابة',
     noPlaceAr: r.member || r.executive ? null : 'لوحات الحوكمة وسجلاتها لقسم الحوكمة والرقابة والإدارة التنفيذية؛ تجد ما أُسند إليك في «مهامي» وفي «مهامي من الحوكمة»',
     departments: departments.map((d) => ({ id: String(d._id), nameAr: d.nameAr, code: d.code ?? '' })),

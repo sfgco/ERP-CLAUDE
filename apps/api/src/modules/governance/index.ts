@@ -1,6 +1,6 @@
 export { GOV_ROLES, GOV_EXECUTIVE_GRANTS } from './roles';
 export { governanceRouter } from './routes';
-import { registerRecordAccess, registerRecordLock } from '../../core/access/registry';
+import { registerRecordAccess, registerRecordLock, registerSensitiveOwnerType } from '../../core/access/registry';
 import { registerJob } from '../../core/jobs/registry';
 import { registerNumberLookup } from '../../core/records/numberSearch';
 import { GovNote, GovNotice, GovTask } from './model';
@@ -14,6 +14,7 @@ import { runLateWork } from './lateWork';
 import { registerGovExports } from './log.service';
 import { canReadNoticeFiles } from './notices.service';
 import { APPROVED_ATTACHMENT_OWNER } from './attachments.service';
+import { LETTER_SEAL_OWNER, runLetterHolds } from './letters.service';
 
 let registered = false;
 /**
@@ -76,4 +77,11 @@ export function registerGovernanceModule(): void {
   registerJob('gov.lateWork', (now) => runLateWork(now), 'daily');
   // g5 [GOV §1.11, §2 «تصدير التقارير»]: the log and the targets in the core export builder (`governance.reports`).
   registerGovExports();
+  // GOV-r د «الخطابات الصادرة» [DECISIONS §34 GOV-r]: a hold whose time is up ends even when nobody opens the letter;
+  // the signature and stamp are private files — no page reads them (only their uploader, the platform's rule), their
+  // download is audited, and they are never deleted (approved letters keep them).
+  registerJob('gov.letterHolds', (now) => runLetterHolds(now), 'frequent');
+  registerSensitiveOwnerType(LETTER_SEAL_OWNER);
+  registerRecordAccess(LETTER_SEAL_OWNER, async () => false);
+  registerRecordLock(LETTER_SEAL_OWNER, async () => true);
 }
