@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { runInNewContext } from 'node:vm';
@@ -22,8 +22,17 @@ interface FakeRequest {
 }
 type Listener = (event: Record<string, unknown>) => void;
 
-/** Runs the generated worker in a sandbox with fake caches and network; returns its listeners and the fakes. */
-function loadWorker(files: string[] = SHELL, version = 'v2') {
+/**
+ * Runs the generated worker in a sandbox with fake caches and network; returns its listeners and the fakes.
+ * `preload: false` is a browser without navigation preload; `routing` is the browser's static routing
+ * (`InstallEvent.addRoutes`): supported, absent, or refusing the routes.
+ */
+function loadWorker({
+  files = SHELL,
+  version = 'v2',
+  preload = true,
+  routing = 'supported' as 'supported' | 'absent' | 'rejects',
+} = {}) {
   const listeners: Record<string, Listener> = {};
   const store = new Map<string, Map<string, unknown>>();
   const precached: { url: string; cache?: string }[] = [];
@@ -67,7 +76,18 @@ function loadWorker(files: string[] = SHELL, version = 'v2') {
     },
     skipWaiting: vi.fn(async () => undefined),
     clients: { claim: vi.fn(async () => undefined) },
+    registration: preload
+      ? { navigationPreload: { enable: vi.fn(async () => undefined), disable: vi.fn(async () => undefined) } }
+      : {},
   };
+  const routes: unknown[] = [];
+  const addRoutes = vi.fn(async (rules: unknown[]) => {
+    if (routing === 'rejects') throw new TypeError('unsupported condition');
+    routes.push(...rules);
+  });
+  class URLPattern {
+    constructor(readonly init: Record<string, string>) {}
+  }
   runInNewContext(serviceWorkerSource({ version, files }), {
     self,
     caches,
@@ -75,18 +95,32 @@ function loadWorker(files: string[] = SHELL, version = 'v2') {
     Request,
     Response,
     URL,
+    ...(routing === 'absent' ? {} : { URLPattern }),
   });
   const lifecycle = async (type: 'install' | 'activate') => {
     let pending: unknown;
-    listeners[type]({ waitUntil: (p: unknown) => (pending = p) });
+    listeners[type]({
+      waitUntil: (p: unknown) => (pending = p),
+      ...(type === 'install' && routing !== 'absent' ? { addRoutes } : {}),
+    });
     await pending;
   };
-  /** Dispatches a fetch event; returns the response the worker answered with, or undefined when it let it pass. */
-  const dispatch = async (request: Partial<FakeRequest> & { url: string }) => {
+  const navigationPreload = (self.registration as { navigationPreload?: Record<string, () => void> })
+    .navigationPreload;
+  /**
+   * Dispatches a fetch event; returns the response the worker answered with, or undefined when it let it pass.
+   * `preloadResponse` is the browser's navigation preload promise (absent when it made none).
+   */
+  const dispatch = async (
+    request: Partial<FakeRequest> & { url: string },
+    preloadResponse?: Promise<Response | undefined>,
+  ) => {
     let answered: unknown;
     let responded = false;
+    preloadResponse?.catch(() => undefined); // a rejected preload the worker never reads is not an unhandled rejection
     listeners.fetch({
       request: { method: 'GET', mode: 'cors', ...request, url: new URL(request.url, ORIGIN).href },
+      preloadResponse,
       respondWith: (p: unknown) => {
         responded = true;
         answered = p;
@@ -94,7 +128,17 @@ function loadWorker(files: string[] = SHELL, version = 'v2') {
     });
     return responded ? ((await answered) as Response) : undefined;
   };
-  return { store, precached, network, self, lifecycle, dispatch, cacheName: SHELL_CACHE_PREFIX + version };
+  return {
+    store,
+    precached,
+    network,
+    self,
+    routes,
+    navigationPreload,
+    lifecycle,
+    dispatch,
+    cacheName: SHELL_CACHE_PREFIX + version,
+  };
 }
 
 describe('PWA — the shell the service worker precaches [CLAUDE.md golden rule 9; DECISIONS §46]', () => {
@@ -150,6 +194,39 @@ describe('PWA — the generated service worker [DECISIONS §46]', () => {
     expect(w.self.clients.claim).toHaveBeenCalled();
   });
 
+  it('where the browser routes /api/ to the network itself, the worker never sees /api/ and preloads navigations', async () => {
+    const w = loadWorker();
+    await w.lifecycle('install');
+    expect(w.routes).toEqual([
+      { condition: { urlPattern: { init: { pathname: '/api' } } }, source: 'network' },
+      { condition: { urlPattern: { init: { pathname: '/api/*' } } }, source: 'network' },
+    ]);
+    await w.lifecycle('activate');
+    expect(w.navigationPreload!.enable).toHaveBeenCalled();
+    expect(w.navigationPreload!.disable).not.toHaveBeenCalled();
+  });
+
+  it('elsewhere navigation preload stays off, so no /api/ navigation the worker lets pass is requested twice', async () => {
+    for (const routing of ['absent', 'rejects'] as const) {
+      const w = loadWorker({ routing });
+      await w.lifecycle('install');
+      expect(w.routes, routing).toEqual([]);
+      expect(w.self.skipWaiting, routing).toHaveBeenCalled();
+      await w.lifecycle('activate');
+      expect(w.navigationPreload!.enable, routing).not.toHaveBeenCalled();
+      expect(w.navigationPreload!.disable, routing).toHaveBeenCalled();
+    }
+  });
+
+  it('activate works where the browser has no navigation preload', async () => {
+    const w = loadWorker({ preload: false });
+    await w.lifecycle('install');
+    await w.lifecycle('activate');
+    expect(w.self.clients.claim).toHaveBeenCalled();
+    w.network.mockResolvedValueOnce(new Response('fresh page'));
+    expect(await (await w.dispatch({ url: '/sales', mode: 'navigate' }))!.text()).toBe('fresh page');
+  });
+
   it('never intercepts /api/ (GET, navigation, file downloads), other methods or other origins', async () => {
     const w = loadWorker();
     await w.lifecycle('install');
@@ -164,7 +241,49 @@ describe('PWA — the generated service worker [DECISIONS §46]', () => {
       { url: 'https://fonts.gstatic.com/s/x.woff2', mode: 'navigate' },
     ])
       expect(await w.dispatch(request), JSON.stringify(request)).toBeUndefined();
+    // a navigation under /api/ is let through even when the browser preloaded it
+    const preloaded = Promise.resolve(new Response('download'));
+    expect(
+      await w.dispatch({ url: '/api/v1/files/abc/download', mode: 'navigate' }, preloaded),
+    ).toBeUndefined();
     expect(w.network).not.toHaveBeenCalled();
+  });
+
+  it('a navigation uses the preloaded answer, as is, and fetches only when the browser preloaded nothing', async () => {
+    const w = loadWorker();
+    await w.lifecycle('install');
+    await w.lifecycle('activate');
+    const preloaded = await w.dispatch(
+      { url: '/ops/visits', mode: 'navigate' },
+      Promise.resolve(new Response('preloaded page', { status: 404 })),
+    );
+    expect(preloaded!.status).toBe(404);
+    expect(await preloaded!.text()).toBe('preloaded page');
+    expect(w.network).not.toHaveBeenCalled();
+    w.network.mockResolvedValueOnce(new Response('fetched page'));
+    expect(
+      await (await w.dispatch({ url: '/ops/visits', mode: 'navigate' }, Promise.resolve(undefined)))!.text(),
+    ).toBe('fetched page');
+    expect(w.network).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed preload is retried once on the network; the cached index.html only when that fails too', async () => {
+    const w = loadWorker();
+    await w.lifecycle('install');
+    await w.lifecycle('activate');
+    w.network.mockResolvedValueOnce(new Response('fetched page'));
+    const retried = await w.dispatch(
+      { url: '/cs/inbox', mode: 'navigate' },
+      Promise.reject(new TypeError('preload failed')),
+    );
+    expect(await retried!.text()).toBe('fetched page');
+    w.network.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const offline = await w.dispatch(
+      { url: '/cs/inbox', mode: 'navigate' },
+      Promise.reject(new TypeError('Failed to fetch')),
+    );
+    expect(await offline!.text()).toBe(`cached ${INDEX_PATH}`);
+    expect(w.network).toHaveBeenCalledTimes(2);
   });
 
   it('a navigation goes to the network first and its answer is returned as is, even an error status', async () => {
@@ -237,8 +356,13 @@ describe('PWA — the generated service worker [DECISIONS §46]', () => {
 });
 
 describe('PWA — writing sw.js for a build [DECISIONS §46]', () => {
+  const made: string[] = [];
+  afterAll(() => {
+    for (const dir of made) rmSync(dir, { recursive: true, force: true });
+  });
   function build(files: Record<string, string>) {
     const dir = mkdtempSync(join(tmpdir(), 'web-dist-'));
+    made.push(dir);
     for (const [path, body] of Object.entries(files)) {
       mkdirSync(dirname(join(dir, path)), { recursive: true });
       writeFileSync(join(dir, path), body);

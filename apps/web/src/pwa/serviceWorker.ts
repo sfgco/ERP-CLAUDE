@@ -6,6 +6,9 @@
  * manifest, the icons and the logo files) — and never data: offline work is an open owner decision, so
  * - nothing under /api/ is ever intercepted, and nothing fetched at run time is ever stored;
  * - a navigation goes to the network first and falls back to the cached index.html only when the network fails;
+ * - where the browser can route /api/ to the network itself (static routing), /api/ never wakes the worker, and only
+ *   there is navigation preload enabled, so a sleeping worker does not delay a navigation and no /api/ navigation is
+ *   ever requested twice;
  * - the cache name carries a version hashed from the build's files and the worker's own code, so a new deploy installs
  *   a new worker, which takes over at once and deletes the previous caches.
  */
@@ -66,20 +69,56 @@ function isApi(pathname) {
   return pathname === '/api' || pathname.startsWith('/api/');
 }
 
+// Whether the browser sends /api/ straight to the network without waking this worker (static routing).
+let apiBypassed = false;
+
+/** Where the browser supports it, /api/ never reaches this worker at all, not even its fetch event. */
+function bypassApi(event) {
+  if (typeof event.addRoutes !== 'function' || typeof URLPattern !== 'function') return undefined;
+  return Promise.resolve()
+    .then(() =>
+      event.addRoutes([
+        { condition: { urlPattern: new URLPattern({ pathname: '/api' }) }, source: 'network' },
+        { condition: { urlPattern: new URLPattern({ pathname: '/api/*' }) }, source: 'network' },
+      ]),
+    )
+    .then(
+      () => {
+        apiBypassed = true;
+      },
+      () => {
+        apiBypassed = false;
+      },
+    );
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
       .then((cache) => cache.addAll([...SHELL].map((path) => new Request(path, { cache: 'no-cache' }))))
+      .then(() => bypassApi(event))
       .then(() => self.skipWaiting()),
   );
 });
+
+/**
+ * Navigation preload: the browser starts a navigation's request while a sleeping worker wakes up. It is enabled only
+ * where /api/ bypasses the worker: a preloaded navigation the worker lets pass is requested a second time by the
+ * browser, and an /api/ download would reach the server twice.
+ */
+function setNavigationPreload() {
+  const preload = self.registration.navigationPreload;
+  if (!preload) return undefined;
+  return apiBypassed ? preload.enable() : preload.disable();
+}
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((key) => key.startsWith(PREFIX) && key !== CACHE).map((key) => caches.delete(key))))
+      .then(() => setNavigationPreload())
       .then(() => self.clients.claim()),
   );
 });
@@ -103,7 +142,13 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || isApi(url.pathname)) return;
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => cachedIndex()));
+    // the network first: the preloaded answer when the browser made one, else a fetch; a preload that failed is
+    // retried once, and only when the network fails is the cached index.html used
+    const network = Promise.resolve(event.preloadResponse).then(
+      (preloaded) => preloaded || fetch(request),
+      () => fetch(request),
+    );
+    event.respondWith(network.catch(() => cachedIndex()));
     return;
   }
   if (url.pathname === INDEX || url.search !== '' || !SHELL.has(url.pathname)) return;

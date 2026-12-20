@@ -1,15 +1,26 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repo = fileURLToPath(new URL('../../../../', import.meta.url));
 
-/** Runs scripts/deploy-web.sh against a fake build with fake `pnpm` and `aws`; returns each aws call's arguments. */
-function deployCalls(): string[][] {
-  const work = mkdtempSync(join(tmpdir(), 'deploy-web-'));
+/** AWS credentials and profiles never reach the script under test: even a bug in the fakes cannot touch an account. */
+const AWS_CREDENTIALS = [
+  'AWS_PROFILE',
+  'AWS_DEFAULT_PROFILE',
+  'AWS_ACCESS_KEY_ID',
+  'AWS_SECRET_ACCESS_KEY',
+  'AWS_SESSION_TOKEN',
+];
+
+/**
+ * Runs scripts/deploy-web.sh against a fake build in `work` with fake `pnpm` and `aws`; returns each aws call's
+ * arguments and the AWS credential variables the fake `aws` saw.
+ */
+function deployCalls(work: string): { calls: string[][]; credentials: string } {
   for (const file of [
     'index.html',
     'sw.js',
@@ -25,26 +36,43 @@ function deployCalls(): string[][] {
   writeFileSync(join(bin, 'pnpm'), '#!/usr/bin/env bash\nexit 0\n');
   writeFileSync(
     join(bin, 'aws'),
-    `#!/usr/bin/env bash\ncat > /dev/null 2>&1 <&0 || true\nprintf '%s\\x1f' "$@" >> "${work}/aws.log"\necho >> "${work}/aws.log"\n`,
+    [
+      '#!/usr/bin/env bash',
+      'cat > /dev/null 2>&1 <&0 || true',
+      `env | grep -E '^(${AWS_CREDENTIALS.join('|')})=' >> "${work}/aws-env.log" || true`,
+      `printf '%s\\x1f' "$@" >> "${work}/aws.log"`,
+      `echo >> "${work}/aws.log"`,
+      '',
+    ].join('\n'),
   );
   chmodSync(join(bin, 'pnpm'), 0o755);
   chmodSync(join(bin, 'aws'), 0o755);
+  const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+  for (const key of AWS_CREDENTIALS) delete env[key];
   execFileSync(join(repo, 'scripts/deploy-web.sh'), ['staging', 'DIST123'], {
     cwd: work,
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+    env,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  return readFileSync(join(work, 'aws.log'), 'utf8')
+  const calls = readFileSync(join(work, 'aws.log'), 'utf8')
     .split('\n')
     .filter(Boolean)
     .map((line) => line.split('\x1f').filter(Boolean));
+  return { calls, credentials: readFileSync(join(work, 'aws-env.log'), 'utf8') };
 }
 
 describe('PWA — the web deploy uploads the worker and the manifest uncached [DECISIONS §46, §39]', () => {
-  const calls = deployCalls();
+  const work = mkdtempSync(join(tmpdir(), 'deploy-web-'));
+  afterAll(() => rmSync(work, { recursive: true, force: true }));
+  const { calls, credentials } = deployCalls(work);
   const at = (pred: (args: string[]) => boolean) => calls.findIndex(pred);
   const upload = (file: string) =>
     at((a) => a[0] === 's3' && a[1] === 'cp' && a[2] === `apps/web/dist/${file}`);
+
+  it('runs with no AWS credentials or profile in its environment', () => {
+    expect(calls.length).toBeGreaterThan(0);
+    expect(credentials).toBe('');
+  });
 
   it('the immutable sync leaves out index.html, sw.js and manifest.webmanifest', () => {
     const sync = calls[at((a) => a[0] === 's3' && a[1] === 'sync')];
