@@ -158,13 +158,15 @@ describe('baseline marker on cold start', () => {
   it('a failed update still serves the request, frees the lock and is retried after the lease', async () => {
     await writeBaselineMarker('OLD');
     const { c, apply } = counter(0, true);
-    const gate = container(apply, { leaseMs: 50 });
+    // A lease long enough that the lock calls between the two first requests never outlast it on a slow CI runner
+    // (main's run of 5b96231 saw 'applied' at the second request with a 50 ms lease).
+    const gate = container(apply, { leaseMs: 1_000 });
     expect(await gate()).toBe('deferred');
     expect(await tryAcquireBaselineLock('someone-else', 'NEW')).toBe(true); // the lock was released
     await releaseBaselineLock('someone-else');
     expect(await gate()).toBe('deferred'); // within the lease: no retry on every request
     expect(c.runs).toBe(1);
-    await sleep(60);
+    await sleep(1_100);
     expect(await gate()).toBe('applied');
     expect(c.runs).toBe(2);
   });
