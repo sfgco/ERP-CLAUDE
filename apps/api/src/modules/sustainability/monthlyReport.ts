@@ -532,28 +532,42 @@ export async function annualReportXlsx(
 // ---- The three counts as KPIs of the one store (their targets empty until the owner gives them) ------------------
 /** «التوعية والمبادرات» of a month: the initiatives completed in it (Q11 (a)). */
 export async function awarenessInitiativesOf(month: string): Promise<number> {
+  return awarenessInitiativesBetween(`${month}-01`, lastDayOf(month));
+}
+/**
+ * The same counts over any run of Riyadh days (`YYYY-MM-DD`) — the month's, the year's, or a week for «الملخص الأسبوعي»
+ * [DECISIONS §45 «I9 built — part 3b»]: the initiatives closed «تم الإنجاز», the shared-calendar events Sustainability is
+ * responsible for, and the agreements and MoUs signed (each number once).
+ */
+export async function awarenessInitiativesBetween(fromDay: string, toDay: string): Promise<number> {
   return SusInitiative.countDocuments({
     deletedAt: null,
     state: 'done',
-    closedAt: bounds(`${month}-01`, lastDayOf(month)),
+    closedAt: bounds(fromDay, toDay),
   });
 }
 /** «الفعاليات المجتمعية» of a year: the shared-calendar events Sustainability is responsible for (Q12 (a)). */
 export async function communityEventsOf(year: string): Promise<number> {
+  return communityEventsBetween(`${year}-01-01`, `${year}-12-31`);
+}
+export async function communityEventsBetween(fromDay: string, toDay: string): Promise<number> {
   const deptId = await sustainabilityDepartmentId();
   return CalendarEvent.countDocuments({
     deletedAt: null,
     responsibleDepartmentId: new Types.ObjectId(deptId),
     status: { $ne: 'cancelled' },
-    startAt: bounds(`${year}-01-01`, `${year}-12-31`),
+    startAt: bounds(fromDay, toDay),
   });
 }
 /** «الشراكات المجتمعية» of a month: the agreements and MoUs signed in it, each number once (Q13 (a)). */
 export async function communityPartnershipsOf(month: string): Promise<number> {
+  return communityPartnershipsBetween(`${month}-01`, lastDayOf(month));
+}
+export async function communityPartnershipsBetween(fromDay: string, toDay: string): Promise<number> {
   return (
     await SusAgreement.distinct('number', {
       deletedAt: null,
-      signedAt: bounds(`${month}-01`, lastDayOf(month)),
+      signedAt: bounds(fromDay, toDay),
     })
   ).length;
 }

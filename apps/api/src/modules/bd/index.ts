@@ -17,6 +17,8 @@ import { BdAlert, BdGrowth, BdImprovement, BdRecommendation, BdRisk } from './mo
 import { runBdSmartAlerts } from './alerts';
 import { registerBdExports } from './log';
 import { registerOrganizationWideAssigners } from '../../core/tasks/service';
+import { registerSummarySource } from '../../core/insights/weeklySummary';
+import { weeklyFigures } from './weekly';
 
 let registered = false;
 /**
@@ -92,6 +94,9 @@ export function registerBdModule(): void {
   registerKpiDefinitions(BD_KPIS.map((k) => ({ code: k.code, nameAr: k.nameAr, unit: k.unit, direction: k.direction, module: 'business_development' })));
   // b6 [BD §1.6; plan §16]: the log, the registers, the alerts and the KPIs in the export builder (BD and the executive).
   registerBdExports();
+  // I9 part 3b [INSIGHTS_PLAN §3.6; DECISIONS §45 Q30]: «الملخص الأسبوعي» states BD's own work of the week — its KPIs over the
+  // week and the records it opened or moved — never another department's figures or Legal's.
+  registerSummarySource({ department: 'business_development', figures: (week) => weeklyFigures(week) });
   registerBdWorkCards(async () => {
     const [alerts, pendingSavings] = await Promise.all([BdAlert.countDocuments({ at: { $gte: new Date(Date.now() - 30 * 86_400_000) } }), BdImprovement.countDocuments({ deletedAt: null, 'savingConfirmation.state': 'pending' })]);
     return [

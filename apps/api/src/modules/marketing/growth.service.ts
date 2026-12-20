@@ -209,6 +209,10 @@ export async function listLeads(req: AuthedRequest, q: { projectId?: string; cam
 /** «العملاء المحتملون من الشركات — عدد العملاء المحتملين المحولين إلى قسم المبيعات» [MKT §4]. */
 export async function leadsToSales(period: string, scope: { projectIds: string[] | null; campaignId?: string }): Promise<number> {
   const { from, to } = periodBounds(period);
+  return leadsToSalesBetween(from, to, scope);
+}
+/** The same count over any window (a week for «الملخص الأسبوعي» — DECISIONS §45 «I9 built — part 3b»). */
+export async function leadsToSalesBetween(from: Date, to: Date, scope: { projectIds: string[] | null; campaignId?: string }): Promise<number> {
   return (await marketingLeads({ projectIds: scope.projectIds, campaignId: scope.campaignId, from, to })).filter((l) => l.targetDepartment === 'sales').length;
 }
 

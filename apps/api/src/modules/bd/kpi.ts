@@ -117,6 +117,21 @@ export async function bdKpiActual(code: string, period: string, req?: AuthedRequ
 const AGAINST_TARGETS: readonly BdKpiCode[] = ['bd.dept_improvement'];
 
 /**
+ * The KPIs over a run of Riyadh days, computed by the same functions as «مؤشرات الأداء» and its comparison — a week for
+ * «الملخص الأسبوعي» [DECISIONS §45 «I9 built — part 3b»]. «نسبة تحسن أداء الإدارات» is read against the targets of a whole
+ * period (Q35) and has no week: it is left out.
+ */
+export async function bdKpisBetween(days: KpiDayRange): Promise<{ code: BdKpiCode; nameAr: string; unit: (typeof BD_KPIS)[number]['unit']; direction: 'higher' | 'lower'; actual: number | null }[]> {
+  const r = rangeOfDays(days.to.slice(0, 7), days);
+  const out = [];
+  for (const k of BD_KPIS) {
+    if (AGAINST_TARGETS.includes(k.code)) continue;
+    out.push({ code: k.code, nameAr: k.nameAr, unit: k.unit, direction: k.direction, actual: (await COMPUTE[k.code](r)).actual });
+  }
+  return out;
+}
+
+/**
  * «مؤشرات الأداء» [BD §6]: the nine KPIs of a period, for BD and the executive (Q36). Each one is compared with the same
  * days of the period before (DECISIONS §45 Q1): a month, a quarter or a year back, cut at today while it runs, computed
  * by the same function; the colour is BD_KPIS' declared direction (Q20), rates in points.

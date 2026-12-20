@@ -547,6 +547,13 @@ export const GROUPS: NavGroup[] = [
         icon: FileBarChart,
         show: (c) => c.can('marketing.reports', 'export'),
       },
+      // I9 part 3b [INSIGHTS_PLAN §3.6; DECISIONS §45 Q14 (a)]: «الملخص الأسبوعي» for the department's manager and the executive.
+      {
+        to: '/insights/weekly',
+        label: 'nav.weeklySummary',
+        icon: ScrollText,
+        show: (c) => c.hasRole('marketing_manager', 'executive'),
+      },
     ],
   },
   {
@@ -615,6 +622,13 @@ export const GROUPS: NavGroup[] = [
         icon: Wallet,
         show: (c) => c.can('sustainability.revenue', 'view'),
         also: ['/sustainability/certificates'],
+      },
+      // I9 part 3b: «الملخص الأسبوعي» beside the eight entries, for the manager and the executive only (the staff's menu stays).
+      {
+        to: '/insights/weekly',
+        label: 'nav.weeklySummary',
+        icon: ScrollText,
+        show: (c) => c.hasRole('sustainability_manager', 'executive'),
       },
     ],
   },
@@ -1067,6 +1081,13 @@ export const GROUPS: NavGroup[] = [
         icon: Settings,
         show: (c) => !!c.meta.governance?.reader,
       },
+      // I9 part 3b: «الملخص الأسبوعي» (Governance's own work of the week) for its manager and the executive.
+      {
+        to: '/insights/weekly',
+        label: 'nav.weeklySummary',
+        icon: ScrollText,
+        show: (c) => c.hasRole('gov_manager', 'executive'),
+      },
     ],
   },
   {
@@ -1109,6 +1130,13 @@ export const GROUPS: NavGroup[] = [
       { to: '/bd/log', label: 'nav.bdLog', icon: History, show: (c) => !!c.meta.bd?.reader },
       { to: '/bd/savings', label: 'nav.bdSavings', icon: PiggyBank, show: (c) => !!c.meta.bd?.reader },
       { to: '/bd/settings', label: 'nav.bdSettings', icon: Settings, show: (c) => !!c.meta.bd?.reader },
+      // I9 part 3b: «الملخص الأسبوعي» (BD's own work of the week) for its manager and the executive.
+      {
+        to: '/insights/weekly',
+        label: 'nav.weeklySummary',
+        icon: ScrollText,
+        show: (c) => c.hasRole('bd_manager', 'executive'),
+      },
     ],
   },
   {

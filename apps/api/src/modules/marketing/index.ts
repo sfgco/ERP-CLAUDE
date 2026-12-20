@@ -17,6 +17,8 @@ import { canReadAsset } from './growth.service';
 import { runMetricsSync, runPublishJob } from './social.service';
 import { SANDBOX_ADAPTER, registerSocialAdapter } from './adapters';
 import { isProd } from '../../config';
+import { registerSummarySource } from '../../core/insights/weeklySummary';
+import { weeklyFigures } from './weekly';
 
 export { MARKETING_EXECUTIVE_GRANTS, MARKETING_ROLES } from './roles';
 export { MARKETING_WORKFLOWS } from './workflows';
@@ -90,6 +92,9 @@ export function registerMarketingModule(): void {
     MKT_BUILTIN_METRICS.filter((m) => m.kpi).map((m) => ({ code: MKT_KPI_CODE(m.code), nameAr: m.nameAr, unit: m.unit === 'bp' ? ('bp' as const) : m.unit === 'halalas' ? ('halalas' as const) : ('count' as const), direction: m.direction, module: 'marketing' })),
   );
   registerMarketingReports();
+  // I9 part 3b [INSIGHTS_PLAN §3.6; DECISIONS §45 Q30]: «الملخص الأسبوعي» reads the figures that have a week of their own
+  // (campaigns, the content published through the system, leads to Sales, what Finance paid); the monthly cells stay out.
+  registerSummarySource({ department: 'marketing', figures: (week) => weeklyFigures(week) });
   registerJob('marketing.campaigns.reports', (now) => runCampaignReportJob(now), 'daily');
   // M4 [MKT-06]: scheduled material is published (or its author reminded) every five minutes; figures of connected
   // accounts are read once a day.

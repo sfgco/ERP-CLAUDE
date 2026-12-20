@@ -134,6 +134,38 @@ const SOURCE_RANK: MktActualSource[] = ['imported', 'computed', 'manual'];
 const cellKey = (c: { period: string; projectId: unknown; campaignId?: unknown; platform?: string | null; metricCode: string }) =>
   [c.period, String(c.projectId), c.campaignId ? String(c.campaignId) : '-', c.platform || '-', c.metricCode].join('|');
 
+/** The published pieces of a window — what the content cards count when the system counts them [MKT §4 ملاحظة تقنية]. */
+const publishedContent = (from: Date, to: Date, narrow: Record<string, unknown>) =>
+  MktContentItem.find({ deletedAt: null, state: 'published', publishedAt: { $gte: from, $lt: to }, ...narrow })
+    .select('projectId campaignId platform contentType')
+    .lean();
+/** «عدد المنشورات» counts every type; the photo, video and reel cards their own type. */
+const ofContentType = (r: { contentType?: string | null }, type: string | null) => !type || r.contentType === type;
+
+/**
+ * The content cards' system count for a window, per metric code (`posts`, `photos`, `videos`, `reels`) — the source
+ * «محسوب» of those cards, counted by the same query and type rule as the months' cells. «الملخص الأسبوعي» reads it for a
+ * week [DECISIONS §45 «I9 built — part 3b»]: a typed or imported monthly number has no week of its own and is not read.
+ */
+export async function publishedContentCounts(from: Date, to: Date): Promise<Record<string, number>> {
+  const rows = await publishedContent(from, to, {});
+  const out: Record<string, number> = {};
+  for (const [computeKey, type] of Object.entries(COMPUTED_CONTENT)) {
+    const code = MKT_BUILTIN_METRICS.find((m) => m.computeKey === computeKey)!.code;
+    out[code] = rows.filter((r) => ofContentType(r, type)).length;
+  }
+  return out;
+}
+
+/**
+ * «عدد الحملات المنفذة» [MKT §13]: the campaigns not cancelled whose dates meet the days (Riyadh days, `YYYY-MM-DD`; a
+ * month passes `-01` to `-31`). A campaign running across two weeks or two months counts in each.
+ */
+export async function campaignsExecutedBetween(fromDay: string, toDay: string, scope: Scope = { projectIds: null }): Promise<number> {
+  if (scope.projectIds?.length === 0) return 0;
+  return MktCampaign.countDocuments({ deletedAt: null, state: { $ne: 'cancelled' }, startDate: { $lte: toDay }, endDate: { $gte: fromDay }, ...projectFilter(scope.projectIds), ...(scope.campaignId ? { _id: scope.campaignId } : {}), ...(scope.platform ? { platforms: scope.platform } : {}) });
+}
+
 /** One value per cell for the typed and counted metrics of the given months. */
 async function cells(periods: string[], scope: Scope): Promise<CellValue[]> {
   if (!periods.length || scope.projectIds?.length === 0) return [];
@@ -165,13 +197,11 @@ async function cells(periods: string[], scope: Scope): Promise<CellValue[]> {
   // Counted by the system: published content per platform and type [MKT §4 ملاحظة تقنية].
   for (const period of periods) {
     const { from, to } = periodBounds(period);
-    const rows = await MktContentItem.find({ deletedAt: null, state: 'published', publishedAt: { $gte: from, $lt: to }, ...narrow })
-      .select('projectId campaignId platform contentType')
-      .lean();
+    const rows = await publishedContent(from, to, narrow);
     const counts = new Map<string, { c: Omit<CellValue, 'value' | 'source' | 'all'>; n: number }>();
     for (const r of rows) {
       for (const [computeKey, type] of Object.entries(COMPUTED_CONTENT)) {
-        if (type && r.contentType !== type) continue;
+        if (!ofContentType(r, type)) continue;
         const metricCode = MKT_BUILTIN_METRICS.find((m) => m.computeKey === computeKey)!.code;
         const c = { period, metricCode, projectId: String(r.projectId), campaignId: r.campaignId ? String(r.campaignId) : null, platform: r.platform ?? null };
         const k = cellKey(c);
@@ -191,10 +221,7 @@ async function computedMetric(computeKey: string, period: string, scope: Scope, 
   const [year, month] = period.split('-').map(Number);
   const day = riyadhDate(now);
   const lastDay = periodDays(period).to;
-  if (computeKey === 'campaigns.executed') {
-    if (scope.projectIds?.length === 0) return 0;
-    return MktCampaign.countDocuments({ deletedAt: null, state: { $ne: 'cancelled' }, startDate: { $lte: `${period}-31` }, endDate: { $gte: `${period}-01` }, ...projectFilter(scope.projectIds), ...(scope.campaignId ? { _id: scope.campaignId } : {}), ...(scope.platform ? { platforms: scope.platform } : {}) });
-  }
+  if (computeKey === 'campaigns.executed') return campaignsExecutedBetween(`${period}-01`, `${period}-31`, scope);
   if (computeKey === 'plan.operating_adherence') {
     // Items of the operating plans in force, due up to today (or the end of the month looked at) [DECISIONS §25 Q8].
     const plans = await MktPlan.find({ deletedAt: null, state: 'approved', supersededById: null, kind: 'operating', year }).lean();
@@ -312,6 +339,15 @@ function cardLink(m: Metric, period: string, scope: Scope): string | null {
   if (m.computeKey && PENDING_SLICE[m.computeKey]) return null;
   if (projectId) return `/marketing/projects/${projectId}${qs({ tab: 'analysis', period })}`;
   return `/marketing/reports${qs({ report: 'marketing.report.target_vs_actual', from: period, to: period })}`;
+}
+
+/**
+ * The department-wide card's own list of a built-in metric for a month — what a line of «الملخص الأسبوعي» opens, on the
+ * month the week ends in (Marketing's lists filter by month).
+ */
+export function builtinCardLink(code: string, period: string): string | null {
+  const m = MKT_BUILTIN_METRICS.find((x) => x.code === code);
+  return m ? cardLink({ code: m.code, nameAr: m.nameAr, unit: m.unit, direction: m.direction, kind: 'builtin', computeKey: m.computeKey ?? null }, period, { projectIds: null }) : null;
 }
 
 /** Cards for a list of metric codes in one month and scope. */

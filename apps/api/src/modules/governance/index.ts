@@ -15,6 +15,8 @@ import { registerGovExports } from './log.service';
 import { canReadNoticeFiles } from './notices.service';
 import { APPROVED_ATTACHMENT_OWNER } from './attachments.service';
 import { LETTER_SEAL_OWNER, runLetterHolds } from './letters.service';
+import { registerSummarySource } from '../../core/insights/weeklySummary';
+import { weeklyFigures } from './weekly';
 
 let registered = false;
 /**
@@ -77,6 +79,9 @@ export function registerGovernanceModule(): void {
   registerJob('gov.lateWork', (now) => runLateWork(now), 'daily');
   // g5 [GOV §1.11, §2 «تصدير التقارير»]: the log and the targets in the core export builder (`governance.reports`).
   registerGovExports();
+  // I9 part 3b [INSIGHTS_PLAN §3.6; DECISIONS §45 Q30]: «الملخص الأسبوعي» states Governance's own work of the week (tasks,
+  // notices, notes, corrective actions) — never another department's figures, Legal's or anyone's attendance.
+  registerSummarySource({ department: 'governance', figures: (week) => weeklyFigures(week) });
   // GOV-r د «الخطابات الصادرة» [DECISIONS §34 GOV-r]: a hold whose time is up ends even when nobody opens the letter;
   // the signature and stamp are private files — no page reads them (only their uploader, the platform's rule), their
   // download is audited, and they are never deleted (approved letters keep them).

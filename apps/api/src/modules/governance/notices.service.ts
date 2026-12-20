@@ -59,7 +59,7 @@ export const GOV_NOTICE_DESK: NoticeDesk = {
   auditResource: 'governance.notices',
 };
 /** The desk's own notices: a row from before `senderDepartmentCode` existed is Governance's. */
-const ofDesk = (desk: NoticeDesk): FilterQuery<unknown> => (desk.sender === 'governance' ? { senderDepartmentCode: { $ne: 'business_development' } } : { senderDepartmentCode: desk.sender });
+export const ofDesk = (desk: NoticeDesk): FilterQuery<unknown> => (desk.sender === 'governance' ? { senderDepartmentCode: { $ne: 'business_development' } } : { senderDepartmentCode: desk.sender });
 
 async function fileRows(ids: unknown[]) {
   const uniq = [...new Set((ids ?? []).map(String))];

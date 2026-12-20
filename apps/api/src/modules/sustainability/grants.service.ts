@@ -178,7 +178,14 @@ export async function runGrantDeadlineJob(now = new Date()): Promise<{ notified:
 
 /** «قيمة المنح والدعم المستقطب» of a year: accepted grants decided in it, by the award letters. */
 export async function grantsValue(year: string): Promise<number> {
-  const rows = await SusGrant.aggregate<{ _id: null; v: number }>([{ $match: { deletedAt: null, state: 'accepted', decidedOn: new RegExp(`^${year}`) } }, { $group: { _id: null, v: { $sum: '$awardedHalalas' } } }]);
+  return acceptedValue(new RegExp(`^${year}`));
+}
+/** The same figure over a run of Riyadh days (`YYYY-MM-DD`): the grants accepted on those days — a week for «الملخص الأسبوعي». */
+export async function grantsValueBetween(fromDay: string, toDay: string): Promise<number> {
+  return acceptedValue({ $gte: fromDay, $lte: toDay });
+}
+async function acceptedValue(decidedOn: RegExp | Record<string, string>): Promise<number> {
+  const rows = await SusGrant.aggregate<{ _id: null; v: number }>([{ $match: { deletedAt: null, state: 'accepted', decidedOn } }, { $group: { _id: null, v: { $sum: '$awardedHalalas' } } }]);
   return rows[0]?.v ?? 0;
 }
 

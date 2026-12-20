@@ -21,6 +21,8 @@ import { awarenessBeneficiaries, canReadPlanFile, canReadVolunteering, volunteer
 import { SusAgreement, SusCertificate, SusEntity } from './model';
 import { canReadRequest, requestLabel, scheduledBetween } from './requests.service';
 import { entityNames } from './service';
+import { registerSummarySource } from '../../core/insights/weeklySummary';
+import { weeklyFigures } from './weekly';
 
 export { SUSTAINABILITY_EXECUTIVE_GRANTS, SUSTAINABILITY_ROLES } from './roles';
 export { SUSTAINABILITY_WORKFLOWS } from './workflows';
@@ -123,6 +125,9 @@ export function registerSustainabilityModule(): void {
   registerKpiProvider('sus.awareness_initiatives', async (period) => ({ actual: await awarenessInitiativesOf(period), unit: '', note: 'المبادرات المنجزة في الشهر', drill: `/sustainability/monthly-report?period=${period}` }));
   registerKpiProvider('sus.community_events', async (period) => ({ actual: await communityEventsOf(period), unit: '', note: 'فعاليات التقويم المشترك التي يتولاها القسم', drill: '/calendar/shared' }));
   registerKpiProvider('sus.community_partnerships', async (period) => ({ actual: await communityPartnershipsOf(period), unit: '', note: 'مذكرات التفاهم والاتفاقيات الموقعة في الشهر', drill: `/sustainability/monthly-report?period=${period}` }));
+  // I9 part 3b [INSIGHTS_PLAN §3.6; DECISIONS §45 Q30]: «الملخص الأسبوعي» reads the KPIs whose figure has a day of its own
+  // (weights, initiatives done, events, agreements signed, Finance's initiative revenue, grants accepted) for the week.
+  registerSummarySource({ department: 'sustainability', figures: (week) => weeklyFigures(week) });
   // The appointments Operations sets show on the calendar of whoever may open the record [SUS §8, OPS §3].
   registerCalendarSource('sustainability', async (req, from, to) =>
     (await scheduledBetween(req, from, to)).map((v) => ({
