@@ -21,6 +21,9 @@ export const HR_SELF_SERVICE_ROUTES: Record<string, string> = {
   'post /api/v1/me/offboarding/:id/withdraw': OWN,
   'get /api/v1/hr/team': 'المدير المباشر: مرؤوسوه المباشرون من الهيكل التنظيمي، ومدير القسم: موظفو قسمه؛ لغيرهما قائمة فارغة.',
   'get /api/v1/hr/team/secondments': 'المدير المباشر: انتدابات مرؤوسيه المباشرين، ومدير القسم: انتدابات موظفي قسمه؛ لغيرهما قائمة فارغة.',
+  // DECISIONS §35 BD-r (a): the people of «لوحة مهام القسم».
+  'get /api/v1/hr/team/assignees':
+    'من يُسند إليهم صاحب الجلسة المهام: لعضو تطوير الأعمال أو الحوكمة والرقابة الذي يُسند المهام كل موظفي المنشأة النشطين دون بياناتهم الشخصية، ولغيره موظفو «فريقي»؛ لمن لا فريق له قائمة فارغة.',
   'get /api/v1/hr/dashboard/manager': 'المدير المباشر أو مدير القسم: فريقه فقط؛ لغيرهما 403.',
   'get /api/v1/hr/employee-reports/requests': 'طلبات التقارير الموجهة إلى صاحب الجلسة ولم يُرفع تقريرها بعد.',
   'get /api/v1/hr/requests/types': LOOKUP,

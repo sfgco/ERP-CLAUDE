@@ -128,16 +128,15 @@ describe('BD-r (b) — «القسم» in «التقويم المشترك»', () 
       const r = await api(fx.t.ceo).get(
         `/calendar/events?${range()}&include=none&departmentId=${String(departmentId)}`,
       );
-      expect(r.status).toBe(200);
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
       return (r.body.items as { _id: string }[]).map((e) => String(e._id));
     };
     // The rule's event is in no department calendar; the occasion is in Marketing's and Sales'.
     expect(await own(fx.dept.procurement._id)).not.toContain(fx.ev.byRule);
     expect(await own(fx.dept.marketing._id)).toContain(fx.ev.occasion);
-    // An unknown department there answers an empty list, as before.
-    expect(
-      (await api(fx.t.ceo).get(`/calendar/events?${range()}&departmentId=${'0'.repeat(24)}`)).status,
-    ).toBe(200);
+    // An unknown department there answers an empty list, as before (no 400 as in «التقويم المشترك»). The modules' own
+    // items are left out (`include=none`): these fixtures have no Sustainability department, whose source refuses that.
+    expect(await own('0'.repeat(24))).toEqual([]);
   });
 
   it('a module’s items are kept by the filter only for the departments the module names on them', async () => {
