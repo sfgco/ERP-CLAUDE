@@ -28,6 +28,7 @@ import {
 import { useToast } from '@/shared/ui/Toast';
 import { leadTone, useCrmMeta, useLead, useLeads, useSalesTeam, type LeadRow } from './_data';
 import { DrillBanner, useDrill, type DrillKey } from './DrillFilters';
+import { CampaignFilesPanel } from '../marketing/CampaignFilesPanel';
 
 /** The Sales home's cards open this list with the same choice [DECISIONS §42 Q1, Q2]. */
 const DRILL: DrillKey[] = ['assigneeUserId', 'ownerGroup', 'unassigned'];
@@ -155,6 +156,10 @@ export function LeadsPage() {
           </Table>
         )}
       </Card>
+      {/* MKT-r (a) [MKT §14; DECISIONS §25 MKT-r]: the Excel files of leads Marketing uploaded per campaign, read-only. */}
+      <div className="mt-6">
+        <CampaignFilesPanel side="sales" />
+      </div>
       <LeadDialog id={openId} onClose={() => setParam('lead', '')} />
     </>
   );

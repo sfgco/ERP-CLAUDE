@@ -803,6 +803,25 @@ export const referMktLeadSchema = z
 export type ReferMktLeadInput = z.infer<typeof referMktLeadSchema>;
 export const listMktLeadsQuerySchema = z.object({ projectId: objectIdSchema.optional(), campaignId: objectIdSchema.optional(), period: periodSchema.optional() });
 
+// ---- MKT-r (a): «ملفات الحملات للمبيعات» [MKT §4, §5, §14; DECISIONS §25 MKT-r] --------------------------
+/** One Excel file per campaign, named after the campaign; a new version never replaces the old one. */
+export const MKT_CAMPAIGN_FILE_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+export const MKT_CAMPAIGN_FILE_EVENTS = ['uploaded', 'version_added', 'downloaded'] as const;
+export type MktCampaignFileEvent = (typeof MKT_CAMPAIGN_FILE_EVENTS)[number];
+export const MKT_CAMPAIGN_FILE_EVENT_AR: Record<MktCampaignFileEvent, string> = {
+  uploaded: 'رفع الملف',
+  version_added: 'رفع نسخة جديدة',
+  downloaded: 'تنزيل',
+};
+export const createMktCampaignFileSchema = z
+  .object({ campaignId: objectIdSchema, fileId: objectIdSchema, note: text(500).optional() })
+  .strict();
+export type CreateMktCampaignFileInput = z.infer<typeof createMktCampaignFileSchema>;
+export const addMktCampaignFileVersionSchema = z.object({ fileId: objectIdSchema, note: text(500).optional() }).strict();
+export type AddMktCampaignFileVersionInput = z.infer<typeof addMktCampaignFileVersionSchema>;
+export const listMktCampaignFilesQuerySchema = z.object({ campaignId: objectIdSchema.optional(), q: z.string().trim().max(100).optional() });
+export type ListMktCampaignFilesQuery = z.infer<typeof listMktCampaignFilesQuerySchema>;
+
 // ---- M3: content approval [MKT §2.7; DECISIONS §25 Q11] ---------------------------------------------
 export const mktContentDecisionSchema = z
   .object({ approve: z.boolean(), reason: text(2000).optional() })

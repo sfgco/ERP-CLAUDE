@@ -3,6 +3,7 @@ import {
   MKT_ACTUAL_SOURCES,
   MKT_ASSET_KINDS,
   MKT_ASSET_STATES,
+  MKT_CAMPAIGN_FILE_EVENTS,
   MKT_TRACKING_KINDS,
   MKT_TRACKING_METRICS,
   MKT_CAMPAIGN_STATES,
@@ -589,3 +590,46 @@ const connectionSchema = new Schema(
 );
 export const MktConnection = model('MktConnection', connectionSchema);
 
+
+/**
+ * «ملفات الحملات للمبيعات» [MKT §4, §5, §14; DECISIONS §25 MKT-r (a)]: one Excel file of leads per campaign, named after
+ * the campaign (read live from it). Its versions are `core/documents` rows (`ownerType: marketing_campaign_file`) — each
+ * keeps its file, uploader and time; a new version never replaces the old one. Read by Marketing (within its reach of the
+ * campaign) and Sales only; the rows of the file are never imported into the system.
+ */
+const campaignFileSchema = new Schema(
+  {
+    campaignId: { type: oid, ref: 'MktCampaign', required: true },
+    projectId: { type: oid, ref: 'MktProject', required: true, index: true },
+    departmentId: { type: oid, ref: 'Department', required: true },
+    /** The current version (the documents' highest). */
+    version: { type: Number, default: 1 },
+    createdByUserId: { type: oid, ref: 'User', required: true },
+    createdByName: { type: String, default: '' },
+    deletedAt: { type: Date, default: null },
+  },
+  { timestamps: true },
+);
+// One file per campaign: a second upload is a new version of the same file (nothing in this slice removes a file).
+campaignFileSchema.index({ campaignId: 1 }, { unique: true });
+export type MktCampaignFileDoc = InferSchemaType<typeof campaignFileSchema> & { _id: unknown; createdAt?: Date; updatedAt?: Date };
+export const MktCampaignFile = model('MktCampaignFile', campaignFileSchema);
+
+/** The file's own history: every upload, new version and download — inserted, never changed (golden rules 3–4). */
+const campaignFileEventSchema = new Schema(
+  {
+    fileId: { type: oid, required: true, index: true },
+    campaignId: { type: oid, required: true, index: true },
+    type: { type: String, enum: MKT_CAMPAIGN_FILE_EVENTS, required: true },
+    version: { type: Number, default: null },
+    note: { type: String, default: '' },
+    /** Which side the person came from: «التسويق» or «المبيعات». */
+    side: { type: String, enum: ['marketing', 'sales'], required: true },
+    byUserId: { type: oid, ref: 'User', required: true },
+    byName: { type: String, default: '' },
+    at: { type: Date, required: true, default: () => new Date(), index: true },
+  },
+  { versionKey: false },
+);
+campaignFileEventSchema.index({ fileId: 1, at: 1 });
+export const MktCampaignFileEvent = model('MktCampaignFileEvent', campaignFileEventSchema);
