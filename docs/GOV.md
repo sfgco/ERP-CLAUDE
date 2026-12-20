@@ -56,9 +56,9 @@ The seed leaves: five tasks `GTK-2026-00001` … `00005` (one late, one replied 
 ## Walk — g5: dashboards, the hub and the log (about 15 minutes)
 
 14. **«لوحة متابعة الأداء»** — ziad or abdullah: الفترة شهري / ربع سنوي / سنوي; sections «أعمال الحوكمة والرقابة», «الأداء المالي» (as the executive sees Finance), «الأداء الإداري», «الأداء التشغيلي», «المستهدفات في الفترة». Every card opens its list (e.g. «مهام متأخرة» → «مهام الحوكمة» filtered «متأخرة», same count). [GOV §1.2]
-15. **«لوحة الالتزام»** — per department: late Governance tasks and corrective actions, open notes, unread notices, late platform tasks and tickets, HR's late, absent and missing-punch days; choose a department to see its employees. [GOV §1.3]
+15. **«لوحة الالتزام»** — per department: headcount, platform and Governance tasks done in the period and not done (with the late ones), late corrective actions, open notes, unread notices, late tickets and the count of warnings; no attendance (DECISIONS §34 GOV-r (b)); choose a department to see its employees. [GOV §1.3]
 16. **«الاطلاع على الإدارات»** — every department's facts → a department → «تقارير الإدارة»: choose a report, fields, period → «معاينة», «تصدير Excel», «تصدير PDF». The employees report shows no mobile, email, identity, birth date or bank column («أُخفي … حقلاً من البيانات الشخصية»); Legal's reports are not listed (answer b). Every run is in the audit log.
-17. **«الاطلاع على الموظفين»** — name, number, department, position, status, Governance tasks and actions, other tasks, unread notices, attendance days; nothing personal.
+17. **«الاطلاع على الموظفين»** — name, number, department, position, status, Governance tasks and actions, other tasks open, late and done, unread notices, the count of warnings; no attendance (DECISIONS §34 GOV-r (b)); nothing personal.
 18. **«السجل والتقارير»** — every task, notice, note and action with its last event; search by number or words (أ/ا, ة/ه spellings match), type, department, period, «المفتوحة فقط», «المتأخرة فقط»; «التقرير المصدَّر» → Excel or PDF. reem gets 403 on the export; abdullah exports.
 19. **Read-only** — ziad opens «/finance/expenses» or «/ops/dashboard»: 403 as before; Governance never writes another department's record.
 
