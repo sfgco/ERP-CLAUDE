@@ -252,8 +252,11 @@ describe('EP7 — «التقويم المشترك» by the linked request [DECIS
       event({ link: { type: 'sales_request', id: sale.number } }),
     );
     expect(made.status, JSON.stringify(made.body)).toBe(201);
-    expect(made.body.sharedRuleKeys).toEqual(['sales_request_procurement']);
-    expect(sorted(made.body.ruleDepartmentIds)).toEqual(sorted([fx.dept.sales._id, fx.dept.procurement._id]));
+    // CAL-ops (DECISIONS §44 Q45 (a)): the container sale's route also passes Operations — the fourth rule adds it.
+    expect(made.body.sharedRuleKeys).toEqual(['sales_request_procurement', 'sales_request_operations']);
+    expect(sorted(made.body.ruleDepartmentIds)).toEqual(
+      sorted([fx.dept.sales._id, fx.dept.procurement._id, fx.dept.ops._id]),
+    );
     const id = made.body._id as string;
     // While Sales holds the request, Procurement may not read it: the event is not shown to Procurement.
     expect(await list(fx.t.talal, true)).not.toContain(id);
@@ -273,18 +276,11 @@ describe('EP7 — «التقويم المشترك» by the linked request [DECIS
     expect((await api(fx.t.fahad).get(`/calendar/events/${id}`)).status).toBe(404);
     // Departments the rule does not name never see it.
     for (const token of [fx.t.lama, fx.t.noura]) expect(await list(token, true)).not.toContain(id);
-    // A service whose route has no Procurement stage shares nothing.
+    // A service whose route has no Procurement or Operations stage shares nothing (CAL-ops adds the Operations rule).
     const scrap = await api(fx.t.reem).post('/sales/requests', {
-      type: 'scrap',
+      type: 'assetReturn',
       customerId: await customerOf(fx, '0500000192'),
-      details: {
-        region: 'الرياض',
-        materialType: 'حديد',
-        estimatedQuantityKg: 3000,
-        address: 'منطقة صناعية تجريبية',
-        visitCount: 1,
-        materialCodes: ['none'],
-      },
+      details: { tenderSource: 'منصة اعتماد', assetType: 'أثاث' },
     });
     expect(scrap.status, JSON.stringify(scrap.body)).toBe(201);
     const none = await api(fx.t.reem).post(
@@ -479,7 +475,7 @@ describe('EP7 — «التقويم المشترك» by the linked request [DECIS
     });
     expect(linked.status, JSON.stringify(linked.body)).toBe(200);
     expect(linked.body.link).toMatchObject({ type: 'sales_request', id: sale.id });
-    expect(linked.body.sharedRuleKeys).toEqual(['sales_request_procurement']);
+    expect(linked.body.sharedRuleKeys).toEqual(['sales_request_procurement', 'sales_request_operations']);
     expect(await list(fx.t.talal, true)).toContain(id);
     expect(await AuditLog.exists({ resource: 'calendar', resourceId: id, action: 'update' })).toBeTruthy();
     const unlinked = await api(fx.t.reem).patch(`/calendar/events/${id}`, { link: null });
