@@ -169,6 +169,7 @@ import { GovCompliancePage } from './pages/governance/CompliancePage';
 import { GovDepartmentPage, GovDepartmentsPage, GovEmployeesPage } from './pages/governance/HubPages';
 import { GovLogPage } from './pages/governance/LogPage';
 import { ApprovedAttachmentPage, ApprovedAttachmentsPage } from './pages/governance/AttachmentsPage';
+import { GovLetterPage, GovLettersPage, GovNewLetterPage } from './pages/governance/LettersPages';
 import { BdHomePage } from './pages/bd/HomePage';
 import { BdDepartmentPage, BdDepartmentsPage, BdEmployeesPage } from './pages/bd/DoorPages';
 import { BdAnalysisPage } from './pages/bd/AnalysisPage';
@@ -540,6 +541,10 @@ export const router = createBrowserRouter([
               // employee reads here what names their department (`?category=` opens one category).
               { path: '/governance/attachments', element: <ApprovedAttachmentsPage /> },
               { path: '/governance/attachments/:id', element: <ApprovedAttachmentPage /> },
+              // GOV-r د «الخطابات الصادرة» [DECISIONS §34 GOV-r]: the API decides who sees and does what.
+              { path: '/governance/letters', element: <GovLettersPage /> },
+              { path: '/governance/letters/new', element: <GovNewLetterPage /> },
+              { path: '/governance/letters/:id', element: <GovLetterPage /> },
               // Business Development [BD; DECISIONS §35]: each page asks /bd/meta and the API decides who reaches what.
               { path: '/bd', element: <BdHomePage /> },
               { path: '/bd/departments', element: <BdDepartmentsPage /> },

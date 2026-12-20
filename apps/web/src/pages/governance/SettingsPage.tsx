@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { get, put } from '@/lib/api';
 import { Alert, Badge, Button, Card, Field, Input, PageHeader, QueryError, Spinner } from '@/shared/ui';
 import { reason } from './_ui';
+import { GovLetterSettings } from './LettersPages';
 
 interface Item {
   key: string;
@@ -25,6 +26,8 @@ export function GovSettingsPage() {
       {q.data.items.map((i) => (
         <SettingRow key={i.key} item={i} canEdit={q.data.canEdit} />
       ))}
+      {/* GOV-r (outgoing letters, DECISIONS §34): the hold, the types, the footer and the two private images. */}
+      <GovLetterSettings />
     </div>
   );
 }
