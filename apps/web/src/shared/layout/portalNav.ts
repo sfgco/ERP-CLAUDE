@@ -849,6 +849,13 @@ export const GROUPS: NavGroup[] = [
         icon: Settings,
         show: (c) => !!c.meta.procurement?.reader,
       },
+      // I9 part 2 [INSIGHTS_PLAN §3.6; DECISIONS §45 Q14 (a)]: «الملخص الأسبوعي», as in the Operations group.
+      {
+        to: '/insights/weekly',
+        label: 'nav.weeklySummary',
+        icon: ScrollText,
+        show: (c) => c.hasRole('procurement_manager', 'executive'),
+      },
     ],
   },
   {
@@ -901,6 +908,13 @@ export const GROUPS: NavGroup[] = [
         show: (c) => c.can('it.offboarding', 'view'),
       },
       { to: '/it/settings', label: 'nav.itSettings', icon: Settings, show: (c) => !!c.meta.it?.reader },
+      // I9 part 2: «الملخص الأسبوعي» for IT's manager and the executive.
+      {
+        to: '/insights/weekly',
+        label: 'nav.weeklySummary',
+        icon: ScrollText,
+        show: (c) => c.hasRole('it_manager', 'executive'),
+      },
     ],
   },
   {

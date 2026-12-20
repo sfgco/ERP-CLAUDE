@@ -20,6 +20,7 @@ import { badRequest, forbidden } from '../../core/http/errors';
 import { recordAudit } from '../../core/audit/service';
 import { kpiStatus, periodBounds, periodDays, riyadhPeriod } from '../../core/kpi/service';
 import { compareKpi, dayRangeBounds, freshness, previousWindow } from '../../core/kpi/compare';
+import type { SummaryFigureInput } from '../../core/insights/weeklySummary';
 import { getSetting } from '../../core/settings/service';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { Task } from '../../core/tasks/model';
@@ -307,6 +308,27 @@ async function itPeriodFigures(range: KpiDayRange, now: Date) {
     Promise.all(itContracts.map((c) => spentFacts({ projectRef: { type: 'it_contract', id: String(c._id) }, from: range.from, to: range.to }))).then((xs) => xs.reduce((n, s) => n + (s?.approvedHalalas ?? 0), 0)),
   ]);
   return { k, maintenance, releases, outages, spend };
+}
+
+/**
+ * The dashboard's period cards for one week — what «الملخص الأسبوعي» compares with the week before [INSIGHTS_PLAN §3.6;
+ * DECISIONS §45 Q30]: the seven cards that compare (I4), read with `itPeriodFigures` as the cards are, with the cards'
+ * lists and IT_KPIS' directions (Q20); the counts and Finance's amount declare none. The labels drop «هذا الشهر», since
+ * the figure is the week's.
+ */
+export async function weeklyFigures(range: KpiDayRange, now = new Date()): Promise<SummaryFigureInput[]> {
+  const f = await itPeriodFigures(range, now);
+  const kpi = (code: ItKpiCode) => ({ unit: kpiDef(code).unit, direction: kpiDef(code).direction });
+  return [
+    { key: 'averageHours', labelAr: 'متوسط ساعات الحل', value: f.k['it.k1_resolution_hours'].actual, ...kpi('it.k1_resolution_hours'), link: '/it/reports' },
+    // The average rating is a part of «رضا الموظفين» and takes that KPI's direction, as on the card.
+    { key: 'averageRating', labelAr: 'متوسط تقييم الخدمة', unit: 'rating', value: f.k['it.k10_satisfaction'].parts?.[0]?.actual ?? null, direction: kpiDef('it.k10_satisfaction').direction, link: '/it/reports' },
+    { key: 'maintenance', labelAr: 'أعمال الصيانة المسجلة', unit: 'count', value: f.maintenance, link: '/it/assets' },
+    { key: 'releases', labelAr: 'تحديثات الأنظمة', unit: 'count', value: f.releases, link: '/it/systems' },
+    { key: 'availability', labelAr: 'جاهزية الأنظمة الحرجة', value: f.k['it.k8_availability'].actual, ...kpi('it.k8_availability'), link: '/it/reports' },
+    { key: 'outages', labelAr: 'الأعطال', unit: 'count', value: f.outages, link: '/it/outages' },
+    { key: 'financeApproved', labelAr: 'ما اعتمدته المالية على عقود التقنية', unit: 'halalas', value: f.spend, link: '/it/contracts' },
+  ];
 }
 
 /** Targets are the IT manager's (plan §5.2); checked before the body is read. */

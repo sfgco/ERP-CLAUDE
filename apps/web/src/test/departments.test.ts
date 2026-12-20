@@ -77,8 +77,8 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
   {
     code: 'procurement',
     // P1 [DECISIONS §31]: the department's «طلب شراء», the inbox over every source, the file of one source, the settings.
-    routes: ['/purchase-requests', '/purchase-requests/new', '/purchase-requests/:id', '/purchase-requests/:id/edit', '/procurement/requests', '/procurement/requests/:type/:id', '/procurement/settings'],
-    nav: ['/procurement/requests', '/purchase-requests', '/procurement/settings'],
+    routes: ['/purchase-requests', '/purchase-requests/new', '/purchase-requests/:id', '/purchase-requests/:id/edit', '/procurement/requests', '/procurement/requests/:type/:id', '/procurement/settings', '/insights/weekly'],
+    nav: ['/procurement/requests', '/purchase-requests', '/procurement/settings', '/insights/weekly'],
     apiMounts: ['/procurement'],
     modules: ['registerProcurementModule'],
   },
@@ -110,8 +110,9 @@ const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: s
       '/it/security',
       '/it/security/items/:id',
       '/it/reports',
+      '/insights/weekly',
     ],
-    nav: ['/it', '/it/support', '/it/settings', '/it/offboarding', '/it/assets', '/it/subscriptions', '/it/contracts', '/it/systems', '/it/outages', '/it/infrastructure', '/it/projects', '/it/security', '/it/reports'],
+    nav: ['/it', '/it/support', '/it/settings', '/it/offboarding', '/it/assets', '/it/subscriptions', '/it/contracts', '/it/systems', '/it/outages', '/it/infrastructure', '/it/projects', '/it/security', '/it/reports', '/insights/weekly'],
     apiMounts: ['/it/offboarding', '/it'],
     modules: ['registerItModule'],
   },

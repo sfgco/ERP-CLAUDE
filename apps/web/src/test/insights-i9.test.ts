@@ -83,9 +83,11 @@ describe('I9 — «الملخص الأسبوعي» on the web', () => {
     expect(figureValue({ value: 123456, unit: 'halalas' }, u)).toBe('1,234.6 ر.س');
     expect(figureValue({ value: 4550, unit: 'bp' }, u)).toBe('45.5٪');
     expect(figureValue({ value: 2.5, unit: 'hours' }, u)).toBe('2.5 ساعة');
+    // IT's «متوسط تقييم الخدمة» (part 2): the 1–5 average, bare, as its card shows it.
+    expect(figureValue({ value: 4.2, unit: 'rating' }, u)).toBe('4.2');
   });
 
-  it("the menu entry is in Operations' and Customer Service's groups for their manager and the executive", () => {
+  it('the menu entry is in the groups of Operations, Customer Service, Procurement and IT for their manager and the executive', () => {
     const ctx = (roles: string[], department: string): NavContext => ({
       can: () => false,
       scope: () => undefined,
@@ -102,6 +104,14 @@ describe('I9 — «الملخص الأسبوعي» on the web', () => {
         .map((i) => i.to);
     expect(entries(ctx(['ops_manager'], 'ops'), 'ops')).toContain('/insights/weekly');
     expect(entries(ctx(['cs_manager'], 'cs'), 'cs')).toContain('/insights/weekly');
+    // Part 2: Procurement's and IT's groups, for their manager and the executive.
+    expect(entries(ctx(['procurement_manager'], 'procurement'), 'procurement')).toContain('/insights/weekly');
+    expect(entries(ctx(['it_manager'], 'it'), 'it')).toContain('/insights/weekly');
+    expect(entries(ctx(['executive'], 'it'), 'it')).toContain('/insights/weekly');
+    expect(entries(ctx(['it_staff'], 'it'), 'it')).not.toContain('/insights/weekly');
+    expect(entries(ctx(['procurement_staff'], 'procurement'), 'procurement')).not.toContain(
+      '/insights/weekly',
+    );
     expect(entries(ctx(['executive'], 'ops'), 'ops')).toContain('/insights/weekly');
     expect(entries(ctx(['ops_staff'], 'ops'), 'ops')).not.toContain('/insights/weekly');
     expect(entries(ctx(['system_admin'], 'cs'), 'cs')).not.toContain('/insights/weekly');

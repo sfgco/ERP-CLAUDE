@@ -14,7 +14,8 @@ import templates from './locales/ar/weeklySummary.json';
 /** The sentence templates of the fixed rules (Q30), in the `ar` locale. */
 export const WEEKLY_SUMMARY_AR = templates;
 
-export type WeeklyFigureUnit = 'count' | 'halalas' | 'kg' | 'hours' | 'days' | 'bp' | 'percent';
+/** `rating` is an average of the 1–5 service ratings (IT's «متوسط تقييم الخدمة»): compared in percent, shown bare. */
+export type WeeklyFigureUnit = 'count' | 'halalas' | 'kg' | 'hours' | 'days' | 'bp' | 'percent' | 'rating';
 
 /** One period card of the department's dashboard, read for the week and the week before (§3.2). */
 export interface WeeklyFigure {

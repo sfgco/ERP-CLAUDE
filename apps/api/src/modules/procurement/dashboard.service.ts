@@ -5,6 +5,7 @@ import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { badRequest, forbidden } from '../../core/http/errors';
 import { kpiStatus, periodDays, riyadhPeriod } from '../../core/kpi/service';
 import { compareKpi, freshness, previousWindow } from '../../core/kpi/compare';
+import type { SummaryFigureInput } from '../../core/insights/weeklySummary';
 import { sentPurchaseInvoiceTotals } from '../finance/share';
 import { prcReach } from './access';
 import { caseFilter, lateOrderKeys, syncCases } from './cases.service';
@@ -210,6 +211,25 @@ export async function currentTarget(kpiCode: string, period: string): Promise<Nu
  * the direction PRC_KPIS declares (Q20).
  */
 const NOW_KPIS: readonly PrcKpiCode[] = ['prc.late_requests'];
+
+/**
+ * «مؤشرات الأداء» for one week — what «الملخص الأسبوعي» compares with the week before [INSIGHTS_PLAN §3.6; DECISIONS §45
+ * Q30]: the five KPIs that happened in the days, with PRC_KPIS' names, units and directions (Q20), each opening the list
+ * its card opens. «عدد الطلبات المتأخرة» counts now («لقطة حالية»), so it is not compared and not said. Procurement has no
+ * period cards on its dashboard (I4), so its KPI page is the source.
+ */
+export async function weeklyFigures(days: KpiDayRange): Promise<SummaryFigureInput[]> {
+  await syncCases();
+  const actuals = await kpiActualsBetween(days);
+  return PRC_KPIS.filter((k) => !NOW_KPIS.includes(k.code)).map((k) => ({
+    key: k.code,
+    labelAr: k.nameAr,
+    unit: k.unit,
+    value: actuals[k.code].actual,
+    direction: k.direction,
+    link: actuals[k.code].drill ?? null,
+  }));
+}
 
 export async function kpiCards(req: AuthedRequest, period = riyadhPeriod()) {
   await assertKpiReader(req);

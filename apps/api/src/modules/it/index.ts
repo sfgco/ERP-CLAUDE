@@ -16,6 +16,8 @@ import { ItOutage } from './infra.model';
 import { ItSecurityItem } from './security.model';
 import { secReach } from './security.service';
 import { registerItReports } from './reports';
+import { registerSummarySource } from '../../core/insights/weeklySummary';
+import { weeklyFigures } from './dashboard.service';
 
 let registered = false;
 /**
@@ -69,6 +71,8 @@ export function registerItModule(): void {
   // empty until the IT manager sets them) and the ten reports on the core export builder.
   registerKpiDefinitions(IT_KPIS.map((k) => ({ code: k.code, nameAr: k.nameAr, unit: k.unit, direction: k.direction, module: 'it' })));
   registerItReports();
+  // I9 part 2 [INSIGHTS_PLAN §3.6; DECISIONS §45 Q30]: «الملخص الأسبوعي» reads the dashboard's seven period cards (I4).
+  registerSummarySource({ department: 'it', figures: (week, now) => weeklyFigures(week, now) });
 }
 
 /** it2 [DECISIONS §32 Q13]: a device line received through Procurement tells the IT manager it waits for registration. */

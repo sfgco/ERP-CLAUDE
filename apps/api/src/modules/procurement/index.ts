@@ -6,6 +6,8 @@ import { prcReach } from './access';
 import { PrcCase } from './model';
 import { registerJob } from '../../core/jobs/registry';
 import { registerKpiDefinitions } from '../../core/kpi/registry';
+import { registerSummarySource } from '../../core/insights/weeklySummary';
+import { weeklyFigures } from './dashboard.service';
 import { PRC_KPIS } from '@eayni/shared';
 import { registerPrcReports } from './reports';
 import { reachOrder, runSupplyAlerts } from './orders.service';
@@ -56,4 +58,7 @@ export function registerProcurementModule(): void {
   // P5 [PRC §8, §10.6; Q21, Q22]: the six KPIs in the core registry and the seven short reports.
   registerKpiDefinitions(PRC_KPIS.map((k) => ({ code: k.code, nameAr: k.nameAr, unit: k.unit, direction: k.direction, module: 'procurement' })));
   registerPrcReports();
+  // I9 part 2 [INSIGHTS_PLAN §3.6; DECISIONS §45 Q30]: «الملخص الأسبوعي» reads the five KPIs of «مؤشرات الأداء» that
+  // happened in the week; the dashboard counts now and has no period card (I4).
+  registerSummarySource({ department: 'procurement', figures: (week) => weeklyFigures(week) });
 }
