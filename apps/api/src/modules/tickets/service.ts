@@ -24,7 +24,7 @@ import { withTransaction } from '../../db';
 import { Department } from '../../core/org/model';
 import { teamUserIdsOf } from '../hr/service';
 import type { UserDoc } from '../../core/auth/model';
-import { departmentManagerUserIds } from '../../core/tasks/jobs';
+import { departmentManagerUserIds, departmentPeopleUserIds } from '../../core/tasks/jobs';
 import { assertAssignable, lookupAssignee } from '../../core/tasks/service';
 import { Employee } from '../hr/model';
 import { Ticket, TicketAction, type TicketDoc } from './model';
@@ -205,10 +205,14 @@ export async function createTicket(req: AuthedRequest, input: CreateTicketInput)
     payload: { number: ticket.number, departmentCode: target.code },
     actorUserId: actor.userId,
   });
-  // Stage 2 [EP §9.4]: the receiving department's managers are told.
-  const managers = await departmentManagerUserIds(target.departmentId);
+  // Stage 2 [EP §9.4]: the receiving department is told — its managers and its members, who see its queue (MKT-r ج,
+  // DECISIONS §25); where the department's staff queue is off its members cannot open the ticket, so only its managers.
+  const people = await departmentPeopleUserIds(target.departmentId, {
+    staff: await staffQueueEnabled(target.code),
+    exceptUserId: String(user._id),
+  });
   await notify({
-    userIds: managers,
+    userIds: people,
     type: 'ticket.created',
     bodyAr: `${ticket.number} — ${ticket.subject} (${ticket.requester?.fullNameAr ?? ''})`,
     link: `/tickets/${ticket._id}`,

@@ -19,6 +19,10 @@ interface Props {
   allowVideo?: boolean;
   /** Field photos [OPS §2.4, §7]: images only, and the phone opens its rear camera directly. */
   camera?: boolean;
+  /** Images only, from the gallery or the camera (MKT-r ب: the photos of «حضور مؤتمر أو فعالية»). */
+  imagesOnly?: boolean;
+  /** Several files in one pick; each is uploaded and reported on its own. */
+  multiple?: boolean;
 }
 
 /** Browser → storage directly through a presigned URL, then confirm (CLAUDE.md "Files"). */
@@ -52,24 +56,30 @@ export async function uploadFile(
   return { attachmentId: pre.attachmentId, fileName: file.name };
 }
 
-export function FileUploader({ onUploaded, label, className, camera, ...opts }: Props) {
+const IMAGE_MIME_TYPES = ALLOWED_MIME_TYPES.filter((m) => m.startsWith('image/'));
+
+export function FileUploader({ onUploaded, label, className, camera, imagesOnly, multiple, ...opts }: Props) {
   const { t } = useTranslation();
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [name, setName] = useState<string>();
-  const pick = async (file: File | undefined) => {
-    if (!file) return;
+  const pick = async (files: File[]) => {
+    if (!files.length) return;
     setBusy(true);
     setError(undefined);
     try {
-      const r = await uploadFile(file, opts);
-      setName(r.fileName);
-      onUploaded(r);
+      for (const file of files) {
+        if (imagesOnly && !file.type.startsWith('image/')) throw new Error(t('files.imagesOnly'));
+        const r = await uploadFile(file, opts);
+        setName(r.fileName);
+        onUploaded(r);
+      }
     } catch (e) {
       setError(errorMessage(e));
     } finally {
       setBusy(false);
+      if (multiple && ref.current) ref.current.value = '';
     }
   };
   return (
@@ -78,9 +88,10 @@ export function FileUploader({ onUploaded, label, className, camera, ...opts }: 
         ref={ref}
         type="file"
         className="hidden"
-        accept={camera ? ALLOWED_MIME_TYPES.filter((m) => m.startsWith('image/')).join(',') : [...ALLOWED_MIME_TYPES, ...(opts.allowVideo ? VIDEO_MIME_TYPES : [])].join(',')}
+        accept={camera || imagesOnly ? IMAGE_MIME_TYPES.join(',') : [...ALLOWED_MIME_TYPES, ...(opts.allowVideo ? VIDEO_MIME_TYPES : [])].join(',')}
         {...(camera ? { capture: 'environment' as const } : {})}
-        onChange={(e) => pick(e.target.files?.[0])}
+        multiple={multiple}
+        onChange={(e) => pick(Array.from(e.target.files ?? []))}
       />
       <button
         type="button"

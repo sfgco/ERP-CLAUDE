@@ -1,6 +1,6 @@
 import type { FilterQuery } from 'mongoose';
 import ExcelJS from 'exceljs';
-import type { CreateEmployeeReportInput } from '@eayni/shared';
+import { EVENT_REPORT_TYPE, withFixedReportTypes, type CreateEmployeeReportInput } from '@eayni/shared';
 import { badRequest, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type Authz, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
@@ -8,6 +8,7 @@ import { nextNumber } from '../../core/numbering/service';
 import { notify } from '../../core/notifications/service';
 import { getSetting } from '../../core/settings/service';
 import { claimAttachments } from '../../core/files/service';
+import { Attachment } from '../../core/files/model';
 import { htmlDocument } from '../../core/templates/render';
 import { riyadhDate, riyadhDayEndOf, riyadhDayStartOf } from '../../core/dates/businessDays';
 import { assertAssignable } from '../../core/tasks/service';
@@ -18,18 +19,40 @@ import { Employee } from './model';
 import { EmployeeReport, ReportRequest, type EmployeeReportDoc } from './reports.model';
 import { teamUserIdsOf } from './service';
 
+/** The setting's types, plus the fixed «حضور مؤتمر أو فعالية» where the stored list predates it (MKT-r ب). */
 export async function reportTypes() {
-  return getSetting('hr.reportTypes');
+  return withFixedReportTypes(await getSetting('hr.reportTypes'));
+}
+
+/**
+ * The photos of «حضور مؤتمر أو فعالية» (MKT-r ب): images only — the file service's image types — uploaded by the
+ * author and not yet owned (the claim below checks the owner); no count or size limit beyond the file service's own.
+ */
+async function assertEventPhotos(photoIds: readonly string[]) {
+  const ids = [...new Set(photoIds.map(String))];
+  if (!ids.length) return;
+  const images = await Attachment.countDocuments({
+    _id: { $in: ids },
+    deletedAt: null,
+    mimeType: /^image\//,
+  });
+  if (images !== ids.length)
+    throw badRequest('الصور يجب أن تكون ملفات صور', [{ path: 'photoIds', message: 'اختر صوراً فقط' }]);
 }
 
 /** Submit a report to the direct manager [EP §14.2]. */
 export async function submitReport(
   req: AuthedRequest,
-  input: CreateEmployeeReportInput,
+  input: Omit<CreateEmployeeReportInput, 'photoIds'> & { photoIds?: string[] },
 ): Promise<EmployeeReportDoc> {
   const user = req.auth.user;
   const types = await reportTypes();
   if (!types.some((t) => t.code === input.type)) throw badRequest('نوع التقرير غير معروف');
+  const isEvent = input.type === EVENT_REPORT_TYPE;
+  const photoIds = isEvent ? (input.photoIds ?? []) : [];
+  if (photoIds.some((p) => input.attachmentIds.map(String).includes(String(p))))
+    throw badRequest('الصورة مرفقة مرتين', [{ path: 'photoIds', message: 'الصورة في المرفقات أيضاً' }]);
+  await assertEventPhotos(photoIds);
   const employee = await Employee.findOne({ userId: user._id, deletedAt: null })
     .select('departmentId directManagerId fullNameAr')
     .lean();
@@ -63,14 +86,26 @@ export async function submitReport(
           periodTo: input.periodTo,
           body: input.body,
           attachmentIds: input.attachmentIds,
+          ...(isEvent && input.event
+            ? {
+                event: { name: input.event.name, date: input.event.date, place: input.event.place },
+                photoIds,
+              }
+            : {}),
           requestId: request?._id,
           requestedByUserId: request?.managerUserId,
         },
       ],
       { session },
     );
-    if (input.attachmentIds.length)
-      await claimAttachments(input.attachmentIds, 'employee_report', String(doc._id), user._id, session);
+    if (input.attachmentIds.length || photoIds.length)
+      await claimAttachments(
+        [...input.attachmentIds, ...photoIds],
+        'employee_report',
+        String(doc._id),
+        user._id,
+        session,
+      );
     if (request) {
       const linked = await ReportRequest.findOneAndUpdate(
         { _id: request._id, fulfilledReportId: null },
@@ -85,7 +120,11 @@ export async function submitReport(
         action: 'create',
         resource: 'hr.reports',
         resourceId: String(doc._id),
-        after: { number: doc.number, type: doc.type },
+        after: {
+          number: doc.number,
+          type: doc.type,
+          ...(photoIds.length ? { photos: photoIds.length } : {}),
+        },
       },
       session,
     );
@@ -211,6 +250,14 @@ async function headerOf(report: EmployeeReportDoc) {
   };
 }
 
+/** «حضور مؤتمر أو فعالية» in the printable report: the event's three fields and the number of photos (MKT-r ب). */
+function eventHtml(report: EmployeeReportDoc): string {
+  if (!report.event) return '';
+  const row = (k: string, v: string) =>
+    `<tr><td style="padding:4px 8px;color:#64748b">${k}</td><td style="padding:4px 8px">${esc(v)}</td></tr>`;
+  return `<table style="border-collapse:collapse;width:100%;margin-bottom:16px">${row('اسم الفعالية', report.event.name ?? '')}${row('تاريخ الفعالية', report.event.date ? riyadhDate(report.event.date) : '—')}${row('مكان الفعالية', report.event.place ?? '')}${row('عدد الصور', String(report.photoIds?.length ?? 0))}</table>`;
+}
+
 const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -235,7 +282,7 @@ export async function renderReportHtml(report: EmployeeReportDoc): Promise<strin
 <tr><td style="padding:4px 8px;color:#64748b">المدير المستلم</td><td style="padding:4px 8px">${esc(h.managerName)}</td><td style="padding:4px 8px;color:#64748b">تاريخ التقرير</td><td style="padding:4px 8px">${riyadhDate(report.submittedAt)}</td></tr>
 <tr><td style="padding:4px 8px;color:#64748b">الفترة</td><td style="padding:4px 8px">${esc(period)}</td><td style="padding:4px 8px;color:#64748b">الحالة</td><td style="padding:4px 8px">${report.state === 'reviewed' ? 'تمت المراجعة' : 'مرسل'}</td></tr>
 </table>
-<h3 style="margin:0 0 8px">${esc(report.title)}</h3>
+${eventHtml(report)}<h3 style="margin:0 0 8px">${esc(report.title)}</h3>
 <div style="white-space:pre-wrap;line-height:1.9">${esc(report.body)}</div>
 ${notes ? `<h3 style="margin:24px 0 8px">ملاحظات المدير</h3><ul>${notes}</ul>` : ''}`;
   return htmlDocument(body, report.number);
@@ -261,6 +308,14 @@ export async function renderReportXlsx(report: EmployeeReportDoc): Promise<Buffe
     ['إلى', report.periodTo ? riyadhDate(report.periodTo) : ''],
     ['المدير المستلم', h.managerName],
     ['الحالة', report.state === 'reviewed' ? 'تمت المراجعة' : 'مرسل'],
+    ...((report.event
+      ? [
+          ['اسم الفعالية', report.event.name ?? ''],
+          ['تاريخ الفعالية', report.event.date ? riyadhDate(report.event.date) : ''],
+          ['مكان الفعالية', report.event.place ?? ''],
+          ['عدد الصور', report.photoIds?.length ?? 0],
+        ]
+      : []) as [string, unknown][]),
     ['التفاصيل', report.body],
   ];
   for (const n of report.notes)

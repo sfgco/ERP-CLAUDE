@@ -10,6 +10,7 @@ import {
   OPS_REQUEST_STATE_AR,
   OPS_VEHICLE_STATUS_AR,
   REPORT_STATE_AR,
+  withFixedReportTypes,
 } from '@eayni/shared';
 import { getSetting } from '../../core/settings/service';
 
@@ -39,7 +40,7 @@ const FROM_SETTINGS: Record<string, () => Promise<Record<string, Labels>>> = {
     const r = await getSetting('hr.recruitment');
     return { source: listed(r.postingChannels), rejectionReason: listed(r.rejectionReasons) };
   },
-  employee_reports: async () => ({ type: listed((await getSetting('hr.reportTypes')) as { code: string; labelAr: string }[]) }),
+  employee_reports: async () => ({ type: listed(withFixedReportTypes((await getSetting('hr.reportTypes')) as { code: string; labelAr: string }[])) }),
 };
 
 /** The labels for one report's columns, by field key. */
