@@ -7,7 +7,10 @@ import { fileURLToPath } from 'node:url';
 
 const repo = fileURLToPath(new URL('../../../../', import.meta.url));
 
-/** AWS credentials and profiles never reach the script under test: even a bug in the fakes cannot touch an account. */
+/**
+ * AWS credentials and profiles never reach the script under test, and the AWS config and credential files point at
+ * nothing, so even a bug in the fakes cannot reach an account (the fake `aws` first on PATH is the main guard).
+ */
 const AWS_CREDENTIALS = [
   'AWS_PROFILE',
   'AWS_DEFAULT_PROFILE',
@@ -49,6 +52,11 @@ function deployCalls(work: string): { calls: string[][]; credentials: string } {
   chmodSync(join(bin, 'aws'), 0o755);
   const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
   for (const key of AWS_CREDENTIALS) delete env[key];
+  Object.assign(env, {
+    AWS_SHARED_CREDENTIALS_FILE: '/dev/null',
+    AWS_CONFIG_FILE: '/dev/null',
+    AWS_EC2_METADATA_DISABLED: 'true',
+  });
   execFileSync(join(repo, 'scripts/deploy-web.sh'), ['staging', 'DIST123'], {
     cwd: work,
     env,
