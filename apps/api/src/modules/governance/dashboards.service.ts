@@ -2,7 +2,7 @@ import { CS_KPIS, targetPeriodAr, type GovComplianceQuery, type TargetStatus, ty
 import { compareKpi, freshness, previousWindow } from '../../core/kpi/compare';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
-import { riyadhDate } from '../../core/dates/businessDays';
+import { riyadhDate, riyadhDayRange } from '../../core/dates/businessDays';
 import { targetPeriodBounds } from '../../core/targets/service';
 import { Department } from '../../core/org/model';
 import { User } from '../../core/auth/model';
@@ -241,9 +241,11 @@ async function lateActionCount(today: string): Promise<number> {
 }
 
 /**
- * «لوحة التزام الإدارات والموظفين» [GOV §1.3; plan §9.2]: per department — late Governance tasks, late corrective actions,
- * open notes, unread notices, late platform tasks and tickets, and HR's attendance facts for the period. The per-employee
- * view of a department is `/governance/employees` (hub.service).
+ * «لوحة التزام الإدارات والموظفين» [GOV §1.3; plan §9.2]: per department — its headcount, the platform's and Governance's
+ * tasks not done (open, and of them late) and done in the period, late corrective actions, open notes, unread notices,
+ * late tickets and the count of warnings delivered. No attendance: Governance does not read it (GOV-r (b), the reviewer's
+ * note of 2026-12-20). The per-employee view of a department is `/governance/employees` (hub.service); «لوحة تحكم الفريق»
+ * of a Governance member reads both (GOV-r (a)).
  */
 export async function complianceDashboard(req: AuthedRequest, q: GovComplianceQuery) {
   requireReader(req, 'لوحة الالتزام');
@@ -252,11 +254,15 @@ export async function complianceDashboard(req: AuthedRequest, q: GovComplianceQu
   const from = q.from ?? `${today.slice(0, 8)}01`;
   const to = q.to ?? today;
   if (from > to) throw refuse([{ path: 'to', message: 'إلى تاريخ لا يسبق من تاريخ' }]);
-  const [depts, core, tickets, attendance, govLate, actionsLate, notesOpen, users] = await Promise.all([
+  const [depts, heads, core, done, tickets, warnings, govOpen, govDone, govLate, actionsLate, notesOpen, users] = await Promise.all([
     Department.find({ deletedAt: null }).select('code nameAr').sort({ nameAr: 1 }).lean(),
+    ports.headcountByDepartment(),
     ports.coreTaskFacts(now),
+    ports.coreTasksDone(from, to),
     ports.ticketFacts(now),
-    ports.attendanceByDepartment(from, to),
+    ports.warningsByDepartment(),
+    GovTask.aggregate<{ _id: unknown; n: number }>([{ $match: { stage: { $ne: 'completed' } } }, { $group: { _id: '$departmentId', n: { $sum: 1 } } }]),
+    GovTask.aggregate<{ _id: unknown; n: number }>([{ $match: { stage: 'completed', completedAt: riyadhDayRange(from, to) } }, { $group: { _id: '$departmentId', n: { $sum: 1 } } }]),
     GovTask.aggregate<{ _id: unknown; n: number }>([{ $match: { stage: { $ne: 'completed' }, dueDate: { $lt: today } } }, { $group: { _id: '$departmentId', n: { $sum: 1 } } }]),
     GovNote.aggregate<{ _id: unknown; n: number }>([{ $unwind: '$actions' }, { $match: { 'actions.state': { $ne: 'closed' }, 'actions.deadline': { $lt: today } } }, { $group: { _id: '$departmentId', n: { $sum: 1 } } }]),
     GovNote.aggregate<{ _id: unknown; n: number }>([{ $match: { state: 'open' } }, { $group: { _id: '$departmentId', n: { $sum: 1 } } }]),
@@ -266,27 +272,29 @@ export async function complianceDashboard(req: AuthedRequest, q: GovComplianceQu
   const unreadByDept = new Map<string, number>();
   for (const u of users) unreadByDept.set(String(u.departmentId), (unreadByDept.get(String(u.departmentId)) ?? 0) + (unread.get(String(u._id)) ?? 0));
   const m = (rows: { _id: unknown; n: number }[]) => new Map(rows.map((r) => [String(r._id), r.n]));
-  const [gl, al, no] = [m(govLate), m(actionsLate), m(notesOpen)];
+  const [go, gd, gl, al, no] = [m(govOpen), m(govDone), m(govLate), m(actionsLate), m(notesOpen)];
   await recordAudit(actorFrom(req), { action: 'view', resource: 'governance.compliance', meta: { from, to } });
   return {
     from,
     to,
     items: depts.map((d) => {
       const id = String(d._id);
-      const a = attendance.get(id) ?? { late: 0, absent: 0, missing: 0 };
       return {
         _id: id,
         code: d.code,
         nameAr: d.nameAr,
+        headcount: heads.get(id) ?? 0,
+        tasksOpen: core.open.get(id) ?? 0,
+        tasksLate: core.late.get(id) ?? 0,
+        tasksDone: done.byDepartment.get(id) ?? 0,
+        govTasksOpen: go.get(id) ?? 0,
         govTasksLate: gl.get(id) ?? 0,
+        govTasksDone: gd.get(id) ?? 0,
         actionsLate: al.get(id) ?? 0,
         notesOpen: no.get(id) ?? 0,
         unreadNotices: unreadByDept.get(id) ?? 0,
-        tasksLate: core.late.get(id) ?? 0,
         ticketsLate: tickets.late.get(id) ?? 0,
-        lateDays: a.late,
-        absentDays: a.absent,
-        missingPunchDays: a.missing,
+        warnings: warnings.get(id) ?? 0,
       };
     }),
   };

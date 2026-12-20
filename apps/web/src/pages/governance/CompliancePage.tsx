@@ -6,22 +6,31 @@ import { Card, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Table,
 import { ReaderOnly } from './_ui';
 import { EmployeesTable } from './HubPages';
 
-/** «لوحة تحكم شاملة لمتابعة التزام الإدارات والموظفين» [GOV §1.3; plan §9.2]: per department, then its employees. */
-interface Row {
+/**
+ * «لوحة تحكم شاملة لمتابعة التزام الإدارات والموظفين» [GOV §1.3; plan §9.2]: per department, then its employees — tasks
+ * done and not done, late work, notes, notices and the count of warnings; no attendance (GOV-r (b), DECISIONS §34).
+ */
+export interface ComplianceRow {
   _id: string;
   code: string;
   nameAr: string;
+  headcount: number;
+  tasksOpen: number;
+  tasksLate: number;
+  tasksDone: number;
+  govTasksOpen: number;
   govTasksLate: number;
+  govTasksDone: number;
   actionsLate: number;
   notesOpen: number;
   unreadNotices: number;
-  tasksLate: number;
   ticketsLate: number;
-  lateDays: number;
-  absentDays: number;
-  missingPunchDays: number;
+  warnings: number;
 }
-const COLS: (keyof Row)[] = ['govTasksLate', 'actionsLate', 'notesOpen', 'unreadNotices', 'tasksLate', 'ticketsLate', 'lateDays', 'absentDays', 'missingPunchDays'];
+type Row = ComplianceRow;
+const COLS: (keyof Row)[] = ['headcount', 'tasksDone', 'tasksOpen', 'tasksLate', 'govTasksDone', 'govTasksOpen', 'govTasksLate', 'actionsLate', 'notesOpen', 'unreadNotices', 'ticketsLate', 'warnings'];
+/** What a reader should notice: late work, open notes and unread notices. */
+export const alarming = (k: string) => /Late$/.test(k) || k === 'notesOpen' || k === 'unreadNotices';
 const nf = new Intl.NumberFormat('ar-SA');
 
 export function GovCompliancePage() {
@@ -70,7 +79,7 @@ export function GovCompliancePage() {
                     </button>
                   </Td>
                   {COLS.map((c) => (
-                    <Td key={c} className={Number(d[c]) ? 'font-semibold text-red-700' : ''}>
+                    <Td key={c} className={alarming(c) && Number(d[c]) ? 'font-semibold text-red-700' : ''}>
                       {nf.format(Number(d[c]))}
                     </Td>
                   ))}

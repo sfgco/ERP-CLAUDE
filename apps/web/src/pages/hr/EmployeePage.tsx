@@ -68,7 +68,8 @@ export function EmployeePage() {
     { key: 'custody', label: t('hr.tabs.custody') },
     { key: 'reports', label: t('hr.tabs.reports') },
     // H2 [HR §3.4, §3.5.1, §9.3]
-    ...(can('hr.attendance', 'view') ? [{ key: 'attendance' as Tab, label: t('hr.tabs.attendance') }] : []),
+    // GOV-r (b) [DECISIONS §34]: someone else's days for whoever reads beyond his own (Governance reads its own only).
+    ...(can('hr.attendance', 'view') && ((user?.permissions.find((p) => p.resource === 'hr.attendance')?.scope ?? 'own') !== 'own' || e.userId === user?.id) ? [{ key: 'attendance' as Tab, label: t('hr.tabs.attendance') }] : []),
     ...(can('hr.leave', 'view') ? [{ key: 'leave' as Tab, label: t('hr.tabs.leave') }] : []),
     // H3a [HR §3.6, §3.7, §3.8, §9.3]: payroll for HR / Finance only; performance and training; administrative actions.
     ...(can('hr.payslips', 'view') && user?.permissions.find((p) => p.resource === 'hr.payslips')?.scope === 'all' ? [{ key: 'payroll' as Tab, label: t('hr.tabs.payroll') }] : []),

@@ -4,6 +4,8 @@ import { TASK_STATUSES, type KpiFreshness } from '@eayni/shared';
 import { get } from '@/lib/api';
 import { Card, PageHeader, QueryError, Spinner } from '@/shared/ui';
 import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
+import { useGovMeta } from '../governance/_data';
+import { GovTeamOverview } from '../governance/TeamBoard';
 import { Bars, Kpi } from './_ui';
 
 interface Data extends KpiFreshness {
@@ -17,8 +19,17 @@ interface Data extends KpiFreshness {
   meetingsThisWeek: number;
 }
 
-/** Direct-manager dashboard [EP §16]: every card opens the filtered list behind it. */
+/**
+ * Direct-manager dashboard [EP §16]: every card opens the filtered list behind it. A member of Governance and Oversight
+ * sees the whole organisation here instead (GOV-r (a), DECISIONS §34).
+ */
 export function ManagerDashboardPage() {
+  const gov = useGovMeta();
+  if (gov.isPending) return <Spinner />;
+  return gov.data?.member ? <GovTeamOverview /> : <TeamDashboard />;
+}
+
+function TeamDashboard() {
   const { t } = useTranslation();
   const q = useQuery({
     queryKey: ['dashboard', 'manager'],

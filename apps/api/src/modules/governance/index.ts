@@ -1,6 +1,7 @@
 export { GOV_ROLES, GOV_EXECUTIVE_GRANTS } from './roles';
 export { governanceRouter } from './routes';
 import { registerRecordAccess, registerRecordLock, registerSensitiveOwnerType } from '../../core/access/registry';
+import { registerScopeCaps } from '../../core/rbac/service';
 import { registerJob } from '../../core/jobs/registry';
 import { registerNumberLookup } from '../../core/records/numberSearch';
 import { GovNote, GovNotice, GovTask } from './model';
@@ -30,6 +31,9 @@ export function registerGovernanceModule(): void {
   registered = true;
   // BD-r (a) [DECISIONS §35]: «لوحة مهام القسم» of Governance lists and assigns every active employee of the organisation.
   registerOrganizationWideAssigners(['gov_staff', 'gov_manager']);
+  // GOV-r (b) [DECISIONS §34]: Governance and Oversight reads no one's attendance, lateness or absence but its own — not as a
+  // department manager, not as a direct manager; its own punches and days stay («الملف الشخصي» › «الحضور والانصراف»).
+  registerScopeCaps(['gov_staff', 'gov_manager'], { 'hr.attendance': 'own', 'hr.attendance.reports': null });
   registerWorkSource('gov_tasks', (req) => govTaskWorkItems(req));
   registerRecordAccess('gov_task', (req, id) => canReadTaskFiles(req, id));
   registerRecordLock('gov_task', async () => true);

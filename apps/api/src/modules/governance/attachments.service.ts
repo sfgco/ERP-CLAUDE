@@ -588,3 +588,26 @@ export async function approvedAttachmentsEntry(req: AuthedRequest): Promise<bool
   const base = visibleFilter(r);
   return !!base && !!(await GovApprovedAttachment.exists({ ...base, deletedAt: null }));
 }
+
+/**
+ * The categories of the «الحوكمة» menu [GOV-r ج, the reviewer's note of 2026-12-20; DECISIONS §34]: one entry per category
+ * of «المرفقات الإدارية المعتمدة». The place's keepers (Governance, Business Development, the executive) find all five, since
+ * they upload into them; every other employee finds the categories that hold at least one file shared with their
+ * department or with every department (a section with no data is hidden — DECISIONS §40 Q29). An account with no
+ * department finds none.
+ */
+export async function approvedAttachmentsLibrary(req: AuthedRequest): Promise<ApprovedAttachmentCategory[]> {
+  const r = placeReach(req);
+  if (r.readsAll) return [...APPROVED_ATTACHMENT_CATEGORIES];
+  const base = visibleFilter(r);
+  if (!base) return [];
+  const held = new Set(
+    (
+      await GovApprovedAttachment.aggregate<{ _id: ApprovedAttachmentCategory }>([
+        { $match: { ...base, deletedAt: null } },
+        { $group: { _id: '$category' } },
+      ])
+    ).map((c) => c._id),
+  );
+  return APPROVED_ATTACHMENT_CATEGORIES.filter((c) => held.has(c));
+}
