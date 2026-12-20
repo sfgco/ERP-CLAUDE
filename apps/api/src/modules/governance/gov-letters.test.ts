@@ -75,7 +75,7 @@ const binary = (token: string, path: string) =>
       res.on('end', () => cb(null, Buffer.concat(chunks)));
     });
 /** The images inside a Word file: the zip's entry names are stored as plain text. */
-const mediaIn = (docx: Buffer) => new Set(docx.toString('latin1').match(/word\/media\/[\w.-]+/g) ?? []).size;
+const mediaIn = (docx: Buffer) => new Set(docx.toString('latin1').match(/word\/media\/[A-Za-z0-9_-]+\.(?:png|jpe?g)/g) ?? []).size;
 
 async function uploadImage(fx: GovFx, base64: string, name: string) {
   const key = `test/gov-letters/${Date.now()}-${Math.random()}.png`;
