@@ -282,6 +282,11 @@ export const NOTIFICATION_TYPES = [
   'target.changed', // g4 [GOV §1.4; answer a] a target changed by someone else (Governance; Business Development later)
   'gov.target.low', // g4 [GOV §1.6; Q19] a target below its minimum (Governance and the department's manager)
   'gov.late_work', // g5 [GOV §1.6; Q20] platform tasks and projects newly past their date (Governance, once each)
+  // GOV-r د «الخطابات الصادرة» [DECISIONS §34 GOV-r]: each hand-off of an outgoing letter.
+  'gov.letter.submitted', // a letter waits for Governance's review (Governance, its author aside)
+  'gov.letter.forwarded', // Governance forwarded a letter for approval (the executive)
+  'gov.letter.returned', // a letter was returned for changes with a reason (its author)
+  'gov.letter.approved', // the executive approved a letter: its number is final (its author)
   'bd.notice', // Business Development b3 [BD §1.7 «الإشعارات»; DECISIONS §35 Q19] a notice from BD; its readAt is the read state
   'bd.project.created', // b3 [BD §4] a development project names you responsible or concerns your department
   'bd.project.obstacle', // b3 [BD §4 «المعوقات»] an obstacle stopped a project (BD, its manager)
@@ -567,6 +572,10 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'target.changed': 'تعديل على مستهدف',
   'gov.target.low': 'أداء دون المستهدف',
   'gov.late_work': 'مهام ومشاريع متأخرة',
+  'gov.letter.submitted': 'خطاب صادر بانتظار مراجعة الحوكمة',
+  'gov.letter.forwarded': 'خطاب صادر بانتظار اعتمادك',
+  'gov.letter.returned': 'أُعيد خطاب صادر للتعديل',
+  'gov.letter.approved': 'اعتُمد الخطاب الصادر',
   'bd.notice': 'إشعار من تطوير الأعمال',
   'bd.project.created': 'مشروع تطويري جديد',
   'bd.project.obstacle': 'تعثر مشروع تطويري',

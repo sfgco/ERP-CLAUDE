@@ -17,6 +17,7 @@ import { noStore } from '../../core/http/cache';
 import * as hub from './hub.service';
 import * as log from './log.service';
 import { staleForGovernance } from '../../core/insights/stale';
+import { lettersRouter } from './letters.routes';
 
 /**
  * Governance and Oversight API [GOV; docs/GOV_PLAN.md], mounted at `/api/v1/governance`. Who may call a route is
@@ -45,6 +46,8 @@ const manager = (step: string) => gate((req) => requireManager(req, step));
 const r = governanceRouter;
 
 r.get('/meta', ...authed, json((req) => meta.govMeta(req)));
+// GOV-r د «الخطابات الصادرة» [DECISIONS §34 GOV-r]: its own router (`letters.routes.ts`).
+r.use('/letters', lettersRouter);
 r.get('/people', ...authed, member('اختيار الموظف المسؤول'), json((req) => meta.departmentPeople(req, String(req.query.departmentId ?? ''))));
 
 // ---- Tasks [GOV §1.8, §1.9, §3] ----------------------------------------------------------------------------------
