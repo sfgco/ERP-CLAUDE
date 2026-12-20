@@ -185,4 +185,27 @@ export const DEFAULT_CALENDAR_SHARED_RULES: CalendarSharedRule[] = [
     fromDepartmentCodes: [],
     departmentCodes: ['sales', 'ops'],
   },
+  // CAL-ops [OPS §3; DECISIONS §44 Q45 (a), Q46 (b)]: the fourth rule — Operations' shared calendar.
+  {
+    key: 'ops_visits_sources',
+    labelAr: 'التشغيل + القسم المحيل: زيارات التشغيل لطلبات المبيعات والتنمية المستدامة وكل ما تحيله خدمة العملاء',
+    source: 'ops_visits',
+    departmentCodes: ['ops', 'sales', 'sustainability', 'cs'],
+  },
+  {
+    key: 'sales_request_operations',
+    labelAr: 'المبيعات + التشغيل: موعد مرتبط بطلب مبيعات في مساره مرحلة التشغيل',
+    linkType: 'sales_request',
+    conditions: ['operations_stage'],
+    fromDepartmentCodes: [],
+    departmentCodes: ['sales', 'ops'],
+  },
+  {
+    key: 'sustainability_initiative_operations',
+    labelAr: 'التنمية المستدامة + التشغيل: موعد مرتبط بمبادرة يتولى التشغيل زيارتها',
+    linkType: 'sustainability_initiative',
+    conditions: [],
+    fromDepartmentCodes: [],
+    departmentCodes: ['sustainability', 'ops'],
+  },
 ];

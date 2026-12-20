@@ -39,6 +39,8 @@ import { publish } from '../../core/outbox/service';
 import { getSetting } from '../../core/settings/service';
 import { CalendarEvent } from '../../core/calendar/model';
 import type { CalendarItem } from '../../core/calendar/sources';
+import { canAccessRecord } from '../../core/access/registry';
+import { Department } from '../../core/org/model';
 import type { WorkItem } from '../../core/tasks/service';
 import { withTransaction } from '../../db';
 import { assertScheduleEntryOfRequest, contractScheduleForRequest, markScheduleDoneByVisit } from '../sales/contracts.service';
@@ -804,6 +806,73 @@ export async function visitCalendarItems(req: AuthedRequest, from: Date, to: Dat
     location: [v.site?.region, v.site?.city, v.site?.address].filter(Boolean).join(' — '),
     link: { type: 'ops_visit', id: String(v._id), label: v.number },
   }));
+}
+
+/** The record a visit's source opens (the platform's record types; `apps/web/src/lib/links.ts` routes each one). */
+const SOURCE_RECORD_TYPE: Record<string, string> = {
+  sales_request: 'sales_request',
+  sus_initiative: 'sustainability_initiative',
+  sus_destruction: 'sustainability_destruction',
+  cs_transfer: 'cs_transfer',
+};
+/**
+ * CAL-ops — «التقويم المشترك» for Operations [OPS §3; EP §13; DECISIONS §44 Q45 (a), Q46 (b); §40 Q23]: the source of
+ * the rule `ops_visits_sources`, asked only for the departments that rule names. Copies nothing: the visits are read
+ * here, moved or cancelled in Operations only.
+ * - An Operations member reads the visits his calendar already gives him (the desk every visit, field staff theirs and
+ *   their teams'), each opening the visit.
+ * - A member of Sales, Sustainability or Customer Service reads the visits of his department's requests — every
+ *   transfer Customer Service sent, of an individual or an organization (Q46 (b)) — only those whose request he may
+ *   read (its module's record access), read-only, each opening the request.
+ * - A done visit's line carries the weight recorded on it, read from the weights store (current rows only).
+ */
+export async function visitSharedItems(req: AuthedRequest, from: Date, to: Date): Promise<CalendarItem[]> {
+  const code = (await Department.findOne({ _id: req.auth.user.departmentId, deletedAt: null }).select('code').lean())?.code;
+  if (!code) return [];
+  let rows;
+  if (code === 'ops') {
+    const r = await opsReach(req, 'ops.visits');
+    const me = new Types.ObjectId(String(req.auth.user._id));
+    const teams = (await teamIdsOf(String(me))).map((t) => new Types.ObjectId(t));
+    const f: Record<string, unknown> = { deletedAt: null, scheduledStart: { $lt: to }, scheduledEnd: { $gt: from } };
+    if (!r.reader) f.$or = [{ assigneeUserIds: me }, { followerUserIds: me }, ...(teams.length ? [{ teamId: { $in: teams } }] : [])];
+    rows = await OpsVisit.find(f).sort({ scheduledStart: 1 }).limit(500).lean();
+  } else {
+    const found = await OpsVisit.find({ deletedAt: null, departmentCode: code, sourceType: { $in: Object.keys(SOURCE_RECORD_TYPE) }, scheduledStart: { $lt: to }, scheduledEnd: { $gt: from } })
+      .sort({ scheduledStart: 1 })
+      .limit(500)
+      .lean();
+    const allowed = new Map<string, boolean>();
+    rows = [];
+    for (const v of found) {
+      const key = `${v.sourceType}:${v.sourceId}`;
+      if (!allowed.has(key)) allowed.set(key, await canAccessRecord(req, SOURCE_RECORD_TYPE[v.sourceType], String(v.sourceId)));
+      if (allowed.get(key)) rows.push(v);
+    }
+  }
+  const done = rows.filter((v) => v.state === 'done').map((v) => v._id);
+  const kg = new Map<string, number>();
+  if (done.length)
+    for (const w of await WeightReceipt.find({ visitId: { $in: done }, supersededById: null }).select('visitId totalKg').lean())
+      kg.set(String(w.visitId), (kg.get(String(w.visitId)) ?? 0) + (w.totalKg ?? 0));
+  return rows.map((v) => {
+    const weight = kg.get(String(v._id));
+    const own = code === 'ops';
+    return {
+      _id: `shared-visit-${v._id}`,
+      title: `${OPS_VISIT_TYPE_AR[v.type as OpsVisitType]}: ${v.beneficiaryName ?? ''} — ${v.number}${weight ? ` — ${weight.toLocaleString('ar-SA-u-nu-latn')} كجم` : ''}`,
+      type: 'visit',
+      status: v.state,
+      startAt: v.scheduledStart,
+      endAt: v.scheduledEnd,
+      allDay: false,
+      readOnly: true,
+      location: [v.site?.region, v.site?.city, v.site?.address].filter(Boolean).join(' — '),
+      link: own
+        ? { type: 'ops_visit', id: String(v._id), label: v.number }
+        : { type: SOURCE_RECORD_TYPE[v.sourceType], id: String(v.sourceId), label: v.sourceNumber ?? v.number },
+    };
+  });
 }
 
 /** «مهامي» [EP §10]: the caller's open visits (assigned, or of their teams). */

@@ -5,10 +5,11 @@ import { canReadJob, jobLabel, materialSaleWorkItems, runJobLateAlerts } from '.
 import { canReadContainerFiles, runReturnDueAlerts } from './containers.service';
 import { registerOpsReports } from './reports';
 import { registerCalendarSource } from '../../core/calendar/sources';
+import { registerSharedCalendarSource } from '../../core/calendar/sharedRules';
 import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
 import { OpsJob } from './model';
 import { registerTaskSourceResolver, registerWorkSource } from '../../core/tasks/service';
-import { canReadVisit, migrateLegacyVisits, runVisitLateAlerts, runVisitReminders, visitCalendarItems, visitLabel, visitWorkItems } from './visits.service';
+import { canReadVisit, migrateLegacyVisits, runVisitLateAlerts, runVisitReminders, visitCalendarItems, visitLabel, visitSharedItems, visitWorkItems } from './visits.service';
 import { OPS_KPIS } from '@eayni/shared';
 import { registerKpiDefinitions, registerKpiReader } from '../../core/kpi/registry';
 import { canReadReportFiles, opsKpiMonth } from './monthlyReport';
@@ -38,6 +39,8 @@ export function registerOpsModule(): void {
   registerNumberLookup('ops_visit', 'ops', singleHit(visitLabel));
   registerTaskSourceResolver('ops_visit', visitLabel);
   registerCalendarSource('ops_visits', (req, from, to) => visitCalendarItems(req, from, to));
+  // CAL-ops (DECISIONS §44 Q45 (a), Q46 (b)): the visits of «التقويم المشترك», for the departments its rule names.
+  registerSharedCalendarSource('ops_visits', (req, from, to) => visitSharedItems(req, from, to));
   registerWorkSource('ops_visits', (req) => visitWorkItems(req));
   // OR11 (DECISIONS §44 Q41 (a)): a material sale reaches its responsible employee's «مهامي».
   registerWorkSource('ops_material_sales', (req) => materialSaleWorkItems(req));
