@@ -1,6 +1,6 @@
 import { MKT_BUILTIN_METRICS, MKT_KPI_CODE } from '@eayni/shared';
 import { registerMarketingStaleSources } from './stale';
-import { registerRecordAccess } from '../../core/access/registry';
+import { registerRecordAccess, registerRecordLock } from '../../core/access/registry';
 import { registerJob } from '../../core/jobs/registry';
 import { registerKpiDefinitions } from '../../core/kpi/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
@@ -14,6 +14,7 @@ import { registerMarketingReports } from './reports';
 import { runCampaignReportJob } from './service';
 import { canReadRequest, requestLabel } from './requests.service';
 import { canReadAsset } from './growth.service';
+import { CAMPAIGN_FILE_OWNER } from './campaignFiles.service';
 import { runMetricsSync, runPublishJob } from './social.service';
 import { SANDBOX_ADAPTER, registerSocialAdapter } from './adapters';
 import { isProd } from '../../config';
@@ -59,6 +60,11 @@ export function registerMarketingModule(): void {
   // Files of an expense or a ticket open for whoever may open the request (Marketing reach, Finance, Procurement).
   // Library files: approved material for every reader of the library; a pending upload for its uploader and the manager.
   registerRecordAccess('marketing_asset', (req, id) => canReadAsset(req, id));
+  // MKT-r (a) [DECISIONS §25 MKT-r]: a campaign's leads file opens only through its own download, which checks the reader
+  // (Marketing within its reach, Sales) and logs every download; the generic file and documents doors refuse it (the
+  // uploader of a file aside — the files core's own rule), and no version is ever deleted.
+  registerRecordAccess(CAMPAIGN_FILE_OWNER, async () => false);
+  registerRecordLock(CAMPAIGN_FILE_OWNER, async () => true);
   registerRecordAccess('marketing_expense', (req, id) => canReadRequest(req, 'expense', id));
   registerRecordAccess('marketing_ticket', (req, id) => canReadRequest(req, 'ticket', id));
   registerRecordResolver('marketing_expense', (id) => requestLabel('expense', id));

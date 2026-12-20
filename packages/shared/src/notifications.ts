@@ -152,6 +152,8 @@ export const NOTIFICATION_TYPES = [
   'marketing.procurement.awaiting_finance', // MKT §10.2.3
   'marketing.procurement.updated', // MKT §10.2.4–6
   'marketing.procurement.delivered', // MKT §10.2.7
+  // MKT-r (a) [MKT §14; DECISIONS §25 MKT-r]: a campaign's leads file uploaded or updated by Marketing, told to Sales.
+  'marketing.campaign_file.shared',
   'sustainability.initiative.to_operations', // SUS §6.2.2
   'sustainability.initiative.scheduled', // SUS §6.2.3
   'sustainability.initiative.state_changed', // SUS §13
@@ -446,6 +448,7 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'marketing.procurement.awaiting_finance': 'عروض أسعار تذكرة تسويقية بانتظار اعتماد المالية',
   'marketing.procurement.updated': 'تحديث على تذكرة مشتريات تسويقية',
   'marketing.procurement.delivered': 'تم تسليم طلب المشتريات لقسم التسويق',
+  'marketing.campaign_file.shared': 'ملف عملاء محتملين من حملة تسويقية',
   'sustainability.initiative.to_operations': 'مبادرة جديدة من التنمية المستدامة بانتظار التشغيل',
   'sustainability.initiative.scheduled': 'حدّد التشغيل موعد زيارة المبادرة',
   'sustainability.initiative.state_changed': 'تحديث على حالة مبادرة',
