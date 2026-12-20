@@ -66,6 +66,11 @@ The owner walked M1, then M2, M3 and M4 on 2026-11-30 (hind, lama, the executive
 30. **The publish job** — it runs every five minutes with the app. An automatic item whose time has come becomes «منشور» with its link and «نُشر آلياً عبر الحساب المربوط»; a reminder item sends one notification «حان موعد نشر مادة مجدولة». To see a failure: approve a piece whose title contains «#فشل», schedule it automatic a few minutes ahead — «محاولة 1 فشلت وستُعاد», and after the third attempt «تعذّر النشر الآلي» with one notification. [MKT-06]
 31. **Figures from the linked account** — on the linked account: «جلب النتائج الآن» → project tab «التقارير والتحليل»: the Instagram rows show «مستورد» with «ربط آلي: … — the time», beside any typed figure, never added to it. «إلغاء الربط» deletes the link. [MKT §12.2 ملاحظة]
 
+## Walk — MKT-r (a): campaign files for Sales (about 5 minutes)
+
+32. **Upload** — lama → «العملاء المحتملون للمبيعات» → panel «ملفات الحملات للمبيعات» → «رفع ملف حملة»: a campaign of her project and an `.xlsx` file → the row carries the campaign's name and «الإصدار 1». A `.pdf` is refused; a second upload for the same campaign is refused («ارفع نسخة جديدة منه»). «رفع نسخة جديدة» → «الإصدار 2», «النسخ» lists both. [MKT §14; DECISIONS §25 MKT-r (a)]
+33. **Sales reads it** — reem → the notice «ملف عملاء محتملين جديد من حملة تسويقية» opens «العملاء المحتملون» on the file; «تنزيل» downloads `<اسم الحملة>.xlsx`. As the Sales manager: «سجل الملف» lists each upload and download with who and when. As the executive or HR: no panel.
+
 ## Not built yet
 - **Adapters for the real platforms** (Instagram, X, TikTok, Snapchat) and for the app stores or an attribution tool: each needs the cooperative's developer account and an approved app. The framework, the encrypted connection store and the jobs are ready for them.
 - **Targeted notifications by segment (MKT-02) and the in-app referral program (MKT-05):** seams only; they need the customer app.
