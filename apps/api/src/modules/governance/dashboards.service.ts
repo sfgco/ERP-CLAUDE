@@ -1,4 +1,4 @@
-import { CS_KPIS, targetPeriodAr, type GovComplianceQuery, type GovDashboardQuery, type KpiComparison, type KpiComparisonWindow, type KpiDayRange } from '@eayni/shared';
+import { CS_KPIS, targetPeriodAr, type GovComplianceQuery, type TargetStatus, type GovDashboardQuery, type KpiComparison, type KpiComparisonWindow, type KpiDayRange } from '@eayni/shared';
 import { compareKpi, freshness, previousWindow } from '../../core/kpi/compare';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
@@ -37,6 +37,71 @@ export function dashboardPeriod(period: string | undefined, now = new Date()) {
   const p = period ?? riyadhDate(now).slice(0, 7);
   const { from, to } = targetPeriodBounds(p);
   return { period: p, periodAr: targetPeriodAr(p), from: riyadhDate(from), to: riyadhDate(new Date(to.getTime() - 1)) };
+}
+
+/**
+ * «نسبة تحقيق كل إدارة» [BD-r هـ, the reviewer's note of 2026-12-20; DECISIONS §35 «BD-r part 2»]: every active department
+ * of the org structure with its targets of the period in the one store — the count by status, the average achievement of
+ * the targets that have an actual (basis points, 10000 = 100%) and what money targets miss to their minimum. A department
+ * with no target in the period is listed with `noTargets` («لا توجد مستهدفات»), never hidden. A target whose department is
+ * not an active one of the org chart is still counted, under its own name, after them. Used by Governance's «لوحة متابعة
+ * الأداء», Business Development's «لوحة الأداء» and its «التحليل والتقارير».
+ */
+export interface DepartmentAchievement {
+  departmentId: string;
+  departmentCode: string;
+  departmentNameAr: string;
+  targets: number;
+  below: number;
+  achieved: number;
+  exceeded: number;
+  noActual: number;
+  achievementBp: number | null;
+  moneyGap: number;
+  noTargets: boolean;
+}
+export interface AchievementRow {
+  departmentId: string | null;
+  departmentCode?: string;
+  departmentNameAr: string;
+  status: string;
+  achievementBp: number | null;
+  gap: number | null;
+  unit: string;
+}
+export async function activeDepartments(onlyId?: string) {
+  const rows = await Department.find({ deletedAt: null, active: { $ne: false }, ...(onlyId ? { _id: onlyId } : {}) }).select('code nameAr').lean();
+  return rows.map((d) => ({ _id: String(d._id), code: d.code ?? '', nameAr: d.nameAr }));
+}
+export function achievementByDepartment(rows: AchievementRow[], departments: { _id: string; code: string; nameAr: string }[]): DepartmentAchievement[] {
+  const blank = (id: string, code: string, nameAr: string) => ({ departmentId: id, departmentCode: code, departmentNameAr: nameAr, targets: 0, below: 0, achieved: 0, exceeded: 0, noActual: 0, sumBp: 0, nBp: 0, moneyGap: 0 });
+  const by = new Map(departments.map((d) => [d._id, blank(d._id, d.code, d.nameAr)]));
+  const byCode = new Map(departments.map((d) => [d.code, d._id]));
+  const extra = new Map<string, ReturnType<typeof blank>>();
+  for (const t of rows) {
+    const id = t.departmentId ?? (t.departmentCode ? byCode.get(t.departmentCode) : undefined);
+    let r = id ? by.get(id) : undefined;
+    if (!r) {
+      const k = t.departmentId ?? t.departmentCode ?? t.departmentNameAr;
+      r = extra.get(k) ?? extra.set(k, blank(k, t.departmentCode ?? '', t.departmentNameAr)).get(k)!;
+    }
+    r.targets += 1;
+    const st = t.status as TargetStatus;
+    if (st === 'below') r.below += 1;
+    else if (st === 'achieved') r.achieved += 1;
+    else if (st === 'exceeded') r.exceeded += 1;
+    else r.noActual += 1;
+    if (t.achievementBp !== null && t.achievementBp !== undefined) {
+      r.sumBp += t.achievementBp;
+      r.nBp += 1;
+    }
+    if (t.unit === 'halalas' && t.gap) r.moneyGap += t.gap;
+  }
+  const done = (list: ReturnType<typeof blank>[]) =>
+    list
+      .map(({ sumBp, nBp, ...r }) => ({ ...r, achievementBp: nBp ? Math.round(sumBp / nBp) : null, noTargets: r.targets === 0 }))
+      .sort((a, b) => a.departmentNameAr.localeCompare(b.departmentNameAr, 'ar'));
+  return [...done([...by.values()]), ...done([...extra.values()])];
 }
 
 /**
@@ -111,9 +176,9 @@ export async function performanceDashboard(req: AuthedRequest, q: GovDashboardQu
     GovTask.countDocuments({ stage: 'completed' }),
     lateActionCount(today),
     GovNote.countDocuments({ state: 'open' }),
-    listGovTargets(req, { period: p.period, page: 1, limit: 1, mine: false } as never),
+    listGovTargets(req, { period: p.period, page: 1, limit: 1000, mine: false } as never),
   ]);
-  const depts = await Department.find({ deletedAt: null }).select('code nameAr').sort({ nameAr: 1 }).lean();
+  const [depts, active] = await Promise.all([Department.find({ deletedAt: null }).select('code nameAr').sort({ nameAr: 1 }).lean(), activeDepartments()]);
   // The previous period (DECISIONS §45 Q1): the same days of the period before, through the same ports.
   const { window, mark } = await previousPeriodOf(p, now);
   await recordAudit(actorFrom(req), { action: 'view', resource: 'governance.dashboard', meta: { period: p.period } });
@@ -163,6 +228,8 @@ export async function performanceDashboard(req: AuthedRequest, q: GovDashboardQu
       card('actionsLate', actionsLate, 'count', '/governance/log?type=action&late=true', actionsLate ? 'red' : undefined),
     ]),
     targets: (['below', 'achieved', 'exceeded', 'no_data', 'no_source'] as const).map((s) => card(`target_${s}`, (targets.counts as Record<string, number>)[s] ?? 0, 'count', `/governance/targets?period=${tp}&status=${s}`, s === 'below' && (targets.counts as Record<string, number>)[s] ? 'red' : undefined)),
+    // BD-r هـ: every department with its achievement in the period; «لا توجد مستهدفات» rather than hidden.
+    departments: achievementByDepartment(targets.items, active),
     headcountByDepartment: depts.map((d) => ({ code: d.code, nameAr: d.nameAr, headcount: heads.get(String(d._id)) ?? 0 })).filter((d) => d.headcount > 0),
   };
 }

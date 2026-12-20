@@ -54,6 +54,7 @@ export * from './schemas/itProjects';
 export * from './schemas/itSecurity';
 export * from './schemas/legal';
 export * from './schemas/governance';
+export * from './schemas/approvedAttachments';
 export * from './schemas/govLetters';
 export * from './schemas/targets';
 export * from './schemas/bd';

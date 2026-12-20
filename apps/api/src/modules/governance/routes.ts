@@ -17,6 +17,8 @@ import { noStore } from '../../core/http/cache';
 import * as hub from './hub.service';
 import * as log from './log.service';
 import { staleForGovernance } from '../../core/insights/stale';
+import { mountApprovedAttachments } from './attachments.routes';
+import { GOV_ATTACHMENTS_DESK } from './attachments.service';
 import { lettersRouter } from './letters.routes';
 
 /**
@@ -123,6 +125,10 @@ r.post(
     else res.json(out.body);
   }),
 );
+
+// ---- «المرفقات الإدارية المعتمدة» [BD-r د; DECISIONS §35 «BD-r part 2»] — one place with Business Development; every
+// employee reads what names their department, Governance's members upload and change it, its manager archives.
+mountApprovedAttachments(r, GOV_ATTACHMENTS_DESK);
 
 // ---- «السجل» [GOV §1.11; plan §14] ------------------------------------------------------------------------------------
 r.get('/log', ...authed, reader('السجل'), validate(govLogQuerySchema, 'query'), json((req) => log.govLog(req, req.query as never)));

@@ -104,6 +104,8 @@ export interface NavMetas {
     executive: boolean;
     reader: boolean;
     targetsReader: boolean;
+    /** «المرفقات الإدارية المعتمدة» belongs in the user's Governance menu (BD-r د). */
+    attachments?: boolean;
     /** «الخطابات الصادرة» (DECISIONS §34 GOV-r): Governance, the executive and every department manager. */
     letters?: boolean;
   };
@@ -1049,6 +1051,14 @@ export const GROUPS: NavGroup[] = [
         show: (c) => !!c.meta.governance?.member,
       },
       { to: '/governance/log', label: 'nav.govLog', icon: History, show: (c) => !!c.meta.governance?.reader },
+      // BD-r د [DECISIONS §35 «BD-r part 2»]: Governance and the executive, and every employee once something is shared with
+      // their department; Business Development's members find it in their own group.
+      {
+        to: '/governance/attachments',
+        label: 'nav.govAttachments',
+        icon: Library,
+        show: (c) => !!c.meta.governance?.attachments,
+      },
       // GOV-r د «الخطابات الصادرة» [DECISIONS §34 GOV-r]: Governance, the executive and every department manager.
       { to: '/governance/letters', label: 'nav.govLetters', icon: FileText, show: (c) => !!c.meta.governance?.letters },
       {
@@ -1087,6 +1097,8 @@ export const GROUPS: NavGroup[] = [
       },
       { to: '/bd/growth', label: 'nav.bdGrowth', icon: Crosshair, show: (c) => !!c.meta.bd?.reader },
       { to: '/bd/archive', label: 'nav.bdArchive', icon: FilePlus2, show: (c) => !!c.meta.bd?.reader },
+      // BD-r د: Governance's one place of approved attachments, through BD's desk.
+      { to: '/bd/attachments', label: 'nav.bdAttachments', icon: Library, show: (c) => !!c.meta.bd?.reader },
       { to: '/legal/requests', label: 'nav.bdLegal', icon: ShieldAlert, show: (c) => !!c.meta.bd?.member },
       { to: '/bd/tasks', label: 'nav.bdTasks', icon: ListChecks, show: (c) => !!c.meta.bd?.reader },
       { to: '/bd/notices', label: 'nav.bdNotices', icon: Megaphone, show: (c) => !!c.meta.bd?.reader },

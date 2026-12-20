@@ -115,7 +115,9 @@ describe('BD b2 — «لوحة الأداء» and «التحليل والتقا�
     await api(fx.t.raghad).post('/bd/targets', target(fx));
     await api(fx.t.raghad).post('/bd/targets', target(fx, { departmentId: String(fx.dept.ops._id) }));
     const a = (await api(fx.t.nawaf).get(`/bd/analysis?period=${month}`)).body;
-    expect(a.departments.map((d: { departmentNameAr: string }) => d.departmentNameAr).sort()).toEqual(['التشغيل', 'المبيعات']);
+    // BD-r هـ: every active department is listed; those without a target in the period say so instead of being left out.
+    expect(a.departments.filter((d: { noTargets: boolean }) => !d.noTargets).map((d: { departmentNameAr: string }) => d.departmentNameAr).sort()).toEqual(['التشغيل', 'المبيعات']);
+    expect(a.departments.filter((d: { noTargets: boolean }) => d.noTargets).map((d: { departmentNameAr: string }) => d.departmentNameAr).sort()).toEqual(['الحوكمة والرقابة', 'المالية', 'تطوير الأعمال'].sort());
     expect(a.trend).toHaveLength(6);
     expect(a.trend[5].period).toBe(month);
     const one = (await api(fx.t.nawaf).get(`/bd/analysis?period=${month}&departmentId=${fx.dept.sales._id}`)).body;

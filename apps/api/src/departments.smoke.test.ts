@@ -87,7 +87,7 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
     // g1 [GOV §1.8, §3; DECISIONS §34]: the tasks and the Governance manager's settings.
     // g2: the notices register and «إشعاراتي من الحوكمة».
     // GOV-r د [DECISIONS §34 GOV-r]: «الخطابات الصادرة» and their settings.
-    endpoints: ['/governance/meta', '/governance/tasks', '/governance/settings', '/governance/notices', '/governance/my-notices', '/governance/notes', '/governance/targets', '/governance/dashboard', '/governance/compliance', '/governance/departments', '/governance/employees', '/governance/reports', '/governance/log', '/governance/letters', '/governance/letters/meta', '/governance/letters/settings'],
+    endpoints: ['/governance/meta', '/governance/tasks', '/governance/settings', '/governance/notices', '/governance/my-notices', '/governance/notes', '/governance/targets', '/governance/dashboard', '/governance/compliance', '/governance/departments', '/governance/employees', '/governance/reports', '/governance/log', '/governance/attachments', '/governance/attachments/log', '/governance/letters', '/governance/letters/meta', '/governance/letters/settings'],
     permissions: ['governance.tasks', 'governance.reports'],
   },
   {
@@ -95,7 +95,7 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
     roles: ['employee', 'department_manager'],
     // b1 [BD §1, §1.7, §2; DECISIONS §35]: the menu and the door to the other departments.
     // b2: targets, the dashboard, the analysis.
-    endpoints: ['/bd/meta', '/bd/departments', '/bd/employees', '/bd/reports', '/bd/targets', '/bd/targets/meta', '/bd/dashboard', '/bd/analysis', '/bd/projects', '/bd/tasks', '/bd/notices', '/bd/my-notices', '/bd/plans', '/bd/improvements', '/bd/risks', '/bd/recommendations', '/bd/growth', '/bd/archive', '/bd/archive/files', '/bd/kpi', '/bd/alerts', '/bd/log', '/bd/savings', '/bd/settings'],
+    endpoints: ['/bd/meta', '/bd/departments', '/bd/employees', '/bd/reports', '/bd/targets', '/bd/targets/meta', '/bd/dashboard', '/bd/analysis', '/bd/projects', '/bd/tasks', '/bd/notices', '/bd/my-notices', '/bd/plans', '/bd/improvements', '/bd/risks', '/bd/recommendations', '/bd/growth', '/bd/archive', '/bd/archive/files', '/bd/kpi', '/bd/alerts', '/bd/log', '/bd/savings', '/bd/settings', '/bd/attachments', '/bd/attachments/log'],
     permissions: ['bd.records', 'bd.reports'],
   },
   {

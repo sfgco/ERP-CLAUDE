@@ -61,6 +61,8 @@ import * as settings from './settings';
 import { z } from 'zod';
 import type { ZodTypeAny } from 'zod';
 import { noStore } from '../../core/http/cache';
+import { mountApprovedAttachments } from '../governance/attachments.routes';
+import { BD_ATTACHMENTS_DESK } from './attachments';
 
 /**
  * Business Development API [BD; docs/BD_PLAN.md; DECISIONS §35], mounted at `/api/v1/bd`. Who may call a route is
@@ -172,6 +174,10 @@ mountRegister('growth', growth.GROWTH, bdGrowthInputSchema);
 r.get('/archive/files', ...authed, validate(bdArchiveFilesQuerySchema, 'query'), json((req) => growth.archiveFiles(req, req.query as never)));
 mountRegister('archive', growth.DOCUMENT, bdDocumentInputSchema);
 r.post('/archive/:id/versions', ...authed, member('إضافة نسخة إلى الأرشيف'), validate(bdDocumentVersionSchema), json((req) => growth.addVersion(req, req.params.id, req.body), 201));
+
+// ---- «المرفقات الإدارية المعتمدة» [BD-r د; DECISIONS §35 «BD-r part 2»] — Governance's one store with BD as the desk;
+// BD's page is for BD and the executive (every other employee reads through Governance's door).
+mountApprovedAttachments(r, BD_ATTACHMENTS_DESK, reader('المرفقات الإدارية المعتمدة'));
 
 // ---- b6 [BD §1.6, §5, §6; Q27–Q36, Q38; port P9]: KPIs, smart alerts, Finance's saving confirmation, the log, settings ------
 r.get('/kpi', ...authed, noStore, reader('مؤشرات الأداء'), validate(bdKpiQuerySchema, 'query'), json((req) => kpi.bdKpis(req, req.query as never)));

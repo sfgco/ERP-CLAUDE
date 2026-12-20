@@ -16,6 +16,7 @@ import { User } from '../../core/auth/model';
 import { Department } from '../../core/org/model';
 import { OID, govReach, requireManager, requireReader } from './access';
 import { refuse } from './errors';
+import { approvedAttachmentsEntry } from './attachments.service';
 
 /** What the screens need to know about the caller and the lists [GOV §2; plan §12]. */
 export async function govMeta(req: AuthedRequest) {
@@ -31,6 +32,9 @@ export async function govMeta(req: AuthedRequest) {
     reader: r.member || r.executive,
     // g4 [answer a]: a department manager reads and changes his own department's targets.
     targetsReader: r.member || r.executive || r.managedDepartmentIds.length > 0,
+    // BD-r د: «المرفقات الإدارية المعتمدة» in the menu — Governance, the executive, and every employee once something is shared
+    // with their department (Business Development's members find it in their own menu).
+    attachments: await approvedAttachmentsEntry(req),
     // GOV-r د «الخطابات الصادرة» [DECISIONS §34 GOV-r]: Governance, the executive and every department manager.
     letters: r.member || r.executive || r.managedDepartmentIds.length > 0,
     departmentNameAr: DEPARTMENT_NAMES_AR[GOV_DEPARTMENT_CODE as keyof typeof DEPARTMENT_NAMES_AR] ?? 'الحوكمة والرقابة',
