@@ -2533,3 +2533,33 @@ It was planned on `infra-insights-plan` in the temporary worktree `erp-1-infra-i
 - **No personal data.** Counts and amounts only — no person, entity, customer or record text; the API test runs the job on the seed over the four departments and fails on a personal key or a seeded person's name.
 - **The menu**: «الملخص الأسبوعي» in the groups of Marketing, Sustainability (beside its eight entries; the staff's menu is unchanged), Governance and Business Development, for their manager (`marketing_manager`, `sustainability_manager`, `gov_manager`, `bd_manager`) and the executive. The readers and the notification are part 1's rule (Q14 (a)): each department's managers and the executive; staff, another department's manager and the system admin read none.
 - **Not walked in a browser**: no database in the session; the API tests run in CI.
+
+## 46. الجوال (2026-12-21)
+
+### الجوال — التطبيق القابل للتثبيت (PWA)
+
+[CLAUDE.md golden rule 9; §39; §36.] On 2026-12-21 the owner asked that the web app be installable now, because it will become a phone app later: a web app manifest with the cooperative's name and color, icons made from the existing brand files, «إضافة للشاشة الرئيسية» on iPhone and Android, and a service worker that caches the application shell only. Built on the platform branch `infra-mobile-pwa`. The owner gave the request, not the details; each choice below is **«مؤقت حتى اعتماد المالك»**:
+
+- **The install name** (مؤقت حتى اعتماد المالك): the manifest's `name` is the cooperative's name «جمعية عيني لإعادة التدوير التعاونية», and the name under the icon on the phone is «عيني» (the manifest's `short_name` and iPhone's `apple-mobile-web-app-title`). The tab title stays «عيني ERP». The individuals' app the cooperative already has (§36) may also be called «عيني» on the same phone; if the owner wants the staff app told apart (for example «عيني ERP»), only these three values change.
+- **The description** (مؤقت حتى اعتماد المالك): «نظام عيني ERP لموظفي جمعية عيني لإعادة التدوير التعاونية». It holds no phone number, address, signature or stamp.
+- **The colors** (مؤقت حتى اعتماد المالك): the manifest's `theme_color` is the page's existing `theme-color` `#0f766e`, which the owner keeps (§39). `background_color`, the splash screen behind the icon while the app opens on Android, is white `#ffffff`, as behind the apple-touch-icon.
+- **The icons** (مؤقت حتى اعتماد المالك): made from `brand/eayni-mark.png` by scaling and padding only, never redrawn or recolored; the owner's files in `brand/` are unchanged (§39). New names, under `public/icons/`:
+  - `eayni-app-192.png` and `eayni-app-512.png` (purpose `any`): the mark at 80% of a white square, the same proportion as `apple-touch-icon.png` (144 of 180).
+  - `eayni-app-maskable-512.png` (purpose `maskable`, cut to a circle or a rounded square by Android): the mark at 336 of 512 on a full white square, so its farthest pixel (199.7 px from the center) stays inside the safe zone, a circle of radius 40% (204.8 px).
+  - The iPhone keeps the existing `apple-touch-icon.png` (180, white background). No iPhone start-up images: the iPhone shows a plain screen while the app opens.
+- **How it opens** (مؤقت حتى اعتماد المالك): `display: standalone` (no browser bar), `start_url` and `scope` `/` (the whole system), `lang: ar`, `dir: rtl`, no fixed orientation. On the iPhone `apple-mobile-web-app-capable` (with `mobile-web-app-capable`) and the status bar style `default`: the bar keeps its own background above the app. `black-translucent` would draw the app under the clock and would need the safe-area padding on every page.
+- **What the service worker keeps** (مؤقت حتى اعتماد المالك — offline work is still an open owner decision, CLAUDE.md «Offline support for field staff»): the application shell only, that is every file the build writes — `index.html`, the hashed JS and CSS, the manifest, the icons, the favicon and the logo files — and **never data**:
+  - Nothing under `/api/` is intercepted: API calls, file downloads and the portal go to the server as if there were no worker.
+  - Nothing fetched while the app runs is stored. Other methods than GET and other sites (the Google font) pass through untouched.
+- **How it answers** (مؤقت حتى اعتماد المالك):
+  - A page navigation goes to the network first. The cached `index.html` is used only when the network fails (no connection), so the app still opens without one; with no data kept, it opens on the login page. A server answer, even an error, is returned as is.
+  - The shell's own files are answered from the cache.
+- **A new deploy reaches the phone** (مؤقت حتى اعتماد المالك):
+  - The cache is named `eayni-shell-<version>`, the version a hash of every shell file and of the worker's own code, made at each build (`apps/web/src/pwa/serviceWorker.ts`, a small Vite plugin; no new dependency).
+  - The browser checks `/sw.js` on every visit without its HTTP cache (`updateViaCache: 'none'`). A changed build installs a new worker that takes over at once and deletes the previous `eayni-shell-*` caches. No «تحديث متوفر» prompt is shown: the next opening of the app is the new build.
+- **Where it runs**: the worker is registered by production builds only, never in development or in tests, and only where the browser supports it (a secure site).
+- **The web deploy** (`scripts/deploy-web.sh`, the follow-up §39 named):
+  - `sw.js` and `manifest.webmanifest` keep fixed names, so they are uploaded with `no-cache` like `index.html` and added to the CloudFront invalidation. The worker is uploaded last, after the build it names is live.
+  - The new icons keep the immutable upload: replace them under a new name (§39).
+  - `prune-web-assets.sh` removes keys under `assets/` only, so none of these files is ever pruned.
+- **Not done**: no install button or banner inside the app (Android's browser offers the install itself, the iPhone through «مشاركة» ثم «إضافة إلى الشاشة الرئيسية»); no push notifications (later, EP §15); no offline data or offline forms (the owner's open decision).

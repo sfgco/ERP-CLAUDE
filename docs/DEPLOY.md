@@ -144,6 +144,11 @@ CloudFront propagates the new header:
 (uploaded first, `--delete`), then `index.html` with `Cache-Control: no-cache` and a `/index.html` invalidation. Browsers
 therefore always fetch a fresh `index.html` and never ask for a chunk that the sync deleted.
 
+The installable app's service worker `sw.js` and manifest `manifest.webmanifest` keep fixed names, so they are left out
+of the immutable sync and uploaded with `Cache-Control: no-cache` too (the manifest before `index.html`, the worker
+last), and both are in the invalidation. An installed app checks `/sw.js` on every visit; a new build gives the worker a
+new cache name, and the previous caches are deleted (DECISIONS §46).
+
 ## Smoke check after a staging deploy (follow-up 2)
 
 ```bash
