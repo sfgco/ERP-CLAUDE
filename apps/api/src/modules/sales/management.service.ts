@@ -33,6 +33,8 @@ import {
   type KpiValue,
 } from '../../core/kpi/service';
 import { compareKpi, dayRangeBounds, freshness, previousWindow } from '../../core/kpi/compare';
+import { kpiDefinition } from '../../core/kpi/registry';
+import type { SummaryFigureInput } from '../../core/insights/weeklySummary';
 import { withTransaction } from '../../db';
 import {
   assertSalesTarget,
@@ -994,6 +996,126 @@ export function revenueDocumentsScope(
 // ------------------------------------------------------------------------------------------------
 // Dashboard [SAL §13] with read-only budget cards [SAL §8.3]
 // ------------------------------------------------------------------------------------------------
+const sumOf = (
+  rows: { totalHalalas?: number | null }[] | null,
+  k: 'totalHalalas' | 'remainingHalalas' | 'collectedHalalas',
+) => (rows ? rows.reduce((a, r) => a + ((r as Record<string, number | undefined>)[k] ?? 0), 0) : null);
+
+/**
+ * The dashboard's own period cards over a run of Riyadh days — the deals won and lost, and the invoices issued with their
+ * amount and what of it is collected — with the reader's reach and the same filters as the cards and the lists they open.
+ * One function for the dashboard, the window it is compared with [DECISIONS §45 Q1] and «الملخص الأسبوعي».
+ */
+async function dealAndInvoiceFigures(
+  req: AuthedRequest,
+  ctx: { oppEff: SalesEff; invEff: SalesEff; financeDataAvailable: boolean },
+  owner: { ownerUserId?: string },
+  d: KpiDayRange,
+  now: Date,
+) {
+  const opp = (extra: Record<string, unknown>) =>
+    ctx.oppEff
+      ? Opportunity.countDocuments(
+          opportunityListFilter(
+            req.auth.user,
+            authzOf('sales.opportunities', 'view', ctx.oppEff),
+            { ...owner, ...extra },
+            now,
+          ),
+        )
+      : Promise.resolve(null);
+  const [won, lost, issued] = await Promise.all([
+    opp({ stage: 'won', closedFrom: d.from, closedTo: d.to }),
+    opp({ stage: 'lost', closedFrom: d.from, closedTo: d.to }),
+    ctx.invEff && ctx.financeDataAvailable
+      ? invoiceFacts(req, ctx.invEff, { ...owner, issuedFrom: d.from, issuedTo: d.to })
+      : Promise.resolve(null),
+  ]);
+  return {
+    won,
+    lost,
+    issued,
+    invoicesAmount: sumOf(issued, 'totalHalalas'),
+    paidAmount: sumOf(issued, 'collectedHalalas'),
+  };
+}
+
+/** An id no user holds: a department reach then counts the department's records and no one's «own». */
+const NO_ONE = new Types.ObjectId('000000000000000000000000');
+
+/**
+ * The Sales department as its manager reads it, for «الملخص الأسبوعي» — a job with no caller [INSIGHTS_PLAN §3.6;
+ * DECISIONS §45 «I9 built — part 3a»]: the Sales manager's reach — `department` over the Sales department — on every
+ * resource the dashboard reads; no Finance role, so the invoice register holds issued documents only, as for the manager;
+ * and a user id no one holds, so nobody's own records are added to the department's.
+ */
+async function departmentReader(): Promise<{ req: AuthedRequest; eff: NonNullable<SalesEff> }> {
+  const dept = await salesDepartmentId();
+  const req = {
+    auth: {
+      user: { _id: NO_ONE, roles: [], departmentId: new Types.ObjectId(dept), displayNameAr: '' },
+      roleCodes: [],
+      ip: '',
+      userAgent: 'weekly-summary',
+      requestId: 'weekly-summary',
+    },
+  } as unknown as AuthedRequest;
+  return { req, eff: { scope: 'department', departmentIds: [dept] } };
+}
+
+/**
+ * The dashboard's period cards for one week — what «الملخص الأسبوعي» compares with the week before [INSIGHTS_PLAN §3.6;
+ * DECISIONS §45 Q30, «I9 built — part 3a»]: the five KPIs of the strip, then the deals won and lost, the new customers, the
+ * quotes sent, accepted and rejected, and the invoices issued and paid — read with `salesFigures` and
+ * `dealAndInvoiceFigures`, the functions the cards are read with, at the department's reach. The KPIs keep the directions
+ * of the KPI registry (Q20); the other cards declare none. A card shown twice on the page (the revenue, the collection
+ * days) is said once. Finance's figures are read through Finance's functions (golden rule 5).
+ */
+export async function weeklyFigures(days: KpiDayRange, now = new Date()): Promise<SummaryFigureInput[]> {
+  const { req, eff } = await departmentReader();
+  const financeDataAvailable = await anyInvoices();
+  const ctx = { invEff: eff, quoteEff: eff, custEff: eff, oppEff: eff, financeDataAvailable };
+  const [f, deals] = await Promise.all([
+    salesFigures(req, ctx, days, {}),
+    dealAndInvoiceFigures(req, ctx, {}, days, now),
+  ]);
+  const { from, to } = days;
+  const quotes = { sentFrom: from, sentTo: to, latest: true };
+  const issued = { issuedFrom: from, issuedTo: to };
+  const kpi = (code: SalesKpiCode, unit: SummaryFigureInput['unit'], value: number | null): SummaryFigureInput => ({
+    key: code,
+    labelAr: SALES_KPI_AR[code],
+    unit,
+    value,
+    direction: kpiDefinition(code)?.direction ?? null,
+    // The strip's own link: «مؤشرات الأداء» reads by month, so the week's figure opens the page.
+    link: '/sales/kpi',
+  });
+  const card = (key: string, labelAr: string, unit: SummaryFigureInput['unit'], value: number | null, link: string): SummaryFigureInput => ({
+    key,
+    labelAr,
+    unit,
+    value,
+    link,
+  });
+  return [
+    kpi('sales.revenue', 'halalas', f.revenue),
+    kpi('sales.tons_sold', 'kg', f.totalKg),
+    kpi('sales.quote_conversion', 'bp', f.conversionBp),
+    // Riyals per ton: the label says per ton.
+    kpi('sales.avg_price_per_ton', 'halalas', f.pricePerTon),
+    kpi('sales.avg_collection_days', 'days', f.avgCollectionDays),
+    card('won', 'الصفقات الناجحة', 'count', deals.won, listLink('/sales/pipeline', { stage: 'won', closedFrom: from, closedTo: to, view: 'table' })),
+    card('lost', 'الصفقات الخاسرة', 'count', deals.lost, listLink('/sales/pipeline', { stage: 'lost', closedFrom: from, closedTo: to, view: 'table' })),
+    card('customersNew', 'العملاء الجدد', 'count', f.newCustomers, listLink('/sales/customers', { createdFrom: from, createdTo: to })),
+    card('quotesSent', 'عروض الأسعار المرسلة', 'count', f.sent, listLink('/sales/quotes', quotes)),
+    card('quotesAccepted', 'العروض المقبولة', 'count', f.accepted, listLink('/sales/quotes', { ...quotes, state: 'accepted' })),
+    card('quotesRejected', 'العروض المرفوضة', 'count', f.rejected, listLink('/sales/quotes', { ...quotes, state: 'rejected' })),
+    card('invoicesAmount', 'إجمالي الفواتير', 'halalas', deals.invoicesAmount, listLink('/sales/invoices', issued)),
+    card('paidAmount', 'الفواتير المسددة', 'halalas', deals.paidAmount, listLink('/sales/invoices', { ...issued, collectionState: 'collected' })),
+  ];
+}
+
 export async function salesDashboard(req: AuthedRequest, q: SalesDashboardQuery, now = new Date()) {
   const eff = await permissionOn(req, 'sales.dashboard', 'view');
   if (!eff) throw forbidden();
@@ -1052,24 +1174,9 @@ export async function salesDashboard(req: AuthedRequest, q: SalesDashboardQuery,
     invEff && financeDataAvailable
       ? invoiceFacts(req, invEff, { ...owner, ...query })
       : Promise.resolve(null);
-  const sum = (
-    rows: { totalHalalas?: number | null }[] | null,
-    k: 'totalHalalas' | 'remainingHalalas' | 'collectedHalalas',
-  ) => (rows ? rows.reduce((a, r) => a + ((r as Record<string, number | undefined>)[k] ?? 0), 0) : null);
-  const dashboardFigures = async (d: KpiDayRange) => {
-    const [won, lost, issued] = await Promise.all([
-      opp({ stage: 'won', closedFrom: d.from, closedTo: d.to }),
-      opp({ stage: 'lost', closedFrom: d.from, closedTo: d.to }),
-      inv({ issuedFrom: d.from, issuedTo: d.to }),
-    ]);
-    return {
-      won,
-      lost,
-      issued,
-      invoicesAmount: sum(issued, 'totalHalalas'),
-      paidAmount: sum(issued, 'collectedHalalas'),
-    };
-  };
+  const sum = sumOf;
+  const dashboardFigures = (d: KpiDayRange) =>
+    dealAndInvoiceFigures(req, { oppEff, invEff, financeDataAvailable }, owner, d, now);
   const cmp = kpi.comparison;
   const [shownFigures, previousFigures] = await Promise.all([
     dashboardFigures(days),

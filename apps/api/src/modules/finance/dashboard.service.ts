@@ -4,6 +4,7 @@ import type { AuthedRequest } from '../../core/http/context';
 import { badRequest, forbidden } from '../../core/http/errors';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { compareKpi, freshness, previousWindow } from '../../core/kpi/compare';
+import type { SummaryFigureInput } from '../../core/insights/weeklySummary';
 import { effectivePermission } from '../../core/rbac/service';
 import { departmentNames, finReach, type FinReach } from './access';
 import { FinCase } from './cases.model';
@@ -82,8 +83,51 @@ const READER_FIGURE: Record<string, (p: ReaderPeriod) => number | null> = {
   revenue: (p) => p.invoiced?.amount ?? null,
   expenses: (p) => p.approved.approvedHalalas,
 };
-const READER_UNIT: Record<string, string> = { incoming: 'count', approved: 'count', paid: 'halalas', revenue: 'halalas', expenses: 'halalas' };
+const READER_UNIT: Record<string, 'count' | 'halalas'> = { incoming: 'count', approved: 'count', paid: 'halalas', revenue: 'halalas', expenses: 'halalas' };
 const READER_SNAPSHOTS = new Set(['review', 'incomplete', 'awaiting_payment', 'dues']);
+
+/**
+ * The executive's view of Finance's dashboard, for «الملخص الأسبوعي» — a job with no caller, whose summary the executive
+ * reads beside the Finance manager [INSIGHTS_PLAN §3.6; DECISIONS §45 «I9 built — part 3a»]: a reader without a Finance
+ * role, as `reads.ts` reads Finance for Governance. HR's sources (payroll runs, final settlements, advances) are left out
+ * of the counts and the amounts — those are Finance's alone (FIN §13), and no salary is read (§41.2).
+ */
+const EXECUTIVE_READER = {
+  auth: {
+    user: { _id: new Types.ObjectId('000000000000000000000000'), roles: [{ role: 'executive' }], departmentId: null, displayNameAr: '' },
+    roleCodes: ['executive'],
+    ip: '',
+    userAgent: 'weekly-summary',
+    requestId: 'weekly-summary',
+  },
+} as unknown as AuthedRequest;
+const EXECUTIVE_REACH: FinReach = { userId: '', finance: false, financeManager: false, executive: true, reader: true, managed: [], delegated: [], raise: [] };
+
+/**
+ * The dashboard's period cards for one week — what «الملخص الأسبوعي» compares with the week before [INSIGHTS_PLAN §3.6;
+ * DECISIONS §45 Q30]: the five reader cards that compare (I3), read with `readerPeriod` as the cards are, every department,
+ * with the cards' labels, units and lists. Finance declares no direction for them, so every change is grey (Q20).
+ */
+export async function weeklyFigures(days: { from: string; to: string }): Promise<SummaryFigureInput[]> {
+  await syncCases();
+  const { from, to } = days;
+  const p = await readerPeriod(EXECUTIVE_READER, EXECUTIVE_REACH, true, { from, to });
+  const AR = FIN_DASHBOARD_CARD_AR;
+  const card = (code: 'incoming' | 'approved' | 'paid' | 'revenue' | 'expenses', link: string): SummaryFigureInput => ({
+    key: code,
+    labelAr: AR[code],
+    unit: READER_UNIT[code],
+    value: READER_FIGURE[code](p),
+    link,
+  });
+  return [
+    card('incoming', listLink('/finance/inbox', { queue: 'all', from, to })),
+    card('approved', listLink('/finance/expenses', { from, to })),
+    card('paid', listLink('/finance/expenses', { from, to, paymentState: 'paid' })),
+    card('revenue', listLink('/finance/revenue', { from, to, side: 'invoiced' })),
+    card('expenses', listLink('/finance/expenses', { from, to })),
+  ];
+}
 
 async function invoiceReach(req: AuthedRequest) {
   const u = req.auth.user;

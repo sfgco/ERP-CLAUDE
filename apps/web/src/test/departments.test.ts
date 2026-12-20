@@ -22,23 +22,23 @@ const bootstrap = read('apps/api/src/bootstrap.ts');
 const DEPARTMENTS: { code: string; routes: string[]; nav: string[]; apiMounts: string[]; modules: string[] }[] = [
   {
     code: 'sales',
-    routes: ['/sales', '/sales/customers', '/sales/pipeline', '/sales/leads', '/sales/requests', '/sales/quotes', '/sales/pricelist', '/sales/discount-matrix', '/sales/contracts', '/sales/invoices', '/sales/kpi', '/sales/targets', '/incoming'],
-    nav: ['/sales', '/sales/customers', '/sales/pipeline', '/sales/leads', '/sales/requests', '/sales/quotes', '/sales/pricelist', '/sales/contracts', '/sales/invoices', '/sales/kpi'],
+    routes: ['/sales', '/sales/customers', '/sales/pipeline', '/sales/leads', '/sales/requests', '/sales/quotes', '/sales/pricelist', '/sales/discount-matrix', '/sales/contracts', '/sales/invoices', '/sales/kpi', '/sales/targets', '/incoming', '/insights/weekly'],
+    nav: ['/sales', '/sales/customers', '/sales/pipeline', '/sales/leads', '/sales/requests', '/sales/quotes', '/sales/pricelist', '/sales/contracts', '/sales/invoices', '/sales/kpi', '/insights/weekly'],
     apiMounts: ['/crm', '/sales/requests', '/sales/pricelist', '/sales/quotes', '/sales/contracts', '/sales/management', '/sales'],
     modules: ['registerSalesModule', 'registerCrmModule'],
   },
   {
     code: 'hr',
-    routes: ['/hr', '/hr/employees', '/hr/dashboard', '/hr/org-chart', '/hr/requests', '/hr/attendance', '/hr/shifts', '/hr/leave', '/hr/payroll', '/hr/performance', '/hr/discipline', '/hr/training', '/hr/recruitment', '/hr/offboarding', '/hr/export'],
-    nav: ['/hr', '/hr/employees', '/hr/dashboard', '/hr/requests', '/hr/attendance', '/hr/shifts', '/hr/leave', '/hr/payroll', '/hr/performance', '/hr/discipline', '/hr/training', '/hr/recruitment', '/hr/offboarding'],
+    routes: ['/hr', '/hr/employees', '/hr/dashboard', '/hr/org-chart', '/hr/requests', '/hr/attendance', '/hr/shifts', '/hr/leave', '/hr/payroll', '/hr/performance', '/hr/discipline', '/hr/training', '/hr/recruitment', '/hr/offboarding', '/hr/export', '/insights/weekly'],
+    nav: ['/hr', '/hr/employees', '/hr/dashboard', '/hr/requests', '/hr/attendance', '/hr/shifts', '/hr/leave', '/hr/payroll', '/hr/performance', '/hr/discipline', '/hr/training', '/hr/recruitment', '/hr/offboarding', '/insights/weekly'],
     apiMounts: ['/hr', '/hr/requests', '/hr/attendance', '/hr/shifts', '/hr/leave', '/hr/payroll', '/hr/performance', '/hr/discipline', '/hr/training', '/hr/recruitment', '/hr/offboarding', '/hr/dashboard'],
     modules: ['registerHrModule'],
   },
   {
     code: 'finance',
     // F1: the financial request, statements, delegates, the party master and the Finance settings; F2: the inbox and the review file; F3: payments, the expense register, dues and custody (DECISIONS §29).
-    routes: ['/finance/payroll', '/finance/settlements', '/sales/invoices', '/finance/invoices', '/finance/invoices/ready', '/finance/invoices/:id', '/finance/receipts', '/finance/receipts/new', '/finance/receipts/other/new', '/finance/revenue', '/finance/receipts/:id', '/finance/statement', '/finance/ageing', '/financial-requests', '/financial-requests/new', '/financial-requests/:id', '/financial-requests/:id/edit', '/financial-requests/statements', '/financial-requests/statements/:id', '/financial-requests/delegates', '/finance/parties', '/finance/parties/:id', '/finance/settings', '/finance/inbox', '/finance/review/:sourceType/:id', '/finance/expenses', '/finance/payables', '/finance/payments', '/finance/custodies', '/finance/custodies/:id', '/finance', '/finance/reports', '/finance/archive', '/finance/ledger-exports'],
-    nav: ['/finance/payroll', '/finance/settlements', '/finance/invoices', '/finance/invoices/ready', '/finance/receipts', '/finance/revenue', '/finance/statement', '/finance/ageing', '/financial-requests', '/financial-requests/statements', '/financial-requests/delegates', '/finance/parties', '/finance/settings', '/finance/inbox', '/finance/expenses', '/finance/payables', '/finance/payments', '/finance/custodies', '/finance', '/finance/reports', '/finance/archive', '/finance/ledger-exports'],
+    routes: ['/finance/payroll', '/finance/settlements', '/sales/invoices', '/finance/invoices', '/finance/invoices/ready', '/finance/invoices/:id', '/finance/receipts', '/finance/receipts/new', '/finance/receipts/other/new', '/finance/revenue', '/finance/receipts/:id', '/finance/statement', '/finance/ageing', '/financial-requests', '/financial-requests/new', '/financial-requests/:id', '/financial-requests/:id/edit', '/financial-requests/statements', '/financial-requests/statements/:id', '/financial-requests/delegates', '/finance/parties', '/finance/parties/:id', '/finance/settings', '/finance/inbox', '/finance/review/:sourceType/:id', '/finance/expenses', '/finance/payables', '/finance/payments', '/finance/custodies', '/finance/custodies/:id', '/finance', '/finance/reports', '/finance/archive', '/finance/ledger-exports', '/insights/weekly'],
+    nav: ['/finance/payroll', '/finance/settlements', '/finance/invoices', '/finance/invoices/ready', '/finance/receipts', '/finance/revenue', '/finance/statement', '/finance/ageing', '/financial-requests', '/financial-requests/statements', '/financial-requests/delegates', '/finance/parties', '/finance/settings', '/finance/inbox', '/finance/expenses', '/finance/payables', '/finance/payments', '/finance/custodies', '/finance', '/finance/reports', '/finance/archive', '/finance/ledger-exports', '/insights/weekly'],
     apiMounts: ['/finance/payroll', '/finance/settlements', '/finance/invoices', '/finance', '/parties'],
     modules: ['registerFinanceModule'],
   },

@@ -2401,3 +2401,31 @@ It was planned on `infra-insights-plan` in the temporary worktree `erp-1-infra-i
 - **The menu**: «الملخص الأسبوعي» in the Procurement and IT groups, for their manager (`procurement_manager`, `it_manager`) and the executive. The readers and the notification are part 1's rule (Q14 (a)).
 - **Left for part 3**: HR (its figures are read over an employee list), Marketing and Sustainability (whole-period figures compared once the period is complete — a week has none of its own), Governance and BD (their boards read across departments), Sales and Finance (their period figures read through the caller's reach), and Legal once it has a dashboard with period cards.
 - **Not walked in a browser**: no database in the session; the API tests run in CI.
+
+**I9 built — part 3a (2026-12-20) on `infra-weekly-summary-3`** — «الملخص الأسبوعي» for **Sales**, **Finance** and **HR**, the departments whose period figures were read through the caller's reach or over an employee list. The job, the store, the rules and the page are part 1's; the one change to the core is the readers' `managerRoles` below. Each «مؤقت حتى اعتماد المالك»:
+- **The reach of a job with no caller.** Each module reads its dashboard's period cards for the week through the cards' own functions, at the reach of the department's manager. The facts pack is the department's, and its manager is its first reader:
+  - **Sales** reads at the Sales manager's reach: `department` over the Sales department, built inside Sales (`departmentReader`). The reader holds no Finance role, so the invoice register holds issued documents only, as for the manager, and carries a user id no one holds, so nobody's own records are added. The executive's `all` was not taken: it would count other departments' deals, quotes and invoices as the Sales department's.
+  - **Finance** reads at the executive's view: a reader without a Finance role, as `finance/reads.ts` reads Finance for Governance. HR's sources (payroll runs, final settlements, advances) are left out of the counts and the amounts. The executive reads the summary too, those amounts are Finance's alone (FIN §13), and no salary total is read (§41.2). The Finance manager's summary can therefore be lower than his own dashboard by those sources. All departments; no department filter.
+  - **HR** reads over its dashboard's own employee list: every file on staff, since the HR dashboard is for whoever sees all employees. Only the id is read from the file: no name, salary, identity or bank field, and nothing of the payroll. Attendance days not computed yet are computed first, as the dashboard does.
+- **Sales' figures**:
+  - The five KPIs of the strip («إجمالي الإيرادات», «الكمية المباعة», «نسبة تحويل العروض», «متوسط سعر الطن», «متوسط مدة التحصيل»), with the KPI registry's directions (Q20).
+  - Then the dashboard's period cards, grey: «الصفقات الناجحة», «الصفقات الخاسرة», «العملاء الجدد», the quotes sent, accepted and rejected, and the amounts of «إجمالي الفواتير» and «الفواتير المسددة».
+  - The revenue and the collection days, shown twice on the page, are said once.
+  - The deals and the invoices are read by `dealAndInvoiceFigures`, the dashboard's own function, taken out of it unchanged.
+  - The KPI lines open «مؤشرات الأداء», which reads by month, so a week cannot be opened there. The other lines open their lists for the week.
+  - «متوسط سعر الطن» is in riyals (`halalas`); its label says per ton.
+  - Before Finance registers any invoice, the revenue side has no data and is not said (SAL §8.3).
+- **Finance's figures**: the five reader cards that compare (I3): «الفواتير الواردة», «الفواتير المعتمدة», «الفواتير المدفوعة» (on the amount), «إجمالي الإيرادات» and «إجمالي المصروفات». They are read by `readerPeriod`, as the cards are, each opening the card's list. Finance declares no direction, so they are grey.
+- **HR's figures**: the eight period cards of its dashboard, read by `hrPeriodFigures` and grey, each opening its drill-down (`hrDashboardDrills`):
+  - the requests new, approved and rejected;
+  - the absences, the late days and the missing punches;
+  - «إجمالي ساعات العمل», in hours (the minutes over 60: the card shows hours, and the change is the same as on the minutes);
+  - the trainings completed.
+- **Readers (Q14 (a))**: `department_manager` implies no role for Finance or HR (DEPARTMENT_MANAGER_IMPLIED_ROLES), so a source may now name its department's own manager role (`managerRoles`). «مدير المالية» (`finance_manager`) and «مدير الموارد البشرية» (`hr_manager`) read their department's summary and are notified as its manager is. A `department_manager` of the department still reads it, and Sales' manager reads by the implied `sales_manager` (part 1's rule). The executive reads all three. Staff, another department's manager and the system admin read none.
+- **The menu**: «الملخص الأسبوعي» in three groups:
+  - Sales, for `sales_manager` and the executive;
+  - Finance, for `finance_manager`, the manager whose own department is Finance, and the executive;
+  - HR, for `hr_manager`, the HR department's manager and the executive.
+- **Part 1's test** now registers its fixed HR source after the app, so it replaces the module's own source in that file only.
+- **Left for part 3b** (`infra-weekly-summary-4`): Marketing, Sustainability, Governance and Business Development. Legal is left until it has a dashboard with period cards.
+- **Not walked in a browser**: the session has no database. The API tests run in CI.
