@@ -76,6 +76,27 @@ export async function departmentManagerUserIds(departmentId: string): Promise<st
 }
 
 /**
+ * The people a NEW request arriving at a department is told through (MKT-r ج, DECISIONS §25 — «مؤقت حتى تمشيها
+ * المراجِعة على رابط التجربة»): its department managers (`departmentManagerUserIds`) and, when `staff` is not false,
+ * every active account whose department it is. Never anyone outside the department, never the sender (`exceptUserId`).
+ * `staff: false` keeps the managers only, for a department whose members cannot open what the notice links to.
+ */
+export async function departmentPeopleUserIds(
+  departmentId: string,
+  opts: { staff?: boolean; exceptUserId?: string } = {},
+): Promise<string[]> {
+  const [managers, members] = await Promise.all([
+    departmentManagerUserIds(departmentId),
+    opts.staff === false
+      ? Promise.resolve([] as { _id: unknown }[])
+      : User.find({ departmentId, status: 'active', deletedAt: null }).select('_id').lean(),
+  ]);
+  return [...new Set([...managers, ...members.map((u) => String(u._id))])].filter(
+    (u) => u !== opts.exceptUserId,
+  );
+}
+
+/**
  * Queue tasks nobody picked up: remind the department's managers once the task is older than
  * `tasks.unassignedReminderBusinessDays`, and again each day it stays unassigned [EP §16].
  */

@@ -17,6 +17,15 @@ const employeeReportSchema = new Schema(
     periodTo: { type: Date },
     body: { type: String, required: true },
     attachmentIds: { type: [Schema.Types.ObjectId], default: [] },
+    /**
+     * «حضور مؤتمر أو فعالية» (MKT-r ب, DECISIONS §25): the event's name, date and place, and its photos — images the
+     * author uploaded, claimed by the report, read by whoever reads the report. Absent on every other type.
+     */
+    event: {
+      type: new Schema({ name: String, date: Date, place: String }, { _id: false }),
+      default: undefined,
+    },
+    photoIds: { type: [Schema.Types.ObjectId], default: [] },
     state: { type: String, enum: REPORT_STATES, default: 'submitted', index: true },
     notes: {
       type: [
