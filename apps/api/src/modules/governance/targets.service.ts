@@ -160,6 +160,7 @@ async function rowOf(req: AuthedRequest, t: TargetDoc, depts: Map<string, string
     period: t.period,
     periodAr: targetPeriodAr(t.period),
     departmentId: t.departmentId ? String(t.departmentId) : null,
+    departmentCode: t.departmentCode,
     departmentNameAr: depts.get(String(t.departmentId)) ?? DEPARTMENT_NAMES_AR[t.departmentCode as keyof typeof DEPARTMENT_NAMES_AR] ?? t.departmentCode,
     siteId: t.siteId ? String(t.siteId) : null,
     siteNameAr: t.siteId ? (sites.get(String(t.siteId)) ?? '') : 'كل الجمعية',

@@ -29,7 +29,23 @@ interface Dashboard extends KpiFreshness {
   operational: DashCard[];
   governance: DashCard[];
   targets: DashCard[];
+  departments: DepartmentAchievement[];
   headcountByDepartment: { code: string; nameAr: string; headcount: number }[];
+}
+
+/** One department of the org structure and its targets of the period (BD-r هـ); `noTargets` when it has none. */
+export interface DepartmentAchievement {
+  departmentId: string;
+  departmentCode: string;
+  departmentNameAr: string;
+  targets: number;
+  below: number;
+  achieved: number;
+  exceeded: number;
+  noActual: number;
+  achievementBp: number | null;
+  moneyGap: number;
+  noTargets: boolean;
 }
 const SECTIONS = ['governance', 'financial', 'administrative', 'operational', 'targets'] as const;
 const nf = (max = 0) => new Intl.NumberFormat('ar-SA', { maximumFractionDigits: max });
@@ -64,6 +80,40 @@ export function DashCardView({ c, labels = 'gov.dash.cards', window }: { c: Dash
     body
   );
 }
+
+/**
+ * «نسبة تحقيق الإدارات» [BD-r هـ; DECISIONS §35 «BD-r part 2»]: every department of the association with its average
+ * achievement in the period; a department with no target says «لا توجد مستهدفات» instead of being left out. Also on
+ * Business Development's «لوحة الأداء».
+ */
+export function DepartmentsAchievement({ rows, linkOf }: { rows: DepartmentAchievement[]; linkOf: (r: DepartmentAchievement) => string }) {
+  const { t } = useTranslation();
+  if (!rows.length) return null;
+  return (
+    <Card>
+      <h2 className="text-lg font-semibold">{t('gov.dash.departmentsTitle')}</h2>
+      <p className="mb-2 text-sm text-slate-500">{t('gov.dash.departmentsHint')}</p>
+      <Table head={[t('gov.dash.department'), t('gov.dash.targetsCount'), t('gov.dash.achievement')]}>
+        {rows.map((d) => (
+          <tr key={d.departmentId}>
+            <Td className="min-w-36">
+              <Link className="text-brand-700 hover:underline" to={linkOf(d)}>
+                {d.departmentNameAr}
+              </Link>
+            </Td>
+            <Td>{nf().format(d.targets)}</Td>
+            <Td className={d.noTargets ? 'text-slate-500' : d.below ? 'font-semibold text-red-700' : ''}>
+              {d.noTargets ? t('gov.dash.noTargets') : <bdi>{cardValue({ value: d.achievementBp, unit: 'bp' }, t)}</bdi>}
+            </Td>
+          </tr>
+        ))}
+      </Table>
+    </Card>
+  );
+}
+
+/** A department of the org chart (a target of a department outside it is counted under its own name, without an id). */
+export const OID = /^[a-f\d]{24}$/i;
 
 const thisYear = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric' }).format(new Date()));
 const YEARS = [thisYear - 1, thisYear, thisYear + 1];
@@ -150,6 +200,7 @@ export function GovHomePage() {
                   </div>
                 </section>
               ))}
+              <DepartmentsAchievement rows={q.data.departments ?? []} linkOf={(d) => `/governance/targets?period=${encodeURIComponent(q.data.period)}${!d.noTargets && OID.test(d.departmentId) ? `&departmentId=${d.departmentId}` : ''}`} />
               {q.data.headcountByDepartment.length > 0 && (
                 <Card>
                   <h2 className="mb-2 text-lg font-semibold">{t('gov.dash.headcountTitle')}</h2>

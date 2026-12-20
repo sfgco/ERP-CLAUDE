@@ -168,6 +168,7 @@ import { GovNewTargetPage, GovTargetPage, GovTargetsPage } from './pages/governa
 import { GovCompliancePage } from './pages/governance/CompliancePage';
 import { GovDepartmentPage, GovDepartmentsPage, GovEmployeesPage } from './pages/governance/HubPages';
 import { GovLogPage } from './pages/governance/LogPage';
+import { ApprovedAttachmentPage, ApprovedAttachmentsPage } from './pages/governance/AttachmentsPage';
 import { BdHomePage } from './pages/bd/HomePage';
 import { BdDepartmentPage, BdDepartmentsPage, BdEmployeesPage } from './pages/bd/DoorPages';
 import { BdAnalysisPage } from './pages/bd/AnalysisPage';
@@ -535,6 +536,10 @@ export const router = createBrowserRouter([
               { path: '/governance/departments/:code', element: <GovDepartmentPage /> },
               { path: '/governance/employees', element: <GovEmployeesPage /> },
               { path: '/governance/log', element: <GovLogPage /> },
+              // BD-r د [DECISIONS §35 «BD-r part 2»]: «المرفقات الإدارية المعتمدة» — one place with Business Development; every
+              // employee reads here what names their department (`?category=` opens one category).
+              { path: '/governance/attachments', element: <ApprovedAttachmentsPage /> },
+              { path: '/governance/attachments/:id', element: <ApprovedAttachmentPage /> },
               // Business Development [BD; DECISIONS §35]: each page asks /bd/meta and the API decides who reaches what.
               { path: '/bd', element: <BdHomePage /> },
               { path: '/bd/departments', element: <BdDepartmentsPage /> },
@@ -573,6 +578,9 @@ export const router = createBrowserRouter([
               { path: '/bd/alerts', element: <BdAlertsPage /> },
               { path: '/bd/log', element: <BdLogPage /> },
               { path: '/bd/savings', element: <BdSavingsPage /> },
+              // BD-r د: the same place through BD's desk.
+              { path: '/bd/attachments', element: <ApprovedAttachmentsPage key="bd-attachments" base="/bd" /> },
+              { path: '/bd/attachments/:id', element: <ApprovedAttachmentPage key="bd-attachment" base="/bd" /> },
               {
                 element: <RequireGate gate="bdReader" />,
                 children: [{ path: '/bd/settings', element: <BdSettingsPage /> }],
