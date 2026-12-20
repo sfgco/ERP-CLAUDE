@@ -15,6 +15,7 @@ import { runCampaignReportJob } from './service';
 import { canReadRequest, requestLabel } from './requests.service';
 import { canReadAsset } from './growth.service';
 import { CAMPAIGN_FILE_OWNER } from './campaignFiles.service';
+import { TEAM_FILE_OWNER } from './teamFiles.service';
 import { runMetricsSync, runPublishJob } from './social.service';
 import { SANDBOX_ADAPTER, registerSocialAdapter } from './adapters';
 import { isProd } from '../../config';
@@ -27,7 +28,10 @@ export { ensureMarketingMetrics } from './analysis.service';
 
 const byIdOrNumber = (idOrNumber: string) => ({
   deletedAt: null,
-  $or: [...(/^[0-9a-f]{24}$/i.test(idOrNumber) ? [{ _id: idOrNumber }] : []), { number: idOrNumber.toUpperCase() }],
+  $or: [
+    ...(/^[0-9a-f]{24}$/i.test(idOrNumber) ? [{ _id: idOrNumber }] : []),
+    { number: idOrNumber.toUpperCase() },
+  ],
 });
 
 let registered = false;
@@ -39,11 +43,15 @@ export function registerMarketingModule(): void {
   registered = true;
   // Files and documents of a project follow the project FILE (owner, members, manager, all-scope readers) — Q13.
   registerRecordAccess('marketing_project', async (req, id) => {
-    const p = /^[0-9a-f]{24}$/i.test(id) ? await MktProject.findOne({ _id: id, deletedAt: null }).lean() : null;
+    const p = /^[0-9a-f]{24}$/i.test(id)
+      ? await MktProject.findOne({ _id: id, deletedAt: null }).lean()
+      : null;
     return !!p && canOnProject(req, 'marketing.projects.file', 'view', p);
   });
   registerRecordAccess('marketing_campaign', async (req, id) => {
-    const c = /^[0-9a-f]{24}$/i.test(id) ? await MktCampaign.findOne({ _id: id, deletedAt: null }).select('projectId').lean() : null;
+    const c = /^[0-9a-f]{24}$/i.test(id)
+      ? await MktCampaign.findOne({ _id: id, deletedAt: null }).select('projectId').lean()
+      : null;
     const p = c ? await MktProject.findOne({ _id: c.projectId, deletedAt: null }).lean() : null;
     return !!p && canOnProject(req, 'marketing.campaigns', 'view', p);
   });
@@ -65,14 +73,27 @@ export function registerMarketingModule(): void {
   // uploader of a file aside — the files core's own rule), and no version is ever deleted.
   registerRecordAccess(CAMPAIGN_FILE_OWNER, async () => false);
   registerRecordLock(CAMPAIGN_FILE_OWNER, async () => true);
+  // MKT-r2 [DECISIONS §25 MKT-r2 (d)]: «المؤثرون», «حسابات السوشيال ميديا» and «ملفات عامة» open only through their own
+  // download, which checks the reader (Marketing, the executive) and logs it; the generic doors refuse them, and no version
+  // is deleted.
+  registerRecordAccess(TEAM_FILE_OWNER, async () => false);
+  registerRecordLock(TEAM_FILE_OWNER, async () => true);
   registerRecordAccess('marketing_expense', (req, id) => canReadRequest(req, 'expense', id));
   registerRecordAccess('marketing_ticket', (req, id) => canReadRequest(req, 'ticket', id));
   registerRecordResolver('marketing_expense', (id) => requestLabel('expense', id));
   registerRecordResolver('marketing_ticket', (id) => requestLabel('ticket', id));
   // The search by number [DECISIONS §45 Q15–Q19]: an expense draws `FRQ` and a ticket `PRQ` (shared with Finance and
   // Procurement); each is found by its own module.
-  registerNumberLookup('marketing_expense', 'marketing', singleHit((n) => requestLabel('expense', n)));
-  registerNumberLookup('marketing_ticket', 'marketing', singleHit((n) => requestLabel('ticket', n)));
+  registerNumberLookup(
+    'marketing_expense',
+    'marketing',
+    singleHit((n) => requestLabel('expense', n)),
+  );
+  registerNumberLookup(
+    'marketing_ticket',
+    'marketing',
+    singleHit((n) => requestLabel('ticket', n)),
+  );
   // «إمكانية ربط المهمة بمشروع أو حملة» [MKT §11]: tasks and calendar events link to a project or a campaign.
   const resolveProject = async (idOrNumber: string) => {
     const p = await MktProject.findOne(byIdOrNumber(idOrNumber)).select('number nameAr').lean();
@@ -90,12 +111,21 @@ export function registerMarketingModule(): void {
   registerTaskSourceResolver('marketing_campaign', resolveCampaign);
   // Contract expiry alerts (core documents job) go to the project owner and the Marketing managers.
   registerExpiryRecipients('marketing_project', async (ownerId) => {
-    const p = /^[0-9a-f]{24}$/i.test(ownerId) ? await MktProject.findOne({ _id: ownerId, deletedAt: null }).select('ownerUserId').lean() : null;
+    const p = /^[0-9a-f]{24}$/i.test(ownerId)
+      ? await MktProject.findOne({ _id: ownerId, deletedAt: null }).select('ownerUserId').lean()
+      : null;
     return p ? [...new Set([String(p.ownerUserId), ...(await marketingManagerUserIds())])] : [];
   });
   // The KPIs of MKT §4 in the core registry, so an HR goal may point at one [HR §3.7].
   registerKpiDefinitions(
-    MKT_BUILTIN_METRICS.filter((m) => m.kpi).map((m) => ({ code: MKT_KPI_CODE(m.code), nameAr: m.nameAr, unit: m.unit === 'bp' ? ('bp' as const) : m.unit === 'halalas' ? ('halalas' as const) : ('count' as const), direction: m.direction, module: 'marketing' })),
+    MKT_BUILTIN_METRICS.filter((m) => m.kpi).map((m) => ({
+      code: MKT_KPI_CODE(m.code),
+      nameAr: m.nameAr,
+      unit:
+        m.unit === 'bp' ? ('bp' as const) : m.unit === 'halalas' ? ('halalas' as const) : ('count' as const),
+      direction: m.direction,
+      module: 'marketing',
+    })),
   );
   registerMarketingReports();
   // I9 part 3b [INSIGHTS_PLAN §3.6; DECISIONS §45 Q30]: «الملخص الأسبوعي» reads the figures that have a week of their own

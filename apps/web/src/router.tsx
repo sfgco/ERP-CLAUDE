@@ -71,7 +71,14 @@ import { CsSettingsPage } from './pages/cs/CsSettingsPage';
 import { IncomingTransfersPage, TransferPage, TransfersPage } from './pages/cs/TransfersPages';
 import { CsLeadsPage } from './pages/cs/LeadsPage';
 import { ShareLogPage, SharePolicyPage } from './pages/cs/SharePages';
-import { CsDashboardPage, CsKpiPage, CsReportsPage, InactivePage, ReactivationPage, ReactivationsPage } from './pages/cs/ManagementPages';
+import {
+  CsDashboardPage,
+  CsKpiPage,
+  CsReportsPage,
+  InactivePage,
+  ReactivationPage,
+  ReactivationsPage,
+} from './pages/cs/ManagementPages';
 import { RequestsPage } from './pages/sales/requests/RequestsPage';
 import { NewRequestPage } from './pages/sales/requests/NewRequestPage';
 import { RequestDetailPage as SalesRequestDetailPage } from './pages/sales/requests/RequestDetailPage';
@@ -79,8 +86,20 @@ import { PriceListPage } from './pages/sales/pricing/PriceListPage';
 import { QuotesPage } from './pages/sales/pricing/QuotesPage';
 import { QuotePage } from './pages/sales/pricing/QuotePage';
 import { ContractsPage, ContractPage } from './pages/sales/pricing/ContractsPage';
-import { FinInvoicePage, FinInvoicesPage, FinInvoicesReadyPage, SalesInvoicesRedirect } from './pages/finance/InvoicesPages';
-import { FinAgeingPage, FinCustomerStatementPage, FinOtherReceiptNewPage, FinReceiptNewPage, FinReceiptPage, FinReceiptsPage } from './pages/finance/ReceiptsPages';
+import {
+  FinInvoicePage,
+  FinInvoicesPage,
+  FinInvoicesReadyPage,
+  SalesInvoicesRedirect,
+} from './pages/finance/InvoicesPages';
+import {
+  FinAgeingPage,
+  FinCustomerStatementPage,
+  FinOtherReceiptNewPage,
+  FinReceiptNewPage,
+  FinReceiptPage,
+  FinReceiptsPage,
+} from './pages/finance/ReceiptsPages';
 import { FinRevenuePage } from './pages/finance/RevenuePage';
 import { SalesDashboardPage } from './pages/sales/management/SalesDashboardPage';
 import { SalesAchievedPage } from './pages/sales/management/SalesAchievedPage';
@@ -102,6 +121,7 @@ import { MarketingReportsPage } from './pages/marketing/MarketingReportsPage';
 import { MarketingTasksPage } from './pages/marketing/MarketingTasksPage';
 import { ExpensePage, ExpensesPage, ProcurementPage, TicketPage } from './pages/marketing/RequestsPages';
 import { AssetsPage, MarketingLeadsPage } from './pages/marketing/GrowthPages';
+import { InfluencersPage, SocialAccountsPage } from './pages/marketing/TeamFilesPages';
 import { OAuthCallbackPage } from './pages/marketing/SocialPages';
 import { SharedCalendarPage } from './pages/marketing/SharedCalendarPage';
 import { SustainabilityHomePage } from './pages/sustainability/SustainabilityHomePage';
@@ -110,17 +130,38 @@ import { DailyWeightsPage, WeightsFormPage } from './pages/ops/WeightsPages';
 import { FieldDayPage, VisitPage, VisitsPage } from './pages/ops/VisitsPages';
 import { OpsCalendarPage } from './pages/ops/CalendarPage';
 import { ScrapPage } from './pages/ops/ScrapPage';
-import { ContainerPage, ContainersPage, LabelsPage, QrLandingPage, ScanPage } from './pages/ops/ContainersPages';
+import {
+  ContainerPage,
+  ContainersPage,
+  LabelsPage,
+  QrLandingPage,
+  ScanPage,
+} from './pages/ops/ContainersPages';
 import { AvailabilityPage, DeliveriesPage, VehiclePage, VehiclesPage } from './pages/ops/VehiclesPages';
 import { FinanceOperationsPage, OpsDashboardPage, OpsReportsPage } from './pages/ops/ManagementPages';
 import { OpsMonthlyReportPage } from './pages/ops/MonthlyReportPage';
-import { ImpactPage, SustainabilityDashboardPage, SustainabilityReportsPage, SustainabilityTargetsPage } from './pages/sustainability/ImpactPages';
+import {
+  ImpactPage,
+  SustainabilityDashboardPage,
+  SustainabilityReportsPage,
+  SustainabilityTargetsPage,
+} from './pages/sustainability/ImpactPages';
 import { CertificatesPage, RevenuePage } from './pages/sustainability/OutcomesPages';
 import { AgreementsPage, PartnershipPage, PartnershipsPage } from './pages/sustainability/PartnershipsPages';
 import { GrantPage, GrantsPage, SustainabilityLeadsPage } from './pages/sustainability/GrantsPages';
-import { AnnualReportPage, SustainabilityPlansPage, VolunteeringOpportunityPage, VolunteeringPage } from './pages/sustainability/CommunityPages';
+import {
+  AnnualReportPage,
+  SustainabilityPlansPage,
+  VolunteeringOpportunityPage,
+  VolunteeringPage,
+} from './pages/sustainability/CommunityPages';
 import { MonthlyReportPage } from './pages/sustainability/MonthlyReportPage';
-import { DestructionRequestPage, DestructionRequestsPage, InitiativePage, InitiativesPage } from './pages/sustainability/RequestsPages';
+import {
+  DestructionRequestPage,
+  DestructionRequestsPage,
+  InitiativePage,
+  InitiativesPage,
+} from './pages/sustainability/RequestsPages';
 import { DiscussionPage, DiscussionsPage } from './pages/discussions/DiscussionsPage';
 import { AttendancePage } from './pages/me/AttendancePage';
 import { TeamAttendancePage } from './pages/manager/TeamAttendancePage';
@@ -148,8 +189,22 @@ import { MyOffboardingPage } from './pages/me/OffboardingPage';
 import { ItOffboardingPage } from './pages/it/OffboardingPage';
 import { ItSupportFilePage, ItSupportPage } from './pages/it/SupportPages';
 import { ItSettingsPage } from './pages/it/SettingsPage';
-import { ItAssetFilePage, ItAssetNewPage, ItAssetsPage, ItReceivedPage, ItSubscriptionsPage } from './pages/it/AssetsPages';
-import { ItContractPage, ItContractsPage, ItInfrastructurePage, ItOutagePage, ItOutagesPage, ItSystemPage, ItSystemsPage } from './pages/it/InfraPages';
+import {
+  ItAssetFilePage,
+  ItAssetNewPage,
+  ItAssetsPage,
+  ItReceivedPage,
+  ItSubscriptionsPage,
+} from './pages/it/AssetsPages';
+import {
+  ItContractPage,
+  ItContractsPage,
+  ItInfrastructurePage,
+  ItOutagePage,
+  ItOutagesPage,
+  ItSystemPage,
+  ItSystemsPage,
+} from './pages/it/InfraPages';
 import { ItProjectPage, ItProjectsPage } from './pages/it/ProjectsPages';
 import { ItDashboardPage, ItReportsPage } from './pages/it/DashboardPages';
 import { ItSecurityItemPage, ItSecurityPage } from './pages/it/SecurityPages';
@@ -162,7 +217,13 @@ import { LegalSettingsPage } from './pages/legal/SettingsPage';
 import { GovNewTaskPage, GovTaskPage, GovTasksPage } from './pages/governance/TasksPages';
 import { GovSettingsPage } from './pages/governance/SettingsPage';
 import { GovHomePage } from './pages/governance/HomePage';
-import { GovMyNoticePage, GovMyNoticesPage, GovNewNoticePage, GovNoticePage, GovNoticesPage } from './pages/governance/NoticesPages';
+import {
+  GovMyNoticePage,
+  GovMyNoticesPage,
+  GovNewNoticePage,
+  GovNoticePage,
+  GovNoticesPage,
+} from './pages/governance/NoticesPages';
 import { GovNewNotePage, GovNotePage, GovNotesPage } from './pages/governance/NotesPages';
 import { GovNewTargetPage, GovTargetPage, GovTargetsPage } from './pages/governance/TargetsPages';
 import { GovCompliancePage } from './pages/governance/CompliancePage';
@@ -189,12 +250,31 @@ import { FinPartiesPage, FinPartyPage } from './pages/finance/PartiesPages';
 import { FinSettingsPage } from './pages/finance/SettingsPage';
 import { FinInboxPage } from './pages/finance/InboxPage';
 import { FinReviewPage } from './pages/finance/ReviewPage';
-import { FinCustodiesPage, FinCustodyPage, FinExpensesPage, FinPayablesPage, FinPaymentsPage } from './pages/finance/PaymentsPages';
-import { FinArchivePage, FinDashboardPage, FinLedgerExportsPage, FinReportsPage } from './pages/finance/ManagementPages';
-import { PurchaseRequestFormPage, PurchaseRequestPage, PurchaseRequestsPage } from './pages/procurement/RequestsPages';
+import {
+  FinCustodiesPage,
+  FinCustodyPage,
+  FinExpensesPage,
+  FinPayablesPage,
+  FinPaymentsPage,
+} from './pages/finance/PaymentsPages';
+import {
+  FinArchivePage,
+  FinDashboardPage,
+  FinLedgerExportsPage,
+  FinReportsPage,
+} from './pages/finance/ManagementPages';
+import {
+  PurchaseRequestFormPage,
+  PurchaseRequestPage,
+  PurchaseRequestsPage,
+} from './pages/procurement/RequestsPages';
 import { PrcCasePage, PrcInboxPage } from './pages/procurement/InboxPages';
 import { PrcSettingsPage } from './pages/procurement/SettingsPage';
-import { PrcSupplierPage, PrcSupplierRequestsPage, PrcSuppliersPage } from './pages/procurement/SuppliersPages';
+import {
+  PrcSupplierPage,
+  PrcSupplierRequestsPage,
+  PrcSuppliersPage,
+} from './pages/procurement/SuppliersPages';
 import { PrcToFinancePage } from './pages/procurement/ToFinancePage';
 import { PrcOrderPage, PrcSupplyPage } from './pages/procurement/SupplyPages';
 import { PrcInvoicesPage } from './pages/procurement/InvoicesPages';
@@ -573,22 +653,43 @@ export const router = createBrowserRouter([
               { path: '/bd/plans/new', element: <BdNewRecordPage key="plans-new" cfg={PLANS} /> },
               { path: '/bd/plans/:id', element: <BdRecordPage key="plans-one" cfg={PLANS} /> },
               { path: '/bd/improvements', element: <BdRegisterPage key="improvements" cfg={IMPROVEMENTS} /> },
-              { path: '/bd/improvements/new', element: <BdNewRecordPage key="improvements-new" cfg={IMPROVEMENTS} /> },
-              { path: '/bd/improvements/:id', element: <BdRecordPage key="improvements-one" cfg={IMPROVEMENTS} /> },
+              {
+                path: '/bd/improvements/new',
+                element: <BdNewRecordPage key="improvements-new" cfg={IMPROVEMENTS} />,
+              },
+              {
+                path: '/bd/improvements/:id',
+                element: <BdRecordPage key="improvements-one" cfg={IMPROVEMENTS} />,
+              },
               { path: '/bd/risks', element: <BdRegisterPage key="risks" cfg={RISKS} /> },
               { path: '/bd/risks/new', element: <BdNewRecordPage key="risks-new" cfg={RISKS} /> },
               { path: '/bd/risks/:id', element: <BdRecordPage key="risks-one" cfg={RISKS} /> },
-              { path: '/bd/recommendations', element: <BdRegisterPage key="recommendations" cfg={RECOMMENDATIONS} /> },
-              { path: '/bd/recommendations/new', element: <BdNewRecordPage key="recommendations-new" cfg={RECOMMENDATIONS} /> },
-              { path: '/bd/recommendations/:id', element: <BdRecordPage key="recommendations-one" cfg={RECOMMENDATIONS} /> },
+              {
+                path: '/bd/recommendations',
+                element: <BdRegisterPage key="recommendations" cfg={RECOMMENDATIONS} />,
+              },
+              {
+                path: '/bd/recommendations/new',
+                element: <BdNewRecordPage key="recommendations-new" cfg={RECOMMENDATIONS} />,
+              },
+              {
+                path: '/bd/recommendations/:id',
+                element: <BdRecordPage key="recommendations-one" cfg={RECOMMENDATIONS} />,
+              },
               // b5 [BD §1.7; Q22, Q26]: growth opportunities and the archive.
               { path: '/bd/kpi', element: <BdKpiPage /> },
               { path: '/bd/alerts', element: <BdAlertsPage /> },
               { path: '/bd/log', element: <BdLogPage /> },
               { path: '/bd/savings', element: <BdSavingsPage /> },
               // BD-r د: the same place through BD's desk.
-              { path: '/bd/attachments', element: <ApprovedAttachmentsPage key="bd-attachments" base="/bd" /> },
-              { path: '/bd/attachments/:id', element: <ApprovedAttachmentPage key="bd-attachment" base="/bd" /> },
+              {
+                path: '/bd/attachments',
+                element: <ApprovedAttachmentsPage key="bd-attachments" base="/bd" />,
+              },
+              {
+                path: '/bd/attachments/:id',
+                element: <ApprovedAttachmentPage key="bd-attachment" base="/bd" />,
+              },
               {
                 element: <RequireGate gate="bdReader" />,
                 children: [{ path: '/bd/settings', element: <BdSettingsPage /> }],
@@ -703,7 +804,10 @@ export const router = createBrowserRouter([
               { path: '/sustainability/destruction', element: <DestructionRequestsPage /> },
               { path: '/sustainability/destruction/:id', element: <DestructionRequestPage /> },
               // O2 (DECISIONS §28 Q19): the Sustainability queue of Operations is the Operations intake now; old links land there.
-              { path: '/ops/sustainability', element: <Navigate to="/ops/requests?department=sustainability" replace /> },
+              {
+                path: '/ops/sustainability',
+                element: <Navigate to="/ops/requests?department=sustainability" replace />,
+              },
               // SU2 [SUS §10, §11]: the weights form is for logged-in Operations staff (no public link); the API decides.
               {
                 element: <RequireGate gate="opsWeights" />,
@@ -817,6 +921,9 @@ export const router = createBrowserRouter([
                   { path: '/marketing/projects', element: <ProjectsPage /> },
                   { path: '/marketing/projects/:id', element: <ProjectPage /> },
                   { path: '/marketing/tasks', element: <MarketingTasksPage /> },
+                  // MKT-r2 [DECISIONS §25 MKT-r2]: Marketing's own files; the API decides (Marketing uploads, the executive reads).
+                  { path: '/marketing/influencers', element: <InfluencersPage /> },
+                  { path: '/marketing/social-accounts', element: <SocialAccountsPage /> },
                 ],
               },
               {

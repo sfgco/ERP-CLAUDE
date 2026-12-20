@@ -1,13 +1,26 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { FileText, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { del, get, post, put } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
+import { FileUploader } from '@/shared/files/FileUploader';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  Field,
+  Input,
+  QueryError,
+  Select,
+  Spinner,
+  Textarea,
+} from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import type { MarketingMeta } from './_data';
 import { ConnectionControls, type AccountConnection } from './SocialPages';
@@ -37,7 +50,10 @@ export function AccountsTab({ projectId, meta }: { projectId: string; meta: Mark
   const toast = useToast();
   const qc = useQueryClient();
   const key = ['mkt', 'project', projectId, 'accounts'];
-  const q = useQuery({ queryKey: key, queryFn: () => get<{ items: Account[]; canEdit: boolean }>(`/marketing/projects/${projectId}/accounts`) });
+  const q = useQuery({
+    queryKey: key,
+    queryFn: () => get<{ items: Account[]; canEdit: boolean }>(`/marketing/projects/${projectId}/accounts`),
+  });
   const [editing, setEditing] = useState<Account | 'new' | null>(null);
   const remove = useMutation({
     mutationFn: (id: string) => del(`/marketing/projects/${projectId}/accounts/${id}`),
@@ -45,7 +61,10 @@ export function AccountsTab({ projectId, meta }: { projectId: string; meta: Mark
     onError: (e) => toast(errorMessage(e), 'error'),
   });
   return (
-    <Card title={t('mkt.accounts.title')} actions={q.data?.canEdit && <Button onClick={() => setEditing('new')}>{t('mkt.accounts.add')}</Button>}>
+    <Card
+      title={t('mkt.accounts.title')}
+      actions={q.data?.canEdit && <Button onClick={() => setEditing('new')}>{t('mkt.accounts.add')}</Button>}
+    >
       <Alert kind="info">
         <span className="flex items-start gap-2">
           <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden /> {t('mkt.accounts.noPasswords')}
@@ -69,7 +88,9 @@ export function AccountsTab({ projectId, meta }: { projectId: string; meta: Mark
                       {a.handle}
                     </div>
                   </div>
-                  <Badge tone={a.connection.state === 'connected' ? 'green' : 'slate'}>{t(`mkt.accounts.connection.${a.connection.state}`)}</Badge>
+                  <Badge tone={a.connection.state === 'connected' ? 'green' : 'slate'}>
+                    {t(`mkt.accounts.connection.${a.connection.state}`)}
+                  </Badge>
                 </div>
                 <dl className="mt-2 space-y-1 text-slate-700">
                   <div>
@@ -106,7 +127,11 @@ export function AccountsTab({ projectId, meta }: { projectId: string; meta: Mark
                     <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => setEditing(a)}>
                       {t('actions.edit')}
                     </Button>
-                    <Button variant="ghost" className="min-h-9 px-2 py-1 text-red-700" onClick={() => window.confirm(t('common.deleteConfirm')) && remove.mutate(a._id)}>
+                    <Button
+                      variant="ghost"
+                      className="min-h-9 px-2 py-1 text-red-700"
+                      onClick={() => window.confirm(t('common.deleteConfirm')) && remove.mutate(a._id)}
+                    >
                       {t('actions.delete')}
                     </Button>
                   </div>
@@ -117,12 +142,29 @@ export function AccountsTab({ projectId, meta }: { projectId: string; meta: Mark
           </ul>
         )}
       </div>
-      {editing && <AccountDialog projectId={projectId} meta={meta} account={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <AccountDialog
+          projectId={projectId}
+          meta={meta}
+          account={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </Card>
   );
 }
 
-function AccountDialog({ projectId, meta, account, onClose }: { projectId: string; meta: MarketingMeta; account: Account | null; onClose: () => void }) {
+function AccountDialog({
+  projectId,
+  meta,
+  account,
+  onClose,
+}: {
+  projectId: string;
+  meta: MarketingMeta;
+  account: Account | null;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const toast = useToast();
   const qc = useQueryClient();
@@ -139,7 +181,9 @@ function AccountDialog({ projectId, meta, account, onClose }: { projectId: strin
   const save = useMutation({
     mutationFn: () => {
       const body = Object.fromEntries(Object.entries(f).filter(([, v]) => v !== ''));
-      return account ? put(`/marketing/projects/${projectId}/accounts/${account._id}`, body) : post(`/marketing/projects/${projectId}/accounts`, body);
+      return account
+        ? put(`/marketing/projects/${projectId}/accounts/${account._id}`, body)
+        : post(`/marketing/projects/${projectId}/accounts`, body);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['mkt', 'project', projectId] });
@@ -148,7 +192,8 @@ function AccountDialog({ projectId, meta, account, onClose }: { projectId: strin
     },
     onError: (e) => toast(errorMessage(e), 'error'),
   });
-  const up = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
+  const up = (k: keyof typeof f) => (e: { target: { value: string } }) =>
+    setF((s) => ({ ...s, [k]: e.target.value }));
   const people = meta.members.map((m) => (
     <option key={m.userId} value={m.userId}>
       {m.fullNameAr}
@@ -195,7 +240,13 @@ function AccountDialog({ projectId, meta, account, onClose }: { projectId: strin
             </Select>
           </Field>
           <Field label={t('mkt.accounts.lastRotated')}>
-            <Input type="date" dir="ltr" max={riyadhToday()} value={f.lastRotatedAt} onChange={up('lastRotatedAt')} />
+            <Input
+              type="date"
+              dir="ltr"
+              max={riyadhToday()}
+              value={f.lastRotatedAt}
+              onChange={up('lastRotatedAt')}
+            />
           </Field>
         </div>
         <Field label={t('mkt.accounts.recovery')}>
@@ -214,89 +265,17 @@ function AccountDialog({ projectId, meta, account, onClose }: { projectId: strin
   );
 }
 
-interface Doc {
-  _id: string;
-  type: string;
-  typeAr: string;
-  titleAr: string;
-  attachmentId: string;
-  version: number;
-  versions: number;
-  expiryDate: string | null;
-  uploadedByName: string;
-  uploadedAt: string;
-}
-/** «حفظ جميع المستندات في ملف المشروع» with the uploader and the time of every upload [MKT §6.2–6.5, §7.1]. */
-export function DocumentsTab({ projectId }: { projectId: string }) {
-  const { t } = useTranslation();
-  const { formatDate, formatDateTime } = usePrefs();
-  const toast = useToast();
-  const qc = useQueryClient();
-  const [old, setOld] = useState(false);
-  const key = ['mkt', 'project', projectId, 'documents', old];
-  const q = useQuery({
-    queryKey: key,
-    queryFn: () => get<{ items: Doc[]; types: { code: string; labelAr: string }[]; canUpload: boolean; canDelete: boolean }>(`/marketing/projects/${projectId}/documents?includeOld=${old}`),
-  });
-  const [adding, setAdding] = useState(false);
-  const remove = useMutation({
-    mutationFn: (id: string) => del(`/marketing/projects/${projectId}/documents/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['mkt', 'project', projectId] }),
-    onError: (e) => toast(errorMessage(e), 'error'),
-  });
-  return (
-    <Card
-      title={t('mkt.documents.title')}
-      actions={
-        <>
-          <label className="flex items-center gap-1.5 text-xs text-slate-600">
-            <input type="checkbox" className="size-4" checked={old} onChange={(e) => setOld(e.target.checked)} />
-            {t('mkt.documents.showOld')}
-          </label>
-          {q.data?.canUpload && <Button onClick={() => setAdding(true)}>{t('mkt.documents.upload')}</Button>}
-        </>
-      }
-    >
-      {q.isError ? (
-        <QueryError error={q.error} onRetry={() => q.refetch()} />
-      ) : q.isLoading || !q.data ? (
-        <Spinner />
-      ) : !q.data.items.length ? (
-        <EmptyState title={t('mkt.documents.empty')} />
-      ) : (
-        <ul className="divide-y divide-slate-100">
-          {q.data.items.map((d) => (
-            <li key={d._id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-              <div className="flex min-w-0 items-start gap-3">
-                <FileText className="mt-0.5 size-5 shrink-0 text-red-600" aria-hidden />
-                <div className="min-w-0">
-                  <button type="button" className="text-start font-medium text-brand-700 hover:underline" onClick={() => downloadAttachment(d.attachmentId)}>
-                    {d.titleAr}
-                  </button>
-                  <p className="text-xs text-slate-500">
-                    {d.typeAr} · {t('mkt.documents.uploadedBy', { name: d.uploadedByName, date: formatDateTime(d.uploadedAt) })}
-                    {d.expiryDate && ` · ${t('mkt.documents.expires')} ${formatDate(d.expiryDate)}`}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-1">
-                {d.versions > 1 && <Badge>{t('mkt.documents.version', { n: d.version, of: d.versions })}</Badge>}
-                {q.data.canDelete && d.type !== 'contract' && (
-                  <Button variant="ghost" className="min-h-9 px-2 py-1 text-red-700" onClick={() => window.confirm(t('common.deleteConfirm')) && remove.mutate(d._id)}>
-                    {t('actions.delete')}
-                  </Button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      {adding && q.data && <DocumentDialog projectId={projectId} types={q.data.types} existing={q.data.items} onClose={() => setAdding(false)} />}
-    </Card>
-  );
-}
-
-function DocumentDialog({ projectId, types, existing, onClose }: { projectId: string; types: { code: string; labelAr: string }[]; existing: Doc[]; onClose: () => void }) {
+export function DocumentDialog({
+  projectId,
+  types,
+  existing,
+  onClose,
+}: {
+  projectId: string;
+  types: { code: string; labelAr: string }[];
+  existing: { type: string; titleAr: string }[];
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const toast = useToast();
   const qc = useQueryClient();
@@ -306,7 +285,13 @@ function DocumentDialog({ projectId, types, existing, onClose }: { projectId: st
   const [attachmentId, setAttachment] = useState('');
   const titles = [...new Set(existing.filter((d) => d.type === type).map((d) => d.titleAr))];
   const save = useMutation({
-    mutationFn: () => post(`/marketing/projects/${projectId}/documents`, { type, titleAr, attachmentId, expiryDate: expiryDate ? `${expiryDate}T00:00:00+03:00` : undefined }),
+    mutationFn: () =>
+      post(`/marketing/projects/${projectId}/documents`, {
+        type,
+        titleAr,
+        attachmentId,
+        expiryDate: expiryDate ? `${expiryDate}T00:00:00+03:00` : undefined,
+      }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['mkt', 'project', projectId] });
       toast(t('mkt.common.saved'));
@@ -326,7 +311,11 @@ function DocumentDialog({ projectId, types, existing, onClose }: { projectId: st
             ))}
           </Select>
         </Field>
-        <Field label={t('mkt.documents.name')} required hint={titles.length ? t('mkt.documents.sameNameHint') : undefined}>
+        <Field
+          label={t('mkt.documents.name')}
+          required
+          hint={titles.length ? t('mkt.documents.sameNameHint') : undefined}
+        >
           <Input value={titleAr} onChange={(e) => setTitle(e.target.value)} list="mkt-doc-titles" />
           <datalist id="mkt-doc-titles">
             {titles.map((x) => (
@@ -342,7 +331,11 @@ function DocumentDialog({ projectId, types, existing, onClose }: { projectId: st
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
-          <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!attachmentId || titleAr.trim().length < 2}>
+          <Button
+            onClick={() => save.mutate()}
+            loading={save.isPending}
+            disabled={!attachmentId || titleAr.trim().length < 2}
+          >
             {t('actions.save')}
           </Button>
         </div>
@@ -351,77 +344,34 @@ function DocumentDialog({ projectId, types, existing, onClose }: { projectId: st
   );
 }
 
-interface Contract {
-  _id: string;
-  kind: string;
-  counterpartyName: string;
-  startDate: string;
-  endDate: string | null;
-  expired: boolean;
-  attachmentId: string;
-  notes: string;
-  createdByName: string;
-  createdAt: string;
-}
-/** «عقود التعاون»: influencers, celebrities and cooperating entities; several per project [MKT §6.3, §7.1]. */
-export function ContractsTab({ projectId, meta }: { projectId: string; meta: MarketingMeta }) {
+export function ContractDialog({
+  projectId,
+  meta,
+  onClose,
+}: {
+  projectId: string;
+  meta: MarketingMeta;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
-  const { formatDate } = usePrefs();
   const toast = useToast();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['mkt', 'project', projectId, 'contracts'], queryFn: () => get<{ items: Contract[]; canAdd: boolean; canDelete: boolean }>(`/marketing/projects/${projectId}/contracts`) });
-  const [adding, setAdding] = useState(false);
-  const remove = useMutation({
-    mutationFn: (id: string) => del(`/marketing/projects/${projectId}/contracts/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['mkt', 'project', projectId] }),
-    onError: (e) => toast(errorMessage(e), 'error'),
+  const [f, setF] = useState({
+    kind: meta.lists.contractKinds.values[0] ?? '',
+    counterpartyName: '',
+    startDate: riyadhToday(),
+    endDate: '',
+    notes: '',
   });
-  return (
-    <Card title={t('mkt.contracts.title')} actions={q.data?.canAdd && <Button onClick={() => setAdding(true)}>{t('mkt.contracts.add')}</Button>}>
-      {q.isError ? (
-        <QueryError error={q.error} onRetry={() => q.refetch()} />
-      ) : q.isLoading || !q.data ? (
-        <Spinner />
-      ) : !q.data.items.length ? (
-        <EmptyState title={t('mkt.contracts.empty')} />
-      ) : (
-        <ul className="divide-y divide-slate-100">
-          {q.data.items.map((c) => (
-            <li key={c._id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
-              <div className="min-w-0">
-                <button type="button" className="text-start font-medium text-brand-700 hover:underline" onClick={() => downloadAttachment(c.attachmentId)}>
-                  {c.counterpartyName}
-                </button>
-                <p className="text-xs text-slate-500 tabular">
-                  {c.kind} · {formatDate(c.startDate)} — {c.endDate ? formatDate(c.endDate) : t('mkt.projects.open')} · {c.createdByName}
-                </p>
-                {c.notes && <p className="text-xs text-slate-600">{c.notes}</p>}
-              </div>
-              <div className="flex items-center gap-1">
-                {c.expired && <Badge tone="red">{t('mkt.contracts.expired')}</Badge>}
-                {q.data.canDelete && (
-                  <Button variant="ghost" className="min-h-9 px-2 py-1 text-red-700" onClick={() => window.confirm(t('common.deleteConfirm')) && remove.mutate(c._id)}>
-                    {t('actions.delete')}
-                  </Button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      {adding && <ContractDialog projectId={projectId} meta={meta} onClose={() => setAdding(false)} />}
-    </Card>
-  );
-}
-
-function ContractDialog({ projectId, meta, onClose }: { projectId: string; meta: MarketingMeta; onClose: () => void }) {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const qc = useQueryClient();
-  const [f, setF] = useState({ kind: meta.lists.contractKinds.values[0] ?? '', counterpartyName: '', startDate: riyadhToday(), endDate: '', notes: '' });
   const [attachmentId, setAttachment] = useState('');
   const save = useMutation({
-    mutationFn: () => post(`/marketing/projects/${projectId}/contracts`, { ...f, endDate: f.endDate || undefined, notes: f.notes || undefined, attachmentId }),
+    mutationFn: () =>
+      post(`/marketing/projects/${projectId}/contracts`, {
+        ...f,
+        endDate: f.endDate || undefined,
+        notes: f.notes || undefined,
+        attachmentId,
+      }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['mkt', 'project', projectId] });
       toast(t('mkt.common.saved'));
@@ -429,7 +379,8 @@ function ContractDialog({ projectId, meta, onClose }: { projectId: string; meta:
     },
     onError: (e) => toast(errorMessage(e), 'error'),
   });
-  const up = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
+  const up = (k: keyof typeof f) => (e: { target: { value: string } }) =>
+    setF((s) => ({ ...s, [k]: e.target.value }));
   return (
     <Dialog open onClose={onClose} title={t('mkt.contracts.add')}>
       <div className="space-y-3">
@@ -459,7 +410,11 @@ function ContractDialog({ projectId, meta, onClose }: { projectId: string; meta:
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
-          <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!attachmentId || f.counterpartyName.trim().length < 2}>
+          <Button
+            onClick={() => save.mutate()}
+            loading={save.isPending}
+            disabled={!attachmentId || f.counterpartyName.trim().length < 2}
+          >
             {t('actions.save')}
           </Button>
         </div>

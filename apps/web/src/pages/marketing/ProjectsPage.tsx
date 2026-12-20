@@ -8,19 +8,52 @@ import { post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Badge, Button, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx } from '@/shared/ui';
+import {
+  Badge,
+  Button,
+  Dialog,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+  QueryError,
+  Select,
+  Spinner,
+  Textarea,
+  cx,
+} from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { projectTone, useMarketingMeta, useProjects, type MarketingMeta } from './_data';
+import { TeamFilesPanel } from './TeamFilesPanel';
 
 /** Tick boxes for a small list of values (platforms, segments, members). */
-export function CheckList({ options, value, onChange }: { options: { value: string; label: string }[]; value: string[]; onChange: (v: string[]) => void }) {
+export function CheckList({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: string; label: string }[];
+  value: string[];
+  onChange: (v: string[]) => void;
+}) {
   return (
     <div className="flex flex-wrap gap-2">
       {options.map((o) => {
         const on = value.includes(o.value);
         return (
-          <label key={o.value} className={cx('flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm', on ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-slate-200 text-slate-700')}>
-            <input type="checkbox" className="size-4" checked={on} onChange={() => onChange(on ? value.filter((x) => x !== o.value) : [...value, o.value])} />
+          <label
+            key={o.value}
+            className={cx(
+              'flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm',
+              on ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-slate-200 text-slate-700',
+            )}
+          >
+            <input
+              type="checkbox"
+              className="size-4"
+              checked={on}
+              onChange={() => onChange(on ? value.filter((x) => x !== o.value) : [...value, o.value])}
+            />
             {o.label}
           </label>
         );
@@ -54,11 +87,22 @@ export function ProjectsPage() {
       <PageHeader
         title={t('mkt.projects.title')}
         subtitle={t('mkt.projects.subtitle')}
-        actions={q.data?.canCreate && <Button onClick={() => setCreating(true)}>{t('mkt.projects.new')}</Button>}
+        actions={
+          q.data?.canCreate && <Button onClick={() => setCreating(true)}>{t('mkt.projects.new')}</Button>
+        }
       />
       <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
-        <Input placeholder={t('mkt.projects.search')} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={t('mkt.projects.search')} />
-        <Select value={state} onChange={(e) => set('state', e.target.value)} aria-label={t('mkt.common.status')}>
+        <Input
+          placeholder={t('mkt.projects.search')}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          aria-label={t('mkt.projects.search')}
+        />
+        <Select
+          value={state}
+          onChange={(e) => set('state', e.target.value)}
+          aria-label={t('mkt.common.status')}
+        >
           <option value="">{t('mkt.projects.allStates')}</option>
           {MKT_PROJECT_STATES.map((s) => (
             <option key={s} value={s}>
@@ -67,7 +111,12 @@ export function ProjectsPage() {
           ))}
         </Select>
         <label className="flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" className="size-4" checked={mine} onChange={(e) => set('mine', e.target.checked ? 'true' : '')} />
+          <input
+            type="checkbox"
+            className="size-4"
+            checked={mine}
+            onChange={(e) => set('mine', e.target.checked ? 'true' : '')}
+          />
           {t('mkt.projects.mineOnly')}
         </label>
       </div>
@@ -76,12 +125,18 @@ export function ProjectsPage() {
       ) : q.isLoading || !q.data ? (
         <Spinner />
       ) : !q.data.items.length ? (
-        <EmptyState title={t('mkt.projects.empty')} hint={q.data.canCreate ? t('mkt.projects.emptyHint') : undefined} />
+        <EmptyState
+          title={t('mkt.projects.empty')}
+          hint={q.data.canCreate ? t('mkt.projects.emptyHint') : undefined}
+        />
       ) : (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {q.data.items.map((p) => (
             <li key={p._id}>
-              <Link to={`/marketing/projects/${p._id}`} className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-brand-300">
+              <Link
+                to={`/marketing/projects/${p._id}`}
+                className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-brand-300"
+              >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="truncate font-semibold text-slate-900">{p.nameAr}</div>
@@ -116,6 +171,14 @@ export function ProjectsPage() {
           ))}
         </ul>
       )}
+      {/* MKT-r2 (c): the general files — the team's files of no project, in the same five folders [DECISIONS §25 MKT-r2]. */}
+      <div className="mt-6">
+        <TeamFilesPanel
+          kind="general"
+          title={t('mkt.generalFiles.title')}
+          subtitle={t('mkt.generalFiles.subtitle')}
+        />
+      </div>
       {creating && meta.data && <ProjectDialog meta={meta.data} onClose={() => setCreating(false)} />}
     </>
   );
@@ -127,7 +190,14 @@ function ProjectDialog({ meta, onClose }: { meta: MarketingMeta; onClose: () => 
   const toast = useToast();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const [f, setF] = useState({ nameAr: '', strategy: '', ownerUserId: '', startDate: riyadhToday(), endDate: '', budget: '' });
+  const [f, setF] = useState({
+    nameAr: '',
+    strategy: '',
+    ownerUserId: '',
+    startDate: riyadhToday(),
+    endDate: '',
+    budget: '',
+  });
   const [platforms, setPlatforms] = useState<string[]>([]);
   const [segments, setSegments] = useState<string[]>([]);
   const [members, setMembers] = useState<string[]>([]);
@@ -155,7 +225,8 @@ function ProjectDialog({ meta, onClose }: { meta: MarketingMeta; onClose: () => 
       toast(errorMessage(e), 'error');
     },
   });
-  const up = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
+  const up = (k: keyof typeof f) => (e: { target: { value: string } }) =>
+    setF((s) => ({ ...s, [k]: e.target.value }));
   return (
     <Dialog open onClose={onClose} title={t('mkt.projects.new')}>
       <form
@@ -182,13 +253,27 @@ function ProjectDialog({ meta, onClose }: { meta: MarketingMeta; onClose: () => 
           </Select>
         </Field>
         <Field label={t('mkt.projects.members')}>
-          <CheckList options={meta.members.filter((m) => m.userId !== f.ownerUserId).map((m) => ({ value: m.userId, label: m.fullNameAr }))} value={members} onChange={setMembers} />
+          <CheckList
+            options={meta.members
+              .filter((m) => m.userId !== f.ownerUserId)
+              .map((m) => ({ value: m.userId, label: m.fullNameAr }))}
+            value={members}
+            onChange={setMembers}
+          />
         </Field>
         <Field label={t('mkt.projects.platforms')} error={errors.platforms}>
-          <CheckList options={meta.lists.platforms.values.map((p) => ({ value: p, label: p }))} value={platforms} onChange={setPlatforms} />
+          <CheckList
+            options={meta.lists.platforms.values.map((p) => ({ value: p, label: p }))}
+            value={platforms}
+            onChange={setPlatforms}
+          />
         </Field>
         <Field label={t('mkt.projects.segments')}>
-          <CheckList options={MKT_SEGMENTS.map((s) => ({ value: s, label: t(`mkt.segments.${s}`) }))} value={segments} onChange={setSegments} />
+          <CheckList
+            options={MKT_SEGMENTS.map((s) => ({ value: s, label: t(`mkt.segments.${s}`) }))}
+            value={segments}
+            onChange={setSegments}
+          />
         </Field>
         <div className="grid grid-cols-2 gap-2">
           <Field label={t('mkt.projects.startDate')} required>

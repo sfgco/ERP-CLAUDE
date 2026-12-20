@@ -7,19 +7,57 @@ import { MKT_PROJECT_STATES, MKT_SEGMENTS } from '@eayni/shared';
 import { get, patch, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx } from '@/shared/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+  QueryError,
+  Select,
+  Spinner,
+  Textarea,
+  cx,
+} from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
-import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
+import { FileUploader } from '@/shared/files/FileUploader';
 import { useTasks } from '../tasks/_data';
-import { projectTone, sar, useCampaigns, useMarketingMeta, usePlans, useProject, type HistoryEvent, type MarketingMeta, type ProjectFull } from './_data';
+import {
+  projectTone,
+  sar,
+  useCampaigns,
+  useMarketingMeta,
+  usePlans,
+  useProject,
+  type HistoryEvent,
+  type MarketingMeta,
+  type ProjectFull,
+} from './_data';
 import { CheckList } from './ProjectsPage';
-import { AccountsTab, ContractsTab, DocumentsTab } from './ProjectFileTabs';
+import { AccountsTab } from './ProjectFileTabs';
+import { ProjectFoldersTab, downloadProjectFile } from './ProjectFolders';
 import { AnalysisTab } from './ProjectAnalysisTab';
 import { CampaignDialog } from './CampaignsPage';
 import { ContentList } from './ContentPage';
 
 import { ProjectExpensesTab, ProjectTicketsTab } from './RequestsPages';
-const TABS = ['data', 'accounts', 'campaigns', 'plan', 'documents', 'content', 'tasks', 'expenses', 'procurement', 'analysis', 'history'] as const;
+const TABS = [
+  'data',
+  'accounts',
+  'campaigns',
+  'plan',
+  'documents',
+  'content',
+  'tasks',
+  'expenses',
+  'procurement',
+  'analysis',
+  'history',
+] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -34,7 +72,9 @@ export function ProjectPage() {
   const meta = useMarketingMeta();
   const [editing, setEditing] = useState(false);
   const [stateDialog, setStateDialog] = useState(false);
-  const asked = (TABS as readonly string[]).includes(params.get('tab') ?? '') ? (params.get('tab') as Tab) : 'data';
+  const asked = (TABS as readonly string[]).includes(params.get('tab') ?? '')
+    ? (params.get('tab') as Tab)
+    : 'data';
   const setTab = (next: Tab) => {
     const p = new URLSearchParams(params);
     p.set('tab', next);
@@ -46,7 +86,11 @@ export function ProjectPage() {
   if (p.restricted)
     return (
       <>
-        <PageHeader title={p.nameAr} subtitle={p.number} actions={<Badge tone={projectTone[p.state]}>{p.stateAr}</Badge>} />
+        <PageHeader
+          title={p.nameAr}
+          subtitle={p.number}
+          actions={<Badge tone={projectTone[p.state]}>{p.stateAr}</Badge>}
+        />
         <Alert kind="info">
           <span className="flex items-center gap-2">
             <Lock className="size-4" aria-hidden /> {t('mkt.projects.restricted')}
@@ -83,23 +127,28 @@ export function ProjectPage() {
             role="tab"
             aria-selected={tab === x}
             onClick={() => setTab(x)}
-            className={cx('whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium', tab === x ? 'border-brand-700 text-brand-800' : 'border-transparent text-slate-600 hover:text-slate-900')}
+            className={cx(
+              'whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium',
+              tab === x
+                ? 'border-brand-700 text-brand-800'
+                : 'border-transparent text-slate-600 hover:text-slate-900',
+            )}
           >
             {t(`mkt.projects.tabs.${x}`)}
           </button>
         ))}
       </div>
       {tab === 'data' && <DataTab p={p} />}
-      {tab === 'accounts' && p.can?.accounts && meta.data && <AccountsTab projectId={p._id} meta={meta.data} />}
+      {tab === 'accounts' && p.can?.accounts && meta.data && (
+        <AccountsTab projectId={p._id} meta={meta.data} />
+      )}
       {tab === 'campaigns' && <CampaignsTab p={p} meta={meta.data} />}
       {tab === 'plan' && <PlanTab projectId={p._id} />}
-      {tab === 'documents' && meta.data && (
-        <div className="space-y-4">
-          <DocumentsTab projectId={p._id} />
-          <ContractsTab projectId={p._id} meta={meta.data} />
-        </div>
+      {/* MKT-r2 (c): the project's files as the team's five Teams folders [DECISIONS §25 MKT-r2]. */}
+      {tab === 'documents' && meta.data && <ProjectFoldersTab projectId={p._id} meta={meta.data} />}
+      {tab === 'content' && (
+        <ContentList projectId={p._id} canAdd={!!p.can?.addContent} platforms={p.platforms} />
       )}
-      {tab === 'content' && <ContentList projectId={p._id} canAdd={!!p.can?.addContent} platforms={p.platforms} />}
       {tab === 'tasks' && <TasksTab projectId={p._id} />}
       {tab === 'expenses' && <ProjectExpensesTab projectId={p._id} />}
       {tab === 'procurement' && <ProjectTicketsTab projectId={p._id} />}
@@ -118,9 +167,15 @@ function BasicCard({ p }: { p: ProjectFull }) {
     <Card title={t('mkt.projects.basic')}>
       <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
         <Row label={t('mkt.projects.owner')} value={p.ownerName} />
-        <Row label={t('mkt.projects.dates')} value={`${formatDate(p.startDate)} — ${p.endDate ? formatDate(p.endDate) : t('mkt.projects.open')}`} />
+        <Row
+          label={t('mkt.projects.dates')}
+          value={`${formatDate(p.startDate)} — ${p.endDate ? formatDate(p.endDate) : t('mkt.projects.open')}`}
+        />
         <Row label={t('mkt.projects.platforms')} value={p.platforms.join(t('common.listSeparator')) || '—'} />
-        <Row label={t('mkt.projects.segments')} value={p.segments.map((s) => t(`mkt.segments.${s}`)).join(t('common.listSeparator')) || '—'} />
+        <Row
+          label={t('mkt.projects.segments')}
+          value={p.segments.map((s) => t(`mkt.segments.${s}`)).join(t('common.listSeparator')) || '—'}
+        />
       </dl>
     </Card>
   );
@@ -134,11 +189,17 @@ const Row = ({ label, value }: { label: string; value: React.ReactNode }) => (
 
 function DataTab({ p }: { p: ProjectFull }) {
   const { t } = useTranslation();
+  const toast = useToast();
   return (
     <div className="space-y-4">
       <BasicCard p={p} />
       {p.logoAttachmentId && (
-        <Button variant="secondary" onClick={() => downloadAttachment(p.logoAttachmentId!)}>
+        <Button
+          variant="secondary"
+          onClick={() =>
+            void downloadProjectFile(p._id, p.logoAttachmentId!).catch((e) => toast(errorMessage(e), 'error'))
+          }
+        >
           {t('mkt.projects.openLogo')}
         </Button>
       )}
@@ -151,12 +212,17 @@ function DataTab({ p }: { p: ProjectFull }) {
             <li>
               {p.ownerName} <Badge tone="brand">{t('mkt.projects.owner')}</Badge>
             </li>
-            {p.members?.map((m) => <li key={m.userId}>{m.fullNameAr}</li>)}
+            {p.members?.map((m) => (
+              <li key={m.userId}>{m.fullNameAr}</li>
+            ))}
           </ul>
         </Card>
         <Card title={t('mkt.projects.money')}>
           <dl className="space-y-2 text-sm">
-            <Row label={t('mkt.projects.plannedBudget')} value={<span className="tabular">{sar(p.plannedBudgetHalalas)}</span>} />
+            <Row
+              label={t('mkt.projects.plannedBudget')}
+              value={<span className="tabular">{sar(p.plannedBudgetHalalas)}</span>}
+            />
             <p className="text-xs text-slate-500">{t('mkt.projects.plannedBudgetHint')}</p>
             {/* MKT §6.7: revenue is read-only and comes from Finance; nothing is typed here. */}
             <Row label={t('mkt.projects.revenue')} value={t('mkt.projects.noFinanceData')} />
@@ -181,7 +247,12 @@ function CampaignsTab({ p, meta }: { p: ProjectFull; meta?: MarketingMeta }) {
   const q = useCampaigns({ projectId: p._id });
   const [adding, setAdding] = useState(false);
   return (
-    <Card title={t('mkt.campaigns.title')} actions={p.can?.addCampaign && <Button onClick={() => setAdding(true)}>{t('mkt.campaigns.new')}</Button>}>
+    <Card
+      title={t('mkt.campaigns.title')}
+      actions={
+        p.can?.addCampaign && <Button onClick={() => setAdding(true)}>{t('mkt.campaigns.new')}</Button>
+      }
+    >
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
@@ -193,7 +264,10 @@ function CampaignsTab({ p, meta }: { p: ProjectFull; meta?: MarketingMeta }) {
           {q.data.items.map((c) => (
             <li key={c._id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
               <div className="min-w-0">
-                <Link to={`/marketing/campaigns/${c._id}`} className="font-medium text-brand-700 hover:underline">
+                <Link
+                  to={`/marketing/campaigns/${c._id}`}
+                  className="font-medium text-brand-700 hover:underline"
+                >
                   {c.nameAr}
                 </Link>
                 <div className="text-xs text-slate-500 tabular">
@@ -202,7 +276,11 @@ function CampaignsTab({ p, meta }: { p: ProjectFull; meta?: MarketingMeta }) {
               </div>
               <div className="flex flex-wrap gap-1">
                 <Badge tone={projectTone[c.state]}>{c.stateAr}</Badge>
-                {(c.report.status === 'due' || c.report.status === 'overdue') && <Badge tone={c.report.status === 'overdue' ? 'red' : 'amber'}>{t(`mkt.campaigns.report.${c.report.status}`)}</Badge>}
+                {(c.report.status === 'due' || c.report.status === 'overdue') && (
+                  <Badge tone={c.report.status === 'overdue' ? 'red' : 'amber'}>
+                    {t(`mkt.campaigns.report.${c.report.status}`)}
+                  </Badge>
+                )}
               </div>
             </li>
           ))}
@@ -218,7 +296,14 @@ function PlanTab({ projectId }: { projectId: string }) {
   const { t } = useTranslation();
   const q = usePlans({ kind: 'operating', projectId });
   return (
-    <Card title={t('mkt.plans.kinds.operating')} actions={<Link to={`/marketing/plans?kind=operating`} className="text-sm text-brand-700 hover:underline">{t('nav.mktPlans')}</Link>}>
+    <Card
+      title={t('mkt.plans.kinds.operating')}
+      actions={
+        <Link to={`/marketing/plans?kind=operating`} className="text-sm text-brand-700 hover:underline">
+          {t('nav.mktPlans')}
+        </Link>
+      }
+    >
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
@@ -233,7 +318,9 @@ function PlanTab({ projectId }: { projectId: string }) {
                 {pl.title} <span className="text-xs text-slate-500 tabular">v{pl.version}</span>
               </Link>
               <div className="flex items-center gap-2 text-sm">
-                <span className="tabular text-slate-600">{t('mkt.plans.adherenceShort', { done: pl.adherence.done, due: pl.adherence.due })}</span>
+                <span className="tabular text-slate-600">
+                  {t('mkt.plans.adherenceShort', { done: pl.adherence.done, due: pl.adherence.due })}
+                </span>
                 <Badge tone={projectTone[pl.state]}>{pl.stateAr}</Badge>
               </div>
             </li>
@@ -249,9 +336,21 @@ function TasksTab({ projectId }: { projectId: string }) {
   const { formatDate } = usePrefs();
   // The tasks store has no source filter; the Marketing department's tasks are few enough to narrow here.
   const q = useTasks({ limit: 500 });
-  const items = (q.data?.items ?? []).filter((x) => x.source?.type === 'marketing_project' && x.source.id === projectId);
+  const items = (q.data?.items ?? []).filter(
+    (x) => x.source?.type === 'marketing_project' && x.source.id === projectId,
+  );
   return (
-    <Card title={t('mkt.projects.tabs.tasks')} actions={<Link to={`/marketing/tasks?link=marketing_project:${projectId}`} className="text-sm text-brand-700 hover:underline">{t('mkt.tasks.add')}</Link>}>
+    <Card
+      title={t('mkt.projects.tabs.tasks')}
+      actions={
+        <Link
+          to={`/marketing/tasks?link=marketing_project:${projectId}`}
+          className="text-sm text-brand-700 hover:underline"
+        >
+          {t('mkt.tasks.add')}
+        </Link>
+      }
+    >
       {q.isLoading ? (
         <Spinner />
       ) : !items.length ? (
@@ -287,7 +386,9 @@ export function HistoryList({ items }: { items: HistoryEvent[] }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-medium text-slate-800">
               {t(`mkt.history.types.${e.type}`, { defaultValue: e.type })}
-              {e.to && ['state_changed', 'item_status'].includes(e.type) && ` → ${t(`mkt.history.values.${e.to}`, { defaultValue: e.to })}`}
+              {e.to &&
+                ['state_changed', 'item_status'].includes(e.type) &&
+                ` → ${t(`mkt.history.values.${e.to}`, { defaultValue: e.to })}`}
             </span>
             <span className="text-xs text-slate-500 tabular">{formatDateTime(e.at)}</span>
           </div>
@@ -302,15 +403,29 @@ export function HistoryList({ items }: { items: HistoryEvent[] }) {
 }
 function HistoryTab({ projectId }: { projectId: string }) {
   const { t } = useTranslation();
-  const q = useQuery({ queryKey: ['mkt', 'project', projectId, 'history'], queryFn: () => get<{ items: HistoryEvent[] }>(`/marketing/projects/${projectId}/history`) });
-  return <Card title={t('mkt.projects.tabs.history')}>{q.isLoading || !q.data ? <Spinner /> : <HistoryList items={q.data.items} />}</Card>;
+  const q = useQuery({
+    queryKey: ['mkt', 'project', projectId, 'history'],
+    queryFn: () => get<{ items: HistoryEvent[] }>(`/marketing/projects/${projectId}/history`),
+  });
+  return (
+    <Card title={t('mkt.projects.tabs.history')}>
+      {q.isLoading || !q.data ? <Spinner /> : <HistoryList items={q.data.items} />}
+    </Card>
+  );
 }
 
 function EditDialog({ p, meta, onClose }: { p: ProjectFull; meta: MarketingMeta; onClose: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const qc = useQueryClient();
-  const [f, setF] = useState({ nameAr: p.nameAr, strategy: p.strategy ?? '', ownerUserId: p.ownerUserId, startDate: p.startDate, endDate: p.endDate ?? '', budget: typeof p.plannedBudgetHalalas === 'number' ? String(p.plannedBudgetHalalas / 100) : '' });
+  const [f, setF] = useState({
+    nameAr: p.nameAr,
+    strategy: p.strategy ?? '',
+    ownerUserId: p.ownerUserId,
+    startDate: p.startDate,
+    endDate: p.endDate ?? '',
+    budget: typeof p.plannedBudgetHalalas === 'number' ? String(p.plannedBudgetHalalas / 100) : '',
+  });
   const [platforms, setPlatforms] = useState(p.platforms);
   const [segments, setSegments] = useState(p.segments);
   const [members, setMembers] = useState((p.members ?? []).map((m) => m.userId));
@@ -327,7 +442,13 @@ function EditDialog({ p, meta, onClose }: { p: ProjectFull; meta: MarketingMeta;
         endDate: f.endDate || null,
         ...(logo ? { logoAttachmentId: logo } : {}),
         // The team and the planned budget are the manager's fields; they are not sent by anyone else.
-        ...(manage ? { ownerUserId: f.ownerUserId, memberUserIds: members.filter((m) => m !== f.ownerUserId), plannedBudgetHalalas: f.budget ? Math.round(Number(f.budget) * 100) : null } : {}),
+        ...(manage
+          ? {
+              ownerUserId: f.ownerUserId,
+              memberUserIds: members.filter((m) => m !== f.ownerUserId),
+              plannedBudgetHalalas: f.budget ? Math.round(Number(f.budget) * 100) : null,
+            }
+          : {}),
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['mkt'] });
@@ -336,7 +457,8 @@ function EditDialog({ p, meta, onClose }: { p: ProjectFull; meta: MarketingMeta;
     },
     onError: (e) => toast(errorMessage(e), 'error'),
   });
-  const up = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
+  const up = (k: keyof typeof f) => (e: { target: { value: string } }) =>
+    setF((s) => ({ ...s, [k]: e.target.value }));
   return (
     <Dialog open onClose={onClose} title={t('mkt.projects.edit')}>
       <form
@@ -365,7 +487,13 @@ function EditDialog({ p, meta, onClose }: { p: ProjectFull; meta: MarketingMeta;
               </Select>
             </Field>
             <Field label={t('mkt.projects.members')}>
-              <CheckList options={meta.members.filter((m) => m.userId !== f.ownerUserId).map((m) => ({ value: m.userId, label: m.fullNameAr }))} value={members} onChange={setMembers} />
+              <CheckList
+                options={meta.members
+                  .filter((m) => m.userId !== f.ownerUserId)
+                  .map((m) => ({ value: m.userId, label: m.fullNameAr }))}
+                value={members}
+                onChange={setMembers}
+              />
             </Field>
             <Field label={t('mkt.projects.plannedBudget')} hint={t('mkt.projects.plannedBudgetHint')}>
               <Input type="number" dir="ltr" min={0} step="0.01" value={f.budget} onChange={up('budget')} />
@@ -373,10 +501,21 @@ function EditDialog({ p, meta, onClose }: { p: ProjectFull; meta: MarketingMeta;
           </>
         )}
         <Field label={t('mkt.projects.platforms')}>
-          <CheckList options={[...new Set([...meta.lists.platforms.values, ...platforms])].map((x) => ({ value: x, label: x }))} value={platforms} onChange={setPlatforms} />
+          <CheckList
+            options={[...new Set([...meta.lists.platforms.values, ...platforms])].map((x) => ({
+              value: x,
+              label: x,
+            }))}
+            value={platforms}
+            onChange={setPlatforms}
+          />
         </Field>
         <Field label={t('mkt.projects.segments')}>
-          <CheckList options={MKT_SEGMENTS.map((s) => ({ value: s, label: t(`mkt.segments.${s}`) }))} value={segments} onChange={setSegments} />
+          <CheckList
+            options={MKT_SEGMENTS.map((s) => ({ value: s, label: t(`mkt.segments.${s}`) }))}
+            value={segments}
+            onChange={setSegments}
+          />
         </Field>
         <div className="grid grid-cols-2 gap-2">
           <Field label={t('mkt.projects.startDate')} required>
@@ -434,7 +573,11 @@ function StateDialog({ p, onClose }: { p: ProjectFull; onClose: () => void }) {
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
-          <Button onClick={() => save.mutate()} loading={save.isPending} disabled={state === p.state || (needsReason && !reason.trim())}>
+          <Button
+            onClick={() => save.mutate()}
+            loading={save.isPending}
+            disabled={state === p.state || (needsReason && !reason.trim())}
+          >
             {t('actions.save')}
           </Button>
         </div>

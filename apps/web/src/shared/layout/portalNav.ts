@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   AlertTriangle,
   ArrowLeftRight,
+  AtSign,
   Award,
   BarChart3,
   Bell,
@@ -540,6 +541,19 @@ export const GROUPS: NavGroup[] = [
         icon: Send,
         show: (c) => c.can('marketing.leads', 'view'),
       },
+      // MKT-r2 [DECISIONS §25 MKT-r2 (a), (b), (d)]: for Marketing's members and the executive only.
+      {
+        to: '/marketing/influencers',
+        label: 'nav.mktInfluencers',
+        icon: Users,
+        show: (c) => c.hasRole('marketing_manager', 'marketing_staff', 'executive'),
+      },
+      {
+        to: '/marketing/social-accounts',
+        label: 'nav.mktSocialAccounts',
+        icon: AtSign,
+        show: (c) => c.hasRole('marketing_manager', 'marketing_staff', 'executive'),
+      },
       {
         to: '/marketing/expenses',
         label: 'nav.mktExpenses',
@@ -626,7 +640,12 @@ export const GROUPS: NavGroup[] = [
         label: 'nav.susKpiReports',
         icon: Gauge,
         show: (c) => c.can('sustainability.dashboard', 'view'),
-        also: ['/sustainability/reports', '/sustainability/annual-report', '/sustainability/impact', '/sustainability/targets'],
+        also: [
+          '/sustainability/reports',
+          '/sustainability/annual-report',
+          '/sustainability/impact',
+          '/sustainability/targets',
+        ],
       },
       {
         to: '/sustainability/plans',
@@ -1003,15 +1022,30 @@ export const GROUPS: NavGroup[] = [
         icon: ScrollText,
         show: reads('regulations'),
       },
-      { to: '/governance/library/policies', label: 'nav.govLibrary.policies', icon: FileCheck2, show: reads('policies') },
-      { to: '/governance/library/bylaws', label: 'nav.govLibrary.bylaws', icon: Landmark, show: reads('bylaws') },
+      {
+        to: '/governance/library/policies',
+        label: 'nav.govLibrary.policies',
+        icon: FileCheck2,
+        show: reads('policies'),
+      },
+      {
+        to: '/governance/library/bylaws',
+        label: 'nav.govLibrary.bylaws',
+        icon: Landmark,
+        show: reads('bylaws'),
+      },
       {
         to: '/governance/library/financial_statements',
         label: 'nav.govLibrary.financialStatements',
         icon: Receipt,
         show: reads('financial_statements'),
       },
-      { to: '/governance/library/surveys', label: 'nav.govLibrary.surveys', icon: ClipboardCheck, show: reads('surveys') },
+      {
+        to: '/governance/library/surveys',
+        label: 'nav.govLibrary.surveys',
+        icon: ClipboardCheck,
+        show: reads('surveys'),
+      },
     ],
   },
   {
@@ -1117,7 +1151,12 @@ export const GROUPS: NavGroup[] = [
         show: (c) => !!c.meta.governance?.attachments,
       },
       // GOV-r د «الخطابات الصادرة» [DECISIONS §34 GOV-r]: Governance, the executive and every department manager.
-      { to: '/governance/letters', label: 'nav.govLetters', icon: FileText, show: (c) => !!c.meta.governance?.letters },
+      {
+        to: '/governance/letters',
+        label: 'nav.govLetters',
+        icon: FileText,
+        show: (c) => !!c.meta.governance?.letters,
+      },
       {
         to: '/governance/settings',
         label: 'nav.govSettings',

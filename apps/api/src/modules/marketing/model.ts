@@ -4,6 +4,9 @@ import {
   MKT_ASSET_KINDS,
   MKT_ASSET_STATES,
   MKT_CAMPAIGN_FILE_EVENTS,
+  MKT_PROJECT_FOLDERS,
+  MKT_TEAM_FILE_EVENTS,
+  MKT_TEAM_FILE_KINDS,
   MKT_TRACKING_KINDS,
   MKT_TRACKING_METRICS,
   MKT_CAMPAIGN_STATES,
@@ -54,7 +57,11 @@ export const MktProject = model('MktProject', projectSchema);
 /** Append-only history of a project, a campaign or a plan [MKT §15.5 «حفظ سجل العمليات والتعديلات»] (golden rule 3). */
 const eventSchema = new Schema(
   {
-    recordType: { type: String, enum: ['project', 'campaign', 'plan', 'content', 'expense', 'ticket', 'asset'], required: true },
+    recordType: {
+      type: String,
+      enum: ['project', 'campaign', 'plan', 'content', 'expense', 'ticket', 'asset'],
+      required: true,
+    },
     recordId: { type: oid, required: true, index: true },
     projectId: { type: oid, index: true },
     type: { type: String, required: true },
@@ -202,7 +209,10 @@ const planSchema = new Schema(
   },
   { timestamps: true },
 );
-planSchema.index({ rootId: 1, version: 1 }, { unique: true, partialFilterExpression: { rootId: { $exists: true } } });
+planSchema.index(
+  { rootId: 1, version: 1 },
+  { unique: true, partialFilterExpression: { rootId: { $exists: true } } },
+);
 export type MktPlanDoc = InferSchemaType<typeof planSchema>;
 export const MktPlan = model('MktPlan', planSchema);
 
@@ -475,7 +485,12 @@ const ticketSchema = new Schema(
       approvedAmountHalalas: { type: Number },
     },
     delivery: { deliveredAt: { type: Date }, deliveredByName: { type: String }, note: { type: String } },
-    receipt: { confirmedByUserId: { type: oid, ref: 'User' }, confirmedByName: { type: String }, confirmedAt: { type: Date }, note: { type: String } },
+    receipt: {
+      confirmedByUserId: { type: oid, ref: 'User' },
+      confirmedByName: { type: String },
+      confirmedAt: { type: Date },
+      note: { type: String },
+    },
   },
   { timestamps: true },
 );
@@ -512,7 +527,10 @@ const trackingSchema = new Schema(
   },
   { timestamps: true },
 );
-trackingSchema.index({ promoCode: 1 }, { unique: true, partialFilterExpression: { promoCode: { $type: 'string' } } });
+trackingSchema.index(
+  { promoCode: 1 },
+  { unique: true, partialFilterExpression: { promoCode: { $type: 'string' } } },
+);
 export type MktTrackingDoc = InferSchemaType<typeof trackingSchema>;
 export const MktTracking = model('MktTracking', trackingSchema);
 
@@ -590,7 +608,6 @@ const connectionSchema = new Schema(
 );
 export const MktConnection = model('MktConnection', connectionSchema);
 
-
 /**
  * «ملفات الحملات للمبيعات» [MKT §4, §5, §14; DECISIONS §25 MKT-r (a)]: one Excel file of leads per campaign, named after
  * the campaign (read live from it). Its versions are `core/documents` rows (`ownerType: marketing_campaign_file`) — each
@@ -612,7 +629,11 @@ const campaignFileSchema = new Schema(
 );
 // One file per campaign: a second upload is a new version of the same file (nothing in this slice removes a file).
 campaignFileSchema.index({ campaignId: 1 }, { unique: true });
-export type MktCampaignFileDoc = InferSchemaType<typeof campaignFileSchema> & { _id: unknown; createdAt?: Date; updatedAt?: Date };
+export type MktCampaignFileDoc = InferSchemaType<typeof campaignFileSchema> & {
+  _id: unknown;
+  createdAt?: Date;
+  updatedAt?: Date;
+};
 export const MktCampaignFile = model('MktCampaignFile', campaignFileSchema);
 
 /** The file's own history: every upload, new version and download — inserted, never changed (golden rules 3–4). */
@@ -633,3 +654,51 @@ const campaignFileEventSchema = new Schema(
 );
 campaignFileEventSchema.index({ fileId: 1, at: 1 });
 export const MktCampaignFileEvent = model('MktCampaignFileEvent', campaignFileEventSchema);
+
+/**
+ * MKT-r2 [DECISIONS §25 MKT-r2]: Marketing's own files — «المؤثرون», «حسابات السوشيال ميديا» and «ملفات عامة» (no project).
+ * One record per named file of a shelf (and folder, for the general files); its versions are `core/documents` rows
+ * (`ownerType: marketing_team_file`), the old ones kept. Nothing in this slice removes a file.
+ */
+const teamFileSchema = new Schema(
+  {
+    kind: { type: String, enum: MKT_TEAM_FILE_KINDS, required: true, index: true },
+    name: { type: String, required: true },
+    /** The name as compared for duplicates: trimmed, spaces folded, Arabic letters normalized, lower case. */
+    nameKey: { type: String, required: true },
+    /** «ملفات عامة» only: the folder it sits in; `null` for the two Excel shelves. */
+    folder: { type: String, enum: [...MKT_PROJECT_FOLDERS, null], default: null },
+    departmentId: { type: oid, ref: 'Department', required: true },
+    /** The current version (the documents' highest). */
+    version: { type: Number, default: 1 },
+    createdByUserId: { type: oid, ref: 'User', required: true },
+    createdByName: { type: String, default: '' },
+    deletedAt: { type: Date, default: null },
+  },
+  { timestamps: true },
+);
+// One file per name on a shelf (and folder): a second upload under the same name is a new version of it.
+teamFileSchema.index({ kind: 1, folder: 1, nameKey: 1 }, { unique: true });
+export type MktTeamFileDoc = InferSchemaType<typeof teamFileSchema> & {
+  _id: unknown;
+  createdAt?: Date;
+  updatedAt?: Date;
+};
+export const MktTeamFile = model('MktTeamFile', teamFileSchema);
+
+/** The file's own history: every upload, new version and download — inserted, never changed (golden rules 3–4). */
+const teamFileEventSchema = new Schema(
+  {
+    fileId: { type: oid, required: true, index: true },
+    kind: { type: String, enum: MKT_TEAM_FILE_KINDS, required: true },
+    type: { type: String, enum: MKT_TEAM_FILE_EVENTS, required: true },
+    version: { type: Number, default: null },
+    note: { type: String, default: '' },
+    byUserId: { type: oid, ref: 'User', required: true },
+    byName: { type: String, default: '' },
+    at: { type: Date, required: true, default: () => new Date(), index: true },
+  },
+  { versionKey: false },
+);
+teamFileEventSchema.index({ fileId: 1, at: 1 });
+export const MktTeamFileEvent = model('MktTeamFileEvent', teamFileEventSchema);

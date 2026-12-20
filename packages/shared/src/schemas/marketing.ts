@@ -112,7 +112,13 @@ export const MKT_CONTENT_TYPE_AR: Record<MktContentType, string> = {
   reel: 'ريلز',
 };
 /** M1 uses `draft` and `published`; the approval states arrive with the M3 flow [MKT §2.7]. */
-export const MKT_CONTENT_STATES = ['draft', 'awaiting_approval', 'approved', 'rejected', 'published'] as const;
+export const MKT_CONTENT_STATES = [
+  'draft',
+  'awaiting_approval',
+  'approved',
+  'rejected',
+  'published',
+] as const;
 export type MktContentState = (typeof MKT_CONTENT_STATES)[number];
 export const MKT_CONTENT_STATE_AR: Record<MktContentState, string> = {
   draft: 'مسودة',
@@ -157,10 +163,42 @@ export interface MktMetricSeed {
  * runtime («إمكانية إضافة مؤشرات جديدة عند الحاجة», §12.2, §15.9). Names are the spec's words.
  */
 export const MKT_BUILTIN_METRICS: MktMetricSeed[] = [
-  { code: 'posts', nameAr: 'عدد المنشورات', unit: 'count', direction: 'higher', computeKey: 'content.all', kpi: true, analysis: true },
-  { code: 'photos', nameAr: 'عدد الصور', unit: 'count', direction: 'higher', computeKey: 'content.photo', kpi: true, analysis: true },
-  { code: 'videos', nameAr: 'عدد الفيديوهات', unit: 'count', direction: 'higher', computeKey: 'content.video', kpi: true, analysis: true },
-  { code: 'reels', nameAr: 'عدد الريلز', unit: 'count', direction: 'higher', computeKey: 'content.reel', kpi: true, analysis: true },
+  {
+    code: 'posts',
+    nameAr: 'عدد المنشورات',
+    unit: 'count',
+    direction: 'higher',
+    computeKey: 'content.all',
+    kpi: true,
+    analysis: true,
+  },
+  {
+    code: 'photos',
+    nameAr: 'عدد الصور',
+    unit: 'count',
+    direction: 'higher',
+    computeKey: 'content.photo',
+    kpi: true,
+    analysis: true,
+  },
+  {
+    code: 'videos',
+    nameAr: 'عدد الفيديوهات',
+    unit: 'count',
+    direction: 'higher',
+    computeKey: 'content.video',
+    kpi: true,
+    analysis: true,
+  },
+  {
+    code: 'reels',
+    nameAr: 'عدد الريلز',
+    unit: 'count',
+    direction: 'higher',
+    computeKey: 'content.reel',
+    kpi: true,
+    analysis: true,
+  },
   { code: 'views', nameAr: 'عدد المشاهدات', unit: 'count', direction: 'higher', analysis: true },
   { code: 'likes', nameAr: 'عدد الإعجابات', unit: 'count', direction: 'higher', analysis: true },
   { code: 'comments', nameAr: 'عدد التعليقات', unit: 'count', direction: 'higher', analysis: true },
@@ -169,7 +207,13 @@ export const MKT_BUILTIN_METRICS: MktMetricSeed[] = [
   { code: 'visits', nameAr: 'عدد الزيارات', unit: 'count', direction: 'higher', analysis: true },
   { code: 'additions', nameAr: 'عدد الإضافات', unit: 'count', direction: 'higher', analysis: true },
   { code: 'leads', nameAr: 'عدد العملاء المحتملين', unit: 'count', direction: 'higher', analysis: true },
-  { code: 'promo_customers', nameAr: 'عدد العملاء من الترويج', unit: 'count', direction: 'higher', analysis: true },
+  {
+    code: 'promo_customers',
+    nameAr: 'عدد العملاء من الترويج',
+    unit: 'count',
+    direction: 'higher',
+    analysis: true,
+  },
   { code: 'downloads', nameAr: 'التحميلات الجديدة', unit: 'count', direction: 'higher', kpi: true },
   { code: 'eligible_downloads', nameAr: 'التحميلات المؤهلة للقياس', unit: 'count', direction: 'higher' },
   { code: 'first_orders', nameAr: 'المستخدمون الذين نفذوا أول طلب', unit: 'count', direction: 'higher' },
@@ -195,17 +239,64 @@ export const MKT_BUILTIN_METRICS: MktMetricSeed[] = [
     kpi: true,
     specTarget: 300,
   },
-  { code: 'b2b_leads', nameAr: 'العملاء المحتملون من الشركات', unit: 'count', direction: 'higher', computeKey: 'leads.to_sales', kpi: true },
-  { code: 'content_adherence', nameAr: 'نسبة الالتزام بخطة المحتوى', unit: 'bp', direction: 'higher', computeKey: 'plan.content_adherence', kpi: true },
-  { code: 'operating_plan_adherence', nameAr: 'نسبة إنجاز الخطة التشغيلية', unit: 'bp', direction: 'higher', computeKey: 'plan.operating_adherence', kpi: true },
-  { code: 'campaigns_executed', nameAr: 'عدد الحملات المنفذة', unit: 'count', direction: 'higher', computeKey: 'campaigns.executed' },
-  { code: 'spend', nameAr: 'المصروفات التسويقية', unit: 'halalas', direction: 'lower', computeKey: 'expenses.paid' },
-  { code: 'cac', nameAr: 'تكلفة اكتساب العميل (CAC)', unit: 'halalas', direction: 'lower', computeKey: 'cac', kpi: true },
+  {
+    code: 'b2b_leads',
+    nameAr: 'العملاء المحتملون من الشركات',
+    unit: 'count',
+    direction: 'higher',
+    computeKey: 'leads.to_sales',
+    kpi: true,
+  },
+  {
+    code: 'content_adherence',
+    nameAr: 'نسبة الالتزام بخطة المحتوى',
+    unit: 'bp',
+    direction: 'higher',
+    computeKey: 'plan.content_adherence',
+    kpi: true,
+  },
+  {
+    code: 'operating_plan_adherence',
+    nameAr: 'نسبة إنجاز الخطة التشغيلية',
+    unit: 'bp',
+    direction: 'higher',
+    computeKey: 'plan.operating_adherence',
+    kpi: true,
+  },
+  {
+    code: 'campaigns_executed',
+    nameAr: 'عدد الحملات المنفذة',
+    unit: 'count',
+    direction: 'higher',
+    computeKey: 'campaigns.executed',
+  },
+  {
+    code: 'spend',
+    nameAr: 'المصروفات التسويقية',
+    unit: 'halalas',
+    direction: 'lower',
+    computeKey: 'expenses.paid',
+  },
+  {
+    code: 'cac',
+    nameAr: 'تكلفة اكتساب العميل (CAC)',
+    unit: 'halalas',
+    direction: 'lower',
+    computeKey: 'cac',
+    kpi: true,
+  },
 ];
 export const MKT_KPI_CODE = (code: string) => `mkt.${code}`;
 
 /** Card status [MKT §13]: «قيد التنفيذ» while the period is open and the target is not met yet (the spec's example). */
-export const MKT_KPI_STATUSES = ['in_progress', 'achieved', 'below', 'exceeded', 'no_target', 'no_data'] as const;
+export const MKT_KPI_STATUSES = [
+  'in_progress',
+  'achieved',
+  'below',
+  'exceeded',
+  'no_target',
+  'no_data',
+] as const;
 export type MktKpiStatus = (typeof MKT_KPI_STATUSES)[number];
 export const MKT_KPI_STATUS_AR: Record<MktKpiStatus, string> = {
   in_progress: 'قيد التنفيذ',
@@ -238,7 +329,10 @@ export const createMktProjectSchema = z
     logoAttachmentId: objectIdSchema.optional(),
   })
   .strict()
-  .refine((p) => !p.endDate || p.endDate >= p.startDate, { message: 'تاريخ النهاية قبل تاريخ البداية', path: ['endDate'] });
+  .refine((p) => !p.endDate || p.endDate >= p.startDate, {
+    message: 'تاريخ النهاية قبل تاريخ البداية',
+    path: ['endDate'],
+  });
 export type CreateMktProjectInput = z.infer<typeof createMktProjectSchema>;
 export const updateMktProjectSchema = z
   .object({
@@ -295,7 +389,10 @@ export const mktContractSchema = z
     notes: text(2000).optional(),
   })
   .strict()
-  .refine((c) => !c.endDate || c.endDate >= c.startDate, { message: 'تاريخ النهاية قبل تاريخ البداية', path: ['endDate'] });
+  .refine((c) => !c.endDate || c.endDate >= c.startDate, {
+    message: 'تاريخ النهاية قبل تاريخ البداية',
+    path: ['endDate'],
+  });
 export type MktContractInput = z.infer<typeof mktContractSchema>;
 
 export const createMktCampaignSchema = z
@@ -367,13 +464,19 @@ export const createMktPlanSchema = z
     items: z.array(planItemSchema).max(500).default([]),
   })
   .strict()
-  .refine((p) => p.kind !== 'content_month' || !!p.month, { message: 'حدّد الشهر لتقويم المحتوى', path: ['month'] });
+  .refine((p) => p.kind !== 'content_month' || !!p.month, {
+    message: 'حدّد الشهر لتقويم المحتوى',
+    path: ['month'],
+  });
 export type CreateMktPlanInput = z.infer<typeof createMktPlanSchema>;
 export const updateMktPlanSchema = z
   .object({
     title: name.optional(),
     attachmentId: objectIdSchema.nullable().optional(),
-    items: z.array(planItemSchema.extend({ _id: objectIdSchema.optional() })).max(500).optional(),
+    items: z
+      .array(planItemSchema.extend({ _id: objectIdSchema.optional() }))
+      .max(500)
+      .optional(),
   })
   .strict();
 export type UpdateMktPlanInput = z.infer<typeof updateMktPlanSchema>;
@@ -408,7 +511,10 @@ export const createMktContentSchema = z
   .strict();
 export type CreateMktContentInput = z.infer<typeof createMktContentSchema>;
 export const publishMktContentSchema = z
-  .object({ publishedAt: strictDateSchema.optional(), publishedUrl: z.string().trim().url().max(500).optional() })
+  .object({
+    publishedAt: strictDateSchema.optional(),
+    publishedUrl: z.string().trim().url().max(500).optional(),
+  })
   .strict();
 export const listMktContentQuerySchema = z.object({
   projectId: objectIdSchema.optional(),
@@ -438,20 +544,49 @@ export const mktAnalysisFormSchema = z
 export const setMktTargetSchema = z
   .object(
     {
-      metricCode: z.string(requiredAr('اختر المؤشر')).trim().min(1, 'اختر المؤشر').max(60, 'اختر المؤشر من القائمة'),
-      period: z.string(requiredAr('اختر الشهر', 'الشهر بصيغة YYYY-MM')).regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الشهر بصيغة YYYY-MM'),
-      scope: z.enum(MKT_TARGET_SCOPES, { errorMap: () => ({ message: 'اختر المستهدف: للقسم أو لمشروع أو لحملة' }) }),
-      scopeId: z.string(requiredAr('حدّد المشروع أو الحملة')).regex(/^[a-f\d]{24}$/i, 'معرّف غير صالح').optional(),
+      metricCode: z
+        .string(requiredAr('اختر المؤشر'))
+        .trim()
+        .min(1, 'اختر المؤشر')
+        .max(60, 'اختر المؤشر من القائمة'),
+      period: z
+        .string(requiredAr('اختر الشهر', 'الشهر بصيغة YYYY-MM'))
+        .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'الشهر بصيغة YYYY-MM'),
+      scope: z.enum(MKT_TARGET_SCOPES, {
+        errorMap: () => ({ message: 'اختر المستهدف: للقسم أو لمشروع أو لحملة' }),
+      }),
+      scopeId: z
+        .string(requiredAr('حدّد المشروع أو الحملة'))
+        .regex(/^[a-f\d]{24}$/i, 'معرّف غير صالح')
+        .optional(),
       platform: z.string(requiredAr('المنصة نص')).trim().max(60, 'اختر المنصة من القائمة').optional(),
-      value: z.number(requiredAr('القيمة مطلوبة', 'القيمة رقم')).int('القيمة عدد صحيح').min(0, 'القيمة لا تكون سالبة').max(1_000_000_000_000, 'القيمة كبيرة جداً'),
+      value: z
+        .number(requiredAr('القيمة مطلوبة', 'القيمة رقم'))
+        .int('القيمة عدد صحيح')
+        .min(0, 'القيمة لا تكون سالبة')
+        .max(1_000_000_000_000, 'القيمة كبيرة جداً'),
       reason: z.string(requiredAr('السبب نص')).trim().max(1000, 'السبب لا يتجاوز 1000 حرف').optional(),
     },
     requiredAr('بيانات المستهدف مطلوبة'),
   )
   .strict('حقل غير معروف في المستهدف')
-  .refine((t) => t.scope === 'department' || !!t.scopeId, { message: 'حدّد المشروع أو الحملة', path: ['scopeId'] });
+  .refine((t) => t.scope === 'department' || !!t.scopeId, {
+    message: 'حدّد المشروع أو الحملة',
+    path: ['scopeId'],
+  });
 export type SetMktTargetInput = z.infer<typeof setMktTargetSchema>;
-export const withdrawMktTargetSchema = z.object({ reason: z.string(requiredAr('اذكر سبب السحب')).trim().min(2, 'اذكر سبب السحب').max(1000, 'السبب لا يتجاوز 1000 حرف') }, requiredAr('اذكر سبب السحب')).strict('حقل غير معروف');
+export const withdrawMktTargetSchema = z
+  .object(
+    {
+      reason: z
+        .string(requiredAr('اذكر سبب السحب'))
+        .trim()
+        .min(2, 'اذكر سبب السحب')
+        .max(1000, 'السبب لا يتجاوز 1000 حرف'),
+    },
+    requiredAr('اذكر سبب السحب'),
+  )
+  .strict('حقل غير معروف');
 export const listMktTargetsQuerySchema = z.object({
   period: periodSchema.optional(),
   scope: z.enum(MKT_TARGET_SCOPES).optional(),
@@ -548,24 +683,67 @@ export const MKT_REPORTS = [
   { resource: 'marketing.report.campaign_monthly', labelAr: 'تقرير أداء شهري لكل حملة', slice: 'M1' },
   { resource: 'marketing.report.platform', labelAr: 'تقرير أداء لكل منصة تسويقية', slice: 'M1' },
   { resource: 'marketing.report.expenses_budget', labelAr: 'تقرير المصروفات والميزانية', slice: 'M2' },
-  { resource: 'marketing.report.campaign_results', labelAr: 'تقرير التحميلات والعملاء الجدد والطلبات الناتجة عن الحملات', slice: 'M3' },
-  { resource: 'marketing.report.content_by_type_platform', labelAr: 'تقرير المحتوى المنشور حسب النوع والمنصة', slice: 'M1' },
-  { resource: 'marketing.report.target_vs_actual', labelAr: 'تقرير مقارنة المستهدف بالنتائج الفعلية', slice: 'M1' },
-  { resource: 'marketing.report.leads_to_sales', labelAr: 'تقرير العملاء المحتملين المحولين إلى قسم المبيعات', slice: 'M3' },
+  {
+    resource: 'marketing.report.campaign_results',
+    labelAr: 'تقرير التحميلات والعملاء الجدد والطلبات الناتجة عن الحملات',
+    slice: 'M3',
+  },
+  {
+    resource: 'marketing.report.content_by_type_platform',
+    labelAr: 'تقرير المحتوى المنشور حسب النوع والمنصة',
+    slice: 'M1',
+  },
+  {
+    resource: 'marketing.report.target_vs_actual',
+    labelAr: 'تقرير مقارنة المستهدف بالنتائج الفعلية',
+    slice: 'M1',
+  },
+  {
+    resource: 'marketing.report.leads_to_sales',
+    labelAr: 'تقرير العملاء المحتملين المحولين إلى قسم المبيعات',
+    slice: 'M3',
+  },
 ] as const;
 
 // ---- M2: expenses [MKT §8] and procurement tickets [MKT §10] ---------------------------------------
 /** Provisional lists: «نوع الطلب» has no values in MKT §8.1 / §10.1; the Marketing manager edits them. */
-export const DEFAULT_MKT_EXPENSE_TYPES = ['إعلانات ممولة', 'مؤثرون ومشاهير', 'إنتاج محتوى', 'مطبوعات', 'فعاليات ومعارض', 'اشتراكات وأدوات', 'أخرى'];
-export const DEFAULT_MKT_PROCUREMENT_TYPES = ['مطبوعات', 'هدايا دعائية', 'تجهيزات فعاليات', 'خدمات تصوير وإنتاج', 'أخرى'];
+export const DEFAULT_MKT_EXPENSE_TYPES = [
+  'إعلانات ممولة',
+  'مؤثرون ومشاهير',
+  'إنتاج محتوى',
+  'مطبوعات',
+  'فعاليات ومعارض',
+  'اشتراكات وأدوات',
+  'أخرى',
+];
+export const DEFAULT_MKT_PROCUREMENT_TYPES = [
+  'مطبوعات',
+  'هدايا دعائية',
+  'تجهيزات فعاليات',
+  'خدمات تصوير وإنتاج',
+  'أخرى',
+];
 
 /** Who holds a request now: the same record moves between departments (golden rule 6). */
 export const MKT_REQUEST_HOLDERS = ['marketing', 'procurement', 'finance'] as const;
 export type MktRequestHolder = (typeof MKT_REQUEST_HOLDERS)[number];
-export const MKT_REQUEST_HOLDER_AR: Record<MktRequestHolder, string> = { marketing: 'التسويق', procurement: 'المشتريات', finance: 'المالية' };
+export const MKT_REQUEST_HOLDER_AR: Record<MktRequestHolder, string> = {
+  marketing: 'التسويق',
+  procurement: 'المشتريات',
+  finance: 'المالية',
+};
 
 /** MKT §8.2 «الحالات المقترحة» + «يحتاج استكمال بيانات» (FIN §5; DECISIONS §25 Q3). */
-export const MKT_EXPENSE_STATES = ['new', 'at_finance', 'finance_needs_info', 'approved', 'rejected', 'paying', 'paid', 'cancelled'] as const;
+export const MKT_EXPENSE_STATES = [
+  'new',
+  'at_finance',
+  'finance_needs_info',
+  'approved',
+  'rejected',
+  'paying',
+  'paid',
+  'cancelled',
+] as const;
 export type MktExpenseState = (typeof MKT_EXPENSE_STATES)[number];
 export const MKT_EXPENSE_STATE_AR: Record<MktExpenseState, string> = {
   new: 'جديد',
@@ -598,11 +776,29 @@ export const MKT_EXPENSE_HOLDER: Record<MktExpenseState, MktRequestHolder> = {
   paid: 'marketing',
   cancelled: 'marketing',
 };
-export const MKT_EXPENSE_ACTIONS = ['submit', 'cancel', 'finance_return', 'finance_approve', 'finance_reject', 'start_payment', 'mark_paid'] as const;
+export const MKT_EXPENSE_ACTIONS = [
+  'submit',
+  'cancel',
+  'finance_return',
+  'finance_approve',
+  'finance_reject',
+  'start_payment',
+  'mark_paid',
+] as const;
 export type MktExpenseAction = (typeof MKT_EXPENSE_ACTIONS)[number];
 
 /** MKT §10.2 «الحالات», verbatim. */
-export const MKT_TICKET_STATES = ['new', 'under_review', 'at_finance', 'approved', 'executing', 'processing', 'delivered', 'rejected', 'cancelled'] as const;
+export const MKT_TICKET_STATES = [
+  'new',
+  'under_review',
+  'at_finance',
+  'approved',
+  'executing',
+  'processing',
+  'delivered',
+  'rejected',
+  'cancelled',
+] as const;
 export type MktTicketState = (typeof MKT_TICKET_STATES)[number];
 export const MKT_TICKET_STATE_AR: Record<MktTicketState, string> = {
   new: 'جديد',
@@ -626,7 +822,18 @@ export const MKT_TICKET_HOLDER: Record<MktTicketState, MktRequestHolder> = {
   rejected: 'marketing',
   cancelled: 'marketing',
 };
-export const MKT_TICKET_ACTIONS = ['submit', 'cancel', 'send_to_finance', 'procurement_reject', 'finance_return', 'finance_approve', 'finance_reject', 'start_execution', 'mark_processing', 'deliver'] as const;
+export const MKT_TICKET_ACTIONS = [
+  'submit',
+  'cancel',
+  'send_to_finance',
+  'procurement_reject',
+  'finance_return',
+  'finance_approve',
+  'finance_reject',
+  'start_execution',
+  'mark_processing',
+  'deliver',
+] as const;
 export type MktTicketAction = (typeof MKT_TICKET_ACTIONS)[number];
 
 const requestType = z.string().trim().min(1).max(60);
@@ -641,7 +848,10 @@ export const createMktExpenseSchema = z
     attachmentIds,
   })
   .strict()
-  .refine((e) => !!e.projectId || !!e.campaignId, { message: 'اربط الطلب بمشروع أو حملة', path: ['projectId'] });
+  .refine((e) => !!e.projectId || !!e.campaignId, {
+    message: 'اربط الطلب بمشروع أو حملة',
+    path: ['projectId'],
+  });
 export type CreateMktExpenseInput = z.infer<typeof createMktExpenseSchema>;
 export const updateMktExpenseSchema = z
   .object({
@@ -701,7 +911,10 @@ export const createMktTicketSchema = z
     notes: text(2000).optional(),
   })
   .strict()
-  .refine((e) => !!e.projectId || !!e.eventId, { message: 'اربط التذكرة بمشروع أو مناسبة', path: ['projectId'] });
+  .refine((e) => !!e.projectId || !!e.eventId, {
+    message: 'اربط التذكرة بمشروع أو مناسبة',
+    path: ['projectId'],
+  });
 export type CreateMktTicketInput = z.infer<typeof createMktTicketSchema>;
 export const updateMktTicketSchema = z
   .object({
@@ -743,11 +956,19 @@ export const listMktTicketsQuerySchema = z.object({ ...requestListBase, eventId:
 // ---- M3: tracking links and promo codes [MKT §2.4, MKT-01] -----------------------------------------
 export const MKT_TRACKING_KINDS = ['utm', 'promo'] as const;
 export type MktTrackingKind = (typeof MKT_TRACKING_KINDS)[number];
-export const MKT_TRACKING_KIND_AR: Record<MktTrackingKind, string> = { utm: 'رابط تتبع', promo: 'رمز ترويجي' };
+export const MKT_TRACKING_KIND_AR: Record<MktTrackingKind, string> = {
+  utm: 'رابط تتبع',
+  promo: 'رمز ترويجي',
+};
 /** What a link or a code is measured by: «التحميلات والتسجيلات والطلبات الناتجة عنها» (+ first orders for the §4 KPI). */
 export const MKT_TRACKING_METRICS = ['downloads', 'signups', 'orders', 'first_orders'] as const;
 export type MktTrackingMetric = (typeof MKT_TRACKING_METRICS)[number];
-const utmPart = z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9_.-]+$/, 'أحرف لاتينية وأرقام و _ . - فقط');
+const utmPart = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .regex(/^[A-Za-z0-9_.-]+$/, 'أحرف لاتينية وأرقام و _ . - فقط');
 export const createMktTrackingSchema = z
   .object({
     kind: z.enum(MKT_TRACKING_KINDS),
@@ -760,12 +981,24 @@ export const createMktTrackingSchema = z
     utmCampaign: utmPart.optional(),
     utmContent: utmPart.optional(),
     /** Promo code: unique across the system, stored upper-case. */
-    promoCode: z.string().trim().min(3).max(30).regex(/^[A-Za-z0-9_-]+$/, 'أحرف لاتينية وأرقام فقط').optional(),
+    promoCode: z
+      .string()
+      .trim()
+      .min(3)
+      .max(30)
+      .regex(/^[A-Za-z0-9_-]+$/, 'أحرف لاتينية وأرقام فقط')
+      .optional(),
     notes: text(1000).optional(),
   })
   .strict()
-  .refine((t) => t.kind !== 'utm' || (!!t.baseUrl && !!t.utmSource && !!t.utmMedium && !!t.utmCampaign), { message: 'أكمل الرابط ومصدر UTM ووسيطه واسم الحملة', path: ['baseUrl'] })
-  .refine((t) => t.kind !== 'promo' || !!t.promoCode, { message: 'اكتب الرمز الترويجي', path: ['promoCode'] });
+  .refine((t) => t.kind !== 'utm' || (!!t.baseUrl && !!t.utmSource && !!t.utmMedium && !!t.utmCampaign), {
+    message: 'أكمل الرابط ومصدر UTM ووسيطه واسم الحملة',
+    path: ['baseUrl'],
+  })
+  .refine((t) => t.kind !== 'promo' || !!t.promoCode, {
+    message: 'اكتب الرمز الترويجي',
+    path: ['promoCode'],
+  });
 export type CreateMktTrackingInput = z.infer<typeof createMktTrackingSchema>;
 export const mktTrackingResultSchema = z
   .object({
@@ -781,7 +1014,19 @@ export const importMktTrackingResultsSchema = z
     /** The file or tool the figures came from («مع تسجيل مصدر البيانات» — MKT §12.2). */
     sourceDetail: z.string().trim().min(2).max(200),
     asOf: strictDateSchema.optional(),
-    rows: z.array(z.object({ trackingId: objectIdSchema.optional(), code: z.string().trim().max(120).optional(), metricCode: z.enum(MKT_TRACKING_METRICS), value: z.number().int().min(0).max(1_000_000_000) }).strict()).min(1).max(500),
+    rows: z
+      .array(
+        z
+          .object({
+            trackingId: objectIdSchema.optional(),
+            code: z.string().trim().max(120).optional(),
+            metricCode: z.enum(MKT_TRACKING_METRICS),
+            value: z.number().int().min(0).max(1_000_000_000),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(500),
   })
   .strict();
 export type ImportMktTrackingResultsInput = z.infer<typeof importMktTrackingResultsSchema>;
@@ -799,9 +1044,16 @@ export const referMktLeadSchema = z
     notes: text(2000).optional(),
   })
   .strict()
-  .refine((l) => !!l.campaignId || !!l.projectId, { message: 'اربط العميل المحتمل بحملة أو مشروع', path: ['campaignId'] });
+  .refine((l) => !!l.campaignId || !!l.projectId, {
+    message: 'اربط العميل المحتمل بحملة أو مشروع',
+    path: ['campaignId'],
+  });
 export type ReferMktLeadInput = z.infer<typeof referMktLeadSchema>;
-export const listMktLeadsQuerySchema = z.object({ projectId: objectIdSchema.optional(), campaignId: objectIdSchema.optional(), period: periodSchema.optional() });
+export const listMktLeadsQuerySchema = z.object({
+  projectId: objectIdSchema.optional(),
+  campaignId: objectIdSchema.optional(),
+  period: periodSchema.optional(),
+});
 
 // ---- MKT-r (a): «ملفات الحملات للمبيعات» [MKT §4, §5, §14; DECISIONS §25 MKT-r] --------------------------
 /** One Excel file per campaign, named after the campaign; a new version never replaces the old one. */
@@ -817,25 +1069,124 @@ export const createMktCampaignFileSchema = z
   .object({ campaignId: objectIdSchema, fileId: objectIdSchema, note: text(500).optional() })
   .strict();
 export type CreateMktCampaignFileInput = z.infer<typeof createMktCampaignFileSchema>;
-export const addMktCampaignFileVersionSchema = z.object({ fileId: objectIdSchema, note: text(500).optional() }).strict();
+export const addMktCampaignFileVersionSchema = z
+  .object({ fileId: objectIdSchema, note: text(500).optional() })
+  .strict();
 export type AddMktCampaignFileVersionInput = z.infer<typeof addMktCampaignFileVersionSchema>;
-export const listMktCampaignFilesQuerySchema = z.object({ campaignId: objectIdSchema.optional(), q: z.string().trim().max(100).optional() });
+export const listMktCampaignFilesQuerySchema = z.object({
+  campaignId: objectIdSchema.optional(),
+  q: z.string().trim().max(100).optional(),
+});
 export type ListMktCampaignFilesQuery = z.infer<typeof listMktCampaignFilesQuerySchema>;
+
+// ---- MKT-r2: Marketing's own files [MKT §6.3, §7.1, §14, §15.11; DECISIONS §25 MKT-r2] ---------------------------
+/**
+ * Three shelves of files kept by the Marketing team on the same machinery as the campaign files (versions as documents,
+ * the old ones kept, every upload and download logged): «المؤثرون» and «حسابات السوشيال ميديا» are Excel files;
+ * «ملفات عامة» holds any accepted file that belongs to no project, sorted into the project folders.
+ */
+export const MKT_TEAM_FILE_KINDS = ['influencers', 'social_accounts', 'general'] as const;
+export type MktTeamFileKind = (typeof MKT_TEAM_FILE_KINDS)[number];
+export const MKT_TEAM_FILE_KIND_AR: Record<MktTeamFileKind, string> = {
+  influencers: 'المؤثرون',
+  social_accounts: 'حسابات السوشيال ميديا',
+  general: 'ملفات عامة',
+};
+/** The kinds whose files are Excel (.xlsx) only. */
+export const MKT_TEAM_FILE_EXCEL_KINDS: readonly MktTeamFileKind[] = ['influencers', 'social_accounts'];
+/**
+ * «مرفقات المشروع» as the team keeps them in Teams: five folders, each the view of a field of the project file [MKT §7.1].
+ * `types` are the project document types each folder shows (the logo is the project's own field, contracts the
+ * collaboration contracts); every project document falls in exactly one folder.
+ */
+export const MKT_PROJECT_FOLDERS = ['reports', 'plan', 'logo', 'contracts', 'documents'] as const;
+export type MktProjectFolder = (typeof MKT_PROJECT_FOLDERS)[number];
+export const MKT_PROJECT_FOLDER_AR: Record<MktProjectFolder, string> = {
+  reports: 'التقارير',
+  plan: 'الخطة',
+  logo: 'الشعار',
+  contracts: 'العقود',
+  documents: 'المستندات',
+};
+export const MKT_PROJECT_FOLDER_TYPES: Record<MktProjectFolder, readonly MktDocumentType[]> = {
+  reports: ['performance_report', 'event_report', 'campaign_report'],
+  plan: ['operating_plan'],
+  logo: [],
+  contracts: ['contract'],
+  documents: ['official', 'profile', 'financial'],
+};
+/** The folder a project document belongs to (its type before any `:` suffix). */
+export const mktFolderOfDocumentType = (type: string): MktProjectFolder => {
+  const base = type.split(':')[0];
+  for (const f of MKT_PROJECT_FOLDERS)
+    if ((MKT_PROJECT_FOLDER_TYPES[f] as readonly string[]).includes(base)) return f;
+  return 'documents';
+};
+export const MKT_TEAM_FILE_EVENTS = ['uploaded', 'version_added', 'downloaded'] as const;
+export type MktTeamFileEvent = (typeof MKT_TEAM_FILE_EVENTS)[number];
+export const MKT_TEAM_FILE_EVENT_AR: Record<MktTeamFileEvent, string> = {
+  uploaded: 'رفع الملف',
+  version_added: 'رفع نسخة جديدة',
+  downloaded: 'تنزيل',
+};
+export const createMktTeamFileSchema = z
+  .object({
+    kind: z.enum(MKT_TEAM_FILE_KINDS),
+    name: z.string().trim().min(2).max(120),
+    /** «ملفات عامة» only: the folder the file sits in. */
+    folder: z.enum(MKT_PROJECT_FOLDERS).optional(),
+    fileId: objectIdSchema,
+    note: text(500).optional(),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    if (v.kind === 'general' && !v.folder)
+      ctx.addIssue({ code: 'custom', path: ['folder'], message: 'اختر المجلد' });
+    if (v.kind !== 'general' && v.folder)
+      ctx.addIssue({ code: 'custom', path: ['folder'], message: 'المجلدات للملفات العامة فقط' });
+  });
+export type CreateMktTeamFileInput = z.infer<typeof createMktTeamFileSchema>;
+export const addMktTeamFileVersionSchema = z
+  .object({ fileId: objectIdSchema, note: text(500).optional() })
+  .strict();
+export type AddMktTeamFileVersionInput = z.infer<typeof addMktTeamFileVersionSchema>;
+export const listMktTeamFilesQuerySchema = z.object({
+  kind: z.enum(MKT_TEAM_FILE_KINDS),
+  folder: z.enum(MKT_PROJECT_FOLDERS).optional(),
+  q: z.string().trim().max(100).optional(),
+});
+export type ListMktTeamFilesQuery = z.infer<typeof listMktTeamFilesQuerySchema>;
 
 // ---- M3: content approval [MKT §2.7; DECISIONS §25 Q11] ---------------------------------------------
 export const mktContentDecisionSchema = z
   .object({ approve: z.boolean(), reason: text(2000).optional() })
   .strict()
   .refine((d) => d.approve || !!d.reason?.trim(), { message: 'سبب الرفض مطلوب', path: ['reason'] });
-export const mktContentAnalysisQuerySchema = z.object({ from: periodSchema.optional(), to: periodSchema.optional(), projectId: objectIdSchema.optional(), campaignId: objectIdSchema.optional() });
+export const mktContentAnalysisQuerySchema = z.object({
+  from: periodSchema.optional(),
+  to: periodSchema.optional(),
+  projectId: objectIdSchema.optional(),
+  campaignId: objectIdSchema.optional(),
+});
 
 // ---- M3: brand guide and asset library [MKT-03; DECISIONS §25 Q18] ----------------------------------
 export const MKT_ASSET_KINDS = ['brand_guide', 'logo', 'template', 'image', 'video', 'document'] as const;
 export type MktAssetKind = (typeof MKT_ASSET_KINDS)[number];
-export const MKT_ASSET_KIND_AR: Record<MktAssetKind, string> = { brand_guide: 'دليل الهوية البصرية', logo: 'شعار', template: 'قالب', image: 'صورة', video: 'فيديو', document: 'مستند' };
+export const MKT_ASSET_KIND_AR: Record<MktAssetKind, string> = {
+  brand_guide: 'دليل الهوية البصرية',
+  logo: 'شعار',
+  template: 'قالب',
+  image: 'صورة',
+  video: 'فيديو',
+  document: 'مستند',
+};
 export const MKT_ASSET_STATES = ['pending', 'approved', 'rejected'] as const;
 export type MktAssetState = (typeof MKT_ASSET_STATES)[number];
-export const MKT_ASSET_STATE_AR: Record<MktAssetState, string> = { pending: 'بانتظار الاعتماد', approved: 'معتمد', rejected: 'مرفوض' };
+export const MKT_ASSET_STATE_AR: Record<MktAssetState, string> = {
+  pending: 'بانتظار الاعتماد',
+  approved: 'معتمد',
+  rejected: 'مرفوض',
+};
 export const createMktAssetSchema = z
   .object({
     kind: z.enum(MKT_ASSET_KINDS),
@@ -849,7 +1200,13 @@ export const createMktAssetSchema = z
   })
   .strict();
 export type CreateMktAssetInput = z.infer<typeof createMktAssetSchema>;
-export const listMktAssetsQuerySchema = z.object({ kind: z.enum(MKT_ASSET_KINDS).optional(), state: z.enum(MKT_ASSET_STATES).optional(), q: z.string().trim().max(100).optional(), projectId: objectIdSchema.optional(), includeOld: z.coerce.boolean().optional() });
+export const listMktAssetsQuerySchema = z.object({
+  kind: z.enum(MKT_ASSET_KINDS).optional(),
+  state: z.enum(MKT_ASSET_STATES).optional(),
+  q: z.string().trim().max(100).optional(),
+  projectId: objectIdSchema.optional(),
+  includeOld: z.coerce.boolean().optional(),
+});
 
 // ---- M4: scheduling and platform connections [MKT-06, §7.1, §15.10, §16] ----------------------------
 export const scheduleMktContentSchema = z
@@ -862,6 +1219,9 @@ export const scheduleMktContentSchema = z
   .strict();
 export type ScheduleMktContentInput = z.infer<typeof scheduleMktContentSchema>;
 /** `redirectUri` is optional and only checked: the server builds the callback address itself and refuses any other. */
-export const startMktConnectionSchema = z.object({ provider: z.string().trim().min(2).max(40), redirectUri: z.string().trim().max(500).optional() }).strict();
-export const completeMktConnectionSchema = z.object({ state: z.string().trim().min(10).max(2000), code: z.string().trim().min(1).max(2000) }).strict();
-
+export const startMktConnectionSchema = z
+  .object({ provider: z.string().trim().min(2).max(40), redirectUri: z.string().trim().max(500).optional() })
+  .strict();
+export const completeMktConnectionSchema = z
+  .object({ state: z.string().trim().min(10).max(2000), code: z.string().trim().min(1).max(2000) })
+  .strict();
