@@ -10,6 +10,7 @@ import {
   type RoleAssignment,
   type RoleDefinition,
   type Scope,
+  SCOPES,
 } from '@eayni/shared';
 import { Role, type RoleDoc } from './model';
 import { CORE_ROLES } from './defaults';
@@ -132,6 +133,35 @@ export interface Effective {
   departmentIds: string[];
 }
 
+// ---- Scope caps [DECISIONS §34 GOV-r (b)] ----------------------------------------------------------------------------
+const scopeRank = (s: Scope) => SCOPES.indexOf(s);
+const scopeCaps = new Map<string, Map<string, Scope | null>>();
+/**
+ * A role whose holders never get a resource beyond a scope, whatever their other roles or their team give them; `null`
+ * takes the resource away. Registered by the modules: Governance and Oversight reads no one's attendance but its own
+ * (GOV-r (b), the reviewer's note of 2026-12-20). The cap applies to the grants of every source — the roles, the
+ * implied ones and a direct manager's TEAM_LEAD_GRANTS — so the API refuses what the screens hide.
+ */
+export function registerScopeCaps(roles: readonly string[], caps: Record<string, Scope | null>): void {
+  for (const role of roles) {
+    const m = scopeCaps.get(role) ?? new Map<string, Scope | null>();
+    for (const [resource, cap] of Object.entries(caps)) m.set(resource, cap);
+    scopeCaps.set(role, m);
+  }
+}
+/** The tightest cap the roles put on a resource: undefined = none, null = taken away. */
+function capOf(roleCodes: readonly string[], resource: string): Scope | null | undefined {
+  let cap: Scope | undefined;
+  for (const role of roleCodes) {
+    const c = scopeCaps.get(role)?.get(resource);
+    if (c === undefined) continue;
+    if (c === null) return null;
+    if (cap === undefined || scopeRank(c) < scopeRank(cap)) cap = c;
+  }
+  return cap;
+}
+const narrower = (scope: Scope, cap: Scope): Scope => (scopeRank(scope) > scopeRank(cap) ? cap : scope);
+
 /**
  * Widest scope a user has for resource/action across all assigned roles.
  * Department-scoped role assignments contribute their departmentId when the grant scope is 'department'.
@@ -146,9 +176,10 @@ export async function effectivePermission(
   const roles = await loadRoles();
   let scope: Scope | undefined;
   const departmentIds = new Set<string>();
+  const expanded = await expandAssignments(assignments, userDepartmentId);
   for (const g of await teamLeadGrantsFor(userId))
     if (g.resource === resource && g.actions.includes(action)) scope = maxScope(scope, g.scope);
-  for (const a of await expandAssignments(assignments, userDepartmentId)) {
+  for (const a of expanded) {
     const role = roles.get(a.role);
     if (!role) continue;
     for (const g of role.grants as PermissionGrant[]) {
@@ -161,6 +192,17 @@ export async function effectivePermission(
     }
   }
   if (!scope) return null;
+  const cap = scopeCaps.size
+    ? capOf(
+        expanded.map((a) => a.role),
+        resource,
+      )
+    : undefined;
+  if (cap === null) return null;
+  if (cap) {
+    scope = narrower(scope, cap);
+    if (scope !== 'department') departmentIds.clear();
+  }
   if (scope === 'department' && userDepartmentId) departmentIds.add(userDepartmentId);
   return { scope, departmentIds: [...departmentIds] };
 }
@@ -174,7 +216,8 @@ export async function flattenPermissions(
   const roles = await loadRoles();
   const merged = new Map<string, PermissionGrant>();
   const sources: PermissionGrant[][] = [await teamLeadGrantsFor(userId)];
-  for (const a of await expandAssignments(assignments, userDepartmentId)) {
+  const expanded = await expandAssignments(assignments, userDepartmentId);
+  for (const a of expanded) {
     const role = roles.get(a.role);
     if (role) sources.push(role.grants as PermissionGrant[]);
   }
@@ -187,6 +230,15 @@ export async function flattenPermissions(
         prev.actions = [...new Set([...prev.actions, ...g.actions])];
         prev.scope = maxScope(prev.scope, g.scope);
       }
+    }
+  }
+  // The scope caps (GOV-r (b)): the screens read the same narrowed grants the API enforces.
+  if (scopeCaps.size) {
+    const codes = expanded.map((a) => a.role);
+    for (const [resource, g] of merged) {
+      const cap = capOf(codes, resource);
+      if (cap === null) merged.delete(resource);
+      else if (cap) g.scope = narrower(g.scope, cap);
     }
   }
   return [...merged.values()];

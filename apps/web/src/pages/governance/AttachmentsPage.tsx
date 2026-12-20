@@ -40,7 +40,7 @@ import { reason, useGovRefusal, When } from './_ui';
  * opens straight on a category (`?category=policies`), so a menu entry per category is a link. The API decides who sees
  * and does what; the page only hides what it forbids.
  */
-type Base = '/governance' | '/bd';
+export type Base = '/governance' | '/bd';
 interface Row {
   _id: string;
   title: string;
@@ -119,7 +119,7 @@ const useDepartments = (base: Base, enabled: boolean) =>
   });
 
 /** Opens one version's file in a new tab; the API checks the reader and logs the download. */
-function useOpenFile(base: Base) {
+export function useOpenFile(base: Base) {
   const qc = useQueryClient();
   const [error, setError] = useState('');
   const open = async (id: string, version: number) => {

@@ -1,8 +1,8 @@
 import { csPeriodSchema } from '@eayni/shared';
-import { riyadhDate } from '../../core/dates/businessDays';
+import { riyadhDate, riyadhDayRange } from '../../core/dates/businessDays';
 import { Task } from '../../core/tasks/model';
 import { executiveFinanceSummary } from '../finance/reads';
-import { attendanceSummaryByDepartment, attendanceSummaryByEmployee, hrRequestCountsByDepartment, staffDirectory, staffHeadcountByDepartment, type AttendanceSummary } from '../hr/reads';
+import { attendanceSummaryByDepartment, attendanceSummaryByEmployee, disciplinaryCountsByDepartment, disciplinaryCountsByEmployee, hrRequestCountsByDepartment, staffDirectory, staffHeadcountByDepartment, type AttendanceSummary } from '../hr/reads';
 import { ticketCountsByDepartment } from '../tickets/reads';
 import { operationsSummary } from '../ops/reads';
 import { conversationCounts, customerServiceActive } from '../cs/reads';
@@ -55,6 +55,22 @@ export async function coreTasksByAssignee(userIds: unknown[], now = new Date()) 
   return { open: toMap(o), late: toMap(l) };
 }
 
+/**
+ * «المهام المنجزة» [DECISIONS §34 GOV-r (b)]: the platform's tasks done in a run of Riyadh days, per department and per
+ * assignee — `completedAt` inside the days (a cancelled task is not done).
+ */
+export async function coreTasksDone(fromDay: string, toDay: string, userIds?: unknown[]) {
+  const match = { deletedAt: null, status: 'done', completedAt: riyadhDayRange(fromDay, toDay), ...(userIds ? { assigneeId: { $in: userIds } } : {}) };
+  const [byDept, byUser] = await Promise.all([
+    userIds ? [] : Task.aggregate([{ $match: match }, { $group: { _id: '$departmentId', n: { $sum: 1 } } }]),
+    userIds ? Task.aggregate([{ $match: match }, { $group: { _id: '$assigneeId', n: { $sum: 1 } } }]) : [],
+  ]);
+  return { byDepartment: toMap(byDept), byAssignee: toMap(byUser) };
+}
+/** «عدد الإنذارات» [HR §3.7; GOV-r (b)]: HR's count of the actions delivered — per employee and per department, nothing else. */
+export const warningsByEmployee = disciplinaryCountsByEmployee;
+export const warningsByDepartment = disciplinaryCountsByDepartment;
+
 /** «الأداء التشغيلي» [GOV §1.2]: Operations' requests, visits and weights; Customer Service; Procurement; projects. */
 export async function operationalFacts(fromDay: string, toDay: string, period: string, now = new Date()) {
   const today = riyadhDate(now);
@@ -80,7 +96,11 @@ export async function operationalFacts(fromDay: string, toDay: string, period: s
   };
 }
 
-/** HR's computed attendance days [HR §3.4] in a period: late arrivals, absences and missing punches of closed days. */
+/**
+ * HR's computed attendance days [HR §3.4] in a period: late arrivals, absences and missing punches of closed days. Read by
+ * Business Development only (its «مخالفات الحضور» alert, BD Q32, and the attendance counts of its door): Governance and
+ * Oversight reads no attendance since the reviewer's note of 2026-12-20 (DECISIONS §34 GOV-r (b)).
+ */
 export type AttendanceFacts = AttendanceSummary;
 export const attendanceByDepartment = attendanceSummaryByDepartment;
 export const attendanceByEmployee = attendanceSummaryByEmployee;

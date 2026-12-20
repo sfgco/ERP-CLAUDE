@@ -4,6 +4,7 @@ import { Position } from '../../core/org/model';
 import { Employee } from './model';
 import { HrRequest } from './requests.model';
 import { AttendanceDay } from './attendance.model';
+import { DisciplinaryAction } from './performance.model';
 import { ON_STAFF } from './dashboard.queries';
 
 /**
@@ -52,6 +53,31 @@ export async function attendanceSummaryByEmployee(employeeIds: unknown[], fromDa
   if (!employeeIds.length) return new Map();
   const rows = await AttendanceDay.aggregate<{ _id: unknown } & AttendanceSummary>([{ $match: { employeeId: { $in: employeeIds }, day: { $gte: fromDay, $lte: toDay } } }, { $group: { _id: '$employeeId', ...ATTENDANCE_GROUP } }]);
   return new Map(rows.map((r) => [idOf(r._id), { late: r.late, absent: r.absent, missing: r.missing }]));
+}
+
+/**
+ * «عدد الإنذارات» [HR §3.7; DECISIONS §34 GOV-r (b)]: the administrative actions delivered to each employee — the states
+ * the employee's own «الإنذارات» lists (delivered, and after; a draft, one waiting for approval or a withdrawn one is not
+ * counted). The count only: never the kind, the text, the dates or the penalty.
+ */
+const DELIVERED_ACTION_STATES = ['delivered', 'appealed', 'objection_window', 'court_objection', 'upheld'];
+export async function disciplinaryCountsByEmployee(employeeIds: unknown[]): Promise<Map<string, number>> {
+  if (!employeeIds.length) return new Map();
+  return toMap(
+    await DisciplinaryAction.aggregate([
+      { $match: { employeeId: { $in: employeeIds }, deletedAt: null, state: { $in: DELIVERED_ACTION_STATES } } },
+      { $group: { _id: '$employeeId', n: { $sum: 1 } } },
+    ]),
+  );
+}
+/** The same count per department (the department the action was issued in). */
+export async function disciplinaryCountsByDepartment(): Promise<ByDept> {
+  return toMap(
+    await DisciplinaryAction.aggregate([
+      { $match: { deletedAt: null, state: { $in: DELIVERED_ACTION_STATES }, departmentId: { $ne: null } } },
+      { $group: { _id: '$departmentId', n: { $sum: 1 } } },
+    ]),
+  );
 }
 
 /**

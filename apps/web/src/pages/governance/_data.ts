@@ -10,6 +10,10 @@ export interface GovMeta {
   reader: boolean;
   departmentNameAr: string;
   noPlaceAr: string | null;
+  /** «المرفقات الإدارية المعتمدة» in the menu (BD-r د). */
+  attachments?: boolean;
+  /** The categories of the «الحوكمة» menu the caller reads a file in (GOV-r ج). */
+  library?: string[];
   departments: { id: string; nameAr: string; code: string }[];
   priorities: { code: GovPriority; labelAr: string }[];
   taskStatuses: { code: GovTaskStatus; labelAr: string }[];

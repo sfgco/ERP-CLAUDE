@@ -181,7 +181,7 @@ describe('GOV g5 — the dashboards [GOV §1.2, §1.3]', () => {
     expect(card('operational', 'csResponse').unit).toBe('hours');
   });
 
-  it('«لوحة الالتزام»: per department and per employee — late work, open notes, unread notices and HR\'s attendance days', async () => {
+  it('«لوحة الالتزام»: per department and per employee — late work, open notes and unread notices; no attendance (GOV-r (b))', async () => {
     const fx = await govSetup();
     const emp = await employeeOf(fx, 'reem', 3);
     const late = await sendTask(fx);
@@ -194,19 +194,21 @@ describe('GOV g5 — the dashboards [GOV §1.2, §1.3]', () => {
     const today = riyadhDate(new Date());
     const first = `${today.slice(0, 8)}01`;
     // HR's computed days (one per day; the unique key is employee + day): one late, one absent, one closed day with a
-    // missing punch, and one missing punch of a day not yet closed (not counted).
+    // missing punch, and one missing punch of a day not yet closed. Governance reads none of them (DECISIONS §34 GOV-r (b)).
     const days = [['late', true], ['absent', true], ['missing_out', true], ['missing_in', false]] as const;
     for (const [i, [status, final]] of days.entries()) await AttendanceDay.create({ employeeId: emp._id, departmentId: fx.dept.sales._id, day: `${first.slice(0, 8)}0${i + 1}`, status, final, computedAt: new Date() });
     const c = await api(fx.t.ziad).get(`/governance/compliance?from=${first}&to=${today.slice(0, 8)}28`);
     expect(c.status, JSON.stringify(c.body)).toBe(200);
     const sales = c.body.items.find((x: { code: string }) => x.code === 'sales');
-    expect(sales).toMatchObject({ govTasksLate: 1, actionsLate: 1, notesOpen: 1, unreadNotices: 1, tasksLate: 1, lateDays: 1, absentDays: 1, missingPunchDays: 1 });
+    expect(sales).toMatchObject({ govTasksLate: 1, actionsLate: 1, notesOpen: 1, unreadNotices: 1, tasksLate: 1 });
+    for (const k of ['lateDays', 'absentDays', 'missingPunchDays']) expect(sales).not.toHaveProperty(k);
     const gov = c.body.items.find((x: { code: string }) => x.code === 'governance');
     expect(gov).toMatchObject({ govTasksLate: 0, actionsLate: 0 });
     // The late Governance task of the compliance board is the one the tasks list shows for that department.
     expect((await api(fx.t.ziad).get(`/governance/tasks?status=late&departmentId=${fx.dept.sales._id}`)).body.total).toBe(sales.govTasksLate);
     const e = await api(fx.t.ziad).get(`/governance/employees?departmentId=${fx.dept.sales._id}&from=${first}&to=${today.slice(0, 8)}28`);
-    expect(e.body.items[0]).toMatchObject({ govTasksOpen: 1, govTasksLate: 1, actionsOpen: 1, actionsLate: 1, tasksLate: 1, unreadNotices: 1, lateDays: 1, absentDays: 1, missingPunchDays: 1 });
+    expect(e.body.items[0]).toMatchObject({ govTasksOpen: 1, govTasksLate: 1, actionsOpen: 1, actionsLate: 1, tasksLate: 1, unreadNotices: 1, warnings: 0 });
+    for (const k of ['lateDays', 'absentDays', 'missingPunchDays']) expect(e.body.items[0]).not.toHaveProperty(k);
   });
 });
 

@@ -263,24 +263,48 @@ export interface EmployeeRow {
   statusAr: string;
   govTasksOpen: number;
   govTasksLate: number;
+  govTasksDone: number;
   actionsOpen: number;
   actionsLate: number;
   tasksOpen: number;
   tasksLate: number;
+  tasksDone: number;
   unreadNotices: number;
-  lateDays: number;
-  absentDays: number;
-  missingPunchDays: number;
+  /** Governance only: the count of warnings delivered, never their details (GOV-r (b)). */
+  warnings?: number;
+  /** Business Development only: Governance reads no attendance (GOV-r (b)). */
+  lateDays?: number;
+  absentDays?: number;
+  missingPunchDays?: number;
 }
-const EMP_FACTS: (keyof EmployeeRow)[] = ['govTasksOpen', 'govTasksLate', 'actionsOpen', 'actionsLate', 'tasksOpen', 'tasksLate', 'unreadNotices', 'lateDays', 'absentDays', 'missingPunchDays'];
+interface EmployeesAnswer {
+  items: EmployeeRow[];
+  total: number;
+  page: number;
+  limit: number;
+  from: string;
+  to: string;
+  attendance: boolean;
+  warnings: boolean;
+}
+const EMP_TASKS: (keyof EmployeeRow)[] = ['govTasksOpen', 'govTasksLate', 'govTasksDone', 'actionsOpen', 'actionsLate', 'tasksOpen', 'tasksLate', 'tasksDone', 'unreadNotices'];
+const EMP_ATTENDANCE: (keyof EmployeeRow)[] = ['lateDays', 'absentDays', 'missingPunchDays'];
+/** The columns the API answered: the warnings count for Governance, the attendance counts for Business Development. */
+export const employeeFacts = (d: Pick<EmployeesAnswer, 'attendance' | 'warnings'>): (keyof EmployeeRow)[] => [
+  ...EMP_TASKS,
+  ...(d.warnings ? (['warnings'] as const) : []),
+  ...(d.attendance ? EMP_ATTENDANCE : []),
+];
 
-export function EmployeesTable({ departmentId, from, to, q, page = 1, base = '/governance' }: { departmentId?: string; from?: string; to?: string; q?: string; page?: number; base?: string }) {
+export function EmployeesTable({ departmentId, from, to, q, page = 1, base = '/governance', onPage }: { departmentId?: string; from?: string; to?: string; q?: string; page?: number; base?: string; onPage?: (page: number) => void }) {
   const { t } = useTranslation();
   const params = new URLSearchParams({ ...(departmentId ? { departmentId } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), ...(q ? { q } : {}), page: String(page), limit: '50' });
-  const list = useQuery({ queryKey: [base, 'hub', 'employees', params.toString()], queryFn: () => get<{ items: EmployeeRow[]; total: number; from: string; to: string }>(`${base}/employees?${params.toString()}`) });
+  const list = useQuery({ queryKey: [base, 'hub', 'employees', params.toString()], queryFn: () => get<EmployeesAnswer>(`${base}/employees?${params.toString()}`) });
   if (list.isLoading) return <Spinner />;
   if (list.error) return <QueryError error={list.error} onRetry={() => list.refetch()} />;
   if (!list.data?.items.length) return <EmptyState title={t('gov.hub.noEmployees')} />;
+  const EMP_FACTS = employeeFacts(list.data);
+  const pages = Math.max(1, Math.ceil(list.data.total / (list.data.limit || 50)));
   return (
     <Card>
       <Table head={[t('gov.hub.employee'), t('gov.hub.department'), t('gov.hub.position'), t('gov.hub.status'), ...EMP_FACTS.map((f) => t(`gov.hub.empFacts.${f}`))]}>
@@ -297,13 +321,24 @@ export function EmployeesTable({ departmentId, from, to, q, page = 1, base = '/g
             <Td>{e.statusAr}</Td>
             {EMP_FACTS.map((f) => (
               <Td key={f} className={/Late|Days$/.test(f) && Number(e[f]) ? 'font-semibold text-red-700' : ''}>
-                {nf.format(Number(e[f]))}
+                {nf.format(Number(e[f] ?? 0))}
               </Td>
             ))}
           </tr>
         ))}
       </Table>
-      <p className="mt-2 text-sm text-slate-500">{t('gov.hub.employeesNote', { total: list.data.total, from: list.data.from, to: list.data.to })}</p>
+      <p className="mt-2 text-sm text-slate-500">{t(list.data.attendance ? 'gov.hub.employeesNote' : 'gov.hub.employeesNoteNoAttendance', { total: list.data.total, from: list.data.from, to: list.data.to })}</p>
+      {onPage && pages > 1 && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+          <Button variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+            {t('approvedAttachments.prev')}
+          </Button>
+          <span className="text-slate-500">{t('approvedAttachments.pageOf', { page, pages })}</span>
+          <Button variant="secondary" disabled={page >= pages} onClick={() => onPage(page + 1)}>
+            {t('approvedAttachments.next')}
+          </Button>
+        </div>
+      )}
     </Card>
   );
 }
