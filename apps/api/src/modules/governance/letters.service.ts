@@ -117,8 +117,7 @@ export async function requireStep(
   else if (step === 'hold') {
     actor = GOV_LETTER_HOLDER[l.state as GovLetterState];
     if (!actor) throw conflict('لا يُحجز رقم لخطاب معتمد أو ملغى');
-  }
-  else if (step === 'return_any') actor = l.state === 'with_executive' ? 'executive' : 'governance';
+  } else if (step === 'return_any') actor = l.state === 'with_executive' ? 'executive' : 'governance';
   else actor = govLetterTransition(step)!.by;
   if (!actsAs(actor, l, r)) throw forbidden(ACTOR_REFUSAL[actor]);
   return { l, r };
