@@ -12,6 +12,8 @@ import { downloadAttachment } from '@/shared/files/FileUploader';
 import { AssignTaskDialog } from '../tasks/AssignTaskDialog';
 import { RequestReportDialog } from '../reports/RequestReportDialog';
 import { useTeam } from '../tasks/_data';
+import { useGovMeta } from '../governance/_data';
+import { GovTeamMembers } from '../governance/TeamBoard';
 
 /**
  * "فريقي" [HR §6.2, EP §16]: my direct reports and, for a department manager, the whole department —
@@ -20,6 +22,13 @@ import { useTeam } from '../tasks/_data';
  * can be assigned from here.
  */
 export function TeamPage() {
+  const gov = useGovMeta();
+  if (gov.isPending) return <Spinner />;
+  // GOV-r (a) [DECISIONS §34]: a member of Governance and Oversight has the whole organisation for a team.
+  return gov.data?.member ? <GovTeamMembers /> : <MyTeam />;
+}
+
+function MyTeam() {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
   const { user } = useAuth();
