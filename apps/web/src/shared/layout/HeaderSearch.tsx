@@ -119,7 +119,7 @@ export function HeaderSearch() {
       {/* Phones: an icon that opens a full-width field over the page; the bottom bar stays. */}
       <button
         type="button"
-        className="inline-flex size-11 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 md:hidden"
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 md:hidden"
         onClick={() => setSheet(true)}
         aria-label={t('search.open')}
         aria-expanded={sheet}

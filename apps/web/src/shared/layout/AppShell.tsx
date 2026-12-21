@@ -114,7 +114,7 @@ export function AppShell() {
       <div className="flex min-h-dvh min-w-0 flex-col">
         <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-slate-200 bg-white/90 px-3 py-2 backdrop-blur sm:px-5">
           <button
-            className="inline-flex size-11 items-center justify-center rounded-md text-slate-600 lg:hidden"
+            className="rounded-md p-2 text-slate-600 lg:hidden max-md:inline-flex max-md:size-11 max-md:shrink-0 max-md:items-center max-md:justify-center max-md:p-0"
             onClick={() => setOpen(true)}
             aria-label={t('nav.openMenu')}
           >
@@ -180,8 +180,8 @@ function Sidebar({
   const { pathname } = useLocation();
   const c = useNavContext();
   const id = useId();
-  // The phone drawer (the one with «إغلاق») gives every row a 44px target (DECISIONS §46 M1); the desktop column keeps its rows.
-  const touch = onClose ? 'min-h-11' : '';
+  // The drawer (the one with «إغلاق») gives every row a 44px target on a phone (DECISIONS §46 M1); the rest keep theirs.
+  const touch = onClose ? 'max-md:min-h-11' : '';
   const sections = visibleSections(c);
   const groups = visibleGroups(c);
   // One highlighted place: the longest address that holds the current page, across the sections and the groups.
@@ -217,7 +217,7 @@ function Sidebar({
         <BrandLockup className="h-9 w-auto min-w-0 max-w-full object-contain" />
         {onClose && (
           <button
-            className="inline-flex size-11 items-center justify-center rounded-md text-slate-500 lg:hidden"
+            className="rounded-md p-1 text-slate-500 lg:hidden max-md:inline-flex max-md:size-11 max-md:shrink-0 max-md:items-center max-md:justify-center max-md:p-0"
             onClick={onClose}
             aria-label={t('actions.close')}
           >

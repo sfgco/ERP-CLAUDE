@@ -271,15 +271,16 @@ describe('M1 point 6 — the camera on a phone', () => {
 describe('M1 point 7 — touch targets of 44px', () => {
   it("the shell's phone controls: menu, close, search, bell, calendar switch, the drawer's rows", () => {
     const shell = read('shared/layout/AppShell.tsx');
+    // Below md only: from md up (the tablet's drawer too) every control keeps its size.
     expect(shell).toContain(
-      'className="inline-flex size-11 items-center justify-center rounded-md text-slate-600 lg:hidden"',
+      'className="rounded-md p-2 text-slate-600 lg:hidden max-md:inline-flex max-md:size-11 max-md:shrink-0 max-md:items-center max-md:justify-center max-md:p-0"',
     );
     expect(shell).toContain(
-      'className="inline-flex size-11 items-center justify-center rounded-md text-slate-500 lg:hidden"',
+      'className="rounded-md p-1 text-slate-500 lg:hidden max-md:inline-flex max-md:size-11 max-md:shrink-0 max-md:items-center max-md:justify-center max-md:p-0"',
     );
     expect(shell).toContain("'rounded-md px-2.5 py-1.5 max-md:min-h-11'");
     expect(shell).toContain('max-md:inline-flex max-md:size-11');
-    expect(shell).toContain("const touch = onClose ? 'min-h-11' : '';");
+    expect(shell).toContain("const touch = onClose ? 'max-md:min-h-11' : '';");
     const search = read('shared/layout/HeaderSearch.tsx');
     expect(search.match(/inline-flex size-11/g)?.length).toBe(3);
   });
