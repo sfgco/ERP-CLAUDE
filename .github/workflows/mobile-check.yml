@@ -1,0 +1,59 @@
+name: Mobile check
+
+# The phone audit `pnpm check:mobile` (docs/MOBILE_PLAN.md; DECISIONS §46) on a seeded dev server: every page at 375
+# and 390 pixels with one sample account of every role. It is NOT part of the required `check` (CI): it runs on the
+# phone slices' branches (infra-mobile-*) and on demand, and never fails a branch over what it finds — the report is
+# the job's summary and an artifact. Nothing here deploys or reaches any account outside the runner.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['infra-mobile-*']
+
+concurrency:
+  group: mobile-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      # The same MongoDB download cache as CI's api-tests.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: mongodb-binaries-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      # The local seed (sample accounts, sample password) into the runner's own database; never a real one.
+      - run: pnpm seed
+      - name: Start the dev server
+        run: |
+          nohup pnpm dev > dev.log 2>&1 &
+          for i in $(seq 1 120); do
+            curl -fsS http://localhost:5200/api/health > /dev/null 2>&1 && curl -fsS http://localhost:5200/ > /dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          tail -n 80 dev.log; exit 1
+      - run: pnpm check:mobile --enroll-mfa --out mobile-report
+      - name: Report
+        if: always()
+        run: |
+          [ -f mobile-report/mobile-audit.md ] || { tail -n 80 dev.log; exit 0; }
+          cat mobile-report/mobile-audit.md >> "$GITHUB_STEP_SUMMARY"
+          cat mobile-report/mobile-audit.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-report
+          path: |
+            mobile-report/mobile-audit.md
+            mobile-report/mobile-audit.json
+          if-no-files-found: ignore
