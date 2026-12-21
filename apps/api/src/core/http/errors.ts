@@ -64,6 +64,6 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     res.status(400).json({ error: { code: 'bad_request', message: 'معرّف غير صالح' } });
     return;
   }
-  logger.error({ err, url: req.originalUrl }, 'unhandled error');
+  logger.error({ err, url: req.originalUrl, requestId: req.headers['x-request-id'] }, 'unhandled error');
   res.status(500).json({ error: { code: 'internal', message: 'حدث خطأ غير متوقع' } });
 };
