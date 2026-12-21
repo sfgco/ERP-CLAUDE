@@ -69,14 +69,19 @@ export function departmentOfArea(area) {
 
 /**
  * The app's refusal messages, from the Arabic locale: every string under a key named like a refusal
- * (`errors.forbidden`, `bd.common.membersOnly`, `…noAccess`, `…restricted`, `…notAllowed`). A new refusal message
+ * (`errors.forbidden`, `bd.common.membersOnly`, `…noAccess`, `…restricted`, `…notAllowed`, `gov.letters.noPlace`,
+ * `…authorsOnly`). A new refusal message
  * under such a name is picked up by itself.
  */
 export function refusalTexts(locale) {
   const out = [];
   const walk = (o, key) => {
     if (typeof o === 'string') {
-      if (/^(forbidden|membersOnly|noAccess|restricted|notAllowed|forbiddenTitle)$/.test(key))
+      if (
+        /^(forbidden|membersOnly|noAccess|restricted|notAllowed|forbiddenTitle|noPlace|authorsOnly)$/.test(
+          key,
+        )
+      )
         out.push(o.split('{{')[0].trim());
       return;
     }

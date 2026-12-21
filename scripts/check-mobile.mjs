@@ -160,7 +160,9 @@ async function readDatabase() {
     // Record addresses no page links to with <a>: a container's QR page.
     const container = await db.collection('opscontainers').findOne({}, { projection: { qrToken: 1 } });
     const extra = container?.qrToken ? [`/ops/c/${container.qrToken}`] : [];
-    return { accounts, extra };
+    // The seed's admin, for its forced password change: its id, so the server is checked to be on this database.
+    const admin = await db.collection('users').findOne({ email: ADMIN_EMAIL }, { projection: { _id: 1 } });
+    return { accounts, extra, adminId: admin ? String(admin._id) : null };
   } finally {
     await client.close();
   }
@@ -306,7 +308,16 @@ async function visit(account, href, onLinks) {
   account.seen.add(route.pattern);
   try {
     await page.setViewportSize({ width: WIDTHS[0], height: PHONE_HEIGHT });
-    const outcome = await open(page, href);
+    let outcome = await open(page, href);
+    if (outcome.kind === 'redirect' && ['/login', '/mfa'].includes(outcome.to)) {
+      // The session ended (the idle timeout between passes): sign in again and try once more.
+      const again = await signIn(account.ctx, account);
+      if (again) {
+        note(route.pattern, account, { kind: 'error', message: `انتهت الجلسة: ${again}` });
+        return 'done';
+      }
+      outcome = await open(page, href);
+    }
     if (outcome.kind !== 'ok') {
       note(route.pattern, account, outcome);
       if (outcome.kind === 'redirect' && onLinks) onLinks(await linksOf(page));
@@ -356,7 +367,7 @@ async function crawl(account, allow) {
       retries.set(href, n);
       if (n <= 5) {
         queue.push(href);
-        if (queue.length === 1) await sleep(1000);
+        await sleep(400);
       }
     }
   }
@@ -439,19 +450,27 @@ const stateResult = (path, account, widths) => ({
 });
 
 /** The second factor's page (an account that has one, before it is given) and the forced password change (the admin). */
-async function auditStatePages(browser, device, accounts) {
+async function auditStatePages(browser, device, accounts, adminId) {
   // Only an account whose key the audit holds: opening /mfa for an account still to enrol would start an enrolment.
   const mfaAccount = accounts.find((a) => a.signedIn && totpKeys[a.email]);
   // The seed's admin must change its password first; it also needs a second factor, enrolled only with --enroll-mfa.
   const tries = [
     { path: '/mfa', account: mfaAccount, password: PASSWORD, stopAtMfa: true },
-    { path: '/change-password', account: { email: ADMIN_EMAIL }, password: ADMIN_PASSWORD, stopAtMfa: false },
+    {
+      path: '/change-password',
+      account:
+        adminId && (!ONLY_ACCOUNTS || ONLY_ACCOUNTS.includes(ADMIN_EMAIL))
+          ? { id: adminId, email: ADMIN_EMAIL }
+          : null,
+      password: ADMIN_PASSWORD,
+      stopAtMfa: false,
+    },
   ];
   for (const { path, account, password, stopAtMfa } of tries) {
     if (!account || !wanted(path)) continue;
     const ctx = await browser.newContext({ ...device, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
     try {
-      const why = await signIn(ctx, { email: account.email }, { password, stopAtMfa });
+      const why = await signIn(ctx, account, { password, stopAtMfa });
       if (why && !why.startsWith('mfa:')) {
         note(path, account, { kind: 'error', message: why });
         continue;
@@ -482,7 +501,7 @@ async function main() {
     );
     process.exit(1);
   }
-  const { accounts, extra } = await readDatabase();
+  const { accounts, extra, adminId } = await readDatabase();
   if (!accounts.length) {
     console.error('check:mobile: no active account in the local database — run pnpm seed first.');
     process.exit(1);
@@ -511,7 +530,7 @@ async function main() {
       (a) => crawl(a, () => true),
     );
     await auditUnlinked(accounts, extra);
-    await auditStatePages(browser, device, accounts);
+    await auditStatePages(browser, device, accounts, adminId);
   } finally {
     for (const a of accounts)
       if (a.ctx) {

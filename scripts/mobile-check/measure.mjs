@@ -131,8 +131,8 @@ export function pageMetrics(minTarget) {
 /**
  * A page that opened but only says the reader may not use it: its <main> holds no form control or table, and one of
  * its alerts says one of the app's refusals (`refusals`: the locale's no-permission messages — the module's own
- * «هذه الصفحة لقسم …», a refused query's «ليست لديك صلاحية …»). Such a page is a refusal for that account, not a page
- * to measure. Runs inside the browser.
+ * «هذه الصفحة لقسم …», a refused query's «ليست لديك صلاحية …») and the alerts carry most of its text. Such a page is
+ * a refusal for that account, not a page to measure. Runs inside the browser.
  */
 export function pageRefused(refusals) {
   const main = document.querySelector('main');
@@ -146,5 +146,9 @@ export function pageRefused(refusals) {
   const said = [...main.querySelectorAll('[role="alert"], [role="status"]')]
     .filter(shown)
     .map((a) => (a.textContent || '').replace(/\s+/g, ' ').trim());
-  return said.some((text) => refusals.some((r) => text.includes(r)));
+  if (!said.some((text) => refusals.some((r) => text.includes(r)))) return false;
+  // …and the alerts are most of the page: a partial refusal on a page that shows other things is not a refusal.
+  const all = (main.textContent || '').replace(/\s+/g, '').length;
+  const alerts = said.join('').replace(/\s+/g, '').length;
+  return all > 0 && alerts / all >= 0.5;
 }
