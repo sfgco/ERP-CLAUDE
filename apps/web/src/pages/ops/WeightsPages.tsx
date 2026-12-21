@@ -15,7 +15,7 @@ import { useToast } from '@/shared/ui/Toast';
 // stay under `sus.*` (the form is «أوزان الجمعيات والمبادرات») and the Sustainability helpers are reused.
 import { KIND_PATH, kg, query, useSusMeta, type ReceiptCard } from '../sustainability/_data';
 import { Attachments, FilesInput, useFiles } from '../sustainability/_ui';
-import { TAP_ROW } from './_ui';
+import { SheetLabel, TAP_ROW } from './_ui';
 
 /**
  * نموذج «أوزان الجمعيات والمبادرات <السنة>» [SUS §10]: filled by Operations staff after login (no public link — Q2); the
@@ -287,10 +287,15 @@ export function DailyWeightsPage() {
       <FilterBar
         className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5"
         active={activeFilterCount(f, { ignore: ['includeCorrected'], defaults: { from: today, to: today } })}
-        onClear={() => setSp(new URLSearchParams({ from: today, to: today }), { replace: true })}
+        // Clearing empties the sheet's filters; the box under the table that shows the corrected rows stays as set.
+        onClear={() => setSp(new URLSearchParams({ from: today, to: today, ...(f.includeCorrected ? { includeCorrected: f.includeCorrected } : {}) }), { replace: true })}
       >
-        <DateInput aria-label={t('sus.reports.from')} value={f.from} onChange={(e) => set('from', e.target.value)} />
-        <DateInput aria-label={t('sus.reports.to')} value={f.to} onChange={(e) => set('to', e.target.value)} />
+        <SheetLabel label={t('sus.reports.from')}>
+          <DateInput aria-label={t('sus.reports.from')} value={f.from} onChange={(e) => set('from', e.target.value)} />
+        </SheetLabel>
+        <SheetLabel label={t('sus.reports.to')}>
+          <DateInput aria-label={t('sus.reports.to')} value={f.to} onChange={(e) => set('to', e.target.value)} />
+        </SheetLabel>
         <Select value={f.sourceType} onChange={(e) => set('sourceType', e.target.value)} aria-label={t('sus.weights.source')}>
           <option value="">{t('sus.weights.allSources')}</option>
           {OPS_RECEIPT_SOURCES.map((k) => (

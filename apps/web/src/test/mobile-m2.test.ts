@@ -12,6 +12,14 @@ import { FILTER_CARD, TAP, TAP_BOX, TAP_ROW } from '@/pages/ops/_ui';
 const web = join(__dirname, '..');
 const read = (p: string) => readFileSync(join(web, p), 'utf8');
 const ops = (f: string) => read(`pages/ops/${f}`);
+/**
+ * The source without its layout: no whitespace, no trailing comma before a closing bracket. A check of a snippet holds
+ * however Prettier wraps the line (review of 2026-12-21).
+ */
+const flat = (src: string) => src.replace(/\s+/g, '').replace(/,([)\]}])/g, '$1');
+const has = (src: string, snippet: string, msg?: string) => expect(flat(src), msg).toContain(flat(snippet));
+const lacks = (src: string, snippet: string, msg?: string) =>
+  expect(flat(src), msg).not.toContain(flat(snippet));
 
 const M2_FILES = [
   'pages/ops/VisitsPages.tsx',
@@ -60,7 +68,7 @@ describe('M2 — the list pages fold their filters behind «تصفية»', () =>
       'CalendarPage.tsx',
     ]) {
       const src = ops(f);
-      expect(src, f).toContain("import { FilterBar } from '@/shared/ui/FilterBar';");
+      has(src, "import { FilterBar } from '@/shared/ui/FilterBar';", f);
       expect(src, f).toMatch(/<FilterBar[\s\S]*?active=\{activeFilterCount\(/);
       expect(src, f).toMatch(/onClear=\{/);
     }
@@ -68,28 +76,47 @@ describe('M2 — the list pages fold their filters behind «تصفية»', () =>
 
   it('a filter card steps aside on a phone, so «تصفية» stands on the page', () => {
     for (const f of ['VisitsPages.tsx', 'IntakePages.tsx', 'ContainersPages.tsx'])
-      expect(ops(f), f).toContain('<Card className={FILTER_CARD}>');
+      has(ops(f), '<Card className={FILTER_CARD}>', f);
     // Its border, background, shadow and padding — on a phone only.
     expect(FILTER_CARD).toBe('max-md:border-0 max-md:bg-transparent max-md:shadow-none max-md:[&>div]:p-0');
   });
 
   it("today's period of the daily weights is not counted as a filter", () => {
-    expect(ops('WeightsPages.tsx')).toContain(
+    has(
+      ops('WeightsPages.tsx'),
       "activeFilterCount(f, { ignore: ['includeCorrected'], defaults: { from: today, to: today } })",
     );
   });
 
+  it('in the phone sheet the date range says which box is «من» and which «إلى»; from md up no label shows', () => {
+    const ui = ops('_ui.tsx');
+    has(ui, '<span className="text-sm font-medium text-slate-700 md:hidden">{label}</span>');
+    has(ops('VisitsPages.tsx'), "<SheetLabel label={t('ops.visits.from')}>");
+    has(ops('VisitsPages.tsx'), "<SheetLabel label={t('ops.visits.to')}>");
+    has(ops('WeightsPages.tsx'), "<SheetLabel label={t('sus.reports.from')}>");
+    has(ops('WeightsPages.tsx'), "<SheetLabel label={t('sus.reports.to')}>");
+  });
+
+  it('clearing the daily weights keeps the box under the table that shows the corrected rows', () => {
+    has(
+      ops('WeightsPages.tsx'),
+      'new URLSearchParams({ from: today, to: today, ...(f.includeCorrected ? { includeCorrected: f.includeCorrected } : {}) })',
+    );
+  });
+
   it('the calendar keeps its period and arrows in view; only the filters fold', () => {
-    const src = ops('CalendarPage.tsx');
+    const src = flat(ops('CalendarPage.tsx'));
     const bar = src.indexOf('<FilterBar');
-    expect(src.indexOf('stepDay(day, range, -1)')).toBeLessThan(bar);
-    expect(src.indexOf('<DateInput className="max-w-44" value={day}')).toBeLessThan(bar);
+    for (const before of ['stepDay(day, range, -1)', '<DateInput className="max-w-44" value={day}']) {
+      expect(src.indexOf(flat(before)), before).toBeGreaterThan(-1);
+      expect(src.indexOf(flat(before)), before).toBeLessThan(bar);
+    }
   });
 });
 
 describe('M2 — dialogs and forms keep their buttons at the bottom of a phone', () => {
   it('no dialog or form row of the slice is a hand-made «flex justify-end gap-2» any more', () => {
-    for (const f of M2_FILES) expect(read(f), f).not.toContain('<div className="flex justify-end gap-2">');
+    for (const f of M2_FILES) lacks(read(f), '<div className="flex justify-end gap-2">', f);
     for (const f of [
       'VisitsPages.tsx',
       'ContainersPages.tsx',
@@ -101,75 +128,86 @@ describe('M2 — dialogs and forms keep their buttons at the bottom of a phone',
       'JobContact.tsx',
       'VisitResources.tsx',
     ])
-      expect(ops(f), f).toContain('<FormActions>');
+      has(ops(f), '<FormActions>', f);
   });
 
   it('«أوزان الجمعيات والمبادرات»: the link button fills its half of the bar on a phone', () => {
-    expect(ops('WeightsPages.tsx')).toContain('<Button variant="secondary" className="max-md:w-full">');
+    has(ops('WeightsPages.tsx'), '<Button variant="secondary" className="max-md:w-full">');
   });
 });
 
 describe('M2 — date fields', () => {
   it('every left-to-right date field of the slice is the shared DateInput', () => {
     for (const f of M2_FILES) expect(read(f), f).not.toMatch(/<Input\s+type="date"\s+dir="ltr"/);
-    expect(ops('VisitsPages.tsx')).toContain('<DateInput value={day}');
-    expect(ops('ManagementPages.tsx')).toContain('<DateInput className="max-w-44" value={from}');
+    has(ops('VisitsPages.tsx'), '<DateInput value={day}');
+    has(ops('ManagementPages.tsx'), '<DateInput className="max-w-44" value={from}');
   });
 });
 
 describe('M2 — touch targets of 44px on a phone', () => {
   it('«مهامي اليوم»: the visit number opens the visit with a 44px target', () => {
-    expect(ops('VisitsPages.tsx')).toContain(
-      "className={cx('font-mono text-sm text-brand-700 hover:underline', TAP)} dir=\"ltr\"",
+    has(
+      ops('VisitsPages.tsx'),
+      `className={cx('font-mono text-sm text-brand-700 hover:underline', TAP)} dir="ltr"`,
     );
   });
 
   it('the visit: «فتح الطلب» and the contact phone', () => {
     const src = ops('VisitsPages.tsx');
-    expect(src).toContain("<Link to={jobPath(v)} className={cx('text-sm text-brand-700 hover:underline', TAP)}>");
-    expect(src).toContain("className={cx('text-brand-700', TAP)}>{v.contact.phone}</a>");
+    has(src, "<Link to={jobPath(v)} className={cx('text-sm text-brand-700 hover:underline', TAP)}>");
+    has(src, "className={cx('text-brand-700', TAP)}>{v.contact.phone}</a>");
   });
 
   it("a container row's checkbox sits in a 44px label", () => {
-    expect(ops('ContainersPages.tsx')).toMatch(
-      /<label className=\{TAP_BOX\}>\s*<input type="checkbox" aria-label=\{c\.number\}/,
+    has(
+      ops('ContainersPages.tsx'),
+      '<label className={TAP_BOX}><input type="checkbox" aria-label={c.number}',
     );
   });
 
   it('the checkboxes of the reports and of the weights export are 44px rows', () => {
-    expect(ops('ManagementPages.tsx')).toContain('className={`flex items-center gap-1 text-sm ${TAP_ROW}`}');
+    has(ops('ManagementPages.tsx'), 'className={`flex items-center gap-1 text-sm ${TAP_ROW}`}');
     expect(ops('WeightsPages.tsx').match(/\$\{TAP_ROW\}/g)?.length).toBe(3);
   });
 
   it('the monthly report: every figure that opens its records, its links and its note buttons', () => {
     const src = ops('MonthlyReportPage.tsx');
-    expect(src).toContain("className={cx('tabular min-h-8 font-semibold text-brand-700 hover:underline', TAP, 'max-md:justify-center')}");
+    has(
+      src,
+      "className={cx('tabular min-h-8 font-semibold text-brand-700 hover:underline', TAP, 'max-md:justify-center')}",
+    );
     expect(src).not.toMatch(/className="[^"]*min-h-8[^"]*"/);
-    expect(src.match(/, TAP\)/g)?.length).toBeGreaterThanOrEqual(7);
+    expect(flat(src).match(/,TAP\)/g)?.length).toBeGreaterThanOrEqual(7);
   });
 
   it('a removed file and a link in a row of Operations are 44px targets', () => {
-    expect(ops('_ui.tsx')).toContain('className={`shrink-0 text-red-700 hover:underline ${TAP}`}');
-    for (const f of ['ContainersPages.tsx', 'VehiclesPages.tsx', 'VisitResources.tsx', 'CalendarPage.tsx', 'JobPage.tsx'])
-      expect(ops(f), f).toMatch(/className=\{cx\('[^']*hover:underline', TAP\)\}/);
+    has(ops('_ui.tsx'), 'className={`shrink-0 text-red-700 hover:underline ${TAP}`}');
+    for (const f of [
+      'ContainersPages.tsx',
+      'VehiclesPages.tsx',
+      'VisitResources.tsx',
+      'CalendarPage.tsx',
+      'JobPage.tsx',
+    ])
+      expect(flat(ops(f)), f).toMatch(/className=\{cx\('[^']*hover:underline',TAP\)\}/);
   });
 
   it('attendance: «هذا الشهر / آخر 30 يوماً» are pressed buttons of 44px on a phone', () => {
     const src = read('pages/me/AttendancePage.tsx');
-    expect(src).toContain('aria-pressed={range === k}');
-    expect(src).toContain("'rounded-md px-2.5 py-1 max-md:min-h-11 max-md:px-3.5'");
+    has(src, 'aria-pressed={range === k}');
+    has(src, "'rounded-md px-2.5 py-1 max-md:min-h-11 max-md:px-3.5'");
   });
 });
 
 describe('M2 — phone cards show what the field needs first', () => {
   it('attendance: the day, its state and the two punches', () => {
-    expect(read('pages/me/AttendancePage.tsx')).toContain('<Table primary={[0, 1, 2, 3]}');
+    has(read('pages/me/AttendancePage.tsx'), '<Table primary={[0, 1, 2, 3]}');
   });
 
   it('vehicles, deliveries, daily weights and the team performance name their card columns', () => {
-    expect(ops('VehiclesPages.tsx')).toContain('<Table primary={[0, 1, 5, 6]}');
-    expect(ops('VehiclesPages.tsx')).toContain('<Table primary={[0, 2, 4, 6, 7]}');
-    expect(ops('WeightsPages.tsx')).toContain('<Table primary={[0, 1, 3, 6]}');
-    expect(ops('ManagementPages.tsx')).toContain('<Table primary={[0, 1, 2, 3, 9]}');
+    has(ops('VehiclesPages.tsx'), '<Table primary={[0, 1, 5, 6]}');
+    has(ops('VehiclesPages.tsx'), '<Table primary={[0, 2, 4, 6, 7]}');
+    has(ops('WeightsPages.tsx'), '<Table primary={[0, 1, 3, 6]}');
+    has(ops('ManagementPages.tsx'), '<Table primary={[0, 1, 2, 3, 9]}');
   });
 });

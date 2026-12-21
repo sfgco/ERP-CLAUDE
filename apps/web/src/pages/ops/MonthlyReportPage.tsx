@@ -249,13 +249,19 @@ function Figure({ label, value, onOpen }: { label: string; value: ReactNode; onO
       {onOpen ? (
         <button
           type="button"
-          className={cx('tabular min-h-8 font-semibold text-brand-700 hover:underline', TAP, 'max-md:justify-center')}
+          className={cx(
+            'tabular min-h-8 font-semibold text-brand-700 hover:underline',
+            TAP,
+            'max-md:justify-center',
+          )}
           onClick={onOpen}
         >
           {value}
         </button>
       ) : (
-        <span className="tabular font-semibold max-md:inline-flex max-md:min-h-11 max-md:items-center">{value}</span>
+        <span className="tabular font-semibold max-md:inline-flex max-md:min-h-11 max-md:items-center">
+          {value}
+        </span>
       )}
     </div>
   );

@@ -22,6 +22,18 @@ export const TAP_ROW = 'max-md:min-h-11';
  * button of `FilterBar` stands on the page as on the other list pages; from `md` up the card it always was (M2).
  */
 export const FILTER_CARD = 'max-md:border-0 max-md:bg-transparent max-md:shadow-none max-md:[&>div]:p-0';
+/**
+ * A filter field that has no visible label on the desktop row (a date range): in the phone's filter sheet its words
+ * show above it, so two date boxes are told apart. From `md` up the field alone, as it was (M2).
+ */
+export function SheetLabel({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="text-sm font-medium text-slate-700 md:hidden">{label}</span>
+      {children}
+    </label>
+  );
+}
 export function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-slate-100 py-1.5 text-sm last:border-0">

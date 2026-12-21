@@ -13,7 +13,7 @@ import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { PhotoThumbs } from '@/shared/ui/PhotoThumbs';
 import { jobPath, kg, mapsLink, query, useOpsMeta, type Tone } from './_data';
-import { FILTER_CARD, FilesInput, LogList, Row, Stat, TAP, WeightLines, toLines, type Picked } from './_ui';
+import { FILTER_CARD, FilesInput, LogList, Row, SheetLabel, Stat, TAP, WeightLines, toLines, type Picked } from './_ui';
 import { VisitResources } from './VisitResources';
 import { DiscussionPanel } from '../discussions/DiscussionsPage';
 
@@ -281,8 +281,12 @@ export function VisitsPage() {
       <Card className={FILTER_CARD}>
         <FilterBar active={activeFilterCount(f)} onClear={() => setSp(new URLSearchParams(), { replace: true })}>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-            <DateInput value={f.from} onChange={(e) => set('from', e.target.value)} aria-label={t('ops.visits.from')} />
-            <DateInput value={f.to} onChange={(e) => set('to', e.target.value)} aria-label={t('ops.visits.to')} />
+            <SheetLabel label={t('ops.visits.from')}>
+              <DateInput value={f.from} onChange={(e) => set('from', e.target.value)} aria-label={t('ops.visits.from')} />
+            </SheetLabel>
+            <SheetLabel label={t('ops.visits.to')}>
+              <DateInput value={f.to} onChange={(e) => set('to', e.target.value)} aria-label={t('ops.visits.to')} />
+            </SheetLabel>
             <Select value={f.state} onChange={(e) => set('state', e.target.value)} aria-label={t('ops.visits.state')}>
               <option value="">{t('ops.visits.allStates')}</option>
               {OPS_VISIT_STATES.map((s) => (
