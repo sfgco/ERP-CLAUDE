@@ -1,4 +1,4 @@
-import { isValidElement, type ReactNode } from 'react';
+import { isValidElement } from 'react';
 
 /**
  * The phone layout of the shared components [CLAUDE.md golden rule 9; DECISIONS §46 M1]. One breakpoint for all of
@@ -6,6 +6,9 @@ import { isValidElement, type ReactNode } from 'react';
  * it up the desktop, unchanged. It is the width the hand-made phone lists and the header search already switch at.
  */
 export const PHONE_BELOW_PX = 768;
+
+/** The same width for `matchMedia`, as the stylesheet writes it. */
+export const PHONE_QUERY = '(width < 48rem)';
 
 /** How many titled columns a phone card shows before «عرض التفاصيل», when the page names none (DECISIONS §46 M1). */
 export const CARD_PRIMARY_COLUMNS = 3;
@@ -25,23 +28,51 @@ export interface CardLayout {
   roles: ColumnRole[];
 }
 
-/** The plain text of a table heading, for the label a phone card shows beside each value. */
-export function textOf(node: ReactNode): string {
+/** The props a heading given as an element may carry its words in, in this order. */
+const TEXT_PROPS = ['children', 'label', 'title', 'aria-label'] as const;
+
+/**
+ * The plain text of a table heading, for the label a phone card shows above each value: a string or a number as it
+ * is; an element by its children, or else its `label`, `title` or `aria-label` prop (a heading component such as
+ * `<SortHeader label="…" />`). The table also reads its rendered headings, for one whose words come from inside it.
+ */
+export function textOf(node: unknown): string {
   if (node === null || node === undefined || typeof node === 'boolean') return '';
   if (typeof node === 'string' || typeof node === 'number' || typeof node === 'bigint') return String(node);
   if (Array.isArray(node)) return node.map(textOf).join('');
-  if (isValidElement<{ children?: ReactNode }>(node)) return textOf(node.props.children);
+  if (typeof node === 'object' && isValidElement(node)) {
+    const props = (node.props ?? {}) as Record<string, unknown>;
+    for (const key of TEXT_PROPS) {
+      const text = textOf(props[key]);
+      if (text.trim()) return text;
+    }
+  }
   return '';
 }
 
 /**
+ * A status column: titled «الحالة» or «حالة …» («حالة الطلب», «حالة العقد») — the words come from the Arabic file. Not
+ * «تاريخ الإحالة» or «الموقع الحالي».
+ */
+export function isStatusLabel(label: string, words: { status: string; word: string }): boolean {
+  const l = label.trim();
+  const word = words.word.trim();
+  return !!l && (l === words.status.trim() || l === word || (!!word && l.startsWith(`${word} `)));
+}
+
+/**
  * Which columns a phone card shows (DECISIONS §46 M1). Untitled and «إجراءات» columns always stay. The page may name
- * the titled columns it wants visible (`primary`, by index); otherwise the first three titled ones. A single remaining
- * column is shown too: a button that hides one value is not worth a tap.
+ * the titled columns it wants visible (`primary`, by index); otherwise the first three titled ones and every status
+ * column (`isStatus`). A single remaining column is shown too: a button that hides one value is not worth a tap.
  */
 export function cardLayout(
   labels: readonly string[],
-  opts: { primary?: readonly number[]; actionsLabel?: string; max?: number } = {},
+  opts: {
+    primary?: readonly number[];
+    actionsLabel?: string;
+    isStatus?: (label: string) => boolean;
+    max?: number;
+  } = {},
 ): CardLayout {
   const max = opts.max ?? CARD_PRIMARY_COLUMNS;
   const clean = labels.map((l) => l.trim());
@@ -51,7 +82,7 @@ export function cardLayout(
   let shown: Set<number>;
   if (opts.primary) shown = new Set(opts.primary.filter((i) => titled.includes(i)));
   else {
-    shown = new Set(titled.slice(0, max));
+    shown = new Set([...titled.slice(0, max), ...titled.filter((i) => !!opts.isStatus?.(clean[i]))]);
     if (titled.length - shown.size <= 1) shown = new Set(titled);
   }
   const title = titled.find((i) => shown.has(i));

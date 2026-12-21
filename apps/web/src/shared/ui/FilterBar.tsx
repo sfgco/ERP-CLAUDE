@@ -2,13 +2,15 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { useTranslation } from 'react-i18next';
 import { SlidersHorizontal, X } from 'lucide-react';
 import { Button, cx } from '@/shared/ui';
+import { PHONE_QUERY } from './mobile';
 
 /**
  * A list page's filters [DECISIONS §46 M1]. From the `md` width up the fields stay where the page put them, in the
  * element and classes it gives (`as`, `className`) — nothing changes there. On a phone they fold behind one «تصفية»
  * button that says how many filters are set (`active`, see `activeFilterCount`), and open as a sheet from the bottom;
- * «عرض النتائج», Escape, a tap outside or a search (a `form`'s submit) close it. The fields are drawn once, so their
- * state is the same on both.
+ * «عرض النتائج», Escape, a tap outside or a search (a `form`'s submit) close it, and the focus goes back to «تصفية».
+ * The sheet also closes when the screen grows to the `md` width (a phone turned, a window widened), so the desktop row
+ * never keeps the sheet's dialog role. The fields are drawn once, so their state is the same on both.
  */
 export function FilterBar({
   children,
@@ -33,15 +35,33 @@ export function FilterBar({
   const id = useId();
   const [open, setOpen] = useState(false);
   const sheet = useRef<HTMLElement>(null);
+  const trigger = useRef<HTMLDivElement>(null);
+  const wasOpen = useRef(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      // Back to «تصفية» when the sheet closes — on a phone only: from the `md` width up the button is not shown.
+      if (wasOpen.current && window.matchMedia?.(PHONE_QUERY).matches)
+        trigger.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+      wasOpen.current = false;
+      return;
+    }
+    wasOpen.current = true;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
     document.addEventListener('keydown', onKey);
-    sheet.current?.focus({ preventScroll: true });
-    return () => document.removeEventListener('keydown', onKey);
+    const phone = window.matchMedia?.(PHONE_QUERY);
+    const onWidth = () => {
+      if (!phone?.matches) setOpen(false);
+    };
+    phone?.addEventListener?.('change', onWidth);
+    if (phone && !phone.matches) setOpen(false);
+    else sheet.current?.focus({ preventScroll: true });
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      phone?.removeEventListener?.('change', onWidth);
+    };
   }, [open]);
 
   const body = (
@@ -76,7 +96,7 @@ export function FilterBar({
 
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center gap-2 md:hidden">
+      <div ref={trigger} className="mb-3 flex flex-wrap items-center gap-2 md:hidden">
         <Button
           type="button"
           variant="secondary"

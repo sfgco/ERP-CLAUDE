@@ -18,7 +18,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { ChevronDown, Loader2, X } from 'lucide-react';
-import { cardLayout, rowPlan, textOf, type CardLayout } from './mobile';
+import { PHONE_QUERY, cardLayout, isStatusLabel, rowPlan, textOf, type CardLayout } from './mobile';
 
 export { activeFilterCount, cardLayout, rowPlan, PHONE_BELOW_PX } from './mobile';
 
@@ -327,22 +327,46 @@ export function Table({
   cards?: boolean;
 }) {
   const { t } = useTranslation();
-  const labels = head.map(textOf);
+  const headRow = useRef<HTMLTableRowElement>(null);
+  // A heading whose words come from inside a component (no text to read from `head`): its rendered text is used.
+  const [rendered, setRendered] = useState<string[] | null>(null);
+  const given = head.map(textOf);
+  const labels = rendered ? given.map((l, i) => (l.trim() ? l : (rendered[i] ?? ''))) : given;
   const actionsLabel = t('common.actions');
-  const signature = `${labels.join('\u0000')}\u0001${primary?.join(',') ?? ''}\u0001${actionsLabel}`;
+  const status = t('common.status');
+  const statusWord = t('table.statusWord');
+  const signature = [...labels, primary?.join(','), actionsLabel, status, statusWord].join('\u0000');
   const show = t('table.showDetails');
   const hide = t('table.hideDetails');
   const ctx = useMemo(
-    () => ({ layout: cardLayout(labels, { primary, actionsLabel }), show, hide }),
+    () => ({
+      layout: cardLayout(labels, {
+        primary,
+        actionsLabel,
+        isStatus: (l) => isStatusLabel(l, { status, word: statusWord }),
+      }),
+      show,
+      hide,
+    }),
     // The layout depends on the headings' text, not on the array's identity, which is new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [signature, show, hide],
   );
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    if (!cards || !headRow.current) return;
+    const texts = Array.from(headRow.current.cells, (c) => c.textContent ?? '');
+    const next = given.some((l, i) => !l.trim() && !!texts[i]?.trim()) ? texts : null;
+    setRendered((prev) => (prev?.join('\u0000') === next?.join('\u0000') ? prev : next));
+  });
   return (
     <div className={cards ? 'overflow-x-auto' : '-mx-4 overflow-x-auto sm:mx-0'}>
       <table className={cx('w-full min-w-[560px] text-sm', cards && TABLE_CARDS)}>
         <thead>
-          <tr className="border-b border-slate-200 text-start text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <tr
+            ref={headRow}
+            className="border-b border-slate-200 text-start text-xs font-semibold uppercase tracking-wide text-slate-500"
+          >
             {head.map((h, i) => (
               <th key={i} className="px-3 py-2 text-start font-semibold">
                 {h}
@@ -421,7 +445,20 @@ export function Td({ children, className, ...rest }: TdHTMLAttributes<HTMLTableC
           </button>
         </td>
       )}
-      <td ref={ref} {...rest} className={cx(TD_CELL, 'px-3 py-2.5 align-middle text-slate-800', className)}>
+      <td
+        ref={ref}
+        {...rest}
+        onClick={(e) => {
+          rest.onClick?.(e);
+          // On a phone a row's checkbox cell is a 44px target: a tap beside the box ticks it (DECISIONS §46 M1).
+          const td = e.currentTarget;
+          if (e.defaultPrevented || e.target !== td || td.dataset.col !== 'lead') return;
+          if (!window.matchMedia?.(PHONE_QUERY).matches) return;
+          const boxes = td.querySelectorAll<HTMLInputElement>('input[type="checkbox"], input[type="radio"]');
+          if (boxes.length === 1 && !boxes[0].disabled) boxes[0].click();
+        }}
+        className={cx(TD_CELL, 'px-3 py-2.5 align-middle text-slate-800', className)}
+      >
         {children}
       </td>
     </>

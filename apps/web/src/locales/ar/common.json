@@ -431,7 +431,8 @@
   },
   "table": {
     "showDetails": "عرض التفاصيل",
-    "hideDetails": "إخفاء التفاصيل"
+    "hideDetails": "إخفاء التفاصيل",
+    "statusWord": "حالة"
   },
   "filters": {
     "open": "تصفية",

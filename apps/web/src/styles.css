@@ -94,8 +94,17 @@ button {
   [dir='rtl'] .ui-table > tbody > tr > td[dir='ltr'] {
     text-align: right;
   }
+  /* A row's checkbox: a 44px cell (Td ticks the box on a tap beside it), its heading centred beside it. */
   .ui-table > tbody > tr > td[data-col='lead'] {
+    display: flex;
     flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  .ui-table > tbody > tr > td[data-col='lead'] + td[data-col='title'] {
+    align-self: center;
   }
   .ui-table > tbody > tr > td[data-col='title'] {
     flex: 1 1 0%;
@@ -146,8 +155,9 @@ button {
   .ui-form-actions > * {
     flex: 1 1 auto;
   }
+  /* Below the body's bottom padding, so no strip of the form shows under the bar while it scrolls. */
   .ui-form-actions-dialog {
-    bottom: 0;
+    bottom: calc(-1 * var(--ui-dialog-pb, 0px));
     margin-top: 1rem;
     margin-bottom: calc(-1 * var(--ui-dialog-pb, 0px));
     padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
@@ -211,6 +221,20 @@ button {
   .ui-filter-bar-open > .ui-filter-bar-foot {
     bottom: 0;
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+}
+
+/* Links and buttons in a card are 44px targets on a phone. In the components layer, so a page's own display classes
+   (`hidden`, `block`) on a link still win. */
+@layer components {
+  @media screen and (width < 48rem) {
+    .ui-table > tbody > tr > td a[href],
+    .ui-table > tbody > tr > td button {
+      display: inline-flex;
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+      align-items: center;
+    }
   }
 }
 

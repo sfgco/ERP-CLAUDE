@@ -11,8 +11,10 @@ import { Tabs } from '@/shared/ui/Tabs';
 import {
   CARD_PRIMARY_COLUMNS,
   PHONE_BELOW_PX,
+  PHONE_QUERY,
   activeFilterCount,
   cardLayout,
+  isStatusLabel,
   rowPlan,
   textOf,
 } from '@/shared/ui/mobile';
@@ -30,6 +32,7 @@ const t = (k: string) => k.split('.').reduce<unknown>((o, p) => (o as Record<str
 describe('M1 — one breakpoint', () => {
   it('a phone is below Tailwind md (768px); the stylesheet and the components use that one width', () => {
     expect(PHONE_BELOW_PX).toBe(768);
+    expect(PHONE_QUERY).toBe('(width < 48rem)');
     const css = read('styles.css');
     expect(css).toContain('@media screen and (width < 48rem)');
     expect(css).not.toMatch(/width < 40rem|max-width: 639px/);
@@ -100,6 +103,59 @@ describe('M1 point 1 — a table row is a card on a phone', () => {
   it('a heading given as markup still names its column', () => {
     expect(textOf(h('span', null, 'الحالة', h('b', null, ' 2')))).toBe('الحالة 2');
     expect(textOf(['أ', 1, null, false])).toBe('أ1');
+    expect(textOf(7)).toBe('7');
+    // A heading component that takes its words as a prop (review note 5): label, then title, then aria-label.
+    const SortHeader = (_: { label?: string; title?: string; 'aria-label'?: string }) => null;
+    expect(textOf(h(SortHeader, { label: 'المبلغ' }))).toBe('المبلغ');
+    expect(textOf(h(SortHeader, { title: 'التاريخ' }))).toBe('التاريخ');
+    expect(textOf(h(SortHeader, { 'aria-label': 'الرقم' }))).toBe('الرقم');
+    expect(textOf(h('span', null, h(SortHeader, { label: 'الجهة' })))).toBe('الجهة');
+    expect(textOf(h('span', { title: 'بديل' }, ''))).toBe('بديل');
+    expect(textOf(h(SortHeader, {}))).toBe('');
+    // So such a heading is a titled column, not a lead without a label.
+    expect(cardLayout(['#', textOf(h(SortHeader, { label: 'المبلغ' }))]).roles).toEqual(['title', 'primary']);
+    // And a heading whose words are drawn inside a component is read from the rendered table.
+    const ui = read('shared/ui/index.tsx');
+    expect(ui).toContain("const texts = Array.from(headRow.current.cells, (c) => c.textContent ?? '');");
+  });
+
+  it('a status column stays on the card by default: «الحالة» or «حالة …», never «تاريخ الإحالة»', () => {
+    const words = { status: 'الحالة', word: 'حالة' };
+    for (const l of ['الحالة', 'حالة', 'حالة الطلب', ' حالة العقد '])
+      expect(isStatusLabel(l, words), l).toBe(true);
+    for (const l of ['تاريخ الإحالة', 'الموقع الحالي', 'حالات', '', 'المبلغ'])
+      expect(isStatusLabel(l, words), l).toBe(false);
+    const isStatus = (l: string) => isStatusLabel(l, words);
+    // HR training: the course's state was hidden behind «عرض التفاصيل».
+    const training = cardLayout(
+      ['#', 'الدورة', 'الجهة المقدمة', 'التاريخ', 'الحالة', 'المشاركون', 'التكلفة'],
+      {
+        isStatus,
+      },
+    );
+    expect(training.roles).toEqual(['title', 'primary', 'primary', 'detail', 'primary', 'detail', 'detail']);
+    // A page's own `primary` still decides alone.
+    expect(cardLayout(['#', 'الاسم', 'الحالة', 'أ', 'ب'], { isStatus, primary: [0, 1] }).roles[2]).toBe(
+      'detail',
+    );
+    expect(t('table.statusWord')).toBe('حالة');
+    expect(t('common.status')).toBe('الحالة');
+    expect(read('shared/ui/index.tsx')).toContain(
+      'isStatus: (l) => isStatusLabel(l, { status, word: statusWord })',
+    );
+  });
+
+  it('touch targets inside a card: links and buttons 44px, the checkbox cell 44px and ticking its box', () => {
+    const css = read('styles.css');
+    expect(css).toMatch(
+      /@layer components \{\s*@media screen and \(width < 48rem\) \{\s*\.ui-table > tbody > tr > td a\[href\],\s*\.ui-table > tbody > tr > td button \{\s*display: inline-flex;\s*min-width: 2\.75rem;\s*min-height: 2\.75rem;/,
+    );
+    expect(css).toMatch(
+      /td\[data-col='lead'\] \{\s*display: flex;[^}]*min-width: 2\.75rem;\s*min-height: 2\.75rem;/,
+    );
+    const ui = read('shared/ui/index.tsx');
+    expect(ui).toContain("if (e.defaultPrevented || e.target !== td || td.dataset.col !== 'lead') return;");
+    expect(ui).toContain('if (!window.matchMedia?.(PHONE_QUERY).matches) return;');
   });
 
   it('desktop markup is the table it was; the phone styles hide details and keep the toggle cell off the desktop', () => {
@@ -158,6 +214,21 @@ describe('M1 point 2 — the filters fold behind «تصفية» on a phone', () 
     expect(css).toMatch(/\.ui-filter-bar-open \{\s*position: fixed;/);
     for (const k of ['open', 'title', 'show', 'clear']) expect(t(`filters.${k}`), k).toMatch(/[؀-ۿ]/);
     expect(read('pages/sales/CustomersPage.tsx')).toContain('<FilterBar');
+    // Closed, the row carries no dialog role.
+    expect(html).not.toMatch(/role="dialog"|aria-modal/);
+  });
+
+  it('the sheet gives the focus back to «تصفية» and closes when the screen grows to md (review note 6)', () => {
+    const src = read('shared/ui/FilterBar.tsx');
+    expect(src).toContain(
+      "trigger.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });",
+    );
+    expect(src).toContain("phone?.addEventListener?.('change', onWidth);");
+    expect(src).toContain("phone?.removeEventListener?.('change', onWidth);");
+    expect(src).toContain('if (!phone?.matches) setOpen(false);');
+    // The dialog role and aria-modal exist only while the sheet is open.
+    expect(src).toContain("role: open ? 'dialog' : undefined,");
+    expect(src).toContain("'aria-modal': open || undefined,");
   });
 });
 
@@ -224,6 +295,8 @@ describe('M1 point 4 — forms: one column, the buttons fixed at the bottom', ()
     const css = read('styles.css');
     expect(css).toMatch(/\.ui-form-actions \{\s*position: sticky;/);
     expect(css).toContain('bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom));');
+    // In a dialog the bar sits below the body's bottom padding: no strip of the form under it (review note 3).
+    expect(css).toMatch(/\.ui-form-actions-dialog \{\s*bottom: calc\(-1 \* var\(--ui-dialog-pb, 0px\)\);/);
     for (const f of [
       'pages/finance/_ui.tsx',
       'pages/tickets/NewTicketDialog.tsx',
