@@ -1,9 +1,10 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { addDays, riyadhParts, riyadhToday, sameRiyadhDay, startOfRiyadhDay, startOfRiyadhWeek } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { cx } from '@/shared/ui';
+import { Segmented } from '@/shared/ui/Segmented';
+import { PeriodNav } from '../calendar/PeriodNav';
 
 /**
  * Day / week / month grid in Riyadh time, shared by the Marketing task calendar [MKT §11 «تظهر المهام في التقويم اليومي
@@ -65,24 +66,13 @@ export function CalendarToolbar({ cal }: { cal: ReturnType<typeof useCalendarRan
   const { t } = useTranslation();
   return (
     <>
-      <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs">
-        {(['day', 'week', 'month'] as CalView[]).map((v) => (
-          <button key={v} onClick={() => cal.setView(v)} aria-pressed={cal.view === v} className={cx('rounded-md px-2.5 py-1.5', cal.view === v ? 'bg-brand-700 text-white' : 'text-slate-600')}>
-            {t(`calendar.views.${v}`)}
-          </button>
-        ))}
-      </div>
-      <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5">
-        <button className="rounded-md p-2 hover:bg-slate-100" onClick={() => cal.setOffset((o) => o - 1)} aria-label={t('common.prev')}>
-          <ChevronRight className="size-4" />
-        </button>
-        <button className="px-2 text-sm" onClick={() => cal.setOffset(0)}>
-          {t('calendar.today')}
-        </button>
-        <button className="rounded-md p-2 hover:bg-slate-100" onClick={() => cal.setOffset((o) => o + 1)} aria-label={t('common.next')}>
-          <ChevronLeft className="size-4" />
-        </button>
-      </div>
+      <Segmented
+        items={(['day', 'week', 'month'] as CalView[]).map((v) => ({ key: v, label: t(`calendar.views.${v}`) }))}
+        value={cal.view}
+        onChange={cal.setView}
+        label={t('calendar.viewLabel')}
+      />
+      <PeriodNav onMove={(step) => cal.setOffset((o) => (step ? o + step : 0))} />
     </>
   );
 }
@@ -105,9 +95,25 @@ export function CalendarGrid({ cal, items, empty }: { cal: ReturnType<typeof use
     byDay.set(k, [...(byDay.get(k) ?? []), it]);
   }
   const of = (d: Date) => byDay.get(riyadhToday(new Date(d.getTime() + 60_000))) ?? [];
-  if (cal.view === 'month')
+  if (cal.view === 'month') {
+    // A phone shows the month as a list of the days that have items: seven columns are too narrow to read or tap, as
+    // the portal's calendar does (DECISIONS §40 Q22 (a); §46 M3). The grid from the `md` width up, unchanged.
+    const listed = days.filter((d) => d >= cal.range.start && d < cal.range.end && of(d).length);
     return (
-      <div className="grid grid-cols-7 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200">
+      <>
+        <div className="space-y-2 md:hidden">
+          {listed.length ? (
+            listed.map((d) => (
+              <section key={`l${d.toISOString()}`} className="rounded-xl border border-slate-200 bg-white p-3">
+                <h3 className={cx('mb-2 text-sm font-semibold', sameRiyadhDay(new Date(d.getTime() + 60_000)) && 'text-brand-800')}>{formatDate(d, { weekday: 'long', day: 'numeric', month: 'short' })}</h3>
+                <div className="space-y-1.5">{of(d).map((it) => <div key={it.id}>{it.node}</div>)}</div>
+              </section>
+            ))
+          ) : (
+            <p className="rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-400">{empty}</p>
+          )}
+        </div>
+      <div className="hidden grid-cols-7 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 md:grid">
         {(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const).map((d) => (
           <div key={d} className="bg-slate-50 px-1 py-1 text-center text-[11px] font-medium text-slate-600 sm:px-2 sm:text-xs">
             {t(`mkt.weekdays.${d}`)}
@@ -123,7 +129,9 @@ export function CalendarGrid({ cal, items, empty }: { cal: ReturnType<typeof use
           );
         })}
       </div>
+      </>
     );
+  }
   return (
     <div className={cx('grid gap-3', cal.view === 'week' && 'md:grid-cols-2 xl:grid-cols-4')}>
       {days.map((d) => (

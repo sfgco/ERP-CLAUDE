@@ -11,7 +11,7 @@ import { useDepartments, lookupName } from '@/lib/lookups';
 import { usePrefs } from '@/lib/preferences';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { PeoplePicker } from '@/shared/ui/PeoplePicker';
-import { Alert, Badge, Button, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx } from '@/shared/ui';
+import { Alert, Badge, Button, DateInput, Dialog, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { CalendarGrid, CalendarToolbar, useCalendarRange } from './CalendarGrid';
 import { CheckList } from './ProjectsPage';
@@ -163,7 +163,7 @@ export function SharedCalendarPage() {
                   else if (e.source !== 'module') select(e._id);
                 }}
                 title={[e.title, namesOf(e)].filter(Boolean).join(' — ')}
-                className={cx('block w-full rounded-md border-s-4 border-s-sky-600 bg-sky-50 px-1.5 py-1 text-start text-xs hover:bg-sky-100', e.status === 'cancelled' && 'text-slate-400 line-through')}
+                className={cx('block w-full rounded-md border-s-4 border-s-sky-600 bg-sky-50 px-1.5 py-1 text-start text-xs hover:bg-sky-100 max-md:min-h-11', e.status === 'cancelled' && 'text-slate-400 line-through')}
               >
                 <span className="block truncate font-medium">{e.title}</span>
                 {cal.view !== 'month' && (
@@ -176,7 +176,7 @@ export function SharedCalendarPage() {
                 )}
               </button>
             ) : (
-              <button type="button" onClick={() => select(e._id)} title={[e.title, namesOf(e)].filter(Boolean).join(' — ')} className={cx('block w-full rounded-md border-s-4 border-s-brand-600 bg-brand-50 px-1.5 py-1 text-start text-xs hover:bg-brand-100', e.status === 'cancelled' && 'text-slate-400 line-through')}>
+              <button type="button" onClick={() => select(e._id)} title={[e.title, namesOf(e)].filter(Boolean).join(' — ')} className={cx('block w-full rounded-md border-s-4 border-s-brand-600 bg-brand-50 px-1.5 py-1 text-start text-xs hover:bg-brand-100 max-md:min-h-11', e.status === 'cancelled' && 'text-slate-400 line-through')}>
                 <span className="block truncate font-medium">{e.title}</span>
                 {cal.view !== 'month' && (
                   <span className="block truncate text-slate-600 tabular">
@@ -276,10 +276,10 @@ function EventDialog({ meta, onClose }: { meta: SharedMeta; onClose: () => void 
         </Field>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <Field label={t('mkt.shared.startAt')} required>
-            <Input type="datetime-local" dir="ltr" value={f.startAt} onChange={up('startAt')} required />
+            <DateInput type="datetime-local" value={f.startAt} onChange={up('startAt')} required />
           </Field>
           <Field label={t('mkt.shared.endAt')}>
-            <Input type="datetime-local" dir="ltr" value={f.endAt} min={f.startAt} onChange={up('endAt')} />
+            <DateInput type="datetime-local" value={f.endAt} min={f.startAt} onChange={up('endAt')} />
           </Field>
         </div>
         <Field label={t('mkt.shared.location')}>
@@ -296,7 +296,7 @@ function EventDialog({ meta, onClose }: { meta: SharedMeta; onClose: () => void 
         </Field>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <Field label={t('mkt.shared.prepStart')}>
-            <Input type="datetime-local" dir="ltr" value={f.prepStartAt} max={f.startAt} onChange={up('prepStartAt')} />
+            <DateInput type="datetime-local" value={f.prepStartAt} max={f.startAt} onChange={up('prepStartAt')} />
           </Field>
           <Field label={t('mkt.shared.prepStatus')} error={errors.prepStatus}>
             <Select value={f.prepStatus} onChange={up('prepStatus')}>
@@ -308,18 +308,18 @@ function EventDialog({ meta, onClose }: { meta: SharedMeta; onClose: () => void 
         </div>
         <FileUploader onUploaded={(a) => setFiles((s) => [...s, a.attachmentId])} label={t('mkt.shared.attachments')} />
         {!!files.length && <p className="text-xs text-slate-500">{t('mkt.shared.attached', { n: files.length })}</p>}
-        <label className="flex items-center gap-2 text-sm text-slate-700">
+        <label className="flex items-center gap-2 text-sm text-slate-700 max-md:min-h-11">
           <input type="checkbox" className="size-4" checked={reminder} onChange={(e) => setReminder(e.target.checked)} />
           {t('mkt.shared.reminder')}
         </label>
-        <div className="flex justify-end gap-2 pt-2">
+        <FormActions className="pt-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -398,7 +398,7 @@ function EventView({ ev, meta, onClose }: { ev: SharedEvent; meta: SharedMeta; o
             </Field>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Field label={t('mkt.shared.prepStart')}>
-                <Input type="datetime-local" dir="ltr" value={prepStartAt} onChange={(e) => setPrepStart(e.target.value)} />
+                <DateInput type="datetime-local" value={prepStartAt} onChange={(e) => setPrepStart(e.target.value)} />
               </Field>
               <Field label={t('mkt.shared.prepStatus')}>
                 <Select value={prepStatus} onChange={(e) => setPrepStatus(e.target.value)}>
@@ -428,7 +428,7 @@ function EventView({ ev, meta, onClose }: { ev: SharedEvent; meta: SharedMeta; o
             <h3 className="font-semibold">{t('mkt.shared.tasks')}</h3>
             {/* The Marketing task calendar opens for those who can see Marketing; others would be bounced home. */}
             {can('marketing.projects', 'view') && (
-              <Link to={`/marketing/tasks?link=calendar_event:${ev._id}`} className="text-brand-700 hover:underline">
+              <Link to={`/marketing/tasks?link=calendar_event:${ev._id}`} className="text-brand-700 hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center">
                 {t('mkt.tasks.add')}
               </Link>
             )}
@@ -439,7 +439,7 @@ function EventView({ ev, meta, onClose }: { ev: SharedEvent; meta: SharedMeta; o
             <ul className="divide-y divide-slate-100">
               {ev.tasks.map((x) => (
                 <li key={x._id} className="flex items-center justify-between gap-2 py-1.5">
-                  <Link to={`/tasks/${x._id}`} className="min-w-0 truncate text-brand-700 hover:underline">
+                  <Link to={`/tasks/${x._id}`} className="min-w-0 truncate text-brand-700 hover:underline max-md:py-3">
                     {x.title}
                   </Link>
                   <Badge>{t(`tasks.status.${x.status}`)}</Badge>
@@ -448,7 +448,7 @@ function EventView({ ev, meta, onClose }: { ev: SharedEvent; meta: SharedMeta; o
             </ul>
           )}
         </div>
-        <div className="flex justify-end gap-2 pt-1">
+        <FormActions className="pt-1">
           {mayCancel && ev.status !== 'cancelled' && (
             <Button variant="secondary" onClick={() => window.confirm(t('mkt.shared.cancelConfirm')) && cancel.mutate()}>
               {t('mkt.shared.cancel')}
@@ -457,7 +457,7 @@ function EventView({ ev, meta, onClose }: { ev: SharedEvent; meta: SharedMeta; o
           <Button variant="secondary" onClick={onClose}>
             {t('actions.close')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );

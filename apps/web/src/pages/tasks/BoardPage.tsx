@@ -10,16 +10,19 @@ import {
   Badge,
   Button,
   Card,
+  DateInput,
   EmptyState,
-  Input,
   PageHeader,
   QueryError,
   Select,
   Spinner,
   Table,
   Td,
+  activeFilterCount,
   cx,
 } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
+import { Segmented } from '@/shared/ui/Segmented';
 import { AssignTaskDialog } from './AssignTaskDialog';
 import { TaskDialog } from './TaskDialog';
 import { useDepartments } from '@/lib/lookups';
@@ -128,25 +131,27 @@ export function BoardPage() {
         subtitle={t('tasks.boardHint')}
         actions={
           <>
-            <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs">
-              {(['kanban', 'table'] as const).map((v) => (
-                <button
-                  key={v}
-                  onClick={() => setView(v)}
-                  className={cx(
-                    'rounded-md px-2.5 py-1.5',
-                    view === v ? 'bg-brand-700 text-white' : 'text-slate-600',
-                  )}
-                >
-                  {t(`tasks.view.${v}`)}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              items={(['kanban', 'table'] as const).map((v) => ({ key: v, label: t(`tasks.view.${v}`) }))}
+              value={view}
+              onChange={setView}
+              label={t('tasks.viewLabel')}
+            />
             <Button onClick={() => setAssignOpen({})}>{t('tasks.assign')}</Button>
           </>
         }
       />
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <FilterBar
+        className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
+        active={activeFilterCount({ assignee, priority, dueTo, status, overdue })}
+        onClear={() => {
+          setAssignee('');
+          setPriority('');
+          setDueTo('');
+          setStatus('');
+          setOverdue(false);
+        }}
+      >
         <Select
           value={assignee}
           onChange={(e) => setAssignee(e.target.value)}
@@ -181,9 +186,7 @@ export function BoardPage() {
             </option>
           ))}
         </Select>
-        <Input
-          type="date"
-          dir="ltr"
+        <DateInput
           value={dueTo}
           onChange={(e) => setDueTo(e.target.value)}
           aria-label={t('tasks.dueBefore')}
@@ -196,11 +199,11 @@ export function BoardPage() {
             </option>
           ))}
         </Select>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-2 text-sm max-md:min-h-11">
           <input type="checkbox" checked={overdue} onChange={(e) => setOverdue(e.target.checked)} />
           {t('tasks.overdueOnly')}
         </label>
-      </div>
+      </FilterBar>
       {wide && <p className="-mt-1 mb-3 text-xs text-slate-500">{t('tasks.organizationWideHint')}</p>}
 
       {tasks.isError ? (
@@ -221,7 +224,10 @@ export function BoardPage() {
                 <ul className="divide-y divide-slate-100 text-sm">
                   {ticketQueue.data.items.map((x) => (
                     <li key={x._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                      <Link to={`/tickets/${x._id}`} className="font-medium text-brand-800 hover:underline">
+                      <Link
+                        to={`/tickets/${x._id}`}
+                        className="font-medium text-brand-800 hover:underline max-md:py-3"
+                      >
                         {x.number} · {x.subject}
                       </Link>
                       <span className="flex items-center gap-2 text-xs text-slate-500">
@@ -310,7 +316,7 @@ export function BoardPage() {
                       <li key={m._id} className="flex items-center justify-between py-2">
                         <button
                           type="button"
-                          className="text-start hover:underline"
+                          className="text-start hover:underline max-md:min-h-11"
                           onClick={() => setAssignOpen({ assigneeId: m.userId })}
                         >
                           {m.fullNameAr}
