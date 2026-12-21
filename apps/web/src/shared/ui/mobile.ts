@@ -138,7 +138,8 @@ export function rowPlan(cells: readonly CellInfo[], layout: CardLayout): CellPla
   const shown = (r: ColumnRole) => r === 'lead' || r === 'title' || r === 'primary';
   let bearer = -1;
   if (cells.some((c, i) => c.managed && roles[i] === 'detail')) {
-    for (let i = cells.length - 1; i >= 0 && bearer < 0; i--) if (cells[i].managed && shown(roles[i])) bearer = i;
+    for (let i = cells.length - 1; i >= 0 && bearer < 0; i--)
+      if (cells[i].managed && shown(roles[i])) bearer = i;
     if (bearer < 0) bearer = cells.findIndex((c, i) => c.managed && roles[i] === 'detail');
   }
   return cells.map((_, i) => ({
