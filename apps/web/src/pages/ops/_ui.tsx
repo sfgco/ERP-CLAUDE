@@ -7,6 +7,21 @@ import { Badge, Button, Input, Select } from '@/shared/ui';
 import { PHASE_TONE, jobPath, kg, type JobCard, type LogRow, type OpsMeta } from './_data';
 
 /** Small building blocks shared by the Operations screens (phone-first: OPS §7 «واجهة متوافقة مع الكمبيوتر والجوال»). */
+
+/**
+ * A link or a small button outside running text (a record number, «فتح», «حذف»): a 44px touch target on a phone, as it
+ * was from the `md` width up [CLAUDE.md golden rule 9; DECISIONS §46 M2].
+ */
+export const TAP = 'max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center';
+/** A lone checkbox (a table row's): its label is a 44px square on a phone; nothing changes from `md` up (M2). */
+export const TAP_BOX = 'max-md:inline-flex max-md:size-11 max-md:items-center max-md:justify-center';
+/** A checkbox with its words on one line: the label is 44px high on a phone (M2). */
+export const TAP_ROW = 'max-md:min-h-11';
+/**
+ * A card that only holds a list page's filters: on a phone it steps aside (no border, no padding), so the «تصفية»
+ * button of `FilterBar` stands on the page as on the other list pages; from `md` up the card it always was (M2).
+ */
+export const FILTER_CARD = 'max-md:border-0 max-md:bg-transparent max-md:shadow-none max-md:[&>div]:p-0';
 export function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-slate-100 py-1.5 text-sm last:border-0">
@@ -49,7 +64,7 @@ export function FilesInput({ files, onChange, label, camera }: { files: Picked[]
       {files.map((x) => (
         <div key={x.attachmentId} className="flex items-center justify-between gap-2 text-xs text-slate-600">
           <span className="min-w-0 truncate">{x.fileName}</span>
-          <button type="button" className="shrink-0 text-red-700 hover:underline" onClick={() => onChange(files.filter((f) => f.attachmentId !== x.attachmentId))}>
+          <button type="button" className={`shrink-0 text-red-700 hover:underline ${TAP}`} onClick={() => onChange(files.filter((f) => f.attachmentId !== x.attachmentId))}>
             {t('actions.remove')}
           </button>
         </div>

@@ -25,10 +25,11 @@ import {
   Select,
   Spinner,
   Textarea,
+  cx,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { num } from './_data';
-import { Attachments, FilesInput, type Picked } from './_ui';
+import { Attachments, FilesInput, TAP, type Picked } from './_ui';
 
 /**
  * «التقرير الشهري» [OPS §5, §6; DECISIONS §44 N5 — Q17–Q30, Q48–Q50, O3–O5, O8]: the reviewer's template — its head and its
@@ -242,18 +243,19 @@ function HeadItem({ label, children }: { label: string; children: ReactNode }) {
 
 function Figure({ label, value, onOpen }: { label: string; value: ReactNode; onOpen?: () => void }) {
   return (
-    <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 py-1.5 text-sm last:border-0">
+    // On a phone a figure that opens its records is a 44px target (DECISIONS §46 M2); the row's own padding goes.
+    <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 py-1.5 text-sm last:border-0 max-md:py-0">
       <span className="text-slate-600">{label}</span>
       {onOpen ? (
         <button
           type="button"
-          className="tabular min-h-8 font-semibold text-brand-700 hover:underline"
+          className={cx('tabular min-h-8 font-semibold text-brand-700 hover:underline', TAP, 'max-md:justify-center')}
           onClick={onOpen}
         >
           {value}
         </button>
       ) : (
-        <span className="tabular font-semibold">{value}</span>
+        <span className="tabular font-semibold max-md:inline-flex max-md:min-h-11 max-md:items-center">{value}</span>
       )}
     </div>
   );
@@ -338,7 +340,7 @@ function BlockCard({ b, period, canWrite }: { b: Block; period: string; canWrite
         </p>
       )}
       {b.intakeLink && (
-        <Link className="mt-1 text-xs text-brand-700 hover:underline" to={b.intakeLink}>
+        <Link className={cx('mt-1 text-xs text-brand-700 hover:underline', TAP)} to={b.intakeLink}>
           {t('ops.monthly.blocks.intake')}
         </Link>
       )}
@@ -419,7 +421,7 @@ function RecordsDialog({ b, figure, onClose }: { b: Block; figure: FigureKey; on
           {rows.map((r) => (
             <li key={r.link} className="rounded-lg border border-slate-200 p-2 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Link className="font-mono text-brand-700 hover:underline" dir="ltr" to={r.link}>
+                <Link className={cx('font-mono text-brand-700 hover:underline', TAP)} dir="ltr" to={r.link}>
                   {r.number}
                 </Link>
                 <span className="text-xs text-slate-500">
@@ -441,7 +443,7 @@ function RecordsDialog({ b, figure, onClose }: { b: Block; figure: FigureKey; on
                       {e.link && (
                         <>
                           {' — '}
-                          <Link className="font-mono hover:underline" dir="ltr" to={e.link}>
+                          <Link className={cx('font-mono hover:underline', TAP)} dir="ltr" to={e.link}>
                             {e.number}
                           </Link>
                         </>
@@ -626,7 +628,7 @@ function NoteBox({
       {(canWrite || cell.versions.length > 0) && (
         <button
           type="button"
-          className="mt-1 min-h-8 text-xs text-brand-700 hover:underline"
+          className={cx('mt-1 min-h-8 text-xs text-brand-700 hover:underline', TAP)}
           onClick={() => setOpen(true)}
         >
           {canWrite ? t('ops.monthly.notes.edit') : t('ops.monthly.notes.history')}
@@ -705,7 +707,7 @@ function SalesCard({ d, period }: { d: Report; period: string }) {
       {cell.current?.text && <p className="mb-1 max-w-48 text-xs text-slate-600">{cell.current.text}</p>}
       <button
         type="button"
-        className="min-h-8 text-xs text-brand-700 hover:underline"
+        className={cx('min-h-8 text-xs text-brand-700 hover:underline', TAP)}
         onClick={() => setEvidence(row)}
       >
         {t('ops.monthly.sales.open')}
@@ -811,7 +813,7 @@ function EvidenceDialog({
           {records.map((r) => (
             <li key={r.link} className="rounded border border-slate-200 p-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Link className="font-mono text-brand-700 hover:underline" dir="ltr" to={r.link}>
+                <Link className={cx('font-mono text-brand-700 hover:underline', TAP)} dir="ltr" to={r.link}>
                   {r.number}
                 </Link>
                 <span className="tabular text-xs">
@@ -824,7 +826,7 @@ function EvidenceDialog({
                   {r.visits.map((v) => (
                     <Link
                       key={v.link}
-                      className="font-mono text-brand-700 hover:underline"
+                      className={cx('font-mono text-brand-700 hover:underline', TAP)}
                       dir="ltr"
                       to={v.link}
                     >

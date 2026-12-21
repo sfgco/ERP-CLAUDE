@@ -8,12 +8,14 @@ import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { useExportResources } from '@/lib/exportResources';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 // Moved from the Sustainability folder in O2 (DECISIONS §28 Q8, Q19): the store and its pages are Operations'; the labels
 // stay under `sus.*` (the form is «أوزان الجمعيات والمبادرات») and the Sustainability helpers are reused.
 import { KIND_PATH, kg, query, useSusMeta, type ReceiptCard } from '../sustainability/_data';
 import { Attachments, FilesInput, useFiles } from '../sustainability/_ui';
+import { TAP_ROW } from './_ui';
 
 /**
  * نموذج «أوزان الجمعيات والمبادرات <السنة>» [SUS §10]: filled by Operations staff after login (no public link — Q2); the
@@ -130,7 +132,7 @@ export function WeightsFormPage() {
             </Select>
           </Field>
           <Field label={t('sus.receipt.date')} required error={errors.receivedAt}>
-            <Input type="date" dir="ltr" max={riyadhToday()} value={receivedAt} onChange={(e) => setReceivedAt(e.target.value)} />
+            <DateInput max={riyadhToday()} value={receivedAt} onChange={(e) => setReceivedAt(e.target.value)} />
           </Field>
           <WeightLines lines={lines} onChange={setLines} error={errors.lines} />
           <Field label={t('sus.receipt.photos')}>
@@ -139,14 +141,17 @@ export function WeightsFormPage() {
           <Field label={t('sus.common.notes')}>
             <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </Field>
-          <div className="flex justify-end gap-2">
+          {/* On a phone the bar stays at the bottom while the form scrolls (DECISIONS §46 M1, M2). */}
+          <FormActions>
             <Link to="/ops/weights">
-              <Button variant="secondary">{t('sus.weights.daily')}</Button>
+              <Button variant="secondary" className="max-md:w-full">
+                {t('sus.weights.daily')}
+              </Button>
             </Link>
             <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!sourceId || !toLines(lines).length}>
               {t('sus.weights.submit')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Card>
     </div>
@@ -226,13 +231,13 @@ function DailyExport({ filters, materials }: { filters: Record<string, string>; 
       {open && (
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-100 pt-3">
           {offered.map((x) => (
-            <label key={x.key} className="flex items-center gap-1 text-sm">
+            <label key={x.key} className={`flex items-center gap-1 text-sm ${TAP_ROW}`}>
               <input type="checkbox" checked={chosen.includes(x.key)} onChange={(e) => setPicked(e.target.checked ? [...chosen, x.key] : chosen.filter((k) => k !== x.key))} />
               {x.labelAr}
             </label>
           ))}
           {withCorrected && (
-            <label className="flex items-center gap-1 text-sm text-slate-500">
+            <label className={`flex items-center gap-1 text-sm text-slate-500 ${TAP_ROW}`}>
               <input type="checkbox" checked disabled />
               {t('sus.receipt.corrected')}
             </label>
@@ -278,9 +283,14 @@ export function DailyWeightsPage() {
           )
         }
       />
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
-        <Input type="date" dir="ltr" aria-label={t('sus.reports.from')} value={f.from} onChange={(e) => set('from', e.target.value)} />
-        <Input type="date" dir="ltr" aria-label={t('sus.reports.to')} value={f.to} onChange={(e) => set('to', e.target.value)} />
+      {/* On a phone the filters fold behind one filter button; today's period is not counted as a filter (DECISIONS §46 M1, M2). */}
+      <FilterBar
+        className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5"
+        active={activeFilterCount(f, { ignore: ['includeCorrected'], defaults: { from: today, to: today } })}
+        onClear={() => setSp(new URLSearchParams({ from: today, to: today }), { replace: true })}
+      >
+        <DateInput aria-label={t('sus.reports.from')} value={f.from} onChange={(e) => set('from', e.target.value)} />
+        <DateInput aria-label={t('sus.reports.to')} value={f.to} onChange={(e) => set('to', e.target.value)} />
         <Select value={f.sourceType} onChange={(e) => set('sourceType', e.target.value)} aria-label={t('sus.weights.source')}>
           <option value="">{t('sus.weights.allSources')}</option>
           {OPS_RECEIPT_SOURCES.map((k) => (
@@ -301,7 +311,7 @@ export function DailyWeightsPage() {
             </option>
           ))}
         </Select>
-      </div>
+      </FilterBar>
       {q.data?.can.export && <DailyExport filters={f} materials={q.data.byMaterial.map((m) => m.materialCode)} />}
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
@@ -345,7 +355,7 @@ export function DailyWeightsPage() {
           {!q.data.items.length ? (
             <EmptyState title={t('sus.weights.empty')} />
           ) : (
-            <Table head={[t('sus.receipt.date'), t('sus.weights.number'), t('sus.weights.source'), t('sus.common.entity'), t('sus.common.region'), t('sus.receipt.weights'), t('sus.receipt.total'), t('sus.weights.by'), '']}>
+            <Table primary={[0, 1, 3, 6]} head={[t('sus.receipt.date'), t('sus.weights.number'), t('sus.weights.source'), t('sus.common.entity'), t('sus.common.region'), t('sus.receipt.weights'), t('sus.receipt.total'), t('sus.weights.by'), '']}>
               {q.data.items.map((r) => (
                 <tr key={r._id} className={r.corrected ? 'opacity-60' : ''}>
                   <Td className="tabular">{formatDate(r.receivedOn)}</Td>
@@ -374,7 +384,7 @@ export function DailyWeightsPage() {
               ))}
             </Table>
           )}
-          <label className="flex items-center gap-2 text-sm text-slate-600">
+          <label className={`flex items-center gap-2 text-sm text-slate-600 ${TAP_ROW}`}>
             <input type="checkbox" checked={f.includeCorrected === 'true'} onChange={(e) => set('includeCorrected', e.target.checked ? 'true' : '')} />
             {t('sus.weights.showCorrected')}
           </label>
@@ -433,20 +443,20 @@ function CorrectDialog({ receipt, onClose }: { receipt: ReceiptCard; onClose: ()
       <div className="space-y-3">
         <Alert kind="info">{t('sus.weights.correctHint')}</Alert>
         <Field label={t('sus.receipt.date')} required error={errors.receivedAt}>
-          <Input type="date" dir="ltr" max={riyadhToday()} value={receivedAt} onChange={(e) => setReceivedAt(e.target.value)} />
+          <DateInput max={riyadhToday()} value={receivedAt} onChange={(e) => setReceivedAt(e.target.value)} />
         </Field>
         <WeightLines lines={lines} onChange={setLines} error={errors.lines} />
         <Field label={t('sus.receipt.correction')} required error={errors.reason}>
           <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending} disabled={reason.trim().length < 3 || !toLines(lines).length}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
