@@ -74,6 +74,9 @@ export function createApp(): Express {
   app.set('trust proxy', env().TRUST_PROXY_HOPS);
   app.disable('x-powered-by');
   app.use(requestId); // every answer carries X-Request-Id (docs/MOBILE_PLAN.md «جاهزية الـAPI»)
+  // No answer of the staff realm is kept in a browser's or a phone's HTTP cache — refusals before the routes included:
+  // they carry salaries, IBANs and identity numbers (DECISIONS §46). A route may still set its own header.
+  app.use('/api/v1', noStore);
   app.use(requireCloudFrontOrigin); // go-live follow-up 2: CloudFront-only in deployed stages
   app.use(helmet({ contentSecurityPolicy: false }));
   app.use(cors({ origin: env().APP_URL, credentials: true, exposedHeaders: ['X-Request-Id'] }));
@@ -96,9 +99,6 @@ export function createApp(): Express {
   );
 
   const v1 = express.Router();
-  // No answer of the staff realm is kept in a browser's or a phone's HTTP cache: they carry salaries, IBANs and
-  // identity numbers (docs/MOBILE_PLAN.md «جاهزية الـAPI»; DECISIONS §46). A route may still set its own header.
-  v1.use(noStore);
   v1.use('/auth', authRouter);
   v1.use('/users', usersRouter);
   v1.use('/roles', rolesRouter);
