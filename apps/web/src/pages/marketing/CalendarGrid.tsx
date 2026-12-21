@@ -113,22 +113,22 @@ export function CalendarGrid({ cal, items, empty }: { cal: ReturnType<typeof use
             <p className="rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-400">{empty}</p>
           )}
         </div>
-      <div className="hidden grid-cols-7 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 md:grid">
-        {(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const).map((d) => (
-          <div key={d} className="bg-slate-50 px-1 py-1 text-center text-[11px] font-medium text-slate-600 sm:px-2 sm:text-xs">
-            {t(`mkt.weekdays.${d}`)}
-          </div>
-        ))}
-        {days.map((d) => {
-          const inMonth = d >= cal.range.start && d < cal.range.end;
-          return (
-            <div key={d.toISOString()} className={cx('min-h-20 bg-white p-1 sm:min-h-28 sm:p-1.5', !inMonth && 'bg-slate-50 text-slate-400')}>
-              <div className={cx('mb-1 inline-flex size-6 items-center justify-center rounded-full text-xs tabular', sameRiyadhDay(new Date(d.getTime() + 60_000)) && 'bg-brand-700 text-white')}>{riyadhParts(new Date(d.getTime() + 60_000)).day}</div>
-              <div className="space-y-1">{of(d).map((it) => <div key={it.id}>{it.node}</div>)}</div>
+        <div className="hidden grid-cols-7 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 md:grid">
+          {(['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const).map((d) => (
+            <div key={d} className="bg-slate-50 px-1 py-1 text-center text-[11px] font-medium text-slate-600 sm:px-2 sm:text-xs">
+              {t(`mkt.weekdays.${d}`)}
             </div>
-          );
-        })}
-      </div>
+          ))}
+          {days.map((d) => {
+            const inMonth = d >= cal.range.start && d < cal.range.end;
+            return (
+              <div key={d.toISOString()} className={cx('min-h-20 bg-white p-1 sm:min-h-28 sm:p-1.5', !inMonth && 'bg-slate-50 text-slate-400')}>
+                <div className={cx('mb-1 inline-flex size-6 items-center justify-center rounded-full text-xs tabular', sameRiyadhDay(new Date(d.getTime() + 60_000)) && 'bg-brand-700 text-white')}>{riyadhParts(new Date(d.getTime() + 60_000)).day}</div>
+                <div className="space-y-1">{of(d).map((it) => <div key={it.id}>{it.node}</div>)}</div>
+              </div>
+            );
+          })}
+        </div>
       </>
     );
   }
