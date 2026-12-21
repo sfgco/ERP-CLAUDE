@@ -7,7 +7,18 @@ import { patch, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { isoToLocalInput, localInputToIso } from '@/lib/dates';
 import { useDepartments } from '@/lib/lookups';
-import { Alert, Button, Dialog, Field, Input, QueryError, Select, Textarea } from '@/shared/ui';
+import {
+  Alert,
+  Button,
+  DateInput,
+  Dialog,
+  Field,
+  FormActions,
+  Input,
+  QueryError,
+  Select,
+  Textarea,
+} from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { usePublishableDepartments, type NewsDetail } from './_data';
@@ -164,13 +175,13 @@ export function NewsEditorDialog({
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label={t('news.publishFrom')} hint={t('news.windowHint')}>
-            <Input type="datetime-local" dir="ltr" {...form.register('publishFrom')} />
+            <DateInput type="datetime-local" {...form.register('publishFrom')} />
           </Field>
           <Field label={t('news.publishTo')}>
-            <Input type="datetime-local" dir="ltr" {...form.register('publishTo')} />
+            <DateInput type="datetime-local" {...form.register('publishTo')} />
           </Field>
           {canPin && (
-            <label className="mt-7 flex items-center gap-2 text-sm">
+            <label className="mt-7 flex items-center gap-2 text-sm max-md:mt-0 max-md:min-h-11">
               <input type="checkbox" {...form.register('pinned')} /> {t('news.pinned')}
             </label>
           )}
@@ -189,7 +200,7 @@ export function NewsEditorDialog({
             ))}
           </div>
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
@@ -200,7 +211,7 @@ export function NewsEditorDialog({
           >
             {t('news.saveDraft')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

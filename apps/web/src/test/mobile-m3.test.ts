@@ -35,6 +35,11 @@ const PAGES = [
   'pages/calendar/EventDialog.tsx',
   'pages/marketing/CalendarGrid.tsx',
   'pages/marketing/SharedCalendarPage.tsx',
+  'pages/news/NewsPage.tsx',
+  'pages/news/NewsDetailPage.tsx',
+  'pages/news/NewsEditorDialog.tsx',
+  'pages/tickets/TicketsListPage.tsx',
+  'pages/tickets/TicketDetailPage.tsx',
 ];
 
 describe('M3 — Segmented, the small view switch', () => {
@@ -60,28 +65,34 @@ describe('M3 — Segmented, the small view switch', () => {
   });
 
   it("draws the pages' hand-made box from md up, and 44px options on a phone", () => {
-    expect(html).toContain('class="flex rounded-lg border border-slate-200 p-0.5 text-xs max-md:text-sm"');
     expect(html).toContain(
-      'class="rounded-md px-2.5 py-1.5 max-md:min-h-11 max-md:flex-1 max-md:px-3.5 bg-brand-700 text-white"',
+      'class="flex rounded-lg border border-slate-200 p-0.5 text-xs max-md:min-w-0 max-md:max-w-full max-md:overflow-x-auto max-md:text-sm"',
     );
     expect(html).toContain(
-      'class="rounded-md px-2.5 py-1.5 max-md:min-h-11 max-md:flex-1 max-md:px-3.5 text-slate-600"',
+      'class="rounded-md px-2.5 py-1.5 max-md:min-h-11 max-md:flex-1 max-md:shrink-0 max-md:whitespace-nowrap max-md:px-3.5 bg-brand-700 text-white"',
+    );
+    expect(html).toContain(
+      'class="rounded-md px-2.5 py-1.5 max-md:min-h-11 max-md:flex-1 max-md:shrink-0 max-md:whitespace-nowrap max-md:px-3.5 text-slate-600"',
     );
   });
 
-  it('replaces the hand-drawn switches of the calendars and the board', () => {
+  it('replaces the hand-drawn switches of the calendars, the board, the news and the tickets', () => {
     for (const f of [
       'pages/calendar/CalendarPage.tsx',
       'pages/tasks/BoardPage.tsx',
       'pages/marketing/CalendarGrid.tsx',
+      'pages/news/NewsPage.tsx',
+      'pages/tickets/TicketsListPage.tsx',
     ]) {
       const src = read(f);
       expect(src, f).toContain("from '@/shared/ui/Segmented'");
       expect(src, f).toContain('<Segmented');
-      expect(src, f).not.toContain("'rounded-md px-2.5 py-1.5'");
+      expect(src, f).not.toMatch(/['`]rounded-md px-2\.5 py-1\.5/);
     }
     expect(t('calendar.viewLabel')).toBe('طريقة العرض');
     expect(t('tasks.viewLabel')).toBe('طريقة العرض');
+    expect(t('news.viewLabel')).toBe('طريقة العرض');
+    expect(t('tickets.viewLabel')).toBe('طريقة العرض');
   });
 });
 
@@ -176,6 +187,21 @@ describe('M3 — the home page', () => {
   });
 });
 
+describe('M3 — news and tickets', () => {
+  it('their filters fold behind «تصفية» and «رجوع» is a 44px target on a phone', () => {
+    for (const f of ['pages/news/NewsPage.tsx', 'pages/tickets/TicketsListPage.tsx']) {
+      const src = read(f);
+      expect(src, f).toContain('<FilterBar');
+      expect(src, f).toContain('className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4"');
+    }
+    expect(read('pages/news/NewsPage.tsx')).toContain('active={activeFilterCount({ dept, kind, q })}');
+    for (const f of ['pages/news/NewsDetailPage.tsx', 'pages/tickets/TicketDetailPage.tsx'])
+      expect(read(f), f).toContain(
+        'text-sm text-brand-700 hover:underline max-md:inline-flex max-md:min-h-11',
+      );
+  });
+});
+
 describe('M3 — forms and dates', () => {
   it('the dialogs keep their buttons in FormActions and their date fields in DateInput', () => {
     for (const f of [
@@ -183,6 +209,9 @@ describe('M3 — forms and dates', () => {
       'pages/tasks/Secondments.tsx',
       'pages/calendar/CalendarPage.tsx',
       'pages/marketing/SharedCalendarPage.tsx',
+      'pages/news/NewsDetailPage.tsx',
+      'pages/news/NewsEditorDialog.tsx',
+      'pages/tickets/TicketDetailPage.tsx',
     ])
       expect(read(f), f).toContain('<FormActions');
     for (const f of PAGES) {

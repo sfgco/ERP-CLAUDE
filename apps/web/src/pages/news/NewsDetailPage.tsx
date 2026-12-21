@@ -13,6 +13,7 @@ import {
   Card,
   Dialog,
   Field,
+  FormActions,
   PageHeader,
   QueryError,
   Spinner,
@@ -66,7 +67,10 @@ export function NewsDetailPage() {
             {n.pinned && <Pin className="size-4 text-amber-600" aria-hidden />}
             {n.kind === 'circular' && <Badge tone="blue">{t('news.kinds.circular')}</Badge>}
             {n.state !== 'published' && <Badge tone={newsTone[n.state]}>{t(`news.states.${n.state}`)}</Badge>}
-            <Link to="/news" className="text-sm text-brand-700 hover:underline">
+            <Link
+              to="/news"
+              className="text-sm text-brand-700 hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center"
+            >
               {t('actions.back')}
             </Link>
           </>
@@ -172,7 +176,7 @@ export function NewsDetailPage() {
           <Field label={t('requests.reasonRequired')} required>
             <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setRejecting(false)}>
               {t('actions.cancel')}
             </Button>
@@ -184,7 +188,7 @@ export function NewsDetailPage() {
             >
               {t('news.reject')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
     </>

@@ -14,6 +14,7 @@ import {
   Card,
   Dialog,
   Field,
+  FormActions,
   PageHeader,
   QueryError,
   Select,
@@ -97,14 +98,14 @@ export function TicketDetailPage() {
     <Dialog open={!!mode} onClose={() => setMode(null)} title={title}>
       <div className="space-y-3">
         {body}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={() => setMode(null)}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={submit} disabled={disabled} loading={act.isPending}>
             {t('actions.confirm')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -119,7 +120,7 @@ export function TicketDetailPage() {
             <Badge tone={ticketTone[r.state]}>{t(`tickets.states.${r.state}`)}</Badge>
             <Link
               to={r.requesterUserId === user?.id ? '/me/profile/requests?list=tickets' : '/tickets'}
-              className="text-sm text-brand-700 hover:underline"
+              className="text-sm text-brand-700 hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center"
             >
               {t('actions.back')}
             </Link>
