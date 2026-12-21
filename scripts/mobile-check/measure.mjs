@@ -129,22 +129,22 @@ export function pageMetrics(minTarget) {
 }
 
 /**
- * A page that opened but only says the reader may not use it (a module's own refusal inside the page, or a refused
- * query): its <main> holds an alert and no form control or table, and the alert carries most of its text. Such a page
- * is a refusal for that account, not a page to measure. Runs inside the browser.
+ * A page that opened but only says the reader may not use it: its <main> holds no form control or table, and one of
+ * its alerts says one of the app's refusals (`refusals`: the locale's no-permission messages — the module's own
+ * «هذه الصفحة لقسم …», a refused query's «ليست لديك صلاحية …»). Such a page is a refusal for that account, not a page
+ * to measure. Runs inside the browser.
  */
-export function pageRefused() {
+export function pageRefused(refusals) {
   const main = document.querySelector('main');
   if (!main) return false;
   const shown = (el) => {
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
   };
-  const alerts = [...main.querySelectorAll('[role="alert"], [role="status"]')].filter(shown);
-  if (!alerts.length) return false;
   if ([...main.querySelectorAll('input:not([type="hidden"]), select, textarea, table')].some(shown))
     return false;
-  const all = (main.innerText || '').replace(/\s+/g, '').length;
-  const said = alerts.map((a) => (a.innerText || '').replace(/\s+/g, '')).join('').length;
-  return all > 0 && said / all >= 0.5;
+  const said = [...main.querySelectorAll('[role="alert"], [role="status"]')]
+    .filter(shown)
+    .map((a) => (a.textContent || '').replace(/\s+/g, ' ').trim());
+  return said.some((text) => refusals.some((r) => text.includes(r)));
 }

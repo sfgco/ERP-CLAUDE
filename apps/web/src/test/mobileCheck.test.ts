@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ar from '../locales/ar/common.json';
 
 /**
  * The phone audit `pnpm check:mobile` (scripts/check-mobile.mjs, docs/MOBILE_PLAN.md; DECISIONS §46) reads the pages
@@ -92,6 +93,7 @@ interface UtilApi {
   assertLocalMongo(uri: string): void;
   totp(secret: string, at?: number, digits?: number): string;
   departmentOfArea(area: string): string | null;
+  refusalTexts(locale: unknown): string[];
 }
 
 describe('check:mobile — this machine only, and the second factor', () => {
@@ -126,6 +128,15 @@ describe('check:mobile — this machine only, and the second factor', () => {
     expect(u.totp(key, 59_000, 8)).toBe('94287082');
     expect(u.totp(key, 1_111_111_109_000, 8)).toBe('07081804');
     expect(u.totp(key, 59_000)).toBe('287082');
+  });
+
+  it("reads the app's refusal messages from the locale", async () => {
+    const u = await load<UtilApi>('util.mjs');
+    const texts = u.refusalTexts(ar);
+    expect(texts).toContain(ar.errors.forbidden);
+    expect(texts).toContain(ar.statusPage.forbiddenTitle);
+    expect(texts).toContain(ar.bd.common.membersOnly);
+    expect(texts.every((t) => t.length >= 8 && !t.includes('{{'))).toBe(true);
   });
 
   it('knows which department owns an area, by its code', async () => {
