@@ -8,12 +8,14 @@ import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, Select, Spinner, Table, Td, cx } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, Select, Spinner, Table, Td, cx, FormActions, DateInput } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { Tabs } from '@/shared/ui/Tabs';
 import { useHrLookups } from './_data';
 import { appraisalTone, goalTone, pct, type AppraisalRow, type CycleRow, type GoalRow, type PlanRow, type TemplateShape } from './_h3a';
 import { GoalDialog } from './GoalDialog';
 import { DrillNotice, drillParams } from './_drill';
+import { TAP } from './_ui';
 
 type Tab = 'cycles' | 'appraisals' | 'goals' | 'plans' | 'templates';
 
@@ -68,7 +70,7 @@ export function PerformancePage() {
         subtitle={t('performance.hint')}
         actions={
           <>
-            <Link to="/hr/discipline" className="text-sm text-brand-700 hover:underline">
+            <Link to="/hr/discipline" className={cx('text-sm text-brand-700 hover:underline', TAP)}>
               {t('nav.discipline')}
             </Link>
             {isHr && tab === 'cycles' && (
@@ -81,13 +83,7 @@ export function PerformancePage() {
         }
       />
       {cycles.data?.provisional && <Alert kind="warning">{t('performance.provisional')}</Alert>}
-      <div className="mb-4 mt-3 flex gap-1 overflow-x-auto border-b border-slate-200" role="tablist">
-        {tabs.map((x) => (
-          <button key={x.key} role="tab" aria-selected={tab === x.key} onClick={() => setTab(x.key)} className={cx('whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium', tab === x.key ? 'border-brand-700 text-brand-800' : 'border-transparent text-slate-600 hover:text-slate-900')}>
-            {x.label}
-          </button>
-        ))}
-      </div>
+      <Tabs items={tabs} value={tab} onChange={setTab} className="mb-4 mt-3" />
 
       {tab === 'cycles' && (
         <Card>
@@ -117,11 +113,11 @@ export function PerformancePage() {
                     </Td>
                     <Td>
                       <div className="flex gap-2 text-xs">
-                        <button type="button" className="text-brand-700 hover:underline" onClick={() => { setCycleFilter(c._id); setTab('appraisals'); }}>
+                        <button type="button" className={cx('text-brand-700 hover:underline', TAP)} onClick={() => { setCycleFilter(c._id); setTab('appraisals'); }}>
                           {t('performance.tabs.appraisals')}
                         </button>
                         {isHr && c.state === 'planned' && (
-                          <button type="button" className="text-brand-700 hover:underline" onClick={() => openCycle.mutate(c._id)}>
+                          <button type="button" className={cx('text-brand-700 hover:underline', TAP)} onClick={() => openCycle.mutate(c._id)}>
                             {t('performance.open')}
                           </button>
                         )}
@@ -301,16 +297,16 @@ export function PerformancePage() {
                 </Select>
               </Field>
               <Field label={t('attendance.from')}>
-                <Input type="date" dir="ltr" value={newCycle.from} onChange={(e) => setNewCycle({ ...newCycle, from: e.target.value })} />
+                <DateInput value={newCycle.from} onChange={(e) => setNewCycle({ ...newCycle, from: e.target.value })} />
               </Field>
               <Field label={t('attendance.to')}>
-                <Input type="date" dir="ltr" value={newCycle.to} onChange={(e) => setNewCycle({ ...newCycle, to: e.target.value })} />
+                <DateInput value={newCycle.to} onChange={(e) => setNewCycle({ ...newCycle, to: e.target.value })} />
               </Field>
               <Field label={t('performance.opensAt')}>
-                <Input type="date" dir="ltr" value={newCycle.opensAt} onChange={(e) => setNewCycle({ ...newCycle, opensAt: e.target.value })} />
+                <DateInput value={newCycle.opensAt} onChange={(e) => setNewCycle({ ...newCycle, opensAt: e.target.value })} />
               </Field>
               <Field label={t('performance.dueAt')}>
-                <Input type="date" dir="ltr" value={newCycle.dueAt} onChange={(e) => setNewCycle({ ...newCycle, dueAt: e.target.value })} />
+                <DateInput value={newCycle.dueAt} onChange={(e) => setNewCycle({ ...newCycle, dueAt: e.target.value })} />
               </Field>
             </div>
             <Field label={t('performance.template')}>
@@ -322,14 +318,14 @@ export function PerformancePage() {
                 ))}
               </Select>
             </Field>
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button type="button" variant="secondary" onClick={() => setNewCycle(null)}>
                 {t('actions.cancel')}
               </Button>
               <Button type="submit" loading={createCycle.isPending}>
                 {t('actions.save')}
               </Button>
-            </div>
+            </FormActions>
           </form>
         )}
       </Dialog>

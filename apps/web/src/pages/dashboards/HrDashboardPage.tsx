@@ -6,11 +6,12 @@ import { hrDashboardDrills, hrDrillHref, type HrRequestAgeBucket, type KpiCompar
 import { get } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
-import { Card, PageHeader, QueryError, Spinner } from '@/shared/ui';
+import { Card, PageHeader, QueryError, Spinner, cx } from '@/shared/ui';
 import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { useHrLookups } from '../hr/_data';
 import { Bars, Kpi } from './_ui';
 import { StaleCard } from '@/shared/ui/StaleCard';
+import { TAP, TAP_PILL } from '../hr/_ui';
 
 interface Count {
   key: string;
@@ -155,13 +156,14 @@ export function HrDashboardPage() {
       {/* Request cards: new / pending / approved / rejected / needs completion [HR §5 fourth group] */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-slate-700">{t('dash.hr.requestsByState')}</h2>
-        <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs" role="group" aria-label={t('dash.hr.period')}>
+        <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs max-md:flex-wrap" role="group" aria-label={t('dash.hr.period')}>
           {(['thisMonth', 'lastMonth', 'last90'] as const).map((k) => (
             <button
               key={k}
               type="button"
+              aria-pressed={period === k}
               onClick={() => setPeriod(k)}
-              className={`rounded-md px-2.5 py-1.5 ${period === k ? 'bg-brand-700 text-white' : 'text-slate-600'}`}
+              className={`rounded-md px-2.5 py-1.5 ${TAP_PILL} ${period === k ? 'bg-brand-700 text-white' : 'text-slate-600'}`}
             >
               {t(k === 'thisMonth' ? 'dash.hr.periodThisMonth' : k === 'lastMonth' ? 'dash.hr.periodLastMonth' : 'dash.hr.period90')}
             </button>
@@ -290,7 +292,7 @@ export function HrDashboardPage() {
             <span>{t('dash.hr.pendingWith')}:</span>
             {d.requests.byPendingWith.length
               ? d.requests.byPendingWith.map((x) => (
-                  <Link key={x.key} to={to(drill.reqByPendingWith(x.key === '—' ? 'none' : x.key))} className="text-brand-800 hover:underline">
+                  <Link key={x.key} to={to(drill.reqByPendingWith(x.key === '—' ? 'none' : x.key))} className={cx('text-brand-800 hover:underline', TAP)}>
                     {t(`requests.pendingWith.${x.key}`, x.key)} <span className="tabular">{x.count}</span>
                   </Link>
                 ))
@@ -305,7 +307,7 @@ export function HrDashboardPage() {
                 ['d8plus', '8+'],
               ] as [HrRequestAgeBucket, string][]
             ).map(([k, label]) => (
-              <Link key={k} to={to(drill.reqByAge(k))} className="text-brand-800 hover:underline">
+              <Link key={k} to={to(drill.reqByAge(k))} className={cx('text-brand-800 hover:underline', TAP)}>
                 <span dir="ltr">{label}</span>: <span className="tabular">{d.requests.byAge[k]}</span>
               </Link>
             ))}
@@ -314,7 +316,7 @@ export function HrDashboardPage() {
         <Card
           title={t('dash.hr.recentChanges')}
           actions={
-            <Link to={to(drill.recentChanges)} className="text-xs text-brand-700 hover:underline">
+            <Link to={to(drill.recentChanges)} className={cx('text-xs text-brand-700 hover:underline', TAP)}>
               {t('dash.hr.allChanges', { n: d.recentChangesTotal })}
             </Link>
           }
@@ -323,7 +325,7 @@ export function HrDashboardPage() {
             <ul className="divide-y divide-slate-100 text-sm">
               {d.recentChanges.map((c) => (
                 <li key={c._id} className="flex items-center justify-between py-1.5">
-                  <Link to={`/hr/employees/${c.employeeId}`} className="text-brand-800 hover:underline">
+                  <Link to={`/hr/employees/${c.employeeId}`} className={cx('text-brand-800 hover:underline', TAP)}>
                     {lk.employeeName(c.employeeId) || t(`hr.events.${c.type}`, c.type)}
                   </Link>
                   <span className="text-xs text-slate-500">

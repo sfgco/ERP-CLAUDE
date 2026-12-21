@@ -5,9 +5,10 @@ import { useTranslation } from 'react-i18next';
 import { get } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { useAuth } from '@/lib/auth';
-import { Badge, Button, Card, EmptyState, QueryError, Spinner, Table, Td } from '@/shared/ui';
+import { Badge, Button, Card, EmptyState, QueryError, Spinner, Table, Td, cx } from '@/shared/ui';
 import { appraisalTone, disciplineTone, goalTone, participantTone, pct, riyals, type AppraisalRow, type DisciplinaryRow, type GoalRow, type ParticipantRow, type PayslipRow, type PlanRow } from './_h3a';
 import { GoalDialog } from './GoalDialog';
+import { TAP } from './_ui';
 
 /** Employee file → tab «الرواتب» (HR / Finance only) [HR §3.6.8–3.6.9]: the payslips of this employee. */
 export function EmployeePayrollTab({ employeeId }: { employeeId: string }) {
@@ -29,7 +30,7 @@ export function EmployeePayrollTab({ employeeId }: { employeeId: string }) {
               <Td className="tabular font-semibold">{riyals(p.netHalalas)}</Td>
               <Td className="text-xs text-slate-600">{t('payroll.attLine', { present: p.attendance?.presentDays ?? 0, absent: p.attendance?.absentDays ?? 0, late: p.attendance?.lateMinutes ?? 0, ot: p.attendance?.overtimeApprovedMinutes ?? 0 })}</Td>
               <Td>
-                <Link to={`/hr/payroll/${p.runId}`} className="text-xs text-brand-700 hover:underline">
+                <Link to={`/hr/payroll/${p.runId}`} className={cx('text-xs text-brand-700 hover:underline', TAP)}>
                   {t('payroll.run')}
                 </Link>
               </Td>

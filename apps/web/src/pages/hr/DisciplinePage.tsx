@@ -8,12 +8,13 @@ import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, FormActions, DateInput } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { useHrLookups } from './_data';
 import { disciplineTone, riyals, type DisciplinaryRow } from './_h3a';
 import { useTeam } from '../tasks/_data';
+import { TAP, TAP_ROW } from './_ui';
 
 interface Policy {
   ladder: { code: string; labelAr: string; order: number; payrollEffect: string; maxFineDaysPerMonth: number | null; maxSuspensionDays: number | null; articleAr?: string }[];
@@ -176,15 +177,15 @@ export function DisciplinePage() {
             )}
             <div className="grid grid-cols-2 gap-3">
               <Field label={t('discipline.violationDate')} required>
-                <Input type="date" dir="ltr" value={form.violationDate} onChange={(e) => setForm({ ...form, violationDate: e.target.value })} required />
+                <DateInput value={form.violationDate} onChange={(e) => setForm({ ...form, violationDate: e.target.value })} required />
               </Field>
               <Field label={t('discipline.discoveryDate')} required hint={t('discipline.discoveryHint', { n: policy.data?.violationDiscoveryDays ?? 30 })}>
-                <Input type="date" dir="ltr" value={form.discoveryDate} min={form.violationDate} onChange={(e) => setForm({ ...form, discoveryDate: e.target.value })} required />
+                <DateInput value={form.discoveryDate} min={form.violationDate} onChange={(e) => setForm({ ...form, discoveryDate: e.target.value })} required />
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label={t('discipline.investigationEndDate')} required hint={t('discipline.investigationHint', { n: policy.data?.investigationSignDays ?? 30 })}>
-                <Input type="date" dir="ltr" value={form.investigationEndDate} min={form.discoveryDate} onChange={(e) => setForm({ ...form, investigationEndDate: e.target.value })} required />
+                <DateInput value={form.investigationEndDate} min={form.discoveryDate} onChange={(e) => setForm({ ...form, investigationEndDate: e.target.value })} required />
               </Field>
               <Field label={t('discipline.investigationMode')} required hint={form.investigationMode === 'oral' ? t('discipline.oralHint') : undefined}>
                 <Select value={form.investigationMode} onChange={(e) => setForm({ ...form, investigationMode: e.target.value as 'written' | 'oral' })}>
@@ -207,7 +208,7 @@ export function DisciplinePage() {
             </Field>
             {duplicate && (
               <Alert kind="warning">
-                <label className="flex items-start gap-2">
+                <label className={`flex items-start gap-2 ${TAP_ROW}`}>
                   <input type="checkbox" className="mt-1" checked={form.separateViolation} onChange={(e) => setForm({ ...form, separateViolation: e.target.checked })} /> {t('discipline.separateViolation')}
                 </label>
               </Alert>
@@ -223,14 +224,14 @@ export function DisciplinePage() {
                 </div>
               ))}
             </Field>
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button type="button" variant="secondary" onClick={() => setForm(null)}>
                 {t('actions.cancel')}
               </Button>
               <Button type="submit" loading={create.isPending} disabled={!form.employeeId || !form.kind || form.description.trim().length < 5 || !form.investigationEndDate || !recordGiven || (form.investigationMode === 'oral' && !oralAllowed)}>
                 {t('discipline.saveDraft')}
               </Button>
-            </div>
+            </FormActions>
           </form>
         )}
       </Dialog>
@@ -275,7 +276,7 @@ export function DisciplinaryActionPage() {
         actions={
           <>
             <Badge tone={disciplineTone[d.state]}>{t(`discipline.states.${d.state}`)}</Badge>
-            <Link to="/hr/discipline" className="text-sm text-brand-700 hover:underline">
+            <Link to="/hr/discipline" className={cx('text-sm text-brand-700 hover:underline', TAP)}>
               {t('actions.back')}
             </Link>
           </>
@@ -416,14 +417,14 @@ export function DisciplinaryActionPage() {
           <Field label={dialog && needsNote(dialog) ? t('requests.reasonRequired') : t('hr.notes')} required={!!dialog && needsNote(dialog)}>
             <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setDialog(null)}>
               {t('actions.cancel')}
             </Button>
             <Button onClick={() => dialog && act.mutate({ transition: dialog, note: note || undefined })} loading={act.isPending} disabled={!!dialog && needsNote(dialog) && note.trim().length < 3}>
               {dialog ? t(`discipline.actions.${dialog}`) : ''}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
     </>

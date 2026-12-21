@@ -27,6 +27,7 @@ import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { sar } from '../hr/_data';
 import { stateTone, type HrRequestDetail } from './_data';
 import { RequestFields, detailsFromForm, formFromDetails, type RequestFormValues } from './_form';
+import { TAP } from '../hr/_ui';
 
 /** Request details: fields, action log and stage log [HR §3.5 "سجل الإجراءات"], and the actions open to me. */
 export function RequestDetailPage() {
@@ -118,7 +119,7 @@ export function RequestDetailPage() {
           <>
             <Badge tone={stateTone[r.state] ?? 'slate'}>{t(`requests.states.${r.state}`)}</Badge>
             {r.handoff?.status === 'waiting' && <Badge tone="brand">{t('requests.withFinance')}</Badge>}
-            <Link to="/me/profile/requests" className="text-sm text-brand-700 hover:underline">
+            <Link to="/me/profile/requests" className={cx('text-sm text-brand-700 hover:underline', TAP)}>
               {t('actions.back')}
             </Link>
           </>

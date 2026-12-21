@@ -8,12 +8,13 @@ import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { useAuth } from '@/lib/auth';
 import { localInputToIso } from '@/lib/dates';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, DateInput } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { PeoplePicker } from '@/shared/ui/PeoplePicker';
 import { useHrLookups } from './_data';
 import { applicantTone, interviewTone, offerTone, requisitionTone, riyals, type ApplicantRow, type InterviewRow, type RecruitmentPolicy, type RequisitionDetail } from './_h3b';
+import { TAP, TAP_ROW, WRAP_ANY } from './_ui';
 
 /** One requisition [HR §3.2]: approvals and posting, the applicants (Kanban or table), interviews on the calendar, offers. */
 export function RequisitionPage() {
@@ -144,7 +145,7 @@ export function RequisitionPage() {
         <div className="mt-2 flex flex-wrap gap-1">
           <button
             type="button"
-            className="text-xs text-brand-700 underline"
+            className={cx('text-xs text-brand-700 underline', TAP)}
             onClick={() => {
               setTarget(a);
               setStage(APPLICANT_STAGE_NEXT[a.stage][0]);
@@ -156,7 +157,7 @@ export function RequisitionPage() {
           {['shortlisted', 'interviewing', 'screened'].includes(a.stage) && (
             <button
               type="button"
-              className="text-xs text-brand-700 underline"
+              className={cx('text-xs text-brand-700 underline', TAP)}
               onClick={() => {
                 setTarget(a);
                 setIv({ ...iv, round: interviewsOf(a._id).length + 1 });
@@ -167,7 +168,7 @@ export function RequisitionPage() {
             </button>
           )}
           {['shortlisted', 'interviewing'].includes(a.stage) && can('hr.offers', 'create') && ['approved', 'posted'].includes(r.state) && (
-            <Link to={`/hr/recruitment/offers/new?applicantId=${a._id}&requisitionId=${r._id}`} className="text-xs text-brand-700 underline">
+            <Link to={`/hr/recruitment/offers/new?applicantId=${a._id}&requisitionId=${r._id}`} className={cx('text-xs text-brand-700 underline', TAP)}>
               {t('recruitment.newOffer')}
             </Link>
           )}
@@ -183,7 +184,7 @@ export function RequisitionPage() {
         actions={
           <>
             <Badge tone={requisitionTone[r.state]}>{t(`recruitment.states.${r.state}`)}</Badge>
-            <Link to="/hr/recruitment" className="text-sm text-brand-700 hover:underline">
+            <Link to="/hr/recruitment" className={cx('text-sm text-brand-700 hover:underline', TAP)}>
               {t('actions.back')}
             </Link>
           </>
@@ -325,7 +326,7 @@ export function RequisitionPage() {
                   {x.state === 'scheduled' && (
                     <button
                       type="button"
-                      className="text-xs text-brand-700 underline"
+                      className={cx('text-xs text-brand-700 underline', TAP)}
                       onClick={() => {
                         setResultOf(x);
                         setResult({ state: 'done', scores: {}, recommendation: 'proceed', notes: '' });
@@ -380,14 +381,14 @@ export function RequisitionPage() {
           <Field label={t('recruitment.postingChannels')} required>
             <div className="flex flex-wrap gap-3">
               {(policy.data?.postingChannels ?? []).map((c) => (
-                <label key={c.code} className="flex items-center gap-1 text-sm">
+                <label key={c.code} className={`flex items-center gap-1 text-sm ${TAP_ROW}`}>
                   <input type="checkbox" checked={channels.includes(c.code)} onChange={(e) => setChannels(e.target.checked ? [...channels, c.code] : channels.filter((x) => x !== c.code))} /> {c.labelAr}
                 </label>
               ))}
             </div>
           </Field>
           <Field label={t('recruitment.closesAt')}>
-            <Input dir="ltr" type="date" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} />
+            <DateInput value={closesAt} onChange={(e) => setClosesAt(e.target.value)} />
           </Field>
           <div className="flex justify-end">
             <Button type="submit" loading={act.isPending} disabled={!channels.length}>
@@ -418,7 +419,7 @@ export function RequisitionPage() {
               <Input value={applicant.nationality} onChange={(e) => setApplicant({ ...applicant, nationality: e.target.value })} required />
             </Field>
             <Field label={t('recruitment.birthDate')}>
-              <Input dir="ltr" type="date" value={applicant.birthDate} onChange={(e) => setApplicant({ ...applicant, birthDate: e.target.value })} />
+              <DateInput value={applicant.birthDate} onChange={(e) => setApplicant({ ...applicant, birthDate: e.target.value })} />
             </Field>
             <Field label={t('recruitment.identityNumber')}>
               <Input dir="ltr" value={applicant.identityNumber} onChange={(e) => setApplicant({ ...applicant, identityNumber: e.target.value })} />
@@ -601,7 +602,7 @@ function Row({ label, value }: { label: string; value?: string }) {
   return (
     <div className="grid grid-cols-[140px_1fr] gap-2 py-1.5">
       <dt className="text-slate-500">{label}</dt>
-      <dd className="text-slate-900">{value || '—'}</dd>
+      <dd className={cx('text-slate-900', WRAP_ANY)}>{value || '—'}</dd>
     </div>
   );
 }

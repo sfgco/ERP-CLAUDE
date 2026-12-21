@@ -6,7 +6,7 @@ import { get, put } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { useAuth } from '@/lib/auth';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, QueryError, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, QueryError, Spinner, Table, Td, Textarea, DateInput } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { offboardingTone, settlementTone, type OffboardingRow } from './_h3b';
@@ -76,13 +76,13 @@ export function EmployeeOffboardingTab({ employeeId, gender, pregnancy }: { empl
             }}
           >
             <Field label={t('offboarding.declaredAt')} required>
-              <Input dir="ltr" type="date" value={f.declaredAt} onChange={(e) => setF({ ...f, declaredAt: e.target.value })} required />
+              <DateInput value={f.declaredAt} onChange={(e) => setF({ ...f, declaredAt: e.target.value })} required />
             </Field>
             <Field label={t('offboarding.expectedDeliveryDate')} required>
-              <Input dir="ltr" type="date" value={f.expectedDeliveryDate} onChange={(e) => setF({ ...f, expectedDeliveryDate: e.target.value })} required />
+              <DateInput value={f.expectedDeliveryDate} onChange={(e) => setF({ ...f, expectedDeliveryDate: e.target.value })} required />
             </Field>
             <Field label={t('offboarding.endedAt')}>
-              <Input dir="ltr" type="date" value={f.endedAt} onChange={(e) => setF({ ...f, endedAt: e.target.value })} />
+              <DateInput value={f.endedAt} onChange={(e) => setF({ ...f, endedAt: e.target.value })} />
             </Field>
             <Field label={t('offboarding.pregnancyCertificate')}>
               <FileUploader onUploaded={(a) => setF({ ...f, certificateAttachmentId: a.attachmentId })} />

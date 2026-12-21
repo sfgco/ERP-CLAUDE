@@ -17,12 +17,14 @@ import {
   Spinner,
   Table,
   Td,
+  DateInput,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useHrLookups } from './_data';
 import { useReportTypes } from '../reports/_data';
 import { usePrefs } from '@/lib/preferences';
 import { useExportResources } from '@/lib/exportResources';
+import { TAP_ROW } from './_ui';
 
 interface Resource {
   resource: string;
@@ -150,7 +152,7 @@ export function ExportPage() {
               <ul className="space-y-1 text-sm">
                 {current?.fields.map((f) => (
                   <li key={f.key}>
-                    <label className="flex items-center gap-2">
+                    <label className={`flex items-center gap-2 ${TAP_ROW}`}>
                       <input
                         type="checkbox"
                         checked={fields.includes(f.key)}
@@ -329,10 +331,10 @@ export function ExportPage() {
                   {resource !== 'hr.leave_balances' && (
                     <div className="grid grid-cols-2 gap-2">
                       <Field label={t('export.from')}>
-                        <Input type="date" dir="ltr" value={filters.from ?? ''} onChange={(e) => setFilters((s) => ({ ...s, from: e.target.value }))} />
+                        <DateInput value={filters.from ?? ''} onChange={(e) => setFilters((s) => ({ ...s, from: e.target.value }))} />
                       </Field>
                       <Field label={t('export.to')}>
-                        <Input type="date" dir="ltr" value={filters.to ?? ''} onChange={(e) => setFilters((s) => ({ ...s, to: e.target.value }))} />
+                        <DateInput value={filters.to ?? ''} onChange={(e) => setFilters((s) => ({ ...s, to: e.target.value }))} />
                       </Field>
                     </div>
                   )}
@@ -400,10 +402,10 @@ export function ExportPage() {
                   {resource === 'hr.discipline' && (
                     <div className="grid grid-cols-2 gap-2">
                       <Field label={t('export.from')}>
-                        <Input type="date" dir="ltr" value={filters.from ?? ''} onChange={(e) => setFilters((s) => ({ ...s, from: e.target.value }))} />
+                        <DateInput value={filters.from ?? ''} onChange={(e) => setFilters((s) => ({ ...s, from: e.target.value }))} />
                       </Field>
                       <Field label={t('export.to')}>
-                        <Input type="date" dir="ltr" value={filters.to ?? ''} onChange={(e) => setFilters((s) => ({ ...s, to: e.target.value }))} />
+                        <DateInput value={filters.to ?? ''} onChange={(e) => setFilters((s) => ({ ...s, to: e.target.value }))} />
                       </Field>
                     </div>
                   )}
