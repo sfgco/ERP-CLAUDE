@@ -7,12 +7,13 @@ import { get, patch, post } from '@/lib/api';
 import { openSignedUrl } from '@/lib/download';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, FormActions, activeFilterCount } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { kg, query, sar, useCsMeta, type CustomerFile, type ShareFileKind } from './_data';
-import { ConversationItem, Row, Stat } from './_ui';
+import { ConversationItem, Row, Stat, TAP } from './_ui';
 import { CustomerSearch, NewCustomerDialog } from './CustomerPicker';
 import { NewConversationDialog } from './InboxPage';
+import { FilterBar } from '@/shared/ui/FilterBar';
 
 /** «ملف موحد للعميل مرتبط بنظام CRM» [CS §6.13.3]: search, and the list of every file — individuals and organizations. */
 export function CsCustomersPage() {
@@ -63,7 +64,7 @@ export function CsCustomerPage() {
         subtitle={`${c.number} · ${t(`cs.customer.kind.${c.kind}`)}`}
         actions={
           <>
-            <Link to={`/cs/share-log?customerId=${c._id}`} className="text-sm text-brand-700 hover:underline">
+            <Link to={`/cs/share-log?customerId=${c._id}`} className={`text-sm text-brand-700 hover:underline ${TAP}`}>
               {t('cs.share.logTitle')}
             </Link>
             {meta.data?.can.createConversation && <Button onClick={() => setTalking(true)}>{t('cs.inbox.new')}</Button>}
@@ -387,14 +388,14 @@ function SendDialog({ customerId, target, conversations, defaultEmail, onClose }
           </Field>
           {f.channel !== 'email' && <p className="text-xs text-slate-500">{t('cs.share.outsideHint')}</p>}
           {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={onClose}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={m.isPending} disabled={!attachmentId}>
               {t('cs.share.send')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       )}
     </Dialog>
@@ -457,14 +458,14 @@ function ContactDialog({ customerId, onClose, onDone }: { customerId: string; on
           </Field>
         </div>
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -538,7 +539,15 @@ export function CsCustomersKindPage({ kind }: { kind: 'individual' | 'organizati
           </Button>
         </div>
       )}
-      <div className="my-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <FilterBar
+        className="my-3 grid grid-cols-2 gap-2 sm:grid-cols-3"
+        active={activeFilterCount(sp, { ignore: ['from', 'to'] })}
+        onClear={() => {
+          const next = new URLSearchParams();
+          for (const k of ['from', 'to']) if (sp.has(k)) next.set(k, sp.get(k) ?? '');
+          setSp(next, { replace: true });
+        }}
+      >
         <Input className="col-span-2 sm:col-span-1" placeholder={t('cs.customer.searchPlaceholder')} defaultValue={f.q} onBlur={(e) => set('q', e.target.value.trim())} onKeyDown={(e) => e.key === 'Enter' && set('q', (e.target as HTMLInputElement).value.trim())} />
         <Input placeholder={t('cs.customer.region')} defaultValue={f.region} onBlur={(e) => set('region', e.target.value.trim())} />
         <Select value={f.segment} onChange={(e) => set('segment', e.target.value)} aria-label={t('cs.customer.segment')}>
@@ -549,7 +558,7 @@ export function CsCustomersKindPage({ kind }: { kind: 'individual' | 'organizati
             </option>
           ))}
         </Select>
-      </div>
+      </FilterBar>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
@@ -558,7 +567,8 @@ export function CsCustomersKindPage({ kind }: { kind: 'individual' | 'organizati
         <EmptyState title={t('cs.customer.noMatch')} />
       ) : (
         <>
-          <Table head={[t('cs.customer.number'), t('cs.customer.name'), t('cs.customer.kindLabel'), t('cs.customer.phone'), t('cs.customer.region'), t('cs.customer.segment'), t('cs.customer.lastContact')]}>
+          {/* A phone card: the number, the name, the phone and the last contact [DECISIONS §46 M4]. */}
+          <Table primary={[0, 1, 3, 6]} head={[t('cs.customer.number'), t('cs.customer.name'), t('cs.customer.kindLabel'), t('cs.customer.phone'), t('cs.customer.region'), t('cs.customer.segment'), t('cs.customer.lastContact')]}>
             {q.data.items.map((c) => (
               <tr key={c._id}>
                 <Td>

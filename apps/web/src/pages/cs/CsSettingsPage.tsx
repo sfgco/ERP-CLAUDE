@@ -7,6 +7,7 @@ import { errorMessage } from '@/lib/errors';
 import { Alert, Badge, Button, Card, Field, Input, PageHeader, QueryError, Spinner } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useTransfersMeta } from './_data';
+import { TAP_ROW } from './_ui';
 
 /**
  * إعدادات خدمة العملاء: the values the spec leaves to the department — target times per priority, working hours, the
@@ -120,7 +121,7 @@ function HoursInput({ value, onChange }: { value: Hours | null; onChange: (v: Ho
   const v = value ?? { days: [0, 1, 2, 3, 4], from: '08:00', to: '16:00' };
   return (
     <div className="space-y-3">
-      <label className="flex items-center gap-2 text-sm">
+      <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
         <input type="checkbox" checked={!value} onChange={(e) => onChange(e.target.checked ? null : v)} />
         {t('cs.settings.calendarTime')}
       </label>
@@ -128,7 +129,7 @@ function HoursInput({ value, onChange }: { value: Hours | null; onChange: (v: Ho
         <>
           <div className="flex flex-wrap gap-2">
             {DAYS.map((d) => (
-              <label key={d} className="flex items-center gap-1 text-sm">
+              <label key={d} className={`flex items-center gap-1 text-sm ${TAP_ROW}`}>
                 <input type="checkbox" checked={v.days.includes(d)} onChange={(e) => onChange({ ...v, days: e.target.checked ? [...v.days, d].sort() : v.days.filter((x) => x !== d) })} />
                 {t(`cs.settings.day.${d}`)}
               </label>

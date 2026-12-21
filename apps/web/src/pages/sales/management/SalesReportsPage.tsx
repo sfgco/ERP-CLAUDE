@@ -12,7 +12,6 @@ import {
   Card,
   EmptyState,
   Field,
-  Input,
   PageHeader,
   QueryError,
   Select,
@@ -20,12 +19,14 @@ import {
   Table,
   Td,
   cx,
+  DateInput,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useSalesTeam } from '../_data';
 import { currentPeriod } from './_data';
 import { useExportResources } from '@/lib/exportResources';
 import { PerformanceReportPanel } from './PerformanceReportPanel';
+import { TAP_H, TAP_ROW } from '../_mobile';
 
 interface Resource {
   resource: string;
@@ -166,6 +167,7 @@ export function SalesReportsPage() {
                               aria-pressed={code === r.code}
                               className={cx(
                                 'w-full rounded-md px-2 py-1.5 text-start text-sm',
+                                TAP_H,
                                 code === r.code
                                   ? 'bg-brand-700 text-white'
                                   : 'text-slate-700 hover:bg-slate-50',
@@ -187,20 +189,10 @@ export function SalesReportsPage() {
                   <div className="space-y-2">
                     <div className="grid grid-cols-2 gap-2">
                       <Field label={t('sales.reports.from')}>
-                        <Input
-                          type="date"
-                          dir="ltr"
-                          value={filters.from ?? ''}
-                          onChange={(e) => set('from', e.target.value)}
-                        />
+                        <DateInput value={filters.from ?? ''} onChange={(e) => set('from', e.target.value)} />
                       </Field>
                       <Field label={t('sales.reports.to')}>
-                        <Input
-                          type="date"
-                          dir="ltr"
-                          value={filters.to ?? ''}
-                          onChange={(e) => set('to', e.target.value)}
-                        />
+                        <DateInput value={filters.to ?? ''} onChange={(e) => set('to', e.target.value)} />
                       </Field>
                     </div>
                     {def.granularity && (
@@ -263,7 +255,7 @@ export function SalesReportsPage() {
                   <ul className="space-y-1 text-sm">
                     {current?.fields.map((f) => (
                       <li key={f.key}>
-                        <label className="flex items-center gap-2">
+                        <label className={`flex items-center gap-2 ${TAP_ROW}`}>
                           <input
                             type="checkbox"
                             checked={fields.includes(f.key)}

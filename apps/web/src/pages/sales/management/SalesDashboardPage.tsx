@@ -10,6 +10,7 @@ import { sar } from '../../hr/_data';
 import { days, formatKpi, kpiTone, pct, useSalesDashboard, type BoardCard, type KpiValue } from './_data';
 import { SalesPeriodControl, TargetMonthsMark, periodQuery, useSalesPeriod } from './period';
 import { StaleCard } from '@/shared/ui/StaleCard';
+import { TAP_H } from '../_mobile';
 
 /** The window the page's cards are compared over, for the tooltips [DECISIONS §45 Q1]. */
 const CompareWindow = createContext<KpiComparisonWindow | null>(null);
@@ -51,7 +52,7 @@ export function SalesDashboardPage() {
             {can('sales.reports', 'view') && (
               <Link
                 to={`/sales/reports?${new URLSearchParams({ report: 'performance', ...periodQuery(period) })}`}
-                className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 hover:bg-slate-50"
+                className={`inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 hover:bg-slate-50 ${TAP_H}`}
               >
                 <FileBarChart className="size-4" aria-hidden />
                 {t('sales.dashboard.performanceReport')}
@@ -123,6 +124,8 @@ export function SalesDashboardPage() {
             {d.employees && (
               <Card title={t('sales.dashboard.groups.employees')}>
                 <Table
+                  // A phone card: the employee, the target, the achieved and its share [DECISIONS §46 M4].
+                  primary={[0, 1, 2, 3]}
                   head={[
                     t('sales.customers.owner'),
                     targetLabel,

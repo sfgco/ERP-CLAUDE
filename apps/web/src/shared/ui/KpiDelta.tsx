@@ -115,7 +115,7 @@ export function DashboardFreshness({
         onClick={onRefresh}
         disabled={fetching}
         aria-busy={fetching}
-        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60 max-md:min-h-11"
       >
         {fetching ? (
           <Loader2 className="size-4 animate-spin" aria-hidden />

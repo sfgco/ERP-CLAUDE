@@ -6,9 +6,11 @@ import { CS_SHARE_ACTIONS, CS_SHARE_ACTION_AR, CS_SHARE_LEVELS } from '@eayni/sh
 import { get, put } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, EmptyState, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, PageHeader, QueryError, Select, Spinner, Table, Td, activeFilterCount } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { query } from './_data';
+import { FilterBar } from '@/shared/ui/FilterBar';
+import { TAP } from './_ui';
 
 /**
  * «تسجيل عمليات الاطلاع والتنزيل والإرسال» [CS §6.6] — the append-only share log, and the policy that decides who sees
@@ -41,8 +43,12 @@ export function ShareLogPage() {
   };
   return (
     <>
-      <PageHeader title={t('cs.share.logTitle')} subtitle={t('cs.share.logSubtitle')} actions={<Link to="/cs/share-policy" className="text-sm text-brand-700 hover:underline">{t('cs.share.policyTitle')}</Link>} />
-      <div className="mb-3 flex flex-wrap gap-2">
+      <PageHeader title={t('cs.share.logTitle')} subtitle={t('cs.share.logSubtitle')} actions={<Link to="/cs/share-policy" className={`text-sm text-brand-700 hover:underline ${TAP}`}>{t('cs.share.policyTitle')}</Link>} />
+      <FilterBar
+        className="mb-3 flex flex-wrap gap-2"
+        active={activeFilterCount(sp)}
+        onClear={() => setSp({}, { replace: true })}
+      >
         <Select value={f.action} onChange={(e) => set('action', e.target.value)} aria-label={t('cs.share.action')}>
           <option value="">{t('cs.share.allActions')}</option>
           {CS_SHARE_ACTIONS.map((a) => (
@@ -59,7 +65,7 @@ export function ShareLogPage() {
             {t('cs.inbox.clearFilters')}
           </Button>
         )}
-      </div>
+      </FilterBar>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
@@ -67,7 +73,8 @@ export function ShareLogPage() {
       ) : !q.data.items.length ? (
         <EmptyState title={t('cs.share.logEmpty')} />
       ) : (
-        <Table head={[t('cs.share.at'), t('cs.share.action'), t('cs.share.kind'), t('cs.conv.customer'), t('cs.conv.channel'), t('cs.share.recipient'), t('cs.share.by')]}>
+        // A phone card: when, what was done, to whose file and to whom [DECISIONS §46 M4].
+        <Table primary={[0, 1, 3, 5]} head={[t('cs.share.at'), t('cs.share.action'), t('cs.share.kind'), t('cs.conv.customer'), t('cs.conv.channel'), t('cs.share.recipient'), t('cs.share.by')]}>
           {q.data.items.map((r) => (
             <tr key={r._id}>
               <Td className="tabular">{formatDateTime(r.at)}</Td>

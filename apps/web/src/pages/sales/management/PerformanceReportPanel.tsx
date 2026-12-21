@@ -7,7 +7,18 @@ import type { SalesPerformanceNoteKind } from '@eayni/shared';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Button, Card, Dialog, QueryError, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  Dialog,
+  QueryError,
+  Spinner,
+  Table,
+  Td,
+  Textarea,
+  FormActions,
+} from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { sar } from '../../hr/_data';
 import {
@@ -177,6 +188,8 @@ export function PerformanceReportPanel() {
             />
           </dl>
           <Table
+            // A phone card: the line, its target, the actual and the share [DECISIONS §46 M4].
+            primary={[0, 1, 2, 3]}
             head={[
               t('sales.performance.serviceLine'),
               t('sales.performance.target'),
@@ -338,14 +351,14 @@ function NoteDialog({
         <Textarea rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
       </label>
       <p className="mt-2 text-xs leading-5 text-slate-500">{t('sales.performance.versionsNote')}</p>
-      <div className="mt-4 flex justify-end gap-2">
+      <FormActions className="mt-4">
         <Button variant="secondary" onClick={onClose}>
           {t('actions.cancel')}
         </Button>
         <Button onClick={() => save.mutate()} disabled={unchanged} loading={save.isPending}>
           {t('actions.save')}
         </Button>
-      </div>
+      </FormActions>
     </Dialog>
   );
 }

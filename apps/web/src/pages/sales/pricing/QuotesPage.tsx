@@ -23,6 +23,8 @@ import {
   Table,
   Td,
   Textarea,
+  FormActions,
+  activeFilterCount,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { sar } from '../../hr/_data';
@@ -30,6 +32,8 @@ import { useCustomers } from '../_data';
 import { quoteTone, usePriceList, useQuotes } from './_data';
 import { QuoteLinesTable } from './QuoteLinesTable';
 import { DrillBanner, useDrill, type DrillKey } from '../DrillFilters';
+import { FilterBar } from '@/shared/ui/FilterBar';
+import { TAP } from '../_mobile';
 
 const DRILL: DrillKey[] = ['sentFrom', 'sentTo', 'latest', 'ownerUserId'];
 
@@ -76,7 +80,15 @@ export function QuotesPage() {
         }
       />
       <DrillBanner keys={DRILL} />
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <FilterBar
+        className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
+        active={activeFilterCount(params, { ignore: ['approvals', ...DRILL] })}
+        onClear={() => {
+          const next = new URLSearchParams();
+          for (const k of ['approvals', ...DRILL]) if (params.has(k)) next.set(k, params.get(k) ?? '');
+          setParams(next, { replace: true });
+        }}
+      >
         <Input
           value={get('q')}
           onChange={(e) => setParam('q', e.target.value)}
@@ -95,7 +107,7 @@ export function QuotesPage() {
             </option>
           ))}
         </Select>
-      </div>
+      </FilterBar>
       <Card>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />
@@ -105,6 +117,8 @@ export function QuotesPage() {
           <EmptyState title={t('sales.quotes.empty')} />
         ) : (
           <Table
+            // A phone card: the number, the customer, the total and the state [DECISIONS §46 M4].
+            primary={[0, 1, 3, 5]}
             head={[
               t('common.number'),
               t('sales.customers.nameAr'),
@@ -312,7 +326,7 @@ export function QuoteBuilderDialog({
           )}
         </div>
         {preview && <QuoteLinesTable lines={preview.lines} totals={preview} internal />}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
@@ -324,7 +338,7 @@ export function QuoteBuilderDialog({
           >
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -419,7 +433,7 @@ export function QuoteLinesPicker({
 export function QuoteLinks({ customerId }: { customerId: string }) {
   const { t } = useTranslation();
   return (
-    <Link to={`/sales/quotes?customerId=${customerId}`} className="text-brand-700 hover:underline">
+    <Link to={`/sales/quotes?customerId=${customerId}`} className={`text-brand-700 hover:underline ${TAP}`}>
       {t('sales.quotes.title')}
     </Link>
   );

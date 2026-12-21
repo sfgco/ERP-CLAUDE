@@ -23,6 +23,7 @@ import {
 } from '@/shared/ui';
 import type { Task } from '../../tasks/_data';
 import { useSalesTeam } from '../_data';
+import { TAP, TAP_H } from '../_mobile';
 
 interface SalesEvent {
   _id: string;
@@ -155,6 +156,7 @@ export function SalesTasksPage() {
               onClick={() => set('view', v === 'tasks' ? '' : v)}
               className={cx(
                 'min-h-9 rounded-md px-3 text-sm',
+                TAP_H,
                 view === v ? 'bg-brand-700 text-white' : 'text-slate-700 hover:bg-slate-50',
               )}
             >
@@ -179,7 +181,7 @@ export function SalesTasksPage() {
           </Select>
         )}
         {view === 'tasks' && (
-          <label className="inline-flex min-h-9 items-center gap-2 text-sm text-slate-700">
+          <label className={`inline-flex min-h-9 items-center gap-2 text-sm text-slate-700 ${TAP_H}`}>
             <input
               type="checkbox"
               checked={overdue}
@@ -199,6 +201,8 @@ export function SalesTasksPage() {
             <EmptyState title={t('sales.tasksPage.noTasks')} />
           ) : (
             <Table
+              // A phone card: the task, its due date and its state [DECISIONS §46 M4].
+              primary={[1, 3, 4]}
               head={[
                 t('common.number'),
                 t('tasks.taskTitle'),
@@ -250,7 +254,7 @@ export function SalesTasksPage() {
                     <div className="min-w-0">
                       <Link
                         to={`/calendar?event=${e._id}`}
-                        className="font-medium text-brand-700 hover:underline"
+                        className={`font-medium text-brand-700 hover:underline ${TAP}`}
                       >
                         {e.title}
                       </Link>
