@@ -31,9 +31,7 @@ interface Metrics {
   tables: string[];
 }
 interface ReportApi {
-  summarize(
-    results: unknown[],
-  ): {
+  summarize(results: unknown[]): {
     area: string;
     pages: number;
     overflow: number;
@@ -156,5 +154,37 @@ describe('check:mobile — the report', () => {
     expect(md).toContain('`/admin/users` | لا صلاحية');
     expect(md).toContain('| a@x | employee · ops | نعم | 2 |');
     expect(md).not.toContain('`/ops/jobs`');
+  });
+
+  it("lists the shell's small targets once, apart from the pages", async () => {
+    const rep = await load<ReportApi>('report.mjs');
+    const shell = { ...ok, shellSmall: ['button «فتح القائمة» 36×36'] };
+    const md = rep.toMarkdown({
+      results: [
+        {
+          status: 'measured',
+          path: '/a',
+          pattern: '/a',
+          area: 'ops',
+          account: 'a@x',
+          widths: { 375: shell, 390: shell },
+        },
+        {
+          status: 'measured',
+          path: '/b',
+          pattern: '/b',
+          area: 'ops',
+          account: 'a@x',
+          widths: { 375: shell, 390: ok },
+        },
+      ],
+      accounts: [],
+      widths: [375, 390],
+      startedAt: '2026-12-21T00:00:00.000Z',
+      finishedAt: '2026-12-21T00:01:00.000Z',
+      baseUrl: 'http://localhost:5200',
+    });
+    expect(md).toContain('| button «فتح القائمة» 36×36 | 2 |');
+    expect(md).toContain('| التشغيل | 2 | 0 | 0 | 0 | 2 | سليم |');
   });
 });

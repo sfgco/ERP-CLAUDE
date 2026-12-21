@@ -57,7 +57,7 @@ export function toMarkdown({ results, accounts, widths, startedAt, finishedAt, b
   lines.push(
     `- الخادم: \`${baseUrl}\` · العروض: ${widths.join(' و')} بكسل · الصفحات المفتوحة: ${measured.length} · ` +
       `الحسابات: ${accounts.filter((a) => a.signedIn).length} من ${accounts.length} · المدة: ${Math.round((Date.parse(finishedAt) - Date.parse(startedAt)) / 60000)} دقيقة`,
-    `- الصفحة «تمدد أفقي» تتمرر الشاشة فيها جانبياً؛ «أهداف صغيرة» زر أو رابط أو حقل أصغر من 44 بكسل عرضاً أو ارتفاعاً؛ «جداول عريضة» جدول أعرض من الشاشة (داخل صندوق يتمرر أو يمدد الصفحة).`,
+    `- الصفحة «تمدد أفقي» تتمرر الشاشة فيها جانبياً؛ «أهداف صغيرة» زر أو رابط أو حقل في محتوى الصفحة أصغر من 44 بكسل عرضاً أو ارتفاعاً (عناصر الإطار المشترك في قسم خاص)؛ «جداول عريضة» جدول أعرض من الشاشة (داخل صندوق يتمرر أو يمدد الصفحة).`,
     '',
   );
   lines.push(
@@ -116,6 +116,20 @@ export function toMarkdown({ results, accounts, widths, startedAt, finishedAt, b
   if (skipped.length) {
     lines.push('## صفحات ما انفتحت', '', '| الصفحة | السبب |', '|---|---|');
     for (const r of skipped) lines.push(`| \`${cell(r.path)}\` | ${cell(r.note ?? r.status)} |`);
+    lines.push('');
+  }
+
+  // The shell (menu, top and bottom bars) repeats on every page: its small targets are listed once, with how many
+  // pages showed each.
+  const shell = new Map();
+  for (const r of measured) {
+    const seen = new Set(Object.values(r.widths).flatMap((m) => m.shellSmall ?? []));
+    for (const d of seen) shell.set(d, (shell.get(d) ?? 0) + 1);
+  }
+  if (shell.size) {
+    lines.push('## الإطار المشترك (القائمة والشريط العلوي والسفلي)', '', '| العنصر | الصفحات |', '|---|---|');
+    for (const [d, n] of [...shell.entries()].sort((a, b) => b[1] - a[1]).slice(0, 30))
+      lines.push(`| ${cell(d)} | ${n} |`);
     lines.push('');
   }
 

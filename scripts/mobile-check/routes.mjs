@@ -89,7 +89,7 @@ const AREAS = {
   governance: 'الحوكمة والرقابة',
   bd: 'تطوير الأعمال',
   login: 'الدخول',
-  'forgot-password': 'الدخول',
+  'forgot-password': 'استعادة كلمة المرور',
 };
 
 /** The area key of an address: its first segment. */

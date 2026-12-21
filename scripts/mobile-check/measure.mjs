@@ -6,7 +6,8 @@
  * - overflow: the page scrolls sideways (the document is wider than the screen), with the outermost elements that stick
  *   out and are not inside a box that scrolls or clips sideways;
  * - small targets: links, buttons, tabs and form controls smaller than `minTarget` (44 px) in width or height — a link
- *   inside running text is exempt (WCAG 2.5.8), a checkbox counts by its label;
+ *   inside running text is exempt (WCAG 2.5.8), a checkbox counts by its label; the page's own targets (inside
+ *   `<main>`) are counted apart from the shell's (the menu, the top and bottom bars), which every page repeats;
  * - wide tables: tables wider than the screen, whether the page or a box around them scrolls.
  */
 export function pageMetrics(minTarget) {
@@ -71,8 +72,10 @@ export function pageMetrics(minTarget) {
   const TARGETS =
     'a[href], button, [role="button"], [role="tab"], [role="link"], [role="menuitem"], [role="switch"], summary, select, textarea, input:not([type="hidden"])';
   const small = [];
+  const shellSmall = [];
   let smallCount = 0;
   let targets = 0;
+  const main = document.querySelector('main');
   for (const el of document.querySelectorAll(TARGETS)) {
     if (el.closest('[aria-hidden="true"], [inert]') || el.disabled) continue;
     let box = el;
@@ -86,8 +89,13 @@ export function pageMetrics(minTarget) {
     targets++;
     const r = box.getBoundingClientRect();
     if (r.width + 0.5 < minTarget || r.height + 0.5 < minTarget) {
+      const what = `${describe(el)} ${Math.round(r.width)}×${Math.round(r.height)}`;
+      if (main && !main.contains(el)) {
+        if (shellSmall.length < 20) shellSmall.push(what);
+        continue;
+      }
       smallCount++;
-      if (small.length < 6) small.push(`${describe(el)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+      if (small.length < 6) small.push(what);
     }
   }
 
@@ -106,5 +114,5 @@ export function pageMetrics(minTarget) {
     }
   }
 
-  return { width: vw, overflowPx, culprits, targets, smallCount, small, wideTables, tables };
+  return { width: vw, overflowPx, culprits, targets, smallCount, small, shellSmall, wideTables, tables };
 }
