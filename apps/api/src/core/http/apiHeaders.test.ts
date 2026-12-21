@@ -58,3 +58,35 @@ describe('X-Request-Id on every answer [CLAUDE.md golden rule 9]', () => {
     expect(entry?.requestId).toBe(id);
   });
 });
+
+/** No staff answer is kept in a browser's or a phone's HTTP cache (docs/MOBILE_PLAN.md «جاهزية الـAPI»; DECISIONS §46). */
+describe('Cache-Control: no-store on every /api/v1 answer [CLAUDE.md golden rules 4, 9; EP §5.2]', () => {
+  it('a signed-in read, a refusal and an unknown path are all no-store; the health check is untouched', async () => {
+    await makeUser('nostore1@eayni.local');
+    const token = await loginAs('nostore1@eayni.local');
+    const me = await request(app()).get('/api/v1/auth/me').set(auth(token));
+    expect(me.status).toBe(200);
+    expect(me.headers['cache-control']).toBe('no-store');
+
+    const notifications = await request(app()).get('/api/v1/notifications').set(auth(token));
+    expect(notifications.status).toBe(200);
+    expect(notifications.headers['cache-control']).toBe('no-store');
+
+    const anonymous = await request(app()).get('/api/v1/auth/me');
+    expect(anonymous.status).toBe(401);
+    expect(anonymous.headers['cache-control']).toBe('no-store');
+
+    const unknown = await request(app()).get('/api/v1/no-such-path').set(auth(token));
+    expect(unknown.status).toBe(404);
+    expect(unknown.headers['cache-control']).toBe('no-store');
+
+    const login = await request(app())
+      .post('/api/v1/auth/login')
+      .send({ email: 'nostore1@eayni.local', password: 'wrong-password-1' });
+    expect(login.status).toBe(401);
+    expect(login.headers['cache-control']).toBe('no-store');
+
+    const health = await request(app()).get('/api/health');
+    expect(health.headers['cache-control']).toBeUndefined();
+  });
+});

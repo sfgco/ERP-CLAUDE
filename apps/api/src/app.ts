@@ -6,6 +6,7 @@ import { pinoHttp } from 'pino-http';
 import { env } from './config';
 import { requireCloudFrontOrigin } from './core/http/origin';
 import { REQUEST_ID_HEADER, requestId } from './core/http/requestId';
+import { noStore } from './core/http/cache';
 import { logger } from './logger';
 import { errorHandler, notFoundHandler } from './core/http/errors';
 import { authRouter } from './core/auth/routes';
@@ -95,6 +96,9 @@ export function createApp(): Express {
   );
 
   const v1 = express.Router();
+  // No answer of the staff realm is kept in a browser's or a phone's HTTP cache: they carry salaries, IBANs and
+  // identity numbers (docs/MOBILE_PLAN.md «جاهزية الـAPI»; DECISIONS §46). A route may still set its own header.
+  v1.use(noStore);
   v1.use('/auth', authRouter);
   v1.use('/users', usersRouter);
   v1.use('/roles', rolesRouter);
