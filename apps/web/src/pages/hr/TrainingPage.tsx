@@ -8,7 +8,8 @@ import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { localInputToIso, riyadhToday } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Tabs } from '@/shared/ui/Tabs';
 import { useToast } from '@/shared/ui/Toast';
 import { useHrLookups } from './_data';
 import { DrillNotice, drillParams } from './_drill';
@@ -95,13 +96,7 @@ export function TrainingPage() {
           </>
         }
       />
-      <div className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200" role="tablist">
-        {tabs.map((x) => (
-          <button key={x.key} role="tab" aria-selected={tab === x.key} onClick={() => setTab(x.key)} className={cx('whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium', tab === x.key ? 'border-brand-700 text-brand-800' : 'border-transparent text-slate-600 hover:text-slate-900')}>
-            {x.label}
-          </button>
-        ))}
-      </div>
+      <Tabs items={tabs} value={tab} onChange={setTab} />
 
       {tab === 'courses' && <DrillNotice active={!!drillQs} label={drill.endFrom ? t('hr.drill.trainingsCompleted', { from: drill.endFrom, to: drill.endTo ?? '…' }) : undefined} clearTo="/hr/training" />}
       {tab === 'courses' && (
@@ -298,14 +293,14 @@ export function TrainingPage() {
             <Field label={t('hr.notes')}>
               <Textarea rows={2} value={course.description} onChange={(e) => setCourse({ ...course, description: e.target.value })} />
             </Field>
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button type="button" variant="secondary" onClick={() => setCourse(null)}>
                 {t('actions.cancel')}
               </Button>
               <Button type="submit" loading={createCourse.isPending} disabled={!course.title || !course.providerName || !course.startAt || !course.endAt}>
                 {t('actions.save')}
               </Button>
-            </div>
+            </FormActions>
           </form>
         )}
       </Dialog>
@@ -352,14 +347,14 @@ export function TrainingPage() {
                 ))}
               </div>
             </Field>
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button type="button" variant="secondary" onClick={() => setNeed(null)}>
                 {t('actions.cancel')}
               </Button>
               <Button type="submit" loading={createNeed.isPending} disabled={!need.title || !need.departmentId}>
                 {t('actions.save')}
               </Button>
-            </div>
+            </FormActions>
           </form>
         )}
       </Dialog>
@@ -392,14 +387,14 @@ export function TrainingPage() {
             <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setPlanEdit([...planEdit, { title: '', departmentIds: [], quarter: 1, estimatedCostHalalas: 0, needIds: [] }])}>
               {t('training.addItem')}
             </button>
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button variant="secondary" onClick={() => setPlanEdit(null)}>
                 {t('actions.cancel')}
               </Button>
               <Button onClick={() => savePlan.mutate()} loading={savePlan.isPending} disabled={planEdit.some((i) => i.title.trim().length < 2)}>
                 {t('actions.save')}
               </Button>
-            </div>
+            </FormActions>
           </div>
         )}
       </Dialog>

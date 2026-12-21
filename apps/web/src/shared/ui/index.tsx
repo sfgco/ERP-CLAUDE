@@ -4,7 +4,12 @@ import {
   createContext,
   forwardRef,
   useContext,
+  useEffect,
   useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -12,7 +17,10 @@ import {
   type TdHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
-import { Loader2 } from 'lucide-react';
+import { ChevronDown, Loader2, X } from 'lucide-react';
+import { cardLayout, rowPlan, textOf, type CardLayout } from './mobile';
+
+export { activeFilterCount, cardLayout, rowPlan, PHONE_BELOW_PX } from './mobile';
 
 export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(' ');
@@ -63,6 +71,9 @@ function useFieldAria(own: { invalid?: boolean; describedBy?: string }) {
   return { invalid, aria: { 'aria-invalid': invalid || undefined, 'aria-describedby': describedBy } };
 }
 
+/** The date and time types: on a phone their value reads left to right (styles.css `.ui-date`). */
+const DATE_TYPES = new Set(['date', 'datetime-local', 'month', 'week', 'time']);
+
 export const Input = forwardRef<
   HTMLInputElement,
   InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }
@@ -76,10 +87,26 @@ export const Input = forwardRef<
       className={cx(
         'w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 min-h-11',
         invalid ? 'border-red-400' : 'border-slate-300',
+        !!rest.type && DATE_TYPES.has(rest.type) && 'ui-date',
         className,
       )}
     />
   );
+});
+
+/**
+ * A date field [DECISIONS §46 M1]: the browser's own picker (`type="date"` by default, or `datetime-local`, `month`,
+ * `time`), 44px high, its value left to right as most of the app's date fields already are; `min`, `max` and every other
+ * attribute pass through. The calendar's Hijri toggle is not part of it.
+ */
+export const DateInput = forwardRef<
+  HTMLInputElement,
+  Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
+    type?: 'date' | 'datetime-local' | 'month' | 'time';
+    invalid?: boolean;
+  }
+>(function DateInput({ type = 'date', ...rest }, ref) {
+  return <Input ref={ref} type={type} dir="ltr" {...rest} />;
 });
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select(
@@ -136,8 +163,9 @@ export function Field({
 }) {
   const id = useId();
   const messageId = error || hint ? `${id}-message` : undefined;
+  // `ui-field`: a grid of fields is one column on a phone (styles.css, DECISIONS §46 M1).
   return (
-    <label className="block space-y-1.5">
+    <label className="ui-field block space-y-1.5">
       <span className="text-sm font-medium text-slate-700">
         {label}
         {required && <span className="text-red-500 ms-1">*</span>}
@@ -173,7 +201,7 @@ export function Card({
   return (
     <section className={cx('rounded-xl border border-slate-200 bg-white shadow-sm', className)}>
       {(title || actions) && (
-        <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+        <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 max-md:flex-wrap">
           <h2 className="text-base font-semibold text-slate-900">{title}</h2>
           <div className="flex items-center gap-2">{actions}</div>
         </header>
@@ -192,13 +220,16 @@ export function PageHeader({
   subtitle?: string;
   actions?: ReactNode;
 }) {
+  // On a phone the actions take their own row, each button growing to fill it (DECISIONS §46 M1).
   return (
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div>
         <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-slate-600">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && (
+        <div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:[&>*]:grow">{actions}</div>
+      )}
     </div>
   );
 }
@@ -266,10 +297,47 @@ export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   );
 }
 
-export function Table({ head, children }: { head: ReactNode[]; children: ReactNode }) {
+/** What a shared table tells its cells: the phone card's columns and the words of «عرض التفاصيل». */
+const TableContext = createContext<{ layout: CardLayout; show: string; hide: string } | null>(null);
+
+/** The classes of the shared table, of its cell, and of the cell that holds a row's «عرض التفاصيل» (styles.css). */
+const TABLE_CARDS = 'ui-table';
+const TD_CELL = 'ui-td';
+const TOGGLE_CELL = 'ui-td-toggle';
+
+/**
+ * The shared table. From the `md` width up it is the table it always was. On a phone each row becomes a card
+ * (styles.css `.ui-table`, DECISIONS §46 M1): the first titled column heads the card, the next ones show with their
+ * labels, untitled and «إجراءات» columns (checkboxes, buttons) stay, and the rest open with «عرض التفاصيل». `primary`
+ * names the titled columns a page wants on the card instead (by index in `head`); `cards={false}` keeps the sideways
+ * scroll on a phone, for a matrix that a card cannot show.
+ */
+export function Table({
+  head,
+  children,
+  primary,
+  cards = true,
+}: {
+  head: ReactNode[];
+  children: ReactNode;
+  primary?: readonly number[];
+  cards?: boolean;
+}) {
+  const { t } = useTranslation();
+  const labels = head.map(textOf);
+  const actionsLabel = t('common.actions');
+  const signature = `${labels.join('\u0000')}\u0001${primary?.join(',') ?? ''}\u0001${actionsLabel}`;
+  const show = t('table.showDetails');
+  const hide = t('table.hideDetails');
+  const ctx = useMemo(
+    () => ({ layout: cardLayout(labels, { primary, actionsLabel }), show, hide }),
+    // The layout depends on the headings' text, not on the array's identity, which is new on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [signature, show, hide],
+  );
   return (
-    <div className="-mx-4 overflow-x-auto sm:mx-0">
-      <table className="w-full min-w-[560px] text-sm">
+    <div className={cards ? 'overflow-x-auto' : '-mx-4 overflow-x-auto sm:mx-0'}>
+      <table className={cx('w-full min-w-[560px] text-sm', cards && TABLE_CARDS)}>
         <thead>
           <tr className="border-b border-slate-200 text-start text-xs font-semibold uppercase tracking-wide text-slate-500">
             {head.map((h, i) => (
@@ -279,20 +347,95 @@ export function Table({ head, children }: { head: ReactNode[]; children: ReactNo
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">{children}</tbody>
+        <tbody className="divide-y divide-slate-100">
+          {cards ? <TableContext.Provider value={ctx}>{children}</TableContext.Provider> : children}
+        </tbody>
       </table>
     </div>
   );
 }
 
+/**
+ * A cell of the shared table. On a phone it finds its own column (after the cells before it, merged cells counted)
+ * and marks itself for the card: its role and its label (`data-col`, `data-label`, set on the element, not by React).
+ * The first detail cell of a row also draws the row's «عرض التفاصيل» button, in a cell of its own just before it that
+ * is never shown from the `md` width up; the button opens the row (`data-expanded` on the `tr`).
+ */
 export function Td({ children, className, ...rest }: TdHTMLAttributes<HTMLTableCellElement>) {
+  const ctx = useContext(TableContext);
+  const ref = useRef<HTMLTableCellElement>(null);
+  const [toggle, setToggle] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+
+  // Every render: a cell before this one may have come or gone. `setToggle` settles at once (the same value bails out).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const td = ref.current;
+    const tr = td?.parentElement;
+    // A cell of a table nested in a card's cell belongs to that table, not to this one.
+    if (!ctx || !td || !tr || !td.closest('table')?.classList.contains(TABLE_CARDS)) return;
+    const cells = Array.from(tr.children).filter(
+      (c): c is HTMLTableCellElement =>
+        (c.tagName === 'TD' || c.tagName === 'TH') && !c.classList.contains(TOGGLE_CELL),
+    );
+    const mine = rowPlan(
+      cells.map((c) => ({ span: c.colSpan || 1, managed: c.classList.contains(TD_CELL) })),
+      ctx.layout,
+    )[cells.indexOf(td)];
+    if (!mine) return;
+    td.dataset.col = mine.role;
+    if (mine.label) td.dataset.label = mine.label;
+    else delete td.dataset.label;
+    setToggle(mine.toggle);
+  });
+
+  useLayoutEffect(() => {
+    if (!toggle) return;
+    const tr = ref.current?.parentElement;
+    tr?.toggleAttribute('data-expanded', expanded);
+    return () => tr?.removeAttribute('data-expanded');
+  }, [toggle, expanded]);
+
   return (
-    <td {...rest} className={cx('px-3 py-2.5 align-middle text-slate-800', className)}>
-      {children}
-    </td>
+    <>
+      {toggle && ctx && (
+        <td className={TOGGLE_CELL}>
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={(e) => {
+              // A row may open its record on a click; this button only opens the card.
+              e.stopPropagation();
+              setExpanded((x) => !x);
+            }}
+            className="inline-flex min-h-11 items-center gap-1 rounded-lg font-medium text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          >
+            {expanded ? ctx.hide : ctx.show}
+            <ChevronDown
+              className={cx('size-4 transition-transform', expanded && 'rotate-180')}
+              aria-hidden
+            />
+          </button>
+        </td>
+      )}
+      <td ref={ref} {...rest} className={cx(TD_CELL, 'px-3 py-2.5 align-middle text-slate-800', className)}>
+        {children}
+      </td>
+    </>
   );
 }
 
+/** Inside a dialog, FormActions sticks to the dialog's bottom; on a page, above the phone's bottom bar. */
+const DialogContext = createContext(false);
+
+/** The dialogs open now, innermost last: Escape closes only the innermost one. */
+const openDialogs: symbol[] = [];
+
+/**
+ * A modal dialog. From the `md` width up it is the centred box it always was. On a phone it fills the screen
+ * (DECISIONS §46 M1): a header with the title and a 44px «إغلاق», then the content, which scrolls; the safe areas of
+ * the screen are kept clear. Escape closes it, as a click outside does.
+ */
 export function Dialog({
   open,
   onClose,
@@ -304,22 +447,80 @@ export function Dialog({
   title: string;
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
+  const panel = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  useLayoutEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    if (!open) return;
+    const me = Symbol('dialog');
+    openDialogs.push(me);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || openDialogs[openDialogs.length - 1] !== me) return;
+      e.preventDefault();
+      close.current();
+    };
+    document.addEventListener('keydown', onKey);
+    // Into the dialog, unless a field inside already took the focus (autoFocus).
+    if (panel.current && !panel.current.contains(document.activeElement))
+      panel.current.focus({ preventScroll: true });
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      openDialogs.splice(openDialogs.indexOf(me), 1);
+    };
+  }, [open]);
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/40 p-0 md:items-center md:p-4"
       onClick={onClose}
     >
       <div
+        ref={panel}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:max-w-lg sm:rounded-2xl"
+        tabIndex={-1}
+        className="flex h-dvh w-full flex-col bg-white outline-none md:block md:h-auto md:max-h-[92dvh] md:max-w-lg md:overflow-y-auto md:rounded-2xl md:p-5 md:shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="mb-4 text-lg font-semibold">{title}</h2>
-        {children}
+        <div className="flex shrink-0 items-center gap-2 border-b border-slate-200 ps-4 pe-2 pb-1 pt-[max(0.25rem,env(safe-area-inset-top))] md:mb-4 md:block md:border-0 md:p-0">
+          <h2 className="min-w-0 flex-1 text-lg font-semibold">{title}</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('actions.close')}
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 md:hidden"
+          >
+            <X className="size-5" aria-hidden />
+          </button>
+        </div>
+        <div className="ui-dialog-body min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 md:contents">
+          <DialogContext.Provider value={true}>{children}</DialogContext.Provider>
+        </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * A form's buttons (save, cancel) [DECISIONS §46 M1]. From the `md` width up the row it always was, at the end. On a
+ * phone a bar fixed at the bottom while the form scrolls — of the dialog, or of the page above its bottom bar — with
+ * the buttons sharing its width.
+ */
+export function FormActions({ children, className }: { children: ReactNode; className?: string }) {
+  const inDialog = useContext(DialogContext);
+  return (
+    <div
+      className={cx(
+        'ui-form-actions flex justify-end gap-2',
+        inDialog ? 'ui-form-actions-dialog' : 'ui-form-actions-page',
+        className,
+      )}
+    >
+      {children}
     </div>
   );
 }

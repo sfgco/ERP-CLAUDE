@@ -70,7 +70,10 @@ describe('BD walk, point 3 — a wide table scrolls inside its card, on desktop 
     expect(shell).toContain('lg:grid-cols-[260px_minmax(0,1fr)]');
     expect(shell).not.toContain('lg:grid-cols-[260px_1fr]');
     expect(shell).toContain('<div className="flex min-h-dvh min-w-0 flex-col">');
-    expect(src('shared', 'ui', 'index.tsx')).toMatch(/<div className="-mx-4 overflow-x-auto sm:mx-0">\s*<table/);
+    // The table's own scroller (DECISIONS §46 M1: on a phone each row is a card instead; `cards={false}` keeps the scroll).
+    expect(src('shared', 'ui', 'index.tsx')).toMatch(
+      /<div className=\{cards \? 'overflow-x-auto' : '-mx-4 overflow-x-auto sm:mx-0'\}>\s*<table/,
+    );
   });
 });
 

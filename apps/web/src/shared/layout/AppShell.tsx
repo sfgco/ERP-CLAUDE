@@ -114,7 +114,7 @@ export function AppShell() {
       <div className="flex min-h-dvh min-w-0 flex-col">
         <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-slate-200 bg-white/90 px-3 py-2 backdrop-blur sm:px-5">
           <button
-            className="rounded-md p-2 text-slate-600 lg:hidden"
+            className="inline-flex size-11 items-center justify-center rounded-md text-slate-600 lg:hidden"
             onClick={() => setOpen(true)}
             aria-label={t('nav.openMenu')}
           >
@@ -134,7 +134,8 @@ export function AppShell() {
                   key={c}
                   onClick={() => setCalendar(c)}
                   className={cx(
-                    'rounded-md px-2.5 py-1.5',
+                    // 44px on a phone (DECISIONS §46 M1); the desktop bar keeps its size.
+                    'rounded-md px-2.5 py-1.5 max-md:min-h-11',
                     calendar === c ? 'bg-brand-700 text-white' : 'text-slate-600',
                   )}
                 >
@@ -144,7 +145,7 @@ export function AppShell() {
             </div>
             <NavLink
               to="/notifications"
-              className="relative rounded-md p-2 text-slate-600 hover:bg-slate-100"
+              className="relative rounded-md p-2 text-slate-600 hover:bg-slate-100 max-md:inline-flex max-md:size-11 max-md:items-center max-md:justify-center"
               aria-label={t('nav.notifications')}
             >
               <Bell className="size-5" />
@@ -179,6 +180,8 @@ function Sidebar({
   const { pathname } = useLocation();
   const c = useNavContext();
   const id = useId();
+  // The phone drawer (the one with «إغلاق») gives every row a 44px target (DECISIONS §46 M1); the desktop column keeps its rows.
+  const touch = onClose ? 'min-h-11' : '';
   const sections = visibleSections(c);
   const groups = visibleGroups(c);
   // One highlighted place: the longest address that holds the current page, across the sections and the groups.
@@ -189,7 +192,7 @@ function Sidebar({
 
   const link = (e: NavEntry, on: boolean) =>
     e.to.startsWith('/api/') ? (
-      <a key={e.to} href={e.to} target="_blank" rel="noreferrer" className={cx(ITEM, itemTone(false))}>
+      <a key={e.to} href={e.to} target="_blank" rel="noreferrer" className={cx(ITEM, itemTone(false), touch)}>
         <e.icon className="size-5 shrink-0" aria-hidden />
         <span>{t(e.label)}</span>
       </a>
@@ -199,7 +202,7 @@ function Sidebar({
         to={e.to}
         onClick={onNavigate}
         aria-current={on ? 'page' : undefined}
-        className={cx(ITEM, itemTone(on))}
+        className={cx(ITEM, itemTone(on), touch)}
       >
         <e.icon className="size-5 shrink-0" aria-hidden />
         <span>{t(e.label)}</span>
@@ -214,7 +217,7 @@ function Sidebar({
         <BrandLockup className="h-9 w-auto min-w-0 max-w-full object-contain" />
         {onClose && (
           <button
-            className="rounded-md p-1 text-slate-500 lg:hidden"
+            className="inline-flex size-11 items-center justify-center rounded-md text-slate-500 lg:hidden"
             onClick={onClose}
             aria-label={t('actions.close')}
           >
@@ -239,7 +242,10 @@ function Sidebar({
                 onClick={() => setGroup(g.code, !isOpen)}
                 aria-expanded={isOpen}
                 aria-controls={panel}
-                className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-3 text-start text-slate-500 transition hover:bg-slate-50"
+                className={cx(
+                  'flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-3 text-start text-slate-500 transition hover:bg-slate-50',
+                  touch,
+                )}
               >
                 {/* The size sits on the text: the global `button { font: inherit }` outranks a button's own text-* classes. */}
                 <span className="text-xs font-semibold tracking-wide">{t(g.label)}</span>
@@ -262,7 +268,10 @@ function Sidebar({
         <div className="truncate px-3 text-xs text-slate-500">{user?.email}</div>
         <button
           onClick={() => logout().then(() => nav('/login'))}
-          className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-100"
+          className={cx(
+            'mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-100',
+            touch,
+          )}
         >
           <LogOut className="size-5" aria-hidden />
           {t('actions.logout')}

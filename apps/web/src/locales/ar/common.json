@@ -429,6 +429,16 @@
     "everything": "الكل",
     "tasksOnly": "المهام فقط"
   },
+  "table": {
+    "showDetails": "عرض التفاصيل",
+    "hideDetails": "إخفاء التفاصيل"
+  },
+  "filters": {
+    "open": "تصفية",
+    "title": "التصفية",
+    "show": "عرض النتائج",
+    "clear": "مسح التصفية"
+  },
   "heatmap": {
     "title": "أوقات الوصول حسب اليوم والساعة",
     "days": {
@@ -1825,7 +1835,8 @@
     "uploadFailed": "فشل رفع الملف",
     "popupBlocked": "منع المتصفح فتح نافذة التنزيل.",
     "openLink": "افتح الملف من هنا",
-    "imagesOnly": "اختر صوراً فقط"
+    "imagesOnly": "اختر صوراً فقط",
+    "takePhoto": "التقاط صورة"
   },
   "hr": {
     "directory": "دليل الموظفين",
