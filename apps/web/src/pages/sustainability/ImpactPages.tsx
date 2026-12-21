@@ -7,12 +7,13 @@ import { api, get, post, put } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx } from '@/shared/ui';
+import { activeFilterCount, Alert, Badge, Button, Card, cx, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { DashboardFreshness, KpiDelta, LastEntry } from '@/shared/ui/KpiDelta';
 import { kg, num, query, sar, tons, useEntities, useSusMeta, type Material, type Tone } from './_data';
 import { useExportResources } from '@/lib/exportResources';
-import { SusTabs } from './_ui';
+import { SusTabs, TAP, TAP_ROW } from './_ui';
 import { StaleCard } from '@/shared/ui/StaleCard';
 
 /**
@@ -86,12 +87,18 @@ export function SustainabilityReportsPage() {
         actions={<Link to="/ops/weights"><Button variant="secondary">{t('sus.weights.daily')}</Button></Link>}
       />
       <SusTabs group="reports" />
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-6">
+      {/* On a phone the period and the filters fold behind «تصفية» [DECISIONS §46 M1, M6]; this year by month is the
+          page's default, not a filter. */}
+      <FilterBar
+        className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-6"
+        active={activeFilterCount(f, { defaults: { from: yearStart(), to: riyadhToday(), groupBy: 'month' } })}
+        onClear={() => setSp(new URLSearchParams(), { replace: true })}
+      >
         <Field label={t('sus.reports.from')}>
-          <Input type="date" dir="ltr" value={f.from} onChange={(e) => set('from', e.target.value)} />
+          <DateInput value={f.from} onChange={(e) => set('from', e.target.value)} />
         </Field>
         <Field label={t('sus.reports.to')}>
-          <Input type="date" dir="ltr" value={f.to} onChange={(e) => set('to', e.target.value)} />
+          <DateInput value={f.to} onChange={(e) => set('to', e.target.value)} />
         </Field>
         <Field label={t('sus.reports.groupBy')}>
           <Select value={f.groupBy} onChange={(e) => set('groupBy', e.target.value)}>
@@ -128,7 +135,7 @@ export function SustainabilityReportsPage() {
             {meta.data?.regions.map((x) => <option key={x}>{x}</option>)}
           </Select>
         </Field>
-      </div>
+      </FilterBar>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
@@ -164,7 +171,7 @@ export function SustainabilityReportsPage() {
                   <ul className="space-y-1">
                     {available.map((r) => (
                       <li key={r.resource}>
-                        <button type="button" onClick={() => setCode(r.resource)} aria-pressed={current.resource === r.resource} className={cx('w-full rounded-md px-2 py-1.5 text-start text-sm', current.resource === r.resource ? 'bg-brand-700 text-white' : 'hover:bg-slate-100')}>
+                        <button type="button" onClick={() => setCode(r.resource)} aria-pressed={current.resource === r.resource} className={cx('w-full rounded-md px-2 py-1.5 text-start text-sm', TAP_ROW, current.resource === r.resource ? 'bg-brand-700 text-white' : 'hover:bg-slate-100')}>
                           {r.labelAr}
                         </button>
                       </li>
@@ -180,7 +187,7 @@ export function SustainabilityReportsPage() {
                 <Card title={t('sus.reports.fields')}>
                   <div className="flex flex-wrap gap-2">
                     {current.fields.map((x) => (
-                      <label key={x.key} className="flex items-center gap-1.5 text-sm">
+                      <label key={x.key} className={cx('flex items-center gap-1.5 text-sm', TAP_ROW)}>
                         <input type="checkbox" className="size-4" checked={fields.includes(x.key)} onChange={() => setFields((s) => (s.includes(x.key) ? s.filter((y) => y !== x.key) : [...s, x.key]))} />
                         {x.labelAr}
                       </label>
@@ -295,7 +302,8 @@ export function ImpactPage() {
             </>
           }
         >
-          <Table head={[t('sus.common.material'), ...d.indicators.filter((i) => i.active).map((i) => `${i.nameAr}${i.unit ? ` (${i.unit})` : ''}`)]}>
+          {/* A phone card per material shows every indicator's factor: they are the table's content (DECISIONS §46 M6). */}
+          <Table primary={[0, ...d.indicators.filter((i) => i.active).map((_, n) => n + 1)]} head={[t('sus.common.material'), ...d.indicators.filter((i) => i.active).map((i) => `${i.nameAr}${i.unit ? ` (${i.unit})` : ''}`)]}>
             {d.materials.map((m) => (
               <tr key={m.code} className={m.active ? '' : 'opacity-60'}>
                 <Td className="font-medium">
@@ -354,7 +362,7 @@ export function ImpactPage() {
                   </div>
                 ))}
               </div>
-              <Table head={[t('sus.reports.month'), t('sus.common.material'), t('sus.reports.tons'), ...s.data.totals.map((x) => x.nameAr)]}>
+              <Table primary={[0, 1, 2, ...s.data.totals.map((_, n) => n + 3)]} head={[t('sus.reports.month'), t('sus.common.material'), t('sus.reports.tons'), ...s.data.totals.map((x) => x.nameAr)]}>
                 {s.data.months.flatMap((m) =>
                   m.materials.map((r) => (
                     <tr key={`${m.period}-${r.materialCode}`}>
@@ -439,21 +447,21 @@ function FactorDialog({ cell, indicators, materials, onClose }: { cell: { materi
           <Textarea rows={2} value={f.methodology} onChange={set('methodology')} />
         </Field>
         <Field label={t('sus.impact.effectiveFrom')} required error={errors.effectiveFrom}>
-          <Input type="date" dir="ltr" value={f.effectiveFrom} onChange={set('effectiveFrom')} />
+          <DateInput value={f.effectiveFrom} onChange={set('effectiveFrom')} />
         </Field>
         {cell.current && (
           <Field label={t('sus.impact.changeReason')} required error={errors.reason}>
             <Textarea rows={2} value={f.reason} onChange={set('reason')} />
           </Field>
         )}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!(Number(f.value) > 0)}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -482,7 +490,7 @@ function MaterialsDialog({ materials, onClose }: { materials: Material[]; onClos
           <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
             <Input placeholder={t('sus.impact.materialName')} value={r.nameAr} onChange={(e) => upd(i, { nameAr: e.target.value })} />
             <Input dir="ltr" placeholder={t('sus.impact.materialCode')} value={r.code} readOnly={!r.isNew} onChange={(e) => upd(i, { code: e.target.value.toLowerCase() })} />
-            <label className="flex items-center gap-1 text-sm">
+            <label className={cx('flex items-center gap-1 text-sm', TAP_ROW)}>
               <input type="checkbox" checked={r.active} onChange={(e) => upd(i, { active: e.target.checked })} />
               {t('sus.impact.active')}
             </label>
@@ -491,14 +499,14 @@ function MaterialsDialog({ materials, onClose }: { materials: Material[]; onClos
         <Button variant="secondary" onClick={() => setRows((s) => [...s, { code: '', nameAr: '', active: true, isNew: true }])}>
           {t('sus.impact.addMaterial')}
         </Button>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -532,14 +540,14 @@ function IndicatorDialog({ onClose }: { onClose: () => void }) {
             <Input value={f.unit} onChange={(e) => setF((s) => ({ ...s, unit: e.target.value }))} />
           </Field>
         </div>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!f.code.trim() || !f.nameAr.trim()}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -636,9 +644,9 @@ export function SustainabilityDashboardPage() {
             {c.pace && <div className={`mt-2 text-xs ${c.pace === 'ahead' ? 'text-green-700' : 'text-amber-700'}`}>{t(`sus.dashboard.pace.${c.pace}`, { expected: value(c, c.expectedNow === null ? null : Math.round(c.expectedNow * 100) / 100) })}</div>}
             {c.note && <div className="mt-1 text-xs text-slate-500">{c.note}</div>}
             <div className="mt-3 flex gap-3 text-sm">
-              {c.drill && <Link className="text-brand-700 hover:underline" to={c.drill}>{t('sus.dashboard.details')}</Link>}
+              {c.drill && <Link className={cx('text-brand-700 hover:underline', TAP)} to={c.drill}>{t('sus.dashboard.details')}</Link>}
               {d.can.setTargets && c.status !== 'later' && (
-                <button type="button" className="text-brand-700 hover:underline" onClick={() => setTarget(c)}>
+                <button type="button" className={cx('text-brand-700 hover:underline', TAP)} onClick={() => setTarget(c)}>
                   {t('sus.dashboard.setTarget')}
                 </button>
               )}
@@ -651,7 +659,7 @@ export function SustainabilityDashboardPage() {
           <ul className="space-y-1.5">
             {d.months.map((m) => (
               <li key={m.period} className="grid grid-cols-[4.5rem_1fr_5.5rem] items-center gap-2 text-sm">
-                <Link className="tabular text-brand-700 hover:underline" to={`/sustainability/reports?from=${m.period}-01&to=${m.period}-31&groupBy=material`}>{m.period}</Link>
+                <Link className={cx('tabular text-brand-700 hover:underline', TAP)} to={`/sustainability/reports?from=${m.period}-01&to=${m.period}-31&groupBy=material`}>{m.period}</Link>
                 <div className="h-3 rounded bg-slate-100"><div className="h-3 rounded bg-brand-600" style={{ width: `${(m.totalKg * 100) / max}%` }} /></div>
                 <span className="text-end tabular">{kg(m.totalKg)}</span>
               </li>
@@ -664,7 +672,7 @@ export function SustainabilityDashboardPage() {
               <ul className="divide-y divide-slate-100 text-sm">
                 {d.byMaterial.map((m) => (
                   <li key={m.materialCode} className="flex justify-between py-1.5">
-                    <Link className="text-brand-700 hover:underline" to={`/sustainability/reports?from=${d.year}-01-01&to=${d.year}-12-31&groupBy=month&materialCode=${m.materialCode}`}>{m.materialName}</Link>
+                    <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/sustainability/reports?from=${d.year}-01-01&to=${d.year}-12-31&groupBy=month&materialCode=${m.materialCode}`}>{m.materialName}</Link>
                     <span className="tabular">{`${kg(m.kg)} · ${tons(m.kg)}`}</span>
                   </li>
                 ))}
@@ -722,14 +730,14 @@ function TargetDialog({ card, onClose }: { card: { code: string; nameAr: string;
         <Field label={t('sus.targets.reason')} error={errors.reason} hint={t('sus.targets.reasonHint')}>
           <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending} disabled={v === '' || Number(v) < 0}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );

@@ -8,6 +8,27 @@ import { Button } from '@/shared/ui';
 import type { LogRow } from './_data';
 
 /** Small building blocks shared by the Sustainability screens. */
+
+/**
+ * A link or a small button outside running text (a record number, an entity's name, «إزالة»): a 44px touch target on a
+ * phone; nothing changes from the `md` width up [CLAUDE.md golden rule 9; DECISIONS §46 M6].
+ */
+export const TAP = 'max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center';
+/**
+ * A link that holds more than one piece (a record number and its name): the same 44px target, its pieces wrapping with
+ * a small gap, since a flex line drops the space between them (M6).
+ */
+export const TAP_GROUP = `${TAP} max-md:flex-wrap max-md:gap-x-1`;
+/** A lone checkbox: its label is a 44px square on a phone (M6). */
+export const TAP_BOX = 'max-md:inline-flex max-md:size-11 max-md:items-center max-md:justify-center';
+/** A checkbox with its words on one line: the label is 44px high on a phone (M6). */
+export const TAP_ROW = 'max-md:min-h-11';
+/**
+ * A card that only holds a list page's filters: on a phone it steps aside (no border, no padding), so the «تصفية»
+ * button of `FilterBar` stands on the page; from `md` up the card it always was (M6, as M2).
+ */
+export const FILTER_CARD = 'max-md:border-0 max-md:bg-transparent max-md:shadow-none max-md:[&>div]:p-0';
+
 export function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-slate-100 py-1.5 text-sm last:border-0">
@@ -68,7 +89,7 @@ export function FilesInput({ files, onChange, label }: { files: Picked[]; onChan
       {files.map((x) => (
         <div key={x.attachmentId} className="flex items-center justify-between gap-2 text-xs text-slate-600">
           <span className="min-w-0 truncate">{x.fileName}</span>
-          <button type="button" className="shrink-0 text-red-700 hover:underline" onClick={() => onChange(files.filter((f) => f.attachmentId !== x.attachmentId))}>
+          <button type="button" className={`shrink-0 text-red-700 hover:underline ${TAP}`} onClick={() => onChange(files.filter((f) => f.attachmentId !== x.attachmentId))}>
             {t('actions.remove')}
           </button>
         </div>
@@ -78,7 +99,7 @@ export function FilesInput({ files, onChange, label }: { files: Picked[]; onChan
 }
 export const useFiles = () => useState<Picked[]>([]);
 
-/** Phone-friendly list card used instead of a table below the `sm` breakpoint. */
+/** A figure with its label (the home page's and the dashboard's counts). */
 export function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: 'red' | 'amber' }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
@@ -128,7 +149,7 @@ export function SusTabs({ group }: { group: SusTabGroup }) {
             key={x.to}
             to={x.to}
             aria-current={on ? 'page' : undefined}
-            className={`rounded-lg border px-3 py-1.5 text-sm ${on ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-brand-300'}`}
+            className={`rounded-lg border px-3 py-1.5 text-sm max-md:inline-flex max-md:min-h-11 max-md:items-center ${on ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-brand-300'}`}
           >
             {t(x.label)}
           </Link>

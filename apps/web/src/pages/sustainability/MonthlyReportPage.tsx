@@ -7,9 +7,9 @@ import { api, get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Button, Dialog, Field, Input, PageHeader, QueryError, Spinner, Textarea } from '@/shared/ui';
+import { Button, cx, Dialog, Field, Input, PageHeader, QueryError, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
-import { SusTabs } from './_ui';
+import { SusTabs, TAP } from './_ui';
 
 /**
  * «التقرير الشهري» [SUS §11; DECISIONS §43 Q10–Q17]: the template «التقرير الشهري لقسم التنمية» — its head, its six rows in
@@ -138,7 +138,9 @@ export function MonthlyReportPage() {
               <dd className="font-medium">{d.responsible.join(t('common.listSeparator')) || '—'}</dd>
             </div>
           </dl>
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          {/* A matrix (ten columns, merged headings): on a phone it scrolls sideways inside its own box, never the page
+              (DECISIONS §46 M0, M1, M6). */}
+          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white max-md:overscroll-x-contain">
             <table className="min-w-full text-sm">
               <thead className="bg-slate-50 text-xs text-slate-600">
                 <tr>
@@ -214,7 +216,7 @@ export function MonthlyReportPage() {
                       <ul className="space-y-0.5 text-xs">
                         {r.evidenceLinks.map((e) => (
                           <li key={e.link}>
-                            <Link className="text-brand-700 hover:underline" to={e.link}>
+                            <Link className={cx('text-brand-700 hover:underline', TAP)} to={e.link}>
                               {e.labelAr}
                             </Link>
                           </li>
@@ -226,7 +228,7 @@ export function MonthlyReportPage() {
                       {d.canWriteNotes && (
                         <button
                           type="button"
-                          className="mt-1 text-xs text-brand-700 hover:underline"
+                          className={cx('mt-1 text-xs text-brand-700 hover:underline', TAP)}
                           onClick={() => setEditing({ row: r, kind: 'evidence' })}
                         >
                           {t('sus.monthly.editEvidence')}
@@ -242,7 +244,7 @@ export function MonthlyReportPage() {
                       {(d.canWriteNotes || r.note.versions.length > 0) && (
                         <button
                           type="button"
-                          className="mt-1 text-xs text-brand-700 hover:underline"
+                          className={cx('mt-1 text-xs text-brand-700 hover:underline', TAP)}
                           onClick={() => setEditing({ row: r, kind: 'note' })}
                         >
                           {d.canWriteNotes ? t('sus.monthly.editNote') : t('sus.monthly.history')}

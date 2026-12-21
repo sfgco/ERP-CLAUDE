@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -8,10 +8,11 @@ import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { localInputToIso, riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { downloadAttachment } from '@/shared/files/FileUploader';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { activeFilterCount, Alert, Badge, Button, Card, cx, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { query, useEntities, type ActionView, type LogRow, type Tone } from './_data';
-import { Attachments, FilesInput, LogList, Row, useFiles } from './_ui';
+import { Attachments, FilesInput, LogList, Row, TAP, TAP_ROW, useFiles } from './_ui';
 
 /**
  * الشراكات والمسؤولية المجتمعية [SUS §5.2, §2.2]: partners, the feasibility study, the follow-up owner and the action
@@ -98,7 +99,7 @@ function Tabs() {
   return (
     <nav className="mb-4 flex flex-wrap gap-2" aria-label={t('sus.partnerships.section')}>
       {tabs.filter((x) => x.show).map((x) => (
-        <Link key={x.to} to={x.to} aria-current={here.startsWith(x.to) ? 'page' : undefined} className={`rounded-lg border px-3 py-1.5 text-sm ${here.startsWith(x.to) ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-brand-300'}`}>
+        <Link key={x.to} to={x.to} aria-current={here.startsWith(x.to) ? 'page' : undefined} className={`rounded-lg border px-3 py-1.5 text-sm max-md:inline-flex max-md:min-h-11 max-md:items-center ${here.startsWith(x.to) ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-brand-300'}`}>
           {x.label}
         </Link>
       ))}
@@ -121,6 +122,7 @@ export function PartnershipsPage() {
     else next.delete(k);
     setSp(next, { replace: true });
   };
+  const search = useRef<HTMLInputElement>(null);
   const q = useQuery({ queryKey: ['sus', 'partnerships', f], queryFn: () => get<{ items: PartnershipCard[]; total: number; byState: Record<string, number> }>(`/sustainability/partnerships${query({ state: f.state, reviewDue: f.reviewDue === 'true' ? true : undefined, q: f.q })}`) });
   return (
     <>
@@ -135,14 +137,25 @@ export function PartnershipsPage() {
           </button>
         ))}
       </div>
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <Input className="max-w-xs" placeholder={t('sus.partnerships.search')} defaultValue={f.q} onBlur={(e) => set('q', e.target.value.trim())} />
-        <label className="flex items-center gap-2 text-sm">
+      {/* On a phone the search and «المراجعة المستحقة» fold behind «تصفية» [DECISIONS §46 M1, M6]; the state counts stay. */}
+      <FilterBar
+        className="mb-3 flex flex-wrap items-center gap-3"
+        active={activeFilterCount({ q: f.q, reviewDue: f.reviewDue })}
+        onClear={() => {
+          const next = new URLSearchParams(sp);
+          next.delete('q');
+          next.delete('reviewDue');
+          setSp(next, { replace: true });
+          if (search.current) search.current.value = '';
+        }}
+      >
+        <Input ref={search} className="max-w-xs" placeholder={t('sus.partnerships.search')} defaultValue={f.q} onBlur={(e) => set('q', e.target.value.trim())} />
+        <label className={cx('flex items-center gap-2 text-sm', TAP_ROW)}>
           <input type="checkbox" checked={f.reviewDue === 'true'} onChange={(e) => set('reviewDue', e.target.checked ? 'true' : '')} />
           {t('sus.partnerships.reviewDueOnly')}
         </label>
         <span className="text-xs text-slate-500">{t('sus.common.provisionalLabels')}</span>
-      </div>
+      </FilterBar>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
@@ -244,24 +257,24 @@ function PartnershipDialog({ record, entityId, onClose }: { record?: Partnership
         {record && (
           <div className="grid grid-cols-2 gap-3">
             <Field label={t('sus.partnerships.start')}>
-              <Input type="date" dir="ltr" value={f.startDate} onChange={set('startDate')} />
+              <DateInput value={f.startDate} onChange={set('startDate')} />
             </Field>
             <Field label={t('sus.partnerships.end')} error={errors.endDate}>
-              <Input type="date" dir="ltr" value={f.endDate} onChange={set('endDate')} />
+              <DateInput value={f.endDate} onChange={set('endDate')} />
             </Field>
           </div>
         )}
         <Field label={t('sus.common.notes')}>
           <Textarea rows={2} value={f.notes} onChange={set('notes')} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -296,7 +309,7 @@ export function PartnershipPage() {
         <div className="space-y-4">
           <Card title={t('sus.partnerships.data')}>
             <Row label={t('sus.partnerships.partner')}>
-              <Link className="text-brand-700 hover:underline" to={`/sustainability/partners/${p.entityId}`}>{p.entityName}</Link>
+              <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/sustainability/partners/${p.entityId}`}>{p.entityName}</Link>
             </Row>
             {p.kind && <Row label={t('sus.partnerships.kind')}>{p.kind}</Row>}
             <Row label={t('sus.partnerships.owner')}>{p.ownerName}</Row>
@@ -327,14 +340,14 @@ export function PartnershipPage() {
               </div>
             )}
           </Card>
-          <Card title={t('sus.partnerships.actionPlan')} actions={<Link className="text-sm text-brand-700 hover:underline" to="/tasks">{t('nav.tasks')}</Link>}>
+          <Card title={t('sus.partnerships.actionPlan')} actions={<Link className={cx('text-sm text-brand-700 hover:underline', TAP)} to="/tasks">{t('nav.tasks')}</Link>}>
             {!p.tasks.length ? (
               <EmptyState title={t('sus.partnerships.noTasks')} />
             ) : (
               <ul className="divide-y divide-slate-100 text-sm">
                 {p.tasks.map((x) => (
                   <li key={x._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                    <Link className="min-w-0 text-brand-700 hover:underline" to={`/tasks/${x._id}`}>{x.title}</Link>
+                    <Link className={cx('min-w-0 text-brand-700 hover:underline', TAP)} to={`/tasks/${x._id}`}>{x.title}</Link>
                     <span className="text-xs text-slate-500">{`${x.assigneeName} · ${t(`tasks.status.${x.status}`, { defaultValue: x.status })}${x.dueAt ? ` · ${formatDate(x.dueAt)}` : ''}`}</span>
                   </li>
                 ))}
@@ -409,7 +422,7 @@ function AgreementItem({ a, onAct, onRevise, showPartnership = false }: { a: Agr
         <Badge tone={A_TONE[a.state]}>{a.stateAr}</Badge>
       </div>
       {showPartnership && (
-        <Link className="text-brand-700 hover:underline" to={`/sustainability/partnerships/${a.partnershipId}`}>
+        <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/sustainability/partnerships/${a.partnershipId}`}>
           {a.partnershipLabel}
         </Link>
       )}
@@ -469,14 +482,14 @@ function useSave<T>(fn: () => Promise<T>, onClose: () => void, setErrors?: (e: R
 function Footer({ onClose, onSave, loading, disabled }: { onClose: () => void; onSave: () => void; loading: boolean; disabled?: boolean }) {
   const { t } = useTranslation();
   return (
-    <div className="flex justify-end gap-2">
+    <FormActions>
       <Button variant="secondary" onClick={onClose}>
         {t('actions.cancel')}
       </Button>
       <Button onClick={onSave} loading={loading} disabled={disabled}>
         {t('actions.save')}
       </Button>
-    </div>
+    </FormActions>
   );
 }
 
@@ -525,7 +538,7 @@ function StateDialog({ p, onClose }: { p: PartnershipFull; onClose: () => void }
         </Field>
         {f.state === 'active' && (
           <Field label={t('sus.partnerships.start')}>
-            <Input type="date" dir="ltr" value={f.startDate} onChange={(e) => setF((s) => ({ ...s, startDate: e.target.value }))} />
+            <DateInput value={f.startDate} onChange={(e) => setF((s) => ({ ...s, startDate: e.target.value }))} />
           </Field>
         )}
         <Field label={t('sus.common.reason')} error={errors.note}>
@@ -567,10 +580,10 @@ function AgreementDialog({ partnershipId, revise, onClose }: { partnershipId: st
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('sus.partnerships.start')}>
-            <Input type="date" dir="ltr" value={f.startDate} onChange={(e) => setF((s) => ({ ...s, startDate: e.target.value }))} />
+            <DateInput value={f.startDate} onChange={(e) => setF((s) => ({ ...s, startDate: e.target.value }))} />
           </Field>
           <Field label={t('sus.partnerships.end')} error={errors.endDate}>
-            <Input type="date" dir="ltr" value={f.endDate} onChange={(e) => setF((s) => ({ ...s, endDate: e.target.value }))} />
+            <DateInput value={f.endDate} onChange={(e) => setF((s) => ({ ...s, endDate: e.target.value }))} />
           </Field>
         </div>
         <Field label={t('sus.common.notes')}>
@@ -606,10 +619,10 @@ function AgreementActionDialog({ agreement, action, onClose }: { agreement: Agre
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label={t('sus.partnerships.start')}>
-                <Input type="date" dir="ltr" value={dates.startDate} onChange={(e) => setDates((s) => ({ ...s, startDate: e.target.value }))} />
+                <DateInput value={dates.startDate} onChange={(e) => setDates((s) => ({ ...s, startDate: e.target.value }))} />
               </Field>
               <Field label={t('sus.partnerships.end')} error={errors.endDate}>
-                <Input type="date" dir="ltr" value={dates.endDate} onChange={(e) => setDates((s) => ({ ...s, endDate: e.target.value }))} />
+                <DateInput value={dates.endDate} onChange={(e) => setDates((s) => ({ ...s, endDate: e.target.value }))} />
               </Field>
             </div>
           </>
@@ -639,10 +652,10 @@ function ReviewDialog({ p, onClose }: { p: PartnershipFull; onClose: () => void 
         <Alert kind="info">{t('sus.reviews.hint', { n: meta.data?.reviewMonths ?? 6 })}</Alert>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('sus.reviews.from')} required error={errors.periodFrom}>
-            <Input type="date" dir="ltr" value={f.periodFrom} onChange={set('periodFrom')} />
+            <DateInput value={f.periodFrom} onChange={set('periodFrom')} />
           </Field>
           <Field label={t('sus.reviews.to')} required error={errors.periodTo}>
-            <Input type="date" dir="ltr" max={riyadhToday()} value={f.periodTo} onChange={set('periodTo')} />
+            <DateInput max={riyadhToday()} value={f.periodTo} onChange={set('periodTo')} />
           </Field>
         </div>
         <Field label={t('sus.reviews.summary')} required error={errors.summary}>
@@ -693,7 +706,7 @@ export function TaskDialog({ sourceType, sourceId, onClose }: { sourceType: stri
             </Select>
           </Field>
           <Field label={t('sus.tasks.due')}>
-            <Input type="date" dir="ltr" value={f.dueAt} onChange={(e) => setF((s) => ({ ...s, dueAt: e.target.value }))} />
+            <DateInput value={f.dueAt} onChange={(e) => setF((s) => ({ ...s, dueAt: e.target.value }))} />
           </Field>
         </div>
         <Footer onClose={onClose} onSave={() => save.mutate()} loading={save.isPending} disabled={f.title.trim().length < 2 || !f.assigneeId} />

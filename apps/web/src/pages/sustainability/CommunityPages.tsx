@@ -8,10 +8,11 @@ import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { downloadAttachment } from '@/shared/files/FileUploader';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { activeFilterCount, Alert, Badge, Button, Card, cx, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { kg, num, query, sar, tons, useSusMeta, type LogRow, type Tone } from './_data';
-import { Attachments, FilesInput, LogList, Row, Stat, SusTabs, useFiles } from './_ui';
+import { Attachments, FilesInput, LogList, Row, Stat, SusTabs, TAP, TAP_ROW, useFiles } from './_ui';
 
 /**
  * التطوع [SUS §12]، الخطة التشغيلية والاستراتيجية [SUS §5.5]، وتقرير الاستدامة السنوي [SUS §4]. Volunteering
@@ -99,7 +100,17 @@ export function VolunteeringPage() {
           <Stat label={t('sus.vol.beneficiaries')} value={s.beneficiaries === null ? '—' : num(s.beneficiaries)} />
         </div>
       )}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      {/* On a phone the year and the state fold behind «تصفية» [DECISIONS §46 M1, M6]; this year is not a filter. */}
+      <FilterBar
+        className="mb-3 flex flex-wrap items-center gap-2"
+        active={activeFilterCount({ year: f.year, state: f.state }, { defaults: { year: riyadhToday().slice(0, 4) } })}
+        onClear={() => {
+          const next = new URLSearchParams(sp);
+          next.delete('year');
+          next.delete('state');
+          setSp(next, { replace: true });
+        }}
+      >
         <Input className="max-w-28" type="number" dir="ltr" aria-label={t('sus.vol.year')} value={f.year} onChange={(e) => set('year', e.target.value)} />
         <Select className="max-w-xs" value={f.state} aria-label={t('sus.vol.state')} onChange={(e) => set('state', e.target.value)}>
           <option value="">{t('sus.requests.allStates')}</option>
@@ -110,7 +121,7 @@ export function VolunteeringPage() {
           ))}
         </Select>
         <span className="text-xs text-slate-500">{t('sus.common.provisionalLabels')}</span>
-      </div>
+      </FilterBar>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
@@ -118,7 +129,8 @@ export function VolunteeringPage() {
       ) : !q.data.items.length ? (
         <EmptyState title={t('sus.vol.empty')} />
       ) : (
-        <Table head={[t('sus.requests.number'), t('sus.vol.name'), t('sus.vol.dates'), t('sus.common.region'), t('sus.vol.target'), t('sus.vol.registered'), t('sus.vol.actual'), t('sus.vol.achievement'), t('sus.vol.state')]}>
+        // A phone card: the number, the name, the dates, the achievement and the state (DECISIONS §46 M6).
+        <Table primary={[0, 1, 2, 7, 8]} head={[t('sus.requests.number'), t('sus.vol.name'), t('sus.vol.dates'), t('sus.common.region'), t('sus.vol.target'), t('sus.vol.registered'), t('sus.vol.actual'), t('sus.vol.achievement'), t('sus.vol.state')]}>
           {q.data.items.map((v) => (
             <tr key={v._id}>
               <Td>
@@ -214,10 +226,10 @@ function VolunteeringDialog({ record, onClose }: { record?: VolFull; onClose: ()
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Field label={t('sus.vol.start')} required error={errors.startDate}>
-            <Input type="date" dir="ltr" value={f.startDate} onChange={set('startDate')} />
+            <DateInput value={f.startDate} onChange={set('startDate')} />
           </Field>
           <Field label={t('sus.vol.end')} required error={errors.endDate}>
-            <Input type="date" dir="ltr" value={f.endDate} onChange={set('endDate')} />
+            <DateInput value={f.endDate} onChange={set('endDate')} />
           </Field>
           <Field label={t('sus.vol.target')} required error={errors.targetVolunteers}>
             <Input type="number" dir="ltr" min="1" step="1" value={f.targetVolunteers} onChange={set('targetVolunteers')} />
@@ -232,7 +244,7 @@ function VolunteeringDialog({ record, onClose }: { record?: VolFull; onClose: ()
         <Field label={t('sus.vol.departments')} error={errors.departmentIds}>
           <div className="flex flex-wrap gap-3">
             {meta.data?.departments.map((d) => (
-              <label key={d._id} className="flex items-center gap-1.5 text-sm">
+              <label key={d._id} className={cx('flex items-center gap-1.5 text-sm', TAP_ROW)}>
                 <input type="checkbox" checked={f.departmentIds.includes(d._id)} onChange={(e) => setF((s) => ({ ...s, departmentIds: e.target.checked ? [...s.departmentIds, d._id] : s.departmentIds.filter((x) => x !== d._id) }))} />
                 {d.nameAr}
               </label>
@@ -248,14 +260,14 @@ function VolunteeringDialog({ record, onClose }: { record?: VolFull; onClose: ()
         <Field label={t('sus.vol.files')}>
           <FilesInput files={files} onChange={setFiles} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -310,7 +322,7 @@ export function VolunteeringOpportunityPage() {
               {v.platform}
               {v.platformReference && <span className="ms-2 tabular text-slate-500">{v.platformReference}</span>}
               {v.platformUrl && (
-                <a className="ms-2 text-brand-700 hover:underline" href={v.platformUrl} target="_blank" rel="noreferrer noopener">
+                <a className={cx('ms-2 text-brand-700 hover:underline', TAP)} href={v.platformUrl} target="_blank" rel="noreferrer noopener">
                   {t('sus.requests.openMap')}
                 </a>
               )}
@@ -391,14 +403,14 @@ function ResultsDialog({ v, onClose }: { v: VolFull; onClose: () => void }) {
         <Field label={t('sus.vol.files')}>
           <FilesInput files={files} onChange={setFiles} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -426,14 +438,14 @@ function VolStateDialog({ v, to, onClose }: { v: VolFull; to: { state: string; l
         <Field label={cancel ? t('sus.common.reason') : t('sus.common.notes')} required={cancel}>
           <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => run.mutate()} loading={run.isPending} disabled={cancel && !note.trim()}>
             {t('actions.confirm')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -516,7 +528,7 @@ export function SustainabilityPlansPage() {
             </Table>
           )}
         </Card>
-        <Card title={t('sus.plans.targets')} actions={<Link className="text-sm text-brand-700 hover:underline" to="/sustainability/targets">{t('nav.susTargets')}</Link>}>
+        <Card title={t('sus.plans.targets')} actions={<Link className={cx('text-sm text-brand-700 hover:underline', TAP)} to="/sustainability/targets">{t('nav.susTargets')}</Link>}>
           <p className="text-sm text-slate-600">{t('sus.plans.targetsHint')}</p>
         </Card>
         <Card title={t('sus.plans.awareness')} actions={actuals.data?.can.edit && <Button variant="secondary" onClick={() => setSheet('actual')}>{t('sus.plans.recordAwareness')}</Button>}>
@@ -599,14 +611,14 @@ function PlanDialog({ onClose }: { onClose: () => void }) {
         <Field label={t('sus.common.notes')}>
           <Textarea rows={2} value={f.notes} onChange={(e) => setF((s) => ({ ...s, notes: e.target.value }))} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!files.length || f.title.trim().length < 2}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -648,14 +660,14 @@ function AwarenessDialog({ onClose }: { onClose: () => void }) {
         <Field label={t('sus.common.notes')}>
           <Textarea rows={2} value={f.note} onChange={(e) => setF((s) => ({ ...s, note: e.target.value }))} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending} disabled={f.value === '' || f.source.trim().length < 3}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
