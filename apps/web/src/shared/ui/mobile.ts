@@ -110,7 +110,11 @@ export interface CellPlan {
   role: ColumnRole | 'whole' | 'message';
   /** The label shown above the value on a phone; empty for none. */
   label: string;
-  /** This cell carries the row's «عرض التفاصيل» button: the first shared cell whose column is a detail. */
+  /**
+   * This cell carries the row's «عرض التفاصيل» button, drawn just after it: the last shared cell the card shows (its
+   * heading or a primary column), so the button closes the card's visible part even when a page names columns that are
+   * not side by side (DECISIONS §46 M4); without one, the first shared detail cell. Only in a row with a detail.
+   */
   toggle: boolean;
 }
 
@@ -130,18 +134,19 @@ export function rowPlan(cells: readonly CellInfo[], layout: CardLayout): CellPla
       toggle: false,
     }));
   }
-  let toggled = false;
-  return cells.map((c, i) => {
-    const role = layout.roles[columns[i]] ?? 'primary';
-    const toggle = c.managed && role === 'detail' && !toggled;
-    if (toggle) toggled = true;
-    return {
-      column: columns[i],
-      role,
-      label: role === 'primary' || role === 'detail' ? (layout.labels[columns[i]] ?? '') : '',
-      toggle,
-    };
-  });
+  const roles = cells.map((_, i) => layout.roles[columns[i]] ?? 'primary');
+  const shown = (r: ColumnRole) => r === 'lead' || r === 'title' || r === 'primary';
+  let bearer = -1;
+  if (cells.some((c, i) => c.managed && roles[i] === 'detail')) {
+    for (let i = cells.length - 1; i >= 0 && bearer < 0; i--) if (cells[i].managed && shown(roles[i])) bearer = i;
+    if (bearer < 0) bearer = cells.findIndex((c, i) => c.managed && roles[i] === 'detail');
+  }
+  return cells.map((_, i) => ({
+    column: columns[i],
+    role: roles[i],
+    label: roles[i] === 'primary' || roles[i] === 'detail' ? (layout.labels[columns[i]] ?? '') : '',
+    toggle: i === bearer,
+  }));
 }
 
 /**

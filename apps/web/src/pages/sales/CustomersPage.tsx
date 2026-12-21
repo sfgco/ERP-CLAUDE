@@ -32,7 +32,7 @@ import {
   FormActions,
 } from '@/shared/ui';
 import { FilterBar } from '@/shared/ui/FilterBar';
-import { TAP_ROW } from './_mobile';
+import { TAP_BOX, TAP_ROW } from './_mobile';
 import { useToast } from '@/shared/ui/Toast';
 import { NewCustomerDialog } from './NewCustomerDialog';
 import { DrillBanner, useDrill, type DrillKey } from './DrillFilters';
@@ -311,12 +311,15 @@ export function CustomersPage() {
                 <tr key={c._id} className="hover:bg-slate-50">
                   {manager && (
                     <Td>
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(c._id)}
-                        onChange={() => toggle(c._id)}
-                        aria-label={c.nameAr}
-                      />
+                      {/* A 44px square around the box on a phone [DECISIONS §46 M4]; nothing from md up. */}
+                      <label className={TAP_BOX}>
+                        <input
+                          type="checkbox"
+                          checked={selected.includes(c._id)}
+                          onChange={() => toggle(c._id)}
+                          aria-label={c.nameAr}
+                        />
+                      </label>
                     </Td>
                   )}
                   <Td className="tabular text-xs text-slate-500">{c.number}</Td>
