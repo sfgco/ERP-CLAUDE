@@ -164,7 +164,9 @@ describe('M1 point 2 — the filters fold behind «تصفية» on a phone', () 
 describe('M1 point 3 — headers, full-screen dialogs, tabs that scroll inside themselves', () => {
   it("the page header's actions take their own row on a phone, unchanged from md up", () => {
     const html = renderToStaticMarkup(h(PageHeader, { title: 'ع', actions: h('button', null, 'ب') }));
-    expect(html).toContain('flex flex-wrap items-center gap-2 max-md:w-full max-md:[&amp;&gt;*]:grow');
+    expect(html).toContain(
+      'flex flex-wrap items-center gap-2 max-md:w-full max-md:[&amp;&gt;a]:grow max-md:[&amp;&gt;button]:grow',
+    );
   });
 
   it('a dialog fills the screen below md, with a 44px «إغلاق»; from md up the centred box it was', () => {

@@ -220,7 +220,8 @@ export function PageHeader({
   subtitle?: string;
   actions?: ReactNode;
 }) {
-  // On a phone the actions take their own row, each button growing to fill it (DECISIONS §46 M1).
+  // On a phone the actions take their own row, each button or link growing to fill it; a badge keeps its size
+  // (DECISIONS §46 M1).
   return (
     <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
       <div>
@@ -228,7 +229,9 @@ export function PageHeader({
         {subtitle && <p className="mt-1 text-sm text-slate-600">{subtitle}</p>}
       </div>
       {actions && (
-        <div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:[&>*]:grow">{actions}</div>
+        <div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:[&>a]:grow max-md:[&>button]:grow">
+          {actions}
+        </div>
       )}
     </div>
   );
