@@ -77,7 +77,7 @@ serverless.yml  AWS Lambda deployment (written; not run until DECISIONS §1 is c
 distribution goes to the HTTP API, so web and API share one origin (review F2). After `pnpm dlx serverless deploy --stage staging`:
 
 ```bash
-scripts/deploy-web.sh staging      # build, upload (assets immutable, index.html no-cache), invalidate
+scripts/deploy-web.sh staging      # build, upload (assets immutable; index.html, sw.js, manifest.webmanifest no-cache), invalidate
 scripts/smoke-staging.sh https://<distribution> https://<id>.execute-api.<region>.amazonaws.com you@eayni.local
 ```
 

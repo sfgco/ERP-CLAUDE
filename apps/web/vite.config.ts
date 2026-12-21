@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { serviceWorkerPlugin } from './src/pwa/serviceWorker';
 
 /** The repo root (this worktree) holds the per-worktree `.env` — see docs/WORKTREES.md and `.env.example`. */
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -23,7 +24,8 @@ export default defineConfig(() => {
   const webPort = worktreePort('WEB_PORT', 5200);
   const apiPort = worktreePort('API_PORT', 4000);
   return {
-    plugins: [react(), tailwindcss()],
+    // serviceWorkerPlugin runs on `vite build` only: it writes dist/sw.js, the installable app's worker (DECISIONS §46)
+    plugins: [react(), tailwindcss(), serviceWorkerPlugin()],
     envDir: root,
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },

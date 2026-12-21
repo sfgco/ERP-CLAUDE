@@ -144,6 +144,35 @@ CloudFront propagates the new header:
 (uploaded first, `--delete`), then `index.html` with `Cache-Control: no-cache` and a `/index.html` invalidation. Browsers
 therefore always fetch a fresh `index.html` and never ask for a chunk that the sync deleted.
 
+The installable app's service worker `sw.js` and manifest `manifest.webmanifest` keep fixed names, so they are left out
+of the immutable sync and uploaded with `Cache-Control: no-cache` too (the manifest before `index.html`, the worker
+last), and both are in the invalidation. An installed app checks `/sw.js` on every visit; a new build gives the worker a
+new cache name, and the previous caches are deleted (DECISIONS §46).
+
+**Retiring the worker**, if it is ever needed. Deleting `sw.js` from the bucket does **not** unregister an installed
+worker: the browser's update check fails and it keeps the worker it has. Rolling back to a build from before the
+worker does not unregister it either, and the old `deploy-web.sh` would leave the last `sw.js` in the bucket. Instead:
+
+1. Remove `serviceWorkerPlugin()` from `apps/web/vite.config.ts` and the `registerServiceWorker()` call from
+   `apps/web/src/main.tsx`.
+2. Add `apps/web/public/sw.js` with a worker that clears its caches and unregisters itself:
+
+   ```js
+   self.addEventListener('install', () => self.skipWaiting());
+   self.addEventListener('activate', (event) => {
+     event.waitUntil(
+       caches
+         .keys()
+         .then((keys) => Promise.all(keys.filter((k) => k.startsWith('eayni-shell-')).map((k) => caches.delete(k))))
+         .then(() => self.registration.unregister()),
+     );
+   });
+   ```
+
+3. Deploy with `deploy-web.sh` (it uploads `sw.js` uncached and invalidates it). Each installed app picks it up on its
+   next visit. Keep this `sw.js` in the bucket for months: a phone that has not opened the app meanwhile still has the
+   old worker until it does.
+
 ## Smoke check after a staging deploy (follow-up 2)
 
 ```bash
