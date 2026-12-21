@@ -9,6 +9,7 @@ import { AuthProvider } from './lib/auth';
 import { ToastProvider } from './shared/ui/Toast';
 import { PreferencesProvider } from './lib/preferences';
 import { retryQuery } from './lib/errors';
+import { registerServiceWorker } from './pwa/register';
 
 // After a deploy a tab still running the previous build may ask for a chunk that no longer exists (or a new
 // index.html references chunks the tab never saw). Vite raises `vite:preloadError`; reload once, guarded by a
@@ -26,6 +27,9 @@ window.addEventListener('vite:preloadError', (event) => {
   event.preventDefault();
   location.reload();
 });
+
+// The installable web app: production builds only, caches the shell and never data (DECISIONS §46).
+registerServiceWorker();
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: retryQuery, refetchOnWindowFocus: false, staleTime: 15_000 } },
