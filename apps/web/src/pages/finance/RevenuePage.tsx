@@ -136,6 +136,7 @@ export function FinRevenuePage() {
           <EmptyState title={t('fin.rev.empty')} />
         ) : (
           <Table
+            primary={[0, 1, 3, 8, 11, 12]}
             head={[
               t('fin.rev.cols.kind'),
               t('fin.rev.cols.number'),

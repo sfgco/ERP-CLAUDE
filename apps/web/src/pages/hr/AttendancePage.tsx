@@ -9,12 +9,13 @@ import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
 import { DrillNotice } from './_drill';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, FormActions, DateInput } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, FormActions, DateInput, activeFilterCount } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useHrLookups } from './_data';
 import { clock, dayStatusTone, hm, useAttendancePolicy, type AttendanceDayRow, type DaysSummary, type PunchRow } from './_attendance';
 import { Kpi } from '../dashboards/_ui';
-import { TAP, TAP_ROW } from './_ui';
+import { TAP, TAP_ROW, FILTER_CARD } from './_ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 
 /**
  * «سجل الحضور» for HR [HR §3.4 رابعاً، خامساً]: every employee's days with filters (period, status, department, branch,
@@ -105,7 +106,19 @@ export function HrAttendancePage() {
         </Alert>
       )}
       <DrillNotice active={missingPunch} label={t('hr.drill.missingPunch')} clearTo={`/hr/attendance?from=${from}&to=${to}`} />
-      <Card className="mt-3">
+      <Card className={cx('mt-3', FILTER_CARD)}>
+        <FilterBar
+          active={activeFilterCount({ from, to, status, departmentId, branchId, employeeId, exceptionsOnly }, { defaults: { from: riyadhToday(), to: riyadhToday() } })}
+          onClear={() => {
+            setFrom(riyadhToday());
+            setTo(riyadhToday());
+            setStatus('');
+            setDepartmentId('');
+            setBranchId('');
+            setEmployeeId('');
+            setExceptionsOnly(false);
+          }}
+        >
         <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
           <Field label={t('attendance.from')}>
             <DateInput value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -157,6 +170,7 @@ export function HrAttendancePage() {
         <label className={`mt-2 flex items-center gap-2 text-sm ${TAP_ROW}`}>
           <input type="checkbox" checked={exceptionsOnly} onChange={(e) => setExceptionsOnly(e.target.checked)} /> {t('attendance.exceptionsOnly')}
         </label>
+        </FilterBar>
       </Card>
       {s && (
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

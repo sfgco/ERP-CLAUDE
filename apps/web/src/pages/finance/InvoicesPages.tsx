@@ -9,12 +9,13 @@ import { localInputToIso } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { openSignedUrl } from '@/lib/download';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, FormActions, DateInput } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, FormActions, DateInput, activeFilterCount } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { DrillBanner, useDrill, type DrillKey } from '../sales/DrillFilters';
 import { collectionTone } from '../sales/pricing/_data';
 import { finError, qs, sar, type PartyRow } from './_data';
 import { Money, MoneyInput, Row, TAP, TAP_ROW } from './_ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 
 /**
  * «الفواتير الصادرة» in Finance [FIN §7 ب, §10; DECISIONS §30 Q1–Q3, Q10, Q11 — F5]. The current accounting program
@@ -215,7 +216,7 @@ export function FinInvoicesPage() {
         </div>
       )}
       <DrillBanner keys={DRILL} />
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <FilterBar className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4" active={activeFilterCount(sp, { ignore: ['tab'] })} onClear={() => setSp(tab === 'issued' ? {} : { tab }, { replace: true })}>
         <Input value={val('q')} onChange={(e) => set('q', e.target.value)} placeholder={t('fin.inv.searchPlaceholder')} aria-label={t('actions.search')} />
         {tab === 'notes' ? (
           <>
@@ -263,7 +264,7 @@ export function FinInvoicesPage() {
             )}
           </>
         )}
-      </div>
+      </FilterBar>
       <Card>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />
@@ -275,6 +276,7 @@ export function FinInvoicesPage() {
           <NotesTable rows={list.data.items} />
         ) : (
           <Table
+            primary={tab === 'issued' ? [0, 2, 6, 9, 10] : [0, 2, 6, 7]}
             head={[
               t('fin.inv.number'),
               t('fin.inv.externalNumber'),
@@ -370,7 +372,7 @@ function NotesTable({ rows }: { rows: InvoiceListRow[] }) {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
   return (
-    <Table head={[t('fin.inv.number'), t('fin.inv.externalNumber'), t('fin.note.type'), t('fin.note.original'), t('fin.inv.customer'), t('fin.note.reason'), t('fin.inv.notes.date'), t('fin.inv.total'), t('common.status')]}>
+    <Table primary={[0, 2, 4, 7, 8]} head={[t('fin.inv.number'), t('fin.inv.externalNumber'), t('fin.note.type'), t('fin.note.original'), t('fin.inv.customer'), t('fin.note.reason'), t('fin.inv.notes.date'), t('fin.inv.total'), t('common.status')]}>
       {rows.map((n) => (
         <tr key={n._id} className="hover:bg-slate-50">
           <Td className="tabular text-xs">
@@ -1356,7 +1358,7 @@ export function FinInvoicesReadyPage() {
         ) : !list.data?.items.length ? (
           <EmptyState title={t('fin.inv.readyEmpty')} />
         ) : (
-          <Table head={[t('fin.inv.readyKind'), t('fin.inv.sourceNumber'), t('fin.inv.customer'), t('fin.inv.readyDetail'), t('fin.inv.readyAmount'), t('fin.inv.readySince'), t('common.actions')]}>
+          <Table primary={[0, 1, 2, 4]} head={[t('fin.inv.readyKind'), t('fin.inv.sourceNumber'), t('fin.inv.customer'), t('fin.inv.readyDetail'), t('fin.inv.readyAmount'), t('fin.inv.readySince'), t('common.actions')]}>
             {list.data.items.map((r) => (
               <tr key={r.key} className={cx('hover:bg-slate-50', r.billingRequest && 'bg-amber-50')}>
                 <Td className="text-xs">{r.kindAr}</Td>

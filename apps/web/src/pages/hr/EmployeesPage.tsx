@@ -34,10 +34,12 @@ import {
   QueryError,
   FormActions,
   DateInput,
+  activeFilterCount,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useHrLookups, type EmployeeRow } from './_data';
 import { TAP_ROW } from './_ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 
 export const statusTone: Record<EmployeeStatus, 'green' | 'blue' | 'amber' | 'red' | 'slate' | 'brand'> = {
   active: 'green',
@@ -175,7 +177,15 @@ export function EmployeesPage() {
           </Alert>
         )}
         <DrillNotice active={!!drillLabel} label={drillLabel} clearTo="/hr/employees" />
-        <div className="mb-3 grid gap-2 sm:grid-cols-3">
+        <FilterBar
+          className="mb-3 grid gap-2 sm:grid-cols-3"
+          active={activeFilterCount({ q, dept, status })}
+          onClear={() => {
+            setQ('');
+            setDept('');
+            setStatus('');
+          }}
+        >
           <Input placeholder={t('hr.searchHint')} value={q} onChange={(e) => setQ(e.target.value)} />
           <Select value={dept} onChange={(e) => setDept(e.target.value)}>
             <option value="">
@@ -197,7 +207,7 @@ export function EmployeesPage() {
               </option>
             ))}
           </Select>
-        </div>
+        </FilterBar>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />
         ) : list.isLoading ? (

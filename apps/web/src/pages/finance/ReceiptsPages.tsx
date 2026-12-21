@@ -8,10 +8,11 @@ import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
 import { openSignedUrl } from '@/lib/download';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, FormActions, DateInput, cx } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, FormActions, DateInput, cx, activeFilterCount } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { finError, qs, sar } from './_data';
 import { Money, MoneyInput, ReasonDialog, Row, TAP } from './_ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 
 /**
  * «سندات القبض»، «كشف حساب عميل»، «أعمار الذمم» [FIN §7 أ, §13; DECISIONS §30 Q5, Q6, Q12, Q13, Q18 — F6]. One receipt
@@ -116,7 +117,7 @@ function useSearch() {
     else next.set(k, v);
     setSp(next, { replace: true });
   };
-  return { val, set };
+  return { val, set, sp, setSp };
 }
 
 /** A customer picker over the customers that have issued invoices in the caller's reach. */
@@ -147,7 +148,7 @@ function CustomerPicker({ value, onChange }: { value: string; onChange: (id: str
 export function FinReceiptsPage() {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
-  const { val, set } = useSearch();
+  const { val, set, sp, setSp } = useSearch();
   const params = { q: val('q') || undefined, from: val('from') || undefined, to: val('to') || undefined, customerId: val('customerId') || undefined, invoiceId: val('invoiceId') || undefined, limit: 200 };
   const list = useQuery({ queryKey: ['finance', 'receipts', params], queryFn: () => get<Paged<ReceiptRow> & { totals: { receivedHalalas: number; reversedHalalas: number; netHalalas: number } }>(`/finance/receipts${qs(params)}`) });
   const finance = list.data !== undefined;
@@ -176,7 +177,7 @@ export function FinReceiptsPage() {
           </div>
         }
       />
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <FilterBar className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4" active={activeFilterCount(sp)} onClear={() => setSp({}, { replace: true })}>
         <Input value={val('q')} onChange={(e) => set('q', e.target.value)} placeholder={t('fin.rct.searchPlaceholder')} aria-label={t('actions.search')} />
         <Field label={t('fin.rct.from')}>
           <DateInput value={val('from')} onChange={(e) => set('from', e.target.value)} />
@@ -184,7 +185,7 @@ export function FinReceiptsPage() {
         <Field label={t('fin.rct.to')}>
           <DateInput value={val('to')} onChange={(e) => set('to', e.target.value)} />
         </Field>
-      </div>
+      </FilterBar>
       {finance && list.data && (
         <div className="mb-3 grid grid-cols-3 gap-2 text-sm">
           <Card>
@@ -212,7 +213,7 @@ export function FinReceiptsPage() {
         ) : !list.data?.items.length ? (
           <EmptyState title={t('fin.rct.empty')} />
         ) : (
-          <Table head={[t('fin.rct.number'), t('fin.rct.receivedAt'), t('fin.rct.customer'), t('fin.rct.amount'), t('fin.rct.method'), t('fin.rct.invoices'), t('common.status')]}>
+          <Table primary={[0, 1, 2, 3, 6]} head={[t('fin.rct.number'), t('fin.rct.receivedAt'), t('fin.rct.customer'), t('fin.rct.amount'), t('fin.rct.method'), t('fin.rct.invoices'), t('common.status')]}>
             {list.data.items.map((r) => (
               <tr key={r._id} className="hover:bg-slate-50">
                 <Td className="tabular text-xs">
@@ -313,7 +314,7 @@ export function FinReceiptNewPage() {
             ) : !open.data?.items.length ? (
               <EmptyState title={t('fin.rct.noOpenInvoices')} />
             ) : (
-              <Table head={[t('fin.inv.externalNumber'), t('fin.inv.number'), t('fin.inv.dueDate'), t('fin.inv.total'), t('fin.inv.remaining'), t('common.status'), t('fin.rct.allocated')]}>
+              <Table primary={[0, 1, 4, 5, 6]} head={[t('fin.inv.externalNumber'), t('fin.inv.number'), t('fin.inv.dueDate'), t('fin.inv.total'), t('fin.inv.remaining'), t('common.status'), t('fin.rct.allocated')]}>
                 {open.data.items.map((i) => (
                   <tr key={i._id}>
                     <Td className="tabular">{i.externalNumber}</Td>
@@ -753,7 +754,7 @@ export function FinCustomerStatementPage() {
             <Row label={t('fin.rct.statement.opening')}>
               <Money halalas={st.data.openingHalalas} />
             </Row>
-            <Table head={[t('fin.rct.statement.date'), t('fin.rct.statement.type'), t('fin.rct.number'), t('fin.rct.statement.reference'), t('fin.rct.statement.debit'), t('fin.rct.statement.credit'), t('fin.rct.statement.balance')]}>
+            <Table primary={[0, 1, 4, 5, 6]} head={[t('fin.rct.statement.date'), t('fin.rct.statement.type'), t('fin.rct.number'), t('fin.rct.statement.reference'), t('fin.rct.statement.debit'), t('fin.rct.statement.credit'), t('fin.rct.statement.balance')]}>
               {st.data.rows.map((r) => (
                 <tr key={`${r.type}-${r.id}`}>
                   <Td className="tabular">{formatDate(r.date)}</Td>
@@ -889,7 +890,7 @@ export function FinAgeingPage() {
         ) : !q.data.rows.length ? (
           <EmptyState title={t('fin.rct.ageing.empty')} />
         ) : (
-          <Table head={[t(`fin.rct.ageing.groups.${params.groupBy}`), t('fin.rct.ageing.notDue'), ...q.data.bucketsAr, t('fin.rct.ageing.total'), t('fin.rct.ageing.count')]}>
+          <Table cards={false} head={[t(`fin.rct.ageing.groups.${params.groupBy}`), t('fin.rct.ageing.notDue'), ...q.data.bucketsAr, t('fin.rct.ageing.total'), t('fin.rct.ageing.count')]}>
             {q.data.rows.map((r) => (
               <tr key={r.key}>
                 <Td className="font-medium">

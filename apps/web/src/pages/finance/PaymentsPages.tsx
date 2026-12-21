@@ -6,15 +6,20 @@ import { FIN_CUSTODY_STATES, FIN_PAYMENT_METHODS, FIN_PAYMENT_STATES } from '@ea
 import { get, post } from '@/lib/api';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx, FormActions } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx, FormActions, activeFilterCount } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { PAYMENT_TONE, STATE_TONE, finError, qs, type FinCaseFile, type FinCustodyFull, type FinCustodyRow, type FinMoneyList, type FinMoneyRow, type FinPaymentRow } from './_data';
 import { Money, MoneyInput, ReasonDialog, Row, TAP } from './_ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 
 const LIMIT = 20;
 const today = () => riyadhToday();
 
+/** Every filter of a list's address set empty, for «مسح التصفية» on a phone; the tile picked above the list stays. */
+function clearFilters(sp: URLSearchParams): Record<string, string> {
+  return Object.fromEntries([...sp.keys()].filter((k) => k !== 'view').map((k) => [k, '']));
+}
 function useListParams() {
   const [sp, setSp] = useSearchParams();
   const set = (changes: Record<string, string>) => {
@@ -464,7 +469,7 @@ export function FinExpensesPage() {
       <PageHeader title={t('fin.expenses.title')} subtitle={t('fin.expenses.subtitle')} />
       {q.data && <MoneyTotals data={q.data} />}
       <Card>
-        <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <FilterBar className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4" active={activeFilterCount(sp, { ignore: ['view'] })} onClear={() => set(clearFilters(sp))}>
           <SearchBox key={sp.get('q') ?? ''} value={sp.get('q') ?? ''} placeholder={t('fin.expenses.search')} onSearch={(v) => set({ q: v })} />
           <Select value={sp.get('expenseType') ?? ''} onChange={(e) => set({ expenseType: e.target.value })} aria-label={t('fin.review.expenseType')}>
             <option value="">{t('fin.expenses.allTypes')}</option>
@@ -485,7 +490,7 @@ export function FinExpensesPage() {
           <SourceDepartmentFilters data={q.data} sp={sp} set={set} />
           <Input type="date" aria-label={t('fin.expenses.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
           <Input type="date" aria-label={t('fin.expenses.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
-        </div>
+        </FilterBar>
         <MoneyItems q={q} empty={t('fin.expenses.empty')} />
         <Pager page={page} total={q.data?.total ?? 0} onPage={(p) => set({ page: String(p) })} />
       </Card>
@@ -538,10 +543,10 @@ export function FinPayablesPage() {
         </div>
       )}
       <Card>
-        <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <FilterBar className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4" active={activeFilterCount(sp, { ignore: ['view'] })} onClear={() => set(clearFilters(sp))}>
           <SearchBox key={sp.get('q') ?? ''} value={sp.get('q') ?? ''} placeholder={t('fin.expenses.search')} onSearch={(v) => set({ q: v })} />
           <SourceDepartmentFilters data={q.data} sp={sp} set={set} />
-        </div>
+        </FilterBar>
         {q.data && (
           <p className="mb-2 text-xs text-slate-500">
             {t('fin.dues.listTotals', { count: q.data.totals.count })}: <Money halalas={q.data.totals.remainingHalalas} />
@@ -578,7 +583,7 @@ export function FinPaymentsPage() {
         </div>
       )}
       <Card>
-        <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <FilterBar className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4" active={activeFilterCount(sp, { ignore: ['view'] })} onClear={() => set(clearFilters(sp))}>
           <SearchBox key={sp.get('q') ?? ''} value={sp.get('q') ?? ''} placeholder={t('fin.payments.search')} onSearch={(v) => set({ q: v })} />
           <SourceDepartmentFilters data={q.data as unknown as FinMoneyList | undefined} sp={sp} set={set} />
           <Select value={sp.get('method') ?? ''} onChange={(e) => set({ method: e.target.value })} aria-label={t('fin.pay.method')}>
@@ -591,7 +596,7 @@ export function FinPaymentsPage() {
           </Select>
           <Input type="date" aria-label={t('fin.expenses.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
           <Input type="date" aria-label={t('fin.expenses.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
-        </div>
+        </FilterBar>
         {q.isError ? (
           <QueryError error={q.error} onRetry={() => q.refetch()} />
         ) : q.isLoading || !q.data ? (
@@ -646,7 +651,7 @@ export function FinCustodiesPage() {
         </>
       )}
       <Card>
-        <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <FilterBar className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4" active={activeFilterCount(sp, { ignore: ['view'] })} onClear={() => set(clearFilters(sp))}>
           <SearchBox key={sp.get('q') ?? ''} value={sp.get('q') ?? ''} placeholder={t('fin.custody.search')} onSearch={(v) => set({ q: v })} />
           <Select value={sp.get('state') ?? ''} onChange={(e) => set({ state: e.target.value })} aria-label={t('common.status')}>
             <option value="">{t('fin.custody.allStates')}</option>
@@ -656,7 +661,7 @@ export function FinCustodiesPage() {
               </option>
             ))}
           </Select>
-        </div>
+        </FilterBar>
         {q.isError ? (
           <QueryError error={q.error} onRetry={() => q.refetch()} />
         ) : q.isLoading || !q.data ? (

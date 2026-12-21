@@ -139,7 +139,7 @@ export function PayrollRunPage({ finance = false }: { finance?: boolean }) {
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <Card title={t('payroll.payslips')}>
-          <Table head={[t('hr.employee'), t('hr.department'), t('payroll.gross'), t('payroll.deductions'), t('payroll.net'), t('payroll.attendanceShort'), '']}>
+          <Table primary={[0, 1, 4]} head={[t('hr.employee'), t('hr.department'), t('payroll.gross'), t('payroll.deductions'), t('payroll.net'), t('payroll.attendanceShort'), '']}>
             {r.payslips.map((p) => (
               <tr key={p._id} className={cx(p.flags.includes('no_salary') && 'bg-amber-50')}>
                 <Td>

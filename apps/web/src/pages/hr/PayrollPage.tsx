@@ -94,7 +94,7 @@ export function PayrollPage({ finance = false }: { finance?: boolean }) {
         ) : !q.data?.items.length ? (
           <EmptyState title={t('payroll.empty')} hint={finance ? t('payroll.financeEmptyHint') : undefined} />
         ) : (
-          <Table head={[t('payroll.number'), t('payroll.period'), t('common.status'), t('payroll.employees'), t('payroll.gross'), t('payroll.deductions'), t('payroll.net'), t('payroll.paidAt')]}>
+          <Table primary={[0, 1, 2, 6]} head={[t('payroll.number'), t('payroll.period'), t('common.status'), t('payroll.employees'), t('payroll.gross'), t('payroll.deductions'), t('payroll.net'), t('payroll.paidAt')]}>
             {q.data.items.map((r) => (
               <tr key={r._id}>
                 <Td className="tabular text-xs">
