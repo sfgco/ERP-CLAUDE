@@ -392,5 +392,6 @@ Settled items live in `docs/DECISIONS.md`; settled on 2026-12-13 (DECISIONS §36
 - Telephony provider (unified number, call logging — CS §6.4, §6.9); the exact spelling of the WhatsApp provider's name «وصله» (DECISIONS §36)
 - Branches and operating sites (DECISIONS §3)
 - Offline support for field staff
+- **Phone app** (DECISIONS §46 «جاهزية الـAPI», `docs/MOBILE_PLAN.md`): the sign-in route for a native app (recommended: Bearer with a rotating refresh token now, OAuth PKCE with the Microsoft sign-in later), and push notifications (the provider and which notification types are pushed). Nothing built for either
 - Policies with no numbers in the specs: discount limits (SAL §7.2), points/rewards (CS §6.2), certificate weight criterion (SUS §6.2 wording is unclear), impact factors and method (SUS §11), payroll deductions (HR §3.6). Geofence radius, lateness tolerance and overtime are decided in phase 2 as settings (DECISIONS §7)
 - Lists that differ between specs: settled — employee status, ticket states, Finance-stage state labels (DECISIONS §6, §8, §25 Q3) and organization types (the lead keeps the CS §6.8 list, the customer the SAL §4.1 list — DECISIONS §27 Q10)

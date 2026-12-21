@@ -53,7 +53,18 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     });
     return;
   }
-  const e = err as { name?: string; code?: number; keyValue?: unknown; message?: string };
+  const e = err as { name?: string; code?: number; keyValue?: unknown; message?: string; type?: string };
+  // The JSON body parser's refusals are the caller's mistake, not the server's (DECISIONS §46 «جاهزية الـAPI»).
+  if (e?.type === 'entity.parse.failed') {
+    res.status(400).json({ error: { code: 'invalid_json', message: 'صيغة بيانات الطلب غير صحيحة' } });
+    return;
+  }
+  if (e?.type === 'entity.too.large') {
+    res
+      .status(413)
+      .json({ error: { code: 'payload_too_large', message: 'حجم بيانات الطلب أكبر من المسموح' } });
+    return;
+  }
   if (e?.name === 'MongoServerError' && e.code === 11000) {
     res
       .status(409)
@@ -64,6 +75,6 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     res.status(400).json({ error: { code: 'bad_request', message: 'معرّف غير صالح' } });
     return;
   }
-  logger.error({ err, url: req.originalUrl }, 'unhandled error');
+  logger.error({ err, url: req.originalUrl, requestId: req.headers['x-request-id'] }, 'unhandled error');
   res.status(500).json({ error: { code: 'internal', message: 'حدث خطأ غير متوقع' } });
 };
