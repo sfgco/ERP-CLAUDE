@@ -67,6 +67,7 @@ export function pageMetrics(minTarget) {
       culprits.push(`${describe(el)} (${Math.round(r.width)}px)`);
       if (culprits.length >= 5) break;
     }
+    if (!culprits.length) culprits.push('نص أو عنصر غير محدد');
   }
 
   const TARGETS =
@@ -78,13 +79,23 @@ export function pageMetrics(minTarget) {
   const main = document.querySelector('main');
   for (const el of document.querySelectorAll(TARGETS)) {
     if (el.closest('[aria-hidden="true"], [inert]') || el.disabled) continue;
+    // Inside a closed <details>, only its <summary> can be touched.
+    const closed = el.closest('details:not([open])');
+    if (closed && !el.closest('summary')) continue;
     let box = el;
-    if (el.matches('input[type="checkbox"], input[type="radio"]')) box = el.closest('label') || el;
+    // A checkbox, a radio or a file input is touched through its label (`for` or wrapping).
+    if (el.matches('input[type="checkbox"], input[type="radio"], input[type="file"]'))
+      box = el.labels?.[0] || el.closest('label') || el;
     if (!visible(box)) continue;
+    const own = box.getBoundingClientRect();
+    if (box === el && own.width <= 1 && own.height <= 1) continue; // visually hidden (sr-only), not a target
     if (el.tagName === 'A' && getComputedStyle(el).display === 'inline') {
-      const block = el.parentElement;
+      // A link inside running text (WCAG 2.5.8): compared with the text of its nearest block, through inline wrappers.
+      let block = el.parentElement;
+      while (block && block !== document.body && getComputedStyle(block).display === 'inline')
+        block = block.parentElement;
       const text = (block?.textContent || '').trim().length;
-      if (text > (el.textContent || '').trim().length + 10) continue; // a link inside running text
+      if (text > (el.textContent || '').trim().length + 10) continue;
     }
     targets++;
     const r = box.getBoundingClientRect();
@@ -115,4 +126,25 @@ export function pageMetrics(minTarget) {
   }
 
   return { width: vw, overflowPx, culprits, targets, smallCount, small, shellSmall, wideTables, tables };
+}
+
+/**
+ * A page that opened but only says the reader may not use it (a module's own refusal inside the page, or a refused
+ * query): its <main> holds an alert and no form control or table, and the alert carries most of its text. Such a page
+ * is a refusal for that account, not a page to measure. Runs inside the browser.
+ */
+export function pageRefused() {
+  const main = document.querySelector('main');
+  if (!main) return false;
+  const shown = (el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const alerts = [...main.querySelectorAll('[role="alert"], [role="status"]')].filter(shown);
+  if (!alerts.length) return false;
+  if ([...main.querySelectorAll('input:not([type="hidden"]), select, textarea, table')].some(shown))
+    return false;
+  const all = (main.innerText || '').replace(/\s+/g, '').length;
+  const said = alerts.map((a) => (a.innerText || '').replace(/\s+/g, '')).join('').length;
+  return all > 0 && said / all >= 0.5;
 }

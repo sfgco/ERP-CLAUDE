@@ -87,6 +87,57 @@ describe('check:mobile — the pages from the router', () => {
   });
 });
 
+interface UtilApi {
+  assertLoopbackUrl(url: string): void;
+  assertLocalMongo(uri: string): void;
+  totp(secret: string, at?: number, digits?: number): string;
+  departmentOfArea(area: string): string | null;
+}
+
+describe('check:mobile — this machine only, and the second factor', () => {
+  it('refuses a server or a database that is not this machine', async () => {
+    const u = await load<UtilApi>('util.mjs');
+    for (const ok of ['http://localhost:5200', 'http://127.0.0.1:5220', 'http://[::1]:5200'])
+      expect(() => u.assertLoopbackUrl(ok)).not.toThrow();
+    for (const bad of [
+      'https://staging.example.com',
+      'http://localhost.evil.com',
+      'http://10.0.0.5:5200',
+      'not a url',
+    ])
+      expect(() => u.assertLoopbackUrl(bad)).toThrow();
+    for (const ok of [
+      'mongodb://127.0.0.1:27117/eayni?directConnection=true',
+      'mongodb://localhost/x',
+      'mongodb://u:p@127.0.0.1/x',
+    ])
+      expect(() => u.assertLocalMongo(ok)).not.toThrow();
+    for (const bad of [
+      'mongodb+srv://c.mongodb.net/x',
+      'mongodb://db.example.com/x',
+      'mongodb://127.0.0.1@evil.com/x',
+    ])
+      expect(() => u.assertLocalMongo(bad)).toThrow();
+  });
+
+  it('computes the RFC 6238 codes (SHA-1 test vectors)', async () => {
+    const u = await load<UtilApi>('util.mjs');
+    const key = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'; // "12345678901234567890"
+    expect(u.totp(key, 59_000, 8)).toBe('94287082');
+    expect(u.totp(key, 1_111_111_109_000, 8)).toBe('07081804');
+    expect(u.totp(key, 59_000)).toBe('287082');
+  });
+
+  it('knows which department owns an area, by its code', async () => {
+    const u = await load<UtilApi>('util.mjs');
+    expect(u.departmentOfArea('bd')).toBe('business_development');
+    expect(u.departmentOfArea('it')).toBe('it');
+    expect(u.departmentOfArea('sustainability')).toBe('sustainability');
+    expect(u.departmentOfArea('tasks')).toBeNull();
+    expect(u.departmentOfArea('')).toBeNull();
+  });
+});
+
 describe('check:mobile — the report', () => {
   const ok: Metrics = { overflowPx: 0, smallCount: 0, wideTables: 0, culprits: [], small: [], tables: [] };
   const results = [

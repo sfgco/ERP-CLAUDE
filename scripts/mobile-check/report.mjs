@@ -55,7 +55,7 @@ export function toMarkdown({ results, accounts, widths, startedAt, finishedAt, b
   const lines = [];
   lines.push(`# فحص الجوال — ${startedAt.slice(0, 10)}`, '');
   lines.push(
-    `- الخادم: \`${baseUrl}\` · العروض: ${widths.join(' و')} بكسل · الصفحات المفتوحة: ${measured.length} · ` +
+    `- الخادم: \`${baseUrl}\` · العروض: ${widths.join(' و')} بكسل · الصفحات المقاسة: ${measured.length} (${new Set(measured.map((r) => r.pattern)).size} صفحة مختلفة، والرئيسية مرة لكل حساب) · ` +
       `الحسابات: ${accounts.filter((a) => a.signedIn).length} من ${accounts.length} · المدة: ${Math.round((Date.parse(finishedAt) - Date.parse(startedAt)) / 60000)} دقيقة`,
     `- الصفحة «تمدد أفقي» تتمرر الشاشة فيها جانبياً؛ «أهداف صغيرة» زر أو رابط أو حقل في محتوى الصفحة أصغر من 44 بكسل عرضاً أو ارتفاعاً (عناصر الإطار المشترك في قسم خاص)؛ «جداول عريضة» جدول أعرض من الشاشة (داخل صندوق يتمرر أو يمدد الصفحة).`,
     '',

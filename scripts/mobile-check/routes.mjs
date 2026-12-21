@@ -6,6 +6,8 @@
 
 /** Pages outside the signed-in shell, or answered by the server: audited once without an account, or never. */
 export const GUEST_PATHS = ['/login', '/forgot-password'];
+// The second factor, the forced password change and the reset link are reached in a state, not by a link: the audit
+// opens them apart (scripts/check-mobile.mjs, STATE_PATHS).
 const NEVER = new Set(['*', '/api/*', '/reset-password', '/mfa', '/change-password']);
 
 /**
@@ -60,7 +62,7 @@ export function matchRoute(href, patterns) {
 
 /** Arabic names of the app's areas, by the first segment of the address (the report groups pages by them). */
 const AREAS = {
-  '': 'الرئيسية',
+  '': 'الرئيسية (لكل حساب)',
   me: 'الملف الشخصي',
   manager: 'لوحة الفريق',
   tasks: 'مهامي',
@@ -89,6 +91,9 @@ const AREAS = {
   governance: 'الحوكمة والرقابة',
   bd: 'تطوير الأعمال',
   login: 'الدخول',
+  mfa: 'المصادق',
+  'change-password': 'تغيير كلمة المرور',
+  'reset-password': 'إعادة تعيين كلمة المرور',
   'forgot-password': 'استعادة كلمة المرور',
 };
 

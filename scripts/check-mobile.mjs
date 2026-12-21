@@ -1,21 +1,25 @@
 #!/usr/bin/env node
 /**
  * `pnpm check:mobile` — the phone audit of the staff web app (docs/MOBILE_PLAN.md; DECISIONS §46; CLAUDE.md golden
- * rule 9). Opens every page at 375 and 390 pixels wide, signed in with one sample account of every role, and lists the
- * pages that scroll sideways, the touch targets under 44 pixels and the tables wider than the screen.
+ * rule 9). Opens every page at 375 and 390 pixels wide, signed in with one sample account of every set of roles, and
+ * lists the pages that scroll sideways, the touch targets under 44 pixels and the tables wider than the screen.
  *
- * Local tool, not part of the required CI check. It needs this worktree's dev server and its seeded database:
+ * Local tool, not part of the required CI check. It needs this worktree's dev server and its seeded database, and runs
+ * against this machine only (the server and the database must be loopback addresses — the seed's own rule):
  *
  *   pnpm seed && pnpm dev          # in another terminal
  *   pnpm check:mobile              # report in .data/mobile-check/ (gitignored)
  *
- * The accounts are read from the local database (loopback only — the same rule as the seed): one active account per
- * distinct set of roles and department, signed in with the seed's sample password (`SEED_SAMPLE_PASSWORD`, default
- * the seed's). An account that must enrol a second factor is skipped unless `--enroll-mfa` is given: the audit then
- * enrols it on the local database and keeps the key in .data/mobile-check/ for the next run.
+ * The accounts are read from the local database: one active account per distinct set of roles and department, signed
+ * in with the seed's sample password (`SEED_SAMPLE_PASSWORD`, default the seed's). An account that must enrol a second
+ * factor is skipped unless `--enroll-mfa` is given: the audit then enrols it on the local database (after checking the
+ * server signed in the same user the database holds) and keeps the key in .data/mobile-check/ for the next run.
+ *
+ * Who measures a page: first an account of the department that owns it (staff before managers, so the field staff's
+ * pages are measured as the field staff sees them), then any account for what is left; the home page once per account.
  *
  * Options:
- *   --base-url <url>      the web server (default http://localhost:<WEB_PORT of .env, else 5200>)
+ *   --base-url <url>      the web server (default http://localhost:<WEB_PORT of .env, else 5200>; loopback only)
  *   --widths 375,390      the widths to measure
  *   --only <prefix>       only addresses starting with this prefix (e.g. /ops)
  *   --accounts a,b        only these e-mails
@@ -25,14 +29,14 @@
  *   --enroll-mfa          enrol the second factor where the account requires it (local database only)
  *   --out <dir>           where the report goes (default .data/mobile-check)
  */
-import { createHmac } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pageMetrics } from './mobile-check/measure.mjs';
+import { pageMetrics, pageRefused } from './mobile-check/measure.mjs';
 import { GUEST_PATHS, areaOf, compilePatterns, matchRoute, parseRoutes } from './mobile-check/routes.mjs';
 import { summarize, toMarkdown } from './mobile-check/report.mjs';
+import { assertLocalMongo, assertLoopbackUrl, departmentOfArea, totp } from './mobile-check/util.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -58,6 +62,7 @@ function dotEnv() {
 }
 const env = { ...process.env, ...dotEnv() };
 const BASE = (option('base-url') ?? `http://localhost:${env.WEB_PORT || 5200}`).replace(/\/$/, '');
+assertLoopbackUrl(BASE);
 const WIDTHS = option('widths', '375,390')
   .split(',')
   .map(Number)
@@ -71,11 +76,16 @@ const MAX_PAGES = Number(option('max-pages', '0')) || Infinity;
 const ALL_ROLES = flag('all-roles');
 const ENROLL_MFA = flag('enroll-mfa');
 const OUT = resolve(root, option('out', '.data/mobile-check'));
+// The keys of second factors the audit enrolled always stay in the gitignored .data/, whatever --out says.
+const KEYS_DIR = join(root, '.data/mobile-check');
 const PASSWORD = env.SEED_SAMPLE_PASSWORD || 'Sample12345!'; // the seed's local sample password (apps/api/src/seed.ts)
+const ADMIN_EMAIL = (env.SEED_ADMIN_EMAIL || 'admin@eayni.local').toLowerCase(); // the seed's local admin (config.ts)
+const ADMIN_PASSWORD = env.SEED_ADMIN_PASSWORD || 'Admin12345!';
 const MIN_TARGET = 44;
 const PHONE_HEIGHT = 812;
 const DB_NAME = env.DEV_DB_NAME || 'eayni';
 mkdirSync(OUT, { recursive: true });
+mkdirSync(KEYS_DIR, { recursive: true });
 
 const ar = JSON.parse(readFileSync(join(root, 'apps/web/src/locales/ar/common.json'), 'utf8'));
 const FORBIDDEN = ar.statusPage?.forbiddenTitle;
@@ -85,16 +95,13 @@ const NOT_FOUND = ar.statusPage?.notFoundTitle;
 const routes = parseRoutes(readFileSync(join(root, 'apps/web/src/router.tsx'), 'utf8'));
 const patterns = compilePatterns(routes);
 const wanted = (path) => !ONLY || path.startsWith(ONLY);
+/** Pages reached in a state, not by a link: the second factor, the forced password change, the reset link. */
+const STATE_PATHS = ['/mfa', '/change-password', '/reset-password'];
 
-// ---------- the accounts (local database only) ----------
-function assertLocal(uri) {
-  const host = new URL(uri.replace(/^mongodb(\+srv)?:\/\//, 'http://')).hostname;
-  if (uri.startsWith('mongodb+srv://') || !['127.0.0.1', 'localhost', '::1', '[::1]'].includes(host))
-    throw new Error(`check:mobile reads accounts from the local database only — ${host} is not local`);
-}
-async function loadAccounts() {
+// ---------- the accounts and record addresses (local database only) ----------
+async function readDatabase() {
   const uri = env.MONGODB_URI || `mongodb://127.0.0.1:27117/${DB_NAME}?directConnection=true`;
-  assertLocal(uri);
+  assertLocalMongo(uri);
   const { MongoClient } = requireApi('mongodb');
   const client = new MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
   await client.connect();
@@ -119,69 +126,76 @@ async function loadAccounts() {
     const seen = new Map();
     for (const u of users) {
       if (ONLY_ACCOUNTS && !ONLY_ACCOUNTS.includes(u.email)) continue;
+      const roleNames = (u.roles ?? []).map((r) => r.role);
       const roles = (u.roles ?? [])
         .map((r) => r.role + (r.departmentId ? `(${depts.get(String(r.departmentId)) ?? '?'})` : ''))
         .sort()
         .join(' + ');
-      const signature = `${roles} · ${depts.get(String(u.departmentId)) ?? '—'}`;
+      const dept = depts.get(String(u.departmentId)) ?? null;
+      const signature = `${roles} · ${dept ?? '—'}`;
       if (!seen.has(signature))
-        seen.set(signature, { email: u.email, signature, dept: depts.get(String(u.departmentId)) });
+        seen.set(signature, {
+          id: String(u._id),
+          email: u.email,
+          signature,
+          dept,
+          manager: roleNames.some(
+            (r) => r === 'department_manager' || r.endsWith('_manager') || r === 'executive',
+          ),
+        });
     }
-    // Broad roles first, so the shared pages are measured with the account that sees the most of them.
-    return [...seen.values()].sort(
-      (a, b) =>
-        b.signature.split('+').length - a.signature.split('+').length || a.email.localeCompare(b.email),
+    // Staff before managers (the phone's main users measure their pages first), then by e-mail.
+    const accounts = [...seen.values()].sort(
+      (a, b) => Number(a.manager) - Number(b.manager) || a.email.localeCompare(b.email),
     );
+    // Record addresses no page links to with <a>: a container's QR page.
+    const container = await db.collection('opscontainers').findOne({}, { projection: { qrToken: 1 } });
+    const extra = container?.qrToken ? [`/ops/c/${container.qrToken}`] : [];
+    return { accounts, extra };
   } finally {
     await client.close();
   }
 }
 
-// ---------- second factor (RFC 6238, as otplib's authenticator: SHA-1, 6 digits, 30 s) ----------
-const TOTP_FILE = join(OUT, `totp-${DB_NAME}.json`);
-const totpKeys = existsSync(TOTP_FILE) ? JSON.parse(readFileSync(TOTP_FILE, 'utf8')) : {};
-function base32(s) {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  let bits = '';
-  for (const c of s.replace(/=+$/, '').toUpperCase())
-    bits += alphabet.indexOf(c).toString(2).padStart(5, '0');
-  return Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
-}
-function totp(secret, at = Date.now()) {
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(at / 30000)));
-  const h = createHmac('sha1', base32(secret)).update(counter).digest();
-  const o = h[h.length - 1] & 0xf;
-  return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0');
-}
+// ---------- signing in ----------
+const KEYS_FILE = join(KEYS_DIR, `totp-${DB_NAME}.json`);
+const totpKeys = existsSync(KEYS_FILE) ? JSON.parse(readFileSync(KEYS_FILE, 'utf8')) : {};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const nextStep = () => sleep(30000 - (Date.now() % 30000) + 500);
+const post = (ctx, path, data) =>
+  ctx.request.post(`${BASE}/api/v1${path}`, { data, failOnStatusCode: false });
 
-async function signIn(ctx, account) {
-  const post = (path, data) => ctx.request.post(`${BASE}/api/v1${path}`, { data, failOnStatusCode: false });
-  const res = await post('/auth/login', { email: account.email, password: PASSWORD });
+/** Signs the context in; returns null, or why it could not. With `stopAtMfa` it returns once a second factor is asked. */
+async function signIn(ctx, account, { password = PASSWORD, stopAtMfa = false } = {}) {
+  const res = await post(ctx, '/auth/login', { email: account.email, password });
   if (!res.ok()) return `الدخول رُفض (${res.status()})`;
-  const { mfa } = await res.json();
+  const { mfa, user } = await res.json();
+  if (account.id && user?.id !== account.id) return 'الخادم ليس على قاعدة البيانات المحلية نفسها';
+  if (mfa === 'none') return null;
+  if (stopAtMfa) return `mfa:${mfa}`;
   if (mfa === 'enroll_required') {
     if (!ENROLL_MFA) return 'يحتاج تسجيل المصادق (--enroll-mfa)';
-    const start = await post('/auth/mfa/enroll/start');
+    const start = await post(ctx, '/auth/mfa/enroll/start');
     if (!start.ok()) return `تعذر بدء المصادق (${start.status()})`;
     const { manualKey } = await start.json();
-    const confirm = await post('/auth/mfa/enroll/confirm', { code: totp(manualKey) });
+    const confirm = await post(ctx, '/auth/mfa/enroll/confirm', { code: totp(manualKey) });
     if (!confirm.ok()) return `تعذر تفعيل المصادق (${confirm.status()})`;
     totpKeys[account.email] = manualKey;
-    writeFileSync(TOTP_FILE, JSON.stringify(totpKeys, null, 2));
-  } else if (mfa === 'required') {
-    const key = totpKeys[account.email];
-    if (!key) return 'المصادق مسجّل يدوياً (المفتاح غير محفوظ)';
-    let ok = (await post('/auth/mfa/verify', { code: totp(key) })).ok();
-    if (!ok) {
-      await nextStep(); // the same code is never accepted twice
-      ok = (await post('/auth/mfa/verify', { code: totp(key) })).ok();
-    }
-    if (!ok) return 'رُفض رمز المصادق';
+    writeFileSync(KEYS_FILE, JSON.stringify(totpKeys, null, 2));
+    return null;
   }
-  return null;
+  const key = totpKeys[account.email];
+  if (!key) return 'المصادق مسجّل يدوياً (المفتاح غير محفوظ)';
+  for (let i = 0; i < 2; i++) {
+    const r = await post(ctx, '/auth/mfa/verify', { code: totp(key) });
+    if (r.ok()) return null;
+    if (r.status() === 429) return 'رمز المصادق: محاولات كثيرة (429)';
+    await nextStep(); // the same code is never accepted twice
+  }
+  return 'رُفض رمز المصادق';
+}
+async function signOut(ctx) {
+  await post(ctx, '/auth/logout').catch(() => {});
 }
 
 // ---------- one page ----------
@@ -210,6 +224,7 @@ async function open(page, href) {
   if (status?.trim() === FORBIDDEN) return { kind: 'forbidden' };
   if (status?.trim() === NOT_FOUND) return { kind: 'not-found' };
   if (final !== asked) return { kind: 'redirect', to: final };
+  if (await page.evaluate(pageRefused)) return { kind: 'refused' };
   return { kind: 'ok' };
 }
 async function measure(page) {
@@ -232,6 +247,7 @@ async function linksOf(page) {
 const results = new Map(); // key → result
 const reserved = new Set();
 const attempts = new Map(); // pattern → [{ account, kind, to }]
+const measuredPatterns = new Set();
 let measuredCount = 0;
 const keyOf = (pattern, account) =>
   ALL_ROLES || pattern === '/' ? `${pattern} @ ${account.email}` : pattern;
@@ -239,25 +255,37 @@ const note = (pattern, account, outcome) => {
   if (!attempts.has(pattern)) attempts.set(pattern, []);
   attempts.get(pattern).push({ account: account.email, ...outcome });
 };
+const triedBy = (pattern, account) => attempts.get(pattern)?.some((a) => a.account === account.email);
+/** A page an account owns in the first pass: its own department's pages and the shared areas (portal, home…). */
+const ownPage = (account, pattern) => {
+  const dept = departmentOfArea(areaOf(pattern));
+  return dept === null || dept === account.dept;
+};
+const recordMeasured = (key, result) => {
+  measuredCount++;
+  measuredPatterns.add(result.pattern);
+  results.set(key, result);
+};
 
-async function visit(page, account, href, onLinks) {
+/** Opens one address; 'busy' when another account is measuring the same page right now. */
+async function visit(account, href, onLinks) {
   const route = matchRoute(href, patterns);
-  if (!route || !wanted(href)) return;
+  if (!route || !wanted(href)) return 'skip';
   const key = keyOf(route.pattern, account);
-  if (results.has(key) || reserved.has(key) || measuredCount >= MAX_PAGES) return;
-  if (attempts.get(route.pattern)?.some((a) => a.account === account.email)) return;
+  if (results.has(key) || measuredCount >= MAX_PAGES || triedBy(route.pattern, account)) return 'skip';
+  if (reserved.has(key)) return 'busy';
   reserved.add(key);
+  const page = account.page;
   try {
     await page.setViewportSize({ width: WIDTHS[0], height: PHONE_HEIGHT });
     const outcome = await open(page, href);
     if (outcome.kind !== 'ok') {
       note(route.pattern, account, outcome);
-      return;
+      return 'done';
     }
     const widths = await measure(page);
-    measuredCount++;
     account.measured = (account.measured ?? 0) + 1;
-    results.set(key, {
+    recordMeasured(key, {
       status: 'measured',
       path: href,
       pattern: route.pattern,
@@ -273,61 +301,82 @@ async function visit(page, account, href, onLinks) {
   } finally {
     reserved.delete(key);
   }
+  return 'done';
 }
 
-async function auditAccount(browser, device, account) {
-  const ctx = await browser.newContext({ ...device, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
-  try {
-    const failed = await signIn(ctx, account);
-    if (failed) {
-      account.note = failed;
-      return;
+/** Crawls from the account's menu and links; `allow` decides which pages it measures in this pass. */
+async function crawl(account, allow) {
+  const queue = [...account.links];
+  const queued = new Set(queue);
+  const push = (links) => {
+    for (const l of links) {
+      if (!account.links.includes(l)) account.links.push(l);
+      if (queued.has(l)) continue;
+      queued.add(l);
+      queue.push(l);
     }
-    account.signedIn = true;
-    const page = await ctx.newPage();
-    // The menu: opened wide with every department group expanded, so every link the role has is on the page.
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await open(page, '/');
-    for (const b of await page.$$('aside button[aria-expanded="false"]')) await b.click().catch(() => {});
-    const queue = ['/', ...(await linksOf(page))];
-    const queued = new Set(queue);
-    const push = (links) => {
-      for (const l of links) {
-        if (queued.has(l)) continue;
-        queued.add(l);
-        queue.push(l);
+  };
+  const retries = new Map();
+  while (queue.length && measuredCount < MAX_PAGES) {
+    const href = queue.shift();
+    const route = matchRoute(href, patterns);
+    if (!route || !allow(route.pattern)) continue;
+    if ((await visit(account, href, push)) === 'busy') {
+      // Another account holds it: try again later (it may be refused there and be this account's to measure).
+      const n = (retries.get(href) ?? 0) + 1;
+      retries.set(href, n);
+      if (n <= 5) {
+        queue.push(href);
+        if (queue.length === 1) await sleep(1000);
       }
-    };
-    while (queue.length && measuredCount < MAX_PAGES) await visit(page, account, queue.shift(), push);
-  } finally {
-    await ctx.close();
+    }
   }
 }
 
+async function startAccount(browser, device, account) {
+  account.ctx = await browser.newContext({ ...device, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
+  const failed = await signIn(account.ctx, account);
+  if (failed) {
+    account.note = failed;
+    await account.ctx.close();
+    account.ctx = null;
+    return;
+  }
+  account.signedIn = true;
+  account.page = await account.ctx.newPage();
+  // The menu: opened wide with every department group expanded, so every link the role has is on the page.
+  await account.page.setViewportSize({ width: 1280, height: 900 });
+  await open(account.page, '/');
+  for (const b of await account.page.$$('aside button[aria-expanded="false"]'))
+    await b.click().catch(() => {});
+  account.links = ['/', ...(await linksOf(account.page))];
+}
+
+async function pool(items, fn) {
+  const left = [...items];
+  await Promise.all(
+    Array.from({ length: Math.min(CONCURRENCY, left.length) }, async () => {
+      for (let a = left.shift(); a; a = left.shift()) await fn(a);
+    }),
+  );
+}
+
 /** Addresses no menu or page linked to: tried with the accounts of their department first, then the others. */
-async function auditUnlinked(browser, device, accounts) {
-  const left = routes.static.filter(
-    (p) => wanted(p) && !results.has(p) && !attempts.get(p)?.some((a) => a.kind === 'redirect'),
+async function auditUnlinked(accounts, extra) {
+  const left = [...routes.static, ...extra].filter(
+    (p) => wanted(p) && !measuredPatterns.has(matchRoute(p, patterns)?.pattern ?? p),
   );
   for (const path of left) {
     if (measuredCount >= MAX_PAGES) break;
-    const area = areaOf(path);
-    const tried = new Set((attempts.get(path) ?? []).map((a) => a.account));
+    const pattern = matchRoute(path, patterns)?.pattern ?? path;
+    const dept = departmentOfArea(areaOf(pattern));
     const order = accounts
-      .filter((a) => a.signedIn && !tried.has(a.email))
-      .sort((a, b) => Number(!a.signature.includes(area)) - Number(!b.signature.includes(area)))
+      .filter((a) => a.signedIn && !triedBy(pattern, a))
+      .sort((a, b) => Number(a.dept !== dept) - Number(b.dept !== dept))
       .slice(0, 6);
     for (const account of order) {
-      const ctx = await browser.newContext({ ...device, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
-      try {
-        if (await signIn(ctx, account)) continue;
-        const page = await ctx.newPage();
-        await visit(page, account, path);
-      } finally {
-        await ctx.close();
-      }
-      if (results.has(keyOf(path, account))) break;
-      if (attempts.get(path)?.some((a) => a.kind === 'redirect')) break;
+      await visit(account, path);
+      if (measuredPatterns.has(pattern)) break;
     }
   }
 }
@@ -336,23 +385,57 @@ async function auditGuest(browser, device) {
   const ctx = await browser.newContext({ ...device, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
   try {
     const page = await ctx.newPage();
-    for (const path of GUEST_PATHS.filter(wanted)) {
+    for (const path of [...GUEST_PATHS, '/reset-password'].filter(wanted)) {
       await page.setViewportSize({ width: WIDTHS[0], height: PHONE_HEIGHT });
       await page.goto(BASE + path, { waitUntil: 'domcontentloaded' });
       await settle(page);
-      results.set(path, {
-        status: 'measured',
-        path,
-        pattern: path,
-        area: areaOf(path),
-        account: '(بدون دخول)',
-        signature: '',
-        widths: await measure(page),
-      });
-      measuredCount++;
+      recordMeasured(path, stateResult(path, '(بدون دخول)', await measure(page)));
     }
   } finally {
     await ctx.close();
+  }
+}
+const stateResult = (path, account, widths) => ({
+  status: 'measured',
+  path,
+  pattern: path,
+  area: areaOf(path),
+  account,
+  signature: '',
+  widths,
+});
+
+/** The second factor's page (an account that has one, before it is given) and the forced password change (the admin). */
+async function auditStatePages(browser, device, accounts) {
+  // Only an account whose key the audit holds: opening /mfa for an account still to enrol would start an enrolment.
+  const mfaAccount = accounts.find((a) => a.signedIn && totpKeys[a.email]);
+  const tries = [
+    { path: '/mfa', account: mfaAccount, password: PASSWORD },
+    { path: '/change-password', account: { email: ADMIN_EMAIL }, password: ADMIN_PASSWORD },
+  ];
+  for (const { path, account, password } of tries) {
+    if (!account || !wanted(path)) continue;
+    const ctx = await browser.newContext({ ...device, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
+    try {
+      const why = await signIn(ctx, { email: account.email }, { password, stopAtMfa: true });
+      if (why && !why.startsWith('mfa:')) {
+        note(path, account, { kind: 'error', message: why });
+        continue;
+      }
+      const page = await ctx.newPage();
+      await page.setViewportSize({ width: WIDTHS[0], height: PHONE_HEIGHT });
+      await page.goto(BASE + path, { waitUntil: 'domcontentloaded' });
+      await settle(page);
+      const at = new URL(page.url()).pathname;
+      if (at !== path) {
+        note(path, account, { kind: 'redirect', to: at });
+        continue;
+      }
+      recordMeasured(path, stateResult(path, account.email, await measure(page)));
+    } finally {
+      await signOut(ctx);
+      await ctx.close();
+    }
   }
 }
 
@@ -365,7 +448,7 @@ async function main() {
     );
     process.exit(1);
   }
-  const accounts = await loadAccounts();
+  const { accounts, extra } = await readDatabase();
   if (!accounts.length) {
     console.error('check:mobile: no active account in the local database — run pnpm seed first.');
     process.exit(1);
@@ -383,32 +466,47 @@ async function main() {
   };
   try {
     await auditGuest(browser, device);
-    const pool = [...accounts];
-    await Promise.all(
-      Array.from({ length: Math.min(CONCURRENCY, pool.length) }, async () => {
-        for (let a = pool.shift(); a; a = pool.shift()) await auditAccount(browser, device, a);
-      }),
+    // Pass 1: each account measures its own department's pages and the shared areas.
+    await pool(accounts, async (a) => {
+      await startAccount(browser, device, a);
+      if (a.signedIn) await crawl(a, (p) => ownPage(a, p));
+    });
+    // Pass 2: whatever is left, by any account that reaches it.
+    await pool(
+      accounts.filter((a) => a.signedIn),
+      (a) => crawl(a, () => true),
     );
-    await auditUnlinked(browser, device, accounts);
+    await auditUnlinked(accounts, extra);
+    await auditStatePages(browser, device, accounts);
   } finally {
+    for (const a of accounts)
+      if (a.ctx) {
+        await signOut(a.ctx);
+        await a.ctx.close();
+      }
     await browser.close();
+  }
+  for (const a of accounts) {
+    delete a.ctx;
+    delete a.page;
+    delete a.links;
   }
 
   // Pages nobody could measure: why.
   const all = [...results.values()];
-  const measuredPatterns = new Set(all.map((r) => r.pattern));
-  for (const p of [...routes.static, ...routes.params].filter(wanted)) {
+  for (const p of [...routes.static, ...routes.params, ...STATE_PATHS].filter(wanted)) {
     if (measuredPatterns.has(p)) continue;
     const tries = attempts.get(p) ?? [];
     const redirect = tries.find((t) => t.kind === 'redirect');
+    const refused = tries.filter((t) => ['forbidden', 'refused', 'not-found'].includes(t.kind));
     const error = tries.find((t) => t.kind === 'error');
-    const status = redirect ? 'redirect' : error ? 'error' : tries.length ? 'forbidden' : 'not-reached';
-    const reason = redirect
-      ? `تحويل إلى ${redirect.to}`
-      : error
-        ? `خطأ: ${error.message}`
-        : tries.length
-          ? `لا صلاحية لأي حساب جُرّب (${tries.length})`
+    const status = refused.length ? 'forbidden' : redirect ? 'redirect' : error ? 'error' : 'not-reached';
+    const reason = refused.length
+      ? `لا صلاحية لأي حساب جُرّب (${refused.length})${redirect ? `؛ وتحويل إلى ${redirect.to}` : ''}`
+      : redirect
+        ? `تحويل إلى ${redirect.to}`
+        : error
+          ? `خطأ: ${error.message}`
           : p.includes(':')
             ? 'ما فيه رابط لسجل من بيانات العينة'
             : 'ما جُرّبت';
