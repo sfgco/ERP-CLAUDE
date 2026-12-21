@@ -44,3 +44,206 @@ button {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---- Phones: the shared components (CLAUDE.md golden rule 9; DECISIONS §46 M1) ---------------------------------
+   One breakpoint: below Tailwind's `md` (48rem = 768px) is a phone; from it up nothing here applies and every page
+   looks as it did. These rules are outside any layer on purpose: they must win over the classes a page puts on its
+   cells and rows (widths, paddings, alignments), which are layered utilities. Screens only: print keeps the tables. */
+
+/* The cell that holds a row's «عرض التفاصيل» exists only on a phone: hidden, it takes no column of the table. */
+.ui-td-toggle {
+  display: none;
+}
+
+@media screen and (width < 48rem) {
+  /* The shared Table: each row a card. The first titled column heads it; the others carry their heading above the
+     value (data-label, set by Td); detail columns wait for «عرض التفاصيل» (data-expanded on the row). */
+  .ui-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .ui-table > thead {
+    display: none;
+  }
+  .ui-table > tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .ui-table > tbody > tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.5rem 0.75rem;
+    border: 1px solid var(--color-slate-200);
+    border-radius: 0.75rem;
+    padding: 0.75rem 1rem;
+  }
+  .ui-table > tbody > tr > td {
+    display: block;
+    flex: 1 0 100%;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  /* A left-to-right cell (a date, a number) still lines up with the card's other values. */
+  [dir='rtl'] .ui-table > tbody > tr > td[dir='ltr'] {
+    text-align: right;
+  }
+  /* A row's checkbox: a 44px cell (Td ticks the box on a tap beside it), its heading centred beside it. */
+  .ui-table > tbody > tr > td[data-col='lead'] {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  .ui-table > tbody > tr > td[data-col='lead'] + td[data-col='title'] {
+    align-self: center;
+  }
+  .ui-table > tbody > tr > td[data-col='title'] {
+    flex: 1 1 0%;
+    font-weight: 600;
+  }
+  .ui-table > tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.125rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
+    color: var(--color-slate-500);
+  }
+  .ui-table > tbody > tr:not([data-expanded]) > td[data-col='detail'] {
+    display: none;
+  }
+  .ui-table > tbody > tr > td.ui-td-toggle {
+    display: block;
+    margin-block: -0.25rem;
+  }
+  /* A row that is one merged cell (an empty list's line) is a message, not a card. */
+  .ui-table > tbody > tr:has(> td[data-col='message']) {
+    border-style: dashed;
+  }
+  .ui-table input[type='checkbox'],
+  .ui-table input[type='radio'] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  /* Dialog: full screen; its body keeps the bottom safe area clear. FormActions inside it sticks to that bottom. */
+  .ui-dialog-body {
+    --ui-dialog-pb: max(1.25rem, env(safe-area-inset-bottom));
+    padding-bottom: var(--ui-dialog-pb);
+  }
+
+  /* FormActions: a bar fixed at the bottom while the form scrolls; the buttons share its width. */
+  .ui-form-actions {
+    position: sticky;
+    z-index: 10;
+    flex-wrap: wrap;
+    margin-inline: -1rem;
+    border-top: 1px solid var(--color-slate-200);
+    background: rgb(255 255 255 / 0.95);
+    padding: 0.75rem 1rem;
+  }
+  .ui-form-actions > * {
+    flex: 1 1 auto;
+  }
+  /* Below the body's bottom padding, so no strip of the form shows under the bar while it scrolls. */
+  .ui-form-actions-dialog {
+    bottom: calc(-1 * var(--ui-dialog-pb, 0px));
+    margin-top: 1rem;
+    margin-bottom: calc(-1 * var(--ui-dialog-pb, 0px));
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+  /* On a page, above the shell's bottom bar (min-h-14, its top border, the safe area). */
+  .ui-form-actions-page {
+    bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+  }
+
+  /* A grid of Fields is one column. */
+  .grid:has(> .ui-field) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .grid:has(> .ui-field) > * {
+    grid-column: 1 / -1;
+  }
+
+  /* Date fields: the value reads left to right, as most date fields already do on every screen (`dir="ltr"`). */
+  .ui-date {
+    direction: ltr;
+  }
+
+  /* FilterBar: closed, only its «تصفية» button shows; open, its fields are a sheet from the bottom. */
+  .ui-filter-bar:not(.ui-filter-bar-open) {
+    display: none;
+  }
+  .ui-filter-bar-open {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 50;
+    max-height: 85dvh;
+    margin: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 1rem 1rem 0 0;
+    background: white;
+    padding: 0 1rem;
+    box-shadow: 0 -10px 25px -5px rgb(15 23 42 / 0.15);
+  }
+  /* One field a row in the sheet, whether the page drew the fields as a grid or as a wrapping row. */
+  .ui-filter-bar-open {
+    grid-template-columns: minmax(0, 1fr);
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ui-filter-bar-open > * {
+    grid-column: 1 / -1;
+  }
+  .ui-filter-bar-open > .ui-filter-bar-head,
+  .ui-filter-bar-open > .ui-filter-bar-foot {
+    position: sticky;
+    z-index: 1;
+    flex: none;
+    width: 100%;
+    background: white;
+  }
+  .ui-filter-bar-open > .ui-filter-bar-head {
+    top: 0;
+  }
+  .ui-filter-bar-open > .ui-filter-bar-foot {
+    bottom: 0;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+}
+
+/* Links and buttons in a card are 44px targets on a phone. In the components layer, so a page's own display classes
+   (`hidden`, `block`) on a link still win. */
+@layer components {
+  @media screen and (width < 48rem) {
+    .ui-table > tbody > tr > td a[href],
+    .ui-table > tbody > tr > td button {
+      display: inline-flex;
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+      align-items: center;
+    }
+  }
+}
+
+/* iPhone: a date field drawn natively ignores its width and collapses when empty; drawn plain, it is a field. */
+@supports (-webkit-touch-callout: none) {
+  @media screen and (width < 48rem) {
+    .ui-date {
+      -webkit-appearance: none;
+      appearance: none;
+    }
+  }
+}

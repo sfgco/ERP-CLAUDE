@@ -7,7 +7,7 @@ import { Link } from 'react-router';
 import { HR_REQUEST_TYPES, type HrRequestType } from '@eayni/shared';
 import { del, get, post, put } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
-import { Alert, Button, Dialog, Field, Select } from '@/shared/ui';
+import { Alert, Button, Dialog, Field, FormActions, Select } from '@/shared/ui';
 import { RequestFields, detailsFromForm, type RequestFormValues } from './_form';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
@@ -173,7 +173,7 @@ export function NewRequestDialog({
             ))}
           </div>
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
@@ -183,7 +183,7 @@ export function NewRequestDialog({
           <Button type="submit" loading={form.formState.isSubmitting}>
             {t('requests.submit')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

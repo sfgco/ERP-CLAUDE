@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Button, Dialog, Field, Input, Textarea } from '@/shared/ui';
+import { Alert, Button, Dialog, Field, FormActions, Input, Textarea } from '@/shared/ui';
 import { fromHalalas, sar, toHalalas, type DuplicateMatch, type FinLogRow } from './_data';
 
 /** Small building blocks of the Finance screens — phone-first, like every screen a department manager uses [FIN §16]. */
@@ -85,14 +85,14 @@ export function ReasonDialog({ open, title, label, hint, confirm, loading, error
         <Field label={label} hint={hint} required>
           <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} required />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={loading} disabled={reason.trim().length < 2}>
             {confirm}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

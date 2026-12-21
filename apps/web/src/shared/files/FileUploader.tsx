@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Paperclip, Loader2 } from 'lucide-react';
+import { Camera, Paperclip, Loader2 } from 'lucide-react';
 import { ALLOWED_MIME_TYPES, MAX_FILE_BYTES, VIDEO_MIME_TYPES, isVideoMime } from '@eayni/shared';
 import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -58,9 +58,16 @@ export async function uploadFile(
 
 const IMAGE_MIME_TYPES = ALLOWED_MIME_TYPES.filter((m) => m.startsWith('image/'));
 
+/**
+ * The camera on a phone [DECISIONS §46 M1]: every picker here accepts images, so a phone's own chooser already offers
+ * the camera beside the gallery and the files — `capture` is left off, which would force the camera and hide the rest.
+ * Only `camera` (field photos) forces it. Below the `md` width a second button, «التقاط صورة», opens the rear camera
+ * directly, one photo a tap, since a chooser for several files (Android) does not offer the camera.
+ */
 export function FileUploader({ onUploaded, label, className, camera, imagesOnly, multiple, ...opts }: Props) {
   const { t } = useTranslation();
   const ref = useRef<HTMLInputElement>(null);
+  const shot = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [name, setName] = useState<string>();
@@ -80,10 +87,33 @@ export function FileUploader({ onUploaded, label, className, camera, imagesOnly,
     } finally {
       setBusy(false);
       if (multiple && ref.current) ref.current.value = '';
+      if (shot.current) shot.current.value = '';
     }
   };
   return (
     <div className={cx('space-y-1', className)}>
+      {!camera && (
+        <>
+          <input
+            ref={shot}
+            type="file"
+            className="hidden"
+            accept={IMAGE_MIME_TYPES.join(',')}
+            capture="environment"
+            onChange={(e) => pick(Array.from(e.target.files ?? []))}
+          />
+          {/* Before the picker: hidden from the `md` width up, it leaves the picker's row exactly as it was. */}
+          <button
+            type="button"
+            onClick={() => shot.current?.click()}
+            disabled={busy}
+            className="me-2 inline-flex min-h-11 items-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 md:hidden"
+          >
+            <Camera className="size-4" aria-hidden />
+            {t('files.takePhoto')}
+          </button>
+        </>
+      )}
       <input
         ref={ref}
         type="file"

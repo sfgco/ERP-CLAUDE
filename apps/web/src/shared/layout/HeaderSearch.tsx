@@ -119,7 +119,7 @@ export function HeaderSearch() {
       {/* Phones: an icon that opens a full-width field over the page; the bottom bar stays. */}
       <button
         type="button"
-        className="rounded-md p-2 text-slate-600 hover:bg-slate-100 md:hidden"
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 md:hidden"
         onClick={() => setSheet(true)}
         aria-label={t('search.open')}
         aria-expanded={sheet}
@@ -129,17 +129,17 @@ export function HeaderSearch() {
       {sheet && (
         <div className="fixed inset-x-0 top-0 z-50 border-b border-slate-200 bg-white px-3 py-2 shadow-lg md:hidden">
           <form onSubmit={submit} role="search" className="flex items-center gap-2">
-            {field('flex-1 py-2 text-base', sheetInput)}
+            {field('min-h-11 flex-1 py-2 text-base', sheetInput)}
             <button
               type="submit"
-              className="rounded-md p-2 text-slate-600 hover:bg-slate-100"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100"
               aria-label={busy ? t('search.searching') : t('search.submit')}
             >
               {icon}
             </button>
             <button
               type="button"
-              className="rounded-md p-2 text-slate-600 hover:bg-slate-100"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100"
               onClick={done}
               aria-label={t('search.close')}
             >

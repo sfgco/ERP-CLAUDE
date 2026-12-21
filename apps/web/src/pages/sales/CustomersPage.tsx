@@ -28,7 +28,9 @@ import {
   Table,
   Td,
   Textarea,
+  activeFilterCount,
 } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { NewCustomerDialog } from './NewCustomerDialog';
 import { DrillBanner, useDrill, type DrillKey } from './DrillFilters';
@@ -71,6 +73,12 @@ export function CustomersPage() {
     setParams(next, { replace: true });
   };
   const [q, setQ] = useState(get('q'));
+  const clearFilters = () => {
+    const next = new URLSearchParams();
+    for (const k of ['sort', 'view', ...DRILL]) if (params.has(k)) next.set(k, params.get(k) ?? '');
+    setQ('');
+    setParams(next, { replace: true });
+  };
   const [newOpen, setNewOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [transferOpen, setTransferOpen] = useState(false);
@@ -122,12 +130,16 @@ export function CustomersPage() {
         }
       />
       <DrillBanner keys={DRILL} />
-      <form
+      {/* On a phone the filters fold behind one button [DECISIONS §46 M1]; the drill-down keys are the banner's. */}
+      <FilterBar
+        as="form"
         className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
         onSubmit={(e) => {
           e.preventDefault();
           setParam('q', q);
         }}
+        active={activeFilterCount(params, { ignore: ['sort', 'view', ...DRILL] })}
+        onClear={clearFilters}
       >
         <Input
           value={q}
@@ -258,7 +270,7 @@ export function CustomersPage() {
         <Button type="submit" variant="secondary">
           {t('actions.search')}
         </Button>
-      </form>
+      </FilterBar>
       <Card>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />

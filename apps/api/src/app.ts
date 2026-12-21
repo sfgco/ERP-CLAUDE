@@ -5,6 +5,8 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { env } from './config';
 import { requireCloudFrontOrigin } from './core/http/origin';
+import { REQUEST_ID_HEADER, requestId } from './core/http/requestId';
+import { noStore } from './core/http/cache';
 import { logger } from './logger';
 import { errorHandler, notFoundHandler } from './core/http/errors';
 import { authRouter } from './core/auth/routes';
@@ -71,16 +73,26 @@ export function createApp(): Express {
   const app = express();
   app.set('trust proxy', env().TRUST_PROXY_HOPS);
   app.disable('x-powered-by');
+  app.use(requestId); // every answer carries X-Request-Id (docs/MOBILE_PLAN.md «جاهزية الـAPI»)
+  // No answer of the staff realm is kept in a browser's or a phone's HTTP cache — refusals before the routes included:
+  // they carry salaries, IBANs and identity numbers (DECISIONS §46). A route may still set its own header.
+  app.use('/api/v1', noStore);
   app.use(requireCloudFrontOrigin); // go-live follow-up 2: CloudFront-only in deployed stages
   app.use(helmet({ contentSecurityPolicy: false }));
-  app.use(cors({ origin: env().APP_URL, credentials: true }));
+  app.use(cors({ origin: env().APP_URL, credentials: true, exposedHeaders: ['X-Request-Id'] }));
   app.use(cookieParser());
   // Local file PUT streams raw bodies; everything else is JSON.
   app.use((req, res, next) =>
     req.path.startsWith('/api/v1/files/local/') ? next() : express.json({ limit: '2mb' })(req, res, next),
   );
   if (env().NODE_ENV !== 'test')
-    app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === '/api/health' } }));
+    app.use(
+      pinoHttp({
+        logger,
+        genReqId: (req) => String(req.headers[REQUEST_ID_HEADER]),
+        autoLogging: { ignore: (req) => req.url === '/api/health' },
+      }),
+    );
 
   app.get('/api/health', (_req, res) =>
     res.json({ ok: true, service: 'eayni-erp-api', time: new Date().toISOString() }),

@@ -7,7 +7,7 @@ import { Paperclip } from 'lucide-react';
 import { PRIORITIES, TICKET_FORM_NAMES_AR, TICKET_TYPES } from '@eayni/shared';
 import { post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
-import { Alert, Button, Dialog, Field, Input, QueryError, Select, Textarea } from '@/shared/ui';
+import { Alert, Button, Dialog, Field, FormActions, Input, QueryError, Select, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { priorityLabel, useTicketTargets } from './_data';
@@ -144,14 +144,14 @@ export function NewTicketDialog({ open, onClose }: { open: boolean; onClose: () 
             ))}
           </div>
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={form.formState.isSubmitting}>
             {t('tickets.submit')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
