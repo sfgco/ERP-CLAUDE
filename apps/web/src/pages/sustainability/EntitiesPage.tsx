@@ -93,7 +93,7 @@ export function EntitiesPage() {
       <div className="mb-3">
         <NeedsSectorBanner showing={!!f.needsSector} onShow={(on) => setF((s) => ({ ...s, needsSector: on ? '1' : '' }))} />
       </div>
-      {/* On a phone the filters fold behind «تصفية» [DECISIONS §46 M1, M6]; from `md` up the row as it was. */}
+      {/* On a phone the filters fold behind the filter button [DECISIONS §46 M1, M6]; from `md` up the row as it was. */}
       <FilterBar
         className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3"
         active={activeFilterCount({ q: f.q, sector: f.sector, region: f.region })}

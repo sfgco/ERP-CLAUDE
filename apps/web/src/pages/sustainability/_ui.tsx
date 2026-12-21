@@ -19,6 +19,11 @@ export const TAP = 'max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:it
  * a small gap, since a flex line drops the space between them (M6).
  */
 export const TAP_GROUP = `${TAP} max-md:flex-wrap max-md:gap-x-1`;
+/**
+ * A link cut to one line with an ellipsis (`truncate`), a list's title: a block 44px high on a phone, so the ellipsis
+ * still shows (a flex box would drop it) (M6).
+ */
+export const TAP_LINE = 'max-md:block max-md:py-3';
 /** A lone checkbox: its label is a 44px square on a phone (M6). */
 export const TAP_BOX = 'max-md:inline-flex max-md:size-11 max-md:items-center max-md:justify-center';
 /** A checkbox with its words on one line: the label is 44px high on a phone (M6). */

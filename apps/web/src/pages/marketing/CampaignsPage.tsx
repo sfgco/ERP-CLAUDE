@@ -8,13 +8,15 @@ import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { activeFilterCount, Alert, Badge, Button, Card, cx, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { projectTone, sar, useCampaigns, useMarketingMeta, useProjects, type Campaign, type MarketingMeta } from './_data';
 import { CheckList } from './ProjectsPage';
 import { HistoryList } from './ProjectPage';
 import { ContentList } from './ContentPage';
 import { CampaignLeadsLink, TrackingCard } from './GrowthPages';
+import { TAP, TAP_ROW } from './_ui';
 
 const reportTone = { submitted: 'green', not_due: 'slate', due: 'amber', overdue: 'red' } as const;
 
@@ -44,7 +46,12 @@ export function CampaignsPage() {
   return (
     <>
       <PageHeader title={t('mkt.campaigns.title')} subtitle={t('mkt.campaigns.subtitle', { days: meta.data?.campaignReportDays ?? 7 })} actions={!!openProjects.length && <Button onClick={() => setCreating(true)}>{t('mkt.campaigns.new')}</Button>} />
-      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
+      {/* On a phone the filters fold behind the filter button [DECISIONS §46 M1, M6]; from `md` up the row as it was. */}
+      <FilterBar
+        className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-4"
+        active={activeFilterCount({ projectId, state, period, reportDue })}
+        onClear={() => setParams(new URLSearchParams(), { replace: true })}
+      >
         <Select value={projectId} onChange={(e) => set('projectId', e.target.value)} aria-label={t('mkt.common.project')}>
           <option value="">{t('mkt.dashboard.allProjects')}</option>
           {openProjects.map((p) => (
@@ -62,11 +69,11 @@ export function CampaignsPage() {
           ))}
         </Select>
         <Input type="month" dir="ltr" value={period} onChange={(e) => set('period', e.target.value)} aria-label={t('mkt.common.period')} />
-        <label className="flex items-center gap-2 text-sm text-slate-700">
+        <label className={cx('flex items-center gap-2 text-sm text-slate-700', TAP_ROW)}>
           <input type="checkbox" className="size-4" checked={reportDue} onChange={(e) => set('reportDue', e.target.checked ? 'true' : '')} />
           {t('mkt.campaigns.reportDueOnly')}
         </label>
-      </div>
+      </FilterBar>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
@@ -74,7 +81,8 @@ export function CampaignsPage() {
       ) : !q.data.items.length ? (
         <EmptyState title={t('mkt.campaigns.empty')} />
       ) : (
-        <Table head={[t('mkt.campaigns.name'), t('mkt.common.project'), t('mkt.campaigns.kind'), t('mkt.projects.dates'), t('mkt.projects.owner'), t('mkt.common.status'), t('mkt.campaigns.report.title')]}>
+        // A phone card: the campaign, the project, the dates, the state and the report (DECISIONS §46 M6).
+        <Table primary={[0, 1, 3, 5, 6]} head={[t('mkt.campaigns.name'), t('mkt.common.project'), t('mkt.campaigns.kind'), t('mkt.projects.dates'), t('mkt.projects.owner'), t('mkt.common.status'), t('mkt.campaigns.report.title')]}>
           {q.data.items.map((c) => (
             <tr key={c._id} className="border-t border-slate-100">
               <Td>
@@ -188,10 +196,10 @@ export function CampaignDialog({ meta, projectId, projects, campaign, onClose }:
             </Field>
           )}
           <Field label={t('mkt.projects.startDate')} required>
-            <Input type="date" dir="ltr" value={f.startDate} onChange={up('startDate')} required />
+            <DateInput value={f.startDate} onChange={up('startDate')} required />
           </Field>
           <Field label={t('mkt.projects.endDate')} required error={errors.endDate}>
-            <Input type="date" dir="ltr" value={f.endDate} onChange={up('endDate')} required />
+            <DateInput value={f.endDate} onChange={up('endDate')} required />
           </Field>
         </div>
         <Field label={t('mkt.projects.platforms')}>
@@ -208,14 +216,14 @@ export function CampaignDialog({ meta, projectId, projects, campaign, onClose }:
         <Field label={t('mkt.campaigns.description')}>
           <Textarea rows={2} value={f.description} onChange={up('description')} />
         </Field>
-        <div className="flex justify-end gap-2 pt-2">
+        <FormActions className="pt-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending} disabled={!campaign && !f.projectId}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -274,7 +282,7 @@ export function CampaignPage() {
             <div>
               <dt className="inline text-slate-500">{t('mkt.common.project')}: </dt>
               <dd className="inline">
-                <Link to={`/marketing/projects/${c.projectId}`} className="text-brand-700 hover:underline">
+                <Link to={`/marketing/projects/${c.projectId}`} className={cx('text-brand-700 hover:underline', TAP)}>
                   {c.projectName}
                 </Link>
               </dd>
@@ -331,7 +339,7 @@ export function CampaignPage() {
         </Card>
         <ContentList projectId={c.projectId} campaignId={c._id} canAdd={!!c.can?.edit} platforms={c.platforms} />
         <Card title={t('mkt.projects.tabs.analysis')}>
-          <Link to={`/marketing/projects/${c.projectId}?tab=analysis&campaignId=${c._id}`} className="text-sm text-brand-700 hover:underline">
+          <Link to={`/marketing/projects/${c.projectId}?tab=analysis&campaignId=${c._id}`} className={cx('text-sm text-brand-700 hover:underline', TAP)}>
             {t('mkt.campaigns.openAnalysis')}
           </Link>
         </Card>
@@ -346,14 +354,14 @@ export function CampaignPage() {
           <Field label={t('mkt.common.reason')} required>
             <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setCancelling(false)}>
               {t('actions.cancel')}
             </Button>
             <Button onClick={() => move.mutate({ state: 'cancelled', reason })} loading={move.isPending} disabled={!reason.trim()}>
               {t('actions.confirm')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
     </>
@@ -382,14 +390,14 @@ function ReportDialog({ id, onClose }: { id: string; onClose: () => void }) {
         <Field label={t('mkt.campaigns.report.summary')}>
           <Textarea rows={4} value={summary} onChange={(e) => setSummary(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!attachmentId}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );

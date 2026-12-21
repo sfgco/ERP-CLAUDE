@@ -6,7 +6,7 @@ import type { MktMetricUnit } from '@eayni/shared';
 import { api, get, post, put } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Badge, Button, Card, Dialog, EmptyState, Field, Input, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Badge, Button, Card, Dialog, EmptyState, Field, FormActions, Input, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import i18n from '@/i18n';
 import { currentPeriod, figure, fromStored, pct, query, sourceTone, statusTone, toStored, useMarketingMeta, type ProjectAnalysis } from './_data';
@@ -109,7 +109,7 @@ export function AnalysisTab({ projectId }: { projectId: string }) {
       {d.form.designed && <p className="text-xs text-slate-500">{t('mkt.analysis.formInfo', { v: d.form.version, name: d.form.byName ?? '', date: formatDateTime(d.form.at) })}</p>}
 
       <Card title={t('mkt.analysis.targetVsActual')}>
-        <Table head={[t('mkt.analysis.metric'), t('mkt.kpi.target'), t('mkt.analysis.actual'), t('mkt.kpi.achievement'), t('mkt.kpi.remaining'), t('mkt.common.status'), t('mkt.analysis.source'), '']}>
+        <Table primary={[0, 1, 2, 3, 5]} head={[t('mkt.analysis.metric'), t('mkt.kpi.target'), t('mkt.analysis.actual'), t('mkt.kpi.achievement'), t('mkt.kpi.remaining'), t('mkt.common.status'), t('mkt.analysis.source'), '']}>
           {d.cards.map((c) => (
             <tr key={c.code} className="border-t border-slate-100">
               <Td className="font-medium">{c.nameAr}</Td>
@@ -131,7 +131,7 @@ export function AnalysisTab({ projectId }: { projectId: string }) {
               </Td>
               <Td>
                 {d.can.setTargets && !campaignId && !platform && (
-                  <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => setDialog({ target: c.code })}>
+                  <Button variant="ghost" className="min-h-9 px-2 py-1 max-md:min-h-11" onClick={() => setDialog({ target: c.code })}>
                     {t('mkt.analysis.setTarget')}
                   </Button>
                 )}
@@ -145,7 +145,7 @@ export function AnalysisTab({ projectId }: { projectId: string }) {
         {!d.cells.length ? (
           <EmptyState title={t('mkt.analysis.noActuals')} />
         ) : (
-          <Table head={[t('mkt.analysis.metric'), t('mkt.common.platform'), t('mkt.common.campaign'), t('mkt.analysis.shown'), t('mkt.analysis.allSources')]}>
+          <Table primary={[0, 1, 2, 3]} head={[t('mkt.analysis.metric'), t('mkt.common.platform'), t('mkt.common.campaign'), t('mkt.analysis.shown'), t('mkt.analysis.allSources')]}>
             {d.cells.map((c, i) => (
               <tr key={i} className="border-t border-slate-100">
                 <Td>{nameOf(c.metricCode)}</Td>
@@ -173,7 +173,8 @@ export function AnalysisTab({ projectId }: { projectId: string }) {
       </Card>
 
       <Card title={t('mkt.analysis.months')}>
-        <Table head={[t('mkt.analysis.metric'), ...d.history.map((h) => h.period)]}>
+        {/* A matrix (a metric by month): on a phone it scrolls sideways inside its box (DECISIONS §46 M1, M6). */}
+        <Table cards={false} head={[t('mkt.analysis.metric'), ...d.history.map((h) => h.period)]}>
           {d.cards.map((c) => (
             <tr key={c.code} className="border-t border-slate-100">
               <Td className="font-medium">{c.nameAr}</Td>
@@ -280,14 +281,14 @@ function FormDialog({ projectId, data, onClose }: { projectId: string; data: Pro
             {t('mkt.analysis.addMetric')}
           </Button>
         </div>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!codes.length}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -342,14 +343,14 @@ function ActualDialog({ projectId, data, period, platforms, onClose }: { project
           <Input value={f.note} onChange={up('note')} />
         </Field>
         <p className="text-xs text-slate-500">{t('mkt.analysis.correctionHint')}</p>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!f.metricCode || f.value === ''}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -400,14 +401,14 @@ function ImportDialog({ projectId, data, period, platforms, onClose }: { project
             </Field>
           ))}
         </div>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending} disabled={sourceDetail.trim().length < 2 || !rows.length}>
             {t('mkt.analysis.importRows', { n: rows.length })}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -440,14 +441,14 @@ function NoteDialog({ projectId, data, period, campaignId, platform, onClose }: 
         <Field label={t('mkt.analysis.notesField')}>
           <Textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -475,14 +476,14 @@ export function TargetDialog({ scope, scopeId, period, metricCode, metricName, u
         <Field label={t('mkt.targets.reason')} required={current !== null} hint={t('mkt.targets.reasonHint')}>
           <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending} disabled={value === '' || (current !== null && !reason.trim())}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );

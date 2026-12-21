@@ -87,7 +87,7 @@ export function SustainabilityReportsPage() {
         actions={<Link to="/ops/weights"><Button variant="secondary">{t('sus.weights.daily')}</Button></Link>}
       />
       <SusTabs group="reports" />
-      {/* On a phone the period and the filters fold behind «تصفية» [DECISIONS §46 M1, M6]; this year by month is the
+      {/* On a phone the period and the filters fold behind the filter button [DECISIONS §46 M1, M6]; this year by month is the
           page's default, not a filter. */}
       <FilterBar
         className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-6"

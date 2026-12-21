@@ -137,7 +137,7 @@ export function PartnershipsPage() {
           </button>
         ))}
       </div>
-      {/* On a phone the search and «المراجعة المستحقة» fold behind «تصفية» [DECISIONS §46 M1, M6]; the state counts stay. */}
+      {/* On a phone the search and the review-due box fold behind the filter button [DECISIONS §46 M1, M6]; the state counts stay. */}
       <FilterBar
         className="mb-3 flex flex-wrap items-center gap-3"
         active={activeFilterCount({ q: f.q, reviewDue: f.reviewDue })}

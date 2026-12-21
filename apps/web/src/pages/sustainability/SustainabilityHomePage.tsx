@@ -6,7 +6,7 @@ import { Award, BarChart3, Building2, HandHeart, Handshake, Leaf, ScrollText, Tr
 import { get } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { Badge, Button, Card, cx, EmptyState, PageHeader, QueryError, Spinner } from '@/shared/ui';
-import { Stat, TAP } from './_ui';
+import { Stat, TAP, TAP_LINE } from './_ui';
 import { NewRecordDialog, RecordTypesGuide, useNewRecordTypes } from './NewRecord';
 
 interface Home {
@@ -83,7 +83,7 @@ export function SustainabilityHomePage() {
                 <ul className="divide-y divide-slate-100">
                   {d.upcoming.map((u) => (
                     <li key={u._id} className="flex items-center justify-between gap-2 py-2 text-sm">
-                      <Link to={`/sustainability/initiatives/${u._id}`} className={cx('min-w-0 truncate font-medium text-brand-700 hover:underline', TAP)}>
+                      <Link to={`/sustainability/initiatives/${u._id}`} className={cx('min-w-0 truncate font-medium text-brand-700 hover:underline', TAP_LINE)}>
                         {u.nameAr}
                       </Link>
                       <span className="shrink-0 text-xs text-slate-500 tabular">{formatDateTime(u.scheduledAt)}</span>

@@ -100,7 +100,7 @@ export function VolunteeringPage() {
           <Stat label={t('sus.vol.beneficiaries')} value={s.beneficiaries === null ? '—' : num(s.beneficiaries)} />
         </div>
       )}
-      {/* On a phone the year and the state fold behind «تصفية» [DECISIONS §46 M1, M6]; this year is not a filter. */}
+      {/* On a phone the year and the state fold behind the filter button [DECISIONS §46 M1, M6]; this year is not a filter. */}
       <FilterBar
         className="mb-3 flex flex-wrap items-center gap-2"
         active={activeFilterCount({ year: f.year, state: f.state }, { defaults: { year: riyadhToday().slice(0, 4) } })}

@@ -53,7 +53,7 @@ function RequestsList({ kind, incoming }: { kind: RequestKind; incoming: boolean
   return (
     <>
       <div className="mb-3 flex flex-wrap items-end gap-2">
-        {/* On a phone the filters fold behind «تصفية» [DECISIONS §46 M1, M6]; from `md` up the row as it was. */}
+        {/* On a phone the filters fold behind the filter button [DECISIONS §46 M1, M6]; from `md` up the row as it was. */}
         <FilterBar
           className="grid flex-1 grid-cols-2 gap-2 sm:grid-cols-4"
           active={activeFilterCount(f, { defaults: { open: incoming ? 'true' : '' } })}

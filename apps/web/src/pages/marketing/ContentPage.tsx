@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { del, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
+import { activeFilterCount, Badge, Button, Card, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { MKT_CONTENT_STATES } from '@eayni/shared';
 import { ContentAnalysisCard } from './GrowthPages';
@@ -104,32 +105,32 @@ export function ContentList({ projectId, campaignId, period, platform, contentTy
               </Td>
               <Td>
                 {c.canSubmit && (
-                  <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => submit.mutate(c._id)}>
+                  <Button variant="ghost" className="min-h-9 px-2 py-1 max-md:min-h-11" onClick={() => submit.mutate(c._id)}>
                     {t('mkt.content.submit')}
                   </Button>
                 )}
                 {c.canDecide && (
                   <>
-                    <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => decide.mutate({ id: c._id, approve: true })}>
+                    <Button variant="ghost" className="min-h-9 px-2 py-1 max-md:min-h-11" onClick={() => decide.mutate({ id: c._id, approve: true })}>
                       {t('mkt.content.approve')}
                     </Button>
-                    <Button variant="ghost" className="min-h-9 px-2 py-1 text-red-700" onClick={() => setRejecting(c)}>
+                    <Button variant="ghost" className="min-h-9 px-2 py-1 text-red-700 max-md:min-h-11" onClick={() => setRejecting(c)}>
                       {t('mkt.content.reject')}
                     </Button>
                   </>
                 )}
                 {c.canSchedule && (
-                  <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => setScheduling(c)}>
+                  <Button variant="ghost" className="min-h-9 px-2 py-1 max-md:min-h-11" onClick={() => setScheduling(c)}>
                     {t(c.scheduledAt ? 'mkt.social.reschedule' : 'mkt.social.schedule')}
                   </Button>
                 )}
                 {c.canPublish && (
-                  <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => setPublishing(c)}>
+                  <Button variant="ghost" className="min-h-9 px-2 py-1 max-md:min-h-11" onClick={() => setPublishing(c)}>
                     {t('mkt.content.markPublished')}
                   </Button>
                 )}
                 {['draft', 'rejected'].includes(c.state) && canAdd && (
-                  <Button variant="ghost" className="min-h-9 px-2 py-1 text-red-700" onClick={() => window.confirm(t('common.deleteConfirm')) && remove.mutate(c._id)}>
+                  <Button variant="ghost" className="min-h-9 px-2 py-1 text-red-700 max-md:min-h-11" onClick={() => window.confirm(t('common.deleteConfirm')) && remove.mutate(c._id)}>
                     {t('actions.delete')}
                   </Button>
                 )}
@@ -146,14 +147,14 @@ export function ContentList({ projectId, campaignId, period, platform, contentTy
           <Field label={t('mkt.common.reason')} required>
             <Input value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setRejecting(null)}>
               {t('actions.cancel')}
             </Button>
             <Button onClick={() => rejecting && decide.mutate({ id: rejecting._id, approve: false, reason })} loading={decide.isPending} disabled={!reason.trim()}>
               {t('mkt.content.reject')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
       <Dialog open={!!publishing} onClose={() => setPublishing(null)} title={t('mkt.content.markPublished')}>
@@ -163,14 +164,14 @@ export function ContentList({ projectId, campaignId, period, platform, contentTy
           <Field label={t('mkt.content.url')}>
             <Input dir="ltr" type="url" value={url} onChange={(e) => setUrl(e.target.value)} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setPublishing(null)}>
               {t('actions.cancel')}
             </Button>
             <Button onClick={() => publishing && publish.mutate(publishing)} loading={publish.isPending}>
               {t('actions.confirm')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
     </Card>
@@ -237,14 +238,14 @@ function ContentDialog({ projectId, campaignId, platforms, types, onClose }: { p
             </Select>
           </Field>
         )}
-        <div className="flex justify-end gap-2 pt-2">
+        <FormActions className="pt-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -267,7 +268,12 @@ export function ContentPage() {
   return (
     <>
       <PageHeader title={t('mkt.content.title')} subtitle={t('mkt.content.subtitle')} />
-      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-5">
+      {/* On a phone the filters fold behind the filter button [DECISIONS §46 M1, M6]; from `md` up the row as it was. */}
+      <FilterBar
+        className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-5"
+        active={activeFilterCount(params)}
+        onClear={() => setParams(new URLSearchParams(), { replace: true })}
+      >
         <Select value={get('state')} onChange={(e) => set('state', e.target.value)} aria-label={t('mkt.common.status')}>
           <option value="">{t('mkt.projects.allStates')}</option>
           {MKT_CONTENT_STATES.map((s) => (
@@ -299,7 +305,7 @@ export function ContentPage() {
             </option>
           ))}
         </Select>
-      </div>
+      </FilterBar>
       {get('period') && <p className="mb-2 text-xs text-slate-500">{t('mkt.content.periodNote')}</p>}
       <ContentList projectId={get('projectId') || undefined} campaignId={get('campaignId') || undefined} period={get('period') || undefined} platform={get('platform') || undefined} contentType={get('contentType') || undefined} state={get('state') || undefined} canAdd={!!get('projectId')} showProject />
       <div className="mt-4">
