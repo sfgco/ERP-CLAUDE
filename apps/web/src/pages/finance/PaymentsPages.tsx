@@ -6,11 +6,11 @@ import { FIN_CUSTODY_STATES, FIN_PAYMENT_METHODS, FIN_PAYMENT_STATES } from '@ea
 import { get, post } from '@/lib/api';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx, FormActions } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { PAYMENT_TONE, STATE_TONE, finError, qs, type FinCaseFile, type FinCustodyFull, type FinCustodyRow, type FinMoneyList, type FinMoneyRow, type FinPaymentRow } from './_data';
-import { Money, MoneyInput, ReasonDialog, Row } from './_ui';
+import { Money, MoneyInput, ReasonDialog, Row, TAP } from './_ui';
 
 const LIMIT = 20;
 const today = () => riyadhToday();
@@ -192,7 +192,7 @@ function PaymentLine({ p, onReverse, showSource }: { p: FinPaymentRow; onReverse
       </div>
       {showSource && (
         <div className="mt-1">
-          <Link className="font-medium text-brand-700 underline" to={`/finance/review/${p.sourceType}/${p.sourceId}`}>
+          <Link className={cx('font-medium text-brand-700 underline', TAP)} to={`/finance/review/${p.sourceType}/${p.sourceId}`}>
             <span dir="ltr">{p.sourceNumber}</span>
           </Link>
           <span className="ms-2 text-xs text-slate-500">{p.sourceTypeAr}</span>
@@ -327,14 +327,14 @@ function PaymentDialog({ file, base, onClose, onDone }: { file: FinCaseFile; bas
           <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
         </Field>
         {error && <Alert kind="error">{error}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" disabled={!ready} loading={save.isPending}>
             {t('fin.pay.record')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -776,7 +776,7 @@ export function FinCustodyPage() {
                     {t(`fin.custody.events.${e.type}`)}
                     {e.refNumber &&
                       (e.refId ? (
-                        <Link className="ms-2 font-mono text-brand-700 underline" dir="ltr" to={`/financial-requests/${e.refId}`}>
+                        <Link className={cx('ms-2 font-mono text-brand-700 underline', TAP)} dir="ltr" to={`/financial-requests/${e.refId}`}>
                           {e.refNumber}
                         </Link>
                       ) : (
@@ -856,14 +856,14 @@ function ReturnDialog({ custody, onClose, onDone }: { custody: FinCustodyFull; o
           <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
         </Field>
         {error && <Alert kind="error">{error}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" disabled={!ready} loading={save.isPending}>
             {t('fin.custody.return')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

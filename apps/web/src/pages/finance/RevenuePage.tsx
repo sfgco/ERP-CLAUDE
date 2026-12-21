@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { FIN_REVENUE_KINDS } from '@eayni/shared';
 import { get } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Table, Td } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Table, Td, DateInput, cx } from '@/shared/ui';
 import { qs } from './_data';
-import { Money, Row } from './_ui';
+import { Money, Row, TAP } from './_ui';
 
 /**
  * «الإيرادات» [FIN §7 أ; DECISIONS §30 Q4, Q7, Q9 — F7, F8]: one register read over the issued invoices and notes (a
@@ -87,10 +87,10 @@ export function FinRevenuePage() {
       <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Input value={val('q')} onChange={(e) => set('q', e.target.value)} placeholder={t('fin.rev.search')} aria-label={t('actions.search')} />
         <Field label={t('fin.rct.from')}>
-          <Input type="date" dir="ltr" value={val('from')} onChange={(e) => set('from', e.target.value)} />
+          <DateInput value={val('from')} onChange={(e) => set('from', e.target.value)} />
         </Field>
         <Field label={t('fin.rct.to')}>
-          <Input type="date" dir="ltr" value={val('to')} onChange={(e) => set('to', e.target.value)} />
+          <DateInput value={val('to')} onChange={(e) => set('to', e.target.value)} />
         </Field>
       </div>
       {list.data && (
@@ -156,7 +156,7 @@ export function FinRevenuePage() {
               <tr key={r.key} className="hover:bg-slate-50">
                 <Td className="text-xs">{r.kindAr}</Td>
                 <Td className="tabular text-xs">
-                  <Link className="text-brand-700 hover:underline" to={r.link}>
+                  <Link className={cx('text-brand-700 hover:underline', TAP)} to={r.link}>
                     {r.externalNumber || r.number}
                   </Link>
                   {r.externalNumber && <span className="block text-slate-500">{r.number}</span>}

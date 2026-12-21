@@ -5,10 +5,11 @@ import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
-import { Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Table, Td, Textarea, DateInput } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { riyals, settlementTone, type OffboardingRow } from '../hr/_h3b';
+import { TAP_ROW } from './_ui';
 
 /** The thin Finance stage of the final settlement (E15, art. 88; DECISIONS §22 Q2): HR-approved payslips to pay within the deadline. */
 export function SettlementsPage() {
@@ -36,7 +37,7 @@ export function SettlementsPage() {
     <>
       <PageHeader title={t('offboarding.finance.title')} subtitle={t('offboarding.finance.hint')} />
       <Card>
-        <label className="mb-3 flex items-center gap-2 text-sm">
+        <label className={`mb-3 flex items-center gap-2 text-sm ${TAP_ROW}`}>
           <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {t('payroll.showAll')}
         </label>
         {q.isError ? (
@@ -74,7 +75,7 @@ export function SettlementsPage() {
           }}
         >
           <Field label={t('offboarding.paidAt')} required>
-            <Input dir="ltr" type="date" value={paidAt} onChange={(e) => setPaidAt(e.target.value)} required />
+            <DateInput value={paidAt} onChange={(e) => setPaidAt(e.target.value)} required />
           </Field>
           <Field label={t('offboarding.paymentRef')}>
             <Input dir="ltr" value={ref} onChange={(e) => setRef(e.target.value)} />

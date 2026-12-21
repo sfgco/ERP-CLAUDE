@@ -5,9 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { FIN_CASE_FLAGS, FIN_PRIORITIES } from '@eayni/shared';
 import { get } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
-import { Badge, Button, Card, EmptyState, Input, PageHeader, QueryError, Select, Spinner, cx } from '@/shared/ui';
+import { Badge, Button, Card, EmptyState, Input, PageHeader, QueryError, Select, Spinner, cx, DateInput } from '@/shared/ui';
 import { STATE_TONE, qs, type FinCaseRow, type FinInboxMeta } from './_data';
-import { Money } from './_ui';
+import { Money, TAP } from './_ui';
 
 const LIMIT = 20;
 
@@ -74,7 +74,7 @@ export function FinInboxPage() {
             {m.invoiceApprovals.map((x) => (
               <li key={x._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <div>
-                  <Link className="font-medium text-brand-700 hover:underline" to={x.link}>
+                  <Link className={cx('font-medium text-brand-700 hover:underline', TAP)} to={x.link}>
                     {t(`fin.inbox.approvalKinds.${x.kind}`)}
                     {x.original ? ` — ${t('fin.inbox.onInvoice', { number: x.original })}` : ''}
                   </Link>
@@ -130,8 +130,8 @@ export function FinInboxPage() {
               </option>
             ))}
           </Select>
-          <Input type="date" dir="ltr" aria-label={t('fin.inbox.from')} title={t('fin.inbox.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
-          <Input type="date" dir="ltr" aria-label={t('fin.inbox.to')} title={t('fin.inbox.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
+          <DateInput aria-label={t('fin.inbox.from')} title={t('fin.inbox.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
+          <DateInput aria-label={t('fin.inbox.to')} title={t('fin.inbox.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
         </form>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />

@@ -5,6 +5,22 @@ import { Alert, Button, Dialog, Field, FormActions, Input, Textarea } from '@/sh
 import { fromHalalas, sar, toHalalas, type DuplicateMatch, type FinLogRow } from './_data';
 
 /** Small building blocks of the Finance screens — phone-first, like every screen a department manager uses [FIN §16]. */
+
+/**
+ * Phone-only class helpers [CLAUDE.md golden rule 9; DECISIONS §46 M5]: every class is `max-md:`, so nothing changes from
+ * the `md` width (768px) up. A link or a small button outside running text (a record number, «فتح», «حذف»): a 44px
+ * touch target on a phone.
+ */
+export const TAP = 'max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center';
+/** A checkbox with its words on one line: the label is 44px high on a phone (M5). */
+export const TAP_ROW = 'max-md:min-h-11';
+/** A dashboard line that opens its list (a card's part): 44px high on a phone, its content centred (M5). */
+export const TAP_LINE = 'max-md:flex max-md:min-h-11 max-md:flex-col max-md:justify-center';
+/**
+ * A card that only holds a list page's filters: on a phone it steps aside (no border, no padding), so the «تصفية»
+ * button of `FilterBar` stands on the page; from `md` up the card it always was (M5, as Operations' M2).
+ */
+export const FILTER_CARD = 'max-md:border-0 max-md:bg-transparent max-md:shadow-none max-md:[&>div]:p-0';
 export function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-slate-100 py-1.5 text-sm last:border-0">
