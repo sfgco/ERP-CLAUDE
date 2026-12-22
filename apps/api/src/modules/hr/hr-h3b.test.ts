@@ -705,10 +705,13 @@ describe('H3b §3.10 — end of service: reasons, gates, notice, resignation, se
 
   it('E8 (art. 82): sick leave blocks employer-initiated endings only; art. 80 warns; expiry, death, agreement, art. 81 and resignation pass', async () => {
     const { hr, hro, a, f, c, contractFor } = await setup();
+    // The sick balance is in the year of the endings' last day (today + 5), which `legalChecks` reads: from 27 December
+    // that is next year.
+    const sickYear = Number(addDays(today(), 5).slice(0, 4));
     for (const e of [a, f, c]) {
       const emp = (await Employee.findById(e.employeeId))!;
       await HrRequest.create({ number: `HRQ-E8-${e.employeeId.slice(-5)}`, type: 'leave', employeeId: e.employeeId, requesterUserId: emp.userId, state: 'approved', stateEnteredAt: new Date(), details: { leaveType: 'sick', startDate: new Date(`${addDays(today(), -2)}T00:00:00+03:00`), endDate: new Date(`${addDays(today(), 20)}T00:00:00+03:00`), reason: 'مرض' }, decision: { outcome: 'approved', at: new Date() } });
-      await LeaveLedger.create({ employeeId: e.employeeId, leaveType: 'sick', entryType: 'opening', days: 100, year: Number(today().slice(0, 4)), effectiveAt: new Date(), refType: 'test', refId: e.employeeId });
+      await LeaveLedger.create({ employeeId: e.employeeId, leaveType: 'sick', entryType: 'opening', days: 100, year: sickYear, effectiveAt: new Date(), refType: 'test', refId: e.employeeId });
     }
     await contractFor(a.employeeId, { type: 'open_ended', startDate: '2019-01-01' });
     const blocked = await create(hro, { employeeId: a.employeeId, reason: 'employer_notice', noticeDate: addDays(today(), -60), lastWorkingDay: addDays(today(), 5) });
@@ -845,11 +848,13 @@ describe('H3b §3.10 — end of service: reasons, gates, notice, resignation, se
     const periods = ['2026-08', '2026-09', '2026-10'];
     for (const [i, p] of periods.entries()) await Payslip.create({ runId: new Types.ObjectId(), period: p, employeeId: emp._id, employeeNumber: 'E', fullNameAr: emp.fullNameAr, basicHalalas: 600_000, earnings: [{ code: 'basic', labelAr: 'x', amountHalalas: 600_000 }, { code: 'allowance:عمولة', labelAr: 'x', amountHalalas: 20_000 * (i + 1) }], deductions: [], grossHalalas: 0, deductionsHalalas: 0, netHalalas: 0 });
     await contractFor(a.employeeId, { type: 'open_ended', startDate: '2019-01-01' });
-    await LeaveLedger.create({ employeeId: emp._id, leaveType: 'annual', entryType: 'opening', days: 10, year: Number(today().slice(0, 4)), effectiveAt: new Date(), refType: 'test', refId: 'annual' });
+    // The opening balance is in the year of the last working day, which the settlement reads (E16): from 22 December
+    // `today() + 10` is already in the next year, and a balance in today's year was not found.
+    const lastDay = addDays(today(), 10);
+    await LeaveLedger.create({ employeeId: emp._id, leaveType: 'annual', entryType: 'opening', days: 10, year: Number(lastDay.slice(0, 4)), effectiveAt: new Date(), refType: 'test', refId: 'annual' });
     await AdvanceSchedule.create({ requestId: emp._id, requestNumber: 'HRQ-ADV-1', employeeId: emp._id, totalHalalas: 60_000, instalments: [{ period: '2027-01', amountHalalas: 30_000 }, { period: '2027-02', amountHalalas: 30_000 }] });
     await PayrollAdjustment.create({ employeeId: emp._id, kind: 'deduction', amountHalalas: 25_000, reason: 'جزاء DIS-1', sourceType: 'disciplinary', sourceId: 'x' });
     await Custody.create({ employeeId: emp._id, itemName: 'حاسب محمول', issuedAt: new Date() });
-    const lastDay = addDays(today(), 10);
     const r = await create(hro, { employeeId: a.employeeId, reason: 'employer_notice', noticeDate: addDays(today(), -60), lastWorkingDay: lastDay });
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     expect(r.body.notice.shortfallDays).toBe(0);
@@ -999,13 +1004,14 @@ describe('H3b §3.10 — end of service: reasons, gates, notice, resignation, se
     // E22: the GOSI exit deadline (2 days) has not passed yet → no alert in this run.
     const jobs = await runOffboardingJobs();
     expect(jobs).toMatchObject({ completed: 1, govOverdue: 0 });
+    const completedLastDay = addDays(today(), -1); // `retention.keepUntil` is fixed from this day at completion
     await Offboarding.updateOne({ _id: r.body._id }, { $set: { lastWorkingDay: addDays(today(), -5) } });
     expect((await runOffboardingJobs()).govOverdue).toBe(1); // five days after the last day, no GOSI exit reference
     expect((await runOffboardingJobs()).govOverdue).toBe(0); // once
     await api(hro).post(`/hr/offboarding/${r.body._id}/gov-exit`, { gosiExitRef: 'GX-1', gosiExitAt: today() });
     const final = (await Offboarding.findById(r.body._id))!;
     expect(final.state).toBe('completed');
-    expect(riyadhDate(final.retention!.keepUntil!).slice(0, 4)).toBe(String(Number(addDays(today(), -5).slice(0, 4)) + 10));
+    expect(riyadhDate(final.retention!.keepUntil!)).toBe(riyadhDate(new Date(new Date(`${completedLastDay}T00:00:00+03:00`).getTime() + 10 * 365.25 * DAY)));
     expect((await Employee.findById(a.employeeId))!.status).toBe('terminated');
     expect((await api(hr).get(`/hr/employees/${a.employeeId}`)).status).toBe(200);
     expect(await notifCount('offboarding.completed')).toBe(1);
