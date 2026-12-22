@@ -7,11 +7,12 @@ import { api, get, post } from '@/lib/api';
 import { riyadhToday } from '@/lib/dates';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
+import { Alert, Badge, Button, Card, DateInput, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { useAssetsMeta } from './AssetsPages';
 import { query, useItMeta, itDuration, itKpiValue, itMoney } from './_data';
+import { TAP, TAP_ROW } from './_ui';
 import { useExportResources } from '@/lib/exportResources';
 import { StaleCard } from '@/shared/ui/StaleCard';
 
@@ -108,7 +109,7 @@ function Panel({ title, link, children }: { title: string; link?: string; childr
       title={title}
       actions={
         link ? (
-          <Link to={link} className="text-sm text-brand-700 hover:underline">
+          <Link to={link} className={`text-sm text-brand-700 hover:underline ${TAP}`}>
             {t('it.dashboard.open')}
           </Link>
         ) : undefined
@@ -365,10 +366,10 @@ function Reports() {
             </Select>
           </Field>
           <Field label={t('it.reports.from')}>
-            <Input type="date" dir="ltr" value={f.from} onChange={(e) => set('from', e.target.value)} />
+            <DateInput value={f.from} onChange={(e) => set('from', e.target.value)} />
           </Field>
           <Field label={t('it.reports.to')}>
-            <Input type="date" dir="ltr" value={f.to} onChange={(e) => set('to', e.target.value)} />
+            <DateInput value={f.to} onChange={(e) => set('to', e.target.value)} />
           </Field>
           <Field label={t('it.reports.branch')}>
             <Select value={f.branchId} onChange={(e) => set('branchId', e.target.value)}>
@@ -383,7 +384,7 @@ function Reports() {
         </div>
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
           {current.fields.map((x) => (
-            <label key={x.key} className="flex items-center gap-1 text-sm">
+            <label key={x.key} className={`flex items-center gap-1 text-sm ${TAP_ROW}`}>
               <input type="checkbox" checked={fields.includes(x.key)} onChange={(e) => setFields(e.target.checked ? [...fields, x.key] : fields.filter((k) => k !== x.key))} />
               {x.labelAr}
             </label>
@@ -450,7 +451,7 @@ export function ItReportsPage() {
     <>
       <PageHeader title={t('it.kpi.pageTitle')} subtitle={t('it.kpi.subtitle')} actions={<DashboardFreshness computedAt={kpi.data?.computedAt} fetching={kpi.isFetching} onRefresh={() => void kpi.refetch()} />} />
       <div className="space-y-4">
-        <Card title={t('it.kpi.title')} actions={<Input type="month" dir="ltr" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} aria-label={t('it.kpi.period')} />}>
+        <Card title={t('it.kpi.title')} actions={<DateInput type="month" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} aria-label={t('it.kpi.period')} />}>
           {kpi.isError ? <QueryError error={kpi.error} onRetry={() => kpi.refetch()} /> : kpi.data ? <KpiTable rows={kpi.data.items} window={kpi.data.comparison} /> : <Spinner />}
           <p className="mt-2 text-xs text-slate-500">{t('it.kpi.hint')}</p>
         </Card>

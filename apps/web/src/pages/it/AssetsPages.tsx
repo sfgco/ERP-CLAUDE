@@ -5,10 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { get, patch, post, put } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { Row } from '../procurement/_ui';
 import { query, itMoney } from './_data';
+import { FILTER_CARD, TAP, TAP_ROW } from './_ui';
 
 /**
  * «الأجهزة والأصول التقنية» [IT §7.3; DECISIONS §32 Q11–Q16, Q21]: the register, the device's file (holder through HR's
@@ -145,7 +147,15 @@ export function ItAssetsPage() {
           ))}
         </div>
       )}
-      <Card>
+      {/* On a phone the filters fold behind one filter button [DECISIONS §46 M1, M2, M7]; from `md` up the card as it was. */}
+      <Card className={FILTER_CARD}>
+        <FilterBar
+          active={activeFilterCount(filters)}
+          onClear={() => {
+            setParams(new URLSearchParams(), { replace: true });
+            setPage(1);
+          }}
+        >
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
           <Input placeholder={t('it.assets.search')} value={filters.q} onChange={(e) => set('q', e.target.value)} />
           <Select value={filters.typeCode} onChange={(e) => set('typeCode', e.target.value)} aria-label={t('it.assets.fields.type')}>
@@ -182,6 +192,7 @@ export function ItAssetsPage() {
           <input type="checkbox" checked={filters.retired === 'true'} onChange={(e) => set('retired', e.target.checked ? 'true' : '')} />
           {t('it.assets.showRetired')}
         </label>
+        </FilterBar>
       </Card>
       <div className="mt-4">
         {q.isError ? (
@@ -492,7 +503,7 @@ export function ItAssetFilePage() {
               <ul className="space-y-1 text-sm">
                 {a.tickets.map((x) => (
                   <li key={x._id}>
-                    <Link to={`/it/support/ticket/${x._id}`} className="font-mono text-brand-700 hover:underline" dir="ltr">
+                    <Link to={`/it/support/ticket/${x._id}`} className={`font-mono text-brand-700 hover:underline ${TAP}`} dir="ltr">
                       {x.number}
                     </Link>{' '}
                     — {x.subject}
@@ -568,14 +579,14 @@ function useAssetWrite(a: AssetFull, onClose: () => void) {
 export function DialogButtons({ onClose, loading }: { onClose: () => void; loading: boolean }) {
   const { t } = useTranslation();
   return (
-    <div className="flex justify-end gap-2">
+    <FormActions>
       <Button type="button" variant="secondary" onClick={onClose}>
         {t('actions.cancel')}
       </Button>
       <Button type="submit" loading={loading}>
         {t('actions.save')}
       </Button>
-    </div>
+    </FormActions>
   );
 }
 
@@ -1236,21 +1247,24 @@ function SubscriptionDialog({ s, meta, onClose }: { s: Subscription | null; meta
           <ul className="max-h-48 space-y-1 overflow-y-auto rounded border border-slate-200 p-2 text-sm">
             {(assets.data?.items ?? []).map((a) => (
               <li key={a._id} className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={a._id in picked}
-                  onChange={(e) => {
-                    const next = { ...picked };
-                    if (e.target.checked) next[a._id] = '';
-                    else delete next[a._id];
-                    setPicked(next);
-                  }}
-                  aria-label={a.number}
-                />
-                <span className="font-mono text-xs" dir="ltr">
-                  {a.number}
-                </span>
-                <span className="flex-1 truncate">{[a.typeAr, a.brand, a.model].filter(Boolean).join(' ')}</span>
+                {/* The box, its number and its words are one label: a 44px row to tick on a phone (DECISIONS §46 M7). */}
+                <label className={`flex min-w-0 flex-1 items-center gap-2 ${TAP_ROW}`}>
+                  <input
+                    type="checkbox"
+                    checked={a._id in picked}
+                    onChange={(e) => {
+                      const next = { ...picked };
+                      if (e.target.checked) next[a._id] = '';
+                      else delete next[a._id];
+                      setPicked(next);
+                    }}
+                    aria-label={a.number}
+                  />
+                  <span className="font-mono text-xs" dir="ltr">
+                    {a.number}
+                  </span>
+                  <span className="flex-1 truncate">{[a.typeAr, a.brand, a.model].filter(Boolean).join(' ')}</span>
+                </label>
                 {f.split === 'per_device' && a._id in picked && <Input className="w-28" type="number" dir="ltr" step="0.01" min="0" value={picked[a._id]} onChange={(e) => setPicked({ ...picked, [a._id]: e.target.value })} aria-label={t('it.subs.share')} />}
               </li>
             ))}
