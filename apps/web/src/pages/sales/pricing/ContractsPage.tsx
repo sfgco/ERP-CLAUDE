@@ -26,12 +26,17 @@ import {
   Td,
   Textarea,
   cx,
+  DateInput,
+  FormActions,
+  activeFilterCount,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { sar } from '../../hr/_data';
 import { useCustomers } from '../_data';
 import { contractTone, useContract, useContracts } from './_data';
+import { FilterBar } from '@/shared/ui/FilterBar';
+import { TAP, TAP_ROW } from '../_mobile';
 
 /** العقود الدورية [SAL §7.4, §6.3]: list with the expiring filter, and the contract page with schedule, alerts, renewal and the cooperation certificate. */
 export function ContractsPage() {
@@ -64,7 +69,11 @@ export function ContractsPage() {
           ) : undefined
         }
       />
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <FilterBar
+        className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
+        active={activeFilterCount(params)}
+        onClear={() => setParams(new URLSearchParams(), { replace: true })}
+      >
         <Select
           value={get('state')}
           onChange={(e) => setParam('state', e.target.value)}
@@ -77,7 +86,7 @@ export function ContractsPage() {
             </option>
           ))}
         </Select>
-        <label className="flex items-center gap-2 text-sm">
+        <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
           <input
             type="checkbox"
             checked={get('expiring') === 'true'}
@@ -85,7 +94,7 @@ export function ContractsPage() {
           />{' '}
           {t('sales.contracts.expiringSoon')}
         </label>
-      </div>
+      </FilterBar>
       <Card>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />
@@ -95,6 +104,8 @@ export function ContractsPage() {
           <EmptyState title={t('sales.contracts.empty')} />
         ) : (
           <Table
+            // A phone card: the number, the customer, the end, the days left and the state [DECISIONS §46 M4].
+            primary={[0, 1, 4, 5, 6]}
             head={[
               t('common.number'),
               t('sales.customers.nameAr'),
@@ -243,18 +254,14 @@ function ContractDialog({
           </Field>
           <div />
           <Field label={t('sales.contracts.start')} required>
-            <Input
-              type="date"
-              dir="ltr"
+            <DateInput
               value={v.startDate}
               onChange={(e) => setV({ ...v, startDate: e.target.value })}
               required
             />
           </Field>
           <Field label={t('sales.contracts.end')} required>
-            <Input
-              type="date"
-              dir="ltr"
+            <DateInput
               value={v.endDate}
               onChange={(e) => setV({ ...v, endDate: e.target.value })}
               required
@@ -264,8 +271,9 @@ function ContractDialog({
         <div className="space-y-2">
           <div className="text-sm font-medium">{t('sales.contracts.items')}</div>
           {items.map((it, i) => (
-            <div key={i} className="grid grid-cols-[1fr_70px_90px_100px] gap-2">
+            <div key={i} className="grid grid-cols-[1fr_70px_90px_100px] gap-2 max-md:grid-cols-2">
               <Input
+                className="max-md:col-span-2"
                 value={it.descriptionAr}
                 onChange={(e) =>
                   setItems(items.map((x, j) => (j === i ? { ...x, descriptionAr: e.target.value } : x)))
@@ -325,7 +333,7 @@ function ContractDialog({
         <Field label={t('sales.customers.notes')}>
           <Textarea rows={2} value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
@@ -336,7 +344,7 @@ function ContractDialog({
           >
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -379,7 +387,7 @@ export function ContractPage() {
             {c.yearOrMore && <Badge tone="brand">{t('sales.contracts.yearOrMore')}</Badge>}
             <Link
               to={`/finance/invoices?contractId=${c._id}`}
-              className="text-sm text-brand-700 hover:underline"
+              className={`text-sm text-brand-700 hover:underline ${TAP}`}
             >
               {t('sales.invoices.title')}
             </Link>
@@ -427,7 +435,7 @@ export function ContractPage() {
               <Row
                 k={t('sales.contracts.renewalOf')}
                 v={
-                  <Link to={`/sales/contracts/${c.renewalOf}`} className="text-brand-700 hover:underline">
+                  <Link to={`/sales/contracts/${c.renewalOf}`} className={`text-brand-700 hover:underline ${TAP}`}>
                     {t('sales.contracts.previous')}
                   </Link>
                 }
@@ -460,7 +468,7 @@ export function ContractPage() {
                 <button
                   key={f._id}
                   type="button"
-                  className="inline-flex items-center gap-1 text-xs text-brand-700 hover:underline"
+                  className={`inline-flex items-center gap-1 text-xs text-brand-700 hover:underline ${TAP}`}
                   onClick={() => downloadAttachment(f._id)}
                 >
                   <Paperclip className="size-3" /> {f.originalName}
@@ -497,7 +505,7 @@ export function ContractPage() {
                       {t(`sales.contracts.scheduleStatuses.${s.status}`)}
                     </Badge>
                     {s.invoiceId && (
-                      <Link to={`/finance/invoices/${s.invoiceId}`}>
+                      <Link to={`/finance/invoices/${s.invoiceId}`} className={TAP}>
                         <Badge tone="blue">{t('sales.contracts.invoiced')}</Badge>
                       </Link>
                     )}
@@ -538,9 +546,8 @@ export function ContractPage() {
               }}
             >
               <Field label={t('sales.contracts.plannedAt')}>
-                <Input
+                <DateInput
                   type="datetime-local"
-                  dir="ltr"
                   value={schedule.plannedAt}
                   onChange={(e) => setSchedule({ ...schedule, plannedAt: e.target.value })}
                 />
@@ -660,7 +667,7 @@ export function ContractPage() {
                 onChange={(e) => setSendCert({ ...sendCert!, to: e.target.value })}
               />
             </Field>
-            <div className="flex justify-end">
+            <FormActions>
               <Button
                 onClick={() =>
                   act.mutate({
@@ -673,7 +680,7 @@ export function ContractPage() {
               >
                 {t('actions.send')}
               </Button>
-            </div>
+            </FormActions>
           </div>
         )}
       </Dialog>
@@ -742,12 +749,12 @@ function ScheduleDoneDialog({
         <Field label={t('sales.requests.notes')}>
           <Input value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit">{t('sales.contracts.scheduleStatuses.done')}</Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

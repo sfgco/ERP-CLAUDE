@@ -22,6 +22,7 @@ import { days, formatKpi, kpiTone, pct, tons, useSalesKpi, type BoardCard } from
 import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { Progress } from './SalesDashboardPage';
 import { SalesPeriodControl, TargetMonthsMark, periodQuery, useSalesPeriod } from './period';
+import { TAP } from '../_mobile';
 
 /**
  * لوحة متابعة مؤشرات الأداء [SAL §11, §11.2]: the five KPIs with target, status and pace, the §11.2 board, and the
@@ -197,6 +198,8 @@ export function SalesKpiPage() {
               <EmptyState title={t('sales.kpi.noMaterials')} />
             ) : (
               <Table
+                // A phone card: the material, its tons, its revenue and the price against the market [DECISIONS §46 M4].
+                primary={[0, 1, 2, 5]}
                 head={[
                   t('sales.pricelist.item'),
                   t('sales.kpi.quantity'),
@@ -250,7 +253,7 @@ export function SalesKpiPage() {
                 {t('sales.kpi.notesNotPlaced')}:{' '}
                 <Link
                   to={b.achieved.link ?? '/sales/achieved'}
-                  className="tabular text-brand-700 hover:underline"
+                  className={`tabular text-brand-700 hover:underline ${TAP}`}
                 >
                   <span dir="ltr">{sar(d.notesHalalas)}</span>
                 </Link>
@@ -266,7 +269,7 @@ export function SalesKpiPage() {
 function LinkOr({ c, className }: { c: BoardCard; className?: string }) {
   const v = c.value === null ? '—' : c.value.toLocaleString('ar-SA-u-nu-latn');
   return c.link ? (
-    <Link to={c.link} className={`${className ?? ''} hover:underline`}>
+    <Link to={c.link} className={`${className ?? ''} hover:underline ${TAP}`}>
       {v}
     </Link>
   ) : (

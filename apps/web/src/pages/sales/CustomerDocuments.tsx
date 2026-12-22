@@ -6,7 +6,18 @@ import type { RequestHolder, RequestRoute } from '@eayni/shared';
 import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Spinner, Textarea } from '@/shared/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  Field,
+  FormActions,
+  Spinner,
+  Textarea,
+} from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { sar } from '../hr/_data';
 import { RouteStrip } from './requests/RouteStrip';
@@ -18,6 +29,7 @@ import {
   type Preview,
 } from './pricing/QuotesPage';
 import { QuoteLinesTable } from './pricing/QuoteLinesTable';
+import { TAP_BLOCK } from './_mobile';
 
 type Billing = { at: string; byName: string; note: string } | null;
 export interface CustomerDocs {
@@ -137,7 +149,7 @@ export function CustomerDocumentsTab({ customerId }: { customerId: string }) {
       {section(t('sales.customers.docs.contracts'), d.contracts, (rows) =>
         rows.map((c) => (
           <li key={c._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <Link to={`/sales/contracts/${c._id}`} className="hover:underline">
+            <Link to={`/sales/contracts/${c._id}`} className={`hover:underline ${TAP_BLOCK}`}>
               <span className="tabular text-xs text-slate-500">{c.number}</span>{' '}
               <span className="font-medium">{c.contractType ?? t('sales.customers.docs.contracts')}</span>
               <span className="block text-xs text-slate-500">
@@ -160,7 +172,7 @@ export function CustomerDocumentsTab({ customerId }: { customerId: string }) {
       {section(t('sales.customers.docs.quotes'), d.quotes, (rows) =>
         rows.map((x) => (
           <li key={x._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <Link to={`/sales/quotes/${x._id}`} className="hover:underline">
+            <Link to={`/sales/quotes/${x._id}`} className={`hover:underline ${TAP_BLOCK}`}>
               <span className="tabular text-xs text-slate-500">{x.number}</span>
               {x.version > 1 && <span className="text-xs text-slate-500"> v{x.version}</span>}{' '}
               {x.directSale && <Badge tone="brand">{t('sales.customers.docs.directSale')}</Badge>}
@@ -176,7 +188,7 @@ export function CustomerDocumentsTab({ customerId }: { customerId: string }) {
         rows.map((r) => (
           <li key={r._id} className="space-y-1 py-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Link to={`/sales/requests/${r._id}`} className="hover:underline">
+              <Link to={`/sales/requests/${r._id}`} className={`hover:underline ${TAP_BLOCK}`}>
                 <span className="tabular text-xs text-slate-500">{r.number}</span>{' '}
                 <span className="font-medium">{r.typeAr}</span>
               </Link>
@@ -194,7 +206,7 @@ export function CustomerDocumentsTab({ customerId }: { customerId: string }) {
       {section(t('sales.customers.docs.orders'), d.orders, (rows) =>
         rows.map((o) => (
           <li key={o._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <Link to={`/sales/quotes/${o.quoteId}`} className="hover:underline">
+            <Link to={`/sales/quotes/${o.quoteId}`} className={`hover:underline ${TAP_BLOCK}`}>
               <span className="tabular text-xs text-slate-500">{o.number}</span>{' '}
               <span className="text-xs">{t(`sales.orderStates.${o.state}`, { defaultValue: o.state })}</span>
               {o.billingRequest && (
@@ -218,7 +230,7 @@ export function CustomerDocumentsTab({ customerId }: { customerId: string }) {
         {section(t('sales.customers.docs.invoices'), d.invoices, (rows) =>
           rows.map((i) => (
             <li key={i._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <Link to={`/finance/invoices/${i._id}`} className="hover:underline">
+              <Link to={`/finance/invoices/${i._id}`} className={`hover:underline ${TAP_BLOCK}`}>
                 <span className="tabular text-xs text-slate-500">
                   {t('sales.customers.docs.invoiceNumber')}: {i.externalNumber ?? i.number ?? '—'}
                 </span>
@@ -421,11 +433,11 @@ export function BillingDialog({
             </div>
           )}
           <p className="text-xs text-slate-500">{t('sales.customers.billing.noIssue')}</p>
-          <div className="flex justify-end">
+          <FormActions>
             <Button variant="secondary" onClick={onClose}>
               {t('actions.cancel')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       )}
     </Dialog>

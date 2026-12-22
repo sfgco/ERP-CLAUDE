@@ -7,10 +7,11 @@ import { get, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, FormActions, activeFilterCount } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { PRIORITY_TONE, TRANSFER_TONE, query, useTransfersMeta, type ActionView, type ConversationFull, type TransferCard, type TransferFull } from './_data';
-import { Attachments, FilesInput, LogList, Row, useFiles } from './_ui';
+import { Attachments, FilesInput, LogList, Row, useFiles, TAP, TAP_ROW } from './_ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 
 /**
  * «نظام تحويل الطلبات إلى الأقسام المختصة» [CS §6.7, §6.13.7]. The same pages serve Customer Service («التحويلات») and
@@ -58,7 +59,11 @@ function TransfersList({ incoming }: { incoming: boolean }) {
   const q = useQuery({ queryKey: ['cs', 'transfers', params], queryFn: () => get<List>(`/cs/transfers${query(params)}`) });
   return (
     <>
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <FilterBar
+        className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
+        active={activeFilterCount(sp, { defaults: { open: 'all' } })}
+        onClear={() => setSp({}, { replace: true })}
+      >
         <Input className="col-span-2 sm:col-span-1" placeholder={t('cs.transfer.search')} defaultValue={f.q} onBlur={(e) => set('q', e.target.value.trim())} onKeyDown={(e) => e.key === 'Enter' && set('q', (e.target as HTMLInputElement).value.trim())} />
         <Select
           value={stateValue}
@@ -103,7 +108,7 @@ function TransfersList({ incoming }: { incoming: boolean }) {
             </Button>
           )}
         </div>
-      </div>
+      </FilterBar>
       {routed && <p className="mb-3 text-sm text-slate-600">{t('cs.transfer.routedHint')}</p>}
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
@@ -282,7 +287,7 @@ export function TransferPage() {
             </div>
             <Row label={t('cs.conv.customer')}>
               {x.customerId ? (
-                <Link to={`/cs/customers/${x.customerId}`} className="text-brand-700 hover:underline">
+                <Link to={`/cs/customers/${x.customerId}`} className={`text-brand-700 hover:underline ${TAP}`}>
                   {x.customerName}
                 </Link>
               ) : (
@@ -296,7 +301,7 @@ export function TransferPage() {
             )}
             {x.conversationId && (
               <Row label={t('cs.conv.number')}>
-                <Link to={`/cs/conversations/${x.conversationId}`} className="text-brand-700 hover:underline tabular">
+                <Link to={`/cs/conversations/${x.conversationId}`} className={`text-brand-700 hover:underline tabular ${TAP}`}>
                   {x.conversationNumber}
                 </Link>
               </Row>
@@ -372,21 +377,21 @@ function TransferActionDialog({ id, action, onClose, onDone }: { id: string; act
           </Field>
         )}
         {action.code === 'withdraw' && (
-          <label className="flex items-center gap-2 text-sm">
+          <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
             <input type="checkbox" checked={misrouted} onChange={(e) => setMisrouted(e.target.checked)} />
             {t('cs.transfer.withdrawMisrouted')}
           </label>
         )}
         {action.code === 'close' && <p className="text-sm text-slate-600">{t('cs.transfer.closeHint')}</p>}
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending}>
             {t('actions.confirm')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -413,14 +418,14 @@ function AssignTransferDialog({ id, current, onClose, onDone }: { id: string; cu
           </Select>
         </Field>
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button loading={m.isPending} disabled={!assignee} onClick={() => m.mutate()}>
             {t('actions.confirm')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -493,14 +498,14 @@ export function NewTransferDialog({ conversation, onClose, onDone }: { conversat
         </Field>
         <FilesInput files={files} onChange={setFiles} label={t('cs.conv.attachments')} />
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending}>
             {t('cs.transfer.send')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
