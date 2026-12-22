@@ -16,8 +16,11 @@ import {
   Table,
   Td,
   cx,
+  activeFilterCount,
 } from '@/shared/ui';
 import { holderTone, stateTone, useRequests, useRequestsMeta } from './_data';
+import { FilterBar } from '@/shared/ui/FilterBar';
+import { TAP_ROW } from '../_mobile';
 
 /**
  * الطلبات البيعية [SAL §5, §18] for Sales, and «الطلبات الواردة من المبيعات» for Procurement / Finance / Operations
@@ -73,7 +76,11 @@ export function RequestsPage({ incoming = false }: { incoming?: boolean }) {
           ) : undefined
         }
       />
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <FilterBar
+        className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
+        active={activeFilterCount(params)}
+        onClear={() => setParams(new URLSearchParams(), { replace: true })}
+      >
         <Input
           value={get('q')}
           onChange={(e) => setParam('q', e.target.value)}
@@ -131,7 +138,7 @@ export function RequestsPage({ incoming = false }: { incoming?: boolean }) {
             <option value="mine">{t('sales.requests.views.mine')}</option>
           </Select>
         )}
-        <label className="flex items-center gap-2 text-sm">
+        <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
           <input
             type="checkbox"
             checked={get('open') === 'true'}
@@ -139,7 +146,7 @@ export function RequestsPage({ incoming = false }: { incoming?: boolean }) {
           />{' '}
           {t('sales.requests.openOnly')}
         </label>
-        <label className="flex items-center gap-2 text-sm">
+        <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
           <input
             type="checkbox"
             checked={get('overdue') === 'true'}
@@ -148,7 +155,7 @@ export function RequestsPage({ incoming = false }: { incoming?: boolean }) {
           {t('sales.requests.overdueOnly')}
         </label>
         {incoming && (
-          <label className="flex items-center gap-2 text-sm">
+          <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
             <input
               type="checkbox"
               checked={get('history') === 'true'}
@@ -157,7 +164,7 @@ export function RequestsPage({ incoming = false }: { incoming?: boolean }) {
             {t('sales.requests.includeHistory')}
           </label>
         )}
-      </div>
+      </FilterBar>
       <Card>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />
@@ -166,59 +173,47 @@ export function RequestsPage({ incoming = false }: { incoming?: boolean }) {
         ) : !list.data?.items.length ? (
           <EmptyState title={t('sales.requests.empty')} />
         ) : (
-          <>
-            <div className="hidden md:block">
-              <Table
-                head={[
-                  t('common.number'),
-                  t('sales.services.title'),
-                  t('sales.customers.nameAr'),
-                  t('sales.customers.owner'),
-                  t('sales.requests.holder'),
-                  t('common.status'),
-                  t('sales.requests.dueAt'),
-                ]}
+          <Table
+            // A phone card [DECISIONS §46 M4]: the service, the customer, who holds it, its state and its due date —
+            // what the retired phone list showed; a tap on the card opens the request, as the row does.
+            primary={[1, 2, 4, 5, 6]}
+            head={[
+              t('common.number'),
+              t('sales.services.title'),
+              t('sales.customers.nameAr'),
+              t('sales.customers.owner'),
+              t('sales.requests.holder'),
+              t('common.status'),
+              t('sales.requests.dueAt'),
+            ]}
+          >
+            {list.data.items.map((r) => (
+              <tr
+                key={r._id}
+                className="cursor-pointer hover:bg-slate-50"
+                onClick={() => nav(`/sales/requests/${r._id}`)}
               >
-                {list.data.items.map((r) => (
-                  <tr
-                    key={r._id}
-                    className="cursor-pointer hover:bg-slate-50"
-                    onClick={() => nav(`/sales/requests/${r._id}`)}
-                  >
-                    <Td className="tabular text-xs text-slate-500">{r.number}</Td>
-                    <Td className="font-medium">{t(`sales.services.${r.type}`)}</Td>
-                    <Td>{r.customerName}</Td>
-                    <Td>{r.ownerName}</Td>
-                    <Td>
-                      <Badge tone={holderTone[r.holder]}>{t(`sales.requests.holders.${r.holder}`)}</Badge>
-                    </Td>
-                    <Td>
-                      <Badge tone={stateTone(r.state)}>{r.stateAr}</Badge>
-                    </Td>
-                    <Td className={cx('tabular', r.overdue && 'text-red-700')}>
-                      {r.dueAt ? formatDate(r.dueAt) : '—'}
-                    </Td>
-                  </tr>
-                ))}
-              </Table>
-            </div>
-            <ul className="divide-y divide-slate-100 md:hidden">
-              {list.data.items.map((r) => (
-                <li key={r._id} className="py-3">
-                  <Link to={`/sales/requests/${r._id}`} className="block">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium">{t(`sales.services.${r.type}`)}</span>
-                      <Badge tone={stateTone(r.state)}>{r.stateAr}</Badge>
-                    </div>
-                    <div className="mt-0.5 text-xs text-slate-500">
-                      {r.number} · {r.customerName} · {t(`sales.requests.holders.${r.holder}`)}
-                      {r.overdue && <span className="text-red-700"> · {t('sales.requests.overdue')}</span>}
-                    </div>
+                <Td className="tabular text-xs text-slate-500">{r.number}</Td>
+                <Td className="font-medium">
+                  {/* A real link for the card's heading on a phone (and for a keyboard); unstyled, so the row is unchanged. */}
+                  <Link to={`/sales/requests/${r._id}`} onClick={(e) => e.stopPropagation()}>
+                    {t(`sales.services.${r.type}`)}
                   </Link>
-                </li>
-              ))}
-            </ul>
-          </>
+                </Td>
+                <Td>{r.customerName}</Td>
+                <Td>{r.ownerName}</Td>
+                <Td>
+                  <Badge tone={holderTone[r.holder]}>{t(`sales.requests.holders.${r.holder}`)}</Badge>
+                </Td>
+                <Td>
+                  <Badge tone={stateTone(r.state)}>{r.stateAr}</Badge>
+                </Td>
+                <Td className={cx('tabular', r.overdue && 'text-red-700')}>
+                  {r.dueAt ? formatDate(r.dueAt) : '—'}
+                </Td>
+              </tr>
+            ))}
+          </Table>
         )}
       </Card>
       {!incoming && can('sales.requests', 'create') && (

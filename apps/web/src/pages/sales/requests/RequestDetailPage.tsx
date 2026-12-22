@@ -23,6 +23,8 @@ import {
   Spinner,
   Textarea,
   cx,
+  DateInput,
+  FormActions,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
@@ -43,6 +45,7 @@ import {
   type RequestDetail,
 } from './_data';
 import { MaterialsPicker } from './NewRequestPage';
+import { TAP } from '../_mobile';
 
 type Panel = 'inspection' | 'assessment' | 'task' | null;
 
@@ -75,7 +78,7 @@ export function RequestDetailPage() {
           <button
             key={fid}
             type="button"
-            className="inline-flex items-center gap-1 text-xs text-brand-700 hover:underline"
+            className={`inline-flex items-center gap-1 text-xs text-brand-700 hover:underline ${TAP}`}
             onClick={() => downloadAttachment(fid)}
           >
             <Paperclip className="size-3" /> {fileName(fid)}
@@ -128,7 +131,7 @@ export function RequestDetailPage() {
         <Info
           label={t('sales.customers.nameAr')}
           value={
-            <Link to={`/sales/customers/${r.customerId}`} className="text-brand-700 hover:underline">
+            <Link to={`/sales/customers/${r.customerId}`} className={`text-brand-700 hover:underline ${TAP}`}>
               {r.customerName}
             </Link>
           }
@@ -642,7 +645,7 @@ function FactsDialog({
               label={t('sales.requestFields.requestedDeliveryDate')}
               error={errors.requestedDeliveryDate}
             >
-              <Input type="date" dir="ltr" value={delivery} onChange={(e) => setDelivery(e.target.value)} />
+              <DateInput value={delivery} onChange={(e) => setDelivery(e.target.value)} />
             </Field>
             <Field label={t('sales.requestFields.siteContactId')} error={errors.siteContactId}>
               {customer.data && !customer.data.contacts.length ? (
@@ -672,14 +675,14 @@ function FactsDialog({
             <p className="text-xs text-slate-500">{t('sales.requests.facts.autoHandover')}</p>
           </>
         )}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -922,7 +925,7 @@ function ActionDialog({
         >
           <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
@@ -933,7 +936,7 @@ function ActionDialog({
           >
             {t('actions.confirm')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -1034,14 +1037,14 @@ function InspectionDialog({
         <Field label={t('sales.requests.notes')}>
           <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending} disabled={!photos.length || !condition.trim()}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -1152,14 +1155,14 @@ function AssessmentDialog({
             {p.fileName}
           </div>
         ))}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending} disabled={!v.result.trim()}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -1256,17 +1259,15 @@ function ScrapTaskDialog({
             />
           </Field>
           <Field label={t('sales.requests.tasks.assignedAt')}>
-            <Input
+            <DateInput
               type="datetime-local"
-              dir="ltr"
               value={v.assignedAt}
               onChange={(e) => setV({ ...v, assignedAt: e.target.value })}
             />
           </Field>
           <Field label={t('sales.requests.tasks.visitAt')}>
-            <Input
+            <DateInput
               type="datetime-local"
-              dir="ltr"
               value={v.visitAt}
               onChange={(e) => setV({ ...v, visitAt: e.target.value })}
             />
@@ -1275,14 +1276,14 @@ function ScrapTaskDialog({
         <Field label={t('sales.requests.notes')}>
           <Textarea rows={2} value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending} disabled={!v.assigneeUserId || !v.taskType.trim()}>
             {t('sales.requests.tasks.submit')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -1465,14 +1466,14 @@ function DelayReasonDialog({
             ))}
           </Select>
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => m.mutate()} loading={m.isPending} disabled={reason.trim().length < 2}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );

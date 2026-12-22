@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { get } from '@/lib/api';
 import { Card, EmptyState, PageHeader, QueryError, Spinner } from '@/shared/ui';
 import { type ConversationCard } from './_data';
-import { ConversationItem, Stat } from './_ui';
+import { ConversationItem, Stat, TAP, TAP_H } from './_ui';
 import { useCsMeta } from './_data';
 import { SandboxBox } from './ManagementPages';
 
@@ -40,7 +40,7 @@ export function CsHomePage() {
             <Link to="/cs/inbox?state=completed"><Stat label={t('cs.home.completed')} value={d.counts.completed} /></Link>
           </div>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <Card title={t('cs.home.mine')} className="lg:col-span-2" actions={<Link to="/cs/inbox?open=true&assignee=me" className="text-sm text-brand-700 hover:underline">{t('cs.home.all')}</Link>}>
+            <Card title={t('cs.home.mine')} className="lg:col-span-2" actions={<Link to="/cs/inbox?open=true&assignee=me" className={`text-sm text-brand-700 hover:underline ${TAP}`}>{t('cs.home.all')}</Link>}>
               {!d.mine.length ? (
                 <EmptyState title={t('cs.home.noMine')} />
               ) : (
@@ -58,7 +58,7 @@ export function CsHomePage() {
                 <ul className="divide-y divide-slate-100 text-sm">
                   {d.byType.map((x) => (
                     <li key={x.key}>
-                      <Link to={`/cs/inbox?open=true&type=${x.key}`} className="flex items-center justify-between py-1.5 hover:text-brand-700">
+                      <Link to={`/cs/inbox?open=true&type=${x.key}`} className={`flex items-center justify-between py-1.5 hover:text-brand-700 ${TAP_H}`}>
                         <span>{x.labelAr}</span>
                         <span className="tabular font-medium">{x.open}</span>
                       </Link>
@@ -71,7 +71,7 @@ export function CsHomePage() {
                 <ul className="divide-y divide-slate-100 text-sm">
                   {d.byChannel.map((x) => (
                     <li key={x.key}>
-                      <Link to={`/cs/inbox?open=true&channel=${x.key}`} className="flex items-center justify-between py-1.5 hover:text-brand-700">
+                      <Link to={`/cs/inbox?open=true&channel=${x.key}`} className={`flex items-center justify-between py-1.5 hover:text-brand-700 ${TAP_H}`}>
                         <span>{x.labelAr}</span>
                         <span className="tabular font-medium">{x.open}</span>
                       </Link>

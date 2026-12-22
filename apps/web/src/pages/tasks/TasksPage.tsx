@@ -45,7 +45,7 @@ export function TasksPage({ view = 'mine' }: { view?: 'mine' | 'assigned' }) {
         actions={
           <>
             {wideReader && (
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex items-center gap-2 text-sm max-md:min-h-11">
                 <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />{' '}
                 {t('tasks.mine')}
               </label>
@@ -82,9 +82,12 @@ export function TasksPage({ view = 'mine' }: { view?: 'mine' | 'assigned' }) {
                 <Td className="tabular text-xs text-slate-500">{task.number}</Td>
                 <Td className="font-medium">
                   {task.title}
-                  {!assigned && task.assigneeId && task.assigneeId !== user?.id && task.assignerId === user?.id && (
-                    <span className="ms-2 text-xs text-slate-500">{t('tasks.assignedByMe')}</span>
-                  )}
+                  {!assigned &&
+                    task.assigneeId &&
+                    task.assigneeId !== user?.id &&
+                    task.assignerId === user?.id && (
+                      <span className="ms-2 text-xs text-slate-500">{t('tasks.assignedByMe')}</span>
+                    )}
                 </Td>
                 {assigned && <Td>{nameOf(task.assigneeId)}</Td>}
                 <Td>{t(`tasks.priorities.${task.priority}`)}</Td>

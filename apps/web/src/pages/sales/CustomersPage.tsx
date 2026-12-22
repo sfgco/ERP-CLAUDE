@@ -29,8 +29,10 @@ import {
   Td,
   Textarea,
   activeFilterCount,
+  FormActions,
 } from '@/shared/ui';
 import { FilterBar } from '@/shared/ui/FilterBar';
+import { TAP_BOX, TAP_ROW } from './_mobile';
 import { useToast } from '@/shared/ui/Toast';
 import { NewCustomerDialog } from './NewCustomerDialog';
 import { DrillBanner, useDrill, type DrillKey } from './DrillFilters';
@@ -107,6 +109,16 @@ export function CustomersPage() {
   const toggle = (id: string) =>
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const pages = Math.max(1, Math.ceil((list.data?.total ?? 0) / 50));
+  // A phone card [DECISIONS §46 M4]: the name heads it, then the status, the contract's state, the owner and the next
+  // follow-up — what the retired phone list showed; the number, city, last contact and tags open with «عرض التفاصيل».
+  const at = manager ? 1 : 0;
+  const cardColumns = [
+    at + 1,
+    at + 3,
+    ...(seesContracts ? [at + 4] : []),
+    at + (seesContracts ? 5 : 4),
+    at + (seesContracts ? 7 : 6),
+  ];
 
   return (
     <>
@@ -190,7 +202,7 @@ export function CustomersPage() {
             <option value="none">{t('sales.customers.noContract')}</option>
           </Select>
         )}
-        <label className="flex items-center gap-2 text-sm">
+        <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
           <input
             type="checkbox"
             checked={get('referredFromCs') === 'true'}
@@ -248,7 +260,7 @@ export function CustomersPage() {
             ))}
           </Select>
         )}
-        <label className="flex items-center gap-2 text-sm">
+        <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
           <input
             type="checkbox"
             checked={get('followUpDue') === 'true'}
@@ -280,91 +292,65 @@ export function CustomersPage() {
           <EmptyState title={t('sales.customers.empty')} hint={t('sales.customers.emptyHint')} />
         ) : (
           <>
-            <div className="hidden md:block">
-              <Table
-                head={[
-                  ...(manager ? [''] : []),
-                  t('common.number'),
-                  t('sales.customers.nameAr'),
-                  t('sales.customers.city'),
-                  t('sales.customers.status'),
-                  ...(seesContracts ? [t('sales.customers.contractState')] : []),
-                  t('sales.customers.owner'),
-                  t('sales.customers.lastContact'),
-                  t('sales.customers.nextFollowUp'),
-                  t('sales.tags.title'),
-                ]}
-              >
-                {list.data.items.map((c) => (
-                  <tr key={c._id} className="hover:bg-slate-50">
-                    {manager && (
-                      <Td>
+            <Table
+              primary={cardColumns}
+              head={[
+                ...(manager ? [''] : []),
+                t('common.number'),
+                t('sales.customers.nameAr'),
+                t('sales.customers.city'),
+                t('sales.customers.status'),
+                ...(seesContracts ? [t('sales.customers.contractState')] : []),
+                t('sales.customers.owner'),
+                t('sales.customers.lastContact'),
+                t('sales.customers.nextFollowUp'),
+                t('sales.tags.title'),
+              ]}
+            >
+              {list.data.items.map((c) => (
+                <tr key={c._id} className="hover:bg-slate-50">
+                  {manager && (
+                    <Td>
+                      {/* A 44px square around the box on a phone [DECISIONS §46 M4]; nothing from md up. */}
+                      <label className={TAP_BOX}>
                         <input
                           type="checkbox"
                           checked={selected.includes(c._id)}
                           onChange={() => toggle(c._id)}
                           aria-label={c.nameAr}
                         />
-                      </Td>
-                    )}
-                    <Td className="tabular text-xs text-slate-500">{c.number}</Td>
-                    <Td className="font-medium">
-                      <Link to={`/sales/customers/${c._id}`} className="hover:underline">
-                        {c.nameAr}
-                      </Link>
-                      {c.classification && (
-                        <Badge tone="brand">{t(`sales.classifications.${c.classification}`)}</Badge>
-                      )}
+                      </label>
                     </Td>
-                    <Td>{c.city ?? '—'}</Td>
-                    <Td>
-                      <Badge tone={statusTone[c.status]}>{t(`sales.statuses.${c.status}`)}</Badge>
-                    </Td>
-                    {seesContracts && (
-                      <Td className="text-xs">
-                        {c.contractState ? t(`sales.contractStates.${c.contractState}`) : '—'}
-                      </Td>
-                    )}
-                    <Td>{c.ownerName}</Td>
-                    <Td className="tabular">{c.lastContactAt ? formatDate(c.lastContactAt) : '—'}</Td>
-                    <Td
-                      className={`tabular ${c.nextFollowUpAt && new Date(c.nextFollowUpAt) < new Date() ? 'text-red-700' : ''}`}
-                    >
-                      {c.nextFollowUpAt ? formatDate(c.nextFollowUpAt) : '—'}
-                    </Td>
-                    <Td className="text-xs text-slate-600">{c.tags.join(' ')}</Td>
-                  </tr>
-                ))}
-              </Table>
-            </div>
-            <ul className="divide-y divide-slate-100 md:hidden">
-              {list.data.items.map((c) => (
-                <li key={c._id} className="flex items-start gap-3 py-3">
-                  {manager && (
-                    <input
-                      type="checkbox"
-                      className="mt-1"
-                      checked={selected.includes(c._id)}
-                      onChange={() => toggle(c._id)}
-                      aria-label={c.nameAr}
-                    />
                   )}
-                  <Link to={`/sales/customers/${c._id}`} className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate font-medium">{c.nameAr}</span>
-                      <Badge tone={statusTone[c.status]}>{t(`sales.statuses.${c.status}`)}</Badge>
-                    </div>
-                    <div className="mt-0.5 text-xs text-slate-500">
-                      {c.number} · {c.ownerName}
-                      {c.contractState &&
-                        ` · ${t('sales.customers.contractState')}: ${t(`sales.contractStates.${c.contractState}`)}`}
-                      {c.nextFollowUpAt &&
-                        ` · ${t('sales.customers.nextFollowUp')}: ${formatDate(c.nextFollowUpAt)}`}
-                    </div>
-                  </Link>
-                </li>
+                  <Td className="tabular text-xs text-slate-500">{c.number}</Td>
+                  <Td className="font-medium">
+                    <Link to={`/sales/customers/${c._id}`} className="hover:underline">
+                      {c.nameAr}
+                    </Link>
+                    {c.classification && (
+                      <Badge tone="brand">{t(`sales.classifications.${c.classification}`)}</Badge>
+                    )}
+                  </Td>
+                  <Td>{c.city ?? '—'}</Td>
+                  <Td>
+                    <Badge tone={statusTone[c.status]}>{t(`sales.statuses.${c.status}`)}</Badge>
+                  </Td>
+                  {seesContracts && (
+                    <Td className="text-xs">
+                      {c.contractState ? t(`sales.contractStates.${c.contractState}`) : '—'}
+                    </Td>
+                  )}
+                  <Td>{c.ownerName}</Td>
+                  <Td className="tabular">{c.lastContactAt ? formatDate(c.lastContactAt) : '—'}</Td>
+                  <Td
+                    className={`tabular ${c.nextFollowUpAt && new Date(c.nextFollowUpAt) < new Date() ? 'text-red-700' : ''}`}
+                  >
+                    {c.nextFollowUpAt ? formatDate(c.nextFollowUpAt) : '—'}
+                  </Td>
+                  <Td className="text-xs text-slate-600">{c.tags.join(' ')}</Td>
+                </tr>
               ))}
-            </ul>
+            </Table>
             {pages > 1 && (
               <div className="mt-3 flex items-center justify-between text-sm">
                 <Button
@@ -451,7 +437,7 @@ export function TransferDialog({
         <Field label={t('sales.transfer.reason')} required hint={t('sales.transfer.hint')}>
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
@@ -462,7 +448,7 @@ export function TransferDialog({
           >
             {t('sales.transfer.confirm')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );

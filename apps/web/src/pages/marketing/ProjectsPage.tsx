@@ -44,7 +44,7 @@ export function CheckList({
           <label
             key={o.value}
             className={cx(
-              'flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm',
+              'flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm max-md:min-h-11',
               on ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-slate-200 text-slate-700',
             )}
           >

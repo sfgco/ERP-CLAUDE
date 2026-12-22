@@ -29,6 +29,8 @@ import {
   Table,
   Td,
   Textarea,
+  DateInput,
+  FormActions,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { sar } from '../../hr/_data';
@@ -37,6 +39,7 @@ import { usePriceList } from '../pricing/_data';
 import { currentPeriod, tons, useSalesTargets, type TargetRow, type TargetVersion } from './_data';
 import { Progress } from './SalesDashboardPage';
 import { kpiAddressForOwnTargets } from './targetsRedirect';
+import { TAP_H } from '../_mobile';
 
 const fmtValue = (metric: SalesTargetMetric, v: number | null | undefined) =>
   v === null || v === undefined ? '—' : metric === 'quantity' ? tons(v) : sar(v);
@@ -99,9 +102,8 @@ function SalesTargetsManager() {
         {!compare ? (
           <label className="space-y-1 text-sm text-slate-600">
             <span>{t('sales.kpi.period')}</span>
-            <Input
+            <DateInput
               type="month"
-              dir="ltr"
               className="w-44"
               value={period}
               onChange={(e) => e.target.value && set({ period: e.target.value })}
@@ -111,9 +113,8 @@ function SalesTargetsManager() {
           <>
             <label className="space-y-1 text-sm text-slate-600">
               <span>{t('sales.targets.from')}</span>
-              <Input
+              <DateInput
                 type="month"
-                dir="ltr"
                 className="w-44"
                 value={get('from')}
                 onChange={(e) => set({ from: e.target.value })}
@@ -121,9 +122,8 @@ function SalesTargetsManager() {
             </label>
             <label className="space-y-1 text-sm text-slate-600">
               <span>{t('sales.targets.to')}</span>
-              <Input
+              <DateInput
                 type="month"
-                dir="ltr"
                 className="w-44"
                 value={get('to')}
                 onChange={(e) => set({ to: e.target.value })}
@@ -157,6 +157,9 @@ function SalesTargetsManager() {
               />
             ) : (
               <Table
+                // A phone card: the month, whose target, the target, the achieved and whether it was met
+                // [DECISIONS §46 M4].
+                primary={[0, 1, 3, 4, 6]}
                 head={[
                   t('sales.kpi.period'),
                   t('sales.targets.for'),
@@ -213,7 +216,7 @@ function SalesTargetsManager() {
                         <div className="flex gap-1 whitespace-nowrap">
                           <Button
                             variant="ghost"
-                            className="min-h-9 px-2 py-1"
+                            className={`min-h-9 px-2 py-1 ${TAP_H}`}
                             onClick={() => setHistory(r.history)}
                           >
                             {t('sales.targets.history')}
@@ -222,14 +225,14 @@ function SalesTargetsManager() {
                             <>
                               <Button
                                 variant="ghost"
-                                className="min-h-9 px-2 py-1"
+                                className={`min-h-9 px-2 py-1 ${TAP_H}`}
                                 onClick={() => setEditing(r)}
                               >
                                 {t('actions.edit')}
                               </Button>
                               <Button
                                 variant="ghost"
-                                className="min-h-9 px-2 py-1"
+                                className={`min-h-9 px-2 py-1 ${TAP_H}`}
                                 onClick={() => setWithdrawing(r)}
                               >
                                 {t('sales.targets.withdraw')}
@@ -254,7 +257,11 @@ function SalesTargetsManager() {
                       <span>
                         {last.period} — {fmtValue(last.metric, last.value)} — {last.reason}
                       </span>
-                      <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => setHistory(h)}>
+                      <Button
+                        variant="ghost"
+                        className={`min-h-9 px-2 py-1 ${TAP_H}`}
+                        onClick={() => setHistory(h)}
+                      >
                         {t('sales.targets.history')}
                       </Button>
                     </li>
@@ -333,9 +340,8 @@ function TargetDialog({
         {row && <Alert kind="info">{t('sales.targets.versionHint')}</Alert>}
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('sales.kpi.period')} required>
-            <Input
+            <DateInput
               type="month"
-              dir="ltr"
               disabled={locked}
               value={f.period}
               onChange={(e) => setF({ ...f, period: e.target.value })}
@@ -446,7 +452,7 @@ function TargetDialog({
         <Field label={t('sales.targets.reason')} required={!!row} hint={t('sales.targets.reasonHint')}>
           <Textarea rows={2} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
@@ -462,7 +468,7 @@ function TargetDialog({
           >
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -491,7 +497,7 @@ function WithdrawDialog({ row, onClose }: { row: TargetRow; onClose: () => void 
         <Field label={t('sales.targets.reason')} required>
           <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
@@ -503,7 +509,7 @@ function WithdrawDialog({ row, onClose }: { row: TargetRow; onClose: () => void 
           >
             {t('sales.targets.withdraw')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -541,11 +547,11 @@ function HistoryDialog({ versions, onClose }: { versions: TargetVersion[]; onClo
           </li>
         ))}
       </ol>
-      <div className="mt-4 flex justify-end">
+      <FormActions className="mt-4">
         <Button variant="secondary" onClick={onClose}>
           {t('actions.close')}
         </Button>
-      </div>
+      </FormActions>
     </Dialog>
   );
 }

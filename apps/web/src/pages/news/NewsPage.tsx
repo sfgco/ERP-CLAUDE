@@ -4,7 +4,20 @@ import { useTranslation } from 'react-i18next';
 import { Pin } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
-import { Badge, Button, Card, EmptyState, Input, PageHeader, QueryError, Select, Spinner } from '@/shared/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  PageHeader,
+  QueryError,
+  Select,
+  Spinner,
+  activeFilterCount,
+} from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
+import { Segmented } from '@/shared/ui/Segmented';
 import { useDepartments } from '@/lib/lookups';
 import { NewsEditorDialog } from './NewsEditorDialog';
 import { newsTone, useNews } from './_data';
@@ -23,7 +36,13 @@ export function NewsPage({ view: initial = 'feed' }: { view?: View }) {
   const [q, setQ] = useState('');
   const [editor, setEditor] = useState(false);
   const depts = useDepartments(true);
-  const list = useNews({ view, departmentCode: dept || undefined, kind: kind || undefined, q: q || undefined, limit: 50 });
+  const list = useNews({
+    view,
+    departmentCode: dept || undefined,
+    kind: kind || undefined,
+    q: q || undefined,
+    limit: 50,
+  });
   const publisher = can('news', 'create');
   const views: View[] = publisher ? ['feed', 'archive', 'manage', 'pending'] : ['feed', 'archive'];
   return (
@@ -32,22 +51,25 @@ export function NewsPage({ view: initial = 'feed' }: { view?: View }) {
         title={t('news.title')}
         actions={
           <>
-            <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs">
-              {views.map((v) => (
-                <button
-                  key={v}
-                  onClick={() => setView(v)}
-                  className={`rounded-md px-2.5 py-1.5 ${view === v ? 'bg-brand-700 text-white' : 'text-slate-600'}`}
-                >
-                  {t(`news.views.${v}`)}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              items={views.map((v) => ({ key: v, label: t(`news.views.${v}`) }))}
+              value={view}
+              onChange={setView}
+              label={t('news.viewLabel')}
+            />
             {publisher && <Button onClick={() => setEditor(true)}>{t('news.new')}</Button>}
           </>
         }
       />
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <FilterBar
+        className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
+        active={activeFilterCount({ dept, kind, q })}
+        onClear={() => {
+          setDept('');
+          setKind('');
+          setQ('');
+        }}
+      >
         <Select value={dept} onChange={(e) => setDept(e.target.value)} aria-label={t('news.publisher')}>
           <option value="">{t('news.allDepartments')}</option>
           {depts.data?.items.map((d) => (
@@ -62,7 +84,7 @@ export function NewsPage({ view: initial = 'feed' }: { view?: View }) {
           <option value="circular">{t('news.kinds.circular')}</option>
         </Select>
         <Input placeholder={t('actions.search')} value={q} onChange={(e) => setQ(e.target.value)} />
-      </div>
+      </FilterBar>
       {list.isError ? (
         <QueryError error={list.error} onRetry={() => list.refetch()} />
       ) : list.isLoading ? (
@@ -76,7 +98,7 @@ export function NewsPage({ view: initial = 'feed' }: { view?: View }) {
               <div className="flex items-start justify-between gap-2">
                 <Link
                   to={`/news/${n._id}`}
-                  className="text-base font-semibold text-slate-900 hover:underline"
+                  className="text-base font-semibold text-slate-900 hover:underline max-md:min-h-11"
                 >
                   {n.pinned && <Pin className="me-1 inline size-4 text-amber-600" aria-hidden />}
                   {n.title}

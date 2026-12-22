@@ -16,6 +16,7 @@ import { Badge, Button, PageHeader, QueryError, Spinner } from '@/shared/ui';
 import { WhoseDataFilter, readWhoseData, writeWhoseData, type WhoseData } from '@/shared/ui/WhoseDataFilter';
 import { NewCustomerDialog } from './NewCustomerDialog';
 import { useSalesHome, useSalesTeam } from './_data';
+import { TAP } from './_mobile';
 
 const WHOSE_KEY = 'sales.home.whose';
 
@@ -89,7 +90,7 @@ export function SalesHomePage() {
           <div className="mt-2 text-sm text-slate-700">{label}</div>
         </Link>
         {extra && (
-          <Link to={extra.to} className="mt-1 block text-xs text-amber-800 hover:underline">
+          <Link to={extra.to} className={`mt-1 block text-xs text-amber-800 hover:underline ${TAP}`}>
             {extra.label}
           </Link>
         )}

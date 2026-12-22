@@ -7,6 +7,7 @@ import { get, post } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
 import { Badge, Button, Card, EmptyState, PageHeader, QueryError, Spinner, cx } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { OPS_REFERRALS, referralLink } from '@/lib/notificationLinks';
 
 interface N {
@@ -204,7 +205,11 @@ export function NotificationsPage() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [group, setGroup] = useState<string>('');
   const [limit, setLimit] = useState(PAGE);
-  const opsReader = !!useQuery({ queryKey: ['ops', 'meta'], queryFn: () => get<{ reader: boolean }>('/ops/meta'), staleTime: 5 * 60_000 }).data?.reader;
+  const opsReader = !!useQuery({
+    queryKey: ['ops', 'meta'],
+    queryFn: () => get<{ reader: boolean }>('/ops/meta'),
+    staleTime: 5 * 60_000,
+  }).data?.reader;
   const types = group ? GROUPS[group].join(',') : '';
   const q = useQuery({
     queryKey: ['notifications', 'list', unreadOnly, group, limit],
@@ -246,7 +251,7 @@ export function NotificationsPage() {
         subtitle={q.data ? t('notifications.unreadCount', { count: q.data.unread }) : undefined}
         actions={
           <>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex items-center gap-2 text-sm max-md:min-h-11">
               <input type="checkbox" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} />{' '}
               {t('notifications.unreadOnly')}
             </label>
@@ -256,20 +261,23 @@ export function NotificationsPage() {
           </>
         }
       />
-      <div className="mb-3 flex flex-wrap gap-1">
+      {/* The type groups: on a phone behind the filter button (DECISIONS §46 M3); unread-only stays in the header. */}
+      <FilterBar className="mb-3 flex flex-wrap gap-1" active={group ? 1 : 0} onClear={() => setGroup('')}>
         {['', ...Object.keys(GROUPS)].map((g) => (
           <button
             key={g || 'all'}
+            type="button"
+            aria-pressed={group === g}
             onClick={() => setGroup(g)}
             className={cx(
-              'rounded-full px-3 py-1 text-xs',
+              'rounded-full px-3 py-1 text-xs max-md:min-h-11 max-md:rounded-lg max-md:px-4 max-md:text-start',
               group === g ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200',
             )}
           >
             {g ? t(`notifications.groups.${g}`) : t('common.all')}
           </button>
         ))}
-      </div>
+      </FilterBar>
       <Card>
         {q.isError ? (
           <QueryError error={q.error} onRetry={() => q.refetch()} />
@@ -291,6 +299,8 @@ export function NotificationsPage() {
                       <span
                         className={cx(
                           'mt-2 size-2 shrink-0 rounded-full',
+                          // Level with the title, which is a taller link on a phone.
+                          referralLink(n, opsReader) && 'max-md:mt-4.5',
                           n.readAt ? 'bg-transparent' : 'bg-brand-600',
                         )}
                         aria-hidden
@@ -301,7 +311,7 @@ export function NotificationsPage() {
                             <Link
                               to={referralLink(n, opsReader)!}
                               onClick={() => !n.readAt && readOne.mutate(n._id)}
-                              className="hover:underline"
+                              className="hover:underline max-md:py-3"
                             >
                               {n.titleAr}
                             </Link>
@@ -316,7 +326,9 @@ export function NotificationsPage() {
                           </Badge>
                           {OPS_REFERRALS[n.type] && (
                             <Badge tone="brand">
-                              {t('notifications.referredBy', { department: t(`departments.${OPS_REFERRALS[n.type]!.department}`) })}
+                              {t('notifications.referredBy', {
+                                department: t(`departments.${OPS_REFERRALS[n.type]!.department}`),
+                              })}
                             </Badge>
                           )}
                         </div>
@@ -327,7 +339,8 @@ export function NotificationsPage() {
                       </div>
                       {!n.readAt && (
                         <button
-                          className="text-xs text-brand-700 hover:underline"
+                          type="button"
+                          className="text-xs text-brand-700 hover:underline max-md:inline-flex max-md:min-h-11 max-md:shrink-0 max-md:items-center max-md:px-2"
                           onClick={() => readOne.mutate(n._id)}
                         >
                           {t('notifications.markRead')}

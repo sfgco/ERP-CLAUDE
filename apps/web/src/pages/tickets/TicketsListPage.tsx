@@ -15,7 +15,10 @@ import {
   Spinner,
   Table,
   Td,
+  activeFilterCount,
 } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
+import { Segmented } from '@/shared/ui/Segmented';
 import { NewTicketDialog } from './NewTicketDialog';
 import { ticketTone, useTicketTargets, useTickets } from './_data';
 
@@ -60,29 +63,30 @@ export function TicketsListPage({ view: initial }: { view: View }) {
         title={t(`tickets.views.${view}`)}
         actions={
           <>
-            <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs">
-              {(
+            <Segmented
+              items={(
                 [
                   'mine',
                   'assigned',
                   ...(view === 'team' ? ['team' as const] : []),
                   ...(queueVisible ? ['department' as const] : []),
                 ] as View[]
-              ).map((v) => (
-                <button
-                  key={v}
-                  onClick={() => setView(v)}
-                  className={`rounded-md px-2.5 py-1.5 ${view === v ? 'bg-brand-700 text-white' : 'text-slate-600'}`}
-                >
-                  {t(`tickets.views.${v}`)}
-                </button>
-              ))}
-            </div>
+              ).map((v) => ({ key: v, label: t(`tickets.views.${v}`) }))}
+              value={view}
+              onChange={setView}
+              label={t('tickets.viewLabel')}
+            />
             {can('tickets', 'create') && <Button onClick={() => setOpen(true)}>{t('tickets.new')}</Button>}
           </>
         }
       />
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <FilterBar
+        className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
+        active={activeFilterCount({ state, type, unassigned: view === 'department' && unassigned, openOnly })}
+        onClear={() =>
+          setParams(new URLSearchParams(view === initial ? '' : `view=${view}`), { replace: true })
+        }
+      >
         <Select
           value={state}
           onChange={(e) => setParam('state', e.target.value)}
@@ -108,7 +112,7 @@ export function TicketsListPage({ view: initial }: { view: View }) {
           ))}
         </Select>
         {view === 'department' && (
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-sm max-md:min-h-11">
             <input
               type="checkbox"
               checked={unassigned}
@@ -117,11 +121,11 @@ export function TicketsListPage({ view: initial }: { view: View }) {
             {t('tickets.unassignedOnly')}
           </label>
         )}
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-2 text-sm max-md:min-h-11">
           <input type="checkbox" checked={openOnly} onChange={(e) => setParam('open', e.target.checked)} />{' '}
           {t('tickets.openOnly')}
         </label>
-      </div>
+      </FilterBar>
       <Card>
         {q.isError ? (
           <QueryError error={q.error} onRetry={() => q.refetch()} />

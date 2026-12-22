@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { EVENT_TYPES, type EventType } from '@eayni/shared';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
@@ -24,8 +23,10 @@ import {
   Badge,
   Button,
   Card,
+  DateInput,
   Dialog,
   Field,
+  FormActions,
   Input,
   PageHeader,
   QueryError,
@@ -34,9 +35,11 @@ import {
   Textarea,
   cx,
 } from '@/shared/ui';
+import { Segmented } from '@/shared/ui/Segmented';
 import { useToast } from '@/shared/ui/Toast';
 import { useRequestsMeta } from '../sales/requests/_data';
 import { EventDialog, statusTone, typeColor, type Ev } from './EventDialog';
+import { PeriodNav } from './PeriodNav';
 import { LINK_TYPES, eventLineParts, joinLine } from './eventLine';
 
 interface Person {
@@ -166,7 +169,7 @@ export function CalendarPage() {
         key={e._id}
         type="button"
         onClick={() => setSelected(e)}
-        className="flex w-full min-w-0 items-start gap-1.5 rounded-md px-1.5 py-1 text-start text-xs hover:bg-slate-100"
+        className="flex w-full min-w-0 items-start gap-1.5 rounded-md px-1.5 py-1 text-start text-xs hover:bg-slate-100 max-md:min-h-11"
         title={joinLine(line)}
         aria-label={joinLine(line)}
       >
@@ -203,42 +206,19 @@ export function CalendarPage() {
         subtitle={title}
         actions={
           <>
-            <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs">
-              {(['day', 'week', 'month'] as View[]).map((v) => (
-                <button
-                  key={v}
-                  onClick={() => {
-                    setView(v);
-                    setOffset(0);
-                  }}
-                  className={cx(
-                    'rounded-md px-2.5 py-1.5',
-                    view === v ? 'bg-brand-700 text-white' : 'text-slate-600',
-                  )}
-                >
-                  {t(`calendar.views.${v}`)}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5">
-              <button
-                className="rounded-md p-2 hover:bg-slate-100"
-                onClick={() => setOffset((o) => o - 1)}
-                aria-label={t('common.prev')}
-              >
-                <ChevronRight className="size-4" />
-              </button>
-              <button className="px-2 text-sm" onClick={() => setOffset(0)}>
-                {t('calendar.today')}
-              </button>
-              <button
-                className="rounded-md p-2 hover:bg-slate-100"
-                onClick={() => setOffset((o) => o + 1)}
-                aria-label={t('common.next')}
-              >
-                <ChevronLeft className="size-4" />
-              </button>
-            </div>
+            <Segmented
+              items={(['day', 'week', 'month'] as View[]).map((v) => ({
+                key: v,
+                label: t(`calendar.views.${v}`),
+              }))}
+              value={view}
+              onChange={(v) => {
+                setView(v);
+                setOffset(0);
+              }}
+              label={t('calendar.viewLabel')}
+            />
+            <PeriodNav onMove={(step) => setOffset((o) => (step ? o + step : 0))} />
             {can('calendar', 'create') && <Button onClick={() => setOpen(true)}>{t('calendar.new')}</Button>}
           </>
         }
@@ -257,7 +237,8 @@ export function CalendarPage() {
         <Spinner />
       ) : view === 'month' ? (
         <>
-          <div className="space-y-2 sm:hidden">
+          {/* The phone list up to the `md` width, the one breakpoint of the phone layout (DECISIONS §46 M1, M3). */}
+          <div className="space-y-2 md:hidden">
             {monthDays.length === 0 ? (
               <Card>
                 <div className="text-xs text-slate-400">{t('calendar.noEvents')}</div>
@@ -273,7 +254,7 @@ export function CalendarPage() {
               ))
             )}
           </div>
-          <div className="hidden grid-cols-7 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 sm:grid">
+          <div className="hidden grid-cols-7 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 md:grid">
             {days.slice(0, 7).map((d) => (
               <div
                 key={`h${d.toISOString()}`}
@@ -472,16 +453,16 @@ function NewEventDialog({
               ))}
             </Select>
           </Field>
-          <label className="mt-6 flex items-center gap-2 text-sm">
+          <label className="mt-6 flex items-center gap-2 text-sm max-md:mt-0 max-md:min-h-11">
             <input type="checkbox" {...form.register('allDay')} /> {t('calendar.allDay')}
           </label>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={t('calendar.start')} required error={err('startAt')}>
-            <Input type="datetime-local" dir="ltr" {...form.register('startAt', { required })} />
+            <DateInput type="datetime-local" {...form.register('startAt', { required })} />
           </Field>
           <Field label={t('calendar.end')} required error={err('endAt')}>
-            <Input type="datetime-local" dir="ltr" {...form.register('endAt', { required })} />
+            <DateInput type="datetime-local" {...form.register('endAt', { required })} />
           </Field>
         </div>
         {type === 'meeting' && user?.departmentId && (
@@ -511,7 +492,7 @@ function NewEventDialog({
                     <button
                       key={p.userId}
                       type="button"
-                      className="block w-full rounded-md border border-slate-200 px-2 py-1 text-start text-sm hover:bg-slate-50"
+                      className="block w-full rounded-md border border-slate-200 px-2 py-1 text-start text-sm hover:bg-slate-50 max-md:min-h-11"
                       onClick={() => setParticipants((s) => [...s, p])}
                     >
                       {p.fullNameAr}
@@ -525,7 +506,7 @@ function NewEventDialog({
                   key={p.userId}
                   type="button"
                   onClick={() => setParticipants((s) => s.filter((x) => x.userId !== p.userId))}
-                  className="rounded-full bg-brand-50 px-2 py-0.5 text-xs text-brand-800"
+                  className="rounded-full bg-brand-50 px-2 py-0.5 text-xs text-brand-800 max-md:min-h-11 max-md:px-3"
                 >
                   {p.fullNameAr} ×
                 </button>
@@ -594,14 +575,14 @@ function NewEventDialog({
         <Field label={t('tasks.description')}>
           <Textarea rows={2} {...form.register('description')} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={form.formState.isSubmitting}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
