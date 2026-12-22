@@ -341,11 +341,11 @@ function SendDialog({ customerId, target, conversations, defaultEmail, onClose }
           <a href={mailto} className="inline-flex min-h-11 items-center rounded-lg bg-brand-700 px-4 text-sm font-medium text-white">
             {t('cs.share.openMail')}
           </a>
-          <div className="flex justify-end">
+          <FormActions>
             <Button variant="secondary" onClick={onClose}>
               {t('actions.close')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       ) : (
         <form

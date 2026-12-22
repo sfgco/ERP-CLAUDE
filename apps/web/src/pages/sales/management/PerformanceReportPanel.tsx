@@ -212,11 +212,11 @@ export function PerformanceReportPanel() {
         title={history ? `${t(`sales.performance.kinds.${history.kind}`)} — ${history.row.serviceAr}` : ''}
       >
         {history && <Versions cell={history.row[history.kind]} />}
-        <div className="mt-4 flex justify-end">
+        <FormActions className="mt-4">
           <Button variant="secondary" onClick={() => setHistory(null)}>
             {t('actions.close')}
           </Button>
-        </div>
+        </FormActions>
       </Dialog>
     </div>
   );

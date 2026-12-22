@@ -669,11 +669,11 @@ export function SandboxBox() {
         <Input placeholder={t('cs.customer.phone')} value={f.phone} dir="ltr" onChange={(e) => setF((p) => ({ ...p, phone: e.target.value }))} />
         <Input placeholder={t('cs.sandbox.body')} value={f.body} onChange={(e) => setF((p) => ({ ...p, body: e.target.value }))} />
       </div>
-      <div className="mt-2 flex justify-end">
+      <FormActions className="mt-2">
         <Button variant="secondary" loading={m.isPending} disabled={!f.name.trim() || !f.body.trim()} onClick={() => m.mutate()}>
           {t('cs.sandbox.send')}
         </Button>
-      </div>
+      </FormActions>
     </Card>
   );
 }

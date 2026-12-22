@@ -6,7 +6,7 @@ import { CS_SHARE_ACTIONS, CS_SHARE_ACTION_AR, CS_SHARE_LEVELS } from '@eayni/sh
 import { get, put } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, EmptyState, PageHeader, QueryError, Select, Spinner, Table, Td, activeFilterCount } from '@/shared/ui';
+import { Alert, Badge, Button, Card, FormActions, EmptyState, PageHeader, QueryError, Select, Spinner, Table, Td, activeFilterCount } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { query } from './_data';
 import { FilterBar } from '@/shared/ui/FilterBar';
@@ -61,7 +61,7 @@ export function ShareLogPage() {
           {t('cs.share.mineOnly')}
         </Button>
         {f.customerId && (
-          <Button variant="ghost" onClick={() => set('customerId', '')}>
+          <Button variant="ghost" className="max-md:hidden" onClick={() => set('customerId', '')}>
             {t('cs.inbox.clearFilters')}
           </Button>
         )}
@@ -177,11 +177,11 @@ export function SharePolicyPage() {
             </div>
           )}
           {q.data.canEdit && (
-            <div className="mt-3 flex justify-end">
+            <FormActions className="mt-3">
               <Button loading={m.isPending} disabled={!draft} onClick={() => m.mutate()}>
                 {t('actions.save')}
               </Button>
-            </div>
+            </FormActions>
           )}
         </Card>
       )}

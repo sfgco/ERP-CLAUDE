@@ -18,6 +18,8 @@ import { cardLayout, isStatusLabel, rowPlan } from '@/shared/ui/mobile';
  */
 const web = join(__dirname, '..');
 const read = (p: string) => readFileSync(join(web, p), 'utf8');
+/** The source without spaces and line breaks (and trailing commas), so a Prettier pass cannot break a check. */
+const flat = (src: string) => src.replace(/\s+/g, '').replace(/,([)\]}])/g, '$1');
 const files = (dir: string): string[] =>
   readdirSync(join(web, dir)).flatMap((f) => {
     const p = `${dir}/${f}`;
@@ -184,7 +186,16 @@ describe('M4 — the table cards', () => {
 
 describe('M4 — forms, dialogs and dates', () => {
   it('no dialog or form keeps a hand-drawn save row: FormActions everywhere', () => {
-    for (const f of pages) expect(read(f), f).not.toContain('<div className="flex justify-end gap-2">');
+    // Any `flex justify-end` row, with or without a gap or a margin; only the four single buttons followed by more
+    // content keep their place (DECISIONS §46 M4 «Buttons at the bottom»).
+    const kept: Record<string, number> = {
+      'pages/sales/PipelinePage.tsx': 2,
+      'pages/sales/LeadsPage.tsx': 2,
+    };
+    for (const f of pages) {
+      const rows = read(f).match(/<div className="[^"]*\bflex justify-end\b[^"]*">/g) ?? [];
+      expect(rows.length, f).toBe(kept[f] ?? 0);
+    }
     for (const f of [
       'pages/sales/CustomerPage.tsx',
       'pages/sales/CustomersPage.tsx',
@@ -205,8 +216,21 @@ describe('M4 — forms, dialogs and dates', () => {
       'pages/cs/LeadsPage.tsx',
       'pages/cs/ManagementPages.tsx',
       'pages/cs/CustomerPicker.tsx',
+      'pages/sales/CustomerDocuments.tsx',
+      'pages/cs/CsSettingsPage.tsx',
+      'pages/cs/SharePages.tsx',
     ])
       expect(read(f), f).toContain('<FormActions');
+    // The lone «إرسال» of a contract's certificate, and the dialogs' lone «إغلاق» rows keep their margin.
+    expect(flat(read('pages/sales/pricing/ContractsPage.tsx'))).toMatch(
+      /<FormActions><ButtononClick=\{\(\)=>act\.mutate\(\{path:`certificates\/\$\{sendCert!\.certId\}\/send`/,
+    );
+    for (const f of [
+      'pages/sales/management/SalesTargetsPage.tsx',
+      'pages/sales/management/PerformanceReportPanel.tsx',
+      'pages/sales/management/SalesLibraryPage.tsx',
+    ])
+      expect(read(f), f).toContain('<FormActions className="mt-4">');
   });
 
   it('a left-to-right date field is DateInput; one without dir="ltr" keeps its direction from md up', () => {
@@ -271,6 +295,34 @@ describe('M4 — the small targets the audit listed are 44px on a phone', () => 
     );
     expect(read('pages/cs/ConversationPage.tsx')).toContain(
       'className={`font-medium text-brand-700 hover:underline ${TAP}`}',
+    );
+  });
+});
+
+describe('M4 review — the opened card, the meta link, the share log', () => {
+  it('an opened card starts with its checkbox and heading, even when a hidden column comes first (shared)', () => {
+    const css = flat(read('styles.css'));
+    const phone = css.slice(css.indexOf('@mediascreenand(width<48rem){'));
+    expect(phone).toContain(".ui-table>tbody>tr>td[data-col='lead']{order:-2;}");
+    expect(phone).toContain(".ui-table>tbody>tr>td[data-col='title']{order:-1;}");
+    // A hidden number between the checkbox and the name no longer breaks the heading's centring.
+    expect(phone).toContain(
+      ".ui-table>tbody>tr>td[data-col='lead']~td[data-col='title']{align-self:center;}",
+    );
+    expect(phone).not.toContain("td[data-col='lead']+td[data-col='title']");
+    // Outside the phone block nothing orders the cells: the desktop table keeps its columns.
+    expect(css.slice(0, css.indexOf('@mediascreenand(width<48rem){'))).not.toContain('order:');
+  });
+
+  it('a visit’s linked record in its meta line is a 44px target on a phone', () => {
+    expect(read('pages/sales/management/SalesTasksPage.tsx')).toContain(
+      '<Link to={href} className={`hover:underline ${TAP}`}>',
+    );
+  });
+
+  it('the share log’s own «مسح التصفية» (the customer only) shows from md up; on a phone the sheet has one', () => {
+    expect(flat(read('pages/cs/SharePages.tsx'))).toContain(
+      '<Buttonvariant="ghost"className="max-md:hidden"onClick={()=>set(\'customerId\',\'\')}>',
     );
   });
 });

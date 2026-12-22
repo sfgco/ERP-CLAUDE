@@ -385,11 +385,11 @@ function Composer({ id, onDone }: { id: string; onDone: (c: ConversationFull) =>
       {kind === 'internal_note' && <p className="text-xs text-amber-800">{t('cs.msg.internalHint')}</p>}
       <FilesInput files={files} onChange={setFiles} label={t('cs.conv.attachments')} />
       {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-      <div className="flex justify-end">
+      <FormActions>
         <Button type="submit" loading={m.isPending}>
           {t('cs.msg.save')}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

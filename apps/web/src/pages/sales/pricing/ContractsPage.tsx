@@ -667,7 +667,7 @@ export function ContractPage() {
                 onChange={(e) => setSendCert({ ...sendCert!, to: e.target.value })}
               />
             </Field>
-            <div className="flex justify-end">
+            <FormActions>
               <Button
                 onClick={() =>
                   act.mutate({
@@ -680,7 +680,7 @@ export function ContractPage() {
               >
                 {t('actions.send')}
               </Button>
-            </div>
+            </FormActions>
           </div>
         )}
       </Dialog>

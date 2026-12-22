@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { CS_PRIORITIES, CS_PRIORITY_AR } from '@eayni/shared';
 import { get, put } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import { Alert, Badge, Button, Card, Field, Input, PageHeader, QueryError, Spinner } from '@/shared/ui';
+import { Alert, Badge, Button, Card, FormActions, Field, Input, PageHeader, QueryError, Spinner } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useTransfersMeta } from './_data';
 import { TAP_ROW } from './_ui';
@@ -106,11 +106,11 @@ function SettingCard({ item }: { item: Item }) {
           <Alert kind="error">{errorMessage(m.error)}</Alert>
         </div>
       )}
-      <div className="mt-3 flex justify-end">
+      <FormActions className="mt-3">
         <Button loading={m.isPending} onClick={() => m.mutate()}>
           {t('actions.save')}
         </Button>
-      </div>
+      </FormActions>
     </Card>
   );
 }

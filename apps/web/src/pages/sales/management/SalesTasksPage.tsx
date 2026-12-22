@@ -265,7 +265,7 @@ export function SalesTasksPage() {
                         {e.link && href && (
                           <>
                             {' · '}
-                            <Link to={href} className="hover:underline">
+                            <Link to={href} className={`hover:underline ${TAP}`}>
                               {e.link.label ?? e.link.id}
                             </Link>
                           </>

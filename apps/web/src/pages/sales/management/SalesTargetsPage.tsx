@@ -547,11 +547,11 @@ function HistoryDialog({ versions, onClose }: { versions: TargetVersion[]; onClo
           </li>
         ))}
       </ol>
-      <div className="mt-4 flex justify-end">
+      <FormActions className="mt-4">
         <Button variant="secondary" onClick={onClose}>
           {t('actions.close')}
         </Button>
-      </div>
+      </FormActions>
     </Dialog>
   );
 }

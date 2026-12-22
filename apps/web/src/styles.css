@@ -103,12 +103,21 @@ button {
     min-width: 2.75rem;
     min-height: 2.75rem;
   }
-  .ui-table > tbody > tr > td[data-col='lead'] + td[data-col='title'] {
+  /* `~`, not `+`: a hidden number or date column may sit between the checkbox and the heading (DECISIONS §46 M4). */
+  .ui-table > tbody > tr > td[data-col='lead'] ~ td[data-col='title'] {
     align-self: center;
   }
   .ui-table > tbody > tr > td[data-col='title'] {
     flex: 1 1 0%;
     font-weight: 600;
+  }
+  /* The checkbox and the heading open the card even when a detail column comes before them in the row: an opened
+     «عرض التفاصيل» draws that detail after the heading, not above it (DECISIONS §46 M4). */
+  .ui-table > tbody > tr > td[data-col='lead'] {
+    order: -2;
+  }
+  .ui-table > tbody > tr > td[data-col='title'] {
+    order: -1;
   }
   .ui-table > tbody > tr > td[data-label]::before {
     content: attr(data-label);

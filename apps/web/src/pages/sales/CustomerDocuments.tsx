@@ -6,7 +6,18 @@ import type { RequestHolder, RequestRoute } from '@eayni/shared';
 import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Spinner, Textarea } from '@/shared/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  Field,
+  FormActions,
+  Spinner,
+  Textarea,
+} from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { sar } from '../hr/_data';
 import { RouteStrip } from './requests/RouteStrip';
@@ -422,11 +433,11 @@ export function BillingDialog({
             </div>
           )}
           <p className="text-xs text-slate-500">{t('sales.customers.billing.noIssue')}</p>
-          <div className="flex justify-end">
+          <FormActions>
             <Button variant="secondary" onClick={onClose}>
               {t('actions.cancel')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       )}
     </Dialog>
