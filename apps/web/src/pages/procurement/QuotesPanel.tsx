@@ -86,8 +86,8 @@ export function QuotesPanel({ type, id }: { type: string; id: string }) {
         <p className="text-sm text-slate-500">{t('prc.quotes.empty')}</p>
       ) : (
         <>
-          {/* One table on every screen: on a phone its rows are cards with the supplier, the total, delivery, validity and
-              the files, and «تصحيح» (DECISIONS §46 M1, M7) — the hand-made phone list is gone. */}
+          {/* One table on every screen: on a phone its rows are cards with the supplier, the total, delivery, validity,
+              the files and the correction button (DECISIONS §46 M1, M7); the hand-made phone list is gone. */}
           <div>
             <Table primary={[0, 3, 4, 5, 6]} head={[t('prc.quotes.supplier'), t('prc.quotes.net'), t('prc.quotes.vat'), t('prc.quotes.total'), t('prc.quotes.delivery'), t('prc.quotes.validity'), t('prc.fields.attachments'), '']}>
               {active.map((x) => (
