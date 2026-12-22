@@ -17,6 +17,7 @@ import {
   Dialog,
   EmptyState,
   Field,
+  FormActions,
   Input,
   PageHeader,
   QueryError,
@@ -42,6 +43,7 @@ import {
   useSalesTags,
   type ContactRow,
 } from './_data';
+import { TAP, TAP_BLOCK, TAP_H } from './_mobile';
 
 type Tab = 'log' | 'contacts' | 'opportunities' | 'contracts' | 'discussions' | 'data' | 'history';
 const TABS: Tab[] = ['log', 'contacts', 'opportunities', 'contracts', 'discussions', 'data', 'history'];
@@ -174,7 +176,7 @@ export function CustomerPage() {
             )}
             <button
               type="button"
-              className="text-xs text-brand-700 hover:underline"
+              className={`text-xs text-brand-700 hover:underline ${TAP}`}
               onClick={() => setEditTags(true)}
             >
               {t('actions.edit')}
@@ -190,6 +192,7 @@ export function CustomerPage() {
             onClick={() => setTab(v)}
             className={cx(
               'whitespace-nowrap rounded-md px-3 py-1.5',
+              TAP_H,
               tab === v ? 'bg-brand-700 text-white' : 'text-slate-600',
             )}
           >
@@ -217,7 +220,7 @@ export function CustomerPage() {
                         {l.source?.type === 'calendar_event' && (
                           <Link
                             to={`/calendar?event=${l.source.id}`}
-                            className="ms-2 text-brand-700 hover:underline"
+                            className={`ms-2 text-brand-700 hover:underline ${TAP}`}
                           >
                             {t('sales.log.fromCalendar')}
                           </Link>
@@ -240,7 +243,7 @@ export function CustomerPage() {
                           <button
                             key={a}
                             type="button"
-                            className="inline-flex items-center gap-1 text-xs text-brand-700 hover:underline"
+                            className={`inline-flex items-center gap-1 text-xs text-brand-700 hover:underline ${TAP}`}
                             onClick={() => downloadAttachment(a)}
                           >
                             <Paperclip className="size-3" /> {t('files.attachment')}
@@ -321,7 +324,7 @@ export function CustomerPage() {
                 <li key={o._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                   <button
                     type="button"
-                    className="text-start hover:underline"
+                    className={`text-start hover:underline ${TAP_BLOCK}`}
                     onClick={() => setOppOpen(o._id)}
                   >
                     <span className="text-xs text-slate-500 tabular">{o.number}</span>{' '}
@@ -365,7 +368,10 @@ export function CustomerPage() {
               <Row
                 k={t('sales.customers.fromLead')}
                 v={
-                  <Link to={`/sales/leads?lead=${c.leadId}`} className="text-brand-700 hover:underline">
+                  <Link
+                    to={`/sales/leads?lead=${c.leadId}`}
+                    className={`text-brand-700 hover:underline ${TAP}`}
+                  >
                     {t('sales.customers.openLead')}
                   </Link>
                 }
@@ -500,14 +506,14 @@ export function CustomerPage() {
                 rows={2}
               />
             </Field>
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button type="button" variant="secondary" onClick={() => setContact(null)}>
                 {t('actions.cancel')}
               </Button>
               <Button type="submit" loading={saveContact.isPending}>
                 {t('actions.save')}
               </Button>
-            </div>
+            </FormActions>
           </form>
         )}
       </Dialog>
@@ -521,6 +527,7 @@ export function CustomerPage() {
                 type="button"
                 className={cx(
                   'rounded-full border px-2.5 py-1 text-xs',
+                  TAP,
                   on ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-slate-200 text-slate-600',
                 )}
                 onClick={() =>
@@ -615,6 +622,7 @@ function LogComposer({ customerId, onDone }: { customerId: string; onDone: () =>
               onClick={() => setMethod(x)}
               className={cx(
                 'min-h-10 rounded-md px-2 py-1.5',
+                TAP_H,
                 method === x ? 'bg-brand-700 text-white' : 'text-slate-600',
               )}
             >

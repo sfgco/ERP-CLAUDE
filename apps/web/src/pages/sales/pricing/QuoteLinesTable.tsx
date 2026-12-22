@@ -35,7 +35,8 @@ export function QuoteLinesTable({
   const { t } = useTranslation();
   const h = (k: string) => (
     <span className="leading-tight">
-      {t(`sales.quotes.cols.${k}`)}
+      {/* The space keeps the two names apart in a phone card's label; before the block line it shows nowhere. */}
+      {t(`sales.quotes.cols.${k}`)}{' '}
       <span className="block text-[10px] font-normal normal-case tracking-normal text-slate-400" dir="ltr">
         {t(`sales.quotes.cols.${k}En`)}
       </span>
@@ -45,6 +46,8 @@ export function QuoteLinesTable({
   return (
     <div className="space-y-3">
       <Table
+        // A phone card: the product, the quantity, the unit price and the line's amount [DECISIONS §46 M4].
+        primary={[1, 2, 3, internal ? 8 : 7]}
         head={[
           t('sales.quotes.cols.n'),
           h('product'),
