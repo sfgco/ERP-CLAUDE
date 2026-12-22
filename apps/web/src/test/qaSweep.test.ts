@@ -1,0 +1,226 @@
+import { describe, expect, it } from 'vitest';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import ar from '../locales/ar/common.json';
+
+/**
+ * The QA sweep `pnpm check:qa` (scripts/qa-sweep.mjs; docs/QA_SWEEP_2026-12.md; DECISIONS §47): its rules for what a
+ * page shows and what the API answers. If a rule drifts so that a translation key, an English UI word or a refused
+ * write that went through would pass unseen, this fails.
+ */
+const repo = fileURLToPath(new URL('../../../../', import.meta.url));
+interface Keys {
+  keys: Set<string>;
+  top: Set<string>;
+}
+interface Route {
+  method: string;
+  path: string;
+  resource: string | null;
+  action: string | null;
+}
+interface ClassifyApi {
+  KINDS: Record<string, { severity: string; ar: string }>;
+  flattenKeys(locale: unknown): Keys;
+  findRawKeys(text: string, keys: Keys): string[];
+  findLatin(
+    text: string,
+    o?: { ltr?: boolean; rawKeys?: string[] },
+  ): { english: string[]; enums: string[]; other: string[] };
+  findBadValues(text: string): string[];
+  classifyBrowserResponse(r: { status: number; path: string; fromMenu: boolean }): string | null;
+  classifyGet(r: { status: number; hasParam: boolean }): string | null;
+  classifyMutation(r: { status: number }): string | null;
+  guardFor(route: Route, gets: Route[]): Route | null;
+  firstIdFrom(body: unknown): string | null;
+  listOf(path: string): { list: string; param: string } | null;
+  paramValue(name: string, now?: Date): string;
+  normalizeMessage(text: string): string;
+}
+interface ReportApi {
+  group(findings: Record<string, unknown>[]): {
+    kind: string;
+    severity: string;
+    accounts: string[];
+    widths: number[];
+    count: number;
+  }[];
+  counts(groups: unknown[]): { total: number; bySeverity: Record<string, number> };
+  toMarkdown(report: unknown): string;
+}
+const load = <T>(file: string): Promise<T> => import(/* @vite-ignore */ join(repo, 'scripts/qa-sweep', file));
+
+describe('check:qa — what a page shows', () => {
+  it('finds a translation key shown as text, and not an e-mail, a domain, a file name or a number', async () => {
+    const c = await load<ClassifyApi>('classify.mjs');
+    const keys = c.flattenKeys(ar);
+    expect(keys.keys.has('statusPage.forbiddenTitle')).toBe(true);
+    expect(c.findRawKeys('المصدر: tasks.sources.x', keys)).toEqual(['tasks.sources.x']); // a missing key of a known section
+    expect(c.findRawKeys('statusPage.forbiddenTitle', keys)).toEqual(['statusPage.forbiddenTitle']);
+    for (const text of [
+      'sara@eayni.local',
+      'eayni.local',
+      'تقرير.pdf',
+      'report.final.xlsx',
+      'النسخة 1.2.3',
+      'www.example.com',
+      'foo.bar', // not a section of the locale
+    ])
+      expect(c.findRawKeys(text, keys), text).toEqual([]);
+  });
+
+  it('sorts Latin words: English UI words and internal values are reported, acronyms and codes are not', async () => {
+    const c = await load<ClassifyApi>('classify.mjs');
+    expect(c.findLatin('زر Save هنا').english).toEqual(['Save']);
+    expect(c.findLatin('الحالة in_progress').enums).toEqual(['in_progress']);
+    expect(c.findLatin('الحالة waitingReview').enums).toEqual(['waitingReview']);
+    const none = c.findLatin(
+      'رمز QR وملف PDF و IBAN و ZATCA والطلب CSR-2026-00001 من sara@eayni.local بوزن 12 kg',
+    );
+    expect(none).toEqual({ english: [], enums: [], other: [] });
+    expect(c.findLatin('Dell Latitude 5420').other).toEqual(['Latitude']); // sample data: triaged by hand
+    // Inside dir="ltr" (a code, a number) only internal values count.
+    expect(c.findLatin('Loading', { ltr: true })).toEqual({ english: [], enums: [], other: [] });
+    expect(c.findLatin('in_progress', { ltr: true }).enums).toEqual(['in_progress']);
+    // A raw key is reported once, as a key, not again as Latin words.
+    expect(c.findLatin('tasks.sources.x', { rawKeys: ['tasks.sources.x'] })).toEqual({
+      english: [],
+      enums: [],
+      other: [],
+    });
+  });
+
+  it('finds broken values as whole words only', async () => {
+    const c = await load<ClassifyApi>('classify.mjs');
+    expect(c.findBadValues('التاريخ: Invalid Date')).toEqual(['Invalid Date']);
+    expect(c.findBadValues('المبلغ NaN ر.س')).toEqual(['NaN']);
+    expect(c.findBadValues('undefined — null — [object Object]').sort()).toEqual(
+      ['[object Object]', 'null', 'undefined'].sort(),
+    );
+    expect(c.findBadValues('Nullable annulled')).toEqual([]);
+  });
+});
+
+describe('check:qa — what the API answers', () => {
+  it('a page load: 5xx and 404 always, 403 only behind a page of the account’s own menu, 401 except the session check', async () => {
+    const c = await load<ClassifyApi>('classify.mjs');
+    expect(c.classifyBrowserResponse({ status: 500, path: '/api/v1/x', fromMenu: false })).toBe('api-5xx');
+    expect(c.classifyBrowserResponse({ status: 404, path: '/api/v1/x', fromMenu: false })).toBe('api-404');
+    expect(c.classifyBrowserResponse({ status: 403, path: '/api/v1/x', fromMenu: true })).toBe(
+      'api-403-menu',
+    );
+    expect(c.classifyBrowserResponse({ status: 403, path: '/api/v1/x', fromMenu: false })).toBeNull();
+    expect(c.classifyBrowserResponse({ status: 401, path: '/api/v1/auth/me', fromMenu: true })).toBeNull();
+    expect(c.classifyBrowserResponse({ status: 401, path: '/api/v1/x', fromMenu: true })).toBe('api-401');
+  });
+
+  it('a GET: never 5xx or 401; 404 only for a record id; 403 and 400 are answers', async () => {
+    const c = await load<ClassifyApi>('classify.mjs');
+    expect(c.classifyGet({ status: 200, hasParam: false })).toBeNull();
+    expect(c.classifyGet({ status: 403, hasParam: false })).toBeNull();
+    expect(c.classifyGet({ status: 400, hasParam: false })).toBeNull();
+    expect(c.classifyGet({ status: 404, hasParam: true })).toBeNull();
+    expect(c.classifyGet({ status: 404, hasParam: false })).toBe('get-404');
+    expect(c.classifyGet({ status: 502, hasParam: true })).toBe('get-5xx');
+    expect(c.classifyGet({ status: 401, hasParam: false })).toBe('get-401');
+    expect(c.classifyGet({ status: 0, hasParam: false })).toBe('get-timeout');
+  });
+
+  it('a write by an account refused the read: only 401/403 pass; a 2xx is critical', async () => {
+    const c = await load<ClassifyApi>('classify.mjs');
+    expect(c.classifyMutation({ status: 403 })).toBeNull();
+    expect(c.classifyMutation({ status: 401 })).toBeNull();
+    expect(c.classifyMutation({ status: 201 })).toBe('mutation-allowed');
+    expect(c.KINDS['mutation-allowed'].severity).toBe('critical');
+    expect(c.classifyMutation({ status: 500 })).toBe('mutation-5xx');
+    expect(c.classifyMutation({ status: 400 })).toBe('mutation-validation-first');
+    expect(c.classifyMutation({ status: 404 })).toBe('mutation-other');
+  });
+
+  it('the read that guards a write: the same resource first, then the same path, then the longest parent', async () => {
+    const c = await load<ClassifyApi>('classify.mjs');
+    const g = (path: string, resource: string | null = null): Route => ({
+      method: 'GET',
+      path,
+      resource,
+      action: resource ? 'view' : null,
+    });
+    const gets = [g('/api/v1/a', 'a'), g('/api/v1/a/:id', 'a'), g('/api/v1/b'), g('/api/v1/b/:id')];
+    const w = (method: string, path: string, resource: string | null = null): Route => ({
+      method,
+      path,
+      resource,
+      action: 'edit',
+    });
+    expect(c.guardFor(w('PATCH', '/api/v1/a/:id', 'a'), gets)?.path).toBe('/api/v1/a/:id');
+    expect(c.guardFor(w('POST', '/api/v1/a', 'a'), gets)?.path).toBe('/api/v1/a');
+    expect(c.guardFor(w('POST', '/api/v1/b/:id/close'), gets)?.path).toBe('/api/v1/b/:id');
+    expect(c.guardFor(w('POST', '/api/v1/c'), gets)).toBeNull();
+  });
+
+  it('a record id from a list answer, the list of a record route, and the values put in other params', async () => {
+    const c = await load<ClassifyApi>('classify.mjs');
+    expect(c.firstIdFrom([{ _id: 'a1' }])).toBe('a1');
+    expect(c.firstIdFrom({ total: 2, items: [{ id: 'b2' }] })).toBe('b2');
+    expect(c.firstIdFrom({ rows: [] })).toBeNull();
+    expect(c.listOf('/api/v1/x/y/:id/z')).toEqual({ list: '/api/v1/x/y', param: 'id' });
+    expect(c.listOf('/api/v1/x')).toBeNull();
+    const at = new Date('2026-12-23T00:00:00Z');
+    expect(c.paramValue('id', at)).toMatch(/^[0-9a-f]{24}$/);
+    expect(c.paramValue('employeeId', at)).toMatch(/^[0-9a-f]{24}$/);
+    expect(c.paramValue('year', at)).toBe('2026');
+    expect(c.paramValue('period', at)).toBe('2026-12');
+    expect(c.paramValue('type', at)).toBe('x');
+    expect(c.normalizeMessage('Error at http://localhost:5200/a 12 6b288d20c50625a1844ee872')).toBe(
+      'Error at <url> # <id>',
+    );
+  });
+});
+
+describe('check:qa — the report', () => {
+  it('one cause is one row, with every account and width that saw it, the most severe first', async () => {
+    const r = await load<ReportApi>('report.mjs');
+    const groups = r.group([
+      { kind: 'console-error', area: 'ops', where: '/ops', detail: 'x', account: 'a', width: 1280 },
+      {
+        kind: 'api-5xx',
+        area: 'ops',
+        where: '/ops',
+        detail: 'GET /api/v1/ops/home → 500',
+        account: 'a',
+        width: 1280,
+      },
+      {
+        kind: 'api-5xx',
+        area: 'ops',
+        where: '/ops',
+        detail: 'GET /api/v1/ops/home → 500',
+        account: 'b',
+        width: 375,
+      },
+      { kind: 'mutation-allowed', area: 'ops', where: 'POST /api/v1/ops/x', detail: '201', account: 'c' },
+    ]);
+    expect(groups.map((g) => g.kind)).toEqual(['mutation-allowed', 'api-5xx', 'console-error']);
+    expect(groups[1]).toMatchObject({
+      severity: 'high',
+      accounts: ['a', 'b'],
+      widths: [375, 1280],
+      count: 2,
+    });
+    expect(r.counts(groups)).toMatchObject({
+      total: 3,
+      bySeverity: { critical: 1, high: 1, medium: 0, low: 1 },
+    });
+    const md = r.toMarkdown({
+      baseUrl: 'http://localhost:5200',
+      startedAt: 's',
+      finishedAt: 'f',
+      accounts: [{ email: 'a', signature: 'employee · ops', signedIn: true, pages: 3 }],
+      stats: { pages: 3, gets: 10, mutations: 2 },
+      groups,
+    });
+    expect(md).toContain('المشاكل (بعد الدمج): 3');
+    expect(md).toContain('حرجة 1');
+    expect(md).toContain('`POST /api/v1/ops/x`');
+  });
+});
