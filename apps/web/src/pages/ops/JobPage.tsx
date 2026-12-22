@@ -7,14 +7,14 @@ import { get, patch, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { isoToLocalInput, localInputToIso, riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { downloadAttachment } from '@/shared/files/FileUploader';
 import { PHASE_TONE, mapsLink, useOpsMeta, type JobFull } from './_data';
 import { JobContact } from './JobContact';
 import { JobSalesFacts } from './JobSalesFacts';
 import { JobMaterialSale } from './JobMaterialSale';
-import { Attachments, FilesInput, LogList, Row, WeightLines, toLines, type Picked } from './_ui';
+import { Attachments, FilesInput, LogList, Row, TAP, WeightLines, toLines, type Picked } from './_ui';
 import { JobVisits } from './JobVisits';
 import { JobScrapTasks } from './JobScrapTasks';
 import { DiscussionPanel } from '../discussions/DiscussionsPage';
@@ -53,7 +53,7 @@ export function JobPage() {
         title={`${j.number} — ${j.beneficiaryName || j.serviceAr}`}
         subtitle={`${j.sourceAr} — ${j.departmentAr}`}
         actions={
-          <Link to={j.source.link} className="text-sm text-brand-700 hover:underline">
+          <Link to={j.source.link} className={cx('text-sm text-brand-700 hover:underline', TAP)}>
             {t('ops.job.openSource')}
           </Link>
         }
@@ -249,14 +249,14 @@ function ActionDialog({ job, action, onClose }: { job: JobFull; action: OpsActio
           </Field>
         )}
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" disabled={m.isPending}>
             {t('actions.confirm')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -396,14 +396,14 @@ function EditDialog({ job, onClose }: { job: JobFull; onClose: () => void }) {
         </Field>
         <FilesInput files={files} onChange={setFiles} />
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" disabled={m.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

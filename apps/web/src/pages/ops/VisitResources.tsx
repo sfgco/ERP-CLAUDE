@@ -7,8 +7,9 @@ import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { isoToLocalInput } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, Field, Input, Select } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, Field, FormActions, Input, Select, cx } from '@/shared/ui';
 import { useOpsMeta } from './_data';
+import { TAP } from './_ui';
 import { CONTAINER_TONE, type ContainerCard } from './ContainersPages';
 import { BookDialog } from './VehiclesPages';
 
@@ -41,7 +42,7 @@ export function VisitResources({ v }: { v: VisitRef }) {
     <Card title={t('ops.visits.resources')}>
       {v.vehicle && (
         <p className="mb-2 text-sm">
-          <Link className="text-brand-700 hover:underline" to={`/ops/vehicles/${v.vehicle.vehicleId}`}>{`${v.vehicle.plate} — ${v.vehicle.typeLabel}`}</Link>
+          <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/ops/vehicles/${v.vehicle.vehicleId}`}>{`${v.vehicle.plate} — ${v.vehicle.typeLabel}`}</Link>
           {` — ${formatDateTime(v.vehicle.from)} — ${formatDateTime(v.vehicle.to)} `}
           <Badge tone="slate">{OPS_BOOKING_STATE_AR[v.vehicle.state as OpsBookingState]}</Badge>
         </p>
@@ -49,7 +50,7 @@ export function VisitResources({ v }: { v: VisitRef }) {
       <ul className="space-y-1 text-sm">
         {reserved.data?.items.map((c) => (
           <li key={c._id}>
-            <Link className="font-mono text-brand-700 hover:underline" dir="ltr" to={`/ops/containers/${c._id}`}>
+            <Link className={cx('font-mono text-brand-700 hover:underline', TAP)} dir="ltr" to={`/ops/containers/${c._id}`}>
               {c.number}
             </Link>{' '}
             — {c.typeLabel} <Badge tone={CONTAINER_TONE[c.status] ?? 'slate'}>{c.statusAr}</Badge>
@@ -140,14 +141,14 @@ function PickContainers({ visitId, kind, candidatesUrl, candidates, onClose }: {
           </>
         )}
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" disabled={m.isPending || !picked.length}>
             {t('actions.confirm')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

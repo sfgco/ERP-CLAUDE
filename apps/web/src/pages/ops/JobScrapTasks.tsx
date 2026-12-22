@@ -5,7 +5,7 @@ import { patch, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { localInputToIso } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, Field, Input, Select, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, Field, FormActions, Input, Select, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useOpsMeta, type JobFull } from './_data';
 import { Row } from './_ui';
@@ -240,14 +240,14 @@ function AddTaskDialog({ job, onClose }: { job: JobFull; onClose: () => void }) 
         </Field>
         <p className="text-xs text-slate-500">{t('ops.scrapTasks.priceNote')}</p>
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" disabled={m.isPending || !v.assigneeUserId || !v.taskType.trim()}>
             {t('ops.scrapTasks.submit')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
