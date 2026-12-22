@@ -81,9 +81,29 @@ describe('M7 — the list pages fold their filters behind «تصفية»', () =>
 });
 
 describe('M7 — dialogs and forms keep their buttons at the bottom of a phone', () => {
-  it('no dialog or form row of the slice is a hand-made «flex justify-end gap-2» any more', () => {
+  it('no dialog or form row of the slice is a hand-made «flex … justify-end» any more, whatever its other classes', () => {
+    // The only exception is recorded in DECISIONS §46 M7: the Procurement settings' single «حفظ» after each card,
+    // with more cards under it (`mt-2` / `mt-3`).
+    const row = /<div className="([^"]*)">/g;
     for (const f of M7_FILES)
-      expect(flat(read(f)), f).not.toContain(flat('<div className="flex justify-end gap-2">'));
+      for (const [, cls] of read(f).matchAll(row)) {
+        const parts = cls.split(/\s+/);
+        if (!parts.includes('flex') || !parts.includes('justify-end')) continue;
+        const settingsSave =
+          f.endsWith('procurement/SettingsPage.tsx') && parts.some((p) => /^mt-[23]$/.test(p));
+        expect(settingsSave, `${f}: ${cls}`).toBe(true);
+      }
+  });
+
+  it('the new asset form ends in FormActions; a cancel inside a link fills its slot on a phone', () => {
+    has(
+      it_('AssetsPages.tsx'),
+      '<FormActions className="sm:col-span-2"> <Link to="/it/assets"> <Button type="button" variant="secondary" className="max-md:w-full">',
+    );
+    has(
+      prc('RequestsPages.tsx'),
+      '<Link to={id ? `/purchase-requests/${id}` : \'/purchase-requests\'}> <Button type="button" variant="secondary" className="max-md:w-full">',
+    );
   });
 
   it('the shared footers of Procurement and IT are FormActions', () => {
@@ -157,6 +177,25 @@ describe('M7 — touch targets of 44px on a phone', () => {
     );
   });
 
+  it("IT: the dashboard's figure rows and the reports panel's rows are 44px on a phone (review, blocking)", () => {
+    const rows = flat(it_('DashboardPages.tsx')).match(
+      /className="flexitems-baselinejustify-betweengap-2rounded-mdpx-2py-1hover:bg-slate-50max-md:min-h-11max-md:items-center"/g,
+    );
+    expect(rows?.length ?? 0).toBe(2);
+  });
+
+  it("IT: a security item's asset chips, the users link and the subscription's device links are 44px on a phone", () => {
+    has(
+      it_('SecurityPages.tsx'),
+      '<button key={id} type="button" onClick={() => pick(\'assetIds\', id, false)} className={TAP}>',
+    );
+    has(
+      it_('SecurityPages.tsx'),
+      '<Link to="/admin/users" className={`text-brand-700 hover:underline ${TAP}`}>',
+    );
+    has(it_('AssetsPages.tsx'), 'className={`font-mono text-brand-700 ${TAP}`} dir="ltr"');
+  });
+
   it('IT: the checkbox rows are 44px on a phone, the device picker one label per row', () => {
     has(it_('SupportPages.tsx'), '<label className={`inline-flex min-h-9 items-center gap-2 ${TAP_ROW}`}>');
     has(it_('OffboardingPage.tsx'), 'className={`mb-3 flex items-center gap-2 text-sm ${TAP_ROW}`}');
@@ -188,5 +227,7 @@ describe('M7 — phone cards show what matters first', () => {
     has(it_('ProjectsPages.tsx'), '<Table primary={[0, 2, 3, 4, 5]}');
     has(it_('OffboardingPage.tsx'), '<Table primary={[0, 1, 2, 3, 5]}');
     has(it_('SecurityPages.tsx'), '<Table primary={[0, 1, 3, 4]}');
+    // IT's indicators: the name, the actual, the target and the state (the basis behind «عرض التفاصيل»), as Procurement's.
+    has(it_('DashboardPages.tsx'), "t('it.kpi.status')]} primary={[0, 1, 3, 4]}>");
   });
 });

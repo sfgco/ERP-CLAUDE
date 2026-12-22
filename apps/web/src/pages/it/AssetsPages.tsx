@@ -387,16 +387,16 @@ export function ItAssetNewPage() {
               <Textarea rows={3} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
             </Field>
           </div>
-          <div className="flex justify-end gap-2 sm:col-span-2">
+          <FormActions className="sm:col-span-2">
             <Link to="/it/assets">
-              <Button type="button" variant="secondary">
+              <Button type="button" variant="secondary" className="max-md:w-full">
                 {t('actions.cancel')}
               </Button>
             </Link>
             <Button type="submit" loading={m.isPending}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Card>
     </>
@@ -1136,7 +1136,7 @@ export function ItSubscriptionsPage() {
                 <ul className="mt-2 flex flex-wrap gap-2 text-xs">
                   {s.devices.map((d) => (
                     <li key={d.assetId} className="rounded border border-slate-200 px-2 py-1">
-                      <Link to={`/it/assets/${d.assetId}`} className="font-mono text-brand-700" dir="ltr">
+                      <Link to={`/it/assets/${d.assetId}`} className={`font-mono text-brand-700 ${TAP}`} dir="ltr">
                         {d.number}
                       </Link>{' '}
                       {itMoney(d.shareHalalas)}

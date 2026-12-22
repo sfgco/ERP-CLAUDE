@@ -415,7 +415,7 @@ export function PurchaseRequestFormPage() {
 
         <FormActions className="flex-wrap">
           <Link to={id ? `/purchase-requests/${id}` : '/purchase-requests'}>
-            <Button type="button" variant="secondary">
+            <Button type="button" variant="secondary" className="max-md:w-full">
               {t('actions.cancel')}
             </Button>
           </Link>

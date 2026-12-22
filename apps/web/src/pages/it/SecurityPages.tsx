@@ -277,7 +277,7 @@ function NewItem({ m, onClose }: { m: SecMeta; onClose: () => void }) {
           </Select>
           <div className="mt-1 flex flex-wrap gap-1">
             {f.assetIds.map((id) => (
-              <button key={id} type="button" onClick={() => pick('assetIds', id, false)}>
+              <button key={id} type="button" onClick={() => pick('assetIds', id, false)} className={TAP}>
                 <Badge tone="slate">{m.assets.find((a) => a._id === id)?.number} ×</Badge>
               </button>
             ))}
@@ -792,7 +792,7 @@ function Facts() {
             </Card>
           )}
           <p className="text-xs text-slate-500">
-            <Link to="/admin/users" className="text-brand-700 hover:underline">
+            <Link to="/admin/users" className={`text-brand-700 hover:underline ${TAP}`}>
               {t('it.security.facts.toUsers')}
             </Link>
           </p>

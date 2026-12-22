@@ -83,7 +83,7 @@ function Figure({ label, c, money, percent, hours }: { label: string; c: ItCard;
   const { t } = useTranslation();
   const window = useContext(ItWindow);
   return (
-    <Link to={c.link} className="flex items-baseline justify-between gap-2 rounded-md px-2 py-1 hover:bg-slate-50">
+    <Link to={c.link} className="flex items-baseline justify-between gap-2 rounded-md px-2 py-1 hover:bg-slate-50 max-md:min-h-11 max-md:items-center">
       <span className="text-sm text-slate-600">{label}</span>
       <span className="flex flex-col items-end">
         <span className="font-semibold tabular text-slate-900">{c.value === null ? '—' : money ? itMoney(c.value) : percent ? t('it.kpi.percent', { n: fmt(c.value) }) : hours ? itDuration(c.value) : fmt(c.value)}</span>
@@ -256,7 +256,7 @@ export function ItDashboardPage() {
         </Panel>
         <Panel title={t('it.dashboard.panels.reports')} link={d.reports.link}>
           {d.reports.kpis.map((k) => (
-            <Link key={k.code} to={d.reports.link} className="flex items-baseline justify-between gap-2 rounded-md px-2 py-1 hover:bg-slate-50">
+            <Link key={k.code} to={d.reports.link} className="flex items-baseline justify-between gap-2 rounded-md px-2 py-1 hover:bg-slate-50 max-md:min-h-11 max-md:items-center">
               <span className="text-sm text-slate-600">{k.nameAr}</span>
               <span className="flex flex-col items-end">
                 <span className="font-semibold tabular">{itKpiValue(k.actual, k.unit)}</span>
@@ -275,7 +275,7 @@ function KpiTable({ rows, window }: { rows: KpiRow[]; window?: KpiComparisonWind
   const { t } = useTranslation();
   const val = (v: number | null, unit: KpiRow['unit']) => itKpiValue(v, unit);
   return (
-    <Table head={[t('it.kpi.name'), t('it.kpi.actual'), t('it.kpi.basis'), t('it.kpi.target'), t('it.kpi.status')]}>
+    <Table head={[t('it.kpi.name'), t('it.kpi.actual'), t('it.kpi.basis'), t('it.kpi.target'), t('it.kpi.status')]} primary={[0, 1, 3, 4]}>
       {rows.map((k) => (
         <tr key={k.code}>
           <Td>
