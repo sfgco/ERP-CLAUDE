@@ -7,9 +7,10 @@ import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { localInputToIso } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount, cx } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { jobPath, query, useOpsMeta, type Tone } from './_data';
-import { LogList, Row } from './_ui';
+import { LogList, Row, TAP } from './_ui';
 import { groupByHomeRegion } from './vehicleGroups';
 
 /**
@@ -64,7 +65,8 @@ export function VehiclesPage() {
   return (
     <>
       <PageHeader title={t('ops.vehicles.title')} subtitle={t('ops.vehicles.subtitle')} actions={q.data?.can.add ? <Button onClick={() => setAdding(true)}>{t('ops.vehicles.add')}</Button> : undefined} />
-      <div className="mb-3 grid max-w-xl grid-cols-1 gap-2 sm:grid-cols-2">
+      {/* On a phone the filters fold behind one filter button [DECISIONS §46 M1, M2]. */}
+      <FilterBar className="mb-3 grid max-w-xl grid-cols-1 gap-2 sm:grid-cols-2" active={activeFilterCount({ region, status })} onClear={() => setSp(new URLSearchParams(), { replace: true })}>
         <Select value={region} onChange={(e) => set('region', e.target.value)} aria-label={t('ops.jobs.region')}>
           <option value="">{t('ops.jobs.allRegions')}</option>
           {meta.data?.regions.map((r) => (
@@ -81,7 +83,7 @@ export function VehiclesPage() {
             </option>
           ))}
         </Select>
-      </div>
+      </FilterBar>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : !q.data ? (
@@ -93,7 +95,7 @@ export function VehiclesPage() {
         <div className="space-y-4">
           {groupByHomeRegion(q.data.items, meta.data?.regions).map((g) => (
             <Card key={g.region || '-'} title={`${g.region || t('ops.vehicles.noRegion')} — ${t('ops.vehicles.groupCount', { count: g.items.length })}`}>
-              <Table head={[t('ops.vehicles.plate'), t('ops.vehicles.type'), t('ops.vehicles.capacity'), t('ops.vehicles.home'), t('ops.vehicles.areas'), t('ops.vehicles.driver'), t('ops.vehicles.status')]}>
+              <Table primary={[0, 1, 5, 6]} head={[t('ops.vehicles.plate'), t('ops.vehicles.type'), t('ops.vehicles.capacity'), t('ops.vehicles.home'), t('ops.vehicles.areas'), t('ops.vehicles.driver'), t('ops.vehicles.status')]}>
                 {g.items.map((v) => (
                   <tr key={v._id}>
                     <Td>
@@ -207,14 +209,14 @@ function AddVehicle({ types, onClose }: { types: string[]; onClose: () => void }
           </Select>
         </Field>
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" disabled={m.isPending || !f.plate || !f.typeLabel}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -265,7 +267,7 @@ export function VehiclePage() {
                   <span>
                     {`${formatDateTime(b.from)} — ${formatDateTime(b.to)}`}{' '}
                     {b.visitId && (
-                      <Link className="text-brand-700 hover:underline" to={`/ops/visits/${b.visitId}`}>{`${b.visitNumber} — ${b.beneficiaryName}`}</Link>
+                      <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/ops/visits/${b.visitId}`}>{`${b.visitNumber} — ${b.beneficiaryName}`}</Link>
                     )}{' '}
                     {b.driverName && `— ${b.driverName}`}
                   </span>
@@ -294,11 +296,11 @@ export function VehiclePage() {
               <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
             </Field>
             {setS.isError && <Alert kind="error">{errorMessage(setS.error)}</Alert>}
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button type="submit" disabled={setS.isPending}>
                 {t('actions.confirm')}
               </Button>
-            </div>
+            </FormActions>
           </form>
         </Dialog>
       )}
@@ -353,14 +355,14 @@ export function BookDialog({ vehicleId, visitId, defaultFrom, defaultTo, onClose
           </Select>
         </Field>
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" disabled={m.isPending || !vid || !from || !to}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -447,7 +449,7 @@ export function AvailabilityPage() {
             <ul className="text-sm">
               {q.data.vehicles.inRegion.map((v) => (
                 <li key={v._id}>
-                  <Link className="text-brand-700 hover:underline" to={`/ops/vehicles/${v._id}`}>{`${v.plate} — ${v.typeLabel}`}</Link>
+                  <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/ops/vehicles/${v._id}`}>{`${v.plate} — ${v.typeLabel}`}</Link>
                 </li>
               ))}
             </ul>
@@ -456,7 +458,7 @@ export function AvailabilityPage() {
               {/* OR8 (Q42 (b)): the type of every vehicle the search returns, in the other regions too. */}
               {q.data.vehicles.otherRegions.map((v) => (
                 <li key={v._id}>
-                  <Link className="text-brand-700 hover:underline" to={`/ops/vehicles/${v._id}`}>{[v.plate, v.typeLabel, v.homeRegion || t('ops.vehicles.noRegion')].join(' — ')}</Link>
+                  <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/ops/vehicles/${v._id}`}>{[v.plate, v.typeLabel, v.homeRegion || t('ops.vehicles.noRegion')].join(' — ')}</Link>
                   {v.km != null && ` — ${t('ops.availability.km', { n: v.km })}`}
                 </li>
               ))}
@@ -483,7 +485,7 @@ export function DeliveriesPage() {
       ) : !q.data.items.length ? (
         <EmptyState title={t('ops.deliveries.empty')} />
       ) : (
-        <Table head={[t('ops.jobs.number'), t('ops.jobs.service'), t('ops.jobs.beneficiary'), t('ops.jobs.region'), t('ops.jobs.state'), t('ops.deliveries.reserved'), t('ops.deliveries.delivered'), t('ops.deliveries.returnDue')]}>
+        <Table primary={[0, 2, 4, 6, 7]} head={[t('ops.jobs.number'), t('ops.jobs.service'), t('ops.jobs.beneficiary'), t('ops.jobs.region'), t('ops.jobs.state'), t('ops.deliveries.reserved'), t('ops.deliveries.delivered'), t('ops.deliveries.returnDue')]}>
           {q.data.items.map((j) => (
             <tr key={j.sourceId}>
               <Td>

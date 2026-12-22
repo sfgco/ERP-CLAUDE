@@ -206,8 +206,9 @@ export function AttendancePage() {
             title={t('attendance.history')}
             actions={
               <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs" role="group">
+                {/* On a phone each choice is a 44px target (DECISIONS §46 M2); from `md` up as it was. */}
                 {(['month', 'last30'] as const).map((k) => (
-                  <button key={k} type="button" onClick={() => setRange(k)} className={cx('rounded-md px-2.5 py-1', range === k ? 'bg-brand-700 text-white' : 'text-slate-600')}>
+                  <button key={k} type="button" aria-pressed={range === k} onClick={() => setRange(k)} className={cx('rounded-md px-2.5 py-1 max-md:min-h-11 max-md:px-3.5', range === k ? 'bg-brand-700 text-white' : 'text-slate-600')}>
                     {t(k === 'month' ? 'attendance.month' : 'attendance.last30')}
                   </button>
                 ))}
@@ -219,7 +220,9 @@ export function AttendancePage() {
             ) : !days.data?.items.length ? (
               <p className="text-sm text-slate-500">{t('common.empty')}</p>
             ) : (
-              <Table head={[t('attendance.day'), t('common.status'), t('attendance.firstIn'), t('attendance.lastOut'), t('attendance.worked'), t('attendance.late')]}>
+              // On a phone the card shows the day, its state and the two punches; the hours and the lateness open with
+              // «عرض التفاصيل» (DECISIONS §46 M2).
+              <Table primary={[0, 1, 2, 3]} head={[t('attendance.day'), t('common.status'), t('attendance.firstIn'), t('attendance.lastOut'), t('attendance.worked'), t('attendance.late')]}>
                 {days.data.items.map((r) => (
                   <tr key={r._id}>
                     <Td className="tabular text-xs">{formatDate(r.day)}</Td>
@@ -236,7 +239,7 @@ export function AttendancePage() {
               </Table>
             )}
             <p className="mt-2 text-xs text-slate-500">
-              <Link to="/me/profile/requests" className="text-brand-700 hover:underline">
+              <Link to="/me/profile/requests" className="text-brand-700 hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center">
                 {t('attendance.myRequestsLink')}
               </Link>
               {policy.data && ` · ${t('attendance.correctionDeadline', { days: policy.data.correction.deadlineDays })}`}
