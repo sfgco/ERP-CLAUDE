@@ -9,6 +9,7 @@ import { usePrefs } from '@/lib/preferences';
 import { api as apiFetch, get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import {
+  activeFilterCount,
   Alert,
   Badge,
   Button,
@@ -27,6 +28,7 @@ import {
   Textarea,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useHrLookups } from './_data';
 
 /**
@@ -124,13 +126,25 @@ export function InvitationsPage() {
         }
       />
       <Card>
-        <div className="mb-3 grid gap-2 sm:grid-cols-2">
+        <FilterBar
+          className="mb-3 grid gap-2 sm:grid-cols-2"
+          active={activeFilterCount({ state, q })}
+          onClear={() => {
+            setState('');
+            setQ('');
+          }}
+        >
           <Input
+            aria-label={t('actions.search')}
             placeholder={t('hr.invitations.searchHint')}
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
-          <Select value={state} onChange={(e) => setState(e.target.value as HrInvitationState | '')}>
+          <Select
+            aria-label={t('common.status')}
+            value={state}
+            onChange={(e) => setState(e.target.value as HrInvitationState | '')}
+          >
             <option value="">
               {t('common.status')}: {t('common.all')}
             </option>
@@ -140,7 +154,7 @@ export function InvitationsPage() {
               </option>
             ))}
           </Select>
-        </div>
+        </FilterBar>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />
         ) : list.isLoading ? (
