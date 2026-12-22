@@ -42,9 +42,12 @@ const invitationSchema = new Schema(
 );
 invitationSchema.index(
   { tokenHash: 1 },
-  { unique: true, partialFilterExpression: { tokenHash: { $type: 'string' } } },
+  { name: 'token_hash_unique', unique: true, partialFilterExpression: { tokenHash: { $type: 'string' } } },
 );
-invitationSchema.index({ employeeId: 1 }, { unique: true, partialFilterExpression: { live: true } });
+invitationSchema.index(
+  { employeeId: 1 },
+  { name: 'employee_live_unique', unique: true, partialFilterExpression: { live: true } },
+);
 invitationSchema.index({ createdAt: -1 });
 export const HrInvitation = model('HrInvitation', invitationSchema);
 export type HrInvitationDoc = InstanceType<typeof HrInvitation>;

@@ -749,14 +749,20 @@ describe('invitations — the Excel import [DECISIONS §49]', () => {
     await setup();
     // A role with invitations but not employee creation is refused the import.
     const { Role } = await import('../../core/rbac/model');
-    await Role.create({
-      code: 'invites_only',
-      nameAr: 'دعوات فقط',
-      system: false,
-      departmentScoped: false,
-      grants: [{ resource: 'hr.invitations', actions: ['view', 'create', 'edit'], scope: 'all' }],
-      fieldRules: [],
-    });
+    // Roles survive the per-test wipe (test/setup.ts): upsert, and remove it at the end.
+    await Role.updateOne(
+      { code: 'invites_only' },
+      {
+        $set: {
+          nameAr: 'دعوات فقط',
+          system: false,
+          departmentScoped: false,
+          grants: [{ resource: 'hr.invitations', actions: ['view', 'create', 'edit'], scope: 'all' }],
+          fieldRules: [],
+        },
+      },
+      { upsert: true },
+    );
     const { clearRoleCache } = await import('../../core/rbac/service');
     clearRoleCache();
     await makeUser('inv@eayni.local', [{ role: 'employee' }, { role: 'invites_only' }]);
@@ -770,5 +776,9 @@ describe('invitations — the Excel import [DECISIONS §49]', () => {
           .send({ fileBase64: file, dryRun: true })
       ).status,
     ).toBe(403);
+    // The same user is allowed the follow-up list: the refusal is the import's own rule.
+    expect((await request(app()).get('/api/v1/hr/invitations').set(auth(t))).status).toBe(200);
+    await Role.deleteOne({ code: 'invites_only' });
+    clearRoleCache();
   });
 });

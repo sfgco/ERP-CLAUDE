@@ -684,7 +684,8 @@ export async function runInvitationExpiry(now = new Date()): Promise<number> {
       { $set: { state: 'expired' }, $unset: { tokenHash: 1 } },
     );
     if (!r.modifiedCount) continue;
-    await logEvent(inv, 'expired', { name: 'النظام' }, undefined, undefined, inv.expiresAt);
+    // Recorded when the job sees it (the history is in the order things were written); the expiry itself is in meta.
+    await logEvent(inv, 'expired', { name: 'النظام' }, { expiresAt: inv.expiresAt });
     await recordAudit(SYSTEM_ACTOR, {
       action: 'update',
       resource: 'hr.invitations',
