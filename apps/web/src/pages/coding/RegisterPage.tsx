@@ -223,13 +223,13 @@ export function CodingRegisterPage() {
               t('coding.register.code'),
               t('coding.register.titleCol'),
               t('coding.register.state'),
+              t('coding.register.issuedAt'),
               t('coding.register.type'),
               t('coding.register.classification'),
-              t('coding.register.issuedAt'),
               t('coding.register.department'),
               t('coding.register.document'),
             ]}
-            primary={[1, 2, 5]}
+            primary={[0, 1, 2, 3]}
           >
             {q.data.items.map((r) => (
               <tr key={r.code}>
@@ -247,15 +247,15 @@ export function CodingRegisterPage() {
                 <Td>
                   <Badge tone={STATE_TONE[r.state]}>{r.stateAr}</Badge>
                 </Td>
-                <Td>{r.typeAr}</Td>
-                <Td>{r.classificationAr}</Td>
                 <Td>
                   <bdi className="whitespace-nowrap">{formatDate(r.issuedAt)}</bdi>
                 </Td>
+                <Td>{r.typeAr}</Td>
+                <Td>{r.classificationAr}</Td>
                 <Td>{r.departmentNameAr || '—'}</Td>
                 <Td>
                   <Link
-                    className="inline-flex min-h-11 items-center text-brand-700 hover:underline"
+                    className="inline-flex min-h-11 items-center whitespace-nowrap text-brand-700 hover:underline"
                     to={r.link}
                   >
                     {t('coding.register.open')}
@@ -346,7 +346,10 @@ function CodeDialog({
               row(t('coding.register.cancelledAt'), <bdi>{formatDateTime(r.cancelledAt)}</bdi>)}
             {row(
               t('coding.register.document'),
-              <Link className="inline-flex min-h-11 items-center text-brand-700 hover:underline" to={r.link}>
+              <Link
+                className="inline-flex min-h-11 items-center whitespace-nowrap text-brand-700 hover:underline"
+                to={r.link}
+              >
                 {t('coding.register.open')}
               </Link>,
             )}

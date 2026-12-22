@@ -154,7 +154,7 @@ function ClassificationRow({
           <span className="mt-1 block text-xs text-slate-500">{row.deactivationNote}</span>
         )}
       </Td>
-      <Td>
+      <Td className="whitespace-nowrap">
         {row.used ? (
           <Badge tone="blue">{t('coding.settings.usedN', { n: row.used })}</Badge>
         ) : (
