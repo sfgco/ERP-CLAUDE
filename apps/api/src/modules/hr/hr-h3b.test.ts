@@ -845,11 +845,13 @@ describe('H3b §3.10 — end of service: reasons, gates, notice, resignation, se
     const periods = ['2026-08', '2026-09', '2026-10'];
     for (const [i, p] of periods.entries()) await Payslip.create({ runId: new Types.ObjectId(), period: p, employeeId: emp._id, employeeNumber: 'E', fullNameAr: emp.fullNameAr, basicHalalas: 600_000, earnings: [{ code: 'basic', labelAr: 'x', amountHalalas: 600_000 }, { code: 'allowance:عمولة', labelAr: 'x', amountHalalas: 20_000 * (i + 1) }], deductions: [], grossHalalas: 0, deductionsHalalas: 0, netHalalas: 0 });
     await contractFor(a.employeeId, { type: 'open_ended', startDate: '2019-01-01' });
-    await LeaveLedger.create({ employeeId: emp._id, leaveType: 'annual', entryType: 'opening', days: 10, year: Number(today().slice(0, 4)), effectiveAt: new Date(), refType: 'test', refId: 'annual' });
+    // The opening balance is in the year of the last working day, which the settlement reads (E16): from 22 December
+    // `today() + 10` is already in the next year, and a balance in today's year was not found.
+    const lastDay = addDays(today(), 10);
+    await LeaveLedger.create({ employeeId: emp._id, leaveType: 'annual', entryType: 'opening', days: 10, year: Number(lastDay.slice(0, 4)), effectiveAt: new Date(), refType: 'test', refId: 'annual' });
     await AdvanceSchedule.create({ requestId: emp._id, requestNumber: 'HRQ-ADV-1', employeeId: emp._id, totalHalalas: 60_000, instalments: [{ period: '2027-01', amountHalalas: 30_000 }, { period: '2027-02', amountHalalas: 30_000 }] });
     await PayrollAdjustment.create({ employeeId: emp._id, kind: 'deduction', amountHalalas: 25_000, reason: 'جزاء DIS-1', sourceType: 'disciplinary', sourceId: 'x' });
     await Custody.create({ employeeId: emp._id, itemName: 'حاسب محمول', issuedAt: new Date() });
-    const lastDay = addDays(today(), 10);
     const r = await create(hro, { employeeId: a.employeeId, reason: 'employer_notice', noticeDate: addDays(today(), -60), lastWorkingDay: lastDay });
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     expect(r.body.notice.shortfallDays).toBe(0);
