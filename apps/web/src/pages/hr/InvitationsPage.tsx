@@ -156,8 +156,6 @@ export function InvitationsPage() {
               t('hr.employee'),
               t('common.status'),
               t('hr.invitations.sentAt'),
-              t('hr.invitations.openedAt'),
-              t('hr.invitations.activatedAt'),
               t('hr.invitations.expiresAt'),
               t('hr.invitations.mail'),
               t('common.actions'),
@@ -165,7 +163,7 @@ export function InvitationsPage() {
           >
             {list.data.items.map((r) => (
               <tr key={r._id}>
-                <Td>
+                <Td className="md:min-w-52">
                   {r.employee ? (
                     <Link
                       to={`/hr/employees/${r.employeeId}`}
@@ -192,10 +190,19 @@ export function InvitationsPage() {
                       {t('hr.invitations.sendCount', { n: r.sendCount })}
                     </div>
                   )}
+                  {r.openedAt && (
+                    <div className="text-xs text-slate-500">
+                      {t('hr.invitations.openedOn', { date: formatDateTime(r.openedAt) })}
+                    </div>
+                  )}
+                  {r.activatedAt && (
+                    <div className="text-xs text-slate-500">
+                      {t('hr.invitations.activatedOn', { date: formatDateTime(r.activatedAt) })}
+                    </div>
+                  )}
+                  {r.cancelReason && <div className="text-xs text-slate-500">{r.cancelReason}</div>}
                 </Td>
                 <Td className="tabular text-xs">{formatDateTime(r.sentAt)}</Td>
-                <Td className="tabular text-xs">{r.openedAt ? formatDateTime(r.openedAt) : '—'}</Td>
-                <Td className="tabular text-xs">{r.activatedAt ? formatDateTime(r.activatedAt) : '—'}</Td>
                 <Td className="tabular text-xs">{r.live ? formatDateTime(r.expiresAt) : '—'}</Td>
                 <Td className="text-xs">{r.delivery ? t(`hr.invitations.delivery.${r.delivery}`) : '—'}</Td>
                 <Td>
@@ -315,6 +322,9 @@ export function InviteResultDialog({ answer, onClose }: { answer: InviteAnswer; 
               ))}
             </ul>
           </Alert>
+        )}
+        {answer.created.some((c) => c.delivery !== 'sent') && (
+          <Alert kind="info">{t('hr.invitations.devOutboxHint')}</Alert>
         )}
         <p className="text-xs text-slate-500">{t('hr.invitations.onceHint')}</p>
         <FormActions>

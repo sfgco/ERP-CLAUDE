@@ -73,7 +73,7 @@ export function InvitePage() {
       <AuthLayout title={t('invite.invalidTitle')}>
         <div className="space-y-4">
           <Alert kind="error">{opened.isError ? errorMessage(opened.error) : t('invite.invalidHint')}</Alert>
-          <Link to="/login">
+          <Link to="/login" className="block">
             <Button className="w-full">{t('invite.toLogin')}</Button>
           </Link>
         </div>
