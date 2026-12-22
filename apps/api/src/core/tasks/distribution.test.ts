@@ -4,6 +4,7 @@ import { activateAccount, auth, loginAs, makeDepartment, makeUser, testApp } fro
 import { setSetting } from '../settings/service';
 import { SYSTEM_ACTOR } from '../http/context';
 import { Notification } from '../notifications/model';
+import { AuditLog } from '../audit/model';
 import { User } from '../auth/model';
 import { Task, TaskEvent } from './model';
 import { runUnassignedTaskReminders } from './jobs';
@@ -234,7 +235,7 @@ describe('slice 5 review follow-ups — tasks', () => {
     expect((await create(mgr.token, { assigneeId: a.userId })).status).toBe(201);
   });
 
-  it('F4: concurrent status changes and reviews are serialized — one wins, the other gets 409', async () => {
+  it('F4: concurrent status changes and reviews are serialized — one wins, the other is refused or a no-op, one write', async () => {
     const { mgr, a } = await setup();
     const t = await create(mgr.token, { assigneeId: a.userId });
     const id = t.body._id as string;
@@ -243,20 +244,32 @@ describe('slice 5 review follow-ups — tasks', () => {
     // Two requests sent together usually overlap and the loser's conditional update finds nothing (409). On a slow
     // runner the second can start after the first has finished: it then reads the new status and is a no-op (200).
     // Either way exactly one change is written, which is what serialization means here.
+    const audits = () => AuditLog.countDocuments({ resource: 'tasks', resourceId: id });
+    const auditsBefore = await audits();
     const [x, y] = await Promise.all([patch({ status: 'in_progress' }), patch({ status: 'in_progress' })]);
     const moved = [x.status, y.status].sort();
     expect(moved[0]).toBe(200);
     expect([200, 409]).toContain(moved[1]);
     expect(await TaskEvent.countDocuments({ taskId: id, type: 'status_changed' })).toBe(1);
-    await patch({ status: 'done' });
+    expect(await audits()).toBe(auditsBefore + 1);
+    expect((await Task.findById(id))!.status).toBe('in_progress');
+    const done = await patch({ status: 'done' });
+    expect(done.status).toBe(200);
+    expect(done.body.status).toBe('waiting_review');
     const review = (body: Record<string, unknown>) =>
       request(app()).post(`/api/v1/tasks/${id}/review`).set(auth(mgr.token)).send(body);
     // The same for the two reviews: an overlapping loser gets 409; one that starts after the winner has finished
     // finds the task no longer waiting for review and gets 400 («المهمة ليست بانتظار المراجعة»). One decision is kept.
+    const decisionsBefore = await audits();
     const [p, q] = await Promise.all([review({ approve: true }), review({ approve: false, note: 'لا' })]);
     const reviewed = [p.status, q.status].sort();
     expect(reviewed[0]).toBe(200);
     expect([400, 409]).toContain(reviewed[1]);
+    const [winner, loser] = p.status === 200 ? [p, q] : [q, p];
+    if (loser.status === 400) expect(loser.body.error.message).toBe('المهمة ليست بانتظار المراجعة');
     expect(await TaskEvent.countDocuments({ taskId: id, type: { $in: ['approved', 'returned'] } })).toBe(1);
+    expect(await audits()).toBe(decisionsBefore + 1);
+    expect((await Task.findById(id))!.status).toBe(winner.body.status);
+    expect(await Notification.countDocuments({ userId: a.userId, type: { $in: ['task.approved', 'task.returned'] } })).toBe(1);
   });
 });
