@@ -75,7 +75,11 @@ export function AuditPage() {
         {/* On a phone the two filters fold behind the filter button [DECISIONS §46 M9]; "all but views" is the default. */}
         <FilterBar
           className="mb-3 grid gap-3 sm:grid-cols-2 lg:max-w-2xl"
-          active={activeFilterCount({ modules, action }, { defaults: { action: ALL_BUT_VIEWS } })}
+          // «كل الإجراءات» only widens the default (the views too), so it is not counted as a filter (M2's rule).
+          active={activeFilterCount(
+            { modules, action: action === ALL_ACTIONS ? '' : action },
+            { defaults: { action: ALL_BUT_VIEWS } },
+          )}
           onClear={() => {
             setPage(1);
             setModules('');

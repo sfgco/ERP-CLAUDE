@@ -97,8 +97,8 @@ export function ReportDetailPage() {
           {r.attachments.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-2">
               {r.attachments.map((a) => (
-                <Button key={a._id} variant="secondary" onClick={() => downloadAttachment(a._id)}>
-                  <Paperclip className="size-4" aria-hidden /> {a.originalName}
+                <Button key={a._id} variant="secondary" className="max-w-full" onClick={() => downloadAttachment(a._id)}>
+                  <Paperclip className="size-4 shrink-0" aria-hidden /> <span className="min-w-0 break-all">{a.originalName}</span>
                 </Button>
               ))}
             </div>

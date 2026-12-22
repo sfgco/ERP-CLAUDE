@@ -280,7 +280,7 @@ export function FinRequestPage() {
           <Card title={t('fin.custody.cardTitle')}>
             {r.custody && (
               <Row label={t('fin.fields.custody')}>
-                <Link className="text-brand-700 underline" to={`/finance/custodies/${r.custody._id}`}>
+                <Link className={`text-brand-700 underline ${TAP}`} to={`/finance/custodies/${r.custody._id}`}>
                   <span dir="ltr">{r.custody.number}</span> — {r.custody.holderName}
                 </Link>
               </Row>
@@ -288,7 +288,7 @@ export function FinRequestPage() {
             {r.openedCustody && (
               <>
                 <Row label={t('fin.custody.opened')}>
-                  <Link className="text-brand-700 underline" to={`/finance/custodies/${r.openedCustody._id}`}>
+                  <Link className={`text-brand-700 underline ${TAP}`} to={`/finance/custodies/${r.openedCustody._id}`}>
                     {t('fin.custody.open')}
                   </Link>
                 </Row>

@@ -26,8 +26,10 @@ import {
   Select,
   Spinner,
   Textarea,
+  activeFilterCount,
   cx,
 } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { discussionTone, useDiscussion, useDiscussions, type DiscussionRow } from './_data';
 import { TAP, TAP_BUTTON } from '../_phone';
@@ -72,7 +74,7 @@ export function DiscussionsPage() {
           ) : undefined
         }
       />
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2 max-md:items-start">
         <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1" role="tablist">
           {(['mine', 'department'] as const).map((v) => (
             <button
@@ -90,6 +92,17 @@ export function DiscussionsPage() {
             </button>
           ))}
         </div>
+        {/* On a phone the state, the kind and the open-only box fold behind the filter button; from `md` up the sheet
+            is `contents`, so the three stay in this row beside the views as before [DECISIONS §46 M9]. */}
+        <FilterBar
+          className="md:contents"
+          active={activeFilterCount(params, { ignore: ['view'] })}
+          onClear={() => {
+            const next = new URLSearchParams(params);
+            for (const k of ['state', 'kind', 'open']) next.delete(k);
+            setParams(next, { replace: true });
+          }}
+        >
         <Select
           className="w-full sm:w-48"
           value={state}
@@ -117,7 +130,7 @@ export function DiscussionsPage() {
           ))}
         </Select>
         {!state && (
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-sm max-md:min-h-11">
             <input
               type="checkbox"
               checked={open}
@@ -126,6 +139,7 @@ export function DiscussionsPage() {
             {t('discussions.openOnly')}
           </label>
         )}
+        </FilterBar>
       </div>
       <Card>
         {list.isError ? (

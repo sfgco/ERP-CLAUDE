@@ -111,10 +111,32 @@ describe('M9 — the list pages fold their filters behind «تصفية»', () =>
     has(reports, 'active={activeFilterCount({ type, q, from, to })}');
     has(reports, "<SheetLabel label={t('reports.periodFrom')}>");
     has(reports, "<SheetLabel label={t('reports.periodTo')}>");
+    // Review 6: «كل الإجراءات» only widens the default, so it is not counted.
     has(
       read('pages/admin/AuditPage.tsx'),
-      'activeFilterCount({ modules, action }, { defaults: { action: ALL_BUT_VIEWS } })',
+      "activeFilterCount({ modules, action: action === ALL_ACTIONS ? '' : action }, { defaults: { action: ALL_BUT_VIEWS } })",
     );
+  });
+
+  it('review 1: the discussions fold their state, kind and «المفتوحة فقط» behind «تصفية»; the views stay on the page', () => {
+    const src = read('pages/discussions/DiscussionsPage.tsx');
+    has(src, '<FilterBar className="md:contents" active={activeFilterCount(params, { ignore: [\'view\'] })}');
+    has(src, "for (const k of ['state', 'kind', 'open']) next.delete(k);");
+    // The views' tablist is before the bar (outside the sheet); the two selects and the checkbox inside it.
+    const f = flat(src);
+    const bar = f.indexOf(flat('<FilterBar'));
+    const end = f.indexOf(flat('</FilterBar>'));
+    expect(f.indexOf(flat('role="tablist"'))).toBeLessThan(bar);
+    for (const inside of [
+      "onChange={(e) => set('state', e.target.value)}",
+      "onChange={(e) => set('kind', e.target.value)}",
+      "t('discussions.openOnly')",
+    ]) {
+      const at = f.indexOf(flat(inside));
+      expect(at, inside).toBeGreaterThan(bar);
+      expect(at, inside).toBeLessThan(end);
+    }
+    has(src, '<label className="flex items-center gap-2 text-sm max-md:min-h-11">');
   });
 });
 
@@ -174,7 +196,12 @@ describe('M9 — 44px targets outside the tables', () => {
       read('pages/legal/_ui.tsx'),
       'className={`min-h-9 px-3 py-1 ${TAP_BUTTON}`} onClick={() => downloadAttachment(f.attachmentId)}',
     );
+    // Review 3: padding, not `TAP` — an inline-flex summary loses its disclosure marker.
     has(
+      read('pages/legal/RequestsPages.tsx'),
+      '<summary className="cursor-pointer text-brand-700 max-md:py-2.5">',
+    );
+    lacks(
       read('pages/legal/RequestsPages.tsx'),
       '<summary className={`cursor-pointer text-brand-700 ${TAP}`}>',
     );
@@ -237,6 +264,11 @@ describe('M9 — phone cards show the figures that matter', () => {
     has(read('pages/manager/TeamAttendancePage.tsx'), 'primary={[0, 1, 2, 5, 6]}'); // worked and late
     has(read('pages/manager/TeamPage.tsx'), 'primary={[0, 1, 2, 3, 4]}'); // open tasks and pending requests
     has(read('pages/finance/StatementsPages.tsx'), 'primary={[0, 1, 2, 6, 8]}'); // the total and the state
+    // Review 4: a statement's invoices — number, supplier, total, status.
+    has(
+      read('pages/finance/StatementsPages.tsx'),
+      "<Table primary={[0, 1, 4, 5]} head={[t('fin.requests.number'), t('fin.fields.supplier'),",
+    );
     has(read('pages/legal/MailPages.tsx'), 'primary={[0, 1, 3]}'); // the delivery state
   });
 });
@@ -262,5 +294,58 @@ describe('M9 — date fields go through DateInput', () => {
 
   it('a date box with no visible label is told apart in the sheet', () => {
     lacks(read('pages/reports/ReportsListPage.tsx'), '<Input type="date"');
+  });
+});
+
+describe('M9 — the independent review (2026-12-23)', () => {
+  it('review 2: checkbox labels, record links and the supplier results are 44px on a phone', () => {
+    has(
+      read('pages/finance/StatementsPages.tsx'),
+      '<label className="flex items-center gap-2 text-sm max-md:min-h-11"> <input type="checkbox" checked={declaredEmpty}',
+    );
+    for (const f of [
+      'pages/admin/DepartmentsPage.tsx',
+      'pages/admin/PositionsPage.tsx',
+      'pages/admin/UnitsPage.tsx',
+    ])
+      has(
+        read(f),
+        '<label className="flex items-center gap-2 text-sm max-md:min-h-11"> <input type="checkbox" {...form.register(\'active\')} />',
+        f,
+      );
+    const req = read('pages/finance/RequestPage.tsx');
+    has(
+      req,
+      '<Link className={`text-brand-700 underline ${TAP}`} to={`/finance/custodies/${r.custody._id}`}>',
+    );
+    has(
+      req,
+      '<Link className={`text-brand-700 underline ${TAP}`} to={`/finance/custodies/${r.openedCustody._id}`}>',
+    );
+    const profile = read('pages/me/ProfilePage.tsx');
+    has(
+      profile,
+      'className={`text-brand-700 underline ${TAP}`} onClick={() => downloadAttachment(e.secondment!.reportAttachmentId!)}',
+    );
+    has(profile, '<Link to="/tasks/secondments" className={`text-brand-700 underline ${TAP}`}>');
+    has(
+      read('pages/me/OffboardingPage.tsx'),
+      '<a className={`text-brand-700 underline ${TAP}`} href={`/api/v1/files/${o.experienceCertificate.attachmentId}/download`}',
+    );
+    has(
+      read('pages/finance/RequestFormPage.tsx'),
+      'text-start text-sm hover:bg-slate-50 max-md:min-h-11 max-md:py-3" onClick={() => up({ partyId: s._id',
+    );
+  });
+
+  it('review 5: a long attachment name of a report wraps inside its button', () => {
+    has(
+      read('pages/reports/ReportDetailPage.tsx'),
+      '<Button key={a._id} variant="secondary" className="max-w-full" onClick={() => downloadAttachment(a._id)}>',
+    );
+    has(
+      read('pages/reports/ReportDetailPage.tsx'),
+      '<span className="min-w-0 break-all">{a.originalName}</span>',
+    );
   });
 });

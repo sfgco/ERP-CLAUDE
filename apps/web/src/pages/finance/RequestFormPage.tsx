@@ -260,7 +260,7 @@ export function FinRequestFormPage() {
                     <span className="mt-1 block space-y-1">
                       {suppliers.data.items.length === 0 && <span className="block text-xs text-slate-500">{t('fin.form.supplierNone')}</span>}
                       {suppliers.data.items.map((s) => (
-                        <button key={s._id} type="button" className="block w-full rounded-lg border border-slate-200 px-3 py-2 text-start text-sm hover:bg-slate-50" onClick={() => up({ partyId: s._id, partyName: s.legalNameAr })}>
+                        <button key={s._id} type="button" className="block w-full rounded-lg border border-slate-200 px-3 py-2 text-start text-sm hover:bg-slate-50 max-md:min-h-11 max-md:py-3" onClick={() => up({ partyId: s._id, partyName: s.legalNameAr })}>
                           {s.legalNameAr}
                           <span className="ms-2 text-xs text-slate-500">{s.vatRegistered ? t('fin.form.vatRegistered') : t('fin.form.vatNotRegistered')}</span>
                         </button>

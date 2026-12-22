@@ -348,13 +348,13 @@ export function FinStatementPage() {
             <div className="space-y-2">
               <p className="text-sm text-slate-500">{t('fin.statements.noInvoices')}</p>
               {s.can.send && (
-                <label className="flex items-center gap-2 text-sm">
+                <label className="flex items-center gap-2 text-sm max-md:min-h-11">
                   <input type="checkbox" checked={declaredEmpty} onChange={(e) => setDeclaredEmpty(e.target.checked)} /> {t('fin.statements.declareEmpty')}
                 </label>
               )}
             </div>
           ) : (
-            <Table head={[t('fin.requests.number'), t('fin.fields.supplier'), t('fin.fields.supplierInvoiceNumber'), t('fin.fields.invoiceDate'), t('fin.fields.total'), t('common.status')]}>
+            <Table primary={[0, 1, 4, 5]} head={[t('fin.requests.number'), t('fin.fields.supplier'), t('fin.fields.supplierInvoiceNumber'), t('fin.fields.invoiceDate'), t('fin.fields.total'), t('common.status')]}>
               {s.members.map((r) => (
                 <tr key={r._id}>
                   <Td className="font-mono text-xs">

@@ -8,6 +8,7 @@ import { Alert, Badge, Button, Card, DateInput, Dialog, Field, FormActions, Page
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { offboardingTone, riyals, settlementTone, type OffboardingRow } from '../hr/_h3b';
+import { TAP } from '../_phone';
 
 interface MyData {
   items: OffboardingRow[];
@@ -59,7 +60,7 @@ export function MyOffboardingPage() {
             {o.settlement && o.settlement.state !== 'pending' && (
               <Row label={t('offboarding.settlement')} value={<span className="flex items-center gap-2"><Badge tone={settlementTone[o.settlement.state]}>{t(`offboarding.settlementStates.${o.settlement.state}`)}</Badge> {o.settlement.netHalalas !== undefined && <span className="tabular">{riyals(o.settlement.netHalalas)} {t('common.currency')}</span>} {o.settlement.dueAt && `· ${t('offboarding.dueAt')} ${formatDate(o.settlement.dueAt)}`}</span>} />
             )}
-            {o.experienceCertificate?.number && <Row label={t('offboarding.certificate')} value={<a className="text-brand-700 underline" href={`/api/v1/files/${o.experienceCertificate.attachmentId}/download`} target="_blank" rel="noreferrer">{o.experienceCertificate.number}</a>} />}
+            {o.experienceCertificate?.number && <Row label={t('offboarding.certificate')} value={<a className={`text-brand-700 underline ${TAP}`} href={`/api/v1/files/${o.experienceCertificate.attachmentId}/download`} target="_blank" rel="noreferrer">{o.experienceCertificate.number}</a>} />}
             {o.legalWarnings?.length > 0 && <Row label={t('offboarding.legalWarnings')} value={o.legalWarnings.join(' · ')} />}
           </dl>
           {['resignation_submitted', 'resignation_postponed'].includes(o.state) && o.resignation?.withdrawDeadline && new Date(o.resignation.withdrawDeadline) > new Date() && (

@@ -219,14 +219,14 @@ export function ProfilePage() {
                         {e.secondment.reportAttachmentId && (
                           <button
                             type="button"
-                            className="text-brand-700 underline"
+                            className={`text-brand-700 underline ${TAP}`}
                             onClick={() => downloadAttachment(e.secondment!.reportAttachmentId!)}
                           >
                             {t('files.download')}
                           </button>
                         )}
                         {/* A new upload replaces the old report (review H11), from the tasks section secondments tab. */}
-                        <Link to="/tasks/secondments" className="text-brand-700 underline">
+                        <Link to="/tasks/secondments" className={`text-brand-700 underline ${TAP}`}>
                           {t('profile.replaceSecondmentReport')}
                         </Link>
                       </span>

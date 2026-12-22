@@ -137,7 +137,7 @@ export function DepartmentsPage() {
                 ))}
             </Select>
           </Field>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-sm max-md:min-h-11">
             <input type="checkbox" {...form.register('active')} /> {t('common.active')}
           </label>
           <FormActions>
