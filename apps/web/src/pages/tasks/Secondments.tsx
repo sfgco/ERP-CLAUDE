@@ -13,6 +13,7 @@ import {
   Dialog,
   EmptyState,
   Field,
+  FormActions,
   PageHeader,
   QueryError,
   Spinner,
@@ -57,7 +58,7 @@ function ReportState({ s }: { s: SecondmentView }) {
       {s.reportAttachmentId && (
         <button
           type="button"
-          className="text-sm text-brand-700 underline"
+          className="text-sm text-brand-700 underline max-md:inline-flex max-md:min-h-11 max-md:items-center"
           onClick={() => downloadAttachment(s.reportAttachmentId!)}
         >
           {t('files.download')}
@@ -78,7 +79,7 @@ function SecondmentEmployeeReports({ view }: { view: 'mine' | 'team' }) {
       actions={
         <Link
           to={view === 'mine' ? '/me/reports' : '/reports'}
-          className="text-sm text-brand-700 hover:underline"
+          className="text-sm text-brand-700 hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center"
         >
           {t('secondments.allReports')}
         </Link>
@@ -94,7 +95,7 @@ function SecondmentEmployeeReports({ view }: { view: 'mine' | 'team' }) {
         <ul className="divide-y divide-slate-100 text-sm">
           {q.data.items.map((r) => (
             <li key={r._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <Link to={`/reports/${r._id}`} className="text-brand-700 hover:underline">
+              <Link to={`/reports/${r._id}`} className="text-brand-700 hover:underline max-md:py-3">
                 <span className="font-mono text-xs" dir="ltr">
                   {r.number}
                 </span>{' '}
@@ -150,14 +151,14 @@ export function SecondmentReportDialog({
         <Field label={t('hr.notes')}>
           <Textarea rows={3} value={notes} onChange={(ev) => setNotes(ev.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={send} disabled={!att} loading={busy}>
             {t('actions.send')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
