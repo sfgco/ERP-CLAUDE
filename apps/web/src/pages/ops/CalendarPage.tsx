@@ -6,8 +6,10 @@ import { OPS_VISIT_STATES, OPS_VISIT_STATE_AR, OPS_VISIT_TYPES, OPS_VISIT_TYPE_A
 import { get } from '@/lib/api';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Badge, Button, Card, EmptyState, Input, PageHeader, QueryError, Select, Spinner } from '@/shared/ui';
+import { Badge, Button, Card, DateInput, EmptyState, PageHeader, QueryError, Select, Spinner, activeFilterCount, cx } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { query, useOpsMeta } from './_data';
+import { TAP } from './_ui';
 import { TYPE_TONE, VISIT_TONE, type VisitCard } from './VisitsPages';
 import { CALENDAR_BOXES, RANGES, bounds, calendarView, stepDay } from './calendarPeriod';
 
@@ -63,7 +65,7 @@ export function OpsCalendarPage() {
       {items.map((v) => (
         <li key={v._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
           <div className="min-w-0">
-            <Link to={`/ops/visits/${v._id}`} className="text-sm font-medium text-brand-700 hover:underline">
+            <Link to={`/ops/visits/${v._id}`} className={cx('text-sm font-medium text-brand-700 hover:underline', TAP)}>
               {`${formatDateTime(v.scheduledStart)} — ${v.beneficiaryName}`}
             </Link>
             <div className="text-xs text-slate-500">{[v.departmentAr, v.region, v.city, v.teamName, ...v.assignees.map((a) => a.fullNameAr)].filter(Boolean).join(' — ')}</div>
@@ -90,74 +92,79 @@ export function OpsCalendarPage() {
           <Button variant="secondary" onClick={() => set({ day: stepDay(day, range, -1) })}>
             {t('ops.common.previous')}
           </Button>
-          <Input type="date" dir="ltr" className="max-w-44" value={day} onChange={(e) => set({ day: e.target.value || riyadhToday() })} aria-label={t('ops.field.day')} />
+          <DateInput className="max-w-44" value={day} onChange={(e) => set({ day: e.target.value || riyadhToday() })} aria-label={t('ops.field.day')} />
           <Button variant="secondary" onClick={() => set({ day: stepDay(day, range, 1) })}>
             {t('ops.common.next')}
           </Button>
           <span className="text-sm text-slate-600">{`${formatDate(from)} — ${formatDate(to)}`}</span>
           {q.data && <span className="text-sm font-medium text-slate-700">{t('ops.calendar.count', { count: q.data.total })}</span>}
         </div>
-        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-          <Select value={f.department} onChange={(e) => set({ department: e.target.value })} aria-label={t('ops.jobs.department')}>
-            <option value="">{t('ops.calendar.allDepartments')}</option>
-            {['sales', 'sustainability', 'cs'].map((d) => (
-              <option key={d} value={d}>
-                {t(`ops.calendar.dept.${d}`)}
-              </option>
-            ))}
-          </Select>
-          <Select value={f.region} onChange={(e) => set({ region: e.target.value })} aria-label={t('ops.jobs.region')}>
-            <option value="">{t('ops.jobs.allRegions')}</option>
-            {meta.data?.regions.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </Select>
-          {meta.data?.reader && (
-            <Select value={f.assigneeUserId} onChange={(e) => set({ assigneeUserId: e.target.value })} aria-label={t('ops.jobs.assignee')}>
-              <option value="">{t('ops.jobs.anyAssignee')}</option>
-              {meta.data.people.map((p) => (
-                <option key={p.userId} value={p.userId}>
-                  {p.fullNameAr}
-                </option>
+        {/* On a phone the filters fold behind one filter button; the period and its arrows stay in view (DECISIONS §46 M1, M2). */}
+        <div className="max-md:mt-3">
+          <FilterBar active={activeFilterCount(f)} onClear={() => set(Object.fromEntries(Object.keys(f).map((k) => [k, ''])))}>
+            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              <Select value={f.department} onChange={(e) => set({ department: e.target.value })} aria-label={t('ops.jobs.department')}>
+                <option value="">{t('ops.calendar.allDepartments')}</option>
+                {['sales', 'sustainability', 'cs'].map((d) => (
+                  <option key={d} value={d}>
+                    {t(`ops.calendar.dept.${d}`)}
+                  </option>
+                ))}
+              </Select>
+              <Select value={f.region} onChange={(e) => set({ region: e.target.value })} aria-label={t('ops.jobs.region')}>
+                <option value="">{t('ops.jobs.allRegions')}</option>
+                {meta.data?.regions.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </Select>
+              {meta.data?.reader && (
+                <Select value={f.assigneeUserId} onChange={(e) => set({ assigneeUserId: e.target.value })} aria-label={t('ops.jobs.assignee')}>
+                  <option value="">{t('ops.jobs.anyAssignee')}</option>
+                  {meta.data.people.map((p) => (
+                    <option key={p.userId} value={p.userId}>
+                      {p.fullNameAr}
+                    </option>
+                  ))}
+                </Select>
+              )}
+              {!!meta.data?.teams.length && (
+                <Select value={f.teamId} onChange={(e) => set({ teamId: e.target.value })} aria-label={t('ops.job.team')}>
+                  <option value="">{t('ops.calendar.allTeams')}</option>
+                  {meta.data.teams.map((tm) => (
+                    <option key={tm._id} value={tm._id}>
+                      {tm.nameAr}
+                    </option>
+                  ))}
+                </Select>
+              )}
+              <Select value={f.type} onChange={(e) => set({ type: e.target.value })} aria-label={t('ops.visits.type')}>
+                <option value="">{t('ops.visits.allTypes')}</option>
+                {OPS_VISIT_TYPES.map((x) => (
+                  <option key={x} value={x}>
+                    {OPS_VISIT_TYPE_AR[x]}
+                  </option>
+                ))}
+              </Select>
+              <Select value={f.state} onChange={(e) => set({ state: e.target.value })} aria-label={t('ops.visits.state')}>
+                <option value="">{t('ops.visits.allStates')}</option>
+                {OPS_VISIT_STATES.map((s) => (
+                  <option key={s} value={s}>
+                    {OPS_VISIT_STATE_AR[s]}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2 text-sm">
+              {CALENDAR_BOXES.map((k) => (
+                <label key={k} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3">
+                  <input type="checkbox" checked={f[k] === 'true'} onChange={(e) => set({ [k]: e.target.checked ? 'true' : '' })} />
+                  {t(`ops.visits.only.${k}`)}
+                </label>
               ))}
-            </Select>
-          )}
-          {!!meta.data?.teams.length && (
-            <Select value={f.teamId} onChange={(e) => set({ teamId: e.target.value })} aria-label={t('ops.job.team')}>
-              <option value="">{t('ops.calendar.allTeams')}</option>
-              {meta.data.teams.map((tm) => (
-                <option key={tm._id} value={tm._id}>
-                  {tm.nameAr}
-                </option>
-              ))}
-            </Select>
-          )}
-          <Select value={f.type} onChange={(e) => set({ type: e.target.value })} aria-label={t('ops.visits.type')}>
-            <option value="">{t('ops.visits.allTypes')}</option>
-            {OPS_VISIT_TYPES.map((x) => (
-              <option key={x} value={x}>
-                {OPS_VISIT_TYPE_AR[x]}
-              </option>
-            ))}
-          </Select>
-          <Select value={f.state} onChange={(e) => set({ state: e.target.value })} aria-label={t('ops.visits.state')}>
-            <option value="">{t('ops.visits.allStates')}</option>
-            {OPS_VISIT_STATES.map((s) => (
-              <option key={s} value={s}>
-                {OPS_VISIT_STATE_AR[s]}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="mt-2 flex flex-wrap gap-2 text-sm">
-          {CALENDAR_BOXES.map((k) => (
-            <label key={k} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3">
-              <input type="checkbox" checked={f[k] === 'true'} onChange={(e) => set({ [k]: e.target.checked ? 'true' : '' })} />
-              {t(`ops.visits.only.${k}`)}
-            </label>
-          ))}
+            </div>
+          </FilterBar>
         </div>
         <div className="mt-2 flex flex-wrap gap-2 text-xs">
           {OPS_VISIT_TYPES.map((x) => (

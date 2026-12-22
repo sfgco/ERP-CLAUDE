@@ -8,11 +8,12 @@ import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { isoToLocalInput, localInputToIso, riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { downloadAttachment } from '@/shared/files/FileUploader';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount, cx } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { PhotoThumbs } from '@/shared/ui/PhotoThumbs';
 import { jobPath, kg, mapsLink, query, useOpsMeta, type Tone } from './_data';
-import { FilesInput, LogList, Row, Stat, WeightLines, toLines, type Picked } from './_ui';
+import { FILTER_CARD, FilesInput, LogList, Row, SheetLabel, Stat, TAP, WeightLines, toLines, type Picked } from './_ui';
 import { VisitResources } from './VisitResources';
 import { DiscussionPanel } from '../discussions/DiscussionsPage';
 
@@ -103,7 +104,7 @@ export function VisitItem({ v }: { v: VisitCard }) {
   return (
     <div className="rounded-lg border border-slate-200 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link to={`/ops/visits/${v._id}`} className="font-mono text-sm text-brand-700 hover:underline" dir="ltr">
+        <Link to={`/ops/visits/${v._id}`} className={cx('font-mono text-sm text-brand-700 hover:underline', TAP)} dir="ltr">
           {v.number}
         </Link>
         <span className="flex flex-wrap gap-1">
@@ -191,7 +192,7 @@ export function FieldDayPage() {
       )}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="w-full max-w-xs">
-          <Input type="date" dir="ltr" value={day} onChange={(e) => setDay(e.target.value || riyadhToday())} aria-label={t('ops.field.day')} />
+          <DateInput value={day} onChange={(e) => setDay(e.target.value || riyadhToday())} aria-label={t('ops.field.day')} />
         </div>
         {desk && (
           <div className="flex gap-2" role="group">
@@ -276,54 +277,61 @@ export function VisitsPage() {
   return (
     <>
       <PageHeader title={t('ops.visits.title')} subtitle={t('ops.visits.subtitle')} />
-      <Card>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-          <Input type="date" dir="ltr" value={f.from} onChange={(e) => set('from', e.target.value)} aria-label={t('ops.visits.from')} />
-          <Input type="date" dir="ltr" value={f.to} onChange={(e) => set('to', e.target.value)} aria-label={t('ops.visits.to')} />
-          <Select value={f.state} onChange={(e) => set('state', e.target.value)} aria-label={t('ops.visits.state')}>
-            <option value="">{t('ops.visits.allStates')}</option>
-            {OPS_VISIT_STATES.map((s) => (
-              <option key={s} value={s}>
-                {OPS_VISIT_STATE_AR[s]}
-              </option>
-            ))}
-          </Select>
-          <Select value={f.type} onChange={(e) => set('type', e.target.value)} aria-label={t('ops.visits.type')}>
-            <option value="">{t('ops.visits.allTypes')}</option>
-            {OPS_VISIT_TYPES.map((s) => (
-              <option key={s} value={s}>
-                {OPS_VISIT_TYPE_AR[s]}
-              </option>
-            ))}
-          </Select>
-          <Select value={f.region} onChange={(e) => set('region', e.target.value)} aria-label={t('ops.jobs.region')}>
-            <option value="">{t('ops.jobs.allRegions')}</option>
-            {meta.data?.regions.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </Select>
-          {meta.data?.reader && (
-            <Select value={f.assigneeUserId} onChange={(e) => set('assigneeUserId', e.target.value)} aria-label={t('ops.jobs.assignee')}>
-              <option value="">{t('ops.jobs.anyAssignee')}</option>
-              {meta.data.people.map((p) => (
-                <option key={p.userId} value={p.userId}>
-                  {p.fullNameAr}
+      {/* On a phone the filters fold behind one filter button [DECISIONS §46 M1, M2]; from `md` up the card as it was. */}
+      <Card className={FILTER_CARD}>
+        <FilterBar active={activeFilterCount(f)} onClear={() => setSp(new URLSearchParams(), { replace: true })}>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            <SheetLabel label={t('ops.visits.from')}>
+              <DateInput value={f.from} onChange={(e) => set('from', e.target.value)} aria-label={t('ops.visits.from')} />
+            </SheetLabel>
+            <SheetLabel label={t('ops.visits.to')}>
+              <DateInput value={f.to} onChange={(e) => set('to', e.target.value)} aria-label={t('ops.visits.to')} />
+            </SheetLabel>
+            <Select value={f.state} onChange={(e) => set('state', e.target.value)} aria-label={t('ops.visits.state')}>
+              <option value="">{t('ops.visits.allStates')}</option>
+              {OPS_VISIT_STATES.map((s) => (
+                <option key={s} value={s}>
+                  {OPS_VISIT_STATE_AR[s]}
                 </option>
               ))}
             </Select>
-          )}
-        </div>
-        <div className="mt-2 flex flex-wrap gap-2 text-sm">
-          {/* OR1: "not cancelled" is what the dashboard card of scheduled visits counts, so the card and its list agree. */}
-          {(['open', 'late', 'mine', 'notCancelled'] as const).map((k) => (
-            <label key={k} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3">
-              <input type="checkbox" checked={f[k] === 'true'} onChange={(e) => set(k, e.target.checked ? 'true' : '')} />
-              {t(`ops.visits.only.${k}`)}
-            </label>
-          ))}
-        </div>
+            <Select value={f.type} onChange={(e) => set('type', e.target.value)} aria-label={t('ops.visits.type')}>
+              <option value="">{t('ops.visits.allTypes')}</option>
+              {OPS_VISIT_TYPES.map((s) => (
+                <option key={s} value={s}>
+                  {OPS_VISIT_TYPE_AR[s]}
+                </option>
+              ))}
+            </Select>
+            <Select value={f.region} onChange={(e) => set('region', e.target.value)} aria-label={t('ops.jobs.region')}>
+              <option value="">{t('ops.jobs.allRegions')}</option>
+              {meta.data?.regions.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </Select>
+            {meta.data?.reader && (
+              <Select value={f.assigneeUserId} onChange={(e) => set('assigneeUserId', e.target.value)} aria-label={t('ops.jobs.assignee')}>
+                <option value="">{t('ops.jobs.anyAssignee')}</option>
+                {meta.data.people.map((p) => (
+                  <option key={p.userId} value={p.userId}>
+                    {p.fullNameAr}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2 text-sm">
+            {/* OR1: "not cancelled" is what the dashboard card of scheduled visits counts, so the card and its list agree. */}
+            {(['open', 'late', 'mine', 'notCancelled'] as const).map((k) => (
+              <label key={k} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3">
+                <input type="checkbox" checked={f[k] === 'true'} onChange={(e) => set(k, e.target.checked ? 'true' : '')} />
+                {t(`ops.visits.only.${k}`)}
+              </label>
+            ))}
+          </div>
+        </FilterBar>
       </Card>
       <div className="mt-4">
         {q.isError ? (
@@ -426,7 +434,7 @@ export function VisitPage() {
         subtitle={`${v.beneficiaryName} — ${v.departmentAr}`}
         actions={
           v.can.openJob ? (
-            <Link to={jobPath(v)} className="text-sm text-brand-700 hover:underline">
+            <Link to={jobPath(v)} className={cx('text-sm text-brand-700 hover:underline', TAP)}>
               {t('ops.visits.openRequest', { number: v.sourceNumber })}
             </Link>
           ) : undefined
@@ -465,7 +473,7 @@ export function VisitPage() {
             <Row label={t('ops.visits.when')}>{`${formatDateTime(v.scheduledStart)} — ${formatDateTime(v.scheduledEnd)}`}</Row>
             <Row label={t('ops.jobs.department')}>{v.departmentAr}</Row>
             <Row label={t('ops.visits.contact')}>
-              {v.contact.name} {v.contact.phone && <a href={`tel:${v.contact.phone}`} dir="ltr" className="text-brand-700">{v.contact.phone}</a>}
+              {v.contact.name} {v.contact.phone && <a href={`tel:${v.contact.phone}`} dir="ltr" className={cx('text-brand-700', TAP)}>{v.contact.phone}</a>}
             </Row>
             <Row label={t('ops.jobs.region')}>{[v.region, v.city].filter(Boolean).join(' — ') || '—'}</Row>
             <Row label={t('ops.job.address')}>{v.address || '—'}</Row>
@@ -564,14 +572,14 @@ function MoveDialog({ v, onClose, onDone }: { v: VisitFull; onClose: () => void;
           <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
         {m.error && !Object.keys(errors).length && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending} disabled={!reason.trim()}>
             {t('ops.visits.move')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -668,7 +676,7 @@ function VisitDialog({ v, kind, onClose, onDone }: { v: VisitFull; kind: 'finish
         {kind === 'weights' && (
           <>
             <Field label={t('ops.weights.receivedAt')} required>
-              <Input type="date" dir="ltr" value={receivedAt} max={riyadhToday()} onChange={(e) => setReceivedAt(e.target.value)} />
+              <DateInput value={receivedAt} max={riyadhToday()} onChange={(e) => setReceivedAt(e.target.value)} />
             </Field>
             <WeightLines meta={meta.data} lines={lines} onChange={setLines} />
             <FilesInput files={photos} onChange={setPhotos} label={t('ops.weights.photos')} camera />
@@ -740,14 +748,14 @@ function VisitDialog({ v, kind, onClose, onDone }: { v: VisitFull; kind: 'finish
         )}
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
         <p className="text-xs text-slate-500">{t('ops.visits.offlineHint')}</p>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" disabled={m.isPending}>
             {m.isPending ? t('ops.visits.sending') : t('actions.confirm')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
