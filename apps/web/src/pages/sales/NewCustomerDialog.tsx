@@ -8,9 +8,10 @@ import { post } from '@/lib/api';
 import { localInputToIso } from '@/lib/dates';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { useAuth } from '@/lib/auth';
-import { Alert, Button, Dialog, Field, Input, Select, Textarea } from '@/shared/ui';
+import { Alert, Button, Dialog, Field, Input, Select, Textarea, DateInput, FormActions } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useCrmMeta, useSalesTags, useSalesTeam } from './_data';
+import { TAP, TAP_ROW } from './_mobile';
 
 type F = Record<string, string>;
 interface Dup {
@@ -165,7 +166,7 @@ export function NewCustomerDialog({
                 ))}
                 {dup.hiddenCount > 0 && <div>{t('sales.customers.dupHidden')}</div>}
                 {!dup.hard && manager && (
-                  <label className="mt-1 flex items-center gap-2 text-xs">
+                  <label className={`mt-1 flex items-center gap-2 text-xs ${TAP_ROW}`}>
                     <input
                       type="checkbox"
                       checked={confirmDup}
@@ -286,7 +287,7 @@ export function NewCustomerDialog({
                     key={tag._id}
                     type="button"
                     onClick={() => toggleTag(tag.name)}
-                    className={`rounded-full border px-2.5 py-1 text-xs ${picked.includes(tag.name) ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-slate-200 text-slate-600'}`}
+                    className={`rounded-full border px-2.5 py-1 text-xs ${TAP} ${picked.includes(tag.name) ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-slate-200 text-slate-600'}`}
                   >
                     {tag.name}
                   </button>
@@ -330,7 +331,7 @@ export function NewCustomerDialog({
         </section>
 
         <section className="space-y-3">
-          <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+          <label className={`flex items-center gap-2 text-sm font-semibold text-slate-700 ${TAP_ROW}`}>
             <input
               type="checkbox"
               checked={withOpportunity}
@@ -359,7 +360,7 @@ export function NewCustomerDialog({
                 <Input {...form.register('oppValue')} type="number" min={0} step="0.01" dir="ltr" />
               </Field>
               <Field label={t('sales.opportunities.nextFollowUp')}>
-                <Input {...form.register('oppFollowUp')} type="datetime-local" dir="ltr" />
+                <DateInput {...form.register('oppFollowUp')} type="datetime-local" />
               </Field>
             </div>
           )}
@@ -367,14 +368,14 @@ export function NewCustomerDialog({
         <Field label={t('sales.customers.notes')}>
           <Textarea {...form.register('notes')} rows={2} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={form.formState.isSubmitting} disabled={!!dup?.hard}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

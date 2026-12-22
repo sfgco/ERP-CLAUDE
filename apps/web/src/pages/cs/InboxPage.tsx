@@ -7,11 +7,12 @@ import { get, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { isoToLocalInput, localInputToIso } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount, FormActions } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { PRIORITY_TONE, query, useCsMeta, type ConversationCard, type ConversationFull, type CustomerCard } from './_data';
 import { ConversationItem, FilesInput, StateBadges, useFiles } from './_ui';
 import { CustomerSearch, NewCustomerDialog } from './CustomerPicker';
+import { FilterBar } from '@/shared/ui/FilterBar';
 
 /**
  * «شاشة موحدة لربط قنوات التواصل والمحادثات» [CS §6.4, §6.13.4] and the complaints, inquiries and suggestions views of
@@ -61,7 +62,11 @@ export function InboxPage() {
           ))}
         </div>
       )}
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <FilterBar
+        className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
+        active={activeFilterCount(sp)}
+        onClear={() => setSp({}, { replace: true })}
+      >
         <Input className="col-span-2 sm:col-span-1" placeholder={t('cs.inbox.search')} defaultValue={f.q} onBlur={(e) => set('q', e.target.value.trim())} onKeyDown={(e) => e.key === 'Enter' && set('q', (e.target as HTMLInputElement).value.trim())} />
         <Select value={stateValue} onChange={(e) => (e.target.value === '__open' ? set('open', 'true') : (set('open', ''), set('state', e.target.value)))} aria-label={t('cs.conv.state')}>
           <option value="">{t('cs.inbox.allStates')}</option>
@@ -106,7 +111,7 @@ export function InboxPage() {
             </option>
           ))}
         </Select>
-      </div>
+      </FilterBar>
       <div className="mb-3 flex flex-wrap gap-2">
         <Button variant={f.overdue ? 'primary' : 'secondary'} onClick={() => set('overdue', f.overdue ? '' : 'any')}>
           {t('cs.inbox.overdueOnly')}
@@ -327,14 +332,14 @@ export function NewConversationDialog({ onClose, customer: preset }: { onClose: 
         </Field>
         <FilesInput files={files} onChange={setFiles} label={t('cs.conv.attachments')} />
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

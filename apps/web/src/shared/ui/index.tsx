@@ -385,8 +385,9 @@ export function Table({
 /**
  * A cell of the shared table. On a phone it finds its own column (after the cells before it, merged cells counted)
  * and marks itself for the card: its role and its label (`data-col`, `data-label`, set on the element, not by React).
- * The first detail cell of a row also draws the row's «عرض التفاصيل» button, in a cell of its own just before it that
- * is never shown from the `md` width up; the button opens the row (`data-expanded` on the `tr`).
+ * The last cell the card shows (its heading or a primary column) also draws the row's «عرض التفاصيل» button, in a cell
+ * of its own just after it that is never shown from the `md` width up; the button opens the row (`data-expanded` on the
+ * `tr`) [DECISIONS §46 M1, M4].
  */
 export function Td({ children, className, ...rest }: TdHTMLAttributes<HTMLTableCellElement>) {
   const ctx = useContext(TableContext);
@@ -425,6 +426,22 @@ export function Td({ children, className, ...rest }: TdHTMLAttributes<HTMLTableC
 
   return (
     <>
+      <td
+        ref={ref}
+        {...rest}
+        onClick={(e) => {
+          rest.onClick?.(e);
+          // On a phone a row's checkbox cell is a 44px target: a tap beside the box ticks it (DECISIONS §46 M1).
+          const td = e.currentTarget;
+          if (e.defaultPrevented || e.target !== td || td.dataset.col !== 'lead') return;
+          if (!window.matchMedia?.(PHONE_QUERY).matches) return;
+          const boxes = td.querySelectorAll<HTMLInputElement>('input[type="checkbox"], input[type="radio"]');
+          if (boxes.length === 1 && !boxes[0].disabled) boxes[0].click();
+        }}
+        className={cx(TD_CELL, 'px-3 py-2.5 align-middle text-slate-800', className)}
+      >
+        {children}
+      </td>
       {toggle && ctx && (
         <td className={TOGGLE_CELL}>
           <button
@@ -445,22 +462,6 @@ export function Td({ children, className, ...rest }: TdHTMLAttributes<HTMLTableC
           </button>
         </td>
       )}
-      <td
-        ref={ref}
-        {...rest}
-        onClick={(e) => {
-          rest.onClick?.(e);
-          // On a phone a row's checkbox cell is a 44px target: a tap beside the box ticks it (DECISIONS §46 M1).
-          const td = e.currentTarget;
-          if (e.defaultPrevented || e.target !== td || td.dataset.col !== 'lead') return;
-          if (!window.matchMedia?.(PHONE_QUERY).matches) return;
-          const boxes = td.querySelectorAll<HTMLInputElement>('input[type="checkbox"], input[type="radio"]');
-          if (boxes.length === 1 && !boxes[0].disabled) boxes[0].click();
-        }}
-        className={cx(TD_CELL, 'px-3 py-2.5 align-middle text-slate-800', className)}
-      >
-        {children}
-      </td>
     </>
   );
 }
