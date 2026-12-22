@@ -81,9 +81,9 @@ function PlanActivities({ rec, refresh }: { rec: Record<string, unknown>; refres
               <Td className="min-w-64">
                 {canMove(a) && (
                   <div className="flex flex-wrap items-center gap-1">
-                    <input className="min-h-9 rounded border border-slate-300 px-2 text-sm" placeholder={t('bd.common.noteOptional')} value={note[a.seq] ?? ''} onChange={(e) => setNote((s) => ({ ...s, [a.seq]: e.target.value }))} />
+                    <input className="min-h-9 rounded border border-slate-300 px-2 text-sm max-md:min-h-11 max-md:w-full" placeholder={t('bd.common.noteOptional')} value={note[a.seq] ?? ''} onChange={(e) => setNote((s) => ({ ...s, [a.seq]: e.target.value }))} />
                     {(['done', 'not_done', 'cancelled'] as const).map((s) => (
-                      <Button key={s} variant="secondary" className="min-h-9 px-2 py-1" onClick={() => move.mutate({ seq: a.seq, state: s })}>
+                      <Button key={s} variant="secondary" className="min-h-9 px-2 py-1 max-md:min-h-11 max-md:px-3" onClick={() => move.mutate({ seq: a.seq, state: s })}>
                         {t(`bd.plans.activityStates.${s}`)}
                       </Button>
                     ))}
@@ -115,6 +115,8 @@ function PlanActivities({ rec, refresh }: { rec: Record<string, unknown>; refres
 }
 export const PLANS: RegisterConfig = {
   name: 'plans',
+  /** A phone card: the number, the title, the year, the execution and the state (DECISIONS §46 M8). */
+  cardColumns: [0, 1, 2, 4, 5],
   ns: 'bd.plans',
   schema: bdPlanInputSchema,
   states: BD_PLAN_STATES,
@@ -185,6 +187,8 @@ export const IMPROVEMENTS: RegisterConfig = {
 // ---- «المخاطر والتحديات» ------------------------------------------------------------------------------------------------
 export const RISKS: RegisterConfig = {
   name: 'risks',
+  /** A phone card: the number, the title, the owner, the deadline and the state (DECISIONS §46 M8). */
+  cardColumns: [0, 1, 3, 4, 5],
   ns: 'bd.risks',
   schema: bdRiskInputSchema,
   states: BD_RISK_STATES,
@@ -220,6 +224,8 @@ export const RISKS: RegisterConfig = {
 // ---- «التوصيات» ---------------------------------------------------------------------------------------------------------
 export const RECOMMENDATIONS: RegisterConfig = {
   name: 'recommendations',
+  /** A phone card: the number, the recommendation, the responsible, the due date and the state (DECISIONS §46 M8). */
+  cardColumns: [0, 1, 3, 4, 5],
   ns: 'bd.recommendations',
   schema: bdRecommendationInputSchema,
   states: BD_RECOMMENDATION_STATES,

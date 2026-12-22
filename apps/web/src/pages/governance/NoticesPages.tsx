@@ -4,11 +4,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { govNoticeInputSchema } from '@eayni/shared';
 import { get, post } from '@/lib/api';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { PeoplePicker } from '@/shared/ui/PeoplePicker';
 import { type GovFile, type Paged } from './_data';
-import { FileList, GovNumber, When, useGovRefusal } from './_ui';
+import { FILTER_CARD, FileList, GovNumber, TAP, When, useGovRefusal } from './_ui';
 
 /**
  * The notice screens through Governance's API or Business Development's (`base` — port P5, bd-b3): one notice store, each
@@ -80,10 +81,11 @@ export function GovNoticesPage({ base = '/governance' }: { base?: Base }) {
     <DeskReaderOnly base={base}>
       <div className="space-y-4">
         <PageHeader title={t(`${nsOf(base)}.title`)} subtitle={t(`${nsOf(base)}.subtitle`)} actions={meta.data?.member ? <Link to={`${base}/notices/new`}><Button>{t('gov.notices.new')}</Button></Link> : null} />
-        <Card>
-          <div className="grid gap-3 sm:grid-cols-3">
+        {/* On a phone the filters fold behind the filter button (DECISIONS §46 M1, M8). */}
+        <Card className={FILTER_CARD}>
+          <FilterBar className="grid gap-3 sm:grid-cols-3" active={activeFilterCount(sp)} onClear={() => setSp({})}>
             <Field label={t('gov.common.search')}>
-              <Input defaultValue={sp.get('q') ?? ''} onBlur={(e) => set('q', e.target.value.trim())} />
+              <Input key={sp.get('q') ?? ''} defaultValue={sp.get('q') ?? ''} onBlur={(e) => set('q', e.target.value.trim())} />
             </Field>
             <Field label={t('gov.notices.type')}>
               <Select value={sp.get('type') ?? ''} onChange={(e) => set('type', e.target.value)}>
@@ -105,7 +107,7 @@ export function GovNoticesPage({ base = '/governance' }: { base?: Base }) {
                 ))}
               </Select>
             </Field>
-          </div>
+          </FilterBar>
         </Card>
         {list.isLoading ? (
           <Spinner />
@@ -240,14 +242,17 @@ export function GovNewNoticePage({ base = '/governance' }: { base?: Base }) {
           </div>
         </div>
         <p className="mt-3 text-sm text-slate-500">{t('gov.notices.noEdit')}</p>
-        <div className="mt-4 flex gap-2">
+        {/* On a phone the bar stays at the bottom while the form scrolls; from `md` up where it was (DECISIONS §46 M8). */}
+        <FormActions className="mt-4 md:justify-start">
           <Button loading={send.isPending} onClick={() => send.mutate()}>
             {t('gov.notices.send')}
           </Button>
           <Link to={`${base}/notices`}>
-            <Button variant="secondary">{t('gov.common.cancel')}</Button>
+            <Button variant="secondary" className="max-md:w-full">
+              {t('gov.common.cancel')}
+            </Button>
           </Link>
-        </div>
+        </FormActions>
       </Card>
     </div>
   );
@@ -272,7 +277,7 @@ export function GovNoticePage({ base = '/governance' }: { base?: Base }) {
           <FileList files={n.files} />
         </div>
         {n.newsId && (
-          <Link className="mt-3 inline-block text-sm text-brand-700 hover:underline" to={`/news/${n.newsId}`}>
+          <Link className={`mt-3 inline-block text-sm text-brand-700 hover:underline ${TAP}`} to={`/news/${n.newsId}`}>
             {t('gov.notices.inNews')}
           </Link>
         )}

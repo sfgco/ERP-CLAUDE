@@ -5,7 +5,7 @@ import { APPROVED_ATTACHMENT_CATEGORIES, type ApprovedAttachmentCategory } from 
 import { get } from '@/lib/api';
 import { Alert, Card, EmptyState, PageHeader, QueryError, Spinner } from '@/shared/ui';
 import { useGovMeta } from './_data';
-import { When } from './_ui';
+import { TAP, When } from './_ui';
 import { useOpenFile } from './AttachmentsPage';
 
 /**
@@ -49,7 +49,10 @@ export function GovLibraryPage() {
         subtitle={t(list.data?.keeper ? 'gov.library.subtitleKeeper' : 'gov.library.subtitle')}
         actions={
           list.data?.keeper ? (
-            <Link to={`${manage}?category=${category}`} className="text-sm text-brand-700 hover:underline">
+            <Link
+              to={`${manage}?category=${category}`}
+              className={`text-sm text-brand-700 hover:underline ${TAP}`}
+            >
               {t('gov.library.manage')}
             </Link>
           ) : undefined

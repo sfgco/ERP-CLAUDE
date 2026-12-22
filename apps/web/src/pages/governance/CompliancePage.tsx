@@ -31,6 +31,8 @@ type Row = ComplianceRow;
 const COLS: (keyof Row)[] = ['headcount', 'tasksDone', 'tasksOpen', 'tasksLate', 'govTasksDone', 'govTasksOpen', 'govTasksLate', 'actionsLate', 'notesOpen', 'unreadNotices', 'ticketsLate', 'warnings'];
 /** What a reader should notice: late work, open notes and unread notices. */
 export const alarming = (k: string) => /Late$/.test(k) || k === 'notesOpen' || k === 'unreadNotices';
+/** A department's phone card: its name, its headcount and what a reader should notice (DECISIONS §46 M8). */
+export const complianceCardColumns = (cols: readonly string[]) => [0, ...cols.flatMap((c, i) => (c === 'headcount' || alarming(c) ? [i + 1] : []))];
 const nf = new Intl.NumberFormat('ar-SA');
 
 export function GovCompliancePage() {
@@ -70,7 +72,7 @@ export function GovCompliancePage() {
           <EmptyState title={t('gov.hub.empty')} />
         ) : (
           <Card>
-            <Table head={[t('gov.hub.department'), ...COLS.map((c) => t(`gov.compliance.cols.${c}`))]}>
+            <Table primary={complianceCardColumns(COLS)} head={[t('gov.hub.department'), ...COLS.map((c) => t(`gov.compliance.cols.${c}`))]}>
               {q.data.items.map((d) => (
                 <tr key={d._id} className={d._id === chosen ? 'bg-brand-50' : ''}>
                   <Td className="min-w-36">

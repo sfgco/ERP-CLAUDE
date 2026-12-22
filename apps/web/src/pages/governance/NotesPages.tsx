@@ -4,10 +4,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { govActionInputSchema, govActionReplySchema, govNoteInputSchema, govReturnSchema } from '@eayni/shared';
 import { get, post } from '@/lib/api';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { useGovMeta, type GovFile, type Paged } from './_data';
-import { Acknowledgments, Day, FileList, GovNumber, When, reason, useGovRefusal } from './_ui';
+import { Acknowledgments, Day, FILTER_CARD, FileList, GovNumber, When, reason, useGovRefusal } from './_ui';
 
 /** «الملاحظات الرقابية» and «الإجراءات التصحيحية» [GOV §1.10, §2; DECISIONS §34 Q14, Q15]. */
 interface NoteRow {
@@ -94,10 +95,11 @@ export function GovNotesPage() {
   return (
     <div className="space-y-4">
       <PageHeader title={t('gov.notes.title')} subtitle={t('gov.notes.subtitle')} actions={meta.data?.member ? <Link to="/governance/notes/new"><Button>{t('gov.notes.new')}</Button></Link> : null} />
-      <Card>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      {/* On a phone the filters fold behind the filter button (DECISIONS §46 M1, M8). */}
+      <Card className={FILTER_CARD}>
+        <FilterBar className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" active={activeFilterCount(sp)} onClear={() => setSp({})}>
           <Field label={t('gov.common.search')}>
-            <Input defaultValue={sp.get('q') ?? ''} onBlur={(e) => set('q', e.target.value.trim())} />
+            <Input key={sp.get('q') ?? ''} defaultValue={sp.get('q') ?? ''} onBlur={(e) => set('q', e.target.value.trim())} />
           </Field>
           <Field label={t('gov.notes.kind')}>
             <Select value={sp.get('kind') ?? ''} onChange={(e) => set('kind', e.target.value)}>
@@ -129,7 +131,7 @@ export function GovNotesPage() {
             <input type="checkbox" checked={sp.get('overdue') === 'true'} onChange={(e) => set('overdue', e.target.checked ? 'true' : '')} />
             {t('gov.notes.overdueOnly')}
           </label>
-        </div>
+        </FilterBar>
       </Card>
       {list.isLoading ? (
         <Spinner />
@@ -139,7 +141,8 @@ export function GovNotesPage() {
         <EmptyState title={t('gov.notes.empty')} />
       ) : (
         <Card>
-          <Table head={[t('gov.notes.number'), t('gov.notes.titleField'), t('gov.notes.kind'), t('gov.fields.department'), t('gov.notes.actions'), t('gov.notes.state'), t('gov.notes.registeredAt')]}>
+          {/* On a phone every column but the registration time, which opens with the details button (DECISIONS §46 M8). */}
+          <Table primary={[0, 1, 2, 3, 4, 5]} head={[t('gov.notes.number'), t('gov.notes.titleField'), t('gov.notes.kind'), t('gov.fields.department'), t('gov.notes.actions'), t('gov.notes.state'), t('gov.notes.registeredAt')]}>
             {list.data.items.map((n) => (
               <tr key={n._id}>
                 <Td>
@@ -246,14 +249,17 @@ export function GovNewNotePage() {
             <Files files={files} onAdd={(f) => setFiles((s) => [...s, f])} onRemove={(id) => setFiles((s) => s.filter((x) => x.attachmentId !== id))} />
           </Field>
         </div>
-        <div className="mt-4 flex gap-2">
+        {/* On a phone the bar stays at the bottom while the form scrolls; from `md` up where it was (DECISIONS §46 M8). */}
+        <FormActions className="mt-4 md:justify-start">
           <Button loading={save.isPending} onClick={() => save.mutate()}>
             {t('gov.notes.register')}
           </Button>
           <Link to="/governance/notes">
-            <Button variant="secondary">{t('gov.common.cancel')}</Button>
+            <Button variant="secondary" className="max-md:w-full">
+              {t('gov.common.cancel')}
+            </Button>
           </Link>
-        </div>
+        </FormActions>
       </Card>
     </div>
   );
@@ -396,14 +402,14 @@ function ActionCard({ note, a }: { note: Note; a: NoteAction }) {
           <Field label={t('gov.notes.returnReason')} error={errors.reason} hint={t('gov.notes.returnHint')}>
             <Input value={why} onChange={(e) => setWhy(e.target.value)} />
           </Field>
-          <div className="flex flex-wrap gap-2">
+          <FormActions className="flex-wrap md:justify-start">
             <Button loading={close.isPending} onClick={() => close.mutate()}>
               {t('gov.notes.closeAction')}
             </Button>
             <Button variant="secondary" loading={back.isPending} onClick={() => back.mutate()}>
               {t('gov.notes.returnAction')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       )}
     </Card>

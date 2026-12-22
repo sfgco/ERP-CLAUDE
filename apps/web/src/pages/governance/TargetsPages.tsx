@@ -4,9 +4,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { targetChangeSchema, targetInputSchema } from '@eayni/shared';
 import { get, post } from '@/lib/api';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { type Paged } from './_data';
-import { GovNumber, When, useGovRefusal } from './_ui';
+import { FILTER_CARD, GovNumber, When, useGovRefusal } from './_ui';
 import { crossedTargetBounds } from './_form';
 
 /** «توزيع المستهدفات» and «نسب الإنجاز والفجوات» [GOV §1.4, §1.5, §1.6; answers a, c; DECISIONS §34 Q16–Q19]. */
@@ -121,8 +122,13 @@ export function GovTargetsPage({ base = '/governance' }: { base?: Base }) {
         subtitle={t('gov.targets.subtitle')}
         actions={tm.data?.canCreate ? <Link to={`${base}/targets/new`}><Button>{t('gov.targets.new')}</Button></Link> : null}
       />
-      <Card>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      {/* On a phone the filters fold behind the filter button; `mine` is the page, not a filter (DECISIONS §46 M1, M8). */}
+      <Card className={FILTER_CARD}>
+        <FilterBar
+          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
+          active={activeFilterCount(sp, { ignore: ['mine'] })}
+          onClear={() => setSp(sp.get('mine') === 'true' ? { mine: 'true' } : {})}
+        >
           <Field label={t('gov.targets.year')}>
             <Select value={sp.get('year') ?? ''} onChange={(e) => set('year', e.target.value)}>
               <option value="">{t('gov.common.all')}</option>
@@ -175,7 +181,7 @@ export function GovTargetsPage({ base = '/governance' }: { base?: Base }) {
               ))}
             </Select>
           </Field>
-        </div>
+        </FilterBar>
       </Card>
       {list.data && (
         <div className="flex flex-wrap gap-2">
@@ -194,7 +200,8 @@ export function GovTargetsPage({ base = '/governance' }: { base?: Base }) {
         <EmptyState title={t('gov.targets.empty')} />
       ) : (
         <Card>
-          <Table head={[t('gov.targets.number'), t('gov.targets.measure'), t('gov.targets.period'), t('gov.targets.department'), t('gov.targets.site'), t('gov.targets.min'), t('gov.targets.max'), t('gov.targets.actual'), t('gov.targets.achievement'), t('gov.targets.gap'), t('gov.targets.status')]}>
+          {/* On a phone: the number, the measure, the period, the department, the actual, the achievement and the state (DECISIONS §46 M8). */}
+          <Table primary={[0, 1, 2, 3, 7, 8, 10]} head={[t('gov.targets.number'), t('gov.targets.measure'), t('gov.targets.period'), t('gov.targets.department'), t('gov.targets.site'), t('gov.targets.min'), t('gov.targets.max'), t('gov.targets.actual'), t('gov.targets.achievement'), t('gov.targets.gap'), t('gov.targets.status')]}>
             {list.data.items.map((r) => (
               <tr key={r._id}>
                 <Td>
@@ -363,14 +370,17 @@ export function GovNewTargetPage({ base = '/governance' }: { base?: Base }) {
           </div>
         </div>
         {measure && <p className="mt-3 text-sm text-slate-500">{t(measure.direction === 'higher' ? 'gov.targets.higherHint' : 'gov.targets.lowerHint')}</p>}
-        <div className="mt-4 flex gap-2">
+        {/* On a phone the bar stays at the bottom while the form scrolls; from `md` up where it was (DECISIONS §46 M8). */}
+        <FormActions className="mt-4 md:justify-start">
           <Button loading={save.isPending} onClick={() => save.mutate()}>
             {t('gov.common.save')}
           </Button>
           <Link to={`${base}/targets`}>
-            <Button variant="secondary">{t('gov.common.cancel')}</Button>
+            <Button variant="secondary" className="max-md:w-full">
+              {t('gov.common.cancel')}
+            </Button>
           </Link>
-        </div>
+        </FormActions>
       </Card>
     </div>
   );
@@ -484,7 +494,8 @@ export function GovTargetPage({ base = '/governance' }: { base?: Base }) {
       </Card>
       {r.canEdit && <ChangeTarget key={r.version} target={r} base={base} />}
       <Card title={t('gov.targets.versions')}>
-        <Table head={[t('gov.targets.version'), t('gov.targets.min'), t('gov.targets.max'), t('gov.targets.reason'), t('gov.targets.by'), t('gov.targets.at')]}>
+        {/* On a phone the reason and who changed it stay on the card (DECISIONS §46 M8). */}
+        <Table primary={[0, 1, 2, 3, 4]} head={[t('gov.targets.version'), t('gov.targets.min'), t('gov.targets.max'), t('gov.targets.reason'), t('gov.targets.by'), t('gov.targets.at')]}>
           {r.versions.map((v) => (
             <tr key={v.version}>
               <Td>{v.version}</Td>

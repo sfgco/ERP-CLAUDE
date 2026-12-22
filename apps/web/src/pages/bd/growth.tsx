@@ -11,9 +11,10 @@ import {
   bdGrowthInputSchema,
 } from '@eayni/shared';
 import { get, post } from '@/lib/api';
-import { Alert, Button, Card, EmptyState, Field, Input, Select, Spinner, Table, Td } from '@/shared/ui';
+import { Alert, Button, Card, EmptyState, Field, Input, Select, Spinner, Table, Td, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { FileUploader } from '@/shared/files/FileUploader';
-import { FileList, When, reason } from './_ui';
+import { FileList, TAP, When, reason } from './_ui';
 import { linkTo, sar, text, type RegisterConfig } from './RegisterPages';
 import { arNum } from './_format';
 
@@ -133,7 +134,7 @@ export function SamePartyList({ items, titleKey }: { items: SameParty[]; titleKe
       <ul className="mt-1 list-inside list-disc space-y-0.5">
         {items.map((g) => (
           <li key={g._id}>
-            <Link className="text-brand-700 hover:underline" to={`/bd/growth/${g._id}`}>
+            <Link className={`text-brand-700 hover:underline ${TAP}`} to={`/bd/growth/${g._id}`}>
               <bdi>{g.number}</bdi>
             </Link>{' '}
             — {g.title} ({g.stateAr})
@@ -157,6 +158,8 @@ function SamePartyNotice({ partyName }: { partyName: string }) {
 
 export const GROWTH: RegisterConfig = {
   name: 'growth',
+  /** A phone card: the number, the title, the entity, the expected value and the state (DECISIONS §46 M8). */
+  cardColumns: [0, 1, 3, 4, 5],
   ns: 'bd.growth',
   schema: bdGrowthInputSchema,
   states: BD_GROWTH_STATES,
@@ -255,9 +258,17 @@ function RecordsFiles() {
   return (
     <Card title={t('bd.archive.recordsFiles')}>
       <p className="mb-2 text-sm text-slate-600">{t('bd.archive.recordsFilesHint')}</p>
-      <div className="mb-3 grid gap-3 sm:grid-cols-3">
+      {/* On a phone the two filters fold behind the filter button (DECISIONS §46 M1, M8). */}
+      <FilterBar
+        className="mb-3 grid gap-3 sm:grid-cols-3"
+        active={activeFilterCount({ q, type })}
+        onClear={() => {
+          setQ('');
+          setType('');
+        }}
+      >
         <Field label={t('bd.common.search')}>
-          <Input defaultValue={q} onBlur={(e) => setQ(e.target.value.trim())} />
+          <Input key={q} defaultValue={q} onBlur={(e) => setQ(e.target.value.trim())} />
         </Field>
         <Field label={t('bd.archive.recordType')}>
           <Select value={type} onChange={(e) => setType(e.target.value)}>
@@ -269,7 +280,7 @@ function RecordsFiles() {
             ))}
           </Select>
         </Field>
-      </div>
+      </FilterBar>
       {files.isLoading ? (
         <Spinner />
       ) : !files.data?.items.length ? (
