@@ -8,7 +8,7 @@ import { usePrefs } from '@/lib/preferences';
 import { Badge, Button, Card, EmptyState, Input, PageHeader, QueryError, Select, Spinner, cx, DateInput, activeFilterCount } from '@/shared/ui';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { STATE_TONE, qs, type FinCaseRow, type FinInboxMeta } from './_data';
-import { Money, TAP } from './_ui';
+import { Money, SheetLabel, TAP } from './_ui';
 
 const LIMIT = 20;
 /** The queue cards above the list choose what it shows; they stay on the page, so «تصفية» neither counts nor clears them (M5). */
@@ -139,8 +139,12 @@ export function FinInboxPage() {
               </option>
             ))}
           </Select>
-          <DateInput aria-label={t('fin.inbox.from')} title={t('fin.inbox.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
-          <DateInput aria-label={t('fin.inbox.to')} title={t('fin.inbox.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
+          <SheetLabel label={t('fin.inbox.from')}>
+            <DateInput aria-label={t('fin.inbox.from')} title={t('fin.inbox.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
+          </SheetLabel>
+          <SheetLabel label={t('fin.inbox.to')}>
+            <DateInput aria-label={t('fin.inbox.to')} title={t('fin.inbox.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
+          </SheetLabel>
         </FilterBar>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />

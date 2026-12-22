@@ -5,7 +5,7 @@ import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
-import { Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Table, Td, Textarea, DateInput } from '@/shared/ui';
+import { Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Table, Td, Textarea, DateInput, FormActions } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { riyals, settlementTone, type OffboardingRow } from '../hr/_h3b';
@@ -47,7 +47,7 @@ export function SettlementsPage() {
         ) : !q.data?.items.length ? (
           <EmptyState title={t('offboarding.finance.empty')} />
         ) : (
-          <Table head={[t('offboarding.number'), t('offboarding.employee'), t('offboarding.reason'), t('offboarding.lastWorkingDay'), t('offboarding.finance.due'), t('offboarding.net'), t('recruitment.bank'), t('common.status'), '']}>
+          <Table head={[t('offboarding.number'), t('offboarding.employee'), t('offboarding.reason'), t('offboarding.lastWorkingDay'), t('offboarding.finance.due'), t('offboarding.net'), t('recruitment.bank'), t('common.status'), '']} primary={[0, 1, 4, 5, 7]}>
             {q.data.items.map((o) => (
               <tr key={o._id}>
                 <Td className="tabular text-xs">{o.number}</Td>
@@ -86,11 +86,11 @@ export function SettlementsPage() {
           <Field label={t('hr.notes')}>
             <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={pay.isPending} disabled={!proof}>
               {t('offboarding.recordPayment')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>

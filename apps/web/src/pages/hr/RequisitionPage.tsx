@@ -8,7 +8,7 @@ import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { useAuth } from '@/lib/auth';
 import { localInputToIso } from '@/lib/dates';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, DateInput } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, DateInput, FormActions } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { PeoplePicker } from '@/shared/ui/PeoplePicker';
@@ -363,11 +363,11 @@ export function RequisitionPage() {
           <Field label={t('recruitment.reasonRequired')} required>
             <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} required />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={act.isPending}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'post'} onClose={() => setDialog(null)} title={t('recruitment.post')}>
@@ -390,11 +390,11 @@ export function RequisitionPage() {
           <Field label={t('recruitment.closesAt')}>
             <DateInput value={closesAt} onChange={(e) => setClosesAt(e.target.value)} />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={act.isPending} disabled={!channels.length}>
               {t('recruitment.post')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'applicant'} onClose={() => setDialog(null)} title={t('recruitment.newApplicant')}>
@@ -440,11 +440,11 @@ export function RequisitionPage() {
           <Field label={t('recruitment.cv')}>
             <FileUploader onUploaded={(a) => setApplicant({ ...applicant, cvAttachmentId: a.attachmentId })} />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={addApplicant.isPending}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'import'} onClose={() => setDialog(null)} title={t('recruitment.importCsv')}>
@@ -458,11 +458,11 @@ export function RequisitionPage() {
           <Field label={t('recruitment.importCsv')} hint={t('recruitment.importHint')}>
             <Textarea dir="ltr" rows={8} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={t('recruitment.importPlaceholder')} />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={importCsv.isPending} disabled={!csv.trim()}>
               {t('recruitment.importCsv')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'stage'} onClose={() => setDialog(null)} title={`${t('recruitment.moveTo')} — ${target?.fullNameAr ?? ''}`}>
@@ -497,11 +497,11 @@ export function RequisitionPage() {
           <Field label={t('recruitment.note')}>
             <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={move.isPending}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'interview'} onClose={() => setDialog(null)} title={`${t('recruitment.schedule')} — ${target?.fullNameAr ?? ''}`}>
@@ -538,11 +538,11 @@ export function RequisitionPage() {
           <Field label={t('recruitment.panel')} required>
             <PeoplePicker value={iv.panelUserIds} onChange={(ids) => setIv({ ...iv, panelUserIds: ids })} />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={schedule.isPending} disabled={!iv.panelUserIds.length}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'result'} onClose={() => setDialog(null)} title={t('recruitment.recordResult')}>
@@ -588,11 +588,11 @@ export function RequisitionPage() {
           <Field label={t('hr.notes')}>
             <Textarea rows={2} value={result.notes} onChange={(e) => setResult({ ...result, notes: e.target.value })} />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={record.isPending}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>

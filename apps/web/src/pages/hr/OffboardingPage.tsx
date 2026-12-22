@@ -7,7 +7,7 @@ import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { useAuth } from '@/lib/auth';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, DateInput } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, DateInput, FormActions } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { useHrLookups } from './_data';
@@ -201,11 +201,11 @@ export function OffboardingPage() {
           <Field label={t('offboarding.attachments')}>
             <FileUploader onUploaded={(a) => setF({ ...f, attachmentIds: [...f.attachmentIds, a.attachmentId] })} />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={create.isPending}>
               {t('requests.submit')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>

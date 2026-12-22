@@ -832,11 +832,11 @@ function LinesEditor({ inv }: { inv: InvoiceFile }) {
             <Input value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} />
           </Field>
         </div>
-        <div className="flex justify-end">
+        <FormActions>
           <Button type="submit" loading={m.isPending}>
             {t('fin.inv.saveDraft')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Card>
   );
@@ -1050,15 +1050,15 @@ function SendDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => void })
         <div className="space-y-3">
           <Alert kind="success">{t('fin.inv.sendDraftReady')}</Alert>
           {sent.emailState === 'draft_unsent' && <p className="text-sm text-slate-600">{t('fin.inv.sendConfirmHint')}</p>}
-          <div className="flex flex-wrap justify-end gap-2">
+          <FormActions>
             <a href={sent.mailto}>
-              <Button>{t('fin.inv.openMail')}</Button>
+              <Button className="max-md:w-full">{t('fin.inv.openMail')}</Button>
             </a>
             {sent.emailState === 'draft_unsent' && <ConfirmSentButton invoiceId={inv._id} messageId={sent.emailMessageId} onDone={onClose} />}
             <Button variant="secondary" onClick={onClose}>
               {t('actions.close')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       ) : (
         <form

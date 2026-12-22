@@ -8,7 +8,7 @@ import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { useAuth } from '@/lib/auth';
 import { riyadhToday } from '@/lib/dates';
-import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, DateInput } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, DateInput, FormActions } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { offboardingTone, riyals, settlementTone, type EosPolicyView, type OffboardingDetail } from './_h3b';
 import { TAP, TAP_ROW, WRAP_ANY } from './_ui';
@@ -287,9 +287,9 @@ export function OffboardingDetailPage() {
           <Field label={t('offboarding.reasonRequired')} required>
             <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} required />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={act.isPending}>{t('actions.save')}</Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'approve'} onClose={() => setDialog(null)} title={t('offboarding.approve')}>
@@ -300,9 +300,9 @@ export function OffboardingDetailPage() {
           <Field label={t('hr.notes')}>
             <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={act.isPending}>{t('offboarding.approve')}</Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'postpone'} onClose={() => setDialog(null)} title={t('offboarding.postponeResignation')}>
@@ -313,9 +313,9 @@ export function OffboardingDetailPage() {
           <Field label={t('offboarding.reasonRequired')} required>
             <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} required />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={act.isPending}>{t('actions.save')}</Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'line'} onClose={() => setDialog(null)} title={t('offboarding.editLine')}>
@@ -339,9 +339,9 @@ export function OffboardingDetailPage() {
           <Field label={t('offboarding.lineReason')} required>
             <Textarea rows={2} value={line.reason} onChange={(e) => setLine({ ...line, reason: e.target.value })} required />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={settle.isPending}>{t('actions.save')}</Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'custody'} onClose={() => setDialog(null)} title={t('offboarding.returnItem')}>
@@ -370,9 +370,9 @@ export function OffboardingDetailPage() {
               </Field>
             </>
           )}
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={returnCustody.isPending}>{t('actions.save')}</Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'interview'} onClose={() => setDialog(null)} title={t('offboarding.exitInterview')}>
@@ -397,9 +397,9 @@ export function OffboardingDetailPage() {
                 )}
               </Field>
             ))}
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={interview.isPending} disabled={!declined && !Object.keys(answers).length}>{t('offboarding.saveInterview')}</Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'gov'} onClose={() => setDialog(null)} title={t('offboarding.gov')}>
@@ -411,9 +411,9 @@ export function OffboardingDetailPage() {
             <Field label={t('offboarding.qiwaExitAt')}><DateInput value={gov.qiwaExitAt} onChange={(e) => setGov({ ...gov, qiwaExitAt: e.target.value })} /></Field>
             <Field label={t('offboarding.finalExitRef')}><Input dir="ltr" value={gov.finalExitRef} onChange={(e) => setGov({ ...gov, finalExitRef: e.target.value })} /></Field>
           </div>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={govExit.isPending}>{t('offboarding.saveGov')}</Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>

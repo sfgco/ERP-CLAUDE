@@ -12,7 +12,7 @@ import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { finError, qs, useFinMeta, type FinArchiveList, type FinDashboard, type FinDashboardCard, type FinLedgerExportRow } from './_data';
-import { Money, TAP, TAP_LINE, TAP_ROW } from './_ui';
+import { Money, SheetLabel, TAP, TAP_LINE, TAP_ROW } from './_ui';
 import { useExportResources } from '@/lib/exportResources';
 import { StaleCard } from '@/shared/ui/StaleCard';
 
@@ -364,10 +364,16 @@ export function FinArchivePage() {
               </option>
             ))}
           </Select>
-          <DateInput type="month" aria-label={t('fin.archive.month')} value={month} onChange={(e) => set(e.target.value ? { from: `${e.target.value}-01`, to: monthEnd(e.target.value) } : { from: '', to: '' })} />
+          <SheetLabel label={t('fin.archive.month')}>
+            <DateInput type="month" aria-label={t('fin.archive.month')} value={month} onChange={(e) => set(e.target.value ? { from: `${e.target.value}-01`, to: monthEnd(e.target.value) } : { from: '', to: '' })} />
+          </SheetLabel>
           <div className="col-span-2 grid grid-cols-2 gap-2 lg:col-span-1">
-            <DateInput aria-label={t('fin.archive.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
-            <DateInput aria-label={t('fin.archive.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
+            <SheetLabel label={t('fin.archive.from')}>
+              <DateInput aria-label={t('fin.archive.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
+            </SheetLabel>
+            <SheetLabel label={t('fin.archive.to')}>
+              <DateInput aria-label={t('fin.archive.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
+            </SheetLabel>
           </div>
         </FilterBar>
         {q.isError ? (

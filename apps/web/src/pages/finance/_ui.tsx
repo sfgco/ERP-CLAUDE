@@ -16,6 +16,18 @@ export const TAP = 'max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:it
 export const TAP_ROW = 'max-md:min-h-11';
 /** A dashboard line that opens its list (a card's part): 44px high on a phone, its content centred (M5). */
 export const TAP_LINE = 'max-md:flex max-md:min-h-11 max-md:flex-col max-md:justify-center';
+/**
+ * A filter field with no visible label on the desktop row (a date of a range): in the phone's filter sheet its words
+ * show above it, so «من» and «إلى» are told apart — Operations' `SheetLabel` (M2). From `md` up the field alone.
+ */
+export function SheetLabel({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="text-sm font-medium text-slate-700 md:hidden">{label}</span>
+      {children}
+    </label>
+  );
+}
 export function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-slate-100 py-1.5 text-sm last:border-0">

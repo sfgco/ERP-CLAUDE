@@ -510,11 +510,11 @@ function FiguresEditor({ file, base, onSaved }: { file: FinCaseFile; base: strin
           <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} required />
         </Field>
       )}
-      <div className="flex justify-end">
+      <FormActions>
         <Button type="submit" loading={save.isPending} disabled={!ready}>
           {t('fin.review.saveFigures')}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

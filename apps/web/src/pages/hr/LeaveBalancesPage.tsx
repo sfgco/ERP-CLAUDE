@@ -8,10 +8,11 @@ import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, FormActions } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, FormActions, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { useHrLookups } from './_data';
-import { TAP } from './_ui';
+import { FILTER_CARD, TAP } from './_ui';
 
 export interface BalanceRow {
   leaveType: LeaveType;
@@ -46,7 +47,8 @@ export function LeaveBalancesPage() {
   const qc = useQueryClient();
   const lk = useHrLookups();
   const [search] = useSearchParams();
-  const [year, setYear] = useState(Number(riyadhToday().slice(0, 4)));
+  const thisYear = Number(riyadhToday().slice(0, 4));
+  const [year, setYear] = useState(thisYear);
   const [q, setQ] = useState('');
   const [departmentId, setDepartmentId] = useState(search.get('departmentId') ?? '');
   const [leaveType, setLeaveType] = useState<LeaveType | ''>('annual');
@@ -111,7 +113,16 @@ export function LeaveBalancesPage() {
         }
       />
       {policies.data?.provisional && <Alert kind="warning">{t('leave.provisionalPolicies')}</Alert>}
-      <Card className="mt-3">
+      <Card className={cx('mt-3', FILTER_CARD)}>
+        <FilterBar
+          active={activeFilterCount({ year, leaveType, departmentId, q }, { defaults: { year: thisYear, leaveType: 'annual' } })}
+          onClear={() => {
+            setYear(thisYear);
+            setLeaveType('annual');
+            setDepartmentId('');
+            setQ('');
+          }}
+        >
         <div className="grid gap-2 sm:grid-cols-4">
           <Field label={t('leave.year')}>
             <Input type="number" dir="ltr" value={year} onChange={(e) => setYear(Number(e.target.value))} />
@@ -140,6 +151,7 @@ export function LeaveBalancesPage() {
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('leave.searchEmployee')} />
           </Field>
         </div>
+        </FilterBar>
       </Card>
       <Card className="mt-3">
         {rows.isError ? (
@@ -149,7 +161,7 @@ export function LeaveBalancesPage() {
         ) : !rows.data?.items.length ? (
           <EmptyState title={t('common.empty')} />
         ) : (
-          <Table head={[t('shifts.employee'), t('leave.type'), t('leave.entitlement'), t('leave.accrued'), t('leave.taken'), t('leave.balance'), '']}>
+          <Table head={[t('shifts.employee'), t('leave.type'), t('leave.entitlement'), t('leave.accrued'), t('leave.taken'), t('leave.balance'), '']} primary={[0, 1, 5]}>
             {rows.data.items.flatMap((r) =>
               r.balances.map((b, i) => (
                 <tr key={`${r.employee._id}-${b.leaveType}`}>

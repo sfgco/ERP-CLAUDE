@@ -381,11 +381,11 @@ function OfferDetailView({ id }: { id: string }) {
           <Field label={t('recruitment.reasonRequired')} required>
             <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} required />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={act.isPending}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'accept'} onClose={() => setDialog(null)} title={t('recruitment.accept')}>
@@ -402,11 +402,11 @@ function OfferDetailView({ id }: { id: string }) {
           <Field label={t('recruitment.signedFile')}>
             <FileUploader onUploaded={(a) => setSignedId(a.attachmentId)} />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={act.isPending}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'contract'} onClose={() => setDialog(null)} title={t('recruitment.contract')}>
@@ -487,11 +487,11 @@ function OfferDetailView({ id }: { id: string }) {
               <input type="checkbox" checked={hire.differentProfession} onChange={(e) => setHire({ ...hire, differentProfession: e.target.checked })} /> {t('recruitment.differentProfession')}
             </label>
           )}
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={act.isPending}>
               {t('recruitment.contract')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'gov'} onClose={() => setDialog(null)} title={t('recruitment.govRegistration')}>
@@ -516,11 +516,11 @@ function OfferDetailView({ id }: { id: string }) {
               <DateInput value={gov.gosiAt} onChange={(e) => setGov({ ...gov, gosiAt: e.target.value })} />
             </Field>
           </div>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={act.isPending}>
               {t('recruitment.recordGov')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>

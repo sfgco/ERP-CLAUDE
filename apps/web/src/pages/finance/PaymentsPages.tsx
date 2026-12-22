@@ -10,7 +10,7 @@ import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeade
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { PAYMENT_TONE, STATE_TONE, finError, qs, type FinCaseFile, type FinCustodyFull, type FinCustodyRow, type FinMoneyList, type FinMoneyRow, type FinPaymentRow } from './_data';
-import { Money, MoneyInput, ReasonDialog, Row, TAP } from './_ui';
+import { Money, MoneyInput, ReasonDialog, Row, SheetLabel, TAP } from './_ui';
 import { FilterBar } from '@/shared/ui/FilterBar';
 
 const LIMIT = 20;
@@ -488,8 +488,12 @@ export function FinExpensesPage() {
             ))}
           </Select>
           <SourceDepartmentFilters data={q.data} sp={sp} set={set} />
-          <Input type="date" aria-label={t('fin.expenses.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
-          <Input type="date" aria-label={t('fin.expenses.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
+          <SheetLabel label={t('fin.expenses.from')}>
+            <Input type="date" aria-label={t('fin.expenses.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
+          </SheetLabel>
+          <SheetLabel label={t('fin.expenses.to')}>
+            <Input type="date" aria-label={t('fin.expenses.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
+          </SheetLabel>
         </FilterBar>
         <MoneyItems q={q} empty={t('fin.expenses.empty')} />
         <Pager page={page} total={q.data?.total ?? 0} onPage={(p) => set({ page: String(p) })} />
@@ -594,8 +598,12 @@ export function FinPaymentsPage() {
               </option>
             ))}
           </Select>
-          <Input type="date" aria-label={t('fin.expenses.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
-          <Input type="date" aria-label={t('fin.expenses.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
+          <SheetLabel label={t('fin.expenses.from')}>
+            <Input type="date" aria-label={t('fin.expenses.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
+          </SheetLabel>
+          <SheetLabel label={t('fin.expenses.to')}>
+            <Input type="date" aria-label={t('fin.expenses.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
+          </SheetLabel>
         </FilterBar>
         {q.isError ? (
           <QueryError error={q.error} onRetry={() => q.refetch()} />

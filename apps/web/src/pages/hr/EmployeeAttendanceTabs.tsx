@@ -100,7 +100,7 @@ export function EmployeeLeaveTab({ employeeId }: { employeeId: string }) {
         {balances.isLoading ? (
           <Spinner />
         ) : (
-          <Table head={[t('leave.type'), t('leave.entitlement'), t('leave.accrued'), t('leave.taken'), t('leave.balance')]}>
+          <Table head={[t('leave.type'), t('leave.entitlement'), t('leave.accrued'), t('leave.taken'), t('leave.balance')]} primary={[0, 4]}>
             {rows
               .filter((b) => b.entitlementDays !== null || b.accrued || b.taken)
               .map((b) => (

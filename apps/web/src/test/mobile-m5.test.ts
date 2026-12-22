@@ -254,3 +254,60 @@ describe('M5 — phone cards show what matters first', () => {
     has(fin('ReceiptsPages.tsx'), '<Table cards={false} head={[t(`fin.rct.ageing.groups.${params.groupBy}`)');
   });
 });
+
+describe('M5 review (2026-12-23) — what the independent review found', () => {
+  it('no row at the end of a form or dialog of the slice is a hand-made «justify-end» row: each is FormActions', () => {
+    for (const f of M5_FILES) expect(read(f), f).not.toMatch(/<div className="[^"]*\bjustify-end\b[^"]*">/);
+    const count = (src: string) => src.match(/<FormActions[\s>]/g)?.length ?? 0;
+    expect(count(hr('RequisitionPage.tsx'))).toBeGreaterThanOrEqual(7);
+    expect(count(hr('OffboardingDetailPage.tsx'))).toBeGreaterThanOrEqual(7);
+    expect(count(hr('OfferPage.tsx'))).toBeGreaterThanOrEqual(4);
+    for (const f of ['OffboardingPage.tsx', 'EmployeesPage.tsx', 'AttendancePage.tsx'])
+      expect(count(hr(f)), f).toBeGreaterThanOrEqual(1);
+    has(hr('EmployeeH3bTabs.tsx'), '<FormActions className="sm:col-span-3">');
+    for (const f of ['SettlementsPage.tsx', 'ReviewPage.tsx'])
+      expect(count(fin(f)), f).toBeGreaterThanOrEqual(1);
+    // The invoice's mail dialog as the receipts' statement dialog: open the mail, confirm it went, close.
+    has(
+      fin('InvoicesPages.tsx'),
+      '<FormActions> <a href={sent.mailto}> <Button className="max-md:w-full">{t(\'fin.inv.openMail\')}</Button>',
+    );
+  });
+
+  it('leave balances: the year, type, department and search fold behind «تصفية»; this year and annual leave are defaults', () => {
+    const src = hr('LeaveBalancesPage.tsx');
+    has(src, "import { FilterBar } from '@/shared/ui/FilterBar';");
+    has(src, "<Card className={cx('mt-3', FILTER_CARD)}>");
+    has(
+      src,
+      "active={activeFilterCount({ year, leaveType, departmentId, q }, { defaults: { year: thisYear, leaveType: 'annual' } })}",
+    );
+    has(src, "setYear(thisYear); setLeaveType('annual'); setDepartmentId(''); setQ('');");
+  });
+
+  it('the bold figure of a row stays on the phone card: the balance, the net salary, the deadline and the net paid', () => {
+    has(hr('LeaveBalancesPage.tsx'), "t('leave.balance'), '']} primary={[0, 1, 5]}>");
+    has(hr('EmployeeAttendanceTabs.tsx'), "t('leave.balance')]} primary={[0, 4]}>");
+    has(hr('EmployeeH3aTabs.tsx'), "t('payroll.attendanceShort'), '']} primary={[0, 3]}>");
+    // The status column is named too: a page's `primary` turns M1's every-status rule off.
+    has(fin('SettlementsPage.tsx'), "t('common.status'), '']} primary={[0, 1, 4, 5, 7]}>");
+  });
+
+  it("the HR dashboard's request links keep the space before their count on a phone (inline-flex drops it)", () => {
+    const dash = read('pages/dashboards/HrDashboardPage.tsx');
+    expect(flat(dash).match(/TAP,'max-md:gap-1'\)/g)?.length).toBe(2);
+  });
+
+  it("Finance's date boxes in the filter sheet carry their words above them on a phone (M2's SheetLabel)", () => {
+    has(fin('_ui.tsx'), '<span className="text-sm font-medium text-slate-700 md:hidden">{label}</span>');
+    expect(fin('InboxPage.tsx').match(/<SheetLabel label=/g)?.length).toBe(2);
+    expect(fin('ManagementPages.tsx').match(/<SheetLabel label=/g)?.length).toBe(3);
+    expect(fin('PaymentsPages.tsx').match(/<SheetLabel label=/g)?.length).toBe(4);
+  });
+
+  it('the requests list shared by HR, the manager and the employee: «مسح الفلاتر» is a 44px target', () => {
+    const src = read('pages/requests/RequestsListPage.tsx');
+    has(src, "import { TAP } from '../hr/_ui';");
+    has(src, "className={cx('text-brand-700 hover:underline', TAP)}> {t('requests.clearFilters')}");
+  });
+});

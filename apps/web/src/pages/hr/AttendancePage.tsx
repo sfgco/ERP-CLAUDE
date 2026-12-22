@@ -254,11 +254,11 @@ export function HrAttendancePage() {
           </ul>
         )}
         {open && can('hr.attendance', 'edit') && (
-          <div className="mt-3 flex justify-end">
+          <FormActions className="mt-3">
             <Button variant="secondary" onClick={() => setManual({ employeeId: open.employeeId, type: open.firstInAt ? 'out' : 'in', at: `${open.day}T${open.firstInAt ? '16:00' : '08:00'}`, reason: '' })}>
               {t('attendance.manualPunch')}
             </Button>
-          </div>
+          </FormActions>
         )}
       </Dialog>
 

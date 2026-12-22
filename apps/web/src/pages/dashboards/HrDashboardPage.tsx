@@ -292,7 +292,7 @@ export function HrDashboardPage() {
             <span>{t('dash.hr.pendingWith')}:</span>
             {d.requests.byPendingWith.length
               ? d.requests.byPendingWith.map((x) => (
-                  <Link key={x.key} to={to(drill.reqByPendingWith(x.key === '—' ? 'none' : x.key))} className={cx('text-brand-800 hover:underline', TAP)}>
+                  <Link key={x.key} to={to(drill.reqByPendingWith(x.key === '—' ? 'none' : x.key))} className={cx('text-brand-800 hover:underline', TAP, 'max-md:gap-1')}>
                     {t(`requests.pendingWith.${x.key}`, x.key)} <span className="tabular">{x.count}</span>
                   </Link>
                 ))
@@ -307,8 +307,11 @@ export function HrDashboardPage() {
                 ['d8plus', '8+'],
               ] as [HrRequestAgeBucket, string][]
             ).map(([k, label]) => (
-              <Link key={k} to={to(drill.reqByAge(k))} className={cx('text-brand-800 hover:underline', TAP)}>
-                <span dir="ltr">{label}</span>: <span className="tabular">{d.requests.byAge[k]}</span>
+              <Link key={k} to={to(drill.reqByAge(k))} className={cx('text-brand-800 hover:underline', TAP, 'max-md:gap-1')}>
+                <span>
+                  <span dir="ltr">{label}</span>:
+                </span>{' '}
+                <span className="tabular">{d.requests.byAge[k]}</span>
               </Link>
             ))}
           </div>

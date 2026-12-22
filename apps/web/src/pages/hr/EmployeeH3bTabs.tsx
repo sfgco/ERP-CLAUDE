@@ -6,7 +6,7 @@ import { get, put } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { useAuth } from '@/lib/auth';
-import { Alert, Badge, Button, Card, EmptyState, Field, QueryError, Spinner, Table, Td, Textarea, DateInput } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, QueryError, Spinner, Table, Td, Textarea, DateInput, FormActions } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { offboardingTone, settlementTone, type OffboardingRow } from './_h3b';
@@ -92,11 +92,11 @@ export function EmployeeOffboardingTab({ employeeId, gender, pregnancy }: { empl
                 <Textarea rows={2} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
               </Field>
             </div>
-            <div className="sm:col-span-3 flex justify-end">
+            <FormActions className="sm:col-span-3">
               <Button type="submit" loading={save.isPending}>
                 {t('offboarding.savePregnancy')}
               </Button>
-            </div>
+            </FormActions>
           </form>
         </Card>
       )}

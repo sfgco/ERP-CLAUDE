@@ -21,7 +21,7 @@ export function EmployeePayrollTab({ employeeId }: { employeeId: string }) {
       {!q.data.items.length ? (
         <EmptyState title={t('payslips.empty')} />
       ) : (
-        <Table head={[t('payroll.period'), t('payroll.gross'), t('payroll.deductions'), t('payroll.net'), t('payroll.attendanceShort'), '']}>
+        <Table head={[t('payroll.period'), t('payroll.gross'), t('payroll.deductions'), t('payroll.net'), t('payroll.attendanceShort'), '']} primary={[0, 3]}>
           {q.data.items.map((p) => (
             <tr key={p._id}>
               <Td className="tabular">{p.period}</Td>
