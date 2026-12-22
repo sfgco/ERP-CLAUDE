@@ -7,11 +7,12 @@ import { del, get, patch, post, type Paged } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Textarea, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { MoneyInput } from '../finance/_ui';
 import { REQUEST_TONE, query, sar, usePrcMeta, type PrcRequestFull, type PrcRequestRow } from './_data';
-import { Attachments, EventList, FilesInput, ItemsList, PriorityBadge, Row, type Picked } from './_ui';
+import { Attachments, EventList, FilesInput, ItemsList, PriorityBadge, Row, TAP, type Picked } from './_ui';
 import { OrderSummaryCard } from './SupplyPages';
 import { DepartmentFigures } from './DashboardPages';
 
@@ -77,8 +78,15 @@ export function PurchaseRequestsPage() {
             </Button>
           </div>
         )}
-        <form
+        {/* On a phone the filters fold behind one filter button [DECISIONS §46 M1, M7]; from `md` up the row as it was. */}
+        <FilterBar
+          as="form"
           className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-5"
+          active={activeFilterCount(sp)}
+          onClear={() => {
+            setTerm('');
+            setSp(new URLSearchParams(), { replace: true });
+          }}
           onSubmit={(e) => {
             e.preventDefault();
             set('q', term.trim());
@@ -104,7 +112,7 @@ export function PurchaseRequestsPage() {
           <Button type="submit" variant="secondary">
             {t('actions.search')}
           </Button>
-        </form>
+        </FilterBar>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />
         ) : list.isLoading ? (
@@ -309,7 +317,7 @@ export function PurchaseRequestFormPage() {
               </Field>
             )}
             <Field label={t('prc.fields.neededBy')} required error={errors.neededBy}>
-              <Input dir="ltr" type="date" min={riyadhToday()} value={neededBy} onChange={(e) => setNeededBy(e.target.value)} />
+              <DateInput min={riyadhToday()} value={neededBy} onChange={(e) => setNeededBy(e.target.value)} />
             </Field>
             <Field label={t('prc.fields.priority')} required error={errors.priority}>
               <Select value={priority} onChange={(e) => setPriority(e.target.value as PrcPriority | '')}>
@@ -356,7 +364,7 @@ export function PurchaseRequestFormPage() {
                     </Field>
                   </div>
                   {lines.length > 1 && (
-                    <button type="button" className="mt-1 text-xs text-red-700 hover:underline" onClick={() => setLines(lines.filter((_, j) => j !== i))}>
+                    <button type="button" className={`mt-1 text-xs text-red-700 hover:underline ${TAP}`} onClick={() => setLines(lines.filter((_, j) => j !== i))}>
                       {t('prc.form.removeLine')}
                     </button>
                   )}
@@ -405,7 +413,7 @@ export function PurchaseRequestFormPage() {
           </div>
         </Card>
 
-        <div className="flex flex-wrap justify-end gap-2">
+        <FormActions className="flex-wrap">
           <Link to={id ? `/purchase-requests/${id}` : '/purchase-requests'}>
             <Button type="button" variant="secondary">
               {t('actions.cancel')}
@@ -414,7 +422,7 @@ export function PurchaseRequestFormPage() {
           <Button type="submit" loading={save.isPending}>
             {completing ? t('actions.save') : t('prc.form.saveDraft')}
           </Button>
-        </div>
+        </FormActions>
         <p className="text-end text-xs text-slate-500">{completing ? t('prc.form.completionHint') : m.canSend ? t('prc.form.sendHintManager') : t('prc.form.sendHintDelegate')}</p>
       </form>
     </>
@@ -570,7 +578,7 @@ export function PurchaseRequestPage() {
             {r.salesServiceAr && <Row label={t('prc.fields.salesService')}>{r.salesServiceAr}</Row>}
             {r.salesRequest && (
               <Row label={t('prc.fields.salesRequest')}>
-                <Link className="text-brand-700 hover:underline" to={`/sales/requests/${r.salesRequest.id}`}>
+                <Link className={`text-brand-700 hover:underline ${TAP}`} to={`/sales/requests/${r.salesRequest.id}`}>
                   {r.salesRequest.label}
                 </Link>
               </Row>
@@ -614,14 +622,14 @@ function AnswerDialog({ id, onClose, onDone }: { id: string; onClose: () => void
           <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
         <FilesInput files={files} onChange={setFiles} />
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending} disabled={!note.trim() && !files.length}>
             {t('prc.request.answerSend')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -644,14 +652,14 @@ function WithdrawDialog({ id, onClose, onDone }: { id: string; onClose: () => vo
         <Field label={t('prc.request.withdrawReason')} required>
           <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending} disabled={reason.trim().length < 2}>
             {t('prc.request.withdrawConfirm')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

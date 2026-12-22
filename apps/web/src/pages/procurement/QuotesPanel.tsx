@@ -6,7 +6,7 @@ import { PRC_SEND_CHANNELS, PRC_SEND_CHANNEL_AR } from '@eayni/shared';
 import { get, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, Field, Input, Select, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, DateInput, Dialog, Field, FormActions, Input, Select, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { MoneyInput } from '../finance/_ui';
 import { sar, type PrcQuotesTab, type PrcSupplierRefValue } from './_data';
@@ -86,31 +86,10 @@ export function QuotesPanel({ type, id }: { type: string; id: string }) {
         <p className="text-sm text-slate-500">{t('prc.quotes.empty')}</p>
       ) : (
         <>
-          <ul className="space-y-2 md:hidden">
-            {active.map((x) => (
-              <li key={x._id} className="rounded-lg border border-slate-200 p-3 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">{x.supplierName}</span>
-                  <span className="tabular">{x.noAmount ? t('prc.quotes.noAmount') : `${sar(x.totalHalalas)} ${t('common.currency')}`}</span>
-                </div>
-                <QuoteBadges x={x} />
-                <div className="mt-1 text-xs text-slate-500">
-                  {x.deliveryDays != null && <span className="me-3">{t('prc.quotes.deliveryDays', { n: x.deliveryDays })}</span>}
-                  {x.validUntil && <span>{t('prc.quotes.validUntil', { date: formatDate(x.validUntil) })}</span>}
-                </div>
-                <div className="mt-2">
-                  <Attachments ids={[x.attachmentId, ...x.attachmentIds]} />
-                </div>
-                {tab.can.add && (
-                  <button type="button" className="mt-2 min-h-11 text-xs text-brand-700 hover:underline" onClick={() => setAdding({ supersedes: x._id })}>
-                    {t('prc.quotes.correct')}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-          <div className="hidden md:block">
-            <Table head={[t('prc.quotes.supplier'), t('prc.quotes.net'), t('prc.quotes.vat'), t('prc.quotes.total'), t('prc.quotes.delivery'), t('prc.quotes.validity'), t('prc.fields.attachments'), '']}>
+          {/* One table on every screen: on a phone its rows are cards with the supplier, the total, delivery, validity and
+              the files, and «تصحيح» (DECISIONS §46 M1, M7) — the hand-made phone list is gone. */}
+          <div>
+            <Table primary={[0, 3, 4, 5, 6]} head={[t('prc.quotes.supplier'), t('prc.quotes.net'), t('prc.quotes.vat'), t('prc.quotes.total'), t('prc.quotes.delivery'), t('prc.quotes.validity'), t('prc.fields.attachments'), '']}>
               {active.map((x) => (
                 <tr key={x._id}>
                   <Td>
@@ -319,7 +298,7 @@ function QuoteDialog({ type, id, tab, supersedesId, onClose }: { type: string; i
             <Input dir="ltr" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} />
           </Field>
           <Field label={t('prc.quotes.validity')} error={errors.validUntil}>
-            <Input type="date" dir="ltr" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+            <DateInput value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
           </Field>
           {tab.rfqs.length > 0 && (
             <Field label={t('prc.quotes.rfq')} error={errors.rfqId}>
@@ -345,14 +324,14 @@ function QuoteDialog({ type, id, tab, supersedesId, onClose }: { type: string; i
         </Field>
         <p className="text-xs text-slate-500">{t('prc.quotes.appendOnly')}</p>
         {save.isError && <Alert kind="error">{errorMessage(save.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -411,21 +390,21 @@ function RfqDialog({ type, id, onClose }: { type: string; id: string; onClose: (
           <Textarea rows={4} value={spec} onChange={(e) => setSpec(e.target.value)} />
         </Field>
         <Field label={t('prc.quotes.replyByLabel')} error={errors.replyBy}>
-          <Input type="date" dir="ltr" value={replyBy} onChange={(e) => setReplyBy(e.target.value)} />
+          <DateInput value={replyBy} onChange={(e) => setReplyBy(e.target.value)} />
         </Field>
         <Field label={t('prc.fields.attachments')}>
           <FilesInput files={files} onChange={setFiles} />
         </Field>
         <p className="text-xs text-slate-500">{t('prc.quotes.rfqHint')}</p>
         {save.isError && <Alert kind="error">{errorMessage(save.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -474,14 +453,14 @@ function SendDialog({ type, id, rfq, onClose }: { type: string; id: string; rfq:
         </Field>
         <p className="text-xs text-slate-500">{t('prc.quotes.sentOutsideHint')}</p>
         {save.isError && <Alert kind="error">{errorMessage(save.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -534,14 +513,14 @@ function RecommendDialog({ type, id, tab, onClose }: { type: string; id: string;
           </Field>
         )}
         {save.isError && <Alert kind="error">{errorMessage(save.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
