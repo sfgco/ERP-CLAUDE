@@ -7,7 +7,8 @@ import { api, get, post } from '@/lib/api';
 import { riyadhToday, startOfRiyadhWeek } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { downloadAttachment } from '@/shared/files/FileUploader';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, cx, DateInput } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, cx, DateInput, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { finError, qs, useFinMeta, type FinArchiveList, type FinDashboard, type FinDashboardCard, type FinLedgerExportRow } from './_data';
@@ -333,8 +334,14 @@ export function FinArchivePage() {
         </div>
       )}
       <Card>
-        <form
+        <FilterBar
+          as="form"
           className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-6"
+          active={activeFilterCount(sp)}
+          onClear={() => {
+            setTerm('');
+            set({ department: '', kind: '', from: '', to: '', q: '' });
+          }}
           onSubmit={(e) => {
             e.preventDefault();
             set({ q: term.trim() });
@@ -357,12 +364,12 @@ export function FinArchivePage() {
               </option>
             ))}
           </Select>
-          <Input type="month" dir="ltr" aria-label={t('fin.archive.month')} value={month} onChange={(e) => set(e.target.value ? { from: `${e.target.value}-01`, to: monthEnd(e.target.value) } : { from: '', to: '' })} />
+          <DateInput type="month" aria-label={t('fin.archive.month')} value={month} onChange={(e) => set(e.target.value ? { from: `${e.target.value}-01`, to: monthEnd(e.target.value) } : { from: '', to: '' })} />
           <div className="col-span-2 grid grid-cols-2 gap-2 lg:col-span-1">
             <DateInput aria-label={t('fin.archive.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
             <DateInput aria-label={t('fin.archive.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
           </div>
-        </form>
+        </FilterBar>
         {q.isError ? (
           <QueryError error={q.error} onRetry={() => q.refetch()} />
         ) : !d ? (

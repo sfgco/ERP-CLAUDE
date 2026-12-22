@@ -24,7 +24,7 @@ import { useHrLookups } from './_data';
 import { useReportTypes } from '../reports/_data';
 import { usePrefs } from '@/lib/preferences';
 import { useExportResources } from '@/lib/exportResources';
-import { TAP_ROW } from './_ui';
+import { TAP, TAP_ROW } from './_ui';
 
 interface Resource {
   resource: string;
@@ -183,7 +183,7 @@ export function ExportPage() {
                         <li key={x._id}>
                           <button
                             type="button"
-                            className="flex w-full items-center justify-between px-3 py-1.5 text-start hover:bg-slate-50"
+                            className={`flex w-full items-center justify-between px-3 py-1.5 text-start hover:bg-slate-50 ${TAP_ROW}`}
                             onClick={() => {
                               setChosen((c) => [...c, x]);
                               setEmpSearch('');
@@ -207,7 +207,7 @@ export function ExportPage() {
                       <button
                         key={c._id}
                         type="button"
-                        className="rounded-full bg-brand-50 px-2 py-0.5 text-xs text-brand-700 hover:bg-brand-100"
+                        className={`rounded-full bg-brand-50 px-2 py-0.5 text-xs text-brand-700 hover:bg-brand-100 ${TAP} max-md:px-3`}
                         onClick={() => setChosen((s) => s.filter((x) => x._id !== c._id))}
                         aria-label={`${t('actions.delete')} ${c.fullNameAr}`}
                       >
@@ -215,7 +215,7 @@ export function ExportPage() {
                       </button>
                     ))}
                     <span className="text-xs text-slate-500">{t('export.chosen', { count: chosen.length })}</span>
-                    <button type="button" className="text-xs text-slate-500 underline" onClick={() => setChosen([])}>
+                    <button type="button" className={`text-xs text-slate-500 underline ${TAP}`} onClick={() => setChosen([])}>
                       {t('export.clearEmployees')}
                     </button>
                   </div>

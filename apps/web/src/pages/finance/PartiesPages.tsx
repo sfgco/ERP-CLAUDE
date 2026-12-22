@@ -6,7 +6,8 @@ import { PARTY_DOCUMENT_TYPES, PARTY_ROLE_CODES } from '@eayni/shared';
 import { get, patch, post } from '@/lib/api';
 import { fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, FormActions, DateInput, cx } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, FormActions, DateInput, cx, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { conflictOf, finError, qs, type BankChangeRow, type PartyRow } from './_data';
@@ -138,8 +139,14 @@ export function FinPartiesPage() {
         }
       />
       <Card>
-        <form
+        <FilterBar
+          as="form"
           className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5"
+          active={activeFilterCount(sp)}
+          onClear={() => {
+            setTerm('');
+            setSp(new URLSearchParams(), { replace: true });
+          }}
           onSubmit={(e) => {
             e.preventDefault();
             set('q', term.trim());
@@ -162,7 +169,7 @@ export function FinPartiesPage() {
           <Button type="submit" variant="secondary">
             {t('actions.search')}
           </Button>
-        </form>
+        </FilterBar>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />
         ) : list.isLoading ? (

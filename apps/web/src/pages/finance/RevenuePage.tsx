@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { FIN_REVENUE_KINDS } from '@eayni/shared';
 import { get } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Table, Td, DateInput, cx } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Table, Td, DateInput, cx, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { qs } from './_data';
 import { Money, Row, TAP } from './_ui';
 
@@ -84,7 +85,15 @@ export function FinRevenuePage() {
           </Button>
         ))}
       </div>
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <FilterBar
+        className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
+        active={activeFilterCount({ q: val('q'), from: val('from'), to: val('to') })}
+        onClear={() => {
+          const next = new URLSearchParams(sp);
+          for (const k of ['q', 'from', 'to']) next.delete(k);
+          setSp(next, { replace: true });
+        }}
+      >
         <Input value={val('q')} onChange={(e) => set('q', e.target.value)} placeholder={t('fin.rev.search')} aria-label={t('actions.search')} />
         <Field label={t('fin.rct.from')}>
           <DateInput value={val('from')} onChange={(e) => set('from', e.target.value)} />
@@ -92,7 +101,7 @@ export function FinRevenuePage() {
         <Field label={t('fin.rct.to')}>
           <DateInput value={val('to')} onChange={(e) => set('to', e.target.value)} />
         </Field>
-      </div>
+      </FilterBar>
       {list.data && (
         <div className="mb-3 grid grid-cols-2 gap-2 text-sm lg:grid-cols-4">
           <Card>

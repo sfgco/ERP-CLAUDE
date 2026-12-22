@@ -21,6 +21,7 @@ import {
   Spinner,
   Textarea,
   cx,
+  FormActions,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
@@ -289,14 +290,14 @@ export function RequestDetailPage() {
               ))}
             </div>
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setDialog(null)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={act.isPending}>
               {t('requests.resubmit')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
 
@@ -309,7 +310,7 @@ export function RequestDetailPage() {
           <Field label={t('requests.reasonRequired')} required>
             <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setDialog(null)}>
               {t('actions.cancel')}
             </Button>
@@ -321,7 +322,7 @@ export function RequestDetailPage() {
             >
               {dialog === 'reject' ? t('requests.reject') : t('requests.return')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
     </>

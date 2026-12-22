@@ -122,7 +122,7 @@ export function PerformancePage() {
                           </button>
                         )}
                         {isHr && c.state === 'open' && (
-                          <button type="button" className="text-slate-600 hover:underline" onClick={() => closeCycle.mutate(c._id)}>
+                          <button type="button" className={cx('text-slate-600 hover:underline', TAP)} onClick={() => closeCycle.mutate(c._id)}>
                             {t('performance.close')}
                           </button>
                         )}

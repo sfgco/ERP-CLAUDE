@@ -11,7 +11,7 @@ import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, FormActions, DateInput, cx, activeFilterCount } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { finError, qs, sar } from './_data';
-import { Money, MoneyInput, ReasonDialog, Row, TAP } from './_ui';
+import { Money, MoneyInput, ReasonDialog, Row, TAP, TAP_ROW } from './_ui';
 import { FilterBar } from '@/shared/ui/FilterBar';
 
 /**
@@ -522,7 +522,7 @@ export function FinOtherReceiptNewPage() {
                     <ul className="space-y-1">
                       {parties.data.items.map((p) => (
                         <li key={p._id}>
-                          <button type="button" className="w-full rounded border border-slate-200 px-3 py-1.5 text-start text-sm hover:border-brand-300" onClick={() => setDonor(p)}>
+                          <button type="button" className={cx('w-full rounded border border-slate-200 px-3 py-1.5 text-start text-sm hover:border-brand-300', TAP_ROW)} onClick={() => setDonor(p)}>
                             {p.legalNameAr}
                           </button>
                         </li>

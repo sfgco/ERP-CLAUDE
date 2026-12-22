@@ -216,7 +216,16 @@ export function FinInvoicesPage() {
         </div>
       )}
       <DrillBanner keys={DRILL} />
-      <FilterBar className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4" active={activeFilterCount(sp, { ignore: ['tab'] })} onClear={() => setSp(tab === 'issued' ? {} : { tab }, { replace: true })}>
+      <FilterBar
+        className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
+        active={activeFilterCount(sp, { ignore: ['tab', ...DRILL] })}
+        onClear={() => {
+          // The tab and a dashboard's drill-down (its own banner and «إلغاء») stay; only the list's filters clear (M5).
+          const next = new URLSearchParams();
+          for (const k of ['tab', ...DRILL]) for (const v of sp.getAll(k)) next.append(k, v);
+          setSp(next, { replace: true });
+        }}
+      >
         <Input value={val('q')} onChange={(e) => set('q', e.target.value)} placeholder={t('fin.inv.searchPlaceholder')} aria-label={t('actions.search')} />
         {tab === 'notes' ? (
           <>
@@ -1128,7 +1137,7 @@ function OtherDraftDialog({ onClose, opsJob }: { onClose: () => void; opsJob?: {
                 <ul className="mt-2 space-y-1">
                   {found.data.items.map((p) => (
                     <li key={p._id}>
-                      <button type="button" className="w-full rounded border border-slate-200 px-3 py-1.5 text-start text-sm hover:border-brand-300" onClick={() => setParty(p)}>
+                      <button type="button" className={cx('w-full rounded border border-slate-200 px-3 py-1.5 text-start text-sm hover:border-brand-300', TAP_ROW)} onClick={() => setParty(p)}>
                         {p.legalNameAr}
                       </button>
                     </li>
