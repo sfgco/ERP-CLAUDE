@@ -8,7 +8,7 @@ import { useBdMeta } from './_data';
  */
 export { Day, FileList, GovNumber as BdNumber, When, reason, useGovRefusal as useBdRefusal } from '../governance/_ui';
 /** And the phone's helpers: one look on both oversight screens (DECISIONS §46 M8). */
-export { FILTER_CARD, SheetLabel, TAP, TAP_ROW } from '../governance/_ui';
+export { FILTER_CARD, TAP } from '../governance/_ui';
 
 /** The registers are BD's and the executive's; anyone else reads the server's reason. */
 export function BdReaderOnly({ children }: { children: ReactNode }) {

@@ -14,26 +14,11 @@ import { bannerAfter, keepUnfixed, snapshotOf } from './_form';
 // Governance's and Business Development's screens (BD re-exports these): phone-only classes, nothing changes from `md` up.
 /** A link or a small button outside running text and outside a table card: a 44px touch target on a phone (M2's). */
 export const TAP = 'max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center';
-/** A checkbox or a switch row with its words: the row is 44px high on a phone (M2's). */
-export const TAP_ROW = 'max-md:min-h-11';
 /**
  * A card that only holds a list page's filters: on a phone it steps aside (no border, no padding), so the «تصفية»
  * button of `FilterBar` stands on the page as on the other list pages; from `md` up the card it always was (M2's).
  */
 export const FILTER_CARD = 'max-md:border-0 max-md:bg-transparent max-md:shadow-none max-md:[&>div]:p-0';
-/**
- * A filter field without a visible label on the desktop row: in the phone's filter sheet its words show above it.
- * From `md` up the field alone, as it was (M2's `SheetLabel`).
- */
-export function SheetLabel({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium text-slate-700 md:hidden">{label}</span>
-      {children}
-    </label>
-  );
-}
-
 /** A Governance refusal says why: the server's own Arabic words (the rule of every module since the IT walk). */
 export function reason(e: unknown): string {
   return e instanceof ApiError && e.message ? e.message : errorMessage(e);

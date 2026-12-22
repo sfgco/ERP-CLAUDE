@@ -158,8 +158,8 @@ function SamePartyNotice({ partyName }: { partyName: string }) {
 
 export const GROWTH: RegisterConfig = {
   name: 'growth',
-  /** A phone card: the number, the title, the entity, the expected value and the state (DECISIONS §46 M8). */
-  cardColumns: [0, 1, 3, 4, 5],
+  /** A phone card: every column, the kind too — a details button for one value is not worth a tap (DECISIONS §46 M8). */
+  cardColumns: [0, 1, 2, 3, 4, 5],
   ns: 'bd.growth',
   schema: bdGrowthInputSchema,
   states: BD_GROWTH_STATES,

@@ -31,8 +31,8 @@ type Row = ComplianceRow;
 const COLS: (keyof Row)[] = ['headcount', 'tasksDone', 'tasksOpen', 'tasksLate', 'govTasksDone', 'govTasksOpen', 'govTasksLate', 'actionsLate', 'notesOpen', 'unreadNotices', 'ticketsLate', 'warnings'];
 /** What a reader should notice: late work, open notes and unread notices. */
 export const alarming = (k: string) => /Late$/.test(k) || k === 'notesOpen' || k === 'unreadNotices';
-/** A department's phone card: its name, its headcount and what a reader should notice (DECISIONS §46 M8). */
-export const complianceCardColumns = (cols: readonly string[]) => [0, ...cols.flatMap((c, i) => (c === 'headcount' || alarming(c) ? [i + 1] : []))];
+/** A department's phone card: its name, its headcount, what a reader should notice and the warnings (DECISIONS §46 M8). */
+export const complianceCardColumns = (cols: readonly string[]) => [0, ...cols.flatMap((c, i) => (c === 'headcount' || c === 'warnings' || alarming(c) ? [i + 1] : []))];
 const nf = new Intl.NumberFormat('ar-SA');
 
 export function GovCompliancePage() {

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FILTER_CARD, TAP, TAP_ROW } from '@/pages/governance/_ui';
+import { FILTER_CARD, TAP } from '@/pages/governance/_ui';
 import { complianceCardColumns } from '@/pages/governance/CompliancePage';
 import { FACTS, deptCardColumns } from '@/pages/governance/HubPages';
 import * as bdUi from '@/pages/bd/_ui';
@@ -56,7 +56,7 @@ const BD_FILES = [
 
 describe('M8 — the phone classes change nothing from md up', () => {
   it('every helper class is a phone-only class (max-md:), and TAP is 44 by 44', () => {
-    for (const cls of [TAP, TAP_ROW, FILTER_CARD])
+    for (const cls of [TAP, FILTER_CARD])
       for (const p of cls.split(/\s+/)) expect(p, cls).toMatch(/^max-md:/);
     expect(TAP).toContain('max-md:min-h-11');
     expect(TAP).toContain('max-md:min-w-11');
@@ -64,9 +64,10 @@ describe('M8 — the phone classes change nothing from md up', () => {
 
   it("Business Development reuses Governance's helpers, one look on both oversight screens", () => {
     expect(bdUi.TAP).toBe(TAP);
-    expect(bdUi.TAP_ROW).toBe(TAP_ROW);
     expect(bdUi.FILTER_CARD).toBe(FILTER_CARD);
-    expect(bdUi.SheetLabel).toBeTypeOf('function');
+    // Nothing unused is carried: no SheetLabel and no TAP_ROW (the review of 2026-12-23).
+    expect('SheetLabel' in bdUi).toBe(false);
+    expect('TAP_ROW' in bdUi).toBe(false);
   });
 
   it('no page of the slice uses a breakpoint other than md for its phone layout', () => {
@@ -182,8 +183,9 @@ describe('M8 — phone cards name the columns oversight reads', () => {
   });
 
   it('the compliance boards show what a reader should notice', () => {
+    // The warnings stay on the card too: the team board names them among its figures (GOV-r (b)).
     expect(complianceCardColumns(['headcount', 'tasksDone', 'tasksLate', 'notesOpen', 'warnings'])).toEqual([
-      0, 1, 3, 4,
+      0, 1, 3, 4, 5,
     ]);
     has(gov('CompliancePage.tsx'), '<Table primary={complianceCardColumns(COLS)}');
     has(gov('TeamBoard.tsx'), 'primary={complianceCardColumns(COLS)}');
@@ -201,14 +203,14 @@ describe('M8 — phone cards name the columns oversight reads', () => {
       gov('TasksPages.tsx'),
       "<Table primary={[0, 1, 2, 5, 6]} head={[t('gov.fields.number'), t('gov.fields.title'), t('gov.fields.department'), t('gov.fields.assignees'), t('gov.fields.assignedAt'), t('gov.fields.dueDate'), t('gov.fields.status')]}>",
     );
-    has(gov('NotesPages.tsx'), "<Table primary={[0, 1, 2, 3, 4, 5]} head={[t('gov.notes.number')");
+    has(gov('NotesPages.tsx'), "<Table primary={[0, 1, 2, 3, 4, 5, 6]} head={[t('gov.notes.number')");
     has(
       gov('TargetsPages.tsx'),
       "<Table primary={[0, 1, 2, 3, 7, 8, 10]} head={[t('gov.targets.number'), t('gov.targets.measure'), t('gov.targets.period'), t('gov.targets.department'), t('gov.targets.site'), t('gov.targets.min'), t('gov.targets.max'), t('gov.targets.actual'), t('gov.targets.achievement'), t('gov.targets.gap'), t('gov.targets.status')]}>",
     );
     has(
       gov('TargetsPages.tsx'),
-      "<Table primary={[0, 1, 2, 3, 4]} head={[t('gov.targets.version'), t('gov.targets.min'), t('gov.targets.max'), t('gov.targets.reason'), t('gov.targets.by'), t('gov.targets.at')]}>",
+      "<Table primary={[0, 1, 2, 3, 4, 5]} head={[t('gov.targets.version'), t('gov.targets.min'), t('gov.targets.max'), t('gov.targets.reason'), t('gov.targets.by'), t('gov.targets.at')]}>",
     );
     has(
       gov('LogPage.tsx'),
@@ -225,11 +227,11 @@ describe('M8 — phone cards name the columns oversight reads', () => {
     );
     has(
       bd('insights.tsx'),
-      "<Table primary={[0, 1, 2, 4]} head={[t('bd.alerts.at'), t('bd.alerts.department'), t('bd.alerts.reason'), t('bd.alerts.period'), t('bd.alerts.message')]}>",
+      "<Table primary={[0, 1, 2, 3, 4]} head={[t('bd.alerts.at'), t('bd.alerts.department'), t('bd.alerts.reason'), t('bd.alerts.period'), t('bd.alerts.message')]}>",
     );
     has(bd('insights.tsx'), "<Table primary={[0, 1, 2, 3, 4]} head={[t('bd.log.at')");
     has(bd('AnalysisPage.tsx'), "<Table primary={[0, 1, 2, 6, 7]} head={[t('bd.door.department')");
-    has(bd('AnalysisPage.tsx'), "<Table primary={[0, 1, 3, 4]} head={[t('gov.targets.number')");
+    has(bd('AnalysisPage.tsx'), "<Table primary={[0, 1, 2, 3, 4]} head={[t('gov.targets.number')");
   });
 
   it("BD's registers name theirs: the number, then the columns, then the state", () => {
@@ -240,6 +242,8 @@ describe('M8 — phone cards name the columns oversight reads', () => {
       expect(cfg.cardColumns![0], cfg.name).toBe(0);
       expect(cfg.cardColumns, cfg.name).toContain(last); // the state stays on the card
       for (const i of cfg.cardColumns!) expect(i, cfg.name).toBeLessThanOrEqual(last);
+      // No card keeps a details button for a single value (the review of 2026-12-23).
+      expect(last + 1 - new Set(cfg.cardColumns).size, cfg.name).not.toBe(1);
     }
   });
 });

@@ -150,7 +150,7 @@ export function BdAnalysisPage() {
               </Card>
               {q.data.targets.length > 0 && (
                 <Card title={t('bd.analysis.departmentTargets')}>
-                  <Table primary={[0, 1, 3, 4]} head={[t('gov.targets.number'), t('gov.targets.measure'), t('gov.targets.site'), t('bd.analysis.achievement'), t('gov.targets.status')]}>
+                  <Table primary={[0, 1, 2, 3, 4]} head={[t('gov.targets.number'), t('gov.targets.measure'), t('gov.targets.site'), t('bd.analysis.achievement'), t('gov.targets.status')]}>
                     {q.data.targets.map((r) => (
                       <tr key={r._id}>
                         <Td>

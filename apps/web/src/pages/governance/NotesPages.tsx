@@ -141,8 +141,8 @@ export function GovNotesPage() {
         <EmptyState title={t('gov.notes.empty')} />
       ) : (
         <Card>
-          {/* On a phone every column but the registration time, which opens with the details button (DECISIONS §46 M8). */}
-          <Table primary={[0, 1, 2, 3, 4, 5]} head={[t('gov.notes.number'), t('gov.notes.titleField'), t('gov.notes.kind'), t('gov.fields.department'), t('gov.notes.actions'), t('gov.notes.state'), t('gov.notes.registeredAt')]}>
+          {/* On a phone every column, the registration time too: a details button for one value is not worth a tap (DECISIONS §46 M8). */}
+          <Table primary={[0, 1, 2, 3, 4, 5, 6]} head={[t('gov.notes.number'), t('gov.notes.titleField'), t('gov.notes.kind'), t('gov.fields.department'), t('gov.notes.actions'), t('gov.notes.state'), t('gov.notes.registeredAt')]}>
             {list.data.items.map((n) => (
               <tr key={n._id}>
                 <Td>

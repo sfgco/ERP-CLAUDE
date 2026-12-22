@@ -145,8 +145,8 @@ export function BdAlertsPage() {
               <EmptyState title={t('bd.alerts.none')} />
             ) : (
               <Card>
-                {/* On a phone the message stays on the card (DECISIONS §46 M8). */}
-                <Table primary={[0, 1, 2, 4]} head={[t('bd.alerts.at'), t('bd.alerts.department'), t('bd.alerts.reason'), t('bd.alerts.period'), t('bd.alerts.message')]}>
+                {/* On a phone every column, the message and the period too (DECISIONS §46 M8). */}
+                <Table primary={[0, 1, 2, 3, 4]} head={[t('bd.alerts.at'), t('bd.alerts.department'), t('bd.alerts.reason'), t('bd.alerts.period'), t('bd.alerts.message')]}>
                   {q.data.items.map((a) => (
                     <tr key={a._id}>
                       <Td>

@@ -494,8 +494,8 @@ export function GovTargetPage({ base = '/governance' }: { base?: Base }) {
       </Card>
       {r.canEdit && <ChangeTarget key={r.version} target={r} base={base} />}
       <Card title={t('gov.targets.versions')}>
-        {/* On a phone the reason and who changed it stay on the card (DECISIONS §46 M8). */}
-        <Table primary={[0, 1, 2, 3, 4]} head={[t('gov.targets.version'), t('gov.targets.min'), t('gov.targets.max'), t('gov.targets.reason'), t('gov.targets.by'), t('gov.targets.at')]}>
+        {/* On a phone every column, the date too: a details button for one value is not worth a tap (DECISIONS §46 M8). */}
+        <Table primary={[0, 1, 2, 3, 4, 5]} head={[t('gov.targets.version'), t('gov.targets.min'), t('gov.targets.max'), t('gov.targets.reason'), t('gov.targets.by'), t('gov.targets.at')]}>
           {r.versions.map((v) => (
             <tr key={v.version}>
               <Td>{v.version}</Td>
