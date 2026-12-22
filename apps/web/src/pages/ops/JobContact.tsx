@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { post } from '@/lib/api';
 import { fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Badge, Button, Card, Dialog, Field, Textarea } from '@/shared/ui';
+import { Badge, Button, Card, Dialog, Field, FormActions, Textarea } from '@/shared/ui';
 import type { JobFull } from './_data';
 
 /**
@@ -67,14 +67,14 @@ function ContactDialog({ job, onClose }: { job: JobFull; onClose: () => void }) 
         <Field label={t('ops.contact.outcome')} required error={errors.outcome}>
           <Textarea rows={3} value={outcome} onChange={(e) => setOutcome(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending} disabled={!outcome.trim()}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

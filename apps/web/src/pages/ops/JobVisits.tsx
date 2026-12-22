@@ -6,7 +6,7 @@ import { get, post, type Paged } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { localInputToIso } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Button, Card, Dialog, EmptyState, Field, Input, Select, Textarea } from '@/shared/ui';
+import { Alert, Button, Card, Dialog, EmptyState, Field, FormActions, Input, Select, Textarea } from '@/shared/ui';
 import { useOpsMeta, type JobFull } from './_data';
 import { VisitItem, type VisitCard } from './VisitsPages';
 
@@ -141,14 +141,14 @@ function NewVisitDialog({ job, onClose }: { job: JobFull; onClose: () => void })
           <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" disabled={m.isPending || !start}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

@@ -8,12 +8,12 @@ import { errorMessage } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { downloadAttachment } from '@/shared/files/FileUploader';
-import { Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
+import { Button, Card, DateInput, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { HeatmapCard } from '@/shared/ui/WeekHourHeatmap';
 import { kg, num, query, useOpsMeta } from './_data';
-import { Stat } from './_ui';
+import { Stat, TAP, TAP_ROW } from './_ui';
 import { useExportResources } from '@/lib/exportResources';
 import { StaleCard } from '@/shared/ui/StaleCard';
 
@@ -53,8 +53,8 @@ export function OpsDashboardPage() {
       <PageHeader title={t('ops.dashboard.title')} subtitle={t('ops.dashboard.subtitle')} actions={<DashboardFreshness computedAt={d?.computedAt} fetching={q.isFetching} onRefresh={() => void q.refetch()} />} />
       <StaleCard department="ops" />
       <div className="mb-3 flex flex-wrap gap-2">
-        <Input type="date" dir="ltr" className="max-w-44" value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t('ops.visits.from')} />
-        <Input type="date" dir="ltr" className="max-w-44" value={to} onChange={(e) => setTo(e.target.value)} aria-label={t('ops.visits.to')} />
+        <DateInput className="max-w-44" value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t('ops.visits.from')} />
+        <DateInput className="max-w-44" value={to} onChange={(e) => setTo(e.target.value)} aria-label={t('ops.visits.to')} />
       </div>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
@@ -75,7 +75,7 @@ export function OpsDashboardPage() {
             ))}
           </div>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card title={t('ops.dashboard.weights')} actions={<Link className="text-sm text-brand-700 hover:underline" to={d.weights.link}>{t('ops.dashboard.open')}</Link>}>
+            <Card title={t('ops.dashboard.weights')} actions={<Link className={cx('text-sm text-brand-700 hover:underline', TAP)} to={d.weights.link}>{t('ops.dashboard.open')}</Link>}>
               <div className="text-2xl font-bold tabular">{kg(d.weights.totalKg)}</div>
               <KpiDelta compare={d.weights.compare} value={d.weights.totalKg} window={d.comparison} />
               <ul className="mt-2 divide-y divide-slate-100 text-sm">
@@ -119,7 +119,7 @@ export function OpsDashboardPage() {
           </div>
           <Card title={t('ops.dashboard.performance')}>
             <p className="mb-2 text-xs text-slate-500">{t('ops.dashboard.performanceHint')}</p>
-            <Table head={[t('ops.dashboard.p.who'), t('ops.dashboard.p.assigned'), t('ops.dashboard.p.done'), t('ops.dashboard.p.notDone'), t('ops.dashboard.p.postponed'), t('ops.dashboard.p.onDay'), t('ops.dashboard.p.toSchedule'), t('ops.dashboard.p.toFinish'), t('ops.dashboard.p.kg'), t('ops.dashboard.p.open')]}>
+            <Table primary={[0, 1, 2, 3, 9]} head={[t('ops.dashboard.p.who'), t('ops.dashboard.p.assigned'), t('ops.dashboard.p.done'), t('ops.dashboard.p.notDone'), t('ops.dashboard.p.postponed'), t('ops.dashboard.p.onDay'), t('ops.dashboard.p.toSchedule'), t('ops.dashboard.p.toFinish'), t('ops.dashboard.p.kg'), t('ops.dashboard.p.open')]}>
               {d.performance.employees.map((e) => (
                 <tr key={e.userId}>
                   <Td>
@@ -230,10 +230,10 @@ export function OpsReportsPage() {
                 </Select>
               </Field>
               <Field label={t('ops.visits.from')}>
-                <Input type="date" dir="ltr" value={f.from} onChange={(e) => set('from', e.target.value)} />
+                <DateInput value={f.from} onChange={(e) => set('from', e.target.value)} />
               </Field>
               <Field label={t('ops.visits.to')}>
-                <Input type="date" dir="ltr" value={f.to} onChange={(e) => set('to', e.target.value)} />
+                <DateInput value={f.to} onChange={(e) => set('to', e.target.value)} />
               </Field>
               <Field label={t('ops.jobs.region')}>
                 <Select value={f.region} onChange={(e) => set('region', e.target.value)}>
@@ -264,7 +264,7 @@ export function OpsReportsPage() {
             </div>
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
               {current.fields.map((x) => (
-                <label key={x.key} className="flex items-center gap-1 text-sm">
+                <label key={x.key} className={`flex items-center gap-1 text-sm ${TAP_ROW}`}>
                   <input type="checkbox" checked={fields.includes(x.key)} onChange={(e) => setFields(e.target.checked ? [...fields, x.key] : fields.filter((k) => k !== x.key))} />
                   {x.labelAr}
                 </label>
@@ -319,8 +319,8 @@ export function FinanceOperationsPage() {
       <PageHeader title={t('ops.finance.title')} subtitle={t('ops.finance.subtitle')} />
       {!number && (
         <div className="mb-3 flex flex-wrap gap-2">
-          <Input type="date" dir="ltr" className="max-w-44" value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t('ops.visits.from')} />
-          <Input type="date" dir="ltr" className="max-w-44" value={to} onChange={(e) => setTo(e.target.value)} aria-label={t('ops.visits.to')} />
+          <DateInput className="max-w-44" value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t('ops.visits.from')} />
+          <DateInput className="max-w-44" value={to} onChange={(e) => setTo(e.target.value)} aria-label={t('ops.visits.to')} />
         </div>
       )}
       {q.isError ? (

@@ -7,11 +7,12 @@ import { api as apiFetch, get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount, cx } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { PhotoThumbs } from '@/shared/ui/PhotoThumbs';
 import { mapsLink, query, useOpsMeta, type Tone } from './_data';
-import { FilesInput, Row, Stat, type Picked } from './_ui';
+import { FILTER_CARD, FilesInput, Row, Stat, TAP, TAP_BOX, type Picked } from './_ui';
 
 /**
  * «قاعدة بيانات لمخزون الحاويات وأنواعها ومواقعها» [OPS §2.3 ثانياً, §8.4; DECISIONS §28 Q3, Q9]: the registry, a
@@ -99,39 +100,42 @@ export function ContainersPage() {
           ))}
         </div>
       )}
-      <Card>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <Input placeholder={t('ops.containers.number')} value={f.q} onChange={(e) => set('q', e.target.value)} />
-          <Select value={f.typeLabel} onChange={(e) => set('typeLabel', e.target.value)} aria-label={t('ops.containers.type')}>
-            <option value="">{t('ops.containers.allTypes')}</option>
-            {d?.types.map((x) => (
-              <option key={x} value={x}>
-                {x}
-              </option>
-            ))}
-          </Select>
-          <Select value={f.region} onChange={(e) => set('region', e.target.value)} aria-label={t('ops.jobs.region')}>
-            <option value="">{t('ops.jobs.allRegions')}</option>
-            {meta.data?.regions.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </Select>
-          <label className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm">
-            <input type="checkbox" checked={f.returnDue === 'true'} onChange={(e) => set('returnDue', e.target.checked ? 'true' : '')} />
-            {t('ops.containers.onlyReturnDue')}
-          </label>
-          <label className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm">
-            <input type="checkbox" checked={f.inUse === 'true'} onChange={(e) => set('inUse', e.target.checked ? 'true' : '')} />
-            {t('ops.containers.onlyInUse')}
-          </label>
-          {/* OR10 (Q44 (b)): the containers still without a photo. */}
-          <label className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm">
-            <input type="checkbox" checked={f.noPhoto === 'true'} onChange={(e) => set('noPhoto', e.target.checked ? 'true' : '')} />
-            {t('ops.containers.noPhoto')}
-          </label>
-        </div>
+      {/* On a phone the filters fold behind one filter button [DECISIONS §46 M1, M2]; from `md` up the card as it was. */}
+      <Card className={FILTER_CARD}>
+        <FilterBar active={activeFilterCount(f)} onClear={() => setSp(new URLSearchParams(), { replace: true })}>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <Input placeholder={t('ops.containers.number')} value={f.q} onChange={(e) => set('q', e.target.value)} />
+            <Select value={f.typeLabel} onChange={(e) => set('typeLabel', e.target.value)} aria-label={t('ops.containers.type')}>
+              <option value="">{t('ops.containers.allTypes')}</option>
+              {d?.types.map((x) => (
+                <option key={x} value={x}>
+                  {x}
+                </option>
+              ))}
+            </Select>
+            <Select value={f.region} onChange={(e) => set('region', e.target.value)} aria-label={t('ops.jobs.region')}>
+              <option value="">{t('ops.jobs.allRegions')}</option>
+              {meta.data?.regions.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </Select>
+            <label className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm">
+              <input type="checkbox" checked={f.returnDue === 'true'} onChange={(e) => set('returnDue', e.target.checked ? 'true' : '')} />
+              {t('ops.containers.onlyReturnDue')}
+            </label>
+            <label className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm">
+              <input type="checkbox" checked={f.inUse === 'true'} onChange={(e) => set('inUse', e.target.checked ? 'true' : '')} />
+              {t('ops.containers.onlyInUse')}
+            </label>
+            {/* OR10 (Q44 (b)): the containers still without a photo. */}
+            <label className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm">
+              <input type="checkbox" checked={f.noPhoto === 'true'} onChange={(e) => set('noPhoto', e.target.checked ? 'true' : '')} />
+              {t('ops.containers.noPhoto')}
+            </label>
+          </div>
+        </FilterBar>
       </Card>
       <div className="mt-4">
         {q.isError ? (
@@ -145,7 +149,10 @@ export function ContainersPage() {
             {d.items.map((c) => (
               <tr key={c._id}>
                 <Td>
-                  <input type="checkbox" aria-label={c.number} checked={picked.includes(c._id)} onChange={(e) => setPicked(e.target.checked ? [...picked, c._id] : picked.filter((x) => x !== c._id))} />
+                  {/* A 44px label on a phone (DECISIONS §46 M2); from `md` up the box as it was. */}
+                  <label className={TAP_BOX}>
+                    <input type="checkbox" aria-label={c.number} checked={picked.includes(c._id)} onChange={(e) => setPicked(e.target.checked ? [...picked, c._id] : picked.filter((x) => x !== c._id))} />
+                  </label>
                 </Td>
                 <Td>
                   <Link to={`/ops/containers/${c._id}`} className="font-mono text-brand-700 hover:underline" dir="ltr">
@@ -264,14 +271,14 @@ function AddDialog({ types, onClose }: { types: string[]; onClose: () => void })
         </Field>
         <FilesInput files={photos} onChange={setPhotos} label={t('ops.containers.photos')} camera />
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" disabled={m.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -325,14 +332,14 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
           </Alert>
         )}
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" disabled={!b64 || m.isPending} onClick={() => m.mutate(true)}>
             {t('ops.containers.import_.check')}
           </Button>
           <Button disabled={!b64 || m.isPending || !result || result.errors.length > 0 || result.imported > 0} onClick={() => m.mutate(false)}>
             {t('ops.containers.import_.run')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -406,18 +413,18 @@ function ReceiveDialog({ types, onClose }: { types: string[]; onClose: () => voi
           <Textarea rows={2} dir="ltr" value={form.numbers} onChange={(e) => setForm({ ...form, numbers: e.target.value })} />
         </Field>
         <Field label={t('ops.containers.receive_.receivedAt')} required>
-          <Input type="date" dir="ltr" value={form.receivedAt} onChange={(e) => setForm({ ...form, receivedAt: e.target.value })} />
+          <DateInput value={form.receivedAt} onChange={(e) => setForm({ ...form, receivedAt: e.target.value })} />
         </Field>
         <PlaceFields value={place} onChange={setPlace} />
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" disabled={m.isPending || !doc.length || (!form.supplierName && !picked)}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -511,7 +518,7 @@ export function ContainerPage() {
             <Row label={t('ops.containers.holder')}>
               {c.holder ? (
                 c.holder.sourceType && c.holder.sourceId ? (
-                  <Link className="text-brand-700 hover:underline" to={`/ops/requests/${c.holder.sourceType}/${c.holder.sourceId}`}>{`${c.holder.name} — ${c.holder.sourceNumber}`}</Link>
+                  <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/ops/requests/${c.holder.sourceType}/${c.holder.sourceId}`}>{`${c.holder.name} — ${c.holder.sourceNumber}`}</Link>
                 ) : (
                   c.holder.name
                 )
@@ -521,7 +528,7 @@ export function ContainerPage() {
             </Row>
             {c.reservedFor && (
               <Row label={t('ops.containers.reserved')}>
-                <Link className="text-brand-700 hover:underline" to={`/ops/visits/${c.reservedFor.visitId}`}>
+                <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/ops/visits/${c.reservedFor.visitId}`}>
                   {c.reservedFor.sourceNumber}
                 </Link>
               </Row>
@@ -591,14 +598,14 @@ function MoveDialog({ container, kind, onClose }: { container: ContainerFull; ki
           <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" disabled={m.isPending}>
             {t('actions.confirm')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
