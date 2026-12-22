@@ -4,7 +4,20 @@ import { useTranslation } from 'react-i18next';
 import { get, type Paged } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { auditModuleOptions, auditResourceLabel, type LabelMap } from '@/lib/auditLabels';
-import { Badge, Button, Card, Field, PageHeader, Select, Spinner, Table, Td, QueryError } from '@/shared/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Field,
+  PageHeader,
+  QueryError,
+  Select,
+  Spinner,
+  Table,
+  Td,
+  activeFilterCount,
+} from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 
 interface Row {
   _id: string;
@@ -59,7 +72,16 @@ export function AuditPage() {
     <>
       <PageHeader title={t('admin.audit.title')} />
       <Card>
-        <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:max-w-2xl">
+        {/* On a phone the two filters fold behind the filter button [DECISIONS §46 M9]; "all but views" is the default. */}
+        <FilterBar
+          className="mb-3 grid gap-3 sm:grid-cols-2 lg:max-w-2xl"
+          active={activeFilterCount({ modules, action }, { defaults: { action: ALL_BUT_VIEWS } })}
+          onClear={() => {
+            setPage(1);
+            setModules('');
+            setAction(ALL_BUT_VIEWS);
+          }}
+        >
           <Field label={t('admin.audit.module')}>
             <Select value={modules} onChange={filter(setModules)}>
               <option value="">{t('admin.audit.allModules')}</option>
@@ -81,7 +103,7 @@ export function AuditPage() {
               ))}
             </Select>
           </Field>
-        </div>
+        </FilterBar>
         {q.isError ? (
           <QueryError error={q.error} onRetry={() => q.refetch()} />
         ) : q.isLoading ? (

@@ -14,6 +14,7 @@ import { RequestReportDialog } from '../reports/RequestReportDialog';
 import { useTeam } from '../tasks/_data';
 import { useGovMeta } from '../governance/_data';
 import { GovTeamMembers } from '../governance/TeamBoard';
+import { TAP } from '../_phone';
 
 /**
  * "فريقي" [HR §6.2, EP §16]: my direct reports and, for a department manager, the whole department —
@@ -54,7 +55,7 @@ function MyTeam() {
         title={t('team.title')}
         subtitle={q.data?.scope === 'department' ? t('team.hintDepartment') : t('team.hint')}
         actions={
-          <Link to="/tasks/board" className="text-sm text-brand-700 hover:underline">
+          <Link to="/tasks/board" className={`text-sm text-brand-700 hover:underline ${TAP}`}>
             {t('tasks.board')}
           </Link>
         }
@@ -80,6 +81,7 @@ function MyTeam() {
               t('team.secondment'),
               '',
             ]}
+            primary={[0, 1, 2, 3, 4]}
           >
             {q.data.items.map((r) => (
               <tr key={r._id}>

@@ -4,7 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { legalRequestInputSchema } from '@eayni/shared';
 import { get, post } from '@/lib/api';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
+import { FILTER_CARD, TAP } from '../_phone';
 import { useToast } from '@/shared/ui/Toast';
 import { FilesInput, Row, type Picked } from '../procurement/_ui';
 import { query, useLegalMeta, type LegalFull, type LegalList } from './_data';
@@ -63,51 +65,61 @@ export function LegalRequestsPage() {
           ))}
         </div>
       )}
-      <Card>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <Input placeholder={t('legal.requests.search')} value={filters.q} onChange={(e) => set('q', e.target.value)} />
-          <Input placeholder={t('legal.fields.number')} value={filters.number} onChange={(e) => set('number', e.target.value)} dir="ltr" />
-          {m.officer && (
-            <Select value={filters.departmentId} onChange={(e) => set('departmentId', e.target.value)} aria-label={t('legal.fields.department')}>
-              <option value="">{t('legal.requests.allDepartments')}</option>
-              {m.departments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.nameAr}
+      {/* On a phone the filters fold behind the filter button [DECISIONS §46 M1, M9]; a state picked from the tiles above counts and
+          the sheet's "clear" clears it, as M2's rule says. From `md` up the card as it was. */}
+      <Card className={FILTER_CARD}>
+        <FilterBar
+          active={activeFilterCount(filters)}
+          onClear={() => {
+            setParams(new URLSearchParams(), { replace: true });
+            setPage(1);
+          }}
+        >
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <Input placeholder={t('legal.requests.search')} value={filters.q} onChange={(e) => set('q', e.target.value)} />
+            <Input placeholder={t('legal.fields.number')} value={filters.number} onChange={(e) => set('number', e.target.value)} dir="ltr" />
+            {m.officer && (
+              <Select value={filters.departmentId} onChange={(e) => set('departmentId', e.target.value)} aria-label={t('legal.fields.department')}>
+                <option value="">{t('legal.requests.allDepartments')}</option>
+                {m.departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.nameAr}
+                  </option>
+                ))}
+              </Select>
+            )}
+            <Select value={filters.type} onChange={(e) => set('type', e.target.value)} aria-label={t('legal.fields.type')}>
+              <option value="">{t('legal.requests.allTypes')}</option>
+              {m.types.map((x) => (
+                <option key={x.code} value={x.code}>
+                  {x.labelAr}
                 </option>
               ))}
             </Select>
-          )}
-          <Select value={filters.type} onChange={(e) => set('type', e.target.value)} aria-label={t('legal.fields.type')}>
-            <option value="">{t('legal.requests.allTypes')}</option>
-            {m.types.map((x) => (
-              <option key={x.code} value={x.code}>
-                {x.labelAr}
-              </option>
+            <Select value={filters.priority} onChange={(e) => set('priority', e.target.value)} aria-label={t('legal.fields.priority')}>
+              <option value="">{t('legal.requests.allPriorities')}</option>
+              {m.priorities.map((x) => (
+                <option key={x.code} value={x.code}>
+                  {x.labelAr}
+                </option>
+              ))}
+            </Select>
+            <Field label={t('legal.requests.from')}>
+              <Input type="date" value={filters.from} onChange={(e) => set('from', e.target.value)} />
+            </Field>
+            <Field label={t('legal.requests.to')}>
+              <Input type="date" value={filters.to} onChange={(e) => set('to', e.target.value)} />
+            </Field>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2 text-sm">
+            {(['open', 'mine'] as const).map((k) => (
+              <label key={k} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3">
+                <input type="checkbox" checked={filters[k] === 'true'} onChange={(e) => set(k, e.target.checked ? 'true' : '')} />
+                {t(`legal.requests.only.${k}`)}
+              </label>
             ))}
-          </Select>
-          <Select value={filters.priority} onChange={(e) => set('priority', e.target.value)} aria-label={t('legal.fields.priority')}>
-            <option value="">{t('legal.requests.allPriorities')}</option>
-            {m.priorities.map((x) => (
-              <option key={x.code} value={x.code}>
-                {x.labelAr}
-              </option>
-            ))}
-          </Select>
-          <Field label={t('legal.requests.from')}>
-            <Input type="date" value={filters.from} onChange={(e) => set('from', e.target.value)} />
-          </Field>
-          <Field label={t('legal.requests.to')}>
-            <Input type="date" value={filters.to} onChange={(e) => set('to', e.target.value)} />
-          </Field>
-        </div>
-        <div className="mt-2 flex flex-wrap gap-2 text-sm">
-          {(['open', 'mine'] as const).map((k) => (
-            <label key={k} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3">
-              <input type="checkbox" checked={filters[k] === 'true'} onChange={(e) => set(k, e.target.checked ? 'true' : '')} />
-              {t(`legal.requests.only.${k}`)}
-            </label>
-          ))}
-        </div>
+          </div>
+        </FilterBar>
       </Card>
       <div className="mt-4">
         {q.isError ? (
@@ -257,9 +269,11 @@ export function LegalNewRequestPage() {
             </Select>
           </Field>
           <p className="text-sm text-slate-600">{t('legal.new.sendHint')}</p>
-          <Button type="submit" loading={send.isPending}>
-            {t('legal.new.send')}
-          </Button>
+          <FormActions className="md:justify-start">
+            <Button type="submit" loading={send.isPending}>
+              {t('legal.new.send')}
+            </Button>
+          </FormActions>
         </form>
       </Card>
     </>
@@ -375,7 +389,7 @@ export function LegalRequestPage() {
                     </p>
                   )}
                   <details className="mt-2 text-sm">
-                    <summary className="cursor-pointer text-brand-700">{t('legal.request.versionContent')}</summary>
+                    <summary className={`cursor-pointer text-brand-700 ${TAP}`}>{t('legal.request.versionContent')}</summary>
                     <div className="mt-2 space-y-1">
                       <Row label={t('legal.fields.type')}>{v.type === 'other' && v.typeOther ? `${v.typeAr} — ${v.typeOther}` : v.typeAr}</Row>
                       <Row label={t('legal.fields.title')}>{v.title}</Row>

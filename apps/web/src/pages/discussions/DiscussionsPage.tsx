@@ -19,6 +19,7 @@ import {
   Dialog,
   EmptyState,
   Field,
+  FormActions,
   Input,
   PageHeader,
   QueryError,
@@ -29,6 +30,7 @@ import {
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { discussionTone, useDiscussion, useDiscussions, type DiscussionRow } from './_data';
+import { TAP, TAP_BUTTON } from '../_phone';
 
 /**
  * «مساحة التعاون» [SAL §10.3; DECISIONS §35 BD-r (c) — formerly «النقاشات (مساحة التعاون)»]: my threads and my
@@ -80,7 +82,7 @@ export function DiscussionsPage() {
               aria-selected={view === v}
               onClick={() => set('view', v === 'mine' ? '' : v)}
               className={cx(
-                'min-h-9 rounded-md px-3 text-sm',
+                'min-h-9 rounded-md px-3 text-sm max-md:min-h-11',
                 view === v ? 'bg-brand-700 text-white' : 'text-slate-700 hover:bg-slate-50',
               )}
             >
@@ -334,7 +336,7 @@ export function DiscussionPage() {
                     <Button
                       key={s}
                       variant={s === 'closed' ? 'secondary' : 'secondary'}
-                      className="min-h-9 px-3 py-1"
+                      className={`min-h-9 px-3 py-1 ${TAP_BUTTON}`}
                       onClick={() => setStateTo(s)}
                     >
                       {t(`discussions.actions.${s}`)}
@@ -354,7 +356,7 @@ export function DiscussionPage() {
                         <p className="mt-1 text-xs text-slate-500">{t('discussions.generalCircle')}</p>
                       </>
                     ) : href ? (
-                      <Link to={href} className="text-brand-700 hover:underline">
+                      <Link to={href} className={`text-brand-700 hover:underline ${TAP}`}>
                         {d.recordLabel ?? d.recordId}
                       </Link>
                     ) : (
@@ -380,7 +382,7 @@ export function DiscussionPage() {
                 </div>
               </dl>
               {d.canAddParticipants && (
-                <Button variant="ghost" className="mt-2 min-h-9 px-2 py-1" onClick={() => setAddOpen(true)}>
+                <Button variant="ghost" className={`mt-2 min-h-9 px-2 py-1 ${TAP_BUTTON}`} onClick={() => setAddOpen(true)}>
                   {t('discussions.addParticipants')}
                 </Button>
               )}
@@ -434,14 +436,14 @@ function StateDialog({
         >
           <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button disabled={needsNote && !note.trim()} loading={go.isPending} onClick={() => go.mutate()}>
             {t('actions.confirm')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -519,14 +521,14 @@ function AddParticipantsDialog({
       <div className="space-y-3">
         {error && <Alert kind="error">{error}</Alert>}
         <PeoplePicker value={people} onChange={setPeople} />
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button disabled={!people.length} loading={go.isPending} onClick={() => go.mutate()}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -558,7 +560,7 @@ export function DiscussionPanel({
         </span>
       }
       actions={
-        <Button variant="secondary" className="min-h-9 px-3 py-1" onClick={() => setOpen(true)}>
+        <Button variant="secondary" className={`min-h-9 px-3 py-1 ${TAP_BUTTON}`} onClick={() => setOpen(true)}>
           {t('discussions.open')}
         </Button>
       }
@@ -661,7 +663,7 @@ function OpenDiscussionDialog({
             </p>
           )}
         </div>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
@@ -672,7 +674,7 @@ function OpenDiscussionDialog({
           >
             {t('discussions.send')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );

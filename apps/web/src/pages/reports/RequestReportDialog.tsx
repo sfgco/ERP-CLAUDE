@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import { Button, Dialog, Field, Input, QueryError, Select, Textarea } from '@/shared/ui';
+import { Button, DateInput, Dialog, Field, FormActions, QueryError, Select, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useReportTypes } from './_data';
 
@@ -51,19 +51,19 @@ export function RequestReportDialog({
           </Select>
         </Field>
         <Field label={t('reports.due')}>
-          <Input type="date" dir="ltr" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          <DateInput value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
         </Field>
         <Field label={t('hr.notes')}>
           <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button loading={send.isPending} onClick={() => send.mutate()}>
             {t('actions.send')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );

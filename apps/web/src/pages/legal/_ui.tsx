@@ -7,6 +7,7 @@ import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { Badge, Button, Table } from '@/shared/ui';
 import { downloadAttachment } from '@/shared/files/FileUploader';
+import { TAP, TAP_BUTTON } from '../_phone';
 import { DELIVERY_TONE, STATE_TONE, type LegalFile, type LegalRow } from './_data';
 import { keepUnfixed, snapshotOf, splitNumbers } from './_form';
 
@@ -20,7 +21,7 @@ export function reason(e: unknown): string {
 export function LegalNumber({ value, to, className = '' }: { value: string; to?: string; className?: string }) {
   const cls = `whitespace-nowrap font-mono ${className}`;
   return to ? (
-    <Link to={to} className={`${cls} text-brand-700 hover:underline`}>
+    <Link to={to} className={`${cls} text-brand-700 hover:underline ${TAP}`}>
       <bdi dir="ltr">{value}</bdi>
     </Link>
   ) : (
@@ -131,7 +132,7 @@ export function FileList({ files }: { files: LegalFile[] }) {
       {files.map((f, i) => (
         <li key={f.attachmentId} className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <span className="min-w-0 break-words text-slate-800">{f.fileName || t('legal.common.file', { n: i + 1 })}</span>
-          <Button variant="secondary" className="min-h-9 px-3 py-1" onClick={() => downloadAttachment(f.attachmentId)}>
+          <Button variant="secondary" className={`min-h-9 px-3 py-1 ${TAP_BUTTON}`} onClick={() => downloadAttachment(f.attachmentId)}>
             {t('legal.common.download')}
           </Button>
         </li>

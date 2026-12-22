@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { get } from '@/lib/api';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, PageHeader, QueryError, Spinner, Td } from '@/shared/ui';
+import { TAP_BUTTON } from '../_phone';
 import { Row } from '../procurement/_ui';
 import { useLegalMeta, type LegalFile } from './_data';
 import { DeliveryBadge, FileList, LegalNumber, LegalTable, Ltr, VersionTag, When, WithNumbers } from './_ui';
@@ -65,7 +66,7 @@ export function LegalOutboxPage() {
         ) : !q.data.items.length ? (
           <EmptyState title={t('legal.outbox.empty')} />
         ) : (
-          <LegalTable head={[t('legal.fields.number'), t('legal.outbox.kind'), t('legal.outbox.to'), t('legal.outbox.delivery'), t('legal.outbox.at'), '']}>
+          <LegalTable head={[t('legal.fields.number'), t('legal.outbox.kind'), t('legal.outbox.to'), t('legal.outbox.delivery'), t('legal.outbox.at'), '']} primary={[0, 1, 3]}>
             {q.data.items.map((m) => (
               <tr key={m._id} className="hover:bg-slate-50">
                 <Td>
@@ -88,7 +89,7 @@ export function LegalOutboxPage() {
                   <When at={m.at} />
                 </Td>
                 <Td>
-                  <Button variant="ghost" className="min-h-9 px-3 py-1" onClick={() => setOpen(m._id)}>
+                  <Button variant="ghost" className={`min-h-9 px-3 py-1 ${TAP_BUTTON}`} onClick={() => setOpen(m._id)}>
                     {t('legal.outbox.view')}
                   </Button>
                 </Td>

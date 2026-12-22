@@ -5,11 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { FIN_ATTACHMENT_KINDS, FIN_PRIORITIES, FIN_PROJECT_REF_TYPES, vatOf, type FinAttachmentKind, type FinPriority } from '@eayni/shared';
 import { get, patch, post } from '@/lib/api';
 import { fieldErrorsFrom } from '@/lib/errors';
-import { Alert, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
+import { Alert, Button, Card, DateInput, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { finError, qs, sar, useFinMeta, type FinCustodyCard, type FinRequestFull } from './_data';
 import { MoneyInput } from './_ui';
+import { TAP } from '../_phone';
 
 interface SupplierHit {
   _id: string;
@@ -237,10 +238,10 @@ export function FinRequestFormPage() {
         ) : (
           <Card title={t('fin.form.sectionSupplier')}>
             <div className="mb-3 flex flex-wrap gap-4 text-sm">
-              <label className="flex items-center gap-2">
+              <label className="flex items-center gap-2 max-md:min-h-11">
                 <input type="radio" checked={f.supplierMode === 'registered'} onChange={() => up({ supplierMode: 'registered' })} /> {t('fin.form.supplierRegistered')}
               </label>
-              <label className="flex items-center gap-2">
+              <label className="flex items-center gap-2 max-md:min-h-11">
                 <input type="radio" checked={f.supplierMode === 'proposed'} onChange={() => up({ supplierMode: 'proposed' })} /> {t('fin.form.supplierProposed')}
               </label>
             </div>
@@ -292,12 +293,12 @@ export function FinRequestFormPage() {
                   <Input dir="ltr" value={f.supplierInvoiceNumber} onChange={(e) => up({ supplierInvoiceNumber: e.target.value })} />
                 </Field>
                 <Field label={t('fin.fields.invoiceDate')} required={type?.invoiceRequired} error={errors.invoiceDate}>
-                  <Input dir="ltr" type="date" value={f.invoiceDate} onChange={(e) => up({ invoiceDate: e.target.value })} />
+                  <DateInput value={f.invoiceDate} onChange={(e) => up({ invoiceDate: e.target.value })} />
                 </Field>
               </>
             )}
             <Field label={t('fin.fields.dueDate')} required error={errors.dueDate}>
-              <Input dir="ltr" type="date" value={f.dueDate} onChange={(e) => up({ dueDate: e.target.value })} />
+              <DateInput value={f.dueDate} onChange={(e) => up({ dueDate: e.target.value })} />
             </Field>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -389,7 +390,7 @@ export function FinRequestFormPage() {
                   <span className="me-2 text-xs text-slate-500">{t(`fin.attachmentKinds.${a.kind}`)}</span>
                   {a.fileName}
                 </span>
-                <button type="button" className="shrink-0 text-xs text-red-700 hover:underline" onClick={() => setF((s) => ({ ...s, attachments: s.attachments.filter((x) => x.attachmentId !== a.attachmentId) }))}>
+                <button type="button" className={`shrink-0 text-xs text-red-700 hover:underline ${TAP} max-md:justify-center`} onClick={() => setF((s) => ({ ...s, attachments: s.attachments.filter((x) => x.attachmentId !== a.attachmentId) }))}>
                   {t('actions.remove')}
                 </button>
               </li>
@@ -403,16 +404,16 @@ export function FinRequestFormPage() {
           </Field>
         </Card>
 
-        <div className="flex flex-wrap justify-end gap-2">
+        <FormActions className="flex-wrap">
           <Link to={id ? `/financial-requests/${id}` : '/financial-requests'}>
-            <Button type="button" variant="secondary">
+            <Button type="button" variant="secondary" className="max-md:w-full">
               {t('actions.cancel')}
             </Button>
           </Link>
           <Button type="submit" loading={save.isPending}>
             {current.data?.state === 'needs_completion' ? t('actions.save') : t('fin.form.saveDraft')}
           </Button>
-        </div>
+        </FormActions>
         <p className="text-end text-xs text-slate-500">{current.data?.state === 'needs_completion' ? t('fin.form.completionHint') : m.canSend ? t('fin.form.sendHintManager') : t('fin.form.sendHintDelegate')}</p>
       </form>
     </>

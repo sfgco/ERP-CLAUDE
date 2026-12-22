@@ -14,17 +14,19 @@ import {
   Dialog,
   EmptyState,
   Field,
+  FormActions,
   Input,
   PageHeader,
+  QueryError,
   Spinner,
   cx,
-  QueryError,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { type EmployeeFull } from '../hr/_data';
 import { needsSecondmentReport } from '@/lib/secondment';
 import { statusTone } from '../hr/EmployeesPage';
+import { TAP } from '../_phone';
 
 export interface MyProfile extends EmployeeFull {
   photoAttachmentId?: string;
@@ -190,7 +192,7 @@ export function ProfilePage() {
           actions={
             // The upload moved to «مهامي» › «تقارير الانتداب» (EP5; DECISIONS §40 Q19 (a)).
             needsSecondmentReport(e) && (
-              <Link to="/tasks/secondments" className="text-sm text-brand-700 hover:underline">
+              <Link to="/tasks/secondments" className={`text-sm text-brand-700 hover:underline ${TAP}`}>
                 {t('profile.uploadSecondmentReport')}
               </Link>
             )
@@ -336,7 +338,7 @@ export function ProfilePage() {
                     <span key={i} className="me-2">
                       {a.attachmentId ? (
                         <button
-                          className="text-brand-700 hover:underline"
+                          className={`text-brand-700 hover:underline ${TAP}`}
                           onClick={() => downloadAttachment(a.attachmentId!)}
                         >
                           {a.titleAr}
@@ -401,14 +403,14 @@ export function ProfilePage() {
               <Input dir="ltr" {...contact.register('postalCode')} />
             </Field>
           </div>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setEditContact(false)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={contact.formState.isSubmitting}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>

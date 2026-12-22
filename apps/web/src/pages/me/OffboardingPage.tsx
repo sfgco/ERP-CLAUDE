@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, DateInput, Dialog, Field, FormActions, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { offboardingTone, riyals, settlementTone, type OffboardingRow } from '../hr/_h3b';
@@ -82,11 +82,11 @@ export function MyOffboardingPage() {
             <Textarea rows={3} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} required />
           </Field>
           <Field label={t('offboarding.me.requestedLastWorkingDay')}>
-            <Input dir="ltr" type="date" value={f.requestedLastWorkingDay} onChange={(e) => setF({ ...f, requestedLastWorkingDay: e.target.value })} />
+            <DateInput value={f.requestedLastWorkingDay} onChange={(e) => setF({ ...f, requestedLastWorkingDay: e.target.value })} />
           </Field>
           {d.gender === 'female' && (
             <>
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex items-center gap-2 text-sm max-md:min-h-11">
                 <input type="checkbox" checked={f.art87} onChange={(e) => setF({ ...f, art87: e.target.checked })} /> {t('offboarding.me.art87')}
               </label>
               {f.art87 && (
@@ -98,7 +98,7 @@ export function MyOffboardingPage() {
                     </Select>
                   </Field>
                   <Field label={t('offboarding.me.art87Date')}>
-                    <Input dir="ltr" type="date" value={f.art87EventDate} onChange={(e) => setF({ ...f, art87EventDate: e.target.value })} />
+                    <DateInput value={f.art87EventDate} onChange={(e) => setF({ ...f, art87EventDate: e.target.value })} />
                   </Field>
                   <Field label={t('offboarding.eventFile')}>
                     <FileUploader onUploaded={(a) => setF({ ...f, art87AttachmentId: a.attachmentId })} />
@@ -110,11 +110,11 @@ export function MyOffboardingPage() {
           <Field label={t('offboarding.attachments')}>
             <FileUploader onUploaded={(a) => setF({ ...f, attachmentIds: [...f.attachmentIds, a.attachmentId] })} />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={resign.isPending}>
               {t('offboarding.me.submit')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>

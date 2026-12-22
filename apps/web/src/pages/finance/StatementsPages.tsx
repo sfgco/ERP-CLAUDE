@@ -6,7 +6,9 @@ import { FIN_STATEMENT_PERIODS, FIN_STATEMENT_STATES, type FinStatementPeriod } 
 import { ApiError, del, get, patch, post } from '@/lib/api';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, DateInput, Dialog, EmptyState, Field, FormActions, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
+import { TAP } from '../_phone';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { STATEMENT_TONE, STATE_TONE, conflictOf, finError, qs, useFinMeta, type DelegateRow, type DuplicateMatch, type StatementOverview, type StatementRow } from './_data';
@@ -72,7 +74,8 @@ export function FinStatementsPage() {
       />
       {m.reader && <StatementOverviewCard />}
       <Card>
-        <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {/* On a phone the filters fold behind the filter button [DECISIONS §46 M9]. */}
+        <FilterBar className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4" active={activeFilterCount(sp)} onClear={() => setSp(new URLSearchParams(), { replace: true })}>
           {m.reader && (
             <Select value={sp.get('departmentId') ?? ''} onChange={(e) => set('departmentId', e.target.value)} aria-label={t('fin.fields.department')}>
               <option value="">{t('fin.requests.allDepartments')}</option>
@@ -99,7 +102,7 @@ export function FinStatementsPage() {
               </option>
             ))}
           </Select>
-        </div>
+        </FilterBar>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />
         ) : list.isLoading ? (
@@ -107,7 +110,10 @@ export function FinStatementsPage() {
         ) : !list.data?.items.length ? (
           <EmptyState title={t('fin.statements.empty')} />
         ) : (
-          <Table head={[t('fin.statements.number'), t('fin.fields.department'), t('fin.statements.period'), t('fin.statements.from'), t('fin.statements.to'), t('fin.statements.count'), t('fin.statements.total'), t('fin.statements.uploader'), t('common.status')]}>
+          <Table
+            head={[t('fin.statements.number'), t('fin.fields.department'), t('fin.statements.period'), t('fin.statements.from'), t('fin.statements.to'), t('fin.statements.count'), t('fin.statements.total'), t('fin.statements.uploader'), t('common.status')]}
+            primary={[0, 1, 2, 6, 8]}
+          >
             {list.data.items.map((s) => (
               <tr key={s._id}>
                 <Td className="font-mono text-xs">
@@ -163,7 +169,7 @@ export function FinStatementsPage() {
             </Select>
           </Field>
           <Field label={t('fin.statements.date')} hint={t('fin.statements.dateHint')} required>
-            <Input dir="ltr" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            <DateInput value={date} onChange={(e) => setDate(e.target.value)} required />
           </Field>
           <Field label={t('fin.statements.file')} hint={t('fin.statements.fileHint')}>
             <FileUploader onUploaded={(a) => setFile(a.attachmentId)} />
@@ -171,14 +177,14 @@ export function FinStatementsPage() {
           <Field label={t('fin.fields.notes')}>
             <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={create.isPending}>
               {t('actions.create')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>
@@ -315,7 +321,7 @@ export function FinStatementPage() {
           {s.declaredEmpty && <Row label={t('fin.statements.declaredEmpty')}>{t('common.yes')}</Row>}
           <Row label={t('fin.statements.file')}>
             {s.file ? (
-              <button type="button" className="text-brand-700 hover:underline" onClick={() => downloadAttachment(s.file!.attachmentId)}>
+              <button type="button" className={`text-brand-700 hover:underline ${TAP}`} onClick={() => downloadAttachment(s.file!.attachmentId)}>
                 {s.file.fileName || t('fin.request.open')}
               </button>
             ) : (
@@ -492,7 +498,7 @@ export function FinDelegatesPage() {
                 </Select>
               </Field>
               <Field label={t('fin.delegates.until')} hint={t('fin.delegates.untilHint')}>
-                <Input dir="ltr" type="date" value={until} min={riyadhToday()} onChange={(e) => setUntil(e.target.value)} />
+                <DateInput value={until} min={riyadhToday()} onChange={(e) => setUntil(e.target.value)} />
               </Field>
               <Button type="submit" loading={name.isPending} disabled={!userId}>
                 {t('fin.delegates.name')}
@@ -545,7 +551,7 @@ function StatementOverviewCard() {
     <div className="mb-4">
       <Card
         title={t('fin.statements.overviewTitle')}
-        actions={<Input type="month" dir="ltr" className="w-40" value={month} onChange={(e) => setMonth(e.target.value)} aria-label={t('fin.statements.month')} />}
+        actions={<DateInput type="month" className="w-40" value={month} onChange={(e) => setMonth(e.target.value)} aria-label={t('fin.statements.month')} />}
       >
         {q.isError ? (
           <QueryError error={q.error} onRetry={() => q.refetch()} />
