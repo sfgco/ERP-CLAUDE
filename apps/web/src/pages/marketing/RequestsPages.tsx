@@ -789,7 +789,7 @@ export function ProcurementPage({ incoming = false }: { incoming?: boolean }) {
       ) : !list.data.items.length ? (
         <EmptyState title={t('mkt.procurement.empty')} />
       ) : (
-        <Table head={[t('mkt.procurement.number'), t('mkt.procurement.subject'), t('mkt.requests.type'), t('mkt.procurement.quantity'), t('mkt.procurement.neededBy'), t('mkt.requests.requester'), t('mkt.common.status'), t('mkt.requests.holder')]}>
+        <Table primary={[0, 1, 4, 6]} head={[t('mkt.procurement.number'), t('mkt.procurement.subject'), t('mkt.requests.type'), t('mkt.procurement.quantity'), t('mkt.procurement.neededBy'), t('mkt.requests.requester'), t('mkt.common.status'), t('mkt.requests.holder')]}>
           {list.data.items.map((x) => (
             <tr key={x._id} className="border-t border-slate-100">
               <Td>

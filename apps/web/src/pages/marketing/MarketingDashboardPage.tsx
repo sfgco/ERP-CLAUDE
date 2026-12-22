@@ -79,7 +79,7 @@ export function MarketingDashboardPage() {
             {!q.data.projects.length ? (
               <EmptyState title={t('mkt.projects.empty')} />
             ) : (
-              <Table primary={[0, 1, 2, 4]} head={[t('mkt.common.project'), t('mkt.common.status'), t('mkt.dashboard.published'), t('mkt.kpi.target'), t('mkt.kpi.achievement'), t('mkt.dashboard.indicator')]}>
+              <Table primary={[0, 1, 2, 4, 5]} head={[t('mkt.common.project'), t('mkt.common.status'), t('mkt.dashboard.published'), t('mkt.kpi.target'), t('mkt.kpi.achievement'), t('mkt.dashboard.indicator')]}>
                 {q.data.projects.map((p) => (
                   <tr key={p._id} className="border-t border-slate-100">
                     <Td>

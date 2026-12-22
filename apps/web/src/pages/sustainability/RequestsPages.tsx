@@ -52,8 +52,9 @@ function RequestsList({ kind, incoming }: { kind: RequestKind; incoming: boolean
   const search = useRef<HTMLInputElement>(null);
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-end gap-2">
-        {/* On a phone the filters fold behind the filter button [DECISIONS §46 M1, M6]; from `md` up the row as it was. */}
+      <div className="mb-3 flex flex-wrap items-end gap-2 max-md:items-start">
+        {/* On a phone the filters fold behind the filter button [DECISIONS §46 M1, M6]; from `md` up the row as it was. The
+            row's tops line up on a phone, where the filter button's own row carries a bottom margin. */}
         <FilterBar
           className="grid flex-1 grid-cols-2 gap-2 sm:grid-cols-4"
           active={activeFilterCount(f, { defaults: { open: incoming ? 'true' : '' } })}

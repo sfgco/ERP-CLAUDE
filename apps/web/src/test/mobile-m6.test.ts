@@ -100,7 +100,10 @@ describe('M6 — the list pages fold their filters behind «تصفية»', () =>
       'pages/sustainability/ImpactPages.tsx',
       "activeFilterCount(f, { defaults: { from: yearStart(), to: riyadhToday(), groupBy: 'month' } })",
     ],
-    ['pages/sustainability/PartnershipsPages.tsx', 'activeFilterCount({ q: f.q, reviewDue: f.reviewDue })'],
+    [
+      'pages/sustainability/PartnershipsPages.tsx',
+      'activeFilterCount({ state: f.state, q: f.q, reviewDue: f.reviewDue })',
+    ],
     [
       'pages/sustainability/RequestsPages.tsx',
       "activeFilterCount(f, { defaults: { open: incoming ? 'true' : '' } })",
@@ -130,6 +133,14 @@ describe('M6 — the list pages fold their filters behind «تصفية»', () =>
     has(sus('RequestsPages.tsx'), "if (incoming) next.set('open', 'true');");
     // The search box is uncontrolled: clearing empties it too.
     has(sus('RequestsPages.tsx'), "if (search.current) search.current.value = '';");
+  });
+
+  it("a filter set from outside the sheet is counted and cleared (§46 M2): the partnerships' state tiles", () => {
+    has(sus('PartnershipsPages.tsx'), "next.delete('state'); next.delete('q'); next.delete('reviewDue');");
+  });
+
+  it('the requests list lines up «تصفية» and «تسجيل …» on a phone, the desktop row unchanged', () => {
+    has(sus('RequestsPages.tsx'), '<div className="mb-3 flex flex-wrap items-end gap-2 max-md:items-start">');
   });
 });
 
@@ -185,9 +196,12 @@ describe('M6 — phone cards show what matters first', () => {
 
   it('Marketing names its card columns: campaigns, expenses, KPIs, the dashboard and the analysis', () => {
     has(mkt('CampaignsPage.tsx'), '<Table primary={[0, 1, 3, 5, 6]}');
-    has(mkt('MarketingDashboardPage.tsx'), '<Table primary={[0, 1, 2, 4]}');
+    // The dashboard's projects keep «حالة المؤشر» (achieved / below / exceeded, MKT §13) on the card.
+    has(mkt('MarketingDashboardPage.tsx'), '<Table primary={[0, 1, 2, 4, 5]}');
     has(mkt('MarketingKpiPage.tsx'), '<Table primary={[0, 1, 2, 3, 4]}');
     has(mkt('RequestsPages.tsx'), '<Table primary={[0, 1, 3, 6]}');
+    // The procurement tickets: number, subject, «الحاجة بتاريخ» and the state.
+    has(mkt('RequestsPages.tsx'), '<Table primary={[0, 1, 4, 6]}');
     has(mkt('ProjectAnalysisTab.tsx'), '<Table primary={[0, 1, 2, 3, 5]}');
     has(mkt('GrowthPages.tsx'), '<Table primary={[0, ...MKT_TRACKING_METRICS.map((_, n) => n + 1)]}');
   });
