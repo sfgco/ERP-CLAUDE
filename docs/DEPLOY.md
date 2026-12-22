@@ -11,7 +11,8 @@ from a workflow or a laptop. Hosting choices and the open items are in **DECISIO
 |---|---|---|
 | `static` | every push to `main` and the department/`infra-*` branches, every PR | `pnpm install --frozen-lockfile`, lint, typecheck, the web and shared tests, web build (~2 min) |
 | `api-tests (1/4)` … `(4/4)` | same, in parallel with `static` | the API suite split by file with `vitest run --shard=<n>/4`, each shard with its own in-memory replica set (~5–9 min each) |
-| `check` | after `static` and the four shards, also when one failed | green only when all of them are green — **the one required status**; branch protection and `deploy-staging` wait for it |
+| `security` | same, in parallel with `static` | the secret scan of the **whole git history** of every branch with the pinned `gitleaks` release (checksum checked; `--redact`, so the log never shows a secret; allowances in `.gitleaks.toml` / `.gitleaksignore`), then `pnpm audit --prod --audit-level high` — fails on any leak and on any high or critical advisory except those listed with their reason in `pnpm-workspace.yaml` `auditConfig.ignoreGhsas` (DECISIONS §48) (~1 min) |
+| `check` | after `static`, the four shards and `security`, also when one failed | green only when all of them are green — **the one required status**; branch protection and `deploy-staging` wait for it |
 | `deploy-staging` | after `check`, on a **push** to `main` or `infra-deploy`, only when the variable `STAGING_DEPLOY` is `on` | signs in to AWS with GitHub's OIDC token → copies `STAGING_MONGODB_URI` to SSM when set → `scripts/first-deploy.sh staging` (generates missing secrets, `serverless deploy`, invokes the `baseline` function, web upload, smoke checks (a)–(c) and (e)) → the smoke lines and the cold-start report ("Cold starts" below) as notice annotations on the run page |
 
 Until 2026-12-09 `check` was one job of ~30 minutes (the tests alone 28:29 on 8ea2e98); split as above it takes ~10.
@@ -23,6 +24,12 @@ its per-file durations as a notice; when the shards drift apart, refresh the fil
 `node scripts/test-durations.mjs --from-run <run id>` and commit it. When a shard nears its 25-minute timeout, add a
 shard: the matrix list, the job name and the `--shard` total in `ci.yml` change together. The job log needs admin
 rights to read; the annotations do not.
+
+A newly published advisory turns `security` red on every branch, also one that changed nothing: fix it by updating the
+package (an `overrides` entry in `pnpm-workspace.yaml` for a transitive one), or, when only a breaking major update
+fixes it, record it in DECISIONS §48 and add its GHSA id to `auditConfig.ignoreGhsas`. Dependabot
+(`.github/dependabot.yml`) opens weekly pull requests for the npm packages and the GitHub Actions; CI's `pull_request`
+trigger checks them, and they reach `main` like any other change (DECISIONS §48).
 
 Until `STAGING_DEPLOY` is `on` the deploy job is **skipped**, so CI stays green while the AWS side is being prepared.
 Deploys never run in parallel (`concurrency: deploy-staging`). **No AWS access keys are stored in GitHub.**

@@ -1,0 +1,9 @@
+# gitleaks configuration for the CI job `security` (.github/workflows/ci.yml, DECISIONS §48 «gitleaks»).
+# The scan covers the whole history of every branch with gitleaks' default rules. An allowlist entry is added here
+# only for a test fixture or a documented sample, as narrow as possible (path + rule, or the finding's fingerprint in
+# .gitleaksignore), each with the reason. A real secret is never allowed here: it is rotated (DECISIONS §48).
+
+title = "eayni-erp"
+
+[extend]
+useDefault = true
