@@ -463,6 +463,15 @@ export const SETTING_DEFINITIONS = {
     schema: z.number().int().positive().nullable(),
     default: null, // DECISIONS §5: not decided
   }),
+  // «دعوة الموظفين لتفعيل حساباتهم» [EP §3; DECISIONS §49]: the owner's value (2026-12-23).
+  'hr.invites.expiryDays': def({
+    key: 'hr.invites.expiryDays',
+    labelAr: 'مدة صلاحية رابط دعوة تفعيل الحساب (أيام)',
+    descriptionAr: 'ينتهي رابط الدعوة بعد هذه المدة من إرساله؛ إعادة الإرسال تصدر رابطًا جديدًا بمدة جديدة',
+    group: 'hr',
+    schema: z.number().int().min(1).max(60),
+    default: 7,
+  }),
   'hr.requestAutoCloseBusinessDays': def({
     key: 'hr.requestAutoCloseBusinessDays',
     labelAr: 'إغلاق وأرشفة الطلب المعتمد أو المرفوض تلقائياً بعد (أيام عمل)',

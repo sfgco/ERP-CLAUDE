@@ -51,6 +51,12 @@ export function HrHomePage() {
     queryFn: () => get<Paged<unknown>>('/hr/profile-changes?state=pending&limit=1'),
     enabled: can('hr.profile_changes', 'view'),
   });
+  // «دعوات بانتظار التفعيل» [DECISIONS §49]: sent or opened, not yet activated.
+  const invitations = useQuery({
+    queryKey: ['hr-invitations', 'home', 'count'],
+    queryFn: () => get<{ counts: Record<string, number> }>('/hr/invitations?limit=1'),
+    enabled: can('hr.invitations', 'view'),
+  });
   if (dash.isError) return <QueryError error={dash.error} onRetry={() => dash.refetch()} />;
   if (!dash.data) return <Spinner />;
   const d = dash.data;
@@ -97,6 +103,14 @@ export function HrHomePage() {
             label={t('hr.home.payrollOpen')}
             value={payroll.data.items.filter((r) => !['paid', 'closed', 'cancelled'].includes(r.state)).length}
             tone={payroll.data.items.some((r) => ['under_hr_review', 'returned', 'finance_returned'].includes(r.state)) ? 'amber' : 'slate'}
+          />
+        )}
+        {can('hr.invitations', 'view') && (
+          <Kpi
+            to="/hr/invitations"
+            label={t('hr.home.invitations')}
+            value={invitations.data ? invitations.data.counts.sent + invitations.data.counts.opened : '…'}
+            tone="slate"
           />
         )}
         {can('hr.appraisals', 'approve') && (

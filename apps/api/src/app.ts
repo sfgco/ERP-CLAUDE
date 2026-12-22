@@ -53,6 +53,7 @@ import { governanceRouter } from './modules/governance/routes';
 import { bdRouter } from './modules/bd/routes';
 import { hrRouter } from './modules/hr/routes';
 import { portalRouter, profileChangesRouter } from './modules/hr/portalRoutes';
+import { invitationsPublicRouter, invitationsRouter } from './modules/hr/invitations.routes';
 import { requestsRouter } from './modules/hr/requests.routes';
 import { ticketsRouter } from './modules/tickets/routes';
 import { newsRouter } from './modules/news/routes';
@@ -99,6 +100,8 @@ export function createApp(): Express {
   );
 
   const v1 = express.Router();
+  // «دعوة الموظفين لتفعيل حساباتهم» [DECISIONS §49]: the invitation link's public steps (no session; rate-limited).
+  v1.use('/auth/invitations', invitationsPublicRouter);
   v1.use('/auth', authRouter);
   v1.use('/users', usersRouter);
   v1.use('/roles', rolesRouter);
@@ -122,6 +125,7 @@ export function createApp(): Express {
   // The API document of this app [SAL §18 (20)]; built from the mounted routes on first request.
   v1.use(openApiRouter(app));
   v1.use('/export', exportRouter);
+  v1.use('/hr/invitations', invitationsRouter); // HR's side of the invitations [DECISIONS §49]
   v1.use('/hr', portalRouter);
   v1.use('/hr/profile-changes', profileChangesRouter);
   v1.use('/hr/requests', requestsRouter);

@@ -50,6 +50,7 @@ import {
   Lightbulb,
   ListChecks,
   LogOut,
+  MailPlus,
   MapPin,
   Megaphone,
   MessagesSquare,
@@ -1500,6 +1501,13 @@ export const GROUPS: NavGroup[] = [
         label: 'nav.profileChanges',
         icon: FileCheck2,
         show: (c) => wider(c, 'hr.profile_changes'),
+      },
+      // «دعوات تفعيل الحسابات» [DECISIONS §49]: HR invites employees to activate their accounts and follows each link.
+      {
+        to: '/hr/invitations',
+        label: 'nav.invitations',
+        icon: MailPlus,
+        show: (c) => c.can('hr.invitations', 'view'),
       },
       // I9 part 3a: «الملخص الأسبوعي» for «مدير الموارد البشرية» (or the department's manager) and the executive.
       {

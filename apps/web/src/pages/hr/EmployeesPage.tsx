@@ -35,6 +35,7 @@ import {
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useHrLookups, type EmployeeRow } from './_data';
+import { InviteResultDialog, type InviteAnswer } from './InvitationsPage';
 
 export const statusTone: Record<EmployeeStatus, 'green' | 'blue' | 'amber' | 'red' | 'slate' | 'brand'> = {
   active: 'green',
@@ -64,7 +65,8 @@ type NewEmployee = {
   employmentType: string;
   hireDate: string;
   basicSalary?: string;
-  createAccount: boolean;
+  /** «حساب البوابة» [DECISIONS §49]: an invitation link (the employee chooses the password), a temporary password, or none yet. */
+  accountMode: 'invite' | 'temporary' | 'none';
 };
 
 /** Employee directory [HR §3.3]: search, filters, create. Scope is enforced by the API (own/team/department/all). */
@@ -96,6 +98,8 @@ export function EmployeesPage() {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
   const [temp, setTemp] = useState<{ email: string; password: string }>();
+  const [invited, setInvited] = useState<InviteAnswer | null>(null);
+  const canInvite = can('hr.invitations', 'create');
   const params = new URLSearchParams({
     limit: '100',
     ...(q ? { q } : {}),
@@ -114,7 +118,7 @@ export function EmployeesPage() {
       nationality: t('hr.defaults.nationality'),
       identityType: 'national_id',
       employmentType: 'full_time',
-      createAccount: true,
+      accountMode: canInvite ? 'invite' : 'temporary',
     },
   });
   const create = form.handleSubmit(async (v) => {
@@ -140,13 +144,21 @@ export function EmployeesPage() {
         employmentType: v.employmentType,
         hireDate: v.hireDate,
         basicSalaryHalalas: v.basicSalary ? Math.round(Number(v.basicSalary) * 100) : undefined,
-        createAccount: v.createAccount,
+        createAccount: v.accountMode === 'temporary',
       });
       setOpen(false);
       form.reset();
       qc.invalidateQueries({ queryKey: ['employees'] });
       toast(t('actions.save'));
       if (r.temporaryPassword) setTemp({ email: r.workEmail, password: r.temporaryPassword });
+      // The invitation follows the file (DECISIONS §49): its link is shown once, with «نسخ الرابط».
+      if (v.accountMode === 'invite' && canInvite) {
+        try {
+          setInvited(await post<InviteAnswer>('/hr/invitations', { employeeIds: [r._id] }));
+        } catch (e) {
+          toast(errorMessage(e), 'error');
+        }
+      }
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -340,9 +352,15 @@ export function EmployeesPage() {
               <Input dir="ltr" inputMode="decimal" {...form.register('basicSalary')} />
             </Field>
           </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" {...form.register('createAccount')} /> {t('hr.createAccount')}
-          </label>
+          <Field label={t('hr.accountMode')}>
+            <Select {...form.register('accountMode')}>
+              {(canInvite ? (['invite', 'temporary', 'none'] as const) : (['temporary', 'none'] as const)).map((m) => (
+                <option key={m} value={m}>
+                  {t(`hr.accountModes.${m}`)}
+                </option>
+              ))}
+            </Select>
+          </Field>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
               {t('actions.cancel')}
@@ -354,6 +372,7 @@ export function EmployeesPage() {
         </form>
       </Dialog>
 
+      {invited && <InviteResultDialog answer={invited} onClose={() => setInvited(null)} />}
       <Dialog open={!!temp} onClose={() => setTemp(undefined)} title={t('admin.users.tempPassword')}>
         <div className="space-y-3">
           <div dir="ltr" className="text-sm">

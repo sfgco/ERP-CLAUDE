@@ -7,6 +7,7 @@ import { NotFoundPage, ServerAddressPage } from './shared/layout/StatusPages';
 import { LoginPage } from './pages/auth/LoginPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
+import { InvitePage } from './pages/auth/InvitePage';
 import { MfaPage } from './pages/auth/MfaPage';
 import { ChangePasswordPage } from './pages/auth/ChangePasswordPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -34,6 +35,7 @@ import { EmployeesPage } from './pages/hr/EmployeesPage';
 import { EmployeePage } from './pages/hr/EmployeePage';
 import { ProfilePage } from './pages/me/ProfilePage';
 import { ProfileChangesPage } from './pages/hr/ProfileChangesPage';
+import { InvitationsPage } from './pages/hr/InvitationsPage';
 import { SecondmentsPage } from './pages/hr/SecondmentsPage';
 import { OrgChartPage } from './pages/hr/OrgChartPage';
 import { HrHomePage } from './pages/hr/HrHomePage';
@@ -288,6 +290,8 @@ export const router = createBrowserRouter([
       // An address the server answers (the API document): load it from the server, never as an app page
       // (QA ERP-016).
       { path: '/api/*', element: <ServerAddressPage /> },
+      // «تفعيل حسابك» [DECISIONS §49]: the invitation link, open whether or not someone is signed in on this browser.
+      { path: '/invite/:token', element: <InvitePage /> },
       {
         element: <RequireGuest />,
         children: [
@@ -417,6 +421,11 @@ export const router = createBrowserRouter([
               {
                 element: <RequirePermission resource="hr.profile_changes" action="view" />,
                 children: [{ path: '/hr/profile-changes', element: <ProfileChangesPage /> }],
+              },
+              {
+                // «دعوات تفعيل الحسابات» [DECISIONS §49].
+                element: <RequirePermission resource="hr.invitations" action="view" />,
+                children: [{ path: '/hr/invitations', element: <InvitationsPage /> }],
               },
               {
                 element: <RequirePermission resource="hr.employees" action="view" />,
