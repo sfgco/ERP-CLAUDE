@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { del, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { activeFilterCount, Badge, Button, Card, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
+import { activeFilterCount, Badge, Button, Card, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { MKT_CONTENT_STATES } from '@eayni/shared';
@@ -282,7 +282,7 @@ export function ContentPage() {
             </option>
           ))}
         </Select>
-        <Input type="month" dir="ltr" value={get('period')} onChange={(e) => set('period', e.target.value)} aria-label={t('mkt.common.period')} />
+        <DateInput type="month" value={get('period')} onChange={(e) => set('period', e.target.value)} aria-label={t('mkt.common.period')} />
         <Select value={get('projectId')} onChange={(e) => set('projectId', e.target.value)} aria-label={t('mkt.common.project')}>
           <option value="">{t('mkt.dashboard.allProjects')}</option>
           {(projects.data?.items ?? [])

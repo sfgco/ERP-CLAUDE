@@ -455,7 +455,7 @@ function ActionDialog({ kind, record, action, onClose }: { kind: RequestKind; re
         {schedule && (
           <>
             <Field label={t('sus.ops.when')} required error={errors.scheduledAt} hint={`${t('sus.requests.requestedDate')}: ${formatDate(record.requestedDate)}${record.entityWorkingHours ? ` · ${t('sus.initiative.workingHours')}: ${record.entityWorkingHours}` : ''}`}>
-              <Input type="datetime-local" dir="ltr" value={when} onChange={(e) => setWhen(e.target.value)} />
+              <DateInput type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
             </Field>
             <Field label={t('sus.ops.assignee')} error={errors.assigneeUserId}>
               <Select value={assignee} onChange={(e) => setAssignee(e.target.value)}>

@@ -7,7 +7,7 @@ import { get, patch, post, put } from '@/lib/api';
 import { DashboardFreshness } from '@/shared/ui/KpiDelta';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Badge, Button, Card, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Badge, Button, Card, DateInput, Dialog, EmptyState, Field, FormActions, PageHeader, QueryError, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { currentPeriod, figure, query, sourceTone, useMarketingMeta, type KpiCard, type ListMeta, type MetricRow, type TargetRow } from './_data';
 import { KpiGrid } from './KpiCards';
@@ -58,9 +58,8 @@ export function MarketingKpiPage() {
       <div className="mb-4 max-w-xs">
         <label className="space-y-1 text-sm text-slate-600">
           <span>{t('mkt.common.period')}</span>
-          <Input
+          <DateInput
             type="month"
-            dir="ltr"
             value={period}
             onChange={(e) => {
               if (!e.target.value) return;

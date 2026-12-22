@@ -6,7 +6,7 @@ import type { MktMetricUnit } from '@eayni/shared';
 import { api, get, post, put } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Badge, Button, Card, Dialog, EmptyState, Field, FormActions, Input, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Badge, Button, Card, DateInput, Dialog, EmptyState, Field, FormActions, Input, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import i18n from '@/i18n';
 import { currentPeriod, figure, fromStored, pct, query, sourceTone, statusTone, toStored, useMarketingMeta, type ProjectAnalysis } from './_data';
@@ -64,7 +64,7 @@ export function AnalysisTab({ projectId }: { projectId: string }) {
       <div className="flex flex-wrap items-end gap-2">
         <label className="space-y-1 text-sm text-slate-600">
           <span>{t('mkt.common.period')}</span>
-          <Input type="month" dir="ltr" value={period} onChange={(e) => e.target.value && set('period', e.target.value)} />
+          <DateInput type="month" value={period} onChange={(e) => e.target.value && set('period', e.target.value)} />
         </label>
         <label className="space-y-1 text-sm text-slate-600">
           <span>{t('mkt.common.campaign')}</span>

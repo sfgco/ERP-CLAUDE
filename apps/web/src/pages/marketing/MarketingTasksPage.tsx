@@ -7,7 +7,7 @@ import { post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { errorMessage } from '@/lib/errors';
 import { localInputToIso } from '@/lib/dates';
-import { Button, cx, Dialog, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
+import { Button, cx, DateInput, Dialog, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { TaskDialog } from '../tasks/TaskDialog';
@@ -143,10 +143,10 @@ function NewTaskDialog({ link, members, canAssign, onClose }: { link: string; me
             </Select>
           </Field>
           <Field label={t('mkt.tasks.startAt')}>
-            <Input type="datetime-local" dir="ltr" value={f.startAt} onChange={up('startAt')} />
+            <DateInput type="datetime-local" value={f.startAt} onChange={up('startAt')} />
           </Field>
           <Field label={t('mkt.tasks.dueAt')} required>
-            <Input type="datetime-local" dir="ltr" value={f.dueAt} onChange={up('dueAt')} required />
+            <DateInput type="datetime-local" value={f.dueAt} onChange={up('dueAt')} required />
           </Field>
         </div>
         <Field label={t('mkt.tasks.link')} hint={t('mkt.tasks.linkHint')}>

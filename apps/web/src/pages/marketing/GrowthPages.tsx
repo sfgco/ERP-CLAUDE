@@ -7,7 +7,7 @@ import { del, get, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
-import { activeFilterCount, Alert, Badge, Button, Card, cx, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { activeFilterCount, Alert, Badge, Button, Card, cx, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { pct, query, useCampaigns, useProjects } from './_data';
@@ -99,7 +99,7 @@ export function TrackingCard({ campaignId }: { campaignId: string }) {
           {d.integrations.some((i) => !i.connected) && <Alert kind="info">{t('mkt.tracking.manualNote')}</Alert>}
           <label className="flex items-center gap-2 text-sm text-slate-700">
             <span>{t('mkt.common.period')}</span>
-            <Input type="month" dir="ltr" className="max-w-44" value={period} onChange={(e) => setPeriod(e.target.value || currentPeriod())} aria-label={t('mkt.common.period')} />
+            <DateInput type="month" className="max-w-44" value={period} onChange={(e) => setPeriod(e.target.value || currentPeriod())} aria-label={t('mkt.common.period')} />
           </label>
           {!d.items.length ? (
             <EmptyState title={t('mkt.tracking.empty')} />
@@ -419,7 +419,7 @@ export function MarketingLeadsPage() {
             </option>
           ))}
         </Select>
-        <Input type="month" dir="ltr" value={filters.period} onChange={(e) => set('period', e.target.value)} aria-label={t('mkt.common.period')} />
+        <DateInput type="month" value={filters.period} onChange={(e) => set('period', e.target.value)} aria-label={t('mkt.common.period')} />
       </FilterBar>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />

@@ -68,7 +68,7 @@ export function CampaignsPage() {
             </option>
           ))}
         </Select>
-        <Input type="month" dir="ltr" value={period} onChange={(e) => set('period', e.target.value)} aria-label={t('mkt.common.period')} />
+        <DateInput type="month" value={period} onChange={(e) => set('period', e.target.value)} aria-label={t('mkt.common.period')} />
         <label className={cx('flex items-center gap-2 text-sm text-slate-700', TAP_ROW)}>
           <input type="checkbox" className="size-4" checked={reportDue} onChange={(e) => set('reportDue', e.target.checked ? 'true' : '')} />
           {t('mkt.campaigns.reportDueOnly')}

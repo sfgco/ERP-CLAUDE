@@ -609,7 +609,7 @@ export function SustainabilityDashboardPage() {
         actions={
           <>
             <DashboardFreshness computedAt={d.computedAt} fetching={q.isFetching} onRefresh={() => void q.refetch()} />
-            <Input type="month" dir="ltr" aria-label={t('sus.reports.month')} value={month} onChange={(e) => e.target.value && setSp({ month: e.target.value }, { replace: true })} />
+            <DateInput type="month" aria-label={t('sus.reports.month')} value={month} onChange={(e) => e.target.value && setSp({ month: e.target.value }, { replace: true })} />
             <Link to="/sustainability/targets"><Button variant="secondary">{t('nav.susTargets')}</Button></Link>
           </>
         }

@@ -6,7 +6,7 @@ import { MKT_REPORTS } from '@eayni/shared';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, cx } from '@/shared/ui';
+import { Alert, Badge, Button, Card, DateInput, EmptyState, Field, PageHeader, QueryError, Select, Spinner, Table, Td, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { currentPeriod, useCampaigns, useContent, useMarketingMeta, useProjects } from './_data';
 import { useExportResources } from '@/lib/exportResources';
@@ -105,10 +105,10 @@ export function MarketingReportsPage() {
               <div className="space-y-2">
                 <div className="grid grid-cols-2 gap-2">
                   <Field label={t('mkt.reports.from')}>
-                    <Input type="month" dir="ltr" value={filters.from ?? ''} onChange={(e) => set('from', e.target.value)} />
+                    <DateInput type="month" value={filters.from ?? ''} onChange={(e) => set('from', e.target.value)} />
                   </Field>
                   <Field label={t('mkt.reports.to')}>
-                    <Input type="month" dir="ltr" value={filters.to ?? ''} onChange={(e) => set('to', e.target.value)} />
+                    <DateInput type="month" value={filters.to ?? ''} onChange={(e) => set('to', e.target.value)} />
                   </Field>
                 </div>
                 <Field label={t('mkt.common.project')}>

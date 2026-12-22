@@ -211,7 +211,7 @@ function Filters({ incoming, states, stateKey, types, values, set, clear, childr
           </option>
         ))}
       </Select>
-      <Input type="month" dir="ltr" value={values.period} onChange={(e) => set('period', e.target.value)} aria-label={t('mkt.common.period')} />
+      <DateInput type="month" value={values.period} onChange={(e) => set('period', e.target.value)} aria-label={t('mkt.common.period')} />
       {children}
     </FilterBar>
   );
@@ -254,7 +254,7 @@ export function ExpensesPage({ incoming = false }: { incoming?: boolean }) {
         {!incoming && (
           <label className="flex items-center gap-2 text-sm text-slate-700">
             <span className="whitespace-nowrap">{t('mkt.expenses.paidPeriod')}</span>
-            <Input type="month" dir="ltr" value={values.paidPeriod} onChange={(e) => set('paidPeriod', e.target.value)} aria-label={t('mkt.expenses.paidPeriod')} />
+            <DateInput type="month" value={values.paidPeriod} onChange={(e) => set('paidPeriod', e.target.value)} aria-label={t('mkt.expenses.paidPeriod')} />
           </label>
         )}
       </Filters>

@@ -6,7 +6,7 @@ import { del, get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { isoToLocalInput, localInputToIso } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Button, cx, Dialog, Field, FormActions, Input, PageHeader, Select, Spinner } from '@/shared/ui';
+import { Alert, Button, cx, DateInput, Dialog, Field, FormActions, PageHeader, Select, Spinner } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import type { ContentItem } from './_data';
 import { TAP_ROW } from './_ui';
@@ -176,7 +176,7 @@ export function ScheduleDialog({ item, onClose }: { item: ContentItem; onClose: 
           {item.title} — {item.platform}
         </p>
         <Field label={t('mkt.social.scheduledAt')}>
-          <Input type="datetime-local" dir="ltr" value={at} onChange={(e) => setAt(e.target.value)} required />
+          <DateInput type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} required />
         </Field>
         <label className={cx('flex items-start gap-2 text-sm text-slate-700', TAP_ROW)}>
           <input type="checkbox" className="mt-1 size-4" checked={auto} onChange={(e) => setAuto(e.target.checked)} />

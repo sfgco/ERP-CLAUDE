@@ -50,7 +50,6 @@ export function CheckList({
             key={o.value}
             className={cx(
               'flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm',
-              TAP_ROW,
               on ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-slate-200 text-slate-700',
             )}
           >

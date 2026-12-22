@@ -246,9 +246,8 @@ function AccountDialog({
             </Select>
           </Field>
           <Field label={t('mkt.accounts.lastRotated')}>
-            <Input
+            <DateInput
               type="date"
-              dir="ltr"
               max={riyadhToday()}
               value={f.lastRotatedAt}
               onChange={up('lastRotatedAt')}

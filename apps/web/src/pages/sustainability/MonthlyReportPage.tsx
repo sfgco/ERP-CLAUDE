@@ -7,7 +7,7 @@ import { api, get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Button, cx, Dialog, Field, Input, PageHeader, QueryError, Spinner, Textarea } from '@/shared/ui';
+import { Button, cx, DateInput, Dialog, Field, PageHeader, QueryError, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { SusTabs, TAP } from './_ui';
 
@@ -96,10 +96,9 @@ export function MonthlyReportPage() {
         subtitle={t('sus.monthly.subtitle')}
         actions={
           <>
-            <Input
+            <DateInput
               className="max-w-40"
               type="month"
-              dir="ltr"
               aria-label={t('sus.monthly.month')}
               value={period}
               onChange={(e) => e.target.value && setSp({ period: e.target.value }, { replace: true })}

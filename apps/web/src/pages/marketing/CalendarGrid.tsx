@@ -4,7 +4,6 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { addDays, riyadhParts, riyadhToday, sameRiyadhDay, startOfRiyadhDay, startOfRiyadhWeek } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { cx } from '@/shared/ui';
-import { TAP_ROW, TAP_TOGGLE } from './_ui';
 
 /**
  * Day / week / month grid in Riyadh time, shared by the Marketing task calendar [MKT §11 «تظهر المهام في التقويم اليومي
@@ -68,19 +67,19 @@ export function CalendarToolbar({ cal }: { cal: ReturnType<typeof useCalendarRan
     <>
       <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs">
         {(['day', 'week', 'month'] as CalView[]).map((v) => (
-          <button key={v} onClick={() => cal.setView(v)} aria-pressed={cal.view === v} className={cx('rounded-md px-2.5 py-1.5', TAP_TOGGLE, cal.view === v ? 'bg-brand-700 text-white' : 'text-slate-600')}>
+          <button key={v} onClick={() => cal.setView(v)} aria-pressed={cal.view === v} className={cx('rounded-md px-2.5 py-1.5', cal.view === v ? 'bg-brand-700 text-white' : 'text-slate-600')}>
             {t(`calendar.views.${v}`)}
           </button>
         ))}
       </div>
       <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5">
-        <button className={cx('rounded-md p-2 hover:bg-slate-100', 'max-md:p-3.5')} onClick={() => cal.setOffset((o) => o - 1)} aria-label={t('common.prev')}>
+        <button className="rounded-md p-2 hover:bg-slate-100" onClick={() => cal.setOffset((o) => o - 1)} aria-label={t('common.prev')}>
           <ChevronRight className="size-4" />
         </button>
-        <button className={cx('px-2 text-sm', TAP_ROW)} onClick={() => cal.setOffset(0)}>
+        <button className="px-2 text-sm" onClick={() => cal.setOffset(0)}>
           {t('calendar.today')}
         </button>
-        <button className={cx('rounded-md p-2 hover:bg-slate-100', 'max-md:p-3.5')} onClick={() => cal.setOffset((o) => o + 1)} aria-label={t('common.next')}>
+        <button className="rounded-md p-2 hover:bg-slate-100" onClick={() => cal.setOffset((o) => o + 1)} aria-label={t('common.next')}>
           <ChevronLeft className="size-4" />
         </button>
       </div>

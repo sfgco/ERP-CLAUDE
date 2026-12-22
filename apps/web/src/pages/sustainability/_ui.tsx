@@ -24,15 +24,8 @@ export const TAP_GROUP = `${TAP} max-md:flex-wrap max-md:gap-x-1`;
  * still shows (a flex box would drop it) (M6).
  */
 export const TAP_LINE = 'max-md:block max-md:py-3';
-/** A lone checkbox: its label is a 44px square on a phone (M6). */
-export const TAP_BOX = 'max-md:inline-flex max-md:size-11 max-md:items-center max-md:justify-center';
 /** A checkbox with its words on one line: the label is 44px high on a phone (M6). */
 export const TAP_ROW = 'max-md:min-h-11';
-/**
- * A card that only holds a list page's filters: on a phone it steps aside (no border, no padding), so the «تصفية»
- * button of `FilterBar` stands on the page; from `md` up the card it always was (M6, as M2).
- */
-export const FILTER_CARD = 'max-md:border-0 max-md:bg-transparent max-md:shadow-none max-md:[&>div]:p-0';
 
 export function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
