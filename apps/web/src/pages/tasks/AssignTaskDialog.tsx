@@ -9,7 +9,18 @@ import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { localInputToIso } from '@/lib/dates';
 import { useDepartments, usePositions, lookupName } from '@/lib/lookups';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Button, Dialog, Field, Input, QueryError, Select, Textarea } from '@/shared/ui';
+import {
+  Alert,
+  Button,
+  DateInput,
+  Dialog,
+  Field,
+  FormActions,
+  Input,
+  QueryError,
+  Select,
+  Textarea,
+} from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { awayNotice, useAssignees, type Assignee } from './_data';
@@ -123,7 +134,7 @@ export function AssignTaskDialog({
         setAssigneeId(m.userId ?? '');
         setAwayConfirmed(false);
       }}
-      className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-start text-sm ${
+      className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-start text-sm max-md:min-h-11 ${
         assigneeId === m.userId ? 'border-brand-500 bg-brand-50' : 'border-slate-200 hover:bg-slate-50'
       }`}
     >
@@ -162,7 +173,7 @@ export function AssignTaskDialog({
               <button
                 type="button"
                 onClick={() => setAssigneeId('')}
-                className={`w-full rounded-lg border px-3 py-2 text-start text-sm ${
+                className={`w-full rounded-lg border px-3 py-2 text-start text-sm max-md:min-h-11 ${
                   assigneeId === '' ? 'border-brand-500 bg-brand-50' : 'border-slate-200 hover:bg-slate-50'
                 }`}
               >
@@ -180,7 +191,7 @@ export function AssignTaskDialog({
                     date: away.until ? formatDate(away.until) : t('tasks.awayUnknownDate'),
                   })}
                 </div>
-                <label className="mt-2 flex items-center gap-2 text-sm">
+                <label className="mt-2 flex items-center gap-2 text-sm max-md:min-h-11">
                   <input
                     type="checkbox"
                     checked={awayConfirmed}
@@ -209,10 +220,10 @@ export function AssignTaskDialog({
             </Select>
           </Field>
           <Field label={t('tasks.startAt')}>
-            <Input type="datetime-local" dir="ltr" {...form.register('startAt')} />
+            <DateInput type="datetime-local" {...form.register('startAt')} />
           </Field>
           <Field label={t('tasks.dueAt')} error={form.formState.errors.dueAt?.message}>
-            <Input type="datetime-local" dir="ltr" {...form.register('dueAt')} />
+            <DateInput type="datetime-local" {...form.register('dueAt')} />
           </Field>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -240,14 +251,14 @@ export function AssignTaskDialog({
             ))}
           </div>
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={form.formState.isSubmitting}>
             {assigneeId ? t('tasks.assign') : t('tasks.addToQueue')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

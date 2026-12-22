@@ -22,9 +22,11 @@ import {
   Select,
   Spinner,
   Textarea,
+  FormActions,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useLibraryHistory, useSalesLibrary, type LibraryDoc } from './_data';
+import { TAP, TAP_BLOCK, TAP_H } from '../_mobile';
 
 /**
  * إدارة المستندات والإجراءات [SAL §8.2]: the manager uploads work procedures and instructions as PDF; a new upload of a
@@ -77,7 +79,7 @@ export function SalesLibraryPage() {
                           <div className="min-w-0">
                             <button
                               type="button"
-                              className="text-start font-medium text-brand-700 hover:underline"
+                              className={`text-start font-medium text-brand-700 hover:underline ${TAP_BLOCK}`}
                               onClick={() => downloadAttachment(d.attachmentId)}
                             >
                               {d.title}
@@ -96,7 +98,7 @@ export function SalesLibraryPage() {
                           {d.versions > 1 && (
                             <Button
                               variant="ghost"
-                              className="min-h-9 px-2 py-1"
+                              className={`min-h-9 px-2 py-1 ${TAP_H}`}
                               onClick={() => setHistoryOf(d._id)}
                             >
                               {t('sales.library.versions', { n: d.versions })}
@@ -106,14 +108,14 @@ export function SalesLibraryPage() {
                             <>
                               <Button
                                 variant="ghost"
-                                className="min-h-9 px-2 py-1"
+                                className={`min-h-9 px-2 py-1 ${TAP_H}`}
                                 onClick={() => setUpload(d)}
                               >
                                 {t('sales.library.newVersion')}
                               </Button>
                               <Button
                                 variant="ghost"
-                                className="min-h-9 px-2 py-1 text-red-700"
+                                className={`min-h-9 px-2 py-1 text-red-700 ${TAP_H}`}
                                 onClick={() =>
                                   window.confirm(t('common.deleteConfirm')) && remove.mutate(d._id)
                                 }
@@ -133,22 +135,22 @@ export function SalesLibraryPage() {
           <Card title={t('sales.library.related')}>
             <ul className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
               <li>
-                <Link to="/reports" className="text-brand-700 hover:underline">
+                <Link to="/reports" className={`text-brand-700 hover:underline ${TAP}`}>
                   {t('sales.library.employeeReports')}
                 </Link>
               </li>
               <li>
-                <Link to="/hr/secondments" className="text-brand-700 hover:underline">
+                <Link to="/hr/secondments" className={`text-brand-700 hover:underline ${TAP}`}>
                   {t('sales.library.secondmentReports')}
                 </Link>
               </li>
               <li>
-                <Link to="/sales/tasks?view=visits" className="text-brand-700 hover:underline">
+                <Link to="/sales/tasks?view=visits" className={`text-brand-700 hover:underline ${TAP}`}>
                   {t('sales.library.fieldVisits')}
                 </Link>
               </li>
               <li>
-                <Link to="/sales/customers" className="text-brand-700 hover:underline">
+                <Link to="/sales/customers" className={`text-brand-700 hover:underline ${TAP}`}>
                   {t('sales.library.customerFiles')}
                 </Link>
               </li>
@@ -232,7 +234,7 @@ function UploadDialog({ replaces, onClose }: { replaces: LibraryDoc | null; onCl
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
@@ -243,7 +245,7 @@ function UploadDialog({ replaces, onClose }: { replaces: LibraryDoc | null; onCl
           >
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -266,7 +268,7 @@ function LibraryHistoryDialog({ id, onClose }: { id: string; onClose: () => void
             >
               <button
                 type="button"
-                className="text-start text-brand-700 hover:underline"
+                className={`text-start text-brand-700 hover:underline ${TAP_BLOCK}`}
                 onClick={() => downloadAttachment(v.attachmentId)}
               >
                 v{v.version} — {v.title}
@@ -278,11 +280,11 @@ function LibraryHistoryDialog({ id, onClose }: { id: string; onClose: () => void
           ))}
         </ol>
       )}
-      <div className="mt-4 flex justify-end">
+      <FormActions className="mt-4">
         <Button variant="secondary" onClick={onClose}>
           {t('actions.close')}
         </Button>
-      </div>
+      </FormActions>
     </Dialog>
   );
 }

@@ -64,6 +64,8 @@ export function SalesAchievedPage() {
               <EmptyState title={t('sales.achieved.empty')} />
             ) : (
               <Table
+                // A phone card: the number, the kind, the customer and the amount [DECISIONS §46 M4].
+                primary={[0, 2, 3, 5]}
                 head={[
                   t('sales.achieved.number'),
                   t('sales.achieved.externalNumber'),

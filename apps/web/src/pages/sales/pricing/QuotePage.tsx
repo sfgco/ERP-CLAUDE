@@ -19,6 +19,7 @@ import {
   Select,
   Spinner,
   Textarea,
+  FormActions,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
@@ -26,6 +27,7 @@ import { openSignedUrl } from '@/lib/download';
 import { sar } from '../../hr/_data';
 import { CONTAINER_SPEC_FIELDS, quoteTone, useQuote } from './_data';
 import { QuoteLinesTable } from './QuoteLinesTable';
+import { TAP } from '../_mobile';
 
 type Mode = 'send' | 'respond' | 'approve' | 'cancel' | null;
 
@@ -253,7 +255,7 @@ export function QuotePage() {
                         {' · '}
                         <Link
                           to={`/finance/invoices?salesOrderId=${d.salesOrder._id}`}
-                          className="text-brand-700 hover:underline"
+                          className={`text-brand-700 hover:underline ${TAP}`}
                         >
                           {t('sales.invoices.title')}
                         </Link>
@@ -285,7 +287,7 @@ export function QuotePage() {
                 <button
                   key={f._id}
                   type="button"
-                  className="inline-flex items-center gap-1 text-xs text-brand-700 hover:underline"
+                  className={`inline-flex items-center gap-1 text-xs text-brand-700 hover:underline ${TAP}`}
                   onClick={() => downloadAttachment(f._id)}
                 >
                   <Paperclip className="size-3" /> {f.originalName}
@@ -324,7 +326,7 @@ export function QuotePage() {
         <Field label={t('sales.requests.note')}>
           <Textarea rows={2} value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} />
         </Field>
-        <div className="mt-3 flex justify-end gap-2">
+        <FormActions className="mt-3">
           <Button
             variant="secondary"
             onClick={() => act.mutate({ path: 'reject-approval', body: { note: v.note } })}
@@ -338,7 +340,7 @@ export function QuotePage() {
           >
             {t('sales.quotes.approve')}
           </Button>
-        </div>
+        </FormActions>
       </Dialog>
 
       <Dialog open={mode === 'send'} onClose={() => setMode(null)} title={t('sales.quotes.send')}>
@@ -368,7 +370,7 @@ export function QuotePage() {
             <Field label={t('sales.quotes.body')}>
               <Textarea rows={4} value={v.body} onChange={(e) => setV({ ...v, body: e.target.value })} />
             </Field>
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button variant="secondary" onClick={() => setMode(null)}>
                 {t('actions.cancel')}
               </Button>
@@ -390,7 +392,7 @@ export function QuotePage() {
               >
                 {t('actions.send')}
               </Button>
-            </div>
+            </FormActions>
           </div>
         )}
       </Dialog>
@@ -433,7 +435,7 @@ export function QuotePage() {
           <Field label={t('sales.requests.note')}>
             <Textarea rows={2} value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setMode(null)}>
               {t('actions.cancel')}
             </Button>
@@ -454,7 +456,7 @@ export function QuotePage() {
             >
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
 
@@ -463,7 +465,7 @@ export function QuotePage() {
         <Field label={t('sales.requests.reason')} required>
           <Textarea rows={2} value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} />
         </Field>
-        <div className="mt-3 flex justify-end gap-2">
+        <FormActions className="mt-3">
           <Button variant="secondary" onClick={() => setMode(null)}>
             {t('actions.cancel')}
           </Button>
@@ -474,7 +476,7 @@ export function QuotePage() {
           >
             {t('actions.confirm')}
           </Button>
-        </div>
+        </FormActions>
       </Dialog>
     </>
   );
