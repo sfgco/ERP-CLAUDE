@@ -232,6 +232,8 @@ import { GovLogPage } from './pages/governance/LogPage';
 import { ApprovedAttachmentPage, ApprovedAttachmentsPage } from './pages/governance/AttachmentsPage';
 import { GovLibraryPage } from './pages/governance/LibraryPage';
 import { GovLetterPage, GovLettersPage, GovNewLetterPage } from './pages/governance/LettersPages';
+import { CodingRegisterPage } from './pages/coding/RegisterPage';
+import { CodingSettingsPage } from './pages/coding/SettingsPage';
 import { BdHomePage } from './pages/bd/HomePage';
 import { BdDepartmentPage, BdDepartmentsPage, BdEmployeesPage } from './pages/bd/DoorPages';
 import { BdAnalysisPage } from './pages/bd/AnalysisPage';
@@ -628,6 +630,9 @@ export const router = createBrowserRouter([
               { path: '/governance/letters', element: <GovLettersPage /> },
               { path: '/governance/letters/new', element: <GovNewLetterPage /> },
               { path: '/governance/letters/:id', element: <GovLetterPage /> },
+              // «الترميز» [POL-ADM-001; DECISIONS §47]: each page asks /coding/meta and the API decides who reads what.
+              { path: '/coding/register', element: <CodingRegisterPage /> },
+              { path: '/coding/settings', element: <CodingSettingsPage /> },
               // Business Development [BD; DECISIONS §35]: each page asks /bd/meta and the API decides who reaches what.
               { path: '/bd', element: <BdHomePage /> },
               { path: '/bd/departments', element: <BdDepartmentsPage /> },
