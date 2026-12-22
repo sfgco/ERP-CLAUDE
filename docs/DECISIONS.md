@@ -2655,3 +2655,59 @@ Built on `infra-mobile-shared`. The owner fixed the list above; the choices belo
 - **After the independent review (2026-12-23)**: a `FilterBar` drawn as a wrapping row (`flex flex-wrap`, the notification centre's) no longer wraps in the phone's sheet — a column taller than the sheet wrapped into a second column off the screen and hid «عرض النتائج»; the sheet's rule is `flex-wrap: nowrap` and its fields never shrink, so it scrolls down (every other `FilterBar` is a grid; nothing changes for them). The ticket's rating stars, the remove button of an event report's photo and the shared calendar's department filter (now behind «تصفية», the period buttons staying in the header) were brought into the slice; «رفع تقرير» (the home page's dialog) has `FormActions` and `DateInput`, its period one field a row on a phone; the board's due-date box shows «تستحق قبل» above it in the sheet; `Segmented` keeps its chosen option in view when its box scrolls, as `Tabs` does.
 - **Measured** (no local MongoDB in the cloud session: the web dev server with a fixture API, Chromium, 31 pages, dialogs and filter sheets for three role sets): on a phone every one of them has no sideways scroll and no target under 44px (were 452 small targets at 375 and 390); from `md` up the screenshots at 1280 are pixel-identical to `main`'s (28), and at 768 px too (21). The phone audit `pnpm check:mobile` (M0) measures the slice on the seeded server when it runs on the branch.
 - **Left**: `TeamSecondmentsPage` («لوحة الفريق», M9) shares the fixed report pieces but its page is not measured here; the Marketing task calendar gets the phone month and the 44px toolbar from the shared grid but its own page is M7's; the toggle's place when a page's `primary` leaves the first column out is M1's component, for a later shared fix.
+
+## 47. سياسة الترميز POL-ADM-001 (2026-12-23)
+
+[POL-ADM-001; CLAUDE.md "Numbering"; §34 GOV-r د.] On 2026-12-22 the cooperative's administration sent the owner its official document-coding policy **POL-ADM-001** (approving authority: «الإدارة التنفيذية»). It is an official policy and is applied as written. The work goes in slices: **NUM1** the coding service (`infra-coding-core`), **NUM2** the existing documents linked to the codes (one branch per department: `gov-coding`, `sales-coding`, …), **NUM3** the reviewer's guide `docs/REVIEW_WALK_CODING.md`. The policy's text below is binding; the rulings under it that the policy does not make are ours and each is **«مؤقت حتى اعتماد المالك»**.
+
+### نص السياسة (مختصر)
+
+- **الصيغة**: نوع المستند - التصنيف - السنة - الرقم التسلسلي، مثل `CTR-SRV-2026-001`. الرقم التسلسلي ثلاث خانات على الأقل، ويكبر إذا تعدّى 999.
+- **متى يصدر**: يصدر الرقم تلقائياً من النظام **عند الاعتماد النهائي** للمستند فقط. لا يصدر رقم رسمي أثناء الإعداد أو المراجعة.
+- **التسلسل**: لكل نوع وتصنيف وسنة ميلادية تسلسل مستقل، يبدأ من 001 مع كل سنة.
+- **الضوابط**:
+  1. النظام هو المرجع الوحيد للأرقام.
+  2. يُمنع إصدار رقم أو تعديله يدوياً.
+  3. يُمنع تكرار رقم أو إعادة استخدام رقم سابق.
+  4. يُمنع تعديل الرقم بعد صدوره.
+  5. **الإلغاء**: المستند المعتمد الذي يُلغى يحتفظ برقمه، وتصبح حالته «ملغي» مع السبب.
+  6. **التعديل الجوهري**: المستند المعتمد الذي يُعدَّل تعديلاً جوهرياً يأخذ رقماً جديداً عند الحاجة، مرتبطاً بالمستند الأصلي.
+  7. **السجل**: يُسجَّل لكل مستند بياناته ورقمه وتاريخ إصداره والجهة المسؤولة عنه.
+  8. **الوارد**: المستندات الواردة تأخذ رقم قيد داخلياً، ويبقى معها رقمها الأصلي من الجهة المرسلة.
+- **التصنيفات الجديدة** تُضاف من إعدادات النظام بعد موافقة «إدارة الجودة والتطوير».
+
+**جدول التصنيفات (26 رمزاً)**
+
+| المجموعة | الرمز | الاسم العربي | الاسم الإنجليزي |
+|---|---|---|---|
+| العقود | `CTR-SRV` | خدمات | Service Contracts |
+| العقود | `CTR-OPS` | تشغيلي | Operational Contracts |
+| العقود | `CTR-CSP` | شراكة مجتمعية | Community Partnership Contracts |
+| العقود | `CTR-SUP` | توريد | Supply Contracts |
+| العقود | `CTR-COO` | تعاون | Cooperation Agreements |
+| العقود | `CTR-MFG` | تصنيع | Manufacturing Contracts |
+| العقود | `CTR-INV` | استثمار | Investment Contracts |
+| العقود | `CTR-TRN` | نقل | Transportation Contracts |
+| العقود | `CTR-MNT` | صيانة | Maintenance Contracts |
+| العقود | `CTR-DST` | إتلاف | Destruction Contracts |
+| العقود | `CTR-CLN` | نظافة | Cleaning Contracts |
+| الخطابات | `LTR-OUT` | صادر | Outgoing Letters |
+| الإشعارات | `NTC-REC` | استلام | Receipt Notice |
+| عروض الأسعار | `QTN-GEN` | عام | General Quotation |
+| التقارير | `RPT-MON` | شهري | Monthly Report |
+| التقارير | `RPT-QTR` | ربع سنوي | Quarterly Report |
+| التقارير | `RPT-ANN` | سنوي | Annual Report |
+| الشهادات | `CRT-CMP` | إنجاز | Completion Certificate |
+| المذكرات | `MOU-GEN` | تفاهم | Memorandum of Understanding |
+| المذكرات | `MOU-COO` | تعاون | Memorandum of Cooperation |
+| المحاضر | `MIN-MTG` | اجتماعات | Meeting Minutes |
+| التعاميم | `CIR-ADM` | إدارية | Administrative Circular |
+| المستندات | `POL-DOC` | سياسة | Policy |
+| المستندات | `REG-DOC` | لائحة | Regulation |
+| المستندات | `PRO-DOC` | إجراء | Procedure |
+| المستندات | `MAN-DOC` | دليل | Manual |
+
+### الأحكام (مؤقت حتى اعتماد المالك)
+
+- **C1 — مَن يدير التصنيفات.** «إدارة الجودة والتطوير» ليس لها قسم في النظام، فصلاحية إدارة سجل الأنواع والتصنيفات (إضافة تصنيف، إيقاف تصنيف) لمدير «الحوكمة والرقابة»، من الإعداد `coding.registryEditors` القابل للتغيير. «مؤقت حتى اعتماد المالك».
+- **C2 — ما لا يتغير.** أرقام الطلبات والمهام والتذاكر والفواتير الحالية (`CSR-…`، `TSK-…`، `FRQ-…` وأمثالها) أرقام سجلات تشغيلية، لا مستندات في نطاق السياسة، وتبقى على `PREFIX-YYYY-#####` (CLAUDE.md "Numbering"). الفواتير لها تسلسل الفوترة الإلكترونية. «مؤقت حتى اعتماد المالك».
