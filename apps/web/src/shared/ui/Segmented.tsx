@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { cx } from '@/shared/ui';
 
 export interface SegmentedItem<K extends string> {
@@ -11,7 +11,7 @@ export interface SegmentedItem<K extends string> {
  * [DECISIONS §46 M3]. From the `md` width up it is the box the pages drew by hand: the options side by side in a thin
  * border, the chosen one filled. On a phone each option is a 44px target. The options are buttons in a named group,
  * the chosen one `aria-pressed` — one of them is always chosen. When the options do not fit a phone's width, the box
- * scrolls sideways inside itself and never widens the page.
+ * scrolls sideways inside itself and never widens the page; the chosen option is kept in view, as `Tabs` does.
  */
 export function Segmented<K extends string>({
   items,
@@ -28,8 +28,22 @@ export function Segmented<K extends string>({
   /** Classes added to the box (its margin, or `grow` to fill a row). */
   className?: string;
 }) {
+  const box = useRef<HTMLDivElement>(null);
+
+  // Scroll the box itself, never the page, so the chosen option is fully visible (the same as `Tabs`).
+  useEffect(() => {
+    const row = box.current;
+    const chosen = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!row || !chosen || row.scrollWidth <= row.clientWidth) return;
+    const r = row.getBoundingClientRect();
+    const b = chosen.getBoundingClientRect();
+    const delta = b.left < r.left ? b.left - r.left : b.right > r.right ? b.right - r.right : 0;
+    if (delta) row.scrollBy({ left: delta });
+  }, [value]);
+
   return (
     <div
+      ref={box}
       role="group"
       aria-label={label}
       // The text size sits on the box: the global `button { font: inherit }` outranks a button's own classes.

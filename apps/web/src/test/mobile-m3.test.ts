@@ -40,6 +40,7 @@ const PAGES = [
   'pages/news/NewsEditorDialog.tsx',
   'pages/tickets/TicketsListPage.tsx',
   'pages/tickets/TicketDetailPage.tsx',
+  'pages/reports/NewReportDialog.tsx',
 ];
 
 describe('M3 — Segmented, the small view switch', () => {
@@ -235,5 +236,65 @@ describe('M3 — the desktop is untouched', () => {
         f,
       ).toEqual([]);
     }
+  });
+});
+
+describe('M3 — after the independent review (2026-12-23)', () => {
+  // Source checks that ignore line breaks and spacing, so a Prettier pass cannot break them.
+  const flat = (s: string) => s.replace(/\s+/g, '');
+  const has = (f: string, snippet: string) => expect(flat(read(f)), f).toContain(flat(snippet));
+
+  it('a wrapping row of filters does not wrap in the phone sheet, and its fields never shrink', () => {
+    const css = flat(read('styles.css'));
+    const rule = css.match(/\.ui-filter-bar-open\{grid-template-columns[^}]*\}/)?.[0] ?? '';
+    expect(rule).toContain('flex-direction:column');
+    expect(rule).toContain('flex-wrap:nowrap');
+    expect(css).toMatch(/\.ui-filter-bar-open>\*\{grid-column:1\/-1;flex-shrink:0;\}/);
+    // The notification centre's groups are the one `flex flex-wrap` FilterBar of the portal.
+    has('pages/NotificationsPage.tsx', '<FilterBar className="mb-3 flex flex-wrap gap-1"');
+  });
+
+  it("the ticket's rating stars are 44px on a phone", () => {
+    has(
+      'pages/tickets/TicketDetailPage.tsx',
+      'className="p-1 max-md:inline-flex max-md:size-11 max-md:items-center max-md:justify-center"',
+    );
+  });
+
+  it('«رفع تقرير» has FormActions and DateInput, and a 44px remove button for a photo', () => {
+    const f = 'pages/reports/NewReportDialog.tsx';
+    const src = read(f);
+    expect(src).toContain('<FormActions>');
+    expect(src).not.toMatch(/className="flex justify-end gap-2"/);
+    expect(src).not.toMatch(/type="date"/);
+    for (const field of ['eventDate', 'periodFrom', 'periodTo'])
+      has(f, `<DateInput {...form.register('${field}'`);
+    has(f, '<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">');
+    expect(src).toMatch(/aria-label=\{t\('reports\.event\.removePhoto'[\s\S]*?max-md:size-11/);
+  });
+
+  it("the shared calendar's department filter is behind «تصفية», the period buttons in the header", () => {
+    const f = 'pages/marketing/SharedCalendarPage.tsx';
+    has(f, "import { FilterBar } from '@/shared/ui/FilterBar';");
+    has(f, "active={department ? 1 : 0} onClear={() => setDepartment('')}");
+    has(f, '<CalendarToolbar cal={cal} />');
+    expect(flat(read(f)).indexOf('<CalendarToolbar')).toBeLessThan(flat(read(f)).indexOf('<FilterBar'));
+  });
+
+  it("the board's due-date box names itself in the phone sheet", () => {
+    has(
+      'pages/tasks/BoardPage.tsx',
+      `<label className="flex flex-col gap-1.5">
+        <span className="text-sm font-medium text-slate-700 md:hidden">{t('tasks.dueBefore')}</span>
+        <DateInput`,
+    );
+    expect(t('tasks.dueBefore')).toBe('تستحق قبل');
+  });
+
+  it('Segmented keeps the chosen option in view when its box scrolls, as Tabs does', () => {
+    const src = flat(read('shared/ui/Segmented.tsx'));
+    expect(src).toContain(flat(`row?.querySelector<HTMLElement>('[aria-pressed="true"]')`));
+    expect(src).toContain(flat('if (delta) row.scrollBy({ left: delta });'));
+    expect(src).toContain('ref={box}');
   });
 });

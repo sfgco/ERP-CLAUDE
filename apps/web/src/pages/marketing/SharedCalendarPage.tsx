@@ -13,6 +13,7 @@ import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { PeoplePicker } from '@/shared/ui/PeoplePicker';
 import { Alert, Badge, Button, DateInput, Dialog, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { CalendarGrid, CalendarToolbar, useCalendarRange } from './CalendarGrid';
 import { CheckList } from './ProjectsPage';
 import { recordLink } from '@/lib/links';
@@ -126,7 +127,12 @@ export function SharedCalendarPage() {
           <Alert kind="info">{m.reader ? t('calendar.sharedReaderNote') : t('mkt.shared.notMember')}</Alert>
         </div>
       )}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      {/* The department filter: on a phone behind the filter button; the period buttons stay in the header (DECISIONS §46 M3). */}
+      <FilterBar
+        className="mb-3 flex flex-wrap items-center gap-2"
+        active={department ? 1 : 0}
+        onClear={() => setDepartment('')}
+      >
         <Select
           className="w-full sm:w-64"
           value={department}
@@ -141,7 +147,7 @@ export function SharedCalendarPage() {
           ))}
         </Select>
         <span className="text-xs text-slate-500">{t('calendar.sharedDepartmentsHint')}</span>
-      </div>
+      </FilterBar>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (

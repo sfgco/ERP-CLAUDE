@@ -391,7 +391,7 @@ export function TicketDetailPage() {
                     type="button"
                     onClick={() => setScore(n)}
                     aria-label={String(n)}
-                    className="p-1"
+                    className="p-1 max-md:inline-flex max-md:size-11 max-md:items-center max-md:justify-center"
                   >
                     <Star
                       className={cx(

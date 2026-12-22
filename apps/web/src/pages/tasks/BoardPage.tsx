@@ -186,11 +186,15 @@ export function BoardPage() {
             </option>
           ))}
         </Select>
-        <DateInput
-          value={dueTo}
-          onChange={(e) => setDueTo(e.target.value)}
-          aria-label={t('tasks.dueBefore')}
-        />
+        {/* A date box says nothing by itself: in the phone's sheet its name shows above it (DECISIONS §46 M3). */}
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium text-slate-700 md:hidden">{t('tasks.dueBefore')}</span>
+          <DateInput
+            value={dueTo}
+            onChange={(e) => setDueTo(e.target.value)}
+            aria-label={t('tasks.dueBefore')}
+          />
+        </label>
         <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={t('common.status')}>
           <option value="">{t('tasks.allStatuses')}</option>
           {TASK_STATUSES.map((s) => (
