@@ -124,8 +124,9 @@ pnpm wt:check hr               # quick check + shared-files list + ff-mergeable?
 5. **Before merging a department branch into `main`** (DECISIONS §37, owner's approval 2026-12-13): `pnpm wt:sync <dept>`
    so the branch contains `origin/main`; `pnpm wt:check <dept>` — the quick check (lint, typecheck, format of the changed
    files, the web build when touched, the smoke tests and the tests of the modules the branch changed; shared files
-   listed); push; **CI green on the branch with the full suite** — the `check` status, which needs `static` and all four
-   `api-tests` shards; the owner's explicit approval; then on `erp-1`:
+   listed); push; **CI green on the branch with the full suite** — the `check` status, which needs `static`, all four
+   `api-tests` shards and `security` (the secret scan and the dependency audit, DECISIONS §48); the owner's explicit
+   approval; then on `erp-1`:
    `git pull --ff-only && git merge --ff-only <branch> && git push`. The full suite runs locally only on demand
    (`pnpm wt:check <dept> --full`). Never a merge commit on `main`, never a force-push, never a merge without the
    owner's word.
