@@ -20,6 +20,7 @@ import { staleForGovernance } from '../../core/insights/stale';
 import { mountApprovedAttachments } from './attachments.routes';
 import { GOV_ATTACHMENTS_DESK } from './attachments.service';
 import { lettersRouter } from './letters.routes';
+import { incomingRouter } from './incoming.routes';
 
 /**
  * Governance and Oversight API [GOV; docs/GOV_PLAN.md], mounted at `/api/v1/governance`. Who may call a route is
@@ -50,6 +51,8 @@ const r = governanceRouter;
 r.get('/meta', ...authed, json((req) => meta.govMeta(req)));
 // GOV-r د «الخطابات الصادرة» [DECISIONS §34 GOV-r]: its own router (`letters.routes.ts`).
 r.use('/letters', lettersRouter);
+// NUM2 G9 «الخطابات والمستندات الواردة» [POL-ADM-001 control 8; DECISIONS §47 «الوارد»]: its own router (`incoming.routes.ts`).
+r.use('/incoming', incomingRouter);
 r.get('/people', ...authed, member('اختيار الموظف المسؤول'), json((req) => meta.departmentPeople(req, String(req.query.departmentId ?? ''))));
 
 // ---- Tasks [GOV §1.8, §1.9, §3] ----------------------------------------------------------------------------------

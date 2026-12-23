@@ -6,9 +6,11 @@ import { riyadhDate } from './core/dates/businessDays';
 import { GovEvent, GovNote, GovNotice, GovTask } from './modules/governance/model';
 import { GovLetter } from './modules/governance/letters.model';
 import { GovApprovedAttachment } from './modules/governance/attachments.model';
+import { GovIncoming } from './modules/governance/incoming.model';
+import { cancelIncoming, createIncoming } from './modules/governance/incoming.service';
 import { createLetter, forwardLetter, approveLetter, submitLetter } from './modules/governance/letters.service';
 import { createApprovedAttachment } from './modules/governance/attachments.service';
-import { approvedAttachmentInputSchema, govActionInputSchema, govLetterInputSchema, govNoteInputSchema, govNoticeInputSchema, targetChangeSchema, targetInputSchema } from '@eayni/shared';
+import { approvedAttachmentInputSchema, govActionInputSchema, govIncomingInputSchema, govLetterInputSchema, govNoteInputSchema, govNoticeInputSchema, targetChangeSchema, targetInputSchema } from '@eayni/shared';
 import { openMyNotice, sendNotice } from './modules/governance/notices.service';
 import { createNote, requestAction } from './modules/governance/notes.service';
 import { changeGovTarget, createGovTarget } from './modules/governance/targets.service';
@@ -108,6 +110,7 @@ export async function seedGovernance(): Promise<Record<string, number>> {
   out.govTargets = await seedGovTargets();
   out.govLetters = await seedGovLetters();
   out.govApprovedAttachments = await seedGovApprovedAttachments();
+  out.govIncoming = await seedGovIncoming();
   return out;
 }
 
@@ -219,4 +222,45 @@ async function seedGovApprovedAttachments(): Promise<number> {
     await createApprovedAttachment(req, approvedAttachmentInputSchema.parse({ title: it.title, category: it.category, audience: 'all', departmentIds: [], fileId }));
   }
   return GovApprovedAttachment.countDocuments();
+}
+
+/**
+ * POL-ADM-001 control 8 [DECISIONS §47 NUM2 «الوارد» I10]: three incoming documents registered by ziad through the
+ * service, so each takes its real `NTC-REC-YYYY-NNN` and keeps the sender's own number — one referred to Sales (its
+ * manager is told), one not referred, one cancelled with its reason (it keeps its number). The entities, their numbers
+ * and every text are invented; no address, signature or stamp of the cooperative.
+ */
+async function seedGovIncoming(): Promise<number> {
+  if (await GovIncoming.exists({})) return GovIncoming.countDocuments();
+  const ziad = await govUser('ziad@eayni.local');
+  const sales = await Department.findOne({ code: 'sales', deletedAt: null }).lean();
+  if (!ziad) return 0;
+  const req = await reqOf(ziad);
+  const register = async (input: Record<string, unknown>) =>
+    String(((await createIncoming(req, govIncomingInputSchema.parse(input))) as { _id: unknown })._id);
+  await register({
+    senderName: 'جمعية الريادة البيئية (اسم تجريبي)',
+    originalNumber: 'T-0147',
+    originalDate: dayOffset(-5),
+    receivedDate: dayOffset(-3),
+    subject: 'طلب عرض خدمات فرز للمجمع السكني التجريبي',
+    summary: 'تطلب الجهة عرضاً لخدمات الفرز وجدولة زيارة ميدانية.',
+    ...(sales ? { referredDepartmentId: String(sales._id) } : {}),
+  });
+  await register({
+    senderName: 'مؤسسة الواحة للخدمات (اسم تجريبي)',
+    originalNumber: 'T-2210',
+    receivedDate: dayOffset(-1),
+    subject: 'إفادة بمواعيد الإجازة الرسمية لدى الجهة',
+    notes: 'للعلم فقط.',
+  });
+  const cancelled = await register({
+    senderName: 'شركة الأفق التجريبية',
+    originalNumber: 'T-0031',
+    originalDate: dayOffset(-2),
+    receivedDate: dayOffset(0),
+    subject: 'خطاب تعاون مقيد بالخطأ',
+  });
+  await cancelIncoming(req, cancelled, 'قُيّد بالخطأ: المستند ليس موجهاً إلى الجمعية');
+  return GovIncoming.countDocuments();
 }

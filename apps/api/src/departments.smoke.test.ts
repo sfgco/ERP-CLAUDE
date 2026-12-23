@@ -87,7 +87,8 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
     // g1 [GOV §1.8, §3; DECISIONS §34]: the tasks and the Governance manager's settings.
     // g2: the notices register and «إشعاراتي من الحوكمة».
     // GOV-r د [DECISIONS §34 GOV-r]: «الخطابات الصادرة» and their settings.
-    endpoints: ['/governance/meta', '/governance/tasks', '/governance/settings', '/governance/notices', '/governance/my-notices', '/governance/notes', '/governance/targets', '/governance/dashboard', '/governance/compliance', '/governance/departments', '/governance/employees', '/governance/reports', '/governance/log', '/governance/attachments', '/governance/attachments/log', '/governance/letters', '/governance/letters/meta', '/governance/letters/settings', '/coding/meta', '/coding/register', '/coding/registry', '/coding/settings'],
+    // NUM2 G9 [DECISIONS §47 «الوارد»]: «الخطابات والمستندات الواردة».
+    endpoints: ['/governance/meta', '/governance/tasks', '/governance/settings', '/governance/notices', '/governance/my-notices', '/governance/notes', '/governance/targets', '/governance/dashboard', '/governance/compliance', '/governance/departments', '/governance/employees', '/governance/reports', '/governance/log', '/governance/attachments', '/governance/attachments/log', '/governance/letters', '/governance/letters/meta', '/governance/letters/settings', '/governance/incoming', '/governance/incoming/meta', '/coding/meta', '/coding/register', '/coding/registry', '/coding/settings'],
     // NUM1 [DECISIONS §47]: «سجل الترميز» and «الترميز» — the Governance manager reads every number and manages the registry.
     permissions: ['governance.tasks', 'governance.reports', 'coding.register'],
   },

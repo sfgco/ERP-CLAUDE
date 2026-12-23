@@ -44,6 +44,13 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect((await GovLetter.find({ state: 'approved' }).lean()).map((l) => l.outgoing?.label)).toEqual([expect.stringMatching(/^LTR-OUT-\d{4}-001$/)]);
     expect(await GovLetter.countDocuments({ state: { $ne: 'approved' }, outgoing: { $ne: null } })).toBe(0);
     expect((await GovApprovedAttachment.find().sort({ _id: 1 }).lean()).map((a) => a.code?.slice(0, 7) ?? null)).toEqual(['POL-DOC', 'REG-DOC', 'PRO-DOC', null]);
+    // NUM2 G9 «الوارد» [DECISIONS §47 «الوارد» I10]: three registrations with their NTC-REC codes, one cancelled keeping its own.
+    const { GovIncoming } = await import('./modules/governance/incoming.model');
+    expect((await GovIncoming.find().sort({ code: 1 }).lean()).map((d) => [d.code.replace(/-\d{4}-/, '-YYYY-'), d.state])).toEqual([
+      ['NTC-REC-YYYY-001', 'registered'],
+      ['NTC-REC-YYYY-002', 'registered'],
+      ['NTC-REC-YYYY-003', 'cancelled'],
+    ]);
     expect(await GovNote.countDocuments()).toBe(2); // g3
     expect(await Target.countDocuments({ source: 'governance' })).toBe(3); // g4
     expect((await Target.findOne({ source: 'governance', measure: 'finance.revenue' }).lean())?.version).toBe(2); // the Sales manager's change

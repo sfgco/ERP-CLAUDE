@@ -1,5 +1,15 @@
 import { z } from 'zod';
-import { govBlank, govDay, govFiles, govId, govLimit, govNeed, govOptText, govPage, govText } from './governance';
+import {
+  govBlank,
+  govDay,
+  govFiles,
+  govId,
+  govLimit,
+  govNeed,
+  govOptText,
+  govPage,
+  govText,
+} from './governance';
 
 /**
  * «الخطابات والمستندات الواردة» — Governance's incoming register [POL-ADM-001 control 8; GOV §1.11; DECISIONS §47 C7,
@@ -38,7 +48,8 @@ export const GOV_INCOMING_READER_ROLES = ['gov_staff', 'gov_manager', 'executive
 
 // ---- The fields --------------------------------------------------------------------------------------------------
 const NO_NUMBER = 'لا يُقبل رقم القيد ولا حقل غير معروف: رقم القيد يصدره النظام عند القيد';
-const FROZEN = 'لا تتغير الجهة المرسلة ولا رقمها الأصلي ولا التواريخ ولا الموضوع ولا رقم القيد بعد القيد؛ يُعدَّل الملخص والملاحظات وتُضاف المرفقات';
+const FROZEN =
+  'لا تتغير الجهة المرسلة ولا رقمها الأصلي ولا التواريخ ولا الموضوع ولا رقم القيد بعد القيد؛ يُعدَّل الملخص والملاحظات وتُضاف المرفقات';
 
 /** «قيد وارد جديد»: strict — no code, number, serial, year or state is ever accepted from a caller (controls 1, 2). */
 export const govIncomingInputSchema = z
@@ -51,7 +62,12 @@ export const govIncomingInputSchema = z
         'اسم الجهة المرسلة لا يتجاوز 200 حرف',
         'اسم الجهة المرسلة قصير: حرفان على الأقل',
       ),
-      originalNumber: govText('رقم المستند لدى الجهة المرسلة مطلوب', 1, 100, 'الرقم الأصلي لا يتجاوز 100 حرف'),
+      originalNumber: govText(
+        'رقم المستند لدى الجهة المرسلة مطلوب',
+        1,
+        100,
+        'الرقم الأصلي لا يتجاوز 100 حرف',
+      ),
       originalDate: govBlank(govDay('تاريخ المستند الأصلي')),
       receivedDate: govDay('تاريخ الاستلام'),
       subject: govText(
