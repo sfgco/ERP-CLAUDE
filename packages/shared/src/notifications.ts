@@ -289,6 +289,8 @@ export const NOTIFICATION_TYPES = [
   'gov.letter.forwarded', // Governance forwarded a letter for approval (the executive)
   'gov.letter.returned', // a letter was returned for changes with a reason (its author)
   'gov.letter.approved', // the executive approved a letter: its number is final (its author)
+  // «الوارد» [POL-ADM-001 control 8; DECISIONS §47 NUM2 «الوارد» I6]: an incoming document was referred to the department.
+  'gov.incoming.referred', // (the managers of the department it is referred to)
   'bd.notice', // Business Development b3 [BD §1.7 «الإشعارات»; DECISIONS §35 Q19] a notice from BD; its readAt is the read state
   'bd.project.created', // b3 [BD §4] a development project names you responsible or concerns your department
   'bd.project.obstacle', // b3 [BD §4 «المعوقات»] an obstacle stopped a project (BD, its manager)
@@ -579,6 +581,7 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'gov.letter.forwarded': 'خطاب صادر بانتظار اعتمادك',
   'gov.letter.returned': 'أُعيد خطاب صادر للتعديل',
   'gov.letter.approved': 'اعتُمد الخطاب الصادر',
+  'gov.incoming.referred': 'مستند وارد محال إلى إدارتك',
   'bd.notice': 'إشعار من تطوير الأعمال',
   'bd.project.created': 'مشروع تطويري جديد',
   'bd.project.obstacle': 'تعثر مشروع تطويري',
