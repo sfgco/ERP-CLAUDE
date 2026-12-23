@@ -794,18 +794,36 @@ export async function visitCalendarItems(req: AuthedRequest, from: Date, to: Dat
   const f: Record<string, unknown> = { deletedAt: null, scheduledStart: { $lt: to }, scheduledEnd: { $gt: from } };
   if (!r.reader) f.$or = [{ assigneeUserIds: me }, { followerUserIds: me }, ...(teams.length ? [{ teamId: { $in: teams } }] : [])];
   const rows = await OpsVisit.find(f).sort({ scheduledStart: 1 }).limit(500).lean();
-  return rows.map((v) => ({
-    _id: `visit-${v._id}`,
-    title: `${OPS_VISIT_TYPE_AR[v.type as OpsVisitType]}: ${v.beneficiaryName ?? ''} — ${v.number}`,
-    type: 'visit',
-    status: v.state,
-    startAt: v.scheduledStart,
-    endAt: v.scheduledEnd,
-    allDay: false,
-    readOnly: true,
-    location: [v.site?.region, v.site?.city, v.site?.address].filter(Boolean).join(' — '),
-    link: { type: 'ops_visit', id: String(v._id), label: v.number },
-  }));
+  // QA-c OPS-3 [OPS §3, §7]: the visit page opens for the desk and the visit's people (`load`); a follower from the
+  // referring side opens the request he follows instead — when its module lets him (the record-access registry) — and
+  // reads the item without a link otherwise.
+  const mine = String(me);
+  const myTeams = new Set(teams.map(String));
+  const opens = new Map<string, boolean>();
+  const items: CalendarItem[] = [];
+  for (const v of rows) {
+    const holds = r.reader || v.assigneeUserIds.some((u) => String(u) === mine) || (!!v.teamId && myTeams.has(String(v.teamId)));
+    let link: CalendarItem['link'] = { type: 'ops_visit', id: String(v._id), label: v.number };
+    if (!holds) {
+      const type = SOURCE_RECORD_TYPE[v.sourceType];
+      const key = `${v.sourceType}:${v.sourceId}`;
+      if (type && !opens.has(key)) opens.set(key, await canAccessRecord(req, type, String(v.sourceId)));
+      link = type && opens.get(key) ? { type, id: String(v.sourceId), label: v.sourceNumber ?? v.number } : undefined;
+    }
+    items.push({
+      _id: `visit-${v._id}`,
+      title: `${OPS_VISIT_TYPE_AR[v.type as OpsVisitType]}: ${v.beneficiaryName ?? ''} — ${v.number}`,
+      type: 'visit',
+      status: v.state,
+      startAt: v.scheduledStart,
+      endAt: v.scheduledEnd,
+      allDay: false,
+      readOnly: true,
+      location: [v.site?.region, v.site?.city, v.site?.address].filter(Boolean).join(' — '),
+      link,
+    });
+  }
+  return items;
 }
 
 /** The record a visit's source opens (the platform's record types; `apps/web/src/lib/links.ts` routes each one). */

@@ -39,6 +39,15 @@ describe('Operations O2 — field visits, the field screen, weights, scrap, cale
     const to = new Date(Date.now() + 3 * 86_400_000).toISOString();
     const cal = await api(fx.t.fahad).get(`/calendar/events?from=${from}&to=${to}`);
     expect(JSON.stringify(cal.body)).toContain(v.body.number);
+    // QA-c OPS-3 [OPS §3]: the assignee's item opens the visit; the Sales owner follows it on his calendar and opens his
+    // request — never the visit page, which answers him 404.
+    const item = (r: { body: { items: { _id: string; link?: { type: string; id: string } }[] } }) => r.body.items.find((i) => i._id === `visit-${v.body._id}`);
+    expect(item(cal)?.link).toMatchObject({ type: 'ops_visit', id: v.body._id });
+    const followed = await api(fx.t.sami).get(`/calendar/events?from=${from}&to=${to}`);
+    expect(followed.status, JSON.stringify(followed.body)).toBe(200);
+    expect(item(followed)?.link).toMatchObject({ type: 'sales_request', id: rental.id });
+    expect((await api(fx.t.sami).get(`/ops/visits/${v.body._id}`)).status).toBe(404);
+    expect((await api(fx.t.sami).get(`/sales/requests/${rental.id}`)).status).toBe(200);
     expect(await Notification.exists({ userId: fx.u.fahad._id, type: 'ops.visit.assigned' })).toBeTruthy();
     // «مهامي» lists it without a task row.
     const related = await api(fx.t.fahad).get('/tasks/related');
