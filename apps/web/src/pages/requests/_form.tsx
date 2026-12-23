@@ -312,10 +312,10 @@ export function RequestFields({
         <>
           {text('addressedTo', t('requests.fields.addressedTo'))}
           {text('purpose', t('requests.fields.purpose'))}
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-sm max-md:min-h-11">
             <input type="checkbox" {...form.register('detailed')} /> {t('requests.fields.detailed')}
           </label>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-sm max-md:min-h-11">
             <input type="checkbox" {...form.register('chamberAttestation')} />{' '}
             {t('requests.fields.chamberAttestation')}
           </label>
@@ -340,7 +340,7 @@ export function RequestFields({
               {advOverCap ? ` ${t('requests.advanceInstalmentOverCap', { pct: (advanceInstalmentCapBp ?? 1000) / 100 })}` : ''}
             </Alert>
           )}
-          <label className="flex items-start gap-2 text-sm">
+          <label className="flex items-start gap-2 text-sm max-md:min-h-11">
             <input type="checkbox" className="mt-1" {...form.register('scheduleConsent')} /> {t('requests.fields.scheduleConsent')}
           </label>
           {reason()}

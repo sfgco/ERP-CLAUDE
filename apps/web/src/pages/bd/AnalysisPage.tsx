@@ -5,7 +5,7 @@ import { get } from '@/lib/api';
 import { Card, EmptyState, Field, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
 import { OID, PeriodPicker, cardValue } from '../governance/HomePage';
 import { useBdMeta } from './_data';
-import { BdReaderOnly } from './_ui';
+import { BdReaderOnly, TAP } from './_ui';
 
 /**
  * «التحليل والتقارير — تحليل نتائج الإدارات» [BD §1.7, §1.3; plan §12.2]: per department, its targets in the one store for
@@ -82,7 +82,7 @@ export function BdAnalysisPage() {
           </div>
           {meta.data?.door && (
             <p className="mt-2 text-sm">
-              <Link className="text-brand-700 hover:underline" to="/bd/departments">
+              <Link className={`text-brand-700 hover:underline ${TAP}`} to="/bd/departments">
                 {t('bd.analysis.reports')}
               </Link>
             </p>
@@ -99,7 +99,8 @@ export function BdAnalysisPage() {
                 <EmptyState title={t('bd.analysis.empty')} />
               ) : (
                 <Card title={t('bd.analysis.byDepartment')}>
-                  <Table head={[t('bd.door.department'), t('bd.analysis.targets'), t('bd.analysis.below'), t('bd.analysis.achieved'), t('bd.analysis.exceeded'), t('bd.analysis.noActual'), t('bd.analysis.achievement'), t('bd.analysis.moneyGap')]}>
+                  {/* On a phone: the department, its targets, those below, the achievement and the money gap (DECISIONS §46 M8). */}
+                  <Table primary={[0, 1, 2, 6, 7]} head={[t('bd.door.department'), t('bd.analysis.targets'), t('bd.analysis.below'), t('bd.analysis.achieved'), t('bd.analysis.exceeded'), t('bd.analysis.noActual'), t('bd.analysis.achievement'), t('bd.analysis.moneyGap')]}>
                     {q.data.departments.map((d) => (
                       <tr key={d.departmentId}>
                         <Td className="min-w-36">
@@ -149,7 +150,7 @@ export function BdAnalysisPage() {
               </Card>
               {q.data.targets.length > 0 && (
                 <Card title={t('bd.analysis.departmentTargets')}>
-                  <Table head={[t('gov.targets.number'), t('gov.targets.measure'), t('gov.targets.site'), t('bd.analysis.achievement'), t('gov.targets.status')]}>
+                  <Table primary={[0, 1, 2, 3, 4]} head={[t('gov.targets.number'), t('gov.targets.measure'), t('gov.targets.site'), t('bd.analysis.achievement'), t('gov.targets.status')]}>
                     {q.data.targets.map((r) => (
                       <tr key={r._id}>
                         <Td>

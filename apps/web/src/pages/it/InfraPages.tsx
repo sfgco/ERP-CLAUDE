@@ -11,6 +11,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { Attachments, FilesInput, Row, type Picked } from '../procurement/_ui';
 import { DialogButtons, LocationPicker, useAssetsMeta, type AssetsMeta } from './AssetsPages';
 import { query, useItMeta, itMoney } from './_data';
+import { TAP, TAP_ROW } from './_ui';
 
 /**
  * it3 screens [IT §7.4, §7.5 «الأنظمة والمنصات», §7.6; DECISIONS §32 Q17–Q20, Q22–Q24]: vendor contracts (computed
@@ -149,7 +150,7 @@ export function ItContractsPage() {
       {!q.data.items.length ? (
         <EmptyState title={t('it.contracts.empty')} />
       ) : (
-        <Table head={[t('it.contracts.fields.number'), t('it.contracts.fields.vendor'), t('it.contracts.fields.service'), t('it.contracts.fields.value'), t('it.contracts.fields.end'), t('it.contracts.fields.state')]}>
+        <Table primary={[0, 1, 3, 4, 5]} head={[t('it.contracts.fields.number'), t('it.contracts.fields.vendor'), t('it.contracts.fields.service'), t('it.contracts.fields.value'), t('it.contracts.fields.end'), t('it.contracts.fields.state')]}>
           {q.data.items.map((c) => (
             <tr key={c._id} className="border-t border-slate-100">
               <Td>
@@ -351,14 +352,14 @@ export function ItContractPage() {
           </Row>
           {c.previous && (
             <Row label={t('it.contracts.previous')}>
-              <Link to={`/it/contracts/${c.previous._id}`} className="font-mono text-brand-700" dir="ltr">
+              <Link to={`/it/contracts/${c.previous._id}`} className={`font-mono text-brand-700 ${TAP}`} dir="ltr">
                 {c.previous.number}
               </Link>
             </Row>
           )}
           {c.renewedBy && (
             <Row label={t('it.contracts.renewedBy')}>
-              <Link to={`/it/contracts/${c.renewedBy._id}`} className="font-mono text-brand-700" dir="ltr">
+              <Link to={`/it/contracts/${c.renewedBy._id}`} className={`font-mono text-brand-700 ${TAP}`} dir="ltr">
                 {c.renewedBy.number}
               </Link>
             </Row>
@@ -405,7 +406,7 @@ export function ItContractPage() {
             <ul className="space-y-1 text-sm">
               {c.outages.map((o) => (
                 <li key={o._id}>
-                  <Link to={`/it/outages/${o._id}`} className="font-mono text-brand-700" dir="ltr">
+                  <Link to={`/it/outages/${o._id}`} className={`font-mono text-brand-700 ${TAP}`} dir="ltr">
                     {o.number}
                   </Link>{' '}
                   {o.title} · {formatDateTime(o.startedAt)}
@@ -732,7 +733,7 @@ function SystemDialog({ s, kinds, onClose }: { s: SystemFull | null; kinds: { co
           <Input dir="ltr" value={f.version} onChange={(ev) => up({ version: ev.target.value })} />
         </Field>
       </div>
-      <label className="flex items-center gap-2 text-sm">
+      <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
         <input type="checkbox" checked={f.critical} onChange={(ev) => up({ critical: ev.target.checked })} />
         {t('it.systems.fields.critical')}
       </label>
@@ -788,7 +789,7 @@ export function ItSystemPage() {
           <Row label={t('it.systems.fields.hosting')}>{[s.hosting, s.hostAssetNumber].filter(Boolean).join(' — ') || '—'}</Row>
           <Row label={t('it.systems.fields.contract')}>
             {s.contractId ? (
-              <Link to={`/it/contracts/${s.contractId}`} className="font-mono text-brand-700" dir="ltr">
+              <Link to={`/it/contracts/${s.contractId}`} className={`font-mono text-brand-700 ${TAP}`} dir="ltr">
                 {s.contractNumber}
               </Link>
             ) : (
@@ -825,7 +826,7 @@ export function ItSystemPage() {
             <ul className="space-y-1 text-sm">
               {s.outages.map((o) => (
                 <li key={o._id}>
-                  <Link to={`/it/outages/${o._id}`} className="font-mono text-brand-700" dir="ltr">
+                  <Link to={`/it/outages/${o._id}`} className={`font-mono text-brand-700 ${TAP}`} dir="ltr">
                     {o.number}
                   </Link>{' '}
                   {o.title} · {formatDateTime(o.startedAt)} <Badge tone={o.ongoing ? 'red' : 'slate'}>{o.ongoing ? t('it.outages.ongoing') : t('it.outages.ended')}</Badge>
@@ -937,7 +938,7 @@ export function ItOutagesPage() {
       {!q.data.items.length ? (
         <EmptyState title={t('it.outages.empty')} />
       ) : (
-        <Table head={[t('it.outages.fields.number'), t('it.outages.fields.kind'), t('it.outages.fields.hit'), t('it.outages.fields.started'), t('it.outages.fields.duration'), t('it.outages.fields.state')]}>
+        <Table primary={[0, 2, 3, 5]} head={[t('it.outages.fields.number'), t('it.outages.fields.kind'), t('it.outages.fields.hit'), t('it.outages.fields.started'), t('it.outages.fields.duration'), t('it.outages.fields.state')]}>
           {q.data.items.map((o) => (
             <tr key={o._id} className="border-t border-slate-100">
               <Td>
@@ -1003,7 +1004,7 @@ function OutageDialog({ kinds, onClose }: { kinds: { code: string; labelAr: stri
         <ul className="max-h-40 space-y-1 overflow-y-auto rounded border border-slate-200 p-2 text-sm">
           {(systems.data?.items ?? []).map((s) => (
             <li key={s._id}>
-              <label className="flex items-center gap-2">
+              <label className={`flex items-center gap-2 ${TAP_ROW}`}>
                 <input type="checkbox" checked={systemIds.includes(s._id)} onChange={(ev) => setSystemIds(ev.target.checked ? [...systemIds, s._id] : systemIds.filter((x) => x !== s._id))} />
                 {s.nameAr}
               </label>
@@ -1062,7 +1063,7 @@ export function ItOutagePage() {
               ? o.systems.map((s, i) => (
                   <span key={s._id}>
                     {i > 0 && t('common.listSeparator')}
-                    <Link to={`/it/systems/${s._id}`} className="text-brand-700">
+                    <Link to={`/it/systems/${s._id}`} className={`text-brand-700 ${TAP}`}>
                       {s.nameAr}
                     </Link>
                   </span>
@@ -1074,7 +1075,7 @@ export function ItOutagePage() {
               ? o.assets.map((a, i) => (
                   <span key={a._id}>
                     {i > 0 && t('common.listSeparator')}
-                    <Link to={`/it/assets/${a._id}`} className="font-mono text-brand-700" dir="ltr">
+                    <Link to={`/it/assets/${a._id}`} className={`font-mono text-brand-700 ${TAP}`} dir="ltr">
                       {a.number}
                     </Link>
                   </span>
@@ -1089,7 +1090,7 @@ export function ItOutagePage() {
         <Card title={t('it.outages.vendor')}>
           <Row label={t('it.systems.fields.contract')}>
             {o.contract ? (
-              <Link to={`/it/contracts/${o.contract._id}`} className="font-mono text-brand-700" dir="ltr">
+              <Link to={`/it/contracts/${o.contract._id}`} className={`font-mono text-brand-700 ${TAP}`} dir="ltr">
                 {o.contract.number}
               </Link>
             ) : (
@@ -1124,7 +1125,7 @@ export function ItOutagePage() {
             <ul className="space-y-1 text-sm">
               {o.linked.map((l) => (
                 <li key={l.sourceId}>
-                  <Link to={l.link} className="text-brand-700">
+                  <Link to={l.link} className={`text-brand-700 ${TAP}`}>
                     {l.label}
                   </Link>
                 </li>
@@ -1261,7 +1262,7 @@ export function ItInfrastructurePage() {
         <span>
           {t('it.infra.devices', { n: g.count, working: g.working })}{' '}
           {g.items.map((a) => (
-            <Link key={a._id} to={`/it/assets/${a._id}`} className="ms-1 font-mono text-xs text-brand-700" dir="ltr">
+            <Link key={a._id} to={`/it/assets/${a._id}`} className={`ms-1 font-mono text-xs text-brand-700 ${TAP}`} dir="ltr">
               {a.number}
             </Link>
           ))}
@@ -1277,7 +1278,7 @@ export function ItInfrastructurePage() {
         ? xs.map((s, i) => (
             <span key={s._id}>
               {i > 0 && t('common.listSeparator')}
-              <Link to={`/it/systems/${s._id}`} className="text-brand-700">
+              <Link to={`/it/systems/${s._id}`} className={`text-brand-700 ${TAP}`}>
                 {s.nameAr}
               </Link>{' '}
               <Badge tone={s.state === 'up' ? 'green' : 'red'}>{s.stateAr}</Badge>
@@ -1307,7 +1308,7 @@ export function ItInfrastructurePage() {
               <Row label={t('it.infra.outages')}>
                 {c.outages.open.length ? (
                   c.outages.open.map((o) => (
-                    <Link key={o._id} to={`/it/outages/${o._id}`} className="ms-1 font-mono text-xs text-red-700" dir="ltr">
+                    <Link key={o._id} to={`/it/outages/${o._id}`} className={`ms-1 font-mono text-xs text-red-700 ${TAP}`} dir="ltr">
                       {o.number}
                     </Link>
                   ))
@@ -1321,7 +1322,7 @@ export function ItInfrastructurePage() {
                   ? c.contracts.map((x, i) => (
                       <span key={x._id}>
                         {i > 0 && t('common.listSeparator')}
-                        <Link to={`/it/contracts/${x._id}`} className="font-mono text-brand-700" dir="ltr">
+                        <Link to={`/it/contracts/${x._id}`} className={`font-mono text-brand-700 ${TAP}`} dir="ltr">
                           {x.number}
                         </Link>{' '}
                         {x.serviceAr} <Badge tone={CONTRACT_TONE[x.state]}>{x.stateAr}</Badge>

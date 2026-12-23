@@ -37,7 +37,7 @@ export function Bars({ items, linkFor }: { items: { key: string; count: number; 
         return (
           <li key={i.key}>
             {to ? (
-              <Link to={to} className="block rounded px-1 hover:bg-slate-50">
+              <Link to={to} className="block rounded px-1 hover:bg-slate-50 max-md:grid max-md:min-h-11 max-md:items-center">
                 {row}
               </Link>
             ) : (

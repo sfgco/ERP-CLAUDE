@@ -7,25 +7,28 @@ import { createHmac } from 'node:crypto';
 
 const LOOPBACK = ['127.0.0.1', 'localhost', '::1', '[::1]'];
 
-/** The audit signs in with the seed's sample password: it runs only against this machine (the seed's own rule). */
-export function assertLoopbackUrl(url, what = 'server') {
+/**
+ * The audit signs in with the seed's sample password: it runs only against this machine (the seed's own rule).
+ * `tool` names the calling tool in the message (the QA sweep passes `check:qa`).
+ */
+export function assertLoopbackUrl(url, what = 'server', tool = 'check:mobile') {
   let host;
   try {
     host = new URL(url).hostname;
   } catch {
-    throw new Error(`check:mobile: ${what} address «${url}» is not a URL`);
+    throw new Error(`${tool}: ${what} address «${url}» is not a URL`);
   }
   if (!LOOPBACK.includes(host))
-    throw new Error(`check:mobile runs against this machine only — the ${what} ${host} is not local`);
+    throw new Error(`${tool} runs against this machine only — the ${what} ${host} is not local`);
 }
 
 /** The database the accounts are read from: loopback only, never an SRV (Atlas) address. */
-export function assertLocalMongo(uri) {
+export function assertLocalMongo(uri, tool = 'check:mobile') {
   if (uri.startsWith('mongodb+srv://'))
-    throw new Error('check:mobile reads accounts from the local database only — SRV/Atlas is not local');
+    throw new Error(`${tool} reads accounts from the local database only — SRV/Atlas is not local`);
   const host = new URL(uri.replace(/^mongodb:\/\//, 'http://')).hostname;
   if (!LOOPBACK.includes(host))
-    throw new Error(`check:mobile reads accounts from the local database only — ${host} is not local`);
+    throw new Error(`${tool} reads accounts from the local database only — ${host} is not local`);
 }
 
 function base32(s) {
@@ -33,7 +36,7 @@ function base32(s) {
   let bits = '';
   for (const c of s.replace(/=+$/, '').replace(/\s+/g, '').toUpperCase()) {
     const v = alphabet.indexOf(c);
-    if (v < 0) throw new Error('check:mobile: the second-factor key is not base32');
+    if (v < 0) throw new Error('the second-factor key is not base32 (check:mobile, check:qa)');
     bits += v.toString(2).padStart(5, '0');
   }
   return Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)));

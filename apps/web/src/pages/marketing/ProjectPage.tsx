@@ -12,19 +12,22 @@ import {
   Badge,
   Button,
   Card,
+  cx,
+  DateInput,
   Dialog,
   EmptyState,
   Field,
+  FormActions,
   Input,
   PageHeader,
   QueryError,
   Select,
   Spinner,
   Textarea,
-  cx,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
+import { Tabs } from '@/shared/ui/Tabs';
 import { useTasks } from '../tasks/_data';
 import {
   projectTone,
@@ -45,6 +48,7 @@ import { CampaignDialog } from './CampaignsPage';
 import { ContentList } from './ContentPage';
 
 import { ProjectExpensesTab, ProjectTicketsTab } from './RequestsPages';
+import { TAP, TAP_LINE } from './_ui';
 const TABS = [
   'data',
   'accounts',
@@ -120,24 +124,12 @@ export function ProjectPage() {
           </>
         }
       />
-      <div className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200" role="tablist">
-        {tabs.map((x) => (
-          <button
-            key={x}
-            role="tab"
-            aria-selected={tab === x}
-            onClick={() => setTab(x)}
-            className={cx(
-              'whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium',
-              tab === x
-                ? 'border-brand-700 text-brand-800'
-                : 'border-transparent text-slate-600 hover:text-slate-900',
-            )}
-          >
-            {t(`mkt.projects.tabs.${x}`)}
-          </button>
-        ))}
-      </div>
+      {/* The shared tab row [DECISIONS §46 M1, M6]: the same bar from `md` up; on a phone 44px tabs scrolling inside it. */}
+      <Tabs
+        items={tabs.map((x) => ({ key: x, label: t(`mkt.projects.tabs.${x}`) }))}
+        value={tab}
+        onChange={setTab}
+      />
       {tab === 'data' && <DataTab p={p} />}
       {tab === 'accounts' && p.can?.accounts && meta.data && (
         <AccountsTab projectId={p._id} meta={meta.data} />
@@ -266,7 +258,7 @@ function CampaignsTab({ p, meta }: { p: ProjectFull; meta?: MarketingMeta }) {
               <div className="min-w-0">
                 <Link
                   to={`/marketing/campaigns/${c._id}`}
-                  className="font-medium text-brand-700 hover:underline"
+                  className={cx('font-medium text-brand-700 hover:underline', TAP)}
                 >
                   {c.nameAr}
                 </Link>
@@ -299,7 +291,10 @@ function PlanTab({ projectId }: { projectId: string }) {
     <Card
       title={t('mkt.plans.kinds.operating')}
       actions={
-        <Link to={`/marketing/plans?kind=operating`} className="text-sm text-brand-700 hover:underline">
+        <Link
+          to={`/marketing/plans?kind=operating`}
+          className={cx('text-sm text-brand-700 hover:underline', TAP)}
+        >
           {t('nav.mktPlans')}
         </Link>
       }
@@ -314,7 +309,10 @@ function PlanTab({ projectId }: { projectId: string }) {
         <ul className="divide-y divide-slate-100">
           {q.data.items.map((pl) => (
             <li key={pl._id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-              <Link to={`/marketing/plans/${pl._id}`} className="font-medium text-brand-700 hover:underline">
+              <Link
+                to={`/marketing/plans/${pl._id}`}
+                className={cx('font-medium text-brand-700 hover:underline', TAP, 'max-md:gap-x-1')}
+              >
                 {pl.title} <span className="text-xs text-slate-500 tabular">v{pl.version}</span>
               </Link>
               <div className="flex items-center gap-2 text-sm">
@@ -345,7 +343,7 @@ function TasksTab({ projectId }: { projectId: string }) {
       actions={
         <Link
           to={`/marketing/tasks?link=marketing_project:${projectId}`}
-          className="text-sm text-brand-700 hover:underline"
+          className={cx('text-sm text-brand-700 hover:underline', TAP)}
         >
           {t('mkt.tasks.add')}
         </Link>
@@ -359,7 +357,10 @@ function TasksTab({ projectId }: { projectId: string }) {
         <ul className="divide-y divide-slate-100">
           {items.map((x) => (
             <li key={x._id} className="flex items-center justify-between gap-2 py-2 text-sm">
-              <Link to={`/tasks/${x._id}`} className="min-w-0 truncate text-brand-700 hover:underline">
+              <Link
+                to={`/tasks/${x._id}`}
+                className={cx('min-w-0 truncate text-brand-700 hover:underline', TAP_LINE)}
+              >
                 {x.title}
               </Link>
               <span className="flex shrink-0 items-center gap-2">
@@ -519,20 +520,20 @@ function EditDialog({ p, meta, onClose }: { p: ProjectFull; meta: MarketingMeta;
         </Field>
         <div className="grid grid-cols-2 gap-2">
           <Field label={t('mkt.projects.startDate')} required>
-            <Input type="date" dir="ltr" value={f.startDate} onChange={up('startDate')} required />
+            <DateInput value={f.startDate} onChange={up('startDate')} required />
           </Field>
           <Field label={t('mkt.projects.endDate')}>
-            <Input type="date" dir="ltr" value={f.endDate} onChange={up('endDate')} />
+            <DateInput value={f.endDate} onChange={up('endDate')} />
           </Field>
         </div>
-        <div className="flex justify-end gap-2 pt-2">
+        <FormActions className="pt-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -569,7 +570,7 @@ function StateDialog({ p, onClose }: { p: ProjectFull; onClose: () => void }) {
         <Field label={t('mkt.common.reason')} required={needsReason}>
           <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
@@ -580,7 +581,7 @@ function StateDialog({ p, onClose }: { p: ProjectFull; onClose: () => void }) {
           >
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );

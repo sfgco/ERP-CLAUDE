@@ -7,10 +7,11 @@ import { get, patch, post, type Paged } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { PHASE_TONE, casePath, query, sar, usePrcMeta, type PrcCaseCard, type PrcCaseFull, type PrcSupplierRefValue } from './_data';
-import { Attachments, EventList, FilesInput, ItemsList, PriorityBadge, Row, SourceLog, SupplierPicker, type Picked } from './_ui';
+import { Attachments, EventList, FILTER_CARD, FilesInput, ItemsList, PriorityBadge, Row, SourceLog, SupplierPicker, TAP, type Picked } from './_ui';
 import { QuotesPanel, useQuotes } from './QuotesPanel';
 import { IssueOrderDialog, OrderSummaryCard } from './SupplyPages';
 
@@ -48,7 +49,8 @@ export function PrcInboxPage() {
   return (
     <>
       <PageHeader title={t('prc.inbox.title')} subtitle={t('prc.inbox.subtitle')} />
-      <Card>
+      {/* On a phone the filters fold behind one filter button [DECISIONS §46 M1, M2, M7]; from `md` up the card as it was. */}
+      <Card className={FILTER_CARD}>
         {(filters.phases || filters.decision) && (
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <Badge tone="blue">{t('prc.dashboard.filtered')}</Badge>
@@ -66,6 +68,13 @@ export function PrcInboxPage() {
             </Button>
           </div>
         )}
+        <FilterBar
+          active={activeFilterCount(filters)}
+          onClear={() => {
+            setParams(new URLSearchParams(), { replace: true });
+            setPage(1);
+          }}
+        >
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <Input placeholder={t('prc.inbox.search')} value={filters.q} onChange={(e) => set('q', e.target.value)} />
           <Select value={filters.source} onChange={(e) => set('source', e.target.value)} aria-label={t('prc.inbox.source')}>
@@ -117,6 +126,7 @@ export function PrcInboxPage() {
             </label>
           ))}
         </div>
+        </FilterBar>
       </Card>
       <div className="mt-4">
         {q.isError ? (
@@ -218,7 +228,7 @@ export function PrcCasePage() {
         title={`${c.number} — ${c.title || c.typeAr}`}
         subtitle={`${c.sourceAr} — ${c.departmentAr}`}
         actions={
-          <Link to={c.source.link} className="text-sm text-brand-700 hover:underline">
+          <Link to={c.source.link} className={`text-sm text-brand-700 hover:underline ${TAP}`}>
             {t('prc.case.openSource')}
           </Link>
         }
@@ -381,7 +391,7 @@ function ActionDialog({ c, action, onClose }: { c: PrcCaseFull; action: PrcActio
         {action.fields.map((f) => (
           <Field key={f.key} label={f.labelAr} required={f.required} error={errors[f.key] ?? errors[`values.${f.key}`]}>
             {f.kind === 'date' ? (
-              <Input type="date" dir="ltr" value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
+              <DateInput value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
             ) : f.kind === 'number' ? (
               <Input type="number" dir="ltr" inputMode="decimal" min="0" value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
             ) : f.kind === 'textarea' ? (
@@ -429,14 +439,14 @@ function ActionDialog({ c, action, onClose }: { c: PrcCaseFull; action: PrcActio
         )}
         {!action.fields.length && !action.requireReason && <p className="text-sm text-slate-600">{t('prc.case.confirm', { action: action.labelAr })}</p>}
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending}>
             {t('actions.confirm')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -497,14 +507,14 @@ function EditDialog({ c, onClose }: { c: PrcCaseFull; onClose: () => void }) {
           <Textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

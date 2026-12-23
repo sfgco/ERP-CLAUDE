@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { legalResendInputSchema } from '@eayni/shared';
 import { get, post } from '@/lib/api';
-import { Alert, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
+import { Alert, Button, Card, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FilesInput, type Picked } from '../procurement/_ui';
 import { useLegalMeta, type LegalFull } from './_data';
@@ -100,14 +100,14 @@ export function LegalResendPage() {
               ))}
             </Select>
           </Field>
-          <div className="flex flex-wrap gap-2">
+          <FormActions className="flex-wrap md:justify-start">
             <Button type="submit" loading={send.isPending}>
               {t('legal.resend.send')}
             </Button>
             <Button type="button" variant="secondary" onClick={() => navigate(`/legal/requests/${id}`)}>
               {t('actions.cancel')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Card>
     </>

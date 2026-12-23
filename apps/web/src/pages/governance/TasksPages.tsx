@@ -5,10 +5,11 @@ import { useTranslation } from 'react-i18next';
 import { govReplySchema, govReturnSchema, govTaskInputSchema } from '@eayni/shared';
 import { get, post } from '@/lib/api';
 import { riyadhToday } from '@/lib/dates';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { useGovMeta, type GovTask, type GovTaskRow, type Paged } from './_data';
-import { Acknowledgments, Day, FileList, GovNumber, StatusBadges, When, useGovRefusal } from './_ui';
+import { Acknowledgments, Day, FILTER_CARD, FileList, GovNumber, StatusBadges, When, useGovRefusal } from './_ui';
 
 /**
  * Governance tasks [GOV §1.8, §1.9, §2 «إسناد المهام» «متابعة المهام», §3; DECISIONS §34 Q1–Q9]. The list is the
@@ -36,10 +37,11 @@ export function GovTasksPage({ mine = false }: { mine?: boolean }) {
         subtitle={mine ? t('gov.tasks.mineSubtitle') : t('gov.tasks.subtitle')}
         actions={meta.data?.member && !mine ? <Link to="/governance/tasks/new"><Button>{t('gov.tasks.new')}</Button></Link> : null}
       />
-      <Card>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* On a phone the filters fold behind the filter button (DECISIONS §46 M1, M8). */}
+      <Card className={FILTER_CARD}>
+        <FilterBar className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" active={activeFilterCount(sp)} onClear={() => setSp({})}>
           <Field label={t('gov.common.search')}>
-            <Input defaultValue={q.q ?? ''} onBlur={(e) => set('q', e.target.value.trim())} placeholder={t('gov.tasks.searchHint')} />
+            <Input key={q.q ?? ''} defaultValue={q.q ?? ''} onBlur={(e) => set('q', e.target.value.trim())} placeholder={t('gov.tasks.searchHint')} />
           </Field>
           <Field label={t('gov.fields.status')}>
             <Select value={q.status ?? ''} onChange={(e) => set('status', e.target.value)}>
@@ -73,7 +75,7 @@ export function GovTasksPage({ mine = false }: { mine?: boolean }) {
               ))}
             </Select>
           </Field>
-        </div>
+        </FilterBar>
       </Card>
       {list.isLoading ? (
         <Spinner />
@@ -83,7 +85,8 @@ export function GovTasksPage({ mine = false }: { mine?: boolean }) {
         <EmptyState title={t('gov.tasks.empty')} />
       ) : (
         <Card>
-          <Table head={[t('gov.fields.number'), t('gov.fields.title'), t('gov.fields.department'), t('gov.fields.assignees'), t('gov.fields.assignedAt'), t('gov.fields.dueDate'), t('gov.fields.status')]}>
+          {/* On a phone: the number, the title, the department, the due date and the state (DECISIONS §46 M8). */}
+          <Table primary={[0, 1, 2, 5, 6]} head={[t('gov.fields.number'), t('gov.fields.title'), t('gov.fields.department'), t('gov.fields.assignees'), t('gov.fields.assignedAt'), t('gov.fields.dueDate'), t('gov.fields.status')]}>
             {list.data.items.map((r) => (
               <tr key={r._id}>
                 <Td>
@@ -229,14 +232,17 @@ export function GovNewTaskPage() {
             </Field>
           </div>
         </div>
-        <div className="mt-4 flex gap-2">
+        {/* On a phone the bar stays at the bottom while the form scrolls; from `md` up where it was (DECISIONS §46 M8). */}
+        <FormActions className="mt-4 md:justify-start">
           <Button loading={send.isPending} onClick={() => send.mutate()}>
             {t('gov.tasks.send')}
           </Button>
           <Link to="/governance/tasks">
-            <Button variant="secondary">{t('gov.common.cancel')}</Button>
+            <Button variant="secondary" className="max-md:w-full">
+              {t('gov.common.cancel')}
+            </Button>
           </Link>
-        </div>
+        </FormActions>
       </Card>
     </div>
   );

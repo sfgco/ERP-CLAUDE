@@ -6,7 +6,7 @@ import { get } from '@/lib/api';
 import { Card, EmptyState, PageHeader, QueryError, Spinner } from '@/shared/ui';
 import { DashboardFreshness } from '@/shared/ui/KpiDelta';
 import { StaleList } from '@/shared/ui/StaleCard';
-import { ReaderOnly } from './_ui';
+import { ReaderOnly, TAP } from './_ui';
 
 /**
  * «الطلبات الواقفة في الإدارات» [INSIGHTS_PLAN §3.5; DECISIONS §45 Q8, Q9]: every department's stuck records but Legal's,
@@ -35,7 +35,7 @@ export function GovStaleCard() {
     <Card
       title={t('gov.stale.card')}
       actions={
-        <Link to="/governance/stale" className="text-sm text-brand-700 hover:underline">
+        <Link to="/governance/stale" className={`text-sm text-brand-700 hover:underline ${TAP}`}>
           {t('gov.stale.open')}
         </Link>
       }
@@ -44,7 +44,7 @@ export function GovStaleCard() {
         <ul className="divide-y divide-slate-100 text-sm">
           {q.data.byDepartment.map((d) => (
             <li key={d.code} className="flex items-center justify-between py-2">
-              <Link to={govStalePath(d.code)} className="text-slate-800 hover:underline">
+              <Link to={govStalePath(d.code)} className={`text-slate-800 hover:underline ${TAP}`}>
                 {d.nameAr}
               </Link>
               <bdi className="font-semibold">{nf.format(d.count)}</bdi>

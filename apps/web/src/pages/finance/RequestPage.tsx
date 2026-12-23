@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { FIN_ATTACHMENT_KINDS, type FinAttachmentKind } from '@eayni/shared';
 import { ApiError, del, get, post } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Field, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Field, FormActions, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
+import { TAP } from '../_phone';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { STATE_TONE, conflictOf, finError, type DuplicateMatch, type FinRequestFull } from './_data';
@@ -179,7 +180,7 @@ export function FinRequestPage() {
             {r.costCentreAr && <Row label={t('fin.fields.costCentre')}>{r.costCentreAr}</Row>}
             {r.statementNumber && r.statementId && (
               <Row label={t('fin.fields.statement')}>
-                <Link className="text-brand-700 hover:underline" to={`/financial-requests/statements/${r.statementId}`} dir="ltr">
+                <Link className={`text-brand-700 hover:underline ${TAP}`} to={`/financial-requests/statements/${r.statementId}`} dir="ltr">
                   {r.statementNumber}
                 </Link>
               </Row>
@@ -279,7 +280,7 @@ export function FinRequestPage() {
           <Card title={t('fin.custody.cardTitle')}>
             {r.custody && (
               <Row label={t('fin.fields.custody')}>
-                <Link className="text-brand-700 underline" to={`/finance/custodies/${r.custody._id}`}>
+                <Link className={`text-brand-700 underline ${TAP}`} to={`/finance/custodies/${r.custody._id}`}>
                   <span dir="ltr">{r.custody.number}</span> — {r.custody.holderName}
                 </Link>
               </Row>
@@ -287,7 +288,7 @@ export function FinRequestPage() {
             {r.openedCustody && (
               <>
                 <Row label={t('fin.custody.opened')}>
-                  <Link className="text-brand-700 underline" to={`/finance/custodies/${r.openedCustody._id}`}>
+                  <Link className={`text-brand-700 underline ${TAP}`} to={`/finance/custodies/${r.openedCustody._id}`}>
                     {t('fin.custody.open')}
                   </Link>
                 </Row>
@@ -448,11 +449,11 @@ function AnswerForm({ id, onDone }: { id: string; onDone: () => void }) {
           ))}
         </ul>
       )}
-      <div className="flex justify-end">
+      <FormActions>
         <Button type="submit" loading={answer.isPending} disabled={text.trim().length < 2}>
           {t('fin.request.answerSend')}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

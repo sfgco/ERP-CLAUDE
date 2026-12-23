@@ -1,0 +1,66 @@
+name: QA sweep
+
+# The QA sweep `pnpm check:qa` (docs/QA_SWEEP_2026-12.md; DECISIONS §50) on a seeded dev server: every page of every
+# sample account's menu at 1280 and 375 pixels, every GET route of the API for every account, and every write route
+# for the accounts refused its read. It is NOT part of the required `check` (CI): it runs on the QA slices' branches
+# (infra-qa-*) and on demand, and never fails a branch over what it finds — the report is the job's summary and an
+# artifact. Nothing here deploys or reaches any account outside the runner; the seed's admin password it changes is
+# the runner's own database's.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['infra-qa-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-sweep-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      # The same MongoDB download cache as CI's api-tests.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: mongodb-binaries-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      # The local seed (sample accounts, sample password) into the runner's own database; never a real one.
+      - run: pnpm seed
+      - name: Start the dev server
+        run: |
+          nohup pnpm dev > dev.log 2>&1 &
+          for i in $(seq 1 120); do
+            curl -fsS http://localhost:5200/api/health > /dev/null 2>&1 && curl -fsS http://localhost:5200/ > /dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          tail -n 80 dev.log; exit 1
+      - run: pnpm check:qa --enroll-mfa --admin --out qa-report
+      - name: Report
+        if: always()
+        run: |
+          [ -f qa-report/qa-sweep.md ] || { tail -n 120 dev.log; exit 0; }
+          head -c 900000 qa-report/qa-sweep.md >> "$GITHUB_STEP_SUMMARY"
+          cat qa-report/qa-sweep.md
+          echo '--- dev server errors ---'
+          grep -E '"level":50|Error|ERR' dev.log | tail -n 200 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-report
+          path: |
+            qa-report/qa-sweep.md
+            qa-report/qa-sweep.json
+          if-no-files-found: ignore
