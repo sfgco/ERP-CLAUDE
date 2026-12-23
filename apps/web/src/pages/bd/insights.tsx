@@ -5,8 +5,9 @@ import { useTranslation } from 'react-i18next';
 import type { KpiComparison, KpiFreshness } from '@eayni/shared';
 import { api, get, post, put } from '@/lib/api';
 import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
-import { BdNumber, BdReaderOnly, When, reason } from './_ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
+import { BdNumber, BdReaderOnly, TAP, When, reason } from './_ui';
 import { PeriodPicker } from '../governance/HomePage';
 import { arNum, kpiValue, sar, type KpiFigure } from './_format';
 import type { Paged } from './_data';
@@ -25,7 +26,7 @@ function useParam() {
     if (k !== 'page') n.delete('page');
     setSp(n, { replace: true });
   };
-  return { sp, set };
+  return { sp, setSp, set };
 }
 
 // ---- «مؤشرات الأداء» [BD §6] -------------------------------------------------------------------------------------------
@@ -51,7 +52,7 @@ export function BdKpiPage() {
         />
         {/* The same period picker as Governance's performance board (owner's walk 2026-12-09, point 2): period type, then month, quarter or year. */}
         <PeriodPicker current={q.data?.period ?? period} setPeriod={(p) => set('period', p)} range={q.data ? t('gov.dash.range', { period: q.data.periodAr, from: q.data.from, to: q.data.to }) : ''} />
-        <Link className="inline-block text-sm text-emerald-700 hover:underline" to="/bd/targets">
+        <Link className={`inline-block text-sm text-emerald-700 hover:underline ${TAP}`} to="/bd/targets">
           {t('bd.kpi.targets')}
         </Link>
         {q.isLoading ? (
@@ -144,7 +145,8 @@ export function BdAlertsPage() {
               <EmptyState title={t('bd.alerts.none')} />
             ) : (
               <Card>
-                <Table head={[t('bd.alerts.at'), t('bd.alerts.department'), t('bd.alerts.reason'), t('bd.alerts.period'), t('bd.alerts.message')]}>
+                {/* On a phone every column, the message and the period too (DECISIONS §46 M8). */}
+                <Table primary={[0, 1, 2, 3, 4]} head={[t('bd.alerts.at'), t('bd.alerts.department'), t('bd.alerts.reason'), t('bd.alerts.period'), t('bd.alerts.message')]}>
                   {q.data.items.map((a) => (
                     <tr key={a._id}>
                       <Td>
@@ -201,7 +203,7 @@ const LOG_TYPES = ['project', 'plan', 'improvement', 'risk', 'recommendation', '
 const EXPORTS = ['bd.log', 'bd.projects', 'bd.plans', 'bd.improvements', 'bd.risks', 'bd.recommendations', 'bd.growth', 'bd.alerts', 'bd.kpi'] as const;
 export function BdLogPage() {
   const { t } = useTranslation();
-  const { sp, set } = useParam();
+  const { sp, setSp, set } = useParam();
   const [text, setText] = useState(sp.get('q') ?? '');
   const [resource, setResource] = useState<(typeof EXPORTS)[number]>('bd.log');
   const [error, setError] = useState('');
@@ -236,7 +238,15 @@ export function BdLogPage() {
       <div className="space-y-4">
         <PageHeader title={t('bd.log.title')} subtitle={t('bd.log.subtitle')} />
         <Card>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {/* On a phone the filters fold behind the filter button; the export row stays in the card (DECISIONS §46 M1, M8). */}
+          <FilterBar
+            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+            active={activeFilterCount(sp)}
+            onClear={() => {
+              setText('');
+              setSp({}, { replace: true });
+            }}
+          >
             <Field label={t('bd.log.search')}>
               <Input value={text} placeholder={t('bd.log.searchHint')} onChange={(e) => setText(e.target.value)} onBlur={() => set('q', text.trim())} onKeyDown={(e) => e.key === 'Enter' && set('q', text.trim())} />
             </Field>
@@ -256,8 +266,8 @@ export function BdLogPage() {
             <Field label={t('bd.log.to')}>
               <Input type="date" value={sp.get('to') ?? ''} onChange={(e) => set('to', e.target.value)} />
             </Field>
-          </div>
-          <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
+          </FilterBar>
+          <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3 max-md:mt-0 max-md:border-t-0 max-md:pt-0">
             <Field label={t('bd.log.exportWhat')}>
               <Select value={resource} onChange={(e) => setResource(e.target.value as (typeof EXPORTS)[number])}>
                 {EXPORTS.map((k) => (
@@ -284,7 +294,8 @@ export function BdLogPage() {
           <EmptyState title={t('bd.log.empty')} />
         ) : (
           <Card>
-            <Table head={[t('bd.log.at'), t('bd.log.type'), t('bd.log.number'), t('bd.log.titleCol'), t('bd.log.step'), t('bd.log.note'), t('bd.log.by')]}>
+            {/* On a phone: the time, the record's type, its number, its title and the step (DECISIONS §46 M8). */}
+            <Table primary={[0, 1, 2, 3, 4]} head={[t('bd.log.at'), t('bd.log.type'), t('bd.log.number'), t('bd.log.titleCol'), t('bd.log.step'), t('bd.log.note'), t('bd.log.by')]}>
               {q.data.items.map((r, i) => (
                 <tr key={`${r.recordId}-${r.at}-${i}`}>
                   <Td>
@@ -408,14 +419,14 @@ function SavingCard({ s, canDecide }: { s: Saving; canDecide: boolean }) {
               <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <FormActions className="flex-wrap md:justify-start">
             <Button loading={decide.isPending} onClick={() => decide.mutate('confirmed')}>
               {t('bd.savings.confirm')}
             </Button>
             <Button variant="secondary" loading={decide.isPending} onClick={() => decide.mutate('rejected')}>
               {t('bd.savings.reject')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       )}
     </Card>
