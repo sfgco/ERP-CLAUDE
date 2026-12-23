@@ -6,6 +6,9 @@ import { SYSTEM_ACTOR } from './core/http/context';
 import { AuditLog } from './core/audit/model';
 import { StageLog } from './core/workflow/model';
 import { HrRequestAction } from './modules/hr/requests.model';
+import { govSetup } from './test/govFixtures';
+import { DocumentCode, DocumentCodeEvent } from './core/coding/model';
+import { GovLetterEvent } from './modules/governance/letters.model';
 
 /**
  * QA queue «السيناريوهات من أولها لآخرها بين الأقسام» (people flows). Each scenario walks one flow from its first step to
@@ -315,5 +318,249 @@ describe('Scenario 4 — HR self-service request: employee → direct manager �
       'approved',
       'closed',
     ]);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Scenario 6 — an outgoing letter through Governance's review to the executive's approval and its LTR-OUT code
+// [GOV §1.7; POL-ADM-001; DECISIONS §34 «GOV-r — الخطابات الصادرة», §47 NUM2 G1–G2]
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const YEAR = Number(
+  new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Riyadh', year: 'numeric' }).format(new Date()),
+);
+const LTR = (n: number) => `LTR-OUT-${YEAR}-${String(n).padStart(3, '0')}`;
+type LetterView = {
+  _id: string;
+  state: string;
+  number: string | null;
+  numberStatus: string;
+  departmentNameAr: string;
+  events: { type: string; number: string; note: string }[];
+  can: Record<string, boolean>;
+};
+
+describe('Scenario 6 — outgoing letter: Governance drafts → review → executive approval → LTR-OUT code [GOV §1.7; DECISIONS §47 G1–G2]', () => {
+  it('no number until the executive approves; the code is issued once, lands in «سجل الترميز» with the responsible department, the next letter takes the next code; who approves is enforced; the register refuses writes', async () => {
+    const fx = await govSetup();
+    const { t, u } = fx;
+    const letterApi = (token: string) => ({
+      open: async (id: string) => {
+        const res = await api(token).get(`/governance/letters/${id}`);
+        expect(res.status).toBe(200);
+        return res.body as LetterView;
+      },
+      step: (id: string, s: string, body?: object) => api(token).post(`/governance/letters/${id}/${s}`, body),
+      queue: async (state: string) =>
+        ((await api(token).get(`/governance/letters?state=${state}`)).body.items as { _id: string }[]).map(
+          (x) => x._id,
+        ),
+    });
+    const audits = (id: string) =>
+      AuditLog.find({ resource: 'governance.letters', resourceId: id }).sort({ at: 1, _id: 1 }).lean();
+    const registerTotal = async () =>
+      (await api(t.bassam).get('/coding/register?classification=LTR-OUT')).body.total as number;
+
+    // Step 1 — a Governance member drafts the letter: «مسودة», no number, nothing in the register.
+    const draft = await api(t.ziad).post('/governance/letters', {
+      subject: 'طلب تزويد ببيانات تجريبية',
+      body: 'السلام عليكم\nنص تجريبي لخطاب صادر من الحوكمة والرقابة.',
+      attachmentsNote: '',
+    });
+    expect(draft.status, JSON.stringify(draft.body)).toBe(201);
+    const id = draft.body._id as string;
+    expect(draft.body).toMatchObject({
+      state: 'draft',
+      number: null,
+      numberStatus: 'draft',
+      departmentNameAr: 'الحوكمة والرقابة',
+    });
+    expect((await api(t.ziad).get(`/governance/letters/${id}/print`)).text).toContain(
+      'مسودة — يصدر الرقم عند الاعتماد',
+    );
+    expect(await registerTotal()).toBe(0);
+    expect((await audits(id)).map((a) => a.action)).toEqual(['create', 'view']); // the print is logged too
+
+    // Step 2 — the author sends it for review → the other Governance members are told and see it in their queue.
+    // Only the letter's writers (Governance for a Governance letter, DECISIONS §34 L7) submit it: another department's
+    // manager doesn't see it, and the executive doesn't write or submit letters.
+    expect((await letterApi(t.sultan).step(id, 'submit')).status).toBe(404);
+    expect((await letterApi(t.ceo).step(id, 'submit')).status).toBe(404);
+    const sub = await letterApi(t.ziad).step(id, 'submit');
+    expect(sub.status).toBe(200);
+    expect(sub.body).toMatchObject({ state: 'in_review', number: null, numberStatus: 'draft' });
+    expect(await letterApi(t.hamad).queue('in_review')).toEqual([id]);
+    expect(
+      (await inbox(t.hamad)).filter(
+        (n) => n.type === 'gov.letter.submitted' && n.link === `/governance/letters/${id}`,
+      ),
+    ).toHaveLength(1);
+    expect((await inbox(t.bassam)).filter((n) => n.type === 'gov.letter.submitted')).toHaveLength(1);
+    expect((await inbox(t.ziad)).filter((n) => n.type === 'gov.letter.submitted')).toHaveLength(0); // not the author himself
+    // The author never reviews his own letter; the executive doesn't see it before it is forwarded.
+    expect((await letterApi(t.ziad).step(id, 'forward')).status).toBe(403);
+    expect((await letterApi(t.ceo).step(id, 'approve')).status).toBe(404);
+    expect(await letterApi(t.ceo).queue('in_review')).toEqual([]);
+
+    // Step 3 — the reviewer returns it with a reason; the author is told, edits and sends it again.
+    expect((await letterApi(t.hamad).step(id, 'return', {})).status).toBe(400);
+    const back = await letterApi(t.hamad).step(id, 'return', { reason: 'يرجى ذكر الجهة المرسل إليها' });
+    expect(back.body).toMatchObject({ state: 'returned', number: null });
+    expect(
+      (await inbox(t.ziad)).filter(
+        (n) => n.type === 'gov.letter.returned' && n.bodyAr?.includes('يرجى ذكر الجهة المرسل إليها'),
+      ),
+    ).toHaveLength(1);
+    const edited = await api(t.ziad).put(`/governance/letters/${id}`, {
+      subject: 'طلب تزويد ببيانات تجريبية إلى جهة تجريبية',
+      body: 'السلام عليكم\nنص تجريبي معدّل.',
+      attachmentsNote: '',
+    });
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    expect((await letterApi(t.ziad).step(id, 'submit')).body.state).toBe('in_review');
+
+    // Step 4 — the reviewer forwards it → the executive is told and sees it in his queue; still no number.
+    const fwd = await letterApi(t.hamad).step(id, 'forward');
+    expect(fwd.status).toBe(200);
+    expect(fwd.body).toMatchObject({ state: 'with_executive', number: null, numberStatus: 'draft' });
+    expect(await letterApi(t.ceo).queue('with_executive')).toEqual([id]);
+    expect(
+      (await inbox(t.ceo)).filter(
+        (n) => n.type === 'gov.letter.forwarded' && n.link === `/governance/letters/${id}`,
+      ),
+    ).toHaveLength(1);
+    expect((await letterApi(t.ceo).open(id)).can).toMatchObject({ approve: true, return: true, edit: false });
+    expect(await registerTotal()).toBe(0);
+
+    // Refusals at the approval: the author, another Governance member and the Governance manager may not take the
+    // executive's step (403); the system admin doesn't even see the letter (404) and has no approval right [FIN §12].
+    for (const who of ['ziad', 'hamad', 'bassam'] as const) {
+      const res = await letterApi(t[who]).step(id, 'approve');
+      expect(res.status, who).toBe(403);
+      expect(res.body.error.message, who).toMatch(/للإدارة التنفيذية فقط/);
+    }
+    expect((await letterApi(t.admin).step(id, 'approve')).status).toBe(404);
+    expect((await letterApi(t.hamad).open(id)).number).toBeNull();
+    expect(await registerTotal()).toBe(0);
+
+    // Step 5 — the executive approves: the code is issued once, at this step, and the author is told.
+    const ok = await letterApi(t.ceo).step(id, 'approve');
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body).toMatchObject({ state: 'approved', number: LTR(1), numberStatus: 'approved' });
+    expect(
+      (await inbox(t.ziad)).filter((n) => n.type === 'gov.letter.approved' && n.bodyAr?.startsWith(LTR(1))),
+    ).toHaveLength(1);
+    expect((await letterApi(t.ceo).step(id, 'approve')).status).toBe(409); // approved once
+    expect(await DocumentCode.countDocuments({ documentId: id })).toBe(1);
+    // «سجل الترميز»: the code with its document, the responsible department (the letter's: Governance), who issued it.
+    const row = await api(t.bassam).get(`/coding/register/${LTR(1)}`);
+    expect(row.status).toBe(200);
+    expect(row.body).toMatchObject({
+      code: LTR(1),
+      classification: 'LTR-OUT',
+      documentType: 'gov.letter',
+      documentId: id,
+      title: 'طلب تزويد ببيانات تجريبية إلى جهة تجريبية',
+      departmentId: String(fx.dept.governance._id),
+      departmentNameAr: 'الحوكمة والرقابة',
+      link: `/governance/letters/${id}`,
+      state: 'approved',
+      issuedBy: { userId: String(u.ceo._id), nameAr: 'الرئيس التنفيذي' },
+    });
+    expect(row.body.events.map((e: { type: string }) => e.type)).toEqual(['issued']);
+    expect((await api(t.ceo).get(`/coding/register?q=${LTR(1)}`)).body.total).toBe(1);
+    expect(await AuditLog.countDocuments({ resource: 'coding.code', resourceId: LTR(1) })).toBe(1);
+    // The letter's own log and audit trail, append-only, end with the approval and its code.
+    const view = await letterApi(t.ziad).open(id);
+    expect(view.events.map((e) => e.type)).toEqual([
+      'created',
+      'printed',
+      'submitted',
+      'returned',
+      'edited',
+      'submitted',
+      'forwarded',
+      'approved',
+    ]);
+    expect(view.events.at(-1)).toMatchObject({ type: 'approved', number: LTR(1) });
+    expect(view.events[1]).toMatchObject({ type: 'printed', number: '' }); // printed as a draft, without a number
+    expect(view.events[3]).toMatchObject({ type: 'returned', note: 'يرجى ذكر الجهة المرسل إليها' });
+    expect((await audits(id)).map((a) => a.action)).toEqual([
+      'create',
+      'view',
+      'transition',
+      'transition',
+      'update',
+      'transition',
+      'transition',
+      'approve',
+    ]);
+    expect(await GovLetterEvent.countDocuments({ letterId: id })).toBe(8);
+    const print = (await api(t.ziad).get(`/governance/letters/${id}/print`)).text;
+    expect(print).toContain(LTR(1));
+    expect(print).not.toContain('يصدر الرقم عند الاعتماد');
+
+    // Step 6 — a second letter (a department manager's, Sales) takes the next code, with its own department.
+    const second = await api(t.sultan).post('/governance/letters', {
+      subject: 'خطاب تجريبي ثان',
+      body: 'نص تجريبي ثان.',
+      attachmentsNote: '',
+    });
+    expect(second.status).toBe(201);
+    const id2 = second.body._id as string;
+    expect((await letterApi(t.sultan).step(id2, 'submit')).status).toBe(200);
+    expect((await letterApi(t.hamad).step(id2, 'forward')).status).toBe(200);
+    expect((await letterApi(t.sultan).open(id2)).number).toBeNull();
+    const ok2 = await letterApi(t.ceo).step(id2, 'approve');
+    expect(ok2.body).toMatchObject({ state: 'approved', number: LTR(2), departmentNameAr: 'المبيعات' });
+    expect((await api(t.ceo).get(`/coding/register/${LTR(2)}`)).body).toMatchObject({
+      departmentNameAr: 'المبيعات',
+      documentId: id2,
+    });
+    expect(await registerTotal()).toBe(2);
+    // The Sales manager reads his department's code only; staff and the system admin don't read the register.
+    const sales = await api(t.sultan).get('/coding/register');
+    expect(sales.status).toBe(200);
+    expect(sales.body.items.map((r: { code: string }) => r.code)).toEqual([LTR(2)]);
+    expect((await api(t.sultan).get(`/coding/register/${LTR(1)}`)).status).toBe(404);
+    expect((await api(t.reem).get('/coding/register')).status).toBe(403);
+    expect((await api(t.admin).get('/coding/register')).status).toBe(403);
+
+    // The register refuses every write, whoever asks [POL-ADM-001 controls 1–4]: no manual number, no edit, no delete.
+    const before = await DocumentCode.find().sort({ code: 1 }).lean();
+    const beforeEvents = await DocumentCodeEvent.countDocuments();
+    for (const who of ['ceo', 'bassam', 'ziad', 'admin'] as const) {
+      const writes = [
+        request(app())
+          .post('/api/v1/coding/register')
+          .set(auth(t[who]))
+          .send({ code: LTR(3), title: 'رقم يدوي' }),
+        request(app())
+          .post('/api/v1/coding/issue')
+          .set(auth(t[who]))
+          .send({ classification: 'LTR-OUT', documentId: id }),
+        request(app())
+          .put(`/api/v1/coding/register/${LTR(1)}`)
+          .set(auth(t[who]))
+          .send({ title: 'تعديل' }),
+        request(app())
+          .patch(`/api/v1/coding/register/${LTR(1)}`)
+          .set(auth(t[who]))
+          .send({ state: 'cancelled' }),
+        request(app())
+          .delete(`/api/v1/coding/register/${LTR(1)}`)
+          .set(auth(t[who])),
+        request(app())
+          .post(`/api/v1/coding/register/${LTR(1)}/cancel`)
+          .set(auth(t[who]))
+          .send({ reason: 'تجربة' }),
+      ];
+      for (const res of await Promise.all(writes)) {
+        expect(res.status, `${who} ${res.req.method} ${res.req.path}`).toBe(405);
+        expect(res.body.error.code).toBe('manual_number_forbidden');
+      }
+    }
+    expect(await DocumentCode.find().sort({ code: 1 }).lean()).toEqual(before);
+    expect(await DocumentCodeEvent.countDocuments()).toBe(beforeEvents);
   });
 });
