@@ -3,6 +3,10 @@ import request from 'supertest';
 import { auth, loginAs, makeDepartment, makeUser, testApp } from './test/helpers';
 import { setSetting } from './core/settings/service';
 import { SYSTEM_ACTOR } from './core/http/context';
+import { User } from './core/auth/model';
+import { OpsTeam } from './modules/ops/model';
+import { FinDelegate } from './modules/finance/requests.model';
+import { perRequest, rememberPerRequest } from './core/http/requestMemo';
 
 /**
  * QA sweep 2026-12, findings API-2 and API-3 [CLAUDE.md golden rule 1; «Architecture»: routes parse, authorize, call
@@ -38,6 +42,14 @@ const API2: Row[] = [
   ['post', '/ops/reports/monthly/notes'],
   ['post', '/ops/reports/monthly/evidence'],
   ['post', '/ops/reports/monthly/app-counts'],
+  // the intake's and the visits' desk steps, and moving a visit (the review of QA-d)
+  ['patch', `/ops/requests/sales_request/${UNKNOWN}`],
+  ['post', `/ops/requests/sales_request/${UNKNOWN}/actions`],
+  ['post', `/ops/requests/sales_request/${UNKNOWN}/tasks`],
+  ['patch', `/ops/requests/sales_request/${UNKNOWN}/tasks/${UNKNOWN}`],
+  ['post', `/ops/requests/sales_request/${UNKNOWN}/contacted`],
+  ['post', `/ops/requests/sales_request/${UNKNOWN}/visits`],
+  ['post', `/ops/visits/${UNKNOWN}/move`],
   // Sales service requests [SAL §5, §6]
   ['patch', `/sales/requests/${UNKNOWN}`],
   ['post', `/sales/requests/${UNKNOWN}/transition`],
@@ -54,6 +66,11 @@ const API2: Row[] = [
   ['post', '/finance/statements'],
   ['post', `/finance/payments/${UNKNOWN}/reverse`],
   ['post', '/finance/ledger-exports'],
+  ['post', '/finance/requests'],
+  ['put', `/finance/cases/sales_request/${UNKNOWN}/figures`],
+  ['post', `/finance/cases/sales_request/${UNKNOWN}/actions`],
+  ['post', `/finance/cases/sales_request/${UNKNOWN}/payments`],
+  ['post', `/finance/custodies/${UNKNOWN}/return`],
   // Procurement [PRC §3, §6, §8]
   ['put', '/procurement/settings/procurement.units'],
   ['post', '/procurement/targets'],
@@ -61,6 +78,9 @@ const API2: Row[] = [
   ['post', '/procurement/supplier-requests'],
   ['post', `/procurement/supplier-requests/${UNKNOWN}/decision`],
   ['post', `/procurement/invoices/${UNKNOWN}/answer`],
+  ['post', '/procurement/requests'],
+  ['patch', `/procurement/inbox/prc_request/${UNKNOWN}`],
+  ['post', `/procurement/inbox/prc_request/${UNKNOWN}/actions`],
   // Marketing [MKT §4, §14]
   ['post', '/marketing/campaign-files'],
   ['post', `/marketing/campaign-files/${UNKNOWN}/versions`],
@@ -85,6 +105,8 @@ const API3: Row[] = [
 
 const send = (token: string, [method, path]: Row) =>
   request(testApp())[method](`/api/v1${path}`).set(auth(token)).send({});
+
+const idOf = async (email: string) => (await User.findOne({ email }).select('_id').lean())!._id;
 
 async function account(
   email: string,
@@ -111,6 +133,30 @@ describe('QA API-2, API-3 — a write checks the caller before the body and the 
     await setSetting('auth.mfaRequiredRoles', [], SYSTEM_ACTOR);
     const plain = await account('qa-authz-plain@eayni.local', [{ role: 'employee' }]);
     expect(await notAnswering(plain, API2, 403)).toEqual([]);
+  });
+
+  it("a refused vehicle status keeps the service's words: «إيقاف» names the manager, any other status the generic refusal", async () => {
+    await setSetting('auth.mfaRequiredRoles', [], SYSTEM_ACTOR);
+    const plain = await account('qa-authz-plain-v@eayni.local', [{ role: 'employee' }]);
+    const status = (body: Record<string, unknown>) =>
+      request(testApp()).post(`/api/v1/ops/vehicles/${UNKNOWN}/status`).set(auth(plain)).send(body);
+    const stop = await status({ status: 'unavailable', reason: 'تعطل' });
+    expect(stop.status).toBe(403);
+    expect(stop.body.error.message).toBe('إيقاف المركبة لمدير التشغيل');
+    const other = await status({ status: 'maintenance', reason: 'صيانة' });
+    expect(other.status).toBe(403);
+    expect(other.body.error.message).toBe('ليست لديك صلاحية لهذا الإجراء');
+  });
+
+  it("the gate's answer is reused once its request turns the memo on, never by a copy of the request or without it", async () => {
+    let calls = 0;
+    const count = async () => ++calls;
+    const req = {};
+    expect([await perRequest(req, 'k', count), await perRequest(req, 'k', count)]).toEqual([1, 2]);
+    rememberPerRequest(req);
+    expect([await perRequest(req, 'k', count), await perRequest(req, 'k', count)]).toEqual([3, 3]);
+    expect(await perRequest(req, 'other', count)).toBe(4);
+    expect(await perRequest({ ...req }, 'k', count)).toBe(5);
   });
 
   it('API-3: an account that may not touch the resource gets 403 for an unknown key or id, never 404', async () => {
@@ -152,7 +198,21 @@ describe('QA API-2, API-3 — a write checks the caller before the body and the 
       }),
       cs: await account('qa-authz-cs@eayni.local', [{ role: 'employee' }], { departmentId: cs._id }),
       executive: await account('qa-authz-ceo@eayni.local', [{ role: 'employee' }, { role: 'executive' }]),
+      // Outside Operations but on one of its teams: the movement gate's widest door.
+      teamMember: await account('qa-authz-team@eayni.local', [{ role: 'employee' }]),
+      // A delegate of Marketing, not its manager: the statement gate's widest door.
+      delegate: await account('qa-authz-delegate@eayni.local', [{ role: 'employee' }], {
+        departmentId: marketing._id,
+      }),
     };
+    const teamMember = await idOf('qa-authz-team@eayni.local');
+    await OpsTeam.create({ nameAr: 'فريق تجريبي', memberUserIds: [teamMember] });
+    await FinDelegate.create({
+      departmentId: marketing._id,
+      userId: await idOf('qa-authz-delegate@eayni.local'),
+      byUserId: await idOf('qa-authz-ceo@eayni.local'),
+      from: new Date(),
+    });
     const cases: [string, Row, number][] = [
       [t.opsManager, ['post', '/ops/containers'], 400],
       [t.opsManager, ['post', '/ops/teams'], 400],
@@ -171,6 +231,13 @@ describe('QA API-2, API-3 — a write checks the caller before the body and the 
       [t.finance, ['post', `/sustainability/revenue/${UNKNOWN}/decision`], 400],
       [t.cs, ['post', '/crm/leads'], 400],
       [t.executive, ['put', '/cs/share-policy'], 400],
+      [t.opsManager, ['post', `/ops/requests/sales_request/${UNKNOWN}/actions`], 400],
+      [t.opsManager, ['post', `/ops/visits/${UNKNOWN}/move`], 400],
+      [t.teamMember, ['post', '/ops/containers/move'], 400],
+      [t.finance, ['post', `/finance/cases/sales_request/${UNKNOWN}/actions`], 400],
+      [t.finance, ['post', `/finance/custodies/${UNKNOWN}/return`], 400],
+      [t.delegate, ['post', '/finance/statements'], 400],
+      [t.procurement, ['post', `/procurement/inbox/prc_request/${UNKNOWN}/actions`], 400],
     ];
     const wrong: string[] = [];
     for (const [token, row, status] of cases) {
