@@ -21,4 +21,4 @@ const routes = collectRoutes(createApp())
 // Exit only once the whole array is flushed: on a pipe, `process.exit()` right after `write()` drops what is still
 // buffered (past 64 KiB the sweep read a cut-off array — «Unexpected end of JSON input»). The exit itself stays,
 // because the app keeps timers open.
-process.stdout.write(JSON.stringify(routes, null, 1) + '\n', () => process.exit(0));
+process.stdout.write(JSON.stringify(routes, null, 1) + '\n', (err) => process.exit(err ? 1 : 0));
