@@ -365,7 +365,7 @@ function OfferDetailView({ id }: { id: string }) {
           <ul className="space-y-1 text-xs text-slate-600">
             {o.stages.map((s) => (
               <li key={s._id}>
-                {formatDateTime(s.at)} — {labelOf('recruitment.offerTransitions', s.transition)}: {labelOf('recruitment.offerStates', s.fromState)} → {labelOf('recruitment.offerStates', s.toState)} {s.actorEmail ? `(${actorLabel(s.actorEmail)})` : ''} {s.reason ? `— ${s.reason}` : ''}
+                {formatDateTime(s.at)} — {labelOf('recruitment.offerTransitions', s.transition)}: {labelOf('recruitment.offerStates', s.fromState)} ← {labelOf('recruitment.offerStates', s.toState)} {s.actorEmail ? `(${actorLabel(s.actorEmail)})` : ''} {s.reason ? `— ${s.reason}` : ''}
               </li>
             ))}
           </ul>

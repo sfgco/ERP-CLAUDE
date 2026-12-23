@@ -347,7 +347,7 @@ export function RequisitionPage() {
         <ul className="space-y-1 text-xs text-slate-600">
           {r.stages.map((s) => (
             <li key={s._id}>
-              {formatDateTime(s.at)} — {labelOf('recruitment.requisitionTransitions', s.transition)}: {labelOf('recruitment.states', s.fromState)} → {labelOf('recruitment.states', s.toState)} {s.actorEmail ? `(${actorLabel(s.actorEmail)})` : ''} {s.reason ? `— ${s.reason}` : ''}
+              {formatDateTime(s.at)} — {labelOf('recruitment.requisitionTransitions', s.transition)}: {labelOf('recruitment.states', s.fromState)} ← {labelOf('recruitment.states', s.toState)} {s.actorEmail ? `(${actorLabel(s.actorEmail)})` : ''} {s.reason ? `— ${s.reason}` : ''}
             </li>
           ))}
         </ul>

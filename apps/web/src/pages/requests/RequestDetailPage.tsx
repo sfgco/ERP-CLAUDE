@@ -9,6 +9,7 @@ import { get, post } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { openSignedUrl } from '@/lib/download';
+import { actorLabel } from '@/lib/labels';
 import {
   Alert,
   Badge,
@@ -252,7 +253,7 @@ export function RequestDetailPage() {
                 </div>
                 {a.note && <div className="text-xs text-slate-600">{a.note}</div>}
                 <div className="text-xs text-slate-400 tabular">
-                  {formatDateTime(a.at)} · {a.actorEmail}
+                  {formatDateTime(a.at)} · {actorLabel(a.actorEmail)}
                   {a.actorRole ? ` · ${t(`requests.roles.${a.actorRole}`, a.actorRole)}` : ''}
                 </div>
               </li>

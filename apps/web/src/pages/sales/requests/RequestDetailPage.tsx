@@ -8,6 +8,7 @@ import { patch, post } from '@/lib/api';
 import { localInputToIso } from '@/lib/dates';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
+import { actorLabel } from '@/lib/labels';
 import {
   Alert,
   Badge,
@@ -503,7 +504,7 @@ export function RequestDetailPage() {
                           {s.delayReasons!.map((d) => (
                             <li key={d._id}>
                               {d.reason} — {t(`sales.requests.holders.${d.responsibleDepartment ?? 'sales'}`)}{' '}
-                              · {d.byEmail} · {formatDateTime(d.at)}
+                              · {actorLabel(d.byEmail)} · {formatDateTime(d.at)}
                             </li>
                           ))}
                         </ul>
@@ -513,7 +514,7 @@ export function RequestDetailPage() {
                 )}
               </span>
               <span className="text-xs text-slate-500 tabular">
-                {s.actorEmail} · {formatDateTime(s.at)}
+                {actorLabel(s.actorEmail)} · {formatDateTime(s.at)}
                 {s.durationMs != null &&
                   ` · ${Math.round(s.durationMs / 3_600_000)} ${t('sales.requests.hours')}`}
               </span>
