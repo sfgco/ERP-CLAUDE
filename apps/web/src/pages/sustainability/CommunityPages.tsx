@@ -13,6 +13,7 @@ import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { kg, num, query, sar, tons, useSusMeta, type LogRow, type Tone } from './_data';
 import { Attachments, FilesInput, LogList, Row, Stat, SusTabs, TAP, TAP_ROW, useFiles } from './_ui';
+import { IssuedReportPanel, type IssuedMeta, type IssuedPanelData } from './_coding';
 
 /**
  * التطوع [SUS §12]، الخطة التشغيلية والاستراتيجية [SUS §5.5]، وتقرير الاستدامة السنوي [SUS §4]. Volunteering
@@ -689,6 +690,10 @@ interface Annual {
   can: { edit: boolean };
 }
 
+/**
+ * «إصدار نهائي» (POL-ADM-001; DECISIONS §47 NUM2): the manager issues a finished year as a snapshot with its code
+ * `RPT-ANN-…`; `?issued=<id>` shows that copy, read-only, whose figures never change.
+ */
 export function AnnualReportPage() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -696,7 +701,10 @@ export function AnnualReportPage() {
   const { formatDateTime } = usePrefs();
   const [sp, setSp] = useSearchParams();
   const year = sp.get('year') ?? riyadhToday().slice(0, 4);
-  const q = useQuery({ queryKey: ['sus', 'annual', year], queryFn: () => get<Annual>(`/sustainability/annual-report/${year}`), enabled: /^\d{4}$/.test(year) });
+  const issuedId = sp.get('issued');
+  const q = useQuery({ queryKey: ['sus', 'annual', year], queryFn: () => get<Annual & IssuedPanelData>(`/sustainability/annual-report/${year}`), enabled: /^\d{4}$/.test(year) });
+  const copy = useQuery({ queryKey: ['sus', 'issued', issuedId], queryFn: () => get<IssuedMeta & { report: Annual }>(`/sustainability/reports/issued/${issuedId}`), enabled: !!issuedId });
+  const view = (id: string | null) => setSp({ year, ...(id ? { issued: id } : {}) }, { replace: true });
   const [text, setText] = useState<Record<SusAnnualSection, string> | null>(null);
   useEffect(() => setText(q.data ? { ...q.data.sections } : null), [q.data]);
   const save = useMutation({
@@ -728,7 +736,10 @@ export function AnnualReportPage() {
     },
     onError: (err) => toast(errorMessage(err), 'error'),
   });
-  const d = q.data;
+  const live = q.data;
+  // An issued copy is read as the live report is, with nothing to write.
+  const d: Annual | undefined = issuedId ? copy.data && { ...copy.data.report, can: { edit: false } } : live;
+  const failed = issuedId ? copy : q;
   return (
     <>
       <PageHeader
@@ -737,11 +748,13 @@ export function AnnualReportPage() {
         actions={
           <>
             <Input className="max-w-28" type="number" dir="ltr" aria-label={t('sus.vol.year')} value={year} onChange={(e) => setSp({ year: e.target.value }, { replace: true })} />
-            <Button variant="secondary" onClick={() => print.mutate()} loading={print.isPending} disabled={!d}>
-              {t('sus.annual.print')}
-            </Button>
+            {!issuedId && (
+              <Button variant="secondary" onClick={() => print.mutate()} loading={print.isPending} disabled={!d}>
+                {t('sus.annual.print')}
+              </Button>
+            )}
             {/* SR5 [DECISIONS §43 Q10 (c)]: the page's sections in Excel, without the impact section. */}
-            {d?.can.edit && (
+            {live?.can.edit && !issuedId && (
               <Button variant="secondary" onClick={() => excel.mutate()} loading={excel.isPending}>
                 {t('sus.annual.excel')}
               </Button>
@@ -750,12 +763,13 @@ export function AnnualReportPage() {
         }
       />
       <SusTabs group="reports" />
-      {q.isError ? (
-        <QueryError error={q.error} onRetry={() => q.refetch()} />
-      ) : q.isLoading || !d ? (
+      {failed.isError ? (
+        <QueryError error={failed.error} onRetry={() => failed.refetch()} />
+      ) : failed.isLoading || !d ? (
         <Spinner />
       ) : (
         <div className="space-y-4">
+          {live && <IssuedReportPanel kind="annual" period={year} data={live} viewing={issuedId} onView={view} canExport={live.can.edit} />}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Stat label={t('sus.annual.diverted')} value={tons(d.weights.totalKg)} />
             <Stat label={t('sus.annual.initiativesDone')} value={d.initiatives.done} />

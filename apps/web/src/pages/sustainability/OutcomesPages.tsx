@@ -10,6 +10,7 @@ import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, FormActions, Inp
 import { useToast } from '@/shared/ui/Toast';
 import { REVENUE_TONE, kg, sar, type CertificateCard, type RevenueCard } from './_data';
 import { SusTabs } from './_ui';
+import { DocNumber } from './_coding';
 import { SalesPeriodControl, periodLabel, periodQuery, useSalesPeriod } from '@/pages/sales/management/period';
 
 /**
@@ -35,7 +36,7 @@ export function CertificatesPage() {
     mutationFn: (initiativeId: string) => post<CertificateCard>('/sustainability/certificates', { initiativeId }),
     onSuccess: (c) => {
       qc.invalidateQueries({ queryKey: ['sus'] });
-      toast(t('sus.cert.issued', { number: c.number }));
+      toast(t('sus.cert.issued', { number: c.code ?? c.number }));
     },
     onError: (err) => toast(errorMessage(err), 'error'),
   });
@@ -82,8 +83,9 @@ export function CertificatesPage() {
               {d.issued.map((c) => (
                 <tr key={c._id}>
                   <Td>
-                    <button type="button" className="font-medium text-brand-700 hover:underline tabular" onClick={() => downloadAttachment(c.attachmentId)}>
-                      {c.number}
+                    {/* POL-ADM-001 [DECISIONS §47 NUM2]: the official code printed on it, the record's number under it. */}
+                    <button type="button" className="text-start text-brand-700 hover:underline max-md:min-h-11" onClick={() => downloadAttachment(c.attachmentId)}>
+                      <DocNumber code={c.code} number={c.number} pending="none" />
                     </button>
                   </Td>
                   <Td className="tabular">{`${formatDate(c.issuedAt)} — ${c.issuedByName}`}</Td>
@@ -126,7 +128,7 @@ function SendDialog({ cert, onClose }: { cert: CertificateCard; onClose: () => v
     onError: (err) => toast(errorMessage(err), 'error'),
   });
   return (
-    <Dialog open onClose={onClose} title={`${t('sus.cert.logSend')} — ${cert.number}`}>
+    <Dialog open onClose={onClose} title={`${t('sus.cert.logSend')} — ${cert.code ?? cert.number}`}>
       <div className="space-y-3">
         <Alert kind="info">{t('sus.cert.sendHint')}</Alert>
         <Field label={t('sus.cert.sentTo')} required>
