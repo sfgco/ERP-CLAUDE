@@ -1,6 +1,6 @@
 name: QA sweep
 
-# The QA sweep `pnpm check:qa` (docs/QA_SWEEP_2026-12.md; DECISIONS §47) on a seeded dev server: every page of every
+# The QA sweep `pnpm check:qa` (docs/QA_SWEEP_2026-12.md; DECISIONS §50) on a seeded dev server: every page of every
 # sample account's menu at 1280 and 375 pixels, every GET route of the API for every account, and every write route
 # for the accounts refused its read. It is NOT part of the required `check` (CI): it runs on the QA slices' branches
 # (infra-qa-*) and on demand, and never fails a branch over what it finds — the report is the job's summary and an

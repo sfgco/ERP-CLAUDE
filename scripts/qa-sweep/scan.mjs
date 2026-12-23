@@ -1,4 +1,4 @@
-/* global document, getComputedStyle, Node, NodeFilter -- runs in the browser */
+/* global document, getComputedStyle, Node, NodeFilter, window, MutationObserver -- runs in the browser */
 /**
  * What the QA sweep reads from one page (scripts/qa-sweep.mjs). `scanPage` runs inside the browser (Playwright
  * `page.evaluate`), so it must stay self-contained: no imports, no outer variables. It returns the visible text in
@@ -40,6 +40,7 @@ export function scanPage({ routeErrorTitle, maxChars = 120000, mainOnly = false 
     texts.push({
       t,
       ltr: !!p.closest('[dir="ltr"], code, pre, kbd, samp'),
+      code: !!p.closest('code, pre'),
       main: !!p.closest('main, [role="dialog"]'),
     });
   }
@@ -59,9 +60,64 @@ export function scanPage({ routeErrorTitle, maxChars = 120000, mainOnly = false 
   }
   const main = document.querySelector('main');
   const mainText = (main?.innerText ?? '').replace(/\s+/g, ' ').trim();
+  // Content that is not text: a table, an image, a field — and an svg only when it is large (a chart, a map), since
+  // every icon is an svg and a page stuck on its spinner is not content.
   const media = main
-    ? main.querySelectorAll('table, img, svg, canvas, video, iframe, input, select, textarea').length
+    ? main.querySelectorAll('table, img, canvas, video, iframe, input, select, textarea').length +
+      [...main.querySelectorAll('svg')].filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width >= 48 && r.height >= 48;
+      }).length
     : 0;
+  const spinners = [...document.querySelectorAll('.animate-spin')].filter(visible).length;
   const routeError = !!routeErrorTitle && (document.body.innerText ?? '').includes(routeErrorTitle);
-  return { texts, attrs, mainTextLength: mainText.length, hasMain: !!main, media, routeError };
+  return { texts, attrs, mainTextLength: mainText.length, hasMain: !!main, media, spinners, routeError };
+}
+
+/**
+ * The click probe's candidates on a page (runs in the browser, self-contained): every visible `button` and `a` inside
+ * `<main>`, marked `data-qa-probe="<n>"` so the sweep can press it by that mark, with what isProbeCandidate
+ * (classify.mjs) needs to decide. `max` bounds how many are read.
+ */
+export function probeCandidates({ max = 60 }) {
+  const main = document.querySelector('main');
+  if (!main) return [];
+  const out = [];
+  for (const el of main.querySelectorAll('button, a')) {
+    if (out.length >= max) break;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    if (typeof el.checkVisibility === 'function' && !el.checkVisibility({ checkVisibilityCSS: true }))
+      continue;
+    const n = out.length;
+    el.setAttribute('data-qa-probe', String(n));
+    out.push({
+      n,
+      tag: el.tagName.toLowerCase(),
+      type: el.getAttribute('type'),
+      href: el.tagName === 'A' ? el.getAttribute('href') : undefined,
+      inForm: !!el.closest('form'),
+      inShell: !!el.closest('aside, header, nav, [role="dialog"]'),
+      disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true',
+      label: (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60),
+    });
+  }
+  return out;
+}
+
+/** Starts counting DOM changes (runs in the browser): the probe reads `window.__qaMutations` after each press. */
+export function watchMutations() {
+  const w = window;
+  if (w.__qaObserver) w.__qaObserver.disconnect();
+  w.__qaMutations = 0;
+  w.__qaObserver = new MutationObserver((list) => {
+    for (const m of list)
+      if (!(m.type === 'attributes' && m.attributeName === 'data-qa-probe')) w.__qaMutations++;
+  });
+  w.__qaObserver.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    characterData: true,
+  });
 }

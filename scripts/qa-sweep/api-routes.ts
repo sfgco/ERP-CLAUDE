@@ -1,5 +1,5 @@
 /**
- * Prints every route of the staff API as JSON lines for the QA sweep (`pnpm check:qa`, scripts/qa-sweep.mjs):
+ * Prints every route of the staff API as one JSON array for the QA sweep (`pnpm check:qa`, scripts/qa-sweep.mjs):
  * method, path, whether it needs a session and the permission its `authorize()` checks. It reads the routes from the
  * Express app the same way the API document does (`collectRoutes`, apps/api/src/core/openapi/service.ts), so the list
  * can never drift from the code. It builds the app without connecting to a database or listening on a port.

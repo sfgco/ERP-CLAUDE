@@ -1,19 +1,24 @@
 #!/usr/bin/env node
 /**
  * `pnpm check:qa` — the QA sweep of the staff web app and its API, as a tester would walk it after the developers
- * (owner's request 2026-12-21; docs/QA_SWEEP_2026-12.md; DECISIONS §47). Signed in with one sample account of every set
+ * (owner's request 2026-12-21; docs/QA_SWEEP_2026-12.md; DECISIONS §50). Signed in with one sample account of every set
  * of roles and department (as the phone audit picks them, scripts/check-mobile.mjs) and the seed's system admin, it:
  *
  *  1. opens every page in the account's menu and the pages those link to (a record page once per account), at 1280 px
  *     and again at 375 px, and records console errors, uncaught page errors, API answers 5xx / 401 / unexpected 404 /
  *     403 behind a page of the account's own menu, blank pages and the route's error screen, menu items and links that
  *     open a forbidden page, translation keys shown as text, English UI words and internal values (`in_progress`),
- *     and «Invalid Date» / «NaN» / «undefined» / «null»;
+ *     «Invalid Date» / «NaN» / «undefined» / «null» / «[object Object]» / «{{…}}» / raw timestamps, a page without
+ *     `<main>` or a spinner still turning; and, once per page across all accounts, presses up to `--probe-max` of its
+ *     buttons (never one that deletes, sends, approves…; every non-GET API call aborted while it presses) and reports
+ *     a button after which nothing happened within a second;
  *  2. calls every GET route of `/api/v1` (listed from the Express app, scripts/qa-sweep/api-routes.ts) for every
  *     account: never a 5xx, never a 401, a fixed route never a 404; a record id comes from the route's list when one
- *     answered, else an unknown id;
- *  3. sends every POST/PATCH/PUT/DELETE route, with an empty body, as every account whose GET of the same resource was
- *     refused (403): it must be refused too (401/403) — never done (2xx), never a 5xx.
+ *     answered, else an unknown id; against the account's grants (`/auth/me`), a 403 with the route's grant is
+ *     triaged and a 200 without it is a hole;
+ *  3. sends every POST/PATCH/PUT/DELETE route, with an empty body, as every account that lacks the route's
+ *     `authorize()` grant (or, for a route without one, whose GET of the same resource was refused): it must be
+ *     refused (401/403) — never done (2xx), never a 5xx; a 400/404 first means its permission was not tested.
  *
  * Local or CI tool, not part of the required check. It needs a seeded dev server on this machine (loopback only, the
  * seed's own rule), like the phone audit:
@@ -28,10 +33,12 @@
  *   --ui-minutes <n>        stop opening pages after n minutes (default 30)
  *   --api-minutes <n>       stop the API sweep after n minutes (default 12)
  *   --max-pages <n>         pages per account (default 150)
+ *   --probe-max <n>         buttons pressed per page by the click probe (default 4; 0 turns it off)
+ *   --routes <file>         the API routes from a file (the JSON array api-routes.ts prints) instead of listing them
  *   --enroll-mfa            enrol the second factor where the account requires it (local database only)
  *   --admin                 also walk as the seed's system admin: its temporary password is changed to a random one,
- *                           kept in .data/qa-sweep/admin-password.txt (the runner's database; locally, your admin's
- *                           password changes — leave the flag out)
+ *                           kept in .data/qa-sweep/admin-password.txt and read back on a later run (the runner's
+ *                           database; locally, your admin's password changes — leave the flag out)
  *   --skip-ui / --skip-api  one half only
  *   --out <dir>             where the report goes (default .data/qa-sweep)
  */
@@ -47,7 +54,12 @@ import { assertLocalMongo, assertLoopbackUrl, refusalTexts, totp } from './mobil
 import {
   classifyBrowserResponse,
   classifyGet,
+  classifyGrantedGet,
   classifyMutation,
+  grantsFrom,
+  isProbeCandidate,
+  pageShapeFindings,
+  probeVerdict,
   findBadValues,
   findLatin,
   findRawKeys,
@@ -60,7 +72,7 @@ import {
   normalizeMessage,
   paramValue,
 } from './qa-sweep/classify.mjs';
-import { scanPage } from './qa-sweep/scan.mjs';
+import { probeCandidates, scanPage, watchMutations } from './qa-sweep/scan.mjs';
 import { counts, group, toMarkdown } from './qa-sweep/report.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -87,7 +99,7 @@ function dotEnv() {
 }
 const env = { ...process.env, ...dotEnv() };
 const BASE = (option('base-url') ?? `http://localhost:${env.WEB_PORT || 5200}`).replace(/\/$/, '');
-assertLoopbackUrl(BASE);
+assertLoopbackUrl(BASE, 'server', 'check:qa');
 const ONLY_ACCOUNTS = option('accounts')
   ?.split(',')
   .map((s) => s.trim().toLowerCase());
@@ -95,6 +107,7 @@ const CONCURRENCY = Math.max(1, Number(option('concurrency', '4')));
 const UI_MS = Number(option('ui-minutes', '30')) * 60_000;
 const API_MS = Number(option('api-minutes', '12')) * 60_000;
 const MAX_PAGES = Number(option('max-pages', '150')) || 150;
+const PROBE_MAX = Math.max(0, Number(option('probe-max', '4')) || 0);
 const ENROLL_MFA = flag('enroll-mfa');
 const WITH_ADMIN = flag('admin');
 const OUT = resolve(root, option('out', '.data/qa-sweep'));
@@ -121,7 +134,7 @@ const patterns = compilePatterns(routes);
 // ---------- findings ----------
 const findings = [];
 const latinWords = new Map(); // word → { count, pages: Set }
-const stats = { pages: 0, gets: 0, mutations: 0 };
+const stats = { pages: 0, gets: 0, mutations: 0, mutationsByGrant: 0, probes: 0 };
 const add = (f) => findings.push(f);
 const apiArea = (path) => path.replace(/^\/api\/v1\//, '').split('/')[0];
 /** An API path with its record ids and numbered documents replaced, so one route is one finding. */
@@ -134,7 +147,7 @@ const routeOfPath = (path) =>
 // ---------- the accounts (local database only) ----------
 async function readDatabase() {
   const uri = env.MONGODB_URI || `mongodb://127.0.0.1:27117/${DB_NAME}?directConnection=true`;
-  assertLocalMongo(uri);
+  assertLocalMongo(uri, 'check:qa');
   const { MongoClient } = requireApi('mongodb');
   const client = new MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
   await client.connect();
@@ -179,6 +192,10 @@ async function readDatabase() {
           signature: `${(admin.roles ?? []).map((r) => r.role).join(' + ')} · —`,
           dept: null,
           admin: true,
+          // A password an earlier --admin run set on this database (tried first; the seed's one if it fails).
+          password: existsSync(ADMIN_PASSWORD_FILE)
+            ? readFileSync(ADMIN_PASSWORD_FILE, 'utf8').trim() || undefined
+            : undefined,
         });
     }
     // One department after another, so a run cut short by its time limit still covers every department.
@@ -199,16 +216,28 @@ async function readDatabase() {
 }
 
 // ---------- signing in (as the phone audit does) ----------
-const KEYS_FILE = join(KEYS_DIR, `totp-${DB_NAME}.json`);
-const totpKeys = existsSync(KEYS_FILE) ? JSON.parse(readFileSync(KEYS_FILE, 'utf8')) : {};
+// One file of second-factor keys with the phone audit (.data/mobile-check/totp-<db>.json, the file check:mobile reads
+// and writes): an account one tool enrolled is not lost to the other. The QA sweep's own older file is read too.
+const KEYS_FILE = join(root, '.data/mobile-check', `totp-${DB_NAME}.json`);
+const OLD_KEYS_FILE = join(KEYS_DIR, `totp-${DB_NAME}.json`);
+const ADMIN_PASSWORD_FILE = join(KEYS_DIR, 'admin-password.txt');
+const readKeys = (f) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {});
+const totpKeys = { ...readKeys(OLD_KEYS_FILE), ...readKeys(KEYS_FILE) };
+mkdirSync(dirname(KEYS_FILE), { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const nextStep = () => sleep(30000 - (Date.now() % 30000) + 500);
 const post = (ctx, path, data) =>
   ctx.request.post(`${BASE}/api/v1${path}`, { data, failOnStatusCode: false });
 
 async function signIn(ctx, account) {
-  const password = account.password ?? (account.admin ? ADMIN_PASSWORD : PASSWORD);
-  const res = await post(ctx, '/auth/login', { email: account.email, password });
+  let password = account.password ?? (account.admin ? ADMIN_PASSWORD : PASSWORD);
+  let res = await post(ctx, '/auth/login', { email: account.email, password });
+  if (!res.ok() && account.admin && account.password && res.status() === 401) {
+    // The saved password is not this database's (a fresh seed): the seed's temporary one.
+    account.password = undefined;
+    password = ADMIN_PASSWORD;
+    res = await post(ctx, '/auth/login', { email: account.email, password });
+  }
   if (!res.ok()) return `الدخول رُفض (${res.status()})`;
   const { mfa, user } = await res.json();
   if (account.id && user?.id !== account.id) return 'الخادم ليس على قاعدة البيانات المحلية نفسها';
@@ -243,9 +272,12 @@ async function signIn(ctx, account) {
       const ch = await post(ctx, '/auth/password/change', { currentPassword: password, newPassword: next });
       if (!ch.ok()) return `تعذر تغيير كلمة المرور المؤقتة (${ch.status()})`;
       account.password = next;
-      writeFileSync(join(KEYS_DIR, 'admin-password.txt'), next + '\n');
+      writeFileSync(ADMIN_PASSWORD_FILE, next + '\n');
     }
   }
+  // The account's grants, as the screens read them: the API sweep compares each answer with them.
+  const me = await ctx.request.get(`${BASE}/api/v1/auth/me`, { failOnStatusCode: false });
+  if (me.ok()) account.grants = grantsFrom((await me.json().catch(() => ({})))?.user?.permissions);
   return null;
 }
 async function signOut(ctx) {
@@ -289,7 +321,7 @@ async function linksOf(page, selector = 'a[href]') {
 }
 
 /** The findings in what one page shows at one width. */
-function textFindings(scan, { pattern, href, account, width }) {
+function textFindings(scan, { pattern, href, account, width, expectMain = true }) {
   const area = areaOf(pattern);
   const base = { area, account, width, example: href };
   if (scan.routeError) {
@@ -297,10 +329,9 @@ function textFindings(scan, { pattern, href, account, width }) {
     add({ ...base, kind: 'route-error', where: pattern, detail: ROUTE_ERROR });
     return;
   }
-  if (scan.hasMain && scan.mainTextLength < 3 && scan.media === 0)
-    add({ ...base, kind: 'blank', where: pattern, detail: 'محتوى <main> فاضي' });
+  for (const f of pageShapeFindings(scan, { expectMain })) add({ ...base, where: pattern, ...f });
   for (const piece of [...scan.texts, ...scan.attrs]) {
-    if (looksLikeJson(piece.t)) continue;
+    if (looksLikeJson(piece.t, { code: piece.code })) continue;
     // The shell (menu, top and bottom bars) repeats on every page: one finding for all of them.
     const where = piece.main ? pattern : '(الإطار المشترك)';
     const text = { ...base, area: piece.main ? area : '', where, context: piece.t.slice(0, 80) };
@@ -428,6 +459,7 @@ async function visit(account, href, uiDeadline, from) {
         width: PHONE.width,
       });
     }
+    if (Date.now() < uiDeadline) await probe(account, href, route.pattern);
     process.stdout.write(`  ${account.email.padEnd(26)} ${href}\n`);
     return links;
   } catch (err) {
@@ -440,6 +472,87 @@ async function visit(account, href, uiDeadline, from) {
       detail: `تعذر فتح الصفحة: ${normalizeMessage(String(err?.message ?? err).split('\n')[0])}`,
     });
     return [];
+  }
+}
+
+// ---------- the click probe ----------
+const probed = new Set(); // page patterns already probed: each page once, by the first account that opens it
+/**
+ * Presses up to PROBE_MAX buttons of the page (isProbeCandidate: no submit, nothing in a form or the shell, no
+ * destructive or sending label) at 1280 px, with every non-GET API call aborted, and reports one after which, within
+ * a second, nothing happened (probeVerdict). The page is reopened after a press that left it, and a dialog that
+ * opened is closed with Escape.
+ */
+async function probe(account, href, pattern) {
+  if (!PROBE_MAX || probed.has(pattern)) return;
+  probed.add(pattern);
+  const page = account.page;
+  const origin = new URL(BASE).origin;
+  await page.setViewportSize(DESKTOP);
+  await page.waitForTimeout(300);
+  const pick = async () =>
+    (await page.evaluate(probeCandidates, { max: 80 }).catch(() => []))
+      .filter((c) => isProbeCandidate(c))
+      .slice(0, PROBE_MAX);
+  const cands = await pick();
+  if (!cands.length) return;
+  const seen = { requests: 0, downloads: 0, popups: 0 };
+  const onRequest = (r) => {
+    try {
+      if (new URL(r.url()).origin === origin) seen.requests++;
+    } catch {
+      /* not a URL */
+    }
+  };
+  const onDownload = () => seen.downloads++;
+  const onPopup = (p) => {
+    seen.popups++;
+    p.close().catch(() => {});
+  };
+  const noWrites = (r) => (r.request().method() === 'GET' ? r.continue() : r.abort());
+  await page.route('**/api/**', noWrites);
+  page.on('request', onRequest);
+  page.on('download', onDownload);
+  account.ctx.on('page', onPopup);
+  try {
+    for (const c of cands) {
+      const el = page.locator(`main [data-qa-probe="${c.n}"]`).first();
+      if (!(await el.count().catch(() => 0))) continue;
+      const before = page.url();
+      const dialogsBefore = await page.locator('[role="dialog"]').count();
+      await page.evaluate(watchMutations).catch(() => {});
+      seen.requests = seen.downloads = seen.popups = 0;
+      const pressed = await el
+        .click({ timeout: 1500, noWaitAfter: true })
+        .then(() => true)
+        .catch(() => false);
+      if (!pressed) continue;
+      await page.waitForTimeout(1000);
+      const urlChanged = page.url() !== before;
+      const dialogs = Math.max(0, (await page.locator('[role="dialog"]').count()) - dialogsBefore);
+      // eslint-disable-next-line no-undef -- runs in the browser
+      const mutations = urlChanged ? 0 : await page.evaluate(() => window.__qaMutations ?? 0).catch(() => 1);
+      stats.probes++;
+      if (probeVerdict({ ...seen, urlChanged, dialogs, mutations }))
+        add({
+          area: areaOf(pattern),
+          account: account.email,
+          width: DESKTOP.width,
+          example: href,
+          where: pattern,
+          kind: 'dead-button',
+          token: c.label || `(${c.tag} بلا اسم)`,
+        });
+      if (urlChanged) {
+        await open(page, href).catch(() => {});
+        await page.evaluate(probeCandidates, { max: 80 }).catch(() => {}); // the same marks again
+      } else if (dialogs) await page.keyboard.press('Escape').catch(() => {});
+    }
+  } finally {
+    page.off('request', onRequest);
+    page.off('download', onDownload);
+    account.ctx.off('page', onPopup);
+    await page.unroute('**/api/**', noWrites).catch(() => {});
   }
 }
 
@@ -458,6 +571,12 @@ async function walk(account, uiDeadline) {
       queue.push(l);
     }
   }
+  // Pages left unopened: the report says why, so a short walk is never read as a clean one.
+  if (queue.length)
+    account.limit =
+      account.pages >= MAX_PAGES
+        ? `حد الصفحات (${MAX_PAGES})، بقي ${queue.length} رابط`
+        : `انتهى وقت الصفحات، بقي ${queue.length} رابط`;
 }
 
 async function walkGuest(browser) {
@@ -476,7 +595,14 @@ async function walkGuest(browser) {
       await page.goto(BASE + path, { waitUntil: 'domcontentloaded' });
       await settle(page);
       stats.pages++;
-      const c = { pattern: path, href: path, account: '(بدون دخول)', fromMenu: false, width: DESKTOP.width };
+      const c = {
+        pattern: path,
+        href: path,
+        account: '(بدون دخول)',
+        fromMenu: false,
+        width: DESKTOP.width,
+        expectMain: false,
+      };
       loadFindings(col, c);
       textFindings(await page.evaluate(scanPage, { routeErrorTitle: ROUTE_ERROR }), c);
     }
@@ -511,6 +637,7 @@ function listApiRoutes() {
   const text = r.stdout ?? '';
   const start = text.indexOf('[');
   if (r.status !== 0 || start < 0) throw new Error(`check:qa: could not list the API routes\n${r.stderr}`);
+  // api-routes.ts prints one JSON array (after whatever pnpm writes first).
   return JSON.parse(text.slice(start));
 }
 const SKIP_API = (p) => /^\/api\/v1\/(auth|files\/local)(\/|$)/.test(p);
@@ -530,7 +657,10 @@ async function request(account, method, path, data) {
     res = await go();
     if (res.status() === 401) {
       const code = (await res.json().catch(() => ({})))?.error?.code;
-      if (/session_(idle|expired)|mfa_required/.test(code ?? '') && !(await signIn(account.ctx, account)))
+      if (
+        /session_(idle|expired|revoked)|mfa_required|mfa_enrollment_required/.test(code ?? '') &&
+        !(await signIn(account.ctx, account))
+      )
         res = await go();
     }
   } catch {
@@ -549,7 +679,10 @@ function fillPath(route, account) {
 
 async function sweepGets(account, gets, deadline, withParams) {
   for (const route of gets) {
-    if (Date.now() > deadline) return;
+    if (Date.now() > deadline) {
+      account.apiLimit = 'انتهى وقت الـAPI قبل آخر مسار قراءة';
+      return;
+    }
     const hasParam = route.path.includes(':');
     if (hasParam !== withParams) continue;
     const path = fillPath(route, account);
@@ -576,6 +709,19 @@ async function sweepGets(account, gets, deadline, withParams) {
         detail,
         example: path,
       });
+    // Against the grants: a fixed route only (a record route's 403/404 is about the record, not the grant).
+    if (!hasParam && route.resource && route.action && account.grants) {
+      const g = classifyGrantedGet({ status, granted: account.grants.has(route.resource, route.action) });
+      if (g)
+        add({
+          area: apiArea(route.path),
+          account: account.email,
+          kind: g,
+          where: `GET ${route.path}`,
+          detail: `${status} — الصلاحية ${route.resource}:${route.action} ${g === 'get-403-granted' ? 'عنده' : 'ما عنده'}`,
+          example: path,
+        });
+    }
     // A record of a list this account may not read, answered in full: a read that skips the list's rule.
     if (hasParam && status === 200) {
       const parent = listOf(route.path);
@@ -592,11 +738,27 @@ async function sweepGets(account, gets, deadline, withParams) {
   }
 }
 
+/**
+ * The writes an account must be refused: a route with an `authorize()` grant the account lacks (`/auth/me`); a route
+ * without one, when the account's GET of the same resource was refused. A route the account may do is never sent —
+ * the sweep writes nothing on purpose.
+ */
 async function sweepWrites(account, writes, gets, deadline) {
   for (const route of writes) {
-    if (Date.now() > deadline) return;
-    const guard = guardFor(route, gets);
-    if (!guard || account.getStatus.get(guard.path) !== 403) continue;
+    if (Date.now() > deadline) {
+      account.apiLimit = 'انتهى وقت الـAPI قبل آخر إجراء';
+      return;
+    }
+    let why;
+    if (route.resource && route.action && account.grants) {
+      if (account.grants.has(route.resource, route.action)) continue;
+      why = `بلا الصلاحية ${route.resource}:${route.action}`;
+      stats.mutationsByGrant++;
+    } else {
+      const guard = guardFor(route, gets);
+      if (!guard || account.getStatus.get(guard.path) !== 403) continue;
+      why = `وقراءة ${guard.path} 403`;
+    }
     const path = fillPath(route, account);
     const { status } = await request(account, route.method, path, {});
     stats.mutations++;
@@ -607,7 +769,7 @@ async function sweepWrites(account, writes, gets, deadline) {
         account: account.email,
         kind,
         where: `${route.method} ${route.path}`,
-        detail: `${status || 'مهلة'} — وقراءة ${guard.path} 403`,
+        detail: `${status || 'مهلة'} — ${why}`,
         example: path,
       });
   }
@@ -686,6 +848,7 @@ async function main() {
     signedIn: !!a.signedIn,
     pages: a.pages ?? 0,
     note: a.note,
+    limit: [a.limit, a.apiLimit].filter(Boolean).join('؛ ') || undefined,
   }));
   const latin = [...latinWords.entries()]
     .sort((a, b) => b[1].count - a[1].count)

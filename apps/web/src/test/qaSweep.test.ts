@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import ar from '../locales/ar/common.json';
 
 /**
- * The QA sweep `pnpm check:qa` (scripts/qa-sweep.mjs; docs/QA_SWEEP_2026-12.md; DECISIONS §47): its rules for what a
+ * The QA sweep `pnpm check:qa` (scripts/qa-sweep.mjs; docs/QA_SWEEP_2026-12.md; DECISIONS §50): its rules for what a
  * page shows and what the API answers. If a rule drifts so that a translation key, an English UI word or a refused
  * write that went through would pass unseen, this fails.
  */
@@ -29,7 +29,33 @@ interface ClassifyApi {
   ): { english: string[]; enums: string[]; other: string[] };
   findBadValues(text: string): string[];
   findRawIds(text: string): string[];
-  looksLikeJson(text: string): boolean;
+  looksLikeJson(text: string, o?: { code?: boolean }): boolean;
+  pageShapeFindings(
+    scan: { hasMain: boolean; mainTextLength: number; media: number; spinners?: number },
+    o?: { expectMain?: boolean },
+  ): { kind: string; detail: string }[];
+  isProbeCandidate(c: {
+    tag: string;
+    type?: string | null;
+    inForm?: boolean;
+    inShell?: boolean;
+    disabled?: boolean;
+    label?: string;
+    href?: string | null;
+  }): boolean;
+  probeVerdict(r: {
+    requests?: number;
+    urlChanged?: boolean;
+    dialogs?: number;
+    mutations?: number;
+    downloads?: number;
+    popups?: number;
+  }): string | null;
+  grantsFrom(p: { resource: string; actions: string[] }[]): {
+    size: number;
+    has(resource: string, action: string): boolean;
+  };
+  classifyGrantedGet(r: { status: number; granted?: boolean }): string | null;
   classifyBrowserResponse(r: { status: number; path: string; fromMenu: boolean }): string | null;
   classifyGet(r: { status: number; hasParam: boolean }): string | null;
   classifyMutation(r: { status: number }): string | null;
@@ -103,6 +129,84 @@ describe('check:qa — what a page shows', () => {
     );
     expect(c.findBadValues('Nullable annulled')).toEqual([]);
   });
+
+  it('finds an unfilled interpolation, a raw timestamp and an epoch, but not an identity number', async () => {
+    const c = await load<ClassifyApi>('classify.mjs');
+    expect(c.findBadValues('{{count}} طلب')).toEqual(['{{count}}']);
+    expect(c.findBadValues('أُرسل 2026-12-23T10:00:00.000Z')).toEqual(['2026-12-23T10:00:00.000Z']);
+    expect(c.findBadValues('الموعد 2026-12-23T07:30')).toEqual(['2026-12-23T07:30']);
+    expect(c.findBadValues('1734912000000')).toEqual(['1734912000000']); // milliseconds, 2024
+    expect(c.findBadValues('تاريخ الإنشاء 1734912000')).toEqual(['1734912000']); // seconds beside a date word
+    expect(c.findBadValues('رقم الهوية 1734912000')).toEqual([]); // ten digits starting with 1: an identity number
+    expect(c.findBadValues('التاريخ 2026-12-23')).toEqual([]); // a formatted day is fine
+    expect(c.findBadValues('المبلغ 150000 ر.س')).toEqual([]); // halalas are not told apart (recorded in DECISIONS)
+  });
+});
+
+describe('check:qa — the shape of a page', () => {
+  it('a page without <main>, an empty <main>, and a spinner still turning; icons are not content', async () => {
+    const c = await load<ClassifyApi>('classify.mjs');
+    expect(c.pageShapeFindings({ hasMain: false, mainTextLength: 0, media: 0 }).map((f) => f.kind)).toEqual([
+      'blank',
+    ]);
+    // The sign-in pages have no <main>.
+    expect(
+      c.pageShapeFindings({ hasMain: false, mainTextLength: 0, media: 0 }, { expectMain: false }),
+    ).toEqual([]);
+    expect(c.pageShapeFindings({ hasMain: true, mainTextLength: 0, media: 0 })[0].kind).toBe('blank');
+    expect(c.pageShapeFindings({ hasMain: true, mainTextLength: 0, media: 1 })).toEqual([]); // a table, a chart
+    expect(
+      c.pageShapeFindings({ hasMain: true, mainTextLength: 40, media: 0, spinners: 1 }).map((f) => f.kind),
+    ).toEqual(['stuck-spinner']);
+    expect(c.KINDS['stuck-spinner'].severity).toBe('medium');
+  });
+});
+
+describe('check:qa — the click probe', () => {
+  it('presses only harmless buttons: no submit, nothing in a form or the shell, no destructive or sending label', async () => {
+    const c = await load<ClassifyApi>('classify.mjs');
+    const b = (o: Record<string, unknown> = {}) => ({
+      tag: 'button',
+      type: null,
+      label: 'عرض التفاصيل',
+      ...o,
+    });
+    expect(c.isProbeCandidate(b())).toBe(true);
+    expect(c.isProbeCandidate(b({ type: 'button' }))).toBe(true);
+    expect(c.isProbeCandidate(b({ type: 'submit' }))).toBe(false);
+    expect(c.isProbeCandidate(b({ inForm: true }))).toBe(false);
+    expect(c.isProbeCandidate(b({ inShell: true }))).toBe(false);
+    expect(c.isProbeCandidate(b({ disabled: true }))).toBe(false);
+    for (const label of [
+      'حذف',
+      'إلغاء الطلب',
+      'رفض',
+      'اعتماد',
+      'إرسال',
+      'تسجيل الخروج',
+      'حفظ',
+      'تصدير Excel',
+    ])
+      expect(c.isProbeCandidate(b({ label })), label).toBe(false);
+    expect(c.isProbeCandidate({ tag: 'a', href: '#', label: 'المزيد' })).toBe(true);
+    expect(c.isProbeCandidate({ tag: 'a', href: null, label: 'المزيد' })).toBe(true);
+    expect(c.isProbeCandidate({ tag: 'a', href: '/tasks', label: 'المهام' })).toBe(false); // a real link is walked
+  });
+
+  it('a press that changed nothing within the wait is a dead button; any reaction is not', async () => {
+    const c = await load<ClassifyApi>('classify.mjs');
+    expect(c.probeVerdict({})).toBe('dead-button');
+    expect(c.KINDS['dead-button'].severity).toBe('medium');
+    for (const r of [
+      { requests: 1 },
+      { urlChanged: true },
+      { dialogs: 1 },
+      { mutations: 3 },
+      { downloads: 1 },
+      { popups: 1 },
+    ])
+      expect(c.probeVerdict(r), JSON.stringify(r)).toBeNull();
+  });
 });
 
 describe('check:qa — machine text and states', () => {
@@ -111,6 +215,13 @@ describe('check:qa — machine text and states', () => {
     expect(c.looksLikeJson('{"rep":null,"manager":null}')).toBe(true);
     expect(c.looksLikeJson('[1, 2]')).toBe(true);
     expect(c.looksLikeJson('المسؤول: null')).toBe(false);
+    // Only what parses is JSON: these are read as any other text, so «[object Object]» and «{{count}}» are reported.
+    for (const text of ['[object Object]', '{{count}} طلب', '[مسودة] عقد', '{ "a": 1'])
+      expect(c.looksLikeJson(text), text).toBe(false);
+    expect(c.findBadValues('[object Object]')).toEqual(['[object Object]']);
+    // Inside <code>, any JSON value (a setting's default «null») is data.
+    expect(c.looksLikeJson('null', { code: true })).toBe(true);
+    expect(c.looksLikeJson('null')).toBe(false);
     expect(c.findRawIds('المستلم 6b2b0713b4e3acca40376aca')).toEqual(['6b2b0713b4e3acca40376aca']);
     expect(c.findRawIds('CSR-2026-00001 و 12345')).toEqual([]);
   });
@@ -155,7 +266,24 @@ describe('check:qa — what the API answers', () => {
     expect(c.KINDS['mutation-allowed'].severity).toBe('critical');
     expect(c.classifyMutation({ status: 500 })).toBe('mutation-5xx');
     expect(c.classifyMutation({ status: 400 })).toBe('mutation-validation-first');
-    expect(c.classifyMutation({ status: 404 })).toBe('mutation-other');
+    expect(c.classifyMutation({ status: 404 })).toBe('mutation-not-reached'); // the permission was not tested
+    expect(c.classifyMutation({ status: 409 })).toBe('mutation-other');
+    expect(c.classifyMutation({ status: 0 })).toBe('write-timeout');
+    expect(c.KINDS['write-timeout'].ar).toContain('إجراء');
+  });
+
+  it('against the grants of /auth/me: a 403 with the grant is triaged, a 200 without it is a hole', async () => {
+    const c = await load<ClassifyApi>('classify.mjs');
+    const g = c.grantsFrom([{ resource: 'tasks', actions: ['view', 'edit'] }]);
+    expect(g.has('tasks', 'edit')).toBe(true);
+    expect(g.has('tasks', 'approve')).toBe(false);
+    expect(g.has('hr.employees', 'view')).toBe(false);
+    expect(c.classifyGrantedGet({ status: 403, granted: true })).toBe('get-403-granted');
+    expect(c.classifyGrantedGet({ status: 200, granted: false })).toBe('get-200-ungranted');
+    expect(c.KINDS['get-200-ungranted'].severity).toBe('high');
+    expect(c.classifyGrantedGet({ status: 200, granted: true })).toBeNull();
+    expect(c.classifyGrantedGet({ status: 403, granted: false })).toBeNull();
+    expect(c.classifyGrantedGet({ status: 200 })).toBeNull(); // a route without authorize()
   });
 
   it('the read that guards a write: the same resource first, then the same path, then the longest parent', async () => {

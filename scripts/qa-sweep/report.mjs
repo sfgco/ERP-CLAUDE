@@ -87,8 +87,13 @@ export function toMarkdown({ startedAt, finishedAt, baseUrl, accounts, stats, gr
     `- الخادم: \`${baseUrl}\` · من ${startedAt} إلى ${finishedAt} · الحسابات: ${accounts.filter((a) => a.signedIn).length} من ${accounts.length}`,
   );
   lines.push(
-    `- الصفحات المفتوحة: ${stats.pages} (بعرض 1280 ثم 375) · طلبات القراءة: ${stats.gets} · الإجراءات المجرّبة من حسابات ممنوعة: ${stats.mutations}`,
+    `- الصفحات المفتوحة: ${stats.pages} (بعرض 1280 ثم 375) · طلبات القراءة: ${stats.gets} · الإجراءات المجرّبة من حسابات ممنوعة: ${stats.mutations}${stats.mutationsByGrant !== undefined ? ` (منها ${stats.mutationsByGrant} بلا صلاحية الإجراء)` : ''}${stats.probes !== undefined ? ` · أزرار ضُغطت: ${stats.probes}` : ''}`,
   );
+  const limited = accounts.filter((a) => a.limit);
+  if (limited.length)
+    lines.push(
+      `- **حسابات ما اكتملت جولتها: ${limited.length}** (حد الصفحات أو الوقت — جدول الحسابات): ${limited.map((a) => a.email).join('، ')}`,
+    );
   lines.push(
     `- **المشاكل (بعد الدمج): ${c.total}** — ${SEVERITY_ORDER.map((s) => `${SEVERITY[s]} ${c.bySeverity[s]}`).join(' · ')}`,
     '',
@@ -107,10 +112,16 @@ export function toMarkdown({ startedAt, finishedAt, baseUrl, accounts, stats, gr
     lines.push(
       `| ${SEVERITY[g.severity]} | ${cell(areaName(g.area))} | ${cell(KINDS[g.kind]?.ar ?? g.kind)} | \`${cell(g.where)}\` | ${cell(g.detail)} | ${cell(g.accounts.length > 3 ? `${g.accounts.slice(0, 3).join('، ')} و${g.accounts.length - 3} غيرهم` : g.accounts.join('، '))} | ${g.widths.join('/') || '—'} | \`${cell(g.example)}\` |`,
     );
-  lines.push('', '## الحسابات', '', '| الحساب | الأدوار | دخل؟ | صفحات | ملاحظة |', '|---|---|---|---|---|');
+  lines.push(
+    '',
+    '## الحسابات',
+    '',
+    '| الحساب | الأدوار | دخل؟ | صفحات | الحد | ملاحظة |',
+    '|---|---|---|---|---|---|',
+  );
   for (const a of accounts)
     lines.push(
-      `| ${a.email} | ${cell(a.signature)} | ${a.signedIn ? 'نعم' : 'لا'} | ${a.pages ?? 0} | ${cell(a.note ?? '')} |`,
+      `| ${a.email} | ${cell(a.signature)} | ${a.signedIn ? 'نعم' : 'لا'} | ${a.pages ?? 0} | ${cell(a.limit ?? '—')} | ${cell(a.note ?? '')} |`,
     );
   return lines.join('\n') + '\n';
 }

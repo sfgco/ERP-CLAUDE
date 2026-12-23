@@ -1,5 +1,5 @@
 /**
- * The pure rules of the QA sweep `pnpm check:qa` (scripts/qa-sweep.mjs; docs/QA_SWEEP_2026-12.md; DECISIONS §47):
+ * The pure rules of the QA sweep `pnpm check:qa` (scripts/qa-sweep.mjs; docs/QA_SWEEP_2026-12.md; DECISIONS §50):
  * what counts as a problem in a page's visible text and in an API answer. No browser, no server — unit-tested in
  * apps/web/src/test/qaSweep.test.ts.
  *
@@ -15,23 +15,44 @@ export const SEVERITY_ORDER = ['critical', 'high', 'medium', 'low'];
 /** Arabic name and severity of every kind of finding. */
 export const KINDS = {
   'route-error': { severity: 'critical', ar: 'الصفحة ما تنعرض («تعذر عرض هذه الصفحة»)' },
-  'mutation-allowed': { severity: 'critical', ar: 'إجراء مسموح لحساب ممنوع من قراءة المورد' },
-  blank: { severity: 'high', ar: 'صفحة فاضية' },
+  'mutation-allowed': {
+    severity: 'critical',
+    ar: 'إجراء مسموح لحساب ممنوع (بلا صلاحية الإجراء، أو ممنوع من قراءة المورد)',
+  },
+  blank: { severity: 'high', ar: 'صفحة فاضية (بلا <main> أو بلا محتوى)' },
+  'stuck-spinner': { severity: 'medium', ar: 'مؤشر تحميل باقٍ بعد انتهاء الانتظار' },
+  'dead-button': { severity: 'medium', ar: 'زر ما يسوي شي (لا طلب ولا تنقّل ولا نافذة ولا تغيير في الصفحة)' },
   'page-error': { severity: 'high', ar: 'خطأ JavaScript غير معالج في الصفحة' },
   'api-5xx': { severity: 'high', ar: 'خطأ خادم (5xx) في طلب تطلبه الصفحة' },
   'api-401': { severity: 'high', ar: 'الخادم رد 401 لحساب داخل' },
   'get-5xx': { severity: 'high', ar: 'مسار قراءة يرد خطأ خادم (5xx)' },
   'get-401': { severity: 'high', ar: 'مسار قراءة يرد 401 لحساب داخل' },
   'mutation-5xx': { severity: 'high', ar: 'إجراء يرد خطأ خادم (5xx) لحساب ممنوع' },
+  'mutation-not-reached': {
+    severity: 'low',
+    ar: 'إجراء رد 404 لحساب ممنوع قبل فحص الصلاحية (الصلاحية ما انفحصت)',
+  },
   'menu-forbidden': { severity: 'high', ar: 'عنصر في القائمة يفتح صفحة ممنوعة أو غير موجودة' },
   'raw-key': { severity: 'high', ar: 'مفتاح ترجمة ظاهر كنص' },
-  'bad-value': { severity: 'high', ar: 'قيمة مكسورة ظاهرة (Invalid Date / NaN / undefined / null)' },
+  'bad-value': {
+    severity: 'high',
+    ar: 'قيمة مكسورة ظاهرة (Invalid Date / NaN / undefined / null / [object Object] / {{…}} / تاريخ خام)',
+  },
+  'get-200-ungranted': {
+    severity: 'high',
+    ar: 'مسار قراءة يرد 200 لحساب ما عنده صلاحية المورد (من /auth/me) — للفرز',
+  },
   'api-403-menu': { severity: 'medium', ar: 'الصفحة من قائمة الحساب وتطلب مساراً يرفضه (403)' },
   'link-forbidden': { severity: 'medium', ar: 'رابط في صفحة يفتحها الحساب يوصل لصفحة ممنوعة عليه' },
   'read-past-list': { severity: 'medium', ar: 'سجل يُقرأ (200) من حساب ممنوع من قائمته (403) — للفرز' },
   'api-404': { severity: 'medium', ar: '404 غير متوقع في طلب تطلبه الصفحة' },
   'get-404': { severity: 'medium', ar: 'مسار قراءة ثابت (بدون رقم سجل) يرد 404' },
   'get-timeout': { severity: 'medium', ar: 'مسار قراءة ما رد خلال المهلة' },
+  'write-timeout': { severity: 'medium', ar: 'إجراء (كتابة) ما رد خلال المهلة' },
+  'get-403-granted': {
+    severity: 'medium',
+    ar: 'مسار قراءة يرد 403 لحساب عنده صلاحية المورد (قد يكون النطاق أو شرط في الخدمة) — للفرز',
+  },
   'english-ui': { severity: 'medium', ar: 'كلمة إنجليزية في نص الواجهة' },
   'enum-value': { severity: 'medium', ar: 'قيمة داخلية (enum) ظاهرة بدل اسمها العربي' },
   'raw-id': { severity: 'medium', ar: 'رقم داخلي (معرّف قاعدة البيانات) ظاهر بدل الاسم' },
@@ -155,10 +176,20 @@ export function findLatin(text, { ltr = false, rawKeys = [] } = {}) {
 
 /**
  * Text that is data in a machine format — a JSON value shown on purpose (the system admin's settings): not read for
- * keys, internal values, Latin words or «null».
+ * keys, internal values, Latin words or «null». Only text that **parses** as JSON counts: an object or an array
+ * anywhere, and any JSON value (`null`, `"x"`, `12`) inside `<code>`/`<pre>` (`code`). «[object Object]»,
+ * «{{count}} طلب» and «[مسودة] عقد» are not JSON and are read as any other text.
  */
-export function looksLikeJson(text) {
-  return /^\s*[[{]/.test(String(text)) && /["\]}:]/.test(String(text));
+export function looksLikeJson(text, { code = false } = {}) {
+  const t = String(text).trim();
+  if (!t) return false;
+  if (!code && !/^[[{]/.test(t)) return false;
+  try {
+    JSON.parse(t);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** A database id shown as text instead of a name (24 hexadecimal characters). */
@@ -166,12 +197,75 @@ export function findRawIds(text) {
   return [...new Set([...String(text).matchAll(/(?<![0-9a-f])[0-9a-f]{24}(?![0-9a-f])/gi)].map((m) => m[0]))];
 }
 
-/** Broken values shown as text: «Invalid Date», «NaN», «undefined», «null», «[object Object]», «Infinity». */
+const DATE_LABEL = /تاريخ|التاريخ|الوقت|موعد|أنشئ|أُنشئ|آخر تحديث|منذ|بتاريخ|في يوم/;
+/**
+ * Broken values shown as text: «Invalid Date», «NaN», «undefined», «null», «[object Object]», «Infinity»; an
+ * interpolation left unfilled («{{count}}»); a raw ISO timestamp («2026-12-23T10:00…», a date never formatted); an
+ * epoch in milliseconds (13 digits, 2017–2036) anywhere, and in seconds (10 digits) only beside a date word, since a
+ * Saudi identity number is ten digits starting with 1 or 2. Amounts left in halalas are **not** detected: «150000»
+ * cannot be told apart from a real figure in text (the Finance tests own the conversion).
+ */
 export function findBadValues(text) {
+  const s = String(text);
   const out = new Set();
-  const re = /\b(Invalid Date|NaN|undefined|null|Infinity)\b|\[object Object\]/g;
-  for (const m of String(text).matchAll(re)) out.add(m[0]);
+  const re = /\b(Invalid Date|NaN|undefined|null|Infinity)\b|\[object Object\]|\{\{\s*[\w.]+\s*\}\}/g;
+  for (const m of s.matchAll(re)) out.add(m[0]);
+  for (const m of s.matchAll(/\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?/g))
+    out.add(m[0]);
+  for (const m of s.matchAll(/(?<!\d)1[5-9]\d{11}(?!\d)|(?<!\d)20[0-9]\d{10}(?!\d)/g)) out.add(m[0]);
+  if (DATE_LABEL.test(s)) for (const m of s.matchAll(/(?<!\d)(?:1[5-9]|20)\d{8}(?!\d)/g)) out.add(m[0]);
   return [...out];
+}
+
+/**
+ * What the shape of a page says, from scanPage: a page of the app without `<main>`, or whose `<main>` has no text and
+ * no content element (a table, an image, a field, an svg of at least 48 px), is blank; a loading spinner still showing
+ * after the wait is stuck. `expectMain` is false for the sign-in pages, which have no `<main>`.
+ */
+export function pageShapeFindings(
+  { hasMain, mainTextLength, media, spinners = 0 },
+  { expectMain = true } = {},
+) {
+  const out = [];
+  if (expectMain && !hasMain) out.push({ kind: 'blank', detail: 'الصفحة بلا <main>' });
+  else if (hasMain && mainTextLength < 3 && media === 0)
+    out.push({ kind: 'blank', detail: 'محتوى <main> فاضي' });
+  if (spinners > 0) out.push({ kind: 'stuck-spinner', detail: `${spinners} مؤشر تحميل بعد الانتظار` });
+  return out;
+}
+
+// ---------- the click probe ----------
+/**
+ * Labels the click probe never presses: actions that delete, cancel, refuse, approve, send, sign out or change a
+ * record's state. The probe also aborts every non-GET API call while it clicks, so nothing is written even if a label
+ * slips past this list.
+ */
+export const PROBE_SKIP =
+  /حذف|إلغاء|الغاء|رفض|اعتماد|اعتمد|إرسال|ارسال|أرسل|تسجيل الخروج|خروج|تأكيد|موافقة|قبول|نشر|أرشفة|استعادة|إعادة تعيين|تعطيل|تفعيل|إيقاف|إقفال|إغلاق|إنهاء|سداد|صرف|دفع|تحويل|إسناد|رفع|استيراد|تصدير|تنزيل|طباعة|مقروء|حفظ|تسجيل|إضافة|إنشاء|توليد|سحب|delete|cancel|logout|submit/i;
+
+/**
+ * Whether the probe may press an element: a visible, enabled `button` that is not `type=submit`, not inside a form,
+ * not in the shared shell (menu, top bar), with a label outside PROBE_SKIP — or an `a` with no `href` or `href="#"`.
+ * `type` is the element's `type` attribute (null when absent).
+ */
+export function isProbeCandidate({ tag, type, inForm, inShell, disabled, label, href }) {
+  if (disabled || inForm || inShell) return false;
+  if (PROBE_SKIP.test(String(label ?? ''))) return false;
+  if (tag === 'a') return href === null || href === undefined || href === '' || href === '#';
+  if (tag !== 'button') return false;
+  return type !== 'submit'; // the `type` attribute: a button without one, outside a form, submits nothing
+}
+
+/** A press that did nothing within the wait: no request, no new URL, no dialog or sheet, no download or tab, no DOM change. */
+export function probeVerdict({
+  requests = 0,
+  urlChanged = false,
+  dialogs = 0,
+  mutations = 0,
+  downloads = 0,
+  popups = 0,
+}) {
+  return requests || urlChanged || dialogs || mutations || downloads || popups ? null : 'dead-button';
 }
 
 // ---------- API answers ----------
@@ -201,14 +295,37 @@ export function classifyGet({ status, hasParam }) {
   return null;
 }
 
-/** A write sent by an account refused the matching read: it must be refused too (401/403), never done or a 5xx. */
+/**
+ * A write sent by an account without its grant (or refused the matching read): it must be refused (401/403), never
+ * done or a 5xx. A 400/422 or a 404 answered first means the permission was never reached — the route is reported,
+ * and its permission counts as **untested**, not as refused.
+ */
 export function classifyMutation({ status }) {
   if (status === 401 || status === 403) return null;
   if (status >= 200 && status < 300) return 'mutation-allowed';
   if (status >= 500) return 'mutation-5xx';
   if (status === 400 || status === 422) return 'mutation-validation-first';
-  if (status === 0) return 'get-timeout';
+  if (status === 404) return 'mutation-not-reached';
+  if (status === 0) return 'write-timeout';
   return 'mutation-other';
+}
+
+/** The grants of `/auth/me` (`user.permissions`) as a lookup: `has(resource, action)`. */
+export function grantsFrom(permissions) {
+  const set = new Set();
+  for (const p of permissions ?? []) for (const a of p.actions ?? []) set.add(`${p.resource}:${a}`);
+  return { size: set.size, has: (resource, action) => set.has(`${resource}:${action}`) };
+}
+
+/**
+ * A GET of a route that carries `authorize(resource, action)`, against the account's grants: a 403 with the grant is a
+ * refusal to triage (the scope or a rule in the service may explain it), a 200 without it is a hole.
+ */
+export function classifyGrantedGet({ status, granted }) {
+  if (granted === undefined) return null;
+  if (granted && status === 403) return 'get-403-granted';
+  if (!granted && status >= 200 && status < 300) return 'get-200-ungranted';
+  return null;
 }
 
 // ---------- routes ----------
