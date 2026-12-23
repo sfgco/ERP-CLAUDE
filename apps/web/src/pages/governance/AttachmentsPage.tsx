@@ -21,6 +21,7 @@ import {
   Dialog,
   EmptyState,
   Field,
+  FormActions,
   Input,
   PageHeader,
   QueryError,
@@ -29,9 +30,11 @@ import {
   Table,
   Td,
   Textarea,
+  activeFilterCount,
 } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { FileUploader } from '@/shared/files/FileUploader';
-import { reason, useGovRefusal, When } from './_ui';
+import { FILTER_CARD, TAP, reason, useGovRefusal, When } from './_ui';
 
 /**
  * «المرفقات الإدارية المعتمدة» [BD-r د, the reviewer's note of 2026-12-20; DECISIONS §35 «BD-r part 2»]: one place shared
@@ -302,14 +305,14 @@ function UploadDialog({
         <Field label={t('approvedAttachments.note')} error={errors.note}>
           <Input value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} />
         </Field>
-        <div className="flex flex-wrap gap-2">
+        <FormActions className="flex-wrap md:justify-start">
           <Button loading={save.isPending} onClick={() => save.mutate()}>
             {t('approvedAttachments.save')}
           </Button>
           <Button variant="secondary" onClick={onClose}>
             {t('approvedAttachments.cancel')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -365,7 +368,9 @@ function PlaceLog({ base, category }: { base: Base; category: string }) {
   if (!q.data?.items.length) return <EmptyState title={t('approvedAttachments.logEmpty')} />;
   return (
     <Card title={t('approvedAttachments.log')}>
+      {/* On a phone: the time, the name, the event and who did it (DECISIONS §46 M8). */}
       <Table
+        primary={[0, 1, 3, 5]}
         head={[
           t('approvedAttachments.at'),
           t('approvedAttachments.name'),
@@ -482,8 +487,20 @@ export function ApprovedAttachmentsPage({ base = '/governance' }: { base?: Base 
         <PlaceLog base={base} category={known} />
       ) : (
         <>
-          <Card>
-            <div className="grid gap-3 sm:grid-cols-3">
+          {/* On a phone the search and the state fold behind the filter button; the categories stay above (DECISIONS §46 M1, M8). */}
+          <Card className={FILTER_CARD}>
+            <FilterBar
+              className="grid gap-3 sm:grid-cols-3"
+              active={activeFilterCount({ q: sp.get('q') ?? '', archived })}
+              onClear={() => {
+                setQ('');
+                const n = new URLSearchParams(sp);
+                n.delete('q');
+                n.delete('archived');
+                setSp(n, { replace: true });
+                setPage(1);
+              }}
+            >
               <Field label={t('approvedAttachments.search')}>
                 <Input
                   value={q}
@@ -500,7 +517,7 @@ export function ApprovedAttachmentsPage({ base = '/governance' }: { base?: Base 
                   </Select>
                 </Field>
               )}
-            </div>
+            </FilterBar>
           </Card>
           {file.error && <Alert kind="error">{file.error}</Alert>}
           {list.isLoading ? (
@@ -624,14 +641,14 @@ function VersionDialog({
         <Field label={t('approvedAttachments.note')} error={errors.note}>
           <Input value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} />
         </Field>
-        <div className="flex flex-wrap gap-2">
+        <FormActions className="flex-wrap md:justify-start">
           <Button loading={save.isPending} onClick={() => save.mutate()}>
             {t('approvedAttachments.save')}
           </Button>
           <Button variant="secondary" onClick={onClose}>
             {t('approvedAttachments.cancel')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -679,14 +696,14 @@ function AudienceDialog({
         <Field label={t('approvedAttachments.note')} error={errors.note}>
           <Input value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} />
         </Field>
-        <div className="flex flex-wrap gap-2">
+        <FormActions className="flex-wrap md:justify-start">
           <Button loading={save.isPending} onClick={() => save.mutate()}>
             {t('approvedAttachments.save')}
           </Button>
           <Button variant="secondary" onClick={onClose}>
             {t('approvedAttachments.cancel')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -724,14 +741,14 @@ function ArchiveDialog({
         <Field label={t('approvedAttachments.archiveReason')} required error={errors.reason}>
           <Textarea rows={3} value={form.reason} onChange={(e) => setForm({ reason: e.target.value })} />
         </Field>
-        <div className="flex flex-wrap gap-2">
+        <FormActions className="flex-wrap md:justify-start">
           <Button variant="danger" loading={save.isPending} onClick={() => save.mutate()}>
             {t('approvedAttachments.archive')}
           </Button>
           <Button variant="secondary" onClick={onClose}>
             {t('approvedAttachments.cancel')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -748,7 +765,7 @@ export function ApprovedAttachmentPage({ base = '/governance' }: { base?: Base }
     queryFn: () => get<Detail>(`${base}/attachments/${id}`, { cache: 'no-store' }),
   });
   const back = (
-    <Link className="text-sm text-brand-700 hover:underline" to={`${base}/attachments`}>
+    <Link className={`text-sm text-brand-700 hover:underline ${TAP}`} to={`${base}/attachments`}>
       {t('approvedAttachments.back')}
     </Link>
   );

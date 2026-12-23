@@ -14,10 +14,13 @@ import {
   Spinner,
   Table,
   Td,
+  activeFilterCount,
 } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { Kpi } from '../dashboards/_ui';
 import { useGovMeta } from './_data';
-import { alarming, type ComplianceRow } from './CompliancePage';
+import { alarming, complianceCardColumns, type ComplianceRow } from './CompliancePage';
+import { FILTER_CARD } from './_ui';
 import { EmployeesTable } from './HubPages';
 
 /**
@@ -51,7 +54,7 @@ function usePeriod() {
     if (k !== 'page') n.delete('page');
     setSp(n, { replace: true });
   };
-  return { sp, set, from: sp.get('from') ?? '', to: sp.get('to') ?? '' };
+  return { sp, setSp, set, from: sp.get('from') ?? '', to: sp.get('to') ?? '' };
 }
 
 function PeriodFields({ from, to, set }: { from: string; to: string; set: (k: string, v: string) => void }) {
@@ -133,7 +136,10 @@ export function GovTeamOverview() {
             />
           </div>
           <Card>
-            <Table head={[t('gov.hub.department'), ...COLS.map((c) => t(`gov.compliance.cols.${c}`))]}>
+            <Table
+              primary={complianceCardColumns(COLS)}
+              head={[t('gov.hub.department'), ...COLS.map((c) => t(`gov.compliance.cols.${c}`))]}
+            >
               {rows.map((d) => (
                 <tr key={d._id}>
                   <Td className="min-w-36">
@@ -165,14 +171,22 @@ export function GovTeamOverview() {
 export function GovTeamMembers() {
   const { t } = useTranslation();
   const meta = useGovMeta();
-  const { sp, set, from, to } = usePeriod();
+  const { sp, setSp, set, from, to } = usePeriod();
   const [text, setText] = useState(sp.get('q') ?? '');
   const page = Number(sp.get('page') ?? 1) || 1;
   return (
     <div className="space-y-4">
       <PageHeader title={t('gov.team.membersTitle')} subtitle={t('gov.team.membersSubtitle')} />
-      <Card>
-        <div className="grid gap-3 sm:grid-cols-4">
+      {/* On a phone the filters fold behind the filter button (DECISIONS §46 M1, M8). */}
+      <Card className={FILTER_CARD}>
+        <FilterBar
+          className="grid gap-3 sm:grid-cols-4"
+          active={activeFilterCount(sp)}
+          onClear={() => {
+            setText('');
+            setSp({}, { replace: true });
+          }}
+        >
           <Field label={t('gov.hub.department')}>
             <Select
               value={sp.get('departmentId') ?? ''}
@@ -195,7 +209,7 @@ export function GovTeamMembers() {
             />
           </Field>
           <PeriodFields from={from} to={to} set={set} />
-        </div>
+        </FilterBar>
       </Card>
       <EmployeesTable
         departmentId={sp.get('departmentId') ?? undefined}

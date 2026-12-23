@@ -7,7 +7,7 @@ import { del, get, post } from '@/lib/api';
 import { riyadhToday } from '@/lib/dates';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { MoneyInput } from '../finance/_ui';
 import { conflictOf } from '../finance/_data';
@@ -52,7 +52,7 @@ export function PrcInvoicesPage() {
         !q.data.orders.length ? (
           <EmptyState title={t('prc.invoices.noPending')} />
         ) : (
-          <Table head={[t('prc.orders.number'), t('prc.orders.source'), t('prc.orders.supplier'), t('prc.invoices.accepted'), t('prc.invoices.invoiced'), t('common.status')]}>
+          <Table primary={[0, 2, 3, 4, 5]} head={[t('prc.orders.number'), t('prc.orders.source'), t('prc.orders.supplier'), t('prc.invoices.accepted'), t('prc.invoices.invoiced'), t('common.status')]}>
             {q.data.orders.map((o) => (
               <tr key={o._id}>
                 <Td>
@@ -79,7 +79,7 @@ export function PrcInvoicesPage() {
       ) : !q.data.invoices.length ? (
         <EmptyState title={t('prc.invoices.empty')} />
       ) : (
-        <Table head={[t('prc.invoices.request'), t('prc.orders.number'), t('prc.orders.supplier'), t('prc.invoices.invoiceNumber'), t('prc.invoices.amount'), t('common.status')]}>
+        <Table primary={[0, 2, 4, 5]} head={[t('prc.invoices.request'), t('prc.orders.number'), t('prc.orders.supplier'), t('prc.invoices.invoiceNumber'), t('prc.invoices.amount'), t('common.status')]}>
           {q.data.invoices.map((i) => (
             <tr key={i._id}>
               <Td>
@@ -259,14 +259,14 @@ function useInvoicingAction(orderId: string, onClose: () => void) {
 function Footer({ pending, onClose, label }: { pending: boolean; onClose: () => void; label?: string }) {
   const { t } = useTranslation();
   return (
-    <div className="flex justify-end gap-2">
+    <FormActions>
       <Button type="button" variant="secondary" onClick={onClose}>
         {t('actions.cancel')}
       </Button>
       <Button type="submit" loading={pending}>
         {label ?? t('actions.confirm')}
       </Button>
-    </div>
+    </FormActions>
   );
 }
 function ReceiptsPicker({ x, value, onChange, error }: { x: PrcInvoicing; value: string[]; onChange: (v: string[]) => void; error?: string }) {
@@ -338,10 +338,10 @@ function RaiseDialog({ x, onClose }: { x: PrcInvoicing; onClose: () => void }) {
             <Input dir="ltr" value={number} onChange={(e) => setNumber(e.target.value)} />
           </Field>
           <Field label={t('prc.invoices.invoiceDate')} required error={errors.invoiceDate}>
-            <Input type="date" dir="ltr" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} />
+            <DateInput value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} />
           </Field>
           <Field label={t('prc.invoices.dueDate')} required error={errors.dueDate}>
-            <Input type="date" dir="ltr" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            <DateInput value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
           </Field>
           <Field label={t('prc.invoices.net')} required error={errors.netHalalas}>
             <MoneyInput value={net} onChange={setNet} />

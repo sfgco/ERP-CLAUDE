@@ -7,11 +7,11 @@ import { api, get, post } from '@/lib/api';
 import { riyadhToday } from '@/lib/dates';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
+import { Alert, Badge, Button, Card, DateInput, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { query, sar, usePrcMeta } from './_data';
-import { Sar } from './_ui';
+import { Sar, TAP_ROW } from './_ui';
 import { useExportResources } from '@/lib/exportResources';
 import { StaleCard } from '@/shared/ui/StaleCard';
 
@@ -63,7 +63,7 @@ export function DashboardCards({ d }: { d: Dashboard }) {
           <div className="text-xs text-slate-500">{t(`prc.dashboard.lines.${l.keys[0]}`)}</div>
           <div className="mt-1 flex flex-wrap gap-4">
             {l.keys.map((k) => (
-              <Link key={k} to={d.cards[k].link} className="hover:underline">
+              <Link key={k} to={d.cards[k].link} className="hover:underline max-md:min-w-11">
                 <div className="text-2xl font-bold tabular">{show(k)}</div>
                 {l.keys.length > 1 && <div className="text-xs text-slate-600">{t(`prc.dashboard.cards.${k}`)}</div>}
                 <KpiDelta value={d.cards[k].value} snapshot={d.cards[k].snapshot} />
@@ -95,7 +95,7 @@ function KpiTable({ rows, window }: { rows: KpiRow[]; window?: KpiComparisonWind
   const { t } = useTranslation();
   const val = (v: number | null, unit: KpiRow['unit']) => (v === null ? '—' : unit === 'percent' ? t('prc.kpi.percent', { n: fmt(v) }) : unit === 'days' ? t('prc.kpi.days', { n: fmt(v) }) : fmt(v));
   return (
-    <Table head={[t('prc.kpi.name'), t('prc.kpi.actual'), t('prc.kpi.basis'), t('prc.kpi.target'), t('prc.kpi.status')]}>
+    <Table primary={[0, 1, 3, 4]} head={[t('prc.kpi.name'), t('prc.kpi.actual'), t('prc.kpi.basis'), t('prc.kpi.target'), t('prc.kpi.status')]}>
       {rows.map((k) => (
         <tr key={k.code}>
           <Td>
@@ -170,7 +170,7 @@ export function PrcDashboardPage() {
       <div className="space-y-4">
         {dash.isError ? <QueryError error={dash.error} onRetry={() => dash.refetch()} /> : dash.data ? <DashboardCards d={dash.data} /> : <Spinner />}
         {reader && (
-          <Card title={t('prc.kpi.title')} actions={<Input type="month" dir="ltr" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} aria-label={t('prc.kpi.period')} />}>
+          <Card title={t('prc.kpi.title')} actions={<DateInput type="month" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} aria-label={t('prc.kpi.period')} />}>
             {kpi.isError ? <QueryError error={kpi.error} onRetry={() => kpi.refetch()} /> : kpi.data ? <KpiTable rows={kpi.data.items} window={kpi.data.comparison} /> : <Spinner />}
             <p className="mt-2 text-xs text-slate-500">{t('prc.kpi.hint')}</p>
           </Card>
@@ -312,10 +312,10 @@ export function PrcReportsPage() {
                 </Select>
               </Field>
               <Field label={t('prc.reports.from')}>
-                <Input type="date" dir="ltr" value={f.from} onChange={(e) => set('from', e.target.value)} />
+                <DateInput value={f.from} onChange={(e) => set('from', e.target.value)} />
               </Field>
               <Field label={t('prc.reports.to')}>
-                <Input type="date" dir="ltr" value={f.to} onChange={(e) => set('to', e.target.value)} />
+                <DateInput value={f.to} onChange={(e) => set('to', e.target.value)} />
               </Field>
               <Field label={t('prc.fields.department')}>
                 <Select value={f.department} onChange={(e) => set('department', e.target.value)}>
@@ -340,7 +340,7 @@ export function PrcReportsPage() {
             </div>
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
               {current.fields.map((x) => (
-                <label key={x.key} className="flex items-center gap-1 text-sm">
+                <label key={x.key} className={`flex items-center gap-1 text-sm ${TAP_ROW}`}>
                   <input type="checkbox" checked={fields.includes(x.key)} onChange={(e) => setFields(e.target.checked ? [...fields, x.key] : fields.filter((k) => k !== x.key))} />
                   {x.labelAr}
                 </label>

@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { legalReplyInputSchema } from '@eayni/shared';
 import { post } from '@/lib/api';
-import { Alert, Button, Card, Field, Select, Textarea } from '@/shared/ui';
+import { Alert, Button, Card, Field, FormActions, Select, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FilesInput, type Picked } from '../procurement/_ui';
 import { useLegalMeta, type LegalFull } from './_data';
@@ -102,9 +102,11 @@ export function LegalRequestActions({ r }: { r: LegalFull }) {
               ))}
             </Select>
           </Field>
-          <Button type="submit" loading={answer.isPending}>
-            {t('legal.actions.sendReply')}
-          </Button>
+          <FormActions className="md:justify-start">
+            <Button type="submit" loading={answer.isPending}>
+              {t('legal.actions.sendReply')}
+            </Button>
+          </FormActions>
         </form>
       )}
       {simulating && <SimulateReplyDialog open onClose={() => setSimulating(false)} from={meta.data?.representatives?.[0] ?? ''} subject={`${r.number} · ${r.replyToken ?? ''} · ${r.title}`} />}

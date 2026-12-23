@@ -14,13 +14,14 @@ import {
   Card,
   Dialog,
   Field,
+  FormActions,
   Input,
   PageHeader,
+  QueryError,
   Select,
   Spinner,
   Table,
   Td,
-  QueryError,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useDepartments, useRoles } from './_shared';
@@ -227,14 +228,14 @@ export function UsersPage() {
               ))}
             </Select>
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={form.formState.isSubmitting}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
 
@@ -246,12 +247,12 @@ export function UsersPage() {
           <code dir="ltr" className="block rounded bg-slate-100 px-3 py-2 text-lg tracking-wider">
             {temp?.password}
           </code>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => navigator.clipboard?.writeText(temp?.password ?? '')}>
               {t('actions.copy')}
             </Button>
             <Button onClick={() => setTemp(undefined)}>{t('actions.close')}</Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
     </>

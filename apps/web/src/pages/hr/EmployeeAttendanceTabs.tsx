@@ -5,10 +5,11 @@ import { Link } from 'react-router';
 import { get } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
-import { Badge, Card, Field, Input, QueryError, Spinner, Table, Td, cx } from '@/shared/ui';
+import { Badge, Card, Field, Input, QueryError, Spinner, Table, Td, cx, DateInput } from '@/shared/ui';
 import { clock, dayStatusTone, hm, type AttendanceDayRow, type DaysSummary } from './_attendance';
 import { LedgerList, type BalanceRow, type LedgerRow } from './LeaveBalancesPage';
 import { Kpi } from '../dashboards/_ui';
+import { TAP } from './_ui';
 
 /** Employee file → tab «الحضور» [HR §3.4, §9.3]: the last 30 days (or a chosen window) with the totals. */
 export function EmployeeAttendanceTab({ employeeId }: { employeeId: string }) {
@@ -25,17 +26,17 @@ export function EmployeeAttendanceTab({ employeeId }: { employeeId: string }) {
     <Card
       title={t('hr.tabs.attendance')}
       actions={
-        <Link to={`/hr/attendance?employeeId=${employeeId}&from=${from}&to=${to}`} className="text-sm text-brand-700 hover:underline">
+        <Link to={`/hr/attendance?employeeId=${employeeId}&from=${from}&to=${to}`} className={cx('text-sm text-brand-700 hover:underline', TAP)}>
           {t('attendance.hr.title')}
         </Link>
       }
     >
       <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:max-w-md">
         <Field label={t('attendance.from')}>
-          <Input type="date" dir="ltr" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <DateInput value={from} onChange={(e) => setFrom(e.target.value)} />
         </Field>
         <Field label={t('attendance.to')}>
-          <Input type="date" dir="ltr" value={to} onChange={(e) => setTo(e.target.value)} />
+          <DateInput value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
       </div>
       {s && (
@@ -99,7 +100,7 @@ export function EmployeeLeaveTab({ employeeId }: { employeeId: string }) {
         {balances.isLoading ? (
           <Spinner />
         ) : (
-          <Table head={[t('leave.type'), t('leave.entitlement'), t('leave.accrued'), t('leave.taken'), t('leave.balance')]}>
+          <Table head={[t('leave.type'), t('leave.entitlement'), t('leave.accrued'), t('leave.taken'), t('leave.balance')]} primary={[0, 4]}>
             {rows
               .filter((b) => b.entitlementDays !== null || b.accrued || b.taken)
               .map((b) => (

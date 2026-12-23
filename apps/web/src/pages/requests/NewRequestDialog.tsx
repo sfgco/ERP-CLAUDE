@@ -11,6 +11,7 @@ import { Alert, Button, Dialog, Field, FormActions, Select } from '@/shared/ui';
 import { RequestFields, detailsFromForm, type RequestFormValues } from './_form';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
+import { TAP } from '../_phone';
 
 interface TypeInfo {
   type: HrRequestType;
@@ -129,7 +130,7 @@ export function NewRequestDialog({
               <Button type="button" variant="secondary" onClick={resumeDraft}>
                 {t('requests.resumeDraft')}
               </Button>
-              <button type="button" className="text-xs underline" onClick={discardDraft}>
+              <button type="button" className={`text-xs underline ${TAP}`} onClick={discardDraft}>
                 {t('requests.discardDraft')}
               </button>
             </div>

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { LEGAL_REPORTS, LEGAL_STATES, type LegalState } from '@eayni/shared';
 import { api, get } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Td } from '@/shared/ui';
+import { Alert, Badge, Button, Card, DateInput, EmptyState, Field, PageHeader, QueryError, Select, Spinner, Td } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { STATE_TONE, useLegalMeta } from './_data';
 import { Day, LegalNumber, LegalTable, When } from './_ui';
@@ -161,10 +161,10 @@ export function LegalReportsPage() {
               </Select>
             </Field>
             <Field label={t('legal.reports.from')}>
-              <Input type="date" dir="ltr" value={f.from} onChange={(e) => set('from', e.target.value)} />
+              <DateInput value={f.from} onChange={(e) => set('from', e.target.value)} />
             </Field>
             <Field label={t('legal.reports.to')}>
-              <Input type="date" dir="ltr" value={f.to} onChange={(e) => set('to', e.target.value)} />
+              <DateInput value={f.to} onChange={(e) => set('to', e.target.value)} />
             </Field>
             <Field label={t('legal.fields.department')}>
               <Select value={f.departmentId} onChange={(e) => set('departmentId', e.target.value)}>
@@ -199,7 +199,7 @@ export function LegalReportsPage() {
           </div>
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
             {current.fields.map((x) => (
-              <label key={x.key} className="flex items-center gap-1 text-sm">
+              <label key={x.key} className="flex items-center gap-1 text-sm max-md:min-h-11">
                 <input type="checkbox" checked={fields.includes(x.key)} onChange={(e) => setFields(e.target.checked ? [...fields, x.key] : fields.filter((k) => k !== x.key))} />
                 {x.labelAr}
               </label>

@@ -7,9 +7,10 @@ import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { useAuth } from '@/lib/auth';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, FormActions } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { riyals, runTone, type PayrollRunRow } from './_h3a';
+import { TAP_ROW } from './_ui';
 
 interface ListData {
   items: PayrollRunRow[];
@@ -70,7 +71,7 @@ export function PayrollPage({ finance = false }: { finance?: boolean }) {
       <Card className="mt-3">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           {finance ? (
-            <label className="flex items-center gap-2 text-sm">
+            <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
               <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {t('payroll.showAll')}
             </label>
           ) : (
@@ -93,7 +94,7 @@ export function PayrollPage({ finance = false }: { finance?: boolean }) {
         ) : !q.data?.items.length ? (
           <EmptyState title={t('payroll.empty')} hint={finance ? t('payroll.financeEmptyHint') : undefined} />
         ) : (
-          <Table head={[t('payroll.number'), t('payroll.period'), t('common.status'), t('payroll.employees'), t('payroll.gross'), t('payroll.deductions'), t('payroll.net'), t('payroll.paidAt')]}>
+          <Table primary={[0, 1, 2, 6]} head={[t('payroll.number'), t('payroll.period'), t('common.status'), t('payroll.employees'), t('payroll.gross'), t('payroll.deductions'), t('payroll.net'), t('payroll.paidAt')]}>
             {q.data.items.map((r) => (
               <tr key={r._id}>
                 <Td className="tabular text-xs">
@@ -131,14 +132,14 @@ export function PayrollPage({ finance = false }: { finance?: boolean }) {
           <Field label={t('hr.notes')}>
             <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={create.isPending}>
               {t('payroll.prepare')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>

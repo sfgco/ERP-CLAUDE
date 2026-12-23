@@ -8,6 +8,7 @@ import { post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { AuthLayout } from '@/shared/layout/AuthLayout';
 import { Alert, Button, Field, Input } from '@/shared/ui';
+import { TAP } from '../_phone';
 
 export function ForgotPasswordPage() {
   const { t } = useTranslation();
@@ -51,7 +52,7 @@ export function ForgotPasswordPage() {
         </form>
       )}
       <div className="mt-4 text-center text-sm">
-        <Link to="/login" className="text-brand-700 hover:underline">
+        <Link to="/login" className={`text-brand-700 hover:underline ${TAP}`}>
           {t('actions.back')}
         </Link>
       </div>

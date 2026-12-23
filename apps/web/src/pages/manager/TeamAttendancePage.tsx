@@ -5,7 +5,9 @@ import { Link } from 'react-router';
 import { get } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
-import { Badge, Card, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Table, Td, cx } from '@/shared/ui';
+import { Badge, Card, DateInput, EmptyState, Field, PageHeader, QueryError, Spinner, Table, Td, activeFilterCount, cx } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
+import { TAP } from '../_phone';
 import { clock, dayStatusTone, hm, type AttendanceDayRow, type DaysSummary } from '../hr/_attendance';
 import { Kpi } from '../dashboards/_ui';
 
@@ -30,17 +32,29 @@ export function TeamAttendancePage() {
   return (
     <>
       <PageHeader title={t('attendance.team.title')} subtitle={t('attendance.team.hint')} />
+      {/* On a phone the period and "exceptions only" fold behind the filter button (today's day is the default, not counted); the
+          link to the corrections stays on the page [DECISIONS §46 M9]. From `md` up the row as it was. */}
       <div className="mb-3 grid gap-2 sm:grid-cols-4">
-        <Field label={t('attendance.from')}>
-          <Input type="date" dir="ltr" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </Field>
-        <Field label={t('attendance.to')}>
-          <Input type="date" dir="ltr" value={to} onChange={(e) => setTo(e.target.value)} />
-        </Field>
-        <label className="flex items-center gap-2 self-end pb-2 text-sm">
-          <input type="checkbox" checked={exceptionsOnly} onChange={(e) => setExceptionsOnly(e.target.checked)} /> {t('attendance.exceptionsOnly')}
-        </label>
-        <Link to="/manager/requests" className="self-end pb-2 text-sm text-brand-700 hover:underline">
+        <FilterBar
+          className="grid gap-2 sm:col-span-3 sm:grid-cols-3"
+          active={activeFilterCount({ from, to, exceptionsOnly }, { defaults: { from: riyadhToday(), to: riyadhToday() } })}
+          onClear={() => {
+            setFrom(riyadhToday());
+            setTo(riyadhToday());
+            setExceptionsOnly(false);
+          }}
+        >
+          <Field label={t('attendance.from')}>
+            <DateInput value={from} onChange={(e) => setFrom(e.target.value)} />
+          </Field>
+          <Field label={t('attendance.to')}>
+            <DateInput value={to} onChange={(e) => setTo(e.target.value)} />
+          </Field>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm max-md:min-h-11 max-md:pb-0">
+            <input type="checkbox" checked={exceptionsOnly} onChange={(e) => setExceptionsOnly(e.target.checked)} /> {t('attendance.exceptionsOnly')}
+          </label>
+        </FilterBar>
+        <Link to="/manager/requests" className={`self-end pb-2 text-sm text-brand-700 hover:underline ${TAP} max-md:pb-0`}>
           {t('attendance.team.correctionsLink')}
         </Link>
       </div>
@@ -61,7 +75,10 @@ export function TeamAttendancePage() {
         ) : !q.data?.items.length ? (
           <EmptyState title={t('common.empty')} />
         ) : (
-          <Table head={[t('attendance.employee'), t('attendance.day'), t('common.status'), t('attendance.firstIn'), t('attendance.lastOut'), t('attendance.worked'), t('attendance.late')]}>
+          <Table
+            head={[t('attendance.employee'), t('attendance.day'), t('common.status'), t('attendance.firstIn'), t('attendance.lastOut'), t('attendance.worked'), t('attendance.late')]}
+            primary={[0, 1, 2, 5, 6]}
+          >
             {q.data.items.map((r) => (
               <tr key={r._id}>
                 <Td>
