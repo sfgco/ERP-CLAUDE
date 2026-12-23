@@ -41,11 +41,8 @@ import { EmployeeOffboardingTab } from './EmployeeH3bTabs';
 
 const CUSTODY_CONDITIONS = ['good', 'damaged', 'lost'] as const;
 import { statusTone } from './EmployeesPage';
-<<<<<<< HEAD
 import { InviteEmployeeButton } from './InvitationsPage';
-=======
 import { TAP, TAP_ROW } from './_ui';
->>>>>>> origin/main
 
 type Tab = 'data' | 'job' | 'contracts' | 'documents' | 'custody' | 'reports' | 'attendance' | 'leave' | 'payroll' | 'performance' | 'discipline' | 'offboarding';
 

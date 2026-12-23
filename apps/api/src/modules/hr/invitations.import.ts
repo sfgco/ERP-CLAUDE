@@ -194,8 +194,11 @@ async function checkRows(rows: Row[]): Promise<void> {
 
   for (const r of rows) {
     const v = r.values;
-    for (const c of INVITATION_IMPORT_COLUMNS)
+    for (const c of INVITATION_IMPORT_COLUMNS) {
       if (c.required && !v[c.key]) fail(r, c.key, `«${c.labelAr}» مطلوب`);
+      // A text that starts like a formula is refused: it would run if the file is exported to Excel again (review).
+      else if (/^[=@]/.test(v[c.key])) fail(r, c.key, `«${c.labelAr}» لا يبدأ بعلامة = أو @`);
+    }
     const words = v.name.split(/\s+/).filter(Boolean);
     if (v.name && (words.length < 2 || words[0].length < 2 || words.slice(1).join(' ').length < 2))
       fail(r, 'name', '«الاسم»: الاسم الكامل بكلمتين على الأقل');

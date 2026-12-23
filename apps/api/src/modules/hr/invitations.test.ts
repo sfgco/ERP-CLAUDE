@@ -281,6 +281,37 @@ describe('invitations — HR invites, the employee activates [DECISIONS §49]', 
     expect(await LoginLog.countDocuments({ userId: user._id, event: 'login_success' })).toBe(2);
   });
 
+  it('two activations of one link at the same moment: one account, one session, one «مفعّلة» — the other gets the generic answer', async () => {
+    const { ops, hr } = await setup();
+    const e = await newEmployee(hr, ops._id);
+    const token = tokenOf((await invite(hr, [e._id])).created[0]!.link);
+    // While it waits, the account holds a real scrypt hash nobody knows: a login costs the same as any other (review D23).
+    const waiting = (await User.findOne({ email: e.workEmail }).lean())!;
+    expect(waiting.passwordHash.startsWith('scrypt$')).toBe(true);
+    const pub = publicApi();
+    const [a, b] = await Promise.all([
+      pub.activate(token),
+      pub.activate(token, { password: 'Another2026pass', confirmPassword: 'Another2026pass' }),
+    ]);
+    expect([a.status, b.status].sort(), JSON.stringify([a.body, b.body])).toEqual([200, 404]);
+    const lost = a.status === 404 ? a : b;
+    expect(lost.body.error.code).toBe('invitation_invalid');
+    const user = (await User.findOne({ email: e.workEmail }).lean())!;
+    expect(user.status).toBe('active');
+    const inv = (await HrInvitation.findOne({ employeeId: e._id }).lean())!;
+    expect(inv.state).toBe('activated');
+    expect(await HrInvitationEventLog.countDocuments({ invitationId: inv._id, type: 'activated' })).toBe(1);
+    expect(await LoginLog.countDocuments({ userId: user._id, event: 'login_success' })).toBe(1);
+    expect(await Outbox.countDocuments({ type: 'hr.invitation.activated' })).toBe(1);
+    // The winner's password is the account's password; the loser's never took hold.
+    const winner = a.status === 200 ? NEW_PASSWORD : 'Another2026pass';
+    const loser = a.status === 200 ? 'Another2026pass' : NEW_PASSWORD;
+    const login = (password: string) =>
+      request(app()).post('/api/v1/auth/login').send({ email: e.workEmail, password });
+    expect((await login(loser)).status).toBe(401);
+    expect((await login(winner)).status).toBe(200);
+  });
+
   it('an expired link answers like an unknown one; the daily job writes «منتهية»; re-send gives a new link and voids the old', async () => {
     const { ops, hr } = await setup();
     const e = await newEmployee(hr, ops._id);

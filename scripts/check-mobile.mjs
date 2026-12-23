@@ -103,7 +103,8 @@ const routes = parseRoutes(readFileSync(join(root, 'apps/web/src/router.tsx'), '
 const patterns = compilePatterns(routes);
 const wanted = (path) => !ONLY || path.startsWith(ONLY);
 /** Pages reached in a state, not by a link: the second factor, the forced password change, the reset link. */
-const STATE_PATHS = ['/mfa', '/change-password', '/reset-password'];
+const STATE_PATHS = ['/mfa', '/change-password', '/reset-password', '/invite/:token'];
+const INVITE_PATTERN = '/invite/:token';
 
 // ---------- the accounts and record addresses (local database only) ----------
 async function readDatabase() {
@@ -434,6 +435,15 @@ async function auditGuest(browser, device) {
       await page.goto(BASE + path, { waitUntil: 'domcontentloaded' });
       await settle(page);
       recordMeasured(path, stateResult(path, '(بدون دخول)', await measure(page)));
+    }
+    // The invitation page is opened on the employee's phone (DECISIONS §49). Without a live personal link the audit
+    // measures the view every link that does not work gets — the same page frame and layout.
+    if (wanted(INVITE_PATTERN)) {
+      await page.setViewportSize({ width: WIDTHS[0], height: PHONE_HEIGHT });
+      await page.goto(`${BASE}/invite/audit-link-that-does-not-work`, { waitUntil: 'domcontentloaded' });
+      await settle(page);
+      const result = stateResult(INVITE_PATTERN, '(بدون دخول — رابط لا يعمل)', await measure(page));
+      recordMeasured(INVITE_PATTERN, result);
     }
   } finally {
     await ctx.close();

@@ -65,8 +65,13 @@ export const invalidInvitation = () =>
     'رابط الدعوة غير صالح أو انتهت صلاحيته. إن كنت فعّلت حسابك فسجّل الدخول، وإلا فاطلب رابطًا جديدًا من الموارد البشرية',
   );
 
-/** A password hash that no password matches (`verifyPassword` accepts `scrypt$…` only) — the account has none yet. */
-const unusablePasswordHash = () => `unset$${randomToken(24)}`;
+/**
+ * A password hash that no password matches — the account has none yet. A real scrypt hash of a random secret nobody
+ * keeps, so a login against an account awaiting activation costs the same scrypt as any other (review D23): a fast
+ * 401 would tell which emails belong to a pending new hire. Made once per process: an invitation batch pays no scrypt.
+ */
+let unusableHash: Promise<string> | undefined;
+const unusablePasswordHash = () => (unusableHash ??= hashPassword(randomToken(32)));
 
 export function invitationLink(token: string): string {
   return `${env().APP_URL.replace(/\/+$/, '')}/invite/${token}`;
@@ -232,7 +237,7 @@ async function prepareAccount(
     user.status = 'disabled';
     user.disabledAt = new Date();
     user.disabledReason = AWAITING_ACTIVATION;
-    user.passwordHash = unusablePasswordHash();
+    user.passwordHash = await unusablePasswordHash();
     user.mustChangePassword = false;
     await user.save({ session });
     await recordAudit(
@@ -255,7 +260,7 @@ async function prepareAccount(
       {
         email: employee.workEmail,
         displayNameAr: employee.fullNameAr,
-        passwordHash: unusablePasswordHash(),
+        passwordHash: await unusablePasswordHash(),
         status: 'disabled',
         disabledAt: new Date(),
         disabledReason: AWAITING_ACTIVATION,
@@ -368,20 +373,30 @@ async function finishIssued(
   by: EventActor,
   actor: Actor,
 ): Promise<InviteResult['created']> {
-  const out: InviteResult['created'] = [];
-  for (const i of issued) {
-    const delivery = await sendAndRecord(i.invitation, i.employee, i.token, 'sent', by, actor);
-    out.push({
-      invitationId: String(i.invitation._id),
-      employeeId: String(i.employee._id),
-      fullNameAr: i.employee.fullNameAr,
-      link: invitationLink(i.token),
-      expiresAt: i.invitation.expiresAt,
-      delivery,
-    });
-  }
+  const out: InviteResult['created'] = new Array(issued.length);
+  // A few mails at a time (review): a batch of a hundred stays inside the API's time limit once a real mailbox is
+  // connected; the answer keeps the order of the request.
+  let next = 0;
+  const worker = async () => {
+    while (next < issued.length) {
+      const n = next++;
+      const i = issued[n]!;
+      const delivery = await sendAndRecord(i.invitation, i.employee, i.token, 'sent', by, actor);
+      out[n] = {
+        invitationId: String(i.invitation._id),
+        employeeId: String(i.employee._id),
+        fullNameAr: i.employee.fullNameAr,
+        link: invitationLink(i.token),
+        expiresAt: i.invitation.expiresAt,
+        delivery,
+      };
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(MAIL_CONCURRENCY, issued.length) }, worker));
   return out;
 }
+
+const MAIL_CONCURRENCY = 5;
 
 const isDuplicateKey = (e: unknown) => (e as { code?: number })?.code === 11000;
 

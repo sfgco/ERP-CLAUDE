@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -52,6 +52,16 @@ export function InvitePage() {
   const [invalid, setInvalid] = useState(false);
   const [done, setDone] = useState<{ email: string; mfa: string }>();
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // The token is in this page's address: no request from it may carry that address as `Referer` (DECISIONS §49 — no
+  // log holds the token). Set before the first request (a layout effect runs before the query's own effects).
+  useLayoutEffect(() => {
+    const meta = document.createElement('meta');
+    meta.name = 'referrer';
+    meta.content = 'no-referrer';
+    document.head.appendChild(meta);
+    return () => meta.remove();
+  }, []);
 
   // Opening the link records «مفتوحة» on the server (first valid open); it is asked once, never retried.
   const opened = useQuery({
