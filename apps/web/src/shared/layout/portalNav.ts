@@ -114,6 +114,8 @@ export interface NavMetas {
     library?: string[];
     /** «الخطابات الصادرة» (DECISIONS §34 GOV-r): Governance, the executive and every department manager. */
     letters?: boolean;
+    /** «الوارد» (DECISIONS §47 «الوارد» I9): Governance, the executive and every department manager. */
+    incoming?: boolean;
   };
   bd?: { member: boolean; manager: boolean; executive: boolean; reader: boolean; door: boolean };
   /** «الترميز» (DECISIONS §47): who reads «سجل الترميز» and who reads the registry screen. */
@@ -1174,6 +1176,14 @@ export const GROUPS: NavGroup[] = [
         label: 'nav.govLetters',
         icon: FileText,
         show: (c) => !!c.meta.governance?.letters,
+      },
+      // NUM2 G9 «الخطابات والمستندات الواردة» [POL-ADM-001 control 8; DECISIONS §47 «الوارد» I9]: beside the outgoing
+      // letters, for the same readers; a department manager reads what is referred to his department.
+      {
+        to: '/governance/incoming',
+        label: 'nav.govIncoming',
+        icon: Inbox,
+        show: (c) => !!c.meta.governance?.incoming,
       },
       // NUM1 «سجل الترميز» [POL-ADM-001; DECISIONS §47 C10]: Governance and the executive (every number) and every
       // department manager (his department's); «الترميز» for Governance, the executive and the registry's editors.
