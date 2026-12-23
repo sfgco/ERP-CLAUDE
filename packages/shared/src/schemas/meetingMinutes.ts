@@ -37,7 +37,10 @@ export const MEETING_MINUTES_STATE_AR: Record<MeetingMinutesState, string> = {
 export const MEETING_MINUTES_EDITABLE: readonly MeetingMinutesState[] = ['draft', 'returned'];
 /** Before approval: no number, read by the organizer and the department's manager only (M8). */
 export const MEETING_MINUTES_OPEN: readonly MeetingMinutesState[] = ['draft', 'pending', 'returned'];
-/** Issued minutes (with their code): read by every reader of the meeting's minutes (M8). */
+/**
+ * The states of issued minutes — approved, then possibly cancelled or superseded. Minutes are issued only when they carry
+ * their code: a draft cancelled before approval has none and stays private (M8). Read by every reader of the minutes.
+ */
 export const MEETING_MINUTES_ISSUED: readonly MeetingMinutesState[] = ['approved', 'cancelled', 'superseded'];
 
 /** «سجل المحضر»: every step, append-only. */

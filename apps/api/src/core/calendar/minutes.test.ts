@@ -380,6 +380,8 @@ describe('NUM2 — return, cancel and amend [M4, M6, M7]', () => {
     const original = await approved(fx, eventId);
     expect((await step(fx.t.reem, original.id, 'amend', {})).status).toBe(400);
     expect((await step(fx.t.majed, original.id, 'amend', { reason: 'تصحيح' })).status).toBe(403);
+    // The amendment is the organizer's: the department's manager who approved the original does not start it.
+    expect((await step(fx.t.sultan, original.id, 'amend', { reason: 'تصحيح' })).status).toBe(403);
     const made = await step(fx.t.reem, original.id, 'amend', { reason: 'تصحيح قرار جوهري' });
     expect(made.status, JSON.stringify(made.body)).toBe(201);
     const amendment = made.body._id as string;
@@ -420,6 +422,33 @@ describe('NUM2 — return, cancel and amend [M4, M6, M7]', () => {
     const panel = await api(fx.t.reem).get(`/calendar/events/${eventId}/minutes`);
     expect(ids(panel).sort()).toEqual([original.id, amendment].sort());
     expect(panel.body.can.create).toBe(false);
+    // Superseded minutes are cancelled no more.
+    expect((await step(fx.t.sultan, original.id, 'cancel', { reason: 'إلغاء' })).status).toBe(409);
+    expect(await getCode(MIN(1))).toMatchObject({ state: 'superseded' });
+  });
+
+  it('a cancellation and an amendment of the same approved minutes at once: one of them, never both', async () => {
+    const fx = await setup();
+    const { id } = await approved(fx);
+    const [cancel, amend] = await Promise.all([
+      step(fx.t.sultan, id, 'cancel', { reason: 'إلغاء متزامن' }),
+      step(fx.t.reem, id, 'amend', { reason: 'تعديل متزامن' }),
+    ]);
+    expect([cancel.status, amend.status].filter((x) => x < 300)).toHaveLength(1);
+    expect([cancel.status, amend.status].filter((x) => x === 409)).toHaveLength(1);
+    const original = await MeetingMinutes.findById(id).lean();
+    const open = await MeetingMinutes.countDocuments({
+      amendsId: id,
+      state: { $in: ['draft', 'pending', 'returned'] },
+    });
+    if (cancel.status === 200) {
+      expect(original?.state).toBe('cancelled');
+      expect(open).toBe(0);
+    } else {
+      expect(original?.state).toBe('approved');
+      expect(open).toBe(1);
+      expect(await getCode(MIN(1))).toMatchObject({ state: 'approved' });
+    }
   });
 });
 
@@ -516,6 +545,115 @@ describe('NUM2 — who reads, writes and approves [M3, M4, M8]', () => {
     expect((await step(fx.t.sultan, id, 'approve')).status).toBe(200);
     expect((await api(fx.t.majed).get(`/files/${file}`)).status).toBe(200);
     expect((await api(fx.t.rashed).get(`/files/${file}`)).status).toBe(403);
+  });
+});
+
+describe('NUM2 — the independent review (2026-12-23)', () => {
+  it('a draft cancelled before approval has no code and stays with its organizer and the manager', async () => {
+    const fx = await setup();
+    const eventId = await meeting(fx);
+    const file = await govFile(fx.u.reem, 'مسودة.pdf');
+    const id = await draft(fx, eventId, fx.t.reem, content(fx, { attachmentIds: [file] }));
+    expect((await step(fx.t.reem, id, 'cancel', { reason: 'كُتب بالخطأ' })).body).toMatchObject({
+      state: 'cancelled',
+      code: null,
+    });
+    // Pending minutes cancelled by the manager stay private too.
+    const pending = await submitted(fx);
+    expect((await step(fx.t.sultan, pending, 'cancel', { reason: 'لا حاجة له' })).status).toBe(200);
+    for (const who of ['majed', 'ziad', 'bassam', 'ceo'] as const) {
+      expect((await api(fx.t[who]).get(`/calendar/minutes/${id}`)).status, who).toBe(403);
+      expect((await api(fx.t[who]).get(`/calendar/minutes/${pending}`)).status, who).toBe(403);
+      expect(ids(await api(fx.t[who]).get('/calendar/minutes')), who).toEqual([]);
+    }
+    expect((await api(fx.t.majed).get(`/files/${file}`)).status).toBe(403);
+    expect(ids(await api(fx.t.majed).get(`/calendar/events/${eventId}/minutes`))).toEqual([]);
+    // Its organizer and the department's manager still read it.
+    for (const who of ['reem', 'sultan'] as const)
+      expect((await api(fx.t[who]).get(`/calendar/minutes/${id}`)).status, who).toBe(200);
+  });
+
+  it("a minutes' files are locked once submitted, and the system admin does not read them", async () => {
+    const fx = await setup();
+    const file = await govFile(fx.u.reem, 'جدول.pdf');
+    const id = await draft(fx, await meeting(fx), fx.t.reem, content(fx, { attachmentIds: [file] }));
+    expect((await step(fx.t.reem, id, 'submit')).status).toBe(200);
+    expect((await api(fx.t.admin).del(`/files/${file}`)).status).toBe(409);
+    expect((await api(fx.t.admin).get(`/files/${file}`)).status).toBe(403);
+    expect((await step(fx.t.sultan, id, 'approve')).status).toBe(200);
+    expect((await api(fx.t.admin).del(`/files/${file}`)).status).toBe(409);
+    expect((await api(fx.t.admin).get(`/files/${file}`)).status).toBe(403);
+    expect((await Attachment.findById(file).lean())?.deletedAt ?? null).toBeNull();
+  });
+
+  it('minutes are written for a meeting only, and never for a cancelled one', async () => {
+    const fx = await setup();
+    const visit = await meeting(fx, fx.t.reem, { type: 'visit', title: 'زيارة عميل تجريبية' });
+    expect((await api(fx.t.reem).post(`/calendar/events/${visit}/minutes`, {})).status).toBe(400);
+    const off = await meeting(fx);
+    expect((await api(fx.t.reem).patch(`/calendar/events/${off}`, { status: 'cancelled' })).status).toBe(200);
+    expect((await api(fx.t.reem).post(`/calendar/events/${off}/minutes`, {})).status).toBe(409);
+    expect(await MeetingMinutes.countDocuments()).toBe(0);
+  });
+
+  it("the audit keeps the state and the names of the changed fields, never the minutes' content or reasons", async () => {
+    const fx = await setup();
+    const id = await submitted(fx);
+    expect((await step(fx.t.sultan, id, 'return', { reason: 'ملاحظة سرية للمنظم' })).status).toBe(200);
+    expect(
+      (await api(fx.t.reem).put(`/calendar/minutes/${id}`, content(fx, { summary: 'ملخص معدل خاص' }))).status,
+    ).toBe(200);
+    expect((await step(fx.t.reem, id, 'submit')).status).toBe(200);
+    expect((await step(fx.t.sultan, id, 'approve')).status).toBe(200);
+    const amended = await step(fx.t.reem, id, 'amend', { reason: 'سبب تعديل خاص' });
+    expect(amended.status).toBe(201);
+    expect((await step(fx.t.reem, amended.body._id, 'cancel', { reason: 'سبب إلغاء خاص' })).status).toBe(200);
+    const rows = await AuditLog.find({ resource: 'calendar.minutes' }).sort({ _id: 1 }).lean();
+    expect(rows.length).toBeGreaterThan(5);
+    const text = JSON.stringify(rows.map((a) => [a.before, a.after, a.meta]));
+    for (const secret of [
+      'ملخص معدل خاص',
+      'متابعة العروض المفتوحة',
+      'متابعة العروض المتأخرة هاتفياً',
+      'إعداد قائمة العروض المفتوحة',
+      'محضر اجتماع متابعة تجريبي',
+      'ملاحظة سرية للمنظم',
+      'سبب تعديل خاص',
+      'سبب إلغاء خاص',
+      'ريم',
+      'ماجد',
+    ])
+      expect(text, secret).not.toContain(secret);
+    // The two saves: the draft's and the returned minutes' — each says which fields changed, and only its state.
+    const edits = rows.filter((a) => a.action === 'update');
+    expect(edits.map((a) => a.after)).toEqual([{ state: 'draft' }, { state: 'returned' }]);
+    expect(edits.map((a) => (a.meta as { changed: string[] }).changed.includes('summary'))).toEqual([
+      true,
+      true,
+    ]);
+    expect((edits[1]!.meta as { changed: string[] }).changed).toEqual(['summary']);
+  });
+
+  it('the model refuses to delete minutes or to change or remove an issued code', async () => {
+    const fx = await setup();
+    const { id, code } = await approved(fx);
+    await expect(MeetingMinutes.updateOne({ _id: id }, { $set: { code: MIN(9) } })).rejects.toThrow();
+    await expect(MeetingMinutes.updateOne({ _id: id }, { $unset: { code: 1 } })).rejects.toThrow();
+    await expect(MeetingMinutes.updateOne({ _id: id }, { code: MIN(9) })).rejects.toThrow();
+    await expect(
+      MeetingMinutes.findOneAndUpdate({ _id: id }, { $rename: { code: 'oldCode' } }),
+    ).rejects.toThrow();
+    const doc = await MeetingMinutes.findById(id);
+    await expect(
+      MeetingMinutes.replaceOne({ _id: id }, { ...doc!.toObject(), code: MIN(9) } as never),
+    ).rejects.toThrow();
+    doc!.code = MIN(9);
+    await expect(doc!.save()).rejects.toThrow();
+    const fresh = await MeetingMinutes.findById(id);
+    await expect(fresh!.deleteOne()).rejects.toThrow();
+    expect((await MeetingMinutes.findById(id).lean())?.code).toBe(code);
+    // What does not touch the code still writes.
+    expect((await MeetingMinutes.updateOne({ _id: id }, { $set: { searchText: 'x' } })).matchedCount).toBe(1);
   });
 });
 

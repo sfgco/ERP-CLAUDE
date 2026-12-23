@@ -771,7 +771,10 @@
       "readOnly": "المحضر المعتمد للقراءة فقط",
       "log": "سجل المحضر",
       "amendsLabel": "إصدار معدّل من",
-      "supersededByLabel": "استُبدل بالإصدار المعدّل"
+      "supersededByLabel": "استُبدل بالإصدار المعدّل",
+      "noValue": "—",
+      "meetingLine": "{{title}} — {{at}}",
+      "byName": "— {{name}}"
     }
   },
   "notifications": {

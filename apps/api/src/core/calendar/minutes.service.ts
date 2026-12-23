@@ -66,7 +66,12 @@ const linkOf = (id: unknown) => `/calendar/minutes/${String(id)}`;
 const RESOURCE = 'calendar.minutes';
 const isOpen = (s: string) => (MEETING_MINUTES_OPEN as readonly string[]).includes(s);
 const isEditable = (s: string) => (MEETING_MINUTES_EDITABLE as readonly string[]).includes(s);
-const isIssued = (s: string) => (MEETING_MINUTES_ISSUED as readonly string[]).includes(s);
+/**
+ * Issued minutes: approved once, so they carry their code — approved, or cancelled or superseded after approval. A draft
+ * cancelled before approval has no code and stays with its organizer and the department's manager (review 2026-12-23).
+ */
+const isIssued = (m: { state: string; code?: string | null }) =>
+  (MEETING_MINUTES_ISSUED as readonly string[]).includes(m.state) && !!m.code;
 const stateAr = (s: string) => MEETING_MINUTES_STATE_AR[s as MeetingMinutesState] ?? s;
 
 const NOT_A_READER = 'محاضر الاجتماع لمنظّمه ومدعوّيه ومدير قسمه والحوكمة والرقابة والإدارة التنفيذية';
@@ -126,10 +131,10 @@ const invited = (m: Pick<Minutes, 'participantIds'>, r: MinutesReach) =>
 export function canReadMinutes(m: Minutes, r: MinutesReach): boolean {
   if (!r.view) return false;
   if (isOrganizer(m, r) || manages(m, r)) return true;
-  return isIssued(m.state) && (r.readAll || invited(m, r));
+  return isIssued(m) && (r.readAll || invited(m, r));
 }
 const refusalOf = (m: Minutes, r: MinutesReach) =>
-  r.view && !isIssued(m.state) && (r.readAll || invited(m, r)) ? NOT_ISSUED : NOT_A_READER;
+  r.view && !isIssued(m) && (r.readAll || invited(m, r)) ? NOT_ISSUED : NOT_A_READER;
 
 async function loadReadable(req: AuthedRequest, id: string) {
   if (!OID.test(id)) throw notFound('المحضر غير موجود');
@@ -349,7 +354,7 @@ async function minutesView(m: Minutes, r: MinutesReach) {
       : Promise.resolve([]),
     m.state === 'approved'
       ? MeetingMinutes.findOne({ amendsId: m._id, state: { $in: MEETING_MINUTES_OPEN } })
-          .select('_id state organizerId departmentId participantIds')
+          .select('_id state code organizerId departmentId participantIds')
           .lean()
       : Promise.resolve(null),
     CalendarEvent.findById(m.eventId).lean() as unknown as Promise<EventRow | null>,
@@ -428,8 +433,8 @@ export async function listMinutes(req: AuthedRequest, q: MeetingMinutesListQuery
   if (r.managed.length) or.push({ departmentId: { $in: r.managed } });
   or.push(
     r.readAll
-      ? { state: { $in: [...MEETING_MINUTES_ISSUED] } }
-      : { state: { $in: [...MEETING_MINUTES_ISSUED] }, participantIds: r.userId },
+      ? { state: { $in: [...MEETING_MINUTES_ISSUED] }, code: { $type: 'string' } }
+      : { state: { $in: [...MEETING_MINUTES_ISSUED] }, code: { $type: 'string' }, participantIds: r.userId },
   );
   const filter: Record<string, unknown> = { $or: or };
   if (q.state) filter.state = q.state;
@@ -560,7 +565,8 @@ export async function createMinutes(req: AuthedRequest, eventId: string, input: 
           action: 'create',
           resource: RESOURCE,
           resourceId: String(doc!._id),
-          after: { eventId: String(ev._id), departmentId, title: fields.title, state: 'draft' },
+          // The audit keeps the state and the field names, never the minutes' content (M9): its readers are not M8's.
+          after: { eventId: String(ev._id), departmentId, state: 'draft' },
         },
         s ?? undefined,
       );
@@ -634,8 +640,8 @@ export async function saveMinutes(req: AuthedRequest, id: string, input: Meeting
         action: 'update',
         resource: RESOURCE,
         resourceId: String(m._id),
-        before: Object.fromEntries(changed.map((k) => [k, before[k]])),
-        after: Object.fromEntries(changed.map((k) => [k, after[k]])),
+        after: { state: m.state },
+        meta: { changed: [...changed, ...(circleChanged ? ['participantIds'] : [])] },
       },
       s ?? undefined,
     );
@@ -768,7 +774,7 @@ export async function approveMinutes(req: AuthedRequest, id: string) {
           resourceId: String(original._id),
           before: { state: 'approved', code: original.code },
           after: { state: 'superseded', supersededByCode: issuedCode },
-          meta: { transition: 'supersede', reason: cur.amendmentReason },
+          meta: { transition: 'supersede' },
         },
         s ?? undefined,
       );
@@ -856,7 +862,7 @@ export async function returnMinutes(req: AuthedRequest, id: string, reason: stri
         resource: RESOURCE,
         resourceId: String(m._id),
         before: { state: 'pending' },
-        after: { state: 'returned', returnNote: reason },
+        after: { state: 'returned' },
         meta: { transition: 'return' },
       },
       s ?? undefined,
@@ -888,6 +894,13 @@ export async function cancelMinutes(req: AuthedRequest, id: string, reason: stri
   const now = new Date();
   await withTransaction(async (session) => {
     const s = session ?? null;
+    // Asked again inside the transaction: an amendment started at the same moment touches these minutes too, so the two
+    // transactions conflict and the one retried sees the other (review 2026-12-23).
+    if (
+      m.state === 'approved' &&
+      (await MeetingMinutes.exists({ amendsId: m._id, state: { $in: [...MEETING_MINUTES_OPEN] } }).session(s))
+    )
+      throw conflict('للمحضر إصدار معدّل قيد الإعداد؛ يُلغى الإصدار المعدّل أولاً');
     if (m.state === 'approved' && m.code)
       await cancelCode(
         { code: m.code, documentType: MEETING_MINUTES_DOCUMENT_TYPE, documentId: String(m._id) },
@@ -929,7 +942,7 @@ export async function cancelMinutes(req: AuthedRequest, id: string, reason: stri
         resource: RESOURCE,
         resourceId: String(m._id),
         before: { state: m.state },
-        after: { state: 'cancelled', cancelReason: reason, ...(m.code ? { code: m.code } : {}) },
+        after: { state: 'cancelled', ...(m.code ? { code: m.code } : {}) },
         meta: { transition: 'cancel' },
       },
       s ?? undefined,
@@ -949,6 +962,14 @@ export async function amendMinutes(req: AuthedRequest, id: string, reason: strin
   try {
     const newId = await withTransaction(async (session) => {
       const s = session ?? null;
+      // The original is written in the same transaction, still approved: a cancellation at the same moment conflicts with
+      // it, and the one retried finds the other's outcome (review 2026-12-23).
+      const held = await MeetingMinutes.updateOne(
+        { _id: m._id, state: 'approved' },
+        { $set: { amendmentStartedAt: now } },
+        inSession(s),
+      );
+      if (held.matchedCount !== 1) throw conflict('تغيّرت حالة المحضر، أعد فتحه');
       const [doc] = await MeetingMinutes.create(
         [
           {
@@ -1007,7 +1028,7 @@ export async function amendMinutes(req: AuthedRequest, id: string, reason: strin
           action: 'create',
           resource: RESOURCE,
           resourceId: String(doc!._id),
-          after: { amendsId: String(m._id), amendsCode: m.code, amendmentReason: reason, state: 'draft' },
+          after: { amendsId: String(m._id), amendsCode: m.code, state: 'draft' },
         },
         s ?? undefined,
       );

@@ -630,7 +630,10 @@ export function MinutesPage() {
   if (q.isLoading) return <Spinner />;
   if (q.isError || !q.data) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   const m = q.data;
-  const meetingLine = `${m.eventTitle} — ${formatDateTime(m.meetingAt)}`;
+  const meetingLine = t('calendar.minutes.meetingLine', {
+    title: m.eventTitle,
+    at: formatDateTime(m.meetingAt),
+  });
   if (draft)
     return (
       <div className="space-y-4">
@@ -713,7 +716,9 @@ export function MinutesPage() {
               <dt className="text-slate-500">
                 {t('calendar.minutes.approvedBy', { name: m.approvedByName })}
               </dt>
-              <dd className="tabular">{m.approvedAt ? formatDate(m.approvedAt) : '—'}</dd>
+              <dd className="tabular">
+                {m.approvedAt ? formatDate(m.approvedAt) : t('calendar.minutes.noValue')}
+              </dd>
               {m.selfApproved && (
                 <dd className="text-xs text-slate-500">{t('calendar.minutes.selfApproved')}</dd>
               )}
@@ -878,8 +883,10 @@ export function MinutesPage() {
             {m.actionItems.map((a, i) => (
               <tr key={i}>
                 <Td className="min-w-48 whitespace-pre-wrap">{a.text}</Td>
-                <Td>{a.ownerNameAr || '—'}</Td>
-                <Td>{a.dueDate ? formatDate(`${a.dueDate}T12:00:00+03:00`) : '—'}</Td>
+                <Td>{a.ownerNameAr || t('calendar.minutes.noOwner')}</Td>
+                <Td>
+                  {a.dueDate ? formatDate(`${a.dueDate}T12:00:00+03:00`) : t('calendar.minutes.noValue')}
+                </Td>
               </tr>
             ))}
           </Table>
@@ -916,7 +923,9 @@ export function MinutesPage() {
                     {e.code}
                   </bdi>
                 )}
-                {e.byName && <span className="text-slate-500"> — {e.byName}</span>}
+                {e.byName && (
+                  <span className="text-slate-500"> {t('calendar.minutes.byName', { name: e.byName })}</span>
+                )}
                 {e.note && <span className="block whitespace-pre-wrap text-slate-700">{e.note}</span>}
               </span>
               <bdi className="whitespace-nowrap text-xs text-slate-500">{formatDateTime(e.at)}</bdi>

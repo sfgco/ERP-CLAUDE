@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType } from 'mongoose';
+import { Schema, model, type ClientSession, type InferSchemaType } from 'mongoose';
 import { MEETING_MINUTES_OPEN, MEETING_MINUTES_STATES } from '@eayni/shared';
 
 /**
@@ -64,6 +64,8 @@ const meetingMinutesSchema = new Schema(
     amendmentReason: { type: String, default: '' },
     supersededById: { type: Schema.Types.ObjectId, ref: 'MeetingMinutes', default: null },
     supersededByCode: { type: String, default: null },
+    /** When the organizer last started a «إصدار معدّل» of these approved minutes (the transaction's write on them, M7). */
+    amendmentStartedAt: { type: Date, default: null },
     submittedAt: { type: Date, default: null },
     approvedAt: { type: Date, default: null },
     approvedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
@@ -94,13 +96,60 @@ meetingMinutesSchema.index(
   { code: 1 },
   { unique: true, partialFilterExpression: { code: { $type: 'string' } } },
 );
+const NO_DELETE = 'محاضر الاجتماعات: لا يُحذف محضر؛ يُلغى';
+const refuseDelete = () => {
+  throw new Error(NO_DELETE);
+};
 meetingMinutesSchema.pre(
   ['deleteOne', 'deleteMany', 'findOneAndDelete'],
   { document: false, query: true },
-  () => {
-    throw new Error('محاضر الاجتماعات: لا يُحذف محضر؛ يُلغى');
+  refuseDelete,
+);
+meetingMinutesSchema.pre('deleteOne', { document: true, query: false }, refuseDelete);
+
+/**
+ * The code is issued once and never changed (POL-ADM-001 controls 2, 4; M5): an update that writes or removes `code` — a
+ * replacement, `$set`, `$unset` or `$rename` — is refused when a minutes it matches already carries one. The approval sets
+ * it on minutes that have none, in its transaction (the check reads in the same session).
+ */
+function touchesCode(update: unknown): boolean {
+  if (!update || typeof update !== 'object') return false;
+  if (Array.isArray(update)) return true; // an aggregation pipeline update may write anything
+  for (const [key, body] of Object.entries(update as Record<string, unknown>)) {
+    // A plain key is a `$set` (mongoose wraps it).
+    if (!key.startsWith('$')) {
+      if (key === 'code') return true;
+      continue;
+    }
+    if (key === '$setOnInsert' || !body || typeof body !== 'object') continue;
+    const fields = body as Record<string, unknown>;
+    if ('code' in fields) return true;
+    if (key === '$rename' && Object.values(fields).map(String).includes('code')) return true;
+  }
+  return false;
+}
+meetingMinutesSchema.pre(
+  ['updateOne', 'updateMany', 'findOneAndUpdate', 'replaceOne', 'findOneAndReplace'],
+  { document: false, query: true },
+  async function () {
+    // A replacement rewrites the whole minutes, its code included.
+    const op = (this as unknown as { op?: string }).op;
+    const replacing = op === 'replaceOne' || op === 'findOneAndReplace';
+    if (!replacing && !touchesCode(this.getUpdate())) return;
+    const session = (this.getOptions() as { session?: ClientSession | null }).session ?? null;
+    const issued = await this.model
+      .exists({ ...this.getFilter(), code: { $type: 'string' } })
+      .session(session);
+    if (issued) throw new Error('محاضر الاجتماعات: لا يُعدَّل رقم المحضر ولا يُحذف بعد صدوره');
   },
 );
+meetingMinutesSchema.pre('save', async function () {
+  if (this.isNew || !this.isModified('code')) return;
+  const issued = await (this.constructor as typeof MeetingMinutes)
+    .exists({ _id: this._id, code: { $type: 'string' } })
+    .session(this.$session() ?? null);
+  if (issued) throw new Error('محاضر الاجتماعات: لا يُعدَّل رقم المحضر ولا يُحذف بعد صدوره');
+});
 export type MeetingMinutesDoc = InferSchemaType<typeof meetingMinutesSchema> & {
   _id: unknown;
   createdAt?: Date;
