@@ -6,6 +6,9 @@ import { SYSTEM_ACTOR } from '../core/http/context';
 import { Attachment } from '../core/files/model';
 import { riyadhDate } from '../core/dates/businessDays';
 import { Branch, Site } from '../core/org/model';
+import { Counter } from '../core/numbering/model';
+import { ensureCodingRegistry } from '../core/coding';
+import { CodingClassification, DocumentCode, DocumentCodeEvent } from '../core/coding/model';
 
 /**
  * Shared fixtures of the Business Development tests [BD; DECISIONS §35]. Every name and text is invented (public repo rule).
@@ -25,6 +28,10 @@ export const bdApi = (token: string) => ({
 
 export async function bdSetup() {
   await setSetting('auth.mfaRequiredRoles', [], SYSTEM_ACTOR);
+  // The coding registry [POL-ADM-001; DECISIONS §47 C8]: the test setup empties it before each test, and the letters, the
+  // circulars and the approved attachments issue their codes from it (DECISIONS §47 NUM2).
+  await Promise.all([DocumentCode.init(), DocumentCodeEvent.init(), CodingClassification.init(), Counter.init()]);
+  await ensureCodingRegistry();
   const [bd, sales, ops, governance, finance] = await Promise.all([
     makeDepartment('business_development', 'تطوير الأعمال'),
     makeDepartment('sales', 'المبيعات'),

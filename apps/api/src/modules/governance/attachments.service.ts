@@ -2,6 +2,9 @@ import {
   APPROVED_ATTACHMENT_ALL_AR,
   APPROVED_ATTACHMENT_CATEGORIES,
   APPROVED_ATTACHMENT_CATEGORY_AR,
+  APPROVED_ATTACHMENT_CODING,
+  BD_DEPARTMENT_CODE,
+  GOV_DEPARTMENT_CODE,
   APPROVED_ATTACHMENT_EVENT_AR,
   normalizeArabic,
   type ApprovedAttachmentAudienceInput,
@@ -12,7 +15,9 @@ import {
   type ApprovedAttachmentLogQuery,
   type ApprovedAttachmentVersionInput,
 } from '@eayni/shared';
-import { Types, type FilterQuery } from 'mongoose';
+import { Types, type ClientSession, type FilterQuery } from 'mongoose';
+import { withTransaction } from '../../db';
+import { cancelCode, issueAmendedCode, issueCode } from '../../core/coding';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { forbidden, notFound } from '../../core/http/errors';
 import { recordAudit } from '../../core/audit/service';
@@ -41,7 +46,11 @@ import {
  * Files go through the platform's file service (presigned upload, then `createDocument` claims the upload as a version of
  * the record); the generic file and documents doors stay closed for these files (index.ts) so every download goes through
  * `approvedAttachmentUrl`, which logs it in the place's history and the audit log.
+ * Codes [POL-ADM-001; DECISIONS §47 NUM2 G6–G8]: an attachment of a coded category takes its code when it is uploaded (the
+ * upload is its approval here), a substantive version takes a new one linked to it, and the archive cancels it — each in
+ * the step's transaction, the code always named with its attachment.
  */
+export const ATTACHMENT_DOCUMENT_TYPE = 'gov.approvedAttachment';
 export const APPROVED_ATTACHMENT_OWNER = 'gov_approved_attachment';
 type DeskCode = 'governance' | 'business_development';
 const str = (v: unknown) => (v == null ? '' : String(v));
@@ -183,25 +192,64 @@ async function logEvent(
   r: PlaceReach,
   type: ApprovedAttachmentEvent,
   extra: { version?: number | null; note?: string; data?: unknown } = {},
+  session?: ClientSession | null,
 ) {
-  await GovApprovedAttachmentEvent.create({
-    attachmentId: d._id,
-    category: d.category,
-    type,
-    version: extra.version ?? null,
-    note: extra.note ?? '',
-    data: extra.data ?? null,
-    desk: desk.code,
-    byUserId: r.userId,
-    byName: r.nameAr,
-  });
+  await GovApprovedAttachmentEvent.create(
+    [
+      {
+        attachmentId: d._id,
+        category: d.category,
+        type,
+        version: extra.version ?? null,
+        note: extra.note ?? '',
+        data: extra.data ?? null,
+        desk: desk.code,
+        byUserId: r.userId,
+        byName: r.nameAr,
+      },
+    ],
+    session ? { session } : {},
+  );
 }
+
+/**
+ * The department responsible for an attachment in «سجل الترميز», and the page its link opens: those of the desk it was
+ * uploaded from (`createdDesk`) — whichever desk adds a version later — else the uploader's department.
+ */
+const DESK_DEPARTMENT: Record<DeskCode, string> = {
+  governance: GOV_DEPARTMENT_CODE,
+  business_development: BD_DEPARTMENT_CODE,
+};
+const DESK_BASE: Record<DeskCode, string> = { governance: '/governance', business_development: '/bd' };
+async function responsibleDepartment(deskCode: DeskCode, r: PlaceReach): Promise<string> {
+  const d = await Department.findOne({ code: DESK_DEPARTMENT[deskCode], deletedAt: null }).select('_id').lean();
+  const id = d ? str(d._id) : r.departmentId;
+  if (!id) throw refuse([{ path: 'category', message: 'لا توجد إدارة مسؤولة يصدر لها رقم المستند' }]);
+  return id;
+}
+const codeDoc = (
+  d: Pick<ApprovedAttachmentDoc, '_id' | 'title'>,
+  classification: string,
+  departmentId: string,
+  deskCode: DeskCode,
+) => ({
+  classification,
+  documentType: ATTACHMENT_DOCUMENT_TYPE,
+  documentId: str(d._id),
+  title: d.title,
+  departmentId,
+  link: `${DESK_BASE[deskCode]}/attachments/${str(d._id)}`,
+});
 
 /** An audience change says from what to what; the note typed with a step follows it. */
 function noteOf(e: { type: string; note?: string | null; data?: unknown }): string {
-  const d = e.data as { beforeAr?: string; afterAr?: string } | null;
+  const d = e.data as { beforeAr?: string; afterAr?: string; code?: string; amendsCode?: string } | null;
   const change =
-    e.type === 'audience_changed' && d ? `من «${d.beforeAr ?? ''}» إلى «${d.afterAr ?? ''}»` : '';
+    e.type === 'audience_changed' && d
+      ? `من «${d.beforeAr ?? ''}» إلى «${d.afterAr ?? ''}»`
+      : e.type === 'amended' && d?.code
+        ? `الرقم ${d.code} بدل ${d.amendsCode ?? ''}`
+        : '';
   return [change, e.note ?? ''].filter(Boolean).join(' — ');
 }
 
@@ -238,7 +286,7 @@ async function versionsOf(ids: unknown[]) {
     userNames(rows.map((v) => v.uploadedBy)),
     GovApprovedAttachmentEvent.find({
       attachmentId: { $in: ids },
-      type: { $in: ['created', 'version_added'] },
+      type: { $in: ['created', 'version_added', 'amended'] },
     })
       .select('attachmentId version note')
       .lean(),
@@ -296,6 +344,7 @@ async function rowsOf(docs: ApprovedAttachmentDoc[]) {
         d.audience === 'all' ? APPROVED_ATTACHMENT_ALL_AR : departments.map((x) => x.nameAr).join('، '),
       departments,
       version: d.version,
+      code: d.code ?? null,
       fileName: current?.fileName ?? '',
       size: current?.size ?? 0,
       mimeType: current?.mimeType ?? '',
@@ -389,32 +438,69 @@ export async function createApprovedAttachment(
   const r = requireDeskMember(req, desk, 'رفع المرفقات المعتمدة');
   const departmentIds = input.audience === 'all' ? [] : await checkDepartments(input.departmentIds);
   await checkUpload(req, input.fileId);
-  const d = await GovApprovedAttachment.create({
-    title: input.title,
-    category: input.category,
-    audience: input.audience,
-    departmentIds,
-    version: 1,
-    searchText: searchKey(input.title),
-    createdBy: r.userId,
-    createdByName: r.nameAr,
-    createdDesk: desk.code,
-  });
-  const v = await createDocument(req, {
-    ownerType: APPROVED_ATTACHMENT_OWNER,
-    ownerId: str(d._id),
-    type: APPROVED_ATTACHMENT_OWNER,
-    titleAr: input.title,
-    attachmentId: input.fileId,
-    sensitive: false,
-  });
-  await logEvent(d, desk, r, 'created', { version: v.version, note: input.note ?? '' });
-  await recordAudit(actorFrom(req), {
-    action: 'create',
-    resource: desk.auditResource,
-    resourceId: str(d._id),
-    after: d,
-    meta: { version: v.version, attachmentId: input.fileId, desk: desk.code },
+  const classification = APPROVED_ATTACHMENT_CODING[input.category];
+  const responsible = classification ? await responsibleDepartment(desk.code, r) : null;
+  // One transaction: the card, its code, its first version (the file claimed) and their log — a code is never issued
+  // for an attachment that has no file, and a second submit of the same file leaves nothing behind (DECISIONS §47 NUM2).
+  const d = await withTransaction(async (session) => {
+    const [card] = await GovApprovedAttachment.create(
+      [
+        {
+          title: input.title,
+          category: input.category,
+          audience: input.audience,
+          departmentIds,
+          version: 1,
+          searchText: searchKey(input.title),
+          createdBy: r.userId,
+          createdByName: r.nameAr,
+          createdDesk: desk.code,
+        },
+      ],
+      session ? { session } : {},
+    );
+    const v = await createDocument(
+      req,
+      {
+        ownerType: APPROVED_ATTACHMENT_OWNER,
+        ownerId: str(card._id),
+        type: APPROVED_ATTACHMENT_OWNER,
+        titleAr: input.title,
+        attachmentId: input.fileId,
+        sensitive: false,
+      },
+      session,
+    );
+    if (classification) {
+      const issued = await issueCode(
+        codeDoc(card, classification, responsible!, desk.code),
+        actorFrom(req),
+        session ?? null,
+      );
+      card.code = issued.code as never;
+      card.searchText = `${card.searchText} ${issued.code.toLowerCase()}`;
+      await card.save(session ? { session } : {});
+    }
+    await logEvent(
+      card,
+      desk,
+      r,
+      'created',
+      { version: v.version, note: input.note ?? '', data: card.code ? { code: card.code } : null },
+      session,
+    );
+    await recordAudit(
+      actorFrom(req),
+      {
+        action: 'create',
+        resource: desk.auditResource,
+        resourceId: str(card._id),
+        after: card,
+        meta: { version: v.version, attachmentId: input.fileId, desk: desk.code, code: card.code ?? null },
+      },
+      session ?? undefined,
+    );
+    return card;
   });
   return getApprovedAttachment(req, str(d._id), desk);
 }
@@ -429,23 +515,78 @@ export async function addApprovedAttachmentVersion(
   const r = requireDeskMember(req, desk, 'رفع إصدار جديد');
   const d = await loadVisible(r, id, { live: true });
   await checkUpload(req, input.fileId);
-  const v = await createDocument(req, {
-    ownerType: APPROVED_ATTACHMENT_OWNER,
-    ownerId: id,
-    type: APPROVED_ATTACHMENT_OWNER,
-    titleAr: d.title,
-    attachmentId: input.fileId,
-    sensitive: false,
-  });
-  await GovApprovedAttachment.updateOne({ _id: id }, { $set: { version: v.version } });
-  await logEvent(d, desk, r, 'version_added', { version: v.version, note: input.note ?? '' });
-  await recordAudit(actorFrom(req), {
-    action: 'update',
-    resource: desk.auditResource,
-    resourceId: id,
-    before: { version: d.version },
-    after: { version: v.version },
-    meta: { attachmentId: input.fileId, desk: desk.code },
+  const classification = APPROVED_ATTACHMENT_CODING[d.category as ApprovedAttachmentCategory];
+  if (input.substantive && !classification)
+    throw refuse([{ path: 'substantive', message: 'هذا التصنيف خارج سياسة الترميز: لا يصدر له رقم' }]);
+  // The code [DECISIONS §47 NUM2 G7]: a substantive version takes a new number linked to the old one (its department and
+  // link carry over from the original); an older upload of a coded category takes its first code now, under the desk it
+  // was uploaded from; any other version keeps the number it has. The file, the code and the card change together: a
+  // refused code (a stopped classification, an amendment at the same moment) leaves the version unadded.
+  const createdDesk = (d.createdDesk as DeskCode) ?? desk.code;
+  const responsible = classification && !d.code ? await responsibleDepartment(createdDesk, r) : null;
+  await withTransaction(async (session) => {
+    const v = await createDocument(
+      req,
+      {
+        ownerType: APPROVED_ATTACHMENT_OWNER,
+        ownerId: id,
+        type: APPROVED_ATTACHMENT_OWNER,
+        titleAr: d.title,
+        attachmentId: input.fileId,
+        sensitive: false,
+      },
+      session,
+    );
+    let next: string | null = d.code ?? null;
+    if (classification && d.code && input.substantive)
+      next = (
+        await issueAmendedCode(
+          { code: d.code, documentType: ATTACHMENT_DOCUMENT_TYPE, documentId: id },
+          { reason: (input.note ?? '').trim() },
+          actorFrom(req),
+          session ?? null,
+        )
+      ).code;
+    else if (classification && !d.code)
+      next = (await issueCode(codeDoc(d, classification, responsible!, createdDesk), actorFrom(req), session ?? null))
+        .code;
+    const res = await GovApprovedAttachment.updateOne(
+      { _id: id, deletedAt: null },
+      {
+        $set: {
+          version: v.version,
+          code: next,
+          searchText: [searchKey(d.title), next?.toLowerCase()].filter(Boolean).join(' '),
+        },
+      },
+      session ? { session } : {},
+    );
+    if (res.matchedCount !== 1) throw notFound('المرفق غير موجود');
+    const amended = !!(d.code && next && next !== d.code);
+    await logEvent(
+      d,
+      desk,
+      r,
+      amended ? 'amended' : 'version_added',
+      {
+        version: v.version,
+        note: input.note ?? '',
+        data: next ? { code: next, ...(amended ? { amendsCode: d.code } : {}) } : null,
+      },
+      session,
+    );
+    await recordAudit(
+      actorFrom(req),
+      {
+        action: 'update',
+        resource: desk.auditResource,
+        resourceId: id,
+        before: { version: d.version, code: d.code ?? null },
+        after: { version: v.version, code: next },
+        meta: { attachmentId: input.fileId, desk: desk.code, substantive: input.substantive },
+      },
+      session ?? undefined,
+    );
   });
   return getApprovedAttachment(req, id, desk);
 }
@@ -494,17 +635,33 @@ export async function archiveApprovedAttachment(
 ) {
   const r = requireDeskManager(req, desk, 'أرشفة المرفقات المعتمدة');
   const d = await loadVisible(r, id, { live: true });
-  await GovApprovedAttachment.updateOne(
-    { _id: id },
-    { $set: { deletedAt: new Date(), deletedBy: r.userId, deletedByName: r.nameAr, deleteReason: reason } },
-  );
-  await logEvent(d, desk, r, 'archived', { note: reason });
-  await recordAudit(actorFrom(req), {
-    action: 'delete',
-    resource: desk.auditResource,
-    resourceId: id,
-    before: d,
-    meta: { reason, desk: desk.code },
+  // An archived approved document is cancelled (DECISIONS §47 NUM2 G8): its code stays, «ملغي», with the archive's reason.
+  await withTransaction(async (session) => {
+    const res = await GovApprovedAttachment.updateOne(
+      { _id: id, deletedAt: null },
+      { $set: { deletedAt: new Date(), deletedBy: r.userId, deletedByName: r.nameAr, deleteReason: reason } },
+      session ? { session } : {},
+    );
+    if (res.modifiedCount !== 1) throw notFound('المرفق غير موجود');
+    if (d.code)
+      await cancelCode(
+        { code: d.code, documentType: ATTACHMENT_DOCUMENT_TYPE, documentId: id },
+        reason,
+        actorFrom(req),
+        session ?? null,
+      );
+    await logEvent(d, desk, r, 'archived', { note: reason, data: d.code ? { code: d.code } : null }, session);
+    await recordAudit(
+      actorFrom(req),
+      {
+        action: 'delete',
+        resource: desk.auditResource,
+        resourceId: id,
+        before: d,
+        meta: { reason, desk: desk.code, code: d.code ?? null },
+      },
+      session ?? undefined,
+    );
   });
   return getApprovedAttachment(req, id, desk);
 }

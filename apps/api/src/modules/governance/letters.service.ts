@@ -3,7 +3,6 @@ import {
   GOV_DEPARTMENT_CODE,
   GOV_LETTER_EDITABLE,
   GOV_LETTER_EVENT_AR,
-  GOV_LETTER_HOLDER,
   GOV_LETTER_IMAGE_KEYS,
   GOV_LETTER_SETTING_KEYS,
   GOV_LETTER_STATE_AR,
@@ -33,7 +32,8 @@ import { Department } from '../../core/org/model';
 import { OID, departmentNames, governanceUserIds, govReach, type GovReach } from './access';
 import { refuse } from './errors';
 import { GovLetter, GovLetterEvent, type GovLetterDoc } from './letters.model';
-import { approveNumber, expireHolds, holdNumber, letterEvent, releaseNumber } from './letters.numbers';
+import { issueCode } from '../../core/coding';
+import { LETTER_CODE_CLASSIFICATION, LETTER_DOCUMENT_TYPE, letterEvent } from './letters.numbers';
 
 /**
  * «الخطابات الصادرة» [GOV; the reviewer's notes of 2026-12-20, GOV-r د; DECISIONS §34 «GOV-r — الخطابات الصادرة»].
@@ -43,8 +43,8 @@ import { approveNumber, expireHolds, holdNumber, letterEvent, releaseNumber } fr
  *   returns it with a reason or forwards it; the executive returns it or approves it. The table is `GOV_LETTER_TRANSITIONS`.
  * - Governance reads every letter, a department manager his departments', the executive every letter forwarded to him.
  *   Anyone else gets 404.
- * - A draft holds the next outgoing number at once (`letters.numbers.ts`); approval needs a live hold — when it ended,
- *   whoever has the letter in hand holds a new number first.
+ * - No number before approval [POL-ADM-001; DECISIONS §47 NUM2 G1–G2]: the executive's approval issues the letter's code
+ *   `LTR-OUT-YYYY-NNN` from the coding service in the approval's transaction; until then the letter is «مسودة».
  * Every write is audited (`governance.letters`) and logged in the letter's own log, prints and downloads too.
  */
 
@@ -94,9 +94,8 @@ const ACTOR_REFUSAL: Record<GovLetterActor, string> = {
   executive: 'اعتماد الخطاب أو إعادته للإدارة التنفيذية فقط',
 };
 
-async function loadVisible(req: AuthedRequest, id: string, now = new Date()) {
+async function loadVisible(req: AuthedRequest, id: string) {
   if (!OID.test(id)) throw notFound('الخطاب غير موجود');
-  await expireHolds(now);
   const [l, r] = await Promise.all([
     GovLetter.findById(id).lean() as unknown as Promise<Letter | null>,
     letterReach(req),
@@ -109,15 +108,12 @@ async function loadVisible(req: AuthedRequest, id: string, now = new Date()) {
 export async function requireStep(
   req: AuthedRequest,
   id: string,
-  step: GovLetterTransitionCode | 'edit' | 'hold' | 'return_any',
+  step: GovLetterTransitionCode | 'edit' | 'return_any',
 ) {
   const { l, r } = await loadVisible(req, id);
-  let actor: GovLetterActor | null;
+  let actor: GovLetterActor;
   if (step === 'edit') actor = 'author';
-  else if (step === 'hold') {
-    actor = GOV_LETTER_HOLDER[l.state as GovLetterState];
-    if (!actor) throw conflict('لا يُحجز رقم لخطاب معتمد أو ملغى');
-  } else if (step === 'return_any') actor = l.state === 'with_executive' ? 'executive' : 'governance';
+  else if (step === 'return_any') actor = l.state === 'with_executive' ? 'executive' : 'governance';
   else actor = govLetterTransition(step)!.by;
   if (!actsAs(actor, l, r)) throw forbidden(ACTOR_REFUSAL[actor]);
   return { l, r };
@@ -142,27 +138,22 @@ export const letterDates = (d: Date) => ({
   hijriAr: hijriFmt.format(d),
 });
 
-/** The number a letter shows: its final number once approved, its live hold before that, none otherwise. */
-export function numberOf(l: Pick<Letter, 'state' | 'hold' | 'outgoing'>, now = new Date()) {
+/**
+ * The number a letter shows [DECISIONS §47 NUM2 G1–G3]: its code once approved (a letter approved before the policy keeps
+ * its `NNNNN/ع`); «مسودة» — no number — at every step before; none on a cancelled letter.
+ */
+export function numberOf(l: Pick<Letter, 'state' | 'outgoing'>) {
   if (l.state === 'approved' && l.outgoing?.seq)
     return {
       label: l.outgoing.label ?? formatOutgoingNumber(l.outgoing.seq),
       status: 'approved' as const,
       date: l.outgoing.date ?? null,
-      heldUntil: null,
     };
-  if (l.hold && l.hold.heldUntil > now)
-    return {
-      label: formatOutgoingNumber(l.hold.seq),
-      status: 'held' as const,
-      date: l.hold.heldAt,
-      heldUntil: l.hold.heldUntil,
-    };
-  return { label: null, status: 'none' as const, date: null, heldUntil: null };
+  return { label: null, status: l.state === 'cancelled' ? ('none' as const) : ('draft' as const), date: null };
 }
 
-function rowOf(l: Letter, names: Map<string, string>, now = new Date()) {
-  const n = numberOf(l, now);
+function rowOf(l: Letter, names: Map<string, string>) {
+  const n = numberOf(l);
   return {
     _id: String(l._id),
     departmentId: String(l.departmentId),
@@ -173,7 +164,6 @@ function rowOf(l: Letter, names: Map<string, string>, now = new Date()) {
     stateAr: GOV_LETTER_STATE_AR[l.state as GovLetterState],
     number: n.label,
     numberStatus: n.status,
-    heldUntil: n.heldUntil,
     date: n.date,
     ...(n.date ? letterDates(new Date(n.date)) : { gregorianAr: '', hijriAr: '' }),
     createdByName: l.createdByName,
@@ -182,7 +172,7 @@ function rowOf(l: Letter, names: Map<string, string>, now = new Date()) {
   };
 }
 
-async function letterView(l: Letter, r: LetterReach, now = new Date()) {
+async function letterView(l: Letter, r: LetterReach) {
   const names = await departmentNames([l.departmentId]);
   const events = await GovLetterEvent.find({ letterId: l._id }).sort({ at: 1, _id: 1 }).lean();
   const state = l.state as GovLetterState;
@@ -190,10 +180,8 @@ async function letterView(l: Letter, r: LetterReach, now = new Date()) {
     const t = govLetterTransition(code)!;
     return t.from.includes(state) && actsAs(t.by, l, r);
   };
-  const n = numberOf(l, now);
-  const holder = GOV_LETTER_HOLDER[state];
   return {
-    ...rowOf(l, names, now),
+    ...rowOf(l, names),
     body: l.body,
     attachmentsNote: l.attachmentsNote ?? '',
     approvedByName: l.approvedByName ?? null,
@@ -218,7 +206,6 @@ async function letterView(l: Letter, r: LetterReach, now = new Date()) {
       forward: step('forward'),
       approve: step('approve'),
       cancel: step('cancel'),
-      hold: n.status === 'none' && !!holder && actsAs(holder, l, r),
     },
   };
 }
@@ -259,8 +246,6 @@ export async function createLetter(req: AuthedRequest, input: GovLetterInput) {
   }
   await checkType(input.letterType);
   const now = new Date();
-  // Before the transaction: the numbers whose hold ended are free for this draft (see `holdNumber`).
-  await expireHolds(now);
   const doc = await withTransaction(async (session) => {
     const s = session ?? null;
     const [created] = await GovLetter.create(
@@ -283,8 +268,6 @@ export async function createLetter(req: AuthedRequest, input: GovLetterInput) {
       { letterId: created._id, type: 'created', byUserId: r.userId, byName: r.nameAr, at: now },
       s,
     );
-    // «المسودة تحجز الرقم»: the draft takes its number at once.
-    await holdNumber(created._id, { userId: r.userId, name: r.nameAr }, now, ['draft'], s);
     await recordAudit(
       actorFrom(req),
       {
@@ -302,8 +285,6 @@ export async function createLetter(req: AuthedRequest, input: GovLetterInput) {
 
 // ---- Lists and one letter ----------------------------------------------------------------------------------------
 export async function listLetters(req: AuthedRequest, q: GovLetterListQuery) {
-  const now = new Date();
-  await expireHolds(now);
   const r = await letterReach(req);
   const filter: FilterQuery<unknown> = {};
   if (!r.member) {
@@ -330,7 +311,7 @@ export async function listLetters(req: AuthedRequest, q: GovLetterListQuery) {
   ]);
   const names = await departmentNames(rows.map((l) => l.departmentId));
   return {
-    items: rows.map((l) => rowOf(l as unknown as Letter, names, now)),
+    items: rows.map((l) => rowOf(l as unknown as Letter, names)),
     total,
     page: q.page,
     limit: q.limit,
@@ -356,7 +337,6 @@ export async function lettersMeta(req: AuthedRequest) {
     reader: r.member || r.executive || r.authorDepartmentIds.length > 0,
     departments: r.authorDepartmentIds.map((id) => ({ id, nameAr: names.get(id) ?? '' })),
     types: (types ?? []) as string[],
-    holdHours: (await getSetting('governance.letters.holdHours')) as number,
     states: GOV_LETTER_STATES.map((code) => ({ code, labelAr: GOV_LETTER_STATE_AR[code] })),
   };
 }
@@ -448,11 +428,23 @@ async function move(req: AuthedRequest, id: string, code: GovLetterTransitionCod
   await withTransaction(async (session) => {
     const s = session ?? null;
     if (code === 'approve') {
-      // «حجز الرقم»: approval within the hold — the number becomes final atomically, or the approval is refused.
-      const num = l.hold ? await approveNumber(l._id, l.hold, now, s) : null;
-      if (!num) throw conflict('انتهى حجز رقم الصادر قبل الاعتماد؛ احجز رقماً جديداً للخطاب ثم اعتمده');
-      const label = formatOutgoingNumber(num.seq);
-      set.outgoing = { year: num.year, seq: num.seq, label, date: l.hold!.heldAt };
+      // POL-ADM-001 «متى يصدر»: the code is issued at the final approval, in its transaction — a rolled-back approval takes
+      // no number, and two approvals at once never share one (DECISIONS §47 NUM2 G1).
+      const issued = await issueCode(
+        {
+          classification: LETTER_CODE_CLASSIFICATION,
+          documentType: LETTER_DOCUMENT_TYPE,
+          documentId: String(l._id),
+          title: l.subject,
+          departmentId: String(l.departmentId),
+          link: `/governance/letters/${l._id}`,
+        },
+        actorFrom(req),
+        s,
+        now,
+      );
+      set.outgoing = { year: issued.year, seq: issued.seq, label: issued.code, date: now };
+      set.searchText = `${searchTextOf(l)} ${issued.code.toLowerCase()}`;
       set.approvedAt = now;
       set.approvedBy = r.userId;
       set.approvedByName = r.nameAr;
@@ -461,10 +453,6 @@ async function move(req: AuthedRequest, id: string, code: GovLetterTransitionCod
         getSetting('governance.letters.stampAttachmentId'),
       ]);
       set.seal = { signatureAttachmentId: signature ?? null, stampAttachmentId: stamp ?? null };
-    }
-    if (code === 'cancel') {
-      await releaseNumber(l._id, l.hold, { userId: r.userId, name: r.nameAr }, now, s);
-      set.hold = null;
     }
     const res = await GovLetter.updateOne(
       { _id: l._id, state: l.state },
@@ -545,31 +533,6 @@ export const cancelLetter = (req: AuthedRequest, id: string) => move(req, id, 'c
 export async function returnLetter(req: AuthedRequest, id: string, reason: string) {
   const { l } = await requireStep(req, id, 'return_any');
   return move(req, id, l.state === 'with_executive' ? 'exec_return' : 'return', reason);
-}
-
-/** «حجز رقم»: a new hold for a letter whose hold ended, by whoever has it in hand. */
-export async function holdLetterNumber(req: AuthedRequest, id: string) {
-  const { l, r } = await requireStep(req, id, 'hold');
-  const holderStates = (Object.keys(GOV_LETTER_HOLDER) as GovLetterState[]).filter(
-    (k) => GOV_LETTER_HOLDER[k],
-  );
-  if (!holderStates.includes(l.state as GovLetterState)) throw conflict('لا يُحجز رقم لخطاب معتمد أو ملغى');
-  const now = new Date();
-  const live = numberOf(l, now);
-  if (live.status === 'held')
-    throw conflict(
-      `للخطاب رقم صادر محجوز حتى ${new Intl.DateTimeFormat('ar-SA-u-nu-latn', { timeZone: 'Asia/Riyadh', hour: '2-digit', minute: '2-digit' }).format(live.heldUntil!)}`,
-    );
-  const hold = await holdNumber(l._id, { userId: r.userId, name: r.nameAr }, now, [
-    l.state as GovLetterState,
-  ]);
-  await recordAudit(actorFrom(req), {
-    action: 'update',
-    resource: 'governance.letters',
-    resourceId: String(l._id),
-    after: { held: formatOutgoingNumber(hold.seq) },
-  });
-  return getLetter(req, id);
 }
 
 /** A print or a download, logged and audited [owner's note: «سجل كامل لكل خطاب … طباعة، تنزيل»]. */
@@ -659,9 +622,4 @@ export async function setLetterSetting(req: AuthedRequest, key: string, value: u
   }
   await setSetting(key as SettingKey, parsed.data as never, actorFrom(req));
   return listLetterSettings(req);
-}
-
-/** The frequent job: holds whose time is up end even when nobody opens a letter. */
-export async function runLetterHolds(now = new Date()) {
-  return { ended: await expireHolds(now) };
 }
