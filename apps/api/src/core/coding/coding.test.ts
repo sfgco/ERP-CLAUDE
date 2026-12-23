@@ -201,8 +201,8 @@ describe('NUM1 — cancellation and «إصدار معدّل» [POL-ADM-001 contr
     const d = doc();
     const c = await issueCode(d, actor, null, AT);
     const later = new Date('2026-06-02T09:00:00Z');
-    await expect(cancelCode(c.code, '  ', actor, null, later)).rejects.toMatchObject({ status: 400 });
-    const after = await cancelCode(c.code, 'ألغي العقد بطلب الطرف الآخر', actor, null, later);
+    await expect(cancelCode(c, '  ', actor, null, later)).rejects.toMatchObject({ status: 400 });
+    const after = await cancelCode(c, 'ألغي العقد بطلب الطرف الآخر', actor, null, later);
     expect(after).toMatchObject({
       code: c.code,
       state: 'cancelled',
@@ -210,13 +210,25 @@ describe('NUM1 — cancellation and «إصدار معدّل» [POL-ADM-001 contr
       cancelReason: 'ألغي العقد بطلب الطرف الآخر',
     });
     expect(after.cancelledBy?.nameAr).toBe('معتمد تجريبي');
-    await expect(cancelCode(c.code, 'مرة ثانية', actor, null, later)).rejects.toMatchObject({ status: 409 });
+    await expect(cancelCode(c, 'مرة ثانية', actor, null, later)).rejects.toMatchObject({ status: 409 });
     expect((await issueCode(doc(), actor, null, AT)).code).toBe('CTR-SRV-2026-002');
     // The cancelled document takes no new number.
     await expect(issueCode(d, actor, null, AT)).rejects.toMatchObject({ status: 409 });
-    await expect(cancelCode('CTR-SRV-2026-777', 'سبب تجريبي', actor, null, later)).rejects.toMatchObject({
-      status: 404,
-    });
+    await expect(
+      cancelCode({ ...d, code: 'CTR-SRV-2026-777' }, 'سبب تجريبي', actor, null, later),
+    ).rejects.toMatchObject({ status: 404 });
+    // A number is cancelled only from its own document (C6): another document's number is refused, untouched.
+    const other = await issueCode(doc(), actor, null, AT);
+    for (const ref of [
+      { ...other, documentId: d.documentId },
+      { ...other, documentType: 'test.other' },
+    ]) {
+      await expect(cancelCode(ref, 'سبب تجريبي', actor, null, later)).rejects.toMatchObject({ status: 409 });
+      await expect(issueAmendedCode(ref, { reason: 'تعديل' }, actor, null, later)).rejects.toMatchObject({
+        status: 409,
+      });
+    }
+    expect(await getCode(other.code)).toMatchObject({ state: 'approved' });
     expect((await eventsOf(c.code)).map((e) => e.type)).toEqual(['issued', 'cancelled']);
     const audit = await AuditLog.find({ resource: 'coding.code', resourceId: c.code })
       .sort({ _id: 1 })
@@ -235,14 +247,14 @@ describe('NUM1 — cancellation and «إصدار معدّل» [POL-ADM-001 contr
     const orig = await issueCode(d, actor, null, AT);
     await issueCode(doc(), actor, null, AT); // 002, another document
     const later = new Date('2026-07-01T09:00:00Z');
-    await expect(issueAmendedCode(orig.code, { reason: '' }, actor, null, later)).rejects.toMatchObject({
+    await expect(issueAmendedCode(orig, { reason: '' }, actor, null, later)).rejects.toMatchObject({
       status: 400,
     });
     await expect(
-      issueAmendedCode(orig.code, { reason: 'تعديل', code: 'CTR-SRV-2026-050' } as never, actor, null, later),
+      issueAmendedCode(orig, { reason: 'تعديل', code: 'CTR-SRV-2026-050' } as never, actor, null, later),
     ).rejects.toMatchObject({ status: 400 });
     const amended = await issueAmendedCode(
-      orig.code,
+      orig,
       { reason: 'تعديل جوهري في نطاق الخدمة', title: 'عقد خدمات تجريبي — معدّل' },
       actor,
       null,
@@ -268,10 +280,10 @@ describe('NUM1 — cancellation and «إصدار معدّل» [POL-ADM-001 contr
       orig.code,
     ]);
     // The superseded number is neither amended nor cancelled again.
-    await expect(
-      issueAmendedCode(orig.code, { reason: 'مرة أخرى' }, actor, null, later),
-    ).rejects.toMatchObject({ status: 409 });
-    await expect(cancelCode(orig.code, 'سبب تجريبي', actor, null, later)).rejects.toMatchObject({
+    await expect(issueAmendedCode(orig, { reason: 'مرة أخرى' }, actor, null, later)).rejects.toMatchObject({
+      status: 409,
+    });
+    await expect(cancelCode(orig, 'سبب تجريبي', actor, null, later)).rejects.toMatchObject({
       status: 409,
     });
     expect((await eventsOf(orig.code)).map((e) => [e.type, e.relatedCode])).toEqual([
@@ -285,7 +297,7 @@ describe('NUM1 — cancellation and «إصدار معدّل» [POL-ADM-001 contr
     expect(
       (
         await issueAmendedCode(
-          amended.code,
+          amended,
           { reason: 'تعديل في السنة التالية' },
           actor,
           null,
@@ -297,7 +309,7 @@ describe('NUM1 — cancellation and «إصدار معدّل» [POL-ADM-001 contr
     const d2 = doc();
     const o2 = await issueCode(d2, actor, null, later);
     const v2 = await issueAmendedCode(
-      o2.code,
+      o2,
       { reason: 'نسخة جديدة من العقد', documentId: `${d2.documentId}-v2` },
       actor,
       null,
@@ -310,8 +322,8 @@ describe('NUM1 — cancellation and «إصدار معدّل» [POL-ADM-001 contr
     });
     // A cancelled number is never amended.
     const c3 = await issueCode(doc(), actor, null, later);
-    await cancelCode(c3.code, 'ألغي المستند', actor, null, later);
-    await expect(issueAmendedCode(c3.code, { reason: 'تعديل' }, actor, null, later)).rejects.toMatchObject({
+    await cancelCode(c3, 'ألغي المستند', actor, null, later);
+    await expect(issueAmendedCode(c3, { reason: 'تعديل' }, actor, null, later)).rejects.toMatchObject({
       status: 409,
     });
     const transitions = await AuditLog.find({
@@ -351,7 +363,7 @@ describe('NUM1 — the incoming register [POL-ADM-001 control 8; DECISIONS §47 
     await expect(
       registerIncoming({ ...input, documentId: 'in-3', originalNumber: undefined } as never, actor, null, AT),
     ).rejects.toMatchObject({ status: 400 });
-    await expect(issueAmendedCode(inc.code, { reason: 'تعديل' }, actor, null, AT)).rejects.toMatchObject({
+    await expect(issueAmendedCode(inc, { reason: 'تعديل' }, actor, null, AT)).rejects.toMatchObject({
       status: 400,
     });
     expect((await registerIncoming({ ...input, documentId: 'in-4' }, actor, null, AT)).code).toBe(

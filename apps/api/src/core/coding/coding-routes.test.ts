@@ -43,14 +43,15 @@ async function setup() {
       AT,
     );
   };
+  const sales1 = await issue(fx.dept.sales);
   const codes = {
     gov1: (await issue(fx.dept.governance)).code,
     gov2: (await issue(fx.dept.governance, { classification: 'MIN-MTG', title: 'محضر اجتماع تجريبي' })).code,
-    sales1: (await issue(fx.dept.sales)).code,
+    sales1: sales1.code,
     sales2: (await issue(fx.dept.sales, { classification: 'QTN-GEN', title: 'عرض سعر تجريبي' })).code,
     ops1: (await issue(fx.dept.ops)).code,
   };
-  await cancelCode(codes.sales1, 'ألغي العقد بطلب العميل', actor, null, AT);
+  await cancelCode(sales1, 'ألغي العقد بطلب العميل', actor, null, AT);
   return { ...fx, actor, codes, issue };
 }
 type Fx = GovFx & Awaited<ReturnType<typeof setup>>;
@@ -199,6 +200,7 @@ describe('NUM1 — the registry screen «الترميز» [DECISIONS §47 C1, C8
       expect((await api(fx.t[who]).post('/coding/registry', add)).status, who).toBe(403);
       expect((await api(fx.t[who]).post('/coding/registry', { bogus: true })).status, who).toBe(403);
       expect((await api(fx.t[who]).post('/coding/registry/CTR-SRV/deactivate', {})).status, who).toBe(403);
+      expect((await api(fx.t[who]).post('/coding/registry/CTR-SRV/activate', {})).status, who).toBe(403);
       expect((await api(fx.t[who]).patch('/coding/registry/CTR-SRV', { nameAr: 'اسم' })).status, who).toBe(
         403,
       );
@@ -328,7 +330,8 @@ describe('NUM1 — the registry screen «الترميز» [DECISIONS §47 C1, C8
       expect.arrayContaining(['gov_manager', 'gov_staff', 'executive']),
     );
     expect((await api(fx.t.ziad).get('/coding/settings')).body.canEdit).toBe(false);
-    expect((await api(fx.t.sultan).get('/coding/settings')).status).toBe(403);
+    for (const who of ['sultan', 'reem', 'admin'] as const)
+      expect((await api(fx.t[who]).get('/coding/settings')).status, who).toBe(403);
     const add = { type: 'CTR', classification: 'ENV', nameAr: 'بيئي', nameEn: 'Environmental Contracts' };
     expect((await api(fx.t.ziad).post('/coding/registry', add)).status).toBe(403);
     for (const value of [[], ['no_such_role'], 'gov_manager', [42]])
@@ -336,6 +339,12 @@ describe('NUM1 — the registry screen «الترميز» [DECISIONS §47 C1, C8
         (await api(fx.t.bassam).put('/coding/settings/registryEditors', { value })).status,
         JSON.stringify(value),
       ).toBe(400);
+    // A role nobody active holds would lock the registry: refused.
+    const nobody = await api(fx.t.bassam).put('/coding/settings/registryEditors', {
+      value: ['legal_officer'],
+    });
+    expect(nobody.status, JSON.stringify(nobody.body)).toBe(400);
+    expect(nobody.body.error.message).toContain('لا يحمل أي مستخدم نشط');
     const put = await api(fx.t.bassam).put('/coding/settings/registryEditors', {
       value: ['gov_manager', 'gov_staff'],
     });

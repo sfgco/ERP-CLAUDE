@@ -2821,8 +2821,9 @@ Built on `infra-mobile-shared`. The owner fixed the list above; the choices belo
 
 - `issueCode({ classification, documentType, documentId, title, departmentId, link }, actor, session?, now?)` → الرقم (`reused: true` إن كان للمستند رقمه).
 - `registerIncoming({ documentType, documentId, title, departmentId, link, originalNumber, senderName }, actor, session?, now?)`.
-- `cancelCode(code, reason, actor, session?, now?)` و`issueAmendedCode(originalCode, { reason, documentType?, documentId?, title?, departmentId?, link? }, actor, session?, now?)`.
+- `cancelCode({ code, documentType, documentId }, reason, actor, session?, now?)` و`issueAmendedCode({ code, documentType, documentId }, { reason, documentType?, documentId?, title?, departmentId?, link? }, actor, session?, now?)` — الرقم يُسمّى مع مستنده، فلا يلغي قسمٌ رقم مستند غيره ولا يعدّله (409).
 - القراءة: `liveCodeOf(documentType, documentId)` و`codesOf(documentType, documentId)` و`getCode(code)`.
+- **المراجعة المستقلة (2026-12-23)** — صُلّح: عدّاد السلسلة يُنشأ بالزيادة الذرية نفسها داخل معاملة المستند (لا صف يُنشأ قبلها خارجها فيصطدم أول رقم في كل سنة بلقطة المعاملة)؛ `cancelCode` و`issueAmendedCode` يأخذان الرقم مع نوع المستند ومعرّفه ويرفضان رقم مستند آخر؛ اختبارات رفض «تفعيل» تصنيف و`GET /coding/settings` لغير المحررين؛ لا تُحفظ قائمة `coding.registryEditors` لا يحملها مستخدم نشط (وإلا انقفل السجل)؛ شارة «مؤقت» لإعداد الترميز في صفحة الإعدادات العامة بصيغة المالك. باقٍ «مؤقت حتى اعتماد المالك»: لا زر «تأكيد» لإعداد `coding.registryEditors` (التأكيد العام يرفض مجموعة الترميز)؛ `approvalRef` اختياري عند إضافة تصنيف — هل تلزم موافقة «إدارة الجودة والتطوير» بمرجع؟؛ مدير قسم المبيعات أو التشغيل يجد «سجل الترميز» تحت مجموعة «الحوكمة والرقابة» في القائمة (C10).
 
 ## 50. جولة الفحص الشاملة (2026-12-23)
 

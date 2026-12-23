@@ -5,11 +5,14 @@ import {
   deactivateClassificationSchema,
   renameClassificationSchema,
   type AddClassificationInput,
+  type RoleAssignment,
 } from '@eayni/shared';
 import type { z } from 'zod';
 import { recordAudit } from '../audit/service';
 import { getSetting, getSettingMeta, setSetting } from '../settings/service';
 import { Role } from '../rbac/model';
+import { roleCodesOf } from '../rbac/service';
+import { User } from '../auth/model';
 import type { Actor } from '../http/context';
 import { badRequest, conflict, notFound } from '../http/errors';
 import { CodingClassification, DocumentCode } from './model';
@@ -200,6 +203,20 @@ export async function registryEditorsSetting() {
   };
 }
 
+/** True when an active account holds one of the roles — as its sessions see them (a department manager's role expanded). */
+async function someActiveHolder(roles: string[]): Promise<boolean> {
+  const wanted = new Set(roles);
+  const users = await User.find({ status: 'active', deletedAt: null }).select('roles departmentId').lean();
+  for (const u of users) {
+    const codes = await roleCodesOf(
+      (u.roles ?? []) as RoleAssignment[],
+      u.departmentId ? String(u.departmentId) : undefined,
+    );
+    if (codes.some((c) => wanted.has(c))) return true;
+  }
+  return false;
+}
+
 /** Changed by a current registry editor only (the generic settings screen refuses the group). Known roles only. */
 export async function setRegistryEditors(raw: unknown, actor: Actor) {
   const parsed = codingRegistryEditorsSchema.safeParse(raw);
@@ -222,6 +239,12 @@ export async function setRegistryEditors(raw: unknown, actor: Actor) {
   if (unknown.length)
     throw badRequest(`دور غير معروف: ${unknown.join('، ')}`, [
       { path: 'value', message: `دور غير معروف: ${unknown.join('، ')}` },
+    ]);
+  // A list nobody holds would lock the registry: the general settings screen refuses the group, so only the database
+  // could undo it (review 2026-12-23).
+  if (!(await someActiveHolder(value)))
+    throw badRequest('لا يحمل أي مستخدم نشط هذه الأدوار؛ اختر دورًا واحدًا على الأقل يحمله مستخدم نشط', [
+      { path: 'value', message: 'لا يحمل أي مستخدم نشط هذه الأدوار' },
     ]);
   await setSetting('coding.registryEditors', value, actor);
   return registryEditorsSetting();

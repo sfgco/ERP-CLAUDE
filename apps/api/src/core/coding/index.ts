@@ -17,6 +17,7 @@ export {
   issueCode,
   liveCodeOf,
   registerIncoming,
+  type CodeRef,
   type CodeView,
   type IssuedCode,
 } from './service';

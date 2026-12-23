@@ -17,7 +17,6 @@ import {
   type IssueCodeInput,
   type RegisterIncomingInput,
 } from '@eayni/shared';
-import { Counter } from '../numbering/model';
 import { nextSequence } from '../numbering/service';
 import { recordAudit } from '../audit/service';
 import { User } from '../auth/model';
@@ -119,19 +118,18 @@ async function assertDepartment(id: string, session?: ClientSession | null): Pro
 
 // ---- Issuing ---------------------------------------------------------------------------------------------------------
 /**
- * The next serial of a series. Its counter row is made first outside the caller's transaction, at 0 (no number is
- * taken by it), so two first issues of a year in two transactions meet on one existing row: one waits or retries —
- * neither fails on the counter's unique key. The increment itself is in the caller's transaction.
+ * The next serial of a series: one atomic increment in the caller's transaction, the row made by the same upsert at the
+ * year's first issue. Two first issues at once meet as a write conflict that the transaction retries (outside a
+ * transaction the server retries the duplicate-key upsert itself) — never a duplicate number. A row made outside the
+ * transaction first would only make every first issue of a year conflict with its own transaction's older snapshot
+ * (review 2026-12-23).
  */
 async function nextSerial(
   classification: string,
   year: number,
   session?: ClientSession | null,
 ): Promise<number> {
-  const key = codingCounterKey(classification, year);
-  if (!(await Counter.exists({ key })))
-    await Counter.updateOne({ key }, { $setOnInsert: { key, seq: 0 } }, { upsert: true });
-  return nextSequence(key, session ?? undefined);
+  return nextSequence(codingCounterKey(classification, year), session ?? undefined);
 }
 
 /**
@@ -282,12 +280,24 @@ export async function registerIncoming(
   return { ...(await viewOf(row)), reused: false };
 }
 
-/** A live number to act on: found, and still the document's approved number. */
-async function liveRow(code: string, session?: ClientSession | null) {
-  const row = await DocumentCode.findOne({ code: String(code).trim().toUpperCase() })
+/**
+ * The number a module acts on, named with its document: a number never leaves its document (C6), so a module can
+ * cancel or amend only the number of the document it holds (review 2026-12-23).
+ */
+export interface CodeRef {
+  code: string;
+  documentType: string;
+  documentId: string;
+}
+
+/** A live number to act on: found, the caller's document's, and still its approved number. */
+async function liveRow(ref: CodeRef, session?: ClientSession | null) {
+  const row = await DocumentCode.findOne({ code: String(ref.code).trim().toUpperCase() })
     .session(session ?? null)
     .lean();
   if (!row) throw notFound('الرقم غير موجود في سجل الترميز');
+  if (row.documentType !== ref.documentType || row.documentId !== String(ref.documentId))
+    throw conflict(`الرقم ${row.code} لمستند آخر؛ لا يُلغى ولا يُعدَّل من هذا المستند`);
   if (row.state !== 'approved')
     throw conflict(
       `الرقم ${row.code} حالته «${CODE_STATE_AR[row.state as CodeState]}»؛ لا يُلغى ولا يُعدَّل مرة أخرى`,
@@ -300,14 +310,14 @@ async function liveRow(code: string, session?: ClientSession | null) {
  * the owning module when it cancels the document (in the same transaction).
  */
 export async function cancelCode(
-  code: string,
+  ref: CodeRef,
   reason: string,
   actor: Actor,
   session?: ClientSession | null,
   now: Date = new Date(),
 ) {
   const why = parse(cancelReasonSchema, reason);
-  const before = await liveRow(code, session);
+  const before = await liveRow(ref, session);
   const by = await personOf(actor, session);
   const after = await DocumentCode.findOneAndUpdate(
     { _id: before._id, state: 'approved' },
@@ -337,14 +347,14 @@ export async function cancelCode(
  * becomes «مستبدل بإصدار معدّل» (DECISIONS §47 C5). The document's fields default to the original's.
  */
 export async function issueAmendedCode(
-  originalCode: string,
+  ref: CodeRef,
   raw: AmendCodeInput,
   actor: Actor,
   session?: ClientSession | null,
   now: Date = new Date(),
 ): Promise<IssuedCode> {
   const input = parse(amendCodeInputSchema, raw);
-  const original = await liveRow(originalCode, session);
+  const original = await liveRow(ref, session);
   if (original.classification === CODING_INCOMING_CLASSIFICATION)
     throw badRequest('رقم قيد الوارد لا يصدر له إصدار معدّل؛ يُقيَّد المستند الوارد الجديد برقم قيد جديد');
   const cls = await issuingClassification(original.classification, session);
