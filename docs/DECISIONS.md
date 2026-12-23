@@ -2964,6 +2964,13 @@ Built on `infra-mobile-shared`. The owner fixed the list above; the choices belo
 - **المراجعة المستقلة (2026-12-23)** — صُلّح: المسودة الملغاة قبل الاعتماد لا تنفتح للمدعوين والحوكمة والإدارة التنفيذية (M8)؛ سجل التدقيق بلا محتوى (M9)؛ تزامن الإلغاء والإصدار المعدّل (M7)؛ حراسة الحذف والرقم في النموذج (M5)؛ «—» من ملف الترجمة؛ اختبارات قفل المرفقات بعد الرفع، ورفض مدير النظام لملف المحضر، والمحضر لزيارة (400) ولاجتماع ملغى (409)، والإصدار المعدّل من مدير القسم (403)، وإلغاء المستبدل (409). باقٍ: سجل التدقيق في «الترميز» (`coding.code`) يحفظ عنوان المستند وسبب الإلغاء كما في كل شرائح NUM2 — حكمه للنواة لا لهذه الشريحة.
 - **التحقق في جلسة البناء.** typecheck وlint واختبارات الويب كلها واختبارات الحزمة المشتركة وبناء الويب؛ جلسة البناء بلا قاعدة بيانات اختبار (تنزيل `mongod` محجوب)، فاختبارات الواجهة البرمجية (`core/calendar/minutes.test.ts` واختبار البذر وصف «البوابة» في اختبار الأقسام) تُركت لـCI، ولم تُمشَ الشاشات في متصفح بعرض 375.
 
+### §47 — NUM3: دليل المراجِعة (`infra-coding-walk`، 2026-12-23)
+
+[POL-ADM-001; HR §3.5; MKT §2.1, §7.1; §47 C1, C2, C9.] ما يبقى بلا رمز بعد NUM2، كما يعرضه `docs/REVIEW_WALK_CODING.md`.
+
+- **شهادة الراتب وشهادة الخبرة** (الموارد البشرية، [HR §3.5]): لا تصنيف لهما في جدول السياسة (`CRT-CMP` شهادة إنجاز)، فتبقيان على ترقيمهما الحالي `CRT-YYYY-#####` ولا تدخلان «سجل الترميز». تحتاجان تصنيفاً من «إدارة الجودة والتطوير» يُضاف من شاشة «الترميز» (C1، C9)، ثم يُربط المستند به برمجياً؛ إضافة التصنيف وحدها لا تكفي. «مؤقت حتى اعتماد المالك».
+- **لم تُربط بالسياسة بعد**: عقود التعاون والمؤثرين في مشاريع التسويق (`MktContract`)، وخطط التسويق التي تعتمدها الإدارة العليا؛ وعقود عمل الموظفين و«طلب خطاب رسمي» في الموارد البشرية؛ ومستندات تطوير الأعمال `BDD-…` وخططه التشغيلية `BOP-…`. تبقى بأرقامها (أو بلا رقم) حتى يُحدَّد تصنيف كل منها ويُربط في شريحة قادمة. «مؤقت حتى اعتماد المالك».
+
 ## 48. فحص أمني قبل الإطلاق (2026-12-23)
 
 [CLAUDE.md "Serverless rules", golden rule 1; §1; §41.] On 2026-12-23 the owner asked for a security review before the launch («سو المفيد»). Already in place and not redone: the login attempt limit and account lock, `helmet`, the httpOnly and sameSite session cookie, CORS on `APP_URL`, the CloudFront origin check, the secrets in SSM and in GitHub's secrets. The work goes on `infra-security-<topic>` branches: `infra-security-ci` (secret scanning of the whole git history, the dependency audit, Dependabot), then `infra-security-api` (CSRF by `Origin`, the CSP made ready to enforce, the security tests, `docs/SECURITY_CHECKLIST.md`). A leaked secret is never copied anywhere, not even into this file: only its file and commit are named here, under «يحتاج قرار: تدوير مفتاح». Every choice below that the owner did not make is **«مؤقت حتى اعتماد المالك»**.
