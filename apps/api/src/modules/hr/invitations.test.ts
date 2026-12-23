@@ -32,8 +32,8 @@ const app = () => testApp();
 const NEW_PASSWORD = 'Daleel2026pass';
 let ipSeq = 0;
 /** Each test talks to the public routes from its own address, so the per-address limiter never leaks between tests. */
-const publicApi = () => {
-  const ip = `10.9.${Math.floor(++ipSeq / 250)}.${ipSeq % 250}`;
+const publicApi = (fixedIp?: string) => {
+  const ip = fixedIp ?? `10.9.${Math.floor(++ipSeq / 250)}.${ipSeq % 250}`;
   const post = (path: string, body: unknown) =>
     request(app())
       .post(`/api/v1/auth/invitations${path}`)
@@ -430,6 +430,23 @@ describe('invitations — HR invites, the employee activates [DECISIONS §49]', 
     expect(over.body.error.code).toBe('rate_limited');
     // Another address is not affected.
     expect((await publicApi().open('C'.repeat(43))).status).toBe(404);
+  });
+
+  it('the per-address limit counts an IPv6 address by its /64, as the login limiters do', async () => {
+    await setup();
+    // Thirty wrong links from thirty addresses of one /64 are thirty failures of one client.
+    for (let i = 0; i < 30; i++) {
+      // A new wrong link each time, so the per-link limit (20) never answers first.
+      const r = await publicApi(`2001:db8:49:1::${(i + 1).toString(16)}`).open(
+        `D${String(i).padStart(42, 'd')}`,
+      );
+      expect(r.status, `v6 ${i + 1}`).toBe(404);
+    }
+    const over = await publicApi('2001:db8:49:1::ff').open('E'.repeat(43));
+    expect(over.status).toBe(429);
+    expect(over.body.error.code).toBe('rate_limited');
+    // The next /64 is another client.
+    expect((await publicApi('2001:db8:49:2::1').open('F'.repeat(43))).status).toBe(404);
   });
 
   it('one token gets 20 calls in 15 minutes, wrong or right', async () => {

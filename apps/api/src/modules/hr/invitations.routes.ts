@@ -15,7 +15,7 @@ import type { z } from 'zod';
 import { asyncHandler } from '../../core/http/async';
 import { validate } from '../../core/http/validate';
 import { forbidden } from '../../core/http/errors';
-import { clientIp } from '../../core/http/origin';
+import { clientIp, limiterIp } from '../../core/http/origin';
 import type { AuthedRequest } from '../../core/http/context';
 import { requireAuth } from '../../core/auth/middleware';
 import { authorize, can } from '../../core/rbac/authorize';
@@ -143,13 +143,13 @@ invitationsRouter.post(
 export const invitationsPublicRouter = Router();
 
 const limited = { error: { code: 'rate_limited', message: 'محاولات كثيرة، حاول بعد قليل' } };
-/** Failures per client address: a guesser runs out after 30 wrong links in 15 minutes. */
+/** Failures per client address (an IPv6 address by its /64): a guesser runs out after 30 wrong links in 15 minutes. */
 const ipLimiter = rateLimit({
   windowMs: 15 * 60_000,
   limit: 30,
   skipSuccessfulRequests: true,
   skip: (req) => !clientIp(req), // no address → no shared bucket for everyone (as the login limiters)
-  keyGenerator: (req) => `invite-ip|${clientIp(req)}`,
+  keyGenerator: (req) => `invite-ip|${limiterIp(clientIp(req))}`, // IPv6 by its /64, as the login's (DECISIONS §48)
   standardHeaders: true,
   legacyHeaders: false,
   message: limited,
