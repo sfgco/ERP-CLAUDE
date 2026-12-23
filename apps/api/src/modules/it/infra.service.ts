@@ -3,6 +3,7 @@ import {
   IT_CONTRACT_STATE_AR,
   IT_OUTAGE_STATE_AR,
   IT_SYSTEM_STATE_AR,
+  defaultItContractClassification,
   normalizeArabic,
   type ItAssetType,
   type ItCodeItem,
@@ -19,7 +20,7 @@ import {
   type ItSystemReleaseInput,
 } from '@eayni/shared';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
-import { forbidden, notFound } from '../../core/http/errors';
+import { conflict, forbidden, notFound } from '../../core/http/errors';
 import { recordAudit } from '../../core/audit/service';
 import { claimAttachments } from '../../core/files/service';
 import { getSetting } from '../../core/settings/service';
@@ -37,8 +38,9 @@ import { refuse } from './errors';
 import { ItCase } from './model';
 import { ItAsset } from './assets.model';
 import { checkLocation, locationAr, locationNames } from './assets.service';
-import { ItContract, ItContractRating, ItOutage, ItSystem, ItSystemRelease } from './infra.model';
+import { IT_CONTRACT_RENEWAL_INDEX, ItContract, ItContractRating, ItOutage, ItSystem, ItSystemRelease } from './infra.model';
 import { requireReader } from './service';
+import { classificationNames, contractClassificationFor, contractClassifications, issueContractCode, itDepartmentId } from './coding';
 
 /**
  * IT it3 [IT §7.4, §7.5 «الأنظمة والمنصات», §7.6; docs/IT_PLAN.md §3.6–§3.8, §8; DECISIONS §32 Q17–Q20, Q22–Q24].
@@ -101,22 +103,23 @@ export function contractState(c: { endDate: string; renewalMark?: unknown }, ale
 type ContractDoc = InstanceType<typeof ItContract>;
 async function contractCards(rows: ContractDoc[]) {
   const ids = rows.map((c) => c._id);
-  const [parties, services, names, successors, previous, ratings, alertDays] = await Promise.all([
+  const [parties, services, names, successors, previous, ratings, alertDays, classNames] = await Promise.all([
     Party.find({ _id: { $in: rows.map((c) => c.partyId) } }).select('legalNameAr').lean(),
     codes('it.contracts.services'),
     locationNames(rows.flatMap((c) => (c.locations ?? []).map(asLoc))),
-    ItContract.find({ previousContractId: { $in: ids } }).select('number previousContractId').lean(),
-    ItContract.find({ _id: { $in: rows.map((c) => c.previousContractId).filter(Boolean) } }).select('number').lean(),
+    ItContract.find({ previousContractId: { $in: ids } }).select('number code previousContractId').lean(),
+    ItContract.find({ _id: { $in: rows.map((c) => c.previousContractId).filter(Boolean) } }).select('number code').lean(),
     ItContractRating.aggregate<{ _id: Types.ObjectId; count: number; last: { quality: number; commitment: number; at: Date } }>([
       { $match: { contractId: { $in: ids } } },
       { $sort: { at: 1 } },
       { $group: { _id: '$contractId', count: { $sum: 1 }, last: { $last: { quality: '$quality', commitment: '$commitment', at: '$at' } } } },
     ]),
     renewalAlertDays(),
+    classificationNames(rows.map((c) => c.codeClassification)),
   ]);
   const pn = new Map(parties.map((p) => [String(p._id), p.legalNameAr]));
-  const next = new Map(successors.map((s) => [String(s.previousContractId), { _id: String(s._id), number: s.number }]));
-  const prev = new Map(previous.map((p) => [String(p._id), p.number]));
+  const next = new Map(successors.map((s) => [String(s.previousContractId), { _id: String(s._id), number: s.number, code: s.code ?? null }]));
+  const prev = new Map(previous.map((p) => [String(p._id), { number: p.number, code: p.code ?? null }]));
   const rate = new Map(ratings.map((r) => [String(r._id), r]));
   const day = today();
   return rows.map((c) => {
@@ -125,7 +128,12 @@ async function contractCards(rows: ContractDoc[]) {
     const r = rate.get(String(c._id));
     return {
       _id: String(c._id),
+      /** The record's number: the internal reference under the official code (DECISIONS §47 C2). */
       number: c.number,
+      /** NUM2: the official code issued at the recording; null on a contract recorded before NUM2. */
+      code: c.code ?? null,
+      codeClassification: c.codeClassification ?? null,
+      codeClassificationAr: c.codeClassification ? (classNames.get(c.codeClassification) ?? '') : '',
       partyId: String(c.partyId),
       partyName: pn.get(String(c.partyId)) ?? '',
       serviceCode: c.serviceCode,
@@ -142,7 +150,7 @@ async function contractCards(rows: ContractDoc[]) {
       stateAr: IT_CONTRACT_STATE_AR[state],
       renewalMark: c.renewalMark ? { byName: c.renewalMark.byName ?? '', at: c.renewalMark.at, reason: c.renewalMark.reason ?? '' } : null,
       renewedBy,
-      previous: c.previousContractId ? { _id: String(c.previousContractId), number: prev.get(String(c.previousContractId)) ?? '' } : null,
+      previous: c.previousContractId ? { _id: String(c.previousContractId), number: prev.get(String(c.previousContractId))?.number ?? '', code: prev.get(String(c.previousContractId))?.code ?? null } : null,
       ratings: { count: r?.count ?? 0, last: r?.last ?? null },
       attachmentIds: (c.attachmentIds ?? []).map(String),
       notes: c.notes ?? '',
@@ -157,10 +165,18 @@ async function loadContract(id: string) {
 
 export async function contractsMeta(req: AuthedRequest) {
   const r = requireReader(req, 'contracts');
-  const [services, suppliers] = await Promise.all([codes('it.contracts.services'), r.manager ? Party.find({ roles: 'supplier', deletedAt: null, status: { $ne: 'inactive' } }).select('legalNameAr').sort({ legalNameAr: 1 }).limit(500).lean() : []]);
+  const [services, suppliers, classifications] = await Promise.all([
+    codes('it.contracts.services'),
+    r.manager ? Party.find({ roles: 'supplier', deletedAt: null, status: { $ne: 'inactive' } }).select('legalNameAr').sort({ legalNameAr: 1 }).limit(500).lean() : [],
+    contractClassifications(),
+  ]);
+  const active = services.filter((s) => s.active);
   return {
     manager: r.manager,
-    services: services.filter((s) => s.active),
+    services: active,
+    // NUM2 [POL-ADM-001; DECISIONS §47]: the registry's CTR-* for the form (stopped ones flagged), and each service's default.
+    classifications,
+    defaultClassifications: Object.fromEntries(active.map((s) => [s.code, defaultItContractClassification(s)])),
     states: Object.entries(IT_CONTRACT_STATE_AR).map(([code, labelAr]) => ({ code, labelAr })),
     suppliers: suppliers.map((p) => ({ _id: String(p._id), nameAr: p.legalNameAr })),
     renewalAlertDays: await renewalAlertDays(),
@@ -179,7 +195,9 @@ export async function listContracts(req: AuthedRequest, q: { state?: ItContractS
   if (q.state) cards = cards.filter((c) => c.state === q.state);
   if (q.q) {
     const needle = normalizeArabic(q.q);
-    cards = cards.filter((c) => normalizeArabic(`${c.number} ${c.titleAr} ${c.partyName}`).includes(needle) || c.number.includes(q.q!.toUpperCase()));
+    const upper = q.q.toUpperCase();
+    // The official code finds the contract as its record number does (NUM2).
+    cards = cards.filter((c) => normalizeArabic(`${c.number} ${c.titleAr} ${c.partyName}`).includes(needle) || c.number.includes(upper) || !!c.code?.includes(upper));
   }
   return { canCreate: r.manager, counts, items: cards };
 }
@@ -227,31 +245,82 @@ async function checkContract(input: { partyId?: string; serviceCode?: string; lo
   if (input.locations) await checkLocations(input.locations);
 }
 
+/**
+ * A contract is recorded once it is agreed — it has no draft — so its recording is its final approval: the official code
+ * is issued in the same transaction [POL-ADM-001 «متى يصدر»; DECISIONS §47 «NUM2: التقنية»]. The classification and the
+ * responsible department are checked before it; a refusal writes nothing and spends no number.
+ */
 export async function createContract(req: AuthedRequest, input: ItContractInput) {
   requireContractManager(req);
   await checkContract(input);
+  const codeClassification = await contractClassificationFor(input);
+  const departmentId = await itDepartmentId();
+  const partyName = (await Party.findById(input.partyId).select('legalNameAr').lean())?.legalNameAr ?? '';
+  const actor = actorFrom(req);
   const id = await withTransaction(async (session) => {
     const number = await nextNumber('itContract', session);
     const [c] = await ItContract.create(
-      [{ ...input, responseHours: input.responseHours ?? null, notes: input.notes ?? '', number, createdByUserId: req.auth.user._id }],
+      [{ ...input, codeClassification, responseHours: input.responseHours ?? null, notes: input.notes ?? '', number, createdByUserId: req.auth.user._id }],
       { session },
     );
+    // The files are claimed before the code is issued: a refused file leaves no code, even without a transaction.
     await claimAttachments(input.attachmentIds, 'it_contract', String(c._id), req.auth.user._id, session);
-    await recordAudit(actorFrom(req), { action: 'create', resource: 'it.contracts', resourceId: String(c._id), after: { number, partyId: input.partyId, serviceCode: input.serviceCode, valueHalalas: input.valueHalalas, startDate: input.startDate, endDate: input.endDate } }, session);
+    const code = await issueContractCode({ id: String(c._id), classification: codeClassification, titleAr: input.titleAr, partyName, departmentId }, actor, session);
+    await ItContract.updateOne({ _id: c._id }, { $set: { code } }, { session });
+    await recordAudit(actor, { action: 'create', resource: 'it.contracts', resourceId: String(c._id), after: { number, code, codeClassification, partyId: input.partyId, serviceCode: input.serviceCode, valueHalalas: input.valueHalalas, startDate: input.startDate, endDate: input.endDate } }, session);
     return String(c._id);
   });
   return getContract(req, id);
 }
 
-export async function updateContract(req: AuthedRequest, id: string, input: ItContractUpdateInput) {
+/** The terms a recorded contract keeps once its code is out; notes, files and the contact snapshot stay editable. */
+const CODED_TERMS = ['serviceCode', 'titleAr', 'valueHalalas', 'startDate', 'endDate', 'responseTimeText', 'responseHours', 'locations'] as const;
+const locationsKey = (ls: readonly { branchId?: unknown; siteId?: unknown }[] | null | undefined) =>
+  (ls ?? [])
+    .map((l) => `${l.branchId ?? ''}:${l.siteId ?? ''}`)
+    .sort()
+    .join('|');
+/** The terms the edit would really change (the same value sent again is no change). */
+function changedTerms(c: ContractDoc, input: Omit<ItContractUpdateInput, 'codeClassification'>): string[] {
+  const now = c.toObject() as Record<string, unknown>;
+  return CODED_TERMS.filter((k) => {
+    if (input[k] === undefined) return false;
+    if (k === 'locations') return locationsKey(input.locations) !== locationsKey(c.locations);
+    if (k === 'responseHours') return (input.responseHours ?? null) !== (c.responseHours ?? null);
+    return input[k] !== now[k];
+  });
+}
+
+export async function updateContract(req: AuthedRequest, id: string, rawInput: ItContractUpdateInput) {
   requireContractManager(req);
   const c = await loadContract(id);
-  const renewedBy = await ItContract.findOne({ previousContractId: c._id }).select('number').lean();
+  // NUM2 [POL-ADM-001 control 4]: the classification changes only before the code is issued — and the code is issued at
+  // the recording, so never after it; a contract recorded before NUM2 takes no code, hence no classification either.
+  const { codeClassification, ...input } = rawInput;
+  if (codeClassification !== undefined && codeClassification !== c.codeClassification) {
+    throw conflict(
+      c.code
+        ? `للعقد رمز رسمي ${c.code}؛ لا يتغير تصنيفه بعد صدور الرمز`
+        : `سُجّل العقد ${c.number} قبل تطبيق سياسة الترميز؛ لا يصدر له رمز بأثر رجعي ولا يُحفظ له تصنيف`,
+      [{ path: 'codeClassification', message: 'لا يتغير التصنيف بعد تسجيل العقد' }],
+    );
+  }
+  const renewedBy = await ItContract.findOne({ previousContractId: c._id }).select('number code').lean();
   const state = contractState(c, await renewalAlertDays(), !!renewedBy);
   // A closed contract keeps its terms: only its notes and files may still be added (Q18).
   const terms = Object.keys(input).filter((k) => !['notes', 'attachmentIds'].includes(k));
-  if (renewedBy && terms.length) throw refuse([{ path: terms[0], message: `جُدِّد العقد بالعقد ${renewedBy.number}؛ شروطه لا تتغير` }]);
+  if (renewedBy && terms.length) throw refuse([{ path: terms[0], message: `جُدِّد العقد بالعقد ${renewedBy.code ?? renewedBy.number}؛ شروطه لا تتغير` }]);
   if (state === 'expired' && terms.length) throw refuse([{ path: terms[0], message: 'العقد منتهٍ؛ شروطه لا تتغير — جدّده بعقد جديد' }]);
+  // NUM2 [POL-ADM-001 control 6; DECISIONS §47 «NUM2: التقنية»]: a contract with its official code keeps its terms — a
+  // substantive change is a renewal (a new contract with a new code), as in Sales. Notes, files and the contact stay open.
+  if (c.code) {
+    const changed = changedTerms(c, input);
+    if (changed.length)
+      throw conflict(
+        `للعقد رمز رسمي ${c.code}: لا تتغير خدمته ولا وصفه ولا قيمته ولا مدته ولا مدة الاستجابة ولا مواقعه بعد تسجيله — جدّده بعقد جديد يصدر له رمز جديد`,
+        changed.map((path) => ({ path, message: 'لا يتغير بعد صدور الرمز الرسمي — جدّده بعقد جديد' })),
+      );
+  }
   await checkContract(input);
   const start = input.startDate ?? c.startDate;
   const end = input.endDate ?? c.endDate;
@@ -270,8 +339,8 @@ export async function updateContract(req: AuthedRequest, id: string, input: ItCo
 export async function markContract(req: AuthedRequest, id: string, input: { needsRenewal: boolean; reason: string }) {
   requireContractManager(req);
   const c = await loadContract(id);
-  const renewedBy = await ItContract.findOne({ previousContractId: c._id }).select('number').lean();
-  if (renewedBy) throw refuse([{ path: 'needsRenewal', message: `جُدِّد العقد بالعقد ${renewedBy.number}` }]);
+  const renewedBy = await ItContract.findOne({ previousContractId: c._id }).select('number code').lean();
+  if (renewedBy) throw refuse([{ path: 'needsRenewal', message: `جُدِّد العقد بالعقد ${renewedBy.code ?? renewedBy.number}` }]);
   if (c.endDate < today()) throw refuse([{ path: 'needsRenewal', message: 'العقد منتهٍ؛ جدّده بعقد جديد' }]);
   if (input.needsRenewal === !!c.renewalMark) throw refuse([{ path: 'needsRenewal', message: input.needsRenewal ? 'العقد معلَّم «يحتاج تجديد» من قبل' : 'العقد غير معلَّم «يحتاج تجديد»' }]);
   const mark = input.needsRenewal ? { by: req.auth.user._id, byName: req.auth.user.displayNameAr, at: new Date(), reason: input.reason } : null;
@@ -286,16 +355,24 @@ export async function markContract(req: AuthedRequest, id: string, input: { need
 export async function renewContract(req: AuthedRequest, id: string, input: ItContractRenewInput) {
   requireContractManager(req);
   const c = await loadContract(id);
-  const renewedBy = await ItContract.findOne({ previousContractId: c._id }).select('number').lean();
-  if (renewedBy) throw refuse([{ path: 'startDate', message: `جُدِّد هذا العقد من قبل بالعقد ${renewedBy.number}` }]);
+  const renewedBy = await ItContract.findOne({ previousContractId: c._id }).select('number code').lean();
+  if (renewedBy) throw renewedBefore(renewedBy);
   if (input.startDate <= c.startDate) throw refuse([{ path: 'startDate', message: `بداية العقد الجديد بعد بداية العقد السابق (${c.startDate})` }]);
-  if (!(await Party.exists({ _id: c.partyId, roles: 'supplier', deletedAt: null }))) throw refuse([{ path: 'startDate', message: 'المورد لم يعد في سجل الموردين' }]);
+  const party = await Party.findOne({ _id: c.partyId, roles: 'supplier', deletedAt: null }).select('legalNameAr').lean();
+  if (!party) throw refuse([{ path: 'startDate', message: 'المورد لم يعد في سجل الموردين' }]);
+  // NUM2: the new contract takes its own code at its recording — the previous contract's classification unless the IT
+  // manager chose another (a stopped one is refused until he does); the previous contract keeps its code «معتمد».
+  const codeClassification = await contractClassificationFor({ codeClassification: input.codeClassification ?? c.codeClassification, serviceCode: c.serviceCode });
+  const departmentId = await itDepartmentId();
+  const actor = actorFrom(req);
   const newId = await withTransaction(async (session) => {
     const number = await nextNumber('itContract', session);
+    // Two renewals at once: the partial unique index refuses the second inside its transaction (E11000 below).
     const [n] = await ItContract.create(
       [
         {
           number,
+          codeClassification,
           partyId: c.partyId,
           serviceCode: c.serviceCode,
           titleAr: c.titleAr,
@@ -315,10 +392,24 @@ export async function renewContract(req: AuthedRequest, id: string, input: ItCon
       { session },
     );
     await claimAttachments(input.attachmentIds, 'it_contract', String(n._id), req.auth.user._id, session);
-    await recordAudit(actorFrom(req), { action: 'create', resource: 'it.contracts', resourceId: String(n._id), after: { number, renews: c.number, valueHalalas: input.valueHalalas, startDate: input.startDate, endDate: input.endDate } }, session);
+    const code = await issueContractCode({ id: String(n._id), classification: codeClassification, titleAr: c.titleAr, partyName: party.legalNameAr, departmentId }, actor, session);
+    await ItContract.updateOne({ _id: n._id }, { $set: { code } }, { session });
+    await recordAudit(actor, { action: 'create', resource: 'it.contracts', resourceId: String(n._id), after: { number, code, codeClassification, renews: c.number, renewsCode: c.code ?? null, valueHalalas: input.valueHalalas, startDate: input.startDate, endDate: input.endDate } }, session);
     return String(n._id);
+  }).catch(async (err: unknown) => {
+    if (!isRenewalDuplicate(err)) throw err;
+    const by = await ItContract.findOne({ previousContractId: c._id }).select('number code').lean();
+    throw renewedBefore(by ?? { number: '', code: null });
   });
   return getContract(req, newId);
+}
+/** «جُدِّد هذا العقد من قبل» — a state conflict (409), whether the check saw it or the store refused a second renewal. */
+const renewedBefore = (by: { number: string; code?: string | null }) =>
+  conflict(by.number || by.code ? `جُدِّد هذا العقد من قبل بالعقد ${by.code ?? by.number}` : 'جُدِّد هذا العقد من قبل', [{ path: 'startDate', message: 'جُدِّد هذا العقد من قبل' }]);
+/** E11000 on the renewal index only — any other duplicate stays what it is. */
+function isRenewalDuplicate(err: unknown): boolean {
+  const e = err as { code?: number; keyPattern?: Record<string, unknown>; message?: string } | null;
+  return e?.code === 11000 && (!!e.keyPattern?.previousContractId || String(e.message ?? '').includes(IT_CONTRACT_RENEWAL_INDEX));
 }
 
 /** «تقييم المورد» (Q20): append-only; no score, ranking or block. */
@@ -345,7 +436,7 @@ export async function runItContractAlerts(now = new Date()): Promise<number> {
   for (const c of rows.filter((x) => !renewed.has(String(x._id)) && x.alertedRenewalFor !== x.endDate)) {
     const res = await ItContract.updateOne({ _id: c._id, alertedRenewalFor: c.alertedRenewalFor }, { $set: { alertedRenewalFor: c.endDate } });
     if (!res.modifiedCount) continue;
-    await notify({ userIds: managers, type: 'it.contract.renewal', bodyAr: `${c.number} — ${c.titleAr} ينتهي ${c.endDate}`, link: `/it/contracts/${c._id}` });
+    await notify({ userIds: managers, type: 'it.contract.renewal', bodyAr: `${c.code ?? c.number} — ${c.titleAr} ينتهي ${c.endDate}`, link: `/it/contracts/${c._id}` });
     n++;
   }
   return n;
@@ -364,13 +455,13 @@ async function systemCards(rows: SystemDoc[]) {
   const [kinds, owners, contracts, hosts, names, open, last] = await Promise.all([
     codes('it.systems.kinds'),
     userNames(rows.map((s) => s.ownerUserId)),
-    ItContract.find({ _id: { $in: rows.map((s) => s.contractId).filter(Boolean) } }).select('number').lean(),
+    ItContract.find({ _id: { $in: rows.map((s) => s.contractId).filter(Boolean) } }).select('number code').lean(),
     ItAsset.find({ _id: { $in: rows.map((s) => s.hostAssetId).filter(Boolean) } }).select('number').lean(),
     locationNames(rows.flatMap((s) => (s.locations ?? []).map(asLoc))),
     openOutagesBySystem(ids),
     ItSystemRelease.aggregate<{ _id: Types.ObjectId; day: string; version: string }>([{ $match: { systemId: { $in: ids } } }, { $sort: { day: 1, at: 1 } }, { $group: { _id: '$systemId', day: { $last: '$day' }, version: { $last: '$version' } } }]),
   ]);
-  const cn = new Map(contracts.map((c) => [String(c._id), c.number]));
+  const cn = new Map(contracts.map((c) => [String(c._id), c]));
   const hn = new Map(hosts.map((a) => [String(a._id), a.number]));
   const lr = new Map(last.map((x) => [String(x._id), x]));
   return rows.map((s) => {
@@ -384,7 +475,8 @@ async function systemCards(rows: SystemDoc[]) {
       ownerUserId: s.ownerUserId ? String(s.ownerUserId) : null,
       ownerName: s.ownerUserId ? (owners.get(String(s.ownerUserId)) ?? '') : '',
       contractId: s.contractId ? String(s.contractId) : null,
-      contractNumber: s.contractId ? (cn.get(String(s.contractId)) ?? '') : '',
+      contractNumber: s.contractId ? (cn.get(String(s.contractId))?.number ?? '') : '',
+      contractCode: s.contractId ? (cn.get(String(s.contractId))?.code ?? null) : null,
       hosting: s.hosting ?? '',
       hostAssetId: s.hostAssetId ? String(s.hostAssetId) : null,
       hostAssetNumber: s.hostAssetId ? (hn.get(String(s.hostAssetId)) ?? '') : '',
@@ -497,7 +589,7 @@ async function outageCards(rows: OutageDoc[]) {
     codes('it.outages.kinds'),
     ItSystem.find({ _id: { $in: rows.flatMap((o) => o.systemIds) } }).select('nameAr').lean(),
     ItAsset.find({ _id: { $in: rows.flatMap((o) => o.assetIds) } }).select('number').lean(),
-    ItContract.find({ _id: { $in: rows.map((o) => o.contractId).filter(Boolean) } }).select('number responseHours partyId').lean(),
+    ItContract.find({ _id: { $in: rows.map((o) => o.contractId).filter(Boolean) } }).select('number code responseHours partyId').lean(),
     locationNames(rows.map((o) => asLoc(o.location))),
     ItCase.aggregate<{ _id: Types.ObjectId; n: number }>([{ $match: { outageId: { $in: rows.map((o) => o._id) } } }, { $group: { _id: '$outageId', n: { $sum: 1 } } }]),
   ]);
@@ -527,7 +619,7 @@ async function outageCards(rows: OutageDoc[]) {
       details: o.details ?? '',
       cause: o.cause ?? '',
       actions: o.actions ?? '',
-      contract: c ? { _id: String(c._id), number: c.number, responseHours: c.responseHours ?? null } : null,
+      contract: c ? { _id: String(c._id), number: c.number, code: c.code ?? null, responseHours: c.responseHours ?? null } : null,
       vendorCalledAt: o.vendorCalledAt,
       vendorAnsweredAt: o.vendorAnsweredAt,
       vendorAnswerMinutes: answer,
@@ -740,7 +832,7 @@ export async function infrastructure(req: AuthedRequest) {
       },
       contracts: covering.map((c) => {
         const state = contractState(c, alertDays, renewed.has(String(c._id)), day);
-        return { _id: String(c._id), number: c.number, titleAr: c.titleAr, serviceAr: labelOf(services, c.serviceCode), endDate: c.endDate, state, stateAr: IT_CONTRACT_STATE_AR[state] };
+        return { _id: String(c._id), number: c.number, code: c.code ?? null, titleAr: c.titleAr, serviceAr: labelOf(services, c.serviceCode), endDate: c.endDate, state, stateAr: IT_CONTRACT_STATE_AR[state] };
       }),
     };
   };
@@ -751,8 +843,12 @@ export async function infrastructure(req: AuthedRequest) {
   return { camerasShown: !!camerasOwnedByIt, cards };
 }
 
-/** Finance links a request to an IT contract or subscription by its number (FIN §11; plan §3.12). */
+/**
+ * Finance links a request to an IT contract by its id, its record number or its official code (FIN §11; plan §3.12;
+ * NUM2); the label leads with the code when it has one.
+ */
 export async function resolveContract(idOrNumber: string) {
-  const c = await ItContract.findOne({ $or: [...(OID.test(idOrNumber) ? [{ _id: idOrNumber }] : []), { number: idOrNumber.trim().toUpperCase() }] }).select('number titleAr').lean();
-  return c ? { id: String(c._id), label: `${c.number} — ${c.titleAr}` } : null;
+  const n = idOrNumber.trim().toUpperCase();
+  const c = await ItContract.findOne({ $or: [...(OID.test(idOrNumber) ? [{ _id: idOrNumber }] : []), { number: n }, { code: n }] }).select('number code titleAr').lean();
+  return c ? { id: String(c._id), label: `${c.code ? `${c.code} · ` : ''}${c.number} — ${c.titleAr}` } : null;
 }
