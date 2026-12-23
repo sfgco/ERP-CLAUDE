@@ -2,6 +2,7 @@ import { Types, type ClientSession } from 'mongoose';
 import {
   LEAVE_TYPES,
   LEAVE_TYPE_AR,
+  type LeaveEntryType,
   type LeaveLedgerEntryInput,
   type LeavePolicies,
   type LeavePolicy,
@@ -43,6 +44,13 @@ export function entitlementFor(policy: LeavePolicy, employee: Pick<EmployeeDoc, 
   return policy.entitlementDays;
 }
 
+/**
+ * The ledger rows a leave request writes itself (approval → taken, a cancelled leave → returned). Every other row — the
+ * opening balance, the accrual, HR's adjustment, carry-over, expiry or encashment, the overtime compensation — is a
+ * balance HR or the accrual put in for the year.
+ */
+export const REQUEST_ENTRY_TYPES: readonly LeaveEntryType[] = ['taken', 'returned'];
+
 /** Sum of the ledger for one type and year. */
 export async function balance(employeeId: unknown, leaveType: LeaveType, year: number): Promise<number> {
   const rows = await LeaveLedger.aggregate<{ total: number }>([
@@ -78,8 +86,8 @@ export async function balancesFor(employee: EmployeeDoc, year: number, at = new 
       leaveType,
       labelAr: LEAVE_TYPE_AR[leaveType],
       entitlementDays: entitlementFor(p, employee, at),
-      accrued: sum(leaveType, (e) => e !== 'taken' && e !== 'returned'),
-      taken: -sum(leaveType, (e) => e === 'taken' || e === 'returned'),
+      accrued: sum(leaveType, (e) => !REQUEST_ENTRY_TYPES.includes(e as LeaveEntryType)),
+      taken: -sum(leaveType, (e) => REQUEST_ENTRY_TYPES.includes(e as LeaveEntryType)),
       balance: sum(leaveType, () => true),
       provisional: provisional || p.provisional,
       articleAr: p.articleAr,
@@ -179,9 +187,15 @@ export async function validateLeaveRequest(details: LeaveDetails, employee: Empl
     if (policy.provisional) flags.push('leave_policy_provisional');
     else flags.push('leave_balance_unset');
   } else if (policy.overBalance !== 'allow') {
-    // No ledger row at all for this type and year = HR has not loaded the balance yet (DECISIONS §3 migration):
-    // flag for HR instead of refusing everyone until the opening balances arrive.
-    const initialised = await LeaveLedger.exists({ employeeId: employee._id, leaveType: details.leaveType, year });
+    // No balance row for this type and year = HR has not loaded the balance yet (DECISIONS §3 migration): flag for HR
+    // instead of refusing everyone until the opening balances arrive. The requests' own rows (taken / returned) load
+    // nothing: an approved leave of an unloaded year must not make it look loaded (QA FLW-23).
+    const initialised = await LeaveLedger.exists({
+      employeeId: employee._id,
+      leaveType: details.leaveType,
+      year,
+      entryType: { $nin: REQUEST_ENTRY_TYPES },
+    });
     if (!initialised) flags.push('leave_balance_unset');
     const available = initialised ? await balance(employee._id, details.leaveType, year) : Number.POSITIVE_INFINITY;
     if (days > available) {
