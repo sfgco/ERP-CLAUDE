@@ -170,7 +170,10 @@ export function query(params: Record<string, string | number | boolean | undefin
 
 export interface CertificateCard {
   _id: string;
+  /** The record's number `CRT-…`: the internal reference. */
   number: string;
+  /** POL-ADM-001 [DECISIONS §47 NUM2]: the official code `CRT-CMP-…` printed on the certificate; null before the policy. */
+  code: string | null;
   initiativeId: string;
   initiativeNumber: string;
   initiativeName: string;

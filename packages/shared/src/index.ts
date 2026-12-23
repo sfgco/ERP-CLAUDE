@@ -41,6 +41,7 @@ export * from './schemas/salesCoding';
 export * from './schemas/salesManagement';
 export * from './schemas/marketing';
 export * from './schemas/sustainability';
+export * from './schemas/sustainabilityCoding';
 export * from './schemas/cs';
 export * from './schemas/ops';
 export * from './schemas/opsCoding';
