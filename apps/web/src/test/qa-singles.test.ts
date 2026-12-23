@@ -302,3 +302,105 @@ describe('QA-e IT-2 — «أنظمة حرجة» filters the systems list [IT §7
     ).toEqual([]);
   });
 });
+
+// ---- PRC-1: a toggle drawn as `variant={… ? 'primary' : 'secondary'}` says which option is chosen -------------------
+/** The opening tags of `<Button …>` in a source file (attributes may span lines and hold arrow functions). */
+function buttonTags(src: string): string[] {
+  const out: string[] = [];
+  for (let i = src.indexOf('<Button'); i !== -1; i = src.indexOf('<Button', i + 1)) {
+    if (!/[\s>]/.test(src[i + 7] ?? '')) continue;
+    let depth = 0;
+    let quote = '';
+    let j = i + 7;
+    for (; j < src.length; j++) {
+      const ch = src[j];
+      if (quote) {
+        if (ch === quote) quote = '';
+      } else if (ch === '"' || (depth > 0 && (ch === "'" || ch === '`'))) quote = ch;
+      else if (ch === '{') depth++;
+      else if (ch === '}') depth--;
+      else if (ch === '>' && depth === 0) break;
+    }
+    out.push(src.slice(i, j + 1));
+  }
+  return out;
+}
+/** The expression of a tag's `variant={…}`, or null. */
+function variantOf(tag: string): string | null {
+  const at = tag.indexOf('variant={');
+  if (at === -1) return null;
+  let depth = 1;
+  let j = at + 9;
+  for (; j < tag.length && depth; j++) {
+    if (tag[j] === '{') depth++;
+    else if (tag[j] === '}') depth--;
+  }
+  return tag
+    .slice(at + 9, j - 1)
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+const CHOSEN_STYLE = /\?\s*'(primary|danger)'\s*:\s*'secondary'$/;
+/**
+ * Buttons styled by a condition that are actions, not options of a set: the main action of a list of actions stands out
+ * («إكمال», «اعتماد», «إغلاق»), or a due step is highlighted. Nothing is chosen there, so nothing is pressed.
+ */
+const ACTIONS: [string, string][] = [
+  ['pages/cs/ConversationPage.tsx', "a.code === 'complete' || a.code === 'close'"],
+  ['pages/cs/TransfersPages.tsx', "a.code === 'complete' || a.code === 'close'"],
+  ['pages/finance/ReviewPage.tsx', "a.step === 'approve'"],
+  ['pages/it/SecurityPages.tsx', "a === 'close'"],
+  ['pages/sustainability/PartnershipsPages.tsx', 'p.reviewDue'],
+  ['pages/hr/DisciplinePage.tsx', "c === 'reject' || c === 'withdraw' || c === 'court_cancel'"],
+];
+const isAction = (file: string, expr: string) =>
+  ACTIONS.some(([f, start]) => f === file && expr.startsWith(start));
+
+describe('QA-e PRC-1 — the chosen option of a set is announced, not shown by its colour only [PRC §7; FIN §2; IT §7.5; BD §1.7; SUS §2.2; LEG §2; CS §6.4]', () => {
+  const styled = pages.flatMap((p) =>
+    buttonTags(readFileSync(p, 'utf8'))
+      .map((tag) => ({ file: rel(p), tag, expr: variantOf(tag) }))
+      .filter((x): x is { file: string; tag: string; expr: string } => !!x.expr && CHOSEN_STYLE.test(x.expr)),
+  );
+
+  it('the scan sees the toggles it guards (the button rows of the row, and the actions it leaves)', () => {
+    const files = new Set(styled.map((x) => x.file));
+    for (const f of [
+      'pages/procurement/SupplyPages.tsx',
+      'pages/procurement/ToFinancePage.tsx',
+      'pages/procurement/InvoicesPages.tsx',
+      'pages/finance/InvoicesPages.tsx',
+      'pages/it/SecurityPages.tsx',
+      'pages/bd/TasksPage.tsx',
+      'pages/legal/InboundPages.tsx',
+    ])
+      expect(files.has(f), f).toBe(true);
+    for (const [f, start] of ACTIONS)
+      expect(
+        styled.some((x) => x.file === f && x.expr.startsWith(start)),
+        `${f}: ${start}`,
+      ).toBe(true);
+  });
+
+  it('every button styled as chosen carries aria-pressed (or aria-selected in a tab list)', () => {
+    const silent = styled
+      .filter((x) => !isAction(x.file, x.expr) && !/aria-(pressed|selected)=/.test(x.tag))
+      .map((x) => `${x.file}: ${x.expr}`);
+    expect(silent).toEqual([]);
+  });
+
+  it('the small switches of a form use the shared Segmented; the IT tiles are pressed buttons', () => {
+    for (const f of [
+      'pages/procurement/_ui.tsx',
+      'pages/finance/ReceiptsPages.tsx',
+      'pages/it/AssetsPages.tsx',
+    ]) {
+      const src = read(f);
+      expect(src, f).toContain("from '@/shared/ui/Segmented'");
+      expect(src, f).toContain('<Segmented');
+    }
+    expect(read('pages/it/InfraPages.tsx')).toMatch(
+      /type="button"\s+aria-pressed=\{x\.active\}\s+onClick=\{x\.on\}/,
+    );
+  });
+});

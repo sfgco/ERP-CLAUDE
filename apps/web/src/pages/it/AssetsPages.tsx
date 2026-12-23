@@ -7,6 +7,7 @@ import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
 import { FilterBar } from '@/shared/ui/FilterBar';
+import { Segmented } from '@/shared/ui/Segmented';
 import { useToast } from '@/shared/ui/Toast';
 import { Row } from '../procurement/_ui';
 import { query, itMoney, movementLine } from './_data';
@@ -920,11 +921,12 @@ export function ItReceivedPage() {
     <>
       <PageHeader title={t('it.assets.received.title')} subtitle={t('it.assets.received.subtitle')} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        {(['it', 'all'] as const).map((s) => (
-          <Button key={s} variant={scope === s ? 'primary' : 'secondary'} onClick={() => setParams(s === 'all' ? { scope: 'all' } : {})}>
-            {t(`it.assets.received.scopes.${s}`)}
-          </Button>
-        ))}
+        <Segmented
+          label={t('it.assets.received.scopeLabel')}
+          items={(['it', 'all'] as const).map((s) => ({ key: s, label: t(`it.assets.received.scopes.${s}`) }))}
+          value={scope}
+          onChange={(s) => setParams(s === 'all' ? { scope: 'all' } : {})}
+        />
       </div>
       <p className="mb-3 text-xs text-slate-500">
         {scope === 'all' ? t('it.assets.received.allHint') : t(q.data.deviceTypesSet ? 'it.assets.received.itHint' : 'it.assets.received.itHintNoTypes', { n: q.data.otherReceipts })}
