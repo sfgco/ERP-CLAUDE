@@ -196,10 +196,11 @@ describe('M9 — 44px targets outside the tables', () => {
       read('pages/legal/_ui.tsx'),
       'className={`min-h-9 px-3 py-1 ${TAP_BUTTON}`} onClick={() => downloadAttachment(f.attachmentId)}',
     );
-    // Review 3: padding, not `TAP` — an inline-flex summary loses its disclosure marker.
+    // Review 3: padding, not `TAP` — an inline-flex summary loses its disclosure marker. `py-3` (12 + 20 + 12 = 44):
+    // the final phone audit (run 51225041839) measured `py-2.5` at 40px.
     has(
       read('pages/legal/RequestsPages.tsx'),
-      '<summary className="cursor-pointer text-brand-700 max-md:py-2.5">',
+      '<summary className="cursor-pointer text-brand-700 max-md:py-3">',
     );
     lacks(
       read('pages/legal/RequestsPages.tsx'),

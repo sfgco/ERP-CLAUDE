@@ -389,7 +389,7 @@ export function LegalRequestPage() {
                     </p>
                   )}
                   <details className="mt-2 text-sm">
-                    <summary className="cursor-pointer text-brand-700 max-md:py-2.5">{t('legal.request.versionContent')}</summary>
+                    <summary className="cursor-pointer text-brand-700 max-md:py-3">{t('legal.request.versionContent')}</summary>
                     <div className="mt-2 space-y-1">
                       <Row label={t('legal.fields.type')}>{v.type === 'other' && v.typeOther ? `${v.typeAr} — ${v.typeOther}` : v.typeAr}</Row>
                       <Row label={t('legal.fields.title')}>{v.title}</Row>
