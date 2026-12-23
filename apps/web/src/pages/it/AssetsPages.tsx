@@ -8,7 +8,7 @@ import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { Row } from '../procurement/_ui';
-import { query, itMoney } from './_data';
+import { query, itMoney, movementLine } from './_data';
 
 /**
  * «الأجهزة والأصول التقنية» [IT §7.3; DECISIONS §32 Q11–Q16, Q21]: the register, the device's file (holder through HR's
@@ -55,7 +55,7 @@ interface AssetCard {
 }
 interface AssetFull extends AssetCard {
   notes: string;
-  movements: { kind: string; kindAr: string; from: Record<string, string> | null; to: Record<string, string> | null; note: string; byName: string; at: string }[];
+  movements: { kind: string; kindAr: string; from: Record<string, unknown> | null; to: Record<string, unknown> | null; note: string; byName: string; at: string }[];
   maintenance: { _id: string; kind: string; kindAr: string; day: string; description: string; byName: string; outcome: string; costHalalas: number | null; superseded: boolean; recordedByName: string; at: string }[];
   preventive: { intervalDays: number | null; lastDay: string | null; dueDay: string | null };
   subscriptions: { _id: string; nameAr: string; kind: string; periodAr: string; shareHalalas: number; costHalalas: number; renewalDate: string }[];
@@ -406,6 +406,7 @@ export function ItAssetFilePage() {
   if (q.isLoading || !q.data || !meta.data) return <Spinner />;
   const a = q.data;
   const cost = a.costHalalas === null ? '—' : itMoney(a.costHalalas);
+  const statusName = (code: string) => meta.data!.statuses.find((s) => s.code === code)?.labelAr;
   return (
     <>
       <PageHeader
@@ -508,7 +509,7 @@ export function ItAssetFilePage() {
               {a.movements.map((mv, i) => (
                 <li key={i} className="border-s-2 border-slate-200 ps-3">
                   <div className="font-medium text-slate-800">{mv.kindAr}</div>
-                  <div className="text-slate-700">{[...Object.values(mv.from ?? {}), ...Object.values(mv.to ?? {})].filter((x) => typeof x === 'string' && x.length < 80).join(' ← ')}</div>
+                  <div className="text-slate-700">{movementLine(mv, statusName)}</div>
                   <div className="text-xs text-slate-500">
                     {mv.byName} — {formatDateTime(mv.at)}
                   </div>

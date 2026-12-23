@@ -89,6 +89,12 @@ export interface ReceiptCard {
   correctionOf: string | null;
   correctionReason: string | null;
 }
+/**
+ * «المصدر» of a receipt row [SUS §10; OPS §2.4]: the request's number and name, whichever the row carries — a row written
+ * without its request number read «null —» (QA-b OPS-1); a row with neither reads «—».
+ */
+export const receiptSourceLine = (r: Pick<ReceiptCard, 'sourceNumber' | 'sourceLabel'>): string =>
+  [r.sourceNumber, r.sourceLabel].filter((x): x is string => !!x && !!x.trim()).join(' — ') || '—';
 export type RequestKind = 'initiative' | 'destruction';
 export interface RequestCard {
   _id: string;
