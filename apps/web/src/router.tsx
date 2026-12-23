@@ -1,4 +1,4 @@
-import { Navigate, createBrowserRouter, type RouteObject } from 'react-router';
+import { Navigate, type RouteObject } from 'react-router';
 import { AppShell } from './shared/layout/AppShell';
 import { MovedTo, PortalSection, SectionIndex } from './shared/layout/PortalSection';
 import { MyPerformanceTab, MyRequestsTab } from './pages/me/ProfileTabs';
@@ -286,8 +286,11 @@ import { PrcOrderPage, PrcSupplyPage } from './pages/procurement/SupplyPages';
 import { PrcInvoicesPage } from './pages/procurement/InvoicesPages';
 import { PrcDashboardPage, PrcReportsPage } from './pages/procurement/DashboardPages';
 
-/** The app's routes; their guards also tell a link whether its page opens for the reader (guards.tsx `useCanOpen`). */
-const routes: RouteObject[] = [
+/**
+ * The app's routes; their guards also tell a link whether its page opens for the reader (guards.tsx `useCanOpen`). The
+ * browser router is created from them in main.tsx, so this tree can be read without a browser (QA-c tests).
+ */
+export const routes: RouteObject[] = [
   {
     // Arabic error boundary for every route (review C12).
     errorElement: <RouteError />,
@@ -1103,5 +1106,3 @@ const routes: RouteObject[] = [
   },
 ];
 registerPageRoutes(routes);
-
-export const router = createBrowserRouter(routes);

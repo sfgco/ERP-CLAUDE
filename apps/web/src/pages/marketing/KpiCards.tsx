@@ -24,8 +24,10 @@ export function Progress({ bp, tone = 'bg-brand-600' }: { bp: number | null; ton
 export function KpiCardView({ card, window }: { card: KpiCard; window?: KpiComparisonWindow | null }) {
   const { t } = useTranslation();
   const canOpen = useCanOpen();
+  // QA-c MKT-1 [MKT §13, §14]: the report behind a card is exported by the manager; staff read the card alone.
+  const to = card.link && canOpen(card.link) ? card.link : null;
   const body = (
-    <div className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-300">
+    <div className={cx('flex h-full flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm', to && 'transition hover:border-brand-300')}>
       <div className="flex items-start justify-between gap-2">
         <span className="text-sm font-medium text-slate-700">{card.nameAr}</span>
         <span className="shrink-0 whitespace-nowrap">
@@ -80,9 +82,8 @@ export function KpiCardView({ card, window }: { card: KpiCard; window?: KpiCompa
       </div>
     </div>
   );
-  // QA-c MKT-1 [MKT §13, §14]: the report behind a card is exported by the manager; staff read the card alone.
-  return card.link && canOpen(card.link) ? (
-    <Link to={card.link} className="block h-full" aria-label={card.nameAr}>
+  return to ? (
+    <Link to={to} className="block h-full" aria-label={card.nameAr}>
       {body}
     </Link>
   ) : (

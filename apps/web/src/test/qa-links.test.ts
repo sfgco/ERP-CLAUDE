@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createElement as h, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter, Route, Routes, type RouteObject } from 'react-router';
+import { MemoryRouter, Route, Routes, matchRoutes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,14 +12,8 @@ import ar from '../locales/ar/common.json';
 import { PreferencesProvider } from '@/lib/preferences';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { ACCESS_GATES } from '@/lib/accessGates';
-import {
-  PageLink,
-  RequireGate,
-  RequirePermission,
-  pageGuards,
-  pageOpens,
-  registerPageRoutes,
-} from '@/shared/layout/guards';
+import { CanOpenProvider, PageLink, pageGuards, pageOpens } from '@/shared/layout/guards';
+import { routes } from '../router';
 import { HrHomePage } from '@/pages/hr/HrHomePage';
 import { OffboardingDetailPage } from '@/pages/hr/OffboardingDetailPage';
 import { DiscussionPage } from '@/pages/discussions/DiscussionsPage';
@@ -107,17 +101,8 @@ function as(...roles: string[]) {
 const can = (resource: string, action: string) =>
   me.grants.some((g) => g.resource === resource && g.actions.includes(action));
 
-// ---- The router's own guards, read from router.tsx (the app registers the real tree the same way) --------------------
+// ---- The router's own tree (router.tsx registers it with the guards on import, as in the app) -------------------------
 const routerSrc = read('router.tsx');
-const GUARD_BLOCK =
-  /element: <(?:RequirePermission resource="([^"]+)" action="([^"]+)"|RequireGate gate="([^"]+)") \/>,\s*children: \[([^\]]*)\]/g;
-const routes: RouteObject[] = [...routerSrc.replace(/^\s*\/\/.*$/gm, '').matchAll(GUARD_BLOCK)].map((m) => ({
-  element: m[3]
-    ? h(RequireGate, { gate: m[3] as keyof typeof ACCESS_GATES })
-    : h(RequirePermission, { resource: m[1], action: m[2] }),
-  children: [...m[4].matchAll(/path: '([^']+)'/g)].map((p) => ({ path: p[1] })),
-}));
-registerPageRoutes(routes);
 
 const OPS_META = ['ops', 'meta'];
 function render(
@@ -139,7 +124,7 @@ function render(
           h(
             MemoryRouter,
             { initialEntries: [opts.at ?? '/'] },
-            h(Routes, null, h(Route, { path: opts.path ?? '/', element: el })),
+            h(CanOpenProvider, null, h(Routes, null, h(Route, { path: opts.path ?? '/', element: el }))),
           ),
         ),
       ),
@@ -149,9 +134,20 @@ function render(
 const hasLink = (html: string, to: string) => html.includes(`href="${to.replace(/&/g, '&amp;')}"`);
 
 describe('QA-c — the one helper: a link asks the guard of the page it opens', () => {
-  it('router.tsx hands its route tree to the guards once, and creates the router from the same tree', () => {
+  it('router.tsx exports its tree and hands it to the guards; main.tsx builds the browser router from the same tree', () => {
     expect(routerSrc).toContain('registerPageRoutes(routes);');
-    expect(routerSrc).toContain('export const router = createBrowserRouter(routes);');
+    expect(routerSrc).not.toContain('createBrowserRouter');
+    expect(read('main.tsx')).toContain('const router = createBrowserRouter(routes);');
+    // The real nested tree: the request page sits under the shell, behind its gate.
+    const branch = (matchRoutes(routes, '/ops/requests/sales_request/r1') ?? []).map(
+      (m) => m.route.path ?? '',
+    );
+    expect(branch.at(-1)).toBe('/ops/requests/:type/:id');
+    expect(branch.length).toBeGreaterThan(3);
+    // The shell answers once for all its pages' links.
+    expect(read('shared/layout/AppShell.tsx')).toMatch(
+      /<CanOpenProvider>\s*<Outlet \/>\s*<\/CanOpenProvider>/,
+    );
   });
 
   it("the guards of the pages this slice links to are the router's own", () => {
@@ -173,10 +169,15 @@ describe('QA-c — the one helper: a link asks the guard of the page it opens', 
     ]);
     expect(pageGuards('/ops/requests/sales_request/r1')).toEqual([{ gate: 'opsReader' }]);
     expect(pageGuards('/tasks/t1')).toEqual([{ resource: 'tasks', action: 'view' }]);
-    // Found once per page: another record's id reads the same answer, not a second walk of the tree.
+    // Found once per page shape: any value of a `:param` (an id, a source type) reads the same answer.
     expect(pageGuards('/ops/requests/sales_request/6b2b0fe9572008879c5afbb6')).toBe(
-      pageGuards('/ops/requests/sales_request/6b2b0fdc572008879c5aa7b2'),
+      pageGuards('/ops/requests/cs_transfer/RNT-2026-00001'),
     );
+    expect(pageGuards('/sales/requests/new/containerSale')).toBe(
+      pageGuards('/sales/requests/new/cleaningContract'),
+    );
+    // A value that is also a route word («scrap» of /ops/scrap) keeps its own shape — and the same page.
+    expect(pageGuards('/sales/requests/new/scrap')).toEqual([{ resource: 'crm.customers', action: 'view' }]);
     // Pages whose API decides per record set no guard of their own: their module tells the linking page.
     expect(pageGuards('/sales/requests/r1')).toEqual([]);
     expect(pageGuards('/ops/visits/v1')).toEqual([]);
@@ -380,8 +381,11 @@ describe('QA-c — each page draws the link for the reader who opens it, and the
     as('marketing_staff');
     expect(hasLink(view(), link)).toBe(false);
     expect(view()).toContain('المنشورات');
+    // A card that opens nothing does not light up under the pointer.
+    expect(view()).not.toContain('hover:border-brand-300');
     as('marketing_manager');
     expect(hasLink(view(), link)).toBe(true);
+    expect(view()).toContain('hover:border-brand-300');
   });
 
   it('SAL-3 [EP §15]: a notice links to a page its reader opens; Sales’ leads page is not Sustainability’s', () => {
