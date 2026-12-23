@@ -6,9 +6,10 @@ import { post, get } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { addDays, riyadhToday } from '@/lib/dates';
-import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx, FormActions, DateInput } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { appraisalTone, pct, type AppraisalRow, type PlanRow, type TemplateShape } from './_h3a';
+import { TAP } from './_ui';
 
 interface Detail extends AppraisalRow {
   cycle: { _id: string; nameAr: string; from: string; to: string; dueAt: string; template: TemplateShape } | null;
@@ -82,7 +83,7 @@ export function AppraisalPage() {
         actions={
           <>
             <Badge tone={appraisalTone[a.state]}>{t(`performance.states.${a.state}`)}</Badge>
-            <Link to="/manager/appraisals" className="text-sm text-brand-700 hover:underline">
+            <Link to="/manager/appraisals" className={cx('text-sm text-brand-700 hover:underline', TAP)}>
               {t('actions.back')}
             </Link>
           </>
@@ -212,7 +213,7 @@ export function AppraisalPage() {
           {a.plan && (
             <Card title={t('performance.tabs.plans')}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Link to={`/hr/performance/plans/${a.plan._id}`} className="text-sm text-brand-700 hover:underline">
+                <Link to={`/hr/performance/plans/${a.plan._id}`} className={cx('text-sm text-brand-700 hover:underline', TAP)}>
                   {t('performance.planLink', { to: formatDate(a.plan.to) })}
                 </Link>
                 <Badge tone={a.plan.state === 'active' ? 'amber' : a.plan.state === 'completed' ? 'green' : 'slate'}>{t(`performance.planStates.${a.plan.state}`)}</Badge>
@@ -262,7 +263,7 @@ export function AppraisalPage() {
           <Field label={dialog === 'approve' ? t('performance.hrNotes') : dialog === 'acknowledge' ? t('performance.employeeComment') : t('requests.reasonRequired')} required={dialog === 'return' || dialog === 'cancel'}>
             <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setDialog(null)}>
               {t('actions.cancel')}
             </Button>
@@ -274,7 +275,7 @@ export function AppraisalPage() {
             >
               {dialog ? t(`performance.actions.${dialog}`) : ''}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
 
@@ -282,7 +283,7 @@ export function AppraisalPage() {
         <div className="space-y-3">
           <Alert kind="warning">{t('performance.offerPlanHint')}</Alert>
           <Field label={t('attendance.to')}>
-            <Input type="date" dir="ltr" value={plan.to} onChange={(e) => setPlan({ ...plan, to: e.target.value })} />
+            <DateInput value={plan.to} onChange={(e) => setPlan({ ...plan, to: e.target.value })} />
           </Field>
           {plan.objectives.map((o, i) => (
             <div key={i} className="grid grid-cols-2 gap-2">
@@ -290,17 +291,17 @@ export function AppraisalPage() {
               <Input placeholder={t('performance.measure')} value={o.measure} onChange={(e) => setPlan({ ...plan, objectives: plan.objectives.map((x, j) => (j === i ? { ...x, measure: e.target.value } : x)) })} />
             </div>
           ))}
-          <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setPlan({ ...plan, objectives: [...plan.objectives, { text: '', measure: '' }] })}>
+          <button type="button" className={cx('text-xs text-brand-700 hover:underline', TAP)} onClick={() => setPlan({ ...plan, objectives: [...plan.objectives, { text: '', measure: '' }] })}>
             {t('performance.addObjective')}
           </button>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setDialog(null)}>
               {t('performance.noPlanNow')}
             </Button>
             <Button onClick={() => createPlan.mutate()} loading={createPlan.isPending} disabled={!plan.objectives.some((o) => o.text.trim().length >= 3)}>
               {t('performance.createPlan')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
     </>

@@ -10,6 +10,15 @@ import { downloadAttachment } from '@/shared/files/FileUploader';
 import { STATUS_TONE, useGovMeta, type GovFile, type GovTaskRow } from './_data';
 import { bannerAfter, keepUnfixed, snapshotOf } from './_form';
 
+// ---- On a phone [CLAUDE.md golden rule 9; DECISIONS §46 M8] -----------------------------------------------------------
+// Governance's and Business Development's screens (BD re-exports these): phone-only classes, nothing changes from `md` up.
+/** A link or a small button outside running text and outside a table card: a 44px touch target on a phone (M2's). */
+export const TAP = 'max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center';
+/**
+ * A card that only holds a list page's filters: on a phone it steps aside (no border, no padding), so the «تصفية»
+ * button of `FilterBar` stands on the page as on the other list pages; from `md` up the card it always was (M2's).
+ */
+export const FILTER_CARD = 'max-md:border-0 max-md:bg-transparent max-md:shadow-none max-md:[&>div]:p-0';
 /** A Governance refusal says why: the server's own Arabic words (the rule of every module since the IT walk). */
 export function reason(e: unknown): string {
   return e instanceof ApiError && e.message ? e.message : errorMessage(e);
@@ -19,7 +28,7 @@ export function reason(e: unknown): string {
 export function GovNumber({ value, to }: { value: string; to?: string }) {
   const cls = 'whitespace-nowrap font-mono';
   return to ? (
-    <Link to={to} className={`${cls} text-brand-700 hover:underline`}>
+    <Link to={to} className={`${cls} text-brand-700 hover:underline ${TAP}`}>
       <bdi dir="ltr">{value}</bdi>
     </Link>
   ) : (
@@ -54,7 +63,7 @@ export function FileList({ files }: { files: GovFile[] }) {
       {files.map((f, i) => (
         <li key={f.attachmentId} className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <span className="min-w-0 break-words text-slate-800">{f.fileName || t('gov.common.file', { n: i + 1 })}</span>
-          <Button variant="secondary" className="min-h-9 px-3 py-1" onClick={() => downloadAttachment(f.attachmentId)}>
+          <Button variant="secondary" className="min-h-9 px-3 py-1 max-md:min-h-11" onClick={() => downloadAttachment(f.attachmentId)}>
             {t('gov.common.download')}
           </Button>
         </li>

@@ -4,10 +4,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { del, get, patch, post, ApiError } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { activeFilterCount, Alert, Badge, Button, Card, cx, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { kg, query, useSusMeta, type Contact, type EntityCard, type LogRow } from './_data';
-import { LogList, Row } from './_ui';
+import { LogList, Row, TAP, TAP_GROUP } from './_ui';
 import { NewRecordDialog, useNewRecordTypes } from './NewRecord';
 import { usePrefs } from '@/lib/preferences';
 import { downloadAttachment } from '@/shared/files/FileUploader';
@@ -92,7 +93,12 @@ export function EntitiesPage() {
       <div className="mb-3">
         <NeedsSectorBanner showing={!!f.needsSector} onShow={(on) => setF((s) => ({ ...s, needsSector: on ? '1' : '' }))} />
       </div>
-      <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+      {/* On a phone the filters fold behind the filter button [DECISIONS §46 M1, M6]; from `md` up the row as it was. */}
+      <FilterBar
+        className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3"
+        active={activeFilterCount({ q: f.q, sector: f.sector, region: f.region })}
+        onClear={() => setF((s) => ({ ...s, q: '', sector: '', region: '' }))}
+      >
         <Input placeholder={t('sus.entities.search')} value={f.q} onChange={(e) => setF((s) => ({ ...s, q: e.target.value }))} />
         <Select value={f.sector} onChange={(e) => setF((s) => ({ ...s, sector: e.target.value }))} aria-label={t('sus.entities.sector')}>
           <option value="">{t('sus.entities.allSectors')}</option>
@@ -107,7 +113,7 @@ export function EntitiesPage() {
           <option value="">{t('sus.common.allRegions')}</option>
           {meta.data?.regions.map((x) => <option key={x}>{x}</option>)}
         </Select>
-      </div>
+      </FilterBar>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
@@ -242,14 +248,14 @@ export function EntityDialog({ entity, onClose, onCreated, prefill }: { entity?:
         <Field label={t('sus.common.notes')}>
           <Textarea rows={2} value={f.notes} onChange={set('notes')} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate({})} loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -328,10 +334,10 @@ export function EntityPage() {
         <div className="space-y-4">
           <Card title={t('sus.entities.activity')}>
             <Row label={t('nav.susInitiatives')}>
-              <Link className="text-brand-700 hover:underline tabular" to={`/sustainability/initiatives?entityId=${e._id}`}>{e.counts.initiatives}</Link>
+              <Link className={cx('text-brand-700 hover:underline tabular', TAP)} to={`/sustainability/initiatives?entityId=${e._id}`}>{e.counts.initiatives}</Link>
             </Row>
             <Row label={t('nav.susDestruction')}>
-              <Link className="text-brand-700 hover:underline tabular" to={`/sustainability/destruction?entityId=${e._id}`}>{e.counts.destruction}</Link>
+              <Link className={cx('text-brand-700 hover:underline tabular', TAP)} to={`/sustainability/destruction?entityId=${e._id}`}>{e.counts.destruction}</Link>
             </Row>
             <Row label={t('sus.entities.received')}>{<span className="tabular">{kg(e.counts.receivedKg)}</span>}</Row>
           </Card>
@@ -390,7 +396,7 @@ function EntityRecords({ entityId }: { entityId: string }) {
     <div className="mt-4 grid gap-4 lg:grid-cols-2">
       {list(t('sus.entities.records.initiatives'), d.initiatives, (r) => (
         <li key={r._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-          <Link to={`/sustainability/initiatives/${r._id}`} className="min-w-0 hover:underline">
+          <Link to={`/sustainability/initiatives/${r._id}`} className={cx('min-w-0 hover:underline', TAP_GROUP)}>
             <span className="tabular text-xs text-slate-500">{r.number}</span> <span className="font-medium">{r.nameAr}</span>
           </Link>
           <span className="flex items-center gap-2 text-xs">
@@ -401,7 +407,7 @@ function EntityRecords({ entityId }: { entityId: string }) {
       ))}
       {list(t('sus.entities.records.destruction'), d.destruction, (r) => (
         <li key={r._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-          <Link to={`/sustainability/destruction/${r._id}`} className="tabular hover:underline">
+          <Link to={`/sustainability/destruction/${r._id}`} className={cx('tabular hover:underline', TAP)}>
             {r.number}
           </Link>
           <span className="flex items-center gap-2 text-xs">
@@ -413,7 +419,7 @@ function EntityRecords({ entityId }: { entityId: string }) {
       {list(t('sus.entities.records.partnerships'), d.partnerships, (p) => (
         <li key={p._id} className="space-y-1 py-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Link to={`/sustainability/partnerships/${p._id}`} className="min-w-0 hover:underline">
+            <Link to={`/sustainability/partnerships/${p._id}`} className={cx('min-w-0 hover:underline', TAP_GROUP)}>
               <span className="tabular text-xs text-slate-500">{p.number}</span> <span className="font-medium">{p.titleAr}</span>
             </Link>
             <Badge tone="slate">{p.stateAr}</Badge>
@@ -422,7 +428,7 @@ function EntityRecords({ entityId }: { entityId: string }) {
             <ul className="ms-4 space-y-0.5 text-xs text-slate-600">
               {p.agreements.map((a) => (
                 <li key={a._id} className="flex flex-wrap items-center justify-between gap-2">
-                  <Link to={`/sustainability/partnerships/${p._id}`} className="hover:underline">
+                  <Link to={`/sustainability/partnerships/${p._id}`} className={cx('hover:underline', TAP_GROUP)}>
                     <span className="tabular">{a.number}</span> — {a.title} ({t('sus.entities.records.version', { n: a.version })})
                   </Link>
                   <span>{a.stateAr}</span>
@@ -434,7 +440,7 @@ function EntityRecords({ entityId }: { entityId: string }) {
       ))}
       {list(t('sus.entities.records.grants'), d.grants, (g) => (
         <li key={g._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-          <Link to={`/sustainability/grants/${g._id}`} className="min-w-0 hover:underline">
+          <Link to={`/sustainability/grants/${g._id}`} className={cx('min-w-0 hover:underline', TAP_GROUP)}>
             <span className="tabular text-xs text-slate-500">{g.number}</span> <span className="font-medium">{g.programName}</span>
           </Link>
           <Badge tone="slate">{g.stateAr}</Badge>
@@ -448,11 +454,11 @@ function EntityRecords({ entityId }: { entityId: string }) {
       ))}
       {list(t('sus.entities.records.certificates'), d.certificates, (c) => (
         <li key={c._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-          <button type="button" className="tabular text-brand-700 hover:underline" onClick={() => downloadAttachment(c.attachmentId)}>
+          <button type="button" className={cx('tabular text-brand-700 hover:underline', TAP)} onClick={() => downloadAttachment(c.attachmentId)}>
             {c.number}
           </button>
           <span className="flex items-center gap-2 text-xs text-slate-600">
-            <Link to={`/sustainability/initiatives/${c.initiativeId}`} className="tabular hover:underline">
+            <Link to={`/sustainability/initiatives/${c.initiativeId}`} className={cx('tabular hover:underline', TAP)}>
               {c.initiativeNumber}
             </Link>
             <span className="tabular">{kg(c.weightKg)}</span>

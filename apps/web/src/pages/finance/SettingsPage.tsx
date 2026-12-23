@@ -5,11 +5,11 @@ import { useTranslation } from 'react-i18next';
 import { FIN_APPROVER_ROLES, FIN_PAYEE_KINDS, FIN_SOURCE_TYPES, FIN_STATEMENT_PERIODS } from '@eayni/shared';
 import { get, post, put } from '@/lib/api';
 import { fieldErrorsFrom } from '@/lib/errors';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { finError, useFinMeta, type CostCentre, type FinDepartment, type FinSettingRow } from './_data';
-import { MoneyInput } from './_ui';
+import { MoneyInput, TAP, TAP_ROW } from './_ui';
 
 type Cell = string | number | boolean | null | string[];
 type Item = Record<string, Cell>;
@@ -53,7 +53,7 @@ function CellInput({ c, value, onChange, disabled, locked }: { c: Column; value:
       <div className="flex min-w-48 flex-col gap-1 text-xs">
         {picked.length === 0 && <span className="text-slate-500">{t('fin.settings.everyKind')}</span>}
         {c.options?.map((o) => (
-          <label key={o.value} className="flex items-center gap-2">
+          <label key={o.value} className={`flex items-center gap-2 ${TAP_ROW}`}>
             <input type="checkbox" disabled={disabled} checked={picked.includes(o.value)} onChange={(e) => onChange(e.target.checked ? [...picked, o.value] : picked.filter((x) => x !== o.value))} /> {o.label}
           </label>
         ))}
@@ -91,7 +91,7 @@ function RowsEditor({ row, columns, blank, onSave, saving }: { row: FinSettingRo
               ))}
               <Td>
                 {row.canEdit && (!hasCode || !storedCodes.has(it.code)) && (
-                  <button type="button" className="text-xs text-red-700 hover:underline" onClick={() => change(items.filter((_, j) => j !== i))}>
+                  <button type="button" className={cx('text-xs text-red-700 hover:underline', TAP)} onClick={() => change(items.filter((_, j) => j !== i))}>
                     {t('actions.remove')}
                   </button>
                 )}
@@ -135,10 +135,10 @@ function ScalarEditor({ row, departments, onSave, saving }: { row: FinSettingRow
     const v = (draft as { reviewerMayPay: boolean; issuerMayCollect?: boolean }) ?? { reviewerMayPay: true };
     return (
       <div className="space-y-2">
-        <label className="flex items-center gap-2 text-sm">
+        <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
           <input type="checkbox" disabled={!row.canEdit} checked={v.reviewerMayPay} onChange={(e) => touch({ ...v, reviewerMayPay: e.target.checked })} /> {t('fin.settings.reviewerMayPay')}
         </label>
-        <label className="flex items-center gap-2 text-sm">
+        <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
           <input type="checkbox" disabled={!row.canEdit} checked={v.issuerMayCollect !== false} onChange={(e) => touch({ ...v, issuerMayCollect: e.target.checked })} /> {t('fin.settings.issuerMayCollect')}
         </label>
         {saveButton}
@@ -237,7 +237,7 @@ function ScalarEditor({ row, departments, onSave, saving }: { row: FinSettingRow
   if (typeof row.value === 'boolean')
     return (
       <div className="space-y-2">
-        <label className="flex items-center gap-2 text-sm">
+        <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
           <input type="checkbox" disabled={!row.canEdit} checked={!!draft} onChange={(e) => touch(e.target.checked)} /> {t('common.yes')}
         </label>
         {saveButton}

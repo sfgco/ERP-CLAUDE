@@ -3,10 +3,11 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { get } from '@/lib/api';
-import { Alert, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
-import { EmployeesTable, FACTS, ReportRunner, lateKey, type Report } from '../governance/HubPages';
+import { Alert, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
+import { EmployeesTable, FACTS, ReportRunner, deptCardColumns, lateKey, type Report } from '../governance/HubPages';
 import { useBdMeta } from './_data';
-import { BdDoorOnly } from './_ui';
+import { BdDoorOnly, FILTER_CARD, TAP } from './_ui';
 
 /**
  * BD's door «صلاحية الاطلاع على الإدارات» [BD §1, §1.1, §2; answers b, c, f; plan §11]. Everything here is read: the API
@@ -47,7 +48,8 @@ export function BdDepartmentsPage() {
           <EmptyState title={t('bd.door.empty')} />
         ) : (
           <Card>
-            <Table head={[t('bd.door.department'), t('bd.door.data'), ...FACTS.map((f) => t(`gov.hub.facts.${f}`)), t('bd.door.reports')]}>
+            {/* On a phone the card shows the headcount and the four late counts (DECISIONS §46 M8). */}
+            <Table primary={deptCardColumns(2)} head={[t('bd.door.department'), t('bd.door.data'), ...FACTS.map((f) => t(`gov.hub.facts.${f}`)), t('bd.door.reports')]}>
               {q.data.items.map((d) => (
                 <tr key={d._id}>
                   <Td className="min-w-36">
@@ -96,7 +98,7 @@ export function BdDepartmentPage() {
                   </Card>
                 ))}
               </div>
-              <Link className="text-brand-700 hover:underline" to={`/bd/employees?departmentId=${q.data._id}`}>
+              <Link className={`text-brand-700 hover:underline ${TAP}`} to={`/bd/employees?departmentId=${q.data._id}`}>
                 {t('bd.door.openEmployees')}
               </Link>
               <ReportRunner reports={q.data.reports} base="/bd" />
@@ -125,8 +127,16 @@ export function BdEmployeesPage() {
     <BdDoorOnly noAccessAr={t('bd.door.noAccess')}>
       <div className="space-y-4">
         <PageHeader title={t('bd.door.employeesTitle')} subtitle={t('bd.door.employeesSubtitle')} />
-        <Card>
-          <div className="grid gap-3 sm:grid-cols-4">
+        {/* On a phone the filters fold behind the filter button (DECISIONS §46 M1, M8). */}
+        <Card className={FILTER_CARD}>
+          <FilterBar
+            className="grid gap-3 sm:grid-cols-4"
+            active={activeFilterCount(sp)}
+            onClear={() => {
+              setText('');
+              setSp({}, { replace: true });
+            }}
+          >
             <Field label={t('bd.door.department')}>
               <Select value={sp.get('departmentId') ?? ''} onChange={(e) => set('departmentId', e.target.value)}>
                 <option value="">{t('bd.common.all')}</option>
@@ -146,7 +156,7 @@ export function BdEmployeesPage() {
             <Field label={t('bd.common.to')}>
               <Input type="date" value={sp.get('to') ?? ''} onChange={(e) => set('to', e.target.value)} />
             </Field>
-          </div>
+          </FilterBar>
         </Card>
         <EmployeesTable base="/bd" departmentId={sp.get('departmentId') ?? undefined} q={sp.get('q') ?? undefined} from={sp.get('from') ?? undefined} to={sp.get('to') ?? undefined} page={Number(sp.get('page') ?? 1)} />
       </div>

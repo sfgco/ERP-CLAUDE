@@ -11,13 +11,14 @@ import {
   Card,
   Dialog,
   Field,
+  FormActions,
   Input,
   PageHeader,
+  QueryError,
   Select,
   Spinner,
   Table,
   Td,
-  QueryError,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 
@@ -181,14 +182,14 @@ export function BranchesPage() {
           <Field label={t('admin.org.address')}>
             <Input {...bf.register('address')} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setDialog(null)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={bf.formState.isSubmitting}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'site'} onClose={() => setDialog(null)} title={t('admin.org.newSite')}>
@@ -218,14 +219,14 @@ export function BranchesPage() {
               <Input dir="ltr" inputMode="numeric" {...sf.register('geofenceRadiusM')} />
             </Field>
           </div>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setDialog(null)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={sf.formState.isSubmitting}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>

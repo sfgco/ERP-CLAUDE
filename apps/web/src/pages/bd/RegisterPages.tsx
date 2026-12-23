@@ -5,11 +5,12 @@ import { useTranslation } from 'react-i18next';
 import type { ZodTypeAny } from 'zod';
 import { get, post } from '@/lib/api';
 import { recordLink } from '@/lib/links';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { cardValue } from '../governance/HomePage';
 import { useBdMeta, type BdMeta, type Paged } from './_data';
-import { BdNumber, Day, FileList, When, reason, useBdRefusal } from './_ui';
+import { BdNumber, Day, FileList, TAP, When, reason, useBdRefusal } from './_ui';
 import { usePeople } from './ProjectsPages';
 import { arPlain } from './_format';
 
@@ -53,6 +54,11 @@ export interface RegisterConfig {
   listExtra?: () => ReactNode;
   /** A notice on the new-record form above «حفظ», from what is typed (a growth opportunity's entity — owner's walk). */
   formNotice?: (values: Record<string, string>) => ReactNode;
+  /**
+   * The list's columns a phone card shows, by index (0 the number, then `columns`, then the state); M1's rule when
+   * absent (DECISIONS §46 M8).
+   */
+  cardColumns?: readonly number[];
 }
 type Row = Record<string, unknown> & { _id: string; number: string; state: string; stateAr: string };
 type Rec = Row & { files: { attachmentId: string; fileName: string; size: number; mimeType: string }[]; events: { type: string; note: string; byName: string; at: string }[]; actions: { code: string; labelAr: string; noteRequired: boolean }[] };
@@ -82,9 +88,10 @@ export function BdRegisterPage({ cfg }: { cfg: RegisterConfig }) {
     <div className="space-y-4">
       <PageHeader title={t(`${cfg.ns}.title`)} subtitle={t(`${cfg.ns}.subtitle`)} actions={list.data?.canCreate ? <Link to={`/bd/${cfg.name}/new`}><Button>{t(`${cfg.ns}.new`)}</Button></Link> : null} />
       <Card>
-        <div className="grid gap-3 sm:grid-cols-4">
+        {/* On a phone the filters fold behind the filter button; the counts stay in the card (DECISIONS §46 M1, M8). */}
+        <FilterBar className="grid gap-3 sm:grid-cols-4" active={activeFilterCount(sp)} onClear={() => setSp({}, { replace: true })}>
           <Field label={t('bd.common.search')}>
-            <Input defaultValue={sp.get('q') ?? ''} onBlur={(e) => set('q', e.target.value.trim())} />
+            <Input key={sp.get('q') ?? ''} defaultValue={sp.get('q') ?? ''} onBlur={(e) => set('q', e.target.value.trim())} />
           </Field>
           <Field label={t('bd.common.state')}>
             <Select value={sp.get('state') ?? ''} onChange={(e) => set('state', e.target.value)}>
@@ -118,8 +125,8 @@ export function BdRegisterPage({ cfg }: { cfg: RegisterConfig }) {
               </Select>
             </Field>
           )}
-        </div>
-        {list.data && <p className="mt-2 text-sm text-slate-500">{cfg.states.map((s) => `${t(`${cfg.ns}.states.${s}`)}: ${list.data.counts[s] ?? 0}`).join(' · ')}</p>}
+        </FilterBar>
+        {list.data && <p className="mt-2 text-sm text-slate-500 max-md:mt-0">{cfg.states.map((s) => `${t(`${cfg.ns}.states.${s}`)}: ${list.data.counts[s] ?? 0}`).join(' · ')}</p>}
       </Card>
       {list.isLoading ? (
         <Spinner />
@@ -129,7 +136,7 @@ export function BdRegisterPage({ cfg }: { cfg: RegisterConfig }) {
         <EmptyState title={t(`${cfg.ns}.empty`)} />
       ) : (
         <Card>
-          <Table head={[t('bd.common.number'), ...cfg.columns.map((c) => t(c.labelKey)), t('bd.common.state')]}>
+          <Table primary={cfg.cardColumns} head={[t('bd.common.number'), ...cfg.columns.map((c) => t(c.labelKey)), t('bd.common.state')]}>
             {list.data.items.map((row) => (
               <tr key={row._id}>
                 <Td>
@@ -271,14 +278,17 @@ export function BdNewRecordPage({ cfg }: { cfg: RegisterConfig }) {
           </div>
         )}
         {cfg.formNotice && <div className="mt-3">{cfg.formNotice(values)}</div>}
-        <div className="mt-4 flex gap-2">
+        {/* On a phone the bar stays at the bottom while the form scrolls; from `md` up where it was (DECISIONS §46 M8). */}
+        <FormActions className="mt-4 md:justify-start">
           <Button loading={save.isPending} onClick={() => save.mutate()}>
             {t('bd.common.save')}
           </Button>
           <Link to={`/bd/${cfg.name}`}>
-            <Button variant="secondary">{t('bd.common.cancel')}</Button>
+            <Button variant="secondary" className="max-md:w-full">
+              {t('bd.common.cancel')}
+            </Button>
           </Link>
-        </div>
+        </FormActions>
       </Card>
     </div>
   );
@@ -400,5 +410,5 @@ export function TasksCard({ title, tasks }: { title: string; tasks: { _id: strin
     </Card>
   );
 }
-export const linkTo = (type: string, id: unknown, label: ReactNode) => (id ? <Link className="text-brand-700 hover:underline" to={recordLink(type, String(id)) ?? '#'}>{label}</Link> : '—');
+export const linkTo = (type: string, id: unknown, label: ReactNode) => (id ? <Link className={`text-brand-700 hover:underline ${TAP}`} to={recordLink(type, String(id)) ?? '#'}>{label}</Link> : '—');
 export { Day };

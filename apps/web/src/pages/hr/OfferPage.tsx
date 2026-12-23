@@ -7,11 +7,12 @@ import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
-import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx, FormActions, DateInput } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { useHrLookups, type EmployeeRow } from './_data';
 import { offerTone, riyals, type OfferDetail, type RecruitmentPolicy } from './_h3b';
+import { TAP, TAP_ROW, WRAP_ANY } from './_ui';
 
 /** «العرض الوظيفي» [HR §3.2.7–3.2.10]: creation (T2–T10 checks on the server), approval, acceptance, the hire from the offer, the government registration by hand. */
 export function OfferPage() {
@@ -161,10 +162,10 @@ function NewOffer() {
               <Input dir="ltr" type="number" min={0} value={f.basic} onChange={(e) => setF({ ...f, basic: e.target.value })} required />
             </Field>
             <Field label={t('recruitment.startDate')} required>
-              <Input dir="ltr" type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} required />
+              <DateInput value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} required />
             </Field>
             <Field label={t('recruitment.validUntil')} required>
-              <Input dir="ltr" type="date" min={riyadhToday()} value={f.validUntil} onChange={(e) => setF({ ...f, validUntil: e.target.value })} required />
+              <DateInput min={riyadhToday()} value={f.validUntil} onChange={(e) => setF({ ...f, validUntil: e.target.value })} required />
             </Field>
           </div>
           <Field label={t('recruitment.allowances')}>
@@ -175,13 +176,13 @@ function NewOffer() {
                   <Input dir="ltr" type="number" min={0} placeholder={t('recruitment.amount')} value={a.amount} onChange={(e) => setF({ ...f, allowances: f.allowances.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)) })} />
                 </div>
               ))}
-              <button type="button" className="text-xs text-brand-700 underline" onClick={() => setF({ ...f, allowances: [...f.allowances, { type: '', amount: '' }] })}>
+              <button type="button" className={cx('text-xs text-brand-700 underline', TAP)} onClick={() => setF({ ...f, allowances: [...f.allowances, { type: '', amount: '' }] })}>
                 {t('recruitment.addAllowance')}
               </button>
             </div>
           </Field>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="flex items-center gap-2 text-sm">
+            <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
               <input type="checkbox" checked={f.renewal} onChange={(e) => setF({ ...f, renewal: e.target.checked })} /> {t('recruitment.renewalClause')}
             </label>
             {f.renewal && (
@@ -189,7 +190,7 @@ function NewOffer() {
                 <Input dir="ltr" type="number" min={1} value={f.renewalPeriod} onChange={(e) => setF({ ...f, renewalPeriod: e.target.value })} />
               </Field>
             )}
-            <label className="flex items-center gap-2 text-sm">
+            <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
               <input type="checkbox" checked={f.excludeCommissions} onChange={(e) => setF({ ...f, excludeCommissions: e.target.checked })} /> {t('recruitment.awardExcludes')}
             </label>
             {f.excludeCommissions && (
@@ -197,7 +198,7 @@ function NewOffer() {
                 <Input value={f.clauseRef} onChange={(e) => setF({ ...f, clauseRef: e.target.value })} required />
               </Field>
             )}
-            <label className="flex items-center gap-2 text-sm">
+            <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
               <input type="checkbox" checked={f.nonCompete} onChange={(e) => setF({ ...f, nonCompete: e.target.checked })} /> {t('recruitment.nonCompete')}
             </label>
             {f.nonCompete && (
@@ -215,20 +216,20 @@ function NewOffer() {
             <div className="grid gap-2 sm:grid-cols-3">
               <Input dir="ltr" placeholder={t('recruitment.workPermitNumber')} value={f.permitNumber} onChange={(e) => setF({ ...f, permitNumber: e.target.value })} />
               <Input placeholder={t('recruitment.workPermitProfession')} value={f.permitProfession} onChange={(e) => setF({ ...f, permitProfession: e.target.value })} />
-              <Input dir="ltr" type="date" value={f.permitExpiry} onChange={(e) => setF({ ...f, permitExpiry: e.target.value })} />
+              <DateInput value={f.permitExpiry} onChange={(e) => setF({ ...f, permitExpiry: e.target.value })} />
             </div>
           </Field>
           <Field label={t('hr.notes')}>
             <Textarea rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => navigate(-1)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={create.isPending} disabled={!f.applicantId}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Card>
     </>
@@ -271,7 +272,7 @@ function OfferDetailView({ id }: { id: string }) {
         actions={
           <>
             <Badge tone={offerTone[o.state]}>{t(`recruitment.offerStates.${o.state}`)}</Badge>
-            <Link to={`/hr/recruitment/requisitions/${o.requisitionId}`} className="text-sm text-brand-700 hover:underline">
+            <Link to={`/hr/recruitment/requisitions/${o.requisitionId}`} className={cx('text-sm text-brand-700 hover:underline', TAP)}>
               {t('actions.back')}
             </Link>
           </>
@@ -339,7 +340,7 @@ function OfferDetailView({ id }: { id: string }) {
               <Row
                 label={t('recruitment.hiredEmployee')}
                 value={
-                  <Link to={`/hr/employees/${o.createdEmployeeId}`} className="text-brand-700 underline">
+                  <Link to={`/hr/employees/${o.createdEmployeeId}`} className={cx('text-brand-700 underline', TAP)}>
                     {t('recruitment.hiredEmployee')}
                   </Link>
                 }
@@ -380,11 +381,11 @@ function OfferDetailView({ id }: { id: string }) {
           <Field label={t('recruitment.reasonRequired')} required>
             <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} required />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={act.isPending}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'accept'} onClose={() => setDialog(null)} title={t('recruitment.accept')}>
@@ -396,16 +397,16 @@ function OfferDetailView({ id }: { id: string }) {
           }}
         >
           <Field label={t('recruitment.acceptedAt')} required>
-            <Input dir="ltr" type="date" value={acceptedAt} onChange={(e) => setAcceptedAt(e.target.value)} required />
+            <DateInput value={acceptedAt} onChange={(e) => setAcceptedAt(e.target.value)} required />
           </Field>
           <Field label={t('recruitment.signedFile')}>
             <FileUploader onUploaded={(a) => setSignedId(a.attachmentId)} />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={act.isPending}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'contract'} onClose={() => setDialog(null)} title={t('recruitment.contract')}>
@@ -454,10 +455,10 @@ function OfferDetailView({ id }: { id: string }) {
               <Input dir="ltr" value={hire.identityNumber} onChange={(e) => setHire({ ...hire, identityNumber: e.target.value })} required />
             </Field>
             <Field label={t('recruitment.identityExpiry')}>
-              <Input dir="ltr" type="date" value={hire.identityExpiry} onChange={(e) => setHire({ ...hire, identityExpiry: e.target.value })} />
+              <DateInput value={hire.identityExpiry} onChange={(e) => setHire({ ...hire, identityExpiry: e.target.value })} />
             </Field>
             <Field label={t('recruitment.birthDate')}>
-              <Input dir="ltr" type="date" value={hire.birthDate} onChange={(e) => setHire({ ...hire, birthDate: e.target.value })} />
+              <DateInput value={hire.birthDate} onChange={(e) => setHire({ ...hire, birthDate: e.target.value })} />
             </Field>
             <Field label={t('recruitment.mobile')}>
               <Input dir="ltr" value={hire.mobile} onChange={(e) => setHire({ ...hire, mobile: e.target.value })} />
@@ -472,25 +473,25 @@ function OfferDetailView({ id }: { id: string }) {
               <Input dir="ltr" value={hire.policyNumber} onChange={(e) => setHire({ ...hire, policyNumber: e.target.value })} />
             </Field>
             <Field label={t('recruitment.policyExpiry')}>
-              <Input dir="ltr" type="date" value={hire.policyExpiry} onChange={(e) => setHire({ ...hire, policyExpiry: e.target.value })} />
+              <DateInput value={hire.policyExpiry} onChange={(e) => setHire({ ...hire, policyExpiry: e.target.value })} />
             </Field>
           </div>
           <Field label={t('recruitment.contractFile')}>
             <FileUploader onUploaded={(a) => setHire({ ...hire, contractAttachmentId: a.attachmentId })} />
           </Field>
-          <label className="flex items-center gap-2 text-sm">
+          <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
             <input type="checkbox" checked={hire.createAccount} onChange={(e) => setHire({ ...hire, createAccount: e.target.checked })} /> {t('recruitment.createAccount')}
           </label>
           {o.applicant?.previousEmployeeId && (
-            <label className="flex items-center gap-2 text-sm">
+            <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
               <input type="checkbox" checked={hire.differentProfession} onChange={(e) => setHire({ ...hire, differentProfession: e.target.checked })} /> {t('recruitment.differentProfession')}
             </label>
           )}
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={act.isPending}>
               {t('recruitment.contract')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'gov'} onClose={() => setDialog(null)} title={t('recruitment.govRegistration')}>
@@ -506,20 +507,20 @@ function OfferDetailView({ id }: { id: string }) {
               <Input dir="ltr" value={gov.qiwaRef} onChange={(e) => setGov({ ...gov, qiwaRef: e.target.value })} />
             </Field>
             <Field label={t('recruitment.qiwaAt')}>
-              <Input dir="ltr" type="date" value={gov.qiwaAt} onChange={(e) => setGov({ ...gov, qiwaAt: e.target.value })} />
+              <DateInput value={gov.qiwaAt} onChange={(e) => setGov({ ...gov, qiwaAt: e.target.value })} />
             </Field>
             <Field label={t('recruitment.gosiRef')}>
               <Input dir="ltr" value={gov.gosiRef} onChange={(e) => setGov({ ...gov, gosiRef: e.target.value })} />
             </Field>
             <Field label={t('recruitment.gosiAt')}>
-              <Input dir="ltr" type="date" value={gov.gosiAt} onChange={(e) => setGov({ ...gov, gosiAt: e.target.value })} />
+              <DateInput value={gov.gosiAt} onChange={(e) => setGov({ ...gov, gosiAt: e.target.value })} />
             </Field>
           </div>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={act.isPending}>
               {t('recruitment.recordGov')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>
@@ -529,7 +530,7 @@ function Row({ label, value }: { label: string; value?: React.ReactNode }) {
   return (
     <div className="grid grid-cols-[160px_1fr] gap-2 py-1.5">
       <dt className="text-slate-500">{label}</dt>
-      <dd className="text-slate-900">{value || '—'}</dd>
+      <dd className={cx('text-slate-900', WRAP_ANY)}>{value || '—'}</dd>
     </div>
   );
 }

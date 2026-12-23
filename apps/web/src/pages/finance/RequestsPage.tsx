@@ -6,7 +6,8 @@ import { FIN_PRIORITIES, FIN_REQUEST_STATES } from '@eayni/shared';
 import { get } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
-import { Badge, Button, Card, EmptyState, Input, PageHeader, QueryError, Select, Spinner } from '@/shared/ui';
+import { Badge, Button, Card, EmptyState, Input, PageHeader, QueryError, Select, Spinner, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { STATE_TONE, qs, useFinMeta, type FinRequestRow } from './_data';
 import { Money } from './_ui';
 
@@ -79,8 +80,18 @@ export function FinRequestsPage() {
         }
       />
       <Card>
-        <form
+        {/* On a phone the filters fold behind the filter button [DECISIONS §46 M9]; a statement's or a party's drill-down
+            (`statementId`, `partyId`) is not counted and the sheet's "clear" keeps it, as Finance's lists do (M5). */}
+        <FilterBar
+          as="form"
           className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-6"
+          active={activeFilterCount(sp, { ignore: ['statementId', 'partyId'], defaults: { view: 'all' } })}
+          onClear={() => {
+            const next = new URLSearchParams();
+            for (const k of ['statementId', 'partyId']) if (sp.get(k)) next.set(k, sp.get(k)!);
+            setTerm('');
+            setSp(next, { replace: true });
+          }}
           onSubmit={(e) => {
             e.preventDefault();
             set('q', term.trim());
@@ -130,7 +141,7 @@ export function FinRequestsPage() {
           <Button type="submit" variant="secondary">
             {t('actions.search')}
           </Button>
-        </form>
+        </FilterBar>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />
         ) : list.isLoading ? (
