@@ -822,6 +822,28 @@ export const MKT_TICKET_HOLDER: Record<MktTicketState, MktRequestHolder> = {
   rejected: 'marketing',
   cancelled: 'marketing',
 };
+/**
+ * The names of a Marketing expense's or ticket's log types — the same words as the page's `mkt.requests.log` (a web
+ * test keeps them equal) — for the Procurement and Finance pages that show that log (QA-e).
+ */
+export const MKT_REQUEST_LOG_AR: Record<string, string> = {
+  created: 'إنشاء الطلب',
+  updated: 'تعديل البيانات',
+  submit: 'إرسال',
+  cancel: 'إلغاء',
+  finance_return: 'طلب استكمال من المالية',
+  finance_approve: 'اعتماد المالية',
+  finance_reject: 'رفض المالية',
+  start_payment: 'بدء الصرف',
+  mark_paid: 'تم الصرف',
+  quote_added: 'إضافة عرض سعر',
+  send_to_finance: 'تحويل العروض إلى المالية',
+  procurement_reject: 'رفض المشتريات',
+  start_execution: 'بدء التنفيذ',
+  mark_processing: 'قيد المعالجة',
+  deliver: 'التسليم لقسم التسويق',
+  receipt_confirmed: 'تأكيد الاستلام',
+};
 export const MKT_TICKET_ACTIONS = [
   'submit',
   'cancel',

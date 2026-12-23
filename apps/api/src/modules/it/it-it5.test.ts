@@ -230,6 +230,11 @@ describe('IT it5 — the dashboard: each card equals the list it opens [IT §7.5
       if (who === 'mohammed') expect(d.body.security.accountFacts).toBeNull();
       else expect(d.body.security.accountFacts.endedServiceActive).toMatchObject({ value: expect.any(Number) });
       expect(d.body.reports.kpis).toHaveLength(IT_KPIS.length);
+      // QA-e: «أعطال هذا الشهر» opens the month's outages; «جاهزية الأنظمة» the critical systems it counts.
+      const monthFirst = `${day(0).slice(0, 8)}01`;
+      expect(d.body.networks.outagesThisMonth.link).toBe(`/it/outages?from=${monthFirst}`);
+      expect(d.body.networks.outagesThisMonth.value).toBe((await api(token).get(`/it/outages?from=${monthFirst}`)).body.items.length);
+      expect((await kpis(token))['it.k8_availability']).toMatchObject({ drill: '/it/systems?critical=true' });
     }
     const admin = await api(fx.t.admin).get('/it/dashboard');
     expect(admin.status).toBe(200);

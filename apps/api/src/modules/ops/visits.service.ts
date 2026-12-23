@@ -116,7 +116,7 @@ async function scopeFilter(req: AuthedRequest): Promise<Record<string, unknown>>
   return { $or: [{ assigneeUserIds: me }, ...(teams.length ? [{ teamId: { $in: teams } }] : [])] };
 }
 
-async function logVisit(req: AuthedRequest | null, e: { visitId: unknown; type: string; from?: string; to?: string; note?: string }, session?: ClientSession) {
+async function logVisit(req: AuthedRequest | null, e: { visitId: unknown; type: string; from?: string; to?: string; note?: string; previousStart?: Date; scheduledStart?: Date }, session?: ClientSession) {
   await OpsVisitEvent.create([{ ...e, byUserId: req?.auth.user._id, byName: req?.auth.user.displayNameAr ?? 'النظام', at: new Date() }], { session });
 }
 /** A resend after a dropped connection records once (Q7). Returns false when the key was used already. */
@@ -348,7 +348,7 @@ export async function getVisit(req: AuthedRequest, id: string) {
       move: (await opsReach(req, 'ops.visits')).manager && (OPS_VISIT_MOVABLE_STATES as readonly string[]).includes(state),
       openJob: reach.reader,
     },
-    events: events.map((e) => ({ _id: String(e._id), type: e.type, from: e.from ?? null, to: e.to ?? null, note: e.note ?? '', byName: e.byName ?? '', at: e.at })),
+    events: events.map((e) => ({ _id: String(e._id), type: e.type, from: e.from ?? null, to: e.to ?? null, note: e.note ?? '', previousStart: e.previousStart ?? null, scheduledStart: e.scheduledStart ?? null, byName: e.byName ?? '', at: e.at })),
   };
 }
 
@@ -436,7 +436,7 @@ export async function createVisit(req: AuthedRequest, sourceType: string, source
       ],
       { session },
     );
-    await logVisit(req, { visitId: doc._id, type: 'created', to: start.toISOString(), note: scheduled ? `الطلب ${job.number}: مجدول` : undefined }, session);
+    await logVisit(req, { visitId: doc._id, type: 'created', scheduledStart: start, note: scheduled ? `الطلب ${job.number}: مجدول` : undefined }, session);
     // OR6 [DECISIONS §44 Q21]: the request's on-time facts, by its first visit, stored now and never rewritten.
     await recordFirstVisit(job, { _id: doc._id, number, scheduledStart: start }, new Date(), session);
     await recordAudit(actorFrom(req), { action: 'create', resource: 'ops.visits', resourceId: String(doc._id), after: { number, type: input.type, sourceType: type, sourceId, scheduledStart: start, assigneeUserIds: input.assigneeUserIds, teamId: input.teamId } }, session);
@@ -746,8 +746,10 @@ export async function visitAction(req: AuthedRequest, id: string, input: OpsVisi
     if (files.length && !toSource) await claimAttachments(files, 'ops_visit', String(v._id), req.auth.user._id, session);
     const upd = await OpsVisit.updateOne({ _id: v._id, state: from }, { $set: { ...set, state: to } }, { session });
     if (upd.modifiedCount !== 1) throw conflict('تغيّرت الزيارة أثناء العمل، حدّث الصفحة');
-    const note = [reason, input.action === 'reschedule' ? `${v.scheduledStart.toISOString()} ← ${new Date(input.scheduledStart!).toISOString()}` : '', 'location' in set || input.location ? (input.location && 'denied' in input.location ? 'لم يُسمح بتحديد الموقع' : input.location ? 'سُجل الموقع' : '') : ''].filter(Boolean).join(' — ');
-    await logVisit(req, { visitId: v._id, type: input.action, from: OPS_VISIT_STATE_AR[from], to: OPS_VISIT_STATE_AR[to], note: note || undefined }, session);
+    const note = [reason, 'location' in set || input.location ? (input.location && 'denied' in input.location ? 'لم يُسمح بتحديد الموقع' : input.location ? 'سُجل الموقع' : '') : ''].filter(Boolean).join(' — ');
+    // A new appointment is kept as dates (the start before and after); the page shows them in its own format (QA-e SUS-2).
+    const moved = input.action === 'reschedule' ? { previousStart: v.scheduledStart, scheduledStart: set.scheduledStart as Date } : {};
+    await logVisit(req, { visitId: v._id, type: input.action, from: OPS_VISIT_STATE_AR[from], to: OPS_VISIT_STATE_AR[to], note: note || undefined, ...moved }, session);
     await recordAudit(actorFrom(req), { action: 'transition', resource: 'ops.visits', resourceId: String(v._id), before: { state: from, scheduledStart: v.scheduledStart }, after: { state: to, reason, scheduledStart: set.scheduledStart } }, session);
     // The vehicle booked for the visit follows it (OPS §2.3 ثالثاً «جدول المهام والحجوزات»).
     if (to === 'in_progress') await followVisitBooking(v._id, 'in_progress', session);

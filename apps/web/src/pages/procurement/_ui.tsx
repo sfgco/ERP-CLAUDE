@@ -5,6 +5,7 @@ import { PRC_EVENT_AR } from '@eayni/shared';
 import { usePrefs } from '@/lib/preferences';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { Badge, Button, Input } from '@/shared/ui';
+import { Segmented } from '@/shared/ui/Segmented';
 import { get } from '@/lib/api';
 import { query, sar, type PrcLogRow, type PrcSupplierRefValue } from './_data';
 
@@ -161,12 +162,15 @@ export function SupplierPicker({ value, onChange }: { value: PrcSupplierRefValue
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant={mode === 'party' ? 'primary' : 'secondary'} onClick={() => setMode('party')}>
-          {t('prc.suppliers.fromRegister')}
-        </Button>
-        <Button type="button" variant={mode === 'proposed' ? 'primary' : 'secondary'} onClick={() => setMode('proposed')}>
-          {t('prc.suppliers.proposed')}
-        </Button>
+        <Segmented
+          label={t('prc.quotes.supplier')}
+          items={[
+            { key: 'party', label: t('prc.suppliers.fromRegister') },
+            { key: 'proposed', label: t('prc.suppliers.proposed') },
+          ]}
+          value={mode}
+          onChange={setMode}
+        />
       </div>
       {mode === 'party' ? (
         <>

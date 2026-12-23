@@ -13,6 +13,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { finError, qs, sar } from './_data';
 import { Money, MoneyInput, ReasonDialog, Row, TAP, TAP_ROW } from './_ui';
 import { FilterBar } from '@/shared/ui/FilterBar';
+import { Segmented } from '@/shared/ui/Segmented';
 
 /**
  * «سندات القبض»، «كشف حساب عميل»، «أعمار الذمم» [FIN §7 أ, §13; DECISIONS §30 Q5, Q6, Q12, Q13, Q18 — F6]. One receipt
@@ -466,19 +467,15 @@ export function FinOtherReceiptNewPage() {
         {targets.isError && <QueryError error={targets.error} onRetry={() => targets.refetch()} />}
         <Card title={t('fin.rct.other.target')}>
           <div className="mb-3 flex flex-wrap gap-2">
-            {(['grant', 'donation', 'initiative'] as const).map((k) => (
-              <Button
-                key={k}
-                type="button"
-                variant={target === k ? 'primary' : 'secondary'}
-                onClick={() => {
-                  setTarget(k);
-                  setPick('');
-                }}
-              >
-                {t(`fin.rct.targets.${k}`)}
-              </Button>
-            ))}
+            <Segmented
+              label={t('fin.rct.other.target')}
+              items={(['grant', 'donation', 'initiative'] as const).map((k) => ({ key: k, label: t(`fin.rct.targets.${k}`) }))}
+              value={target}
+              onChange={(k) => {
+                setTarget(k);
+                setPick('');
+              }}
+            />
           </div>
           {target === 'grant' && (
             <Field label={t('fin.rct.targets.grant')} required hint={t('fin.rct.other.grantHint')}>

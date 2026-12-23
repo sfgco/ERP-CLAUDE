@@ -416,8 +416,10 @@ export async function requestAction(req: AuthedRequest, kind: SusRequestKind, id
       await publish({ type: 'sustainability.receipt.recorded', aggregateType: 'sustainability_receipt', aggregateId: String(receipt._id), actorUserId: String(req.auth.user._id), payload: { id: String(receipt._id), number: receipt.number, sourceType: kind, sourceId: String(r._id), entityId: String(r.entityId), receivedOn: receipt.receivedOn, totalKg: receipt.totalKg, lines: input.receipt.lines } }, session);
     }
     const L = SUS_REQUEST_STATE_AR[kind];
-    const note = [input.reason?.trim(), code === 'ops_schedule' ? `الموعد: ${new Date(input.scheduledAt as string).toISOString()}` : '', receivedKg ? `الوزن المستلم: ${receivedKg} كجم` : ''].filter(Boolean).join(' — ');
-    await logEvent(req, { recordType: kind, recordId: r._id, type: code, from: L[from], to: L[out.to as SusRequestState], note: note || undefined }, session);
+    const note = [input.reason?.trim(), receivedKg ? `الوزن المستلم: ${receivedKg} كجم` : ''].filter(Boolean).join(' — ');
+    // The appointment is kept as a date on the row, the page shows it in Riyadh time and the reader's calendar (QA-e SUS-2).
+    const scheduledAt = code === 'ops_schedule' && input.scheduledAt ? new Date(input.scheduledAt as string) : undefined;
+    await logEvent(req, { recordType: kind, recordId: r._id, type: code, from: L[from], to: L[out.to as SusRequestState], note: note || undefined, scheduledAt }, session);
     await recordAudit(actorFrom(req), { action: 'transition', resource: RESOURCE[kind], resourceId: String(r._id), before: { state: from }, after: { state: out.to, reason: input.reason, scheduledAt: input.scheduledAt, receivedKg: receivedKg || undefined } }, session);
     const event = code === 'ops_schedule' ? 'scheduled' : code === 'ops_complete' ? 'completed' : code === 'ops_reject' ? 'rejected' : code === 'cancel' ? 'cancelled' : code === 'resend' ? 'sent_to_operations' : 'state_changed';
     await publish({ type: `sustainability.${kind}.${event}`, aggregateType: RECORD[kind], aggregateId: String(r._id), actorUserId: String(req.auth.user._id), payload: { id: String(r._id), number: r.number, state: out.to, transition: code, scheduledAt: input.scheduledAt, receivedKg: receivedKg || undefined } }, session);

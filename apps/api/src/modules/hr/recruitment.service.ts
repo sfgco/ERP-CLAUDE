@@ -22,7 +22,7 @@ import { CalendarEvent } from '../../core/calendar/model';
 import { Department, Position } from '../../core/org/model';
 import { Attachment } from '../../core/files/model';
 import { claimAttachments } from '../../core/files/service';
-import { riyadhDate, riyadhDayEndOf } from '../../core/dates/businessDays';
+import { formatRiyadhDateTime, riyadhDate, riyadhDayEndOf } from '../../core/dates/businessDays';
 import { withTransaction } from '../../db';
 import { requisitionVisibility } from './h3b.visibility';
 export { requisitionVisibility };
@@ -295,7 +295,7 @@ export async function scheduleInterview(a: ApplicantDoc, input: { round: number;
   const iv = await Interview.create({ ...input, applicantId: a._id, requisitionId: a.requisitionId, calendarEventId: ev._id, createdBy: user._id });
   if (a.stage !== 'interviewing') await moveApplicant(a, 'interviewing', { actor, note: `جولة ${input.round}` });
   await appEvent(a._id, 'interview_scheduled', actor, { data: { interviewId: String(iv._id), round: input.round, scheduledAt: input.scheduledAt } });
-  await notify({ userIds: input.panelUserIds, type: 'interview.scheduled', bodyAr: `${a.fullNameAr} — ${r?.titleAr ?? ''} الجولة ${input.round} في ${input.scheduledAt.toISOString().slice(0, 16).replace('T', ' ')}`, link: `/hr/recruitment/requisitions/${a.requisitionId}` });
+  await notify({ userIds: input.panelUserIds, type: 'interview.scheduled', bodyAr: `${a.fullNameAr} — ${r?.titleAr ?? ''} الجولة ${input.round} في ${formatRiyadhDateTime(input.scheduledAt)}`, link: `/hr/recruitment/requisitions/${a.requisitionId}` });
   return iv;
 }
 export async function recordInterviewResult(iv: InstanceType<typeof Interview>, input: { state: 'done' | 'no_show' | 'cancelled'; scores: { criterion: string; value: number }[]; recommendation?: string; notes?: string }, user: UserDoc, actor: Actor) {

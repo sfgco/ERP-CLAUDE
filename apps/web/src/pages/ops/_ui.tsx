@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { isoDatesInText } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { useCanOpen } from '@/shared/layout/guards';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
@@ -86,19 +87,24 @@ export function FilesInput({ files, onChange, label, camera }: { files: Picked[]
   );
 }
 export function LogList({ items }: { items: LogRow[] }) {
+  const { t } = useTranslation();
   const { formatDateTime } = usePrefs();
   if (!items.length) return null;
   return (
     <ol className="space-y-2 text-sm">
-      {items.map((e, i) => (
-        <li key={i} className="border-s-2 border-slate-200 ps-3">
-          <div className="font-medium text-slate-800">{e.labelAr}</div>
-          <div className="text-xs text-slate-500">
-            {e.byName} — {formatDateTime(e.at)}
-          </div>
-          {e.note && <div className="text-slate-700">{e.note}</div>}
-        </li>
-      ))}
+      {items.map((e, i) => {
+        // A date in an older row's text is shown in the reader's format; the rows themselves are never rewritten (QA-e SUS-2).
+        const note = [e.note && isoDatesInText(e.note, formatDateTime), e.scheduledAt ? t('common.appointmentAt', { at: formatDateTime(e.scheduledAt) }) : ''].filter(Boolean).join(' — ');
+        return (
+          <li key={i} className="border-s-2 border-slate-200 ps-3">
+            <div className="font-medium text-slate-800">{e.labelAr}</div>
+            <div className="text-xs text-slate-500">
+              {e.byName} — {formatDateTime(e.at)}
+            </div>
+            {note && <div className="text-slate-700">{note}</div>}
+          </li>
+        );
+      })}
     </ol>
   );
 }

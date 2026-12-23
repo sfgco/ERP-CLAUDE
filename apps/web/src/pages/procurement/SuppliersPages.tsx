@@ -300,7 +300,7 @@ export function PrcSupplierRequestsPage() {
       <PageHeader title={t('prc.suppliers.requests')} subtitle={t('prc.suppliers.requestsSubtitle')} actions={q.data.can.create ? <Button onClick={() => setCreating(true)}>{t('prc.suppliers.newRequest')}</Button> : undefined} />
       <div className="mb-3 flex flex-wrap gap-2">
         {(['pending', 'added', 'rejected', ''] as const).map((s) => (
-          <Button key={s || 'all'} variant={state === s ? 'primary' : 'secondary'} onClick={() => setState(s)}>
+          <Button key={s || 'all'} variant={state === s ? 'primary' : 'secondary'} aria-pressed={state === s} onClick={() => setState(s)}>
             {s ? t(`prc.suppliers.requestStates.${s}`) : t('common.all')}
           </Button>
         ))}

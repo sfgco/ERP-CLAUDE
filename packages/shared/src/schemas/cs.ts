@@ -40,6 +40,43 @@ export const CS_CONVERSATION_TYPE_AR: Record<CsConversationType, string> = {
 /** «الأولوية: عالية، متوسطة، منخفضة» [CS §6.5] — the spec's three levels. */
 export const CS_PRIORITIES = ['high', 'medium', 'low'] as const;
 export type CsPriority = (typeof CS_PRIORITIES)[number];
+/**
+ * The names of Customer Service's log types — the same words as the page's `cs.log` (a web test keeps them equal) —
+ * for a log another module shows: the Operations and IT pages of a transfer (QA-e).
+ */
+export const CS_LOG_AR: Record<string, string> = {
+  created: 'سُجلت المحادثة',
+  edited: 'عُدلت البيانات',
+  customer_linked: 'رُبطت بملف العميل',
+  assigned: 'أُسندت',
+  taken: 'استلمها الموظف',
+  reassigned: 'أُعيد إسنادها',
+  start: 'بدء المعالجة',
+  await_reply: 'بانتظار رد العميل',
+  resume: 'متابعة المعالجة',
+  complete: 'سُجلت نتيجة المعالجة',
+  return_to_work: 'أُعيدت إلى المعالجة',
+  close: 'أُغلقت',
+  dismiss: 'أُغلق تواصل غير مصنف',
+  transfer: 'أُحيلت إلى قسم آخر',
+  transfer_result: 'عادت نتيجة التحويل',
+  rated: 'سُجل تقييم العميل',
+  message_inbound: 'رسالة من العميل',
+  message_outbound: 'رد على العميل',
+  message_call: 'مكالمة',
+  message_internal_note: 'ملاحظة داخلية',
+  response_overdue: 'تجاوزت المدة المستهدفة للرد الأول',
+  resolution_overdue: 'تجاوزت المدة المستهدفة للمعالجة',
+  lead_referred: 'سُجل عميل محتمل وأُحيل',
+  ask_cs: 'طلب القسم معلومات من خدمة العملاء',
+  answer: 'ردّت خدمة العملاء على استفسار القسم',
+  return_misrouted: 'أعاد القسم الطلب: ليس من اختصاصه',
+  send_back: 'أُعيد إلى القسم لاستكمال المعالجة',
+  withdraw: 'سُحب التحويل',
+  overdue: 'تجاوز الموعد المستهدف للمعالجة',
+  document_sent: 'أُرسل مستند للعميل',
+  email_composed: 'كُتبت رسالة بريد',
+};
 export const CS_PRIORITY_AR: Record<CsPriority, string> = { high: 'عالية', medium: 'متوسطة', low: 'منخفضة' };
 
 /** «حالة الطلب» [CS §6.5], verbatim and in the spec's order. */
