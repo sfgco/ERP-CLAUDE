@@ -11,6 +11,8 @@ import { canAccessDiscussion, discussionByNumber } from './core/discussions/serv
 import { runEventReminders } from './core/calendar/jobs';
 import { runDocumentExpiryAlerts } from './core/documents/service';
 import { registerExportResource } from './core/export/service';
+import { ensureCodingRegistry, registerCodingCore } from './core/coding';
+import { withCodingGrants } from './core/coding/roles';
 import { User } from './core/auth/model';
 import { Department } from './core/org/model';
 import { Role } from './core/rbac/model';
@@ -25,6 +27,7 @@ import { HR_FINANCE_GRANTS, registerHrModule } from './modules/hr';
 import { HR_WORKFLOWS } from './modules/hr/workflows';
 import { registerKpiDefinitions } from './core/kpi/registry';
 import {
+  CODING_SEED,
   DEFAULT_SUS_INDICATORS,
   DEFAULT_SUS_MATERIALS,
   DEPARTMENT_CODES,
@@ -137,6 +140,8 @@ export function registerModules(): void {
   registerLegalModule();
   registerGovernanceModule();
   registerBdModule();
+  // «الترميز» [POL-ADM-001; DECISIONS §47]: «سجل الترميز» in the export builder.
+  registerCodingCore();
   // KPI registry (CLAUDE.md "KPI framework"): the codes an HR goal may point at [HR §3.7 «ربط الأهداف بمؤشرات أداء القسم»].
   registerKpiDefinitions([
     ...SALES_KPI_CODES.map((code) => ({ code, nameAr: SALES_KPI_AR[code], unit: code === 'sales.revenue' ? ('halalas' as const) : code === 'sales.tons_sold' ? ('kg' as const) : code === 'sales.avg_collection_days' ? ('days' as const) : ('bp' as const), direction: code === 'sales.avg_collection_days' ? ('lower' as const) : ('higher' as const), module: 'sales' })),
@@ -199,7 +204,8 @@ export function baselineDefinitions() {
   );
   return {
     logicVersion: BASELINE_LOGIC_VERSION,
-    roles: [...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES, ...SUSTAINABILITY_ROLES, ...CS_ROLES, ...OPS_ROLES, ...PROCUREMENT_ROLES, ...IT_ROLES, ...LEGAL_ROLES, ...GOV_ROLES, ...BD_ROLES],
+    // NUM1 [DECISIONS §47 C10]: «سجل الترميز» for Governance, the executive and every department manager (his department).
+    roles: withCodingGrants([...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES, ...SUSTAINABILITY_ROLES, ...CS_ROLES, ...OPS_ROLES, ...PROCUREMENT_ROLES, ...IT_ROLES, ...LEGAL_ROLES, ...GOV_ROLES, ...BD_ROLES]),
     workflows: [...DEFAULT_WORKFLOWS, ...SALES_WORKFLOWS, ...HR_WORKFLOWS, ...MARKETING_WORKFLOWS, ...SUSTAINABILITY_WORKFLOWS, ...CS_WORKFLOWS, ...FINANCE_WORKFLOWS, ...PROCUREMENT_WORKFLOWS],
     // The official departments (DECISIONS §3): a department added to DEPARTMENT_CODES after the first bootstrap
     // (legal, governance, …) changes the hash, so it appears on a deployed stage with the next deploy.
@@ -208,6 +214,8 @@ export function baselineDefinitions() {
     susIndicators: DEFAULT_SUS_INDICATORS,
     marketingMetrics: MKT_BUILTIN_METRICS,
     salesTags: DEFAULT_SALES_TAGS,
+    // NUM1 [POL-ADM-001; DECISIONS §47]: the policy's 26 codes.
+    codingRegistry: CODING_SEED,
   };
 }
 export type BaselineDefinitions = ReturnType<typeof baselineDefinitions>;
@@ -244,6 +252,7 @@ export async function applyBaseline(): Promise<{ departmentsCreated: number; rep
   await ensureSustainabilityIndicators(); // the three impact indicators of SUS §2.1, without units or factors
   await ensureMarketingMetrics(); // the fields of MKT §12.1 and the KPIs of MKT §4
   await ensureDefaultTags('sales', DEFAULT_SALES_TAGS); // [SAL §10.4]
+  await ensureCodingRegistry(defs.codingRegistry); // the policy's 26 codes; a deactivation stays [DECISIONS §47 C8]
   await backfillIdentityHashes();
   // g6 [GOV §1.4; answer a]: the six modules' own target rows are carried into the one target store, once (idempotent).
   await takeOverModuleTargets();

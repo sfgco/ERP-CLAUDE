@@ -51,6 +51,11 @@ const envSchema = z.object({
   SCRYPT_LOG2_N: z.coerce.number().int().min(12).max(20).default(17),
   APP_URL: z.string().default(`http://localhost:${webPort}`),
   /**
+   * Origins, besides APP_URL's, that may send a write to the API (comma-separated, e.g. a second staging domain) —
+   * core/http/csrf.ts, DECISIONS §48 «CSRF». Empty: APP_URL's origin only (and its loopback aliases outside production).
+   */
+  CSRF_ALLOWED_ORIGINS: z.string().optional(),
+  /**
    * Proxy hops in front of the API whose X-Forwarded-For entries are trusted (review E11). Locally 1 (Vite proxy);
    * CloudFront → API Gateway → Lambda = 2 (the client address is the entry before the two proxies).
    */
