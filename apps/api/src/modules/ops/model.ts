@@ -1,5 +1,5 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
-import { OPS_PHASES, OPS_SOURCE_TYPES } from '@eayni/shared';
+import { OPS_ISSUED_REPORT_STATES, OPS_PHASES, OPS_SOURCE_TYPES } from '@eayni/shared';
 
 const oid = Schema.Types.ObjectId;
 
@@ -320,3 +320,43 @@ const reportEntrySchema = new Schema(
 );
 reportEntrySchema.index({ report: 1, period: 1, kind: 1, key: 1, version: 1 }, { unique: true });
 export const OpsReportEntry = model('OpsReportEntry', reportEntrySchema);
+
+// ---- NUM2: «التقرير الشهري» issued [POL-ADM-001; OPS §5, §6; DECISIONS §47 «NUM2: التشغيل»] ------------------------
+/**
+ * One issued «التقرير الشهري»: the month's report as it was at its «إصدار نهائي», frozen as the JSON the page reads, with
+ * its official code `RPT-MON-YYYY-NNN` from the coding core, issued in the same transaction. The snapshot, the code, the
+ * month and the issuer never change; only the state moves (an amended version supersedes it, or it is cancelled with its
+ * reason — the code stays). A month has at most one `issued` report (the partial unique index).
+ */
+const issuedReportSchema = new Schema(
+  {
+    report: { type: String, enum: ['monthly'], required: true },
+    period: { type: String, required: true },
+    code: { type: String, required: true, unique: true },
+    /** The report as the page reads it at the issue — JSON, so a figure never changes after. */
+    snapshot: { type: String, required: true },
+    issuedAt: { type: Date, required: true },
+    issuedByUserId: { type: oid, ref: 'User', required: true },
+    issuedByName: { type: String, default: '' },
+    state: { type: String, enum: OPS_ISSUED_REPORT_STATES, required: true, default: 'issued' },
+    /** «إصدار معدّل»: the report it replaces, its code and the reason; on the original, the one that replaced it. */
+    amendsId: { type: oid, default: null },
+    amendsCode: { type: String, default: null },
+    amendmentReason: { type: String, default: '' },
+    amendedById: { type: oid, default: null },
+    amendedByCode: { type: String, default: null },
+    supersededAt: { type: Date, default: null },
+    cancelledAt: { type: Date, default: null },
+    cancelledByUserId: { type: oid, default: null },
+    cancelledByName: { type: String, default: '' },
+    cancelReason: { type: String, default: '' },
+  },
+  { versionKey: false },
+);
+issuedReportSchema.index({ report: 1, period: 1, issuedAt: -1 });
+issuedReportSchema.index(
+  { report: 1, period: 1 },
+  { unique: true, partialFilterExpression: { state: 'issued' }, name: 'one_issued_per_period' },
+);
+export type OpsIssuedReportDoc = InferSchemaType<typeof issuedReportSchema>;
+export const OpsIssuedReport = model('OpsIssuedReport', issuedReportSchema);

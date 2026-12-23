@@ -13,6 +13,8 @@ import { Branch, Site } from './core/org/model';
 import { OpsContainer, OpsVehicle } from './modules/ops/model';
 import { createContainer, moveContainers, receiveFromSupplier } from './modules/ops/containers.service';
 import { bookVehicle, createVehicle } from './modules/ops/vehicles.service';
+import { OpsIssuedReport } from './modules/ops/model';
+import { issueMonthlyReport } from './modules/ops/coding';
 
 /**
  * Operations sample data [OPS; DECISIONS §28]. Every person, site, plate and container number here is invented.
@@ -60,7 +62,8 @@ export async function seedOps(): Promise<Record<string, number>> {
   }
   const visits = await seedVisits();
   const resources = await seedResources();
-  const out = { jobs, teams, assigned, ...visits, ...resources };
+  const issuedReports = await seedIssuedReport();
+  const out = { jobs, teams, assigned, ...visits, ...resources, issuedReports };
   logger.info(out, 'sample Operations data');
   return out;
 }
@@ -164,4 +167,20 @@ async function seedResources(): Promise<{ containers: number; vehicles: number }
   await createVehicle(manager, { plate: 'تجريبي-٢٠٢', typeLabel: 'مركبة جمع صغيرة', serviceTypes: ['جمع'], capacity: { value: 2, unit: 'طن' }, homeSiteId: String(riyadhSite!._id), homeRegion: 'الرياض', homeCity: 'الرياض', serviceAreas: [{ region: 'الرياض' }] });
   if (rentalVisit) await bookVehicle(desk, { vehicleId: v1._id, from: rentalVisit.scheduledStart.toISOString(), to: rentalVisit.scheduledEnd.toISOString(), visitId: String(rentalVisit._id) });
   return { containers: ids.length + 2, vehicles: await OpsVehicle.countDocuments() };
+}
+
+/**
+ * NUM2 [POL-ADM-001; DECISIONS §47 «NUM2: التشغيل»]: last month's «التقرير الشهري» issued by the Operations manager
+ * through the service — an issued snapshot with its `RPT-MON` code from the coding core. The current month stays the
+ * live draft, with no code.
+ */
+async function seedIssuedReport(): Promise<number> {
+  if (await OpsIssuedReport.exists({})) return 0;
+  const khalid = await User.findOne({ email: 'khalid@eayni.local', status: 'active' });
+  if (!khalid) return 0;
+  const now = new Date();
+  const riyadh = new Date(now.getTime() + 3 * 3600_000);
+  const last = new Date(Date.UTC(riyadh.getUTCFullYear(), riyadh.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
+  await issueMonthlyReport(await reqOf(khalid), { period: last }, now);
+  return 1;
 }

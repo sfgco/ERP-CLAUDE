@@ -42,6 +42,10 @@ import {
   opsDashboardQuerySchema,
 } from '@eayni/shared';
 import {
+  amendOpsMonthlyReportSchema,
+  cancelOpsMonthlyReportSchema,
+  issueOpsMonthlyReportSchema,
+  listOpsIssuedReportsQuerySchema,
   opsMonthlyReportQuerySchema,
   saveOpsAppCountsSchema,
   saveOpsMonthlyEvidenceSchema,
@@ -53,6 +57,7 @@ import { forbidden } from '../../core/http/errors';
 import { rememberPerRequest } from '../../core/http/requestMemo';
 import { assertDesk, assertManager, opsReach } from './access';
 import * as monthly from './monthlyReport';
+import * as coding from './coding';
 
 /**
  * Operations API [OPS], mounted at `/api/v1/ops`. The services decide who may do what (desk, manager, field staff,
@@ -211,3 +216,21 @@ r.get(
     res.send(file);
   }),
 );
+// NUM2 [POL-ADM-001; DECISIONS §47 «NUM2: التشغيل»]: «إصدار نهائي» of an ended month — an issued snapshot with its
+// `RPT-MON` code — then «إصدار معدّل» or «إلغاء» of it; the Operations manager only. Read by whoever reads the report.
+const monthlyIssuer = manager('الإصدار النهائي للتقرير الشهري لمدير التشغيل');
+r.get('/reports/monthly/issued', ...authed, noStore, validate(listOpsIssuedReportsQuerySchema, 'query'), json((req) => coding.listIssuedReports(req, req.query as { period?: string })));
+r.post('/reports/monthly/issue', ...authed, monthlyIssuer, validate(issueOpsMonthlyReportSchema), json((req) => coding.issueMonthlyReport(req, req.body), 201));
+r.get('/reports/monthly/issued/:id', ...authed, noStore, json((req) => coding.getIssuedReport(req, req.params.id)));
+r.get(
+  '/reports/monthly/issued/:id/xlsx',
+  ...authed,
+  asyncHandler(async (req, res) => {
+    const { file, name } = await coding.issuedReportXlsx(req as AuthedRequest, req.params.id);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+    res.send(file);
+  }),
+);
+r.post('/reports/monthly/issued/:id/amend', ...authed, monthlyIssuer, validate(amendOpsMonthlyReportSchema), json((req) => coding.amendMonthlyReport(req, req.params.id, req.body), 201));
+r.post('/reports/monthly/issued/:id/cancel', ...authed, monthlyIssuer, validate(cancelOpsMonthlyReportSchema), json((req) => coding.cancelMonthlyReport(req, req.params.id, req.body)));

@@ -1,5 +1,6 @@
 import {
   OPS_APP_COUNT_SOURCE_AR,
+  OPS_ISSUED_REPORT_STATE_AR,
   OPS_MONTHLY_BLOCKS,
   OPS_MONTHLY_BLOCK_AR,
   OPS_MONTHLY_BLOCK_DEPARTMENTS,
@@ -8,8 +9,10 @@ import {
   TARGET_STATUS_AR,
   normalizeArabic,
   opsErrorRateMeasure,
+  opsMonthEnded,
   opsOnTimeMeasure,
   type OpsAppCountSource,
+  type OpsIssuedReportState,
   type OpsMonthlyBlock,
   type OpsMonthlyNoteSection,
   type OpsMonthlySalesRow,
@@ -34,14 +37,15 @@ import { complaintTransfersTo, ratingFacts } from '../cs/reads';
 import { scrapDirection } from '../sales/scrapFinance';
 import { assertManager, perm, userNames } from './access';
 import { jobFilter, syncJobs } from './jobs.service';
-import { OpsJob, OpsReportEntry, OpsVisit } from './model';
+import { OpsIssuedReport, OpsJob, OpsReportEntry, OpsVisit } from './model';
 import { opsManagerUserIds } from './people';
 import { WeightReceipt } from './weights/model';
 
 /**
  * «التقرير الشهري» [OPS §5, §6; the reviewer's template «التقرير الشهري لقسم إدارة المشاريع»; DECISIONS §44 N5 — Q17–Q30,
  * Q48–Q50, O3–O5, O8]: the template's head and its three sections, in its order, computed live from the records every time
- * it is opened (no issued copy). Nothing is typed but the manager's «ملاحظات» under two sections, the typed reference and
+ * it is opened — a live draft, not the official report: an ended month is made official by «إصدار نهائي» (`coding.ts`,
+ * an issued snapshot with its `RPT-MON` code — DECISIONS §47 «NUM2: التشغيل»). Nothing is typed but the manager's «ملاحظات» under two sections, the typed reference and
  * files beside «موقع الشاهد», and the three counts of «التطبيق» until the app is linked — each kept as append-only versions.
  *  - «رضاء العملاء» is Customer Service's read (CS-b): counts and the rate only; the two repeated figures stay «—».
  *  - «تنفيذ الطلبات في الوقت»: four blocks, each computed apart; the three computed ones add up to the intake of the month.
@@ -488,7 +492,8 @@ async function salesSection(period: string, cell: (kind: EntryKind, key: string)
 }
 
 // ---- The page ----------------------------------------------------------------------------------------------------
-async function assertReader(req: AuthedRequest) {
+/** Who reads «التقرير الشهري», live or issued: the Operations manager and the executive (`ops.reports:view`). */
+export async function assertReader(req: AuthedRequest) {
   if (!(await perm(req, 'ops.reports', 'view')))
     throw forbidden('التقرير الشهري لمدير التشغيل والإدارة التنفيذية');
 }
@@ -525,15 +530,47 @@ export async function buildMonthlyReport(period: string, now = new Date()) {
   };
 }
 
+export type MonthlyReportData = Awaited<ReturnType<typeof buildMonthlyReport>>;
+
+/** The month's live issued report, if any: its code, its issue and its issuer (DECISIONS §47 «NUM2: التشغيل»). */
+async function issuedOf(period: string) {
+  const row = await OpsIssuedReport.findOne({ report: 'monthly', period, state: 'issued' })
+    .select('code issuedAt issuedByName state')
+    .lean();
+  return row
+    ? {
+        _id: String(row._id),
+        code: row.code,
+        issuedAt: row.issuedAt,
+        issuedByName: row.issuedByName ?? '',
+        state: row.state as OpsIssuedReportState,
+        stateAr: OPS_ISSUED_REPORT_STATE_AR[row.state as OpsIssuedReportState],
+      }
+    : null;
+}
+
 export async function monthlyReport(req: AuthedRequest, q: { period?: string }) {
   await assertReader(req);
-  const period = q.period ?? riyadhPeriod();
-  const [built, canWrite, canExport] = await Promise.all([
-    buildMonthlyReport(period),
+  const now = new Date();
+  const period = q.period ?? riyadhPeriod(now);
+  const [built, canWrite, canExport, issued] = await Promise.all([
+    buildMonthlyReport(period, now),
     isManager(req),
     perm(req, 'ops.reports', 'export').then(Boolean),
+    issuedOf(period),
   ]);
-  return { ...built, generatedAt: new Date(), canWrite, canExport };
+  const ended = opsMonthEnded(period, riyadhPeriod(now));
+  return {
+    ...built,
+    generatedAt: now,
+    canWrite,
+    canExport,
+    /**
+     * This view is the live draft, never the official report (POL-ADM-001): «إصدار نهائي» of an ended month, by the
+     * Operations manager, stores the issued snapshot with its code; a month that has one is amended, not issued again.
+     */
+    issue: { ended, issued, canIssue: canWrite && ended && !issued },
+  };
 }
 
 // ---- The typed cells ----------------------------------------------------------------------------------------------
@@ -679,14 +716,23 @@ const sar = (h: number | null | undefined) => (h === null || h === undefined ? '
 const pct = (v: number | null) => (v === null ? '—' : `${(v / 100).toFixed(1)}%`);
 const dash = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v);
 
-/** «تصدير Excel» of «التقرير الشهري»: the head and the three sections in the template's order, the same figures. */
-export async function monthlyReportXlsx(
-  req: AuthedRequest,
-  q: { period?: string },
-): Promise<{ file: Buffer; name: string }> {
-  if (!(await perm(req, 'ops.reports', 'export')))
-    throw forbidden('تصدير التقرير الشهري لمدير التشغيل والإدارة التنفيذية');
-  const r = await monthlyReport(req, q);
+/**
+ * What the head of the workbook says about the report's standing: the live draft says it is not the official report;
+ * an issued snapshot carries its code, state and issue (POL-ADM-001; DECISIONS §47 «NUM2: التشغيل»).
+ */
+export type MonthlyReportMark =
+  { draft: true } | { draft: false; code: string; stateAr: string; issuedAt: string; issuedByName: string };
+
+/** The workbook of a report — live or issued — the head and the three sections in the template's order. */
+export async function monthlyReportWorkbook(r: MonthlyReportData, mark: MonthlyReportMark): Promise<Buffer> {
+  const standing: [string, string][] = mark.draft
+    ? [['حالة التقرير', 'مسودة حية — ليس تقريراً رسمياً صادراً']]
+    : [
+        ['رمز التقرير', mark.code],
+        ['حالة التقرير', mark.stateAr],
+        ['تاريخ الإصدار', mark.issuedAt],
+        ['صدر بواسطة', mark.issuedByName || '—'],
+      ];
   const s = r.satisfaction;
   const cols = r.sales.columns;
   const areaName = (c: AreaColumn) => (c.key === OPS_UNPLACED_AREA ? 'غير محددة' : c.nameAr);
@@ -710,6 +756,7 @@ export async function monthlyReportXlsx(
     {
       title: 'التقرير الشهري — التشغيل',
       head: [
+        ...standing,
         ['السنة', String(r.year)],
         ['الشهر', String(r.month)],
         ['المسؤول', r.responsible.join('، ') || '—'],
@@ -803,6 +850,18 @@ export async function monthlyReportXlsx(
       totals: [['ملاحظات', r.sales.note.current?.text ?? '', ...cols.map(() => ''), '', '']],
     },
   ]);
+  return file;
+}
+
+/** «تصدير Excel» of the live «التقرير الشهري» — marked as the live draft, not the official report. */
+export async function monthlyReportXlsx(
+  req: AuthedRequest,
+  q: { period?: string },
+): Promise<{ file: Buffer; name: string }> {
+  if (!(await perm(req, 'ops.reports', 'export')))
+    throw forbidden('تصدير التقرير الشهري لمدير التشغيل والإدارة التنفيذية');
+  const r = await monthlyReport(req, q);
+  const file = await monthlyReportWorkbook(r, { draft: true });
   await recordAudit(actorFrom(req), {
     action: 'export',
     resource: 'ops.reports',
