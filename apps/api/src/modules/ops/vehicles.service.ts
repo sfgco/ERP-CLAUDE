@@ -92,7 +92,7 @@ export async function getVehicle(req: AuthedRequest, id: string) {
   if (!v) throw notFound();
   const [card] = await vehicleCards([v]);
   const [bookings, events] = await Promise.all([OpsVehicleBooking.find({ vehicleId: v._id }).sort({ from: -1 }).limit(100).lean(), OpsVehicleEvent.find({ vehicleId: v._id }).sort({ at: 1 }).lean()]);
-  return { ...card, bookings: await bookingCards(bookings), events: events.map((e) => ({ _id: String(e._id), type: e.type, from: e.from ?? null, to: e.to ?? null, note: e.note ?? '', byName: e.byName ?? '', at: e.at })), can: { edit: r.manager, status: r.desk, retire: r.manager, book: r.desk } };
+  return { ...card, bookings: await bookingCards(bookings), events: events.map((e) => ({ _id: String(e._id), type: e.type, from: e.from ?? null, to: e.to ?? null, note: e.note ?? '', bookedFrom: e.bookedFrom ?? null, bookedTo: e.bookedTo ?? null, byName: e.byName ?? '', at: e.at })), can: { edit: r.manager, status: r.desk, retire: r.manager, book: r.desk } };
 }
 export async function bookingCards(rows: Row[]) {
   const visits = await OpsVisit.find({ _id: { $in: rows.map((b) => b.visitId).filter(Boolean) } }).select('number beneficiaryName').lean();
@@ -160,7 +160,8 @@ export async function bookVehicle(req: AuthedRequest, input: OpsBookingInput) {
     await OpsVehicle.updateOne({ _id: v._id }, { $inc: { __bookingVersion: 1 } }, { session, strict: false });
     const [doc] = await OpsVehicleBooking.create([{ vehicleId: v._id, from, to, visitId: visit?._id, driverUserId: driver, state: 'booked', notes: input.notes, byUserId: req.auth.user._id }], { session });
     if (visit) await OpsVisit.updateOne({ _id: visit._id }, { $set: { vehicleBookingId: doc._id } }, { session });
-    await OpsVehicleEvent.create([{ vehicleId: v._id, type: 'booked', to: `${from.toISOString()} — ${to.toISOString()}`, note: visit?.number, byUserId: req.auth.user._id, byName: req.auth.user.displayNameAr }], { session });
+    // The window is kept as dates; the page shows them in its own format (QA-e SUS-2).
+    await OpsVehicleEvent.create([{ vehicleId: v._id, type: 'booked', bookedFrom: from, bookedTo: to, note: visit?.number, byUserId: req.auth.user._id, byName: req.auth.user.displayNameAr }], { session });
     await recordAudit(actorFrom(req), { action: 'create', resource: 'ops.vehicles.bookings', resourceId: String(doc._id), after: { plate: v.plate, from, to, visit: visit?.number } }, session);
     return doc;
   });

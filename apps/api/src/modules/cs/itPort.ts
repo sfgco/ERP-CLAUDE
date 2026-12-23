@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { itStatusOfTransfer, type ItActionDescriptor, type ItActionField, type ItPriority } from '@eayni/shared';
+import { CS_LOG_AR, itStatusOfTransfer, type ItActionDescriptor, type ItActionField, type ItPriority } from '@eayni/shared';
 import { badRequest, forbidden, notFound } from '../../core/http/errors';
 import type { ItSourceDetail, ItSourcePort, ItSourceRow } from '../it/ports';
 import { CsTransfer } from './model';
@@ -85,7 +85,7 @@ export const csTransferItPort: ItSourcePort = {
         { labelAr: 'نتيجة المعالجة', value: t.result },
       ].filter((f) => f.value),
       attachmentIds: [...t.attachmentIds, ...t.resultAttachmentIds],
-      log: t.log.map((e) => ({ at: e.at, byName: e.byName, labelAr: e.to ?? e.type, note: e.note ?? '' })),
+      log: t.log.map((e) => ({ at: e.at, byName: e.byName, labelAr: e.to ?? CS_LOG_AR[e.type] ?? 'غير معروف', note: e.note ?? '' })),
       actions,
       sourceLink: `/cs/transfers/${id}`,
     };

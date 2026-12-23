@@ -71,7 +71,7 @@ export function ItSecurityPage() {
       <PageHeader title={t('it.security.title')} subtitle={t('it.security.subtitle')} />
       <div className="mb-3 flex flex-wrap gap-2">
         {tabs.map((x) => (
-          <Button key={x} variant={x === tab ? 'primary' : 'secondary'} onClick={() => setParams(x === 'items' ? {} : { tab: x })}>
+          <Button key={x} variant={x === tab ? 'primary' : 'secondary'} aria-pressed={x === tab} onClick={() => setParams(x === 'items' ? {} : { tab: x })}>
             {t(`it.security.tabs.${x}`)}
           </Button>
         ))}

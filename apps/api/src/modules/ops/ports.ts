@@ -72,8 +72,8 @@ export interface OpsSourceDetail {
   /** Read-only facts for the Operations page, in the source's own words. */
   facts: { labelAr: string; value: string }[];
   attachmentIds: string[];
-  /** The source's own history (stage log, events), newest last. */
-  log: { at: Date; byName: string; labelAr: string; note: string }[];
+  /** The source's own history (stage log, events), newest last; an appointment set on a row is a date, never text (QA-e SUS-2). */
+  log: { at: Date; byName: string; labelAr: string; note: string; scheduledAt?: Date | null }[];
   /** Operations actions the caller may take now (the source's workflow filtered to the Operations side). */
   actions: OpsActionDescriptor[];
   /** Where the referring department reads the record. */

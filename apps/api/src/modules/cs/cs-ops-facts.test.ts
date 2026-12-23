@@ -5,6 +5,7 @@ import { opsApi as api, opsSetup } from '../../test/opsFixtures';
 import { setSetting } from '../../core/settings/service';
 import { Notification } from '../../core/notifications/model';
 import { SYSTEM_ACTOR } from '../../core/http/context';
+import { CsEvent } from './model';
 
 /**
  * CS-a [OPS §2.1; CS §6.6, §6.7; DECISIONS §44 Q4 (a)]: a transfer to Operations carries the customer's phone and address
@@ -50,6 +51,18 @@ describe('CS-a — a transfer’s phone and address in Operations [DECISIONS §4
     // The transfer stores neither: they are read from the file each time.
     const own = await api(fx.t.arwa).get(`/cs/transfers/${t._id}`);
     expect(JSON.stringify(own.body)).not.toContain('مبنى ٧٧');
+  });
+
+  it('QA-e: the transfer’s log on the Operations page names each row in Arabic, a row without a state by its type', async () => {
+    const fx = await opsSetup();
+    const t = await transferOf(fx, { contact: { name: 'متصل تجريبي', phone: '0500000064' } });
+    // A row with no state, as the overdue job writes it (the log is append-only; the row is added, never changed).
+    await CsEvent.create({ recordType: 'transfer', recordId: t._id, type: 'overdue', byName: 'النظام' });
+    const page = await api(fx.t.khalid).get(`/ops/requests/cs_transfer/${t._id}`);
+    expect(page.status, JSON.stringify(page.body)).toBe(200);
+    const labels = page.body.source.log.map((l: { labelAr: string }) => l.labelAr);
+    expect(labels).toContain('تجاوز الموعد المستهدف للمعالجة');
+    expect(labels.filter((l: string) => !/[\u0600-\u06FF]/.test(l))).toEqual([]);
   });
 
   it('a caller without a file: the phone the caller gave, and no address', async () => {

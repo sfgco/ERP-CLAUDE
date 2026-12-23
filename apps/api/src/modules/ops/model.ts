@@ -178,6 +178,10 @@ const visitEventSchema = new Schema(
     from: String,
     to: String,
     note: String,
+    // The appointment as dates (created: its start; rescheduled: the start before and after), shown by the page in its
+    // own format — never written into `to` or the note as text (QA-e SUS-2).
+    previousStart: Date,
+    scheduledStart: Date,
     byUserId: { type: oid },
     byName: String,
     at: { type: Date, default: () => new Date() },
@@ -287,9 +291,9 @@ const bookingSchema = new Schema(
 bookingSchema.index({ vehicleId: 1, from: 1, to: 1 });
 export const OpsVehicleBooking = model('OpsVehicleBooking', bookingSchema);
 
-/** Append-only log of a vehicle: status changes with their reason, driver changes. */
+/** Append-only log of a vehicle: status changes with their reason, driver changes, bookings (their window as dates — QA-e SUS-2). */
 const vehicleEventSchema = new Schema(
-  { vehicleId: { type: oid, required: true, index: true }, type: { type: String, required: true }, from: String, to: String, note: String, byUserId: { type: oid }, byName: String, at: { type: Date, default: () => new Date() } },
+  { vehicleId: { type: oid, required: true, index: true }, type: { type: String, required: true }, from: String, to: String, note: String, bookedFrom: Date, bookedTo: Date, byUserId: { type: oid }, byName: String, at: { type: Date, default: () => new Date() } },
   { versionKey: false },
 );
 export const OpsVehicleEvent = model('OpsVehicleEvent', vehicleEventSchema);

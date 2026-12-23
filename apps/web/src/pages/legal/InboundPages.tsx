@@ -59,10 +59,10 @@ function Decide({ m, onDone }: { m: InboundFull; onDone: () => void }) {
   return (
     <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
       <div className="flex flex-wrap gap-2">
-        <Button variant={mode === 'attach' ? 'primary' : 'secondary'} onClick={() => choose('attach')}>
+        <Button variant={mode === 'attach' ? 'primary' : 'secondary'} aria-pressed={mode === 'attach'} onClick={() => choose('attach')}>
           {t('legal.unmatched.attach')}
         </Button>
-        <Button variant={mode === 'discard' ? 'danger' : 'secondary'} onClick={() => choose('discard')}>
+        <Button variant={mode === 'discard' ? 'danger' : 'secondary'} aria-pressed={mode === 'discard'} onClick={() => choose('discard')}>
           {t('legal.unmatched.discard')}
         </Button>
       </div>

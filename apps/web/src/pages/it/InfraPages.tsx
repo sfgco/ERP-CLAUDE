@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { get, patch, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
-import { localInputToIso, isoToLocalInput } from '@/lib/dates';
+import { localInputToIso, isoToLocalInput, riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
@@ -27,6 +27,7 @@ const isoOf = (local: string) => localInputToIso(local) ?? '';
 const nowLocal = () => isoToLocalInput(new Date());
 const locBody = (l: { branchId: string; siteId: string }) => ({ branchId: l.branchId, siteId: l.siteId || null });
 
+/** Counting tiles that filter the list below; the chosen one is announced as pressed, not by its colour only (QA-e PRC-1). */
 export function Tiles({ items }: { items: { key: string; label: string; n: number; active: boolean; on: () => void }[] }) {
   return (
     <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -34,6 +35,7 @@ export function Tiles({ items }: { items: { key: string; label: string; n: numbe
         <button
           key={x.key}
           type="button"
+          aria-pressed={x.active}
           onClick={x.on}
           className={`rounded-lg border px-3 py-2 text-start ${x.active ? 'border-brand-600 bg-brand-50' : 'border-slate-200 bg-white hover:border-slate-300'}`}
         >
@@ -683,10 +685,18 @@ export function ItSystemsPage() {
   const [creating, setCreating] = useState(false);
   const kind = params.get('kindCode') ?? '';
   const state = params.get('state') ?? '';
+  // «أنظمة حرجة» (QA-e IT-2): the list is not paginated (the API returns every system), so the tile filters it here.
+  const critical = params.get('critical') === 'true';
   const set = (k: string, v: string) => {
     const next = new URLSearchParams(params);
     if (v) next.set(k, v);
     else next.delete(k);
+    setParams(next, { replace: true });
+  };
+  const all = () => {
+    const next = new URLSearchParams(params);
+    next.delete('state');
+    next.delete('critical');
     setParams(next, { replace: true });
   };
   const q = useQuery({
@@ -695,14 +705,15 @@ export function ItSystemsPage() {
   });
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   if (!q.data) return <Spinner />;
+  const items = critical ? q.data.items.filter((s) => s.critical) : q.data.items;
   return (
     <>
       <PageHeader title={t('it.systems.title')} subtitle={t('it.systems.subtitle')} actions={q.data.canEdit ? <Button onClick={() => setCreating(true)}>{t('it.systems.new')}</Button> : undefined} />
       <Tiles
         items={[
-          { key: 'all', label: t('it.systems.total'), n: q.data.counts.total, active: !state, on: () => set('state', '') },
+          { key: 'all', label: t('it.systems.total'), n: q.data.counts.total, active: !state && !critical, on: all },
           { key: 'down', label: t('it.systems.down'), n: q.data.counts.down, active: state === 'down', on: () => set('state', state === 'down' ? '' : 'down') },
-          { key: 'critical', label: t('it.systems.critical'), n: q.data.counts.critical, active: false, on: () => undefined },
+          { key: 'critical', label: t('it.systems.critical'), n: q.data.counts.critical, active: critical, on: () => set('critical', critical ? '' : 'true') },
         ]}
       />
       <div className="mb-3 max-w-xs">
@@ -715,11 +726,11 @@ export function ItSystemsPage() {
           ))}
         </Select>
       </div>
-      {!q.data.items.length ? (
+      {!items.length ? (
         <EmptyState title={t('it.systems.empty')} />
       ) : (
         <Table head={[t('it.systems.fields.name'), t('it.systems.fields.kind'), t('it.systems.fields.owner'), t('it.systems.fields.version'), t('it.systems.fields.state')]}>
-          {q.data.items.map((s) => (
+          {items.map((s) => (
             <tr key={s._id} className="border-t border-slate-100">
               <Td>
                 <Link to={`/it/systems/${s._id}`} className="text-brand-700">
@@ -995,14 +1006,17 @@ export function ItOutagesPage() {
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
   const state = params.get('state') ?? '';
+  // «هذا الشهر» filters on the API's own `from` (the first day of the Riyadh month), the figure its count is (QA-e).
+  const monthFirst = `${riyadhToday().slice(0, 8)}01`;
+  const from = params.get('from') ?? '';
   const q = useQuery({
-    queryKey: ['it', 'outages', state],
-    queryFn: () => get<{ canEdit: boolean; counts: { ongoing: number; thisMonth: number }; kinds: { code: string; labelAr: string }[]; items: OutageCard[] }>(`/it/outages${query({ state })}`),
+    queryKey: ['it', 'outages', state, from],
+    queryFn: () => get<{ canEdit: boolean; counts: { ongoing: number; thisMonth: number }; kinds: { code: string; labelAr: string }[]; items: OutageCard[] }>(`/it/outages${query({ state, from })}`),
   });
-  const set = (v: string) => {
+  const set = (k: 'state' | 'from', v: string) => {
     const next = new URLSearchParams(params);
-    if (v) next.set('state', v);
-    else next.delete('state');
+    if (v) next.set(k, v);
+    else next.delete(k);
     setParams(next, { replace: true });
   };
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
@@ -1012,8 +1026,8 @@ export function ItOutagesPage() {
       <PageHeader title={t('it.outages.title')} subtitle={t('it.outages.subtitle')} actions={q.data.canEdit ? <Button onClick={() => setCreating(true)}>{t('it.outages.new')}</Button> : undefined} />
       <Tiles
         items={[
-          { key: 'ongoing', label: t('it.outages.ongoing'), n: q.data.counts.ongoing, active: state === 'ongoing', on: () => set(state === 'ongoing' ? '' : 'ongoing') },
-          { key: 'month', label: t('it.outages.thisMonth'), n: q.data.counts.thisMonth, active: false, on: () => set('') },
+          { key: 'ongoing', label: t('it.outages.ongoing'), n: q.data.counts.ongoing, active: state === 'ongoing', on: () => set('state', state === 'ongoing' ? '' : 'ongoing') },
+          { key: 'month', label: t('it.outages.thisMonth'), n: q.data.counts.thisMonth, active: from === monthFirst, on: () => set('from', from === monthFirst ? '' : monthFirst) },
         ]}
       />
       {!q.data.items.length ? (

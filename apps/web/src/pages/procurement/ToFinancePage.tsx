@@ -23,7 +23,7 @@ export function PrcToFinancePage() {
       <PageHeader title={t('prc.toFinance.title')} subtitle={t('prc.toFinance.subtitle')} />
       <div className="mb-3 flex flex-wrap gap-2">
         {PRC_TO_FINANCE_VIEWS.map((v) => (
-          <Button key={v} variant={view === v ? 'primary' : 'secondary'} onClick={() => setView(v)}>
+          <Button key={v} variant={view === v ? 'primary' : 'secondary'} aria-pressed={view === v} onClick={() => setView(v)}>
             {PRC_TO_FINANCE_VIEW_AR[v]}
             {q.data ? ` (${q.data.counts[v]})` : ''}
           </Button>
