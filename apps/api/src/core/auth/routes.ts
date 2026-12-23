@@ -22,13 +22,19 @@ export const authRouter = Router();
 
 const limited = { error: { code: 'rate_limited', message: 'محاولات كثيرة، حاول بعد قليل' } };
 /**
+ * A limit in production; 1000 under the tests, which share one address — unless a test sets
+ * `AUTH_RATE_LIMITS=real` to check the production ceilings (core/http/security-2026-12-23.test.ts).
+ */
+const ceiling = (production: number) => () =>
+  isTest() && process.env.AUTH_RATE_LIMITS !== 'real' ? 1000 : production;
+/**
  * Login limits (go-live review E11): failures only, keyed by client IP + email, so an office behind one NAT
  * address is never locked out by successful logins; a coarse per-IP ceiling on failures catches sprays.
  * Counters live per Lambda container; the durable guard is the per-user lock in the database.
  */
 const loginLimiter = rateLimit({
   windowMs: 15 * 60_000,
-  limit: isTest() ? 1000 : 10,
+  limit: ceiling(10),
   skipSuccessfulRequests: true,
   // Unknown IP (viewer header missing) → key on the email alone, never on a shared placeholder (follow-up 2d).
   keyGenerator: (req) =>
@@ -39,7 +45,7 @@ const loginLimiter = rateLimit({
 });
 const loginIpLimiter = rateLimit({
   windowMs: 15 * 60_000,
-  limit: isTest() ? 1000 : 200,
+  limit: ceiling(200),
   skipSuccessfulRequests: true,
   skip: (req) => !clientIp(req), // no IP → no per-IP ceiling (would be one bucket for everyone)
   keyGenerator: (req) => clientIp(req) ?? 'ip-unknown',
@@ -51,12 +57,46 @@ const loginIpLimiter = rateLimit({
 /** Second-factor codes: tight per-IP limit on top of the per-session lock (security review A2). */
 const mfaLimiter = rateLimit({
   windowMs: 15 * 60_000,
-  limit: isTest() ? 1000 : 30,
+  limit: ceiling(30),
   skip: (req) => !clientIp(req),
   keyGenerator: (req) => clientIp(req) ?? 'ip-unknown',
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: { code: 'rate_limited', message: 'محاولات كثيرة، حاول بعد قليل' } },
+  message: limited,
+});
+
+/**
+ * Password reset (DECISIONS §48 «حد المحاولات»). The request answers 200 whether the address exists or not, so a
+ * failures-only limit would never count it: every request counts — per address and client IP (a mailbox is not
+ * flooded with reset mails), with a per-IP ceiling across addresses. Confirming a reset counts every attempt per IP.
+ * Unknown IP (the viewer header missing) → the address alone, never one shared bucket (follow-up 2d).
+ */
+const resetRequestLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: ceiling(5),
+  keyGenerator: (req) =>
+    `${clientIp(req) ?? 'ip-unknown'}|${String((req.body as { email?: string })?.email ?? '').toLowerCase()}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: limited,
+});
+const resetRequestIpLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: ceiling(30),
+  skip: (req) => !clientIp(req),
+  keyGenerator: (req) => clientIp(req) ?? 'ip-unknown',
+  standardHeaders: false,
+  legacyHeaders: false,
+  message: limited,
+});
+const resetConfirmLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: ceiling(10),
+  skip: (req) => !clientIp(req),
+  keyGenerator: (req) => clientIp(req) ?? 'ip-unknown',
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: limited,
 });
 
 const meta = (req: Request) => ({ ip: clientIp(req), userAgent: String(req.headers['user-agent'] ?? '') });
@@ -137,6 +177,7 @@ authRouter.post(
 
 authRouter.post(
   '/mfa/disable',
+  mfaLimiter,
   requireAuth(),
   validate(mfaCodeSchema),
   asyncHandler(async (req: AuthedRequest, res) => {
@@ -158,7 +199,8 @@ authRouter.post(
 
 authRouter.post(
   '/password/forgot',
-  loginLimiter,
+  resetRequestIpLimiter,
+  resetRequestLimiter,
   validate(forgotPasswordSchema),
   asyncHandler(async (req, res) => {
     const out = await auth.requestPasswordReset((req.body as { email: string }).email, meta(req));
@@ -168,7 +210,7 @@ authRouter.post(
 
 authRouter.post(
   '/password/reset',
-  loginLimiter,
+  resetConfirmLimiter,
   validate(resetPasswordSchema),
   asyncHandler(async (req, res) => {
     const { token, newPassword } = req.body as { token: string; newPassword: string };

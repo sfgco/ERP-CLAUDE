@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import type { Readable } from 'node:stream';
+import { Transform, type Readable } from 'node:stream';
 import type { S3Client } from '@aws-sdk/client-s3';
 import { env } from '../../config';
 import { hmac } from '../auth/crypto';
@@ -77,10 +77,28 @@ export class LocalStorageAdapter implements StorageAdapter {
     const url = `${env().API_URL}/api/v1/files/local/${encodeURIComponent(key)}?exp=${expiresAt}&sig=${sig}&name=${encodeURIComponent(fileName)}`;
     return { url, expiresAt: new Date(expiresAt).toISOString() };
   }
-  async write(key: string, body: Readable): Promise<number> {
+  /**
+   * Writes the stream to disk; with `maxBytes`, stops at the first byte beyond it and leaves no file
+   * (DECISIONS §48 «رفع الملفات»): returns -1 then.
+   */
+  async write(key: string, body: Readable, maxBytes = Infinity): Promise<number> {
     const p = this.pathFor(key);
     mkdirSync(dirname(p), { recursive: true });
-    await pipeline(body, createWriteStream(p));
+    let seen = 0;
+    const cap = new Transform({
+      transform(chunk: Buffer, _enc, done) {
+        seen += chunk.length;
+        if (seen > maxBytes) done(new Error('too large'));
+        else done(null, chunk);
+      },
+    });
+    try {
+      await pipeline(body, cap, createWriteStream(p));
+    } catch (e) {
+      if (existsSync(p)) unlinkSync(p);
+      if (seen > maxBytes) return -1;
+      throw e;
+    }
     return statSync(p).size;
   }
   read(key: string): Readable {
@@ -124,10 +142,12 @@ export class S3StorageAdapter implements StorageAdapter {
   async createUploadUrl(key: string, mimeType: string, size: number): Promise<UploadTarget> {
     const { PutObjectCommand } = await import('@aws-sdk/client-s3');
     const { getSignedUrl } = await import('@aws-sdk/s3-request-presigner');
+    // Content-Type and Content-Length are signed headers (DECISIONS §48 «رفع الملفات»): S3 refuses a PUT whose type or
+    // size differs from what /presign allowed. The SDK signs Content-Length by itself, Content-Type only when asked.
     const url = await getSignedUrl(
       await this.s3(),
       new PutObjectCommand({ Bucket: env().S3_BUCKET, Key: key, ContentType: mimeType, ContentLength: size }),
-      { expiresIn: TTL_MS / 1000 },
+      { expiresIn: TTL_MS / 1000, signableHeaders: new Set(['content-type']) },
     );
     return {
       url,

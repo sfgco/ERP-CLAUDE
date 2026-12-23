@@ -172,7 +172,7 @@ describe('QA 2026-12-14 — staging hosting [ERP-018, ERP-032]', () => {
       }
     ).resources.Resources;
 
-  it('every response of the distribution, web and /api, carries the security headers; the CSP is Report-Only [ERP-018]', () => {
+  it('every response of the distribution, web and /api, carries the security headers; the CSP is enforced on staging and Report-Only on every other stage [ERP-018; DECISIONS §48]', () => {
     const r = resources();
     const policy = r.WebSecurityHeadersPolicy;
     expect(policy.Type).toBe('AWS::CloudFront::ResponseHeadersPolicy');
@@ -186,23 +186,35 @@ describe('QA 2026-12-14 — staging hosting [ERP-018, ERP-032]', () => {
       ReferrerPolicy: 'strict-origin-when-cross-origin',
       Override: true,
     });
-    // Not enforced yet: blob: documents inherit the policy and the Governance print runs inline script (DECISIONS §41.7).
+    // The policy is a custom header whose name depends on the stage (DECISIONS §48 «CSP»; was always Report-Only,
+    // DECISIONS §41.7): the blob: print document's inline script is allowed by its hash now.
     expect(sec.ContentSecurityPolicy).toBeUndefined();
-    const csp = cfg.CustomHeadersConfig.Items.find(
-      (h) => h.Header === 'Content-Security-Policy-Report-Only',
-    )!;
-    expect(csp.Override).toBe(true);
+    const custom = (
+      yaml.load(readFileSync(root + 'serverless.yml', 'utf8'), { schema: CFN }) as {
+        custom: { cspHeaderByStage: Record<string, string>; cspHeaderName: string; csp: string };
+      }
+    ).custom;
+    expect(custom.cspHeaderByStage).toEqual({ staging: 'Content-Security-Policy' });
+    expect(custom.cspHeaderName).toBe(
+      "${self:custom.cspHeaderByStage.${self:provider.stage}, 'Content-Security-Policy-Report-Only'}",
+    );
+    const csp = cfg.CustomHeadersConfig.Items.find((h) => h.Header === '${self:custom.cspHeaderName}')!;
+    expect(csp.Value).toBe('${self:custom.csp}');
+    expect(csp.Override).toBe(false); // a response with its own policy (the API's templates) keeps it
     const directives = Object.fromEntries(
-      csp.Value.split(';').map((d) => {
+      custom.csp.split(';').map((d) => {
         const [name, ...values] = d.trim().split(/\s+/);
         return [name, values];
       }),
     );
     expect(directives['default-src']).toEqual(["'self'"]);
-    expect(directives['script-src']).toEqual(["'self'"]);
+    expect(directives['script-src'][0]).toBe("'self'");
+    expect(
+      directives['script-src'].slice(1).every((v: string) => /^'sha256-[A-Za-z0-9+/]+=*'$/.test(v)),
+    ).toBe(true);
     expect(directives['object-src']).toEqual(["'none'"]);
     expect(directives['base-uri']).toEqual(["'self'"]);
-    expect(directives['frame-ancestors']).toBeUndefined(); // ignored in Report-Only; X-Frame-Options does it
+    expect(directives['frame-ancestors']).toEqual(["'none'"]); // enforced stages; Report-Only ignores it (X-Frame-Options)
     const dist = (
       r.WebDistribution.Properties as {
         DistributionConfig: {

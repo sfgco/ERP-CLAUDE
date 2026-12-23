@@ -65,6 +65,14 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
       .json({ error: { code: 'payload_too_large', message: 'حجم بيانات الطلب أكبر من المسموح' } });
     return;
   }
+  // Other refusals of Express and its parsers carry their own 4xx status (an address that cannot be decoded, such as
+  // `/api/v1/tasks/%E0%A4%A`; a charset the parser does not know): a client error with a generic message — never
+  // their own text, which repeats the request (DECISIONS §48 «رسائل الأخطاء»).
+  const status = (err as { status?: unknown }).status;
+  if (typeof status === 'number' && status >= 400 && status < 500) {
+    res.status(status).json({ error: { code: 'bad_request', message: 'طلب غير صالح' } });
+    return;
+  }
   if (e?.name === 'MongoServerError' && e.code === 11000) {
     res
       .status(409)

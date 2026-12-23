@@ -25,7 +25,8 @@
     "wt:check": "node scripts/wt.mjs check",
     "wt:rm": "node scripts/wt.mjs rm",
     "wt:env": "node scripts/wt.mjs env",
-    "check:mobile": "node scripts/check-mobile.mjs"
+    "check:mobile": "node scripts/check-mobile.mjs",
+    "check:csp": "node scripts/check-csp.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

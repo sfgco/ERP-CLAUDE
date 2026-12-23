@@ -20,6 +20,22 @@ custom:
   webDomain: ${ssm:/eayni/${self:provider.stage}/web-domain, ''}
   webCertificateArn: ${ssm:/eayni/${self:provider.stage}/web-certificate-arn, ''}
   hostedZoneId: ${ssm:/eayni/${self:provider.stage}/hosted-zone-id, ''}
+  # Content security policy of the distribution (DECISIONS §48 «CSP»). Enforced on the stages named in
+  # cspHeaderByStage; every other stage — prod included, until it is decided with production — sends the same
+  # policy Report-Only. `pnpm check:csp` loads every page of the web build under the enforced policy before a stage
+  # is added here. The sha256 source allows the one inline script the server writes (the Governance hub's print
+  # document, opened as a blob: URL that inherits this policy); apps/api/src/core/http/csp.test.ts keeps the hashes
+  # in step with the code. frame-ancestors only works enforced; Report-Only browsers ignore it (X-Frame-Options DENY
+  # does that job there).
+  cspHeaderByStage:
+    staging: Content-Security-Policy
+  cspHeaderName: ${self:custom.cspHeaderByStage.${self:provider.stage}, 'Content-Security-Policy-Report-Only'}
+  csp: >-
+    default-src 'self'; script-src 'self' 'sha256-MguIPR6qNR8D3B+eAlK+bIRTZe8t3wkOY4B/56Me9FU=';
+    style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com;
+    img-src 'self' data: blob: https://*.amazonaws.com; connect-src 'self' https://*.amazonaws.com;
+    frame-src 'self' blob: https://*.amazonaws.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self';
+    form-action 'self'; frame-ancestors 'none'
 
 provider:
   name: aws
@@ -42,6 +58,9 @@ provider:
     # The CloudFront origin below (or the custom domain pointed at it): web and API share this origin,
     # so the SameSite=Lax session cookie and relative /api/v1 calls work (review F2).
     APP_URL: ${ssm:/eayni/${self:provider.stage}/app-url}
+    # Writes are accepted only from APP_URL's origin (DECISIONS §48 «CSRF»); a second domain of the same stage (the
+    # *.cloudfront.net name next to a custom domain) goes here, comma-separated. Optional.
+    CSRF_ALLOWED_ORIGINS: ${ssm:/eayni/${self:provider.stage}/csrf-allowed-origins, ''}
     COOKIE_SECURE: 'true'
     # Requests must come through CloudFront (follow-up 2): the distribution adds this secret origin header and the
     # API rejects anything without it; the client IP is read from CloudFront-Viewer-Address, not from X-Forwarded-For.
@@ -226,17 +245,16 @@ resources:
               OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
               ResponseHeadersPolicyId: !Ref WebSecurityHeadersPolicy # QA ERP-018
     # Security headers on every response of the distribution, web and /api alike (QA ERP-018, DECISIONS §41.7).
-    # HSTS, nosniff, frame denial and the referrer policy are enforced. The content security policy is sent
-    # Report-Only: browsers log what it would block without blocking anything. It cannot be enforced yet because
-    # documents the app opens as blob: URLs inherit it, and the Governance hub's print document runs an inline
-    # window.print(). frame-ancestors is left out of it because browsers ignore it in Report-Only; X-Frame-Options
-    # DENY does that job.
+    # HSTS, nosniff, frame denial and the referrer policy are enforced. The content security policy
+    # (custom.csp) is enforced on the stages of custom.cspHeaderByStage and Report-Only on the others (DECISIONS §48
+    # «CSP»). Override false: a response that already carries its own policy keeps it — the API's certificate and
+    # template pages send a stricter one (apps/api/src/core/templates/render.ts).
     WebSecurityHeadersPolicy:
       Type: AWS::CloudFront::ResponseHeadersPolicy
       Properties:
         ResponseHeadersPolicyConfig:
           Name: ${self:service}-${self:provider.stage}-security-headers
-          Comment: HSTS, nosniff, DENY framing, referrer policy; CSP Report-Only (QA ERP-018)
+          Comment: HSTS, nosniff, DENY framing, referrer policy; CSP enforced or Report-Only by stage (QA ERP-018)
           SecurityHeadersConfig:
             StrictTransportSecurity:
               AccessControlMaxAgeSec: 31536000
@@ -253,26 +271,34 @@ resources:
               Override: true
           CustomHeadersConfig:
             Items:
-              - Header: Content-Security-Policy-Report-Only
-                Override: true
-                Value: >-
-                  default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
-                  font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.amazonaws.com;
-                  connect-src 'self' https://*.amazonaws.com; frame-src 'self' blob: https://*.amazonaws.com;
-                  worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'
+              - Header: ${self:custom.cspHeaderName}
+                Override: false
+                Value: ${self:custom.csp}
     WebSpaRewriteFunction:
       Type: AWS::CloudFront::Function
       Properties:
         Name: ${self:service}-${self:provider.stage}-spa-rewrite
         AutoPublish: true
         FunctionConfig:
-          Comment: SPA routes (no file extension) → /index.html; attached to the web behaviour only
+          Comment: SPA routes (no file extension) → /index.html; dot-files and server probes → 404; web behaviour only
           Runtime: cloudfront-js-2.0
+        # A dot-file or dot-folder (/.env, /.git/config, /.aws/credentials; /.well-known/ excepted for the phone app's
+        # link files) and the admin pages of other servers (/wp-admin, /server-status…) are never part of the app:
+        # 404 with an empty body, not the app's page with 200 (DECISIONS §48 «المسارات الحساسة»).
         FunctionCode: |
           function handler(event) {
             var request = event.request;
             var uri = request.uri;
             if (uri.startsWith('/api/')) return request;
+            var segments = uri.split('/');
+            var hidden = false;
+            for (var i = 1; i < segments.length; i++) {
+              if (segments[i].charAt(0) === '.' && !(i === 1 && segments[i] === '.well-known')) hidden = true;
+            }
+            var probe = /^\/(wp-admin|wp-content|wp-includes|wp-login\.php|xmlrpc\.php|phpmyadmin|server-status|server-info|cgi-bin)(\/|$)/i;
+            if (hidden || probe.test(uri)) {
+              return { statusCode: 404, statusDescription: 'Not Found', headers: { 'cache-control': { value: 'no-store' } } };
+            }
             var last = uri.substring(uri.lastIndexOf('/') + 1);
             if (last.indexOf('.') === -1) request.uri = '/index.html';
             return request;
