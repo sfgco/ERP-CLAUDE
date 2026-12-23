@@ -755,6 +755,13 @@ describe('H3a §3.8 — training plan, needs, courses, participation and certifi
     expect(await Task.countDocuments({ 'source.type': 'training', 'source.id': course.body._id })).toBe(2);
     expect(await Notification.countDocuments({ type: 'training.nominated' })).toBe(2);
     expect((await CalendarEvent.findById(course.body.calendarEventId).lean())!.participantIds.map(String).sort()).toEqual([a.userId, b.userId].sort());
+    // QA-b HR-1: the course page reads the course's own fields — spreading the hydrated document gave `$__` and `_doc`
+    // but no `title` or `departmentIds`, and `/hr/training/:id` fell on `departmentIds.length`.
+    const page = await api(hr).get(`/hr/training/trainings/${course.body._id}`);
+    expect(page.status).toBe(200);
+    expect(page.body).toMatchObject({ number: course.body.number, title: 'السلامة المهنية في مواقع الفرز', kind: 'external', departmentIds: [String(ops._id)] });
+    expect(page.body).not.toHaveProperty('_doc');
+    expect(page.body.participants).toHaveLength(2);
     // Participation and certificates [HR §3.8.6–3.8.7]: the employee uploads a certificate; HR records the completion.
     const pA = nominated.body.items.find((p: { employeeId: string }) => p.employeeId === a.employeeId);
     const cert = await Attachment.create({ key: `test/${a.employeeId}-cert.pdf`, originalName: 'certificate.pdf', mimeType: 'application/pdf', size: 100, status: 'uploaded', uploadedBy: a.userId, uploadedAt: new Date() });

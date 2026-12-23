@@ -167,7 +167,9 @@ trainingRouter.get(
     const parts = await TrainingParticipant.find(pf).lean();
     const emps = await Employee.find({ _id: { $in: parts.map((p) => p.employeeId) } }).select('fullNameAr employeeNumber departmentId').lean();
     const en = new Map(emps.map((e) => [String(e._id), e]));
-    res.json({ ...t, participants: parts.map((p) => ({ ...p, employee: en.get(String(p.employeeId)) })) });
+    // QA-b HR-1: the course's own fields, not the document's internals — spreading a hydrated document gave `$__` and
+    // `_doc` but no `title`, `kind` or `departmentIds`, and the page fell on `departmentIds.length`.
+    res.json({ ...t.toObject(), participants: parts.map((p) => ({ ...p, employee: en.get(String(p.employeeId)) })) });
   }),
 );
 trainingRouter.patch(
