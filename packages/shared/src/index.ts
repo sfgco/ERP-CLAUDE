@@ -62,5 +62,6 @@ export * from './schemas/legal';
 export * from './schemas/governance';
 export * from './schemas/approvedAttachments';
 export * from './schemas/govLetters';
+export * from './schemas/govIncoming';
 export * from './schemas/targets';
 export * from './schemas/bd';

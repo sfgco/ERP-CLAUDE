@@ -7,8 +7,8 @@ import { CODE_EVENT_TYPES, CODE_STATES } from '@eayni/shared';
  * (controls 2, 4) — the hooks below refuse it at the model, whatever the caller (golden rule 1, belt and braces).
  */
 
-/** Refuses every delete of a collection that keeps history (controls 3, 7). */
-function refuseDeletes(schema: Schema, what: string): void {
+/** Refuses every delete of a collection that keeps history (controls 3, 7). Reused by the incoming register (NUM2). */
+export function refuseDeletes(schema: Schema, what: string): void {
   const refuse = () => {
     throw new Error(`${what}: لا يُحذف شيء من هذا السجل`);
   };
@@ -37,7 +37,7 @@ function targetedPaths(update: unknown): { paths: string[]; replacement: boolean
  * Refuses a change to any of `fields` once the row exists: on a document's save, and on every update or replacement
  * (`$setOnInsert` stays allowed — it only writes a new row). A path inside a field (`incoming.originalNumber`) counts.
  */
-function freeze(
+export function freeze(
   schema: Schema,
   fields: readonly string[],
   what: string,

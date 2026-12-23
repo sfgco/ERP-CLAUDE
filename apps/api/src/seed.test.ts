@@ -51,6 +51,13 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
       [expect.stringMatching(/^MIN-MTG-\d{4}-001$/), false],
       [expect.stringMatching(/^MIN-MTG-\d{4}-002$/), true],
     ]);
+    // NUM2 G9 «الوارد» [DECISIONS §47 «الوارد» I10]: three registrations with their NTC-REC codes, one cancelled keeping its own.
+    const { GovIncoming } = await import('./modules/governance/incoming.model');
+    expect((await GovIncoming.find().sort({ code: 1 }).lean()).map((d) => [d.code.replace(/-\d{4}-/, '-YYYY-'), d.state])).toEqual([
+      ['NTC-REC-YYYY-001', 'registered'],
+      ['NTC-REC-YYYY-002', 'registered'],
+      ['NTC-REC-YYYY-003', 'cancelled'],
+    ]);
     expect(await GovNote.countDocuments()).toBe(2); // g3
     expect(await Target.countDocuments({ source: 'governance' })).toBe(3); // g4
     expect((await Target.findOne({ source: 'governance', measure: 'finance.revenue' }).lean())?.version).toBe(2); // the Sales manager's change

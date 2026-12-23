@@ -241,6 +241,7 @@ import { GovLogPage } from './pages/governance/LogPage';
 import { ApprovedAttachmentPage, ApprovedAttachmentsPage } from './pages/governance/AttachmentsPage';
 import { GovLibraryPage } from './pages/governance/LibraryPage';
 import { GovLetterPage, GovLettersPage, GovNewLetterPage } from './pages/governance/LettersPages';
+import { GovIncomingListPage, GovIncomingPage, GovNewIncomingPage } from './pages/governance/IncomingPages';
 import { CodingRegisterPage } from './pages/coding/RegisterPage';
 import { CodingSettingsPage } from './pages/coding/SettingsPage';
 import { BdHomePage } from './pages/bd/HomePage';
@@ -663,6 +664,10 @@ export const routes: RouteObject[] = [
               { path: '/governance/letters', element: <GovLettersPage /> },
               { path: '/governance/letters/new', element: <GovNewLetterPage /> },
               { path: '/governance/letters/:id', element: <GovLetterPage /> },
+              // NUM2 G9 «الخطابات والمستندات الواردة» [POL-ADM-001 control 8; DECISIONS §47 «الوارد»]: the page asks its meta.
+              { path: '/governance/incoming', element: <GovIncomingListPage /> },
+              { path: '/governance/incoming/new', element: <GovNewIncomingPage /> },
+              { path: '/governance/incoming/:id', element: <GovIncomingPage /> },
               // «الترميز» [POL-ADM-001; DECISIONS §47]: each page asks /coding/meta and the API decides who reads what.
               { path: '/coding/register', element: <CodingRegisterPage /> },
               { path: '/coding/settings', element: <CodingSettingsPage /> },

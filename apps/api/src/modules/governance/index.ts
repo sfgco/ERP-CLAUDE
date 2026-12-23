@@ -16,6 +16,7 @@ import { registerGovExports } from './log.service';
 import { canReadNoticeFiles } from './notices.service';
 import { APPROVED_ATTACHMENT_OWNER } from './attachments.service';
 import { LETTER_SEAL_OWNER } from './letters.service';
+import { INCOMING_FILE_OWNER, canReadIncomingFiles } from './incoming.service';
 import { registerSummarySource } from '../../core/insights/weeklySummary';
 import { weeklyFigures } from './weekly';
 
@@ -92,4 +93,8 @@ export function registerGovernanceModule(): void {
   registerSensitiveOwnerType(LETTER_SEAL_OWNER);
   registerRecordAccess(LETTER_SEAL_OWNER, async () => false);
   registerRecordLock(LETTER_SEAL_OWNER, async () => true);
+  // NUM2 G9 «الوارد» [DECISIONS §47 «الوارد» I4, I8]: the files of an incoming document open for its readers only, and none
+  // is ever deleted.
+  registerRecordAccess(INCOMING_FILE_OWNER, (req, id) => canReadIncomingFiles(req, id));
+  registerRecordLock(INCOMING_FILE_OWNER, async () => true);
 }
