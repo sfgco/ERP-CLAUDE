@@ -40,6 +40,7 @@ interface ClassifyApi {
     inForm?: boolean;
     inShell?: boolean;
     disabled?: boolean;
+    selected?: boolean;
     label?: string;
     href?: string | null;
   }): boolean;
@@ -50,6 +51,8 @@ interface ClassifyApi {
     mutations?: number;
     downloads?: number;
     popups?: number;
+    fileChoosers?: number;
+    nativeDialogs?: number;
   }): string | null;
   grantsFrom(p: { resource: string; actions: string[] }[]): {
     size: number;
@@ -191,6 +194,11 @@ describe('check:qa — the click probe', () => {
     expect(c.isProbeCandidate({ tag: 'a', href: '#', label: 'المزيد' })).toBe(true);
     expect(c.isProbeCandidate({ tag: 'a', href: null, label: 'المزيد' })).toBe(true);
     expect(c.isProbeCandidate({ tag: 'a', href: '/tasks', label: 'المهام' })).toBe(false); // a real link is walked
+    // Run 2: the chosen tab, segment, toggle or radio is not pressed — pressing it again changes nothing by design.
+    expect(c.isProbeCandidate(b({ label: 'الكل', selected: true }))).toBe(false);
+    expect(c.isProbeCandidate(b({ label: 'الكل', selected: false }))).toBe(true);
+    // Issuing is an action like sending (run 2 pressed «إصدار شهادة», which asks to confirm first).
+    expect(c.isProbeCandidate(b({ label: 'إصدار شهادة' }))).toBe(false);
   });
 
   it('a press that changed nothing within the wait is a dead button; any reaction is not', async () => {
@@ -204,6 +212,8 @@ describe('check:qa — the click probe', () => {
       { mutations: 3 },
       { downloads: 1 },
       { popups: 1 },
+      { fileChoosers: 1 }, // «إرفاق ملف» opens the hidden file input (run 2's 14 false alarms)
+      { nativeDialogs: 1 }, // a `window.confirm` before an action
     ])
       expect(c.probeVerdict(r), JSON.stringify(r)).toBeNull();
   });

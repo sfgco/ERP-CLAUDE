@@ -99,6 +99,10 @@ export function probeCandidates({ max = 60 }) {
       inForm: !!el.closest('form'),
       inShell: !!el.closest('aside, header, nav, [role="dialog"]'),
       disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true',
+      // The option already chosen (a tab, a segment, a toggle, a radio): pressing it again changes nothing, by design.
+      selected:
+        ['aria-pressed', 'aria-selected', 'aria-checked'].some((a) => el.getAttribute(a) === 'true') ||
+        (el.hasAttribute('aria-current') && el.getAttribute('aria-current') !== 'false'),
       label: (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60),
     });
   }

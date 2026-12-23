@@ -496,7 +496,7 @@ async function probe(account, href, pattern) {
       .slice(0, PROBE_MAX);
   const cands = await pick();
   if (!cands.length) return;
-  const seen = { requests: 0, downloads: 0, popups: 0 };
+  const seen = { requests: 0, downloads: 0, popups: 0, fileChoosers: 0, nativeDialogs: 0 };
   const onRequest = (r) => {
     try {
       if (new URL(r.url()).origin === origin) seen.requests++;
@@ -505,6 +505,12 @@ async function probe(account, href, pattern) {
     }
   };
   const onDownload = () => seen.downloads++;
+  // A file picker or a browser `confirm` is the button working; the picker is left closed, the dialog dismissed.
+  const onFileChooser = () => seen.fileChoosers++;
+  const onDialog = (d) => {
+    seen.nativeDialogs++;
+    d.dismiss().catch(() => {});
+  };
   const onPopup = (p) => {
     seen.popups++;
     p.close().catch(() => {});
@@ -513,6 +519,8 @@ async function probe(account, href, pattern) {
   await page.route('**/api/**', noWrites);
   page.on('request', onRequest);
   page.on('download', onDownload);
+  page.on('filechooser', onFileChooser);
+  page.on('dialog', onDialog);
   account.ctx.on('page', onPopup);
   try {
     for (const c of cands) {
@@ -521,7 +529,7 @@ async function probe(account, href, pattern) {
       const before = page.url();
       const dialogsBefore = await page.locator('[role="dialog"]').count();
       await page.evaluate(watchMutations).catch(() => {});
-      seen.requests = seen.downloads = seen.popups = 0;
+      seen.requests = seen.downloads = seen.popups = seen.fileChoosers = seen.nativeDialogs = 0;
       const pressed = await el
         .click({ timeout: 1500, noWaitAfter: true })
         .then(() => true)
@@ -551,6 +559,8 @@ async function probe(account, href, pattern) {
   } finally {
     page.off('request', onRequest);
     page.off('download', onDownload);
+    page.off('filechooser', onFileChooser);
+    page.off('dialog', onDialog);
     account.ctx.off('page', onPopup);
     await page.unroute('**/api/**', noWrites).catch(() => {});
   }

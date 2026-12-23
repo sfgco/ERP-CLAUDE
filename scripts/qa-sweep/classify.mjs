@@ -241,22 +241,26 @@ export function pageShapeFindings(
  * slips past this list.
  */
 export const PROBE_SKIP =
-  /حذف|إلغاء|الغاء|رفض|اعتماد|اعتمد|إرسال|ارسال|أرسل|تسجيل الخروج|خروج|تأكيد|موافقة|قبول|نشر|أرشفة|استعادة|إعادة تعيين|تعطيل|تفعيل|إيقاف|إقفال|إغلاق|إنهاء|سداد|صرف|دفع|تحويل|إسناد|رفع|استيراد|تصدير|تنزيل|طباعة|مقروء|حفظ|تسجيل|إضافة|إنشاء|توليد|سحب|delete|cancel|logout|submit/i;
+  /حذف|إلغاء|الغاء|رفض|اعتماد|اعتمد|إرسال|ارسال|أرسل|إصدار|تسجيل الخروج|خروج|تأكيد|موافقة|قبول|نشر|أرشفة|استعادة|إعادة تعيين|تعطيل|تفعيل|إيقاف|إقفال|إغلاق|إنهاء|سداد|صرف|دفع|تحويل|إسناد|رفع|استيراد|تصدير|تنزيل|طباعة|مقروء|حفظ|تسجيل|إضافة|إنشاء|توليد|سحب|delete|cancel|logout|submit/i;
 
 /**
  * Whether the probe may press an element: a visible, enabled `button` that is not `type=submit`, not inside a form,
  * not in the shared shell (menu, top bar), with a label outside PROBE_SKIP — or an `a` with no `href` or `href="#"`.
- * `type` is the element's `type` attribute (null when absent).
+ * The option already chosen (`selected`: aria-pressed / -selected / -checked true, or aria-current) is not pressed:
+ * pressing it again is meant to change nothing. `type` is the element's `type` attribute (null when absent).
  */
-export function isProbeCandidate({ tag, type, inForm, inShell, disabled, label, href }) {
-  if (disabled || inForm || inShell) return false;
+export function isProbeCandidate({ tag, type, inForm, inShell, disabled, selected, label, href }) {
+  if (disabled || inForm || inShell || selected) return false;
   if (PROBE_SKIP.test(String(label ?? ''))) return false;
   if (tag === 'a') return href === null || href === undefined || href === '' || href === '#';
   if (tag !== 'button') return false;
   return type !== 'submit'; // the `type` attribute: a button without one, outside a form, submits nothing
 }
 
-/** A press that did nothing within the wait: no request, no new URL, no dialog or sheet, no download or tab, no DOM change. */
+/**
+ * A press that did nothing within the wait: no request, no new URL, no dialog or sheet, no download or tab, no DOM
+ * change, no file picker (a button that opens a hidden `<input type="file">`) and no browser dialog (`confirm`).
+ */
 export function probeVerdict({
   requests = 0,
   urlChanged = false,
@@ -264,8 +268,19 @@ export function probeVerdict({
   mutations = 0,
   downloads = 0,
   popups = 0,
+  fileChoosers = 0,
+  nativeDialogs = 0,
 }) {
-  return requests || urlChanged || dialogs || mutations || downloads || popups ? null : 'dead-button';
+  return requests ||
+    urlChanged ||
+    dialogs ||
+    mutations ||
+    downloads ||
+    popups ||
+    fileChoosers ||
+    nativeDialogs
+    ? null
+    : 'dead-button';
 }
 
 // ---------- API answers ----------
