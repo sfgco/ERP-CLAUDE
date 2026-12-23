@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { activateAccount, auth, loginAs, makeDepartment, makeUser, testApp } from './test/helpers';
+import { INVITATION_PRIVACY_VERSION } from '@eayni/shared';
+import {
+  activateAccount,
+  auth,
+  loginAs,
+  makeDepartment,
+  makeUser,
+  PASSWORD,
+  testApp,
+  tokenFromCookies,
+} from './test/helpers';
 import { setSetting } from './core/settings/service';
 import { SYSTEM_ACTOR } from './core/http/context';
 import { AuditLog } from './core/audit/model';
@@ -9,6 +19,8 @@ import { HrRequestAction } from './modules/hr/requests.model';
 import { govSetup } from './test/govFixtures';
 import { DocumentCode, DocumentCodeEvent } from './core/coding/model';
 import { GovLetterEvent } from './modules/governance/letters.model';
+import { User } from './core/auth/model';
+import { HrInvitationEventLog } from './modules/hr/invitations.model';
 
 /**
  * QA queue «السيناريوهات من أولها لآخرها بين الأقسام» (people flows). Each scenario walks one flow from its first step to
@@ -319,6 +331,76 @@ describe('Scenario 4 — HR self-service request: employee → direct manager �
       'closed',
     ]);
   });
+
+  it('an advance goes one stage further: HR forwards it to the final approver (the Finance manager), same number [HR §3.5 «تحويله للاعتماد النهائي»; FIN §11, §12; DECISIONS §5, §13]', async () => {
+    const { hr, me, mgr } = await peopleSetup();
+    await makeUser('fin.mgr@eayni.local', [{ role: 'employee' }, { role: 'finance_manager' }]);
+    await makeUser('fin.staff@eayni.local', [{ role: 'employee' }, { role: 'finance_staff' }]);
+    await makeUser('hr.mgr@eayni.local', [{ role: 'employee' }, { role: 'hr_manager' }]);
+    const [fin, finStaff, hrMgr] = await Promise.all([
+      loginAs('fin.mgr@eayni.local'),
+      loginAs('fin.staff@eayni.local'),
+      loginAs('hr.mgr@eayni.local'),
+    ]);
+    const adv = await api(me).post('/hr/requests', {
+      type: 'advance',
+      details: { amountHalalas: 100_000, instalments: 2, reason: 'ظرف طارئ تجريبي' },
+    });
+    expect(adv.status, JSON.stringify(adv.body)).toBe(201);
+    const id = adv.body._id as string;
+    const number = adv.body.number as string;
+    expect(adv.body).toMatchObject({
+      state: 'awaiting_manager',
+      route: { viaManager: true, finalApprover: 'hr_then_finance' },
+    });
+    expect((await act(mgr, id, 'approve')).body.state).toBe('awaiting_hr');
+    // HR's approval forwards it: «بانتظار الاعتماد النهائي», with Finance, the same number (FIN §11).
+    const fwd = await act(hr, id, 'approve');
+    expect(fwd.status, JSON.stringify(fwd.body)).toBe(200);
+    expect(fwd.body).toMatchObject({
+      state: 'awaiting_final',
+      pendingWith: 'finance',
+      number,
+      handoff: { department: 'finance', status: 'waiting' },
+    });
+    expect(await numbersIn(hr, 'queue')).toEqual([]);
+    expect(await numbersIn(fin, 'queue')).toEqual([number]);
+    expect(
+      (await inbox(fin)).filter(
+        (n) => n.titleAr === 'طلب سلفة محوّل إلى المالية' && n.bodyAr?.includes(number),
+      ),
+    ).toHaveLength(1);
+    // Only the Finance manager (or the executive) decides it: not HR, not the HR manager, not Finance staff, not the requester.
+    for (const [token, who] of [
+      [hr, 'hr_officer'],
+      [hrMgr, 'hr_manager'],
+      [finStaff, 'finance_staff'],
+      [me, 'requester'],
+    ] as const)
+      expect((await act(token, id, 'approve')).status, who).toBe(403);
+    const ok = await act(fin, id, 'approve');
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body).toMatchObject({ state: 'approved', number, handoff: { status: 'done' } });
+    expect(
+      (await inbox(me)).filter((n) => n.type === 'request.decided' && n.bodyAr?.includes(number)),
+    ).toHaveLength(1);
+    const final = await api(me).get(`/hr/requests/${id}`);
+    expect(final.body.history.actions.map((a: { action: string }) => a.action)).toEqual([
+      'created',
+      'submit_to_manager',
+      'manager_approve',
+      'hr_forward_final',
+      'final_approve',
+    ]);
+    expect(final.body.history.actions.at(-1)).toMatchObject({ actorRole: 'finance_manager' });
+    expect((await trail(id)).audits.map((a) => a.action)).toEqual([
+      'create',
+      'transition',
+      'transition',
+      'transition',
+      'transition',
+    ]);
+  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -555,12 +637,236 @@ describe('Scenario 6 — outgoing letter: Governance drafts → review → execu
           .set(auth(t[who]))
           .send({ reason: 'تجربة' }),
       ];
-      for (const res of await Promise.all(writes)) {
-        expect(res.status, `${who} ${res.req.method} ${res.req.path}`).toBe(405);
-        expect(res.body.error.code).toBe('manual_number_forbidden');
-      }
+      const answers = await Promise.all(writes);
+      answers.forEach((res, i) => {
+        expect(res.status, `${who} write ${i}`).toBe(405);
+        expect(res.body.error.code, `${who} write ${i}`).toBe('manual_number_forbidden');
+      });
     }
     expect(await DocumentCode.find().sort({ code: 1 }).lean()).toEqual(before);
     expect(await DocumentCodeEvent.countDocuments()).toBe(beforeEvents);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Scenario 7 — HR invites a new employee, who activates the account and signs in [EP §3; EP §5; DECISIONS §49]
+// ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+describe('Scenario 7 — employee invitation → activation → sign-in [EP §3; EP §5.4–5.5; DECISIONS §49]', () => {
+  it('HR adds and invites; the link shows only name and department; the employee sets a password, fills the allowed fields, accepts the notice; sent → opened → activated with its log; the used link is dead; the employee signs in and reads his own profile; HR sees the final state', async () => {
+    await setSetting('auth.mfaRequiredRoles', [], SYSTEM_ACTOR);
+    const hrDept = await makeDepartment('hr', 'الموارد البشرية');
+    const ops = await makeDepartment('ops', 'التشغيل');
+    await makeUser('hr.inviter@eayni.local', [{ role: 'employee' }, { role: 'hr_officer' }], {
+      departmentId: hrDept._id,
+      displayNameAr: 'موظفة الموارد البشرية',
+    });
+    const hr = await loginAs('hr.inviter@eayni.local');
+    const pubIp = '10.77.0.7';
+    const pub = (path: string, body: object) =>
+      request(app()).post(`/api/v1/auth/invitations${path}`).set('X-Forwarded-For', pubIp).send(body);
+    const CHOSEN = PASSWORD; // the test helpers' sample password, chosen by the invitee
+    const activation = (token: string, over: Record<string, unknown> = {}) => ({
+      token,
+      password: CHOSEN,
+      confirmPassword: CHOSEN,
+      privacyAccepted: true,
+      privacyVersion: INVITATION_PRIVACY_VERSION,
+      ...over,
+    });
+    const invitationAudits = (id: string) =>
+      AuditLog.find({ resource: 'hr.invitations', resourceId: id }).sort({ at: 1, _id: 1 }).lean();
+
+    // Step 1 — HR adds the employee's file (no account yet), with a direct manager; he is a candidate for an invitation.
+    const boss = await api(hr).post(
+      '/hr/employees',
+      employeeBody({
+        firstNameAr: 'خالد',
+        workEmail: 'khaled.boss@eayni.local',
+        identity: { type: 'national_id', number: '1000000301' },
+        departmentId: String(ops._id),
+        createAccount: false,
+      }),
+    );
+    expect(boss.status, JSON.stringify(boss.body)).toBe(201);
+    const added = await api(hr).post(
+      '/hr/employees',
+      employeeBody({
+        firstNameAr: 'نورة',
+        lastNameAr: 'التجريبية',
+        gender: 'female',
+        nationality: 'سعودية',
+        workEmail: 'noura@eayni.local',
+        identity: { type: 'national_id', number: '1000000302' },
+        departmentId: String(ops._id),
+        directManagerId: boss.body._id,
+        createAccount: false,
+      }),
+    );
+    expect(added.status, JSON.stringify(added.body)).toBe(201);
+    const employeeId = added.body._id as string;
+    expect(added.body.temporaryPassword).toBeUndefined();
+    const candidates = await api(hr).get('/hr/invitations/candidates');
+    expect(candidates.body.items.map((x: { _id: string }) => x._id)).toContain(employeeId);
+
+    // Step 2 — HR invites: «مرسلة», the link comes back once; the account exists but can't sign in yet.
+    const sent = await api(hr).post('/hr/invitations', { employeeIds: [employeeId] });
+    expect(sent.status, JSON.stringify(sent.body)).toBe(201);
+    expect(sent.body.skipped).toEqual([]);
+    const { invitationId, link } = sent.body.created[0] as { invitationId: string; link: string };
+    const token = link.split('/invite/')[1]!;
+    let list = await api(hr).get('/hr/invitations');
+    expect(list.body.items.find((i: { _id: string }) => i._id === invitationId)).toMatchObject({
+      state: 'sent',
+      stateAr: 'مرسلة',
+    });
+    expect(list.body.counts).toMatchObject({ sent: 1, opened: 0, activated: 0 });
+    expect(JSON.stringify(list.body)).not.toContain(token);
+    const account = (await User.findOne({ email: 'noura@eayni.local' }).lean())!;
+    expect(account.status).toBe('disabled');
+    expect(
+      (await request(app()).post('/api/v1/auth/login').send({ email: 'noura@eayni.local', password: CHOSEN }))
+        .status,
+    ).toBe(401);
+    expect((await invitationAudits(invitationId)).map((a) => a.action)).toContain('create');
+
+    // Step 3 — the invitee opens the link: the name and the department only (no email, identity, manager).
+    const opened = await pub('/open', { token });
+    expect(opened.status).toBe(200);
+    expect(Object.keys(opened.body).sort()).toEqual([
+      'departmentNameAr',
+      'fullNameAr',
+      'passwordMinLength',
+      'privacyVersion',
+    ]);
+    expect(opened.body).toMatchObject({
+      fullNameAr: 'نورة التجريبية',
+      departmentNameAr: 'التشغيل',
+      privacyVersion: INVITATION_PRIVACY_VERSION,
+    });
+    const shown = JSON.stringify(opened.body);
+    for (const hidden of ['noura@eayni.local', '1000000302', 'خالد']) expect(shown).not.toContain(hidden);
+    let detail = await api(hr).get(`/hr/invitations/${invitationId}`);
+    expect(detail.body.state).toBe('opened');
+    expect(detail.body.history.map((h: { type: string }) => h.type)).toEqual(['created', 'sent', 'opened']);
+
+    // Step 4 — the invitee uploads a photo through the invitation, then activates: the notice must be accepted.
+    const pre = await pub('/photo', { token, fileName: 'photo.jpg', mimeType: 'image/jpeg', size: 4 });
+    expect(pre.status, JSON.stringify(pre.body)).toBe(201);
+    const url = new URL(pre.body.upload.url);
+    expect(
+      (
+        await request(app())
+          .put(url.pathname + url.search)
+          .set('Content-Type', 'image/jpeg')
+          .send(Buffer.from('jpeg'))
+      ).status,
+    ).toBe(200);
+    expect((await pub('/activate', activation(token, { privacyAccepted: false }))).status).toBe(400);
+    expect(
+      (
+        await pub(
+          '/activate',
+          activation(token, { bank: { bankName: 'بنك', iban: 'SA0000000000000000000000' } }),
+        )
+      ).status,
+    ).toBe(400); // not a field the invitee fills
+    expect((await User.findById(account._id).lean())!.status).toBe('disabled');
+    const done = await pub(
+      '/activate',
+      activation(token, {
+        photoAttachmentId: pre.body.attachmentId,
+        contact: {
+          mobile: '+966500000777',
+          address: { city: 'مدينة تجريبية', district: 'حي تجريبي', postalCode: '00000' },
+        },
+      }),
+    );
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    expect(done.body).toEqual({ ok: true, mfa: 'none', email: 'noura@eayni.local' });
+    expect(JSON.stringify(done.body)).not.toContain(CHOSEN);
+
+    // Step 5 — the used link is dead: opening, a photo or a second activation get the generic answer.
+    for (const res of [
+      await pub('/open', { token }),
+      await pub('/activate', activation(token)),
+      await pub('/photo', { token, fileName: 'x.jpg', mimeType: 'image/jpeg', size: 4 }),
+    ]) {
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('invitation_invalid');
+    }
+
+    // Step 6 — signed in by the activation, and again with a fresh login: the employee reads his own profile.
+    const session = tokenFromCookies(done);
+    const me = await api(session).get('/auth/me');
+    expect(me.status).toBe(200);
+    expect(me.body).toMatchObject({ user: { email: 'noura@eayni.local' }, mustChangePassword: false });
+    const login = await request(app())
+      .post('/api/v1/auth/login')
+      .send({ email: 'noura@eayni.local', password: CHOSEN });
+    expect(login.status).toBe(200);
+    const fresh = tokenFromCookies(login);
+    const profile = await api(fresh).get('/hr/me');
+    expect(profile.status, JSON.stringify(profile.body)).toBe(200);
+    expect(profile.body).toMatchObject({
+      _id: employeeId,
+      fullNameAr: 'نورة التجريبية',
+      mobile: '+966500000777',
+      address: { city: 'مدينة تجريبية', district: 'حي تجريبي', postalCode: '00000' },
+      photoAttachmentId: pre.body.attachmentId,
+      labels: { department: 'التشغيل', directManager: boss.body.fullNameAr },
+    });
+    expect((await api(fresh).get(`/files/${pre.body.attachmentId}/url`)).status).toBe(200); // his own photo
+    expect((await api(fresh).get('/hr/requests/types')).status).toBe(200); // the portal's «رفع طلب» opens
+    expect((await api(fresh).get('/notifications')).status).toBe(200);
+    expect((await api(fresh).get('/hr/invitations')).status).toBe(403); // an employee, not HR
+
+    // Step 7 — HR sees the final state, is told, and the log and audit trail hold every step.
+    list = await api(hr).get('/hr/invitations');
+    expect(list.body.items.find((i: { _id: string }) => i._id === invitationId)).toMatchObject({
+      state: 'activated',
+    });
+    expect(list.body.counts).toMatchObject({ sent: 0, opened: 0, activated: 1 });
+    detail = await api(hr).get(`/hr/invitations/${invitationId}`);
+    expect(detail.body.state).toBe('activated');
+    expect(detail.body.history.map((h: { type: string }) => h.type)).toEqual([
+      'created',
+      'sent',
+      'opened',
+      'activated',
+    ]);
+    expect(
+      (await inbox(hr)).filter(
+        (n) => n.titleAr === 'فعّل موظف حسابه' && n.bodyAr?.includes('نورة التجريبية'),
+      ),
+    ).toHaveLength(1);
+    expect(
+      (await invitationAudits(invitationId))
+        .map((a) => (a.after as { state?: string } | undefined)?.state)
+        .filter(Boolean),
+    ).toEqual(expect.arrayContaining(['opened', 'activated']));
+    expect(
+      await AuditLog.countDocuments({
+        resource: 'users',
+        resourceId: String(account._id),
+        'meta.activatedByInvitation': true,
+      }),
+    ).toBe(1);
+    expect(
+      await AuditLog.countDocuments({
+        resource: 'hr.employees',
+        resourceId: employeeId,
+        'meta.invitation': true,
+      }),
+    ).toBe(1);
+    expect(await HrInvitationEventLog.countDocuments({ invitationId })).toBe(4);
+    // The activated employee is no longer a candidate, a new invitation is skipped, and the used one is not re-sent.
+    expect(
+      (await api(hr).get('/hr/invitations/candidates')).body.items.map((x: { _id: string }) => x._id),
+    ).not.toContain(employeeId);
+    const again = await api(hr).post('/hr/invitations', { employeeIds: [employeeId] });
+    expect(again.body.created).toEqual([]);
+    expect(again.body.skipped[0]).toMatchObject({ employeeId, reason: 'account_active' });
+    expect((await api(hr).post(`/hr/invitations/${invitationId}/resend`)).status).toBe(409);
   });
 });
