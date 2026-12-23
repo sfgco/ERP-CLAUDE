@@ -11,7 +11,7 @@ allowBuilds:
 # Transitive dependencies lifted to their patched release inside the same major version (DECISIONS §48 «pnpm audit»).
 overrides:
   # GHSA-77w5-j825-v4qm (high): mongoose 8 pins the driver at ~6.20; 6.22.0 is the patched 6.x release.
-  'mongoose>mongodb': 6.22.0
+  'mongoose>mongodb': ^6.22.0
   # GHSA-2756-j7rr-9464 (high): exceljs 4.4.0 asks for unzipper ^0.10; exceljs only loads it for its streaming
   # reader, which this repo does not use (wb.xlsx.load reads through jszip).
   'exceljs>unzipper': ^0.12.5

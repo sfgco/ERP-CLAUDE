@@ -7,6 +7,11 @@ on:
     branches: [main, 'sales-*', 'hr-*', 'finance-*', 'cs-*', 'ops-*', 'procurement-*', 'marketing-*', 'sustainability-*', 'it-*', 'legal-*', 'gov-*', 'bd-*', 'infra-*']
   pull_request:
 
+# Read-only by default for every job (the code is checked out, nothing is written back); deploy-staging adds the OIDC
+# token in its own block.
+permissions:
+  contents: read
+
 jobs:
   # 2026-12-09: the single job reached ~30 minutes (tests 28:29 on 8ea2e98). It is split in three: `static` (lint,
   # typecheck, the web and shared tests, the web build) and the API suite in four shards run in parallel; `check`
