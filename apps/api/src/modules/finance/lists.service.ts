@@ -68,10 +68,20 @@ export async function listFinSettings(req: AuthedRequest) {
     ),
   };
 }
-export async function setFinSetting(req: AuthedRequest, key: string, value: unknown) {
+/**
+ * Who edits a setting: the executive the matrix and the limits, the Finance manager the lists. The route runs it before
+ * the body is read and before the key is looked up (403 before 400 and 404 — QA API-2, API-3): a caller who edits no
+ * Finance setting is refused whatever key he names; an editor naming an unknown key still gets 404.
+ */
+export async function assertFinSettingEditor(req: AuthedRequest, key: string): Promise<FinReach> {
   const r = await finReach(req);
+  const allowed = ALL_KEYS.includes(key) ? mayEdit(r, key) : r.financeManager || r.executive;
+  if (!allowed) throw forbidden(EXECUTIVE_KEYS.includes(key) ? 'مصفوفة الصلاحيات والحدود تعدّلها الإدارة التنفيذية فقط' : 'قوائم المالية يعدّلها مدير المالية');
+  return r;
+}
+export async function setFinSetting(req: AuthedRequest, key: string, value: unknown) {
+  const r = await assertFinSettingEditor(req, key);
   if (!ALL_KEYS.includes(key)) throw notFound();
-  if (!mayEdit(r, key)) throw forbidden(EXECUTIVE_KEYS.includes(key) ? 'مصفوفة الصلاحيات والحدود تعدّلها الإدارة التنفيذية فقط' : 'قوائم المالية يعدّلها مدير المالية');
   const parsed = SETTING_DEFINITIONS[key as SettingKey].schema.safeParse(value);
   if (!parsed.success) throw badRequest('القيمة غير صحيحة', parsed.error.issues.map((i) => ({ path: ['value', ...i.path].join('.'), message: i.message })));
   if (key === 'finance.requestTypes' || key === 'finance.expenseTypes' || key === 'finance.taxCategories') {
@@ -107,7 +117,8 @@ export async function listCostCentres(req: AuthedRequest) {
     ),
   };
 }
-async function assertFinanceManager(req: AuthedRequest) {
+/** Also run by the cost-centre routes before the body is read (403 before 400 — QA API-2). */
+export async function assertFinanceManager(req: AuthedRequest) {
   if (!(await finReach(req)).financeManager) throw forbidden('مراكز التكلفة يعدّلها مدير المالية');
 }
 export async function saveCostCentre(req: AuthedRequest, id: string | null, input: FinCostCentreInput) {

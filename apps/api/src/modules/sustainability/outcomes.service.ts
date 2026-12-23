@@ -258,9 +258,13 @@ export async function revenueTarget(req: AuthedRequest, q: { period?: string; fr
   };
 }
 
-export async function enterRevenue(req: AuthedRequest, initiativeId: string, input: EnterSusRevenueInput) {
+/** Who records an initiative's revenue: Finance. Also run by the route before the body is read (403 before 400 — QA API-2). */
+export async function requireRevenueEntry(req: AuthedRequest): Promise<void> {
   // Golden rule 5: no role of the Sustainability department has a write path to this figure.
   if (!(await isFinance(req))) throw forbidden('إيراد المبادرة يسجله قسم المالية');
+}
+export async function enterRevenue(req: AuthedRequest, initiativeId: string, input: EnterSusRevenueInput) {
+  await requireRevenueEntry(req);
   const i = OID.test(initiativeId) ? await SusInitiative.findOne({ _id: initiativeId, deletedAt: null }).lean() : null;
   if (!i) throw notFound();
   if (i.state !== 'done') throw badRequest('يُسجل الإيراد بعد إنجاز المبادرة');
@@ -278,9 +282,12 @@ export async function enterRevenue(req: AuthedRequest, initiativeId: string, inp
   return revenueCard(doc.toObject(), true);
 }
 
+/** Who approves it: the Finance manager. Also run by the route before the body is read (403 before 400 — QA API-2). */
+export async function requireRevenueDecision(req: AuthedRequest): Promise<void> {
+  if (!(await stageRelations(req)).includes('finance_manager')) throw forbidden('اعتماد الإيراد لمدير المالية');
+}
 export async function decideRevenue(req: AuthedRequest, id: string, input: DecideSusRevenueInput) {
-  const rel = await stageRelations(req);
-  if (!rel.includes('finance_manager')) throw forbidden('اعتماد الإيراد لمدير المالية');
+  await requireRevenueDecision(req);
   const r = OID.test(id) ? await SusRevenue.findById(id) : null;
   if (!r) throw notFound();
   if (r.state !== 'awaiting_approval') throw badRequest('الإيراد ليس بانتظار الاعتماد');
