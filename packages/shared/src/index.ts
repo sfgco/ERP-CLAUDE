@@ -44,6 +44,7 @@ export * from './schemas/sustainability';
 export * from './schemas/sustainabilityCoding';
 export * from './schemas/cs';
 export * from './schemas/ops';
+export * from './schemas/opsCoding';
 export * from './schemas/finance';
 export * from './schemas/financeRevenue';
 export * from './schemas/procurement';
