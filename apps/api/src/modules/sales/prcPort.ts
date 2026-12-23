@@ -6,7 +6,7 @@ import type { PrcLegacyQuote, PrcSourceDetail, PrcSourcePort, PrcSourceRow } fro
 import { recommendationOf } from '../procurement/share';
 import { approvedFigure } from '../finance/share';
 import { SalesRequest, SalesRequestAction, type SalesRequestDoc } from './requests.model';
-import { getRequest, transitionRequest } from './requests.service';
+import { getRequest, transitionRequest, waitsForFinance } from './requests.service';
 
 /**
  * The Sales side of the Procurement takeover [PRC §1; SAL §6.1 «المرحلة الثانية» and «الرابعة»; DECISIONS §20, §31 Q1].
@@ -156,6 +156,8 @@ export const salesPrcPort: PrcSourcePort = {
     const actions: PrcActionDescriptor[] = def.transitions
       .filter((t) => t.from.includes(r.state) && t.allow.some((a) => PRC_RELATIONS.includes(a)) && t.allow.some((a) => rel.includes(a)))
       .filter((t, i, all) => all.findIndex((x) => x.code === t.code) === i)
+      // FLW-1: the page shows no «إحالة إلى التشغيل» the API would refuse while Finance's approval is awaited.
+      .filter((t) => !waitsForFinance(def, r, t.code))
       .map((t) => ({ code: t.code, labelAr: t.labelAr, requireReason: t.requireReason, fields: fieldsFor(t.code, recommended) }));
     const facts: { labelAr: string; value: string }[] = [
       { labelAr: 'نوع الخدمة', value: r.typeAr },

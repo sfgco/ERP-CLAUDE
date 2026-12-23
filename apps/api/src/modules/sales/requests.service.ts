@@ -216,6 +216,26 @@ function assertOpsFactsFor(r: Pick<SalesRequestDoc, 'type' | 'state' | 'details'
     missing.push({ path: 'details.requestedDeliveryDate', message: 'موعد التسليم للعميل مطلوب قبل الرفع إلى المشتريات' });
   if (missing.length) throw badRequest('أكمل بيانات الطلب قبل إحالته', missing);
 }
+/**
+ * FLW-1 [SAL §5.2, §5.3 «استكمال الاعتمادات المالية والمشتريات عند الحاجة», §6.1; golden rule 1]: a sorting or cleaning
+ * contract recorded as needing Finance's approval (`needsFinanceApproval`) reaches Operations only once Finance approved
+ * it. The answer was stored and never read; with it unset or "no" nothing changes. «إعادة إلى المبيعات للتعديل» clears
+ * the decision, so a change goes back through Finance. The answer belongs to the two contracts — the types whose
+ * «تحويل إلى المالية» is optional before Operations (shared `createSalesRequestSchema`); any other type refuses it
+ * (`assertRouteAnswers`). The rule is read only where «إحالة إلى التشغيل» is a step of the current state, so any other
+ * state keeps the workflow's own answer.
+ */
+export const FINANCE_ANSWER_TYPES: readonly SalesServiceType[] = ['sortingContract', 'cleaningContract'];
+export const waitsForFinance = (
+  def: { transitions: { code: string; from: string[] }[] },
+  r: Pick<SalesRequestDoc, 'type' | 'state' | 'needsFinanceApproval' | 'finance'>,
+  code: string,
+) =>
+  code === 'send_to_operations' &&
+  FINANCE_ANSWER_TYPES.includes(r.type as SalesServiceType) &&
+  r.needsFinanceApproval === true &&
+  r.finance?.decision !== 'approved' &&
+  def.transitions.some((t) => t.code === code && t.from.includes(r.state));
 /** «جُدول 1 من 4» (R5) [SAL §5.1]: a container sale's visits scheduled against its count, from Operations' read. */
 async function opsVisitPlan(r: Pick<SalesRequestDoc, 'type' | 'details'> & { _id: unknown }) {
   const count = (r.details as Record<string, unknown> | undefined)?.visitCount;
@@ -249,7 +269,12 @@ async function assertDetailsRefs(customerId: unknown, details: Record<string, un
  * «نعم» for the type, shown and not asked, and "no" is refused on a new or an edited request. A request already
  * recorded with no supply keeps its path; nothing is back-filled.
  */
-function assertRouteAnswers(type: SalesServiceType, input: { needsProcurement?: unknown }) {
+function assertRouteAnswers(type: SalesServiceType, input: { needsProcurement?: unknown; needsFinanceApproval?: unknown }) {
+  // FLW-1: «يحتاج اعتماد المالية قبل التشغيل» is a question of the sorting and cleaning contracts only.
+  if (input.needsFinanceApproval === true && !FINANCE_ANSWER_TYPES.includes(type))
+    throw badRequest('سؤال اعتماد المالية قبل التشغيل لعقود الفرز والنظافة فقط', [
+      { path: 'needsFinanceApproval', message: 'لا يُختار «نعم» لهذا النوع' },
+    ]);
   if (REQUEST_ROUTE_QUESTIONS[type].procurement === 'always' && input.needsProcurement === false)
     throw badRequest('طلب بيع الحاويات يمر بالمشتريات دائماً', [
       { path: 'needsProcurement', message: 'يمر بالمشتريات — لا يُختار «لا» لهذا النوع' },
@@ -487,7 +512,14 @@ export async function updateRequest(req: AuthedRequest, id: string, input: Recor
         action: 'update',
         resource: 'sales.requests',
         resourceId: id,
-        before: { details: r.details, title: r.title },
+        // The route answers too, so an edit of one keeps its old value in the log (FLW-1).
+        before: {
+          details: r.details,
+          title: r.title,
+          needsProcurement: r.needsProcurement,
+          needsFinanceApproval: r.needsFinanceApproval,
+          needsOperations: r.needsOperations,
+        },
         after: set,
       },
       session,
@@ -609,6 +641,8 @@ export async function getRequest(req: AuthedRequest, id: string) {
     .filter((t) => !(scrapDir && t.code === 'record_transfer') && !(r.type === 'scrap' && t.code === 'send_to_finance' && scrapDir !== 'buy'))
     // R4 (Q51): a container sale reaches Operations through Procurement's receipt, not from «تمت موافقة العميل».
     .filter((t) => !(r.type === 'containerSale' && t.code === 'send_to_operations' && r.state === 'customer_approved' && r.needsProcurement !== false))
+    // FLW-1: the page hides what the API refuses — Operations waits for Finance's approval when it was asked for.
+    .filter((t) => !waitsForFinance(def, r, t.code))
     .map((t) => ({
     code: t.code,
     labelAr: t.labelAr,
@@ -838,6 +872,7 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
       throw forbidden('يُسجَّل التحويل تلقائياً من دفتر المدفوعات (شراء) أو من سندات القبض (بيع) — لا يُكتب المبلغ يدوياً');
   }
   assertOpsFactsFor(r, code);
+  if (waitsForFinance(def, r, code)) throw conflict('هذا الطلب يحتاج اعتماد المالية قبل إحالته إلى التشغيل؛ حوّله إلى المالية أولاً');
   const sale = r.type === 'materialSale' ? await materialSaleStep(r, code, payload) : null;
   const now = new Date();
   const actor = actorFrom(req);

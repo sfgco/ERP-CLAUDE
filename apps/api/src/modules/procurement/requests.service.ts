@@ -33,6 +33,7 @@ import { departmentSideUserIds } from '../finance/access';
 import { assertFinanceStep, requiredApproval } from '../finance/authority';
 import { activeCostCentres } from '../finance/lists.service';
 import { User } from '../../core/auth/model';
+import { departmentManagerUserIds } from '../../core/tasks/jobs';
 import { OID, departmentNames, logPrcEvent, prcEventsOf, prcReach, procurementUserIds, userNames, type PrcReach } from './access';
 import { PrcCase, PrcRequest, type PrcRequestDoc } from './model';
 import { PRC_REQUEST_WORKFLOW } from './workflows';
@@ -453,8 +454,15 @@ async function move(
 }
 
 const by = (req: AuthedRequest, now: Date) => ({ byUserId: req.auth.user._id, byName: req.auth.user.displayNameAr, at: now });
-async function departmentSide(d: Doc): Promise<string[]> {
-  return [...new Set([String(d.requesterUserId), ...(d.sentByUserId ? [String(d.sentByUserId)] : []), ...(await departmentSideUserIds(d.departmentId))])];
+/**
+ * The department side told of a step: who raised or sent the request, the department's managers and the delegates who
+ * prepared or answered it — the people `side` lets open it. FLW-2 [PRC §9; DECISIONS §31 Q2]: every delegate the manager
+ * named only while Procurement's completion request is open (`everyDelegate`), the one state each of them may open it in;
+ * before, every delegate was told of Finance's decision, a refusal or a cancellation, and its link answered him 404.
+ */
+async function departmentSide(d: Doc, everyDelegate = false): Promise<string[]> {
+  const department = everyDelegate ? await departmentSideUserIds(d.departmentId) : await departmentManagerUserIds(String(d.departmentId));
+  return [...new Set([String(d.requesterUserId), ...(d.sentByUserId ? [String(d.sentByUserId)] : []), ...(d.answeredByUserIds ?? []).map(String), ...department])];
 }
 async function buyerOrProcurement(d: Doc): Promise<string[]> {
   const c = await PrcCase.findOne({ sourceType: 'prc_request', sourceId: d._id }).select('buyerUserId').lean();
@@ -524,7 +532,7 @@ export async function procurementStep(req: AuthedRequest, id: string, input: Prc
         reason: input.reason,
         set: { completion: { askedBy: 'procurement', reason: input.reason?.trim(), askedByUserId: req.auth.user._id, askedByName: req.auth.user.displayNameAr, askedAt: now } },
       });
-      await notify({ userIds: others(await departmentSide(d)), type: 'procurement.request.returned', bodyAr: bodyOf(d, input.reason?.trim()), link: linkOf(d), data: { requestId: id } });
+      await notify({ userIds: others(await departmentSide(d, true)), type: 'procurement.request.returned', bodyAr: bodyOf(d, input.reason?.trim()), link: linkOf(d), data: { requestId: id } });
       break;
     case 'procurement_reject':
       await move(req, r, d, 'procurement_reject', { reason: input.reason, set: { rejection: { reason: input.reason?.trim(), ...by(req, now) } } });
