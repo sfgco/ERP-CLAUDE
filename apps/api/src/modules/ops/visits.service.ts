@@ -584,6 +584,10 @@ async function receiptSourceOf(v: Row): Promise<ReceiptSource> {
 export async function recordWeights(req: AuthedRequest, id: string, input: OpsVisitWeightsInput) {
   const { v } = await assertHolder(req, id);
   if (v.state !== 'in_progress') throw badRequest('تُسجل الأوزان أثناء الزيارة (بعد البدء)');
+  // QA-f FLW-12 [OPS §2.1, §7; SUS §10]: a request its department cancelled, withdrew or Operations rejected takes no
+  // weights — the rule of a new visit (`createVisit`) and of the weights form (`RECEIVABLE_STATES`), read fresh from the source.
+  await upsertRows(await PORTS[v.sourceType as OpsSourceType].rows({ ids: [String(v.sourceId)] }));
+  if ((await OpsJob.findById(v.jobId).select('phase').lean())?.phase === 'closed') throw badRequest('الطلب مغلق لدى التشغيل؛ لا تُسجل عليه أوزان', [{ path: 'lines', message: 'أُلغي الطلب أو سُحب أو رُفض' }]);
   if (!(await firstTime(input.idempotencyKey, `weights:${id}`))) return getVisit(req, id);
   const receiptInput = { receivedAt: input.receivedAt, lines: input.lines, photoAttachmentIds: input.photoAttachmentIds, notes: input.notes };
   await assertReceiptInput(receiptInput, 'weights');
