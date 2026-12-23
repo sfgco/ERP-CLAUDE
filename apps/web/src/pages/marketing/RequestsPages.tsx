@@ -6,6 +6,7 @@ import { MKT_EXPENSE_STATES, MKT_TICKET_STATES } from '@eayni/shared';
 import { get, patch, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
+import { labelOf } from '@/lib/labels';
 import { usePrefs } from '@/lib/preferences';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { activeFilterCount, Alert, Badge, Button, Card, cx, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
@@ -481,7 +482,6 @@ function ExpenseDialog({ types, projectId, onClose }: { types: string[]; project
 }
 
 function LogList({ items }: { items: LogRow[] }) {
-  const { t } = useTranslation();
   const { formatDateTime } = usePrefs();
   return (
     <ol className="space-y-2 text-sm">
@@ -489,7 +489,7 @@ function LogList({ items }: { items: LogRow[] }) {
         <li key={e._id} className="rounded-lg border border-slate-100 px-3 py-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-medium text-slate-800">
-              {t(`mkt.requests.log.${e.type}`, { defaultValue: e.type })}
+              {labelOf('mkt.requests.log', e.type)}
               {e.to && e.from && e.from !== e.to && <span className="font-normal text-slate-600">{` — ${e.from} ← ${e.to}`}</span>}
             </span>
             <span className="text-xs text-slate-500 tabular">{formatDateTime(e.at)}</span>

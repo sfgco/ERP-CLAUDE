@@ -764,7 +764,7 @@ export function AgreementsPage() {
       <Tabs />
       <div className="mb-3 flex flex-wrap gap-2">
         {['', 'awaiting_approval', 'approved', 'signed', 'returned'].map((s) => (
-          <Button key={s || 'all'} variant={state === s ? 'primary' : 'secondary'} onClick={() => setSp(s ? { state: s } : {}, { replace: true })}>
+          <Button key={s || 'all'} variant={state === s ? 'primary' : 'secondary'} aria-pressed={state === s} onClick={() => setSp(s ? { state: s } : {}, { replace: true })}>
             {s ? t(`sus.agreements.filter.${s}`) : t('sus.requests.allStates')}
           </Button>
         ))}

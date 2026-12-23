@@ -71,6 +71,7 @@ export async function logEvent(
     to?: string;
     note?: string;
     fields?: string[];
+    scheduledAt?: Date;
   },
   session?: ClientSession,
 ): Promise<void> {

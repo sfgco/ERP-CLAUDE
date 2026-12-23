@@ -34,6 +34,43 @@ export type SusRequestState = (typeof SUS_REQUEST_STATES)[number];
 export const SUS_REQUEST_KINDS = ['initiative', 'destruction'] as const;
 export type SusRequestKind = (typeof SUS_REQUEST_KINDS)[number];
 const OPS_STATE_AR = { ops_new: 'جديد', ops_review: 'قيد المراجعة', ops_scheduled: 'مجدول', ops_in_progress: 'قيد التنفيذ', ops_postponed: 'مؤجل', ops_rejected: 'مرفوض', cancelled: 'ملغي' } as const;
+/**
+ * The names of Sustainability's log types — the same words as the page's `sus.log` (a web test keeps them equal) —
+ * for a log another module shows, such as the Operations request page (QA-e).
+ */
+export const SUS_LOG_AR: Record<string, string> = {
+  created: 'تسجيل وإرسال إلى التشغيل',
+  edited: 'تعديل البيانات',
+  deleted: 'حذف',
+  ops_review: 'بدء المراجعة',
+  ops_schedule: 'تحديد الموعد',
+  ops_start: 'بدء التنفيذ',
+  ops_complete: 'إتمام الاستلام ورفع الأوزان',
+  ops_postpone: 'تأجيل',
+  ops_reject: 'رفض',
+  resend: 'إعادة الإرسال إلى التشغيل',
+  cancel: 'إلغاء',
+  container_request: 'تحويل طلب حاوية إلى المبيعات',
+  receipt_added: 'تسجيل أوزان إضافية',
+  receipt_corrected: 'تصحيح سجل وزن',
+  certificate_issued: 'إصدار شهادة',
+  revenue_entered: 'تسجيل الإيراد',
+  revenue_approved: 'اعتماد الإيراد',
+  revenue_rejected: 'رفض تسجيل الإيراد',
+  feasibility_saved: 'حفظ دراسة الجدوى',
+  state_changed: 'تغيير الحالة',
+  agreement_added: 'إضافة وثيقة',
+  agreement_revised: 'إصدار جديد لوثيقة',
+  agreement_edited: 'تعديل وثيقة',
+  agreement_submit: 'رفع الوثيقة للاعتماد',
+  agreement_approve: 'اعتماد الوثيقة',
+  agreement_return: 'إعادة الوثيقة للتعديل',
+  agreement_sign: 'تسجيل التوقيع',
+  agreement_terminate: 'إنهاء الاتفاقية',
+  agreement_expire: 'انتهاء مدة الاتفاقية',
+  agreement_supersede: 'حلّ محلها إصدار أحدث',
+  review_added: 'تسجيل تقييم نصف سنوي',
+};
 export const SUS_REQUEST_STATE_AR: Record<SusRequestKind, Record<SusRequestState, string>> = {
   initiative: { ...OPS_STATE_AR, done: 'تم الإنجاز بنجاح' },
   destruction: { ...OPS_STATE_AR, done: 'مكتمل' },

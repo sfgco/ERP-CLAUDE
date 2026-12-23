@@ -35,7 +35,7 @@ export function PrcInvoicesPage() {
         {PRC_INVOICE_VIEWS.map((v) => {
           const tab = q.data?.tabs.find((x) => x.view === v);
           return (
-            <Button key={v} variant={view === v ? 'primary' : 'secondary'} onClick={() => setView(v)}>
+            <Button key={v} variant={view === v ? 'primary' : 'secondary'} aria-pressed={view === v} onClick={() => setView(v)}>
               {tab ? `${tab.labelAr} (${tab.count})` : t(`prc.invoices.views.${v}`)}
             </Button>
           );

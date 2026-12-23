@@ -115,6 +115,8 @@ const eventSchema = new Schema(
     to: String,
     note: String,
     fields: { type: [String], default: undefined },
+    // «تحديد الموعد»: the appointment as a date, shown by the page in its own format (QA-e SUS-2), never as text in the note.
+    scheduledAt: Date,
     byUserId: { type: oid, ref: 'User' },
     byName: String,
     at: { type: Date, default: () => new Date() },
