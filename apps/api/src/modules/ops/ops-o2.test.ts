@@ -79,6 +79,9 @@ describe('Operations O2 — field visits, the field screen, weights, scrap, cale
     expect((await SalesRequest.findById(rental.id).lean())!.state).toBe('ops_completed');
     // «تحديث نتيجة الزيارة وإشعار القسم صاحب الطلب».
     expect(await Notification.exists({ userId: fx.u.sami._id, type: 'ops.visit.completed' })).toBeTruthy();
+    // QA-c OPS-3 [OPS §2.4]: the referring side's notice opens the request it follows; the desk's opens the visit.
+    expect((await Notification.findOne({ userId: fx.u.sami._id, type: 'ops.visit.completed' }).lean())?.link).toBe(`/sales/requests/${rental.id}`);
+    expect((await Notification.findOne({ userId: fx.u.turki._id, type: 'ops.visit.completed' }).lean())?.link).toBe(`/ops/visits/${v._id}`);
     expect(done.body.events.map((e: { type: string }) => e.type)).toEqual(['created', 'confirm', 'start', 'photos', 'notes', 'finish']);
   });
 
@@ -99,6 +102,7 @@ describe('Operations O2 — field visits, the field screen, weights, scrap, cale
     const nd = await act(fx.t.fahad, v._id, { action: 'not_done', reason: 'الجهة مغلقة' });
     expect(nd.body).toMatchObject({ stateAr: 'لم تتم', reason: 'الجهة مغلقة' });
     expect(await Notification.exists({ userId: fx.u.sami._id, type: 'ops.visit.not_done' })).toBeTruthy();
+    expect((await Notification.findOne({ userId: fx.u.sami._id, type: 'ops.visit.not_done' }).lean())?.link).toBe(`/sales/requests/${rental.id}`);
     expect((await act(fx.t.turki, v._id, { action: 'cancel' })).status).toBe(400);
   });
 

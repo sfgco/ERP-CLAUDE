@@ -777,8 +777,16 @@ export async function visitAction(req: AuthedRequest, id: string, input: OpsVisi
   const body = `${v.number} — ${OPS_VISIT_TYPE_AR[v.type as OpsVisitType]} — ${v.beneficiaryName ?? ''}${reason ? ` — ${reason}` : ''}`;
   const me = String(req.auth.user._id);
   const followers = (v.followerUserIds ?? []).map(String);
-  if (to === 'done') await notify({ userIds: [...new Set([...followers, ...(await opsDeskUserIds())])].filter((u) => u !== me), type: 'ops.visit.completed', bodyAr: body, link: `/ops/visits/${v._id}`, data: { visitId: String(v._id) } });
-  if (to === 'not_done') await notify({ userIds: [...new Set([...followers, ...(await opsDeskUserIds())])].filter((u) => u !== me), type: 'ops.visit.not_done', bodyAr: body, link: `/ops/visits/${v._id}`, data: { visitId: String(v._id) } });
+  if (to === 'done' || to === 'not_done') {
+    // QA-c OPS-3 [OPS §2.4, §7]: the desk opens the visit; the referring side — whom the visit page refuses — opens the
+    // request it follows, as its calendar does.
+    const type = to === 'done' ? 'ops.visit.completed' : 'ops.visit.not_done';
+    const desk = await opsDeskUserIds();
+    const data = { visitId: String(v._id) };
+    await notify({ userIds: desk.filter((u) => u !== me), type, bodyAr: body, link: `/ops/visits/${v._id}`, data });
+    const outside = followers.filter((u: string) => u !== me && !desk.includes(u));
+    if (outside.length) await notify({ userIds: outside, type, bodyAr: body, link: SOURCE_PAGE[v.sourceType]?.(String(v.sourceId)), data });
+  }
   if (input.action === 'reschedule' || input.action === 'postpone' || input.action === 'cancel') await tellHolders(v, 'ops.visit.rescheduled', `${body} — ${OPS_VISIT_STATE_AR[to]}`, req);
   return getVisit(req, id);
 }
@@ -826,6 +834,13 @@ export async function visitCalendarItems(req: AuthedRequest, from: Date, to: Dat
   return items;
 }
 
+/** The page of a visit's source request, for the referring side (the routes `apps/web/src/lib/links.ts` gives each type). */
+const SOURCE_PAGE: Record<string, (id: string) => string> = {
+  sales_request: (id) => `/sales/requests/${id}`,
+  sus_initiative: (id) => `/sustainability/initiatives/${id}`,
+  sus_destruction: (id) => `/sustainability/destruction/${id}`,
+  cs_transfer: (id) => `/cs/transfers/${id}`,
+};
 /** The record a visit's source opens (the platform's record types; `apps/web/src/lib/links.ts` routes each one). */
 const SOURCE_RECORD_TYPE: Record<string, string> = {
   sales_request: 'sales_request',
