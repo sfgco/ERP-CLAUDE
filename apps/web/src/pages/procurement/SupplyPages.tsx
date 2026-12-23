@@ -8,11 +8,11 @@ import { openSignedUrl } from '@/lib/download';
 import { riyadhToday } from '@/lib/dates';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { MoneyInput } from '../finance/_ui';
 import { SUPPLY_TONE, query, sar, type PrcOrderCard, type PrcOrderDraft, type PrcOrderFull, type PrcOrderLineView } from './_data';
-import { Attachments, FilesInput, Row, type Picked } from './_ui';
+import { Attachments, FilesInput, Row, TAP, type Picked } from './_ui';
 import { OrderInvoicesCard } from './InvoicesPages';
 
 /**
@@ -51,7 +51,7 @@ export function PrcSupplyPage() {
       ) : !q.data.items.length ? (
         <EmptyState title={t('prc.supply.empty')} />
       ) : (
-        <Table head={[t('prc.orders.number'), t('prc.orders.source'), t('prc.orders.supplier'), t('prc.orders.total'), t('prc.orders.expected'), t('prc.orders.received'), t('common.status')]}>
+        <Table primary={[0, 2, 3, 4, 6]} head={[t('prc.orders.number'), t('prc.orders.source'), t('prc.orders.supplier'), t('prc.orders.total'), t('prc.orders.expected'), t('prc.orders.received'), t('common.status')]}>
           {q.data.items.map((o) => (
             <tr key={o._id}>
               <Td>
@@ -91,7 +91,7 @@ export function OrderSummaryCard({ order }: { order: PrcOrderCard }) {
   return (
     <Card title={t('prc.orders.title')}>
       <Row label={t('prc.orders.number')}>
-        <Link to={order.link} className="font-mono text-brand-700 hover:underline" dir="ltr">
+        <Link to={order.link} className={`font-mono text-brand-700 hover:underline ${TAP}`} dir="ltr">
           {order.number}
         </Link>
       </Row>
@@ -187,7 +187,7 @@ function OrderFields({ form, setForm, errors, containerTypes }: { form: OrderFor
           <Input dir="ltr" inputMode="decimal" value={form.vatRatePercent} onChange={(e) => setForm({ ...form, vatRatePercent: e.target.value })} />
         </Field>
         <Field label={t('prc.orders.expected')} required error={errors.expectedDeliveryDate}>
-          <Input type="date" dir="ltr" value={form.expectedDeliveryDate} onChange={(e) => setForm({ ...form, expectedDeliveryDate: e.target.value })} />
+          <DateInput value={form.expectedDeliveryDate} onChange={(e) => setForm({ ...form, expectedDeliveryDate: e.target.value })} />
         </Field>
       </div>
       <Field label={t('prc.orders.place')} required error={errors.deliveryPlace}>
@@ -247,14 +247,14 @@ export function IssueOrderDialog({ type, id, onClose }: { type: string; id: stri
           {d.data.approved && !d.data.partyId && <Alert kind="error">{t('prc.orders.notParty')}</Alert>}
           <OrderFields form={form} setForm={setForm} errors={errors} containerTypes={d.data.containerTypes} />
           {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={onClose}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={m.isPending} disabled={!d.data.can}>
               {t('prc.orders.issue')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       )}
     </Dialog>
@@ -278,7 +278,7 @@ export function PrcOrderPage() {
         title={`${t('prc.orders.title')} ${o.number}`}
         subtitle={`${o.sourceAr} — ${o.sourceNumber}`}
         actions={
-          <Link to={o.sourceLink} className="text-sm text-brand-700 hover:underline">
+          <Link to={o.sourceLink} className={`text-sm text-brand-700 hover:underline ${TAP}`}>
             {t('prc.orders.openSource')}
           </Link>
         }
@@ -443,7 +443,7 @@ export function PrcOrderPage() {
 function LinesTable({ lines }: { lines: PrcOrderLineView[] }) {
   const { t } = useTranslation();
   return (
-    <Table head={[t('prc.orders.item'), t('prc.fields.quantity'), t('prc.orders.unitPrice'), t('prc.orders.receivedCol'), t('prc.orders.returnedCol'), t('prc.orders.remaining')]}>
+    <Table primary={[0, 1, 3, 5]} head={[t('prc.orders.item'), t('prc.fields.quantity'), t('prc.orders.unitPrice'), t('prc.orders.receivedCol'), t('prc.orders.returnedCol'), t('prc.orders.remaining')]}>
       {lines.map((l) => (
         <tr key={l._id}>
           <Td>
@@ -487,14 +487,14 @@ function useOrderAction(o: PrcOrderFull, path: string, onClose: () => void) {
 function Footer({ pending, onClose, label }: { pending: boolean; onClose: () => void; label?: string }) {
   const { t } = useTranslation();
   return (
-    <div className="flex justify-end gap-2">
+    <FormActions>
       <Button type="button" variant="secondary" onClick={onClose}>
         {t('actions.cancel')}
       </Button>
       <Button type="submit" loading={pending}>
         {label ?? t('actions.confirm')}
       </Button>
-    </div>
+    </FormActions>
   );
 }
 
@@ -586,7 +586,7 @@ function ReceiptDialog({ o, onClose }: { o: PrcOrderFull; onClose: () => void })
         }}
       >
         <Field label={t('prc.receipts.day')} required error={errors.receivedAt}>
-          <Input type="date" dir="ltr" value={day} onChange={(e) => setDay(e.target.value)} />
+          <DateInput value={day} onChange={(e) => setDay(e.target.value)} />
         </Field>
         {open.map((l, i) => (
           <div key={l._id} className="rounded-lg border border-slate-200 p-3">
@@ -648,7 +648,7 @@ function ReturnDialog({ o, onClose }: { o: PrcOrderFull; onClose: () => void }) 
         }}
       >
         <Field label={t('prc.receipts.returnDay')} required error={errors.returnedAt}>
-          <Input type="date" dir="ltr" value={day} onChange={(e) => setDay(e.target.value)} />
+          <DateInput value={day} onChange={(e) => setDay(e.target.value)} />
         </Field>
         <Field label={t('prc.receipts.reason')} required>
           <Select value={reason} onChange={(e) => setReason(e.target.value as PrcReturnReason)}>

@@ -10,11 +10,25 @@ import {
 import { post } from '@/lib/api';
 import { localInputToIso } from '@/lib/dates';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
-import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select, Textarea, cx } from '@/shared/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+  Textarea,
+  cx,
+  DateInput,
+  FormActions,
+} from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { useCustomer, useCustomers, useSalesTags } from '../_data';
 import { SERVICE_FIELDS, useRequestsMeta, type FieldDef } from './_data';
+import { TAP, TAP_H } from '../_mobile';
 
 /** One screen per service [SAL §5 «لكل خدمة واجهة مستقلة»]: the service's own fields, the customer, attachments, photos, tags. */
 export function NewRequestPage() {
@@ -223,19 +237,12 @@ export function NewRequestPage() {
         );
       case 'date':
         return (
-          <Input
-            type="date"
-            dir="ltr"
-            value={values[f.key] ?? ''}
-            onChange={(e) => set(f.key, e.target.value)}
-            {...common}
-          />
+          <DateInput value={values[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)} {...common} />
         );
       case 'datetime':
         return (
-          <Input
+          <DateInput
             type="datetime-local"
-            dir="ltr"
             value={values[f.key] ?? ''}
             onChange={(e) => set(f.key, e.target.value)}
             {...common}
@@ -339,6 +346,7 @@ export function NewRequestPage() {
                             onClick={() => setAnswers((a) => ({ ...a, [key]: v }))}
                             className={cx(
                               'min-h-10 min-w-16 rounded-md border px-3 py-1.5 text-sm',
+                              TAP_H,
                               answers[key] === v
                                 ? 'border-brand-700 bg-brand-700 text-white'
                                 : 'border-slate-200 text-slate-600',
@@ -394,7 +402,7 @@ export function NewRequestPage() {
                       p.includes(tag.name) ? p.filter((x) => x !== tag.name) : [...p, tag.name],
                     )
                   }
-                  className={`rounded-full border px-2.5 py-1 text-xs ${picked.includes(tag.name) ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-slate-200 text-slate-600'}`}
+                  className={`rounded-full border px-2.5 py-1 text-xs ${TAP} ${picked.includes(tag.name) ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-slate-200 text-slate-600'}`}
                 >
                   {tag.name}
                 </button>
@@ -402,7 +410,7 @@ export function NewRequestPage() {
             </div>
           )}
         </Card>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={() => nav(-1)}>
             {t('actions.cancel')}
           </Button>
@@ -414,7 +422,7 @@ export function NewRequestPage() {
           <Button type="submit" loading={saving} disabled={!customerId || unanswered || missingFacts}>
             {t('sales.requests.submit')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </>
   );
@@ -448,6 +456,7 @@ export function MaterialsPicker({
       onClick={() => toggle(code)}
       className={cx(
         'min-h-9 rounded-full border px-3 py-1 text-xs',
+        TAP_H,
         value.includes(code)
           ? 'border-brand-600 bg-brand-50 text-brand-800'
           : 'border-slate-200 text-slate-600',

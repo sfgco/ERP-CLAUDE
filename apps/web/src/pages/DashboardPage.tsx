@@ -62,6 +62,12 @@ const MEETING_TONE: Record<EventStatus, 'blue' | 'green' | 'red' | 'amber' | 'sl
 };
 /** How far ahead «الاجتماعات» looks for the next meetings; a reading window, not a rule. */
 const MEETINGS_AHEAD_DAYS = 30;
+/**
+ * On a phone a card's links are 44px targets [DECISIONS §46 M3]: a short link («عرض الكل») grows around its words, and
+ * a list row that opens a record is at least 44px high. From the `md` width up nothing changes.
+ */
+const PHONE_LINK = 'max-md:inline-flex max-md:min-h-11 max-md:items-center';
+const PHONE_ROW = 'max-md:min-h-11 max-md:items-center';
 
 /**
  * «الصفحة الرئيسية» [EP §4; DECISIONS §40 «الصفحة الرئيسية», Q1, Q2, Q10, Q17, Q27, Q29]: the photo, name, weekday and
@@ -169,7 +175,7 @@ function HomeCard({
         <>
           {actions}
           {to && (
-            <Link to={to} className="text-sm text-brand-700 hover:underline">
+            <Link to={to} className={`text-sm text-brand-700 hover:underline ${PHONE_LINK}`}>
               {t('dashboard.viewAll')}
             </Link>
           )}
@@ -204,7 +210,10 @@ function TaskList({
         const to = nameOf?.(task.assigneeId);
         return (
           <li key={task._id} className="py-2">
-            <Link to={`/tasks/${task._id}`} className="flex items-start justify-between gap-3 text-sm">
+            <Link
+              to={`/tasks/${task._id}`}
+              className={`flex items-start justify-between gap-3 text-sm ${PHONE_ROW}`}
+            >
               <span className="min-w-0">
                 <span className="block font-medium text-slate-900 hover:underline">{task.title}</span>
                 <span className="block text-xs text-slate-500">
@@ -253,7 +262,7 @@ function MyTasksCard() {
         <>
           {q.data?.items.length ? <TaskList items={q.data.items} /> : null}
           {relatedCount > 0 && (
-            <Link to="/tasks" className="mt-2 block text-sm text-brand-700 hover:underline">
+            <Link to="/tasks" className="mt-2 block text-sm text-brand-700 hover:underline max-md:py-3">
               {t('dashboard.relatedWork', { count: relatedCount })}
             </Link>
           )}
@@ -365,7 +374,7 @@ function ReportsCard({ onNew }: { onNew?: () => void }) {
       empty={t('dashboard.noReports')}
       actions={
         onNew && (
-          <button type="button" onClick={onNew} className="text-brand-700 hover:underline">
+          <button type="button" onClick={onNew} className={`text-brand-700 hover:underline ${PHONE_LINK}`}>
             {/* The size sits on the text: the global `button { font: inherit }` outranks a button's own classes. */}
             <span className="text-sm">{t('reports.new')}</span>
           </button>
@@ -376,7 +385,10 @@ function ReportsCard({ onNew }: { onNew?: () => void }) {
         <ul className="divide-y divide-slate-100">
           {q.data.items.map((r) => (
             <li key={r._id} className="py-2">
-              <Link to={`/reports/${r._id}`} className="flex items-start justify-between gap-3 text-sm">
+              <Link
+                to={`/reports/${r._id}`}
+                className={`flex items-start justify-between gap-3 text-sm ${PHONE_ROW}`}
+              >
                 <span className="min-w-0">
                   <span className="block font-medium text-slate-900 hover:underline">{r.title}</span>
                   <span className="block text-xs text-slate-500">
@@ -488,6 +500,8 @@ function NotificationsCard() {
                   <span
                     className={cx(
                       'mt-1.5 size-2 shrink-0 rounded-full',
+                      // Level with the first line of a link, which is taller on a phone.
+                      n.link && 'max-md:mt-4.5',
                       n.readAt ? 'bg-transparent' : 'bg-brand-600',
                     )}
                     aria-hidden
@@ -498,7 +512,7 @@ function NotificationsCard() {
                         to={n.link}
                         onClick={() => !n.readAt && readOne.mutate(n._id)}
                         className={cx(
-                          'block hover:underline',
+                          'block hover:underline max-md:py-3',
                           n.readAt ? 'text-slate-700' : 'font-medium text-slate-900',
                         )}
                       >
@@ -525,7 +539,7 @@ function NotificationsCard() {
               <ul className="divide-y divide-slate-100">
                 {official.map((n) => (
                   <li key={n.to} className="py-2">
-                    <Link to={n.to} className="flex items-start justify-between gap-3 text-sm">
+                    <Link to={n.to} className={`flex items-start justify-between gap-3 text-sm ${PHONE_ROW}`}>
                       <span className="min-w-0">
                         <span className="block font-medium text-slate-900 hover:underline">{n.title}</span>
                         <span className="block text-xs text-slate-500">
@@ -565,7 +579,7 @@ function NewsFeed() {
         q={q}
         empty={t('news.empty')}
         actions={
-          <Link to="/news" className="text-sm text-brand-700 hover:underline">
+          <Link to="/news" className={`text-sm text-brand-700 hover:underline ${PHONE_LINK}`}>
             {t('dashboard.allNews')}
           </Link>
         }
@@ -574,7 +588,10 @@ function NewsFeed() {
           <ul className="divide-y divide-slate-100">
             {q.data.items.map((n) => (
               <li key={n._id} className="py-2.5">
-                <Link to={`/news/${n._id}`} className="block font-medium text-slate-900 hover:underline">
+                <Link
+                  to={`/news/${n._id}`}
+                  className="block font-medium text-slate-900 hover:underline max-md:py-2.5"
+                >
                   {n.pinned && <Pin className="me-1 inline size-4 text-amber-600" aria-hidden />}
                   {n.title}
                 </Link>
@@ -603,15 +620,20 @@ function CircularsStrip() {
   });
   if (!q.data?.items.length) return null;
   return (
-    <section className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-3" aria-label={t('dashboard.circulars')}>
+    <section
+      className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-3"
+      aria-label={t('dashboard.circulars')}
+    >
       <h2 className="mb-1 text-sm font-semibold text-blue-900">{t('dashboard.circulars')}</h2>
       <ul className="space-y-1">
         {q.data.items.map((n) => (
           <li key={n._id} className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <Link to={`/news/${n._id}`} className="font-medium text-blue-900 hover:underline">
+            <Link to={`/news/${n._id}`} className="font-medium text-blue-900 hover:underline max-md:py-2.5">
               {n.title}
             </Link>
-            <span className="text-xs text-blue-800 tabular">{formatDate(n.publishedAt ?? n.createdAt, { dateStyle: 'medium' })}</span>
+            <span className="text-xs text-blue-800 tabular">
+              {formatDate(n.publishedAt ?? n.createdAt, { dateStyle: 'medium' })}
+            </span>
           </li>
         ))}
       </ul>

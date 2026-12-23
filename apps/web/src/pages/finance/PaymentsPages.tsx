@@ -6,15 +6,20 @@ import { FIN_CUSTODY_STATES, FIN_PAYMENT_METHODS, FIN_PAYMENT_STATES } from '@ea
 import { get, post } from '@/lib/api';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx, FormActions, activeFilterCount } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { PAYMENT_TONE, STATE_TONE, finError, qs, type FinCaseFile, type FinCustodyFull, type FinCustodyRow, type FinMoneyList, type FinMoneyRow, type FinPaymentRow } from './_data';
-import { Money, MoneyInput, ReasonDialog, Row } from './_ui';
+import { Money, MoneyInput, ReasonDialog, Row, SheetLabel, TAP } from './_ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 
 const LIMIT = 20;
 const today = () => riyadhToday();
 
+/** Every filter of a list's address set empty, for «مسح التصفية» on a phone; the tile picked above the list stays. */
+function clearFilters(sp: URLSearchParams): Record<string, string> {
+  return Object.fromEntries([...sp.keys()].filter((k) => k !== 'view').map((k) => [k, '']));
+}
 function useListParams() {
   const [sp, setSp] = useSearchParams();
   const set = (changes: Record<string, string>) => {
@@ -192,7 +197,7 @@ function PaymentLine({ p, onReverse, showSource }: { p: FinPaymentRow; onReverse
       </div>
       {showSource && (
         <div className="mt-1">
-          <Link className="font-medium text-brand-700 underline" to={`/finance/review/${p.sourceType}/${p.sourceId}`}>
+          <Link className={cx('font-medium text-brand-700 underline', TAP)} to={`/finance/review/${p.sourceType}/${p.sourceId}`}>
             <span dir="ltr">{p.sourceNumber}</span>
           </Link>
           <span className="ms-2 text-xs text-slate-500">{p.sourceTypeAr}</span>
@@ -327,14 +332,14 @@ function PaymentDialog({ file, base, onClose, onDone }: { file: FinCaseFile; bas
           <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
         </Field>
         {error && <Alert kind="error">{error}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" disabled={!ready} loading={save.isPending}>
             {t('fin.pay.record')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -464,7 +469,7 @@ export function FinExpensesPage() {
       <PageHeader title={t('fin.expenses.title')} subtitle={t('fin.expenses.subtitle')} />
       {q.data && <MoneyTotals data={q.data} />}
       <Card>
-        <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <FilterBar className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4" active={activeFilterCount(sp, { ignore: ['view'] })} onClear={() => set(clearFilters(sp))}>
           <SearchBox key={sp.get('q') ?? ''} value={sp.get('q') ?? ''} placeholder={t('fin.expenses.search')} onSearch={(v) => set({ q: v })} />
           <Select value={sp.get('expenseType') ?? ''} onChange={(e) => set({ expenseType: e.target.value })} aria-label={t('fin.review.expenseType')}>
             <option value="">{t('fin.expenses.allTypes')}</option>
@@ -483,9 +488,13 @@ export function FinExpensesPage() {
             ))}
           </Select>
           <SourceDepartmentFilters data={q.data} sp={sp} set={set} />
-          <Input type="date" aria-label={t('fin.expenses.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
-          <Input type="date" aria-label={t('fin.expenses.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
-        </div>
+          <SheetLabel label={t('fin.expenses.from')}>
+            <Input type="date" aria-label={t('fin.expenses.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
+          </SheetLabel>
+          <SheetLabel label={t('fin.expenses.to')}>
+            <Input type="date" aria-label={t('fin.expenses.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
+          </SheetLabel>
+        </FilterBar>
         <MoneyItems q={q} empty={t('fin.expenses.empty')} />
         <Pager page={page} total={q.data?.total ?? 0} onPage={(p) => set({ page: String(p) })} />
       </Card>
@@ -538,10 +547,10 @@ export function FinPayablesPage() {
         </div>
       )}
       <Card>
-        <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <FilterBar className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4" active={activeFilterCount(sp, { ignore: ['view'] })} onClear={() => set(clearFilters(sp))}>
           <SearchBox key={sp.get('q') ?? ''} value={sp.get('q') ?? ''} placeholder={t('fin.expenses.search')} onSearch={(v) => set({ q: v })} />
           <SourceDepartmentFilters data={q.data} sp={sp} set={set} />
-        </div>
+        </FilterBar>
         {q.data && (
           <p className="mb-2 text-xs text-slate-500">
             {t('fin.dues.listTotals', { count: q.data.totals.count })}: <Money halalas={q.data.totals.remainingHalalas} />
@@ -578,7 +587,7 @@ export function FinPaymentsPage() {
         </div>
       )}
       <Card>
-        <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <FilterBar className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4" active={activeFilterCount(sp, { ignore: ['view'] })} onClear={() => set(clearFilters(sp))}>
           <SearchBox key={sp.get('q') ?? ''} value={sp.get('q') ?? ''} placeholder={t('fin.payments.search')} onSearch={(v) => set({ q: v })} />
           <SourceDepartmentFilters data={q.data as unknown as FinMoneyList | undefined} sp={sp} set={set} />
           <Select value={sp.get('method') ?? ''} onChange={(e) => set({ method: e.target.value })} aria-label={t('fin.pay.method')}>
@@ -589,9 +598,13 @@ export function FinPaymentsPage() {
               </option>
             ))}
           </Select>
-          <Input type="date" aria-label={t('fin.expenses.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
-          <Input type="date" aria-label={t('fin.expenses.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
-        </div>
+          <SheetLabel label={t('fin.expenses.from')}>
+            <Input type="date" aria-label={t('fin.expenses.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
+          </SheetLabel>
+          <SheetLabel label={t('fin.expenses.to')}>
+            <Input type="date" aria-label={t('fin.expenses.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
+          </SheetLabel>
+        </FilterBar>
         {q.isError ? (
           <QueryError error={q.error} onRetry={() => q.refetch()} />
         ) : q.isLoading || !q.data ? (
@@ -646,7 +659,7 @@ export function FinCustodiesPage() {
         </>
       )}
       <Card>
-        <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <FilterBar className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4" active={activeFilterCount(sp, { ignore: ['view'] })} onClear={() => set(clearFilters(sp))}>
           <SearchBox key={sp.get('q') ?? ''} value={sp.get('q') ?? ''} placeholder={t('fin.custody.search')} onSearch={(v) => set({ q: v })} />
           <Select value={sp.get('state') ?? ''} onChange={(e) => set({ state: e.target.value })} aria-label={t('common.status')}>
             <option value="">{t('fin.custody.allStates')}</option>
@@ -656,7 +669,7 @@ export function FinCustodiesPage() {
               </option>
             ))}
           </Select>
-        </div>
+        </FilterBar>
         {q.isError ? (
           <QueryError error={q.error} onRetry={() => q.refetch()} />
         ) : q.isLoading || !q.data ? (
@@ -776,7 +789,7 @@ export function FinCustodyPage() {
                     {t(`fin.custody.events.${e.type}`)}
                     {e.refNumber &&
                       (e.refId ? (
-                        <Link className="ms-2 font-mono text-brand-700 underline" dir="ltr" to={`/financial-requests/${e.refId}`}>
+                        <Link className={cx('ms-2 font-mono text-brand-700 underline', TAP)} dir="ltr" to={`/financial-requests/${e.refId}`}>
                           {e.refNumber}
                         </Link>
                       ) : (
@@ -856,14 +869,14 @@ function ReturnDialog({ custody, onClose, onDone }: { custody: FinCustodyFull; o
           <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
         </Field>
         {error && <Alert kind="error">{error}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" disabled={!ready} loading={save.isPending}>
             {t('fin.custody.return')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

@@ -7,13 +7,15 @@ import { api, get, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, FormActions, DateInput, activeFilterCount } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { HeatmapCard } from '@/shared/ui/WeekHourHeatmap';
 import { query, useCsMeta } from './_data';
 import { useExportResources } from '@/lib/exportResources';
 import { StaleCard } from '@/shared/ui/StaleCard';
+import { FilterBar } from '@/shared/ui/FilterBar';
+import { TAP, TAP_ROW } from './_ui';
 
 /**
  * Customer Service management screens [CS §6.10–§6.13.10, §6.2]: the dashboard (twelve cards, each opening its list), the
@@ -50,7 +52,7 @@ export function CsDashboardPage() {
         subtitle={t('cs.dash.subtitle')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Input type="month" dir="ltr" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} aria-label={t('cs.dash.period')} />
+            <DateInput type="month" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} aria-label={t('cs.dash.period')} />
             <DashboardFreshness computedAt={q.data?.computedAt} fetching={q.isFetching || kpi.isFetching} onRefresh={() => void Promise.all([q.refetch(), kpi.refetch()])} />
           </div>
         }
@@ -176,7 +178,7 @@ export function CsKpiPage() {
   const name = new Map<string, string>(CS_KPIS.map((k) => [k.code, k.nameAr]));
   return (
     <>
-      <PageHeader title={t('cs.kpi.title')} subtitle={t('cs.kpi.subtitle')} actions={<Input type="month" dir="ltr" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} aria-label={t('cs.dash.period')} />} />
+      <PageHeader title={t('cs.kpi.title')} subtitle={t('cs.kpi.subtitle')} actions={<DateInput type="month" value={period} onChange={(e) => e.target.value && setPeriod(e.target.value)} aria-label={t('cs.dash.period')} />} />
       <div className="space-y-4">
         {kpi.isError ? <QueryError error={kpi.error} onRetry={() => kpi.refetch()} /> : kpi.data ? <KpiTable rows={kpi.data.items} /> : <Spinner />}
         {meta.data?.manager && (
@@ -315,10 +317,10 @@ export function CsReportsPage() {
                 </Select>
               </Field>
               <Field label={t('cs.reports.from')}>
-                <Input type="date" dir="ltr" value={f.from} onChange={(e) => set('from', e.target.value)} />
+                <DateInput value={f.from} onChange={(e) => set('from', e.target.value)} />
               </Field>
               <Field label={t('cs.reports.to')}>
-                <Input type="date" dir="ltr" value={f.to} onChange={(e) => set('to', e.target.value)} />
+                <DateInput value={f.to} onChange={(e) => set('to', e.target.value)} />
               </Field>
               <Field label={t('cs.conv.channel')}>
                 <Select value={f.channel} onChange={(e) => set('channel', e.target.value)}>
@@ -353,7 +355,7 @@ export function CsReportsPage() {
             </div>
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
               {current.fields.map((x) => (
-                <label key={x.key} className="flex items-center gap-1 text-sm">
+                <label key={x.key} className={`flex items-center gap-1 text-sm ${TAP_ROW}`}>
                   <input type="checkbox" checked={fields.includes(x.key)} onChange={(e) => setFields(e.target.checked ? [...fields, x.key] : fields.filter((k) => k !== x.key))} />
                   {x.labelAr}
                 </label>
@@ -430,7 +432,7 @@ export function InactivePage() {
         subtitle={q.data ? t('cs.inactive.subtitle', { days: q.data.inactiveAfterDays }) : undefined}
         actions={
           <>
-            <Link to="/cs/reactivation" className="text-sm text-brand-700 hover:underline">
+            <Link to="/cs/reactivation" className={`text-sm text-brand-700 hover:underline ${TAP}`}>
               {t('nav.csReactivation')}
             </Link>
             {meta.data?.manager && f.open === 'true' && <Button onClick={() => setAsking(true)}>{t('cs.inactive.ask')}</Button>}
@@ -438,7 +440,11 @@ export function InactivePage() {
         }
       />
       <Alert kind="info">{t('cs.inactive.activityHint')}</Alert>
-      <div className="my-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <FilterBar
+        className="my-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
+        active={activeFilterCount(sp, { defaults: { open: 'true' } })}
+        onClear={() => setSp({}, { replace: true })}
+      >
         <Select value={f.open} onChange={(e) => set('open', e.target.value)} aria-label={t('cs.inactive.state')}>
           <option value="true">{t('cs.inactive.open')}</option>
           <option value="false">{t('cs.inactive.reactivated')}</option>
@@ -452,7 +458,7 @@ export function InactivePage() {
             </option>
           ))}
         </Select>
-      </div>
+      </FilterBar>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
@@ -460,7 +466,8 @@ export function InactivePage() {
       ) : !q.data.items.length ? (
         <EmptyState title={t('cs.inactive.empty')} />
       ) : (
-        <Table head={[t('cs.customer.number'), t('cs.customer.name'), t('cs.customer.region'), t('cs.customer.segment'), t('cs.inactive.lastActivity'), f.open === 'true' ? t('cs.inactive.days') : t('cs.inactive.reactivatedAt'), t('cs.inactive.request')]}>
+        // A phone card: the customer, the last activity, the days or the date and the request [DECISIONS §46 M4].
+        <Table primary={[0, 1, 4, 5, 6]} head={[t('cs.customer.number'), t('cs.customer.name'), t('cs.customer.region'), t('cs.customer.segment'), t('cs.inactive.lastActivity'), f.open === 'true' ? t('cs.inactive.days') : t('cs.inactive.reactivatedAt'), t('cs.inactive.request')]}>
           {q.data.items.map((r) => (
             <tr key={r._id}>
               <Td>
@@ -506,14 +513,14 @@ function ReactivationDialog({ filter, onClose }: { filter: { region: string; seg
           <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} />
         </Field>
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button loading={m.isPending} disabled={!note.trim()} onClick={() => m.mutate()}>
             {t('actions.send')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -662,11 +669,11 @@ export function SandboxBox() {
         <Input placeholder={t('cs.customer.phone')} value={f.phone} dir="ltr" onChange={(e) => setF((p) => ({ ...p, phone: e.target.value }))} />
         <Input placeholder={t('cs.sandbox.body')} value={f.body} onChange={(e) => setF((p) => ({ ...p, body: e.target.value }))} />
       </div>
-      <div className="mt-2 flex justify-end">
+      <FormActions className="mt-2">
         <Button variant="secondary" loading={m.isPending} disabled={!f.name.trim() || !f.body.trim()} onClick={() => m.mutate()}>
           {t('cs.sandbox.send')}
         </Button>
-      </div>
+      </FormActions>
     </Card>
   );
 }

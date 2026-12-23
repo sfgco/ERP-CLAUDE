@@ -7,6 +7,19 @@ import { Badge, Button } from '@/shared/ui';
 import { PRIORITY_TONE, STATE_TONE, overdueOf, type ConversationCard, type LogRow } from './_data';
 
 /** Small building blocks shared by the Customer Service screens. */
+
+/**
+ * Phone classes of the Customer Service screens [CLAUDE.md golden rule 9; CS §6.4; DECISIONS §46 M4], all `max-md:`
+ * only, so from the `md` width up nothing changes. The names are those of Operations (M2) and Sales (M4).
+ * `TAP`: a link or a small button outside running text — a 44px target on a phone.
+ */
+export const TAP = 'max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center';
+/** A link of several lines in a list row: a 44px block on a phone, its lines centred. */
+export const TAP_BLOCK = 'max-md:block max-md:min-h-11 max-md:content-center';
+/** A checkbox with its words on one line: the label is 44px high on a phone. */
+export const TAP_ROW = 'max-md:min-h-11';
+/** A row link or a small button that has its own layout (`flex … py-1.5`): 44px high on a phone. */
+export const TAP_H = 'max-md:min-h-11';
 export function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 border-b border-slate-100 py-1.5 text-sm last:border-0">
@@ -42,7 +55,7 @@ export function FilesInput({ files, onChange, label }: { files: Picked[]; onChan
       {files.map((x) => (
         <div key={x.attachmentId} className="flex items-center justify-between gap-2 text-xs text-slate-600">
           <span className="min-w-0 truncate">{x.fileName}</span>
-          <button type="button" className="shrink-0 text-red-700 hover:underline" onClick={() => onChange(files.filter((f) => f.attachmentId !== x.attachmentId))}>
+          <button type="button" className={`shrink-0 text-red-700 hover:underline ${TAP}`} onClick={() => onChange(files.filter((f) => f.attachmentId !== x.attachmentId))}>
             {t('actions.remove')}
           </button>
         </div>

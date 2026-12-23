@@ -7,11 +7,12 @@ import { api, get, post } from '@/lib/api';
 import { riyadhToday, startOfRiyadhWeek } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { downloadAttachment } from '@/shared/files/FileUploader';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, cx } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, cx, DateInput, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { DashboardFreshness, KpiDelta } from '@/shared/ui/KpiDelta';
 import { finError, qs, useFinMeta, type FinArchiveList, type FinDashboard, type FinDashboardCard, type FinLedgerExportRow } from './_data';
-import { Money } from './_ui';
+import { Money, SheetLabel, TAP, TAP_LINE, TAP_ROW } from './_ui';
 import { useExportResources } from '@/lib/exportResources';
 import { StaleCard } from '@/shared/ui/StaleCard';
 
@@ -77,7 +78,7 @@ function DashCard({ card, window }: { card: FinDashboardCard; window: FinDashboa
             return (
               <li key={p.labelAr}>
                 {p.link ? (
-                  <Link to={p.link} className="block rounded hover:bg-slate-50">
+                  <Link to={p.link} className={cx('block rounded hover:bg-slate-50', TAP_LINE)}>
                     {line}
                   </Link>
                 ) : (
@@ -117,10 +118,10 @@ export function FinDashboardPage() {
           <Card>
             <div className="grid grid-cols-2 gap-2 lg:grid-cols-6">
               <Field label={t('fin.dash.from')}>
-                <Input type="date" dir="ltr" value={d.from} onChange={(e) => set({ from: e.target.value })} />
+                <DateInput value={d.from} onChange={(e) => set({ from: e.target.value })} />
               </Field>
               <Field label={t('fin.dash.to')}>
-                <Input type="date" dir="ltr" value={d.to} onChange={(e) => set({ to: e.target.value })} />
+                <DateInput value={d.to} onChange={(e) => set({ to: e.target.value })} />
               </Field>
               {d.side === 'finance' && (
                 <Field label={t('fin.fields.department')}>
@@ -231,10 +232,10 @@ export function FinReportsPage() {
                 </Select>
               </Field>
               <Field label={t('fin.reports.from')}>
-                <Input type="date" dir="ltr" value={f.from} onChange={(e) => set({ from: e.target.value })} />
+                <DateInput value={f.from} onChange={(e) => set({ from: e.target.value })} />
               </Field>
               <Field label={t('fin.reports.to')}>
-                <Input type="date" dir="ltr" value={f.to} onChange={(e) => set({ to: e.target.value })} />
+                <DateInput value={f.to} onChange={(e) => set({ to: e.target.value })} />
               </Field>
               <Field label={t('fin.reports.department')}>
                 <Select value={f.department} onChange={(e) => set({ department: e.target.value })}>
@@ -262,7 +263,7 @@ export function FinReportsPage() {
               <legend className="mb-1 text-xs text-slate-600">{t('fin.reports.fields')}</legend>
               <div className="flex flex-wrap gap-x-4 gap-y-1">
                 {current.fields.map((x) => (
-                  <label key={x.key} className="flex items-center gap-1 text-sm">
+                  <label key={x.key} className={`flex items-center gap-1 text-sm ${TAP_ROW}`}>
                     <input type="checkbox" checked={fields.includes(x.key)} onChange={(e) => setFields(e.target.checked ? [...fields, x.key] : fields.filter((k) => k !== x.key))} />
                     {x.labelAr}
                   </label>
@@ -333,8 +334,14 @@ export function FinArchivePage() {
         </div>
       )}
       <Card>
-        <form
+        <FilterBar
+          as="form"
           className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-6"
+          active={activeFilterCount(sp)}
+          onClear={() => {
+            setTerm('');
+            set({ department: '', kind: '', from: '', to: '', q: '' });
+          }}
           onSubmit={(e) => {
             e.preventDefault();
             set({ q: term.trim() });
@@ -357,12 +364,18 @@ export function FinArchivePage() {
               </option>
             ))}
           </Select>
-          <Input type="month" dir="ltr" aria-label={t('fin.archive.month')} value={month} onChange={(e) => set(e.target.value ? { from: `${e.target.value}-01`, to: monthEnd(e.target.value) } : { from: '', to: '' })} />
+          <SheetLabel label={t('fin.archive.month')}>
+            <DateInput type="month" aria-label={t('fin.archive.month')} value={month} onChange={(e) => set(e.target.value ? { from: `${e.target.value}-01`, to: monthEnd(e.target.value) } : { from: '', to: '' })} />
+          </SheetLabel>
           <div className="col-span-2 grid grid-cols-2 gap-2 lg:col-span-1">
-            <Input type="date" dir="ltr" aria-label={t('fin.archive.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
-            <Input type="date" dir="ltr" aria-label={t('fin.archive.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
+            <SheetLabel label={t('fin.archive.from')}>
+              <DateInput aria-label={t('fin.archive.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
+            </SheetLabel>
+            <SheetLabel label={t('fin.archive.to')}>
+              <DateInput aria-label={t('fin.archive.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
+            </SheetLabel>
           </div>
-        </form>
+        </FilterBar>
         {q.isError ? (
           <QueryError error={q.error} onRetry={() => q.refetch()} />
         ) : !d ? (
@@ -378,12 +391,12 @@ export function FinArchivePage() {
                     <Badge tone={x.kind === 'payment_proof' ? 'green' : x.kind === 'statement' ? 'blue' : x.kind === 'party_document' ? 'amber' : 'slate'}>{x.kindAr}</Badge>
                     <span className="font-medium text-slate-900">{x.docAr}</span>
                     {x.number && (
-                      <Link to={x.link} className="tabular text-sm text-brand-700 hover:underline" dir="ltr">
+                      <Link to={x.link} className={cx('tabular text-sm text-brand-700 hover:underline', TAP)} dir="ltr">
                         {x.number}
                       </Link>
                     )}
                     {!x.number && (
-                      <Link to={x.link} className="text-sm text-brand-700 hover:underline">
+                      <Link to={x.link} className={cx('text-sm text-brand-700 hover:underline', TAP)}>
                         {t('fin.archive.record')}
                       </Link>
                     )}
@@ -466,10 +479,10 @@ export function FinLedgerExportsPage() {
         <Card title={t('fin.ledgerExport.new')}>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             <Field label={t('fin.ledgerExport.from')}>
-              <Input type="date" dir="ltr" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
+              <DateInput value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
             </Field>
             <Field label={t('fin.ledgerExport.to')}>
-              <Input type="date" dir="ltr" value={to} max={riyadhToday()} onChange={(e) => setTo(e.target.value)} />
+              <DateInput value={to} max={riyadhToday()} onChange={(e) => setTo(e.target.value)} />
             </Field>
             <div className="col-span-2">
               <Field label={t('fin.ledgerExport.note')}>

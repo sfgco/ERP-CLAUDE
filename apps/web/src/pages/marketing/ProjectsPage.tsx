@@ -9,22 +9,27 @@ import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import {
+  activeFilterCount,
   Badge,
   Button,
+  cx,
+  DateInput,
   Dialog,
   EmptyState,
   Field,
+  FormActions,
   Input,
   PageHeader,
   QueryError,
   Select,
   Spinner,
   Textarea,
-  cx,
 } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { projectTone, useMarketingMeta, useProjects, type MarketingMeta } from './_data';
 import { TeamFilesPanel } from './TeamFilesPanel';
+import { TAP_ROW } from './_ui';
 
 /** Tick boxes for a small list of values (platforms, segments, members). */
 export function CheckList({
@@ -44,7 +49,7 @@ export function CheckList({
           <label
             key={o.value}
             className={cx(
-              'flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm',
+              'flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm max-md:min-h-11',
               on ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-slate-200 text-slate-700',
             )}
           >
@@ -91,7 +96,15 @@ export function ProjectsPage() {
           q.data?.canCreate && <Button onClick={() => setCreating(true)}>{t('mkt.projects.new')}</Button>
         }
       />
-      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
+      {/* On a phone the filters fold behind the filter button [DECISIONS §46 M1, M6]; from `md` up the row as it was. */}
+      <FilterBar
+        className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-4"
+        active={activeFilterCount({ q: search, state, mine })}
+        onClear={() => {
+          setSearch('');
+          setParams(new URLSearchParams(), { replace: true });
+        }}
+      >
         <Input
           placeholder={t('mkt.projects.search')}
           value={search}
@@ -110,7 +123,7 @@ export function ProjectsPage() {
             </option>
           ))}
         </Select>
-        <label className="flex items-center gap-2 text-sm text-slate-700">
+        <label className={cx('flex items-center gap-2 text-sm text-slate-700', TAP_ROW)}>
           <input
             type="checkbox"
             className="size-4"
@@ -119,7 +132,7 @@ export function ProjectsPage() {
           />
           {t('mkt.projects.mineOnly')}
         </label>
-      </div>
+      </FilterBar>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
@@ -277,23 +290,23 @@ function ProjectDialog({ meta, onClose }: { meta: MarketingMeta; onClose: () => 
         </Field>
         <div className="grid grid-cols-2 gap-2">
           <Field label={t('mkt.projects.startDate')} required>
-            <Input type="date" dir="ltr" value={f.startDate} onChange={up('startDate')} required />
+            <DateInput value={f.startDate} onChange={up('startDate')} required />
           </Field>
           <Field label={t('mkt.projects.endDate')} error={errors.endDate}>
-            <Input type="date" dir="ltr" value={f.endDate} onChange={up('endDate')} />
+            <DateInput value={f.endDate} onChange={up('endDate')} />
           </Field>
         </div>
         <Field label={t('mkt.projects.plannedBudget')} hint={t('mkt.projects.plannedBudgetHint')}>
           <Input type="number" dir="ltr" min={0} step="0.01" value={f.budget} onChange={up('budget')} />
         </Field>
-        <div className="flex justify-end gap-2 pt-2">
+        <FormActions className="pt-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
