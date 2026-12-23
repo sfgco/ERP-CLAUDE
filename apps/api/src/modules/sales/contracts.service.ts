@@ -242,7 +242,8 @@ export async function updateContract(req: AuthedRequest, id: string, input: Cont
         {
           contractId: c._id,
           type: 'updated',
-          note: Object.keys(input).join(', '),
+          // The fields changed, as codes the page names in Arabic; never English keys as text (QA-e).
+          data: { fields: Object.keys(input) },
           byUserId: actor.userId,
           byEmail: actor.email,
         },
@@ -424,8 +425,9 @@ export async function setScheduleStatus(
   await ContractEvent.create({
     contractId: c._id,
     type: 'schedule_status',
-    note: `${entry.status} → ${input.status}${input.note ? ` — ${input.note}` : ''}`,
-    data: { entryId, status: input.status, quantities: input.quantities },
+    // The move as codes (the page shows «مخطط ← تم»); the note is the employee's words only (QA-e).
+    note: input.note,
+    data: { entryId, from: entry.status, status: input.status, quantities: input.quantities },
     byUserId: String(req.auth.user._id),
     byEmail: req.auth.user.email,
   });
@@ -603,7 +605,8 @@ export async function runContractAlerts(now = new Date()): Promise<{ expiring: n
       link: `/sales/contracts/${c._id}`,
       data: { contractId: String(c._id) },
     });
-    await ContractEvent.create({ contractId: c._id, type: 'expiring_alert', note: `${daysLeft}d` });
+    // The days left as a number; the page says it in words (QA-e).
+    await ContractEvent.create({ contractId: c._id, type: 'expiring_alert', data: { daysLeft } });
     expiring++;
   }
   const ended = await SalesContract.updateMany(
@@ -728,6 +731,6 @@ export async function markScheduleDoneByVisit(
     { session },
   );
   if (!r.modifiedCount) return false;
-  await ContractEvent.create([{ contractId: input.contractId, type: 'schedule_status', note: `planned → done — ${note}`, data: { entryId: input.entryId, status: 'done', visit: input.visitNumber }, byUserId: String(actor.userId), byEmail: actor.email }], { session });
+  await ContractEvent.create([{ contractId: input.contractId, type: 'schedule_status', note, data: { entryId: input.entryId, from: 'planned', status: 'done', visit: input.visitNumber }, byUserId: String(actor.userId), byEmail: actor.email }], { session });
   return true;
 }

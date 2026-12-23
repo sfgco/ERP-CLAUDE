@@ -75,6 +75,19 @@ export function businessDaysBetween(from: Date, to: Date, holidays: Set<string>)
   return count;
 }
 
+const dateTimeFmt = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', {
+  timeZone: TIMEZONE,
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
+/**
+ * Date and time of an instant in Asia/Riyadh for text the server writes (a notification body): Gregorian, Latin digits,
+ * the same words the web's `formatDateTime` shows — never the UTC `toISOString()` (QA-e).
+ */
+export function formatRiyadhDateTime(d: Date): string {
+  return dateTimeFmt.format(d);
+}
+
 /** Hijri rendering for display (Umm al-Qura). Dates are stored Gregorian UTC. */
 export function formatHijri(d: Date): string {
   return new Intl.DateTimeFormat(HIJRI_LOCALE, {
