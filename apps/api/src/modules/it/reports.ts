@@ -141,7 +141,7 @@ export function registerItReports(): void {
   // 6. «العقود وتقييمها».
   register(
     'it.report.contracts',
-    [plain('number', 'رقم العقد'), plain('title', 'العقد'), plain('vendor', 'المورد'), plain('service', 'نوع الخدمة'), money('valueHalalas', 'قيمة العقد'), date('startDate', 'تاريخ البداية'), date('endDate', 'تاريخ الانتهاء'), plain('responseTime', 'وقت الاستجابة'), plain('state', 'حالة العقد'), plain('quality', 'جودة الخدمة (متوسط)'), plain('commitment', 'الالتزام (متوسط)'), plain('ratings', 'عدد التقييمات')],
+    [plain('code', 'الرمز الرسمي'), plain('number', 'رقم العقد'), plain('title', 'العقد'), plain('vendor', 'المورد'), plain('service', 'نوع الخدمة'), money('valueHalalas', 'قيمة العقد'), date('startDate', 'تاريخ البداية'), date('endDate', 'تاريخ الانتهاء'), plain('responseTime', 'وقت الاستجابة'), plain('state', 'حالة العقد'), plain('quality', 'جودة الخدمة (متوسط)'), plain('commitment', 'الالتزام (متوسط)'), plain('ratings', 'عدد التقييمات')],
     async (f, limit) => {
       const rows = await ItContract.find({ ...(f.branchId ? { 'locations.branchId': new Types.ObjectId(f.branchId) } : {}) }).sort({ endDate: 1 }).limit(limit).lean();
       const [parties, services, ratings, alertDays] = await Promise.all([
@@ -158,7 +158,7 @@ export function registerItReports(): void {
           const mine = ratings.filter((x) => String(x.contractId) === String(c._id));
           const mean = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : '');
           const state = contractState(c, alertDays ?? null, renewed.has(String(c._id)), today());
-          return { number: c.number, title: c.titleAr, vendor: party.get(String(c.partyId)) ?? '', service: services.get(c.serviceCode) ?? c.serviceCode, valueHalalas: c.valueHalalas, startDate: c.startDate, endDate: c.endDate, responseTime: c.responseTimeText || (c.responseHours ? `${c.responseHours} ساعة` : ''), state: IT_CONTRACT_STATE_AR[state], quality: mean(mine.map((x) => x.quality)), commitment: mean(mine.map((x) => x.commitment)), ratings: mine.length };
+          return { code: c.code ?? '', number: c.number, title: c.titleAr, vendor: party.get(String(c.partyId)) ?? '', service: services.get(c.serviceCode) ?? c.serviceCode, valueHalalas: c.valueHalalas, startDate: c.startDate, endDate: c.endDate, responseTime: c.responseTimeText || (c.responseHours ? `${c.responseHours} ساعة` : ''), state: IT_CONTRACT_STATE_AR[state], quality: mean(mine.map((x) => x.quality)), commitment: mean(mine.map((x) => x.commitment)), ratings: mine.length };
         });
     },
   );

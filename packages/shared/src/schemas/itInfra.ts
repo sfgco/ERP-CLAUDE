@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizeArabic } from '../arabic';
 import { objectIdSchema } from './common';
 import { itLocationSchema } from './itAssets';
 import { itCode, itDay, itHalalas, itId, itNeed, itOptText, itText } from './it';
@@ -39,6 +40,37 @@ export const DEFAULT_IT_CONTRACT_SERVICES: ItCodeItem[] = [
   { code: 'maintenance', labelAr: 'صيانة', active: true },
   { code: 'internet', labelAr: 'إنترنت', active: true },
 ];
+/**
+ * NUM2 — the vendor contract in the coding policy [POL-ADM-001; DECISIONS §47 «NUM2: التقنية»]. The contract takes an
+ * official code `CTR-XXX-YYYY-NNN` from the coding core when it is recorded (it has no draft), in the classification its
+ * author chose among the registry's `CTR-*`, else the default by its service. The code itself is never made here.
+ */
+export const IT_CODING_DOCUMENT_TYPES = { contract: 'it.contract' } as const;
+/** The contract's classifications are the registry's `CTR-*` (the policy's eleven, and any added from «الترميز»). */
+export const IT_CONTRACT_CODE_TYPE = 'CTR';
+/** «العقود — توريد»: a supplier's contract (hosting, development, internet, any service the IT manager adds). */
+export const IT_CONTRACT_DEFAULT_CLASSIFICATION = 'CTR-SUP';
+export const IT_CONTRACT_MAINTENANCE_CLASSIFICATION = 'CTR-MNT';
+export const IT_CONTRACT_TRANSPORT_CLASSIFICATION = 'CTR-TRN';
+/**
+ * The classification a contract takes when its author leaves the choice, from its service (the owner's ruling,
+ * «مؤقت حتى اعتماد المالك»): «صيانة» → `CTR-MNT`, transport → `CTR-TRN`, anything else → `CTR-SUP`. The service list is
+ * the IT manager's, so its code and its name are both read (normalized like search).
+ */
+export function defaultItContractClassification(service?: { code?: string | null; labelAr?: string | null } | null): string {
+  const code = service?.code ?? '';
+  const words = normalizeArabic(service?.labelAr ?? '').split(/\s+/);
+  if (code === 'maintenance' || words.some((w) => w.includes('صيانه'))) return IT_CONTRACT_MAINTENANCE_CLASSIFICATION;
+  if (code === 'transport' || words.some((w) => /^و?(?:ب|ل|لل)?(?:ال)?نقل$/.test(w))) return IT_CONTRACT_TRANSPORT_CLASSIFICATION;
+  return IT_CONTRACT_DEFAULT_CLASSIFICATION;
+}
+/** A contract classification as the form sends it: `CTR-XXX` — the registry decides whether it is known and active. */
+export const itContractClassificationSchema = z
+  .string(itNeed('تصنيف العقد غير صالح'))
+  .trim()
+  .toUpperCase()
+  .regex(/^CTR-[A-Z]{3}$/, 'تصنيف العقد من تصنيفات العقود CTR في «سجل الترميز»');
+
 /** «حالة العقد: ساري، منتهي، يحتاج تجديد» [IT §7.4], verbatim — computed, never typed (Q18). */
 export const IT_CONTRACT_STATES = ['active', 'expired', 'needs_renewal'] as const;
 export type ItContractState = (typeof IT_CONTRACT_STATES)[number];
@@ -69,6 +101,11 @@ const contractBase = {
   locations: z.array(itLocationSchema, itNeed('المواقع قائمة')).max(50, 'خمسون موقعاً على الأكثر').default([]),
   attachmentIds: ids(20, 'المرفقات'),
   notes: text(2000, 'الملاحظات').optional(),
+  /**
+   * «تصنيف الترميز» (NUM2): empty → the default by the service. Fixed once the code is issued, at the contract's
+   * recording (409 on a change). No official code is ever accepted from a form (the schema is strict).
+   */
+  codeClassification: itContractClassificationSchema.optional(),
 };
 export const itContractInputSchema = z
   .object({
@@ -95,6 +132,8 @@ export const itContractRenewSchema = z
     responseHours: z.number(itNeed('الساعات رقم')).int('الساعات عدد صحيح').min(1, 'ساعة واحدة على الأقل').max(720, 'لا تتجاوز 720 ساعة').nullable().optional(),
     attachmentIds: ids(20, 'المرفقات'),
     notes: text(2000, 'الملاحظات').optional(),
+    /** NUM2: the new contract's classification — empty → the previous contract's. */
+    codeClassification: itContractClassificationSchema.optional(),
   })
   .strict()
   .refine((c) => c.startDate <= c.endDate, { message: 'تاريخ الانتهاء بعد تاريخ البداية', path: ['endDate'] });

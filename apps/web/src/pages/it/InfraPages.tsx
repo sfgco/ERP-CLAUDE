@@ -75,13 +75,21 @@ function LocList({ items }: { items: Loc[] }) {
 interface ContractsMeta {
   manager: boolean;
   services: { code: string; labelAr: string }[];
+  /** NUM2: the registry's `CTR-*` (stopped ones flagged) and each service's default classification. */
+  classifications: { code: string; nameAr: string; active: boolean }[];
+  defaultClassifications: Record<string, string>;
   states: { code: string; labelAr: string }[];
   suppliers: { _id: string; nameAr: string }[];
   renewalAlertDays: number | null;
 }
 interface ContractCard {
   _id: string;
+  /** The record's number `ITC-…`: the internal reference under the official code (DECISIONS §47 C2). */
   number: string;
+  /** NUM2 [POL-ADM-001; DECISIONS §47]: the official code issued at the recording; null on a contract recorded before NUM2. */
+  code: string | null;
+  codeClassification: string | null;
+  codeClassificationAr: string;
   partyId: string;
   partyName: string;
   serviceCode: string;
@@ -97,8 +105,8 @@ interface ContractCard {
   state: 'active' | 'expired' | 'needs_renewal';
   stateAr: string;
   renewalMark: { byName: string; at: string; reason: string } | null;
-  renewedBy: { _id: string; number: string } | null;
-  previous: { _id: string; number: string } | null;
+  renewedBy: { _id: string; number: string; code: string | null } | null;
+  previous: { _id: string; number: string; code: string | null } | null;
   ratings: { count: number; last: { quality: number; commitment: number; at: string } | null };
   attachmentIds: string[];
   notes: string;
@@ -111,6 +119,56 @@ interface ContractFull extends ContractCard {
   can: { edit: boolean; mark: boolean; renew: boolean; rate: boolean };
 }
 const useContractsMeta = () => useQuery({ queryKey: ['it', 'contracts', 'meta'], queryFn: () => get<ContractsMeta>('/it/contracts/meta'), staleTime: 60_000 });
+/** How a contract is named wherever it is referred to: its official code, else its record number (NUM2). */
+const contractRef = (c: { code?: string | null; number: string }) => c.code ?? c.number;
+
+/**
+ * A contract's number as the coding policy shows it [POL-ADM-001; DECISIONS §47 «NUM2: التقنية»]: the official code first,
+ * the record's own number under it as the internal reference; a contract recorded before NUM2 keeps only its record
+ * number, marked as not an official code.
+ */
+function ContractNumber({ c, link = false }: { c: { _id: string; code: string | null; number: string }; link?: boolean }) {
+  const { t } = useTranslation();
+  const main = contractRef(c);
+  return (
+    <span className="inline-flex min-w-0 flex-col">
+      {link ? (
+        <Link to={`/it/contracts/${c._id}`} className="break-all font-mono text-brand-700" dir="ltr">
+          {main}
+        </Link>
+      ) : (
+        <span className="break-all font-mono" dir="ltr">
+          {main}
+        </span>
+      )}
+      <span className={`text-xs ${c.code ? 'text-slate-500' : 'text-amber-700'}`}>{c.code ? t('it.contracts.coding.internalRef', { number: c.number }) : t('it.contracts.coding.noCode')}</span>
+    </span>
+  );
+}
+
+/**
+ * «تصنيف الترميز» on the contract and renewal forms: the author's choice among the active `CTR-*`, shown from the start as
+ * the default the server would take (by the service, or the previous contract's) — a stopped default is shown as such,
+ * and the server refuses it until another is chosen.
+ */
+function ClassificationField({ meta, value, fallback, onChange, error, hint }: { meta: ContractsMeta; value: string; fallback: string; onChange: (v: string) => void; error?: string; hint: string }) {
+  const { t } = useTranslation();
+  const shown = value || fallback;
+  return (
+    <Field label={t('it.contracts.coding.classification')} hint={hint} error={error}>
+      <Select value={shown} onChange={(ev) => onChange(ev.target.value)}>
+        {!shown && <option value="">{t('it.contracts.coding.pickService')}</option>}
+        {meta.classifications
+          .filter((c) => c.active || c.code === shown)
+          .map((c) => (
+            <option key={c.code} value={c.code}>
+              {`${c.code} — ${c.nameAr}${c.active ? '' : ` (${t('it.contracts.coding.stopped')})`}`}
+            </option>
+          ))}
+      </Select>
+    </Field>
+  );
+}
 
 /** `/it/contracts` — «الموردون والعقود التقنية». */
 export function ItContractsPage() {
@@ -154,9 +212,7 @@ export function ItContractsPage() {
           {q.data.items.map((c) => (
             <tr key={c._id} className="border-t border-slate-100">
               <Td>
-                <Link to={`/it/contracts/${c._id}`} className="font-mono text-brand-700" dir="ltr">
-                  {c.number}
-                </Link>
+                <ContractNumber c={c} link />
                 <div className="text-xs text-slate-500">{c.titleAr}</div>
               </Td>
               <Td>{c.partyName}</Td>
@@ -181,7 +237,9 @@ function ContractDialog({ meta, onClose }: { meta: ContractsMeta; onClose: () =>
   const { t } = useTranslation();
   const qc = useQueryClient();
   const assetsMeta = useAssetsMeta();
-  const [f, setF] = useState({ partyId: '', serviceCode: '', titleAr: '', name: '', jobTitle: '', phone: '', email: '', value: '', startDate: '', endDate: '', responseTimeText: '', responseHours: '', notes: '' });
+  const [f, setF] = useState({ partyId: '', serviceCode: '', codeClassification: '', titleAr: '', name: '', jobTitle: '', phone: '', email: '', value: '', startDate: '', endDate: '', responseTimeText: '', responseHours: '', notes: '' });
+  // NUM2: the classification shown is the author's, else the service's default — the one the server takes.
+  const classification = f.codeClassification || meta.defaultClassifications[f.serviceCode] || '';
   const [locs, setLocs] = useState<{ branchId: string; siteId: string }[]>([]);
   const [files, setFiles] = useState<Picked[]>([]);
   const up = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
@@ -190,6 +248,7 @@ function ContractDialog({ meta, onClose }: { meta: ContractsMeta; onClose: () =>
       post<ContractFull>('/it/contracts', {
         partyId: f.partyId,
         serviceCode: f.serviceCode,
+        codeClassification: classification || undefined,
         titleAr: f.titleAr,
         contact: { name: f.name, jobTitle: f.jobTitle, phone: f.phone, email: f.email },
         valueHalalas: toHalalas(f.value),
@@ -242,6 +301,7 @@ function ContractDialog({ meta, onClose }: { meta: ContractsMeta; onClose: () =>
             <Input dir="ltr" inputMode="decimal" value={f.value} onChange={(ev) => up({ value: ev.target.value })} />
           </Field>
         </div>
+        <ClassificationField meta={meta} value={f.codeClassification} fallback={meta.defaultClassifications[f.serviceCode] ?? ''} onChange={(v) => up({ codeClassification: v })} error={e.codeClassification} hint={t('it.contracts.coding.classificationHint')} />
         <Field label={t('it.contracts.fields.title')} required error={e.titleAr}>
           <Input value={f.titleAr} onChange={(ev) => up({ titleAr: ev.target.value })} />
         </Field>
@@ -301,8 +361,8 @@ export function ItContractPage() {
   return (
     <>
       <PageHeader
-        title={`${c.number} — ${c.titleAr}`}
-        subtitle={c.partyName}
+        title={`${contractRef(c)} — ${c.titleAr}`}
+        subtitle={[c.partyName, c.code ? t('it.contracts.coding.internalRef', { number: c.number }) : t('it.contracts.coding.noCode')].join(' · ')}
         actions={
           <div className="flex flex-wrap gap-2">
             {c.can.rate && (
@@ -326,6 +386,21 @@ export function ItContractPage() {
       />
       <div className="grid gap-3 lg:grid-cols-2">
         <Card title={t('it.contracts.data')}>
+          <Row label={t('it.contracts.coding.officialCode')}>
+            {c.code ? (
+              <span className="break-all font-mono font-medium" dir="ltr">
+                {c.code}
+              </span>
+            ) : (
+              <span className="text-amber-700">{t('it.contracts.coding.noCodeHint')}</span>
+            )}
+          </Row>
+          <Row label={t('it.contracts.coding.classification')}>{c.codeClassification ? `${c.codeClassification} — ${c.codeClassificationAr}` : '—'}</Row>
+          <Row label={t('it.contracts.coding.recordNumber')}>
+            <span className="font-mono text-slate-600" dir="ltr">
+              {c.number}
+            </span>
+          </Row>
           <Row label={t('it.contracts.fields.state')}>
             <Badge tone={CONTRACT_TONE[c.state]}>{c.stateAr}</Badge>
           </Row>
@@ -353,14 +428,14 @@ export function ItContractPage() {
           {c.previous && (
             <Row label={t('it.contracts.previous')}>
               <Link to={`/it/contracts/${c.previous._id}`} className={`font-mono text-brand-700 ${TAP}`} dir="ltr">
-                {c.previous.number}
+                {contractRef(c.previous)}
               </Link>
             </Row>
           )}
           {c.renewedBy && (
             <Row label={t('it.contracts.renewedBy')}>
               <Link to={`/it/contracts/${c.renewedBy._id}`} className={`font-mono text-brand-700 ${TAP}`} dir="ltr">
-                {c.renewedBy.number}
+                {contractRef(c.renewedBy)}
               </Link>
             </Row>
           )}
@@ -383,7 +458,7 @@ export function ItContractPage() {
           ) : (
             <p className="text-sm text-slate-500">{t('it.contracts.noSpend')}</p>
           )}
-          <p className="mt-2 text-xs text-slate-500">{t('it.contracts.spendHint', { number: c.number })}</p>
+          <p className="mt-2 text-xs text-slate-500">{c.code ? t('it.contracts.coding.spendHint', { code: c.code, number: c.number }) : t('it.contracts.spendHint', { number: c.number })}</p>
         </Card>
         <Card title={t('it.contracts.ratingsTitle')}>
           {!c.ratingsLog.length ? (
@@ -478,17 +553,21 @@ function MarkDialog({ c, onClose }: { c: ContractFull; onClose: () => void }) {
 }
 function RenewDialog({ c, onClose }: { c: ContractFull; onClose: () => void }) {
   const { t } = useTranslation();
-  const [f, setF] = useState({ startDate: '', endDate: '', value: (c.valueHalalas / 100).toFixed(2), responseTimeText: c.responseTimeText, notes: '' });
+  const meta = useContractsMeta();
+  const [f, setF] = useState({ startDate: '', endDate: '', value: (c.valueHalalas / 100).toFixed(2), responseTimeText: c.responseTimeText, notes: '', codeClassification: '' });
   const [files, setFiles] = useState<Picked[]>([]);
   const navigate = useNavigate();
+  // NUM2: the new contract takes the previous one's classification unless another is chosen (a contract recorded before
+  // NUM2 has none: its service's default).
+  const fallback = c.codeClassification ?? meta.data?.defaultClassifications[c.serviceCode] ?? '';
   const m = useMutation({
-    mutationFn: () => post<ContractFull>(`/it/contracts/${c._id}/renew`, { startDate: f.startDate, endDate: f.endDate, valueHalalas: toHalalas(f.value), responseTimeText: f.responseTimeText, attachmentIds: files.map((x) => x.attachmentId), notes: f.notes }),
+    mutationFn: () => post<ContractFull>(`/it/contracts/${c._id}/renew`, { startDate: f.startDate, endDate: f.endDate, valueHalalas: toHalalas(f.value), responseTimeText: f.responseTimeText, attachmentIds: files.map((x) => x.attachmentId), notes: f.notes, codeClassification: (f.codeClassification || fallback) || undefined }),
     ...useContractWrite(c, onClose, (next) => navigate(`/it/contracts/${next._id}`)),
   });
   const e = fieldErrorsFrom(m.error);
   return (
     <SimpleForm title={t('it.contracts.renew')} error={m.error} loading={m.isPending} onClose={onClose} onSubmit={() => m.mutate()}>
-      <p className="text-xs text-slate-500">{t('it.contracts.renewHint', { number: c.number })}</p>
+      <p className="text-xs text-slate-500">{t('it.contracts.renewHint', { number: contractRef(c) })}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t('it.contracts.fields.start')} required error={e.startDate}>
           <Input type="date" value={f.startDate} onChange={(ev) => setF({ ...f, startDate: ev.target.value })} />
@@ -503,6 +582,7 @@ function RenewDialog({ c, onClose }: { c: ContractFull; onClose: () => void }) {
           <Input value={f.responseTimeText} onChange={(ev) => setF({ ...f, responseTimeText: ev.target.value })} />
         </Field>
       </div>
+      {meta.data && <ClassificationField meta={meta.data} value={f.codeClassification} fallback={fallback} onChange={(v) => setF({ ...f, codeClassification: v })} error={e.codeClassification} hint={t('it.contracts.coding.renewClassificationHint')} />}
       <Field label={t('it.contracts.fields.files')}>
         <FilesInput files={files} onChange={setFiles} />
       </Field>
@@ -576,6 +656,7 @@ interface SystemCard {
   ownerName: string;
   contractId: string | null;
   contractNumber: string;
+  contractCode: string | null;
   hosting: string;
   hostAssetId: string | null;
   hostAssetNumber: string;
@@ -721,7 +802,7 @@ function SystemDialog({ s, kinds, onClose }: { s: SystemFull | null; kinds: { co
             <option value="">—</option>
             {(contracts.data?.items ?? []).map((c) => (
               <option key={c._id} value={c._id}>
-                {`${c.number} — ${c.titleAr}`}
+                {`${contractRef(c)} — ${c.titleAr}`}
               </option>
             ))}
           </Select>
@@ -790,7 +871,7 @@ export function ItSystemPage() {
           <Row label={t('it.systems.fields.contract')}>
             {s.contractId ? (
               <Link to={`/it/contracts/${s.contractId}`} className={`font-mono text-brand-700 ${TAP}`} dir="ltr">
-                {s.contractNumber}
+                {s.contractCode ?? s.contractNumber}
               </Link>
             ) : (
               '—'
@@ -894,7 +975,7 @@ interface OutageCard {
   details: string;
   cause: string;
   actions: string;
-  contract: { _id: string; number: string; responseHours: number | null } | null;
+  contract: { _id: string; number: string; code: string | null; responseHours: number | null } | null;
   vendorCalledAt: string | null;
   vendorAnsweredAt: string | null;
   vendorAnswerMinutes: number | null;
@@ -1091,7 +1172,7 @@ export function ItOutagePage() {
           <Row label={t('it.systems.fields.contract')}>
             {o.contract ? (
               <Link to={`/it/contracts/${o.contract._id}`} className={`font-mono text-brand-700 ${TAP}`} dir="ltr">
-                {o.contract.number}
+                {contractRef(o.contract)}
               </Link>
             ) : (
               '—'
@@ -1176,7 +1257,7 @@ function OutageNoteDialog({ o, onClose }: { o: OutageFull; onClose: () => void }
             <option value="">—</option>
             {(contracts.data?.items ?? []).map((c) => (
               <option key={c._id} value={c._id}>
-                {`${c.number} — ${c.partyName}`}
+                {`${contractRef(c)} — ${c.partyName}`}
               </option>
             ))}
           </Select>
@@ -1247,7 +1328,7 @@ interface InfraCard {
   hosting: SysRef[];
   systems: SysRef[];
   outages: { open: { _id: string; number: string; title: string; startedAt: string }[]; thisMonth: number };
-  contracts: { _id: string; number: string; titleAr: string; serviceAr: string; endDate: string; state: string; stateAr: string }[];
+  contracts: { _id: string; number: string; code: string | null; titleAr: string; serviceAr: string; endDate: string; state: string; stateAr: string }[];
 }
 
 /** `/it/infrastructure` — one card per branch and per operating site, from what is already recorded there. */
@@ -1323,7 +1404,7 @@ export function ItInfrastructurePage() {
                       <span key={x._id}>
                         {i > 0 && t('common.listSeparator')}
                         <Link to={`/it/contracts/${x._id}`} className={`font-mono text-brand-700 ${TAP}`} dir="ltr">
-                          {x.number}
+                          {contractRef(x)}
                         </Link>{' '}
                         {x.serviceAr} <Badge tone={CONTRACT_TONE[x.state]}>{x.stateAr}</Badge>
                       </span>

@@ -11,7 +11,14 @@ const locationSchema = new Schema({ branchId: { type: oid, ref: 'Branch' }, site
  */
 const itContractSchema = new Schema(
   {
+    /** The record's number `ITC-…` (an operational record number, DECISIONS §47 C2) — the internal reference. */
     number: { type: String, required: true, unique: true },
+    /**
+     * NUM2 [POL-ADM-001; DECISIONS §47 «NUM2: التقنية»]: the coding classification (`CTR-*`) and the official code the
+     * coding core issued when the contract was recorded. None on a contract recorded before NUM2. Never typed by anyone.
+     */
+    codeClassification: { type: String, default: null },
+    code: { type: String, index: { unique: true, sparse: true } },
     partyId: { type: oid, ref: 'Party', required: true, index: true },
     serviceCode: { type: String, required: true, index: true },
     titleAr: { type: String, required: true },
