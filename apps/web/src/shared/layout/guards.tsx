@@ -81,13 +81,21 @@ export function registerPageRoutes(routes: RouteObject[]): void {
   pageRoutes = routes;
 }
 
+/** Matching walks the whole tree, so each page's guards are kept once found; a record id does not change the page. */
+const guardsFound = new WeakMap<RouteObject[], Map<string, PageGuard[]>>();
+
 /**
  * The guards on the way to a page (its path; the query and the hash do not change the page). Empty: the page sets none
  * of its own and its API decides per record — the record's module tells the page that links to it (e.g. `can.openJob`).
  */
 export function pageGuards(to: string, routes: RouteObject[] = pageRoutes): PageGuard[] {
+  const path = to.split(/[?#]/)[0].replace(/\/[0-9a-f]{24}(?=\/|$)/gi, '/0');
+  let found = guardsFound.get(routes);
+  if (!found) guardsFound.set(routes, (found = new Map()));
+  const known = found.get(path);
+  if (known) return known;
   const out: PageGuard[] = [];
-  for (const m of matchRoutes(routes, to.split(/[?#]/)[0]) ?? []) {
+  for (const m of matchRoutes(routes, path) ?? []) {
     const el = m.route.element;
     if (!isValidElement(el)) continue;
     if (el.type === RequirePermission) {
@@ -95,6 +103,7 @@ export function pageGuards(to: string, routes: RouteObject[] = pageRoutes): Page
       out.push({ resource, action });
     } else if (el.type === RequireGate) out.push({ gate: (el.props as { gate: AccessGate }).gate });
   }
+  found.set(path, out);
   return out;
 }
 

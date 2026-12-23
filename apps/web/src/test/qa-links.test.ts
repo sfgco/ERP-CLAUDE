@@ -173,6 +173,10 @@ describe('QA-c — the one helper: a link asks the guard of the page it opens', 
     ]);
     expect(pageGuards('/ops/requests/sales_request/r1')).toEqual([{ gate: 'opsReader' }]);
     expect(pageGuards('/tasks/t1')).toEqual([{ resource: 'tasks', action: 'view' }]);
+    // Found once per page: another record's id reads the same answer, not a second walk of the tree.
+    expect(pageGuards('/ops/requests/sales_request/6b2b0fe9572008879c5afbb6')).toBe(
+      pageGuards('/ops/requests/sales_request/6b2b0fdc572008879c5aa7b2'),
+    );
     // Pages whose API decides per record set no guard of their own: their module tells the linking page.
     expect(pageGuards('/sales/requests/r1')).toEqual([]);
     expect(pageGuards('/ops/visits/v1')).toEqual([]);
