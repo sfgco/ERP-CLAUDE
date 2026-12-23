@@ -6,9 +6,10 @@ import { del, get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { isoToLocalInput, localInputToIso } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Button, Dialog, Field, Input, PageHeader, Select, Spinner } from '@/shared/ui';
+import { Alert, Button, cx, DateInput, Dialog, Field, FormActions, PageHeader, Select, Spinner } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import type { ContentItem } from './_data';
+import { TAP_ROW } from './_ui';
 
 /**
  * Marketing M4 screens: linking a platform account by OAuth — never a password [MKT §7.1, §15.11] — and scheduling
@@ -67,15 +68,15 @@ export function ConnectionControls({ projectId, account }: { projectId: string; 
       <div className="mt-1 flex flex-wrap gap-1">
         {connected ? (
           <>
-            <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => sync.mutate()} loading={sync.isPending}>
+            <Button variant="ghost" className="min-h-9 px-2 py-1 max-md:min-h-11" onClick={() => sync.mutate()} loading={sync.isPending}>
               {t('mkt.social.syncNow')}
             </Button>
-            <Button variant="ghost" className="min-h-9 px-2 py-1 text-red-700" onClick={() => window.confirm(t('mkt.social.disconnectConfirm')) && disconnect.mutate()}>
+            <Button variant="ghost" className="min-h-9 px-2 py-1 text-red-700 max-md:min-h-11" onClick={() => window.confirm(t('mkt.social.disconnectConfirm')) && disconnect.mutate()}>
               {t('mkt.social.disconnect')}
             </Button>
           </>
         ) : (
-          <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => setChoosing(true)}>
+          <Button variant="ghost" className="min-h-9 px-2 py-1 max-md:min-h-11" onClick={() => setChoosing(true)}>
             {t('mkt.social.connect')}
           </Button>
         )}
@@ -99,14 +100,14 @@ export function ConnectionControls({ projectId, account }: { projectId: string; 
             </Field>
           )}
           {providers.data && <p className="text-xs text-slate-500">{providers.data.note}</p>}
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setChoosing(false)}>
               {t('actions.cancel')}
             </Button>
             <Button onClick={() => start.mutate()} loading={start.isPending} disabled={!usable.some((p) => p.configured)}>
               {t('mkt.social.continue')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
     </div>
@@ -175,9 +176,9 @@ export function ScheduleDialog({ item, onClose }: { item: ContentItem; onClose: 
           {item.title} — {item.platform}
         </p>
         <Field label={t('mkt.social.scheduledAt')}>
-          <Input type="datetime-local" dir="ltr" value={at} onChange={(e) => setAt(e.target.value)} required />
+          <DateInput type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} required />
         </Field>
-        <label className="flex items-start gap-2 text-sm text-slate-700">
+        <label className={cx('flex items-start gap-2 text-sm text-slate-700', TAP_ROW)}>
           <input type="checkbox" className="mt-1 size-4" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
           <span>
             {t('mkt.social.auto')}

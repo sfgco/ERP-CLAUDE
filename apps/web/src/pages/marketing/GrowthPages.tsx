@@ -7,10 +7,12 @@ import { del, get, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { activeFilterCount, Alert, Badge, Button, Card, cx, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { pct, query, useCampaigns, useProjects } from './_data';
 import { CampaignFilesPanel } from './CampaignFilesPanel';
+import { TAP } from './_ui';
 
 /**
  * Marketing M3 screens: tracking links and promo codes of a campaign with their results [MKT §2.4, MKT-01], leads
@@ -97,12 +99,12 @@ export function TrackingCard({ campaignId }: { campaignId: string }) {
           {d.integrations.some((i) => !i.connected) && <Alert kind="info">{t('mkt.tracking.manualNote')}</Alert>}
           <label className="flex items-center gap-2 text-sm text-slate-700">
             <span>{t('mkt.common.period')}</span>
-            <Input type="month" dir="ltr" className="max-w-44" value={period} onChange={(e) => setPeriod(e.target.value || currentPeriod())} aria-label={t('mkt.common.period')} />
+            <DateInput type="month" className="max-w-44" value={period} onChange={(e) => setPeriod(e.target.value || currentPeriod())} aria-label={t('mkt.common.period')} />
           </label>
           {!d.items.length ? (
             <EmptyState title={t('mkt.tracking.empty')} />
           ) : (
-            <Table head={[t('mkt.tracking.linkOrCode'), ...MKT_TRACKING_METRICS.map((m) => t(`mkt.tracking.metrics.${m}`)), '']}>
+            <Table primary={[0, ...MKT_TRACKING_METRICS.map((_, n) => n + 1)]} head={[t('mkt.tracking.linkOrCode'), ...MKT_TRACKING_METRICS.map((m) => t(`mkt.tracking.metrics.${m}`)), '']}>
               {d.items.map((x) => (
                 <tr key={x._id} className={`border-t border-slate-100 ${x.active ? '' : 'opacity-60'}`}>
                   <Td>
@@ -142,12 +144,12 @@ export function TrackingCard({ campaignId }: { campaignId: string }) {
                   })}
                   <Td>
                     {d.can.create && x.active && (
-                      <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => setRecording(x)}>
+                      <Button variant="ghost" className="min-h-9 px-2 py-1 max-md:min-h-11" onClick={() => setRecording(x)}>
                         {t('mkt.tracking.record')}
                       </Button>
                     )}
                     {d.can.manage && (
-                      <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => toggle.mutate(x)}>
+                      <Button variant="ghost" className="min-h-9 px-2 py-1 max-md:min-h-11" onClick={() => toggle.mutate(x)}>
                         {t(x.active ? 'mkt.tracking.deactivate' : 'mkt.tracking.activate')}
                       </Button>
                     )}
@@ -254,14 +256,14 @@ function TrackingDialog({ campaignId, onClose }: { campaignId: string; onClose: 
         <Field label={t('mkt.requests.notes')}>
           <Textarea rows={2} value={f.notes} onChange={up('notes')} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -294,14 +296,14 @@ function ResultDialog({ item, period, onClose }: { item: TrackingItem; period: s
             </Field>
           ))}
         </div>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -354,14 +356,14 @@ function ImportDialog({ campaignId, period, items, onClose }: { campaignId: stri
             </div>
           ))}
         </div>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending} disabled={!Object.values(rows).some((v) => v !== '')}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -403,7 +405,12 @@ export function MarketingLeadsPage() {
   return (
     <>
       <PageHeader title={t('mkt.leads.title')} subtitle={t('mkt.leads.subtitle')} actions={q.data?.canRefer && <Button onClick={() => setAdding(true)}>{t('mkt.leads.refer')}</Button>} />
-      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+      {/* On a phone the filters fold behind the filter button [DECISIONS §46 M1, M6]; from `md` up the row as it was. */}
+      <FilterBar
+        className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3"
+        active={activeFilterCount(filters)}
+        onClear={() => setParams(new URLSearchParams(), { replace: true })}
+      >
         <Select value={filters.projectId} onChange={(e) => set('projectId', e.target.value)} aria-label={t('mkt.common.project')}>
           <option value="">{t('mkt.dashboard.allProjects')}</option>
           {(projects.data?.items ?? []).filter((p) => p.canOpen).map((p) => (
@@ -412,8 +419,8 @@ export function MarketingLeadsPage() {
             </option>
           ))}
         </Select>
-        <Input type="month" dir="ltr" value={filters.period} onChange={(e) => set('period', e.target.value)} aria-label={t('mkt.common.period')} />
-      </div>
+        <DateInput type="month" value={filters.period} onChange={(e) => set('period', e.target.value)} aria-label={t('mkt.common.period')} />
+      </FilterBar>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
@@ -525,14 +532,14 @@ function ReferLeadDialog({ projectId, campaignId, onClose }: { projectId?: strin
           <Textarea rows={2} value={f.notes} onChange={up('notes')} />
         </Field>
         <p className="text-xs text-slate-500">{t('mkt.leads.referNote')}</p>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending}>
             {t('mkt.leads.refer')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -607,7 +614,12 @@ export function AssetsPage() {
         d && <Alert kind="info">{t('mkt.assets.noGuide')}</Alert>
       )}
       {!!d?.pending && <p className="mt-3 text-sm text-amber-700">{t('mkt.assets.pendingCount', { count: d.pending })}</p>}
-      <div className="my-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+      {/* On a phone the filters fold behind the filter button [DECISIONS §46 M1, M6]; from `md` up the row as it was. */}
+      <FilterBar
+        className="my-4 grid grid-cols-1 gap-2 sm:grid-cols-3"
+        active={activeFilterCount(filters)}
+        onClear={() => setParams(new URLSearchParams(), { replace: true })}
+      >
         <Input value={filters.q} onChange={(e) => set('q', e.target.value)} placeholder={t('mkt.assets.search')} aria-label={t('mkt.assets.search')} />
         <Select value={filters.kind} onChange={(e) => set('kind', e.target.value)} aria-label={t('mkt.assets.kind')}>
           <option value="">{t('mkt.assets.allKinds')}</option>
@@ -625,7 +637,7 @@ export function AssetsPage() {
             </option>
           ))}
         </Select>
-      </div>
+      </FilterBar>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !d ? (
@@ -653,26 +665,26 @@ export function AssetsPage() {
                 {a.decisionReason && <div className="max-w-48 text-xs text-slate-500">{a.decisionReason}</div>}
               </Td>
               <Td>
-                <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => downloadAttachment(a.attachmentId)}>
+                <Button variant="ghost" className="min-h-9 px-2 py-1 max-md:min-h-11" onClick={() => downloadAttachment(a.attachmentId)}>
                   {t('mkt.assets.open')}
                 </Button>
                 {d.can.approve && a.state === 'pending' && (
                   <>
-                    <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => decide.mutate({ id: a._id, approve: true })}>
+                    <Button variant="ghost" className="min-h-9 px-2 py-1 max-md:min-h-11" onClick={() => decide.mutate({ id: a._id, approve: true })}>
                       {t('mkt.assets.approve')}
                     </Button>
-                    <Button variant="ghost" className="min-h-9 px-2 py-1 text-red-700" onClick={() => setRejecting(a)}>
+                    <Button variant="ghost" className="min-h-9 px-2 py-1 text-red-700 max-md:min-h-11" onClick={() => setRejecting(a)}>
                       {t('mkt.assets.reject')}
                     </Button>
                   </>
                 )}
                 {d.can.upload && a.state === 'approved' && a.current && (
-                  <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => setAdding({ replaces: a })}>
+                  <Button variant="ghost" className="min-h-9 px-2 py-1 max-md:min-h-11" onClick={() => setAdding({ replaces: a })}>
                     {t('mkt.assets.newVersion')}
                   </Button>
                 )}
                 {(d.can.approve || (a.mine && a.state === 'pending')) && (
-                  <Button variant="ghost" className="min-h-9 px-2 py-1 text-red-700" onClick={() => window.confirm(t('common.deleteConfirm')) && remove.mutate(a._id)}>
+                  <Button variant="ghost" className="min-h-9 px-2 py-1 text-red-700 max-md:min-h-11" onClick={() => window.confirm(t('common.deleteConfirm')) && remove.mutate(a._id)}>
                     {t('actions.delete')}
                   </Button>
                 )}
@@ -688,14 +700,14 @@ export function AssetsPage() {
           <Field label={t('mkt.requests.reason')}>
             <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setRejecting(null)}>
               {t('actions.cancel')}
             </Button>
             <Button onClick={() => rejecting && decide.mutate({ id: rejecting._id, approve: false, reason })} loading={decide.isPending} disabled={!reason.trim()}>
               {t('mkt.assets.reject')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
     </>
@@ -752,14 +764,14 @@ function AssetDialog({ replaces, canGuide, onClose }: { replaces?: Asset; canGui
           {file && <div className="text-xs text-slate-600">{file.fileName}</div>}
         </Field>
         {!canGuide && <p className="text-xs text-slate-500">{t('mkt.assets.pendingNote')}</p>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending} disabled={!file}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -790,7 +802,7 @@ export function ContentAnalysisCard({ period, projectId, campaignId }: { period?
       {!lines.length ? (
         <p className="text-sm text-slate-500">{t('mkt.content.empty')}</p>
       ) : (
-        <Table head={[first, t('mkt.contentAnalysis.planned'), t('mkt.contentAnalysis.created'), t('mkt.contentAnalysis.awaiting'), t('mkt.contentAnalysis.approved'), t('mkt.contentAnalysis.rejected'), t('mkt.contentAnalysis.published'), t('mkt.contentAnalysis.share'), t('mkt.contentAnalysis.adherence'), t('mkt.contentAnalysis.approvalHours')]}>
+        <Table primary={[0, 1, 2, 6, 8]} head={[first, t('mkt.contentAnalysis.planned'), t('mkt.contentAnalysis.created'), t('mkt.contentAnalysis.awaiting'), t('mkt.contentAnalysis.approved'), t('mkt.contentAnalysis.rejected'), t('mkt.contentAnalysis.published'), t('mkt.contentAnalysis.share'), t('mkt.contentAnalysis.adherence'), t('mkt.contentAnalysis.approvalHours')]}>
           {lines.map((l) => (
             <tr key={l.key} className="border-t border-slate-100">
               <Td>{l.label}</Td>
@@ -828,7 +840,7 @@ export function ContentAnalysisCard({ period, projectId, campaignId }: { period?
 export function CampaignLeadsLink({ projectId, campaignId }: { projectId: string; campaignId: string }) {
   const { t } = useTranslation();
   return (
-    <Link to={`/marketing/leads?projectId=${projectId}&campaignId=${campaignId}`} className="text-sm text-brand-700 hover:underline">
+    <Link to={`/marketing/leads?projectId=${projectId}&campaignId=${campaignId}`} className={cx('text-sm text-brand-700 hover:underline', TAP)}>
       {t('mkt.leads.title')}
     </Link>
   );

@@ -6,11 +6,12 @@ import { PARTY_DOCUMENT_TYPES, PARTY_ROLE_CODES } from '@eayni/shared';
 import { get, patch, post } from '@/lib/api';
 import { fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, FormActions, DateInput, cx, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { conflictOf, finError, qs, type BankChangeRow, type PartyRow } from './_data';
-import { ReasonDialog, Row } from './_ui';
+import { ReasonDialog, Row, TAP, TAP_ROW } from './_ui';
 
 interface PartyForm {
   legalNameAr: string;
@@ -46,7 +47,7 @@ function PartyFields({ f, set, errors }: { f: PartyForm; set: (next: Partial<Par
       <Field label={t('fin.parties.roles')} required error={errors.roles}>
         <div className="flex flex-wrap gap-4 text-sm">
           {PARTY_ROLE_CODES.map((r) => (
-            <label key={r} className="flex items-center gap-2">
+            <label key={r} className={`flex items-center gap-2 ${TAP_ROW}`}>
               <input type="checkbox" checked={f.roles.includes(r)} onChange={(e) => set({ roles: e.target.checked ? [...f.roles, r] : f.roles.filter((x) => x !== r) })} /> {t(`fin.parties.roleNames.${r}`)}
             </label>
           ))}
@@ -138,8 +139,14 @@ export function FinPartiesPage() {
         }
       />
       <Card>
-        <form
+        <FilterBar
+          as="form"
           className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5"
+          active={activeFilterCount(sp)}
+          onClear={() => {
+            setTerm('');
+            setSp(new URLSearchParams(), { replace: true });
+          }}
           onSubmit={(e) => {
             e.preventDefault();
             set('q', term.trim());
@@ -162,7 +169,7 @@ export function FinPartiesPage() {
           <Button type="submit" variant="secondary">
             {t('actions.search')}
           </Button>
-        </form>
+        </FilterBar>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />
         ) : list.isLoading ? (
@@ -174,7 +181,7 @@ export function FinPartiesPage() {
             {list.data.items.map((p) => (
               <tr key={p._id}>
                 <Td>
-                  <Link className="text-brand-700 hover:underline" to={`/finance/parties/${p._id}`}>
+                  <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/finance/parties/${p._id}`}>
                     {p.legalNameAr}
                   </Link>
                 </Td>
@@ -209,7 +216,7 @@ export function FinPartiesPage() {
             <ul className="space-y-1 text-sm">
               {sameName.map((x) => (
                 <li key={x._id}>
-                  <Link className="text-brand-700 hover:underline" to={`/finance/parties/${x._id}`}>
+                  <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/finance/parties/${x._id}`}>
                     {x.legalNameAr}
                   </Link>
                   {x.crNumber && (
@@ -222,14 +229,14 @@ export function FinPartiesPage() {
             </ul>
           )}
           <PartyFields f={f} set={(next) => setF((s) => ({ ...s, ...next }))} errors={errors} />
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={create.isPending}>
               {sameName ? t('fin.parties.confirmOther') : t('actions.create')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>
@@ -539,14 +546,14 @@ export function FinPartyPage() {
         >
           {error && <Alert kind="error">{error}</Alert>}
           <PartyFields f={f} set={(next) => setF((s) => ({ ...s, ...next }))} errors={errors} />
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setEditing(false)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={save.isPending}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <ReasonDialog key={statusOpen ? 's' : 'ns'} open={statusOpen} title={t('fin.parties.deactivate')} label={t('fin.parties.deactivateReason')} confirm={t('fin.parties.deactivate')} loading={setStatus.isPending} error={statusOpen ? error : undefined} onClose={() => setStatusOpen(false)} onSubmit={(reason) => setStatus.mutate({ status: 'inactive', reason })} />
@@ -579,14 +586,14 @@ export function FinPartyPage() {
           <Field label={t('fin.fields.notes')} error={errors.note}>
             <Textarea rows={2} value={bank.note} onChange={(e) => setBank((s) => ({ ...s, note: e.target.value }))} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setBankOpen(false)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={propose.isPending}>
               {t('fin.parties.bank.propose')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={docOpen} onClose={() => setDocOpen(false)} title={t('fin.parties.addDocument')}>
@@ -612,19 +619,19 @@ export function FinPartyPage() {
             <Input value={doc.titleAr} onChange={(e) => setDoc((s) => ({ ...s, titleAr: e.target.value }))} />
           </Field>
           <Field label={t('fin.parties.docExpiry')}>
-            <Input dir="ltr" type="date" value={doc.expiryDate} onChange={(e) => setDoc((s) => ({ ...s, expiryDate: e.target.value }))} />
+            <DateInput value={doc.expiryDate} onChange={(e) => setDoc((s) => ({ ...s, expiryDate: e.target.value }))} />
           </Field>
           <Field label={t('fin.parties.docFile')} required>
             <FileUploader onUploaded={(a) => setDoc((s) => ({ ...s, attachmentId: a.attachmentId }))} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setDocOpen(false)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={addDoc.isPending} disabled={!doc.attachmentId}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>

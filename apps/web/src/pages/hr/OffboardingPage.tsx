@@ -7,11 +7,12 @@ import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { useAuth } from '@/lib/auth';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, DateInput, FormActions } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { useHrLookups } from './_data';
 import { offboardingTone, settlementTone, type EosPolicyView, type OffboardingRow } from './_h3b';
+import { TAP_ROW } from './_ui';
 
 /** «إنهاء الخدمة» [HR §3.10, §9.10]: the register and the HR request with the reason-specific legal fields (docs/HR_H3B_LEGAL.md). */
 export function OffboardingPage() {
@@ -144,9 +145,9 @@ export function OffboardingPage() {
               {f.art80Case === 'absence' && absence.data && <Alert kind={absence.data.ok ? 'info' : 'warning'}>{absence.data.messageAr}</Alert>}
               <Field label={t('offboarding.hearing')} required>
                 <div className="space-y-2">
-                  <Input dir="ltr" type="date" value={f.hearingAt} onChange={(e) => setF({ ...f, hearingAt: e.target.value })} required aria-label={t('offboarding.hearingAt')} />
+                  <DateInput value={f.hearingAt} onChange={(e) => setF({ ...f, hearingAt: e.target.value })} required aria-label={t('offboarding.hearingAt')} />
                   <Textarea rows={3} placeholder={t('offboarding.hearingSummary')} value={f.hearingSummary} onChange={(e) => setF({ ...f, hearingSummary: e.target.value })} required />
-                  <label className="flex items-center gap-2 text-sm">
+                  <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
                     <input type="checkbox" checked={f.hearingDeclined} onChange={(e) => setF({ ...f, hearingDeclined: e.target.checked })} /> {t('offboarding.hearingDeclined')}
                   </label>
                   <FileUploader onUploaded={(a) => setF({ ...f, hearingFiles: [...f.hearingFiles, a.attachmentId] })} label={t('offboarding.hearingFiles')} />
@@ -169,7 +170,7 @@ export function OffboardingPage() {
           {f.reason === 'marriage_or_birth_art87' && (
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label={t('offboarding.eventDate')}>
-                <Input dir="ltr" type="date" value={f.eventDate} onChange={(e) => setF({ ...f, eventDate: e.target.value })} />
+                <DateInput value={f.eventDate} onChange={(e) => setF({ ...f, eventDate: e.target.value })} />
               </Field>
               <Field label={t('offboarding.eventFile')}>
                 <FileUploader onUploaded={(a) => setF({ ...f, eventAttachmentId: a.attachmentId })} />
@@ -188,10 +189,10 @@ export function OffboardingPage() {
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t('offboarding.noticeDate')}>
-              <Input dir="ltr" type="date" value={f.noticeDate} onChange={(e) => setF({ ...f, noticeDate: e.target.value })} />
+              <DateInput value={f.noticeDate} onChange={(e) => setF({ ...f, noticeDate: e.target.value })} />
             </Field>
             <Field label={t('offboarding.lastWorkingDay')} required>
-              <Input dir="ltr" type="date" value={f.lastWorkingDay} onChange={(e) => setF({ ...f, lastWorkingDay: e.target.value })} required />
+              <DateInput value={f.lastWorkingDay} onChange={(e) => setF({ ...f, lastWorkingDay: e.target.value })} required />
             </Field>
           </div>
           <Field label={t('offboarding.details')}>
@@ -200,11 +201,11 @@ export function OffboardingPage() {
           <Field label={t('offboarding.attachments')}>
             <FileUploader onUploaded={(a) => setF({ ...f, attachmentIds: [...f.attachmentIds, a.attachmentId] })} />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={create.isPending}>
               {t('requests.submit')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>

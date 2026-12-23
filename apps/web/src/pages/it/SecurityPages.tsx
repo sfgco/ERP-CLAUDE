@@ -7,10 +7,12 @@ import { get, post } from '@/lib/api';
 import { riyadhToday } from '@/lib/dates';
 import { fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, DateInput, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { SimpleForm, Tiles } from './InfraPages';
 import { query } from './_data';
+import { TAP, TAP_ROW } from './_ui';
 
 /**
  * it5 «الأمن والصلاحيات / الوصول والنسخ الاحتياطي والحوادث» [IT §7.5; plan §3.9; DECISIONS §32 Q25–Q27]: the register
@@ -122,7 +124,8 @@ function Items({ m }: { m: SecMeta }) {
           ) : undefined
         }
       >
-        <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {/* On a phone the filters fold behind one filter button [DECISIONS §46 M1, M7]; from `md` up the row as it was. */}
+        <FilterBar className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4" active={activeFilterCount(f)} onClear={() => setParams(new URLSearchParams(), { replace: true })}>
           <Select value={f.kind} onChange={(e) => set('kind', e.target.value)} aria-label={t('it.security.fields.kind')}>
             <option value="">{t('it.security.allKinds')}</option>
             {IT_SEC_KINDS.map((k) => (
@@ -147,11 +150,11 @@ function Items({ m }: { m: SecMeta }) {
               </option>
             ))}
           </Select>
-          <label className="flex items-center gap-2 text-sm">
+          <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
             <input type="checkbox" checked={f.open === 'true'} onChange={(e) => set('open', e.target.checked ? 'true' : '')} />
             {t('it.security.onlyOpen')}
           </label>
-        </div>
+        </FilterBar>
         {!q.data.items.length ? (
           <EmptyState title={t('it.security.empty')} />
         ) : (
@@ -230,7 +233,7 @@ function NewItem({ m, onClose }: { m: SecMeta; onClose: () => void }) {
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label={t('it.security.fields.foundOn')} required error={e.foundOn}>
-          <Input type="date" dir="ltr" max={riyadhToday()} value={f.foundOn} onChange={(ev) => setF({ ...f, foundOn: ev.target.value })} />
+          <DateInput max={riyadhToday()} value={f.foundOn} onChange={(ev) => setF({ ...f, foundOn: ev.target.value })} />
         </Field>
         <Field label={t('it.security.fields.owner')} required error={e.ownerUserId}>
           <Select value={f.ownerUserId} onChange={(ev) => setF({ ...f, ownerUserId: ev.target.value })}>
@@ -252,7 +255,7 @@ function NewItem({ m, onClose }: { m: SecMeta; onClose: () => void }) {
         <Field label={t('it.security.fields.systems')} error={e.systemIds}>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {m.systems.map((s) => (
-              <label key={s._id} className="flex items-center gap-1 text-sm">
+              <label key={s._id} className={`flex items-center gap-1 text-sm ${TAP_ROW}`}>
                 <input type="checkbox" checked={f.systemIds.includes(s._id)} onChange={(ev) => pick('systemIds', s._id, ev.target.checked)} />
                 {s.nameAr}
               </label>
@@ -274,7 +277,7 @@ function NewItem({ m, onClose }: { m: SecMeta; onClose: () => void }) {
           </Select>
           <div className="mt-1 flex flex-wrap gap-1">
             {f.assetIds.map((id) => (
-              <button key={id} type="button" onClick={() => pick('assetIds', id, false)}>
+              <button key={id} type="button" onClick={() => pick('assetIds', id, false)} className={TAP}>
                 <Badge tone="slate">{m.assets.find((a) => a._id === id)?.number} ×</Badge>
               </button>
             ))}
@@ -335,7 +338,7 @@ export function ItSecurityItemPage() {
                 <dt className="text-slate-500">{t('it.security.fields.systems')}</dt>
                 <dd>
                   {x.systems.map((s) => (
-                    <Link key={s._id} to={`/it/systems/${s._id}`} className="me-2 text-brand-700 hover:underline">
+                    <Link key={s._id} to={`/it/systems/${s._id}`} className={`me-2 text-brand-700 hover:underline ${TAP}`}>
                       {s.nameAr}
                     </Link>
                   ))}
@@ -347,7 +350,7 @@ export function ItSecurityItemPage() {
                 <dt className="text-slate-500">{t('it.security.fields.assets')}</dt>
                 <dd>
                   {x.assets.map((a) => (
-                    <Link key={a._id} to={`/it/assets/${a._id}`} className="me-2 tabular text-brand-700 hover:underline">
+                    <Link key={a._id} to={`/it/assets/${a._id}`} className={`me-2 tabular text-brand-700 hover:underline ${TAP}`}>
                       {a.number}
                     </Link>
                   ))}
@@ -458,7 +461,7 @@ function Backups({ m }: { m: SecMeta }) {
         {!q.data.items.length ? (
           <EmptyState title={t('it.security.backups.empty')} />
         ) : (
-          <Table head={[t('it.security.backups.day'), t('it.security.backups.system'), t('it.security.backups.kind'), t('it.security.backups.result'), t('it.security.backups.restore'), t('it.security.backups.note'), t('it.security.backups.by')]}>
+          <Table primary={[0, 1, 3, 4]} head={[t('it.security.backups.day'), t('it.security.backups.system'), t('it.security.backups.kind'), t('it.security.backups.result'), t('it.security.backups.restore'), t('it.security.backups.note'), t('it.security.backups.by')]}>
             {q.data.items.map((b) => (
               <tr key={b._id}>
                 <Td className="tabular">{formatDate(b.day)}</Td>
@@ -510,7 +513,7 @@ function AddBackup({ m, onClose }: { m: SecMeta; onClose: () => void }) {
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label={t('it.security.backups.day')} required error={e.day}>
-          <Input type="date" dir="ltr" max={riyadhToday()} value={f.day} onChange={(ev) => setF({ ...f, day: ev.target.value })} />
+          <DateInput max={riyadhToday()} value={f.day} onChange={(ev) => setF({ ...f, day: ev.target.value })} />
         </Field>
         <Field label={t('it.security.backups.kind')} required error={e.kind}>
           <Select value={f.kind} onChange={(ev) => setF({ ...f, kind: ev.target.value })}>
@@ -617,7 +620,7 @@ function AddReview({ r, onClose }: { r: ReviewList; onClose: () => void }) {
     <SimpleForm title={t('it.security.reviews.add')} error={mut.error} loading={mut.isPending} onClose={onClose} onSubmit={() => mut.mutate()}>
       <div className="grid grid-cols-2 gap-3">
         <Field label={t('it.security.reviews.day')} required error={e.day}>
-          <Input type="date" dir="ltr" max={riyadhToday()} value={f.day} onChange={(ev) => setF({ ...f, day: ev.target.value })} />
+          <DateInput max={riyadhToday()} value={f.day} onChange={(ev) => setF({ ...f, day: ev.target.value })} />
         </Field>
         <Field label={t('it.security.reviews.scope')} required error={e.scope}>
           <Select value={f.scope} onChange={(ev) => setF({ ...f, scope: ev.target.value, scopeRef: '' })}>
@@ -648,7 +651,7 @@ function AddReview({ r, onClose }: { r: ReviewList; onClose: () => void }) {
         <Textarea rows={2} value={f.actions} onChange={(ev) => setF({ ...f, actions: ev.target.value })} />
       </Field>
       <Field label={t('it.security.reviews.next')} error={e.nextReviewOn}>
-        <Input type="date" dir="ltr" value={f.nextReviewOn} onChange={(ev) => setF({ ...f, nextReviewOn: ev.target.value })} />
+        <DateInput value={f.nextReviewOn} onChange={(ev) => setF({ ...f, nextReviewOn: ev.target.value })} />
       </Field>
       <p className="text-xs text-slate-500">{t('it.security.reviews.selfHint')}</p>
     </SimpleForm>
@@ -789,7 +792,7 @@ function Facts() {
             </Card>
           )}
           <p className="text-xs text-slate-500">
-            <Link to="/admin/users" className="text-brand-700 hover:underline">
+            <Link to="/admin/users" className={`text-brand-700 hover:underline ${TAP}`}>
               {t('it.security.facts.toUsers')}
             </Link>
           </p>

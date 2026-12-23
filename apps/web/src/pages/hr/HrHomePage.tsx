@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { get, type Paged } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { Card, PageHeader, QueryError, Spinner } from '@/shared/ui';
+import { Card, PageHeader, QueryError, Spinner, cx } from '@/shared/ui';
 import { hrDashboardDrills, hrDrillHref } from '@eayni/shared';
 import { riyadhToday } from '@/lib/dates';
 import { Kpi } from '../dashboards/_ui';
+import { TAP } from './_ui';
 
 interface Dash {
   headcount: { total: number };
@@ -127,46 +128,46 @@ export function HrHomePage() {
       <Card>
         <div className="flex flex-wrap gap-2 text-sm">
           {can('hr.employees', 'create') && (
-            <Link to="/hr/employees?new=1" className="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50">
+            <Link to="/hr/employees?new=1" className={cx('rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50', TAP)}>
               {t('hr.home.newEmployee')}
             </Link>
           )}
-          <Link to="/hr/org-chart" className="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50">
+          <Link to="/hr/org-chart" className={cx('rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50', TAP)}>
             {t('hr.home.orgChart')}
           </Link>
-          <Link to="/hr/employees" className="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50">
+          <Link to="/hr/employees" className={cx('rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50', TAP)}>
             {t('hr.home.employees')}
           </Link>
-          <Link to="/hr/dashboard" className="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50">
+          <Link to="/hr/dashboard" className={cx('rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50', TAP)}>
             {t('hr.home.dashboard')}
           </Link>
           {can('hr.shifts', 'create') && (
-            <Link to="/hr/shifts" className="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50">
+            <Link to="/hr/shifts" className={cx('rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50', TAP)}>
               {t('hr.home.shifts')}
             </Link>
           )}
           {can('hr.leave', 'create') && (
-            <Link to="/hr/leave" className="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50">
+            <Link to="/hr/leave" className={cx('rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50', TAP)}>
               {t('hr.home.leave')}
             </Link>
           )}
           {can('hr.payroll', 'view') && (
-            <Link to="/hr/payroll" className="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50">
+            <Link to="/hr/payroll" className={cx('rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50', TAP)}>
               {t('nav.payroll')}
             </Link>
           )}
           {can('hr.appraisals', 'approve') && (
-            <Link to="/hr/performance" className="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50">
+            <Link to="/hr/performance" className={cx('rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50', TAP)}>
               {t('nav.performance')}
             </Link>
           )}
           {can('hr.training', 'edit') && (
-            <Link to="/hr/training" className="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50">
+            <Link to="/hr/training" className={cx('rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50', TAP)}>
               {t('nav.training')}
             </Link>
           )}
           {can('hr.employees', 'export') && (
-            <Link to="/hr/export" className="rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50">
+            <Link to="/hr/export" className={cx('rounded-lg border border-slate-200 px-3 py-1.5 hover:bg-slate-50', TAP)}>
               {t('hr.home.export')}
             </Link>
           )}
