@@ -115,7 +115,7 @@ export function OffboardingDetailPage() {
             <Row label={t('offboarding.employee')} value={o.employee ? <Link to={`/hr/employees/${o.employeeId}`} className={cx('text-brand-700 underline', TAP)}>{o.employee.fullNameAr} — {o.employee.employeeNumber}</Link> : undefined} />
             <Row label={t('offboarding.reason')} value={o.reasonLabel} />
             {o.art80Case && <Row label={t('offboarding.art80Case')} value={policy.data?.art80Cases.find((c) => c.code === o.art80Case)?.labelAr ?? o.art80Case} />}
-            {hearingLine(o.hearing, t('offboarding.hearingDeclined')) && <Row label={t('offboarding.hearing')} value={hearingLine(o.hearing, t('offboarding.hearingDeclined'))} />}
+            {hearingLine(o.hearing, t('offboarding.hearingDeclined'), formatDate) && <Row label={t('offboarding.hearing')} value={hearingLine(o.hearing, t('offboarding.hearingDeclined'), formatDate)} />}
             {o.art81Case && <Row label={t('offboarding.art81Case')} value={policy.data?.art81Cases.find((c) => c.code === o.art81Case)?.labelAr ?? o.art81Case} />}
             {o.art87 && <Row label={t('offboarding.art87Label')} value={`${o.art87.event === 'marriage' ? t('offboarding.me.marriage') : t('offboarding.me.birth')} ${o.art87.eventDate} — ${o.art87.source}`} />}
             <Row label={t('offboarding.noticeDate')} value={o.noticeDate ? formatDate(o.noticeDate) : undefined} />

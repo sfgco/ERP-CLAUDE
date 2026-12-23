@@ -11,11 +11,16 @@ export const offerTone: Record<OfferState, Tone> = { draft: 'slate', pending_app
 export const offboardingTone: Record<OffboardingState, Tone> = { resignation_submitted: 'amber', resignation_postponed: 'amber', resignation_withdrawn: 'slate', requested: 'slate', under_review: 'amber', approved: 'blue', completed: 'green', rejected: 'red', cancelled: 'slate' };
 export const settlementTone: Record<SettlementState, Tone> = { pending: 'slate', computed: 'amber', approved: 'blue', at_finance: 'brand', paid: 'green' };
 /**
- * «محضر إبداء أسباب المعارضة» as one line [HR §3.10; art. 80]: its date and summary, '' when the record has no hearing —
- * the record always carries `hearing` (its files list has a default), and the page read «undefined — undefined» (QA-b HR-2).
+ * «محضر إبداء أسباب المعارضة» as one line [HR §3.10; art. 80]: its date (in the reader's calendar, through the page's
+ * `formatDate`) and summary, '' when the record has no hearing — the record always carries `hearing` (its files list has
+ * a default), and the page read «undefined — undefined» (QA-b HR-2).
  */
-export const hearingLine = (h: { heldAt?: string; summary?: string; employeeDeclined?: boolean } | null | undefined, declinedWord: string): string => {
-  const line = [h?.heldAt, h?.summary].filter((x): x is string => !!x && !!x.trim()).join(' — ');
+export const hearingLine = (
+  h: { heldAt?: string; summary?: string; employeeDeclined?: boolean } | null | undefined,
+  declinedWord: string,
+  formatDate: (day: string) => string,
+): string => {
+  const line = [h?.heldAt?.trim() ? formatDate(h.heldAt) : '', h?.summary?.trim() ?? ''].filter(Boolean).join(' — ');
   return line && h?.employeeDeclined ? `${line} (${declinedWord})` : line;
 };
 

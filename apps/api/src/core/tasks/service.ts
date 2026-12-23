@@ -1,5 +1,5 @@
 import type { ClientSession, FilterQuery } from 'mongoose';
-import { OPEN_TASK_STATUSES, type CreateTaskInput, type TaskStatus } from '@eayni/shared';
+import { OPEN_TASK_STATUSES, type CreateTaskInput, type ModuleTaskSourceType, type TaskSourceType, type TaskStatus } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../http/errors';
 import { SYSTEM_ACTOR, actorFrom, type Actor, type AuthedRequest } from '../http/context';
 import { recordAudit } from '../audit/service';
@@ -608,7 +608,8 @@ export async function createSystemTask(input: {
   departmentId: string;
   priority?: 'low' | 'medium' | 'high' | 'urgent';
   dueAt?: Date;
-  source?: { type: string; id: string; label?: string };
+  /** A record type the screen names (`tasks.sources`): the form's or a module's own (QA-b TSK-1). */
+  source?: { type: TaskSourceType | ModuleTaskSourceType; id: string; label?: string };
   /**
    * The person a module creates the task for (bd-b3, port P6 of docs/BD_PLAN.md): recorded as the actor of the task's
    * history and audit instead of the system. The module has decided whom its user may assign (Business Development: any

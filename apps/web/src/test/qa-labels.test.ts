@@ -91,15 +91,17 @@ describe('QA-b HR-2 — the end-of-service log names every entry [HR §3.10]', (
     expect(unnamed('offboarding.states', OFFBOARDING_STATES)).toEqual([]);
     for (const c of OFFBOARDING_EVENT_TYPES) expect(labelOf('offboarding.eventTypes', c)).toMatch(ARABIC);
   });
-  it('a record with no hearing shows no «undefined — undefined» line', () => {
-    expect(hearingLine({}, 'رفض')).toBe('');
-    expect(hearingLine(undefined, 'رفض')).toBe('');
-    expect(hearingLine({ heldAt: '2026-12-01', summary: 'أفاد الموظف' }, 'رفض')).toBe(
-      '2026-12-01 — أفاد الموظف',
+  it('a record with no hearing shows no «undefined — undefined» line; the date is written by the page', () => {
+    const day = (d: string) => `«${d}»`;
+    expect(hearingLine({}, 'رفض', day)).toBe('');
+    expect(hearingLine(undefined, 'رفض', day)).toBe('');
+    expect(hearingLine({ heldAt: '2026-12-01', summary: 'أفاد الموظف' }, 'رفض', day)).toBe(
+      '«2026-12-01» — أفاد الموظف',
     );
-    expect(hearingLine({ heldAt: '2026-12-01', employeeDeclined: true }, 'رفض الحضور')).toBe(
-      '2026-12-01 (رفض الحضور)',
+    expect(hearingLine({ heldAt: '2026-12-01', employeeDeclined: true }, 'رفض الحضور', day)).toBe(
+      '«2026-12-01» (رفض الحضور)',
     );
+    expect(hearingLine({ summary: 'أفاد الموظف' }, 'رفض', day)).toBe('أفاد الموظف');
   });
 });
 
@@ -183,6 +185,34 @@ describe('QA-b TSK-1, TSK-2 — a task reads its source, its history note and it
     expect(historyNote('أعدها للاستكمال')).toBe('أعدها للاستكمال');
     expect(historyNote(undefined)).toBe('');
     expect(actorLabel('system')).toBe('النظام');
+  });
+
+  // A module writing a task with `Task.create` (training, end of service, discipline…) bypasses the typed
+  // `createSystemTask`; the API's own source is scanned so a new literal source type or code note fails here.
+  const apiSrc = join(webSrc, '..', '..', 'api', 'src');
+  const apiFiles = (readdirSync(apiSrc, { recursive: true }) as string[])
+    .map(String)
+    .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
+    .map((f) => ({ f, s: readFileSync(join(apiSrc, f), 'utf8') }));
+  it('every task source type the API writes or queries is in the shared lists and named', () => {
+    const known: readonly string[] = [...TASK_SOURCE_TYPES, ...MODULE_TASK_SOURCE_TYPES];
+    const written = new Set<string>();
+    for (const { s } of apiFiles.filter(({ s }) =>
+      /\b(?:Task\.create|createSystemTask|createTask)\(/.test(s),
+    ))
+      for (const m of s.matchAll(/source: \{ type: '([a-z_]+)'|'source\.type': '([a-z_]+)'/g))
+        written.add(m[1] ?? m[2]);
+    expect(written.size).toBeGreaterThan(5);
+    expect([...written].filter((c) => !known.includes(c))).toEqual([]);
+    expect(unnamed('tasks.sources', [...written])).toEqual([]);
+  });
+  it('every code-like note the API writes on a task history is a TASK_HISTORY_NOTE_CODES entry and named', () => {
+    const codes = new Set<string>();
+    for (const { s } of apiFiles.filter(({ s }) => /\bTaskEvent\.create\(/.test(s)))
+      for (const m of s.matchAll(/\bnote: '([A-Za-z_]+)'/g)) codes.add(m[1]);
+    expect(codes.has('overdue')).toBe(true);
+    expect([...codes].filter((c) => !(TASK_HISTORY_NOTE_CODES as readonly string[]).includes(c))).toEqual([]);
+    expect(unnamed('tasks.historyNotes', [...codes])).toEqual([]);
   });
 });
 
