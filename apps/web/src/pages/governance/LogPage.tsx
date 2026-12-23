@@ -3,7 +3,8 @@ import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, get } from '@/lib/api';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useGovMeta } from './_data';
 import { GovNumber, ReaderOnly, When, reason } from './_ui';
 import { useExportResources } from '@/lib/exportResources';
@@ -77,7 +78,15 @@ export function GovLogPage() {
       <div className="space-y-4">
         <PageHeader title={t('gov.log.title')} subtitle={t('gov.log.subtitle')} />
         <Card>
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {/* On a phone the filters fold behind the filter button; the export row stays in the card (DECISIONS §46 M1, M8). */}
+          <FilterBar
+            className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6"
+            active={activeFilterCount(sp)}
+            onClear={() => {
+              setText('');
+              setSp({}, { replace: true });
+            }}
+          >
             <Field label={t('gov.hub.search')}>
               <Input value={text} placeholder={t('gov.log.searchHint')} onChange={(e) => setText(e.target.value)} onBlur={() => set('q', text.trim())} onKeyDown={(e) => e.key === 'Enter' && set('q', text.trim())} />
             </Field>
@@ -115,8 +124,8 @@ export function GovLogPage() {
                 </label>
               ))}
             </div>
-          </div>
-          <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
+          </FilterBar>
+          <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3 max-md:mt-0 max-md:border-t-0 max-md:pt-0">
             <Field label={t('gov.log.exportWhat')}>
               <Select value={exportKind} onChange={(e) => setExportKind(e.target.value as ExportKey)}>
                 {(Object.keys(RESOURCE) as ExportKey[]).map((k) => (
@@ -152,7 +161,8 @@ export function GovLogPage() {
           <EmptyState title={t('gov.log.empty')} />
         ) : (
           <Card>
-            <Table head={[t('gov.log.type'), t('gov.log.number'), t('gov.log.titleCol'), t('gov.hub.department'), t('gov.log.people'), t('gov.log.state'), t('gov.log.at'), t('gov.log.lastEvent')]}>
+            {/* On a phone: the type, the number, the title, the department and the state (DECISIONS §46 M8). */}
+            <Table primary={[0, 1, 2, 3, 5]} head={[t('gov.log.type'), t('gov.log.number'), t('gov.log.titleCol'), t('gov.hub.department'), t('gov.log.people'), t('gov.log.state'), t('gov.log.at'), t('gov.log.lastEvent')]}>
               {q.data.items.map((r) => (
                 <tr key={`${r.type}-${r.id}`}>
                   <Td>{r.typeAr}</Td>
