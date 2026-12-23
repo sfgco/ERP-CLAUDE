@@ -332,6 +332,13 @@ describe('EP8 — record threads are unchanged', () => {
       recordId: ev.body._id,
     });
     const general = await openGeneral(fx);
+    // QA-c SAL-4 [SAL §10.3]: the thread tells its reader whether he opens the record — the opener opens her event; the
+    // handling department reads the thread but not the event (the record's own check), so its page shows no link.
+    expect((await api(fx.t.reem).get(`/discussions/${onRecord.body._id}`)).body.recordOpen).toBe(true);
+    const asHandler = await api(fx.t.noura).get(`/discussions/${onRecord.body._id}`);
+    expect(asHandler.status, JSON.stringify(asHandler.body)).toBe(200);
+    expect(asHandler.body.recordOpen).toBe(false);
+    expect((await api(fx.t.reem).get(`/discussions/${general._id}`)).body.recordOpen).toBeUndefined();
     // The opener's manager: the record thread in his inbox (requester side), not the general one.
     expect(ids(await api(fx.t.sultan).get('/discussions?view=department'))).toEqual([onRecord.body._id]);
     expect((await api(fx.t.sultan).get(`/discussions/${onRecord.body._id}`)).status).toBe(200);

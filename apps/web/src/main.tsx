@@ -1,10 +1,10 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { RouterProvider } from 'react-router';
+import { RouterProvider, createBrowserRouter } from 'react-router';
 import './styles.css';
 import './i18n';
-import { router } from './router';
+import { routes } from './router';
 import { AuthProvider } from './lib/auth';
 import { ToastProvider } from './shared/ui/Toast';
 import { PreferencesProvider } from './lib/preferences';
@@ -30,6 +30,8 @@ window.addEventListener('vite:preloadError', (event) => {
 
 // The installable web app: production builds only, caches the shell and never data (DECISIONS §46).
 registerServiceWorker();
+
+const router = createBrowserRouter(routes);
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: retryQuery, refetchOnWindowFocus: false, staleTime: 15_000 } },

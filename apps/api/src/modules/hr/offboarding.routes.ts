@@ -23,6 +23,7 @@ import { badRequest, forbidden, notFound } from '../../core/http/errors';
 import { requireAuth } from '../../core/auth/middleware';
 import { authorize } from '../../core/rbac/authorize';
 import { recordAudit } from '../../core/audit/service';
+import { canAccessRecord } from '../../core/access/registry';
 import { getSetting } from '../../core/settings/service';
 import { StageLog } from '../../core/workflow/model';
 import { Department } from '../../core/org/model';
@@ -61,6 +62,9 @@ async function detail(req: AuthedRequest, o: InstanceType<typeof Offboarding>) {
     stages,
     actions: await eos.availableActions(req.auth.user, o),
     reasonLabel: EOS_REASON_AR[o.reason as keyof typeof EOS_REASON_AR],
+    // QA-c TSK-3 [HR §3.10.6; EP §10]: whether the reader opens the IT task — the tasks store's own record check, the one
+    // `GET /tasks/:id` makes — so Finance and the employee see it named, not a link that answers 404.
+    itTaskOpen: o.it?.taskId ? await canAccessRecord(req, 'task', String(o.it.taskId)) : false,
   };
 }
 /**

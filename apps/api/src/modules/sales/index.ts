@@ -1,4 +1,4 @@
-import { registerRecordAccess } from '../../core/access/registry';
+import { registerRecordAccess, registerRecordPageAccess } from '../../core/access/registry';
 import { registerJob } from '../../core/jobs/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
 import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
@@ -117,6 +117,8 @@ export function registerSalesModule(): void {
   // O4 [OPS §4; DECISIONS §28 Q9]: Finance also opens the files of a request Operations reported to it as executed
   // (the receipt report and proof of the final visit belong to the request).
   registerRecordAccess('sales_request', async (req, id) => (await canAccessRequest(req, id)) || (await financeMayReadSource(req, id)));
+  // QA-c SAL-4, OPS-3: the request's page is the request's readers' (`loadFor`), without Finance's door to the files.
+  registerRecordPageAccess('sales_request', (req, id) => canAccessRequest(req, id));
   const resolveRequest = async (idOrNumber: string) => {
     const r = await SalesRequest.findOne({
       deletedAt: null,

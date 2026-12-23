@@ -11,6 +11,7 @@ import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
+import { useCanOpen } from '@/shared/layout/guards';
 // Moved from the Sustainability folder in O2 (DECISIONS §28 Q8, Q19): the store and its pages are Operations'; the labels
 // stay under `sus.*` (the form is «أوزان الجمعيات والمبادرات») and the Sustainability helpers are reused.
 import { KIND_PATH, kg, query, receiptSourceLine, useSusMeta, type ReceiptCard } from '../sustainability/_data';
@@ -250,6 +251,7 @@ function DailyExport({ filters, materials }: { filters: Record<string, string>; 
 export function DailyWeightsPage() {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
+  const canOpen = useCanOpen();
   const meta = useSusMeta();
   const [sp, setSp] = useSearchParams();
   const today = riyadhToday();
@@ -270,6 +272,13 @@ export function DailyWeightsPage() {
   const chosenMaterial = f.materialCode ? (meta.data?.materials.find((m) => m.code === f.materialCode)?.nameAr ?? f.materialCode) : '';
   // Every source of the one store (Q8): Sustainability records open their page; Sales and CS records open the Operations request.
   const link = (r: ReceiptCard) => (r.sourceType === 'entity' || !r.sourceId ? null : r.sourceType === 'initiative' || r.sourceType === 'destruction' ? `/sustainability/${KIND_PATH[r.sourceType]}/${r.sourceId}` : `/ops/requests/${r.sourceType}/${r.sourceId}`);
+  // QA-c OPS-2 [OPS §7; SUS §10]: the Operations request opens for Operations' readers; Sustainability reads its number.
+  const sourceCell = (r: ReceiptCard) => {
+    const to = link(r);
+    const label = receiptSourceLine(r);
+    if (!to) return OPS_RECEIPT_SOURCE_AR.entity;
+    return canOpen(to) ? <Link className="text-brand-700 hover:underline" to={to}>{label}</Link> : label;
+  };
   return (
     <>
       <PageHeader
@@ -370,7 +379,7 @@ export function DailyWeightsPage() {
                     </button>
                     {r.corrected && <Badge tone="amber">{t('sus.receipt.corrected')}</Badge>}
                   </Td>
-                  <Td>{link(r) ? <Link className="text-brand-700 hover:underline" to={link(r)!}>{receiptSourceLine(r)}</Link> : OPS_RECEIPT_SOURCE_AR.entity}</Td>
+                  <Td>{sourceCell(r)}</Td>
                   <Td>{r.entityName}</Td>
                   <Td>{r.region}</Td>
                   <Td>

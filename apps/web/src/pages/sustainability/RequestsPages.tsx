@@ -10,6 +10,7 @@ import { usePrefs } from '@/lib/preferences';
 import { activeFilterCount, Alert, Badge, Button, Card, cx, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
+import { PageLink } from '@/shared/layout/guards';
 import { downloadAttachment } from '@/shared/files/FileUploader';
 import { KIND_PATH, REQUEST_TONE, REVENUE_TONE, kg, query, sar, useEntities, useSusMeta, type ActionView, type RequestCard, type RequestFull, type RequestKind } from './_data';
 import { Attachments, FilesInput, LogList, Row, SusTabs, TAP, TAP_ROW, useFiles } from './_ui';
@@ -625,7 +626,8 @@ function RequestPage({ kind }: { kind: RequestKind }) {
             <Row label={t('sus.requests.number')}>{<span className="tabular">{r.number}</span>}</Row>
             {kind === 'initiative' && <Row label={t('sus.initiative.name')}>{r.nameAr}</Row>}
             <Row label={t(kind === 'initiative' ? 'sus.initiative.entity' : 'sus.common.entity')}>
-              {r.can.opsStage ? r.entityName : <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/sustainability/partners/${r.entityId}`}>{r.entityName}</Link>}
+              {/* QA-c SUS-1 [SUS §13]: the entity's file opens for Sustainability; Operations and Finance read its name. */}
+              {r.can.opsStage ? r.entityName : <PageLink className={cx('text-brand-700 hover:underline', TAP)} to={`/sustainability/partners/${r.entityId}`}>{r.entityName}</PageLink>}
             </Row>
             <Row label={t('sus.contact.name')}>{r.contact.name}</Row>
             <Row label={t('sus.contact.mobile')}>
