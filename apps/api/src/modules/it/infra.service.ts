@@ -3,6 +3,7 @@ import {
   IT_CONTRACT_STATE_AR,
   IT_OUTAGE_STATE_AR,
   IT_SYSTEM_STATE_AR,
+  defaultItContractClassification,
   normalizeArabic,
   type ItAssetType,
   type ItCodeItem,
@@ -39,7 +40,7 @@ import { ItAsset } from './assets.model';
 import { checkLocation, locationAr, locationNames } from './assets.service';
 import { ItContract, ItContractRating, ItOutage, ItSystem, ItSystemRelease } from './infra.model';
 import { requireReader } from './service';
-import { classificationNames, contractClassificationFor, contractClassifications, defaultClassificationOf, issueContractCode, itDepartmentId } from './coding';
+import { classificationNames, contractClassificationFor, contractClassifications, issueContractCode, itDepartmentId } from './coding';
 
 /**
  * IT it3 [IT §7.4, §7.5 «الأنظمة والمنصات», §7.6; docs/IT_PLAN.md §3.6–§3.8, §8; DECISIONS §32 Q17–Q20, Q22–Q24].
@@ -175,7 +176,7 @@ export async function contractsMeta(req: AuthedRequest) {
     services: active,
     // NUM2 [POL-ADM-001; DECISIONS §47]: the registry's CTR-* for the form (stopped ones flagged), and each service's default.
     classifications,
-    defaultClassifications: Object.fromEntries(await Promise.all(active.map(async (s) => [s.code, await defaultClassificationOf(s.code)] as const))),
+    defaultClassifications: Object.fromEntries(active.map((s) => [s.code, defaultItContractClassification(s)])),
     states: Object.entries(IT_CONTRACT_STATE_AR).map(([code, labelAr]) => ({ code, labelAr })),
     suppliers: suppliers.map((p) => ({ _id: String(p._id), nameAr: p.legalNameAr })),
     renewalAlertDays: await renewalAlertDays(),

@@ -47,7 +47,7 @@ export async function contractClassifications(): Promise<ContractClassification[
 }
 
 /** The default classification of a service of `it.contracts.services` (its code and its name are both read). */
-export async function defaultClassificationOf(serviceCode: string): Promise<string> {
+async function defaultClassificationOf(serviceCode: string): Promise<string> {
   const services = ((await getSetting('it.contracts.services')) ?? []) as ItCodeItem[];
   const service = services.find((s) => s.code === serviceCode);
   return defaultItContractClassification(service ?? { code: serviceCode });

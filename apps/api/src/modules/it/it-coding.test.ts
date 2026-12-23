@@ -123,6 +123,15 @@ describe('NUM2 IT — a vendor contract takes its code when it is recorded [POL-
         (c: Contract) => c._id,
       ),
     ).toEqual([maintenance._id]);
+    const report = await api(fx.t.faisal).post('/export', {
+      resource: 'it.report.contracts',
+      fields: ['code', 'number'],
+      filters: {},
+      format: 'preview',
+      limit: 500,
+    });
+    expect(report.status, JSON.stringify(report.body)).toBe(200);
+    expect(report.body.rows).toContainEqual([maintenance.code, maintenance.number]);
   });
 
   it('who records a contract stays the same — only the IT manager; a refused caller spends no number', async () => {
