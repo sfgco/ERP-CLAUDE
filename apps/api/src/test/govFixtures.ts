@@ -6,6 +6,9 @@ import { SYSTEM_ACTOR } from '../core/http/context';
 import { Attachment } from '../core/files/model';
 import { riyadhDate } from '../core/dates/businessDays';
 import { Branch, Site } from '../core/org/model';
+import { Counter } from '../core/numbering/model';
+import { ensureCodingRegistry } from '../core/coding';
+import { CodingClassification, DocumentCode, DocumentCodeEvent } from '../core/coding/model';
 
 /**
  * Shared fixtures of the Governance tests [GOV; DECISIONS §34]. Every name and text is invented (public repo rule).
@@ -25,6 +28,10 @@ export const govApi = (token: string) => ({
 
 export async function govSetup() {
   await setSetting('auth.mfaRequiredRoles', [], SYSTEM_ACTOR);
+  // The coding registry [POL-ADM-001; DECISIONS §47 C8]: the test setup empties it before each test, and the letters, the
+  // circulars and the approved attachments issue their codes from it (DECISIONS §47 NUM2).
+  await Promise.all([DocumentCode.init(), DocumentCodeEvent.init(), CodingClassification.init(), Counter.init()]);
+  await ensureCodingRegistry();
   const [governance, sales, ops] = await Promise.all([makeDepartment('governance', 'الحوكمة والرقابة'), makeDepartment('sales', 'المبيعات'), makeDepartment('ops', 'التشغيل')]);
   const mgr = (d: { _id: unknown }) => [{ role: 'employee' }, { role: 'department_manager', departmentId: String(d._id) }];
   const staff = [{ role: 'employee' }];

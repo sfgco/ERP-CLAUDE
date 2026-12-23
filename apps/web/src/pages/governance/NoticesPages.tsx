@@ -27,10 +27,22 @@ function DeskReaderOnly({ base, children }: { base: Base; children: ReactNode })
   return <>{children}</>;
 }
 
+/** Under a circular's code: the notice's own number, kept as its internal reference (DECISIONS §47 NUM2 G5). */
+function InternalRef({ value }: { value: string }) {
+  const { t } = useTranslation();
+  return (
+    <p className="mb-2 text-xs text-slate-500">
+      {t('gov.notices.internalRef')} <GovNumber value={value} />
+    </p>
+  );
+}
+
 /** «الإشعارات والتعاميم» [GOV §1.7, §2 «إرسال الإشعارات», §4; DECISIONS §34 Q10–Q13]. */
 interface NoticeRow {
   _id: string;
   number: string;
+  /** A circular's official code (POL-ADM-001, DECISIONS §47 NUM2 G5): shown as its number; `number` is then its reference. */
+  code: string | null;
   title: string;
   type: string;
   typeAr: string;
@@ -51,6 +63,7 @@ interface Notice extends NoticeRow {
 interface MyNotice {
   _id: string;
   number: string;
+  code: string | null;
   title: string;
   body?: string;
   typeAr: string;
@@ -121,7 +134,7 @@ export function GovNoticesPage({ base = '/governance' }: { base?: Base }) {
               {list.data.items.map((n) => (
                 <tr key={n._id}>
                   <Td>
-                    <GovNumber value={n.number} to={`${base}/notices/${n._id}`} />
+                    <GovNumber value={n.code ?? n.number} to={`${base}/notices/${n._id}`} />
                   </Td>
                   <Td className="min-w-48">{n.title}</Td>
                   <Td>
@@ -268,10 +281,11 @@ export function GovNoticePage({ base = '/governance' }: { base?: Base }) {
   return (
     <div className="space-y-4">
       <PageHeader title={n.title} subtitle={t('gov.notices.sentBy', { name: n.sentByName })} actions={<Badge tone="brand">{n.typeAr}</Badge>} />
-      <Card title={<GovNumber value={n.number} />}>
+      <Card title={<GovNumber value={n.code ?? n.number} />}>
         <p className="mb-2 text-sm text-slate-500">
           <When at={n.sentAt} /> · {n.recipientKind === 'department' ? n.recipientDepartmentsAr.join(t('gov.common.sep')) : n.recipientKindAr}
         </p>
+        {n.code && <InternalRef value={n.number} />}
         <p className="whitespace-pre-wrap text-slate-800">{n.body}</p>
         <div className="mt-4">
           <FileList files={n.files} />
@@ -319,7 +333,7 @@ export function GovMyNoticesPage({ base = '/governance' }: { base?: Base }) {
             {q.data.items.map((n) => (
               <tr key={n._id}>
                 <Td>
-                  <GovNumber value={n.number} to={`${base}/my-notices/${n._id}`} />
+                  <GovNumber value={n.code ?? n.number} to={`${base}/my-notices/${n._id}`} />
                 </Td>
                 <Td className={n.read ? '' : 'font-semibold'}>{n.title}</Td>
                 <Td>{n.typeAr}</Td>
@@ -355,10 +369,11 @@ export function GovMyNoticePage({ base = '/governance' }: { base?: Base }) {
   return (
     <div className="space-y-4">
       <PageHeader title={n.title} subtitle={t('gov.notices.sentBy', { name: n.sentByName })} actions={<Badge tone="brand">{n.typeAr}</Badge>} />
-      <Card title={<GovNumber value={n.number} />}>
+      <Card title={<GovNumber value={n.code ?? n.number} />}>
         <p className="mb-2 text-sm text-slate-500">
           <When at={n.sentAt} />
         </p>
+        {n.code && <InternalRef value={n.number} />}
         <p className="whitespace-pre-wrap text-slate-800">{n.body}</p>
         <div className="mt-4">
           <FileList files={n.files ?? []} />

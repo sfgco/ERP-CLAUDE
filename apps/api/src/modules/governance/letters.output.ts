@@ -35,6 +35,8 @@ interface Image {
 }
 export interface LetterParts {
   approved: boolean;
+  /** A cancelled letter never had a number (DECISIONS §47 NUM2 G2): it prints as cancelled, not as a draft. */
+  cancelled: boolean;
   number: string;
   dateAr: string;
   attachmentsNote: string;
@@ -117,6 +119,7 @@ export async function letterParts(l: Letter): Promise<LetterParts> {
     : [null, null];
   return {
     approved,
+    cancelled: l.state === 'cancelled',
     number: n.label ?? '',
     dateAr: dates ? `${dates.gregorianAr} الموافق ${dates.hijriAr}` : '',
     attachmentsNote: l.attachmentsNote ?? '',
@@ -132,16 +135,22 @@ export async function letterParts(l: Letter): Promise<LetterParts> {
 }
 
 const DRAFT_AR = 'مسودة غير معتمدة — لا يُعتد بها قبل اعتماد الإدارة التنفيذية';
+const CANCELLED_AR = 'خطاب ملغى — لم يُعتمد ولا يُعتد به';
+/** Before approval the letter has no number (POL-ADM-001, DECISIONS §47 NUM2 G2): «مسودة» in its place. */
+const NO_NUMBER_AR = 'مسودة — يصدر الرقم عند الاعتماد';
+const CANCELLED_NUMBER_AR = 'ملغى — لم يصدر له رقم';
 const META_AR: [keyof Pick<LetterParts, 'number' | 'dateAr' | 'attachmentsNote' | 'letterType'>, string][] = [
   ['number', 'صادر رقم'],
   ['dateAr', 'التاريخ'],
   ['attachmentsNote', 'المرفقات'],
   ['letterType', 'نوع الصادر'],
 ];
+const metaValue = (p: LetterParts, k: (typeof META_AR)[number][0]) =>
+  k === 'number' && !p.number ? (p.cancelled ? CANCELLED_NUMBER_AR : NO_NUMBER_AR) : p[k];
 
 // ---- The print page ----------------------------------------------------------------------------------------------
 export function letterHtml(p: LetterParts): string {
-  const meta = META_AR.map(([k, label]) => `<tr><th>${label}:</th><td>${escapeHtml(p[k])}</td></tr>`).join(
+  const meta = META_AR.map(([k, label]) => `<tr><th>${label}:</th><td>${escapeHtml(metaValue(p, k))}</td></tr>`).join(
     '',
   );
   const body = p.paragraphs
@@ -179,7 +188,7 @@ body{font-family:"Noto Naskh Arabic","Traditional Arabic","Tajawal",Arial,sans-s
 @media screen{.foot{position:static;margin-top:16mm}}
 </style></head><body><div class="page">
 <header class="head"><img class="logo" src="${p.logo.dataUri}" alt="${escapeHtml(BRAND_LOCKUP.altAr)}"></header>
-${p.approved ? '' : `<div class="draft">${DRAFT_AR}</div>`}
+${p.approved ? '' : `<div class="draft">${p.cancelled ? CANCELLED_AR : DRAFT_AR}</div>`}
 <table class="meta">${meta}</table>
 <h2 class="subject">الموضوع: ${escapeHtml(p.subject)}</h2>
 <div class="body">${body}</div>
@@ -217,8 +226,8 @@ const picture = (img: Image, maxW: number, maxH: number, name: string) =>
 export async function letterDocx(p: LetterParts): Promise<Buffer> {
   const body: Paragraph[] = [];
   if (!p.approved)
-    body.push(line([run(DRAFT_AR, { bold: true, color: '92400E' })], AlignmentType.CENTER, 200));
-  for (const [k, label] of META_AR) body.push(line([run(`${label}: `, { bold: true }), run(p[k])]));
+    body.push(line([run(p.cancelled ? CANCELLED_AR : DRAFT_AR, { bold: true, color: '92400E' })], AlignmentType.CENTER, 200));
+  for (const [k, label] of META_AR) body.push(line([run(`${label}: `, { bold: true }), run(metaValue(p, k))]));
   body.push(line([], AlignmentType.RIGHT, 120));
   body.push(
     line(

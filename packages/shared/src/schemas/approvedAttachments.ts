@@ -9,13 +9,18 @@ import { govBlank, govFlag, govId, govLimit, govNeed, govOptText, govPage, govTe
  * through the same service with its own desk (port P1–P5 precedent, DECISIONS §35 Q1).
  */
 
-/** The five categories the reviewer named — a fixed list, stored as stable codes. */
+/**
+ * The five categories the reviewer named, then the two the coding policy adds («الإجراءات», «الأدلة» — POL-ADM-001,
+ * DECISIONS §47 NUM2 G6) — a fixed list, stored as stable codes.
+ */
 export const APPROVED_ATTACHMENT_CATEGORIES = [
   'regulations',
   'policies',
   'bylaws',
   'financial_statements',
   'surveys',
+  'procedures',
+  'manuals',
 ] as const;
 export type ApprovedAttachmentCategory = (typeof APPROVED_ATTACHMENT_CATEGORIES)[number];
 export const APPROVED_ATTACHMENT_CATEGORY_AR: Record<ApprovedAttachmentCategory, string> = {
@@ -24,6 +29,22 @@ export const APPROVED_ATTACHMENT_CATEGORY_AR: Record<ApprovedAttachmentCategory,
   bylaws: 'اللائحة الأساسية للجمعية',
   financial_statements: 'القوائم المالية',
   surveys: 'الاستبيانات',
+  procedures: 'الإجراءات',
+  manuals: 'الأدلة',
+};
+
+/**
+ * The policy's classification of each category [POL-ADM-001 «جدول التصنيفات»; DECISIONS §47 NUM2 G6]: regulations and the
+ * bylaws are «لائحة», then «سياسة», «إجراء», «دليل»; the financial statements and the surveys are outside the policy (no code).
+ */
+export const APPROVED_ATTACHMENT_CODING: Record<ApprovedAttachmentCategory, string | null> = {
+  regulations: 'REG-DOC',
+  bylaws: 'REG-DOC',
+  policies: 'POL-DOC',
+  procedures: 'PRO-DOC',
+  manuals: 'MAN-DOC',
+  financial_statements: null,
+  surveys: null,
 };
 
 /** Who reads an attachment: every department, or the departments named. */
@@ -35,6 +56,7 @@ export const APPROVED_ATTACHMENT_ALL_AR = 'جميع الأقسام';
 export const APPROVED_ATTACHMENT_EVENTS = [
   'created',
   'version_added',
+  'amended',
   'audience_changed',
   'downloaded',
   'archived',
@@ -43,6 +65,7 @@ export type ApprovedAttachmentEvent = (typeof APPROVED_ATTACHMENT_EVENTS)[number
 export const APPROVED_ATTACHMENT_EVENT_AR: Record<ApprovedAttachmentEvent, string> = {
   created: 'رفع المرفق',
   version_added: 'رفع إصدار جديد',
+  amended: 'إصدار معدّل برقم جديد',
   audience_changed: 'تعديل الأقسام',
   downloaded: 'تنزيل',
   archived: 'أرشفة',
@@ -51,7 +74,7 @@ export const APPROVED_ATTACHMENT_EVENT_AR: Record<ApprovedAttachmentEvent, strin
 const category = z.enum(APPROVED_ATTACHMENT_CATEGORIES, {
   errorMap: () => ({
     message:
-      'اختر التصنيف: اللوائح أو السياسات أو اللائحة الأساسية للجمعية أو القوائم المالية أو الاستبيانات',
+      'اختر التصنيف: اللوائح أو السياسات أو اللائحة الأساسية للجمعية أو القوائم المالية أو الاستبيانات أو الإجراءات أو الأدلة',
   }),
 });
 const audienceFields = {
@@ -97,7 +120,16 @@ export const approvedAttachmentInputSchema = z
   .superRefine(audienceCheck);
 export type ApprovedAttachmentInput = z.infer<typeof approvedAttachmentInputSchema>;
 
-export const approvedAttachmentVersionSchema = z.object({ fileId, note }, govNeed('بيانات الإصدار مطلوبة'));
+/**
+ * A new version [DECISIONS §47 NUM2 G7]: «تعديل جوهري» gives the document a new number linked to the original, and then its
+ * reason (the note) is required; otherwise — a correction, a clearer copy — the number stays.
+ */
+export const approvedAttachmentVersionSchema = z
+  .object({ fileId, note, substantive: z.boolean({ invalid_type_error: 'التعديل الجوهري نعم أو لا' }).default(false) }, govNeed('بيانات الإصدار مطلوبة'))
+  .superRefine((v, ctx) => {
+    if (v.substantive && (v.note ?? '').trim().length < 3)
+      ctx.addIssue({ code: 'custom', path: ['note'], message: 'اذكر سبب التعديل الجوهري في الملاحظة' });
+  });
 export type ApprovedAttachmentVersionInput = z.infer<typeof approvedAttachmentVersionSchema>;
 
 export const approvedAttachmentAudienceSchema = z

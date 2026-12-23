@@ -4,9 +4,9 @@ import { govBlank, govId, govLimit, govNeed, govOptText, govPage, govText } from
 
 /**
  * «الخطابات الصادرة» — Governance's outgoing letters [GOV; the reviewer's notes of 2026-12-20, GOV-r د; DECISIONS §34
- * «GOV-r — الخطابات الصادرة»]. A department manager or a member of Governance writes a draft, which holds the next
- * outgoing number «رقم الصادر» `NNNNN/ع` (one gap-free series per Gregorian year) for `governance.letters.holdHours`;
- * Governance reviews it, the executive approves it. The rulings are provisional (marked in DECISIONS).
+ * «GOV-r — الخطابات الصادرة»]. A department manager or a member of Governance writes a draft; Governance reviews it, the
+ * executive approves it, and the approval issues its official code `LTR-OUT-YYYY-NNN` (POL-ADM-001, DECISIONS §47 NUM2 —
+ * the policy replaced the two-hour number hold). The rulings are provisional (marked in DECISIONS).
  */
 
 // ---- The states and who moves a letter between them (enforced by the API) -----------------------------------------
@@ -74,17 +74,7 @@ export type GovLetterTransitionCode = GovLetterTransition['code'];
 export const govLetterTransition = (code: string) => GOV_LETTER_TRANSITIONS.find((t) => t.code === code);
 /** The letter's content is edited by its author while it is a draft or returned. */
 export const GOV_LETTER_EDITABLE: readonly GovLetterState[] = ['draft', 'returned'];
-/** Who has the letter in hand — the one who may hold a new number when its hold ended (approval needs a live hold). */
-export const GOV_LETTER_HOLDER: Record<GovLetterState, GovLetterActor | null> = {
-  draft: 'author',
-  returned: 'author',
-  in_review: 'governance',
-  with_executive: 'executive',
-  approved: null,
-  cancelled: null,
-};
-
-/** «سجل الخطاب»: every event, append-only. */
+/** «سجل الخطاب»: every event, append-only (the hold events stay for the letters written before POL-ADM-001). */
 export const GOV_LETTER_EVENT_AR: Record<string, string> = {
   created: 'إنشاء المسودة',
   held: 'حجز رقم الصادر',
@@ -102,7 +92,10 @@ export const GOV_LETTER_EVENT_AR: Record<string, string> = {
 };
 
 // ---- «رقم الصادر» -------------------------------------------------------------------------------------------------
-/** `NNNNN/ع`: five digits, zero-padded, then «/ع» (shown right to left, as written). */
+/**
+ * `NNNNN/ع`: the number of a letter approved before POL-ADM-001 (five digits, zero-padded, then «/ع»), shown as it was
+ * given; new letters take `LTR-OUT-YYYY-NNN` (DECISIONS §47 NUM2 G3).
+ */
 export const formatOutgoingNumber = (seq: number) => `${String(seq).padStart(5, '0')}/ع`;
 
 // ---- The letter's fields -------------------------------------------------------------------------------------------
@@ -145,11 +138,6 @@ export const govLetterListQuerySchema = z.object({
 export type GovLetterListQuery = z.infer<typeof govLetterListQuerySchema>;
 
 // ---- Settings (group «الحوكمة والرقابة», edited by the Governance manager) -------------------------------------------
-export const govLetterHoldHoursSchema = z
-  .number({ invalid_type_error: 'عدد الساعات رقم' })
-  .int('عدد الساعات عدد صحيح')
-  .min(1, 'عدد الساعات من 1')
-  .max(72, 'عدد الساعات حتى 72');
 export const govLetterTypesSchema = z
   .array(
     z
@@ -181,7 +169,6 @@ export const govLetterImageSchema = z
   .nullable();
 
 export const GOV_LETTER_SETTING_KEYS = [
-  'governance.letters.holdHours',
   'governance.letters.types',
   'governance.letters.address',
   'governance.letters.contactNumbers',
@@ -198,16 +185,6 @@ export const GOV_LETTER_IMAGE_KEYS = [
 const d = <T>(x: SettingDefinition<T>) => x;
 /** Spread into `SETTING_DEFINITIONS` (settings.ts). */
 export const GOV_LETTER_SETTING_DEFINITIONS = {
-  // The owner's value: two hours.
-  'governance.letters.holdHours': d({
-    key: 'governance.letters.holdHours',
-    labelAr: 'مدة حجز رقم الصادر (ساعات)',
-    descriptionAr:
-      'تحجز المسودة رقم الصادر هذه المدة من وقت الحجز؛ إذا انتهت قبل الاعتماد رجع الرقم لأول طلب تالٍ، وبقيت المسودة وتأخذ رقماً جديداً عند حجزها مرة أخرى',
-    group: 'governance',
-    schema: govLetterHoldHoursSchema,
-    default: 2 as number,
-  }),
   'governance.letters.types': d({
     key: 'governance.letters.types',
     labelAr: 'أنواع الصادر',
