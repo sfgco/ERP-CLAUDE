@@ -7,14 +7,28 @@ import { api, get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Button, cx, DateInput, Dialog, Field, PageHeader, QueryError, Spinner, Textarea } from '@/shared/ui';
+import {
+  Alert,
+  Button,
+  cx,
+  DateInput,
+  Dialog,
+  Field,
+  PageHeader,
+  QueryError,
+  Spinner,
+  Textarea,
+} from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { SusTabs, TAP } from './_ui';
+import { IssuedReportPanel, type IssuedMeta, type IssuedPanelData } from './_coding';
 
 /**
  * «التقرير الشهري» [SUS §11; DECISIONS §43 Q10–Q17]: the template «التقرير الشهري لقسم التنمية» — its head, its six rows in
  * order with the target, the actual, the share achieved, the materials with their weights, «موقع الشاهد» and the manager's
  * notes — computed by the server each time it is opened. No impact row. The Excel button downloads the same layout.
+ * «إصدار نهائي» (POL-ADM-001; DECISIONS §47 NUM2): the manager issues a finished month as a snapshot with its code
+ * `RPT-MON-…`; `?issued=<id>` shows that copy, whose figures never change.
  */
 interface NoteVersion {
   text: string;
@@ -52,6 +66,7 @@ interface Report {
   canWriteNotes: boolean;
   canExport: boolean;
 }
+type LiveReport = Report & IssuedPanelData;
 
 const nf = new Intl.NumberFormat('ar-SA-u-nu-latn', { maximumFractionDigits: 2 });
 const sar = (h: number) => `${nf.format(h / 100)}`;
@@ -61,11 +76,19 @@ export function MonthlyReportPage() {
   const toast = useToast();
   const [sp, setSp] = useSearchParams();
   const period = sp.get('period') ?? riyadhToday().slice(0, 7);
+  const issuedId = sp.get('issued');
   const q = useQuery({
     queryKey: ['sus', 'monthly', period],
-    queryFn: () => get<Report>(`/sustainability/reports/monthly?period=${period}`),
+    queryFn: () => get<LiveReport>(`/sustainability/reports/monthly?period=${period}`),
     enabled: /^\d{4}-\d{2}$/.test(period),
   });
+  // An issued copy: its snapshot read as the page reads the live report, with nothing to write.
+  const copy = useQuery({
+    queryKey: ['sus', 'issued', issuedId],
+    queryFn: () => get<IssuedMeta & { report: Report }>(`/sustainability/reports/issued/${issuedId}`),
+    enabled: !!issuedId,
+  });
+  const view = (id: string | null) => setSp({ period, ...(id ? { issued: id } : {}) }, { replace: true });
   const [editing, setEditing] = useState<{ row: Row; kind: SusReportNoteKind } | null>(null);
   const download = useMutation({
     mutationFn: async () => {
@@ -79,7 +102,15 @@ export function MonthlyReportPage() {
     },
     onError: (err) => toast(errorMessage(err), 'error'),
   });
-  const d = q.data;
+  const live = q.data;
+  // The copy is shown only on its own page: a monthly report of this month (another id is an error, never a crash).
+  const foreign = !!copy.data && (copy.data.kind !== 'monthly' || copy.data.period !== period);
+  const d: Report | undefined = issuedId
+    ? copy.data && !foreign
+      ? { ...copy.data.report, canWriteNotes: false, canExport: false }
+      : undefined
+    : live;
+  const failed = issuedId ? copy : q;
   const value = (r: Row, v: number | null) =>
     v === null
       ? '—'
@@ -103,7 +134,7 @@ export function MonthlyReportPage() {
               value={period}
               onChange={(e) => e.target.value && setSp({ period: e.target.value }, { replace: true })}
             />
-            {d?.canExport && (
+            {live?.canExport && !issuedId && (
               <Button variant="secondary" onClick={() => download.mutate()} loading={download.isPending}>
                 {t('sus.monthly.excel')}
               </Button>
@@ -111,8 +142,15 @@ export function MonthlyReportPage() {
           </>
         }
       />
-      {q.isError ? (
-        <QueryError error={q.error} onRetry={() => q.refetch()} />
+      {failed.isError ? (
+        <QueryError error={failed.error} onRetry={() => failed.refetch()} />
+      ) : issuedId && foreign ? (
+        <div className="space-y-2">
+          <Alert kind="error">{t('sus.coding.foreignCopy')}</Alert>
+          <Button variant="secondary" onClick={() => view(null)}>
+            {t('sus.coding.viewLive')}
+          </Button>
+        </div>
       ) : !d ? (
         <Spinner />
       ) : (
@@ -137,6 +175,16 @@ export function MonthlyReportPage() {
               <dd className="font-medium">{d.responsible.join(t('common.listSeparator')) || '—'}</dd>
             </div>
           </dl>
+          {live && (
+            <IssuedReportPanel
+              kind="monthly"
+              period={period}
+              data={live}
+              viewing={issuedId}
+              onView={view}
+              canExport={live.canExport}
+            />
+          )}
           {/* A matrix (ten columns, merged headings): on a phone it scrolls sideways inside its own box, never the page
               (DECISIONS §46 M0, M1, M6). */}
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white max-md:overscroll-x-contain">
