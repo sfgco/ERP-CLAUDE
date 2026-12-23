@@ -285,18 +285,43 @@ export const resignSchema = z.object({
 });
 export type ResignInput = z.infer<typeof resignSchema>;
 
+/** The transitions of the `hr_offboarding` workflow [HR §3.10] — what its stage log and its event log record. */
+export const OFFBOARDING_TRANSITIONS = [
+  'submit', // requested → under_review
+  'approve', // under_review → approved (status, steps start)
+  'reject',
+  'cancel',
+  'complete',
+  // E25 resignation
+  'accept_resignation',
+  'postpone_resignation',
+  'withdraw_resignation',
+] as const;
+export type OffboardingTransition = (typeof OFFBOARDING_TRANSITIONS)[number];
+/**
+ * The entry types of the append-only end-of-service log (`offboardingEvents`) [HR §3.10]: the record's creation, the
+ * workflow's transitions and the facts of the four steps. The screen names each one (`offboarding.eventTypes`, QA-b HR-2).
+ */
+export const OFFBOARDING_EVENT_TYPES = [
+  'created',
+  'resignation_submitted',
+  ...OFFBOARDING_TRANSITIONS,
+  'steps_started',
+  'settlement_computed',
+  'settlement_line_edited',
+  'settlement_approved',
+  'settlement_paid',
+  'custody_returned',
+  'custody_not_returned',
+  'it_confirmed',
+  'exit_interview',
+  'certificate_issued',
+  'gov_exit_recorded',
+] as const;
+export type OffboardingEventType = (typeof OFFBOARDING_EVENT_TYPES)[number];
+
 export const offboardingTransitionSchema = z.object({
-  transition: z.enum([
-    'submit', // requested → under_review
-    'approve', // under_review → approved (status, steps start)
-    'reject',
-    'cancel',
-    'complete',
-    // E25 resignation
-    'accept_resignation',
-    'postpone_resignation',
-    'withdraw_resignation',
-  ]),
+  transition: z.enum(OFFBOARDING_TRANSITIONS),
   reason: z.string().trim().max(3000).optional(),
   /** `postpone_resignation`: the new end date, ≤ submission + 60 days. */
   postponedUntil: riyadhDaySchema.optional(),

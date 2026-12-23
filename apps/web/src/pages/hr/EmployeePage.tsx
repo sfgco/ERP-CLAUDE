@@ -33,6 +33,7 @@ import { Tabs } from '@/shared/ui/Tabs';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { sar, useHrLookups, type EmployeeFull } from './_data';
 import { riyadhToday } from '@/lib/dates';
+import { actorLabel } from '@/lib/labels';
 import { typeLabel, useReportTypes, useReports } from '../reports/_data';
 import { RequestReportDialog } from '../reports/RequestReportDialog';
 import { EmployeeAttendanceTab, EmployeeLeaveTab } from './EmployeeAttendanceTabs';
@@ -571,7 +572,7 @@ function JobTab({ e, canEdit }: { e: EmployeeFull; canEdit: boolean }) {
                 )}
                 <div className="text-xs text-slate-400 tabular">
                   {h.effectiveDate ? `${t('hr.effectiveDate')}: ${formatDate(h.effectiveDate)} · ` : ''}
-                  {formatDateTime(h.at)} · {h.actorEmail}
+                  {formatDateTime(h.at)} · {actorLabel(h.actorEmail)}
                 </div>
               </li>
             ))}

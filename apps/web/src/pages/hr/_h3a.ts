@@ -212,10 +212,18 @@ export interface TrainingRow {
   location?: string;
   description?: string;
   state: TrainingState;
-  departmentIds: string[];
+  /** Absent on a record written before the field had its default (QA-b HR-1): read through `departmentsLine`. */
+  departmentIds?: string[];
   costHalalas?: number;
   participants?: number;
   completed?: number;
+}
+/**
+ * «الأقسام» of a course or a plan item [HR §3.8.4]: their names, or «كل الأقسام» when it names none — also when the
+ * record has no list at all (QA-b HR-1: the course page fell on `departmentIds.length`).
+ */
+export function departmentsLine(ids: readonly string[] | null | undefined, deptName: (id: string) => string): string {
+  return ids?.length ? ids.map(deptName).join(i18n.t('common.listSeparator')) : i18n.t('training.allDepartments');
 }
 export interface ParticipantRow {
   _id: string;
@@ -244,7 +252,7 @@ export interface TrainingPlanRow {
   _id: string;
   year: number;
   state: 'draft' | 'submitted' | 'approved' | 'closed';
-  items: { title: string; departmentIds: string[]; quarter: number; estimatedCostHalalas: number; needIds: string[] }[];
+  items: { title: string; departmentIds?: string[]; quarter: number; estimatedCostHalalas: number; needIds: string[] }[];
   notes?: string;
   version: number;
   returnReason?: string;

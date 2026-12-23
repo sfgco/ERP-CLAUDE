@@ -97,3 +97,18 @@ export const itKpiValue = (v: number | null | undefined, unit: string | undefine
   if (unit === 'hours') return itDuration(v);
   return upTo1.format(v);
 };
+
+/**
+ * One device movement as a line [IT §7.3]: «من ← إلى», each side the holder, the location and the state — the names
+ * only. A movement stores ids and codes beside them (the employee's id on a hand-over, the state `working` on a
+ * registration): neither is shown (QA-b IT-1). A state stored as a code is named through `statusName`.
+ */
+export function movementLine(mv: { from: Record<string, unknown> | null; to: Record<string, unknown> | null }, statusName: (code: string) => string | undefined): string {
+  const side = (s: Record<string, unknown> | null) => {
+    if (!s) return '';
+    const status = typeof s.status === 'string' ? (statusName(s.status) ?? s.status) : '';
+    return [s.holder, s.location, status].filter((x): x is string => typeof x === 'string' && !!x.trim()).join(' · ');
+  };
+  const [from, to] = [side(mv.from), side(mv.to)];
+  return from && to ? `${from} ← ${to}` : from || to;
+}

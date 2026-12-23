@@ -7,6 +7,7 @@ import { get, post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
 import { errorMessage } from '@/lib/errors';
+import { actorLabel } from '@/lib/labels';
 import {
   Alert,
   Badge,
@@ -313,7 +314,7 @@ export function TicketDetailPage() {
                 </div>
                 {h.note && <div className="text-xs text-slate-600">{h.note}</div>}
                 <div className="text-xs tabular text-slate-400">
-                  {formatDateTime(h.at)} · {h.actorEmail ?? t('tickets.system')}
+                  {formatDateTime(h.at)} · {actorLabel(h.actorEmail) || t('tickets.system')}
                 </div>
               </li>
             ))}

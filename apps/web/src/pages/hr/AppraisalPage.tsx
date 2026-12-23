@@ -6,6 +6,7 @@ import { post, get } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { addDays, riyadhToday } from '@/lib/dates';
+import { actorLabel } from '@/lib/labels';
 import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx, FormActions, DateInput } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { appraisalTone, pct, type AppraisalRow, type PlanRow, type TemplateShape } from './_h3a';
@@ -250,7 +251,7 @@ export function AppraisalPage() {
                 </div>
                 {e.note && <div className="text-xs text-slate-600">{e.note}</div>}
                 <div className="text-xs text-slate-400 tabular">
-                  {formatDateTime(e.at)} · {e.actorEmail}
+                  {formatDateTime(e.at)} · {actorLabel(e.actorEmail)}
                 </div>
               </li>
             ))}
