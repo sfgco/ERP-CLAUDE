@@ -10,6 +10,8 @@
  * - itSecurity — that reader, or the system admin (security.service)
  * - governanceReader, bdReader — the department's members or the executive
  * - opsWeights — Operations' reader, or a reader of Sustainability's receipts (ops/weights/service canReadWeights)
+ * - opsReader — `/ops/meta` reader = Operations' desk or an all-scope reader: the one request page (`getJob`, 404 to
+ *   anyone else — field staff and the referring departments included; QA-c OPS-2)
  *
  * The API stays the gate (golden rule 1); this only answers before the page loads, with the one no-permission page.
  */
@@ -45,7 +47,10 @@ const GATES = {
     metas: [OPS, SUSTAINABILITY],
     allow: ([ops, sus]: Meta[]) => !!ops.reader || !!(sus.can as Meta | undefined)?.viewWeights,
   },
+  opsReader: { metas: [OPS], allow: ([m]: Meta[]) => !!m.reader },
 } satisfies Record<string, Gate>;
 
 export type AccessGate = keyof typeof GATES;
 export const ACCESS_GATES: Record<AccessGate, Gate> = GATES;
+/** Every `/meta` a gate reads, once each — what a link to a gated page waits for (guards.tsx `useCanOpen`). */
+export const GATE_METAS: MetaSource[] = [FINANCE, PROCUREMENT, IT, GOVERNANCE, BD, OPS, SUSTAINABILITY];

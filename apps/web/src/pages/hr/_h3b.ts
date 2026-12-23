@@ -224,6 +224,8 @@ export interface OffboardingDetail extends OffboardingRow {
   custody: { _id: string; itemName: string; assetTag?: string; returnedAt?: string; condition?: string }[];
   events: { _id: string; type: string; fromState?: string; toState?: string; step?: string; note?: string; data?: Record<string, unknown>; actorEmail?: string; at: string }[];
   stages: StageRow[];
+  /** QA-c TSK-3: the reader opens the IT task (the same check `GET /tasks/:id` makes); otherwise it is named, not linked. */
+  itTaskOpen?: boolean;
 }
 export interface EosPolicyView {
   policy: { approverRole: string; settlementApproverRole: string; resignationDeemedAcceptedDays: number; resignationMaxPostponeDays: number; resignationWithdrawDays: number; retentionYears: number; commissionAverageMonths: number };

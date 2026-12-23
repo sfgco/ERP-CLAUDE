@@ -1104,11 +1104,15 @@ export async function createLead(req: AuthedRequest, input: CreateLeadInput, mar
     input.targetDepartment === 'sales'
       ? await salesManagerUserIds(targetDepartmentId)
       : await departmentManagerUserIds(targetDepartmentId);
+  // QA-c SAL-3 [SAL §14; SUS §13]: each department's managers open the lead on their own page — Sustainability's is
+  // «الجهات المهتمة», since Sales' leads page is not theirs.
+  const leadPage =
+    input.targetDepartment === 'sales' ? `/sales/leads?lead=${lead._id}` : '/sustainability/leads';
   await notify({
     userIds: managers,
     type: 'crm.lead.referred',
     bodyAr: `${lead.number} — ${lead.customerName}: ${lead.interest}`,
-    link: `/sales/leads?lead=${lead._id}`,
+    link: leadPage,
     data: { leadId: String(lead._id) },
   });
   return lead;

@@ -12,6 +12,7 @@ import { activeFilterCount, Alert, Badge, Button, Card, cx, DateInput, Dialog, E
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { Tabs } from '@/shared/ui/Tabs';
 import { useToast } from '@/shared/ui/Toast';
+import { PageLink } from '@/shared/layout/guards';
 import { pct, query, sar, useCampaigns, useProjects } from './_data';
 import { TAP, TAP_LINE, TAP_ROW } from './_ui';
 
@@ -987,7 +988,8 @@ export function TicketPage() {
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card title={t('mkt.procurement.data')}>
           <Row label={t('mkt.procurement.number')}>{<span className="tabular">{x.number}</span>}</Row>
-          <Row label={t('mkt.procurement.subject')}>{x.projectId ? <Link to={`/marketing/projects/${x.projectId}`} className={cx('text-brand-700 hover:underline', TAP)}>{x.subjectLabel}</Link> : x.subjectLabel}</Row>
+          {/* QA-c MKT-2 [MKT §10, §14]: the project opens for Marketing; Finance and Procurement read its name. */}
+          <Row label={t('mkt.procurement.subject')}>{x.projectId ? <PageLink to={`/marketing/projects/${x.projectId}`} className={cx('text-brand-700 hover:underline', TAP)}>{x.subjectLabel}</PageLink> : x.subjectLabel}</Row>
           <Row label={t('mkt.requests.type')}>{x.requestType}</Row>
           <Row label={t('mkt.procurement.description')}>{x.description}</Row>
           <Row label={t('mkt.procurement.quantity')}>{<span className="tabular">{`${x.quantity} ${x.unit}`}</span>}</Row>
