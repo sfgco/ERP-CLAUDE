@@ -3645,7 +3645,7 @@
       "classification": "تصنيف الترميز",
       "classificationAuto": "تلقائي — حسب نوع الطلب أو نوع العقد",
       "classificationHint": "يصدر الرمز الرسمي من النظام حين يصير العقد ساريًا، ولا يتغير التصنيف بعده",
-      "certificateCode": "رقم الشهادة"
+      "searchPlaceholder": "الرمز الرسمي أو رقم العقد"
     },
     "invoices": {
       "title": "الفواتير والتحصيل",

@@ -34,7 +34,6 @@ import {
   contractClassificationFor,
   issueCertificateCode,
   issueContractCode,
-  readyCodingRegistry,
 } from './coding';
 
 const DAY = 86_400_000;
@@ -240,10 +239,43 @@ export async function createContract(
   return getContract(req, String(c._id));
 }
 
+/** The items as they are compared: the fields the contract stores, in one order. */
+const itemsKey = (items: ContractInput['items'] | SalesContractDoc['items'] | undefined) =>
+  JSON.stringify(
+    (items ?? []).map((i) => [
+      i.itemId ? String(i.itemId) : null,
+      i.descriptionAr ?? '',
+      i.quantity ?? null,
+      i.unit ?? null,
+      i.agreedPriceHalalas ?? null,
+    ]),
+  );
+/**
+ * POL-ADM-001 control 6 [DECISIONS §47 NUM2]: a contract with its official code keeps its term, its items and its type —
+ * a substantive change is a renewal (a new contract with a new code), never an edit in place. Notes, the schedule's
+ * follow-up and the links still change.
+ */
+function assertNoSubstantiveChange(c: ContractHydrated, input: ContractInput) {
+  const changed: string[] = [];
+  if (input.startDate && new Date(`${input.startDate}T00:00:00+03:00`).getTime() !== c.startDate.getTime())
+    changed.push('startDate');
+  if (input.endDate && new Date(`${input.endDate}T23:59:59+03:00`).getTime() !== c.endDate.getTime())
+    changed.push('endDate');
+  if (input.contractType !== undefined && (input.contractType ?? '') !== (c.contractType ?? ''))
+    changed.push('contractType');
+  if (input.items !== undefined && itemsKey(input.items) !== itemsKey(c.items)) changed.push('items');
+  if (changed.length)
+    throw conflict(
+      `للعقد رمز رسمي ${c.code}: لا تتغير مدته ولا بنوده ولا نوعه بعد اعتماده. التعديل الجوهري تجديدٌ للعقد يصدر له رمز جديد`,
+      changed.map((path) => ({ path, message: 'لا يتغير بعد صدور الرمز الرسمي' })),
+    );
+}
+
 export async function updateContract(req: AuthedRequest, id: string, input: ContractInput) {
   const { c } = await loadFor(req, id, 'edit');
   if (['expired', 'renewed', 'terminated'].includes(c.state))
     throw conflict('العقد منتهٍ ولا يُعدَّل؛ أنشئ تجديدًا');
+  if (c.code) assertNoSubstantiveChange(c, input);
   const set: Record<string, unknown> = {};
   if (input.startDate) set.startDate = new Date(`${input.startDate}T00:00:00+03:00`);
   if (input.endDate) set.endDate = new Date(`${input.endDate}T23:59:59+03:00`);
@@ -271,7 +303,6 @@ export async function updateContract(req: AuthedRequest, id: string, input: Cont
   }
   const becomesActive = set.state === 'active' && !c.code;
   if (becomesActive) {
-    await readyCodingRegistry();
     // A draft made before NUM2 has no classification: the default by its request or its type.
     set.codeClassification ??=
       c.codeClassification ??
@@ -559,6 +590,9 @@ export async function terminateContract(req: AuthedRequest, id: string, reason: 
 /** شهادة تعاون [SAL §6.3]: for contracts of a year or more, from three months before the end; numbered, stored, logged. */
 export async function issueCertificate(req: AuthedRequest, id: string) {
   const { c } = await loadFor(req, id, 'edit');
+  // A certificate of cooperation is for a contract in force (DECISIONS §47 NUM2): not a draft, not one ended early.
+  if (!['active', 'expiring'].includes(c.state))
+    throw conflict('تُصدر شهادة التعاون لعقد ساري أو قريب الانتهاء فقط');
   const alertDays = await getSetting('sales.contractAlertDaysBefore');
   if (!isYearOrMore(c)) throw badRequest('شهادة التعاون للعقود التي مدتها سنة أو أكثر');
   if (Date.now() < c.endDate.getTime() - alertDays * DAY)
@@ -574,7 +608,6 @@ export async function issueCertificate(req: AuthedRequest, id: string) {
   const certId = new Types.ObjectId();
   // NUM2 [POL-ADM-001; DECISIONS §47]: the certificate is issued here, so its code `CRT-CMP-…` is issued with it, in one
   // transaction; the code is the number printed on it (the record keeps `CRT-…` as its internal reference).
-  await readyCodingRegistry();
   await withTransaction(async (session) => {
     const code = await issueCertificateCode(
       {

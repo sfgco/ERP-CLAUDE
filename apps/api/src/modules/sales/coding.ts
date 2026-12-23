@@ -7,7 +7,7 @@ import {
   defaultContractClassification,
   type SalesServiceType,
 } from '@eayni/shared';
-import { cancelCode, ensureCodingRegistry, issueAmendedCode, issueCode, liveCodeOf } from '../../core/coding';
+import { cancelCode, issueAmendedCode, issueCode, liveCodeOf } from '../../core/coding';
 import { CodingClassification } from '../../core/coding/model';
 import type { Actor } from '../../core/http/context';
 import { badRequest } from '../../core/http/errors';
@@ -20,17 +20,8 @@ import { SalesRequest } from './requests.model';
  */
 const title = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, 300) || 'مستند المبيعات';
 
-/**
- * The policy's codes are seeded on every start; this makes sure they are there before an approval's transaction reads
- * them (a transaction does not see rows written after its first read). One read when they are.
- */
-export async function readyCodingRegistry(): Promise<void> {
-  await ensureCodingRegistry();
-}
-
 /** The contract classifications a Sales user may choose: the registry's `CTR-*` (the policy's and any added), stopped ones flagged. */
 export async function contractClassifications() {
-  await readyCodingRegistry();
   const rows = await CodingClassification.find({ type: SALES_CONTRACT_CODE_TYPE })
     .select('code nameAr nameEn active')
     .sort({ code: 1 })

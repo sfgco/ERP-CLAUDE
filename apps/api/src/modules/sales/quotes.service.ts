@@ -43,7 +43,7 @@ import { Quote, QuoteEvent, SalesOrder, type QuoteDoc } from './quotes.model';
 import { SalesRequest } from './requests.model';
 import { transitionRequest } from './requests.service';
 import { requestBilling } from './billing';
-import { cancelDocumentCode, issueQuoteCode, readyCodingRegistry } from './coding';
+import { cancelDocumentCode, issueQuoteCode } from './coding';
 
 type QuoteHydrated = HydratedDocument<QuoteDoc>;
 const isManagerScope = (s: string) => s === 'department' || s === 'all';
@@ -546,26 +546,25 @@ async function logAndAudit(
   req: AuthedRequest,
   note?: string,
   data?: Record<string, unknown>,
+  session?: ClientSession | null,
 ) {
   const actor = actorFrom(req);
-  await QuoteEvent.create({
-    quoteId: q._id,
-    type,
-    fromState: from,
-    toState: to,
-    byUserId: actor.userId,
-    byEmail: actor.email,
-    note,
-    data,
-  });
-  await recordAudit(actor, {
-    action: 'transition',
-    resource: 'sales.quotes',
-    resourceId: String(q._id),
-    before: { state: from },
-    after: { state: to },
-    meta: { type, ...(data ?? {}) },
-  });
+  await QuoteEvent.create(
+    [{ quoteId: q._id, type, fromState: from, toState: to, byUserId: actor.userId, byEmail: actor.email, note, data }],
+    { session: session ?? undefined, ordered: true },
+  );
+  await recordAudit(
+    actor,
+    {
+      action: 'transition',
+      resource: 'sales.quotes',
+      resourceId: String(q._id),
+      before: { state: from },
+      after: { state: to },
+      meta: { type, ...(data ?? {}) },
+    },
+    session ?? undefined,
+  );
 }
 async function moveState(
   q: QuoteHydrated,
@@ -595,9 +594,9 @@ async function approveWithCode(
   req: AuthedRequest,
   from: 'draft' | 'pending_approval',
   set: Record<string, unknown>,
-  unset: string[] = [],
+  unset: string[],
+  log: { type: 'approved' | 'auto_approved'; note?: string; data: Record<string, unknown> },
 ): Promise<string> {
-  await readyCodingRegistry();
   const customer = (await customerLabels([q.customerId])).get(String(q.customerId));
   const actor = actorFrom(req);
   return withTransaction(async (session) => {
@@ -613,6 +612,8 @@ async function approveWithCode(
       session,
     );
     await moveState(q, from, 'approved', { ...set, code }, unset, session);
+    // The approval's event and audit are in the same transaction as its code: all or nothing.
+    await logAndAudit(q, log.type, from, 'approved', req, log.note, { ...log.data, code }, session);
     return code;
   });
 }
@@ -633,7 +634,7 @@ export async function submitQuote(req: AuthedRequest, id: string) {
   let level = matrix.level;
   const escalationUnset = ['approval.escalatedFrom', 'approval.escalationReason', 'approval.approvedLevel'];
   if (level === 'none') {
-    const code = await approveWithCode(
+    await approveWithCode(
       q,
       req,
       'draft',
@@ -643,8 +644,8 @@ export async function submitQuote(req: AuthedRequest, id: string) {
         'approval.approvedAt': new Date(),
       },
       escalationUnset,
+      { type: 'auto_approved', data: { level } },
     );
-    await logAndAudit(q, 'auto_approved', 'draft', 'approved', req, undefined, { level, code });
     return getQuote(req, id);
   }
   // S3 fix 3: when the only holder of the required level is the quote's author (e.g. the Sales manager's own quote),
@@ -720,26 +721,25 @@ export async function decideQuote(
   )
     throw forbidden('لا يجوز لمن أعدّ العرض اعتماده');
   if (decision === 'reject' && !note?.trim()) throw badRequest('سبب الرفض مطلوب');
-  const to = decision === 'approve' ? 'approved' : 'draft';
-  const code =
-    decision === 'approve'
-      ? await approveWithCode(q, req, 'pending_approval', {
-          'approval.approvedByUserId': req.auth.user._id,
-          'approval.approvedByName': req.auth.user.displayNameAr,
-          'approval.approvedAt': new Date(),
-          'approval.approvedLevel': approvedLevel,
-          'approval.note': note,
-        })
-      : (await moveState(q, 'pending_approval', 'draft', { 'approval.note': note }), undefined);
-  await logAndAudit(
-    q,
-    decision === 'approve' ? 'approved' : 'approval_rejected',
-    'pending_approval',
-    to,
-    req,
-    note,
-    { level, approvedLevel, ...(code ? { code } : {}) },
-  );
+  if (decision === 'approve')
+    await approveWithCode(
+      q,
+      req,
+      'pending_approval',
+      {
+        'approval.approvedByUserId': req.auth.user._id,
+        'approval.approvedByName': req.auth.user.displayNameAr,
+        'approval.approvedAt': new Date(),
+        'approval.approvedLevel': approvedLevel,
+        'approval.note': note,
+      },
+      [],
+      { type: 'approved', note, data: { level, approvedLevel } },
+    );
+  else {
+    await moveState(q, 'pending_approval', 'draft', { 'approval.note': note });
+    await logAndAudit(q, 'approval_rejected', 'pending_approval', 'draft', req, note, { level, approvedLevel });
+  }
   await notify({
     userIds: [String(q.ownerUserId)].filter((u) => u !== String(req.auth.user._id)),
     type: 'sales.quote.decided',
@@ -808,6 +808,8 @@ export interface CustomerQuoteDto {
   number: string;
   /** NUM2: the official code `QTN-GEN-…` once the quote is approved — the customer's «رقم العرض». */
   code?: string;
+  /** Before the approval: the copy says it is a draft with an internal reference, not an official number. */
+  draft?: boolean;
   version: number;
   issuedAt: string;
   validUntil?: string;
@@ -840,6 +842,7 @@ export function toCustomerQuoteDto(
   return {
     number: q.number,
     ...(q.code ? { code: q.code } : {}),
+    ...(['draft', 'pending_approval'].includes(q.state) ? { draft: true } : {}),
     version: q.version,
     issuedAt: issuedAt.toISOString(),
     validUntil: validUntil.toISOString(),
@@ -939,7 +942,7 @@ export function renderCustomerQuoteHtml(
 <hr style="border:0;border-top:2px solid #0f766e;margin:16px 0">
 <section style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:16px">
 <div><div style="color:#555">تفاصيل بيانات العميل</div><div style="font-size:18px"><strong>${escapeHtml(dto.customer.nameAr)}</strong></div></div>
-<table style="width:auto">${dto.code ? meta('رقم العرض', `<span dir="ltr">${escapeHtml(dto.code)}</span>`) : ''}${meta('المرجع', `${escapeHtml(dto.number)} · النسخة ${dto.version}`)}${meta('تاريخ الإصدار', fmtDate(dto.issuedAt))}${dto.validUntil ? meta('تاريخ الانتهاء', fmtDate(dto.validUntil)) : ''}</table>
+<table style="width:auto">${dto.code ? meta('رقم العرض', `<span dir="ltr">${escapeHtml(dto.code)}</span>`) : ''}${meta('المرجع', `${escapeHtml(dto.number)} · النسخة ${dto.version}`)}${dto.draft && !dto.code ? meta('الحالة', 'مسودة — مرجع داخلي غير رسمي') : ''}${meta('تاريخ الإصدار', fmtDate(dto.issuedAt))}${dto.validUntil ? meta('تاريخ الانتهاء', fmtDate(dto.validUntil)) : ''}</table>
 </section>
 ${specBlock(dto.containerSpec)}<table><thead><tr><th>#</th><th>${bi('المنتج', 'Products')}</th><th>${bi('الكمية', 'Qty')}</th><th>${bi('سعر الوحدة', 'Unit Price')}</th><th>${bi('الإجمالي قبل الضريبة', 'Total Before VAT')}</th><th>${bi('الضريبة %', 'VAT%')}</th><th>${bi('الضريبة', 'VAT')}</th><th>${bi('الإجمالي', 'Amount')}</th></tr></thead><tbody>${rows}</tbody></table>
 <table style="width:auto;margin-top:12px;margin-inline-start:auto"><tbody>

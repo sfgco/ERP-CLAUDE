@@ -54,6 +54,7 @@ export function ContractsPage() {
     setParams(next, { replace: true });
   };
   const list = useContracts({
+    q: get('q') || undefined,
     state: get('state') || undefined,
     customerId: get('customerId') || undefined,
     expiringWithinDays: get('expiring') === 'true' ? 90 : undefined,
@@ -75,6 +76,13 @@ export function ContractsPage() {
         active={activeFilterCount(params)}
         onClear={() => setParams(new URLSearchParams(), { replace: true })}
       >
+        {/* The official code or the record's number, whole (DECISIONS §47 NUM2). */}
+        <Input
+          value={get('q')}
+          onChange={(e) => setParam('q', e.target.value)}
+          placeholder={t('sales.coding.searchPlaceholder')}
+          aria-label={t('actions.search')}
+        />
         <Select
           value={get('state')}
           onChange={(e) => setParam('state', e.target.value)}
@@ -255,7 +263,7 @@ function ContractDialog({
             </Select>
           </div>
         )}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={t('sales.contracts.type')} hint={t('sales.requests.listEmptyHint')}>
             <Input value={v.contractType} onChange={(e) => setV({ ...v, contractType: e.target.value })} />
           </Field>

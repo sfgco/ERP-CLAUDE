@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import type { RoleAssignment } from '@eayni/shared';
 import { auth, loginAs, makeDepartment, makeUser, testApp } from '../../test/helpers';
@@ -7,9 +7,10 @@ import { SYSTEM_ACTOR, type AuthedRequest } from '../../core/http/context';
 import { effectivePermission, roleCodesOf } from '../../core/rbac/service';
 import { AuditLog } from '../../core/audit/model';
 import type { User } from '../../core/auth/model';
-import { getCode, liveCodeOf } from '../../core/coding';
-import { CodingClassification } from '../../core/coding/model';
+import { codesOf, getCode, liveCodeOf } from '../../core/coding';
+import { CodingClassification, DocumentCode } from '../../core/coding/model';
 import { createContract } from './contracts.service';
+import { Quote, QuoteEvent } from './quotes.model';
 
 /**
  * NUM2 — Sales' documents take the policy's codes at their final approval [POL-ADM-001; SAL §6.3, §7.2–§7.4;
@@ -18,6 +19,9 @@ import { createContract } from './contracts.service';
  * none; an early end or a cancellation keeps the code «ملغي». Every name is invented (public repo rule).
  */
 const app = () => testApp();
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 const YEAR = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Riyadh', year: 'numeric' }).format(
   new Date(),
 );
@@ -137,6 +141,27 @@ describe('NUM2 Sales — contracts [POL-ADM-001; SAL §7.4; DECISIONS §47]', ()
       .send({ notes: 'ملاحظة', code: 'CTR-CLN-2026-500' });
     expect(retype.status, JSON.stringify(retype.body)).toBe(200);
     expect(retype.body.code).toBe(`CTR-CLN-${YEAR}-001`);
+    // Control 6: a coded contract keeps its term, items and type — a substantive change is a renewal (409); the same
+    // values sent again and the notes still pass.
+    const patch = (body: Record<string, unknown>) =>
+      request(app()).patch(`/api/v1/sales/contracts/${id}`).set(auth(t.reem)).send(body);
+    for (const body of [
+      { startDate: day(-5) },
+      { endDate: day(250) },
+      { contractType: 'عقد آخر' },
+      { items: [{ descriptionAr: 'بند جديد', quantity: 1 }] },
+    ]) {
+      const r = await patch(body);
+      expect(r.status, JSON.stringify(body)).toBe(409);
+      expect(r.body.error.message).toContain('التعديل الجوهري');
+    }
+    const same = await patch({
+      startDate: day(-10),
+      endDate: day(200),
+      contractType: 'عقد نظافة سنوي',
+      notes: 'ثانية',
+    });
+    expect(same.status, JSON.stringify(same.body)).toBe(200);
     // The list finds a contract by its code as by its record number.
     const found = await request(app())
       .get(`/api/v1/sales/contracts?q=${encodeURIComponent(cleaning.body.code)}`)
@@ -196,6 +221,67 @@ describe('NUM2 Sales — contracts [POL-ADM-001; SAL §7.4; DECISIONS §47]', ()
     );
   });
 
+  it('a renewal keeps the classification, the type and the request unless the form changes them', async () => {
+    const { t, customerId } = await setup();
+    // A type whose words would default to services: the renewal must keep the chosen CTR-CLN, not fall back.
+    const a = await newContract(t.reem, {
+      customerId,
+      contractType: 'عقد سنوي',
+      codeClassification: 'CTR-CLN',
+    });
+    expect(a.body.code).toBe(`CTR-CLN-${YEAR}-001`);
+    const renewed = await request(app())
+      .post(`/api/v1/sales/contracts/${a.body._id}/renew`)
+      .set(auth(t.reem))
+      .send({ startDate: day(201), endDate: day(400) });
+    expect(renewed.status, JSON.stringify(renewed.body)).toBe(201);
+    expect(renewed.body).toMatchObject({
+      contractType: 'عقد سنوي',
+      codeClassification: 'CTR-CLN',
+      code: `CTR-CLN-${YEAR}-002`,
+      renewalOf: a.body._id,
+    });
+    const chosen = await request(app())
+      .post(`/api/v1/sales/contracts/${renewed.body._id}/renew`)
+      .set(auth(t.reem))
+      .send({ startDate: day(401), endDate: day(600), codeClassification: 'CTR-SRV' });
+    expect(chosen.body.code).toBe(`CTR-SRV-${YEAR}-001`);
+  });
+
+  it('a cooperation certificate only for a contract in force; ending a draft writes nothing in «سجل الترميز»', async () => {
+    const { u, t, customerId } = await setup();
+    const draft = (await createContract(
+      await reqOf(u.reem, 'sales.contracts', 'create'),
+      { customerId, contractType: 'عقد نظافة', startDate: day(-340), endDate: day(30) },
+      'draft',
+    )) as { _id: unknown };
+    const draftId = String(draft._id);
+    const cert = (id: string) =>
+      request(app()).post(`/api/v1/sales/contracts/${id}/certificates`).set(auth(t.reem));
+    expect((await cert(draftId)).status).toBe(409);
+    const ended = await request(app())
+      .post(`/api/v1/sales/contracts/${draftId}/terminate`)
+      .set(auth(t.reem))
+      .send({ reason: 'لم يُوقَّع العقد' });
+    expect(ended.status, JSON.stringify(ended.body)).toBe(200);
+    expect(ended.body.state).toBe('terminated');
+    expect(await codesOf('sales.contract', draftId)).toEqual([]);
+    expect(await DocumentCode.countDocuments()).toBe(0);
+    // A contract ended early: no certificate either.
+    const active = await newContract(t.reem, {
+      customerId,
+      contractType: 'عقد نظافة',
+      startDate: day(-340),
+      endDate: day(30),
+    });
+    await request(app())
+      .post(`/api/v1/sales/contracts/${active.body._id}/terminate`)
+      .set(auth(t.reem))
+      .send({ reason: 'إنهاء مبكر' });
+    expect((await cert(active.body._id)).status).toBe(409);
+    expect(await DocumentCode.countDocuments({ documentType: 'sales.certificate' })).toBe(0);
+  });
+
   it('the classification list: active CTR-* of the registry for whoever reads contracts; anyone else is refused', async () => {
     const { t } = await setup();
     const list = await request(app()).get('/api/v1/sales/contracts/classifications').set(auth(t.reem));
@@ -223,6 +309,10 @@ describe('NUM2 Sales — quotes and certificates [POL-ADM-001; SAL §6.3, §7.2�
     expect(made.status, JSON.stringify(made.body)).toBe(201);
     expect(made.body.code).toBeUndefined();
     const id = made.body._id as string;
+    // Before the approval the customer's copy says it is a draft with an internal reference.
+    const draftDoc = await request(app()).get(`/api/v1/sales/quotes/${id}/document`).set(auth(t.reem));
+    expect(draftDoc.text).toContain('مسودة — مرجع داخلي غير رسمي');
+    expect(draftDoc.text).not.toContain('رقم العرض');
     const submitted = await request(app()).post(`/api/v1/sales/quotes/${id}/submit`).set(auth(t.reem));
     expect(submitted.body.state).toBe('pending_approval');
     expect(submitted.body.code).toBeUndefined(); // under review: no official number
@@ -235,6 +325,7 @@ describe('NUM2 Sales — quotes and certificates [POL-ADM-001; SAL §6.3, §7.2�
     const doc = await request(app()).get(`/api/v1/sales/quotes/${id}/document`).set(auth(t.reem));
     expect(doc.text).toContain('رقم العرض');
     expect(doc.text).toContain(`QTN-GEN-${YEAR}-001`);
+    expect(doc.text).not.toContain('مسودة — مرجع داخلي');
     // Sent, then a new version: approved, it takes a new number linked to the first, which is superseded.
     const sent = await request(app())
       .post(`/api/v1/sales/quotes/${id}/send`)
@@ -266,6 +357,45 @@ describe('NUM2 Sales — quotes and certificates [POL-ADM-001; SAL §6.3, §7.2�
       .send({ customerId, lines: [{ itemId: visitId, quantity: 1 }] });
     const auto = await request(app()).post(`/api/v1/sales/quotes/${plain.body._id}/submit`).set(auth(t.reem));
     expect(auto.body).toMatchObject({ state: 'approved', code: `QTN-GEN-${YEAR}-003` });
+  });
+
+  it('a refused approval issues no code; an approval that fails leaves no code, no event and no gap', async () => {
+    const { t, customerId, visitId } = await setup();
+    const pending = async () => {
+      const q = await request(app())
+        .post('/api/v1/sales/quotes')
+        .set(auth(t.reem))
+        .send({ customerId, lines: [{ itemId: visitId, quantity: 2, discountPercentBp: 500 }] });
+      const s = await request(app()).post(`/api/v1/sales/quotes/${q.body._id}/submit`).set(auth(t.reem));
+      expect(s.body.state).toBe('pending_approval');
+      return q.body._id as string;
+    };
+    const refusedId = await pending();
+    const refused = await request(app())
+      .post(`/api/v1/sales/quotes/${refusedId}/reject-approval`)
+      .set(auth(t.ceo))
+      .send({ note: 'الخصم مرتفع' });
+    expect(refused.status, JSON.stringify(refused.body)).toBe(200);
+    expect(refused.body.state).toBe('draft');
+    expect(refused.body.code).toBeUndefined();
+    expect(await liveCodeOf('sales.quote', refusedId)).toBeNull();
+
+    // The quote's state changes under the approver: the approval fails after the code was taken — all rolled back.
+    const id = await pending();
+    vi.spyOn(Quote, 'updateOne').mockResolvedValueOnce({ matchedCount: 0, modifiedCount: 0 } as never);
+    const failed = await request(app()).post(`/api/v1/sales/quotes/${id}/approve`).set(auth(t.ceo)).send({});
+    expect(failed.status, JSON.stringify(failed.body)).toBe(409);
+    vi.restoreAllMocks();
+    expect(await liveCodeOf('sales.quote', id)).toBeNull();
+    expect(await DocumentCode.countDocuments()).toBe(0);
+    expect(await AuditLog.countDocuments({ resource: 'coding.code' })).toBe(0);
+    expect(await QuoteEvent.countDocuments({ quoteId: id, type: 'approved' })).toBe(0);
+    expect((await Quote.findById(id).lean())!.state).toBe('pending_approval');
+    // The next approval takes the first number of the series: nothing was burnt.
+    const ok = await request(app()).post(`/api/v1/sales/quotes/${id}/approve`).set(auth(t.ceo)).send({});
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body.code).toBe(`QTN-GEN-${YEAR}-001`);
+    expect(await QuoteEvent.countDocuments({ quoteId: id, type: 'approved' })).toBe(1);
   });
 
   it('a cooperation certificate takes CRT-CMP at its issue; the code is the number printed on it', async () => {

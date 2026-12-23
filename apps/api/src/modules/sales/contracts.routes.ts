@@ -97,15 +97,19 @@ contractsRouter.post(
   validate(createContractSchema.omit({ customerId: true, renewalOf: true })),
   asyncHandler(async (req: AuthedRequest, res) => {
     const prev = await svc.getContract(req, req.params.id);
-    res
-      .status(201)
-      .json(
-        await svc.createContract(req, {
-          ...(req.body as z.infer<typeof createContractSchema>),
-          customerId: String(prev.customerId),
-          renewalOf: req.params.id,
-        }),
-      );
+    const body = req.body as z.infer<typeof createContractSchema>;
+    res.status(201).json(
+      await svc.createContract(req, {
+        ...body,
+        // A renewal is the same contract again unless the form says otherwise: its type, its request and its coding
+        // classification carry over (DECISIONS §47 NUM2).
+        contractType: body.contractType ?? prev.contractType ?? undefined,
+        requestId: body.requestId ?? (prev.requestId ? String(prev.requestId) : undefined),
+        codeClassification: body.codeClassification ?? prev.codeClassification ?? undefined,
+        customerId: String(prev.customerId),
+        renewalOf: req.params.id,
+      }),
+    );
   }),
 );
 contractsRouter.post(
