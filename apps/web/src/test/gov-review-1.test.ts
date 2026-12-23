@@ -137,15 +137,24 @@ describe('GOV-r (ج) — the «الحوكمة» menu', () => {
     expect(group([])).toBeUndefined();
     expect(group(['policies'])!.items.map((i) => i.to)).toEqual(['/governance/library/policies']);
     expect(
-      group(['regulations', 'policies', 'bylaws', 'financial_statements', 'surveys'])!.items.map(
-        (i) => i.label,
-      ),
+      group([
+        'regulations',
+        'policies',
+        'bylaws',
+        'financial_statements',
+        'surveys',
+        'procedures',
+        'manuals',
+      ])!.items.map((i) => i.label),
     ).toEqual([
       'nav.govLibrary.regulations',
       'nav.govLibrary.policies',
       'nav.govLibrary.bylaws',
       'nav.govLibrary.financialStatements',
       'nav.govLibrary.surveys',
+      // POL-ADM-001 adds «الإجراءات» and «الأدلة» (DECISIONS §47 NUM2 G6).
+      'nav.govLibrary.procedures',
+      'nav.govLibrary.manuals',
     ]);
     expect(locale.nav.govLibrary).toEqual({
       group: 'الحوكمة',
@@ -154,6 +163,8 @@ describe('GOV-r (ج) — the «الحوكمة» menu', () => {
       bylaws: 'اللائحة الأساسية',
       financialStatements: 'القوائم المالية',
       surveys: 'الاستبيانات',
+      procedures: 'الإجراءات',
+      manuals: 'الأدلة',
     });
     // Just above «الحوكمة والرقابة», open for Governance's own members.
     const codes = GROUPS.map((g) => g.code);

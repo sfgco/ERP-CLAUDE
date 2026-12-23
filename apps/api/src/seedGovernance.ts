@@ -4,12 +4,16 @@ import { Department } from './core/org/model';
 import { nextNumber } from './core/numbering/service';
 import { riyadhDate } from './core/dates/businessDays';
 import { GovEvent, GovNote, GovNotice, GovTask } from './modules/governance/model';
-import { govActionInputSchema, govNoteInputSchema, govNoticeInputSchema, targetChangeSchema, targetInputSchema } from '@eayni/shared';
+import { GovLetter } from './modules/governance/letters.model';
+import { GovApprovedAttachment } from './modules/governance/attachments.model';
+import { createLetter, forwardLetter, approveLetter, submitLetter } from './modules/governance/letters.service';
+import { createApprovedAttachment } from './modules/governance/attachments.service';
+import { approvedAttachmentInputSchema, govActionInputSchema, govLetterInputSchema, govNoteInputSchema, govNoticeInputSchema, targetChangeSchema, targetInputSchema } from '@eayni/shared';
 import { openMyNotice, sendNotice } from './modules/governance/notices.service';
 import { createNote, requestAction } from './modules/governance/notes.service';
 import { changeGovTarget, createGovTarget } from './modules/governance/targets.service';
 import { Target } from './core/targets/model';
-import { reqOf } from './seedLegal';
+import { reqOf, sampleUpload } from './seedLegal';
 
 /**
  * Governance and Oversight samples [GOV; docs/GOV.md]. Every name and text is invented (public repo rule). The
@@ -102,6 +106,8 @@ export async function seedGovernance(): Promise<Record<string, number>> {
   out.govNotices = await seedGovNotices();
   out.govNotes = await seedGovNotes();
   out.govTargets = await seedGovTargets();
+  out.govLetters = await seedGovLetters();
+  out.govApprovedAttachments = await seedGovApprovedAttachments();
   return out;
 }
 
@@ -169,4 +175,48 @@ async function seedGovTargets(): Promise<number> {
   if (depts.get('cs')) await createGovTarget(req, targetInputSchema.parse({ year, periodKind: 'yearly', period: String(year), departmentId: String(depts.get('cs')!._id), measure: 'cs.response_time', minValue: null, maxValue: 4 }));
   if (depts.get('procurement')) await createGovTarget(req, targetInputSchema.parse({ year, periodKind: 'yearly', period: String(year), departmentId: String(depts.get('procurement')!._id), measure: 'prc.processing_days', minValue: null, maxValue: 5 }));
   return Target.countDocuments({ source: 'governance' });
+}
+
+/**
+ * POL-ADM-001 [DECISIONS §47 NUM2 G1–G2]: the Sales manager's outgoing letters — one approved by the executive (it takes
+ * `LTR-OUT-YYYY-001` from the coding service), one under Governance's review and one draft (no number: «مسودة»). Sent
+ * through the service, as the real screens do. Every text is invented.
+ */
+async function seedGovLetters(): Promise<number> {
+  if (await GovLetter.exists({})) return GovLetter.countDocuments();
+  const [sultan, ziad, executive] = await Promise.all([govUser('sultan@eayni.local'), govUser('ziad@eayni.local'), User.findOne({ 'roles.role': 'executive', status: 'active', deletedAt: null })]);
+  if (!sultan || !ziad || !executive) return 0;
+  const author = await reqOf(sultan);
+  const write = async (subject: string, body: string) => String(((await createLetter(author, govLetterInputSchema.parse({ subject, body, attachmentsNote: '' }))) as { _id: unknown })._id);
+  const approved = await write('طلب تنسيق زيارة ميدانية تجريبية', 'السلام عليكم ورحمة الله وبركاته\nنود التنسيق لزيارة ميدانية تجريبية للاطلاع على آلية فرز المواد.');
+  await submitLetter(author, approved);
+  await forwardLetter(await reqOf(ziad), approved);
+  await approveLetter(await reqOf(executive), approved);
+  const inReview = await write('إفادة تجريبية بشأن عقد فرز', 'نفيدكم بأن العقد التجريبي قيد الدراسة وسنوافيكم بالرد.');
+  await submitLetter(author, inReview);
+  await write('مسودة خطاب شكر تجريبي', 'نتقدم بالشكر على التعاون في المبادرة التجريبية.');
+  return GovLetter.countDocuments();
+}
+
+/**
+ * POL-ADM-001 [DECISIONS §47 NUM2 G6]: Governance's approved attachments in the policy's categories — a policy
+ * (`POL-DOC`), a regulation (`REG-DOC`) and a procedure (`PRO-DOC`) with their codes, and the financial statements, outside
+ * the policy, with none. The files are tiny invented PDFs; every name is invented.
+ */
+async function seedGovApprovedAttachments(): Promise<number> {
+  if (await GovApprovedAttachment.exists({})) return GovApprovedAttachment.countDocuments();
+  const bassam = await govUser('bassam@eayni.local');
+  if (!bassam) return 0;
+  const req = await reqOf(bassam);
+  const items: { title: string; category: string; file: string }[] = [
+    { title: 'سياسة حفظ المراسلات (نموذج تجريبي)', category: 'policies', file: 'policy.pdf' },
+    { title: 'لائحة العمل الداخلية (نموذج تجريبي)', category: 'regulations', file: 'regulation.pdf' },
+    { title: 'إجراء استلام الحاويات (نموذج تجريبي)', category: 'procedures', file: 'procedure.pdf' },
+    { title: 'القوائم المالية (نموذج تجريبي)', category: 'financial_statements', file: 'statements.pdf' },
+  ];
+  for (const [i, it] of items.entries()) {
+    const fileId = await sampleUpload(`sample/governance/approved-attachments/${i + 1}-${it.file}`, it.file, it.title, bassam._id);
+    await createApprovedAttachment(req, approvedAttachmentInputSchema.parse({ title: it.title, category: it.category, audience: 'all', departmentIds: [], fileId }));
+  }
+  return GovApprovedAttachment.countDocuments();
 }
