@@ -6,6 +6,8 @@ import { csApi as api, day } from './test/csFixtures';
 import { initiativeAtOps, opsSetup, transferToOps, type OpsFx } from './test/opsFixtures';
 import { makeUser, loginAs } from './test/helpers';
 import { upload } from './test/salesFixtures';
+import { SusInitiative } from './modules/sustainability/model';
+import { WeightReceipt } from './modules/ops/weights/model';
 
 /**
  * QA-f [DECISIONS §50; the owner's queue item «السيناريوهات من أولها لآخرها بين الأقسام»]: two cross-department hand-offs
@@ -517,6 +519,63 @@ describe('QA-f scenario 2 — a Customer Service transfer to another department,
     ).toMatchObject({ state: 'closed', rating: { score: 4 } });
     expect(await AuditLog.countDocuments({ resource: 'cs.transfers', resourceId: trf._id })).toBe(6); // create, take, ask_cs, answer, complete, close
   });
+
+  it('FLW-14: the customer file lists the latest weights first and totals every row, not only the 50 it lists [CS §6.3, §6.6; DECISIONS §27 Q3]', async () => {
+    const fx: OpsFx = await opsSetup();
+    const { t, u } = fx;
+    const trf = await transferToOps(fx);
+    const v = (
+      await api(t.turki).post(`/ops/requests/cs_transfer/${trf.id}/visits`, {
+        type: 'collect',
+        scheduledStart: inHours(1),
+        assigneeUserIds: [String(u.fahad._id)],
+      })
+    ).body;
+    await api(t.fahad).post(`/ops/visits/${v._id}/actions`, { action: 'start', location: here });
+    expect(
+      (
+        await api(t.fahad).post(`/ops/visits/${v._id}/weights`, {
+          receivedAt: day(-3),
+          lines: [{ materialCode: 'paper', weightKg: 20 }],
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await api(t.fahad).post(`/ops/visits/${v._id}/weights`, {
+          receivedAt: today(),
+          lines: [{ materialCode: 'paper', weightKg: 25 }],
+        })
+      ).status,
+    ).toBe(200);
+    // Fifty older rows of the same customer's transfers (a long-served customer), written straight to the store.
+    await WeightReceipt.insertMany(
+      Array.from({ length: 50 }, (_, i) => ({
+        number: `WGT-2025-${String(90_000 + i)}`,
+        receivedOn: `2025-01-${String((i % 28) + 1).padStart(2, '0')}`,
+        period: '2025-01',
+        sourceType: 'cs_transfer',
+        sourceId: trf.id,
+        sourceNumber: trf.number,
+        customerId: trf.customerId,
+        lines: [{ materialCode: 'paper', weightKg: 10 }],
+        totalKg: 10,
+        origin: 'ops_module',
+        byUserId: u.fahad._id,
+      })),
+    );
+    const weights = (await api(t.arwa).get(`/cs/customers/${trf.customerId}`)).body.data.weights;
+    expect(weights.totalKg).toBe(20 + 25 + 50 * 10);
+    expect(weights.rows).toHaveLength(50);
+    expect(
+      weights.rows.slice(0, 2).map((r: { receivedOn: string; totalKg: number }) => [r.receivedOn, r.totalKg]),
+    ).toEqual([
+      [today(), 25],
+      [day(-3), 20],
+    ]);
+    const days = weights.rows.map((r: { receivedOn: string }) => r.receivedOn);
+    expect(days).toEqual([...days].sort().reverse());
+  });
 });
 
 describe('QA-f scenario 5 — a Sustainability initiative executed by Operations, its weights back to Sustainability [SUS §6.1, §6.2, §10, §11, §13; OPS §2.1, §2.4, §7]', () => {
@@ -1015,7 +1074,8 @@ describe('QA-f scenario 5 — a Sustainability initiative executed by Operations
       ).body.stateAr,
     ).toBe('لم تتم');
 
-    // The same for a Customer Service transfer withdrawn after its visit was scheduled.
+    // The same for a Customer Service transfer withdrawn after its visit started; a resend of the weights recorded before
+    // the withdrawal is answered as a resend (no second row, no refusal), new weights are refused.
     const trf = await transferToOps(fx);
     const tv = (
       await api(t.turki).post(`/ops/requests/cs_transfer/${trf.id}/visits`, {
@@ -1024,6 +1084,17 @@ describe('QA-f scenario 5 — a Sustainability initiative executed by Operations
         assigneeUserIds: [String(u.fahad._id)],
       })
     ).body;
+    const started = await api(t.fahad).post(`/ops/visits/${tv._id}/actions`, {
+      action: 'start',
+      location: here,
+    });
+    expect(started.status, JSON.stringify(started.body)).toBe(200);
+    const first = {
+      receivedAt: today(),
+      lines: [{ materialCode: 'paper', weightKg: 30 }],
+      idempotencyKey: 'trf-weights-0001',
+    };
+    expect((await api(t.fahad).post(`/ops/visits/${tv._id}/weights`, first)).status).toBe(200);
     expect(
       (
         await api(t.arwa).post(`/cs/transfers/${trf.id}/actions`, {
@@ -1032,15 +1103,207 @@ describe('QA-f scenario 5 — a Sustainability initiative executed by Operations
         })
       ).body.state,
     ).toBe('closed');
-    await api(t.fahad).post(`/ops/visits/${tv._id}/actions`, { action: 'start', location: here });
+    expect((await api(t.fahad).post(`/ops/visits/${tv._id}/weights`, first)).status).toBe(200);
+    const refused = await api(t.fahad).post(`/ops/visits/${tv._id}/weights`, {
+      receivedAt: today(),
+      lines: [{ materialCode: 'paper', weightKg: 50 }],
+    });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error.message).toContain('الطلب مغلق');
+    expect((await api(t.turki).get('/ops/weights?sourceType=cs_transfer')).body).toMatchObject({
+      total: 1,
+      totalKg: 30,
+    });
+  });
+
+  it('FLW-12: a Sustainability request Operations rejected takes no visit and no weights until Sustainability sends it again [OPS §2.1; SUS §6.2]', async () => {
+    const fx: OpsFx = await opsSetup();
+    const { t, u } = fx;
+    const ini = await initiativeAtOps(fx);
+    const rejected = await api(t.turki).post(`/ops/requests/sus_initiative/${ini.id}/actions`, {
+      action: 'ops_reject',
+      reason: 'الموقع خارج نطاق الخدمة',
+    });
+    expect(rejected.status, JSON.stringify(rejected.body)).toBe(200);
+    expect(rejected.body.state).toBe('ops_rejected');
+    // Before the fix the visit was created, and the initiative was not scheduled by it (no «تحديد الموعد» from «مرفوض»).
+    const visit = (token = t.turki) =>
+      api(token).post(`/ops/requests/sus_initiative/${ini.id}/visits`, {
+        type: 'collect',
+        scheduledStart: inHours(2),
+        assigneeUserIds: [String(u.fahad._id)],
+        final: true,
+      });
+    const noVisit = await visit();
+    expect(noVisit.status).toBe(400);
+    expect(noVisit.body.error.message).toContain('الطلب مرفوض لدى التشغيل');
+    // Sustainability sends it again: the desk schedules it as usual.
+    expect(
+      (await api(t.reem).post(`/sustainability/initiatives/${ini.id}/actions`, { action: 'resend' })).body
+        .state,
+    ).toBe('ops_new');
+    const v = await visit();
+    expect(v.status, JSON.stringify(v.body)).toBe(201);
+    expect((await api(t.reem).get(`/sustainability/initiatives/${ini.id}`)).body.state).toBe('ops_scheduled');
+    // A visit left on a rejected initiative (made before the fix) records no weights on it.
+    expect(
+      (await api(t.fahad).post(`/ops/visits/${v.body._id}/actions`, { action: 'start', location: here }))
+        .status,
+    ).toBe(200);
+    await SusInitiative.updateOne({ _id: ini.id }, { $set: { state: 'ops_rejected' } });
+    const w = await api(t.fahad).post(`/ops/visits/${v.body._id}/weights`, {
+      receivedAt: today(),
+      lines: [{ materialCode: 'clothes', weightKg: 40 }],
+    });
+    expect(w.status).toBe(400);
+    expect(w.body.error.message).toContain('الطلب مرفوض لدى التشغيل');
+    expect((await SusInitiative.findById(ini.id).lean())!.receivedKg ?? 0).toBe(0);
+  });
+
+  it('FLW-11: the card and the refusal name the photo; a refused send is recorded when corrected and resent with the same key [OPS §2.4; Q7; SUS §6.2.4]', async () => {
+    const fx: OpsFx = await opsSetup();
+    const { t, u } = fx;
+    const ini = await initiativeAtOps(fx);
+    const v = (
+      await api(t.turki).post(`/ops/requests/sus_initiative/${ini.id}/visits`, {
+        type: 'collect',
+        scheduledStart: inHours(1),
+        assigneeUserIds: [String(u.fahad._id)],
+        final: true,
+      })
+    ).body;
+    // The phone card and the finish dialog say what finishing needs, the photo included.
+    expect(v.finishRuleAr).toBe('تسجيل الأوزان وصورة توثيقية واحدة على الأقل');
+    expect((await api(t.fahad).get('/ops/visits')).body.items[0].finishRuleAr).toBe(
+      'تسجيل الأوزان وصورة توثيقية واحدة على الأقل',
+    );
+    expect(
+      (await api(t.fahad).post(`/ops/visits/${v._id}/actions`, { action: 'start', location: here })).status,
+    ).toBe(200);
+    // Weights refused, corrected and resent with the same key: recorded (before the fix the resend replayed the refusal's
+    // key and answered 200 with nothing recorded).
+    const wKey = 'ini-weights-0001';
     expect(
       (
-        await api(t.fahad).post(`/ops/visits/${tv._id}/weights`, {
+        await api(t.fahad).post(`/ops/visits/${v._id}/weights`, {
           receivedAt: today(),
-          lines: [{ materialCode: 'paper', weightKg: 50 }],
+          lines: [{ materialCode: 'unknown-material', weightKg: 70 }],
+          idempotencyKey: wKey,
         })
       ).status,
     ).toBe(400);
-    expect((await api(t.turki).get('/ops/weights?sourceType=cs_transfer')).body.total).toBe(0);
+    expect(
+      (
+        await api(t.fahad).post(`/ops/visits/${v._id}/weights`, {
+          receivedAt: today(),
+          lines: [{ materialCode: 'clothes', weightKg: 70 }],
+          idempotencyKey: wKey,
+        })
+      ).status,
+    ).toBe(200);
+    expect((await api(t.reem).get(`/sustainability/initiatives/${ini.id}`)).body.receivedKg).toBe(70);
+    expect(
+      (
+        await api(t.fahad).post(`/ops/visits/${v._id}/weights`, {
+          receivedAt: today(),
+          lines: [{ materialCode: 'clothes', weightKg: 70 }],
+          idempotencyKey: wKey,
+        })
+      ).status,
+    ).toBe(200);
+    expect((await api(t.reem).get(`/sustainability/initiatives/${ini.id}`)).body.receivedKg).toBe(70); // the resend once
+    // Finish refused for the photo, with where to add it; the photo added; the same key sent again really finishes.
+    const fKey = 'ini-finish-0001';
+    const refused = await api(t.fahad).post(`/ops/visits/${v._id}/actions`, {
+      action: 'finish',
+      location: here,
+      idempotencyKey: fKey,
+    });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error.message).toBe(
+      'لإنهاء الزيارة: تسجيل الأوزان وصورة توثيقية واحدة على الأقل — أضف الصورة من «الصور والملاحظات» (صور قبل التنفيذ أو بعده) أو مع «تسجيل الأوزان»',
+    );
+    const before = await upload(t.fahad, 'before.jpg', 'image/jpeg');
+    expect((await api(t.fahad).patch(`/ops/visits/${v._id}`, { photosBefore: [before] })).status).toBe(200);
+    const finished = await api(t.fahad).post(`/ops/visits/${v._id}/actions`, {
+      action: 'finish',
+      location: here,
+      idempotencyKey: fKey,
+    });
+    expect(finished.status, JSON.stringify(finished.body)).toBe(200);
+    expect(finished.body).toMatchObject({ stateAr: 'تمت', sourceNotice: '', finishRuleAr: '' });
+    expect((await api(t.reem).get(`/sustainability/initiatives/${ini.id}`)).body).toMatchObject({
+      state: 'done',
+      receivedKg: 70,
+    });
+    // A resend of the finish after it was recorded answers with the visit as it is.
+    const again = await api(t.fahad).post(`/ops/visits/${v._id}/actions`, {
+      action: 'finish',
+      location: here,
+      idempotencyKey: fKey,
+    });
+    expect(again.status).toBe(200);
+    expect(again.body.stateAr).toBe('تمت');
+    expect(
+      (await api(t.fahad).get(`/ops/visits/${v._id}`)).body.events.filter(
+        (e: { type: string }) => e.type === 'finish',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('FLW-11: a photo taken on an earlier visit of the same initiative counts for its last visit and its completion [SUS §6.2.4; DECISIONS §26 Q17, §43 Q21]', async () => {
+    const fx: OpsFx = await opsSetup();
+    const { t, u } = fx;
+    const ini = await initiativeAtOps(fx);
+    const newVisit = (final: boolean, hours: number) =>
+      api(t.turki).post(`/ops/requests/sus_initiative/${ini.id}/visits`, {
+        type: 'collect',
+        scheduledStart: inHours(hours),
+        assigneeUserIds: [String(u.fahad._id)],
+        final,
+      });
+    // The first pickup: the photo on the visit, the weights without one; not the last visit.
+    const v1 = (await newVisit(false, 1)).body;
+    expect(v1.finishRuleAr).toBe('تسجيل الأوزان');
+    await api(t.fahad).post(`/ops/visits/${v1._id}/actions`, { action: 'start', location: here });
+    const site = await upload(t.fahad, 'site.jpg', 'image/jpeg');
+    expect((await api(t.fahad).patch(`/ops/visits/${v1._id}`, { photosBefore: [site] })).status).toBe(200);
+    expect(
+      (
+        await api(t.fahad).post(`/ops/visits/${v1._id}/weights`, {
+          receivedAt: today(),
+          lines: [{ materialCode: 'clothes', weightKg: 60 }],
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (await api(t.fahad).post(`/ops/visits/${v1._id}/actions`, { action: 'finish', location: here })).body
+        .stateAr,
+    ).toBe('تمت');
+    // The last pickup has no photo of its own: the first visit's photo is the initiative's.
+    const v2 = (await newVisit(true, 2)).body;
+    await api(t.fahad).post(`/ops/visits/${v2._id}/actions`, { action: 'start', location: here });
+    expect(
+      (
+        await api(t.fahad).post(`/ops/visits/${v2._id}/weights`, {
+          receivedAt: today(),
+          lines: [{ materialCode: 'clothes', weightKg: 40 }],
+        })
+      ).status,
+    ).toBe(200);
+    const finished = await api(t.fahad).post(`/ops/visits/${v2._id}/actions`, {
+      action: 'finish',
+      location: here,
+    });
+    expect(finished.status, JSON.stringify(finished.body)).toBe(200);
+    expect(finished.body).toMatchObject({ stateAr: 'تمت', sourceNotice: '' });
+    expect((await api(t.reem).get(`/sustainability/initiatives/${ini.id}`)).body).toMatchObject({
+      state: 'done',
+      receivedKg: 100,
+    });
+    expect((await api(t.reem).get('/sustainability/receipts')).body).toMatchObject({
+      total: 2,
+      totalKg: 100,
+    });
   });
 });

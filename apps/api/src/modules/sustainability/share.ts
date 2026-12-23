@@ -23,6 +23,13 @@ export async function weightsForShare(partyId: unknown) {
     lines: r.lines.map((l) => ({ materialName: names.get(l.materialCode) ?? l.materialCode, weightKg: l.weightKg })),
   }));
 }
+/** QA-f: the kilograms of every live receipt of the entity, not only of the 50 `weightsForShare` lists. */
+export async function weightsTotalForShare(partyId: unknown): Promise<number> {
+  const entity = await entityOfParty(partyId);
+  if (!entity) return 0;
+  const [row] = await aggregateReceipts<{ kg: number }>([{ $match: { entityId: entity._id, supersededById: null } }, { $group: { _id: null, kg: { $sum: '$totalKg' } } }]);
+  return row?.kg ?? 0;
+}
 export async function certificatesForShare(partyId: unknown) {
   const entity = await entityOfParty(partyId);
   if (!entity) return [];

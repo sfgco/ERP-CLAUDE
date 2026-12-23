@@ -47,7 +47,7 @@ import { assertScheduleEntryOfRequest, contractScheduleForRequest, markScheduleD
 import { initiativeHasPhoto, onReceipt } from '../sustainability/weightsPort';
 import { OID, assertDesk, dayEnd, dayStart, opsReach, riyadhDay, userNames } from './access';
 import { contactFirst, upsertRows, visitCountOf } from './jobs.service';
-import { visitPlanOf } from './reads';
+import { visitPhotoCountOfSource, visitPlanOf } from './reads';
 import { OpsIdempotency, OpsJob, OpsJobEvent, OpsTeam, OpsVehicle, OpsVehicleBooking, OpsVisit, OpsVisitEvent } from './model';
 import { opsDeskUserIds, opsManagerUserIds, opsPeopleIds } from './people';
 import { PORTS } from './sources';
@@ -130,6 +130,54 @@ async function firstTime(key: string | undefined, scope: string): Promise<boolea
     throw err;
   }
 }
+/**
+ * QA-f: whether a send with this key was already recorded — a resend after a dropped connection (Q7). Read-only, so it is
+ * asked before the send's checks: a send its checks refuse leaves its key free for the corrected resend.
+ */
+async function seenBefore(key: string | undefined, scope: string): Promise<boolean> {
+  return !!key && !!(await OpsIdempotency.exists({ key: `${scope}:${key}` }));
+}
+/** Records once per key: false on a resend that lost the race; a write that fails gives its key back (QA-f). */
+async function once(key: string | undefined, scope: string, write: () => Promise<unknown>): Promise<boolean> {
+  if (!(await firstTime(key, scope))) return false;
+  try {
+    await write();
+  } catch (err) {
+    if (key) await OpsIdempotency.deleteOne({ key: `${scope}:${key}` });
+    throw err;
+  }
+  return true;
+}
+
+/**
+ * QA-f FLW-11 [SUS §6.2.4; DECISIONS §26 Q17]: the last «جمع» / «استلام» visit of an initiative completes it, on its weights
+ * and at least one documentation photo.
+ */
+function needsInitiativePhoto(v: { final?: boolean | null; sourceType?: string | null; type?: string | null }): boolean {
+  return !!v.final && v.sourceType === 'sus_initiative' && (v.type === 'collect' || v.type === 'receive');
+}
+const INITIATIVE_FINISH_RULE_AR: Partial<Record<OpsVisitType, string>> = {
+  collect: 'تسجيل الأوزان وصورة توثيقية واحدة على الأقل',
+  receive: 'تسجيل الأوزان أو استعادة حاوية، وصورة توثيقية واحدة على الأقل',
+};
+/** What finishing a visit needs (Q17, provisional): the one rule the cards show and `assertFinishable` enforces. */
+export function finishRuleOf(v: { final?: boolean | null; sourceType?: string | null; type: string }): string {
+  return (needsInitiativePhoto(v) ? INITIATIVE_FINISH_RULE_AR[v.type as OpsVisitType] : undefined) ?? OPS_VISIT_FINISH_RULE_AR[v.type as OpsVisitType];
+}
+
+/**
+ * QA-f FLW-12 [OPS §2.1, §7]: why a request takes no more field work — no new visit, no weights on its visits. Closed at
+ * Operations (phase «مغلق»: a Sales request cancelled or rejected at Operations, or closed by Sales before Operations
+ * finished; a Sustainability request cancelled; a Customer Service transfer withdrawn or returned as not Operations'),
+ * or a Sustainability request Operations rejected, until Sustainability sends it again («إعادة الإرسال»). A finished
+ * request still takes a second pickup.
+ */
+function noFieldWork(job: { phase?: string | null; sourceType?: string | null; state?: string | null } | null): string | null {
+  if (!job) return null;
+  if (job.phase === 'closed') return 'الطلب مغلق لدى التشغيل';
+  if ((job.sourceType === 'sus_initiative' || job.sourceType === 'sus_destruction') && job.state === 'ops_rejected') return 'الطلب مرفوض لدى التشغيل حتى يعيد قسم التنمية إرساله';
+  return null;
+}
 const lateOf = (v: Row, grace: number | null, now = new Date()) => grace != null && OPEN.includes(v.state) && v.state !== 'postponed' && dayEnd(riyadhDay(new Date(v.scheduledStart))).getTime() + grace * 3600_000 < now.getTime();
 /** The states a visit can be late in: open and not postponed — as `lateOf`. */
 const LATE_STATES = OPEN.filter((s) => s !== 'postponed');
@@ -164,7 +212,7 @@ export async function visitCards(rows: Row[], now = new Date()) {
     type: v.type as OpsVisitType,
     typeAr: OPS_VISIT_TYPE_AR[v.type as OpsVisitType],
     // What finishing needs, only while the visit can still be finished (Q17); a finished or closed visit shows none.
-    finishRuleAr: ['scheduled', 'confirmed', 'in_progress'].includes(v.state) ? OPS_VISIT_FINISH_RULE_AR[v.type as OpsVisitType] : '',
+    finishRuleAr: ['scheduled', 'confirmed', 'in_progress'].includes(v.state) ? finishRuleOf(v) : '',
     beneficiaryName: (v.beneficiaryName ?? '') as string,
     contact: { name: (v.contact?.name ?? '') as string, phone: (v.contact?.phone ?? '') as string },
     region: (v.site?.region ?? '') as string,
@@ -378,7 +426,8 @@ export async function createVisit(req: AuthedRequest, sourceType: string, source
   await upsertRows(await PORTS[type].rows({ ids: [sourceId] }));
   const job = await OpsJob.findOne({ sourceType: type, sourceId });
   if (!job) throw notFound();
-  if (job.phase === 'closed') throw badRequest('الطلب مغلق لدى التشغيل');
+  const stop = noFieldWork(job);
+  if (stop) throw badRequest(stop);
   // R5 (DECISIONS §42 Q29–Q31, provisional): a container sale's first date follows «تم التواصل مع العميل», and its visits
   // stay within «عدد الزيارات» Sales set — Operations does not change the count; Sales changes it through its own step.
   if (contactFirst(job)) {
@@ -545,10 +594,10 @@ async function splitPhotos(v: Row, input: OpsVisitUpdateInput) {
 
 export async function updateVisit(req: AuthedRequest, id: string, input: OpsVisitUpdateInput) {
   const { v } = await assertHolder(req, id);
+  if (await seenBefore(input.idempotencyKey, `update:${id}`)) return getVisit(req, id);
   if (!['scheduled', 'confirmed', 'in_progress'].includes(v.state)) throw badRequest('الزيارة ليست قيد العمل');
   const photos = await splitPhotos(v, input);
   if (photos.after.length && v.state !== 'in_progress') throw badRequest('صور ما بعد التنفيذ تُرفع أثناء الزيارة');
-  if (!(await firstTime(input.idempotencyKey, `update:${id}`))) return getVisit(req, id);
   const set: Record<string, unknown> = {};
   const push: Record<string, unknown> = {};
   if (input.findings) for (const [k, val] of Object.entries(input.findings)) if (val !== undefined) set[`findings.${k}`] = val;
@@ -557,16 +606,18 @@ export async function updateVisit(req: AuthedRequest, id: string, input: OpsVisi
   if (photos.before.length) push.photosBefore = { $each: photos.before };
   if (photos.after.length) push.photosAfter = { $each: photos.after };
   const at = new Date();
-  await withTransaction(async (session) => {
-    const files = [...photos.before, ...photos.after, ...photos.named.map((p) => p.attachmentId)];
-    if (files.length) await claimAttachments(files, photoOwner(v).type, photoOwner(v).id, req.auth.user._id, session);
-    await OpsVisit.updateOne({ _id: v._id }, { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(push).length ? { $addToSet: push } : {}) }, { session });
-    // Added, never replaced (Q43, O7): one row per photo with who added it and when.
-    if (photos.named.length) await OpsVisit.updateOne({ _id: v._id }, { $push: { fieldPhotos: { $each: photos.named.map((p) => ({ ...p, by: req.auth.user._id, at })) } } }, { session });
-    if (files.length) await logVisit(req, { visitId: v._id, type: 'photos', note: String(files.length) }, session);
-    if (input.findings) await logVisit(req, { visitId: v._id, type: 'findings', note: input.findings.result }, session);
-    if (input.notes !== undefined || input.recommendations !== undefined) await logVisit(req, { visitId: v._id, type: 'notes' }, session);
-  });
+  const write = () =>
+    withTransaction(async (session) => {
+      const files = [...photos.before, ...photos.after, ...photos.named.map((p) => p.attachmentId)];
+      if (files.length) await claimAttachments(files, photoOwner(v).type, photoOwner(v).id, req.auth.user._id, session);
+      await OpsVisit.updateOne({ _id: v._id }, { ...(Object.keys(set).length ? { $set: set } : {}), ...(Object.keys(push).length ? { $addToSet: push } : {}) }, { session });
+      // Added, never replaced (Q43, O7): one row per photo with who added it and when.
+      if (photos.named.length) await OpsVisit.updateOne({ _id: v._id }, { $push: { fieldPhotos: { $each: photos.named.map((p) => ({ ...p, by: req.auth.user._id, at })) } } }, { session });
+      if (files.length) await logVisit(req, { visitId: v._id, type: 'photos', note: String(files.length) }, session);
+      if (input.findings) await logVisit(req, { visitId: v._id, type: 'findings', note: input.findings.result }, session);
+      if (input.notes !== undefined || input.recommendations !== undefined) await logVisit(req, { visitId: v._id, type: 'notes' }, session);
+    });
+  await once(input.idempotencyKey, `update:${id}`, write);
   return getVisit(req, id);
 }
 
@@ -583,28 +634,33 @@ async function receiptSourceOf(v: Row): Promise<ReceiptSource> {
 /** «تسجيل … الأوزان» on the visit: one row of the one weights store (Q8), with the visit on it. */
 export async function recordWeights(req: AuthedRequest, id: string, input: OpsVisitWeightsInput) {
   const { v } = await assertHolder(req, id);
+  // A resend of weights already recorded answers with the visit, whatever happened to the request since (Q7; QA-f).
+  const scope = `weights:${id}`;
+  if (await seenBefore(input.idempotencyKey, scope)) return getVisit(req, id);
   if (v.state !== 'in_progress') throw badRequest('تُسجل الأوزان أثناء الزيارة (بعد البدء)');
-  // QA-f FLW-12 [OPS §2.1, §7; SUS §10]: a request its department cancelled, withdrew or Operations rejected takes no
-  // weights — the rule of a new visit (`createVisit`) and of the weights form (`RECEIVABLE_STATES`), read fresh from the source.
+  // QA-f FLW-12 [OPS §2.1, §7; SUS §10]: no weights on a request that takes no more field work — the rule of a new visit
+  // (`noFieldWork`), on the request read fresh from its source.
   await upsertRows(await PORTS[v.sourceType as OpsSourceType].rows({ ids: [String(v.sourceId)] }));
-  if ((await OpsJob.findById(v.jobId).select('phase').lean())?.phase === 'closed') throw badRequest('الطلب مغلق لدى التشغيل؛ لا تُسجل عليه أوزان', [{ path: 'lines', message: 'أُلغي الطلب أو سُحب أو رُفض' }]);
-  if (!(await firstTime(input.idempotencyKey, `weights:${id}`))) return getVisit(req, id);
+  const stop = noFieldWork(await OpsJob.findById(v.jobId).select('phase sourceType state').lean());
+  if (stop) throw badRequest(`${stop}؛ لا تُسجل عليه أوزان`, [{ path: 'lines', message: stop }]);
   const receiptInput = { receivedAt: input.receivedAt, lines: input.lines, photoAttachmentIds: input.photoAttachmentIds, notes: input.notes };
   await assertReceiptInput(receiptInput, 'weights');
   const source = await receiptSourceOf(v);
-  await withTransaction(async (session) => {
-    const row = await insertReceipt(req, source, receiptInput, 'ops_module', session, undefined, v._id);
-    // Photos of a Sustainability record stay readable by Sustainability (its own record's files); others hang on the visit.
-    if (input.photoAttachmentIds.length) {
-      const owner = source.type === 'initiative' || source.type === 'destruction' ? { type: `sustainability_${source.type}`, id: String(v.sourceId) } : photoOwner(v);
-      await claimAttachments(input.photoAttachmentIds, owner.type, owner.id, req.auth.user._id, session);
-    }
-    await onReceipt(req, source, { addKg: row.totalKg, photoIds: input.photoAttachmentIds, note: `${row.number} — ${row.totalKg} كجم — ${v.number}` }, session);
-    await OpsVisit.updateOne({ _id: v._id }, { $addToSet: { receiptIds: row._id } }, { session });
-    await logVisit(req, { visitId: v._id, type: 'weights', note: `${row.number} — ${row.totalKg} كجم` }, session);
-    await recordAudit(actorFrom(req), { action: 'create', resource: 'ops.receipts', resourceId: String(row._id), after: { number: row.number, visit: v.number, totalKg: row.totalKg } }, session);
-    await publish({ type: 'ops.receipt.recorded', aggregateType: 'ops_receipt', aggregateId: String(row._id), actorUserId: String(req.auth.user._id), payload: { id: String(row._id), number: row.number, visit: v.number, sourceType: v.sourceType, sourceId: String(v.sourceId), totalKg: row.totalKg, lines: input.lines } }, session);
-  });
+  const write = () =>
+    withTransaction(async (session) => {
+      const row = await insertReceipt(req, source, receiptInput, 'ops_module', session, undefined, v._id);
+      // Photos of a Sustainability record stay readable by Sustainability (its own record's files); others hang on the visit.
+      if (input.photoAttachmentIds.length) {
+        const owner = source.type === 'initiative' || source.type === 'destruction' ? { type: `sustainability_${source.type}`, id: String(v.sourceId) } : photoOwner(v);
+        await claimAttachments(input.photoAttachmentIds, owner.type, owner.id, req.auth.user._id, session);
+      }
+      await onReceipt(req, source, { addKg: row.totalKg, photoIds: input.photoAttachmentIds, note: `${row.number} — ${row.totalKg} كجم — ${v.number}` }, session);
+      await OpsVisit.updateOne({ _id: v._id }, { $addToSet: { receiptIds: row._id } }, { session });
+      await logVisit(req, { visitId: v._id, type: 'weights', note: `${row.number} — ${row.totalKg} كجم` }, session);
+      await recordAudit(actorFrom(req), { action: 'create', resource: 'ops.receipts', resourceId: String(row._id), after: { number: row.number, visit: v.number, totalKg: row.totalKg } }, session);
+      await publish({ type: 'ops.receipt.recorded', aggregateType: 'ops_receipt', aggregateId: String(row._id), actorUserId: String(req.auth.user._id), payload: { id: String(row._id), number: row.number, visit: v.number, sourceType: v.sourceType, sourceId: String(v.sourceId), totalKg: row.totalKg, lines: input.lines } }, session);
+    });
+  await once(input.idempotencyKey, scope, write);
   return getVisit(req, id);
 }
 
@@ -618,7 +674,7 @@ async function assertLocation(l: OpsLocationInput | undefined) {
 async function assertFinishable(v: Row, input: OpsVisitActionInput) {
   const receipts = await WeightReceipt.countDocuments({ visitId: v._id, supersededById: null });
   const photos = (v.photosBefore?.length ?? 0) + (v.photosAfter?.length ?? 0) + (v.fieldPhotos?.length ?? 0);
-  const rule = OPS_VISIT_FINISH_RULE_AR[v.type as OpsVisitType];
+  const rule = finishRuleOf(v);
   const fail = (path: string) => badRequest(`لإنهاء الزيارة: ${rule}`, [{ path, message: rule }]);
   if (v.type === 'collect' && !receipts) throw fail('weights');
   if (v.type === 'receive' && !receipts && !(v.containerMovementIds?.length ?? 0)) throw fail('weights');
@@ -627,13 +683,12 @@ async function assertFinishable(v: Row, input: OpsVisitActionInput) {
   // OR10 (Q43): a field the owner marked required needs a photo; nothing is required on today's setting.
   for (const f of photoFieldsOf(v, await photoFieldsFor(v.type as OpsVisitType)))
     if (f.required && !f.attachmentIds.length) throw badRequest(`لإنهاء الزيارة: أضف صورة في خانة «${f.labelAr}»`, [{ path: `photos.${f.key}`, message: `صورة «${f.labelAr}» مطلوبة` }]);
-  // QA-f FLW-11 [SUS §6.2.4; DECISIONS §26 Q17]: the last visit of an initiative completes it, on its weights and at least
-  // one documentation photo. Asked here, while the employee is still on site: finished without one, the visit was «تمت»,
-  // the initiative stayed «قيد التنفيذ», and only a second entry of the same weights (counted twice) completed it.
-  if (v.final && v.sourceType === 'sus_initiative' && (v.type === 'collect' || v.type === 'receive') && !photos) {
-    const onWeights = await WeightReceipt.exists({ visitId: v._id, supersededById: null, 'photoAttachmentIds.0': { $exists: true } });
-    if (!onWeights && !(await initiativeHasPhoto(v.sourceId))) throw badRequest('لإنهاء الزيارة: أرفق صورة توثيقية واحدة على الأقل — تكتمل المبادرة بالأوزان والصور', [{ path: 'photos', message: 'الصور التوثيقية مطلوبة لإتمام المبادرة' }]);
-  }
+  // QA-f FLW-11 [SUS §6.2.4; DECISIONS §26 Q17]: the last visit of an initiative needs a documentation photo — on any of the
+  // initiative's visits or with its weights (on the record), as Sustainability's completion counts them. Asked here, while
+  // the employee is still on site: finished without one, the visit was «تمت», the initiative stayed «قيد التنفيذ», and only
+  // a second entry of the same weights (counted twice) completed it.
+  if (needsInitiativePhoto(v) && !photos && !(await visitPhotoCountOfSource('sus_initiative', String(v.sourceId))) && !(await initiativeHasPhoto(v.sourceId)))
+    throw badRequest(`لإنهاء الزيارة: ${rule} — أضف الصورة من «الصور والملاحظات» (صور قبل التنفيذ أو بعده) أو مع «تسجيل الأوزان»`, [{ path: 'photos', message: 'الصور التوثيقية مطلوبة لإتمام المبادرة' }]);
 }
 
 /** Finishing «آخر زيارة للطلب» completes the Operations stage of the source (its own rules decide). A finished «معاينة» on a
@@ -677,7 +732,10 @@ export async function visitAction(req: AuthedRequest, id: string, input: OpsVisi
   const desk = ['postpone', 'reschedule', 'cancel'].includes(input.action);
   const { v, reach } = desk ? await load(req, id) : await assertHolder(req, id);
   if (desk && !reach.desk) throw forbidden('التأجيل وإعادة الجدولة والإلغاء لموظفي التشغيل ومديره');
-  if (!(await firstTime(input.idempotencyKey, `action:${id}:${input.action}`))) return getVisit(req, id);
+  // A resend of an action already recorded answers with the visit (Q7); the key is claimed only once the action's checks
+  // pass, so a refused send (a missing photo, a reason) is recorded when it is corrected and resent with the same key (QA-f).
+  const scope = `action:${id}:${input.action}`;
+  if (await seenBefore(input.idempotencyKey, scope)) return getVisit(req, id);
   const from = v.state as OpsVisitState;
   const reason = input.reason?.trim();
   const now = new Date();
@@ -749,25 +807,28 @@ export async function visitAction(req: AuthedRequest, id: string, input: OpsVisi
       break;
   }
   // The source step first, through its own rules (a refusal there stops the visit step too).
-  if (sourceCodes.length && v.sourceType !== 'cs_transfer') await sourceStep(req, v.sourceType, String(v.sourceId), sourceCodes, sourceValues, input.action === 'postpone' ? reason : undefined);
-  await withTransaction(async (session) => {
-    // The report and the proof of a final Sales visit go to the Sales request with its completion (one owner per file).
-    const files = [input.receiptReportAttachmentId, input.proofAttachmentId].filter(Boolean) as string[];
-    const toSource = to === 'done' && v.final && v.sourceType === 'sales_request';
-    if (files.length && !toSource) await claimAttachments(files, 'ops_visit', String(v._id), req.auth.user._id, session);
-    const upd = await OpsVisit.updateOne({ _id: v._id, state: from }, { $set: { ...set, state: to } }, { session });
-    if (upd.modifiedCount !== 1) throw conflict('تغيّرت الزيارة أثناء العمل، حدّث الصفحة');
-    const note = [reason, 'location' in set || input.location ? (input.location && 'denied' in input.location ? 'لم يُسمح بتحديد الموقع' : input.location ? 'سُجل الموقع' : '') : ''].filter(Boolean).join(' — ');
-    // A new appointment is kept as dates (the start before and after); the page shows them in its own format (QA-e SUS-2).
-    const moved = input.action === 'reschedule' ? { previousStart: v.scheduledStart, scheduledStart: set.scheduledStart as Date } : {};
-    await logVisit(req, { visitId: v._id, type: input.action, from: OPS_VISIT_STATE_AR[from], to: OPS_VISIT_STATE_AR[to], note: note || undefined, ...moved }, session);
-    await recordAudit(actorFrom(req), { action: 'transition', resource: 'ops.visits', resourceId: String(v._id), before: { state: from, scheduledStart: v.scheduledStart }, after: { state: to, reason, scheduledStart: set.scheduledStart } }, session);
-    // The vehicle booked for the visit follows it (OPS §2.3 ثالثاً «جدول المهام والحجوزات»).
-    if (to === 'in_progress') await followVisitBooking(v._id, 'in_progress', session);
-    if (to === 'done' || to === 'not_done') await followVisitBooking(v._id, 'finished', session);
-    if (to === 'cancelled') await followVisitBooking(v._id, 'cancelled', session);
-    if (to === 'done') await publish({ type: 'ops.visit.completed', aggregateType: 'ops_visit', aggregateId: String(v._id), actorUserId: String(req.auth.user._id), payload: { id: String(v._id), number: v.number, sourceType: v.sourceType, sourceId: String(v.sourceId), type: v.type } }, session);
-  });
+  const write = async () => {
+    if (sourceCodes.length && v.sourceType !== 'cs_transfer') await sourceStep(req, v.sourceType, String(v.sourceId), sourceCodes, sourceValues, input.action === 'postpone' ? reason : undefined);
+    await withTransaction(async (session) => {
+      // The report and the proof of a final Sales visit go to the Sales request with its completion (one owner per file).
+      const files = [input.receiptReportAttachmentId, input.proofAttachmentId].filter(Boolean) as string[];
+      const toSource = to === 'done' && v.final && v.sourceType === 'sales_request';
+      if (files.length && !toSource) await claimAttachments(files, 'ops_visit', String(v._id), req.auth.user._id, session);
+      const upd = await OpsVisit.updateOne({ _id: v._id, state: from }, { $set: { ...set, state: to } }, { session });
+      if (upd.modifiedCount !== 1) throw conflict('تغيّرت الزيارة أثناء العمل، حدّث الصفحة');
+      const note = [reason, 'location' in set || input.location ? (input.location && 'denied' in input.location ? 'لم يُسمح بتحديد الموقع' : input.location ? 'سُجل الموقع' : '') : ''].filter(Boolean).join(' — ');
+      // A new appointment is kept as dates (the start before and after); the page shows them in its own format (QA-e SUS-2).
+      const moved = input.action === 'reschedule' ? { previousStart: v.scheduledStart, scheduledStart: set.scheduledStart as Date } : {};
+      await logVisit(req, { visitId: v._id, type: input.action, from: OPS_VISIT_STATE_AR[from], to: OPS_VISIT_STATE_AR[to], note: note || undefined, ...moved }, session);
+      await recordAudit(actorFrom(req), { action: 'transition', resource: 'ops.visits', resourceId: String(v._id), before: { state: from, scheduledStart: v.scheduledStart }, after: { state: to, reason, scheduledStart: set.scheduledStart } }, session);
+      // The vehicle booked for the visit follows it (OPS §2.3 ثالثاً «جدول المهام والحجوزات»).
+      if (to === 'in_progress') await followVisitBooking(v._id, 'in_progress', session);
+      if (to === 'done' || to === 'not_done') await followVisitBooking(v._id, 'finished', session);
+      if (to === 'cancelled') await followVisitBooking(v._id, 'cancelled', session);
+      if (to === 'done') await publish({ type: 'ops.visit.completed', aggregateType: 'ops_visit', aggregateId: String(v._id), actorUserId: String(req.auth.user._id), payload: { id: String(v._id), number: v.number, sourceType: v.sourceType, sourceId: String(v.sourceId), type: v.type } }, session);
+    });
+  };
+  if (!(await once(input.idempotencyKey, scope, write))) return getVisit(req, id);
   // OR6 [DECISIONS §44 Q21]: «تمت في يومها» of the request's first visit, once.
   await recordFirstVisitOutcome(v, to, now);
 

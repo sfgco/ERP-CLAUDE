@@ -25,7 +25,7 @@ import { withTransaction } from '../../db';
 import { csAddContact, csCustomerBase, csListCustomers, csSalesLogMeta, setCustomerSegment } from '../crm/service';
 import { certificatesForShare as salesCertificates, contractFileForShare, contractsForShare, requestsForShare } from '../sales/share';
 import { invoiceFileForShare, lastInvoiceForShare } from '../finance/share';
-import { certificatesForShare as susCertificates, weightsForShare } from '../sustainability/share';
+import { certificatesForShare as susCertificates, weightsForShare, weightsTotalForShare } from '../sustainability/share';
 import { transferWeightsForShare } from '../ops/share';
 import { OID, dayEnd, dayStart, logEvent, perm, wide } from './access';
 import { listConversations, reach } from './conversations.service';
@@ -84,11 +84,12 @@ export async function getCustomerFile(req: AuthedRequest, id: string) {
   if (can('requests')) data.requests = await requestsForShare(id);
   if (can('weights')) {
     const fromSales = ((data.requests as Awaited<ReturnType<typeof requestsForShare>> | undefined) ?? (await requestsForShare(id))).filter((r) => r.weightKg).map((r) => ({ _id: r._id, number: r.number, receivedOn: r.completedAt, sourceLabel: r.typeAr, totalKg: r.weightKg as number, lines: [] as { materialName: string; weightKg: number }[] }));
-    const fromSus = await weightsForShare(customer.partyId);
-    // QA-f FLW-14: and what Operations collected on the requests Customer Service transferred for this customer.
-    const fromTransfers = await transferWeightsForShare(id);
-    const rows = [...fromTransfers, ...fromSus, ...fromSales];
-    data.weights = { rows, totalKg: rows.reduce((s, r) => s + (r.totalKg ?? 0), 0) };
+    // QA-f FLW-14: and what Operations collected on the requests Customer Service transferred for this customer. The rows
+    // are the latest first; the total is of every row of the weights store, not only of those listed.
+    const [fromSus, susKg, fromTransfers] = await Promise.all([weightsForShare(customer.partyId), weightsTotalForShare(customer.partyId), transferWeightsForShare(id)]);
+    const day = (d: unknown) => (typeof d === 'string' ? d : d ? new Date(new Date(d as Date).getTime() + 3 * 3600_000).toISOString().slice(0, 10) : '');
+    const rows = [...fromTransfers.rows, ...fromSus, ...fromSales].sort((a, b) => day(b.receivedOn).localeCompare(day(a.receivedOn)));
+    data.weights = { rows, totalKg: fromTransfers.totalKg + susKg + fromSales.reduce((s, r) => s + (r.totalKg ?? 0), 0) };
   }
   if (can('certificates')) {
     const rows = [...(await salesCertificates(id)), ...(await susCertificates(customer.partyId))];
