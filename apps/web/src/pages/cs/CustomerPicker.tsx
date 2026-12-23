@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ApiError, get, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
-import { Alert, Badge, Button, Dialog, Field, Input, Select, Spinner, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Dialog, Field, Input, Select, Spinner, Textarea, FormActions } from '@/shared/ui';
 import { query, type CustomerCard } from './_data';
 
 /**
@@ -121,14 +121,14 @@ export function NewCustomerDialog({ initial, onClose, onCreated }: { initial?: {
           </Alert>
         )}
         {m.isError && !matches.length && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

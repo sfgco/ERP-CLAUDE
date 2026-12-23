@@ -21,10 +21,13 @@ import {
   Spinner,
   Table,
   Td,
+  DateInput,
+  FormActions,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { sar } from '../../hr/_data';
 import { usePriceHistory, usePriceList, type PriceItemRow } from './_data';
+import { TAP_ROW } from '../_mobile';
 
 /** قائمة الأسعار المركزية ومصفوفة الخصم [SAL §7.1, §7.2]: append-only prices with valid-from, weekly market prices, editor roles. */
 export function PriceListPage() {
@@ -73,7 +76,7 @@ export function PriceListPage() {
           </p>
         </Card>
       )}
-      <label className="mb-2 flex items-center gap-2 text-sm">
+      <label className={`mb-2 flex items-center gap-2 text-sm ${TAP_ROW}`}>
         <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />{' '}
         {t('sales.pricelist.showInactive')}
       </label>
@@ -86,6 +89,8 @@ export function PriceListPage() {
           <EmptyState title={t('sales.pricelist.empty')} hint={t('sales.pricelist.emptyHint')} />
         ) : (
           <Table
+            // A phone card: the item, its unit, its price and the market's [DECISIONS §46 M4].
+            primary={[0, 3, 4, 6]}
             head={[
               t('sales.pricelist.item'),
               t('sales.pricelist.kind'),
@@ -232,22 +237,21 @@ function NewItemDialog({
             />
           </Field>
           <Field label={t('sales.pricelist.validFrom')}>
-            <Input
+            <DateInput
               type="datetime-local"
-              dir="ltr"
               value={v.validFrom}
               onChange={(e) => setV({ ...v, validFrom: e.target.value })}
             />
           </Field>
         </div>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -320,9 +324,8 @@ function NewPriceDialog({
         </Field>
         {!market && (
           <Field label={t('sales.pricelist.validFrom')} hint={t('sales.pricelist.validFromHint')}>
-            <Input
+            <DateInput
               type="datetime-local"
-              dir="ltr"
               value={validFrom}
               onChange={(e) => setValidFrom(e.target.value)}
             />
@@ -332,14 +335,14 @@ function NewPriceDialog({
           <Input value={source} onChange={(e) => setSource(e.target.value)} />
         </Field>
         <p className="text-xs text-slate-500">{t('sales.pricelist.appendOnlyHint')}</p>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

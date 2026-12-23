@@ -30,6 +30,8 @@ import {
   Td,
   Textarea,
   cx,
+  DateInput,
+  activeFilterCount,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { sar } from '../hr/_data';
@@ -44,6 +46,8 @@ import {
   type OpportunityRow,
 } from './_data';
 import { DrillBanner, useDrill, type DrillKey } from './DrillFilters';
+import { FilterBar } from '@/shared/ui/FilterBar';
+import { SWITCH, SWITCH_BOX, TAP, TAP_ROW } from './_mobile';
 
 const DRILL: DrillKey[] = ['createdFrom', 'createdTo', 'closedFrom', 'closedTo', 'ownerGroup'];
 
@@ -117,13 +121,14 @@ export function PipelinePage() {
         title={t('sales.pipeline.title')}
         actions={
           <>
-            <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs">
+            <div className={`flex rounded-lg border border-slate-200 p-0.5 text-xs ${SWITCH_BOX}`}>
               {(['kanban', 'table'] as const).map((v) => (
                 <button
                   key={v}
                   onClick={() => setParam('view', v === 'kanban' ? '' : v)}
                   className={cx(
                     'rounded-md px-2.5 py-1.5',
+                    SWITCH,
                     view === v ? 'bg-brand-700 text-white' : 'text-slate-600',
                   )}
                 >
@@ -136,7 +141,15 @@ export function PipelinePage() {
         }
       />
       <DrillBanner keys={DRILL} />
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <FilterBar
+        className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
+        active={activeFilterCount(params, { ignore: ['view', 'opportunity', ...DRILL] })}
+        onClear={() => {
+          const next = new URLSearchParams();
+          for (const k of ['view', ...DRILL]) if (params.has(k)) next.set(k, params.get(k) ?? '');
+          setParams(next, { replace: true });
+        }}
+      >
         <Input
           value={get('q')}
           onChange={(e) => setParam('q', e.target.value)}
@@ -193,7 +206,7 @@ export function PipelinePage() {
             ))}
           </Select>
         )}
-        <label className="flex items-center gap-2 text-sm">
+        <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
           <input
             type="checkbox"
             checked={get('followUpDue') === 'true'}
@@ -201,7 +214,7 @@ export function PipelinePage() {
           />{' '}
           {t('sales.pipeline.followUpDueOnly')}
         </label>
-      </div>
+      </FilterBar>
       {list.isError ? (
         <QueryError error={list.error} onRetry={() => list.refetch()} />
       ) : list.isLoading ? (
@@ -230,6 +243,8 @@ export function PipelinePage() {
             <EmptyState title={t('sales.opportunities.empty')} />
           ) : (
             <Table
+              // A phone card: the opportunity, its customer, its expected value and its stage [DECISIONS §46 M4].
+              primary={[1, 2, 4, 7]}
               head={[
                 t('common.number'),
                 t('sales.opportunities.title'),
@@ -384,7 +399,7 @@ export function OpportunityDialog({
               <Badge tone={stageTone[o.stage]}>{t(`sales.stages.${o.stage}`)}</Badge>
               <Link
                 to={`/sales/customers/${o.customerId}`}
-                className="text-brand-700 hover:underline"
+                className={`text-brand-700 hover:underline ${TAP}`}
                 onClick={onClose}
               >
                 {o.customerName}
@@ -440,9 +455,8 @@ export function OpportunityDialog({
             </Field>
             <div className="col-span-2">
               <Field label={t('sales.opportunities.nextFollowUp')}>
-                <Input
+                <DateInput
                   type="datetime-local"
-                  dir="ltr"
                   value={form.nextFollowUp}
                   onChange={(e) => setForm({ ...form, nextFollowUp: e.target.value })}
                 />
