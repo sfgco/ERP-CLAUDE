@@ -9,11 +9,13 @@ import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
 import { DrillNotice } from './_drill';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, FormActions, DateInput, activeFilterCount } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useHrLookups } from './_data';
 import { clock, dayStatusTone, hm, useAttendancePolicy, type AttendanceDayRow, type DaysSummary, type PunchRow } from './_attendance';
 import { Kpi } from '../dashboards/_ui';
+import { TAP, TAP_ROW, FILTER_CARD } from './_ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 
 /**
  * «سجل الحضور» for HR [HR §3.4 رابعاً، خامساً]: every employee's days with filters (period, status, department, branch,
@@ -81,7 +83,7 @@ export function HrAttendancePage() {
         subtitle={t('attendance.hr.hint')}
         actions={
           <>
-            <Link to="/hr/export" className="text-sm text-brand-700 hover:underline">
+            <Link to="/hr/export" className={cx('text-sm text-brand-700 hover:underline', TAP)}>
               {t('attendance.exportLink')}
             </Link>
             {can('hr.attendance', 'edit') && (
@@ -104,13 +106,25 @@ export function HrAttendancePage() {
         </Alert>
       )}
       <DrillNotice active={missingPunch} label={t('hr.drill.missingPunch')} clearTo={`/hr/attendance?from=${from}&to=${to}`} />
-      <Card className="mt-3">
+      <Card className={cx('mt-3', FILTER_CARD)}>
+        <FilterBar
+          active={activeFilterCount({ from, to, status, departmentId, branchId, employeeId, exceptionsOnly }, { defaults: { from: riyadhToday(), to: riyadhToday() } })}
+          onClear={() => {
+            setFrom(riyadhToday());
+            setTo(riyadhToday());
+            setStatus('');
+            setDepartmentId('');
+            setBranchId('');
+            setEmployeeId('');
+            setExceptionsOnly(false);
+          }}
+        >
         <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
           <Field label={t('attendance.from')}>
-            <Input type="date" dir="ltr" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <DateInput value={from} onChange={(e) => setFrom(e.target.value)} />
           </Field>
           <Field label={t('attendance.to')}>
-            <Input type="date" dir="ltr" value={to} onChange={(e) => setTo(e.target.value)} />
+            <DateInput value={to} onChange={(e) => setTo(e.target.value)} />
           </Field>
           <Field label={t('common.status')}>
             <Select value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -153,9 +167,10 @@ export function HrAttendancePage() {
             </Select>
           </Field>
         </div>
-        <label className="mt-2 flex items-center gap-2 text-sm">
+        <label className={`mt-2 flex items-center gap-2 text-sm ${TAP_ROW}`}>
           <input type="checkbox" checked={exceptionsOnly} onChange={(e) => setExceptionsOnly(e.target.checked)} /> {t('attendance.exceptionsOnly')}
         </label>
+        </FilterBar>
       </Card>
       {s && (
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -198,7 +213,7 @@ export function HrAttendancePage() {
                   <Td className={cx('tabular text-xs', r.lateMinutes > 0 && 'text-amber-700')}>{r.lateMinutes ? t('attendance.minutes', { n: r.lateMinutes }) : '—'}</Td>
                   <Td className="tabular text-xs">{r.overtimeMinutes ? `${hm(r.overtimeMinutes)} / ${hm(r.overtimeApprovedMinutes)}` : '—'}</Td>
                   <Td>
-                    <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setOpen(r)}>
+                    <button type="button" className={cx('text-xs text-brand-700 hover:underline', TAP)} onClick={() => setOpen(r)}>
                       {t('attendance.punches')} ({r.punchCount})
                     </button>
                   </Td>
@@ -239,11 +254,11 @@ export function HrAttendancePage() {
           </ul>
         )}
         {open && can('hr.attendance', 'edit') && (
-          <div className="mt-3 flex justify-end">
+          <FormActions className="mt-3">
             <Button variant="secondary" onClick={() => setManual({ employeeId: open.employeeId, type: open.firstInAt ? 'out' : 'in', at: `${open.day}T${open.firstInAt ? '16:00' : '08:00'}`, reason: '' })}>
               {t('attendance.manualPunch')}
             </Button>
-          </div>
+          </FormActions>
         )}
       </Dialog>
 
@@ -281,14 +296,14 @@ export function HrAttendancePage() {
             <Field label={t('attendance.manualReason')} required>
               <Textarea rows={2} value={manual.reason} onChange={(e) => setManual({ ...manual, reason: e.target.value })} required minLength={3} />
             </Field>
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button type="button" variant="secondary" onClick={() => setManual(null)}>
                 {t('actions.cancel')}
               </Button>
               <Button type="submit" loading={manualMut.isPending} disabled={!manual.employeeId || manual.reason.trim().length < 3}>
                 {t('actions.save')}
               </Button>
-            </div>
+            </FormActions>
           </form>
         )}
       </Dialog>

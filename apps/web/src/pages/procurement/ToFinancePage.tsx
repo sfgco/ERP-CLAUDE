@@ -36,7 +36,7 @@ export function PrcToFinancePage() {
       ) : !q.data.items.length ? (
         <EmptyState title={t('prc.toFinance.empty')} />
       ) : (
-        <Table head={[t('prc.inbox.number'), t('prc.toFinance.beneficiary'), t('prc.inbox.need'), t('prc.toFinance.supplier'), t('prc.toFinance.amount'), t('common.status')]}>
+        <Table primary={[0, 2, 4, 5]} head={[t('prc.inbox.number'), t('prc.toFinance.beneficiary'), t('prc.inbox.need'), t('prc.toFinance.supplier'), t('prc.toFinance.amount'), t('common.status')]}>
           {q.data.items.map((c) => (
             <tr key={c._id}>
               <Td>

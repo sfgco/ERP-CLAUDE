@@ -6,11 +6,12 @@ import { get, patch, post } from '@/lib/api';
 import { fieldErrorsFrom } from '@/lib/errors';
 import { localInputToIso } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, DateInput, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { Attachments, FilesInput, Row, type Picked } from '../procurement/_ui';
 import { SimpleForm, Tiles } from './InfraPages';
 import { itMoney } from './_data';
+import { TAP } from './_ui';
 
 /**
  * «إدارة المشاريع» [IT §7.2; DECISIONS §32 Q7–Q10]: the projects of IT, each with its tasks in the one tasks store, its
@@ -133,7 +134,7 @@ export function ItProjectsPage() {
       {!q.data.items.length ? (
         <EmptyState title={t('it.projects.empty')} />
       ) : (
-        <Table head={[t('it.projects.fields.name'), t('it.projects.fields.manager'), t('it.projects.fields.due'), t('it.projects.fields.progress'), t('it.projects.onSchedule'), t('it.projects.fields.state')]}>
+        <Table primary={[0, 2, 3, 4, 5]} head={[t('it.projects.fields.name'), t('it.projects.fields.manager'), t('it.projects.fields.due'), t('it.projects.fields.progress'), t('it.projects.onSchedule'), t('it.projects.fields.state')]}>
           {q.data.items.map((p) => (
             <tr key={p._id} className="border-t border-slate-100">
               <Td>
@@ -382,7 +383,7 @@ export function ItProjectPage() {
             <ul className="space-y-1 text-sm">
               {p.tasks.map((x) => (
                 <li key={x._id} className="flex flex-wrap items-baseline justify-between gap-2">
-                  <Link to={`/tasks/${x._id}`} className="min-w-0 text-brand-700 hover:underline">
+                  <Link to={`/tasks/${x._id}`} className={`min-w-0 text-brand-700 hover:underline ${TAP}`}>
                     {x.title}
                   </Link>
                   <span className="text-xs text-slate-500">
@@ -605,7 +606,7 @@ function ProjectActionDialog({ p, d, stateLabel, meta, onClose }: { p: ProjectFu
             </Select>
           </Field>
           <Field label={t('it.projects.taskDue')}>
-            <Input type="date" dir="ltr" value={f.dueAt} onChange={(ev) => up({ dueAt: ev.target.value })} />
+            <DateInput value={f.dueAt} onChange={(ev) => up({ dueAt: ev.target.value })} />
           </Field>
         </div>
       )}

@@ -6,7 +6,7 @@ import { get, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { downloadAttachment } from '@/shared/files/FileUploader';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { REVENUE_TONE, kg, sar, type CertificateCard, type RevenueCard } from './_data';
 import { SusTabs } from './_ui';
@@ -77,7 +77,8 @@ export function CertificatesPage() {
           {!d.issued.length ? (
             <EmptyState title={t('sus.cert.none')} />
           ) : (
-            <Table head={[t('sus.cert.number'), t('sus.cert.issuedAt'), t('sus.initiative.entity'), t('sus.initiative.name'), t('sus.cert.weight'), t('sus.cert.sent'), '']}>
+            // A phone card: the number, the issue, the entity and the weight (DECISIONS §46 M6).
+            <Table primary={[0, 1, 2, 4]} head={[t('sus.cert.number'), t('sus.cert.issuedAt'), t('sus.initiative.entity'), t('sus.initiative.name'), t('sus.cert.weight'), t('sus.cert.sent'), '']}>
               {d.issued.map((c) => (
                 <tr key={c._id}>
                   <Td>
@@ -134,14 +135,14 @@ function SendDialog({ cert, onClose }: { cert: CertificateCard; onClose: () => v
         <Field label={t('sus.common.notes')}>
           <Textarea rows={2} value={f.note} onChange={(e) => setF((s) => ({ ...s, note: e.target.value }))} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending} disabled={f.to.trim().length < 2}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -252,7 +253,8 @@ export function RevenuePage({ finance = false }: { finance?: boolean }) {
       {!d.items.length ? (
         <EmptyState title={t('sus.revenue.empty')} />
       ) : (
-        <Table head={[t('sus.initiative.name'), t('sus.initiative.entity'), t('sus.cert.completedAt'), t('sus.requests.received'), t('sus.revenue.one'), t('sus.common.status'), t('sus.revenue.collection'), '']}>
+        // A phone card: the initiative, the entity, the revenue, its state and the collection (DECISIONS §46 M6).
+        <Table primary={[0, 1, 4, 5, 6]} head={[t('sus.initiative.name'), t('sus.initiative.entity'), t('sus.cert.completedAt'), t('sus.requests.received'), t('sus.revenue.one'), t('sus.common.status'), t('sus.revenue.collection'), '']}>
           {d.items.map((i) => (
             <tr key={i.initiativeId}>
               <Td>
@@ -323,14 +325,14 @@ function EnterRevenueDialog({ item, onClose }: { item: RevenueItem; onClose: () 
         <Field label={t('sus.revenue.invoice')}>
           <Input dir="ltr" value={f.invoiceNumber} onChange={(e) => setF((s) => ({ ...s, invoiceNumber: e.target.value }))} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!(Number(f.amount) > 0) || f.basis.trim().length < 3}>
             {t('sus.revenue.sendForApproval')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -362,7 +364,7 @@ function DecideRevenueDialog({ item, onClose }: { item: RevenueItem; onClose: ()
         <Field label={t('sus.revenue.rejectReason')}>
           <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
@@ -372,7 +374,7 @@ function DecideRevenueDialog({ item, onClose }: { item: RevenueItem; onClose: ()
           <Button loading={run.isPending && run.variables === 'approve'} onClick={() => run.mutate('approve')}>
             {t('sus.revenue.approve')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );

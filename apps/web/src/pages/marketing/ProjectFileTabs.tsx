@@ -12,9 +12,11 @@ import {
   Badge,
   Button,
   Card,
+  DateInput,
   Dialog,
   EmptyState,
   Field,
+  FormActions,
   Input,
   QueryError,
   Select,
@@ -124,12 +126,16 @@ export function AccountsTab({ projectId, meta }: { projectId: string; meta: Mark
                 </dl>
                 {q.data.canEdit && (
                   <div className="mt-2 flex gap-1">
-                    <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => setEditing(a)}>
+                    <Button
+                      variant="ghost"
+                      className="min-h-9 px-2 py-1 max-md:min-h-11"
+                      onClick={() => setEditing(a)}
+                    >
                       {t('actions.edit')}
                     </Button>
                     <Button
                       variant="ghost"
-                      className="min-h-9 px-2 py-1 text-red-700"
+                      className="min-h-9 px-2 py-1 text-red-700 max-md:min-h-11"
                       onClick={() => window.confirm(t('common.deleteConfirm')) && remove.mutate(a._id)}
                     >
                       {t('actions.delete')}
@@ -240,9 +246,8 @@ function AccountDialog({
             </Select>
           </Field>
           <Field label={t('mkt.accounts.lastRotated')}>
-            <Input
+            <DateInput
               type="date"
-              dir="ltr"
               max={riyadhToday()}
               value={f.lastRotatedAt}
               onChange={up('lastRotatedAt')}
@@ -252,14 +257,14 @@ function AccountDialog({
         <Field label={t('mkt.accounts.recovery')}>
           <Input value={f.recoveryOwner} onChange={up('recoveryOwner')} />
         </Field>
-        <div className="flex justify-end gap-2 pt-2">
+        <FormActions className="pt-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -324,10 +329,10 @@ export function DocumentDialog({
           </datalist>
         </Field>
         <Field label={t('mkt.documents.expiryOptional')}>
-          <Input type="date" dir="ltr" value={expiryDate} onChange={(e) => setExpiry(e.target.value)} />
+          <DateInput value={expiryDate} onChange={(e) => setExpiry(e.target.value)} />
         </Field>
         <FileUploader onUploaded={(a) => setAttachment(a.attachmentId)} label={t('mkt.documents.file')} />
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
@@ -338,7 +343,7 @@ export function DocumentDialog({
           >
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -396,17 +401,17 @@ export function ContractDialog({
             <Input value={f.counterpartyName} onChange={up('counterpartyName')} />
           </Field>
           <Field label={t('mkt.projects.startDate')} required>
-            <Input type="date" dir="ltr" value={f.startDate} onChange={up('startDate')} />
+            <DateInput value={f.startDate} onChange={up('startDate')} />
           </Field>
           <Field label={t('mkt.projects.endDate')} hint={t('mkt.contracts.endHint')}>
-            <Input type="date" dir="ltr" value={f.endDate} onChange={up('endDate')} />
+            <DateInput value={f.endDate} onChange={up('endDate')} />
           </Field>
         </div>
         <Field label={t('mkt.common.notes')}>
           <Textarea rows={2} value={f.notes} onChange={up('notes')} />
         </Field>
         <FileUploader onUploaded={(a) => setAttachment(a.attachmentId)} label={t('mkt.contracts.file')} />
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
@@ -417,7 +422,7 @@ export function ContractDialog({
           >
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );

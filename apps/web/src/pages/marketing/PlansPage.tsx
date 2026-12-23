@@ -9,11 +9,13 @@ import { errorMessage } from '@/lib/errors';
 import { riyadhParts } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx } from '@/shared/ui';
+import { activeFilterCount, Alert, Badge, Button, Card, cx, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { pct, projectTone, useContent, useMarketingMeta, usePlans, useProjects, type PlanFull, type PlanItem } from './_data';
 import { HistoryList } from './ProjectPage';
 import { Progress } from './KpiCards';
+import { TAP } from './_ui';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -54,7 +56,12 @@ export function PlansPage() {
           </Alert>
         </div>
       )}
-      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
+      {/* On a phone the filters fold behind the filter button [DECISIONS §46 M1, M6]; this year is not a filter. */}
+      <FilterBar
+        className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-4"
+        active={activeFilterCount({ kind, year, state, month }, { defaults: { year: String(now.year) } })}
+        onClear={() => setParams(new URLSearchParams(), { replace: true })}
+      >
         <Select value={kind} onChange={(e) => set('kind', e.target.value)} aria-label={t('mkt.plans.kind')}>
           <option value="">{t('mkt.plans.allKinds')}</option>
           {MKT_PLAN_KINDS.map((k) => (
@@ -72,7 +79,7 @@ export function PlansPage() {
             </option>
           ))}
         </Select>
-      </div>
+      </FilterBar>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
@@ -161,14 +168,14 @@ function NewPlanDialog({ onClose }: { onClose: () => void }) {
         <Field label={t('mkt.plans.titleField')}>
           <Input value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending}>
             {t('mkt.plans.createAndFill')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -285,7 +292,7 @@ export function PlanPage() {
                   </Td>
                   <Td>
                     {i.canMark && (
-                      <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => mark.mutate({ itemId: i._id, status: i.status === 'done' ? 'planned' : 'done' })}>
+                      <Button variant="ghost" className="min-h-9 px-2 py-1 max-md:min-h-11" onClick={() => mark.mutate({ itemId: i._id, status: i.status === 'done' ? 'planned' : 'done' })}>
                         {i.status === 'done' ? t('mkt.plans.undo') : t('mkt.plans.markDone')}
                       </Button>
                     )}
@@ -300,7 +307,7 @@ export function PlanPage() {
             <ul className="flex flex-wrap gap-2 text-sm">
               {p.versions.map((v) => (
                 <li key={v._id}>
-                  <Link to={`/marketing/plans/${v._id}`} className={cx('rounded-lg border px-3 py-1.5 tabular', v._id === p._id ? 'border-brand-600 bg-brand-50' : 'border-slate-200 hover:bg-slate-50')}>
+                  <Link to={`/marketing/plans/${v._id}`} className={cx('rounded-lg border px-3 py-1.5 tabular', TAP, v._id === p._id ? 'border-brand-600 bg-brand-50' : 'border-slate-200 hover:bg-slate-50')}>
                     v{v.version} · {t(`mkt.planStates.${v.state}`)} {v.current && v.state === 'approved' && `· ${t('mkt.plans.inForce')}`}
                   </Link>
                 </li>
@@ -318,14 +325,14 @@ export function PlanPage() {
           <Field label={t('mkt.common.reason')} required>
             <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setReturning(false)}>
               {t('actions.cancel')}
             </Button>
             <Button onClick={() => decide.mutate({ approve: false, reason })} loading={decide.isPending} disabled={!reason.trim()}>
               {t('actions.confirm')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
     </>
@@ -382,7 +389,7 @@ function ContentGrid({ plan, onMark }: { plan: PlanFull; onMark: (itemId: string
             <span className="flex items-center gap-1">
               <Badge tone={i.status === 'done' ? 'green' : i.overdue ? 'red' : 'slate'}>{i.status === 'done' ? t('mkt.plans.publishedItem') : i.overdue ? t('mkt.plans.itemOverdue') : t('mkt.plans.itemStatuses.planned')}</Badge>
               {i.canMark && i.status !== 'done' && (
-                <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => onMark(i._id, 'done')}>
+                <Button variant="ghost" className="min-h-9 px-2 py-1 max-md:min-h-11" onClick={() => onMark(i._id, 'done')}>
                   {t('mkt.plans.markDone')}
                 </Button>
               )}
@@ -431,12 +438,12 @@ function ItemsDialog({ plan, onClose }: { plan: PlanFull; onClose: () => void })
             <li key={idx} className="space-y-2 rounded-lg border border-slate-200 p-3">
               <div className="flex gap-2">
                 <Input aria-label={t('mkt.plans.item')} placeholder={t('mkt.plans.item')} value={it.title} onChange={(e) => up(idx, 'title', e.target.value)} />
-                <button type="button" className="rounded-md p-2 text-red-700 hover:bg-red-50" aria-label={t('actions.remove')} onClick={() => setItems((s) => s.filter((_, i) => i !== idx))}>
+                <button type="button" className="rounded-md p-2 text-red-700 hover:bg-red-50 max-md:p-3.5" aria-label={t('actions.remove')} onClick={() => setItems((s) => s.filter((_, i) => i !== idx))}>
                   <Trash2 className="size-4" />
                 </button>
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <Input type="date" dir="ltr" aria-label={t('mkt.common.date')} value={it.date} onChange={(e) => up(idx, 'date', e.target.value)} />
+                <DateInput aria-label={t('mkt.common.date')} value={it.date} onChange={(e) => up(idx, 'date', e.target.value)} />
                 <Select aria-label={t('mkt.common.project')} value={it.projectId} onChange={(e) => up(idx, 'projectId', e.target.value)}>
                   <option value="">{t('mkt.common.project')}</option>
                   {(projects.data?.items ?? [])
@@ -476,14 +483,14 @@ function ItemsDialog({ plan, onClose }: { plan: PlanFull; onClose: () => void })
         <Button variant="secondary" onClick={() => setItems((s) => [...s, blank()])}>
           <Plus className="size-4" aria-hidden /> {t('mkt.plans.addItem')}
         </Button>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );

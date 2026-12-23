@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { Award, BarChart3, Building2, HandHeart, Handshake, Leaf, ScrollText, Trash2 } from 'lucide-react';
 import { get } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
-import { Badge, Button, Card, EmptyState, PageHeader, QueryError, Spinner } from '@/shared/ui';
-import { Stat } from './_ui';
+import { Badge, Button, Card, cx, EmptyState, PageHeader, QueryError, Spinner } from '@/shared/ui';
+import { Stat, TAP, TAP_LINE } from './_ui';
 import { NewRecordDialog, RecordTypesGuide, useNewRecordTypes } from './NewRecord';
 
 interface Home {
@@ -76,14 +76,14 @@ export function SustainabilityHomePage() {
             <Link to="/sustainability/partners"><Stat label={t('sus.home.entities')} value={d.counts.entities} /></Link>
           </div>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card title={t('sus.home.upcoming')} actions={<Link to="/calendar" className="text-sm text-brand-700 hover:underline">{t('nav.calendar')}</Link>}>
+            <Card title={t('sus.home.upcoming')} actions={<Link to="/calendar" className={cx('text-sm text-brand-700 hover:underline', TAP)}>{t('nav.calendar')}</Link>}>
               {!d.upcoming.length ? (
                 <EmptyState title={t('sus.home.noUpcoming')} />
               ) : (
                 <ul className="divide-y divide-slate-100">
                   {d.upcoming.map((u) => (
                     <li key={u._id} className="flex items-center justify-between gap-2 py-2 text-sm">
-                      <Link to={`/sustainability/initiatives/${u._id}`} className="min-w-0 truncate font-medium text-brand-700 hover:underline">
+                      <Link to={`/sustainability/initiatives/${u._id}`} className={cx('min-w-0 truncate font-medium text-brand-700 hover:underline', TAP_LINE)}>
                         {u.nameAr}
                       </Link>
                       <span className="shrink-0 text-xs text-slate-500 tabular">{formatDateTime(u.scheduledAt)}</span>

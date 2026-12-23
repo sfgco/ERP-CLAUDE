@@ -18,9 +18,11 @@ import {
   Badge,
   Button,
   Card,
+  cx,
   Dialog,
   EmptyState,
   Field,
+  FormActions,
   Input,
   QueryError,
   Select,
@@ -28,9 +30,9 @@ import {
   Table,
   Td,
   Textarea,
-  cx,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { TAP_ROW } from './_ui';
 
 /**
  * MKT-r2 — Marketing's own files [MKT §7.1, §14; DECISIONS §25 MKT-r2]: «المؤثرون», «حسابات السوشيال ميديا» (Excel files)
@@ -140,6 +142,7 @@ export function TeamFilesPanel({
                 onClick={() => setFolder(f)}
                 className={cx(
                   'flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-start text-sm',
+                  TAP_ROW,
                   folder === f
                     ? 'border-brand-600 bg-brand-50 text-brand-800'
                     : 'border-slate-200 hover:border-brand-300',
@@ -196,18 +199,22 @@ export function TeamFilesPanel({
               <Td>
                 <Button
                   variant="ghost"
-                  className="min-h-9 px-2 py-1"
+                  className="min-h-9 px-2 py-1 max-md:min-h-11"
                   onClick={() => openVersion(f._id, f.version)}
                 >
                   {t('mkt.teamFiles.download')}
                 </Button>
-                <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => setOpenId(f._id)}>
+                <Button
+                  variant="ghost"
+                  className="min-h-9 px-2 py-1 max-md:min-h-11"
+                  onClick={() => setOpenId(f._id)}
+                >
                   {t('mkt.teamFiles.versions')}
                 </Button>
                 {d.can.upload && (
                   <Button
                     variant="ghost"
-                    className="min-h-9 px-2 py-1"
+                    className="min-h-9 px-2 py-1 max-md:min-h-11"
                     onClick={() => setUploading({ fileId: f._id, name: f.name })}
                   >
                     {t('mkt.teamFiles.newVersion')}
@@ -287,7 +294,7 @@ function TeamFileDialog({
                   </span>
                   <Button
                     variant="secondary"
-                    className="min-h-9 px-2 py-1"
+                    className="min-h-9 px-2 py-1 max-md:min-h-11"
                     onClick={() => openVersion(f._id, v.version)}
                   >
                     {t('mkt.teamFiles.download')}
@@ -321,14 +328,14 @@ function TeamFileDialog({
               )}
             </div>
           )}
-          <div className="flex justify-end gap-2">
+          <FormActions>
             {f.can.addVersion && (
               <Button variant="secondary" onClick={() => onNewVersion(f)}>
                 {t('mkt.teamFiles.newVersion')}
               </Button>
             )}
             <Button onClick={onClose}>{t('actions.close')}</Button>
-          </div>
+          </FormActions>
         </div>
       )}
     </Dialog>
@@ -445,7 +452,7 @@ function UploadDialog({
         <Alert kind="info">
           {t('mkt.teamFiles.logged')} {t('mkt.teamFiles.noImport')}
         </Alert>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
@@ -456,7 +463,7 @@ function UploadDialog({
           >
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
