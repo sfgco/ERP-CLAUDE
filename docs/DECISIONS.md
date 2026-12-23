@@ -2750,6 +2750,22 @@ Built on `infra-mobile-shared`. The owner fixed the list above; the choices belo
 - **After the independent review (2026-12-23)**: the discussions' three filters fold behind «تصفية» (above); 44px on a phone for the «نشط» checkbox of the department, position and unit dialogs, a statement's «لا توجد فواتير» declaration, the custody links of a financial request, the secondment report's «تنزيل» and its replace link on the profile, the experience certificate on «إنهاء خدمتي», and the supplier results of the request form; «محتوى النسخة» of a Legal version gets padding instead of `TAP`, which as `inline-flex` hid the disclosure marker; a statement's invoices card names the number, the supplier, the total and the state; a report's long attachment name wraps inside its button instead of pushing the page sideways.
 - **Not done here**: no page was opened in a browser (no local database in this session); the CI phone audit on the slice's push measures them. No server change.
 
+### §47 — NUM2: التقنية (`it-coding`، 2026-12-23)
+
+[POL-ADM-001; IT §7.4; §32 Q17–Q18; §47 C2, C4–C6.] يُقرأ تحت §47 (الفرع بدأ قبل دمج NUM1، فيوضع هذا القسم في آخر §47 عند الدمج).
+
+- **عقود موردي التقنية** (`it.contract`): المنشئ يختار التصنيف من تصنيفات `CTR-*` الفعّالة في «سجل الترميز»، ويظهر التصنيف المختار في النموذج. إن تركه فالافتراضي من «الخدمة»: «صيانة» `CTR-MNT`، والنقل `CTR-TRN`، وغير ذلك `CTR-SUP` (توريد). يُقرأ رمز الخدمة واسمها: الرمز `maintenance` أو اسم فيه «صيانة» صيانة، والرمز `transport` أو اسم فيه «نقل» نقل، فالاستضافة والتطوير والإنترنت وأي خدمة يضيفها مدير التقنية توريد. التصنيف الموقوف أو غير المعروف يُرفض (400) كما في المبيعات. «مؤقت حتى اعتماد المالك».
+- **متى يصدر الرمز**: عقد التقنية لا مسودة له. يسجّله مدير التقنية بعد الاتفاق مع المورد، وحالته («ساري» أو «يحتاج تجديد» أو «منتهي») تُحسب من تواريخه. فاعتماده النهائي هو تسجيله، ويصدر رمزه عند الإنشاء داخل معاملة الإنشاء. العقد المسجّل بعد انتهائه يأخذ رمزه كذلك، لأنه عقد اتُّفق عليه. «مؤقت حتى اعتماد المالك».
+- **رقم السجل** `ITC-…` يبقى كما هو مرجعاً داخلياً، لأنه رقم سجل تشغيلي (C2). العقد المسجّل قبل NUM2 يبقى بلا رمز، ولا يصدر له رمز بأثر رجعي، ويظهر برقم سجله «مرجعاً داخلياً — ليس رمزاً رسمياً». «مؤقت حتى اعتماد المالك».
+- **التصنيف** يتغيّر قبل صدور الرمز فقط. والرمز يصدر مع الإنشاء، فلا يتغيّر تصنيف عقد بعد تسجيله (409)، ولا يُحفظ تصنيف لعقد سُجّل قبل NUM2. «مؤقت حتى اعتماد المالك».
+- **التجديد** عقد جديد مربوط بالسابق (Q18)، فيأخذ رمزاً جديداً عند إنشائه. تصنيفه تصنيف العقد السابق ما لم يختر مدير التقنية غيره، وإن كان موقوفاً يُرفض التجديد حتى يختار تصنيفاً فعّالاً. العقد المجدَّد والعقد المنتهي يحتفظان برمزهما «معتمد». «مؤقت حتى اعتماد المالك».
+- **تعديل شروط عقد ساري** (القيمة، التواريخ، الخدمة، مسؤول التواصل) تصحيح لسجله، ويبقى رمزه وتصنيفه. التعديل الجوهري لعقد التقنية يكون بتجديده بعقد جديد برمز جديد، فلا يصدر «إصدار معدّل» في هذه الوحدة. «مؤقت حتى اعتماد المالك».
+- **الإنهاء المبكر**: لا يوجد في وحدة التقنية إجراء يلغي عقداً أو ينهيه قبل موعده، فلا يُستدعى `cancelCode`. إن أُضيف الإجراء يوماً فهو إلغاء في سجل الترميز بسببه (الضابط 5). «مؤقت حتى اعتماد المالك».
+- **الجهة المسؤولة**: قسم «التقنية» (`it`). وعنوان المستند في السجل وصف العقد واسم المورد، ورابطه صفحة العقد `/it/contracts/…`.
+- **البحث**: قائمة العقود تجد العقد برمزه الرسمي كما تجده برقم سجله.
+- **باقي سجلات التقنية** (التذاكر والأصول والمشاريع والأنظمة والأعطال ومراجعات الصلاحيات) سجلات تشغيلية تبقى بأرقامها (C2). «مؤقت حتى اعتماد المالك».
+- **المشتريات**: لا عقود فيها. أوامر الشراء وعروض الموردين الواردة وطلبات العروض ومحاضر الاستلام وفواتير الموردين سجلات تشغيلية تبقى بأرقامها (C2)، ولم يتغير فيها شيء. «مؤقت حتى اعتماد المالك».
+
 ## 48. فحص أمني قبل الإطلاق (2026-12-23)
 
 [CLAUDE.md "Serverless rules", golden rule 1; §1; §41.] On 2026-12-23 the owner asked for a security review before the launch («سو المفيد»). Already in place and not redone: the login attempt limit and account lock, `helmet`, the httpOnly and sameSite session cookie, CORS on `APP_URL`, the CloudFront origin check, the secrets in SSM and in GitHub's secrets. The work goes on `infra-security-<topic>` branches: `infra-security-ci` (secret scanning of the whole git history, the dependency audit, Dependabot), then `infra-security-api` (CSRF by `Origin`, the CSP made ready to enforce, the security tests, `docs/SECURITY_CHECKLIST.md`). A leaked secret is never copied anywhere, not even into this file: only its file and commit are named here, under «يحتاج قرار: تدوير مفتاح». Every choice below that the owner did not make is **«مؤقت حتى اعتماد المالك»**.
