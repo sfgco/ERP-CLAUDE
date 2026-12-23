@@ -7,6 +7,7 @@ import { get, type Paged } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { Badge, Button, Card, DateInput, EmptyState, Input, PageHeader, QueryError, Select, Spinner, Table, Td, activeFilterCount } from '@/shared/ui';
 import { FilterBar } from '@/shared/ui/FilterBar';
+import { useCanOpen } from '@/shared/layout/guards';
 import { PHASE_TONE, jobPath, query, useOpsMeta, type JobCard } from './_data';
 import { FILTER_CARD, JobItem, Stat } from './_ui';
 
@@ -80,6 +81,8 @@ const FILTERS = ['source', 'department', 'phase', 'open', 'late', 'region', 'cit
 export function IntakePage() {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
+  // QA-c OPS-2 [OPS §7]: field staff list their jobs here; the request page is Operations' readers'.
+  const canOpen = useCanOpen();
   const meta = useOpsMeta();
   const [params, setParams] = useSearchParams();
   const [page, setPage] = useState(1);
@@ -215,9 +218,15 @@ export function IntakePage() {
                 {q.data.items.map((j) => (
                   <tr key={j._id} className="hover:bg-slate-50">
                     <Td>
-                      <Link to={jobPath(j)} className="font-mono text-brand-700 hover:underline" dir="ltr">
-                        {j.number}
-                      </Link>
+                      {canOpen(jobPath(j)) ? (
+                        <Link to={jobPath(j)} className="font-mono text-brand-700 hover:underline" dir="ltr">
+                          {j.number}
+                        </Link>
+                      ) : (
+                        <span className="font-mono" dir="ltr">
+                          {j.number}
+                        </span>
+                      )}
                     </Td>
                     <Td>{j.departmentAr}</Td>
                     <Td>{j.beneficiaryName}</Td>

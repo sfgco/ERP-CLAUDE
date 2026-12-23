@@ -38,7 +38,11 @@ describe('EP8 — «موضوع عام»', () => {
     const data = read('../pages/discussions/_data.ts');
     expect(page).toContain('kind: kind || undefined,');
     expect(page).toContain("d.kind === 'general' && (");
-    expect(page).toContain('const href = d && !general ? recordLink(d.recordType, d.recordId) : undefined;');
+    expect(page).toContain('const link = d && !general ? recordLink(d.recordType, d.recordId) : undefined;');
+    // QA-c SAL-4: and a record thread links its record only for a reader who opens it.
+    expect(page).toContain(
+      'const href = link && d?.recordOpen !== false && canOpen(link) ? link : undefined;',
+    );
     expect(data).toContain('kind: DiscussionKind;');
     expect(data).toContain('recordType?: string;');
   });

@@ -79,7 +79,8 @@ export async function runLeadOverdueAlerts(now = new Date()): Promise<{ flagged:
       userIds: recipients,
       type: 'crm.lead.overdue',
       bodyAr: `${lead.number} — ${lead.customerName}: لم يُسجَّل خلال ${hours} ساعة من الإحالة`,
-      link: `/sales/leads?lead=${lead._id}`,
+      // QA-c SAL-3 [SAL §3; SUS §13]: a Sustainability lead's assignee follows it on «الجهات المهتمة», as the referral notice.
+      link: lead.targetDepartment === 'sales' ? `/sales/leads?lead=${lead._id}` : '/sustainability/leads',
       data: { leadId: String(lead._id) },
     });
     await recordAudit(SYSTEM_ACTOR, {

@@ -254,7 +254,7 @@ export function OffboardingDetailPage() {
         </Card>
         <Card title={t('offboarding.it')}>
           <dl className="text-sm">
-            <Row label={t('offboarding.itTask')} value={o.it?.taskId ? <Link to={`/tasks/${o.it.taskId}`} className={cx('text-brand-700 underline', TAP)}>{t('offboarding.itTask')}</Link> : undefined} />
+            <Row label={t('offboarding.itTask')} value={o.it?.taskId ? o.itTaskOpen ? <Link to={`/tasks/${o.it.taskId}`} className={cx('text-brand-700 underline', TAP)}>{t('offboarding.itTask')}</Link> : t('offboarding.itTask') : undefined} />
             <Row label={t('offboarding.itRequestedAt')} value={o.it?.requestedAt ? formatDateTime(o.it.requestedAt) : undefined} />
             <Row label={t('offboarding.itConfirmedAt')} value={o.it?.confirmedAt ? formatDateTime(o.it.confirmedAt) : undefined} />
             <Row label={t('offboarding.itNote')} value={o.it?.note} />

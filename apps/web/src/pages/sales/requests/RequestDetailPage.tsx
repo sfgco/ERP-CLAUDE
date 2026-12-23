@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Paperclip } from 'lucide-react';
@@ -28,6 +28,7 @@ import {
   FormActions,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { PageLink } from '@/shared/layout/guards';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { sar } from '../../hr/_data';
 import { useCustomer, useSalesTeam } from '../_data';
@@ -117,9 +118,10 @@ export function RequestDetailPage() {
         <Info
           label={t('sales.customers.nameAr')}
           value={
-            <Link to={`/sales/customers/${r.customerId}`} className={`text-brand-700 hover:underline ${TAP}`}>
+            // QA-c SAL-2 [SAL §15]: the customer file opens for Sales; Finance and Operations read the name.
+            <PageLink to={`/sales/customers/${r.customerId}`} className={`text-brand-700 hover:underline ${TAP}`}>
               {r.customerName}
-            </Link>
+            </PageLink>
           }
         />
         <Info label={t('sales.customers.owner')} value={r.ownerName} />

@@ -9,6 +9,7 @@ import { riyadhToday } from '@/lib/dates';
 import { Badge, Button, Card, EmptyState, PageHeader, QueryError, Spinner, cx } from '@/shared/ui';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { OPS_REFERRALS, referralLink } from '@/lib/notificationLinks';
+import { useCanOpen } from '@/shared/layout/guards';
 
 interface N {
   _id: string;
@@ -210,6 +211,12 @@ export function NotificationsPage() {
     queryFn: () => get<{ reader: boolean }>('/ops/meta'),
     staleTime: 5 * 60_000,
   }).data?.reader;
+  // QA-c SAL-3 [EP §15]: a notice links only to a page the reader may open; otherwise its title is read here.
+  const canOpen = useCanOpen();
+  const linkOf = (n: N) => {
+    const to = referralLink(n, opsReader);
+    return to && canOpen(to) ? to : undefined;
+  };
   const types = group ? GROUPS[group].join(',') : '';
   const q = useQuery({
     queryKey: ['notifications', 'list', unreadOnly, group, limit],
@@ -300,16 +307,16 @@ export function NotificationsPage() {
                         className={cx(
                           'mt-2 size-2 shrink-0 rounded-full',
                           // Level with the title, which is a taller link on a phone.
-                          referralLink(n, opsReader) && 'max-md:mt-4.5',
+                          linkOf(n) && 'max-md:mt-4.5',
                           n.readAt ? 'bg-transparent' : 'bg-brand-600',
                         )}
                         aria-hidden
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-900">
-                          {referralLink(n, opsReader) ? (
+                          {linkOf(n) ? (
                             <Link
-                              to={referralLink(n, opsReader)!}
+                              to={linkOf(n)!}
                               onClick={() => !n.readAt && readOne.mutate(n._id)}
                               className="hover:underline max-md:py-3"
                             >

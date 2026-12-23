@@ -8,7 +8,7 @@ import { SalesContract } from '../sales/contracts.model';
 import { ScrapAssessment } from '../sales/requests.model';
 import { SusInitiative } from '../sustainability/model';
 import { upload } from '../../test/salesFixtures';
-import { initiativeAtOps, opsApi as api, opsSetup, rentalAtOps, scrapAtOps, type OpsFx } from '../../test/opsFixtures';
+import { initiativeAtOps, opsApi as api, opsSetup, rentalAtOps, scrapAtOps, transferToOps, type OpsFx } from '../../test/opsFixtures';
 import { rebuildJobs } from './jobs.service';
 import { migrateLegacyVisits, runVisitLateAlerts, runVisitReminders } from './visits.service';
 import { OpsVisit } from './model';
@@ -39,6 +39,15 @@ describe('Operations O2 — field visits, the field screen, weights, scrap, cale
     const to = new Date(Date.now() + 3 * 86_400_000).toISOString();
     const cal = await api(fx.t.fahad).get(`/calendar/events?from=${from}&to=${to}`);
     expect(JSON.stringify(cal.body)).toContain(v.body.number);
+    // QA-c OPS-3 [OPS §3]: the assignee's item opens the visit; the Sales owner follows it on his calendar and opens his
+    // request — never the visit page, which answers him 404.
+    const item = (r: { body: { items: { _id: string; link?: { type: string; id: string } }[] } }) => r.body.items.find((i) => i._id === `visit-${v.body._id}`);
+    expect(item(cal)?.link).toMatchObject({ type: 'ops_visit', id: v.body._id });
+    const followed = await api(fx.t.sami).get(`/calendar/events?from=${from}&to=${to}`);
+    expect(followed.status, JSON.stringify(followed.body)).toBe(200);
+    expect(item(followed)?.link).toMatchObject({ type: 'sales_request', id: rental.id });
+    expect((await api(fx.t.sami).get(`/ops/visits/${v.body._id}`)).status).toBe(404);
+    expect((await api(fx.t.sami).get(`/sales/requests/${rental.id}`)).status).toBe(200);
     expect(await Notification.exists({ userId: fx.u.fahad._id, type: 'ops.visit.assigned' })).toBeTruthy();
     // «مهامي» lists it without a task row.
     const related = await api(fx.t.fahad).get('/tasks/related');
@@ -70,6 +79,9 @@ describe('Operations O2 — field visits, the field screen, weights, scrap, cale
     expect((await SalesRequest.findById(rental.id).lean())!.state).toBe('ops_completed');
     // «تحديث نتيجة الزيارة وإشعار القسم صاحب الطلب».
     expect(await Notification.exists({ userId: fx.u.sami._id, type: 'ops.visit.completed' })).toBeTruthy();
+    // QA-c OPS-3 [OPS §2.4]: the referring side's notice opens the request it follows; the desk's opens the visit.
+    expect((await Notification.findOne({ userId: fx.u.sami._id, type: 'ops.visit.completed' }).lean())?.link).toBe(`/sales/requests/${rental.id}`);
+    expect((await Notification.findOne({ userId: fx.u.turki._id, type: 'ops.visit.completed' }).lean())?.link).toBe(`/ops/visits/${v._id}`);
     expect(done.body.events.map((e: { type: string }) => e.type)).toEqual(['created', 'confirm', 'start', 'photos', 'notes', 'finish']);
   });
 
@@ -90,7 +102,28 @@ describe('Operations O2 — field visits, the field screen, weights, scrap, cale
     const nd = await act(fx.t.fahad, v._id, { action: 'not_done', reason: 'الجهة مغلقة' });
     expect(nd.body).toMatchObject({ stateAr: 'لم تتم', reason: 'الجهة مغلقة' });
     expect(await Notification.exists({ userId: fx.u.sami._id, type: 'ops.visit.not_done' })).toBeTruthy();
+    expect((await Notification.findOne({ userId: fx.u.sami._id, type: 'ops.visit.not_done' }).lean())?.link).toBe(`/sales/requests/${rental.id}`);
     expect((await act(fx.t.turki, v._id, { action: 'cancel' })).status).toBe(400);
+  });
+
+  it('QA-c OPS-3 [OPS §2.4, §3]: a Customer Service follower reads the visit on her calendar and in her notice opening the transfer, never the visit page', async () => {
+    const fx = await opsSetup();
+    const trf = await transferToOps(fx);
+    await rebuildJobs();
+    const v = await newVisit(fx, 'cs_transfer', trf.id, { type: 'collect', scheduledStart: inHours(5), assigneeUserIds: [String(fx.u.fahad._id)] });
+    expect(v.status, JSON.stringify(v.body)).toBe(201);
+    const from = new Date(Date.now()).toISOString();
+    const to = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const cal = await api(fx.t.arwa).get(`/calendar/events?from=${from}&to=${to}`);
+    expect(cal.status, JSON.stringify(cal.body)).toBe(200);
+    const item = (cal.body.items as { _id: string; link?: { type: string; id: string } }[]).find((i) => i._id === `visit-${v.body._id}`);
+    expect(item?.link).toMatchObject({ type: 'cs_transfer', id: trf.id });
+    expect((await api(fx.t.arwa).get(`/ops/visits/${v.body._id}`)).status).toBe(404);
+    expect((await api(fx.t.arwa).get(`/cs/transfers/${trf.id}`)).status).toBe(200);
+    const nd = await act(fx.t.fahad, v.body._id, { action: 'not_done', reason: 'الجهة مغلقة' });
+    expect(nd.status, JSON.stringify(nd.body)).toBe(200);
+    expect((await Notification.findOne({ userId: fx.u.arwa._id, type: 'ops.visit.not_done' }).lean())?.link).toBe(`/cs/transfers/${trf.id}`);
+    expect((await Notification.findOne({ userId: fx.u.turki._id, type: 'ops.visit.not_done' }).lean())?.link).toBe(`/ops/visits/${v.body._id}`);
   });
 
   it('scrap on visits [OPS §2.2]: inspection, Sales\' price, pickup with the actual weight in the one store and the receipt report', async () => {
