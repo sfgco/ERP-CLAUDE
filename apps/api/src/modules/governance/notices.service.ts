@@ -16,6 +16,7 @@ import { recordAudit } from '../../core/audit/service';
 import { claimAttachments } from '../../core/files/service';
 import { Attachment } from '../../core/files/model';
 import { nextNumber } from '../../core/numbering/service';
+import { issueCode } from '../../core/coding';
 import { notify } from '../../core/notifications/service';
 import { Notification } from '../../core/notifications/model';
 import { User } from '../../core/auth/model';
@@ -29,8 +30,16 @@ import { refuse } from './errors';
  * Notices and circulars [GOV §1.7, §2 «إرسال الإشعارات», §4; docs/GOV_PLAN.md §6; DECISIONS §34 Q10–Q13]. A notice is
  * sent once to one or more employees, one or more departments or every active account, and never edited. «حالة
  * القراءة» and «تاريخ ووقت القراءة» are each recipient's notification `readAt` (Q11) — one record, no second copy. A
- * «تعميم» to a department or to everyone is also published in News under «الحوكمة والرقابة» (Q12).
+ * «تعميم» to a department or to everyone is also published in News under «الحوكمة والرقابة» (Q12). A «تعميم» takes its
+ * official code `CIR-ADM-YYYY-NNN` from the coding service when it is sent — sending is its publication [POL-ADM-001;
+ * DECISIONS §47 NUM2 G5]; the notice's own number stays its internal reference.
  */
+export const CIRCULAR_CODE_CLASSIFICATION = 'CIR-ADM';
+export const NOTICE_DOCUMENT_TYPE = 'gov.notice';
+const NOTICE_PAGE: Record<NoticeDesk['sender'], string> = {
+  governance: '/governance/notices',
+  business_development: '/bd/notices',
+};
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
@@ -102,6 +111,7 @@ function rowOf(n: GovNoticeDoc, reads: Map<string, Date | null>, names: Map<stri
   return {
     _id: String(n._id),
     number: n.number,
+    code: n.code ?? null,
     title: n.title,
     type: n.type,
     typeAr: GOV_NOTICE_TYPE_AR[n.type as GovNoticeType],
@@ -124,6 +134,8 @@ export async function sendNotice(req: AuthedRequest, input: GovNoticeInput, desk
   const attachmentIds = [...new Set(input.attachmentIds)];
   const now = new Date();
   const gov = await Department.findById(r.departmentId).select('_id code').lean();
+  if (input.type === 'circular' && !gov)
+    throw refuse([{ path: 'type', message: 'حساب المرسل بلا إدارة؛ لا يصدر رقم التعميم إلا لإدارة مسؤولة عنه' }]);
   const doc = await withTransaction(async (session) => {
     const number = await nextNumber(desk.numberKey, session ?? undefined);
     const [created] = await GovNotice.create(
@@ -148,6 +160,24 @@ export async function sendNotice(req: AuthedRequest, input: GovNoticeInput, desk
       session ? { session } : {},
     );
     await claimAttachments(attachmentIds, 'gov_notice', String(created._id), r.userId, session ?? undefined);
+    if (input.type === 'circular') {
+      const issued = await issueCode(
+        {
+          classification: CIRCULAR_CODE_CLASSIFICATION,
+          documentType: NOTICE_DOCUMENT_TYPE,
+          documentId: String(created._id),
+          title: input.title,
+          departmentId: String(gov!._id),
+          link: `${NOTICE_PAGE[desk.sender]}/${created._id}`,
+        },
+        actorFrom(req),
+        session ?? null,
+        now,
+      );
+      created.code = issued.code as never;
+      created.searchText = `${created.searchText} ${issued.code.toLowerCase()}`;
+      await created.save(session ? { session } : {});
+    }
     // Q12: a circular to a department or to everyone is published in News at once, without a second notification.
     if (input.type === 'circular' && input.recipientKind !== 'employee' && gov) {
       const newsId = await publishCircular(
@@ -169,7 +199,7 @@ export async function sendNotice(req: AuthedRequest, input: GovNoticeInput, desk
       await created.save(session ? { session } : {});
     }
     await logEvent({ recordType: 'notice', recordId: created._id, type: 'sent', note: `${recipients.length}`, byUserId: r.userId, byName: r.nameAr }, session ?? undefined);
-    await recordAudit(actorFrom(req), { action: 'create', resource: desk.auditResource, resourceId: String(created._id), after: { number, type: input.type, recipientKind: input.recipientKind, recipients: recipients.length } }, session ?? undefined);
+    await recordAudit(actorFrom(req), { action: 'create', resource: desk.auditResource, resourceId: String(created._id), after: { number, code: created.code ?? null, type: input.type, recipientKind: input.recipientKind, recipients: recipients.length } }, session ?? undefined);
     return created;
   });
   await notify({
@@ -178,7 +208,7 @@ export async function sendNotice(req: AuthedRequest, input: GovNoticeInput, desk
     titleAr: `${GOV_NOTICE_TYPE_AR[input.type]} من ${desk.senderAr}: ${input.title}`,
     bodyAr: input.body.slice(0, 280),
     link: desk.myLink(String(doc._id)),
-    data: { noticeId: String(doc._id), number: doc.number },
+    data: { noticeId: String(doc._id), number: doc.code ?? doc.number },
   });
   return getNotice(req, String(doc._id), desk);
 }
@@ -232,6 +262,7 @@ export async function openMyNotice(req: AuthedRequest, id: string, desk: NoticeD
   return {
     _id: String(n._id),
     number: n.number,
+    code: n.code ?? null,
     title: n.title,
     body: n.body,
     type: n.type,
@@ -251,7 +282,7 @@ export async function listMyNotices(req: AuthedRequest, desk: NoticeDesk = GOV_N
   return {
     items: rows.map((n) => {
       const at = readBy.get(String(n._id)) ?? null;
-      return { _id: String(n._id), number: n.number, title: n.title, type: n.type, typeAr: GOV_NOTICE_TYPE_AR[n.type as GovNoticeType], sentAt: n.sentAt, sentByName: n.sentByName, read: !!at, readAr: at ? GOV_READ_AR.read : GOV_READ_AR.unread, readAt: at };
+      return { _id: String(n._id), number: n.number, code: n.code ?? null, title: n.title, type: n.type, typeAr: GOV_NOTICE_TYPE_AR[n.type as GovNoticeType], sentAt: n.sentAt, sentByName: n.sentByName, read: !!at, readAr: at ? GOV_READ_AR.read : GOV_READ_AR.unread, readAt: at };
     }),
   };
 }

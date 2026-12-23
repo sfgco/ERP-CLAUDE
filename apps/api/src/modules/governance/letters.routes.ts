@@ -90,12 +90,6 @@ r.put(
   json((req) => letters.editLetter(req, req.params.id, req.body)),
 );
 r.post(
-  '/:id/hold',
-  ...authed,
-  step('hold'),
-  json((req) => letters.holdLetterNumber(req, req.params.id)),
-);
-r.post(
   '/:id/submit',
   ...authed,
   step('submit'),

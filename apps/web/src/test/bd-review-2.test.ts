@@ -43,7 +43,7 @@ describe('BD-r د — where «المرفقات الإدارية المعتمدة
     expect(items(ctx({ bd }), 'bd')).not.toContain('/bd/attachments');
   });
 
-  it("one page from both menus, opening straight on a category; the five categories are the reviewer's, in Arabic", () => {
+  it("one page from both menus, opening straight on a category; the reviewer's five categories and the policy's two, in Arabic", () => {
     const router = read('../router.tsx');
     for (const p of [
       "path: '/governance/attachments'",
@@ -59,6 +59,8 @@ describe('BD-r د — where «المرفقات الإدارية المعتمدة
       'bylaws',
       'financial_statements',
       'surveys',
+      'procedures',
+      'manuals',
     ]);
     const labels = ar.approvedAttachments.categories as Record<string, string>;
     for (const c of APPROVED_ATTACHMENT_CATEGORIES)
@@ -69,6 +71,8 @@ describe('BD-r د — where «المرفقات الإدارية المعتمدة
       'اللائحة الأساسية للجمعية',
       'القوائم المالية',
       'الاستبيانات',
+      'الإجراءات',
+      'الأدلة',
     ]);
   });
 });
