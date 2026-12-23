@@ -636,6 +636,14 @@ const DEPARTMENTS: {
     modules: ['registerBdModule'],
   },
   {
+    // NUM1 «الترميز» [POL-ADM-001; DECISIONS §47]: the platform's coding core — «سجل الترميز» and the registry screen.
+    code: 'coding',
+    routes: ['/coding/register', '/coding/settings'],
+    nav: ['/coding/register', '/coding/settings'],
+    apiMounts: ['/coding'],
+    modules: ['registerCodingCore'],
+  },
+  {
     code: 'portal',
     // EP1 (DECISIONS §40): the seven sections and their tabs; the old addresses stay as routes that lead to their tab.
     // EP3 adds «الإنذارات» and «العهدة» (Q13, Q14).

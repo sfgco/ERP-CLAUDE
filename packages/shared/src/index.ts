@@ -4,6 +4,7 @@ export * from './permissions';
 export * from './workflow';
 export * from './workflowLabels';
 export * from './numbering';
+export * from './coding';
 export * from './settings';
 export * from './notifications';
 export * from './kpiCompare';

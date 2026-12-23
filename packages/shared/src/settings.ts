@@ -23,6 +23,7 @@ import {
 } from './schemas/legal';
 import { govBusinessDaysSchema, govOptBusinessDaysSchema, govOptPaceBpSchema } from './schemas/governance';
 import { GOV_LETTER_SETTING_DEFINITIONS } from './schemas/govLetters';
+import { codingRegistryEditorsSchema } from './coding';
 import { DEFAULT_BD_IMPROVEMENT_KINDS, DEFAULT_BD_RISK_LEVELS, bdListSchema, bdOptBpSchema, bdOptCountSchema, bdOptDaysSchema, bdOptMonthsSchema} from './schemas/bd';
 import { DEFAULT_FACILITY_SIZES, DEFAULT_LOSS_REASONS } from './schemas/sales';
 import { SALES_LIST_KEYS } from './schemas/salesRequests';
@@ -89,7 +90,7 @@ export interface SettingDefinition<T = unknown> {
   key: string;
   labelAr: string;
   descriptionAr?: string;
-  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability' | 'cs' | 'ops' | 'finance' | 'procurement' | 'it' | 'legal' | 'governance' | 'business_development';
+  group: 'auth' | 'tickets' | 'hr' | 'notifications' | 'general' | 'system' | 'crm' | 'sales' | 'marketing' | 'sustainability' | 'cs' | 'ops' | 'finance' | 'procurement' | 'it' | 'legal' | 'governance' | 'business_development' | 'coding';
   schema: z.ZodType<T>;
   default: T;
   /**
@@ -1841,6 +1842,17 @@ export const SETTING_DEFINITIONS = {
   }),
   // GOV-r د «الخطابات الصادرة» [DECISIONS §34 GOV-r]: edited by the Governance manager from «إعدادات الحوكمة والرقابة».
   ...GOV_LETTER_SETTING_DEFINITIONS,
+  // NUM1 «الترميز» [POL-ADM-001; DECISIONS §47 C1]: edited from the «الترميز» screen by a current registry editor only.
+  'coding.registryEditors': def({
+    key: 'coding.registryEditors',
+    labelAr: 'الأدوار التي تدير تصنيفات الترميز',
+    descriptionAr:
+      'تضيف تصنيفاً جديداً وتوقف تصنيفاً وتعيد تفعيله من شاشة «الترميز»، وتعدّل هذه القائمة من الشاشة نفسها. «إدارة الجودة والتطوير» ليس لها قسم في النظام بعد، فالافتراضي مدير الحوكمة والرقابة',
+    group: 'coding',
+    schema: codingRegistryEditorsSchema,
+    default: ['gov_manager'] as string[],
+    provisional: true,
+  }),
   'general.organizationNameAr': def({
     key: 'general.organizationNameAr',
     labelAr: 'اسم الجهة',

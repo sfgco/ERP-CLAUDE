@@ -21,6 +21,8 @@ function assertNotFinance(key: SettingKey): void {
   if (SETTING_DEFINITIONS[key].group === 'governance') throw forbidden('إعدادات الحوكمة والرقابة تُعدَّل من صفحة «إعدادات الحوكمة والرقابة» بصلاحية مدير الحوكمة والرقابة');
   // Business Development b4 [DECISIONS §35 Q38]: the BD manager's settings.
   if (SETTING_DEFINITIONS[key].group === 'business_development') throw forbidden('إعدادات تطوير الأعمال تُعدَّل من صفحة «إعدادات تطوير الأعمال» بصلاحية مدير تطوير الأعمال');
+  // NUM1 [POL-ADM-001; DECISIONS §47 C1]: who manages the coding registry is changed by a registry editor only.
+  if (SETTING_DEFINITIONS[key].group === 'coding') throw forbidden('إعدادات الترميز تُعدَّل من شاشة «الترميز» بصلاحية من يدير التصنيفات');
 }
 import { notifySystemAdmins } from '../notifications/alerts';
 

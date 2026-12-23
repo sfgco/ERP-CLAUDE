@@ -2750,6 +2750,81 @@ Built on `infra-mobile-shared`. The owner fixed the list above; the choices belo
 - **After the independent review (2026-12-23)**: the discussions' three filters fold behind «تصفية» (above); 44px on a phone for the «نشط» checkbox of the department, position and unit dialogs, a statement's «لا توجد فواتير» declaration, the custody links of a financial request, the secondment report's «تنزيل» and its replace link on the profile, the experience certificate on «إنهاء خدمتي», and the supplier results of the request form; «محتوى النسخة» of a Legal version gets padding instead of `TAP`, which as `inline-flex` hid the disclosure marker; a statement's invoices card names the number, the supplier, the total and the state; a report's long attachment name wraps inside its button instead of pushing the page sideways.
 - **Not done here**: no page was opened in a browser (no local database in this session); the CI phone audit on the slice's push measures them. No server change.
 
+## 47. سياسة الترميز POL-ADM-001 (2026-12-23)
+
+[POL-ADM-001; CLAUDE.md "Numbering"; §34 GOV-r د.] On 2026-12-22 the cooperative's administration sent the owner its official document-coding policy **POL-ADM-001** (approving authority: «الإدارة التنفيذية»). It is an official policy and is applied as written. The work goes in slices: **NUM1** the coding service (`infra-coding-core`), **NUM2** the existing documents linked to the codes (one branch per department: `gov-coding`, `sales-coding`, …), **NUM3** the reviewer's guide `docs/REVIEW_WALK_CODING.md`. The policy's text below is binding; the rulings under it that the policy does not make are ours and each is **«مؤقت حتى اعتماد المالك»**.
+
+### نص السياسة (مختصر)
+
+- **الصيغة**: نوع المستند - التصنيف - السنة - الرقم التسلسلي، مثل `CTR-SRV-2026-001`. الرقم التسلسلي ثلاث خانات على الأقل، ويكبر إذا تعدّى 999.
+- **متى يصدر**: يصدر الرقم تلقائياً من النظام **عند الاعتماد النهائي** للمستند فقط. لا يصدر رقم رسمي أثناء الإعداد أو المراجعة.
+- **التسلسل**: لكل نوع وتصنيف وسنة ميلادية تسلسل مستقل، يبدأ من 001 مع كل سنة.
+- **الضوابط**:
+  1. النظام هو المرجع الوحيد للأرقام.
+  2. يُمنع إصدار رقم أو تعديله يدوياً.
+  3. يُمنع تكرار رقم أو إعادة استخدام رقم سابق.
+  4. يُمنع تعديل الرقم بعد صدوره.
+  5. **الإلغاء**: المستند المعتمد الذي يُلغى يحتفظ برقمه، وتصبح حالته «ملغي» مع السبب.
+  6. **التعديل الجوهري**: المستند المعتمد الذي يُعدَّل تعديلاً جوهرياً يأخذ رقماً جديداً عند الحاجة، مرتبطاً بالمستند الأصلي.
+  7. **السجل**: يُسجَّل لكل مستند بياناته ورقمه وتاريخ إصداره والجهة المسؤولة عنه.
+  8. **الوارد**: المستندات الواردة تأخذ رقم قيد داخلياً، ويبقى معها رقمها الأصلي من الجهة المرسلة.
+- **التصنيفات الجديدة** تُضاف من إعدادات النظام بعد موافقة «إدارة الجودة والتطوير».
+
+**جدول التصنيفات (26 رمزاً)**
+
+| المجموعة | الرمز | الاسم العربي | الاسم الإنجليزي |
+|---|---|---|---|
+| العقود | `CTR-SRV` | خدمات | Service Contracts |
+| العقود | `CTR-OPS` | تشغيلي | Operational Contracts |
+| العقود | `CTR-CSP` | شراكة مجتمعية | Community Partnership Contracts |
+| العقود | `CTR-SUP` | توريد | Supply Contracts |
+| العقود | `CTR-COO` | تعاون | Cooperation Agreements |
+| العقود | `CTR-MFG` | تصنيع | Manufacturing Contracts |
+| العقود | `CTR-INV` | استثمار | Investment Contracts |
+| العقود | `CTR-TRN` | نقل | Transportation Contracts |
+| العقود | `CTR-MNT` | صيانة | Maintenance Contracts |
+| العقود | `CTR-DST` | إتلاف | Destruction Contracts |
+| العقود | `CTR-CLN` | نظافة | Cleaning Contracts |
+| الخطابات | `LTR-OUT` | صادر | Outgoing Letters |
+| الإشعارات | `NTC-REC` | استلام | Receipt Notice |
+| عروض الأسعار | `QTN-GEN` | عام | General Quotation |
+| التقارير | `RPT-MON` | شهري | Monthly Report |
+| التقارير | `RPT-QTR` | ربع سنوي | Quarterly Report |
+| التقارير | `RPT-ANN` | سنوي | Annual Report |
+| الشهادات | `CRT-CMP` | إنجاز | Completion Certificate |
+| المذكرات | `MOU-GEN` | تفاهم | Memorandum of Understanding |
+| المذكرات | `MOU-COO` | تعاون | Memorandum of Cooperation |
+| المحاضر | `MIN-MTG` | اجتماعات | Meeting Minutes |
+| التعاميم | `CIR-ADM` | إدارية | Administrative Circular |
+| المستندات | `POL-DOC` | سياسة | Policy |
+| المستندات | `REG-DOC` | لائحة | Regulation |
+| المستندات | `PRO-DOC` | إجراء | Procedure |
+| المستندات | `MAN-DOC` | دليل | Manual |
+
+### الأحكام (مؤقت حتى اعتماد المالك)
+
+- **C1 — مَن يدير التصنيفات.** «إدارة الجودة والتطوير» ليس لها قسم في النظام، فصلاحية إدارة سجل الأنواع والتصنيفات (إضافة تصنيف، إيقاف تصنيف) لمدير «الحوكمة والرقابة»، من الإعداد `coding.registryEditors` القابل للتغيير. «مؤقت حتى اعتماد المالك».
+- **C2 — ما لا يتغير.** أرقام الطلبات والمهام والتذاكر والفواتير الحالية (`CSR-…`، `TSK-…`، `FRQ-…` وأمثالها) أرقام سجلات تشغيلية، لا مستندات في نطاق السياسة، وتبقى على `PREFIX-YYYY-#####` (CLAUDE.md "Numbering"). الفواتير لها تسلسل الفوترة الإلكترونية. «مؤقت حتى اعتماد المالك».
+- **C3 — الصيغة والعدّاد.** `TYPE-CLASS-YYYY-NNN`؛ السنة هي السنة الميلادية بتوقيت الرياض لحظة الإصدار، والتسلسل ثلاث خانات على الأقل ويكبر بعد 999. لكل (تصنيف، سنة) عدّاد ذري واحد في مجموعة العدّادات المشتركة بالمفتاح `CODE:<التصنيف>:<السنة>`. زيادة العدّاد وصف السجل وحدثه وقيد التدقيق كلها داخل معاملة الاعتماد النهائي للوحدة المالكة: إن تراجعت المعاملة تراجع الرقم معها، فلا فراغ ولا تكرار. فهرس فريد على الرقم وعلى (التصنيف، السنة، التسلسل). «مؤقت حتى اعتماد المالك».
+- **C4 — مصدر الرقم الوحيد.** الرقم يصدر فقط من دالة الخدمة `issueCode` التي تستدعيها الوحدة داخل معاملة الاعتماد النهائي لمستندها؛ لا يوجد مسار في الواجهة البرمجية يصدر رقماً أو يعدّله أو يحذفه، وكل كتابة على «سجل الترميز» تُرفض (405) لأي مستخدم، مدير الحوكمة والإدارة التنفيذية ضمنهم. مدخلات الدالة صارمة: أي رقم أو تسلسل أو سنة أو حقل غير معروف يُرفض. استدعاؤها مرة ثانية للمستند نفسه في التصنيف نفسه يعيد رقمه الحي دون إصدار جديد، وفي تصنيف آخر يُرفض (409)، والمستند الملغى أو المستبدل لا يأخذ منها رقماً جديداً. للمستند رقم «معتمد» واحد على الأكثر، يحرسه فهرس فريد. «مؤقت حتى اعتماد المالك».
+- **C5 — الإصدار المعدّل.** التعديل الجوهري (`issueAmendedCode`) يأخذ رقماً جديداً من سلسلة التصنيف نفسه لسنة الإصدار، مربوطاً بالأصل في الاتجاهين (`amendsCode` في الجديد و`amendedBy` في الأصل) مع سبب التعديل الإلزامي. حالة الأصل تصبح «مستبدل بإصدار معدّل»، فيبقى رقم معتمد واحد هو الجديد. الإصدار المعدّل للمستند نفسه أو لسجل جديد يمثل النسخة المعدّلة. لا يُعدَّل ولا يُلغى رقم ملغى أو مستبدل. «مؤقت حتى اعتماد المالك».
+- **C6 — الإلغاء.** `cancelCode` تستدعيها الوحدة المالكة حين تلغي المستند المعتمد، في معاملتها، بسبب إلزامي؛ تصبح الحالة «ملغي» ويبقى الرقم ولا يُعطى لغيره أبداً. لا يلغي «سجل الترميز» رقماً من تلقاء نفسه، فلا ينفصل الرقم عن مستنده. «مؤقت حتى اعتماد المالك».
+- **C7 — الوارد.** `registerIncoming` يصدر رقم قيد داخلياً من سلسلة `NTC-REC` (إشعار استلام) ويحفظ معه رقم المستند لدى الجهة المرسلة واسمها، وكلاهما إلزامي. سلسلة `NTC-REC` لا تصدر إلا من «تسجيل وارد»، ولا يصدر لرقم قيد وارد إصدار معدّل. ربط سجل الوارد في الحوكمة بها من NUM2. «مؤقت حتى اعتماد المالك».
+- **C8 — البذر والتصنيف الموقوف.** الرموز الـ26 تُبذر عند كل تشغيل (وفي البيانات التجريبية) دون الكتابة فوق ما في السجل، فالإيقاف يبقى. التصنيف الموقوف لا يصدر عليه رقم جديد ولا إصدار معدّل، وتبقى أرقامه في السجل، ويُعاد تفعيله. ملاحظة الإيقاف اختيارية. «مؤقت حتى اعتماد المالك».
+- **C9 — ما يُعدَّل في السجل.** لا يُحذف تصنيف ولا يُعدَّل رمزه أبداً. أسماء الرموز الـ26 هي نص السياسة ولا تُعدَّل من الشاشة (تتغير بإصدار جديد من السياسة). التصنيف المضاف من الشاشة يُعدَّل اسمه العربي والإنجليزي فقط ما دام لم يصدر عليه رقم. الرمز ثلاثة أحرف إنجليزية للنوع وثلاثة للتصنيف (تُحوَّل إلى أحرف كبيرة)؛ التصنيف تحت نوع موجود يتبع مجموعة النوع، والنوع الجديد يلزمه اسم مجموعة. «مرجع موافقة إدارة الجودة والتطوير» حقل اختياري يُحفظ مع التصنيف. «مؤقت حتى اعتماد المالك».
+- **C10 — من يقرأ.** «سجل الترميز»: أعضاء «الحوكمة والرقابة» (الموظفون والمدير) والإدارة التنفيذية يرون كل الأرقام، ومدير القسم يرى أرقام قسمه (الصلاحية `coding.register` بنطاق القسم)، وغيرهم يُرفض (403)، ومدير النظام ضمنهم. رقم خارج نطاق القارئ «غير موجود» (404). التصدير (Excel وPDF) بالنطاق والتصفية نفسيهما ويُسجَّل في التدقيق. شاشة «الترميز» يقرؤها من يرى السجل كله ومن يدير التصنيفات. الصفحتان `/coding/register` و`/coding/settings` في قائمة «الحوكمة والرقابة» كما «الخطابات الصادرة». «مؤقت حتى اعتماد المالك».
+- **C11 — من يغيّر `coding.registryEditors`.** أحد الأدوار المذكورة فيه فقط، من شاشة «الترميز»؛ شاشة الإعدادات العامة ترفضه، فلا يمنح مدير النظام نفسه إدارة السجل. القائمة لا تكون فارغة وتقبل أدواراً معروفة فقط. «مؤقت حتى اعتماد المالك».
+- **C12 — السجل لا يتغير ولا يُحذف.** صف لكل رقم لا يُحذف أبداً؛ ما سُجّل عند الإصدار (الرقم والتصنيف والسنة والتسلسل والمستند وعنوانه وقسمه ورابطه وتاريخ الإصدار ومُصدره وبيانات الوارد) لا يتغير، ويرفض النموذج نفسه أي تعديل عليه أو حذف. «نوع المستند» في السجل هو مجموعة النوع في جدول السياسة («العقود») و«التصنيف» اسم التصنيف («خدمات»)، والرابط صفحة داخل النظام تبدأ بـ«/». أحداث كل رقم (إصدار، قيد وارد، إصدار معدّل، استبدال، إلغاء) في مجموعة إلحاقية، وكل إصدار وإلغاء وإصدار معدّل وتغيير في التصنيفات أو في من يديرها في سجل التدقيق. «مؤقت حتى اعتماد المالك».
+- **C13 — بيانات العرض.** لا تُبذر أرقام تجريبية: «سجل الترميز» فارغ حتى تربط NUM2 مستندات الأقسام. «مؤقت حتى اعتماد المالك».
+
+### ما تستدعيه NUM2 (`apps/api/src/core/coding`)
+
+- `issueCode({ classification, documentType, documentId, title, departmentId, link }, actor, session?, now?)` → الرقم (`reused: true` إن كان للمستند رقمه).
+- `registerIncoming({ documentType, documentId, title, departmentId, link, originalNumber, senderName }, actor, session?, now?)`.
+- `cancelCode({ code, documentType, documentId }, reason, actor, session?, now?)` و`issueAmendedCode({ code, documentType, documentId }, { reason, documentType?, documentId?, title?, departmentId?, link? }, actor, session?, now?)` — الرقم يُسمّى مع مستنده، فلا يلغي قسمٌ رقم مستند غيره ولا يعدّله (409).
+- القراءة: `liveCodeOf(documentType, documentId)` و`codesOf(documentType, documentId)` و`getCode(code)`.
+- **المراجعة المستقلة (2026-12-23)** — صُلّح: عدّاد السلسلة يُنشأ بالزيادة الذرية نفسها داخل معاملة المستند (لا صف يُنشأ قبلها خارجها فيصطدم أول رقم في كل سنة بلقطة المعاملة)؛ `cancelCode` و`issueAmendedCode` يأخذان الرقم مع نوع المستند ومعرّفه ويرفضان رقم مستند آخر؛ اختبارات رفض «تفعيل» تصنيف و`GET /coding/settings` لغير المحررين؛ لا تُحفظ قائمة `coding.registryEditors` لا يحملها مستخدم نشط (وإلا انقفل السجل)؛ شارة «مؤقت» لإعداد الترميز في صفحة الإعدادات العامة بصيغة المالك. باقٍ «مؤقت حتى اعتماد المالك»: لا زر «تأكيد» لإعداد `coding.registryEditors` (التأكيد العام يرفض مجموعة الترميز)؛ `approvalRef` اختياري عند إضافة تصنيف — هل تلزم موافقة «إدارة الجودة والتطوير» بمرجع؟؛ مدير قسم المبيعات أو التشغيل يجد «سجل الترميز» تحت مجموعة «الحوكمة والرقابة» في القائمة (C10).
+
 ## 48. فحص أمني قبل الإطلاق (2026-12-23)
 
 [CLAUDE.md "Serverless rules", golden rule 1; §1; §41.] On 2026-12-23 the owner asked for a security review before the launch («سو المفيد»). Already in place and not redone: the login attempt limit and account lock, `helmet`, the httpOnly and sameSite session cookie, CORS on `APP_URL`, the CloudFront origin check, the secrets in SSM and in GitHub's secrets. The work goes on `infra-security-<topic>` branches: `infra-security-ci` (secret scanning of the whole git history, the dependency audit, Dependabot), then `infra-security-api` (CSRF by `Origin`, the CSP made ready to enforce, the security tests, `docs/SECURITY_CHECKLIST.md`). A leaked secret is never copied anywhere, not even into this file: only its file and commit are named here, under «يحتاج قرار: تدوير مفتاح». Every choice below that the owner did not make is **«مؤقت حتى اعتماد المالك»**.
