@@ -32,9 +32,14 @@ import {
   Table,
   Td,
   QueryError,
+  FormActions,
+  DateInput,
+  activeFilterCount,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useHrLookups, type EmployeeRow } from './_data';
+import { TAP_ROW } from './_ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 
 export const statusTone: Record<EmployeeStatus, 'green' | 'blue' | 'amber' | 'red' | 'slate' | 'brand'> = {
   active: 'green',
@@ -172,7 +177,15 @@ export function EmployeesPage() {
           </Alert>
         )}
         <DrillNotice active={!!drillLabel} label={drillLabel} clearTo="/hr/employees" />
-        <div className="mb-3 grid gap-2 sm:grid-cols-3">
+        <FilterBar
+          className="mb-3 grid gap-2 sm:grid-cols-3"
+          active={activeFilterCount({ q, dept, status })}
+          onClear={() => {
+            setQ('');
+            setDept('');
+            setStatus('');
+          }}
+        >
           <Input placeholder={t('hr.searchHint')} value={q} onChange={(e) => setQ(e.target.value)} />
           <Select value={dept} onChange={(e) => setDept(e.target.value)}>
             <option value="">
@@ -194,7 +207,7 @@ export function EmployeesPage() {
               </option>
             ))}
           </Select>
-        </div>
+        </FilterBar>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />
         ) : list.isLoading ? (
@@ -273,10 +286,10 @@ export function EmployeesPage() {
               <Input dir="ltr" {...form.register('identityNumber', { required: true })} />
             </Field>
             <Field label={t('hr.identityExpiry')}>
-              <Input type="date" dir="ltr" {...form.register('identityExpiry')} />
+              <DateInput {...form.register('identityExpiry')} />
             </Field>
             <Field label={t('hr.birthDate')}>
-              <Input type="date" dir="ltr" {...form.register('birthDate')} />
+              <DateInput {...form.register('birthDate')} />
             </Field>
             <Field label={t('auth.email')} required>
               <Input type="email" dir="ltr" {...form.register('workEmail', { required: true })} />
@@ -334,23 +347,23 @@ export function EmployeesPage() {
               </Select>
             </Field>
             <Field label={t('hr.hireDate')} required>
-              <Input type="date" dir="ltr" {...form.register('hireDate', { required: true })} />
+              <DateInput {...form.register('hireDate', { required: true })} />
             </Field>
             <Field label={t('hr.basicSalary')}>
               <Input dir="ltr" inputMode="decimal" {...form.register('basicSalary')} />
             </Field>
           </div>
-          <label className="flex items-center gap-2 text-sm">
+          <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
             <input type="checkbox" {...form.register('createAccount')} /> {t('hr.createAccount')}
           </label>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={form.formState.isSubmitting}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
 
@@ -362,9 +375,9 @@ export function EmployeesPage() {
           <code dir="ltr" className="block rounded bg-slate-100 px-3 py-2 text-lg tracking-wider">
             {temp?.password}
           </code>
-          <div className="flex justify-end">
+          <FormActions>
             <Button onClick={() => setTemp(undefined)}>{t('actions.close')}</Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
     </>

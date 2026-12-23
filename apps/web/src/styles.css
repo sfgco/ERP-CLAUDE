@@ -103,12 +103,21 @@ button {
     min-width: 2.75rem;
     min-height: 2.75rem;
   }
-  .ui-table > tbody > tr > td[data-col='lead'] + td[data-col='title'] {
+  /* `~`, not `+`: a hidden number or date column may sit between the checkbox and the heading (DECISIONS §46 M4). */
+  .ui-table > tbody > tr > td[data-col='lead'] ~ td[data-col='title'] {
     align-self: center;
   }
   .ui-table > tbody > tr > td[data-col='title'] {
     flex: 1 1 0%;
     font-weight: 600;
+  }
+  /* The checkbox and the heading open the card even when a detail column comes before them in the row: an opened
+     «عرض التفاصيل» draws that detail after the heading, not above it (DECISIONS §46 M4). */
+  .ui-table > tbody > tr > td[data-col='lead'] {
+    order: -2;
+  }
+  .ui-table > tbody > tr > td[data-col='title'] {
+    order: -1;
   }
   .ui-table > tbody > tr > td[data-label]::before {
     content: attr(data-label);
@@ -198,14 +207,18 @@ button {
     padding: 0 1rem;
     box-shadow: 0 -10px 25px -5px rgb(15 23 42 / 0.15);
   }
-  /* One field a row in the sheet, whether the page drew the fields as a grid or as a wrapping row. */
+  /* One field a row in the sheet, whether the page drew the fields as a grid or as a wrapping row. A wrapping row
+     (`flex flex-wrap`) does not wrap in the sheet: a column taller than the sheet would wrap into a second column off
+     the screen; it scrolls down instead, and no field is squeezed to fit. */
   .ui-filter-bar-open {
     grid-template-columns: minmax(0, 1fr);
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: stretch;
   }
   .ui-filter-bar-open > * {
     grid-column: 1 / -1;
+    flex-shrink: 0;
   }
   .ui-filter-bar-open > .ui-filter-bar-head,
   .ui-filter-bar-open > .ui-filter-bar-foot {

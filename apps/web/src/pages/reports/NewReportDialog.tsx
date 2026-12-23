@@ -7,7 +7,18 @@ import { Paperclip, X } from 'lucide-react';
 import { EVENT_REPORT_TYPE } from '@eayni/shared';
 import { post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
-import { Alert, Button, Dialog, Field, Input, QueryError, Select, Textarea } from '@/shared/ui';
+import {
+  Alert,
+  Button,
+  DateInput,
+  Dialog,
+  Field,
+  FormActions,
+  Input,
+  QueryError,
+  Select,
+  Textarea,
+} from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { PhotoThumbs } from '@/shared/ui/PhotoThumbs';
@@ -124,7 +135,7 @@ export function NewReportDialog({
                 required
                 error={form.formState.errors.eventDate?.message}
               >
-                <Input type="date" dir="ltr" {...form.register('eventDate', { required })} />
+                <DateInput {...form.register('eventDate', { required })} />
               </Field>
               <Field
                 label={t('reports.event.place')}
@@ -138,12 +149,12 @@ export function NewReportDialog({
             </div>
           </>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label={t('reports.periodFrom')} error={form.formState.errors.periodFrom?.message}>
-              <Input type="date" dir="ltr" {...form.register('periodFrom')} />
+              <DateInput {...form.register('periodFrom')} />
             </Field>
             <Field label={t('reports.periodTo')} error={form.formState.errors.periodTo?.message}>
-              <Input type="date" dir="ltr" {...form.register('periodTo')} />
+              <DateInput {...form.register('periodTo')} />
             </Field>
           </div>
         )}
@@ -172,7 +183,7 @@ export function NewReportDialog({
                       type="button"
                       onClick={() => setPhotos((s) => s.filter((x) => x.attachmentId !== p.attachmentId))}
                       aria-label={t('reports.event.removePhoto', { name: p.fileName })}
-                      className="absolute -top-2 -end-2 rounded-full border border-slate-200 bg-white p-0.5 text-slate-600 hover:text-red-700"
+                      className="absolute -top-2 -end-2 rounded-full border border-slate-200 bg-white p-0.5 text-slate-600 hover:text-red-700 max-md:-top-3 max-md:-end-3 max-md:inline-flex max-md:size-11 max-md:items-center max-md:justify-center"
                     >
                       <X className="size-3" aria-hidden />
                     </button>
@@ -192,14 +203,14 @@ export function NewReportDialog({
             ))}
           </div>
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={form.formState.isSubmitting}>
             {t('reports.send')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

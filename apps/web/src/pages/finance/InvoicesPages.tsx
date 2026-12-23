@@ -9,12 +9,13 @@ import { localInputToIso } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { openSignedUrl } from '@/lib/download';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, FormActions, DateInput, activeFilterCount } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { DrillBanner, useDrill, type DrillKey } from '../sales/DrillFilters';
 import { collectionTone } from '../sales/pricing/_data';
 import { finError, qs, sar, type PartyRow } from './_data';
-import { Money, MoneyInput, Row } from './_ui';
+import { Money, MoneyInput, Row, TAP, TAP_ROW } from './_ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 
 /**
  * «الفواتير الصادرة» in Finance [FIN §7 ب, §10; DECISIONS §30 Q1–Q3, Q10, Q11 — F5]. The current accounting program
@@ -215,7 +216,16 @@ export function FinInvoicesPage() {
         </div>
       )}
       <DrillBanner keys={DRILL} />
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <FilterBar
+        className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
+        active={activeFilterCount(sp, { ignore: ['tab', ...DRILL] })}
+        onClear={() => {
+          // The tab and a dashboard's drill-down (its own banner and «إلغاء») stay; only the list's filters clear (M5).
+          const next = new URLSearchParams();
+          for (const k of ['tab', ...DRILL]) for (const v of sp.getAll(k)) next.append(k, v);
+          setSp(next, { replace: true });
+        }}
+      >
         <Input value={val('q')} onChange={(e) => set('q', e.target.value)} placeholder={t('fin.inv.searchPlaceholder')} aria-label={t('actions.search')} />
         {tab === 'notes' ? (
           <>
@@ -253,17 +263,17 @@ export function FinInvoicesPage() {
                 </option>
               ))}
             </Select>
-            <label className="flex items-center gap-2 text-sm">
+            <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
               <input type="checkbox" checked={val('overdue') === 'true'} onChange={(e) => set('overdue', e.target.checked)} /> {t('fin.inv.overdueOnly')}
             </label>
             {finance && (
-              <label className="flex items-center gap-2 text-sm">
+              <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
                 <input type="checkbox" checked={val('missingPdf') === 'true'} onChange={(e) => set('missingPdf', e.target.checked)} /> {t('fin.inv.missingPdfOnly')}
               </label>
             )}
           </>
         )}
-      </div>
+      </FilterBar>
       <Card>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />
@@ -275,6 +285,7 @@ export function FinInvoicesPage() {
           <NotesTable rows={list.data.items} />
         ) : (
           <Table
+            primary={tab === 'issued' ? [0, 2, 6, 9, 10] : [0, 2, 6, 7]}
             head={[
               t('fin.inv.number'),
               t('fin.inv.externalNumber'),
@@ -291,7 +302,7 @@ export function FinInvoicesPage() {
             {list.data.items.map((inv) => (
               <tr key={inv._id} className="hover:bg-slate-50">
                 <Td className="tabular text-xs">
-                  <Link className="text-brand-700 hover:underline" to={`/finance/invoices/${inv._id}`}>
+                  <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/finance/invoices/${inv._id}`}>
                     {inv.number ?? t('fin.inv.noNumberYet')}
                   </Link>
                 </Td>
@@ -370,11 +381,11 @@ function NotesTable({ rows }: { rows: InvoiceListRow[] }) {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
   return (
-    <Table head={[t('fin.inv.number'), t('fin.inv.externalNumber'), t('fin.note.type'), t('fin.note.original'), t('fin.inv.customer'), t('fin.note.reason'), t('fin.inv.notes.date'), t('fin.inv.total'), t('common.status')]}>
+    <Table primary={[0, 2, 4, 7, 8]} head={[t('fin.inv.number'), t('fin.inv.externalNumber'), t('fin.note.type'), t('fin.note.original'), t('fin.inv.customer'), t('fin.note.reason'), t('fin.inv.notes.date'), t('fin.inv.total'), t('common.status')]}>
       {rows.map((n) => (
         <tr key={n._id} className="hover:bg-slate-50">
           <Td className="tabular text-xs">
-            <Link className="text-brand-700 hover:underline" to={`/finance/invoices/${n._id}`}>
+            <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/finance/invoices/${n._id}`}>
               {n.number ?? t('fin.inv.noNumberYet')}
             </Link>
           </Td>
@@ -382,7 +393,7 @@ function NotesTable({ rows }: { rows: InvoiceListRow[] }) {
           <Td>{n.docTypeAr}</Td>
           <Td className="tabular text-xs">
             {n.originalInvoiceId ? (
-              <Link className="text-brand-700 hover:underline" to={`/finance/invoices/${n.originalInvoiceId}`}>
+              <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/finance/invoices/${n.originalInvoiceId}`}>
                 {n.originalExternalNumber ?? n.originalNumber}
                 {n.originalNumber && n.originalExternalNumber ? <span className="block text-slate-500">{n.originalNumber}</span> : null}
               </Link>
@@ -558,7 +569,7 @@ export function FinInvoicePage() {
         {inv.originalInvoiceId && (
           <Card title={t('fin.note.title')}>
             <Row label={t('fin.note.original')}>
-              <Link className="text-brand-700 hover:underline" to={`/finance/invoices/${inv.originalInvoiceId}`}>
+              <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/finance/invoices/${inv.originalInvoiceId}`}>
                 {inv.originalNumber} — {inv.originalExternalNumber}
               </Link>
             </Row>
@@ -598,7 +609,7 @@ export function FinInvoicePage() {
               {(inv.notesOnInvoice ?? []).map((n) => (
                 <tr key={n._id}>
                   <Td className="tabular">
-                    <Link className="text-brand-700 hover:underline" to={`/finance/invoices/${n._id}`}>
+                    <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/finance/invoices/${n._id}`}>
                       {n.number ?? t('fin.inv.noNumberYet')}
                     </Link>
                   </Td>
@@ -631,7 +642,7 @@ export function FinInvoicePage() {
                 <tr key={i}>
                   <Td className="tabular text-xs">
                     {p.receiptId && finance ? (
-                      <Link className="text-brand-700 hover:underline" to={`/finance/receipts/${p.receiptId}`}>
+                      <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/finance/receipts/${p.receiptId}`}>
                         {p.receiptNumber}
                       </Link>
                     ) : (
@@ -812,20 +823,20 @@ function LinesEditor({ inv }: { inv: InvoiceFile }) {
         <LinesFields lines={lines} onChange={setLines} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label={t('fin.inv.supplyDate')}>
-            <Input type="date" dir="ltr" value={v.supplyDate} onChange={(e) => setV({ ...v, supplyDate: e.target.value })} />
+            <DateInput value={v.supplyDate} onChange={(e) => setV({ ...v, supplyDate: e.target.value })} />
           </Field>
           <Field label={t('fin.inv.dueDate')} hint={t('fin.inv.dueDateHint')}>
-            <Input type="date" dir="ltr" value={v.dueDate} onChange={(e) => setV({ ...v, dueDate: e.target.value })} />
+            <DateInput value={v.dueDate} onChange={(e) => setV({ ...v, dueDate: e.target.value })} />
           </Field>
           <Field label={t('fin.inv.notes')}>
             <Input value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} />
           </Field>
         </div>
-        <div className="flex justify-end">
+        <FormActions>
           <Button type="submit" loading={m.isPending}>
             {t('fin.inv.saveDraft')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Card>
   );
@@ -857,14 +868,14 @@ function AttachPdfDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => vo
         <Field label={t('fin.inv.programPdf')} required>
           <FileUploader onUploaded={(r) => setPdf(r.attachmentId)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button disabled={!pdf} loading={m.isPending} onClick={() => m.mutate()}>
             {t('fin.inv.attachPdf')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -905,7 +916,7 @@ function IssueDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => void }
             <Input type="datetime-local" dir="ltr" value={v.issueDateTime} onChange={(e) => setV({ ...v, issueDateTime: e.target.value })} required />
           </Field>
           <Field label={t('fin.inv.dueDate')} required>
-            <Input type="date" dir="ltr" value={v.dueDate} onChange={(e) => setV({ ...v, dueDate: e.target.value })} required />
+            <DateInput value={v.dueDate} onChange={(e) => setV({ ...v, dueDate: e.target.value })} required />
           </Field>
           <Field label={t('fin.inv.programPdf')} required hint={t('fin.inv.pdfRequiredHint')}>
             <FileUploader onUploaded={(r) => setPdf(r.attachmentId)} />
@@ -916,14 +927,14 @@ function IssueDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => void }
             <Input value={v.differenceReason} onChange={(e) => setV({ ...v, differenceReason: e.target.value })} required />
           </Field>
         )}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending}>
             {t('fin.inv.issue')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -949,14 +960,14 @@ function DiscardDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => void
         <Field label={t('fin.inv.discardReason')} required>
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} required minLength={3} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" variant="danger" loading={m.isPending}>
             {t('fin.inv.discard')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -980,14 +991,14 @@ function DecideOtherDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => 
         <Field label={t('fin.inv.decisionNote')} hint={t('fin.inv.rejectNeedsNote')}>
           <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="danger" loading={m.isPending} disabled={!note.trim()} onClick={() => m.mutate('reject')}>
             {t('fin.inv.reject')}
           </Button>
           <Button loading={m.isPending} onClick={() => m.mutate('approve')}>
             {t('fin.inv.approve')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -1039,15 +1050,15 @@ function SendDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => void })
         <div className="space-y-3">
           <Alert kind="success">{t('fin.inv.sendDraftReady')}</Alert>
           {sent.emailState === 'draft_unsent' && <p className="text-sm text-slate-600">{t('fin.inv.sendConfirmHint')}</p>}
-          <div className="flex flex-wrap justify-end gap-2">
+          <FormActions>
             <a href={sent.mailto}>
-              <Button>{t('fin.inv.openMail')}</Button>
+              <Button className="max-md:w-full">{t('fin.inv.openMail')}</Button>
             </a>
             {sent.emailState === 'draft_unsent' && <ConfirmSentButton invoiceId={inv._id} messageId={sent.emailMessageId} onDone={onClose} />}
             <Button variant="secondary" onClick={onClose}>
               {t('actions.close')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       ) : (
         <form
@@ -1064,14 +1075,14 @@ function SendDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => void })
           <Field label={t('fin.inv.notes')}>
             <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={onClose}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={m.isPending}>
               {t('fin.inv.send')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       )}
     </Dialog>
@@ -1126,7 +1137,7 @@ function OtherDraftDialog({ onClose, opsJob }: { onClose: () => void; opsJob?: {
                 <ul className="mt-2 space-y-1">
                   {found.data.items.map((p) => (
                     <li key={p._id}>
-                      <button type="button" className="w-full rounded border border-slate-200 px-3 py-1.5 text-start text-sm hover:border-brand-300" onClick={() => setParty(p)}>
+                      <button type="button" className={cx('w-full rounded border border-slate-200 px-3 py-1.5 text-start text-sm hover:border-brand-300', TAP_ROW)} onClick={() => setParty(p)}>
                         {p.legalNameAr}
                       </button>
                     </li>
@@ -1140,14 +1151,14 @@ function OtherDraftDialog({ onClose, opsJob }: { onClose: () => void; opsJob?: {
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} required minLength={3} />
         </Field>
         {!opsJob && <LinesFields lines={lines} onChange={setLines} />}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending} disabled={!opsJob && !party}>
             {t('fin.inv.prepareDraft')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -1201,14 +1212,14 @@ function NoteDialog({ inv, docType, onClose }: { inv: InvoiceFile; docType: 'cre
           <Textarea value={details} onChange={(e) => setDetails(e.target.value)} />
         </Field>
         <LinesFields lines={lines} onChange={setLines} />
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending}>
             {t('fin.inv.prepareDraft')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -1256,14 +1267,14 @@ function ApplyCreditDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => 
         <Field label={t('fin.inv.amount')} required hint={target ? t('fin.note.maxHint', { amount: sar(Math.min(target.remainingHalalas, inv.creditAvailableHalalas ?? 0)) }) : undefined}>
           <MoneyInput value={amount} onChange={setAmount} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending} disabled={!invoiceId || !amount}>
             {t('fin.note.applyCredit')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -1294,14 +1305,14 @@ function RefundDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => void 
         <Field label={t('fin.inv.notes')}>
           <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending} disabled={!amount}>
             {t('fin.note.refund')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -1356,7 +1367,7 @@ export function FinInvoicesReadyPage() {
         ) : !list.data?.items.length ? (
           <EmptyState title={t('fin.inv.readyEmpty')} />
         ) : (
-          <Table head={[t('fin.inv.readyKind'), t('fin.inv.sourceNumber'), t('fin.inv.customer'), t('fin.inv.readyDetail'), t('fin.inv.readyAmount'), t('fin.inv.readySince'), t('common.actions')]}>
+          <Table primary={[0, 1, 2, 4]} head={[t('fin.inv.readyKind'), t('fin.inv.sourceNumber'), t('fin.inv.customer'), t('fin.inv.readyDetail'), t('fin.inv.readyAmount'), t('fin.inv.readySince'), t('common.actions')]}>
             {list.data.items.map((r) => (
               <tr key={r.key} className={cx('hover:bg-slate-50', r.billingRequest && 'bg-amber-50')}>
                 <Td className="text-xs">{r.kindAr}</Td>

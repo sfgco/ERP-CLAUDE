@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button } from '@/shared/ui';
+import { TAP_H } from './_mobile';
 
 /**
  * Dashboard drill-downs [SAL §13 «الضغط على أي مؤشر للانتقال إلى تفاصيل البيانات»]: a card's link carries the exact
@@ -84,7 +85,7 @@ export function DrillBanner({ keys, names }: { keys: DrillKey[]; names?: Record<
           </span>
           <Button
             variant="ghost"
-            className="min-h-8 px-2 py-1"
+            className={`min-h-8 px-2 py-1 ${TAP_H}`}
             onClick={() => {
               const next = new URLSearchParams(params);
               for (const k of active) next.delete(k);

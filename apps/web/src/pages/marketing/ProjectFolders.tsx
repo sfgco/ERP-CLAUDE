@@ -9,9 +9,21 @@ import { openSignedUrl } from '@/lib/download';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { FileUploader } from '@/shared/files/FileUploader';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, QueryError, Spinner, cx } from '@/shared/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  cx,
+  Dialog,
+  EmptyState,
+  FormActions,
+  QueryError,
+  Spinner,
+} from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import type { MarketingMeta } from './_data';
+import { TAP_ROW } from './_ui';
 import { ContractDialog, DocumentDialog } from './ProjectFileTabs';
 
 /**
@@ -192,7 +204,7 @@ function FolderView({
                 <div className="min-w-0">
                   <button
                     type="button"
-                    className="text-start font-medium text-brand-700 hover:underline"
+                    className={cx('text-start font-medium text-brand-700 hover:underline', TAP_ROW)}
                     onClick={() => download(i.attachmentId)}
                   >
                     {i.titleAr}
@@ -208,14 +220,18 @@ function FolderView({
               <div className="flex items-center gap-1">
                 {i.expired && <Badge tone="red">{t('mkt.contracts.expired')}</Badge>}
                 {i.versions.length > 1 && (
-                  <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => setVersionsOf(i)}>
+                  <Button
+                    variant="ghost"
+                    className="min-h-9 px-2 py-1 max-md:min-h-11"
+                    onClick={() => setVersionsOf(i)}
+                  >
                     {t('mkt.folders.versions', { n: i.version })}
                   </Button>
                 )}
                 {canDelete(i) && (
                   <Button
                     variant="ghost"
-                    className="min-h-9 px-2 py-1 text-red-700"
+                    className="min-h-9 px-2 py-1 text-red-700 max-md:min-h-11"
                     onClick={() => window.confirm(t('common.deleteConfirm')) && remove.mutate(i)}
                   >
                     {t('actions.delete')}
@@ -245,7 +261,7 @@ function FolderView({
                 </span>
                 <Button
                   variant="secondary"
-                  className="min-h-9 px-2 py-1"
+                  className="min-h-9 px-2 py-1 max-md:min-h-11"
                   onClick={() => download(v.attachmentId)}
                 >
                   {t('mkt.teamFiles.download')}
@@ -296,14 +312,14 @@ function LogoDialog({ projectId, onClose }: { projectId: string; onClose: () => 
           onUploaded={(a) => setAttachment(a.attachmentId)}
           label={t('mkt.folders.logoFile')}
         />
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!attachmentId}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );

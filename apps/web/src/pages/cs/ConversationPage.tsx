@@ -8,10 +8,10 @@ import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { localInputToIso } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, FormActions } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { PRIORITY_TONE, TRANSFER_TONE, useCsMeta, type ActionView, type ConversationFull, type MessageRow } from './_data';
-import { Attachments, FilesInput, LogList, Row, StateBadges, useFiles } from './_ui';
+import { Attachments, FilesInput, LogList, Row, StateBadges, useFiles, TAP, TAP_ROW } from './_ui';
 import { CustomerSearch, NewCustomerDialog } from './CustomerPicker';
 import { NewTransferDialog } from './TransfersPages';
 import { NewLeadDialog, leadStateAr } from './LeadsPage';
@@ -112,7 +112,7 @@ export function ConversationPage() {
                     </p>
                   )}
                   {m.call?.followUpTaskId && (
-                    <Link to={`/tasks/${m.call.followUpTaskId}`} className="mt-1 inline-block text-xs text-brand-700 hover:underline">
+                    <Link to={`/tasks/${m.call.followUpTaskId}`} className={`mt-1 inline-block text-xs text-brand-700 hover:underline ${TAP}`}>
                       {t('cs.msg.followUpTask', { number: m.call.followUpTaskNumber })}
                     </Link>
                   )}
@@ -165,7 +165,7 @@ export function ConversationPage() {
             {c.waitedMinutes > 0 && <Row label={t('cs.conv.waited')}>{t('cs.conv.minutes', { n: c.waitedMinutes })}</Row>}
             {c.previous && (
               <Row label={t('cs.conv.previous')}>
-                <Link to={`/cs/conversations/${c.previous._id}`} className="text-brand-700 hover:underline tabular">
+                <Link to={`/cs/conversations/${c.previous._id}`} className={`text-brand-700 hover:underline tabular ${TAP}`}>
                   {c.previous.number}
                 </Link>
               </Row>
@@ -188,7 +188,7 @@ export function ConversationPage() {
           <Card title={t('cs.conv.customer')}>
             {c.customer ? (
               <>
-                <Link to={`/cs/customers/${c.customer._id}`} className="font-medium text-brand-700 hover:underline">
+                <Link to={`/cs/customers/${c.customer._id}`} className={`font-medium text-brand-700 hover:underline ${TAP}`}>
                   {c.customer.nameAr}
                 </Link>
                 <Row label={t('cs.customer.number')}>
@@ -236,7 +236,7 @@ export function ConversationPage() {
                 {c.transfers.map((x) => (
                   <li key={x._id} className="py-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Link to={`/cs/transfers/${x._id}`} className="font-medium text-brand-700 hover:underline">
+                      <Link to={`/cs/transfers/${x._id}`} className={`font-medium text-brand-700 hover:underline ${TAP}`}>
                         {x.toDepartmentAr} — {x.topic}
                       </Link>
                       <Badge tone={x.overdue ? 'red' : TRANSFER_TONE[x.state]}>{x.stateAr}</Badge>
@@ -265,7 +265,7 @@ export function ConversationPage() {
               <ul className="divide-y divide-slate-100 text-sm">
                 {c.earlier.map((e) => (
                   <li key={e._id} className="py-1.5">
-                    <Link to={`/cs/conversations/${e._id}`} className="font-medium text-brand-700 hover:underline">
+                    <Link to={`/cs/conversations/${e._id}`} className={`font-medium text-brand-700 hover:underline ${TAP}`}>
                       {e.subject}
                     </Link>
                     <div className="text-xs text-slate-500">
@@ -365,7 +365,7 @@ function Composer({ id, onDone }: { id: string; onDone: (c: ConversationFull) =>
       </Field>
       {kind === 'call' && (
         <div className="space-y-3 rounded-lg border border-slate-200 p-3">
-          <label className="flex items-center gap-2 text-sm">
+          <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
             <input type="checkbox" checked={followUp} onChange={(e) => setFollowUp(e.target.checked)} />
             {t('cs.msg.followUp')}
           </label>
@@ -385,11 +385,11 @@ function Composer({ id, onDone }: { id: string; onDone: (c: ConversationFull) =>
       {kind === 'internal_note' && <p className="text-xs text-amber-800">{t('cs.msg.internalHint')}</p>}
       <FilesInput files={files} onChange={setFiles} label={t('cs.conv.attachments')} />
       {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-      <div className="flex justify-end">
+      <FormActions>
         <Button type="submit" loading={m.isPending}>
           {t('cs.msg.save')}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }
@@ -450,14 +450,14 @@ function ActionDialog({ id, action, onClose, onDone }: { id: string; action: Act
           </Field>
         )}
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending}>
             {t('actions.confirm')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -484,14 +484,14 @@ function RatingDialog({ id, onClose, onDone }: { id: string; onClose: () => void
           <Input value={comment} onChange={(e) => setComment(e.target.value)} />
         </Field>
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button loading={m.isPending} onClick={() => m.mutate()}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -524,14 +524,14 @@ function AssignDialog({ c, onClose, onDone }: { c: ConversationFull; onClose: ()
           </Field>
         )}
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button loading={m.isPending} disabled={!assignee} onClick={() => m.mutate()}>
             {t('actions.confirm')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -600,14 +600,14 @@ function EditDialog({ c, onClose, onDone }: { c: ConversationFull; onClose: () =
         )}
         <FilesInput files={files} onChange={setFiles} label={t('cs.conv.attachments')} />
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -654,14 +654,14 @@ function EmailDialog({ c, onClose, onDone }: { c: ConversationFull; onClose: () 
             {t('cs.share.openMail')}
           </a>
           {mark.isError && <Alert kind="error">{errorMessage(mark.error)}</Alert>}
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={onClose}>
               {t('actions.close')}
             </Button>
             <Button loading={mark.isPending} onClick={() => mark.mutate()}>
               {t('cs.email.markSent')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       ) : (
         <form
@@ -687,7 +687,7 @@ function EmailDialog({ c, onClose, onDone }: { c: ConversationFull; onClose: () 
             <div className="space-y-1">
               <div className="text-sm font-medium text-slate-700">{t('cs.email.attachFromConversation')}</div>
               {files.map((a, i) => (
-                <label key={a} className="flex items-center gap-2 text-sm">
+                <label key={a} className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
                   <input type="checkbox" checked={picked.includes(a)} onChange={(e) => setPicked(e.target.checked ? [...picked, a] : picked.filter((x) => x !== a))} />
                   {t('cs.common.attachment', { n: i + 1 })}
                 </label>
@@ -696,14 +696,14 @@ function EmailDialog({ c, onClose, onDone }: { c: ConversationFull; onClose: () 
           )}
           <p className="text-xs text-slate-500">{t('cs.email.policyHint')}</p>
           {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={onClose}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={m.isPending}>
               {t('actions.send')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       )}
     </Dialog>

@@ -106,7 +106,7 @@ export function TaskDialog({ id, onClose }: { id: string | null; onClose: () => 
             {task.source && (
               <Link
                 to={recordLink(task.source.type, task.source.id) ?? '#'}
-                className="text-xs text-brand-700 hover:underline"
+                className="text-xs text-brand-700 hover:underline max-md:py-3.5"
               >
                 {t(`tasks.sources.${task.source.type}`)} {task.source.label ?? ''}
               </Link>

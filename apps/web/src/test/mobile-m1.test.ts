@@ -68,20 +68,26 @@ describe('M1 point 1 — a table row is a card on a phone', () => {
     expect(l.roles).toEqual(['detail', 'title', 'detail', 'detail', 'primary', 'detail']);
   });
 
-  it('a row: labels on primary and detail cells, the toggle on the first shared detail cell', () => {
+  it('a row: labels on primary and detail cells, the toggle after the last cell the card shows (M4)', () => {
     const l = cardLayout(['#', 'الدورة', 'الجهة', 'التاريخ', 'الحالة']);
     const plan = rowPlan(
       [1, 1, 1, 1, 1].map(() => ({ span: 1, managed: true })),
       l,
     );
     expect(plan.map((p) => p.label)).toEqual(['', 'الدورة', 'الجهة', 'التاريخ', 'الحالة']);
-    expect(plan.map((p) => p.toggle)).toEqual([false, false, false, true, false]);
+    expect(plan.map((p) => p.toggle)).toEqual([false, false, true, false, false]);
     // A raw <td> is shown as it is and never carries the toggle.
     const raw = rowPlan(
       [true, true, true, false, true].map((managed) => ({ span: 1, managed })),
       l,
     );
-    expect(raw.map((p) => p.toggle)).toEqual([false, false, false, false, true]);
+    expect(raw.map((p) => p.toggle)).toEqual([false, false, true, false, false]);
+    // Only raw cells shown: the first shared detail cell carries it.
+    const lone = rowPlan(
+      [false, false, false, true, true].map((managed) => ({ span: 1, managed })),
+      l,
+    );
+    expect(lone.map((p) => p.toggle)).toEqual([false, false, false, true, false]);
   });
 
   it('a merged cell: a total line shows whole; a lone merged cell is one message, not a card', () => {

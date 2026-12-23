@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { salesPeriodMonths } from '@eayni/shared';
-import { Input, Select } from '@/shared/ui';
+import { Input, Select, DateInput } from '@/shared/ui';
 import { currentPeriod } from './_data';
 
 /**
@@ -140,9 +140,8 @@ export function SalesPeriodControl({
       {choice === 'month' && (
         <label className="space-y-1 text-sm text-slate-600">
           <span>{t('sales.period.month')}</span>
-          <Input
+          <DateInput
             type="month"
-            dir="ltr"
             className="w-40"
             value={value.period ?? month}
             onChange={(e) => e.target.value && onChange({ period: e.target.value })}
@@ -177,9 +176,8 @@ export function SalesPeriodControl({
         <>
           <label className="space-y-1 text-sm text-slate-600">
             <span>{t('sales.period.from')}</span>
-            <Input
+            <DateInput
               type="month"
-              dir="ltr"
               className="w-40"
               value={value.from ?? ''}
               // The end never comes before the start: it follows it.
@@ -194,9 +192,8 @@ export function SalesPeriodControl({
           </label>
           <label className="space-y-1 text-sm text-slate-600">
             <span>{t('sales.period.to')}</span>
-            <Input
+            <DateInput
               type="month"
-              dir="ltr"
               className="w-40"
               value={value.to ?? ''}
               onChange={(e) =>

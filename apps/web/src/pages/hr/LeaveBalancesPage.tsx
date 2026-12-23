@@ -8,9 +8,11 @@ import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, FormActions, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { useHrLookups } from './_data';
+import { FILTER_CARD, TAP } from './_ui';
 
 export interface BalanceRow {
   leaveType: LeaveType;
@@ -45,7 +47,8 @@ export function LeaveBalancesPage() {
   const qc = useQueryClient();
   const lk = useHrLookups();
   const [search] = useSearchParams();
-  const [year, setYear] = useState(Number(riyadhToday().slice(0, 4)));
+  const thisYear = Number(riyadhToday().slice(0, 4));
+  const [year, setYear] = useState(thisYear);
   const [q, setQ] = useState('');
   const [departmentId, setDepartmentId] = useState(search.get('departmentId') ?? '');
   const [leaveType, setLeaveType] = useState<LeaveType | ''>('annual');
@@ -110,7 +113,16 @@ export function LeaveBalancesPage() {
         }
       />
       {policies.data?.provisional && <Alert kind="warning">{t('leave.provisionalPolicies')}</Alert>}
-      <Card className="mt-3">
+      <Card className={cx('mt-3', FILTER_CARD)}>
+        <FilterBar
+          active={activeFilterCount({ year, leaveType, departmentId, q }, { defaults: { year: thisYear, leaveType: 'annual' } })}
+          onClear={() => {
+            setYear(thisYear);
+            setLeaveType('annual');
+            setDepartmentId('');
+            setQ('');
+          }}
+        >
         <div className="grid gap-2 sm:grid-cols-4">
           <Field label={t('leave.year')}>
             <Input type="number" dir="ltr" value={year} onChange={(e) => setYear(Number(e.target.value))} />
@@ -139,6 +151,7 @@ export function LeaveBalancesPage() {
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('leave.searchEmployee')} />
           </Field>
         </div>
+        </FilterBar>
       </Card>
       <Card className="mt-3">
         {rows.isError ? (
@@ -148,7 +161,7 @@ export function LeaveBalancesPage() {
         ) : !rows.data?.items.length ? (
           <EmptyState title={t('common.empty')} />
         ) : (
-          <Table head={[t('shifts.employee'), t('leave.type'), t('leave.entitlement'), t('leave.accrued'), t('leave.taken'), t('leave.balance'), '']}>
+          <Table head={[t('shifts.employee'), t('leave.type'), t('leave.entitlement'), t('leave.accrued'), t('leave.taken'), t('leave.balance'), '']} primary={[0, 1, 5]}>
             {rows.data.items.flatMap((r) =>
               r.balances.map((b, i) => (
                 <tr key={`${r.employee._id}-${b.leaveType}`}>
@@ -175,11 +188,11 @@ export function LeaveBalancesPage() {
                   <Td>
                     {i === 0 && (
                       <div className="flex gap-2 text-xs">
-                        <button type="button" className="text-brand-700 hover:underline" onClick={() => setLedgerFor(r.employee._id)}>
+                        <button type="button" className={cx('text-brand-700 hover:underline', TAP)} onClick={() => setLedgerFor(r.employee._id)}>
                           {t('leave.ledger')}
                         </button>
                         {canEdit && (
-                          <button type="button" className="text-brand-700 hover:underline" onClick={() => setEntry({ employeeId: r.employee._id, leaveType: (leaveType || 'annual') as LeaveType, entryType: 'adjustment', days: '', note: '' })}>
+                          <button type="button" className={cx('text-brand-700 hover:underline', TAP)} onClick={() => setEntry({ employeeId: r.employee._id, leaveType: (leaveType || 'annual') as LeaveType, entryType: 'adjustment', days: '', note: '' })}>
                             {t('leave.adjust')}
                           </button>
                         )}
@@ -238,14 +251,14 @@ export function LeaveBalancesPage() {
             <Field label={t('leave.note')} required>
               <Textarea rows={2} value={entry.note} onChange={(e) => setEntry({ ...entry, note: e.target.value })} required minLength={2} />
             </Field>
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button type="button" variant="secondary" onClick={() => setEntry(null)}>
                 {t('actions.cancel')}
               </Button>
               <Button type="submit" loading={addEntry.isPending} disabled={!entry.employeeId || !entry.days || entry.note.trim().length < 2}>
                 {t('actions.save')}
               </Button>
-            </div>
+            </FormActions>
           </form>
         )}
       </Dialog>
@@ -257,14 +270,14 @@ export function LeaveBalancesPage() {
             <Input type="number" dir="ltr" value={year} onChange={(e) => setYear(Number(e.target.value))} />
           </Field>
           <Textarea dir="ltr" rows={8} className="font-mono text-xs" value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={t('leave.importPlaceholder')} />
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setImportOpen(false)}>
               {t('actions.cancel')}
             </Button>
             <Button onClick={() => importMut.mutate()} loading={importMut.isPending} disabled={!csv.trim()}>
               {t('leave.import')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
 

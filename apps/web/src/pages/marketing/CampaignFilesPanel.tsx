@@ -15,6 +15,7 @@ import {
   Dialog,
   EmptyState,
   Field,
+  FormActions,
   Input,
   QueryError,
   Select,
@@ -156,18 +157,22 @@ export function CampaignFilesPanel({ side }: { side: 'marketing' | 'sales' }) {
               <Td>
                 <Button
                   variant="ghost"
-                  className="min-h-9 px-2 py-1"
+                  className="min-h-9 px-2 py-1 max-md:min-h-11"
                   onClick={() => openVersion(f._id, f.version)}
                 >
                   {t('mkt.campaignFiles.download')}
                 </Button>
-                <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => setOpen(f._id)}>
+                <Button
+                  variant="ghost"
+                  className="min-h-9 px-2 py-1 max-md:min-h-11"
+                  onClick={() => setOpen(f._id)}
+                >
                   {t('mkt.campaignFiles.versions')}
                 </Button>
                 {side === 'marketing' && d.can.upload && (
                   <Button
                     variant="ghost"
-                    className="min-h-9 px-2 py-1"
+                    className="min-h-9 px-2 py-1 max-md:min-h-11"
                     onClick={() => setUploading({ fileId: f._id, name: f.name })}
                   >
                     {t('mkt.campaignFiles.newVersion')}
@@ -241,7 +246,7 @@ function CampaignFileDialog({
                   </span>
                   <Button
                     variant="secondary"
-                    className="min-h-9 px-2 py-1"
+                    className="min-h-9 px-2 py-1 max-md:min-h-11"
                     onClick={() => openVersion(f._id, v.version)}
                   >
                     {t('mkt.campaignFiles.download')}
@@ -277,14 +282,14 @@ function CampaignFileDialog({
               )}
             </div>
           )}
-          <div className="flex justify-end gap-2">
+          <FormActions>
             {side === 'marketing' && f.can.addVersion && (
               <Button variant="secondary" onClick={() => onNewVersion(f)}>
                 {t('mkt.campaignFiles.newVersion')}
               </Button>
             )}
             <Button onClick={onClose}>{t('actions.close')}</Button>
-          </div>
+          </FormActions>
         </div>
       )}
     </Dialog>
@@ -363,14 +368,14 @@ function UploadDialog({ fileId, name, onClose }: { fileId?: string; name?: strin
         <Alert kind="info">
           {t('mkt.campaignFiles.salesNotice')} {t('mkt.campaignFiles.noImport')}
         </Alert>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending} disabled={!file || (!fileId && !campaignId)}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
