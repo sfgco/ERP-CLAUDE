@@ -4,7 +4,18 @@ import { useTranslation } from 'react-i18next';
 import { del, get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Button, Card, Field, Input, PageHeader, Spinner, Table, Td, QueryError } from '@/shared/ui';
+import {
+  Button,
+  Card,
+  DateInput,
+  Field,
+  Input,
+  PageHeader,
+  QueryError,
+  Spinner,
+  Table,
+  Td,
+} from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 
 interface H {
@@ -39,7 +50,7 @@ export function HolidaysPage() {
         <Card title={t('admin.holidays.new')}>
           <form onSubmit={add} className="space-y-3" noValidate>
             <Field label={t('common.date')} required>
-              <Input type="date" dir="ltr" {...form.register('date', { required: true })} />
+              <DateInput {...form.register('date', { required: true })} />
             </Field>
             <Field label={t('common.name')} required>
               <Input {...form.register('nameAr', { required: true })} />

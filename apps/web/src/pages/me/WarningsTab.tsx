@@ -13,6 +13,7 @@ import {
   Dialog,
   EmptyState,
   Field,
+  FormActions,
   PageHeader,
   QueryError,
   Spinner,
@@ -20,6 +21,7 @@ import {
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { disciplineTone, type DisciplinaryRow } from '../hr/_h3a';
+import { TAP } from '../_phone';
 
 /**
  * «الإنذارات» [HR §3.7; Labor Law art. 72] (DECISIONS §40 Q13): the actions delivered to me, read-only except the two
@@ -64,7 +66,7 @@ export function MyWarningsTab() {
                   <div className="font-semibold">{a.kindLabelAr}</div>
                   <Link
                     to={`/hr/discipline/${a._id}`}
-                    className="text-xs tabular text-brand-700 hover:underline"
+                    className={`text-xs tabular text-brand-700 hover:underline ${TAP}`}
                   >
                     {a.number}
                   </Link>
@@ -119,7 +121,7 @@ export function MyWarningsTab() {
                 onChange={(e) => setAppeal({ ...appeal, note: e.target.value })}
               />
             </Field>
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button variant="secondary" onClick={() => setAppeal(null)}>
                 {t('actions.cancel')}
               </Button>
@@ -130,7 +132,7 @@ export function MyWarningsTab() {
               >
                 {t('discipline.actions.appeal')}
               </Button>
-            </div>
+            </FormActions>
           </div>
         )}
       </Dialog>

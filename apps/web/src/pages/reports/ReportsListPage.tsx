@@ -8,6 +8,7 @@ import {
   Badge,
   Button,
   Card,
+  DateInput,
   EmptyState,
   Input,
   PageHeader,
@@ -16,9 +17,12 @@ import {
   Spinner,
   Table,
   Td,
+  activeFilterCount,
 } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { NewReportDialog } from './NewReportDialog';
 import { typeLabel, useReportRequests, useReportTypes, useReports, type ReportRequestRow } from './_data';
+import { SheetLabel } from '../_phone';
 
 type View = 'mine' | 'team' | 'all';
 
@@ -69,7 +73,7 @@ export function ReportsListPage({ view: initial }: { view: View }) {
                   <button
                     key={v}
                     onClick={() => setView(v)}
-                    className={`rounded-md px-2.5 py-1.5 ${view === v ? 'bg-brand-700 text-white' : 'text-slate-600'}`}
+                    className={`rounded-md px-2.5 py-1.5 max-md:min-h-11 ${view === v ? 'bg-brand-700 text-white' : 'text-slate-600'}`}
                   >
                     {t(`reports.views.${v}`)}
                   </button>
@@ -101,7 +105,17 @@ export function ReportsListPage({ view: initial }: { view: View }) {
           </ul>
         </Card>
       )}
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {/* On a phone the filters fold behind the filter button, the dates with their words above them [DECISIONS §46 M9]. */}
+      <FilterBar
+        className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
+        active={activeFilterCount({ type, q, from, to })}
+        onClear={() => {
+          setType('');
+          setQ('');
+          setFrom('');
+          setTo('');
+        }}
+      >
         <Select value={type} onChange={(e) => setType(e.target.value)} aria-label={t('reports.type')}>
           <option value="">{t('tickets.allTypes')}</option>
           {types.data?.items.map((x) => (
@@ -111,21 +125,17 @@ export function ReportsListPage({ view: initial }: { view: View }) {
           ))}
         </Select>
         <Input placeholder={t('actions.search')} value={q} onChange={(e) => setQ(e.target.value)} />
-        <Input
-          type="date"
-          dir="ltr"
-          value={from}
-          onChange={(e) => setFrom(e.target.value)}
-          aria-label={t('reports.periodFrom')}
-        />
-        <Input
-          type="date"
-          dir="ltr"
-          value={to}
-          onChange={(e) => setTo(e.target.value)}
-          aria-label={t('reports.periodTo')}
-        />
-      </div>
+        <SheetLabel label={t('reports.periodFrom')}>
+          <DateInput
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+            aria-label={t('reports.periodFrom')}
+          />
+        </SheetLabel>
+        <SheetLabel label={t('reports.periodTo')}>
+          <DateInput value={to} onChange={(e) => setTo(e.target.value)} aria-label={t('reports.periodTo')} />
+        </SheetLabel>
+      </FilterBar>
       <Card>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />
