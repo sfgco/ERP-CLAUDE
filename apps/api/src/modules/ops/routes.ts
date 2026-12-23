@@ -49,6 +49,8 @@ import {
 } from '@eayni/shared';
 import { z } from 'zod';
 import { noStore } from '../../core/http/cache';
+import { forbidden } from '../../core/http/errors';
+import { assertManager, opsReach } from './access';
 import * as monthly from './monthlyReport';
 
 /**
@@ -64,16 +66,32 @@ const json = (fn: Handler, status = 200): RequestHandler =>
     if (out === undefined) res.status(204).end();
     else res.status(status).json(out);
   });
+/**
+ * 403 before 400 (QA API-2; CLAUDE.md golden rule 1): a write whose right does not depend on the record is checked
+ * before `validate`, with the service's own check and words, so a caller without the right is told so whatever he sent.
+ * The service checks again; the record-dependent rules stay there.
+ */
+const gate =
+  (check: (req: AuthedRequest) => Promise<unknown>): RequestHandler =>
+  (req, _res, next) => {
+    check(req as AuthedRequest).then(() => next(), next);
+  };
+const desk = (message?: string) =>
+  gate(async (req) => {
+    if (!(await opsReach(req)).desk) throw forbidden(message);
+  });
+const manager = (message: string) => gate((req) => assertManager(req, message));
+const receiptWriter = (asManager = false) => gate((req) => weights.requireReceiptWriter(req, asManager));
 const r = opsRouter;
 
 // ---- O1: home, meta, settings, teams, the intake [OPS §2.1, §7, §8.1] ---------------------------------
 r.get('/meta', ...authed, json((req) => jobs.opsMeta(req)));
 r.get('/home', ...authed, json((req) => jobs.opsHome(req)));
 r.get('/settings', ...authed, json((req) => svc.listOpsSettings(req)));
-r.put('/settings/:key', ...authed, validate(setOpsSettingSchema), json((req) => svc.setOpsSetting(req, req.params.key, req.body.value)));
+r.put('/settings/:key', ...authed, manager('إعدادات القسم لمدير التشغيل'), validate(setOpsSettingSchema), json((req) => svc.setOpsSetting(req, req.params.key, req.body.value)));
 r.get('/teams', ...authed, json((req) => svc.listTeams(req)));
-r.post('/teams', ...authed, validate(opsTeamSchema), json((req) => svc.saveTeam(req, null, req.body), 201));
-r.put('/teams/:id', ...authed, validate(opsTeamSchema), json((req) => svc.saveTeam(req, req.params.id, req.body)));
+r.post('/teams', ...authed, manager('إدارة الفرق لمدير التشغيل'), validate(opsTeamSchema), json((req) => svc.saveTeam(req, null, req.body), 201));
+r.put('/teams/:id', ...authed, manager('إدارة الفرق لمدير التشغيل'), validate(opsTeamSchema), json((req) => svc.saveTeam(req, req.params.id, req.body)));
 r.get('/requests', ...authed, validate(listOpsJobsQuerySchema, 'query'), json((req) => jobs.listJobs(req, req.query as never)));
 r.get('/requests/:type/:id', ...authed, json((req) => jobs.getJob(req, req.params.type, req.params.id)));
 r.patch('/requests/:type/:id', ...authed, validate(updateOpsJobSchema), json((req) => jobs.updateJob(req, req.params.type, req.params.id, req.body)));
@@ -111,20 +129,20 @@ r.get('/sources/:type/:id/visits', ...authed, json((req) => visits.visitsOfSourc
 r.get('/weights/sources', ...authed, json((req) => weights.receiptSources(req)));
 r.get('/weights/summary', ...authed, validate(opsWeightsSummaryQuerySchema, 'query'), json((req) => weights.weightsSummary(req, req.query as never, 'ops')));
 r.get('/weights', ...authed, validate(listOpsReceiptsQuerySchema, 'query'), json((req) => weights.listReceipts(req, req.query as never, 'ops')));
-r.post('/weights', ...authed, validate(createSusReceiptSchema), json((req) => weights.createReceipt(req, req.body), 201));
+r.post('/weights', ...authed, receiptWriter(), validate(createSusReceiptSchema), json((req) => weights.createReceipt(req, req.body), 201));
 r.get('/weights/:id', ...authed, json((req) => weights.getReceipt(req, req.params.id)));
-r.post('/weights/:id/correct', ...authed, validate(correctSusReceiptSchema), json((req) => weights.correctReceipt(req, req.params.id, req.body), 201));
+r.post('/weights/:id/correct', ...authed, receiptWriter(true), validate(correctSusReceiptSchema), json((req) => weights.correctReceipt(req, req.params.id, req.body), 201));
 r.get('/materials', ...authed, json((req) => weights.opsMaterials(req)));
-r.put('/materials', ...authed, validate(susMaterialsSchema), json((req) => weights.saveOpsMaterials(req, req.body)));
+r.put('/materials', ...authed, manager('قائمة المواد لمدير التشغيل ومدير التنمية المستدامة'), validate(susMaterialsSchema), json((req) => weights.saveOpsMaterials(req, req.body)));
 
 // ---- O3: containers, vehicles, availability, deliveries [OPS §2.3; DECISIONS §28 Q3, Q4, Q5, Q9] -------------------
 r.get('/containers', ...authed, validate(listOpsContainersQuerySchema, 'query'), json((req) => containers.listContainers(req, req.query as never)));
-r.post('/containers', ...authed, validate(createOpsContainerSchema), json((req) => containers.createContainer(req, req.body), 201));
-r.post('/containers/move', ...authed, validate(opsContainerMoveSchema), json((req) => containers.moveContainers(req, req.body)));
-r.post('/containers/receive', ...authed, validate(opsSupplierReceiptSchema), json((req) => containers.receiveFromSupplier(req, req.body), 201));
+r.post('/containers', ...authed, manager('إضافة الحاويات لمدير التشغيل'), validate(createOpsContainerSchema), json((req) => containers.createContainer(req, req.body), 201));
+r.post('/containers/move', ...authed, gate((req) => containers.requireMover(req)), validate(opsContainerMoveSchema), json((req) => containers.moveContainers(req, req.body)));
+r.post('/containers/receive', ...authed, desk('استلام الحاويات من الموردين لموظفي التشغيل'), validate(opsSupplierReceiptSchema), json((req) => containers.receiveFromSupplier(req, req.body), 201));
 // P3 [DECISIONS §31 Q18]: Procurement's open orders with containers still to receive — the order picker of the desk.
 r.get('/containers/receive/orders', ...authed, json((req) => containers.registryOrders(req)));
-r.post('/containers/import', ...authed, validate(z.object({ fileBase64: z.string().min(10).max(2_000_000), dryRun: z.boolean().default(true) }).strict()), json((req) => containers.importContainers(req, req.body)));
+r.post('/containers/import', ...authed, manager('استيراد الحاويات لمدير التشغيل'), validate(z.object({ fileBase64: z.string().min(10).max(2_000_000), dryRun: z.boolean().default(true) }).strict()), json((req) => containers.importContainers(req, req.body)));
 r.get(
   '/containers/import/template',
   ...authed,
@@ -135,8 +153,8 @@ r.get(
     res.send(buf);
   }),
 );
-r.post('/containers/:id/photos', ...authed, validate(opsContainerPhotosSchema), json((req) => containers.addContainerPhotos(req, req.params.id, req.body.attachmentIds)));
-r.post('/containers/labels', ...authed, validate(z.object({ ids: z.array(z.string()).min(1).max(300) }).strict()), json((req) => containers.labels(req, req.body.ids)));
+r.post('/containers/:id/photos', ...authed, desk('إضافة صور الحاوية لمدير التشغيل وموظف التشغيل'), validate(opsContainerPhotosSchema), json((req) => containers.addContainerPhotos(req, req.params.id, req.body.attachmentIds)));
+r.post('/containers/labels', ...authed, desk(), validate(z.object({ ids: z.array(z.string()).min(1).max(300) }).strict()), json((req) => containers.labels(req, req.body.ids)));
 r.get('/containers/by-token/:token', ...authed, json((req) => containers.containerByToken(req, req.params.token)));
 r.get(
   '/containers/:id/qr.svg',
@@ -148,14 +166,14 @@ r.get(
   }),
 );
 r.get('/containers/:id', ...authed, json((req) => containers.getContainer(req, req.params.id)));
-r.patch('/containers/:id', ...authed, validate(updateOpsContainerSchema), json((req) => containers.updateContainer(req, req.params.id, req.body)));
+r.patch('/containers/:id', ...authed, manager('تعديل بيانات الحاويات لمدير التشغيل'), validate(updateOpsContainerSchema), json((req) => containers.updateContainer(req, req.params.id, req.body)));
 r.get('/vehicles', ...authed, json((req) => vehicles.listVehicles(req, { region: typeof req.query.region === 'string' ? req.query.region : undefined, status: typeof req.query.status === 'string' ? req.query.status : undefined })));
-r.post('/vehicles', ...authed, validate(createOpsVehicleSchema), json((req) => vehicles.createVehicle(req, req.body), 201));
-r.post('/vehicles/bookings', ...authed, validate(opsBookingSchema), json((req) => vehicles.bookVehicle(req, req.body), 201));
-r.post('/vehicles/bookings/:id/cancel', ...authed, validate(z.object({ reason: z.string().trim().max(500).optional() }).strict()), json((req) => vehicles.cancelBooking(req, req.params.id, req.body.reason)));
+r.post('/vehicles', ...authed, manager('إضافة المركبات لمدير التشغيل'), validate(createOpsVehicleSchema), json((req) => vehicles.createVehicle(req, req.body), 201));
+r.post('/vehicles/bookings', ...authed, desk('حجز المركبات لموظفي التشغيل'), validate(opsBookingSchema), json((req) => vehicles.bookVehicle(req, req.body), 201));
+r.post('/vehicles/bookings/:id/cancel', ...authed, desk(), validate(z.object({ reason: z.string().trim().max(500).optional() }).strict()), json((req) => vehicles.cancelBooking(req, req.params.id, req.body.reason)));
 r.get('/vehicles/:id', ...authed, json((req) => vehicles.getVehicle(req, req.params.id)));
-r.patch('/vehicles/:id', ...authed, validate(updateOpsVehicleSchema), json((req) => vehicles.updateVehicle(req, req.params.id, req.body)));
-r.post('/vehicles/:id/status', ...authed, validate(opsVehicleStatusSchema), json((req) => vehicles.setVehicleStatus(req, req.params.id, req.body)));
+r.patch('/vehicles/:id', ...authed, manager('تعديل بيانات المركبات لمدير التشغيل'), validate(updateOpsVehicleSchema), json((req) => vehicles.updateVehicle(req, req.params.id, req.body)));
+r.post('/vehicles/:id/status', ...authed, desk(), validate(opsVehicleStatusSchema), json((req) => vehicles.setVehicleStatus(req, req.params.id, req.body)));
 r.get('/availability', ...authed, validate(opsAvailabilityQuerySchema, 'query'), json((req) => vehicles.availability(req, req.query as never)));
 r.get('/deliveries', ...authed, json((req) => vehicles.deliveries(req)));
 
@@ -168,9 +186,10 @@ r.get('/finance/operations', ...authed, json((req) => finance.financeOperations(
 // ---- OR6: «التقرير الشهري» [OPS §5, §6; DECISIONS §44 N5] — read by the Operations manager and the executive; what is
 // typed (notes, «موقع الشاهد», the counts of «التطبيق») by the manager; the Excel by whoever exports Operations' reports.
 r.get('/reports/monthly', ...authed, noStore, validate(opsMonthlyReportQuerySchema, 'query'), json((req) => monthly.monthlyReport(req, req.query as { period?: string })));
-r.post('/reports/monthly/notes', ...authed, validate(saveOpsMonthlyNoteSchema), json((req) => monthly.saveMonthlyNote(req, req.body), 201));
-r.post('/reports/monthly/evidence', ...authed, validate(saveOpsMonthlyEvidenceSchema), json((req) => monthly.saveMonthlyEvidence(req, req.body), 201));
-r.post('/reports/monthly/app-counts', ...authed, validate(saveOpsAppCountsSchema), json((req) => monthly.saveAppCounts(req, req.body), 201));
+const monthlyWriter = manager('ما يُكتب في التقرير الشهري يكتبه مدير التشغيل');
+r.post('/reports/monthly/notes', ...authed, monthlyWriter, validate(saveOpsMonthlyNoteSchema), json((req) => monthly.saveMonthlyNote(req, req.body), 201));
+r.post('/reports/monthly/evidence', ...authed, monthlyWriter, validate(saveOpsMonthlyEvidenceSchema), json((req) => monthly.saveMonthlyEvidence(req, req.body), 201));
+r.post('/reports/monthly/app-counts', ...authed, monthlyWriter, validate(saveOpsAppCountsSchema), json((req) => monthly.saveAppCounts(req, req.body), 201));
 r.get(
   '/reports/monthly/xlsx',
   ...authed,
