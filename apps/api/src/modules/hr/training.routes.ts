@@ -150,6 +150,16 @@ trainingRouter.post(
     res.status(201).json(await training.createTraining(req.body as z.infer<typeof createTrainingSchema>, req.auth.user, actorFrom(req)));
   }),
 );
+/**
+ * A department-scoped reader reads the courses of his departments and the courses for every department — the rule the
+ * list applies (`GET /trainings`) — on the course page too (QA-b review).
+ */
+function courseInScope(req: AuthedRequest, t: { departmentIds?: unknown[] | null }): boolean {
+  if (req.authz!.scope !== 'department') return true;
+  const mine = req.authz!.departmentIds.map(String);
+  const ids = (t.departmentIds ?? []).map(String);
+  return !ids.length || ids.some((d) => mine.includes(d));
+}
 async function trainingOrThrow(id: string) {
   const t = await Training.findOne({ _id: id, deletedAt: null });
   if (!t) throw notFound('الدورة غير موجودة');
@@ -161,6 +171,7 @@ trainingRouter.get(
   authorize('hr.training', 'view'),
   asyncHandler(async (req: AuthedRequest, res) => {
     const t = await trainingOrThrow(req.params.id);
+    if (!courseInScope(req, t)) throw forbidden('هذه الدورة لقسم آخر؛ تظهر لك دورات قسمك والدورات لكل الأقسام');
     const ids = await scopedEmployeeIds(req);
     const pf: Record<string, unknown> = { trainingId: t._id };
     if (ids) pf.employeeId = { $in: ids };
