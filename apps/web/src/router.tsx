@@ -13,6 +13,7 @@ import { NotFoundPage, ServerAddressPage } from './shared/layout/StatusPages';
 import { LoginPage } from './pages/auth/LoginPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
+import { InvitePage } from './pages/auth/InvitePage';
 import { MfaPage } from './pages/auth/MfaPage';
 import { ChangePasswordPage } from './pages/auth/ChangePasswordPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -40,6 +41,7 @@ import { EmployeesPage } from './pages/hr/EmployeesPage';
 import { EmployeePage } from './pages/hr/EmployeePage';
 import { ProfilePage } from './pages/me/ProfilePage';
 import { ProfileChangesPage } from './pages/hr/ProfileChangesPage';
+import { InvitationsPage } from './pages/hr/InvitationsPage';
 import { SecondmentsPage } from './pages/hr/SecondmentsPage';
 import { OrgChartPage } from './pages/hr/OrgChartPage';
 import { HrHomePage } from './pages/hr/HrHomePage';
@@ -238,6 +240,8 @@ import { GovLogPage } from './pages/governance/LogPage';
 import { ApprovedAttachmentPage, ApprovedAttachmentsPage } from './pages/governance/AttachmentsPage';
 import { GovLibraryPage } from './pages/governance/LibraryPage';
 import { GovLetterPage, GovLettersPage, GovNewLetterPage } from './pages/governance/LettersPages';
+import { CodingRegisterPage } from './pages/coding/RegisterPage';
+import { CodingSettingsPage } from './pages/coding/SettingsPage';
 import { BdHomePage } from './pages/bd/HomePage';
 import { BdDepartmentPage, BdDepartmentsPage, BdEmployeesPage } from './pages/bd/DoorPages';
 import { BdAnalysisPage } from './pages/bd/AnalysisPage';
@@ -298,6 +302,8 @@ export const routes: RouteObject[] = [
       // An address the server answers (the API document): load it from the server, never as an app page
       // (QA ERP-016).
       { path: '/api/*', element: <ServerAddressPage /> },
+      // «تفعيل حسابك» [DECISIONS §49]: the invitation link, open whether or not someone is signed in on this browser.
+      { path: '/invite/:token', element: <InvitePage /> },
       {
         element: <RequireGuest />,
         children: [
@@ -427,6 +433,11 @@ export const routes: RouteObject[] = [
               {
                 element: <RequirePermission resource="hr.profile_changes" action="view" />,
                 children: [{ path: '/hr/profile-changes', element: <ProfileChangesPage /> }],
+              },
+              {
+                // «دعوات تفعيل الحسابات» [DECISIONS §49].
+                element: <RequirePermission resource="hr.invitations" action="view" />,
+                children: [{ path: '/hr/invitations', element: <InvitationsPage /> }],
               },
               {
                 element: <RequirePermission resource="hr.employees" action="view" />,
@@ -638,6 +649,9 @@ export const routes: RouteObject[] = [
               { path: '/governance/letters', element: <GovLettersPage /> },
               { path: '/governance/letters/new', element: <GovNewLetterPage /> },
               { path: '/governance/letters/:id', element: <GovLetterPage /> },
+              // «الترميز» [POL-ADM-001; DECISIONS §47]: each page asks /coding/meta and the API decides who reads what.
+              { path: '/coding/register', element: <CodingRegisterPage /> },
+              { path: '/coding/settings', element: <CodingSettingsPage /> },
               // Business Development [BD; DECISIONS §35]: each page asks /bd/meta and the API decides who reaches what.
               { path: '/bd', element: <BdHomePage /> },
               { path: '/bd/departments', element: <BdDepartmentsPage /> },
