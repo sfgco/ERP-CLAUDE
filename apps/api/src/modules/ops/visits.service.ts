@@ -44,7 +44,7 @@ import { Department } from '../../core/org/model';
 import type { WorkItem } from '../../core/tasks/service';
 import { withTransaction } from '../../db';
 import { assertScheduleEntryOfRequest, contractScheduleForRequest, markScheduleDoneByVisit } from '../sales/contracts.service';
-import { onReceipt } from '../sustainability/weightsPort';
+import { initiativeHasPhoto, onReceipt } from '../sustainability/weightsPort';
 import { OID, assertDesk, dayEnd, dayStart, opsReach, riyadhDay, userNames } from './access';
 import { contactFirst, upsertRows, visitCountOf } from './jobs.service';
 import { visitPlanOf } from './reads';
@@ -623,6 +623,13 @@ async function assertFinishable(v: Row, input: OpsVisitActionInput) {
   // OR10 (Q43): a field the owner marked required needs a photo; nothing is required on today's setting.
   for (const f of photoFieldsOf(v, await photoFieldsFor(v.type as OpsVisitType)))
     if (f.required && !f.attachmentIds.length) throw badRequest(`لإنهاء الزيارة: أضف صورة في خانة «${f.labelAr}»`, [{ path: `photos.${f.key}`, message: `صورة «${f.labelAr}» مطلوبة` }]);
+  // QA-f FLW-11 [SUS §6.2.4; DECISIONS §26 Q17]: the last visit of an initiative completes it, on its weights and at least
+  // one documentation photo. Asked here, while the employee is still on site: finished without one, the visit was «تمت»,
+  // the initiative stayed «قيد التنفيذ», and only a second entry of the same weights (counted twice) completed it.
+  if (v.final && v.sourceType === 'sus_initiative' && (v.type === 'collect' || v.type === 'receive') && !photos) {
+    const onWeights = await WeightReceipt.exists({ visitId: v._id, supersededById: null, 'photoAttachmentIds.0': { $exists: true } });
+    if (!onWeights && !(await initiativeHasPhoto(v.sourceId))) throw badRequest('لإنهاء الزيارة: أرفق صورة توثيقية واحدة على الأقل — تكتمل المبادرة بالأوزان والصور', [{ path: 'photos', message: 'الصور التوثيقية مطلوبة لإتمام المبادرة' }]);
+  }
 }
 
 /** Finishing «آخر زيارة للطلب» completes the Operations stage of the source (its own rules decide). A finished «معاينة» on a

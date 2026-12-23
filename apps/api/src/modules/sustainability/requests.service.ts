@@ -34,7 +34,7 @@ import { SusDestruction, SusInitiative } from './model';
 import { certificateOf, revenueOf } from './outcomes.service';
 import { assertReceiptInput, insertReceipt, receiptsOf } from './receipts.service';
 import { findReceipts } from '../ops/weights/receipts';
-import { visitAssigneesOfSource } from '../ops/reads';
+import { visitAssigneesOfSource, visitPhotoCount } from '../ops/reads';
 import { assertListValue, assertMaterials, entityNames, eventsOf, logEvent, materialNames, requireEntity } from './service';
 import { SUS_WORKFLOW } from './workflows';
 
@@ -374,7 +374,10 @@ export async function requestAction(req: AuthedRequest, kind: SusRequestKind, id
       if (input.receipt) throw badRequest('أدخل الأوزان أو اختر السجلات المسجلة، لا الاثنين');
       const rows = await findReceipts({ _id: { $in: input.receiptIds }, sourceType: kind, sourceId: r._id, supersededById: null });
       if (rows.length !== input.receiptIds.length) throw badRequest('سجلات الأوزان ليست لهذا الطلب', [{ path: 'receiptIds', message: 'اختر أوزان هذا الطلب' }]);
-      if (kind === 'initiative' && !rows.some((x) => (x.photoAttachmentIds ?? []).length) && !(r.ops?.photoAttachmentIds ?? []).length) throw badRequest('أرفق صورة توثيقية واحدة على الأقل', [{ path: 'receipt.photoAttachmentIds', message: 'الصور التوثيقية مطلوبة' }]);
+      // QA-f FLW-11 [SUS §6.2.4; DECISIONS §26 Q17, §43 Q21]: the documentation photo may be on the weights, on the record,
+      // or on the visit that recorded the weights (its photos before, after or per field — the initiative's own visit).
+      if (kind === 'initiative' && !rows.some((x) => (x.photoAttachmentIds ?? []).length) && !(r.ops?.photoAttachmentIds ?? []).length && !(await visitPhotoCount(rows.map((x) => x.visitId))))
+        throw badRequest('أرفق صورة توثيقية واحدة على الأقل', [{ path: 'receipt.photoAttachmentIds', message: 'الصور التوثيقية مطلوبة' }]);
     } else {
       if (!input.receipt) throw badRequest('أدخل الأوزان المستلمة', [{ path: 'receipt', message: 'الأوزان مطلوبة لإتمام الاستلام' }]);
       await assertReceiptInput(input.receipt);

@@ -82,3 +82,15 @@ export async function visitAssigneesOfSource(
     .lean();
   return rows.map((v) => ({ visitId: String(v._id), userIds: (v.assigneeUserIds ?? []).map(String) }));
 }
+
+/**
+ * QA-f FLW-11 [SUS §6.2.4; DECISIONS §26 Q17, §43 Q21]: the photos the given visits carry — before, after and per field.
+ * They are the documentation photos of the request the visits served (the request's page shows them under «صور الزيارة
+ * ومستنداتها»), so the source's completion rule counts them with the photos on its weights.
+ */
+export async function visitPhotoCount(visitIds: readonly unknown[]): Promise<number> {
+  const ids = visitIds.filter((id) => id && Types.ObjectId.isValid(String(id))).map((id) => new Types.ObjectId(String(id)));
+  if (!ids.length) return 0;
+  const rows = await OpsVisit.find({ _id: { $in: ids }, deletedAt: null }).select('photosBefore photosAfter fieldPhotos').lean();
+  return rows.reduce((s, v) => s + (v.photosBefore?.length ?? 0) + (v.photosAfter?.length ?? 0) + (v.fieldPhotos?.length ?? 0), 0);
+}

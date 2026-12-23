@@ -68,6 +68,15 @@ export async function onReceipt(req: AuthedRequest, source: { type: string; id?:
   await logEvent(req, { recordType: source.type, recordId: source.id, type: change.corrected ? 'receipt_corrected' : 'receipt_added', note: change.note }, session);
 }
 
+/**
+ * QA-f FLW-11 [SUS §6.2.4; DECISIONS §26 Q17]: whether an initiative already carries a documentation photo on its record
+ * (from an earlier receipt) — Operations asks before the last visit is finished without one.
+ */
+export async function initiativeHasPhoto(id: unknown): Promise<boolean> {
+  if (!OID.test(String(id ?? ''))) return false;
+  return !!(await SusInitiative.exists({ _id: id, deletedAt: null, 'ops.photoAttachmentIds.0': { $exists: true } }));
+}
+
 /** Who reads weights in Sustainability: the grant `sustainability.receipts:view`. */
 export async function canReadSusWeights(req: AuthedRequest): Promise<boolean> {
   return !!(await perm(req, 'sustainability.receipts', 'view'));
