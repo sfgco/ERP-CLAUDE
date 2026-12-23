@@ -38,7 +38,7 @@ import { refuse } from './errors';
 import { ItCase } from './model';
 import { ItAsset } from './assets.model';
 import { checkLocation, locationAr, locationNames } from './assets.service';
-import { ItContract, ItContractRating, ItOutage, ItSystem, ItSystemRelease } from './infra.model';
+import { IT_CONTRACT_RENEWAL_INDEX, ItContract, ItContractRating, ItOutage, ItSystem, ItSystemRelease } from './infra.model';
 import { requireReader } from './service';
 import { classificationNames, contractClassificationFor, contractClassifications, issueContractCode, itDepartmentId } from './coding';
 
@@ -263,13 +263,32 @@ export async function createContract(req: AuthedRequest, input: ItContractInput)
       [{ ...input, codeClassification, responseHours: input.responseHours ?? null, notes: input.notes ?? '', number, createdByUserId: req.auth.user._id }],
       { session },
     );
+    // The files are claimed before the code is issued: a refused file leaves no code, even without a transaction.
+    await claimAttachments(input.attachmentIds, 'it_contract', String(c._id), req.auth.user._id, session);
     const code = await issueContractCode({ id: String(c._id), classification: codeClassification, titleAr: input.titleAr, partyName, departmentId }, actor, session);
     await ItContract.updateOne({ _id: c._id }, { $set: { code } }, { session });
-    await claimAttachments(input.attachmentIds, 'it_contract', String(c._id), req.auth.user._id, session);
     await recordAudit(actor, { action: 'create', resource: 'it.contracts', resourceId: String(c._id), after: { number, code, codeClassification, partyId: input.partyId, serviceCode: input.serviceCode, valueHalalas: input.valueHalalas, startDate: input.startDate, endDate: input.endDate } }, session);
     return String(c._id);
   });
   return getContract(req, id);
+}
+
+/** The terms a recorded contract keeps once its code is out; notes, files and the contact snapshot stay editable. */
+const CODED_TERMS = ['serviceCode', 'titleAr', 'valueHalalas', 'startDate', 'endDate', 'responseTimeText', 'responseHours', 'locations'] as const;
+const locationsKey = (ls: readonly { branchId?: unknown; siteId?: unknown }[] | null | undefined) =>
+  (ls ?? [])
+    .map((l) => `${l.branchId ?? ''}:${l.siteId ?? ''}`)
+    .sort()
+    .join('|');
+/** The terms the edit would really change (the same value sent again is no change). */
+function changedTerms(c: ContractDoc, input: Omit<ItContractUpdateInput, 'codeClassification'>): string[] {
+  const now = c.toObject() as Record<string, unknown>;
+  return CODED_TERMS.filter((k) => {
+    if (input[k] === undefined) return false;
+    if (k === 'locations') return locationsKey(input.locations) !== locationsKey(c.locations);
+    if (k === 'responseHours') return (input.responseHours ?? null) !== (c.responseHours ?? null);
+    return input[k] !== now[k];
+  });
 }
 
 export async function updateContract(req: AuthedRequest, id: string, rawInput: ItContractUpdateInput) {
@@ -292,6 +311,16 @@ export async function updateContract(req: AuthedRequest, id: string, rawInput: I
   const terms = Object.keys(input).filter((k) => !['notes', 'attachmentIds'].includes(k));
   if (renewedBy && terms.length) throw refuse([{ path: terms[0], message: `جُدِّد العقد بالعقد ${renewedBy.code ?? renewedBy.number}؛ شروطه لا تتغير` }]);
   if (state === 'expired' && terms.length) throw refuse([{ path: terms[0], message: 'العقد منتهٍ؛ شروطه لا تتغير — جدّده بعقد جديد' }]);
+  // NUM2 [POL-ADM-001 control 6; DECISIONS §47 «NUM2: التقنية»]: a contract with its official code keeps its terms — a
+  // substantive change is a renewal (a new contract with a new code), as in Sales. Notes, files and the contact stay open.
+  if (c.code) {
+    const changed = changedTerms(c, input);
+    if (changed.length)
+      throw conflict(
+        `للعقد رمز رسمي ${c.code}: لا تتغير خدمته ولا وصفه ولا قيمته ولا مدته ولا مدة الاستجابة ولا مواقعه بعد تسجيله — جدّده بعقد جديد يصدر له رمز جديد`,
+        changed.map((path) => ({ path, message: 'لا يتغير بعد صدور الرمز الرسمي — جدّده بعقد جديد' })),
+      );
+  }
   await checkContract(input);
   const start = input.startDate ?? c.startDate;
   const end = input.endDate ?? c.endDate;
@@ -327,7 +356,7 @@ export async function renewContract(req: AuthedRequest, id: string, input: ItCon
   requireContractManager(req);
   const c = await loadContract(id);
   const renewedBy = await ItContract.findOne({ previousContractId: c._id }).select('number code').lean();
-  if (renewedBy) throw refuse([{ path: 'startDate', message: `جُدِّد هذا العقد من قبل بالعقد ${renewedBy.code ?? renewedBy.number}` }]);
+  if (renewedBy) throw renewedBefore(renewedBy);
   if (input.startDate <= c.startDate) throw refuse([{ path: 'startDate', message: `بداية العقد الجديد بعد بداية العقد السابق (${c.startDate})` }]);
   const party = await Party.findOne({ _id: c.partyId, roles: 'supplier', deletedAt: null }).select('legalNameAr').lean();
   if (!party) throw refuse([{ path: 'startDate', message: 'المورد لم يعد في سجل الموردين' }]);
@@ -338,6 +367,7 @@ export async function renewContract(req: AuthedRequest, id: string, input: ItCon
   const actor = actorFrom(req);
   const newId = await withTransaction(async (session) => {
     const number = await nextNumber('itContract', session);
+    // Two renewals at once: the partial unique index refuses the second inside its transaction (E11000 below).
     const [n] = await ItContract.create(
       [
         {
@@ -361,13 +391,25 @@ export async function renewContract(req: AuthedRequest, id: string, input: ItCon
       ],
       { session },
     );
+    await claimAttachments(input.attachmentIds, 'it_contract', String(n._id), req.auth.user._id, session);
     const code = await issueContractCode({ id: String(n._id), classification: codeClassification, titleAr: c.titleAr, partyName: party.legalNameAr, departmentId }, actor, session);
     await ItContract.updateOne({ _id: n._id }, { $set: { code } }, { session });
-    await claimAttachments(input.attachmentIds, 'it_contract', String(n._id), req.auth.user._id, session);
     await recordAudit(actor, { action: 'create', resource: 'it.contracts', resourceId: String(n._id), after: { number, code, codeClassification, renews: c.number, renewsCode: c.code ?? null, valueHalalas: input.valueHalalas, startDate: input.startDate, endDate: input.endDate } }, session);
     return String(n._id);
+  }).catch(async (err: unknown) => {
+    if (!isRenewalDuplicate(err)) throw err;
+    const by = await ItContract.findOne({ previousContractId: c._id }).select('number code').lean();
+    throw renewedBefore(by ?? { number: '', code: null });
   });
   return getContract(req, newId);
+}
+/** «جُدِّد هذا العقد من قبل» — a state conflict (409), whether the check saw it or the store refused a second renewal. */
+const renewedBefore = (by: { number: string; code?: string | null }) =>
+  conflict(by.number || by.code ? `جُدِّد هذا العقد من قبل بالعقد ${by.code ?? by.number}` : 'جُدِّد هذا العقد من قبل', [{ path: 'startDate', message: 'جُدِّد هذا العقد من قبل' }]);
+/** E11000 on the renewal index only — any other duplicate stays what it is. */
+function isRenewalDuplicate(err: unknown): boolean {
+  const e = err as { code?: number; keyPattern?: Record<string, unknown>; message?: string } | null;
+  return e?.code === 11000 && (!!e.keyPattern?.previousContractId || String(e.message ?? '').includes(IT_CONTRACT_RENEWAL_INDEX));
 }
 
 /** «تقييم المورد» (Q20): append-only; no score, ranking or block. */
@@ -801,8 +843,10 @@ export async function infrastructure(req: AuthedRequest) {
   return { camerasShown: !!camerasOwnedByIt, cards };
 }
 
-/** Finance links a request to an IT contract or subscription by its number (FIN §11; plan §3.12). */
-/** A contract by its id, its record number or its official code (NUM2); its label leads with the code when it has one. */
+/**
+ * Finance links a request to an IT contract by its id, its record number or its official code (FIN §11; plan §3.12;
+ * NUM2); the label leads with the code when it has one.
+ */
 export async function resolveContract(idOrNumber: string) {
   const n = idOrNumber.trim().toUpperCase();
   const c = await ItContract.findOne({ $or: [...(OID.test(idOrNumber) ? [{ _id: idOrNumber }] : []), { number: n }, { code: n }] }).select('number code titleAr').lean();

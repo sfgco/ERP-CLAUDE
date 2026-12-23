@@ -31,13 +31,23 @@ const itContractSchema = new Schema(
     locations: { type: [locationSchema], default: [] },
     attachmentIds: { type: [oid], default: [] },
     notes: { type: String, default: '' },
-    previousContractId: { type: oid, default: null, index: true },
+    /** One renewal per contract: the partial unique index below (two renewals at once — review 2026-12-23). */
+    previousContractId: { type: oid, default: null },
     /** «يحتاج تجديد» marked by the IT manager (Q18). */
     renewalMark: { type: { by: oid, byName: String, at: Date, reason: String }, default: null },
     alertedRenewalFor: { type: String, default: null },
     createdByUserId: { type: oid, ref: 'User' },
   },
   { timestamps: true, collection: 'itcontracts' },
+);
+/**
+ * A contract is renewed once (Q18). The check before the renewal's transaction is not enough when two renewals run at
+ * once — each would commit and spend a code — so the store refuses the second (NUM2 review 2026-12-23).
+ */
+export const IT_CONTRACT_RENEWAL_INDEX = 'previousContractId_unique';
+itContractSchema.index(
+  { previousContractId: 1 },
+  { name: IT_CONTRACT_RENEWAL_INDEX, unique: true, partialFilterExpression: { previousContractId: { $type: 'objectId' } } },
 );
 export const ItContract = model('ItContract', itContractSchema);
 

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { get, patch, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
@@ -180,6 +180,8 @@ export function ItContractsPage() {
   const [creating, setCreating] = useState(false);
   const state = params.get('state') ?? '';
   const service = params.get('serviceCode') ?? '';
+  // NUM2: the search finds a contract by its official code as by its record number, its description or its vendor.
+  const search = params.get('q') ?? '';
   const set = (k: string, v: string) => {
     const next = new URLSearchParams(params);
     if (v) next.set(k, v);
@@ -187,8 +189,10 @@ export function ItContractsPage() {
     setParams(next, { replace: true });
   };
   const q = useQuery({
-    queryKey: ['it', 'contracts', state, service],
-    queryFn: () => get<{ canCreate: boolean; counts: Record<string, number>; items: ContractCard[] }>(`/it/contracts${query({ state, serviceCode: service })}`),
+    queryKey: ['it', 'contracts', state, service, search],
+    queryFn: () => get<{ canCreate: boolean; counts: Record<string, number>; items: ContractCard[] }>(`/it/contracts${query({ state, serviceCode: service, q: search.trim() })}`),
+    // The page stays (and the search box keeps its focus) while the next answer loads.
+    placeholderData: keepPreviousData,
   });
   if (q.isError || meta.isError) return <QueryError error={q.error ?? meta.error} onRetry={() => q.refetch()} />;
   if (!q.data || !meta.data) return <Spinner />;
@@ -196,7 +200,8 @@ export function ItContractsPage() {
     <>
       <PageHeader title={t('it.contracts.title')} subtitle={t('it.contracts.subtitle')} actions={q.data.canCreate ? <Button onClick={() => setCreating(true)}>{t('it.contracts.new')}</Button> : undefined} />
       <Tiles items={meta.data.states.map((s) => ({ key: s.code, label: s.labelAr, n: q.data!.counts[s.code] ?? 0, active: state === s.code, on: () => set('state', state === s.code ? '' : s.code) }))} />
-      <div className="mb-3 max-w-xs">
+      <div className="mb-3 grid grid-cols-1 gap-2 sm:max-w-2xl sm:grid-cols-2">
+        <Input type="search" placeholder={t('it.contracts.coding.search')} aria-label={t('it.contracts.coding.search')} value={search} onChange={(e) => set('q', e.target.value)} />
         <Select value={service} onChange={(e) => set('serviceCode', e.target.value)} aria-label={t('it.contracts.fields.service')}>
           <option value="">{t('it.contracts.allServices')}</option>
           {meta.data.services.map((s) => (
@@ -364,7 +369,7 @@ export function ItContractPage() {
     <>
       <PageHeader
         title={`${contractRef(c)} — ${c.titleAr}`}
-        subtitle={[c.partyName, c.code ? t('it.contracts.coding.internalRef', { number: c.number }) : t('it.contracts.coding.noCode')].join(' · ')}
+        subtitle={[c.partyName, c.code ? t('it.contracts.coding.internalRef', { number: c.number }) : t('it.contracts.coding.noCode')].filter(Boolean).join(' · ')}
         actions={
           <div className="flex flex-wrap gap-2">
             {c.can.rate && (

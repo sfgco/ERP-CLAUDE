@@ -22,11 +22,11 @@ import { refuse } from './errors';
 const title = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, 300) || 'عقد تقني';
 
 /**
- * The policy's codes are seeded on every start; this makes sure they are there before a transaction reads them (a
- * transaction does not see rows written after its first read — and the tests empty the collections). One read when
- * they are.
+ * The policy's codes are seeded on every start (bootstrap); this makes sure they are there before the recording's
+ * transaction reads them — a transaction does not see rows written after its first read, and the tests empty the
+ * collections. One read when they are. Called only on the way to a transaction (create, renew), never on a read.
  */
-export async function readyCodingRegistry(): Promise<void> {
+async function readyCodingRegistry(): Promise<void> {
   await ensureCodingRegistry();
 }
 
@@ -36,9 +36,11 @@ export interface ContractClassification {
   nameEn: string;
   active: boolean;
 }
-/** The classifications an IT contract may take: the registry's `CTR-*` (the policy's and any added), stopped ones flagged. */
+/**
+ * The classifications an IT contract may take: the registry's `CTR-*` (the policy's and any added), stopped ones
+ * flagged. A plain read — the form's meta writes nothing.
+ */
 export async function contractClassifications(): Promise<ContractClassification[]> {
-  await readyCodingRegistry();
   const rows = await CodingClassification.find({ type: IT_CONTRACT_CODE_TYPE })
     .select('code nameAr nameEn active')
     .sort({ code: 1 })
@@ -62,6 +64,7 @@ export async function contractClassificationFor(input: {
   serviceCode: string;
 }): Promise<string> {
   const code = input.codeClassification || (await defaultClassificationOf(input.serviceCode));
+  await readyCodingRegistry();
   const cls = (await contractClassifications()).find((c) => c.code === code);
   if (!cls)
     throw refuse([{ path: 'codeClassification', message: `تصنيف العقد ${code} غير موجود في «سجل الترميز»` }]);

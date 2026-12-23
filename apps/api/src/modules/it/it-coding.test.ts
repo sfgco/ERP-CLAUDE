@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_IT_CONTRACT_SERVICES } from '@eayni/shared';
+import { Types } from 'mongoose';
 import { AuditLog } from '../../core/audit/model';
 import { ensureCodingRegistry, getCode, liveCodeOf } from '../../core/coding';
 import { CodingClassification, DocumentCode } from '../../core/coding/model';
 import { SYSTEM_ACTOR } from '../../core/http/context';
+import { Counter } from '../../core/numbering/model';
+import { Branch, Site } from '../../core/org/model';
 import { Party } from '../../core/parties/model';
 import { setSetting } from '../../core/settings/service';
 import { upload } from '../../test/financeFixtures';
@@ -35,6 +38,11 @@ type Contract = Ref & {
 
 async function supplier(name = 'شركة استضافة تجريبية') {
   return String((await Party.create({ legalNameAr: name, normalizedName: name, roles: ['supplier'] }))._id);
+}
+async function place() {
+  const branch = await Branch.create({ code: `B${Math.floor(Math.random() * 1e6)}`, nameAr: 'فرع تجريبي' });
+  const site = await Site.create({ branchId: branch._id, nameAr: 'موقع تجريبي' });
+  return { branchId: String(branch._id), siteId: String(site._id) };
 }
 const body = (partyId: string, extra: Record<string, unknown> = {}) => ({
   partyId,
@@ -236,17 +244,41 @@ describe('NUM2 IT — after the recording [POL-ADM-001 controls 3–6; IT §7.4;
         })
       ).status,
     ).toBe(200);
-    // The terms of a running contract corrected: its record, the same code and classification.
-    const edited = await api(fx.t.faisal).patch(`/it/contracts/${c._id}`, {
-      valueHalalas: 1_250_000,
-      endDate: day(300),
+    // Control 6: a coded contract keeps its terms — a substantive change is a renewal with a new code (409).
+    for (const change of [
+      { valueHalalas: 1_250_000 },
+      { endDate: day(300) },
+      { startDate: day(-90) },
+      { serviceCode: 'maintenance' },
+      { titleAr: 'وصف آخر للعقد' },
+      { responseTimeText: 'خلال يوم عمل' },
+      { responseHours: 8 },
+      { locations: [await place()] },
+    ]) {
+      const refused = await api(fx.t.faisal).patch(`/it/contracts/${c._id}`, change);
+      expect(refused.status, JSON.stringify(change)).toBe(409);
+      expect(refused.body.error.message).toContain('جدّده بعقد جديد');
+      expect(refused.body.error.details.map((d: { path: string }) => d.path)).toEqual(Object.keys(change));
+    }
+    // The same terms sent again are no change; notes, files and the contact snapshot stay open.
+    const kept = await api(fx.t.faisal).patch(`/it/contracts/${c._id}`, {
+      valueHalalas: 1_200_000,
+      endDate: day(265),
+      responseHours: 4,
+      locations: [],
+      notes: 'أُرفق محضر التسليم',
+      attachmentIds: [await upload(fx.t.faisal)],
+      contact: { name: 'مسؤول حسابات آخر', phone: '0500000099' },
     });
-    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
-    expect(edited.body).toMatchObject({
+    expect(kept.status, JSON.stringify(kept.body)).toBe(200);
+    expect(kept.body).toMatchObject({
       code: c.code,
       codeClassification: 'CTR-SUP',
-      valueHalalas: 1_250_000,
+      valueHalalas: 1_200_000,
+      notes: 'أُرفق محضر التسليم',
+      contact: { name: 'مسؤول حسابات آخر' },
     });
+    expect(kept.body.attachmentIds).toHaveLength(1);
     expect(await getCode(c.code!)).toMatchObject({ state: 'approved' });
     // A code typed on an edit is refused, never stored.
     expect(
@@ -275,6 +307,10 @@ describe('NUM2 IT — after the recording [POL-ADM-001 controls 3–6; IT §7.4;
       (await api(fx.t.faisal).patch(`/it/contracts/${id}`, { codeClassification: 'CTR-SUP' })).status,
     ).toBe(409);
     expect((await api(fx.t.faisal).patch(`/it/contracts/${id}`, { notes: 'ملاحظة' })).body.code).toBeNull();
+    // Its terms still change as before NUM2: it has no official code to keep.
+    const legacyEdit = await api(fx.t.faisal).patch(`/it/contracts/${id}`, { valueHalalas: 120_000 });
+    expect(legacyEdit.status, JSON.stringify(legacyEdit.body)).toBe(200);
+    expect(legacyEdit.body).toMatchObject({ valueHalalas: 120_000, code: null });
     expect(await liveCodeOf('it.contract', id)).toBeNull();
     // Its renewal is a new contract recorded now: it takes its service's default.
     const renewed = await api(fx.t.faisal).post(`/it/contracts/${id}/renew`, {
@@ -394,5 +430,96 @@ describe('NUM2 IT — after the recording [POL-ADM-001 controls 3–6; IT §7.4;
       expect(made.status, JSON.stringify(made.body)).toBe(201);
       expect(made.body.projectRef).toMatchObject({ type: 'it_contract', id: c._id });
     }
+  });
+});
+
+describe('NUM2 IT — the code commits with its contract, or not at all [POL-ADM-001 controls 1–3; DECISIONS §47 C3]', () => {
+  it('a refused file rolls the recording back: no contract, no code, no record number — the next one takes 001', async () => {
+    const fx = await itSetup();
+    const partyId = await supplier();
+    // A file another user uploaded is not the IT manager's to attach.
+    const notMine = await upload(fx.t.mohammed);
+    const refused = await api(fx.t.faisal).post('/it/contracts', body(partyId, { attachmentIds: [notMine] }));
+    expect(refused.status, JSON.stringify(refused.body)).toBe(400);
+    expect(await ItContract.countDocuments()).toBe(0);
+    expect(await itCodes()).toBe(0);
+    const c = await contract(fx, {}, partyId);
+    expect(c.code).toBe(`CTR-SUP-${YEAR}-001`);
+    expect(c.number).toMatch(/^ITC-\d{4}-00001$/);
+    // The same on a renewal: the old contract stays unrenewed, the series and the record numbers lose nothing.
+    const renewRefused = await api(fx.t.faisal).post(`/it/contracts/${c._id}/renew`, {
+      startDate: day(266),
+      endDate: day(600),
+      valueHalalas: 1_000_000,
+      attachmentIds: [notMine],
+    });
+    expect(renewRefused.status, JSON.stringify(renewRefused.body)).toBe(400);
+    expect(await ItContract.countDocuments({ previousContractId: c._id })).toBe(0);
+    expect(await itCodes()).toBe(1);
+    const renewed = await api(fx.t.faisal).post(`/it/contracts/${c._id}/renew`, {
+      startDate: day(266),
+      endDate: day(600),
+      valueHalalas: 1_000_000,
+    });
+    expect(renewed.status, JSON.stringify(renewed.body)).toBe(201);
+    expect(renewed.body.code).toBe(`CTR-SUP-${YEAR}-002`);
+    expect(renewed.body.number).toMatch(/^ITC-\d{4}-00002$/);
+  });
+
+  it('a failure after the code was issued rolls the code back with the contract', async () => {
+    const fx = await itSetup();
+    const partyId = await supplier();
+    // The write that stores the code on the contract fails once — after issueCode ran in the same transaction.
+    const spy = vi
+      .spyOn(ItContract, 'updateOne')
+      .mockRejectedValueOnce(new Error('عطل تجريبي بعد إصدار الرمز'));
+    try {
+      const failed = await api(fx.t.faisal).post('/it/contracts', body(partyId));
+      expect(failed.status).toBe(500);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await ItContract.countDocuments()).toBe(0);
+    expect(await itCodes()).toBe(0);
+    expect(await AuditLog.countDocuments({ resource: 'coding.code' })).toBe(0);
+    expect(await Counter.countDocuments({ key: { $regex: '^CODE:CTR-SUP:' }, seq: { $gt: 0 } })).toBe(0);
+    const c = await contract(fx, {}, partyId);
+    expect(c).toMatchObject({ code: `CTR-SUP-${YEAR}-001` });
+    expect(c.number).toMatch(/^ITC-\d{4}-00001$/);
+  });
+
+  it('two renewals of one contract at once: one commits with its code, the other is refused «جُدِّد من قبل» and spends none', async () => {
+    const fx = await itSetup();
+    await ItContract.init(); // the renewal's partial unique index
+    const c = await contract(fx);
+    const renew = () =>
+      api(fx.t.faisal).post(`/it/contracts/${c._id}/renew`, {
+        startDate: day(266),
+        endDate: day(600),
+        valueHalalas: 1_000_000,
+      });
+    const both = await Promise.all([renew(), renew()]);
+    expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+    const lost = both.find((r) => r.status === 409)!;
+    expect(lost.body.error.message).toContain('من قبل');
+    expect(await ItContract.countDocuments({ previousContractId: c._id })).toBe(1);
+    expect(await itCodes()).toBe(2);
+    const won = both.find((r) => r.status === 201)!;
+    expect(won.body.code).toBe(`CTR-SUP-${YEAR}-002`);
+    // No gap in the series: the next contract takes 003.
+    expect((await contract(fx)).code).toBe(`CTR-SUP-${YEAR}-003`);
+    // The store itself refuses a second renewal row of the same contract.
+    const again = ItContract.create({
+      number: 'ITC-2026-09999',
+      partyId: c.partyId,
+      serviceCode: 'hosting',
+      titleAr: 'تجديد ثانٍ تجريبي',
+      contact: { name: 'مسؤول تجريبي' },
+      valueHalalas: 1,
+      startDate: day(300),
+      endDate: day(700),
+      previousContractId: new Types.ObjectId(c._id),
+    });
+    await expect(again).rejects.toMatchObject({ code: 11000 });
   });
 });
