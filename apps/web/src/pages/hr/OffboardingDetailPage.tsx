@@ -10,7 +10,8 @@ import { useAuth } from '@/lib/auth';
 import { riyadhToday } from '@/lib/dates';
 import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, DateInput, FormActions } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
-import { offboardingTone, riyals, settlementTone, type EosPolicyView, type OffboardingDetail } from './_h3b';
+import { actorLabel, labelOf } from '@/lib/labels';
+import { hearingLine, offboardingTone, riyals, settlementTone, type EosPolicyView, type OffboardingDetail } from './_h3b';
 import { TAP, TAP_ROW, WRAP_ANY } from './_ui';
 
 /**
@@ -114,7 +115,7 @@ export function OffboardingDetailPage() {
             <Row label={t('offboarding.employee')} value={o.employee ? <Link to={`/hr/employees/${o.employeeId}`} className={cx('text-brand-700 underline', TAP)}>{o.employee.fullNameAr} — {o.employee.employeeNumber}</Link> : undefined} />
             <Row label={t('offboarding.reason')} value={o.reasonLabel} />
             {o.art80Case && <Row label={t('offboarding.art80Case')} value={policy.data?.art80Cases.find((c) => c.code === o.art80Case)?.labelAr ?? o.art80Case} />}
-            {o.hearing && <Row label={t('offboarding.hearing')} value={`${o.hearing.heldAt} — ${o.hearing.summary}${o.hearing.employeeDeclined ? ` (${t('offboarding.hearingDeclined')})` : ''}`} />}
+            {hearingLine(o.hearing, t('offboarding.hearingDeclined'), formatDate) && <Row label={t('offboarding.hearing')} value={hearingLine(o.hearing, t('offboarding.hearingDeclined'), formatDate)} />}
             {o.art81Case && <Row label={t('offboarding.art81Case')} value={policy.data?.art81Cases.find((c) => c.code === o.art81Case)?.labelAr ?? o.art81Case} />}
             {o.art87 && <Row label={t('offboarding.art87Label')} value={`${o.art87.event === 'marriage' ? t('offboarding.me.marriage') : t('offboarding.me.birth')} ${o.art87.eventDate} — ${o.art87.source}`} />}
             <Row label={t('offboarding.noticeDate')} value={o.noticeDate ? formatDate(o.noticeDate) : undefined} />
@@ -253,7 +254,7 @@ export function OffboardingDetailPage() {
         </Card>
         <Card title={t('offboarding.it')}>
           <dl className="text-sm">
-            <Row label={t('offboarding.itTask')} value={o.it?.taskId ? <Link to={`/tasks/${o.it.taskId}`} className={cx('text-brand-700 underline', TAP)}>{t('offboarding.itTask')}</Link> : undefined} />
+            <Row label={t('offboarding.itTask')} value={o.it?.taskId ? o.itTaskOpen ? <Link to={`/tasks/${o.it.taskId}`} className={cx('text-brand-700 underline', TAP)}>{t('offboarding.itTask')}</Link> : t('offboarding.itTask') : undefined} />
             <Row label={t('offboarding.itRequestedAt')} value={o.it?.requestedAt ? formatDateTime(o.it.requestedAt) : undefined} />
             <Row label={t('offboarding.itConfirmedAt')} value={o.it?.confirmedAt ? formatDateTime(o.it.confirmedAt) : undefined} />
             <Row label={t('offboarding.itNote')} value={o.it?.note} />
@@ -275,7 +276,7 @@ export function OffboardingDetailPage() {
           <ul className="space-y-1 text-xs text-slate-600">
             {o.events.map((e) => (
               <li key={e._id}>
-                {formatDateTime(e.at)} — {e.type} {e.step ? `(${t(`offboarding.step.${e.step}`)})` : ''} {e.actorEmail ? `· ${e.actorEmail}` : ''} {e.note ? `— ${e.note}` : ''}
+                {formatDateTime(e.at)} — {labelOf('offboarding.eventTypes', e.type)} {e.toState && e.toState !== e.fromState ? `← ${labelOf('offboarding.states', e.toState)}` : ''} {e.step ? `(${labelOf('offboarding.step', e.step)})` : ''} {e.actorEmail ? `· ${actorLabel(e.actorEmail)}` : ''} {e.note ? `— ${e.note}` : ''}
               </li>
             ))}
           </ul>

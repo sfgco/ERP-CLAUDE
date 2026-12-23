@@ -14,6 +14,8 @@ import { kpiCards, kpiPeriodOf } from './impact.service';
 import { SusAgreement, SusPartnership, SusPartnershipReview } from './model';
 import { runGrantDeadlineJob } from './grants.service';
 import { runAgreementExpiryJob, runPartnershipReviewJob } from './partnerships.service';
+import { Lead } from '../crm/model';
+import { runLeadOverdueAlerts } from '../crm/jobs';
 
 const app = () => testApp();
 const api = (token: string) => ({
@@ -307,6 +309,8 @@ describe('Sustainability SU3 — leads Customer Service refers to the department
     expect(toSus.status, JSON.stringify(toSus.body)).toBe(201);
     await api(fx.t.noura).post('/crm/leads', { customerName: 'عميل مبيعات تجريبي', interest: 'عقد نظافة', targetDepartment: 'sales' });
     expect(await Notification.exists({ userId: fx.u.reem._id, type: 'crm.lead.referred' })).toBeTruthy();
+    // QA-c SAL-3 [SUS §13]: the notice opens the department's own leads page; Sales' leads page is not Sustainability's.
+    expect((await Notification.findOne({ userId: fx.u.reem._id, type: 'crm.lead.referred' }).lean())?.link).toBe('/sustainability/leads');
     const inbox = await api(fx.t.sara).get('/sustainability/leads');
     expect(inbox.body).toMatchObject({ total: 1, open: 1, can: { assign: false, edit: true } });
     expect(inbox.body.items[0]).toMatchObject({ customerName: 'جهة مهتمة تجريبية', stateAr: 'جديد', referredByName: fx.u.noura.displayNameAr });
@@ -315,6 +319,10 @@ describe('Sustainability SU3 — leads Customer Service refers to the department
     expect((await api(fx.t.reem).patch(`/sustainability/leads/${id}`, { assigneeUserId: String(fx.u.saleh._id) })).status).toBe(400);
     expect((await api(fx.t.reem).patch(`/sustainability/leads/${id}`, { assigneeUserId: String(fx.u.dana._id) })).status).toBe(200);
     expect(await Notification.exists({ userId: fx.u.dana._id, type: 'sustainability.lead.assigned' })).toBeTruthy();
+    // QA-c SAL-3: past the registration hours the assignee is told on the department's own leads page too.
+    await Lead.updateOne({ _id: id }, { $set: { referredAt: new Date(Date.now() - 25 * 3_600_000) } });
+    expect((await runLeadOverdueAlerts()).flagged).toBe(1);
+    expect((await Notification.findOne({ userId: fx.u.dana._id, type: 'crm.lead.overdue' }).lean())?.link).toBe('/sustainability/leads');
     expect((await api(fx.t.dana).patch(`/sustainability/leads/${id}`, { state: 'closed' })).status).toBe(400);
     expect((await api(fx.t.dana).patch(`/sustainability/leads/${id}`, { state: 'opportunity', outcome: 'سُجلت جهة وأُنشئت مبادرة' })).status).toBe(200);
     expect((await api(fx.t.reem).get('/sustainability/leads')).body.items[0]).toMatchObject({ stateAr: 'فرصة قائمة', assigneeName: fx.u.dana.displayNameAr, outcome: 'سُجلت جهة وأُنشئت مبادرة' });

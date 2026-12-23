@@ -9,6 +9,7 @@ import { get } from '@/lib/api';
 import { cx } from '@/shared/ui';
 import { BrandLockup } from './BrandLockup';
 import { HeaderSearch } from './HeaderSearch';
+import { CanOpenProvider } from './guards';
 import {
   BOTTOM_BAR,
   activeAddress,
@@ -154,7 +155,10 @@ export function AppShell() {
           </div>
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-24 sm:px-6 lg:pb-5">
-          <Outlet />
+          {/* QA-c: one answer to «may this reader open that page?» for every link of the pages (guards.tsx). */}
+          <CanOpenProvider>
+            <Outlet />
+          </CanOpenProvider>
         </main>
       </div>
       <BottomBar onMenu={() => setOpen(true)} badge={badge} />

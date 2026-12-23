@@ -1,0 +1,44 @@
+# Weekly dependency updates (DECISIONS §48 «Dependabot»). Dependabot only opens pull requests: CI's `pull_request`
+# trigger runs the full check on each one, and a change reaches `main` the way every change does — CI green, the
+# owner's approval, fast-forward only (docs/WORKTREES.md). Never merged with GitHub's merge button.
+# Security updates (Settings → Code security → Dependabot security updates) are separate and not grouped here.
+version: 2
+updates:
+  # The pnpm workspace: the root package.json, every apps/* and packages/* package and pnpm-lock.yaml.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: sunday
+      time: '05:00'
+      timezone: Asia/Riyadh
+    open-pull-requests-limit: 5
+    # A new release waits a few days before Dependabot proposes it (a compromised release is usually pulled sooner).
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: deps
+      prefix-development: deps(dev)
+    groups:
+      # Minor and patch updates in two pull requests a week; each major update gets its own pull request.
+      production-minor-and-patch:
+        dependency-type: production
+        update-types: [minor, patch]
+      development-minor-and-patch:
+        dependency-type: development
+        update-types: [minor, patch]
+
+  # The actions used by .github/workflows/*.yml. The pinned gitleaks binary in ci.yml is updated by hand.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: sunday
+      time: '05:00'
+      timezone: Asia/Riyadh
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: ci
+    groups:
+      github-actions:
+        patterns: ['*']

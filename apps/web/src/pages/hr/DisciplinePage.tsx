@@ -8,6 +8,7 @@ import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
+import { actorLabel } from '@/lib/labels';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, FormActions, DateInput } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
@@ -405,7 +406,7 @@ export function DisciplinaryActionPage() {
                 </div>
                 {e.note && <div className="text-xs text-slate-600">{e.note}</div>}
                 <div className="text-xs text-slate-400 tabular">
-                  {formatDateTime(e.at)} · {e.actorEmail}
+                  {formatDateTime(e.at)} · {actorLabel(e.actorEmail)}
                 </div>
               </li>
             ))}

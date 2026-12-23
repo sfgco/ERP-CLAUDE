@@ -10,6 +10,7 @@ import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount, cx } from '@/shared/ui';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
+import { PageLink } from '@/shared/layout/guards';
 import { PhotoThumbs } from '@/shared/ui/PhotoThumbs';
 import { mapsLink, query, useOpsMeta, type Tone } from './_data';
 import { FILTER_CARD, FilesInput, Row, Stat, TAP, TAP_BOX, type Picked } from './_ui';
@@ -518,7 +519,8 @@ export function ContainerPage() {
             <Row label={t('ops.containers.holder')}>
               {c.holder ? (
                 c.holder.sourceType && c.holder.sourceId ? (
-                  <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/ops/requests/${c.holder.sourceType}/${c.holder.sourceId}`}>{`${c.holder.name} — ${c.holder.sourceNumber}`}</Link>
+                  // QA-c OPS-2 [OPS §7]: the request opens for Operations' readers; field staff read the holder's name.
+                  <PageLink className={cx('text-brand-700 hover:underline', TAP)} to={`/ops/requests/${c.holder.sourceType}/${c.holder.sourceId}`}>{`${c.holder.name} — ${c.holder.sourceNumber}`}</PageLink>
                 ) : (
                   c.holder.name
                 )

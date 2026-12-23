@@ -1,4 +1,4 @@
-import { registerRecordAccess } from '../../core/access/registry';
+import { registerRecordAccess, registerRecordPageAccess } from '../../core/access/registry';
 import { registerJob } from '../../core/jobs/registry';
 import { registerRecordResolver } from '../../core/records/resolvers';
 import { canReadJob, jobLabel, materialSaleWorkItems, runJobLateAlerts } from './jobs.service';
@@ -9,7 +9,7 @@ import { registerSharedCalendarSource } from '../../core/calendar/sharedRules';
 import { registerNumberLookup, singleHit } from '../../core/records/numberSearch';
 import { OpsJob } from './model';
 import { registerTaskSourceResolver, registerWorkSource } from '../../core/tasks/service';
-import { canReadVisit, migrateLegacyVisits, runVisitLateAlerts, runVisitReminders, visitCalendarItems, visitLabel, visitSharedItems, visitWorkItems } from './visits.service';
+import { canOpenVisit, canReadVisit, migrateLegacyVisits, runVisitLateAlerts, runVisitReminders, visitCalendarItems, visitLabel, visitSharedItems, visitWorkItems } from './visits.service';
 import { OPS_KPIS } from '@eayni/shared';
 import { registerKpiDefinitions, registerKpiReader } from '../../core/kpi/registry';
 import { canReadReportFiles, opsKpiMonth } from './monthlyReport';
@@ -45,6 +45,8 @@ export function registerOpsModule(): void {
   // late visits (only when the grace is set) and the takeover of the appointments the thin stages had set.
   // OPS-s [DECISIONS §43 Q21–Q23]: with the file in hand, one of the visit's files also opens for the source's reader.
   registerRecordAccess('ops_visit', (req, id, ctx) => canReadVisit(req, id, ctx));
+  // QA-c SAL-4: the visit's page is the desk's and the visit's people's (`load`), without the file doors.
+  registerRecordPageAccess('ops_visit', (req, id) => canOpenVisit(req, id));
   registerRecordResolver('ops_visit', visitLabel);
   registerNumberLookup('ops_visit', 'ops', singleHit(visitLabel));
   registerTaskSourceResolver('ops_visit', visitLabel);

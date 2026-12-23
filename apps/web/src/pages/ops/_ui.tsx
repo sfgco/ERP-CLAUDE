@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { usePrefs } from '@/lib/preferences';
+import { useCanOpen } from '@/shared/layout/guards';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { Badge, Button, Input, Select } from '@/shared/ui';
 import { PHASE_TONE, jobPath, kg, type JobCard, type LogRow, type OpsMeta } from './_data';
@@ -101,12 +102,16 @@ export function LogList({ items }: { items: LogRow[] }) {
     </ol>
   );
 }
-/** One intake row as a phone-friendly card. */
+/**
+ * One intake row as a phone-friendly card. It opens the request for Operations' readers only; field staff read their
+ * jobs here and work them from their visits (QA-c OPS-2 [OPS §7]).
+ */
 export function JobItem({ j }: { j: JobCard }) {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
-  return (
-    <Link to={jobPath(j)} className="block rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
+  const canOpen = useCanOpen();
+  const body = (
+    <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono text-sm" dir="ltr">
           {j.number}
@@ -134,7 +139,14 @@ export function JobItem({ j }: { j: JobCard }) {
           </span>
         )}
       </div>
+    </>
+  );
+  return canOpen(jobPath(j)) ? (
+    <Link to={jobPath(j)} className="block rounded-lg border border-slate-200 p-3 hover:bg-slate-50">
+      {body}
     </Link>
+  ) : (
+    <div className="block rounded-lg border border-slate-200 p-3">{body}</div>
   );
 }
 

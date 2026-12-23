@@ -31,6 +31,7 @@ import {
 } from '@/shared/ui';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
+import { useCanOpen } from '@/shared/layout/guards';
 import { discussionTone, useDiscussion, useDiscussions, type DiscussionRow } from './_data';
 import { TAP, TAP_BUTTON } from '../_phone';
 
@@ -207,6 +208,7 @@ export function DiscussionPage() {
   const toast = useToast();
   const qc = useQueryClient();
   const nav = useNavigate();
+  const canOpen = useCanOpen();
   const q = useDiscussion(id);
   const [body, setBody] = useState('');
   const [files, setFiles] = useState<{ attachmentId: string; fileName: string }[]>([]);
@@ -230,7 +232,10 @@ export function DiscussionPage() {
   });
   const d = q.data;
   const general = d?.kind === 'general';
-  const href = d && !general ? recordLink(d.recordType, d.recordId) : undefined;
+  // QA-c SAL-4 [SAL §10.3]: the record is a link only for a reader its module and its page let in — a handler from
+  // another department reads its name.
+  const link = d && !general ? recordLink(d.recordType, d.recordId) : undefined;
+  const href = link && d?.recordOpen !== false && canOpen(link) ? link : undefined;
   return (
     <>
       <PageHeader

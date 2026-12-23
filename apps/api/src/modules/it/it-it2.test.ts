@@ -78,6 +78,8 @@ describe('IT it2 — the asset register [IT §7.3; DECISIONS §32 Q11, Q12, Q15]
     const full = await asset(fx.t.ceo, a._id);
     expect(full.movements.map((m: { kindAr: string }) => m.kindAr)).toEqual(['تسجيل في السجل', 'تغيير الحالة', 'نقل إلى موقع']);
     expect(full.movements[1]).toMatchObject({ from: { status: 'يعمل' }, to: { status: 'يحتاج صيانة' }, note: 'الشاشة لا تعمل' });
+    // QA-b IT-1: the registration keeps the names, as the other kinds do — not the code `working` or the location's ids.
+    expect(full.movements[0].to).toEqual({ status: 'يعمل', location: 'فرع تجريبي' });
     // No route edits or deletes a movement or a device.
     expect((await api(fx.t.faisal).put(`/it/assets/${a._id}`, {})).status).toBe(404);
     expect((await api(fx.t.faisal).put(`/it/assets/${a._id}/moves`, {})).status).toBe(404);

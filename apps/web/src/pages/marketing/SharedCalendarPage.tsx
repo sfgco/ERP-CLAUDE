@@ -18,6 +18,7 @@ import { CalendarGrid, CalendarToolbar, useCalendarRange } from './CalendarGrid'
 import { CheckList } from './ProjectsPage';
 import { recordLink } from '@/lib/links';
 import { EventDialog as LinkedEventDialog, type Ev } from '../calendar/EventDialog';
+import { eventStatusLabel } from '../calendar/eventStatus';
 import { departmentNames, sharedEventsPath, sharedItemDepartmentIds } from '../calendar/sharedDepartments';
 
 interface SharedMeta {
@@ -357,7 +358,7 @@ function EventView({ ev, meta, onClose }: { ev: SharedEvent; meta: SharedMeta; o
       <div className="space-y-3 text-sm">
         <div className="flex flex-wrap items-center gap-2">
           {ev.eventKind && <Badge tone="brand">{ev.eventKind}</Badge>}
-          <Badge>{t(`calendar.statuses.${ev.status}`)}</Badge>
+          <Badge>{eventStatusLabel(ev)}</Badge>
           {ev.prepStatus && <Badge tone={prepTone(ev.prepStatus, meta.prepStatuses)}>{`${t('mkt.shared.prepStatus')}: ${ev.prepStatus}`}</Badge>}
         </div>
         <dl className="grid grid-cols-[120px_1fr] gap-x-2 gap-y-1">

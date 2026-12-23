@@ -10,6 +10,7 @@ import { get, post, type Paged } from '@/lib/api';
 import { addDays, isBirthdayToday, riyadhToday, sameRiyadhDay, startOfRiyadhDay } from '@/lib/dates';
 import { Badge, Button, Card, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { useCanOpen } from '@/shared/layout/guards';
 import { NewRequestDialog } from './requests/NewRequestDialog';
 import { NewReportDialog } from './reports/NewReportDialog';
 import type { NewsRow } from './news/_data';
@@ -21,6 +22,7 @@ import {
   type ReportRow,
 } from './reports/_data';
 import { TONE_BADGE, taskTone, type Task, type TeamMember } from './tasks/_data';
+import { eventStatusLabel } from './calendar/eventStatus';
 import { clock } from './hr/_attendance';
 import { readLocation, sendPunch } from './me/punch';
 
@@ -346,7 +348,7 @@ function MeetingsCard() {
                   )}
                 </span>
               </span>
-              <Badge tone={MEETING_TONE[m.status]}>{t(`calendar.statuses.${m.status}`)}</Badge>
+              <Badge tone={MEETING_TONE[m.status]}>{eventStatusLabel(m)}</Badge>
             </li>
           ))}
         </ul>
@@ -460,6 +462,8 @@ function NotificationsCard() {
   const { t } = useTranslation();
   const { formatDateTime } = usePrefs();
   const qc = useQueryClient();
+  // QA-c SAL-3 [EP §4, §15]: a notice whose page the reader may not open is read here, not followed to a refusal.
+  const canOpen = useCanOpen();
   const q = useQuery({
     queryKey: ['notifications', 'home'],
     queryFn: () => get<{ items: HomeNotification[] }>('/notifications?limit=5'),
@@ -501,13 +505,13 @@ function NotificationsCard() {
                     className={cx(
                       'mt-1.5 size-2 shrink-0 rounded-full',
                       // Level with the first line of a link, which is taller on a phone.
-                      n.link && 'max-md:mt-4.5',
+                      n.link && canOpen(n.link) && 'max-md:mt-4.5',
                       n.readAt ? 'bg-transparent' : 'bg-brand-600',
                     )}
                     aria-hidden
                   />
                   <span className="min-w-0 flex-1">
-                    {n.link ? (
+                    {n.link && canOpen(n.link) ? (
                       <Link
                         to={n.link}
                         onClick={() => !n.readAt && readOne.mutate(n._id)}

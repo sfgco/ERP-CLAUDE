@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import type { Priority, TaskStatus } from '@eayni/shared';
+import { TASK_HISTORY_NOTE_CODES, type Priority, type TaskStatus } from '@eayni/shared';
 import { get, type Paged } from '@/lib/api';
+import { labelOf } from '@/lib/labels';
 
 export interface Task {
   _id: string;
@@ -56,6 +57,17 @@ export interface TeamMember {
 }
 
 export const OPEN: readonly TaskStatus[] = ['new', 'in_progress', 'waiting_review', 'late'];
+
+/**
+ * A history row's note as the screen shows it (QA-b TSK-2): a note the system writes as a code (the reminders job's
+ * `overdue`) by its Arabic name; a person's note as written.
+ */
+export function historyNote(note: string | null | undefined): string {
+  if (!note) return '';
+  return (TASK_HISTORY_NOTE_CODES as readonly string[]).includes(note)
+    ? labelOf('tasks.historyNotes', note)
+    : note;
+}
 
 /** Card / badge colour per MKT §11: red late, orange high priority, blue in progress, green done, grey not started. */
 export type TaskTone = 'red' | 'orange' | 'blue' | 'green' | 'grey';

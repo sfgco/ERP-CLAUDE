@@ -10,6 +10,19 @@ export const interviewTone: Record<InterviewState, Tone> = { scheduled: 'blue', 
 export const offerTone: Record<OfferState, Tone> = { draft: 'slate', pending_approval: 'amber', approved: 'blue', sent: 'brand', accepted: 'green', declined: 'red', expired: 'slate', withdrawn: 'slate', contracted: 'green', onboarded: 'green' };
 export const offboardingTone: Record<OffboardingState, Tone> = { resignation_submitted: 'amber', resignation_postponed: 'amber', resignation_withdrawn: 'slate', requested: 'slate', under_review: 'amber', approved: 'blue', completed: 'green', rejected: 'red', cancelled: 'slate' };
 export const settlementTone: Record<SettlementState, Tone> = { pending: 'slate', computed: 'amber', approved: 'blue', at_finance: 'brand', paid: 'green' };
+/**
+ * «محضر إبداء أسباب المعارضة» as one line [HR §3.10; art. 80]: its date (in the reader's calendar, through the page's
+ * `formatDate`) and summary, '' when the record has no hearing — the record always carries `hearing` (its files list has
+ * a default), and the page read «undefined — undefined» (QA-b HR-2).
+ */
+export const hearingLine = (
+  h: { heldAt?: string; summary?: string; employeeDeclined?: boolean } | null | undefined,
+  declinedWord: string,
+  formatDate: (day: string) => string,
+): string => {
+  const line = [h?.heldAt?.trim() ? formatDate(h.heldAt) : '', h?.summary?.trim() ?? ''].filter(Boolean).join(' — ');
+  return line && h?.employeeDeclined ? `${line} (${declinedWord})` : line;
+};
 
 export interface RequisitionRow {
   _id: string;
@@ -163,7 +176,8 @@ export interface OffboardingRow {
   initiatedBy: 'employer' | 'employee' | 'law' | 'mutual';
   art80Case?: string;
   art81Case?: string;
-  hearing?: { heldAt: string; summary: string; employeeDeclined?: boolean };
+  /** Always present on the wire (its files list has a default), empty fields when there was no hearing (QA-b HR-2). */
+  hearing?: { heldAt?: string; summary?: string; employeeDeclined?: boolean };
   art87?: { event: string; eventDate: string; source: string; withinLimit: boolean };
   noticeDate?: string;
   lastWorkingDay: string;
@@ -210,6 +224,8 @@ export interface OffboardingDetail extends OffboardingRow {
   custody: { _id: string; itemName: string; assetTag?: string; returnedAt?: string; condition?: string }[];
   events: { _id: string; type: string; fromState?: string; toState?: string; step?: string; note?: string; data?: Record<string, unknown>; actorEmail?: string; at: string }[];
   stages: StageRow[];
+  /** QA-c TSK-3: the reader opens the IT task (the same check `GET /tasks/:id` makes); otherwise it is named, not linked. */
+  itTaskOpen?: boolean;
 }
 export interface EosPolicyView {
   policy: { approverRole: string; settlementApproverRole: string; resignationDeemedAcceptedDays: number; resignationMaxPostponeDays: number; resignationWithdrawDays: number; retentionYears: number; commissionAverageMonths: number };

@@ -7,6 +7,7 @@ import { post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
+import { actorLabel } from '@/lib/labels';
 import {
   Alert,
   Badge,
@@ -392,7 +393,7 @@ export function LeadDialog({ id, onClose }: { id: string | null; onClose: () => 
                     {e.note && <span className="text-slate-500"> ({e.note})</span>}
                   </span>
                   <span className="shrink-0 text-slate-500 tabular">
-                    {e.byName ?? e.byEmail} · {formatDateTime(e.at)}
+                    {e.byName ?? actorLabel(e.byEmail)} · {formatDateTime(e.at)}
                   </span>
                 </li>
               ))}

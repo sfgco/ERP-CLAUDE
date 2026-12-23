@@ -33,6 +33,34 @@ export async function canAccessRecord(
   return req.authz?.scope === 'all';
 }
 
+/**
+ * A record's own page may admit fewer readers than its files: Finance opens the files of a Sales request Operations
+ * reported to it, not the request's page. The owning module registers the page's own check where the two differ; the
+ * record check answers otherwise. Asked before a link to the page is drawn (QA-c SAL-4, OPS-3); a checker that fails
+ * answers no, so one module's error never fails the page that asks.
+ */
+const pageCheckers = new Map<string, RecordAccessChecker>();
+export function registerRecordPageAccess(recordType: string, fn: RecordAccessChecker): void {
+  pageCheckers.set(recordType, fn);
+}
+/** Whether the owning module said who opens the record's page (its page check or its record check). */
+export function hasRecordPageAccess(recordType: string): boolean {
+  return pageCheckers.has(recordType) || checkers.has(recordType);
+}
+export async function canOpenRecordPage(
+  req: AuthedRequest,
+  recordType: string,
+  recordId: string,
+): Promise<boolean> {
+  const fn = pageCheckers.get(recordType) ?? checkers.get(recordType);
+  if (!fn) return false;
+  try {
+    return await fn(req, recordId);
+  } catch {
+    return false;
+  }
+}
+
 /** Owner types whose attachments are always sensitive (audited downloads), decided by the server, not the client. */
 export function registerSensitiveOwnerType(ownerType: string): void {
   sensitiveOwnerTypes.add(ownerType);
