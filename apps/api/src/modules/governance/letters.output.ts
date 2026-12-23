@@ -132,16 +132,20 @@ export async function letterParts(l: Letter): Promise<LetterParts> {
 }
 
 const DRAFT_AR = 'مسودة غير معتمدة — لا يُعتد بها قبل اعتماد الإدارة التنفيذية';
+/** Before approval the letter has no number (POL-ADM-001, DECISIONS §47 NUM2 G2): «مسودة» in its place. */
+const NO_NUMBER_AR = 'مسودة — يصدر الرقم عند الاعتماد';
 const META_AR: [keyof Pick<LetterParts, 'number' | 'dateAr' | 'attachmentsNote' | 'letterType'>, string][] = [
   ['number', 'صادر رقم'],
   ['dateAr', 'التاريخ'],
   ['attachmentsNote', 'المرفقات'],
   ['letterType', 'نوع الصادر'],
 ];
+const metaValue = (p: LetterParts, k: (typeof META_AR)[number][0]) =>
+  k === 'number' && !p.number ? NO_NUMBER_AR : p[k];
 
 // ---- The print page ----------------------------------------------------------------------------------------------
 export function letterHtml(p: LetterParts): string {
-  const meta = META_AR.map(([k, label]) => `<tr><th>${label}:</th><td>${escapeHtml(p[k])}</td></tr>`).join(
+  const meta = META_AR.map(([k, label]) => `<tr><th>${label}:</th><td>${escapeHtml(metaValue(p, k))}</td></tr>`).join(
     '',
   );
   const body = p.paragraphs
@@ -218,7 +222,7 @@ export async function letterDocx(p: LetterParts): Promise<Buffer> {
   const body: Paragraph[] = [];
   if (!p.approved)
     body.push(line([run(DRAFT_AR, { bold: true, color: '92400E' })], AlignmentType.CENTER, 200));
-  for (const [k, label] of META_AR) body.push(line([run(`${label}: `, { bold: true }), run(p[k])]));
+  for (const [k, label] of META_AR) body.push(line([run(`${label}: `, { bold: true }), run(metaValue(p, k))]));
   body.push(line([], AlignmentType.RIGHT, 120));
   body.push(
     line(

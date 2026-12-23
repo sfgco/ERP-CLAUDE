@@ -4,18 +4,20 @@ import { AuditLog } from '../../core/audit/model';
 import { Notification } from '../../core/notifications/model';
 import { Attachment } from '../../core/files/model';
 import { storage } from '../../core/files/storage';
-import { runJobs } from '../../core/jobs/registry';
 import { auth, loginAs, makeUser, testApp } from '../../test/helpers';
 import { govApi as api, govSetup, messagesOf, english, type GovFx } from '../../test/govFixtures';
-import { GovLetter, GovLetterEvent, GovLetterNumber } from './letters.model';
-import { expireHolds, holdNumber, riyadhYear } from './letters.numbers';
+import { getCode, liveCodeOf } from '../../core/coding';
+import { GovLetter } from './letters.model';
 
 /**
- * GOV-r د «الخطابات الصادرة» [the reviewer's notes of 2026-12-20; DECISIONS §34 GOV-r]: «رقم الصادر» NNNNN/ع from an
- * atomic per-year series, held two hours by the draft and given to the next request when the hold ends (no gap among the
- * approved numbers, an approved number never reused); who writes, reviews and approves; the print page and the Word
- * file with the signature and stamp after approval only; the letter's full log. Every name and text here is invented.
+ * GOV-r د «الخطابات الصادرة» [the reviewer's notes of 2026-12-20; DECISIONS §34 GOV-r; POL-ADM-001; DECISIONS §47 NUM2
+ * G1–G4]: no number before approval — the executive's approval issues the code `LTR-OUT-YYYY-NNN` from the coding service
+ * (the policy replaced the two-hour hold of `NNNNN/ع`); a letter approved before the policy keeps its number; who writes,
+ * reviews and approves; the print page and the Word file with the signature and stamp after approval only; the letter's
+ * full log. Every name and text here is invented.
  */
+const YEAR = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Riyadh', year: 'numeric' }).format(new Date()));
+const LTR = (n: number) => `LTR-OUT-${YEAR}-${String(n).padStart(3, '0')}`;
 const LETTER = {
   subject: 'طلب تعاون تجريبي',
   body: 'السلام عليكم\nنص تجريبي للخطاب الصادر.',
@@ -32,7 +34,6 @@ type LetterBody = {
   numberStatus: string;
   state: string;
   stateAr: string;
-  heldUntil: string | null;
   date: string | null;
   gregorianAr: string;
   hijriAr: string;
@@ -50,13 +51,6 @@ const open = async (token: string, id: string) =>
   (await api(token).get(`/governance/letters/${id}`)).body as LetterBody;
 const step = (token: string, id: string, s: string, body?: object) =>
   api(token).post(`/governance/letters/${id}/${s}`, body);
-/** Ends a letter's hold now, as if its two hours had passed. */
-async function endHold(id: string) {
-  const l = await GovLetter.findById(id).lean();
-  const past = new Date(Date.now() - 60_000);
-  await GovLetterNumber.updateOne({ _id: l!.hold!.numberId }, { $set: { heldUntil: past } });
-  await GovLetter.updateOne({ _id: id }, { $set: { 'hold.heldUntil': past } });
-}
 /** Draft → reviewed by a Governance member → forwarded to the executive. */
 async function toExecutive(fx: GovFx, author = fx.t.sultan, reviewer = fx.t.ziad) {
   const l = await write(author);
@@ -138,21 +132,21 @@ describe('GOV-r د — who writes an outgoing letter', () => {
       outgoing: { seq: 7 },
     });
     expect(res.status).toBe(201);
+    // No number while it is written (POL-ADM-001 «متى يصدر»): «مسودة», no date until the approval.
     expect(res.body).toMatchObject({
-      number: '00001/ع',
-      numberStatus: 'held',
+      number: null,
+      numberStatus: 'draft',
+      date: null,
       state: 'draft',
       stateAr: 'مسودة',
       departmentNameAr: 'المبيعات',
       attachmentsNote: 'مرفقان',
     });
-    expect(res.body.gregorianAr).toMatch(/م$/);
-    expect(res.body.hijriAr).toMatch(/هـ/);
-    // The owner's two hours.
-    const until = new Date(res.body.heldUntil).getTime() - new Date(res.body.date).getTime();
-    expect(until).toBe(2 * 3_600_000);
+    expect(res.body.heldUntil).toBeUndefined();
+    expect(res.body.can.hold).toBeUndefined();
     expect(await AuditLog.countDocuments({ resource: 'governance.letters', action: 'create' })).toBe(1);
-    expect((await write(fx.t.sultan)).number).toBe('00002/ع');
+    expect(await liveCodeOf('gov.letter', res.body._id)).toBeNull();
+    expect((await write(fx.t.sultan)).number).toBeNull();
   });
 
   it("«نوع الصادر» comes from the Governance manager's list: empty until he fills it, then required and checked", async () => {
@@ -248,25 +242,52 @@ describe('GOV-r د — the steps: author → Governance → the executive', () =
     for (const who of ['sultan', 'ziad', 'bassam', 'admin'] as const)
       expect((await step(fx.t[who], l._id, 'approve')).status, who).not.toBe(200);
     expect((await step(fx.t.admin, l._id, 'approve')).status).toBe(404); // the system admin has no approval right
+    // Until the approval, no step gives it a number.
+    expect((await open(fx.t.ceo, l._id)).number).toBeNull();
     const ok = await step(fx.t.ceo, l._id, 'approve');
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
     expect(ok.body).toMatchObject({
       state: 'approved',
       stateAr: 'معتمد',
-      number: '00001/ع',
+      number: LTR(1),
       numberStatus: 'approved',
-      heldUntil: null,
       approvedByName: 'الرئيس التنفيذي',
     });
+    // «التاريخ» is the approval's day, the day the code was issued.
+    expect(ok.body.gregorianAr).toMatch(/م$/);
+    expect(ok.body.hijriAr).toMatch(/هـ/);
+    expect(new Date(ok.body.date).getTime()).toBeGreaterThan(Date.now() - 60_000);
     expect(await Notification.countDocuments({ type: 'gov.letter.approved', userId: fx.u.sultan._id })).toBe(
       1,
     );
-    expect(await GovLetterNumber.findOne({ seq: 1 }).lean()).toMatchObject({ state: 'approved' });
+    // «سجل الترميز»: the number, its letter, its department (the issuing one), the link and who issued it.
+    expect(await getCode(LTR(1))).toMatchObject({
+      classification: 'LTR-OUT',
+      documentType: 'gov.letter',
+      documentId: l._id,
+      title: LETTER.subject,
+      departmentId: String(fx.dept.sales._id),
+      link: `/governance/letters/${l._id}`,
+      state: 'approved',
+      issuedBy: { nameAr: 'الرئيس التنفيذي' },
+    });
+    expect(await AuditLog.countDocuments({ resource: 'coding.code', resourceId: LTR(1) })).toBe(1);
+    expect((ok.body as LetterBody).events.at(-1)).toMatchObject({
+      type: 'approved',
+      number: LTR(1),
+    });
+    // The register's search finds the letter by its code.
+    expect(
+      ((await api(fx.t.ziad).get(`/governance/letters?q=${LTR(1)}`)).body.items as { _id: string }[]).map(
+        (x) => x._id,
+      ),
+    ).toEqual([l._id]);
     // An approved letter moves no further and is not edited.
     expect((await step(fx.t.ceo, l._id, 'approve')).status).toBe(409);
     expect((await step(fx.t.sultan, l._id, 'cancel')).status).toBe(409);
     expect((await api(fx.t.sultan).put(`/governance/letters/${l._id}`, LETTER)).status).toBe(409);
-    expect((await step(fx.t.ceo, l._id, 'hold')).status).toBe(409);
+    // No hold step any more (DECISIONS §47 NUM2 G1).
+    expect((await step(fx.t.ceo, l._id, 'hold')).status).toBe(404);
     expect(await AuditLog.countDocuments({ resource: 'governance.letters', action: 'approve' })).toBe(1);
   });
 
@@ -302,7 +323,6 @@ describe('GOV-r د — the steps: author → Governance → the executive', () =
     const types = (await open(fx.t.sultan, l._id)).events.map((e) => e.type);
     expect(types).toEqual([
       'created',
-      'held',
       'submitted',
       'returned',
       'edited',
@@ -323,163 +343,61 @@ describe('GOV-r د — the steps: author → Governance → the executive', () =
     expect((await step(fx.t.hamad, l._id, 'forward')).status).toBe(200);
   });
 
-  it('a cancelled draft gives its number back to the next letter', async () => {
+  it('a cancelled draft never had a number: nothing to give back, nothing in the register', async () => {
     const fx = await govSetup();
     const a = await write(fx.t.sultan);
-    await write(fx.t.sultan);
     expect((await step(fx.t.ziad, a._id, 'cancel')).status).toBe(403);
     const c = await step(fx.t.sultan, a._id, 'cancel');
     expect(c.body).toMatchObject({ state: 'cancelled', number: null, numberStatus: 'none' });
-    expect((await write(fx.t.bassam)).number).toBe('00001/ع');
-    expect((await open(fx.t.sultan, a._id)).events.map((e) => e.type)).toEqual([
-      'created',
-      'held',
-      'released',
-      'cancelled',
-    ]);
+    expect((await open(fx.t.sultan, a._id)).events.map((e) => e.type)).toEqual(['created', 'cancelled']);
+    expect(await liveCodeOf('gov.letter', a._id)).toBeNull();
   });
 });
 
-describe('GOV-r د — «حجز الرقم»: two hours, then the number goes to the next request', () => {
-  it('a hold that ended frees its number for the very next letter; the draft stays and takes a new number when held again', async () => {
+describe('POL-ADM-001 — «LTR-OUT» at approval, never before [DECISIONS §47 NUM2 G1–G4]', () => {
+  it('the codes follow the approvals, not the drafts: a letter written first but approved later takes the later number', async () => {
     const fx = await govSetup();
-    const a = await write(fx.t.sultan); // 00001
-    await write(fx.t.sultan); // 00002
-    await endHold(a._id);
-    const read = await open(fx.t.sultan, a._id);
-    expect(read).toMatchObject({
-      number: null,
-      numberStatus: 'none',
-      state: 'draft',
-      subject: LETTER.subject,
-    });
-    expect(read.events.find((e) => e.type === 'hold_expired')).toMatchObject({ number: '00001/ع' });
-    expect(read.can.hold).toBe(true);
-    expect((await write(fx.t.ziad)).number).toBe('00001/ع');
-    // The draft holds again: the next number of the year, the old one is taken.
-    expect((await step(fx.t.reem, a._id, 'hold')).status).toBe(404);
-    expect((await step(fx.t.ziad, a._id, 'hold')).status).toBe(403);
-    const again = await step(fx.t.sultan, a._id, 'hold');
-    expect(again.body).toMatchObject({ number: '00003/ع', numberStatus: 'held' });
-    expect((await step(fx.t.sultan, a._id, 'hold')).status).toBe(409);
+    const a = await toExecutive(fx);
+    const b = await toExecutive(fx);
+    const c = await write(fx.t.sultan); // never approved: never numbered
+    expect((await step(fx.t.ceo, b._id, 'approve')).body.number).toBe(LTR(1));
+    expect((await step(fx.t.ceo, a._id, 'approve')).body.number).toBe(LTR(2));
+    expect((await open(fx.t.sultan, c._id)).number).toBeNull();
+    const approved = (await GovLetter.find({ state: 'approved' }).lean()).map((l) => l.outgoing!.label).sort();
+    expect(approved).toEqual([LTR(1), LTR(2)]);
   });
 
-  it('approval needs a live hold: refused with the reason once it ended, then the executive holds a new number and approves', async () => {
+  it('two approvals at the same moment never take the same code', async () => {
     const fx = await govSetup();
-    const l = await toExecutive(fx);
-    await endHold(l._id);
-    const refused = await step(fx.t.ceo, l._id, 'approve');
-    expect(refused.status).toBe(409);
-    expect(refused.body.error.message).toBe(
-      'انتهى حجز رقم الصادر قبل الاعتماد؛ احجز رقماً جديداً للخطاب ثم اعتمده',
-    );
-    expect((await open(fx.t.ceo, l._id)).state).toBe('with_executive');
-    // Whoever has the letter in hand holds: the executive now, not the author or Governance.
-    expect((await step(fx.t.sultan, l._id, 'hold')).status).toBe(403);
-    expect((await step(fx.t.ziad, l._id, 'hold')).status).toBe(403);
-    expect((await step(fx.t.ceo, l._id, 'hold')).body).toMatchObject({
-      number: '00001/ع',
-      numberStatus: 'held',
-    });
-    expect((await step(fx.t.ceo, l._id, 'approve')).body).toMatchObject({
+    const letters = [];
+    for (let i = 0; i < 4; i++) letters.push(await toExecutive(fx));
+    const results = await Promise.all(letters.map((l) => step(fx.t.ceo, l._id, 'approve')));
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200, 200]);
+    expect(results.map((r) => r.body.number as string).sort()).toEqual([LTR(1), LTR(2), LTR(3), LTR(4)]);
+  });
+
+  it('a letter approved before the policy keeps its NNNNN/ع; the hold is gone from the screens and the settings', async () => {
+    const fx = await govSetup();
+    const old = await GovLetter.create({
+      departmentId: fx.dept.sales._id,
+      subject: 'خطاب قديم تجريبي',
+      body: 'نص تجريبي',
       state: 'approved',
-      number: '00001/ع',
+      outgoing: { year: 2026, seq: 7, label: '00007/ع', date: new Date('2026-12-21T09:00:00+03:00') },
+      approvedAt: new Date('2026-12-21T09:00:00+03:00'),
+      createdBy: fx.u.sultan._id,
+      createdByName: 'سلطان',
     });
-  });
-
-  it('the approved numbers have no gap and are never given again', async () => {
-    const fx = await govSetup();
-    const a = await toExecutive(fx); // 00001
-    const b = await toExecutive(fx); // 00002
-    const c = await toExecutive(fx); // 00003
-    await endHold(b._id); // 00002 goes back
-    await step(fx.t.ceo, a._id, 'approve');
-    await step(fx.t.ceo, c._id, 'approve');
-    const d = await write(fx.t.sultan);
-    expect(d.number).toBe('00002/ع'); // the gap is filled by the next request
-    await step(fx.t.sultan, d._id, 'submit');
-    await step(fx.t.ziad, d._id, 'forward');
-    await step(fx.t.ceo, d._id, 'approve');
-    await step(fx.t.ceo, b._id, 'hold');
-    await step(fx.t.ceo, b._id, 'approve');
-    const approved = (await GovLetter.find({ state: 'approved' }).lean())
-      .map((l) => l.outgoing!.seq)
-      .sort((x, y) => x! - y!);
-    expect(approved).toEqual([1, 2, 3, 4]);
-    // No hold ever takes an approved number back, even once every hold has ended.
-    await expireHolds(new Date(Date.now() + 10 * 3_600_000));
-    expect((await write(fx.t.sultan)).number).toBe('00005/ع');
-  });
-
-  it('two requests at the same moment never take the same number', async () => {
-    const fx = await govSetup();
-    const results = await Promise.all(
-      Array.from({ length: 6 }, (_, i) =>
-        api([fx.t.sultan, fx.t.ziad, fx.t.bassam][i % 3]).post('/governance/letters', LETTER),
-      ),
-    );
-    expect(results.map((r) => r.status)).toEqual(Array(6).fill(201));
-    const numbers = results.map((r) => r.body.number as string).sort();
-    expect(numbers).toEqual(['00001/ع', '00002/ع', '00003/ع', '00004/ع', '00005/ع', '00006/ع']);
-    // Two holds of the same letter at once: one number, the other request refused, nothing left held for nobody.
-    const l = results[0].body as LetterBody;
-    await endHold(l._id);
-    await expireHolds();
-    const both = await Promise.all([step(fx.t.sultan, l._id, 'hold'), step(fx.t.sultan, l._id, 'hold')]);
-    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
-    expect(await GovLetterNumber.countDocuments({ state: 'held' })).toBe(6);
-    expect(await GovLetterNumber.countDocuments({ state: 'free' })).toBe(0);
-  });
-
-  it('a released number goes to the next request even when two ask at once', async () => {
-    const fx = await govSetup();
-    const a = await write(fx.t.sultan);
-    await write(fx.t.sultan);
-    await endHold(a._id);
-    const [x, y] = await Promise.all([
-      api(fx.t.ziad).post('/governance/letters', LETTER),
-      api(fx.t.bassam).post('/governance/letters', LETTER),
-    ]);
-    expect([x.body.number, y.body.number].sort()).toEqual(['00001/ع', '00003/ع']);
-  });
-
-  it('each Gregorian year (Riyadh) starts again at 00001', async () => {
-    const fx = await govSetup();
-    const draft = async () =>
-      String(
-        (
-          await GovLetter.create({
-            departmentId: fx.dept.sales._id,
-            subject: 'تجربة',
-            body: 'نص تجريبي',
-            state: 'draft',
-            createdBy: fx.u.sultan._id,
-            createdByName: 'سلطان',
-          })
-        )._id,
-      );
-    const by = { userId: fx.u.sultan._id, name: 'سلطان' };
-    const dec31 = new Date('2030-12-31T23:30:00+03:00');
-    expect(riyadhYear(dec31)).toBe(2030);
-    expect(riyadhYear(new Date('2030-12-31T21:30:00Z'))).toBe(2031); // already 1 January in Riyadh
-    expect(await holdNumber(await draft(), by, dec31)).toMatchObject({ year: 2030, seq: 1 });
-    expect(await holdNumber(await draft(), by, new Date('2030-12-31T23:40:00+03:00'))).toMatchObject({
-      year: 2030,
-      seq: 2,
-    });
-    expect(await holdNumber(await draft(), by, new Date('2031-01-01T00:10:00+03:00'))).toMatchObject({
-      year: 2031,
-      seq: 1,
-    });
-  });
-
-  it("the frequent job ends the holds whose time is up, each in its letter's log", async () => {
-    const fx = await govSetup();
-    const a = await write(fx.t.sultan);
-    await runJobs(new Date(Date.now() + 3 * 3_600_000), ['gov.letterHolds']);
-    expect(await GovLetterNumber.countDocuments({ state: 'free' })).toBe(1);
-    expect(await GovLetterEvent.countDocuments({ letterId: a._id, type: 'hold_expired' })).toBe(1);
-    expect((await GovLetter.findById(a._id).lean())!.hold).toBeNull();
+    const view = await open(fx.t.sultan, String(old._id));
+    expect(view).toMatchObject({ number: '00007/ع', numberStatus: 'approved', state: 'approved' });
+    expect(await liveCodeOf('gov.letter', String(old._id))).toBeNull();
+    // A new approval starts the policy's own series.
+    const l = await toExecutive(fx);
+    expect((await step(fx.t.ceo, l._id, 'approve')).body.number).toBe(LTR(1));
+    const meta = (await api(fx.t.sultan).get('/governance/letters/meta')).body;
+    expect(meta.holdHours).toBeUndefined();
+    const settings = (await api(fx.t.bassam).get('/governance/letters/settings')).body.items as { key: string }[];
+    expect(settings.map((i) => i.key)).not.toContain('governance.letters.holdHours');
   });
 });
 
@@ -521,9 +439,9 @@ describe('GOV-r د — the print page and the Word file; the signature and stamp
     expect((await api(fx.t.sultan).get('/governance/letters/settings')).status).toBe(403);
     expect((await api(fx.t.ceo).get('/governance/letters/settings')).body.canEdit).toBe(false);
     // The admin settings route refuses the group.
-    expect((await api(fx.t.admin).put('/settings/governance.letters.holdHours', { value: 3 })).status).toBe(
-      403,
-    );
+    expect(
+      (await api(fx.t.admin).put('/settings/governance.letters.types', { value: ['نوع تجريبي'] })).status,
+    ).toBe(403);
   });
 
   it('the address and contact numbers print only when the owner filled them — never a placeholder', async () => {
@@ -533,7 +451,8 @@ describe('GOV-r د — the print page and the Word file; the signature and stamp
     expect(bare.status).toBe(200);
     expect(bare.headers['content-security-policy']).toContain('img-src data:');
     expect(bare.text).toContain('صادر رقم');
-    expect(bare.text).toContain('00001/ع');
+    // Before approval: «مسودة» where the number goes (DECISIONS §47 NUM2 G2).
+    expect(bare.text).toContain('مسودة — يصدر الرقم عند الاعتماد');
     expect(bare.text).toContain('نوع الصادر');
     expect(bare.text).not.toContain('<footer');
     await api(fx.t.bassam).put('/governance/letters/settings/governance.letters.address', {
