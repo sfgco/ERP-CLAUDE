@@ -46,6 +46,8 @@ async function assertOps(req: AuthedRequest, manager = false) {
   const r = await opsReach(req);
   if (!(manager ? r.manager : r.desk)) throw forbidden(manager ? 'تصحيح الأوزان لمدير التشغيل' : 'نموذج الأوزان يعبئه موظف التشغيل');
 }
+/** The same check for the routes (Operations' and Sustainability's), run before the body is read — 403 before 400 (QA API-2). */
+export const requireReceiptWriter = (req: AuthedRequest, manager = false): Promise<void> => assertOps(req, manager);
 
 /** What the form offers: entities, and the initiatives / destruction requests Operations can still receive for. */
 export async function receiptSources(req: AuthedRequest) {

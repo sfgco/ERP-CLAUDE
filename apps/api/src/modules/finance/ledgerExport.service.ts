@@ -54,7 +54,8 @@ const start = (day: string) => new Date(`${day}T00:00:00+03:00`);
 const end = (day: string) => new Date(`${day}T23:59:59.999+03:00`);
 const riyals = (halalas: number) => halalas / 100;
 
-async function assertFinance(req: AuthedRequest) {
+/** Also run by the route that makes a batch, before the body is read (403 before 400 — QA API-2). */
+export async function assertFinance(req: AuthedRequest) {
   const r = await finReach(req);
   if (!r.finance) throw forbidden('ملف التصدير للبرنامج المحاسبي لموظفي المالية');
   return r;

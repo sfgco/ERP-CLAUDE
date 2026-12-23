@@ -1,6 +1,7 @@
 import type { ClientSession } from 'mongoose';
 import { opsStageRelations, type RoleAssignment } from '@eayni/shared';
 import type { AuthedRequest } from '../../core/http/context';
+import { perRequest } from '../../core/http/requestMemo';
 import { forbidden } from '../../core/http/errors';
 import { effectivePermission, type Effective } from '../../core/rbac/service';
 import { User } from '../../core/auth/model';
@@ -27,7 +28,11 @@ export interface OpsReach {
   reader: boolean;
   userId: string;
 }
-export async function opsReach(req: AuthedRequest, resource = 'ops.jobs'): Promise<OpsReach> {
+/** Read once per request and resource when a route's gate already asked (core/http/requestMemo); computed each call otherwise. */
+export function opsReach(req: AuthedRequest, resource = 'ops.jobs'): Promise<OpsReach> {
+  return perRequest(req, `ops.reach:${resource}`, () => computeOpsReach(req, resource));
+}
+async function computeOpsReach(req: AuthedRequest, resource: string): Promise<OpsReach> {
   const rel = opsStageRelations(req.auth.roleCodes);
   const desk = rel.includes('ops_staff');
   const all = (await perm(req, resource, 'view'))?.scope === 'all';
