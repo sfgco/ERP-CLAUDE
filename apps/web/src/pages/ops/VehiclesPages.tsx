@@ -340,7 +340,7 @@ export function BookDialog({ vehicleId, visitId, defaultFrom, defaultTo, onClose
           <Field label={t('ops.vehicles.from')} required>
             <Input type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
           </Field>
-          <Field label={t('ops.vehicles.to')} required>
+          <Field label={t('ops.vehicles.until')} required>
             <Input type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} />
           </Field>
         </div>

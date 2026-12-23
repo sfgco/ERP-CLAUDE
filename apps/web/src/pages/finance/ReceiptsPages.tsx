@@ -378,7 +378,7 @@ export function FinReceiptNewPage() {
             <Field label={t('fin.rct.proof')} required={open.data?.proofRequired ?? true} hint={t('fin.rct.proofHint')}>
               <FileUploader onUploaded={(r) => setProof(r.attachmentId)} />
             </Field>
-            <Field label={t('fin.inv.notes')}>
+            <Field label={t('fin.fields.notes')}>
               <Textarea value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} />
             </Field>
           </div>
@@ -576,7 +576,7 @@ export function FinOtherReceiptNewPage() {
             <Field label={t('fin.rct.proof')} required={targets.data?.proofRequired ?? true} hint={t('fin.rct.proofHint')}>
               <FileUploader onUploaded={(r) => setProof(r.attachmentId)} />
             </Field>
-            <Field label={t('fin.inv.notes')}>
+            <Field label={t('fin.fields.notes')}>
               <Textarea value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} />
             </Field>
           </div>
@@ -670,7 +670,7 @@ export function FinReceiptPage() {
           {r.accountAr && <Row label={t('fin.rct.account')}>{r.accountAr}</Row>}
           {r.donation?.purpose && <Row label={t('fin.rct.other.purpose')}>{r.donation.purpose}</Row>}
           {r.donation?.initiativeLabel && <Row label={t('fin.rct.other.initiative')}>{r.donation.initiativeLabel}</Row>}
-          {r.notes && !r.adoptedAr && <Row label={t('fin.inv.notes')}>{r.notes}</Row>}
+          {r.notes && !r.adoptedAr && <Row label={t('fin.fields.notes')}>{r.notes}</Row>}
           <Row label={t('fin.rct.recordedBy')}>{`${r.byName || '—'} · ${formatDateTime(r.at)}`}</Row>
         </Card>
         <Card title={t('fin.rct.invoices')}>
@@ -840,7 +840,7 @@ function SendStatementDialog({ params, onClose }: { params: { customerId: string
           <Field label={t('fin.inv.sendTo')} required hint={t('fin.inv.sendToHint')}>
             <Input dir="ltr" value={to} onChange={(e) => setTo(e.target.value)} required />
           </Field>
-          <Field label={t('fin.inv.notes')}>
+          <Field label={t('fin.fields.notes')}>
             <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
           <div className="flex justify-end gap-2">
