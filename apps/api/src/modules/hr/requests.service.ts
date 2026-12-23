@@ -227,9 +227,8 @@ export async function createRequest(
     return doc;
   });
   // Submit immediately along the configured route (HR §3.5 stage 1; DECISIONS §5).
-  const viaManager = route.viaManager && !!managerUserId;
   if (route.viaManager && !managerUserId) flags.push('no_direct_manager');
-  await transition(request, viaManager ? 'submit_to_manager' : 'submit_to_hr', {
+  await transition(request, routedTransition(request, 'submit'), {
     user,
     actor,
     relations: ['requester'],
@@ -250,22 +249,53 @@ export async function createRequest(
 }
 
 /**
- * The one transition of a route-dependent pair that the request's route allows (null for codes outside the pairs): through
- * the direct manager or straight to HR (`viaManager` and a manager on file), the manager's approval final or onward to HR
- * (`finalApprover: 'manager'`), HR's approval final or onward to Finance (`'hr_then_finance'`) [DECISIONS §5, §21 Q16].
+ * The workflow's twin transitions, one of which the request's route allows [HR §3.5; DECISIONS §5, §21 Q16]: the
+ * submission goes through the direct manager or straight to HR (`viaManager` and a manager on file), the manager's
+ * approval is final or goes on to HR (`finalApprover: 'manager'`), HR's approval is final or goes on to the final
+ * approver (`'hr_then_finance'`). The one place the route picks a transition (QA FLW-21).
  */
-function routePairOf(
-  request: { route?: { viaManager?: boolean | null; finalApprover?: string | null } | null; directManagerUserId?: unknown },
-  code: string,
-): string | null {
+const ROUTE_PAIRS = {
+  submit: ['submit_to_manager', 'submit_to_hr'],
+  manager: ['manager_approve', 'manager_final_approve'],
+  hr: ['hr_approve', 'hr_forward_final'],
+} as const;
+type RouteStep = keyof typeof ROUTE_PAIRS;
+type Routed = {
+  route?: { viaManager?: boolean | null; finalApprover?: string | null } | null;
+  directManagerUserId?: unknown;
+};
+
+/** The transition the request's route allows for a step. */
+function routedTransition(request: Routed, step: RouteStep): string {
   const finalApprover = request.route?.finalApprover;
-  if (code === 'submit_to_manager' || code === 'submit_to_hr')
+  if (step === 'submit')
     return request.route?.viaManager && request.directManagerUserId ? 'submit_to_manager' : 'submit_to_hr';
-  if (code === 'manager_approve' || code === 'manager_final_approve')
-    return finalApprover === 'manager' ? 'manager_final_approve' : 'manager_approve';
-  if (code === 'hr_approve' || code === 'hr_forward_final')
-    return finalApprover === 'hr_then_finance' ? 'hr_forward_final' : 'hr_approve';
-  return null;
+  if (step === 'manager') return finalApprover === 'manager' ? 'manager_final_approve' : 'manager_approve';
+  return finalApprover === 'hr_then_finance' ? 'hr_forward_final' : 'hr_approve';
+}
+const routeStepOf = (code: string) =>
+  (Object.keys(ROUTE_PAIRS) as RouteStep[]).find((s) => (ROUTE_PAIRS[s] as readonly string[]).includes(code));
+
+/**
+ * The workflow transition a code stands for. The screens' generic codes resolve by the request's state and route:
+ * `resubmit` → the route's submission, `approve` / `reject` → the pending stage's decision (the route's approval),
+ * `return` → HR's return. Any other code is the workflow's own; a code of a twin pair that the route does not take is
+ * refused (403) — never applied, never remapped.
+ */
+function resolveTransition(request: Routed & { state: string }, code: string): string {
+  if (code === 'resubmit') return routedTransition(request, 'submit');
+  if (code === 'return') return 'hr_return';
+  if (code === 'approve' || code === 'reject') {
+    const approve = code === 'approve';
+    if (request.state === 'awaiting_manager') return approve ? routedTransition(request, 'manager') : 'manager_reject';
+    if (request.state === 'awaiting_hr') return approve ? routedTransition(request, 'hr') : 'hr_reject';
+    if (request.state === 'awaiting_final') return approve ? 'final_approve' : 'final_reject';
+    throw badRequest('لا يمكن البت في الطلب في حالته الحالية');
+  }
+  const step = routeStepOf(code);
+  if (step && routedTransition(request, step) !== code)
+    throw forbidden('مسار اعتماد هذا النوع من الطلبات لا يسمح بهذا الإجراء');
+  return code;
 }
 
 export interface TransitionOpts {
@@ -315,35 +345,9 @@ export async function transition(
   const isRequester = String(request.requesterUserId) === String(opts.user._id);
   if (isRequester && !REQUESTER_TRANSITIONS.has(code) && code !== 'resubmit')
     throw forbidden('لا يمكنك البت في طلبك (فصل المهام)');
-  // The route decides where HR approval leads: directly to approved, or to Finance with the same number.
-  let effective = code;
-  if (code === 'hr_approve' && request.route?.finalApprover === 'hr_then_finance')
-    effective = 'hr_forward_final';
-  // Requester-facing synonyms.
-  if (code === 'resubmit')
-    effective =
-      request.route?.viaManager && request.directManagerUserId ? 'submit_to_manager' : 'submit_to_hr';
-  if (code === 'approve' || code === 'reject') {
-    const stateMap: Record<string, [string, string]> = {
-      awaiting_manager: ['manager_approve', 'manager_reject'],
-      awaiting_hr: ['hr_approve', 'hr_reject'],
-      awaiting_final: ['final_approve', 'final_reject'],
-    };
-    const pair = stateMap[request.state];
-    if (!pair) throw badRequest('لا يمكن البت في الطلب في حالته الحالية');
-    effective = code === 'approve' ? pair[0] : pair[1];
-    if (effective === 'hr_approve' && request.route?.finalApprover === 'hr_then_finance')
-      effective = 'hr_forward_final';
-    // The direct manager's approval is final for routes without HR (overtime, DECISIONS §21 Q16).
-    if (effective === 'manager_approve' && request.route?.finalApprover === 'manager')
-      effective = 'manager_final_approve';
-  }
-  if (code === 'return') effective = 'hr_return';
-  // The type's route picks one transition of each pair [HR §3.5 «تحويله للاعتماد النهائي حسب نوع الطلب»; DECISIONS §5,
-  // §21 Q16]. A raw code from the other branch is refused, never applied (QA FLW-21): the direct manager's «موافقة
-  // نهائية» on leave (HR decides it) skipped HR, and the requester's «إرسال للموارد البشرية» skipped the manager.
-  const routed = routePairOf(request, effective);
-  if (routed && routed !== effective) throw forbidden('مسار اعتماد هذا النوع من الطلبات لا يسمح بهذا الإجراء');
+  // The route picks the transition (HR §3.5 «تحويله للاعتماد النهائي حسب نوع الطلب»; DECISIONS §5): HR's approval of
+  // an advance goes on to Finance with the same number; the manager's approval of overtime is final (§21 Q16).
+  const effective = resolveTransition(request, code);
   if (FINAL_TRANSITIONS.has(effective) && !opts.relations.includes('approver'))
     throw forbidden('الاعتماد النهائي لهذا الطلب من صلاحية مدير المالية أو الإدارة التنفيذية فقط');
   // F2 [FIN §12; DECISIONS §29 Q3, Q14]: the final decision on a salary advance is a Finance step — it passes the

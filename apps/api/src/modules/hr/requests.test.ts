@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
+import { DEFAULT_HR_REQUEST_ROUTES } from '@eayni/shared';
 import { activateAccount, auth, loginAs, makeDepartment, makeUser, testApp } from '../../test/helpers';
 import { setSetting } from '../../core/settings/service';
 import { SYSTEM_ACTOR } from '../../core/http/context';
@@ -302,7 +303,7 @@ describe('HR self-service requests [HR §3.5, EP §11, DECISIONS §5]', () => {
     expect((await act(hr, cert.body._id, 'approve')).status).toBe(200);
   });
 
-  it('FLW-21: a raw transition code from the other branch of the type’s route is refused [HR §3.5; DECISIONS §5, §21 Q16]', async () => {
+  it('FLW-21: the generic codes take the route’s transition; a raw code of the route’s other branch is refused [HR §3.5; DECISIONS §5, §21 Q16]', async () => {
     const { me, mgr, hr } = await setup();
     const leave = await post(me, {
       type: 'leave',
@@ -320,11 +321,47 @@ describe('HR self-service requests [HR §3.5, EP §11, DECISIONS §5]', () => {
     expect((await act(hr, id, 'return', { reason: 'أرفق ما يثبت الظرف' })).body.state).toBe('needs_completion');
     expect((await act(me, id, 'submit_to_hr')).status).toBe(403);
     expect((await HrRequest.findById(id))!.state).toBe('needs_completion');
-    expect((await act(me, id, 'submit_to_manager')).body.state).toBe('awaiting_manager'); // the route's own code works
-    // Overtime's route ends with the manager: the manager's approval is final, never handed to HR.
-    const ot = await HrRequest.findByIdAndUpdate(id, { $set: { route: { viaManager: true, finalApprover: 'manager' } } }, { new: true });
-    expect((await act(mgr, String(ot!._id), 'manager_approve')).status).toBe(403);
-    expect((await act(mgr, String(ot!._id), 'approve')).body.state).toBe('approved');
+    expect((await act(me, id, 'resubmit')).body.state).toBe('awaiting_manager');
+
+    // A route HR configures where the manager's approval is final (as overtime's, DECISIONS §21 Q16): never handed to HR.
+    await setSetting(
+      'hr.requestRoutes',
+      { ...DEFAULT_HR_REQUEST_ROUTES, leave: { viaManager: true, finalApprover: 'manager' } },
+      SYSTEM_ACTOR,
+    );
+    const managerFinal = await post(me, {
+      type: 'leave',
+      details: { leaveType: 'emergency', startDate: '2027-02-17', endDate: '2027-02-17', reason: 'ظرف طارئ' },
+    });
+    expect(managerFinal.body.route).toEqual({ viaManager: true, finalApprover: 'manager' });
+    expect((await act(mgr, managerFinal.body._id, 'manager_approve')).status).toBe(403);
+    expect((await act(mgr, managerFinal.body._id, 'approve')).body.state).toBe('approved');
+
+    // An advance: HR's approval goes on to Finance; a raw «اعتماد الموارد البشرية» is refused, not remapped.
+    const adv = await post(me, { type: 'advance', details: { amountHalalas: 100_000, reason: 'ظرف طارئ' } });
+    expect((await act(mgr, adv.body._id, 'approve')).body.state).toBe('awaiting_hr');
+    expect((await act(hr, adv.body._id, 'hr_approve')).status).toBe(403);
+    expect((await HrRequest.findById(adv.body._id))!.state).toBe('awaiting_hr');
+    expect((await act(hr, adv.body._id, 'approve')).body.state).toBe('awaiting_final');
+  });
+
+  it('FLW-21: an employee with no direct manager on file goes straight to HR, and comes back to HR after a return [HR §3.5; DECISIONS §4, §5]', async () => {
+    const { mgr: noManager, hr, boss } = await setup();
+    expect(boss.body.directManagerId ?? null).toBeNull();
+    const leave = await post(noManager, {
+      type: 'leave',
+      details: { leaveType: 'emergency', startDate: '2027-02-10', endDate: '2027-02-10', reason: 'ظرف طارئ' },
+    });
+    expect(leave.status, JSON.stringify(leave.body)).toBe(201);
+    const id = leave.body._id as string;
+    expect(leave.body).toMatchObject({ state: 'awaiting_hr', pendingWith: 'hr' });
+    expect(leave.body.flags).toContain('no_direct_manager');
+    expect((await act(hr, id, 'return', { reason: 'أرفق ما يثبت الظرف' })).body.state).toBe('needs_completion');
+    expect((await act(noManager, id, 'submit_to_manager')).status).toBe(403);
+    expect((await HrRequest.findById(id))!.state).toBe('needs_completion');
+    const back = await act(noManager, id, 'resubmit');
+    expect(back.status, JSON.stringify(back.body)).toBe(200);
+    expect(back.body).toMatchObject({ state: 'awaiting_hr', pendingWith: 'hr' });
   });
 
   it('A7: only a finance manager or the executive decides the final step of an advance', async () => {

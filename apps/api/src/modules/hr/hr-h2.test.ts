@@ -410,6 +410,28 @@ describe('H2 §3.4 رابعاً — the computed day: lateness, absence, hours, 
 });
 
 describe('H2 §3.5.1 — leave balances (ledger) and the Q7 rules', () => {
+  it('FLW-23: a year HR has not loaded stays «not loaded» after an approved leave; once a balance is loaded, the check applies [HR §3.5.1; DECISIONS §21 Q7]', async () => {
+    const { hr, mgr, a } = await setup();
+    const annual = (day: string) => hrReq(a.token, 'leave', { leaveType: 'annual', startDate: day, endDate: day, reason: 'سبب تجريبي' });
+    // 2027 has no opening balance and no accrual yet: the first annual leave is flagged, not refused, and approved.
+    const first = await annual('2027-01-10');
+    expect(first.status, JSON.stringify(first.body)).toBe(201);
+    expect(first.body.flags).toContain('leave_balance_unset');
+    expect((await act(mgr.token, first.body._id, 'approve')).body.state).toBe('awaiting_hr');
+    expect((await act(hr, first.body._id, 'approve')).body.state).toBe('approved');
+    expect(await LeaveLedger.countDocuments({ employeeId: a.employeeId, leaveType: 'annual', year: 2027, entryType: 'taken' })).toBe(1);
+    // Its own «taken» row loads nothing: the second request of the year is flagged the same way, not refused.
+    const second = await annual('2027-02-14');
+    expect(second.status, JSON.stringify(second.body)).toBe(201);
+    expect(second.body.flags).toContain('leave_balance_unset');
+    // HR loads the year's opening balance: from now on the balance (1 − 1 taken = 0) is checked.
+    const open = await request(app()).post('/api/v1/hr/leave/balances').set(auth(hr)).send({ employeeId: a.employeeId, leaveType: 'annual', entryType: 'opening', days: 1, year: 2027, note: 'رصيد افتتاحي تجريبي' });
+    expect(open.status, JSON.stringify(open.body)).toBe(201);
+    const third = await annual('2027-03-14');
+    expect(third.status).toBe(400);
+    expect(third.body.error.details).toMatchObject({ code: 'over_balance', available: 0, requested: 1 });
+  });
+
   it('opening balances, over-balance refusal for annual leave, flags for others, event rules, accrual job, roles', async () => {
     const { hr, mgr, a, b, other } = await setup();
     // Without any ledger row the request is flagged for HR, not refused (balances not loaded yet).

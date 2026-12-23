@@ -332,27 +332,43 @@ describe('Scenario 4 — HR self-service request: employee → direct manager �
     ]);
   });
 
-  it('an advance goes one stage further: HR forwards it to the final approver (the Finance manager), same number [HR §3.5 «تحويله للاعتماد النهائي»; FIN §11, §12; DECISIONS §5, §13]', async () => {
+  it('an advance goes one stage further: HR forwards it to Finance, which decides it on its own inbox and case door, same number [HR §3.5 «تحويله للاعتماد النهائي»; FIN §5, §11, §12; DECISIONS §5, §13, §29]', async () => {
     const { hr, me, mgr } = await peopleSetup();
     await makeUser('fin.mgr@eayni.local', [{ role: 'employee' }, { role: 'finance_manager' }]);
     await makeUser('fin.staff@eayni.local', [{ role: 'employee' }, { role: 'finance_staff' }]);
     await makeUser('hr.mgr@eayni.local', [{ role: 'employee' }, { role: 'hr_manager' }]);
-    const [fin, finStaff, hrMgr] = await Promise.all([
+    await makeUser('ceo@eayni.local', [{ role: 'employee' }, { role: 'executive' }]);
+    const [fin, finStaff, hrMgr, ceo] = await Promise.all([
       loginAs('fin.mgr@eayni.local'),
       loginAs('fin.staff@eayni.local'),
       loginAs('hr.mgr@eayni.local'),
+      loginAs('ceo@eayni.local'),
     ]);
-    const adv = await api(me).post('/hr/requests', {
-      type: 'advance',
-      details: { amountHalalas: 100_000, instalments: 2, reason: 'ظرف طارئ تجريبي' },
-    });
-    expect(adv.status, JSON.stringify(adv.body)).toBe(201);
-    const id = adv.body._id as string;
-    const number = adv.body.number as string;
-    expect(adv.body).toMatchObject({
-      state: 'awaiting_manager',
-      route: { viaManager: true, finalApprover: 'hr_then_finance' },
-    });
+    const finInbox = async (token: string) => {
+      const res = await api(token).get('/finance/inbox?source=hr_advance');
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return res.body.items as Record<string, unknown>[];
+    };
+    const caseFile = (token: string, rid: string) => api(token).get(`/finance/cases/hr_advance/${rid}`);
+    const caseAct = (token: string, rid: string, action: string, extra: Record<string, unknown> = {}) =>
+      api(token).post(`/finance/cases/hr_advance/${rid}/actions`, { action, ...extra });
+    const decisions = (res: { body: { actions: { code: string; blockedAr?: string }[] } }) =>
+      res.body.actions.filter((a) => !a.blockedAr).map((a) => a.code);
+    const raise = async (amountHalalas: number) => {
+      const res = await api(me).post('/hr/requests', {
+        type: 'advance',
+        details: { amountHalalas, instalments: 2, reason: 'ظرف طارئ تجريبي' },
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      expect(res.body).toMatchObject({
+        state: 'awaiting_manager',
+        route: { viaManager: true, finalApprover: 'hr_then_finance' },
+      });
+      return { id: res.body._id as string, number: res.body.number as string };
+    };
+
+    const { id, number } = await raise(100_000);
+    expect((await finInbox(fin)).map((r) => r.number)).toEqual([]); // not Finance's until HR forwards it
     expect((await act(mgr, id, 'approve')).body.state).toBe('awaiting_hr');
     // HR's approval forwards it: «بانتظار الاعتماد النهائي», with Finance, the same number (FIN §11).
     const fwd = await act(hr, id, 'approve');
@@ -364,13 +380,34 @@ describe('Scenario 4 — HR self-service request: employee → direct manager �
       handoff: { department: 'finance', status: 'waiting' },
     });
     expect(await numbersIn(hr, 'queue')).toEqual([]);
-    expect(await numbersIn(fin, 'queue')).toEqual([number]);
     expect(
       (await inbox(fin)).filter(
         (n) => n.titleAr === 'طلب سلفة محوّل إلى المالية' && n.bodyAr?.includes(number),
       ),
     ).toHaveLength(1);
-    // Only the Finance manager (or the executive) decides it: not HR, not the HR manager, not Finance staff, not the requester.
+    // Finance's own list: one row, the HR record's number and state, «بانتظار الاعتماد» for Finance, HR's amount.
+    expect(await finInbox(fin)).toEqual([
+      expect.objectContaining({
+        sourceType: 'hr_advance',
+        sourceId: id,
+        number,
+        stateAr: 'بانتظار الاعتماد النهائي',
+        finState: 'awaiting_approval',
+        finStateAr: 'بانتظار الاعتماد',
+        sourceAmountHalalas: 100_000,
+      }),
+    ]);
+    expect((await finInbox(finStaff)).map((r) => r.number)).toEqual([number]);
+    // Finance's case door: the Finance manager may decide it; Finance staff open it but may not; HR has no Finance door.
+    const staffFile = await caseFile(finStaff, id);
+    expect(staffFile.status, JSON.stringify(staffFile.body)).toBe(200);
+    expect(decisions(staffFile)).toEqual([]);
+    expect((await caseAct(finStaff, id, 'approve')).status).toBe(403);
+    expect((await caseAct(hr, id, 'approve')).status).toBe(403);
+    const mgrFile = await caseFile(fin, id);
+    expect(decisions(mgrFile)).toEqual(['approve', 'reject']);
+    expect(mgrFile.body.sourceLink).toBe(`/hr/requests/${id}`);
+    // HR's door refuses the final step to everyone but its approvers, too.
     for (const [token, who] of [
       [hr, 'hr_officer'],
       [hrMgr, 'hr_manager'],
@@ -378,13 +415,24 @@ describe('Scenario 4 — HR self-service request: employee → direct manager �
       [me, 'requester'],
     ] as const)
       expect((await act(token, id, 'approve')).status, who).toBe(403);
-    const ok = await act(fin, id, 'approve');
+    expect((await api(me).get(`/hr/requests/${id}`)).body.state).toBe('awaiting_final');
+
+    // The Finance manager approves through Finance's door: the HR record is approved, the hand-off done.
+    const ok = await caseAct(fin, id, 'approve');
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
-    expect(ok.body).toMatchObject({ state: 'approved', number, handoff: { status: 'done' } });
+    // «معتمد» in HR's words is «بانتظار السداد» for Finance: the advance is now Finance's to pay (FIN §5, §6).
+    expect(ok.body).toMatchObject({
+      number,
+      stateAr: 'معتمد',
+      finState: 'awaiting_payment',
+      finStateAr: 'بانتظار السداد',
+      approvedHalalas: 100_000,
+    });
+    const final = await api(me).get(`/hr/requests/${id}`);
+    expect(final.body).toMatchObject({ state: 'approved', number, handoff: { status: 'done' } });
     expect(
       (await inbox(me)).filter((n) => n.type === 'request.decided' && n.bodyAr?.includes(number)),
     ).toHaveLength(1);
-    const final = await api(me).get(`/hr/requests/${id}`);
     expect(final.body.history.actions.map((a: { action: string }) => a.action)).toEqual([
       'created',
       'submit_to_manager',
@@ -393,13 +441,38 @@ describe('Scenario 4 — HR self-service request: employee → direct manager �
       'final_approve',
     ]);
     expect(final.body.history.actions.at(-1)).toMatchObject({ actorRole: 'finance_manager' });
-    expect((await trail(id)).audits.map((a) => a.action)).toEqual([
-      'create',
-      'transition',
-      'transition',
-      'transition',
-      'transition',
+    // The audit: every write, and each reading of the case file through Finance's door (a sensitive view) — the staff
+    // member's file and his refused step, the manager's file, and the manager's step before and after the decision.
+    const audits = (await trail(id)).audits;
+    expect(audits.map((a) => [a.action, (a.meta as { via?: string } | undefined)?.via ?? null])).toEqual([
+      ['create', null],
+      ['transition', null],
+      ['transition', null],
+      ['transition', null],
+      ['view', 'finance.inbox'],
+      ['view', 'finance.inbox'],
+      ['view', 'finance.inbox'],
+      ['view', 'finance.inbox'],
+      ['transition', null],
+      ['view', 'finance.inbox'],
     ]);
+    expect(audits.filter((a) => a.action === 'view').every((a) => a.sensitive)).toBe(true);
+    expect(
+      audits.filter((a) => a.action === 'transition').map((a) => (a.after as { state: string }).state),
+    ).toEqual(['awaiting_manager', 'awaiting_hr', 'awaiting_final', 'approved']);
+    expect((await finInbox(fin))[0]).toMatchObject({ number, finState: 'awaiting_payment' });
+
+    // The executive is the other final approver: his inbox lists the advance without the pay amount, and he decides it.
+    const second = await raise(50_000);
+    expect((await act(mgr, second.id, 'approve')).status).toBe(200);
+    expect((await act(hr, second.id, 'approve')).body.state).toBe('awaiting_final');
+    expect((await finInbox(ceo)).find((r) => r.number === second.number)).toMatchObject({
+      finState: 'awaiting_approval',
+      sourceAmountHalalas: null,
+    });
+    const byCeo = await caseAct(ceo, second.id, 'approve');
+    expect(byCeo.status, JSON.stringify(byCeo.body)).toBe(200);
+    expect((await api(me).get(`/hr/requests/${second.id}`)).body.state).toBe('approved');
   });
 });
 
@@ -657,7 +730,7 @@ describe('Scenario 7 — employee invitation → activation → sign-in [EP §3;
     await setSetting('auth.mfaRequiredRoles', [], SYSTEM_ACTOR);
     const hrDept = await makeDepartment('hr', 'الموارد البشرية');
     const ops = await makeDepartment('ops', 'التشغيل');
-    await makeUser('hr.inviter@eayni.local', [{ role: 'employee' }, { role: 'hr_officer' }], {
+    const hrUser = await makeUser('hr.inviter@eayni.local', [{ role: 'employee' }, { role: 'hr_officer' }], {
       departmentId: hrDept._id,
       displayNameAr: 'موظفة الموارد البشرية',
     });
@@ -728,7 +801,7 @@ describe('Scenario 7 — employee invitation → activation → sign-in [EP §3;
       (await request(app()).post('/api/v1/auth/login').send({ email: 'noura@eayni.local', password: CHOSEN }))
         .status,
     ).toBe(401);
-    expect((await invitationAudits(invitationId)).map((a) => a.action)).toContain('create');
+    expect((await invitationAudits(invitationId)).map((a) => a.action)).toEqual(['create', 'send']);
 
     // Step 3 — the invitee opens the link: the name and the department only (no email, identity, manager).
     const opened = await pub('/open', { token });
@@ -840,11 +913,27 @@ describe('Scenario 7 — employee invitation → activation → sign-in [EP §3;
         (n) => n.titleAr === 'فعّل موظف حسابه' && n.bodyAr?.includes('نورة التجريبية'),
       ),
     ).toHaveLength(1);
+    // The invitation's audit trail, in order: created «مرسلة», the mail sent, opened by the invitee, activated by him.
+    const trailOf = await invitationAudits(invitationId);
     expect(
-      (await invitationAudits(invitationId))
-        .map((a) => (a.after as { state?: string } | undefined)?.state)
-        .filter(Boolean),
-    ).toEqual(expect.arrayContaining(['opened', 'activated']));
+      trailOf.map((a) => [
+        a.action,
+        (a.before as { state?: string } | undefined)?.state ?? null,
+        (a.after as { state?: string } | undefined)?.state ?? null,
+      ]),
+    ).toEqual([
+      ['create', null, 'sent'],
+      ['send', null, null],
+      ['update', 'sent', 'opened'],
+      ['update', 'opened', 'activated'],
+    ]);
+    expect(trailOf.map((a) => a.actorUserId)).toEqual([
+      String(hrUser._id),
+      String(hrUser._id),
+      String(account._id),
+      String(account._id),
+    ]);
+    expect((trailOf[1].meta as { channel?: string }).channel).toBe('email');
     expect(
       await AuditLog.countDocuments({
         resource: 'users',
