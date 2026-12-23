@@ -216,6 +216,14 @@ function assertOpsFactsFor(r: Pick<SalesRequestDoc, 'type' | 'state' | 'details'
     missing.push({ path: 'details.requestedDeliveryDate', message: 'موعد التسليم للعميل مطلوب قبل الرفع إلى المشتريات' });
   if (missing.length) throw badRequest('أكمل بيانات الطلب قبل إحالته', missing);
 }
+/**
+ * FLW-1 [SAL §5.2, §5.3 «استكمال الاعتمادات المالية والمشتريات عند الحاجة», §6.1; golden rule 1]: a request recorded as
+ * needing Finance's approval (`needsFinanceApproval`) reaches Operations only once Finance approved it. The answer was
+ * stored and never read; with it unset or "no" nothing changes. «إعادة إلى المبيعات للتعديل» clears the decision, so a
+ * change goes back through Finance.
+ */
+const waitsForFinance = (r: Pick<SalesRequestDoc, 'needsFinanceApproval' | 'finance'>, code: string) =>
+  code === 'send_to_operations' && r.needsFinanceApproval === true && r.finance?.decision !== 'approved';
 /** «جُدول 1 من 4» (R5) [SAL §5.1]: a container sale's visits scheduled against its count, from Operations' read. */
 async function opsVisitPlan(r: Pick<SalesRequestDoc, 'type' | 'details'> & { _id: unknown }) {
   const count = (r.details as Record<string, unknown> | undefined)?.visitCount;
@@ -609,6 +617,8 @@ export async function getRequest(req: AuthedRequest, id: string) {
     .filter((t) => !(scrapDir && t.code === 'record_transfer') && !(r.type === 'scrap' && t.code === 'send_to_finance' && scrapDir !== 'buy'))
     // R4 (Q51): a container sale reaches Operations through Procurement's receipt, not from «تمت موافقة العميل».
     .filter((t) => !(r.type === 'containerSale' && t.code === 'send_to_operations' && r.state === 'customer_approved' && r.needsProcurement !== false))
+    // FLW-1: the page hides what the API refuses — Operations waits for Finance's approval when it was asked for.
+    .filter((t) => !waitsForFinance(r, t.code))
     .map((t) => ({
     code: t.code,
     labelAr: t.labelAr,
@@ -838,6 +848,7 @@ export async function transitionRequest(req: AuthedRequest, id: string, input: S
       throw forbidden('يُسجَّل التحويل تلقائياً من دفتر المدفوعات (شراء) أو من سندات القبض (بيع) — لا يُكتب المبلغ يدوياً');
   }
   assertOpsFactsFor(r, code);
+  if (waitsForFinance(r, code)) throw conflict('هذا الطلب يحتاج اعتماد المالية قبل إحالته إلى التشغيل؛ حوّله إلى المالية أولاً');
   const sale = r.type === 'materialSale' ? await materialSaleStep(r, code, payload) : null;
   const now = new Date();
   const actor = actorFrom(req);
