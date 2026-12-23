@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { get } from '@/lib/api';
 import { Badge, Card, EmptyState, QueryError, Spinner } from '@/shared/ui';
 import { appraisalTone, pct, type AppraisalRow } from '../hr/_h3a';
+import { TAP } from '../_phone';
 
 interface Me {
   appraisals: (AppraisalRow & { actions: string[] })[];
@@ -33,7 +34,7 @@ export function MyAppraisalsCard() {
               <div className="min-w-0">
                 <Link
                   to={`/hr/performance/appraisals/${a._id}`}
-                  className="font-medium text-brand-800 hover:underline"
+                  className={`font-medium text-brand-800 hover:underline ${TAP}`}
                 >
                   {a.cycleName}
                 </Link>
