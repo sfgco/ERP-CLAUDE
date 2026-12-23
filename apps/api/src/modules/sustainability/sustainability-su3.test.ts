@@ -307,6 +307,8 @@ describe('Sustainability SU3 — leads Customer Service refers to the department
     expect(toSus.status, JSON.stringify(toSus.body)).toBe(201);
     await api(fx.t.noura).post('/crm/leads', { customerName: 'عميل مبيعات تجريبي', interest: 'عقد نظافة', targetDepartment: 'sales' });
     expect(await Notification.exists({ userId: fx.u.reem._id, type: 'crm.lead.referred' })).toBeTruthy();
+    // QA-c SAL-3 [SUS §13]: the notice opens the department's own leads page; Sales' leads page is not Sustainability's.
+    expect((await Notification.findOne({ userId: fx.u.reem._id, type: 'crm.lead.referred' }).lean())?.link).toBe('/sustainability/leads');
     const inbox = await api(fx.t.sara).get('/sustainability/leads');
     expect(inbox.body).toMatchObject({ total: 1, open: 1, can: { assign: false, edit: true } });
     expect(inbox.body.items[0]).toMatchObject({ customerName: 'جهة مهتمة تجريبية', stateAr: 'جديد', referredByName: fx.u.noura.displayNameAr });
