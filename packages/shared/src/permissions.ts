@@ -28,6 +28,8 @@ export const CORE_RESOURCES = [
   'notifications',
   'tasks',
   'calendar',
+  // «محاضر الاجتماعات» [EP §13; DECISIONS §47 NUM2 M8]: the minutes of a calendar meeting, coded MIN-MTG at approval.
+  'calendar.minutes',
   'documents',
   'comments',
   'drafts',

@@ -223,6 +223,10 @@ export const NOTIFICATION_TYPES = [
   'finance.invoice.other_decided', // the preparer is told the decision
   'calendar.shared_event.created', // MKT §9 «ظهور المناسبة للأقسام المشاركة»
   'calendar.shared_event.prep_due', // MKT §9 «تاريخ بدء التجهيز»
+  // «محاضر الاجتماعات» [EP §13; DECISIONS §47 NUM2 M9]: each hand-off of a meeting's minutes.
+  'calendar.minutes.submitted', // minutes wait for the approval of the department's manager (its managers)
+  'calendar.minutes.returned', // minutes were returned for changes with a note (the organizer)
+  'calendar.minutes.approved', // minutes were approved: MIN-MTG is final (the organizer and the invitees)
   // Procurement [PRC; docs/PRC_PLAN.md §4.5; DECISIONS §31]
   'procurement.request.received', // PRC §2 «يرسل الطلب إلى المشتريات» — a new purchase request for Procurement
   'procurement.request.returned', // PRC §4 «يحتاج استكمال بيانات» — the department is asked to complete
@@ -515,6 +519,9 @@ export const NOTIFICATION_TITLES_AR: Record<NotificationType, string> = {
   'finance.invoice.other_decided': 'قرار مدير المالية في فاتورة بلا مصدر',
   'calendar.shared_event.created': 'مناسبة جديدة في التقويم المشترك',
   'calendar.shared_event.prep_due': 'حان موعد بدء التجهيز لمناسبة مشتركة',
+  'calendar.minutes.submitted': 'محضر اجتماع بانتظار اعتمادك',
+  'calendar.minutes.returned': 'أُعيد محضر الاجتماع للتعديل',
+  'calendar.minutes.approved': 'اعتُمد محضر الاجتماع',
   'procurement.request.received': 'وصول طلب شراء جديد إلى المشتريات',
   'procurement.request.returned': 'المشتريات تطلب استكمال بيانات طلب الشراء',
   'procurement.request.answered': 'القسم استكمل بيانات طلب الشراء',

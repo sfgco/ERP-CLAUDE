@@ -1,0 +1,148 @@
+import { Schema, model, type InferSchemaType } from 'mongoose';
+import { MEETING_MINUTES_OPEN, MEETING_MINUTES_STATES } from '@eayni/shared';
+
+/**
+ * «محاضر الاجتماعات» [EP §13; DECISIONS §40 Q22 (b), §47 NUM2 M1–M10]. The calendar core writes only these two
+ * collections. Minutes are never deleted (a draft is cancelled); their history is inserted, never changed; the code
+ * `MIN-MTG-YYYY-NNN` comes from the coding service at approval and is never changed after.
+ */
+const attendeeSchema = new Schema(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    /** The name as it was when the minutes were saved (an issued document keeps its snapshot). */
+    nameAr: { type: String, default: '' },
+    present: { type: Boolean, required: true, default: false },
+  },
+  { _id: false },
+);
+const actionItemSchema = new Schema(
+  {
+    text: { type: String, required: true },
+    ownerId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    ownerNameAr: { type: String, default: '' },
+    /** A Riyadh day, `YYYY-MM-DD`. */
+    dueDate: { type: String, default: null },
+  },
+  { _id: false },
+);
+
+const meetingMinutesSchema = new Schema(
+  {
+    /** The calendar meeting the minutes record. */
+    eventId: { type: Schema.Types.ObjectId, ref: 'CalendarEvent', required: true, index: true },
+    eventNumber: { type: String, default: '' },
+    eventTitle: { type: String, default: '' },
+    /** The meeting's start, kept with the minutes. */
+    meetingAt: { type: Date, required: true },
+    /** The internal meeting's department, otherwise the organizer's — fixed at creation (M1). */
+    departmentId: { type: Schema.Types.ObjectId, ref: 'Department', required: true, index: true },
+    organizerId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    organizerName: { type: String, default: '' },
+    title: { type: String, required: true },
+    /**
+     * The meeting's invitees when the minutes were last saved: the organizer, the named participants and, for a
+     * «اجتماع داخلي للقسم», the department's members (M2). They read the minutes once issued (M8).
+     */
+    participantIds: { type: [Schema.Types.ObjectId], default: [], index: true },
+    attendees: { type: [attendeeSchema], default: [] },
+    agenda: { type: [String], default: [] },
+    summary: { type: String, default: '' },
+    decisions: { type: [String], default: [] },
+    actionItems: { type: [actionItemSchema], default: [] },
+    attachmentIds: { type: [Schema.Types.ObjectId], default: [] },
+    state: { type: String, enum: MEETING_MINUTES_STATES, required: true, default: 'draft', index: true },
+    /**
+     * The meeting's current minutes (one at most — the unique index below): a draft, returned, pending or approved
+     * minutes; an open amendment is not live until it is approved; cancelled and superseded minutes are not.
+     */
+    live: { type: Boolean, required: true, default: true },
+    /** `MIN-MTG-YYYY-NNN`, issued by the coding service at approval (M5); null before. */
+    code: { type: String, default: null },
+    /** «إصدار معدّل» (M7): the approved minutes this draft amends, their code and the reason. */
+    amendsId: { type: Schema.Types.ObjectId, ref: 'MeetingMinutes', default: null },
+    amendsCode: { type: String, default: null },
+    amendmentReason: { type: String, default: '' },
+    supersededById: { type: Schema.Types.ObjectId, ref: 'MeetingMinutes', default: null },
+    supersededByCode: { type: String, default: null },
+    submittedAt: { type: Date, default: null },
+    approvedAt: { type: Date, default: null },
+    approvedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    approvedByName: { type: String, default: '' },
+    /** The organizer approved his own minutes as the department's manager (M4). */
+    selfApproved: { type: Boolean, default: false },
+    returnNote: { type: String, default: '' },
+    cancelledAt: { type: Date, default: null },
+    cancelledByName: { type: String, default: '' },
+    cancelReason: { type: String, default: '' },
+    searchText: { type: String, default: '' },
+  },
+  { timestamps: true },
+);
+meetingMinutesSchema.index(
+  { eventId: 1 },
+  { unique: true, partialFilterExpression: { live: true }, name: 'one_live_minutes_per_meeting' },
+);
+meetingMinutesSchema.index(
+  { amendsId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { amendsId: { $type: 'objectId' }, state: { $in: [...MEETING_MINUTES_OPEN] } },
+    name: 'one_open_amendment',
+  },
+);
+meetingMinutesSchema.index(
+  { code: 1 },
+  { unique: true, partialFilterExpression: { code: { $type: 'string' } } },
+);
+meetingMinutesSchema.pre(
+  ['deleteOne', 'deleteMany', 'findOneAndDelete'],
+  { document: false, query: true },
+  () => {
+    throw new Error('محاضر الاجتماعات: لا يُحذف محضر؛ يُلغى');
+  },
+);
+export type MeetingMinutesDoc = InferSchemaType<typeof meetingMinutesSchema> & {
+  _id: unknown;
+  createdAt?: Date;
+  updatedAt?: Date;
+};
+export const MeetingMinutes = model('MeetingMinutes', meetingMinutesSchema);
+
+/** «سجل المحضر»: created, edited, submitted, returned, approved, cancelled, amended… — inserted, never changed. */
+const meetingMinutesEventSchema = new Schema(
+  {
+    minutesId: { type: Schema.Types.ObjectId, required: true },
+    type: { type: String, required: true },
+    /** The code the step concerns (the approval's, the new code on the superseded minutes). */
+    code: { type: String, default: '' },
+    note: { type: String, default: '' },
+    byUserId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    byName: { type: String, default: '' },
+    at: { type: Date, required: true, default: () => new Date() },
+  },
+  { versionKey: false },
+);
+meetingMinutesEventSchema.index({ minutesId: 1, at: 1 });
+const appendOnly = () => {
+  throw new Error('سجل المحضر: سجل لا يُعدَّل ولا يُحذف بعد إدراجه');
+};
+meetingMinutesEventSchema.pre(
+  [
+    'updateOne',
+    'updateMany',
+    'findOneAndUpdate',
+    'replaceOne',
+    'findOneAndReplace',
+    'deleteOne',
+    'deleteMany',
+    'findOneAndDelete',
+  ],
+  { document: false, query: true },
+  appendOnly,
+);
+meetingMinutesEventSchema.pre('save', function (next) {
+  if (!this.isNew) return next(new Error('سجل المحضر: سجل لا يُعدَّل ولا يُحذف بعد إدراجه'));
+  next();
+});
+meetingMinutesEventSchema.pre('deleteOne', { document: true, query: false }, appendOnly);
+export const MeetingMinutesEvent = model('MeetingMinutesEvent', meetingMinutesEventSchema);

@@ -6,13 +6,15 @@ import { registerJob } from './core/jobs/registry';
 import { runWeeklySummaries } from './core/insights/weeklySummary';
 import { runTaskReminders, runUnassignedTaskReminders } from './core/tasks/jobs';
 import { registerTaskAccess } from './core/tasks/service';
-import { registerRecordAccess } from './core/access/registry';
+import { registerRecordAccess, registerRecordLock } from './core/access/registry';
 import { canAccessDiscussion, discussionByNumber } from './core/discussions/service';
 import { runEventReminders } from './core/calendar/jobs';
 import { runDocumentExpiryAlerts } from './core/documents/service';
 import { registerExportResource } from './core/export/service';
 import { ensureCodingRegistry, registerCodingCore } from './core/coding';
 import { withCodingGrants } from './core/coding/roles';
+import { withMinutesGrants } from './core/calendar/minutes.roles';
+import { canReadMinutesFiles, minutesFilesLocked } from './core/calendar/minutes.service';
 import { User } from './core/auth/model';
 import { Department } from './core/org/model';
 import { Role } from './core/rbac/model';
@@ -32,6 +34,7 @@ import {
   DEFAULT_SUS_MATERIALS,
   DEPARTMENT_CODES,
   DEPARTMENT_NAMES_AR,
+  MEETING_MINUTES_OWNER,
   MKT_BUILTIN_METRICS,
   SALES_KPI_AR,
   SALES_KPI_CODES,
@@ -110,6 +113,9 @@ export function registerModules(): void {
   // Shared calendar [MKT §9]: the preparation-start reminder; files and linked tasks hang on the event.
   registerJob('calendar.prep_reminders', (now) => runPrepReminders(now), 'frequent');
   registerRecordAccess('calendar_event', (req, id) => canAccessEvent(req, id));
+  // «محاضر الاجتماعات» [DECISIONS §47 NUM2 M5, M8]: the files of a minutes open for its readers and stay once submitted.
+  registerRecordAccess(MEETING_MINUTES_OWNER, (req, id) => canReadMinutesFiles(req, id));
+  registerRecordLock(MEETING_MINUTES_OWNER, (id) => minutesFilesLocked(id));
   registerRecordResolver('calendar_event', async (idOrNumber) => {
     const ev = await CalendarEvent.findOne({
       deletedAt: null,
@@ -205,7 +211,8 @@ export function baselineDefinitions() {
   return {
     logicVersion: BASELINE_LOGIC_VERSION,
     // NUM1 [DECISIONS §47 C10]: «سجل الترميز» for Governance, the executive and every department manager (his department).
-    roles: withCodingGrants([...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES, ...SUSTAINABILITY_ROLES, ...CS_ROLES, ...OPS_ROLES, ...PROCUREMENT_ROLES, ...IT_ROLES, ...LEGAL_ROLES, ...GOV_ROLES, ...BD_ROLES]),
+    // NUM2 [DECISIONS §47 NUM2 M8]: «محاضر الاجتماعات» — every employee on his own, managers approve, Governance and the executive read.
+    roles: withMinutesGrants(withCodingGrants([...coreWithFinance, ...SALES_ROLES, ...MARKETING_ROLES, ...SUSTAINABILITY_ROLES, ...CS_ROLES, ...OPS_ROLES, ...PROCUREMENT_ROLES, ...IT_ROLES, ...LEGAL_ROLES, ...GOV_ROLES, ...BD_ROLES])),
     workflows: [...DEFAULT_WORKFLOWS, ...SALES_WORKFLOWS, ...HR_WORKFLOWS, ...MARKETING_WORKFLOWS, ...SUSTAINABILITY_WORKFLOWS, ...CS_WORKFLOWS, ...FINANCE_WORKFLOWS, ...PROCUREMENT_WORKFLOWS],
     // The official departments (DECISIONS §3): a department added to DEPARTMENT_CODES after the first bootstrap
     // (legal, governance, …) changes the hash, so it appears on a deployed stage with the next deploy.

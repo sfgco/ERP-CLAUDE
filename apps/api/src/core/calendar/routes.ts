@@ -38,8 +38,11 @@ import {
   sharedCalendarMeta,
 } from './service';
 import { applySharedRules, collectSharedSourceItems } from './sharedRules';
+import { minutesRouter } from './minutes.routes';
 
 export const calendarRouter = Router();
+// «محاضر الاجتماعات» [EP §13; DECISIONS §47 NUM2]: `/minutes…` and `/events/:id/minutes`.
+calendarRouter.use(minutesRouter);
 
 const eventLink = (id: unknown) => `/calendar?event=${id}`;
 
