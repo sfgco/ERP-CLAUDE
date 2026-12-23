@@ -140,15 +140,11 @@ export type MeetingMinutesCreate = z.infer<typeof meetingMinutesCreateSchema>;
 /** A step without a body (submit, approve): nothing is accepted — the number is the system's alone. */
 export const meetingMinutesStepSchema = z.object({}, need('طلب غير صالح')).strict(NO_NUMBER);
 
-/** A return, a cancellation or a substantive amendment: the reason is required. */
+/** A return, a cancellation or a substantive amendment: the reason is required (500 at most, as the coding service keeps). */
 export const meetingMinutesReasonSchema = z
   .object(
     {
-      reason: z
-        .string(need('السبب مطلوب'))
-        .trim()
-        .min(1, 'السبب مطلوب')
-        .max(1000, 'السبب لا يتجاوز 1000 حرف'),
+      reason: z.string(need('السبب مطلوب')).trim().min(1, 'السبب مطلوب').max(500, 'السبب لا يتجاوز 500 حرف'),
     },
     need('السبب مطلوب'),
   )

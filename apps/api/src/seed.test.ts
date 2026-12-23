@@ -44,6 +44,13 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect((await GovLetter.find({ state: 'approved' }).lean()).map((l) => l.outgoing?.label)).toEqual([expect.stringMatching(/^LTR-OUT-\d{4}-001$/)]);
     expect(await GovLetter.countDocuments({ state: { $ne: 'approved' }, outgoing: { $ne: null } })).toBe(0);
     expect((await GovApprovedAttachment.find().sort({ _id: 1 }).lean()).map((a) => a.code?.slice(0, 7) ?? null)).toEqual(['POL-DOC', 'REG-DOC', 'PRO-DOC', null]);
+    // NUM2 [DECISIONS §47 NUM2 M4, M10]: two internal meetings' minutes approved through the service take MIN-MTG; the
+    // second by its organizer as the department's manager.
+    const { MeetingMinutes } = await import('./core/calendar/minutes.model');
+    expect((await MeetingMinutes.find({ state: 'approved' }).sort({ code: 1 }).lean()).map((m) => [m.code, m.selfApproved])).toEqual([
+      [expect.stringMatching(/^MIN-MTG-\d{4}-001$/), false],
+      [expect.stringMatching(/^MIN-MTG-\d{4}-002$/), true],
+    ]);
     expect(await GovNote.countDocuments()).toBe(2); // g3
     expect(await Target.countDocuments({ source: 'governance' })).toBe(3); // g4
     expect((await Target.findOne({ source: 'governance', measure: 'finance.revenue' }).lean())?.version).toBe(2); // the Sales manager's change
@@ -187,6 +194,7 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect(await HrRequest.countDocuments()).toBe(counts.requests);
     expect(await Customer.countDocuments()).toBe(counts.customers);
     expect(await Opportunity.countDocuments()).toBe(counts.opportunities);
+    expect(await MeetingMinutes.countDocuments()).toBe(2);
     expect({ projects: await MktProject.countDocuments(), campaigns: await MktCampaign.countDocuments(), plans: await MktPlan.countDocuments() }).toEqual(marketing);
     expect({ jobs: await OpsJob.countDocuments(), teams: await OpsTeam.countDocuments(), visits: await OpsVisit.countDocuments(), containers: await OpsContainer.countDocuments() }).toEqual(ops);
     expect(await Invoice.countDocuments()).toBe(invoices);

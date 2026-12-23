@@ -23,6 +23,7 @@ import { LEGAL_LOGINS, seedLegal } from './seedLegal';
 import { seedGovernance } from './seedGovernance';
 import { BD_DEMO_LOGINS, seedBd } from './seedBd';
 import { seedInvitations } from './seedInvitations';
+import { seedMeetingMinutes } from './seedMinutes';
 import { takeOverModuleTargets } from './core/targets/takeover';
 
 /** One password for every sample account (`pnpm seed`), or one per account (the staging demo: random, returned once). */
@@ -124,6 +125,8 @@ export const SAMPLE_STEPS: SampleStep[] = [
   { key: 'governance', run: () => seedGovernance() },
   // Business Development b1 [BD; DECISIONS §35]: its manager (its member comes from Legal's seed); later slices add samples.
   { key: 'bd', run: (password) => seedBd(password) },
+  // NUM2 [POL-ADM-001; DECISIONS §47 NUM2 M10]: two past internal meetings of Sales and Operations with approved minutes.
+  { key: 'minutes', run: () => seedMeetingMinutes() },
   // «دعوة الموظفين لتفعيل حساباتهم» [DECISIONS §49]: invented sample people, one invitation in every state.
   { key: 'invitations', run: (password) => seedInvitations(password) },
   // g6 [GOV §1.4; answer a]: any target row left in a module's old collection is carried into the one store (idempotent).
