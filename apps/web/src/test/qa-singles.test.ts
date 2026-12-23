@@ -15,6 +15,7 @@ import { LogList as OpsLogList } from '@/pages/ops/_ui';
 import { vehicleEventNote, visitEventNote } from '@/pages/ops/_data';
 import { HistoryList } from '@/pages/marketing/ProjectPage';
 import { ItSystemsPage } from '@/pages/it/InfraPages';
+import { CustomerSearch } from '@/pages/cs/CustomerPicker';
 
 /**
  * QA-e — the four single rows of docs/QA_SWEEP_2026-12.md: SUS-2 (raw timestamps in the logs), IT-2 (the «أنظمة حرجة»
@@ -402,5 +403,23 @@ describe('QA-e PRC-1 — the chosen option of a set is announced, not shown by i
     expect(read('pages/it/InfraPages.tsx')).toMatch(
       /type="button"\s+aria-pressed=\{x\.active\}\s+onClick=\{x\.on\}/,
     );
+  });
+});
+
+describe('QA-e CS-1 — a customer search shorter than two letters is answered [CS §6.6]', () => {
+  const hint = 'اكتب حرفين على الأقل';
+  const search = (initial: string) => render(h(CustomerSearch, { onPick: () => undefined, initial }));
+
+  it('one letter asked for: «اكتب حرفين على الأقل» in a status line; two letters or nothing asked: no hint', () => {
+    expect(search('ع')).toContain(`<p role="status" class="text-xs text-slate-500 empty:hidden">${hint}</p>`);
+    expect(search('')).toContain('<p role="status" class="text-xs text-slate-500 empty:hidden"></p>');
+    expect(search('عبدالله')).not.toContain(hint);
+  });
+
+  it('«بحث» and Enter both ask, so an empty box or one letter is answered too', () => {
+    const src = read('pages/cs/CustomerPicker.tsx');
+    expect(src).toContain('<Button type="button" variant="secondary" onClick={search}>');
+    expect(src).toContain("e.key === 'Enter' && (e.preventDefault(), search())");
+    expect(src).toContain("{asked && q.length < 2 ? t('cs.customer.minChars') : ''}");
   });
 });
