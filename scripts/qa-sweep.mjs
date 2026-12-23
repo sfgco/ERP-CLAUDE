@@ -226,8 +226,10 @@ const totpKeys = { ...readKeys(OLD_KEYS_FILE), ...readKeys(KEYS_FILE) };
 mkdirSync(dirname(KEYS_FILE), { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const nextStep = () => sleep(30000 - (Date.now() % 30000) + 500);
+// The API refuses a write that carries the session cookie but no Origin (DECISIONS §48 «CSRF»); a browser sends it,
+// Playwright's request context does not.
 const post = (ctx, path, data) =>
-  ctx.request.post(`${BASE}/api/v1${path}`, { data, failOnStatusCode: false });
+  ctx.request.post(`${BASE}/api/v1${path}`, { data, headers: { Origin: BASE }, failOnStatusCode: false });
 
 async function signIn(ctx, account) {
   let password = account.password ?? (account.admin ? ADMIN_PASSWORD : PASSWORD);
@@ -658,6 +660,7 @@ async function request(account, method, path, data) {
     account.ctx.request.fetch(BASE + path, {
       method,
       data,
+      headers: { Origin: BASE }, // as a browser sends it (DECISIONS §48 «CSRF»)
       failOnStatusCode: false,
       maxRedirects: 0,
       timeout: 20000,

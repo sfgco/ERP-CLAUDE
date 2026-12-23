@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import { isIPv6 } from 'node:net';
 import type { NextFunction, Request, Response } from 'express';
 import { env } from '../../config';
 import { logger } from '../../logger';
@@ -37,6 +38,24 @@ export function clientIp(req: Request): string | undefined {
  * An IPv4 client reached over a dual-stack socket arrives as `::ffff:203.0.113.7`; sessions, logs and per-IP limits
  * keep the plain IPv4 form, so the same client is one address and the security page shows it as people know it (ERP-027).
  */
+/**
+ * The address a rate limit counts by (DECISIONS §48 «حد المحاولات»): an IPv4 address as it is, an IPv6 address by its
+ * /64 — one household or office network holds a whole /64, so counting each address apart would let one client walk
+ * through 2^64 buckets. (express-rate-limit 7 has no `ipKeyGenerator`; it came with v8.)
+ */
+export function limiterIp(ip: string | undefined): string | undefined {
+  if (!ip || !isIPv6(ip)) return ip;
+  const [head, tail] = ip.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail === undefined ? [] : tail ? tail.split(':') : [];
+  const groups =
+    tail === undefined ? left : [...left, ...Array(8 - left.length - right.length).fill('0'), ...right];
+  return `${groups
+    .slice(0, 4)
+    .map((g) => parseInt(g || '0', 16).toString(16))
+    .join(':')}::/64`;
+}
+
 export function plainIp(ip: string | undefined): string | undefined {
   if (!ip) return ip;
   const m = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
