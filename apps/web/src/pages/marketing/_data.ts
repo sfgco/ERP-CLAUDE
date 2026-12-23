@@ -68,6 +68,8 @@ export interface HistoryEvent {
   to?: string;
   note?: string;
   fields?: string[];
+  /** «جدولة النشر»: the publish time as a date (QA-e SUS-2); older rows carry it as text in the note. */
+  scheduledAt?: string | null;
   byName?: string;
   at: string;
 }

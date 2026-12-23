@@ -9,7 +9,7 @@ import { localInputToIso } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount, cx } from '@/shared/ui';
 import { FilterBar } from '@/shared/ui/FilterBar';
-import { jobPath, query, useOpsMeta, type Tone } from './_data';
+import { jobPath, query, useOpsMeta, vehicleEventNote, type Tone, type VehicleEvent } from './_data';
 import { LogList, Row, TAP } from './_ui';
 import { groupByHomeRegion } from './vehicleGroups';
 
@@ -227,7 +227,7 @@ export function VehiclePage() {
   const { t } = useTranslation();
   const { formatDateTime } = usePrefs();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['ops', 'vehicle', id], queryFn: () => get<VehicleCard & { bookings: Booking[]; events: { type: string; from: string | null; to: string | null; note: string; byName: string; at: string }[]; can: { edit: boolean; status: boolean; retire: boolean; book: boolean } }>(`/ops/vehicles/${id}`) });
+  const q = useQuery({ queryKey: ['ops', 'vehicle', id], queryFn: () => get<VehicleCard & { bookings: Booking[]; events: VehicleEvent[]; can: { edit: boolean; status: boolean; retire: boolean; book: boolean } }>(`/ops/vehicles/${id}`) });
   const [booking, setBooking] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [reason, setReason] = useState('');
@@ -285,7 +285,7 @@ export function VehiclePage() {
           </Card>
         </div>
         <Card title={t('ops.visits.log')}>
-          <LogList items={v.events.map((e) => ({ at: e.at, byName: e.byName, labelAr: t(`ops.vehicles.event.${e.type}`, { defaultValue: e.type }), note: [e.from && e.to ? `${e.from} ← ${e.to}` : e.to ?? '', e.note].filter(Boolean).join(' — ') }))} />
+          <LogList items={v.events.map((e) => ({ at: e.at, byName: e.byName, labelAr: t(`ops.vehicles.event.${e.type}`, { defaultValue: e.type }), note: vehicleEventNote(e, formatDateTime) }))} />
         </Card>
       </div>
       {booking && <BookDialog vehicleId={v._id} onClose={() => setBooking(false)} />}

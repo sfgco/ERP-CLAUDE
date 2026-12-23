@@ -40,7 +40,6 @@ interface LettersMeta {
   reader: boolean;
   departments: { id: string; nameAr: string }[];
   types: string[];
-  holdHours: number;
   states: { code: string; labelAr: string }[];
 }
 interface LetterRow {
@@ -51,8 +50,8 @@ interface LetterRow {
   state: string;
   stateAr: string;
   number: string | null;
-  numberStatus: 'approved' | 'held' | 'none';
-  heldUntil: string | null;
+  /** POL-ADM-001 (DECISIONS §47 NUM2): the code once approved, «مسودة» before, none on a cancelled letter. */
+  numberStatus: 'approved' | 'draft' | 'none';
   date: string | null;
   gregorianAr: string;
   hijriAr: string;
@@ -74,7 +73,6 @@ interface Letter extends LetterRow {
     forward: boolean;
     approve: boolean;
     cancel: boolean;
-    hold: boolean;
   };
 }
 
@@ -93,10 +91,19 @@ const useLettersMeta = () =>
     staleTime: 30_000,
   });
 
-/** «رقم الصادر» as written, right to left: `00042/ع`. */
-export function OutgoingNumber({ value }: { value: string | null }) {
+/**
+ * «رقم الصادر» as issued: `LTR-OUT-2026-001` (a letter approved before POL-ADM-001 keeps its `00042/ع`). Before approval a
+ * letter has no number — «مسودة» (DECISIONS §47 NUM2 G2).
+ */
+export function OutgoingNumber({ value, status }: { value: string | null; status?: LetterRow['numberStatus'] }) {
   const { t } = useTranslation();
-  if (!value) return <span className="text-slate-500">{t('gov.letters.noNumber')}</span>;
+  if (!value)
+    return (
+      <span className="text-slate-500">
+        {t(status === 'draft' ? 'gov.letters.draftNumber' : 'gov.letters.noNumber')}
+      </span>
+    );
+  // `bdi` takes its direction from the text: a code reads left to right, an old `00042/ع` right to left, as written.
   return <bdi className="whitespace-nowrap font-mono">{value}</bdi>;
 }
 
@@ -181,7 +188,7 @@ export function GovLettersPage() {
               <tr key={l._id}>
                 <Td>
                   <Link to={`/governance/letters/${l._id}`} className="text-brand-700 hover:underline">
-                    <OutgoingNumber value={l.number} />
+                    <OutgoingNumber value={l.number} status={l.numberStatus} />
                   </Link>
                 </Td>
                 <Td className="min-w-48">
@@ -336,7 +343,7 @@ export function GovNewLetterPage() {
     <div className="space-y-4">
       <PageHeader
         title={t('gov.letters.new')}
-        subtitle={`${t('gov.letters.newSubtitle')} — ${t('gov.letters.holdHours', { hours: meta.data.holdHours })}`}
+        subtitle={t('gov.letters.newSubtitle')}
       />
       <LetterForm
         meta={meta.data}
@@ -469,29 +476,15 @@ export function GovLetterPage() {
       {l.returnReason && (
         <Alert kind="warning">{t('gov.letters.returnedBecause', { reason: l.returnReason })}</Alert>
       )}
-      {l.numberStatus === 'none' && !['approved', 'cancelled'].includes(l.state) && (
-        <Alert kind="warning">
-          <span className="flex flex-wrap items-center justify-between gap-2">
-            <span>{t('gov.letters.holdEnded')}</span>
-            {l.can.hold && (
-              <Button loading={act.isPending} onClick={() => act.mutate('hold')}>
-                {t('gov.letters.hold')}
-              </Button>
-            )}
-          </span>
-        </Alert>
-      )}
       <Card>
         <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <dt className="text-slate-500">{t('gov.letters.number')}</dt>
             <dd className="text-base font-semibold">
-              <OutgoingNumber value={l.number} />
+              <OutgoingNumber value={l.number} status={l.numberStatus} />
             </dd>
-            {l.numberStatus === 'held' && (
-              <dd className="text-xs text-slate-500">
-                {t('gov.letters.heldUntil')} <When at={l.heldUntil} />
-              </dd>
+            {l.numberStatus === 'draft' && (
+              <dd className="text-xs text-slate-500">{t('gov.letters.numberAtApproval')}</dd>
             )}
             {l.numberStatus === 'approved' && (
               <dd className="text-xs text-emerald-700">{t('gov.letters.final')}</dd>
@@ -571,11 +564,7 @@ export function GovLetterPage() {
             </Button>
           )}
           {l.can.approve && (
-            <Button
-              loading={act.isPending}
-              disabled={l.numberStatus !== 'held'}
-              onClick={() => act.mutate('approve')}
-            >
+            <Button loading={act.isPending} onClick={() => act.mutate('approve')}>
               {t('gov.letters.approve')}
             </Button>
           )}

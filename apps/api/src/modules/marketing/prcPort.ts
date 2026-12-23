@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { MKT_TICKET_STATE_AR, type MktTicketAction, type MktTicketState, type PrcActionDescriptor, type PrcActionField, type PrcPhase } from '@eayni/shared';
+import { MKT_REQUEST_LOG_AR, MKT_TICKET_STATE_AR, type MktTicketAction, type MktTicketState, type PrcActionDescriptor, type PrcActionField, type PrcPhase } from '@eayni/shared';
 import { badRequest, forbidden } from '../../core/http/errors';
 import { quoteSupplierOf, recommendationOf } from '../procurement/share';
 import type { PrcLegacyQuote, PrcSourceDetail, PrcSourcePort, PrcSourceRow } from '../procurement/ports';
@@ -26,24 +26,6 @@ export const MKT_PRC_PHASE: Record<MktTicketState, PrcPhase> = {
   delivered: 'received',
   rejected: 'rejected',
   cancelled: 'cancelled',
-};
-
-/** The ticket log's words (the same as Marketing's page). */
-const LOG_AR: Record<string, string> = {
-  created: 'إنشاء الطلب',
-  updated: 'تعديل البيانات',
-  submit: 'إرسال',
-  cancel: 'إلغاء',
-  finance_return: 'طلب استكمال من المالية',
-  finance_approve: 'اعتماد المالية',
-  finance_reject: 'رفض المالية',
-  quote_added: 'إضافة عرض سعر',
-  send_to_finance: 'تحويل العروض إلى المالية',
-  procurement_reject: 'رفض المشتريات',
-  start_execution: 'بدء التنفيذ',
-  mark_processing: 'قيد المعالجة',
-  deliver: 'التسليم لقسم التسويق',
-  receipt_confirmed: 'تأكيد الاستلام',
 };
 
 type Doc = MktTicketDoc & { _id: Types.ObjectId; updatedAt: Date };
@@ -144,7 +126,7 @@ export const mktPrcPort: PrcSourcePort = {
       facts,
       items: [{ description: t.description, quantity: t.quantity, unit: t.unit, specifications: t.specifications }],
       attachmentIds: t.attachmentIds,
-      log: t.log.map((e) => ({ at: e.at, byName: e.byName, labelAr: LOG_AR[e.type] ?? e.type, note: [e.from && e.to ? `${e.from} ← ${e.to}` : e.to, e.note].filter(Boolean).join(' — ') })),
+      log: t.log.map((e) => ({ at: e.at, byName: e.byName, labelAr: MKT_REQUEST_LOG_AR[e.type] ?? 'غير معروف', note: [e.from && e.to ? `${e.from} ← ${e.to}` : e.to, e.note].filter(Boolean).join(' — ') })),
       actions,
       sourceLink: `/marketing/procurement/${id}`,
       extra: {

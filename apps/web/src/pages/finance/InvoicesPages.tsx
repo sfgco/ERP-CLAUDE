@@ -1348,11 +1348,11 @@ export function FinInvoicesReadyPage() {
     <>
       <PageHeader title={t('fin.inv.readyTitle')} subtitle={t('fin.inv.readySubtitle')} />
       <div className="mb-3 flex flex-wrap gap-2">
-        <Button variant={!kind ? 'primary' : 'secondary'} onClick={() => setSp({}, { replace: true })}>
+        <Button variant={!kind ? 'primary' : 'secondary'} aria-pressed={!kind} onClick={() => setSp({}, { replace: true })}>
           {t('fin.inv.allKinds')}
         </Button>
         {INVOICE_READY_KINDS.map((k) => (
-          <Button key={k} variant={kind === k ? 'primary' : 'secondary'} onClick={() => setSp({ kind: k }, { replace: true })}>
+          <Button key={k} variant={kind === k ? 'primary' : 'secondary'} aria-pressed={kind === k} onClick={() => setSp({ kind: k }, { replace: true })}>
             {t(`fin.inv.readyKinds.${k}`)} {list.data ? `(${list.data.counts[k] ?? 0})` : ''}
           </Button>
         ))}

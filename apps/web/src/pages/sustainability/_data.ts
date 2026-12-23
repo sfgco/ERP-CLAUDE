@@ -59,6 +59,8 @@ export interface LogRow {
   to: string | null;
   note: string;
   fields: string[];
+  /** «تحديد الموعد»: the appointment as a date (QA-e SUS-2); older rows carry it as text in the note. */
+  scheduledAt?: string | null;
   byName: string;
   at: string;
 }

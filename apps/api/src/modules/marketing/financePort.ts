@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { MKT_EXPENSE_STATE_AR, MKT_TICKET_STATE_AR, type FinActionDescriptor, type FinRequestState, type MktExpenseState, type MktTicketState } from '@eayni/shared';
+import { MKT_EXPENSE_STATE_AR, MKT_REQUEST_LOG_AR, MKT_TICKET_STATE_AR, type FinActionDescriptor, type FinRequestState, type MktExpenseState, type MktTicketState } from '@eayni/shared';
 import { forbidden } from '../../core/http/errors';
 import type { AuthedRequest } from '../../core/http/context';
 import { availableTransitions, getWorkflow } from '../../core/workflow/engine';
@@ -51,7 +51,7 @@ async function withSeat(req: AuthedRequest, workflow: string, state: string, own
 }
 const idList = (ids?: string[]) => (ids ? { _id: { $in: ids.filter((i) => Types.ObjectId.isValid(i)) } } : {});
 const fileNames = async (ids: string[]) => new Map((await Attachment.find({ _id: { $in: ids } }).select('originalName').lean()).map((a) => [String(a._id), a.originalName]));
-const logOf = (rows: { at: string | Date; byName: string; type: string; to: string | null; note: string }[]) => rows.map((e) => ({ at: new Date(e.at), byName: e.byName, labelAr: e.to ?? e.type, note: e.note }));
+const logOf = (rows: { at: string | Date; byName: string; type: string; to: string | null; note: string }[]) => rows.map((e) => ({ at: new Date(e.at), byName: e.byName, labelAr: e.to ?? MKT_REQUEST_LOG_AR[e.type] ?? 'غير معروف', note: e.note }));
 
 function expenseRow(e: Expense, projects?: Map<string, string>): FinSourceRow {
   return {

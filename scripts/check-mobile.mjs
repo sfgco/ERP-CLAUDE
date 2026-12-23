@@ -103,7 +103,8 @@ const routes = parseRoutes(readFileSync(join(root, 'apps/web/src/router.tsx'), '
 const patterns = compilePatterns(routes);
 const wanted = (path) => !ONLY || path.startsWith(ONLY);
 /** Pages reached in a state, not by a link: the second factor, the forced password change, the reset link. */
-const STATE_PATHS = ['/mfa', '/change-password', '/reset-password'];
+const STATE_PATHS = ['/mfa', '/change-password', '/reset-password', '/invite/:token'];
+const INVITE_PATTERN = '/invite/:token';
 
 // ---------- the accounts and record addresses (local database only) ----------
 async function readDatabase() {
@@ -173,8 +174,10 @@ const KEYS_FILE = join(KEYS_DIR, `totp-${DB_NAME}.json`);
 const totpKeys = existsSync(KEYS_FILE) ? JSON.parse(readFileSync(KEYS_FILE, 'utf8')) : {};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const nextStep = () => sleep(30000 - (Date.now() % 30000) + 500);
+// The API refuses a write that carries the session cookie but no Origin (DECISIONS §48 «CSRF»); a browser sends it,
+// Playwright's request context does not.
 const post = (ctx, path, data) =>
-  ctx.request.post(`${BASE}/api/v1${path}`, { data, failOnStatusCode: false });
+  ctx.request.post(`${BASE}/api/v1${path}`, { data, headers: { Origin: BASE }, failOnStatusCode: false });
 
 /** Signs the context in; returns null, or why it could not. With `stopAtMfa` it returns once a second factor is asked. */
 async function signIn(ctx, account, { password = PASSWORD, stopAtMfa = false } = {}) {
@@ -434,6 +437,15 @@ async function auditGuest(browser, device) {
       await page.goto(BASE + path, { waitUntil: 'domcontentloaded' });
       await settle(page);
       recordMeasured(path, stateResult(path, '(بدون دخول)', await measure(page)));
+    }
+    // The invitation page is opened on the employee's phone (DECISIONS §49). Without a live personal link the audit
+    // measures the view every link that does not work gets — the same page frame and layout.
+    if (wanted(INVITE_PATTERN)) {
+      await page.setViewportSize({ width: WIDTHS[0], height: PHONE_HEIGHT });
+      await page.goto(`${BASE}/invite/audit-link-that-does-not-work`, { waitUntil: 'domcontentloaded' });
+      await settle(page);
+      const result = stateResult(INVITE_PATTERN, '(بدون دخول — رابط لا يعمل)', await measure(page));
+      recordMeasured(INVITE_PATTERN, result);
     }
   } finally {
     await ctx.close();

@@ -53,7 +53,7 @@ export function CsLeadsPage() {
           <option value="false">{t('cs.lead.closedOnly')}</option>
           <option value="__converted">{t('cs.lead.convertedOnly')}</option>
         </Select>
-        <Button variant={f.mine ? 'primary' : 'secondary'} onClick={() => set('mine', f.mine ? '' : 'true')}>
+        <Button variant={f.mine ? 'primary' : 'secondary'} aria-pressed={!!f.mine} onClick={() => set('mine', f.mine ? '' : 'true')}>
           {t('cs.lead.mineOnly')}
         </Button>
       </FilterBar>

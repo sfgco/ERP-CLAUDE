@@ -37,6 +37,13 @@ describe('seed on an empty database [HR prompt §0, SAL §17 المرحلة ال
     expect(r.sampleEmployees).toBeGreaterThan(20);
     // Governance samples [GOV]: g2 three notices.
     expect(await GovNotice.countDocuments()).toBe(3);
+    // POL-ADM-001 [DECISIONS §47 NUM2]: the approved documents carry the policy's codes; a draft and a review none.
+    expect((await GovNotice.findOne({ type: 'circular' }).lean())?.code).toMatch(/^CIR-ADM-\d{4}-001$/);
+    const { GovLetter } = await import('./modules/governance/letters.model');
+    const { GovApprovedAttachment } = await import('./modules/governance/attachments.model');
+    expect((await GovLetter.find({ state: 'approved' }).lean()).map((l) => l.outgoing?.label)).toEqual([expect.stringMatching(/^LTR-OUT-\d{4}-001$/)]);
+    expect(await GovLetter.countDocuments({ state: { $ne: 'approved' }, outgoing: { $ne: null } })).toBe(0);
+    expect((await GovApprovedAttachment.find().sort({ _id: 1 }).lean()).map((a) => a.code?.slice(0, 7) ?? null)).toEqual(['POL-DOC', 'REG-DOC', 'PRO-DOC', null]);
     expect(await GovNote.countDocuments()).toBe(2); // g3
     expect(await Target.countDocuments({ source: 'governance' })).toBe(3); // g4
     expect((await Target.findOne({ source: 'governance', measure: 'finance.revenue' }).lean())?.version).toBe(2); // the Sales manager's change

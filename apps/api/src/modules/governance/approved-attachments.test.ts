@@ -5,6 +5,8 @@ import { Department } from '../../core/org/model';
 import { loginAs, makeDepartment, makeUser } from '../../test/helpers';
 import { bdApi as api, bdFile, bdSetup, english, messagesOf } from '../../test/bdFixtures';
 import { GovApprovedAttachment, GovApprovedAttachmentEvent } from './attachments.model';
+import { codesOf, getCode } from '../../core/coding';
+import { CodingClassification } from '../../core/coding/model';
 
 /**
  * «المرفقات الإدارية المعتمدة» — the reviewer's note د of 2026-12-20 on Business Development [DECISIONS §35 «BD-r part 2»]:
@@ -83,7 +85,7 @@ describe('BD-r د — who uploads [DECISIONS §35 «BD-r part 2»]', () => {
     const msgs = messagesOf(empty.body);
     for (const m of [
       'اسم المرفق مطلوب',
-      'اختر التصنيف: اللوائح أو السياسات أو اللائحة الأساسية للجمعية أو القوائم المالية أو الاستبيانات',
+      'اختر التصنيف: اللوائح أو السياسات أو اللائحة الأساسية للجمعية أو القوائم المالية أو الاستبيانات أو الإجراءات أو الأدلة',
       'اختر الأقسام: قسم أو أكثر، أو جميع الأقسام',
       'أرفق الملف',
     ])
@@ -215,6 +217,8 @@ describe('BD-r د — the category filter [DECISIONS §35 «BD-r part 2»]', () 
       bylaws: 0,
       financial_statements: 1,
       surveys: 0,
+      procedures: 0,
+      manuals: 0,
     });
     expect(all.items.find((i: { _id: string }) => i._id === pol._id)).toMatchObject({
       category: 'policies',
@@ -466,5 +470,148 @@ describe('BD-r د — an inactive department is not offered', () => {
       input(await bdFile(fx.u.ziad), { audience: 'departments', departmentIds: [String(old._id)] }),
     );
     expect(res.body.error.message).toBe('أحد الأقسام غير موجود أو غير نشط');
+  });
+});
+
+describe('POL-ADM-001 — the approved attachments take their codes [DECISIONS §47 NUM2 G6–G8]', () => {
+  const YEAR = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Riyadh', year: 'numeric' }).format(new Date()));
+  const code = (cls: string, n: number) => `${cls}-${YEAR}-${String(n).padStart(3, '0')}`;
+  type Card = { _id: string; code: string | null; history?: { type: string; note: string }[] };
+
+  it('each coded category takes its classification at the upload, from either desk; the two outside the policy take none', async () => {
+    const fx = await setup();
+    const reg = (await upload(fx, 'ziad')) as unknown as Card;
+    const bylaw = (await upload(fx, 'ziad', { title: 'اللائحة الأساسية', category: 'bylaws' })) as unknown as Card;
+    const pol = (await upload(fx, 'raghad', { title: 'سياسة السفر', category: 'policies' })) as unknown as Card;
+    const pro = (await upload(fx, 'ziad', { title: 'إجراء الاستلام', category: 'procedures' })) as unknown as Card;
+    const man = (await upload(fx, 'raghad', { title: 'دليل الموظف', category: 'manuals' })) as unknown as Card;
+    const fs = (await upload(fx, 'ziad', { title: 'القوائم المالية', category: 'financial_statements' })) as unknown as Card;
+    const sv = (await upload(fx, 'raghad', { title: 'استبيان الرضا', category: 'surveys' })) as unknown as Card;
+    expect([reg.code, bylaw.code, pol.code, pro.code, man.code]).toEqual([
+      code('REG-DOC', 1),
+      code('REG-DOC', 2),
+      code('POL-DOC', 1),
+      code('PRO-DOC', 1),
+      code('MAN-DOC', 1),
+    ]);
+    expect([fs.code, sv.code]).toEqual([null, null]);
+    // «سجل الترميز»: the desk's department is responsible; the link opens the desk's own page.
+    expect(await getCode(reg.code!)).toMatchObject({
+      documentType: 'gov.approvedAttachment',
+      documentId: reg._id,
+      departmentId: String(fx.dept.governance._id),
+      link: `/governance/attachments/${reg._id}`,
+      state: 'approved',
+    });
+    expect(await getCode(pol.code!)).toMatchObject({
+      departmentId: String(fx.dept.bd._id),
+      link: `/bd/attachments/${pol._id}`,
+    });
+    // A reader finds it by its code.
+    expect(ids((await api(fx.t.reem).get(`/governance/attachments?q=${pol.code}`)).body)).toEqual([pol._id]);
+    expect((await api(fx.t.reem).get(`/governance/attachments/${pol._id}`)).body.code).toBe(pol.code);
+    // The same file submitted twice: the second is refused whole — no second card, no code without a file (S4).
+    const fileId = await bdFile(fx.u.ziad, 'سياسة-مكررة.pdf');
+    const once = await api(fx.t.ziad).post('/governance/attachments', input(fileId, { title: 'سياسة مكررة', category: 'policies' }));
+    expect(once.status).toBe(201);
+    const twice = await api(fx.t.ziad).post('/governance/attachments', input(fileId, { title: 'سياسة مكررة', category: 'policies' }));
+    expect(twice.status).toBe(400);
+    expect(await GovApprovedAttachment.countDocuments({ title: 'سياسة مكررة' })).toBe(1);
+    expect((await codesOf('gov.approvedAttachment', once.body._id)).map((c) => c.code)).toEqual([code('POL-DOC', 2)]);
+    expect(await getCode(code('POL-DOC', 3))).toBeNull();
+  });
+
+  it('a correction keeps the number; «تعديل جوهري» needs its reason and takes a new number linked to the old; none outside the policy', async () => {
+    const fx = await setup();
+    const a = (await upload(fx, 'ziad')) as unknown as Card;
+    const fix = await api(fx.t.ziad).post(`/governance/attachments/${a._id}/versions`, {
+      fileId: await bdFile(fx.u.ziad, 'لائحة-تصحيح.pdf'),
+      note: 'تصحيح إملائي',
+    });
+    expect(fix.status, JSON.stringify(fix.body)).toBe(201);
+    expect(fix.body.code).toBe(code('REG-DOC', 1));
+    const noReason = await api(fx.t.ziad).post(`/governance/attachments/${a._id}/versions`, {
+      fileId: await bdFile(fx.u.ziad, 'لائحة-ج.pdf'),
+      substantive: true,
+    });
+    expect(noReason.status).toBe(400);
+    expect(messagesOf(noReason.body)).toContain('اذكر سبب التعديل الجوهري في الملاحظة');
+    const amended = await api(fx.t.ziad).post(`/governance/attachments/${a._id}/versions`, {
+      fileId: await bdFile(fx.u.ziad, 'لائحة-معدلة.pdf'),
+      note: 'تعديل جوهري في الباب الثاني',
+      substantive: true,
+    });
+    expect(amended.status, JSON.stringify(amended.body)).toBe(201);
+    expect(amended.body).toMatchObject({ code: code('REG-DOC', 2), version: 3 });
+    expect(await getCode(code('REG-DOC', 1))).toMatchObject({ state: 'superseded', amendedBy: code('REG-DOC', 2) });
+    expect(await getCode(code('REG-DOC', 2))).toMatchObject({
+      state: 'approved',
+      amendsCode: code('REG-DOC', 1),
+      amendmentReason: 'تعديل جوهري في الباب الثاني',
+    });
+    expect((await codesOf('gov.approvedAttachment', a._id)).map((c) => c.code)).toEqual([
+      code('REG-DOC', 2),
+      code('REG-DOC', 1),
+    ]);
+    expect((amended.body as Card).history!.find((h) => h.type === 'amended')!.note).toContain(code('REG-DOC', 2));
+    // The version's note is its reason, on the versions list too.
+    expect((amended.body as { versions: { version: number; note: string }[] }).versions[0]).toMatchObject({
+      version: 3,
+      note: 'تعديل جوهري في الباب الثاني',
+    });
+    // From Business Development's desk the amended number stays Governance's, with Governance's page (S6).
+    const fromBd = await api(fx.t.raghad).post(`/bd/attachments/${a._id}/versions`, {
+      fileId: await bdFile(fx.u.raghad, 'لائحة-ثالثة.pdf'),
+      note: 'تعديل جوهري ثان',
+      substantive: true,
+    });
+    expect(fromBd.status, JSON.stringify(fromBd.body)).toBe(201);
+    expect(await getCode(code('REG-DOC', 3))).toMatchObject({
+      departmentId: String(fx.dept.governance._id),
+      link: `/governance/attachments/${a._id}`,
+      amendsCode: code('REG-DOC', 2),
+    });
+    // A refused code adds no version: the classification stopped, the file stays unclaimed, the card unchanged.
+    await CodingClassification.updateOne({ code: 'REG-DOC' }, { $set: { active: false } });
+    const before = await DocumentRecord.countDocuments({ ownerType: 'gov_approved_attachment', ownerId: a._id });
+    const stopped = await api(fx.t.ziad).post(`/governance/attachments/${a._id}/versions`, {
+      fileId: await bdFile(fx.u.ziad, 'لائحة-رابعة.pdf'),
+      note: 'تعديل جوهري ثالث',
+      substantive: true,
+    });
+    expect(stopped.status).toBe(400);
+    expect(await DocumentRecord.countDocuments({ ownerType: 'gov_approved_attachment', ownerId: a._id })).toBe(before);
+    expect((await GovApprovedAttachment.findById(a._id).lean())!).toMatchObject({ version: 4, code: code('REG-DOC', 3) });
+    await CodingClassification.updateOne({ code: 'REG-DOC' }, { $set: { active: true } });
+    // Outside the policy a version can not be «جوهري».
+    const fs = (await upload(fx, 'ziad', { title: 'القوائم المالية', category: 'financial_statements' })) as unknown as Card;
+    const refused = await api(fx.t.ziad).post(`/governance/attachments/${fs._id}/versions`, {
+      fileId: await bdFile(fx.u.ziad, 'قوائم.pdf'),
+      note: 'سبب تجريبي',
+      substantive: true,
+    });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error.message).toContain('خارج سياسة الترميز');
+  });
+
+  it('an attachment uploaded before the policy takes its first code with its next version; the archive cancels the code with its reason', async () => {
+    const fx = await setup();
+    // A policy uploaded before the policy existed: no code on it, none in the register.
+    const a = (await upload(fx, 'ziad', { category: 'financial_statements', title: 'سياسة قديمة' })) as unknown as Card;
+    await GovApprovedAttachment.updateOne({ _id: a._id }, { $set: { category: 'policies' } });
+    expect(a.code).toBeNull();
+    const v2 = await api(fx.t.ziad).post(`/governance/attachments/${a._id}/versions`, {
+      fileId: await bdFile(fx.u.ziad, 'سياسة.pdf'),
+    });
+    expect(v2.status, JSON.stringify(v2.body)).toBe(201);
+    expect(v2.body.code).toBe(code('POL-DOC', 1));
+    const archived = await api(fx.t.bassam).post(`/governance/attachments/${a._id}/archive`, {
+      reason: 'استُبدلت بسياسة أحدث',
+    });
+    expect(archived.status, JSON.stringify(archived.body)).toBe(200);
+    expect(await getCode(code('POL-DOC', 1))).toMatchObject({ state: 'cancelled', cancelReason: 'استُبدلت بسياسة أحدث' });
+    expect(await AuditLog.countDocuments({ resource: 'coding.code', resourceId: code('POL-DOC', 1) })).toBe(2);
+    // The archive happens once: a second one finds nothing live.
+    expect((await api(fx.t.bassam).post(`/governance/attachments/${a._id}/archive`, { reason: 'مرة أخرى' })).status).toBe(404);
   });
 });

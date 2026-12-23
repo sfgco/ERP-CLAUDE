@@ -5,6 +5,8 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { env } from './config';
 import { requireCloudFrontOrigin } from './core/http/origin';
+import { requireSameOrigin } from './core/http/csrf';
+import { limitJsonArrays } from './core/http/bodyLimits';
 import { REQUEST_ID_HEADER, requestId } from './core/http/requestId';
 import { noStore } from './core/http/cache';
 import { logger } from './logger';
@@ -32,6 +34,7 @@ import { openApiRouter } from './core/openapi/routes';
 import { exportRouter } from './core/export/routes';
 import { registerModules } from './bootstrap';
 import { tagsRouter } from './core/tags/routes';
+import { codingRouter } from './core/coding/routes';
 import { partiesRouter } from './core/parties/routes';
 import { crmRouter } from './modules/crm/routes';
 import { salesRouter } from './modules/sales/routes';
@@ -53,6 +56,7 @@ import { governanceRouter } from './modules/governance/routes';
 import { bdRouter } from './modules/bd/routes';
 import { hrRouter } from './modules/hr/routes';
 import { portalRouter, profileChangesRouter } from './modules/hr/portalRoutes';
+import { invitationsPublicRouter, invitationsRouter } from './modules/hr/invitations.routes';
 import { requestsRouter } from './modules/hr/requests.routes';
 import { ticketsRouter } from './modules/tickets/routes';
 import { newsRouter } from './modules/news/routes';
@@ -81,10 +85,14 @@ export function createApp(): Express {
   app.use(helmet({ contentSecurityPolicy: false }));
   app.use(cors({ origin: env().APP_URL, credentials: true, exposedHeaders: ['X-Request-Id'] }));
   app.use(cookieParser());
+  // Writes come only from the web app's own origin, on top of the SameSite cookie (DECISIONS §48 «CSRF»); before the
+  // body parser, so a refused write is never parsed.
+  app.use(['/api/v1', '/api/portal'], requireSameOrigin);
   // Local file PUT streams raw bodies; everything else is JSON.
   app.use((req, res, next) =>
     req.path.startsWith('/api/v1/files/local/') ? next() : express.json({ limit: '2mb' })(req, res, next),
   );
+  app.use(limitJsonArrays); // no list over 5,000 items reaches zod (DECISIONS §48)
   if (env().NODE_ENV !== 'test')
     app.use(
       pinoHttp({
@@ -99,6 +107,8 @@ export function createApp(): Express {
   );
 
   const v1 = express.Router();
+  // «دعوة الموظفين لتفعيل حساباتهم» [DECISIONS §49]: the invitation link's public steps (no session; rate-limited).
+  v1.use('/auth/invitations', invitationsPublicRouter);
   v1.use('/auth', authRouter);
   v1.use('/users', usersRouter);
   v1.use('/roles', rolesRouter);
@@ -122,6 +132,9 @@ export function createApp(): Express {
   // The API document of this app [SAL §18 (20)]; built from the mounted routes on first request.
   v1.use(openApiRouter(app));
   v1.use('/export', exportRouter);
+  v1.use('/hr/invitations', invitationsRouter); // HR's side of the invitations [DECISIONS §49]
+  // «الترميز» [POL-ADM-001; DECISIONS §47]: the register of official numbers and the registry of classifications.
+  v1.use('/coding', codingRouter);
   v1.use('/hr', portalRouter);
   v1.use('/hr/profile-changes', profileChangesRouter);
   v1.use('/hr/requests', requestsRouter);

@@ -230,7 +230,8 @@ export async function kpiActualsBetween(days: KpiDayRange, now = new Date()): Pr
       actual: critical.length && totalMinutes ? Math.round(((totalMinutes - down) / totalMinutes) * 10000) / 100 : null,
       basis: critical.length,
       note: 'دقائق الأنظمة الحرجة دون عطل ÷ دقائق الشهر',
-      drill: '/it/systems',
+      // The critical systems the figure counts (QA-e IT-2: the list filters on them).
+      drill: '/it/systems?critical=true',
     },
     'it.k9_vuln_closure': { actual: pct(closedIn, openAtStart + openedIn), basis: openAtStart + openedIn, note: 'المغلقة في الشهر ÷ المفتوحة في بدايته والمفتوحة خلاله', drill: '/it/security?kind=vulnerability' },
     'it.k10_satisfaction': {
@@ -483,7 +484,8 @@ export async function dashboard(req: AuthedRequest) {
     },
     networks: {
       sites: infra.cards.map((c) => ({ key: c.key, nameAr: c.nameAr, branchNameAr: c.branchNameAr, internet: c.internet.length, networkDevices: c.network.count + c.wifi.count, servers: c.servers.count, openOutages: c.outages.open.length, outagesThisMonth: c.outages.thisMonth })),
-      outagesThisMonth: card(outages.counts.thisMonth, '/it/outages', versus((f) => f.outages)),
+      // The outages of the Riyadh month, the list «هذا الشهر» opens (QA-e).
+      outagesThisMonth: card(outages.counts.thisMonth, `/it/outages?from=${riyadhDate(new Date()).slice(0, 8)}01`, versus((f) => f.outages)),
       link: '/it/infrastructure',
     },
     security,

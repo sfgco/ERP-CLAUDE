@@ -26,7 +26,7 @@ export function GovSettingsPage() {
       {q.data.items.map((i) => (
         <SettingRow key={i.key} item={i} canEdit={q.data.canEdit} />
       ))}
-      {/* GOV-r (outgoing letters, DECISIONS §34): the hold, the types, the footer and the two private images. */}
+      {/* GOV-r (outgoing letters, DECISIONS §34): the types, the footer and the two private images (no hold since POL-ADM-001 — §47 NUM2 G4). */}
       <GovLetterSettings />
     </div>
   );

@@ -33,6 +33,7 @@ import {
   HandCoins,
   HandHeart,
   Handshake,
+  Hash,
   Headphones,
   History,
   Home,
@@ -50,6 +51,7 @@ import {
   Lightbulb,
   ListChecks,
   LogOut,
+  MailPlus,
   MapPin,
   Megaphone,
   MessagesSquare,
@@ -69,6 +71,7 @@ import {
   ShieldCheck,
   ShoppingCart,
   Sprout,
+  Tags,
   Target,
   Truck,
   UserMinus,
@@ -113,6 +116,8 @@ export interface NavMetas {
     letters?: boolean;
   };
   bd?: { member: boolean; manager: boolean; executive: boolean; reader: boolean; door: boolean };
+  /** «الترميز» (DECISIONS §47): who reads «سجل الترميز» and who reads the registry screen. */
+  coding?: { register: boolean; registry: boolean; editor: boolean };
   sharedCalendar?: { member: boolean; reader?: boolean };
   marketingRequests?: { incomingHolders: string[] };
   csTransfers?: { receiving: string | null };
@@ -1011,7 +1016,7 @@ export const GROUPS: NavGroup[] = [
   {
     // «الحوكمة» [GOV-r ج, the reviewer's note of 2026-12-20; DECISIONS §34]: one entry per category of «المرفقات الإدارية
     // المعتمدة», each the list of its files' names — for whoever reads a file in it (Governance, BD and the executive: all
-    // five). The API decides who reads which file.
+    // seven). The API decides who reads which file.
     code: 'governanceLibrary',
     label: 'nav.govLibrary.group',
     openFor: own('governance'),
@@ -1045,6 +1050,19 @@ export const GROUPS: NavGroup[] = [
         label: 'nav.govLibrary.surveys',
         icon: ClipboardCheck,
         show: reads('surveys'),
+      },
+      // The two categories the coding policy adds (POL-ADM-001 «PRO-DOC», «MAN-DOC»; DECISIONS §47 NUM2 G6).
+      {
+        to: '/governance/library/procedures',
+        label: 'nav.govLibrary.procedures',
+        icon: ListChecks,
+        show: reads('procedures'),
+      },
+      {
+        to: '/governance/library/manuals',
+        label: 'nav.govLibrary.manuals',
+        icon: FileText,
+        show: reads('manuals'),
       },
     ],
   },
@@ -1156,6 +1174,20 @@ export const GROUPS: NavGroup[] = [
         label: 'nav.govLetters',
         icon: FileText,
         show: (c) => !!c.meta.governance?.letters,
+      },
+      // NUM1 «سجل الترميز» [POL-ADM-001; DECISIONS §47 C10]: Governance and the executive (every number) and every
+      // department manager (his department's); «الترميز» for Governance, the executive and the registry's editors.
+      {
+        to: '/coding/register',
+        label: 'nav.codingRegister',
+        icon: Hash,
+        show: (c) => !!c.meta.coding?.register,
+      },
+      {
+        to: '/coding/settings',
+        label: 'nav.codingSettings',
+        icon: Tags,
+        show: (c) => !!c.meta.coding?.registry,
       },
       {
         to: '/governance/settings',
@@ -1500,6 +1532,13 @@ export const GROUPS: NavGroup[] = [
         label: 'nav.profileChanges',
         icon: FileCheck2,
         show: (c) => wider(c, 'hr.profile_changes'),
+      },
+      // «دعوات تفعيل الحسابات» [DECISIONS §49]: HR invites employees to activate their accounts and follows each link.
+      {
+        to: '/hr/invitations',
+        label: 'nav.invitations',
+        icon: MailPlus,
+        show: (c) => c.can('hr.invitations', 'view'),
       },
       // I9 part 3a: «الملخص الأسبوعي» for «مدير الموارد البشرية» (or the department's manager) and the executive.
       {

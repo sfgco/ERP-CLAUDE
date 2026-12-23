@@ -127,6 +127,11 @@ const govNoticeSchema = new Schema(
     sentByName: { type: String, required: true },
     /** A circular to a department or to everyone is also a News item (Q12). */
     newsId: { type: Schema.Types.ObjectId, default: null },
+    /**
+     * A circular's official code `CIR-ADM-YYYY-NNN` [POL-ADM-001; DECISIONS §47 NUM2 G5], issued by the coding service when
+     * it is sent (sending is its publication); `number` stays the notice's internal reference. Null for the other types.
+     */
+    code: { type: String, default: null },
     searchText: { type: String, default: '' },
     /**
      * The department that sent it (bd-b3, port P5 of docs/BD_PLAN.md): Governance's notices, or Business Development's

@@ -13,16 +13,25 @@ import { query, type CustomerCard } from './_data';
 export function CustomerSearch({ onPick, initial = '' }: { onPick: (c: CustomerCard) => void; initial?: string }) {
   const { t } = useTranslation();
   const [term, setTerm] = useState(initial);
-  const [q, setQ] = useState(initial);
+  const [q, setQ] = useState(initial.trim());
+  // A search asked for with fewer than two letters is answered, not ignored (QA-e CS-1): the search starts at two.
+  const [asked, setAsked] = useState(!!initial.trim());
+  const search = () => {
+    setQ(term.trim());
+    setAsked(true);
+  };
   const found = useQuery({ queryKey: ['cs', 'customers', 'search', q], queryFn: () => get<{ items: CustomerCard[] }>(`/cs/customers/search${query({ q })}`), enabled: q.length >= 2 });
   return (
     <div className="space-y-2">
       <div className="flex gap-2">
-        <Input value={term} onChange={(e) => setTerm(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), setQ(term.trim()))} placeholder={t('cs.customer.searchPlaceholder')} aria-label={t('cs.customer.search')} />
-        <Button type="button" variant="secondary" onClick={() => setQ(term.trim())}>
+        <Input value={term} onChange={(e) => setTerm(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), search())} placeholder={t('cs.customer.searchPlaceholder')} aria-label={t('cs.customer.search')} />
+        <Button type="button" variant="secondary" onClick={search}>
           {t('actions.search')}
         </Button>
       </div>
+      <p role="status" className="text-xs text-slate-500 empty:hidden">
+        {asked && q.length < 2 ? t('cs.customer.minChars') : ''}
+      </p>
       {found.isFetching && <Spinner />}
       {found.data && !found.data.items.length && <p className="text-xs text-slate-500">{t('cs.customer.noMatch')}</p>}
       {!!found.data?.items.length && (
