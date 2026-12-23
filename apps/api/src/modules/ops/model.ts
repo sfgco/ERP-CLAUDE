@@ -332,6 +332,69 @@ export const OpsReportEntry = model('OpsReportEntry', reportEntrySchema);
  * month and the issuer never change; only the state moves (an amended version supersedes it, or it is cancelled with its
  * reason — the code stays). A month has at most one `issued` report (the partial unique index).
  */
+/**
+ * What may change on an issued report once it exists: its state and the fields of a supersession or a cancellation —
+ * nothing else, and it is never deleted (POL-ADM-001 controls 3–6; DECISIONS §47 C12, belt and braces with the service).
+ */
+const ISSUED_REPORT_MOVABLE = [
+  'state',
+  'supersededAt',
+  'amendedById',
+  'amendedByCode',
+  'cancelledAt',
+  'cancelledByUserId',
+  'cancelledByName',
+  'cancelReason',
+] as const;
+const WHAT_ISSUED = 'التقارير الصادرة';
+
+/** The update operators' target paths (`$set.a` → `a`); a replacement or a pipeline targets everything. */
+function updatedPaths(update: unknown): { paths: string[]; replacement: boolean } {
+  if (!update || typeof update !== 'object') return { paths: [], replacement: false };
+  if (Array.isArray(update)) return { paths: ['*'], replacement: true };
+  const entries = Object.entries(update as Record<string, unknown>);
+  const operators = entries.filter(([k]) => k.startsWith('$'));
+  if (!operators.length) return { paths: entries.map(([k]) => k), replacement: true };
+  const paths: string[] = [];
+  for (const [op, body] of operators) {
+    if (op === '$setOnInsert' || !body || typeof body !== 'object') continue;
+    paths.push(...Object.keys(body as Record<string, unknown>));
+    if (op === '$rename') paths.push(...Object.values(body as Record<string, string>).map(String));
+  }
+  return { paths, replacement: false };
+}
+
+function guardIssuedReports(schema: Schema): void {
+  const movable = (path: string) => (ISSUED_REPORT_MOVABLE as readonly string[]).includes(path);
+  const refuseDelete = () => {
+    throw new Error(`${WHAT_ISSUED}: لا يُحذف تقرير صادر`);
+  };
+  schema.pre(['deleteOne', 'deleteMany', 'findOneAndDelete'], { document: false, query: true }, refuseDelete);
+  schema.pre('deleteOne', { document: true, query: false }, refuseDelete);
+  schema.pre('save', function (next) {
+    if (this.isNew) return next();
+    const frozen = this.modifiedPaths().filter((p) => !movable(p));
+    if (frozen.length) return next(new Error(`${WHAT_ISSUED}: لا يُعدَّل ${frozen.join('، ')} بعد الإصدار`));
+    next();
+  });
+  schema.pre(
+    ['updateOne', 'updateMany', 'findOneAndUpdate', 'replaceOne', 'findOneAndReplace'],
+    { document: false, query: true },
+    function (next) {
+      const options = this.getOptions() as { overwriteImmutable?: boolean };
+      const { paths, replacement } = updatedPaths(this.getUpdate());
+      if (replacement || options.overwriteImmutable)
+        return next(new Error(`${WHAT_ISSUED}: لا يُستبدل التقرير الصادر ولا تُتجاوز حمايته`));
+      const frozen = paths.filter((p) => !movable(p));
+      if (frozen.length) return next(new Error(`${WHAT_ISSUED}: لا يُعدَّل ${frozen.join('، ')} بعد الإصدار`));
+      next();
+    },
+  );
+  schema.pre('bulkWrite', function (next) {
+    next(new Error(`${WHAT_ISSUED}: لا تُكتب التقارير الصادرة دفعة واحدة`));
+  });
+}
+
 const issuedReportSchema = new Schema(
   {
     report: { type: String, enum: ['monthly'], required: true },
@@ -358,9 +421,12 @@ const issuedReportSchema = new Schema(
   { versionKey: false },
 );
 issuedReportSchema.index({ report: 1, period: 1, issuedAt: -1 });
+/** The index that keeps one issued report per month; a duplicate on it is «already issued», never another error. */
+export const OPS_ONE_ISSUED_PER_PERIOD = 'one_issued_per_period';
 issuedReportSchema.index(
   { report: 1, period: 1 },
-  { unique: true, partialFilterExpression: { state: 'issued' }, name: 'one_issued_per_period' },
+  { unique: true, partialFilterExpression: { state: 'issued' }, name: OPS_ONE_ISSUED_PER_PERIOD },
 );
+guardIssuedReports(issuedReportSchema);
 export type OpsIssuedReportDoc = InferSchemaType<typeof issuedReportSchema>;
 export const OpsIssuedReport = model('OpsIssuedReport', issuedReportSchema);

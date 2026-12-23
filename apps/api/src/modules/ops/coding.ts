@@ -3,6 +3,8 @@ import {
   OPS_CODING_DOCUMENT_TYPES,
   OPS_ISSUED_REPORT_STATE_AR,
   OPS_MONTHLY_REPORT_CLASSIFICATION,
+  OPS_REPORT_ISSUE_FIRST_PERIOD,
+  opsMonthBeforeStart,
   opsMonthEnded,
   opsMonthlyReportTitle,
   type AmendOpsMonthlyReportInput,
@@ -17,8 +19,8 @@ import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { riyadhPeriod } from '../../core/kpi/service';
 import { withTransaction } from '../../db';
-import { OID, assertManager, opsReach, perm } from './access';
-import { OpsIssuedReport, type OpsIssuedReportDoc } from './model';
+import { OID, assertManager, opsReach, perm, riyadhDay } from './access';
+import { OPS_ONE_ISSUED_PER_PERIOD, OpsIssuedReport, type OpsIssuedReportDoc } from './model';
 import {
   assertReader,
   buildMonthlyReport,
@@ -46,7 +48,8 @@ function view(r: Row) {
   const state = r.state as OpsIssuedReportState;
   return {
     _id: String(r._id),
-    report: r.report,
+    /** The kind of report (`monthly`); the frozen figures are `report` on the one report's page. */
+    kind: r.report,
     period: r.period,
     code: r.code,
     issuedAt: r.issuedAt,
@@ -83,15 +86,36 @@ async function snapshotOf(period: string, now: Date): Promise<string> {
   return JSON.stringify(await buildMonthlyReport(period, now));
 }
 
+const alreadyIssued = (period: string, code?: string) =>
+  conflict(`لتقرير ${period} إصدار نهائي${code ? ` ${code}` : ''}؛ التعديل يكون بـ«إصدار معدّل» بسبب`);
+
+/** A duplicate key on the index that keeps one issued report per month — and no other index. */
+function isOncePerMonthDuplicate(err: unknown): boolean {
+  const e = err as { code?: number; message?: string; keyPattern?: Record<string, unknown> };
+  if (e?.code !== 11000) return false;
+  if (String(e.message ?? '').includes(OPS_ONE_ISSUED_PER_PERIOD)) return true;
+  const keys = Object.keys(e.keyPattern ?? {}).sort();
+  return keys.length === 2 && keys[0] === 'period' && keys[1] === 'report';
+}
+
 /** A second issue of a month racing the first meets the partial unique index: one issued report per month. */
 async function oncePerMonth<T>(period: string, fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (err) {
-    if ((err as { code?: number }).code === 11000)
-      throw conflict(`لتقرير ${period} إصدار نهائي؛ التعديل يكون بـ«إصدار معدّل» بسبب`);
+    if (isOncePerMonthDuplicate(err)) throw alreadyIssued(period);
     throw err;
   }
+}
+
+/** The month may be issued: ended in Riyadh, and not before the first month of the policy. */
+function assertIssuable(period: string, now: Date): void {
+  if (opsMonthBeforeStart(period))
+    throw badRequest(`أول شهر يُصدر تقريره ${OPS_REPORT_ISSUE_FIRST_PERIOD}`, [
+      { path: 'period', message: `الشهر قبل ${OPS_REPORT_ISSUE_FIRST_PERIOD}` },
+    ]);
+  if (!opsMonthEnded(period, riyadhPeriod(now)))
+    throw badRequest('يُصدر تقرير الشهر بعد انتهائه', [{ path: 'period', message: 'الشهر لم ينتهِ بعد' }]);
 }
 
 /** The issued report the caller acts on: found, and still the month's issued one. */
@@ -146,8 +170,12 @@ export async function issuedReportXlsx(
     draft: false,
     code: r.code,
     stateAr: r.stateAr,
-    issuedAt: new Date(r.issuedAt).toISOString().slice(0, 10),
+    issuedAt: riyadhDay(new Date(r.issuedAt)),
     issuedByName: r.issuedByName,
+    amendsCode: r.amendsCode,
+    amendmentReason: r.amendmentReason,
+    amendedByCode: r.amendedByCode,
+    cancelReason: r.state === 'cancelled' ? r.cancelReason : '',
   });
   await recordAudit(actorFrom(req), {
     action: 'export',
@@ -170,18 +198,22 @@ export async function issueMonthlyReport(
 ) {
   await assertManager(req, ISSUER);
   const { period } = input;
-  if (!opsMonthEnded(period, riyadhPeriod(now)))
-    throw badRequest('يُصدر تقرير الشهر بعد انتهائه', [{ path: 'period', message: 'الشهر لم ينتهِ بعد' }]);
+  assertIssuable(period, now);
   const live = await OpsIssuedReport.findOne({ report: 'monthly', period, state: 'issued' })
     .select('code')
     .lean();
-  if (live) throw conflict(`لتقرير ${period} إصدار نهائي ${live.code}؛ التعديل يكون بـ«إصدار معدّل» بسبب`);
+  if (live) throw alreadyIssued(period, live.code);
   const [departmentId, snapshot] = await Promise.all([departmentOrFail(), snapshotOf(period, now)]);
   // The policy's codes are seeded on every start; a transaction does not see rows written after its first read.
   await ensureCodingRegistry();
   const actor = actorFrom(req);
   return oncePerMonth(period, () =>
     withTransaction(async (session) => {
+      // Again inside the transaction: an issue that committed since the check above is seen here, before a number.
+      const raced = await OpsIssuedReport.exists({ report: 'monthly', period, state: 'issued' }).session(
+        session ?? null,
+      );
+      if (raced) throw alreadyIssued(period);
       const id = new Types.ObjectId();
       const code = await issueCode(
         {
@@ -241,6 +273,11 @@ export async function amendMonthlyReport(
   await assertManager(req, ISSUER);
   const original = await liveRow(id);
   const [departmentId, snapshot] = await Promise.all([departmentOrFail(), snapshotOf(original.period, now)]);
+  // An amended version is a substantive change (control 6): with the same figures it would only spend a number.
+  if (snapshot === original.snapshot)
+    throw badRequest('لم يتغير شيء في أرقام التقرير', [
+      { path: 'reason', message: 'لم يتغير شيء في أرقام التقرير منذ إصداره' },
+    ]);
   await ensureCodingRegistry();
   const actor = actorFrom(req);
   return oncePerMonth(original.period, () =>

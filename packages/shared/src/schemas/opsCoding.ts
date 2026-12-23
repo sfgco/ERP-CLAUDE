@@ -35,6 +35,13 @@ const month = z
  */
 export const opsMonthEnded = (period: string, currentPeriod: string): boolean => period < currentPeriod;
 
+/**
+ * The first month whose report may be issued: December 2026, the month POL-ADM-001 reached the cooperative — no
+ * Operations data exists before it (DECISIONS §47 NUM2 — «أول شهر يُصدر», «مؤقت حتى اعتماد المالك»).
+ */
+export const OPS_REPORT_ISSUE_FIRST_PERIOD = '2026-12';
+export const opsMonthBeforeStart = (period: string): boolean => period < OPS_REPORT_ISSUE_FIRST_PERIOD;
+
 /** The title the report carries in «سجل الترميز». */
 export const opsMonthlyReportTitle = (period: string): string => `التقرير الشهري — التشغيل — ${period}`;
 

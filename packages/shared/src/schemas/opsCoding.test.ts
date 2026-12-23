@@ -4,10 +4,12 @@ import {
   OPS_ISSUED_REPORT_STATES,
   OPS_ISSUED_REPORT_STATE_AR,
   OPS_MONTHLY_REPORT_CLASSIFICATION,
+  OPS_REPORT_ISSUE_FIRST_PERIOD,
   amendOpsMonthlyReportSchema,
   cancelOpsMonthlyReportSchema,
   issueOpsMonthlyReportSchema,
   listOpsIssuedReportsQuerySchema,
+  opsMonthBeforeStart,
   opsMonthEnded,
   opsMonthlyReportTitle,
 } from './opsCoding';
@@ -30,6 +32,14 @@ describe('NUM2 Operations — the monthly report’s issue', () => {
     expect(opsMonthEnded('2026-12', '2027-01')).toBe(true);
     expect(opsMonthEnded('2026-12', '2026-12')).toBe(false);
     expect(opsMonthEnded('2027-01', '2026-12')).toBe(false);
+  });
+
+  it('no month before December 2026, the month the policy reached the cooperative', () => {
+    expect(OPS_REPORT_ISSUE_FIRST_PERIOD).toBe('2026-12');
+    expect(opsMonthBeforeStart('2026-11')).toBe(true);
+    expect(opsMonthBeforeStart('1990-01')).toBe(true);
+    expect(opsMonthBeforeStart('2026-12')).toBe(false);
+    expect(opsMonthBeforeStart('2027-01')).toBe(false);
   });
 
   it('the issue takes the month alone: a number, a code or any other field is refused', () => {

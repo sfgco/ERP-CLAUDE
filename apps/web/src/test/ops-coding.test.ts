@@ -22,8 +22,11 @@ describe('NUM2 Operations — the monthly report’s issue on the page', () => {
     expect(at('ops.monthly.issue.issue')).toBe('إصدار نهائي');
     expect(at('ops.monthly.issue.amend')).toBe('إصدار معدّل');
     expect(at('ops.monthly.issue.listTitle')).toBe('التقارير الصادرة');
-    for (const k of ['code', 'state', 'issuedAt', 'issuedBy', 'reason', 'official', 'notCurrent'])
+    for (const k of ['code', 'issuedAt', 'issuedBy', 'reason', 'official', 'notCurrent', 'cancelledBefore'])
       expect(at(`ops.monthly.issue.${k}`), k).toBeTruthy();
+    // A cancelled month may be issued again (DECISIONS §47 NUM2): the confirmation says so; the first month is named.
+    expect(at('ops.monthly.issue.confirmText')).toContain('وإن أُلغي جاز إصداره من جديد');
+    expect(at('ops.monthly.issue.draftBeforeStart')).toContain('{{first}}');
     // The states are the server's labels; the page shows `stateAr` as sent.
     expect(OPS_ISSUED_REPORT_STATES.map((s) => OPS_ISSUED_REPORT_STATE_AR[s])).toContain('ملغي');
   });

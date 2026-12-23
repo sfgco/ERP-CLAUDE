@@ -1,4 +1,4 @@
-import type { RoleAssignment } from '@eayni/shared';
+import { opsMonthBeforeStart, type RoleAssignment } from '@eayni/shared';
 import { User } from './core/auth/model';
 import { Department } from './core/org/model';
 import { logger } from './logger';
@@ -10,10 +10,9 @@ import { effectivePermission, roleCodesOf } from './core/rbac/service';
 import { Attachment } from './core/files/model';
 import type { AuthedRequest } from './core/http/context';
 import { Branch, Site } from './core/org/model';
-import { OpsContainer, OpsVehicle } from './modules/ops/model';
+import { OpsContainer, OpsIssuedReport, OpsVehicle } from './modules/ops/model';
 import { createContainer, moveContainers, receiveFromSupplier } from './modules/ops/containers.service';
 import { bookVehicle, createVehicle } from './modules/ops/vehicles.service';
-import { OpsIssuedReport } from './modules/ops/model';
 import { issueMonthlyReport } from './modules/ops/coding';
 
 /**
@@ -172,7 +171,7 @@ async function seedResources(): Promise<{ containers: number; vehicles: number }
 /**
  * NUM2 [POL-ADM-001; DECISIONS §47 «NUM2: التشغيل»]: last month's «التقرير الشهري» issued by the Operations manager
  * through the service — an issued snapshot with its `RPT-MON` code from the coding core. The current month stays the
- * live draft, with no code.
+ * live draft, with no code; a month before the policy's first month (2026-12) is never issued, so none is seeded then.
  */
 async function seedIssuedReport(): Promise<number> {
   if (await OpsIssuedReport.exists({})) return 0;
@@ -181,6 +180,7 @@ async function seedIssuedReport(): Promise<number> {
   const now = new Date();
   const riyadh = new Date(now.getTime() + 3 * 3600_000);
   const last = new Date(Date.UTC(riyadh.getUTCFullYear(), riyadh.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
+  if (opsMonthBeforeStart(last)) return 0;
   await issueMonthlyReport(await reqOf(khalid), { period: last }, now);
   return 1;
 }

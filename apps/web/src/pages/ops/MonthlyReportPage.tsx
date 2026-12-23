@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
   OPS_APP_COUNT_SOURCES,
+  OPS_REPORT_ISSUE_FIRST_PERIOD,
   OPS_UNPLACED_AREA,
   type OpsAppCountSource,
   type OpsMonthlyNoteSection,
@@ -141,7 +142,13 @@ interface Report {
   };
   canWrite: boolean;
   canExport: boolean;
-  issue?: { ended: boolean; issued: IssuedSummary | null; canIssue: boolean };
+  issue?: {
+    ended: boolean;
+    beforeStart: boolean;
+    issued: IssuedSummary | null;
+    cancelledCodes: string[];
+    canIssue: boolean;
+  };
 }
 type IssuedState = 'issued' | 'superseded' | 'cancelled';
 interface IssuedSummary {
@@ -153,6 +160,8 @@ interface IssuedSummary {
   stateAr: string;
 }
 interface IssuedRow extends IssuedSummary {
+  /** The kind of report (`monthly`). */
+  kind: string;
   period: string;
   amendsId: string | null;
   amendsCode: string | null;
@@ -320,11 +329,20 @@ function DraftStanding({ d }: { d: Report }) {
             {t('ops.monthly.issue.openIssued')}
           </Link>
         </p>
+      ) : issue?.beforeStart ? (
+        <p className="mt-1">
+          {t('ops.monthly.issue.draftBeforeStart', { first: OPS_REPORT_ISSUE_FIRST_PERIOD })}
+        </p>
       ) : issue?.canIssue ? (
         <p className="mt-1">{t('ops.monthly.issue.draftCanIssue')}</p>
       ) : issue && !issue.ended ? (
         <p className="mt-1">{t('ops.monthly.issue.draftNotEnded')}</p>
       ) : null}
+      {!issue?.issued && !!issue?.cancelledCodes?.length && (
+        <p className="mt-1">
+          {t('ops.monthly.issue.cancelledBefore', { codes: issue.cancelledCodes.join(t('ops.common.sep')) })}
+        </p>
+      )}
     </Alert>
   );
 }

@@ -9,6 +9,7 @@ import {
   TARGET_STATUS_AR,
   normalizeArabic,
   opsErrorRateMeasure,
+  opsMonthBeforeStart,
   opsMonthEnded,
   opsOnTimeMeasure,
   type OpsAppCountSource,
@@ -532,34 +533,47 @@ export async function buildMonthlyReport(period: string, now = new Date()) {
 
 export type MonthlyReportData = Awaited<ReturnType<typeof buildMonthlyReport>>;
 
-/** The month's live issued report, if any: its code, its issue and its issuer (DECISIONS §47 «NUM2: التشغيل»). */
+/**
+ * The month's live issued report, if any — its code, its issue and its issuer — and the codes of the month's cancelled
+ * reports (DECISIONS §47 «NUM2: التشغيل»).
+ */
 async function issuedOf(period: string) {
-  const row = await OpsIssuedReport.findOne({ report: 'monthly', period, state: 'issued' })
+  const rows = await OpsIssuedReport.find({
+    report: 'monthly',
+    period,
+    state: { $in: ['issued', 'cancelled'] },
+  })
     .select('code issuedAt issuedByName state')
+    .sort({ issuedAt: 1 })
     .lean();
-  return row
-    ? {
-        _id: String(row._id),
-        code: row.code,
-        issuedAt: row.issuedAt,
-        issuedByName: row.issuedByName ?? '',
-        state: row.state as OpsIssuedReportState,
-        stateAr: OPS_ISSUED_REPORT_STATE_AR[row.state as OpsIssuedReportState],
-      }
-    : null;
+  const row = rows.find((r) => r.state === 'issued');
+  return {
+    issued: row
+      ? {
+          _id: String(row._id),
+          code: row.code,
+          issuedAt: row.issuedAt,
+          issuedByName: row.issuedByName ?? '',
+          state: row.state as OpsIssuedReportState,
+          stateAr: OPS_ISSUED_REPORT_STATE_AR[row.state as OpsIssuedReportState],
+        }
+      : null,
+    cancelledCodes: rows.filter((r) => r.state === 'cancelled').map((r) => r.code),
+  };
 }
 
 export async function monthlyReport(req: AuthedRequest, q: { period?: string }) {
   await assertReader(req);
   const now = new Date();
   const period = q.period ?? riyadhPeriod(now);
-  const [built, canWrite, canExport, issued] = await Promise.all([
+  const [built, canWrite, canExport, { issued, cancelledCodes }] = await Promise.all([
     buildMonthlyReport(period, now),
     isManager(req),
     perm(req, 'ops.reports', 'export').then(Boolean),
     issuedOf(period),
   ]);
   const ended = opsMonthEnded(period, riyadhPeriod(now));
+  const beforeStart = opsMonthBeforeStart(period);
   return {
     ...built,
     generatedAt: now,
@@ -569,7 +583,13 @@ export async function monthlyReport(req: AuthedRequest, q: { period?: string }) 
      * This view is the live draft, never the official report (POL-ADM-001): «إصدار نهائي» of an ended month, by the
      * Operations manager, stores the issued snapshot with its code; a month that has one is amended, not issued again.
      */
-    issue: { ended, issued, canIssue: canWrite && ended && !issued },
+    issue: {
+      ended,
+      beforeStart,
+      issued,
+      cancelledCodes,
+      canIssue: canWrite && ended && !beforeStart && !issued,
+    },
   };
 }
 
@@ -721,17 +741,38 @@ const dash = (v: number | null | undefined) => (v === null || v === undefined ? 
  * an issued snapshot carries its code, state and issue (POL-ADM-001; DECISIONS §47 «NUM2: التشغيل»).
  */
 export type MonthlyReportMark =
-  { draft: true } | { draft: false; code: string; stateAr: string; issuedAt: string; issuedByName: string };
+  | { draft: true; issuedCode?: string | null }
+  | {
+      draft: false;
+      code: string;
+      stateAr: string;
+      issuedAt: string;
+      issuedByName: string;
+      amendsCode?: string | null;
+      amendmentReason?: string;
+      amendedByCode?: string | null;
+      cancelReason?: string;
+    };
 
 /** The workbook of a report — live or issued — the head and the three sections in the template's order. */
 export async function monthlyReportWorkbook(r: MonthlyReportData, mark: MonthlyReportMark): Promise<Buffer> {
   const standing: [string, string][] = mark.draft
-    ? [['حالة التقرير', 'مسودة حية — ليس تقريراً رسمياً صادراً']]
+    ? [
+        ['حالة التقرير', 'مسودة حية — ليس تقريراً رسمياً صادراً'],
+        ...(mark.issuedCode ? ([['التقرير الصادر للشهر', mark.issuedCode]] as [string, string][]) : []),
+      ]
     : [
         ['رمز التقرير', mark.code],
         ['حالة التقرير', mark.stateAr],
         ['تاريخ الإصدار', mark.issuedAt],
         ['صدر بواسطة', mark.issuedByName || '—'],
+        ...(mark.amendsCode
+          ? ([['إصدار معدّل من', `${mark.amendsCode} — ${mark.amendmentReason ?? ''}`]] as [string, string][])
+          : []),
+        ...(mark.amendedByCode
+          ? ([['استُبدل بالإصدار المعدّل', mark.amendedByCode]] as [string, string][])
+          : []),
+        ...(mark.cancelReason ? ([['سبب الإلغاء', mark.cancelReason]] as [string, string][]) : []),
       ];
   const s = r.satisfaction;
   const cols = r.sales.columns;
@@ -861,7 +902,7 @@ export async function monthlyReportXlsx(
   if (!(await perm(req, 'ops.reports', 'export')))
     throw forbidden('تصدير التقرير الشهري لمدير التشغيل والإدارة التنفيذية');
   const r = await monthlyReport(req, q);
-  const file = await monthlyReportWorkbook(r, { draft: true });
+  const file = await monthlyReportWorkbook(r, { draft: true, issuedCode: r.issue.issued?.code ?? null });
   await recordAudit(actorFrom(req), {
     action: 'export',
     resource: 'ops.reports',

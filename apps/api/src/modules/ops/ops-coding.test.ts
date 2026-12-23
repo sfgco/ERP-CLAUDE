@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuditLog } from '../../core/audit/model';
 import { getCode, liveCodeOf } from '../../core/coding';
 import { opsApi as api, opsSetup, type OpsFx } from '../../test/opsFixtures';
@@ -7,21 +7,24 @@ import { OpsIssuedReport } from './model';
 
 /**
  * NUM2 — «التقرير الشهري» takes `RPT-MON` at «إصدار نهائي» [POL-ADM-001; OPS §5, §6; DECISIONS §47 «NUM2: التشغيل»]:
- * the Operations manager issues an ended month once, as a snapshot that never changes, with its code from the coding
- * core in the same transaction; a change is «إصدار معدّل» (a new code linked to the original); a cancellation keeps
- * the code, «ملغي» with its reason. The live report stays a draft. Every name is invented (public repo rule).
+ * the Operations manager issues an ended month from 2026-12 on, once, as a snapshot that never changes, with its code
+ * from the coding core in the same transaction; a change is «إصدار معدّل» (a new code linked to the original, only when
+ * the figures changed); a cancellation keeps the code, «ملغي» with its reason. The live report stays a draft. The clock
+ * is fixed in March 2027, so the ended months are after the policy's first month whatever day the suite runs. Every name
+ * is invented (public repo rule).
  */
-const riyadh = () => new Date(Date.now() + 3 * 3600_000);
-const YEAR = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Riyadh', year: 'numeric' }).format(
-  new Date(),
-);
-const monthAt = (offset: number) => {
-  const d = riyadh();
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + offset, 1)).toISOString().slice(0, 7);
-};
-const LAST = monthAt(-1);
-const BEFORE = monthAt(-2);
-const NOW = monthAt(0);
+const FIXED_NOW = new Date('2027-03-15T09:00:00Z');
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+  vi.setSystemTime(FIXED_NOW);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+const YEAR = '2027';
+const NOW = '2027-03';
+const LAST = '2027-02';
+const BEFORE = '2027-01';
 const code = (n: number) => `RPT-MON-${YEAR}-${String(n).padStart(3, '0')}`;
 const issue = (token: string, period: string) => api(token).post('/ops/reports/monthly/issue', { period });
 const issued = (token: string, id: string) => api(token).get(`/ops/reports/monthly/issued/${id}`);
@@ -38,10 +41,21 @@ async function sheetRows(buf: unknown): Promise<unknown[][]> {
   wb.worksheets[0]!.eachRow((row) => rows.push((row.values as unknown[]).slice(1)));
   return rows;
 }
+const headOf = (rows: unknown[][], label: string) => rows.find((r) => r[0] === label)?.[1];
+async function xlsx(token: string, path: string) {
+  const x = await binary(api(token).get(path));
+  expect(x.status, path).toBe(200);
+  return sheetRows(x.body);
+}
 async function issueLast(fx: OpsFx, period = LAST) {
   const r = await issue(fx.t.khalid, period);
   expect(r.status, JSON.stringify(r.body)).toBe(201);
   return r.body as { _id: string; code: string; period: string; state: string };
+}
+/** A note typed into the month after its issue: the figures of the next snapshot differ from the issued one. */
+async function changeMonth(fx: OpsFx, text: string, section: 'onTime' | 'sales' = 'sales') {
+  const r = await api(fx.t.khalid).post('/ops/reports/monthly/notes', { period: LAST, section, text });
+  expect(r.status, JSON.stringify(r.body)).toBe(201);
 }
 
 describe('NUM2 Operations — who issues, amends and cancels «التقرير الشهري»', () => {
@@ -55,20 +69,11 @@ describe('NUM2 Operations — who issues, amends and cancels «التقرير ا
     expect(await OpsIssuedReport.countDocuments()).toBe(0);
     const first = await issueLast(fx);
     for (const who of ['turki', 'fahad', 'ceo', 'sami'] as const) {
-      expect(
-        (await api(fx.t[who]).post(`/ops/reports/monthly/issued/${first._id}/amend`, { reason: 'تصحيح' }))
-          .status,
-        who,
-      ).toBe(403);
-      expect(
-        (await api(fx.t[who]).post(`/ops/reports/monthly/issued/${first._id}/cancel`, { reason: 'خطأ' }))
-          .status,
-        who,
-      ).toBe(403);
-      expect(
-        (await api(fx.t[who]).post(`/ops/reports/monthly/issued/${first._id}/cancel`, {})).status,
-        who,
-      ).toBe(403);
+      const path = `/ops/reports/monthly/issued/${first._id}`;
+      expect((await api(fx.t[who]).post(`${path}/amend`, { reason: 'تصحيح' })).status, who).toBe(403);
+      expect((await api(fx.t[who]).post(`${path}/amend`, {})).status, who).toBe(403);
+      expect((await api(fx.t[who]).post(`${path}/cancel`, { reason: 'خطأ' })).status, who).toBe(403);
+      expect((await api(fx.t[who]).post(`${path}/cancel`, {})).status, who).toBe(403);
     }
     expect((await getCode(first.code))?.state).toBe('approved');
   });
@@ -79,14 +84,22 @@ describe('NUM2 Operations — who issues, amends and cancels «التقرير ا
     for (const who of ['khalid', 'ceo'] as const) {
       const list = await api(fx.t[who]).get('/ops/reports/monthly/issued');
       expect(list.status, who).toBe(200);
-      expect(list.body.items.map((i: { code: string }) => i.code)).toEqual([first.code]);
+      expect(list.body.items.map((i: { code: string; kind: string }) => [i.code, i.kind])).toEqual([
+        [first.code, 'monthly'],
+      ]);
       expect(list.body.canAct).toBe(who === 'khalid');
       const one = await issued(fx.t[who], first._id);
       expect(one.status, who).toBe(200);
-      expect(one.body).toMatchObject({ code: first.code, period: LAST, canAct: who === 'khalid' });
+      expect(one.body).toMatchObject({
+        code: first.code,
+        kind: 'monthly',
+        period: LAST,
+        canAct: who === 'khalid',
+      });
+      // `report` is the frozen figures, never the kind; the stored JSON is not sent as such.
+      expect(one.body.report).toMatchObject({ period: LAST });
       expect(one.body.snapshot).toBeUndefined();
-      const x = await binary(api(fx.t[who]).get(`/ops/reports/monthly/issued/${first._id}/xlsx`));
-      expect(x.status, who).toBe(200);
+      await xlsx(fx.t[who], `/ops/reports/monthly/issued/${first._id}/xlsx`);
     }
     for (const who of ['turki', 'fahad', 'sami', 'reem'] as const) {
       expect((await api(fx.t[who]).get('/ops/reports/monthly/issued')).status, who).toBe(403);
@@ -123,13 +136,23 @@ describe('NUM2 Operations — «إصدار نهائي»', () => {
     expect((await issueLast(fx, BEFORE)).code).toBe(code(2));
   });
 
-  it('only an ended month, by its month alone: the current or a coming month, a bad month or a typed number are refused', async () => {
+  it('only an ended month from 2026-12 on, by its month alone: the current or a coming month, an earlier month, a bad month or a typed number are refused', async () => {
     const fx = await opsSetup();
-    for (const p of [NOW, monthAt(1)]) {
+    for (const p of [NOW, '2027-04']) {
       const r = await issue(fx.t.khalid, p);
       expect(r.status, p).toBe(400);
       expect(JSON.stringify(r.body)).toContain('بعد انتهائه');
     }
+    for (const p of ['2026-11', '2020-01']) {
+      const r = await issue(fx.t.khalid, p);
+      expect(r.status, p).toBe(400);
+      expect(JSON.stringify(r.body)).toContain('أول شهر يُصدر تقريره 2026-12');
+    }
+    expect((await api(fx.t.khalid).get('/ops/reports/monthly?period=2026-11')).body.issue).toMatchObject({
+      ended: true,
+      beforeStart: true,
+      canIssue: false,
+    });
     expect((await issue(fx.t.khalid, '2026-13')).status).toBe(400);
     expect((await api(fx.t.khalid).post('/ops/reports/monthly/issue', {})).status).toBe(400);
     const typed = await api(fx.t.khalid).post('/ops/reports/monthly/issue', {
@@ -138,12 +161,20 @@ describe('NUM2 Operations — «إصدار نهائي»', () => {
     });
     expect(typed.status).toBe(400);
     expect(await OpsIssuedReport.countDocuments()).toBe(0);
+    // The policy's first month itself is issued.
+    expect((await issueLast(fx, '2026-12')).code).toBe(code(1));
   });
 
   it('one issued report per month: a second issue is refused (409) and the live view names the issued one', async () => {
     const fx = await opsSetup();
     const live = await api(fx.t.khalid).get(`/ops/reports/monthly?period=${LAST}`);
-    expect(live.body.issue).toEqual({ ended: true, issued: null, canIssue: true });
+    expect(live.body.issue).toEqual({
+      ended: true,
+      beforeStart: false,
+      issued: null,
+      cancelledCodes: [],
+      canIssue: true,
+    });
     const first = await issueLast(fx);
     const again = await issue(fx.t.khalid, LAST);
     expect(again.status).toBe(409);
@@ -161,7 +192,9 @@ describe('NUM2 Operations — «إصدار نهائي»', () => {
     );
     expect((await api(fx.t.khalid).get(`/ops/reports/monthly?period=${NOW}`)).body.issue).toEqual({
       ended: false,
+      beforeStart: false,
       issued: null,
+      cancelledCodes: [],
       canIssue: false,
     });
   });
@@ -169,34 +202,65 @@ describe('NUM2 Operations — «إصدار نهائي»', () => {
   it('the issued figures never change: what the manager types after the issue reaches the live report only', async () => {
     const fx = await opsSetup();
     const first = await issueLast(fx);
-    const note = await api(fx.t.khalid).post('/ops/reports/monthly/notes', {
-      period: LAST,
-      section: 'onTime',
-      text: 'ملاحظة بعد الإصدار',
-    });
-    expect(note.status, JSON.stringify(note.body)).toBe(201);
+    await changeMonth(fx, 'ملاحظة بعد الإصدار', 'onTime');
     const live = await api(fx.t.khalid).get(`/ops/reports/monthly?period=${LAST}`);
     expect(live.body.onTime.note.current.text).toBe('ملاحظة بعد الإصدار');
     const frozen = await issued(fx.t.khalid, first._id);
     expect(frozen.body.report.period).toBe(LAST);
     expect(frozen.body.report.onTime.note.current).toBeNull();
     expect(frozen.body.report.onTime.blocks).toHaveLength(4);
-    // The Excel of the issued report carries its code; the live one says it is not the official report.
-    const rows = await sheetRows(
-      (await binary(api(fx.t.khalid).get(`/ops/reports/monthly/issued/${first._id}/xlsx`))).body,
-    );
-    expect(rows.find((r) => r[0] === 'رمز التقرير')?.[1]).toBe(code(1));
-    expect(rows.find((r) => r[0] === 'حالة التقرير')?.[1]).toBe('صادر');
-    const draft = await sheetRows(
-      (await binary(api(fx.t.khalid).get(`/ops/reports/monthly/xlsx?period=${LAST}`))).body,
-    );
-    expect(draft.find((r) => r[0] === 'حالة التقرير')?.[1]).toBe('مسودة حية — ليس تقريراً رسمياً صادراً');
+    // The Excel of the issued report carries its code and its issue day in Riyadh; the live one says it is not the
+    // official report and names the month's issued code.
+    const rows = await xlsx(fx.t.khalid, `/ops/reports/monthly/issued/${first._id}/xlsx`);
+    expect(headOf(rows, 'رمز التقرير')).toBe(code(1));
+    expect(headOf(rows, 'حالة التقرير')).toBe('صادر');
+    expect(headOf(rows, 'تاريخ الإصدار')).toBe('2027-03-15');
+    const draft = await xlsx(fx.t.khalid, `/ops/reports/monthly/xlsx?period=${LAST}`);
+    expect(headOf(draft, 'حالة التقرير')).toBe('مسودة حية — ليس تقريراً رسمياً صادراً');
+    expect(headOf(draft, 'التقرير الصادر للشهر')).toBe(code(1));
     expect(draft.some((r) => r[0] === 'رمز التقرير')).toBe(false);
+    const other = await xlsx(fx.t.khalid, `/ops/reports/monthly/xlsx?period=${BEFORE}`);
+    expect(other.some((r) => r[0] === 'التقرير الصادر للشهر')).toBe(false);
+  });
+
+  it('the model keeps an issued report: no field but its state moves, and nothing is deleted', async () => {
+    const fx = await opsSetup();
+    const first = await issueLast(fx);
+    for (const set of [
+      { snapshot: '{}' },
+      { code: 'RPT-MON-2027-900' },
+      { period: BEFORE },
+      { issuedByName: 'x' },
+    ])
+      await expect(OpsIssuedReport.updateOne({ _id: first._id }, { $set: set })).rejects.toThrow(
+        /لا يُعدَّل/,
+      );
+    await expect(OpsIssuedReport.updateMany({}, { $unset: { amendsCode: 1 } })).rejects.toThrow(/لا يُعدَّل/);
+    // A bare object is a replacement or Mongoose's implicit `$set` of a frozen field: refused either way.
+    await expect(OpsIssuedReport.findOneAndUpdate({ _id: first._id }, { period: BEFORE })).rejects.toThrow(
+      /لا يُستبدل|لا يُعدَّل/,
+    );
+    await expect(OpsIssuedReport.replaceOne({ _id: first._id }, { report: 'monthly' })).rejects.toThrow(
+      /لا يُستبدل/,
+    );
+    await expect(OpsIssuedReport.deleteOne({ _id: first._id })).rejects.toThrow(/لا يُحذف/);
+    await expect(OpsIssuedReport.deleteMany({})).rejects.toThrow(/لا يُحذف/);
+    await expect(OpsIssuedReport.findOneAndDelete({ _id: first._id })).rejects.toThrow(/لا يُحذف/);
+    await expect(OpsIssuedReport.bulkWrite([{ deleteOne: { filter: { _id: first._id } } }])).rejects.toThrow(
+      /دفعة واحدة/,
+    );
+    const doc = await OpsIssuedReport.findById(first._id);
+    doc!.snapshot = '{}';
+    await expect(doc!.save()).rejects.toThrow(/لا يُعدَّل/);
+    await expect(doc!.deleteOne()).rejects.toThrow(/لا يُحذف/);
+    const kept = await OpsIssuedReport.findById(first._id).lean();
+    expect(kept).toMatchObject({ code: code(1), period: LAST, state: 'issued' });
+    expect(kept!.snapshot).not.toBe('{}');
   });
 });
 
 describe('NUM2 Operations — «إصدار معدّل» and «إلغاء»', () => {
-  it('an amended version: a reason, a new snapshot and a new code linked both ways; the original «مستبدل بإصدار معدّل»', async () => {
+  it('an amended version: a reason and changed figures, a new snapshot and a new code linked both ways; the original «مستبدل بإصدار معدّل»', async () => {
     const fx = await opsSetup();
     const first = await issueLast(fx);
     const amend = (id: string, body: Record<string, unknown>) =>
@@ -204,11 +268,13 @@ describe('NUM2 Operations — «إصدار معدّل» and «إلغاء»', () 
     expect((await amend(first._id, {})).status).toBe(400);
     expect((await amend(first._id, { reason: '   ' })).status).toBe(400);
     expect((await amend(first._id, { reason: 'تصحيح', code: 'RPT-MON-2026-900' })).status).toBe(400);
-    await api(fx.t.khalid).post('/ops/reports/monthly/notes', {
-      period: LAST,
-      section: 'sales',
-      text: 'شاهد مضاف',
-    });
+    // Nothing changed in the month's figures: no amended version, no number spent.
+    const same = await amend(first._id, { reason: 'تصحيح' });
+    expect(same.status).toBe(400);
+    expect(JSON.stringify(same.body)).toContain('لم يتغير شيء في أرقام التقرير');
+    expect(await getCode(code(2))).toBeNull();
+    expect((await getCode(code(1)))?.state).toBe('approved');
+    await changeMonth(fx, 'شاهد مضاف');
     const second = await amend(first._id, { reason: 'إضافة ملاحظة المبيعات' });
     expect(second.status, JSON.stringify(second.body)).toBe(201);
     expect(second.body).toMatchObject({
@@ -231,6 +297,11 @@ describe('NUM2 Operations — «إصدار معدّل» and «إلغاء»', () 
     expect((await issued(fx.t.khalid, second.body._id)).body.report.sales.note.current.text).toBe(
       'شاهد مضاف',
     );
+    // Each Excel names the other version.
+    const was = await xlsx(fx.t.khalid, `/ops/reports/monthly/issued/${first._id}/xlsx`);
+    expect(headOf(was, 'استُبدل بالإصدار المعدّل')).toBe(code(2));
+    const now = await xlsx(fx.t.khalid, `/ops/reports/monthly/issued/${second.body._id}/xlsx`);
+    expect(headOf(now, 'إصدار معدّل من')).toBe(`${code(1)} — إضافة ملاحظة المبيعات`);
     // The register: the original superseded, the new one approved and linked to it.
     expect(await getCode(code(1))).toMatchObject({ state: 'superseded', amendedBy: code(2) });
     expect(await liveCodeOf('ops.monthlyReport', second.body._id)).toMatchObject({
@@ -276,8 +347,11 @@ describe('NUM2 Operations — «إصدار معدّل» and «إلغاء»', () 
       stateAr: 'ملغي',
       cancelReason: 'صدر بالخطأ قبل اكتمال الأوزان',
     });
-    // Its figures stay readable; it is neither cancelled nor amended again.
+    // Its figures stay readable, its Excel carries the reason; it is neither cancelled nor amended again.
     expect((await issued(fx.t.ceo, first._id)).body.report.period).toBe(LAST);
+    const rows = await xlsx(fx.t.khalid, `/ops/reports/monthly/issued/${first._id}/xlsx`);
+    expect(headOf(rows, 'حالة التقرير')).toBe('ملغي');
+    expect(headOf(rows, 'سبب الإلغاء')).toBe('صدر بالخطأ قبل اكتمال الأوزان');
     expect((await cancel(first._id, { reason: 'مرة أخرى' })).status).toBe(409);
     expect(
       (await api(fx.t.khalid).post(`/ops/reports/monthly/issued/${first._id}/amend`, { reason: 'تصحيح' }))
@@ -291,6 +365,12 @@ describe('NUM2 Operations — «إصدار معدّل» and «إلغاء»', () 
         'meta.to': 'cancelled',
       }),
     ).toBeTruthy();
+    // The live view names the cancelled code and offers the issue again.
+    expect((await api(fx.t.khalid).get(`/ops/reports/monthly?period=${LAST}`)).body.issue).toMatchObject({
+      issued: null,
+      cancelledCodes: [code(1)],
+      canIssue: true,
+    });
     // The month is issued again: a new document with the next code, not linked to the cancelled one.
     const fresh = await issueLast(fx);
     expect(fresh).toMatchObject({ code: code(2), state: 'issued', amendsCode: null });
