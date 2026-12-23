@@ -175,6 +175,24 @@ describe('NUM2 G9 — the registration number NTC-REC [POL-ADM-001 control 8; DE
     for (const row of rows)
       expect((await codesOf('gov.incoming', String(row._id))).map((c) => c.code)).toEqual([row.code]);
   });
+
+  it('a registration refused inside its transaction takes no number: the code, the record and the log roll back together', async () => {
+    const fx = await govSetup();
+    // A file another user uploaded: claimed after the number was issued, in the same transaction — and refused.
+    const theirs = await govFile(fx.u.reem, 'ملف-غيري.pdf');
+    const res = await api(fx.t.ziad).post('/governance/incoming', { ...DOC, attachmentIds: [theirs] });
+    expect(res.status, JSON.stringify(res.body)).toBe(400);
+    expect(res.body.error.message).toBe('أحد المرفقات غير صالح أو لا يخصك');
+    expect(await DocumentCode.countDocuments({ classification: 'NTC-REC' })).toBe(0);
+    expect(await GovIncoming.countDocuments()).toBe(0);
+    expect(await GovIncomingEvent.countDocuments()).toBe(0);
+    expect(await AuditLog.countDocuments({ resource: { $in: ['governance.incoming', 'coding.code'] } })).toBe(
+      0,
+    );
+    expect((await Attachment.findById(theirs).lean())?.ownerType ?? null).toBeNull();
+    // The series did not move: the next registration takes 001.
+    expect((await register(fx.t.ziad)).code).toBe(NTC(1));
+  });
 });
 
 describe('NUM2 G9 — the cancel keeps the number [POL-ADM-001 control 5; DECISIONS §47 C6, I5]', () => {
@@ -266,6 +284,38 @@ describe('NUM2 G9 — after registration [DECISIONS §47 I4]', () => {
   });
 });
 
+describe('NUM2 G9 — at most 20 files on a record [DECISIONS §47 I3]', () => {
+  it('the cap counts the files the record holds, not only those of one request; a file already there is not counted twice', async () => {
+    const fx = await govSetup();
+    const files: string[] = [];
+    for (let i = 0; i < 19; i++) files.push(await govFile(fx.u.ziad, `مرفق-${i + 1}.pdf`));
+    const d = await register(fx.t.ziad, { attachmentIds: files });
+    expect(d.files).toHaveLength(19);
+    const [a, b] = [await govFile(fx.u.ziad, 'إضافي-1.pdf'), await govFile(fx.u.ziad, 'إضافي-2.pdf')];
+    const over = await api(fx.t.ziad).put(`/governance/incoming/${d._id}`, { attachmentIds: [a, b] });
+    expect(over.status).toBe(400);
+    expect(over.body.error.message).toBe('المرفقات لا تتجاوز 20 ملفاً');
+    expect(over.body.error.details).toEqual([
+      { path: 'attachmentIds', message: 'المرفقات لا تتجاوز 20 ملفاً' },
+    ]);
+    expect((await Attachment.findById(a).lean())?.ownerType ?? null).toBeNull();
+    // One more reaches 20; a file already on the record (in capitals too) adds nothing and is not refused.
+    const twenty = await api(fx.t.ziad).put(`/governance/incoming/${d._id}`, {
+      attachmentIds: [files[0]!.toUpperCase(), a],
+    });
+    expect(twenty.status, JSON.stringify(twenty.body)).toBe(200);
+    expect((twenty.body as Body).files).toHaveLength(20);
+    expect((twenty.body as Body).events.map((e) => [e.type, e.note])).toEqual([
+      ['registered', NTC(1)],
+      ['files_added', 'عدد الملفات: 1'],
+    ]);
+    const more = await api(fx.t.ziad).put(`/governance/incoming/${d._id}`, { attachmentIds: [b] });
+    expect(more.status).toBe(400);
+    expect(more.body.error.message).toBe('المرفقات لا تتجاوز 20 ملفاً');
+    expect((await GovIncoming.findById(d._id).lean())!.attachmentIds).toHaveLength(20);
+  });
+});
+
 describe('NUM2 G9 — the referral and who reads [DECISIONS §47 I6, I8]', () => {
   it('the referred department’s manager reads only what is referred to his department, is told of it, and loses it when it moves', async () => {
     const fx = await govSetup();
@@ -325,6 +375,12 @@ describe('NUM2 G9 — the referral and who reads [DECISIONS §47 I6, I8]', () =>
       departmentId: String(fx.dept.ops._id),
     });
     expect(again.status).toBe(409);
+    // The same department written in capitals is the same department.
+    const upper = await api(fx.t.ziad).post(`/governance/incoming/${toSales._id}/refer`, {
+      departmentId: String(fx.dept.ops._id).toUpperCase(),
+    });
+    expect(upper.status).toBe(409);
+    expect(upper.body.error.message).toBe('المستند محال إلى هذه الإدارة');
     // Filters: the referred department, the state, the received period, the search.
     expect(
       codesIn(
@@ -487,6 +543,35 @@ describe('NUM2 G9 — the audit and the append-only log [DECISIONS §47 C12, I4]
     ).rejects.toThrow(/لا يُعدَّل/);
     await expect(GovIncoming.deleteOne({ _id: d._id }).exec()).rejects.toThrow(/لا يُحذف/);
     expect(await GovIncomingEvent.countDocuments({ incomingId: d._id })).toBe(5);
+    // The record's life at the model (review 2026-12-23): no un-cancel, no rewritten cancel, files only added.
+    await expect(
+      GovIncoming.updateOne({ _id: d._id }, { $set: { state: 'registered' } }).exec(),
+    ).rejects.toThrow(/لا تتغير حالة القيد إلا إلى «ملغي»/);
+    await expect(GovIncoming.updateOne({ _id: d._id }, { $unset: { state: 1 } }).exec()).rejects.toThrow(
+      /لا تتغير حالة القيد/,
+    );
+    await expect(
+      GovIncoming.updateOne({ _id: d._id }, { $set: { state: 'cancelled', cancelReason: 'سبب آخر' } }).exec(),
+    ).rejects.toThrow(/يُلغى القيد المقيّد فقط/);
+    await expect(
+      GovIncoming.updateOne({ _id: d._id }, { $set: { cancelReason: 'سبب آخر' } }).exec(),
+    ).rejects.toThrow(/بيانات الإلغاء تُكتب مع الإلغاء نفسه فقط/);
+    await expect(
+      GovIncoming.updateOne({ _id: d._id }, { $set: { attachmentIds: [] } }).exec(),
+    ).rejects.toThrow(/المرفقات تُضاف فقط/);
+    await expect(
+      GovIncoming.updateOne({ _id: d._id }, { $pull: { attachmentIds: d._id } }).exec(),
+    ).rejects.toThrow(/المرفقات تُضاف فقط/);
+    await expect(
+      GovIncoming.updateOne({ _id: d._id }, { originalNumber: 'X-1', $set: { notes: 'ملاحظة' } }).exec(),
+    ).rejects.toThrow(/لا يُعدَّل/);
+    const doc = (await GovIncoming.findById(d._id))!;
+    doc.state = 'registered';
+    await expect(doc.save()).rejects.toThrow(/لا يُعاد القيد الملغى/);
+    expect(await GovIncoming.findById(d._id).lean()).toMatchObject({
+      state: 'cancelled',
+      cancelReason: 'قُيّد بالخطأ',
+    });
     expect(await GovIncoming.findById(d._id).lean()).toMatchObject({
       code: NTC(1),
       originalNumber: DOC.originalNumber,

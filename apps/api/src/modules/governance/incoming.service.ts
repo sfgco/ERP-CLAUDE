@@ -40,6 +40,8 @@ const RESOURCE = 'governance.incoming';
 const linkOf = (id: unknown) => `/governance/incoming/${id}`;
 const inSession = (s: ClientSession | null | undefined) => (s ? { session: s } : {});
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** I3: the files a record holds, in all (the shared schema caps one request at the same number). */
+const MAX_FILES = 20;
 
 // ---- Who is who ------------------------------------------------------------------------------------------------
 export interface IncomingReach extends GovReach {
@@ -230,7 +232,7 @@ export async function createIncoming(req: AuthedRequest, input: GovIncomingInput
     throw refuse([{ path: 'originalDate', message: 'تاريخ المستند الأصلي لا يأتي بعد تاريخ الاستلام' }]);
   if (input.referredDepartmentId) await referralTarget(input.referredDepartmentId, 'referredDepartmentId');
   const govDepartmentId = await governanceDepartmentId();
-  const attachmentIds = [...new Set(input.attachmentIds)];
+  const attachmentIds = [...new Set(input.attachmentIds.map((x) => x.toLowerCase()))];
   const created = await withTransaction(async (session) => {
     const s = session ?? null;
     const id = new Types.ObjectId();
@@ -391,7 +393,11 @@ export async function editIncoming(req: AuthedRequest, id: string, input: GovInc
     (k) => input[k] !== undefined && input[k] !== (d[k] ?? ''),
   );
   const have = new Set((d.attachmentIds ?? []).map(String));
-  const added = [...new Set(input.attachmentIds)].filter((x) => !have.has(x));
+  // An id is compared as the database writes it (lower-case hex): the schema accepts either case.
+  const added = [...new Set(input.attachmentIds.map((x) => x.toLowerCase()))].filter((x) => !have.has(x));
+  // I3: at most 20 files on the record, not only in one request.
+  if (have.size + added.length > MAX_FILES)
+    throw refuse([{ path: 'attachmentIds', message: `المرفقات لا تتجاوز ${MAX_FILES} ملفاً` }]);
   if (!changed.length && !added.length) return incomingView(d, r);
   const now = new Date();
   await withTransaction(async (session) => {
@@ -453,7 +459,7 @@ export async function editIncoming(req: AuthedRequest, id: string, input: GovInc
 export async function referIncoming(req: AuthedRequest, id: string, departmentId: string) {
   const r = requireIncomingWriter(req);
   const d = await loadOpen(r, id);
-  if (d.referredDepartmentId && String(d.referredDepartmentId) === departmentId)
+  if (d.referredDepartmentId && new Types.ObjectId(departmentId).equals(d.referredDepartmentId))
     throw conflict('المستند محال إلى هذه الإدارة');
   const target = await referralTarget(departmentId);
   const now = new Date();

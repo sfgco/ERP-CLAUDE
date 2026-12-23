@@ -39,13 +39,6 @@ export const GOV_INCOMING_EVENT_AR: Record<string, string> = {
 /** The owning module's kind key of the record in «سجل الترميز». */
 export const GOV_INCOMING_DOCUMENT_TYPE = 'gov.incoming';
 
-/**
- * Who does what (I7, I8; enforced by the API): Governance's members (`gov_staff`, `gov_manager`) register, edit, refer and
- * cancel; they and the executive read every record; a department manager reads what is referred to his department.
- */
-export const GOV_INCOMING_WRITER_ROLES = ['gov_staff', 'gov_manager'] as const;
-export const GOV_INCOMING_READER_ROLES = ['gov_staff', 'gov_manager', 'executive'] as const;
-
 // ---- The fields --------------------------------------------------------------------------------------------------
 const NO_NUMBER = 'لا يُقبل رقم القيد ولا حقل غير معروف: رقم القيد يصدره النظام عند القيد';
 const FROZEN =
