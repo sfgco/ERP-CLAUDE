@@ -7,7 +7,7 @@ import { get, patch, post, put } from '@/lib/api';
 import { DashboardFreshness } from '@/shared/ui/KpiDelta';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Badge, Button, Card, DateInput, Dialog, EmptyState, Field, FormActions, PageHeader, QueryError, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { currentPeriod, figure, query, sourceTone, useMarketingMeta, type KpiCard, type ListMeta, type MetricRow, type TargetRow } from './_data';
 import { KpiGrid } from './KpiCards';
@@ -58,9 +58,8 @@ export function MarketingKpiPage() {
       <div className="mb-4 max-w-xs">
         <label className="space-y-1 text-sm text-slate-600">
           <span>{t('mkt.common.period')}</span>
-          <Input
+          <DateInput
             type="month"
-            dir="ltr"
             value={period}
             onChange={(e) => {
               if (!e.target.value) return;
@@ -93,7 +92,7 @@ export function MarketingKpiPage() {
           )}
           <Card title={t('mkt.kpi.contentByPlatform')}>
             <p className="mb-2 text-xs text-slate-500">{t('mkt.kpi.contentByPlatformHint')}</p>
-            <Table head={[t('mkt.common.platform'), t('mkt.kpi.posts'), t('mkt.kpi.photos'), t('mkt.kpi.videos'), t('mkt.kpi.reels'), t('mkt.analysis.source')]}>
+            <Table primary={[0, 1, 2, 3, 4]} head={[t('mkt.common.platform'), t('mkt.kpi.posts'), t('mkt.kpi.photos'), t('mkt.kpi.videos'), t('mkt.kpi.reels'), t('mkt.analysis.source')]}>
               {q.data.contentByPlatform.map((p) => (
                 <tr key={p.platform} className="border-t border-slate-100">
                   <Td className="font-medium">{p.platform}</Td>
@@ -118,7 +117,7 @@ export function MarketingKpiPage() {
             {!targets.data?.history?.length ? (
               <EmptyState title={t('mkt.targets.empty')} />
             ) : (
-              <Table head={[t('mkt.analysis.metric'), t('mkt.targets.scope'), t('mkt.targets.version'), t('mkt.targets.previous'), t('mkt.kpi.target'), t('mkt.targets.reason'), t('mkt.targets.by'), '']}>
+              <Table primary={[0, 1, 4]} head={[t('mkt.analysis.metric'), t('mkt.targets.scope'), t('mkt.targets.version'), t('mkt.targets.previous'), t('mkt.kpi.target'), t('mkt.targets.reason'), t('mkt.targets.by'), '']}>
                 {targets.data.history.map((r) => {
                   const current = targets.data!.items.some((x) => x._id === r._id);
                   return (
@@ -139,7 +138,7 @@ export function MarketingKpiPage() {
                       </Td>
                       <Td>
                         {current && targets.data!.canEdit && (
-                          <Button variant="ghost" className="min-h-9 px-2 py-1 text-red-700" onClick={() => setWithdraw(r)}>
+                          <Button variant="ghost" className="min-h-9 px-2 py-1 text-red-700 max-md:min-h-11" onClick={() => setWithdraw(r)}>
                             {t('mkt.targets.withdraw')}
                           </Button>
                         )}
@@ -168,7 +167,7 @@ export function MarketingKpiPage() {
                   </Td>
                   <Td>
                     {metrics.data.canEdit && (
-                      <Button variant="ghost" className="min-h-9 px-2 py-1" onClick={() => toggle.mutate(m)}>
+                      <Button variant="ghost" className="min-h-9 px-2 py-1 max-md:min-h-11" onClick={() => toggle.mutate(m)}>
                         {m.active ? t('mkt.metrics.deactivate') : t('mkt.metrics.activate')}
                       </Button>
                     )}
@@ -207,14 +206,14 @@ export function MarketingKpiPage() {
           <Field label={t('mkt.targets.reason')} required>
             <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setWithdraw(null)}>
               {t('actions.cancel')}
             </Button>
             <Button onClick={() => doWithdraw.mutate()} loading={doWithdraw.isPending} disabled={reason.trim().length < 2}>
               {t('actions.confirm')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
       {list && <ListDialog list={list} onClose={() => setList(null)} />}
@@ -249,14 +248,14 @@ function ListDialog({ list, onClose }: { list: ListMeta; onClose: () => void }) 
         <Field label={t('mkt.lists.values')} hint={t('mkt.lists.valuesHint')}>
           <Textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );

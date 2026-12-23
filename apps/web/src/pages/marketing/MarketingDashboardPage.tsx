@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { KpiFreshness } from '@eayni/shared';
 import { get } from '@/lib/api';
 import { DashboardFreshness } from '@/shared/ui/KpiDelta';
-import { Badge, Card, EmptyState, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
+import { Badge, Card, DateInput, EmptyState, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
 import { currentPeriod, figure, pct, projectTone, query, statusTone, type KpiCard } from './_data';
 import { KpiGrid } from './KpiCards';
 import { StaleCard } from '@/shared/ui/StaleCard';
@@ -53,7 +53,7 @@ export function MarketingDashboardPage() {
       <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
         <label className="space-y-1 text-sm text-slate-600">
           <span>{t('mkt.common.period')}</span>
-          <Input type="month" dir="ltr" value={period} onChange={(e) => e.target.value && set('period', e.target.value)} />
+          <DateInput type="month" value={period} onChange={(e) => e.target.value && set('period', e.target.value)} />
         </label>
         <label className="space-y-1 text-sm text-slate-600">
           <span>{t('mkt.common.project')}</span>
@@ -79,7 +79,7 @@ export function MarketingDashboardPage() {
             {!q.data.projects.length ? (
               <EmptyState title={t('mkt.projects.empty')} />
             ) : (
-              <Table head={[t('mkt.common.project'), t('mkt.common.status'), t('mkt.dashboard.published'), t('mkt.kpi.target'), t('mkt.kpi.achievement'), t('mkt.dashboard.indicator')]}>
+              <Table primary={[0, 1, 2, 4, 5]} head={[t('mkt.common.project'), t('mkt.common.status'), t('mkt.dashboard.published'), t('mkt.kpi.target'), t('mkt.kpi.achievement'), t('mkt.dashboard.indicator')]}>
                 {q.data.projects.map((p) => (
                   <tr key={p._id} className="border-t border-slate-100">
                     <Td>

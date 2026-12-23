@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Badge, Button, Card, Dialog, EmptyState, Field, PageHeader, QueryError, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Badge, Button, Card, Dialog, EmptyState, Field, FormActions, PageHeader, QueryError, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { TAP_ROW } from './_ui';
 
 interface Row {
   _id: string;
@@ -42,7 +43,7 @@ export function ItOffboardingPage() {
     <>
       <PageHeader title={t('nav.itOffboarding')} subtitle={t('offboarding.itQueueHint')} />
       <Card>
-        <label className="mb-3 flex items-center gap-2 text-sm">
+        <label className={`mb-3 flex items-center gap-2 text-sm ${TAP_ROW}`}>
           <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {t('offboarding.showAll')}
         </label>
         {q.isError ? (
@@ -52,7 +53,7 @@ export function ItOffboardingPage() {
         ) : !q.data?.items.length ? (
           <EmptyState title={t('offboarding.empty')} />
         ) : (
-          <Table head={[t('offboarding.number'), t('offboarding.employee'), t('recruitment.workEmail'), t('offboarding.lastWorkingDay'), t('offboarding.custody'), t('common.status'), '']}>
+          <Table primary={[0, 1, 2, 3, 5]} head={[t('offboarding.number'), t('offboarding.employee'), t('recruitment.workEmail'), t('offboarding.lastWorkingDay'), t('offboarding.custody'), t('common.status'), '']}>
             {q.data.items.map((o) => (
               <tr key={o._id}>
                 <Td className="tabular text-xs">{o.number}</Td>
@@ -79,17 +80,17 @@ export function ItOffboardingPage() {
             confirm.mutate();
           }}
         >
-          <label className="flex items-center gap-2 text-sm">
+          <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
             <input type="checkbox" checked={assets} onChange={(e) => setAssets(e.target.checked)} /> {t('offboarding.assetsReturned')}
           </label>
           <Field label={t('offboarding.itNote')}>
             <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={confirm.isPending}>
               {t('offboarding.itConfirm')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>

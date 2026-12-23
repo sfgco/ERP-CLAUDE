@@ -12,6 +12,7 @@ import {
   Card,
   EmptyState,
   Field,
+  FormActions,
   Input,
   PageHeader,
   QueryError,
@@ -20,10 +21,12 @@ import {
   Table,
   Td,
   Textarea,
+  activeFilterCount,
 } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { FileUploader } from '@/shared/files/FileUploader';
 import type { Paged } from './_data';
-import { When, reason, useGovRefusal } from './_ui';
+import { FILTER_CARD, When, reason, useGovRefusal } from './_ui';
 
 /**
  * «الخطابات الصادرة» [GOV; DECISIONS §34 GOV-r د]: «رقم الصادر» NNNNN/ع held by the draft, Governance's review, the
@@ -129,10 +132,19 @@ export function GovLettersPage() {
           ) : null
         }
       />
-      <Card>
-        <div className="grid gap-3 sm:grid-cols-2">
+      {/* On a phone the filters fold behind the filter button (DECISIONS §46 M1, M8). */}
+      <Card className={FILTER_CARD}>
+        <FilterBar
+          className="grid gap-3 sm:grid-cols-2"
+          active={activeFilterCount(sp)}
+          onClear={() => setSp({})}
+        >
           <Field label={t('gov.common.search')}>
-            <Input defaultValue={sp.get('q') ?? ''} onBlur={(e) => set('q', e.target.value.trim())} />
+            <Input
+              key={sp.get('q') ?? ''}
+              defaultValue={sp.get('q') ?? ''}
+              onBlur={(e) => set('q', e.target.value.trim())}
+            />
           </Field>
           <Field label={t('gov.letters.state')}>
             <Select value={sp.get('state') ?? ''} onChange={(e) => set('state', e.target.value)}>
@@ -144,7 +156,7 @@ export function GovLettersPage() {
               ))}
             </Select>
           </Field>
-        </div>
+        </FilterBar>
       </Card>
       {list.isLoading ? (
         <Spinner />
@@ -284,14 +296,15 @@ function LetterForm({
           </Field>
         </div>
       </div>
-      <div className="mt-4 flex flex-wrap gap-2">
+      {/* On a phone the bar stays at the bottom while the form scrolls; from `md` up where it was (DECISIONS §46 M8). */}
+      <FormActions className="mt-4 flex-wrap md:justify-start">
         <Button loading={pending} onClick={onSave}>
           {saveLabel}
         </Button>
         <Button variant="secondary" onClick={onCancel}>
           {t('gov.common.cancel')}
         </Button>
-      </div>
+      </FormActions>
     </Card>
   );
 }
@@ -582,14 +595,14 @@ export function GovLetterPage() {
             <Field label={t('gov.letters.returnReason')} required error={back.errors.reason}>
               <Textarea rows={3} value={returnReason} onChange={(e) => setReturnReason(e.target.value)} />
             </Field>
-            <div className="flex gap-2">
+            <FormActions className="md:justify-start">
               <Button variant="danger" loading={ret.isPending} onClick={() => ret.mutate()}>
                 {t('gov.letters.return')}
               </Button>
               <Button variant="ghost" onClick={() => setReturning(false)}>
                 {t('gov.common.cancel')}
               </Button>
-            </div>
+            </FormActions>
           </div>
         )}
       </Card>

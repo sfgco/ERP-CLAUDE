@@ -11,13 +11,14 @@ import {
   Card,
   Dialog,
   Field,
+  FormActions,
   Input,
   PageHeader,
+  QueryError,
   Select,
   Spinner,
   Table,
   Td,
-  QueryError,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useDepartments, type Dept } from './_shared';
@@ -136,17 +137,17 @@ export function DepartmentsPage() {
                 ))}
             </Select>
           </Field>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-sm max-md:min-h-11">
             <input type="checkbox" {...form.register('active')} /> {t('common.active')}
           </label>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setEditing(null)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={form.formState.isSubmitting}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>

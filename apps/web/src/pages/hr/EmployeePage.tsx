@@ -25,8 +25,11 @@ import {
   Textarea,
   cx,
   QueryError,
+  FormActions,
+  DateInput,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { Tabs } from '@/shared/ui/Tabs';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { sar, useHrLookups, type EmployeeFull } from './_data';
 import { riyadhToday } from '@/lib/dates';
@@ -38,7 +41,11 @@ import { EmployeeOffboardingTab } from './EmployeeH3bTabs';
 
 const CUSTODY_CONDITIONS = ['good', 'damaged', 'lost'] as const;
 import { statusTone } from './EmployeesPage';
+<<<<<<< HEAD
 import { InviteEmployeeButton } from './InvitationsPage';
+=======
+import { TAP, TAP_ROW } from './_ui';
+>>>>>>> origin/main
 
 type Tab = 'data' | 'job' | 'contracts' | 'documents' | 'custody' | 'reports' | 'attendance' | 'leave' | 'payroll' | 'performance' | 'discipline' | 'offboarding';
 
@@ -96,30 +103,13 @@ export function EmployeePage() {
                 {t('reports.request')}
               </Button>
             )}
-            <Link to="/hr/employees" className="text-sm text-brand-700 hover:underline">
+            <Link to="/hr/employees" className={cx('text-sm text-brand-700 hover:underline', TAP)}>
               {t('actions.back')}
             </Link>
           </>
         }
       />
-      <div className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200" role="tablist">
-        {tabs.map((x) => (
-          <button
-            key={x.key}
-            role="tab"
-            aria-selected={tab === x.key}
-            onClick={() => setTab(x.key)}
-            className={cx(
-              'whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium',
-              tab === x.key
-                ? 'border-brand-700 text-brand-800'
-                : 'border-transparent text-slate-600 hover:text-slate-900',
-            )}
-          >
-            {x.label}
-          </button>
-        ))}
-      </div>
+      <Tabs items={tabs} value={tab} onChange={setTab} />
       {tab === 'data' && <DataTab e={e} canEdit={canEdit} />}
       {tab === 'job' && <JobTab e={e} canEdit={canEdit} />}
       {tab === 'contracts' && <ContractsTab e={e} />}
@@ -331,13 +321,13 @@ function DataTab({ e, canEdit }: { e: EmployeeFull; canEdit: boolean }) {
               <Input {...form.register('religion')} />
             </Field>
             <Field label={t('hr.birthDate')}>
-              <Input type="date" dir="ltr" {...form.register('birthDate')} />
+              <DateInput {...form.register('birthDate')} />
             </Field>
             <Field label={t('hr.identityNumber')}>
               <Input dir="ltr" {...form.register('identityNumber')} />
             </Field>
             <Field label={t('hr.identityExpiry')}>
-              <Input type="date" dir="ltr" {...form.register('identityExpiry')} />
+              <DateInput {...form.register('identityExpiry')} />
             </Field>
             <Field label={t('auth.email')}>
               <Input type="email" dir="ltr" {...form.register('workEmail')} />
@@ -352,7 +342,7 @@ function DataTab({ e, canEdit }: { e: EmployeeFull; canEdit: boolean }) {
               <Input dir="ltr" inputMode="decimal" {...form.register('basicSalary')} />
             </Field>
             <Field label={t('hr.gosiJoinDate')}>
-              <Input type="date" dir="ltr" {...form.register('gosiJoinDate')} />
+              <DateInput {...form.register('gosiJoinDate')} />
             </Field>
             <Field label={t('hr.bank')}>
               <Input {...form.register('bankName')} />
@@ -378,14 +368,14 @@ function DataTab({ e, canEdit }: { e: EmployeeFull; canEdit: boolean }) {
               <Input dir="ltr" {...form.register('postalCode')} />
             </Field>
           </div>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setEdit(false)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={form.formState.isSubmitting}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </div>
@@ -538,7 +528,7 @@ function JobTab({ e, canEdit }: { e: EmployeeFull; canEdit: boolean }) {
             label={t('hr.directManager')}
             value={
               e.directManagerId ? (
-                <Link className="text-brand-700 hover:underline" to={`/hr/employees/${e.directManagerId}`}>
+                <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/hr/employees/${e.directManagerId}`}>
                   {lk.employeeName(e.directManagerId)}
                 </Link>
               ) : undefined
@@ -653,10 +643,10 @@ function JobTab({ e, canEdit }: { e: EmployeeFull; canEdit: boolean }) {
                     <Input {...form.register('destination', { required: true })} />
                   </Field>
                   <Field label={t('calendar.start')} required>
-                    <Input type="date" dir="ltr" {...form.register('startDate', { required: true })} />
+                    <DateInput {...form.register('startDate', { required: true })} />
                   </Field>
                   <Field label={t('calendar.end')} required>
-                    <Input type="date" dir="ltr" {...form.register('endDate', { required: true })} />
+                    <DateInput {...form.register('endDate', { required: true })} />
                   </Field>
                 </div>
               )}
@@ -667,20 +657,20 @@ function JobTab({ e, canEdit }: { e: EmployeeFull; canEdit: boolean }) {
           )}
           <div className="grid grid-cols-2 gap-3">
             <Field label={t('hr.effectiveDate')} required>
-              <Input type="date" dir="ltr" {...form.register('effectiveDate', { required: true })} />
+              <DateInput {...form.register('effectiveDate', { required: true })} />
             </Field>
             <Field label={t('hr.reason')} required>
               <Input {...form.register('reason', { required: true })} />
             </Field>
           </div>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setDialog(null)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={form.formState.isSubmitting}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </div>
@@ -848,13 +838,13 @@ function ContractsTab({ e }: { e: EmployeeFull }) {
               </Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field label={t('calendar.start')} required>
-                  <Input type="date" dir="ltr" {...form.register('startDate', { required: true })} />
+                  <DateInput {...form.register('startDate', { required: true })} />
                 </Field>
                 <Field label={t('calendar.end')}>
-                  <Input type="date" dir="ltr" {...form.register('endDate')} />
+                  <DateInput {...form.register('endDate')} />
                 </Field>
                 <Field label={t('hr.probationEnd')}>
-                  <Input type="date" dir="ltr" {...form.register('probationEndDate')} />
+                  <DateInput {...form.register('probationEndDate')} />
                 </Field>
                 <Field label={t('hr.durationMonths')}>
                   <Input dir="ltr" inputMode="numeric" {...form.register('durationMonths')} />
@@ -877,14 +867,14 @@ function ContractsTab({ e }: { e: EmployeeFull }) {
           <Field label={t('hr.notes')}>
             <Textarea rows={2} {...form.register('notes')} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setOpen(null)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={form.formState.isSubmitting}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </Card>
@@ -948,7 +938,7 @@ function DocumentsTab({ e }: { e: EmployeeFull }) {
       title={t('hr.tabs.documents')}
       actions={
         <>
-          <label className="flex items-center gap-2 text-sm">
+          <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
             <input type="checkbox" checked={includeOld} onChange={(ev) => setIncludeOld(ev.target.checked)} />{' '}
             {t('hr.showOldVersions')}
           </label>
@@ -1009,23 +999,23 @@ function DocumentsTab({ e }: { e: EmployeeFull }) {
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label={t('hr.issueDate')}>
-              <Input type="date" dir="ltr" {...form.register('issueDate')} />
+              <DateInput {...form.register('issueDate')} />
             </Field>
             <Field label={t('hr.expiryDate')}>
-              <Input type="date" dir="ltr" {...form.register('expiryDate')} />
+              <DateInput {...form.register('expiryDate')} />
             </Field>
           </div>
           <Field label={t('files.attachment')} required>
             <FileUploader ownerType="employee" ownerId={e._id} sensitive onUploaded={setAtt} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={form.formState.isSubmitting}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </Card>
@@ -1144,20 +1134,20 @@ function CustodyTab({ e }: { e: EmployeeFull }) {
               <Input dir="ltr" {...form.register('serialNumber')} />
             </Field>
             <Field label={t('hr.issuedAt')} required>
-              <Input type="date" dir="ltr" {...form.register('issuedAt', { required: true })} />
+              <DateInput {...form.register('issuedAt', { required: true })} />
             </Field>
           </div>
           <Field label={t('hr.notes')}>
             <Textarea rows={2} {...form.register('notes')} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={form.formState.isSubmitting}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={!!returning} onClose={() => setReturning(null)} title={t('hr.returnCustody')}>
@@ -1171,14 +1161,14 @@ function CustodyTab({ e }: { e: EmployeeFull }) {
               ))}
             </Select>
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setReturning(null)}>
               {t('actions.cancel')}
             </Button>
             <Button loading={ret.isPending} onClick={() => returning && ret.mutate(returning)}>
               {t('actions.confirm')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
     </Card>

@@ -7,6 +7,7 @@ import { get } from '@/lib/api';
 import { Badge, Button, Card, EmptyState, Input, PageHeader, QueryError, Spinner, cx } from '@/shared/ui';
 import { statusTone } from './EmployeesPage';
 import type { EmployeeStatus } from '@eayni/shared';
+import { TAP, TAP_BOX } from './_ui';
 
 interface Node {
   _id: string;
@@ -87,15 +88,15 @@ export function OrgChartPage() {
             <button
               type="button"
               onClick={() => toggle(node._id)}
-              className="text-slate-500"
+              className={cx('text-slate-500', TAP_BOX)}
               aria-label={open ? t('hr.orgChart.collapseAll') : t('hr.orgChart.expandAll')}
             >
               {open ? <ChevronDown className="size-4" aria-hidden /> : <ChevronLeft className="size-4" aria-hidden />}
             </button>
           ) : (
-            <span className="inline-block size-4" />
+            <span className="inline-block size-4 max-md:w-11" />
           )}
-          <Link to={`/hr/employees/${node._id}`} className="font-medium text-brand-700 hover:underline">
+          <Link to={`/hr/employees/${node._id}`} className={cx('font-medium text-brand-700 hover:underline', TAP)}>
             {node.fullNameAr}
           </Link>
           <span className="text-xs text-slate-500">{node.positionTitle}</span>

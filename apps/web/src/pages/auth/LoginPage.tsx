@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth';
 import { errorMessage } from '@/lib/errors';
 import { AuthLayout } from '@/shared/layout/AuthLayout';
 import { Alert, Button, Field, Input } from '@/shared/ui';
+import { TAP } from '../_phone';
 
 /** Login page [EP §3]: logo, work email, password, clear error, forgot-password link. */
 export function LoginPage() {
@@ -58,7 +59,7 @@ export function LoginPage() {
           {t('actions.login')}
         </Button>
         <div className="text-center text-sm">
-          <Link to="/forgot-password" className="text-brand-700 hover:underline">
+          <Link to="/forgot-password" className={`text-brand-700 hover:underline ${TAP}`}>
             {t('auth.forgot')}
           </Link>
         </div>

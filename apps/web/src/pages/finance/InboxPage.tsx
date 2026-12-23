@@ -5,11 +5,14 @@ import { useTranslation } from 'react-i18next';
 import { FIN_CASE_FLAGS, FIN_PRIORITIES } from '@eayni/shared';
 import { get } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
-import { Badge, Button, Card, EmptyState, Input, PageHeader, QueryError, Select, Spinner, cx } from '@/shared/ui';
+import { Badge, Button, Card, EmptyState, Input, PageHeader, QueryError, Select, Spinner, cx, DateInput, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { STATE_TONE, qs, type FinCaseRow, type FinInboxMeta } from './_data';
-import { Money } from './_ui';
+import { Money, SheetLabel, TAP } from './_ui';
 
 const LIMIT = 20;
+/** The queue cards above the list choose what it shows; they stay on the page, so «تصفية» neither counts nor clears them (M5). */
+const INBOX_TILES = ['queue', 'mine', 'late'];
 
 /**
  * «صفحة استقبال ومراجعة الفواتير» [FIN §14.3, §5, §11]: one list over everything that reaches Finance — the departments'
@@ -74,7 +77,7 @@ export function FinInboxPage() {
             {m.invoiceApprovals.map((x) => (
               <li key={x._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <div>
-                  <Link className="font-medium text-brand-700 hover:underline" to={x.link}>
+                  <Link className={cx('font-medium text-brand-700 hover:underline', TAP)} to={x.link}>
                     {t(`fin.inbox.approvalKinds.${x.kind}`)}
                     {x.original ? ` — ${t('fin.inbox.onInvoice', { number: x.original })}` : ''}
                   </Link>
@@ -90,8 +93,14 @@ export function FinInboxPage() {
         </Card>
       )}
       <Card>
-        <form
+        <FilterBar
+          as="form"
           className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-6"
+          active={activeFilterCount(sp, { ignore: INBOX_TILES })}
+          onClear={() => {
+            setTerm('');
+            set({ source: '', department: '', flag: '', priority: '', from: '', to: '', q: '' });
+          }}
           onSubmit={(e) => {
             e.preventDefault();
             set({ q: term.trim() });
@@ -130,9 +139,13 @@ export function FinInboxPage() {
               </option>
             ))}
           </Select>
-          <Input type="date" dir="ltr" aria-label={t('fin.inbox.from')} title={t('fin.inbox.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
-          <Input type="date" dir="ltr" aria-label={t('fin.inbox.to')} title={t('fin.inbox.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
-        </form>
+          <SheetLabel label={t('fin.inbox.from')}>
+            <DateInput aria-label={t('fin.inbox.from')} title={t('fin.inbox.from')} value={sp.get('from') ?? ''} onChange={(e) => set({ from: e.target.value })} />
+          </SheetLabel>
+          <SheetLabel label={t('fin.inbox.to')}>
+            <DateInput aria-label={t('fin.inbox.to')} title={t('fin.inbox.to')} value={sp.get('to') ?? ''} onChange={(e) => set({ to: e.target.value })} />
+          </SheetLabel>
+        </FilterBar>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />
         ) : list.isLoading || !list.data ? (
