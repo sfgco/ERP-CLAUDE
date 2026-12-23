@@ -112,6 +112,33 @@ to the whole distribution, including `/api/*`: every API 403/404 would reach the
 files (`/assets/app-1a2b.js`) and `/api/*` pass through unchanged. A test parses `serverless.yml` and runs the
 function body (`apps/api/src/core/golive-followup.test.ts`, item 1).
 
+Since 2026-12-23 the same function answers **404 with an empty body** for a dot-file or dot-folder anywhere in the path
+(`/.env`, `/.git/config`, `/.aws/credentials`; `/.well-known/` at the root excepted, for the phone app's link files)
+and for the admin pages of other servers (`/wp-admin`, `/wp-login.php`, `/server-status`, `/phpmyadmin`, `/cgi-bin`…),
+instead of the app's page with 200; the app's own routes (`/admin/roles`) are unchanged
+(`apps/api/src/core/http/security-2026-12-23.test.ts`; DECISIONS §48 «المسارات الحساسة»).
+
+## Content security policy (DECISIONS §48 «CSP»)
+
+The policy is `custom.csp` in `serverless.yml`, sent by the response headers policy on every response of the
+distribution. **Enforced** (CloudFront's own `Content-Security-Policy` security header, condition `EnforceCsp`) on the
+stages listed in `custom.cspEnforcedByStage` — `staging` only — and **Report-Only** (a
+`Content-Security-Policy-Report-Only` custom header) on every other stage, prod included until it is decided with
+production. `Override: false`: a response that sends its own policy keeps it (the API's certificate and template
+pages send a stricter one). The one inline script the server writes (the Governance hub's print document, opened as a `blob:` URL that inherits the policy)
+is allowed by its `sha256-…` source; `apps/api/src/core/http/security-2026-12-23.test.ts` fails when an inline script
+in `apps/api/src` has no matching hash. Before a stage is added to `cspEnforcedByStage`, and after any change of the
+policy, run `pnpm build && pnpm check:csp`: it loads every page of the web build under the enforced policy (a fixture
+API, no database) plus the documents the app opens itself, and lists every violation (exit 1 when there is one).
+
+The fixtures are empty lists and there is no report collector yet, so **after the first deploy that enforces the policy
+on a stage** (and after a change of it): sign in on that stage with a sample account of each department, walk the main
+pages with the browser's console open — each department's home and dashboard, a list and a record with its
+attachments (preview, upload, download), a report opened as PDF, the Governance hub's print, the calendar, the
+notifications, the phone width — and look for `Content Security Policy` / `Refused to` messages. If a page breaks,
+take the stage out of `custom.cspEnforcedByStage` (Report-Only again) and redeploy, then fix the policy or the page and
+run `pnpm check:csp` before enforcing it again.
+
 ## Only CloudFront may call the API (go-live follow-up 2)
 
 The API Gateway URL is public. Reached directly, `X-Forwarded-For` is whatever the caller sends, so hop
@@ -443,6 +470,7 @@ Prune stops and deletes nothing when `_deploy/files.txt` is missing (a bucket la
 | `/eayni/<stage>/app-url` | API — CORS origin and cookie domain; files bucket CORS |
 | `/eayni/<stage>/origin-secret` | CloudFront origin header + API check (above) |
 | `/eayni/<stage>/origin-secret-previous` | accepted during a rotation; absent otherwise |
+| `/eayni/<stage>/csrf-allowed-origins` | optional — origins besides `app-url` that may send writes (comma-separated), e.g. the `*.cloudfront.net` name next to a custom domain (DECISIONS §48 «CSRF»); absent: `app-url` only |
 
 ## Deploy steps (staging, by hand)
 

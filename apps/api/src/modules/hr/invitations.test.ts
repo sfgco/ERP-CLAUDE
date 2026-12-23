@@ -137,7 +137,8 @@ describe('invitations — HR invites, the employee activates [DECISIONS §49]', 
     const user = (await User.findOne({ email: e.workEmail }).lean())!;
     expect(user.status).toBe('disabled');
     expect(user.disabledReason).toBe(AWAITING_ACTIVATION);
-    expect(user.passwordHash.startsWith('scrypt$')).toBe(false); // no password matches it
+    // A real scrypt hash of a secret nobody keeps: no password matches it, and a login costs the usual scrypt (review D23).
+    expect(user.passwordHash.startsWith('scrypt$')).toBe(true);
     expect(String((await Employee.findById(e._id).lean())!.userId)).toBe(String(user._id));
     // Cannot sign in before activation, whatever is tried.
     expect(

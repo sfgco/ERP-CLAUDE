@@ -54,11 +54,13 @@ export function InvitePage() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   // The token is in this page's address: no request from it may carry that address as `Referer` (DECISIONS §49 — no
-  // log holds the token). Set before the first request (a layout effect runs before the query's own effects).
+  // log holds the token). `strict-origin`, not `no-referrer`: the browser still sends this page's `Origin` on the POSTs,
+  // which the CSRF guard needs (under `no-referrer` it would send `Origin: null` and be refused — §48). Set before the
+  // first request (a layout effect runs before the query's own effects).
   useLayoutEffect(() => {
     const meta = document.createElement('meta');
     meta.name = 'referrer';
-    meta.content = 'no-referrer';
+    meta.content = 'strict-origin';
     document.head.appendChild(meta);
     return () => meta.remove();
   }, []);

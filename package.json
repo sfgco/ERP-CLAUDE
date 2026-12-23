@@ -26,6 +26,7 @@
     "wt:rm": "node scripts/wt.mjs rm",
     "wt:env": "node scripts/wt.mjs env",
     "check:mobile": "node scripts/check-mobile.mjs",
+    "check:csp": "node scripts/check-csp.mjs",
     "check:qa": "node scripts/qa-sweep.mjs"
   },
   "devDependencies": {
