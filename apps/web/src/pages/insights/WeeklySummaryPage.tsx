@@ -6,6 +6,7 @@ import { get } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { Button, Card, EmptyState, PageHeader, QueryError, Spinner, Table, Td, cx } from '@/shared/ui';
 import { KpiDelta } from '@/shared/ui/KpiDelta';
+import { TAP } from '../_phone';
 
 /**
  * «الملخص الأسبوعي» [DECISIONS §45 Q10, Q14 (a), Q30; INSIGHTS_PLAN §3.6]: the reader's latest summaries and the weeks
@@ -62,7 +63,7 @@ export function WeeklySummaryCard({ summary }: { summary: WeeklySummaryDto }) {
             {summary.lines.map((l, i) => (
               <li key={i} className="rounded-lg bg-slate-50 px-3 py-2">
                 {l.link ? (
-                  <Link to={l.link} className="text-brand-700 hover:underline">
+                  <Link to={l.link} className={`text-brand-700 hover:underline ${TAP}`}>
                     {l.text}
                   </Link>
                 ) : (
@@ -155,7 +156,7 @@ export function WeeklySummaryPage() {
                     aria-selected={current}
                     onClick={() => go({ department: x.code || undefined })}
                     className={cx(
-                      'rounded-full border px-3 py-1 text-sm',
+                      'rounded-full border px-3 py-1 text-sm max-md:min-h-11',
                       current
                         ? 'border-brand-600 bg-brand-50 text-brand-800'
                         : 'border-slate-200 bg-white text-slate-700',

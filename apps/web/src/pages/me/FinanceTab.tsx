@@ -13,6 +13,7 @@ import {
   Card,
   Dialog,
   Field,
+  FormActions,
   Input,
   PageHeader,
   QueryError,
@@ -180,14 +181,14 @@ export function MyFinanceTab() {
           <Field label={t('hr.notes')}>
             <Textarea rows={2} {...bank.register('notes')} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setBankOpen(false)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={bank.formState.isSubmitting}>
               {t('actions.send')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>

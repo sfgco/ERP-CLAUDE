@@ -73,7 +73,7 @@ export function PayslipsPage({ embedded = false }: { embedded?: boolean }) {
                       ))}
                     </Table>
                     <div className="text-xs text-slate-500">{t('payroll.gosiEmployer')}: {riyals(p.gosiEmployerHalalas)}</div>
-                    <a className="inline-block rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-brand-700 hover:bg-slate-50" href={`/api/v1/hr/payslips/${p._id}/document`} target="_blank" rel="noreferrer">
+                    <a className="inline-block rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-brand-700 hover:bg-slate-50 max-md:inline-flex max-md:min-h-11 max-md:items-center" href={`/api/v1/hr/payslips/${p._id}/document`} target="_blank" rel="noreferrer">
                       {t('payroll.openDocument')}
                     </a>
                     {p.flags.includes('provisional_policy') && <Alert kind="warning">{t('payslips.provisionalNote')}</Alert>}

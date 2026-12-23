@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { legalAttachInboundSchema, legalDiscardInboundSchema, legalInboundMailSchema } from '@eayni/shared';
 import { get, post } from '@/lib/api';
-import { Alert, Badge, Button, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Spinner, Td, Textarea } from '@/shared/ui';
+import { TAP_BUTTON } from '../_phone';
 import { useToast } from '@/shared/ui/Toast';
 import { FilesInput, Row, type Picked } from '../procurement/_ui';
 import { useLegalMeta, type LegalFile } from './_data';
@@ -83,9 +84,11 @@ function Decide({ m, onDone }: { m: InboundFull; onDone: () => void }) {
           <Field label={mode === 'attach' ? t('legal.unmatched.note') : t('legal.unmatched.reason')} error={errors.note || errors.reason} required={mode === 'discard'}>
             <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
-          <Button type="submit" loading={act.isPending} variant={mode === 'discard' ? 'danger' : 'primary'}>
-            {mode === 'attach' ? t('legal.unmatched.confirmAttach') : t('legal.unmatched.confirmDiscard')}
-          </Button>
+          <FormActions className="md:justify-start">
+            <Button type="submit" loading={act.isPending} variant={mode === 'discard' ? 'danger' : 'primary'}>
+              {mode === 'attach' ? t('legal.unmatched.confirmAttach') : t('legal.unmatched.confirmDiscard')}
+            </Button>
+          </FormActions>
         </form>
       )}
     </div>
@@ -137,7 +140,7 @@ export function LegalUnmatchedPage() {
                 <When at={m.receivedAt} />
               </Td>
               <Td>
-                <Button variant="ghost" className="min-h-9 px-3 py-1" onClick={() => setOpen(m._id)}>
+                <Button variant="ghost" className={`min-h-9 px-3 py-1 ${TAP_BUTTON}`} onClick={() => setOpen(m._id)}>
                   {t('legal.outbox.view')}
                 </Button>
               </Td>
@@ -242,9 +245,11 @@ export function SimulateReplyDialog({ open, onClose, from, subject }: { open: bo
         <Field label={t('legal.fields.attachments')} error={errors.attachmentIds}>
           <FilesInput files={files} onChange={setFiles} />
         </Field>
-        <Button type="submit" loading={send.isPending}>
-          {t('legal.simulate.send')}
-        </Button>
+        <FormActions className="md:justify-start">
+          <Button type="submit" loading={send.isPending}>
+            {t('legal.simulate.send')}
+          </Button>
+        </FormActions>
       </form>
     </Dialog>
   );
