@@ -3715,7 +3715,8 @@
         "terminated": "إنهاء",
         "certificate_issued": "إصدار شهادة",
         "expiring_alert": "تنبيه قرب الانتهاء",
-        "invoiced": "فوترة"
+        "invoiced": "فوترة",
+        "code_issued": "صدور الرمز الرسمي"
       },
       "fieldNames": {
         "contractType": "نوع العقد",
@@ -3727,13 +3728,24 @@
         "items": "المواد أو الخدمات",
         "schedule": "مواعيد التسليم والاستلام",
         "signedFileAttachmentId": "العقد الموقّع",
-        "notes": "الملاحظات"
+        "notes": "الملاحظات",
+        "codeClassification": "تصنيف الترميز"
       },
       "daysLeftNote": "ينتهي خلال {{days}} يومًا",
       "recordedQuantities": "الكميات المسجَّلة",
       "invoiced": "مفوتر",
       "markDone": "تسجيل تنفيذ الموعد",
       "quantitiesHint": "سجّل الكميات المسلَّمة أو المستلَمة لكل بند (اختياري؛ إن تُركت فارغة تُحسب زيارة واحدة لكل بند بوحدة «زيارة»)؛ تُعبَّأ منها فاتورة الفترة في المالية"
+    },
+    "coding": {
+      "officialCode": "الرمز الرسمي",
+      "internalRef": "المرجع الداخلي: {{number}}",
+      "draftRef": "مرجع داخلي — مسودة",
+      "pendingQuote": "بلا رمز رسمي حتى الاعتماد",
+      "classification": "تصنيف الترميز",
+      "classificationAuto": "تلقائي — حسب نوع الطلب أو نوع العقد",
+      "classificationHint": "يصدر الرمز الرسمي من النظام حين يصير العقد ساريًا، ولا يتغير التصنيف بعده",
+      "searchPlaceholder": "الرمز الرسمي أو رقم العقد"
     },
     "invoices": {
       "title": "الفواتير والتحصيل",

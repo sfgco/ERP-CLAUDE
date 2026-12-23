@@ -73,7 +73,7 @@ export async function getCustomerFile(req: AuthedRequest, id: string) {
   if (can('contract')) {
     const contracts = await contractsForShare(id);
     data.contracts = contracts.map((c) => ({ ...c, canDownload: can('contract_file') && c.hasSignedFile, canSend: can('contract_file', 'send') && c.hasSignedFile }));
-    for (const c of contracts) await log(req, { customerId: id, action: 'view', dataKind: 'contract', recordType: 'sales_contract', recordId: c._id, recordNumber: c.number });
+    for (const c of contracts) await log(req, { customerId: id, action: 'view', dataKind: 'contract', recordType: 'sales_contract', recordId: c._id, recordNumber: c.code ?? c.number });
   }
   if (can('invoice')) {
     const invoice = await lastInvoiceForShare(id);
@@ -113,11 +113,14 @@ export async function getCustomerFile(req: AuthedRequest, id: string) {
 // Downloading and sending an allowed file [CS §6.6 steps 5–6]
 // ------------------------------------------------------------------------------------------------
 type FileKind = 'contract_file' | 'invoice_file' | 'certificates';
-/** Is this attachment really the file of that record of that customer? Answers the record's number. */
+/**
+ * Is this attachment really the file of that record of that customer? Answers the number the customer knows: a Sales
+ * document's official code when it has one (POL-ADM-001; DECISIONS §47 NUM2), else the record's number.
+ */
 async function fileOf(customerId: string, kind: FileKind, recordId: string, attachmentId: string): Promise<{ number: string; recordType: string } | null> {
   if (kind === 'contract_file') {
     const f = await contractFileForShare(customerId, recordId);
-    return f?.attachmentIds.includes(attachmentId) ? { number: f.number, recordType: 'sales_contract' } : null;
+    return f?.attachmentIds.includes(attachmentId) ? { number: f.code ?? f.number, recordType: 'sales_contract' } : null;
   }
   if (kind === 'invoice_file') {
     const f = await invoiceFileForShare(customerId, recordId);
@@ -126,7 +129,7 @@ async function fileOf(customerId: string, kind: FileKind, recordId: string, atta
   const customer = await csCustomerBase(customerId);
   const all = [...(await salesCertificates(customerId)), ...(await susCertificates(customer?.partyId))];
   const c = all.find((x) => x._id === recordId && x.attachmentId === attachmentId);
-  return c ? { number: c.number, recordType: c.kindAr } : null;
+  return c ? { number: (c as { code?: string | null }).code ?? c.number, recordType: c.kindAr } : null;
 }
 async function assertFile(req: AuthedRequest, customerId: string, input: { kind: FileKind; recordId: string; attachmentId: string }, what: 'view' | 'send') {
   if (!OID.test(customerId) || !(await csCustomerBase(customerId))) throw notFound();
