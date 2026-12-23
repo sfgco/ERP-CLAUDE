@@ -27,6 +27,7 @@ const isoOf = (local: string) => localInputToIso(local) ?? '';
 const nowLocal = () => isoToLocalInput(new Date());
 const locBody = (l: { branchId: string; siteId: string }) => ({ branchId: l.branchId, siteId: l.siteId || null });
 
+/** Counting tiles that filter the list below; the chosen one is announced as pressed, not by its colour only (QA-e PRC-1). */
 export function Tiles({ items }: { items: { key: string; label: string; n: number; active: boolean; on: () => void }[] }) {
   return (
     <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -34,6 +35,7 @@ export function Tiles({ items }: { items: { key: string; label: string; n: numbe
         <button
           key={x.key}
           type="button"
+          aria-pressed={x.active}
           onClick={x.on}
           className={`rounded-lg border px-3 py-2 text-start ${x.active ? 'border-brand-600 bg-brand-50' : 'border-slate-200 bg-white hover:border-slate-300'}`}
         >
@@ -602,10 +604,18 @@ export function ItSystemsPage() {
   const [creating, setCreating] = useState(false);
   const kind = params.get('kindCode') ?? '';
   const state = params.get('state') ?? '';
+  // «أنظمة حرجة» (QA-e IT-2): the list is not paginated (the API returns every system), so the tile filters it here.
+  const critical = params.get('critical') === 'true';
   const set = (k: string, v: string) => {
     const next = new URLSearchParams(params);
     if (v) next.set(k, v);
     else next.delete(k);
+    setParams(next, { replace: true });
+  };
+  const all = () => {
+    const next = new URLSearchParams(params);
+    next.delete('state');
+    next.delete('critical');
     setParams(next, { replace: true });
   };
   const q = useQuery({
@@ -614,14 +624,15 @@ export function ItSystemsPage() {
   });
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   if (!q.data) return <Spinner />;
+  const items = critical ? q.data.items.filter((s) => s.critical) : q.data.items;
   return (
     <>
       <PageHeader title={t('it.systems.title')} subtitle={t('it.systems.subtitle')} actions={q.data.canEdit ? <Button onClick={() => setCreating(true)}>{t('it.systems.new')}</Button> : undefined} />
       <Tiles
         items={[
-          { key: 'all', label: t('it.systems.total'), n: q.data.counts.total, active: !state, on: () => set('state', '') },
+          { key: 'all', label: t('it.systems.total'), n: q.data.counts.total, active: !state && !critical, on: all },
           { key: 'down', label: t('it.systems.down'), n: q.data.counts.down, active: state === 'down', on: () => set('state', state === 'down' ? '' : 'down') },
-          { key: 'critical', label: t('it.systems.critical'), n: q.data.counts.critical, active: false, on: () => undefined },
+          { key: 'critical', label: t('it.systems.critical'), n: q.data.counts.critical, active: critical, on: () => set('critical', critical ? '' : 'true') },
         ]}
       />
       <div className="mb-3 max-w-xs">
@@ -634,11 +645,11 @@ export function ItSystemsPage() {
           ))}
         </Select>
       </div>
-      {!q.data.items.length ? (
+      {!items.length ? (
         <EmptyState title={t('it.systems.empty')} />
       ) : (
         <Table head={[t('it.systems.fields.name'), t('it.systems.fields.kind'), t('it.systems.fields.owner'), t('it.systems.fields.version'), t('it.systems.fields.state')]}>
-          {q.data.items.map((s) => (
+          {items.map((s) => (
             <tr key={s._id} className="border-t border-slate-100">
               <Td>
                 <Link to={`/it/systems/${s._id}`} className="text-brand-700">

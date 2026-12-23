@@ -3,8 +3,8 @@ import { createElement as h, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TIMEZONE } from '@eayni/shared';
 import '../i18n';
@@ -14,6 +14,7 @@ import { LogList as SusLogList } from '@/pages/sustainability/_ui';
 import { LogList as OpsLogList } from '@/pages/ops/_ui';
 import { vehicleEventNote, visitEventNote } from '@/pages/ops/_data';
 import { HistoryList } from '@/pages/marketing/ProjectPage';
+import { ItSystemsPage } from '@/pages/it/InfraPages';
 
 /**
  * QA-e — the four single rows of docs/QA_SWEEP_2026-12.md: SUS-2 (raw timestamps in the logs), IT-2 (the «أنظمة حرجة»
@@ -21,7 +22,17 @@ import { HistoryList } from '@/pages/marketing/ProjectPage';
  */
 
 const webSrc = fileURLToPath(new URL('..', import.meta.url));
+function walk(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) walk(p, out);
+    else if (/\.tsx?$/.test(name) && !name.endsWith('.test.ts')) out.push(p);
+  }
+  return out;
+}
+const pages = walk(join(webSrc, 'pages'));
 const read = (p: string) => readFileSync(join(webSrc, p), 'utf8');
+const rel = (p: string) => relative(webSrc, p);
 
 function render(
   el: ReactElement,
@@ -226,5 +237,68 @@ describe('QA-e SUS-2 — the logs show an appointment in the app’s date format
     const src = read('pages/sales/pricing/ContractsPage.tsx');
     expect(src).toContain('isoDatesInText(e.note, formatDateTime)');
     expect(src).toContain('formatDateTime(e.data.plannedAt)');
+  });
+});
+
+describe('QA-e IT-2 — «أنظمة حرجة» filters the systems list [IT §7.5]', () => {
+  const card = (id: string, nameAr: string, critical: boolean, state: 'up' | 'down') => ({
+    _id: id.repeat(24),
+    nameAr,
+    kindCode: 'erp',
+    kindAr: 'نظام',
+    ownerUserId: null,
+    ownerName: '',
+    contractId: null,
+    contractNumber: '',
+    hosting: '',
+    hostAssetId: null,
+    hostAssetNumber: '',
+    locations: [],
+    version: '',
+    critical,
+    notes: '',
+    state,
+    stateAr: state === 'up' ? 'يعمل' : 'متوقف',
+    openOutages: [],
+    lastUpdate: null,
+  });
+  const data: [readonly unknown[], unknown][] = [
+    [
+      ['it', 'systems', '', ''],
+      {
+        canEdit: false,
+        counts: { total: 3, down: 1, critical: 2 },
+        kinds: [{ code: 'erp', labelAr: 'نظام' }],
+        items: [
+          card('a', 'نظام الرواتب', true, 'up'),
+          card('b', 'موقع الجمعية', false, 'up'),
+          card('c', 'بوابة الدفع', true, 'down'),
+        ],
+      },
+    ],
+  ];
+  const tile = (html: string, label: string) =>
+    html.match(new RegExp(`<button[^>]*aria-pressed="(true|false)"[^>]*><div[^>]*>${label}<`))?.[1];
+
+  it('pressed, it lists the critical systems only and says so; «كل الأنظمة» is no longer pressed', () => {
+    const html = render(h(ItSystemsPage), { path: '/it/systems', at: '/it/systems?critical=true', data });
+    expect(html).toContain('نظام الرواتب');
+    expect(html).toContain('بوابة الدفع');
+    expect(html).not.toContain('موقع الجمعية');
+    expect(tile(html, 'أنظمة حرجة')).toBe('true');
+    expect(tile(html, 'كل الأنظمة')).toBe('false');
+  });
+
+  it('not pressed, every system is listed and «كل الأنظمة» is the pressed tile', () => {
+    const html = render(h(ItSystemsPage), { path: '/it/systems', at: '/it/systems', data });
+    expect(html).toContain('موقع الجمعية');
+    expect(tile(html, 'أنظمة حرجة')).toBe('false');
+    expect(tile(html, 'كل الأنظمة')).toBe('true');
+  });
+
+  it('no page draws a tile or a button that does nothing', () => {
+    expect(
+      pages.filter((p) => /on(Click)?: \(\) => undefined/.test(readFileSync(p, 'utf8'))).map(rel),
+    ).toEqual([]);
   });
 });
