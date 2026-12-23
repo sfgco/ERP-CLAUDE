@@ -7,9 +7,10 @@ import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, FormActions, DateInput } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useHrLookups } from './_data';
+import { TAP, TAP_ROW } from './_ui';
 
 interface Period {
   start: string;
@@ -138,7 +139,7 @@ export function ShiftsPage() {
                   <Td className="tabular">{t('shifts.assignedCount', { count: assignedCount(s._id) })}</Td>
                   <Td>
                     {canEdit && (
-                      <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setEdit({ id: s._id, form: { code: s.code, nameAr: s.nameAr, kind: s.kind, periods: s.periods, ramadanPeriods: s.ramadanPeriods, workDays: s.workDays, graceMinutes: s.graceMinutes ?? null, active: s.active, notes: s.notes ?? '' } })}>
+                      <button type="button" className={cx('text-xs text-brand-700 hover:underline', TAP)} onClick={() => setEdit({ id: s._id, form: { code: s.code, nameAr: s.nameAr, kind: s.kind, periods: s.periods, ramadanPeriods: s.ramadanPeriods, workDays: s.workDays, graceMinutes: s.graceMinutes ?? null, active: s.active, notes: s.notes ?? '' } })}>
                         {t('actions.edit')}
                       </button>
                     )}
@@ -163,7 +164,7 @@ export function ShiftsPage() {
                   <Td className="text-xs">{a.siteIds.length ? a.siteIds.map((s) => lk.siteName(s)).join(t('common.listSeparator')) : t('shifts.siteFromFile')}</Td>
                   <Td className="tabular text-xs">{formatDate(a.fromDay)}</Td>
                   <Td>
-                    <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setHistoryFor(a.employeeId)}>
+                    <button type="button" className={cx('text-xs text-brand-700 hover:underline', TAP)} onClick={() => setHistoryFor(a.employeeId)}>
                       {t('shifts.history')}
                     </button>
                   </Td>
@@ -211,7 +212,7 @@ export function ShiftsPage() {
             <Field label={t('shifts.workDays')}>
               <div className="flex flex-wrap gap-2 text-sm">
                 {WEEKDAYS.map((d) => (
-                  <label key={d} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1">
+                  <label key={d} className={`flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 ${TAP_ROW}`}>
                     <input
                       type="checkbox"
                       checked={edit.form.workDays.includes(d)}
@@ -222,20 +223,20 @@ export function ShiftsPage() {
                 ))}
               </div>
             </Field>
-            <label className="flex items-center gap-2 text-sm">
+            <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
               <input type="checkbox" checked={edit.form.active} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, active: e.target.checked } })} /> {t('common.active')}
             </label>
             <Field label={t('hr.notes')}>
               <Textarea rows={2} value={edit.form.notes ?? ''} onChange={(e) => setEdit({ ...edit, form: { ...edit.form, notes: e.target.value } })} />
             </Field>
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button type="button" variant="secondary" onClick={() => setEdit(null)}>
                 {t('actions.cancel')}
               </Button>
               <Button type="submit" loading={save.isPending} disabled={!edit.form.workDays.length || !edit.form.periods.length}>
                 {t('actions.save')}
               </Button>
-            </div>
+            </FormActions>
           </form>
         )}
       </Dialog>
@@ -272,7 +273,7 @@ export function ShiftsPage() {
             <Field label={t('shifts.sites')} hint={t('shifts.sitesHint')}>
               <div className="flex flex-wrap gap-2 text-sm">
                 {lk.sites.map((s) => (
-                  <label key={s._id} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1">
+                  <label key={s._id} className={`flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 ${TAP_ROW}`}>
                     <input type="checkbox" checked={assign.siteIds.includes(s._id)} onChange={(e) => setAssign({ ...assign, siteIds: e.target.checked ? [...assign.siteIds, s._id] : assign.siteIds.filter((x) => x !== s._id) })} />
                     {s.nameAr}
                   </label>
@@ -281,20 +282,20 @@ export function ShiftsPage() {
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label={t('shifts.from')} required>
-                <Input type="date" dir="ltr" value={assign.from} onChange={(e) => setAssign({ ...assign, from: e.target.value })} required />
+                <DateInput value={assign.from} onChange={(e) => setAssign({ ...assign, from: e.target.value })} required />
               </Field>
               <Field label={t('shifts.reason')}>
                 <Input value={assign.reason} onChange={(e) => setAssign({ ...assign, reason: e.target.value })} />
               </Field>
             </div>
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button type="button" variant="secondary" onClick={() => setAssign(null)}>
                 {t('actions.cancel')}
               </Button>
               <Button type="submit" loading={assignMut.isPending} disabled={!assign.employeeId || !assign.shiftId}>
                 {t('shifts.assign')}
               </Button>
-            </div>
+            </FormActions>
           </form>
         )}
       </Dialog>
@@ -332,18 +333,18 @@ function PeriodsEditor({ label, periods, min, onChange }: { label: string; perio
             <Input type="time" dir="ltr" className="w-28" value={p.start} onChange={(e) => set(i, { start: e.target.value })} required />
             <span>–</span>
             <Input type="time" dir="ltr" className="w-28" value={p.end} onChange={(e) => set(i, { end: e.target.value })} required />
-            <label className="flex items-center gap-1 text-xs">
+            <label className={`flex items-center gap-1 text-xs ${TAP_ROW}`}>
               <input type="checkbox" checked={!!p.crossesMidnight} onChange={(e) => set(i, { crossesMidnight: e.target.checked })} /> {t('shifts.crossesMidnight')}
             </label>
             {periods.length > min && (
-              <button type="button" className="text-xs text-red-700 hover:underline" onClick={() => onChange(periods.filter((_, j) => j !== i))}>
+              <button type="button" className={cx('text-xs text-red-700 hover:underline', TAP)} onClick={() => onChange(periods.filter((_, j) => j !== i))}>
                 {t('actions.delete')}
               </button>
             )}
           </div>
         ))}
         {periods.length < 4 && (
-          <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => onChange([...periods, { start: '08:00', end: '16:00', crossesMidnight: false }])}>
+          <button type="button" className={cx('text-xs text-brand-700 hover:underline', TAP)} onClick={() => onChange([...periods, { start: '08:00', end: '16:00', crossesMidnight: false }])}>
             {t('shifts.addPeriod')}
           </button>
         )}

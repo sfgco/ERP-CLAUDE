@@ -7,10 +7,11 @@ import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { useAuth } from '@/lib/auth';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, FormActions, DateInput } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { useHrLookups } from './_data';
 import { requisitionTone, type RecruitmentPolicy, type RequisitionRow } from './_h3b';
+import { TAP } from './_ui';
 
 /** «التوظيف وإجراءات مباشرة الموظف» [HR §3.2, §9.4]: the requisitions register; a department manager raises for their department, HR runs the rest. */
 export function RecruitmentPage() {
@@ -166,7 +167,7 @@ export function RecruitmentPage() {
               <Input dir="ltr" type="number" min={0} value={form.salaryMax} onChange={(e) => setForm({ ...form, salaryMax: e.target.value })} />
             </Field>
             <Field label={t('recruitment.neededBy')}>
-              <Input dir="ltr" type="date" value={form.neededBy} onChange={(e) => setForm({ ...form, neededBy: e.target.value })} />
+              <DateInput value={form.neededBy} onChange={(e) => setForm({ ...form, neededBy: e.target.value })} />
             </Field>
           </div>
           <Field label={t('recruitment.recruitmentCosts')} hint={t('recruitment.recruitmentCostsHint')}>
@@ -177,19 +178,19 @@ export function RecruitmentPage() {
                   <Input dir="ltr" type="number" min={0} placeholder={t('recruitment.amount')} value={c.amountHalalas} onChange={(e) => setForm({ ...form, costs: form.costs.map((x, j) => (j === i ? { ...x, amountHalalas: e.target.value } : x)) })} />
                 </div>
               ))}
-              <button type="button" className="text-xs text-brand-700 underline" onClick={() => setForm({ ...form, costs: [...form.costs, { labelAr: '', amountHalalas: '' }] })}>
+              <button type="button" className={cx('text-xs text-brand-700 underline', TAP)} onClick={() => setForm({ ...form, costs: [...form.costs, { labelAr: '', amountHalalas: '' }] })}>
                 {t('recruitment.addCost')}
               </button>
             </div>
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => create.mutate(true)} loading={create.isPending}>
               {t('recruitment.saveDraft')}
             </Button>
             <Button type="submit" loading={create.isPending}>
               {t('recruitment.submit')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>

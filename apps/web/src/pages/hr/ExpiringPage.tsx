@@ -5,6 +5,7 @@ import { get } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { Badge, Card, EmptyState, PageHeader, QueryError, Spinner, Table, Td } from '@/shared/ui';
 import { useHrLookups } from './_data';
+import { TAP_PILL } from './_ui';
 
 type Kind = 'contracts' | 'identities' | 'documents' | 'expired';
 interface Row {
@@ -43,23 +44,27 @@ export function ExpiringPage() {
         subtitle={t('hr.expiring.hint')}
         actions={
           <>
-            <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs">
+            <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs max-md:flex-wrap">
               {KINDS.map((k) => (
                 <button
                   key={k}
+                  type="button"
+                  aria-pressed={kind === k}
                   onClick={() => set(k, within)}
-                  className={`rounded-md px-2.5 py-1.5 ${kind === k ? 'bg-brand-700 text-white' : 'text-slate-600'}`}
+                  className={`rounded-md px-2.5 py-1.5 ${TAP_PILL} ${kind === k ? 'bg-brand-700 text-white' : 'text-slate-600'}`}
                 >
                   {t(`hr.expiring.kinds.${k}`)}
                 </button>
               ))}
             </div>
-            <div className={`flex rounded-lg border border-slate-200 p-0.5 text-xs ${kind === 'expired' ? 'hidden' : ''}`}>
+            <div className={`flex rounded-lg border border-slate-200 p-0.5 text-xs max-md:flex-wrap ${kind === 'expired' ? 'hidden' : ''}`}>
               {WINDOWS.map((w) => (
                 <button
                   key={w}
+                  type="button"
+                  aria-pressed={within === w}
                   onClick={() => set(kind, w)}
-                  className={`rounded-md px-2.5 py-1.5 tabular ${within === w ? 'bg-brand-700 text-white' : 'text-slate-600'}`}
+                  className={`rounded-md px-2.5 py-1.5 tabular ${TAP_PILL} ${within === w ? 'bg-brand-700 text-white' : 'text-slate-600'}`}
                 >
                   {t('hr.expiring.withinDays', { days: w })}
                 </button>

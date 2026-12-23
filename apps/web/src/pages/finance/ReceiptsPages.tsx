@@ -8,10 +8,11 @@ import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
 import { openSignedUrl } from '@/lib/download';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, FormActions, DateInput, cx, activeFilterCount } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { finError, qs, sar } from './_data';
-import { Money, MoneyInput, ReasonDialog, Row } from './_ui';
+import { Money, MoneyInput, ReasonDialog, Row, TAP, TAP_ROW } from './_ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 
 /**
  * «سندات القبض»، «كشف حساب عميل»، «أعمار الذمم» [FIN §7 أ, §13; DECISIONS §30 Q5, Q6, Q12, Q13, Q18 — F6]. One receipt
@@ -116,7 +117,7 @@ function useSearch() {
     else next.set(k, v);
     setSp(next, { replace: true });
   };
-  return { val, set };
+  return { val, set, sp, setSp };
 }
 
 /** A customer picker over the customers that have issued invoices in the caller's reach. */
@@ -147,7 +148,7 @@ function CustomerPicker({ value, onChange }: { value: string; onChange: (id: str
 export function FinReceiptsPage() {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
-  const { val, set } = useSearch();
+  const { val, set, sp, setSp } = useSearch();
   const params = { q: val('q') || undefined, from: val('from') || undefined, to: val('to') || undefined, customerId: val('customerId') || undefined, invoiceId: val('invoiceId') || undefined, limit: 200 };
   const list = useQuery({ queryKey: ['finance', 'receipts', params], queryFn: () => get<Paged<ReceiptRow> & { totals: { receivedHalalas: number; reversedHalalas: number; netHalalas: number } }>(`/finance/receipts${qs(params)}`) });
   const finance = list.data !== undefined;
@@ -176,15 +177,15 @@ export function FinReceiptsPage() {
           </div>
         }
       />
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <FilterBar className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4" active={activeFilterCount(sp)} onClear={() => setSp({}, { replace: true })}>
         <Input value={val('q')} onChange={(e) => set('q', e.target.value)} placeholder={t('fin.rct.searchPlaceholder')} aria-label={t('actions.search')} />
         <Field label={t('fin.rct.from')}>
-          <Input type="date" dir="ltr" value={val('from')} onChange={(e) => set('from', e.target.value)} />
+          <DateInput value={val('from')} onChange={(e) => set('from', e.target.value)} />
         </Field>
         <Field label={t('fin.rct.to')}>
-          <Input type="date" dir="ltr" value={val('to')} onChange={(e) => set('to', e.target.value)} />
+          <DateInput value={val('to')} onChange={(e) => set('to', e.target.value)} />
         </Field>
-      </div>
+      </FilterBar>
       {finance && list.data && (
         <div className="mb-3 grid grid-cols-3 gap-2 text-sm">
           <Card>
@@ -212,11 +213,11 @@ export function FinReceiptsPage() {
         ) : !list.data?.items.length ? (
           <EmptyState title={t('fin.rct.empty')} />
         ) : (
-          <Table head={[t('fin.rct.number'), t('fin.rct.receivedAt'), t('fin.rct.customer'), t('fin.rct.amount'), t('fin.rct.method'), t('fin.rct.invoices'), t('common.status')]}>
+          <Table primary={[0, 1, 2, 3, 6]} head={[t('fin.rct.number'), t('fin.rct.receivedAt'), t('fin.rct.customer'), t('fin.rct.amount'), t('fin.rct.method'), t('fin.rct.invoices'), t('common.status')]}>
             {list.data.items.map((r) => (
               <tr key={r._id} className="hover:bg-slate-50">
                 <Td className="tabular text-xs">
-                  <Link className="text-brand-700 hover:underline" to={`/finance/receipts/${r._id}`}>
+                  <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/finance/receipts/${r._id}`}>
                     {r.number}
                   </Link>
                 </Td>
@@ -313,7 +314,7 @@ export function FinReceiptNewPage() {
             ) : !open.data?.items.length ? (
               <EmptyState title={t('fin.rct.noOpenInvoices')} />
             ) : (
-              <Table head={[t('fin.inv.externalNumber'), t('fin.inv.number'), t('fin.inv.dueDate'), t('fin.inv.total'), t('fin.inv.remaining'), t('common.status'), t('fin.rct.allocated')]}>
+              <Table primary={[0, 1, 4, 5, 6]} head={[t('fin.inv.externalNumber'), t('fin.inv.number'), t('fin.inv.dueDate'), t('fin.inv.total'), t('fin.inv.remaining'), t('common.status'), t('fin.rct.allocated')]}>
                 {open.data.items.map((i) => (
                   <tr key={i._id}>
                     <Td className="tabular">{i.externalNumber}</Td>
@@ -347,7 +348,7 @@ export function FinReceiptNewPage() {
         <Card title={t('fin.rct.details')}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label={t('fin.rct.receivedAt')} required>
-              <Input type="date" dir="ltr" max={today()} value={v.receivedAt} onChange={(e) => setV({ ...v, receivedAt: e.target.value })} required />
+              <DateInput max={today()} value={v.receivedAt} onChange={(e) => setV({ ...v, receivedAt: e.target.value })} required />
             </Field>
             <Field label={t('fin.rct.method')} required>
               <Select value={v.method} onChange={(e) => setV({ ...v, method: e.target.value })}>
@@ -383,16 +384,16 @@ export function FinReceiptNewPage() {
             </Field>
           </div>
         </Card>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Link to="/finance/receipts">
-            <Button type="button" variant="secondary">
+            <Button type="button" variant="secondary" className="max-md:w-full">
               {t('actions.cancel')}
             </Button>
           </Link>
           <Button type="submit" loading={m.isPending} disabled={!customerId || !total}>
             {t('fin.rct.record')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </>
   );
@@ -521,7 +522,7 @@ export function FinOtherReceiptNewPage() {
                     <ul className="space-y-1">
                       {parties.data.items.map((p) => (
                         <li key={p._id}>
-                          <button type="button" className="w-full rounded border border-slate-200 px-3 py-1.5 text-start text-sm hover:border-brand-300" onClick={() => setDonor(p)}>
+                          <button type="button" className={cx('w-full rounded border border-slate-200 px-3 py-1.5 text-start text-sm hover:border-brand-300', TAP_ROW)} onClick={() => setDonor(p)}>
                             {p.legalNameAr}
                           </button>
                         </li>
@@ -545,7 +546,7 @@ export function FinOtherReceiptNewPage() {
               <MoneyInput value={amount} onChange={setAmount} invalid={typeof remaining === 'number' && (amount ?? 0) > remaining} />
             </Field>
             <Field label={t('fin.rct.receivedAt')} required>
-              <Input type="date" dir="ltr" max={today()} value={v.receivedAt} onChange={(e) => setV({ ...v, receivedAt: e.target.value })} required />
+              <DateInput max={today()} value={v.receivedAt} onChange={(e) => setV({ ...v, receivedAt: e.target.value })} required />
             </Field>
             <Field label={t('fin.rct.method')} required>
               <Select value={v.method} onChange={(e) => setV({ ...v, method: e.target.value })}>
@@ -582,16 +583,16 @@ export function FinOtherReceiptNewPage() {
           </div>
           <p className="mt-2 text-xs text-slate-500">{t('fin.rct.other.taxHint')}</p>
         </Card>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Link to="/finance/receipts">
-            <Button type="button" variant="secondary">
+            <Button type="button" variant="secondary" className="max-md:w-full">
               {t('actions.cancel')}
             </Button>
           </Link>
           <Button type="submit" loading={m.isPending} disabled={!amount || (target !== 'donation' && !pick)}>
             {t('fin.rct.record')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </>
   );
@@ -680,11 +681,11 @@ export function FinReceiptPage() {
                 <Td className="text-xs">{t(`fin.rct.targets.${a.targetType}`)}</Td>
                 <Td className="tabular">
                   {a.targetType === 'invoice' ? (
-                    <Link className="text-brand-700 hover:underline" to={`/finance/invoices/${a.targetId}`}>
+                    <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/finance/invoices/${a.targetId}`}>
                       {a.externalNumber || '—'}
                     </Link>
                   ) : a.targetType === 'grant' ? (
-                    <Link className="text-brand-700 hover:underline" to={`/sustainability/grants/${a.targetId}`}>
+                    <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/sustainability/grants/${a.targetId}`}>
                       {a.externalNumber || '—'}
                     </Link>
                   ) : (
@@ -734,10 +735,10 @@ export function FinCustomerStatementPage() {
         <CustomerPicker value={customerId} onChange={(id) => set('customerId', id)} />
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Field label={t('fin.rct.from')}>
-            <Input type="date" dir="ltr" value={val('from')} onChange={(e) => set('from', e.target.value)} />
+            <DateInput value={val('from')} onChange={(e) => set('from', e.target.value)} />
           </Field>
           <Field label={t('fin.rct.to')}>
-            <Input type="date" dir="ltr" value={val('to')} onChange={(e) => set('to', e.target.value)} />
+            <DateInput value={val('to')} onChange={(e) => set('to', e.target.value)} />
           </Field>
         </div>
       </Card>
@@ -753,13 +754,13 @@ export function FinCustomerStatementPage() {
             <Row label={t('fin.rct.statement.opening')}>
               <Money halalas={st.data.openingHalalas} />
             </Row>
-            <Table head={[t('fin.rct.statement.date'), t('fin.rct.statement.type'), t('fin.rct.number'), t('fin.rct.statement.reference'), t('fin.rct.statement.debit'), t('fin.rct.statement.credit'), t('fin.rct.statement.balance')]}>
+            <Table primary={[0, 1, 4, 5, 6]} head={[t('fin.rct.statement.date'), t('fin.rct.statement.type'), t('fin.rct.number'), t('fin.rct.statement.reference'), t('fin.rct.statement.debit'), t('fin.rct.statement.credit'), t('fin.rct.statement.balance')]}>
               {st.data.rows.map((r) => (
                 <tr key={`${r.type}-${r.id}`}>
                   <Td className="tabular">{formatDate(r.date)}</Td>
                   <Td>{r.typeAr}</Td>
                   <Td className="tabular text-xs">
-                    <Link className="text-brand-700 hover:underline" to={r.type === 'receipt' || r.type === 'reversal' ? `/finance/receipts/${r.id}` : `/finance/invoices/${r.id}`}>
+                    <Link className={cx('text-brand-700 hover:underline', TAP)} to={r.type === 'receipt' || r.type === 'reversal' ? `/finance/receipts/${r.id}` : `/finance/invoices/${r.id}`}>
                       {r.number}
                     </Link>
                   </Td>
@@ -819,14 +820,14 @@ function SendStatementDialog({ params, onClose }: { params: { customerId: string
       {mailto ? (
         <div className="space-y-3">
           <Alert kind="success">{t('fin.inv.sendDraftReady')}</Alert>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <a href={mailto}>
-              <Button>{t('fin.inv.openMail')}</Button>
+              <Button className="max-md:w-full">{t('fin.inv.openMail')}</Button>
             </a>
             <Button variant="secondary" onClick={onClose}>
               {t('actions.close')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       ) : (
         <form
@@ -843,14 +844,14 @@ function SendStatementDialog({ params, onClose }: { params: { customerId: string
           <Field label={t('fin.inv.notes')}>
             <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={onClose}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={m.isPending}>
               {t('fin.rct.statement.send')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       )}
     </Dialog>
@@ -868,7 +869,7 @@ export function FinAgeingPage() {
       <PageHeader title={t('fin.rct.ageing.title')} subtitle={t('fin.rct.ageing.subtitle')} />
       <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Field label={t('fin.rct.ageing.asOf')}>
-          <Input type="date" dir="ltr" value={val('asOf')} onChange={(e) => set('asOf', e.target.value)} />
+          <DateInput value={val('asOf')} onChange={(e) => set('asOf', e.target.value)} />
         </Field>
         <Field label={t('fin.rct.ageing.groupBy')}>
           <Select value={params.groupBy} onChange={(e) => set('groupBy', e.target.value === 'customer' ? '' : e.target.value)}>
@@ -889,12 +890,12 @@ export function FinAgeingPage() {
         ) : !q.data.rows.length ? (
           <EmptyState title={t('fin.rct.ageing.empty')} />
         ) : (
-          <Table head={[t(`fin.rct.ageing.groups.${params.groupBy}`), t('fin.rct.ageing.notDue'), ...q.data.bucketsAr, t('fin.rct.ageing.total'), t('fin.rct.ageing.count')]}>
+          <Table cards={false} head={[t(`fin.rct.ageing.groups.${params.groupBy}`), t('fin.rct.ageing.notDue'), ...q.data.bucketsAr, t('fin.rct.ageing.total'), t('fin.rct.ageing.count')]}>
             {q.data.rows.map((r) => (
               <tr key={r.key}>
                 <Td className="font-medium">
                   {params.groupBy === 'customer' ? (
-                    <Link className="text-brand-700 hover:underline" to={`/finance/statement?customerId=${r.key}`}>
+                    <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/finance/statement?customerId=${r.key}`}>
                       {r.labelAr}
                     </Link>
                   ) : (

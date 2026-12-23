@@ -8,10 +8,10 @@ import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { downloadAttachment } from '@/shared/files/FileUploader';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, cx, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { query, sar, useEntities, type LogRow, type Tone } from './_data';
-import { Attachments, FilesInput, LogList, Row, useFiles } from './_ui';
+import { Attachments, FilesInput, LogList, Row, TAP, TAP_ROW, useFiles } from './_ui';
 import { PartnershipTabs, TaskDialog, usePartnershipsMeta } from './PartnershipsPages';
 import { EntityDialog } from './EntitiesPage';
 
@@ -94,7 +94,8 @@ export function GrantsPage() {
           {!q.data.items.length ? (
             <EmptyState title={t('sus.grants.empty')} />
           ) : (
-            <Table head={[t('sus.requests.number'), t('sus.grants.program'), t('sus.grants.funder'), t('sus.grants.deadline'), t('sus.partnerships.owner'), t('sus.grants.requested'), t('sus.grants.awarded'), t('sus.common.status')]}>
+            // A phone card: the number, the programme, the deadline, the awarded amount and the state (DECISIONS §46 M6).
+            <Table primary={[0, 1, 3, 6, 7]} head={[t('sus.requests.number'), t('sus.grants.program'), t('sus.grants.funder'), t('sus.grants.deadline'), t('sus.partnerships.owner'), t('sus.grants.requested'), t('sus.grants.awarded'), t('sus.common.status')]}>
               {q.data.items.map((g) => (
                 <tr key={g._id}>
                   <Td>
@@ -172,7 +173,7 @@ function GrantDialog({ record, entityId, onClose }: { record?: GrantFull; entity
         </Field>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label={t('sus.grants.deadline')}>
-            <Input type="date" dir="ltr" value={f.deadline} onChange={set('deadline')} />
+            <DateInput value={f.deadline} onChange={set('deadline')} />
           </Field>
           <Field label={t('sus.partnerships.owner')} required error={errors.ownerUserId}>
             <Select value={f.ownerUserId} onChange={set('ownerUserId')}>
@@ -191,14 +192,14 @@ function GrantDialog({ record, entityId, onClose }: { record?: GrantFull; entity
         <Field label={t('sus.common.notes')}>
           <Textarea rows={2} value={f.notes} onChange={set('notes')} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -230,7 +231,7 @@ export function GrantPage() {
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card title={t('sus.grants.data')}>
           <Row label={t('sus.grants.funder')}>
-            <Link className="text-brand-700 hover:underline" to={`/sustainability/partners/${g.funderEntityId}`}>{g.funderName}</Link>
+            <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/sustainability/partners/${g.funderEntityId}`}>{g.funderName}</Link>
           </Row>
           {g.description && <Row label={t('sus.grants.description')}>{g.description}</Row>}
           <Row label={t('sus.grants.deadline')}>{g.deadline ? <span className="tabular">{formatDate(g.deadline)}</span> : '—'}</Row>
@@ -309,7 +310,7 @@ function GrantStateDialog({ grant, to, onClose }: { grant: GrantFull; to: { stat
           <>
             <div className="grid grid-cols-2 gap-3">
               <Field label={t('sus.grants.submittedOn')} required error={errors.submittedOn}>
-                <Input type="date" dir="ltr" max={riyadhToday()} value={f.submittedOn} onChange={(e) => setF((s) => ({ ...s, submittedOn: e.target.value }))} />
+                <DateInput max={riyadhToday()} value={f.submittedOn} onChange={(e) => setF((s) => ({ ...s, submittedOn: e.target.value }))} />
               </Field>
               <Field label={t('sus.grants.reference')}>
                 <Input dir="ltr" value={f.reference} onChange={(e) => setF((s) => ({ ...s, reference: e.target.value }))} />
@@ -328,7 +329,7 @@ function GrantStateDialog({ grant, to, onClose }: { grant: GrantFull; to: { stat
                 <Input type="number" dir="ltr" min="0.01" step="0.01" value={f.awarded} onChange={(e) => setF((s) => ({ ...s, awarded: e.target.value }))} />
               </Field>
               <Field label={t('sus.grants.decidedOn')}>
-                <Input type="date" dir="ltr" max={riyadhToday()} value={f.decidedOn} onChange={(e) => setF((s) => ({ ...s, decidedOn: e.target.value }))} />
+                <DateInput max={riyadhToday()} value={f.decidedOn} onChange={(e) => setF((s) => ({ ...s, decidedOn: e.target.value }))} />
               </Field>
             </div>
             <Field label={t('sus.grants.awardLetter')} required error={errors.awardDocumentId}>
@@ -339,14 +340,14 @@ function GrantStateDialog({ grant, to, onClose }: { grant: GrantFull; to: { stat
         <Field label={rejected ? t('sus.common.reason') : t('sus.common.notes')} required={rejected} error={errors.note}>
           <Textarea rows={2} value={f.note} onChange={(e) => setF((s) => ({ ...s, note: e.target.value }))} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => run.mutate()} loading={run.isPending} disabled={(rejected && !f.note.trim()) || (accepted && (!(Number(f.awarded) > 0) || !files.length))}>
             {t('actions.confirm')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -385,7 +386,7 @@ export function SustainabilityLeadsPage() {
     <>
       <PageHeader title={t('sus.leads.pageTitle')} subtitle={t('sus.leads.subtitle')} />
       <PartnershipTabs />
-      <label className="mb-3 flex items-center gap-2 text-sm">
+      <label className={cx('mb-3 flex items-center gap-2 text-sm', TAP_ROW)}>
         <input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />
         {t('sus.requests.openOnly')}
       </label>
@@ -481,14 +482,14 @@ function LeadDialog({ lead, canAssign, onClose }: { lead: LeadRow; canAssign: bo
         <Field label={t('sus.leads.outcome')} hint={t('sus.leads.outcomeHint')}>
           <Textarea rows={2} value={f.outcome} onChange={(e) => setF((s) => ({ ...s, outcome: e.target.value }))} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!changed}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
