@@ -364,6 +364,19 @@ async function visitHolder(req: AuthedRequest, visitId: string) {
   const people = new Set([...v.assigneeUserIds.map(String), ...(team?.memberUserIds ?? []).map(String), ...(team?.leaderUserId ? [String(team.leaderUserId)] : [])]);
   return { v, holder: people.has(String(req.auth.user._id)) };
 }
+/**
+ * Who may ask for a movement at all, checked by the route before the body is read (403 before 400 — QA API-2): the
+ * desk, a member of Operations, or anyone a visit or a team names. `moveContainers` still decides by the kind and the
+ * visit; this only refuses a caller none of them could ever let through.
+ */
+export async function requireMover(req: AuthedRequest): Promise<void> {
+  const r = await opsReach(req, 'ops.containers');
+  if (r.desk || r.field) return;
+  const me = req.auth.user._id;
+  if (await OpsVisit.exists({ assigneeUserIds: me })) return;
+  if (await OpsTeam.exists({ $or: [{ memberUserIds: me }, { leaderUserId: me }] })) return;
+  throw forbidden('حركات الحاويات لموظفي التشغيل أو المكلّفين بالزيارة');
+}
 
 /** Expected return of a rental: delivery + «مدة التأجير» of the request (SAL §5.5), when it has one. */
 async function expectedReturn(jobId: unknown, at: Date): Promise<Date | null> {

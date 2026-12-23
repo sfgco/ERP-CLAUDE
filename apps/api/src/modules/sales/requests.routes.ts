@@ -17,6 +17,7 @@ import {
   type ScrapTaskInput,
 } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
+import { forbidden } from '../../core/http/errors';
 import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
 import { requireAuth } from '../../core/auth/middleware';
@@ -32,6 +33,15 @@ import { listMaterials } from '../ops/weights/materials';
  * inside the service (Q12), so these routes only require a session.
  */
 export const salesRequestsRouter = Router();
+/**
+ * 403 before 400 on the writes to a request (QA API-2; CLAUDE.md golden rule 1): a caller who reaches no request at all
+ * — no Sales scope and no receiving department — is refused before the body is read. It is the first step of the
+ * service's own `loadFor`; the per-record and per-transition rules stay in the service.
+ */
+const reachesRequests = asyncHandler(async (req: AuthedRequest, _res, next) => {
+  if (!(await svc.visibilityFilter(req))) throw forbidden();
+  next();
+});
 
 /** Q7 lists (empty until the owner sends them) and which incoming queues the caller may see. */
 salesRequestsRouter.get(
@@ -78,6 +88,7 @@ salesRequestsRouter.get(
 salesRequestsRouter.patch(
   '/:id',
   requireAuth(),
+  reachesRequests,
   validate(updateSalesRequestSchema),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json(await svc.updateRequest(req, req.params.id, req.body as Record<string, unknown>));
@@ -86,6 +97,7 @@ salesRequestsRouter.patch(
 salesRequestsRouter.post(
   '/:id/transition',
   requireAuth(),
+  reachesRequests,
   validate(salesRequestTransitionSchema),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json(await svc.transitionRequest(req, req.params.id, req.body as SalesRequestTransitionInput));
@@ -94,6 +106,7 @@ salesRequestsRouter.post(
 salesRequestsRouter.post(
   '/:id/stage-log/:entryId/delay-reason',
   requireAuth(),
+  reachesRequests,
   validate(delayReasonSchema),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json(
@@ -109,6 +122,7 @@ salesRequestsRouter.post(
 salesRequestsRouter.post(
   '/:id/inspections',
   requireAuth(),
+  reachesRequests,
   validate(rentalInspectionSchema),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.status(201).json(await svc.addInspection(req, req.params.id, req.body as RentalInspectionInput));
@@ -117,6 +131,7 @@ salesRequestsRouter.post(
 salesRequestsRouter.post(
   '/:id/assessments',
   requireAuth(),
+  reachesRequests,
   validate(scrapAssessmentSchema),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.status(201).json(await svc.addAssessment(req, req.params.id, req.body as ScrapAssessmentInput));
@@ -125,6 +140,7 @@ salesRequestsRouter.post(
 salesRequestsRouter.post(
   '/:id/tasks',
   requireAuth(),
+  reachesRequests,
   validate(scrapTaskSchema),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.status(201).json(await svc.addScrapTask(req, req.params.id, req.body as ScrapTaskInput));
@@ -133,6 +149,7 @@ salesRequestsRouter.post(
 salesRequestsRouter.patch(
   '/:id/tasks/:taskId',
   requireAuth(),
+  reachesRequests,
   validate(scrapTaskUpdateSchema),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json(
