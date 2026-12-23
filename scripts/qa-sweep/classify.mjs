@@ -237,24 +237,42 @@ export function pageShapeFindings(
 // ---------- the click probe ----------
 /**
  * Labels the click probe never presses: actions that delete, cancel, refuse, approve, send, sign out or change a
- * record's state. The probe also aborts every non-GET API call while it clicks, so nothing is written even if a label
+ * record's state. «إصدار» (issue a certificate) only as a whole word: «الإصدار ٣ — النسخ» (a version list) is read-only. The probe also aborts every non-GET API call while it clicks, so nothing is written even if a label
  * slips past this list.
  */
 export const PROBE_SKIP =
-  /حذف|إلغاء|الغاء|رفض|اعتماد|اعتمد|إرسال|ارسال|أرسل|إصدار|تسجيل الخروج|خروج|تأكيد|موافقة|قبول|نشر|أرشفة|استعادة|إعادة تعيين|تعطيل|تفعيل|إيقاف|إقفال|إغلاق|إنهاء|سداد|صرف|دفع|تحويل|إسناد|رفع|استيراد|تصدير|تنزيل|طباعة|مقروء|حفظ|تسجيل|إضافة|إنشاء|توليد|سحب|delete|cancel|logout|submit/i;
+  /حذف|إلغاء|الغاء|رفض|اعتماد|اعتمد|إرسال|ارسال|أرسل|(?:^|\s)إصدار(?=\s|$)|تسجيل الخروج|خروج|تأكيد|موافقة|قبول|نشر|أرشفة|استعادة|إعادة تعيين|تعطيل|تفعيل|إيقاف|إقفال|إغلاق|إنهاء|سداد|صرف|دفع|تحويل|إسناد|رفع|استيراد|تصدير|تنزيل|طباعة|مقروء|حفظ|تسجيل|إضافة|إنشاء|توليد|سحب|delete|cancel|logout|submit/i;
 
 /**
  * Whether the probe may press an element: a visible, enabled `button` that is not `type=submit`, not inside a form,
  * not in the shared shell (menu, top bar), with a label outside PROBE_SKIP — or an `a` with no `href` or `href="#"`.
- * The option already chosen (`selected`: aria-pressed / -selected / -checked true, or aria-current) is not pressed:
- * pressing it again is meant to change nothing. `type` is the element's `type` attribute (null when absent).
+ * The option already chosen of a set of options (isChosenOption) is not pressed: pressing it again is meant to change
+ * nothing. `selected` may be given directly (tests); else it is read from the raw attributes. `type` is the element's
+ * `type` attribute (null when absent).
  */
-export function isProbeCandidate({ tag, type, inForm, inShell, disabled, selected, label, href }) {
+export function isProbeCandidate(c) {
+  const { tag, type, inForm, inShell, disabled, label, href } = c;
+  const selected = c.selected ?? isChosenOption(c);
   if (disabled || inForm || inShell || selected) return false;
   if (PROBE_SKIP.test(String(label ?? ''))) return false;
   if (tag === 'a') return href === null || href === undefined || href === '' || href === '#';
   if (tag !== 'button') return false;
   return type !== 'submit'; // the `type` attribute: a button without one, outside a form, submits nothing
+}
+
+/**
+ * Whether an element is the chosen option of a set, where pressing it again changes nothing by design: a selected
+ * `tab`, a checked `radio` / `menuitemradio`, a pressed button inside a `group` / `tablist` / `radiogroup` /
+ * `toolbar` (the shared `Segmented` is a `group`), or a link marked `aria-current`. A lone pressed or checked toggle
+ * (a `switch`, a `checkbox`, a tile that clears its filter when pressed again) is not one: pressing it should switch
+ * it off, so the probe presses it. Attribute values are strings as read from the DOM (null when absent).
+ */
+export function isChosenOption({ role, groupRole, pressed, ariaSelected, ariaChecked, ariaCurrent }) {
+  if (role === 'tab' && ariaSelected === 'true') return true;
+  if ((role === 'radio' || role === 'menuitemradio') && ariaChecked === 'true') return true;
+  if (pressed === 'true' && ['group', 'tablist', 'radiogroup', 'toolbar'].includes(groupRole ?? ''))
+    return true;
+  return !!ariaCurrent && ariaCurrent !== 'false';
 }
 
 /**

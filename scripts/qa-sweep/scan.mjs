@@ -99,10 +99,16 @@ export function probeCandidates({ max = 60 }) {
       inForm: !!el.closest('form'),
       inShell: !!el.closest('aside, header, nav, [role="dialog"]'),
       disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true',
-      // The option already chosen (a tab, a segment, a toggle, a radio): pressing it again changes nothing, by design.
-      selected:
-        ['aria-pressed', 'aria-selected', 'aria-checked'].some((a) => el.getAttribute(a) === 'true') ||
-        (el.hasAttribute('aria-current') && el.getAttribute('aria-current') !== 'false'),
+      // The raw attributes isChosenOption (classify.mjs) reads to tell the chosen option of a set from a lone toggle.
+      role: el.getAttribute('role'),
+      groupRole:
+        el.parentElement
+          ?.closest('[role="group"], [role="tablist"], [role="radiogroup"], [role="toolbar"]')
+          ?.getAttribute('role') ?? null,
+      pressed: el.getAttribute('aria-pressed'),
+      ariaSelected: el.getAttribute('aria-selected'),
+      ariaChecked: el.getAttribute('aria-checked'),
+      ariaCurrent: el.getAttribute('aria-current'),
       label: (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 60),
     });
   }

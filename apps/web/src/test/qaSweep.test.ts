@@ -43,6 +43,20 @@ interface ClassifyApi {
     selected?: boolean;
     label?: string;
     href?: string | null;
+    role?: string | null;
+    groupRole?: string | null;
+    pressed?: string | null;
+    ariaSelected?: string | null;
+    ariaChecked?: string | null;
+    ariaCurrent?: string | null;
+  }): boolean;
+  isChosenOption(c: {
+    role?: string | null;
+    groupRole?: string | null;
+    pressed?: string | null;
+    ariaSelected?: string | null;
+    ariaChecked?: string | null;
+    ariaCurrent?: string | null;
   }): boolean;
   probeVerdict(r: {
     requests?: number;
@@ -199,6 +213,31 @@ describe('check:qa — the click probe', () => {
     expect(c.isProbeCandidate(b({ label: 'الكل', selected: false }))).toBe(true);
     // Issuing is an action like sending (run 2 pressed «إصدار شهادة», which asks to confirm first).
     expect(c.isProbeCandidate(b({ label: 'إصدار شهادة' }))).toBe(false);
+    // …but only the whole word: a version list («الإصدار 3 — النسخ», «إصدارات») is read-only and stays a candidate.
+    expect(c.isProbeCandidate(b({ label: 'الإصدار 3 — النسخ' }))).toBe(true);
+    expect(c.isProbeCandidate(b({ label: 'إصدارات المشروع' }))).toBe(true);
+  });
+
+  it('skips the chosen option of a set only; a lone pressed toggle is pressed, since pressing it should switch it off', async () => {
+    const c = await load<ClassifyApi>('classify.mjs');
+    // Chosen options of a set: a selected tab, a checked radio, a pressed segment in a group (Segmented), aria-current.
+    expect(c.isChosenOption({ role: 'tab', ariaSelected: 'true' })).toBe(true);
+    expect(c.isChosenOption({ role: 'radio', ariaChecked: 'true', groupRole: 'radiogroup' })).toBe(true);
+    expect(c.isChosenOption({ pressed: 'true', groupRole: 'group' })).toBe(true);
+    expect(c.isChosenOption({ pressed: 'true', groupRole: 'tablist' })).toBe(true);
+    expect(c.isChosenOption({ ariaCurrent: 'page' })).toBe(true);
+    // Not chosen, or a toggle: an unselected tab, a lone pressed tile, a checked checkbox or switch, aria-current=false.
+    expect(c.isChosenOption({ role: 'tab', ariaSelected: 'false' })).toBe(false);
+    expect(c.isChosenOption({ pressed: 'true', groupRole: null })).toBe(false);
+    expect(c.isChosenOption({ role: 'checkbox', ariaChecked: 'true' })).toBe(false);
+    expect(c.isChosenOption({ role: 'switch', ariaChecked: 'true', groupRole: 'group' })).toBe(false);
+    expect(c.isChosenOption({ ariaCurrent: 'false' })).toBe(false);
+    expect(c.isChosenOption({})).toBe(false);
+    // isProbeCandidate reads the raw attributes when `selected` isn't given.
+    const raw = { tag: 'button', type: 'button', label: 'نشطة' };
+    expect(c.isProbeCandidate({ ...raw, pressed: 'true', groupRole: 'group' })).toBe(false);
+    expect(c.isProbeCandidate({ ...raw, pressed: 'true', groupRole: null })).toBe(true);
+    expect(c.isProbeCandidate({ ...raw, role: 'checkbox', ariaChecked: 'true' })).toBe(true);
   });
 
   it('a press that changed nothing within the wait is a dead button; any reaction is not', async () => {
