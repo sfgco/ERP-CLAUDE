@@ -410,7 +410,7 @@ async function moveAgreement(a: Row, p: Row, code: string, actor: ReturnType<typ
     await logEvent(req, { recordType: 'partnership', recordId: p._id, type: `agreement_${code}`, from: SUS_AGREEMENT_STATE_AR[from], to: SUS_AGREEMENT_STATE_AR[res.to as SusAgreementState], note: [a.number, extra.reason?.trim()].filter(Boolean).join(' — ') }, session);
     if (coded) await logEvent(req, { recordType: 'partnership', recordId: p._id, type: code === 'approve' ? 'agreement_code_issued' : 'agreement_code_cancelled', note: coded.note }, session);
     await recordAudit(actor, { action: code === 'approve' ? 'approve' : code === 'return' ? 'reject' : 'transition', resource: AGR, resourceId: String(a._id), before: { state: from }, after: { state: res.to, reason: extra.reason, ...(coded ? { code: coded.code } : {}) } }, session);
-    await publish({ type: code === 'submit' ? 'sustainability.agreement.submitted' : code === 'approve' || code === 'return' ? 'sustainability.agreement.decided' : `sustainability.agreement.${code}`, aggregateType: 'sustainability_agreement', aggregateId: String(a._id), actorUserId: actor.userId, payload: { id: String(a._id), number: a.number, state: res.to, partnershipId: String(p._id) } }, session);
+    await publish({ type: code === 'submit' ? 'sustainability.agreement.submitted' : code === 'approve' || code === 'return' ? 'sustainability.agreement.decided' : `sustainability.agreement.${code}`, aggregateType: 'sustainability_agreement', aggregateId: String(a._id), actorUserId: actor.userId, payload: { id: String(a._id), number: a.number, state: res.to, partnershipId: String(p._id), ...(coded ? { code: coded.code } : {}) } }, session);
     return res.to as SusAgreementState;
   });
 }
