@@ -193,9 +193,13 @@ async function seedItIt2(): Promise<Record<string, number>> {
  * with their owner, contract and updates, one outage ended with its cause and the vendor's answer, and one still open
  * on the customer app with an IT ticket linked to it. Contract values are agreements, not spending (golden rule 5);
  * the renewal alert days stay empty (Q20): nothing is flagged by days. No access detail or account is recorded.
+ * NUM2 [POL-ADM-001; DECISIONS §47 «NUM2: التقنية»]: every contract goes through `createContract` / `renewContract`, so
+ * each takes its official code at its recording, in its service's default classification (the internet line, hosting
+ * and development `CTR-SUP`; the printers' maintenance and its renewal `CTR-MNT`); the old maintenance contract keeps its
+ * code «معتمد». No code is written here by hand.
  */
 async function seedItIt3(): Promise<Record<string, number>> {
-  const out = { itContracts: 0, itSystems: 0, itOutages: 0 };
+  const out = { itContracts: 0, itContractCodes: 0, itSystems: 0, itOutages: 0 };
   if (await ItContract.exists({})) return out;
   const [faisal, mohammed, turki, shahad] = await Promise.all(['faisal', 'mohammed', 'turki', 'shahad'].map(byEmail));
   if (!faisal || !mohammed || !turki) return out;
@@ -228,6 +232,7 @@ async function seedItIt3(): Promise<Record<string, number>> {
   await rateContract(asFaisal, internet._id, itContractRatingSchema.parse({ quality: 4, commitment: 3, note: 'انقطاعات قليلة واستجابة مقبولة' }));
   await rateContract(asFaisal, hosting._id, itContractRatingSchema.parse({ quality: 5, commitment: 5 }));
   out.itContracts = await ItContract.countDocuments();
+  out.itContractCodes = await ItContract.countDocuments({ code: { $exists: true } });
 
   // Systems with their IT owner and contract (Q22); the internet line sits on the branch card (§7.6).
   const system = async (as: AuthedRequest, input: Record<string, unknown>) => (await createSystem(as, itSystemInputSchema.parse(input))) as { _id: string };
