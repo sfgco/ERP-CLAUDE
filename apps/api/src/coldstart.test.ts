@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 import './app'; // every model the API registers
-import { ensureCollectionsAndIndexes, mongooseConnectOptions } from './db';
+import { ensureCollectionsAndIndexes, mongooseConnectOptions, srvConnectionWarning } from './db';
 import { User } from './core/auth/model';
 import { createColdStartProbe } from './handlers/coldStart';
 import { logger } from './logger';
@@ -35,6 +35,15 @@ describe('who creates collections and indexes', () => {
     expect(local).not.toHaveProperty('autoCreate');
     expect(mongooseConnectOptions('connect', { monitorCommands: true }).monitorCommands).toBe(true);
     expect(serverless().provider.environment.MONGO_INDEXES).toBe('deploy');
+  });
+
+  it('a deployed stage warns when its connection string is SRV (DECISIONS §48, GHSA-qmhq-mh7j-xr7c)', () => {
+    const srv = 'mongodb+srv://cluster0.example.net/eayni_staging';
+    expect(srvConnectionWarning(srv, true)).toContain('mongodb://');
+    expect(srvConnectionWarning(' MONGODB+SRV://cluster0.example.net/x', true)).toBeDefined();
+    const standard = 'mongodb://h1:27017,h2:27017,h3:27017/eayni_staging?replicaSet=s&tls=true';
+    expect(srvConnectionWarning(standard, true)).toBeUndefined();
+    expect(srvConnectionWarning('mongodb+srv://cluster0.example.net/x', false)).toBeUndefined(); // local and tests
   });
 
   it('ensureCollectionsAndIndexes recreates a missing index for every model, and is idempotent', async () => {
