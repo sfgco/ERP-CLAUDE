@@ -9,8 +9,8 @@ import { SYSTEM_ACTOR } from '../../core/http/context';
 import { AuditLog } from '../../core/audit/model';
 import { Attachment } from '../../core/files/model';
 import { riyadhPeriod } from '../../core/kpi/service';
-import { getCode, liveCodeOf } from '../../core/coding';
-import { CodingClassification, DocumentCode } from '../../core/coding/model';
+import { ensureCodingRegistry, getCode, liveCodeOf } from '../../core/coding';
+import { DocumentCode } from '../../core/coding/model';
 import { SusAgreement, SusCertificate, SusEntity, SusInitiative, SusIssuedReport } from './model';
 import { runAgreementExpiryJob } from './partnerships.service';
 import { certificatesForShare } from './share';
@@ -55,7 +55,14 @@ async function cellsOf(token: string, path: string) {
   wb.worksheets[0].eachRow((r) => r.eachCell((c) => cells.push(String(c.value ?? ''))));
   return cells;
 }
-const stop = (code: string, active = false) => CodingClassification.updateOne({ code }, { $set: { active } });
+/**
+ * Stops (or restarts) a classification the way the app does: «الترميز»'s own route, by a registry editor (the
+ * Governance manager by default — DECISIONS §47 C1), on the registry seeded at start.
+ */
+async function stop(fx: Fx, code: string, active = false) {
+  const r = await api(fx.t.bassam).post(`/coding/registry/${code}/${active ? 'activate' : 'deactivate'}`, {});
+  expect(r.status, JSON.stringify(r.body)).toBe(200);
+}
 const shift = (days: number) =>
   new Date(Date.now() + 3 * 3600_000 + days * 86_400_000).toISOString().slice(0, 10);
 const previousMonth = (m: string) => {
@@ -63,9 +70,14 @@ const previousMonth = (m: string) => {
   return mm === 1 ? `${y - 1}-12` : `${y}-${String(mm - 1).padStart(2, '0')}`;
 };
 
-/** Sustainability (manager reem, staff sara), an executive (ceo), Operations (staff turki), HR (omar). */
+/**
+ * Sustainability (manager reem, staff sara), an executive (ceo), Operations (staff turki), HR (omar), and the Governance
+ * manager (bassam), who manages «سجل الترميز». The registry is seeded as at every start (the tests empty it between cases).
+ */
 async function setup() {
   await setSetting('auth.mfaRequiredRoles', [], SYSTEM_ACTOR);
+  await ensureCodingRegistry();
+  const gov = await makeDepartment('governance', 'الحوكمة والرقابة');
   const sus = await makeDepartment('sustainability', 'التنمية المستدامة والشراكات');
   const ops = await makeDepartment('ops', 'التشغيل');
   const hr = await makeDepartment('hr', 'الموارد البشرية');
@@ -81,6 +93,11 @@ async function setup() {
       departmentId: ops._id,
     }),
     omar: await makeUser('omar@eayni.local', [{ role: 'employee' }], { departmentId: hr._id }),
+    bassam: await makeUser(
+      'bassam@eayni.local',
+      [{ role: 'employee' }, { role: 'department_manager', departmentId: String(gov._id) }],
+      { departmentId: gov._id },
+    ),
   };
   const t = {} as Record<keyof typeof u, string>;
   for (const k of Object.keys(u) as (keyof typeof u)[]) t[k] = await loginAs(u[k].email);
@@ -211,7 +228,7 @@ describe('NUM2 Sustainability — agreements and MoUs [POL-ADM-001; SUS §2.2; D
       (await api(fx.t.sara).patch(`/sustainability/agreements/${id}`, { code: 'MOU-GEN-2026-001' })).status,
     ).toBe(400);
     // A classification stopped in «الترميز» takes no new document.
-    await CodingClassification.updateOne({ code: 'MOU-COO' }, { $set: { active: false } });
+    await stop(fx, 'MOU-COO');
     const stopped = await newDoc(fx, { kind: 'mou', title: 'مذكرة', codeClassification: 'MOU-COO' });
     expect(stopped.status).toBe(400);
     expect(stopped.body.error.message).toContain('موقوف');
@@ -352,7 +369,7 @@ describe('NUM2 Sustainability — agreements and MoUs [POL-ADM-001; SUS §2.2; D
     const fx = await setup();
     const id = (await newDoc(fx, { kind: 'mou', title: 'مذكرة تفاهم للتوعية' })).body._id as string;
     expect((await act(fx.t.reem, id, { action: 'submit' })).status).toBe(200);
-    await stop('MOU-GEN');
+    await stop(fx, 'MOU-GEN');
     const refused = await act(fx.t.ceo, id, { action: 'approve' });
     expect(refused.status, JSON.stringify(refused.body)).toBe(400);
     expect(refused.body.error.message).toContain('موقوف');
@@ -368,7 +385,7 @@ describe('NUM2 Sustainability — agreements and MoUs [POL-ADM-001; SUS §2.2; D
       ),
     ).toEqual([]);
     // The classification active again, the same approval goes through with the series' first number.
-    await stop('MOU-GEN', true);
+    await stop(fx, 'MOU-GEN', true);
     const ok = await act(fx.t.ceo, id, { action: 'approve' });
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
     expect(cardOf(ok.body, id)).toMatchObject({ state: 'approved', code: `MOU-GEN-${YEAR}-001` });
@@ -451,13 +468,13 @@ describe('NUM2 Sustainability — the entity’s certificate [POL-ADM-001; SUS �
     const YEAR = yearNow();
     const fx = await setup();
     const ini = await doneInitiative(fx);
-    await stop('CRT-CMP');
+    await stop(fx, 'CRT-CMP');
     const refused = await api(fx.t.reem).post('/sustainability/certificates', { initiativeId: ini });
     expect(refused.status, JSON.stringify(refused.body)).toBe(400);
     expect(await SusCertificate.countDocuments()).toBe(0);
     expect(await Attachment.countDocuments({ ownerType: 'sustainability_certificate' })).toBe(0);
     expect(await DocumentCode.countDocuments()).toBe(0);
-    await stop('CRT-CMP', true);
+    await stop(fx, 'CRT-CMP', true);
     const cert = await api(fx.t.reem).post('/sustainability/certificates', { initiativeId: ini });
     expect(cert.status, JSON.stringify(cert.body)).toBe(201);
     expect(cert.body.code).toBe(`CRT-CMP-${YEAR}-001`);
@@ -616,20 +633,20 @@ describe('NUM2 Sustainability — «إصدار نهائي» of the monthly and a
     const last = previousMonth(riyadhPeriod());
     const issue = (body: Record<string, unknown>) =>
       api(fx.t.reem).post('/sustainability/reports/issued', body);
-    await stop('RPT-MON');
+    await stop(fx, 'RPT-MON');
     expect((await issue({ kind: 'monthly', period: last })).status).toBe(400);
     expect(await SusIssuedReport.countDocuments()).toBe(0);
     expect(await DocumentCode.countDocuments()).toBe(0);
-    await stop('RPT-MON', true);
+    await stop(fx, 'RPT-MON', true);
     const first = await issue({ kind: 'monthly', period: last });
     expect(first.body).toMatchObject({ code: `RPT-MON-${YEAR}-001`, state: 'issued' });
     // Stopped again: the amended issue is refused and the first copy stays the live one.
-    await stop('RPT-MON');
+    await stop(fx, 'RPT-MON');
     expect((await issue({ kind: 'monthly', period: last, reason: 'تصحيح' })).status).toBe(400);
     expect(await SusIssuedReport.countDocuments()).toBe(1);
     expect((await SusIssuedReport.findById(first.body._id).lean())?.state).toBe('issued');
     expect((await getCode(`RPT-MON-${YEAR}-001`))?.state).toBe('approved');
-    await stop('RPT-MON', true);
+    await stop(fx, 'RPT-MON', true);
     const second = await issue({ kind: 'monthly', period: last, reason: 'تصحيح' });
     expect(second.body).toMatchObject({ code: `RPT-MON-${YEAR}-002`, amendsCode: `RPT-MON-${YEAR}-001` });
   });
