@@ -1,7 +1,9 @@
 import { Types } from 'mongoose';
 import {
   MKT_CAMPAIGN_FILE_EVENT_AR,
+  MKT_CAMPAIGN_FILE_MARKETING_ROLES,
   MKT_CAMPAIGN_FILE_MIME,
+  MKT_CAMPAIGN_FILE_SALES_ROLES,
   type AddMktCampaignFileVersionInput,
   type CreateMktCampaignFileInput,
   type ListMktCampaignFilesQuery,
@@ -58,12 +60,13 @@ function reachOf(req: AuthedRequest): Reach {
   const codes = req.auth.roleCodes ?? [];
   const marketingManager = codes.includes('marketing_manager');
   const salesManager = codes.includes('sales_manager');
+  // The same two lists the leads pages read before they ask (QA-c SAL-5).
   return {
     userId: str(req.auth.user._id),
     nameAr: req.auth.user.displayNameAr ?? '',
-    marketing: marketingManager || codes.includes('marketing_staff'),
+    marketing: MKT_CAMPAIGN_FILE_MARKETING_ROLES.some((r) => codes.includes(r)),
     marketingManager,
-    sales: salesManager || codes.includes('sales_rep'),
+    sales: MKT_CAMPAIGN_FILE_SALES_ROLES.some((r) => codes.includes(r)),
     salesManager,
   };
 }

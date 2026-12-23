@@ -13,7 +13,7 @@ import { recordAudit } from '../audit/service';
 import { notify } from '../notifications/service';
 import { nextNumber } from '../numbering/service';
 import { claimAttachments } from '../files/service';
-import { canAccessRecord } from '../access/registry';
+import { canAccessRecord, canOpenRecordPage, hasRecordPageAccess } from '../access/registry';
 import { resolveRecord } from '../records/resolvers';
 import { departmentManagerUserIds } from '../tasks/jobs';
 import { User } from '../auth/model';
@@ -371,9 +371,17 @@ export async function getDiscussion(req: AuthedRequest, id: string) {
     .select('displayNameAr departmentId')
     .lean();
   const canWrite = d.state !== 'closed' && (sides.requester || sides.handler);
+  // QA-c SAL-4 [SAL §10.3]: whether the reader opens the page of the record the thread hangs on, as the record's own
+  // module decides (its page check; a failing check answers no) — a handler from another department reads the thread,
+  // not always the record. Absent for a general thread and for a record type whose module registered no check.
+  const recordOpen =
+    !isGeneral(d) && d.recordType && d.recordId && hasRecordPageAccess(d.recordType)
+      ? await canOpenRecordPage(req, d.recordType, d.recordId).catch(() => false)
+      : undefined;
   return {
     ...d,
     kind: isGeneral(d) ? 'general' : 'record',
+    recordOpen,
     targetDepartmentName: deptNames.get(String(d.targetDepartmentId)),
     openedByDepartmentName: d.openedByDepartmentId
       ? deptNames.get(String(d.openedByDepartmentId))

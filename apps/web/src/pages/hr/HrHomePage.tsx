@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { get, type Paged } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useCanOpen } from '@/shared/layout/guards';
 import { Card, PageHeader, QueryError, Spinner, cx } from '@/shared/ui';
 import { hrDashboardDrills, hrDrillHref } from '@eayni/shared';
 import { riyadhToday } from '@/lib/dates';
@@ -31,6 +32,7 @@ interface Dash {
 export function HrHomePage() {
   const { t } = useTranslation();
   const { can } = useAuth();
+  const canOpen = useCanOpen();
   const dash = useQuery({ queryKey: ['dashboard', 'hr', 'home'], queryFn: () => get<Dash>('/hr/dashboard/hr') });
   const queue = useQuery({
     queryKey: ['hr-requests', 'queue', 'count'],
@@ -193,7 +195,8 @@ export function HrHomePage() {
               </>
             )}
             {d.saudization && <Kpi to="/hr/recruitment" label={t('hr.home.saudization')} value={d.saudization.ratePct === null ? '—' : `${d.saudization.ratePct}%`} tone={d.saudization.below ? 'red' : 'green'} />}
-            {d.legalSettings && !d.legalSettings.complete && <Kpi to="/admin/settings" label={t('hr.home.legalSettings')} value={d.legalSettings.missing.length} tone="amber" />}
+            {/* QA-c HR-4 [HR §6]: the settings open for the system admin; for HR the tile only counts what is missing. */}
+            {d.legalSettings && !d.legalSettings.complete && <Kpi to={canOpen('/admin/settings') ? '/admin/settings' : undefined} label={t('hr.home.legalSettings')} value={d.legalSettings.missing.length} tone="amber" />}
           </div>
           {d.legalSettings && !d.legalSettings.complete && (
             <p className="mt-2 text-xs text-slate-500">

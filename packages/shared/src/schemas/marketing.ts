@@ -1078,6 +1078,14 @@ export const listMktCampaignFilesQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
 });
 export type ListMktCampaignFilesQuery = z.infer<typeof listMktCampaignFilesQuerySchema>;
+/**
+ * Who reads «ملفات الحملات للمبيعات» (campaignFiles.service `reachOf`): Marketing's members and Sales' — anyone else is
+ * refused, the executive included, so the leads pages do not ask for them (QA-c SAL-5) [MKT §14; SAL §15].
+ */
+export const MKT_CAMPAIGN_FILE_MARKETING_ROLES = ['marketing_manager', 'marketing_staff'] as const;
+export const MKT_CAMPAIGN_FILE_SALES_ROLES = ['sales_manager', 'sales_rep'] as const;
+export const readsMktCampaignFiles = (roleCodes: readonly string[]): boolean =>
+  [...MKT_CAMPAIGN_FILE_MARKETING_ROLES, ...MKT_CAMPAIGN_FILE_SALES_ROLES].some((r) => roleCodes.includes(r));
 
 // ---- MKT-r2: Marketing's own files [MKT §6.3, §7.1, §14, §15.11; DECISIONS §25 MKT-r2] ---------------------------
 /**
