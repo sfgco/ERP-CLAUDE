@@ -7,7 +7,18 @@ import { api, get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Button, cx, DateInput, Dialog, Field, PageHeader, QueryError, Spinner, Textarea } from '@/shared/ui';
+import {
+  Alert,
+  Button,
+  cx,
+  DateInput,
+  Dialog,
+  Field,
+  PageHeader,
+  QueryError,
+  Spinner,
+  Textarea,
+} from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { SusTabs, TAP } from './_ui';
 import { IssuedReportPanel, type IssuedMeta, type IssuedPanelData } from './_coding';
@@ -92,8 +103,12 @@ export function MonthlyReportPage() {
     onError: (err) => toast(errorMessage(err), 'error'),
   });
   const live = q.data;
+  // The copy is shown only on its own page: a monthly report of this month (another id is an error, never a crash).
+  const foreign = !!copy.data && (copy.data.kind !== 'monthly' || copy.data.period !== period);
   const d: Report | undefined = issuedId
-    ? copy.data && { ...copy.data.report, canWriteNotes: false, canExport: false }
+    ? copy.data && !foreign
+      ? { ...copy.data.report, canWriteNotes: false, canExport: false }
+      : undefined
     : live;
   const failed = issuedId ? copy : q;
   const value = (r: Row, v: number | null) =>
@@ -129,6 +144,13 @@ export function MonthlyReportPage() {
       />
       {failed.isError ? (
         <QueryError error={failed.error} onRetry={() => failed.refetch()} />
+      ) : issuedId && foreign ? (
+        <div className="space-y-2">
+          <Alert kind="error">{t('sus.coding.foreignCopy')}</Alert>
+          <Button variant="secondary" onClick={() => view(null)}>
+            {t('sus.coding.viewLive')}
+          </Button>
+        </div>
       ) : !d ? (
         <Spinner />
       ) : (

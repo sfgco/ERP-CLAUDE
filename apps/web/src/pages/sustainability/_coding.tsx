@@ -123,6 +123,8 @@ export function IssuedReportPanel({
   const [dialog, setDialog] = useState<'issue' | 'cancel' | null>(null);
   const current = data.issued.current;
   const shown = data.issued.history.find((h) => h._id === viewing) ?? null;
+  // What the export buttons export: the copy on screen, else the live one, else the latest (a cancelled one still exports).
+  const target = shown ?? current ?? data.issued.history[0] ?? null;
   const print = useMutation({
     mutationFn: (h: IssuedMeta) => openPrint(`/sustainability/reports/issued/${h._id}/print`),
     onError: (err) => toast(errorMessage(err), 'error'),
@@ -157,7 +159,13 @@ export function IssuedReportPanel({
             <Badge tone="green">{current.stateAr}</Badge>
           </div>
         ) : (
-          <Alert kind="warning">{t('sus.coding.notIssued')}</Alert>
+          <Alert kind="warning">
+            {t(data.issued.history.length ? 'sus.coding.onlyCancelled' : 'sus.coding.notIssued')}
+          </Alert>
+        )}
+        {/* The live figures under an issued copy's code: say they are a fresh computation, not that copy. */}
+        {!viewing && current && (
+          <Alert kind="warning">{t('sus.coding.viewingLive', { code: current.code })}</Alert>
         )}
         <div className="flex flex-wrap gap-2">
           {viewing ? (
@@ -171,14 +179,14 @@ export function IssuedReportPanel({
               </Button>
             )
           )}
-          {current && kind === 'annual' && (
-            <Button variant="secondary" onClick={() => print.mutate(current)} loading={print.isPending}>
-              {t('sus.coding.printIssued')}
+          {target && kind === 'annual' && (
+            <Button variant="secondary" onClick={() => print.mutate(target)} loading={print.isPending}>
+              {t('sus.coding.printOf', { code: target.code })}
             </Button>
           )}
-          {current && canExport && (
-            <Button variant="secondary" onClick={() => excel.mutate(current)} loading={excel.isPending}>
-              {t('sus.coding.excelIssued')}
+          {target && canExport && (
+            <Button variant="secondary" onClick={() => excel.mutate(target)} loading={excel.isPending}>
+              {t('sus.coding.excelOf', { code: target.code })}
             </Button>
           )}
           {data.canIssue && data.issuable && (

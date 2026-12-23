@@ -26,6 +26,27 @@ export function periodEnded(kind: SusIssuedReportKind, period: string, now = new
   return kind === 'monthly' ? period < month : Number(period) < Number(month.slice(0, 4));
 }
 
+/** What an exported issued copy prints of its code [POL-ADM-001; DECISIONS §47 NUM2]. */
+export interface IssuedStamp {
+  code: string;
+  issuedAt: Date;
+  state: string;
+  stateAr: string;
+  note?: string;
+}
+/** A live export: no number of its own, and it names the period's issued copy when there is one (its figures may differ). */
+export interface LiveStamp {
+  live: true;
+  issuedCode: string | null;
+}
+export type ReportStamp = IssuedStamp | LiveStamp;
+export const isLive = (s: ReportStamp): s is LiveStamp => 'live' in s;
+/** The line a live export carries where an issued copy carries its number. */
+export const liveNumberLine = (s: LiveStamp) =>
+  s.issuedCode
+    ? `أرقام حية محسوبة الآن، وليست النسخة الصادرة ${s.issuedCode}`
+    : 'تقرير محسوب غير صادر — بلا رقم رسمي';
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = any;
 export function issuedMeta(r: Row) {

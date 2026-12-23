@@ -29,7 +29,7 @@ import { OID, perm, riyadhDay, wide } from './access';
 import { computeImpact, kpiCards, kpiPeriodMonths } from './impact.service';
 import { SusAgreement, SusAnnualReport, SusCertificate, SusDestruction, SusGrant, SusInitiative, SusKpiActual, SusPartnership, SusPartnershipReview, SusPlan, SusVolunteering } from './model';
 import { assertListValue, eventsOf, logEvent } from './service';
-import { issuedPanel } from './issuedReads';
+import { isLive, issuedPanel, liveNumberLine, type ReportStamp } from './issuedReads';
 
 /**
  * Volunteering [SUS §12], the operating and strategic plan [SUS §5.5], the KPI figure the system cannot compute
@@ -365,19 +365,19 @@ export async function saveAnnualReport(req: AuthedRequest, year: number, input: 
 export async function annualReportHtml(req: AuthedRequest, year: number): Promise<string> {
   const r = await annualReport(req, year);
   await recordAudit(actorFrom(req), { action: 'export', resource: 'sustainability.reports', resourceId: `annual:${year}`, meta: { format: 'html' } });
-  return annualHtmlOf(r);
+  return annualHtmlOf(r, { live: true, issuedCode: r.issued.current?.code ?? null });
 }
 export type AnnualHtmlData = Pick<Awaited<ReturnType<typeof annualReport>>, 'year' | 'organizationNameAr' | 'generatedAt' | 'sections' | 'weights' | 'impact' | 'initiatives' | 'partnerships' | 'grants' | 'volunteering' | 'awareness'>;
 /**
  * The printable page from the report's data — the live report's (which says it has no official number), or an issued
  * copy's with its code and its state when it is no longer the live one [POL-ADM-001; DECISIONS §47 NUM2].
  */
-export function annualHtmlOf(r: AnnualHtmlData, stamp?: { code: string; issuedAt: Date; state: string; stateAr: string; note?: string }): string {
+export function annualHtmlOf(r: AnnualHtmlData, stamp: ReportStamp): string {
   const year = r.year;
   const n = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 2 });
-  const head = stamp
-    ? `<p>رقم التقرير: <span dir="ltr">${escapeHtml(stamp.code)}</span> · تاريخ الإصدار: ${escapeHtml(riyadhDate(new Date(stamp.issuedAt)))}</p>${stamp.state === 'issued' ? '' : `<p style="color:#b91c1c">${escapeHtml([stamp.stateAr, stamp.note].filter(Boolean).join(' — '))}</p>`}`
-    : '<p style="color:#555">تقرير محسوب غير صادر — بلا رقم رسمي</p>';
+  const head = isLive(stamp)
+    ? `<p style="color:#555">${escapeHtml(liveNumberLine(stamp))}</p>`
+    : `<p>رقم التقرير: <span dir="ltr">${escapeHtml(stamp.code)}</span> · تاريخ الإصدار: ${escapeHtml(riyadhDate(new Date(stamp.issuedAt)))}</p>${stamp.state === 'issued' ? '' : `<p style="color:#b91c1c">${escapeHtml([stamp.stateAr, stamp.note].filter(Boolean).join(' — '))}</p>`}`;
   const row = (label: string, value: string) => `<tr><td>${escapeHtml(label)}</td><td>${escapeHtml(value)}</td></tr>`;
   const section = (title: string, body: string) => (body.trim() ? `<h3>${escapeHtml(title)}</h3><p style="white-space:pre-wrap">${escapeHtml(body)}</p>` : '');
   const html = `<div style="text-align:center"><h2>${escapeHtml(r.organizationNameAr)}</h2><h2>تقرير الاستدامة السنوي ${year}</h2><p>قسم التنمية المستدامة والشراكات · ${escapeHtml(riyadhDate(new Date(r.generatedAt)))}</p>${head}</div>
@@ -388,5 +388,5 @@ ${section(SUS_ANNUAL_SECTION_AR.intro, r.sections.intro)}
 <h3>الشراكات والمنح</h3><table><tbody>${row('الشراكات الفعالة في نهاية العام', n(r.partnerships.active))}${row('الشراكات المسجلة خلال العام', n(r.partnerships.registered))}${row('الاتفاقيات الموقعة', n(r.partnerships.agreementsSigned))}${row('تقييمات الشراكات', n(r.partnerships.reviews))}${row('طلبات المنح', n(r.grants.applications))}${row('قيمة المنح والدعم المستقطب (ريال، حسب خطابات المنح)', n(r.grants.awardedHalalas / 100))}</tbody></table>
 <h3>التطوع والتوعية</h3><table><tbody>${row('عدد الفرص التطوعية', n(r.volunteering.opportunities))}${row('عدد المتطوعين', n(r.volunteering.registeredVolunteers))}${row('العدد الفعلي للمشاركين', n(r.volunteering.actualParticipants))}${row('نسبة تحقيق العدد المستهدف', r.volunteering.achievementBp === null ? '—' : `${n(r.volunteering.achievementBp / 100)}%`)}${row('عدد المستفيدين من الفرص التطوعية', r.volunteering.beneficiaries === null ? '—' : n(r.volunteering.beneficiaries))}${row('عدد المستفيدين من برامج التوعية', r.awareness === null ? '—' : n(r.awareness))}</tbody></table>
 ${section(SUS_ANNUAL_SECTION_AR.highlights, r.sections.highlights)}${section(SUS_ANNUAL_SECTION_AR.challenges, r.sections.challenges)}${section(SUS_ANNUAL_SECTION_AR.outlook, r.sections.outlook)}`;
-  return htmlDocument(html, stamp ? `${stamp.code} — تقرير الاستدامة السنوي ${year}` : `تقرير الاستدامة السنوي ${year}`);
+  return htmlDocument(html, isLive(stamp) ? `تقرير الاستدامة السنوي ${year}` : `${stamp.code} — تقرير الاستدامة السنوي ${year}`);
 }

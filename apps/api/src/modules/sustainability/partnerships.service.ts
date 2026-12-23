@@ -164,7 +164,12 @@ async function agreementCards(req: AuthedRequest, rows: Row[], p?: Row) {
   const def = await getWorkflow(SUS_AGREEMENT_WORKFLOW);
   const me = String(req.auth.user._id);
   // NUM2: each document's code and its state in «سجل الترميز» (a terminated one «ملغي», a replaced one «مستبدل»).
-  const [codes, clsNames] = await Promise.all([codeStatesOf(SUS_CODING_DOCUMENT_TYPES.agreement, rows.map((a) => a._id)), classificationNames(rows.map((a) => a.codeClassification))]);
+  const [codes, originals, clsNames] = await Promise.all([
+    codeStatesOf(SUS_CODING_DOCUMENT_TYPES.agreement, rows.map((a) => a._id)),
+    // A new version of a document that has its live code keeps the original's classification.
+    codeStatesOf(SUS_CODING_DOCUMENT_TYPES.agreement, rows.filter((a) => a.supersedesId).map((a) => a.supersedesId)),
+    classificationNames(rows.map((a) => a.codeClassification)),
+  ]);
   const out = [];
   for (const a of rows) {
     const partnership = p ?? (await SusPartnership.findById(a.partnershipId).select('ownerUserId requesterUserId number titleAr').lean());
@@ -183,6 +188,7 @@ async function agreementCards(req: AuthedRequest, rows: Row[], p?: Row) {
       code: (a.code ?? null) as string | null,
       codeClassification: (a.codeClassification ?? null) as string | null,
       codeClassificationAr: clsNames.get(a.codeClassification) ?? '',
+      codeClassificationFixed: !!a.supersedesId && originals.get(String(a.supersedesId))?.state === 'approved',
       codeState: codes.get(String(a._id))?.state ?? null,
       codeStateAr: codes.get(String(a._id))?.stateAr ?? null,
       state: a.state as SusAgreementState,

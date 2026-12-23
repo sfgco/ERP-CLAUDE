@@ -26,21 +26,42 @@ export const SUS_AGREEMENT_CODE_TYPE: Record<SusAgreementKind, 'CTR' | 'MOU'> = 
 
 /**
  * The default when the author leaves the choice (the owner's: «اتفاقية تعاون» `CTR-COO`, «شراكة مجتمعية» `CTR-CSP`;
- * `MOU-COO` for a memorandum of cooperation, `MOU-GEN` otherwise). The word «تعاون» in the document's title, then in the
- * partnership's kind, marks cooperation — «مؤقت حتى اعتماد المالك».
+ * `MOU-COO` for a memorandum of cooperation, `MOU-GEN` for one of understanding). Read from the document's title, then —
+ * only when the title says neither — from the partnership's kind: an explicit «شراكة مجتمعية» (an agreement) or «تفاهم»
+ * (an MoU) wins; else the whole word «تعاون» marks cooperation («التعاونية» or «تعاوني» do not); else the first.
+ * «مؤقت حتى اعتماد المالك».
  */
-const COOPERATION = normalizeArabic('تعاون');
 const DEFAULTS: Record<SusAgreementKind, { cooperation: string; otherwise: string }> = {
   agreement: { cooperation: 'CTR-COO', otherwise: 'CTR-CSP' },
   mou: { cooperation: 'MOU-COO', otherwise: 'MOU-GEN' },
 };
+/** A word with its attached Arabic particles (و، ف، ب، ل، ك، ال، لل، بال): «التعاون»، «للتعاون»، «وتعاون». */
+const word = (stem: string) => new RegExp(`^(?:و|ف)?(?:بال|كال|لل|ال|ب|ل|ك)?${normalizeArabic(stem)}$`);
+const COOPERATION = word('تعاون');
+/** The words that name the other classification explicitly, per kind. */
+const EXPLICIT: Record<SusAgreementKind, (tokens: string[]) => boolean> = {
+  agreement: (tokens) => {
+    const partnership = word('شراكة');
+    const community = new RegExp(`^(?:ال)?${normalizeArabic('مجتمعية')}$`);
+    return tokens.some((t, i) => partnership.test(t) && community.test(tokens[i + 1] ?? ''));
+  },
+  mou: (tokens) => tokens.some((t) => word('تفاهم').test(t)),
+};
+const tokensOf = (s?: string | null) =>
+  normalizeArabic(s ?? '')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
 export function defaultAgreementClassification(
   kind: SusAgreementKind,
   title?: string | null,
   partnershipKind?: string | null,
 ): string {
-  const words = [title, partnershipKind].map((s) => normalizeArabic(s ?? ''));
-  return words.some((w) => w.includes(COOPERATION)) ? DEFAULTS[kind].cooperation : DEFAULTS[kind].otherwise;
+  for (const text of [title, partnershipKind]) {
+    const tokens = tokensOf(text);
+    if (EXPLICIT[kind](tokens)) return DEFAULTS[kind].otherwise;
+    if (tokens.some((t) => COOPERATION.test(t))) return DEFAULTS[kind].cooperation;
+  }
+  return DEFAULTS[kind].otherwise;
 }
 
 /** An agreement's classification as the form sends it: `CTR-XXX` or `MOU-XXX` (the registry decides the rest). */

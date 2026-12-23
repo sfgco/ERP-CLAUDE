@@ -508,5 +508,47 @@ const issuedReportSchema = new Schema(
 issuedReportSchema.index({ kind: 1, period: 1, version: 1 }, { unique: true });
 /** One live issued copy per report and period. */
 issuedReportSchema.index({ kind: 1, period: 1 }, { unique: true, partialFilterExpression: { state: 'issued' } });
+/**
+ * Belt and braces at the model (as the coding core's own rows): an issued copy is never deleted, never replaced, and only
+ * its state and the marks of its replacement or cancellation are written after it is inserted.
+ */
+const ISSUED_REPORT_WRITABLE = new Set([
+  'state',
+  'supersededById',
+  'supersededByCode',
+  'supersededAt',
+  'cancelReason',
+  'cancelledAt',
+  'cancelledByUserId',
+  'cancelledByName',
+]);
+const ISSUED_REPORT = 'النسخ الصادرة من التقارير';
+const refuseIssuedDelete = () => {
+  throw new Error(`${ISSUED_REPORT}: لا يُحذف شيء من هذا السجل`);
+};
+issuedReportSchema.pre(['deleteOne', 'deleteMany', 'findOneAndDelete'], { document: false, query: true }, refuseIssuedDelete);
+issuedReportSchema.pre('deleteOne', { document: true, query: false }, refuseIssuedDelete);
+issuedReportSchema.pre('save', function (next) {
+  if (this.isNew) return next();
+  const bad = this.modifiedPaths().filter((p) => !ISSUED_REPORT_WRITABLE.has(p.split('.')[0]!));
+  next(bad.length ? new Error(`${ISSUED_REPORT}: لا يُعدَّل ${bad.join('، ')} بعد الإصدار`) : undefined);
+});
+issuedReportSchema.pre(
+  ['updateOne', 'updateMany', 'findOneAndUpdate', 'replaceOne', 'findOneAndReplace'],
+  { document: false, query: true },
+  function (next) {
+    const update = this.getUpdate() as Record<string, unknown> | unknown[] | null;
+    const options = this.getOptions() as { overwriteImmutable?: boolean };
+    if (!update || Array.isArray(update) || options.overwriteImmutable || !Object.keys(update).every((k) => k.startsWith('$')))
+      return next(new Error(`${ISSUED_REPORT}: لا يُستبدل السجل ولا تُتجاوز حمايته`));
+    // `$rename: { a: 'b' }` writes `b` too.
+    const paths = Object.entries(update).flatMap(([op, body]) => (op === '$setOnInsert' || !body || typeof body !== 'object' ? [] : [...Object.keys(body as Record<string, unknown>), ...(op === '$rename' ? Object.values(body as Record<string, unknown>).map(String) : [])]));
+    const bad = paths.filter((p) => !ISSUED_REPORT_WRITABLE.has(p.split('.')[0]!));
+    next(bad.length ? new Error(`${ISSUED_REPORT}: لا يُعدَّل ${bad.join('، ')} بعد الإصدار`) : undefined);
+  },
+);
+issuedReportSchema.pre('bulkWrite', function (next) {
+  next(new Error(`${ISSUED_REPORT}: لا تُكتب السجلات دفعة واحدة`));
+});
 export type SusIssuedReportDoc = InferSchemaType<typeof issuedReportSchema>;
 export const SusIssuedReport = model('SusIssuedReport', issuedReportSchema);

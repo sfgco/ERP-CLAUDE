@@ -70,6 +70,9 @@ export const SUS_LOG_AR: Record<string, string> = {
   agreement_expire: 'انتهاء مدة الاتفاقية',
   agreement_supersede: 'حلّ محلها إصدار أحدث',
   review_added: 'تسجيل تقييم نصف سنوي',
+  // POL-ADM-001 [DECISIONS §47 NUM2]: the agreement's official code, issued at approval and cancelled at termination.
+  agreement_code_issued: 'صدور الرمز الرسمي للوثيقة',
+  agreement_code_cancelled: 'إلغاء الرمز الرسمي للوثيقة مع الاحتفاظ به',
 };
 export const SUS_REQUEST_STATE_AR: Record<SusRequestKind, Record<SusRequestState, string>> = {
   initiative: { ...OPS_STATE_AR, done: 'تم الإنجاز بنجاح' },

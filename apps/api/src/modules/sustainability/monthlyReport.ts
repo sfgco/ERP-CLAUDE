@@ -23,7 +23,7 @@ import { SusAgreement, SusEntity, SusInitiative, SusReportNote } from './model';
 import { annualReport } from './community.service';
 import { User } from '../../core/auth/model';
 import { riyadhDate } from '../../core/dates/businessDays';
-import { issuedPanel } from './issuedReads';
+import { isLive, issuedPanel, liveNumberLine, type ReportStamp } from './issuedReads';
 
 /**
  * «التقرير الشهري» [SUS §11; the reviewer's template «التقرير الشهري لقسم التنمية»; DECISIONS §43 Q10–Q17]: six rows in
@@ -407,17 +407,11 @@ const pct = (bp: number | null) => (bp === null ? '—' : `${(bp / 100).toFixed(
 const value = (r: MonthlyRow, v: number | null) => (v === null ? '—' : r.unit === 'halalas' ? sar(v) : v);
 
 /**
- * The official code on an exported issued copy [POL-ADM-001; DECISIONS §47 NUM2]; a live report says it has none.
+ * The official code on an exported issued copy [POL-ADM-001; DECISIONS §47 NUM2]; a live report says it has none, and
+ * names the period's issued copy when there is one.
  */
-export interface IssuedStamp {
-  code: string;
-  issuedAt: Date;
-  state: string;
-  stateAr: string;
-  note?: string;
-}
-function stampHead(stamp?: IssuedStamp): [string, string][] {
-  if (!stamp) return [['الرقم الرسمي', 'تقرير محسوب غير صادر — بلا رقم رسمي']];
+function stampHead(stamp: ReportStamp): [string, string][] {
+  if (isLive(stamp)) return [['الرقم الرسمي', liveNumberLine(stamp)]];
   return [
     ['الرقم الرسمي', stamp.code],
     ['تاريخ الإصدار', riyadhDate(new Date(stamp.issuedAt))],
@@ -435,7 +429,7 @@ export async function monthlyReportXlsx(
   if (!(await wide(req, 'sustainability.reports', 'export')))
     throw forbidden('تصدير التقرير الشهري لمدير القسم والإدارة التنفيذية');
   const r = await monthlyReport(req, q);
-  const file = await monthlyXlsxOf(r);
+  const file = await monthlyXlsxOf(r, { live: true, issuedCode: r.issued.current?.code ?? null });
   await recordAudit(actorFrom(req), {
     action: 'export',
     resource: 'sustainability.reports',
@@ -446,7 +440,7 @@ export async function monthlyReportXlsx(
 }
 
 /** The monthly report's Excel from its data — the live report's, or an issued copy's with its code. */
-export async function monthlyXlsxOf(r: MonthlyReportData, stamp?: IssuedStamp): Promise<Buffer> {
+export async function monthlyXlsxOf(r: MonthlyReportData, stamp: ReportStamp): Promise<Buffer> {
   const lines: unknown[][] = [];
   for (const row of r.rows) {
     const evidence = [...row.evidenceLinks.map((e) => e.labelAr), row.evidence.current?.text]
@@ -515,7 +509,7 @@ export async function annualReportXlsx(
   if (!(await wide(req, 'sustainability.reports', 'export')))
     throw forbidden('تصدير التقرير السنوي لمدير القسم والإدارة التنفيذية');
   const a = await annualReport(req, year);
-  const file = await annualXlsxOf(a);
+  const file = await annualXlsxOf(a, { live: true, issuedCode: a.issued.current?.code ?? null });
   await recordAudit(actorFrom(req), {
     action: 'export',
     resource: 'sustainability.reports',
@@ -531,7 +525,7 @@ export type AnnualReportData = Pick<
   'year' | 'organizationNameAr' | 'kpis' | 'weights' | 'initiatives' | 'partnerships' | 'grants'
 >;
 /** The annual report's Excel from its data — the live report's, or an issued copy's with its code. */
-export async function annualXlsxOf(a: AnnualReportData, stamp?: IssuedStamp): Promise<Buffer> {
+export async function annualXlsxOf(a: AnnualReportData, stamp: ReportStamp): Promise<Buffer> {
   const year = a.year;
   const IMPACT_KPIS = new Set(['sus.co2e_avoided']);
   const num = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v);

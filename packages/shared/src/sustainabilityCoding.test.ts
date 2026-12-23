@@ -11,8 +11,9 @@ import {
 
 /** NUM2 — Sustainability's classifications and the «إصدار نهائي» input [POL-ADM-001; DECISIONS §47 NUM2]. */
 describe('Sustainability coding — classifications', () => {
-  it('the default by kind: «تعاون» in the title, then in the partnership’s kind, marks cooperation', () => {
+  it('the default by kind: «تعاون» as a whole word in the title, then in the partnership’s kind, marks cooperation', () => {
     expect(defaultAgreementClassification('agreement', 'اتفاقية تعاون لجمع الملابس')).toBe('CTR-COO');
+    expect(defaultAgreementClassification('agreement', 'اتفاقية للتعاون في جمع الورق')).toBe('CTR-COO');
     expect(defaultAgreementClassification('agreement', 'اتفاقية شراكة مجتمعية')).toBe('CTR-CSP');
     expect(defaultAgreementClassification('agreement', 'اتفاقية جمع الورق', 'تعاون مؤسسي')).toBe('CTR-COO');
     expect(defaultAgreementClassification('agreement', null, null)).toBe('CTR-CSP');
@@ -20,6 +21,23 @@ describe('Sustainability coding — classifications', () => {
     expect(defaultAgreementClassification('mou', 'مذكرة التعاون في الاستدامة')).toBe('MOU-COO');
     expect(SUS_AGREEMENT_CODE_TYPE).toEqual({ agreement: 'CTR', mou: 'MOU' });
     expect(SUS_REPORT_CLASSIFICATION).toEqual({ monthly: 'RPT-MON', annual: 'RPT-ANN' });
+  });
+
+  it('a word that only contains «تعاون» is not cooperation; an explicit «شراكة مجتمعية» or «تفاهم» in the title wins', () => {
+    // «التعاونية» (the cooperative's own name) and «تعاوني» are other words.
+    expect(defaultAgreementClassification('agreement', 'اتفاقية مع جمعية عيني التعاونية')).toBe('CTR-CSP');
+    expect(defaultAgreementClassification('mou', 'مذكرة مع مجلس تعاوني')).toBe('MOU-GEN');
+    // The explicit name of the other classification wins over «تعاون» in the same title.
+    expect(defaultAgreementClassification('agreement', 'اتفاقية الشراكة المجتمعية للتعاون في التدوير')).toBe(
+      'CTR-CSP',
+    );
+    expect(defaultAgreementClassification('mou', 'مذكرة تفاهم وتعاون')).toBe('MOU-GEN');
+    // The partnership's kind counts only when the title says neither.
+    expect(defaultAgreementClassification('agreement', 'اتفاقية شراكة مجتمعية', 'تعاون مؤسسي')).toBe(
+      'CTR-CSP',
+    );
+    expect(defaultAgreementClassification('mou', 'مذكرة تعاون', 'تفاهم')).toBe('MOU-COO');
+    expect(defaultAgreementClassification('mou', 'مذكرة جديدة', 'تفاهم')).toBe('MOU-GEN');
   });
 
   it('a classification is a code of CTR or MOU, never a number; the form never sends a code', () => {

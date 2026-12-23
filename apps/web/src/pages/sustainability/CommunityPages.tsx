@@ -738,7 +738,9 @@ export function AnnualReportPage() {
   });
   const live = q.data;
   // An issued copy is read as the live report is, with nothing to write.
-  const d: Annual | undefined = issuedId ? copy.data && { ...copy.data.report, can: { edit: false } } : live;
+  // The copy is shown only on its own page: an annual report of this year (another id is an error, never a crash).
+  const foreign = !!copy.data && (copy.data.kind !== 'annual' || copy.data.period !== year);
+  const d: Annual | undefined = issuedId ? (copy.data && !foreign ? { ...copy.data.report, can: { edit: false } } : undefined) : live;
   const failed = issuedId ? copy : q;
   return (
     <>
@@ -765,6 +767,13 @@ export function AnnualReportPage() {
       <SusTabs group="reports" />
       {failed.isError ? (
         <QueryError error={failed.error} onRetry={() => failed.refetch()} />
+      ) : issuedId && foreign ? (
+        <div className="space-y-2">
+          <Alert kind="error">{t('sus.coding.foreignCopy')}</Alert>
+          <Button variant="secondary" onClick={() => view(null)}>
+            {t('sus.coding.viewLive')}
+          </Button>
+        </div>
       ) : failed.isLoading || !d ? (
         <Spinner />
       ) : (

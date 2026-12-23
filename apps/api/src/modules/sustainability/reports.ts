@@ -117,8 +117,8 @@ export function registerSustainabilityReports(): void {
       if (f.from || f.to) filter.issuedAt = { ...(f.from ? { $gte: dayStart(f.from) } : {}), ...(f.to ? { $lt: dayEnd(f.to) } : {}) };
       if (f.entityId) filter.entityId = f.entityId;
       const rows = await SusCertificate.find(filter).sort({ issuedAt: 1 }).limit(limit).lean();
-      // NUM2 [DECISIONS §47]: the official code; a certificate issued before the policy shows its record number only.
-      return rows.map((c) => ({ code: c.code ?? '', number: c.number, issuedAt: c.issuedAt, entityName: c.entityName ?? '', initiativeNumber: c.initiativeNumber ?? '', initiativeName: c.initiativeName ?? '', weightKg: c.weightKg, issuedByName: c.issuedByName ?? '', sentTo: (c.sendLog ?? []).map((s) => s.to).join('، ') }));
+      // NUM2 [DECISIONS §47]: the official code; a certificate issued before the policy has none and shows its record number.
+      return rows.map((c) => ({ code: c.code ?? c.number, number: c.number, issuedAt: c.issuedAt, entityName: c.entityName ?? '', initiativeNumber: c.initiativeNumber ?? '', initiativeName: c.initiativeName ?? '', weightKg: c.weightKg, issuedByName: c.issuedByName ?? '', sentTo: (c.sendLog ?? []).map((s) => s.to).join('، ') }));
     },
   );
 

@@ -11,7 +11,7 @@ import { Attachment } from '../../core/files/model';
 import { riyadhPeriod } from '../../core/kpi/service';
 import { getCode, liveCodeOf } from '../../core/coding';
 import { CodingClassification, DocumentCode } from '../../core/coding/model';
-import { SusAgreement, SusEntity, SusInitiative, SusIssuedReport } from './model';
+import { SusAgreement, SusCertificate, SusEntity, SusInitiative, SusIssuedReport } from './model';
 import { runAgreementExpiryJob } from './partnerships.service';
 import { certificatesForShare } from './share';
 
@@ -36,9 +36,26 @@ const api = (token: string) => ({
       .set(auth(token))
       .send(body ?? {}),
 });
-const YEAR = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Riyadh', year: 'numeric' }).format(
-  new Date(),
-);
+/** The Riyadh year of the series, read in each test (never once at import: a run across New Year would flake). */
+const yearNow = () =>
+  new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Riyadh', year: 'numeric' }).format(new Date());
+/** An Excel file from a route, as its cells. */
+const binary = (r: request.Test) =>
+  r.buffer(true).parse((res, cb) => {
+    const chunks: Buffer[] = [];
+    res.on('data', (c: Buffer) => chunks.push(c));
+    res.on('end', () => cb(null, Buffer.concat(chunks)));
+  });
+async function cellsOf(token: string, path: string) {
+  const file = await binary(request(app()).get(`/api/v1${path}`).set(auth(token)));
+  expect(file.status).toBe(200);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(file.body as unknown as ArrayBuffer);
+  const cells: string[] = [];
+  wb.worksheets[0].eachRow((r) => r.eachCell((c) => cells.push(String(c.value ?? ''))));
+  return cells;
+}
+const stop = (code: string, active = false) => CodingClassification.updateOne({ code }, { $set: { active } });
 const shift = (days: number) =>
   new Date(Date.now() + 3 * 3600_000 + days * 86_400_000).toISOString().slice(0, 10);
 const previousMonth = (m: string) => {
@@ -94,6 +111,33 @@ const act = (token: string, id: string, b: Record<string, unknown>) =>
   api(token).post(`/sustainability/agreements/${id}/actions`, b);
 const cardOf = (body: { agreements: { _id: string }[] }, id: string) =>
   body.agreements.find((a) => a._id === id) as Record<string, unknown>;
+/** A finished initiative of the entity, with its weights (the certificate's source). */
+async function doneInitiative(fx: Fx) {
+  const made = await api(fx.t.sara).post('/sustainability/initiatives', {
+    nameAr: 'مبادرة تجريبية',
+    entityId: fx.entity,
+    contact: { name: 'مسؤول تجريبي', mobile: '0500000001' },
+    location: 'مقر الجهة',
+    region: 'الرياض',
+    materialCodes: ['clothes'],
+    visitDate: shift(0),
+  });
+  const ini = made.body._id as string;
+  await api(fx.t.turki).post(`/sustainability/initiatives/${ini}/actions`, {
+    action: 'ops_schedule',
+    scheduledAt: `${shift(0)}T07:00:00.000Z`,
+  });
+  const done = await api(fx.t.turki).post(`/sustainability/initiatives/${ini}/actions`, {
+    action: 'ops_complete',
+    receipt: {
+      receivedAt: shift(0),
+      lines: [{ materialCode: 'clothes', weightKg: 120 }],
+      photoAttachmentIds: [await upload(fx.t.turki, 'p.jpg', 'image/jpeg')],
+    },
+  });
+  expect(done.status, JSON.stringify(done.body)).toBe(200);
+  return ini;
+}
 async function approved(fx: Fx, id: string) {
   expect((await act(fx.t.reem, id, { action: 'submit' })).status).toBe(200);
   const r = await act(fx.t.ceo, id, { action: 'approve' });
@@ -175,6 +219,7 @@ describe('NUM2 Sustainability — agreements and MoUs [POL-ADM-001; SUS §2.2; D
   });
 
   it('the code is issued at the executive’s approval, in its transaction; sent, returned or refused, none', async () => {
+    const YEAR = yearNow();
     const fx = await setup();
     const made = await newDoc(fx, { kind: 'mou', title: 'مذكرة تفاهم للتوعية' });
     const id = made.body._id as string;
@@ -230,6 +275,7 @@ describe('NUM2 Sustainability — agreements and MoUs [POL-ADM-001; SUS §2.2; D
   });
 
   it('a new version is «إصدار معدّل» of the original’s code; a termination cancels the code; the end of the term keeps it', async () => {
+    const YEAR = yearNow();
     const fx = await setup();
     const v1 = (await newDoc(fx, { kind: 'agreement', title: 'اتفاقية شراكة مجتمعية' })).body._id as string;
     const original = await approved(fx, v1);
@@ -301,7 +347,35 @@ describe('NUM2 Sustainability — agreements and MoUs [POL-ADM-001; SUS §2.2; D
     expect((await liveCodeOf('sustainability.agreement', short))?.state).toBe('approved');
   });
 
+  it('a refused issue undoes the approval: a classification stopped after the sending leaves the document awaiting approval, with no code, log or audit', async () => {
+    const YEAR = yearNow();
+    const fx = await setup();
+    const id = (await newDoc(fx, { kind: 'mou', title: 'مذكرة تفاهم للتوعية' })).body._id as string;
+    expect((await act(fx.t.reem, id, { action: 'submit' })).status).toBe(200);
+    await stop('MOU-GEN');
+    const refused = await act(fx.t.ceo, id, { action: 'approve' });
+    expect(refused.status, JSON.stringify(refused.body)).toBe(400);
+    expect(refused.body.error.message).toContain('موقوف');
+    expect(await SusAgreement.findById(id).lean()).toMatchObject({ state: 'awaiting_approval' });
+    expect((await SusAgreement.findById(id).lean())?.code).toBeUndefined();
+    expect(await DocumentCode.countDocuments()).toBe(0);
+    expect(await AuditLog.countDocuments({ resource: 'coding.code' })).toBe(0);
+    expect(await AuditLog.exists({ resource: 'sustainability.agreements', action: 'approve' })).toBeFalsy();
+    const page = (await api(fx.t.sara).get(`/sustainability/partnerships/${fx.partnership}`)).body;
+    expect(
+      page.log.filter((l: { type: string }) =>
+        ['agreement_approve', 'agreement_code_issued'].includes(l.type),
+      ),
+    ).toEqual([]);
+    // The classification active again, the same approval goes through with the series' first number.
+    await stop('MOU-GEN', true);
+    const ok = await act(fx.t.ceo, id, { action: 'approve' });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(cardOf(ok.body, id)).toMatchObject({ state: 'approved', code: `MOU-GEN-${YEAR}-001` });
+  });
+
   it('a document approved before the policy keeps no code; its new version takes a new number at its approval', async () => {
+    const YEAR = yearNow();
     const fx = await setup();
     const old = await SusAgreement.create({
       number: 'MOU-2026-90001',
@@ -333,30 +407,9 @@ describe('NUM2 Sustainability — agreements and MoUs [POL-ADM-001; SUS §2.2; D
 
 describe('NUM2 Sustainability — the entity’s certificate [POL-ADM-001; SUS §6.2; DECISIONS §47]', () => {
   it('takes CRT-CMP at its issue — the number printed on it and shared — the record’s CRT-… stays inside', async () => {
+    const YEAR = yearNow();
     const fx = await setup();
-    const made = await api(fx.t.sara).post('/sustainability/initiatives', {
-      nameAr: 'مبادرة تجريبية',
-      entityId: fx.entity,
-      contact: { name: 'مسؤول تجريبي', mobile: '0500000001' },
-      location: 'مقر الجهة',
-      region: 'الرياض',
-      materialCodes: ['clothes'],
-      visitDate: shift(0),
-    });
-    const ini = made.body._id as string;
-    await api(fx.t.turki).post(`/sustainability/initiatives/${ini}/actions`, {
-      action: 'ops_schedule',
-      scheduledAt: `${shift(0)}T07:00:00.000Z`,
-    });
-    const done = await api(fx.t.turki).post(`/sustainability/initiatives/${ini}/actions`, {
-      action: 'ops_complete',
-      receipt: {
-        receivedAt: shift(0),
-        lines: [{ materialCode: 'clothes', weightKg: 120 }],
-        photoAttachmentIds: [await upload(fx.t.turki, 'p.jpg', 'image/jpeg')],
-      },
-    });
-    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    const ini = await doneInitiative(fx);
     for (const token of [fx.t.sara, fx.t.ceo, fx.t.omar])
       expect((await api(token).post('/sustainability/certificates', { initiativeId: ini })).status).toBe(403);
     expect(await DocumentCode.countDocuments()).toBe(0);
@@ -393,10 +446,27 @@ describe('NUM2 Sustainability — the entity’s certificate [POL-ADM-001; SUS �
     );
     expect(await DocumentCode.countDocuments({ documentType: 'sustainability.certificate' })).toBe(1);
   });
+
+  it('a stopped CRT-CMP issues no certificate: no record, no file row, no code; active again, the first number', async () => {
+    const YEAR = yearNow();
+    const fx = await setup();
+    const ini = await doneInitiative(fx);
+    await stop('CRT-CMP');
+    const refused = await api(fx.t.reem).post('/sustainability/certificates', { initiativeId: ini });
+    expect(refused.status, JSON.stringify(refused.body)).toBe(400);
+    expect(await SusCertificate.countDocuments()).toBe(0);
+    expect(await Attachment.countDocuments({ ownerType: 'sustainability_certificate' })).toBe(0);
+    expect(await DocumentCode.countDocuments()).toBe(0);
+    await stop('CRT-CMP', true);
+    const cert = await api(fx.t.reem).post('/sustainability/certificates', { initiativeId: ini });
+    expect(cert.status, JSON.stringify(cert.body)).toBe(201);
+    expect(cert.body.code).toBe(`CRT-CMP-${YEAR}-001`);
+  });
 });
 
 describe('NUM2 Sustainability — «إصدار نهائي» of the monthly and annual reports [POL-ADM-001; SUS §4, §11; DECISIONS §47]', () => {
   it('the manager issues a finished month: a snapshot with RPT-MON; a re-issue is «إصدار معدّل»; a cancellation keeps the code', async () => {
+    const YEAR = yearNow();
     const fx = await setup();
     const month = riyadhPeriod();
     const last = previousMonth(month);
@@ -462,6 +532,23 @@ describe('NUM2 Sustainability — «إصدار نهائي» of the monthly and a
     expect(live1.issued.current).toMatchObject({ code: `RPT-MON-${YEAR}-001` });
     const after = (await api(fx.t.sara).get(`/sustainability/reports/issued/${first.body._id}`)).body;
     expect(awareness(after.report)).toBe(awareness(before.report));
+    // The live Excel names the issued copy; outside the department nobody reads a copy.
+    expect(await cellsOf(fx.t.reem, `/sustainability/reports/monthly/xlsx?period=${last}`)).toContain(
+      `أرقام حية محسوبة الآن، وليست النسخة الصادرة RPT-MON-${YEAR}-001`,
+    );
+    expect((await api(fx.t.omar).get(`/sustainability/reports/issued/${first.body._id}`)).status).toBe(403);
+    // The copy itself is guarded at the model: never deleted, its figures and its code never rewritten.
+    await expect(SusIssuedReport.deleteOne({ _id: first.body._id })).rejects.toThrow();
+    await expect(
+      SusIssuedReport.updateOne({ _id: first.body._id }, { $set: { snapshot: {} } }),
+    ).rejects.toThrow();
+    await expect(
+      SusIssuedReport.updateOne({ _id: first.body._id }, { $set: { code: 'RPT-MON-2026-999' } }),
+    ).rejects.toThrow();
+    // A re-issue's reason has its limit.
+    expect((await issue(fx.t.reem, { kind: 'monthly', period: last, reason: 'س'.repeat(501) })).status).toBe(
+      400,
+    );
     // A re-issue needs its reason and takes a new number linked to the first, which becomes «مستبدل».
     expect((await issue(fx.t.reem, { kind: 'monthly', period: last })).status).toBe(400);
     const second = await issue(fx.t.reem, {
@@ -487,6 +574,8 @@ describe('NUM2 Sustainability — «إصدار نهائي» of the monthly and a
     const cancel = (token: string, id: string, body: Record<string, unknown>) =>
       api(token).post(`/sustainability/reports/issued/${id}/cancel`, body);
     expect((await cancel(fx.t.sara, second.body._id, { reason: 'خطأ' })).status).toBe(403);
+    expect((await cancel(fx.t.ceo, second.body._id, { reason: 'خطأ' })).status).toBe(403);
+    expect((await cancel(fx.t.reem, second.body._id, { reason: 'س'.repeat(501) })).status).toBe(400);
     expect((await cancel(fx.t.reem, second.body._id, {})).status).toBe(400);
     expect((await cancel(fx.t.reem, first.body._id, { reason: 'خطأ' })).status).toBe(409);
     const cancelled = await cancel(fx.t.reem, second.body._id, { reason: 'صدر بالخطأ قبل اكتمال المراجعة' });
@@ -521,7 +610,32 @@ describe('NUM2 Sustainability — «إصدار نهائي» of the monthly and a
     ).toBeTruthy();
   });
 
+  it('a stopped RPT-MON issues nothing: neither a first copy nor an amended one; active again, the series goes on', async () => {
+    const YEAR = yearNow();
+    const fx = await setup();
+    const last = previousMonth(riyadhPeriod());
+    const issue = (body: Record<string, unknown>) =>
+      api(fx.t.reem).post('/sustainability/reports/issued', body);
+    await stop('RPT-MON');
+    expect((await issue({ kind: 'monthly', period: last })).status).toBe(400);
+    expect(await SusIssuedReport.countDocuments()).toBe(0);
+    expect(await DocumentCode.countDocuments()).toBe(0);
+    await stop('RPT-MON', true);
+    const first = await issue({ kind: 'monthly', period: last });
+    expect(first.body).toMatchObject({ code: `RPT-MON-${YEAR}-001`, state: 'issued' });
+    // Stopped again: the amended issue is refused and the first copy stays the live one.
+    await stop('RPT-MON');
+    expect((await issue({ kind: 'monthly', period: last, reason: 'تصحيح' })).status).toBe(400);
+    expect(await SusIssuedReport.countDocuments()).toBe(1);
+    expect((await SusIssuedReport.findById(first.body._id).lean())?.state).toBe('issued');
+    expect((await getCode(`RPT-MON-${YEAR}-001`))?.state).toBe('approved');
+    await stop('RPT-MON', true);
+    const second = await issue({ kind: 'monthly', period: last, reason: 'تصحيح' });
+    expect(second.body).toMatchObject({ code: `RPT-MON-${YEAR}-002`, amendsCode: `RPT-MON-${YEAR}-001` });
+  });
+
   it('the annual report takes RPT-ANN after its year; its print and its Excel carry the code', async () => {
+    const YEAR = yearNow();
     const fx = await setup();
     const year = Number(YEAR);
     expect(
@@ -533,6 +647,10 @@ describe('NUM2 Sustainability — «إصدار نهائي» of the monthly and a
     ).toBe(400);
     const live = await api(fx.t.reem).get(`/sustainability/annual-report/${year - 1}`);
     expect(live.body).toMatchObject({ canIssue: true, issuable: true, issued: { current: null } });
+    // Before any issue, the live print says it has no official number.
+    expect((await api(fx.t.ceo).get(`/sustainability/annual-report/${year - 1}/print`)).text).toContain(
+      'بلا رقم رسمي',
+    );
     const issued = await api(fx.t.reem).post('/sustainability/reports/issued', {
       kind: 'annual',
       period: String(year - 1),
@@ -552,28 +670,19 @@ describe('NUM2 Sustainability — «إصدار نهائي» of the monthly and a
     expect((await api(fx.t.omar).get(`/sustainability/reports/issued/${issued.body._id}/print`)).status).toBe(
       403,
     );
-    // The live print says it has no official number.
+    // After it, the live print names the issued copy: its figures are computed now.
     expect((await api(fx.t.ceo).get(`/sustainability/annual-report/${year - 1}/print`)).text).toContain(
-      'بلا رقم رسمي',
+      `وليست النسخة الصادرة RPT-ANN-${YEAR}-001`,
     );
-    const binary = (r: request.Test) =>
-      r.buffer(true).parse((res, cb) => {
-        const chunks: Buffer[] = [];
-        res.on('data', (c: Buffer) => chunks.push(c));
-        res.on('end', () => cb(null, Buffer.concat(chunks)));
-      });
     expect((await api(fx.t.sara).get(`/sustainability/reports/issued/${issued.body._id}/xlsx`)).status).toBe(
       403,
     );
-    const file = await binary(
-      request(app()).get(`/api/v1/sustainability/reports/issued/${issued.body._id}/xlsx`).set(auth(fx.t.ceo)),
-    );
-    expect(file.status).toBe(200);
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(file.body as unknown as ArrayBuffer);
-    const cells: string[] = [];
-    wb.worksheets[0].eachRow((r) => r.eachCell((c) => cells.push(String(c.value ?? ''))));
+    const cells = await cellsOf(fx.t.ceo, `/sustainability/reports/issued/${issued.body._id}/xlsx`);
     expect(cells).toContain(`RPT-ANN-${YEAR}-001`);
+    // The live Excel names the issued copy: its figures are computed now.
+    expect(await cellsOf(fx.t.ceo, `/sustainability/annual-report/${year - 1}/xlsx`)).toContain(
+      `أرقام حية محسوبة الآن، وليست النسخة الصادرة RPT-ANN-${YEAR}-001`,
+    );
     expect(cells.some((c) => c.includes('الأثر'))).toBe(false);
     expect(
       await AuditLog.exists({
