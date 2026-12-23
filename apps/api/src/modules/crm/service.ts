@@ -1043,8 +1043,12 @@ export interface MarketingLeadOrigin {
    */
   record?: { type: string; id: string };
 }
+/** Who refers a lead through the public route; also run by the route before the body is read (403 before 400 — QA API-2). */
+export async function requireLeadReferrer(req: AuthedRequest): Promise<void> {
+  if (!(await canReferLeads(req))) throw forbidden('إحالة العملاء المحتملين من صلاحيات خدمة العملاء');
+}
 export async function createLead(req: AuthedRequest, input: CreateLeadInput, marketing?: MarketingLeadOrigin) {
-  if (!marketing && !(await canReferLeads(req))) throw forbidden('إحالة العملاء المحتملين من صلاحيات خدمة العملاء');
+  if (!marketing) await requireLeadReferrer(req);
   const targetDepartmentId = await departmentIdByCode(input.targetDepartment);
   if (!targetDepartmentId) throw badRequest('القسم المستهدف غير معرّف');
   if (input.customerId && !(await Customer.exists({ _id: input.customerId, deletedAt: null })))

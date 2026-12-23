@@ -88,9 +88,15 @@ async function loadReadable(req: AuthedRequest, r: Reach, id: string) {
   return f;
 }
 
+const NOT_AN_UPLOADER = 'يرفع ملفات الحملات موظفو التسويق';
+/** Who uploads at all, checked by the routes before the body is read (403 before 400 — QA API-2). */
+export function requireCampaignFileUploader(req: AuthedRequest): void {
+  if (!reachOf(req).marketing) throw forbidden(NOT_AN_UPLOADER);
+}
+
 /** The campaign the caller uploads to: a Marketing member who may refer leads on its project. */
 async function uploadableCampaign(req: AuthedRequest, r: Reach, campaignId: string) {
-  if (!r.marketing) throw forbidden('يرفع ملفات الحملات موظفو التسويق');
+  if (!r.marketing) throw forbidden(NOT_AN_UPLOADER);
   const c = OID.test(campaignId) ? await MktCampaign.findOne({ _id: campaignId, deletedAt: null }) : null;
   const p = c ? await MktProject.findOne({ _id: c.projectId, deletedAt: null }) : null;
   if (!c || !p || !(await canOnProject(req, 'marketing.campaigns', 'view', p)))
@@ -337,7 +343,7 @@ export async function addCampaignFileVersion(
   input: AddMktCampaignFileVersionInput,
 ) {
   const r = reachOf(req);
-  if (!r.marketing) throw forbidden('يرفع ملفات الحملات موظفو التسويق');
+  if (!r.marketing) throw forbidden(NOT_AN_UPLOADER);
   const f = await loadReadable(req, r, id);
   const { c } = await uploadableCampaign(req, r, str(f.campaignId));
   await checkExcel(req, input.fileId);

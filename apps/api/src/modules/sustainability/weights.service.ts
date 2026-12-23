@@ -15,6 +15,7 @@ export {
   monthlyMaterialKg,
   receiptFilter,
   receiptSources,
+  requireReceiptWriter,
   summarize,
   weightsSummary,
 } from '../ops/weights/service';
