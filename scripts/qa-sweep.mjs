@@ -27,7 +27,7 @@
  *   --concurrency <n>       accounts walked at the same time (default 4)
  *   --ui-minutes <n>        stop opening pages after n minutes (default 30)
  *   --api-minutes <n>       stop the API sweep after n minutes (default 12)
- *   --max-pages <n>         pages per account (default 90)
+ *   --max-pages <n>         pages per account (default 150)
  *   --enroll-mfa            enrol the second factor where the account requires it (local database only)
  *   --admin                 also walk as the seed's system admin: its temporary password is changed to a random one,
  *                           kept in .data/qa-sweep/admin-password.txt (the runner's database; locally, your admin's
@@ -55,6 +55,8 @@ import {
   flattenKeys,
   guardFor,
   listOf,
+  looksLikeJson,
+  findRawIds,
   normalizeMessage,
   paramValue,
 } from './qa-sweep/classify.mjs';
@@ -92,7 +94,7 @@ const ONLY_ACCOUNTS = option('accounts')
 const CONCURRENCY = Math.max(1, Number(option('concurrency', '4')));
 const UI_MS = Number(option('ui-minutes', '30')) * 60_000;
 const API_MS = Number(option('api-minutes', '12')) * 60_000;
-const MAX_PAGES = Number(option('max-pages', '90')) || 90;
+const MAX_PAGES = Number(option('max-pages', '150')) || 150;
 const ENROLL_MFA = flag('enroll-mfa');
 const WITH_ADMIN = flag('admin');
 const OUT = resolve(root, option('out', '.data/qa-sweep'));
@@ -290,22 +292,25 @@ async function linksOf(page, selector = 'a[href]') {
 function textFindings(scan, { pattern, href, account, width }) {
   const area = areaOf(pattern);
   const base = { area, account, width, example: href };
-  if (scan.routeError) add({ ...base, kind: 'route-error', where: pattern, detail: ROUTE_ERROR });
+  if (scan.routeError) {
+    // The error screen prints the exception: one finding, not its words read as text.
+    add({ ...base, kind: 'route-error', where: pattern, detail: ROUTE_ERROR });
+    return;
+  }
   if (scan.hasMain && scan.mainTextLength < 3 && scan.media === 0)
     add({ ...base, kind: 'blank', where: pattern, detail: 'محتوى <main> فاضي' });
   for (const piece of [...scan.texts, ...scan.attrs]) {
+    if (looksLikeJson(piece.t)) continue;
     // The shell (menu, top and bottom bars) repeats on every page: one finding for all of them.
     const where = piece.main ? pattern : '(الإطار المشترك)';
-    const fArea = piece.main ? area : '';
+    const text = { ...base, area: piece.main ? area : '', where, context: piece.t.slice(0, 80) };
     const rawKeys = findRawKeys(piece.t, LOCALE_KEYS);
-    for (const k of rawKeys) add({ ...base, area: fArea, kind: 'raw-key', where, detail: k });
-    for (const v of findBadValues(piece.t))
-      add({ ...base, area: fArea, kind: 'bad-value', where, detail: `${v} — «${piece.t.slice(0, 80)}»` });
-    const latin = findLatin(piece.t, { ltr: piece.ltr, rawKeys });
-    for (const w of latin.english)
-      add({ ...base, area: fArea, kind: 'english-ui', where, detail: `${w} — «${piece.t.slice(0, 80)}»` });
-    for (const w of latin.enums)
-      add({ ...base, area: fArea, kind: 'enum-value', where, detail: `${w} — «${piece.t.slice(0, 80)}»` });
+    for (const k of rawKeys) add({ ...text, kind: 'raw-key', token: k });
+    for (const v of findBadValues(piece.t)) add({ ...text, kind: 'bad-value', token: v });
+    for (const id of findRawIds(piece.t)) add({ ...text, kind: 'raw-id', token: id });
+    const latin = findLatin(piece.t.replace(/[0-9a-f]{24}/gi, ' '), { ltr: piece.ltr, rawKeys });
+    for (const w of latin.english) add({ ...text, kind: 'english-ui', token: w });
+    for (const w of latin.enums) add({ ...text, kind: 'enum-value', token: w });
     for (const w of piece.attr ? [] : latin.other) {
       const e = latinWords.get(w) ?? { count: 0, pages: new Set() };
       e.count++;
@@ -373,7 +378,7 @@ async function startAccount(browser, account) {
   account.links = ['/', ...account.menu, ...(await linksOf(page))];
 }
 
-async function visit(account, href, uiDeadline) {
+async function visit(account, href, uiDeadline, from) {
   const route = matchRoute(href, patterns);
   if (!route) return [];
   const key = route.pattern;
@@ -403,8 +408,7 @@ async function visit(account, href, uiDeadline) {
           example: href,
           where: route.pattern,
           kind: fromMenu ? 'menu-forbidden' : 'link-forbidden',
-          detail:
-            outcome.kind === 'not-found' ? NOT_FOUND : outcome.kind === 'refused' ? 'رسالة رفض' : FORBIDDEN,
+          detail: `${outcome.kind === 'not-found' ? NOT_FOUND : outcome.kind === 'refused' ? 'رسالة رفض' : FORBIDDEN}${from && !fromMenu ? ` — الرابط في ${from}` : ''}`,
         });
       return outcome.kind === 'redirect' ? await linksOf(page) : [];
     }
@@ -443,11 +447,14 @@ async function walk(account, uiDeadline) {
   account.done = new Set();
   const queue = [...new Set(account.links)];
   const queued = new Set(queue);
+  const from = new Map(); // a link → the page it was found on
   while (queue.length && account.pages < MAX_PAGES && Date.now() < uiDeadline) {
     const href = queue.shift();
-    for (const l of await visit(account, href, uiDeadline)) {
+    const here = matchRoute(href, patterns)?.pattern ?? href;
+    for (const l of await visit(account, href, uiDeadline, from.get(href))) {
       if (queued.has(l)) continue;
       queued.add(l);
+      from.set(l, here);
       queue.push(l);
     }
   }

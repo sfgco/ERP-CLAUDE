@@ -34,6 +34,7 @@ export const KINDS = {
   'get-timeout': { severity: 'medium', ar: 'مسار قراءة ما رد خلال المهلة' },
   'english-ui': { severity: 'medium', ar: 'كلمة إنجليزية في نص الواجهة' },
   'enum-value': { severity: 'medium', ar: 'قيمة داخلية (enum) ظاهرة بدل اسمها العربي' },
+  'raw-id': { severity: 'medium', ar: 'رقم داخلي (معرّف قاعدة البيانات) ظاهر بدل الاسم' },
   'mutation-validation-first': {
     severity: 'low',
     ar: 'التحقق من البيانات قبل الصلاحية لحساب ممنوع (400/422)',
@@ -113,7 +114,9 @@ export const UI_WORDS = new Set(
     'nothing found results result loading… unauthorized forbidden denied welcome dashboard report reports tasks ' +
     'task calendar notifications profile user users role roles department departments employee employees customer ' +
     'customers request requests ticket tickets attachment attachments file files comment comments assign assigned ' +
-    'assignee approve reject done completed cancelled canceled overdue late progress state'
+    'assignee approve reject done completed cancelled canceled overdue late progress state submitted accept ' +
+    'accepted declined decline posted post working broken damaged available reserved delivered returned ' +
+    'scheduled confirmed postponed system manual imported computed paid unpaid partial'
   ).split(/\s+/),
 );
 
@@ -148,6 +151,19 @@ export function findLatin(text, { ltr = false, rawKeys = [] } = {}) {
     else other.add(w);
   }
   return { english: [...english], enums: [...enums], other: [...other] };
+}
+
+/**
+ * Text that is data in a machine format — a JSON value shown on purpose (the system admin's settings): not read for
+ * keys, internal values, Latin words or «null».
+ */
+export function looksLikeJson(text) {
+  return /^\s*[[{]/.test(String(text)) && /["\]}:]/.test(String(text));
+}
+
+/** A database id shown as text instead of a name (24 hexadecimal characters). */
+export function findRawIds(text) {
+  return [...new Set([...String(text).matchAll(/(?<![0-9a-f])[0-9a-f]{24}(?![0-9a-f])/gi)].map((m) => m[0]))];
 }
 
 /** Broken values shown as text: «Invalid Date», «NaN», «undefined», «null», «[object Object]», «Infinity». */

@@ -6,11 +6,15 @@
 import { KINDS, SEVERITY, SEVERITY_ORDER } from './classify.mjs';
 import { areaName } from '../mobile-check/routes.mjs';
 
-/** One finding: { kind, area, where (page pattern or `METHOD /api/v1/…`), detail, account, width?, example? }. */
+/**
+ * One finding: { kind, area, where (page pattern or `METHOD /api/v1/…`), detail, account, width?, example? }. A text
+ * finding carries `token` (the key, the word, the value) and `context` instead of `detail`: the tokens of one kind on
+ * one page are one row («fin.inv.notes، fin.inv.total — «…»»), since they share a cause more often than not.
+ */
 export function group(findings) {
   const groups = new Map();
   for (const f of findings) {
-    const key = `${f.kind}|${f.where}|${f.detail}`;
+    const key = f.token !== undefined ? `${f.kind}|${f.where}` : `${f.kind}|${f.where}|${f.detail}`;
     let g = groups.get(key);
     if (!g) {
       g = {
@@ -19,6 +23,8 @@ export function group(findings) {
         area: f.area ?? '',
         where: f.where,
         detail: f.detail,
+        context: f.context,
+        tokens: new Set(),
         example: f.example ?? f.where,
         accounts: new Set(),
         widths: new Set(),
@@ -27,11 +33,23 @@ export function group(findings) {
       groups.set(key, g);
     }
     g.count++;
+    if (f.token !== undefined) g.tokens.add(f.token);
     if (f.account) g.accounts.add(f.account);
     if (f.width) g.widths.add(f.width);
   }
+  const detailOf = (g) => {
+    if (!g.tokens.size) return g.detail;
+    const t = [...g.tokens];
+    return `${t.slice(0, 8).join('، ')}${t.length > 8 ? ` و${t.length - 8} غيرها` : ''}${g.context ? ` — «${g.context}»` : ''}`;
+  };
   return [...groups.values()]
-    .map((g) => ({ ...g, accounts: [...g.accounts].sort(), widths: [...g.widths].sort((a, b) => a - b) }))
+    .map(({ tokens, context: _context, ...g }) => ({
+      ...g,
+      detail: detailOf({ ...g, tokens, context: _context }),
+      tokens: [...tokens],
+      accounts: [...g.accounts].sort(),
+      widths: [...g.widths].sort((a, b) => a - b),
+    }))
     .sort(
       (a, b) =>
         SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity) ||

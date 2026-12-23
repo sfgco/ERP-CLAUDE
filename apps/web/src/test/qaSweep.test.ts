@@ -28,6 +28,8 @@ interface ClassifyApi {
     o?: { ltr?: boolean; rawKeys?: string[] },
   ): { english: string[]; enums: string[]; other: string[] };
   findBadValues(text: string): string[];
+  findRawIds(text: string): string[];
+  looksLikeJson(text: string): boolean;
   classifyBrowserResponse(r: { status: number; path: string; fromMenu: boolean }): string | null;
   classifyGet(r: { status: number; hasParam: boolean }): string | null;
   classifyMutation(r: { status: number }): string | null;
@@ -40,6 +42,8 @@ interface ClassifyApi {
 interface ReportApi {
   group(findings: Record<string, unknown>[]): {
     kind: string;
+    where: string;
+    detail: string;
     severity: string;
     accounts: string[];
     widths: number[];
@@ -98,6 +102,23 @@ describe('check:qa — what a page shows', () => {
       ['[object Object]', 'null', 'undefined'].sort(),
     );
     expect(c.findBadValues('Nullable annulled')).toEqual([]);
+  });
+});
+
+describe('check:qa — machine text and states', () => {
+  it('leaves JSON shown on purpose alone, and finds a database id shown instead of a name', async () => {
+    const c = await load<ClassifyApi>('classify.mjs');
+    expect(c.looksLikeJson('{"rep":null,"manager":null}')).toBe(true);
+    expect(c.looksLikeJson('[1, 2]')).toBe(true);
+    expect(c.looksLikeJson('المسؤول: null')).toBe(false);
+    expect(c.findRawIds('المستلم 6b2b0713b4e3acca40376aca')).toEqual(['6b2b0713b4e3acca40376aca']);
+    expect(c.findRawIds('CSR-2026-00001 و 12345')).toEqual([]);
+  });
+
+  it('reports interface states left in English (asset «working», a stage «submitted»)', async () => {
+    const c = await load<ClassifyApi>('classify.mjs');
+    expect(c.findLatin('الحالة working').english).toEqual(['working']);
+    expect(c.findLatin('submitted — accepted').english).toEqual(['submitted', 'accepted']);
   });
 });
 
@@ -222,5 +243,43 @@ describe('check:qa — the report', () => {
     expect(md).toContain('المشاكل (بعد الدمج): 3');
     expect(md).toContain('حرجة 1');
     expect(md).toContain('`POST /api/v1/ops/x`');
+  });
+
+  it('the keys of one kind on one page are one row, listing them', async () => {
+    const r = await load<ReportApi>('report.mjs');
+    const groups = r.group([
+      {
+        kind: 'raw-key',
+        area: 'finance',
+        where: '/finance/x',
+        token: 'fin.a',
+        context: 'fin.a',
+        account: 'a',
+        width: 1280,
+      },
+      {
+        kind: 'raw-key',
+        area: 'finance',
+        where: '/finance/x',
+        token: 'fin.b',
+        context: 'fin.b',
+        account: 'b',
+        width: 375,
+      },
+      {
+        kind: 'raw-key',
+        area: 'finance',
+        where: '/finance/y',
+        token: 'fin.a',
+        context: 'fin.a',
+        account: 'a',
+        width: 1280,
+      },
+    ]);
+    expect(groups).toHaveLength(2);
+    expect(groups.find((g) => g.where === '/finance/x')).toMatchObject({
+      detail: 'fin.a، fin.b — «fin.a»',
+      accounts: ['a', 'b'],
+    });
   });
 });
