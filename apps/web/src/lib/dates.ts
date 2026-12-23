@@ -31,8 +31,8 @@ export function isoToLocalInput(iso?: string | Date | null): string {
   return `${pick('year')}-${pick('month')}-${pick('day')}T${pick('hour')}:${pick('minute')}`;
 }
 
-/** An ISO instant inside a text: «2026-12-13T06:00:00.000Z», «2026-12-13T09:00:00+03:00». */
-const ISO_IN_TEXT = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:?\d{2})/g;
+/** An ISO instant inside a text: «2026-12-13T06:00:00.000Z», «2026-12-13T06:00:00.123456Z», «2026-12-13T09:00:00+03:00». */
+const ISO_IN_TEXT = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})/g;
 
 /**
  * Every ISO instant written into a log's text shown with `format` (the page's `formatDateTime`: Riyadh time, the reader's

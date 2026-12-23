@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { susRequestActionSchema, type OpsActionDescriptor, type OpsActionField, type OpsPhase, type SusRequestKind } from '@eayni/shared';
+import { SUS_LOG_AR, susRequestActionSchema, type OpsActionDescriptor, type OpsActionField, type OpsPhase, type SusRequestKind } from '@eayni/shared';
 import { badRequest } from '../../core/http/errors';
 import { getWorkflow } from '../../core/workflow/engine';
 import { Attachment } from '../../core/files/model';
@@ -116,7 +116,7 @@ function port(kind: SusRequestKind): OpsSourcePort {
         row,
         facts,
         attachmentIds: r.attachmentIds,
-        log: r.log.map((e: { at: Date; byName: string; type: string; to: string | null; note: string; scheduledAt: Date | null }) => ({ at: e.at, byName: e.byName, labelAr: e.to ?? e.type, note: e.note, scheduledAt: e.scheduledAt })),
+        log: r.log.map((e: { at: Date; byName: string; type: string; to: string | null; note: string; scheduledAt: Date | null }) => ({ at: e.at, byName: e.byName, labelAr: e.to ?? SUS_LOG_AR[e.type] ?? 'غير معروف', note: e.note, scheduledAt: e.scheduledAt })),
         actions,
         sourceLink: `/sustainability/${kind === 'initiative' ? 'initiatives' : 'destruction'}/${id}`,
         extra: { ops: r.ops, receipts: r.receipts, receivedKg: r.receivedKg, materials: r.materialCodes, newFiles: await filesAddedAfterSending(doc) },

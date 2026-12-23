@@ -391,7 +391,7 @@ export function HistoryList({ items }: { items: HistoryEvent[] }) {
               {labelOf('mkt.history.types', e.type)}
               {e.to &&
                 ['state_changed', 'item_status'].includes(e.type) &&
-                ` → ${t(`mkt.history.values.${e.to}`, { defaultValue: e.to })}`}
+                ` ← ${labelOf('mkt.history.values', e.to)}`}
             </span>
             <span className="text-xs text-slate-500 tabular">{formatDateTime(e.at)}</span>
           </div>

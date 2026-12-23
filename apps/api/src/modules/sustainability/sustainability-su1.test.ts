@@ -199,6 +199,10 @@ describe('Sustainability SU1 — initiatives [SUS §6]', () => {
     const job = await api(fx.t.majed).get(`/ops/requests/sus_initiative/${id}`);
     expect(job.status, JSON.stringify(job.body)).toBe(200);
     expect(job.body.source.log.filter((l: { scheduledAt?: string | null }) => l.scheduledAt)).toEqual([expect.objectContaining({ labelAr: 'مجدول', scheduledAt: at })]);
+    // QA-e: a row without a state («تعديل البيانات») is named by its type there, never by its code («edited»).
+    const labels = job.body.source.log.map((l: { labelAr: string }) => l.labelAr);
+    expect(labels).toContain('تعديل البيانات');
+    expect(labels.filter((l: string) => !/[\u0600-\u06FF]/.test(l))).toEqual([]);
     expect(await StageLog.countDocuments({ recordType: 'sustainability_initiative' })).toBeGreaterThanOrEqual(4);
     expect(await AuditLog.countDocuments({ resource: 'sustainability.initiatives', action: 'transition' })).toBe(4);
     for (const type of ['sustainability.initiative.scheduled', 'sustainability.initiative.completed', 'sustainability.receipt.recorded']) expect(await OutboxEvent.exists({ type }), type).toBeTruthy();
