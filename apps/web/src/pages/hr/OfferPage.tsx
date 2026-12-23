@@ -7,6 +7,7 @@ import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { riyadhToday } from '@/lib/dates';
+import { actorLabel, labelOf } from '@/lib/labels';
 import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx, FormActions, DateInput } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
@@ -364,7 +365,7 @@ function OfferDetailView({ id }: { id: string }) {
           <ul className="space-y-1 text-xs text-slate-600">
             {o.stages.map((s) => (
               <li key={s._id}>
-                {formatDateTime(s.at)} — {s.transition}: {s.fromState ?? '—'} → {s.toState} {s.actorEmail ? `(${s.actorEmail})` : ''} {s.reason ? `— ${s.reason}` : ''}
+                {formatDateTime(s.at)} — {labelOf('recruitment.offerTransitions', s.transition)}: {labelOf('recruitment.offerStates', s.fromState)} ← {labelOf('recruitment.offerStates', s.toState)} {s.actorEmail ? `(${actorLabel(s.actorEmail)})` : ''} {s.reason ? `— ${s.reason}` : ''}
               </li>
             ))}
           </ul>

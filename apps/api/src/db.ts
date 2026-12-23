@@ -28,10 +28,23 @@ export function mongooseConnectOptions(indexes: 'connect' | 'deploy', options: C
   };
 }
 
+/**
+ * A deployed stage should use Atlas's standard `mongodb://host1,host2,host3/…` string, not `mongodb+srv://`: the driver
+ * 6.x checks the hosts an SRV lookup returns against the wrong form of the name (GHSA-qmhq-mh7j-xr7c, fixed only in
+ * driver 7 = mongoose 9; DECISIONS §48 «فحص المكتبات»). Returns the warning to log, or undefined.
+ */
+export function srvConnectionWarning(uri: string, production: boolean): string | undefined {
+  return production && /^mongodb\+srv:\/\//i.test(uri.trim())
+    ? 'MONGODB_URI is a mongodb+srv:// string: use the standard mongodb:// host list (DECISIONS §48, GHSA-qmhq-mh7j-xr7c)'
+    : undefined;
+}
+
 export async function connectDb(uri = env().MONGODB_URI, options: ConnectOptions = {}): Promise<typeof mongoose> {
   if (mongoose.connection.readyState === 1) return mongoose;
   if (!connecting) {
     if (!uri) throw new Error('MONGODB_URI is not set');
+    const srv = srvConnectionWarning(uri, isProd());
+    if (srv) logger.warn(srv); // once per container: connectDb caches the connection
     mongoose.set('strictQuery', true);
     connecting = mongoose
       .connect(uri, mongooseConnectOptions(env().MONGO_INDEXES, options))

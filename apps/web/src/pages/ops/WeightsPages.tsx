@@ -14,7 +14,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { useCanOpen } from '@/shared/layout/guards';
 // Moved from the Sustainability folder in O2 (DECISIONS §28 Q8, Q19): the store and its pages are Operations'; the labels
 // stay under `sus.*` (the form is «أوزان الجمعيات والمبادرات») and the Sustainability helpers are reused.
-import { KIND_PATH, kg, query, useSusMeta, type ReceiptCard } from '../sustainability/_data';
+import { KIND_PATH, kg, query, receiptSourceLine, useSusMeta, type ReceiptCard } from '../sustainability/_data';
 import { Attachments, FilesInput, useFiles } from '../sustainability/_ui';
 import { SheetLabel, TAP_ROW } from './_ui';
 
@@ -275,7 +275,7 @@ export function DailyWeightsPage() {
   // QA-c OPS-2 [OPS §7; SUS §10]: the Operations request opens for Operations' readers; Sustainability reads its number.
   const sourceCell = (r: ReceiptCard) => {
     const to = link(r);
-    const label = `${r.sourceNumber} — ${r.sourceLabel ?? ''}`;
+    const label = receiptSourceLine(r);
     if (!to) return OPS_RECEIPT_SOURCE_AR.entity;
     return canOpen(to) ? <Link className="text-brand-700 hover:underline" to={to}>{label}</Link> : label;
   };
@@ -407,7 +407,7 @@ export function DailyWeightsPage() {
       {open && (
         <Dialog open onClose={() => setOpen(null)} title={`${t('sus.weights.number')} ${open.number}`}>
           <div className="space-y-2 text-sm">
-            <p>{`${formatDate(open.receivedOn)} — ${open.entityName} — ${open.region}`}</p>
+            <p>{[formatDate(open.receivedOn), open.entityName, open.region].filter(Boolean).join(' — ')}</p>
             <ul>
               {open.lines.map((l) => (
                 <li key={l.materialCode} className="flex justify-between">

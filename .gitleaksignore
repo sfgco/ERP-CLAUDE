@@ -1,0 +1,4 @@
+# Fingerprints of gitleaks findings (commit:file:rule:line, never a value) that are allowed in the history.
+# Only a REAL secret that has been rotated goes here, after the rotation is confirmed, each with a comment citing its
+# DECISIONS §48 «يحتاج قرار: تدوير مفتاح» line — the procedure is in .gitleaks.toml's header. Test fixtures are
+# allowed in .gitleaks.toml instead. Empty on 2026-12-23: the first scan of the whole history found no secret.

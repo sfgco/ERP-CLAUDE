@@ -6,6 +6,7 @@ import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { useAuth } from '@/lib/auth';
+import { actorLabel } from '@/lib/labels';
 import { Badge, Button, Card, Dialog, Field, PageHeader, QueryError, Select, Spinner, Textarea, cx, FormActions } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import type { PlanRow } from './_h3a';
@@ -91,7 +92,7 @@ export function ImprovementPlanPage() {
                 <li key={i} className="py-2">
                   <div>{r.note}</div>
                   <div className="text-xs text-slate-500 tabular">
-                    {formatDateTime(r.at)} · {r.byEmail} {r.rating ? `· ${t('performance.rating')} ${r.rating}/5` : ''}
+                    {formatDateTime(r.at)} · {actorLabel(r.byEmail)} {r.rating ? `· ${t('performance.rating')} ${r.rating}/5` : ''}
                   </div>
                 </li>
               ))}

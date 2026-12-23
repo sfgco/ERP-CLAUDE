@@ -13,7 +13,7 @@ import { Tabs } from '@/shared/ui/Tabs';
 import { useToast } from '@/shared/ui/Toast';
 import { useHrLookups } from './_data';
 import { DrillNotice, drillParams } from './_drill';
-import { riyals, trainingTone, type NeedRow, type TrainingPlanRow, type TrainingRow } from './_h3a';
+import { departmentsLine, riyals, trainingTone, type NeedRow, type TrainingPlanRow, type TrainingRow } from './_h3a';
 import { TAP, TAP_ROW } from './_ui';
 
 type Tab = 'courses' | 'needs' | 'plan';
@@ -220,7 +220,7 @@ export function TrainingPage() {
                 {plan.items.map((i, idx) => (
                   <tr key={idx}>
                     <Td className="font-medium">{i.title}</Td>
-                    <Td className="text-xs">{i.departmentIds.length ? i.departmentIds.map((d) => lk.deptName(d)).join(t('common.listSeparator')) : t('training.allDepartments')}</Td>
+                    <Td className="text-xs">{departmentsLine(i.departmentIds, lk.deptName)}</Td>
                     <Td className="tabular">Q{i.quarter}</Td>
                     <Td className="tabular text-xs">{riyals(i.estimatedCostHalalas)}</Td>
                     <Td className="tabular text-xs">{i.needIds.length}</Td>
