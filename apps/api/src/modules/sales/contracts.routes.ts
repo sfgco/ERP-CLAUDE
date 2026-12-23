@@ -13,6 +13,7 @@ import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
 import { requireAuth } from '../../core/auth/middleware';
 import { authorize } from '../../core/rbac/authorize';
+import { contractClassifications } from './coding';
 import * as svc from './contracts.service';
 import { requestBilling } from './billing';
 import { billingRequestSchema } from '@eayni/shared';
@@ -36,6 +37,15 @@ contractsRouter.get(
   validate(listContractsQuerySchema, 'query'),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json(await svc.listContracts(req, req.query as unknown as svc.ListContractsQuery));
+  }),
+);
+/** NUM2 [POL-ADM-001; DECISIONS §47]: the contract classifications (`CTR-*`) of «سجل الترميز», for the contract form. */
+contractsRouter.get(
+  '/classifications',
+  requireAuth(),
+  authorize('sales.contracts', 'view'),
+  asyncHandler(async (_req, res) => {
+    res.json({ items: await contractClassifications() });
   }),
 );
 contractsRouter.get(
@@ -87,15 +97,19 @@ contractsRouter.post(
   validate(createContractSchema.omit({ customerId: true, renewalOf: true })),
   asyncHandler(async (req: AuthedRequest, res) => {
     const prev = await svc.getContract(req, req.params.id);
-    res
-      .status(201)
-      .json(
-        await svc.createContract(req, {
-          ...(req.body as z.infer<typeof createContractSchema>),
-          customerId: String(prev.customerId),
-          renewalOf: req.params.id,
-        }),
-      );
+    const body = req.body as z.infer<typeof createContractSchema>;
+    res.status(201).json(
+      await svc.createContract(req, {
+        ...body,
+        // A renewal is the same contract again unless the form says otherwise: its type, its request and its coding
+        // classification carry over (DECISIONS §47 NUM2).
+        contractType: body.contractType ?? prev.contractType ?? undefined,
+        requestId: body.requestId ?? (prev.requestId ? String(prev.requestId) : undefined),
+        codeClassification: body.codeClassification ?? prev.codeClassification ?? undefined,
+        customerId: String(prev.customerId),
+        renewalOf: req.params.id,
+      }),
+    );
   }),
 );
 contractsRouter.post(

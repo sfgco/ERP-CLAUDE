@@ -46,6 +46,8 @@ export interface QuoteLine {
 export interface QuoteRow {
   _id: string;
   number: string;
+  /** NUM2 [POL-ADM-001; DECISIONS §47]: the official code `QTN-GEN-…`, from the approval on; `number` is the internal reference. */
+  code?: string;
   version: number;
   customerId: string;
   customerName?: string;
@@ -122,6 +124,9 @@ export type ContainerSpec = Partial<Record<(typeof CONTAINER_SPEC_FIELDS)[number
 export interface ContractRow {
   _id: string;
   number: string;
+  /** NUM2: the official code `CTR-…`, issued when the contract became «ساري»; a draft has none. */
+  code?: string;
+  codeClassification?: string;
   customerId: string;
   customerName?: string;
   contractType?: string;
@@ -135,6 +140,7 @@ export interface ContractRow {
   yearOrMore: boolean;
 }
 export interface ContractDetail extends ContractRow {
+  codeClassificationAr?: string;
   billingRequest?: { at: string; byName: string; note?: string };
   items: {
     itemId?: string;
@@ -164,6 +170,7 @@ export interface ContractDetail extends ContractRow {
   certificates: {
     _id: string;
     number: string;
+    code?: string;
     issuedAt: string;
     attachmentId: string;
     sendLog: { at: string; to: string[] }[];
@@ -287,6 +294,20 @@ export const useContract = (id: string) =>
     queryKey: ['sales', 'contract', id],
     queryFn: () => get<ContractDetail>(`/sales/contracts/${id}`),
     enabled: !!id,
+  });
+/** NUM2 [POL-ADM-001; DECISIONS §47]: the contract classifications (`CTR-*`) of «سجل الترميز». */
+export interface ContractClassification {
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  active: boolean;
+}
+export const useContractClassifications = (enabled = true) =>
+  useQuery({
+    queryKey: ['sales', 'contract-classifications'],
+    queryFn: () => get<{ items: ContractClassification[] }>('/sales/contracts/classifications'),
+    enabled,
+    staleTime: 5 * 60_000,
   });
 export const useInvoices = (params: Record<string, string | number | boolean | undefined>) =>
   useQuery({

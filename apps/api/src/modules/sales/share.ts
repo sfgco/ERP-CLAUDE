@@ -14,6 +14,7 @@ export async function contractsForShare(customerId: unknown) {
   return rows.map((c) => ({
     _id: String(c._id),
     number: c.number,
+    code: c.code ?? null, // NUM2 [DECISIONS §47]: the official code the customer knows
     contractType: c.contractType ?? '',
     startDate: c.startDate,
     endDate: c.endDate,
@@ -24,13 +25,13 @@ export async function contractsForShare(customerId: unknown) {
   }));
 }
 /** The signed file of one contract of this customer — only for a caller the policy allows (`contract_file`). */
-export async function contractFileForShare(customerId: unknown, contractId: string): Promise<{ attachmentIds: string[]; number: string } | null> {
-  const c = await SalesContract.findOne({ _id: contractId, customerId, deletedAt: null }).select('number signedFileAttachmentId').lean();
+export async function contractFileForShare(customerId: unknown, contractId: string): Promise<{ attachmentIds: string[]; number: string; code: string | null } | null> {
+  const c = await SalesContract.findOne({ _id: contractId, customerId, deletedAt: null }).select('number code signedFileAttachmentId').lean();
   if (!c) return null;
   // «العقد المتفق عليه ومرفقاته»: the signed file and the files attached to the contract's history.
   const events = await ContractEvent.find({ contractId: c._id }).select('data').lean();
   const attached = events.flatMap((e) => ((e.data as { attachmentIds?: unknown[] } | undefined)?.attachmentIds ?? []).map(String));
-  return { number: c.number, attachmentIds: [...new Set([...(c.signedFileAttachmentId ? [String(c.signedFileAttachmentId)] : []), ...attached])] };
+  return { number: c.number, code: c.code ?? null, attachmentIds: [...new Set([...(c.signedFileAttachmentId ? [String(c.signedFileAttachmentId)] : []), ...attached])] };
 }
 
 /** «طلبات الجمع السابقة والحالية»، «آخر زيارة ميدانية ونتيجتها»، «حالة الطلب أو الخدمة». */
@@ -60,7 +61,7 @@ export async function requestsForShare(customerId: unknown) {
 /** «الشهادات والتقارير السابقة القابلة للمشاركة» — Sales' cooperation certificates. */
 export async function certificatesForShare(customerId: unknown) {
   const rows = await CooperationCertificate.find({ customerId }).sort({ issuedAt: -1 }).limit(20).lean();
-  return rows.map((c) => ({ _id: String(c._id), number: c.number, kindAr: 'شهادة تعاون', issuedAt: c.issuedAt, attachmentId: String(c.attachmentId) }));
+  return rows.map((c) => ({ _id: String(c._id), number: c.number, code: c.code ?? null, kindAr: 'شهادة تعاون', issuedAt: c.issuedAt, attachmentId: String(c.attachmentId) }));
 }
 
 /**

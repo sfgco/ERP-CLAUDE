@@ -38,6 +38,7 @@ export interface CustomerDocs {
     | {
         _id: string;
         number: string;
+        code: string | null;
         contractType: string | null;
         state: string;
         stateAr: string;
@@ -50,6 +51,7 @@ export interface CustomerDocs {
     | {
         _id: string;
         number: string;
+        code: string | null;
         version: number;
         state: string;
         stateAr: string;
@@ -150,7 +152,9 @@ export function CustomerDocumentsTab({ customerId }: { customerId: string }) {
         rows.map((c) => (
           <li key={c._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <Link to={`/sales/contracts/${c._id}`} className={`hover:underline ${TAP_BLOCK}`}>
-              <span className="tabular text-xs text-slate-500">{c.number}</span>{' '}
+              <span dir="ltr" className="tabular text-xs text-slate-500">
+                {c.code ?? c.number}
+              </span>{' '}
               <span className="font-medium">{c.contractType ?? t('sales.customers.docs.contracts')}</span>
               <span className="block text-xs text-slate-500">
                 {t('sales.customers.docs.period')}: {formatDate(c.startDate)} – {formatDate(c.endDate)}
@@ -173,7 +177,9 @@ export function CustomerDocumentsTab({ customerId }: { customerId: string }) {
         rows.map((x) => (
           <li key={x._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <Link to={`/sales/quotes/${x._id}`} className={`hover:underline ${TAP_BLOCK}`}>
-              <span className="tabular text-xs text-slate-500">{x.number}</span>
+              <span dir="ltr" className="tabular text-xs text-slate-500">
+                {x.code ?? x.number}
+              </span>
               {x.version > 1 && <span className="text-xs text-slate-500"> v{x.version}</span>}{' '}
               {x.directSale && <Badge tone="brand">{t('sales.customers.docs.directSale')}</Badge>}
             </Link>

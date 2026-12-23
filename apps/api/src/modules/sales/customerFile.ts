@@ -134,6 +134,7 @@ export async function customerDocuments(req: AuthedRequest, customerId: string) 
       contracts?.map((c) => ({
         _id: String(c._id),
         number: c.number,
+        code: c.code ?? null, // NUM2 [DECISIONS §47]: the official code, once «ساري»
         contractType: c.contractType ?? null,
         state: c.state,
         stateAr: SALES_CONTRACT_STATE_AR[c.state as keyof typeof SALES_CONTRACT_STATE_AR] ?? c.state,
@@ -145,6 +146,7 @@ export async function customerDocuments(req: AuthedRequest, customerId: string) 
       quotes?.map((q) => ({
         _id: String(q._id),
         number: q.number,
+        code: q.code ?? null, // NUM2: the official code, from the approval on
         version: q.version,
         state: q.state,
         stateAr: QUOTE_STATE_AR[q.state],

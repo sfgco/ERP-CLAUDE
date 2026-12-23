@@ -29,6 +29,8 @@ const quoteLineSchema = new Schema(
 const quoteSchema = new Schema(
   {
     number: { type: String, required: true, unique: true },
+    /** NUM2 [POL-ADM-001; DECISIONS §47 «NUM2: المبيعات»]: the official code `QTN-GEN-…`, issued at the approval. */
+    code: { type: String, index: { unique: true, sparse: true } },
     version: { type: Number, default: 1 },
     previousQuoteId: { type: Schema.Types.ObjectId, ref: 'Quote' },
     /** Set on the previous version when a revision is created, so conversion counts one offer per chain (S4). */
