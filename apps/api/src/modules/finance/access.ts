@@ -1,5 +1,6 @@
 import type { ClientSession } from 'mongoose';
 import type { AuthedRequest } from '../../core/http/context';
+import { perRequest } from '../../core/http/requestMemo';
 import type { UserDoc } from '../../core/auth/model';
 import { User } from '../../core/auth/model';
 import { Department } from '../../core/org/model';
@@ -59,7 +60,11 @@ export interface FinReach {
   /** Departments the user may prepare requests for: managed ∪ delegated. */
   raise: string[];
 }
-export async function finReach(req: AuthedRequest): Promise<FinReach> {
+/** Read once per request when a route's gate already asked (core/http/requestMemo); computed each call otherwise. */
+export function finReach(req: AuthedRequest): Promise<FinReach> {
+  return perRequest(req, 'finance.reach', () => computeFinReach(req));
+}
+async function computeFinReach(req: AuthedRequest): Promise<FinReach> {
   const u = req.auth.user;
   const finance = hasRole(u, ...FINANCE_ROLES);
   const executive = hasRole(u, 'executive');

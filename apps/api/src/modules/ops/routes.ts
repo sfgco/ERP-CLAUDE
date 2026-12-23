@@ -50,7 +50,8 @@ import {
 import { z } from 'zod';
 import { noStore } from '../../core/http/cache';
 import { forbidden } from '../../core/http/errors';
-import { assertManager, opsReach } from './access';
+import { rememberPerRequest } from '../../core/http/requestMemo';
+import { assertDesk, assertManager, opsReach } from './access';
 import * as monthly from './monthlyReport';
 
 /**
@@ -74,6 +75,7 @@ const json = (fn: Handler, status = 200): RequestHandler =>
 const gate =
   (check: (req: AuthedRequest) => Promise<unknown>): RequestHandler =>
   (req, _res, next) => {
+    rememberPerRequest(req); // the service reuses the caller's reach the gate reads
     check(req as AuthedRequest).then(() => next(), next);
   };
 const desk = (message?: string) =>
@@ -81,6 +83,8 @@ const desk = (message?: string) =>
     if (!(await opsReach(req)).desk) throw forbidden(message);
   });
 const manager = (message: string) => gate((req) => assertManager(req, message));
+/** The intake's and the visits' desk steps: `assertDesk` with its own words, as the services call it first. */
+const deskStep = gate((req) => assertDesk(req));
 const receiptWriter = (asManager = false) => gate((req) => weights.requireReceiptWriter(req, asManager));
 const r = opsRouter;
 
@@ -94,12 +98,12 @@ r.post('/teams', ...authed, manager('إدارة الفرق لمدير التشغ
 r.put('/teams/:id', ...authed, manager('إدارة الفرق لمدير التشغيل'), validate(opsTeamSchema), json((req) => svc.saveTeam(req, req.params.id, req.body)));
 r.get('/requests', ...authed, validate(listOpsJobsQuerySchema, 'query'), json((req) => jobs.listJobs(req, req.query as never)));
 r.get('/requests/:type/:id', ...authed, json((req) => jobs.getJob(req, req.params.type, req.params.id)));
-r.patch('/requests/:type/:id', ...authed, validate(updateOpsJobSchema), json((req) => jobs.updateJob(req, req.params.type, req.params.id, req.body)));
-r.post('/requests/:type/:id/actions', ...authed, validate(opsJobActionSchema), json((req) => jobs.actOnJob(req, req.params.type, req.params.id, req.body)));
+r.patch('/requests/:type/:id', ...authed, deskStep, validate(updateOpsJobSchema), json((req) => jobs.updateJob(req, req.params.type, req.params.id, req.body)));
+r.post('/requests/:type/:id/actions', ...authed, deskStep, validate(opsJobActionSchema), json((req) => jobs.actOnJob(req, req.params.type, req.params.id, req.body)));
 // OR9 [SAL §5.6; DECISIONS §44 Q38 (c)]: a scrap request's follow-up tasks, raised and marked through Sales' service.
-r.post('/requests/:type/:id/tasks', ...authed, validate(opsScrapTaskSchema), json((req) => jobs.addJobTask(req, req.params.type, req.params.id, req.body), 201));
-r.patch('/requests/:type/:id/tasks/:taskId', ...authed, validate(opsScrapTaskUpdateSchema), json((req) => jobs.updateJobTask(req, req.params.type, req.params.id, req.params.taskId, req.body)));
-r.post('/requests/:type/:id/contacted', ...authed, validate(opsCustomerContactSchema), json((req) => jobs.recordCustomerContact(req, req.params.type, req.params.id, req.body)));
+r.post('/requests/:type/:id/tasks', ...authed, deskStep, validate(opsScrapTaskSchema), json((req) => jobs.addJobTask(req, req.params.type, req.params.id, req.body), 201));
+r.patch('/requests/:type/:id/tasks/:taskId', ...authed, deskStep, validate(opsScrapTaskUpdateSchema), json((req) => jobs.updateJobTask(req, req.params.type, req.params.id, req.params.taskId, req.body)));
+r.post('/requests/:type/:id/contacted', ...authed, deskStep, validate(opsCustomerContactSchema), json((req) => jobs.recordCustomerContact(req, req.params.type, req.params.id, req.body)));
 
 // ---- O2: visits, the field screen, weights and materials [OPS §2.2, §2.4, §3; SUS §10] ----------------------
 
@@ -119,9 +123,9 @@ r.get('/visits/:id', ...authed, json((req) => visits.getVisit(req, req.params.id
 r.patch('/visits/:id', ...authed, validate(opsVisitUpdateSchema), json((req) => visits.updateVisit(req, req.params.id, req.body)));
 r.post('/visits/:id/weights', ...authed, validate(opsVisitWeightsSchema), json((req) => visits.recordWeights(req, req.params.id, req.body)));
 r.post('/visits/:id/actions', ...authed, validate(opsVisitActionSchema), json((req) => visits.visitAction(req, req.params.id, req.body)));
-r.post('/visits/:id/move', ...authed, validate(opsVisitMoveSchema), json((req) => visits.moveVisit(req, req.params.id, req.body)));
+r.post('/visits/:id/move', ...authed, manager('نقل الزيارة لمدير التشغيل'), validate(opsVisitMoveSchema), json((req) => visits.moveVisit(req, req.params.id, req.body)));
 r.get('/requests/:type/:id/schedule', ...authed, json((req) => visits.jobSchedule(req, req.params.type, req.params.id)));
-r.post('/requests/:type/:id/visits', ...authed, validate(createOpsVisitSchema), json((req) => visits.createVisit(req, req.params.type, req.params.id, req.body), 201));
+r.post('/requests/:type/:id/visits', ...authed, deskStep, validate(createOpsVisitSchema), json((req) => visits.createVisit(req, req.params.type, req.params.id, req.body), 201));
 // OPS-s [SUS §6.2, §9; OPS §2.4; DECISIONS §43 Q21–Q23]: «صور الزيارة ومستنداتها» — a source request's visits and their files,
 // read-only, for whoever the source module lets open the request (an initiative, a free destruction request); 404 otherwise.
 r.get('/sources/:type/:id/visits', ...authed, json((req) => visits.visitsOfSource(req, { sourceType: req.params.type, sourceId: req.params.id })));
@@ -171,9 +175,15 @@ r.get('/vehicles', ...authed, json((req) => vehicles.listVehicles(req, { region:
 r.post('/vehicles', ...authed, manager('إضافة المركبات لمدير التشغيل'), validate(createOpsVehicleSchema), json((req) => vehicles.createVehicle(req, req.body), 201));
 r.post('/vehicles/bookings', ...authed, desk('حجز المركبات لموظفي التشغيل'), validate(opsBookingSchema), json((req) => vehicles.bookVehicle(req, req.body), 201));
 r.post('/vehicles/bookings/:id/cancel', ...authed, desk(), validate(z.object({ reason: z.string().trim().max(500).optional() }).strict()), json((req) => vehicles.cancelBooking(req, req.params.id, req.body.reason)));
+// The desk sets a vehicle's status and the manager (on the desk) alone «إيقاف»: the gate asks for the desk, in the
+// service's words for the status asked; the manager's rule stays in `setVehicleStatus`.
+const vehicleStatusSetter = gate(async (req) => {
+  if (!(await opsReach(req)).desk)
+    throw forbidden((req.body as { status?: unknown } | undefined)?.status === 'unavailable' ? 'إيقاف المركبة لمدير التشغيل' : undefined);
+});
 r.get('/vehicles/:id', ...authed, json((req) => vehicles.getVehicle(req, req.params.id)));
 r.patch('/vehicles/:id', ...authed, manager('تعديل بيانات المركبات لمدير التشغيل'), validate(updateOpsVehicleSchema), json((req) => vehicles.updateVehicle(req, req.params.id, req.body)));
-r.post('/vehicles/:id/status', ...authed, desk(), validate(opsVehicleStatusSchema), json((req) => vehicles.setVehicleStatus(req, req.params.id, req.body)));
+r.post('/vehicles/:id/status', ...authed, vehicleStatusSetter, validate(opsVehicleStatusSchema), json((req) => vehicles.setVehicleStatus(req, req.params.id, req.body)));
 r.get('/availability', ...authed, validate(opsAvailabilityQuerySchema, 'query'), json((req) => vehicles.availability(req, req.query as never)));
 r.get('/deliveries', ...authed, json((req) => vehicles.deliveries(req)));
 

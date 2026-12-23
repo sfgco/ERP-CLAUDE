@@ -39,6 +39,7 @@ import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
 import { requireAuth } from '../../core/auth/middleware';
 import { forbidden } from '../../core/http/errors';
+import { rememberPerRequest } from '../../core/http/requestMemo';
 import { mayEditParties } from '../../core/parties/finance.service';
 import { prcReach, type PrcReach } from './access';
 import * as requests from './requests.service';
@@ -75,6 +76,7 @@ const json = (fn: Handler, status = 200): RequestHandler =>
 const gate =
   (check: (req: AuthedRequest) => Promise<unknown>): RequestHandler =>
   (req, _res, next) => {
+    rememberPerRequest(req); // the service reuses the caller's reach the gate reads
     check(req as AuthedRequest).then(() => next(), next);
   };
 const reach = (allowed: (r: PrcReach) => boolean, message: string) =>
@@ -89,6 +91,9 @@ const partyAdder = gate(async (req) => {
   if (!(await mayEditParties(req))) throw forbidden('تضيف المالية الموردين إلى سجل الأطراف');
 });
 const invoiceWorker = reach((r) => r.staff, 'فواتير الموردين يرفعها قسم المشتريات');
+const requestRaiser = reach((r) => r.raise.length > 0, 'يرفع طلب الشراء مديرو الأقسام والموظفون المفوضون منهم');
+const caseEditor = reach((r) => r.staff, 'ملف المشتريات يعدّله قسم المشتريات');
+const caseActor = reach((r) => r.staff, 'هذا الإجراء لقسم المشتريات');
 const invoiceSender = gate(async (req) => {
   const r = await prcReach(req);
   if (!r.staff) throw forbidden('فواتير الموردين يرفعها قسم المشتريات');
@@ -108,7 +113,7 @@ r.put('/settings/:key', ...authed, settingsEditor, validate(prcSettingSchema), j
 
 // ---- P1: the purchase request, department side [PRC §2; EP §9.1] -------------------------------------------
 r.get('/requests', ...authed, validate(prcRequestListQuerySchema, 'query'), json((req) => requests.listRequests(req, req.query as never)));
-r.post('/requests', ...authed, validate(prcRequestInputSchema), json((req) => requests.createRequest(req, req.body), 201));
+r.post('/requests', ...authed, requestRaiser, validate(prcRequestInputSchema), json((req) => requests.createRequest(req, req.body), 201));
 r.get('/requests/:id', ...authed, json((req) => requests.getRequest(req, req.params.id)));
 r.patch('/requests/:id', ...authed, validate(prcRequestInputSchema), json((req) => requests.updateRequest(req, req.params.id, req.body)));
 r.delete('/requests/:id', ...authed, json((req) => requests.deleteDraft(req, req.params.id)));
@@ -117,8 +122,8 @@ r.post('/requests/:id/actions', ...authed, validate(prcRequestActionSchema), jso
 // ---- P1: «صفحة استقبال طلبات الشراء» — one inbox over the three sources [PRC §10.1] ----------------------------
 r.get('/inbox', ...authed, validate(prcCaseListQuerySchema, 'query'), json((req) => cases.listCases(req, req.query as never)));
 r.get('/inbox/:type/:id', ...authed, json((req) => cases.getCase(req, req.params.type, req.params.id)));
-r.patch('/inbox/:type/:id', ...authed, validate(prcCaseUpdateSchema), json((req) => cases.updateCase(req, req.params.type, req.params.id, req.body)));
-r.post('/inbox/:type/:id/actions', ...authed, validate(prcCaseActionSchema), json((req) => cases.actOnCase(req, req.params.type, req.params.id, req.body)));
+r.patch('/inbox/:type/:id', ...authed, caseEditor, validate(prcCaseUpdateSchema), json((req) => cases.updateCase(req, req.params.type, req.params.id, req.body)));
+r.post('/inbox/:type/:id/actions', ...authed, caseActor, validate(prcCaseActionSchema), json((req) => cases.actOnCase(req, req.params.type, req.params.id, req.body)));
 
 // ---- P2: «صفحة عروض الأسعار والموردين» on one file [PRC §3, §10.2] -------------------------------------------
 // Append-only: there is no PATCH or DELETE of a quote; a correction is a new quote naming the one it replaces.

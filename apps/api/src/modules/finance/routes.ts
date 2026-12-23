@@ -43,6 +43,7 @@ import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
 import { requireAuth } from '../../core/auth/middleware';
 import { forbidden } from '../../core/http/errors';
+import { rememberPerRequest } from '../../core/http/requestMemo';
 import { finReach, type FinReach } from './access';
 import * as archive from './archive.service';
 import * as cases from './cases.service';
@@ -81,6 +82,7 @@ const json = (fn: Handler, status = 200): RequestHandler =>
 const gate =
   (check: (req: AuthedRequest) => Promise<unknown>): RequestHandler =>
   (req, _res, next) => {
+    rememberPerRequest(req); // the service reuses the caller's reach the gate reads
     check(req as AuthedRequest).then(() => next(), next);
   };
 const reach = (allowed: (r: FinReach) => boolean, message: string) =>
@@ -95,6 +97,10 @@ const statementMaker = reach((r) => r.raise.length > 0, 'كشف الفواتير
 // A reversal is a payment-side act of Finance's staff; the file's own rules (segregation, state) stay in the service.
 const paymentWriter = reach((r) => r.finance, 'يسجل السداد موظفو المالية');
 const ledgerExporter = gate((req) => ledgerExports.assertFinance(req));
+const requestRaiser = reach((r) => r.raise.length > 0, '«طلب مالي جديد» لمديري الأقسام والموظفين المفوضين');
+// The inbox file: Finance and the executive read it (`loadCase`); the hand on the file and the action stay in the service.
+const inboxReader = reach((r) => r.reader, 'وارد المالية لموظفي المالية ومديرها والإدارة التنفيذية');
+const custodyReturner = reach((r) => r.finance, 'يسجل إرجاع العهدة موظفو المالية');
 const r = financeRouter;
 
 // ---- F1: lists and settings [FIN §3, §12; DECISIONS §29 Q3, Q5, Q7] ------------------------------------------
@@ -111,7 +117,7 @@ r.delete('/delegates/:id', ...authed, json((req) => lists.revokeDelegate(req, re
 
 // ---- F1: the department request [FIN §3, §4 أ, §5, §13] -------------------------------------------------------
 r.get('/requests', ...authed, validate(finRequestListQuerySchema, 'query'), json((req) => requests.listRequests(req, req.query as never)));
-r.post('/requests', ...authed, validate(finRequestInputSchema), json((req) => requests.createRequest(req, req.body), 201));
+r.post('/requests', ...authed, requestRaiser, validate(finRequestInputSchema), json((req) => requests.createRequest(req, req.body), 201));
 r.get('/requests/suppliers', ...authed, validate(z.object({ q: z.string().trim().max(120).default('') }), 'query'), json((req) => requests.searchSuppliers(req, String(req.query.q ?? ''))));
 r.get('/requests/payee-employees', ...authed, validate(z.object({ departmentId: objectIdSchema }), 'query'), json((req) => requests.payeeEmployees(req, String(req.query.departmentId))));
 // F3: the open custodies a department may settle an invoice from (Q13).
@@ -137,18 +143,18 @@ r.get('/inbox/meta', ...authed, json((req) => cases.inboxMeta(req)));
 r.get('/inbox', ...authed, validate(finCaseListQuerySchema, 'query'), json((req) => cases.listCases(req, req.query as never)));
 r.get('/cases/:sourceType/:sourceId', ...authed, json((req) => cases.getCase(req, req.params.sourceType, req.params.sourceId)));
 r.post('/cases/:sourceType/:sourceId/take', ...authed, json((req) => cases.takeCase(req, req.params.sourceType, req.params.sourceId)));
-r.put('/cases/:sourceType/:sourceId/figures', ...authed, validate(finCaseFiguresSchema), json((req) => cases.saveFigures(req, req.params.sourceType, req.params.sourceId, req.body)));
-r.post('/cases/:sourceType/:sourceId/actions', ...authed, validate(finCaseActionSchema), json((req) => cases.actOnCase(req, req.params.sourceType, req.params.sourceId, req.body)));
+r.put('/cases/:sourceType/:sourceId/figures', ...authed, inboxReader, validate(finCaseFiguresSchema), json((req) => cases.saveFigures(req, req.params.sourceType, req.params.sourceId, req.body)));
+r.post('/cases/:sourceType/:sourceId/actions', ...authed, inboxReader, validate(finCaseActionSchema), json((req) => cases.actOnCase(req, req.params.sourceType, req.params.sourceId, req.body)));
 
 // ---- F3: payments, the expense register, dues and custody [FIN §6, §13, §15 step 6; DECISIONS §29 Q8, Q13, Q15] ----
-r.post('/cases/:sourceType/:sourceId/payments', ...authed, validate(finPaymentInputSchema), json((req) => payments.recordPayment(req, req.params.sourceType, req.params.sourceId, req.body), 201));
+r.post('/cases/:sourceType/:sourceId/payments', ...authed, paymentWriter, validate(finPaymentInputSchema), json((req) => payments.recordPayment(req, req.params.sourceType, req.params.sourceId, req.body), 201));
 r.get('/payments', ...authed, validate(finPaymentListQuerySchema, 'query'), json((req) => payments.listPayments(req, req.query as never)));
 r.post('/payments/:id/reverse', ...authed, paymentWriter, validate(finPaymentReverseSchema), json((req) => payments.reversePayment(req, req.params.id, req.body.reason), 201));
 r.get('/expenses', ...authed, validate(finExpenseListQuerySchema, 'query'), json((req) => payments.listExpenses(req, req.query as never)));
 r.get('/payables', ...authed, validate(finDuesQuerySchema, 'query'), json((req) => payments.listDues(req, req.query as never)));
 r.get('/custodies', ...authed, validate(finCustodyListQuerySchema, 'query'), json((req) => custody.listCustodies(req, req.query as never)));
 r.get('/custodies/:id', ...authed, json((req) => custody.getCustody(req, req.params.id)));
-r.post('/custodies/:id/return', ...authed, validate(finCustodyReturnSchema), json((req) => custody.returnCustody(req, req.params.id, req.body)));
+r.post('/custodies/:id/return', ...authed, custodyReturner, validate(finCustodyReturnSchema), json((req) => custody.returnCustody(req, req.params.id, req.body)));
 
 // ---- F4: the dashboard, the archive and the export file [FIN §2, §13, §14.1, §14.9; DECISIONS §29 Q1, Q16, Q18] ----
 // The reports of FIN §9 run on the core export builder (`POST /export`, resources `fin.report.*`).
