@@ -2947,6 +2947,13 @@ Built on `infra-mobile-shared`. The owner fixed the list above; the choices belo
 - **المشتريات**: لا عقود فيها. أوامر الشراء وعروض الموردين الواردة وطلبات العروض ومحاضر الاستلام وفواتير الموردين سجلات تشغيلية تبقى بأرقامها (C2)، ولم يتغير فيها شيء. «مؤقت حتى اعتماد المالك».
 - **للعرض على المالك في الجولة**: سنة الرمز هي سنة إصداره بتوقيت الرياض (C3). فالعقد الذي يُسجَّل اليوم لاتفاق وُقّع في سنة سابقة يأخذ رمزاً من سلسلة السنة الحالية. هل يبقى كذلك، أم يريد المالك غيره؟ «مؤقت حتى اعتماد المالك».
 
+### §47 — NUM3: دليل المراجِعة (`infra-coding-walk`، 2026-12-23)
+
+[POL-ADM-001; HR §3.5; MKT §2.1, §7.1; §47 C1, C2, C9.] ما يبقى بلا رمز بعد NUM2، كما يعرضه `docs/REVIEW_WALK_CODING.md`.
+
+- **شهادة الراتب وشهادة الخبرة** (الموارد البشرية، [HR §3.5]): لا تصنيف لهما في جدول السياسة (`CRT-CMP` شهادة إنجاز)، فتبقيان على ترقيمهما الحالي `CRT-YYYY-#####` ولا تدخلان «سجل الترميز». تحتاجان تصنيفاً من «إدارة الجودة والتطوير» يُضاف من شاشة «الترميز» (C1، C9)، ثم يُربط المستند به برمجياً؛ إضافة التصنيف وحدها لا تكفي. «مؤقت حتى اعتماد المالك».
+- **لم تُربط بالسياسة بعد**: عقود التعاون والمؤثرين في مشاريع التسويق (`MktContract`)، وخطط التسويق التي تعتمدها الإدارة العليا؛ وعقود عمل الموظفين و«طلب خطاب رسمي» في الموارد البشرية؛ ومستندات تطوير الأعمال `BDD-…` وخططه التشغيلية `BOP-…`. تبقى بأرقامها (أو بلا رقم) حتى يُحدَّد تصنيف كل منها ويُربط في شريحة قادمة. «مؤقت حتى اعتماد المالك».
+
 ## 48. فحص أمني قبل الإطلاق (2026-12-23)
 
 [CLAUDE.md "Serverless rules", golden rule 1; §1; §41.] On 2026-12-23 the owner asked for a security review before the launch («سو المفيد»). Already in place and not redone: the login attempt limit and account lock, `helmet`, the httpOnly and sameSite session cookie, CORS on `APP_URL`, the CloudFront origin check, the secrets in SSM and in GitHub's secrets. The work goes on `infra-security-<topic>` branches: `infra-security-ci` (secret scanning of the whole git history, the dependency audit, Dependabot), then `infra-security-api` (CSRF by `Origin`, the CSP made ready to enforce, the security tests, `docs/SECURITY_CHECKLIST.md`). A leaked secret is never copied anywhere, not even into this file: only its file and commit are named here, under «يحتاج قرار: تدوير مفتاح». Every choice below that the owner did not make is **«مؤقت حتى اعتماد المالك»**.
