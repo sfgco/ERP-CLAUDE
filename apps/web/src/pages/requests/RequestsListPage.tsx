@@ -18,9 +18,11 @@ import {
   Table,
   Td,
   QueryError,
+  cx,
 } from '@/shared/ui';
 import { HR_DRILL_PARAMS } from '@eayni/shared';
 import { drillParams } from '../hr/_drill';
+import { TAP } from '../hr/_ui';
 import { offboardingTone, type OffboardingRow } from '../hr/_h3b';
 import { NewRequestDialog } from './NewRequestDialog';
 import { annualBalances, useTeamLeaveBalances, wide } from '../manager/teamLeave';
@@ -104,7 +106,7 @@ export function RequestsListPage({ view: routeView }: { view: View }) {
             {drill.open && <Badge tone="blue">{t('requests.filterOpen')}</Badge>}
             {drill.pendingWith && <Badge tone="blue">{t('requests.filterPendingWith', { who: t(`requests.pendingWith.${drill.pendingWith}`, drill.pendingWith) })}</Badge>}
             {(drill.minAgeDays || drill.maxAgeDays) && <Badge tone="blue">{t('requests.filterAge', { range: drill.maxAgeDays ? `${drill.minAgeDays ?? 0}–${drill.maxAgeDays}` : `${drill.minAgeDays}+` })}</Badge>}
-            <Link to={routeView === 'queue' ? '/hr/requests' : routeView === 'inbox' ? '/manager/requests' : '/me/profile/requests'} className="text-brand-700 hover:underline">
+            <Link to={routeView === 'queue' ? '/hr/requests' : routeView === 'inbox' ? '/manager/requests' : '/me/profile/requests'} className={cx('text-brand-700 hover:underline', TAP)}>
               {t('requests.clearFilters')}
             </Link>
           </div>

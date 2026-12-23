@@ -4,9 +4,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { get } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
-import { Badge, Card, EmptyState, PageHeader, Spinner, Table, Td, QueryError } from '@/shared/ui';
+import { Badge, Card, EmptyState, PageHeader, Spinner, Table, Td, QueryError, cx } from '@/shared/ui';
 import { downloadAttachment } from '@/shared/files/FileUploader';
 import { useHrLookups } from './_data';
+import { TAP, TAP_ROW } from './_ui';
 
 interface Row {
   employeeId: string;
@@ -38,7 +39,7 @@ export function SecondmentsPage() {
         title={t('secondments.title')}
         subtitle={t('secondments.hint')}
         actions={
-          <label className="flex items-center gap-2 text-sm">
+          <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
             <input type="checkbox" checked={missingOnly} onChange={(e) => setMissingOnly(e.target.checked)} />{' '}
             {t('secondments.missingOnly')}
           </label>
@@ -84,7 +85,7 @@ export function SecondmentsPage() {
                 <Td>
                   {r.reportedAt ? (
                     <button
-                      className="text-brand-700 hover:underline"
+                      className={cx('text-brand-700 hover:underline', TAP)}
                       onClick={() => r.reportAttachmentId && downloadAttachment(r.reportAttachmentId)}
                     >
                       {formatDate(r.reportedAt)}

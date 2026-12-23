@@ -436,7 +436,7 @@ describe('QA-c — each page draws the link for the reader who opens it, and the
       '<PageLink to={`/marketing/projects/${x.projectId}`}',
     );
     expect(read('pages/sustainability/RequestsPages.tsx')).toContain(
-      '<PageLink className="text-brand-700 hover:underline" to={`/sustainability/partners/${r.entityId}`}>',
+      "<PageLink className={cx('text-brand-700 hover:underline', TAP)} to={`/sustainability/partners/${r.entityId}`}>",
     );
   });
 });

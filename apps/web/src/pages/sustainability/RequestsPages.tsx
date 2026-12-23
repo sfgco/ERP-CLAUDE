@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -7,12 +7,13 @@ import { get, patch, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { localInputToIso, riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { activeFilterCount, Alert, Badge, Button, Card, cx, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { PageLink } from '@/shared/layout/guards';
 import { downloadAttachment } from '@/shared/files/FileUploader';
 import { KIND_PATH, REQUEST_TONE, REVENUE_TONE, kg, query, sar, useEntities, useSusMeta, type ActionView, type RequestCard, type RequestFull, type RequestKind } from './_data';
-import { Attachments, FilesInput, LogList, Row, SusTabs, useFiles } from './_ui';
+import { Attachments, FilesInput, LogList, Row, SusTabs, TAP, TAP_ROW, useFiles } from './_ui';
 import { EntityDialog } from './EntitiesPage';
 import { VisitFiles } from './VisitFiles';
 
@@ -49,11 +50,23 @@ function RequestsList({ kind, incoming }: { kind: RequestKind; incoming: boolean
   const q = useQuery({ queryKey: ['sus', kind, 'list', params], queryFn: () => get<List>(`/sustainability/${KIND_PATH[kind]}${query(params)}`) });
   const canCreate = !incoming && (kind === 'initiative' ? meta.data?.can.createInitiative : meta.data?.can.createDestruction);
   const base = `/sustainability/${KIND_PATH[kind]}`;
+  const search = useRef<HTMLInputElement>(null);
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-end gap-2">
-        <div className="grid flex-1 grid-cols-2 gap-2 sm:grid-cols-4">
-          <Input placeholder={t('sus.requests.search')} defaultValue={f.q} onBlur={(e) => set('q', e.target.value.trim())} onKeyDown={(e) => e.key === 'Enter' && set('q', (e.target as HTMLInputElement).value.trim())} />
+      <div className="mb-3 flex flex-wrap items-end gap-2 max-md:items-start">
+        {/* On a phone the filters fold behind the filter button [DECISIONS §46 M1, M6]; from `md` up the row as it was. The
+            row's tops line up on a phone, where the filter button's own row carries a bottom margin. */}
+        <FilterBar
+          className="grid flex-1 grid-cols-2 gap-2 sm:grid-cols-4"
+          active={activeFilterCount(f, { defaults: { open: incoming ? 'true' : '' } })}
+          onClear={() => {
+            const next = new URLSearchParams();
+            if (incoming) next.set('open', 'true');
+            setSp(next, { replace: true });
+            if (search.current) search.current.value = '';
+          }}
+        >
+          <Input ref={search} placeholder={t('sus.requests.search')} defaultValue={f.q} onBlur={(e) => set('q', e.target.value.trim())} onKeyDown={(e) => e.key === 'Enter' && set('q', (e.target as HTMLInputElement).value.trim())} />
           <Select value={f.state || (f.open === 'true' ? '__open' : '')} onChange={(e) => (e.target.value === '__open' ? (set('state', ''), set('open', 'true')) : (set('open', ''), set('state', e.target.value)))} aria-label={t('sus.common.status')}>
             <option value="">{t('sus.requests.allStates')}</option>
             <option value="__open">{t('sus.requests.openOnly')}</option>
@@ -75,7 +88,7 @@ function RequestsList({ kind, incoming }: { kind: RequestKind; incoming: boolean
               </option>
             ))}
           </Select>
-        </div>
+        </FilterBar>
         {canCreate && <Button onClick={() => setCreating(true)}>{t(`sus.${kind}.add`)}</Button>}
       </div>
       {q.isError ? (
@@ -86,8 +99,9 @@ function RequestsList({ kind, incoming }: { kind: RequestKind; incoming: boolean
         <EmptyState title={t(incoming ? 'sus.requests.emptyIncoming' : `sus.${kind}.empty`)} />
       ) : (
         <>
-          {/* Phone: cards (field staff work from phones — OPS §7). Desktop: table. */}
-          <ul className="space-y-2 sm:hidden">
+          {/* Phone: cards, one tap to open (field staff work from phones — OPS §7). Desktop: table. Both switch at `md`,
+              the app's one phone width (DECISIONS §46 M6). */}
+          <ul className="space-y-2 md:hidden">
             {q.data.items.map((r) => (
               <li key={r._id}>
                 <Link to={`${base}/${r._id}`} className="block rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
@@ -105,7 +119,7 @@ function RequestsList({ kind, incoming }: { kind: RequestKind; incoming: boolean
               </li>
             ))}
           </ul>
-          <div className="hidden sm:block">
+          <div className="hidden md:block">
             <Table head={[t('sus.requests.number'), t(kind === 'initiative' ? 'sus.initiative.name' : 'sus.common.entity'), t('sus.common.region'), t('sus.common.material'), t('sus.requests.requestedDate'), t('sus.requests.appointment'), t('sus.requests.received'), t('sus.common.status'), t('sus.requests.holder')]}>
               {q.data.items.map((r) => (
                 <tr key={r._id}>
@@ -296,7 +310,7 @@ function RequestDialog({ kind, record, entityId, onClose }: { kind: RequestKind;
             </Select>
           </Field>
           <Field label={t(kind === 'initiative' ? 'sus.initiative.visitDate' : 'sus.destruction.pickupDate')} required error={errors.visitDate ?? errors.requestedPickupDate}>
-            <Input type="date" dir="ltr" value={f.date} onChange={set('date')} />
+            <DateInput value={f.date} onChange={set('date')} />
           </Field>
         </div>
         <Field label={t(kind === 'initiative' ? 'sus.initiative.materials' : 'sus.destruction.materials')} required error={errors.materialCodes}>
@@ -304,7 +318,7 @@ function RequestDialog({ kind, record, entityId, onClose }: { kind: RequestKind;
             {meta.data?.materials
               .filter((m) => m.active || f.materialCodes.includes(m.code))
               .map((m) => (
-                <label key={m.code} className="flex items-center gap-1.5 text-sm">
+                <label key={m.code} className={cx('flex items-center gap-1.5 text-sm', TAP_ROW)}>
                   <input type="checkbox" checked={f.materialCodes.includes(m.code)} onChange={(e) => setF((s) => ({ ...s, materialCodes: e.target.checked ? [...s.materialCodes, m.code] : s.materialCodes.filter((c) => c !== m.code) }))} />
                   {m.nameAr}
                 </label>
@@ -316,7 +330,7 @@ function RequestDialog({ kind, record, entityId, onClose }: { kind: RequestKind;
             <Field label={t('sus.initiative.workingHours')}>
               <Input value={f.entityWorkingHours} onChange={set('entityWorkingHours')} />
             </Field>
-            <label className="flex items-center gap-2 pt-7 text-sm">
+            <label className={cx('flex items-center gap-2 pt-7 text-sm', TAP_ROW, 'max-md:pt-0')}>
               <input type="checkbox" checked={f.vehicleRequested} onChange={(e) => setF((s) => ({ ...s, vehicleRequested: e.target.checked }))} />
               {t('sus.initiative.vehicle')}
             </label>
@@ -332,14 +346,14 @@ function RequestDialog({ kind, record, entityId, onClose }: { kind: RequestKind;
         <Field label={t('sus.common.attachments')}>
           <FilesInput files={files} onChange={setFiles} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending}>
             {record ? t('actions.save') : t('sus.requests.registerAndSend')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -369,14 +383,14 @@ function NotesDialog({ kind, record, onClose }: { kind: RequestKind; record: Req
         <Field label={t('sus.common.attachments')}>
           <FilesInput files={files} onChange={setFiles} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -443,7 +457,7 @@ function ActionDialog({ kind, record, action, onClose }: { kind: RequestKind; re
         {schedule && (
           <>
             <Field label={t('sus.ops.when')} required error={errors.scheduledAt} hint={`${t('sus.requests.requestedDate')}: ${formatDate(record.requestedDate)}${record.entityWorkingHours ? ` · ${t('sus.initiative.workingHours')}: ${record.entityWorkingHours}` : ''}`}>
-              <Input type="datetime-local" dir="ltr" value={when} onChange={(e) => setWhen(e.target.value)} />
+              <DateInput type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
             </Field>
             <Field label={t('sus.ops.assignee')} error={errors.assigneeUserId}>
               <Select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
@@ -470,7 +484,7 @@ function ActionDialog({ kind, record, action, onClose }: { kind: RequestKind; re
         {complete && (
           <>
             <Field label={t('sus.receipt.date')} required error={errors.receivedAt}>
-              <Input type="date" dir="ltr" max={riyadhToday()} value={receivedAt} onChange={(e) => setReceivedAt(e.target.value)} />
+              <DateInput max={riyadhToday()} value={receivedAt} onChange={(e) => setReceivedAt(e.target.value)} />
             </Field>
             <div className="space-y-2">
               <div className="text-sm font-medium text-slate-700">{t('sus.receipt.weights')}</div>
@@ -513,14 +527,14 @@ function ActionDialog({ kind, record, action, onClose }: { kind: RequestKind; re
             <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
         )}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => run.mutate()} loading={run.isPending} disabled={(action.requireReason && !reason.trim()) || (complete && total <= 0)}>
             {t('actions.confirm')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -555,14 +569,14 @@ function ContainerDialog({ record, onClose }: { record: RequestFull; onClose: ()
         <Field label={t('sus.common.notes')}>
           <Textarea rows={2} value={f.note} onChange={(e) => setF((s) => ({ ...s, note: e.target.value }))} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => send.mutate()} loading={send.isPending}>
             {t('sus.container.send')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -613,21 +627,21 @@ function RequestPage({ kind }: { kind: RequestKind }) {
             {kind === 'initiative' && <Row label={t('sus.initiative.name')}>{r.nameAr}</Row>}
             <Row label={t(kind === 'initiative' ? 'sus.initiative.entity' : 'sus.common.entity')}>
               {/* QA-c SUS-1 [SUS §13]: the entity's file opens for Sustainability; Operations and Finance read its name. */}
-              {r.can.opsStage ? r.entityName : <PageLink className="text-brand-700 hover:underline" to={`/sustainability/partners/${r.entityId}`}>{r.entityName}</PageLink>}
+              {r.can.opsStage ? r.entityName : <PageLink className={cx('text-brand-700 hover:underline', TAP)} to={`/sustainability/partners/${r.entityId}`}>{r.entityName}</PageLink>}
             </Row>
             <Row label={t('sus.contact.name')}>{r.contact.name}</Row>
             <Row label={t('sus.contact.mobile')}>
-              <a className="text-brand-700 hover:underline tabular" dir="ltr" href={`tel:${r.contact.mobile}`}>{r.contact.mobile}</a>
+              <a className={cx('text-brand-700 hover:underline tabular', TAP)} dir="ltr" href={`tel:${r.contact.mobile}`}>{r.contact.mobile}</a>
             </Row>
             {r.contact.altPhone && (
               <Row label={t('sus.contact.altPhone')}>
-                <a className="text-brand-700 hover:underline tabular" dir="ltr" href={`tel:${r.contact.altPhone}`}>{r.contact.altPhone}</a>
+                <a className={cx('text-brand-700 hover:underline tabular', TAP)} dir="ltr" href={`tel:${r.contact.altPhone}`}>{r.contact.altPhone}</a>
               </Row>
             )}
             <Row label={t('sus.requests.location')}>
               {r.location || '—'}
               {r.locationUrl && (
-                <a className="ms-2 text-brand-700 hover:underline" href={r.locationUrl} target="_blank" rel="noreferrer noopener">
+                <a className={cx('ms-2 text-brand-700 hover:underline', TAP)} href={r.locationUrl} target="_blank" rel="noreferrer noopener">
                   {t('sus.requests.openMap')}
                 </a>
               )}
@@ -708,11 +722,11 @@ function RequestPage({ kind }: { kind: RequestKind }) {
               {r.certificate !== undefined && (
                 <Row label={t('sus.cert.one')}>
                   {r.certificate ? (
-                    <button type="button" className="text-brand-700 hover:underline tabular" onClick={() => downloadAttachment(r.certificate!.attachmentId)}>
+                    <button type="button" className={cx('text-brand-700 hover:underline tabular', TAP)} onClick={() => downloadAttachment(r.certificate!.attachmentId)}>
                       {r.certificate.number}
                     </button>
                   ) : (
-                    <Link className="text-brand-700 hover:underline" to="/sustainability/certificates">
+                    <Link className={cx('text-brand-700 hover:underline', TAP)} to="/sustainability/certificates">
                       {t('sus.cert.notIssued')}
                     </Link>
                   )}

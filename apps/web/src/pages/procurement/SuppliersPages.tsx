@@ -5,10 +5,11 @@ import { useTranslation } from 'react-i18next';
 import { get, post, put, type Paged } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { casePath, query, sar, usePrcMeta, type PrcSupplierCard, type PrcSupplierFull, type PrcSupplierRequestRow } from './_data';
-import { Attachments, FilesInput, Row, type Picked } from './_ui';
+import { Attachments, FILTER_CARD, FilesInput, Row, TAP, type Picked } from './_ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 
 /**
  * «الموردون» [PRC §3, §10.2; DECISIONS §31 Q8, §29 Q9]: the supplier parties seen from Procurement — identity only, never
@@ -28,13 +29,22 @@ export function PrcSuppliersPage() {
         title={t('prc.suppliers.title')}
         subtitle={t('prc.suppliers.subtitle')}
         actions={
-          <Link to="/procurement/supplier-requests" className="text-sm text-brand-700 hover:underline">
+          <Link to="/procurement/supplier-requests" className={`text-sm text-brand-700 hover:underline ${TAP}`}>
             {t('prc.suppliers.requests')}
           </Link>
         }
       />
-      <Card>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      {/* On a phone the filters fold behind one filter button [DECISIONS §46 M1, M7]; from `md` up the card as it was. */}
+      <Card className={FILTER_CARD}>
+        <FilterBar
+          className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+          active={activeFilterCount({ q, supplies })}
+          onClear={() => {
+            setQ('');
+            setSupplies('');
+            setPage(1);
+          }}
+        >
           <Input placeholder={t('prc.suppliers.search')} value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} />
           <Select value={supplies} onChange={(e) => (setSupplies(e.target.value), setPage(1))} aria-label={t('prc.suppliers.supplies')}>
             <option value="">{t('prc.suppliers.anySupplies')}</option>
@@ -44,7 +54,7 @@ export function PrcSuppliersPage() {
               </option>
             ))}
           </Select>
-        </div>
+        </FilterBar>
       </Card>
       <div className="mt-4">
         {list.isError ? (
@@ -175,7 +185,7 @@ export function PrcSupplierPage() {
               <ul className="space-y-2 text-sm">
                 {s.evaluations.map((e) => (
                   <li key={e.orderId} className="border-s-2 border-slate-200 ps-3">
-                    <Link to={`/procurement/orders/${e.orderId}`} className="font-mono text-brand-700 hover:underline" dir="ltr">
+                    <Link to={`/procurement/orders/${e.orderId}`} className={`font-mono text-brand-700 hover:underline ${TAP}`} dir="ltr">
                       {e.orderNumber}
                     </Link>
                     <div className="text-slate-700">{e.ratings.map((r) => `${r.criterion}: ${r.score}/5`).join(' · ')}</div>
@@ -262,14 +272,14 @@ function ProfileDialog({ s, onClose }: { s: PrcSupplierFull; onClose: () => void
           <Textarea rows={2} value={paymentNotes} onChange={(e) => setPayment(e.target.value)} />
         </Field>
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -397,14 +407,14 @@ function NewSupplierRequest({ onClose }: { onClose: () => void }) {
           <Textarea rows={2} value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} />
         </Field>
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending}>
             {t('prc.suppliers.sendToFinance')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -472,14 +482,14 @@ function DecideDialog({ x, onClose }: { x: PrcSupplierRequestRow; onClose: () =>
           </Field>
         )}
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending}>
             {t('actions.confirm')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

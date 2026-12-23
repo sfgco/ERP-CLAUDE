@@ -6,6 +6,7 @@ import { get } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { Badge, Card, EmptyState, PageHeader, QueryError, Spinner, Table, Td } from '@/shared/ui';
 import { useHrLookups } from './_data';
+import { TAP_PILL } from './_ui';
 
 interface Row {
   _id: string;
@@ -33,7 +34,7 @@ export function JobChangesPage() {
     queryFn: () => get<{ items: Row[]; total: number }>(`/hr/dashboard/changes?days=${days}${type ? `&type=${type}` : ''}`),
   });
   const set = (ty: string, d: number) => setParams({ ...(ty ? { type: ty } : {}), days: String(d) });
-  const pill = (active: boolean) => `rounded-md px-2.5 py-1.5 ${active ? 'bg-brand-700 text-white' : 'text-slate-600'}`;
+  const pill = (active: boolean) => `rounded-md px-2.5 py-1.5 ${TAP_PILL} ${active ? 'bg-brand-700 text-white' : 'text-slate-600'}`;
   return (
     <>
       <PageHeader
@@ -41,16 +42,16 @@ export function JobChangesPage() {
         subtitle={t('hr.changes.hint')}
         actions={
           <>
-            <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs">
+            <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs max-md:flex-wrap">
               {TYPES.map((ty) => (
-                <button key={ty || 'all'} type="button" onClick={() => set(ty, days)} className={pill(type === ty)}>
+                <button key={ty || 'all'} type="button" aria-pressed={type === ty} onClick={() => set(ty, days)} className={pill(type === ty)}>
                   {ty ? t(`hr.changes.types.${ty}`) : t('common.all')}
                 </button>
               ))}
             </div>
-            <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs">
+            <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs max-md:flex-wrap">
               {WINDOWS.map((w) => (
-                <button key={w} type="button" onClick={() => set(type, w)} className={`${pill(days === w)} tabular`}>
+                <button key={w} type="button" aria-pressed={days === w} onClick={() => set(type, w)} className={`${pill(days === w)} tabular`}>
                   {t('hr.changes.lastDays', { days: w })}
                 </button>
               ))}

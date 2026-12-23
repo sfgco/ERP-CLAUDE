@@ -7,12 +7,13 @@ import { post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { errorMessage } from '@/lib/errors';
 import { localInputToIso } from '@/lib/dates';
-import { Button, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, cx } from '@/shared/ui';
+import { Button, cx, DateInput, Dialog, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { TaskDialog } from '../tasks/TaskDialog';
 import { TONE_CLASS, taskTone, useTasks } from '../tasks/_data';
 import { useCampaigns, useMarketingMeta, useProjects } from './_data';
+import { TAP, TAP_ROW } from './_ui';
 import { CalendarGrid, CalendarToolbar, useCalendarRange } from './CalendarGrid';
 
 const LEGEND = [
@@ -47,7 +48,7 @@ export function MarketingTasksPage() {
         actions={
           <>
             <CalendarToolbar cal={cal} />
-            <Link to="/tasks/board" className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">
+            <Link to="/tasks/board" className={cx('rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50', TAP, 'max-md:justify-center')}>
               {t('nav.taskBoard')}
             </Link>
             <Button onClick={() => setAdding(true)}>{t('mkt.tasks.add')}</Button>
@@ -75,7 +76,7 @@ export function MarketingTasksPage() {
               id: x._id,
               at: x.dueAt!,
               node: (
-                <button type="button" onClick={() => setOpen(x._id)} title={x.title} className={cx('block w-full truncate rounded-md border-s-4 bg-slate-50 px-1.5 py-1 text-start text-xs hover:bg-slate-100', TONE_CLASS[taskTone(x)], x.status === 'cancelled' && 'text-slate-400 line-through')}>
+                <button type="button" onClick={() => setOpen(x._id)} title={x.title} className={cx('block w-full truncate rounded-md border-s-4 bg-slate-50 px-1.5 py-1 text-start text-xs hover:bg-slate-100', TAP_ROW, TONE_CLASS[taskTone(x)], x.status === 'cancelled' && 'text-slate-400 line-through')}>
                   {x.title}
                 </button>
               ),
@@ -142,10 +143,10 @@ function NewTaskDialog({ link, members, canAssign, onClose }: { link: string; me
             </Select>
           </Field>
           <Field label={t('mkt.tasks.startAt')}>
-            <Input type="datetime-local" dir="ltr" value={f.startAt} onChange={up('startAt')} />
+            <DateInput type="datetime-local" value={f.startAt} onChange={up('startAt')} />
           </Field>
           <Field label={t('mkt.tasks.dueAt')} required>
-            <Input type="datetime-local" dir="ltr" value={f.dueAt} onChange={up('dueAt')} required />
+            <DateInput type="datetime-local" value={f.dueAt} onChange={up('dueAt')} required />
           </Field>
         </div>
         <Field label={t('mkt.tasks.link')} hint={t('mkt.tasks.linkHint')}>
@@ -175,14 +176,14 @@ function NewTaskDialog({ link, members, canAssign, onClose }: { link: string; me
         </Field>
         <FileUploader onUploaded={(a) => setFiles((s) => [...s, a.attachmentId])} label={t('mkt.tasks.attach')} />
         {!!files.length && <p className="text-xs text-slate-500">{t('mkt.shared.attached', { n: files.length })}</p>}
-        <div className="flex justify-end gap-2 pt-2">
+        <FormActions className="pt-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

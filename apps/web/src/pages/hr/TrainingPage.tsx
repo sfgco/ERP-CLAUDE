@@ -8,12 +8,13 @@ import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { localInputToIso, riyadhToday } from '@/lib/dates';
 import { useAuth } from '@/lib/auth';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx } from '@/shared/ui';
 import { Tabs } from '@/shared/ui/Tabs';
 import { useToast } from '@/shared/ui/Toast';
 import { useHrLookups } from './_data';
 import { DrillNotice, drillParams } from './_drill';
 import { riyals, trainingTone, type NeedRow, type TrainingPlanRow, type TrainingRow } from './_h3a';
+import { TAP, TAP_ROW } from './_ui';
 
 type Tab = 'courses' | 'needs' | 'plan';
 
@@ -273,7 +274,7 @@ export function TrainingPage() {
             <Field label={t('training.departments')}>
               <div className="flex flex-wrap gap-2 text-sm">
                 {lk.departments.map((d) => (
-                  <label key={d._id} className="flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1">
+                  <label key={d._id} className={`flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 ${TAP_ROW}`}>
                     <input type="checkbox" checked={course.departmentIds.includes(d._id)} onChange={(e) => setCourse({ ...course, departmentIds: e.target.checked ? [...course.departmentIds, d._id] : course.departmentIds.filter((x) => x !== d._id) })} /> {d.nameAr}
                   </label>
                 ))}
@@ -283,7 +284,7 @@ export function TrainingPage() {
               <Field label={t('training.linkedNeeds')}>
                 <div className="space-y-1 text-sm">
                   {needs.data.items.filter((n) => n.state !== 'done' && n.state !== 'rejected').map((n) => (
-                    <label key={n._id} className="flex items-center gap-2">
+                    <label key={n._id} className={`flex items-center gap-2 ${TAP_ROW}`}>
                       <input type="checkbox" checked={course.needIds.includes(n._id)} onChange={(e) => setCourse({ ...course, needIds: e.target.checked ? [...course.needIds, n._id] : course.needIds.filter((x) => x !== n._id) })} /> {n.title} <span className="text-xs text-slate-500">({lk.deptName(n.departmentId)})</span>
                     </label>
                   ))}
@@ -341,7 +342,7 @@ export function TrainingPage() {
             <Field label={t('training.employeesCount')}>
               <div className="max-h-40 space-y-1 overflow-y-auto text-sm">
                 {lk.employees.filter((e) => e.departmentId === need.departmentId).map((e) => (
-                  <label key={e._id} className="flex items-center gap-2">
+                  <label key={e._id} className={`flex items-center gap-2 ${TAP_ROW}`}>
                     <input type="checkbox" checked={need.employeeIds.includes(e._id)} onChange={(ev) => setNeed({ ...need, employeeIds: ev.target.checked ? [...need.employeeIds, e._id] : need.employeeIds.filter((x) => x !== e._id) })} /> {e.fullNameAr}
                   </label>
                 ))}
@@ -379,12 +380,12 @@ export function TrainingPage() {
                 <Field label={t('training.estimatedCost')}>
                   <Input type="number" dir="ltr" value={item.estimatedCostHalalas / 100} onChange={(e) => setPlanEdit(planEdit.map((x, j) => (j === i ? { ...x, estimatedCostHalalas: Math.round(Number(e.target.value) * 100) } : x)))} />
                 </Field>
-                <button type="button" className="pb-2 text-xs text-red-700 hover:underline" onClick={() => setPlanEdit(planEdit.filter((_, j) => j !== i))}>
+                <button type="button" className={cx('pb-2 text-xs text-red-700 hover:underline', TAP)} onClick={() => setPlanEdit(planEdit.filter((_, j) => j !== i))}>
                   {t('actions.delete')}
                 </button>
               </div>
             ))}
-            <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setPlanEdit([...planEdit, { title: '', departmentIds: [], quarter: 1, estimatedCostHalalas: 0, needIds: [] }])}>
+            <button type="button" className={cx('text-xs text-brand-700 hover:underline', TAP)} onClick={() => setPlanEdit([...planEdit, { title: '', departmentIds: [], quarter: 1, estimatedCostHalalas: 0, needIds: [] }])}>
               {t('training.addItem')}
             </button>
             <FormActions>

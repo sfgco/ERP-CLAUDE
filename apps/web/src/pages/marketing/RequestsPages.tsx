@@ -8,10 +8,13 @@ import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { activeFilterCount, Alert, Badge, Button, Card, cx, DateInput, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
+import { Tabs } from '@/shared/ui/Tabs';
 import { useToast } from '@/shared/ui/Toast';
 import { PageLink } from '@/shared/layout/guards';
 import { pct, query, sar, useCampaigns, useProjects } from './_data';
+import { TAP, TAP_LINE, TAP_ROW } from './_ui';
 
 /**
  * Marketing M2 screens [MKT §17.3–4]: «المصروفات» with the box «طلب مصروف جديد» and the monthly report against the
@@ -165,16 +168,24 @@ function useFilters(keys: string[]) {
     else next.delete(k);
     setParams(next, { replace: true });
   };
-  return { values, set };
+  /** Clears every filter at once (the phone's «مسح التصفية»), keeping the keys named in `keep` (the open tab). */
+  const clear = (keep: string[] = []) => {
+    const next = new URLSearchParams(params);
+    for (const k of keys) if (!keep.includes(k)) next.delete(k);
+    setParams(next, { replace: true });
+  };
+  return { values, set, clear };
 }
 
-function Filters({ incoming, states, stateKey, types, values, set, children }: { incoming: boolean; states: readonly string[]; stateKey: string; types: string[]; values: Record<string, string>; set: (k: string, v: string) => void; children?: ReactNode }) {
+function Filters({ incoming, states, stateKey, types, values, set, clear, children }: { incoming: boolean; states: readonly string[]; stateKey: string; types: string[]; values: Record<string, string>; set: (k: string, v: string) => void; clear: () => void; children?: ReactNode }) {
   const { t } = useTranslation();
   // The project filter is Marketing's own; Finance and Procurement read the incoming rows, which carry the project's
   // name, and may not list Marketing's projects (ERP-021).
   const projects = useProjects({}, !incoming);
+  // On a phone the filters fold behind «تصفية» [DECISIONS §46 M1, M6]; from `md` up the row as it was. The open tab
+  // is not a filter.
   return (
-    <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
+    <FilterBar className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-4" active={activeFilterCount(values, { ignore: ['tab'] })} onClear={clear}>
       {!incoming && (
         <Select value={values.projectId} onChange={(e) => set('projectId', e.target.value)} aria-label={t('mkt.common.project')}>
           <option value="">{t('mkt.dashboard.allProjects')}</option>
@@ -201,9 +212,9 @@ function Filters({ incoming, states, stateKey, types, values, set, children }: {
           </option>
         ))}
       </Select>
-      <Input type="month" dir="ltr" value={values.period} onChange={(e) => set('period', e.target.value)} aria-label={t('mkt.common.period')} />
+      <DateInput type="month" value={values.period} onChange={(e) => set('period', e.target.value)} aria-label={t('mkt.common.period')} />
       {children}
-    </div>
+    </FilterBar>
   );
 }
 
@@ -212,7 +223,7 @@ export function ExpensesPage({ incoming = false }: { incoming?: boolean }) {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
   const meta = useRequestsMeta();
-  const { values, set } = useFilters(['projectId', 'campaignId', 'requestType', 'state', 'period', 'paidPeriod', 'tab', 'history']);
+  const { values, set, clear } = useFilters(['projectId', 'campaignId', 'requestType', 'state', 'period', 'paidPeriod', 'tab', 'history']);
   const report = !incoming && values.tab === 'report';
   const filters = { projectId: values.projectId, campaignId: values.campaignId, requestType: values.requestType, state: values.state, period: values.period, paidPeriod: values.paidPeriod };
   const list = useQuery({
@@ -231,17 +242,12 @@ export function ExpensesPage({ incoming = false }: { incoming?: boolean }) {
         actions={!incoming && meta.data?.can.createExpense && <Button onClick={() => setCreating(true)}>{t('mkt.expenses.new')}</Button>}
       />
       {!incoming && (
-        <div className="mb-4 flex gap-1 border-b border-slate-200" role="tablist">
-          {(['list', 'report'] as const).map((x) => (
-            <button key={x} type="button" role="tab" aria-selected={report === (x === 'report')} onClick={() => set('tab', x === 'report' ? 'report' : '')} className={`border-b-2 px-3 py-2 text-sm font-medium ${report === (x === 'report') ? 'border-brand-700 text-brand-800' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>
-              {t(`mkt.expenses.tabs.${x}`)}
-            </button>
-          ))}
-        </div>
+        // The shared tab row [DECISIONS §46 M1, M6]: the same bar from `md` up; 44px tabs on a phone.
+        <Tabs items={(['list', 'report'] as const).map((x) => ({ key: x, label: t(`mkt.expenses.tabs.${x}`) }))} value={report ? 'report' : 'list'} onChange={(x) => set('tab', x === 'report' ? 'report' : '')} />
       )}
-      <Filters incoming={incoming} states={MKT_EXPENSE_STATES} stateKey="mkt.expenseStates" types={meta.data?.expenseTypes ?? []} values={values} set={set}>
+      <Filters incoming={incoming} states={MKT_EXPENSE_STATES} stateKey="mkt.expenseStates" types={meta.data?.expenseTypes ?? []} values={values} set={set} clear={() => clear(['tab'])}>
         {incoming && (
-          <label className="flex items-center gap-2 text-sm text-slate-700">
+          <label className={cx('flex items-center gap-2 text-sm text-slate-700', TAP_ROW)}>
             <input type="checkbox" className="size-4" checked={values.history === 'true'} onChange={(e) => set('history', e.target.checked ? 'true' : '')} />
             {t('mkt.requests.includeHistory')}
           </label>
@@ -249,7 +255,7 @@ export function ExpensesPage({ incoming = false }: { incoming?: boolean }) {
         {!incoming && (
           <label className="flex items-center gap-2 text-sm text-slate-700">
             <span className="whitespace-nowrap">{t('mkt.expenses.paidPeriod')}</span>
-            <Input type="month" dir="ltr" value={values.paidPeriod} onChange={(e) => set('paidPeriod', e.target.value)} aria-label={t('mkt.expenses.paidPeriod')} />
+            <DateInput type="month" value={values.paidPeriod} onChange={(e) => set('paidPeriod', e.target.value)} aria-label={t('mkt.expenses.paidPeriod')} />
           </label>
         )}
       </Filters>
@@ -263,7 +269,8 @@ export function ExpensesPage({ incoming = false }: { incoming?: boolean }) {
         <EmptyState title={t('mkt.expenses.empty')} />
       ) : (
         <>
-          <Table head={[t('mkt.requests.number'), t('mkt.expenses.projectOrCampaign'), t('mkt.requests.type'), t('mkt.expenses.amount'), t('mkt.requests.requester'), t('mkt.requests.date'), t('mkt.common.status'), t('mkt.requests.holder')]}>
+          {/* A phone card: the number, the project, the amount and the state (DECISIONS §46 M6). */}
+          <Table primary={[0, 1, 3, 6]} head={[t('mkt.requests.number'), t('mkt.expenses.projectOrCampaign'), t('mkt.requests.type'), t('mkt.expenses.amount'), t('mkt.requests.requester'), t('mkt.requests.date'), t('mkt.common.status'), t('mkt.requests.holder')]}>
             {list.data.items.map((e) => (
               <tr key={e._id} className="border-t border-slate-100">
                 <Td>
@@ -325,7 +332,7 @@ function BudgetReport({ data }: { data: ExpenseReport }) {
         {!data.byProject.length ? (
           <EmptyState title={t('mkt.expenses.empty')} />
         ) : (
-          <Table head={[t('mkt.common.project'), t('mkt.expenses.report.planned'), t('mkt.expenses.report.paidToDate'), t('mkt.expenses.report.committed'), t('mkt.expenses.report.remaining'), t('mkt.expenses.report.used'), t('mkt.expenses.report.requests')]}>
+          <Table primary={[0, 1, 2, 4, 5]} head={[t('mkt.common.project'), t('mkt.expenses.report.planned'), t('mkt.expenses.report.paidToDate'), t('mkt.expenses.report.committed'), t('mkt.expenses.report.remaining'), t('mkt.expenses.report.used'), t('mkt.expenses.report.requests')]}>
             {data.byProject.map((r) => (
               <tr key={r.projectId} className="border-t border-slate-100">
                 <Td>
@@ -348,7 +355,7 @@ function BudgetReport({ data }: { data: ExpenseReport }) {
         {!data.items.length ? (
           <EmptyState title={t('mkt.expenses.empty')} />
         ) : (
-          <Table head={[t('mkt.requests.number'), t('mkt.expenses.projectOrCampaign'), t('mkt.requests.type'), t('mkt.common.status'), t('mkt.expenses.amount'), t('mkt.expenses.approvedAmount'), t('mkt.expenses.paidAmount'), t('mkt.expenses.paidAt')]}>
+          <Table primary={[0, 1, 3, 4, 6]} head={[t('mkt.requests.number'), t('mkt.expenses.projectOrCampaign'), t('mkt.requests.type'), t('mkt.common.status'), t('mkt.expenses.amount'), t('mkt.expenses.approvedAmount'), t('mkt.expenses.paidAmount'), t('mkt.expenses.paidAt')]}>
             {data.items.map((e) => (
               <tr key={e._id} className="border-t border-slate-100">
                 <Td>
@@ -460,14 +467,14 @@ function ExpenseDialog({ types, projectId, onClose }: { types: string[]; project
           </div>
         </Field>
         <p className="text-xs text-slate-500">{t('mkt.requests.sendNote')}</p>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -607,14 +614,14 @@ function ActionDialog({ kind, id, action, quotes, defaultAmount, onClose }: { ki
           </Field>
         )}
         {!action.requireReason && !withNotes && !withAmount && !withQuote && <p className="text-sm text-slate-700">{t('mkt.requests.confirmAction', { action: action.labelAr })}</p>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={run.isPending} disabled={code === 'mark_paid' && !proof}>
             {action.labelAr}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -736,14 +743,14 @@ function EditExpenseDialog({ e, onClose }: { e: ExpenseFull; onClose: () => void
             </div>
           ))}
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button onClick={() => save.mutate()} loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </div>
     </Dialog>
   );
@@ -754,7 +761,7 @@ export function ProcurementPage({ incoming = false }: { incoming?: boolean }) {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
   const meta = useRequestsMeta();
-  const { values, set } = useFilters(['projectId', 'requestType', 'state', 'period', 'history']);
+  const { values, set, clear } = useFilters(['projectId', 'requestType', 'state', 'period', 'history']);
   const filters = { projectId: values.projectId, requestType: values.requestType, state: values.state, period: values.period };
   const list = useQuery({
     queryKey: ['mkt', 'tickets', incoming, filters, values.history],
@@ -768,9 +775,9 @@ export function ProcurementPage({ incoming = false }: { incoming?: boolean }) {
         subtitle={t(incoming ? 'mkt.procurement.incomingSubtitle' : 'mkt.procurement.subtitle')}
         actions={!incoming && meta.data?.can.createTicket && <Button onClick={() => setCreating(true)}>{t('mkt.procurement.new')}</Button>}
       />
-      <Filters incoming={incoming} states={MKT_TICKET_STATES} stateKey="mkt.ticketStates" types={meta.data?.procurementTypes ?? []} values={values} set={set}>
+      <Filters incoming={incoming} states={MKT_TICKET_STATES} stateKey="mkt.ticketStates" types={meta.data?.procurementTypes ?? []} values={values} set={set} clear={() => clear()}>
         {incoming && (
-          <label className="flex items-center gap-2 text-sm text-slate-700">
+          <label className={cx('flex items-center gap-2 text-sm text-slate-700', TAP_ROW)}>
             <input type="checkbox" className="size-4" checked={values.history === 'true'} onChange={(e) => set('history', e.target.checked ? 'true' : '')} />
             {t('mkt.requests.includeHistory')}
           </label>
@@ -783,7 +790,7 @@ export function ProcurementPage({ incoming = false }: { incoming?: boolean }) {
       ) : !list.data.items.length ? (
         <EmptyState title={t('mkt.procurement.empty')} />
       ) : (
-        <Table head={[t('mkt.procurement.number'), t('mkt.procurement.subject'), t('mkt.requests.type'), t('mkt.procurement.quantity'), t('mkt.procurement.neededBy'), t('mkt.requests.requester'), t('mkt.common.status'), t('mkt.requests.holder')]}>
+        <Table primary={[0, 1, 4, 6]} head={[t('mkt.procurement.number'), t('mkt.procurement.subject'), t('mkt.requests.type'), t('mkt.procurement.quantity'), t('mkt.procurement.neededBy'), t('mkt.requests.requester'), t('mkt.common.status'), t('mkt.requests.holder')]}>
           {list.data.items.map((x) => (
             <tr key={x._id} className="border-t border-slate-100">
               <Td>
@@ -893,7 +900,7 @@ function TicketDialog({ types, projectId, onClose }: { types: string[]; projectI
             </Select>
           </Field>
           <Field label={t('mkt.procurement.neededBy')} error={errors.neededBy}>
-            <Input type="date" dir="ltr" value={f.neededBy} onChange={up('neededBy')} required />
+            <DateInput value={f.neededBy} onChange={up('neededBy')} required />
           </Field>
           <Field label={t('mkt.procurement.quantity')} error={errors.quantity}>
             <Input type="number" dir="ltr" min="0.01" step="any" value={f.quantity} onChange={up('quantity')} required />
@@ -922,14 +929,14 @@ function TicketDialog({ types, projectId, onClose }: { types: string[]; projectI
           </div>
         </Field>
         <p className="text-xs text-slate-500">{t('mkt.requests.sendNote')}</p>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -982,7 +989,7 @@ export function TicketPage() {
         <Card title={t('mkt.procurement.data')}>
           <Row label={t('mkt.procurement.number')}>{<span className="tabular">{x.number}</span>}</Row>
           {/* QA-c MKT-2 [MKT §10, §14]: the project opens for Marketing; Finance and Procurement read its name. */}
-          <Row label={t('mkt.procurement.subject')}>{x.projectId ? <PageLink to={`/marketing/projects/${x.projectId}`} className="text-brand-700 hover:underline">{x.subjectLabel}</PageLink> : x.subjectLabel}</Row>
+          <Row label={t('mkt.procurement.subject')}>{x.projectId ? <PageLink to={`/marketing/projects/${x.projectId}`} className={cx('text-brand-700 hover:underline', TAP)}>{x.subjectLabel}</PageLink> : x.subjectLabel}</Row>
           <Row label={t('mkt.requests.type')}>{x.requestType}</Row>
           <Row label={t('mkt.procurement.description')}>{x.description}</Row>
           <Row label={t('mkt.procurement.quantity')}>{<span className="tabular">{`${x.quantity} ${x.unit}`}</span>}</Row>
@@ -1087,14 +1094,14 @@ function QuoteDialog({ id, onClose }: { id: string; onClose: () => void }) {
         <Field label={t('mkt.requests.notes')}>
           <Textarea rows={2} value={f.notes} onChange={up('notes')} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending} disabled={!file}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -1107,7 +1114,7 @@ export function ProjectExpensesTab({ projectId }: { projectId: string }) {
   const q = useQuery({ queryKey: ['mkt', 'expenses', 'project', projectId], queryFn: () => get<ExpenseReport>(`/marketing/expenses/report${query({ projectId })}`) });
   const line = q.data?.byProject[0];
   return (
-    <Card title={t('mkt.projects.tabs.expenses')} actions={<Link to={`/marketing/expenses?projectId=${projectId}`} className="text-sm text-brand-700 hover:underline">{t('mkt.expenses.title')}</Link>}>
+    <Card title={t('mkt.projects.tabs.expenses')} actions={<Link to={`/marketing/expenses?projectId=${projectId}`} className={cx('text-sm text-brand-700 hover:underline', TAP)}>{t('mkt.expenses.title')}</Link>}>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
@@ -1140,7 +1147,7 @@ export function ProjectExpensesTab({ projectId }: { projectId: string }) {
             <ul className="divide-y divide-slate-100 text-sm">
               {q.data.items.map((e) => (
                 <li key={e._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                  <Link to={`/marketing/expenses/${e._id}`} className="min-w-0 truncate text-brand-700 hover:underline">
+                  <Link to={`/marketing/expenses/${e._id}`} className={cx('min-w-0 truncate text-brand-700 hover:underline', TAP_LINE)}>
                     <span className="tabular">{e.number}</span> — {e.purpose}
                   </Link>
                   <span className="flex items-center gap-2">
@@ -1163,7 +1170,7 @@ export function ProjectTicketsTab({ projectId }: { projectId: string }) {
   const { formatDate } = usePrefs();
   const q = useQuery({ queryKey: ['mkt', 'tickets', 'project', projectId], queryFn: () => get<{ items: TicketCard[] }>(`/marketing/procurement${query({ projectId })}`) });
   return (
-    <Card title={t('mkt.projects.tabs.procurement')} actions={<Link to={`/marketing/procurement?projectId=${projectId}`} className="text-sm text-brand-700 hover:underline">{t('mkt.procurement.title')}</Link>}>
+    <Card title={t('mkt.projects.tabs.procurement')} actions={<Link to={`/marketing/procurement?projectId=${projectId}`} className={cx('text-sm text-brand-700 hover:underline', TAP)}>{t('mkt.procurement.title')}</Link>}>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
@@ -1174,7 +1181,7 @@ export function ProjectTicketsTab({ projectId }: { projectId: string }) {
         <ul className="divide-y divide-slate-100 text-sm">
           {q.data.items.map((x) => (
             <li key={x._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <Link to={`/marketing/procurement/${x._id}`} className="min-w-0 truncate text-brand-700 hover:underline">
+              <Link to={`/marketing/procurement/${x._id}`} className={cx('min-w-0 truncate text-brand-700 hover:underline', TAP_LINE)}>
                 <span className="tabular">{x.number}</span> — {x.description}
               </Link>
               <span className="flex items-center gap-2">

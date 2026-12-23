@@ -7,12 +7,13 @@ import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { useAuth } from '@/lib/auth';
 import { localInputToIso } from '@/lib/dates';
-import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Spinner, Table, Td, Textarea, cx } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Spinner, Table, Td, Textarea, cx, FormActions } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { useHrLookups } from './_data';
 import { riyals, runTone, type PayrollRunDetail, type PayslipRow } from './_h3a';
 import { Kpi } from '../dashboards/_ui';
+import { TAP } from './_ui';
 
 /**
  * One payroll run [HR §3.6.2–3.6.8]: totals, the reviewer's flags, every payslip with its lines, the actions of the
@@ -77,7 +78,7 @@ export function PayrollRunPage({ finance = false }: { finance?: boolean }) {
         actions={
           <>
             <Badge tone={runTone[r.state]}>{t(`payroll.states.${r.state}`)}</Badge>
-            <Link to={finance ? '/finance/payroll' : '/hr/payroll'} className="text-sm text-brand-700 hover:underline">
+            <Link to={finance ? '/finance/payroll' : '/hr/payroll'} className={cx('text-sm text-brand-700 hover:underline', TAP)}>
               {t('actions.back')}
             </Link>
           </>
@@ -138,7 +139,7 @@ export function PayrollRunPage({ finance = false }: { finance?: boolean }) {
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <Card title={t('payroll.payslips')}>
-          <Table head={[t('hr.employee'), t('hr.department'), t('payroll.gross'), t('payroll.deductions'), t('payroll.net'), t('payroll.attendanceShort'), '']}>
+          <Table primary={[0, 1, 4]} head={[t('hr.employee'), t('hr.department'), t('payroll.gross'), t('payroll.deductions'), t('payroll.net'), t('payroll.attendanceShort'), '']}>
             {r.payslips.map((p) => (
               <tr key={p._id} className={cx(p.flags.includes('no_salary') && 'bg-amber-50')}>
                 <Td>
@@ -156,7 +157,7 @@ export function PayrollRunPage({ finance = false }: { finance?: boolean }) {
                   )}
                 </Td>
                 <Td>
-                  <button type="button" className="text-xs text-brand-700 hover:underline" onClick={() => setOpenSlip(p)}>
+                  <button type="button" className={cx('text-xs text-brand-700 hover:underline', TAP)} onClick={() => setOpenSlip(p)}>
                     {t('payroll.lines')}
                   </button>
                 </Td>
@@ -204,7 +205,7 @@ export function PayrollRunPage({ finance = false }: { finance?: boolean }) {
               <span className="tabular">{riyals(openSlip.netHalalas)}</span>
             </div>
             <div className="text-xs text-slate-500">{t('payroll.gosiEmployer')}: {riyals(openSlip.gosiEmployerHalalas)}</div>
-            <a className="text-sm text-brand-700 hover:underline" href={`/api/v1/hr/payslips/${openSlip._id}/document`} target="_blank" rel="noreferrer">
+            <a className={cx('text-sm text-brand-700 hover:underline', TAP)} href={`/api/v1/hr/payslips/${openSlip._id}/document`} target="_blank" rel="noreferrer">
               {t('payroll.openDocument')}
             </a>
           </div>
@@ -233,7 +234,7 @@ export function PayrollRunPage({ finance = false }: { finance?: boolean }) {
               <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
             </Field>
           )}
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setDialog(null)}>
               {t('actions.cancel')}
             </Button>
@@ -245,7 +246,7 @@ export function PayrollRunPage({ finance = false }: { finance?: boolean }) {
             >
               {dialog ? t(`payroll.actions.${dialog}`) : ''}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
     </>
