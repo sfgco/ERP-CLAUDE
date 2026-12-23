@@ -186,21 +186,35 @@ describe('QA 2026-12-14 — staging hosting [ERP-018, ERP-032]', () => {
       ReferrerPolicy: 'strict-origin-when-cross-origin',
       Override: true,
     });
-    // The policy is a custom header whose name depends on the stage (DECISIONS §48 «CSP»; was always Report-Only,
-    // DECISIONS §41.7): the blob: print document's inline script is allowed by its hash now.
-    expect(sec.ContentSecurityPolicy).toBeUndefined();
-    const custom = (
-      yaml.load(readFileSync(root + 'serverless.yml', 'utf8'), { schema: CFN }) as {
-        custom: { cspHeaderByStage: Record<string, string>; cspHeaderName: string; csp: string };
-      }
-    ).custom;
-    expect(custom.cspHeaderByStage).toEqual({ staging: 'Content-Security-Policy' });
-    expect(custom.cspHeaderName).toBe(
-      "${self:custom.cspHeaderByStage.${self:provider.stage}, 'Content-Security-Policy-Report-Only'}",
-    );
-    const csp = cfg.CustomHeadersConfig.Items.find((h) => h.Header === '${self:custom.cspHeaderName}')!;
-    expect(csp.Value).toBe('${self:custom.csp}');
-    expect(csp.Override).toBe(false); // a response with its own policy (the API's templates) keeps it
+    // Enforced on the stages of custom.cspEnforcedByStage through CloudFront's own CSP security header, Report-Only as a
+    // custom header on every other stage (DECISIONS §48 «CSP»; was Report-Only everywhere, DECISIONS §41.7): the
+    // blob: print document's inline script is allowed by its hash now.
+    const sls = yaml.load(readFileSync(root + 'serverless.yml', 'utf8'), { schema: CFN }) as {
+      custom: { cspEnforcedByStage: Record<string, string>; cspEnforced: string; csp: string };
+      resources: { Conditions: Record<string, unknown> };
+    };
+    const custom = sls.custom;
+    expect(custom.cspEnforcedByStage).toEqual({ staging: 'true' });
+    expect(custom.cspEnforced).toBe("${self:custom.cspEnforcedByStage.${self:provider.stage}, 'false'}");
+    expect(sls.resources.Conditions.EnforceCsp).toEqual({
+      'Fn::Equals': ['${self:custom.cspEnforced}', 'true'],
+    });
+    const noValue = { Ref: 'AWS::NoValue' };
+    expect(sec.ContentSecurityPolicy).toEqual({
+      'Fn::If': ['EnforceCsp', { ContentSecurityPolicy: '${self:custom.csp}', Override: false }, noValue],
+    });
+    // Override false: a response with its own policy (the API's templates) keeps it.
+    expect(cfg.CustomHeadersConfig).toEqual({
+      'Fn::If': [
+        'EnforceCsp',
+        noValue,
+        {
+          Items: [
+            { Header: 'Content-Security-Policy-Report-Only', Override: false, Value: '${self:custom.csp}' },
+          ],
+        },
+      ],
+    });
     const directives = Object.fromEntries(
       custom.csp.split(';').map((d) => {
         const [name, ...values] = d.trim().split(/\s+/);

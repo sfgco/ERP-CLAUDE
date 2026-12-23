@@ -3,7 +3,7 @@
 /**
  * `pnpm check:csp` — loads every page of the staff web app's production build under the content security policy of
  * serverless.yml (custom.csp) **enforced**, and lists every violation the browser reports (DECISIONS §48 «CSP»).
- * Run it before a stage is added to `custom.cspHeaderByStage` (the stages that enforce the policy).
+ * Run it before a stage is added to `custom.cspEnforcedByStage` (the stages that enforce the policy).
  *
  * Local tool, not part of the required CI check. It needs no database and no API: a small server on 127.0.0.1 serves
  * apps/web/dist with the policy header and answers /api/v1 with fixtures (a signed-in user who holds every permission

@@ -27,7 +27,7 @@
 | البند | الحالة | الدليل |
 |---|---|---|
 | ترويسات الأمان على كل رد: HSTS سنة، `nosniff`، `X-Frame-Options: DENY`، `Referrer-Policy` | منجز | `serverless.yml` (`WebSecurityHeadersPolicy`)، `core/qa-2026-12-14.test.ts` |
-| سياسة المحتوى (CSP) مفعّلة على staging وReport-Only في غيرها؛ فُحصت 359 صفحة بلا مخالفة | منجز | `serverless.yml` (`custom.csp`، `custom.cspHeaderByStage`)، `scripts/check-csp.mjs`، `security-2026-12-23` «content security policy»، DECISIONS §48 «CSP» |
+| سياسة المحتوى (CSP) مفعّلة على staging وReport-Only في غيرها؛ فُحصت 359 صفحة بلا مخالفة | منجز | `serverless.yml` (`custom.csp`، `custom.cspEnforcedByStage`)، `scripts/check-csp.mjs`، `security-2026-12-23` «content security policy»، DECISIONS §48 «CSP» |
 | تفعيل CSP على الإنتاج، وتشديد `style-src 'unsafe-inline'`، وخط Google من الموقع نفسه | تنتظر الإنتاج | DECISIONS §48 «CSP» (المتبقي) |
 | `/.env` و`/.git/config` و`/admin` وأمثالها: 404 بلا محتوى في الـAPI، و404 فارغ من CloudFront للملفات المخفية ومسارات الخوادم الأخرى | منجز | `security-2026-12-23` «sensitive paths»، `serverless.yml` (`WebSpaRewriteFunction`) |
 | الـAPI ما يُستدعى إلا عبر CloudFront (ترويسة سرية) | منجز | `core/http/origin.ts`، `core/golive-followup.test.ts` |

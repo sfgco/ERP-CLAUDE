@@ -21,15 +21,15 @@ custom:
   webCertificateArn: ${ssm:/eayni/${self:provider.stage}/web-certificate-arn, ''}
   hostedZoneId: ${ssm:/eayni/${self:provider.stage}/hosted-zone-id, ''}
   # Content security policy of the distribution (DECISIONS §48 «CSP»). Enforced on the stages named in
-  # cspHeaderByStage; every other stage — prod included, until it is decided with production — sends the same
-  # policy Report-Only. `pnpm check:csp` loads every page of the web build under the enforced policy before a stage
-  # is added here. The sha256 source allows the one inline script the server writes (the Governance hub's print
-  # document, opened as a blob: URL that inherits this policy); apps/api/src/core/http/csp.test.ts keeps the hashes
-  # in step with the code. frame-ancestors only works enforced; Report-Only browsers ignore it (X-Frame-Options DENY
-  # does that job there).
-  cspHeaderByStage:
-    staging: Content-Security-Policy
-  cspHeaderName: ${self:custom.cspHeaderByStage.${self:provider.stage}, 'Content-Security-Policy-Report-Only'}
+  # cspEnforcedByStage (CloudFront's own Content-Security-Policy security header); every other stage — prod included,
+  # until it is decided with production — sends the same policy as a Content-Security-Policy-Report-Only custom header.
+  # `pnpm check:csp` loads every page of the web build under the enforced policy before a stage is added here. The
+  # sha256 source allows the one inline script the server writes (the Governance hub's print document, opened as a
+  # blob: URL that inherits this policy); apps/api/src/core/http/security-2026-12-23.test.ts keeps the hashes in step
+  # with the code. frame-ancestors only works enforced; Report-Only browsers ignore it (X-Frame-Options DENY does that).
+  cspEnforcedByStage:
+    staging: 'true'
+  cspEnforced: ${self:custom.cspEnforcedByStage.${self:provider.stage}, 'false'}
   csp: >-
     default-src 'self'; script-src 'self' 'sha256-MguIPR6qNR8D3B+eAlK+bIRTZe8t3wkOY4B/56Me9FU=';
     style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com;
@@ -132,6 +132,8 @@ functions:
 
 resources:
   Conditions:
+    EnforceCsp:
+      Fn::Equals: ['${self:custom.cspEnforced}', 'true']
     HasWebDomain:
       Fn::Not: [{ Fn::Equals: ['${self:custom.webDomain}', ''] }]
     HasWebDns:
@@ -246,7 +248,7 @@ resources:
               ResponseHeadersPolicyId: !Ref WebSecurityHeadersPolicy # QA ERP-018
     # Security headers on every response of the distribution, web and /api alike (QA ERP-018, DECISIONS §41.7).
     # HSTS, nosniff, frame denial and the referrer policy are enforced. The content security policy
-    # (custom.csp) is enforced on the stages of custom.cspHeaderByStage and Report-Only on the others (DECISIONS §48
+    # (custom.csp) is enforced on the stages of custom.cspEnforcedByStage and Report-Only on the others (DECISIONS §48
     # «CSP»). Override false: a response that already carries its own policy keeps it — the API's certificate and
     # template pages send a stricter one (apps/api/src/core/templates/render.ts).
     WebSecurityHeadersPolicy:
@@ -269,11 +271,23 @@ resources:
             ReferrerPolicy:
               ReferrerPolicy: strict-origin-when-cross-origin
               Override: true
+            # Enforced stages (long-form intrinsics so the tests can parse this file). Override false: a response that
+            # carries its own policy keeps it.
+            ContentSecurityPolicy:
+              Fn::If:
+                - EnforceCsp
+                - ContentSecurityPolicy: ${self:custom.csp}
+                  Override: false
+                - Ref: AWS::NoValue
+          # The other stages: the same policy, Report-Only.
           CustomHeadersConfig:
-            Items:
-              - Header: ${self:custom.cspHeaderName}
-                Override: false
-                Value: ${self:custom.csp}
+            Fn::If:
+              - EnforceCsp
+              - Ref: AWS::NoValue
+              - Items:
+                  - Header: Content-Security-Policy-Report-Only
+                    Override: false
+                    Value: ${self:custom.csp}
     WebSpaRewriteFunction:
       Type: AWS::CloudFront::Function
       Properties:

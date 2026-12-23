@@ -106,12 +106,13 @@ instead of the app's page with 200; the app's own routes (`/admin/roles`) are un
 ## Content security policy (DECISIONS §48 «CSP»)
 
 The policy is `custom.csp` in `serverless.yml`, sent by the response headers policy on every response of the
-distribution. **Enforced** (`Content-Security-Policy`) on the stages listed in `custom.cspHeaderByStage` — `staging`
-only — and **Report-Only** on every other stage, prod included until it is decided with production. `Override: false`:
-a response that sends its own policy keeps it (the API's certificate and template pages send a stricter one). The one
-inline script the server writes (the Governance hub's print document, opened as a `blob:` URL that inherits the policy)
+distribution. **Enforced** (CloudFront's own `Content-Security-Policy` security header, condition `EnforceCsp`) on the
+stages listed in `custom.cspEnforcedByStage` — `staging` only — and **Report-Only** (a
+`Content-Security-Policy-Report-Only` custom header) on every other stage, prod included until it is decided with
+production. `Override: false`: a response that sends its own policy keeps it (the API's certificate and template
+pages send a stricter one). The one inline script the server writes (the Governance hub's print document, opened as a `blob:` URL that inherits the policy)
 is allowed by its `sha256-…` source; `apps/api/src/core/http/security-2026-12-23.test.ts` fails when an inline script
-in `apps/api/src` has no matching hash. Before a stage is added to `cspHeaderByStage`, and after any change of the
+in `apps/api/src` has no matching hash. Before a stage is added to `cspEnforcedByStage`, and after any change of the
 policy, run `pnpm build && pnpm check:csp`: it loads every page of the web build under the enforced policy (a fixture
 API, no database) plus the documents the app opens itself, and lists every violation (exit 1 when there is one).
 
