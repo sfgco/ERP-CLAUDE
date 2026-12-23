@@ -3,7 +3,7 @@ import { AuditLog } from './core/audit/model';
 import { Notification } from './core/notifications/model';
 import { Outbox } from './core/outbox/model';
 import { StageLog } from './core/workflow/model';
-import { loginAs, makeUser } from './test/helpers';
+import { loginAs, makeDepartment, makeUser } from './test/helpers';
 import { opsApi as api, opsSetup, salesCustomer } from './test/opsFixtures';
 import { upload } from './test/salesFixtures';
 import { day, deptAct, inboxAct, prcSetup, requestBody } from './test/prcFixtures';
@@ -147,8 +147,9 @@ describe('QA flows — Sales service request → Finance → Operations → clos
     // The system admin has no financial approval and no Finance inbox.
     expect((await api(t.admin).get('/finance/inbox')).status).toBe(403);
     expect((await finAct(t.admin, 'finance_approve')).status).toBe(403);
-    expect([403, 404]).toContain((await sales(t.admin).move(id, 'finance_approve')).status);
-    // Operations cannot take the request while Finance holds it.
+    expect((await sales(t.admin).move(id, 'finance_approve')).status).toBe(403);
+    // Operations cannot take the request while Finance holds it: it was never referred to Operations, so its desk
+    // does not reach it.
     expect(
       (
         await api(fx.t.turki).post(`/ops/requests/sales_request/${id}/actions`, {
@@ -156,7 +157,7 @@ describe('QA flows — Sales service request → Finance → Operations → clos
           values: {},
         })
       ).status,
-    ).not.toBe(200);
+    ).toBe(404);
     expect((await SalesRequest.findById(id).lean())!.state).toBe('at_finance');
 
     // ---- 4. Finance decides: the Finance manager approves through Finance's own page [SAL §6.1; FIN §5] --------------
@@ -295,7 +296,9 @@ describe('QA flows — Sales service request → Finance → Operations → clos
     expect(await Outbox.exists({ type: 'sales.request.closed_success', aggregateId: id })).toBeTruthy();
     expect(await audited(id, 'close_success')).toBeTruthy();
     // A closed request takes no further step.
-    expect((await sales(t.sami).move(id, 'send_to_operations')).status).not.toBe(200);
+    const after = await sales(t.sami).move(id, 'send_to_operations');
+    expect(after.status).toBe(400);
+    expect(after.body.error.message).toContain('من الحالة الحالية');
 
     // ---- 9. The end: what every department sees ------------------------------------------------------------------------
     const end = (await sales(t.sami).get(id)).body;
@@ -372,6 +375,10 @@ describe('QA flows — Sales service request → Finance → Operations → clos
     });
     expect(made.status, JSON.stringify(made.body)).toBe(201);
     const id = made.body._id as string;
+    // Where «إحالة إلى التشغيل» is no step of the state, the workflow's own answer stands (review note 3).
+    const atNew = await move(fx.t.sami, id, 'send_to_operations');
+    expect(atNew.status).toBe(400);
+    expect(atNew.body.error.message).toContain('من الحالة الحالية');
     for (const s of ['start_quote', 'send_quote', 'customer_approve', 'contract'])
       expect((await move(fx.t.sami, id, s)).status, s).toBe(200);
     // Before the fix the request went from «التعاقد» straight to Operations, and «مسار الطلب» silently dropped Finance.
@@ -395,6 +402,87 @@ describe('QA flows — Sales service request → Finance → Operations → clos
     expect((await move(fx.t.sami, id, 'return_to_sales', { reason: 'تعديل مدة العقد' })).status).toBe(200);
     expect((await move(fx.t.sami, id, 'contract')).status).toBe(200);
     expect((await move(fx.t.sami, id, 'send_to_operations')).status).toBe(409);
+
+    // The answer is the two contracts' (review note 1): a rental has no Finance stage, so «نعم» is refused on it —
+    // new or edited — and a rental recorded without it goes to Operations as before.
+    const rentalBody = {
+      type: 'containerRental',
+      customerId,
+      details: { containerCount: 1, deliveryZone: 'inside_eastern', visitCount: 1, materialCodes: ['none'] },
+    };
+    const refused = await api(fx.t.sami).post('/sales/requests', {
+      ...rentalBody,
+      needsFinanceApproval: true,
+    });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error.details).toEqual([expect.objectContaining({ path: 'needsFinanceApproval' })]);
+    const rental = await api(fx.t.sami).post('/sales/requests', rentalBody);
+    expect(rental.status, JSON.stringify(rental.body)).toBe(201);
+    expect(
+      (await api(fx.t.sami).patch(`/sales/requests/${rental.body._id}`, { needsFinanceApproval: true }))
+        .status,
+    ).toBe(400);
+    expect((await move(fx.t.sami, rental.body._id, 'send_to_operations')).body).toMatchObject({
+      state: 'ops_new',
+    });
+
+    // An edit of a route answer keeps the old value in the audit log (review note 4).
+    const edited = await api(fx.t.sami).post('/sales/requests', {
+      type: 'cleaningContract',
+      customerId,
+      details: { mode: 'direct_collection', visitCount: 1, materialCodes: ['paper'] },
+      needsFinanceApproval: true,
+    });
+    expect(edited.status, JSON.stringify(edited.body)).toBe(201);
+    expect(
+      (await api(fx.t.sami).patch(`/sales/requests/${edited.body._id}`, { needsFinanceApproval: false }))
+        .status,
+    ).toBe(200);
+    const row = await AuditLog.findOne({
+      resource: 'sales.requests',
+      resourceId: edited.body._id,
+      action: 'update',
+    }).lean();
+    expect(row?.before).toMatchObject({
+      needsFinanceApproval: true,
+      needsProcurement: false,
+      needsOperations: true,
+    });
+    expect(row?.after).toMatchObject({ needsFinanceApproval: false });
+  });
+
+  it('FLW-1: Procurement’s page shows no «إحالة إلى التشغيل» the API refuses while Finance’s approval is awaited (review note 2) [SAL §5.2, §6.1; PRC §10.1]', async () => {
+    const fx = await opsSetup();
+    const procurement = await makeDepartment('procurement', 'المشتريات');
+    const talal = await makeUser('talal@eayni.local', [{ role: 'employee' }], {
+      departmentId: procurement._id,
+    });
+    const talalT = await loginAs(talal.email);
+    const move = (id: string, transition: string, extra: Record<string, unknown> = {}) =>
+      api(fx.t.sami).post(`/sales/requests/${id}/transition`, { transition, ...extra });
+    const customerId = await salesCustomer(fx);
+    const made = await api(fx.t.sami).post('/sales/requests', {
+      type: 'sortingContract',
+      customerId,
+      details: { visitCount: 1, materialCodes: ['paper'] },
+      needsProcurement: true,
+      needsOperations: true,
+      needsFinanceApproval: true,
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const id = made.body._id as string;
+    for (const s of ['start_quote', 'send_quote', 'customer_approve', 'contract', 'send_to_procurement'])
+      expect((await move(id, s)).status, s).toBe(200);
+    // Sales takes it back for a change and contracts again: Procurement still reaches it, at «التعاقد», unapproved.
+    expect((await move(id, 'return_to_sales', { reason: 'تعديل الكميات' })).status).toBe(200);
+    expect((await move(id, 'contract')).status).toBe(200);
+    const page = await api(talalT).get(`/procurement/inbox/sales_request/${id}`);
+    expect(page.status, JSON.stringify(page.body)).toBe(200);
+    expect(page.body.state).toBe('contracting');
+    expect((page.body.actions as { code: string }[]).map((a) => a.code)).not.toContain('send_to_operations');
+    const pressed = await inboxAct(talalT, 'sales_request', id, { action: 'send_to_operations', values: {} });
+    expect(pressed.status).toBe(409);
+    expect((await SalesRequest.findById(id).lean())!.state).toBe('contracting');
   });
 });
 
@@ -521,7 +609,7 @@ describe('QA flows — Purchase request → Procurement → Finance → supply [
       kind: 'approval_only',
       departmentAr: 'التشغيل',
     });
-    expect(finRow[0].sourceAmountHalalas ?? finRow[0].amountHalalas).toBe(115_000);
+    expect(finRow[0].sourceAmountHalalas).toBe(115_000);
     expect(await toldN('procurement.request.sent_to_finance', u.aziz)).toBe(1);
     expect((await dept(t.khalid)).body).toMatchObject({ state: 'at_finance', finance: { decision: null } });
 
@@ -799,5 +887,20 @@ describe('QA flows — Purchase request → Procurement → Finance → supply [
     ).toBe(200);
     expect(await opens(asked._id)).toBe(200);
     expect(await toldOf('procurement.request.finance_decided', u.turki, asked._id)).toBeTruthy();
+
+    // A cancellation by the Procurement manager from «معتمد» (review note 6): the delegate who did not answer the
+    // request is not told of it and does not open it; the one who answered is told and opens it.
+    const cancel = (requestId: string) =>
+      inboxAct(t.nasser, 'prc_request', requestId, {
+        action: 'cancel',
+        reason: 'ألغى القسم الحاجة قبل التوريد',
+      });
+    expect((await cancel(plain._id)).status).toBe(200);
+    expect(await opens(plain._id)).toBe(404);
+    expect(await toldOf('procurement.request.cancelled', u.turki, plain._id)).toBeFalsy();
+    expect(await toldOf('procurement.request.cancelled', u.khalid, plain._id)).toBeTruthy();
+    expect((await cancel(asked._id)).status).toBe(200);
+    expect(await opens(asked._id)).toBe(200);
+    expect(await toldOf('procurement.request.cancelled', u.turki, asked._id)).toBeTruthy();
   });
 });
