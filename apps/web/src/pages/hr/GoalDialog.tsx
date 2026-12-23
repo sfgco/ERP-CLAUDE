@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import { Button, Dialog, Field, Input, Select, Textarea } from '@/shared/ui';
+import { Button, Dialog, Field, Input, Select, Textarea, FormActions, DateInput } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 
 interface Kpi {
@@ -87,16 +87,16 @@ export function GoalDialog({ open, onClose, employees, employeeId }: { open: boo
           </Field>
         </div>
         <Field label={t('performance.dueDate')}>
-          <Input type="date" dir="ltr" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
+          <DateInput value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={save.isPending} disabled={!form.employeeId || form.title.trim().length < 3}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

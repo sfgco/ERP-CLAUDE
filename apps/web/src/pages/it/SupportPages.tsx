@@ -6,10 +6,12 @@ import { IT_EVENT_AR, type ItActionDescriptor } from '@eayni/shared';
 import { get, patch, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { Attachments, FilesInput, Row, SourceLog, type Picked } from '../procurement/_ui';
 import { STATUS_TONE, query, supportPath, useItMeta, type ItFull, type ItList, type ItRow } from './_data';
+import { FILTER_CARD, TAP, TAP_ROW } from './_ui';
 
 const FILTERS = ['source', 'status', 'priority', 'type', 'assigneeUserId', 'open', 'late', 'unassigned', 'mine', 'q'] as const;
 
@@ -41,6 +43,10 @@ export function ItSupportPage() {
     if (v) next.set(k, v);
     else next.delete(k);
     setParams(next, { replace: true });
+    setPage(1);
+  };
+  const clearFilters = () => {
+    setParams(new URLSearchParams(), { replace: true });
     setPage(1);
   };
   const q = useQuery({
@@ -75,7 +81,9 @@ export function ItSupportPage() {
         </div>
       )}
       {q.data && !q.data.targetsSet && <Alert kind="info">{t('it.support.noTargets')}</Alert>}
-      <Card>
+      {/* On a phone the filters fold behind one filter button [DECISIONS §46 M1, M2, M7]; from `md` up the card as it was. */}
+      <Card className={FILTER_CARD}>
+        <FilterBar active={activeFilterCount(filters)} onClear={clearFilters}>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
           <Input placeholder={t('it.support.search')} value={filters.q} onChange={(e) => set('q', e.target.value)} />
           <Select value={filters.source} onChange={(e) => set('source', e.target.value)} aria-label={t('it.fields.source')}>
@@ -119,6 +127,7 @@ export function ItSupportPage() {
             </label>
           ))}
         </div>
+        </FilterBar>
       </Card>
       <div className="mt-4">
         {q.isError ? (
@@ -215,7 +224,7 @@ export function ItSupportFilePage() {
         title={`${c.number} — ${c.title}`}
         subtitle={c.sourceAr}
         actions={
-          <Link to={c.sourceLink} className="text-sm text-brand-700 hover:underline">
+          <Link to={c.sourceLink} className={`text-sm text-brand-700 hover:underline ${TAP}`}>
             {t('it.file.openSource')}
           </Link>
         }
@@ -279,7 +288,7 @@ export function ItSupportFilePage() {
                 ? c.assets.map((a, i) => (
                     <span key={a._id}>
                       {i > 0 && t('common.listSeparator')}
-                      <Link to={`/it/assets/${a._id}`} className="font-mono text-brand-700 hover:underline" dir="ltr">
+                      <Link to={`/it/assets/${a._id}`} className={`font-mono text-brand-700 hover:underline ${TAP}`} dir="ltr">
                         {a.number}
                       </Link>
                       {a.label && <span className="text-xs text-slate-500"> {a.label}</span>}
@@ -293,7 +302,7 @@ export function ItSupportFilePage() {
                 ? c.systems.map((x, i) => (
                     <span key={x._id}>
                       {i > 0 && t('common.listSeparator')}
-                      <Link to={`/it/systems/${x._id}`} className="text-brand-700 hover:underline">
+                      <Link to={`/it/systems/${x._id}`} className={`text-brand-700 hover:underline ${TAP}`}>
                         {x.nameAr}
                       </Link>
                     </span>
@@ -303,7 +312,7 @@ export function ItSupportFilePage() {
             <div className="mt-2 text-sm">
               <span className="text-slate-500">{t('it.file.outage')}: </span>
               {c.outage ? (
-                <Link to={`/it/outages/${c.outage._id}`} className="text-brand-700 hover:underline">
+                <Link to={`/it/outages/${c.outage._id}`} className={`text-brand-700 hover:underline ${TAP}`}>
                   <span className="font-mono" dir="ltr">
                     {c.outage.number}
                   </span>{' '}
@@ -433,7 +442,7 @@ function NotesDialog({ c, onClose }: { c: ItFull; onClose: () => void }) {
           <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto text-sm">
             {[...c.assets.filter((a) => !(assets.data?.items ?? []).some((x) => x._id === a._id)).map((a) => ({ _id: a._id, number: a.number, typeAr: a.label, holderName: '' })), ...(assets.data?.items ?? [])].map((a) => (
               <li key={a._id}>
-                <label className="inline-flex min-h-9 items-center gap-2">
+                <label className={`inline-flex min-h-9 items-center gap-2 ${TAP_ROW}`}>
                   <input type="checkbox" checked={assetIds.includes(a._id)} onChange={(e) => setAssetIds(e.target.checked ? [...assetIds, a._id] : assetIds.filter((x) => x !== a._id))} />
                   <span className="font-mono text-xs" dir="ltr">
                     {a.number}
@@ -449,7 +458,7 @@ function NotesDialog({ c, onClose }: { c: ItFull; onClose: () => void }) {
           <ul className="max-h-32 space-y-1 overflow-y-auto text-sm">
             {(systems.data?.items ?? []).map((x) => (
               <li key={x._id}>
-                <label className="inline-flex min-h-9 items-center gap-2">
+                <label className={`inline-flex min-h-9 items-center gap-2 ${TAP_ROW}`}>
                   <input type="checkbox" checked={systemIds.includes(x._id)} onChange={(e) => setSystemIds(e.target.checked ? [...systemIds, x._id] : systemIds.filter((y) => y !== x._id))} />
                   {x.nameAr}
                 </label>
@@ -467,14 +476,14 @@ function NotesDialog({ c, onClose }: { c: ItFull; onClose: () => void }) {
             ))}
           </Select>
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending}>
             {t('actions.save')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
@@ -561,14 +570,14 @@ function ActionDialog({ c, action, onClose }: { c: ItFull; action: ItActionDescr
         <Field label={noteField?.labelAr ?? t('it.file.note')} error={errors.note} hint={c.sourceType === 'offboarding' ? t('it.file.confirmHint') : undefined}>
           <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending}>
             {action.labelAr}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

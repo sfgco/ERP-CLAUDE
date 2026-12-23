@@ -6,7 +6,7 @@ import { BD_TASK_VIEWS, bdTaskInputSchema } from '@eayni/shared';
 import { get, post } from '@/lib/api';
 import { recordLink } from '@/lib/links';
 import { labelOf } from '@/lib/labels';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useBdMeta, type Paged } from './_data';
 import { BdNumber, BdReaderOnly, When, useBdRefusal } from './_ui';
 import { usePeople } from './ProjectsPages';
@@ -74,7 +74,8 @@ export function BdTasksPage() {
           <EmptyState title={t('bd.tasks.empty')} />
         ) : (
           <Card>
-            <Table head={[t('bd.tasks.number'), t('bd.tasks.title'), t('bd.tasks.source'), t('bd.door.department'), t('bd.tasks.assignee'), t('bd.tasks.due'), t('bd.tasks.status')]}>
+            {/* On a phone: the number, the title, the assignee, the due date and the state (DECISIONS §46 M8). */}
+            <Table primary={[0, 1, 4, 5, 6]} head={[t('bd.tasks.number'), t('bd.tasks.title'), t('bd.tasks.source'), t('bd.door.department'), t('bd.tasks.assignee'), t('bd.tasks.due'), t('bd.tasks.status')]}>
               {list.data.items.map((x) => (
                 <tr key={x._id}>
                   <Td>
@@ -141,11 +142,12 @@ export function BdTasksPage() {
                 </Field>
               </div>
             </div>
-            <div className="mt-3">
+            {/* The page's last form: on a phone its button stays at the bottom (DECISIONS §46 M8). */}
+            <FormActions className="mt-3 md:justify-start">
               <Button loading={send.isPending} onClick={() => send.mutate()}>
                 {t('bd.tasks.assign')}
               </Button>
-            </div>
+            </FormActions>
           </Card>
         )}
       </div>

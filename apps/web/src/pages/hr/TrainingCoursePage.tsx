@@ -7,12 +7,13 @@ import { get, patch, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { useAuth } from '@/lib/auth';
-import { Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
+import { Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, cx, FormActions } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { downloadAttachment } from '@/shared/files/FileUploader';
 import { useHrLookups } from './_data';
 import { departmentsLine, participantTone, riyals, trainingTone, type ParticipantRow, type TrainingRow } from './_h3a';
 import { useTeam } from '../tasks/_data';
+import { TAP, TAP_ROW } from './_ui';
 
 type Detail = Omit<TrainingRow, 'participants'> & { participants: ParticipantRow[] };
 
@@ -73,7 +74,7 @@ export function TrainingCoursePage() {
                 ))}
               </Select>
             )}
-            <Link to="/hr/training" className="text-sm text-brand-700 hover:underline">
+            <Link to="/hr/training" className={cx('text-sm text-brand-700 hover:underline', TAP)}>
               {t('actions.back')}
             </Link>
           </>
@@ -135,19 +136,19 @@ export function TrainingCoursePage() {
             </Field>
             <div className="max-h-72 space-y-1 overflow-y-auto text-sm">
               {candidates.map((e) => (
-                <label key={e._id} className="flex items-center gap-2">
+                <label key={e._id} className={`flex items-center gap-2 ${TAP_ROW}`}>
                   <input type="checkbox" checked={nominate.includes(e._id)} onChange={(ev) => setNominate(ev.target.checked ? [...nominate, e._id] : nominate.filter((x) => x !== e._id))} /> {e.fullNameAr} <span className="text-xs text-slate-500">{e.employeeNumber}</span>
                 </label>
               ))}
             </div>
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button variant="secondary" onClick={() => setNominate(null)}>
                 {t('actions.cancel')}
               </Button>
               <Button onClick={() => nominateMut.mutate()} loading={nominateMut.isPending} disabled={!nominate.length}>
                 {t('training.nominateCount', { n: nominate.length })}
               </Button>
-            </div>
+            </FormActions>
           </div>
         )}
       </Dialog>

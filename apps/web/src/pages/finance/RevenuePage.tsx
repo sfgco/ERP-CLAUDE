@@ -4,9 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { FIN_REVENUE_KINDS } from '@eayni/shared';
 import { get } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Table, Td } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Spinner, Table, Td, DateInput, cx, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { qs } from './_data';
-import { Money, Row } from './_ui';
+import { Money, Row, TAP } from './_ui';
 
 /**
  * «الإيرادات» [FIN §7 أ; DECISIONS §30 Q4, Q7, Q9 — F7, F8]: one register read over the issued invoices and notes (a
@@ -84,15 +85,23 @@ export function FinRevenuePage() {
           </Button>
         ))}
       </div>
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <FilterBar
+        className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
+        active={activeFilterCount({ q: val('q'), from: val('from'), to: val('to') })}
+        onClear={() => {
+          const next = new URLSearchParams(sp);
+          for (const k of ['q', 'from', 'to']) next.delete(k);
+          setSp(next, { replace: true });
+        }}
+      >
         <Input value={val('q')} onChange={(e) => set('q', e.target.value)} placeholder={t('fin.rev.search')} aria-label={t('actions.search')} />
         <Field label={t('fin.rct.from')}>
-          <Input type="date" dir="ltr" value={val('from')} onChange={(e) => set('from', e.target.value)} />
+          <DateInput value={val('from')} onChange={(e) => set('from', e.target.value)} />
         </Field>
         <Field label={t('fin.rct.to')}>
-          <Input type="date" dir="ltr" value={val('to')} onChange={(e) => set('to', e.target.value)} />
+          <DateInput value={val('to')} onChange={(e) => set('to', e.target.value)} />
         </Field>
-      </div>
+      </FilterBar>
       {list.data && (
         <div className="mb-3 grid grid-cols-2 gap-2 text-sm lg:grid-cols-4">
           <Card>
@@ -136,6 +145,7 @@ export function FinRevenuePage() {
           <EmptyState title={t('fin.rev.empty')} />
         ) : (
           <Table
+            primary={[0, 1, 3, 8, 11, 12]}
             head={[
               t('fin.rev.cols.kind'),
               t('fin.rev.cols.number'),
@@ -156,7 +166,7 @@ export function FinRevenuePage() {
               <tr key={r.key} className="hover:bg-slate-50">
                 <Td className="text-xs">{r.kindAr}</Td>
                 <Td className="tabular text-xs">
-                  <Link className="text-brand-700 hover:underline" to={r.link}>
+                  <Link className={cx('text-brand-700 hover:underline', TAP)} to={r.link}>
                     {r.externalNumber || r.number}
                   </Link>
                   {r.externalNumber && <span className="block text-slate-500">{r.number}</span>}

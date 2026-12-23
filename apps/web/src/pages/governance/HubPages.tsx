@@ -4,9 +4,10 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, get, post } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td } from '@/shared/ui';
+import { Alert, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useGovMeta } from './_data';
-import { ReaderOnly, reason } from './_ui';
+import { FILTER_CARD, ReaderOnly, TAP, reason } from './_ui';
 
 /**
  * The read-only hub «الاطلاع على الإدارات / الموظفين / التقارير» [GOV §1.1, §2; answer b; plan §10]. Everything here is
@@ -48,6 +49,11 @@ interface Dept extends Facts {
 const nf = new Intl.NumberFormat('ar-SA');
 export const FACTS: (keyof Facts)[] = ['headcount', 'tasksOpen', 'tasksLate', 'ticketsOpen', 'ticketsLate', 'hrRequestsOpen', 'hrRequestsLate', 'govTasksOpen', 'govTasksLate', 'notesOpen'];
 export const lateKey = (k: string) => /Late$/.test(k);
+/**
+ * A phone card of a departments' board: the department, its headcount and the late counts (DECISIONS §46 M8); `first` is
+ * the index of the first fact column (Business Development's board has its «البيانات» column before them).
+ */
+export const deptCardColumns = (first: number) => [0, ...FACTS.flatMap((f, i) => (f === 'headcount' || lateKey(f) ? [i + first] : []))];
 
 export function GovDepartmentsPage() {
   const { t } = useTranslation();
@@ -64,7 +70,8 @@ export function GovDepartmentsPage() {
           <EmptyState title={t('gov.hub.empty')} />
         ) : (
           <Card>
-            <Table head={[t('gov.hub.department'), ...FACTS.map((f) => t(`gov.hub.facts.${f}`)), t('gov.hub.reports')]}>
+            {/* On a phone the card shows the headcount and the four late counts (DECISIONS §46 M8). */}
+            <Table primary={deptCardColumns(1)} head={[t('gov.hub.department'), ...FACTS.map((f) => t(`gov.hub.facts.${f}`)), t('gov.hub.reports')]}>
               {q.data.items.map((d) => (
                 <tr key={d._id}>
                   <Td className="min-w-36">
@@ -113,11 +120,11 @@ export function GovDepartmentPage() {
                 ))}
               </div>
               <div className="flex flex-wrap gap-2">
-                <Link className="text-brand-700 hover:underline" to={`/governance/employees?departmentId=${q.data._id}`}>
+                <Link className={`text-brand-700 hover:underline ${TAP}`} to={`/governance/employees?departmentId=${q.data._id}`}>
                   {t('gov.hub.openEmployees')}
                 </Link>
                 <span className="text-slate-300">·</span>
-                <Link className="text-brand-700 hover:underline" to={`/governance/log?departmentId=${q.data._id}`}>
+                <Link className={`text-brand-700 hover:underline ${TAP}`} to={`/governance/log?departmentId=${q.data._id}`}>
                   {t('gov.hub.openLog')}
                 </Link>
               </div>
@@ -307,7 +314,7 @@ export function EmployeesTable({ departmentId, from, to, q, page = 1, base = '/g
   const pages = Math.max(1, Math.ceil(list.data.total / (list.data.limit || 50)));
   return (
     <Card>
-      <Table head={[t('gov.hub.employee'), t('gov.hub.department'), t('gov.hub.position'), t('gov.hub.status'), ...EMP_FACTS.map((f) => t(`gov.hub.empFacts.${f}`))]}>
+      <Table primary={[0, 1, 3, ...EMP_FACTS.flatMap((f, i) => (/Late|Days$/.test(f) ? [i + 4] : []))]} head={[t('gov.hub.employee'), t('gov.hub.department'), t('gov.hub.position'), t('gov.hub.status'), ...EMP_FACTS.map((f) => t(`gov.hub.empFacts.${f}`))]}>
         {list.data.items.map((e) => (
           <tr key={e._id}>
             <Td className="min-w-40">
@@ -360,8 +367,16 @@ export function GovEmployeesPage() {
     <ReaderOnly>
       <div className="space-y-4">
         <PageHeader title={t('gov.hub.employeesTitle')} subtitle={t('gov.hub.employeesSubtitle')} />
-        <Card>
-          <div className="grid gap-3 sm:grid-cols-4">
+        {/* On a phone the filters fold behind the filter button (DECISIONS §46 M1, M8). */}
+        <Card className={FILTER_CARD}>
+          <FilterBar
+            className="grid gap-3 sm:grid-cols-4"
+            active={activeFilterCount(sp)}
+            onClear={() => {
+              setText('');
+              setSp({}, { replace: true });
+            }}
+          >
             <Field label={t('gov.hub.department')}>
               <Select value={sp.get('departmentId') ?? ''} onChange={(e) => set('departmentId', e.target.value)}>
                 <option value="">{t('gov.common.all')}</option>
@@ -381,7 +396,7 @@ export function GovEmployeesPage() {
             <Field label={t('gov.hub.to')}>
               <Input type="date" value={sp.get('to') ?? ''} onChange={(e) => set('to', e.target.value)} />
             </Field>
-          </div>
+          </FilterBar>
         </Card>
         <EmployeesTable departmentId={sp.get('departmentId') ?? undefined} q={sp.get('q') ?? undefined} from={sp.get('from') ?? undefined} to={sp.get('to') ?? undefined} page={Number(sp.get('page') ?? 1)} />
       </div>

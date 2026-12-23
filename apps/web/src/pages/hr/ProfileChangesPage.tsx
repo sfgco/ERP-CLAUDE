@@ -19,6 +19,7 @@ import {
   Td,
   Textarea,
   QueryError,
+  FormActions,
 } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { downloadAttachment } from '@/shared/files/FileUploader';
@@ -151,7 +152,7 @@ export function ProfileChangesPage() {
           <Field label={t('profileChanges.rejectReason')} required>
             <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setReject(null)}>
               {t('actions.cancel')}
             </Button>
@@ -162,7 +163,7 @@ export function ProfileChangesPage() {
             >
               {t('profileChanges.reject')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
     </>

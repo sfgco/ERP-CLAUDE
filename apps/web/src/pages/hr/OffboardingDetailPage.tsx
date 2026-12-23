@@ -8,10 +8,11 @@ import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { useAuth } from '@/lib/auth';
 import { riyadhToday } from '@/lib/dates';
-import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, cx, DateInput, FormActions } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { actorLabel, labelOf } from '@/lib/labels';
 import { hearingLine, offboardingTone, riyals, settlementTone, type EosPolicyView, type OffboardingDetail } from './_h3b';
+import { TAP, TAP_ROW, WRAP_ANY } from './_ui';
 
 /**
  * One end-of-service record [HR §3.10]: the legal facts (reason, notice, warnings), the decision, then the four parallel
@@ -67,7 +68,7 @@ export function OffboardingDetailPage() {
         actions={
           <>
             <Badge tone={offboardingTone[o.state]}>{t(`offboarding.states.${o.state}`)}</Badge>
-            <Link to="/hr/offboarding" className="text-sm text-brand-700 hover:underline">
+            <Link to="/hr/offboarding" className={cx('text-sm text-brand-700 hover:underline', TAP)}>
               {t('actions.back')}
             </Link>
           </>
@@ -111,7 +112,7 @@ export function OffboardingDetailPage() {
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
         <Card title={t('requests.details')}>
           <dl className="text-sm">
-            <Row label={t('offboarding.employee')} value={o.employee ? <Link to={`/hr/employees/${o.employeeId}`} className="text-brand-700 underline">{o.employee.fullNameAr} — {o.employee.employeeNumber}</Link> : undefined} />
+            <Row label={t('offboarding.employee')} value={o.employee ? <Link to={`/hr/employees/${o.employeeId}`} className={cx('text-brand-700 underline', TAP)}>{o.employee.fullNameAr} — {o.employee.employeeNumber}</Link> : undefined} />
             <Row label={t('offboarding.reason')} value={o.reasonLabel} />
             {o.art80Case && <Row label={t('offboarding.art80Case')} value={policy.data?.art80Cases.find((c) => c.code === o.art80Case)?.labelAr ?? o.art80Case} />}
             {hearingLine(o.hearing, t('offboarding.hearingDeclined')) && <Row label={t('offboarding.hearing')} value={hearingLine(o.hearing, t('offboarding.hearingDeclined'))} />}
@@ -144,7 +145,7 @@ export function OffboardingDetailPage() {
               </Button>
             )}
             {o.experienceCertificate?.number && (
-              <a className="text-sm text-brand-700 underline" href={`/api/v1/files/${o.experienceCertificate.attachmentId}/download`} target="_blank" rel="noreferrer">
+              <a className={cx('text-sm text-brand-700 underline', TAP)} href={`/api/v1/files/${o.experienceCertificate.attachmentId}/download`} target="_blank" rel="noreferrer">
                 {t('offboarding.certificateIssued', { number: o.experienceCertificate.number })}
               </a>
             )}
@@ -253,7 +254,7 @@ export function OffboardingDetailPage() {
         </Card>
         <Card title={t('offboarding.it')}>
           <dl className="text-sm">
-            <Row label={t('offboarding.itTask')} value={o.it?.taskId ? <Link to={`/tasks/${o.it.taskId}`} className="text-brand-700 underline">{t('offboarding.itTask')}</Link> : undefined} />
+            <Row label={t('offboarding.itTask')} value={o.it?.taskId ? <Link to={`/tasks/${o.it.taskId}`} className={cx('text-brand-700 underline', TAP)}>{t('offboarding.itTask')}</Link> : undefined} />
             <Row label={t('offboarding.itRequestedAt')} value={o.it?.requestedAt ? formatDateTime(o.it.requestedAt) : undefined} />
             <Row label={t('offboarding.itConfirmedAt')} value={o.it?.confirmedAt ? formatDateTime(o.it.confirmedAt) : undefined} />
             <Row label={t('offboarding.itNote')} value={o.it?.note} />
@@ -287,35 +288,35 @@ export function OffboardingDetailPage() {
           <Field label={t('offboarding.reasonRequired')} required>
             <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} required />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={act.isPending}>{t('actions.save')}</Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'approve'} onClose={() => setDialog(null)} title={t('offboarding.approve')}>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); act.mutate({ transition: 'approve', lastWorkingDay: lastDay || undefined, reason: reason || undefined }); }}>
           <Field label={t('offboarding.lastWorkingDay')}>
-            <Input dir="ltr" type="date" value={lastDay || o.lastWorkingDay} onChange={(e) => setLastDay(e.target.value)} />
+            <DateInput value={lastDay || o.lastWorkingDay} onChange={(e) => setLastDay(e.target.value)} />
           </Field>
           <Field label={t('hr.notes')}>
             <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={act.isPending}>{t('offboarding.approve')}</Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'postpone'} onClose={() => setDialog(null)} title={t('offboarding.postponeResignation')}>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); act.mutate({ transition: 'postpone_resignation', reason, postponedUntil }); }}>
           <Field label={t('offboarding.postponedUntil')} required>
-            <Input dir="ltr" type="date" value={postponedUntil} onChange={(e) => setPostponedUntil(e.target.value)} required />
+            <DateInput value={postponedUntil} onChange={(e) => setPostponedUntil(e.target.value)} required />
           </Field>
           <Field label={t('offboarding.reasonRequired')} required>
             <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} required />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={act.isPending}>{t('actions.save')}</Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'line'} onClose={() => setDialog(null)} title={t('offboarding.editLine')}>
@@ -339,9 +340,9 @@ export function OffboardingDetailPage() {
           <Field label={t('offboarding.lineReason')} required>
             <Textarea rows={2} value={line.reason} onChange={(e) => setLine({ ...line, reason: e.target.value })} required />
           </Field>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={settle.isPending}>{t('actions.save')}</Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'custody'} onClose={() => setDialog(null)} title={t('offboarding.returnItem')}>
@@ -353,7 +354,7 @@ export function OffboardingDetailPage() {
               ))}
             </Select>
           </Field>
-          <label className="flex items-center gap-2 text-sm">
+          <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
             <input type="checkbox" checked={custody.notReturned} onChange={(e) => setCustody({ ...custody, notReturned: e.target.checked })} /> {t('offboarding.notReturned')}
           </label>
           {custody.notReturned ? (
@@ -363,24 +364,24 @@ export function OffboardingDetailPage() {
           ) : (
             <>
               <Field label={t('offboarding.returnedAt')} required>
-                <Input dir="ltr" type="date" value={custody.returnedAt} onChange={(e) => setCustody({ ...custody, returnedAt: e.target.value })} required />
+                <DateInput value={custody.returnedAt} onChange={(e) => setCustody({ ...custody, returnedAt: e.target.value })} required />
               </Field>
               <Field label={t('offboarding.condition')}>
                 <Input value={custody.condition} onChange={(e) => setCustody({ ...custody, condition: e.target.value })} />
               </Field>
             </>
           )}
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={returnCustody.isPending}>{t('actions.save')}</Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'interview'} onClose={() => setDialog(null)} title={t('offboarding.exitInterview')}>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); interview.mutate(); }}>
           <Field label={t('offboarding.interviewedAt')} required>
-            <Input dir="ltr" type="date" value={interviewedAt} onChange={(e) => setInterviewedAt(e.target.value)} required />
+            <DateInput value={interviewedAt} onChange={(e) => setInterviewedAt(e.target.value)} required />
           </Field>
-          <label className="flex items-center gap-2 text-sm">
+          <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
             <input type="checkbox" checked={declined} onChange={(e) => setDeclined(e.target.checked)} /> {t('offboarding.declined')}
           </label>
           {!declined &&
@@ -397,23 +398,23 @@ export function OffboardingDetailPage() {
                 )}
               </Field>
             ))}
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={interview.isPending} disabled={!declined && !Object.keys(answers).length}>{t('offboarding.saveInterview')}</Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
       <Dialog open={dialog === 'gov'} onClose={() => setDialog(null)} title={t('offboarding.gov')}>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); govExit.mutate(); }}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t('offboarding.gosiExitRef')}><Input dir="ltr" value={gov.gosiExitRef} onChange={(e) => setGov({ ...gov, gosiExitRef: e.target.value })} /></Field>
-            <Field label={t('offboarding.gosiExitAt')}><Input dir="ltr" type="date" value={gov.gosiExitAt} onChange={(e) => setGov({ ...gov, gosiExitAt: e.target.value })} /></Field>
+            <Field label={t('offboarding.gosiExitAt')}><DateInput value={gov.gosiExitAt} onChange={(e) => setGov({ ...gov, gosiExitAt: e.target.value })} /></Field>
             <Field label={t('offboarding.qiwaExitRef')}><Input dir="ltr" value={gov.qiwaExitRef} onChange={(e) => setGov({ ...gov, qiwaExitRef: e.target.value })} /></Field>
-            <Field label={t('offboarding.qiwaExitAt')}><Input dir="ltr" type="date" value={gov.qiwaExitAt} onChange={(e) => setGov({ ...gov, qiwaExitAt: e.target.value })} /></Field>
+            <Field label={t('offboarding.qiwaExitAt')}><DateInput value={gov.qiwaExitAt} onChange={(e) => setGov({ ...gov, qiwaExitAt: e.target.value })} /></Field>
             <Field label={t('offboarding.finalExitRef')}><Input dir="ltr" value={gov.finalExitRef} onChange={(e) => setGov({ ...gov, finalExitRef: e.target.value })} /></Field>
           </div>
-          <div className="flex justify-end">
+          <FormActions>
             <Button type="submit" loading={govExit.isPending}>{t('offboarding.saveGov')}</Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>
@@ -423,7 +424,7 @@ function Row({ label, value }: { label: string; value?: React.ReactNode }) {
   return (
     <div className="grid grid-cols-[150px_1fr] gap-2 py-1.5">
       <dt className="text-slate-500">{label}</dt>
-      <dd className="text-slate-900">{value || '—'}</dd>
+      <dd className={cx('text-slate-900', WRAP_ANY)}>{value || '—'}</dd>
     </div>
   );
 }

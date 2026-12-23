@@ -6,9 +6,10 @@ import { get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { useAuth } from '@/lib/auth';
-import { Badge, Button, Card, Dialog, Field, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
+import { Badge, Button, Card, Dialog, Field, PageHeader, QueryError, Select, Spinner, Textarea, cx, FormActions } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import type { PlanRow } from './_h3a';
+import { TAP, TAP_ROW } from './_ui';
 
 interface Detail extends PlanRow {
   events: { _id: string; type: string; note?: string; actorEmail?: string; at: string }[];
@@ -46,7 +47,7 @@ export function ImprovementPlanPage() {
         actions={
           <>
             <Badge tone={p.state === 'active' ? 'blue' : p.state === 'completed' ? 'green' : 'red'}>{t(`performance.planStates.${p.state}`)}</Badge>
-            <Link to="/hr/performance" className="text-sm text-brand-700 hover:underline">
+            <Link to="/hr/performance" className={cx('text-sm text-brand-700 hover:underline', TAP)}>
               {t('actions.back')}
             </Link>
           </>
@@ -119,20 +120,20 @@ export function ImprovementPlanPage() {
             <Field label={t('performance.objectivesDone')}>
               <div className="space-y-1 text-sm">
                 {p.objectives.map((o, i) => (
-                  <label key={i} className="flex items-center gap-2">
+                  <label key={i} className={`flex items-center gap-2 ${TAP_ROW}`}>
                     <input type="checkbox" disabled={o.done} checked={o.done || review.done.includes(i)} onChange={(e) => setReview({ ...review, done: e.target.checked ? [...review.done, i] : review.done.filter((x) => x !== i) })} /> {o.text}
                   </label>
                 ))}
               </div>
             </Field>
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button variant="secondary" onClick={() => setReview(null)}>
                 {t('actions.cancel')}
               </Button>
               <Button onClick={() => addReview.mutate()} loading={addReview.isPending} disabled={review.note.trim().length < 2}>
                 {t('actions.save')}
               </Button>
-            </div>
+            </FormActions>
           </div>
         )}
       </Dialog>
@@ -151,14 +152,14 @@ export function ImprovementPlanPage() {
             <Field label={t('performance.closingNote')} required>
               <Textarea rows={3} value={close.note} onChange={(e) => setClose({ ...close, note: e.target.value })} />
             </Field>
-            <div className="flex justify-end gap-2">
+            <FormActions>
               <Button variant="secondary" onClick={() => setClose(null)}>
                 {t('actions.cancel')}
               </Button>
               <Button onClick={() => closePlan.mutate()} loading={closePlan.isPending} disabled={close.note.trim().length < 2}>
                 {t('actions.save')}
               </Button>
-            </div>
+            </FormActions>
           </div>
         )}
       </Dialog>

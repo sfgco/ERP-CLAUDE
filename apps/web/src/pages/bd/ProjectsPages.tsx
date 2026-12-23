@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { BD_PROJECT_STATES, bdProjectInputSchema, type BdProjectState } from '@eayni/shared';
 import { get, patch, post } from '@/lib/api';
-import { Alert, Badge, Button, Card, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, activeFilterCount } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { FileUploader } from '@/shared/files/FileUploader';
 import { cardValue } from '../governance/HomePage';
 import { useBdMeta, type Paged } from './_data';
@@ -63,9 +64,10 @@ export function BdProjectsPage() {
     <div className="space-y-4">
       <PageHeader title={t('bd.projects.title')} subtitle={t('bd.projects.subtitle')} actions={list.data?.canCreate ? <Link to="/bd/projects/new"><Button>{t('bd.projects.new')}</Button></Link> : null} />
       <Card>
-        <div className="grid gap-3 sm:grid-cols-4">
+        {/* On a phone the filters fold behind the filter button; the counts stay in the card (DECISIONS §46 M1, M8). */}
+        <FilterBar className="grid gap-3 sm:grid-cols-4" active={activeFilterCount(sp)} onClear={() => setSp({}, { replace: true })}>
           <Field label={t('bd.common.search')}>
-            <Input defaultValue={sp.get('q') ?? ''} onBlur={(e) => set('q', e.target.value.trim())} />
+            <Input key={sp.get('q') ?? ''} defaultValue={sp.get('q') ?? ''} onBlur={(e) => set('q', e.target.value.trim())} />
           </Field>
           <Field label={t('bd.projects.state')}>
             <Select value={sp.get('state') ?? ''} onChange={(e) => set('state', e.target.value)}>
@@ -91,9 +93,9 @@ export function BdProjectsPage() {
             <input type="checkbox" checked={sp.get('late') === 'true'} onChange={(e) => set('late', e.target.checked ? 'true' : '')} />
             {t('bd.projects.lateOnly')}
           </label>
-        </div>
+        </FilterBar>
         {list.data && (
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-2 text-sm text-slate-500 max-md:mt-0">
             {BD_PROJECT_STATES.map((s) => `${t(`bd.projects.states.${s}`)}: ${arNum(list.data.counts[s] ?? 0)}`).join(' · ')} · {t('bd.projects.lateCount', { n: arNum(list.data.late) })}
           </p>
         )}
@@ -106,7 +108,8 @@ export function BdProjectsPage() {
         <EmptyState title={t('bd.projects.empty')} />
       ) : (
         <Card>
-          <Table head={[t('bd.projects.number'), t('bd.projects.name'), t('bd.door.department'), t('bd.projects.responsible'), t('bd.projects.schedule'), t('bd.projects.progress'), t('bd.projects.state')]}>
+          {/* On a phone: the number, the name, the department, the progress and the state (DECISIONS §46 M8). */}
+          <Table primary={[0, 1, 2, 5, 6]} head={[t('bd.projects.number'), t('bd.projects.name'), t('bd.door.department'), t('bd.projects.responsible'), t('bd.projects.schedule'), t('bd.projects.progress'), t('bd.projects.state')]}>
             {list.data.items.map((p) => (
               <tr key={p._id}>
                 <Td>
@@ -212,14 +215,17 @@ export function BdNewProjectPage() {
           <FileList files={files.map((x) => ({ ...x, size: 0, mimeType: '' }))} />
           <FileUploader onUploaded={(x) => setFiles((s) => [...s, x])} label={t('bd.common.attach')} />
         </div>
-        <div className="mt-4 flex gap-2">
+        {/* On a phone the bar stays at the bottom while the form scrolls; from `md` up where it was (DECISIONS §46 M8). */}
+        <FormActions className="mt-4 md:justify-start">
           <Button loading={save.isPending} onClick={() => save.mutate()}>
             {t('bd.common.save')}
           </Button>
           <Link to="/bd/projects">
-            <Button variant="secondary">{t('bd.common.cancel')}</Button>
+            <Button variant="secondary" className="max-md:w-full">
+              {t('bd.common.cancel')}
+            </Button>
           </Link>
-        </div>
+        </FormActions>
       </Card>
     </div>
   );
