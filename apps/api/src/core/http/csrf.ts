@@ -13,8 +13,10 @@ import { forbidden } from './errors';
  *   frame, a file, a cross-site redirect) is not allowed.
  * - `Origin` absent → the origin of `Referer` decides the same way.
  * - Both absent → only a request without the session cookie passes: a client that sends no browser headers and no
- *   cookie (a test, a script, the phone app with its Bearer token) carries no credential a forged page could borrow.
- *   A cookie without either header is refused, since every browser sends `Origin` with these methods.
+ *   cookie (a test, a script) carries no credential a forged page could borrow. A cookie without either header is
+ *   refused, since every browser sends `Origin` with these methods. A native phone app that keeps the login's cookie
+ *   in a jar is refused too: it is decided with the phone sign-in (DECISIONS §46 «جاهزية الـAPI», §48) — a Bearer
+ *   token and no cookie, or its origin in CSRF_ALLOWED_ORIGINS.
  * Reads (GET, HEAD, OPTIONS) are never blocked. CSRF_EXEMPT_PATHS lists the routes that skip the check — signed inbound
  * webhooks, which a provider's server calls without a browser; there is none yet.
  */

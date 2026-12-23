@@ -296,20 +296,22 @@ resources:
         FunctionConfig:
           Comment: SPA routes (no file extension) → /index.html; dot-files and server probes → 404; web behaviour only
           Runtime: cloudfront-js-2.0
-        # A dot-file or dot-folder (/.env, /.git/config, /.aws/credentials; /.well-known/ excepted for the phone app's
-        # link files) and the admin pages of other servers (/wp-admin, /server-status…) are never part of the app:
-        # 404 with an empty body, not the app's page with 200 (DECISIONS §48 «المسارات الحساسة»).
+        # /.well-known/ files go to the bucket as they are (the phone app's link files have no extension). A dot-file or
+        # dot-folder elsewhere (/.env, /.git/config, /.aws/credentials), bare /admin (the app's routes live under it)
+        # and the admin pages of other servers (/wp-admin, /server-status…) are never part of the app: 404 with an
+        # empty body, not the app's page with 200 (DECISIONS §48 «المسارات الحساسة»).
         FunctionCode: |
           function handler(event) {
             var request = event.request;
             var uri = request.uri;
             if (uri.startsWith('/api/')) return request;
+            if (uri.startsWith('/.well-known/') && uri.indexOf('/.', 1) === -1) return request;
             var segments = uri.split('/');
             var hidden = false;
             for (var i = 1; i < segments.length; i++) {
               if (segments[i].charAt(0) === '.' && !(i === 1 && segments[i] === '.well-known')) hidden = true;
             }
-            var probe = /^\/(wp-admin|wp-content|wp-includes|wp-login\.php|xmlrpc\.php|phpmyadmin|server-status|server-info|cgi-bin)(\/|$)/i;
+            var probe = /^\/(admin\/?$|wp-admin|wp-content|wp-includes|wp-login\.php|xmlrpc\.php|phpmyadmin|server-status|server-info|cgi-bin)(\/|$)/i;
             if (hidden || probe.test(uri)) {
               return { statusCode: 404, statusDescription: 'Not Found', headers: { 'cache-control': { value: 'no-store' } } };
             }

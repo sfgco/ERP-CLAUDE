@@ -6,6 +6,7 @@ import { pinoHttp } from 'pino-http';
 import { env } from './config';
 import { requireCloudFrontOrigin } from './core/http/origin';
 import { requireSameOrigin } from './core/http/csrf';
+import { limitJsonArrays } from './core/http/bodyLimits';
 import { REQUEST_ID_HEADER, requestId } from './core/http/requestId';
 import { noStore } from './core/http/cache';
 import { logger } from './logger';
@@ -89,6 +90,7 @@ export function createApp(): Express {
   app.use((req, res, next) =>
     req.path.startsWith('/api/v1/files/local/') ? next() : express.json({ limit: '2mb' })(req, res, next),
   );
+  app.use(limitJsonArrays); // no list over 5,000 items reaches zod (DECISIONS §48)
   if (env().NODE_ENV !== 'test')
     app.use(
       pinoHttp({

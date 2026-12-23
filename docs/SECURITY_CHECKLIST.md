@@ -28,8 +28,9 @@
 |---|---|---|
 | ترويسات الأمان على كل رد: HSTS سنة، `nosniff`، `X-Frame-Options: DENY`، `Referrer-Policy` | منجز | `serverless.yml` (`WebSecurityHeadersPolicy`)، `core/qa-2026-12-14.test.ts` |
 | سياسة المحتوى (CSP) مفعّلة على staging وReport-Only في غيرها؛ فُحصت 359 صفحة بلا مخالفة | منجز | `serverless.yml` (`custom.csp`، `custom.cspEnforcedByStage`)، `scripts/check-csp.mjs`، `security-2026-12-23` «content security policy»، DECISIONS §48 «CSP» |
+| جولة على الصفحات الرئيسية والـconsole مفتوح بعد أول نشر يفعّل السياسة على staging (ما فيه مستقبِل تقارير بعد) | تنتظر الإنتاج | `docs/DEPLOY.md` «Content security policy» |
 | تفعيل CSP على الإنتاج، وتشديد `style-src 'unsafe-inline'`، وخط Google من الموقع نفسه | تنتظر الإنتاج | DECISIONS §48 «CSP» (المتبقي) |
-| `/.env` و`/.git/config` و`/admin` وأمثالها: 404 بلا محتوى في الـAPI، و404 فارغ من CloudFront للملفات المخفية ومسارات الخوادم الأخرى | منجز | `security-2026-12-23` «sensitive paths»، `serverless.yml` (`WebSpaRewriteFunction`) |
+| `/.env` و`/.git/config` و`/admin` وأمثالها: 404 بلا محتوى في الـAPI، و404 فارغ من CloudFront للملفات المخفية و`/admin` المجرد ومسارات الخوادم الأخرى (صفحات `/admin/…` وملفات `/.well-known/` كما هي) | منجز | `security-2026-12-23` «sensitive paths»، `serverless.yml` (`WebSpaRewriteFunction`) |
 | الـAPI ما يُستدعى إلا عبر CloudFront (ترويسة سرية) | منجز | `core/http/origin.ts`، `core/golive-followup.test.ts` |
 | ما فيه `X-Powered-By`، وردود `/api/v1` ما تُخزَّن في المتصفح | منجز | `apps/api/src/app.ts`، `core/http/cache.ts`، `core/http/apiHeaders.test.ts` |
 | حاويات S3 خاصة (Block Public Access) والويب عبر OAC | منجز | `serverless.yml` (`FilesBucket`، `WebBucket`، `WebBucketPolicy`) |
@@ -72,7 +73,7 @@
 |---|---|---|
 | الخادم مصدر الحقيقة: انتقالات سير العمل وحدود الاعتماد تُفرض في الـAPI | منجز | `core/workflow/`، CLAUDE.md «Golden rules» 1 |
 | السجلات التاريخية تُضاف ولا تُعدَّل، والحذف ناعم | منجز | CLAUDE.md «Golden rules» 3، `core/audit/service.ts` |
-| حدود المحاولات: الدخول، طلب إعادة كلمة المرور (5 لكل عنوان وIP و30 لكل IP)، تأكيدها (10 لكل IP)، رموز التحقق الثنائي (30 لكل IP) | منجز | `core/auth/routes.ts`، `security-2026-12-23` «rate limits»، `core/golive-rules.test.ts` |
+| حدود المحاولات: الدخول؛ طلب إعادة كلمة المرور (5 لكل عنوان وIP، و10 لكل عنوان من أي IP، و30 لكل IP، والعنوان مقروء مثل النموذج)؛ تأكيدها (10 محاولات فاشلة لكل IP)؛ رموز التحقق الثنائي (30 رمزاً خاطئاً لكل IP، والرمز الصحيح ما يُحسب)؛ تعطيله (5 رموز خاطئة لكل حساب)؛ وIPv6 يُحسب بالـ/64 | منجز | `core/auth/routes.ts`، `security-2026-12-23` «rate limits»، `core/golive-rules.test.ts` |
 | حد المحاولات على الدعوات | جزئي | فرع `hr-invites` يجيب حدّه واختباراته؛ مساراته العامة تنضاف للقائمة البيضاء لما يندمج (DECISIONS §48) |
 
 ## A07 — المصادقة (Authentication Failures)
@@ -114,5 +115,6 @@
 |---|---|---|
 | رسائل الأخطاء ما تكشف stack trace ولا أسماء ملفات ولا نص الطلب، في وضع الإنتاج أيضاً | منجز | `core/http/errors.ts`، `security-2026-12-23` «error answers» |
 | JSON مشوّه → 400، الجسم الكبير → 413، العنوان اللي ما ينفك ترميزه → 400 (كان 500) | منجز | `core/http/errors.ts`، `core/http/apiHeaders.test.ts`، `security-2026-12-23` |
+| قائمة أطول من 5,000 عنصر في جسم JSON تُرفض قبل zod (413)، ورد التحقق يذكر أول 50 رسالة وعددها كله — يحدّ كلفة GHSA-mrhx-c7xc-m3w5 | منجز | `core/http/bodyLimits.ts`، `core/http/errors.ts`، `security-2026-12-23` «error answers» |
 | حدود حجم الطلب (2 ميغابايت) وحجم الملف (25 ميغابايت، والفيديو بإعداد التسويق) | منجز | `apps/api/src/app.ts`، `packages/shared/src/schemas/misc.ts` |
 | تسليم الأحداث بين الأقسام عبر outbox في نفس المعاملة، فخطوة فاشلة ما تضيّع التسليم | منجز | `core/outbox/`، CLAUDE.md «Architecture» |

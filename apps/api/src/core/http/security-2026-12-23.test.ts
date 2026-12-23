@@ -4,19 +4,24 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import { z } from 'zod';
 import yaml from 'js-yaml';
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MAX_FILE_BYTES } from '@eayni/shared';
 import { createApp } from '../../app';
 import { env, resetEnvCache } from '../../config';
-import { PASSWORD, auth, loginAs, makeUser, testApp } from '../../test/helpers';
+import { PASSWORD, auth, loginAs, makeUser, testApp, tokenFromCookies } from '../../test/helpers';
+import { encrypt } from '../auth/crypto';
+import { currentTotp, generateTotpSecret } from '../auth/totp';
 import { Attachment } from '../files/model';
 import { LocalStorageAdapter, S3StorageAdapter, localStorageAdapter } from '../files/storage';
 import { collectRoutes } from '../openapi/service';
 import { SESSION_COOKIE } from '../auth/session';
 import { CSRF_EXEMPT_PATHS, allowedOrigins } from './csrf';
-import { errorHandler, notFoundHandler } from './errors';
+import { MAX_JSON_ARRAY_ITEMS, hasLongArray } from './bodyLimits';
+import { limiterIp } from './origin';
+import { MAX_DETAILS, errorHandler, notFoundHandler } from './errors';
 
 /**
  * The security review before the launch (owner, 2026-12-23 «سو المفيد»; DECISIONS §48): sensitive paths, error
@@ -113,14 +118,21 @@ describe('sensitive paths answer 404 with no content [DECISIONS §48 «المس�
       '/server-status',
       '/phpmyadmin/index.php',
       '/cgi-bin/x',
+      '/admin',
+      '/admin/',
+      '/ADMIN',
     ]) {
       const out = run(uri);
       expect(out.statusCode, uri).toBe(404);
       expect(out.body, uri).toBeUndefined();
     }
-    // The app's own routes, its files, the phone app's link files and /api/* are untouched.
-    expect(run('/admin').uri).toBe('/index.html');
+    // The app's own routes, its files, the phone app's link files (with or without an extension) and /api/* are
+    // untouched; bare /admin is not an app route (its pages live under it).
     expect(run('/admin/roles').uri).toBe('/index.html');
+    expect(run('/admin/audit').uri).toBe('/index.html');
+    expect(run('/.well-known/apple-app-site-association').uri).toBe(
+      '/.well-known/apple-app-site-association',
+    );
     expect(run('/tasks/board').uri).toBe('/index.html');
     expect(run('/assets/index-1a2b.js').uri).toBe('/assets/index-1a2b.js');
     expect(run('/.well-known/assetlinks.json').uri).toBe('/.well-known/assetlinks.json');
@@ -148,6 +160,56 @@ describe('error answers carry no stack and no file name [DECISIONS §48 «رسا
       expect(res.body).toEqual({ error: { code: 'internal', message: 'حدث خطأ غير متوقع' } });
       expectNothingLeaks(res.text);
     }
+  });
+
+  it('a validation answer lists the first 50 field messages and says how many there were', async () => {
+    const probe = express();
+    probe.get('/many', () =>
+      z
+        .array(z.string())
+        .max(10)
+        .parse(Array.from({ length: 120 }, () => 0)),
+    );
+    probe.get('/few', () => z.object({ a: z.string(), b: z.string() }).parse({}));
+    probe.use(errorHandler);
+    const many = await request(probe).get('/many');
+    expect(many.status).toBe(400);
+    expect(many.body.error.details).toHaveLength(MAX_DETAILS);
+    expect(many.body.error.detailsTotal).toBe(121); // 120 items and the size limit
+    const few = await request(probe).get('/few');
+    expect(few.body.error.details).toHaveLength(2);
+    expect(few.body.error).not.toHaveProperty('detailsTotal');
+  });
+
+  it('a JSON body holding a list over 5,000 items is refused before any form reads it', async () => {
+    const send = (body: unknown) =>
+      request(app())
+        .post('/api/v1/auth/login')
+        .send(body as object);
+    const flat = await send({
+      email: 'x@eayni.local',
+      password: 'x',
+      extra: Array(MAX_JSON_ARRAY_ITEMS + 1).fill(0),
+    });
+    expect(flat.status).toBe(413);
+    expect(flat.body).toEqual({
+      error: { code: 'payload_too_large', message: 'عدد العناصر في بيانات الطلب أكبر من المسموح' },
+    });
+    const nested = await send({ a: { b: [{ c: Array(MAX_JSON_ARRAY_ITEMS + 1).fill('') }] } });
+    expect(nested.status).toBe(413);
+    const top = await request(app())
+      .post('/api/v1/auth/login')
+      .set('Content-Type', 'application/json')
+      .send(JSON.stringify(Array(MAX_JSON_ARRAY_ITEMS + 1).fill(0)));
+    expect(top.status).toBe(413);
+    // At the limit the request goes on to the form (which refuses it as a form error).
+    expect((await send({ extra: Array(MAX_JSON_ARRAY_ITEMS).fill(0) })).status).toBe(400);
+    expect(hasLongArray({ a: [[1, 2], { b: [3] }] }, 2)).toBe(false);
+    expect(hasLongArray({ a: [[1, 2, 3]] }, 2)).toBe(true);
+    // Deep nesting is walked without recursion.
+    let deep: unknown = [];
+    for (let i = 0; i < 100_000; i++) deep = [deep];
+    expect(hasLongArray(deep)).toBe(false);
   });
 
   it('in production mode: malformed JSON, an undecodable address and an unknown path answer without any detail', async () => {
@@ -264,13 +326,21 @@ describe('rate limits on password reset and the second factor, at their producti
   /** Each test its own client address (X-Forwarded-For, one trusted hop in tests): the limiters' buckets are shared. */
   const from = () => `198.51.100.${ip++}`;
 
-  it('reset requests: 5 per address and IP in 15 minutes, though each one answers 200', async () => {
+  it('reset requests: 5 per address and IP in 15 minutes, though each one answers 200; the address is read as the form reads it', async () => {
     process.env.AUTH_RATE_LIMITS = 'real';
     await makeUser('rl1@eayni.local');
     const addr = from();
     const ask = (email: string) =>
       request(app()).post('/api/v1/auth/password/forgot').set('X-Forwarded-For', addr).send({ email });
-    for (let i = 0; i < 5; i++) expect((await ask('rl1@eayni.local')).status).toBe(200);
+    // Spaces and capitals are one address, not five buckets (the schema trims it).
+    for (const email of [
+      'rl1@eayni.local',
+      ' rl1@eayni.local',
+      'rl1@eayni.local ',
+      'RL1@eayni.local',
+      '  Rl1@Eayni.local',
+    ])
+      expect((await ask(email)).status, JSON.stringify(email)).toBe(200);
     const sixth = await ask('rl1@eayni.local');
     expect(sixth.status).toBe(429);
     expect(sixth.body.error.code).toBe('rate_limited');
@@ -278,45 +348,132 @@ describe('rate limits on password reset and the second factor, at their producti
     expect((await ask('someone-else@eayni.local')).status).toBe(200);
   });
 
-  it('reset requests: 30 per IP across addresses', async () => {
+  it('reset requests: 10 per address across every IP', async () => {
     process.env.AUTH_RATE_LIMITS = 'real';
-    const addr = from();
-    const ask = (n: number) =>
+    const ask = () =>
+      request(app())
+        .post('/api/v1/auth/password/forgot')
+        .set('X-Forwarded-For', from())
+        .send({ email: 'everywhere@eayni.local' });
+    for (let i = 0; i < 10; i++) expect((await ask()).status, `request ${i + 1}`).toBe(200);
+    expect((await ask()).status).toBe(429);
+  });
+
+  it('reset requests: 30 per IP across addresses; IPv6 counts by its /64', async () => {
+    process.env.AUTH_RATE_LIMITS = 'real';
+    const ask = (addr: string, n: number) =>
       request(app())
         .post('/api/v1/auth/password/forgot')
         .set('X-Forwarded-For', addr)
         .send({ email: `n${n}@eayni.local` });
-    for (let i = 0; i < 30; i++) expect((await ask(i)).status, `request ${i + 1}`).toBe(200);
-    expect((await ask(99)).status).toBe(429);
+    const v4 = from();
+    for (let i = 0; i < 30; i++) expect((await ask(v4, i)).status, `request ${i + 1}`).toBe(200);
+    expect((await ask(v4, 99)).status).toBe(429);
+    // Thirty addresses of one /64 are one client.
+    for (let i = 0; i < 30; i++)
+      expect((await ask(`2001:db8:48:1::${(i + 1).toString(16)}`, 100 + i)).status, `v6 ${i + 1}`).toBe(200);
+    expect((await ask('2001:db8:48:1:ffff:ffff:ffff:ffff', 199)).status).toBe(429);
+    expect((await ask('2001:db8:48:2::1', 200)).status).toBe(200); // the next /64 is another client
+    expect(limiterIp('2001:0db8:0048:0001::0a')).toBe('2001:db8:48:1::/64');
+    expect(limiterIp('203.0.113.7')).toBe('203.0.113.7');
+    expect(limiterIp(undefined)).toBeUndefined();
   });
 
-  it('reset confirmations: 10 per IP, valid or not', async () => {
+  it('reset confirmations: 10 failures per IP; a successful reset does not count', async () => {
     process.env.AUTH_RATE_LIMITS = 'real';
     const addr = from();
-    const confirm = () =>
+    const confirm = (token = 'not-a-real-reset-token-0123456789', newPassword = 'Another-pass-2026!') =>
       request(app())
         .post('/api/v1/auth/password/reset')
         .set('X-Forwarded-For', addr)
-        .send({ token: 'not-a-real-reset-token-0123456789', newPassword: 'Another-pass-2026!' });
-    for (let i = 0; i < 10; i++) expect((await confirm()).status).toBe(400);
+        .send({ token, newPassword });
+    // Twelve good resets from one office address (two people, six links each): none of them counts.
+    for (const email of ['rc1@eayni.local', 'rc2@eayni.local']) {
+      await makeUser(email);
+      for (let i = 0; i < 6; i++) {
+        const forgot = await request(app())
+          .post('/api/v1/auth/password/forgot')
+          .set('X-Forwarded-For', from())
+          .send({ email });
+        expect(forgot.body.debugToken, email).toBeTruthy();
+        expect((await confirm(forgot.body.debugToken, `New-pass-${i}-2026`)).status, `${email} ${i}`).toBe(
+          200,
+        );
+      }
+    }
+    for (let i = 0; i < 10; i++) expect((await confirm()).status, `failure ${i + 1}`).toBe(400);
     expect((await confirm()).status).toBe(429);
   });
 
-  it('second-factor codes: 30 per IP on verify, on enrolment and on turning it off', async () => {
+  it('second-factor codes: 30 wrong ones per IP on verification and enrolment; a good code does not count', async () => {
     process.env.AUTH_RATE_LIMITS = 'real';
-    for (const path of [
-      '/api/v1/auth/mfa/verify',
-      '/api/v1/auth/mfa/enroll/confirm',
-      '/api/v1/auth/mfa/disable',
-    ]) {
+    for (const path of ['/api/v1/auth/mfa/verify', '/api/v1/auth/mfa/enroll/confirm']) {
       const addr = from();
       const send = () => request(app()).post(path).set('X-Forwarded-For', addr).send({ code: '123456' });
-      // The limiter shares one bucket per IP across the three paths, so each path here has its own IP.
+      // The limiter shares one bucket per IP across the two paths, so each path here has its own IP.
       for (let i = 0; i < 30; i++) expect((await send()).status, `${path} ${i + 1}`).toBe(401);
       const over = await send();
       expect(over.status, path).toBe(429);
       expect(over.body.error.code).toBe('rate_limited');
     }
+    // One office address: a colleague's verified session answers 200 again and again and never fills the bucket.
+    const secret = generateTotpSecret();
+    await makeUser('mfa-ok@eayni.local', [{ role: 'employee' }], {
+      totpEnabled: true,
+      totpSecret: encrypt(secret, 'totp'),
+      totpEnabledAt: new Date(),
+    });
+    const office = from();
+    const login = await request(app())
+      .post('/api/v1/auth/login')
+      .set('X-Forwarded-For', office)
+      .send({ email: 'mfa-ok@eayni.local', password: PASSWORD });
+    expect(login.body.mfa).toBe('required');
+    const token = tokenFromCookies(login);
+    const verify = (code: string) =>
+      request(app())
+        .post('/api/v1/auth/mfa/verify')
+        .set('X-Forwarded-For', office)
+        .set(auth(token))
+        .send({ code });
+    expect((await verify(currentTotp(secret))).status).toBe(200);
+    for (let i = 0; i < 35; i++) expect((await verify('000000')).status, `verified ${i + 1}`).toBe(200);
+  });
+
+  it('turning the second factor off: 5 wrong codes per signed-in account, after the session is checked', async () => {
+    process.env.AUTH_RATE_LIMITS = 'real';
+    // Without a session it is a plain 401, never a 429: the limiter sits after requireAuth.
+    for (let i = 0; i < 8; i++)
+      expect((await request(app()).post('/api/v1/auth/mfa/disable').send({ code: '123456' })).status).toBe(
+        401,
+      );
+    const secret = generateTotpSecret();
+    await makeUser('mfa-off@eayni.local', [{ role: 'employee' }], {
+      totpEnabled: true,
+      totpSecret: encrypt(secret, 'totp'),
+      totpEnabledAt: new Date(),
+    });
+    const login = await request(app())
+      .post('/api/v1/auth/login')
+      .send({ email: 'mfa-off@eayni.local', password: PASSWORD });
+    const token = tokenFromCookies(login);
+    expect(
+      (
+        await request(app())
+          .post('/api/v1/auth/mfa/verify')
+          .set(auth(token))
+          .send({ code: currentTotp(secret) })
+      ).status,
+    ).toBe(200);
+    const off = (code: string) =>
+      request(app())
+        .post('/api/v1/auth/mfa/disable')
+        .set('X-Forwarded-For', from())
+        .set(auth(token))
+        .send({ code });
+    // Every try from another address: the count follows the account.
+    for (let i = 0; i < 5; i++) expect((await off('000000')).status, `wrong ${i + 1}`).toBe(401);
+    expect((await off('000000')).status).toBe(429);
   });
 
   it('under the tests the ceilings stay high unless a test asks for the real ones', async () => {

@@ -36,6 +36,9 @@ function headlineOf(err: ZodError): string {
   return typeof index === 'number' ? `${issue.message} (البند ${index + 1})` : issue.message;
 }
 
+/** At most this many field messages in a validation answer; `detailsTotal` then says how many there were. */
+export const MAX_DETAILS = 50;
+
 export const notFoundHandler: RequestHandler = (_req, _res, next) => next(notFound('المسار غير موجود'));
 
 export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
@@ -44,11 +47,17 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     return;
   }
   if (err instanceof ZodError) {
+    // The first MAX_DETAILS issues only, with their count: a list of thousands of bad items must not become an answer
+    // of megabytes (DECISIONS §48 «رسائل الأخطاء»).
+    const total = err.issues.length;
     res.status(400).json({
       error: {
         code: 'validation_error',
         message: headlineOf(err),
-        details: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+        details: err.issues
+          .slice(0, MAX_DETAILS)
+          .map((i) => ({ path: i.path.join('.'), message: i.message })),
+        ...(total > MAX_DETAILS ? { detailsTotal: total } : {}),
       },
     });
     return;
