@@ -22,6 +22,8 @@ import { currentTarget } from './impact.service';
 import { SusAgreement, SusEntity, SusInitiative, SusReportNote } from './model';
 import { annualReport } from './community.service';
 import { User } from '../../core/auth/model';
+import { riyadhDate } from '../../core/dates/businessDays';
+import { issuedPanel } from './issuedReads';
 
 /**
  * «التقرير الشهري» [SUS §11; the reviewer's template «التقرير الشهري لقسم التنمية»; DECISIONS §43 Q10–Q17]: six rows in
@@ -33,6 +35,8 @@ import { User } from '../../core/auth/model';
  *   the other entities by the entity's sector; Sales' and Customer Service's receipts are not Sustainability's;
  * - revenue is Finance's register for initiatives (FIN-s), per row; per material it is «—» (Q15 (a));
  * - there is no impact row.
+ * «إصدار نهائي» (POL-ADM-001; DECISIONS §47 NUM2) keeps a snapshot of a finished month with its code `RPT-MON-…`
+ * (`issuedReports.ts`); the live report stays as it is and names its issued copy.
  */
 
 const lastDayOf = (month: string) =>
@@ -292,18 +296,10 @@ export async function buildMonthlyReport(period: string) {
   };
 }
 
-/** The department reads the report (staff, manager), and the executive; the manager writes the notes. */
-export async function monthlyReport(req: AuthedRequest, q: { period?: string }) {
-  if (!(await wide(req, 'sustainability.reports', 'view')))
-    throw forbidden('التقرير الشهري لقسم التنمية المستدامة والشراكات');
-  const period = q.period ?? riyadhPeriod();
+/** The month's report with its head, as the page reads it and as an issued copy keeps it. No permission is asked here. */
+export async function monthlyReportData(period: string, now = new Date()) {
   const deptId = await sustainabilityDepartmentId();
-  const [built, managers, canWriteNotes, canExport] = await Promise.all([
-    buildMonthlyReport(period),
-    departmentManagerUserIds(deptId),
-    canWriteReportNotes(req),
-    wide(req, 'sustainability.reports', 'export'),
-  ]);
+  const [built, managers] = await Promise.all([buildMonthlyReport(period), departmentManagerUserIds(deptId)]);
   const names = new Map(
     (managers.length
       ? await User.find({ _id: { $in: managers } })
@@ -318,10 +314,23 @@ export async function monthlyReport(req: AuthedRequest, q: { period?: string }) 
     month: Number(period.slice(5, 7)),
     /** «المسؤول»: the department's manager, read from the org chart, never typed (Q16). */
     responsible: managers.map((id) => names.get(id) ?? '').filter(Boolean),
-    generatedAt: new Date(),
-    canWriteNotes,
-    canExport,
+    generatedAt: now,
   };
+}
+export type MonthlyReportData = Awaited<ReturnType<typeof monthlyReportData>>;
+
+/** The department reads the report (staff, manager), and the executive; the manager writes the notes. */
+export async function monthlyReport(req: AuthedRequest, q: { period?: string }) {
+  if (!(await wide(req, 'sustainability.reports', 'view')))
+    throw forbidden('التقرير الشهري لقسم التنمية المستدامة والشراكات');
+  const period = q.period ?? riyadhPeriod();
+  const [data, canWriteNotes, canExport, panel] = await Promise.all([
+    monthlyReportData(period),
+    canWriteReportNotes(req),
+    wide(req, 'sustainability.reports', 'export'),
+    issuedPanel(req, 'monthly', period),
+  ]);
+  return { ...data, canWriteNotes, canExport, ...panel };
 }
 
 /**
@@ -397,6 +406,27 @@ const sar = (halalas: number | null) => (halalas === null ? '—' : Math.round(h
 const pct = (bp: number | null) => (bp === null ? '—' : `${(bp / 100).toFixed(1)}%`);
 const value = (r: MonthlyRow, v: number | null) => (v === null ? '—' : r.unit === 'halalas' ? sar(v) : v);
 
+/**
+ * The official code on an exported issued copy [POL-ADM-001; DECISIONS §47 NUM2]; a live report says it has none.
+ */
+export interface IssuedStamp {
+  code: string;
+  issuedAt: Date;
+  state: string;
+  stateAr: string;
+  note?: string;
+}
+function stampHead(stamp?: IssuedStamp): [string, string][] {
+  if (!stamp) return [['الرقم الرسمي', 'تقرير محسوب غير صادر — بلا رقم رسمي']];
+  return [
+    ['الرقم الرسمي', stamp.code],
+    ['تاريخ الإصدار', riyadhDate(new Date(stamp.issuedAt))],
+    ...(stamp.state === 'issued'
+      ? []
+      : ([['الحالة', [stamp.stateAr, stamp.note].filter(Boolean).join(' — ')]] as [string, string][])),
+  ];
+}
+
 /** «تصدير Excel» of «التقرير الشهري»: the head, the two-row header, the six rows (a line per material) and the total. */
 export async function monthlyReportXlsx(
   req: AuthedRequest,
@@ -405,6 +435,18 @@ export async function monthlyReportXlsx(
   if (!(await wide(req, 'sustainability.reports', 'export')))
     throw forbidden('تصدير التقرير الشهري لمدير القسم والإدارة التنفيذية');
   const r = await monthlyReport(req, q);
+  const file = await monthlyXlsxOf(r);
+  await recordAudit(actorFrom(req), {
+    action: 'export',
+    resource: 'sustainability.reports',
+    resourceId: `monthly:${r.period}`,
+    after: { rows: r.rows.length },
+  });
+  return { file, name: `monthly-report-${r.period}.xlsx` };
+}
+
+/** The monthly report's Excel from its data — the live report's, or an issued copy's with its code. */
+export async function monthlyXlsxOf(r: MonthlyReportData, stamp?: IssuedStamp): Promise<Buffer> {
   const lines: unknown[][] = [];
   for (const row of r.rows) {
     const evidence = [...row.evidenceLinks.map((e) => e.labelAr), row.evidence.current?.text]
@@ -436,10 +478,11 @@ export async function monthlyReportXlsx(
     .filter((x) => x.unit === 'kg' || x.key === 'awareness')
     .reduce((s, x) => s + (x.materials ?? []).reduce((a, m) => a + m.kg, 0), 0);
   const revenue = r.rows.find((x) => x.key === 'revenue')?.actual ?? null;
-  const file = await toLayoutXlsx('التقرير الشهري', [
+  return toLayoutXlsx('التقرير الشهري', [
     {
       title: 'التقرير الشهري لقسم التنمية المستدامة والشراكات',
       head: [
+        ...stampHead(stamp),
         ['السنة', String(r.year)],
         ['الشهر', String(r.month)],
         ['الفترة', `${r.from} — ${r.to}`],
@@ -458,13 +501,6 @@ export async function monthlyReportXlsx(
       totals: [['الإجمالي', '', '', '', '', totalKg, sar(revenue), '', '']],
     },
   ]);
-  await recordAudit(actorFrom(req), {
-    action: 'export',
-    resource: 'sustainability.reports',
-    resourceId: `monthly:${r.period}`,
-    after: { rows: r.rows.length },
-  });
-  return { file, name: `monthly-report-${r.period}.xlsx` };
 }
 
 /**
@@ -479,12 +515,30 @@ export async function annualReportXlsx(
   if (!(await wide(req, 'sustainability.reports', 'export')))
     throw forbidden('تصدير التقرير السنوي لمدير القسم والإدارة التنفيذية');
   const a = await annualReport(req, year);
+  const file = await annualXlsxOf(a);
+  await recordAudit(actorFrom(req), {
+    action: 'export',
+    resource: 'sustainability.reports',
+    resourceId: `annual:${year}`,
+    after: { sections: 4 },
+  });
+  return { file, name: `annual-report-${year}.xlsx` };
+}
+
+/** What the annual Excel reads of the report (the live one, or an issued copy's snapshot). */
+export type AnnualReportData = Pick<
+  Awaited<ReturnType<typeof annualReport>>,
+  'year' | 'organizationNameAr' | 'kpis' | 'weights' | 'initiatives' | 'partnerships' | 'grants'
+>;
+/** The annual report's Excel from its data — the live report's, or an issued copy's with its code. */
+export async function annualXlsxOf(a: AnnualReportData, stamp?: IssuedStamp): Promise<Buffer> {
+  const year = a.year;
   const IMPACT_KPIS = new Set(['sus.co2e_avoided']);
   const num = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v);
-  const file = await toLayoutXlsx('التقرير السنوي', [
+  return toLayoutXlsx('التقرير السنوي', [
     {
       title: `تقرير الاستدامة السنوي ${year}`,
-      head: [['الجهة', String(a.organizationNameAr ?? '')]],
+      head: [...stampHead(stamp), ['الجهة', String(a.organizationNameAr ?? '')]],
       columns: [{ labelAr: 'المؤشر' }, { labelAr: 'الفترة' }, { labelAr: 'المحقق' }, { labelAr: 'المستهدف' }],
       rows: a.kpis
         .filter((k) => !IMPACT_KPIS.has(k.code))
@@ -520,13 +574,6 @@ export async function annualReportXlsx(
       ],
     },
   ]);
-  await recordAudit(actorFrom(req), {
-    action: 'export',
-    resource: 'sustainability.reports',
-    resourceId: `annual:${year}`,
-    after: { sections: 4 },
-  });
-  return { file, name: `annual-report-${year}.xlsx` };
 }
 
 // ---- The three counts as KPIs of the one store (their targets empty until the owner gives them) ------------------

@@ -49,6 +49,9 @@ import {
   updateSusDestructionSchema,
   updateSusEntitySchema,
   updateSusInitiativeSchema,
+  cancelSusIssuedReportSchema,
+  issueSusReportSchema,
+  listSusIssuedReportsQuerySchema,
   type Action,
 } from '@eayni/shared';
 import { asyncHandler } from '../../core/http/async';
@@ -69,6 +72,7 @@ import { badRequest } from '../../core/http/errors';
 import { z } from 'zod';
 import { entityRecords } from './entityFile';
 import * as monthly from './monthlyReport';
+import * as issued from './issuedReports';
 import { noStore } from '../../core/http/cache';
 
 /** An Excel file to download, named by the server. */
@@ -223,4 +227,17 @@ r.get(
   '/annual-report/:year/print',
   ...guard('sustainability.reports', 'view'),
   asyncHandler(async (req, res) => sendHtml(res, await community.annualReportHtml(req as AuthedRequest, yearOf(req.params.year)))),
+);
+// NUM2 [POL-ADM-001; DECISIONS §47]: «إصدار نهائي» of the monthly and annual reports — the manager issues a finished period
+// (a snapshot with its code `RPT-MON` / `RPT-ANN`), re-issues it as «إصدار معدّل» or cancels it; the department and the
+// executive read the issued copies.
+r.get('/reports/issued', ...guard('sustainability.reports', 'view'), validate(listSusIssuedReportsQuerySchema, 'query'), json((req) => issued.listIssuedReports(req, req.query as never)));
+r.post('/reports/issued', ...authed, gate((req) => issued.requireReportIssuer(req)), validate(issueSusReportSchema), json((req) => issued.issueReport(req, req.body), 201));
+r.get('/reports/issued/:id', ...guard('sustainability.reports', 'view'), json((req) => issued.getIssuedReport(req, req.params.id)));
+r.post('/reports/issued/:id/cancel', ...authed, gate((req) => issued.requireReportIssuer(req)), validate(cancelSusIssuedReportSchema), json((req) => issued.cancelIssuedReport(req, req.params.id, req.body)));
+r.get('/reports/issued/:id/xlsx', ...guard('sustainability.reports', 'export'), xlsx((req) => issued.issuedReportXlsx(req, req.params.id)));
+r.get(
+  '/reports/issued/:id/print',
+  ...guard('sustainability.reports', 'view'),
+  asyncHandler(async (req, res) => sendHtml(res, await issued.issuedReportHtml(req as AuthedRequest, req.params.id))),
 );

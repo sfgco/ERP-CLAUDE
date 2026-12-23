@@ -17,6 +17,8 @@ import { createVolunteering, setVolunteeringState, updateVolunteering, uploadPla
 import { SusVolunteering } from './modules/sustainability/model';
 import { createEntity } from './modules/sustainability/service';
 import { createDestruction, createInitiative, requestAction, requestContainer } from './modules/sustainability/requests.service';
+import { issueReport } from './modules/sustainability/issuedReports';
+import { riyadhPeriod } from './core/kpi/service';
 
 /**
  * Sample Sustainability data for local testing [SUS §5, §6, §9]: four entities on the party master, an initiative in
@@ -230,6 +232,9 @@ async function seedSu3(): Promise<number> {
 /**
  * SU4 samples [SUS §12, §5.5]: volunteering opportunities in every state (counts only — no volunteer data) and the two
  * plan files. **No awareness figure and no target is seeded**: the manager enters them from the approved plan.
+ * NUM2 [POL-ADM-001; DECISIONS §47]: last month's «التقرير الشهري» issued by the manager through «إصدار نهائي», so it
+ * carries its code `RPT-MON-…`; the agreements approved in SU3 and the certificate of SU2 took theirs through their own
+ * services, and the MoU still awaiting the executive has none.
  */
 async function seedSu4(): Promise<number> {
   if (await SusVolunteering.countDocuments()) return 0;
@@ -266,5 +271,7 @@ async function seedSu4(): Promise<number> {
   const file = async (name: string) => String((await Attachment.create({ key: `seed/sustainability-plan-${Date.now()}-${name}.pdf`, originalName: `${name}.pdf`, mimeType: 'application/pdf', size: 2048, status: 'uploaded', uploadedBy: manager._id, uploadedAt: new Date() }))._id);
   await uploadPlan(asManager, { kind: 'operating', title: `الخطة التشغيلية ${year} (ملف تجريبي)`, fromYear: year, toYear: year, fileAttachmentId: await file('operating') });
   await uploadPlan(asManager, { kind: 'strategic', title: 'الخطة الاستراتيجية (ملف تجريبي)', fromYear: year, toYear: year + 4, fileAttachmentId: await file('strategic') });
-  return 7;
+  const [y, m] = riyadhPeriod().split('-').map(Number);
+  await issueReport(asManager, { kind: 'monthly', period: m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}` });
+  return 8;
 }

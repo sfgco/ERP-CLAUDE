@@ -180,7 +180,10 @@ export const SusTarget = model('SusTarget', targetSchema);
 /** شهادة للجهة [SUS §6.2] — an issued document: its figures are a snapshot (golden rule 2). */
 const certificateSchema = new Schema(
   {
+    /** The record's number `CRT-…`: its internal reference. */
     number: { type: String, required: true, unique: true },
+    /** POL-ADM-001 [DECISIONS §47 NUM2]: the official code `CRT-CMP-YYYY-NNN`, issued with the certificate; none before the policy. */
+    code: { type: String, unique: true, sparse: true },
     initiativeId: { type: oid, ref: 'SusInitiative', required: true, unique: true },
     initiativeNumber: String,
     initiativeName: String,
@@ -280,6 +283,12 @@ const agreementSchema = new Schema(
     title: { type: String, required: true },
     version: { type: Number, default: 1 },
     supersedesId: { type: oid },
+    /**
+     * POL-ADM-001 [DECISIONS §47 NUM2]: the classification of the official code (`CTR-*` for an agreement, `MOU-*` for an
+     * MoU), chosen in the draft; the code itself is issued at the executive's approval — a new version's as «إصدار معدّل».
+     */
+    codeClassification: String,
+    code: { type: String, index: true, sparse: true },
     fileAttachmentId: { type: oid, required: true },
     signedAttachmentId: { type: oid },
     startDate: String,
@@ -460,3 +469,42 @@ const reportNoteSchema = new Schema(
 );
 reportNoteSchema.index({ report: 1, period: 1, rowKey: 1, kind: 1, version: 1 }, { unique: true });
 export const SusReportNote = model('SusReportNote', reportNoteSchema);
+
+/**
+ * «إصدار نهائي» of the computed reports [SUS §2.1, §4, §11; POL-ADM-001; DECISIONS §47 NUM2]: «التقرير الشهري» and «تقرير
+ * الاستدامة السنوي» are computed every time they are opened; an issued copy is a snapshot of one period's report that never
+ * changes, with its official code (`RPT-MON` / `RPT-ANN`). A re-issue is a new version (an amended code) and the earlier one
+ * becomes «مستبدل»; a cancelled copy keeps its code. Never deleted.
+ */
+const issuedReportSchema = new Schema(
+  {
+    kind: { type: String, enum: ['monthly', 'annual'], required: true, immutable: true },
+    /** `YYYY-MM` for the monthly report, `YYYY` for the annual one. */
+    period: { type: String, required: true, immutable: true },
+    version: { type: Number, required: true, immutable: true },
+    code: { type: String, required: true, unique: true, immutable: true },
+    state: { type: String, enum: ['issued', 'superseded', 'cancelled'], required: true },
+    /** The report as it was at the issue: the same shape the page reads. */
+    snapshot: { type: Schema.Types.Mixed, required: true, immutable: true },
+    departmentId: { type: oid, ref: 'Department', required: true, immutable: true },
+    amendsId: { type: oid, immutable: true },
+    amendsCode: { type: String, immutable: true },
+    amendmentReason: { type: String, immutable: true },
+    supersededById: oid,
+    supersededByCode: String,
+    supersededAt: Date,
+    issuedByUserId: { type: oid, ref: 'User', required: true, immutable: true },
+    issuedByName: { type: String, immutable: true },
+    issuedAt: { type: Date, required: true, immutable: true },
+    cancelReason: String,
+    cancelledAt: Date,
+    cancelledByUserId: { type: oid, ref: 'User' },
+    cancelledByName: String,
+  },
+  { versionKey: false, minimize: false },
+);
+issuedReportSchema.index({ kind: 1, period: 1, version: 1 }, { unique: true });
+/** One live issued copy per report and period. */
+issuedReportSchema.index({ kind: 1, period: 1 }, { unique: true, partialFilterExpression: { state: 'issued' } });
+export type SusIssuedReportDoc = InferSchemaType<typeof issuedReportSchema>;
+export const SusIssuedReport = model('SusIssuedReport', issuedReportSchema);

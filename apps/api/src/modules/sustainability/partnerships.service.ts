@@ -1,6 +1,7 @@
 import {
   SUS_AGREEMENT_KIND_AR,
   SUS_AGREEMENT_STATE_AR,
+  SUS_CODING_DOCUMENT_TYPES,
   SUS_PARTNERSHIP_STATE_AR,
   arabicSearchRegex,
   type CreateSusAgreementInput,
@@ -15,7 +16,7 @@ import {
   type UpdateSusAgreementInput,
   type UpdateSusPartnershipInput,
 } from '@eayni/shared';
-import { badRequest, forbidden, notFound } from '../../core/http/errors';
+import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { SYSTEM_ACTOR, actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
 import { notify } from '../../core/notifications/service';
@@ -28,6 +29,9 @@ import { Task } from '../../core/tasks/model';
 import { createSystemTask } from '../../core/tasks/service';
 import { User } from '../../core/auth/model';
 import { withTransaction } from '../../db';
+import type { ClientSession } from 'mongoose';
+import { liveCodeOf } from '../../core/coding';
+import { agreementClassificationFor, agreementClassifications, cancelDocumentCode, classificationNames, codeStatesOf, issueAgreementCode, readyCodingRegistry } from './coding';
 import { OID, canOn, executiveUserIds, isWide, perm, riyadhDay, sustainabilityDepartmentId, sustainabilityManagerUserIds, userNames } from './access';
 import { SusAgreement, SusInitiative, SusPartnership, SusPartnershipReview } from './model';
 import { entityNames, eventsOf, logEvent, requireEntity } from './service';
@@ -90,6 +94,8 @@ export async function partnershipsMeta(req: AuthedRequest) {
     recommendations: await getSetting('sustainability.reviewRecommendations'),
     reviewMonths: await getSetting('sustainability.partnershipReviewMonths'),
     members: await sustainabilityMembers(),
+    // POL-ADM-001 [DECISIONS §47 NUM2]: the classifications an agreement (`CTR-*`) or an MoU (`MOU-*`) may take.
+    codeClassifications: await agreementClassifications(),
     can: { create: !!(await perm(req, RES, 'create')), approveAgreements: !!(await perm(req, AGR, 'approve')), viewGrants: !!(await perm(req, 'sustainability.grants', 'view')), createGrant: !!(await perm(req, 'sustainability.grants', 'create')), viewLeads: !!(await perm(req, 'sustainability.leads', 'view')) },
   };
 }
@@ -157,6 +163,8 @@ async function agreementCards(req: AuthedRequest, rows: Row[], p?: Row) {
   if (!rows.length) return [];
   const def = await getWorkflow(SUS_AGREEMENT_WORKFLOW);
   const me = String(req.auth.user._id);
+  // NUM2: each document's code and its state in «سجل الترميز» (a terminated one «ملغي», a replaced one «مستبدل»).
+  const [codes, clsNames] = await Promise.all([codeStatesOf(SUS_CODING_DOCUMENT_TYPES.agreement, rows.map((a) => a._id)), classificationNames(rows.map((a) => a.codeClassification))]);
   const out = [];
   for (const a of rows) {
     const partnership = p ?? (await SusPartnership.findById(a.partnershipId).select('ownerUserId requesterUserId number titleAr').lean());
@@ -171,6 +179,12 @@ async function agreementCards(req: AuthedRequest, rows: Row[], p?: Row) {
       kindAr: SUS_AGREEMENT_KIND_AR[a.kind as 'mou' | 'agreement'],
       title: a.title as string,
       version: a.version as number,
+      /** The official code (none before the executive's approval, nor for a document approved before the policy). */
+      code: (a.code ?? null) as string | null,
+      codeClassification: (a.codeClassification ?? null) as string | null,
+      codeClassificationAr: clsNames.get(a.codeClassification) ?? '',
+      codeState: codes.get(String(a._id))?.state ?? null,
+      codeStateAr: codes.get(String(a._id))?.stateAr ?? null,
       state: a.state as SusAgreementState,
       stateAr: SUS_AGREEMENT_STATE_AR[a.state as SusAgreementState],
       fileAttachmentId: String(a.fileAttachmentId),
@@ -304,21 +318,35 @@ async function agreementRelations(req: AuthedRequest, p: Row | null): Promise<st
 export async function createAgreement(req: AuthedRequest, partnershipId: string, input: CreateSusAgreementInput, supersedes?: Row) {
   const p = await load(partnershipId);
   if (!(await canOn(req, AGR, 'create', mine(p)))) throw forbidden();
+  const codeClassification = await classificationOfNew(p, input, supersedes);
   const def = await getWorkflow(SUS_AGREEMENT_WORKFLOW);
   const doc = await withTransaction(async (session) => {
     const wf = await initWorkflow(def);
     const id = new SusAgreement()._id;
     await claimAttachments([input.fileAttachmentId], 'sustainability_agreement', String(id), req.auth.user._id, session);
     const [a] = await SusAgreement.create(
-      [{ _id: id, number: supersedes?.number ?? (await nextNumber('susAgreement', session)), partnershipId: p._id, ...input, version: (supersedes?.version ?? 0) + 1, supersedesId: supersedes?._id, authorUserId: req.auth.user._id, authorName: req.auth.user.displayNameAr, ...wf }],
+      [{ _id: id, number: supersedes?.number ?? (await nextNumber('susAgreement', session)), partnershipId: p._id, ...input, codeClassification, version: (supersedes?.version ?? 0) + 1, supersedesId: supersedes?._id, authorUserId: req.auth.user._id, authorName: req.auth.user.displayNameAr, ...wf }],
       { session },
     );
     await logEvent(req, { recordType: 'partnership', recordId: p._id, type: supersedes ? 'agreement_revised' : 'agreement_added', note: `${a.number} — ${SUS_AGREEMENT_KIND_AR[input.kind]}: ${input.title}${supersedes ? ` (الإصدار ${a.version})` : ''}` }, session);
-    await recordAudit(actorFrom(req), { action: 'create', resource: AGR, resourceId: String(a._id), after: { number: a.number, version: a.version, partnership: p.number, kind: input.kind } }, session);
+    await recordAudit(actorFrom(req), { action: 'create', resource: AGR, resourceId: String(a._id), after: { number: a.number, version: a.version, partnership: p.number, kind: input.kind, codeClassification } }, session);
     return a;
   });
   return (await agreementCards(req, [doc.toObject()], p))[0];
 }
+/**
+ * NUM2 [POL-ADM-001; DECISIONS §47]: the classification of a new document — the author's or the default by kind. A new
+ * version of a document that has its code stays in the original's classification (its code is «إصدار معدّل» of it).
+ */
+async function classificationOfNew(p: Row, input: CreateSusAgreementInput, supersedes?: Row): Promise<string> {
+  const fixed = supersedes ? (await liveCodeOf(SUS_CODING_DOCUMENT_TYPES.agreement, String(supersedes._id)))?.classification : undefined;
+  if (fixed) {
+    if (input.codeClassification && input.codeClassification !== fixed) throw badRequest(`الإصدار الجديد يبقى في تصنيف الأصل ${fixed}`, [{ path: 'codeClassification', message: 'تصنيف الأصل' }]);
+    return fixed;
+  }
+  return agreementClassificationFor({ kind: input.kind, codeClassification: input.codeClassification ?? supersedes?.codeClassification, title: input.title, partnershipKind: p.kind });
+}
+
 async function loadAgreement(id: string) {
   const a = OID.test(id) ? await SusAgreement.findOne({ _id: id, deletedAt: null }) : null;
   if (!a) throw notFound();
@@ -335,11 +363,19 @@ export async function updateAgreement(req: AuthedRequest, id: string, input: Upd
   const start = input.startDate ?? a.startDate;
   const end = input.endDate ?? a.endDate;
   if (start && end && start > end) throw badRequest('تاريخ النهاية قبل البداية', [{ path: 'endDate', message: 'تاريخ النهاية قبل البداية' }]);
+  const set: Record<string, unknown> = { ...input };
+  // NUM2 [POL-ADM-001 control 4]: the classification changes only before the code is issued (a draft or a returned document).
+  if (input.codeClassification !== undefined && input.codeClassification !== a.codeClassification) {
+    if (a.code) throw conflict(`للوثيقة رمز رسمي ${a.code}؛ لا يتغير تصنيفها بعد صدور الرمز`);
+    const fixed = a.supersedesId ? (await liveCodeOf(SUS_CODING_DOCUMENT_TYPES.agreement, String(a.supersedesId)))?.classification : undefined;
+    if (fixed) throw badRequest(`الإصدار الجديد يبقى في تصنيف الأصل ${fixed}`, [{ path: 'codeClassification', message: 'تصنيف الأصل' }]);
+    set.codeClassification = await agreementClassificationFor({ kind: a.kind as 'mou' | 'agreement', codeClassification: input.codeClassification });
+  }
   await withTransaction(async (session) => {
     if (input.fileAttachmentId && input.fileAttachmentId !== String(a.fileAttachmentId)) await claimAttachments([input.fileAttachmentId], 'sustainability_agreement', id, req.auth.user._id, session);
-    await SusAgreement.updateOne({ _id: a._id }, { $set: input }, { session });
-    await logEvent(req, { recordType: 'partnership', recordId: p._id, type: 'agreement_edited', note: a.number, fields: Object.keys(input) }, session);
-    await recordAudit(actorFrom(req), { action: 'update', resource: AGR, resourceId: id, after: input }, session);
+    await SusAgreement.updateOne({ _id: a._id }, { $set: set }, { session });
+    await logEvent(req, { recordType: 'partnership', recordId: p._id, type: 'agreement_edited', note: a.number, fields: Object.keys(set) }, session);
+    await recordAudit(actorFrom(req), { action: 'update', resource: AGR, resourceId: id, after: set }, session);
   });
   return (await agreementCards(req, [(await SusAgreement.findById(a._id).lean())!], p))[0];
 }
@@ -350,7 +386,9 @@ export async function reviseAgreement(req: AuthedRequest, id: string, input: Cre
   return createAgreement(req, String(p._id), { ...input, kind: a.kind as 'mou' | 'agreement' }, a);
 }
 
-async function moveAgreement(a: Row, p: Row, code: string, actor: ReturnType<typeof actorFrom>, rel: string[], extra: { reason?: string; payload?: Record<string, unknown>; set?: Record<string, unknown> }, req: AuthedRequest | null) {
+/** What a move does to the document's official code, in the move's transaction (NUM2): issue it, or cancel it. */
+type CodeStep = (session: ClientSession | undefined) => Promise<{ code: string; note: string } | null>;
+async function moveAgreement(a: Row, p: Row, code: string, actor: ReturnType<typeof actorFrom>, rel: string[], extra: { reason?: string; payload?: Record<string, unknown>; set?: Record<string, unknown>; codeStep?: CodeStep }, req: AuthedRequest | null) {
   const def = await getWorkflow(SUS_AGREEMENT_WORKFLOW);
   const from = a.state as SusAgreementState;
   return withTransaction(async (session) => {
@@ -367,8 +405,11 @@ async function moveAgreement(a: Row, p: Row, code: string, actor: ReturnType<typ
       session,
       persist: async (fields, s) => (await SusAgreement.updateOne({ _id: a._id, state: from }, { $set: { ...fields, ...(extra.set ?? {}) } }, { session: s })).modifiedCount === 1,
     });
+    // After the move itself, in its transaction: a refused move issues nothing, a failed issue undoes the move.
+    const coded = extra.codeStep ? await extra.codeStep(session) : null;
     await logEvent(req, { recordType: 'partnership', recordId: p._id, type: `agreement_${code}`, from: SUS_AGREEMENT_STATE_AR[from], to: SUS_AGREEMENT_STATE_AR[res.to as SusAgreementState], note: [a.number, extra.reason?.trim()].filter(Boolean).join(' — ') }, session);
-    await recordAudit(actor, { action: code === 'approve' ? 'approve' : code === 'return' ? 'reject' : 'transition', resource: AGR, resourceId: String(a._id), before: { state: from }, after: { state: res.to, reason: extra.reason } }, session);
+    if (coded) await logEvent(req, { recordType: 'partnership', recordId: p._id, type: code === 'approve' ? 'agreement_code_issued' : 'agreement_code_cancelled', note: coded.note }, session);
+    await recordAudit(actor, { action: code === 'approve' ? 'approve' : code === 'return' ? 'reject' : 'transition', resource: AGR, resourceId: String(a._id), before: { state: from }, after: { state: res.to, reason: extra.reason, ...(coded ? { code: coded.code } : {}) } }, session);
     await publish({ type: code === 'submit' ? 'sustainability.agreement.submitted' : code === 'approve' || code === 'return' ? 'sustainability.agreement.decided' : `sustainability.agreement.${code}`, aggregateType: 'sustainability_agreement', aggregateId: String(a._id), actorUserId: actor.userId, payload: { id: String(a._id), number: a.number, state: res.to, partnershipId: String(p._id) } }, session);
     return res.to as SusAgreementState;
   });
@@ -395,9 +436,31 @@ export async function agreementAction(req: AuthedRequest, id: string, input: Sus
     await claimAttachments([input.signedAttachmentId], 'sustainability_agreement', id, req.auth.user._id);
   }
   if (code === 'terminate') set.terminationReason = input.reason?.trim();
-  const to = await moveAgreement(a, p, code, actorFrom(req), rel, { reason: input.reason, payload: { signedAttachmentId: input.signedAttachmentId }, set }, req);
+  const actor = actorFrom(req);
+  const deptId = await sustainabilityDepartmentId();
+  // NUM2 [POL-ADM-001; DECISIONS §47]: the executive's approval is the document's final approval — its code is issued in
+  // the approval's transaction; a termination cancels the code (it stays, «ملغي», with the reason).
+  let codeStep: CodeStep | undefined;
+  const issued: { code: string | null } = { code: null };
+  if (code === 'approve') {
+    await readyCodingRegistry();
+    // A draft made before NUM2 has no classification: the default by kind.
+    const classification = (a.codeClassification as string | undefined) ?? (await agreementClassificationFor({ kind: a.kind as 'mou' | 'agreement', title: a.title, partnershipKind: p.kind }));
+    codeStep = async (session) => {
+      const r = await issueAgreementCode({ id, kind: a.kind as 'mou' | 'agreement', title: a.title, version: a.version, classification, supersedesId: a.supersedesId, partnershipId: String(p._id), departmentId: deptId }, actor, session);
+      await SusAgreement.updateOne({ _id: a._id }, { $set: { code: r.code, codeClassification: r.classification } }, { session });
+      issued.code = r.code;
+      return { code: r.code, note: `${a.number} — ${r.code}` };
+    };
+  }
+  if (code === 'terminate')
+    codeStep = async (session) => {
+      const cancelled = await cancelDocumentCode(SUS_CODING_DOCUMENT_TYPES.agreement, id, (input.reason ?? '').trim().slice(0, 500), actor, session);
+      return cancelled ? { code: cancelled, note: `${cancelled} — ${(input.reason ?? '').trim()}` } : null;
+    };
+  const to = await moveAgreement(a, p, code, actor, rel, { reason: input.reason, payload: { signedAttachmentId: input.signedAttachmentId }, set, codeStep }, req);
 
-  const body = `${a.number} — ${SUS_AGREEMENT_KIND_AR[a.kind as 'mou' | 'agreement']}: ${a.title} (${p.titleAr})`;
+  const body = `${issued.code ?? a.code ?? a.number} — ${SUS_AGREEMENT_KIND_AR[a.kind as 'mou' | 'agreement']}: ${a.title} (${p.titleAr})`;
   const link = `/sustainability/partnerships/${p._id}`;
   if (code === 'submit') {
     await notify({ userIds: (await executiveUserIds()).filter((u) => u !== me), type: 'sustainability.agreement.awaiting_approval', bodyAr: body, link, data: { id } });

@@ -61,6 +61,8 @@ export const SUSTAINABILITY_ROLES: RoleDefinition[] = [
       { resource: 'sustainability.kpi', actions: ['view', 'edit'], scope: 'department' },
       { resource: 'sustainability.dashboard', actions: ['view'], scope: 'department' },
       { resource: 'sustainability.reports', actions: ['view', 'export'], scope: 'department' },
+      // POL-ADM-001 [DECISIONS §47 NUM2]: «إصدار نهائي» of the monthly and annual reports (their codes RPT-MON / RPT-ANN).
+      { resource: 'sustainability.reports.issue', actions: ['approve'], scope: 'department' },
       { resource: 'sustainability.certificates', actions: ['view', 'approve'], scope: 'department' },
       // `edit` on agreements includes sending them for approval; the decision itself is `approve` (executive, Q7).
       { resource: 'sustainability.partnerships', actions: ['view', 'create', 'edit', 'delete'], scope: 'department' },
