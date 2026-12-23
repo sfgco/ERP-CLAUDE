@@ -14,7 +14,7 @@
 
 | البند | الحالة | الدليل |
 |---|---|---|
-| كل مسارات الـAPI تتطلب جلسة إلا قائمة بيضاء صريحة (ستة مسارات)، والاختبار يفشل لو انضاف مسار مفتوح جديد | منجز | `security-2026-12-23` «every API route needs a session» (يمر على 1,040 مساراً) |
+| كل مسارات الـAPI تتطلب جلسة إلا قائمة بيضاء صريحة (تسعة مسارات)، والاختبار يفشل لو انضاف مسار مفتوح جديد | منجز | `security-2026-12-23` «every API route needs a session» (يمر على 1,040 مساراً) |
 | الصلاحيات (المورد × الإجراء × النطاق) تُفرض في الخادم، والواجهة تخفي فقط | منجز | `core/rbac/authorize.ts`، `core/rbac/rbac.test.ts`، `core/rbac/rbac-sales.test.ts`، `core/qa-2026-12-14.test.ts` |
 | الوصول للسجل نفسه (المالك، الفريق، القسم) والملفات الحساسة | منجز | `core/access/registry.ts`، `core/files/access.test.ts`، `modules/hr/golive-access.test.ts` |
 | فصل المهام في المالية: نفس المستخدم ما ينشئ ويعتمد ويصرف نفس الطلب، ومدير النظام بلا اعتماد مالي | منجز | `modules/finance/workflows.ts`، `modules/finance/finance-f1.test.ts`، `modules/finance/finance-f2.test.ts` |
@@ -74,7 +74,7 @@
 | الخادم مصدر الحقيقة: انتقالات سير العمل وحدود الاعتماد تُفرض في الـAPI | منجز | `core/workflow/`، CLAUDE.md «Golden rules» 1 |
 | السجلات التاريخية تُضاف ولا تُعدَّل، والحذف ناعم | منجز | CLAUDE.md «Golden rules» 3، `core/audit/service.ts` |
 | حدود المحاولات: الدخول؛ طلب إعادة كلمة المرور (5 لكل عنوان وIP، و10 لكل عنوان من أي IP، و30 لكل IP، والعنوان مقروء مثل النموذج)؛ تأكيدها (10 محاولات فاشلة لكل IP)؛ رموز التحقق الثنائي (30 رمزاً خاطئاً لكل IP، والرمز الصحيح ما يُحسب)؛ تعطيله (5 رموز خاطئة لكل حساب)؛ وIPv6 يُحسب بالـ/64 | منجز | `core/auth/routes.ts`، `security-2026-12-23` «rate limits»، `core/golive-rules.test.ts` |
-| حد المحاولات على الدعوات | جزئي | فرع `hr-invites` يجيب حدّه واختباراته؛ مساراته العامة تنضاف للقائمة البيضاء لما يندمج (DECISIONS §48) |
+| حد المحاولات على الدعوات: 30 محاولة فاشلة لكل عنوان (وIPv6 يُحسب بالـ/64) و20 طلباً لكل رابط في 15 دقيقة، على فتح الرابط ورفع الصورة والتفعيل؛ ومساراتها العامة الثلاثة في القائمة البيضاء | منجز | `modules/hr/invitations.routes.ts` (`ipLimiter`، `tokenLimiter`)، `modules/hr/invitations.test.ts` («guessing…»، «…IPv6 address by its /64…»، «one token gets 20 calls…»)، `security-2026-12-23` «every API route needs a session»، DECISIONS §48 «Rate limits»، §49 |
 
 ## A07 — المصادقة (Authentication Failures)
 
