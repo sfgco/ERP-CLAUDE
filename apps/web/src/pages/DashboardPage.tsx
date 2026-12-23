@@ -21,6 +21,7 @@ import {
   type ReportRow,
 } from './reports/_data';
 import { TONE_BADGE, taskTone, type Task, type TeamMember } from './tasks/_data';
+import { eventStatusLabel } from './calendar/eventStatus';
 import { clock } from './hr/_attendance';
 import { readLocation, sendPunch } from './me/punch';
 
@@ -346,7 +347,7 @@ function MeetingsCard() {
                   )}
                 </span>
               </span>
-              <Badge tone={MEETING_TONE[m.status]}>{t(`calendar.statuses.${m.status}`)}</Badge>
+              <Badge tone={MEETING_TONE[m.status]}>{eventStatusLabel(m)}</Badge>
             </li>
           ))}
         </ul>

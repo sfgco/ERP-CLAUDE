@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { BD_TASK_VIEWS, bdTaskInputSchema } from '@eayni/shared';
 import { get, post } from '@/lib/api';
 import { recordLink } from '@/lib/links';
+import { labelOf } from '@/lib/labels';
 import { Alert, Badge, Button, Card, EmptyState, Field, FormActions, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useBdMeta, type Paged } from './_data';
 import { BdNumber, BdReaderOnly, When, useBdRefusal } from './_ui';
@@ -81,7 +82,7 @@ export function BdTasksPage() {
                     <BdNumber value={x.number} to={`/tasks/${x._id}`} />
                   </Td>
                   <Td className="min-w-48">{x.title}</Td>
-                  <Td>{x.source ? <Link className="text-brand-700 hover:underline" to={recordLink(x.source.type, x.source.id) ?? '#'}>{x.source.label || t(`tasks.sources.${x.source.type}`)}</Link> : '—'}</Td>
+                  <Td>{x.source ? <Link className="text-brand-700 hover:underline" to={recordLink(x.source.type, x.source.id) ?? '#'}>{x.source.label || labelOf('tasks.sources', x.source.type)}</Link> : '—'}</Td>
                   <Td>{x.departmentNameAr}</Td>
                   <Td>{x.assigneeName}</Td>
                   <Td>{x.dueAt ? <When at={x.dueAt} /> : '—'}</Td>

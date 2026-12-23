@@ -755,6 +755,13 @@ describe('H3a §3.8 — training plan, needs, courses, participation and certifi
     expect(await Task.countDocuments({ 'source.type': 'training', 'source.id': course.body._id })).toBe(2);
     expect(await Notification.countDocuments({ type: 'training.nominated' })).toBe(2);
     expect((await CalendarEvent.findById(course.body.calendarEventId).lean())!.participantIds.map(String).sort()).toEqual([a.userId, b.userId].sort());
+    // QA-b HR-1: the course page reads the course's own fields — spreading the hydrated document gave `$__` and `_doc`
+    // but no `title` or `departmentIds`, and `/hr/training/:id` fell on `departmentIds.length`.
+    const page = await api(hr).get(`/hr/training/trainings/${course.body._id}`);
+    expect(page.status).toBe(200);
+    expect(page.body).toMatchObject({ number: course.body.number, title: 'السلامة المهنية في مواقع الفرز', kind: 'external', departmentIds: [String(ops._id)] });
+    expect(page.body).not.toHaveProperty('_doc');
+    expect(page.body.participants).toHaveLength(2);
     // Participation and certificates [HR §3.8.6–3.8.7]: the employee uploads a certificate; HR records the completion.
     const pA = nominated.body.items.find((p: { employeeId: string }) => p.employeeId === a.employeeId);
     const cert = await Attachment.create({ key: `test/${a.employeeId}-cert.pdf`, originalName: 'certificate.pdf', mimeType: 'application/pdf', size: 100, status: 'uploaded', uploadedBy: a.userId, uploadedAt: new Date() });
@@ -787,5 +794,27 @@ describe('H3a §3.8 — training plan, needs, courses, participation and certifi
     expect(doc.body.paths['/api/v1/hr/training/trainings'].post['x-permission']).toBe('hr.training:edit');
     void computeDay;
     void Employee;
+  });
+
+  it('a department-scoped reader opens the courses of his department and those for every department, as the list shows them (QA-b review)', async () => {
+    const { hr, dm, ops } = await setup();
+    const sales = await makeDepartment('sales', 'المبيعات');
+    await makeUser('dm2@eayni.local', [{ role: 'employee' }, { role: 'department_manager', departmentId: String(sales._id) }], { departmentId: sales._id });
+    const dm2 = await loginAs('dm2@eayni.local');
+    const start = new Date(Date.now() + 7 * DAY);
+    const end = new Date(Date.now() + 8 * DAY);
+    const opsCourse = await api(hr).post('/hr/training/trainings', { title: 'السلامة في مواقع الفرز', providerName: 'المعهد السعودي للسلامة', kind: 'internal', startAt: start, endAt: end, departmentIds: [String(ops._id)] });
+    expect(opsCourse.status, JSON.stringify(opsCourse.body)).toBe(201);
+    const forAll = await api(hr).post('/hr/training/trainings', { title: 'مهارات الاتصال', providerName: 'مدرب داخلي', kind: 'internal', startAt: start, endAt: end });
+    expect(forAll.status, JSON.stringify(forAll.body)).toBe(201);
+    // The other department's manager: the list leaves the operations course out, and the course page refuses it.
+    expect((await api(dm2).get('/hr/training/trainings')).body.items.map((x: { _id: string }) => x._id)).toEqual([forAll.body._id]);
+    const refused = await api(dm2).get(`/hr/training/trainings/${opsCourse.body._id}`);
+    expect(refused.status).toBe(403);
+    expect(refused.body.error.message).toContain('لقسم آخر');
+    expect((await api(dm2).get(`/hr/training/trainings/${forAll.body._id}`)).status).toBe(200);
+    // The course's own department and HR open it.
+    expect((await api(dm).get(`/hr/training/trainings/${opsCourse.body._id}`)).body.title).toBe('السلامة في مواقع الفرز');
+    expect((await api(hr).get(`/hr/training/trainings/${opsCourse.body._id}`)).status).toBe(200);
   });
 });

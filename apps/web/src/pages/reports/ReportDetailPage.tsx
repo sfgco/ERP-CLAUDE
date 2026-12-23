@@ -7,6 +7,7 @@ import { get, post } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { errorMessage } from '@/lib/errors';
 import { openSignedUrl } from '@/lib/download';
+import { actorLabel } from '@/lib/labels';
 import { Alert, Badge, Button, Card, Field, FormActions, PageHeader, QueryError, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { downloadAttachment } from '@/shared/files/FileUploader';
@@ -110,7 +111,7 @@ export function ReportDetailPage() {
               <li key={i} className="rounded-lg bg-slate-50 p-2">
                 <div className="whitespace-pre-wrap">{n.note}</div>
                 <div className="mt-1 text-xs tabular text-slate-400">
-                  {n.byName ?? n.byEmail} · {formatDateTime(n.at)}
+                  {n.byName ?? actorLabel(n.byEmail)} · {formatDateTime(n.at)}
                 </div>
               </li>
             ))}

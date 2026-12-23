@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth';
 import { recordLink } from '@/lib/links';
 import { useDepartments } from '@/lib/lookups';
 import { usePrefs } from '@/lib/preferences';
+import { labelOf } from '@/lib/labels';
 import {
   Badge,
   Button,
@@ -222,7 +223,7 @@ export function SalesTasksPage() {
                       </Link>
                       {x.source && src && (
                         <Link to={src} className="ms-2 text-xs text-slate-500 hover:underline">
-                          {x.source.label ?? x.source.type}
+                          {x.source.label || labelOf('tasks.sources', x.source.type)}
                         </Link>
                       )}
                     </Td>

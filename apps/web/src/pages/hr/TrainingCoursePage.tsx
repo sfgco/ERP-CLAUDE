@@ -11,7 +11,7 @@ import { Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, Quer
 import { useToast } from '@/shared/ui/Toast';
 import { downloadAttachment } from '@/shared/files/FileUploader';
 import { useHrLookups } from './_data';
-import { participantTone, riyals, trainingTone, type ParticipantRow, type TrainingRow } from './_h3a';
+import { departmentsLine, participantTone, riyals, trainingTone, type ParticipantRow, type TrainingRow } from './_h3a';
 import { useTeam } from '../tasks/_data';
 import { TAP, TAP_ROW } from './_ui';
 
@@ -82,7 +82,7 @@ export function TrainingCoursePage() {
       />
       {c.description && <p className="mb-3 text-sm text-slate-700">{c.description}</p>}
       <p className="mb-3 text-xs text-slate-500">
-        {t('training.cost')}: {riyals(c.costHalalas)} · {t('training.departments')}: {c.departmentIds.length ? c.departmentIds.map((d) => lk.deptName(d)).join(t('common.listSeparator')) : t('training.allDepartments')}
+        {t('training.cost')}: {riyals(c.costHalalas)} · {t('training.departments')}: {departmentsLine(c.departmentIds, lk.deptName)}
       </p>
       <Card title={t('training.participants')} actions={can('hr.training', 'view') && !['completed', 'cancelled'].includes(c.state) && (isHr || (team.data?.items.length ?? 0) > 0) && <Button onClick={() => setNominate([])}>{t('training.nominate')}</Button>}>
         {!c.participants.length ? (
