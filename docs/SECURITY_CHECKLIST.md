@@ -74,7 +74,7 @@
 | الخادم مصدر الحقيقة: انتقالات سير العمل وحدود الاعتماد تُفرض في الـAPI | منجز | `core/workflow/`، CLAUDE.md «Golden rules» 1 |
 | السجلات التاريخية تُضاف ولا تُعدَّل، والحذف ناعم | منجز | CLAUDE.md «Golden rules» 3، `core/audit/service.ts` |
 | حدود المحاولات: الدخول؛ طلب إعادة كلمة المرور (5 لكل عنوان وIP، و10 لكل عنوان من أي IP، و30 لكل IP، والعنوان مقروء مثل النموذج)؛ تأكيدها (10 محاولات فاشلة لكل IP)؛ رموز التحقق الثنائي (30 رمزاً خاطئاً لكل IP، والرمز الصحيح ما يُحسب)؛ تعطيله (5 رموز خاطئة لكل حساب)؛ وIPv6 يُحسب بالـ/64 | منجز | `core/auth/routes.ts`، `security-2026-12-23` «rate limits»، `core/golive-rules.test.ts` |
-| حد المحاولات على الدعوات | جزئي | فرع `hr-invites` يجيب حدّه واختباراته؛ مساراته العامة تنضاف للقائمة البيضاء لما يندمج (DECISIONS §48) |
+| حد المحاولات على الدعوات: 30 محاولة فاشلة لكل IP و20 طلباً لكل رابط في 15 دقيقة، على فتح الرابط ورفع الصورة والتفعيل؛ ومساراتها العامة الثلاث في القائمة البيضاء | منجز | `modules/hr/invitations.routes.ts` (`ipLimiter`، `tokenLimiter`)، `modules/hr/invitations.test.ts` («guessing…»، «one token gets 20 calls…»)، `core/http/security-2026-12-23.test.ts` (`/auth/invitations/*`)، DECISIONS §49 |
 
 ## A07 — المصادقة (Authentication Failures)
 
