@@ -7,6 +7,7 @@ import {
   type CreateOffboardingInput,
   type EosPolicy,
   type EosReason,
+  type ModuleTaskSourceType,
   type OffboardingEventType,
   type OffboardingTransition,
   type PregnancyRecordInput,
@@ -439,7 +440,8 @@ async function onApproved(o: OffboardingDoc, employee: EmployeeDoc, opts: Transi
         status: 'new',
         startAt: now,
         dueAt: riyadhDayEndOf(o.lastWorkingDay),
-        source: { type: 'offboarding', id: String(o._id), label: o.number },
+        // A source only this module sets; the screen names it from MODULE_TASK_SOURCE_TYPES (QA-b TSK-1).
+        source: { type: 'offboarding' satisfies ModuleTaskSourceType, id: String(o._id), label: o.number },
       },
     ]);
     taskId = task._id;
