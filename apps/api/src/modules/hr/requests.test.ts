@@ -302,6 +302,31 @@ describe('HR self-service requests [HR §3.5, EP §11, DECISIONS §5]', () => {
     expect((await act(hr, cert.body._id, 'approve')).status).toBe(200);
   });
 
+  it('FLW-21: a raw transition code from the other branch of the type’s route is refused [HR §3.5; DECISIONS §5, §21 Q16]', async () => {
+    const { me, mgr, hr } = await setup();
+    const leave = await post(me, {
+      type: 'leave',
+      details: { leaveType: 'emergency', startDate: '2027-02-10', endDate: '2027-02-10', reason: 'ظرف طارئ' },
+    });
+    const id = leave.body._id as string;
+    // The direct manager may not take HR's final decision on leave …
+    expect((await act(mgr, id, 'manager_final_approve')).status).toBe(403);
+    expect((await HrRequest.findById(id))!.state).toBe('awaiting_manager');
+    expect((await act(mgr, id, 'approve')).body.state).toBe('awaiting_hr');
+    // … HR may not add a final step the route doesn't have …
+    expect((await act(hr, id, 'hr_forward_final')).status).toBe(403);
+    expect((await HrRequest.findById(id))!.state).toBe('awaiting_hr');
+    // … and the requester may not skip the manager on resubmission.
+    expect((await act(hr, id, 'return', { reason: 'أرفق ما يثبت الظرف' })).body.state).toBe('needs_completion');
+    expect((await act(me, id, 'submit_to_hr')).status).toBe(403);
+    expect((await HrRequest.findById(id))!.state).toBe('needs_completion');
+    expect((await act(me, id, 'submit_to_manager')).body.state).toBe('awaiting_manager'); // the route's own code works
+    // Overtime's route ends with the manager: the manager's approval is final, never handed to HR.
+    const ot = await HrRequest.findByIdAndUpdate(id, { $set: { route: { viaManager: true, finalApprover: 'manager' } } }, { new: true });
+    expect((await act(mgr, String(ot!._id), 'manager_approve')).status).toBe(403);
+    expect((await act(mgr, String(ot!._id), 'approve')).body.state).toBe('approved');
+  });
+
   it('A7: only a finance manager or the executive decides the final step of an advance', async () => {
     const { me, mgr, hr, fin } = await setup();
     await makeUser('hrm@eayni.local', [{ role: 'employee' }, { role: 'hr_manager' }]);

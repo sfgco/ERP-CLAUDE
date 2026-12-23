@@ -249,6 +249,25 @@ export async function createRequest(
   return (await HrRequest.findById(request._id))!;
 }
 
+/**
+ * The one transition of a route-dependent pair that the request's route allows (null for codes outside the pairs): through
+ * the direct manager or straight to HR (`viaManager` and a manager on file), the manager's approval final or onward to HR
+ * (`finalApprover: 'manager'`), HR's approval final or onward to Finance (`'hr_then_finance'`) [DECISIONS §5, §21 Q16].
+ */
+function routePairOf(
+  request: { route?: { viaManager?: boolean | null; finalApprover?: string | null } | null; directManagerUserId?: unknown },
+  code: string,
+): string | null {
+  const finalApprover = request.route?.finalApprover;
+  if (code === 'submit_to_manager' || code === 'submit_to_hr')
+    return request.route?.viaManager && request.directManagerUserId ? 'submit_to_manager' : 'submit_to_hr';
+  if (code === 'manager_approve' || code === 'manager_final_approve')
+    return finalApprover === 'manager' ? 'manager_final_approve' : 'manager_approve';
+  if (code === 'hr_approve' || code === 'hr_forward_final')
+    return finalApprover === 'hr_then_finance' ? 'hr_forward_final' : 'hr_approve';
+  return null;
+}
+
 export interface TransitionOpts {
   user: UserDoc;
   actor: Actor;
@@ -320,6 +339,11 @@ export async function transition(
       effective = 'manager_final_approve';
   }
   if (code === 'return') effective = 'hr_return';
+  // The type's route picks one transition of each pair [HR §3.5 «تحويله للاعتماد النهائي حسب نوع الطلب»; DECISIONS §5,
+  // §21 Q16]. A raw code from the other branch is refused, never applied (QA FLW-21): the direct manager's «موافقة
+  // نهائية» on leave (HR decides it) skipped HR, and the requester's «إرسال للموارد البشرية» skipped the manager.
+  const routed = routePairOf(request, effective);
+  if (routed && routed !== effective) throw forbidden('مسار اعتماد هذا النوع من الطلبات لا يسمح بهذا الإجراء');
   if (FINAL_TRANSITIONS.has(effective) && !opts.relations.includes('approver'))
     throw forbidden('الاعتماد النهائي لهذا الطلب من صلاحية مدير المالية أو الإدارة التنفيذية فقط');
   // F2 [FIN §12; DECISIONS §29 Q3, Q14]: the final decision on a salary advance is a Finance step — it passes the
