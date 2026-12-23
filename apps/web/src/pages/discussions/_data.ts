@@ -47,6 +47,8 @@ export interface DiscussionDetail extends DiscussionRow {
   canReply: boolean;
   canAddParticipants: boolean;
   allowedStates: DiscussionState[];
+  /** QA-c SAL-4: the reader opens the record (its module's check); absent for a general thread or an unchecked type. */
+  recordOpen?: boolean;
 }
 
 const qs = (p: Record<string, string | number | boolean | undefined>) =>

@@ -952,7 +952,7 @@ describe('H3b §3.10 — end of service: reasons, gates, notice, resignation, se
   });
 
   it('E19, E21–E24: the IT task and confirmation, exit interview, certificate, government exit, completion with retention; the four steps gate the close', async () => {
-    const { hr, hro, it, dm, admin, a, itDept, contractFor } = await setup();
+    const { hr, hro, fs, it, dm, admin, a, itDept, contractFor } = await setup();
     await setSetting('hr.gov', { qiwaContractDays: null, gosiRegisterDays: null, gosiExitDays: 2, qiwaExitDays: null }, SYSTEM_ACTOR);
     await contractFor(a.employeeId, { type: 'open_ended', startDate: '2019-01-01' });
     const emp = (await Employee.findById(a.employeeId))!;
@@ -966,6 +966,15 @@ describe('H3b §3.10 — end of service: reasons, gates, notice, resignation, se
     expect(String(task!.departmentId)).toBe(String(itDept._id));
     expect(await Outbox.countDocuments({ type: 'hr.offboarding.it_requested' })).toBe(1);
     expect(await notifCount('offboarding.it_task')).toBe(1);
+    // QA-c TSK-3 [EP §10]: HR opens the IT task from the record; Finance reads the record but not the task (404 on
+    // `GET /tasks/:id`), so the record tells Finance it names the task without a link.
+    const asHr = await api(hro).get(`/hr/offboarding/${r.body._id}`);
+    expect(asHr.body.itTaskOpen).toBe(true);
+    expect((await api(hro).get(`/tasks/${task!._id}`)).status).toBe(200);
+    const asFinance = await api(fs).get(`/hr/offboarding/${r.body._id}`);
+    expect(asFinance.status, JSON.stringify(asFinance.body)).toBe(200);
+    expect(asFinance.body.itTaskOpen).toBe(false);
+    expect((await api(fs).get(`/tasks/${task!._id}`)).status).toBe(404);
     expect((await api(it).get('/it/offboarding')).body.items).toHaveLength(1);
     expect((await api(dm).get('/it/offboarding')).status).toBe(403);
     expect((await api(hro).post(`/it/offboarding/${r.body._id}/confirm`, { assetsReturned: true })).status).toBe(403);
