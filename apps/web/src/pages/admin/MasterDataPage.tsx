@@ -5,7 +5,19 @@ import { useTranslation } from 'react-i18next';
 import { del, get, patch, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { lookupKeys } from '@/lib/lookups';
-import { Alert, Badge, Button, Card, Dialog, PageHeader, Spinner, Table, Td, QueryError } from '@/shared/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  FormActions,
+  PageHeader,
+  QueryError,
+  Spinner,
+  Table,
+  Td,
+} from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 
 export interface Column<T> {
@@ -115,14 +127,14 @@ export function MasterDataPage<T extends { _id: string; active?: boolean }, F ex
         <form onSubmit={submit} className="space-y-3" noValidate>
           {error && <Alert kind="error">{error}</Alert>}
           {fields(form, editing === 'new')}
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button type="button" variant="secondary" onClick={() => setEditing(null)}>
               {t('actions.cancel')}
             </Button>
             <Button type="submit" loading={form.formState.isSubmitting}>
               {t('actions.save')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       </Dialog>
     </>

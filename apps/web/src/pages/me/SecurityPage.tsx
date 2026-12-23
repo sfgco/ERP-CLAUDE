@@ -7,7 +7,20 @@ import { usePrefs } from '@/lib/preferences';
 import { del, get, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { describeDevice } from '@/lib/device';
-import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, Table, Td, cx } from '@/shared/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  Field,
+  FormActions,
+  Input,
+  PageHeader,
+  Table,
+  Td,
+  cx,
+} from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 
 interface S {
@@ -149,7 +162,7 @@ export function SecurityPage() {
                 aria-pressed={calendar === k}
                 onClick={() => setCalendar(k)}
                 className={cx(
-                  'min-h-10 rounded-md px-3.5',
+                  'min-h-10 rounded-md px-3.5 max-md:min-h-11',
                   calendar === k ? 'bg-brand-700 text-white' : 'text-slate-600',
                 )}
               >
@@ -211,14 +224,14 @@ export function SecurityPage() {
               className="text-center tracking-[0.5em]"
             />
           </Field>
-          <div className="flex justify-end gap-2">
+          <FormActions>
             <Button variant="secondary" onClick={() => setMfaDialog(null)}>
               {t('actions.cancel')}
             </Button>
             <Button onClick={submitMfa} disabled={code.length !== 6}>
               {t('actions.confirm')}
             </Button>
-          </div>
+          </FormActions>
         </div>
       </Dialog>
     </>

@@ -7,11 +7,12 @@ import { get, post } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { errorMessage } from '@/lib/errors';
 import { openSignedUrl } from '@/lib/download';
-import { Alert, Badge, Button, Card, Field, PageHeader, QueryError, Spinner, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Field, FormActions, PageHeader, QueryError, Spinner, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { downloadAttachment } from '@/shared/files/FileUploader';
 import { PhotoThumbs } from '@/shared/ui/PhotoThumbs';
 import { typeLabel, useReportTypes, type ReportDetail } from './_data';
+import { TAP } from '../_phone';
 
 /**
  * One report [EP §14]: header, body, attachments, manager notes (append-only), export HTML (print → PDF) or Excel [EP §14.3].
@@ -55,7 +56,7 @@ export function ReportDetailPage() {
             <Button variant="secondary" onClick={() => exportAs('xlsx')}>
               {t('reports.exportExcel')}
             </Button>
-            <Link to="/me/reports" className="text-sm text-brand-700 hover:underline">
+            <Link to="/me/reports" className={`text-sm text-brand-700 hover:underline ${TAP}`}>
               {t('actions.back')}
             </Link>
           </>
@@ -96,8 +97,8 @@ export function ReportDetailPage() {
           {r.attachments.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-2">
               {r.attachments.map((a) => (
-                <Button key={a._id} variant="secondary" onClick={() => downloadAttachment(a._id)}>
-                  <Paperclip className="size-4" aria-hidden /> {a.originalName}
+                <Button key={a._id} variant="secondary" className="max-w-full" onClick={() => downloadAttachment(a._id)}>
+                  <Paperclip className="size-4 shrink-0" aria-hidden /> <span className="min-w-0 break-all">{a.originalName}</span>
                 </Button>
               ))}
             </div>
@@ -120,11 +121,11 @@ export function ReportDetailPage() {
               <Field label={t('reports.addNote')}>
                 <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
               </Field>
-              <div className="flex justify-end">
+              <FormActions>
                 <Button disabled={note.trim().length < 1} loading={addNote.isPending} onClick={() => addNote.mutate()}>
                   {t('actions.send')}
                 </Button>
-              </div>
+              </FormActions>
             </div>
           )}
         </Card>
