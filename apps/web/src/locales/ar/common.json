@@ -3727,7 +3727,8 @@
         "items": "المواد أو الخدمات",
         "schedule": "مواعيد التسليم والاستلام",
         "signedFileAttachmentId": "العقد الموقّع",
-        "notes": "الملاحظات"
+        "notes": "الملاحظات",
+        "codeClassification": "تصنيف الترميز"
       },
       "daysLeftNote": "ينتهي خلال {{days}} يومًا",
       "recordedQuantities": "الكميات المسجَّلة",
