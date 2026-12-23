@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import type { OpsActionDescriptor, OpsActionField, OpsPhase } from '@eayni/shared';
+import { CS_LOG_AR, type OpsActionDescriptor, type OpsActionField, type OpsPhase } from '@eayni/shared';
 import { badRequest } from '../../core/http/errors';
 import { csCustomerCards, customerContactsOf } from '../crm/service';
 import type { OpsSourceDetail, OpsSourcePort, OpsSourceRow } from '../ops/ports';
@@ -114,7 +114,8 @@ export const csTransferOpsPort: OpsSourcePort = {
         { labelAr: 'نتيجة المعالجة', value: t.result },
       ].filter((f) => f.value),
       attachmentIds: [...t.attachmentIds, ...t.resultAttachmentIds],
-      log: t.log.map((e) => ({ at: e.at, byName: e.byName, labelAr: e.to ?? e.type, note: e.note })),
+      // The type's name, as Customer Service's page says it — never its code (QA-e).
+      log: t.log.map((e) => ({ at: e.at, byName: e.byName, labelAr: e.to ?? CS_LOG_AR[e.type] ?? 'غير معروف', note: e.note })),
       actions,
       sourceLink: `/cs/transfers/${id}`,
       extra: { canAssign: t.can.assign },

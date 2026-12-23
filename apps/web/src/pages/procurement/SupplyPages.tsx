@@ -35,7 +35,7 @@ export function PrcSupplyPage() {
       <PageHeader title={t('prc.supply.title')} subtitle={t('prc.supply.subtitle')} />
       <div className="mb-3 flex flex-wrap gap-2">
         {PRC_SUPPLY_VIEWS.map((v) => (
-          <Button key={v} variant={view === v ? 'primary' : 'secondary'} onClick={() => setView(v)}>
+          <Button key={v} variant={view === v ? 'primary' : 'secondary'} aria-pressed={view === v} onClick={() => setView(v)}>
             {PRC_SUPPLY_VIEW_AR[v]}
             {q.data ? ` (${q.data.counts[v]})` : ''}
           </Button>

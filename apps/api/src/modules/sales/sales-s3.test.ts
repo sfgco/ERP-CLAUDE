@@ -467,12 +467,31 @@ describe('Sales S3 — price list, discount matrix, quotes, orders, contracts, i
       .set(auth(t.reem))
       .send({ plannedAt: '2026-12-05T06:00:00.000Z', kind: 'delivery' });
     expect(added.body.schedule).toHaveLength(2);
+    // QA-e: «تعديل» keeps the fields changed as codes the page names in Arabic, no English keys as text.
+    const edited = await request(app())
+      .patch(`/api/v1/sales/contracts/${id}`)
+      .set(auth(t.reem))
+      .send({ notes: 'يُسلَّم صباحاً', contractType: 'عقد نظافة سنوي' });
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    const updatedRow = edited.body.events.find((e: { type: string }) => e.type === 'updated');
+    expect([...updatedRow.data.fields].sort()).toEqual(['contractType', 'notes']);
+    expect(updatedRow.note).toBeUndefined();
+    // QA-e SUS-2: «إضافة موعد» keeps the planned time as a date; the note is the kind's name, no timestamp as text.
+    expect(added.body.events.find((e: { type: string }) => e.type === 'schedule_added')).toMatchObject({
+      note: 'تسليم',
+      data: { plannedAt: '2026-12-05T06:00:00.000Z' },
+    });
     const done = await request(app())
       .post(`/api/v1/sales/contracts/${id}/schedule/${added.body.schedule[0]._id}/status`)
       .set(auth(t.reem))
       .send({ status: 'done', note: 'تم الاستلام' });
     expect(done.body.schedule[0].status).toBe('done');
     expect(done.body.events.map((e: { type: string }) => e.type)).toContain('schedule_status');
+    // QA-e: the move is kept as codes the page names («مخطط ← تم»); the note is the employee's words only.
+    expect(done.body.events.find((e: { type: string }) => e.type === 'schedule_status')).toMatchObject({
+      note: 'تم الاستلام',
+      data: { from: 'planned', status: 'done' },
+    });
     // Alert job: 90 days before the end → «اقتراب انتهاء عقد» to Sales and «اقتراب موعد تجديد التعاون» to the owner, once.
     await Notification.deleteMany({});
     expect((await runContractAlerts(new Date('2026-10-05T06:00:00.000Z'))).expiring).toBe(1);
@@ -482,6 +501,11 @@ describe('Sales S3 — price list, discount matrix, quotes, orders, contracts, i
       await Notification.exists({ userId: u.reem._id, type: 'sales.contract.renewal_due' }),
     ).toBeTruthy();
     expect((await SalesContract.findById(id))!.state).toBe('expiring');
+    // QA-e: the alert keeps the days left as a number (88 from 2026-10-05 to the end of 2026-12-31), not «88d».
+    const alerted = await request(app()).get(`/api/v1/sales/contracts/${id}`).set(auth(t.reem));
+    const alert = alerted.body.events.find((e: { type: string }) => e.type === 'expiring_alert');
+    expect(alert.data).toEqual({ daysLeft: 88 });
+    expect(alert.note).toBeUndefined();
     // Certificate: numbered CRT, stored, with a send log through the (disabled) mailbox adapter.
     const cert = await request(app()).post(`/api/v1/sales/contracts/${id}/certificates`).set(auth(t.reem));
     expect(cert.status, JSON.stringify(cert.body)).toBe(201);

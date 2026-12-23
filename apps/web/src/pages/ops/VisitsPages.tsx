@@ -12,7 +12,7 @@ import { Alert, Badge, Button, Card, DateInput, Dialog, EmptyState, Field, FormA
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { PhotoThumbs } from '@/shared/ui/PhotoThumbs';
-import { jobPath, kg, mapsLink, query, useOpsMeta, type Tone } from './_data';
+import { jobPath, kg, mapsLink, query, useOpsMeta, visitEventNote, type Tone, type VisitEvent } from './_data';
 import { FILTER_CARD, FilesInput, LogList, Row, SheetLabel, Stat, TAP, WeightLines, toLines, type Picked } from './_ui';
 import { VisitResources } from './VisitResources';
 import { DiscussionPanel } from '../discussions/DiscussionsPage';
@@ -81,7 +81,7 @@ interface VisitFull extends VisitCard {
   totalKg: number;
   requireLocation: boolean;
   can: Record<'confirm' | 'start' | 'work' | 'finish' | 'notDone' | 'postpone' | 'reschedule' | 'cancel' | 'move' | 'openJob', boolean>;
-  events: { _id: string; type: string; from: string | null; to: string | null; note: string; byName: string; at: string }[];
+  events: VisitEvent[];
 }
 
 const key = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -514,7 +514,7 @@ export function VisitPage() {
           </Card>
         </div>
         <Card title={t('ops.visits.log')}>
-          <LogList items={v.events.map((e) => ({ at: e.at, byName: e.byName, labelAr: t(`ops.visits.event.${e.type}`, { defaultValue: e.type }), note: [e.from && e.to ? `${e.from} ← ${e.to}` : '', e.note].filter(Boolean).join(' — ') }))} />
+          <LogList items={v.events.map((e) => ({ at: e.at, byName: e.byName, labelAr: t(`ops.visits.event.${e.type}`, { defaultValue: e.type }), note: visitEventNote(e, formatDateTime) }))} />
         </Card>
       </div>
       {dialog && <VisitDialog v={v} kind={dialog} onClose={() => setDialog(null)} onDone={done} />}

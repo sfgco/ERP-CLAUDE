@@ -99,11 +99,11 @@ function TransfersList({ incoming }: { incoming: boolean }) {
           </Select>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button variant={f.overdue ? 'primary' : 'secondary'} onClick={() => set('overdue', f.overdue ? '' : 'true')}>
+          <Button variant={f.overdue ? 'primary' : 'secondary'} aria-pressed={!!f.overdue} onClick={() => set('overdue', f.overdue ? '' : 'true')}>
             {t('cs.transfer.lateOnly')}
           </Button>
           {!routed && (
-            <Button variant={f.mine ? 'primary' : 'secondary'} onClick={() => set('mine', f.mine ? '' : 'true')}>
+            <Button variant={f.mine ? 'primary' : 'secondary'} aria-pressed={!!f.mine} onClick={() => set('mine', f.mine ? '' : 'true')}>
               {t('cs.transfer.mineOnly')}
             </Button>
           )}
