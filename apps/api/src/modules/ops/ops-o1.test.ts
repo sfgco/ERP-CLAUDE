@@ -121,6 +121,10 @@ describe('Operations O1 — roles and the intake over the source records [OPS §
     expect(mine.body.items.map((j: { number: string }) => j.number)).toEqual([rental.number]);
     expect((await jobs(fx.t.fahad)).body.total).toBe(0);
     expect((await api(fx.t.yousef).get(`/ops/requests/sales_request/${rental.id}`)).status).toBe(404);
+    // QA-c OPS-2 [OPS §7]: the web gate of the request page reads this `/ops/meta` reader — false for field staff (their
+    // job is listed, its page answers 404), true for «موظف التشغيل», who reads the page (200 above).
+    expect((await api(fx.t.yousef).get('/ops/meta')).body).toMatchObject({ reader: false, field: true });
+    expect((await api(fx.t.turki).get('/ops/meta')).body).toMatchObject({ reader: true, desk: true });
     expect((await patch(fx.t.yousef, { notes: 'x' })).status).toBe(403);
     // The executive reads and cannot write.
     expect((await api(fx.t.ceo).patch(`/ops/requests/sus_initiative/${ini.id}`, { notes: 'x' })).status).toBe(403);

@@ -39,7 +39,7 @@ import { publish } from '../../core/outbox/service';
 import { getSetting } from '../../core/settings/service';
 import { CalendarEvent } from '../../core/calendar/model';
 import type { CalendarItem } from '../../core/calendar/sources';
-import { canAccessRecord } from '../../core/access/registry';
+import { canAccessRecord, canOpenRecordPage } from '../../core/access/registry';
 import { Department } from '../../core/org/model';
 import type { WorkItem } from '../../core/tasks/service';
 import { withTransaction } from '../../db';
@@ -80,9 +80,14 @@ function asDesk(req: AuthedRequest): AuthedRequest {
   return { ...req, auth: { ...req.auth, roleCodes: [...new Set([...req.auth.roleCodes, 'ops_staff'])] } } as AuthedRequest;
 }
 
+type TeamPeople = { memberUserIds?: unknown[] | null; leaderUserId?: unknown } | null | undefined;
+/** The visit's people — its assignees, its team's members and leader — whom the visit page opens for (`load`). */
+function holdersWith(v: Row, team: TeamPeople): string[] {
+  return [...new Set([...v.assigneeUserIds.map(String), ...(team?.memberUserIds ?? []).map(String), ...(team?.leaderUserId ? [String(team.leaderUserId)] : [])])];
+}
 async function holders(v: Row): Promise<string[]> {
   const team = v.teamId ? await OpsTeam.findById(v.teamId).select('memberUserIds leaderUserId').lean() : null;
-  return [...new Set([...v.assigneeUserIds.map(String), ...(team?.memberUserIds ?? []).map(String), ...(team?.leaderUserId ? [String(team.leaderUserId)] : [])])];
+  return holdersWith(v, team);
 }
 interface VisitReach {
   desk: boolean;
@@ -778,13 +783,15 @@ export async function visitAction(req: AuthedRequest, id: string, input: OpsVisi
   const me = String(req.auth.user._id);
   const followers = (v.followerUserIds ?? []).map(String);
   if (to === 'done' || to === 'not_done') {
-    // QA-c OPS-3 [OPS §2.4, §7]: the desk opens the visit; the referring side — whom the visit page refuses — opens the
-    // request it follows, as its calendar does.
+    // QA-c OPS-3 [OPS §2.4, §7]: the desk and a follower who is one of the visit's people (`holders`) open the visit;
+    // the rest of the referring side — whom the visit page refuses — opens the request it follows, as its calendar does.
     const type = to === 'done' ? 'ops.visit.completed' : 'ops.visit.not_done';
     const desk = await opsDeskUserIds();
+    const people = await holders(v);
     const data = { visitId: String(v._id) };
-    await notify({ userIds: desk.filter((u) => u !== me), type, bodyAr: body, link: `/ops/visits/${v._id}`, data });
-    const outside = followers.filter((u: string) => u !== me && !desk.includes(u));
+    const onVisit = [...new Set([...desk, ...followers.filter((u: string) => people.includes(u))])];
+    await notify({ userIds: onVisit.filter((u) => u !== me), type, bodyAr: body, link: `/ops/visits/${v._id}`, data });
+    const outside = followers.filter((u: string) => u !== me && !onVisit.includes(u));
     if (outside.length) await notify({ userIds: outside, type, bodyAr: body, link: SOURCE_PAGE[v.sourceType]?.(String(v.sourceId)), data });
   }
   if (input.action === 'reschedule' || input.action === 'postpone' || input.action === 'cancel') await tellHolders(v, 'ops.visit.rescheduled', `${body} — ${OPS_VISIT_STATE_AR[to]}`, req);
@@ -802,20 +809,23 @@ export async function visitCalendarItems(req: AuthedRequest, from: Date, to: Dat
   const f: Record<string, unknown> = { deletedAt: null, scheduledStart: { $lt: to }, scheduledEnd: { $gt: from } };
   if (!r.reader) f.$or = [{ assigneeUserIds: me }, { followerUserIds: me }, ...(teams.length ? [{ teamId: { $in: teams } }] : [])];
   const rows = await OpsVisit.find(f).sort({ scheduledStart: 1 }).limit(500).lean();
-  // QA-c OPS-3 [OPS §3, §7]: the visit page opens for the desk and the visit's people (`load`); a follower from the
-  // referring side opens the request he follows instead — when its module lets him (the record-access registry) — and
-  // reads the item without a link otherwise.
+  // QA-c OPS-3 [OPS §3, §7]: the visit page opens for Operations' readers and the visit's people (`holders`, as `load`
+  // decides); a follower from the referring side opens the request he follows instead — when its page lets him in (the
+  // source module's page check; a failing check answers no) — and reads the item without a link otherwise.
   const mine = String(me);
-  const myTeams = new Set(teams.map(String));
+  const teamIds = [...new Set(rows.map((v) => v.teamId).filter(Boolean).map(String))];
+  const teamOf = new Map(
+    teamIds.length ? (await OpsTeam.find({ _id: { $in: teamIds } }).select('memberUserIds leaderUserId').lean()).map((t) => [String(t._id), t]) : [],
+  );
   const opens = new Map<string, boolean>();
   const items: CalendarItem[] = [];
   for (const v of rows) {
-    const holds = r.reader || v.assigneeUserIds.some((u) => String(u) === mine) || (!!v.teamId && myTeams.has(String(v.teamId)));
+    const holds = r.reader || holdersWith(v, v.teamId ? teamOf.get(String(v.teamId)) : null).includes(mine);
     let link: CalendarItem['link'] = { type: 'ops_visit', id: String(v._id), label: v.number };
     if (!holds) {
       const type = SOURCE_RECORD_TYPE[v.sourceType];
       const key = `${v.sourceType}:${v.sourceId}`;
-      if (type && !opens.has(key)) opens.set(key, await canAccessRecord(req, type, String(v.sourceId)));
+      if (type && !opens.has(key)) opens.set(key, await canOpenRecordPage(req, type, String(v.sourceId)).catch(() => false));
       link = type && opens.get(key) ? { type, id: String(v.sourceId), label: v.sourceNumber ?? v.number } : undefined;
     }
     items.push({
@@ -959,6 +969,15 @@ export async function runVisitLateAlerts(now = new Date()): Promise<{ notified: 
   return { notified };
 }
 
+/** Whether the visit's page opens for the caller (`load`): the desk, all-scope readers and the visit's people (QA-c). */
+export async function canOpenVisit(req: AuthedRequest, id: string): Promise<boolean> {
+  try {
+    await load(req, id);
+    return true;
+  } catch {
+    return false;
+  }
+}
 export async function canReadVisit(req: AuthedRequest, id: string, ctx?: AccessContext): Promise<boolean> {
   // §4: Finance opens the documents of a finished visit of a request it was told about.
   if (await financeMayReadVisit(req, id)) return true;
