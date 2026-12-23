@@ -500,6 +500,12 @@ const OPEN_ROUTES: Record<string, string> = {
   'POST /api/v1/auth/login': 'signing in',
   'POST /api/v1/auth/password/forgot': 'asking for a reset link (always 200, rate-limited)',
   'POST /api/v1/auth/password/reset': 'setting a password with the link’s token (rate-limited)',
+  'POST /api/v1/auth/invitations/open':
+    'an employee opens his invitation link: the token is the only key (rate-limited; DECISIONS §49)',
+  'POST /api/v1/auth/invitations/photo':
+    'the invitation page’s photo upload target, for that invitation only (rate-limited; DECISIONS §49)',
+  'POST /api/v1/auth/invitations/activate':
+    'the employee chooses his password and activates his account (rate-limited; DECISIONS §49)',
   'PUT /api/v1/files/local/:key':
     'the local upload URL, authorised by its signature (development storage only)',
   'GET /api/v1/files/local/:key':

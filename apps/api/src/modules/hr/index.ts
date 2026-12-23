@@ -1,4 +1,5 @@
 import { registerJob } from '../../core/jobs/registry';
+import { runInvitationExpiry } from './invitations.service';
 import { registerHrStaleSource } from './stale';
 import { registerSummarySource } from '../../core/insights/weeklySummary';
 import { weeklyFigures } from './dashboard.routes';
@@ -265,6 +266,8 @@ export function registerHrModule(): void {
   registerJob('hr.probation.alerts', (now) => runProbationAlerts(now));
   registerJob('hr.identity.alerts', (now) => runIdentityAlerts(now));
   registerJob('hr.accounts.deactivate', (now) => runAccountDeactivation(now), 'frequent');
+  // «دعوة الموظفين لتفعيل حساباتهم» [DECISIONS §49]: an invitation past its expiry becomes «منتهية» in its history.
+  registerJob('hr.invitations.expire', (now) => runInvitationExpiry(now));
   registerJob('hr.birthdays', (now) => runBirthdayGreetings(now));
   registerJob('hr.secondments.reminders', (now) => runSecondmentReportReminders(now));
   // H2 [HR §3.4 رابعاً, §3.5.1]: the computed day and the missed-punch reminders every 5 minutes; leave accrual daily.
