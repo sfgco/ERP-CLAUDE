@@ -6,6 +6,7 @@ import { patch, post } from '@/lib/api';
 import { localInputToIso } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
+import { actorLabel } from '@/lib/labels';
 import {
   Alert,
   Badge,
@@ -368,7 +369,7 @@ function HistoryDialog({ item, onClose }: { item: PriceItemRow | null; onClose: 
                     {sar(e.priceHalalas)} · {t('sales.pricelist.validFrom')} {formatDateTime(e.validFrom)}
                   </span>
                   <span className="text-xs text-slate-500">
-                    {e.byEmail} · {formatDateTime(e.at)}
+                    {actorLabel(e.byEmail)} · {formatDateTime(e.at)}
                     {e.note && ` · ${e.note}`}
                   </span>
                 </li>
@@ -386,7 +387,7 @@ function HistoryDialog({ item, onClose }: { item: PriceItemRow | null; onClose: 
                     <span className="tabular">
                       {mk.weekOf}: {sar(mk.priceHalalas)}
                     </span>
-                    <span className="text-xs text-slate-500">{mk.source ?? mk.byEmail}</span>
+                    <span className="text-xs text-slate-500">{mk.source ?? actorLabel(mk.byEmail)}</span>
                   </li>
                 ))}
               </ul>

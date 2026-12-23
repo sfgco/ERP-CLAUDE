@@ -518,7 +518,7 @@ export function FinInvoicePage() {
             <Row label={t('fin.inv.supplyDate')}>{inv.supplyDate ? formatDate(inv.supplyDate) : '—'}</Row>
             <Row label={t('fin.inv.dueDate')}>{inv.dueDate ? formatDate(inv.dueDate) : '—'}</Row>
             {inv.otherReason && <Row label={t('fin.inv.otherReason')}>{inv.otherReason}</Row>}
-            {inv.notes && <Row label={t('fin.inv.notes')}>{inv.notes}</Row>}
+            {inv.notes && <Row label={t('fin.fields.notes')}>{inv.notes}</Row>}
             <Row label={t('fin.inv.preparedBy')}>{inv.preparedByName || '—'}</Row>
             {inv.issuedByName && <Row label={t('fin.inv.issuedBy')}>{inv.issuedByName}</Row>}
             {inv.ownerName && <Row label={t('fin.inv.owner')}>{inv.ownerName}</Row>}
@@ -828,7 +828,7 @@ function LinesEditor({ inv }: { inv: InvoiceFile }) {
           <Field label={t('fin.inv.dueDate')} hint={t('fin.inv.dueDateHint')}>
             <DateInput value={v.dueDate} onChange={(e) => setV({ ...v, dueDate: e.target.value })} />
           </Field>
-          <Field label={t('fin.inv.notes')}>
+          <Field label={t('fin.fields.notes')}>
             <Input value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} />
           </Field>
         </div>
@@ -1072,7 +1072,7 @@ function SendDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => void })
           <Field label={t('fin.inv.sendTo')} required hint={t('fin.inv.sendToHint')}>
             <Input dir="ltr" value={to} onChange={(e) => setTo(e.target.value)} required />
           </Field>
-          <Field label={t('fin.inv.notes')}>
+          <Field label={t('fin.fields.notes')}>
             <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
           <FormActions>
@@ -1302,7 +1302,7 @@ function RefundDialog({ inv, onClose }: { inv: InvoiceFile; onClose: () => void 
         <Field label={t('fin.inv.amount')} required hint={t('fin.note.maxHint', { amount: sar(inv.creditAvailableHalalas ?? 0) })}>
           <MoneyInput value={amount} onChange={setAmount} />
         </Field>
-        <Field label={t('fin.inv.notes')}>
+        <Field label={t('fin.fields.notes')}>
           <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
         <FormActions>

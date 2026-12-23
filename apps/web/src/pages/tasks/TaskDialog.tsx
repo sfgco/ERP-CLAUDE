@@ -12,9 +12,11 @@ import { Alert, Badge, Button, Dialog, Field, QueryError, Select, Spinner, Texta
 import { useToast } from '@/shared/ui/Toast';
 import { downloadAttachment } from '@/shared/files/FileUploader';
 import { useDepartments } from '@/lib/lookups';
+import { actorLabel, labelOf } from '@/lib/labels';
 import {
   TONE_BADGE,
   groupByDepartment,
+  historyNote,
   taskTone,
   useAssignees,
   type Assignee,
@@ -101,14 +103,14 @@ export function TaskDialog({ id, onClose }: { id: string | null; onClose: () => 
       ) : (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={TONE_BADGE[taskTone(task)]}>{t(`tasks.status.${task.status}`)}</Badge>
-            <Badge>{t(`tasks.priorities.${task.priority}`)}</Badge>
+            <Badge tone={TONE_BADGE[taskTone(task)]}>{labelOf('tasks.status', task.status)}</Badge>
+            <Badge>{labelOf('tasks.priorities', task.priority)}</Badge>
             {task.source && (
               <Link
                 to={recordLink(task.source.type, task.source.id) ?? '#'}
                 className="text-xs text-brand-700 hover:underline max-md:py-3.5"
               >
-                {t(`tasks.sources.${task.source.type}`)} {task.source.label ?? ''}
+                {labelOf('tasks.sources', task.source.type)} {task.source.label ?? ''}
               </Link>
             )}
           </div>
@@ -252,17 +254,15 @@ export function TaskDialog({ id, onClose }: { id: string | null; onClose: () => 
               {task.history.map((h) => (
                 <li key={h._id}>
                   <div className="font-medium text-slate-800">
-                    {t(`tasks.events.${h.type}`, h.type)}
+                    {labelOf('tasks.events', h.type)}
                     {h.toStatus && h.toStatus !== h.fromStatus && (
-                      <span className="ms-1 text-slate-500">
-                        ← {t(`tasks.status.${h.toStatus}`, h.toStatus)}
-                      </span>
+                      <span className="ms-1 text-slate-500">← {labelOf('tasks.status', h.toStatus)}</span>
                     )}
                   </div>
-                  {h.note && <div className="text-slate-600">{h.note}</div>}
+                  {h.note && <div className="text-slate-600">{historyNote(h.note)}</div>}
                   <div className="tabular text-slate-400">
                     {formatDateTime(h.at)}
-                    {h.actorEmail ? ` · ${h.actorEmail}` : ''}
+                    {h.actorEmail ? ` · ${actorLabel(h.actorEmail)}` : ''}
                   </div>
                 </li>
               ))}

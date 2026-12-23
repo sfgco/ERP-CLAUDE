@@ -38,6 +38,18 @@ export const TASK_SOURCE_TYPES = [
   'bd_growth',
 ] as const;
 export type TaskSourceType = (typeof TASK_SOURCE_TYPES)[number];
+/**
+ * Record types only a module links its own tasks to — never offered on the task form, so not in `TASK_SOURCE_TYPES`:
+ * HR's end-of-service IT step [HR §3.10]. The screen names them all the same (`tasks.sources`, QA-b TSK-1).
+ */
+export const MODULE_TASK_SOURCE_TYPES = ['offboarding'] as const;
+export type ModuleTaskSourceType = (typeof MODULE_TASK_SOURCE_TYPES)[number];
+/**
+ * Notes the system writes on a task's history as a code, not as words: the reminders job's «overdue» when it marks a
+ * task late [EP §15.3]. The screen names them (`tasks.historyNotes`, QA-b TSK-2); a person's note shows as written.
+ */
+export const TASK_HISTORY_NOTE_CODES = ['overdue'] as const;
+export type TaskHistoryNoteCode = (typeof TASK_HISTORY_NOTE_CODES)[number];
 
 /**
  * Tasks [EP §10, MKT §11, EP §16]. One store; every task links to its source record. The department

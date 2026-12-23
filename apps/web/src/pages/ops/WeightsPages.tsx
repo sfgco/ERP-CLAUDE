@@ -13,7 +13,7 @@ import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 // Moved from the Sustainability folder in O2 (DECISIONS §28 Q8, Q19): the store and its pages are Operations'; the labels
 // stay under `sus.*` (the form is «أوزان الجمعيات والمبادرات») and the Sustainability helpers are reused.
-import { KIND_PATH, kg, query, useSusMeta, type ReceiptCard } from '../sustainability/_data';
+import { KIND_PATH, kg, query, receiptSourceLine, useSusMeta, type ReceiptCard } from '../sustainability/_data';
 import { Attachments, FilesInput, useFiles } from '../sustainability/_ui';
 import { SheetLabel, TAP_ROW } from './_ui';
 
@@ -370,7 +370,7 @@ export function DailyWeightsPage() {
                     </button>
                     {r.corrected && <Badge tone="amber">{t('sus.receipt.corrected')}</Badge>}
                   </Td>
-                  <Td>{link(r) ? <Link className="text-brand-700 hover:underline" to={link(r)!}>{`${r.sourceNumber} — ${r.sourceLabel ?? ''}`}</Link> : OPS_RECEIPT_SOURCE_AR.entity}</Td>
+                  <Td>{link(r) ? <Link className="text-brand-700 hover:underline" to={link(r)!}>{receiptSourceLine(r)}</Link> : OPS_RECEIPT_SOURCE_AR.entity}</Td>
                   <Td>{r.entityName}</Td>
                   <Td>{r.region}</Td>
                   <Td>
@@ -398,7 +398,7 @@ export function DailyWeightsPage() {
       {open && (
         <Dialog open onClose={() => setOpen(null)} title={`${t('sus.weights.number')} ${open.number}`}>
           <div className="space-y-2 text-sm">
-            <p>{`${formatDate(open.receivedOn)} — ${open.entityName} — ${open.region}`}</p>
+            <p>{[formatDate(open.receivedOn), open.entityName, open.region].filter(Boolean).join(' — ')}</p>
             <ul>
               {open.lines.map((l) => (
                 <li key={l.materialCode} className="flex justify-between">

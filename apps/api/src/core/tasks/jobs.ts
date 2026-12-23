@@ -1,4 +1,4 @@
-import { OPEN_TASK_STATUSES } from '@eayni/shared';
+import { OPEN_TASK_STATUSES, type TaskHistoryNoteCode } from '@eayni/shared';
 import { getSetting } from '../settings/service';
 import { notify } from '../notifications/service';
 import { addBusinessDays, isBusinessDay, loadHolidaySet, riyadhDate } from '../dates/businessDays';
@@ -44,7 +44,7 @@ export async function runTaskReminders(now = new Date()): Promise<{ dueSoon: num
         type: 'status_changed',
         fromStatus: from,
         toStatus: 'late',
-        note: 'overdue',
+        note: 'overdue' satisfies TaskHistoryNoteCode, // named on screen by `tasks.historyNotes` (QA-b TSK-2)
         actorEmail: SYSTEM_ACTOR.email,
       });
       await recordAudit(SYSTEM_ACTOR, {

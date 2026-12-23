@@ -269,6 +269,7 @@ export async function createAsset(req: AuthedRequest, input: ItAssetInput) {
   const dup = await ItAsset.findOne({ serialKey: key }).select('number').lean();
   if (dup) throw refuse([{ path: 'serialNumber', message: `الرقم التسلسلي مسجل لجهاز آخر من النوع نفسه (${dup.number})` }]);
   if (input.tag && (await ItAsset.exists({ number: input.tag }))) throw refuse([{ path: 'tag', message: `رقم الأصل ${input.tag} مستخدم` }]);
+  const names = await locationNames([input.location]);
   const id = await withTransaction(async (session) => {
     const number = input.tag ?? (await nextAssetNumber(session));
     const [a] = await ItAsset.create(
@@ -294,7 +295,8 @@ export async function createAsset(req: AuthedRequest, input: ItAssetInput) {
       ],
       { session },
     );
-    await move(req, a._id, 'registered', null, { status: 'working', location: input.location ?? null }, '', session);
+    // A movement keeps names, as the status and move kinds do — not the state code or the location's ids (QA-b IT-1).
+    await move(req, a._id, 'registered', null, { status: IT_ASSET_STATUS_AR.working, location: locationAr(input.location, names) || null }, '', session);
     // it3: the device's files follow the device (record access `it_asset`).
     await claimAttachments(input.attachmentIds, 'it_asset', String(a._id), req.auth.user._id, session);
     await recordAudit(actorFrom(req), { action: 'create', resource: 'it.assets', resourceId: String(a._id), after: { number, typeCode: input.typeCode, serialNumber: input.serialNumber } }, session);
@@ -482,6 +484,7 @@ export async function registerFromReceipt(req: AuthedRequest, input: ItRegisterF
   if (!line) throw notFound('البند غير موجود بين الأجهزة المستلمة');
   await checkType(input.typeCode);
   await checkLocation(input.location);
+  const names = await locationNames([input.location]);
   const registered = await ItAsset.countDocuments({ 'source.orderId': input.orderId, 'source.lineId': input.lineId });
   const remaining = line.accepted - registered;
   if (input.serialNumbers.length > remaining) throw refuse([{ path: 'serialNumbers', message: `المقبول من هذا البند ${line.accepted} وسُجّل منه ${registered}؛ يبقى ${remaining} فقط` }]);
@@ -513,7 +516,7 @@ export async function registerFromReceipt(req: AuthedRequest, input: ItRegisterF
         ],
         { session },
       );
-      await move(req, a._id, 'registered', null, { status: 'working', order: line.orderNumber }, `من أمر الشراء ${line.orderNumber}`, session);
+      await move(req, a._id, 'registered', null, { status: IT_ASSET_STATUS_AR.working, location: locationAr(input.location, names) || null, order: line.orderNumber }, `من أمر الشراء ${line.orderNumber}`, session);
     }
     await recordAudit(actorFrom(req), { action: 'create', resource: 'it.assets', resourceId: `${line.orderNumber}:${line.lineId}`, after: { count: input.serialNumbers.length, orderNumber: line.orderNumber } }, session);
   });
@@ -559,7 +562,7 @@ export async function importAssets(req: AuthedRequest, input: ItAssetImportInput
         [{ number, typeCode: x.typeCode, brand: x.brand ?? '', model: x.model ?? '', serialNumber: x.serialNumber, serialKey: keys[i], receivedAt: x.receivedAt, warrantyEnd: x.warrantyEnd ?? null, costHalalas: x.costHalalas ?? null, costSource: x.costHalalas ? 'recorded' : null, source: { kind: 'import' }, createdByUserId: req.auth.user._id }],
         { session },
       );
-      await move(req, a._id, 'registered', null, { status: 'working' }, 'استيراد', session);
+      await move(req, a._id, 'registered', null, { status: IT_ASSET_STATUS_AR.working }, 'استيراد', session);
     }
     await recordAudit(actorFrom(req), { action: 'create', resource: 'it.assets', resourceId: 'import', after: { count: input.rows.length } }, session);
   });

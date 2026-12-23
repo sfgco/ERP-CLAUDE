@@ -39,6 +39,7 @@ import { Segmented } from '@/shared/ui/Segmented';
 import { useToast } from '@/shared/ui/Toast';
 import { useRequestsMeta } from '../sales/requests/_data';
 import { EventDialog, statusTone, typeColor, type Ev } from './EventDialog';
+import { eventStatusLabel } from './eventStatus';
 import { PeriodNav } from './PeriodNav';
 import { LINK_TYPES, eventLineParts, joinLine } from './eventLine';
 
@@ -187,7 +188,7 @@ export function CalendarPage() {
           </span>
           {!compact && (
             <span className="mt-0.5 flex flex-wrap gap-1">
-              <Badge tone={statusTone[e.status]}>{t(`calendar.statuses.${e.status}`)}</Badge>
+              <Badge tone={statusTone[e.status]}>{eventStatusLabel(e)}</Badge>
               {e.departmentMeeting && <Badge tone="brand">{t('calendar.departmentMeetingBadge')}</Badge>}
               {!!e.ruleDepartmentIds?.length && <Badge>{t('calendar.sharedBadge')}</Badge>}
             </span>
