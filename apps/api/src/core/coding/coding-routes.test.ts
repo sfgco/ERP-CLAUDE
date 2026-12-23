@@ -43,10 +43,14 @@ async function setup() {
       AT,
     );
   };
+  // Issued in this order: the tests read the serials (gov1 001, sales1 002, ops1 003).
+  const gov1 = (await issue(fx.dept.governance)).code;
+  const gov2 = (await issue(fx.dept.governance, { classification: 'MIN-MTG', title: 'محضر اجتماع تجريبي' }))
+    .code;
   const sales1 = await issue(fx.dept.sales);
   const codes = {
-    gov1: (await issue(fx.dept.governance)).code,
-    gov2: (await issue(fx.dept.governance, { classification: 'MIN-MTG', title: 'محضر اجتماع تجريبي' })).code,
+    gov1,
+    gov2,
     sales1: sales1.code,
     sales2: (await issue(fx.dept.sales, { classification: 'QTN-GEN', title: 'عرض سعر تجريبي' })).code,
     ops1: (await issue(fx.dept.ops)).code,
