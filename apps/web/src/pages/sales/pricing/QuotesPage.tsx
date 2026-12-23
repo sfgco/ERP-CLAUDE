@@ -34,6 +34,7 @@ import { QuoteLinesTable } from './QuoteLinesTable';
 import { DrillBanner, useDrill, type DrillKey } from '../DrillFilters';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { TAP } from '../_mobile';
+import { DocNumber } from './_code';
 
 const DRILL: DrillKey[] = ['sentFrom', 'sentTo', 'latest', 'ownerUserId'];
 
@@ -134,8 +135,15 @@ export function QuotesPage() {
                 className="cursor-pointer hover:bg-slate-50"
                 onClick={() => nav(`/sales/quotes/${q._id}`)}
               >
-                <Td className="tabular text-xs text-slate-500">
-                  {q.number} {q.version > 1 && <Badge tone="slate">v{q.version}</Badge>}
+                <Td>
+                  <span className="inline-flex items-start gap-1">
+                    <DocNumber
+                      code={q.code}
+                      number={q.number}
+                      pending={['draft', 'pending_approval'].includes(q.state) ? 'quote' : 'none'}
+                    />
+                    {q.version > 1 && <Badge tone="slate">v{q.version}</Badge>}
+                  </span>
                 </Td>
                 <Td className="font-medium">{q.customerName}</Td>
                 <Td>{q.ownerName}</Td>

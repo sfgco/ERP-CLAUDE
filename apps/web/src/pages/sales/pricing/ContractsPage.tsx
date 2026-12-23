@@ -34,9 +34,10 @@ import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { sar } from '../../hr/_data';
 import { useCustomers } from '../_data';
-import { contractTone, useContract, useContracts } from './_data';
+import { contractTone, useContract, useContractClassifications, useContracts } from './_data';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { TAP, TAP_ROW } from '../_mobile';
+import { DocNumber } from './_code';
 
 /** العقود الدورية [SAL §7.4, §6.3]: list with the expiring filter, and the contract page with schedule, alerts, renewal and the cooperation certificate. */
 export function ContractsPage() {
@@ -122,7 +123,9 @@ export function ContractsPage() {
                 className="cursor-pointer hover:bg-slate-50"
                 onClick={() => nav(`/sales/contracts/${c._id}`)}
               >
-                <Td className="tabular text-xs text-slate-500">{c.number}</Td>
+                <Td>
+                  <DocNumber code={c.code} number={c.number} pending={c.state === 'draft' ? 'draft' : 'none'} />
+                </Td>
                 <Td className="font-medium">{c.customerName}</Td>
                 <Td>{c.contractType ?? '—'}</Td>
                 <Td className="tabular">{formatDate(c.startDate)}</Td>
@@ -171,10 +174,12 @@ function ContractDialog({
   const [v, setV] = useState({
     customerId: preset ?? '',
     contractType: '',
+    codeClassification: '',
     startDate: '',
     endDate: '',
     notes: '',
   });
+  const classifications = useContractClassifications(open);
   const [items, setItems] = useState<
     { descriptionAr: string; quantity: string; unit: string; price: string }[]
   >([{ descriptionAr: '', quantity: '', unit: 'ton', price: '' }]);
@@ -185,6 +190,8 @@ function ContractDialog({
       const body = {
         customerId: v.customerId || preset,
         contractType: v.contractType || undefined,
+        // Empty: the server's default by the request's type or the contract type (DECISIONS §47 NUM2).
+        codeClassification: v.codeClassification || undefined,
         startDate: v.startDate,
         endDate: v.endDate,
         notes: v.notes || undefined,
@@ -252,7 +259,21 @@ function ContractDialog({
           <Field label={t('sales.contracts.type')} hint={t('sales.requests.listEmptyHint')}>
             <Input value={v.contractType} onChange={(e) => setV({ ...v, contractType: e.target.value })} />
           </Field>
-          <div />
+          <Field label={t('sales.coding.classification')} hint={t('sales.coding.classificationHint')}>
+            <Select
+              value={v.codeClassification}
+              onChange={(e) => setV({ ...v, codeClassification: e.target.value })}
+            >
+              <option value="">{t('sales.coding.classificationAuto')}</option>
+              {classifications.data?.items
+                .filter((c) => c.active)
+                .map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code} — {c.nameAr}
+                  </option>
+                ))}
+            </Select>
+          </Field>
           <Field label={t('sales.contracts.start')} required>
             <DateInput
               value={v.startDate}
@@ -379,8 +400,19 @@ export function ContractPage() {
   return (
     <>
       <PageHeader
-        title={c.number}
-        subtitle={`${c.customerName}${c.contractType ? ` · ${c.contractType}` : ''}`}
+        title={c.code ?? c.number}
+        subtitle={[
+          c.customerName,
+          c.contractType,
+          // The record's number under the official code; a draft says it has none yet (DECISIONS §47 NUM2).
+          c.code
+            ? t('sales.coding.internalRef', { number: c.number })
+            : c.state === 'draft'
+              ? t('sales.coding.draftRef')
+              : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')}
         actions={
           <>
             <Badge tone={contractTone[c.state]}>{c.stateAr}</Badge>
@@ -424,6 +456,22 @@ export function ContractPage() {
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
         <Card title={t('sales.contracts.details')}>
           <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+            <Row
+              k={t('sales.coding.officialCode')}
+              v={
+                c.code ? (
+                  <span dir="ltr" className="tabular">
+                    {c.code}
+                  </span>
+                ) : (
+                  '—'
+                )
+              }
+            />
+            <Row
+              k={t('sales.coding.classification')}
+              v={c.codeClassification ? `${c.codeClassification} — ${c.codeClassificationAr ?? ''}` : '—'}
+            />
             <Row k={t('sales.contracts.start')} v={formatDate(c.startDate)} />
             <Row k={t('sales.contracts.end')} v={formatDate(c.endDate)} />
             <Row
@@ -593,7 +641,10 @@ export function ContractPage() {
               {c.certificates.map((x) => (
                 <li key={x._id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                   <span>
-                    <strong>{x.number}</strong> · {formatDateTime(x.issuedAt)}
+                    <strong dir="ltr" className="tabular">
+                      {x.code ?? x.number}
+                    </strong>{' '}
+                    · {formatDateTime(x.issuedAt)}
                     {x.sendLog.length > 0 && (
                       <span className="text-xs text-slate-500">
                         {' '}
