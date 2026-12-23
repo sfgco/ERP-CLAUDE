@@ -111,20 +111,21 @@ export function registerSustainabilityReports(): void {
   );
   register(
     'sustainability.report.certificates',
-    [plain('number', 'رقم الشهادة'), date('issuedAt', 'تاريخ الإصدار'), plain('entityName', 'الجهة'), plain('initiativeNumber', 'رقم المبادرة'), plain('initiativeName', 'المبادرة'), plain('weightKg', 'الوزن (كجم)'), plain('issuedByName', 'أصدرها'), plain('sentTo', 'أُرسلت إلى')],
+    [plain('code', 'رقم الشهادة'), plain('number', 'المرجع الداخلي'), date('issuedAt', 'تاريخ الإصدار'), plain('entityName', 'الجهة'), plain('initiativeNumber', 'رقم المبادرة'), plain('initiativeName', 'المبادرة'), plain('weightKg', 'الوزن (كجم)'), plain('issuedByName', 'أصدرها'), plain('sentTo', 'أُرسلت إلى')],
     async (f, limit) => {
       const filter: Record<string, unknown> = {};
       if (f.from || f.to) filter.issuedAt = { ...(f.from ? { $gte: dayStart(f.from) } : {}), ...(f.to ? { $lt: dayEnd(f.to) } : {}) };
       if (f.entityId) filter.entityId = f.entityId;
       const rows = await SusCertificate.find(filter).sort({ issuedAt: 1 }).limit(limit).lean();
-      return rows.map((c) => ({ number: c.number, issuedAt: c.issuedAt, entityName: c.entityName ?? '', initiativeNumber: c.initiativeNumber ?? '', initiativeName: c.initiativeName ?? '', weightKg: c.weightKg, issuedByName: c.issuedByName ?? '', sentTo: (c.sendLog ?? []).map((s) => s.to).join('، ') }));
+      // NUM2 [DECISIONS §47]: the official code; a certificate issued before the policy has none and shows its record number.
+      return rows.map((c) => ({ code: c.code ?? c.number, number: c.number, issuedAt: c.issuedAt, entityName: c.entityName ?? '', initiativeNumber: c.initiativeNumber ?? '', initiativeName: c.initiativeName ?? '', weightKg: c.weightKg, issuedByName: c.issuedByName ?? '', sentTo: (c.sendLog ?? []).map((s) => s.to).join('، ') }));
     },
   );
 
   // «سجل الشراكات والاتفاقيات» [SUS §4]: one row per agreement, and one for a partnership that has none yet.
   register(
     'sustainability.report.partnerships',
-    [plain('number', 'رقم الشراكة'), plain('titleAr', 'الشراكة'), plain('entityName', 'الجهة'), plain('kind', 'النوع'), plain('stateAr', 'حالة الشراكة'), plain('ownerName', 'مسؤول المتابعة'), date('startDate', 'بداية الشراكة'), date('nextReviewOn', 'التقييم القادم'), plain('agreementNumber', 'رقم الوثيقة'), plain('agreementKind', 'نوع الوثيقة'), plain('agreementTitle', 'عنوان الوثيقة'), plain('agreementState', 'حالة الوثيقة'), date('agreementStart', 'بداية الوثيقة'), date('agreementEnd', 'نهاية الوثيقة'), plain('decidedByName', 'اعتمدها')],
+    [plain('number', 'رقم الشراكة'), plain('titleAr', 'الشراكة'), plain('entityName', 'الجهة'), plain('kind', 'النوع'), plain('stateAr', 'حالة الشراكة'), plain('ownerName', 'مسؤول المتابعة'), date('startDate', 'بداية الشراكة'), date('nextReviewOn', 'التقييم القادم'), plain('agreementCode', 'الرمز الرسمي للوثيقة'), plain('agreementNumber', 'المرجع الداخلي للوثيقة'), plain('agreementKind', 'نوع الوثيقة'), plain('agreementTitle', 'عنوان الوثيقة'), plain('agreementState', 'حالة الوثيقة'), date('agreementStart', 'بداية الوثيقة'), date('agreementEnd', 'نهاية الوثيقة'), plain('decidedByName', 'اعتمدها')],
     async (f, limit) => {
       const filter: Record<string, unknown> = { deletedAt: null };
       if (f.entityId) filter.entityId = f.entityId;
@@ -133,7 +134,7 @@ export function registerSustainabilityReports(): void {
       return rows.flatMap((p) => {
         const base = { number: p.number, titleAr: p.titleAr, entityName: entities.get(String(p.entityId)) ?? '', kind: p.kind ?? '', stateAr: SUS_PARTNERSHIP_STATE_AR[p.state as SusPartnershipState], ownerName: people.get(String(p.ownerUserId)) ?? '', startDate: p.startDate ?? '', nextReviewOn: p.nextReviewOn ?? '' };
         const own = agreements.filter((a) => String(a.partnershipId) === String(p._id));
-        return own.length ? own.map((a) => ({ ...base, agreementNumber: a.number, agreementKind: SUS_AGREEMENT_KIND_AR[a.kind], agreementTitle: a.title, agreementState: SUS_AGREEMENT_STATE_AR[a.state as SusAgreementState], agreementStart: a.startDate ?? '', agreementEnd: a.endDate ?? '', decidedByName: a.decidedByName ?? '' })) : [base];
+        return own.length ? own.map((a) => ({ ...base, agreementCode: a.code ?? '', agreementNumber: a.number, agreementKind: SUS_AGREEMENT_KIND_AR[a.kind], agreementTitle: a.title, agreementState: SUS_AGREEMENT_STATE_AR[a.state as SusAgreementState], agreementStart: a.startDate ?? '', agreementEnd: a.endDate ?? '', decidedByName: a.decidedByName ?? '' })) : [base];
       });
     },
   );
