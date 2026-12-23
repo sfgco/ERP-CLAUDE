@@ -9,7 +9,7 @@ import { errorMessage } from '@/lib/errors';
 import { recordLink } from '@/lib/links';
 import { localInputToIso } from '@/lib/dates';
 import { lookupName, useDepartments } from '@/lib/lookups';
-import { Alert, Badge, Button, Dialog, Field, Input, Select, Textarea, cx } from '@/shared/ui';
+import { Alert, Badge, Button, DateInput, Dialog, Field, Input, Select, Textarea, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 
 /** One calendar item as `GET /calendar/events` returns it [EP §13]. */
@@ -184,7 +184,7 @@ export function EventDialog({
                   href={ev.locationUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="break-all text-brand-700 hover:underline"
+                  className="break-all text-brand-700 hover:underline max-md:inline-block max-md:py-3"
                   dir="ltr"
                 >
                   {ev.locationUrl}
@@ -206,7 +206,7 @@ export function EventDialog({
                   href={ev.meetingUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="break-all text-brand-700 hover:underline"
+                  className="break-all text-brand-700 hover:underline max-md:inline-block max-md:py-3"
                   dir="ltr"
                 >
                   {ev.meetingUrl}
@@ -239,7 +239,10 @@ export function EventDialog({
               <dt className="text-slate-500">{t('calendar.linkedRecord')}</dt>
               <dd>
                 {href ? (
-                  <a href={href} className="inline-flex items-center gap-1 text-brand-700 hover:underline">
+                  <a
+                    href={href}
+                    className="inline-flex items-center gap-1 text-brand-700 hover:underline max-md:min-h-11"
+                  >
                     <LinkIcon className="size-3" aria-hidden /> {ev.link.label ?? ev.link.id}
                   </a>
                 ) : (
@@ -308,9 +311,8 @@ export function EventDialog({
               <Textarea rows={2} value={outcome} onChange={(e) => setOutcome(e.target.value)} />
             </Field>
             <Field label={t('calendar.nextFollowUp')}>
-              <Input
+              <DateInput
                 type="datetime-local"
-                dir="ltr"
                 value={nextFollowUp}
                 onChange={(e) => setNextFollowUp(e.target.value)}
               />
@@ -361,20 +363,14 @@ export function EventDialog({
           <div className="space-y-2 rounded-lg bg-slate-50 p-3">
             <div className="grid grid-cols-2 gap-3">
               <Field label={t('calendar.start')} required>
-                <Input
+                <DateInput
                   type="datetime-local"
-                  dir="ltr"
                   value={startAt}
                   onChange={(e) => setStartAt(e.target.value)}
                 />
               </Field>
               <Field label={t('calendar.end')} required>
-                <Input
-                  type="datetime-local"
-                  dir="ltr"
-                  value={endAt}
-                  onChange={(e) => setEndAt(e.target.value)}
-                />
+                <DateInput type="datetime-local" value={endAt} onChange={(e) => setEndAt(e.target.value)} />
               </Field>
             </div>
             <p className="text-xs text-slate-500">{t('calendar.rescheduleHint')}</p>

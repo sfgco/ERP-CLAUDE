@@ -24,14 +24,21 @@ interface WorkItem {
 export function RelatedWork() {
   const { t } = useTranslation();
   const { formatDateTime } = usePrefs();
-  const q = useQuery({ queryKey: ['tasks', 'related'], queryFn: () => get<{ items: WorkItem[] }>('/tasks/related'), staleTime: 60_000 });
+  const q = useQuery({
+    queryKey: ['tasks', 'related'],
+    queryFn: () => get<{ items: WorkItem[] }>('/tasks/related'),
+    staleTime: 60_000,
+  });
   if (!q.data?.items.length) return null;
   return (
     <Card title={t('tasks.related')} className="mb-4">
       <ul className="divide-y divide-slate-100">
         {q.data.items.map((w) => (
-          <li key={`${w.source}-${w.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-            <Link to={w.link} className="min-w-0 text-brand-700 hover:underline">
+          <li
+            key={`${w.source}-${w.id}`}
+            className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+          >
+            <Link to={w.link} className="min-w-0 text-brand-700 hover:underline max-md:py-3">
               <span className="font-mono" dir="ltr">
                 {w.number}
               </span>{' '}

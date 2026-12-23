@@ -4,11 +4,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ApiError, get, post, put } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Select, Spinner, Textarea, FormActions, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { STATE_TONE, finError, sar, type FinCaseAction, type FinCaseFile, type FinCaseLine } from './_data';
-import { Money, MoneyInput, Row } from './_ui';
+import { Money, MoneyInput, Row, TAP, TAP_ROW } from './_ui';
 import { PaymentsCard } from './PaymentsPages';
 
 type DraftLine = Omit<FinCaseLine, 'netHalalas' | 'vatHalalas'> & { netHalalas: number | null; vatHalalas: number | null };
@@ -171,7 +171,7 @@ export function FinReviewPage() {
             ))}
             {c.supplier && (
               <Row label={t('fin.review.registeredSupplier')}>
-                <Link className="text-brand-700 hover:underline" to={`/finance/parties/${c.supplier.partyId}`}>
+                <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/finance/parties/${c.supplier.partyId}`}>
                   {c.supplier.name}
                 </Link>
                 {!c.supplier.vatRegistered && (
@@ -431,7 +431,7 @@ function FiguresEditor({ file, base, onSaved }: { file: FinCaseFile; base: strin
               ))}
             </Select>
           </div>
-          <Link className="mt-2 inline-block text-sm text-brand-700 hover:underline" to="/finance/parties">
+          <Link className={cx('mt-2 inline-block text-sm text-brand-700 hover:underline', TAP)} to="/finance/parties">
             {t('fin.review.registerSupplier')}
           </Link>
         </div>
@@ -479,7 +479,7 @@ function FiguresEditor({ file, base, onSaved }: { file: FinCaseFile; base: strin
             </Field>
           </div>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <label className={`flex items-center gap-2 text-sm text-slate-700 ${TAP_ROW}`}>
               <input type="checkbox" checked={l.vatRecoverable} onChange={(e) => edit(i, { vatRecoverable: e.target.checked })} />
               {t('fin.review.recoverable')}
             </label>
@@ -510,11 +510,11 @@ function FiguresEditor({ file, base, onSaved }: { file: FinCaseFile; base: strin
           <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} required />
         </Field>
       )}
-      <div className="flex justify-end">
+      <FormActions>
         <Button type="submit" loading={save.isPending} disabled={!ready}>
           {t('fin.review.saveFigures')}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }
@@ -590,14 +590,14 @@ function ActionDialog({ action, loading, error, problems, onClose, onSubmit }: {
         <Field label={action.requireReason ? t('fin.review.reason') : t('fin.review.note')} required={action.requireReason}>
           <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} required={action.requireReason} />
         </Field>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={loading} disabled={missing || (action.requireReason && reason.trim().length < 2)}>
             {action.labelAr}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );

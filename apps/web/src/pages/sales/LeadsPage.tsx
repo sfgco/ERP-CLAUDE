@@ -24,10 +24,13 @@ import {
   Td,
   Textarea,
   cx,
+  activeFilterCount,
 } from '@/shared/ui';
+import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { leadTone, useCrmMeta, useLead, useLeads, useSalesTeam, type LeadRow } from './_data';
 import { DrillBanner, useDrill, type DrillKey } from './DrillFilters';
+import { SWITCH, SWITCH_BOX, TAP, TAP_ROW } from './_mobile';
 import { CampaignFilesPanel } from '../marketing/CampaignFilesPanel';
 
 /** The Sales home's cards open this list with the same choice [DECISIONS §42 Q1, Q2]. */
@@ -67,13 +70,14 @@ export function LeadsPage() {
         title={t('sales.leads.title')}
         subtitle={t('sales.leads.subtitle', { hours: meta.data?.registrationHours ?? 24 })}
         actions={
-          <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs">
+          <div className={`flex rounded-lg border border-slate-200 p-0.5 text-xs ${SWITCH_BOX}`}>
             {(manager ? (['department', 'mine'] as const) : (['mine'] as const)).map((v) => (
               <button
                 key={v}
                 onClick={() => setParam('view', v)}
                 className={cx(
                   'rounded-md px-2.5 py-1.5',
+                  SWITCH,
                   view === v ? 'bg-brand-700 text-white' : 'text-slate-600',
                 )}
               >
@@ -84,7 +88,15 @@ export function LeadsPage() {
         }
       />
       <DrillBanner keys={DRILL} names={teamNames} />
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <FilterBar
+        className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
+        active={activeFilterCount(params, { ignore: ['view', 'lead', ...DRILL] })}
+        onClear={() => {
+          const next = new URLSearchParams();
+          for (const k of ['view', ...DRILL]) if (params.has(k)) next.set(k, params.get(k) ?? '');
+          setParams(next, { replace: true });
+        }}
+      >
         <Select
           value={get('state')}
           onChange={(e) => setParam('state', e.target.value)}
@@ -97,7 +109,7 @@ export function LeadsPage() {
             </option>
           ))}
         </Select>
-        <label className="flex items-center gap-2 text-sm">
+        <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
           <input
             type="checkbox"
             checked={get('open') === 'true'}
@@ -105,7 +117,7 @@ export function LeadsPage() {
           />{' '}
           {t('sales.leads.openOnly')}
         </label>
-        <label className="flex items-center gap-2 text-sm">
+        <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
           <input
             type="checkbox"
             checked={get('overdue') === 'true'}
@@ -113,7 +125,7 @@ export function LeadsPage() {
           />{' '}
           {t('sales.leads.overdueOnly')}
         </label>
-      </div>
+      </FilterBar>
       <Card>
         {list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} />
@@ -278,7 +290,7 @@ export function LeadDialog({ id, onClose }: { id: string | null; onClose: () => 
               <div className="sm:col-span-2">
                 <Link
                   to={`/sales/customers/${l.customerId}`}
-                  className="text-brand-700 hover:underline"
+                  className={`text-brand-700 hover:underline ${TAP}`}
                   onClick={onClose}
                 >
                   {t('sales.leads.openCustomer')}
@@ -317,7 +329,7 @@ export function LeadDialog({ id, onClose }: { id: string | null; onClose: () => 
             <>
               <div className="rounded-lg border border-slate-200 p-3">
                 <div className="mb-2 font-semibold">{t('sales.leads.convert')}</div>
-                <label className="flex items-center gap-2 text-sm">
+                <label className={`flex items-center gap-2 text-sm ${TAP_ROW}`}>
                   <input type="checkbox" checked={withOpp} onChange={(e) => setWithOpp(e.target.checked)} />{' '}
                   {t('sales.leads.withOpportunity')}
                 </label>

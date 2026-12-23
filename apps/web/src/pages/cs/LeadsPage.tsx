@@ -6,9 +6,11 @@ import { LEAD_STATE_AR, type LeadState } from '@eayni/shared';
 import { get, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
-import { Alert, Badge, Button, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
+import { Alert, Badge, Button, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea, FormActions, activeFilterCount } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { query, type ConversationFull, type LeadCard } from './_data';
+import { FilterBar } from '@/shared/ui/FilterBar';
+import { TAP } from './_ui';
 
 /**
  * «نظام إدارة العملاء المحتملين وتحويلهم للمبيعات والتنمية» [CS §6.8, §6.13.8]: what Customer Service referred, where
@@ -35,7 +37,11 @@ export function CsLeadsPage() {
   return (
     <>
       <PageHeader title={t('cs.lead.title')} subtitle={t('cs.lead.subtitle')} />
-      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <FilterBar
+        className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4"
+        active={activeFilterCount(sp)}
+        onClear={() => setSp({}, { replace: true })}
+      >
         <Select value={f.target} onChange={(e) => set('target', e.target.value)} aria-label={t('cs.lead.target')}>
           <option value="">{t('cs.lead.allTargets')}</option>
           <option value="sales">{target('sales')}</option>
@@ -50,7 +56,7 @@ export function CsLeadsPage() {
         <Button variant={f.mine ? 'primary' : 'secondary'} onClick={() => set('mine', f.mine ? '' : 'true')}>
           {t('cs.lead.mineOnly')}
         </Button>
-      </div>
+      </FilterBar>
       {q.isError ? (
         <QueryError error={q.error} onRetry={() => q.refetch()} />
       ) : q.isLoading || !q.data ? (
@@ -74,7 +80,7 @@ export function CsLeadsPage() {
                 </div>
                 {l.outcome && <div className="mt-1 text-xs text-slate-700">{l.outcome}</div>}
                 {l.conversationId && (
-                  <Link to={`/cs/conversations/${l.conversationId}`} className="mt-1 inline-block text-xs text-brand-700 hover:underline tabular">
+                  <Link to={`/cs/conversations/${l.conversationId}`} className={`mt-1 inline-block text-xs text-brand-700 hover:underline tabular ${TAP}`}>
                     {l.conversationNumber}
                   </Link>
                 )}
@@ -199,14 +205,14 @@ export function NewLeadDialog({ conversation: c, types, onClose, onDone }: { con
           <Textarea value={f.notes} onChange={set('notes')} rows={3} />
         </Field>
         {m.isError && <Alert kind="error">{errorMessage(m.error)}</Alert>}
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button type="button" variant="secondary" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           <Button type="submit" loading={m.isPending}>
             {t('cs.lead.send')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Dialog>
   );
