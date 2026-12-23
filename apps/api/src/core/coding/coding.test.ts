@@ -59,6 +59,8 @@ async function setup() {
 
 describe('NUM1 — the registry [POL-ADM-001 «جدول التصنيفات»; DECISIONS §47 C8]', () => {
   it('seeds the 26 codes of the policy once, as written; a deactivation stays across starts', async () => {
+    // The test setup seeds the registry before each test (NUM2): start this one from an empty registry.
+    await mongoose.connection.db!.collection('codingclassifications').deleteMany({});
     expect(await ensureCodingRegistry()).toBe(26);
     expect(await CodingClassification.countDocuments()).toBe(26);
     const ntc = await CodingClassification.findOne({ code: 'NTC-REC' }).lean();

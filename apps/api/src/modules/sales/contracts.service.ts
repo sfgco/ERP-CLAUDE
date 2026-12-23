@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Types, type ClientSession, type FilterQuery, type HydratedDocument } from 'mongoose';
-import { SALES_CONTRACT_STATE_AR, SCHEDULE_KIND_AR } from '@eayni/shared';
+import { SALES_CODING_DOCUMENT_TYPES, SALES_CONTRACT_STATE_AR, SCHEDULE_KIND_AR } from '@eayni/shared';
 import { badRequest, conflict, forbidden, notFound } from '../../core/http/errors';
 import { actorFrom, type AuthedRequest } from '../../core/http/context';
 import { recordAudit } from '../../core/audit/service';
@@ -28,6 +28,13 @@ import {
   SalesContract,
   type SalesContractDoc,
 } from './contracts.model';
+import {
+  cancelDocumentCode,
+  classificationNameAr,
+  contractClassificationFor,
+  issueCertificateCode,
+  issueContractCode,
+} from './coding';
 
 const DAY = 86_400_000;
 const isManagerScope = (s: string) => s === 'department' || s === 'all';
@@ -100,7 +107,12 @@ export interface ContractInput {
   signedFileAttachmentId?: string;
   notes?: string;
   renewalOf?: string;
+  codeClassification?: string;
 }
+/** The contract's line in «سجل الترميز»: its type and its customer. */
+const contractTitle = (contractType: string | null | undefined, customerName: string) =>
+  `${contractType?.trim() || 'عقد'} — ${customerName}`;
+
 export async function createContract(
   req: AuthedRequest,
   input: ContractInput & { customerId: string; startDate: string; endDate: string },
@@ -112,6 +124,11 @@ export async function createContract(
   if (end <= start)
     throw badRequest('تاريخ النهاية قبل البداية', [{ path: 'endDate', message: 'بعد تاريخ البداية' }]);
   const actor = actorFrom(req);
+  // NUM2 [POL-ADM-001; DECISIONS §47]: the classification is checked before the transaction; the code is issued in it
+  // when the contract is created «ساري» (its final approval), never for a draft.
+  const codeClassification = await contractClassificationFor(input);
+  const finalState = input.signedFileAttachmentId ? state : state === 'active' ? 'active' : 'draft';
+  const customerName = (await customerLabels([input.customerId])).get(String(input.customerId))?.nameAr ?? '';
   const c = await withTransaction(async (session) => {
     const [doc] = await SalesContract.create(
       [
@@ -137,7 +154,8 @@ export async function createContract(
           signedFileAttachmentId: input.signedFileAttachmentId,
           notes: input.notes,
           renewalOf: input.renewalOf,
-          state: input.signedFileAttachmentId ? state : state === 'active' ? 'active' : 'draft',
+          codeClassification,
+          state: finalState,
           createdByUserId: req.auth.user._id,
         },
       ],
@@ -182,6 +200,23 @@ export async function createContract(
       ],
       { session, ordered: true },
     );
+    if (finalState === 'active') {
+      doc.code = await issueContractCode(
+        {
+          id: String(doc._id),
+          departmentId: doc.departmentId,
+          title: contractTitle(input.contractType, customerName),
+          classification: codeClassification,
+        },
+        actor,
+        session,
+      );
+      await SalesContract.updateOne({ _id: doc._id }, { $set: { code: doc.code } }, { session });
+      await ContractEvent.create(
+        [{ contractId: doc._id, type: 'code_issued', note: doc.code, byUserId: actor.userId, byEmail: actor.email }],
+        { session, ordered: true },
+      );
+    }
     await recordAudit(
       actor,
       {
@@ -190,6 +225,8 @@ export async function createContract(
         resourceId: String(doc._id),
         after: {
           number: doc.number,
+          code: doc.code,
+          codeClassification,
           customerId: input.customerId,
           startDate: input.startDate,
           endDate: input.endDate,
@@ -202,10 +239,43 @@ export async function createContract(
   return getContract(req, String(c._id));
 }
 
+/** The items as they are compared: the fields the contract stores, in one order. */
+const itemsKey = (items: ContractInput['items'] | SalesContractDoc['items'] | undefined) =>
+  JSON.stringify(
+    (items ?? []).map((i) => [
+      i.itemId ? String(i.itemId) : null,
+      i.descriptionAr ?? '',
+      i.quantity ?? null,
+      i.unit ?? null,
+      i.agreedPriceHalalas ?? null,
+    ]),
+  );
+/**
+ * POL-ADM-001 control 6 [DECISIONS §47 NUM2]: a contract with its official code keeps its term, its items and its type —
+ * a substantive change is a renewal (a new contract with a new code), never an edit in place. Notes, the schedule's
+ * follow-up and the links still change.
+ */
+function assertNoSubstantiveChange(c: ContractHydrated, input: ContractInput) {
+  const changed: string[] = [];
+  if (input.startDate && new Date(`${input.startDate}T00:00:00+03:00`).getTime() !== c.startDate.getTime())
+    changed.push('startDate');
+  if (input.endDate && new Date(`${input.endDate}T23:59:59+03:00`).getTime() !== c.endDate.getTime())
+    changed.push('endDate');
+  if (input.contractType !== undefined && (input.contractType ?? '') !== (c.contractType ?? ''))
+    changed.push('contractType');
+  if (input.items !== undefined && itemsKey(input.items) !== itemsKey(c.items)) changed.push('items');
+  if (changed.length)
+    throw conflict(
+      `للعقد رمز رسمي ${c.code}: لا تتغير مدته ولا بنوده ولا نوعه بعد اعتماده. التعديل الجوهري تجديدٌ للعقد يصدر له رمز جديد`,
+      changed.map((path) => ({ path, message: 'لا يتغير بعد صدور الرمز الرسمي' })),
+    );
+}
+
 export async function updateContract(req: AuthedRequest, id: string, input: ContractInput) {
   const { c } = await loadFor(req, id, 'edit');
   if (['expired', 'renewed', 'terminated'].includes(c.state))
     throw conflict('العقد منتهٍ ولا يُعدَّل؛ أنشئ تجديدًا');
+  if (c.code) assertNoSubstantiveChange(c, input);
   const set: Record<string, unknown> = {};
   if (input.startDate) set.startDate = new Date(`${input.startDate}T00:00:00+03:00`);
   if (input.endDate) set.endDate = new Date(`${input.endDate}T23:59:59+03:00`);
@@ -226,6 +296,24 @@ export async function updateContract(req: AuthedRequest, id: string, input: Cont
     set.signedFileAttachmentId = input.signedFileAttachmentId;
     if (c.state === 'draft') set.state = 'active';
   }
+  // NUM2 [POL-ADM-001 control 4]: the classification changes only before the code is issued.
+  if (input.codeClassification !== undefined && input.codeClassification !== c.codeClassification) {
+    if (c.code) throw conflict(`للعقد رمز رسمي ${c.code}؛ لا يتغير تصنيفه بعد صدور الرمز`);
+    set.codeClassification = await contractClassificationFor({ codeClassification: input.codeClassification });
+  }
+  const becomesActive = set.state === 'active' && !c.code;
+  if (becomesActive) {
+    // A draft made before NUM2 has no classification: the default by its request or its type.
+    set.codeClassification ??=
+      c.codeClassification ??
+      (await contractClassificationFor({
+        requestId: c.requestId ? String(c.requestId) : null,
+        contractType: (set.contractType as string | undefined) ?? c.contractType,
+      }));
+  }
+  const customerName = becomesActive
+    ? ((await customerLabels([c.customerId])).get(String(c.customerId))?.nameAr ?? '')
+    : '';
   const actor = actorFrom(req);
   await withTransaction(async (session) => {
     if (input.signedFileAttachmentId)
@@ -236,6 +324,18 @@ export async function updateContract(req: AuthedRequest, id: string, input: Cont
         req.auth.user._id,
         session,
       );
+    if (becomesActive) {
+      set.code = await issueContractCode(
+        {
+          id,
+          departmentId: c.departmentId,
+          title: contractTitle((set.contractType as string | undefined) ?? c.contractType, customerName),
+          classification: set.codeClassification as string,
+        },
+        actor,
+        session,
+      );
+    }
     await SalesContract.updateOne({ _id: id }, { $set: set }, { session });
     await ContractEvent.create(
       [
@@ -247,6 +347,9 @@ export async function updateContract(req: AuthedRequest, id: string, input: Cont
           byUserId: actor.userId,
           byEmail: actor.email,
         },
+        ...(becomesActive
+          ? [{ contractId: c._id, type: 'code_issued', note: set.code as string, byUserId: actor.userId, byEmail: actor.email }]
+          : []),
       ],
       { session, ordered: true },
     );
@@ -284,7 +387,10 @@ export async function listContracts(req: AuthedRequest, query: ListContractsQuer
       state: { $in: ['active', 'expiring'] },
       endDate: { $lte: new Date(Date.now() + query.expiringWithinDays * DAY) },
     });
-  if (query.q) filter.number = query.q.toUpperCase();
+  if (query.q) {
+    const q = query.q.toUpperCase();
+    Object.assign(filter, { $and: [{ $or: [{ number: q }, { code: q }] }] });
+  }
   const [rows, total] = await Promise.all([
     SalesContract.find(filter)
       .sort({ endDate: 1 })
@@ -335,6 +441,7 @@ export async function getContract(req: AuthedRequest, id: string) {
   return {
     ...c.toObject(),
     stateAr: SALES_CONTRACT_STATE_AR[c.state as keyof typeof SALES_CONTRACT_STATE_AR],
+    codeClassificationAr: await classificationNameAr(c.codeClassification),
     ownerName: names.get(String(c.ownerUserId)) ?? '',
     customerName: customer.get(String(c.customerId))?.nameAr,
     customerNumber: customer.get(String(c.customerId))?.number,
@@ -443,21 +550,43 @@ export async function setScheduleStatus(
 export async function terminateContract(req: AuthedRequest, id: string, reason: string) {
   const { c } = await loadFor(req, id, 'edit');
   if (!['active', 'expiring', 'draft'].includes(c.state)) throw conflict('العقد ليس ساريًا');
-  await SalesContract.updateOne({ _id: c._id, state: c.state }, { $set: { state: 'terminated' } });
-  await ContractEvent.create({
-    contractId: c._id,
-    type: 'terminated',
-    note: reason,
-    byUserId: String(req.auth.user._id),
-    byEmail: req.auth.user.email,
-  });
-  await recordAudit(actorFrom(req), {
-    action: 'update',
-    resource: 'sales.contracts',
-    resourceId: id,
-    before: { state: c.state },
-    after: { state: 'terminated' },
-    meta: { reason },
+  const actor = actorFrom(req);
+  await withTransaction(async (session) => {
+    const r = await SalesContract.updateOne(
+      { _id: c._id, state: c.state },
+      { $set: { state: 'terminated' } },
+      { session },
+    );
+    if (!r.matchedCount) throw conflict('تغيّرت حالة العقد من مستخدم آخر، حدّث الصفحة');
+    // NUM2 [POL-ADM-001 control 5]: a contract ended early keeps its code, «ملغي» with the reason.
+    const cancelled = c.code
+      ? await cancelDocumentCode(SALES_CODING_DOCUMENT_TYPES.contract, id, reason, actor, session)
+      : null;
+    await ContractEvent.create(
+      [
+        {
+          contractId: c._id,
+          type: 'terminated',
+          note: reason,
+          byUserId: actor.userId,
+          byEmail: actor.email,
+          ...(cancelled ? { data: { codeCancelled: cancelled } } : {}),
+        },
+      ],
+      { session, ordered: true },
+    );
+    await recordAudit(
+      actor,
+      {
+        action: 'update',
+        resource: 'sales.contracts',
+        resourceId: id,
+        before: { state: c.state },
+        after: { state: 'terminated' },
+        meta: { reason, ...(cancelled ? { codeCancelled: cancelled } : {}) },
+      },
+      session,
+    );
   });
   return getContract(req, id);
 }
@@ -465,6 +594,9 @@ export async function terminateContract(req: AuthedRequest, id: string, reason: 
 /** شهادة تعاون [SAL §6.3]: for contracts of a year or more, from three months before the end; numbered, stored, logged. */
 export async function issueCertificate(req: AuthedRequest, id: string) {
   const { c } = await loadFor(req, id, 'edit');
+  // A certificate of cooperation is for a contract in force (DECISIONS §47 NUM2): not a draft, not one ended early.
+  if (!['active', 'expiring'].includes(c.state))
+    throw conflict('تُصدر شهادة التعاون لعقد ساري أو قريب الانتهاء فقط');
   const alertDays = await getSetting('sales.contractAlertDaysBefore');
   if (!isYearOrMore(c)) throw badRequest('شهادة التعاون للعقود التي مدتها سنة أو أكثر');
   if (Date.now() < c.endDate.getTime() - alertDays * DAY)
@@ -476,46 +608,82 @@ export async function issueCertificate(req: AuthedRequest, id: string) {
   const cust = customer.get(String(c.customerId));
   const now = new Date();
   const number = await nextNumber('certificate');
-  const body = `<div style="text-align:center"><h2>${escapeHtml(orgName)}</h2><h3>شهادة تعاون</h3><p>رقم: ${escapeHtml(number)} · التاريخ: ${escapeHtml(riyadhDate(now))}</p></div>
-<p>تشهد ${escapeHtml(orgName)} بأن السادة / <strong>${escapeHtml(cust?.nameAr ?? '')}</strong> تعاونوا معنا بموجب العقد رقم ${escapeHtml(c.number)} خلال الفترة من ${escapeHtml(riyadhDate(c.startDate))} إلى ${escapeHtml(riyadhDate(c.endDate))}${c.contractType ? ` (${escapeHtml(c.contractType)})` : ''}، وكان التعاون مثمرًا في مجال إعادة التدوير والاستدامة.</p>
+  const actor = actorFrom(req);
+  const certId = new Types.ObjectId();
+  // NUM2 [POL-ADM-001; DECISIONS §47]: the certificate is issued here, so its code `CRT-CMP-…` is issued with it, in one
+  // transaction; the code is the number printed on it (the record keeps `CRT-…` as its internal reference).
+  await withTransaction(async (session) => {
+    const code = await issueCertificateCode(
+      {
+        id: String(certId),
+        contractId: id,
+        departmentId: c.departmentId,
+        title: `شهادة تعاون — ${cust?.nameAr ?? ''} — ${c.code ?? c.number}`,
+      },
+      actor,
+      session,
+    );
+    const body = `<div style="text-align:center"><h2>${escapeHtml(orgName)}</h2><h3>شهادة تعاون</h3><p>رقم الشهادة: <span dir="ltr">${escapeHtml(code)}</span> · التاريخ: ${escapeHtml(riyadhDate(now))}</p></div>
+<p>تشهد ${escapeHtml(orgName)} بأن السادة / <strong>${escapeHtml(cust?.nameAr ?? '')}</strong> تعاونوا معنا بموجب العقد رقم <span dir="ltr">${escapeHtml(c.code ?? c.number)}</span> خلال الفترة من ${escapeHtml(riyadhDate(c.startDate))} إلى ${escapeHtml(riyadhDate(c.endDate))}${c.contractType ? ` (${escapeHtml(c.contractType)})` : ''}، وكان التعاون مثمرًا في مجال إعادة التدوير والاستدامة.</p>
 <p>وقد أُعطيت لهم هذه الشهادة تقديرًا لتعاونهم، دون أدنى مسؤولية على الجمعية تجاه الغير.</p><p style="margin-top:48px">قسم المبيعات</p>`;
-  const html = htmlDocument(body, number);
-  const key = `certificates/${now.getUTCFullYear()}/${number}-${randomUUID().slice(0, 8)}.html`;
-  await storage().putObject(key, Buffer.from(html, 'utf8'), 'text/html; charset=utf-8');
-  const [att] = await Attachment.create([
-    {
-      key,
-      originalName: `${number}.html`,
-      mimeType: 'text/html',
-      size: Buffer.byteLength(html),
-      status: 'uploaded',
-      uploadedAt: now,
-      uploadedBy: req.auth.user._id,
-      ownerType: 'sales_contract',
-      ownerId: String(c._id),
-      sensitive: false,
-    },
-  ]);
-  const cert = await CooperationCertificate.create({
-    number,
-    contractId: c._id,
-    customerId: c.customerId,
-    issuedAt: now,
-    issuedByUserId: req.auth.user._id,
-    attachmentId: att._id,
-  });
-  await ContractEvent.create({
-    contractId: c._id,
-    type: 'certificate_issued',
-    note: number,
-    byUserId: String(req.auth.user._id),
-    byEmail: req.auth.user.email,
-  });
-  await recordAudit(actorFrom(req), {
-    action: 'create',
-    resource: 'sales.certificates',
-    resourceId: String(cert._id),
-    after: { number, contractId: id },
+    const html = htmlDocument(body, code);
+    // A retried transaction writes the object again under a new key; the attachment row below names the one kept.
+    const key = `certificates/${now.getUTCFullYear()}/${code}-${randomUUID().slice(0, 8)}.html`;
+    await storage().putObject(key, Buffer.from(html, 'utf8'), 'text/html; charset=utf-8');
+    const [att] = await Attachment.create(
+      [
+        {
+          key,
+          originalName: `${code}.html`,
+          mimeType: 'text/html',
+          size: Buffer.byteLength(html),
+          status: 'uploaded',
+          uploadedAt: now,
+          uploadedBy: req.auth.user._id,
+          ownerType: 'sales_contract',
+          ownerId: String(c._id),
+          sensitive: false,
+        },
+      ],
+      { session, ordered: true },
+    );
+    await CooperationCertificate.create(
+      [
+        {
+          _id: certId,
+          number,
+          code,
+          contractId: c._id,
+          customerId: c.customerId,
+          issuedAt: now,
+          issuedByUserId: req.auth.user._id,
+          attachmentId: att!._id,
+        },
+      ],
+      { session, ordered: true },
+    );
+    await ContractEvent.create(
+      [
+        {
+          contractId: c._id,
+          type: 'certificate_issued',
+          note: code,
+          byUserId: actor.userId,
+          byEmail: actor.email,
+        },
+      ],
+      { session, ordered: true },
+    );
+    await recordAudit(
+      actor,
+      {
+        action: 'create',
+        resource: 'sales.certificates',
+        resourceId: String(certId),
+        after: { number, code, contractId: id },
+      },
+      session,
+    );
   });
   return getContract(req, id);
 }
@@ -541,8 +709,8 @@ export async function sendCertificate(
       },
       to: input.to,
       cc: [],
-      subject: `شهادة تعاون ${cert.number} — ${orgName}`,
-      bodyText: `السادة ${customer?.nameAr ?? ''}،\nنرفق لكم شهادة التعاون رقم ${cert.number}.${input.note ? `\n${input.note}` : ''}\nمع التحية،\n${req.auth.user.displayNameAr}`,
+      subject: `شهادة تعاون ${cert.code ?? cert.number} — ${orgName}`,
+      bodyText: `السادة ${customer?.nameAr ?? ''}،\nنرفق لكم شهادة التعاون رقم ${cert.code ?? cert.number}.${input.note ? `\n${input.note}` : ''}\nمع التحية،\n${req.auth.user.displayNameAr}`,
       attachmentIds: [String(cert.attachmentId)],
     },
   );

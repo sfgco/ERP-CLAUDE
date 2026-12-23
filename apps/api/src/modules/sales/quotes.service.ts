@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { Types, type FilterQuery, type HydratedDocument } from 'mongoose';
+import { Types, type ClientSession, type FilterQuery, type HydratedDocument } from 'mongoose';
 import {
   PRICE_UNIT_AR,
   QUOTE_STATE_AR,
+  SALES_CODING_DOCUMENT_TYPES,
   VAT_RATE_BP,
   CONTAINER_SPEC_KEYS,
   type CreateQuoteInput,
@@ -42,6 +43,7 @@ import { Quote, QuoteEvent, SalesOrder, type QuoteDoc } from './quotes.model';
 import { SalesRequest } from './requests.model';
 import { transitionRequest } from './requests.service';
 import { requestBilling } from './billing';
+import { cancelDocumentCode, issueQuoteCode } from './coding';
 
 type QuoteHydrated = HydratedDocument<QuoteDoc>;
 const isManagerScope = (s: string) => s === 'department' || s === 'all';
@@ -441,7 +443,10 @@ export async function listQuotes(req: AuthedRequest, query: ListQuotesQuery) {
     if (req.auth.roleCodes.includes('executive')) levels.push('executive');
     filter['approval.requiredLevel'] = { $in: levels.length ? levels : ['__none__'] };
   }
-  if (query.q) filter.number = query.q.toUpperCase();
+  if (query.q) {
+    const qq = query.q.toUpperCase();
+    filter.$and = [...((filter.$and as FilterQuery<unknown>[] | undefined) ?? []), { $or: [{ number: qq }, { code: qq }] }];
+  }
   const [rows, total] = await Promise.all([
     Quote.find(filter)
       .sort({ updatedAt: -1 })
@@ -541,26 +546,25 @@ async function logAndAudit(
   req: AuthedRequest,
   note?: string,
   data?: Record<string, unknown>,
+  session?: ClientSession | null,
 ) {
   const actor = actorFrom(req);
-  await QuoteEvent.create({
-    quoteId: q._id,
-    type,
-    fromState: from,
-    toState: to,
-    byUserId: actor.userId,
-    byEmail: actor.email,
-    note,
-    data,
-  });
-  await recordAudit(actor, {
-    action: 'transition',
-    resource: 'sales.quotes',
-    resourceId: String(q._id),
-    before: { state: from },
-    after: { state: to },
-    meta: { type, ...(data ?? {}) },
-  });
+  await QuoteEvent.create(
+    [{ quoteId: q._id, type, fromState: from, toState: to, byUserId: actor.userId, byEmail: actor.email, note, data }],
+    { session: session ?? undefined, ordered: true },
+  );
+  await recordAudit(
+    actor,
+    {
+      action: 'transition',
+      resource: 'sales.quotes',
+      resourceId: String(q._id),
+      before: { state: from },
+      after: { state: to },
+      meta: { type, ...(data ?? {}) },
+    },
+    session ?? undefined,
+  );
 }
 async function moveState(
   q: QuoteHydrated,
@@ -568,6 +572,7 @@ async function moveState(
   to: string,
   set: Record<string, unknown> = {},
   unset: string[] = [],
+  session?: ClientSession | null,
 ) {
   const r = await Quote.updateOne(
     { _id: q._id, state: from },
@@ -575,8 +580,42 @@ async function moveState(
       $set: { state: to, ...set },
       ...(unset.length ? { $unset: Object.fromEntries(unset.map((k) => [k, 1])) } : {}),
     },
+    { session: session ?? undefined },
   );
   if (!r.matchedCount) throw conflict('تغيّرت حالة العرض من مستخدم آخر، حدّث الصفحة');
+}
+
+/**
+ * The approval and the quote's official code in one transaction [POL-ADM-001 «متى يصدر»; DECISIONS §47 NUM2]: the
+ * quote becomes «معتمد» and takes `QTN-GEN-…` — or, as a new version of a quote that has its code, «إصدار معدّل» of it.
+ */
+async function approveWithCode(
+  q: QuoteHydrated,
+  req: AuthedRequest,
+  from: 'draft' | 'pending_approval',
+  set: Record<string, unknown>,
+  unset: string[],
+  log: { type: 'approved' | 'auto_approved'; note?: string; data: Record<string, unknown> },
+): Promise<string> {
+  const customer = (await customerLabels([q.customerId])).get(String(q.customerId));
+  const actor = actorFrom(req);
+  return withTransaction(async (session) => {
+    const code = await issueQuoteCode(
+      {
+        id: String(q._id),
+        departmentId: q.departmentId,
+        title: `عرض سعر — ${customer?.nameAr ?? ''}${(q.version ?? 1) > 1 ? ` (النسخة ${q.version})` : ''}`,
+        previousQuoteId: q.previousQuoteId,
+        version: q.version,
+      },
+      actor,
+      session,
+    );
+    await moveState(q, from, 'approved', { ...set, code }, unset, session);
+    // The approval's event and audit are in the same transaction as its code: all or nothing.
+    await logAndAudit(q, log.type, from, 'approved', req, log.note, { ...log.data, code }, session);
+    return code;
+  });
 }
 async function approversFor(level: QuoteApprovalLevel, q: QuoteDoc): Promise<string[]> {
   if (level === 'manager') return salesManagerUserIds(String(q.departmentId));
@@ -595,18 +634,18 @@ export async function submitQuote(req: AuthedRequest, id: string) {
   let level = matrix.level;
   const escalationUnset = ['approval.escalatedFrom', 'approval.escalationReason', 'approval.approvedLevel'];
   if (level === 'none') {
-    await moveState(
+    await approveWithCode(
       q,
+      req,
       'draft',
-      'approved',
       {
         'approval.requiredLevel': 'none',
         'approval.limitsUnset': limitsUnset,
         'approval.approvedAt': new Date(),
       },
       escalationUnset,
+      { type: 'auto_approved', data: { level } },
     );
-    await logAndAudit(q, 'auto_approved', 'draft', 'approved', req, undefined, { level });
     return getQuote(req, id);
   }
   // S3 fix 3: when the only holder of the required level is the quote's author (e.g. the Sales manager's own quote),
@@ -682,30 +721,25 @@ export async function decideQuote(
   )
     throw forbidden('لا يجوز لمن أعدّ العرض اعتماده');
   if (decision === 'reject' && !note?.trim()) throw badRequest('سبب الرفض مطلوب');
-  const to = decision === 'approve' ? 'approved' : 'draft';
-  await moveState(
-    q,
-    'pending_approval',
-    to,
-    decision === 'approve'
-      ? {
-          'approval.approvedByUserId': req.auth.user._id,
-          'approval.approvedByName': req.auth.user.displayNameAr,
-          'approval.approvedAt': new Date(),
-          'approval.approvedLevel': approvedLevel,
-          'approval.note': note,
-        }
-      : { 'approval.note': note },
-  );
-  await logAndAudit(
-    q,
-    decision === 'approve' ? 'approved' : 'approval_rejected',
-    'pending_approval',
-    to,
-    req,
-    note,
-    { level, approvedLevel },
-  );
+  if (decision === 'approve')
+    await approveWithCode(
+      q,
+      req,
+      'pending_approval',
+      {
+        'approval.approvedByUserId': req.auth.user._id,
+        'approval.approvedByName': req.auth.user.displayNameAr,
+        'approval.approvedAt': new Date(),
+        'approval.approvedLevel': approvedLevel,
+        'approval.note': note,
+      },
+      [],
+      { type: 'approved', note, data: { level, approvedLevel } },
+    );
+  else {
+    await moveState(q, 'pending_approval', 'draft', { 'approval.note': note });
+    await logAndAudit(q, 'approval_rejected', 'pending_approval', 'draft', req, note, { level, approvedLevel });
+  }
   await notify({
     userIds: [String(q.ownerUserId)].filter((u) => u !== String(req.auth.user._id)),
     type: 'sales.quote.decided',
@@ -772,6 +806,10 @@ export async function approvalsLog(
 // ------------------------------------------------------------------------------------------------
 export interface CustomerQuoteDto {
   number: string;
+  /** NUM2: the official code `QTN-GEN-…` once the quote is approved — the customer's «رقم العرض». */
+  code?: string;
+  /** Before the approval: the copy says it is a draft with an internal reference, not an official number. */
+  draft?: boolean;
   version: number;
   issuedAt: string;
   validUntil?: string;
@@ -803,6 +841,8 @@ export function toCustomerQuoteDto(
   const validUntil = q.validUntil ?? new Date(issuedAt.getTime() + q.validityDays * 86_400_000);
   return {
     number: q.number,
+    ...(q.code ? { code: q.code } : {}),
+    ...(['draft', 'pending_approval'].includes(q.state) ? { draft: true } : {}),
     version: q.version,
     issuedAt: issuedAt.toISOString(),
     validUntil: validUntil.toISOString(),
@@ -902,7 +942,7 @@ export function renderCustomerQuoteHtml(
 <hr style="border:0;border-top:2px solid #0f766e;margin:16px 0">
 <section style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:16px">
 <div><div style="color:#555">تفاصيل بيانات العميل</div><div style="font-size:18px"><strong>${escapeHtml(dto.customer.nameAr)}</strong></div></div>
-<table style="width:auto">${meta('المرجع', `${escapeHtml(dto.number)} · النسخة ${dto.version}`)}${meta('تاريخ الإصدار', fmtDate(dto.issuedAt))}${dto.validUntil ? meta('تاريخ الانتهاء', fmtDate(dto.validUntil)) : ''}</table>
+<table style="width:auto">${dto.code ? meta('رقم العرض', `<span dir="ltr">${escapeHtml(dto.code)}</span>`) : ''}${meta('المرجع', `${escapeHtml(dto.number)} · النسخة ${dto.version}`)}${dto.draft && !dto.code ? meta('الحالة', 'مسودة — مرجع داخلي غير رسمي') : ''}${meta('تاريخ الإصدار', fmtDate(dto.issuedAt))}${dto.validUntil ? meta('تاريخ الانتهاء', fmtDate(dto.validUntil)) : ''}</table>
 </section>
 ${specBlock(dto.containerSpec)}<table><thead><tr><th>#</th><th>${bi('المنتج', 'Products')}</th><th>${bi('الكمية', 'Qty')}</th><th>${bi('سعر الوحدة', 'Unit Price')}</th><th>${bi('الإجمالي قبل الضريبة', 'Total Before VAT')}</th><th>${bi('الضريبة %', 'VAT%')}</th><th>${bi('الضريبة', 'VAT')}</th><th>${bi('الإجمالي', 'Amount')}</th></tr></thead><tbody>${rows}</tbody></table>
 <table style="width:auto;margin-top:12px;margin-inline-start:auto"><tbody>
@@ -911,7 +951,7 @@ ${specBlock(dto.containerSpec)}<table><thead><tr><th>#</th><th>${bi('المنت�
 <tr><th>المجموع</th><td><strong>${money(dto.totalHalalas)}</strong></td></tr>
 </tbody></table>
 ${dto.notes ? `<section style="margin-top:16px"><div style="color:#555">الوصف</div><p style="white-space:pre-wrap;margin:4px 0">${escapeHtml(dto.notes)}</p></section>` : ''}`;
-  return htmlDocument(body, dto.number);
+  return htmlDocument(body, dto.code ?? dto.number);
 }
 
 /** Send to the customer: the document is generated and stored, the message goes through the mailbox adapter [SAL §3 م3, §7.3, §10.1]. */
@@ -934,12 +974,13 @@ export async function sendQuote(
   const containerSpec = await liveContainerSpec(q.requestId);
   const dto = toCustomerQuoteDto(q, customer, now, containerSpec);
   const html = renderCustomerQuoteHtml(dto, orgName, seller);
-  const key = `quotes/${now.getUTCFullYear()}/${q.number}-v${q.version}-${randomUUID().slice(0, 8)}.html`;
+  const docNumber = q.code ?? q.number;
+  const key = `quotes/${now.getUTCFullYear()}/${docNumber}-v${q.version}-${randomUUID().slice(0, 8)}.html`;
   await storage().putObject(key, Buffer.from(html, 'utf8'), 'text/html; charset=utf-8');
   const [att] = await Attachment.create([
     {
       key,
-      originalName: `${q.number}.html`,
+      originalName: `${docNumber}.html`,
       mimeType: 'text/html',
       size: Buffer.byteLength(html),
       status: 'uploaded',
@@ -950,10 +991,10 @@ export async function sendQuote(
       sensitive: false,
     },
   ]);
-  const subject = input.subject ?? `عرض سعر ${q.number} — ${orgName}`;
+  const subject = input.subject ?? `عرض سعر ${docNumber} — ${orgName}`;
   const bodyText =
     input.body ??
-    `السادة ${customer.nameAr}،\nنرفق لكم عرض السعر رقم ${q.number} بقيمة إجمالية ${sar(q.totalHalalas)} شاملة الضريبة، ساري حتى ${fmtDate(dto.validUntil!)}.\nمع التحية،\n${req.auth.user.displayNameAr}`;
+    `السادة ${customer.nameAr}،\nنرفق لكم عرض السعر رقم ${docNumber} بقيمة إجمالية ${sar(q.totalHalalas)} شاملة الضريبة، ساري حتى ${fmtDate(dto.validUntil!)}.\nمع التحية،\n${req.auth.user.displayNameAr}`;
   const msg = await composeAndSend(
     { recordType: 'quote', recordId: String(q._id), customerId: q.customerId },
     {
@@ -1236,8 +1277,15 @@ export async function reviseQuote(req: AuthedRequest, id: string) {
 export async function cancelQuote(req: AuthedRequest, id: string, reason: string) {
   const { q } = await loadFor(req, id, 'edit');
   if (['accepted', 'cancelled'].includes(q.state)) throw conflict('لا يمكن إلغاء هذا العرض');
-  await moveState(q, q.state, 'cancelled');
-  await logAndAudit(q, 'cancelled', q.state, 'cancelled', req, reason);
+  // NUM2 [POL-ADM-001 control 5]: a quote with its live code keeps it, «ملغي» with the reason.
+  const actor = actorFrom(req);
+  const cancelled = await withTransaction(async (session) => {
+    await moveState(q, q.state, 'cancelled', {}, [], session);
+    return q.code
+      ? cancelDocumentCode(SALES_CODING_DOCUMENT_TYPES.quote, id, reason, actor, session)
+      : null;
+  });
+  await logAndAudit(q, 'cancelled', q.state, 'cancelled', req, reason, cancelled ? { codeCancelled: cancelled } : undefined);
   return getQuote(req, id);
 }
 
