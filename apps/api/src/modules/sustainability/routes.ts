@@ -96,6 +96,12 @@ const json = (fn: Handler, status = 200): RequestHandler =>
     if (out === undefined) res.status(204).end();
     else res.status(status).json(out);
   });
+/** 403 before 400 (QA API-2): a right that does not depend on the record is checked before `validate`, in the service's words. */
+const gate =
+  (check: (req: AuthedRequest) => Promise<unknown>): RequestHandler =>
+  (req, _res, next) => {
+    check(req as AuthedRequest).then(() => next(), next);
+  };
 const r = sustainabilityRouter;
 
 // ---- Landing page [SUS §5], meta, lists ----------------------------------------------------------
@@ -133,9 +139,9 @@ r.post('/destruction/:id/actions', ...authed, validate(susRequestActionSchema), 
 // ---- SU2: weights form and daily report [SUS §10, §11] — Operations fill it after login (Q2) ----------
 r.get('/receipts/sources', ...authed, json((req) => weights.receiptSources(req)));
 r.get('/receipts', ...authed, validate(listSusReceiptsQuerySchema, 'query'), json((req) => weights.listReceipts(req, req.query as never)));
-r.post('/receipts', ...authed, validate(createSusReceiptSchema), json((req) => weights.createReceipt(req, req.body), 201));
+r.post('/receipts', ...authed, gate((req) => weights.requireReceiptWriter(req)), validate(createSusReceiptSchema), json((req) => weights.createReceipt(req, req.body), 201));
 r.get('/receipts/:id', ...authed, json((req) => weights.getReceipt(req, req.params.id)));
-r.post('/receipts/:id/correct', ...authed, validate(correctSusReceiptSchema), json((req) => weights.correctReceipt(req, req.params.id, req.body), 201));
+r.post('/receipts/:id/correct', ...authed, gate((req) => weights.requireReceiptWriter(req, true)), validate(correctSusReceiptSchema), json((req) => weights.correctReceipt(req, req.params.id, req.body), 201));
 r.get('/weights/summary', ...authed, validate(susWeightsSummaryQuerySchema, 'query'), json((req) => weights.weightsSummary(req, req.query as never)));
 
 // ---- SU2: impact indicators and factors, monthly impact [SUS §2.1, §11] ----------------------------------
@@ -157,8 +163,8 @@ r.post('/certificates/:id/sends', ...guard('sustainability.certificates', 'appro
 // ---- SU2: initiative revenue — entered and approved by Finance only [SUS §6.2, §13; FIN §12; Q5] ---------------
 r.get('/revenue', ...authed, validate(listSusRevenueQuerySchema, 'query'), json((req) => outcomes.listRevenue(req, req.query as never)));
 r.get('/revenue/target', ...authed, validate(susRevenueTargetQuerySchema, 'query'), json((req) => outcomes.revenueTarget(req, req.query as never)));
-r.post('/initiatives/:id/revenue', ...authed, validate(enterSusRevenueSchema), json((req) => outcomes.enterRevenue(req, req.params.id, req.body), 201));
-r.post('/revenue/:id/decision', ...authed, validate(decideSusRevenueSchema), json((req) => outcomes.decideRevenue(req, req.params.id, req.body)));
+r.post('/initiatives/:id/revenue', ...authed, gate((req) => outcomes.requireRevenueEntry(req)), validate(enterSusRevenueSchema), json((req) => outcomes.enterRevenue(req, req.params.id, req.body), 201));
+r.post('/revenue/:id/decision', ...authed, gate((req) => outcomes.requireRevenueDecision(req)), validate(decideSusRevenueSchema), json((req) => outcomes.decideRevenue(req, req.params.id, req.body)));
 
 // ---- SU3: partnerships, feasibility, agreements, six-month reviews [SUS §2.2] ------------------------------
 r.get('/partnerships/meta', ...guard('sustainability.partnerships', 'view'), json((req) => partnerships.partnershipsMeta(req)));

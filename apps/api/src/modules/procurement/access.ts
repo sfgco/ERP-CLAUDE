@@ -1,6 +1,7 @@
 import type { ClientSession } from 'mongoose';
 import type { PrcSourceType } from '@eayni/shared';
 import type { AuthedRequest } from '../../core/http/context';
+import { perRequest } from '../../core/http/requestMemo';
 import { User } from '../../core/auth/model';
 import { Department } from '../../core/org/model';
 import { departmentManagerUserIds } from '../../core/tasks/jobs';
@@ -35,7 +36,11 @@ export interface PrcReach {
   financeManager: boolean;
 }
 
-export async function prcReach(req: AuthedRequest): Promise<PrcReach> {
+/** Read once per request when a route's gate already asked (core/http/requestMemo); computed each call otherwise. */
+export function prcReach(req: AuthedRequest): Promise<PrcReach> {
+  return perRequest(req, 'procurement.reach', () => computePrcReach(req));
+}
+async function computePrcReach(req: AuthedRequest): Promise<PrcReach> {
   const u = req.auth.user;
   const codes = req.auth.roleCodes ?? [];
   const staff = codes.includes('procurement_staff') || codes.includes('procurement_manager');

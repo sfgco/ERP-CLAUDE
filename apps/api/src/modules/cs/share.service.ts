@@ -232,8 +232,12 @@ export async function getSharePolicy(req: AuthedRequest) {
   const policy = await sharePolicy();
   return { items: CS_SHARE_KINDS.map((k) => ({ kind: k, labelAr: CS_SHARE_KIND_AR[k], ...policy[k], sendable: ['contract_file', 'invoice_file', 'certificates'].includes(k) })), canEdit: policyEditor(req) };
 }
-export async function setSharePolicy(req: AuthedRequest, value: CsSharePolicy) {
+/** Who edits the policy; also run by the route before the body is read (403 before 400 — QA API-2). */
+export function requirePolicyEditor(req: AuthedRequest): void {
   if (!policyEditor(req)) throw forbidden('تعديل سياسة إتاحة البيانات للإدارة التنفيذية أو مدير النظام');
+}
+export async function setSharePolicy(req: AuthedRequest, value: CsSharePolicy) {
+  requirePolicyEditor(req);
   // Only files can be sent to a customer; a line that is not a file keeps «لا أحد» for sending.
   for (const k of CS_SHARE_KINDS) if (!['contract_file', 'invoice_file', 'certificates'].includes(k) && value[k]?.send !== 'none') throw badRequest('الإرسال للعميل للمستندات فقط', [{ path: `value.${k}.send`, message: 'اختر «لا أحد»' }]);
   await setSetting('cs.sharePolicy', value, actorFrom(req));

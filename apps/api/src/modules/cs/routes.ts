@@ -67,6 +67,14 @@ const json = (fn: Handler, status = 200): RequestHandler =>
     if (out === undefined) res.status(204).end();
     else res.status(status).json(out);
   });
+const policyEditor: RequestHandler = (req, _res, next) => {
+  try {
+    share.requirePolicyEditor(req as AuthedRequest);
+    next();
+  } catch (e) {
+    next(e);
+  }
+};
 const r = csRouter;
 
 // ---- Home, meta, department settings ----------------------------------------------------------------
@@ -99,7 +107,8 @@ r.post('/customers/:id/download', ...guard('cs.customers', 'view'), validate(csS
 r.post('/customers/:id/send', ...guard('cs.customers', 'view'), validate(csShareSendSchema), json((req) => share.sendShared(req, req.params.id, req.body), 201));
 r.get('/share-log', ...guard('cs.customers', 'view'), validate(listCsShareLogQuerySchema, 'query'), json((req) => share.listShareLog(req, req.query as never)));
 r.get('/share-policy', ...authed, json((req) => share.getSharePolicy(req)));
-r.put('/share-policy', ...authed, validate(z.object({ value: csSharePolicySchema }).strict()), json((req) => share.setSharePolicy(req, req.body.value)));
+// 403 before 400 (QA API-2): the policy's editor is checked before the body is read.
+r.put('/share-policy', ...authed, policyEditor, validate(z.object({ value: csSharePolicySchema }).strict()), json((req) => share.setSharePolicy(req, req.body.value)));
 // C3 [CS §6.4, §6.9]: email composed from a conversation through the mailbox adapter.
 r.post('/conversations/:id/email', ...guard('cs.conversations', 'edit'), validate(csEmailSchema), json((req) => share.emailFromConversation(req, req.params.id, req.body), 201));
 r.post('/emails/:id/sent', ...guard('cs.conversations', 'edit'), json((req) => share.markEmailSent(req, req.params.id)));

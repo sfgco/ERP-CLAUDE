@@ -99,6 +99,14 @@ const json = (fn: Handler, status = 200): RequestHandler =>
     if (out === undefined) res.status(204).end();
     else res.status(status).json(out);
   });
+/** A check run before `validate`, so a caller without the right is told so (403) whatever he sent (QA API-2). */
+const gate =
+  (check: (req: AuthedRequest) => unknown): RequestHandler =>
+  (req, _res, next) => {
+    Promise.resolve()
+      .then(() => check(req as AuthedRequest))
+      .then(() => next(), next);
+  };
 const r = marketingRouter;
 
 // ---- Landing, meta, lists ----------------------------------------------------------------------
@@ -599,6 +607,9 @@ r.post(
 );
 // MKT-r (a): «ملفات الحملات للمبيعات» [MKT §4, §14; DECISIONS §25 MKT-r] — Sales reads them without a Marketing grant, so
 // the routes ask for a session only and the service decides (Marketing within its reach, Sales, nobody else).
+// An upload is Marketing's: who may upload at all is checked before the body is read (403 before 400 — QA API-2).
+const campaignFileUploader = gate((req) => campaignFiles.requireCampaignFileUploader(req));
+const teamFileUploader = gate((req) => teamFiles.requireTeamFileUploader(req));
 r.get(
   '/campaign-files',
   ...authed,
@@ -609,6 +620,7 @@ r.get(
 r.post(
   '/campaign-files',
   ...authed,
+  campaignFileUploader,
   validate(createMktCampaignFileSchema),
   json((req) => campaignFiles.createCampaignFile(req, req.body), 201),
 );
@@ -621,6 +633,7 @@ r.get(
 r.post(
   '/campaign-files/:id/versions',
   ...authed,
+  campaignFileUploader,
   validate(addMktCampaignFileVersionSchema),
   json((req) => campaignFiles.addCampaignFileVersion(req, req.params.id, req.body), 201),
 );
@@ -643,6 +656,7 @@ r.get(
 r.post(
   '/team-files',
   ...authed,
+  teamFileUploader,
   validate(createMktTeamFileSchema),
   json((req) => teamFiles.createTeamFile(req, req.body), 201),
 );
@@ -655,6 +669,7 @@ r.get(
 r.post(
   '/team-files/:id/versions',
   ...authed,
+  teamFileUploader,
   validate(addMktTeamFileVersionSchema),
   json((req) => teamFiles.addTeamFileVersion(req, req.params.id, req.body), 201),
 );

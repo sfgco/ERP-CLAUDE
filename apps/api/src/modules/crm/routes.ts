@@ -184,6 +184,11 @@ crmRouter.post(
 crmRouter.post(
   '/leads',
   requireAuth(),
+  // 403 before 400 (QA API-2): who may refer at all is checked before the body is read.
+  asyncHandler(async (req: AuthedRequest, _res, next) => {
+    await svc.requireLeadReferrer(req);
+    next();
+  }),
   validate(createLeadSchema),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.status(201).json(await svc.createLead(req, req.body as CreateLeadInput));

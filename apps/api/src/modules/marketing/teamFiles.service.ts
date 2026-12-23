@@ -68,6 +68,10 @@ function requireUploader(r: Reach): void {
   requireReader(r);
   if (!r.marketing) throw forbidden('يرفع ملفات التسويق موظفو قسم التسويق');
 }
+/** The same check, run by the routes before the body is read (403 before 400 — QA API-2). */
+export function requireTeamFileUploader(req: AuthedRequest): void {
+  requireUploader(reachOf(req));
+}
 const isExcelKind = (kind: string) => (MKT_TEAM_FILE_EXCEL_KINDS as readonly string[]).includes(kind);
 
 /** The name as compared for duplicates: «عملاء قسم التسويق» and «عملاء  قسم التسويق» are one file. */
