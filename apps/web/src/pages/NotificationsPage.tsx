@@ -33,7 +33,15 @@ const GROUPS: Record<string, string[]> = {
     'task.reassigned',
     'task.unassigned_reminder',
   ],
-  meetings: ['meeting.created', 'meeting.reminder', 'training.added'],
+  // «محاضر الاجتماعات» [DECISIONS §47 NUM2 M9] sit with the meetings they record.
+  meetings: [
+    'meeting.created',
+    'meeting.reminder',
+    'training.added',
+    'calendar.minutes.submitted',
+    'calendar.minutes.returned',
+    'calendar.minutes.approved',
+  ],
   // Customer Service [CS §6.12]: distribution, transfers and delays.
   cs: [
     'cs.conversation.assigned',

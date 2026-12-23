@@ -341,6 +341,15 @@ export const SECTIONS: NavSection[] = [
     label: 'nav.portal.calendar',
     icon: CalendarDays,
     show: (c) => c.can('calendar', 'view'),
+    tabs: [
+      { to: '/calendar', label: 'nav.portal.tabs.calendar', show: (c) => c.can('calendar', 'view') },
+      // «محاضر الاجتماعات» [EP §13; DECISIONS §47 NUM2 M10]: the minutes the user reads; the API decides which.
+      {
+        to: '/calendar/minutes',
+        label: 'nav.portal.tabs.minutes',
+        show: (c) => c.can('calendar', 'view') && c.can('calendar.minutes', 'view'),
+      },
+    ],
   },
   {
     // MKT §9's members, the departments the shared-calendar rules name and the participants of a shared event — the

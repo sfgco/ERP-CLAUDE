@@ -26,6 +26,7 @@ import { SecurityPage } from './pages/me/SecurityPage';
 import { TasksPage } from './pages/tasks/TasksPage';
 import { MySecondmentsPage, TeamSecondmentsPage } from './pages/tasks/Secondments';
 import { CalendarPage } from './pages/calendar/CalendarPage';
+import { MinutesListPage, MinutesPage } from './pages/calendar/MinutesPages';
 import { UsersPage } from './pages/admin/UsersPage';
 import { RolesPage } from './pages/admin/RolesPage';
 import { DepartmentsPage } from './pages/admin/DepartmentsPage';
@@ -401,7 +402,20 @@ export const routes: RouteObject[] = [
               {
                 element: <RequirePermission resource="calendar" action="view" />,
                 children: [
-                  { path: '/calendar', element: <CalendarPage /> },
+                  // «التقويم» and its tab «محاضر الاجتماعات» [EP §13; DECISIONS §47 NUM2 M10].
+                  {
+                    element: <PortalSection section="calendar" />,
+                    children: [
+                      { path: '/calendar', element: <CalendarPage /> },
+                      {
+                        element: <RequirePermission resource="calendar.minutes" action="view" />,
+                        children: [
+                          { path: '/calendar/minutes', element: <MinutesListPage /> },
+                          { path: '/calendar/minutes/:id', element: <MinutesPage /> },
+                        ],
+                      },
+                    ],
+                  },
                   // «التقويم المشترك» of Marketing, Sales and «التنمية» [MKT §9]; the API decides who sees which event.
                   { path: '/calendar/shared', element: <SharedCalendarPage /> },
                 ],

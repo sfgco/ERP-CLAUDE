@@ -12,6 +12,7 @@ import { lookupName, useDepartments } from '@/lib/lookups';
 import { Alert, Badge, Button, DateInput, Dialog, Field, Input, Select, Textarea, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { eventStatusLabel, statusTone, type CalendarStatus } from './eventStatus';
+import { EventMinutesPanel } from './MinutesPages';
 
 /** One calendar item as `GET /calendar/events` returns it [EP §13]. */
 export interface Ev {
@@ -255,6 +256,8 @@ export function EventDialog({
             })}
           </Alert>
         )}
+        {/* The meeting's minutes [EP §13; DECISIONS §47 NUM2 M10]: the API says who reads them and who writes them. */}
+        {ev.type === 'meeting' && ev.source === 'event' && <EventMinutesPanel eventId={ev._id} />}
         {!ev.readOnly && mine && ev.status !== 'cancelled' && (
           <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
             <Button variant="secondary" onClick={() => setMode('status')}>

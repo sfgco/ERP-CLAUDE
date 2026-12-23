@@ -684,6 +684,9 @@ const DEPARTMENTS: {
       '/manager/secondments',
       '/calendar',
       '/calendar/shared',
+      // NUM2 [DECISIONS §47 NUM2 M10]: «محاضر الاجتماعات», a tab of «التقويم», and one minutes.
+      '/calendar/minutes',
+      '/calendar/minutes/:id',
       '/discussions',
       '/notifications',
     ],
@@ -711,6 +714,7 @@ const DEPARTMENTS: {
       '/manager/secondments',
       '/calendar',
       '/calendar/shared',
+      '/calendar/minutes',
       '/discussions',
       '/notifications',
     ],
