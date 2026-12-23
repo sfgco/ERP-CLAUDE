@@ -1,8 +1,14 @@
-import { Navigate, createBrowserRouter } from 'react-router';
+import { Navigate, createBrowserRouter, type RouteObject } from 'react-router';
 import { AppShell } from './shared/layout/AppShell';
 import { MovedTo, PortalSection, SectionIndex } from './shared/layout/PortalSection';
 import { MyPerformanceTab, MyRequestsTab } from './pages/me/ProfileTabs';
-import { RequireAuth, RequireGate, RequireGuest, RequirePermission } from './shared/layout/guards';
+import {
+  RequireAuth,
+  RequireGate,
+  RequireGuest,
+  RequirePermission,
+  registerPageRoutes,
+} from './shared/layout/guards';
 import { NotFoundPage, ServerAddressPage } from './shared/layout/StatusPages';
 import { LoginPage } from './pages/auth/LoginPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
@@ -280,7 +286,8 @@ import { PrcOrderPage, PrcSupplyPage } from './pages/procurement/SupplyPages';
 import { PrcInvoicesPage } from './pages/procurement/InvoicesPages';
 import { PrcDashboardPage, PrcReportsPage } from './pages/procurement/DashboardPages';
 
-export const router = createBrowserRouter([
+/** The app's routes; their guards also tell a link whether its page opens for the reader (guards.tsx `useCanOpen`). */
+const routes: RouteObject[] = [
   {
     // Arabic error boundary for every route (review C12).
     errorElement: <RouteError />,
@@ -1003,7 +1010,12 @@ export const router = createBrowserRouter([
               // Operations O1 [OPS §2.1, §7, §8.1; DECISIONS §28]: the desk, field staff and readers — the API decides who sees what.
               { path: '/ops', element: <OpsHomePage /> },
               { path: '/ops/requests', element: <IntakePage /> },
-              { path: '/ops/requests/:type/:id', element: <JobPage /> },
+              // QA-c OPS-2 [OPS §7]: one request opens for Operations' readers only (`getJob`); anyone else meets the
+              // no-permission page before the page asks, and a link to it is shown as text (guards.tsx `useCanOpen`).
+              {
+                element: <RequireGate gate="opsReader" />,
+                children: [{ path: '/ops/requests/:type/:id', element: <JobPage /> }],
+              },
               { path: '/ops/settings', element: <OpsSettingsPage /> },
               // O2 [OPS §2.2, §2.4, §3, §8.2, §8.6, §8.7]
               { path: '/ops/visits', element: <VisitsPage /> },
@@ -1089,4 +1101,7 @@ export const router = createBrowserRouter([
       },
     ],
   },
-]);
+];
+registerPageRoutes(routes);
+
+export const router = createBrowserRouter(routes);
