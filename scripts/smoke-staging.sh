@@ -70,7 +70,8 @@ except Exception: print("")')
   else
     echo "FAIL (d) session ip ${sip} ≠ your ip ${mine}: X-Forwarded-For or a proxy is being used instead of the viewer header"; fail=1
   fi
-  curl -s -o /dev/null -b "$jar" -X POST "${CDN}/api/v1/auth/logout"; rm -f "$jar"
+  # A write with the session cookie must name the web app's origin (DECISIONS §48 «CSRF»).
+  curl -s -o /dev/null -b "$jar" -H "Origin: ${CDN}" -X POST "${CDN}/api/v1/auth/logout"; rm -f "$jar"
 else
   echo "SKIP (d) pass an email as the third argument to verify the viewer IP"
 fi
