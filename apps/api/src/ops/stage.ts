@@ -206,7 +206,8 @@ export interface DemoAccount {
 /** The demo's accounts as they are once every step has run (a later step may add a role), without passwords. */
 async function demoRoster(): Promise<DemoAccount[]> {
   const ids = await DemoRecord.find({ collectionName: 'users', restore: null }).distinct('docId');
-  const users = await User.find({ _id: { $in: ids } })
+  // An account still waiting for its invitation has no password to hand over (DECISIONS §49): not on the roster.
+  const users = await User.find({ _id: { $in: ids }, disabledReason: { $ne: 'awaiting_activation' } })
     .select('email displayNameAr departmentId roles')
     .lean();
   const departments = new Map(

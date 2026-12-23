@@ -42,6 +42,7 @@ import { EmployeeOffboardingTab } from './EmployeeH3bTabs';
 
 const CUSTODY_CONDITIONS = ['good', 'damaged', 'lost'] as const;
 import { statusTone } from './EmployeesPage';
+import { InviteEmployeeButton } from './InvitationsPage';
 import { TAP, TAP_ROW } from './_ui';
 
 type Tab = 'data' | 'job' | 'contracts' | 'documents' | 'custody' | 'reports' | 'attendance' | 'leave' | 'payroll' | 'performance' | 'discipline' | 'offboarding';
@@ -91,6 +92,10 @@ export function EmployeePage() {
         actions={
           <>
             <Badge tone={statusTone[e.status]}>{t(`hr.status.${e.status}`)}</Badge>
+            {/* The invitation [DECISIONS §49]: the API answers when the employee already has an active account. */}
+            {can('hr.invitations', 'create') && !['resigned', 'terminated'].includes(e.status) && (
+              <InviteEmployeeButton employeeId={e._id} />
+            )}
             {isExecutive && e.userId && e.userId !== user?.id && (
               <Button variant="secondary" onClick={() => setAskReport(true)}>
                 {t('reports.request')}

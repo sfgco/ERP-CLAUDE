@@ -177,18 +177,21 @@ async function logEvent(
 export async function createEmployee(
   input: CreateEmployeeInput,
   actor: Actor,
+  /** The Excel import of invitations writes every row in one transaction (DECISIONS §49). */
+  session?: ClientSession,
 ): Promise<{ employee: EmployeeDoc; temporaryPassword?: string }> {
-  if (!(await Department.exists({ _id: input.departmentId, deletedAt: null })))
+  const s = session ?? null;
+  if (!(await Department.exists({ _id: input.departmentId, deletedAt: null }).session(s)))
     throw badRequest('القسم غير موجود');
-  if (input.positionId && !(await Position.exists({ _id: input.positionId, deletedAt: null })))
+  if (input.positionId && !(await Position.exists({ _id: input.positionId, deletedAt: null }).session(s)))
     throw badRequest('المسمى الوظيفي غير موجود');
-  if (input.directManagerId && !(await Employee.exists({ _id: input.directManagerId, deletedAt: null })))
+  if (input.directManagerId && !(await Employee.exists({ _id: input.directManagerId, deletedAt: null }).session(s)))
     throw badRequest('المدير المباشر غير موجود');
-  if (await Employee.exists({ workEmail: input.workEmail }))
+  if (await Employee.exists({ workEmail: input.workEmail }).session(s))
     throw conflict('البريد الوظيفي مستخدم لموظف آخر');
-  if (await User.exists({ email: input.workEmail })) throw conflict('يوجد حساب مستخدم بهذا البريد');
-  const employeeNumber = input.employeeNumber?.trim() || (await nextNumber('employee'));
-  if (await Employee.exists({ employeeNumber })) throw conflict('الرقم الوظيفي مستخدم');
+  if (await User.exists({ email: input.workEmail }).session(s)) throw conflict('يوجد حساب مستخدم بهذا البريد');
+  const employeeNumber = input.employeeNumber?.trim() || (await nextNumber('employee', session));
+  if (await Employee.exists({ employeeNumber }).session(s)) throw conflict('الرقم الوظيفي مستخدم');
 
   const { identity, bank, createAccount, basicSalaryHalalas, ...rest } = input;
   const identityHash = blindIndex(identity.number);
@@ -196,60 +199,83 @@ export async function createEmployee(
     await Employee.exists({
       'identity.hash': { $in: blindIndexCandidates(identity.number) },
       deletedAt: null,
-    })
+    }).session(s)
   )
     throw conflict('رقم الهوية مسجّل لموظف آخر');
-  const employee = await Employee.create({
-    ...rest,
-    employeeNumber,
-    fullNameAr: input.fullNameAr ?? `${input.firstNameAr} ${input.lastNameAr}`,
-    identity: {
-      type: identity.type,
-      numberEnc: encrypt(identity.number),
-      hash: identityHash,
-      hashKid: keyId(),
-      last4: identity.number.slice(-4),
-      expiryDate: identity.expiryDate,
-    },
-    bank: bank
-      ? { bankName: bank.bankName, ibanEnc: encrypt(bank.iban.toUpperCase()), ibanLast4: bank.iban.slice(-4) }
-      : undefined,
-    basicSalaryHalalas,
-  });
+  const [employee] = await Employee.create(
+    [
+      {
+        ...rest,
+        employeeNumber,
+        fullNameAr: input.fullNameAr ?? `${input.firstNameAr} ${input.lastNameAr}`,
+        identity: {
+          type: identity.type,
+          numberEnc: encrypt(identity.number),
+          hash: identityHash,
+          hashKid: keyId(),
+          last4: identity.number.slice(-4),
+          expiryDate: identity.expiryDate,
+        },
+        bank: bank
+          ? { bankName: bank.bankName, ibanEnc: encrypt(bank.iban.toUpperCase()), ibanLast4: bank.iban.slice(-4) }
+          : undefined,
+        basicSalaryHalalas,
+      },
+    ],
+    { session },
+  );
 
   let temporaryPassword: string | undefined;
   if (createAccount) {
     temporaryPassword = randomToken(9);
-    const user = await User.create({
-      email: input.workEmail,
-      displayNameAr: employee.fullNameAr,
-      passwordHash: await hashPassword(temporaryPassword),
-      roles: [{ role: 'employee' }],
-      departmentId: input.departmentId,
-      employeeId: employee._id,
-      mustChangePassword: true,
-    });
+    const [user] = await User.create(
+      [
+        {
+          email: input.workEmail,
+          displayNameAr: employee.fullNameAr,
+          passwordHash: await hashPassword(temporaryPassword),
+          roles: [{ role: 'employee' }],
+          departmentId: input.departmentId,
+          employeeId: employee._id,
+          mustChangePassword: true,
+        },
+      ],
+      { session },
+    );
     employee.userId = user._id;
-    await employee.save();
+    await employee.save({ session });
   }
-  await logEvent(employee._id, 'created', actor, {
-    to: { departmentId: input.departmentId, positionId: input.positionId, status: employee.status },
-    effectiveDate: input.hireDate,
-  });
-  await recordAudit(actor, {
-    action: 'create',
-    resource: 'hr.employees',
-    resourceId: String(employee._id),
-    after: { employeeNumber, fullNameAr: employee.fullNameAr, departmentId: input.departmentId },
-    sensitive: true,
-  });
-  await publish({
-    type: 'hr.employee.created',
-    aggregateType: 'employee',
-    aggregateId: String(employee._id),
-    payload: { employeeNumber, departmentId: input.departmentId },
-    actorUserId: actor.userId,
-  });
+  await logEvent(
+    employee._id,
+    'created',
+    actor,
+    {
+      to: { departmentId: input.departmentId, positionId: input.positionId, status: employee.status },
+      effectiveDate: input.hireDate,
+    },
+    session,
+  );
+  await recordAudit(
+    actor,
+    {
+      action: 'create',
+      resource: 'hr.employees',
+      resourceId: String(employee._id),
+      after: { employeeNumber, fullNameAr: employee.fullNameAr, departmentId: input.departmentId },
+      sensitive: true,
+    },
+    session,
+  );
+  await publish(
+    {
+      type: 'hr.employee.created',
+      aggregateType: 'employee',
+      aggregateId: String(employee._id),
+      payload: { employeeNumber, departmentId: input.departmentId },
+      actorUserId: actor.userId,
+    },
+    session,
+  );
   return { employee, temporaryPassword };
 }
 
