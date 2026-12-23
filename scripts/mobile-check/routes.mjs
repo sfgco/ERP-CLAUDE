@@ -7,8 +7,9 @@
 /** Pages outside the signed-in shell, or answered by the server: audited once without an account, or never. */
 export const GUEST_PATHS = ['/login', '/forgot-password'];
 // The second factor, the forced password change and the reset link are reached in a state, not by a link: the audit
-// opens them apart (scripts/check-mobile.mjs, STATE_PATHS).
-const NEVER = new Set(['*', '/api/*', '/reset-password', '/mfa', '/change-password']);
+// opens them apart (scripts/check-mobile.mjs, STATE_PATHS). The invitation page opens only with a live, personal link
+// (DECISIONS §49), never from another page.
+const NEVER = new Set(['*', '/api/*', '/reset-password', '/mfa', '/change-password', '/invite/:token']);
 
 /**
  * Every `path: '…'` of the router. `static` are addresses that can be opened as they are; `params` hold a `:name`

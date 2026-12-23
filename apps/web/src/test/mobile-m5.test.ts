@@ -234,8 +234,9 @@ describe('M5 — touch targets of 44px on a phone', () => {
   });
 
   it('checkbox rows are 44px high', () => {
-    for (const f of ['EmployeesPage.tsx', 'OfferPage.tsx', 'AttendancePage.tsx'])
-      expect(hr(f), f).toContain('${TAP_ROW}');
+    // EmployeesPage.tsx no longer has a checkbox row: «حساب البوابة» is a select since the invitations [DECISIONS §49].
+    for (const f of ['OfferPage.tsx', 'AttendancePage.tsx']) expect(hr(f), f).toContain('${TAP_ROW}');
+    has(hr('EmployeesPage.tsx'), "<Select {...form.register('accountMode')}>");
   });
 });
 
