@@ -68,6 +68,47 @@ export interface LogRow {
   byName: string;
   labelAr: string;
   note: string;
+  /** An appointment set on the source's row, as a date (QA-e SUS-2). */
+  scheduledAt?: string | null;
+}
+/** A visit's log row as the API gives it: the appointment of «إنشاء» and «إعادة جدولة» as dates (QA-e SUS-2). */
+export interface VisitEvent {
+  _id: string;
+  type: string;
+  from: string | null;
+  to: string | null;
+  note: string;
+  previousStart?: string | null;
+  scheduledStart?: string | null;
+  byName: string;
+  at: string;
+}
+/** A vehicle's log row as the API gives it: a booking's window as dates (QA-e SUS-2). */
+export interface VehicleEvent {
+  type: string;
+  from: string | null;
+  to: string | null;
+  note: string;
+  bookedFrom?: string | null;
+  bookedTo?: string | null;
+  byName: string;
+  at: string;
+}
+type Fmt = (d: string) => string;
+/** The words under a visit's log row: the state it moved between, the appointment in the reader's format, the note. */
+export function visitEventNote(e: VisitEvent, fmt: Fmt): string {
+  const when =
+    e.previousStart && e.scheduledStart
+      ? `${fmt(e.previousStart)} ← ${fmt(e.scheduledStart)}`
+      : e.scheduledStart
+        ? i18n.t('common.appointmentAt', { at: fmt(e.scheduledStart) })
+        : '';
+  return [e.from && e.to ? `${e.from} ← ${e.to}` : '', when, e.note].filter(Boolean).join(' — ');
+}
+/** The words under a vehicle's log row: a booking's window in the reader's format, a change from → to, the note. */
+export function vehicleEventNote(e: VehicleEvent, fmt: Fmt): string {
+  const span = e.bookedFrom && e.bookedTo ? `${fmt(e.bookedFrom)} — ${fmt(e.bookedTo)}` : '';
+  return [span, e.from && e.to ? `${e.from} ← ${e.to}` : (e.to ?? ''), e.note].filter(Boolean).join(' — ');
 }
 export interface JobFull extends JobCard {
   notes: string;

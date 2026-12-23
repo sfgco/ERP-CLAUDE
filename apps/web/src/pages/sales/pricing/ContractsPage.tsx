@@ -6,7 +6,7 @@ import { Paperclip } from 'lucide-react';
 import { CONTRACT_STATES, PRICE_UNITS, SCHEDULE_KINDS } from '@eayni/shared';
 import { post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { localInputToIso } from '@/lib/dates';
+import { isoDatesInText, localInputToIso } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import {
@@ -620,7 +620,7 @@ export function ContractPage() {
               <li key={e._id} className="flex justify-between gap-2 rounded border border-slate-100 p-1.5">
                 <span>
                   {t(`sales.contracts.events.${e.type}`, { defaultValue: e.type })}
-                  {e.note && <span className="text-slate-500"> ({e.note})</span>}
+                  {e.note && <span className="text-slate-500"> ({[isoDatesInText(e.note, formatDateTime), e.data?.plannedAt ? formatDateTime(e.data.plannedAt) : ''].filter(Boolean).join(' ')})</span>}
                 </span>
                 <span className="shrink-0 text-slate-500 tabular">
                   {e.byName} · {formatDateTime(e.at)}

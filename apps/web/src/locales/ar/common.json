@@ -416,7 +416,8 @@
     "deleteConfirm": "هل تريد الحذف؟",
     "loadFailed": "تعذّر التحميل",
     "unknownValue": "غير معروف",
-    "systemActor": "النظام"
+    "systemActor": "النظام",
+    "appointmentAt": "الموعد: {{at}}"
   },
   "whoseData": {
     "label": "عرض بيانات",
@@ -6631,6 +6632,7 @@
         "analysis_form_changed": "تعديل نموذج المتابعة",
         "actuals_imported": "استيراد نتائج"
       },
+      "publishAt": "موعد النشر: {{at}}",
       "values": {
         "planned": "مخطط",
         "in_progress": "قيد التنفيذ",

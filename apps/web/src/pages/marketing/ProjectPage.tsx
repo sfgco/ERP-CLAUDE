@@ -6,6 +6,7 @@ import { Lock } from 'lucide-react';
 import { MKT_PROJECT_STATES, MKT_SEGMENTS } from '@eayni/shared';
 import { get, patch, post } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
+import { isoDatesInText } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import {
   Alert,
@@ -395,7 +396,8 @@ export function HistoryList({ items }: { items: HistoryEvent[] }) {
           </div>
           <div className="text-xs text-slate-500">
             {e.byName}
-            {e.note && ` — ${e.note}`}
+            {e.note && ` — ${isoDatesInText(e.note, formatDateTime)}`}
+            {e.scheduledAt && ` — ${t('mkt.history.publishAt', { at: formatDateTime(e.scheduledAt) })}`}
           </div>
         </li>
       ))}

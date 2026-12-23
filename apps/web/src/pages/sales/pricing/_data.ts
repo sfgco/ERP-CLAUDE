@@ -157,7 +157,8 @@ export interface ContractDetail extends ContractRow {
   certificateWindowFrom: string;
   canCertify: boolean;
   canEdit: boolean;
-  events: { _id: string; type: string; note?: string; byName?: string; at: string }[];
+  /** `data.plannedAt`: «إضافة موعد» keeps the planned time as a date (QA-e SUS-2); older rows carry it in the note. */
+  events: { _id: string; type: string; note?: string; data?: { plannedAt?: string } | null; byName?: string; at: string }[];
   certificates: {
     _id: string;
     number: string;
