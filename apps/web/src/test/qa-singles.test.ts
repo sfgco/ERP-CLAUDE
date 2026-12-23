@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { createElement as h, type ReactElement } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import type * as ReactModule from 'react';
+import type * as QueryModule from '@tanstack/react-query';
+import type * as I18nModule from 'react-i18next';
+import { createElement as h, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -7,8 +10,14 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  CS_LOG_AR,
+  MKT_CAMPAIGN_STATES,
   MKT_EXPENSE_ACTIONS,
+  MKT_PLAN_ITEM_STATUSES,
+  MKT_PROJECT_STATES,
+  MKT_REQUEST_LOG_AR,
   MKT_TICKET_ACTIONS,
+  SUS_LOG_AR,
   SCHEDULE_STATUSES,
   TIMEZONE,
   updateContractSchema,
@@ -25,6 +34,50 @@ import { HistoryList } from '@/pages/marketing/ProjectPage';
 import { ItOutagesPage, ItSystemsPage } from '@/pages/it/InfraPages';
 import { CustomerSearch } from '@/pages/cs/CustomerPicker';
 import { contractEventNote } from '@/pages/sales/pricing/_data';
+
+/**
+ * CS-1's behaviour test calls `CustomerSearch` as a function and works its handlers the way a person does (type, click
+ * «بحث», press Enter), with no DOM in this test environment: while `harness.on` is set, `useState` keeps its slots
+ * here, `useQuery` records what it was asked and `useTranslation` reads the app's i18n. Otherwise each is the real hook.
+ */
+const harness = vi.hoisted(() => ({
+  on: false,
+  slots: [] as unknown[],
+  at: 0,
+  queries: [] as { queryKey: unknown; enabled?: boolean }[],
+}));
+vi.mock('react', async (importOriginal) => {
+  const real = await importOriginal<typeof ReactModule>();
+  const useState = ((init: unknown) => {
+    if (!harness.on) return real.useState(init);
+    const i = harness.at++;
+    if (!(i in harness.slots))
+      harness.slots[i] = typeof init === 'function' ? (init as () => unknown)() : init;
+    const set = (v: unknown) => {
+      harness.slots[i] = typeof v === 'function' ? (v as (p: unknown) => unknown)(harness.slots[i]) : v;
+    };
+    return [harness.slots[i], set];
+  }) as typeof real.useState;
+  return { ...real, default: { ...real, useState }, useState };
+});
+vi.mock('@tanstack/react-query', async (importOriginal) => {
+  const real = await importOriginal<typeof QueryModule>();
+  const useQuery = ((o: { queryKey: unknown; enabled?: boolean }) => {
+    if (!harness.on) return real.useQuery(o as never);
+    harness.queries.push({ queryKey: o.queryKey, enabled: o.enabled });
+    return { isFetching: false, data: undefined };
+  }) as typeof real.useQuery;
+  return { ...real, useQuery };
+});
+vi.mock('react-i18next', async (importOriginal) => {
+  const real = await importOriginal<typeof I18nModule>();
+  const i18next = (await import('i18next')).default;
+  const useTranslation = ((...args: Parameters<typeof real.useTranslation>) =>
+    harness.on
+      ? { t: i18next.t.bind(i18next), i18n: i18next }
+      : real.useTranslation(...args)) as typeof real.useTranslation;
+  return { ...real, useTranslation };
+});
 
 /**
  * QA-e — the four single rows of docs/QA_SWEEP_2026-12.md: SUS-2 (raw timestamps in the logs), IT-2 (the «أنظمة حرجة»
@@ -435,11 +488,84 @@ describe('QA-e CS-1 — a customer search shorter than two letters is answered [
     expect(search('عبدالله')).not.toContain(hint);
   });
 
-  it('«بحث» and Enter both ask, so an empty box or one letter is answered too', () => {
-    const src = read('pages/cs/CustomerPicker.tsx');
-    expect(src).toContain('<Button type="button" variant="secondary" onClick={search}>');
-    expect(src).toContain("e.key === 'Enter' && (e.preventDefault(), search())");
-    expect(src).toContain("{asked && q.length < 2 ? t('cs.customer.minChars') : ''}");
+  // ---- The behaviour: render, type, click «بحث» or press Enter, render again -------------------------------------
+  type El = ReactElement<Record<string, unknown> & { children?: ReactNode }>;
+  const all = (node: ReactNode, out: El[] = []): El[] => {
+    if (Array.isArray(node)) for (const n of node) all(n, out);
+    else if (isValidElement(node)) {
+      out.push(node as El);
+      all((node as El).props.children, out);
+    }
+    return out;
+  };
+  const text = (node: ReactNode): string =>
+    Array.isArray(node)
+      ? node.map(text).join('')
+      : typeof node === 'string' || typeof node === 'number'
+        ? String(node)
+        : isValidElement(node)
+          ? text((node as El).props.children)
+          : '';
+  function screen() {
+    harness.at = 0;
+    harness.queries = [];
+    const tree = (CustomerSearch as (p: { onPick: () => void; initial?: string }) => ReactNode)({
+      onPick: () => undefined,
+    });
+    const els = all(tree);
+    const input = els.find((e) => e.props['aria-label'] === 'البحث عن عميل')!;
+    const button = els.find(
+      (e) => typeof e.props.onClick === 'function' && text(e.props.children) === 'بحث',
+    )!;
+    const status = els.find((e) => e.type === 'p' && e.props.role === 'status')!;
+    return { input, button, hint: text(status.props.children), query: harness.queries.at(-1)! };
+  }
+  const session = (run: () => void) => {
+    harness.on = true;
+    harness.slots = [];
+    try {
+      run();
+    } finally {
+      harness.on = false;
+    }
+  };
+
+  it('type one letter and click «بحث»: the hint appears and nothing is searched; two letters search', () => {
+    session(() => {
+      let s = screen();
+      expect(s.hint).toBe('');
+      (s.input.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'ع' } });
+      s = screen();
+      expect(s.hint).toBe(''); // typing alone asks nothing yet
+      (s.button.props.onClick as () => void)();
+      s = screen();
+      expect(s.hint).toBe(hint);
+      expect(s.query.enabled).toBe(false);
+      (s.input.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: 'عب' } });
+      (screen().button.props.onClick as () => void)();
+      s = screen();
+      expect(s.hint).toBe('');
+      expect(s.query).toEqual({ queryKey: ['cs', 'customers', 'search', 'عب'], enabled: true });
+    });
+  });
+
+  it('press Enter with one letter, or click «بحث» with an empty box: the hint appears', () => {
+    session(() => {
+      let s = screen();
+      (s.input.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: ' ع ' } });
+      const preventDefault = vi.fn();
+      (screen().input.props.onKeyDown as (e: { key: string; preventDefault: () => void }) => void)({
+        key: 'Enter',
+        preventDefault,
+      });
+      s = screen();
+      expect(preventDefault).toHaveBeenCalled();
+      expect(s.hint).toBe(hint);
+    });
+    session(() => {
+      (screen().button.props.onClick as () => void)();
+      expect(screen().hint).toBe(hint);
+    });
   });
 });
 
@@ -611,5 +737,57 @@ describe('QA-e follow-up — «هذا الشهر» on the outages page is a real
     const src = read('pages/it/InfraPages.tsx');
     expect(src).toContain("on: () => set('from', from === monthFirst ? '' : monthFirst)");
     expect(src).toContain("queryKey: ['it', 'outages', state, from]");
+  });
+});
+
+// ---- QA-e review nits ------------------------------------------------------------------------------------------------
+describe('QA-e review — the remarks of the independent review', () => {
+  it('an ISO instant with any fraction length is formatted (six digits, as other systems write it)', () => {
+    const f = (d: string) => `[${new Date(d).toISOString()}]`;
+    expect(isoDatesInText('الموعد: 2026-12-13T06:00:00.123456Z', f)).toBe(
+      'الموعد: [2026-12-13T06:00:00.123Z]',
+    );
+    expect(isoDatesInText('2026-12-13T06:00:00.5Z', f)).toBe('[2026-12-13T06:00:00.500Z]');
+  });
+
+  it('the project log shows a state move with «←» and the state by its name, «غير معروف» for an unknown one', () => {
+    const html = render(
+      h(HistoryList, {
+        items: [
+          {
+            _id: '1',
+            recordType: 'project',
+            type: 'state_changed',
+            from: 'planned',
+            to: 'in_progress',
+            byName: 'هند',
+            at: '2026-12-10T07:00:00.000Z',
+          },
+          {
+            _id: '2',
+            recordType: 'plan',
+            type: 'item_status',
+            from: 'planned',
+            to: 'some_future_status',
+            byName: 'هند',
+            at: '2026-12-10T07:00:00.000Z',
+          },
+        ],
+      }),
+    );
+    expect(html).toContain('تغيير الحالة ← قيد التنفيذ');
+    expect(html).toContain('تحديث بند ← غير معروف');
+    expect(html).not.toMatch(/→|in_progress|some_future_status/);
+    expect(
+      named('mkt.history.values', [...MKT_PROJECT_STATES, ...MKT_CAMPAIGN_STATES, ...MKT_PLAN_ITEM_STATUSES]),
+    ).toEqual([]);
+  });
+
+  it('the names other modules’ pages read from Sustainability, Customer Service and Marketing are the modules’ own words', () => {
+    // The Operations request page, the IT page of a transfer and the Procurement and Finance pages of a Marketing
+    // request name each row through these maps; each is the module's page dictionary, word for word.
+    expect(SUS_LOG_AR).toEqual(ar.sus.log);
+    expect(CS_LOG_AR).toEqual(ar.cs.log);
+    expect(MKT_REQUEST_LOG_AR).toEqual(ar.mkt.requests.log);
   });
 });
