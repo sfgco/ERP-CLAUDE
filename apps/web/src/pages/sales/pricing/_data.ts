@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import type { PriceUnit, QuoteApprovalLevel, QuoteState } from '@eayni/shared';
+import i18n from '@/i18n';
 import { get, type Paged } from '@/lib/api';
+import { isoDatesInText } from '@/lib/dates';
+import { labelOf } from '@/lib/labels';
 
 export interface PriceItemRow {
   _id: string;
@@ -157,8 +160,7 @@ export interface ContractDetail extends ContractRow {
   certificateWindowFrom: string;
   canCertify: boolean;
   canEdit: boolean;
-  /** `data.plannedAt`: «إضافة موعد» keeps the planned time as a date (QA-e SUS-2); older rows carry it in the note. */
-  events: { _id: string; type: string; note?: string; data?: { plannedAt?: string } | null; byName?: string; at: string }[];
+  events: ContractEventRow[];
   certificates: {
     _id: string;
     number: string;
@@ -322,3 +324,48 @@ export const contractTone: Record<string, 'slate' | 'green' | 'red' | 'amber' | 
   renewed: 'blue',
   terminated: 'slate',
 };
+
+/**
+ * A contract log row (QA-e). Codes are kept in `data` and named on the page: «إضافة موعد» its planned time
+ * (`plannedAt`), «تحديث موعد» the move between schedule statuses (`from`, `status`), «تعديل» the fields changed
+ * (`fields`), «تنبيه قرب الانتهاء» the days left (`daysLeft`). Older rows carry them as text in the note.
+ */
+export interface ContractEventRow {
+  _id: string;
+  type: string;
+  note?: string;
+  data?: { plannedAt?: string; from?: string; status?: string; fields?: string[]; daysLeft?: number } | null;
+  byName?: string;
+  at: string;
+}
+const scheduleStatus = (code: string) => labelOf('sales.contracts.scheduleStatuses', code);
+/**
+ * The words of a contract log row, in Arabic whatever the row's age: names for the codes, «←» for a move, the days left
+ * in words and every timestamp in the reader's format. The rows themselves are never rewritten (golden rule 3).
+ */
+export function contractEventNote(e: ContractEventRow, fmt: (d: string) => string): string {
+  const d = e.data ?? {};
+  const note = e.note ?? '';
+  switch (e.type) {
+    case 'schedule_added':
+      return [isoDatesInText(note, fmt), d.plannedAt ? fmt(d.plannedAt) : ''].filter(Boolean).join(' ');
+    case 'schedule_status': {
+      if (d.from && d.status) return [`${scheduleStatus(d.from)} ← ${scheduleStatus(d.status)}`, note].filter(Boolean).join(' — ');
+      // Older rows: «planned → done — the note».
+      const old = /^([a-z_]+) → ([a-z_]+)(?: — ([\s\S]*))?$/.exec(note);
+      return old ? [`${scheduleStatus(old[1])} ← ${scheduleStatus(old[2])}`, old[3] ?? ''].filter(Boolean).join(' — ') : note;
+    }
+    case 'updated': {
+      // Older rows: the fields' keys joined with «, ».
+      const fields = d.fields ?? (note ? note.split(/,\s*/) : []);
+      return fields.map((f) => labelOf('sales.contracts.fieldNames', f)).join(i18n.t('common.listSeparator'));
+    }
+    case 'expiring_alert': {
+      // Older rows: «88d».
+      const days = typeof d.daysLeft === 'number' ? d.daysLeft : /^(\d+)d$/.exec(note)?.[1];
+      return days !== undefined ? i18n.t('sales.contracts.daysLeftNote', { days }) : note;
+    }
+    default:
+      return isoDatesInText(note, fmt);
+  }
+}

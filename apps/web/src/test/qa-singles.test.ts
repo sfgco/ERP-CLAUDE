@@ -6,16 +6,25 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TIMEZONE } from '@eayni/shared';
+import {
+  MKT_EXPENSE_ACTIONS,
+  MKT_TICKET_ACTIONS,
+  SCHEDULE_STATUSES,
+  TIMEZONE,
+  updateContractSchema,
+} from '@eayni/shared';
 import '../i18n';
+import ar from '../locales/ar/common.json';
+import { riyadhToday } from '@/lib/dates';
 import { PreferencesProvider } from '@/lib/preferences';
 import { isoDatesInText } from '@/lib/dates';
 import { LogList as SusLogList } from '@/pages/sustainability/_ui';
 import { LogList as OpsLogList } from '@/pages/ops/_ui';
 import { vehicleEventNote, visitEventNote } from '@/pages/ops/_data';
 import { HistoryList } from '@/pages/marketing/ProjectPage';
-import { ItSystemsPage } from '@/pages/it/InfraPages';
+import { ItOutagesPage, ItSystemsPage } from '@/pages/it/InfraPages';
 import { CustomerSearch } from '@/pages/cs/CustomerPicker';
+import { contractEventNote } from '@/pages/sales/pricing/_data';
 
 /**
  * QA-e — the four single rows of docs/QA_SWEEP_2026-12.md: SUS-2 (raw timestamps in the logs), IT-2 (the «أنظمة حرجة»
@@ -235,9 +244,19 @@ describe('QA-e SUS-2 — the logs show an appointment in the app’s date format
   });
 
   it('Sales: the contract log formats «إضافة موعد» from its date, and the timestamp of an old note', () => {
-    const src = read('pages/sales/pricing/ContractsPage.tsx');
-    expect(src).toContain('isoDatesInText(e.note, formatDateTime)');
-    expect(src).toContain('formatDateTime(e.data.plannedAt)');
+    const at = '2026-12-13T09:00:00+03:00';
+    expect(
+      contractEventNote(
+        { _id: '1', type: 'schedule_added', note: 'زيارة', data: { plannedAt: at }, at },
+        fmt,
+      ),
+    ).toBe(`زيارة ${fmt(at)}`);
+    expect(contractEventNote({ _id: '2', type: 'schedule_added', note: `زيارة ${at}`, at }, fmt)).toBe(
+      `زيارة ${fmt(at)}`,
+    );
+    expect(read('pages/sales/pricing/ContractsPage.tsx')).toContain(
+      'const note = contractEventNote(e, formatDateTime);',
+    );
   });
 });
 
@@ -421,5 +440,176 @@ describe('QA-e CS-1 — a customer search shorter than two letters is answered [
     expect(src).toContain('<Button type="button" variant="secondary" onClick={search}>');
     expect(src).toContain("e.key === 'Enter' && (e.preventDefault(), search())");
     expect(src).toContain("{asked && q.length < 2 ? t('cs.customer.minChars') : ''}");
+  });
+});
+
+// ---- QA-e follow-up: the bugs found while fixing the four rows («كل خلل تلقاه أصلحه») ------------------------------
+const named = (path: string, codes: readonly string[]) => {
+  const map = path
+    .split('.')
+    .reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], ar) as
+    Record<string, unknown> | undefined;
+  return codes.filter((c) => typeof map?.[c] !== 'string' || !String(map[c]).trim());
+};
+
+describe('QA-e follow-up — every type the Marketing log writes has an Arabic name [MKT §15.5]', () => {
+  // The writers of `MktEvent`: the module's `logEvent` (service.ts) and the files that import it.
+  const mktDir = join(webSrc, '..', '..', 'api', 'src', 'modules', 'marketing');
+  const writers = readdirSync(mktDir)
+    .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
+    .map((f) => ({ f, s: readFileSync(join(mktDir, f), 'utf8') }))
+    .filter(
+      ({ f, s }) => f === 'service.ts' || /import \{[^}]*\blogEvent\b[^}]*\} from '\.\/service'/.test(s),
+    );
+  /** The argument text of each `logEvent(…)` call (not its definition). */
+  const calls = writers.flatMap(({ s }) =>
+    [...s.matchAll(/(?<!function )\blogEvent\(/g)].map((m) => {
+      let depth = 1;
+      let j = m.index + m[0].length;
+      for (; j < s.length && depth; j++) depth += s[j] === '(' ? 1 : s[j] === ')' ? -1 : 0;
+      return s.slice(m.index + m[0].length, j - 1);
+    }),
+  );
+  /** Every code a call can write as its `type`: the literals it results in (a compared operand is not one). */
+  const written = new Set<string>();
+  for (const call of calls) {
+    const expr = /\btype: ([\s\S]+?)(?:, [a-zA-Z]+\??:|\s*\}\s*(?:,|$))/.exec(call)?.[1].trim() ?? '';
+    // The request workflows log their transition code (`type: code`).
+    if (expr === 'code') for (const c of [...MKT_EXPENSE_ACTIONS, ...MKT_TICKET_ACTIONS]) written.add(c);
+    for (const m of expr.matchAll(/(?<![!=]==\s*)'([a-z_]+)'/g)) written.add(m[1]);
+  }
+
+  it('the scan reads the writers and their codes', () => {
+    expect(writers.map((w) => w.f).sort()).toEqual([
+      'analysis.service.ts',
+      'growth.service.ts',
+      'plans.service.ts',
+      'requests.service.ts',
+      'service.ts',
+      'social.service.ts',
+    ]);
+    for (const c of [
+      'created',
+      'content_scheduled',
+      'publish_failed',
+      'tracking_enabled',
+      'tracking_disabled',
+      'asset_version',
+      'submitted',
+      'returned',
+      'finance_approve',
+    ])
+      expect(written.has(c), c).toBe(true);
+    expect(written.has('submit') && written.has('mark_paid') && written.has('deliver')).toBe(true); // `type: code` (the request actions)
+    expect(written.has('approve')).toBe(false); // a compared operand (`code === 'approve' ? …`), not a type
+  });
+  it('`mkt.history.types` names every one of them', () => {
+    expect(named('mkt.history.types', [...written])).toEqual([]);
+  });
+  it('`mkt.requests.log` names every type an expense or a ticket writes', () => {
+    expect(
+      named('mkt.requests.log', [
+        'created',
+        'updated',
+        'quote_added',
+        'receipt_confirmed',
+        ...MKT_EXPENSE_ACTIONS,
+        ...MKT_TICKET_ACTIONS,
+      ]),
+    ).toEqual([]);
+  });
+  it('a type with no name reads «غير معروف», never the code', () => {
+    const html = render(
+      h(HistoryList, {
+        items: [
+          {
+            _id: '1',
+            recordType: 'project',
+            type: 'some_future_type',
+            byName: 'هند',
+            at: '2026-12-10T07:00:00.000Z',
+          },
+        ],
+      }),
+    );
+    expect(html).toContain('غير معروف');
+    expect(html).not.toContain('some_future_type');
+    for (const f of ['pages/marketing/ProjectPage.tsx', 'pages/marketing/RequestsPages.tsx'])
+      expect(read(f), f).not.toContain('defaultValue: e.type');
+  });
+});
+
+describe('QA-e follow-up — the Sales contract log reads in Arabic, its moves with «←» [SAL §7.4]', () => {
+  const row = (type: string, note?: string, data?: Record<string, unknown>) => ({
+    _id: '1',
+    type,
+    note,
+    data,
+    at: '2026-12-10T07:00:00.000Z',
+  });
+  it('«تحديث موعد»: the statuses by name, the note after them; an old «planned → done — …» row reads the same', () => {
+    expect(
+      contractEventNote(row('schedule_status', 'تم الاستلام', { from: 'planned', status: 'done' }), fmt),
+    ).toBe('مخطط ← تم — تم الاستلام');
+    expect(contractEventNote(row('schedule_status', 'planned → done — تم الاستلام'), fmt)).toBe(
+      'مخطط ← تم — تم الاستلام',
+    );
+    expect(contractEventNote(row('schedule_status', 'planned → missed'), fmt)).toBe('مخطط ← لم يتم');
+    expect(
+      contractEventNote(
+        row('schedule_status', 'زيارة التشغيل VIS-1', { from: 'planned', status: 'done' }),
+        fmt,
+      ),
+    ).toBe('مخطط ← تم — زيارة التشغيل VIS-1');
+    expect(named('sales.contracts.scheduleStatuses', SCHEDULE_STATUSES)).toEqual([]);
+  });
+  it('«تعديل»: the fields by name, from the data or an old row’s keys; every field the API accepts is named', () => {
+    expect(contractEventNote(row('updated', undefined, { fields: ['notes', 'endDate'] }), fmt)).toBe(
+      'الملاحظات، تاريخ النهاية',
+    );
+    expect(contractEventNote(row('updated', 'startDate, endDate, items'), fmt)).toBe(
+      'تاريخ البداية، تاريخ النهاية، المواد أو الخدمات',
+    );
+    expect(named('sales.contracts.fieldNames', Object.keys(updateContractSchema.shape))).toEqual([]);
+  });
+  it('«تنبيه قرب الانتهاء»: the days left in words, also for an old «88d» row', () => {
+    expect(contractEventNote(row('expiring_alert', undefined, { daysLeft: 88 }), fmt)).toBe(
+      'ينتهي خلال 88 يومًا',
+    );
+    expect(contractEventNote(row('expiring_alert', '88d'), fmt)).toBe('ينتهي خلال 88 يومًا');
+  });
+  it('no contract log row shows an English code or a «→»', () => {
+    for (const r of [
+      row('schedule_status', 'planned → done — تم'),
+      row('updated', 'contractType, notes'),
+      row('expiring_alert', '5d'),
+    ])
+      expect(contractEventNote(r, fmt)).not.toMatch(/[A-Za-z]|→/);
+  });
+});
+
+describe('QA-e follow-up — «هذا الشهر» on the outages page is a real filter [IT §7.6]', () => {
+  const monthFirst = `${riyadhToday().slice(0, 8)}01`;
+  const page = (at: string, from: string) =>
+    render(h(ItOutagesPage), {
+      path: '/it/outages',
+      at,
+      data: [
+        [
+          ['it', 'outages', '', from],
+          { canEdit: false, counts: { ongoing: 1, thisMonth: 4 }, kinds: [], items: [] },
+        ],
+      ],
+    });
+  const tile = (html: string, label: string) =>
+    html.match(new RegExp(`<button[^>]*aria-pressed="(true|false)"[^>]*><div[^>]*>${label}<`))?.[1];
+  it('pressed with `from` on the first day of the Riyadh month, not pressed without it', () => {
+    expect(tile(page(`/it/outages?from=${monthFirst}`, monthFirst), 'هذا الشهر')).toBe('true');
+    expect(tile(page('/it/outages', ''), 'هذا الشهر')).toBe('false');
+  });
+  it('a click toggles the filter on the API’s own `from`', () => {
+    const src = read('pages/it/InfraPages.tsx');
+    expect(src).toContain("on: () => set('from', from === monthFirst ? '' : monthFirst)");
+    expect(src).toContain("queryKey: ['it', 'outages', state, from]");
   });
 });

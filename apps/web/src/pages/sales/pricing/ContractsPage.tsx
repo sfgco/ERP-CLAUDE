@@ -6,7 +6,8 @@ import { Paperclip } from 'lucide-react';
 import { CONTRACT_STATES, PRICE_UNITS, SCHEDULE_KINDS } from '@eayni/shared';
 import { post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { isoDatesInText, localInputToIso } from '@/lib/dates';
+import { localInputToIso } from '@/lib/dates';
+import { labelOf } from '@/lib/labels';
 import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import {
@@ -34,7 +35,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { FileUploader, downloadAttachment } from '@/shared/files/FileUploader';
 import { sar } from '../../hr/_data';
 import { useCustomers } from '../_data';
-import { contractTone, useContract, useContracts } from './_data';
+import { contractEventNote, contractTone, useContract, useContracts } from './_data';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { TAP, TAP_ROW } from '../_mobile';
 
@@ -616,17 +617,20 @@ export function ContractPage() {
         </Card>
         <Card title={t('sales.contracts.log')}>
           <ol className="space-y-1 text-xs">
-            {c.events.map((e) => (
-              <li key={e._id} className="flex justify-between gap-2 rounded border border-slate-100 p-1.5">
-                <span>
-                  {t(`sales.contracts.events.${e.type}`, { defaultValue: e.type })}
-                  {e.note && <span className="text-slate-500"> ({[isoDatesInText(e.note, formatDateTime), e.data?.plannedAt ? formatDateTime(e.data.plannedAt) : ''].filter(Boolean).join(' ')})</span>}
-                </span>
-                <span className="shrink-0 text-slate-500 tabular">
-                  {e.byName} · {formatDateTime(e.at)}
-                </span>
-              </li>
-            ))}
+            {c.events.map((e) => {
+              const note = contractEventNote(e, formatDateTime);
+              return (
+                <li key={e._id} className="flex justify-between gap-2 rounded border border-slate-100 p-1.5">
+                  <span>
+                    {labelOf('sales.contracts.events', e.type)}
+                    {note && <span className="text-slate-500"> ({note})</span>}
+                  </span>
+                  <span className="shrink-0 text-slate-500 tabular">
+                    {e.byName} · {formatDateTime(e.at)}
+                  </span>
+                </li>
+              );
+            })}
           </ol>
         </Card>
       </div>

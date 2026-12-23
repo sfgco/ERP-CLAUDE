@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { get, patch, post } from '@/lib/api';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
-import { localInputToIso, isoToLocalInput } from '@/lib/dates';
+import { localInputToIso, isoToLocalInput, riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import { Alert, Badge, Button, Card, Dialog, EmptyState, Field, Input, PageHeader, QueryError, Select, Spinner, Table, Td, Textarea } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
@@ -925,14 +925,17 @@ export function ItOutagesPage() {
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
   const state = params.get('state') ?? '';
+  // «هذا الشهر» filters on the API's own `from` (the first day of the Riyadh month), the figure its count is (QA-e).
+  const monthFirst = `${riyadhToday().slice(0, 8)}01`;
+  const from = params.get('from') ?? '';
   const q = useQuery({
-    queryKey: ['it', 'outages', state],
-    queryFn: () => get<{ canEdit: boolean; counts: { ongoing: number; thisMonth: number }; kinds: { code: string; labelAr: string }[]; items: OutageCard[] }>(`/it/outages${query({ state })}`),
+    queryKey: ['it', 'outages', state, from],
+    queryFn: () => get<{ canEdit: boolean; counts: { ongoing: number; thisMonth: number }; kinds: { code: string; labelAr: string }[]; items: OutageCard[] }>(`/it/outages${query({ state, from })}`),
   });
-  const set = (v: string) => {
+  const set = (k: 'state' | 'from', v: string) => {
     const next = new URLSearchParams(params);
-    if (v) next.set('state', v);
-    else next.delete('state');
+    if (v) next.set(k, v);
+    else next.delete(k);
     setParams(next, { replace: true });
   };
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
@@ -942,8 +945,8 @@ export function ItOutagesPage() {
       <PageHeader title={t('it.outages.title')} subtitle={t('it.outages.subtitle')} actions={q.data.canEdit ? <Button onClick={() => setCreating(true)}>{t('it.outages.new')}</Button> : undefined} />
       <Tiles
         items={[
-          { key: 'ongoing', label: t('it.outages.ongoing'), n: q.data.counts.ongoing, active: state === 'ongoing', on: () => set(state === 'ongoing' ? '' : 'ongoing') },
-          { key: 'month', label: t('it.outages.thisMonth'), n: q.data.counts.thisMonth, active: false, on: () => set('') },
+          { key: 'ongoing', label: t('it.outages.ongoing'), n: q.data.counts.ongoing, active: state === 'ongoing', on: () => set('state', state === 'ongoing' ? '' : 'ongoing') },
+          { key: 'month', label: t('it.outages.thisMonth'), n: q.data.counts.thisMonth, active: from === monthFirst, on: () => set('from', from === monthFirst ? '' : monthFirst) },
         ]}
       />
       {!q.data.items.length ? (
