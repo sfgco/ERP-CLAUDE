@@ -13,6 +13,7 @@ import { validate } from '../../core/http/validate';
 import type { AuthedRequest } from '../../core/http/context';
 import { requireAuth } from '../../core/auth/middleware';
 import { authorize } from '../../core/rbac/authorize';
+import { contractClassifications } from './coding';
 import * as svc from './contracts.service';
 import { requestBilling } from './billing';
 import { billingRequestSchema } from '@eayni/shared';
@@ -36,6 +37,15 @@ contractsRouter.get(
   validate(listContractsQuerySchema, 'query'),
   asyncHandler(async (req: AuthedRequest, res) => {
     res.json(await svc.listContracts(req, req.query as unknown as svc.ListContractsQuery));
+  }),
+);
+/** NUM2 [POL-ADM-001; DECISIONS §47]: the contract classifications (`CTR-*`) of «سجل الترميز», for the contract form. */
+contractsRouter.get(
+  '/classifications',
+  requireAuth(),
+  authorize('sales.contracts', 'view'),
+  asyncHandler(async (_req, res) => {
+    res.json({ items: await contractClassifications() });
   }),
 );
 contractsRouter.get(

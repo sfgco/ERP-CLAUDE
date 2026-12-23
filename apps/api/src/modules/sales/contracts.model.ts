@@ -4,9 +4,16 @@ import { CONTRACT_STATES, PRICE_UNITS, SCHEDULE_KINDS, SCHEDULE_STATUSES } from 
 /** العقود الدورية [SAL §7.4, §6.3]: materials or services, quantities, agreed prices, the delivery/pickup schedule (each date tracked), the signed file, alerts. */
 const salesContractSchema = new Schema(
   {
+    /** The record's number `CNT-…` (an operational record number, DECISIONS §47 C2) — the internal reference. */
     number: { type: String, required: true, unique: true },
     customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true, index: true },
     contractType: { type: String },
+    /**
+     * NUM2 [POL-ADM-001; DECISIONS §47 «NUM2: المبيعات»]: the coding classification (`CTR-*`) and the official code the
+     * coding core issued when the contract became «ساري» — none while it is a draft. Never typed by anyone.
+     */
+    codeClassification: { type: String },
+    code: { type: String, index: { unique: true, sparse: true } },
     requestId: { type: Schema.Types.ObjectId, ref: 'SalesRequest' },
     salesOrderId: { type: Schema.Types.ObjectId, ref: 'SalesOrder' },
     quoteId: { type: Schema.Types.ObjectId, ref: 'Quote' },
@@ -91,6 +98,8 @@ export const ContractEvent = model('ContractEvent', contractEventSchema);
 const cooperationCertificateSchema = new Schema(
   {
     number: { type: String, required: true, unique: true },
+    /** NUM2: the official code `CRT-CMP-…` issued with the certificate — the number printed on it. */
+    code: { type: String, index: { unique: true, sparse: true } },
     contractId: { type: Schema.Types.ObjectId, ref: 'SalesContract', required: true, index: true },
     customerId: { type: Schema.Types.ObjectId, ref: 'Customer', required: true },
     issuedAt: { type: Date, required: true },

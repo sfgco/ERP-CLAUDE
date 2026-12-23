@@ -35,6 +35,7 @@ export * from './schemas/crm';
 export * from './schemas/sales';
 export * from './schemas/salesRequests';
 export * from './schemas/salesPricing';
+export * from './schemas/salesCoding';
 export * from './schemas/salesManagement';
 export * from './schemas/marketing';
 export * from './schemas/sustainability';
