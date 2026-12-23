@@ -415,7 +415,9 @@
     "listSeparator": "، ",
     "number": "#",
     "deleteConfirm": "هل تريد الحذف؟",
-    "loadFailed": "تعذّر التحميل"
+    "loadFailed": "تعذّر التحميل",
+    "unknownValue": "غير معروف",
+    "systemActor": "النظام"
   },
   "whoseData": {
     "label": "عرض بيانات",
@@ -533,7 +535,8 @@
       "bd_improvement": "فرصة تطوير",
       "bd_risk": "خطر أو تحدٍ",
       "bd_recommendation": "توصية",
-      "bd_growth": "فرصة نمو"
+      "bd_growth": "فرصة نمو",
+      "offboarding": "إنهاء خدمة"
     },
     "board": "لوحة مهام القسم",
     "boardHint": "المهام غير المسندة أولًا، ثم المهام بحسب حالتها؛ الألوان: أحمر متأخرة، برتقالي أولوية عالية، أزرق قيد التنفيذ، أخضر مكتملة، رمادي لم تبدأ",
@@ -573,6 +576,9 @@
       "returned": "إعادة للاستكمال",
       "cancelled": "إلغاء"
     },
+    "historyNotes": {
+      "overdue": "تجاوزت موعد الاستحقاق"
+    },
     "away": {
       "on_leave": "هذا الموظف في إجازة حتى {{date}}",
       "seconded": "هذا الموظف منتدب حتى {{date}}"
@@ -611,6 +617,15 @@
       "not_done": "لم يتم",
       "rescheduled": "إعادة جدولة",
       "cancelled": "ملغي"
+    },
+    "visitStatuses": {
+      "scheduled": "مجدولة",
+      "confirmed": "تم تأكيدها",
+      "in_progress": "قيد التنفيذ",
+      "done": "تمت",
+      "not_done": "لم تتم",
+      "postponed": "مؤجلة",
+      "cancelled": "ملغاة"
     },
     "thisWeek": "هذا الأسبوع",
     "noEvents": "لا توجد مواعيد في هذه الفترة",
@@ -5522,6 +5537,27 @@
       "contracted": "تم التعاقد",
       "onboarded": "تمت المباشرة"
     },
+    "requisitionTransitions": {
+      "submit": "رفع للاعتماد",
+      "return": "إعادة للاستكمال",
+      "approve": "اعتماد",
+      "reject": "رفض",
+      "post": "الإعلان عن الوظيفة",
+      "close": "إغلاق",
+      "cancel": "إلغاء"
+    },
+    "offerTransitions": {
+      "submit": "رفع للاعتماد",
+      "approve": "اعتماد العرض",
+      "reject": "رفض العرض",
+      "send": "إرسال للمرشح",
+      "accept": "تسجيل قبول المرشح",
+      "decline": "تسجيل رفض المرشح",
+      "expire": "انتهاء الصلاحية",
+      "withdraw": "سحب العرض",
+      "contract": "استكمال إجراءات التعاقد",
+      "onboard": "المباشرة"
+    },
     "wagePeriods": {
       "monthly": "شهري",
       "non_monthly": "غير شهري (أسبوعي / يومي / بالقطعة)"
@@ -5578,6 +5614,29 @@
       "custody_return": "استرداد العهد",
       "it_closure": "إغلاق الصلاحيات والحسابات",
       "exit_interview": "مقابلة الخروج"
+    },
+    "eventTypes": {
+      "created": "إنشاء الطلب",
+      "resignation_submitted": "تقديم الاستقالة",
+      "submit": "رفع للمراجعة",
+      "approve": "مراجعة واعتماد الإجراء",
+      "reject": "رفض",
+      "cancel": "إلغاء",
+      "complete": "إقفال — منتهي الخدمة",
+      "accept_resignation": "قبول الاستقالة",
+      "postpone_resignation": "تأجيل قبول الاستقالة",
+      "withdraw_resignation": "العدول عن الاستقالة",
+      "steps_started": "بدء الخطوات الأربع",
+      "settlement_computed": "حساب المخالصة",
+      "settlement_line_edited": "تعديل بند في المخالصة",
+      "settlement_approved": "اعتماد المخالصة",
+      "settlement_paid": "سداد المخالصة",
+      "custody_returned": "استرداد عهدة",
+      "custody_not_returned": "عهدة لم تُسترد",
+      "it_confirmed": "تأكيد إغلاق الصلاحيات والحسابات",
+      "exit_interview": "مقابلة الخروج",
+      "certificate_issued": "إصدار شهادة الخدمة",
+      "gov_exit_recorded": "تسجيل الخروج في التأمينات وقوى"
     },
     "stepDone": "تمت",
     "stepPending": "لم تتم",
@@ -7844,6 +7903,7 @@
       "bookings": "جدول المهام والحجوزات",
       "book": "حجز",
       "from": "من",
+      "until": "إلى",
       "to": {
         "available": "متاحة",
         "maintenance": "تحت الصيانة",

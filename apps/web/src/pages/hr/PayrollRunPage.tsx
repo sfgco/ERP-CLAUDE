@@ -7,6 +7,7 @@ import { errorMessage } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
 import { useAuth } from '@/lib/auth';
 import { localInputToIso } from '@/lib/dates';
+import { actorLabel } from '@/lib/labels';
 import { Alert, Badge, Button, Card, Dialog, Field, Input, PageHeader, QueryError, Spinner, Table, Td, Textarea, cx, FormActions } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
 import { FileUploader } from '@/shared/files/FileUploader';
@@ -175,7 +176,7 @@ export function PayrollRunPage({ finance = false }: { finance?: boolean }) {
                 </div>
                 {s.reason && <div className="text-xs text-slate-600">{s.reason}</div>}
                 <div className="text-xs text-slate-400 tabular">
-                  {formatDateTime(s.at)} · {s.actorEmail}
+                  {formatDateTime(s.at)} · {actorLabel(s.actorEmail)}
                 </div>
               </li>
             ))}

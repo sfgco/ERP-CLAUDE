@@ -11,13 +11,15 @@ import { localInputToIso } from '@/lib/dates';
 import { lookupName, useDepartments } from '@/lib/lookups';
 import { Alert, Badge, Button, DateInput, Dialog, Field, Input, Select, Textarea, cx } from '@/shared/ui';
 import { useToast } from '@/shared/ui/Toast';
+import { eventStatusLabel, statusTone, type CalendarStatus } from './eventStatus';
 
 /** One calendar item as `GET /calendar/events` returns it [EP §13]. */
 export interface Ev {
   _id: string;
   title: string;
   type: EventType;
-  status: EventStatus;
+  /** An event's own status, or the state of the module record it shows (a visit's — QA-b CAL-1). */
+  status: CalendarStatus;
   startAt: string;
   endAt: string;
   allDay?: boolean;
@@ -61,13 +63,7 @@ export const typeColor: Record<EventType, string> = {
   task: 'bg-slate-500',
   other: 'bg-slate-400',
 };
-export const statusTone: Record<EventStatus, 'slate' | 'green' | 'red' | 'amber' | 'blue'> = {
-  scheduled: 'blue',
-  done: 'green',
-  not_done: 'red',
-  rescheduled: 'amber',
-  cancelled: 'slate',
-};
+export { statusTone };
 const linkTo = (l?: { type: string; id: string }) => recordLink(l?.type, l?.id); // review H6
 
 /** Event details: status / outcome for owner and participants, reschedule, linked record [EP §13.11–13.12]. */
@@ -121,7 +117,7 @@ export function EventDialog({
         <div className="flex flex-wrap items-center gap-2">
           <span className={cx('size-2.5 rounded-full', typeColor[ev.type])} aria-hidden />
           <span>{t(`calendar.types.${ev.type}`)}</span>
-          <Badge tone={statusTone[ev.status]}>{t(`calendar.statuses.${ev.status}`)}</Badge>
+          <Badge tone={statusTone[ev.status]}>{eventStatusLabel(ev)}</Badge>
         </div>
         {ev.viewAs === 'department' && <Alert kind="info">{t('calendar.readOnlyDepartment')}</Alert>}
         {ev.viewAs === 'rule' && <Alert kind="info">{t('calendar.readOnlyRule')}</Alert>}

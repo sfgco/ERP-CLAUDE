@@ -8,6 +8,7 @@ import { patch, post } from '@/lib/api';
 import { localInputToIso } from '@/lib/dates';
 import { errorMessage, fieldErrorsFrom } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
+import { actorLabel } from '@/lib/labels';
 import {
   Alert,
   Badge,
@@ -38,6 +39,7 @@ import {
   transitionFields,
   TRANSITION_FILES,
   holderTone,
+  requestDetailValue,
   stateTone,
   useRequest,
   useRequestsMeta,
@@ -88,24 +90,8 @@ export function RequestDetailPage() {
     ) : (
       <span className="text-slate-400">—</span>
     );
-  const detailValue = (key: string, v: unknown) => {
-    const f = SERVICE_FIELDS[r.type].find((x) => x.key === key);
-    if (v === undefined || v === null || v === '') return '—';
-    if (Array.isArray(v)) return v.join(t('common.listSeparator'));
-    if (f?.kind === 'money') return sar(v as number);
-    if (f?.kind === 'kg')
-      return `${(v as number).toLocaleString('ar-SA-u-nu-latn')} ${t('sales.requests.kg')}`;
-    if (f?.kind === 'date') return formatDate(v as string);
-    if (f?.kind === 'datetime') return formatDateTime(v as string);
-    if (f?.kind === 'select') return t(`sales.${f.optionLabelKey}.${v}`);
-    // R4: the materials by name, the site contact from the customer file.
-    if (f?.kind === 'materials') return r.materialsAr?.join(t('common.listSeparator')) || '—';
-    if (f?.kind === 'contact')
-      return r.siteContact ? [r.siteContact.name, r.siteContact.phone].filter(Boolean).join(' — ') : '—';
-    // SAL-c: the material by its price-list name (copied when the price is agreed).
-    if (f?.kind === 'priceItem') return r.materialSale?.priceItemNameAr || '—';
-    return String(v);
-  };
+  const detailValue = (key: string, v: unknown) =>
+    requestDetailValue(r, key, v, { t: (k) => t(k), sar, formatDate: (d) => formatDate(d), formatDateTime: (d) => formatDateTime(d) });
   // R4: the facts of the hand-over are edited while Sales holds the request, before Finance approved it.
   const factsEditable =
     r.canEdit &&
@@ -518,7 +504,7 @@ export function RequestDetailPage() {
                           {s.delayReasons!.map((d) => (
                             <li key={d._id}>
                               {d.reason} — {t(`sales.requests.holders.${d.responsibleDepartment ?? 'sales'}`)}{' '}
-                              · {d.byEmail} · {formatDateTime(d.at)}
+                              · {actorLabel(d.byEmail)} · {formatDateTime(d.at)}
                             </li>
                           ))}
                         </ul>
@@ -528,7 +514,7 @@ export function RequestDetailPage() {
                 )}
               </span>
               <span className="text-xs text-slate-500 tabular">
-                {s.actorEmail} · {formatDateTime(s.at)}
+                {actorLabel(s.actorEmail)} · {formatDateTime(s.at)}
                 {s.durationMs != null &&
                   ` · ${Math.round(s.durationMs / 3_600_000)} ${t('sales.requests.hours')}`}
               </span>

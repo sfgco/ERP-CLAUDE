@@ -1,0 +1,48 @@
+# gitleaks configuration for the CI job `security` (.github/workflows/ci.yml, DECISIONS §48 «gitleaks»).
+# The scan covers the whole history of every branch with gitleaks' default rules. An allowlist entry is added here
+# only for a test fixture or a documented sample, as narrow as possible (the rule, the path and the exact value), each
+# with the reason. A real secret is never allowed here.
+#
+# A real leak (DECISIONS §48 «تسريب سر»; docs/DEPLOY.md "GitHub Actions"):
+#   1. never copy the value anywhere — not in a file, a commit message, an issue, a chat or a log (the job prints it
+#      REDACTED; keep it that way);
+#   2. rotate it at its owner (new value in SSM / the GitHub secret; the old one revoked);
+#   3. record in DECISIONS §48, under «يحتاج قرار: تدوير مفتاح», the file path and the commit SHA only;
+#   4. tell the owner;
+#   5. only once the rotation is confirmed, add the finding's fingerprint (commit:file:rule:line, as the job prints it,
+#      no value) to .gitleaksignore with a comment citing that DECISIONS line. The history keeps the old value — it is
+#      rewritten only with the owner's word — so without this line a rotated secret keeps `security` red for ever.
+
+title = "eayni-erp"
+
+[extend]
+useDefault = true
+
+# The public test seed of RFC 6238 appendix B ("12345678901234567890" in base32), used by the TOTP tests of
+# scripts/check-mobile (apps/web/src/test/mobileCheck.test.ts). A published test vector, never a real secret.
+[[allowlists]]
+description = "RFC 6238 TOTP test vector in a test file"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''\.test\.tsx?$''']
+regexTarget = "secret"
+regexes = ['''^GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ$''']
+
+# The alphabet the Legal reply tokens are drawn from (TOKEN_CHARS, base32 without 0/1/I/O) — a character set, not a
+# secret; the tokens themselves are random per request (apps/api/src/modules/legal/mail.ts).
+[[allowlists]]
+description = "Legal reply-token alphabet"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^apps/api/src/modules/legal/mail\.ts$''']
+regexTarget = "secret"
+regexes = ['''^ABCDEFGHJKLMNPQRSTUVWXYZ23456789$''']
+
+# Idempotency keys the Operations tests send with the weights form (apps/api/src/modules/ops/ops-o2.test.ts).
+[[allowlists]]
+description = "Test idempotency keys"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''\.test\.ts$''']
+regexTarget = "secret"
+regexes = ['''^scrap-weights-[0-9]{4}$''']

@@ -7,6 +7,7 @@ import type {
   SalesServiceType,
 } from '@eayni/shared';
 import { get, type Paged } from '@/lib/api';
+import { labelOf } from '@/lib/labels';
 
 export interface RequestRow {
   _id: string;
@@ -386,6 +387,41 @@ export const SERVICE_FIELDS: Record<SalesServiceType, FieldDef[]> = {
     { key: 'nextConversationAt', kind: 'datetime' },
   ],
 };
+
+/** The page's formatters `requestDetailValue` writes money, weights and dates with. */
+export interface DetailFormat {
+  t: (key: string) => string;
+  sar: (halalas: number) => string;
+  formatDate: (v: string) => string;
+  formatDateTime: (v: string) => string;
+}
+/**
+ * One hand-over fact of a request as its page shows it [SAL §5]. The kinds the server names — the materials
+ * (`materialsAr`, «لا يوجد» for the code `none`), the site contact and the price-list material — are read from the
+ * record before the raw value: the materials are a list of codes, and the list rule showed the code `none` (QA-b SAL-1).
+ */
+export function requestDetailValue(
+  r: Pick<RequestDetail, 'type' | 'materialsAr' | 'siteContact' | 'materialSale'>,
+  key: string,
+  v: unknown,
+  f: DetailFormat,
+): string {
+  const field = SERVICE_FIELDS[r.type].find((x) => x.key === key);
+  // R4: the materials by name, the site contact from the customer file.
+  if (field?.kind === 'materials') return r.materialsAr?.join(f.t('common.listSeparator')) || '—';
+  if (field?.kind === 'contact')
+    return r.siteContact ? [r.siteContact.name, r.siteContact.phone].filter(Boolean).join(' — ') : '—';
+  // SAL-c: the material by its price-list name (copied when the price is agreed).
+  if (field?.kind === 'priceItem') return r.materialSale?.priceItemNameAr || '—';
+  if (v === undefined || v === null || v === '') return '—';
+  if (Array.isArray(v)) return v.join(f.t('common.listSeparator'));
+  if (field?.kind === 'money') return f.sar(v as number);
+  if (field?.kind === 'kg') return `${(v as number).toLocaleString('ar-SA-u-nu-latn')} ${f.t('sales.requests.kg')}`;
+  if (field?.kind === 'date') return f.formatDate(v as string);
+  if (field?.kind === 'datetime') return f.formatDateTime(v as string);
+  if (field?.kind === 'select') return labelOf(`sales.${field.optionLabelKey}`, String(v));
+  return String(v);
+}
 
 /**
  * The fields of one transition on one type: a material sale's «اعتماد سعر الطن» carries none — the price per ton is read

@@ -6,6 +6,7 @@ import { Paperclip, Pin } from 'lucide-react';
 import { get, post } from '@/lib/api';
 import { usePrefs } from '@/lib/preferences';
 import { errorMessage } from '@/lib/errors';
+import { actorLabel } from '@/lib/labels';
 import {
   Alert,
   Badge,
@@ -155,7 +156,7 @@ export function NewsDetailPage() {
                     <span className="font-medium">{t(`news.actionsLog.${h.action}`, h.action)}</span>
                     {h.note && <span className="text-slate-600"> — {h.note}</span>}
                     <div className="tabular text-slate-400">
-                      {formatDateTime(h.at)} · {h.actorEmail}
+                      {formatDateTime(h.at)} · {actorLabel(h.actorEmail)}
                     </div>
                   </li>
                 ))}

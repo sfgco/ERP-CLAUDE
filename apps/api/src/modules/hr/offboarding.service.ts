@@ -7,6 +7,9 @@ import {
   type CreateOffboardingInput,
   type EosPolicy,
   type EosReason,
+  type ModuleTaskSourceType,
+  type OffboardingEventType,
+  type OffboardingTransition,
   type PregnancyRecordInput,
   type ResignInput,
   type SettlementLineCode,
@@ -84,7 +87,8 @@ export async function eosPolicy(): Promise<{ policy: EosPolicy; provisional: boo
   const m = await getSettingMeta('hr.eos');
   return { policy: m.value, provisional: m.provisional };
 }
-async function event(o: { _id: unknown }, type: string, actor: Actor, data: Record<string, unknown> = {}, session?: ClientSession) {
+/** One row of the end-of-service log; its `type` is one the screen names (OFFBOARDING_EVENT_TYPES — QA-b HR-2). */
+async function event(o: { _id: unknown }, type: OffboardingEventType, actor: Actor, data: Record<string, unknown> = {}, session?: ClientSession) {
   await OffboardingEvent.create([{ offboardingId: o._id, type, actorUserId: actor.userId, actorEmail: actor.email, ...data }], { session });
 }
 async function managerUserIdOf(employee: EmployeeDoc): Promise<string | undefined> {
@@ -331,7 +335,7 @@ export interface TransitionOpts {
   postponedUntil?: string;
   lastWorkingDay?: string;
 }
-export async function transitionOffboarding(o: OffboardingDoc, code: string, opts: TransitionOpts): Promise<OffboardingDoc> {
+export async function transitionOffboarding(o: OffboardingDoc, code: OffboardingTransition, opts: TransitionOpts): Promise<OffboardingDoc> {
   const def = await getWorkflow('hr_offboarding');
   const { policy } = await eosPolicy();
   const employee = await Employee.findById(o.employeeId);
@@ -436,7 +440,8 @@ async function onApproved(o: OffboardingDoc, employee: EmployeeDoc, opts: Transi
         status: 'new',
         startAt: now,
         dueAt: riyadhDayEndOf(o.lastWorkingDay),
-        source: { type: 'offboarding', id: String(o._id), label: o.number },
+        // A source only this module sets; the screen names it from MODULE_TASK_SOURCE_TYPES (QA-b TSK-1).
+        source: { type: 'offboarding' satisfies ModuleTaskSourceType, id: String(o._id), label: o.number },
       },
     ]);
     taskId = task._id;
