@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { KpiComparisonWindow } from '@eayni/shared';
 import { Badge, cx } from '@/shared/ui';
 import { KpiDelta, LastEntry } from '@/shared/ui/KpiDelta';
+import { useCanOpen } from '@/shared/layout/guards';
 import { figure, pct, sourceTone, statusTone, type KpiCard } from './_data';
 
 /** Progress bar capped at 100% (the number beside it shows the real ratio). */
@@ -22,6 +23,7 @@ export function Progress({ bp, tone = 'bg-brand-600' }: { bp: number | null; ton
  */
 export function KpiCardView({ card, window }: { card: KpiCard; window?: KpiComparisonWindow | null }) {
   const { t } = useTranslation();
+  const canOpen = useCanOpen();
   const body = (
     <div className="flex h-full flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-300">
       <div className="flex items-start justify-between gap-2">
@@ -78,7 +80,8 @@ export function KpiCardView({ card, window }: { card: KpiCard; window?: KpiCompa
       </div>
     </div>
   );
-  return card.link ? (
+  // QA-c MKT-1 [MKT §13, §14]: the report behind a card is exported by the manager; staff read the card alone.
+  return card.link && canOpen(card.link) ? (
     <Link to={card.link} className="block h-full" aria-label={card.nameAr}>
       {body}
     </Link>
