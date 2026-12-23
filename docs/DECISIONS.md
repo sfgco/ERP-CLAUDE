@@ -2750,6 +2750,24 @@ Built on `infra-mobile-shared`. The owner fixed the list above; the choices belo
 - **After the independent review (2026-12-23)**: the discussions' three filters fold behind «تصفية» (above); 44px on a phone for the «نشط» checkbox of the department, position and unit dialogs, a statement's «لا توجد فواتير» declaration, the custody links of a financial request, the secondment report's «تنزيل» and its replace link on the profile, the experience certificate on «إنهاء خدمتي», and the supplier results of the request form; «محتوى النسخة» of a Legal version gets padding instead of `TAP`, which as `inline-flex` hid the disclosure marker; a statement's invoices card names the number, the supplier, the total and the state; a report's long attachment name wraps inside its button instead of pushing the page sideways.
 - **Not done here**: no page was opened in a browser (no local database in this session); the CI phone audit on the slice's push measures them. No server change.
 
+### §47 — NUM2: المبيعات (`sales-coding`، 2026-12-23)
+
+[POL-ADM-001; SAL §3, §6.3, §7.2–§7.4; §47 C2, C4–C6.] يُقرأ تحت §47 (الفرع بدأ قبل دمج NUM1، فيوضع هذا القسم في آخر §47 عند الدمج).
+
+- **العقود الدورية** (`sales.contract`): المنشئ يختار التصنيف من تصنيفات `CTR-*` الفعّالة في «سجل الترميز». إن تركه فالافتراضي من نوع الطلب المرتبط: النظافة `CTR-CLN`، والإتلاف `CTR-DST`، والفرز والتأجير وبيع المواد ورجيع الأصول `CTR-SRV`، وبيع الحاويات `CTR-SUP`. والسكراب `CTR-SRV` (حكمنا). وبلا طلب مرتبط يُقرأ نص «نوع العقد»: «نظافة» `CTR-CLN`، و«إتلاف» `CTR-DST`، و«توريد» أو «بيع حاويات» `CTR-SUP`، وغير ذلك `CTR-SRV`. «مؤقت حتى اعتماد المالك».
+- **متى يصدر رمز العقد**: عقد المبيعات يُسجَّل بعد الاتفاق، فاعتماده النهائي هو أن يصير «ساري»: عند إنشائه سارياً، أو حين تصير المسودة سارية برفع الملف الموقّع. المسودة بلا رمز رسمي، ويظهر رقم سجلها `CNT-…` «مرجعاً داخلياً — مسودة». ورقم السجل `CNT-…` يبقى كما هو، لأنه رقم سجل تشغيلي (C2). «مؤقت حتى اعتماد المالك».
+- **التصنيف** يتغيّر في المسودة فقط، وبعد صدور الرمز يُرفض تغييره (409).
+- **التجديد** عقد جديد برمز جديد. العقد المجدَّد أو المنتهي يحتفظ برمزه «معتمد».
+- **الإنهاء المبكر** («إنهاء العقد» بسبب) إلغاء في سجل الترميز: الرمز يبقى، وحالته «ملغي» مع السبب (الضابط 5). «مؤقت حتى اعتماد المالك».
+- **عروض الأسعار** (`sales.quote`): `QTN-GEN` عند الاعتماد: اعتماد المدير أو التنفيذي، أو الاعتماد التلقائي حين لا يحتاج الخصم اعتماداً. المسودة والعرض بانتظار الاعتماد بلا رمز.
+  - «نسخة جديدة» من عرض معتمد تأخذ عند اعتمادها رمزاً جديداً بـ«إصدار معدّل» مربوطاً بالأصل، ويصير الأصل «مستبدل بإصدار معدّل» (الضابط 6).
+  - إلغاء عرض له رمز يُبقي رمزه، وحالته «ملغي» مع السبب. أما رفض العميل فلا يلغي الرمز.
+  - نسخة العميل تطبع «رقم العرض» الرسمي فوق «المرجع».
+  - «مؤقت حتى اعتماد المالك».
+- **شهادة التعاون** (`sales.certificate`): `CRT-CMP` عند الإصدار، لأن الإصدار هو اعتمادها النهائي. الرمز هو الرقم المطبوع على الشهادة وفي رسالتها، ورقم السجل `CRT-…` يبقى داخلياً. «مؤقت حتى اعتماد المالك».
+- **الجهة المسؤولة**: قسم العقد أو العرض (`departmentId`).
+- **بذر السجل قبل الإصدار**: يُبذر سجل التصنيفات الـ26 قبل معاملة الإصدار إن نقص (`ensureCodingRegistry`). في التشغيل يُبذر عند كل بدء، فلا يتغير شيء. لكن الاختبارات تمسح المجموعات بين كل اختبار وآخر.
+
 ## 48. فحص أمني قبل الإطلاق (2026-12-23)
 
 [CLAUDE.md "Serverless rules", golden rule 1; §1; §41.] On 2026-12-23 the owner asked for a security review before the launch («سو المفيد»). Already in place and not redone: the login attempt limit and account lock, `helmet`, the httpOnly and sameSite session cookie, CORS on `APP_URL`, the CloudFront origin check, the secrets in SSM and in GitHub's secrets. The work goes on `infra-security-<topic>` branches: `infra-security-ci` (secret scanning of the whole git history, the dependency audit, Dependabot), then `infra-security-api` (CSRF by `Origin`, the CSP made ready to enforce, the security tests, `docs/SECURITY_CHECKLIST.md`). A leaked secret is never copied anywhere, not even into this file: only its file and commit are named here, under «يحتاج قرار: تدوير مفتاح». Every choice below that the owner did not make is **«مؤقت حتى اعتماد المالك»**.
