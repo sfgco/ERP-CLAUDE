@@ -7,6 +7,7 @@ import { clearSettingsCache } from '../core/settings/service';
 import { clearRoleCache } from '../core/rbac/service';
 import { clearWorkflowCache } from '../core/workflow/engine';
 import { clearSubscribers } from '../core/outbox/service';
+import { ensureCodingRegistry } from '../core/coding';
 
 process.env.NODE_ENV = 'test';
 process.env.APP_SECRET = 'test-secret-test-secret-test-secret';
@@ -51,6 +52,9 @@ beforeEach(async () => {
   clearCrmCache();
   clearWorkflowCache();
   clearSubscribers();
+  // The policy's 26 coding classifications, as bootstrap seeds them on every start in a deployment
+  // (POL-ADM-001; DECISIONS §47): every module's approval may issue a code (NUM2).
+  await ensureCodingRegistry();
 });
 
 afterAll(async () => {

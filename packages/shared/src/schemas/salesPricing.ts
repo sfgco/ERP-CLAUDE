@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { contractClassificationSchema } from './salesCoding';
 import { calendarDaySchema, emailSchema, objectIdSchema, paginationSchema, riyadhDaySchema } from './common';
 import { SALES_SERVICE_TYPES } from './sales';
 
@@ -223,6 +224,8 @@ export const createContractSchema = z.object({
   signedFileAttachmentId: objectIdSchema.optional(),
   notes: z.string().trim().max(2000).optional(),
   renewalOf: objectIdSchema.optional(),
+  /** «تصنيف الترميز» [POL-ADM-001; DECISIONS §47 NUM2]: empty → the default by the request's type or the contract type. */
+  codeClassification: contractClassificationSchema.optional(),
 });
 export const updateContractSchema = createContractSchema
   .omit({ customerId: true, renewalOf: true })
