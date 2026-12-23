@@ -90,6 +90,7 @@ const AREAS = {
   legal: 'الشؤون القانونية',
   governance: 'الحوكمة والرقابة',
   bd: 'تطوير الأعمال',
+  coding: 'الترميز',
   login: 'الدخول',
   mfa: 'المصادق',
   'change-password': 'تغيير كلمة المرور',

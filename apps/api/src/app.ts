@@ -34,6 +34,7 @@ import { openApiRouter } from './core/openapi/routes';
 import { exportRouter } from './core/export/routes';
 import { registerModules } from './bootstrap';
 import { tagsRouter } from './core/tags/routes';
+import { codingRouter } from './core/coding/routes';
 import { partiesRouter } from './core/parties/routes';
 import { crmRouter } from './modules/crm/routes';
 import { salesRouter } from './modules/sales/routes';
@@ -128,6 +129,8 @@ export function createApp(): Express {
   // The API document of this app [SAL §18 (20)]; built from the mounted routes on first request.
   v1.use(openApiRouter(app));
   v1.use('/export', exportRouter);
+  // «الترميز» [POL-ADM-001; DECISIONS §47]: the register of official numbers and the registry of classifications.
+  v1.use('/coding', codingRouter);
   v1.use('/hr', portalRouter);
   v1.use('/hr/profile-changes', profileChangesRouter);
   v1.use('/hr/requests', requestsRouter);
