@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { readsMktCampaignFiles } from '@eayni/shared';
 import { get, post } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { openSignedUrl } from '@/lib/download';
 import { errorMessage, fieldErrorsFrom, isForbidden } from '@/lib/errors';
 import { usePrefs } from '@/lib/preferences';
@@ -78,6 +80,10 @@ function useOpenVersion() {
 export function CampaignFilesPanel({ side }: { side: 'marketing' | 'sales' }) {
   const { t } = useTranslation();
   const { formatDate } = usePrefs();
+  const { user } = useAuth();
+  // QA-c SAL-5 [MKT §14; SAL §15]: only Marketing's and Sales' members read the files — the API's own two lists — so the
+  // executive's leads pages do not ask for them and get refused.
+  const reader = readsMktCampaignFiles(user?.roles.map((r) => r.role) ?? []);
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [uploading, setUploading] = useState<{ fileId?: string; name?: string } | null>(null);
@@ -94,9 +100,11 @@ export function CampaignFilesPanel({ side }: { side: 'marketing' | 'sales' }) {
       get<{ items: FileRow[]; total: number; can: { upload: boolean; history: boolean } }>(
         `${base}${search ? `?q=${encodeURIComponent(search)}` : ''}`,
       ),
+    enabled: reader,
   });
   const openVersion = useOpenVersion();
   // Neither Marketing nor Sales: the section is not theirs, so it is not shown.
+  if (!reader) return null;
   if (q.isError && isForbidden(q.error)) return null;
   const d = q.data;
   return (
