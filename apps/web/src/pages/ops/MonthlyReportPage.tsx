@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
   OPS_APP_COUNT_SOURCES,
+  OPS_REPORT_ISSUE_FIRST_PERIOD,
   OPS_UNPLACED_AREA,
   type OpsAppCountSource,
   type OpsMonthlyNoteSection,
@@ -14,11 +15,13 @@ import { errorMessage } from '@/lib/errors';
 import { riyadhToday } from '@/lib/dates';
 import { usePrefs } from '@/lib/preferences';
 import {
+  Alert,
   Badge,
   Button,
   Card,
   Dialog,
   Field,
+  FormActions,
   Input,
   PageHeader,
   QueryError,
@@ -35,6 +38,10 @@ import { Attachments, FilesInput, TAP, type Picked } from './_ui';
  * «التقرير الشهري» [OPS §5, §6; DECISIONS §44 N5 — Q17–Q30, Q48–Q50, O3–O5, O8]: the reviewer's template — its head and its
  * three sections, in its order — computed by the server each time it is opened. Every computed figure opens the records
  * behind it; the manager types only the notes, «موقع الشاهد» and the counts of «التطبيق», each kept as versions.
+ *
+ * NUM2 [POL-ADM-001; DECISIONS §47 «NUM2: التشغيل»]: this live view is a draft, never the official report. «إصدار نهائي»
+ * of an ended month stores it as an issued snapshot with its `RPT-MON` code; `?issued=<id>` shows that snapshot, frozen,
+ * with its code, state, «إصدار معدّل» and «إلغاء» — the server decides who may act.
  */
 interface Version {
   version: number;
@@ -135,7 +142,50 @@ interface Report {
   };
   canWrite: boolean;
   canExport: boolean;
+  issue?: {
+    ended: boolean;
+    beforeStart: boolean;
+    issued: IssuedSummary | null;
+    cancelledCodes: string[];
+    canIssue: boolean;
+  };
 }
+type IssuedState = 'issued' | 'superseded' | 'cancelled';
+interface IssuedSummary {
+  _id: string;
+  code: string;
+  issuedAt: string;
+  issuedByName: string;
+  state: IssuedState;
+  stateAr: string;
+}
+interface IssuedRow extends IssuedSummary {
+  /** The kind of report (`monthly`). */
+  kind: string;
+  period: string;
+  amendsId: string | null;
+  amendsCode: string | null;
+  amendmentReason: string;
+  amendedById: string | null;
+  amendedByCode: string | null;
+  cancelledAt: string | null;
+  cancelledByName: string;
+  cancelReason: string;
+}
+interface IssuedDetail extends IssuedRow {
+  /** The report as it was at the issue: the same shape as the live one, without the caller's rights. */
+  report: Omit<Report, 'canWrite' | 'canExport' | 'issue'>;
+  canAct: boolean;
+  canExport: boolean;
+}
+const ISSUED_TONE: Record<IssuedState, 'green' | 'amber' | 'red'> = {
+  issued: 'green',
+  superseded: 'amber',
+  cancelled: 'red',
+};
+/** A link that looks like a secondary button, 44px high. */
+const LINK_BUTTON =
+  'inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50';
 
 const nf3 = new Intl.NumberFormat('ar-SA-u-nu-latn', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 const nf2 = new Intl.NumberFormat('ar-SA-u-nu-latn', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -153,9 +203,27 @@ const STATUS_TONE: Record<string, 'green' | 'red' | 'blue' | 'slate'> = {
 };
 
 export function OpsMonthlyReportPage() {
+  const [sp] = useSearchParams();
+  const issued = sp.get('issued');
+  return issued ? <IssuedReportPage id={issued} /> : <LiveReportPage />;
+}
+
+/** Download a workbook the API builds. */
+async function downloadXlsx(path: string, name: string) {
+  const res = await api<Response>(path, { raw: true });
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+function LiveReportPage() {
   const { t } = useTranslation();
   const toast = useToast();
   const [sp, setSp] = useSearchParams();
+  const [issuing, setIssuing] = useState(false);
   const period = sp.get('period') ?? riyadhToday().slice(0, 7);
   const q = useQuery({
     queryKey: ['ops', 'monthly', period],
@@ -163,15 +231,8 @@ export function OpsMonthlyReportPage() {
     enabled: /^\d{4}-\d{2}$/.test(period),
   });
   const download = useMutation({
-    mutationFn: async () => {
-      const res = await api<Response>(`/ops/reports/monthly/xlsx?period=${period}`, { raw: true });
-      const url = URL.createObjectURL(await res.blob());
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `ops-monthly-report-${period}.xlsx`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    },
+    mutationFn: () =>
+      downloadXlsx(`/ops/reports/monthly/xlsx?period=${period}`, `ops-monthly-report-${period}.xlsx`),
     onError: (err) => toast(errorMessage(err), 'error'),
   });
   const d = q.data;
@@ -195,6 +256,9 @@ export function OpsMonthlyReportPage() {
                 {t('ops.monthly.excel')}
               </Button>
             )}
+            {d?.issue?.canIssue && (
+              <Button onClick={() => setIssuing(true)}>{t('ops.monthly.issue.issue')}</Button>
+            )}
           </>
         }
       />
@@ -204,31 +268,340 @@ export function OpsMonthlyReportPage() {
         <Spinner />
       ) : (
         <div className="space-y-4">
-          <dl className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white p-3 text-sm sm:grid-cols-4">
-            <HeadItem label={t('ops.monthly.year')}>{d.year}</HeadItem>
-            <HeadItem label={t('ops.monthly.month')}>{d.month}</HeadItem>
-            <HeadItem label={t('ops.monthly.responsible')}>
-              {d.responsible.join(t('ops.common.sep')) || '—'}
-            </HeadItem>
-            <HeadItem label={t('ops.monthly.period')}>
-              <span dir="ltr">
-                {d.from} — {d.to}
-              </span>
-            </HeadItem>
-          </dl>
-          <Satisfaction s={d.satisfaction} />
-          <Card title={t('ops.monthly.sections.onTime')}>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {d.onTime.blocks.map((b) => (
-                <BlockCard key={b.key} b={b} period={period} canWrite={d.canWrite} />
-              ))}
-            </div>
-            <NoteBox period={period} section="onTime" cell={d.onTime.note} canWrite={d.canWrite} />
-          </Card>
-          <SalesCard d={d} period={period} />
+          <DraftStanding d={d} />
+          <ReportBody d={d} period={period} />
+          <IssuedList />
         </div>
       )}
+      {issuing && d && <IssueDialog period={period} onClose={() => setIssuing(false)} />}
     </>
+  );
+}
+
+/** The figures of a report, live or issued: the head and the template's three sections. */
+function ReportBody({ d, period }: { d: Report; period: string }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <dl className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white p-3 text-sm sm:grid-cols-4">
+        <HeadItem label={t('ops.monthly.year')}>{d.year}</HeadItem>
+        <HeadItem label={t('ops.monthly.month')}>{d.month}</HeadItem>
+        <HeadItem label={t('ops.monthly.responsible')}>
+          {d.responsible.join(t('ops.common.sep')) || '—'}
+        </HeadItem>
+        <HeadItem label={t('ops.monthly.period')}>
+          <span dir="ltr">
+            {d.from} — {d.to}
+          </span>
+        </HeadItem>
+      </dl>
+      <Satisfaction s={d.satisfaction} />
+      <Card title={t('ops.monthly.sections.onTime')}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {d.onTime.blocks.map((b) => (
+            <BlockCard key={b.key} b={b} period={period} canWrite={d.canWrite} />
+          ))}
+        </div>
+        <NoteBox period={period} section="onTime" cell={d.onTime.note} canWrite={d.canWrite} />
+      </Card>
+      <SalesCard d={d} period={period} />
+    </>
+  );
+}
+
+/**
+ * The live view is a draft, never the official report (POL-ADM-001): it says so, names the month's issued report and
+ * its code when there is one, or says when the month may be issued.
+ */
+function DraftStanding({ d }: { d: Report }) {
+  const { t } = useTranslation();
+  const issue = d.issue;
+  return (
+    <Alert kind="warning">
+      <p className="font-medium">{t('ops.monthly.issue.draftBanner')}</p>
+      {issue?.issued ? (
+        <p className="mt-1 flex flex-wrap items-center gap-x-2">
+          <span>{t('ops.monthly.issue.issuedBanner', { code: issue.issued.code })}</span>
+          <Link
+            className={cx('font-medium text-brand-700 hover:underline', TAP)}
+            to={`/ops/monthly-report?issued=${issue.issued._id}`}
+          >
+            {t('ops.monthly.issue.openIssued')}
+          </Link>
+        </p>
+      ) : issue?.beforeStart ? (
+        <p className="mt-1">
+          {t('ops.monthly.issue.draftBeforeStart', { first: OPS_REPORT_ISSUE_FIRST_PERIOD })}
+        </p>
+      ) : issue?.canIssue ? (
+        <p className="mt-1">{t('ops.monthly.issue.draftCanIssue')}</p>
+      ) : issue && !issue.ended ? (
+        <p className="mt-1">{t('ops.monthly.issue.draftNotEnded')}</p>
+      ) : null}
+      {!issue?.issued && !!issue?.cancelledCodes?.length && (
+        <p className="mt-1">
+          {t('ops.monthly.issue.cancelledBefore', { codes: issue.cancelledCodes.join(t('ops.common.sep')) })}
+        </p>
+      )}
+    </Alert>
+  );
+}
+
+/** «إصدار نهائي»: the month as it is now becomes the issued report, with its official code. */
+function IssueDialog({ period, onClose }: { period: string; onClose: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const nav = useNavigate();
+  const issue = useMutation({
+    mutationFn: () => post<IssuedRow>('/ops/reports/monthly/issue', { period }),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['ops', 'monthly'] });
+      toast(t('ops.monthly.issue.issuedToast', { code: r.code }));
+      onClose();
+      nav(`/ops/monthly-report?issued=${r._id}`);
+    },
+    onError: (err) => toast(errorMessage(err), 'error'),
+  });
+  return (
+    <Dialog open onClose={onClose} title={t('ops.monthly.issue.confirmTitle', { period })}>
+      <p className="text-sm text-slate-700">{t('ops.monthly.issue.confirmText')}</p>
+      <FormActions className="mt-4">
+        <Button variant="secondary" onClick={onClose}>
+          {t('actions.cancel')}
+        </Button>
+        <Button onClick={() => issue.mutate()} loading={issue.isPending}>
+          {t('ops.monthly.issue.confirm')}
+        </Button>
+      </FormActions>
+    </Dialog>
+  );
+}
+
+/** «التقارير الصادرة»: code, month, issue date, issuer and state — newest month first. */
+function IssuedList() {
+  const { t } = useTranslation();
+  const { formatDate } = usePrefs();
+  const q = useQuery({
+    queryKey: ['ops', 'monthly', 'issued'],
+    queryFn: () => get<{ items: IssuedRow[] }>('/ops/reports/monthly/issued', { cache: 'no-store' }),
+  });
+  return (
+    <Card title={t('ops.monthly.issue.listTitle')}>
+      {q.isError ? (
+        <QueryError error={q.error} onRetry={() => q.refetch()} />
+      ) : !q.data ? (
+        <Spinner />
+      ) : !q.data.items.length ? (
+        <p className="text-sm text-slate-500">{t('ops.monthly.issue.listEmpty')}</p>
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {q.data.items.map((r) => (
+            <li key={r._id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <div className="min-w-0">
+                <Link
+                  className={cx('font-mono font-semibold text-brand-700 hover:underline', TAP)}
+                  dir="ltr"
+                  to={`/ops/monthly-report?issued=${r._id}`}
+                >
+                  {r.code}
+                </Link>
+                <div className="text-xs text-slate-600">
+                  {t('ops.monthly.month')}: <span dir="ltr">{r.period}</span>
+                  {t('ops.common.sep')}
+                  {t('ops.monthly.issue.issuedAt')}: {formatDate(r.issuedAt)}
+                  {t('ops.common.sep')}
+                  {t('ops.monthly.issue.issuedBy')}: {r.issuedByName || '—'}
+                </div>
+              </div>
+              <Badge tone={ISSUED_TONE[r.state]}>{r.stateAr}</Badge>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/** One issued report: its code first, its state and issue, the frozen figures, and the manager's two actions. */
+function IssuedReportPage({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const { formatDate, formatDateTime } = usePrefs();
+  const [acting, setActing] = useState<'amend' | 'cancel' | null>(null);
+  const q = useQuery({
+    queryKey: ['ops', 'monthly', 'issued', id],
+    queryFn: () => get<IssuedDetail>(`/ops/reports/monthly/issued/${id}`, { cache: 'no-store' }),
+  });
+  const r = q.data;
+  const download = useMutation({
+    mutationFn: () => downloadXlsx(`/ops/reports/monthly/issued/${id}/xlsx`, `${r?.code ?? id}.xlsx`),
+    onError: (err) => toast(errorMessage(err), 'error'),
+  });
+  return (
+    <>
+      <PageHeader
+        title={t('ops.monthly.issue.issuedTitle')}
+        subtitle={t('ops.monthly.issue.issuedSubtitle')}
+        actions={
+          r && (
+            <>
+              <Link className={LINK_BUTTON} to={`/ops/monthly-report?period=${r.period}`}>
+                {t('ops.monthly.issue.backToLive')}
+              </Link>
+              {r.canExport && (
+                <Button variant="secondary" onClick={() => download.mutate()} loading={download.isPending}>
+                  {t('ops.monthly.excel')}
+                </Button>
+              )}
+              {r.canAct && (
+                <>
+                  <Button variant="secondary" onClick={() => setActing('amend')}>
+                    {t('ops.monthly.issue.amend')}
+                  </Button>
+                  <Button variant="danger" onClick={() => setActing('cancel')}>
+                    {t('ops.monthly.issue.cancel')}
+                  </Button>
+                </>
+              )}
+            </>
+          )
+        }
+      />
+      {q.isError ? (
+        <QueryError error={q.error} onRetry={() => q.refetch()} />
+      ) : !r ? (
+        <Spinner />
+      ) : (
+        <div className="space-y-4">
+          <section className="rounded-xl border border-slate-200 bg-white p-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="min-w-0">
+                <div className="text-xs text-slate-500">{t('ops.monthly.issue.code')}</div>
+                <div dir="ltr" className="break-all font-mono text-2xl font-bold text-slate-900">
+                  {r.code}
+                </div>
+              </div>
+              <Badge tone={ISSUED_TONE[r.state]}>{r.stateAr}</Badge>
+            </div>
+            <dl className="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
+              <HeadItem label={t('ops.monthly.month')}>
+                <span dir="ltr">{r.period}</span>
+              </HeadItem>
+              <HeadItem label={t('ops.monthly.issue.issuedAt')}>{formatDateTime(r.issuedAt)}</HeadItem>
+              <HeadItem label={t('ops.monthly.issue.issuedBy')}>{r.issuedByName || '—'}</HeadItem>
+            </dl>
+            <div className="mt-3 space-y-1 text-sm">
+              {r.amendsCode && r.amendsId && (
+                <p>
+                  <Link
+                    className={cx('text-brand-700 hover:underline', TAP)}
+                    to={`/ops/monthly-report?issued=${r.amendsId}`}
+                  >
+                    {t('ops.monthly.issue.amendsLine', { code: r.amendsCode, reason: r.amendmentReason })}
+                  </Link>
+                </p>
+              )}
+              {r.amendedByCode && r.amendedById && (
+                <p>
+                  <Link
+                    className={cx('text-brand-700 hover:underline', TAP)}
+                    to={`/ops/monthly-report?issued=${r.amendedById}`}
+                  >
+                    {t('ops.monthly.issue.amendedByLine', { code: r.amendedByCode })}
+                  </Link>
+                </p>
+              )}
+              {r.state === 'cancelled' && (
+                <p className="text-red-700">
+                  {t('ops.monthly.issue.cancelledLine', {
+                    at: r.cancelledAt ? formatDate(r.cancelledAt) : '—',
+                    name: r.cancelledByName || '—',
+                    reason: r.cancelReason,
+                  })}
+                </p>
+              )}
+            </div>
+            <div className="mt-3">
+              <Alert kind={r.state === 'issued' ? 'success' : 'warning'}>
+                {r.state === 'issued' ? t('ops.monthly.issue.official') : t('ops.monthly.issue.notCurrent')}
+              </Alert>
+            </div>
+          </section>
+          <ReportBody d={{ ...r.report, canWrite: false, canExport: false }} period={r.period} />
+        </div>
+      )}
+      {acting && r && <ReasonDialog row={r} kind={acting} onClose={() => setActing(null)} />}
+    </>
+  );
+}
+
+/** «إصدار معدّل» or «إلغاء» of an issued report, each with its required reason. */
+function ReasonDialog({
+  row,
+  kind,
+  onClose,
+}: {
+  row: IssuedRow;
+  kind: 'amend' | 'cancel';
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const nav = useNavigate();
+  const [reason, setReason] = useState('');
+  const act = useMutation({
+    mutationFn: () =>
+      post<IssuedRow>(`/ops/reports/monthly/issued/${row._id}/${kind}`, { reason: reason.trim() }),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['ops', 'monthly'] });
+      toast(
+        kind === 'amend'
+          ? t('ops.monthly.issue.amended', { code: r.code })
+          : t('ops.monthly.issue.cancelled'),
+      );
+      onClose();
+      if (kind === 'amend') nav(`/ops/monthly-report?issued=${r._id}`);
+    },
+    onError: (err) => toast(errorMessage(err), 'error'),
+  });
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t(kind === 'amend' ? 'ops.monthly.issue.amendTitle' : 'ops.monthly.issue.cancelTitle', {
+        code: row.code,
+      })}
+    >
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          act.mutate();
+        }}
+      >
+        <p className="text-sm text-slate-700">
+          {t(kind === 'amend' ? 'ops.monthly.issue.amendText' : 'ops.monthly.issue.cancelText')}
+        </p>
+        <Field label={t('ops.monthly.issue.reason')} required>
+          <Textarea rows={3} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+        <FormActions>
+          <Button type="button" variant="secondary" onClick={onClose}>
+            {t('actions.cancel')}
+          </Button>
+          <Button
+            type="submit"
+            variant={kind === 'cancel' ? 'danger' : 'primary'}
+            loading={act.isPending}
+            disabled={!reason.trim()}
+          >
+            {kind === 'amend' ? t('ops.monthly.issue.amend') : t('ops.monthly.issue.cancel')}
+          </Button>
+        </FormActions>
+      </form>
+    </Dialog>
   );
 }
 
