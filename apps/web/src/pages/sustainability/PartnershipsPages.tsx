@@ -13,6 +13,7 @@ import { FilterBar } from '@/shared/ui/FilterBar';
 import { useToast } from '@/shared/ui/Toast';
 import { query, useEntities, type ActionView, type LogRow, type Tone } from './_data';
 import { Attachments, FilesInput, LogList, Row, TAP, TAP_ROW, useFiles } from './_ui';
+import { DocNumber } from './_coding';
 
 /**
  * الشراكات والمسؤولية المجتمعية [SUS §5.2, §2.2]: partners, the feasibility study, the follow-up owner and the action
@@ -26,6 +27,8 @@ interface Meta {
   recommendations: string[];
   reviewMonths: number;
   members: { userId: string; fullNameAr: string }[];
+  /** POL-ADM-001 [DECISIONS §47 NUM2]: the registry's classifications per kind — `CTR-*` for an agreement, `MOU-*` for an MoU. */
+  codeClassifications: Record<'mou' | 'agreement', { code: string; nameAr: string; nameEn: string; active: boolean }[]>;
   can: { create: boolean; approveAgreements: boolean; viewGrants: boolean; createGrant: boolean; viewLeads: boolean };
 }
 export const usePartnershipsMeta = () => useQuery({ queryKey: ['sus', 'partnerships', 'meta'], queryFn: () => get<Meta>('/sustainability/partnerships/meta'), staleTime: 5 * 60_000 });
@@ -56,6 +59,15 @@ interface AgreementCard {
   kindAr: string;
   title: string;
   version: number;
+  /** The official code from the executive's approval on (none for a draft, nor for a document approved before the policy). */
+  code: string | null;
+  codeClassification: string | null;
+  codeClassificationAr: string;
+  /** A new version of a document that has its code: its classification is the original's and cannot change. */
+  codeClassificationFixed: boolean;
+  /** The code's state in «سجل الترميز»: «ملغي» for a terminated document, «مستبدل بإصدار معدّل» once a new version is approved. */
+  codeState: 'approved' | 'cancelled' | 'superseded' | null;
+  codeStateAr: string | null;
   state: string;
   stateAr: string;
   fileAttachmentId: string;
@@ -292,6 +304,7 @@ export function PartnershipPage() {
   const [sheet, setSheet] = useState<Sheet>(null);
   const [acting, setActing] = useState<{ agreement: AgreementCard; action: ActionView } | null>(null);
   const [revising, setRevising] = useState<AgreementCard | null>(null);
+  const [editing, setEditing] = useState<AgreementCard | null>(null);
   if (q.isError) return <QueryError error={q.error} onRetry={() => q.refetch()} />;
   if (q.isLoading || !q.data) return <Spinner />;
   const p = q.data;
@@ -364,7 +377,7 @@ export function PartnershipPage() {
             ) : (
               <ul className="space-y-3">
                 {p.agreements.map((a) => (
-                  <AgreementItem key={a._id} a={a} onAct={(action) => setActing({ agreement: a, action })} onRevise={() => setRevising(a)} />
+                  <AgreementItem key={a._id} a={a} onAct={(action) => setActing({ agreement: a, action })} onRevise={() => setRevising(a)} onEdit={() => setEditing(a)} />
                 ))}
               </ul>
             )}
@@ -402,6 +415,7 @@ export function PartnershipPage() {
       {sheet === 'review' && <ReviewDialog p={p} onClose={() => setSheet(null)} />}
       {sheet === 'task' && <TaskDialog sourceType="sustainability_partnership" sourceId={p._id} onClose={() => setSheet(null)} />}
       {revising && <AgreementDialog partnershipId={p._id} revise={revising} onClose={() => setRevising(null)} />}
+      {editing && <AgreementEditDialog agreement={editing} onClose={() => setEditing(null)} />}
       {acting && <AgreementActionDialog {...acting} onClose={() => setActing(null)} />}
     </>
   );
@@ -410,19 +424,28 @@ export function PartnershipPage() {
 /** The states in which the signed copy can still come («لم تُرفع بعد — تُرفع عند التوقيع»). */
 const UNSIGNED_STATES: string[] = ['draft', 'awaiting_approval', 'approved', 'returned'];
 
-function AgreementItem({ a, onAct, onRevise, showPartnership = false }: { a: AgreementCard; onAct: (action: ActionView) => void; onRevise?: () => void; showPartnership?: boolean }) {
+function AgreementItem({ a, onAct, onRevise, onEdit, showPartnership = false }: { a: AgreementCard; onAct: (action: ActionView) => void; onRevise?: () => void; onEdit?: () => void; showPartnership?: boolean }) {
   const { t } = useTranslation();
   const { formatDate, formatDateTime } = usePrefs();
   return (
     <li className="rounded-lg border border-slate-100 p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-medium">
-          <span className="tabular">{a.number}</span>
-          {` — ${a.kindAr}: ${a.title}`}
-          {a.version > 1 && <span className="text-slate-500">{` (${t('sus.impact.version')} ${a.version})`}</span>}
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 font-medium">
+          {/* POL-ADM-001 [DECISIONS §47 NUM2]: the official code over the internal reference; a draft says it has none. */}
+          <DocNumber code={a.code} number={a.number} pending={['draft', 'returned'].includes(a.state) ? 'draft' : a.state === 'awaiting_approval' ? 'approval' : 'none'} />
+          <span>
+            {`${a.kindAr}: ${a.title}`}
+            {a.version > 1 && <span className="text-slate-500">{` (${t('sus.impact.version')} ${a.version})`}</span>}
+          </span>
         </span>
         <Badge tone={A_TONE[a.state]}>{a.stateAr}</Badge>
       </div>
+      {a.codeClassification && (
+        <div className="mt-1 text-xs text-slate-500">
+          {`${t('sus.coding.classification')}: ${a.codeClassification} — ${a.codeClassificationAr}`}
+          {a.codeState && a.codeState !== 'approved' && <span className="text-amber-700">{` · ${t('sus.coding.codeState', { state: a.codeStateAr })}`}</span>}
+        </div>
+      )}
       {showPartnership && (
         <Link className={cx('text-brand-700 hover:underline', TAP)} to={`/sustainability/partnerships/${a.partnershipId}`}>
           {a.partnershipLabel}
@@ -456,6 +479,12 @@ function AgreementItem({ a, onAct, onRevise, showPartnership = false }: { a: Agr
         {a.can.revise && onRevise && (
           <Button variant="secondary" onClick={onRevise}>
             {t('sus.agreements.revise')}
+          </Button>
+        )}
+        {/* A draft or a returned document is edited, its coding classification included (DECISIONS §47 NUM2). */}
+        {a.can.edit && onEdit && (
+          <Button variant="secondary" onClick={onEdit}>
+            {t('sus.agreements.edit')}
           </Button>
         )}
       </div>
@@ -552,20 +581,84 @@ function StateDialog({ p, onClose }: { p: PartnershipFull; onClose: () => void }
   );
 }
 
+/** The coding classification of a document, from the registry's classifications of its kind (a stopped one only if it is the current one). */
+function ClassificationSelect({ kind, value, fixed, auto, error, onChange }: { kind: 'mou' | 'agreement'; value: string; fixed: boolean; auto: boolean; error?: string; onChange: (code: string) => void }) {
+  const { t } = useTranslation();
+  const meta = usePartnershipsMeta();
+  const options = (meta.data?.codeClassifications[kind] ?? []).filter((c) => c.active || c.code === value);
+  const stopped = options.some((c) => c.code === value && !c.active);
+  return (
+    <Field label={t('sus.coding.classification')} hint={t(fixed ? 'sus.coding.classificationFixed' : stopped ? 'sus.coding.classificationStopped' : 'sus.coding.classificationHint')} error={error}>
+      <Select value={value} disabled={fixed} onChange={(e) => onChange(e.target.value)}>
+        {auto && !fixed && <option value="">{t('sus.coding.classificationAuto')}</option>}
+        {options.map((c) => (
+          <option key={c.code} value={c.code}>
+            {`${c.code} — ${c.nameAr}${c.active ? '' : ` (${t('sus.coding.stopped')})`}`}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  );
+}
+
+/** Edit a draft or a returned document: its title, dates, notes and coding classification (PATCH; the API refuses an approved one). */
+function AgreementEditDialog({ agreement, onClose }: { agreement: AgreementCard; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [f, setF] = useState({ title: agreement.title, startDate: agreement.startDate ?? '', endDate: agreement.endDate ?? '', notes: agreement.notes, codeClassification: agreement.codeClassification ?? '' });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const save = useSave(
+    () =>
+      patch(`/sustainability/agreements/${agreement._id}`, {
+        title: f.title.trim(),
+        ...(f.startDate ? { startDate: f.startDate } : {}),
+        ...(f.endDate ? { endDate: f.endDate } : {}),
+        ...(f.notes.trim() ? { notes: f.notes.trim() } : {}),
+        ...(f.codeClassification && !agreement.codeClassificationFixed ? { codeClassification: f.codeClassification } : {}),
+      }),
+    onClose,
+    setErrors,
+  );
+  return (
+    <Dialog open onClose={onClose} title={`${t('sus.agreements.edit')} — ${agreement.number}`}>
+      <div className="space-y-3">
+        <Field label={t('sus.agreements.titleField')} required error={errors.title}>
+          <Input value={f.title} onChange={(e) => setF((s) => ({ ...s, title: e.target.value }))} />
+        </Field>
+        <ClassificationSelect kind={agreement.kind} value={f.codeClassification} fixed={agreement.codeClassificationFixed} auto={!agreement.codeClassification} error={errors.codeClassification} onChange={(code) => setF((s) => ({ ...s, codeClassification: code }))} />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label={t('sus.partnerships.start')}>
+            <DateInput value={f.startDate} onChange={(e) => setF((s) => ({ ...s, startDate: e.target.value }))} />
+          </Field>
+          <Field label={t('sus.partnerships.end')} error={errors.endDate}>
+            <DateInput value={f.endDate} onChange={(e) => setF((s) => ({ ...s, endDate: e.target.value }))} />
+          </Field>
+        </div>
+        <Field label={t('sus.common.notes')}>
+          <Textarea rows={2} value={f.notes} onChange={(e) => setF((s) => ({ ...s, notes: e.target.value }))} />
+        </Field>
+        <Footer onClose={onClose} onSave={() => save.mutate()} loading={save.isPending} disabled={f.title.trim().length < 2} />
+      </div>
+    </Dialog>
+  );
+}
+
 function AgreementDialog({ partnershipId, revise, onClose }: { partnershipId: string; revise?: AgreementCard; onClose: () => void }) {
   const { t } = useTranslation();
-  const [f, setF] = useState({ kind: revise?.kind ?? 'mou', title: revise?.title ?? '', startDate: revise?.startDate ?? '', endDate: revise?.endDate ?? '', notes: '' });
+  // A new version of a document that has its code stays in the original's classification (its code is «إصدار معدّل»).
+  const fixed = revise?.code ? revise.codeClassification : null;
+  const [f, setF] = useState({ kind: revise?.kind ?? 'mou', title: revise?.title ?? '', startDate: revise?.startDate ?? '', endDate: revise?.endDate ?? '', notes: '', codeClassification: fixed ?? revise?.codeClassification ?? '' });
   const [files, setFiles] = useFiles();
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const body = () => ({ kind: f.kind, title: f.title.trim(), fileAttachmentId: files[files.length - 1]?.attachmentId, ...(f.startDate ? { startDate: f.startDate } : {}), ...(f.endDate ? { endDate: f.endDate } : {}), ...(f.notes.trim() ? { notes: f.notes.trim() } : {}) });
+  // Empty: the server's default by kind (DECISIONS §47 NUM2).
+  const body = () => ({ kind: f.kind, title: f.title.trim(), fileAttachmentId: files[files.length - 1]?.attachmentId, ...(f.startDate ? { startDate: f.startDate } : {}), ...(f.endDate ? { endDate: f.endDate } : {}), ...(f.notes.trim() ? { notes: f.notes.trim() } : {}), ...(f.codeClassification && !fixed ? { codeClassification: f.codeClassification } : {}) });
   const save = useSave(() => (revise ? post(`/sustainability/agreements/${revise._id}/revise`, body()) : post(`/sustainability/partnerships/${partnershipId}/agreements`, body())), onClose, setErrors);
   return (
-    <Dialog open onClose={onClose} title={revise ? `${t('sus.agreements.revise')} — ${revise.number}` : t('sus.agreements.add')}>
+    <Dialog open onClose={onClose} title={revise ? `${t('sus.agreements.revise')} — ${revise.code ?? revise.number}` : t('sus.agreements.add')}>
       <div className="space-y-3">
         <Alert kind="info">{t(revise ? 'sus.agreements.reviseHint' : 'sus.agreements.addHint')}</Alert>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[10rem_1fr]">
           <Field label={t('sus.agreements.kind')} required>
-            <Select value={f.kind} disabled={!!revise} onChange={(e) => setF((s) => ({ ...s, kind: e.target.value as 'mou' | 'agreement' }))}>
+            <Select value={f.kind} disabled={!!revise} onChange={(e) => setF((s) => ({ ...s, kind: e.target.value as 'mou' | 'agreement', codeClassification: '' }))}>
               {SUS_AGREEMENT_KINDS.map((k) => (
                 <option key={k} value={k}>
                   {SUS_AGREEMENT_KIND_AR[k]}
@@ -577,6 +670,7 @@ function AgreementDialog({ partnershipId, revise, onClose }: { partnershipId: st
             <Input value={f.title} onChange={(e) => setF((s) => ({ ...s, title: e.target.value }))} />
           </Field>
         </div>
+        <ClassificationSelect kind={f.kind} value={f.codeClassification} fixed={!!fixed} auto error={errors.codeClassification} onChange={(code) => setF((s) => ({ ...s, codeClassification: code }))} />
         <Field label={t('sus.agreements.file')} hint={t('sus.agreements.fileHint')} required error={errors.fileAttachmentId}>
           <FilesInput files={files} onChange={setFiles} />
         </Field>
@@ -606,7 +700,7 @@ function AgreementActionDialog({ agreement, action, onClose }: { agreement: Agre
   const sign = action.code === 'sign';
   const run = useSave(() => post(`/sustainability/agreements/${agreement._id}/actions`, { action: action.code, ...(reason.trim() ? { reason: reason.trim() } : {}), ...(sign ? { signedAttachmentId: files[files.length - 1]?.attachmentId, startDate: dates.startDate, ...(dates.endDate ? { endDate: dates.endDate } : {}) } : {}) }), onClose, setErrors);
   return (
-    <Dialog open onClose={onClose} title={`${action.labelAr} — ${agreement.number}`}>
+    <Dialog open onClose={onClose} title={`${action.labelAr} — ${agreement.code ?? agreement.number}`}>
       <div className="space-y-3">
         <p className="text-sm">{`${agreement.kindAr}: ${agreement.title}`}</p>
         {action.code === 'approve' && (
@@ -724,6 +818,7 @@ export function AgreementsPage() {
   const state = sp.get('state') ?? '';
   const q = useQuery({ queryKey: ['sus', 'agreements', state], queryFn: () => get<{ items: AgreementCard[]; total: number; awaiting: number }>(`/sustainability/agreements${query({ state })}`) });
   const [acting, setActing] = useState<{ agreement: AgreementCard; action: ActionView } | null>(null);
+  const [editing, setEditing] = useState<AgreementCard | null>(null);
   return (
     <>
       <PageHeader title={t('sus.agreements.pageTitle')} subtitle={t('sus.agreements.subtitle')} />
@@ -744,10 +839,11 @@ export function AgreementsPage() {
       ) : (
         <ul className="space-y-3">
           {q.data.items.map((a) => (
-            <AgreementItem key={a._id} a={a} showPartnership onAct={(action) => setActing({ agreement: a, action })} />
+            <AgreementItem key={a._id} a={a} showPartnership onAct={(action) => setActing({ agreement: a, action })} onEdit={() => setEditing(a)} />
           ))}
         </ul>
       )}
+      {editing && <AgreementEditDialog agreement={editing} onClose={() => setEditing(null)} />}
       {acting && <AgreementActionDialog {...acting} onClose={() => setActing(null)} />}
     </>
   );

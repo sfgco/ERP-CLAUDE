@@ -42,6 +42,10 @@ const API2: Row[] = [
   ['post', '/ops/reports/monthly/notes'],
   ['post', '/ops/reports/monthly/evidence'],
   ['post', '/ops/reports/monthly/app-counts'],
+  // NUM2 [POL-ADM-001; DECISIONS §47 «NUM2: التشغيل»]: «إصدار نهائي», «إصدار معدّل» and «إلغاء» of the monthly report
+  ['post', '/ops/reports/monthly/issue'],
+  ['post', `/ops/reports/monthly/issued/${UNKNOWN}/amend`],
+  ['post', `/ops/reports/monthly/issued/${UNKNOWN}/cancel`],
   // the intake's and the visits' desk steps, and moving a visit (the review of QA-d)
   ['patch', `/ops/requests/sales_request/${UNKNOWN}`],
   ['post', `/ops/requests/sales_request/${UNKNOWN}/actions`],
@@ -217,6 +221,9 @@ describe('QA API-2, API-3 — a write checks the caller before the body and the 
       [t.opsManager, ['post', '/ops/containers'], 400],
       [t.opsManager, ['post', '/ops/teams'], 400],
       [t.opsManager, ['post', '/ops/reports/monthly/notes'], 400],
+      [t.opsManager, ['post', '/ops/reports/monthly/issue'], 400],
+      [t.opsManager, ['post', `/ops/reports/monthly/issued/${UNKNOWN}/amend`], 400],
+      [t.opsManager, ['post', `/ops/reports/monthly/issued/${UNKNOWN}/cancel`], 400],
       [t.opsField, ['post', '/ops/containers/move'], 400],
       [t.salesRep, ['post', `/sales/requests/${UNKNOWN}/transition`], 400],
       [t.finance, ['post', '/finance/cost-centres'], 400],

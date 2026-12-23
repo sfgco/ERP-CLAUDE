@@ -52,8 +52,8 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
   {
     code: 'ops',
     roles: ['employee', 'department_manager'],
-    // OR6 [DECISIONS §44 N5]: «التقرير الشهري».
-    endpoints: ['/ops/meta', '/ops/home', '/ops/requests', '/ops/settings', '/ops/teams', '/ops/visits', '/ops/visits/day', '/ops/weights', '/ops/materials', '/ops/containers', '/ops/vehicles', '/ops/deliveries', '/ops/dashboard', '/ops/finance/operations', '/ops/reports/monthly'],
+    // OR6 [DECISIONS §44 N5]: «التقرير الشهري»; NUM2 [DECISIONS §47]: «التقارير الصادرة».
+    endpoints: ['/ops/meta', '/ops/home', '/ops/requests', '/ops/settings', '/ops/teams', '/ops/visits', '/ops/visits/day', '/ops/weights', '/ops/materials', '/ops/containers', '/ops/vehicles', '/ops/deliveries', '/ops/dashboard', '/ops/finance/operations', '/ops/reports/monthly', '/ops/reports/monthly/issued'],
     permissions: ['ops.jobs', 'ops.visits', 'ops.receipts', 'ops.containers', 'ops.vehicles', 'ops.teams', 'ops.lists', 'ops.dashboard', 'ops.reports'],
   },
   {

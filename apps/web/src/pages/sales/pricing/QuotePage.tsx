@@ -97,8 +97,18 @@ export function QuotePage() {
   return (
     <>
       <PageHeader
-        title={`${d.number}${d.version > 1 ? ` (v${d.version})` : ''}`}
-        subtitle={d.customerName}
+        title={`${d.code ?? d.number}${d.version > 1 ? ` (v${d.version})` : ''}`}
+        subtitle={[
+          d.customerName,
+          // The official code from the approval on; before it the record's number only (DECISIONS §47 NUM2).
+          d.code
+            ? t('sales.coding.internalRef', { number: d.number })
+            : ['draft', 'pending_approval'].includes(d.state)
+              ? t('sales.coding.pendingQuote')
+              : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')}
         actions={
           <>
             <Badge tone={quoteTone[d.state]}>{d.stateAr}</Badge>

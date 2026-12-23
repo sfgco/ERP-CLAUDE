@@ -722,8 +722,8 @@ function RequestPage({ kind }: { kind: RequestKind }) {
               {r.certificate !== undefined && (
                 <Row label={t('sus.cert.one')}>
                   {r.certificate ? (
-                    <button type="button" className={cx('text-brand-700 hover:underline tabular', TAP)} onClick={() => downloadAttachment(r.certificate!.attachmentId)}>
-                      {r.certificate.number}
+                    <button type="button" dir="ltr" className={cx('text-brand-700 hover:underline tabular', TAP)} onClick={() => downloadAttachment(r.certificate!.attachmentId)}>
+                      {r.certificate.code ?? r.certificate.number}
                     </button>
                   ) : (
                     <Link className={cx('text-brand-700 hover:underline', TAP)} to="/sustainability/certificates">

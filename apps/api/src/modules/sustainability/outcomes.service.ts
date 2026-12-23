@@ -12,7 +12,8 @@ import { storage } from '../../core/files/storage';
 import { escapeHtml, htmlDocument } from '../../core/templates/render';
 import { riyadhDate } from '../../core/dates/businessDays';
 import { withTransaction } from '../../db';
-import { OID, financeUserIds, perm, stageRelations, sustainabilityManagerUserIds, wide } from './access';
+import { OID, financeUserIds, perm, stageRelations, sustainabilityDepartmentId, sustainabilityManagerUserIds, wide } from './access';
+import { issueCertificateCode, readyCodingRegistry } from './coding';
 import { SusCertificate, SusInitiative, SusRevenue } from './model';
 import { findReceipts } from '../ops/weights/receipts';
 import { entityNames, logEvent, materialNames } from './service';
@@ -45,7 +46,10 @@ const certCard = (c: InstanceType<typeof SusCertificate> | (Record<string, unkno
   const x = c as any;
   return {
     _id: String(x._id),
+    /** The record's number `CRT-…` — the internal reference. */
     number: x.number as string,
+    /** POL-ADM-001 [DECISIONS §47 NUM2]: the official code printed on the certificate; null for one issued before the policy. */
+    code: (x.code ?? null) as string | null,
     initiativeId: String(x.initiativeId),
     initiativeNumber: x.initiativeNumber as string,
     initiativeName: x.initiativeName as string,
@@ -96,27 +100,34 @@ export async function issueCertificate(req: AuthedRequest, initiativeId: string)
   const entityName = entity.get(String(i.entityId)) ?? '';
   const now = new Date();
   const number = await nextNumber('certificate');
-  // Wording is provisional until the department sends its own (DECISIONS §26 Q3 «مؤقت حتى اعتماد المالك»).
-  const body = `<div style="text-align:center"><h2>${escapeHtml(orgName)}</h2><h3>شهادة شكر وتقدير</h3><p>رقم: ${escapeHtml(number)} · التاريخ: ${escapeHtml(riyadhDate(now))}</p></div>
+  const actor = actorFrom(req);
+  const departmentId = await sustainabilityDepartmentId();
+  // NUM2 [POL-ADM-001; DECISIONS §47]: the manager's issue is the certificate's final approval, so its code `CRT-CMP-…`
+  // is issued with it, in one transaction; the code is the number printed on it (the record keeps `CRT-…` inside).
+  await readyCodingRegistry();
+  const cert = await withTransaction(async (session) => {
+    const id = new SusCertificate()._id;
+    const code = await issueCertificateCode({ id: String(id), initiativeId: String(i._id), title: `شهادة للجهة — ${entityName} — ${i.nameAr}`, departmentId }, actor, session);
+    // Wording is provisional until the department sends its own (DECISIONS §26 Q3 «مؤقت حتى اعتماد المالك»).
+    const body = `<div style="text-align:center"><h2>${escapeHtml(orgName)}</h2><h3>شهادة شكر وتقدير</h3><p>رقم الشهادة: <span dir="ltr">${escapeHtml(code)}</span> · التاريخ: ${escapeHtml(riyadhDate(now))}</p></div>
 <p>تتقدم ${escapeHtml(orgName)} بالشكر والتقدير إلى <strong>${escapeHtml(entityName)}</strong> لمشاركتها في مبادرة «${escapeHtml(i.nameAr)}» (${escapeHtml(i.number)})، وقد استُلمت منها مواد قابلة لإعادة التدوير بإجمالي <strong>${weightKg}</strong> كجم:</p>
 <table><thead><tr><th>نوع المادة</th><th>الوزن (كجم)</th></tr></thead><tbody>${lines.map((l) => `<tr><td>${escapeHtml(l.materialName)}</td><td>${l.weightKg}</td></tr>`).join('')}</tbody></table>
 <p>نسأل الله أن يبارك هذه الجهود في خدمة البيئة والمجتمع.</p><p style="margin-top:48px">قسم التنمية المستدامة والشراكات</p>`;
-  const html = htmlDocument(body, number);
-  const key = `certificates/${now.getUTCFullYear()}/${number}-${randomUUID().slice(0, 8)}.html`;
-  await storage().putObject(key, Buffer.from(html, 'utf8'), 'text/html; charset=utf-8');
-  const cert = await withTransaction(async (session) => {
-    const id = new SusCertificate()._id;
-    const [att] = await Attachment.create([{ key, originalName: `${number}.html`, mimeType: 'text/html', size: Buffer.byteLength(html), status: 'uploaded', uploadedAt: now, uploadedBy: req.auth.user._id, ownerType: 'sustainability_certificate', ownerId: String(id), sensitive: false }], { session });
+    const html = htmlDocument(body, code);
+    // A retried transaction writes the object again under a new key; the attachment row below names the one kept.
+    const key = `certificates/${now.getUTCFullYear()}/${code}-${randomUUID().slice(0, 8)}.html`;
+    await storage().putObject(key, Buffer.from(html, 'utf8'), 'text/html; charset=utf-8');
+    const [att] = await Attachment.create([{ key, originalName: `${code}.html`, mimeType: 'text/html', size: Buffer.byteLength(html), status: 'uploaded', uploadedAt: now, uploadedBy: req.auth.user._id, ownerType: 'sustainability_certificate', ownerId: String(id), sensitive: false }], { session });
     const [c] = await SusCertificate.create(
-      [{ _id: id, number, initiativeId: i._id, initiativeNumber: i.number, initiativeName: i.nameAr, entityId: i.entityId, entityName, weightKg, lines, criterionKg: criterionKg ?? undefined, attachmentId: att._id, issuedByUserId: req.auth.user._id, issuedByName: req.auth.user.displayNameAr, issuedAt: now }],
+      [{ _id: id, number, code, initiativeId: i._id, initiativeNumber: i.number, initiativeName: i.nameAr, entityId: i.entityId, entityName, weightKg, lines, criterionKg: criterionKg ?? undefined, attachmentId: att._id, issuedByUserId: req.auth.user._id, issuedByName: req.auth.user.displayNameAr, issuedAt: now }],
       { session },
     );
-    await logEvent(req, { recordType: 'initiative', recordId: i._id, type: 'certificate_issued', note: `${number} — ${weightKg} كجم — ${criterionKg === null ? 'لم يُحدد شرط الوزن المعتمد؛ صدرت بقرار المدير' : `شرط الوزن: ${criterionKg} كجم`}` }, session);
-    await recordAudit(actorFrom(req), { action: 'create', resource: 'sustainability.certificates', resourceId: String(c._id), after: { number, initiative: i.number, weightKg, criterionKg } }, session);
-    await publish({ type: 'sustainability.certificate.issued', aggregateType: 'sustainability_certificate', aggregateId: String(c._id), actorUserId: String(req.auth.user._id), payload: { number, initiativeId: String(i._id), entityId: String(i.entityId), weightKg } }, session);
+    await logEvent(req, { recordType: 'initiative', recordId: i._id, type: 'certificate_issued', note: `${code} — ${weightKg} كجم — ${criterionKg === null ? 'لم يُحدد شرط الوزن المعتمد؛ صدرت بقرار المدير' : `شرط الوزن: ${criterionKg} كجم`}` }, session);
+    await recordAudit(actor, { action: 'create', resource: 'sustainability.certificates', resourceId: String(c._id), after: { number, code, initiative: i.number, weightKg, criterionKg } }, session);
+    await publish({ type: 'sustainability.certificate.issued', aggregateType: 'sustainability_certificate', aggregateId: String(c._id), actorUserId: String(req.auth.user._id), payload: { number, code, initiativeId: String(i._id), entityId: String(i.entityId), weightKg } }, session);
     return c;
   });
-  await notify({ userIds: [String(i.requesterUserId)].filter((u) => u !== String(req.auth.user._id)), type: 'sustainability.certificate.issued', bodyAr: `${number} — ${entityName} — ${i.nameAr}`, link: `/sustainability/initiatives/${i._id}`, data: { id: String(cert._id) } });
+  await notify({ userIds: [String(i.requesterUserId)].filter((u) => u !== String(req.auth.user._id)), type: 'sustainability.certificate.issued', bodyAr: `${cert.code ?? number} — ${entityName} — ${i.nameAr}`, link: `/sustainability/initiatives/${i._id}`, data: { id: String(cert._id) } });
   return certCard(cert.toObject());
 }
 

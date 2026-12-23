@@ -27,7 +27,9 @@ export async function certificatesForShare(partyId: unknown) {
   const entity = await entityOfParty(partyId);
   if (!entity) return [];
   const rows = await SusCertificate.find({ entityId: entity._id }).sort({ issuedAt: -1 }).limit(20).lean();
-  return rows.map((c) => ({ _id: String(c._id), number: c.number, kindAr: 'شهادة مبادرة', issuedAt: c.issuedAt, attachmentId: String(c.attachmentId), weightKg: c.weightKg }));
+  // NUM2 [POL-ADM-001; DECISIONS §47]: the number shared is the official code printed on the certificate (the record's
+  // `CRT-…` for one issued before the policy).
+  return rows.map((c) => ({ _id: String(c._id), number: c.code ?? c.number, kindAr: 'شهادة مبادرة', issuedAt: c.issuedAt, attachmentId: String(c.attachmentId), weightKg: c.weightKg }));
 }
 
 /** The latest receipt of each party's entity — «أوزان مسجلة للعميل» [CS §6.2; DECISIONS §27 Q8]. */

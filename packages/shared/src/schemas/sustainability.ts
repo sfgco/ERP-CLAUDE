@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { emailSchema, isoDateSchema, objectIdSchema, phoneSchema, requiredAr } from './common';
 import { refineSalesPeriod, salesPeriodFields } from './salesManagement';
+import { susAgreementClassificationSchema } from './sustainabilityCoding';
 
 /**
  * Sustainability & Partnerships module [SUS] — «التنمية المستدامة والشراكات». Arabic labels are the spec's own words;
@@ -69,6 +70,9 @@ export const SUS_LOG_AR: Record<string, string> = {
   agreement_expire: 'انتهاء مدة الاتفاقية',
   agreement_supersede: 'حلّ محلها إصدار أحدث',
   review_added: 'تسجيل تقييم نصف سنوي',
+  // POL-ADM-001 [DECISIONS §47 NUM2]: the agreement's official code, issued at approval and cancelled at termination.
+  agreement_code_issued: 'صدور الرمز الرسمي للوثيقة',
+  agreement_code_cancelled: 'إلغاء الرمز الرسمي للوثيقة مع الاحتفاظ به',
 };
 export const SUS_REQUEST_STATE_AR: Record<SusRequestKind, Record<SusRequestState, string>> = {
   initiative: { ...OPS_STATE_AR, done: 'تم الإنجاز بنجاح' },
@@ -527,12 +531,14 @@ export const createSusAgreementSchema = z
     startDate: isoDateSchema.optional(),
     endDate: isoDateSchema.optional(),
     notes: text().optional(),
+    /** POL-ADM-001 [DECISIONS §47 NUM2]: the classification of the code issued at approval; empty = the default by kind. */
+    codeClassification: susAgreementClassificationSchema.optional(),
   })
   .strict()
   .refine((a) => !a.startDate || !a.endDate || a.startDate <= a.endDate, { message: 'تاريخ النهاية قبل البداية', path: ['endDate'] });
 export type CreateSusAgreementInput = z.infer<typeof createSusAgreementSchema>;
 export const updateSusAgreementSchema = z
-  .object({ title: z.string().trim().min(2).max(200).optional(), fileAttachmentId: objectIdSchema.optional(), startDate: isoDateSchema.optional(), endDate: isoDateSchema.optional(), notes: text().optional() })
+  .object({ title: z.string().trim().min(2).max(200).optional(), fileAttachmentId: objectIdSchema.optional(), startDate: isoDateSchema.optional(), endDate: isoDateSchema.optional(), notes: text().optional(), codeClassification: susAgreementClassificationSchema.optional() })
   .strict();
 export type UpdateSusAgreementInput = z.infer<typeof updateSusAgreementSchema>;
 export const susAgreementActionSchema = z

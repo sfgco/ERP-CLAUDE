@@ -12,7 +12,7 @@
  *                                     --full runs every department's tests instead; --plan only prints what it would run.
  *                                     Then the shared files it touched and ff-mergeable? Without <dept>: the worktree it
  *                                     runs from (an erp-1-infra-… folder too).
- *                                     The full suite is mandatory in CI (static + the four api-tests shards) before a merge.
+ *                                     The full suite is mandatory in CI (static + the four api-tests shards + security) before a merge.
  *   pnpm wt:rm    <dept>              remove the worktree folder when clean and pushed; the branch is always kept
  *
  * wt:new also adds the folder to ../eayni-erp.code-workspace (the VS Code multi-root workspace beside the worktrees, outside
@@ -442,7 +442,7 @@ function check(code, flags) {
   if (!full) {
     const wide = files.filter((f) => /^(apps\/api\/src|packages\/shared\/src)\//.test(f) && !/\.test\.tsx?$/.test(f) && !ownedByDepartment(f));
     if (wide.length) console.log(`shared code that every department's tests reach — ran its own tests and the smoke tests here, the rest in CI (or: pnpm wt:check ${code ?? ''}${code ? ' ' : ''}--full):\n  ${wide.join('\n  ')}`);
-    console.log('merge: only after CI is green on the pushed branch — static and the four api-tests shards, the full suite (DECISIONS §37) — and the owner says so');
+    console.log('merge: only after CI is green on the pushed branch — static, the four api-tests shards and security, the full suite (DECISIONS §37, §48) — and the owner says so');
   }
   if (d.code !== 'main') {
     const sync = d.platform ? `git -C ${d.folder} merge origin/main` : `pnpm wt:sync ${d.code}`;
