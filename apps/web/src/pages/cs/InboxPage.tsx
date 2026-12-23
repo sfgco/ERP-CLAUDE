@@ -113,10 +113,10 @@ export function InboxPage() {
         </Select>
       </FilterBar>
       <div className="mb-3 flex flex-wrap gap-2">
-        <Button variant={f.overdue ? 'primary' : 'secondary'} onClick={() => set('overdue', f.overdue ? '' : 'any')}>
+        <Button variant={f.overdue ? 'primary' : 'secondary'} aria-pressed={!!f.overdue} onClick={() => set('overdue', f.overdue ? '' : 'any')}>
           {t('cs.inbox.overdueOnly')}
         </Button>
-        <Button variant={f.repeated ? 'primary' : 'secondary'} onClick={() => set('repeated', f.repeated ? '' : 'true')}>
+        <Button variant={f.repeated ? 'primary' : 'secondary'} aria-pressed={!!f.repeated} onClick={() => set('repeated', f.repeated ? '' : 'true')}>
           {t('cs.inbox.repeatedOnly')}
         </Button>
         {(f.customerId || f.from || f.to || f.rated) && (

@@ -69,6 +69,8 @@ const eventSchema = new Schema(
     to: { type: String },
     note: { type: String },
     fields: { type: [String], default: undefined },
+    // «جدولة النشر»: the publish time as a date, shown by the page in its own format (QA-e SUS-2), never as text in the note.
+    scheduledAt: { type: Date },
     byUserId: { type: oid },
     byName: { type: String },
     at: { type: Date, default: () => new Date() },

@@ -106,6 +106,21 @@ describe('Operations O2 — field visits, the field screen, weights, scrap, cale
     expect((await act(fx.t.turki, v._id, { action: 'cancel' })).status).toBe(400);
   });
 
+  it('QA-e SUS-2 [OPS §2.4]: the visit log keeps the appointment as dates — «إنشاء» its start, «إعادة جدولة» the start before and after — never as text', async () => {
+    const fx = await opsSetup();
+    const rental = await rentalAtOps(fx);
+    await rebuildJobs();
+    const v = (await newVisit(fx, 'sales_request', rental.id, { type: 'deliver', scheduledStart: inHours(5), assigneeUserIds: [String(fx.u.fahad._id)] })).body;
+    expect((await act(fx.t.turki, v._id, { action: 'postpone', reason: 'تعذر الوصول للموقع' })).body.stateAr).toBe('مؤجلة');
+    const later = inHours(48);
+    const r = await act(fx.t.turki, v._id, { action: 'reschedule', scheduledStart: later, reason: 'طلب الجهة' });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    const row = (type: string) => r.body.events.find((e: { type: string }) => e.type === type);
+    expect(row('created')).toMatchObject({ to: null, previousStart: null, scheduledStart: v.scheduledStart });
+    expect(row('reschedule')).toMatchObject({ from: 'مؤجلة', to: 'مجدولة', note: 'طلب الجهة', previousStart: v.scheduledStart, scheduledStart: later });
+    expect(JSON.stringify(r.body.events.map((e: { to: string | null; note: string }) => [e.to, e.note]))).not.toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/);
+  });
+
   it('QA-c OPS-3 [OPS §2.4, §3]: a Customer Service follower reads the visit on her calendar and in her notice opening the transfer, never the visit page', async () => {
     const fx = await opsSetup();
     const trf = await transferToOps(fx);

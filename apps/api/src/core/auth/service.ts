@@ -106,6 +106,25 @@ export async function login(email: string, password: string, meta: ClientMeta) {
   return { user, token, session, mfa, maxAgeMs: maxHours * 3_600_000 };
 }
 
+/**
+ * Sign in an account its owner has just activated from an invitation (DECISIONS §49): the session, the second-factor
+ * state and the login log of a password login, right after the employee chose the password — never with it.
+ */
+export async function signInActivatedAccount(
+  user: UserDoc,
+  meta: ClientMeta,
+): Promise<{ token: string; mfa: 'none' | 'required' | 'enroll_required'; maxAgeMs: number }> {
+  if (user.status !== 'active' || user.deletedAt) throw unauthorized('الحساب غير نشط', 'account_disabled');
+  const required = await mfaRequiredFor(user.roles.map((r) => r.role));
+  const mfa = user.totpEnabled ? 'required' : required ? 'enroll_required' : 'none';
+  const { token, session } = await createSession(user, { ...meta, mfaVerified: mfa === 'none' });
+  user.lastLoginAt = new Date();
+  await user.save();
+  await log('login_success', { userId: user._id, email: user.email, sessionId: session._id, ...meta });
+  const maxHours = await getSetting('auth.sessionMaxHours');
+  return { token, mfa, maxAgeMs: maxHours * 3_600_000 };
+}
+
 export async function logout(session: SessionDoc, user: UserDoc, meta: ClientMeta): Promise<void> {
   await revokeSession(session, 'logout');
   await log('logout', { userId: user._id, email: user.email, sessionId: session._id, ...meta });

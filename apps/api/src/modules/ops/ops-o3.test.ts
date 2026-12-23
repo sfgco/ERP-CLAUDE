@@ -140,9 +140,12 @@ describe('Operations O3 — containers, vehicles, deliveries, availability [OPS 
     expect(v.status, JSON.stringify(v.body)).toBe(201);
     expect(v.body).toMatchObject({ statusAr: 'متاحة', homeRegion: 'الرياض', driverName: fx.u.yousef.displayNameAr });
     expect((await api(fx.t.khalid).post('/ops/vehicles', body)).status).toBe(409);
-    const b = await api(fx.t.turki).post('/ops/vehicles/bookings', { vehicleId: v.body._id, from: inHours(-1), to: inHours(2) });
+    const slot = { from: inHours(-1), to: inHours(2) };
+    const b = await api(fx.t.turki).post('/ops/vehicles/bookings', { vehicleId: v.body._id, ...slot });
     expect(b.status, JSON.stringify(b.body)).toBe(201);
     expect(b.body.statusAr).toBe('في مهمة');
+    // QA-e SUS-2: the vehicle log keeps the booking's window as dates (the page formats them), never as text in `to`.
+    expect(b.body.events.find((e: { type: string }) => e.type === 'booked')).toMatchObject({ to: null, bookedFrom: slot.from, bookedTo: slot.to });
     expect(await Notification.exists({ userId: fx.u.yousef._id, type: 'ops.vehicle.booked' })).toBeTruthy();
     expect((await api(fx.t.turki).post('/ops/vehicles/bookings', { vehicleId: v.body._id, from: inHours(1), to: inHours(3) })).status).toBe(409);
     expect((await api(fx.t.turki).post(`/ops/vehicles/${v.body._id}/status`, { status: 'maintenance' })).status).toBe(400);
