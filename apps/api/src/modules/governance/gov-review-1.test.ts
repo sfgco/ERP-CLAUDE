@@ -361,7 +361,7 @@ describe('GOV-r (ج) — the «الحوكمة» menu over «المرفقات ا�
 
   it('the keepers find the five categories; every other employee the categories holding a file shared with his department', async () => {
     const fx = await govSetup();
-    const all = ['regulations', 'policies', 'bylaws', 'financial_statements', 'surveys'];
+    const all = ['regulations', 'policies', 'bylaws', 'financial_statements', 'surveys', 'procedures', 'manuals'];
     for (const who of ['ziad', 'bassam', 'ceo'] as const) expect(await library(fx, who), who).toEqual(all);
     for (const who of ['reem', 'rashed', 'sultan', 'admin'] as const)
       expect(await library(fx, who), who).toEqual([]);

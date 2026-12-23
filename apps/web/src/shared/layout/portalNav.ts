@@ -1011,7 +1011,7 @@ export const GROUPS: NavGroup[] = [
   {
     // «الحوكمة» [GOV-r ج, the reviewer's note of 2026-12-20; DECISIONS §34]: one entry per category of «المرفقات الإدارية
     // المعتمدة», each the list of its files' names — for whoever reads a file in it (Governance, BD and the executive: all
-    // five). The API decides who reads which file.
+    // seven). The API decides who reads which file.
     code: 'governanceLibrary',
     label: 'nav.govLibrary.group',
     openFor: own('governance'),
@@ -1045,6 +1045,19 @@ export const GROUPS: NavGroup[] = [
         label: 'nav.govLibrary.surveys',
         icon: ClipboardCheck,
         show: reads('surveys'),
+      },
+      // The two categories the coding policy adds (POL-ADM-001 «PRO-DOC», «MAN-DOC»; DECISIONS §47 NUM2 G6).
+      {
+        to: '/governance/library/procedures',
+        label: 'nav.govLibrary.procedures',
+        icon: ListChecks,
+        show: reads('procedures'),
+      },
+      {
+        to: '/governance/library/manuals',
+        label: 'nav.govLibrary.manuals',
+        icon: FileText,
+        show: reads('manuals'),
       },
     ],
   },

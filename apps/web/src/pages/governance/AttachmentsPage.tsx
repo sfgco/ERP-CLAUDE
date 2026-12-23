@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
   APPROVED_ATTACHMENT_CATEGORIES,
+  APPROVED_ATTACHMENT_CODING,
   approvedAttachmentArchiveSchema,
   approvedAttachmentAudienceSchema,
   approvedAttachmentInputSchema,
@@ -34,7 +35,7 @@ import {
 } from '@/shared/ui';
 import { FilterBar } from '@/shared/ui/FilterBar';
 import { FileUploader } from '@/shared/files/FileUploader';
-import { FILTER_CARD, TAP, reason, useGovRefusal, When } from './_ui';
+import { FILTER_CARD, GovNumber, TAP, reason, useGovRefusal, When } from './_ui';
 
 /**
  * «المرفقات الإدارية المعتمدة» [BD-r د, the reviewer's note of 2026-12-20; DECISIONS §35 «BD-r part 2»]: one place shared
@@ -51,6 +52,8 @@ interface Row {
   audience: ApprovedAttachmentAudience;
   departments: { id: string; nameAr: string }[];
   version: number;
+  /** Its official code under POL-ADM-001 (DECISIONS §47 NUM2 G6), or null outside the policy. */
+  code: string | null;
   fileName: string;
   uploadedByName: string;
   at: string | null;
@@ -594,24 +597,27 @@ export function ApprovedAttachmentsPage({ base = '/governance' }: { base?: Base 
 function VersionDialog({
   base,
   id,
+  coded,
   open,
   onClose,
 }: {
   base: Base;
   id: string;
+  /** The category is in the coding policy: a version may be a substantive amendment. */
+  coded: boolean;
   open: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const [form, setForm] = useState({ fileId: '', note: '' });
+  const [form, setForm] = useState({ fileId: '', note: '', substantive: false });
   const [fileName, setFileName] = useState('');
   const { errors, refusal, refused, clear } = useGovRefusal(form, approvedAttachmentVersionSchema);
   const save = useMutation({
     mutationFn: () => post<Detail>(`${base}/attachments/${id}/versions`, form),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: [base, 'attachments'] });
-      setForm({ fileId: '', note: '' });
+      setForm({ fileId: '', note: '', substantive: false });
       setFileName('');
       clear();
       onClose();
@@ -638,7 +644,26 @@ function VersionDialog({
             />
           </div>
         </Field>
-        <Field label={t('approvedAttachments.note')} error={errors.note}>
+        {/* POL-ADM-001 control 6 (DECISIONS §47 NUM2 G7): a substantive amendment takes a new number linked to the old. */}
+        {coded && (
+          <label className="flex min-h-11 cursor-pointer items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={form.substantive}
+              onChange={(e) => setForm((f) => ({ ...f, substantive: e.target.checked }))}
+            />
+            <span>
+              {t('approvedAttachments.substantive')}
+              <span className="block text-xs text-slate-500">{t('approvedAttachments.substantiveHint')}</span>
+            </span>
+          </label>
+        )}
+        <Field
+          label={t(form.substantive ? 'approvedAttachments.substantiveReason' : 'approvedAttachments.note')}
+          required={form.substantive}
+          error={errors.note}
+        >
           <Input value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} />
         </Field>
         <FormActions className="flex-wrap md:justify-start">
@@ -820,6 +845,16 @@ export function ApprovedAttachmentPage({ base = '/governance' }: { base?: Base }
             </dd>
           </div>
           <div>
+            <dt className="text-slate-500">{t('approvedAttachments.code')}</dt>
+            <dd className="mt-1">
+              {r.code ? (
+                <GovNumber value={r.code} />
+              ) : (
+                <span className="text-slate-500">{t('approvedAttachments.noCode')}</span>
+              )}
+            </dd>
+          </div>
+          <div>
             <dt className="text-slate-500">{t('approvedAttachments.currentVersion')}</dt>
             <dd className="mt-1">{nf.format(r.version)}</dd>
           </div>
@@ -898,7 +933,13 @@ export function ApprovedAttachmentPage({ base = '/governance' }: { base?: Base }
         </Card>
       )}
       {r.canManage && (
-        <VersionDialog base={base} id={r._id} open={dialog === 'version'} onClose={() => setDialog('')} />
+        <VersionDialog
+          base={base}
+          id={r._id}
+          coded={!!APPROVED_ATTACHMENT_CODING[r.category]}
+          open={dialog === 'version'}
+          onClose={() => setDialog('')}
+        />
       )}
       {r.canManage && dialog === 'audience' && (
         <AudienceDialog base={base} rec={r} open onClose={() => setDialog('')} />

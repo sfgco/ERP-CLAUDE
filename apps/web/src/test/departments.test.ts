@@ -550,6 +550,8 @@ const DEPARTMENTS: {
       '/governance/library/bylaws',
       '/governance/library/financial_statements',
       '/governance/library/surveys',
+      '/governance/library/procedures',
+      '/governance/library/manuals',
       '/insights/weekly',
     ],
     apiMounts: ['/governance'],
