@@ -613,6 +613,15 @@
       "rescheduled": "إعادة جدولة",
       "cancelled": "ملغي"
     },
+    "visitStatuses": {
+      "scheduled": "مجدولة",
+      "confirmed": "تم تأكيدها",
+      "in_progress": "قيد التنفيذ",
+      "done": "تمت",
+      "not_done": "لم تتم",
+      "postponed": "مؤجلة",
+      "cancelled": "ملغاة"
+    },
     "thisWeek": "هذا الأسبوع",
     "noEvents": "لا توجد مواعيد في هذه الفترة",
     "views": {
