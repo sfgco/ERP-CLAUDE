@@ -7,38 +7,10 @@ import { GOV_LETTER_STATES } from '@eayni/shared';
  */
 
 /**
- * «رقم الصادر»: one row per number of a Gregorian year (Riyadh), unique on (year, seq). A number is `held` by one letter
- * until its hold ends, `free` once a hold ended or was given back (the next hold takes the lowest free number first, so
- * the approved numbers have no gap), and `approved` for good once its letter is approved.
+ * «رقم الصادر» [POL-ADM-001; DECISIONS §47 NUM2 G1, G3]: the letter's official code is issued by the coding service at
+ * approval and kept in `outgoing`. The former two-hour holds (`govletternumbers`, `hold`) are no longer written; the
+ * collection stays for the history of the numbers given before the policy.
  */
-const govLetterNumberSchema = new Schema(
-  {
-    year: { type: Number, required: true },
-    seq: { type: Number, required: true },
-    state: { type: String, enum: ['held', 'free', 'approved'], required: true },
-    letterId: { type: Schema.Types.ObjectId, default: null },
-    heldAt: { type: Date, default: null },
-    heldUntil: { type: Date, default: null },
-    approvedAt: { type: Date, default: null },
-  },
-  { timestamps: true, versionKey: false },
-);
-govLetterNumberSchema.index({ year: 1, seq: 1 }, { unique: true });
-govLetterNumberSchema.index({ year: 1, state: 1, seq: 1 });
-govLetterNumberSchema.index({ state: 1, heldUntil: 1 });
-export const GovLetterNumber = model('GovLetterNumber', govLetterNumberSchema);
-
-const holdSchema = new Schema(
-  {
-    numberId: { type: Schema.Types.ObjectId, required: true },
-    year: { type: Number, required: true },
-    seq: { type: Number, required: true },
-    heldAt: { type: Date, required: true },
-    heldUntil: { type: Date, required: true },
-  },
-  { _id: false },
-);
-
 const govLetterSchema = new Schema(
   {
     /** The issuing department (the author's). */
@@ -50,9 +22,10 @@ const govLetterSchema = new Schema(
     /** «نوع الصادر»: the label chosen from `governance.letters.types` when the letter was written. */
     letterType: { type: String, default: '' },
     state: { type: String, enum: GOV_LETTER_STATES, required: true, default: 'draft', index: true },
-    /** The current hold of a number, or null (none yet, or it ended). An approved letter keeps its final number here. */
-    hold: { type: holdSchema, default: null },
-    /** Set once at approval: the outgoing number and the letter's date (the day its number was held). */
+    /**
+     * Set once at approval: the official code (`label`, `LTR-OUT-YYYY-NNN` — a letter approved before the policy keeps its
+     * `NNNNN/ع`), its year and serial, and the letter's date (the day of approval, when the code was issued).
+     */
     outgoing: {
       type: new Schema({ year: Number, seq: Number, label: String, date: Date }, { _id: false }),
       default: null,
@@ -87,7 +60,7 @@ export type GovLetterDoc = InferSchemaType<typeof govLetterSchema> & {
   updatedAt?: Date;
 };
 
-/** «سجل الخطاب»: held, hold expired, edited, submitted, returned, forwarded, approved, printed, downloaded… — append-only. */
+/** «سجل الخطاب»: created, edited, submitted, returned, forwarded, approved, printed, downloaded… — append-only. */
 const govLetterEventSchema = new Schema(
   {
     letterId: { type: Schema.Types.ObjectId, required: true },

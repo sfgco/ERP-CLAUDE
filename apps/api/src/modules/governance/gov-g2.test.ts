@@ -3,6 +3,7 @@ import { AuditLog } from '../../core/audit/model';
 import { Notification } from '../../core/notifications/model';
 import { News } from '../news/model';
 import { GovNotice } from './model';
+import { getCode, liveCodeOf } from '../../core/coding';
 import { english, govApi as api, govFile, govSetup, messagesOf, type GovFx } from '../../test/govFixtures';
 
 /**
@@ -125,6 +126,37 @@ describe('GOV g2 — circulars in News [GOV §1.7; Q12; EP6 — DECISIONS §40 Q
     const named = (await api(fx.t.ziad).post('/governance/notices', notice(fx, { type: 'circular' }))).body;
     expect(named.newsId).toBeNull();
     expect(await News.countDocuments({})).toBe(0);
+  });
+});
+
+describe('GOV g2 — a circular takes «CIR-ADM» when it is sent [POL-ADM-001; DECISIONS §47 NUM2 G5]', () => {
+  it('sending a «تعميم» issues its code in order, kept with the notice; the notice number stays its reference; other types take none', async () => {
+    const fx = await govSetup();
+    const year = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Riyadh', year: 'numeric' }).format(new Date()));
+    const first = (await api(fx.t.ziad).post('/governance/notices', notice(fx, { recipientKind: 'all', type: 'circular', title: 'تعميم تجريبي أول' }))).body;
+    expect(first.code).toBe(`CIR-ADM-${year}-001`);
+    expect(first.number).toMatch(/^GNT-\d{4}-\d{5}$/);
+    const second = (await api(fx.t.bassam).post('/governance/notices', notice(fx, { type: 'circular', title: 'تعميم تجريبي ثان' }))).body;
+    expect(second.code).toBe(`CIR-ADM-${year}-002`);
+    const reminder = (await api(fx.t.ziad).post('/governance/notices', notice(fx))).body;
+    expect(reminder.code).toBeNull();
+    expect(await liveCodeOf('gov.notice', reminder._id)).toBeNull();
+    // «سجل الترميز»: the circular, its department (the sender's), its page, who issued it.
+    expect(await getCode(first.code)).toMatchObject({
+      classification: 'CIR-ADM',
+      documentType: 'gov.notice',
+      documentId: first._id,
+      title: 'تعميم تجريبي أول',
+      departmentId: String(fx.dept.governance._id),
+      link: `/governance/notices/${first._id}`,
+      state: 'approved',
+    });
+    expect(await AuditLog.countDocuments({ resource: 'coding.code', resourceId: first.code })).toBe(1);
+    // The recipient reads it under its code; the register finds it by the code.
+    const mine = (await api(fx.t.reem).get('/governance/my-notices')).body.items as { _id: string; code: string | null }[];
+    expect(mine.find((n) => n._id === first._id)?.code).toBe(first.code);
+    expect((await api(fx.t.ziad).get(`/governance/notices?q=${first.code}`)).body.total).toBe(1);
+    expect((await GovNotice.findById(first._id).lean())!.code).toBe(first.code);
   });
 });
 

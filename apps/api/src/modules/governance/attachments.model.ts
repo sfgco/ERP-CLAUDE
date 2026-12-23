@@ -21,6 +21,12 @@ const approvedAttachmentSchema = new Schema(
     /** The departments that read it when `audience` is `departments`; empty for «جميع الأقسام». */
     departmentIds: { type: [oid], ref: 'Department', default: [], index: true },
     version: { type: Number, required: true, default: 1 },
+    /**
+     * The document's live official code [POL-ADM-001; DECISIONS §47 NUM2 G6–G8] — `REG-DOC`, `POL-DOC`, `PRO-DOC` or `MAN-DOC`
+     * by category, issued by the coding service when the attachment is uploaded (the upload is its approval here), replaced
+     * by the amended one after a substantive version. Null for the categories outside the policy and for older uploads.
+     */
+    code: { type: String, default: null, index: true },
     searchText: { type: String, default: '' },
     createdBy: { type: oid, ref: 'User', required: true },
     createdByName: { type: String, default: '' },

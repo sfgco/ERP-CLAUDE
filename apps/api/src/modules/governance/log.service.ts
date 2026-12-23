@@ -113,7 +113,8 @@ async function collect(q: GovLogQuery, now = new Date()): Promise<LogRow[]> {
         type: 'notice',
         typeAr: GOV_LOG_TYPE_AR.notice,
         id: String(n._id),
-        number: n.number,
+        // A circular by its official code (POL-ADM-001; DECISIONS §47 NUM2 G5), any other notice by its number.
+        number: n.code ?? n.number,
         title: n.title,
         departmentIds: (n.recipientDepartmentIds ?? []).map(String),
         departmentNameAr: n.recipientKind === 'all' ? GOV_RECIPIENT_KIND_AR.all : '',
