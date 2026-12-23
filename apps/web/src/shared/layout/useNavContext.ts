@@ -59,6 +59,12 @@ export function useNavContext(): NavContext & { pending: boolean } {
     ...META,
   });
   const bd = useQuery({ queryKey: ['bd', 'meta'], queryFn: () => get<NavMetas['bd']>('/bd/meta'), ...META });
+  // «الترميز» (DECISIONS §47): the same answer the register page reads.
+  const coding = useQuery({
+    queryKey: ['coding', 'meta'],
+    queryFn: () => get<NavMetas['coding']>('/coding/meta'),
+    ...META,
+  });
   const sharedCalendar = useQuery({
     queryKey: ['calendar', 'shared', 'meta'],
     queryFn: () => get<NavMetas['sharedCalendar']>('/calendar/shared/meta'),
@@ -110,6 +116,7 @@ export function useNavContext(): NavContext & { pending: boolean } {
       legal: legal.data,
       governance: governance.data,
       bd: bd.data,
+      coding: coding.data,
       sharedCalendar: sharedCalendar.data,
       marketingRequests: marketingRequests.data,
       csTransfers: csTransfers.data,

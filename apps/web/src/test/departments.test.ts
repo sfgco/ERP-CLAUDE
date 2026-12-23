@@ -85,6 +85,7 @@ const DEPARTMENTS: {
       '/hr/training',
       '/hr/recruitment',
       '/hr/offboarding',
+      '/hr/invitations',
       '/hr/export',
       '/insights/weekly',
     ],
@@ -102,10 +103,12 @@ const DEPARTMENTS: {
       '/hr/training',
       '/hr/recruitment',
       '/hr/offboarding',
+      '/hr/invitations',
       '/insights/weekly',
     ],
     apiMounts: [
       '/hr',
+      '/hr/invitations',
       '/hr/requests',
       '/hr/attendance',
       '/hr/shifts',
@@ -631,6 +634,14 @@ const DEPARTMENTS: {
     ],
     apiMounts: ['/bd'],
     modules: ['registerBdModule'],
+  },
+  {
+    // NUM1 «الترميز» [POL-ADM-001; DECISIONS §47]: the platform's coding core — «سجل الترميز» and the registry screen.
+    code: 'coding',
+    routes: ['/coding/register', '/coding/settings'],
+    nav: ['/coding/register', '/coding/settings'],
+    apiMounts: ['/coding'],
+    modules: ['registerCodingCore'],
   },
   {
     code: 'portal',

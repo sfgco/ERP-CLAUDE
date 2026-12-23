@@ -22,8 +22,8 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
   {
     code: 'hr',
     roles: ['employee', 'hr_manager'],
-    endpoints: ['/hr/employees', '/hr/org-chart', '/hr/requests', '/hr/requests/types', '/hr/attendance/policy', '/hr/attendance/days', '/hr/shifts', '/hr/leave/policies', '/hr/leave/balances', '/hr/payroll', '/hr/performance/cycles', '/hr/performance/kpis', '/hr/discipline/policy', '/hr/discipline', '/hr/training/trainings', '/hr/recruitment/policy', '/hr/recruitment/requisitions', '/hr/recruitment/offers', '/hr/offboarding/policy', '/hr/offboarding', '/hr/dashboard/hr', '/hr/dashboard/expiring'],
-    permissions: ['hr.employees', 'hr.requests', 'hr.attendance', 'hr.shifts', 'hr.leave', 'hr.payroll', 'hr.appraisals', 'hr.discipline', 'hr.training', 'hr.recruitment', 'hr.offers', 'hr.offboarding'],
+    endpoints: ['/hr/employees', '/hr/org-chart', '/hr/requests', '/hr/requests/types', '/hr/attendance/policy', '/hr/attendance/days', '/hr/shifts', '/hr/leave/policies', '/hr/leave/balances', '/hr/payroll', '/hr/performance/cycles', '/hr/performance/kpis', '/hr/discipline/policy', '/hr/discipline', '/hr/training/trainings', '/hr/recruitment/policy', '/hr/recruitment/requisitions', '/hr/recruitment/offers', '/hr/offboarding/policy', '/hr/offboarding', '/hr/dashboard/hr', '/hr/dashboard/expiring', '/hr/invitations'],
+    permissions: ['hr.employees', 'hr.requests', 'hr.attendance', 'hr.shifts', 'hr.leave', 'hr.payroll', 'hr.appraisals', 'hr.discipline', 'hr.training', 'hr.recruitment', 'hr.offers', 'hr.offboarding', 'hr.invitations'],
   },
   {
     code: 'finance',
@@ -87,8 +87,9 @@ const DEPARTMENTS: { code: string; roles: string[]; endpoints: string[]; permiss
     // g1 [GOV §1.8, §3; DECISIONS §34]: the tasks and the Governance manager's settings.
     // g2: the notices register and «إشعاراتي من الحوكمة».
     // GOV-r د [DECISIONS §34 GOV-r]: «الخطابات الصادرة» and their settings.
-    endpoints: ['/governance/meta', '/governance/tasks', '/governance/settings', '/governance/notices', '/governance/my-notices', '/governance/notes', '/governance/targets', '/governance/dashboard', '/governance/compliance', '/governance/departments', '/governance/employees', '/governance/reports', '/governance/log', '/governance/attachments', '/governance/attachments/log', '/governance/letters', '/governance/letters/meta', '/governance/letters/settings'],
-    permissions: ['governance.tasks', 'governance.reports'],
+    endpoints: ['/governance/meta', '/governance/tasks', '/governance/settings', '/governance/notices', '/governance/my-notices', '/governance/notes', '/governance/targets', '/governance/dashboard', '/governance/compliance', '/governance/departments', '/governance/employees', '/governance/reports', '/governance/log', '/governance/attachments', '/governance/attachments/log', '/governance/letters', '/governance/letters/meta', '/governance/letters/settings', '/coding/meta', '/coding/register', '/coding/registry', '/coding/settings'],
+    // NUM1 [DECISIONS §47]: «سجل الترميز» and «الترميز» — the Governance manager reads every number and manages the registry.
+    permissions: ['governance.tasks', 'governance.reports', 'coding.register'],
   },
   {
     code: 'business_development',
